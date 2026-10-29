@@ -1,0 +1,58 @@
+using DSCollection.Core.Model;
+
+namespace DSCollection.Core.Migration;
+
+/// <summary>
+/// One item the target game should hold after a write, in the TARGET game's own ids
+/// (already mapped by the migrator). Upgrade/Infusion use the target game's encoding rules.
+/// </summary>
+public sealed record PlannedItem(ItemCategory Category, int Id, int Quantity, int Upgrade = 0, string? Infusion = null, string? CanonicalKey = null);
+
+/// <summary>Equipped slots, as indexes into <see cref="WritePlan.Items"/> (null = empty).</summary>
+public sealed record PlannedLoadout(
+    int?[] RightHand,
+    int?[] LeftHand,
+    int? Head,
+    int? Chest,
+    int? Hands,
+    int? Legs,
+    int?[] Rings);
+
+/// <summary>
+/// Everything a writer needs to put the shared character into one slot of one game's save.
+/// Fields left null mean "keep what the slot already has".
+/// </summary>
+public sealed record WritePlan
+{
+    public required Game Game { get; init; }
+    public required int Slot { get; init; }
+    public string? Name { get; init; }
+    /// <summary>Native attributes in the game's own order (StatTranslator.StatNames(game)).</summary>
+    public IReadOnlyList<int>? Stats { get; init; }
+    public int? SoulLevel { get; init; }
+    public long? Souls { get; init; }
+    /// <summary>When set, the slot's inventory becomes exactly this list (key items and progression goods the migrator marks as kept are included by the migrator).</summary>
+    public IReadOnlyList<PlannedItem>? Items { get; init; }
+    public PlannedLoadout? Equipped { get; init; }
+}
+
+/// <summary>Outcome of a write: what changed, and the self-checks that ran.</summary>
+public sealed record WriteResult(
+    bool Ok,
+    string OutputPath,
+    IReadOnlyList<string> ChangedEntries,
+    IReadOnlyList<string> Checks,
+    IReadOnlyList<string> Problems,
+    IReadOnlyList<string> Warnings);
+
+public interface ISaveWriter
+{
+    Game Game { get; }
+
+    /// <summary>
+    /// Reads <paramref name="inputPath"/>, applies <paramref name="plan"/>, writes the result to
+    /// <paramref name="outputPath"/>, then re-reads the output with the game's reader and verifies it.
+    /// Never writes to <paramref name="inputPath"/>; refuses when outputPath equals inputPath.
+    /// </summary>
+    WriteResult Write(string inputPath, string outputPath, WritePlan plan);
+}
