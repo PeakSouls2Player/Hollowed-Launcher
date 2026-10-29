@@ -60,6 +60,7 @@ public static class Ds2EventFlags
     /// Keys are boss ids from data/bosses/ds2.tsv. Only 6 of the 41 bosses are known. Not checked on Michael's saves
     /// (none of his DS2 characters has killed one of these bosses: all six bytes read 0).
     /// </summary>
+    [Obsolete("These bytes are generator kill counts that resting and Bonfire Ascetics rewrite; use Ds2BossFlags.")]
     public static IReadOnlyDictionary<string, int> BossStateBytes { get; } = new Dictionary<string, int>
     {
         ["the-last-giant"] = 0x1862,
@@ -71,6 +72,7 @@ public static class Ds2EventFlags
     };
 
     /// <summary>Bosses whose <see cref="BossStateBytes"/> byte is non-zero. Unverified (see that table).</summary>
+    [Obsolete("Use Ds2BossFlags.Read.")]
     public static IReadOnlyList<string> BossesFromStateBytes(byte[] worldData) =>
         [.. BossStateBytes.Where(kv => kv.Value < worldData.Length && worldData[kv.Value] != 0).Select(kv => kv.Key)];
 

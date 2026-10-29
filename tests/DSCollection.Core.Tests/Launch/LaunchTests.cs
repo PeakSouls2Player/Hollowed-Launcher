@@ -1,0 +1,87 @@
+using DSCollection.Core.Launch;
+using DSCollection.Core.Model;
+using Xunit;
+
+namespace DSCollection.Core.Tests.Launch;
+
+public sealed class AutoBootSettingsTests
+{
+    [Fact]
+    public void ToIni_WritesEveryKeyTheDllReads()
+    {
+        var ini = AutoBootSettings.DefaultFor(Game.Ds2).ToIni();
+
+        Assert.Contains("[autoboot]\r\n", ini);
+        Assert.Contains("buttons = START,A\r\n", ini);
+        Assert.Contains("keys = RETURN\r\n", ini);
+        foreach (var key in new[] { "enabled", "skip_logos", "autoload", "input", "interval_ms", "hold_ms", "start_delay_ms", "timeout_ms" })
+            Assert.Contains($"\r\n{key} = ", ini);
+    }
+
+    [Fact]
+    public void ToIni_RejectsLineBreaks()
+    {
+        var settings = new AutoBootSettings { Input = "auto\r\nenabled = 0" };
+        Assert.Throws<ArgumentException>(() => settings.ToIni());
+    }
+}
+
+public sealed class BootLogTests
+{
+    private const string Log =
+        "2026-10-29 19:00:00.000 pid=111 start game=ds3 skip_logos=1\r\n" +
+        "2026-10-29 19:00:01.000 pid=222 RESULT timeout after 120000ms, 0 presses\r\n" +
+        "2026-10-29 19:00:20.000 pid=111 RESULT ok after 19870ms, 6 presses\r\n" +
+        "2026-10-29 19:01:00.000 pid=333 RESULT no-state after 20001ms, 0 presses\r\n";
+
+    [Fact]
+    public void FindResult_ReadsOnlyThatProcess()
+    {
+        Assert.Equal(BootOutcome.Ok, BootLog.FindResult(Log, 111)!.Outcome);
+        Assert.Equal(BootOutcome.Timeout, BootLog.FindResult(Log, 222)!.Outcome);
+        Assert.Equal(BootOutcome.NoState, BootLog.FindResult(Log, 333)!.Outcome);
+        Assert.Null(BootLog.FindResult(Log, 11));
+    }
+
+    [Fact]
+    public void FindResult_ParsesUnsupportedWithColon()
+    {
+        var result = BootLog.FindResult("x pid=5 RESULT unsupported: host is not a game\n", 5);
+        Assert.Equal(BootOutcome.Unsupported, result!.Outcome);
+    }
+}
+
+public sealed class KeyScriptTests
+{
+    [Fact]
+    public void Parse_ReadsWaitsKeysAndComments()
+    {
+        var steps = KeyScript.Parse("# title\nwait 9000\nkey return  # confirm\n\nkey e\n");
+        Assert.Equal(3, steps.Count);
+        Assert.Equal(new KeyStep.Wait(9000), steps[0]);
+        Assert.Equal(new KeyStep.Tap("RETURN", 0x0D), steps[1]);
+        Assert.Equal(new KeyStep.Tap("E", (ushort)'E'), steps[2]);
+    }
+
+    [Theory]
+    [InlineData("wait")]
+    [InlineData("wait -5")]
+    [InlineData("key F13")]
+    [InlineData("press E")]
+    public void Parse_RejectsBadLines(string script) =>
+        Assert.Throws<FormatException>(() => KeyScript.Parse(script));
+
+    [Theory]
+    [InlineData(Game.Dsr)]
+    [InlineData(Game.Ds2)]
+    [InlineData(Game.Ds3)]
+    public void DefaultScripts_Parse(Game game) => Assert.NotEmpty(KeyScript.Parse(KeyScript.DefaultFor(game)));
+
+    [Fact]
+    public void ProcessNames_MatchTheGameExecutables()
+    {
+        Assert.Equal("DarkSoulsRemastered", GameProcesses.ProcessName(Game.Dsr));
+        Assert.Equal("DarkSoulsII", GameProcesses.ProcessName(Game.Ds2));
+        Assert.Equal("DarkSoulsIII", GameProcesses.ProcessName(Game.Ds3));
+    }
+}

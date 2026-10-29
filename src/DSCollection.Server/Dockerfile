@@ -1,7 +1,7 @@
 # Build from the repo root: docker build -f src/DSCollection.Server/Dockerfile -t dscollection-server .
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY src/DSCollection.Core/Online/ServerContracts.cs src/DSCollection.Core/Online/
+COPY src/DSCollection.Core/Online/ServerContracts.cs src/DSCollection.Core/Online/Ds3osContracts.cs src/DSCollection.Core/Online/
 COPY src/DSCollection.Server/ src/DSCollection.Server/
 RUN dotnet publish src/DSCollection.Server -c Release -o /app
 

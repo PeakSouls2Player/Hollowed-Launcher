@@ -1,0 +1,48 @@
+# Auto boot: skip logos and title, load straight into the world
+
+Michael's ask (2026-10-29): clicking a game in the launcher skips the logos and the title screen and loads the shared character straight into the world. It should use a loader DLL hook, with scripted input as the fallback, and work with Seamless Co-op and Michael's mods.
+
+## How it works
+
+1. The launcher writes the character into the save. The launch thread marks that slot as last played (`WritePlan.MakeLastPlayed`), so the game's own **Continue** loads it.
+2. `GameBooter.BootAsync(game, start)` runs whatever launch path the caller picked: Seamless Co-op (`SeamlessCoopSession.Launch`), a mod launcher, or Steam. It then waits for `DarkSoulsRemastered.exe`, `DarkSoulsII.exe` or `DarkSoulsIII.exe` to appear and loads `dscboot.dll` into it with `CreateRemoteThread(LoadLibraryW)`. Because the launcher attaches after the game starts, it never takes the `dinput8.dll` slot and never touches how Yui's launcher or a mod loader injects its own DLL.
+3. `dscboot.dll` (native/AutoBoot) runs on its own thread:
+   - **DS3 logos:** it scans for the code that creates the logo step and applies bladecoding's No-Logo patch, but only when the pattern matches exactly once, with the game's other threads suspended. For DSR and DS2 it presses through the logos instead.
+   - **Title and Continue:** it hooks `XInputGetState` and fakes pad presses (A for DSR and DS3; START then A for DS2) at a steady interval. When no pad is plugged in, pad 0 reads as connected. Keyboard players are covered too.
+   - **Stopping:** it reads the game's player pointer. It presses only while it can see that no player exists. It stops once the player has existed for 1.5 s outside a loading screen. If it cannot find the game's state, it presses nothing, because a confirm press in the world talks to NPCs or sits at bonfires.
+   - **Takeover:** any real pad button, or Esc, stops it at once. So does a Windows dialog box in the game's process, such as a Seamless Co-op version error: the player should read it, and a press could dismiss it unseen.
+   - Every step goes to `dscboot.log`. The launcher reads the final `RESULT` line.
+4. If the DLL could not load, or reports `no-state`, the launcher plays a short timed key script with `SendInput`, keys.ps1 style. The script only sends keys while the game window has focus.
+
+Files: `%LOCALAPPDATA%\DSCollection\autoboot\` holds `dscboot-<hash>.dll` (hashed, because a running game keeps its copy locked), `dscboot.ini` and `dscboot.log`.
+
+## Evidence ledger (REA method)
+
+| # | Claim | Status | Evidence |
+|---|---|---|---|
+| 1 | DS3 logo step can be removed with a 20-byte patch at `E8 ?? ?? ?? ?? 90 4D 8B C7 49 8B D4 48 8B C8 E8 ?? ?? ?? ??` | **Observed by others** for 1.04 and 1.08 to 1.15 | bladecoding/DarkSouls3RemoveIntroScreens (MIT), `dllmain.cpp`. The same original bytes (minus the call targets) appear in every version listed there |
+| 2 | That pattern is unique in DS3 1.15.x once Arxan has unpacked the code | **Unknown** | The DLL applies the patch only on exactly one match and logs the result. First real boot answers it |
+| 3 | DS3 `[[WorldChrMan]+0x80]` (PlayerIns) is null on the title and menu, set in the world | **Observed by others** | SoulMemory `DarkSouls3.cs` (`playerIns` scan, `IsPlayerLoaded`) |
+| 4 | DSR `[[WorldChrManImp]+0x68]` behaves the same | **Observed by others** | SoulMemory `Remastered.cs` |
+| 5 | DS2 SotFS `[[GameManagerImp]+0xD0]` is null outside the world | **Inferred** | SoulMemory reads position and attributes through it, but has no `IsPlayerLoaded` for DS2. Needs one boot log |
+| 6 | DS2 `[[LoadState]+0x11C] == 1` while loading; DS3 loading flag at the `c6 05` scan | **Observed by others** | SoulMemory `scholar.cs`, `DarkSouls3.cs` |
+| 7 | All three games poll `XInputGetState` every frame, even with no pad plugged in at startup | **Inferred** | Common for these engines, not checked. The log line `xinput: hooked ...` shows which DLL each game loads. `input = keyboard` is the switch if a game ignores the fake pad |
+| 8 | Main-menu cursor starts on Continue when a save exists (DSR, DS3) | **Inferred** from play memory | Check on first boot |
+| 9 | DS2 SotFS title wants Start, and its menu reaches the last character with A presses | **Unknown** | The DS2 default alternates START and A. Tune `buttons` from the log |
+| 10 | Pressing a button skips the logos in DSR and DS2 | **Unknown** | If it does not, the logos just play, and boot is slower but still works |
+| 11 | Late injection with `CreateRemoteThread` works on Arxan-protected DSR and DS3 | **Observed by others** | Practice tools and SoulMemory-style tools attach to running games the same way |
+| 12 | Seamless Co-op does not hook XInput | **Inferred** for DSR and DS3, **unknown** for DS2 | Multiplayer thread's static check: ds1sc.dll and ds3sc.dll neither import nor name XInput or DirectInput, and they show no blocking boot screen (in-game toasts only; MessageBoxA on errors). ds2sc.dll is WinLicense-packed, so it can't be checked statically. MinHook chains onto an existing hook either way |
+| 14 | dscboot.dll and the ds3os Injector.dll coexist in DS3 (ds3os injects at process start, dscboot later) | **Unknown** | The multiplayer thread's `Hub.PrepareLaunchAsync(game)` returns the start delegate for Seamless Co-op or ds3os (null = offline). Test that order on DS3 |
+| 13 | The DLL logic works end to end | **Observed (simulated)** | `native/AutoBoot/test/fakegame.cpp` under Wine: logo patch applied, title → menu → loading → world, `RESULT ok after 4025ms, 2 presses`. A host with no known patterns gives `RESULT no-state` and 0 presses |
+
+What is still unknown is listed in order of risk: 2, 5, 9, 7. A single boot of each game with the log open answers all four.
+
+## Online safety
+
+The logo patch changes game code. Use it only offline or on Seamless Co-op and Collection servers, never on FromSoftware's servers. The launcher never launches modded characters on retail online anyway (private-multiplayer plan). Faked input does not change game code.
+
+## Sources
+
+- bladecoding, DarkSouls3RemoveIntroScreens (MIT): https://github.com/bladecoding/DarkSouls3RemoveIntroScreens
+- FrankvdStam, SoulSplitter / SoulMemory (GPL-3.0, patterns used as facts, no code copied): https://github.com/FrankvdStam/SoulSplitter
+- TsudaKageyu, MinHook (BSD-2), vendored at `native/AutoBoot/vendor/minhook`: https://github.com/TsudaKageyu/minhook

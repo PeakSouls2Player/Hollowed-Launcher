@@ -1,0 +1,67 @@
+using System.Globalization;
+using System.Text;
+using DSCollection.Core.Model;
+
+namespace DSCollection.Core.Launch;
+
+/// <summary>How dscboot.dll drives the start of a game. Written to dscboot.ini before each launch.</summary>
+public sealed record AutoBootSettings
+{
+    /// <summary>Remove the publisher and engine logos (DS3 only; DSR and DS2 press through them).</summary>
+    public bool SkipLogos { get; init; } = true;
+
+    /// <summary>Press through the title screen and "Continue" until the character is in the world.</summary>
+    public bool Autoload { get; init; } = true;
+
+    /// <summary>"auto" (a fake pad when the game has XInput loaded, else keys), "xinput" or "keyboard".</summary>
+    public string Input { get; init; } = "auto";
+
+    /// <summary>XInput buttons pressed in turn: A, B, X, Y, START, BACK, UP, DOWN, LEFT, RIGHT, LB, RB, LS, RS.</summary>
+    public IReadOnlyList<string> Buttons { get; init; } = ["A"];
+
+    /// <summary>Keys pressed in turn when the keyboard is used: a letter or digit, RETURN, SPACE, arrows, TAB.</summary>
+    public IReadOnlyList<string> Keys { get; init; } = ["E"];
+
+    public int IntervalMs { get; init; } = 450;
+    public int HoldMs { get; init; } = 90;
+    public int StartDelayMs { get; init; }
+    public int TimeoutMs { get; init; } = 120_000;
+
+    /// <summary>
+    /// Starting values per game. The menu flows are written down from memory of the games and are
+    /// not verified yet (docs/research/autoboot.md); the boot log is how they get confirmed.
+    /// DS2 shows "Press Start" on its title, so it alternates START and A.
+    /// </summary>
+    public static AutoBootSettings DefaultFor(Game game) => game switch
+    {
+        Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"] },
+        _ => new AutoBootSettings(),
+    };
+
+    public string ToIni()
+    {
+        var sb = new StringBuilder();
+        sb.Append("; Written by the DSCollection launcher before each game start. Read by dscboot.dll.\r\n");
+        sb.Append("[autoboot]\r\n");
+        Line(sb, "enabled", "1");
+        Line(sb, "skip_logos", SkipLogos ? "1" : "0");
+        Line(sb, "autoload", Autoload ? "1" : "0");
+        Line(sb, "input", Input);
+        Line(sb, "buttons", string.Join(",", Buttons));
+        Line(sb, "keys", string.Join(",", Keys));
+        Line(sb, "interval_ms", IntervalMs);
+        Line(sb, "hold_ms", HoldMs);
+        Line(sb, "start_delay_ms", StartDelayMs);
+        Line(sb, "timeout_ms", TimeoutMs);
+        return sb.ToString();
+    }
+
+    private static void Line(StringBuilder sb, string key, int value) => Line(sb, key, value.ToString(CultureInfo.InvariantCulture));
+
+    private static void Line(StringBuilder sb, string key, string value)
+    {
+        if (value.IndexOfAny(['\r', '\n']) >= 0)
+            throw new ArgumentException($"Value for {key} cannot contain line breaks.");
+        sb.Append(key).Append(" = ").Append(value).Append("\r\n");
+    }
+}

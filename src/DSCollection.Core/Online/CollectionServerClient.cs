@@ -17,7 +17,7 @@ public sealed class CollectionServerException(HttpStatusCode status, string mess
 /// Launcher client for DSCollection.Server: Steam sign-in, profile, friends, presence, invites
 /// and the live event stream. BCL only and UI-agnostic; callers marshal to their UI thread.
 /// </summary>
-public sealed class CollectionServerClient : IDisposable
+public sealed partial class CollectionServerClient : IDisposable
 {
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
@@ -117,9 +117,10 @@ public sealed class CollectionServerClient : IDisposable
     /// <summary>
     /// Live friend updates and invites for as long as the launcher runs. Holding this open is
     /// what shows you as online. Ends when the server closes or <paramref name="ct"/> is cancelled;
-    /// call again to reconnect.
+    /// call again to reconnect. <paramref name="onConnected"/> runs once the socket is open.
     /// </summary>
-    public async IAsyncEnumerable<LiveEvent> ListenAsync([EnumeratorCancellation] CancellationToken ct = default)
+    public async IAsyncEnumerable<LiveEvent> ListenAsync([EnumeratorCancellation] CancellationToken ct = default,
+        Action? onConnected = null)
     {
         var token = _token ?? throw new InvalidOperationException("Sign in first.");
         var uri = new UriBuilder(new Uri(_http.BaseAddress!, "live"))
@@ -129,6 +130,7 @@ public sealed class CollectionServerClient : IDisposable
         }.Uri;
 
         using var socket = await _connectWebSocket(uri, ct);
+        onConnected?.Invoke();
         var buffer = new byte[16 * 1024];
         using var message = new MemoryStream();
         while (socket.State == WebSocketState.Open)

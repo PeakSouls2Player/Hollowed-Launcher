@@ -1,0 +1,53 @@
+namespace DSCollection.Core.Launch;
+
+public enum BootOutcome
+{
+    /// <summary>The character is standing in the world.</summary>
+    Ok,
+    /// <summary>The player pressed a pad button or Esc, so the DLL stopped pressing.</summary>
+    Takeover,
+    /// <summary>A Windows dialog opened (for example a Seamless Co-op error), so the DLL stopped pressing.</summary>
+    Dialog,
+    /// <summary>The DLL could not find the game's state (likely a game version it does not know) and pressed nothing.</summary>
+    NoState,
+    Timeout,
+    Unsupported,
+    Disabled,
+    /// <summary>No RESULT line from the DLL: it did not load, or the game closed first.</summary>
+    NoResult,
+}
+
+public sealed record BootResult(BootOutcome Outcome, string Detail);
+
+/// <summary>Reads dscboot.log, which every process the DLL was loaded into appends to.</summary>
+public static class BootLog
+{
+    /// <summary>The last RESULT line written by process <paramref name="pid"/>, or null.</summary>
+    public static BootResult? FindResult(string logText, int pid)
+    {
+        var marker = $" pid={pid} RESULT ";
+        BootResult? found = null;
+        foreach (var raw in logText.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            var at = line.IndexOf(marker, StringComparison.Ordinal);
+            if (at < 0) continue;
+            var rest = line[(at + marker.Length)..];
+            var word = rest.Split(' ', ':')[0];
+            found = new BootResult(Parse(word), rest);
+        }
+        return found;
+    }
+
+    private static BootOutcome Parse(string word) => word switch
+    {
+        "ok" => BootOutcome.Ok,
+        "takeover" => BootOutcome.Takeover,
+        "dialog" => BootOutcome.Dialog,
+        "no-state" => BootOutcome.NoState,
+        "timeout" => BootOutcome.Timeout,
+        "unsupported" => BootOutcome.Unsupported,
+        "disabled" => BootOutcome.Disabled,
+        _ => BootOutcome.NoResult,
+    };
+}

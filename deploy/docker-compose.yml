@@ -1,0 +1,101 @@
+# DSCollection online stack: Collection server (sign-in, friends, admission) plus private
+# ds3os servers for DS3 and DS2. Copy .env.example to .env, fill it in, then:
+#   docker compose up -d --build                    (Michael's PC, or a VPS without HTTPS)
+#   docker compose --profile https up -d --build    (VPS with a domain: adds Caddy for HTTPS)
+# Game ports must be the same inside and outside the container: the server tells the game
+# which port to use next.
+name: dscollection
+
+services:
+  collection:
+    build:
+      context: ..
+      dockerfile: src/DSCollection.Server/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${COLLECTION_HTTP_BIND:-0.0.0.0}:8080:8080"
+    volumes:
+      - collection-data:/data
+      - ds3os-keys:/keys:ro
+    environment:
+      Collection__PublicBaseUrl: ${COLLECTION_PUBLIC_URL:?}
+      Collection__Ds3os__InternalKey: ${COLLECTION_INTERNAL_KEY:?}
+      Collection__Ds3os__AcceptedBuilds__0: ${COLLECTION_BUILD:?}
+      Collection__Ds3os__AcceptedBuilds__1: ${COLLECTION_PREVIOUS_BUILD:-}
+      Collection__Ds3os__TrustForwardedFor: ${COLLECTION_BEHIND_PROXY:-false}
+      Collection__Ds3os__Servers__Ds3__Name: DSCollection (DS3)
+      Collection__Ds3os__Servers__Ds3__GameType: DarkSouls3
+      Collection__Ds3os__Servers__Ds3__Hostname: ${PUBLIC_HOSTNAME:?}
+      Collection__Ds3os__Servers__Ds3__LanHostname: ${LAN_HOSTNAME:-}
+      Collection__Ds3os__Servers__Ds3__PublicIp: ${PUBLIC_IP:-}
+      Collection__Ds3os__Servers__Ds3__Port: "50050"
+      Collection__Ds3os__Servers__Ds3__PublicKeyPath: /keys/ds3.public.key
+      Collection__Ds3os__Servers__Ds2__Name: DSCollection (DS2)
+      Collection__Ds3os__Servers__Ds2__GameType: DarkSouls2
+      Collection__Ds3os__Servers__Ds2__Hostname: ${PUBLIC_HOSTNAME:?}
+      Collection__Ds3os__Servers__Ds2__LanHostname: ${LAN_HOSTNAME:-}
+      Collection__Ds3os__Servers__Ds2__PublicIp: ${PUBLIC_IP:-}
+      Collection__Ds3os__Servers__Ds2__Port: "50150"
+      Collection__Ds3os__Servers__Ds2__PublicKeyPath: /keys/ds2.public.key
+
+  ds3:
+    build: ds3os
+    image: dscollection-ds3os
+    restart: unless-stopped
+    depends_on: [collection]
+    volumes:
+      - ds3-saved:/opt/ds3os/Saved
+      - ds3os-keys:/keys
+    environment: &ds3os-env
+      DSOS_GAME_TYPE: DarkSouls3
+      DSOS_KEY_NAME: ds3
+      DSOS_SERVER_NAME: DSCollection (DS3)
+      DSOS_HOSTNAME: ${PUBLIC_HOSTNAME:?}
+      DSOS_PRIVATE_HOSTNAME: ${LAN_HOSTNAME:-}
+      COLLECTION_ADMISSION_URL: http://collection:8080/internal/ds3os/admission
+      COLLECTION_INTERNAL_KEY: ${COLLECTION_INTERNAL_KEY:?}
+    ports:
+      - "50050:50050/tcp"
+      - "50000:50000/tcp"
+      - "50010:50010/udp"
+      - "127.0.0.1:50005:50005/tcp"   # admin web UI, this machine only
+
+  ds2:
+    image: dscollection-ds3os
+    restart: unless-stopped
+    depends_on: [collection, ds3]       # ds3 builds the shared image
+    volumes:
+      - ds2-saved:/opt/ds3os/Saved
+      - ds3os-keys:/keys
+    environment:
+      <<: *ds3os-env
+      DSOS_GAME_TYPE: DarkSouls2
+      DSOS_KEY_NAME: ds2
+      DSOS_SERVER_NAME: DSCollection (DS2)
+      DSOS_LOGIN_PORT: "50150"
+      DSOS_AUTH_PORT: "50100"
+      DSOS_GAME_PORT: "50110"
+      DSOS_WEBUI_PORT: "50105"
+    ports:
+      - "50150:50150/tcp"
+      - "50100:50100/tcp"
+      - "50110:50110/udp"
+      - "127.0.0.1:50105:50105/tcp"
+
+  caddy:
+    image: caddy:2.10
+    profiles: [https]
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME:?}
+    command: caddy reverse-proxy --from ${PUBLIC_HOSTNAME} --to collection:8080
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  collection-data:
+  ds3os-keys:
+  ds3-saved:
+  ds2-saved:
+  caddy-data:

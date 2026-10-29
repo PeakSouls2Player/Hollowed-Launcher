@@ -1,0 +1,388 @@
+From 4dc2577804e6e1ea1aa0f673f5c12c66c548832f Mon Sep 17 00:00:00 2001
+From: DSCollection <noreply@anthropic.com>
+Date: Thu, 29 Oct 2026 18:43:47 +0000
+Subject: [PATCH] Gate logins on the DSCollection server
+
+After a player's Steam ticket is validated, ask the Collection server
+(CollectionAdmissionUrl) whether this SteamID may play, and disconnect
+them unless it answers 204. Setting the URL also turns off master
+server advertising, so a Collection server is never listed publicly.
+
+NetHttpRequest gains AddHeader, SetTimeout and the response status code.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01CvoDwyw4Kv8oitqyqN6eNE
+---
+ Source/Server/Config/RuntimeConfig.cpp        |   2 +
+ Source/Server/Config/RuntimeConfig.h          |   9 ++
+ .../Server/Server/AuthService/AuthClient.cpp  | 118 ++++++++++++++----
+ Source/Server/Server/AuthService/AuthClient.h |  13 +-
+ Source/Server/Server/Server.cpp               |   7 ++
+ Source/Shared/Core/Network/NetHttpRequest.cpp |  24 ++++
+ Source/Shared/Core/Network/NetHttpRequest.h   |  12 ++
+ 7 files changed, 158 insertions(+), 27 deletions(-)
+
+diff --git a/Source/Server/Config/RuntimeConfig.cpp b/Source/Server/Config/RuntimeConfig.cpp
+index 747fd1a..38e01fe 100644
+--- a/Source/Server/Config/RuntimeConfig.cpp
++++ b/Source/Server/Config/RuntimeConfig.cpp
+@@ -284,6 +284,8 @@ bool RuntimeConfig::Serialize(nlohmann::json& Json, bool Loading)
+     SERIALIZE_VAR(ModsWhitelist);
+     SERIALIZE_VAR(ModsBlacklist);
+     SERIALIZE_VAR(ModsRequiredList);
++    SERIALIZE_VAR(CollectionAdmissionUrl);
++    SERIALIZE_VAR(CollectionAdmissionKey);
+ 
+     SERIALIZE_VAR(SupportSharding);
+ 
+diff --git a/Source/Server/Config/RuntimeConfig.h b/Source/Server/Config/RuntimeConfig.h
+index 7d8344e..bbd904b 100644
+--- a/Source/Server/Config/RuntimeConfig.h
++++ b/Source/Server/Config/RuntimeConfig.h
+@@ -194,6 +194,15 @@ public:
+     // Note: This is unimplemented right now, this is for future work.
+     std::string ModsRequiredList = "";
+ 
++    // DSCollection: if set, every player is checked against the Collection server after their
++    // steam ticket is validated, and disconnected unless it admits them. The server is called as
++    // GET <url>?steamId=<SteamID64>&game=<GameType> and must answer 204 to admit.
++    // Setting this also turns off Advertise, so the server never appears on the public master server.
++    std::string CollectionAdmissionUrl = "";
++
++    // DSCollection: shared secret sent to CollectionAdmissionUrl in the X-Collection-Key header.
++    std::string CollectionAdmissionKey = "";
++
+     // Network port the login server listens for connections on.
+     int LoginServerPort = 50050;
+ 
+diff --git a/Source/Server/Server/AuthService/AuthClient.cpp b/Source/Server/Server/AuthService/AuthClient.cpp
+index 697ca72..fc539a9 100644
+--- a/Source/Server/Server/AuthService/AuthClient.cpp
++++ b/Source/Server/Server/AuthService/AuthClient.cpp
+@@ -21,6 +21,7 @@
+ #include "Shared/Core/Utils/Random.h"
+ #include "Shared/Core/Utils/Strings.h"
+ #include "Shared/Core/Network/NetConnection.h"
++#include "Shared/Core/Network/NetHttpRequest.h"
+ 
+ #include "Config/BuildConfig.h"
+ #include "Config/RuntimeConfig.h"
+@@ -221,7 +222,6 @@ bool AuthClient::Poll()
+             if (MessageStream->Receive(&Message))
+             {
+                 const RuntimeConfig& RuntimeConfig = Service->GetServer()->GetConfig();
+-                std::string ServerIP = Service->GetServer()->GetPublicIP().ToString();
+ 
+                 // Format Note:
+                 // The message payload is stored as:
+@@ -262,40 +262,64 @@ bool AuthClient::Poll()
+                     }
+                 }
+ 
+-                // If user IP is on a private network, we can assume they are on our LAN
+-                // and return our internal IP address.
+-                if (Connection->GetAddress().IsPrivateNetwork())
+-                {
+-                    ServerIP = Service->GetServer()->GetPrivateIP().ToString();
+-                    LogS(GetName().c_str(), "Directing auth client to our private ip (%s) as appears to be on private subnet.", ServerIP.c_str());
+-                }
++                SteamTicketMessageIndex = Message.Header.msg_index;
++                LastMessageReceivedTime = GetSeconds();
+ 
+-                Frpg2GameServerInfo GameInfo;
+-                memset(GameInfo.stack_data, 0, sizeof(GameInfo.stack_data));
+-                memset(GameInfo.game_server_ip, 0, sizeof(GameInfo.game_server_ip));
+-                FillRandomBytes((uint8_t*)&GameInfo.auth_token, 8);
+-                memcpy(GameInfo.game_server_ip, ServerIP.data(), ServerIP.size() + 1);
+-                GameInfo.game_port = RuntimeConfig.GameServerPort;
+-                GameInfo.SwapEndian();
++                // DSCollection: only players the Collection server has admitted may continue.
++                if (!RuntimeConfig.CollectionAdmissionUrl.empty())
++                {
++                    AdmissionSteamId = SteamIdStruct.ConvertToUint64();
++
++                    AdmissionRequest = std::make_shared<NetHttpRequest>();
++                    AdmissionRequest->SetMethod(NetHttpMethod::GET);
++                    AdmissionRequest->SetUrl(StringFormat("%s?steamId=%llu&game=%s",
++                        RuntimeConfig.CollectionAdmissionUrl.c_str(),
++                        (unsigned long long)AdmissionSteamId,
++                        GameTypeStrings[(int)Service->GetServer()->GetGameType()]));
++                    AdmissionRequest->AddHeader("X-Collection-Key: " + RuntimeConfig.CollectionAdmissionKey);
++                    AdmissionRequest->SetTimeout(10);
++                    if (!AdmissionRequest->SendAsync())
++                    {
++                        WarningS(GetName().c_str(), "Disconnecting client as the Collection admission request could not be started.");
++                        return true;
++                    }
+ 
+-                Frpg2Message Response;
+-                Response.Payload.resize(sizeof(GameInfo));
+-                memcpy(Response.Payload.data(), &GameInfo, sizeof(GameInfo));
++                    State = AuthClientState::WaitingForCollectionAdmission;
++                    break;
++                }
+ 
+-                if (!MessageStream->Send(Response, Frpg2MessageType::Reply, Message.Header.msg_index))
++                if (!SendGameServerInfo())
+                 {
+-                    WarningS(GetName().c_str(), "Disconnecting client as failed to game server info.");
+                     return true;
+                 }
++            }
++            break;
++        }
+ 
+-                // Store authentication state in game service.
+-                std::shared_ptr<GameService> GameServiceInstance = Service->GetServer()->GetService<GameService>();
+-                GameServiceInstance->CreateAuthToken(GameInfo.auth_token, GameCwcKey);
++    // DSCollection: waiting for the Collection server to admit or refuse this player.
++    case AuthClientState::WaitingForCollectionAdmission:
++        {
++            if (AdmissionRequest->InProgress())
++            {
++                break;
++            }
+ 
+-                LastMessageReceivedTime = GetSeconds();
++            std::shared_ptr<NetHttpResponse> Response = AdmissionRequest->GetResponse();
++            AdmissionRequest = nullptr;
+ 
+-                VerboseS(GetName().c_str(), "Authentication complete.");
+-                State = AuthClientState::Complete;
++            long Status = Response ? Response->GetStatusCode() : 0;
++            if (Status != 204 && Status != 200)
++            {
++                WarningS(GetName().c_str(), "Disconnecting client as the Collection server did not admit steam id %llu (http status %li).",
++                    (unsigned long long)AdmissionSteamId, Status);
++                return true;
++            }
++
++            LogS(GetName().c_str(), "Collection server admitted steam id %llu.", (unsigned long long)AdmissionSteamId);
++
++            if (!SendGameServerInfo())
++            {
++                return true;
+             }
+             break;
+         }
+@@ -311,6 +335,48 @@ bool AuthClient::Poll()
+     return false;
+ }
+ 
++bool AuthClient::SendGameServerInfo()
++{
++    const RuntimeConfig& RuntimeConfig = Service->GetServer()->GetConfig();
++    std::string ServerIP = Service->GetServer()->GetPublicIP().ToString();
++
++    // If user IP is on a private network, we can assume they are on our LAN
++    // and return our internal IP address.
++    if (Connection->GetAddress().IsPrivateNetwork())
++    {
++        ServerIP = Service->GetServer()->GetPrivateIP().ToString();
++        LogS(GetName().c_str(), "Directing auth client to our private ip (%s) as appears to be on private subnet.", ServerIP.c_str());
++    }
++
++    Frpg2GameServerInfo GameInfo;
++    memset(GameInfo.stack_data, 0, sizeof(GameInfo.stack_data));
++    memset(GameInfo.game_server_ip, 0, sizeof(GameInfo.game_server_ip));
++    FillRandomBytes((uint8_t*)&GameInfo.auth_token, 8);
++    memcpy(GameInfo.game_server_ip, ServerIP.data(), ServerIP.size() + 1);
++    GameInfo.game_port = RuntimeConfig.GameServerPort;
++    GameInfo.SwapEndian();
++
++    Frpg2Message Response;
++    Response.Payload.resize(sizeof(GameInfo));
++    memcpy(Response.Payload.data(), &GameInfo, sizeof(GameInfo));
++
++    if (!MessageStream->Send(Response, Frpg2MessageType::Reply, SteamTicketMessageIndex))
++    {
++        WarningS(GetName().c_str(), "Disconnecting client as failed to game server info.");
++        return false;
++    }
++
++    // Store authentication state in game service.
++    std::shared_ptr<GameService> GameServiceInstance = Service->GetServer()->GetService<GameService>();
++    GameServiceInstance->CreateAuthToken(GameInfo.auth_token, GameCwcKey);
++
++    LastMessageReceivedTime = GetSeconds();
++
++    VerboseS(GetName().c_str(), "Authentication complete.");
++    State = AuthClientState::Complete;
++    return true;
++}
++
+ std::string AuthClient::GetName()
+ {
+     return Connection->GetName();
+diff --git a/Source/Server/Server/AuthService/AuthClient.h b/Source/Server/Server/AuthService/AuthClient.h
+index 81dc42c..8f6d670 100644
+--- a/Source/Server/Server/AuthService/AuthClient.h
++++ b/Source/Server/Server/AuthService/AuthClient.h
+@@ -20,6 +20,7 @@ class NetConnection;
+ class Frpg2PacketStream;
+ class Frpg2MessageStream;
+ class RSAKeyPair;
++class NetHttpRequest;
+ 
+ // Response data sent in as part of the authentication flow. No idea
+ // why they didn't just use a protobuf for this.
+@@ -75,6 +76,7 @@ enum class AuthClientState
+     WaitingForServiceStatusRequest,
+     WaitingForKeyData,
+     WaitingForSteamTicket,
++    WaitingForCollectionAdmission,
+     Complete,
+ };
+ 
+@@ -89,7 +91,11 @@ public:
+ 
+     std::string GetName();
+ 
+-private:    
++private:
++    // Sends the game server address and token, the final step of authentication.
++    bool SendGameServerInfo();
++
++    
+     AuthService* Service;
+ 
+     std::shared_ptr<NetConnection> Connection;
+@@ -102,6 +108,11 @@ private:
+ 
+     std::string SteamId;
+ 
++    // DSCollection admission check, see RuntimeConfig::CollectionAdmissionUrl.
++    std::shared_ptr<NetHttpRequest> AdmissionRequest;
++    uint64_t AdmissionSteamId = 0;
++    uint32_t SteamTicketMessageIndex = 0;
++
+     AuthClientState State = AuthClientState::WaitingForHandshakeRequest;
+ 
+ };
+\ No newline at end of file
+diff --git a/Source/Server/Server/Server.cpp b/Source/Server/Server/Server.cpp
+index f57e19a..a9ca7e1 100644
+--- a/Source/Server/Server/Server.cpp
++++ b/Source/Server/Server/Server.cpp
+@@ -115,6 +115,13 @@ bool Server::Init()
+         }
+     }
+ 
++    // DSCollection servers are private: never list them on the public master server.
++    if (!Config.CollectionAdmissionUrl.empty() && Config.Advertise)
++    {
++        Log("CollectionAdmissionUrl is set, so this server will not be advertised on the master server.");
++        Config.Advertise = false;
++    }
++
+     // Disable all but error messages if configured.
+     if (Config.QuietLogging)
+     {
+diff --git a/Source/Shared/Core/Network/NetHttpRequest.cpp b/Source/Shared/Core/Network/NetHttpRequest.cpp
+index 262212a..cf7ba93 100644
+--- a/Source/Shared/Core/Network/NetHttpRequest.cpp
++++ b/Source/Shared/Core/Network/NetHttpRequest.cpp
+@@ -35,6 +35,11 @@ bool NetHttpResponse::GetWasSuccess()
+     return WasSuccess;
+ }
+ 
++long NetHttpResponse::GetStatusCode()
++{
++    return StatusCode;
++}
++
+ void NetHttpRequest::SetUrl(const std::string& InPath)
+ {
+     Url = InPath;
+@@ -50,6 +55,16 @@ void NetHttpRequest::SetBody(const std::vector<uint8_t>& InBody)
+     Body = InBody;
+ }
+ 
++void NetHttpRequest::AddHeader(const std::string& Header)
++{
++    ExtraHeaders.push_back(Header);
++}
++
++void NetHttpRequest::SetTimeout(long Seconds)
++{
++    TimeoutSeconds = Seconds;
++}
++
+ void NetHttpRequest::SetBody(const std::string& InBody)
+ {
+     Body.assign((uint8_t*)InBody.data(), (uint8_t*)InBody.data() + InBody.size());
+@@ -74,6 +89,10 @@ bool NetHttpRequest::StartRequest()
+     Headers = curl_slist_append(Headers, "Accept: application/json");
+     Headers = curl_slist_append(Headers, "Content-Type: application/json");
+     Headers = curl_slist_append(Headers, "charset: utf-8");
++    for (const std::string& Header : ExtraHeaders)
++    {
++        Headers = curl_slist_append(Headers, Header.c_str());
++    }
+ 
+     curl_easy_setopt(Handle, CURLOPT_URL, Url.c_str());
+     curl_easy_setopt(Handle, CURLOPT_WRITEFUNCTION, ReceiveBodyFunction);
+@@ -81,6 +100,10 @@ bool NetHttpRequest::StartRequest()
+     curl_easy_setopt(Handle, CURLOPT_HTTPHEADER, Headers);
+     curl_easy_setopt(Handle, CURLOPT_SSL_VERIFYPEER, false);
+     curl_easy_setopt(Handle, CURLOPT_SSL_VERIFYHOST, false);
++    if (TimeoutSeconds > 0)
++    {
++        curl_easy_setopt(Handle, CURLOPT_TIMEOUT, TimeoutSeconds);
++    }
+ 
+     switch (Method)
+     {
+@@ -115,6 +138,7 @@ void NetHttpRequest::PollRequest()
+     {
+         Complete = true;
+         Response->WasSuccess = (Result == CURLE_OK);
++        curl_easy_getinfo(Handle, CURLINFO_RESPONSE_CODE, &Response->StatusCode);
+     }
+ 
+     if (Complete)
+diff --git a/Source/Shared/Core/Network/NetHttpRequest.h b/Source/Shared/Core/Network/NetHttpRequest.h
+index ac79666..b8434b4 100644
+--- a/Source/Shared/Core/Network/NetHttpRequest.h
++++ b/Source/Shared/Core/Network/NetHttpRequest.h
+@@ -34,11 +34,15 @@ public:
+     std::vector<uint8_t> GetBody();
+     bool GetWasSuccess();
+ 
++    // HTTP status code of the response, or 0 if no response was received.
++    long GetStatusCode();
++
+ private:
+     friend class NetHttpRequest;
+ 
+     std::vector<uint8_t> Body;
+     bool WasSuccess = false;
++    long StatusCode = 0;
+ 
+ };
+ 
+@@ -52,6 +56,12 @@ public:
+     void SetBody(const std::string& Body);
+     void SetBody(const std::vector<uint8_t>& Body);
+ 
++    // Adds a raw header line, eg. "X-Collection-Key: abc".
++    void AddHeader(const std::string& Header);
++
++    // Fails the request if it takes longer than this. 0 waits forever.
++    void SetTimeout(long Seconds);
++
+     bool Send();
+     bool SendAsync();
+ 
+@@ -71,6 +81,8 @@ private:
+     NetHttpMethod Method = NetHttpMethod::GET;
+     std::string Url = "/";
+     std::shared_ptr<NetHttpResponse> Response;
++    std::vector<std::string> ExtraHeaders;
++    long TimeoutSeconds = 0;
+ 
+     CURL* Handle = nullptr;
+     CURLM* HandleMulti = nullptr;
+-- 
+2.43.0
+

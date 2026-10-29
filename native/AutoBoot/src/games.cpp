@@ -1,0 +1,161 @@
+#include "games.h"
+#include "memory.h"
+
+#include <windows.h>
+#include <algorithm>
+#include <cstring>
+
+// The AOB patterns and pointer chains below are facts about the games' code, taken from
+// SoulMemory (FrankvdStam/SoulSplitter, src/SoulMemory/*) where they are used to detect
+// loading and the player for LiveSplit. No SoulMemory code is copied. The DS3 logo patch
+// is the one in bladecoding/DarkSouls3RemoveIntroScreens (MIT), turned into a pattern so
+// it does not depend on per-version offsets. See docs/research/autoboot.md.
+
+namespace autoboot {
+
+const char* GameName(GameId game) {
+    switch (game) {
+        case GameId::Dsr: return "dsr";
+        case GameId::Ds2: return "ds2";
+        case GameId::Ds3: return "ds3";
+        default: return "unknown";
+    }
+}
+
+GameId DetectGame() {
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    const wchar_t* name = wcsrchr(path, L'\\');
+    name = name ? name + 1 : path;
+    if (_wcsicmp(name, L"DarkSoulsRemastered.exe") == 0) return GameId::Dsr;
+    if (_wcsicmp(name, L"DarkSoulsII.exe") == 0) return GameId::Ds2;
+    if (_wcsicmp(name, L"DarkSoulsIII.exe") == 0) return GameId::Ds3;
+    return GameId::Unknown;
+}
+
+GameState::GameState(GameId game) : game_(game) {
+    switch (game) {
+        case GameId::Ds3:
+            refs_ = {
+                {"WorldChrMan", "48 8b 0d ? ? ? ? 45 33 c0 48 8d 55 e7 e8 ? ? ? ? 0f 2f 73 70 72 0d f3 ? ? ? ? ? ? ? ? 0f 11 43 70", 3, 7},
+                {"Loading", "c6 05 ? ? ? ? ? e8 ? ? ? ? 84 c0 0f 94 c0 e9", 2, 7},
+            };
+            // call X; nop; mov r8,r15; mov rdx,r12; mov rcx,rax; call Y  ->  zero the two
+            // out-pointers so the logo step is never created (bladecoding's patch).
+            logoPatches_ = {
+                {"ds3-nologo", "e8 ? ? ? ? 90 4d 8b c7 49 8b d4 48 8b c8 e8 ? ? ? ?",
+                 {0x48, 0x31, 0xC0, 0x48, 0x89, 0x02, 0x49, 0x89, 0x04, 0x24,
+                  0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90}},
+            };
+            break;
+        case GameId::Dsr:
+            refs_ = {
+                {"WorldChrMan", "48 8b 0d ? ? ? ? 0f 28 f1 48 85 c9 74 ? 48 89 7c", 3, 7},
+            };
+            break;
+        case GameId::Ds2:
+            refs_ = {
+                {"GameManagerImp", "48 8b 35 ? ? ? ? 48 8b e9 48 85 f6", 3, 7},
+                {"LoadState", "48 89 05 ? ? ? ? b0 01 48 83 c4 28", 3, 7},
+            };
+            break;
+        default:
+            break;
+    }
+    addresses_.assign(refs_.size(), 0);
+    matchCounts_.assign(refs_.size(), 0);
+}
+
+void GameState::Resolve() {
+    auto image = MainModule();
+    for (size_t i = 0; i < refs_.size(); i++) {
+        if (addresses_[i]) continue;
+        auto matches = FindAll(image, ParsePattern(refs_[i].pattern), 2);
+        matchCounts_[i] = static_cast<int>(matches.size());
+        // Take the first match, as SoulMemory does; a second match is logged.
+        if (!matches.empty()) {
+            addresses_[i] = reinterpret_cast<uintptr_t>(
+                ResolveRelative(matches[0], refs_[i].relOffset, refs_[i].instrLength));
+        }
+    }
+}
+
+bool GameState::Resolved() const {
+    return !refs_.empty() && std::all_of(addresses_.begin(), addresses_.end(), [](uintptr_t a) { return a != 0; });
+}
+
+std::string GameState::Describe() const {
+    std::string out;
+    auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    for (size_t i = 0; i < refs_.size(); i++) {
+        char line[160];
+        if (addresses_[i])
+            snprintf(line, sizeof(line), "%s=exe+0x%llx (%d match%s) ", refs_[i].name,
+                     (unsigned long long)(addresses_[i] - base), matchCounts_[i], matchCounts_[i] == 1 ? "" : "es");
+        else
+            snprintf(line, sizeof(line), "%s=not-found ", refs_[i].name);
+        out += line;
+    }
+    return out;
+}
+
+uintptr_t GameState::Addr(const char* name) const {
+    for (size_t i = 0; i < refs_.size(); i++)
+        if (strcmp(refs_[i].name, name) == 0) return addresses_[i];
+    return 0;
+}
+
+Tri GameState::PlayerLoaded() const {
+    uintptr_t out = 0, value = 0;
+    switch (game_) {
+        case GameId::Ds3: {
+            // [WorldChrMan] + 0x80 = PlayerIns; null on the title screen and main menu.
+            auto base = Addr("WorldChrMan");
+            if (!base) return Tri::Unknown;
+            if (!FollowChain(base, {0x80}, out) || !ReadPtr(out, value)) return Tri::No;
+            return value ? Tri::Yes : Tri::No;
+        }
+        case GameId::Dsr: {
+            // [WorldChrManImp] + 0x68 = PlayerIns.
+            auto base = Addr("WorldChrMan");
+            if (!base) return Tri::Unknown;
+            if (!FollowChain(base, {0x68}, out) || !ReadPtr(out, value)) return Tri::No;
+            return value ? Tri::Yes : Tri::No;
+        }
+        case GameId::Ds2: {
+            // [GameManagerImp] + 0xD0 = the player's character; SoulMemory reads position and
+            // attributes through it, so it is set only while a character is in the world.
+            auto base = Addr("GameManagerImp");
+            if (!base) return Tri::Unknown;
+            if (!FollowChain(base, {0xD0}, out) || !ReadPtr(out, value)) return Tri::No;
+            return value ? Tri::Yes : Tri::No;
+        }
+        default:
+            return Tri::Unknown;
+    }
+}
+
+Tri GameState::Loading() const {
+    switch (game_) {
+        case GameId::Ds3: {
+            // SoulMemory reads an int32 one byte before the flag's resolved address.
+            auto addr = Addr("Loading");
+            if (!addr) return Tri::Unknown;
+            int32_t v = 0;
+            if (!ReadI32(addr - 1, v)) return Tri::Unknown;
+            return v != 0 ? Tri::Yes : Tri::No;
+        }
+        case GameId::Ds2: {
+            auto base = Addr("LoadState");
+            if (!base) return Tri::Unknown;
+            uintptr_t field = 0;
+            int32_t v = 0;
+            if (!FollowChain(base, {0x11C}, field) || !ReadI32(field, v)) return Tri::Unknown;
+            return v == 1 ? Tri::Yes : Tri::No;
+        }
+        default:
+            return Tri::Unknown;  // DSR: no loading flag known; the player check is enough
+    }
+}
+
+}  // namespace autoboot

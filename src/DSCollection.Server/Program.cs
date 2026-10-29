@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(sp =>
     sp.GetRequiredService<IConfiguration>().GetSection("Collection").Get<ServerSettings>() ?? new ServerSettings());
 builder.Services.AddSingleton(sp => new Store(sp.GetRequiredService<ServerSettings>().DatabasePath));
+builder.Services.AddSingleton(sp => new Ds3osAdmissions(sp.GetRequiredService<ServerSettings>().DatabasePath));
 builder.Services.AddSingleton<LiveHub>();
 builder.Services.AddSingleton<PendingSignIns>();
 builder.Services.AddHttpClient<ISteamOpenIdVerifier, SteamOpenIdVerifier>();
@@ -158,6 +159,8 @@ api.Map("/live", async (HttpContext http, LiveHub hub) =>
     return Results.Empty;
 });
 
+Ds3osEndpoints.Map(app, api);
+
 app.Run();
 
 static string Page(string message) =>
@@ -170,6 +173,8 @@ public sealed class ServerSettings
     public string DatabasePath { get; set; } = "dscollection.db";
     /// <summary>Enables POST /auth/dev. Never turn on for a public server.</summary>
     public bool DevSignIn { get; set; }
+    /// <summary>Private ds3os game servers; see Ds3osEndpoints.</summary>
+    public Ds3osSettings Ds3os { get; set; } = new();
 }
 
 public sealed record DevSignInRequest(string SteamId);

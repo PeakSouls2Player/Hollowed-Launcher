@@ -1,0 +1,44 @@
+# dscboot.dll
+
+This DLL is loaded by `DSCollection.Core.Launch.GameBooter` into DSR, DS2 SotFS or DS3 right after the game starts. It removes the DS3 logos and presses through the title screen and Continue until the character is in the world. Design and evidence: [`docs/research/autoboot.md`](../../docs/research/autoboot.md).
+
+## Build
+
+On Windows, with Visual Studio 2022 or the Build Tools (C++ workload):
+
+```powershell
+cmake -S native\AutoBoot -B native\AutoBoot\build -A x64
+cmake --build native\AutoBoot\build --config Release
+# -> native\AutoBoot\build\Release\dscboot.dll
+```
+
+On Linux, with MinGW-w64 (this is how the prebuilt DLL was made):
+
+```bash
+cmake -S native/AutoBoot -B build/dscboot -DCMAKE_TOOLCHAIN_FILE="$PWD/native/AutoBoot/mingw-x64.cmake" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/dscboot
+```
+
+## dscboot.ini
+
+The launcher writes this file next to the DLL (`AutoBootSettings.ToIni`). You can edit it by hand to tune a game, and the next launch rewrites it.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | 1 | 0 = do nothing |
+| `skip_logos` | 1 | DS3 logo patch |
+| `autoload` | 1 | press through title and Continue |
+| `input` | auto | `auto`, `xinput` (fake pad) or `keyboard` (SendInput, only while the game has focus) |
+| `buttons` | `A` (DS2: `START,A`) | pad buttons pressed in turn |
+| `keys` | `E` (DS2: `RETURN`) | keys pressed in turn in keyboard mode |
+| `interval_ms` / `hold_ms` | 450 / 90 | press rhythm |
+| `start_delay_ms` | 0 | wait before the first press |
+| `timeout_ms` | 120000 | give up after this |
+| `settle_ms` | 1500 | how long the player must exist before stopping |
+| `no_state_ms` | 20000 | give up (pressing nothing) if the game's state is not found by then |
+
+Press Esc or any pad button to take over at any time.
+
+## Smoke test
+
+`test/fakegame.cpp` is a fake `DarkSoulsIII.exe`: it plants the DS3 patterns, polls XInput like a game, and walks title → menu → loading → world. Build it next to the DLL and run it under Wine or Windows. Exit code 0 means the DLL drove it into the world and patched the logo site.

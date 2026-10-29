@@ -1,0 +1,128 @@
+using System.Diagnostics;
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using DSCollection.Core.Model;
+
+namespace DSCollection.Core.Launch;
+
+/// <summary>
+/// Takes a game from "start it" to "the character is standing in the world": starts it through
+/// whatever launch path the caller chose, finds the game's process, loads dscboot.dll into it,
+/// and waits for the DLL's result. Falls back to a timed key script when the DLL cannot drive.
+///
+/// The caller owns how the game starts, so this composes with every launch path, e.g.
+/// <c>() => seamlessSession.Launch()</c> for Seamless Co-op, a mod launcher, or the Steam URL.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class GameBooter
+{
+    private readonly string _dllSource;
+    private readonly string _workDir;
+
+    /// <param name="dllSource">The built dscboot.dll shipped with the launcher.</param>
+    /// <param name="workDir">Where the DLL copy, dscboot.ini and dscboot.log live, e.g. %LOCALAPPDATA%\DSCollection\autoboot.</param>
+    public GameBooter(string dllSource, string workDir)
+    {
+        _dllSource = dllSource;
+        _workDir = workDir;
+    }
+
+    public static string DefaultWorkDir =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "autoboot");
+
+    public string LogPath => Path.Combine(_workDir, "dscboot.log");
+
+    /// <summary>Fallback key script per game; null turns the fallback off. Defaults to <see cref="KeyScript.DefaultFor"/>.</summary>
+    public Func<Game, string?> FallbackScript { get; init; } = KeyScript.DefaultFor;
+
+    public event Action<string>? Status;
+
+    /// <param name="start">Starts the game (or the launcher that starts it). The returned process, if any, is not the one injected.</param>
+    public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
+    {
+        settings ??= AutoBootSettings.DefaultFor(game);
+        var dll = Stage(settings);
+        var startedAfter = DateTime.Now;
+        using (start()) { }
+        Report($"Waiting for {GameProcesses.ProcessName(game)}.exe");
+
+        // A game started outside Steam can exit at once and be restarted by Steam with a new
+        // process id, so a game that exits before the DLL reports gets one more try.
+        var tried = new HashSet<int>();
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            using var process = await GameProcesses.WaitForNewAsync(game, startedAfter, TimeSpan.FromSeconds(90), tried, ct).ConfigureAwait(false);
+            if (process is null)
+                return new BootResult(BootOutcome.NoResult, "The game did not start within 90 seconds.");
+            tried.Add(process.Id);
+
+            try
+            {
+                DllInjector.Inject(process, dll, TimeSpan.FromSeconds(15));
+                Report($"Boot DLL loaded into pid {process.Id}");
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                if (process.HasExited) continue;
+                Report($"Could not load the boot DLL: {e.Message}");
+                return await FallbackAsync(game, process, new BootResult(BootOutcome.NoResult, e.Message), ct).ConfigureAwait(false);
+            }
+
+            var result = await WaitForResultAsync(process, TimeSpan.FromMilliseconds(settings.TimeoutMs + 15_000), ct).ConfigureAwait(false);
+            if (result is null && process.HasExited) continue;
+            result ??= new BootResult(BootOutcome.NoResult, "The boot DLL did not report.");
+            Report($"Boot result: {result.Outcome} ({result.Detail})");
+            return result.Outcome is BootOutcome.NoState or BootOutcome.NoResult
+                ? await FallbackAsync(game, process, result, ct).ConfigureAwait(false)
+                : result;
+        }
+        return new BootResult(BootOutcome.NoResult, "The game kept exiting before it finished starting.");
+    }
+
+    /// <summary>Copies the DLL under a content-hashed name (a running game keeps the old file locked) and writes the ini next to it.</summary>
+    private string Stage(AutoBootSettings settings)
+    {
+        Directory.CreateDirectory(_workDir);
+        var bytes = File.ReadAllBytes(_dllSource);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes))[..12];
+        var dll = Path.Combine(_workDir, $"dscboot-{hash}.dll");
+        if (!File.Exists(dll)) File.WriteAllBytes(dll, bytes);
+        File.WriteAllText(Path.Combine(_workDir, "dscboot.ini"), settings.ToIni());
+        return dll;
+    }
+
+    private async Task<BootResult?> WaitForResultAsync(Process game, TimeSpan timeout, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline && !game.HasExited)
+        {
+            var result = ReadResult(game.Id);
+            if (result is not null) return result;
+            await Task.Delay(250, ct).ConfigureAwait(false);
+        }
+        return ReadResult(game.Id);
+    }
+
+    private BootResult? ReadResult(int pid)
+    {
+        try
+        {
+            using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return BootLog.FindResult(reader.ReadToEnd(), pid);
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    private async Task<BootResult> FallbackAsync(Game game, Process process, BootResult dllResult, CancellationToken ct)
+    {
+        var script = FallbackScript(game);
+        if (script is null) return dllResult;
+        Report("Using the fallback key script");
+        var done = await KeyScript.RunAsync(process, KeyScript.Parse(script), ct).ConfigureAwait(false);
+        return new BootResult(dllResult.Outcome, $"{dllResult.Detail}; fallback key script {(done ? "played" : "gave up")}");
+    }
+
+    private void Report(string message) => Status?.Invoke(message);
+}

@@ -1,0 +1,69 @@
+// Smoke test host for dscboot.dll, built as DarkSoulsIII.exe and run under Wine or Windows.
+// It plants the DS3 patterns dscboot scans for, polls XInput like a game, and walks a tiny
+// title -> main menu -> loading -> in world flow when it sees the A button go down.
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+struct Gamepad { WORD wButtons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
+struct State { DWORD packet; Gamepad pad; };
+using GetStateFn = DWORD(WINAPI*)(DWORD, State*);
+
+// The fake engine statics.
+static uintptr_t g_worldChrMan = 0;        // -> WorldChrMan object
+static uint8_t g_worldChrManObj[0x100];    // +0x80 = PlayerIns
+static int32_t g_loadingFlag[2] = {0, 0};  // dscboot reads the int32 one byte before the resolved address
+static uintptr_t g_playerIns = 0x1234;
+
+static uint8_t g_code[256] = {
+    // WorldChrMan: 48 8b 0d rel32 | 45 33 c0 48 8d 55 e7 e8 rel32 0f 2f 73 70 72 0d f3 x8 0f 11 43 70
+    0x48, 0x8b, 0x0d, 0, 0, 0, 0, 0x45, 0x33, 0xc0, 0x48, 0x8d, 0x55, 0xe7, 0xe8, 1, 2, 3, 4,
+    0x0f, 0x2f, 0x73, 0x70, 0x72, 0x0d, 0xf3, 9, 9, 9, 9, 9, 9, 9, 9, 0x0f, 0x11, 0x43, 0x70,
+    0xcc, 0xcc,
+    // Loading (offset 40): c6 05 rel32 imm8 | e8 rel32 84 c0 0f 94 c0 e9
+    0xc6, 0x05, 0, 0, 0, 0, 0x01, 0xe8, 1, 2, 3, 4, 0x84, 0xc0, 0x0f, 0x94, 0xc0, 0xe9,
+    0xcc, 0xcc,
+    // Logo site (offset 60): e8 rel32 90 4d 8b c7 49 8b d4 48 8b c8 e8 rel32
+    0xe8, 5, 6, 7, 8, 0x90, 0x4d, 0x8b, 0xc7, 0x49, 0x8b, 0xd4, 0x48, 0x8b, 0xc8, 0xe8, 5, 6, 7, 8,
+};
+
+static void SetRel(int at, int instrLen, const void* target) {
+    int32_t rel = (int32_t)((intptr_t)target - (intptr_t)(g_code + at + instrLen));
+    memcpy(g_code + at + (at == 40 ? 2 : 3), &rel, 4);
+}
+
+int main() {
+    g_worldChrMan = (uintptr_t)g_worldChrManObj;
+    SetRel(0, 7, &g_worldChrMan);
+    SetRel(40, 7, (uint8_t*)g_loadingFlag + 1);
+
+    HMODULE xi = LoadLibraryW(L"xinput1_3.dll");
+    auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
+    if (!getState) { printf("FAKEGAME no xinput\n"); return 2; }
+    if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEGAME LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
+
+    enum { Title, Menu, Loading, World } phase = Title;
+    const char* names[] = {"title", "menu", "loading", "world"};
+    bool wasDown = false;
+    ULONGLONG start = GetTickCount64(), loadStart = 0;
+    while (GetTickCount64() - start < 30000) {
+        State s{};
+        bool down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
+        bool edge = down && !wasDown;
+        wasDown = down;
+        auto before = phase;
+        if (phase == Title && edge) phase = Menu;
+        else if (phase == Menu && edge) { phase = Loading; loadStart = GetTickCount64(); g_loadingFlag[0] = 0x100; }
+        else if (phase == Loading && GetTickCount64() - loadStart > 2000) {
+            phase = World; g_loadingFlag[0] = 0;
+            memcpy(g_worldChrManObj + 0x80, &g_playerIns, sizeof(g_playerIns));
+        }
+        if (phase != before) printf("FAKEGAME t=%llu %s\n", GetTickCount64() - start, names[phase]);
+        if (phase == World && GetTickCount64() - loadStart > 6000) break;
+        Sleep(16);
+    }
+    bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0;
+    printf("FAKEGAME end phase=%s logo_patched=%d\n", names[phase], patched);
+    return phase == World && patched ? 0 : 1;
+}

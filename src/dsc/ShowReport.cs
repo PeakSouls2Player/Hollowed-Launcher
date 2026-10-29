@@ -304,8 +304,8 @@ public sealed class ShowReportBuilder
                 note = "event flags from data/bosses/dsr.tsv (2 sources agree); the flag region is located per save (see warnings)";
                 break;
             case Game.Ds2:
-                detectable = Ds2EventFlags.BossStateBytes.Count;
-                note = $"only {detectable} of {table.Rows.Count} DS2 bosses are detectable (world-entry bytes from sl2-analyzer, single source); an empty list does not mean no boss is dead";
+                detectable = Ds2BossFlags.Bosses.Count;
+                note = "once-killed flags and kill counts from data/bosses/ds2-save-bosses.tsv (rule observed on a third-party NG+2 save; NG+ behaviour unknown)";
                 break;
             default:
                 detectable = table.Rows.Count(r => int.TryParse(r.Flag, out int f) && Ds3EventFlags.BlockOf(f) != null);

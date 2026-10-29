@@ -1,0 +1,292 @@
+// dscboot.dll: injected by the DSCollection launcher into DSR, DS2 SotFS or DS3 right after
+// the game starts. It removes the DS3 logo screens and presses through the title screen and
+// "Continue" until the player is standing in the world, then gets out of the way.
+//
+// Settings come from dscboot.ini next to this DLL (written by the launcher before each
+// launch); progress goes to dscboot.log next to it. The last line the launcher looks for is
+// "RESULT <ok|takeover|dialog|timeout|no-state|unsupported|disabled> ...".
+
+#include <windows.h>
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "games.h"
+#include "input.h"
+#include "memory.h"
+
+namespace autoboot {
+
+static HMODULE g_self = nullptr;
+static std::wstring g_dir;
+
+static std::wstring SiblingPath(const wchar_t* fileName) { return g_dir + L"\\" + fileName; }
+
+static void Log(const char* fmt, ...) {
+    char msg[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, args);
+    va_end(args);
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char line[1200];
+    int n = snprintf(line, sizeof(line), "%04d-%02d-%02d %02d:%02d:%02d.%03d pid=%lu %s\r\n", t.wYear, t.wMonth,
+                     t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, GetCurrentProcessId(), msg);
+    HANDLE f = CreateFileW(SiblingPath(L"dscboot.log").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(f, line, static_cast<DWORD>(n), &written, nullptr);
+    CloseHandle(f);
+}
+
+struct Config {
+    bool enabled = true;
+    bool skipLogos = true;
+    bool autoload = true;
+    std::string input = "auto";  // auto | xinput | keyboard
+    std::vector<WORD> buttons;   // XInput buttons, pressed in turn
+    std::vector<WORD> keys;      // keyboard keys, pressed in turn
+    DWORD intervalMs = 450;
+    DWORD holdMs = 90;
+    DWORD startDelayMs = 0;
+    DWORD timeoutMs = 120000;
+    DWORD settleMs = 1500;       // player must stay loaded this long before we stop
+    DWORD noStateMs = 20000;     // give up when the game's state cannot be read by then
+    DWORD logoWindowMs = 20000;  // only patch logos this early in the boot
+};
+
+static std::string IniString(const wchar_t* key, const char* fallback) {
+    wchar_t buf[256];
+    std::wstring wfallback(fallback, fallback + strlen(fallback));
+    GetPrivateProfileStringW(L"autoboot", key, wfallback.c_str(), buf, 256, SiblingPath(L"dscboot.ini").c_str());
+    std::string out;
+    for (wchar_t* p = buf; *p; p++) out.push_back(static_cast<char>(*p));
+    return out;
+}
+
+static DWORD IniInt(const wchar_t* key, DWORD fallback) {
+    return GetPrivateProfileIntW(L"autoboot", key, static_cast<INT>(fallback), SiblingPath(L"dscboot.ini").c_str());
+}
+
+template <typename Parse>
+static std::vector<WORD> ParseList(const std::string& text, Parse parse, const char* what) {
+    std::vector<WORD> out;
+    size_t start = 0;
+    while (start <= text.size()) {
+        size_t end = text.find(',', start);
+        if (end == std::string::npos) end = text.size();
+        std::string item = text.substr(start, end - start);
+        while (!item.empty() && item.front() == ' ') item.erase(item.begin());
+        while (!item.empty() && item.back() == ' ') item.pop_back();
+        if (!item.empty()) {
+            WORD v = parse(item);
+            if (v) out.push_back(v);
+            else Log("ignoring unknown %s '%s'", what, item.c_str());
+        }
+        start = end + 1;
+    }
+    return out;
+}
+
+// Defaults per game, used when the ini does not say. DS2 says "Press Start" on its title.
+static Config LoadConfig(GameId game) {
+    Config c;
+    c.enabled = IniInt(L"enabled", 1) != 0;
+    c.skipLogos = IniInt(L"skip_logos", 1) != 0;
+    c.autoload = IniInt(L"autoload", 1) != 0;
+    c.input = IniString(L"input", "auto");
+    const char* defaultButtons = game == GameId::Ds2 ? "START,A" : "A";
+    const char* defaultKeys = game == GameId::Ds2 ? "RETURN" : "E";
+    c.buttons = ParseList(IniString(L"buttons", defaultButtons), xinput::ParseButton, "button");
+    c.keys = ParseList(IniString(L"keys", defaultKeys), keyboard::ParseKey, "key");
+    c.intervalMs = IniInt(L"interval_ms", c.intervalMs);
+    c.holdMs = IniInt(L"hold_ms", c.holdMs);
+    c.startDelayMs = IniInt(L"start_delay_ms", c.startDelayMs);
+    c.timeoutMs = IniInt(L"timeout_ms", c.timeoutMs);
+    c.settleMs = IniInt(L"settle_ms", c.settleMs);
+    c.noStateMs = IniInt(L"no_state_ms", c.noStateMs);
+    c.logoWindowMs = IniInt(L"logo_window_ms", c.logoWindowMs);
+    return c;
+}
+
+static const char* TriName(Tri t) { return t == Tri::Yes ? "yes" : t == Tri::No ? "no" : "?"; }
+
+static bool TryLogoPatches(const GameState& state) {
+    bool any = false;
+    auto image = MainModule();
+    for (const auto& patch : state.LogoPatches()) {
+        auto pattern = ParsePattern(patch.pattern);
+        auto matches = FindAll(image, pattern, 2);
+        if (matches.size() != 1) continue;  // not unpacked yet, already patched, or ambiguous
+        std::string error;
+        if (PatchCode(matches[0], patch.bytes.data(), patch.bytes.size(), error)) {
+            Log("logo patch %s applied at exe+0x%llx", patch.name,
+                (unsigned long long)(matches[0] - image.base));
+            any = true;
+        } else {
+            Log("logo patch %s not applied: %s", patch.name, error.c_str());
+        }
+    }
+    return any;
+}
+
+// A Win32 dialog (class #32770) from the game or a mod, e.g. a Seamless Co-op version error.
+static BOOL CALLBACK FindDialog(HWND hwnd, LPARAM param) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    wchar_t cls[16] = {};
+    if (pid == GetCurrentProcessId() && IsWindowVisible(hwnd) && GetClassNameW(hwnd, cls, 16) &&
+        wcscmp(cls, L"#32770") == 0) {
+        *reinterpret_cast<bool*>(param) = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static bool DialogOpen() {
+    bool found = false;
+    EnumWindows(FindDialog, reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
+static void Press(const Config& c, bool useXInput, size_t index) {
+    if (useXInput && !c.buttons.empty()) {
+        xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
+        Sleep(c.holdMs);
+        xinput::SetFakeButtons(0);
+    } else if (!c.keys.empty()) {
+        keyboard::Tap(c.keys[index % c.keys.size()], c.holdMs);
+    }
+}
+
+static DWORD WINAPI Run(LPVOID) {
+    GameId game = DetectGame();
+    if (game == GameId::Unknown) {
+        Log("RESULT unsupported: host is not DarkSoulsRemastered.exe, DarkSoulsII.exe or DarkSoulsIII.exe");
+        return 0;
+    }
+    Config c = LoadConfig(game);
+    Log("start game=%s skip_logos=%d autoload=%d input=%s buttons=%zu keys=%zu", GameName(game), c.skipLogos,
+        c.autoload, c.input.c_str(), c.buttons.size(), c.keys.size());
+    if (!c.enabled) {
+        Log("RESULT disabled");
+        return 0;
+    }
+
+    GameState state(game);
+    const ULONGLONG start = GetTickCount64();
+    ULONGLONG lastScan = 0, lastHook = 0, nextPress = start + c.startDelayMs, loadedSince = 0, lastTrace = 0;
+    bool logosDone = !c.skipLogos || state.LogoPatches().empty();
+    bool seenNotLoaded = false, describedState = false;
+    int xinputHooks = 0;
+    size_t pressIndex = 0;
+    Tri lastPlayer = Tri::Unknown, lastLoading = Tri::Unknown;
+    const char* result = "timeout";
+
+    while (GetTickCount64() - start < c.timeoutMs) {
+        ULONGLONG now = GetTickCount64();
+        ULONGLONG elapsed = now - start;
+
+        if (!logosDone) {
+            if (TryLogoPatches(state) || elapsed > c.logoWindowMs) {
+                if (elapsed > c.logoWindowMs) Log("logo patch: pattern not found in time; logos will be pressed through");
+                logosDone = true;
+            }
+        }
+        if (!c.autoload) {
+            if (logosDone) { result = "ok"; break; }
+            Sleep(50);
+            continue;
+        }
+
+        if (!state.Resolved() && now - lastScan >= 1000) {
+            state.Resolve();
+            lastScan = now;
+            if (state.Resolved() && !describedState) {
+                Log("state found after %llums: %s", elapsed, state.Describe().c_str());
+                describedState = true;
+            }
+        }
+        if (c.input != "keyboard" && now - lastHook >= 1000) {
+            std::string hookLog;
+            int n = xinput::InstallHooks(hookLog);
+            if (n != xinputHooks) Log("xinput: %s", hookLog.c_str());
+            xinputHooks = n;
+            lastHook = now;
+        }
+        bool useXInput = c.input == "xinput" || (c.input == "auto" && xinputHooks > 0);
+
+        if (xinput::RealButtonsSeen() || (keyboard::GameHasFocus() && (GetAsyncKeyState(VK_ESCAPE) & 0x8000))) {
+            result = "takeover";
+            break;
+        }
+
+        if (DialogOpen()) {
+            // Leave error boxes for the player to read; a key press could dismiss one unseen.
+            result = "dialog";
+            break;
+        }
+
+        Tri player = state.PlayerLoaded();
+        Tri loading = state.Loading();
+        if (player != lastPlayer || loading != lastLoading || now - lastTrace >= 5000) {
+            Log("t=%llums player=%s loading=%s presses=%zu", elapsed, TriName(player), TriName(loading), pressIndex);
+            lastPlayer = player;
+            lastLoading = loading;
+            lastTrace = now;
+        }
+        if (player == Tri::No) seenNotLoaded = true;
+        if (player == Tri::Unknown) {
+            // Without the player check we cannot tell the menu from the world, so do not press:
+            // a confirm button in the world talks, opens doors or sits at bonfires.
+            if (elapsed > c.noStateMs) {
+                Log("state not found: %s", state.Describe().c_str());
+                result = "no-state";
+                break;
+            }
+            Sleep(50);
+            continue;
+        }
+        if (player == Tri::Yes && loading != Tri::Yes && seenNotLoaded) {
+            if (!loadedSince) loadedSince = now;
+            if (now - loadedSince >= c.settleMs) {
+                result = "ok";
+                break;
+            }
+            Sleep(50);
+            continue;
+        }
+        loadedSince = 0;
+        // A loading screen ignores presses; holding off keeps them from landing in the world.
+        if (player == Tri::No && loading != Tri::Yes && now >= nextPress) {
+            Press(c, useXInput, pressIndex++);
+            nextPress = GetTickCount64() + c.intervalMs;
+        }
+        Sleep(25);
+    }
+
+    xinput::SetFakeButtons(0);
+    xinput::RemoveHooks();
+    Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);
+    return 0;
+}
+
+}  // namespace autoboot
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        autoboot::g_self = module;
+        DisableThreadLibraryCalls(module);
+        wchar_t path[MAX_PATH] = {};
+        GetModuleFileNameW(module, path, MAX_PATH);
+        std::wstring dir(path);
+        autoboot::g_dir = dir.substr(0, dir.find_last_of(L"\\/"));
+        // Never do real work under the loader lock.
+        HANDLE t = CreateThread(nullptr, 0, autoboot::Run, nullptr, 0, nullptr);
+        if (t) CloseHandle(t);
+    }
+    return TRUE;
+}

@@ -1,0 +1,8 @@
+# Home-PC hosting on Windows: only the Collection server runs in Docker; the ds3os game
+# servers run natively (windows/Start-Ds3os.ps1). Docker Desktop hides players' real IP
+# addresses from containers, and ds3os needs them to tell LAN players from internet players.
+#   docker compose -f docker-compose.yml -f docker-compose.windows.yml up -d --build collection
+services:
+  collection:
+    volumes:
+      - ./keys:/keys:ro

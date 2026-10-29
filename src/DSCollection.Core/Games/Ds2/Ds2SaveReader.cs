@@ -105,8 +105,8 @@ public sealed class Ds2SaveReader : ISaveReader
         IReadOnlyList<string> bosses = [];
         if (world != null && world.Length > L.BonfireLevels)
         {
-            bosses = Ds2EventFlags.BossesFromStateBytes(world);
-            warn.Add("BossesDefeated: only 6 of 41 DS2 bosses are detectable (world-entry bytes from sl2-analyzer, single source, unverified on Michael's saves); an empty list does not mean no boss is dead. DS2 boss event flags are not located.");
+            bosses = Ds2BossFlags.Read(world).Where(s => s.Defeated).Select(s => s.BossId).ToList();
+            warn.Add("BossesDefeated: all 41 DS2 bosses read from once-killed flags and kill counts (rule observed on one third-party save and Michael's saves; NG+ behaviour unknown)");
         }
         else warn.Add("world entry missing or too small: bosses not read");
 
