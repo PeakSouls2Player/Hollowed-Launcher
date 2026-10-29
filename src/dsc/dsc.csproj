@@ -9,6 +9,19 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AssemblyName>dsc</AssemblyName>
+    <RootNamespace>DSCollection.Cli</RootNamespace>
   </PropertyGroup>
+
+  <!--
+    Reference data the readers look up at run time (boss tables, Smithbox row names, Michael's DS2->DS3 row tables).
+    Copied next to dsc.exe under the same repo-relative paths (data/...), so the tool runs from any directory.
+    Save files (data/saves) are never copied.
+  -->
+  <ItemGroup>
+    <None Include="..\..\data\bosses\*.tsv" LinkBase="data\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\ref\*.tsv" LinkBase="data\ref" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

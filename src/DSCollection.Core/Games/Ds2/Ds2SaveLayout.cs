@@ -1,0 +1,70 @@
+namespace DSCollection.Core.Games.Ds2;
+
+/// <summary>
+/// Byte offsets inside the decrypted entries of a Dark Souls II: Scholar of the First Sin save (DS2SOFS0000.sl2).
+/// Offsets are into the plaintext exactly as <c>SoulsFormats.Cryptography.SL2Decryptor.DecryptSL2File</c> returns it,
+/// i.e. INCLUDING the 4-byte length prefix at +0. Tools that strip that prefix (sl2-analyzer, alfizari's editor) quote
+/// every offset 4 lower. See docs/research/save-ds2.md for the evidence behind each value.
+/// </summary>
+public static class Ds2SaveLayout
+{
+    // ---- entries
+    /// <summary>Data List (title screen) summaries, first copy.</summary>
+    public const string HeaderEntry = "USER_DATA000";
+    /// <summary>Data List summaries, second copy (records at <see cref="Summary2Base"/>).</summary>
+    public const string Header2Entry = "USER_DATA022";
+    public const int SlotCount = 10;
+    /// <summary>Character entry of Data List slot n (1-10) is USER_DATA00n / USER_DATA010.</summary>
+    public static string CharacterEntry(int slot) => $"USER_DATA{slot:D3}";
+    /// <summary>World (map/event) entry of slot n is USER_DATA0(10+n).</summary>
+    public static string WorldEntry(int slot) => $"USER_DATA{10 + slot:D3}";
+
+    // ---- Data List summary records (USER_DATA000)
+    public const int SummaryBase = 0x4D4, Summary2Base = 0x188, SummaryStride = 0x1F0;
+    public const int SumStats = 0x20, SumName = 0x36, SumPlayTime = 0x78, SumMap = 0x7C, SumSoulLevel = 0x80;
+
+    // ---- character entry (USER_DATA001..010)
+    /// <summary>u16 x9 starting here. Save order is VGR END VIT ATN STR DEX INT FTH ADP (not menu order).</summary>
+    public const int Stats = 0x24;
+    public const int Vigor = 0x24, Endurance = 0x26, Vitality = 0x28, Attunement = 0x2A, Strength = 0x2C,
+        Dexterity = 0x2E, Intelligence = 0x30, Faith = 0x32, Adaptability = 0x34;
+    public const int SoulLevel = 0x3C, Souls = 0x40, SoulMemory1 = 0x44, SoulMemory2 = 0x48, CurrentHp = 0x4C;
+    /// <summary>u32 total deaths (one source: sl2-analyzer differential). Unverified on Michael's saves.</summary>
+    public const int Deaths = 0x6C;
+    /// <summary>u16 playthrough number, 1 = first playthrough (NG), 2 = NG+1 ...</summary>
+    public const int Playthrough = 0x408;
+    /// <summary>u8 starting class id (1 Warrior, 2 Knight, 4 Bandit, 6 Cleric, 7 Sorcerer, 8 Explorer, 9 Swordsman, 10 Deprived).</summary>
+    public const int StartingClass = 0x404;
+    /// <summary>UTF-16LE, 0-terminated, at most 13 characters in game.</summary>
+    public const int Name = 0x3C4;
+
+    // equipped (all u32 ids; -1 = empty)
+    /// <summary>Six u32 hand slots in the order L1 R1 L2 R2 L3 R3 (ItemParam ids; 3400000 = bare hand).</summary>
+    public const int EquipHands = 0x190;
+    /// <summary>Head, chest, hands, legs as ArmorParam ids (= ItemParam id - 10,000,000; 11001100..11001103 = naked).</summary>
+    public const int EquipArmor = 0x1A8;
+    /// <summary>Four u32: arrow 1, arrow 2, bolt 1, bolt 2 (ItemParam ids).</summary>
+    public const int EquipAmmo = 0x1C0;
+    /// <summary>Four u32 ring ids (RingParam = ItemParam ids, the +N is in the id).</summary>
+    public const int EquipRings = 0x1D0;
+    /// <summary>Ten u32 quick-item (belt) ids.</summary>
+    public const int EquipQuickItems = 0x1E0;
+    /// <summary>u32 attuned spell ids; 14 entries up to 0x23C (length unverified).</summary>
+    public const int EquipSpells = 0x208, EquipSpellCount = 14;
+
+    public const int BareHandId = 3_400_000;
+    public const int ArmorParamToItemParam = 10_000_000;
+    public const int NakedArmorFirst = 11_001_100, NakedArmorLast = 11_001_103;
+
+    // inventory: 16-byte records { u32 id, u32 0, u32 qty-or-durability, u8 upgrade, u8 infusion, u16 0 }
+    public const int InventoryStart = 0x1E30, InventoryEnd = 0x10E20;
+    /// <summary>Key items and gestures.</summary>
+    public const int KeyInventoryStart = 0x10E34, KeyInventoryEnd = 0x11DF4;
+    public const int RecordSize = 16, RecId = 0, RecCount = 8, RecUpgrade = 12, RecInfusion = 13;
+
+    // ---- world entry (USER_DATA011..020)
+    /// <summary>Global event-flag section: category 10 (flags 100000-109999) at +0, category 20 at +0x4E4.</summary>
+    public const int FlagSection = 0x26D34, FlagCategoryStride = 0x4E4, FlagCategoryBytes = 1250;
+    /// <summary>u16 bonfireIds[256] (sorted, 0-terminated), then u8 levels[256] at +0x200.</summary>
+    public const int BonfireTable = 0x282CC, BonfireLevels = 0x284CC, BonfireCapacity = 256;
+}
