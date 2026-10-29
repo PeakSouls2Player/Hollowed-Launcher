@@ -1,0 +1,27 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <!--
+    The DSCollection launcher (Godot 4.7, .NET edition). Open this folder in the Godot 4.7 .NET editor, or build with
+    dotnet: the Godot C# SDK comes from NuGet. UI-free logic lives in DSCollection.Launcher.Model.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>DSCollection.Launcher</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DSCollection.Core\DSCollection.Core.csproj" />
+    <ProjectReference Include="..\DSCollection.Launcher.Model\DSCollection.Launcher.Model.csproj" />
+  </ItemGroup>
+
+  <!-- Reference data the readers and the preview look up at run time, copied next to the assembly like dsc does. -->
+  <ItemGroup>
+    <None Include="..\..\data\bosses\*.tsv" LinkBase="data\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\ref\*.tsv" LinkBase="data\ref" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

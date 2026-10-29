@@ -1,0 +1,31 @@
+; Engine configuration file.
+; Open this folder with the Godot 4.7 .NET editor.
+
+config_version=5
+
+[application]
+
+config/name="DSCollection"
+config/description="One character for Dark Souls Remastered, Dark Souls II: SotFS and Dark Souls III."
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/mode=0
+window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="DSCollection.Launcher"
+
+[gui]
+
+common/snap_controls_to_pixels=true
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+textures/vram_compression/import_s3tc_bptc=true

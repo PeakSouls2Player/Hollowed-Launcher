@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Everything the launcher UI needs that does not depend on Godot: finding and reading saves, the equipment
+    draft, the stat sheet, DS3 part models (FLVER + TPF to plain arrays) and building the game launch.
+    Kept out of the Godot project so it builds and tests with plain dotnet.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\DSCollection.Core\DSCollection.Core.csproj" />
+    <ProjectReference Include="..\..\vendor\SoulsFormatsNEXT\SoulsFormats\SoulsFormats.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- DS3 param layouts (Smithbox/Paramdex) for EquipParamProtector and EquipParamWeapon: model ids of armor and weapons. -->
+  <ItemGroup>
+    <None Include="..\..\data\ref\paramdefs\DS3\*.xml" LinkBase="data\ref\paramdefs\DS3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
