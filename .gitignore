@@ -3,3 +3,6 @@ obj/
 data/saves/
 scratch/
 *.sl2
+*.db
+*.db-shm
+*.db-wal

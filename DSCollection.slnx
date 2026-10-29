@@ -2,6 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/dsc/dsc.csproj" />
     <Project Path="src/DSCollection.Core/DSCollection.Core.csproj" />
+    <Project Path="src/DSCollection.Server/DSCollection.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DSCollection.Core.Tests/DSCollection.Core.Tests.csproj" />
   </Folder>
   <Folder Name="/vendor/" />
   <Folder Name="/vendor/SoulsFormatsNEXT/">
