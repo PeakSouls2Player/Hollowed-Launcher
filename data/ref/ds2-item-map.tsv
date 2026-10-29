@@ -1,0 +1,105 @@
+# DS2 item name -> the closest DS3 item name (ds2-treasure), for DS2 items DS3 has under another name or not at all.
+# Items DS3 has under the SAME name (rings, ammo, Small White Sign Soapstone...) need no row: ds2-treasure matches DS3's
+# goods (FMG 10), weapons (11) and rings (13) by name. DS2 weapons/armour use their converted rows instead.
+# ds2Name	ds3Name	why
+Estus Flask Shard	Estus Shard	same item
+Soul of a Lost Undead	Soul of a Deserted Corpse	smallest soul item
+Large Soul of a Lost Undead	Large Soul of a Deserted Corpse	next soul item
+Soul of a Proud Knight	Soul of a Proud Paladin	mid soul item
+Large Soul of a Proud Knight	Large Soul of a Proud Paladin	mid soul item
+Soul of a Nameless Soldier	Soul of a Nameless Soldier	same item
+Human Effigy	Ember	restores the living state
+Lifegem	Green Blossom	slow healing over time
+Radiant Lifegem	Budding Green Blossom	stronger slow healing
+Amber Herb	Green Blossom	slow healing over time
+Aromatic Ooze	Purple Moss Clump	poison cure
+Poison Moss	Purple Moss Clump	poison cure
+Seed of a Tree of Giants	Seed of a Giant Tree	same item
+Witching Urn	Black Firebomb	thrown dark/fire pot
+Rouge Water	Repair Powder	consumable buff
+Small Smooth & Silky Stone	Rusted Coin	trivial trade/consumable
+# spells (DS2-only names -> the DS3 spell closest in school and use; same-name spells need no row)
+Blinding Bolt	Lightning Spear	fast lightning bolt
+Caressing Prayer	Caressing Tears	cure
+Climax	Great Deep Soul	big dark projectile
+Dance of Fire	Firestorm	fire around the caster
+Dark Dance	Deep Soul	dark projectile
+Dark Fog	Toxic Mist	lingering cloud
+Dark Hail	Great Deep Soul	dark barrage
+Dark Weapon	Darkmoon Blade	weapon buff
+Darkstorm	Great Deep Soul	dark burst
+Denial	Magic Barrier	defensive miracle
+Fall Control	Spook	fall damage / stealth utility
+Fire Snake	Fire Whip	fire along the ground
+Fire Tempest	Firestorm	fire pillars
+Flame Swathe	Great Combustion	close fire burst
+Flame Weapon	Carthus Flame Arc	fire weapon buff
+Focus Souls	Soul Stream	beam
+Forbidden Sun	Chaos Bed Vestiges	big fire projectile
+Great Chaos Fireball	Great Chaos Fire Orb	chaos fireball
+Great Fireball	Fire Orb	bigger fireball
+Great Heal Excerpt	Heal	heal
+Great Resonant Soul	Great Deep Soul	big dark projectile
+Guidance	Seek Guidance	messages
+Heavenly Thunder	Lightning Storm	lightning area
+Heavy Homing Soul Arrow	Homing Crystal Soulmass	homing projectiles
+Homing Soul Arrow	Homing Soulmass	homing projectiles
+Hush	Spook	silent steps
+Immolation	Profaned Flame	fire around the caster
+Lifedrain Patch	Deep Soul	dark utility
+Lingering Flame	Great Combustion	fire burst
+Numbness	Spook	stealth/utility
+Outcry	Wrath of the Gods	force burst
+Perseverance	Tears of Denial	survive a blow
+Profound Still	Vow of Silence	silence
+Promised Walk of Peace	Vow of Silence	slows/area
+Recollection	Seek Guidance	utility
+Repel	Force	force
+Resonant Flesh	Bountiful Light	heal over time
+Resonant Soul	Deep Soul	dark projectile
+Resonant Weapon	Darkmoon Blade	weapon buff
+Resplendent Life	Bountiful Sunlight	heal over time
+Scraps of Life	Dorhys' Gnawing	dark projectiles
+Shockwave	Emit Force	force
+Soul Appease	Soul Stream	beam
+Soul Bolt	Farron Dart	fast projectile
+Soul Flash	Great Soul Arrow	projectile
+Soul Geyser	Great Heavy Soul Arrow	big projectile
+Soul Shower	White Dragon Breath	area
+Soul Spear Barrage	Crystal Soul Spear	spear
+Soul Vortex	Pestilent Mercury	lingering area
+Splintering Lightning Spear	Great Lightning Spear	bigger spear
+Strong Magic Shield	Great Magic Weapon	magic buff
+Sunlight Blade	Lightning Blade	weapon buff
+Twisted Barricade	Twisted Wall of Light	reflect
+Unleash Magic	Great Magic Weapon	magic buff
+Unveil	Hidden Weapon	stealth
+Whisper of Despair	Spook	stealth/utility
+Yearn	Aural Decoy	draws enemies
+# rings (DS2 base names; +1/+2/+3 fall back to the base name's row)
+Flame Quartz Ring	Flame Stoneplate Ring	fire defence
+Dark Quartz Ring	Dark Stoneplate Ring	dark defence
+Thunder Quartz Ring	Thunder Stoneplate Ring	lightning defence
+Spell Quartz Ring	Magic Stoneplate Ring	magic defence
+Clear Bluestone Ring	Sage Ring	cast speed
+Strength Ring	Knight's Ring	strength
+Ring of Blades	Knight's Ring	physical attack
+Dexterity Ring	Hunter's Ring	dexterity
+Ring of Knowledge	Scholar Ring	intelligence
+Ring of Prayer	Priestess Ring	faith
+Royal Soldier's Ring	Havel's Ring	equip load
+Ring of Giants	Wolf Ring	poise
+Stone Ring	Wolf Ring	poise damage
+Ring of Resistance	Ring of Steel Protection	defence
+Ring of Life Protection	Ring of Sacrifice	keep souls
+Ring of Soul Protection	Ring of Sacrifice	keep souls
+Ring of Binding	Ring of Sacrifice	death penalty
+Southern Ritual Band	Darkmoon Ring	spell slots
+Northern Ritual Band	Bellowing Dragoncrest Ring	spell power
+Agape Ring	Covetous Silver Serpent Ring	souls
+Old Leo Ring	Leo Ring	thrust counter
+Simpleton's Ring	Chloranthy Ring	stamina
+First Dragon Ring	Ring of Favor	stats
+Second Dragon Ring	Ring of Favor	stats
+Third Dragon Ring	Ring of Favor	stats
+Bracing Knuckle Ring	Lingering Dragoncrest Ring	durability -> duration

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/dsc/dsc.csproj" />
+    <Project Path="src/DSCollection.Core/DSCollection.Core.csproj" />
+  </Folder>
+  <Folder Name="/vendor/" />
+  <Folder Name="/vendor/SoulsFormatsNEXT/">
+    <Project Path="vendor/SoulsFormatsNEXT/SoulsFormats/SoulsFormats.csproj" />
+  </Folder>
+</Solution>

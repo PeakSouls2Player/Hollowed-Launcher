@@ -1,0 +1,446 @@
+# ds2Armor	ds3Row	slot	name
+10	80000000	0	Balance adjustment armor: head -- バランス調整防具：頭
+20	80001000	0	UNKNOWN
+11001101	80002000	1	1001 [Body] - chest -- 1001 【素体】・胸
+11001102	80003000	2	1001 [Body] - Arm -- 1001 【素体】・腕
+11001103	80004000	3	1001 [Body] - foot -- 1001 【素体】・足
+11010100	80005000	0	Pate's Helm
+11010101	80006000	1	Pate's Armor
+11010102	80007000	2	Pate's Gloves
+11010103	80008000	3	Pate's Trousers
+11020100	80009000	0	Thief Mask
+11020101	80010000	1	Black Leather Armor
+11020102	80011000	2	Black Leather Gloves
+11020103	80012000	3	Black Leather Boots
+11030100	80013000	0	Wanderer Hood
+11030101	80014000	1	Wanderer Coat
+11030102	80015000	2	Wanderer Manchettes
+11030103	80016000	3	Wanderer Boots
+11040100	80017000	0	Hunter's Hat
+11040101	80018000	1	Leather Armor
+11040102	80019000	2	Leather Gloves
+11040103	80020000	3	Leather Boots
+11041100	80021000	0	Hunter's Hat (NPC exclusive)
+11050100	80022000	0	Knight Helm
+11050101	80023000	1	Knight Armor
+11050102	80024000	2	Knight Gauntlets
+11050103	80025000	3	Knight Leggings
+11060100	80026000	0	Elite Knight Helm
+11060101	80027000	1	Elite Knight Armor
+11060102	80028000	2	Elite Knight Gloves
+11060103	80029000	3	Elite Knight Leggings
+11070100	80030000	0	Tattered Cloth Hood
+11070101	80031000	1	Tattered Cloth Robe
+11070102	80032000	2	Tattered Cloth Manchettes
+11070103	80033000	3	Heavy Boots
+11080100	80034000	0	Brigand Hood
+11080101	80035000	1	Brigand Armor
+11080102	80036000	2	Brigand Gauntlets
+11080103	80037000	3	Brigand Trousers
+11100100	80038000	0	Imported Hood
+11100101	80039000	1	Imported Tunic
+11100102	80040000	2	Imported Manchettes
+11100103	80041000	3	Imported Trousers
+11140100	80042000	0	Traveling Merchant Hat
+11140101	80043000	1	Traveling Merchant Coat
+11140102	80044000	2	Traveling Merchant Gloves
+11140103	80045000	3	Traveling Merchant Boots
+11160100	80046000	0	Havel's Helm
+11160101	80047000	1	Havel's Armor
+11160102	80048000	2	Havel's Gauntlets
+11160103	80049000	3	Havel's Leggings
+11210100	80050000	0	Jester's Cap
+11210101	80051000	1	Jester's Robes
+11210102	80052000	2	Jester's Gloves
+11210103	80053000	3	Jester's Tights
+11230100	80054000	0	Moon Hat
+11230101	80055000	1	Astrologist's Robe
+11230102	80056000	2	Astrologist's Gauntlets
+11230103	80057000	3	Astrologist's Bottoms
+11320100	80058000	0	Faraam Helm
+11320101	80059000	1	Faraam Armor
+11320102	80060000	2	Faraam Gauntlets
+11320103	80061000	3	Faraam Boots
+11330100	80062000	0	Black Dragon Helm
+11330101	80063000	1	Black Dragon Armor
+11330102	80064000	2	Black Dragon Gauntlets
+11330103	80065000	3	Black Dragon Leggings
+11340100	80066000	0	Xanthous Crown
+11340101	80067000	1	Xanthous Overcoat
+11340102	80068000	2	Xanthous Gloves
+11340103	80069000	3	Xanthous Waistcloth
+11350100	80070000	0	Mask of Judgment
+11350101	80071000	1	Robe of Judgment
+11350102	80072000	2	Manchettes ofJudgment
+11350103	80073000	3	Tights of Judgment
+11360100	80074000	0	Helm of Aurous
+11360101	80075000	1	Armor of Aurous
+11360102	80076000	2	Gauntlets of Aurous
+11360103	80077000	3	Leggings of Aurous
+11361100	80078000	0	Helm of Aurous
+11361101	80079000	1	Armor of Aurous
+11361102	80080000	2	Gauntlets of Aurous
+11361103	80081000	3	Leggings of Aurous
+11370100	80082000	0	Monastery Headcloth
+11370101	80083000	1	Monastery Longshirt
+11370102	80084000	2	Monastery Long Gloves
+11370103	80085000	3	Monastery Skirt
+11380103	80086000	3	Crimson Waistcloth (NPC exclusive)
+11390100	80087000	0	Dingy Hood
+11390101	80088000	1	Dingy Robe
+11390102	80089000	2	Dingy Cuffs
+11390103	80090000	3	Blood-stained Skirt
+11430100	80091000	0	Durgo's Hat
+11440102	80092000	2	Engraved Gauntlets
+11460103	80093000	3	Flying Feline Boots
+11470100	80094000	0	Moon Butterfly Hat
+11470101	80095000	1	Moon Butterfly Wings
+11470102	80096000	2	Moon Butterfly Cuffs
+11470103	80097000	3	Moon Butterfly Skirt
+11480100	80098000	0	Catarina Helm
+11480101	80099000	1	Catarina Armor
+11480102	80100000	2	Catarina Gauntlets
+11480103	80101000	3	Catarina Leggings
+11490100	80102000	0	Alva Helm
+11490101	80103000	1	Alva Armor
+11490102	80104000	2	Alva Gauntlets
+11490103	80105000	3	Alva Leggings
+11500100	80106000	0	Black Witch Veil
+11500101	80107000	1	Black Witch Robe
+11500102	80108000	2	Black Witch Gloves
+11500103	80109000	3	Black Witch Trousers
+11501100	80110000	0	Black Witch Hat
+11502100	80111000	0	Black Witch Domino Mask
+11600100	80112000	0	Drakeblood Helm
+11600101	80113000	1	Drakeblood Armor
+11600102	80114000	2	Drakeblood Gauntlets
+11600103	80115000	3	Drakeblood Leggings
+11610100	80116000	0	Northwarder Hood
+11610101	80117000	1	Northwarder Robe
+11610102	80118000	2	Northwarder Manchettes
+11610103	80119000	3	Northwarder Trousers
+11630100	80120000	0	Crown of the Old Iron King
+11640100	80121000	0	Crown of the Ivory King
+11650100	80122000	0	Crown of the Sunken King
+11660100	80123000	0	Old Bell Helm
+11670100	80124000	0	Hollow Skin
+11680100	80125000	0	Pharros Mask
+11690103	80126000	3	Flower Skirt
+11700100	80127000	0	Minotaur Helm
+11710100	80128000	0	Symbol of Avarice
+12020100	80129000	0	Hollow Soldier Helm
+12020101	80130000	1	Hollow Soldier Armor
+12020102	80131000	2	Hollow Soldier Gauntlets
+12020103	80132000	3	Hollow Soldier Leggings
+12021100	80133000	0	Royal Soldier Helm
+12021101	80134000	1	Royal Soldier Armor
+12021102	80135000	2	Royal Soldier Gauntlets
+12021103	80136000	3	Royal Soldier Leggings
+12030100	80137000	0	Hollow Infantry Helm
+12030101	80138000	1	Hollow Infantry Armor
+12030102	80139000	2	Hollow Infantry Gloves
+12030103	80140000	3	Hollow Infantry Boots
+12031100	80141000	0	Infantry Helm
+12031101	80142000	1	Infantry Armor
+12031102	80143000	2	Infantry Gloves
+12031103	80144000	3	Infantry Boots
+12060100	80145000	0	White Priest Headpiece
+12060101	80146000	1	White Priest Robe
+12060102	80147000	2	White Priest Gloves
+12060103	80148000	3	White Priest Skirt
+12062100	80149000	0	Priestess Headpiece
+12062101	80150000	1	Priestess Robe
+12062102	80151000	2	Priestess Gloves
+12062103	80152000	3	Priestess Skirt
+12080100	80153000	0	Rogue Hood
+12080101	80154000	1	Rogue Armor
+12080102	80155000	2	Rogue Gauntlets
+12080103	80156000	3	Rogue Leggings
+12110100	80157000	0	Spiked Bandit Helm
+12110101	80158000	1	Bandit Armor
+12110102	80159000	2	Bandit Gauntlets
+12110103	80160000	3	Bandit Boots
+12130100	80161000	0	Varangian Helm
+12130101	80162000	1	Varangian Armor
+12130102	80163000	2	Varangian Cuffs
+12130103	80164000	3	Varangian Leggings
+12180100	80165000	0	Black Hollow Mage Hood
+12180101	80166000	1	Black Hollow Mage Robe
+12182100	80167000	0	White Hollow Mage Hood
+12182101	80168000	1	White Hollow Mage Robe
+12190101	80169000	1	Lion Mage Robe
+12190102	80170000	2	Lion Mage Cuffs
+12190103	80171000	3	Lion Mage Skirt
+12220100	80172000	0	Steel Helm
+12220101	80173000	1	Steel Armor
+12220102	80174000	2	Steel Gauntlets
+12220103	80175000	3	Steel Leggings
+12230100	80176000	0	Shadow Mask
+12230101	80177000	1	Shadow Top
+12230102	80178000	2	Shadow Gauntlets
+12230103	80179000	3	Shadow Leggings
+12240100	80180000	0	Manikin Mask
+12240101	80181000	1	Manikin Top
+12240102	80182000	2	Manikin Gloves
+12240103	80183000	3	Manikin Boots
+12270100	80184000	0	Prisoner's Hood
+12270101	80185000	1	Prisoner's Tatters
+12270102	80186000	2	Prisoner's Gloves
+12270103	80187000	3	Prisoner's Waistcloth
+12271100	80188000	0	Prisoner's Hood
+12271101	80189000	1	Prisoner's Tatters
+12310100	80190000	0	Archdrake Helm
+12310101	80191000	1	Archdrake Robes
+12310102	80192000	2	Archdrake Gloves
+12310103	80193000	3	Archdrake Boots
+12340100	80194000	0	Gyrm Helm
+12340101	80195000	1	Gyrm Armor
+12340102	80196000	2	Gyrm Gloves
+12340103	80197000	3	Gyrm Boots
+12350100	80198000	0	Gyrm Warrior Helm
+12350101	80199000	1	Gyrm Warrior Armor
+12350102	80200000	2	Gyrm Warrior Gloves
+12350103	80201000	3	Gyrm Warrior Boots
+12351100	80202000	0	Gyrm Warrior Greathelm
+12360100	80203000	0	Dark Mask
+12360101	80204000	1	Dark Armor
+12360102	80205000	2	Dark Gauntlets
+12360103	80206000	3	Dark Leggings
+12370100	80207000	0	Warlock Mask
+12460100	80208000	0	Tseldora Cap
+12460101	80209000	1	Tseldora Robe
+12460102	80210000	2	Tseldora Manchettes
+12460103	80211000	3	Tseldora Trousers
+12480100	80212000	0	Peasant Hat
+12480101	80213000	1	Peasant Attire
+12480102	80214000	2	Peasant Long Gloves
+12480103	80215000	3	Peasant Trousers
+12510100	80216000	0	Ironclad Helm
+12510101	80217000	1	Ironclad Armor
+12510102	80218000	2	Ironclad Gauntlets
+12510103	80219000	3	Ironclad Leggings
+12512100	80220000	0	Old Ironclad Helm
+12512101	80221000	1	Old Ironclad Armor
+12512102	80222000	2	Old Ironclad Gauntlets
+12512103	80223000	3	Old Ironclad Leggings
+12520100	80224000	0	Royal Swordsman Helm
+12520101	80225000	1	Royal Swordsman Armor
+12520102	80226000	2	Royal Swordsman Gloves
+12520103	80227000	3	Royal Swordsman Leggings
+12530100	80228000	0	Syan's Helm
+12530101	80229000	1	Syan's Armor
+12530102	80230000	2	Syan's Gloves
+12530103	80231000	3	Syan's Leggings
+12540100	80232000	0	Bone Crown
+12540101	80233000	1	Bone King Robe
+12540102	80234000	2	Bone King Cuffs
+12540103	80235000	3	Bone King Skirt
+13010100	80236000	0	Heide Knight Greathelm
+13010101	80237000	1	Heide Knight Chainmail
+13010102	80238000	2	Heide Knight Gauntlets
+13010103	80239000	3	Heide Knight Leggings
+13011100	80240000	0	Heide Knight Iron Mask
+13040101	80241000	1	Singer's Dress
+13050100	80242000	0	Smelter Demon Helm
+13050101	80243000	1	Smelter Demon Armor
+13050102	80244000	2	Smelter Demon Gauntlets
+13050103	80245000	3	Smelter Demon Leggings
+13060100	80246000	0	Alonne Captain Helm
+13060101	80247000	1	Alonne Captain Armor
+13060102	80248000	2	3060 [Demon Armor: Captain] Arms -- 3060 【デーモン鎧：隊長】・腕
+13060103	80249000	3	3060 [Demon Armor: Captain] Feet -- 3060 【デーモン鎧：隊長】・足
+13061100	80250000	0	Alonne Knight Helm
+13061101	80251000	1	Alonne Knight Armor
+13061102	80252000	2	Alonne Knight Gauntlets
+13061103	80253000	3	Alonne Knight Leggings
+13070100	80254000	0	Vengarl's Helm
+13070101	80255000	1	Vengarl's Armor
+13070102	80256000	2	Vengarl's Gloves
+13070103	80257000	3	Vengarl's Boots
+13080101	80258000	1	Lion Warrior Cape
+13080102	80259000	2	Lion Warrior Cuffs
+13080103	80260000	3	Lion Warrior Skirt
+13081100	80261000	0	Lion Warrior Helm
+13081101	80262000	1	Red Lion Warrior Cape
+13081103	80263000	3	3081 (Making) [Lion Warrior Color (2)) Feet -- 3081 （作成中）【獅子戦士　色②】・足
+13120100	80264000	0	Grave Warden Mask
+13120101	80265000	1	Grave Warden Top
+13120102	80266000	2	Grave Warden Cuffs
+13120103	80267000	3	Grave Warden Bottoms
+13130100	80268000	0	Falconer Helm
+13130101	80269000	1	Falconer Armor
+13130102	80270000	2	Falconer Gloves
+13130103	80271000	3	Falconer Boots
+13140100	80272000	0	Rusted Mastodon Helm
+13140101	80273000	1	Rusted Mastodon Armor
+13140102	80274000	2	Rusted Mastodon Gauntlets
+13140103	80275000	3	Rusted Mastodon Leggings
+13150100	80276000	0	Mastodon Helm
+13150101	80277000	1	Mastodon Armor
+13150102	80278000	2	Mastodon Gauntlets
+13150103	80279000	3	Mastodon Leggings
+13160100	80280000	0	Desert Sorceress Hood
+13160101	80281000	1	Desert Sorceress Top
+13160102	80282000	2	Desert Sorceress Gloves
+13160103	80283000	3	Desert Sorceress Skirt
+13170100	80284000	0	Dragon Acolyte Mask
+13170101	80285000	1	Dragon Acolyte Robe
+13170102	80286000	2	Dragon Acolyte Gloves
+13170103	80287000	3	Dragon Acolyte Boots
+13171100	80288000	0	Dragon Sage Hood
+13250100	80289000	0	Ruin Helm
+13250101	80290000	1	Ruin Armor
+13250102	80291000	2	Ruin Gauntlets
+13250103	80292000	3	Ruin Leggings
+13300100	80293000	0	Old Knight Helm
+13300101	80294000	1	Old Knight Armor
+13300102	80295000	2	Old Knight Gauntlets
+13300103	80296000	3	Old Knight Leggings
+13310100	80297000	0	Drakekeeper Helm
+13310101	80298000	1	Drakekeeper Armor
+13310102	80299000	2	Drakekeeper Gauntlets
+13310103	80300000	3	Drakekeeper Boots
+13320100	80301000	0	Throne Defender Helm
+13320101	80302000	1	Throne Defender Armor
+13320102	80303000	2	Throne Defender Gauntlets
+13320103	80304000	3	Throne Defender Leggings
+13330100	80305000	0	Velstadt's Helm
+13330101	80306000	1	Velstadt's Armor
+13330102	80307000	2	Velstadt's Gauntlets
+13330103	80308000	3	Velstadt's Leggings
+13340100	80309000	0	Throne Watcher Helm
+13340101	80310000	1	Throne Watcher Armor
+13340102	80311000	2	Throne Watcher Gauntlets
+13340103	80312000	3	Throne Watcher Leggings
+15040100	80313000	0	Looking Glass Mask
+15040101	80314000	1	Looking Glass Armor
+15040102	80315000	2	Looking Glass Gauntlets
+15040103	80316000	3	Looking Glass Leggings
+15060101	80317000	1	Agdayne's Black Robe
+15060102	80318000	2	Agdayne's Cuffs
+15060103	80319000	3	Agdayne's Kilt
+15090100	80320000	0	Leydia Black Hood
+15090101	80321000	1	Leydia Black Robe
+15100100	80322000	0	Insolent Helm
+15100101	80323000	1	Insolent Armor
+15100102	80324000	2	Insolent Gloves
+15100103	80325000	3	Insolent Boots
+15110100	80326000	0	Imperious Helm
+15110101	80327000	1	Imperious Armor
+15110102	80328000	2	Imperious Gloves
+15110103	80329000	3	Imperious Leggings
+15120100	80330000	0	Leydia White Hood
+15120101	80331000	1	Leydia White Robe
+15120102	80332000	2	Leydia Gauntlets
+15130100	80333000	0	King's Crown
+15130101	80334000	1	King's Armor
+15130102	80335000	2	King's Gauntlets
+15130103	80336000	3	King's Leggings
+16100100	80337000	0	Dragonrider Helm
+16100101	80338000	1	Dragonrider Armor
+16100102	80339000	2	Dragonrider Gauntlets
+16100103	80340000	3	Dragonrider Leggings
+16180100	80341000	0	Executioner Helm
+16180101	80342000	1	Executioner Armor
+16180102	80343000	2	Executioner Gauntlets
+16180103	80344000	3	Executioner Leggings
+16260100	80345000	0	Penal Mask
+16260101	80346000	1	Penal Straightjacket
+16260102	80347000	2	Penal Handcuffs
+16260103	80348000	3	Penal Skirt
+16510100	80349000	0	Fume Sorcerer Mask
+16510101	80350000	1	Fume Sorcerer Robes
+16510102	80351000	2	Fume Sorcerer Gloves
+16510103	80352000	3	Fume Sorcerer Boots
+16590100	80353000	0	Rampart Golem Helm
+16590101	80354000	1	Rampart Golem Armor
+16590102	80355000	2	Rampart Golem Gauntlets
+16590103	80356000	3	Rampart Golem Leggings
+16650100	80357000	0	Sanctum Knight Helm
+16650101	80358000	1	Sanctum Knight Armor
+16650102	80359000	2	Sanctum Knight Gauntlets
+16650103	80360000	3	Sanctum Knight Leggings
+16660102	80361000	2	Sanctum Soldier Gauntlet
+16700100	80362000	0	Sanctum Priestess Tiara
+16750100	80363000	0	Raime's Helm
+16750101	80364000	1	Raime's Armor
+16750102	80365000	2	Raime's Gauntlets
+16750103	80366000	3	Raime's Leggings
+16770101	80367000	1	Retainer Robe
+16800100	80368000	0	Alonne's Helm
+16800101	80369000	1	Alonne's Armor
+16800102	80370000	2	Alonne's Gauntlets
+16800103	80371000	3	Alonne's Leggings
+16880100	80372000	0	Loyce Helm
+16880101	80373000	1	Loyce Armor
+16880102	80374000	2	Loyce Gauntlets
+16880103	80375000	3	Loyce Leggings
+16890100	80376000	0	Charred Loyce Helm
+16890101	80377000	1	Charred Loyce Armor
+16890102	80378000	2	Charred Loyce Gauntlets
+16890103	80379000	3	Charred Loyce Leggings
+16900100	80380000	0	Ivory King Helm
+16900101	80381000	1	Ivory King Armor
+16900102	80382000	2	Ivory King Gauntlets
+16900103	80383000	3	Ivory King Leggings
+16940100	80384000	0	Hood of the Forlorn
+16940101	80385000	1	Armor of the Forlorn
+16940102	80386000	2	Gauntlets of the Forlorn
+16940103	80387000	3	Leggings of the Forlorn
+17210101	80388000	1	Llewellyn Armor
+17210102	80389000	2	Llewellyn Gloves
+17210103	80390000	3	Llewellyn Shoes
+17240100	80391000	0	Drangleic Helm
+17240101	80392000	1	Drangleic Mail
+17240102	80393000	2	Drangleic Gauntlets
+17240103	80394000	3	Drangleic Leggings
+17420100	80395000	0	Creighton's Steel Mask
+17420101	80396000	1	Creighton's Chainmail
+17420102	80397000	2	Creighton's Chain Gloves
+17420103	80398000	3	Creighton's Chain Leggings
+17430100	80399000	0	Benhart's Knight Helm
+17430101	80400000	1	Benhart's Armor
+17430102	80401000	2	Benhart's Gauntlets
+17430103	80402000	3	Benhart's Boots
+17440100	80403000	0	Standard Helm
+17440101	80404000	1	Hard Leather Armor
+17440102	80405000	2	Hard Leather Gauntlets
+17440103	80406000	3	Hard Leather Boots
+17510100	80407000	0	Cale's Helm
+17510101	80408000	1	Cale's Leather Armor
+17510103	80409000	3	Cale's Shoes
+17520100	80410000	0	Lucatiel's Mask
+17520101	80411000	1	Lucatiel's Vest
+17520102	80412000	2	Lucatiel's Gloves
+17520103	80413000	3	Lucatiel's Trousers
+17521100	80414000	0	Mirrah Hat
+17530100	80415000	0	Bell Keeper Helmet
+17530101	80416000	1	Bell Keeper Bellyband
+17530102	80417000	2	Bell Keeper Cuffs
+17530103	80418000	3	Bell Keeper Trousers
+17550100	80419000	0	Mad Warrior Mask
+17550101	80420000	1	Mad Warrior Armor
+17550102	80421000	2	Mad Warrior Gauntlets
+17550103	80422000	3	Mad Warrior Leggings
+17680100	80423000	0	Black Hood
+17680101	80424000	1	Black Robes
+17680102	80425000	2	Black Gloves
+17680103	80426000	3	Black Boots
+17690100	80427000	0	Saint's Hood
+17690101	80428000	1	Saint's Dress
+17690102	80429000	2	Saint's Long Gloves
+17690103	80430000	3	Saint's Trousers
+17700100	80431000	0	Hexer's Hood
+17700101	80432000	1	Hexer's Robe
+17700102	80433000	2	Hexer's Gloves
+17700103	80434000	3	Hexer's Boots
+17710100	80435000	0	Chaos Hood
+17710101	80436000	1	Chaos Robe
+17710102	80437000	2	Chaos Gloves
+17710103	80438000	3	Chaos Boots
+17830100	80439000	0	Nahr Alma Hood
+17830101	80440000	1	Nahr Alma Robes
+17950100	80441000	0	Targray's Helm
+17950101	80442000	1	Targray's Armor
+17950102	80443000	2	Targray's Manifers
+17950103	80444000	3	Targray's Leggings

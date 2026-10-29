@@ -1,0 +1,340 @@
+# ds2Weapon	ds3Row	kind	name
+1000000	40000000	weapon	Dagger
+1010000	40010000	weapon	Bandit's Knife
+1040000	40020000	weapon	Mytha's Bent Blade
+1050000	40030000	weapon	Shadow Dagger
+1060000	40040000	weapon	Thief Dagger
+1070000	40050000	weapon	Broken Thief Sword
+1100000	40060000	weapon	Parrying Dagger
+1110000	40070000	weapon	Manikin Knife
+1130000	40080000	weapon	Royal Dirk
+1140000	40090000	weapon	Blue Dagger
+1150000	40100000	weapon	Umbral Dagger
+1160000	40110000	weapon	Retainer's Short Sword
+1200000	40120000	weapon	Broken Straight Sword
+1210000	40130000	weapon	Shortsword
+1220000	40140000	weapon	Longsword
+1230000	40150000	weapon	Broadsword
+1240000	40160000	weapon	Foot Soldier Sword
+1250000	40170000	weapon	Puzzling Stone Sword
+1260000	40180000	weapon	Possessed Armor Sword
+1270000	40190000	weapon	Varangian Sword
+1280000	40200000	weapon	Blue Flame
+1290000	40210000	weapon	Fume Sword
+1320000	40220000	weapon	Heide Knight Sword
+1330000	40230000	weapon	Red Rust Sword
+1350000	40240000	weapon	Black Dragon Sword
+1360000	40250000	weapon	Sun Sword
+1370000	40260000	weapon	Drakekeeper's Sword
+1380000	40270000	weapon	Ashen Warrior Sword
+1390000	40280000	weapon	Ivory Straight Sword
+1400000	40290000	weapon	Estoc
+1410000	40300000	weapon	Mail Breaker
+1420000	40310000	weapon	Chaos Rapier
+1430000	40320000	weapon	Spider's Silk
+1440000	40330000	weapon	Espada Ropera
+1500000	40340000	weapon	Rapier
+1520000	40350000	weapon	Black Scorpion Stinger
+1530000	40360000	weapon	Ricard's Rapier
+1580000	40370000	weapon	Ice Rapier
+1600000	40380000	weapon	Falchion
+1610000	40390000	weapon	Shotel
+1620000	40400000	weapon	Warped Sword
+1630000	40410000	weapon	Eleum Loyce
+1640000	40420000	weapon	Manikin Sabre
+1650000	40430000	weapon	Scimitar
+1660000	40440000	weapon	Red Rust Scimitar
+1670000	40450000	weapon	Spider Fang
+1680000	40460000	weapon	Melu Scimitar
+1690000	40470000	weapon	Monastery Scimitar
+1700000	40480000	weapon	Uchigatana
+1710000	40490000	weapon	Washing Pole
+1720000	40500000	weapon	Chaos Blade
+1730000	40510000	weapon	Blacksteel Katana
+1740000	40520000	weapon	Manslayer
+1760000	40530000	weapon	Darkdrift
+1770000	40540000	weapon	Berserker Blade
+1790000	40550000	weapon	Bewitched Alonne Sword
+1800000	40560000	weapon	Bastard Sword
+1810000	40570000	weapon	Flamberge
+1820000	40580000	weapon	Claymore
+1830000	40590000	weapon	Majestic Greatsword
+1831000	40600000	weapon	Majestic Greatsword
+1850000	40610000	weapon	Drangleic Sword
+1860000	40620000	weapon	Thorned Greatsword
+1870000	40630000	weapon	Bluemoon Greatsword
+1871000	40640000	weapon	Moonlight Greatsword
+1880000	40650000	weapon	Mastodon Greatsword
+1900000	40660000	weapon	Ruler's Sword
+1910000	40670000	weapon	Mirrah Greatsword
+1911000	40680000	weapon	Old Mirrah Greatsword
+1920000	40690000	weapon	Black Dragon Greatsword
+1930000	40700000	weapon	Black Knight Greatsword
+1940000	40710000	weapon	Royal Greatsword
+1950000	40720000	weapon	Old Knight Greatsword
+1960000	40730000	weapon	Defender Greatsword
+1970000	40740000	weapon	Watcher Greatsword
+1980000	40750000	weapon	Key to the Embedded
+1990000	40760000	weapon	Drakeblood Greatsword
+1995000	40770000	weapon	Loyce Greatsword
+1996000	40780000	weapon	Charred Loyce Greatsword
+1997000	40790000	weapon	Greatsword of the Forlorn
+2000000	40800000	weapon	Hand Axe
+2010000	40810000	weapon	Battle Axe
+2020000	40820000	weapon	Bandit Axe
+2030000	40830000	weapon	Infantry Axe
+2070000	40840000	weapon	Gyrm Axe
+2080000	40850000	weapon	Dragonslayer's Crescent Axe
+2090000	40860000	weapon	Butcher's Knife
+2100000	40870000	weapon	Silverblack Sickle
+2200000	40880000	weapon	Crescent Axe
+2210000	40890000	weapon	Greataxe
+2220000	40900000	weapon	Bandit Greataxe
+2240000	40910000	weapon	Lion Greataxe
+2250000	40920000	weapon	Giant Stone Axe
+2260000	40930000	weapon	Gyrm Greataxe
+2290000	40940000	weapon	Black Dragon Greataxe
+2300000	40950000	weapon	Black Knight Greataxe
+2310000	40960000	weapon	Drakekeeper's Greataxe
+2400000	40970000	weapon	Club
+2410000	40980000	weapon	Mace
+2420000	40990000	weapon	Morning Star
+2430000	41000000	weapon	Reinforced Club
+2440000	41010000	weapon	Craftsman's Hammer
+2470000	41020000	weapon	Mace of the Insolent
+2500000	41030000	weapon	Handmaid's Ladle
+2520000	41040000	weapon	Blacksmith's Hammer
+2530000	41050000	weapon	Black Dragon Warpick
+2540000	41060000	weapon	Aldia Hammer
+2560000	41070000	weapon	Barbed Club
+2600000	41080000	weapon	Large Club
+2610000	41090000	weapon	Pickaxe
+2620000	41100000	weapon	Great Club
+2630000	41110000	weapon	Gyrm Great Hammer
+2660000	41120000	weapon	Iron King Hammer
+2670000	41130000	weapon	Malformed Skull
+2680000	41140000	weapon	Dragon Tooth
+2690000	41150000	weapon	Giant Warrior Club
+2700000	41160000	weapon	Malformed Shell
+2710000	41170000	weapon	Demon's Great Hammer
+2720000	41180000	weapon	Archdrake Mace
+2730000	41190000	weapon	Old Knight Hammer
+2740000	41200000	weapon	Drakekeeper's Great Hammer
+2750000	41210000	weapon	Sacred Chime Hammer
+2760000	41220000	weapon	Sanctum Mace
+2800000	41230000	weapon	Spear
+2810000	41240000	weapon	Winged Spear
+2820000	41250000	weapon	Pike
+2830000	41260000	weapon	Partizan
+2840000	41270000	weapon	Stone Soldier Spear
+2850000	41280000	weapon	Spitfire Spear
+2855000	41290000	weapon	Yorgh's Spear
+2860000	41300000	weapon	Silverblack Spear
+2870000	41310000	weapon	Heide Spear
+2880000	41320000	weapon	Pate's Spear
+2890000	41330000	weapon	Channeler's Trident
+2895000	41340000	weapon	Gargoyle Bident
+2896000	41350000	weapon	Dragonslayer Spear
+2900000	41360000	weapon	Heide Lance
+2920000	41370000	weapon	Heide Greatlance
+2930000	41380000	weapon	Grand Lance
+2940000	41390000	weapon	Chariot Lance
+2950000	41400000	weapon	Rampart Golem Lance
+2960000	41410000	weapon	Smelter Hammer
+3000000	41420000	weapon	Great Scythe
+3010000	41430000	weapon	Great Machete
+3020000	41440000	weapon	Full Moon Sickle
+3040000	41450000	weapon	Crescent Sickle
+3050000	41460000	weapon	Scythe of Nahr Alma
+3060000	41470000	weapon	Bone Scythe
+3070000	41480000	weapon	Scythe of Want
+3080000	41490000	weapon	Scythe of the Forlorn
+3200000	41500000	weapon	Lucerne
+3210000	41510000	weapon	Scythe
+3220000	41520000	weapon	Halberd
+3240000	41530000	weapon	Helix Halberd
+3250000	41540000	weapon	Santier's Spear - Unbroken
+3251000	41550000	weapon	Santier's Spear - Broken
+3270000	41560000	weapon	Mastodon Halberd
+3280000	41570000	weapon	Blue Knight's Halberd
+3290000	41580000	weapon	Dragonrider's Halberd
+3300000	41590000	weapon	Black Knight Halberd
+3310000	41600000	weapon	Syan's Halberd
+3320000	41610000	weapon	Roaring Halberd
+3330000	41620000	weapon	Old Knight Halberd
+3340000	41630000	weapon	Old Knight Pike
+3350000	41640000	weapon	Drakekeeper's Warpick
+3370000	41650000	weapon	Wrathful Axe
+3400000	41660000	weapon	Fists
+3401000	41670000	weapon	Ladder Attack - Kick
+3402000	41680000	weapon	Ladder Attack - Punch
+3406000	41690000	weapon	Fist (Vanquisher's Seal)
+3407000	41700000	weapon	Ladder Attack - Kick (Vanquisher's Seal)
+3408000	41710000	weapon	Ladder Attack - Punch (Vanquisher's Seal)
+3410000	41720000	weapon	Claws
+3420000	41730000	weapon	Malformed Claws
+3430000	41740000	weapon	Manikin Claws
+3440000	41750000	weapon	Work Hook
+3500000	41760000	weapon	Caestus
+3530000	41770000	weapon	Bone Fist
+3600000	41780000	weapon	Whip
+3610000	41790000	weapon	Notched Whip
+3620000	41800000	weapon	Bloodied Whip
+3630000	41810000	weapon	Spotted Whip
+3660000	41820000	weapon	Old Whip
+3800000	41830000	weapon	Sorcerer's Staff
+3810000	41840000	weapon	Staff of Amana
+3820000	41850000	weapon	Witchtree Branch
+3830000	41860000	weapon	Lizard Staff
+3850000	41870000	weapon	Olenford's Staff
+3860000	41880000	weapon	Archdrake Staff
+3870000	41890000	weapon	Bat Staff
+3880000	41900000	weapon	Bone Staff
+3890000	41910000	weapon	Staff of Wisdom
+3900000	41920000	weapon	Sunset Staff
+3910000	41930000	weapon	Pilgrim's Spontoon
+3930000	41940000	weapon	Azal's Staff
+3940000	41950000	weapon	Retainer Staff
+4010000	41960000	weapon	Cleric's Sacred Chime
+4020000	41970000	weapon	Witchtree Bellvine
+4030000	41980000	weapon	Priest's Chime
+4040000	41990000	weapon	Dragon Chime
+4050000	42000000	weapon	Chime of Want
+4060000	42010000	weapon	Archdrake Chime
+4080000	42020000	weapon	Idol's Chime
+4090000	42030000	weapon	Caitha's Chime
+4100000	42040000	weapon	Protective Chime
+4110000	42050000	weapon	Disc Chime
+4120000	42060000	weapon	Chime of Screams
+4150000	42070000	weapon	Black Witch's Staff
+4200000	42080000	weapon	Short Bow
+4210000	42090000	weapon	Long Bow
+4220000	42100000	weapon	Composite Bow
+4230000	42110000	weapon	Sea Bow
+4240000	42120000	weapon	Dragonrider Bow
+4270000	42130000	weapon	Bell Keeper Bow
+4280000	42140000	weapon	Bow of Want
+4290000	42150000	weapon	Hunter's Blackbow
+4400000	42160000	weapon	Alonne Greatbow
+4420000	42170000	weapon	Dragonslayer Greatbow
+4430000	42180000	weapon	Possessed Armor Greatbow
+4440000	42190000	weapon	Twin-headed Greatbow
+4600000	42200000	weapon	Light Crossbow
+4610000	42210000	weapon	Heavy Crossbow
+4630000	42220000	weapon	Shield Crossbow
+4660000	42230000	weapon	Avelyn
+4670000	42240000	weapon	Sanctum Crossbow
+4680000	42250000	weapon	Sanctum Repeating Crossbow
+5000000	42260000	weapon	Murakumo
+5010000	42270000	weapon	Arced Sword
+5040000	42280000	weapon	Curved Dragon Greatsword
+5050000	42290000	weapon	Curved Nil Greatsword
+5200000	42300000	weapon	Zweihander
+5210000	42310000	weapon	Greatsword
+5220000	42320000	weapon	Smelter Sword
+5225000	42330000	weapon	Aged Smelter Sword
+5230000	42340000	weapon	Drakewing Ultra Greatsword
+5240000	42350000	weapon	King's Ultra Greatsword
+5250000	42360000	weapon	Fume Ultra Greatsword
+5255000	42370000	weapon	Ivory King Ultra Greatsword
+5270000	42380000	weapon	Pursuer's Ultra Greatsword
+5275000	42390000	weapon	Drakekeeper's Ultra Greatsword
+5280000	42400000	weapon	Crypt Blacksword
+5285000	42410000	weapon	Old Knight Ultra Greatsword
+5290000	42420000	weapon	Black Knight Ultra Greatsword
+5295000	42430000	weapon	Lost Sinner's Sword
+5310000	42440000	weapon	Stone Twinblade
+5330000	42450000	weapon	Dragonrider Twinblade
+5340000	42460000	weapon	Twinblade
+5350000	42470000	weapon	Red Iron Twinblade
+5360000	42480000	weapon	Curved Twinblade
+5370000	42490000	weapon	Sorcerer's Twinblade
+5400000	42500000	weapon	Pyromancy Flame
+5410000	42510000	weapon	Dark Pyromancy Flame
+5500000	42520000	weapon	Black Flamestone Dagger
+5510000	42530000	weapon	Yellow Quartz Longsword
+5520000	42540000	weapon	Bound Hand Axe
+5530000	42550000	weapon	Homunculus Mace
+5540000	42560000	weapon	Transgressor's Staff
+5600000	42570000	weapon	Longsword [Recolor]
+5610000	42580000	weapon	Murakumo [Recolor]
+5620000	42590000	weapon	Blacksteel Katana [Recolor]
+5630000	42600000	weapon	Rapier [Recolor]
+5640000	42610000	weapon	Greataxe [Recolor]
+5650000	42620000	weapon	Great Club [Recolor]
+5660000	42630000	weapon	Caestus [Recolor]
+7010000	42640000	weapon	Cutscene - Statue of a Man
+11000000	56000000	shield	Buckler
+11005000	56010000	shield	Benhart's Parma
+11010000	56020000	shield	Small Leather Shield
+11020000	56030000	shield	Iron Parma
+11030000	56040000	shield	Foot Soldier Shield
+11040000	56050000	shield	Target Shield
+11050000	56060000	shield	Golden Falcon Shield
+11070000	56070000	shield	Manikin Shield
+11080000	56080000	shield	Llewellyn Shield
+11091000	56090000	shield	Crimson Parma
+11110000	56100000	shield	Cleric's Parma
+11120000	56110000	shield	Cleric's Small Shield
+11130000	56120000	shield	Magic Shield
+11140000	56130000	shield	Cursed Bone Shield
+11150000	56140000	shield	Sanctum Shield
+11160000	56150000	shield	Varangian Shield
+11185000	56160000	shield	Watcher's Shield
+11200000	56170000	shield	Large Leather Shield
+11210000	56180000	shield	Blue Wooden Shield
+11220000	56190000	shield	Silver Eagle Kite Shield
+11230000	56200000	shield	Drangleic Shield
+11240000	56210000	shield	Lion Clan Shield
+11250000	56220000	shield	Archdrake Shield
+11260000	56230000	shield	King's Shield
+11270000	56240000	shield	Mirrah Shield
+11280000	56250000	shield	Old Knight's Shield
+11290000	56260000	shield	Loyce Shield
+11295000	56270000	shield	Charred Loyce Shield
+11300000	56280000	shield	Spirit Tree Shield
+11310000	56290000	shield	Golden Wing Shield
+11320000	56300000	shield	Vessel Shield
+11330000	56310000	shield	Shield of the Insolent
+11350000	56320000	shield	Silverblack Shield
+11360000	56330000	shield	Stone Parma
+11370000	56340000	shield	Grand Spirit Tree Shield
+11380000	56350000	shield	Moon Butterfly Shield
+11390000	56360000	shield	Slumbering Dragon Shield
+11395000	56370000	shield	Chaos Shield
+11400000	56380000	shield	Wooden Shield
+11420000	56390000	shield	Hollow Soldier Shield
+11430000	56400000	shield	Royal Kite Shield
+11450000	56410000	shield	Red Rust Shield
+11455000	56420000	shield	Rampart Golem Shield
+11470000	56430000	shield	Bell Keeper Shield
+11475000	56440000	shield	Defender's Shield
+11480000	56450000	shield	Black Dragon Shield
+11485000	56460000	shield	Drakekeeper's Shield
+11490000	56470000	shield	Porcine Shield
+11495000	56480000	shield	Bone Shield
+11500000	56490000	shield	Twin Dragon Greatshield
+11510000	56500000	shield	Tower Shield
+11530000	56510000	shield	Orma's Greatshield
+11540000	56520000	shield	Reeve's Greatshield
+11550000	56530000	shield	King's Mirror
+11560000	56540000	shield	Dragonrider Greatshield
+11570000	56550000	shield	Mastodon Greatshield
+11590000	56560000	shield	Havel's Greatshield
+11600000	56570000	shield	Gyrm Greatshield
+11610000	56580000	shield	Pursuer's Greatshield
+11620000	56590000	shield	Pate's Shield
+11630000	56600000	shield	Old Knight Greatshield
+11640000	56610000	shield	Drakekeeper's Greatshield
+11650000	56620000	shield	Greatshield of Glory
+11700000	56630000	shield	Phoenix Parma
+11710000	56640000	shield	Sunlight Parma
+11720000	56650000	shield	Watchdragon Parma
+11730000	56660000	shield	Blossom Kite Shield
+11740000	56670000	shield	Rebel's Greatshield
+11750000	56680000	shield	Wicked Eye Greatshield
+11800000	56690000	shield	Black Flamestone Parma
+11810000	56700000	shield	Yellow Quartz Shield
+11820000	56710000	shield	Bound Wooden Shield
+11830000	56720000	shield	Homunculus Wooden Shield
+11840000	56730000	shield	Transgressor's Leather Shield

@@ -1,0 +1,786 @@
+ds1_param	ds1_id	ds1_name	kind	result	ds2_item_id	ds2_name
+EquipParamWeapon	100000	Dagger	Weapon	shared	1000000	Dagger
+EquipParamWeapon	101000	Parrying Dagger	Weapon	shared	1100000	Parrying Dagger
+EquipParamWeapon	102000	Ghost Blade	Weapon	new		
+EquipParamWeapon	103000	Bandit's Knife	Weapon	shared	1010000	Bandit's Knife
+EquipParamWeapon	104000	Priscilla's Dagger	Weapon	new		
+EquipParamWeapon	200000	Shortsword	Weapon	shared	1210000	Shortsword
+EquipParamWeapon	201000	Longsword	Weapon	shared	1220000	Longsword
+EquipParamWeapon	202000	Broadsword	Weapon	shared	1230000	Broadsword
+EquipParamWeapon	203000	Broken Straight Sword	Weapon	shared	1200000	Broken Straight Sword
+EquipParamWeapon	204000	Balder Side Sword	Weapon	new		
+EquipParamWeapon	205000	Crystal Straight Sword	Weapon	new		
+EquipParamWeapon	206000	Sunlight Straight Sword	Weapon	new		
+EquipParamWeapon	207000	Barbed Straight Sword	Weapon	new		
+EquipParamWeapon	208000	Silv. Knight Str. Sword	Weapon	new		
+EquipParamWeapon	209000	Astora's Straight Sword	Weapon	new		
+EquipParamWeapon	210000	Darksword	Weapon	new		
+EquipParamWeapon	211000	Drake Sword	Weapon	new		
+EquipParamWeapon	212000	Straight Sword Hilt	Weapon	new		
+EquipParamWeapon	300000	Bastard Sword	Weapon	shared	1800000	Bastard Sword
+EquipParamWeapon	301000	Claymore	Weapon	shared	1820000	Claymore
+EquipParamWeapon	302000	Man-serpent Greatsword	Weapon	new		
+EquipParamWeapon	303000	Flamberge	Weapon	shared	1810000	Flamberge
+EquipParamWeapon	304000	Crystal Greatsword	Weapon	new		
+EquipParamWeapon	306000	Stone Greatsword	Weapon	new		
+EquipParamWeapon	309000	Moonlight Greatsword	Weapon	shared	1871000	Moonlight Greatsword
+EquipParamWeapon	310000	Black Knight Sword	Weapon	new		
+EquipParamWeapon	350000	Zweihander	Weapon	shared	5200000	Zweihander
+EquipParamWeapon	351000	Greatsword	Weapon	shared	5210000	Greatsword
+EquipParamWeapon	352000	Demon Great Machete	Weapon	new		
+EquipParamWeapon	354000	Dragon Greatsword	Weapon	new		
+EquipParamWeapon	355000	Black Knight Greatsword	Weapon	shared	1930000	Black Knight Greatsword
+EquipParamWeapon	400000	Scimitar	Weapon	shared	1650000	Scimitar
+EquipParamWeapon	401000	Falchion	Weapon	shared	1600000	Falchion
+EquipParamWeapon	402000	Shotel	Weapon	shared	1610000	Shotel
+EquipParamWeapon	403000	Jagged Ghost Blade	Weapon	new		
+EquipParamWeapon	405000	Painting Guardian Sword	Weapon	new		
+EquipParamWeapon	450000	Server	Weapon	new		
+EquipParamWeapon	451000	Murakumo	Weapon	shared	5000000	Murakumo
+EquipParamWeapon	453000	Gravelord Sword	Weapon	new		
+EquipParamWeapon	500000	Uchigatana	Weapon	shared	1700000	Uchigatana
+EquipParamWeapon	501000	Washing Pole	Weapon	shared	1710000	Washing Pole
+EquipParamWeapon	502000	Iaito	Weapon	new		
+EquipParamWeapon	600000	Mail Breaker	Weapon	shared	1410000	Mail Breaker
+EquipParamWeapon	601000	Rapier	Weapon	shared	1500000	Rapier
+EquipParamWeapon	602000	Estoc	Weapon	shared	1400000	Estoc
+EquipParamWeapon	603000	Velka's Rapier	Weapon	new		
+EquipParamWeapon	604000	Ricard's Rapier	Weapon	shared	1530000	Ricard's Rapier
+EquipParamWeapon	700000	Hand Axe	Weapon	shared	2000000	Hand Axe
+EquipParamWeapon	701000	Battle Axe	Weapon	shared	2010000	Battle Axe
+EquipParamWeapon	702000	Crescent Axe	Weapon	shared	2200000	Crescent Axe
+EquipParamWeapon	703000	Butcher Knife	Weapon	new		
+EquipParamWeapon	705000	Gargoyle Tail Axe	Weapon	new		
+EquipParamWeapon	750000	Greataxe	Weapon	shared	2210000	Greataxe
+EquipParamWeapon	751000	Demon's Greataxe	Weapon	new		
+EquipParamWeapon	752000	Dragon King Greataxe	Weapon	new		
+EquipParamWeapon	753000	Black Knight Greataxe	Weapon	shared	2300000	Black Knight Greataxe
+EquipParamWeapon	800000	Club	Weapon	shared	2400000	Club
+EquipParamWeapon	801000	Mace	Weapon	shared	2410000	Mace
+EquipParamWeapon	802000	Morning Star	Weapon	shared	2420000	Morning Star
+EquipParamWeapon	803000	Warpick	Weapon	new		
+EquipParamWeapon	804000	Pickaxe	Weapon	shared	2610000	Pickaxe
+EquipParamWeapon	809000	Reinforced Club	Weapon	shared	2430000	Reinforced Club
+EquipParamWeapon	810000	Blacksmith Hammer	Weapon	new		
+EquipParamWeapon	811000	Blacksmith Giant Hammer	Weapon	new		
+EquipParamWeapon	812000	Hammer of Vamos	Weapon	new		
+EquipParamWeapon	850000	Great Club	Weapon	shared	2620000	Great Club
+EquipParamWeapon	851000	Grant	Weapon	new		
+EquipParamWeapon	852000	Demon's Great Hammer	Weapon	shared	2710000	Demon's Great Hammer
+EquipParamWeapon	854000	Dragon Tooth	Weapon	shared	2680000	Dragon Tooth
+EquipParamWeapon	855000	Large Club	Weapon	shared	2600000	Large Club
+EquipParamWeapon	900000	Fists	Weapon	new		
+EquipParamWeapon	901000	Caestus	Weapon	shared	3500000	Caestus
+EquipParamWeapon	902000	Claw	Weapon	new		
+EquipParamWeapon	904000	Dark Hand	Weapon	new		
+EquipParamWeapon	1000000	Spear	Weapon	shared	2800000	Spear
+EquipParamWeapon	1001000	Winged Spear	Weapon	shared	2810000	Winged Spear
+EquipParamWeapon	1002000	Partizan	Weapon	shared	2830000	Partizan
+EquipParamWeapon	1003000	Demon's Spear	Weapon	new		
+EquipParamWeapon	1004000	Channeler's Trident	Weapon	shared	2890000	Channeler's Trident
+EquipParamWeapon	1006000	Silver Knight Spear	Weapon	new		
+EquipParamWeapon	1050000	Pike	Weapon	shared	2820000	Pike
+EquipParamWeapon	1100000	Halberd	Weapon	shared	3220000	Halberd
+EquipParamWeapon	1101000	Giant's Halberd	Weapon	new		
+EquipParamWeapon	1102000	Titanite Catch Pole	Weapon	new		
+EquipParamWeapon	1103000	Gargoyle's Halberd	Weapon	new		
+EquipParamWeapon	1105000	Black Knight Halberd	Weapon	shared	3300000	Black Knight Halberd
+EquipParamWeapon	1106000	Lucerne	Weapon	shared	3200000	Lucerne
+EquipParamWeapon	1107000	Scythe	Weapon	shared	3210000	Scythe
+EquipParamWeapon	1150000	Great Scythe	Weapon	shared	3000000	Great Scythe
+EquipParamWeapon	1200000	Short Bow	Weapon	shared	4200000	Short Bow
+EquipParamWeapon	1201000	Longbow	Weapon	shared	4210000	Long Bow
+EquipParamWeapon	1202000	Black Bow of Pharis	Weapon	new		
+EquipParamWeapon	1203000	Dragonslayer Greatbow	Weapon	shared	4420000	Dragonslayer Greatbow
+EquipParamWeapon	1204000	Composite Bow	Weapon	shared	4220000	Composite Bow
+EquipParamWeapon	1250000	Light Crossbow	Weapon	shared	4600000	Light Crossbow
+EquipParamWeapon	1251000	Heavy Crossbow	Weapon	shared	4610000	Heavy Crossbow
+EquipParamWeapon	1252000	Avelyn	Weapon	shared	4660000	Avelyn
+EquipParamWeapon	1253000	Sniper Crossbow	Weapon	new		
+EquipParamWeapon	1300000	Sorcerer's Catalyst	Weapon	new		
+EquipParamWeapon	1301000	Beatrice's Catalyst	Weapon	new		
+EquipParamWeapon	1302000	Tin Banishment Catalyst	Weapon	new		
+EquipParamWeapon	1303000	Logan's Catalyst	Weapon	new		
+EquipParamWeapon	1305000	Oolacile Ivory Catalyst	Weapon	new		
+EquipParamWeapon	1306000	Tin Crystallization Ctlyst.	Weapon	new		
+EquipParamWeapon	1307000	Demon's Catalyst	Weapon	new		
+EquipParamWeapon	1308000	Izalith Catalyst	Weapon	new		
+EquipParamWeapon	1330000	Pyromancy Flame	Weapon	shared	5400000	Pyromancy Flame
+EquipParamWeapon	1332000	Ascended Pyromancy Flame	Weapon	new		
+EquipParamWeapon	1360000	Talisman	Weapon	new		
+EquipParamWeapon	1361000	Canvas Talisman	Weapon	new		
+EquipParamWeapon	1362000	Thorolund Talisman	Weapon	new		
+EquipParamWeapon	1363000	Ivory Talisman	Weapon	new		
+EquipParamWeapon	1365000	Sunlight Talisman	Weapon	new		
+EquipParamWeapon	1366000	Darkmoon Talisman	Weapon	new		
+EquipParamWeapon	1367000	Velka's Talisman	Weapon	new		
+EquipParamWeapon	1396000	Skull Lantern	Weapon	new		
+EquipParamWeapon	1400000	East-West Shield	Weapon	new		
+EquipParamWeapon	1401000	Wooden Shield	Weapon	shared	11400000	Wooden Shield
+EquipParamWeapon	1402000	Large Leather Shield	Weapon	shared	11200000	Large Leather Shield
+EquipParamWeapon	1403000	Small Leather Shield	Weapon	shared	11010000	Small Leather Shield
+EquipParamWeapon	1404000	Target Shield	Weapon	shared	11040000	Target Shield
+EquipParamWeapon	1405000	Buckler	Weapon	shared	11000000	Buckler
+EquipParamWeapon	1406000	Cracked Round Shield	Weapon	new		
+EquipParamWeapon	1408000	Leather Shield	Weapon	new		
+EquipParamWeapon	1409000	Plank Shield	Weapon	new		
+EquipParamWeapon	1410000	Caduceus Round Shield	Weapon	new		
+EquipParamWeapon	1450000	Heater Shield	Weapon	new		
+EquipParamWeapon	1451000	Knight Shield	Weapon	new		
+EquipParamWeapon	1452000	Tower Kite Shield	Weapon	new		
+EquipParamWeapon	1453000	Grass Crest Shield	Weapon	new		
+EquipParamWeapon	1454000	Hollow Soldier Shield	Weapon	shared	11420000	Hollow Soldier Shield
+EquipParamWeapon	1455000	Balder Shield	Weapon	new		
+EquipParamWeapon	1456000	Crest Shield	Weapon	new		
+EquipParamWeapon	1457000	Dragon Crest Shield	Weapon	new		
+EquipParamWeapon	1460000	Warrior's Round Shield	Weapon	new		
+EquipParamWeapon	1461000	Iron Round Shield	Weapon	new		
+EquipParamWeapon	1462000	Spider Shield	Weapon	new		
+EquipParamWeapon	1470000	Spiked Shield	Weapon	new		
+EquipParamWeapon	1471000	Crystal Shield	Weapon	new		
+EquipParamWeapon	1472000	Sunlight Shield	Weapon	new		
+EquipParamWeapon	1473000	Silver Knight Shield	Weapon	new		
+EquipParamWeapon	1474000	Black Knight Shield	Weapon	new		
+EquipParamWeapon	1475000	Pierce Shield	Weapon	new		
+EquipParamWeapon	1476000	Red and White Round Shield	Weapon	new		
+EquipParamWeapon	1477000	Caduceus Kite Shield	Weapon	new		
+EquipParamWeapon	1478000	Gargoyle's Shield	Weapon	new		
+EquipParamWeapon	1500000	Eagle Shield	Weapon	new		
+EquipParamWeapon	1501000	Tower Shield	Weapon	shared	11510000	Tower Shield
+EquipParamWeapon	1502000	Giant Shield	Weapon	new		
+EquipParamWeapon	1503000	Stone Greatshield	Weapon	new		
+EquipParamWeapon	1505000	Havel's Greatshield	Weapon	shared	11590000	Havel's Greatshield
+EquipParamWeapon	1506000	Bonewheel Shield	Weapon	new		
+EquipParamWeapon	1600000	Whip	Weapon	shared	3600000	Whip
+EquipParamWeapon	1601000	Notched Whip	Weapon	shared	3610000	Notched Whip
+EquipParamWeapon	2000000	Standard Arrow	Weapon	new		
+EquipParamWeapon	2001000	Large Arrow	Weapon	new		
+EquipParamWeapon	2002000	Feather Arrow	Weapon	new		
+EquipParamWeapon	2003000	Fire Arrow	Weapon	shared	60800000	Fire Arrow
+EquipParamWeapon	2004000	Poison Arrow	Weapon	shared	60820000	Poison Arrow
+EquipParamWeapon	2005000	Moonlight Arrow	Weapon	new		
+EquipParamWeapon	2006000	Wooden Arrow	Weapon	shared	60760000	Wood Arrow
+EquipParamWeapon	2007000	Dragonslayer Arrow	Weapon	new		
+EquipParamWeapon	2008000	Gough's Great Arrow	Weapon	new		
+EquipParamWeapon	2100000	Standard Bolt	Weapon	new		
+EquipParamWeapon	2101000	Heavy Bolt	Weapon	shared	60920000	Heavy Bolt
+EquipParamWeapon	2102000	Sniper Bolt	Weapon	new		
+EquipParamWeapon	2103000	Wood Bolt	Weapon	shared	60910000	Wood Bolt
+EquipParamWeapon	2104000	Lightning Bolt	Weapon	shared	60940000	Lightning Bolt
+EquipParamWeapon	9000000	Effigy Shield	Weapon	new		
+EquipParamWeapon	9001000	Sanctus	Weapon	new		
+EquipParamWeapon	9002000	Bloodshield	Weapon	new		
+EquipParamWeapon	9003000	Black Iron Greatshield	Weapon	new		
+EquipParamWeapon	9010000	Gold Tracer	Weapon	new		
+EquipParamWeapon	9011000	Dark Silver Tracer	Weapon	new		
+EquipParamWeapon	9014000	Cleansing Greatshield	Weapon	new		
+EquipParamWeapon	9015000	Stone Greataxe	Weapon	new		
+EquipParamWeapon	9016000	Four-pronged Plow	Weapon	new		
+EquipParamWeapon	9018000	Oolacile Catalyst	Weapon	new		
+EquipParamWeapon	9019000	Guardian Tail	Weapon	new		
+EquipParamWeapon	9020000	Obsidian Greatsword	Weapon	new		
+EquipParamWeapon	9021000	Gough's Greatbow	Weapon	new		
+EquipParamProtector	10000	Catarina Helm	Armor	shared	21480100	Catarina Helm
+EquipParamProtector	11000	Catarina Armor	Armor	shared	21480101	Catarina Armor
+EquipParamProtector	12000	Catarina Gauntlets	Armor	shared	21480102	Catarina Gauntlets
+EquipParamProtector	13000	Catarina Leggings	Armor	shared	21480103	Catarina Leggings
+EquipParamProtector	20000	Paladin Helm	Armor	new		
+EquipParamProtector	21000	Paladin Armor	Armor	new		
+EquipParamProtector	22000	Paladin Gauntlets	Armor	new		
+EquipParamProtector	23000	Paladin Leggings	Armor	new		
+EquipParamProtector	40000	Dark Mask	Armor	shared	22360100	Dark Mask
+EquipParamProtector	41000	Dark Armor	Armor	shared	22360101	Dark Armor
+EquipParamProtector	42000	Dark Gauntlets	Armor	shared	22360102	Dark Gauntlets
+EquipParamProtector	43000	Dark Leggings	Armor	shared	22360103	Dark Leggings
+EquipParamProtector	50000	Brigand Hood	Armor	shared	21080100	Brigand Hood
+EquipParamProtector	51000	Brigand Armor	Armor	shared	21080101	Brigand Armor
+EquipParamProtector	52000	Brigand Gauntlets	Armor	shared	21080102	Brigand Gauntlets
+EquipParamProtector	53000	Brigand Trousers	Armor	shared	21080103	Brigand Trousers
+EquipParamProtector	60000	Shadow Mask	Armor	shared	22230100	Shadow Mask
+EquipParamProtector	61000	Shadow Garb	Armor	new		
+EquipParamProtector	62000	Shadow Gauntlets	Armor	shared	22230102	Shadow Gauntlets
+EquipParamProtector	63000	Shadow Leggings	Armor	shared	22230103	Shadow Leggings
+EquipParamProtector	70000	Black Iron Helm	Armor	new		
+EquipParamProtector	71000	Black Iron Armor	Armor	new		
+EquipParamProtector	72000	Black Iron Gauntlets	Armor	new		
+EquipParamProtector	73000	Black Iron Leggings	Armor	new		
+EquipParamProtector	80000	Smough's Helm	Armor	new		
+EquipParamProtector	81000	Smough's Armor	Armor	new		
+EquipParamProtector	82000	Smough's Gauntlets	Armor	new		
+EquipParamProtector	83000	Smough's Leggings	Armor	new		
+EquipParamProtector	90000	Six-Eyed Helm of the Channelers	Armor	new		
+EquipParamProtector	91000	Robe of the Channelers	Armor	new		
+EquipParamProtector	92000	Gauntlets of the Channelers	Armor	new		
+EquipParamProtector	93000	Waistcloth of the Channelers	Armor	new		
+EquipParamProtector	100000	Helm of Favor	Armor	new		
+EquipParamProtector	101000	Embraced Armor of Favor	Armor	new		
+EquipParamProtector	102000	Gauntlets of Favor	Armor	new		
+EquipParamProtector	103000	Leggings of Favor	Armor	new		
+EquipParamProtector	110000	Helm of the Wise	Armor	new		
+EquipParamProtector	111000	Armor of the Glorious	Armor	new		
+EquipParamProtector	112000	Gauntlets of the Vanquisher	Armor	new		
+EquipParamProtector	113000	Boots of the Explorer	Armor	new		
+EquipParamProtector	120000	Stone Helm	Armor	new		
+EquipParamProtector	121000	Stone Armor	Armor	new		
+EquipParamProtector	122000	Stone Gauntlets	Armor	new		
+EquipParamProtector	123000	Stone Leggings	Armor	new		
+EquipParamProtector	130000	Crystalline Helm	Armor	new		
+EquipParamProtector	131000	Crystalline Armor	Armor	new		
+EquipParamProtector	132000	Crystalline Gauntlets	Armor	new		
+EquipParamProtector	133000	Crystalline Leggings	Armor	new		
+EquipParamProtector	140000	Mask of the Sealer	Armor	new		
+EquipParamProtector	141000	Crimson Robe	Armor	new		
+EquipParamProtector	142000	Crimson Gloves	Armor	new		
+EquipParamProtector	143000	Crimson Waistcloth	Armor	new		
+EquipParamProtector	150000	Mask of Velka	Armor	new		
+EquipParamProtector	151000	Black Cleric Robe	Armor	new		
+EquipParamProtector	152000	Black Manchette	Armor	new		
+EquipParamProtector	153000	Black Tights	Armor	new		
+EquipParamProtector	160000	Iron Helm	Armor	new		
+EquipParamProtector	161000	Armor of the Sun	Armor	new		
+EquipParamProtector	162000	Iron Bracelet	Armor	new		
+EquipParamProtector	163000	Iron Leggings	Armor	new		
+EquipParamProtector	170000	Chain Helm	Armor	new		
+EquipParamProtector	171000	Chain Armor	Armor	new		
+EquipParamProtector	172000	Leather Gauntlets	Armor	new		
+EquipParamProtector	173000	Chain Leggings	Armor	new		
+EquipParamProtector	180000	Cleric Helm	Armor	new		
+EquipParamProtector	181000	Cleric Armor	Armor	new		
+EquipParamProtector	182000	Cleric Gauntlets	Armor	new		
+EquipParamProtector	183000	Cleric Leggings	Armor	new		
+EquipParamProtector	190000	Sunlight Maggot	Armor	new		
+EquipParamProtector	200000	Helm of Thorns	Armor	new		
+EquipParamProtector	201000	Armor of Thorns	Armor	new		
+EquipParamProtector	202000	Gauntlets of Thorns	Armor	new		
+EquipParamProtector	203000	Leggings of Thorns	Armor	new		
+EquipParamProtector	210000	Standard Helm	Armor	shared	27440100	Standard Helm
+EquipParamProtector	211000	Hard Leather Armor	Armor	shared	27440101	Hard Leather Armor
+EquipParamProtector	212000	Hard Leather Gauntlets	Armor	shared	27440102	Hard Leather Gauntlets
+EquipParamProtector	213000	Hard Leather Boots	Armor	shared	27440103	Hard Leather Boots
+EquipParamProtector	220000	Sorcerer Hat	Armor	new		
+EquipParamProtector	221000	Sorcerer Cloak	Armor	new		
+EquipParamProtector	222000	Sorcerer Gauntlets	Armor	new		
+EquipParamProtector	223000	Sorcerer Boots	Armor	new		
+EquipParamProtector	230000	Tattered Cloth Hood	Armor	shared	21070100	Tattered Cloth Hood
+EquipParamProtector	231000	Tattered Cloth Robe	Armor	shared	21070101	Tattered Cloth Robe
+EquipParamProtector	232000	Tattered Cloth Manchette	Armor	new		
+EquipParamProtector	233000	Heavy Boots	Armor	shared	21070103	Heavy Boots
+EquipParamProtector	240000	Pharis's Hat	Armor	new		
+EquipParamProtector	241000	Leather Armor	Armor	shared	21040101	Leather Armor
+EquipParamProtector	242000	Leather Gloves	Armor	shared	21040102	Leather Gloves
+EquipParamProtector	243000	Leather Boots	Armor	shared	21040103	Leather Boots
+EquipParamProtector	250000	Painting Guardian Hood	Armor	new		
+EquipParamProtector	251000	Painting Guardian Robe	Armor	new		
+EquipParamProtector	252000	Painting Guardian Gloves	Armor	new		
+EquipParamProtector	253000	Painting Guardian Waistcloth	Armor	new		
+EquipParamProtector	270000	Ornstein's Helm	Armor	new		
+EquipParamProtector	271000	Ornstein's Armor	Armor	new		
+EquipParamProtector	272000	Ornstein's Gauntlets	Armor	new		
+EquipParamProtector	273000	Ornstein's Leggings	Armor	new		
+EquipParamProtector	280000	Eastern Helm	Armor	new		
+EquipParamProtector	281000	Eastern Armor	Armor	new		
+EquipParamProtector	282000	Eastern Gauntlets	Armor	new		
+EquipParamProtector	283000	Eastern Leggings	Armor	new		
+EquipParamProtector	290000	Xanthous Crown	Armor	shared	21340100	Xanthous Crown
+EquipParamProtector	291000	Xanthous Overcoat	Armor	shared	21340101	Xanthous Overcoat
+EquipParamProtector	292000	Xanthous Gloves	Armor	shared	21340102	Xanthous Gloves
+EquipParamProtector	293000	Xanthous Waistcloth	Armor	shared	21340103	Xanthous Waistcloth
+EquipParamProtector	300000	Thief Mask	Armor	shared	21020100	Thief Mask
+EquipParamProtector	301000	Black Leather Armor	Armor	shared	21020101	Black Leather Armor
+EquipParamProtector	302000	Black Leather Gloves	Armor	shared	21020102	Black Leather Gloves
+EquipParamProtector	303000	Black Leather Boots	Armor	shared	21020103	Black Leather Boots
+EquipParamProtector	310000	Priest's Hat	Armor	new		
+EquipParamProtector	311000	Holy Robe	Armor	new		
+EquipParamProtector	312000	Traveling Gloves	Armor	new		
+EquipParamProtector	313000	Holy Trousers	Armor	new		
+EquipParamProtector	320000	Black Knight Helm	Armor	new		
+EquipParamProtector	321000	Black Knight Armor	Armor	new		
+EquipParamProtector	322000	Black Knight Gauntlets	Armor	new		
+EquipParamProtector	323000	Black Knight Leggings	Armor	new		
+EquipParamProtector	330000	Crown of Dusk	Armor	new		
+EquipParamProtector	331000	Antiquated Dress	Armor	new		
+EquipParamProtector	332000	Antiquated Gloves	Armor	new		
+EquipParamProtector	333000	Antiquated Skirt	Armor	new		
+EquipParamProtector	340000	Witch Hat	Armor	new		
+EquipParamProtector	341000	Witch Cloak	Armor	new		
+EquipParamProtector	342000	Witch Gloves	Armor	new		
+EquipParamProtector	343000	Witch Skirt	Armor	new		
+EquipParamProtector	350000	Elite Knight Helm	Armor	shared	21060100	Elite Knight Helm
+EquipParamProtector	351000	Elite Knight Armor	Armor	shared	21060101	Elite Knight Armor
+EquipParamProtector	352000	Elite Knight Gauntlets	Armor	shared	21060102	Elite Knight Gloves
+EquipParamProtector	353000	Elite Knight Leggings	Armor	shared	21060103	Elite Knight Leggings
+EquipParamProtector	360000	Wanderer Hood	Armor	shared	21030100	Wanderer Hood
+EquipParamProtector	361000	Wanderer Coat	Armor	shared	21030101	Wanderer Coat
+EquipParamProtector	362000	Wanderer Manchette	Armor	new		
+EquipParamProtector	363000	Wanderer Boots	Armor	shared	21030103	Wanderer Boots
+EquipParamProtector	370000	Mage Smith Hat	Armor	new		
+EquipParamProtector	371000	Mage Smith Coat	Armor	new		
+EquipParamProtector	372000	Mage Smith Gauntlets	Armor	new		
+EquipParamProtector	373000	Mage Smith Boots	Armor	new		
+EquipParamProtector	380000	Big Hat	Armor	new		
+EquipParamProtector	381000	Sage Robe	Armor	new		
+EquipParamProtector	382000	Traveling Gloves	Armor	new		
+EquipParamProtector	383000	Traveling Boots	Armor	new		
+EquipParamProtector	390000	Knight Helm	Armor	shared	21050100	Knight Helm
+EquipParamProtector	391000	Knight Armor	Armor	shared	21050101	Knight Armor
+EquipParamProtector	392000	Knight Gauntlets	Armor	shared	21050102	Knight Gauntlets
+EquipParamProtector	393000	Knight Leggings	Armor	shared	21050103	Knight Leggings
+EquipParamProtector	400000	Dingy Hood	Armor	shared	21390100	Dingy Hood
+EquipParamProtector	401000	Dingy Robe	Armor	shared	21390101	Dingy Robe
+EquipParamProtector	402000	Dingy Gloves	Armor	new		
+EquipParamProtector	403000	Blood-Stained Skirt	Armor	shared	21390103	Blood-Stained Skirt
+EquipParamProtector	410000	Maiden Hood	Armor	new		
+EquipParamProtector	411000	Maiden Robe	Armor	new		
+EquipParamProtector	412000	Maiden Gloves	Armor	new		
+EquipParamProtector	413000	Maiden Skirt	Armor	new		
+EquipParamProtector	420000	Silver Knight Helm	Armor	new		
+EquipParamProtector	421000	Silver Knight Armor	Armor	new		
+EquipParamProtector	422000	Silver Knight Gauntlets	Armor	new		
+EquipParamProtector	423000	Silver Knight Leggings	Armor	new		
+EquipParamProtector	440000	Havel's Helm	Armor	shared	21160100	Havel's Helm
+EquipParamProtector	441000	Havel's Armor	Armor	shared	21160101	Havel's Armor
+EquipParamProtector	442000	Havel's Gauntlets	Armor	shared	21160102	Havel's Gauntlets
+EquipParamProtector	443000	Havel's Leggings	Armor	shared	21160103	Havel's Leggings
+EquipParamProtector	450000	Brass Helm	Armor	new		
+EquipParamProtector	451000	Brass Armor	Armor	new		
+EquipParamProtector	452000	Brass Gauntlets	Armor	new		
+EquipParamProtector	453000	Brass Leggings	Armor	new		
+EquipParamProtector	460000	Gold-Hemmed Black Hood	Armor	new		
+EquipParamProtector	461000	Gold-Hemmed Black Cloak	Armor	new		
+EquipParamProtector	462000	Gold-Hemmed Black Gloves	Armor	new		
+EquipParamProtector	463000	Gold-Hemmed Black Skirt	Armor	new		
+EquipParamProtector	470000	Golem Helm	Armor	new		
+EquipParamProtector	471000	Golem Armor	Armor	new		
+EquipParamProtector	472000	Golem Gauntlets	Armor	new		
+EquipParamProtector	473000	Golem Leggings	Armor	new		
+EquipParamProtector	480000	Hollow Soldier Helm	Armor	shared	22020100	Hollow Soldier Helm
+EquipParamProtector	481000	Hollow Soldier Armor	Armor	shared	22020101	Hollow Soldier Armor
+EquipParamProtector	483000	Hollow Soldier Waistcloth	Armor	new		
+EquipParamProtector	490000	Steel Helm	Armor	shared	22220100	Steel Helm
+EquipParamProtector	491000	Steel Armor	Armor	shared	22220101	Steel Armor
+EquipParamProtector	492000	Steel Gauntlets	Armor	shared	22220102	Steel Gauntlets
+EquipParamProtector	493000	Steel Leggings	Armor	shared	22220103	Steel Leggings
+EquipParamProtector	500000	Hollow Thief's Hood	Armor	new		
+EquipParamProtector	501000	Hollow Thief's Leather Armor	Armor	new		
+EquipParamProtector	503000	Hollow Thief's Tights	Armor	new		
+EquipParamProtector	510000	Balder Helm	Armor	new		
+EquipParamProtector	511000	Balder Armor	Armor	new		
+EquipParamProtector	512000	Balder Gauntlets	Armor	new		
+EquipParamProtector	513000	Balder Leggings	Armor	new		
+EquipParamProtector	520000	Hollow Warrior Helm	Armor	new		
+EquipParamProtector	521000	Hollow Warrior Armor	Armor	new		
+EquipParamProtector	523000	Hollow Warrior Waistcloth	Armor	new		
+EquipParamProtector	530000	Giant Helm	Armor	new		
+EquipParamProtector	531000	Giant Armor	Armor	new		
+EquipParamProtector	532000	Giant Gauntlets	Armor	new		
+EquipParamProtector	533000	Giant Leggings	Armor	new		
+EquipParamProtector	540000	Crown of the Dark Sun	Armor	new		
+EquipParamProtector	541000	Moonlight Robe	Armor	new		
+EquipParamProtector	542000	Moonlight Gloves	Armor	new		
+EquipParamProtector	543000	Moonlight Waistcloth	Armor	new		
+EquipParamProtector	550000	Crown of the Great Lord	Armor	new		
+EquipParamProtector	551000	Robe of the Great Lord	Armor	new		
+EquipParamProtector	552000	Bracelet of the Great Lord	Armor	new		
+EquipParamProtector	553000	Anklet of the Great Lord	Armor	new		
+EquipParamProtector	560000	Sack	Armor	new		
+EquipParamProtector	570000	Symbol of Avarice	Armor	shared	21710100	Symbol of Avarice
+EquipParamProtector	580000	Royal Helm	Armor	new		
+EquipParamProtector	590000	Mask of the Father	Armor	new		
+EquipParamProtector	600000	Mask of the Mother	Armor	new		
+EquipParamProtector	610000	Mask of the Child	Armor	new		
+EquipParamProtector	620000	Fang Boar Helm	Armor	new		
+EquipParamProtector	630000	Gargoyle Helm	Armor	new		
+EquipParamProtector	640000	Black Sorcerer Hat	Armor	new		
+EquipParamProtector	641000	Black Sorcerer Cloak	Armor	new		
+EquipParamProtector	642000	Black Sorcerer Gauntlets	Armor	new		
+EquipParamProtector	643000	Black Sorcerer Boots	Armor	new		
+EquipParamProtector	650000	Elite Cleric Helm	Armor	new		
+EquipParamProtector	651000	Elite Cleric Armor	Armor	new		
+EquipParamProtector	652000	Elite Cleric Gauntlets	Armor	new		
+EquipParamProtector	653000	Elite Cleric Leggings	Armor	new		
+EquipParamProtector	660000	Helm of Artorias	Armor	new		
+EquipParamProtector	661000	Armor of Artorias	Armor	new		
+EquipParamProtector	662000	Gauntlets of Artorias	Armor	new		
+EquipParamProtector	663000	Leggings of Artorias	Armor	new		
+EquipParamProtector	670000	Porcelain Mask	Armor	new		
+EquipParamProtector	671000	Lord's Blade Robe	Armor	new		
+EquipParamProtector	672000	Lord's Blade Gloves	Armor	new		
+EquipParamProtector	673000	Lord's Blade Waistcloth	Armor	new		
+EquipParamProtector	680000	Gough's Helm	Armor	new		
+EquipParamProtector	681000	Gough's Armor	Armor	new		
+EquipParamProtector	682000	Gough's Gauntlets	Armor	new		
+EquipParamProtector	683000	Gough's Leggings	Armor	new		
+EquipParamProtector	690000	Guardian Helm	Armor	new		
+EquipParamProtector	691000	Guardian Armor	Armor	new		
+EquipParamProtector	692000	Guardian Gauntlets	Armor	new		
+EquipParamProtector	693000	Guardian Leggings	Armor	new		
+EquipParamProtector	700000	Snickering Top Hat	Armor	new		
+EquipParamProtector	701000	Chester's Long Coat	Armor	new		
+EquipParamProtector	702000	Chester's Gloves	Armor	new		
+EquipParamProtector	703000	Chester's Trousers	Armor	new		
+EquipParamProtector	710000	Bloated Head	Armor	new		
+EquipParamProtector	720000	Bloated Sorcerer Head	Armor	new		
+EquipParamProtector	900000	Head	Armor	new		
+EquipParamProtector	901000	Body	Armor	new		
+EquipParamProtector	902000	Arms	Armor	new		
+EquipParamProtector	903000	Legs	Armor	new		
+EquipParamProtector	950000	No Travel Gear / Head	Armor	new		
+EquipParamProtector	951000	No Travel Gear / Body	Armor	new		
+EquipParamProtector	952000	No Travel Gear / Arms	Armor	new		
+EquipParamProtector	953000	No Travel Gear / Legs	Armor	new		
+EquipParamProtector	1000000	Dragon Head	Armor	new		
+EquipParamProtector	1001000	Dragon Body	Armor	new		
+EquipParamProtector	1002000	Dragon Arms	Armor	new		
+EquipParamProtector	1003000	Dragon Legs	Armor	new		
+EquipParamProtector	1010000	Egg	Armor	new		
+EquipParamProtector	1020000	Egg - Final Stage	Armor	new		
+EquipParamAccessory	100	Havel's Ring	Ring	new		
+EquipParamAccessory	101	Red Tearstone Ring	Ring	shared	40260000	Red Tearstone Ring
+EquipParamAccessory	102	Darkmoon Blade Covenant Ring	Ring	new		
+EquipParamAccessory	103	Cat Covenant Ring	Ring	new		
+EquipParamAccessory	104	Cloranthy Ring	Ring	shared	40020000	Chloranthy Ring
+EquipParamAccessory	105	Flame Stoneplate Ring	Ring	new		
+EquipParamAccessory	106	Thunder Stoneplate Ring	Ring	new		
+EquipParamAccessory	107	Spell Stoneplate Ring	Ring	new		
+EquipParamAccessory	108	Speckled Stoneplate Ring	Ring	new		
+EquipParamAccessory	109	Bloodbite Ring	Ring	shared	40110000	Bloodbite Ring
+EquipParamAccessory	110	Poisonbite Ring	Ring	shared	40100000	Poisonbite Ring
+EquipParamAccessory	111	Tiny Being's Ring	Ring	new		
+EquipParamAccessory	113	Cursebite Ring	Ring	shared	40130000	Cursebite Ring
+EquipParamAccessory	114	White Seance Ring	Ring	new		
+EquipParamAccessory	115	Bellowing Dragoncrest Ring	Ring	new		
+EquipParamAccessory	116	Dusk Crown Ring	Ring	new		
+EquipParamAccessory	117	Hornet Ring	Ring	new		
+EquipParamAccessory	119	Hawk Ring	Ring	shared	40470000	Hawk Ring
+EquipParamAccessory	120	Ring of Steel Protection	Ring	shared	40050000	Ring of Steel Protection
+EquipParamAccessory	121	Covetous Gold Serpent Ring	Ring	shared	40360000	Covetous Gold Serpent Ring
+EquipParamAccessory	122	Covetous Silver Serpent Ring	Ring	shared	40370000	Covetous Silver Serpent Ring
+EquipParamAccessory	123	Slumbering Dragoncrest Ring	Ring	shared	40460000	Slumbering Dragoncrest Ring
+EquipParamAccessory	124	Ring of Fog	Ring	new		
+EquipParamAccessory	125	Rusted Iron Ring	Ring	new		
+EquipParamAccessory	126	Ring of Sacrifice	Ring	new		
+EquipParamAccessory	127	Rare Ring of Sacrifice	Ring	new		
+EquipParamAccessory	128	Dark Wood Grain Ring	Ring	new		
+EquipParamAccessory	130	Ring of the Sun Princess	Ring	new		
+EquipParamAccessory	137	Old Witch's Ring	Ring	new		
+EquipParamAccessory	138	Covenant of Artorias	Ring	new		
+EquipParamAccessory	139	Orange Charred Ring	Ring	new		
+EquipParamAccessory	141	Lingering Dragoncrest Ring<	Ring	shared	40320000	Lingering Dragoncrest Ring
+EquipParamAccessory	142	Ring of the Evil Eye	Ring	shared	40390000	Ring of the Evil Eye
+EquipParamAccessory	143	Ring of Favor and Protection	Ring	new		
+EquipParamAccessory	144	Leo Ring	Ring	new		
+EquipParamAccessory	145	East Wood Grain Ring	Ring	new		
+EquipParamAccessory	146	Wolf Ring	Ring	new		
+EquipParamAccessory	147	Blue Tearstone Ring	Ring	shared	40280000	Blue Tearstone Ring
+EquipParamAccessory	148	Ring of the Sun's Firstborn	Ring	new		
+EquipParamAccessory	149	Darkmoon Seance Ring	Ring	new		
+EquipParamAccessory	150	Calamity Ring	Ring	new		
+Magic	3000	Soul Arrow	Spell	shared	31010000	Soul Arrow
+Magic	3010	Great Soul Arrow	Spell	shared	31020000	Great Soul Arrow
+Magic	3020	Heavy Soul Arrow	Spell	shared	31030000	Heavy Soul Arrow
+Magic	3030	Great Heavy Soul Arrow	Spell	shared	31040000	Great Heavy Soul Arrow
+Magic	3040	Homing Soulmass	Spell	shared	31070000	Homing Soulmass
+Magic	3050	Homing Crystal Soulmass	Spell	shared	31080000	Homing Crystal Soulmass
+Magic	3060	Soul Spear	Spell	shared	31090000	Soul Spear
+Magic	3070	Crystal Soul Spear	Spell	shared	31100000	Crystal Soul Spear
+Magic	3100	Magic Weapon	Spell	shared	31180000	Magic Weapon
+Magic	3110	Great Magic Weapon	Spell	shared	31190000	Great Magic Weapon
+Magic	3120	Crystal Magic Weapon	Spell	shared	31200000	Crystal Magic Weapon
+Magic	3300	Magic Shield	Spell	new		
+Magic	3310	Strong Magic Shield	Spell	shared	31210000	Strong Magic Shield
+Magic	3400	Hidden Weapon	Spell	shared	31250000	Hidden Weapon
+Magic	3410	Hidden Body	Spell	new		
+Magic	3500	Cast Light	Spell	shared	31270000	Cast Light
+Magic	3510	Hush	Spell	shared	31230000	Hush
+Magic	3520	Aural Decoy	Spell	new		
+Magic	3530	Repair	Spell	shared	31260000	Repair
+Magic	3540	Fall Control	Spell	shared	31240000	Fall Control
+Magic	3550	Chameleon	Spell	shared	31280000	Chameleon
+Magic	3600	Resist Curse	Spell	new		
+Magic	3610	Remedy	Spell	new		
+Magic	3700	White Dragon Breath	Spell	new		
+Magic	3710	Dark Orb	Spell	shared	34010000	Dark Orb
+Magic	3720	Dark Bead	Spell	new		
+Magic	3730	Dark Fog	Spell	shared	34030000	Dark Fog
+Magic	3740	Pursuers	Spell	new		
+Magic	4000	Fireball	Spell	shared	33010000	Fireball
+Magic	4010	Fire Orb	Spell	shared	33020000	Fire Orb
+Magic	4020	Great Fireball	Spell	shared	33030000	Great Fireball
+Magic	4030	Firestorm	Spell	shared	33050000	Firestorm
+Magic	4040	Fire Tempest	Spell	shared	33060000	Fire Tempest
+Magic	4050	Fire Surge	Spell	new		
+Magic	4060	Fire Whip	Spell	shared	33100000	Fire Whip
+Magic	4100	Combustion	Spell	shared	33080000	Combustion
+Magic	4110	Great Combustion	Spell	shared	33090000	Great Combustion
+Magic	4200	Poison Mist	Spell	shared	33110000	Poison Mist
+Magic	4210	Toxic Mist	Spell	shared	33120000	Toxic Mist
+Magic	4220	Acid Surge	Spell	shared	33130000	Acid Surge
+Magic	4300	Iron Flesh	Spell	shared	33190000	Iron Flesh
+Magic	4310	Flash Sweat	Spell	shared	33180000	Flash Sweat
+Magic	4360	Undead Rapport	Spell	new		
+Magic	4400	Power Within	Spell	new		
+Magic	4500	Great Chaos Fireball	Spell	shared	33040000	Great Chaos Fireball
+Magic	4510	Chaos Storm	Spell	shared	33070000	Chaos Storm
+Magic	4520	Chaos Fire Whip	Spell	new		
+Magic	4530	Black Flame	Spell	new		
+Magic	5000	Heal	Spell	shared	32010000	Heal
+Magic	5010	Great Heal	Spell	shared	32040000	Great Heal
+Magic	5020	Great Heal Excerpt	Spell	shared	32030000	Great Heal Excerpt
+Magic	5030	Soothing Sunlight	Spell	shared	32050000	Soothing Sunlight
+Magic	5040	Replenishment	Spell	shared	32060000	Replenishment
+Magic	5050	Bountiful Sunlight	Spell	shared	32080000	Bountiful Sunlight
+Magic	5100	Gravelord Sword Dance	Spell	new		
+Magic	5110	Gravelord Greatsword Dance	Spell	new		
+Magic	5200	Escape Death	Spell	new		
+Magic	5210	Homeward	Spell	shared	32210000	Homeward
+Magic	5300	Force	Spell	shared	32100000	Force
+Magic	5310	Wrath of the Gods	Spell	shared	32110000	Wrath of the Gods
+Magic	5320	Emit Force	Spell	shared	32120000	Emit Force
+Magic	5400	Seek Guidance	Spell	shared	32220000	Guidance
+Magic	5500	Lightning Spear	Spell	shared	32140000	Lightning Spear
+Magic	5510	Great Lightning Spear	Spell	shared	32150000	Great Lightning Spear
+Magic	5520	Sunlight Spear	Spell	shared	32160000	Sunlight Spear
+Magic	5600	Magic Barrier	Spell	shared	32190000	Magic Barrier
+Magic	5610	Great Magic Barrier	Spell	shared	32200000	Great Magic Barrier
+Magic	5700	Karmic Justice	Spell	new		
+Magic	5710	Karmic Justice (Explosion - hardcoded reference)	Spell	new		
+Magic	5800	Tranquil Walk of Peace	Spell	new		
+Magic	5810	Vow of Silence	Spell	new		
+Magic	5900	Sunlight Blade	Spell	shared	32260000	Sunlight Blade
+Magic	5910	Darkmoon Blade	Spell	new		
+Magic	15710	Karmic Justice	Spell	new		
+EquipParamGoods	100	White Sign Soapstone	Goods	shared	62030000	White Sign Soapstone
+EquipParamGoods	101	Red Sign Soapstone	Goods	shared	62045000	Red Sign Soapstone
+EquipParamGoods	102	Red Eye Orb	Goods	system-drop		
+EquipParamGoods	103	Black Separation Crystal	Goods	shared	62160000	Black Separation Crystal
+EquipParamGoods	106	Orange Guidance Soapstone	Goods	system-drop		
+EquipParamGoods	108	Book of the Guilty	Goods	system-drop		
+EquipParamGoods	109	Eye of Death	Goods	system-new		
+EquipParamGoods	111	Cracked Red Eye Orb	Goods	shared	62060000	Cracked Red Eye Orb
+EquipParamGoods	112	Servant Roster	Goods	system-drop		
+EquipParamGoods	113	Blue Eye Orb	Goods	system-drop		
+EquipParamGoods	114	Dragon Eye	Goods	shared	62070000	Dragon Eye
+EquipParamGoods	115	Black Eye Orb -	Goods	new		
+EquipParamGoods	116	Black Eye Orb -	Goods	new		
+EquipParamGoods	117	Darksign	Goods	shared	60360000	Darksign
+EquipParamGoods	118	Purple Coward's Crystal	Goods	system-drop		
+EquipParamGoods	200	Estus Flask	Goods	system-map	60525000	Estus Flask Shard
+EquipParamGoods	201	Estus Flask - Drained	Goods	system-map	60525000	Estus Flask Shard
+EquipParamGoods	220	Silver Pendant	Goods	new		
+EquipParamGoods	230	Elizabeth's Mushroom	Goods	shared	60035000	Elizabeth Mushroom
+EquipParamGoods	240	Divine Blessing	Goods	shared	60105000	Divine Blessing
+EquipParamGoods	260	Green Blossom	Goods	shared	60310000	Green Blossom
+EquipParamGoods	270	Bloodred Moss Clump	Goods	new		
+EquipParamGoods	271	Purple Moss Clump	Goods	new		
+EquipParamGoods	272	Blooming Purple Moss Clump	Goods	new		
+EquipParamGoods	274	Purging Stone	Goods	system-new		
+EquipParamGoods	275	Egg Vermifuge	Goods	new		
+EquipParamGoods	280	Repair Powder	Goods	shared	60410000	Repair Powder
+EquipParamGoods	290	Throwing Knife	Goods	shared	60540000	Throwing Knife
+EquipParamGoods	291	Poison Throwing Knife	Goods	shared	60590000	Poison Throwing Knife
+EquipParamGoods	292	Firebomb	Goods	shared	60570000	Firebomb
+EquipParamGoods	293	Dung Pie	Goods	shared	60595000	Dung Pie
+EquipParamGoods	294	Alluring Skull	Goods	shared	60530000	Alluring Skull
+EquipParamGoods	296	Lloyd's Talisman	Goods	shared	60531000	Lloyd's Talisman
+EquipParamGoods	297	Black Firebomb	Goods	shared	60575000	Black Firebomb
+EquipParamGoods	310	Charcoal Pine Resin	Goods	shared	60260000	Charcoal Pine Resin
+EquipParamGoods	311	Gold Pine Resin	Goods	shared	60250000	Gold Pine Resin
+EquipParamGoods	312	Transient Curse	Goods	system-new		
+EquipParamGoods	313	Rotten Pine Resin	Goods	shared	60280000	Rotten Pine Resin
+EquipParamGoods	330	Homeward Bone	Goods	shared	60350000	Homeward Bone
+EquipParamGoods	350	Humanity	Goods	system-map	60151000	Human Effigy
+EquipParamGoods	370	Prism Stone	Goods	shared	60450000	Prism Stone
+EquipParamGoods	371	Binoculars	Goods	new		
+EquipParamGoods	373	Indictment	Goods	system-drop		
+EquipParamGoods	374	Souvenir of Reprisal	Goods	system-map	62100000	Token of Fidelity
+EquipParamGoods	375	Sunlight Medal	Goods	shared	62120000	Sunlight Medal
+EquipParamGoods	376	Pendant	Goods	new		
+EquipParamGoods	377	Dragon Head Stone	Goods	shared	60405000	Dragon Head Stone
+EquipParamGoods	378	Dragon Torso Stone	Goods	shared	60406000	Dragon Torso Stone
+EquipParamGoods	380	Rubbish	Goods	shared	60510000	Rubbish
+EquipParamGoods	381	Copper Coin	Goods	new		
+EquipParamGoods	382	Silver Coin	Goods	new		
+EquipParamGoods	383	Gold Coin	Goods	new		
+EquipParamGoods	384	Peculiar Doll	Goods	new		
+EquipParamGoods	385	Dried Finger	Goods	system-drop		
+EquipParamGoods	390	Fire Keeper Soul	Goods	system-map	60526000	Sublime Bone Dust
+EquipParamGoods	391	Fire Keeper Soul	Goods	system-map	60526000	Sublime Bone Dust
+EquipParamGoods	392	Fire Keeper Soul	Goods	system-map	60526000	Sublime Bone Dust
+EquipParamGoods	393	Fire Keeper Soul	Goods	system-map	60526000	Sublime Bone Dust
+EquipParamGoods	394	Fire Keeper Soul	Goods	system-map	60526000	Sublime Bone Dust
+EquipParamGoods	395	Fire Keeper Soul	Goods	system-map	60526000	Sublime Bone Dust
+EquipParamGoods	396	Fire Keeper Soul	Goods	system-map	60526000	Sublime Bone Dust
+EquipParamGoods	400	Soul of a Lost Undead	Goods	shared	60630000	Soul of a Lost Undead
+EquipParamGoods	401	Large Soul of a Lost Undead	Goods	shared	60640000	Large Soul of a Lost Undead
+EquipParamGoods	402	Soul of a Nameless Soldier	Goods	shared	60650000	Soul of a Nameless Soldier
+EquipParamGoods	403	Large Soul of a Nameless Soldier	Goods	shared	60660000	Large Soul of a Nameless Soldier
+EquipParamGoods	404	Soul of a Proud Knight	Goods	shared	60670000	Soul of a Proud Knight
+EquipParamGoods	405	Large Soul of a Proud Knight	Goods	shared	60680000	Large Soul of a Proud Knight
+EquipParamGoods	406	Soul of a Brave Warrior	Goods	shared	60690000	Soul of a Brave Warrior
+EquipParamGoods	407	Large Soul of a Brave Warrior	Goods	shared	60700000	Large Soul of a Brave Warrior
+EquipParamGoods	408	Soul of a Hero	Goods	shared	60710000	Soul of a Hero
+EquipParamGoods	409	Soul of a Great Hero	Goods	shared	60720000	Soul of a Great Hero
+EquipParamGoods	500	Humanity	Goods	system-map	60151000	Human Effigy
+EquipParamGoods	501	Twin Humanities	Goods	system-map	60151000	Human Effigy
+EquipParamGoods	510	Hello Carving	Goods	shared	60470000	Hello Carving
+EquipParamGoods	511	Thank you Carving	Goods	shared	60480000	Thank You Carving
+EquipParamGoods	512	Very good! Carving	Goods	shared	60500000	Very Good! Carving
+EquipParamGoods	513	I'm sorry Carving	Goods	shared	60490000	I'm Sorry Carving
+EquipParamGoods	514	Help me! Carving	Goods	new		
+EquipParamGoods	700	Soul of Quelaag	Goods	new		
+EquipParamGoods	701	Soul of Sif	Goods	new		
+EquipParamGoods	702	Soul of Gwyn, Lord of Cinder	Goods	new		
+EquipParamGoods	703	Core of an Iron Golem	Goods	new		
+EquipParamGoods	704	Soul of Ornstein	Goods	new		
+EquipParamGoods	705	Soul of the Moonlight Butterfly	Goods	new		
+EquipParamGoods	706	Soul of Smough	Goods	new		
+EquipParamGoods	707	Soul of Priscilla	Goods	new		
+EquipParamGoods	708	Soul of Gwyndolin	Goods	new		
+EquipParamGoods	709	Guardian Soul	Goods	new		
+EquipParamGoods	710	Soul of Artorias	Goods	new		
+EquipParamGoods	711	Soul of Manus	Goods	new		
+EquipParamGoods	800	Large Ember	Goods	system-map	60980000	Titanite Chunk
+EquipParamGoods	801	Very Large Ember	Goods	system-map	60990000	Titanite Slab
+EquipParamGoods	802	Crystal Ember	Goods	system-map	61000000	Twinkling Titanite
+EquipParamGoods	806	Large Magic Ember	Goods	system-map	61060000	Faintstone
+EquipParamGoods	807	Enchanted Ember	Goods	system-map	61140000	Magic Stone
+EquipParamGoods	808	Divine Ember	Goods	system-map	61070000	Boltstone
+EquipParamGoods	809	Large Divine Ember	Goods	system-map	61070000	Boltstone
+EquipParamGoods	810	Dark Ember	Goods	system-map	61090000	Darknight Stone
+EquipParamGoods	812	Large Flame Ember	Goods	system-map	61080000	Firedrake Stone
+EquipParamGoods	813	Chaos Flame Ember	Goods	system-map	61080000	Firedrake Stone
+EquipParamGoods	1000	Titanite Shard	Goods	shared	60970000	Titanite Shard
+EquipParamGoods	1010	Large Titanite Shard	Goods	shared	60975000	Large Titanite Shard
+EquipParamGoods	1020	Green Titanite Shard	Goods	system-map	60975000	Large Titanite Shard
+EquipParamGoods	1030	Titanite Chunk	Goods	shared	60980000	Titanite Chunk
+EquipParamGoods	1040	Blue Titanite Chunk	Goods	system-map	60980000	Titanite Chunk
+EquipParamGoods	1050	White Titanite Chunk	Goods	system-map	60980000	Titanite Chunk
+EquipParamGoods	1060	Red Titanite Chunk	Goods	system-map	60980000	Titanite Chunk
+EquipParamGoods	1070	Titanite Slab	Goods	shared	60990000	Titanite Slab
+EquipParamGoods	1080	Blue Titanite Slab	Goods	system-map	60990000	Titanite Slab
+EquipParamGoods	1090	White Titanite Slab	Goods	system-map	60990000	Titanite Slab
+EquipParamGoods	1100	Red Titanite Slab	Goods	system-map	60990000	Titanite Slab
+EquipParamGoods	1110	Dragon Scale	Goods	shared	62130000	Dragon Scale
+EquipParamGoods	1120	Demon Titanite	Goods	system-map	61000000	Twinkling Titanite
+EquipParamGoods	1130	Twinkling Titanite	Goods	shared	61000000	Twinkling Titanite
+EquipParamGoods	2001	Basement Key	Goods	new		
+EquipParamGoods	2002	Crest of Artorias	Goods	new		
+EquipParamGoods	2003	Cage Key	Goods	new		
+EquipParamGoods	2004	Archive Tower Cell Key	Goods	new		
+EquipParamGoods	2005	Archive Tower Giant Door Key	Goods	new		
+EquipParamGoods	2006	Archive Tower Giant Cell Key	Goods	new		
+EquipParamGoods	2007	Blighttown Key	Goods	new		
+EquipParamGoods	2008	Key to New Londo Ruins	Goods	new		
+EquipParamGoods	2009	Annex Key	Goods	new		
+EquipParamGoods	2010	Dungeon Cell Key	Goods	new		
+EquipParamGoods	2011	Big Pilgrim's Key	Goods	new		
+EquipParamGoods	2012	Undead Asylum F2 East Key	Goods	new		
+EquipParamGoods	2013	Key to the Seal	Goods	new		
+EquipParamGoods	2014	Key to Depths	Goods	new		
+EquipParamGoods	2015	Lift Chamber Key	Goods	new		
+EquipParamGoods	2016	Undead Asylum F2 West Key	Goods	new		
+EquipParamGoods	2017	Mystery Key	Goods	new		
+EquipParamGoods	2018	Sewer Chamber Key	Goods	new		
+EquipParamGoods	2019	Watchtower Basement Key	Goods	new		
+EquipParamGoods	2020	Archive Prison Extra Key	Goods	new		
+EquipParamGoods	2021	Residence Key	Goods	new		
+EquipParamGoods	2022	Crest Key	Goods	new		
+EquipParamGoods	2100	Master Key	Goods	new		
+EquipParamGoods	2500	Lord Soul	Goods	new		
+EquipParamGoods	2501	Lord Soul	Goods	new		
+EquipParamGoods	2502	Bequeathed Lord Soul Shard	Goods	new		
+EquipParamGoods	2503	Bequeathed Lord Soul Shard	Goods	new		
+EquipParamGoods	2510	Lordvessel	Goods	system-new		
+EquipParamGoods	2520	Broken Pendant	Goods	new		
+EquipParamGoods	2600	Weapon Smithbox	Goods	system-drop		
+EquipParamGoods	2601	Armor Smithbox	Goods	system-drop		
+EquipParamGoods	2602	Repairbox	Goods	system-drop		
+EquipParamGoods	2607	Rite of Kindling	Goods	system-map	60525000	Estus Flask Shard
+EquipParamGoods	2608	Bottomless Box	Goods	system-drop		
+EquipParamGoods	3000	Soul Arrow	Goods	via-spell		
+EquipParamGoods	3010	Great Soul Arrow	Goods	via-spell		
+EquipParamGoods	3020	Heavy Soul Arrow	Goods	via-spell		
+EquipParamGoods	3030	Great Heavy Soul Arrow	Goods	via-spell		
+EquipParamGoods	3040	Homing Soulmass	Goods	via-spell		
+EquipParamGoods	3050	Homing Crystal Soulmass	Goods	via-spell		
+EquipParamGoods	3060	Soul Spear	Goods	via-spell		
+EquipParamGoods	3070	Crystal Soul Spear	Goods	via-spell		
+EquipParamGoods	3100	Magic Weapon	Goods	via-spell		
+EquipParamGoods	3110	Great Magic Weapon	Goods	via-spell		
+EquipParamGoods	3120	Crystal Magic Weapon	Goods	via-spell		
+EquipParamGoods	3300	Magic Shield	Goods	via-spell		
+EquipParamGoods	3310	Strong Magic Shield	Goods	via-spell		
+EquipParamGoods	3400	Hidden Weapon	Goods	via-spell		
+EquipParamGoods	3410	Hidden Body	Goods	via-spell		
+EquipParamGoods	3500	Cast Light	Goods	via-spell		
+EquipParamGoods	3510	Hush	Goods	via-spell		
+EquipParamGoods	3520	Aural Decoy	Goods	via-spell		
+EquipParamGoods	3530	Repair	Goods	via-spell		
+EquipParamGoods	3540	Fall Control	Goods	via-spell		
+EquipParamGoods	3550	Chameleon	Goods	via-spell		
+EquipParamGoods	3600	Resist Curse	Goods	via-spell		
+EquipParamGoods	3610	Remedy	Goods	via-spell		
+EquipParamGoods	3700	White Dragon Breath	Goods	via-spell		
+EquipParamGoods	3710	Dark Orb	Goods	via-spell		
+EquipParamGoods	3720	Dark Bead	Goods	via-spell		
+EquipParamGoods	3730	Dark Fog	Goods	via-spell		
+EquipParamGoods	3740	Pursuers	Goods	via-spell		
+EquipParamGoods	4000	Fireball	Goods	via-spell		
+EquipParamGoods	4010	Fire Orb	Goods	via-spell		
+EquipParamGoods	4020	Great Fireball	Goods	via-spell		
+EquipParamGoods	4030	Firestorm	Goods	via-spell		
+EquipParamGoods	4040	Fire Tempest	Goods	via-spell		
+EquipParamGoods	4050	Fire Surge	Goods	via-spell		
+EquipParamGoods	4060	Fire Whip	Goods	via-spell		
+EquipParamGoods	4100	Combustion	Goods	via-spell		
+EquipParamGoods	4110	Great Combustion	Goods	via-spell		
+EquipParamGoods	4200	Poison Mist	Goods	via-spell		
+EquipParamGoods	4210	Toxic Mist	Goods	via-spell		
+EquipParamGoods	4220	Acid Surge	Goods	via-spell		
+EquipParamGoods	4300	Iron Flesh	Goods	via-spell		
+EquipParamGoods	4310	Flash Sweat	Goods	via-spell		
+EquipParamGoods	4360	Undead Rapport	Goods	via-spell		
+EquipParamGoods	4400	Power Within	Goods	via-spell		
+EquipParamGoods	4500	Great Chaos Fireball	Goods	via-spell		
+EquipParamGoods	4510	Chaos Storm	Goods	via-spell		
+EquipParamGoods	4520	Chaos Fire Whip	Goods	via-spell		
+EquipParamGoods	4530	Black Flame	Goods	via-spell		
+EquipParamGoods	5000	Heal	Goods	via-spell		
+EquipParamGoods	5010	Great Heal	Goods	via-spell		
+EquipParamGoods	5020	Great Heal Excerpt	Goods	via-spell		
+EquipParamGoods	5030	Soothing Sunlight	Goods	via-spell		
+EquipParamGoods	5040	Replenishment	Goods	via-spell		
+EquipParamGoods	5050	Bountiful Sunlight	Goods	via-spell		
+EquipParamGoods	5100	Gravelord Sword Dance	Goods	via-spell		
+EquipParamGoods	5110	Gravelord Greatsword Dance	Goods	via-spell		
+EquipParamGoods	5200	Escape Death	Goods	via-spell		
+EquipParamGoods	5210	Homeward	Goods	via-spell		
+EquipParamGoods	5300	Force	Goods	via-spell		
+EquipParamGoods	5310	Wrath of the Gods	Goods	via-spell		
+EquipParamGoods	5320	Emit Force	Goods	via-spell		
+EquipParamGoods	5400	Seek Guidance	Goods	via-spell		
+EquipParamGoods	5500	Lightning Spear	Goods	via-spell		
+EquipParamGoods	5510	Great Lightning Spear	Goods	via-spell		
+EquipParamGoods	5520	Sunlight Spear	Goods	via-spell		
+EquipParamGoods	5600	Magic Barrier	Goods	via-spell		
+EquipParamGoods	5610	Great Magic Barrier	Goods	via-spell		
+EquipParamGoods	5700	Karmic Justice	Goods	via-spell		
+EquipParamGoods	5800	Tranquil Walk of Peace	Goods	via-spell		
+EquipParamGoods	5810	Vow of Silence	Goods	via-spell		
+EquipParamGoods	5900	Sunlight Blade	Goods	via-spell		
+EquipParamGoods	5910	Darkmoon Blade	Goods	via-spell		
+EquipParamGoods	9000	Beckon	Goods	skip-gesture		
+EquipParamGoods	9001	Point forward	Goods	skip-gesture		
+EquipParamGoods	9002	Hurrah!	Goods	skip-gesture		
+EquipParamGoods	9003	Bow	Goods	skip-gesture		
+EquipParamGoods	9004	Joy	Goods	skip-gesture		
+EquipParamGoods	9005	Shrug	Goods	skip-gesture		
+EquipParamGoods	9006	Wave	Goods	skip-gesture		
+EquipParamGoods	9007	Praise the Sun	Goods	skip-gesture		
+EquipParamGoods	9008	Point up	Goods	skip-gesture		
+EquipParamGoods	9009	Point down	Goods	skip-gesture		
+EquipParamGoods	9010	Look skyward	Goods	skip-gesture		
+EquipParamGoods	9011	Well! What is it!	Goods	skip-gesture		
+EquipParamGoods	9012	Prostration	Goods	skip-gesture		
+EquipParamGoods	9013	Proper bow	Goods	skip-gesture		
+EquipParamGoods	9014	Prayer	Goods	skip-gesture		
