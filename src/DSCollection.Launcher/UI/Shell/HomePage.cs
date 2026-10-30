@@ -18,6 +18,9 @@ public partial class HomePage : Control
     /// <summary>The player picked Collection or Classic on the switch under Travel.</summary>
     public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChosen;
 
+    /// <summary>The launcher is up over a running game (the in-game overlay, F1). Set by LauncherRoot.Overlay.</summary>
+    public bool InGame { get; set; }
+
     DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
     Button _collectionMode = null!, _classicMode = null!;
 

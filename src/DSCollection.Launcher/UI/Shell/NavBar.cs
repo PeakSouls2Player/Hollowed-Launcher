@@ -11,6 +11,9 @@ public partial class NavBar : Control
 {
     public event Action<int>? PageChosen;
 
+    /// <summary>The launcher is up over a running game (the in-game overlay, F1). Set by LauncherRoot.Overlay.</summary>
+    public bool InGame { get; set; }
+
     const float BarHeight = 64, SubHeight = 38;
 
     readonly List<Button> _buttons = [];

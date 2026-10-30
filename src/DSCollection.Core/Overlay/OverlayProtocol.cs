@@ -24,6 +24,11 @@ public abstract record OverlayEvent
     public sealed record Hello(Game Game, int ProcessId, IReadOnlySet<string> Calls) : OverlayEvent;
     public sealed record Rest(bool Resting, int Animation) : OverlayEvent;
     public sealed record PanelChanged(bool Open) : OverlayEvent;
+    /// <summary>
+    /// F1 in launcher mode: show the launcher over the game. The rect is the game window's in screen pixels and
+    /// <paramref name="GameWindow"/> its HWND. The DLL has already let the launcher take the foreground and blocked the game's input.
+    /// </summary>
+    public sealed record LauncherOverlayRequested(int X, int Y, int Width, int Height, long GameWindow) : OverlayEvent;
     public sealed record TravelRequested(Game Game, int BonfireId) : OverlayEvent;
     public sealed record OpenLauncher : OverlayEvent;
     /// <summary>Raise the launcher on its Codex page; <paramref name="Query"/> (may be empty) is searched there.</summary>
@@ -69,6 +74,9 @@ public static class OverlayProtocol
                 return new OverlayEvent.Hello(game, Int(2), calls);
             case "rest":
                 return new OverlayEvent.Rest(At(1) == "1", f.Length > 2 ? Int(2) : -1);
+            case "overlay" when At(1) == "open" && At(2) == "launcher":
+                return new OverlayEvent.LauncherOverlayRequested(Int(3), Int(4), Int(5), Int(6),
+                    long.TryParse(At(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out var hwnd) ? hwnd : 0);
             case "overlay":
                 return new OverlayEvent.PanelChanged(At(1) == "open");
             case "travel" when ParseGame(At(1)) is { } target && Int(2) != 0:
@@ -121,6 +129,15 @@ public static class OverlayProtocol
         Line([.. new object[] { "character", c.Name, c.Level, c.Tier }, .. c.Lines]);
 
     public static string Quitout() => Line("quitout");
+
+    /// <summary>
+    /// The launcher's answer to hello: its pid and what it can do. "overlay" turns on launcher mode (F1 asks the launcher
+    /// to come up over the game instead of drawing the built-in panel).
+    /// </summary>
+    public static string Launcher(int pid, params string[] caps) => Line("launcher", pid, string.Join(",", caps));
+
+    /// <summary>"Back to game" from the launcher overlay. Call AllowSetForegroundWindow(game pid) first; the DLL answers overlay closed.</summary>
+    public static string OverlayClose() => Line("overlay_close");
 
     /// <summary>A short line on the overlay's toast. While a cross-game trip waits, a toast also cancels it in the overlay.</summary>
     public static string Toast(string text) => Line("toast", text);

@@ -198,6 +198,9 @@ public partial class LauncherRoot : Control
             };
         }
 
+        // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
+        SetUpOverlay();
+
         ApplyUi();
         int startPage = Math.Max(0, Array.FindIndex(Pages, p => p.Equals(System.Environment.GetEnvironmentVariable("DSC_PAGE"), StringComparison.OrdinalIgnoreCase)));
         GoTo(startPage, instant: true);

@@ -25,6 +25,16 @@ public sealed class OverlayProtocolTests
         Assert.Equal(new OverlayEvent.OpenCodex("Siegward of Catarina"), OverlayProtocol.Parse("open_codex\tSiegward of Catarina\r"));
         Assert.IsType<OverlayEvent.AtTitle>(OverlayProtocol.Parse("at_title"));
         Assert.IsType<OverlayEvent.QuitFailed>(OverlayProtocol.Parse("quit_failed"));
+        Assert.Equal(new OverlayEvent.PanelChanged(false), OverlayProtocol.Parse("overlay\tclosed"));
+        Assert.Equal(new OverlayEvent.LauncherOverlayRequested(-8, 12, 2560, 1440, 4588302),
+            OverlayProtocol.Parse("overlay\topen\tlauncher\t-8\t12\t2560\t1440\t4588302\r"));
+    }
+
+    [Fact]
+    public void LauncherLines()
+    {
+        Assert.Equal("launcher\t9001\ttravel,overlay\n", OverlayProtocol.Launcher(9001, "travel", "overlay"));
+        Assert.Equal("overlay_close\n", OverlayProtocol.OverlayClose());
     }
 
     [Theory]
@@ -117,8 +127,10 @@ public sealed class OverlayHostTests
         Assert.Equal(new OverlayEvent.TravelRequested(Game.Ds2, 10670000), request);
         lock (events) Assert.Contains(new OverlayEvent.Rest(true, 68010), events);
 
+        // The host's flush waits until the game has read the line, so the read goes first.
+        var quitout = reader.ReadLineAsync();
         await host.SendAsync(OverlayProtocol.Quitout());
-        Assert.Equal("quitout", await reader.ReadLineAsync());
+        Assert.Equal("quitout", await quitout);
     }
 
     [Fact]
@@ -147,6 +159,69 @@ public sealed class OverlayHostTests
         }
         await second.Task.WaitAsync(TimeSpan.FromSeconds(5));
         lock (hellos) Assert.Equal([1, 2], hellos);
+    }
+
+    [Fact]
+    public async Task LauncherMode_AnswersHelloWithTheLauncherLine_AndKnowsTheGamePid()
+    {
+        var name = UniquePipe();
+        await using var host = new OverlayHost(name) { AdvertiseLauncherOverlay = true, LauncherProcessId = 777 };
+        var opened = new TaskCompletionSource<OverlayEvent.LauncherOverlayRequested>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Received += e => { if (e is OverlayEvent.LauncherOverlayRequested r) opened.TrySetResult(r); };
+        host.Start();
+
+        await using var game = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await game.ConnectAsync(5000);
+        using var reader = new StreamReader(game, Encoding.UTF8, false, 4096, leaveOpen: true);
+        await using var writer = new StreamWriter(game, new UTF8Encoding(false), 4096, leaveOpen: true) { NewLine = "\n", AutoFlush = true };
+
+        await writer.WriteLineAsync("hello\tds3\t4321\ttravel,quit");
+        Assert.Equal("launcher\t777\ttravel,overlay", await reader.ReadLineAsync());
+        Assert.Equal(4321, host.GameProcessId);
+
+        await writer.WriteLineAsync("overlay\topen\tlauncher\t0\t0\t1920\t1080\t1312");
+        Assert.Equal(new OverlayEvent.LauncherOverlayRequested(0, 0, 1920, 1080, 1312), await opened.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        var close = reader.ReadLineAsync();
+        await host.SendAsync(OverlayProtocol.OverlayClose());
+        Assert.Equal("overlay_close", await close);
+    }
+
+    [Fact]
+    public async Task WithoutLauncherMode_HelloGetsNoLauncherLine()
+    {
+        var name = UniquePipe();
+        await using var host = new OverlayHost(name) { CharacterProvider = () => new OverlayCharacter("Ashen One", 1, 1, []) };
+        host.Start();
+
+        await using var game = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await game.ConnectAsync(5000);
+        using var reader = new StreamReader(game, Encoding.UTF8, false, 4096, leaveOpen: true);
+        await game.WriteAsync(Encoding.UTF8.GetBytes("hello\tds3\t1\t\n"));
+        await game.FlushAsync();
+        Assert.Equal("character\tAshen One\t1\t1", await reader.ReadLineAsync());
+    }
+
+    [Fact]
+    public async Task ASecondHost_WaitsForThePipe_InsteadOfDying()
+    {
+        var name = UniquePipe();
+        var first = new OverlayHost(name);
+        first.Start();
+        await Task.Delay(200);
+        await using var second = new OverlayHost(name);
+        var hello = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        second.Received += e => { if (e is OverlayEvent.Hello) hello.TrySetResult(); };
+        second.Start();
+        await Task.Delay(300);
+        await first.DisposeAsync();
+
+        for (var attempt = 0; attempt < 30 && !hello.Task.IsCompleted; attempt++)
+        {
+            try { await SayHelloAsync(name, 5, stayUntil: hello.Task); }
+            catch (Exception ex) when (ex is IOException or TimeoutException) { await Task.Delay(200); }
+        }
+        await hello.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 }
 
