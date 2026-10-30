@@ -1,4 +1,5 @@
 #include "casts.h"
+#include "embed.h"
 #include "log.h"
 #include "memory.h"
 #include "overlay.h"
@@ -232,7 +233,7 @@ DWORD WINAPI SelfTest(LPVOID) {
             [](HWND w, LPARAM out) -> BOOL {
                 DWORD pid = 0;
                 GetWindowThreadProcessId(w, &pid);
-                if (pid != GetCurrentProcessId() || !IsWindowVisible(w) || GetWindow(w, GW_OWNER)) return TRUE;
+                if (pid != GetCurrentProcessId() || !IsWindowVisible(w) || embed::OwnedHere(w)) return TRUE;
                 *reinterpret_cast<HWND*>(out) = w;
                 return FALSE;
             },

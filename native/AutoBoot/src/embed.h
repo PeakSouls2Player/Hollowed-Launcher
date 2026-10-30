@@ -29,6 +29,18 @@ bool IsEmbedded(HWND hwnd);
 // The keyboard focus of the launcher's window is the adopted game window (or inside it).
 bool FocusInGame();
 
+// The launcher's way since 2026-10-30 run 1 (a child window showed white: its DX11 presents never
+// reached the screen under the launcher's own swap chain): the game window stays top-level but is
+// OWNED by the launcher's window. Owned windows sit above their owner, have no taskbar button of
+// their own and go with it; the game composes as any top-level window.
+// OwnedHere: hwnd has an owner in this process (a game dialog or tool window, not the main window).
+bool OwnedHere(HWND hwnd);
+// Adopted: owned by, or a child of, a window of another process (the launcher).
+bool Adopted(HWND hwnd);
+// While the launcher's pages are up over the game: the game's window is cloaked (it keeps
+// running and rendering, as in the hidden boot), so the launcher underneath shows.
+void Park(HWND hwnd, bool parked);
+
 // The live picture for the launcher, written to the file mapping Local\DSCollection.GameFrame:
 // a 32-byte header {uint32 magic 'DSCF', uint32 seq, uint32 width, uint32 height, uint32 stride,
 // uint32 pid, 2 x reserved} then rows of BGRA. Downscaled to at most kLiveWidth wide.

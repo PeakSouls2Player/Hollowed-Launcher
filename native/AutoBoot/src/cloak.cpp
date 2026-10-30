@@ -77,7 +77,9 @@ void HideWindow(HWND hwnd) {
 BOOL CALLBACK HideEach(HWND hwnd, LPARAM) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid != GetCurrentProcessId() || GetWindow(hwnd, GW_OWNER) != nullptr) return TRUE;
+    // Windows owned by another process's window are still the game's main window: the launcher
+    // adopts it that way (embed.h).
+    if (pid != GetCurrentProcessId() || embed::OwnedHere(hwnd)) return TRUE;
     wchar_t cls[16] = {};
     GetClassNameW(hwnd, cls, 16);
     if (wcscmp(cls, L"#32770") == 0) return TRUE;  // never hide a dialog box
@@ -141,7 +143,7 @@ namespace {
 BOOL CALLBACK LargestWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid != GetCurrentProcessId() || GetWindow(hwnd, GW_OWNER) != nullptr || !IsWindowVisible(hwnd)) return TRUE;
+    if (pid != GetCurrentProcessId() || embed::OwnedHere(hwnd) || !IsWindowVisible(hwnd)) return TRUE;
     wchar_t cls[16] = {};
     GetClassNameW(hwnd, cls, 16);
     if (wcscmp(cls, L"#32770") == 0) return TRUE;

@@ -368,16 +368,19 @@ static void SetOpen(bool open) {
         g_launcherShownAt = GetTickCount64();
         g_launcherShown = true;
         // Inside the launcher it shows the running game behind its pages (embed.h).
-        embed::SetLiveFrameWanted(embed::IsEmbedded(g_hwnd));
+        embed::SetLiveFrameWanted(embed::Adopted(g_hwnd));
         pipe::Send({"overlay", "open", "launcher", std::to_string(r.left), std::to_string(r.top),
                     std::to_string(r.right - r.left), std::to_string(r.bottom - r.top),
                     std::to_string(reinterpret_cast<uintptr_t>(g_hwnd))});
         Log("overlay: opened (launcher window over the game, %ldx%ld at %ld,%ld)", r.right - r.left,
             r.bottom - r.top, r.left, r.top);
+        // Owned by the launcher (embed.h), the game sits above it: step out of sight while it is up.
+        if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, true);
         return;
     }
     if (!open && g_launcherShown.exchange(false)) {
         embed::SetLiveFrameWanted(false);
+        if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, false);
         pipe::Send({"overlay", "closed"});
         // Inside the launcher, the launcher hands the keyboard back itself.
         if (g_hwnd && !embed::IsEmbedded(g_hwnd)) SetForegroundWindow(g_hwnd);  // the launcher allowed this before it let go
@@ -764,6 +767,8 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             else if (GetTickCount64() - g_launcherShownAt > 3000) {
                 Log("overlay: the launcher did not come up; using the built-in panel");
                 g_launcherShown = false;
+                embed::SetLiveFrameWanted(false);
+                if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, false);
                 pipe::Send({"overlay", "closed"});
                 {
                     std::lock_guard<std::mutex> lock(g_modelMutex);
@@ -890,7 +895,7 @@ static bool InstallD3DHooks() {
 static void MakeBorderless(HWND hwnd) {
     static bool done = false;
     // Inside the launcher's window (embed.h) the launcher owns the frame and the size.
-    if (done || GetParent(hwnd)) return;
+    if (done || GetParent(hwnd) || embed::Adopted(hwnd)) return;
     done = true;
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     const LONG_PTR frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -1039,7 +1044,7 @@ static DWORD WINAPI SelfTest(LPVOID) {
 static BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == GetCurrentProcessId() && IsWindowVisible(hwnd) && !GetWindow(hwnd, GW_OWNER)) {
+    if (pid == GetCurrentProcessId() && IsWindowVisible(hwnd) && !embed::OwnedHere(hwnd)) {
         *reinterpret_cast<HWND*>(param) = hwnd;
         return FALSE;
     }

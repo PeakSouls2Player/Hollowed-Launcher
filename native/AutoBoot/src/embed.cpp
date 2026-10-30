@@ -2,6 +2,7 @@
 #include "log.h"
 
 #include <MinHook.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -113,6 +114,23 @@ bool IsEmbedded(HWND hwnd) {
     if (!Enabled() || !hwnd || !Ours(hwnd)) return false;
     HWND parent = GetParent(hwnd);
     return parent && !Ours(parent);
+}
+
+bool OwnedHere(HWND hwnd) {
+    HWND owner = hwnd ? GetWindow(hwnd, GW_OWNER) : nullptr;
+    return owner && Ours(owner);
+}
+
+bool Adopted(HWND hwnd) {
+    if (!Enabled() || !hwnd || !Ours(hwnd)) return false;
+    HWND owner = GetWindow(hwnd, GW_OWNER), parent = GetParent(hwnd);
+    return (owner && !Ours(owner)) || (parent && !Ours(parent));
+}
+
+void Park(HWND hwnd, bool parked) {
+    BOOL on = parked ? TRUE : FALSE;
+    HRESULT hr = DwmSetWindowAttribute(hwnd, 13 /* DWMWA_CLOAK */, &on, sizeof(on));
+    Log("embed: game window %s (%s)", parked ? "cloaked under the launcher" : "shown again", SUCCEEDED(hr) ? "ok" : "refused");
 }
 
 bool FocusInGame() {

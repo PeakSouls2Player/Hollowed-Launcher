@@ -6,12 +6,13 @@ using System.Runtime.Versioning;
 namespace DSCollection.Core.Launch;
 
 /// <summary>
-/// "Play inside the launcher": the launcher adopts a game's main window as a child of its own window (SetParent),
-/// so the game never shows as a window of its own (no taskbar button, no alt-tab entry, no fullscreen-over-fullscreen
-/// fights) and the launcher decides when it is seen. While parked the child sits outside the launcher's client area;
-/// shown, it is fitted into it. dscboot.dll ([embed] enabled = 1) keeps the game believing it is the foreground app
-/// while it has the keyboard (embed.cpp). The game must be windowed or borderless: exclusive fullscreen cannot be a
-/// child window. Research and trade-offs: docs/research/play-inside-launcher.md.
+/// "Play inside the launcher": the launcher adopts a game's main window as an OWNED window of its own (the owner link,
+/// GWLP_HWNDPARENT), frameless and fitted over the launcher's fullscreen window. An owned window always sits above its
+/// owner, has no taskbar button of its own and goes with it, so the game never shows as a separate app and there is
+/// no topmost window and no fullscreen-over-fullscreen. A true child window (SetParent) was tried first: DS3 showed
+/// solid white, its DX11 presents never reached the screen under the launcher's own swap chain (real run 1,
+/// 2026-10-30). While the launcher's pages are up, dscboot cloaks the game itself (embed::Park); it keeps running.
+/// The game must be windowed or borderless, not exclusive fullscreen. Research: docs/research/play-inside-launcher.md.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class GameWindowHost
@@ -67,8 +68,8 @@ public sealed class GameWindowHost
     }
 
     /// <summary>
-    /// Adopts <paramref name="game"/>: frame and layering off, a child of the launcher's window, parked out of sight.
-    /// The launcher's window clips its children so its own rendering never paints over the game.
+    /// Adopts <paramref name="game"/>: frame off, owned by the launcher's window, fitted over it. During the hidden boot
+    /// the window is cloaked (or transparent, DS2) by dscboot, so this is never seen; layering is left alone for that.
     /// </summary>
     public bool Adopt(nint game)
     {
@@ -76,96 +77,75 @@ public sealed class GameWindowHost
         if (game == _game) return true;
         _savedStyle = GetWindowLongPtrW(game, GWL_STYLE);
         _savedExStyle = GetWindowLongPtrW(game, GWL_EXSTYLE);
-        // A child needs WS_CHILD before SetParent, and no popup or frame bits.
-        long style = (_savedStyle & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) | WS_CHILD | WS_VISIBLE;
-        // Layering (DS2's hidden boot is a fully transparent layered window) does not carry over to a child.
-        long exStyle = _savedExStyle & ~(WS_EX_LAYERED | WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME);
-        SetWindowLongPtrW(game, GWL_STYLE, (nint)style);
-        SetWindowLongPtrW(game, GWL_EXSTYLE, (nint)exStyle);
-        if (SetParent(game, _host) == 0)
-        {
-            SetWindowLongPtrW(game, GWL_STYLE, (nint)_savedStyle);
-            SetWindowLongPtrW(game, GWL_EXSTYLE, (nint)_savedExStyle);
-            return false;
-        }
-        SetWindowLongPtrW(_host, GWL_STYLE, (nint)(GetWindowLongPtrW(_host, GWL_STYLE) | WS_CLIPCHILDREN));
         _game = game;
         _shown = false;
-        Park();
+        SetWindowLongPtrW(game, GWLP_HWNDPARENT, _host);
+        Restyle();
+        var (x, y, w, h) = FitRect();
+        SetWindowPos(_game, HWND_TOP, x, y, w, h, SWP_NOACTIVATE | SWP_FRAMECHANGED);
         return true;
     }
 
-    /// <summary>Out of sight: beyond the launcher's client area, the size unchanged (the game keeps rendering).</summary>
-    public void Park()
+    // Frameless popup without a taskbar button of its own (an owned window gets none unless WS_EX_APPWINDOW).
+    void Restyle()
     {
-        if (Game == 0) return;
-        GetClientRect(_game, out var c);
-        SetWindowPos(_game, 0, -c.Right - 64, -c.Bottom - 64, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-        _shown = false;
+        long style = (GetWindowLongPtrW(_game, GWL_STYLE) & ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) | WS_POPUP;
+        long exStyle = GetWindowLongPtrW(_game, GWL_EXSTYLE) & ~(WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME);
+        SetWindowLongPtrW(_game, GWL_STYLE, (nint)style);
+        SetWindowLongPtrW(_game, GWL_EXSTYLE, (nint)exStyle);
     }
 
     /// <summary>
-    /// Fills the launcher's client area with the game, keeping the game's aspect ratio (the launcher paints the bars).
-    /// The game's swap chain scales to the new client size. Then gives it the keyboard.
+    /// The game over the whole launcher, keeping its aspect ratio (the launcher paints the bars), and in front with the
+    /// keyboard. The launcher is the foreground window when this runs, so it may hand the foreground on.
     /// </summary>
     public void Show()
     {
         if (Game == 0) return;
+        Restyle();
         var (x, y, w, h) = FitRect();
         SetWindowPos(_game, HWND_TOP, x, y, w, h, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
         _shown = true;
         Focus();
     }
 
-    /// <summary>Where the game goes in the launcher's client area: fitted and centred.</summary>
+    /// <summary>The launcher's pages are up over the game (dscboot cloaks the game itself meanwhile).</summary>
+    public void MarkHidden() => _shown = false;
+
+    /// <summary>Where the game goes, in screen coordinates: the launcher's client area, fitted and centred.</summary>
     public (int X, int Y, int Width, int Height) FitRect()
     {
         GetClientRect(_host, out var host);
+        var origin = new Point();
+        ClientToScreen(_host, ref origin);
         GetClientRect(_game, out var game);
         int hw = host.Right, hh = host.Bottom;
-        if (game.Right <= 0 || game.Bottom <= 0) return (0, 0, hw, hh);
+        if (game.Right <= 0 || game.Bottom <= 0) return (origin.X, origin.Y, hw, hh);
         double scale = Math.Min((double)hw / game.Right, (double)hh / game.Bottom);
         int w = (int)Math.Round(game.Right * scale), h = (int)Math.Round(game.Bottom * scale);
         // Within two pixels of the host: fill it (rounding, Godot's one-pixel-larger fullscreen window).
         if (Math.Abs(w - hw) <= 2) w = hw;
         if (Math.Abs(h - hh) <= 2) h = hh;
-        return ((hw - w) / 2, (hh - h) / 2, w, h);
+        return (origin.X + (hw - w) / 2, origin.Y + (hh - h) / 2, w, h);
     }
 
-    /// <summary>
-    /// Keyboard focus to the game window. A cross-process child shares the launcher's input state, so SetFocus works
-    /// from here once the threads' input is attached; the game is also told it is active, as it would be on alt-tab.
-    /// </summary>
+    /// <summary>The foreground (and so the keyboard) to the game, as alt-tab would.</summary>
     public void Focus()
     {
         if (Game == 0) return;
-        uint me = GetCurrentThreadId();
-        uint game = GetWindowThreadProcessId(_game, out _);
-        bool attached = game != 0 && game != me && AttachThreadInput(me, game, true);
-        SetFocus(_game);
-        if (attached) AttachThreadInput(me, game, false);
-        PostMessageW(_game, WM_ACTIVATEAPP, 1, 0);
-        PostMessageW(_game, WM_ACTIVATE, WA_ACTIVE, 0);
+        AllowSetForegroundWindow(GameProcessId);
+        SetForegroundWindow(_game);
     }
 
-    /// <summary>Keyboard focus back to the launcher's own window (its pages are up over the game).</summary>
-    public void FocusLauncher()
-    {
-        uint me = GetCurrentThreadId();
-        uint game = Game != 0 ? GetWindowThreadProcessId(_game, out _) : 0;
-        bool attached = game != 0 && game != me && AttachThreadInput(me, game, true);
-        SetFocus(_host);
-        if (attached) AttachThreadInput(me, game, false);
-    }
-
-    /// <summary>Lets the game go: back to a top-level window with its own styles (when it still exists).</summary>
+    /// <summary>Lets the game go: no owner, its own styles back (when it still exists). Before the launcher closes, since
+    /// an owned window is destroyed with its owner.</summary>
     public void Release()
     {
         if (Game != 0)
         {
-            SetParent(_game, 0);
+            SetWindowLongPtrW(_game, GWLP_HWNDPARENT, 0);
             SetWindowLongPtrW(_game, GWL_STYLE, (nint)_savedStyle);
-            SetWindowLongPtrW(_game, GWL_EXSTYLE, (nint)(_savedExStyle & ~WS_EX_LAYERED));
+            SetWindowLongPtrW(_game, GWL_EXSTYLE, (nint)_savedExStyle);
             SetWindowPos(_game, 0, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         }
         _game = 0;
@@ -222,21 +202,22 @@ public sealed class GameWindowHost
 
     // ---- Win32 ----
 
-    const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+    const int GWL_STYLE = -16, GWL_EXSTYLE = -20, GWLP_HWNDPARENT = -8;
     const uint GW_OWNER = 4;
-    const long WS_POPUP = 0x80000000L, WS_CHILD = 0x40000000L, WS_VISIBLE = 0x10000000L, WS_CLIPCHILDREN = 0x02000000L,
+    const long WS_POPUP = 0x80000000L,
         WS_CAPTION = 0x00C00000L, WS_THICKFRAME = 0x00040000L, WS_SYSMENU = 0x00080000L, WS_MINIMIZEBOX = 0x00020000L,
         WS_MAXIMIZEBOX = 0x00010000L;
-    const long WS_EX_LAYERED = 0x00080000L, WS_EX_APPWINDOW = 0x00040000L, WS_EX_TOPMOST = 0x00000008L,
+    const long WS_EX_APPWINDOW = 0x00040000L, WS_EX_TOPMOST = 0x00000008L,
         WS_EX_WINDOWEDGE = 0x00000100L, WS_EX_CLIENTEDGE = 0x00000200L, WS_EX_DLGMODALFRAME = 0x00000001L;
     const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010,
         SWP_FRAMECHANGED = 0x0020, SWP_SHOWWINDOW = 0x0040;
-    const uint WM_ACTIVATE = 0x0006, WM_ACTIVATEAPP = 0x001C;
-    const nint WA_ACTIVE = 1;
     static readonly nint HWND_TOP = 0;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Rect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Point { public int X, Y; }
 
     delegate bool EnumWindowsProc(nint hwnd, nint param);
 
@@ -250,10 +231,8 @@ public sealed class GameWindowHost
     [DllImport("user32.dll")] static extern bool GetClientRect(nint hwnd, out Rect rect);
     [DllImport("user32.dll")] static extern long GetWindowLongPtrW(nint hwnd, int index);
     [DllImport("user32.dll")] static extern long SetWindowLongPtrW(nint hwnd, int index, nint value);
-    [DllImport("user32.dll", SetLastError = true)] static extern nint SetParent(nint child, nint parent);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
-    [DllImport("user32.dll")] static extern nint SetFocus(nint hwnd);
-    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint attach, uint to, bool on);
-    [DllImport("user32.dll")] static extern bool PostMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
-    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool ClientToScreen(nint hwnd, ref Point point);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 }

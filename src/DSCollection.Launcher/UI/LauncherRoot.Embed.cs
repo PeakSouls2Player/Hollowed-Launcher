@@ -7,11 +7,12 @@ namespace DSCollection.Launcher.UI;
 
 /// <summary>
 /// "Play inside the launcher" (Settings, ui.json PlayInLauncher; DSC_EMBED=1 for one run). The launcher goes borderless
-/// fullscreen and adopts the game's window as a child of its own (<see cref="GameWindowHost"/>) as soon as it appears
-/// during the hidden boot. It stays parked out of sight under the travel curtain until the boot reveals it, then fills
-/// the launcher. The game never becomes a window of its own, so there is no fullscreen-over-fullscreen, no topmost
-/// window and no minimise/restore. F1 or View+Menu on the pad parks the game again and slides the launcher's pages in
-/// over a live, darkened picture of the running game (the game never pauses); Back to game slides them away.
+/// fullscreen and adopts the game's window as an owned window of its own (<see cref="GameWindowHost"/>), frameless and
+/// fitted over it, as soon as it appears during the hidden boot. dscboot keeps it cloaked under the travel curtain until
+/// the world is loaded. It has no taskbar button or window of its own, so there is no fullscreen-over-fullscreen, no
+/// topmost window and no minimise/restore. F1 or View+Menu on the pad: dscboot cloaks the game (it keeps running) and
+/// the launcher's pages slide in over a live, darkened picture of it (the game never pauses); Back to game slides
+/// them away and the game is shown again.
 /// While the game is shown the launcher stops rendering and ignores input; the game has the keyboard and the pad.
 /// </summary>
 public partial class LauncherRoot
@@ -132,9 +133,12 @@ public partial class LauncherRoot
         if (!OperatingSystem.IsWindows() || _gameHost == null) return;
         RenderingServer.RenderLoopEnabled = true;
         AudioServer.SetBusMute(0, _ui.MasterVolume <= 0.001f);
-        _gameHost.Park();
-        _gameHost.FocusLauncher();
+        // dscboot cloaked the game when it asked for the launcher; the launcher takes the keyboard.
+        _gameHost.MarkHidden();
+        DisplayServer.WindowMoveToForeground();
         _gameStage.Visible = false;
+        // Home's own 3D hub would hide the live game behind it.
+        foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = false;
         _liveGame.Visible = true;
         _inGame = true;
         SetInGameLook(true);
@@ -151,7 +155,6 @@ public partial class LauncherRoot
     {
         if (!_inGame) return;
         _inGame = false;
-        if (tellGame) _ = _overlay?.SendAsync(DSCollection.Core.Overlay.OverlayProtocol.OverlayClose());
         SetInGameLook(false);
         var tween = CreateTween();
         tween.TweenProperty(_chrome, "position:y", -Size.Y, _ui.ReduceMotion ? 0.01f : 0.28f)
@@ -159,6 +162,9 @@ public partial class LauncherRoot
         tween.TweenCallback(Callable.From(() =>
         {
             _chrome.Position = new Vector2(_chrome.Position.X, 0);
+            foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = true;
+            // Only now: dscboot shows the game again when it hears this.
+            if (tellGame) _ = _overlay?.SendAsync(DSCollection.Core.Overlay.OverlayProtocol.OverlayClose());
             if (Embedded) ShowEmbeddedGame();
         }));
     }
@@ -176,6 +182,7 @@ public partial class LauncherRoot
         _gameStage.Visible = false;
         _liveGame.Visible = false;
         _chrome.Position = new Vector2(_chrome.Position.X, 0);
+        foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = true;
         if (_inGame)
         {
             _inGame = false;
@@ -196,6 +203,17 @@ public partial class LauncherRoot
     {
         public LauncherRoot Root = null!;
         double _poll;
+
+        // An owned window goes down with its owner: let the game go before the launcher closes.
+        public override void _Notification(int what)
+        {
+            if (what == NotificationWMCloseRequest && OperatingSystem.IsWindows()) Root._gameHost?.Release();
+        }
+
+        public override void _ExitTree()
+        {
+            if (OperatingSystem.IsWindows()) Root._gameHost?.Release();
+        }
 
         public override void _Process(double delta)
         {
