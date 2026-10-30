@@ -80,7 +80,7 @@ public sealed class Ds3ItemCatalog
         var file = reg.Files.FirstOrDefault(f => f.Name.EndsWith(name + ".param", StringComparison.OrdinalIgnoreCase));
         if (file == null) yield break;
         var p = PARAM.Read(file.Bytes);
-        var def = new PARAMDEF { ParamType = p.ParamType, Unicode = true, Fields = [] };
+        var def = new PARAMDEF { ParamType = p.ParamType, DataVersion = p.ParamdefDataVersion, Unicode = true, Fields = [] };
         def.Fields.Add(new PARAMDEF.Field(def, PARAMDEF.DefType.dummy8, "raw") { ArrayLength = size });
         if (!p.ApplyParamdefCarefully(def)) yield break;
         foreach (var row in p.Rows) yield return (row.ID, (byte[])row.Cells[0].Value);

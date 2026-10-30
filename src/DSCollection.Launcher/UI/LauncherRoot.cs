@@ -156,6 +156,7 @@ public partial class LauncherRoot : Control
         saves.Restored += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
         AddPage(saves);
 
+        _ = BonfiresPage.Images(_settings);  // bonfire names and pictures for the loading screen, read in the background
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
         _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
@@ -226,7 +227,7 @@ public partial class LauncherRoot : Control
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CURTAIN") == "1")
             GetTree().CreateTimer(6).Timeout += () =>
             {
-                _curtain.Begin(_world, TravelPlace(_world), _roster.Home?.Character.Inventory);
+                BeginTravel(_world);
                 _curtain.Stage("menus");
             };
 
@@ -355,7 +356,7 @@ public partial class LauncherRoot : Control
         _audio.Confirm();
         _audio.Travel();
         _audio.FadeOutAll(2f);
-        _curtain.Begin(game, TravelPlace(game), _roster.Home?.Character.Inventory);
+        BeginTravel(game);
         try
         {
             await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
@@ -381,10 +382,24 @@ public partial class LauncherRoot : Control
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
     }
 
-    /// <summary>Where the journey ends: the bonfire the character last rested at, when the save and the atlas know it.</summary>
-    string? TravelPlace(Game game) =>
-        _settings.PlayMode != PlayMode.Classic && _roster.Of(game)?.Character.LastBonfire is int id
-            ? DSCollection.Launcher.Model.Journey.JourneyAtlas.Default.BonfireName(game, id) : null;
+    /// <summary>
+    /// Where the journey ends: the bonfire the character last rested at and its warp-menu picture, when the save and
+    /// the game's bonfire table know it (DS3 for now). Null name = the realm.
+    /// </summary>
+    (string? Name, Texture2D? Picture) TravelPlace(Game game)
+    {
+        if (_settings.PlayMode == PlayMode.Classic || game != Game.Ds3 || _roster.Of(game)?.Character.LastBonfire is not int saved) return (null, null);
+        var images = BonfiresPage.Images(_settings);
+        if (!images.IsCompletedSuccessfully || images.Result is not { } table || table.RowOfLastBonfire(saved) is not int row) return (null, null);
+        string? name = DSCollection.Launcher.Model.Journey.JourneyAtlas.Default.BonfireName(game, row);
+        return (name, table.ImageOf(row) is int image ? BonfiresPage.Picture(table, image) : null);
+    }
+
+    void BeginTravel(Game game)
+    {
+        var (place, picture) = TravelPlace(game);
+        _curtain.Begin(game, place, _roster.Home?.Character.Inventory, picture);
+    }
 
     static void RegisterInput()
     {

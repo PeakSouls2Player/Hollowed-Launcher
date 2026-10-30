@@ -29,6 +29,7 @@ public partial class LaunchCurtain : Control
     };
 
     ColorRect _black = null!;
+    TextureRect _backdrop = null!;
     Control _content = null!, _card = null!, _failBox = null!;
     ColorRect _flame = null!;
     Label _place = null!, _status = null!, _itemName = null!, _itemKind = null!, _itemLore = null!, _failTitle = null!, _failText = null!;
@@ -53,6 +54,15 @@ public partial class LaunchCurtain : Control
 
         _content = new Control { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_content);
+
+        // The destination's own warp-menu picture, faint and sunk into the black at the edges.
+        _backdrop = new TextureRect
+        {
+            AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            Material = new ShaderMaterial { Shader = new Shader { Code = BackdropCode } },
+        };
+        _content.AddChild(_backdrop);
 
         // Top: where the character is going.
         var top = Ui.VBox(4);
@@ -181,8 +191,9 @@ public partial class LaunchCurtain : Control
     }
 
     /// <summary>Starts the journey to <paramref name="game"/>: <paramref name="place"/> names where (a bonfire or the realm).</summary>
-    public void Begin(Game game, string? place = null, IEnumerable<InventoryItem>? items = null)
+    public void Begin(Game game, string? place = null, IEnumerable<InventoryItem>? items = null, Texture2D? picture = null)
     {
+        _backdrop.Texture = picture;
         var style = WorldStyle.For(game);
         var mat = (ShaderMaterial)_flame.Material;
         mat.SetShaderParameter("tint", style.Glow);
@@ -305,6 +316,17 @@ public partial class LaunchCurtain : Control
         t.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
         t.TweenCallback(Callable.From(() => { Visible = false; Closed?.Invoke(); }));
     }
+
+    const string BackdropCode = """
+shader_type canvas_item;
+void fragment() {
+    vec4 c = texture(TEXTURE, UV);
+    vec2 d = (UV - vec2(0.5, 0.42)) * vec2(1.1, 1.5);
+    float v = smoothstep(0.75, 0.15, length(d));
+    float grey = dot(c.rgb, vec3(0.3, 0.55, 0.15));
+    COLOR = vec4(mix(vec3(grey), c.rgb, 0.55) * 0.9, 0.26 * v);
+}
+""";
 
     // A small bonfire: flame tongues from scrolling noise over a bed of embers, with the coiled sword standing in it.
     const string FlameCode = """

@@ -157,6 +157,12 @@ public sealed class LauncherSettings
         .Where(d => Directory.Exists(Path.Combine(d, "parts")) || Directory.Exists(Path.Combine(d, "chr")))
         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+    /// <summary>Unpacked DS2 menu folders (bonfire pictures): each DS2 model folder's sibling "menu".</summary>
+    public IReadOnlyList<string> ResolveDs2MenuDirs() =>
+        (Ds2ModelDirs is { Count: > 0 } configured ? (IEnumerable<string>)configured : DefaultDs2ModelDirs)
+        .Select(d => Path.Combine(Path.GetDirectoryName(d.TrimEnd('\\', '/')) ?? d, "menu"))
+        .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     public string ResolveGearPortOut() => GearPortOut is { Length: > 0 } g ? g : DefaultGearPortOut;
 
     public string? ResolveDs3Regulation()

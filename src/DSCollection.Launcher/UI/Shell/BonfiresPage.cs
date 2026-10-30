@@ -179,33 +179,66 @@ public partial class BonfiresPage : Control
         _ => "hard",
     };
 
-    // The games' own warp-menu pictures (DS3), read once in the background and decoded as cards need them.
-    static Task<BonfireImages?>? _images;
+    // The games' own warp-menu pictures (DS3, DS2), read once in the background and decoded as cards need them.
+    static Task<BonfireImages?>? _images, _ds2Images;
     static readonly Dictionary<int, Texture2D?> Pictures = new();
 
-    Task<BonfireImages?> Images() => _images ??= Task.Run(() =>
+    Task<BonfireImages?> Images() => Images(_settings);
+
+    /// <summary>DS3's bonfire table and warp pictures, loaded once for every page (the loading screen uses them too).</summary>
+    internal static Task<BonfireImages?> Images(LauncherSettings settings) => _images ??= Task.Run(() =>
     {
-        try { return BonfireImages.LoadDs3(_settings.ResolveDs3Regulation(), _settings.ResolveDs3DataDirs()); }
+        try { return BonfireImages.LoadDs3(settings.ResolveDs3Regulation(), settings.ResolveDs3DataDirs()); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     });
+
+    internal static Task<BonfireImages?> Ds2Images(LauncherSettings settings) => _ds2Images ??= Task.Run(() =>
+    {
+        try { return BonfireImages.LoadDs2(settings.ResolveDs2MenuDirs()); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    });
+
+    /// <summary>A warp picture as a texture (cached), or null when the menu files are not there.</summary>
+    internal static Texture2D? Picture(BonfireImages images, int imageId)
+    {
+        if (Pictures.TryGetValue(imageId, out var cached)) return cached;
+        Texture2D? tex = null;
+        if (images.Dds(imageId) is { } dds) tex = FromDds(dds);
+        return Pictures[imageId] = tex;
+    }
+
+    /// <summary>
+    /// A picture from its DDS. DS2's sit in the corner of a larger transparent texture, so the picture is cut to the
+    /// part that is drawn.
+    /// </summary>
+    static Texture2D? FromDds(byte[] dds)
+    {
+        var image = new Image();
+        if (image.LoadDdsFromBuffer(dds) != Error.Ok) return null;
+        if (image.IsCompressed()) image.Decompress();
+        var used = image.GetUsedRect();
+        if (used.Size.X > 16 && used.Size.Y > 16 && used.Size != image.GetSize()) image = image.GetRegion(used);
+        return ImageTexture.CreateFromImage(image);
+    }
 
     /// <summary>Puts the area's picture (its first lit bonfire's, else its first bonfire's) into <paramref name="frame"/>.</summary>
     async void LoadPicture(AreaRow row, TextureRect frame)
     {
-        if (row.Game != Game.Ds3 || row.Bonfires.Count == 0) return;
-        var images = await Images();
+        if (row.Game is not (Game.Ds3 or Game.Ds2) || row.Bonfires.Count == 0) return;
+        var images = await (row.Game == Game.Ds3 ? Images() : Ds2Images(_settings));
         if (images == null) return;
         var pick = row.Bonfires.OrderByDescending(b => b.Lit).Select(b => images.ImageOf(b.Bonfire.Id)).FirstOrDefault(i => i != null);
         if (pick is not int id) return;
-        if (!Pictures.TryGetValue(id, out var tex))
+        // DS2 bonfire ids and DS3 picture ids overlap (10650 is both), so DS2's are kept apart in the cache.
+        int key = row.Game == Game.Ds2 ? -id : id;
+        if (!Pictures.TryGetValue(key, out var tex))
         {
             var dds = await Task.Run(() => images.Dds(id));
             if (!IsInstanceValid(frame)) return;
-            if (!Pictures.TryGetValue(id, out tex))
+            if (!Pictures.TryGetValue(key, out tex))
             {
-                var img = new Image();
-                tex = dds != null && img.LoadDdsFromBuffer(dds) == Error.Ok ? ImageTexture.CreateFromImage(img) : null;
-                Pictures[id] = tex;
+                tex = dds != null ? FromDds(dds) : null;
+                Pictures[key] = tex;
             }
         }
         if (tex == null || !IsInstanceValid(frame)) return;
@@ -226,13 +259,33 @@ public partial class BonfiresPage : Control
         var col = Ui.VBox(3);
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         edge.AddChild(col);
-        // The game's own picture of the place, shown once it is read (DS3); dimmed while no bonfire there is lit.
+        // The game's own warp-menu picture of the place (DS3, DS2), dimmed while no bonfire there is lit. Every card keeps
+        // the frame so the grid stays even: until a picture arrives (or where the game has none, DSR) it shows the
+        // world's sky.
+        var style = WorldStyle.For(row.Game);
+        var frame = new Control { CustomMinimumSize = new Vector2(0, 150), ClipContents = true };
+        var sky = new Gradient();
+        sky.SetColor(0, style.SkyTop.Lerp(style.Glow, 0.12f));
+        sky.SetColor(1, style.SkyBottom.Darkened(0.4f));
+        frame.AddChild(new TextureRect
+        {
+            AnchorRight = 1, AnchorBottom = 1, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
+            Texture = new GradientTexture2D { Gradient = sky, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 64 },
+            Modulate = new Color(1, 1, 1, row.LitCount > 0 ? 0.9f : 0.5f),
+        });
+        var initial = Ui.Label(row.Area.ToUpperInvariant(), "Caption", HorizontalAlignment.Center);
+        initial.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        initial.AddThemeFontSizeOverride("font_size", 18);
+        initial.AddThemeColorOverride("font_color", new Color(style.Glow, 0.35f));
+        initial.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        frame.AddChild(initial);
         var picture = new TextureRect
         {
-            CustomMinimumSize = new Vector2(0, 150), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Visible = false, ClipContents = true,
+            AnchorRight = 1, AnchorBottom = 1, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Visible = false,
         };
-        col.AddChild(picture);
+        frame.AddChild(picture);
+        col.AddChild(frame);
         LoadPicture(row, picture);
         var top = Ui.HBox(8);
         var realm = Ui.Label(WorldStyle.For(row.Game).Realm.ToUpperInvariant(), "Caption");
