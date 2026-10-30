@@ -1,0 +1,188 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using DSCollection.Launcher.Model.Inventory;
+using SoulsFormats;
+
+namespace DSCollection.Launcher.Model.Models;
+
+/// <summary>
+/// Which DS2 model shows a DS3 armor piece or weapon, from GearPort's tables (GearPort\out\ds3-to-ds2-armor.tsv and
+/// ds3-to-ds2-weapons.tsv). Items DS2 already has keep DS2's own model; the rest use GearPort's converted models.
+/// </summary>
+public sealed class Ds2GearMap
+{
+    readonly Dictionary<int, int> _armor = new();
+    readonly Dictionary<int, (bool Shield, int[] Models)> _weapons = new();
+
+    public Ds2GearMap(string gearPortOut)
+    {
+        foreach (var r in Rows(Path.Combine(gearPortOut, "ds3-to-ds2-armor.tsv")))
+            if (int.TryParse(r["ds3Id"], out int id) && int.TryParse(r["ds2Model"], out int model)) _armor[id] = model;
+        foreach (var r in Rows(Path.Combine(gearPortOut, "ds3-to-ds2-weapons.tsv")))
+        {
+            if (!int.TryParse(r["ds3Id"], out int id)) continue;
+            int.TryParse(r.GetValueOrDefault("ds2Model"), out int ported);
+            int.TryParse(r.GetValueOrDefault("templateModel"), out int template);
+            // "same weapon in DS2" items have no converted model: DS2's own one is the item.
+            bool same = r.GetValueOrDefault("how", "").StartsWith("same", StringComparison.OrdinalIgnoreCase);
+            int[] models = (same ? new[] { template, ported } : new[] { ported, template }).Where(m => m > 0).ToArray();
+            _weapons[id] = (r.GetValueOrDefault("kind") == "shield", models);
+        }
+    }
+
+    public int ArmorCount => _armor.Count;
+    public int WeaponCount => _weapons.Count;
+
+    /// <summary>The DS2 parts model of a DS3 armor row.</summary>
+    public int? Armor(int ds3Id) => _armor.TryGetValue(ds3Id, out int m) ? m : null;
+
+    /// <summary>The DS2 parts models (best first) of a DS3 weapon row; upgrades and infusions use their base row.</summary>
+    public (bool Shield, int[] Models)? Weapon(int ds3Id) =>
+        _weapons.TryGetValue(ds3Id, out var w) || _weapons.TryGetValue(ds3Id / 10000 * 10000, out w) ? w : null;
+
+    static IEnumerable<Dictionary<string, string>> Rows(string path)
+    {
+        if (!File.Exists(path)) yield break;
+        string[]? header = null;
+        foreach (var line in File.ReadLines(path))
+        {
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            var cells = line.Split('\t');
+            if (header == null) { header = cells; continue; }
+            var row = new Dictionary<string, string>();
+            for (int i = 0; i < header.Length && i < cells.Length; i++) row[header[i]] = cells[i];
+            yield return row;
+        }
+    }
+}
+
+/// <summary>
+/// The same character drawn on DS2's body: DS2's skeleton (model\chr\c0001.bnd), bare body parts (model 1001), a stock
+/// NPC face, and the DS2 version of each DS3 item. Search folders are DS2 "model" folders (GearPort's pack first).
+/// </summary>
+public sealed class Ds2CharacterAssembler
+{
+    const int Bare = 1001;
+    readonly IReadOnlyList<string> _modelDirs;
+    readonly Ds2GearMap _map;
+    readonly ConcurrentDictionary<string, PartModel?> _cache = new(StringComparer.OrdinalIgnoreCase);
+    readonly Lazy<Skeleton?> _skeleton;
+    readonly Lazy<IReadOnlyDictionary<string, byte[]>> _common;
+
+    public Ds2CharacterAssembler(IReadOnlyList<string> modelDirs, Ds2GearMap map)
+    {
+        _modelDirs = modelDirs;
+        _map = map;
+        _skeleton = new(() => Find("chr", "c0001.bnd") is { } p ? Skeleton.ReadChrbnd(p) : null);
+        _common = new(ReadCommon);
+    }
+
+    /// <summary>The NPC head drawn for the character (face, eyes, brows, beard and hair in one DS2 part).</summary>
+    public string Face { get; set; } = "FC_8100_M";
+
+    public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
+        Appearance? look = null)
+    {
+        pose ??= Pose.Ds2Rest;
+        var skeleton = _skeleton.Value;
+        var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
+        var notes = new List<string>();
+        var parts = new List<PlacedPart>();
+        void Add(string role, PartModel model, Matrix4x4 transform, Func<PartMesh, bool>? keep = null, bool skin = true)
+        {
+            var visible = Enumerable.Range(0, model.Meshes.Count).Where(i => keep?.Invoke(model.Meshes[i]) ?? true).ToList();
+            var meshes = visible.Select(i =>
+            {
+                var m = model.Meshes[i];
+                if (!skin || deltas.Count == 0) return m;
+                var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas);
+                return m with { Positions = p, Normals = n, Tangents = t };
+            }).ToList();
+            parts.Add(new PlacedPart(role, model, transform, visible, meshes));
+        }
+
+        PartModel? helm = null;
+        foreach (var (slot, id, folder, prefix) in new[]
+                 {
+                     (SlotKind.Head, head, "head", "hd"), (SlotKind.Chest, chest, "body", "bd"),
+                     (SlotKind.Hands, hands, "arm", "am"), (SlotKind.Legs, legs, "leg", "lg"),
+                 })
+        {
+            int? model = id is int v ? _map.Armor(v) : null;
+            if (id is int missing && model == null) notes.Add($"{slot}: no DS2 version of armor {missing} in GearPort's table");
+            var part = model is int m ? LoadPart(folder, $"{prefix}_{m:D4}_m") : null;
+            if (model is int mm && part == null) notes.Add($"{slot}: {prefix}_{mm:D4}_m.bnd not found");
+            if (part == null && slot != SlotKind.Head) part = LoadPart(folder, $"{prefix}_{Bare:D4}_m");
+            if (part == null) continue;
+            if (slot == SlotKind.Head) helm = part;
+            Add(slot.ToString(), part, Matrix4x4.Identity);
+        }
+
+        if (LoadPart("face", Face) is { } face)
+        {
+            // Hair always goes under a helmet; the rest of the head shows where the helmet leaves it bare.
+            var cover = helm != null ? new HelmCover(helm) : null;
+            Add("Face", face, Matrix4x4.Identity, m =>
+            {
+                if (cover == null) return true;
+                if (IsHair(face, m)) return false;
+                return !cover.Covers(HelmCover.Sample(m).ToList());
+            });
+        }
+        else notes.Add($"{Face}.bnd not found");
+
+        foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
+        {
+            if (id is not int wid) continue;
+            if (_map.Weapon(wid) is not { } w) { notes.Add($"{role}: no DS2 version of weapon {wid}"); continue; }
+            var model = w.Models.Select(m => w.Shield
+                    ? LoadPart("shield", $"sd_{m:D4}_m") ?? LoadPart("weapon", $"wp_{m:D4}_m")
+                    : LoadPart("weapon", $"wp_{m:D4}_m") ?? LoadPart("shield", $"sd_{m:D4}_m"))
+                .FirstOrDefault(m => m != null);
+            if (model == null) { notes.Add($"{role}: no DS2 parts file for weapon {wid}"); continue; }
+            var at = skeleton?[bone] is { } bind ? bind * (deltas.TryGetValue(bone, out var d) ? d : Matrix4x4.Identity) : Matrix4x4.Identity;
+            if (pose.Grips.TryGetValue(bone, out var grip))
+            {
+                grip.Translation = at.Translation;
+                at = grip;
+            }
+            Add(role, model, at, skin: false);
+        }
+        return new AssembledCharacter(parts, notes, look);
+    }
+
+    static bool IsHair(PartModel part, PartMesh mesh) =>
+        mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("[Hair]", StringComparison.OrdinalIgnoreCase)
+        && !part.Materials[mesh.Material].Mtd.Contains("[decal]", StringComparison.OrdinalIgnoreCase);
+
+    public PartModel? LoadPart(string folder, string name) => _cache.GetOrAdd(folder + "/" + name, _ =>
+    {
+        if (Find(Path.Combine("parts", folder), name.ToLowerInvariant() + ".bnd") is not { } path) return null;
+        try { return PartModel.ReadPartsbnd(path, _common.Value); }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
+    });
+
+    // Bare skin and shared textures (BD_1001_M_1_d and the like) live in parts\common.commonbnd.dcx.
+    IReadOnlyDictionary<string, byte[]> ReadCommon()
+    {
+        var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        if (Find("parts", "common.commonbnd.dcx") is not { } path) return textures;
+        try
+        {
+            foreach (var f in BND4.Read(path).Files.Where(f => f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase)))
+                foreach (var t in TPF.Read(f.Bytes).Textures) textures.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) { }
+        return textures;
+    }
+
+    string? Find(string folder, string file)
+    {
+        foreach (var dir in _modelDirs)
+        {
+            string p = Path.Combine(dir, folder, file);
+            if (File.Exists(p)) return p;
+        }
+        return null;
+    }
+}

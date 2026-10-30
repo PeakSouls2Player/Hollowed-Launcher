@@ -12,6 +12,7 @@ namespace DSCollection.Launcher.UI.Render;
 public static class CharacterAssets
 {
     static Task<Ds3CharacterAssembler?> _assembler = Task.FromResult<Ds3CharacterAssembler?>(null);
+    static Lazy<Ds2CharacterAssembler?> _ds2 = new(() => null);
     static bool _configured;
 
     public static string? Problem { get; private set; } = "3D data not configured.";
@@ -47,6 +48,13 @@ public static class CharacterAssets
                 : "No DS3 regulation (Data0.bdt) found. Set Ds3Regulation in launcher.json to show the real model.";
             return;
         }
+        _ds2 = new(() =>
+        {
+            var ds2Dirs = settings.ResolveDs2ModelDirs();
+            if (ds2Dirs.Count == 0) return null;
+            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        });
         Problem = null;
         _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
         {
@@ -63,8 +71,12 @@ public static class CharacterAssets
     public static int? Ds3Row(Game game, InventoryItem? item) =>
         item == null ? null : PreviewMap.ToDs3(game, item.Category, item.Id, item.Name);
 
-    /// <summary>Builds the character wearing a loadout, off the main thread. Null when there is no 3D data.</summary>
-    public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null)
+    /// <summary>
+    /// Builds the character wearing a loadout, off the main thread, on <paramref name="body"/>'s body (DS3 by default;
+    /// DS2 draws GearPort's DS2 versions of the gear; DSR is not drawn yet and falls back to DS3). Null when there is
+    /// no 3D data.
+    /// </summary>
+    public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null, Game body = Game.Ds3)
     {
         int? Row(SlotKind kind) => Ds3Row(draft.Game, draft[new EquipSlot(kind, 0)]);
         var ids = (Head: Row(SlotKind.Head), Chest: Row(SlotKind.Chest), Hands: Row(SlotKind.Hands), Legs: Row(SlotKind.Legs),
@@ -73,6 +85,8 @@ public static class CharacterAssets
         if (assembler == null) return null;
         // The face is the save's own when the loader read one (DS3); otherwise the default look.
         var look = Appearance.Of(draft.Character) ?? Appearance.Default;
+        if (body == Game.Ds2 && _ds2.Value is { } ds2)
+            return await Task.Run(() => ds2.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, null, look)).ConfigureAwait(false);
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
     }
 

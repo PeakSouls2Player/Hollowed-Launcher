@@ -41,8 +41,7 @@ public sealed class PartModel
     public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null)
     {
         var bnd = BND4.Read(path);
-        var flverFile = bnd.Files.FirstOrDefault(f => f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase))
-                        ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
+        var flverFile = FlverOf(bnd) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
         var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in bnd.Files.Where(f => f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase)))
             foreach (var t in TPF.Read(f.Bytes).Textures)
@@ -51,6 +50,10 @@ public sealed class PartModel
             foreach (var (k, v) in extraTextures) textures.TryAdd(k, v);
         return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures);
     }
+
+    /// <summary>The model in a binder: ".flver" in DS3, ".flv" in DS2.</summary>
+    internal static BinderFile? FlverOf(BND4 bnd) => bnd.Files.FirstOrDefault(f =>
+        f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
 
     public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures)
     {
@@ -145,7 +148,7 @@ public sealed class PartModel
     }
 }
 
-/// <summary>Bind-pose bone transforms of the DS3 player skeleton (chr\c0000.chrbnd.dcx), in Godot's space.</summary>
+/// <summary>Bind-pose bone transforms of a player skeleton (DS3 chr\c0000.chrbnd.dcx, DS2 model\chr\c0001.bnd), in Godot's space.</summary>
 public sealed class Skeleton
 {
     public IReadOnlyDictionary<string, Matrix4x4> World { get; }
@@ -163,9 +166,7 @@ public sealed class Skeleton
 
     public static Skeleton ReadChrbnd(string path)
     {
-        var bnd = BND4.Read(path);
-        var file = bnd.Files.FirstOrDefault(f => f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase))
-                   ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
+        var file = PartModel.FlverOf(BND4.Read(path)) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
         return FromFlver(FLVER2.Read(file.Bytes));
     }
 

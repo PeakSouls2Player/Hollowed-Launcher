@@ -139,11 +139,12 @@ public partial class CharacterView : SubViewportContainer
     /// </summary>
     public async void ShowLoadout(LoadoutDraft draft)
     {
+        _shownDraft = draft;
         int generation = ++_generation;
         SetStatus("Loading model…");
         AssembledCharacter? built = null;
         string? error = null;
-        try { built = await CharacterAssets.AssembleAsync(draft); }
+        try { built = await CharacterAssets.AssembleAsync(draft, body: Presentation); }
         catch (Exception ex) { error = ex.Message; }
         if (generation != _generation || !IsInsideTree()) return;
         if (built != null) ShowCharacter(built);
@@ -166,11 +167,19 @@ public partial class CharacterView : SubViewportContainer
 
     /// <summary>
     /// The game whose body, face and skeleton the one (DS3) character is drawn on; the gear and stats stay the same.
-    /// Only DS3's body is drawn so far, so for now this records the choice and keeps the DS3 body.
+    /// DS2 draws DS2's body with GearPort's DS2 versions of the gear; DSR is not drawn yet and shows the DS3 body.
     /// </summary>
     public DSCollection.Core.Model.Game Presentation { get; private set; } = DSCollection.Core.Model.Game.Ds3;
 
-    public void SetPresentation(DSCollection.Core.Model.Game game) => Presentation = game;
+    LoadoutDraft? _shownDraft;
+
+    /// <summary>Switches the body the character is drawn on, redrawing the shown loadout if there is one.</summary>
+    public void SetPresentation(DSCollection.Core.Model.Game game)
+    {
+        if (Presentation == game) return;
+        Presentation = game;
+        if (_shownDraft != null) ShowLoadout(_shownDraft);
+    }
 
     /// <summary>
     /// Re-lights the stage for a game's mood (the shell calls this when the game changes): bonfire key, rim and

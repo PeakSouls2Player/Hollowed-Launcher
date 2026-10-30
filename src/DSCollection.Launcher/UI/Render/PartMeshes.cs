@@ -53,10 +53,14 @@ public sealed class PartMeshes
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
-        bool skin = info?.Mtd.Contains("ChrCustom_Skin", StringComparison.OrdinalIgnoreCase) == true;
-        bool hair = info?.Mtd.Contains("ChrCustom_Hair", StringComparison.OrdinalIgnoreCase) == true;
-        bool eye = info?.Mtd.Contains("ChrCustom_Eye", StringComparison.OrdinalIgnoreCase) == true;
-        var tint = skin ? Tint(skinColor) : (hair || eye) && ownColor is { } oc ? Tint(oc) : Colors.White;
+        string mtd = info?.Mtd ?? "";
+        // DS3's character-creation materials (ChrCustom_*) are grey and take the character's colours; DS2's
+        // (Human[Skin], [Hair]) are already coloured.
+        bool custom = mtd.Contains("ChrCustom_", StringComparison.OrdinalIgnoreCase);
+        bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase);
+        bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
+        bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
+        var tint = !custom ? Colors.White : skin ? Tint(skinColor) : (hair || eye) && ownColor is { } oc ? Tint(oc) : Colors.White;
         var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
         if (albedo != null)
         {
@@ -81,7 +85,7 @@ public sealed class PartMeshes
             mat.RimTint = 0.5f;
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
-        if (!skin && !hair && info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
+        if (!skin && !hair && !eye && info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
         {
             mat.MetallicTexture = refl;
             mat.MetallicTextureChannel = BaseMaterial3D.TextureChannel.Grayscale;

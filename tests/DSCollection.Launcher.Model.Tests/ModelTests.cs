@@ -112,4 +112,24 @@ public class Ds3AssemblyTests
         Assert.Equal(look.HairColor, look.ColorOf("hr_a_0006"));
         Assert.Null(look.ColorOf("FC_M_0000"));
     }
+
+    [Fact]
+    public void Ds2_gear_map_prefers_DS2s_own_model_for_shared_weapons()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "dsc-gearmap-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "ds3-to-ds2-armor.tsv"),
+                "ds3Id\tname\tslot\tds3Model\tgender\tresult\tds2Item\tds2Name\tds2ArmorParam\tds2Model\n19502000\tKnight Gauntlets\t2\t1950\t4\tshared\t21050102\tKnight Gauntlets\t11050102\t1050\n");
+            File.WriteAllText(Path.Combine(dir, "ds3-to-ds2-weapons.tsv"),
+                "ds3Id\tname\tkind\thow\tds2Model\ttemplateModel\n2010000\tLong Sword\tmelee\tsame weapon in DS2\t7811\t1220\n21040000\tKnight Shield\tshield\tclass: medium shield\t9024\t1127\n");
+            var map = new Ds2GearMap(dir);
+            Assert.Equal(1050, map.Armor(19502000));
+            Assert.Equal([1220, 7811], map.Weapon(2010105)!.Value.Models);
+            Assert.True(map.Weapon(21040000)!.Value.Shield);
+            Assert.Equal(9024, map.Weapon(21040000)!.Value.Models[0]);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

@@ -69,6 +69,20 @@ public sealed class Pose
         ["L_Weapon"] = Grip(Axis.Z, new Vector3(0.8f, 0, 0.6f), Axis.X, new Vector3(-0.3f, 0.75f, 0.6f)),
     });
 
+    /// <summary>
+    /// <see cref="Rest"/> on DS2's skeleton, whose bind pose already has the arms half lowered (an A rather than a T).
+    /// The weapon grips are the same, since they are given in character space.
+    /// </summary>
+    public static Pose Ds2Rest { get; } = new("Ds2Rest",
+    [
+        // DS2 skins the shoulder and elbow partly to helper bones that are siblings of the arm bones, so they turn
+        // with them.
+        new("L_UpperArm", Vector3.UnitZ, 38f), new("L_Shoulder", Vector3.UnitZ, 38f), new("LUpArmTwist", Vector3.UnitZ, 38f),
+        new("R_UpperArm", Vector3.UnitZ, -38f), new("R_Shoulder", Vector3.UnitZ, -38f), new("RUpArmTwist", Vector3.UnitZ, -38f),
+        new("L_Forearm", Vector3.UnitX, 15f), new("L_ForeTwist", Vector3.UnitX, 15f), new("L_Elbow", Vector3.UnitX, 7f),
+        new("R_Forearm", Vector3.UnitX, 15f), new("R_ForeTwist", Vector3.UnitX, 15f), new("R_Elbow", Vector3.UnitX, 7f),
+    ], Rest.Grips);
+
     public IReadOnlyDictionary<string, Matrix4x4> Solve(Skeleton skeleton)
     {
         var turns = Turns.GroupBy(t => t.Bone).ToDictionary(g => g.Key, g => g.ToList());

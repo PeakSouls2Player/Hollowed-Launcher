@@ -193,13 +193,8 @@ public sealed class Ds3CharacterAssembler
     {
         var byHead = armor.Where(a => a.Slot == SlotKind.Head).SelectMany(a => a.HiddenGroups)
             .Except(armor.Where(a => a.Slot != SlotKind.Head).SelectMany(a => a.HiddenGroups)).ToHashSet();
-        if (byHead.Count == 0) return;
-        var tris = new List<(Vector3 A, Vector3 B, Vector3 C)>();
-        foreach (var m in helm.Meshes)
-            for (int i = 0; i + 2 < m.Indices.Length; i += 3)
-                tris.Add((At(m, m.Indices[i]), At(m, m.Indices[i + 1]), At(m, m.Indices[i + 2])));
-        if (tris.Count == 0) return;
-
+        var cover = new HelmCover(helm);
+        if (byHead.Count == 0 || cover.IsEmpty) return;
         var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
         foreach (var name in bodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
         {
@@ -208,46 +203,17 @@ public sealed class Ds3CharacterAssembler
             {
                 if (!byHead.Contains(m.MaskGroup) || IsBodyHair(part, m)) continue;
                 var list = samples.TryGetValue(m.MaskGroup, out var l) ? l : samples[m.MaskGroup] = [];
-                int step = Math.Max(1, m.VertexCount / 60);
-                for (int v = 0; v < m.VertexCount; v += step)
-                {
-                    var n = new Vector3(m.Normals[v * 3], m.Normals[v * 3 + 1], m.Normals[v * 3 + 2]);
-                    if (n.LengthSquared() > 0) list.Add((At(m, v), Vector3.Normalize(n)));
-                }
+                list.AddRange(HelmCover.Sample(m));
             }
         }
         foreach (var (group, points) in samples)
-        {
-            if (points.Count == 0) continue;
-            int covered = points.Count(p => tris.Any(t => Hit(p.P + p.N * 0.002f, p.N, t.A, t.B, t.C, 0.12f)));
-            if (covered < points.Count * 0.6f) hidden.Remove(group);
-        }
+            if (points.Count > 0 && !cover.Covers(points)) hidden.Remove(group);
     }
 
     /// <summary>The bare body's body-hair overlay (FC parts' ChrCustom_Hair meshes): an alpha layer drawn over the skin.</summary>
     internal static bool IsBodyHair(PartModel part, PartMesh mesh) =>
         part.Name.StartsWith("fc_", StringComparison.OrdinalIgnoreCase) && mesh.Material < part.Materials.Count
         && part.Materials[mesh.Material].Mtd.Contains("ChrCustom_Hair", StringComparison.OrdinalIgnoreCase);
-
-    static Vector3 At(PartMesh m, int v) => new(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]);
-
-    static bool Hit(Vector3 origin, Vector3 dir, Vector3 a, Vector3 b, Vector3 c, float maxDistance)
-    {
-        var e1 = b - a;
-        var e2 = c - a;
-        var p = Vector3.Cross(dir, e2);
-        float det = Vector3.Dot(e1, p);
-        if (MathF.Abs(det) < 1e-9f) return false;
-        float inv = 1f / det;
-        var s = origin - a;
-        float u = Vector3.Dot(s, p) * inv;
-        if (u < 0 || u > 1) return false;
-        var q = Vector3.Cross(s, e1);
-        float v = Vector3.Dot(dir, q) * inv;
-        if (v < 0 || u + v > 1) return false;
-        float t = Vector3.Dot(e2, q) * inv;
-        return t > 0 && t < maxDistance;
-    }
 
     /// <summary>The part file of one armor piece or weapon (DS3 row), for item icons and item previews. Null when it has none.</summary>
     public PartModel? ItemPart(DSCollection.Core.Model.ItemCategory category, int ds3Row)
