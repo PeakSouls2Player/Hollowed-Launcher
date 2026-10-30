@@ -31,7 +31,7 @@ public partial class MapPage : Control
     Control _mapHost = null!;
     AtlasView? _atlasView;
     Game? _atlasGame;
-    Button _realButton = null!, _schematicButton = null!, _minimapButton = null!, _buildButton = null!;
+    Button _realButton = null!, _schematicButton = null!, _minimapButton = null!, _buildButton = null!, _floorUp = null!, _floorDown = null!;
     bool _schematic, _building;
     VBoxContainer _detail = null!;
 
@@ -49,10 +49,13 @@ public partial class MapPage : Control
 
     public MapPage() : this(null!, new LauncherSettings(), Game.Ds3) { }
 
+    /// <summary>Screenshot hook DSC_MAP_WORLD=dsr|ds2|ds3: this world whatever Home picks.</summary>
+    static readonly Game? ScreenshotWorld = DSCollection.Core.Overlay.OverlayProtocol.ParseGame(System.Environment.GetEnvironmentVariable("DSC_MAP_WORLD") ?? "");
+
     /// <summary>Follows the world chosen on Home, like BossesPage.</summary>
     public void Show(Game game)
     {
-        _game = game;
+        _game = ScreenshotWorld ?? game;
         if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
         Rebuild();
     }
@@ -113,11 +116,18 @@ public partial class MapPage : Control
 
         if (_roster != null) _roster.Changed += Rebuild;
         // Screenshot hooks (docs/launcher-ux.md): DSC_MAP_WORLD=dsr|ds2|ds3 picks the world, DSC_MAP_MINIMAP=1 opens the minimap.
-        if (DSCollection.Core.Overlay.OverlayProtocol.ParseGame(System.Environment.GetEnvironmentVariable("DSC_MAP_WORLD") ?? "") is { } world) _game = world;
         Show(_game);
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_MINIMAP") == "1")
-            GetTree().CreateTimer(1.5).Timeout += () => { _minimapButton.ButtonPressed = true; };
+            PressMinimapWhenPlaced(20);
     }
+
+    /// <summary>Screenshot hook: opens the minimap once the save's "you are here" is known (it can load after the page).</summary>
+    void PressMinimapWhenPlaced(int tries) => GetTree().CreateTimer(0.5).Timeout += () =>
+    {
+        if (!IsInstanceValid(this)) return;
+        if (_atlasView?.Player != null) _minimapButton.ButtonPressed = true;
+        else if (tries > 0) PressMinimapWhenPlaced(tries - 1);
+    };
 
     public override void _ExitTree()
     {
@@ -158,7 +168,7 @@ public partial class MapPage : Control
         if (!_selected.TryGetValue(_game, out var area) || _view.Node(area) == null)
             area = nodes.Where(n => n.Reached).OrderByDescending(n => n.AreaTier).FirstOrDefault()?.Area
                 ?? nodes.FirstOrDefault(n => n.Area is "Firelink Shrine" or "Majula")?.Area ?? nodes.FirstOrDefault()?.Area;
-        Select(area);
+        Select(area, focus: false); // the map view opens on the player, not the area picked for the side panel
         _canvas.QueueRedraw();
         ShowAtlas();
     }
@@ -167,12 +177,12 @@ public partial class MapPage : Control
     internal Game World => _game;
     internal string? SelectedArea => _selected.GetValueOrDefault(_game);
 
-    internal void Select(string? area)
+    internal void Select(string? area, bool focus = true)
     {
         if (area == null) { ShowDetail(null); return; }
         _selected[_game] = area;
         ShowDetail(_view?.Node(area));
-        if (_atlasView is { Visible: true, Minimap: false } av && av.Atlas.Maps.FirstOrDefault(m => m.Areas.Contains(area)) is { } map)
+        if (focus && _atlasView is { Visible: true, Minimap: false } av && av.Atlas.Maps.FirstOrDefault(m => m.Areas.Contains(area)) is { } map)
             av.Focus(map);
         _canvas.QueueRedraw();
     }
@@ -242,8 +252,8 @@ public partial class MapPage : Control
 
     // ---- Real map ----
 
-    /// <summary>Worlds the launcher can draw from the install so far.</summary>
-    static bool CanDraw(Game game) => game == Game.Dsr;
+    /// <summary>Every world can be drawn (when its level files are found); see <see cref="LauncherSettings.ResolveMapData"/>.</summary>
+    static bool CanDraw(Game game) => game is Game.Dsr or Game.Ds2 or Game.Ds3;
 
     static string AtlasDir(Game game) => Path.Combine(LauncherSettings.DefaultDirectory, "maps", game.ToString().ToLowerInvariant());
 
@@ -260,6 +270,12 @@ public partial class MapPage : Control
         _minimapButton = new Button { Text = "Minimap", ThemeTypeVariation = "NavButton", ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Close up around you, with everything above your head cut away" };
         _minimapButton.Toggled += on => _atlasView?.SetMinimap(on);
         row.AddChild(_minimapButton);
+        _floorDown = new Button { Text = "▼", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level down (Page Down)" };
+        _floorDown.Pressed += () => _atlasView?.StepFloor(-1);
+        _floorUp = new Button { Text = "▲", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level up (Page Up)" };
+        _floorUp.Pressed += () => _atlasView?.StepFloor(1);
+        row.AddChild(_floorDown);
+        row.AddChild(_floorUp);
         _atlasStatus = Ui.Label("", "DimLabel");
         _atlasStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _atlasStatus.ClipText = true;
@@ -285,6 +301,7 @@ public partial class MapPage : Control
             {
                 _atlasView = new AtlasView(AtlasDir(_game), atlas) { ReduceMotion = ReduceMotion };
                 _atlasView.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+                _atlasView.FloorChanged += UpdateFloorLabel;
                 _atlasView.MapClicked += m =>
                 {
                     if (_view?.Nodes.FirstOrDefault(n => m.Areas.Contains(n.Area)) is { } node) Select(node.Area);
@@ -305,11 +322,27 @@ public partial class MapPage : Control
         _minimapButton.Visible = real && _atlasView!.Player != null;
         _buildButton.Visible = can && !_building;
         _buildButton.Text = _atlasView == null ? "Draw the map" : "Redraw";
+        _floorUp.Visible = _floorDown.Visible = false;
         if (!_building)
             _atlasStatus.Text = !can ? $"The real map of {WorldStyle.For(_game).Realm} is coming; this shows its areas and roads."
                 : _atlasView == null ? $"Draw {WorldStyle.For(_game).Realm} from above using your installed game's level files."
                 : real ? _atlasView.PlayerNote : "";
     }
+
+    string _floorText = "";
+
+    /// <summary>The level arrows show while the map in view has more than one level.</summary>
+    void UpdateFloorLabel()
+    {
+        if (_atlasView is not { Visible: true } av || _building) return;
+        string label = av.FloorLabel();
+        _floorUp.Visible = _floorDown.Visible = label.Length > 0;
+        if (label == _floorText) return;
+        _floorText = label;
+        _atlasStatus.Text = label.Length > 0 ? label : av.PlayerNote;
+    }
+
+    public override void _Process(double delta) => UpdateFloorLabel();
 
     /// <summary>"You are here": the bonfire the save says the character last rested at.</summary>
     void UpdatePlayer()
@@ -321,25 +354,35 @@ public partial class MapPage : Control
             string map = _atlasView.Atlas.Maps.FirstOrDefault(m => m.Id == b.Map)?.Name ?? "";
             _atlasView.SetPlayer(new System.Numerics.Vector3(b.X, b.Y, b.Z), $"{c.Name} last rested at a bonfire in {map}.");
         }
-        else _atlasView.SetPlayer(null, c == null ? "" : "Where you last rested is not known for this save.");
+        else _atlasView.SetPlayer(null, c == null ? "" : c.LastBonfire is int unknown
+            ? $"{c.Name} last rested at bonfire {unknown}, which is not on this map; redraw the map if the game was updated."
+            : "Where you last rested is not known for this save.");
     }
 
     void BuildAtlas()
     {
         if (_building || !CanDraw(_game)) return;
         var game = _game;
-        string mapDir = Path.Combine(_settings.ExeDirOf(game), "map");
-        string? tsv = DataFiles.FindUp(Path.Combine("data", "map", "dsr-maps.tsv"));
-        if (!Directory.Exists(Path.Combine(mapDir, "MapStudio")) || tsv == null)
+        string? dataDir = _settings.ResolveMapData(game);
+        string name = game.ToString().ToLowerInvariant();
+        string? tsv = DataFiles.FindUp(Path.Combine("data", "map", $"{name}-maps.tsv"));
+        if (dataDir == null || tsv == null)
         {
-            _atlasStatus.Text = tsv == null ? "data/map/dsr-maps.tsv not found." : $"No map folder at {mapDir}. Check the game folder in Settings.";
+            _atlasStatus.Text = tsv == null ? $"data/map/{name}-maps.tsv not found."
+                : game == Game.Dsr ? $"No map folder in {_settings.ExeDirOf(game)}. Check the game folder in Settings."
+                : $"{WorldStyle.For(game).Realm}'s level files are packed in the game's archives; unpack them once with UXM to draw the map.";
             return;
         }
         _building = true;
         _buildButton.Visible = false;
         _atlasStatus.Text = "Reading the level files…";
         void Post(string line) => Callable.From(() => { if (IsInstanceValid(this)) _atlasStatus.Text = line; }).CallDeferred();
-        Task.Run(() => MapAtlas.BuildDsr(mapDir, tsv, AtlasDir(game), Post)).ContinueWith(t => Callable.From(() =>
+        Task.Run(() => game switch
+        {
+            Game.Ds2 => MapAtlas.BuildDs2(dataDir, tsv, AtlasDir(game), Post),
+            Game.Ds3 => MapAtlas.BuildDs3(dataDir, tsv, AtlasDir(game), Post),
+            _ => MapAtlas.BuildDsr(dataDir, tsv, AtlasDir(game), Post),
+        }).ContinueWith(t => Callable.From(() =>
         {
             if (!IsInstanceValid(this)) return;
             _building = false;

@@ -65,4 +65,26 @@ public class TopDownTests
         Assert.Equal(entries.Count, entries.Select(e => e.Id).Distinct().Count());
         Assert.Contains(entries, e => e.Id == "m10_02_00_00" && e.Areas.Contains("Firelink Shrine"));
     }
+
+    [Fact]
+    public void Drangleic_map_table_holds_every_ds2_tier_area_and_marks_the_dlc_apart()
+    {
+        var entries = MapAtlas.Entries(Path.Combine(Migration.TestData.RepoRoot, "data", "map", "ds2-maps.tsv"));
+        Assert.Equal(entries.Count, entries.Select(e => e.Id).Distinct().Count());
+        Assert.All(entries.Where(e => e.Id.StartsWith("m50")), e => Assert.True(e.Apart));
+        Assert.False(entries.Single(e => e.Id == "m10_04_00_00").Apart);
+        var areas = entries.SelectMany(e => e.Areas).ToHashSet();
+        var tiers = File.ReadLines(Path.Combine(Migration.TestData.RepoRoot, "data", "difficulty", "area-tiers.tsv"))
+            .Select(l => l.Split('\t')).Where(f => f.Length > 3 && f[0] == "DS2").Select(f => f[3]);
+        Assert.All(tiers, a => Assert.Contains(a, areas));
+    }
+
+    [Fact]
+    public void Shifted_source_moves_triangles_and_bounds()
+    {
+        var src = new MapSource("m", 0, 0, 10, 10, sink => sink(new(1, 2, 3), new(4, 5, 6), new(7, 8, 9))).Shift(100, -50);
+        Assert.Equal(100, src.MinX);
+        Assert.Equal(-40, src.MaxZ);
+        Assert.Equal([101f, 2, -47, 104, 5, -44, 107, 8, -41], src.Collect().Triangles);
+    }
 }

@@ -8,7 +8,25 @@ namespace DSCollection.Core.Maps;
 
 /// <summary>One map file's picture in the atlas: where it sits in the world and its files.</summary>
 public sealed record AtlasMap(string Id, string Name, IReadOnlyList<string> Areas, string Image, string Heights,
-    float MinX, float MaxZ, int Width, int Height, float MetresPerPixel, float MinY, float MaxY);
+    float MinX, float MaxZ, int Width, int Height, float MetresPerPixel, float MinY, float MaxY)
+{
+    /// <summary>Height bands with stacked ground (lowest first); one picture each with everything above cut away.</summary>
+    public IReadOnlyList<AtlasFloor> Floors { get; init; } = [];
+
+    /// <summary>
+    /// How far this map was moved for the atlas (maps in their own frame, laid out beside the world): atlas position =
+    /// game position + offset. The bonfires are stored moved; the overlay's minimap.txt keeps game positions.
+    /// </summary>
+    public float OffsetX { get; init; }
+    public float OffsetZ { get; init; }
+
+    /// <summary>The floor a player at height <paramref name="y"/> stands on, or null when the map has one level.</summary>
+    public AtlasFloor? FloorAt(float y) =>
+        Floors.Count < 2 ? null : Floors[TopDown.FloorOf(Floors.Select(f => (f.MinY, f.MaxY)).ToList(), y)];
+}
+
+/// <summary>One floor of a map: its height band and its picture (same size and place as the map's).</summary>
+public sealed record AtlasFloor(int Index, float MinY, float MaxY, string Image);
 
 /// <summary>A bonfire's place: the id the save uses for "last rested at" (DSR: object entity + 1000).</summary>
 public sealed record AtlasBonfire(int Id, string Map, float X, float Y, float Z);
@@ -21,7 +39,7 @@ public sealed record AtlasBonfire(int Id, string Map, float X, float Y, float Z)
 public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyList<AtlasMap> Maps, IReadOnlyList<AtlasBonfire> Bonfires)
 {
     /// <summary>Raised when the drawing changes, so old caches are rebuilt.</summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public const string FileName = "atlas.json";
 
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -69,7 +87,19 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
                 bw.Write(h == TopDown.Empty ? short.MinValue : (short)Math.Clamp(MathF.Round(h * 10), short.MinValue + 1, short.MaxValue));
     }
 
-    public sealed record MapEntry(string Id, string Name, IReadOnlyList<string> Areas, float? ClipMaxX);
+    /// <summary>
+    /// The in-game overlay's description of one map (plain text for the DLL): "map id minX maxZ metresPerPixel width
+    /// height", then "floor index minY maxY png" per floor. Pixel = ((x - minX) / mpp, (maxZ - z) / mpp).
+    /// </summary>
+    static void WriteMinimapText(string path, AtlasMap m)
+    {
+        static string F(float v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        var lines = new List<string> { $"map {m.Id} {F(m.MinX - m.OffsetX)} {F(m.MaxZ - m.OffsetZ)} {F(m.MetresPerPixel)} {m.Width} {m.Height}" };
+        lines.AddRange(m.Floors.Select(f => $"floor {f.Index} {F(f.MinY)} {F(f.MaxY)} {f.Image}"));
+        File.WriteAllLines(path, lines);
+    }
+
+    public sealed record MapEntry(string Id, string Name, IReadOnlyList<string> Areas, float? ClipMaxX, bool Apart = false);
 
     /// <summary>data/map/&lt;game&gt;-maps.tsv.</summary>
     public static IReadOnlyList<MapEntry> Entries(string tsvPath)
@@ -83,7 +113,8 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
             if (header == null) { header = f; continue; }
             string Get(string n) => Array.IndexOf(header, n) is int i and >= 0 && i < f.Length ? f[i] : "";
             list.Add(new MapEntry(Get("map"), Get("name"), Get("areas").Split(';', StringSplitOptions.RemoveEmptyEntries),
-                float.TryParse(Get("clip_max_x"), System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : null));
+                float.TryParse(Get("clip_max_x"), System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : null,
+                Get("apart").Equals("yes", StringComparison.OrdinalIgnoreCase)));
         }
         return list;
     }
@@ -112,9 +143,42 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
             id => MSB3.Read(Path.Combine(mapDir, "mapstudio", id + ".msb.dcx")).Parts.Objects
                 .Where(o => o.ModelName == "o000100" && o.EntityID > 0 && o.Position.Y > -900).Select(o => (o.EntityID, o.Position)));
 
+    /// <summary>
+    /// Drangleic from an unpacked DS2 SotFS (Bonfire Collection's data\ds2). Bonfires are the o00_0100 objects; their
+    /// MapObjectInstanceParam row (objCtrlType 7) names the bonfire id the save keeps as its last bonfire.
+    /// </summary>
+    public static MapAtlas BuildDs2(string dataDir, string mapsTsv, string outDir, Action<string>? progress = null,
+        float metresPerPixel = 0.5f, float worldMetresPerPixel = 1.5f) =>
+        Build(Game.Ds2, "Drangleic", mapsTsv, outDir, progress, metresPerPixel, worldMetresPerPixel,
+            id => File.Exists(Path.Combine(dataDir, "map", id, id + ".msb")),
+            id => MapPieces.ReadDs2(dataDir, id),
+            id => Ds2Bonfires(dataDir, id), bonfireIdOffset: 0);
+
+    /// <summary>DS2 bonfire objects and their bonfire ids (row u32 objCtrlId at +0, u8 objCtrlType at +28 = 7).</summary>
+    static IEnumerable<(int Id, Vector3 Position)> Ds2Bonfires(string dataDir, string mapId)
+    {
+        var rows = new Dictionary<int, int>();
+        string param = Path.Combine(dataDir, "param", $"mapobjectinstanceparam_{mapId}.param");
+        if (File.Exists(param))
+        {
+            var d = File.ReadAllBytes(param);
+            int n = BitConverter.ToUInt16(d, 0xA);
+            for (int i = 0; i < n && 0x40 + 24 * i + 16 <= d.Length; i++)
+            {
+                int rowId = BitConverter.ToInt32(d, 0x40 + 24 * i);
+                long off = BitConverter.ToInt64(d, 0x40 + 24 * i + 8);
+                if (off + 29 <= d.Length && d[off + 28] == 7) rows[rowId] = BitConverter.ToInt32(d, (int)off);
+            }
+        }
+        int bb = int.Parse(mapId.Substring(4, 2));
+        foreach (var o in MSB2.Read(Path.Combine(dataDir, "map", mapId, mapId + ".msb")).Parts.Objects)
+            if (o.ModelName == "o00_0100" && o.MapObjectInstanceParamID > 0)
+                yield return (rows.TryGetValue(o.MapObjectInstanceParamID, out var bonfire) ? bonfire : bb * 1000 + o.MapObjectInstanceParamID % 1000, o.Position);
+    }
+
     static MapAtlas Build(Game game, string worldName, string mapsTsv, string outDir, Action<string>? progress,
         float metresPerPixel, float worldMetresPerPixel, Func<string, bool> exists, Func<string, MapSource> read,
-        Func<string, IEnumerable<(int Entity, Vector3 Position)>> bonfireObjects)
+        Func<string, IEnumerable<(int Entity, Vector3 Position)>> bonfireObjects, int bonfireIdOffset = 1000)
     {
         Directory.CreateDirectory(outDir);
         var maps = new List<AtlasMap>();
@@ -128,6 +192,23 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
         }
         if (sources.Count == 0) throw new InvalidDataException("none of the maps were found in this folder");
 
+        // Maps in their own frame (memories, DLC) would land on top of the world: lay them out in a row east of it.
+        var offsets = new Dictionary<string, (float X, float Z)>();
+        if (sources.Any(s => !s.Entry.Apart) && sources.Any(s => s.Entry.Apart))
+        {
+            var main = sources.Where(s => !s.Entry.Apart).Select(s => s.Source).ToList();
+            float x = main.Max(s => s.MaxX) + 120, top = main.Max(s => s.MaxZ);
+            for (int i = 0; i < sources.Count; i++)
+            {
+                var (e, src) = sources[i];
+                if (!e.Apart) continue;
+                var off = (X: x - src.MinX, Z: top - src.MaxZ);
+                offsets[e.Id] = off;
+                sources[i] = (e, src.Shift(off.X, off.Z));
+                x += src.MaxX - src.MinX + 80;
+            }
+        }
+
         // The world picture is filled map by map, so only one map's triangles are ever in memory.
         const float pad = 8;
         var world = new TopDown(sources.Min(s => s.Source.MinX) - pad, sources.Min(s => s.Source.MinZ) - pad,
@@ -138,20 +219,39 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
             var (lo, hi) = td.HeightRange();
             if (lo == hi) { progress?.Invoke($"{e.Name}: nothing to draw"); continue; }
             string image = e.Id + ".png", heights = e.Id + ".heights";
-            TopDown.WritePng(Path.Combine(outDir, image), td.Render(), td.Width, td.Height);
             WriteHeights(Path.Combine(outDir, heights), td);
-            maps.Add(new AtlasMap(e.Id, e.Name, e.Areas, image, heights, td.MinX, td.MaxZ, td.Width, td.Height, metresPerPixel, lo, hi));
+            // Floors: each band drawn with what lies above it cut away (in-game minimap and the Map page's levels).
+            var floors = new List<AtlasFloor>();
+            var bands = td.Floors();
+            for (int f = 0; f < bands.Count; f++)
+            {
+                string floorImage = $"{e.Id}.floor{f}.png";
+                var (fmin, fmax) = bands[f];
+                TopDown.WritePng(Path.Combine(outDir, floorImage), td.Render(ceiling: fmax + 2, lowest: fmin - 15, highest: fmax + 4), td.Width, td.Height);
+                floors.Add(new AtlasFloor(f, fmin, fmax, floorImage));
+            }
+            var (ox, oz) = offsets.GetValueOrDefault(e.Id);
+            var entry = new AtlasMap(e.Id, e.Name, e.Areas, image, heights, td.MinX, td.MaxZ, td.Width, td.Height, metresPerPixel, lo, hi)
+                { Floors = floors, OffsetX = ox, OffsetZ = oz };
+            maps.Add(entry);
+            WriteMinimapText(Path.Combine(outDir, e.Id + ".minimap.txt"), entry);
             world.Merge(td);
 
-            // Bonfires (not the disabled Dummy copies); the save's "last bonfire" is their entity id + 1000.
+            // Bonfires (not the disabled Dummy copies); DSR/DS3 saves keep their entity id + 1000, DS2 its bonfire id.
             foreach (var (entity, pos) in bonfireObjects(e.Id))
                 if (e.ClipMaxX is not float cx || pos.X <= cx)
-                    bonfires.Add(new AtlasBonfire(entity + 1000, e.Id, pos.X, pos.Y, pos.Z));
+                    bonfires.Add(new AtlasBonfire(entity + bonfireIdOffset, e.Id, pos.X + ox, pos.Y, pos.Z + oz));
             progress?.Invoke($"{e.Name}: {td.Width}x{td.Height}");
         }
         world = world.Trim(pad);
-        TopDown.WritePng(Path.Combine(outDir, "world.png"), world.Render(), world.Width, world.Height);
         var (wlo, whi) = world.HeightRange();
+        TopDown.WritePng(Path.Combine(outDir, "world.png"), world.Render(), world.Width, world.Height);
+        // Each map's own picture again on the world's height colours, so neighbouring maps match where they meet.
+        foreach (var m in maps)
+        {
+            var td = ReadHeights(outDir, m);
+            TopDown.WritePng(Path.Combine(outDir, m.Image), td.Render(lowest: wlo, highest: whi), td.Width, td.Height);
+        }
         var worldEntry = new AtlasMap("world", worldName, [], "world.png", "", world.MinX, world.MaxZ, world.Width, world.Height, worldMetresPerPixel, wlo, whi);
         var atlas = new MapAtlas(CurrentVersion, game, worldEntry, maps, bonfires);
         File.WriteAllText(Path.Combine(outDir, FileName), JsonSerializer.Serialize(atlas, Json));

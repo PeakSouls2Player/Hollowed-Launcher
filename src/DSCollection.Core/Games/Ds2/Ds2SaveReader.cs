@@ -107,10 +107,14 @@ public sealed class Ds2SaveReader : ISaveReader
 
         IReadOnlyList<string> bosses = [];
         IReadOnlyList<int> bonfires = [];
+        int? lastBonfire = null;
         if (world != null && world.Length > L.BonfireLevels)
         {
             bonfires = Ds2EventFlags.Bonfires(world).Where(b => b.Level > 0).Select(b => (int)b.Id).ToList();
             bosses = Ds2BossFlags.Read(world).Where(s => s.Defeated).Select(s => s.BossId).ToList();
+            // Only trusted when the id is one of the save's own bonfires (ids are BB*1000 + 650 + 5k).
+            if (world.Length >= L.LastBonfire + 4 && (world[L.LastBonfire + 3] << 8 | world[L.LastBonfire + 2]) is int last and > 0 && bonfires.Contains(last))
+                lastBonfire = last;
             warn.Add("BossesDefeated: all 41 DS2 bosses read from once-killed flags and kill counts (rule observed on one third-party save and Michael's saves; NG+ behaviour unknown)");
         }
         else warn.Add("world entry missing or too small: bosses not read");
@@ -135,6 +139,7 @@ public sealed class Ds2SaveReader : ISaveReader
             Equipped = equipped,
             BossesDefeated = bosses,
             BonfiresLit = bonfires,
+            LastBonfire = lastBonfire,
             Warnings = warn,
         };
     }

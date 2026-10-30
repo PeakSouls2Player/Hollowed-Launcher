@@ -49,6 +49,14 @@ public sealed class MapSource(string mapId, float minX, float minZ, float maxX, 
     public MapSource Clip(float maxX) =>
         new(MapId, MinX, MinZ, Math.Min(MaxX, maxX), MaxZ, sink => Stream((a, b, c) => { if ((a.X + b.X + c.X) / 3 <= maxX) sink(a, b, c); }));
 
+    /// <summary>The same triangles moved by (dx, dz): lays out maps that sit in their own frame (see MapAtlas apart maps).</summary>
+    public MapSource Shift(float dx, float dz) =>
+        new(MapId, MinX + dx, MinZ + dz, MaxX + dx, MaxZ + dz, sink => Stream((a, b, c) =>
+        {
+            var d = new Vector3(dx, 0, dz);
+            sink(a + d, b + d, c + d);
+        }));
+
     /// <summary>All triangles in memory (tests and small maps).</summary>
     public MapGeometry Collect()
     {
@@ -99,6 +107,49 @@ public static class MapPieces
             },
             msb.Parts.GetEntries().Where(p => p is not MSB3.Part.MapPiece).Select(p => p.Position).Concat(msb.Regions.GetEntries().Select(r => r.Position)),
             floors: null, minUp: 0.3f);
+    }
+
+    /// <summary>
+    /// DS2 SotFS, unpacked (UXM; Bonfire Collection's data\ds2): map\mAA_BB_00_00\mAA_BB_00_00.msb places the models in
+    /// model\map\mAA_BB_00_00.mapbhd/.mapbdt ({model}.flv.dcx), and the map's .ngp navmesh is the walkable ground.
+    /// </summary>
+    public static MapSource ReadDs2(string dataDir, string mapId)
+    {
+        var msb = MSB2.Read(Path.Combine(dataDir, "map", mapId, mapId + ".msb"));
+        string bhd = Path.Combine(dataDir, "model", "map", mapId + ".mapbhd"), bdt = Path.Combine(dataDir, "model", "map", mapId + ".mapbdt");
+        var files = File.Exists(bhd) && File.Exists(bdt)
+            ? BXF4.Read(bhd, bdt).Files.GroupBy(f => Path.GetFileName(f.Name.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)
+            : [];
+        var walk = ReadDs2Navmesh(dataDir, mapId, msb);
+        return Place(mapId,
+            msb.Parts.MapPieces.Select(p => (p.ModelName, p.Position, p.Rotation, p.Scale)),
+            model => files.TryGetValue(model + ".flv.dcx", out var f) ? FLVER2.Read(f.Bytes) : null,
+            msb.Parts.GetEntries().Where(p => p is not MSB2.Part.MapPiece).Select(p => p.Position).Concat(msb.Regions.GetEntries().Select(r => r.Position)),
+            walk.TriangleCount > 0 ? new Floors(walk) : null);
+    }
+
+    /// <summary>
+    /// DS2's navmesh (map\mAA_BB_00_00\mAA_BB_00_00.ngp). Its vertices are relative to the MSB's navmesh parts, which
+    /// all sit at one place per map (e.g. m10_10 at 208, 10, -133), so they are moved by the first part's transform.
+    /// </summary>
+    public static MapGeometry ReadDs2Navmesh(string dataDir, string mapId, MSB2? msb = null)
+    {
+        string path = Path.Combine(dataDir, "map", mapId, mapId + ".ngp");
+        if (!File.Exists(path)) return new MapGeometry(mapId, []);
+        msb ??= MSB2.Read(Path.Combine(dataDir, "map", mapId, mapId + ".msb"));
+        var part = msb.Parts.GetEntries().OfType<MSB2.Part.Navmesh>().FirstOrDefault();
+        var m = part == null ? Matrix4x4.Identity : Transform(part.Position, part.Rotation, part.Scale);
+        var ngp = NGP.Read(path);
+        var tris = new List<float>();
+        foreach (var mesh in ngp.Meshes)
+            foreach (var f in mesh.Faces)
+                foreach (var vi in new[] { f.V1, f.V2, f.V3 })
+                {
+                    var v = Vector3.Transform(mesh.Vertices[vi], m);
+                    tris.AddRange([v.X, v.Y, v.Z]);
+                }
+        return new MapGeometry(mapId, tris.ToArray());
     }
 
     /// <summary>

@@ -163,6 +163,22 @@ public sealed class LauncherSettings
         .Select(d => Path.Combine(Path.GetDirectoryName(d.TrimEnd('\\', '/')) ?? d, "menu"))
         .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+    /// <summary>
+    /// Where the Map page reads a world's level files: DSR's own map folder; an unpacked DS3 map folder (mapstudio\
+    /// + mapbnds: the DS3 data folders above, then the install); an unpacked DS2 (map\ + model\map: the install's
+    /// Game folder when UXM unpacked it, then the parent of the DS2 model folders above). Null when none is found.
+    /// </summary>
+    public string? ResolveMapData(Game game) => game switch
+    {
+        Game.Dsr => Path.Combine(ExeDirOf(game), "map") is var d && Directory.Exists(Path.Combine(d, "MapStudio")) ? d : null,
+        Game.Ds3 => (Ds3DataDirs is { Count: > 0 } c ? (IEnumerable<string>)c : DefaultDs3DataDirs).Append(ExeDirOf(game))
+            .Select(d => Path.Combine(d, "map")).FirstOrDefault(d => Directory.Exists(Path.Combine(d, "mapstudio"))),
+        Game.Ds2 => new[] { ExeDirOf(game) }.Concat((Ds2ModelDirs is { Count: > 0 } m ? (IEnumerable<string>)m : DefaultDs2ModelDirs)
+                .Select(d => Path.GetDirectoryName(d.TrimEnd('\\', '/'))).OfType<string>())
+            .FirstOrDefault(d => File.Exists(Path.Combine(d, "map", "m10_04_00_00", "m10_04_00_00.msb")) && Directory.Exists(Path.Combine(d, "model", "map"))),
+        _ => null,
+    };
+
     public string ResolveGearPortOut() => GearPortOut is { Length: > 0 } g ? g : DefaultGearPortOut;
 
     public string? ResolveDs3Regulation()

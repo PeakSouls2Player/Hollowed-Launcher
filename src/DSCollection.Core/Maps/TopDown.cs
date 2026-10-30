@@ -104,6 +104,72 @@ public sealed class TopDown
         return lo > hi ? (0, 0) : (lo, hi);
     }
 
+    /// <summary>
+    /// The map's floors: height bands separated where stacked ground (a place with something above or below it) has a
+    /// gap of at least <paramref name="gap"/> metres. A map with no stacked ground is one floor. Floors come lowest
+    /// first, at most <paramref name="maxFloors"/> (the closest bands are merged).
+    /// </summary>
+    public IReadOnlyList<(float Min, float Max)> Floors(float gap = 4, int maxFloors = 6)
+    {
+        var (lo, hi) = HeightRange();
+        if (hi <= lo) return [(lo, hi)];
+        int bins = (int)MathF.Ceiling(hi - lo) + 1;
+        var stacked = new int[bins];
+        int covered = 0, stackedPixels = 0;
+        for (int i = 0; i < Width * Height; i++)
+        {
+            if (Heights[0][i] == Empty) continue;
+            covered++;
+            if (Heights[1][i] == Empty) continue;
+            stackedPixels++;
+            for (int k = 0; k < Layers && Heights[k][i] != Empty; k++) stacked[(int)(Heights[k][i] - lo)]++;
+        }
+        // Too little stacking to matter (a stray bridge): one floor.
+        if (stackedPixels < Math.Max(200, covered / 50)) return [(lo, hi)];
+        int floorCount = Math.Max(20, stacked.Max() / 200);
+        var bands = new List<(float Min, float Max)>();
+        int start = -1, lastFull = -1;
+        for (int b = 0; b < bins; b++)
+        {
+            if (stacked[b] < floorCount) continue;
+            if (start < 0) start = b;
+            else if (b - lastFull > gap) { bands.Add((lo + start, lo + lastFull + 1)); start = b; }
+            lastFull = b;
+        }
+        if (start >= 0) bands.Add((lo + start, lo + lastFull + 1));
+        if (bands.Count == 0) return [(lo, hi)];
+        while (bands.Count > maxFloors)
+        {
+            int best = 0;
+            for (int i = 1; i + 1 < bands.Count; i++)
+                if (bands[i + 1].Min - bands[i].Max < bands[best + 1].Min - bands[best].Max) best = i;
+            bands[best] = (bands[best].Min, bands[best + 1].Max);
+            bands.RemoveAt(best + 1);
+        }
+        // Stretch the bands over the whole height range, splitting each gap in the middle.
+        var result = new List<(float, float)>();
+        for (int i = 0; i < bands.Count; i++)
+        {
+            float min = i == 0 ? lo : (bands[i - 1].Max + bands[i].Min) / 2;
+            float max = i == bands.Count - 1 ? hi : (bands[i].Max + bands[i + 1].Min) / 2;
+            result.Add((min, max));
+        }
+        return result;
+    }
+
+    /// <summary>The floor a player standing at height <paramref name="y"/> is on (the nearest band).</summary>
+    public static int FloorOf(IReadOnlyList<(float Min, float Max)> floors, float y)
+    {
+        int best = 0;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < floors.Count; i++)
+        {
+            float d = y < floors[i].Min ? floors[i].Min - y : y > floors[i].Max ? y - floors[i].Max : 0;
+            if (d < bestDist) { bestDist = d; best = i; }
+        }
+        return best;
+    }
+
     /// <summary>Copies another picture's surfaces into this one (a world picture built map by map).</summary>
     public void Merge(TopDown src)
     {
