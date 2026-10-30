@@ -13,6 +13,7 @@ using DSCollection.Launcher.UI.Codex;
 using DSCollection.Launcher.UI.Render;
 using DSCollection.Launcher.UI.Saves;
 using DSCollection.Launcher.UI.Shell;
+using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
@@ -227,6 +228,8 @@ public partial class LauncherRoot : Control
 
         // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
         SetUpOverlay();
+        // Controller first: sections on the bumpers, tabs on the triggers, prompts and the focus frame (LauncherRoot.Pad.cs).
+        SetUpPad();
 
         ApplyUi();
         int startPage = Math.Max(0, Array.FindIndex(Pages, p => p.Equals(System.Environment.GetEnvironmentVariable("DSC_PAGE"), StringComparison.OrdinalIgnoreCase)));
@@ -295,6 +298,7 @@ public partial class LauncherRoot : Control
         _page = index;
         var page = _pages[index];
         _nav.Select(index);
+        _pad?.PageShown();
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
@@ -473,15 +477,18 @@ public partial class LauncherRoot : Control
         }
         Add("nav_prev", Key.Q, JoyButton.LeftShoulder);
         Add("nav_next", Key.E, JoyButton.RightShoulder);
+        PadInput.RegisterActions();
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (_titleShowing || _curtain.Visible || _chooser.Visible) return;
-        // Typing in a text box must not flip pages.
-        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
-        if (e.IsActionPressed("nav_prev")) { GoTo(_page - 1); AcceptEvent(); }
-        else if (e.IsActionPressed("nav_next")) { GoTo(_page + 1); AcceptEvent(); }
+        // Typing in a text box must not flip pages (the pad's bumpers still do).
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && PadInput.Device != InputDevice.Pad) return;
+        // Bumpers step the top bar's sections; the triggers step a section's tabs (PadInput.TabStep).
+        if (e.IsActionPressed("nav_prev")) { GoTo(_nav.StepGroup(-1)); AcceptEvent(); }
+        else if (e.IsActionPressed("nav_next")) { GoTo(_nav.StepGroup(1)); AcceptEvent(); }
+        else if (PadBack(e) || PadAction(e)) AcceptEvent();
     }
 
     public override void _Notification(int what)

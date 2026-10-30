@@ -252,7 +252,8 @@ public partial class BonfiresPage : Control
     {
         var colour = new Color(TierStyle.Colour(row.EffectiveTier));
         var edgeColour = row.EffectiveTier == 1 ? new Color(colour, 0.6f) : colour; // tier I's near-white would outshine the gold
-        var card = new PanelContainer { ThemeTypeVariation = row.LitCount > 0 ? "Card" : "CardDim", CustomMinimumSize = new Vector2(420, 96), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        // Focusable so a pad can walk the grid (the list scrolls with it).
+        var card = new PanelContainer { ThemeTypeVariation = row.LitCount > 0 ? "Card" : "CardDim", CustomMinimumSize = new Vector2(420, 96), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.All };
         var edge = Ui.HBox(10);
         card.AddChild(edge);
         edge.AddChild(new ColorRect { Color = edgeColour, CustomMinimumSize = new Vector2(2, 0), SizeFlagsVertical = SizeFlags.ExpandFill });

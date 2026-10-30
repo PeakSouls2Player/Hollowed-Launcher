@@ -130,7 +130,7 @@ public partial class HomePage : Control
         _travel.Pressed += () => TravelRequested?.Invoke(_world);
         var travelRow = Ui.HBox(16);
         travelRow.AddChild(_travel);
-        var hint = Ui.Label("ENTER", "Caption");
+        var hint = new Pad.PadGlyph(Pad.PadButton.A);
         travelRow.AddChild(hint);
         col.AddChild(Ui.Margin(travelRow, 30, 10, 0, 0));
 

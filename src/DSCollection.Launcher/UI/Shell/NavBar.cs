@@ -5,7 +5,7 @@ namespace DSCollection.Launcher.UI.Shell;
 /// <summary>
 /// The top bar: the Collection's mark on the left, the page groups in the middle with a gold thread that glides under
 /// the current one, and the character on the right. A group with several pages (World: Bonfires, Map, Bosses) opens a
-/// second row of tabs under the bar. Q / E or the shoulder buttons step through the pages one by one.
+/// second row of tabs under the bar. LB / RB (Q / E) step the groups, LT / RT (Z / C) the tabs of the second row.
 /// </summary>
 public partial class NavBar : Control
 {
@@ -80,9 +80,7 @@ public partial class NavBar : Control
         bar.AddChild(mark);
 
         bar.AddChild(Ui.Spacer());
-        var hintL = Ui.Label("Q", "Caption");
-        hintL.CustomMinimumSize = new Vector2(28, 0);
-        bar.AddChild(hintL);
+        bar.AddChild(Ui.Margin(new Pad.PadGlyph(Pad.PadButton.LB), 0, 0, 22, 0));
 
         var row = Ui.HBox(36);
         row.Alignment = BoxContainer.AlignmentMode.Center;
@@ -97,10 +95,7 @@ public partial class NavBar : Control
             row.AddChild(b);
         }
         bar.AddChild(row);
-        var hintR = Ui.Label("E", "Caption");
-        hintR.CustomMinimumSize = new Vector2(28, 0);
-        hintR.HorizontalAlignment = HorizontalAlignment.Right;
-        bar.AddChild(hintR);
+        bar.AddChild(Ui.Margin(new Pad.PadGlyph(Pad.PadButton.RB), 22, 0, 0, 0));
         bar.AddChild(Ui.Spacer());
 
         var who = Ui.VBox(-2);
@@ -151,6 +146,25 @@ public partial class NavBar : Control
         CallDeferred(MethodName.PlaceThread, true);
     }
 
+    /// <summary>The page LB / RB go to: the next group, on the page last shown in it.</summary>
+    public int StepGroup(int dir)
+    {
+        if (_current < 0) return 0;
+        int g = _groups.IndexOf(GroupOf(_pages[_current]));
+        string next = _groups[((g + dir) % _groups.Count + _groups.Count) % _groups.Count];
+        return _lastInGroup.TryGetValue(next, out int last) ? last : PagesIn(next)[0];
+    }
+
+    /// <summary>The page LT / RT go to inside the current group, or -1 when the group has one page.</summary>
+    public int StepInGroup(int dir)
+    {
+        if (_current < 0) return -1;
+        var pages = PagesIn(GroupOf(_pages[_current]));
+        if (pages.Length < 2) return -1;
+        int i = Array.IndexOf(pages, _current);
+        return pages[((i + dir) % pages.Length + pages.Length) % pages.Length];
+    }
+
     void ShowSubRow(string group)
     {
         var pages = PagesIn(group);
@@ -160,6 +174,7 @@ public partial class NavBar : Control
             _shownGroup = group;
             _subRow.QueueFreeChildren();
             _subButtons.Clear();
+            if (open) _subRow.AddChild(new Pad.PadGlyph(Pad.PadButton.LT));
             if (open)
                 foreach (int i in pages)
                 {
@@ -171,6 +186,7 @@ public partial class NavBar : Control
                     _subButtons.Add(b);
                     _subRow.AddChild(b);
                 }
+            if (open) _subRow.AddChild(new Pad.PadGlyph(Pad.PadButton.RT));
             var t = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             t.TweenProperty(this, "custom_minimum_size:y", open ? BarHeight + SubHeight : BarHeight, 0.3f);
             t.TweenProperty(_sub, "modulate:a", open ? 1f : 0f, 0.3f);

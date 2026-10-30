@@ -293,14 +293,13 @@ public partial class CharacterView : SubViewportContainer
         // Ease the camera instead of snapping, so turning and zooming feel weighted.
         float k = 1f - Mathf.Exp(-10f * (float)delta);
         if (_idleSpin && !_dragging) _targetYaw += 0.35f * (float)delta;
-        // Controller: right stick turns and tilts the view, triggers zoom (only while this view is on screen).
+        // Controller: right stick turns (left/right) and zooms (up/down) the view while it is on screen; the triggers
+        // belong to the launcher's tabs.
         if (IsVisibleInTree() && Input.GetConnectedJoypads().Count > 0)
         {
             float rx = Input.GetJoyAxis(0, JoyAxis.RightX), ry = Input.GetJoyAxis(0, JoyAxis.RightY);
-            float zoom = Input.GetJoyAxis(0, JoyAxis.TriggerRight) - Input.GetJoyAxis(0, JoyAxis.TriggerLeft);
             if (Mathf.Abs(rx) > 0.15f) _targetYaw += rx * 2.6f * (float)delta;
-            if (Mathf.Abs(ry) > 0.15f) _height = Mathf.Clamp(_height + ry * 0.9f * (float)delta, 0.3f, 1.8f);
-            if (Mathf.Abs(zoom) > 0.1f) _targetDistance = Mathf.Clamp(_targetDistance * (1f - zoom * 0.9f * (float)delta), MinDistance, MaxDistance);
+            if (Mathf.Abs(ry) > 0.15f) _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * (float)delta), MinDistance, MaxDistance);
         }
         _yaw = Mathf.Lerp(_yaw, _targetYaw, k);
         _distance = Mathf.Lerp(_distance, _targetDistance, k);

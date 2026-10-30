@@ -3,6 +3,7 @@ using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Overlay;
 using DSCollection.Launcher.UI.Shell;
+using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
@@ -65,7 +66,8 @@ public partial class LauncherRoot
         _backToGame.GrowHorizontal = GrowDirection.Begin;
         _backToGame.GrowVertical = GrowDirection.Begin;
         _backToGame.OffsetLeft = _backToGame.OffsetRight = -28;
-        _backToGame.OffsetTop = _backToGame.OffsetBottom = -24;
+        // Above the button prompts strip (LauncherRoot.Pad.cs).
+        _backToGame.OffsetTop = _backToGame.OffsetBottom = -24 - PromptBar.Height;
         _backToGame.Pressed += BackToGame;
         AddChild(_backToGame);
         MoveChild(_backToGame, _curtain.GetIndex());
