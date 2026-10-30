@@ -245,7 +245,7 @@ public static partial class Wikitext
             foreach (var (key, value) in named)
             {
                 // "'''Varg'''<br>" on its own line: one line break, not a blank line.
-                string v = BlankLines().Replace(InlineNested(value, ctx), "\n").Trim();
+                string v = BlankLines().Replace(InlineNested(InfoboxValue(value), ctx), "\n").Trim();
                 if (IsImageKey(key))
                 {
                     if (!CaptionKey().IsMatch(key)) ctx.MainImages.AddRange(FileNames().Matches(value).Select(m => m.Value));
@@ -313,6 +313,23 @@ public static partial class Wikitext
     {
         var words = key.Replace('_', ' ').Replace('-', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return string.Join(' ', words.Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
+    }
+
+    /// <summary>
+    /// Tidies an infobox field before it is rendered: "5,270&lt;small&gt;(Dragon Aerie)" gets its space; an edition mark
+    /// after an entry ("[[Heide's Tower of Flame]] {{SFS}}") becomes a note in brackets, not a stray "Scholar of the
+    /// First Sin"; a bracketed note on its own line joins the line above ("'''Ornstein'''&lt;br /&gt;(if killed
+    /// last)"), and a bold name over one short value reads "Ornstein: 1642/2981" instead of two lines.
+    /// </summary>
+    static string InfoboxValue(string value)
+    {
+        string v = SmallAfterWord().Replace(value, " <small>");
+        v = EditionMark().Replace(v, m => GameNames.TryGetValue(m.Groups[1].Value.Trim().ToLowerInvariant(), out var name) ? $" ({name})" : m.Value);
+        v = NoteOnItsOwnLine().Replace(v, " $1");
+        v = NamedValue().Replace(v, "$1: $2");
+        // "'''Ornstein''' (if killed last)<br />[[Leo Ring]]<br />[[Soul of Ornstein]]": the name's links on its line.
+        return NamedLinks().Replace(v, m => m.Groups[1].Value.TrimEnd() + ": "
+            + string.Join(", ", m.Groups[2].Captures.Select(c => c.Value.Trim())));
     }
 
     static string InlineNested(string text, Context ctx)
@@ -565,6 +582,25 @@ public static partial class Wikitext
 
     [GeneratedRegex(@"\n{2,}")]
     private static partial Regex BlankLines();
+
+    [GeneratedRegex(@"(?<=[^\s>])<small>", RegexOptions.IgnoreCase)]
+    private static partial Regex SmallAfterWord();
+
+    /// <summary>A game-name template after text on the same line: "[[Heide's Tower of Flame]] {{SFS}}".</summary>
+    [GeneratedRegex(@"(?<=\S)[ \t]*\{\{\s*([A-Za-z0-9]+)\s*(\|[^{}]*)?\}\}")]
+    private static partial Regex EditionMark();
+
+    /// <summary>"[[Dragon King Greataxe]]&lt;small&gt;&lt;br /&gt;(if tail is severed)&lt;/small&gt;": the note, with or without its small tags.</summary>
+    [GeneratedRegex(@"\s*(?:<small>\s*)?<br\s*/?>\s*(?:<small>\s*)?(\([^()<>\n]{1,40}\))(?:\s*</small>)?(?=\s*(<br|$))", RegexOptions.IgnoreCase)]
+    private static partial Regex NoteOnItsOwnLine();
+
+    /// <summary>"'''Smough'''&lt;br&gt;2645/4094": a bold name, then one short plain value (no link, no markup) on its own line.</summary>
+    [GeneratedRegex(@"('''[^'<>\n]{1,30}''')\s*<br\s*/?>\s*([^\s<>\[\]{}'][^<>\[\]{}\n]{0,30}?)(?=\s*(<br|$))", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedValue();
+
+    /// <summary>A bold name (with an optional bracketed note) over lines that are each one link.</summary>
+    [GeneratedRegex(@"('''[^'<>\n]{1,30}'''[^<>\[\]\n]{0,40})(?:\s*<br\s*/?>\s*(\[\[[^\[\]\n]+\]\]))+?(?=\s*<br\s*/?>\s*'''|\s*$)", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedLinks();
 
     [GeneratedRegex(@"\[/?[a-z_]+(=[^\]]*)?( [^\]]*)?\]")]
     private static partial Regex BbTag();

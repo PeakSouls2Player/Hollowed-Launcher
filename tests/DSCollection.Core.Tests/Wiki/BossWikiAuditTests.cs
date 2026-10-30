@@ -18,6 +18,10 @@ public sealed class BossWikiAuditTests
         (@" [,.;:!?]", "space before punctuation"), (@"\b(The|the|a|an|A|An)\s{2,}", "missing word"), (@"\S {2,}\S", "double space"),
         (@"^\s*$", "empty"), (@"\n\s*\n", "blank line"),
         (@"\b(\w[\w' ]{3,}?)\s*\([^)]*\)\s*\1\b", "duplicated link text"),
+        // "5,270(Dragon Aerie and boss)": the <small> note lost its space.
+        (@"[0-9A-Za-z]\((?!s\))", "no space before bracket"),
+        // "Ornstein ⏎ (if killed last)": a note on a line of its own.
+        (@"(^|\n)\([^)\n]*\)(\n|$)", "note on its own line"),
     ];
 
     static string? FindUp(string relative)
@@ -95,6 +99,12 @@ public sealed class BossWikiAuditTests
                 string plain = Wikitext.PlainText(value);
                 report.Append($"   {label} = {plain.Replace("\n", " ⏎ ")}\n");
                 if (plain.Length == 0) issues.Add($"{label} empty");
+                // "Heide's Tower of Flame Scholar of the First Sin": an edition mark left as bare words after an entry.
+                if (Regex.Match(plain, @"[\w\]] (Scholar of the First Sin|Crown of the (Sunken|Old Iron|Ivory) King|Ashes of Ariandel|The Ringed City|Artorias of the Abyss)(\n|$)") is { Success: true } mark)
+                    issues.Add($"{label}: bare edition mark: \"{Snip(plain, mark.Index)}\"");
+                // A bold name over a single value ("Smough ⏎ 2645/4094") reads as one line: "Smough: 2645/4094".
+                if (Regex.Match(value, @"\[b\][^\[\n]+\[/b\]\n[^\n\[]{1,30}(\n|$)") is { Success: true } named)
+                    issues.Add($"{label}: name and value on two lines: \"{Snip(value, named.Index)}\"");
                 issues.AddRange(Problems(label + " " + plain).Select(p => $"{label}: {p}"));
             }
             foreach (var issue in issues) { report.Append($"   !! {issue}\n"); bad.Add($"{game} {id}: {issue}"); }

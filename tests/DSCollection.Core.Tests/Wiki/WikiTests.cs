@@ -115,6 +115,29 @@ public sealed class WikitextTests
     }
 
     [Fact]
+    public void Render_BossInfoboxNotesEditionMarksAndNamedValuesReadOnOneLine()
+    {
+        // The Guardian Dragon's and Ornstein and Smough's infoboxes, as the wikis have them.
+        var doc = Wikitext.Render("""
+            {{DaSIIEnemy
+            |image      = SotFS GDragon.jpg
+            |location   = [[Aldia's Keep]]<br />[[Heide's Tower of Flame]] {{SFS}}
+            |hp         = 5,270<small>([[Dragon Aerie]] and boss)</small><br>1,730<small>([[Heide's Tower of Flame]])
+            |drops      = '''Ornstein'''<br />(if killed last)<br />[[Leo Ring]]<br />[[Soul of Ornstein]]<br />'''Smough'''<br />(if killed last)<br />[[Soul of Smough]]
+            |hp-plus    = '''Ornstein'''<br />2873/5218<br />'''Smough'''<br>4630/7166
+            |souls      = [[Dragon King Greataxe]]<small><br />(if tail is severed)</small><br />[[Blighttown Key]]
+            }}
+            The '''Guardian Dragon''' is a boss.
+            """);
+        string Row(string label) => Wikitext.PlainText(doc.Infobox.Single(r => r.Label == label).Value);
+        Assert.Equal("Aldia's Keep\nHeide's Tower of Flame (Scholar of the First Sin)", Row("Location"));
+        Assert.Equal("5,270 (Dragon Aerie and boss)\n1,730 (Heide's Tower of Flame)", Row("Hp"));
+        Assert.Equal("Ornstein (if killed last): Leo Ring, Soul of Ornstein\nSmough (if killed last): Soul of Smough", Row("Drops"));
+        Assert.Equal("Ornstein: 2873/5218\nSmough: 4630/7166", Row("Hp Plus"));
+        Assert.Equal("Dragon King Greataxe (if tail is severed)\nBlighttown Key", Row("Souls"));
+    }
+
+    [Fact]
     public void Render_AllBulletsPage_SummaryIsTheFirstItem() =>
         Assert.Equal("The Lost Sinner is a boss.", Wikitext.Render("== Information ==\n* The Lost Sinner is a [[boss]].\n* She wields a sword.").Summary);
 
