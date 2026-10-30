@@ -55,6 +55,7 @@ public partial class JourneyPage : Control
         {
             var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.Pressed += () => { SetWorld(g); if (g is { } gg) WorldFocused?.Invoke(gg); };
+            if (g is { } emblem) GameEmblem.OnButton(b, emblem, 20, dimIdle: true);
             worlds.AddChild(b);
             return b;
         }
