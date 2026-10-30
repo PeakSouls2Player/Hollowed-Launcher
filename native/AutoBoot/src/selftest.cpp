@@ -1,0 +1,149 @@
+#include "selftest.h"
+
+#include <wincodec.h>
+#include <chrono>
+#include <condition_variable>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+
+#include "log.h"
+
+namespace autoboot {
+namespace selftest {
+
+static std::mutex g_runMutex;
+
+// In-game screenshots: the back buffer with the overlay drawn, as it is shown.
+static std::mutex g_shotMutex;
+static std::condition_variable g_shotCv;
+static bool g_shotWanted = false, g_shotDone = false;
+static int g_shotW = 0, g_shotH = 0;
+static std::vector<uint8_t> g_shotBgra;
+
+bool ShotWanted() {
+    std::lock_guard<std::mutex> lock(g_shotMutex);
+    return g_shotWanted;
+}
+
+void DeliverShot(std::vector<uint8_t>& bgra, int w, int h) {
+    std::lock_guard<std::mutex> lock(g_shotMutex);
+    g_shotBgra.swap(bgra);
+    g_shotW = w;
+    g_shotH = h;
+    g_shotWanted = false;
+    g_shotDone = true;
+    g_shotCv.notify_all();
+}
+
+bool SavePng(const std::wstring& path, int w, int h, const std::vector<uint8_t>& bgra) {
+    IWICImagingFactory* f = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f)))) return false;
+    bool ok = false;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* enc = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    if (SUCCEEDED(f->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+        SUCCEEDED(f->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+        SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
+        SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(w, h))) {
+        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
+        ok = SUCCEEDED(frame->SetPixelFormat(&fmt)) && IsEqualGUID(fmt, GUID_WICPixelFormat32bppBGRA) &&
+             SUCCEEDED(frame->WritePixels(h, w * 4, static_cast<UINT>(bgra.size()), const_cast<BYTE*>(bgra.data()))) &&
+             SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    }
+    if (frame) frame->Release();
+    if (enc) enc->Release();
+    if (stream) stream->Release();
+    f->Release();
+    return ok;
+}
+
+void Mouse(int dx, int dy, DWORD flags) {
+    INPUT in{};
+    in.type = INPUT_MOUSE;
+    in.mi.dx = dx;
+    in.mi.dy = dy;
+    in.mi.dwFlags = flags;
+    SendInput(1, &in, sizeof(in));
+}
+
+void Sweep(int dx, int dy, int ms) {
+    for (int t = 0; t < ms; t += 16) {
+        Mouse(dx, dy);
+        Sleep(16);
+    }
+}
+
+void Key(WORD vk, bool down) {
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = vk;
+    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+    SendInput(1, &in, sizeof(in));
+}
+
+void Tap(WORD vk, int holdMs) {
+    Key(vk, true);
+    Sleep(holdMs);
+    Key(vk, false);
+}
+
+bool Foreground(HWND hwnd, int waitMs) {
+    SetForegroundWindow(hwnd);
+    Sleep(waitMs);
+    return GetForegroundWindow() == hwnd;
+}
+
+std::wstring Dir() { return SiblingPath(L"selftest"); }
+
+Session::Session(const char* logPrefix, const wchar_t* reportFile)
+    : m_run(g_runMutex), m_prefix(logPrefix), m_reportFile(reportFile) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    CreateDirectoryW(Dir().c_str(), nullptr);
+}
+
+Shot Session::TakeShot(const char* name) {
+    Shot shot;
+    std::unique_lock<std::mutex> lock(g_shotMutex);
+    g_shotDone = false;
+    g_shotWanted = true;
+    if (!g_shotCv.wait_for(lock, std::chrono::seconds(3), [] { return g_shotDone; })) {
+        g_shotWanted = false;
+        Log("%s: no frame for %s", m_prefix.c_str(), name);
+        return shot;
+    }
+    shot.w = g_shotW;
+    shot.h = g_shotH;
+    shot.bgra.swap(g_shotBgra);
+    lock.unlock();
+    if (shot.w > 0) {
+        std::wstring path = Dir() + L"\\" + std::wstring(name, name + strlen(name)) + L".png";
+        Log("%s: %s.png %s", m_prefix.c_str(), name, SavePng(path, shot.w, shot.h, shot.bgra) ? "saved" : "could not be saved");
+    }
+    return shot;
+}
+
+void Session::Report(const char* fmt, ...) {
+    char line[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    Log("%s: %s", m_prefix.c_str(), line);
+    m_report += line;
+    m_report += "\r\n";
+}
+
+void Session::Finish() {
+    HANDLE f = CreateFileW((Dir() + L"\\" + m_reportFile).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        DWORD wrote = 0;
+        WriteFile(f, m_report.data(), static_cast<DWORD>(m_report.size()), &wrote, nullptr);
+        CloseHandle(f);
+    }
+}
+
+}  // namespace selftest
+}  // namespace autoboot

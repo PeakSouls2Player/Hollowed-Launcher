@@ -26,6 +26,7 @@
 #include "log.h"
 #include "overlay_model.h"
 #include "pipe.h"
+#include "selftest.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -598,19 +599,11 @@ static void HandleToggles() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// In-game screenshots for the self-test: the back buffer with the overlay drawn, as it is shown.
-
-static std::mutex g_shotMutex;
-static std::condition_variable g_shotCv;
-static bool g_shotWanted = false, g_shotDone = false;
-static int g_shotW = 0, g_shotH = 0;
-static std::vector<uint8_t> g_shotBgra;
+// In-game screenshots for the self-tests (selftest.cpp): the back buffer with the overlay drawn,
+// as it is shown.
 
 static void CaptureIfWanted(IDXGISwapChain* chain) {
-    {
-        std::lock_guard<std::mutex> lock(g_shotMutex);
-        if (!g_shotWanted) return;
-    }
+    if (!selftest::ShotWanted()) return;
     std::vector<uint8_t> pixels;
     int w = 0, h = 0;
     ID3D11Texture2D* back = nullptr;
@@ -654,13 +647,7 @@ static void CaptureIfWanted(IDXGISwapChain* chain) {
         }
         back->Release();
     }
-    std::lock_guard<std::mutex> lock(g_shotMutex);
-    g_shotBgra.swap(pixels);
-    g_shotW = w;
-    g_shotH = h;
-    g_shotWanted = false;
-    g_shotDone = true;
-    g_shotCv.notify_all();
+    selftest::DeliverShot(pixels, w, h);
 }
 
 static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, UINT flags) {
@@ -846,57 +833,7 @@ static void MakeBorderless(HWND hwnd) {
 // It checks what a player would: the mouse turns the camera with the panel closed and not
 // with it open, keys don't move the character under the panel, tabs and F3 work.
 
-static bool SavePng(const std::wstring& path, int w, int h, const std::vector<uint8_t>& bgra) {
-    IWICImagingFactory* f = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f)))) return false;
-    bool ok = false;
-    IWICStream* stream = nullptr;
-    IWICBitmapEncoder* enc = nullptr;
-    IWICBitmapFrameEncode* frame = nullptr;
-    if (SUCCEEDED(f->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
-        SUCCEEDED(f->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
-        SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
-        SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(w, h))) {
-        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
-        ok = SUCCEEDED(frame->SetPixelFormat(&fmt)) && IsEqualGUID(fmt, GUID_WICPixelFormat32bppBGRA) &&
-             SUCCEEDED(frame->WritePixels(h, w * 4, static_cast<UINT>(bgra.size()), const_cast<BYTE*>(bgra.data()))) &&
-             SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
-    }
-    if (frame) frame->Release();
-    if (enc) enc->Release();
-    if (stream) stream->Release();
-    f->Release();
-    return ok;
-}
-
-struct Shot {
-    int w = 0, h = 0;
-    std::vector<uint8_t> bgra;
-};
-
-static std::wstring g_selftestDir;
-static std::string g_selftestReport;
-
-static Shot TakeShot(const char* name) {
-    Shot shot;
-    std::unique_lock<std::mutex> lock(g_shotMutex);
-    g_shotDone = false;
-    g_shotWanted = true;
-    if (!g_shotCv.wait_for(lock, std::chrono::seconds(3), [] { return g_shotDone; })) {
-        g_shotWanted = false;
-        Log("overlay: selftest: no frame for %s", name);
-        return shot;
-    }
-    shot.w = g_shotW;
-    shot.h = g_shotH;
-    shot.bgra.swap(g_shotBgra);
-    lock.unlock();
-    if (shot.w > 0) {
-        std::wstring path = g_selftestDir + L"\\" + std::wstring(name, name + strlen(name)) + L".png";
-        Log("overlay: selftest: %s.png %s", name, SavePng(path, shot.w, shot.h, shot.bgra) ? "saved" : "could not be saved");
-    }
-    return shot;
-}
+using selftest::Shot;
 
 // Mean difference per channel in a strip at the left edge, which the panel never covers.
 static double StripDiff(const Shot& a, const Shot& b) {
@@ -911,47 +848,10 @@ static double StripDiff(const Shot& a, const Shot& b) {
     return n ? static_cast<double>(sum) / n : -1;
 }
 
-static void Mouse(int dx, int dy, DWORD flags = MOUSEEVENTF_MOVE) {
-    INPUT in{};
-    in.type = INPUT_MOUSE;
-    in.mi.dx = dx;
-    in.mi.dy = dy;
-    in.mi.dwFlags = flags;
-    SendInput(1, &in, sizeof(in));
-}
-
-static void Sweep(int dx, int dy, int ms) {
-    for (int t = 0; t < ms; t += 16) {
-        Mouse(dx, dy);
-        Sleep(16);
-    }
-}
-
-static void Key(WORD vk, bool down) {
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-    in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
-    SendInput(1, &in, sizeof(in));
-}
-
-static void Tap(WORD vk, int holdMs = 120) {
-    Key(vk, true);
-    Sleep(holdMs);
-    Key(vk, false);
-}
-
-static void Report(const char* fmt, ...) {
-    char line[512];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(line, sizeof(line), fmt, args);
-    va_end(args);
-    Log("overlay: selftest: %s", line);
-    g_selftestReport += line;
-    g_selftestReport += "\r\n";
-}
+using selftest::Key;
+using selftest::Mouse;
+using selftest::Sweep;
+using selftest::Tap;
 
 static double Distance(const float a[3], const float b[3]) {
     double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
@@ -959,23 +859,19 @@ static double Distance(const float a[3], const float b[3]) {
 }
 
 static DWORD WINAPI SelfTest(LPVOID) {
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    g_selftestDir = SiblingPath(L"selftest");
-    CreateDirectoryW(g_selftestDir.c_str(), nullptr);
-    Report("start (game window %p)", g_hwnd);
-    SetForegroundWindow(g_hwnd);
-    Sleep(1500);
-    bool focused = GetForegroundWindow() == g_hwnd;
-    Report("game has the foreground: %s%s", focused ? "yes" : "no", focused ? "" : " (inputs may not reach the game)");
+    selftest::Session t("overlay: selftest", L"report.txt");
+    t.Report("start (game window %p)", g_hwnd);
+    bool focused = selftest::Foreground(g_hwnd);
+    t.Report("game has the foreground: %s%s", focused ? "yes" : "no", focused ? "" : " (inputs may not reach the game)");
 
     float p0[3], p1[3];
     // 1. The world, with the minimap. Then the mouse with the panel closed: the camera turns.
-    Shot world = TakeShot("01-world");
+    Shot world = t.TakeShot("01-world");
     Sweep(25, 0, 900);
     Sleep(400);
-    Shot turned = TakeShot("02-camera-turned-panel-closed");
+    Shot turned = t.TakeShot("02-camera-turned-panel-closed");
     double diffClosed = StripDiff(world, turned);
-    Report("camera with the panel closed: picture change %.1f (big = the camera turned)", diffClosed);
+    t.Report("camera with the panel closed: picture change %.1f (big = the camera turned)", diffClosed);
 
     // 2. Walk forward, then sideways: the minimap probe logs the position candidates.
     bool havePos = minimap::LastPosition(p0);
@@ -987,14 +883,14 @@ static DWORD WINAPI SelfTest(LPVOID) {
     Key('D', false);
     Sleep(600);
     havePos = havePos && minimap::LastPosition(p1);
-    if (havePos) Report("walking moved the player %.2f m (position chain readable)", Distance(p0, p1));
-    else Report("walking: position not readable with the current chain (see the minimap probe lines)");
-    TakeShot("03-after-walk");
+    if (havePos) t.Report("walking moved the player %.2f m (position chain readable)", Distance(p0, p1));
+    else t.Report("walking: position not readable with the current chain (see the minimap probe lines)");
+    t.TakeShot("03-after-walk");
 
     // 3. The panel: the mouse, clicks and keys must not reach the game.
     SetOpen(true);
     Sleep(900);
-    Shot open = TakeShot("04-panel-open");
+    Shot open = t.TakeShot("04-panel-open");
     float q0[3] = {}, q1[3] = {};
     bool qa = minimap::LastPosition(q0);
     int animBefore = calls::CurrentAnimation();
@@ -1013,51 +909,45 @@ static DWORD WINAPI SelfTest(LPVOID) {
     Sleep(700);
     int animAfter = calls::CurrentAnimation();
     bool qb = qa && minimap::LastPosition(q1);
-    Shot afterInput = TakeShot("05-panel-after-mouse-and-keys");
+    Shot afterInput = t.TakeShot("05-panel-after-mouse-and-keys");
     double diffOpen = StripDiff(open, afterInput);
     const char* verdict = diffClosed < 0 || diffOpen < 0 ? "UNKNOWN (no screenshots)"
                           : diffClosed < 4.0          ? "INCONCLUSIVE (the camera barely moved even with the panel closed)"
                           : diffOpen < diffClosed * 0.35 ? "PASS"
                                                         : "FAIL";
-    Report("camera with the panel open: picture change %.1f vs %.1f closed -> %s", diffOpen, diffClosed, verdict);
-    if (qb) Report("character moved %.2f m under the panel -> %s", Distance(q0, q1), Distance(q0, q1) < 0.3 ? "PASS" : "FAIL");
-    Report("animation before/after the inputs under the panel: %d / %d", animBefore, animAfter);
-    Report("panel still open after the inputs: %s", g_open ? "yes" : "no");
+    t.Report("camera with the panel open: picture change %.1f vs %.1f closed -> %s", diffOpen, diffClosed, verdict);
+    if (qb) t.Report("character moved %.2f m under the panel -> %s", Distance(q0, q1), Distance(q0, q1) < 0.3 ? "PASS" : "FAIL");
+    t.Report("animation before/after the inputs under the panel: %d / %d", animBefore, animAfter);
+    t.Report("panel still open after the inputs: %s", g_open ? "yes" : "no");
 
     // 4. Tabs.
     const char* tabs[] = {"06-tab-character", "07-tab-collection", "08-tab-travel"};
     for (int i = 0; i < 3; i++) {
         g_selectTab = (i + 1) % 3;
         Sleep(500);
-        TakeShot(tabs[i]);
+        t.TakeShot(tabs[i]);
     }
 
     // 5. Close; the mouse turns the camera again.
     SetOpen(false);
     Sleep(600);
-    Shot closed = TakeShot("09-panel-closed");
+    Shot closed = t.TakeShot("09-panel-closed");
     Sweep(-25, 0, 900);
     Sleep(400);
-    Shot turnedBack = TakeShot("10-camera-turned-again");
+    Shot turnedBack = t.TakeShot("10-camera-turned-again");
     double diffAfter = StripDiff(closed, turnedBack);
-    Report("camera after closing: picture change %.1f -> %s", diffAfter,
+    t.Report("camera after closing: picture change %.1f -> %s", diffAfter,
            diffAfter < 0 ? "UNKNOWN" : diffAfter > diffOpen * 2 && diffAfter >= 4.0 ? "PASS" : "CHECK");
 
     // 6. F3 hides and shows the minimap.
     Tap(VK_F3);
     Sleep(500);
-    TakeShot("11-minimap-hidden");
+    t.TakeShot("11-minimap-hidden");
     Tap(VK_F3);
     Sleep(500);
-    TakeShot("12-minimap-shown");
-    Report("done");
-
-    HANDLE f = CreateFileW((g_selftestDir + L"\\report.txt").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (f != INVALID_HANDLE_VALUE) {
-        DWORD wrote = 0;
-        WriteFile(f, g_selftestReport.data(), static_cast<DWORD>(g_selftestReport.size()), &wrote, nullptr);
-        CloseHandle(f);
-    }
+    t.TakeShot("12-minimap-shown");
+    t.Report("done");
+    t.Finish();
     return 0;
 }
 
@@ -1241,6 +1131,10 @@ DWORD WINAPI Run(LPVOID) {
         Sleep(100);
     }
 }
+
+bool InWorld() { return g_inWorld; }
+HWND GameWindow() { return g_hwnd; }
+void ClosePanel() { SetOpen(false); }
 
 }  // namespace overlay
 }  // namespace autoboot

@@ -1,10 +1,14 @@
 #include "casts.h"
 #include "log.h"
 #include "memory.h"
+#include "overlay.h"
+#include "selftest.h"
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <vector>
 
@@ -145,6 +149,158 @@ bool Plausible(const Live& l) {
            l.fp <= l.maxFp;
 }
 
+// What the FP loop last saw, for the self-test thread.
+struct Status {
+    bool player = false;
+    int32_t fp = 0, maxFp = 0;
+    uintptr_t block = 0;
+    int32_t sel = -1;
+    uint32_t spell = 0;
+    int left = -1, max = -1;  // -1 = the selected spell is not managed
+};
+std::mutex g_statusMutex;
+Status g_status;
+
+template <class F> void Publish(F change) {
+    std::lock_guard<std::mutex> lock(g_statusMutex);
+    change(g_status);
+}
+
+Status Current() {
+    std::lock_guard<std::mutex> lock(g_statusMutex);
+    return g_status;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Self-test ([casts] self_test=1): 8 s after the player is in the world, with the overlay panel
+// closed, select every attuned spell in turn with the spell-switch key, cast it with real input
+// and report casts left and FP before and after. Screenshots come from the overlay's Present
+// hook, so they need the overlay thread ([overlay] enabled=1 or [minimap] enabled=1).
+
+// The spells a test character is meant to carry (vanilla DS3 and DS2 ports).
+const uint32_t kTestSpells[] = {1300000, 3500000, 2400000, 4007000, 8005000, 8026000, 8041000};
+
+std::string IniText(const wchar_t* key, const char* fallback) {
+    wchar_t buf[64];
+    std::wstring wfallback(fallback, fallback + strlen(fallback));
+    GetPrivateProfileStringW(L"casts", key, wfallback.c_str(), buf, 64, IniPath().c_str());
+    return std::string(buf, buf + wcslen(buf));
+}
+
+// A key name: "lmb", "rmb" (mouse buttons), one letter or digit, or a virtual-key code (0x26).
+// DS3's default keyboard layout: right-hand attack = left mouse button, left-hand attack/guard =
+// right mouse button, switch spell = up arrow.
+struct Press {
+    WORD vk = 0;
+    DWORD down = 0, up = 0;  // mouse button flags; 0 = a key
+};
+
+Press ParsePress(const std::string& text, WORD fallbackVk) {
+    Press p;
+    if (text == "lmb") { p.down = MOUSEEVENTF_LEFTDOWN; p.up = MOUSEEVENTF_LEFTUP; return p; }
+    if (text == "rmb") { p.down = MOUSEEVENTF_RIGHTDOWN; p.up = MOUSEEVENTF_RIGHTUP; return p; }
+    if (text.size() == 1 && isalnum(static_cast<unsigned char>(text[0]))) { p.vk = static_cast<WORD>(toupper(text[0])); return p; }
+    unsigned long v = strtoul(text.c_str(), nullptr, 0);
+    p.vk = v > 0 && v < 0xFF ? static_cast<WORD>(v) : fallbackVk;
+    return p;
+}
+
+void Do(const Press& p) {
+    if (p.down) {
+        selftest::Mouse(0, 0, p.down);
+        Sleep(120);
+        selftest::Mouse(0, 0, p.up);
+    } else {
+        selftest::Tap(p.vk);
+    }
+}
+
+DWORD WINAPI SelfTest(LPVOID) {
+    const bool shots = overlay::Enabled();
+    // In the world: the overlay's g_inWorld, or the player data this module reads (the overlay
+    // thread may be off, or still without its Present hook).
+    while (!overlay::InWorld() && !Current().player) Sleep(500);
+    Sleep(8000);
+    selftest::Session t("casts: self_test", L"casts-report.txt");
+    const Press cast = ParsePress(IniText(L"self_test_cast", "rmb"), 0);
+    const Press next = ParsePress(IniText(L"self_test_switch", "0x26"), VK_UP);
+    if (!shots) t.Report("the overlay thread is off ([overlay] or [minimap] enabled=0): no screenshots");
+    if (shots) overlay::ClosePanel();
+    HWND hwnd = overlay::GameWindow();
+    if (!hwnd)
+        EnumWindows(
+            [](HWND w, LPARAM out) -> BOOL {
+                DWORD pid = 0;
+                GetWindowThreadProcessId(w, &pid);
+                if (pid != GetCurrentProcessId() || !IsWindowVisible(w) || GetWindow(w, GW_OWNER)) return TRUE;
+                *reinterpret_cast<HWND*>(out) = w;
+                return FALSE;
+            },
+            reinterpret_cast<LPARAM>(&hwnd));
+    bool focused = hwnd && selftest::Foreground(hwnd);
+    t.Report("start (game window %p, foreground %s)", hwnd, focused ? "yes" : "no");
+    int known = 0;
+    for (uint32_t id : kTestSpells) known += g_table.count(id) ? 1 : 0;
+    t.Report("test spells in the casts table: %d/%zu", known, sizeof(kTestSpells) / sizeof(kTestSpells[0]));
+
+    // The slots to test: every attuned table spell, or only the selected slot without a block.
+    // The block is only found when it holds at least one table spell (FindBlock), so an empty
+    // attunement can't be located and test spells can't be written into it.
+    Status st = Current();
+    std::vector<int> slots;
+    if (st.block) {
+        for (int k = 0; k < kSlots; k++) {
+            uint32_t id = 0;
+            if (SafeRead(reinterpret_cast<void*>(st.block + 8 * k), &id, 4) && g_table.count(id)) slots.push_back(k);
+        }
+        t.Report("attunement block found: %zu attuned spells in the table", slots.size());
+    } else {
+        t.Report("self_test: attunement block not found; testing the selected slot only");
+        slots.push_back(st.sel);
+    }
+    if (!focused) {  // SendInput goes to whatever window is in front
+        t.Report("summary: the game is not in the foreground, no inputs sent -> NOTHING TESTED");
+        t.Finish();
+        return 0;
+    }
+
+    int tested = 0, spent = 0;
+    for (int slot : slots) {
+        if (st.block) {
+            for (int tries = 0; tries < kSlots && Current().sel != slot; tries++) {
+                Do(next);
+                Sleep(700);
+            }
+        }
+        Sleep(500);
+        Status before = Current();
+        if (st.block && before.sel != slot) {
+            t.Report("slot %d: could not select it (selected slot stays %d)", slot, before.sel);
+            continue;
+        }
+        char name[64];
+        snprintf(name, sizeof(name), "casts-%u-before", before.spell);
+        t.TakeShot(name);
+        Do(cast);
+        Sleep(2000);
+        snprintf(name, sizeof(name), "casts-%u-mid", before.spell);
+        t.TakeShot(name);
+        Sleep(1500);  // the cast's FP drop is counted on the next frames
+        Status after = Current();
+        auto it = g_table.find(before.spell);
+        bool used = before.left >= 0 && after.left >= 0 ? after.left < before.left : after.fp < before.fp;
+        t.Report("slot %d spell %u (%s): casts %d -> %d of %d, FP %d -> %d (max %d) -> %s", slot, before.spell,
+                 it != g_table.end() ? it->second.name.c_str() : "not in the table", before.left, after.left, before.max, before.fp,
+                 after.fp, after.maxFp, used ? "CAST" : "NO CAST");
+        tested++;
+        if (used) spent++;
+    }
+    t.Report("summary: %d slots tested, %d cast and counted%s", tested, spent,
+             tested && spent == tested ? " -> PASS" : tested ? " -> CHECK" : " -> NOTHING TESTED");
+    t.Finish();
+    return 0;
+}
+
 }  // namespace
 
 double AttunementFactor(int atn) {
@@ -184,6 +340,11 @@ DWORD WINAPI Run(LPVOID) {
         return 0;
     }
     Log("casts: WorldChrMan=%p GameDataMan=%p", (void*)worldChrMan, (void*)gameDataMan);
+    if (IniInt(L"self_test", 0) != 0) {
+        HANDLE t = CreateThread(nullptr, 0, SelfTest, nullptr, 0, nullptr);
+        if (t) CloseHandle(t);
+        Log("casts: self_test on: it starts 8 s after the player is in the world");
+    }
 
     std::map<uint32_t, int> left;   // casts left per spell id
     std::map<uint32_t, int> maxOf;  // max casts per spell id at the current ATN
@@ -201,6 +362,7 @@ DWORD WINAPI Run(LPVOID) {
         Live l;
         uintptr_t pgd = 0;
         if (!ReadLive(worldChrMan, l) || !FollowChain(gameDataMan, {0x10}, pgd) || !ReadPtr(pgd, pgd) || !pgd) {
+            Publish([](Status& st) { st.player = false; });
             if (written >= 0) lost = true;  // no player (death, loading, title): nothing to count
             written = -1;
             continue;
@@ -211,6 +373,11 @@ DWORD WINAPI Run(LPVOID) {
             written = -1;
             continue;
         }
+        Publish([&](Status& st) {
+            st.player = true;
+            st.fp = l.fp;
+            st.maxFp = l.maxFp;
+        });
         int32_t atn = 0;
         if (!ReadI32(pgd + 0x48, atn) || atn < 1 || atn > 99) { written = -1; continue; }
         if (!loggedPlayer) {
@@ -224,6 +391,7 @@ DWORD WINAPI Run(LPVOID) {
             block = FindBlock(pgd, n);
             blockPgd = pgd;
             lastFind = now;
+            Publish([&](Status& st) { st.block = block; });
             if (block) Log("casts: attunement block at PlayerGameData%+lld", (long long)(block - pgd));
             else if (n > 1) Log("casts: %d places look like the attunement block; not trusting any", n);
             else if (now - lastNoBlock > 60000) {
@@ -242,6 +410,11 @@ DWORD WINAPI Run(LPVOID) {
             written = -1;
             continue;
         }
+        Publish([&](Status& st) {
+            st.sel = sel;
+            st.spell = spell;
+            st.left = st.max = -1;
+        });
         auto it = g_table.find(spell);
         if (it == g_table.end()) {  // empty slot or a block that moved: look again
             if (spell != 0 && spell != 0xFFFFFFFF) block = 0;
@@ -302,6 +475,10 @@ DWORD WINAPI Run(LPVOID) {
         if (!dryRun && l.fp != want) WriteI32(l.data + 0xE4, want);
         written = dryRun ? l.fp : want;
         lastSpell = spell;
+        Publish([&](Status& st) {
+            st.left = left[spell];
+            st.max = maxOf[spell];
+        });
         if (!loggedReady) {
             Log("casts: managing FP (atn %d, %s %d/%d)%s", atn, s.name.c_str(), left[spell], maxOf[spell], dryRun ? " [dry run]" : "");
             loggedReady = true;

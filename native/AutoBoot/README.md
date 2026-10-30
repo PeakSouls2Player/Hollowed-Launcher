@@ -46,6 +46,12 @@ The `[casts]` section (DS3 only, `src/casts.cpp`) gives DS3 casts per spell like
 selected spell's casts left × its FP cost, every FP drop counts as casts used, and a bonfire rest or respawn refills every
 spell. It needs `dscboot-casts.tsv` next to the DLL (GearPort `ds3-spells` writes it, the launcher copies it from
 `prebuilt/`). Keys: `enabled` (0), `dry_run` (0: 1 = log only, never write FP), `log_casts` (0: 1 = a line per cast).
+`self_test` (0): 1 = 8 s after the player is in the world, close the overlay panel, select each attuned table spell in
+turn with `self_test_switch` (`0x26`, up arrow), cast it with `self_test_cast` (`rmb`, the left-hand attack; `lmb` for a
+catalyst in the right hand, or a letter or VK code), and save `casts-<id>-before.png`, `casts-<id>-mid.png` (2 s after
+the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
+Screenshots need the overlay thread (`[overlay]` or `[minimap]` enabled); nothing is pressed unless the game window is
+in the foreground. With no spell attuned the attunement block can't be found, so only the selected slot is tested.
 Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../docs/research/ds3-casts.md).
 
 ## Smoke tests
@@ -53,7 +59,8 @@ Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../doc
 `test/fakegame.cpp` is a fake `DarkSoulsIII.exe`: it plants the DS3 patterns, polls XInput like a game, and walks title → menu → loading → world. Build it next to the DLL and run it under Wine or Windows. Exit code 0 means the DLL drove it into the world and patched the logo site.
 
 `test/fakeds3_casts.cpp` is a fake `DarkSoulsIII.exe` for `[casts]`: player data, PlayerGameData and an attunement
-block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all 9 checks pass.
+block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all 9 checks pass. With the argument `selftest` it also turns on `self_test` and checks the report
+(2 more checks: the block is found, and no input is sent while the fake has no window).
 
 The overlay has two more:
 

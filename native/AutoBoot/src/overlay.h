@@ -15,5 +15,11 @@ bool Enabled();
 // Thread entry, started from DllMain. Returns at once when the overlay is disabled.
 DWORD WINAPI Run(LPVOID);
 
+// For the casts self-test: the player reached the world once, the game window (null until the
+// Present hook ran), and closing the panel.
+bool InWorld();
+HWND GameWindow();
+void ClosePanel();
+
 }  // namespace overlay
 }  // namespace autoboot
