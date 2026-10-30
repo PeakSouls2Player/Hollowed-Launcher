@@ -10,6 +10,10 @@ namespace DSCollection.Core.Tests.Wiki;
 public sealed class WikitextTests
 {
     [Fact]
+    public void Render_KeepsTheWordOfAnInlineTemplate() =>
+        Assert.StartsWith("Anor Londo is a location in Dark Souls and a covenant in", Wikitext.Render("Anor Londo is a {{Term|location}} in Dark Souls and a {{DS3|Term|covenant}} in DS3.").Bbcode);
+
+    [Fact]
     public void Render_KeepsHeadingsListsLinksAndEmphasis()
     {
         var doc = Wikitext.Render("""

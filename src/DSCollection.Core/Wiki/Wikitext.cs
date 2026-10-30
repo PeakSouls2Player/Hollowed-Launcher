@@ -126,7 +126,9 @@ public static partial class Wikitext
                 int end = MatchBraces(text, i, "{{", "}}");
                 if (end < 0) { sb.Append(text[i]); i++; continue; }
                 string inner = text[(i + 2)..(end - 2)];
-                sb.Append(Template(inner, ctx, topLevel));
+                // A template inside running text ("is a {{X|location}} in") is a word, not a block.
+                bool midText = i > 0 && text[i - 1] != '\n';
+                sb.Append(Template(inner, ctx, topLevel, midText));
                 i = end;
                 continue;
             }
@@ -172,7 +174,7 @@ public static partial class Wikitext
         return -1;
     }
 
-    static string Template(string inner, Context ctx, bool topLevel)
+    static string Template(string inner, Context ctx, bool topLevel, bool midText = false)
     {
         var parts = SplitTopLevel(inner, '|');
         string name = parts[0].Trim().Replace('_', ' ');
@@ -212,6 +214,9 @@ public static partial class Wikitext
         }
         // Small inline helpers whose only argument is the word to show.
         if (InlineName().IsMatch(lname) && positional.Count > 0) return positional[^1];
+        // Unknown link-style helpers in a sentence ({{DS1|location}}, {{Term|covenant}}): keep the word they show.
+        if (midText && named.Count == 0 && positional.Count is 1 or 2 && positional[^1] is { Length: > 0 and <= 40 } word && !word.Contains('\n'))
+            return word;
         return "";
     }
 

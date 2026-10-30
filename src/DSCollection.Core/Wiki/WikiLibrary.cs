@@ -111,6 +111,8 @@ public sealed class WikiLibrary
         if (at < 0) return "";
         int start = Math.Max(0, at - 60), end = Math.Min(text.Length, at + 100);
         string s = Wikitext.PlainText(Wikitext.Render(text[start..end]).Bbcode).Replace('\n', ' ');
+        // The cut can fall inside a link or template; drop the half markup it leaves.
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\[\[(?:[^|\]]*\|)?|\]\]|\{\{|\}\}|\|", "");
         return (start > 0 ? "…" : "") + s + (end < text.Length ? "…" : "");
     }
 
