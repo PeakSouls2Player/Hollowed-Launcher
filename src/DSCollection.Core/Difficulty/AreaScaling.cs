@@ -54,7 +54,45 @@ public sealed record DifficultyRequest(DifficultyPreset Preset, int? CharacterTi
 }
 
 /// <summary>The game files one game's difficulty writer edits. A null or missing file is skipped.</summary>
-public sealed record DifficultyFiles(string? GameParam, string? Msgbnd);
+public sealed record DifficultyFiles(string? GameParam, string? Msgbnd)
+{
+    /// <summary>
+    /// The files the game actually loads, from its install folder. DSR: the installed GameParam and English item texts
+    /// (patched in place). DS3: the regulation and item texts in Mod Engine's override folder (Game\modengine.ini
+    /// modOverrideDirectory, Bonfire Collection's "\bonfire"); without Mod Engine, none (the stock Game\Data0.bdt is
+    /// never edited).
+    /// </summary>
+    public static DifficultyFiles ForInstall(Game game, string installDir)
+    {
+        if (game == Game.Dsr)
+            return new DifficultyFiles(
+                Path.Combine(installDir, "param", "GameParam", "GameParam.parambnd.dcx"),
+                Path.Combine(installDir, "msg", "ENGLISH", "item.msgbnd.dcx"));
+        if (game != Game.Ds3) return new DifficultyFiles(null, null);
+        string exeDir = Path.Combine(installDir, "Game");
+        if (ModOverrideDirectory(Path.Combine(exeDir, "modengine.ini")) is not { } mod) return new DifficultyFiles(null, null);
+        string root = Path.Combine(exeDir, mod);
+        return new DifficultyFiles(Path.Combine(root, "Data0.bdt"), Path.Combine(root, "msg", "engus", "item_dlc2.msgbnd.dcx"));
+    }
+
+    /// <summary>modOverrideDirectory from a Mod Engine ini when useModOverrideDirectory=1, without quotes or leading slash.</summary>
+    public static string? ModOverrideDirectory(string ini)
+    {
+        if (!File.Exists(ini)) return null;
+        string? dir = null;
+        bool use = false;
+        foreach (var raw in File.ReadLines(ini))
+        {
+            string line = raw.Split(';')[0].Trim();
+            int eq = line.IndexOf('=');
+            if (eq < 0) continue;
+            string key = line[..eq].Trim(), value = line[(eq + 1)..].Trim().Trim('"');
+            if (key.Equals("useModOverrideDirectory", StringComparison.OrdinalIgnoreCase)) use = value == "1";
+            else if (key.Equals("modOverrideDirectory", StringComparison.OrdinalIgnoreCase)) dir = value.TrimStart('\\', '/');
+        }
+        return use && dir is { Length: > 0 } ? dir.Replace('\\', Path.DirectorySeparatorChar) : null;
+    }
+}
 
 /// <summary>
 /// Writes Scaled/Hard enemy scaling and the "DIFFICULTY LEVEL N ZONE" banner line into DSR's and DS3's installed game
@@ -84,6 +122,10 @@ public sealed class DifficultyWriter
 
     /// <param name="ledgerDir">Where the per-game ledgers live (%LocalAppData%\DSCollection\difficulty).</param>
     /// <param name="paramdefDir">data/ref/paramdefs (with DS1R/SpEffect.xml and DS3/SpEffectParam.xml).</param>
+    /// <summary>%LocalAppData%\DSCollection\difficulty, shared by the launcher and dsc.</summary>
+    public static string DefaultLedgerDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "difficulty");
+
     public DifficultyWriter(string ledgerDir, TierTable tiers, string paramdefDir)
     {
         _ledgerDir = ledgerDir;

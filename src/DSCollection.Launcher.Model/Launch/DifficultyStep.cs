@@ -17,7 +17,7 @@ public sealed class DifficultyStep(
 {
     public string Name => "Difficulty";
 
-    public static string LedgerDirectory => Path.Combine(LauncherSettings.DefaultDirectory, "difficulty");
+    public static string LedgerDirectory => DifficultyWriter.DefaultLedgerDirectory;
 
     public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel) =>
         Task.Run(() =>
@@ -41,41 +41,5 @@ public sealed class DifficultyStep(
         return tiers.Areas.Count == 0 || defs == null ? null : new DifficultyWriter(LedgerDirectory, tiers, defs);
     }
 
-    /// <summary>
-    /// The files the game actually loads. DSR: the installed GameParam and English item texts (patched in place).
-    /// DS3: the regulation and item texts in Mod Engine's override folder (modengine.ini modOverrideDirectory,
-    /// Bonfire Collection's "\bonfire"); without Mod Engine, nothing (the stock Game\Data0.bdt is never edited).
-    /// </summary>
-    public static DifficultyFiles FilesFor(Game game, LauncherSettings settings)
-    {
-        if (game == Game.Dsr)
-        {
-            string install = settings.InstallDirOf(game);
-            return new DifficultyFiles(
-                Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx"),
-                Path.Combine(install, "msg", "ENGLISH", "item.msgbnd.dcx"));
-        }
-        string exeDir = settings.ExeDirOf(game);
-        if (ModOverrideDirectory(Path.Combine(exeDir, "modengine.ini")) is not { } mod) return new DifficultyFiles(null, null);
-        string root = Path.Combine(exeDir, mod);
-        return new DifficultyFiles(Path.Combine(root, "Data0.bdt"), Path.Combine(root, "msg", "engus", "item_dlc2.msgbnd.dcx"));
-    }
-
-    /// <summary>modOverrideDirectory from a Mod Engine ini when useModOverrideDirectory=1, without quotes or leading slash.</summary>
-    public static string? ModOverrideDirectory(string ini)
-    {
-        if (!File.Exists(ini)) return null;
-        string? dir = null;
-        bool use = false;
-        foreach (var raw in File.ReadLines(ini))
-        {
-            string line = raw.Split(';')[0].Trim();
-            int eq = line.IndexOf('=');
-            if (eq < 0) continue;
-            string key = line[..eq].Trim(), value = line[(eq + 1)..].Trim().Trim('"');
-            if (key.Equals("useModOverrideDirectory", StringComparison.OrdinalIgnoreCase)) use = value == "1";
-            else if (key.Equals("modOverrideDirectory", StringComparison.OrdinalIgnoreCase)) dir = value.TrimStart('\\', '/');
-        }
-        return use && dir is { Length: > 0 } ? dir.Replace('\\', Path.DirectorySeparatorChar) : null;
-    }
+    public static DifficultyFiles FilesFor(Game game, LauncherSettings settings) => DifficultyFiles.ForInstall(game, settings.InstallDirOf(game));
 }
