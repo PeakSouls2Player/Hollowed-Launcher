@@ -122,6 +122,7 @@ public sealed class DirectStart
     public Process Start()
     {
         if (Problem() is { } problem) throw new InvalidOperationException(problem);
+        LaunchGuard.Check(Path.GetFullPath(ExePath));
         return Process.Start(StartInfo()) ?? throw new InvalidOperationException($"{ExePath} did not start.");
     }
 

@@ -54,7 +54,7 @@ public sealed class FrameGenWiringTests : IDisposable
     {
         var task = new FakeTask();
         var recovered = new List<string>();
-        var launcher = new GameLauncher(_f.Settings) { Me3DataDirectory = _f.DataDir };
+        var launcher = new GameLauncher(_f.Settings) { Me3DataDirectory = _f.DataDir, ClassicStarter = new ClassicFake() };
         var retail = new Starter();
         var svc = new OneCharacterService(new CharacterStore(_f.P("store"))) { IsGameRunning = _ => false, FindSave = _ => null };
         var frameGen = new FrameGenStep(settings ?? AllOn, () => null, task.Request);

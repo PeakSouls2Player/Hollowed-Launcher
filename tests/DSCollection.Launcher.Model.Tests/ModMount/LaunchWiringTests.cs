@@ -24,6 +24,7 @@ public sealed class LaunchWiringTests : IDisposable
         var launcher = new GameLauncher(_f.Settings) { Me3DataDirectory = _f.DataDir };
         var starter = new FakeStarter();
         launcher.StarterOverride = (_, _) => Task.FromResult<IGameStarter?>(starter);
+        launcher.ClassicStarter = new ClassicFake();
         launcher.AddStep(new PlayModeStep(_f.Profiles(), g => ClassicFiles.For(g, _f.Settings, null), mods));
         launcher.AddStep(mods.Step);
         var probe = new ProbeStep("Save sync", save);
@@ -162,7 +163,11 @@ public sealed class LaunchWiringTests : IDisposable
     {
         using var f = new WiringFixture(dsrPatchedInPlace: true);
         var mods = f.Mods();
-        var launcher = new GameLauncher(f.Settings) { StarterOverride = (_, _) => throw new InvalidOperationException("not for Classic") };
+        var launcher = new GameLauncher(f.Settings)
+        {
+            StarterOverride = (_, _) => throw new InvalidOperationException("not for Classic"),
+            ClassicStarter = new ClassicFake(),
+        };
         launcher.AddStep(new PlayModeStep(f.Profiles(), g => ClassicFiles.For(g, f.Settings, null), mods));
         var outcome = await launcher.LaunchAsync(new LaunchRequest(Game.Dsr, null, null, null, PlayMode.Classic));
         Assert.Contains(outcome.Log, l => l.StartsWith("Play mode: Classic") && l.Contains("game folder clean"));

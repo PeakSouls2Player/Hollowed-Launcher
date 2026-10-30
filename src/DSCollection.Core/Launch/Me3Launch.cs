@@ -216,6 +216,7 @@ public sealed class Me3Launch
     public Process? Start(Action<string>? line = null)
     {
         if (Problem() is { } p) throw new InvalidOperationException(p);
+        LaunchGuard.Check(Options.Me3Exe);
         WriteProfile();
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
         var log = new StreamWriter(LogPath, append: false, new UTF8Encoding(false)) { AutoFlush = true };

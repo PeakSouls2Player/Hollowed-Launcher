@@ -130,6 +130,9 @@ public sealed class GameLauncher
     /// </summary>
     public Func<Game, CancellationToken, Task<IGameStarter?>>? StarterOverride { get; set; }
 
+    /// <summary>How a Classic launch starts the game: Steam (<see cref="SteamStarter"/>). Tests replace it so no steam:// URL opens.</summary>
+    public IGameStarter ClassicStarter { get; set; } = new SteamStarter();
+
     /// <summary>
     /// Takes the game from "start it" to "in the world" (the skip-title boot DLL). Gets the start action and returns
     /// a line for the log. Null = just start the game.
@@ -250,7 +253,7 @@ public sealed class GameLauncher
         }
 
         IGameStarter starter;
-        try { starter = classic ? new SteamStarter() : await StarterForAsync(request.Game, cancel).ConfigureAwait(false); }
+        try { starter = classic ? ClassicStarter : await StarterForAsync(request.Game, cancel).ConfigureAwait(false); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Note($"Online launch refused: {ex.Message}");
@@ -386,8 +389,13 @@ public sealed class SettingsStarter(LauncherSettings settings, DirectStartOption
         return FallbackNote(game) is { } why ? $"{line} ({why})" : line;
     }
 
-    public Process? Start(Game game) =>
-        Route(game) == StartRoute.Direct ? Direct(game).Start() : Process.Start(StartInfo(game));
+    public Process? Start(Game game)
+    {
+        if (Route(game) == StartRoute.Direct) return Direct(game).Start();
+        var si = StartInfo(game);
+        LaunchGuard.Check(si.FileName);
+        return Process.Start(si);
+    }
 }
 
 /// <summary>Starts the game through Steam (steam://rungameid/&lt;app id&gt;), ignoring any configured program: Classic launches.</summary>
@@ -397,7 +405,12 @@ public sealed class SteamStarter : IGameStarter
 
     public string Describe(Game game) => StartInfo(game).FileName;
 
-    public Process? Start(Game game) => Process.Start(StartInfo(game));
+    public Process? Start(Game game)
+    {
+        var si = StartInfo(game);
+        LaunchGuard.Check(si.FileName);
+        return Process.Start(si);
+    }
 }
 
 /// <summary>

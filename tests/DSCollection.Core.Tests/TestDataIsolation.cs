@@ -50,6 +50,8 @@ internal static class TestDataIsolation
         Directory.CreateDirectory(DataDirectory);
         Environment.SetEnvironmentVariable(AppDataPaths.OverrideVariable, DataDirectory);
         Environment.SetEnvironmentVariable("DSC_TEST_HOST", "1");
+        // No test may start a game, me3 or a co-op launcher for real (LaunchGuard: steam:// and anything outside temp).
+        Environment.SetEnvironmentVariable(DSCollection.Core.Launch.LaunchGuard.Variable, "1");
         if (!OperatingSystem.IsWindows())
         {
             string home = Path.Combine(RunFolder, "home");

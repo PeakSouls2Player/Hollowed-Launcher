@@ -93,6 +93,7 @@ public sealed class Ds3osLauncher(string injectorDllPath)
             throw new InvalidOperationException(
                 "This game version isn't supported by the private server. Update the game through Steam.");
 
+        DSCollection.Core.Launch.LaunchGuard.Check(Path.GetFullPath(exePath));
         var exeDirectory = Path.GetDirectoryName(Path.GetFullPath(exePath))!;
         var appIdFile = WriteTemporaryAppId(exeDirectory, Ds3osGame.For(game).SteamAppId);
 

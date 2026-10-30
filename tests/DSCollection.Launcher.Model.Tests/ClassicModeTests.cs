@@ -201,19 +201,22 @@ public sealed class ClassicModeTests : IDisposable
         var ran = new List<string>();
         var sw = Switch();
         var online = new FakeStarter();
+        var steam = new ModMount.ClassicFake();
         var booted = new List<Game>();
         var launcher = new GameLauncher(new LauncherSettings())
         {
             StarterOverride = (_, _) => Task.FromResult<IGameStarter?>(online),
             Booter = (g, start, _) => { booted.Add(g); return Task.FromResult("booted"); },
+            ClassicStarter = steam,
         };
         launcher.AddStep(new PlayModeStep(sw, _ => Entries()));
         launcher.AddStep(new RecordingStep("Save sync", ran));
 
-        // Classic: no save sync, Steam not the override, no boot. (Steam itself cannot start here: Started may be false.)
+        // Classic: no save sync, Steam not the override, no boot. (The Classic start is a fake: no steam:// URL opens.)
         var classic = await launcher.LaunchAsync(new LaunchRequest(Game.Ds3, null, null, null, PlayMode.Classic));
         Assert.Empty(ran);
         Assert.Empty(online.Started);
+        Assert.Equal([Game.Ds3], steam.Started);
         Assert.Empty(booted);
         Assert.Contains(classic.Log, l => l.StartsWith("Starting") && l.Contains("steam://rungameid/374320"));
         Assert.Contains(classic.Log, l => l.StartsWith("Play mode: Classic"));

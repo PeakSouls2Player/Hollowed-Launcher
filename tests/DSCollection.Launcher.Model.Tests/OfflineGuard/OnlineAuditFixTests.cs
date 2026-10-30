@@ -51,7 +51,7 @@ public sealed class OnlineAuditFixTests : IDisposable
     (GameLauncher Launcher, LauncherWiring Wiring, Func<int> Probes) ClassicWired(CharacterStore store, string save, Func<SteamOnlineState> steam)
     {
         int probes = 0;
-        var launcher = new GameLauncher(_f.Settings) { Me3DataDirectory = _f.DataDir };
+        var launcher = new GameLauncher(_f.Settings) { Me3DataDirectory = _f.DataDir, ClassicStarter = new ClassicFake() };
         var mods = _f.Mods();
         launcher.AddStep(new PlayModeStep(_f.Profiles(), g => ClassicFiles.For(g, _f.Settings, g == Game.Dsr ? save : null), mods));
         var svc = new OneCharacterService(store, NoSlotProvisioner.Instance) { IsGameRunning = _ => false, FindSave = _ => null };

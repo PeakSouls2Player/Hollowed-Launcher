@@ -64,6 +64,7 @@ public sealed class SeamlessCoopSession
         if (!File.Exists(Install.LauncherPath) || !File.Exists(Install.DllPath))
             throw new FileNotFoundException("Seamless Co-op is no longer installed.", Install.LauncherPath);
 
+        DSCollection.Core.Launch.LaunchGuard.Check(Install.LauncherPath);
         var process = Process.Start(new ProcessStartInfo(Install.LauncherPath)
         {
             WorkingDirectory = Install.GameDirectory,

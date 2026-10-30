@@ -152,6 +152,17 @@ public sealed class FakeStarter : IGameStarter
     }
 }
 
+/// <summary>
+/// A Classic start (<see cref="GameLauncher.ClassicStarter"/>) that describes the steam:// URL Steam would get and opens
+/// nothing: without it a Classic launch that reaches the start opens the real game through Steam.
+/// </summary>
+public sealed class ClassicFake : IGameStarter
+{
+    public List<Game> Started { get; } = [];
+    public string Describe(Game game) => SteamStarter.StartInfo(game).FileName;
+    public Process? Start(Game game) { Started.Add(game); return null; }
+}
+
 /// <summary>A pre-launch step that records the call and can check the game folder or refuse.</summary>
 public sealed class ProbeStep(string name, Func<LaunchRequest, StepResult>? run = null) : IPreLaunchStep
 {
