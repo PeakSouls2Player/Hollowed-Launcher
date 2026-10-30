@@ -13,7 +13,7 @@ public sealed partial class PartMeshes
     // How bright the baked light is drawn. DS2 stores it as RGBM: colour × alpha × 8.
     public const float LightmapRange = 8f;
 
-    static Shader? _mapShader, _mapBlendShader, _pictureShader;
+    static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader;
 
     // Sky dome and painted distant views: the texture as it is (times the vertex colour), never lit or hazed.
     const string PictureShader = """
@@ -25,6 +25,9 @@ public sealed partial class PartMeshes
         void fragment() {
             vec4 a = texture(albedo_tex, UV);
             if (cutout && a.a < 0.5) discard;
+            #ifdef BLEND
+            ALPHA = a.a;
+            #endif
             // Vertex colours are stored halved (0.5 = as painted).
             ALBEDO = tint ? a.rgb * min(COLOR.rgb * 2.0, vec3(1.5)) : a.rgb;
         }
@@ -43,6 +46,7 @@ public sealed partial class PartMeshes
         uniform bool has_light = false;
         uniform bool cutout = false;
         uniform float light_range = 8.0;
+        uniform vec4 light_rect = vec4(1.0, 1.0, 0.0, 0.0);
         uniform float light_gain = 1.0;
         uniform float direct = 0.15;
         varying vec4 vcol;
@@ -73,7 +77,7 @@ public sealed partial class PartMeshes
                 ROUGHNESS = 0.85;
                 SPECULAR = 0.25;
                 if (has_light) {
-                    vec4 g = texture(light_tex, UV2);
+                    vec4 g = texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
                     EMISSION = col * g.rgb * g.a * light_range * light_gain;
                 } else {
                     // No baked light (objects, unbaked pieces): lit by the scene like any model.
@@ -136,12 +140,20 @@ public sealed partial class PartMeshes
         // The sky dome and the painted distant views are pictures: drawn as they are, tinted by their vertex colours,
         // and kept out of the haze that softens everything nearer.
         // enkei* are painted distant views, but a few are rock layers in baked pieces: those keep their light.
-        bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase));
+        bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase)
+            // DS1's sky dome and its cloud layer (A10_02_m9000_Sky[Dn]_LS, ..._cloud[DB]_Alp).
+            || (far && (mtd.Contains("Sky", StringComparison.OrdinalIgnoreCase) || mtd.Contains("cloud", StringComparison.OrdinalIgnoreCase))));
         if (noLit || painted)
         {
-            var picture = new ShaderMaterial { Shader = _pictureShader ??= new Shader { Code = PictureShader } };
+            // Soft cloud layers blend; one-bit cut-outs and solid skies are drawn opaque.
+            bool soft = blend && !cutout;
+            var picture = new ShaderMaterial
+            {
+                Shader = soft ? _pictureBlendShader ??= new Shader { Code = PictureShader.Replace("cull_disabled;", "cull_disabled, depth_draw_never, blend_mix;\n#define BLEND") }
+                              : _pictureShader ??= new Shader { Code = PictureShader },
+            };
             if (info?.Albedo is string pa && Texture(model, pa, normalMap: false, keepAlpha: true) is { } pt) picture.SetShaderParameter("albedo_tex", pt);
-            picture.SetShaderParameter("cutout", cutout || blend);
+            picture.SetShaderParameter("cutout", cutout || (blend && !soft));
             picture.SetShaderParameter("tint", m.Colors != null);
             return picture;
         }
@@ -162,12 +174,13 @@ public sealed partial class PartMeshes
             mat.SetShaderParameter("normal_tex", normal);
             mat.SetShaderParameter("has_normal", true);
         }
-        // Pieces placed many times (rocks, plants) name a tiny white stand-in: their light sits in shared atlases
-        // (_atlasNNN) at a per-placement spot not read yet, so they are lit by the scene like objects.
+        // Pieces placed many times (rocks, plants) name a tiny white stand-in; their placements' light comes from the
+        // shared atlases (LightmapRect). One with neither is lit by the scene like an object.
         if (m.LightUvs != null && info?.Lightmap is string l && Texture(model, l, normalMap: false) is { } light && light.GetWidth() > 32)
         {
             mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light", true);
+            if (info.LightmapRect is { Length: 4 } r) mat.SetShaderParameter("light_rect", new Vector4(r[0], r[1], r[2], r[3]));
         }
         mat.SetShaderParameter("has_layer_uv", m.LayerUvs != null);
         mat.SetShaderParameter("light_range", LightmapRange);
