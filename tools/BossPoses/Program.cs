@@ -35,20 +35,26 @@ foreach (var chr in chrs)
     try
     {
         bool still = idle.Contains(chr);
+        Readability.Current = $"{game}\t{chr}";
+        Readability.Last = null;
         var (clipName, frame, pose) = game == "dsr" ? Dsr(chr, still) : game == "ds2" ? Ds2(chr, still) : Ds3(chr, still);
         string path = Path.Combine(outDir, $"{game}-{chr}.tsv");
         using var w = new StreamWriter(path);
         w.WriteLine($"# {game.ToUpperInvariant()} {chr} {clipName} frame {frame:0.#}: per bone, the matrix taking a bind-pose point to its posed place");
         w.WriteLine("# (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.");
+        if (Readability.Last is { } read) w.WriteLine($"# readability: {read}");
         foreach (var (bone, m) in pose)
             w.WriteLine(bone + "\t" + string.Join(" ", new[] { m.M11, m.M12, m.M13, m.M21, m.M22, m.M23, m.M31, m.M32, m.M33, m.M41, m.M42, m.M43 }
                 .Select(v => v.ToString("0.#####", CultureInfo.InvariantCulture))));
-        Console.WriteLine($"{chr}: {clipName} frame {frame:0.#}, {pose.Count} bones");
+        Console.WriteLine($"{chr}: {clipName} frame {frame:0.#}, {pose.Count} bones{(Readability.Last is { } r ? $"; {r}" : "")}");
         ok++;
     }
     catch (Exception ex) { Console.WriteLine($"{chr}: FAILED {ex.GetType().Name}: {ex.Message}"); }
 }
 Console.WriteLine($"{ok}/{chrs.Count} posed");
+// readability-<game>.tsv: each pose's scores, for finding lords whose head the pose hides and the view_yaw that shows it.
+File.WriteAllLines(Path.Combine(outDir, $"readability-{game}.tsv"),
+    new[] { "game\tchr\tclip\tframe\thead_covered\tfacing\topen\tscore\tview_yaw\tfront_head_covered\tfront_score\tactive_frame\tactive_head_covered\tactive_score" }.Concat(Readability.Report));
 return 0;
 
 string Find(string file) => dirs.Select(d => Path.Combine(d, file)).FirstOrDefault(File.Exists)
@@ -137,6 +143,7 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
     Matrix4x4 hipsBind = Matrix4x4.Identity;
     for (int j = hipsNode, d = 0; j >= 0 && d < 256; j = flver.Nodes[j].ParentIndex, d++) hipsBind *= flver.Nodes[j].ComputeLocalTransform();
     float bestTilt = float.MaxValue; float leastTilted = n / 2;
+    var candidates = new List<(int Frame, double Change)>();
     for (int f = (int)(n * 0.2f); f <= (int)(n * 0.75f); f++)
     {
         float tilt = hipsNode >= 0 ? Tilt(hipsBind, HipsAt(f)) : 0;
@@ -149,6 +156,7 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
             var q = anim.Sample(t, f).R;
             score += 1 - MathF.Abs(Quaternion.Dot(Quaternion.Normalize(a), Quaternion.Normalize(q)));
         }
+        candidates.Add((f, score));
         if (score > bestScore) { bestScore = score; best = f; }
     }
     if (bestScore < 0) best = leastTilted;
@@ -156,42 +164,52 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
     if (still) best = n / 2;
 
     int count = flver.Nodes.Count;
-    var bindLocal = new Matrix4x4[count];
-    var posedLocal = new Matrix4x4[count];
-    for (int i = 0; i < count; i++)
+    // Of the most active frames, one that keeps the head in view (Readability); then the view_yaw that shows it best.
+    var samples = Readability.Samples(flver);
+    if (!still && candidates.Count > 0) best = Readability.Choose(candidates, f => At(f), flver, samples);
+    var result = At(best);
+    Readability.Note(clip, best, flver, samples, result);
+    return (clip, best, result);
+
+    List<(string, Matrix4x4)> At(float frame)
     {
-        var node = flver.Nodes[i];
-        var local = node.ComputeLocalTransform();
-        var pl = local;
-        if (trackOf.TryGetValue(node.Name.Trim(), out int t))
+        var bindLocal = new Matrix4x4[count];
+        var posedLocal = new Matrix4x4[count];
+        for (int i = 0; i < count; i++)
         {
-            var (T, R, S) = anim.Sample(t, best);
-            // BOSSPOSE_REF=1 writes the Havok reference pose instead: every matrix should come out as identity, which
-            // checks that Havok and FLVER bones agree (they do for DSR and DS3 once the root keeps its bind transform).
-            if (Environment.GetEnvironmentVariable("BOSSPOSE_REF") == "1")
+            var node = flver.Nodes[i];
+            var local = node.ComputeLocalTransform();
+            var pl = local;
+            if (trackOf.TryGetValue(node.Name.Trim(), out int t))
             {
-                int hb = skel.Names.IndexOf(node.Name.Trim());
-                T = new Vector3(skel.RefPos[hb][0], skel.RefPos[hb][1], skel.RefPos[hb][2]);
-                R = new Quaternion(skel.RefRot[hb][0], skel.RefRot[hb][1], skel.RefRot[hb][2], skel.RefRot[hb][3]);
-                S = Vector3.One;
+                var (T, R, S) = anim.Sample(t, frame);
+                // BOSSPOSE_REF=1 writes the Havok reference pose instead: every matrix should come out as identity, which
+                // checks that Havok and FLVER bones agree (they do for DSR and DS3 once the root keeps its bind transform).
+                if (Environment.GetEnvironmentVariable("BOSSPOSE_REF") == "1")
+                {
+                    int hb = skel.Names.IndexOf(node.Name.Trim());
+                    T = new Vector3(skel.RefPos[hb][0], skel.RefPos[hb][1], skel.RefPos[hb][2]);
+                    R = new Quaternion(skel.RefRot[hb][0], skel.RefRot[hb][1], skel.RefRot[hb][2], skel.RefRot[hb][3]);
+                    S = Vector3.One;
+                }
+                // The root (Master) keeps its bind transform: Havok's carries a turn the model's does not.
+                if (node.ParentIndex < 0) { bindLocal[i] = local; posedLocal[i] = local; continue; }
+                if (S.LengthSquared() < 1e-6f) S = Vector3.One;
+                pl = Matrix4x4.CreateScale(S) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(R)) * Matrix4x4.CreateTranslation(T);
             }
-            // The root (Master) keeps its bind transform: Havok's carries a turn the model's does not.
-            if (node.ParentIndex < 0) { bindLocal[i] = local; posedLocal[i] = local; continue; }
-            if (S.LengthSquared() < 1e-6f) S = Vector3.One;
-            pl = Matrix4x4.CreateScale(S) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(R)) * Matrix4x4.CreateTranslation(T);
+            bindLocal[i] = local;
+            posedLocal[i] = pl;
         }
-        bindLocal[i] = local;
-        posedLocal[i] = pl;
+        Matrix4x4 World(Matrix4x4[] locals, int i)
+        {
+            var m = Matrix4x4.Identity;
+            for (int j = i, d = 0; j >= 0 && j < count && d < 256; j = flver.Nodes[j].ParentIndex, d++) m *= locals[j];
+            return m;
+        }
+        var bind = Enumerable.Range(0, count).Select(i => World(bindLocal, i)).ToArray();
+        var posed = Enumerable.Range(0, count).Select(i => World(posedLocal, i)).ToArray();
+        return Finish(flver, bind, posed);
     }
-    Matrix4x4 World(Matrix4x4[] locals, int i)
-    {
-        var m = Matrix4x4.Identity;
-        for (int j = i, d = 0; j >= 0 && j < count && d < 256; j = flver.Nodes[j].ParentIndex, d++) m *= locals[j];
-        return m;
-    }
-    var bind = Enumerable.Range(0, count).Select(i => World(bindLocal, i)).ToArray();
-    var posed = Enumerable.Range(0, count).Select(i => World(posedLocal, i)).ToArray();
-    return (clip, best, Finish(flver, bind, posed));
 }
 
 /// <summary>Bind -> posed matrices per FLVER node, with the body turned back to face the way it does at rest.</summary>
@@ -340,6 +358,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     int n = anim.Frames;
     int best = n / 2; double bestScore = -1;
     float leastTilt = float.MaxValue; int leastTilted = best;
+    var candidates = new List<(int Frame, double Change)>();
     for (int f = (int)(n * 0.2f); f <= (int)(n * 0.75f); f++)
     {
         var (tilt, height, upright, _) = Stance(mp, anim, f, flver, level);
@@ -355,12 +374,12 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
             score += 1 - Math.Abs(a.W * q.W + a.X * q.X + a.Y * q.Y + a.Z * q.Z);
         }
         if (debug) Console.WriteLine($"  frame {f}: score {score:0.###}");
+        candidates.Add((f, score));
         if (score > bestScore) { bestScore = score; best = f; }
     }
     if (bestScore < 0) best = leastTilted;
     if (resting != null) best = n / 2;
     var (bp, bq) = Fk(mp, null, 0);
-    var (pp, pq) = Fk(mp, anim, best);
 
     // Morpheme space (Z up) to FLVER space: the linear map that best takes the rig's bind joint positions onto the
     // FLVER's (least squares over the bones both have), so no axis convention has to be assumed.
@@ -371,16 +390,24 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     var rigOf = Enumerable.Range(0, count).Select(i => mp.Index(flver.Nodes[i].Name.Trim())).ToArray();
     var c3 = FitLinear(Enumerable.Range(0, count).Where(i => rigOf[i] >= 0).Select(i => (Vec(bp[rigOf[i]]), bind[i].Translation)).ToList());
     Matrix4x4.Invert(c3, out var c3Inv);
-    var delta = new Matrix4x4[count];
-    for (int i = 0; i < count; i++)
+    Matrix4x4[] PosedAt(int frame)
     {
-        int ri = rigOf[i];
-        if (ri < 0 || flver.Nodes[i].ParentIndex < 0) { delta[i] = flver.Nodes[i].ParentIndex >= 0 ? delta[flver.Nodes[i].ParentIndex] : Matrix4x4.Identity; continue; }
-        var wb = Rt(bp[ri], bq[ri]); var wp = Rt(pp[ri], pq[ri]);
-        Matrix4x4.Invert(wb, out var wbInv);
-        delta[i] = c3Inv * wbInv * wp * c3;
+        var (pp, pq) = Fk(mp, anim, frame);
+        var delta = new Matrix4x4[count];
+        for (int i = 0; i < count; i++)
+        {
+            int ri = rigOf[i];
+            if (ri < 0 || flver.Nodes[i].ParentIndex < 0) { delta[i] = flver.Nodes[i].ParentIndex >= 0 ? delta[flver.Nodes[i].ParentIndex] : Matrix4x4.Identity; continue; }
+            var wb = Rt(bp[ri], bq[ri]); var wp = Rt(pp[ri], pq[ri]);
+            Matrix4x4.Invert(wb, out var wbInv);
+            delta[i] = c3Inv * wbInv * wp * c3;
+        }
+        return Enumerable.Range(0, count).Select(i => bind[i] * delta[i]).ToArray();
     }
-    var posed = Enumerable.Range(0, count).Select(i => bind[i] * delta[i]).ToArray();
+    // Of the most active frames, one that keeps the head in view (Readability); then the view_yaw that shows it best.
+    var samples = Readability.Samples(flver);
+    if (resting == null && candidates.Count > 0) best = Readability.Choose(candidates, f => Finish(flver, bind, PosedAt(f)), flver, samples);
+    var posed = PosedAt(best);
     string clipName = pick.ID >= 0 && pick.ID < sourceNames.Count ? sourceNames[pick.ID] : pick.Name;
     if (debug)
     {
@@ -393,7 +420,10 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
             Console.WriteLine($"  body pitch: bind {Pitch(d0):0}, posed {Pitch(d1):0}; head y {bind[hd].M42:0.#} -> {posed[hd].M42:0.#}");
         }
     }
-    return (Path.GetFileName(clipName.Replace('\\', '/')), best, Finish(flver, bind, posed));
+    string shown = Path.GetFileName(clipName.Replace('\\', '/'));
+    var result = Finish(flver, bind, posed);
+    Readability.Note(shown, best, flver, samples, result);
+    return (shown, best, result);
 }
 
 /// <summary>

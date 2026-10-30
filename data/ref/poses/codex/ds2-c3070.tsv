@@ -1,5 +1,6 @@
 # DS2 c3070 a65_11_2020_Attack_11_2_1_unt_96d5fb2d.nsa frame 56: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.94, open 0.28, score 0.87, view_yaw 0
 c3070_Body_01	0.38011 0 -0.92494 0 1 0 0.92494 0 0.38011 -0.0456 0 0.00391
 Character	0.38011 0 -0.92494 0 1 0 0.92494 0 0.38011 -0.0456 0 0.00391
 Master	0.38011 0.00002 -0.92494 -0.00001 1 0.00001 0.92494 0 0.38011 -0.0456 -0.00001 0.00391

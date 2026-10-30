@@ -1,5 +1,6 @@
 # DS2 c1180 a65_00_1010_Attack_00_Action__50fca00d.nsa frame 15: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.99, open 0.91, score 0.98, view_yaw 0
 FC_c1180	1 0 0 0 1 0 0 0 1 0 0 0
 BD_c1180	1 0 0 0 1 0 0 0 1 0 0 0
 Character	1 0 0 0 1 0 0 0 1 0 0 0

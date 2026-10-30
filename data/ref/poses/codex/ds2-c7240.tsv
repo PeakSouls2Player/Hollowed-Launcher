@@ -1,5 +1,6 @@
 # DS2 c7240 a00_00_0000_Idle_untitled_8412e40.nsa frame 30: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.98, open 1.00, score 0.99, view_yaw 0
 EYE_c7240	0.94758 0 0.31952 0 1 0 -0.31952 0 0.94758 -0.00057 0 -0.00019
 LG_c7240	0.94758 0 0.31952 0 1 0 -0.31952 0 0.94758 -0.00057 0 -0.00019
 HR_c7240	0.94758 0 0.31952 0 1 0 -0.31952 0 0.94758 -0.00057 0 -0.00019

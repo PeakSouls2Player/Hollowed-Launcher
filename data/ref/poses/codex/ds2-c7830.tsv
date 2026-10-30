@@ -1,5 +1,6 @@
 # DS2 c7830 a00_00_0000_Idle_untitled_ed5d7333.nsa frame 30: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.99, open 0.66, score 0.95, view_yaw -25
 FC_c7830	0.95165 0 0.30718 0 1 0 -0.30718 0 0.95165 -0.00001 0 0.00006
 Character	0.95165 0 0.30718 0 1 0 -0.30718 0 0.95165 -0.00001 0 0.00006
 Master	0.95168 0.00008 0.30711 -0.00008 1 -0.00003 -0.30711 0.00001 0.95168 -0.00001 -0.00001 0.00006

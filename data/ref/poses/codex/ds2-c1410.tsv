@@ -1,5 +1,6 @@
 # DS2 c1410 a65_14_1010_Attack_14_1_1_unt_bb73cb25.nsa frame 26: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.93, open 1.00, score 0.98, view_yaw 0
 c1410	0.9367 0 -0.35013 0 1 0 0.35013 0 0.9367 -0.00547 0 0.00098
 Character	0.9367 0 -0.35013 0 1 0 0.35013 0 0.9367 -0.00547 0 0.00098
 Master	0.9367 -0.00001 -0.35014 0.00001 1 0 0.35014 -0 0.9367 -0.00548 0.00001 0.00098

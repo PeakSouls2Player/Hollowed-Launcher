@@ -1,5 +1,6 @@
 # DS2 c5065 a00_00_0000_Idle_untitled_c276868.nsa frame 20: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.98, open 1.00, score 1.00, view_yaw 0
 SK_c5060_M	0.94711 0 0.32092 0 1 0 -0.32092 0 0.94711 -0.00054 0 -0.00015
 BD_c5060_M	0.94711 0 0.32092 0 1 0 -0.32092 0 0.94711 -0.00054 0 -0.00015
 EYE_c5060_M	0.94711 0 0.32092 0 1 0 -0.32092 0 0.94711 -0.00054 0 -0.00015

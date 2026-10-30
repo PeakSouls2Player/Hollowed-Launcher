@@ -1,5 +1,5 @@
 game	boss_id	models	note	view_yaw
-dsr	asylum-demon	c2232	
+dsr	asylum-demon	c2232		-40
 dsr	taurus-demon	c2250	
 dsr	bell-gargoyles	c5350	
 dsr	capra-demon	c2240	
@@ -73,7 +73,7 @@ ds3	crystal-sage	c1320
 ds3	abyss-watchers	c3040 c3040	
 ds3	deacons-of-the-deep	c5220	
 ds3	high-lord-wolnir	c5160	
-ds3	old-demon-king	c3050	
+ds3	old-demon-king	c3050		-40
 ds3	pontiff-sulyvahn	c5140	
 ds3	aldrich-devourer-of-gods	c5150	
 ds3	yhorm-the-giant	c5260	
@@ -86,7 +86,7 @@ ds3	ancient-wyvern	c3141
 ds3	nameless-king	c5010 c5030	
 ds3	soul-of-cinder	c5280	
 ds3	champions-gravetender	c6030 human	Gravetender is a human NPC; Greatwolf is c6030
-ds3	sister-friede	c6020	
+ds3	sister-friede	c6020		-40
 ds3	demon-prince	c5020	
 ds3	halflight-spear-of-the-church	human	human NPC (c0000 wearing armor): see humans.tsv
 ds3	darkeater-midir	c6211	

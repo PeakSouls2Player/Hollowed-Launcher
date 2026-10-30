@@ -1,5 +1,6 @@
 # DS2 c3120 a65_11_2030_Attack_11_3_1_unt_c9fbebcd.nsa frame 22: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.78, open 1.00, score 0.93, view_yaw 0
 WP1_c3120	0.84157 0 -0.54014 0 1 0 0.54014 0 0.84157 -0.04245 0 -0.03263
 WP2_c3120	0.84157 0 -0.54014 0 1 0 0.54014 0 0.84157 -0.04245 0 -0.03263
 SD_c3120	0.84157 0 -0.54014 0 1 0 0.54014 0 0.84157 -0.04245 0 -0.03263

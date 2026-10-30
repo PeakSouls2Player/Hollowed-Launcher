@@ -1,5 +1,6 @@
 # DS3 c5220 a000_003000.hkx frame 18: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 1.00, open 0.25, score 0.89, view_yaw 0
 c5220_Skirt	1 0 0 0 1 0 0 0 1 0 0 0
 c5220_Head	1 0 0 0 1 0 0 0 1 0 0 0
 c5220_Body	1 0 0 0 1 0 0 0 1 0 0 0

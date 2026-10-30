@@ -1,5 +1,6 @@
 # DSR c3480 a00_3000.hkx frame 15: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 0%, facing 0.94, open 1.00, score 0.98, view_yaw 0
 A_9134	1 0 0 0 1 0 0 0 1 0 0 0
 Pelvis	1 0 0 0 1 0 0 0 1 0 0 0
 Head	0.99776 0.06666 -0.00608 -0.06126 0.87278 -0.48426 -0.02697 0.48355 0.8749 0.01699 0.16537 0.15224

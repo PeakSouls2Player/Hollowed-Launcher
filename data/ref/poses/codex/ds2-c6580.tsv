@@ -1,5 +1,6 @@
 # DS2 c6580 a65_00_1050_Attack_00_OneActi_b85b2949.nsa frame 24: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 41%, facing 0.94, open 0.34, score 0.66, view_yaw 40
 LG_6580_F	1 0 0 0 1 0 0 0 1 0 0 0
 FC_6580_F	1 0 0 0 1 0 0 0 1 0 0 0
 Character	1 0 0 0 1 0 0 0 1 0 0 0

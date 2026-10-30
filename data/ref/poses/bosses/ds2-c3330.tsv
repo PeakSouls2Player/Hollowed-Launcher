@@ -1,5 +1,6 @@
 # DS2 c3330 a65_11_1020_Attack_11_2_1_unt_c3020658.nsa frame 40: per bone, the matrix taking a bind-pose point to its posed place
 # (FromSoftware space, row vectors: posed = bind * M). Columns: bone, m11 m12 m13 m21 m22 m23 m31 m32 m33 m41 m42 m43.
+# readability: head covered 6%, facing 0.99, open 0.81, score 0.94, view_yaw 0
 WP_2750_M	0.75785 0 0.65243 0 1 0 -0.65243 0 0.75785 0.01501 0 0.08331
 AM_c3330	0.75785 0 0.65243 0 1 0 -0.65243 0 0.75785 0.01501 0 0.08331
 LG_c3330	0.75785 0 0.65243 0 1 0 -0.65243 0 0.75785 0.01501 0 0.08331
