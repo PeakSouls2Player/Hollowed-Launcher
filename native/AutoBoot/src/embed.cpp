@@ -106,12 +106,16 @@ void Start() {
 HWND Embedded() {
     if (!Enabled()) return nullptr;
     HWND cached = g_embedded.load();
-    if (cached && IsWindow(cached) && GetParent(cached) && !Ours(GetParent(cached))) return cached;
+    if (cached && IsEmbedded(cached)) return cached;
     return FindEmbedded(RealForeground());
 }
 
+// A real child window: GetParent also answers with the OWNER of a popup (real run 2), so the
+// child style decides.
+static bool IsChildWindow(HWND hwnd) { return (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CHILD) != 0; }
+
 bool IsEmbedded(HWND hwnd) {
-    if (!Enabled() || !hwnd || !Ours(hwnd)) return false;
+    if (!Enabled() || !hwnd || !Ours(hwnd) || !IsChildWindow(hwnd)) return false;
     HWND parent = GetParent(hwnd);
     return parent && !Ours(parent);
 }
@@ -123,8 +127,8 @@ bool OwnedHere(HWND hwnd) {
 
 bool Adopted(HWND hwnd) {
     if (!Enabled() || !hwnd || !Ours(hwnd)) return false;
-    HWND owner = GetWindow(hwnd, GW_OWNER), parent = GetParent(hwnd);
-    return (owner && !Ours(owner)) || (parent && !Ours(parent));
+    HWND owner = GetWindow(hwnd, GW_OWNER);
+    return (owner && !Ours(owner)) || IsEmbedded(hwnd);
 }
 
 void Park(HWND hwnd, bool parked) {

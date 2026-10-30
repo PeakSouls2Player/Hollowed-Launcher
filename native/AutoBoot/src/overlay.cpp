@@ -895,7 +895,7 @@ static bool InstallD3DHooks() {
 static void MakeBorderless(HWND hwnd) {
     static bool done = false;
     // Inside the launcher's window (embed.h) the launcher owns the frame and the size.
-    if (done || GetParent(hwnd) || embed::Adopted(hwnd)) return;
+    if (done || embed::Adopted(hwnd)) return;
     done = true;
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     const LONG_PTR frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
