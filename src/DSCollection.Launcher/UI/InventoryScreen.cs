@@ -183,7 +183,7 @@ public partial class InventoryScreen : Control
             _presentation[g] = b;
             bottom.AddChild(b);
         }
-        _presentation[Home].SetPressedNoSignal(true);
+        _presentation[_view.Presentation].SetPressedNoSignal(true);
         stage.AddChild(bottom);
         return stage;
     }
@@ -326,6 +326,8 @@ public partial class InventoryScreen : Control
         _current = c;
         if (_draft != null) _draft.Changed -= OnDraftChanged;
         _draft = c == null ? null : new LoadoutDraft(c.Character, _rules);
+        // DSC_BARE_HEAD=1 takes the helmet off (for screenshots of the head and neck).
+        if (_draft != null && System.Environment.GetEnvironmentVariable("DSC_BARE_HEAD") == "1") _draft.Unequip(new EquipSlot(SlotKind.Head, 0));
         if (_draft != null) _draft.Changed += OnDraftChanged;
         _selectedSlot = null;
         _highlighted = null;
