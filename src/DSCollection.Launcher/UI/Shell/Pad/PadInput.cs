@@ -6,7 +6,7 @@ namespace DSCollection.Launcher.UI.Shell.Pad;
 public enum InputDevice { Mouse, Keyboard, Pad }
 
 /// <summary>Which face-button art the prompts draw.</summary>
-public enum PadStyle { Xbox, PlayStation }
+public enum PadStyle { Xbox, PlayStation, Nintendo }
 
 /// <summary>
 /// The launcher's controller layer, controller first: the actions (A/B, X/Y, bumpers for sections, triggers for a
@@ -20,6 +20,8 @@ public partial class PadInput : Node
     public static InputDevice Device { get; private set; } = InputDevice.Mouse;
     public static PadStyle Style { get; private set; } = PadStyle.Xbox;
     public static event Action? DeviceChanged;
+    static PromptStyle _styleOverride;
+    static int _lastPad = -1;
 
     /// <summary>The control the pad works in: the current page.</summary>
     public Func<Control?> Scope = () => null;
@@ -73,22 +75,46 @@ public partial class PadInput : Node
     {
         ProcessMode = ProcessModeEnum.Always;
         GetTree().NodeAdded += Adopt;
-        Input.JoyConnectionChanged += (_, _) => ReadStyle();
-        ReadStyle();
+        Input.JoyConnectionChanged += (_, _) => ReadStyle(_lastPad);
+        ReadStyle(_lastPad);
         // A pad plugged in at start: the launcher opens in pad mode.
         if (Input.GetConnectedJoypads().Count > 0) SetDevice(InputDevice.Pad);
     }
 
     public override void _ExitTree() => GetTree().NodeAdded -= Adopt;
 
-    static void ReadStyle()
+    /// <summary>The prompts follow the pad that was last pressed, unless Settings picked a style (Controls, Button prompts).</summary>
+    static void ReadStyle(int device)
     {
-        var pads = Input.GetConnectedJoypads();
-        string name = pads.Count > 0 ? Input.GetJoyName(pads[0]).ToLowerInvariant() : "";
-        Style = name.Contains("ps4") || name.Contains("ps5") || name.Contains("dualsense") || name.Contains("dualshock")
-                || name.Contains("playstation") || name.Contains("sony") || name == "wireless controller" ? PadStyle.PlayStation : PadStyle.Xbox;
+        Style = _styleOverride switch
+        {
+            PromptStyle.Xbox => PadStyle.Xbox,
+            PromptStyle.PlayStation => PadStyle.PlayStation,
+            PromptStyle.Nintendo => PadStyle.Nintendo,
+            _ => StyleOf(device),
+        };
         DeviceChanged?.Invoke();
     }
+
+    static PadStyle StyleOf(int device)
+    {
+        var pads = Input.GetConnectedJoypads();
+        if (!pads.Contains(device)) device = pads.Count > 0 ? pads[0] : -1;
+        string name = device >= 0 ? Input.GetJoyName(device).ToLowerInvariant() : "";
+        if (name.Contains("ps4") || name.Contains("ps5") || name.Contains("dualsense") || name.Contains("dualshock")
+            || name.Contains("playstation") || name.Contains("sony") || name == "wireless controller") return PadStyle.PlayStation;
+        if (name.Contains("nintendo") || name.Contains("switch") || name.Contains("joy-con") || name.Contains("pro controller")) return PadStyle.Nintendo;
+        return PadStyle.Xbox;
+    }
+
+    public static void SetStyleOverride(PromptStyle style)
+    {
+        _styleOverride = style;
+        ReadStyle(_lastPad);
+    }
+
+    /// <summary>Bindings or the prompt style changed: every prompt redraws.</summary>
+    public static void NotifyChanged() => DeviceChanged?.Invoke();
 
     static void SetDevice(InputDevice device)
     {
@@ -106,6 +132,12 @@ public partial class PadInput : Node
         {
             case InputEventJoypadButton { Pressed: true }:
             case InputEventJoypadMotion m when Mathf.Abs(m.AxisValue) > 0.5f:
+                // Two pads plugged in: the prompts draw the one in the player's hands.
+                if (e.Device != _lastPad)
+                {
+                    _lastPad = e.Device;
+                    if (_styleOverride == PromptStyle.Auto && StyleOf(e.Device) != Style) ReadStyle(e.Device);
+                }
                 SetDevice(InputDevice.Pad);
                 break;
             case InputEventKey { Pressed: true }:
@@ -118,7 +150,7 @@ public partial class PadInput : Node
             default:
                 return;
         }
-        if (Blocked()) return;
+        if (Blocked() || PadBindings.Capturing) return;
         // The first press with nothing focused only shows where focus is.
         if (IsNavigation(e) && !HasUsableFocus())
         {
@@ -180,7 +212,7 @@ public partial class PadInput : Node
 
     public override void _Process(double delta)
     {
-        if (Blocked()) { _held.Clear(); return; }
+        if (Blocked() || PadBindings.Capturing) { _held.Clear(); return; }
         float dt = (float)delta;
 
         // Held d-pad or stick: keep stepping, as the games' menus do (keys repeat by themselves).

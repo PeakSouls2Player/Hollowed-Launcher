@@ -38,6 +38,14 @@ public sealed class UiSettings
     /// (anonymously: a random install id and the running game, nothing else).
     /// </summary>
     public bool LivePlayerCount { get; set; } = true;
+    /// <summary>Size of the whole launcher UI (Settings, Controls): 1 = as designed for 1600x900. One of PadBindings.Scales.</summary>
+    public float UiScale { get; set; } = 1f;
+    /// <summary>Button prompt art: Auto follows the pad in use (Xbox, PlayStation, Nintendo); keys show for keyboard players.</summary>
+    public Pad.PromptStyle ButtonPrompts { get; set; } = Pad.PromptStyle.Auto;
+    /// <summary>Launcher pad remapping: logical button (what the prompts call it) -&gt; physical button pressed. Only changes are kept.</summary>
+    public Dictionary<Pad.PadButton, Pad.PadButton> PadMap { get; set; } = new();
+    /// <summary>Launcher key remapping for X, Y, the bumpers, triggers and Menu (Q E Z C X Y F10 by default). Only changes are kept.</summary>
+    public Dictionary<Pad.PadButton, Key> KeyMap { get; set; } = new();
     public float MasterVolume { get; set; } = 0.8f;
     public float MusicVolume { get; set; } = 0.7f;
     public float EffectsVolume { get; set; } = 0.6f;

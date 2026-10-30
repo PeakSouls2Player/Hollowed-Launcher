@@ -98,6 +98,7 @@ public partial class LauncherRoot : Control
         LaunchCurtain.Configure(_settings.ResolveDs3DataDirs());
         ThemeAssets.EnsureFolders();
         RegisterInput();
+        PadBindings.Apply(_ui, GetTree().Root);
 
         _launcher = new GameLauncher(_settings);
         // Classic play (each game normally, its own characters): the Classic side's save and game files go in place for

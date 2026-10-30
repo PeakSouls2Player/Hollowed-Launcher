@@ -49,7 +49,7 @@ public partial class PromptBar : PanelContainer
         var hints = new PadHints();
         Source(hints);
         hints.Sort();
-        string key = PadInput.Device + "|" + PadInput.Style + "|" + string.Join("|", hints.Items.Select(i => $"{i.Button}:{i.Label}"));
+        string key = PadInput.Device + "|" + PadInput.Style + "|" + PadBindings.Revision + "|" + string.Join("|", hints.Items.Select(i => $"{i.Button}:{i.Label}"));
         if (key == _shown) return;
         _shown = key;
         _row.QueueFreeChildren();

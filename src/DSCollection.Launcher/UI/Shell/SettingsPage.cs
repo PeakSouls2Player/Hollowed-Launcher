@@ -127,6 +127,8 @@ public partial class SettingsPage : Control
             }, folder: false);
         }
 
+        ControlsSection(middle);
+
         var right = Column(cols);
         HealthSection(right);
         var themes = Section(right, "Worlds");
