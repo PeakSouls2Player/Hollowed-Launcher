@@ -124,7 +124,7 @@ public sealed class MountFixture : IDisposable
 
     public void Dispose()
     {
-        try { if (Directory.Exists(Root)) Directory.Delete(Root, recursive: true); }
+        try { TestTree.Delete(Root); }
         catch (IOException) { }
     }
 }

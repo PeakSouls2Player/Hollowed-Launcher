@@ -199,7 +199,7 @@ public sealed class AdversarialTests : IDisposable
 
     // ---- 9. Clearing empty folders of _dsc-mount must never walk through a link into someone else's folders.
 
-    [Fact]
+    [SymlinkFact]
     public void Cleaning_the_state_folder_never_follows_a_link()
     {
         string pack = f.P("modding", "EchoesOfLordran", "pack");

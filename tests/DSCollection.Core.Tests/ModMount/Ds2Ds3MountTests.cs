@@ -79,7 +79,7 @@ public sealed class Ds2MountTests : IDisposable
         Assert.Equal(before, MountFixture.Snapshot(f.Ds2Game));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void An_unknown_junction_at_lordran_refuses()
     {
         string elsewhere = f.P("elsewhere");

@@ -26,8 +26,10 @@ public sealed class Me3LaunchTests : IDisposable
         Assert.Contains("savefile = \"BonfireCollection.sl2\"\n", text);
         Assert.Contains("[[supports]]\ngame = \"darksouls3\"\n", text);
         Assert.Equal(["p1-bonfire", "p2-ds3-build"], me3.PackageIds());
-        int first = text.IndexOf("path = \"" + _f.Ds3Bonfire + "\"", StringComparison.Ordinal);
-        int second = text.IndexOf("path = \"" + _f.Ds3Build + "\"", StringComparison.Ordinal);
+        // TOML basic strings: a Windows path's backslashes are written doubled.
+        static string Toml(string path) => "path = \"" + path.Replace(@"\", @"\\") + "\"";
+        int first = text.IndexOf(Toml(_f.Ds3Bonfire), StringComparison.Ordinal);
+        int second = text.IndexOf(Toml(_f.Ds3Build), StringComparison.Ordinal);
         Assert.True(first > 0 && second > first, text);
         Assert.Contains("load_after = [{ id = \"p1-bonfire\", optional = true }]", text);
         Assert.DoesNotContain("natives", text);

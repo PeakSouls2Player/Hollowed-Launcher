@@ -79,7 +79,7 @@ public sealed class WiringFixture : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(Root, true); } catch (IOException) { }
+        try { TestTree.Delete(Root); } catch (IOException) { }
     }
 
     public string P(params string[] parts) => Path.Combine([Root, .. parts]);
