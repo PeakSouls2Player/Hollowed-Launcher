@@ -34,6 +34,7 @@ if [ -n "${LEARN:-}" ]; then
   done
 fi
 xdotool keydown space; sleep 0.25; xdotool keyup space; sleep 0.3  # with the panel closed the game does see it
+xdotool mousemove_relative 40 20; sleep 0.2; xdotool mousemove_relative -- -40 -20; sleep 0.3  # and the mouse
 sleep 2;  import -window root "$OUT/1-toast.png"
 # F1 until the log says the panel opened (focus on a virtual display can take a moment).
 for i in 1 2 3 4 5; do
@@ -41,8 +42,9 @@ for i in 1 2 3 4 5; do
   grep -q "overlay: opened" "$WORK/dscboot.log" 2>/dev/null && break
 done
 sleep 0.5; import -window root "$OUT/2-panel.png"
-# The game must not see keys while the panel is open (DirectInput is blocked).
+# The game must not see keys or mouse motion while the panel is open (DirectInput, raw input, cursor).
 xdotool keydown space; sleep 0.25; xdotool keyup space; sleep 0.3
+for i in 1 2 3 4; do xdotool mousemove_relative 60 25; sleep 0.15; done
 # "Open the Travel menu" (the window sits at 4,30 on the virtual screen)
 xdotool mousemove $TRAVEL_XY click 1
 sleep 2; import -window root "$OUT/3-after-travel-menu.png"

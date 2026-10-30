@@ -213,6 +213,13 @@ int main() {
     }
     int spaceWhileClosed = 0, spaceWhileOpen = 0;
     bool lastSpace = false;
+    // Like DS3: the camera turns from raw mouse motion, read in the message loop.
+    RAWINPUTDEVICE rid{0x01, 0x02, 0, hwnd};  // generic desktop, mouse
+    if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) printf("FAKEDS3 no raw mouse\n");
+    long rawWhileClosed = 0, rawWhileOpen = 0;
+    int cursorMovesWhileOpen = 0;
+    POINT lastSeen{};
+    bool wasOpen = false;
     SetPlayer(true);
     *g_anim = 0;
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEDS3 LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
@@ -223,6 +230,15 @@ int main() {
     while (GetTickCount64() - g_start < 45000) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_INPUT) {
+                RAWINPUT ri{};
+                UINT size = sizeof(ri);
+                if (GetRawInputData((HRAWINPUT)msg.lParam, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != UINT(-1) &&
+                    ri.header.dwType == RIM_TYPEMOUSE) {
+                    long d = labs(ri.data.mouse.lLastX) + labs(ri.data.mouse.lLastY);
+                    (g_panelOpen ? rawWhileOpen : rawWhileClosed) += d;
+                }
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -251,6 +267,13 @@ int main() {
             ClientToScreen(hwnd, &mid);
             SetCursorPos(mid.x, mid.y);
         }
+        // Cursor-delta camera: while the panel is open the game must see the cursor stand still.
+        POINT seen{};
+        GetCursorPos(&seen);
+        bool open = g_panelOpen;
+        if (open && wasOpen && (seen.x != lastSeen.x || seen.y != lastSeen.y)) cursorMovesWhileOpen++;
+        lastSeen = seen;
+        wasOpen = open;
         if (kb) {
             BYTE keys[256] = {};
             if (FAILED(kb->GetDeviceState(sizeof(keys), keys))) kb->Acquire();
@@ -262,7 +285,10 @@ int main() {
         Sleep(10);
     }
     printf("FAKEDS3 dinput space presses: %d with the panel closed, %d leaked while open\n", spaceWhileClosed, spaceWhileOpen);
+    printf("FAKEDS3 raw mouse motion: %ld with the panel closed, %ld leaked while open; cursor moves seen while open: %d\n",
+           rawWhileClosed, rawWhileOpen, cursorMovesWhileOpen);
     printf("FAKEDS3 end hello=%d rest=%d overlay_opened=%d travel_menu=%d travel_request=%d quit=%d at_title=%d\n",
            g_hello, g_rest, g_overlayOpened, g_travelOpened, g_travel, quitSeen, g_atTitle);
-    return g_hello && g_rest && quitSeen && g_atTitle && g_travel && spaceWhileOpen == 0 ? 0 : 1;
+    return g_hello && g_rest && quitSeen && g_atTitle && g_travel && spaceWhileOpen == 0 && rawWhileOpen == 0 &&
+                   cursorMovesWhileOpen <= 1 ? 0 : 1;
 }

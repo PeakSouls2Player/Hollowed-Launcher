@@ -9,6 +9,7 @@ namespace autoboot {
 namespace gamegate {
 
 static std::atomic<bool> g_closed{false};
+static std::atomic<long> g_frozenX{0}, g_frozenY{0};  // where the game thinks the cursor is
 static bool g_installed = false;
 static uintptr_t g_selfStart = 0, g_selfEnd = 0;
 
@@ -51,9 +52,59 @@ static SetCursorPosFn g_setCursorPos = nullptr;
 static ClipCursorFn g_clipCursor = nullptr;
 static KeyStateFn g_getAsyncKeyState = nullptr, g_getKeyState = nullptr;
 
+using GetCursorPosFn = BOOL(WINAPI*)(POINT*);
+static GetCursorPosFn g_getCursorPos = nullptr;
+
 static BOOL WINAPI SetCursorPosHook(int x, int y) {
     if (g_closed && !FromSelf(__builtin_return_address(0))) return TRUE;
+    if (g_closed) g_frozenX = x, g_frozenY = y;  // the overlay placed it; the game sees it stay there
     return g_setCursorPos(x, y);
+}
+
+// A game that turns the camera from cursor deltas sees a cursor that never moves.
+static BOOL WINAPI GetCursorPosHook(POINT* p) {
+    if (g_closed && p && !FromSelf(__builtin_return_address(0))) {
+        p->x = g_frozenX;
+        p->y = g_frozenY;
+        return TRUE;
+    }
+    return g_getCursorPos(p);
+}
+
+// ---- Raw input (WM_INPUT and buffered reads): DS3 turns the camera from raw mouse motion.
+
+using GetRawInputDataFn = UINT(WINAPI*)(HRAWINPUT, UINT, void*, UINT*, UINT);
+using GetRawInputBufferFn = UINT(WINAPI*)(RAWINPUT*, UINT*, UINT);
+static GetRawInputDataFn g_getRawInputData = nullptr;
+static GetRawInputBufferFn g_getRawInputBuffer = nullptr;
+
+static void Neutralise(RAWINPUT* ri) {
+    if (ri->header.dwType == RIM_TYPEMOUSE) {
+        ri->data.mouse.lLastX = 0;
+        ri->data.mouse.lLastY = 0;
+        ri->data.mouse.usButtonFlags = 0;
+        ri->data.mouse.usButtonData = 0;
+        ri->data.mouse.ulRawButtons = 0;
+        ri->data.mouse.usFlags = MOUSE_MOVE_RELATIVE;
+    } else if (ri->header.dwType == RIM_TYPEKEYBOARD) {
+        ri->data.keyboard.VKey = 0xFF;  // "no key"; games skip it
+        ri->data.keyboard.MakeCode = 0;
+        ri->data.keyboard.Message = WM_NULL;
+    }
+}
+
+static UINT WINAPI GetRawInputDataHook(HRAWINPUT h, UINT command, void* data, UINT* size, UINT headerSize) {
+    UINT r = g_getRawInputData(h, command, data, size, headerSize);
+    if (g_closed && command == RID_INPUT && data && r != UINT(-1) && r >= sizeof(RAWINPUTHEADER) &&
+        !FromSelf(__builtin_return_address(0)))
+        Neutralise(static_cast<RAWINPUT*>(data));
+    return r;
+}
+
+static UINT WINAPI GetRawInputBufferHook(RAWINPUT* data, UINT* size, UINT headerSize) {
+    UINT r = g_getRawInputBuffer(data, size, headerSize);  // still drains the queue
+    if (g_closed && data && r != UINT(-1) && !FromSelf(__builtin_return_address(0))) return 0;
+    return r;
 }
 
 static BOOL WINAPI ClipCursorHook(const RECT* rect) {
@@ -145,11 +196,18 @@ bool Install(std::string& log) {
     Hook((void*)GetProcAddress(user32, "ClipCursor"), (void*)ClipCursorHook, (void**)&g_clipCursor, "ClipCursor", log);
     Hook((void*)GetProcAddress(user32, "GetAsyncKeyState"), (void*)GetAsyncKeyStateHook, (void**)&g_getAsyncKeyState, "GetAsyncKeyState", log);
     Hook((void*)GetProcAddress(user32, "GetKeyState"), (void*)GetKeyStateHook, (void**)&g_getKeyState, "GetKeyState", log);
+    Hook((void*)GetProcAddress(user32, "GetCursorPos"), (void*)GetCursorPosHook, (void**)&g_getCursorPos, "GetCursorPos", log);
+    Hook((void*)GetProcAddress(user32, "GetRawInputData"), (void*)GetRawInputDataHook, (void**)&g_getRawInputData, "GetRawInputData", log);
+    Hook((void*)GetProcAddress(user32, "GetRawInputBuffer"), (void*)GetRawInputBufferHook, (void**)&g_getRawInputBuffer, "GetRawInputBuffer", log);
     g_installed = true;
     return true;
 }
 
 void SetClosed(bool closed) {
+    if (closed && !g_closed) {
+        POINT p{};
+        if (g_getCursorPos ? g_getCursorPos(&p) : GetCursorPos(&p)) g_frozenX = p.x, g_frozenY = p.y;
+    }
     g_closed = closed;
     if (closed && g_clipCursor) g_clipCursor(nullptr);  // free the cursor at once
 }
