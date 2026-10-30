@@ -19,6 +19,15 @@ public sealed class WikitextTests
     }
 
     [Fact]
+    public void ImageNames_AreValidWindowsFileNames()
+    {
+        Assert.Matches(@"^Solaire of Astora-[0-9A-F]{8}\.jpg$", WikiImageNames.Safe("File:Solaire of Astora.jpg"));
+        string odd = WikiImageNames.Safe("File:Dark Souls Patch 1.07 \"tumblebuff glitch\"");
+        Assert.DoesNotContain(odd, c => Path.GetInvalidFileNameChars().Contains(c));
+        Assert.DoesNotContain(".", odd);
+    }
+
+    [Fact]
     public void Render_KeepsColonLinksToCategories() =>
         Assert.StartsWith("[b]Anor Londo[/b] is a location in [i][url=page:Dark Souls]Dark Souls[/url][/i].",
             Wikitext.Render("'''Anor Londo''' is a [[:Category:Locations|location]] in ''[[Dark Souls]]''. [[Category:Locations]]").Bbcode);

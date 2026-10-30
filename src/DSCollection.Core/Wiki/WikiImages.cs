@@ -79,7 +79,9 @@ public static class WikiImageNames
     {
         string n = Wikitext.NormalizeFile(file);
         string ext = Path.GetExtension(n).ToLowerInvariant();
-        string stem = new(Path.GetFileNameWithoutExtension(n).Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '(' or ')' ? c : '_').ToArray());
+        // A name like 'Patch 1.07 "glitch"' has no real extension: the whole name is the stem.
+        if (ext.Length > 6 || !ext.Skip(1).All(char.IsAsciiLetterOrDigit)) ext = "";
+        string stem = new((ext.Length == 0 ? n : Path.GetFileNameWithoutExtension(n)).Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '(' or ')' ? c : '_').ToArray());
         if (stem.Length > 60) stem = stem[..60];
         string hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(n.ToLowerInvariant())))[..8];
         return $"{stem.Trim()}-{hash}{ext}";
