@@ -125,6 +125,7 @@ public partial class SettingsPage : Control
         }
 
         var right = Column(cols);
+        HealthSection(right);
         var themes = Section(right, "Worlds");
         var about = Ui.Label("Each world can have its own backdrop and music. Put background.ogv (Theora video) or a still (png, jpg), and music.ogg, mp3 or wav, into its folder.", "DimLabel");
         about.AutowrapMode = TextServer.AutowrapMode.WordSmart;

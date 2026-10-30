@@ -27,6 +27,7 @@ public static class Program
 
         {ModsCommand.Usage}
         {FrameGenCommand.Usage}
+        {HealthCommand.Usage}
 
         dsc show (read-only):
 
@@ -71,6 +72,8 @@ public static class Program
             return ModsCommand.Run(args, Console.Out, Console.Error);
         if (args[0] == "difficulty")
             return DifficultyCommand.Run(args, Console.Out, Console.Error);
+        if (args[0] == "health")
+            return HealthCommand.Run(args, Console.Out, Console.Error);
         if (args[0] == "framegen")
             return FrameGenCommand.Run(args, Console.Out, Console.Error);
         if (args[0] is "import" or "write" or "migrate")
