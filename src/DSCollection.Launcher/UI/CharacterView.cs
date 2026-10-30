@@ -169,6 +169,9 @@ public partial class CharacterView : SubViewportContainer
     /// Seats the character at a bonfire (Home): the fire becomes the main light, the camera frames both, and dragging
     /// turns the whole scene. The inventory keeps the plain stage.
     /// </summary>
+    /// <summary>The bonfire scene, once <see cref="UseBonfireScene"/> has set it up.</summary>
+    public BonfireScene? Bonfire => _bonfire;
+
     public void UseBonfireScene()
     {
         if (_bonfire != null) return;
@@ -344,6 +347,8 @@ public partial class CharacterView : SubViewportContainer
             if (Meshes.Build(part.Model, part.Meshes, character.Look) is not { } mesh) continue;
             _stage.AddChild(new MeshInstance3D { Name = part.Role, Mesh = mesh, Transform = PartMeshes.ToTransform(part.Transform) });
         }
+        // At the bonfire, set the character down on the floor: its lowest point (a seated pose's hips or feet) at zero.
+        if (_bonfire != null) _stage.Position = BonfireScene.SeatPosition with { Y = -LowestPoint() };
         FadeIn();
         SetStatus(character.Notes.Count == 0 ? "Drag to turn · scroll to zoom · double-click to reset" : string.Join("\n", character.Notes.Take(3)));
     }
@@ -367,6 +372,19 @@ public partial class CharacterView : SubViewportContainer
         _idleSpin = true;
         FadeIn();
         SetStatus(caption);
+    }
+
+    /// <summary>The lowest point of what is on the stage, in the stage's own space.</summary>
+    float LowestPoint()
+    {
+        float low = float.MaxValue;
+        foreach (var child in _stage.GetChildren())
+        {
+            if (child is not MeshInstance3D { Mesh: { } mesh } mi) continue;
+            var box = mesh.GetAabb();
+            for (int i = 0; i < 8; i++) low = Mathf.Min(low, (mi.Transform * box.GetEndpoint(i)).Y);
+        }
+        return low == float.MaxValue ? 0 : low;
     }
 
     void FadeIn()

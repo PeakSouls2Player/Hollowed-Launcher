@@ -632,6 +632,8 @@ public partial class InventoryScreen : Control
             return;
         }
 
+        AddEquipPreview(item);
+
         foreach (var group in d.Stats.GroupBy(s => s.Group))
         {
             _detail.AddChild(Ui.Margin(Ui.Label(group.Key.ToUpperInvariant(), "Caption"), 0, 8, 0, 0));
@@ -685,6 +687,58 @@ public partial class InventoryScreen : Control
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _detail.AddChild(Ui.Margin(l, 0, 8, 0, 0));
         }
+    }
+
+    IReadOnlyDictionary<string, int> CharacterStats() =>
+        _current?.Character.Stats.ToDictionary(kv => kv.Key.ToUpperInvariant(), kv => kv.Value) ?? new Dictionary<string, int>();
+
+    /// <summary>Your status with the draft as it is, or with <paramref name="item"/> put in <paramref name="slot"/>.</summary>
+    IReadOnlyList<ItemStat>? StatusWith(EquipSlot? slot, InventoryItem? item)
+    {
+        if (InventoryData.Ready is not { } catalog || _draft is not { } draft) return null;
+        return LoadoutStats.Of(catalog, draft.Slots, s => slot is EquipSlot target && s == target ? item : draft[s], CharacterStats());
+    }
+
+    /// <summary>
+    /// The game's equip preview: what equipping the item in the chosen slot does to your status (attack rating,
+    /// absorption, resistances, poise, weight), each change with an arrow, green when better and red when worse.
+    /// </summary>
+    void AddEquipPreview(InventoryItem item)
+    {
+        if (_selectedSlot is not EquipSlot slot || _draft is not { } draft || draft[slot] == item) return;
+        if (!draft.Candidates(slot).Contains(item)) return;
+        var before = StatusWith(null, null);
+        var after = StatusWith(slot, item);
+        if (before == null || after == null) return;
+        var changes = after.Select(a => (After: a, Before: before.FirstOrDefault(b => b.Group == a.Group && b.Name == a.Name)))
+            .Where(x => x.Before == null || Math.Abs(x.Before.Value - x.After.Value) >= 0.05).ToList();
+        _detail.AddChild(Ui.Margin(Ui.Label($"IF EQUIPPED  ·  {slot.Label.ToUpperInvariant()}", "Caption"), 0, 8, 0, 0));
+        if (changes.Count == 0)
+        {
+            _detail.AddChild(Ui.Label("No change to your status.", "DimLabel"));
+            return;
+        }
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 12);
+        foreach (var (a, b) in changes)
+        {
+            var name = Ui.Label(a.Group is "Absorption" or "Resistance" or "Equipment" ? a.Name : $"{a.Group} {a.Name.ToLowerInvariant()}", "BodyLabel");
+            name.CustomMinimumSize = new Vector2(150, 0);
+            grid.AddChild(name);
+            var was = Ui.Label(b?.Text ?? "–", "DimLabel", HorizontalAlignment.Right);
+            was.CustomMinimumSize = new Vector2(46, 0);
+            grid.AddChild(was);
+            bool better = b == null || (a.LowerIsBetter ? a.Value < b.Value : a.Value > b.Value);
+            var arrow = Ui.Label(better ? "▲" : "▼", "BodyLabel", HorizontalAlignment.Center);
+            var color = better ? new Color("8fc27a") : LauncherTheme.Danger;
+            arrow.AddThemeColorOverride("font_color", color);
+            grid.AddChild(arrow);
+            var now = Ui.Label(a.Text, "ValueLabel", HorizontalAlignment.Right);
+            now.AddThemeColorOverride("font_color", color);
+            now.CustomMinimumSize = new Vector2(46, 0);
+            grid.AddChild(now);
+        }
+        _detail.AddChild(grid);
     }
 
     static string Delta(double value, double? other, bool lowerIsBetter, string format)

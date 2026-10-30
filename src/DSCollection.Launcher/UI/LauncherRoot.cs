@@ -62,6 +62,7 @@ public partial class LauncherRoot : Control
         _ui = UiSettings.Load();
         _world = _ui.World;
         CharacterAssets.Configure(_settings);
+        BonfireScene.Configure(_settings);
         ThemeAssets.EnsureFolders();
         RegisterInput();
 

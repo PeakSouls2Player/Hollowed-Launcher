@@ -1,3 +1,7 @@
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Hubs;
+using DSCollection.Launcher.UI.Render;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
@@ -6,7 +10,8 @@ namespace DSCollection.Launcher.UI.Shell;
 /// Home's resting place: a bonfire (an ash mound with bones, the coiled sword, a living fire, embers rising) for the
 /// character to sit at. It sits inside CharacterView's turntable, so dragging turns the fire and the character
 /// together. The fire is the scene's main light and flickers; the coiled sword glows where it meets the embers.
-/// Everything is drawn here, nothing comes from the games.
+/// When the world's hub can be read from the player's own unpacked game data (DS3: Firelink Shrine), the real map and
+/// its bonfire are placed around the fire instead of the drawn mound and ground (<see cref="ShowHubAsync"/>).
 /// </summary>
 public partial class BonfireScene : Node3D
 {
@@ -36,19 +41,61 @@ public partial class BonfireScene : Node3D
     const float LightEnergy = 1.5f, LightHeight = 0.55f;
 
     OmniLight3D _light = null!, _bounce = null!;
+    Node3D _fire = null!, _drawn = null!;
+    readonly Dictionary<Game, Node3D> _hubs = new();
+    Game? _wantedHub;
+
+    static IReadOnlyList<string> _ds3Dirs = [];
+    static readonly Dictionary<Game, Task<HubMap?>> Loads = new();
+
+    /// <summary>Where the hubs are read from (the unpacked DS3 data folders). Call once at startup.</summary>
+    public static void Configure(LauncherSettings settings) => _ds3Dirs = settings.ResolveDs3DataDirs();
+
+    /// <summary>The hub drawn for a world, if one is known for it.</summary>
+    /// Off unless DSC_HUBS=1 while the hub views are being tuned.
+    static HubSpec? SpecFor(Game game) => System.Environment.GetEnvironmentVariable("DSC_HUBS") != "1" ? null : game switch
+    {
+        Game.Ds3 => HubMaps.Ds3Firelink,
+        _ => null,
+    };
+
+    /// <summary>Starts reading a world's hub in the background (once; later calls share the result).</summary>
+    public static Task<HubMap?> Load(Game game)
+    {
+        if (Loads.TryGetValue(game, out var task)) return task;
+        var spec = SpecFor(game);
+        var dirs = _ds3Dirs;
+        task = spec == null || dirs.Count == 0
+            ? Task.FromResult<HubMap?>(null)
+            : Task.Run(() =>
+            {
+                try { return HubMaps.LoadDs3(dirs, spec); }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    GD.PushWarning($"Hub {spec.Title}: {ex.Message}");
+                    return null;
+                }
+            });
+        return Loads[game] = task;
+    }
     readonly FastNoiseLite _noise = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 1f };
     float _time;
 
     public override void _Ready()
     {
-        var fire = new Node3D { Position = FirePosition };
+        var fire = _fire = new Node3D { Position = FirePosition };
         AddChild(fire);
 
-        AddChild(Ground());
-        fire.AddChild(LightPool());
-        fire.AddChild(AshMound());
-        foreach (var bone in Bones()) fire.AddChild(bone);
-        fire.AddChild(CoiledSword());
+        // The drawn bonfire and ground, shown until (or unless) a real hub replaces them.
+        _drawn = new Node3D();
+        fire.AddChild(_drawn);
+        var ground = Ground();
+        ground.Position -= FirePosition;
+        _drawn.AddChild(ground);
+        _drawn.AddChild(LightPool());
+        _drawn.AddChild(AshMound());
+        foreach (var bone in Bones()) _drawn.AddChild(bone);
+        _drawn.AddChild(CoiledSword());
         foreach (var flame in Flames()) fire.AddChild(flame);
         fire.AddChild(Embers());
 
@@ -75,6 +122,65 @@ public partial class BonfireScene : Node3D
         _light.LightEnergy = LightEnergy * flicker;
         _bounce.LightEnergy = 0.6f * flicker;
         _light.Position = new Vector3(0.025f * _noise.GetNoise1D(200 + _time * 3f), LightHeight + 0.03f * quick, 0.025f * _noise.GetNoise1D(300 + _time * 3f));
+    }
+
+    /// <summary>The camera's view into a hub: the hub is turned by this about the bonfire (degrees).</summary>
+    static float ViewYaw(Game game) =>
+        float.TryParse(System.Environment.GetEnvironmentVariable("DSC_HUB_YAW"), out var y) ? y : game switch
+        {
+            Game.Ds3 => 0f,
+            _ => 0f,
+        };
+
+    /// <summary>
+    /// Shows <paramref name="game"/>'s hub round the fire, reading and building it the first time (the build is spread
+    /// over frames so the launcher keeps moving). Worlds without a hub, or without game data, keep the drawn bonfire.
+    /// Returns once the scene shows what was asked for, or a newer call took over.
+    /// </summary>
+    public async Task ShowHubAsync(Game game)
+    {
+        _wantedHub = game;
+        if (!_hubs.ContainsKey(game))
+        {
+            var map = await Load(game);
+            if (_wantedHub != game || !IsInsideTree()) return;
+            if (map != null && map.Pieces.Count > 0 && !_hubs.ContainsKey(game))
+            {
+                var node = new Node3D { Name = $"Hub_{game}", Visible = false, RotationDegrees = new Vector3(0, ViewYaw(game), 0) };
+                _fire.AddChild(node);
+                _hubs[game] = node;
+                ulong t0 = Time.GetTicksMsec();
+                await BuildHub(node, map);
+                GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
+                if (_wantedHub != game || !IsInsideTree()) return;
+            }
+        }
+        foreach (var (g, node) in _hubs) node.Visible = g == game;
+        bool real = _hubs.ContainsKey(game);
+        _drawn.Visible = !real;
+        // Inside a hub the fire has a room to light.
+        _light.OmniRange = real ? 14f : 5f;
+        _light.OmniAttenuation = real ? 1.6f : 1.1f;
+    }
+
+    async Task BuildHub(Node3D root, HubMap map)
+    {
+        var meshes = new Dictionary<Model.Models.PartModel, ArrayMesh?>();
+        var started = Time.GetTicksMsec();
+        foreach (var piece in map.Pieces)
+        {
+            if (!meshes.TryGetValue(piece.Model, out var mesh))
+                meshes[piece.Model] = mesh = CharacterAssets.Meshes.Build(piece.Model, piece.Model.Meshes);
+            if (mesh != null)
+                root.AddChild(new MeshInstance3D { Mesh = mesh, Transform = PartMeshes.ToTransform(piece.Transform) });
+            // Keep each frame short: building meshes and decoding textures happens here, on the main thread.
+            if (Time.GetTicksMsec() - started > 12)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!IsInsideTree()) return;
+                started = Time.GetTicksMsec();
+            }
+        }
     }
 
     // ---- pieces --------------------------------------------------------------------------------------------------

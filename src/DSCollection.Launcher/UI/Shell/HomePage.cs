@@ -175,8 +175,29 @@ public partial class HomePage : Control
         }
         _travel.Text = $"TRAVEL TO {WorldStyle.For(game).Realm.ToUpperInvariant()}";
         ShowCard(game, animate: changed);
+        ShowHub(game);
         if (announce && changed) WorldFocused?.Invoke(game);
         else if (announce && !changed) WorldFocused?.Invoke(game);
+    }
+
+    Game? _hubWanted;
+
+    /// <summary>
+    /// Moves the bonfire to the world's hub (Firelink Shrine, Majula ...): read in the background, then a short fade
+    /// while the scene swaps. The drawn bonfire stays until the hub is ready.
+    /// </summary>
+    async void ShowHub(Game game)
+    {
+        if (_view.Bonfire is not { } scene || _hubWanted == game) return;
+        _hubWanted = game;
+        await BonfireScene.Load(game);
+        if (_hubWanted != game || !IsInsideTree()) return;
+        var fade = _view.CreateTween();
+        fade.TweenProperty(_view, "modulate:a", 0f, 0.25f).SetTrans(Tween.TransitionType.Sine);
+        await ToSignal(fade, Tween.SignalName.Finished);
+        await scene.ShowHubAsync(game);
+        if (_hubWanted != game || !IsInsideTree()) return;
+        _view.CreateTween().TweenProperty(_view, "modulate:a", 1f, 0.5f).SetTrans(Tween.TransitionType.Sine);
     }
 
     void Refresh()
