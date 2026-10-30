@@ -142,6 +142,35 @@ public static class CharacterAssets
         return null;
     });
 
+    /// <summary>
+    /// Armoured humans in their own gear, side by side (the Bosses page's human lords): DS3 figures on DS3's body,
+    /// DS2 figures on DS2's body with DS2's own part models. Off the main thread; null when there is no 3D data.
+    /// </summary>
+    public static async Task<AssembledCharacter?> AssembleFiguresAsync(Game game, IReadOnlyList<HumanFigure> figures)
+    {
+        var assembler = await _assembler.ConfigureAwait(false);
+        if (assembler == null || figures.Count == 0) return null;
+        return await Task.Run(() =>
+        {
+            const float Gap = 1.1f;
+            var parts = new List<PlacedPart>();
+            var notes = new List<string>();
+            Appearance? look = null;
+            for (int i = 0; i < figures.Count; i++)
+            {
+                var f = figures[i];
+                AssembledCharacter one = game == Game.Ds2 && _ds2.Value is { } ds2
+                    ? ds2.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, On(Game.Ds2, Pose.Ds3Idle), Appearance.Default, modelNumbers: true)
+                    : assembler.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, Pose.Ds3Idle, Appearance.Default);
+                var shift = System.Numerics.Matrix4x4.CreateTranslation((i - (figures.Count - 1) / 2f) * Gap, 0, 0);
+                parts.AddRange(one.Parts.Select(p => p with { Transform = p.Transform * shift }));
+                notes.AddRange(one.Notes);
+                look ??= one.Look;
+            }
+            return new AssembledCharacter(parts, notes, look);
+        }).ConfigureAwait(false);
+    }
+
     /// <summary>One item's part (DS3 model), off the main thread.</summary>
     public static async Task<PartModel?> ItemPartAsync(Game game, InventoryItem item)
     {

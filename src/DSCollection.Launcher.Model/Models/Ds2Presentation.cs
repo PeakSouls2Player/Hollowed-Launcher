@@ -86,8 +86,10 @@ public sealed class Ds2CharacterAssembler
     /// <summary>The pose used when <see cref="Assemble"/> is given none.</summary>
     public Pose RestPose { get; set; } = Pose.Ds2Rest;
 
+    /// <param name="modelNumbers">The ids are DS2's own part model numbers (hd_XXXX_m, wp_XXXX_m: an NPC's gear, the
+    /// Bosses page's armoured humans), not DS3 items to look up in GearPort's table.</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
-        Appearance? look = null)
+        Appearance? look = null, bool modelNumbers = false)
     {
         pose ??= RestPose;
         var skeleton = _skeleton.Value;
@@ -114,7 +116,7 @@ public sealed class Ds2CharacterAssembler
                      (SlotKind.Hands, hands, "arm", "am"), (SlotKind.Legs, legs, "leg", "lg"),
                  })
         {
-            int? model = id is int v ? _map.Armor(v) : null;
+            int? model = id is int v ? modelNumbers ? v : _map.Armor(v) : null;
             if (id is int missing && model == null) notes.Add($"{slot}: no DS2 version of armor {missing} in GearPort's table");
             var part = model is int m ? LoadPart(folder, $"{prefix}_{m:D4}_m") : null;
             if (model is int mm && part == null) notes.Add($"{slot}: {prefix}_{mm:D4}_m.bnd not found");
@@ -141,7 +143,7 @@ public sealed class Ds2CharacterAssembler
         foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
         {
             if (id is not int wid) continue;
-            if (_map.Weapon(wid) is not { } w) { notes.Add($"{role}: no DS2 version of weapon {wid}"); continue; }
+            if ((modelNumbers ? (false, [wid]) : _map.Weapon(wid)) is not { } w) { notes.Add($"{role}: no DS2 version of weapon {wid}"); continue; }
             var model = w.Models.Select(m => w.Shield
                     ? LoadPart("shield", $"sd_{m:D4}_m") ?? LoadPart("weapon", $"wp_{m:D4}_m")
                     : LoadPart("weapon", $"wp_{m:D4}_m") ?? LoadPart("shield", $"sd_{m:D4}_m"))

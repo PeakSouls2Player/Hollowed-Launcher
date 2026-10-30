@@ -239,9 +239,34 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     string NameOf(BinderFile f) => f.ID >= 0 && f.ID < sourceNames.Count ? sourceNames[f.ID] : f.Name;
     bool Unwanted(BinderFile f) => new[] { "die", "dead", "death", "dmg", "damage", "idle", "wait", "guard", "parry", "down", "fall" }
         .Any(w => NameOf(f).Contains(w, StringComparison.OrdinalIgnoreCase));
+    // Of several named attacks, the one that moves the body most: the boss's signature swing rather than the generic
+    // a00_13 jump attack many DS2 bosses share (their poses would all look alike).
+    BinderFile? MostMoving(List<BinderFile> clips)
+    {
+        BinderFile? top = null; double topScore = -1;
+        foreach (var f in clips.Take(40))
+        {
+            NsaAnim a;
+            try { a = NsaCodec.Decode(NsaFile.Parse(f.Bytes)); } catch (Exception) { continue; }
+            double score = 0;
+            for (int fr = 0; fr < a.Frames; fr += Math.Max(1, a.Frames / 12))
+            {
+                double sum = 0;
+                for (int c = 0; c < a.ChannelCount; c++)
+                {
+                    var q0 = a.Rot[c][0]; var q = a.Rot[c][fr];
+                    sum += 1 - Math.Abs(q0.W * q.W + q0.X * q.X + q0.Y * q.Y + q0.Z * q.Z);
+                }
+                score = Math.Max(score, sum);
+            }
+            if (NameOf(f).Contains("a00_13", StringComparison.OrdinalIgnoreCase)) score *= 0.5;
+            if (score > topScore) { topScore = score; top = f; }
+        }
+        return top;
+    }
     bool Attack(BinderFile f) => new[] { "attack", "atk" }.Any(w => NameOf(f).Contains(w, StringComparison.OrdinalIgnoreCase));
     var pick = nsas.Where(f => IdOf(f) is >= 3000 and < 4000 && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
-               ?? nsas.Where(f => Attack(f) && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
+               ?? MostMoving(nsas.Where(f => Attack(f) && !Unwanted(f)).ToList())
                ?? nsas.Where(f => IdOf(f) > 0 && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
                ?? nsas.Where(f => IdOf(f) > 0).OrderBy(IdOf).FirstOrDefault() ?? throw new InvalidDataException("no clip");
     var anim = NsaCodec.Decode(NsaFile.Parse(pick.Bytes));

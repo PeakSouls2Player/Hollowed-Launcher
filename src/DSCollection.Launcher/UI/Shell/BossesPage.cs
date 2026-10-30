@@ -452,6 +452,20 @@ public partial class BossesPage : Control
     static async Task ShowModel(CharacterView stage, Game game, BossEntry boss, Func<bool> current)
     {
         var entry = BossAssets.Entry(game, boss.Id);
+        if ((entry == null || entry.Models.Count == 0) && BossAssets.HumansOf(game, boss.Id) is { Count: > 0 } humans)
+        {
+            stage.SetStatus("Summoning…");
+            DSCollection.Launcher.Model.Models.AssembledCharacter? figures = null;
+            try { figures = await CharacterAssets.AssembleFiguresAsync(game, humans); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+            if (!current() || !stage.IsInsideTree()) return;
+            if (figures != null && figures.Parts.Count > 0)
+            {
+                stage.ShowCharacter(figures);
+                stage.SetStatus(humans.Count == 1 ? $"{humans[0].Name}, in their own gear  ·  drag to turn" : $"{string.Join(", ", humans.Select(h => h.Name))}  ·  drag to turn");
+                return;
+            }
+        }
         if (entry == null || entry.Models.Count == 0)
         {
             stage.ShowMannequin(entry == null ? "No model listed for this lord (data/bosses/models.tsv)." : "An armoured human: no creature model of their own.");

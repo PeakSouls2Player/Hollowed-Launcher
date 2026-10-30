@@ -41,7 +41,7 @@ ds2	smelter-demon	c3050
 ds2	old-iron-king	c6070	
 ds2	scorpioness-najka	c5030	
 ds2	royal-rat-authority	c6280	
-ds2	prowling-magus-and-congregation	human	human NPC (c0001 wearing armor)
+ds2	prowling-magus-and-congregation	c1370 c1470 c1060	the Magus (c1370) with Undead Supplicant (c1470) and Hollow Priest (c1060) of the Congregation; EnemyParam 137021/147004/106001
 ds2	the-dukes-dear-freja	c6030	
 ds2	royal-rat-vanguard	c2261	
 ds2	the-rotten	c3260	
@@ -59,7 +59,7 @@ ds2	aldia-scholar-of-the-first-sin	c6920
 ds2	darklurker	c5061	
 ds2	elana-the-squalid-queen	c6820	
 ds2	sinh-the-slumbering-dragon	c6810	
-ds2	graverobber-varg-and-cerah	human	human NPCs (c0001 wearing armor)
+ds2	graverobber-varg-and-cerah	human	human NPCs (c0001 wearing armor): see humans.tsv
 ds2	fume-knight	c6750	
 ds2	sir-alonne	c6800	
 ds2	blue-smelter-demon	c3052	
@@ -88,6 +88,6 @@ ds3	soul-of-cinder	c5280
 ds3	champions-gravetender	c6030 human	Gravetender is a human NPC; Greatwolf is c6030
 ds3	sister-friede	c6020	
 ds3	demon-prince	c5020	
-ds3	halflight-spear-of-the-church	human	human NPC (c0000 wearing armor)
+ds3	halflight-spear-of-the-church	human	human NPC (c0000 wearing armor): see humans.tsv
 ds3	darkeater-midir	c6211	
 ds3	slave-knight-gael	c6200	

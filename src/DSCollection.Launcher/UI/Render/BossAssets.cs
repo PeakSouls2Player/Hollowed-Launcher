@@ -49,6 +49,11 @@ public static class BossAssets
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException) { return null; }
     }
 
+    static readonly Lazy<BossHumans> Humans = new(() => new BossHumans(DataFiles.FindUp(Path.Combine("data", "bosses", "humans.tsv"))));
+
+    /// <summary>The fight's armoured humans (data/bosses/humans.tsv), drawn as players in their gear.</summary>
+    public static IReadOnlyList<HumanFigure> HumansOf(Game game, string bossId) => Humans.Value.Of(game, bossId);
+
     /// <summary>The table row for a boss (its chr models, or a note when there is no creature model).</summary>
     public static BossModelEntry? Entry(Game game, string bossId) => Models.Value.Entry(game, bossId);
 
