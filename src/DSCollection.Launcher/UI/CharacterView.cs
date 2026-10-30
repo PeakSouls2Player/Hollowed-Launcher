@@ -10,7 +10,9 @@ namespace DSCollection.Launcher.UI;
 /// <summary>
 /// The 3D stage in the middle of the inventory screen: the character (or one item) in its own world, lit like the
 /// games' equipment screens, drawn over the shell's backdrop (the viewport is transparent, with no sky or background).
-/// Drag (or the right stick) to turn, scroll (or the triggers) to zoom, double-click to reset. Without DS3 data it shows a plain mannequin and says why.
+/// Drag (or the right stick) to turn, with a little inertia on release, scroll (or the triggers) to zoom, double-click
+/// to reset. Without DS3 data it shows a plain mannequin and says why. A <see cref="Showcase"/> stage (the Bosses page,
+/// the Codex) adds a studio light rig, a soft contact shadow, a fade-in, a "Summoning…" placeholder and a small hint.
 /// </summary>
 public partial class CharacterView : SubViewportContainer
 {
@@ -30,6 +32,20 @@ public partial class CharacterView : SubViewportContainer
     float _keyScale = 1f, _rimScale = 1f;
     Tween? _moodTween;
     int _generation;
+    // Where double-click returns to: the framing of what is shown.
+    float _homeDistance = DefaultDistance, _homeHeight = 1.05f, _homeLook = 1.0f, _minZoom = MinDistance;
+    // Inertia: the turn speed while dragging, carried on after release. _calm: seconds since the viewer last touched it.
+    float _velocity, _dragDelta, _spin, _calm = 99f;
+    bool _showcase, _studio;
+    DirectionalLight3D? _head;
+    MeshInstance3D? _contact;
+    Label? _hint, _pending;
+    Tween? _pendingTween;
+    int _pendingGeneration = -1;
+    static bool _hintSeen;
+
+    /// <summary>Seconds after the viewer lets go before the idle turn starts again, and its speeds (radians a second).</summary>
+    const float IdleResume = 4f, IdleSpeed = 0.35f, ShowcaseSpeed = 0.22f;
 
     static PartMeshes Meshes => CharacterAssets.Meshes;
 
@@ -123,8 +139,151 @@ public partial class CharacterView : SubViewportContainer
         };
         AddChild(_status);
 
+        SetUpShowcase();
         ApplyMood(LauncherMood.Current, 0.01f);
         LauncherMood.Changed += OnMood;
+    }
+
+    /// <summary>
+    /// A showcase stage (the Bosses page, the Codex): a soft light from the camera and more ambient so dark armour and
+    /// creatures never read as black silhouettes, a stronger rim, a little bloom on what glows, a soft contact shadow
+    /// under the model, a fade-in, a "Summoning…" placeholder while a model loads and a small hint until first touched.
+    /// Set before the stage enters the tree (or any time after).
+    /// </summary>
+    public bool Showcase
+    {
+        get => _showcase;
+        set
+        {
+            _showcase = value;
+            if (IsNodeReady()) { SetUpShowcase(); ApplyMood(LauncherMood.Current, 0.3f); }
+        }
+    }
+
+    /// <summary>A studio look for items: the key and rim lights near white instead of the game's bonfire colours.</summary>
+    public bool Studio
+    {
+        get => _studio;
+        set
+        {
+            if (_studio == value) return;
+            _studio = value;
+            if (IsNodeReady()) ApplyMood(LauncherMood.Current, 0.4f);
+        }
+    }
+
+    void SetUpShowcase()
+    {
+        if (!_showcase || _head != null) return;
+        // A soft light from the camera fills whatever faces the viewer; the key still shapes and shadows.
+        _head = new DirectionalLight3D { LightEnergy = 0.3f, LightSpecular = 0.3f, ShadowEnabled = false };
+        _camera.AddChild(_head);
+        _env.AmbientLightEnergy = 0.7f;
+        // Bloom only on what glows (a Smelter Demon's seams, a catalyst's gem): lit armour stays under the threshold.
+        _env.GlowEnabled = true;
+        _env.GlowIntensity = 0.6f;
+        _env.GlowBloom = 0f;
+        _env.GlowHdrThreshold = 1.0f;
+
+        _contact = new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = Vector2.One },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0, 0.004f, 0),
+            MaterialOverride = new ShaderMaterial { Shader = ContactShader },
+            Visible = false,
+        };
+        _viewport.AddChild(_contact);
+
+        _hint = new Label
+        {
+            Text = "Drag to turn  ·  scroll to zoom  ·  double-click to reset",
+            ThemeTypeVariation = "Caption",
+            HorizontalAlignment = HorizontalAlignment.Right,
+            AnchorLeft = 0, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
+            OffsetLeft = 16, OffsetRight = -16, OffsetTop = 12, OffsetBottom = 32,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Modulate = new Color(1, 1, 1, 0.55f),
+            Visible = !_hintSeen,
+        };
+        AddChild(_hint);
+
+        _pending = new Label
+        {
+            Text = "Summoning…",
+            ThemeTypeVariation = "ItalicLabel",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        _pending.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_pending);
+    }
+
+    static Shader? _contactShader;
+
+    /// <summary>A round, soft shadow where the model meets the floor, darkest at the middle.</summary>
+    static Shader ContactShader => _contactShader ??= new Shader
+    {
+        Code = """
+            shader_type spatial;
+            render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+            uniform float strength = 0.5;
+            void fragment() {
+                float r = length(UV - vec2(0.5)) * 2.0;
+                ALBEDO = vec3(0.0);
+                ALPHA = strength * pow(clamp(1.0 - r, 0.0, 1.0), 1.6);
+            }
+            """,
+    };
+
+    /// <summary>Lays the contact shadow under a model standing at the stage's middle, <paramref name="width"/> metres across.</summary>
+    void SetContact(float width)
+    {
+        if (_contact == null) return;
+        _contact.Scale = new Vector3(Mathf.Max(width, 0.01f), 1, Mathf.Max(width, 0.01f));
+        _contact.Visible = width > 0;
+    }
+
+    /// <summary>
+    /// Says a model is on its way: a showcase stage fades in a pulsing <paramref name="text"/> over the stage, only if
+    /// nothing has been shown 200 ms later (quick loads show no placeholder at all); other stages put it in the caption.
+    /// </summary>
+    public async void ShowPending(string text = "Summoning…")
+    {
+        if (!_showcase || _pending == null) { SetStatus(text); return; }
+        int generation = _generation;
+        _pendingGeneration = generation;
+        if (!IsInsideTree()) return;
+        await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+        if (!IsInsideTree() || _pendingGeneration != generation || _generation != generation) return;
+        _pending.Text = text;
+        _pending.Visible = true;
+        _pending.Modulate = new Color(1, 1, 1, 0);
+        _pendingTween?.Kill();
+        _pendingTween = CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _pendingTween.TweenProperty(_pending, "modulate:a", 0.85f, 0.7f);
+        _pendingTween.TweenProperty(_pending, "modulate:a", 0.3f, 0.7f);
+    }
+
+    void HidePending()
+    {
+        _pendingGeneration = -1;
+        _pendingTween?.Kill();
+        _pendingTween = null;
+        if (_pending != null) _pending.Visible = false;
+    }
+
+    /// <summary>The viewer handled the stage: the idle turn pauses, and the hint goes for the rest of the session.</summary>
+    void Touched()
+    {
+        _calm = 0;
+        if (_hint is not { Visible: true } hint) return;
+        _hintSeen = true;
+        var t = CreateTween();
+        t.TweenProperty(hint, "modulate:a", 0f, 0.4f);
+        t.TweenCallback(Callable.From(() => hint.Visible = false));
     }
 
     public override void _ExitTree() => LauncherMood.Changed -= OnMood;
@@ -246,12 +405,23 @@ public partial class CharacterView : SubViewportContainer
     {
         _moodTween?.Kill();
         _moodTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        if (_studio)
+        {
+            key = key.Lerp(Colors.White, 0.7f);
+            rim = rim.Lerp(Colors.White, 0.5f);
+        }
+        float rimBoost = _showcase ? 1.3f : 1f;
+        if (_head != null)
+        {
+            _moodTween.TweenProperty(_head, "light_color", key.Lerp(Colors.White, 0.6f), seconds);
+            _moodTween.TweenProperty(_head, "light_energy", 0.3f * energy, seconds);
+        }
         _moodTween.TweenProperty(_key, "light_color", key, seconds);
         _moodTween.TweenProperty(_key, "light_energy", 1.7f * energy * _keyScale, seconds);
         // The fill only lifts the shadows, so it takes the mood's ambient colour and adds no tint of its own.
         _moodTween.TweenProperty(_fill, "light_color", ambient, seconds);
         _moodTween.TweenProperty(_rim, "light_color", rim, seconds);
-        _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy * _rimScale, seconds);
+        _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy * _rimScale * rimBoost, seconds);
         _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);
     }
 
@@ -261,17 +431,19 @@ public partial class CharacterView : SubViewportContainer
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
                 _dragging = b.Pressed;
+                if (b.Pressed) { _velocity = 0; _dragDelta = 0; Touched(); }
                 if (b.DoubleClick) ResetCamera();
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
-                _targetDistance = Mathf.Clamp(_targetDistance * 0.9f, MinDistance, _maxZoom); AcceptEvent();
+                _targetDistance = Mathf.Clamp(_targetDistance * 0.9f, _minZoom, _maxZoom); Touched(); AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
-                _targetDistance = Mathf.Clamp(_targetDistance * 1.1f, MinDistance, _maxZoom); AcceptEvent();
+                _targetDistance = Mathf.Clamp(_targetDistance * 1.1f, _minZoom, _maxZoom); Touched(); AcceptEvent();
                 break;
             case InputEventMouseMotion m when _dragging:
                 _targetYaw += m.Relative.X * 0.01f;
+                _dragDelta += m.Relative.X * 0.01f;
                 _height = Mathf.Clamp(_height + m.Relative.Y * 0.004f, 0.3f, 1.8f);
                 AcceptEvent();
                 break;
@@ -292,15 +464,33 @@ public partial class CharacterView : SubViewportContainer
         if (tiny) return;
 
         // Ease the camera instead of snapping, so turning and zooming feel weighted.
-        float k = 1f - Mathf.Exp(-10f * (float)delta);
-        if (_idleSpin && !_dragging) _targetYaw += 0.35f * (float)delta;
+        float dt = (float)delta;
+        float k = 1f - Mathf.Exp(-10f * dt);
+        _calm += dt;
+        // A flick keeps turning after release and slows to a stop.
+        if (_dragging)
+        {
+            _velocity = Mathf.Lerp(_velocity, Mathf.Clamp(_dragDelta / Mathf.Max(dt, 0.001f), -9f, 9f), 0.5f);
+            _dragDelta = 0;
+            _calm = 0;
+        }
+        else if (Mathf.Abs(_velocity) > 0.02f)
+        {
+            _targetYaw += _velocity * dt;
+            _velocity *= Mathf.Exp(-3.2f * dt);
+        }
+        else _velocity = 0;
+        // The idle turn pauses while the viewer handles the model and eases back in a few seconds after.
+        float idle = _idleSpin && !_dragging && _calm > IdleResume ? (_showcase ? ShowcaseSpeed : IdleSpeed) : 0;
+        _spin = Mathf.Lerp(_spin, idle, 1f - Mathf.Exp(-1.5f * dt));
+        _targetYaw += _spin * dt;
         // Controller: right stick turns (left/right) and zooms (up/down) the view while it is on screen; the triggers
         // belong to the launcher's tabs.
         if (IsVisibleInTree() && Input.GetConnectedJoypads().Count > 0)
         {
             float rx = Input.GetJoyAxis(0, JoyAxis.RightX), ry = Input.GetJoyAxis(0, JoyAxis.RightY);
-            if (Mathf.Abs(rx) > 0.15f) _targetYaw += rx * 2.6f * (float)delta;
-            if (Mathf.Abs(ry) > 0.15f) _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * (float)delta), MinDistance, _maxZoom);
+            if (Mathf.Abs(rx) > 0.15f) { _targetYaw += rx * 2.6f * dt; Touched(); }
+            if (Mathf.Abs(ry) > 0.15f) { _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * dt), _minZoom, _maxZoom); Touched(); }
         }
         _yaw = Mathf.Lerp(_yaw, _targetYaw, k);
         _distance = Mathf.Lerp(_distance, _targetDistance, k);
@@ -316,11 +506,21 @@ public partial class CharacterView : SubViewportContainer
 
     void ResetCamera()
     {
-        _targetYaw = _homeYaw;
-        _targetDistance = _bonfire != null ? _bonfire.Framing.Distance : DefaultDistance;
-        _height = _bonfire != null ? _bonfire.Framing.Height : 1.05f;
-        if (_bonfire != null) _lookY = _bonfire.Framing.Look;
+        // Back to the start by the short way round, not unwinding every turn the idle spin made.
+        _targetYaw = _homeYaw + Mathf.Round((_yaw - _homeYaw) / Mathf.Tau) * Mathf.Tau;
+        _velocity = 0;
+        _targetDistance = _bonfire != null ? _bonfire.Framing.Distance : _homeDistance;
+        _height = _bonfire != null ? _bonfire.Framing.Height : _homeHeight;
+        _lookY = _bonfire != null ? _bonfire.Framing.Look : _homeLook;
         _camera.Fov = _bonfire != null ? _bonfire.Framing.Fov : 32f;
+    }
+
+    /// <summary>Remembers the framing just set up as where double-click returns to.</summary>
+    void SetHome()
+    {
+        _homeDistance = _targetDistance;
+        _homeHeight = _height;
+        _homeLook = _lookY;
     }
 
     void UpdateCamera()
@@ -337,7 +537,9 @@ public partial class CharacterView : SubViewportContainer
     void Clear()
     {
         _maxZoom = MaxDistance;
+        _minZoom = MinDistance;
         _homeYaw = 0;
+        SetContact(0);
         ItemMesh = null;
         foreach (var child in _stage.GetChildren()) child.QueueFree();
     }
@@ -357,6 +559,7 @@ public partial class CharacterView : SubViewportContainer
         Piece(new CapsuleMesh { Radius = 0.07f, Height = 0.62f }, new Vector3(-0.27f, 1.12f, 0), new Vector3(0, 0, -12));
         Piece(new CapsuleMesh { Radius = 0.09f, Height = 0.9f }, new Vector3(0.11f, 0.46f, 0));
         Piece(new CapsuleMesh { Radius = 0.09f, Height = 0.9f }, new Vector3(-0.11f, 0.46f, 0));
+        HidePending();
         SetStatus(why);
     }
 
@@ -368,6 +571,7 @@ public partial class CharacterView : SubViewportContainer
         _idleSpin = false;
         _lookY = _bonfire != null ? _bonfire.Framing.Look : 1.0f;
         if (_targetDistance < 2f) _targetDistance = DefaultDistance;
+        if (_bonfire == null) { _homeDistance = DefaultDistance; _homeHeight = 1.05f; _homeLook = 1.0f; }
         foreach (var part in character.Parts)
         {
             if (Meshes.Build(part.Model, part.Meshes, character.Look) is not { } mesh) continue;
@@ -379,10 +583,14 @@ public partial class CharacterView : SubViewportContainer
         SetStatus(character.Notes.Count == 0 ? "Drag to turn · scroll to zoom · double-click to reset" : string.Join("\n", character.Notes.Take(3)));
     }
 
-    /// <summary>Shows assembled figures (a fight of armoured humans) centred and framed to fit them all.</summary>
+    /// <summary>
+    /// Shows assembled figures (a fight of armoured humans, a Codex NPC) centred and framed full length to fit them
+    /// all, with room over the head; a showcase stage turns them slowly, starting face on.
+    /// </summary>
     public void ShowFigures(AssembledCharacter figures, string caption)
     {
         ShowCharacter(figures);
+        if (_showcase) { _idleSpin = true; FaceYaw(0); }
         // The cleared stage's old children are only queued for freeing, so skip them.
         var shown = _stage.GetChildren().OfType<MeshInstance3D>().Where(m => m.Mesh != null && !m.IsQueuedForDeletion()).ToList();
         if (shown.Count == 0) { SetStatus(caption); return; }
@@ -393,14 +601,22 @@ public partial class CharacterView : SubViewportContainer
         float size = Mathf.Max(aabb.Size.X, aabb.Size.Y);
         _lookY = aabb.Position.Y + aabb.Size.Y * 0.5f;
         _height = _lookY + size * 0.1f;
-        _targetDistance = _distance = Mathf.Clamp(size * 2.4f, MinDistance, MaxDistance * 2f);
+        // Fitted like a boss: full height with room above and below, and the sweep of outstretched weapons.
+        float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
+        _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z), _camera.Fov, aspect, size * 2.4f),
+            MinDistance, MaxDistance * 2f);
+        if (!_showcase) _distance = _targetDistance;
         _maxZoom = Mathf.Max(MaxDistance, _targetDistance);
+        SetHome();
+        SetContact(Mathf.Max(0.8f, Mathf.Max(aabb.Size.X, aabb.Size.Z) * 1.3f));
         SetStatus(caption);
     }
 
     /// <summary>Shows one item on its own, slowly turning, framed to its size (the item inspect view).</summary>
     /// <param name="startYaw">Where the turn starts, in radians (a boss's view_yaw); null carries on from the last.</param>
-    public void ShowItem(PartModel model, string caption, float? startYaw = null)
+    /// <param name="frameAs">Frames the model as if its longest side were this many metres (at least its own), so a
+    /// dagger stands smaller on the stage than a greatsword; null fills the stage.</param>
+    public void ShowItem(PartModel model, string caption, float? startYaw = null, float? frameAs = null)
     {
         _generation++;
         Clear();
@@ -413,13 +629,18 @@ public partial class CharacterView : SubViewportContainer
         holder.AddChild(ItemMesh = new MeshInstance3D { Mesh = mesh });
         _stage.AddChild(holder);
         float size = Mathf.Max(aabb.Size.X, Mathf.Max(aabb.Size.Y, aabb.Size.Z));
+        float frame = Mathf.Max(size, frameAs ?? size);
+        float grow = size > 0 ? frame / size : 1f;
         // Aimed a little below the middle, so a tall boss's feet clear the caption under the stage.
         _lookY = 0.05f + aabb.Size.Y * 0.46f;
-        _height = _lookY + size * 0.15f;
+        _height = _lookY + frame * 0.15f;
         // Fitted to the model's height and the circle it sweeps turning: flat, wide bosses (dragons) come closer.
         float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
-        _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z), _camera.Fov, aspect, size * 2.4f),
-            MinDistance, MaxDistance);
+        _minZoom = Mathf.Clamp(size * 0.45f, 0.25f, MinDistance);
+        _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z) * grow, _camera.Fov, aspect, frame * 2.4f),
+            _minZoom, MaxDistance);
+        SetHome();
+        SetContact(Mathf.Max(aabb.Size.X, aabb.Size.Z) * 1.25f);
         _idleSpin = true;
         FadeIn();
         SetStatus(caption);
@@ -444,9 +665,24 @@ public partial class CharacterView : SubViewportContainer
         return low == float.MaxValue ? 0 : low;
     }
 
+    Tween? _fade;
+
     void FadeIn()
     {
-        Modulate = new Color(1, 1, 1, 0.35f);
-        CreateTween().TweenProperty(this, "modulate", Colors.White, 0.25f);
+        HidePending();
+        _fade?.Kill();
+        if (!_showcase)
+        {
+            Modulate = new Color(1, 1, 1, 0.35f);
+            _fade = CreateTween();
+            _fade.TweenProperty(this, "modulate", Colors.White, 0.25f);
+            return;
+        }
+        // Rises into view: from nothing and a touch smaller, growing from its feet.
+        Modulate = new Color(1, 1, 1, 0);
+        _turntable.Scale = Vector3.One * 0.94f;
+        _fade = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        _fade.TweenProperty(this, "modulate", Colors.White, 0.45f);
+        _fade.TweenProperty(_turntable, "scale", Vector3.One, 0.6f);
     }
 }

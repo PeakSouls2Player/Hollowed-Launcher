@@ -358,7 +358,7 @@ public partial class BossesPage : Control
     Control BuildShowcase()
     {
         var root = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
-        _stage = new CharacterView();
+        _stage = new CharacterView { Showcase = true };
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         root.AddChild(_stage);
 
@@ -457,43 +457,48 @@ public partial class BossesPage : Control
 
     // ---- Shared loading -----------------------------------------------------------------------------------------
 
-    /// <summary>Loads a lord's model onto a stage. <paramref name="current"/> says whether the request still stands.</summary>
-    static async Task ShowModel(CharacterView stage, Game game, BossEntry boss, Func<bool> current)
+    /// <summary>
+    /// Loads a lord's model onto a stage, as the Bosses page and the Codex's boss pages both show it: model, pose,
+    /// view_yaw and effects. <paramref name="current"/> says whether the request still stands. False when nothing was
+    /// shown; with <paramref name="mannequin"/> a stand-in says why instead.
+    /// </summary>
+    internal static async Task<bool> ShowModel(CharacterView stage, Game game, BossEntry boss, Func<bool> current, bool mannequin = true)
     {
         var entry = BossAssets.Entry(game, boss.Id);
         if ((entry == null || entry.Models.Count == 0) && BossAssets.HumansOf(game, boss.Id) is { Count: > 0 } humans)
         {
-            stage.SetStatus("Summoning…");
+            stage.ShowPending();
             DSCollection.Launcher.Model.Models.AssembledCharacter? figures = null;
             try { figures = await CharacterAssets.AssembleFiguresAsync(game, humans); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
-            if (!current() || !stage.IsInsideTree()) return;
+            if (!current() || !stage.IsInsideTree()) return false;
             if (figures != null && figures.Parts.Count > 0)
             {
-                stage.ShowFigures(figures, humans.Count == 1 ? $"{humans[0].Name}, in their own gear  ·  drag to turn" : $"{string.Join(", ", humans.Select(h => h.Name))}  ·  drag to turn");
-                return;
+                stage.ShowFigures(figures, humans.Count == 1 ? $"{humans[0].Name}, in their own gear" : string.Join(", ", humans.Select(h => h.Name)));
+                return true;
             }
         }
         if (entry == null || entry.Models.Count == 0)
         {
-            stage.ShowMannequin(entry == null ? "No model listed for this lord (data/bosses/models.tsv)." : "An armoured human: no creature model of their own.");
-            return;
+            if (mannequin)
+                stage.ShowMannequin(entry == null ? "No model listed for this lord (data/bosses/models.tsv)." : "An armoured human: no creature model of their own.");
+            return false;
         }
-        stage.SetStatus("Summoning…");
+        stage.ShowPending();
         var model = await BossAssets.LoadAsync(game, boss.Id);
-        if (!current() || !stage.IsInsideTree()) return;
+        if (!current() || !stage.IsInsideTree()) return false;
         if (model == null)
         {
-            stage.ShowMannequin($"{boss.Name}'s model was not found in this game's files.");
-            return;
+            if (mannequin) stage.ShowMannequin($"{boss.Name}'s model was not found in this game's files.");
+            return false;
         }
         // Height, unless the boss is mostly length (dragons, wolves): outstretched swords don't make a knight "long".
         float span = Math.Max(model.Size.X, model.Size.Z);
         string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
-        stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : $"{size}  ·  drag to turn",
-            Mathf.DegToRad(entry.ViewYaw));
+        stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : size, Mathf.DegToRad(entry.ViewYaw));
         // The Smelter Demon's fire, Gwyn's sword, the Nameless King's lightning (data/bosses/fx.tsv).
         BossFx.Attach(stage, game, boss.Id, model.Part);
+        return true;
     }
 
     async void LoadInfo(Game game, BossEntry boss, int generation, Func<int> latest, Action<BossInfo> show)
@@ -536,7 +541,7 @@ public partial class BossesPage : Control
         nav.AddChild(prev);
         nav.AddChild(next);
         left.AddChild(nav);
-        _detailStage = new CharacterView { SizeFlagsVertical = SizeFlags.ExpandFill };
+        _detailStage = new CharacterView { SizeFlagsVertical = SizeFlags.ExpandFill, Showcase = true };
         left.AddChild(_detailStage);
         body.AddChild(left);
 
