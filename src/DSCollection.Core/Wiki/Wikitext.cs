@@ -214,11 +214,20 @@ public static partial class Wikitext
         }
         // Small inline helpers whose only argument is the word to show.
         if (InlineName().IsMatch(lname) && positional.Count > 0) return positional[^1];
+        // Game-name templates ({{SotFS|1}}, {{DS3}}) stand for the game's name; their arguments are variants.
+        if (GameNames.TryGetValue(lname, out var gameName)) return gameName;
         // Unknown link-style helpers in a sentence ({{DS1|location}}, {{Term|covenant}}): keep the word they show.
-        if (midText && named.Count == 0 && positional.Count is 1 or 2 && positional[^1] is { Length: > 0 and <= 40 } word && !word.Contains('\n'))
+        if (midText && named.Count == 0 && positional.Count is 1 or 2 && positional[^1] is { Length: > 0 and <= 40 } word && !word.Contains('\n') && !word.All(char.IsDigit))
             return word;
         return "";
     }
+
+    static readonly Dictionary<string, string> GameNames = new()
+    {
+        ["sotfs"] = "Scholar of the First Sin", ["ds1"] = "Dark Souls", ["dsr"] = "Dark Souls Remastered", ["ptde"] = "Prepare to Die Edition",
+        ["ds2"] = "Dark Souls II", ["ds3"] = "Dark Souls III", ["aota"] = "Artorias of the Abyss",
+        ["aoa"] = "Ashes of Ariandel", ["trc"] = "The Ringed City",
+    };
 
     static bool IsImageKey(string key) => ImageKey().IsMatch(key);
 
@@ -237,14 +246,32 @@ public static partial class Wikitext
         return string.Join("\n", s.Split('\n').Select(l => Inline(ListLine().Match(l) is { Success: true } li ? "•  " + li.Groups[2].Value.Trim() : l.Trim(), ctx)).Where(l => l.Length > 0));
     }
 
-    static string Table(string body, Context ctx)
+    /// <param name="nested">A table inside a table cell; Godot cannot nest tables, so its rows become lines of text in the outer cell.</param>
+    static string Table(string body, Context ctx, bool nested = false)
     {
         var rows = new List<List<(string Text, bool Header)>>();
         List<(string, bool)>? row = null;
-        foreach (var raw in body.Split('\n'))
+        var lines = body.Split('\n');
+        for (int li = 0; li < lines.Length; li++)
         {
-            string line = raw.Trim();
+            string line = lines[li].Trim();
             if (line.Length == 0) continue;
+            if (line.StartsWith("{|"))
+            {
+                int depth = 1, end = li + 1;
+                for (; end < lines.Length && depth > 0; end++)
+                {
+                    string l = lines[end].TrimStart();
+                    if (l.StartsWith("{|")) depth++;
+                    else if (l.StartsWith("|}")) depth--;
+                }
+                string inner = Table(string.Join('\n', lines[(li + 1)..Math.Max(li + 1, end - 1)]), ctx, nested: true);
+                if (row == null) { row = []; rows.Add(row); }
+                if (row.Count == 0) row.Add((inner, false));
+                else row[^1] = (row[^1].Item1 + "\n" + inner, row[^1].Item2);
+                li = end - 1;
+                continue;
+            }
             if (line.StartsWith("|+")) continue; // caption
             if (line.StartsWith("|-")) { row = null; continue; }
             if (line[0] is '|' or '!')
@@ -268,6 +295,8 @@ public static partial class Wikitext
         }
         rows.RemoveAll(r => r.Count == 0);
         if (rows.Count == 0) return "";
+        if (nested)
+            return string.Join("\n", rows.Select(r => string.Join("  —  ", r.Where(c => c.Text.Length > 0).Select(c => c.Header ? $"[b]{c.Text}[/b]" : c.Text))));
         int cols = rows.Max(r => r.Count);
         var sb = new StringBuilder($"[table={cols}]");
         foreach (var r in rows)

@@ -10,13 +10,22 @@ namespace DSCollection.Core.Tests.Wiki;
 public sealed class WikitextTests
 {
     [Fact]
+    public void Render_GameTemplatesAndNestedTables()
+    {
+        Assert.StartsWith("In Scholar of the First Sin, she", Wikitext.Render("In {{SotFS|1}}, she is here.").Bbcode);
+        var doc = Wikitext.Render("{| class=\"mw-collapsible\"\n! Click to see dialogue\n|-\n|\n{| class=\"article-table\"\n! Event !! Line\n|-\n| Meeting || Hello there.\n|}\n|}");
+        Assert.DoesNotContain("{|", doc.Bbcode);
+        Assert.Contains("Meeting  —  Hello there.", doc.Bbcode);
+    }
+
+    [Fact]
     public void Render_KeepsColonLinksToCategories() =>
         Assert.StartsWith("[b]Anor Londo[/b] is a location in [i][url=page:Dark Souls]Dark Souls[/url][/i].",
             Wikitext.Render("'''Anor Londo''' is a [[:Category:Locations|location]] in ''[[Dark Souls]]''. [[Category:Locations]]").Bbcode);
 
     [Fact]
     public void Render_KeepsTheWordOfAnInlineTemplate() =>
-        Assert.StartsWith("Anor Londo is a location in Dark Souls and a covenant in", Wikitext.Render("Anor Londo is a {{Term|location}} in Dark Souls and a {{DS3|Term|covenant}} in DS3.").Bbcode);
+        Assert.StartsWith("Anor Londo is a location in Dark Souls and a covenant in", Wikitext.Render("Anor Londo is a {{Term|location}} in Dark Souls and a {{Gloss|Term|covenant}} in DS3.").Bbcode);
 
     [Fact]
     public void Render_KeepsHeadingsListsLinksAndEmphasis()
