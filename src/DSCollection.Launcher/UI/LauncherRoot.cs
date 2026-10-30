@@ -101,6 +101,8 @@ public partial class LauncherRoot : Control
         PadBindings.Apply(_ui, GetTree().Root);
 
         _launcher = new GameLauncher(_settings);
+        // Steam only proves ownership: the launcher brings its client up itself (in the background) before a Collection start.
+        if (OperatingSystem.IsWindows()) _launcher.EnsureSteam = ct => new SteamClient().EnsureRunningAsync(ct);
         // Classic play (each game normally, its own characters): the Classic side's save and game files go in place for
         // the launch and the Collection's come back after it, so everything below always sees the Collection's files.
         // First step, so a Collection launch has the Collection's files back before the save sync reads anything.

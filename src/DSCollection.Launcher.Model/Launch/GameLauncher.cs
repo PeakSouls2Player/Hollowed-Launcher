@@ -161,6 +161,13 @@ public sealed class GameLauncher
     /// </summary>
     public DirectStartOptions DirectStartOptions { get; set; }
 
+    /// <summary>
+    /// Run before every Collection start (not Classic, which starts through steam:// anyway): makes sure the Steam client is up,
+    /// e.g. <c>ct =&gt; new SteamClient().EnsureRunningAsync(ct)</c>, so the player never starts Steam by hand. Returns a log
+    /// line or null; throwing refuses the start. Null: nothing is checked.
+    /// </summary>
+    public Func<CancellationToken, Task<string?>>? EnsureSteam { get; set; }
+
     /// <summary>Whether the Steam client runs, for the direct start's check (null: <see cref="DirectStart.SteamClientRunning"/>).</summary>
     public Func<bool>? IsSteamRunning { get; set; }
 
@@ -250,6 +257,26 @@ public sealed class GameLauncher
             long gateStart = clock.ElapsedMilliseconds;
             await startGate.ConfigureAwait(false);
             if (clock.ElapsedMilliseconds - gateStart > 0) log.Add($"Waited {clock.ElapsedMilliseconds - gateStart} ms more for the loading screen");
+        }
+
+        if (!classic && EnsureSteam != null)
+        {
+            try
+            {
+                if (await EnsureSteam(cancel).ConfigureAwait(false) is { } steamLine) Note(steamLine);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Note($"Could not start: {ex.Message}");
+                Refused(StartRefusal, ex.Message);
+                Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
+                return await Aborted().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                await Aborted().ConfigureAwait(false);
+                throw;
+            }
         }
 
         IGameStarter starter;

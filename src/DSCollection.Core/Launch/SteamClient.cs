@@ -1,0 +1,133 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.Versioning;
+
+namespace DSCollection.Core.Launch;
+
+/// <summary>
+/// Makes sure the Steam client runs before a Collection start, so the player never has to (Michael, 2026-10-30: Steam only
+/// proves ownership). The games call SteamAPI_Init, and me3 reads Steam's own record of its running client
+/// (HKCU\Software\Valve\Steam\ActiveProcess pid); after a Steam crash or restart that record can name a dead pid, and me3
+/// then says "Steam is required". When the record does not name a live steam.exe, this starts
+/// <c>steam.exe -silent</c> (no window; it signs in, or comes up offline, as the player left it) and waits until Steam has
+/// written a fresh record. Whether Steam is online or offline does not matter: the in-game server block keeps FromSoftware's
+/// servers out of reach (docs/research/offline-guard.md section 0).
+/// </summary>
+public sealed class SteamClient
+{
+    public const string SteamKey = @"Software\Valve\Steam";
+    public const string ActiveProcessKey = @"Software\Valve\Steam\ActiveProcess";
+
+    /// <summary>The pid in ActiveProcess (null: missing or unreadable). Test seam.</summary>
+    public Func<int?> RecordedPid { get; init; } = ReadRecordedPid;
+    /// <summary>Whether a process with this pid runs and is steam.exe. Test seam.</summary>
+    public Func<int, bool> IsSteamPid { get; init; } = IsLiveSteam;
+    /// <summary>steam.exe's path (null: not installed or unreadable). Test seam.</summary>
+    public Func<string?> SteamExe { get; init; } = ReadSteamExe;
+    /// <summary>Starts steam.exe with the arguments. Test seam.</summary>
+    public Action<string, string> StartProcess { get; init; } = (exe, args) =>
+    {
+        using var _ = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) ?? "" });
+    };
+
+    /// <summary>Whether any steam.exe runs in this session (also one that has not signed in yet). Test seam.</summary>
+    public Func<bool> AnySteamRunning { get; init; } = DirectStart.SteamClientRunning;
+
+    /// <summary>
+    /// The refusal when Steam runs but has not signed in. Steam writes its ActiveProcess record only once an account is
+    /// signed in (online or offline mode); observed 2026-10-30: with Steam at "Logged Off", DSR started directly showed a
+    /// dialog and exited within 0.2 s, so a signed-out client cannot start the games.
+    /// </summary>
+    public const string SignedOut = "Steam is open but not signed in, and the games need a signed-in Steam to prove you own them. " +
+        "Sign in to Steam once with \"Remember me\" ticked (online or offline mode both work), then travel again. " +
+        "Nothing was started.";
+
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(45);
+    /// <summary>How long a steam.exe that is already open gets to sign in before the start is refused.</summary>
+    public TimeSpan SignInWait { get; init; } = TimeSpan.FromSeconds(10);
+    public TimeSpan Poll { get; init; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Whether Steam's record names a live steam.exe now.</summary>
+    public bool IsUp() => RecordedPid() is int pid && pid > 0 && IsSteamPid(pid);
+
+    /// <summary>
+    /// Null when Steam was already up; otherwise a line for the launch log once Steam is up. Throws
+    /// <see cref="InvalidOperationException"/> when Steam is not installed or does not come up in <see cref="Timeout"/>.
+    /// </summary>
+    public async Task<string?> EnsureRunningAsync(CancellationToken ct = default)
+    {
+        if (IsUp()) return null;
+        var clock = Stopwatch.StartNew();
+        if (AnySteamRunning())
+        {
+            // Open but not (yet) signed in: starting it again only hands the request to that window.
+            while (clock.Elapsed < SignInWait)
+            {
+                await Task.Delay(Poll, ct).ConfigureAwait(false);
+                if (IsUp()) return $"Steam signed in after {clock.Elapsed.TotalSeconds:0.0} s";
+            }
+            throw new InvalidOperationException(SignedOut);
+        }
+        string exe = SteamExe() is { Length: > 0 } e && File.Exists(e)
+            ? e
+            : throw new InvalidOperationException("Steam is not installed (no steam.exe in HKCU\\Software\\Valve\\Steam). The games need the Steam app to prove you own them.");
+        int? stale = RecordedPid();
+        StartProcess(exe, "-silent");
+        clock.Restart();
+        while (clock.Elapsed < Timeout)
+        {
+            await Task.Delay(Poll, ct).ConfigureAwait(false);
+            if (IsUp())
+                return $"Steam was not running{(stale is > 0 ? $" (its record named pid {stale}, which is gone)" : "")}; started it in the background ({clock.Elapsed.TotalSeconds:0.0} s)";
+        }
+        if (AnySteamRunning()) throw new InvalidOperationException(SignedOut);
+        throw new InvalidOperationException($"Steam did not come up within {Timeout.TotalSeconds:0} seconds after the launcher started it ({exe} -silent). " +
+            "Open Steam once and sign in with \"Remember me\", then travel again.");
+    }
+
+    static int? ReadRecordedPid()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        return ReadPidWindows();
+    }
+
+    [SupportedOSPlatform("windows")]
+    static int? ReadPidWindows()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ActiveProcessKey);
+            return key?.GetValue("pid") is int pid ? pid : null;
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
+    }
+
+    static string? ReadSteamExe()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        return ReadSteamExeWindows();
+    }
+
+    [SupportedOSPlatform("windows")]
+    static string? ReadSteamExeWindows()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(SteamKey);
+            if (key?.GetValue("SteamExe") is string exe && exe.Length > 0) return Path.GetFullPath(exe.Replace('/', '\\'));
+            if (key?.GetValue("SteamPath") is string root && root.Length > 0) return Path.Combine(Path.GetFullPath(root.Replace('/', '\\')), "steam.exe");
+            return null;
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
+    }
+
+    static bool IsLiveSteam(int pid)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return !p.HasExited && string.Equals(p.ProcessName, "steam", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
+    }
+}
