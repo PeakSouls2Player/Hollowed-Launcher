@@ -1,4 +1,6 @@
 using DSCollection.Core.Model;
+using DSCollection.Core.Wiki;
+using DSCollection.Launcher.UI.Codex;
 using DSCollection.Launcher.UI.Render;
 using Godot;
 
@@ -20,6 +22,7 @@ public partial class BossesPage : Control
     ScrollContainer _scroll = null!;
     CharacterView _stage = null!;
     Label _stageName = null!, _stageArea = null!;
+    VBoxContainer _dossier = null!;
     string? _previewed;
     BossEntry? _pendingPreview;
     int _previewGeneration;
@@ -90,8 +93,14 @@ public partial class BossesPage : Control
         _stageName.ClipText = true;
         _stageName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         stageCol.AddChild(_stageName);
-        _stage = new CharacterView { SizeFlagsVertical = SizeFlags.ExpandFill };
+        _stage = new CharacterView { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
         stageCol.AddChild(_stage);
+        // Under the model: the wiki's summary and stats, and the soul's own words.
+        var dossierScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _dossier = Ui.VBox(8);
+        _dossier.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        dossierScroll.AddChild(_dossier);
+        stageCol.AddChild(dossierScroll);
         body.AddChild(stageCol);
         col.AddChild(body);
 
@@ -161,6 +170,7 @@ public partial class BossesPage : Control
         if (generation != _previewGeneration || !IsInsideTree()) return;
 
         var game = _game;
+        ShowDossier(game, boss, generation);
         var entry = BossAssets.Entry(game, boss.Id);
         if (entry == null || entry.Models.Count == 0)
         {
@@ -175,8 +185,57 @@ public partial class BossesPage : Control
             _stage.ShowMannequin($"{boss.Name}'s model was not found in this game's files.");
             return;
         }
-        string size = model.Size.Y >= model.Size.X && model.Size.Y >= model.Size.Z ? $"{model.Size.Y:0.#} m tall" : $"{Math.Max(model.Size.X, model.Size.Z):0.#} m long";
+        // Height, unless the boss is mostly length (dragons, wolves): outstretched swords don't make a knight "long".
+        float span = Math.Max(model.Size.X, model.Size.Z);
+        string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
         _stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : $"{size}  ·  drag to turn");
+    }
+
+    async void ShowDossier(Game game, BossEntry boss, int generation)
+    {
+        _dossier.QueueFreeChildren();
+        BossInfo? info = null;
+        try { info = await BossInfoAssets.LoadAsync(game, boss); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+        if (generation != _previewGeneration || !IsInsideTree() || info == null) return;
+
+        if (info.Summary.Length > 0) _dossier.AddChild(Text(Wikitext.Escape(info.Summary), 16));
+        if (info.Stats.Count > 0)
+        {
+            var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            grid.AddThemeConstantOverride("h_separation", 14);
+            grid.AddThemeConstantOverride("v_separation", 2);
+            foreach (var (label, value) in info.Stats)
+            {
+                var l = Ui.Label(label.ToUpperInvariant(), "Caption");
+                l.VerticalAlignment = VerticalAlignment.Top;
+                grid.AddChild(l);
+                grid.AddChild(Text(value, 15));
+            }
+            _dossier.AddChild(grid);
+        }
+        if (info.Soul is { } soul)
+        {
+            _dossier.AddChild(Ui.Label(soul.Name.ToUpperInvariant(), "Caption"));
+            _dossier.AddChild(Text($"[i]{Wikitext.Escape(soul.Text)}[/i]", 15));
+        }
+        if (info.Credit.Length > 0)
+        {
+            var credit = Text(info.Credit, 12);
+            credit.AddThemeColorOverride("default_color", LauncherTheme.TextDim);
+            _dossier.AddChild(credit);
+        }
+        if (_dossier.GetChildCount() == 0)
+            _dossier.AddChild(Ui.Label("No description yet: import the wikis on the Codex page.", "DimLabel"));
+    }
+
+    /// <summary>Wiki text with its links: other pages stay plain here, web links open in the browser.</summary>
+    static RichTextLabel Text(string bbcode, int size)
+    {
+        var rt = CodexUi.Rich(size, selectable: false);
+        rt.Text = bbcode;
+        rt.MetaClicked += meta => { if (meta.AsString() is { } m && m.StartsWith("web:")) OS.ShellOpen(m[4..]); };
+        return rt;
     }
 
     Control Card(BossEntry boss, bool felled)

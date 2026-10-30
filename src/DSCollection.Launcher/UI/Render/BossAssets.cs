@@ -1,6 +1,9 @@
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model;
+using DSCollection.Core.Lore;
 using DSCollection.Launcher.Model.Models;
+using DSCollection.Launcher.UI.Codex;
+using DSCollection.Launcher.UI.Shell;
 
 namespace DSCollection.Launcher.UI.Render;
 
@@ -53,5 +56,43 @@ public static class BossAssets
     {
         try { return Models.Value.Load(game, bossId)?.ScaledTo(StageSize); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+    });
+}
+
+/// <summary>What the Bosses page says about a boss beside its model.</summary>
+/// <param name="Summary">The wiki article's first paragraph (plain text), or empty.</param>
+/// <param name="Stats">Infobox rows worth a glance (HP, souls, weaknesses, resistances, drops, location), BBCode.</param>
+/// <param name="Soul">The boss soul's own description from the game's text, when one matched.</param>
+/// <param name="Credit">The wiki credit line (BBCode) whenever wiki text is shown; the license requires it.</param>
+public sealed record BossInfo(string Summary, IReadOnlyList<(string Label, string Value)> Stats, DSCollection.Core.Lore.LoreEntry? Soul, string Credit);
+
+/// <summary>
+/// Descriptions and stats for the Bosses page: the Codex's imported wikis (CC BY-SA, credited) and each boss soul's
+/// text from the games. Loaded once, off the main thread; nothing ships with the launcher.
+/// </summary>
+public static class BossInfoAssets
+{
+    static readonly Lazy<(CodexData Data, LoreCodex Lore)> Loaded = new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
+    static readonly string[] Wanted = ["hp", "health", "soul", "weak", "resist", "immun", "drop", "location"];
+
+    static (CodexData, LoreCodex) Create()
+    {
+        var data = CodexData.Load(LauncherSettings.Load());
+        var bosses = new[] { Game.Ds3, Game.Ds2, Game.Dsr }
+            .SelectMany(g => BossList.For(g).Select(b => new CodexBoss(g, b.Id, b.Name, b.Area, false)));
+        return (data, new LoreCodex(data.GameText, [], bosses));
+    }
+
+    /// <summary>A boss's description, stats and soul text. Empty parts when the wiki is not imported or nothing matched.</summary>
+    public static Task<BossInfo> LoadAsync(Game game, BossEntry boss) => Task.Run(() =>
+    {
+        var (data, lore) = Loaded.Value;
+        var soul = lore.Bosses.FirstOrDefault(b => b.Boss.Game == game && b.Boss.Id == boss.Id)?.Soul;
+        var wiki = data.Wiki;
+        if (wiki.Find(boss.Name, game) is not { } page || page.Game is { } pageGame && pageGame != game) return new BossInfo("", [], soul, "");
+        var doc = wiki.Render(page);
+        var stats = doc.Infobox.Where(r => Wanted.Any(w => r.Label.Contains(w, StringComparison.OrdinalIgnoreCase))).Take(10).ToList();
+        if (stats.Count == 0) stats = doc.Infobox.Take(6).ToList();
+        return new BossInfo(doc.Summary, stats, soul, wiki.CreditOf(page));
     });
 }
