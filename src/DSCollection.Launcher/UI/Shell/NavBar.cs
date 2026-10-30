@@ -58,6 +58,9 @@ public partial class NavBar : Control
 
     public override void _Ready()
     {
+        // The window's title bar and taskbar entry carry the product name. Not project.godot's config/name: that names
+        // Godot's user data folder, which the multiplayer mod root falls back to.
+        GetWindow().Title = "Dark Souls Hollowed Collection";
         var bg = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.35f), BorderColor = LauncherTheme.Border };
         bg.BorderWidthBottom = 1;
         bg.SetContentMarginAll(0);
@@ -76,7 +79,7 @@ public partial class NavBar : Control
         m1.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         m1.AddThemeFontSizeOverride("font_size", 15);
         mark.AddChild(m1);
-        mark.AddChild(Ui.Label("COLLECTION", "Caption"));
+        mark.AddChild(Ui.Label("HOLLOWED COLLECTION", "Caption"));
         bar.AddChild(mark);
 
         bar.AddChild(Ui.Spacer());
