@@ -224,10 +224,9 @@ public sealed class LauncherWiring
 /// time; restores the values when the launch does not start (<see cref="ILaunchAbortStep"/>), and as a post-exit step.
 /// Every call of the wrapped step goes through one gate, so the elevated task (one request file, FrameGenTask.Request) is
 /// never asked two things at once (verified round 6: a post-exit restore and the next launch's apply overlapped). The
-/// wrapped step remembers one applied game only, so this step keeps which launch's values are on: a launch of another
-/// game first puts the earlier game's values back (travel: the first game closes, the next one launches while the first
-/// one's post-exit wait is still unmounting), and a late post-exit or recovery of an older launch never restores a newer
-/// launch's values.
+/// wrapped step keeps the applied values per game (driver profiles are per exe, f108979), so on travel the first game's
+/// late post-exit restores only its own game; this step adds that a late post-exit or recovery of an older launch of the
+/// SAME game never restores a newer launch's values.
 /// </summary>
 public sealed class FrameGenLaunchStep : IPreLaunchStep, IPostExitStep, ILaunchAbortStep
 {
@@ -236,9 +235,8 @@ public sealed class FrameGenLaunchStep : IPreLaunchStep, IPostExitStep, ILaunchA
     // The pre-launch run (session) of each request object, so a post-exit of an older request of the same game is known.
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<LaunchRequest, System.Runtime.CompilerServices.StrongBox<long>> _sessionOf = new();
     long _session;
-    // The game whose values the wrapped step may hold applied, and the session that applied them (under _gate).
-    Game? _onGame;
-    long _onSession;
+    // Per game, the session whose values the wrapped step may hold applied (under _gate).
+    readonly Dictionary<Game, long> _onSession = [];
 
     internal FrameGenLaunchStep(FrameGenStep inner, Task? startupRecovery)
     {
@@ -273,16 +271,8 @@ public sealed class FrameGenLaunchStep : IPreLaunchStep, IPostExitStep, ILaunchA
         await _gate.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
-            string? earlier = null;
-            if (_onGame is Game prev && prev != request.Game)
-            {
-                // Another game's values are still on (its post-exit has not run yet): back first, so they are not lost.
-                earlier = $"{GameInfo.Of(prev).Short} values put back first ({(await RestoreInnerAsync(request, CancellationToken.None).ConfigureAwait(false)).Message})";
-                _onGame = null;
-            }
-            // From here the values on (if any) are this launch's; a same-game launch takes over the earlier one's.
-            _onGame = request.Game;
-            _onSession = session;
+            // From here this game's values on (if any) are this launch's; a same-game launch takes over the earlier one's.
+            _onSession[request.Game] = session;
             StepResult r;
             try
             {
@@ -291,7 +281,7 @@ public sealed class FrameGenLaunchStep : IPreLaunchStep, IPostExitStep, ILaunchA
             }
             catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
             catch (Exception ex) { r = StepResult.Done($"Smooth Motion not applied ({ex.GetType().Name}: {ex.Message}); booting without it"); }
-            return earlier == null ? r : StepResult.Done($"{r.Message}; {earlier}");
+            return r;
         }
         finally { _gate.Release(); }
     }
@@ -316,11 +306,10 @@ public sealed class FrameGenLaunchStep : IPreLaunchStep, IPostExitStep, ILaunchA
         await _gate.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
-            if (_onGame is Game on && (on != request.Game
-                || (_sessionOf.TryGetValue(request, out var s) && s.Value != _onSession)))
-                return StepResult.Done($"Smooth Motion: a newer {GameInfo.Of(on).Short} launch has its values on (restored after its game exits); nothing to restore");
+            if (_onSession.TryGetValue(request.Game, out long on) && _sessionOf.TryGetValue(request, out var s) && s.Value != on)
+                return StepResult.Done($"Smooth Motion: a newer {GameInfo.Of(request.Game).Short} launch has its values on (restored after its game exits); nothing to restore");
             var r = await RestoreInnerAsync(request, cancel).ConfigureAwait(false);
-            _onGame = null;
+            _onSession.Remove(request.Game);
             return r;
         }
         finally { _gate.Release(); }

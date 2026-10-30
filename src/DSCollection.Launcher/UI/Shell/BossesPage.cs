@@ -109,6 +109,9 @@ public partial class BossesPage : Control
                 OpenDetail(boss);
                 // A new world's first page also waits out the page's fade in.
                 await ToSignal(GetTree().CreateTimer(switched ? wait + 2 : wait), SceneTreeTimer.SignalName.Timeout);
+                // Shot at the boss's starting view (models.tsv view_yaw), not wherever the idle turn has got to.
+                _detailStage.FaceYaw(Mathf.DegToRad(BossAssets.Entry(game, boss.Id)?.ViewYaw ?? 0));
+                await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
                 var image = GetViewport().GetTexture().GetImage();
                 image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Bilinear);
                 string name = $"{game.ToString().ToLowerInvariant()}-{boss.Id}.png";
@@ -487,7 +490,8 @@ public partial class BossesPage : Control
         // Height, unless the boss is mostly length (dragons, wolves): outstretched swords don't make a knight "long".
         float span = Math.Max(model.Size.X, model.Size.Z);
         string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
-        stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : $"{size}  ·  drag to turn");
+        stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : $"{size}  ·  drag to turn",
+            Mathf.DegToRad(entry.ViewYaw));
     }
 
     async void LoadInfo(Game game, BossEntry boss, int generation, Func<int> latest, Action<BossInfo> show)

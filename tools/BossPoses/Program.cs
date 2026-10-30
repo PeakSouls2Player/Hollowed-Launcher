@@ -289,7 +289,10 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     }
     var attacks = nsas.Where(f => Attack(f) && !Unwanted(f)).ToList();
     // BOSSPOSE_CLIP=<part of a clip name> forces that clip (for looking at one with BOSSPOSE_DEBUG).
-    string? forced = Environment.GetEnvironmentVariable("BOSSPOSE_CLIP");
+    // Bodies whose default pick reads badly name their clip here. The Hollow Priest's a65_23 cast held its right arm
+    // straight up (171 degrees from hanging); a65_21 holds both hands out at chest height through its middle.
+    var clipOf = new Dictionary<string, string> { ["c1060"] = "a65_21" };
+    string? forced = Environment.GetEnvironmentVariable("BOSSPOSE_CLIP") ?? clipOf.GetValueOrDefault(chr);
     var pick = (forced == null ? null : nsas.FirstOrDefault(f => NameOf(f).Contains(forced, StringComparison.OrdinalIgnoreCase)))
                ?? nsas.Where(f => IdOf(f) is >= 3000 and < 4000 && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
                ?? MostMoving(attacks.Where(HasUpright).ToList())
@@ -300,9 +303,24 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     var map = maps.FirstOrDefault(m => m.AnimToRig.Count == anim.ChannelCount) ?? maps.First();
     var mp = MorphemePose.From(rig, map);
 
-    // BOSSPOSE_DEBUG=1 prints each candidate frame's tilt and score.
+    // BOSSPOSE_DEBUG=1 prints each candidate frame's tilt, score and arms.
     bool debug = Environment.GetEnvironmentVariable("BOSSPOSE_DEBUG") == "1";
     if (debug) Console.WriteLine($"  clip {NameOf(pick)}, hips {(HipsOf(flver) is int hd and >= 0 ? flver.Nodes[hd].Name : "none")}");
+    // How each arm hangs (debug): the upper arm's angle up from straight down, and the hand's height over the head's.
+    string ArmsAt(int f)
+    {
+        var (p, _) = Fk(mp, anim, f);
+        int head = mp.Index("Head");
+        string Side(string s)
+        {
+            int u = mp.Index(s + "_UpperArm"), fa = mp.Index(s + "_Forearm"), h = mp.Index(s + "_Hand");
+            if (u < 0 || fa < 0 || h < 0) return "";
+            var d = Vector3.Normalize(Vec(p[fa]) - Vec(p[u]));
+            float up = MathF.Acos(Math.Clamp(-d.Z, -1, 1)) * 180 / MathF.PI;
+            return $" {s} arm {up:0} hand-head {(head >= 0 ? p[h].Z - p[head].Z : 0):0.##}";
+        }
+        return Side("L") + Side("R");
+    }
     // Most changed middle frame among the upright ones, as for the Havok games (Morpheme space is Z up).
     int n = anim.Frames;
     int best = n / 2; double bestScore = -1;
@@ -313,7 +331,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
         // A crouch counts as lying down: rank it behind every frame that keeps the head up.
         float lean = height < 0.65f ? tilt + 90 : tilt;
         if (lean < leastTilt) { leastTilt = lean; leastTilted = f; }
-        if (debug) Console.WriteLine($"  frame {f}: tilt {tilt:0.#} head {height:0.##}");
+        if (debug) Console.WriteLine($"  frame {f}: tilt {tilt:0.#} head {height:0.##}{ArmsAt(f)}");
         if (!upright) continue;
         double score = 0;
         for (int c = 0; c < anim.ChannelCount; c++)

@@ -5,14 +5,14 @@ using DSCollection.Core.Model;
 namespace DSCollection.Launcher.Model.Launch;
 
 /// <summary>
-/// Before a Collection launch of DSR or DS3: writes the difficulty preset into the game's installed files (enemy scaling
+/// Before a Collection launch of DSR or DS3: writes the difficulty preset into the mod's source files (enemy scaling
 /// in the area SpEffect rows, the "DIFFICULTY LEVEL N ZONE" line under area names), or puts them back for Off and for an
 /// online launch's scaling. See <see cref="DifficultyWriter"/>. DS2 has no area rows, so it is skipped (it needs the
 /// boot DLL). Classic launches never run it: their files are the stock ones.
 /// <para>With the session mount (docs/research/mod-mount.md), pass <paramref name="files"/> =
 /// <c>g =&gt; DifficultyStep.FilesFrom(mods.Sources(), g)</c> so the writer edits the mod's SOURCE files (GearPort's DSR out
 /// folder, the DS3 me3 package that serves the file) and never the vanilla install, and register the step before the mount
-/// step. Without it, the old <see cref="FilesFor"/> (the install, or DS3 Mod Engine 1's override folder) is used.</para>
+/// step. Without it the default is <see cref="FilesFrom"/> over the settings' sources. The vanilla install is never edited.</para>
 /// </summary>
 public sealed class DifficultyStep(
     LauncherSettings settings,
@@ -34,7 +34,7 @@ public sealed class DifficultyStep(
             if (w == null) return StepResult.Done("data/difficulty or data/ref/paramdefs not found; game files left as they are");
             bool isOnline = online(request.Game);
             var req = new DifficultyRequest(settings.Difficulty, characterTier(), isOnline);
-            var log = w.Apply(request.Game, files?.Invoke(request.Game) ?? FilesFor(request.Game, settings), req);
+            var log = w.Apply(request.Game, files?.Invoke(request.Game) ?? FilesFrom(new ModSources(settings.ModSourceRoots(), LauncherSettings.DefaultDirectory), request.Game), req);
             string head = settings.Difficulty == DifficultyPreset.Off ? "Off"
                 : $"{settings.Difficulty}, character tier {req.CharacterTier?.ToString() ?? "unknown"}{(isOnline ? ", online: areas at their own tier" : "")}";
             return StepResult.Done($"{head}: {string.Join("; ", log)}");
@@ -46,8 +46,6 @@ public sealed class DifficultyStep(
         string? defs = DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs"));
         return tiers.Areas.Count == 0 || defs == null ? null : new DifficultyWriter(LedgerDirectory, tiers, defs);
     }
-
-    public static DifficultyFiles FilesFor(Game game, LauncherSettings settings) => DifficultyFiles.ForInstall(game, settings.InstallDirOf(game));
 
     public const string DsrGameParam = @"param\GameParam\GameParam.parambnd.dcx";
     public const string DsrItemMsg = @"msg\ENGLISH\item.msgbnd.dcx";

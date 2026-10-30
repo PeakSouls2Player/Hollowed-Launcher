@@ -9,22 +9,21 @@ namespace DSCollection.Launcher.Model.Tests;
 public class DifficultyStepTests
 {
     [Fact]
-    public void Ds3_files_come_from_mod_engines_override_folder()
+    public void Files_are_the_mod_sources_never_the_install()
     {
-        var dir = Directory.CreateTempSubdirectory("dsc-ds3-").FullName;
+        var dir = Directory.CreateTempSubdirectory("dsc-sources-").FullName;
         try
         {
-            Directory.CreateDirectory(Path.Combine(dir, "Game"));
-            File.WriteAllLines(Path.Combine(dir, "Game", "modengine.ini"),
-                ["[files]", "loadLooseParams=1", "useModOverrideDirectory=1", "modOverrideDirectory=\"\\bonfire\" ; Bonfire Collection"]);
-            var settings = new LauncherSettings();
-            settings.For(Game.Ds3).InstallDir = dir;
-            var files = DifficultyStep.FilesFor(Game.Ds3, settings);
-            Assert.Equal(Path.Combine(dir, "Game", "bonfire", "Data0.bdt"), files.GameParam);
-            Assert.Equal(Path.Combine(dir, "Game", "bonfire", "msg", "engus", "item_dlc2.msgbnd.dcx"), files.Msgbnd);
-
-            File.WriteAllLines(Path.Combine(dir, "Game", "modengine.ini"), ["useModOverrideDirectory=0", "modOverrideDirectory=\"\\bonfire\""]);
-            Assert.Null(DifficultyStep.FilesFor(Game.Ds3, settings).GameParam); // stock Data0.bdt is never edited
+            string dsr = Path.Combine(dir, "gearport-dsr"), pkgA = Path.Combine(dir, "bonfire-package"), pkgB = Path.Combine(dir, "ds3-build");
+            Directory.CreateDirectory(pkgB);
+            File.WriteAllText(Path.Combine(pkgB, "Data0.bdt"), "");
+            var sources = new DSCollection.Core.Launch.ModSources(
+                new DSCollection.Core.Launch.ModSourceRoots { DsrSource = dsr, Ds3Packages = [pkgA, pkgB] }, dir);
+            var d = DifficultyStep.FilesFrom(sources, Game.Dsr);
+            Assert.StartsWith(dsr, d.GameParam);
+            Assert.StartsWith(dsr, d.Msgbnd);
+            Assert.Equal(Path.Combine(pkgB, "Data0.bdt"), DifficultyStep.FilesFrom(sources, Game.Ds3).GameParam); // the package that serves it
+            Assert.Null(DifficultyStep.FilesFrom(sources, Game.Ds2).GameParam);
         }
         finally { Directory.Delete(dir, true); }
     }

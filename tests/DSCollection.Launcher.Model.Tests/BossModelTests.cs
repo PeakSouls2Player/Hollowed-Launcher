@@ -29,6 +29,15 @@ public class BossModelTableTests
     }
 
     [Fact]
+    public void Only_the_looking_glass_knight_starts_turned()
+    {
+        // His mirror shield, held out in front, hides him from straight ahead: the stage starts from his sword side.
+        Assert.Equal(60f, Models.Entry(Game.Ds2, "looking-glass-knight")!.ViewYaw);
+        Assert.Equal(0f, Models.Entry(Game.Ds2, "the-rotten")!.ViewYaw);
+        Assert.Equal(0f, Models.Entry(Game.Dsr, "ornstein-and-smough")!.ViewYaw);
+    }
+
+    [Fact]
     public void Armoured_humans_have_no_creature_model()
     {
         Assert.Empty(Models.Entry(Game.Ds3, "halflight-spear-of-the-church")!.Models);

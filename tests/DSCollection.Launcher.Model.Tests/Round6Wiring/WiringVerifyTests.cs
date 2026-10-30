@@ -82,11 +82,11 @@ public sealed class WiringVerifyTests : IDisposable
 
         Assert.DoesNotContain((Game.Dsr, false), task.Calls);                  // DSR keeps Smooth Motion while it runs
         Assert.Contains((Game.Ds3, false), task.Calls);                        // and DS3's values were put back, not lost
-        Assert.NotEqual("Smooth Motion: restored (fake)", late.Message);
+        Assert.Equal("Smooth Motion: restored (fake)", late.Message);          // by DS3's own (late) post-exit
 
         // DSR's own post-exit restores DSR's values, once.
         Assert.Equal("Smooth Motion: restored (fake)", (await post.RunAsync(dsr, default)).Message);
-        Assert.Equal([(Game.Ds3, true), (Game.Ds3, false), (Game.Dsr, true), (Game.Dsr, false)], task.Calls);
+        Assert.Equal([(Game.Ds3, true), (Game.Dsr, true), (Game.Ds3, false), (Game.Dsr, false)], task.Calls);
     }
 
     [Fact]

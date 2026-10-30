@@ -52,7 +52,8 @@ public sealed class FrameGenStep(
     readonly Func<FrameGenSettings> _settings = settings ?? (() => FrameGenSettings.Load());
     readonly Func<string?> _unavailable = unavailable ?? Unavailable;
     readonly Func<Game, bool, FrameGenResult?> _request = request ?? ((g, apply) => FrameGenTask.Request(g, apply));
-    Game? _applied;
+    // Per game: on a trip from one game to the next, the next one's boot applies before the last one's exit restores.
+    readonly HashSet<Game> _applied = [];
 
     public string Name => "Frame generation";
 
@@ -78,16 +79,17 @@ public sealed class FrameGenStep(
             if (_unavailable() is string why) return StepResult.Done($"Smooth Motion not applied: {why}; booting without it");
             var r = _request(request.Game, true);
             if (r is not { Ok: true }) return StepResult.Done($"Smooth Motion not applied: {r?.Message ?? "the FrameGen task did not answer"}; booting without it");
-            _applied = request.Game;
+            lock (_applied) _applied.Add(request.Game);
             return StepResult.Done($"Smooth Motion {r.Message}");
         }, cancel);
 
     Task<StepResult> IPostExitStep.RunAsync(LaunchRequest request, CancellationToken cancel) =>
         Task.Run(() =>
         {
-            if (_applied is not Game game) return StepResult.Done("Smooth Motion: nothing to restore");
-            _applied = null;
-            var r = _request(game, false);
+            bool applied;
+            lock (_applied) applied = _applied.Remove(request.Game);
+            if (!applied) return StepResult.Done("Smooth Motion: nothing to restore");
+            var r = _request(request.Game, false);
             return StepResult.Done($"Smooth Motion: {r?.Message ?? "the FrameGen task did not answer; restored at the next launcher start"}");
         }, cancel);
 }

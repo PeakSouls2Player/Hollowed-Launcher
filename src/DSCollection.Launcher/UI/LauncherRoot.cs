@@ -44,6 +44,10 @@ public partial class LauncherRoot : Control
     // The Multiplayer tab's hub (co-op / private server starts); made after the launch steps, read when a launch starts.
     MultiplayerHub? _hub;
     ProfileSwitch _profiles = null!;
+    ModMountWiring _mods = null!;
+    /// <summary>The last launch's request, for the mount recovery when its launch throws.</summary>
+    (LaunchRequest Request, DateTime LaunchedUtc)? _lastRequest;
+    readonly FrameGenStep _frameGen = new();
     Roster _roster = null!;
     JourneyBook _journey = null!;
     Backdrop _backdrop = null!;
@@ -84,17 +88,32 @@ public partial class LauncherRoot : Control
         // Classic play (each game normally, its own characters): the Classic side's save and game files go in place for
         // the launch and the Collection's come back after it, so everything below always sees the Collection's files.
         // First step, so a Collection launch has the Collection's files back before the save sync reads anything.
+        // Mods mount for a Collection session only (docs/research/mod-mount.md 9): the game folders rest vanilla.
+        // LauncherWiring.Install (below) recovers a crash's leftover mounts and registers the mount step.
+        _mods = new ModMountWiring(_settings);
         _profiles = new ProfileSwitch();
         foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
-        _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings))));
+        _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings)), _mods));
         _launcher.AddStep(new PendingLoadoutStep());
+        // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
+        // names, written into the mod's source files (GearPort's DSR out, Bonfire's ds3-build) before the mods are mounted;
+        // Off and online put the shipped values back. Never the vanilla game folder.
+        _launcher.AddStep(new DifficultyStep(_settings,
+            () => _roster?.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
+            g => (_hub?.ModeFor(g) ?? OnlineMode.Offline) != OnlineMode.Offline,
+            files: g => DifficultyStep.FilesFrom(new ModSources(_settings.ModSourceRoots(), LauncherSettings.DefaultDirectory), g)));
         // The one character (DS3's) is written into the game's save before launch and read back after it exits, through
         // the one-character flow (LauncherWiring: offline guard, online guard, a save write that never writes the character
         // over a slot it did not come from). Its guard also decides how the game starts (StarterOverride).
         _wiring = LauncherWiring.Install(_launcher, new OneCharacterService(new CharacterStore()),
             steam: () => SteamOnlineState.Probe(_settings.SteamRoot),
             offServer: LauncherWiring.OffServerStarterFrom(g => _hub?.ModeFor(g) ?? OnlineMode.Offline,
-                (g, ct) => _hub?.PrepareLaunchAsync(g, ct) ?? Task.FromResult<Func<Process>?>(null)));
+                (g, ct) => _hub?.PrepareLaunchAsync(g, ct) ?? Task.FromResult<Func<Process>?>(null)),
+            mods: _mods);
+        foreach (var line in _wiring.Recovered) GD.Print($"Mods: {line}");
+        // DS3 starts through me3 only for an Offline start without a launch program; only then are me3's prerequisites checked.
+        _mods.Me3Required = g => g == Game.Ds3 && (_hub?.ModeFor(g) ?? OnlineMode.Offline) == OnlineMode.Offline
+            && string.IsNullOrWhiteSpace(_settings.For(g).LaunchProgram);
         _characters = _wiring.OneCharacter.Store;
         _readBack = _wiring.ReadBack;
         _roster = new Roster(_settings);
@@ -223,11 +242,10 @@ public partial class LauncherRoot : Control
         _roster.Changed += RecordJourney;
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
 
-        // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
-        // names, written into the game files before launch; Off and online put the shipped values back.
-        _launcher.AddStep(new DifficultyStep(_settings,
-            () => _roster.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
-            g => multiplayer.Hub.ModeFor(g) != OnlineMode.Offline));
+        // NVIDIA Smooth Motion for the games set on in Settings (Collection boots only); restored after the exit, and at
+        // start-up for a session that never got there.
+        _launcher.AddStep(_frameGen);
+        _ = Task.Run(() => GD.Print($"Frame gen: {FrameGenStep.RecoverAtStartup()}"));
 
         // A game set to co-op or private server in the Multiplayer tab starts its way, through the offline guard (above).
 
@@ -427,7 +445,7 @@ public partial class LauncherRoot : Control
         try
         {
             string? save = ClassicFiles.CollectionSaveOf(game, _settings);
-            return PlayModeGuide.For(game, ClassicFiles.For(game, _settings, save), save, _profiles);
+            return PlayModeGuide.For(game, ClassicFiles.For(game, _settings, save), save, _profiles, _settings.ExeDirOf(game));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
@@ -499,6 +517,7 @@ public partial class LauncherRoot : Control
         }
         _launching = true;
         _launchFailure = null;
+        _lastRequest = null;
         _audio.Confirm();
         _audio.Travel();
         _audio.FadeOutAll(2f);
@@ -536,6 +555,11 @@ public partial class LauncherRoot : Control
         catch (Exception ex)
         {
             _curtain.Fail(ex.Message);
+            // LaunchAsync only throws after undoing a launch that did not start, or when the boot failed after the start
+            // (Steam may still be bringing the game up). Recovering now could unmount under that game; the post-exit wait
+            // finds it (or gives up after 3 minutes) and then unmounts.
+            if (_lastRequest is { } failed && failed.Request.Game == game)
+                _ = _mods.RunAfterExitAsync(failed.Request, new LaunchOutcome(true, [], null), [], failed.LaunchedUtc);
         }
         // A finished game changes saves: read them again when the launcher gets focus back.
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
@@ -548,6 +572,7 @@ public partial class LauncherRoot : Control
         // The inventory's request carries its edited loadout when it shows this game's character.
         var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
         var launchedUtc = DateTime.UtcNow;
+        _lastRequest = (request, launchedUtc);
         // Off the main thread, so a step's file work never stutters the curtain coming up.
         var curtainUp = _curtainUp;
         StartEmbedding(game);
@@ -565,8 +590,9 @@ public partial class LauncherRoot : Control
         {
             // Arrived from over another game: the launcher stops being the layer on top of it.
             if (_inGame) LeaveGame(minimise: true);
-            _ = PostExit.RunAfterExitAsync(request, outcome,
-                request.Mode == PlayMode.Classic ? new IPostExitStep[] { new SwitchBackStep(_profiles) } : [_readBack], launchedUtc).ContinueWith(t =>
+            // Collection: the unmount, the read-back and the frame-gen restore; the game's mount is recovered in every case.
+            _ = _wiring.RunAfterExitAsync(request, outcome, launchedUtc,
+                request.Mode == PlayMode.Classic ? [new SwitchBackStep(_profiles)] : [_frameGen]).ContinueWith(t =>
                 Callable.From(() =>
                 {
                     GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
@@ -640,7 +666,12 @@ public partial class LauncherRoot : Control
         if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching)
         {
             // A Classic game that outlived an earlier launcher: put the Collection's files back once it has exited.
-            _ = Task.Run(() => _profiles.Recover(GameInfo.All.Select(g => g.Game)))
+            // RecoverAll leaves a game with a live session alone, so a mount whose game Steam is still starting stays.
+            _ = Task.Run(() =>
+                {
+                    foreach (var line in _mods.RecoverAll()) GD.Print($"Mods: {line}");
+                    return _profiles.Recover(GameInfo.All.Select(g => g.Game));
+                })
                 .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred()));
         }
     }

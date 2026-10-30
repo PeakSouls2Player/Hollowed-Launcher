@@ -25,7 +25,7 @@ public static class PlayModeGuide
     [
         new("Character", "One character for all three worlds. Its level, stats and gear go with it.", "Each game's own characters, picked at its title screen."),
         new("Save", "The character is written into the game's save before it starts and read back after you quit.", "The game's own save, a copy kept apart. Cross never writes to it."),
-        new("Game files", "The Collection's mods and patches in place.", "The game as it ships: mod loaders set aside, stock files in."),
+        new("Game files", "The Collection's mods and patches in place.", "The game as it ships: the Collection's mods are only loaded for Cross Mode sessions."),
         new("Start", "Through the launcher, straight to your last bonfire when Skip logos is on.", "Through Steam, at the game's own title screen."),
         new("Online", "The Online tab's modes.", "The game's own online play."),
         new("Journey", "Lords, deaths and play time are recorded.", "Not recorded."),
@@ -40,7 +40,7 @@ public static class PlayModeGuide
     /// The guide for <paramref name="game"/>: <paramref name="entries"/> are <see cref="ClassicFiles.For"/>'s and
     /// <paramref name="collectionSave"/> is <see cref="ClassicFiles.CollectionSaveOf"/>'s.
     /// </summary>
-    public static GameGuide For(Game game, IReadOnlyList<ClassicEntry> entries, string? collectionSave, ProfileSwitch profiles)
+    public static GameGuide For(Game game, IReadOnlyList<ClassicEntry> entries, string? collectionSave, ProfileSwitch profiles, string? exeDir = null)
     {
         PlayMode inPlace;
         try { inPlace = profiles.Active(game); }
@@ -92,6 +92,9 @@ public static class PlayModeGuide
                     $"{own} is already Classic's alone and is left where it is")
                 : new FileLine("Your save, " + own, "", "No save found yet", "Classic plays whatever save the game makes"));
         }
+
+        if (exeDir != null && ClassicFiles.ManualInstallProblem(game, exeDir) is { } manual)
+            files.Insert(0, new FileLine("Echoes of Lordran (installed by hand)", exeDir, "In the game folder", manual, Blocks: true));
 
         string status = classicNow
             ? $"{shortName} is set up for Classic right now. The Cross files go back as soon as the game closes."

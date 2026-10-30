@@ -24,7 +24,7 @@ public partial class CharacterView : SubViewportContainer
     Node3D _stage = null!;
     Camera3D _camera = null!;
     Label _status = null!;
-    float _yaw, _targetYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _maxZoom = MaxDistance, _height = 1.05f, _lookY = 1.0f;
+    float _yaw, _targetYaw, _homeYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _maxZoom = MaxDistance, _height = 1.05f, _lookY = 1.0f;
     bool _dragging, _idleSpin;
     BonfireScene? _bonfire;
     float _keyScale = 1f, _rimScale = 1f;
@@ -307,9 +307,16 @@ public partial class CharacterView : SubViewportContainer
         UpdateCamera();
     }
 
+    /// <summary>Turns the stage to <paramref name="yaw"/> radians at once, without easing there.</summary>
+    public void FaceYaw(float yaw)
+    {
+        _yaw = _targetYaw = yaw;
+        UpdateCamera();
+    }
+
     void ResetCamera()
     {
-        _targetYaw = 0;
+        _targetYaw = _homeYaw;
         _targetDistance = _bonfire != null ? _bonfire.Framing.Distance : DefaultDistance;
         _height = _bonfire != null ? _bonfire.Framing.Height : 1.05f;
         if (_bonfire != null) _lookY = _bonfire.Framing.Look;
@@ -330,6 +337,7 @@ public partial class CharacterView : SubViewportContainer
     void Clear()
     {
         _maxZoom = MaxDistance;
+        _homeYaw = 0;
         foreach (var child in _stage.GetChildren()) child.QueueFree();
     }
 
@@ -390,10 +398,12 @@ public partial class CharacterView : SubViewportContainer
     }
 
     /// <summary>Shows one item on its own, slowly turning, framed to its size (the item inspect view).</summary>
-    public void ShowItem(PartModel model, string caption)
+    /// <param name="startYaw">Where the turn starts, in radians (a boss's view_yaw); null carries on from the last.</param>
+    public void ShowItem(PartModel model, string caption, float? startYaw = null)
     {
         _generation++;
         Clear();
+        if (startYaw is { } yaw) { _homeYaw = yaw; FaceYaw(yaw); }
         if (Meshes.Build(model, model.Meshes) is not { } mesh) { SetStatus($"{caption}: no model"); return; }
         var aabb = mesh.GetAabb();
         var holder = new Node3D();
@@ -402,7 +412,8 @@ public partial class CharacterView : SubViewportContainer
         holder.AddChild(new MeshInstance3D { Mesh = mesh });
         _stage.AddChild(holder);
         float size = Mathf.Max(aabb.Size.X, Mathf.Max(aabb.Size.Y, aabb.Size.Z));
-        _lookY = 0.05f + aabb.Size.Y * 0.5f;
+        // Aimed a little below the middle, so a tall boss's feet clear the caption under the stage.
+        _lookY = 0.05f + aabb.Size.Y * 0.46f;
         _height = _lookY + size * 0.15f;
         // Fitted to the model's height and the circle it sweeps turning: flat, wide bosses (dragons) come closer.
         float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
