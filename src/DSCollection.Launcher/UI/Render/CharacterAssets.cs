@@ -1,0 +1,71 @@
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Inventory;
+using DSCollection.Launcher.Model.Models;
+
+namespace DSCollection.Launcher.UI.Render;
+
+/// <summary>
+/// What every 3D view shares: the DS3 part assembler (loaded once, in the background), the preview item map,
+/// the equipment rules and the decoded textures. Call <see cref="Configure"/> once at startup.
+/// </summary>
+public static class CharacterAssets
+{
+    static Task<Ds3CharacterAssembler?> _assembler = Task.FromResult<Ds3CharacterAssembler?>(null);
+    static bool _configured;
+
+    public static string? Problem { get; private set; } = "3D data not configured.";
+    public static PreviewItemMap PreviewMap { get; } = new();
+    public static EquipmentRules Rules { get; } = new();
+    public static PartMeshes Meshes { get; } = new();
+
+    public static Task<Ds3CharacterAssembler?> Assembler => _assembler;
+
+    public static void Configure(LauncherSettings settings)
+    {
+        if (_configured) return;
+        _configured = true;
+        var dirs = settings.ResolveDs3DataDirs();
+        var regulation = settings.ResolveDs3Regulation();
+        if (dirs.Count == 0 || regulation == null)
+        {
+            Problem = dirs.Count == 0
+                ? "No unpacked DS3 data found (parts\\ and chr\\). Set Ds3DataDirs in launcher.json to show the real model."
+                : "No DS3 regulation (Data0.bdt) found. Set Ds3Regulation in launcher.json to show the real model.";
+            return;
+        }
+        Problem = null;
+        _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
+        {
+            try { return new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); }
+            catch (Exception ex)
+            {
+                Problem = $"Could not read {Path.GetFileName(regulation)}: {ex.Message}";
+                return null;
+            }
+        });
+    }
+
+    /// <summary>The DS3 row to draw for an item of <paramref name="game"/>, or null.</summary>
+    public static int? Ds3Row(Game game, InventoryItem? item) =>
+        item == null ? null : PreviewMap.ToDs3(game, item.Category, item.Id, item.Name);
+
+    /// <summary>Builds the character wearing a loadout, off the main thread. Null when there is no 3D data.</summary>
+    public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null)
+    {
+        int? Row(SlotKind kind) => Ds3Row(draft.Game, draft[new EquipSlot(kind, 0)]);
+        var ids = (Head: Row(SlotKind.Head), Chest: Row(SlotKind.Chest), Hands: Row(SlotKind.Hands), Legs: Row(SlotKind.Legs),
+            Right: Row(SlotKind.RightHand), Left: Row(SlotKind.LeftHand));
+        var assembler = await _assembler.ConfigureAwait(false);
+        if (assembler == null) return null;
+        return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose)).ConfigureAwait(false);
+    }
+
+    /// <summary>One item's part (DS3 model), off the main thread.</summary>
+    public static async Task<PartModel?> ItemPartAsync(Game game, InventoryItem item)
+    {
+        if (Ds3Row(game, item) is not int row) return null;
+        var assembler = await _assembler.ConfigureAwait(false);
+        return assembler == null ? null : await Task.Run(() => assembler.ItemPart(item.Category, row)).ConfigureAwait(false);
+    }
+}
