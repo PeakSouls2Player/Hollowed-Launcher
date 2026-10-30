@@ -91,6 +91,8 @@ public partial class PlannerPage : Control
         body.AddChild(scroll);
 
         if (_roster != null) _roster.Changed += OnRosterChanged;
+        // Icons asked for before the DS3 catalog finished loading came back as 3D renders: ask again for the game's own.
+        InventoryData.Loaded += OnIconsReady;
         OnRosterChanged();
         if (BuildPlan.LoadDraft() is { } draft) _plan = draft;
         else if (_current != null) _plan.Points = _current;
@@ -109,6 +111,13 @@ public partial class PlannerPage : Control
     public override void _ExitTree()
     {
         if (_roster != null) _roster.Changed -= OnRosterChanged;
+        InventoryData.Loaded -= OnIconsReady;
+    }
+
+    void OnIconsReady()
+    {
+        Rebuild();
+        if (_picker.Visible) FillResults();
     }
 
     // ---------------------------------------------------------------- layout
@@ -462,16 +471,16 @@ public partial class PlannerPage : Control
             label.TooltipText = _current != null ? $"Now {now}" : "";
         }
         int added = _current != null ? _plan.Points.Total - _current.Total : 0;
-        _level.Text = $"Level {_plan.Points.Level}" + (added > 0 ? $"   (+{added})" : added < 0 ? $"   ({added}, respec)" : "");
+        _level.Text = $"Level {_plan.Points.Level}" + (added > 0 ? $"   (+{added} points)" : added < 0 ? $"   ({added}, respec)" : "");
         _who.Text = _roster?.Home is { } h
-            ? $"{h.Character.Name}, level {_current?.Level.ToString() ?? "?"} now. Nothing here changes the save."
+            ? $"{h.Character.Name}: soul level {h.Character.SoulLevel} in DS3, {_current?.Total ?? 0} launcher points spent. Nothing here changes the save."
             : "No DS3 character found: planning from a fresh Deprived. Nothing here changes a save.";
 
         foreach (var (slot, b) in _slotButtons)
         {
             string what = "empty";
             if (_plan.Gear.TryGetValue(slot, out var g) && _planner?.Data.Item(g.Ds3Id) is { } item)
-                what = item.Name + Upgrades(g);
+                what = item.Name + (BuildPlan.IsHand(slot) ? Upgrades(g) : "");
             b.Text = $"{SlotLabel(slot)}:  {what}";
             b.AddThemeColorOverride("font_color", what == "empty" ? LauncherTheme.TextDim : LauncherTheme.Text);
             b.Icon = null;
@@ -526,7 +535,7 @@ public partial class PlannerPage : Control
         var bad = BuildPlanner.Games.Where(g => !r.Games[g].AllMet).Select(g => WorldStyle.For(g).Realm).ToList();
         var text = bad.Count == 0
             ? "This build works in all three worlds."
-            : $"Falls short in {string.Join(" and ", bad)}. Each card says what is missing.";
+            : $"Falls short in {(bad.Count == 1 ? bad[0] : string.Join(", ", bad.SkipLast(1)) + " and " + bad[^1])}. Each card says what is missing.";
         var l = Ui.Label(text, "HeaderMedium");
         l.AddThemeColorOverride("font_color", bad.Count == 0 ? LauncherTheme.Accent : LauncherTheme.Danger);
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
