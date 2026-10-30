@@ -15,6 +15,7 @@ public static class CharacterAssets
     static Task<Ds3CharacterAssembler?> _assembler = Task.FromResult<Ds3CharacterAssembler?>(null);
     static Lazy<Ds2CharacterAssembler?> _ds2 = new(() => null);
     static Lazy<Ds3CharacterAssembler?> _dsr = new(() => null);
+    static Lazy<Ds3CharacterAssembler?> _dsrOwn = new(() => null);
     static bool _configured;
 
     public static string? Problem { get; private set; } = "3D data not configured.";
@@ -71,6 +72,24 @@ public static class CharacterAssets
                 {
                     DrawModelZero = true,
                     // DSR's player face is FaceGen-made at run time; FC_M_9000 is its stock full head.
+                    BodyParts = ["FC_M_9000", "HR_M_0001"],
+                    RestPose = On(Game.Dsr, Pose.Ds3Idle),
+                };
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+        });
+        _dsrOwn = new(() =>
+        {
+            // DSR's own rows on DSR's own parts (the install only): the Codex's DS1 items and armoured NPCs.
+            string install = settings.InstallDirOf(Game.Dsr);
+            string gameParam = Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx");
+            string paramdefs = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
+            if (!File.Exists(gameParam) || !File.Exists(paramdefs)) return null;
+            try
+            {
+                return new Ds3CharacterAssembler([install], new DsrOwnTable(gameParam, paramdefs))
+                {
+                    DrawModelZero = true,
                     BodyParts = ["FC_M_9000", "HR_M_0001"],
                     RestPose = On(Game.Dsr, Pose.Ds3Idle),
                 };
@@ -170,6 +189,23 @@ public static class CharacterAssets
             return new AssembledCharacter(parts, notes, look);
         }).ConfigureAwait(false);
     }
+
+    /// <summary>A DSR item's own part (EquipParamWeapon / EquipParamProtector row), off the main thread; null without DSR's data.</summary>
+    public static Task<PartModel?> DsrItemPartAsync(ItemCategory category, int id) => Task.Run(() =>
+    {
+        try { return _dsrOwn.Value?.ItemPart(category, id); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException) { return null; }
+    });
+
+    /// <summary>A DS2 part by folder and name (parts\weapon\wp_1150_m.bnd), off the main thread; null without DS2's data.</summary>
+    public static Task<PartModel?> Ds2PartAsync(string folder, string name) => Task.Run(() => _ds2.Value?.LoadPart(folder, name));
+
+    /// <summary>
+    /// A DSR NPC in their own gear (DSR's own rows and parts, DSR's body), standing at rest. Off the main thread; null
+    /// without DSR's data.
+    /// </summary>
+    public static Task<AssembledCharacter?> AssembleDsrFigureAsync(HumanFigure f) => Task.Run(() =>
+        _dsrOwn.Value is { } dsr ? dsr.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left) : null);
 
     /// <summary>One item's part (DS3 model), off the main thread.</summary>
     public static async Task<PartModel?> ItemPartAsync(Game game, InventoryItem item)

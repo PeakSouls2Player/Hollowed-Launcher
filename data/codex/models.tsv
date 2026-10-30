@@ -287,3 +287,81 @@ ds3	Yuria of Londor	human	idle	25020	CharaInitParam: Yuria of Londor - White Pha
 dsr	Solaire of Astora	human	idle	6000	CharaInitParam: Knight Solaire - Undead Burg (checked by hand)
 dsr	Knight Lautrec of Carim	human	idle	6300	CharaInitParam: Knight Lautrec - Undead Burg (checked by hand)
 ds3	Unbreakable Patches	human	idle	26100	CharaInitParam: Patches - Cathedral of the Deep (checked by hand)
+ds2	Armorer Dennis	human	idle	8975	NpcPlayerStatusParam: Armorer Dennis
+ds2	Ashen Knight Boyd	human	idle	8531	NpcPlayerStatusParam: Ashen Knight Boyd
+ds2	Aslatiel of Mirrah	human	idle	8240	NpcPlayerStatusParam: Aslatiel of Mirrah
+ds2	Bashful Ray	human	idle	8925	NpcPlayerStatusParam: Bashful Ray
+ds2	Bowman Guthry	human	idle	8530	NpcPlayerStatusParam: Bowman Guthry
+ds2	Bradley of the Old Guard	human	idle	8930	NpcPlayerStatusParam: Bradley of the Old Guard
+ds2	Carhillion of the Fold	human	idle	7660	NpcPlayerStatusParam: Carhillion of the Fold
+ds2	Castaway Witch Donna	human	idle	8770	NpcPlayerStatusParam: Castaway Witch Donna
+ds2	Crestfallen Saulden	human	idle	7410	NpcPlayerStatusParam: Crestfallen Saulden
+ds2	Cromwell the Pardoner	human	idle	7840	NpcPlayerStatusParam: Cromwell the Pardoner
+ds2	Dragonfang Villard	human	idle	8230	NpcPlayerStatusParam: Dragonfang Villard
+ds2	Fencer Sharron	human	idle	8970	NpcPlayerStatusParam: Fencer Sharron
+ds2	Forest Guardian	human	idle	8382	NpcPlayerStatusParam: Forest Guardian (Thief)
+ds2	Forlorn	human	idle	6940	NpcPlayerStatusParam: Forlorn
+ds2	Greatsword Phantom	human	idle	8520	NpcPlayerStatusParam: Greatsword Phantom
+ds2	Gutter Denizen	human	idle	8870	NpcPlayerStatusParam: Gutter Denizen
+ds2	Hexer Nicholai	human	idle	8780	NpcPlayerStatusParam: Hexer Nicholai
+ds2	Holy Knight Aurheim	human	idle	8790	NpcPlayerStatusParam: Holy Knight Aurheim
+ds2	Jester Thomas	human	idle	8491	NpcPlayerStatusParam: Jester Thomas
+ds2	Magerold of Lanafir	human	idle	7720	NpcPlayerStatusParam: Magerold of Lanafir
+ds2	Maldron the Assassin	human	idle	8710	NpcPlayerStatusParam: Maldron the Assassin
+ds2	Manhunter O'Harrah	human	idle	8920	NpcPlayerStatusParam: Manhunter O'Harrah
+ds2	Masterless Glencour	human	idle	8100	NpcPlayerStatusParam: Masterless Glencour
+ds2	Melinda the Butcher	human	idle	8140	NpcPlayerStatusParam: Melinda the Butcher
+ds2	Merciless Roenna	human	idle	8210	NpcPlayerStatusParam: Merciless Roenna
+ds2	Nameless Usurper	human	idle	8490	NpcPlayerStatusParam: Nameless Usurper
+ds2	Oliver the Collector	human	idle	8980	NpcPlayerStatusParam: Oliver the Collector
+ds2	Peculiar Kindalur	human	idle	8220	NpcPlayerStatusParam: Peculiar Kindalur
+ds2	Pilgrim Bellclaire	human	idle	8120	NpcPlayerStatusParam: Pilgrim Bellclaire
+ds2	Prowlers	human	idle	8810	NpcPlayerStatusParam: Prowlers (Sword)
+ds2	Quicksword Rachel	human	idle	8700	NpcPlayerStatusParam: Quicksword Rachel
+ds2	Rapacious Andrei	human	idle	8690	NpcPlayerStatusParam: Rapacious Andrei
+ds2	Rhoy the Explorer	human	idle	8492	NpcPlayerStatusParam: Rhoy the Explorer
+ds2	Rockshield Baldyr	human	idle	8600	NpcPlayerStatusParam: Rockshield Baldyr
+ds2	Rosabeth of Melfia	human	idle	7630	NpcPlayerStatusParam: Rosabeth of Melfia
+ds2	Twiggy Shei	human	idle	8840	NpcPlayerStatusParam: Twiggy Shei
+ds2	Vorgel the Sinner	human	idle	8200	NpcPlayerStatusParam: Vorgel the Sinner
+ds2	Woodland Child Gully	human	idle	8965	NpcPlayerStatusParam: Woodland Child Gully
+ds2	Woodland Child Victor	human	idle	8960	NpcPlayerStatusParam: Woodland Child Victor
+ds2	A Chip Off the Ol? Rock	human	idle	8326	NpcPlayerStatusParam: A Chip Off the Ol Rock
+ds2	Abbess Feeva	human	idle	8650	NpcPlayerStatusParam: Abbess Feeva
+ds2	Abyss Ironclad	human	idle	8321	NpcPlayerStatusParam: Abyss Ironclad
+ds2	Aurous Knight Phantom	human	idle	8540	NpcPlayerStatusParam: Aurous Knight Phantom
+ds2	Black Dragon Knight	human	idle	8350	NpcPlayerStatusParam: Black Dragon Knight (Greatsword) 
+ds2	Catarina Knight Phantom	human	idle	8440	NpcPlayerStatusParam: Catarina Knight Phantom
+ds2	Devotee Scarlett	human	idle	8915	NpcPlayerStatusParam: Devotee Scarlett
+ds2	Dingy Cleric Phantom	human	idle	8310	NpcPlayerStatusParam: Dingy Cleric Phantom
+ds2	Drakekeeper Knight Phantom	human	idle	8532	NpcPlayerStatusParam: Drakekeeper Knight Phantom
+ds2	Drifter Swordsman Aidel	human	idle	8760	NpcPlayerStatusParam: Drifter Swordsman Aidel
+ds2	Dual Avelyn Bell Keeper Phantom	human	idle	8362	NpcPlayerStatusParam: Dual Avelyn Bell Keeper Phantom
+ds2	Dual Wielding Swordsman Phantom	human	idle	8480	NpcPlayerStatusParam: Dual Wielding Swordsman Phantom
+ds2	Executioner Phantom	human	idle	8470	NpcPlayerStatusParam: Executioner Phantom
+ds2	Exiled Brave	human	idle	8850	NpcPlayerStatusParam: Exiled Brave (Faraam)
+ds2	Faraam Knight Phantom	human	idle	8311	NpcPlayerStatusParam: Faraam Knight Phantom
+ds2	Felicia the Brave	human	idle	8130	NpcPlayerStatusParam: Felicia the Brave
+ds2	Foreign Wanderer	human	idle	8371	NpcPlayerStatusParam: Foreign Wanderer (Broken Straight Sword)
+ds2	Foreign Wanderer Phantom	human	idle	8370	NpcPlayerStatusParam: Foreign Wanderer Phantom (Heavy Crossbow)
+ds2	Greatsword Bell Keeper Phantom	human	idle	8361	NpcPlayerStatusParam: Greatsword Bell Keeper Phantom
+ds2	Insolent Knight	human	idle	8860	NpcPlayerStatusParam: Insolent Knight
+ds2	Invisible Hollow	human	idle	6960	NpcPlayerStatusParam: Invisible Hollow
+ds2	Ironclad Warrior Phantom	human	idle	8364	NpcPlayerStatusParam: Ironclad Warrior Phantom
+ds2	Knight Phantom	human	idle	8430	NpcPlayerStatusParam: Knight Phantom
+ds2	Lone Hunter Schmidt	human	idle	8110	NpcPlayerStatusParam: Lone Hunter Schmidt
+ds2	Mad Warrior Phantom	human	idle	8360	NpcPlayerStatusParam: Mad Warrior Phantom
+ds2	Painting Guardian Phantom	human	idle	8500	NpcPlayerStatusParam: Painting Guardian Phantom
+ds2	Porcine Peasant Phantom	human	idle	8460	NpcPlayerStatusParam: Porcine Peasant Phantom
+ds2	Pretender to the Xanthous Throne	human	idle	8322	NpcPlayerStatusParam: Pretender to the Xanthous Throne (Male)
+ds2	Ruined Aflis	human	idle	8660	NpcPlayerStatusParam: Ruined Aflis
+ds2	Sellsword Luet	human	idle	8910	NpcPlayerStatusParam: Sellsword Luet
+ds2	Steel-willed Lorrie	human	idle	8750	NpcPlayerStatusParam: Steel-willed Lorrie
+ds2	Steelheart Ellie	human	idle	8670	NpcPlayerStatusParam: Steelheart Ellie
+ds2	Syan Knight Phantom	human	idle	8420	NpcPlayerStatusParam: Syan Knight Phantom
+ds2	Tenebrous Rogue	human	idle	8324	NpcPlayerStatusParam: Tenebrous Rogue
+ds2	The Ghost of Princes Past	human	idle	8325	NpcPlayerStatusParam: The Ghost of Princes Past
+ds2	Transcendent Edde	human	idle	8680	NpcPlayerStatusParam: Transcendent Edde (Sword and Shield)
+ds2	Underworld Deadeye	human	idle	8320	NpcPlayerStatusParam: Underworld Deadeye
+ds2	Wall Watchman	human	idle	8830	NpcPlayerStatusParam: Wall Watchman
+ds2	Washing Pole Phantom	human	idle	8535	NpcPlayerStatusParam: Washing Pole Phantom

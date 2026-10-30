@@ -517,13 +517,16 @@ public partial class WikiView : HBoxContainer
             {
                 case Render.CodexModelSource.Item item:
                 {
-                    var part = await Render.CodexModelAssets.ItemAsync(item.Entry);
+                    // Its own game's model; the DS3 counterpart only where that is missing.
+                    var part = await Render.CodexModelAssets.OwnItemAsync(item.Entry);
+                    bool own = part != null || item.Game == DSCollection.Core.Model.Game.Ds3;
+                    part ??= await Render.CodexModelAssets.ItemAsync(item.Entry);
                     if (!current() || part == null) return;
                     frame.Visible = true;
                     if (!await Laid(stage, current)) return;
                     var size = Render.CodexModelAssets.SizeOf(part);
                     float length = Math.Max(size.X, Math.Max(size.Y, size.Z));
-                    string body = item.Game == DSCollection.Core.Model.Game.Ds3 ? "" : "  ·  drawn as its Dark Souls III counterpart";
+                    string body = own ? "" : "  ·  drawn as its Dark Souls III counterpart";
                     stage.ShowItem(part, $"{length:0.##} m{body}  ·  drag to turn");
                     break;
                 }

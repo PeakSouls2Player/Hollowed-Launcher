@@ -1,0 +1,979 @@
+# DS2 items to their own part model numbers (wp_XXXX_m / sd_XXXX_m, hd_/bd_/am_/lg_XXXX_m), from DS2 SotFS WeaponParam.weaponModelId
+# and ArmorParam.modelId (Lordran.Tools dump-param ds2). Armor item ids are the ArmorParam row + 10000000; slot from the row id's last digit.
+category	item_id	model	slot	name
+weapon	1	0	-	est
+weapon	2	0	-	est
+weapon	3	0	-	est
+weapon	10	0	-	nauthorized	data	(prohibited)
+weapon	8182	9905	-	eapon	Color	Check
+weapon	8183	5200	-	anding	Check
+weapon	732000	3400	-	PC:	Pyromancy	Flame	(Lost	Sinner	Phantom)
+weapon	733000	3400	-	PC:	Pyromancy	Flame	(Lost	Sinner	Phantom)
+weapon	741000	1800	-	PC:	Bastard	Sword	(Crestfallen	Saulden)
+weapon	761000	1600	-	PC:	Falchion	(Maughlin	the	Armourer)
+weapon	763000	3880	-	PC:	Bone	Staff	(NPC)
+weapon	766000	3830	-	PC:	Lizard	Staff	(Carhillion	of	the	Fold)
+weapon	772000	3210	-	PC:	Scythe	(Magerold	of	Lanafir)
+weapon	784000	3000	-	PC:	Great	Scythe	(Cromwell	the	Pardoner)
+weapon	810000	5200	-	PC:	Zweihander	(Masterless	Glencour)
+weapon	811000	4220	-	PC:	Composite	Bow	(Lone	Hunter	Schmidt)
+weapon	812000	3810	-	PC:	Staff	of	Amana	(Pilgrim	Bellclaire)
+weapon	813000	2920	-	PC:	Heide	Greatlance	(Felicia	the	Brave)
+weapon	814000	2210	-	PC:	Greataxe	(Melinda	the	Butcher)
+weapon	820000	2810	-	PC:	Winged	Spear	(Vorgel	the	Sinner)
+weapon	821000	3060	-	PC:	Bone	Scythe	(Merciless	Roenna)
+weapon	822000	4150	-	PC:	Black	Witch's	Staff	(Peculiar	Kindalur)
+weapon	823000	1920	-	PC:	Black	Dragon	Greatsword	(Dragonfang	Villard/Transcendent	Edde)
+weapon	824000	1910	-	PC:	Mirrah	Greatsword	(Aslatiel	of	Mirrah)
+weapon	831000	4050	-	PC:	Chime	of	Want	(Dingy	Cleric/Abbess	Feeva/Evangelist	Scion	Waslo/Hexer	Nicholai)
+weapon	831100	1900	-	PC:	Ruler's	Sword	(Faraam	Knight/Holy	Knight	Aurheim)
+weapon	832000	4220	-	PC:	Composite	Bow	(Underworld	Deadeye)
+weapon	832100	2740	-	PC:	Drakekeeper's	Great	Hammer	(Abyss	Ironclad)
+weapon	832200	5400	-	PC:	Pyromancy	Flame	(Pretender	to	the	Xanthous	Throne)
+weapon	832201	3610	-	PC:	Notched	Whip	(Swashbuckling	Matelas)
+weapon	832300	5400	-	PC:	Pyromancy	Flame	(Pretender	to	the	Xanthous	Throne)
+weapon	832301	3610	-	PC:	Notched	Whip	(NPC)
+weapon	832400	1010	-	PC:	Bandit's	Knife	(Tenebrous	Rogue)
+weapon	832401	1040	-	PC:	Mytha's	Bent	Blade	(Tenebrous	Rogue)
+weapon	832500	1530	-	PC:	Ricard's	Rapier	(The	Ghost	of	Princes	Past/Oliver	the	Collector)
+weapon	832600	2680	-	PC:	Dragon	Tooth	(A	Chip	Off	the	Ol	Rock/Ancient	Soldier	Varg)
+weapon	832700	1610	-	PC:	Shotel	(Shadowveil	Assasin)
+weapon	832701	1620	-	PC:	Warped	Sword	(Shadowveil	Assasin)
+weapon	833000	2090	-	PC:	Butcher's	Knife	(Peculiar	Kindalur)
+weapon	835000	2290	-	PC:	Black	Dragon	Greataxe	(Black	Dragon	Knight)	[Dragon	Aerie]
+weapon	835001	1690	-	PC:	Monastery	Scimitar	(Black	Dragon	Knight)	[Dragon	Aerie]
+weapon	835100	2530	-	PC:	Black	Dragon	Warpick	(Black	Dragon	Knight)	[Dragon	Aerie]
+weapon	835200	1350	-	PC:	Black	Dragon	Sword	(Black	Dragon	Knight)	[Dragon	Aerie]
+weapon	836000	1770	-	PC:	Berserker	Blade	(Mad	Warrior/Prowler)	[Iron	Keep]
+weapon	836001	1770	-	PC:	Berserker	Blade	(Mad	Warrior/Afflicted	Graverobber)	[Iron	Keep]
+weapon	836100	5210	-	PC:	Greatsword	(Bell	Keeper)	[Iron	Keep]
+weapon	836200	4660	-	PC:	Avelyn	(Bell	Keeper)	[Iron	Keep]
+weapon	836300	3870	-	PC:	Bat	Staff	(Bell	Keeper)	[Iron	Keep]
+weapon	836301	2850	-	PC:	Spitfire	Spear	(Bell	Keeper)	[Iron	Keep]
+weapon	836400	2740	-	PC:	Drakekeeper's	Great	Hammer	(Ironclad	Warrior)	[Iron	Keep]
+weapon	837000	1210	-	PC:	Shortsword	(NPC)	[Things	Betwixt]
+weapon	837100	1200	-	PC:	Broken	Straight	Sword	(Foreign	Wanderer)	[Things	Betwixt]
+weapon	837200	4200	-	PC:	Short	Bow	(Foreigner)	[Things	Betwixt]
+weapon	838000	1000	-	PC:	Dagger	(Forest	Guardian)	[Shaded	Woods]
+weapon	838100	1220	-	PC:	Longsword	(Forest	Guardian)	[Shaded	Woods]
+weapon	842000	1880	-	PC:	Mastodon	Greatsword	(Syan	Knight/Steel-willed	Lorrie)	[Forest	of	Fallen	Giants]
+weapon	843000	1320	-	PC:	Heide	Knight	Sword	(Knight)	[Forest	of	Fallen	Giants]
+weapon	843001	1000	-	PC:	Dagger	(Knight/Butcher)	[Forest	of	Fallen	Giants]
+weapon	844000	1230	-	PC:	Broadsword	(Catarina	Knight)	[Forest	of	Fallen	Giants]
+weapon	845000	1650	-	PC:	Scimitar	(NPC)	[Forest	of	Fallen	Giants]
+weapon	846000	2610	-	PC:	Pickaxe	(NPC)	[Brightstone	Cove	Tseldora]
+weapon	847000	2940	-	PC:	Chariot	Lance	(Executioner)	[Heide's	Tower	of	Flame]
+weapon	847100	3280	-	PC:	Blue	Knight's	Halberd	(Sentinel)	[Heide's	Tower	of	Flame]
+weapon	848000	1280	-	PC:	Blue	Flame	(Swordsman)	[Undead	Crypt]
+weapon	848100	1010	-	PC:	Bandit's	Knife	(NPC)	[Undead	Crypt]
+weapon	849000	1010	-	PC:	Bandit's	Knife	(Nameless	Usurper)	[Drangleic	Castle]
+weapon	849100	5400	-	PC:	Pyromancy	Flame	(Jester	Thomas)	[Drangleic	Castle]
+weapon	849200	1610	-	PC:	Shotel	(Rhoy	the	Explorer/Rapacious	Andrei)	[Drangleic	Castle]
+weapon	850000	1050	-	PC:	Shadow	Dagger	(Painting	Guardian)	[Aldia's	Keep]
+weapon	850001	1070	-	PC:	Broken	Thief	Sword	(Painting	Guardian)	[Aldia's	Keep]
+weapon	851000	3020	-	PC:	Full	Moon	Sickle	(NPC)	[Harvest	Valley]
+weapon	852000	5210	-	PC:	Greatsword	(NPC)	[Huntsman's	Copse]
+weapon	853000	4660	-	PC:	Avelyn	(Bowman	Guthry)	[Drangleic	Castle]
+weapon	853100	1400	-	PC:	Estoc	(Ashen	Knight	Boyd/Twiggy	Shei)	[Drangleic	Castle]
+weapon	853200	3350	-	PC:	Drakekeeper's	Warpick	(Drakekeeper	Knight/Wall	Watchman)	[Drangleic	Castle]
+weapon	853300	1220	-	PC:	Longsword	(Elite	Knight)	[Drangleic	Castle]
+weapon	853400	4420	-	PC:	Dragonslayer	Greatbow	(Knight/Cerah	the	Old	Explorer/Twiggy	Shei)	[Drangleic	Castle]
+weapon	853500	1710	-	PC:	Washing	Pole	(Samurai)	[Drangleic	Castle]
+weapon	854000	5310	-	PC:	Stone	Twinblade	(Drifter	Swordsman	Aidel)	[No-man's	Wharf]
+weapon	867000	3500	-	PC:	Caestus	(Steelheart	Ellie)
+weapon	880000	1990	-	PC:	Drakeblood	Greatsword	(Drakeblood	Knight	Rondor)
+weapon	883000	1370	-	PC:	Drakekeeper's	Sword	(Wall	Watchman)
+weapon	885000	1250	-	PC:	Puzzling	Stone	Sword	(Fencer	Sharron/Oliver	the	Collector)
+weapon	885001	2240	-	PC:	Lion	Greataxe	(NPC)
+weapon	885002	3270	-	PC:	Mastodon	Halberd	(NPC)
+weapon	886000	1650	-	PC:	Greatshield	of	Glory	(Sellsword	Luet)
+weapon	887000	2410	-	PC:	Mace	(Devotee	Scarlett)
+weapon	888000	1150	-	PC:	Umbral	Dagger	(Bashful	Ray)
+weapon	889000	3410	-	PC:	Claws	(Bashful	Ray)
+weapon	890000	2870	-	PC:	Heide	Spear	(Bradley	of	the	Old	Guard)
+weapon	892000	2250	-	PC:	Giant	Stone	Axe	(Woodland	Child	Victor/Woodland	Child	Gully)
+weapon	893000	1670	-	PC:	Spider	Fang	(Fencer	Sharron)
+weapon	894000	1280	-	PC:	Blue	Flame	(Armorer	Dennis)
+weapon	895000	3251	-	PC:	Santier's	Spear	(Oliver	the	Collector)
+weapon	896000	1830	-	PC:	Majestic	Greatsword	(Oliver	the	Collector)
+weapon	897000	3530	-	PC:	Bone	Fist	(Oliver	the	Collector)
+weapon	898000	2960	-	PC:	Smelter	Hammer	(Oliver	the	Collector)
+weapon	899000	2470	-	PC:	Mace	of	the	Insolent	(Insolent	Knight)
+weapon	900000	1997	-	PC:	Greatsword	of	the	Forlorn	(Forlorn)
+weapon	910000	3080	-	PC:	Scythe	of	the	Forlorn	(Forlorn)
+weapon	1000000	1000	-	agger
+weapon	1010000	1010	-	andit's	Knife
+weapon	1040000	1040	-	ytha's	Bent	Blade
+weapon	1050000	1050	-	hadow	Dagger
+weapon	1060000	1060	-	hief	Dagger
+weapon	1070000	1070	-	roken	Thief	Sword
+weapon	1100000	1100	-	arrying	Dagger
+weapon	1110000	1110	-	anikin	Knife
+weapon	1130000	1130	-	oyal	Dirk
+weapon	1140000	1140	-	lue	Dagger
+weapon	1150000	1150	-	mbral	Dagger
+weapon	1160000	1160	-	etainer's	Short	Sword
+weapon	1200000	1200	-	roken	Straight	Sword
+weapon	1210000	1210	-	hortsword
+weapon	1220000	1220	-	ongsword
+weapon	1230000	1230	-	roadsword
+weapon	1240000	1240	-	oot	Soldier	Sword
+weapon	1250000	1250	-	uzzling	Stone	Sword
+weapon	1260000	1260	-	ossessed	Armor	Sword
+weapon	1270000	1270	-	arangian	Sword
+weapon	1280000	1280	-	lue	Flame
+weapon	1290000	1290	-	ume	Sword
+weapon	1320000	1320	-	eide	Knight	Sword
+weapon	1330000	1330	-	ed	Rust	Sword
+weapon	1350000	1350	-	lack	Dragon	Sword
+weapon	1360000	1360	-	un	Sword
+weapon	1370000	1370	-	rakekeeper's	Sword
+weapon	1380000	1380	-	shen	Warrior	Sword
+weapon	1390000	1390	-	vory	Straight	Sword
+weapon	1400000	1400	-	stoc
+weapon	1410000	1410	-	ail	Breaker
+weapon	1420000	1420	-	haos	Rapier
+weapon	1430000	1430	-	pider's	Silk
+weapon	1440000	1440	-	spada	Ropera
+weapon	1500000	1500	-	apier
+weapon	1520000	1520	-	lack	Scorpion	Stinger
+weapon	1530000	1530	-	icard's	Rapier
+weapon	1580000	1580	-	ce	Rapier
+weapon	1600000	1600	-	alchion
+weapon	1610000	1610	-	hotel
+weapon	1620000	1620	-	arped	Sword
+weapon	1630000	1630	-	leum	Loyce
+weapon	1640000	1640	-	anikin	Sabre
+weapon	1650000	1650	-	cimitar
+weapon	1660000	1660	-	ed	Rust	Scimitar
+weapon	1670000	1670	-	pider	Fang
+weapon	1680000	1680	-	elu	Scimitar
+weapon	1690000	1690	-	onastery	Scimitar
+weapon	1700000	1700	-	chigatana
+weapon	1710000	1710	-	ashing	Pole
+weapon	1720000	1720	-	haos	Blade
+weapon	1730000	1730	-	lacksteel	Katana
+weapon	1740000	1740	-	anslayer
+weapon	1760000	1760	-	arkdrift
+weapon	1770000	1770	-	erserker	Blade
+weapon	1790000	1790	-	ewitched	Alonne	Sword
+weapon	1800000	1800	-	astard	Sword
+weapon	1810000	1810	-	lamberge
+weapon	1820000	1820	-	laymore
+weapon	1830000	1830	-	ajestic	Greatsword
+weapon	1831000	1830	-	ajestic	Greatsword
+weapon	1850000	1850	-	rangleic	Sword
+weapon	1860000	1860	-	horned	Greatsword
+weapon	1870000	1870	-	luemoon	Greatsword
+weapon	1871000	1871	-	oonlight	Greatsword
+weapon	1880000	1880	-	astodon	Greatsword
+weapon	1900000	1900	-	uler's	Sword
+weapon	1910000	1910	-	irrah	Greatsword
+weapon	1911000	1910	-	ld	Mirrah	Greatsword
+weapon	1920000	1920	-	lack	Dragon	Greatsword
+weapon	1930000	1930	-	lack	Knight	Greatsword
+weapon	1940000	1940	-	oyal	Greatsword
+weapon	1950000	1950	-	ld	Knight	Greatsword
+weapon	1960000	1960	-	efender	Greatsword
+weapon	1970000	1970	-	atcher	Greatsword
+weapon	1980000	1980	-	ey	to	the	Embedded
+weapon	1990000	1990	-	rakeblood	Greatsword
+weapon	1995000	1995	-	oyce	Greatsword
+weapon	1996000	1996	-	harred	Loyce	Greatsword
+weapon	1997000	1997	-	reatsword	of	the	Forlorn
+weapon	2000000	2000	-	and	Axe
+weapon	2010000	2010	-	attle	Axe
+weapon	2020000	2020	-	andit	Axe
+weapon	2030000	2030	-	nfantry	Axe
+weapon	2070000	2070	-	yrm	Axe
+weapon	2080000	2080	-	ragonslayer's	Crescent	Axe
+weapon	2090000	2090	-	utcher's	Knife
+weapon	2100000	2100	-	ilverblack	Sickle
+weapon	2200000	2200	-	rescent	Axe
+weapon	2210000	2210	-	reataxe
+weapon	2220000	2220	-	andit	Greataxe
+weapon	2240000	2240	-	ion	Greataxe
+weapon	2250000	2250	-	iant	Stone	Axe
+weapon	2260000	2260	-	yrm	Greataxe
+weapon	2290000	2290	-	lack	Dragon	Greataxe
+weapon	2300000	2300	-	lack	Knight	Greataxe
+weapon	2310000	2310	-	rakekeeper's	Greataxe
+weapon	2400000	2400	-	lub
+weapon	2410000	2410	-	ace
+weapon	2420000	2420	-	orning	Star
+weapon	2430000	2430	-	einforced	Club
+weapon	2440000	2440	-	raftsman's	Hammer
+weapon	2470000	2470	-	ace	of	the	Insolent
+weapon	2500000	2500	-	andmaid's	Ladle
+weapon	2520000	2520	-	lacksmith's	Hammer
+weapon	2530000	2530	-	lack	Dragon	Warpick
+weapon	2540000	2540	-	ldia	Hammer
+weapon	2560000	2560	-	arbed	Club
+weapon	2600000	2600	-	arge	Club
+weapon	2610000	2610	-	ickaxe
+weapon	2620000	2620	-	reat	Club
+weapon	2630000	2630	-	yrm	Great	Hammer
+weapon	2660000	2660	-	ron	King	Hammer
+weapon	2670000	2670	-	alformed	Skull
+weapon	2680000	2680	-	ragon	Tooth
+weapon	2690000	2690	-	iant	Warrior	Club
+weapon	2700000	2700	-	alformed	Shell
+weapon	2710000	2710	-	emon's	Great	Hammer
+weapon	2720000	2720	-	rchdrake	Mace
+weapon	2730000	2730	-	ld	Knight	Hammer
+weapon	2740000	2740	-	rakekeeper's	Great	Hammer
+weapon	2750000	2750	-	acred	Chime	Hammer
+weapon	2760000	2760	-	anctum	Mace
+weapon	2800000	2800	-	pear
+weapon	2810000	2810	-	inged	Spear
+weapon	2820000	2820	-	ike
+weapon	2830000	2830	-	artizan
+weapon	2840000	2840	-	tone	Soldier	Spear
+weapon	2850000	2850	-	pitfire	Spear
+weapon	2855000	2855	-	orgh's	Spear
+weapon	2860000	2860	-	ilverblack	Spear
+weapon	2870000	2870	-	eide	Spear
+weapon	2880000	2880	-	ate's	Spear
+weapon	2890000	2890	-	hanneler's	Trident
+weapon	2895000	2895	-	argoyle	Bident
+weapon	2896000	2896	-	ragonslayer	Spear
+weapon	2900000	2900	-	eide	Lance
+weapon	2920000	2920	-	eide	Greatlance
+weapon	2930000	2930	-	rand	Lance
+weapon	2940000	2940	-	hariot	Lance
+weapon	2950000	2950	-	ampart	Golem	Lance
+weapon	2960000	2960	-	melter	Hammer
+weapon	3000000	3000	-	reat	Scythe
+weapon	3010000	3010	-	reat	Machete
+weapon	3020000	3020	-	ull	Moon	Sickle
+weapon	3040000	3040	-	rescent	Sickle
+weapon	3050000	3050	-	cythe	of	Nahr	Alma
+weapon	3060000	3060	-	one	Scythe
+weapon	3070000	3070	-	cythe	of	Want
+weapon	3080000	3080	-	cythe	of	the	Forlorn
+weapon	3200000	3200	-	ucerne
+weapon	3210000	3210	-	cythe
+weapon	3220000	3220	-	alberd
+weapon	3240000	3240	-	elix	Halberd
+weapon	3250000	3250	-	antier's	Spear	-	Unbroken
+weapon	3251000	3251	-	antier's	Spear	-	Broken
+weapon	3270000	3270	-	astodon	Halberd
+weapon	3280000	3280	-	lue	Knight's	Halberd
+weapon	3290000	3290	-	ragonrider's	Halberd
+weapon	3300000	3300	-	lack	Knight	Halberd
+weapon	3310000	3310	-	yan's	Halberd
+weapon	3320000	3320	-	oaring	Halberd
+weapon	3330000	3330	-	ld	Knight	Halberd
+weapon	3340000	3340	-	ld	Knight	Pike
+weapon	3350000	3350	-	rakekeeper's	Warpick
+weapon	3370000	3370	-	rathful	Axe
+weapon	3400000	3400	-	ists
+weapon	3401000	3400	-	adder	Attack	-	Kick
+weapon	3402000	3400	-	adder	Attack	-	Punch
+weapon	3403000	3400	-	PC:	Ladder	Attack	-	Kick
+weapon	3404000	3400	-	PC:	Ladder	Attack	-	Punch
+weapon	3405000	3400	-	PC:	Fists
+weapon	3406000	3400	-	ist	(Vanquisher's	Seal)
+weapon	3407000	3400	-	adder	Attack	-	Kick	(Vanquisher's	Seal)
+weapon	3408000	3400	-	adder	Attack	-	Punch	(Vanquisher's	Seal)
+weapon	3410000	3410	-	laws
+weapon	3420000	3420	-	alformed	Claws
+weapon	3430000	3430	-	anikin	Claws
+weapon	3440000	3440	-	ork	Hook
+weapon	3500000	3500	-	aestus
+weapon	3530000	3530	-	one	Fist
+weapon	3600000	3600	-	hip
+weapon	3610000	3610	-	otched	Whip
+weapon	3620000	3620	-	loodied	Whip
+weapon	3630000	3630	-	potted	Whip
+weapon	3660000	3660	-	ld	Whip
+weapon	3800000	3800	-	orcerer's	Staff
+weapon	3810000	3810	-	taff	of	Amana
+weapon	3820000	3820	-	itchtree	Branch
+weapon	3830000	3830	-	izard	Staff
+weapon	3850000	3850	-	lenford's	Staff
+weapon	3860000	3860	-	rchdrake	Staff
+weapon	3870000	3870	-	at	Staff
+weapon	3880000	3880	-	one	Staff
+weapon	3890000	3890	-	taff	of	Wisdom
+weapon	3900000	3900	-	unset	Staff
+weapon	3910000	3910	-	ilgrim's	Spontoon
+weapon	3930000	3930	-	zal's	Staff
+weapon	3940000	3940	-	etainer	Staff
+weapon	4010000	4010	-	leric's	Sacred	Chime
+weapon	4020000	4020	-	itchtree	Bellvine
+weapon	4030000	4030	-	riest's	Chime
+weapon	4040000	4040	-	ragon	Chime
+weapon	4050000	4050	-	hime	of	Want
+weapon	4060000	4060	-	rchdrake	Chime
+weapon	4080000	4080	-	dol's	Chime
+weapon	4090000	4090	-	aitha's	Chime
+weapon	4100000	4100	-	rotective	Chime
+weapon	4110000	4110	-	isc	Chime
+weapon	4120000	4120	-	hime	of	Screams
+weapon	4150000	4150	-	lack	Witch's	Staff
+weapon	4200000	4200	-	hort	Bow
+weapon	4210000	4210	-	ong	Bow
+weapon	4220000	4220	-	omposite	Bow
+weapon	4230000	4230	-	ea	Bow
+weapon	4240000	4240	-	ragonrider	Bow
+weapon	4270000	4270	-	ell	Keeper	Bow
+weapon	4280000	4280	-	ow	of	Want
+weapon	4290000	4290	-	unter's	Blackbow
+weapon	4400000	4400	-	lonne	Greatbow
+weapon	4420000	4420	-	ragonslayer	Greatbow
+weapon	4430000	4430	-	ossessed	Armor	Greatbow
+weapon	4440000	4440	-	win-headed	Greatbow
+weapon	4600000	4600	-	ight	Crossbow
+weapon	4610000	4610	-	eavy	Crossbow
+weapon	4630000	4630	-	hield	Crossbow
+weapon	4660000	4660	-	velyn
+weapon	4670000	4670	-	anctum	Crossbow
+weapon	4680000	4680	-	anctum	Repeating	Crossbow
+weapon	5000000	5000	-	urakumo
+weapon	5010000	5010	-	rced	Sword
+weapon	5040000	5040	-	urved	Dragon	Greatsword
+weapon	5050000	5050	-	urved	Nil	Greatsword
+weapon	5200000	5200	-	weihander
+weapon	5210000	5210	-	reatsword
+weapon	5220000	5220	-	melter	Sword
+weapon	5225000	5225	-	ged	Smelter	Sword
+weapon	5230000	5230	-	rakewing	Ultra	Greatsword
+weapon	5240000	5240	-	ing's	Ultra	Greatsword
+weapon	5250000	5250	-	ume	Ultra	Greatsword
+weapon	5255000	5255	-	vory	King	Ultra	Greatsword
+weapon	5270000	5270	-	ursuer's	Ultra	Greatsword
+weapon	5275000	5275	-	rakekeeper's	Ultra	Greatsword
+weapon	5280000	5280	-	rypt	Blacksword
+weapon	5285000	5285	-	ld	Knight	Ultra	Greatsword
+weapon	5290000	5290	-	lack	Knight	Ultra	Greatsword
+weapon	5295000	5295	-	ost	Sinner's	Sword
+weapon	5310000	5310	-	tone	Twinblade
+weapon	5330000	5330	-	ragonrider	Twinblade
+weapon	5340000	5340	-	winblade
+weapon	5350000	5350	-	ed	Iron	Twinblade
+weapon	5360000	5360	-	urved	Twinblade
+weapon	5370000	5370	-	orcerer's	Twinblade
+weapon	5400000	3400	-	yromancy	Flame
+weapon	5410000	3400	-	ark	Pyromancy	Flame
+weapon	5500000	5500	-	lack	Flamestone	Dagger
+weapon	5510000	5510	-	ellow	Quartz	Longsword
+weapon	5520000	5520	-	ound	Hand	Axe
+weapon	5530000	5530	-	omunculus	Mace
+weapon	5540000	5540	-	ransgressor's	Staff
+weapon	5600000	5600	-	ongsword	[Recolor]
+weapon	5610000	5610	-	urakumo	[Recolor]
+weapon	5620000	5620	-	lacksteel	Katana	[Recolor]
+weapon	5630000	5630	-	apier	[Recolor]
+weapon	5640000	5640	-	reataxe	[Recolor]
+weapon	5650000	5650	-	reat	Club	[Recolor]
+weapon	5660000	5660	-	aestus	[Recolor]
+weapon	6000000	6000	-	orch
+weapon	6100000	6100	-	inoculars
+weapon	6300000	6300	-	host	Phantom	-	Dagger
+weapon	6310000	6310	-	host	Phantom	-	Thrusting	Sword
+weapon	6320000	6320	-	host	Phantom	-	Curved	Sword
+weapon	6330000	6330	-	host	Phantom	-	Katana
+weapon	6340000	6340	-	host	Phantom	-	Straight	Sword
+weapon	6350000	6350	-	host	Phantom	-	Greatsword
+weapon	6360000	6360	-	host	Phantom	-	Hammer
+weapon	6370000	6370	-	host	Phantom	-	Great	Hammer
+weapon	6380000	6380	-	host	Phantom	-	Axe
+weapon	6390000	6390	-	host	Phantom	-	Greataxe
+weapon	6400000	6400	-	host	Phantom	-	Spear
+weapon	6410000	6410	-	host	Phantom	-	Scythe
+weapon	6420000	6420	-	host	Phantom	-	Halberd
+weapon	6430000	6430	-	host	Phantom	-	Fists
+weapon	6440000	6440	-	host	Phantom	-	Claw
+weapon	6450000	6450	-	host	Phantom	-	Torch
+weapon	6460000	6460	-	host	Phantom	-	Binoculars
+weapon	6470000	6470	-	host	Phantom	-	Whip
+weapon	6480000	6480	-	host	Phantom	-	Staff
+weapon	6490000	6490	-	host	Phantom	-	Chime
+weapon	6500000	6500	-	host	Phantom	-	Bow
+weapon	6510000	6510	-	host	Phantom	-	Greatbow
+weapon	6520000	6520	-	host	Phantom	-	Crossbow
+weapon	6530000	6530	-	host	Phantom	-	Curved	Greatsword
+weapon	6540000	6540	-	host	Phantom	-	Ultra	Greatsword
+weapon	6550000	6550	-	host	Phantom	-	Twinblade
+weapon	7010000	7010	-	utscene	-	Statue	of	a	Man
+weapon	11000000	1000	-	uckler
+weapon	11005000	1005	-	enhart's	Parma
+weapon	11010000	1010	-	mall	Leather	Shield
+weapon	11020000	1020	-	ron	Parma
+weapon	11030000	1030	-	oot	Soldier	Shield
+weapon	11040000	1040	-	arget	Shield
+weapon	11050000	1050	-	olden	Falcon	Shield
+weapon	11070000	1070	-	anikin	Shield
+weapon	11080000	1080	-	lewellyn	Shield
+weapon	11091000	1091	-	rimson	Parma
+weapon	11110000	1110	-	leric's	Parma
+weapon	11120000	1120	-	leric's	Small	Shield
+weapon	11130000	1130	-	agic	Shield
+weapon	11140000	1140	-	ursed	Bone	Shield
+weapon	11150000	1150	-	anctum	Shield
+weapon	11160000	1160	-	arangian	Shield
+weapon	11185000	1185	-	atcher's	Shield
+weapon	11200000	1200	-	arge	Leather	Shield
+weapon	11210000	1210	-	lue	Wooden	Shield
+weapon	11220000	1220	-	ilver	Eagle	Kite	Shield
+weapon	11230000	1230	-	rangleic	Shield
+weapon	11240000	1240	-	ion	Clan	Shield
+weapon	11250000	1250	-	rchdrake	Shield
+weapon	11260000	1260	-	ing's	Shield
+weapon	11270000	1270	-	irrah	Shield
+weapon	11280000	1280	-	ld	Knight's	Shield
+weapon	11290000	1290	-	oyce	Shield
+weapon	11295000	1295	-	harred	Loyce	Shield
+weapon	11300000	1300	-	pirit	Tree	Shield
+weapon	11310000	1310	-	olden	Wing	Shield
+weapon	11320000	1320	-	essel	Shield
+weapon	11330000	1330	-	hield	of	the	Insolent
+weapon	11350000	1350	-	ilverblack	Shield
+weapon	11360000	1360	-	tone	Parma
+weapon	11370000	1370	-	rand	Spirit	Tree	Shield
+weapon	11380000	1380	-	oon	Butterfly	Shield
+weapon	11390000	1390	-	lumbering	Dragon	Shield
+weapon	11395000	1395	-	haos	Shield
+weapon	11400000	1400	-	ooden	Shield
+weapon	11420000	1420	-	ollow	Soldier	Shield
+weapon	11430000	1430	-	oyal	Kite	Shield
+weapon	11450000	1450	-	ed	Rust	Shield
+weapon	11455000	1455	-	ampart	Golem	Shield
+weapon	11470000	1470	-	ell	Keeper	Shield
+weapon	11475000	1475	-	efender's	Shield
+weapon	11480000	1480	-	lack	Dragon	Shield
+weapon	11485000	1485	-	rakekeeper's	Shield
+weapon	11490000	1490	-	orcine	Shield
+weapon	11495000	1495	-	one	Shield
+weapon	11500000	1500	-	win	Dragon	Greatshield
+weapon	11510000	1510	-	ower	Shield
+weapon	11530000	1530	-	rma's	Greatshield
+weapon	11540000	1540	-	eeve's	Greatshield
+weapon	11550000	1550	-	ing's	Mirror
+weapon	11560000	1560	-	ragonrider	Greatshield
+weapon	11570000	1570	-	astodon	Greatshield
+weapon	11590000	1590	-	avel's	Greatshield
+weapon	11600000	1600	-	yrm	Greatshield
+weapon	11610000	1610	-	ursuer's	Greatshield
+weapon	11620000	1620	-	ate's	Shield
+weapon	11630000	1630	-	ld	Knight	Greatshield
+weapon	11640000	1640	-	rakekeeper's	Greatshield
+weapon	11650000	1650	-	reatshield	of	Glory
+weapon	11700000	1700	-	hoenix	Parma
+weapon	11710000	1710	-	unlight	Parma
+weapon	11720000	1720	-	atchdragon	Parma
+weapon	11730000	1730	-	lossom	Kite	Shield
+weapon	11740000	1740	-	ebel's	Greatshield
+weapon	11750000	1750	-	icked	Eye	Greatshield
+weapon	11800000	1800	-	lack	Flamestone	Parma
+weapon	11810000	1810	-	ellow	Quartz	Shield
+weapon	11820000	1820	-	ound	Wooden	Shield
+weapon	11830000	1830	-	omunculus	Wooden	Shield
+weapon	11840000	1840	-	ransgressor's	Leather	Shield
+weapon	12000000	2000	-	host	Phantom	-	Small	Shield
+weapon	12010000	2010	-	host	Phantom	-	Medium	Shield
+weapon	12020000	2020	-	host	Phantom	-	Greatshield
+armor	10000000	0	head	est	--	テストデータ
+armor	10000010	1050	head	alance	adjustment	armor:	head	--	バランス調整防具：頭
+armor	10000014	1050	legs	alance	adjustment	armor:	foot	--	バランス調整防具：足
+armor	10000020	1320	head	NKNOWN
+armor	10000024	1320	legs	NKNOWN
+armor	10000100	0	head	NKNOWN
+armor	10000200	0	head	NKNOWN
+armor	10000300	0	head	NKNOWN
+armor	10000400	0	head	NKNOWN
+armor	10000500	0	head	NKNOWN
+armor	10000600	0	head	NKNOWN
+armor	10000700	0	head	NKNOWN
+armor	10000800	0	head	NKNOWN
+armor	10000900	0	head	NKNOWN
+armor	10001000	0	head	NKNOWN
+armor	10001050	0	head	NKNOWN
+armor	10001055	0	legs	NKNOWN
+armor	10001100	0	head	NKNOWN
+armor	10001200	0	head	NKNOWN
+armor	10001300	0	head	NKNOWN
+armor	10001400	0	head	NKNOWN
+armor	10001500	0	head	NKNOWN
+armor	10001600	0	head	NKNOWN
+armor	10001700	0	head	NKNOWN
+armor	10001800	0	head	NKNOWN
+armor	10001900	0	head	NKNOWN
+armor	10002000	0	head	NKNOWN
+armor	10002100	0	head	NKNOWN
+armor	10002200	0	head	NKNOWN
+armor	10002300	0	head	NKNOWN
+armor	10009800	9800	head	ross-test	(on	slope)	--	クロステスト（斜面時）
+armor	10991800	1050	head	918	[Magic	Soldier	Destruction	Test]	Head	--	9918	【魔術兵士破壊テスト】・頭
+armor	10991801	1050	chest	918	[Magic	Soldier	Destruction	Test]	Chest	--	9918	【魔術兵士破壊テスト】・胸
+armor	10991802	1050	hands	918	[Magic	Soldier	Destruction	Test]	Arms	--	9918	【魔術兵士破壊テスト】・腕
+armor	10991803	1050	legs	918	[Magic	Soldier	Destruction	Test]	Feet	--	9918	【魔術兵士破壊テスト】・足
+armor	21001100	1001	head	001	[Body]	-	Head	--	1001	【素体】・頭
+armor	21001101	1001	chest	001	[Body]	-	chest	--	1001	【素体】・胸
+armor	21001102	1001	hands	001	[Body]	-	Arm	--	1001	【素体】・腕
+armor	21001103	1001	legs	001	[Body]	-	foot	--	1001	【素体】・足
+armor	21002100	0	head	002	[Dummy	Body]	Head	--	1002	【ダミー素体】・頭
+armor	21002101	0	chest	002	[Dummy	Body]	Chest	--	1002	【ダミー素体】・胸
+armor	21002102	0	hands	002	[Dummy	Body],	Arm	--	1002	【ダミー素体】・腕
+armor	21002103	0	legs	002	[Dummy	Body],	Foot	--	1002	【ダミー素体】・足
+armor	21010100	1010	head	ate's	Helm
+armor	21010101	1010	chest	ate's	Armor
+armor	21010102	1010	hands	ate's	Gloves
+armor	21010103	1010	legs	ate's	Trousers
+armor	21020100	1020	head	hief	Mask
+armor	21020101	1020	chest	lack	Leather	Armor
+armor	21020102	1020	hands	lack	Leather	Gloves
+armor	21020103	1020	legs	lack	Leather	Boots
+armor	21030100	1030	head	anderer	Hood
+armor	21030101	1030	chest	anderer	Coat
+armor	21030102	1030	hands	anderer	Manchettes
+armor	21030103	1030	legs	anderer	Boots
+armor	21040100	1040	head	unter's	Hat
+armor	21040101	1040	chest	eather	Armor
+armor	21040102	1040	hands	eather	Gloves
+armor	21040103	1040	legs	eather	Boots
+armor	21041100	1041	head	unter's	Hat	(NPC	exclusive)
+armor	21050100	1050	head	night	Helm
+armor	21050101	1050	chest	night	Armor
+armor	21050102	1050	hands	night	Gauntlets
+armor	21050103	1050	legs	night	Leggings
+armor	21060100	1060	head	lite	Knight	Helm
+armor	21060101	1060	chest	lite	Knight	Armor
+armor	21060102	1060	hands	lite	Knight	Gloves
+armor	21060103	1060	legs	lite	Knight	Leggings
+armor	21070100	1070	head	attered	Cloth	Hood
+armor	21070101	1070	chest	attered	Cloth	Robe
+armor	21070102	1070	hands	attered	Cloth	Manchettes
+armor	21070103	1070	legs	eavy	Boots
+armor	21080100	1080	head	rigand	Hood
+armor	21080101	1080	chest	rigand	Armor
+armor	21080102	1080	hands	rigand	Gauntlets
+armor	21080103	1080	legs	rigand	Trousers
+armor	21100100	1100	head	mported	Hood
+armor	21100101	1100	chest	mported	Tunic
+armor	21100102	1100	hands	mported	Manchettes
+armor	21100103	1100	legs	mported	Trousers
+armor	21140100	1140	head	raveling	Merchant	Hat
+armor	21140101	1140	chest	raveling	Merchant	Coat
+armor	21140102	1140	hands	raveling	Merchant	Gloves
+armor	21140103	1140	legs	raveling	Merchant	Boots
+armor	21160100	1160	head	avel's	Helm
+armor	21160101	1160	chest	avel's	Armor
+armor	21160102	1160	hands	avel's	Gauntlets
+armor	21160103	1160	legs	avel's	Leggings
+armor	21210100	1210	head	ester's	Cap
+armor	21210101	1210	chest	ester's	Robes
+armor	21210102	1210	hands	ester's	Gloves
+armor	21210103	1210	legs	ester's	Tights
+armor	21230100	1230	head	oon	Hat
+armor	21230101	1230	chest	strologist's	Robe
+armor	21230102	1230	hands	strologist's	Gauntlets
+armor	21230103	1230	legs	strologist's	Bottoms
+armor	21320100	1320	head	araam	Helm
+armor	21320101	1320	chest	araam	Armor
+armor	21320102	1320	hands	araam	Gauntlets
+armor	21320103	1320	legs	araam	Boots
+armor	21330100	1330	head	lack	Dragon	Helm
+armor	21330101	1330	chest	lack	Dragon	Armor
+armor	21330102	1330	hands	lack	Dragon	Gauntlets
+armor	21330103	1330	legs	lack	Dragon	Leggings
+armor	21340100	1340	head	anthous	Crown
+armor	21340101	1340	chest	anthous	Overcoat
+armor	21340102	1340	hands	anthous	Gloves
+armor	21340103	1340	legs	anthous	Waistcloth
+armor	21350100	1350	head	ask	of	Judgment
+armor	21350101	1350	chest	obe	of	Judgment
+armor	21350102	1350	hands	anchettes	ofJudgment
+armor	21350103	1350	legs	ights	of	Judgment
+armor	21360100	1360	head	elm	of	Aurous
+armor	21360101	1360	chest	rmor	of	Aurous
+armor	21360102	1360	hands	auntlets	of	Aurous
+armor	21360103	1360	legs	eggings	of	Aurous
+armor	21361100	1361	head	elm	of	Aurous
+armor	21361101	1361	chest	rmor	of	Aurous
+armor	21361102	1361	hands	auntlets	of	Aurous
+armor	21361103	1361	legs	eggings	of	Aurous
+armor	21370100	1370	head	onastery	Headcloth
+armor	21370101	1370	chest	onastery	Longshirt
+armor	21370102	1370	hands	onastery	Long	Gloves
+armor	21370103	1370	legs	onastery	Skirt
+armor	21380103	1380	legs	rimson	Waistcloth	(NPC	exclusive)
+armor	21390100	1390	head	ingy	Hood
+armor	21390101	1390	chest	ingy	Robe
+armor	21390102	1390	hands	ingy	Cuffs
+armor	21390103	1390	legs	lood-stained	Skirt
+armor	21430100	1430	head	urgo's	Hat
+armor	21440102	1440	hands	ngraved	Gauntlets
+armor	21460103	1460	legs	lying	Feline	Boots
+armor	21470100	1470	head	oon	Butterfly	Hat
+armor	21470101	1470	chest	oon	Butterfly	Wings
+armor	21470102	1470	hands	oon	Butterfly	Cuffs
+armor	21470103	1470	legs	oon	Butterfly	Skirt
+armor	21480100	1480	head	atarina	Helm
+armor	21480101	1480	chest	atarina	Armor
+armor	21480102	1480	hands	atarina	Gauntlets
+armor	21480103	1480	legs	atarina	Leggings
+armor	21490100	1490	head	lva	Helm
+armor	21490101	1490	chest	lva	Armor
+armor	21490102	1490	hands	lva	Gauntlets
+armor	21490103	1490	legs	lva	Leggings
+armor	21500100	1500	head	lack	Witch	Veil
+armor	21500101	1500	chest	lack	Witch	Robe
+armor	21500102	1500	hands	lack	Witch	Gloves
+armor	21500103	1500	legs	lack	Witch	Trousers
+armor	21501100	1501	head	lack	Witch	Hat
+armor	21502100	1502	head	lack	Witch	Domino	Mask
+armor	21600100	1600	head	rakeblood	Helm
+armor	21600101	1600	chest	rakeblood	Armor
+armor	21600102	1600	hands	rakeblood	Gauntlets
+armor	21600103	1600	legs	rakeblood	Leggings
+armor	21610100	1610	head	orthwarder	Hood
+armor	21610101	1610	chest	orthwarder	Robe
+armor	21610102	1610	hands	orthwarder	Manchettes
+armor	21610103	1610	legs	orthwarder	Trousers
+armor	21630100	1630	head	rown	of	the	Old	Iron	King
+armor	21640100	1640	head	rown	of	the	Ivory	King
+armor	21650100	1650	head	rown	of	the	Sunken	King
+armor	21660100	1660	head	ld	Bell	Helm
+armor	21670100	1670	head	ollow	Skin
+armor	21680100	1680	head	harros	Mask
+armor	21690103	1690	legs	lower	Skirt
+armor	21700100	1700	head	inotaur	Helm
+armor	21710100	1710	head	ymbol	of	Avarice
+armor	22020100	2020	head	ollow	Soldier	Helm
+armor	22020101	2020	chest	ollow	Soldier	Armor
+armor	22020102	2020	hands	ollow	Soldier	Gauntlets
+armor	22020103	2020	legs	ollow	Soldier	Leggings
+armor	22021100	2021	head	oyal	Soldier	Helm
+armor	22021101	2021	chest	oyal	Soldier	Armor
+armor	22021102	2021	hands	oyal	Soldier	Gauntlets
+armor	22021103	2021	legs	oyal	Soldier	Leggings
+armor	22030100	2030	head	ollow	Infantry	Helm
+armor	22030101	2030	chest	ollow	Infantry	Armor
+armor	22030102	2030	hands	ollow	Infantry	Gloves
+armor	22030103	2030	legs	ollow	Infantry	Boots
+armor	22031100	2031	head	nfantry	Helm
+armor	22031101	2031	chest	nfantry	Armor
+armor	22031102	2031	hands	nfantry	Gloves
+armor	22031103	2031	legs	nfantry	Boots
+armor	22060100	2060	head	hite	Priest	Headpiece
+armor	22060101	2060	chest	hite	Priest	Robe
+armor	22060102	2060	hands	hite	Priest	Gloves
+armor	22060103	2060	legs	hite	Priest	Skirt
+armor	22062100	2062	head	riestess	Headpiece
+armor	22062101	2062	chest	riestess	Robe
+armor	22062102	2062	hands	riestess	Gloves
+armor	22062103	2062	legs	riestess	Skirt
+armor	22080100	2080	head	ogue	Hood
+armor	22080101	2080	chest	ogue	Armor
+armor	22080102	2080	hands	ogue	Gauntlets
+armor	22080103	2080	legs	ogue	Leggings
+armor	22110100	2110	head	piked	Bandit	Helm
+armor	22110101	2110	chest	andit	Armor
+armor	22110102	2110	hands	andit	Gauntlets
+armor	22110103	2110	legs	andit	Boots
+armor	22130100	2130	head	arangian	Helm
+armor	22130101	2130	chest	arangian	Armor
+armor	22130102	2130	hands	arangian	Cuffs
+armor	22130103	2130	legs	arangian	Leggings
+armor	22180100	2180	head	lack	Hollow	Mage	Hood
+armor	22180101	2180	chest	lack	Hollow	Mage	Robe
+armor	22182100	2182	head	hite	Hollow	Mage	Hood
+armor	22182101	2182	chest	hite	Hollow	Mage	Robe
+armor	22190101	2190	chest	ion	Mage	Robe
+armor	22190102	2190	hands	ion	Mage	Cuffs
+armor	22190103	2190	legs	ion	Mage	Skirt
+armor	22220100	2220	head	teel	Helm
+armor	22220101	2220	chest	teel	Armor
+armor	22220102	2220	hands	teel	Gauntlets
+armor	22220103	2220	legs	teel	Leggings
+armor	22230100	2230	head	hadow	Mask
+armor	22230101	2230	chest	hadow	Top
+armor	22230102	2230	hands	hadow	Gauntlets
+armor	22230103	2230	legs	hadow	Leggings
+armor	22240100	2240	head	anikin	Mask
+armor	22240101	2240	chest	anikin	Top
+armor	22240102	2240	hands	anikin	Gloves
+armor	22240103	2240	legs	anikin	Boots
+armor	22270100	2270	head	risoner's	Hood
+armor	22270101	2270	chest	risoner's	Tatters
+armor	22270102	2270	hands	risoner's	Gloves
+armor	22270103	2270	legs	risoner's	Waistcloth
+armor	22271100	2271	head	risoner's	Hood
+armor	22271101	2271	chest	risoner's	Tatters
+armor	22310100	2310	head	rchdrake	Helm
+armor	22310101	2310	chest	rchdrake	Robes
+armor	22310102	2310	hands	rchdrake	Gloves
+armor	22310103	2310	legs	rchdrake	Boots
+armor	22340100	2340	head	yrm	Helm
+armor	22340101	2340	chest	yrm	Armor
+armor	22340102	2340	hands	yrm	Gloves
+armor	22340103	2340	legs	yrm	Boots
+armor	22350100	2350	head	yrm	Warrior	Helm
+armor	22350101	2350	chest	yrm	Warrior	Armor
+armor	22350102	2350	hands	yrm	Warrior	Gloves
+armor	22350103	2350	legs	yrm	Warrior	Boots
+armor	22351100	2351	head	yrm	Warrior	Greathelm
+armor	22360100	2360	head	ark	Mask
+armor	22360101	2360	chest	ark	Armor
+armor	22360102	2360	hands	ark	Gauntlets
+armor	22360103	2360	legs	ark	Leggings
+armor	22370100	2370	head	arlock	Mask
+armor	22460100	2460	head	seldora	Cap
+armor	22460101	2460	chest	seldora	Robe
+armor	22460102	2460	hands	seldora	Manchettes
+armor	22460103	2460	legs	seldora	Trousers
+armor	22480100	2480	head	easant	Hat
+armor	22480101	2480	chest	easant	Attire
+armor	22480102	2480	hands	easant	Long	Gloves
+armor	22480103	2480	legs	easant	Trousers
+armor	22510100	2510	head	ronclad	Helm
+armor	22510101	2510	chest	ronclad	Armor
+armor	22510102	2510	hands	ronclad	Gauntlets
+armor	22510103	2510	legs	ronclad	Leggings
+armor	22512100	2512	head	ld	Ironclad	Helm
+armor	22512101	2512	chest	ld	Ironclad	Armor
+armor	22512102	2512	hands	ld	Ironclad	Gauntlets
+armor	22512103	2512	legs	ld	Ironclad	Leggings
+armor	22520100	2520	head	oyal	Swordsman	Helm
+armor	22520101	2520	chest	oyal	Swordsman	Armor
+armor	22520102	2520	hands	oyal	Swordsman	Gloves
+armor	22520103	2520	legs	oyal	Swordsman	Leggings
+armor	22530100	2530	head	yan's	Helm
+armor	22530101	2530	chest	yan's	Armor
+armor	22530102	2530	hands	yan's	Gloves
+armor	22530103	2530	legs	yan's	Leggings
+armor	22540100	2540	head	one	Crown
+armor	22540101	2540	chest	one	King	Robe
+armor	22540102	2540	hands	one	King	Cuffs
+armor	22540103	2540	legs	one	King	Skirt
+armor	23010100	3010	head	eide	Knight	Greathelm
+armor	23010101	3010	chest	eide	Knight	Chainmail
+armor	23010102	3010	hands	eide	Knight	Gauntlets
+armor	23010103	3010	legs	eide	Knight	Leggings
+armor	23011100	3011	head	eide	Knight	Iron	Mask
+armor	23040101	3040	chest	inger's	Dress
+armor	23050100	3050	head	melter	Demon	Helm
+armor	23050101	3050	chest	melter	Demon	Armor
+armor	23050102	3050	hands	melter	Demon	Gauntlets
+armor	23050103	3050	legs	melter	Demon	Leggings
+armor	23060100	3060	head	lonne	Captain	Helm
+armor	23060101	3060	chest	lonne	Captain	Armor
+armor	23060102	3060	hands	060	[Demon	Armor:	Captain]	Arms	--	3060	【デーモン鎧：隊長】・腕
+armor	23060103	3060	legs	060	[Demon	Armor:	Captain]	Feet	--	3060	【デーモン鎧：隊長】・足
+armor	23061100	3061	head	lonne	Knight	Helm
+armor	23061101	3061	chest	lonne	Knight	Armor
+armor	23061102	3061	hands	lonne	Knight	Gauntlets
+armor	23061103	3061	legs	lonne	Knight	Leggings
+armor	23070100	3070	head	engarl's	Helm
+armor	23070101	3070	chest	engarl's	Armor
+armor	23070102	3070	hands	engarl's	Gloves
+armor	23070103	3070	legs	engarl's	Boots
+armor	23080101	3080	chest	ion	Warrior	Cape
+armor	23080102	3080	hands	ion	Warrior	Cuffs
+armor	23080103	3080	legs	ion	Warrior	Skirt
+armor	23081100	3081	head	ion	Warrior	Helm
+armor	23081101	3081	chest	ed	Lion	Warrior	Cape
+armor	23081103	3081	legs	081	(Making)	[Lion	Warrior	Color	(2))	Feet	--	3081	（作成中）【獅子戦士　色②】・足
+armor	23120100	3120	head	rave	Warden	Mask
+armor	23120101	3120	chest	rave	Warden	Top
+armor	23120102	3120	hands	rave	Warden	Cuffs
+armor	23120103	3120	legs	rave	Warden	Bottoms
+armor	23130100	3130	head	alconer	Helm
+armor	23130101	3130	chest	alconer	Armor
+armor	23130102	3130	hands	alconer	Gloves
+armor	23130103	3130	legs	alconer	Boots
+armor	23140100	3140	head	usted	Mastodon	Helm
+armor	23140101	3140	chest	usted	Mastodon	Armor
+armor	23140102	3140	hands	usted	Mastodon	Gauntlets
+armor	23140103	3140	legs	usted	Mastodon	Leggings
+armor	23150100	3150	head	astodon	Helm
+armor	23150101	3150	chest	astodon	Armor
+armor	23150102	3150	hands	astodon	Gauntlets
+armor	23150103	3150	legs	astodon	Leggings
+armor	23160100	3160	head	esert	Sorceress	Hood
+armor	23160101	3160	chest	esert	Sorceress	Top
+armor	23160102	3160	hands	esert	Sorceress	Gloves
+armor	23160103	3160	legs	esert	Sorceress	Skirt
+armor	23170100	3170	head	ragon	Acolyte	Mask
+armor	23170101	3170	chest	ragon	Acolyte	Robe
+armor	23170102	3170	hands	ragon	Acolyte	Gloves
+armor	23170103	3170	legs	ragon	Acolyte	Boots
+armor	23171100	3171	head	ragon	Sage	Hood
+armor	23250100	3250	head	uin	Helm
+armor	23250101	3250	chest	uin	Armor
+armor	23250102	3250	hands	uin	Gauntlets
+armor	23250103	3250	legs	uin	Leggings
+armor	23300100	3300	head	ld	Knight	Helm
+armor	23300101	3300	chest	ld	Knight	Armor
+armor	23300102	3300	hands	ld	Knight	Gauntlets
+armor	23300103	3300	legs	ld	Knight	Leggings
+armor	23310100	3310	head	rakekeeper	Helm
+armor	23310101	3310	chest	rakekeeper	Armor
+armor	23310102	3310	hands	rakekeeper	Gauntlets
+armor	23310103	3310	legs	rakekeeper	Boots
+armor	23320100	3320	head	hrone	Defender	Helm
+armor	23320101	3320	chest	hrone	Defender	Armor
+armor	23320102	3320	hands	hrone	Defender	Gauntlets
+armor	23320103	3320	legs	hrone	Defender	Leggings
+armor	23330100	3330	head	elstadt's	Helm
+armor	23330101	3330	chest	elstadt's	Armor
+armor	23330102	3330	hands	elstadt's	Gauntlets
+armor	23330103	3330	legs	elstadt's	Leggings
+armor	23340100	3340	head	hrone	Watcher	Helm
+armor	23340101	3340	chest	hrone	Watcher	Armor
+armor	23340102	3340	hands	hrone	Watcher	Gauntlets
+armor	23340103	3340	legs	hrone	Watcher	Leggings
+armor	25040100	5040	head	ooking	Glass	Mask
+armor	25040101	5040	chest	ooking	Glass	Armor
+armor	25040102	5040	hands	ooking	Glass	Gauntlets
+armor	25040103	5040	legs	ooking	Glass	Leggings
+armor	25060101	5060	chest	gdayne's	Black	Robe
+armor	25060102	5060	hands	gdayne's	Cuffs
+armor	25060103	5060	legs	gdayne's	Kilt
+armor	25090100	5090	head	eydia	Black	Hood
+armor	25090101	5090	chest	eydia	Black	Robe
+armor	25100100	5100	head	nsolent	Helm
+armor	25100101	5100	chest	nsolent	Armor
+armor	25100102	5100	hands	nsolent	Gloves
+armor	25100103	5100	legs	nsolent	Boots
+armor	25110100	5110	head	mperious	Helm
+armor	25110101	5110	chest	mperious	Armor
+armor	25110102	5110	hands	mperious	Gloves
+armor	25110103	5110	legs	mperious	Leggings
+armor	25120100	5120	head	eydia	White	Hood
+armor	25120101	5120	chest	eydia	White	Robe
+armor	25120102	5120	hands	eydia	Gauntlets
+armor	25130100	5130	head	ing's	Crown
+armor	25130101	5130	chest	ing's	Armor
+armor	25130102	5130	hands	ing's	Gauntlets
+armor	25130103	5130	legs	ing's	Leggings
+armor	26100100	6100	head	ragonrider	Helm
+armor	26100101	6100	chest	ragonrider	Armor
+armor	26100102	6100	hands	ragonrider	Gauntlets
+armor	26100103	6100	legs	ragonrider	Leggings
+armor	26180100	6180	head	xecutioner	Helm
+armor	26180101	6180	chest	xecutioner	Armor
+armor	26180102	6180	hands	xecutioner	Gauntlets
+armor	26180103	6180	legs	xecutioner	Leggings
+armor	26260100	6260	head	enal	Mask
+armor	26260101	6260	chest	enal	Straightjacket
+armor	26260102	6260	hands	enal	Handcuffs
+armor	26260103	6260	legs	enal	Skirt
+armor	26510100	6510	head	ume	Sorcerer	Mask
+armor	26510101	6510	chest	ume	Sorcerer	Robes
+armor	26510102	6510	hands	ume	Sorcerer	Gloves
+armor	26510103	6510	legs	ume	Sorcerer	Boots
+armor	26590100	6590	head	ampart	Golem	Helm
+armor	26590101	6590	chest	ampart	Golem	Armor
+armor	26590102	6590	hands	ampart	Golem	Gauntlets
+armor	26590103	6590	legs	ampart	Golem	Leggings
+armor	26650100	6650	head	anctum	Knight	Helm
+armor	26650101	6650	chest	anctum	Knight	Armor
+armor	26650102	6650	hands	anctum	Knight	Gauntlets
+armor	26650103	6650	legs	anctum	Knight	Leggings
+armor	26660102	6660	hands	anctum	Soldier	Gauntlet
+armor	26700100	6700	head	anctum	Priestess	Tiara
+armor	26750100	6750	head	aime's	Helm
+armor	26750101	6750	chest	aime's	Armor
+armor	26750102	6750	hands	aime's	Gauntlets
+armor	26750103	6750	legs	aime's	Leggings
+armor	26770101	6770	chest	etainer	Robe
+armor	26800100	6800	head	lonne's	Helm
+armor	26800101	6800	chest	lonne's	Armor
+armor	26800102	6800	hands	lonne's	Gauntlets
+armor	26800103	6800	legs	lonne's	Leggings
+armor	26880100	6880	head	oyce	Helm
+armor	26880101	6880	chest	oyce	Armor
+armor	26880102	6880	hands	oyce	Gauntlets
+armor	26880103	6880	legs	oyce	Leggings
+armor	26890100	6890	head	harred	Loyce	Helm
+armor	26890101	6890	chest	harred	Loyce	Armor
+armor	26890102	6890	hands	harred	Loyce	Gauntlets
+armor	26890103	6890	legs	harred	Loyce	Leggings
+armor	26900100	6900	head	vory	King	Helm
+armor	26900101	6900	chest	vory	King	Armor
+armor	26900102	6900	hands	vory	King	Gauntlets
+armor	26900103	6900	legs	vory	King	Leggings
+armor	26940100	6940	head	ood	of	the	Forlorn
+armor	26940101	6940	chest	rmor	of	the	Forlorn
+armor	26940102	6940	hands	auntlets	of	the	Forlorn
+armor	26940103	6940	legs	eggings	of	the	Forlorn
+armor	27210101	7210	chest	lewellyn	Armor
+armor	27210102	7210	hands	lewellyn	Gloves
+armor	27210103	7210	legs	lewellyn	Shoes
+armor	27240100	7240	head	rangleic	Helm
+armor	27240101	7240	chest	rangleic	Mail
+armor	27240102	7240	hands	rangleic	Gauntlets
+armor	27240103	7240	legs	rangleic	Leggings
+armor	27420100	7420	head	reighton's	Steel	Mask
+armor	27420101	7420	chest	reighton's	Chainmail
+armor	27420102	7420	hands	reighton's	Chain	Gloves
+armor	27420103	7420	legs	reighton's	Chain	Leggings
+armor	27430100	7430	head	enhart's	Knight	Helm
+armor	27430101	7430	chest	enhart's	Armor
+armor	27430102	7430	hands	enhart's	Gauntlets
+armor	27430103	7430	legs	enhart's	Boots
+armor	27440100	7440	head	tandard	Helm
+armor	27440101	7440	chest	ard	Leather	Armor
+armor	27440102	7440	hands	ard	Leather	Gauntlets
+armor	27440103	7440	legs	ard	Leather	Boots
+armor	27510100	7510	head	ale's	Helm
+armor	27510101	7510	chest	ale's	Leather	Armor
+armor	27510103	7510	legs	ale's	Shoes
+armor	27520100	7520	head	ucatiel's	Mask
+armor	27520101	7520	chest	ucatiel's	Vest
+armor	27520102	7520	hands	ucatiel's	Gloves
+armor	27520103	7520	legs	ucatiel's	Trousers
+armor	27521100	7521	head	irrah	Hat
+armor	27530100	7530	head	ell	Keeper	Helmet
+armor	27530101	7530	chest	ell	Keeper	Bellyband
+armor	27530102	7530	hands	ell	Keeper	Cuffs
+armor	27530103	7530	legs	ell	Keeper	Trousers
+armor	27550100	7550	head	ad	Warrior	Mask
+armor	27550101	7550	chest	ad	Warrior	Armor
+armor	27550102	7550	hands	ad	Warrior	Gauntlets
+armor	27550103	7550	legs	ad	Warrior	Leggings
+armor	27630100	7630	head	osabeth's	Dress	-	Head	(NPC	exclusive)
+armor	27630101	7630	chest	osabeth's	Dress	-	Chest	(NPC	exclusive)
+armor	27630102	7630	hands	osabeth's	Dress	-	Arms	(NPC	exclusive)
+armor	27630103	7630	legs	osabeth's	Dress	-	Legs(NPC	exclusive)
+armor	27680100	7680	head	lack	Hood
+armor	27680101	7680	chest	lack	Robes
+armor	27680102	7680	hands	lack	Gloves
+armor	27680103	7680	legs	lack	Boots
+armor	27690100	7690	head	aint's	Hood
+armor	27690101	7690	chest	aint's	Dress
+armor	27690102	7690	hands	aint's	Long	Gloves
+armor	27690103	7690	legs	aint's	Trousers
+armor	27700100	7700	head	exer's	Hood
+armor	27700101	7700	chest	exer's	Robe
+armor	27700102	7700	hands	exer's	Gloves
+armor	27700103	7700	legs	exer's	Boots
+armor	27710100	7710	head	haos	Hood
+armor	27710101	7710	chest	haos	Robe
+armor	27710102	7710	hands	haos	Gloves
+armor	27710103	7710	legs	haos	Boots
+armor	27830100	7830	head	ahr	Alma	Hood
+armor	27830101	7830	chest	ahr	Alma	Robes
+armor	27950100	7950	head	argray's	Helm
+armor	27950101	7950	chest	argray's	Armor
+armor	27950102	7950	hands	argray's	Manifers
+armor	27950103	7950	legs	argray's	Leggings
+armor	29000100	9000	head	000	(creating)	[Phantom	-	Naked]	head	--	9000	（作成中）【幻影-裸】・頭
+armor	29000101	9000	chest	000	(creating)	[Phantom	-	Naked]	/	Chest	--	9000	（作成中）【幻影-裸】・胸
+armor	29000102	9000	hands	000	(creating)	[Phantom	-	Naked]	arms	--	9000	（作成中）【幻影-裸】・腕
+armor	29000103	9000	legs	000	(creating)	[Phantom	-	Naked]	feet	--	9000	（作成中）【幻影-裸】・足
+armor	29010100	9010	head	010	(creating)	[Phantom	-	Clothes]	head	--	9010	（作成中）【幻影-服】・頭
+armor	29010101	9010	chest	010	(creating)	[Phantom	-	Clothes]	/	Chest	--	9010	（作成中）【幻影-服】・胸
+armor	29010102	9010	hands	010	(creating)	[Phantom	-	Clothes]	and	arms	--	9010	（作成中）【幻影-服】・腕
+armor	29010103	9010	legs	010	(creating)	[Phantom	-	Clothes]	and	Feet	--	9010	（作成中）【幻影-服】・足
+armor	29020100	9020	head	020	(under	creation)	[Phantom	-	Light	Clothing]	head	--	9020	（作成中）【幻影-軽装】・頭
+armor	29020101	9020	chest	020	(under	creation)	[Phantom	-	Light	Clothing]	/	Chest	--	9020	（作成中）【幻影-軽装】・胸
+armor	29020102	9020	hands	020	(under	creation)	[Phantom	-	Light	Clothing]	--	9020	（作成中）【幻影-軽装】・腕
+armor	29020103	9020	legs	020	(under	creation)	[Phantom	-	Light	Clothing]	and	Feet	--	9020	（作成中）【幻影-軽装】・足
+armor	29030100	9030	head	030	(under	creation)	[Phantom	-	Heavy	Wear]	head	--	9030	（作成中）【幻影-重装】・頭
+armor	29030101	9030	chest	030	(under	creation)	[Phantom	-	Heavy	Wear]	chest	--	9030	（作成中）【幻影-重装】・胸
+armor	29030102	9030	hands	030	(under	creation)	[Phantom	-	Heavy	Equipment]	--	9030	（作成中）【幻影-重装】・腕
+armor	29030103	9030	legs	030	(under	creation)	[Phantom	-	Heavy	Equipment]	and	Feet	--	9030	（作成中）【幻影-重装】・足

@@ -17,8 +17,8 @@ public abstract record CodexModelSource(Game Game, string Name)
 
 /// <summary>
 /// The Codex's 3D models, from the player's own game data as on the Bosses page: weapons, shields, catalysts and armor
-/// through the item loaders (DS3's models, DS2 and DSR items by their DS3 counterpart), enemies and NPCs from
-/// data/codex/models.tsv through <see cref="BossModels"/>, armoured NPCs from CharaInitParam on the player's body.
+/// as their own game draws them (DS3's counterpart only where a DS1 or DS2 item's own part is missing), enemies and
+/// NPCs from data/codex/models.tsv through <see cref="BossModels"/>, armoured NPCs in their own game's gear.
 /// </summary>
 public static class CodexModelAssets
 {
@@ -43,8 +43,44 @@ public static class CodexModelAssets
         return hit == null ? null : new CodexModelSource.Item(hit.Game, title, hit);
     }
 
-    /// <summary>An item's part, off the main thread; null when the game data has no model for it.</summary>
+    /// <summary>An item's DS3 part (a DS1 or DS2 item's DS3 counterpart), off the main thread; null when there is none.</summary>
     public static Task<PartModel?> ItemAsync(LoreEntry e) => CharacterAssets.ItemPartAsync(e.Game, new InventoryItem(e.Category, e.Id, 1));
+
+    /// <summary>
+    /// A DS1 or DS2 item's own part, as its own game draws it: DSR's EquipParam model, DS2's part model number
+    /// (data/codex/ds2-item-models.tsv). Null for DS3 items and when the game's files lack it.
+    /// </summary>
+    public static async Task<PartModel?> OwnItemAsync(LoreEntry e)
+    {
+        if (e.Game == Game.Dsr) return await CharacterAssets.DsrItemPartAsync(e.Category, e.Id).ConfigureAwait(false);
+        if (e.Game != Game.Ds2 || !Ds2Items.Value.TryGetValue(e.Id, out var m) || m.Model <= 0) return null;
+        if (m.Slot == "-")
+            return await CharacterAssets.Ds2PartAsync("weapon", $"wp_{m.Model:D4}_m").ConfigureAwait(false)
+                   ?? await CharacterAssets.Ds2PartAsync("shield", $"sd_{m.Model:D4}_m").ConfigureAwait(false);
+        var (folder, prefix) = m.Slot switch { "head" => ("head", "hd"), "chest" => ("body", "bd"), "hands" => ("arm", "am"), _ => ("leg", "lg") };
+        return await CharacterAssets.Ds2PartAsync(folder, $"{prefix}_{m.Model:D4}_m").ConfigureAwait(false);
+    }
+
+    /// <summary>data/codex/ds2-item-models.tsv: DS2 item id to its part model number and armor slot ("-" for weapons).</summary>
+    static readonly Lazy<Dictionary<int, (int Model, string Slot)>> Ds2Items = new(() =>
+        Rows(Path.Combine("data", "codex", "ds2-item-models.tsv"), "category").Where(f => f.Length >= 4 && int.TryParse(f[1], out _) && int.TryParse(f[2], out _))
+            .GroupBy(f => int.Parse(f[1])).ToDictionary(g => g.Key, g => (int.Parse(g.First()[2]), g.First()[3])));
+
+    /// <summary>data/codex/ds2-npc-gear.tsv: an NpcPlayerStatusParam row's gear as part model numbers.</summary>
+    static readonly Lazy<Dictionary<int, HumanFigure>> Ds2Npcs = new(() =>
+        Rows(Path.Combine("data", "codex", "ds2-npc-gear.tsv"), "status_id").Where(f => f.Length >= 8 && int.TryParse(f[0], out _))
+            .GroupBy(f => int.Parse(f[0])).ToDictionary(g => g.Key, g =>
+            {
+                var f = g.First();
+                static int? Id(string s) => int.TryParse(s.Trim(), out int v) ? v : null;
+                return new HumanFigure(f[1], Id(f[2]), Id(f[3]), Id(f[4]), Id(f[5]), Id(f[6]), Id(f[7]));
+            }));
+
+    /// <summary>A table's rows split on tabs, without comments or its header (the line starting with <paramref name="header"/>).</summary>
+    static IEnumerable<string[]> Rows(string relative, string header) =>
+        DataFiles.FindUp(relative) is { } path
+            ? File.ReadLines(path).Where(l => l.Length > 0 && !l.StartsWith('#') && !l.StartsWith(header)).Select(l => l.Split('\t'))
+            : [];
 
     /// <summary>A creature scaled to the stage's size, with its real size; null when its files are missing.</summary>
     public static Task<BossModel?> CreatureAsync(CodexModelEntry row) => Task.Run(() =>
@@ -71,14 +107,19 @@ public static class CodexModelAssets
     });
 
     /// <summary>
-    /// An armoured NPC in the gear of their CharaInitParam row, on DS3's body: DSR's rows are drawn as their DS3
-    /// counterparts. Off the main thread; null when the row or the 3D data is missing.
+    /// An armoured NPC in their own gear, as their own game draws it: DS3's CharaInitParam row on DS3's body, DSR's on
+    /// DSR's body with DSR's parts (DS3 counterparts only if DSR's data is missing), DS2's NpcPlayerStatusParam gear
+    /// (data/codex/ds2-npc-gear.tsv) with DS2's parts. Off the main thread; null when the row or the 3D data is missing.
     /// </summary>
     public static async Task<AssembledCharacter?> HumanAsync(CodexModelEntry row, string name)
     {
         if (row.CharaInit is not int init) return null;
+        if (row.Game == Game.Ds2)
+            return Ds2Npcs.Value.TryGetValue(init, out var npc)
+                ? await CharacterAssets.AssembleFiguresAsync(Game.Ds2, [npc with { Name = name }]).ConfigureAwait(false) : null;
         var figure = await Task.Run(() => GearOf(row.Game)?.Figure(init, name)).ConfigureAwait(false);
         if (figure == null) return null;
+        if (row.Game == Game.Dsr && await CharacterAssets.AssembleDsrFigureAsync(figure).ConfigureAwait(false) is { Parts.Count: > 0 } own) return own;
         if (row.Game == Game.Dsr)
         {
             int? Ds3(ItemCategory c, int? id) => id is int i
