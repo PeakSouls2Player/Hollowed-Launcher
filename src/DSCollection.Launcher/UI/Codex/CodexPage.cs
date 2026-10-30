@@ -77,10 +77,14 @@ public partial class CodexPage : Control
             _tabButtons.Add(b);
             tabs.AddChild(b);
         }
-        head.AddChild(tabs);
+        // Tabs and the world filter stacked on the right, beside the title: one header block, not three rows.
+        var right = Ui.VBox(4);
+        right.AddChild(tabs);
+        head.AddChild(right);
         col.AddChild(head);
 
-        var worlds = Ui.HBox(26);
+        var worlds = Ui.HBox(22);
+        worlds.Alignment = BoxContainer.AlignmentMode.End;
         var worldGroup = new ButtonGroup();
         void AddWorld(string text, Game? game)
         {
@@ -97,7 +101,7 @@ public partial class CodexPage : Control
         }
         AddWorld("ALL THREE", null);
         foreach (var style in WorldStyle.All) AddWorld(style.Title, style.Game);
-        col.AddChild(worlds);
+        right.AddChild(worlds);
         col.AddChild(Ui.Rule(1400));
 
         var body = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -261,24 +265,28 @@ public partial class CodexPage : Control
     /// <paramref name="missing"/> runs when there is no picture to show (offline, no such file, or a format Godot
     /// cannot read, such as GIF).
     /// </summary>
-    internal void LoadWikiImage(DSCollection.Core.Wiki.WikiPage page, string file, TextureRect target, Action missing, Func<bool>? superseded = null)
+    internal void LoadWikiImage(DSCollection.Core.Wiki.WikiPage page, string file, TextureRect target, Action missing, Func<bool>? superseded = null) =>
+        LoadWikiTexture(page, file, tex =>
+        {
+            if (!IsInstanceValid(target) || superseded?.Invoke() == true) return;
+            if (tex != null) target.Texture = tex;
+            else missing();
+        });
+
+    /// <summary>A wiki picture as a texture (null when missing), downloaded into this PC's cache first if needed; called on the main thread.</summary>
+    internal void LoadWikiTexture(DSCollection.Core.Wiki.WikiPage page, string file, Action<Texture2D?> done)
     {
         var cache = _data?.Wiki.ImagesOf(page);
         var source = _data?.Wiki.SourceOf(page);
-        if (cache == null || source == null) { missing(); return; }
+        if (cache == null || source == null) { done(null); return; }
         _http ??= DSCollection.Core.Wiki.MediaWikiClient.CreateHttp();
         var http = _http;
         Task.Run(async () =>
         {
             var path = cache.Cached(file) ?? await cache.GetAsync(new DSCollection.Core.Wiki.MediaWikiClient(http, source, TimeSpan.Zero), file);
-            return path == null ? null : await File.ReadAllBytesAsync(path);
+            return path == null ? null : CodexUi.Decode(await File.ReadAllBytesAsync(path));
         }).ContinueWith(t => Callable.From(() =>
-        {
-            if (!IsInstanceValid(target) || superseded?.Invoke() == true) return;
-            var tex = t.IsCompletedSuccessfully && t.Result is { } bytes ? CodexUi.Texture(bytes) : null;
-            if (tex != null) target.Texture = tex;
-            else missing();
-        }).CallDeferred());
+            done(t.IsCompletedSuccessfully && t.Result is { } img ? ImageTexture.CreateFromImage(img) : null)).CallDeferred());
     }
 
     /// <summary>
@@ -373,6 +381,38 @@ static class CodexUi
         return l;
     }
 
+    /// <summary>A small toggle in a row of choices (the wiki's categories).</summary>
+    public static Button Chip(string text, ButtonGroup group)
+    {
+        var b = new Button { Text = text, ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.None };
+        b.AddThemeFontSizeOverride("font_size", 13);
+        StyleBoxFlat Pill(Color bg, Color border)
+        {
+            var box = LauncherTheme.Box(bg, border, 1, 10, 4);
+            box.ContentMarginLeft = box.ContentMarginRight = 10;
+            return box;
+        }
+        b.AddThemeStyleboxOverride("normal", Pill(new Color(0, 0, 0, 0.25f), LauncherTheme.Border));
+        b.AddThemeStyleboxOverride("hover", Pill(new Color("1d1913"), LauncherTheme.AccentDim));
+        b.AddThemeStyleboxOverride("pressed", Pill(new Color("2f281c"), LauncherTheme.Accent));
+        b.AddThemeStyleboxOverride("hover_pressed", Pill(new Color("2f281c"), LauncherTheme.Accent));
+        return b;
+    }
+
+    /// <summary>Text that reads as a link: no box, accent colour, a hand cursor.</summary>
+    public static Button LinkButton(string text, Action pressed)
+    {
+        var b = new Button { Text = text, Flat = true, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.None };
+        b.AddThemeFontOverride("font", LauncherTheme.Serif);
+        b.AddThemeFontSizeOverride("font_size", 16);
+        b.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+        b.AddThemeColorOverride("font_hover_color", LauncherTheme.Bone);
+        var pad = new StyleBoxEmpty { ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 2, ContentMarginBottom = 2 };
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" }) b.AddThemeStyleboxOverride(state, pad);
+        b.Pressed += pressed;
+        return b;
+    }
+
     public static Button SmallButton(string text, Action pressed)
     {
         var b = new Button { Text = text, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.None };
@@ -380,15 +420,15 @@ static class CodexUi
         return b;
     }
 
-    /// <summary>A picture from its bytes (PNG, JPEG or WebP, told apart by their first bytes); null for anything else.</summary>
-    public static ImageTexture? Texture(byte[] bytes)
+    /// <summary>Decodes PNG, JPEG or WebP bytes (told apart by their first bytes; safe off the main thread); null for anything else.</summary>
+    public static Image? Decode(byte[] bytes)
     {
         var img = new Image();
         Error err = bytes.Length > 12 && bytes[0] == 0x89 && bytes[1] == (byte)'P' ? img.LoadPngFromBuffer(bytes)
             : bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 ? img.LoadJpgFromBuffer(bytes)
             : bytes.Length > 12 && bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P' ? img.LoadWebpFromBuffer(bytes)
             : Error.FileUnrecognized;
-        return err == Error.Ok ? ImageTexture.CreateFromImage(img) : null;
+        return err == Error.Ok ? img : null;
     }
 
     public static string Short(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };

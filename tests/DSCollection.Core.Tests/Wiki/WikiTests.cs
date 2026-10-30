@@ -460,4 +460,28 @@ public sealed class WikiLibraryTests
         Assert.Equal("MLGS.png", lib.PictureOf("Moonlight Greatsword", Game.Ds3)!.Value.File);
         Assert.Null(lib.PictureOf("Nothing like it", Game.Ds3));
     }
+
+    [Fact]
+    public void Search_ForgivesTyposPunctuationAndWordOrder()
+    {
+        var lib = new WikiLibrary([
+            (WikiSource.Fandom, [
+                Page("fandom", "Havel's Ring", Game.Dsr, "A ring."),
+                Page("fandom", "Lothric Knight", Game.Ds3, "A knight."),
+                Page("fandom", "Demon's Great Hammer (Dark Souls II)", Game.Ds2, "A hammer."),
+                Page("fandom", "Sword of Avowal", Game.Ds2, "Only in the text: a hammer of sorts."),
+            ], [("DGH", "Demon's Great Hammer (Dark Souls II)")], null),
+            (WikiSource.Ds2WikiGg, [Page("ds2wikigg", "Demon's Great Hammer", Game.Ds2, "Same page, other wiki.")], [], null),
+        ]);
+        string Top(string q, Game? g = null) => lib.Search(q, g).First().Page.Title;
+        Assert.Equal("Havel's Ring", Top("havels ring"));
+        Assert.Equal("Lothric Knight", Top("lothirc knigt"));
+        Assert.Equal("Lothric Knight", Top("loth"));
+        Assert.Equal("Demon's Great Hammer (Dark Souls II)", Top("great hammer demon"));
+        Assert.Equal("Demon's Great Hammer (Dark Souls II)", Top("dgh"));
+        Assert.Empty(lib.Search("ds3 havel"));
+        // Both wikis have the hammer: listed once. The text match comes after the title matches.
+        var hits = lib.Search("hammer", Game.Ds2);
+        Assert.Equal(["Demon's Great Hammer (Dark Souls II)", "Sword of Avowal"], hits.Select(h => h.Page.Title));
+    }
 }

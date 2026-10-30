@@ -17,6 +17,8 @@ public sealed class WikiLibrary
     readonly Dictionary<string, WikiSource> _sources = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, WikiImages> _images = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<WikiPage, WikiDocument> _rendered = new(ReferenceEqualityComparer.Instance);
+    readonly List<WikiPage> _all = [];
+    WikiSearch? _search;
     public IReadOnlyList<WikiSourceInfo> Sources { get; }
     public IReadOnlyCollection<WikiPage> Pages => _byTitle.Values;
     public bool IsEmpty => _byTitle.Count == 0;
@@ -32,6 +34,7 @@ public sealed class WikiLibrary
             {
                 // The first source listed wins a title both wikis have; the other page still serves Find by game.
                 _byTitle.TryAdd(p.Title, p);
+                _all.Add(p);
                 string baseTitle = WikiClassifier.BaseTitle(p.Title);
                 if (!_byBase.TryGetValue(baseTitle, out var list)) _byBase[baseTitle] = list = [];
                 list.Add(p);
@@ -97,36 +100,18 @@ public sealed class WikiLibrary
     }
 
     /// <summary>
-    /// Ranked search: exact title, then title prefix, then all words in the title, then all words in the text.
-    /// Optional filters by game and kind.
+    /// Ranked search over titles and redirects (whole name, word starts, small typos), then page text. Optional
+    /// filters by game and kind; "ds1"/"ds2"/"ds3" in the query also picks the game.
     /// </summary>
     public List<WikiHit> Search(string query, Game? game = null, WikiKind? kind = null, int limit = 60)
     {
-        query = query.Trim();
-        var words = query.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var hits = new List<WikiHit>();
-        foreach (var p in _byTitle.Values)
+        var search = _search;
+        if (search == null)
         {
-            if (game != null && p.Game != game) continue;
-            if (kind != null && p.Kind != kind) continue;
-            if (words.Length == 0)
-            {
-                hits.Add(new(p, "", 0));
-                continue;
-            }
-            string title = WikiClassifier.BaseTitle(p.Title).ToLowerInvariant();
-            int score;
-            if (title == query.ToLowerInvariant()) score = 1000;
-            else if (title.StartsWith(query, StringComparison.OrdinalIgnoreCase)) score = 600;
-            else if (words.All(title.Contains)) score = 400;
-            else if (words.All(w => p.Wikitext.Contains(w, StringComparison.OrdinalIgnoreCase))) score = 100;
-            else continue;
-            // Short titles and real articles before long lists.
-            score -= Math.Min(title.Length, 60);
-            if (p.Kind == WikiKind.Other) score -= 20;
-            hits.Add(new(p, score >= 300 ? "" : Snippet(p.Wikitext, words[0]), score));
+            var aliases = _redirects.Select(r => (r.Key, Find(r.Value))).Where(r => r.Item2 != null).Select(r => (r.Key, r.Item2!));
+            _search = search = new WikiSearch(_all, aliases);
         }
-        return hits.OrderByDescending(h => h.Score).ThenBy(h => h.Page.Title, StringComparer.OrdinalIgnoreCase).Take(limit).ToList();
+        return search.Search(query, game, kind, limit, (p, w) => Snippet(p.Wikitext, w));
     }
 
     static string Snippet(string text, string word)
