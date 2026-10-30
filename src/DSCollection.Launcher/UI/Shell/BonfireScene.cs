@@ -160,9 +160,11 @@ public partial class BonfireScene : Node3D
         // A wider, lower view than the others, as the game's own camera sees it: the obelisk on its steps stands over the fire.
         Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f,
             Fov: 50f, CamHeight: 1.1f, CamDistance: 5.5f, CamLook: 1.5f),
-        // DSR's Firelink, from its own draw params (a10 LightBank/FogBank/ToneCorrectBank row 20): a white sun at 1.5
-        // from 40° up, white-cyan ambient at 0.4, grey-teal mist closing in by 70 m, contrast 1.15 and saturation 1.2.
-        Game.Dsr => new(0f, 1.25f, new Color(245 / 255f, 1f, 1f), 0.4f, new Color(65 / 255f, 95 / 255f, 95 / 255f), 0.02f, Colors.White, 1.5f, new Vector3(-40, -75, 0), 2.6f, 1.15f, 1.2f),
+        // DSR's Firelink: grey overcast daylight. Its draw params (a10 LightBank/FogBank/ToneCorrectBank row 20: white
+        // sun at 1.5, white-cyan ambient at 0.4, grey-teal mist by 70 m, contrast 1.15, saturation 1.2) taken as they
+        // are drew a dark teal night here, since the game brightens them with its own exposure: the sun and ambient are
+        // raised, and the mist is a pale grey-green, thinner and no longer graded up.
+        Game.Dsr => new(0f, 1.25f, new Color(245 / 255f, 1f, 1f), 1.2f, new Color(0.58f, 0.62f, 0.6f), 0.006f, Colors.White, 2.6f, new Vector3(-40, -75, 0), 2.6f, 1.05f),
         // DS3's Firelink: ash-grey light through the broken roof, the fire doing most of the work.
         _ => new(0f, 2.3f, new Color("4a443e"), 0.35f, new Color("2a221b"), 0.016f, new Color("c9c3b8"), 0.45f, new Vector3(-55, -30, 0), 3.2f),
     };
@@ -267,7 +269,7 @@ public partial class BonfireScene : Node3D
         await BuildHub(content, map);
         if (!IsInsideTree()) return;
         GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
-        SaveCache(game, content);
+        await SaveCacheAsync(game, content);
     }
 
     void AddHub(Game game, Node3D content)
@@ -298,6 +300,11 @@ public partial class BonfireScene : Node3D
     // The games brighten their baked light with their own exposure and grading; this matches it on our tonemapping.
     static float BakedGain => float.TryParse(System.Environment.GetEnvironmentVariable("DSC_BAKED_GAIN"), System.Globalization.CultureInfo.InvariantCulture, out var g) ? g : 2.0f;
 
+    // DSC_HUB_HIDE=m1604,kumo_04_d leaves out those models, or meshes with those textures (finding a stray piece).
+    static readonly string[] HubHide = (System.Environment.GetEnvironmentVariable("DSC_HUB_HIDE") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    static bool HiddenForDebug(string model, string albedo) =>
+        HubHide.Any(h => h.Equals(model, StringComparison.OrdinalIgnoreCase) || h.Equals(albedo, StringComparison.OrdinalIgnoreCase));
+
     async Task BuildHub(Node3D root, HubMap map)
     {
         var meshes = new Dictionary<Model.Models.PartModel, ArrayMesh?>();
@@ -307,7 +314,8 @@ public partial class BonfireScene : Node3D
             // Meshes without a texture are the map's helper geometry (shadow casters, occluders): not drawn.
             if (!meshes.TryGetValue(piece.Model, out var mesh))
             {
-                var drawn = piece.Model.Meshes.Where(m => m.Material < piece.Model.Materials.Count && piece.Model.Materials[m.Material].Albedo != null).ToList();
+                var drawn = piece.Model.Meshes.Where(m => m.Material < piece.Model.Materials.Count && piece.Model.Materials[m.Material].Albedo != null
+                    && !HiddenForDebug(piece.Model.Name, piece.Model.Materials[m.Material].Albedo!)).ToList();
                 // Pieces with the game's baked light, and the sky, sea and distant views, are drawn the game's way;
                 // the rest (objects) are lit by the scene like the character.
                 bool baked = piece.Model.Materials.Any(m => m.Lightmap != null);

@@ -13,7 +13,7 @@ namespace DSCollection.Launcher.UI.Shell;
 public partial class BonfireScene
 {
     /// <summary>Raise with every change to what <see cref="BuildHub"/> or the map materials produce.</summary>
-    const int HubCacheVersion = 4;
+    const int HubCacheVersion = 5;
 
     static readonly Dictionary<Game, Task<PackedScene?>> CachedScenes = new();
 
@@ -63,10 +63,70 @@ public partial class BonfireScene
         return scene;
     }
 
+    /// <summary>
+    /// The hub's textures made smaller before it is cached; DS3 Firelink's cache was 2 GB, enough to fill a nearly full
+    /// disk and take the launcher down mid-save. The uncompressed ones (normal maps turned into Godot's layout as full
+    /// RGBA, decoded cut-outs: 1.2 GB) are block-compressed off the main thread, normal maps to BC5 and the rest to DXT5,
+    /// a quarter of the size; one the compressor refuses stays as it was. Then textures with the same pixels (each
+    /// model loads its own copy of a shared rock or grass texture) are saved once.
+    /// </summary>
+    static async Task CompactTextures(Node3D content)
+    {
+        var slots = new List<(ImageTexture Texture, bool Normal, Action<Texture2D> Set)>();
+        foreach (var mi in content.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            if (mi.Mesh is not { } mesh) continue;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                if (mesh.SurfaceGetMaterial(s) is ShaderMaterial sm)
+                {
+                    foreach (var u in sm.Shader.GetShaderUniformList())
+                    {
+                        string name = u.AsGodotDictionary()["name"].AsString();
+                        if (sm.GetShaderParameter(name).Obj is ImageTexture t)
+                            slots.Add((t, name.StartsWith("normal", StringComparison.Ordinal), v => sm.SetShaderParameter(name, v)));
+                    }
+                }
+                else if (mesh.SurfaceGetMaterial(s) is BaseMaterial3D bm)
+                {
+                    if (bm.AlbedoTexture is ImageTexture a) slots.Add((a, false, v => bm.AlbedoTexture = v));
+                    if (bm.NormalTexture is ImageTexture n) slots.Add((n, true, v => bm.NormalTexture = v));
+                    if (bm.EmissionTexture is ImageTexture e) slots.Add((e, false, v => bm.EmissionTexture = v));
+                }
+            }
+        }
+        ulong t0 = Time.GetTicksMsec();
+        // Read back on the main thread (the Compatibility renderer only reads textures there).
+        var images = slots.Select(x => x.Texture).Distinct().ToDictionary(t => t, t => t.GetImage());
+        var normal = slots.Where(x => x.Normal).Select(x => x.Texture).ToHashSet();
+        var work = images.Where(p => p.Value is { } i && !i.IsCompressed() && i.GetFormat() == Image.Format.Rgba8 && i.GetWidth() >= 64 && i.GetHeight() >= 64).ToList();
+        var (compressed, owner) = await Task.Run(() =>
+        {
+            var done = work.Where(p => p.Value.Compress(Image.CompressMode.S3Tc,
+                normal.Contains(p.Key) ? Image.CompressSource.Normal : Image.CompressSource.Generic) == Error.Ok).Select(p => p.Key).ToList();
+            // The first texture with each picture stands for all of them.
+            var first = new Dictionary<(Image.Format, int, int, string), ImageTexture>();
+            var owner = new Dictionary<ImageTexture, ImageTexture>();
+            foreach (var (t, img) in images)
+            {
+                if (img == null) continue;
+                var key = (img.GetFormat(), img.GetWidth(), img.GetHeight(), Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(img.GetData())));
+                owner[t] = first.TryGetValue(key, out var o) ? o : first[key] = t;
+            }
+            return (done, owner);
+        });
+        foreach (var t in compressed) t.SetImage(images[t]);
+        foreach (var (t, _, set) in slots)
+            if (owner.TryGetValue(t, out var o) && o != t) set(o);
+        GD.Print($"Hub cache: {compressed.Count} of {work.Count} textures compressed, {images.Count} kept as {owner.Values.Distinct().Count()}, in {Time.GetTicksMsec() - t0} ms");
+    }
+
     /// <summary>Saves a freshly built hub for the next start.</summary>
-    static void SaveCache(Game game, Node3D content)
+    static async Task SaveCacheAsync(Game game, Node3D content)
     {
         if (!CacheOn || CachePath(game) is not { } path) return;
+        await CompactTextures(content);
+        if (!GodotObject.IsInstanceValid(content) || !content.IsInsideTree()) return;
         foreach (var child in content.GetChildren()) child.Owner = content;
         var packed = new PackedScene();
         if (packed.Pack(content) != Error.Ok) return;

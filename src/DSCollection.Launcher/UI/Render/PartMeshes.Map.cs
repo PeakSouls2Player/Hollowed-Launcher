@@ -14,9 +14,10 @@ public sealed partial class PartMeshes
     public const float LightmapRange = 8f;
 
     // DS3's two DOL maps: the first is the sun's light reaching each spot (grey), the second's green channel the light
-    // bouncing in from around it. Drawn as sun × x + bounce × y, over the scene's own lamps at z.
+    // bouncing in from around it. Drawn as sun × x + bounce × y, over the scene's own lamps at z. Firelink is a dim,
+    // ash-grey ruin lit mostly by its fire: at (1, 2, 0.35) its stone washed out to white, so the maps are kept low.
     // DSC_DOL="x,y,z" overrides them for tuning against the game.
-    static readonly Vector3 DolWeights = ParseDol(System.Environment.GetEnvironmentVariable("DSC_DOL")) ?? new Vector3(1.0f, 2.0f, 0.35f);
+    static readonly Vector3 DolWeights = ParseDol(System.Environment.GetEnvironmentVariable("DSC_DOL")) ?? new Vector3(0.4f, 0.6f, 0.25f);
 
     static Vector3? ParseDol(string? s)
     {
@@ -28,7 +29,8 @@ public sealed partial class PartMeshes
 
     // The sea (DS2 Water[DSB][M]): unlit like the sky over it (the scene's warm ambient and low sun turned lit water
     // into a tan sheet). Deep blue-grey broken up by its drifting texture, the sky's pale grey in the ripples that
-    // face away and toward the horizon, and a faint warm glint on them.
+    // face away, and a faint warm glint on them. Far out it fades into the sunset at the horizon: faded to grey, its far
+    // edge stood out as a flat grey slab across the golden sky in a wide window.
     const string SeaShader = """
         shader_type spatial;
         render_mode unshaded, cull_disabled, fog_disabled;
@@ -38,6 +40,7 @@ public sealed partial class PartMeshes
         uniform vec3 deep : source_color = vec3(0.13, 0.17, 0.2);
         uniform vec3 sky : source_color = vec3(0.6, 0.6, 0.58);
         uniform vec3 glint : source_color = vec3(1.0, 0.8, 0.55);
+        uniform vec3 horizon : source_color = vec3(0.64, 0.51, 0.32);
         void fragment() {
             vec2 drift = vec2(TIME * 0.004, TIME * 0.0025);
             float detail = dot(texture(albedo_tex, UV + drift).rgb, vec3(0.3, 0.59, 0.11));
@@ -48,7 +51,8 @@ public sealed partial class PartMeshes
             }
             float away = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
             float far = 1.0 - exp(-length(VERTEX) * 0.0012);
-            vec3 col = mix(deep * (0.7 + 0.6 * detail), sky, clamp(pow(away, 4.0) * 0.8 + far, 0.0, 1.0));
+            vec3 col = mix(deep * (0.7 + 0.6 * detail), sky, clamp(pow(away, 4.0) * 0.8, 0.0, 1.0));
+            col = mix(col, horizon, clamp(far, 0.0, 1.0));
             ALBEDO = col + glint * pow(away, 12.0) * (1.0 - far) * 0.25;
         }
         """;
@@ -91,7 +95,7 @@ public sealed partial class PartMeshes
         uniform vec2 albedo2_scale = vec2(1.0);
         uniform vec2 normal_scale = vec2(1.0);
         uniform vec2 mask_scale = vec2(1.0);
-        uniform vec3 dol_weights = vec3(1.0, 2.0, 0.35);
+        uniform vec3 dol_weights = vec3(0.4, 0.6, 0.25);
         uniform bool has_albedo2 = false;
         uniform bool has_layer_uv = false;
         uniform bool has_mask = false;
@@ -171,11 +175,13 @@ public sealed partial class PartMeshes
             arrays[(int)Mesh.ArrayType.TexUV] = ToVector2(m.Uvs);
             if (m.LightUvs != null) arrays[(int)Mesh.ArrayType.TexUV2] = ToVector2(m.LightUvs);
             // The second ground layer's UVs ride in CUSTOM0 (RG float).
-            Mesh.ArrayFormat format = 0;
+            // Positions, normals, tangents and UVs stored at 16 bits (millimetres across a hub): half the size in memory
+            // and in the hub cache, which reached 2 GB for DS3's Firelink.
+            Mesh.ArrayFormat format = Mesh.ArrayFormat.FlagCompressAttributes;
             if (m.LayerUvs != null)
             {
                 arrays[(int)Mesh.ArrayType.Custom0] = m.LayerUvs;
-                format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+                format |= (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
             }
             if (m.Colors != null) arrays[(int)Mesh.ArrayType.Color] = ToColors(m.Colors);
             bool tangents = HasTangents(m.Tangents);
