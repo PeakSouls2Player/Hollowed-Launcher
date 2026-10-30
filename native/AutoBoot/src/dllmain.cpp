@@ -61,7 +61,7 @@ struct Config {
     DWORD settleMs = 1500;       // player must stay loaded this long before we stop
     DWORD noStateMs = 20000;     // give up when the game's state cannot be read by then
     DWORD logoWindowMs = 20000;  // only patch logos this early in the boot
-    DWORD hideStallMs = 20000;   // hidden this long with no loading or player seen: try the next way of hiding
+    DWORD hideStallMs = 45000;   // hidden this long with no loading or player seen: try the next way of hiding (DS2 takes ~23 s to start loading)
     std::string hide = "cloak";  // cloak | alpha | off: keep the game's window out of sight until in the world
     bool mute = true;            // mute the game's audio for the same time
 };
