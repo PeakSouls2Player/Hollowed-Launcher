@@ -5,39 +5,153 @@ using DSCollection.Core.Online;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Multiplayer;
+using DSCollection.Launcher.UI.Render;
+using DSCollection.Launcher.UI.Shell;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
 
 /// <summary>
-/// The main scene: applies the theme and holds the tabs (Inventory, Multiplayer). Wires the Play buttons to the
-/// launch steps and, when a game is switched online in the Multiplayer tab, to its Seamless Co-op session.
+/// The main scene and the shell around every page: the world backdrop and its music, the title screen, the top
+/// navigation (Home, Character, Bonfires, Bosses, Multiplayer, Settings) with page transitions, and the travel curtain.
+/// Wires the launch to the pre-launch steps, the Multiplayer tab's online modes and the skip-title boot DLL.
+/// See docs/launcher-ux.md for the design.
 /// </summary>
 public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
+    static readonly string[] Pages = ["Home", "Character", "Bonfires", "Bosses", "Multiplayer", "Settings"];
+    // How much each page darkens the world behind it.
+    static readonly float[] PageDim = [0f, 0.3f, 0.35f, 0.45f, 0.5f, 0.5f];
+
+    LauncherSettings _settings = null!;
+    UiSettings _ui = null!;
+    GameLauncher _launcher = null!;
+    Roster _roster = null!;
+    Backdrop _backdrop = null!;
+    AudioDirector _audio = null!;
+    NavBar _nav = null!;
+    Control _chrome = null!, _pageHost = null!;
+    readonly List<Control> _pages = [];
+    HomePage _home = null!;
+    BossesPage _bosses = null!;
+    LaunchCurtain _curtain = null!;
+    int _page = -1;
+    Game _world;
+    bool _launching;
+
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
-        AddChild(new ColorRect { Color = LauncherTheme.Background, AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
 
-        var settings = LauncherSettings.Load();
-        var launcher = new GameLauncher(settings);
-        launcher.AddStep(new PendingLoadoutStep());
+        _settings = LauncherSettings.Load();
+        _ui = UiSettings.Load();
+        _world = _ui.World;
+        CharacterAssets.Configure(_settings);
+        ThemeAssets.EnsureFolders();
+        RegisterInput();
 
-        var tabs = new TabContainer { AnchorRight = 1, AnchorBottom = 1 };
-        AddChild(tabs);
+        _launcher = new GameLauncher(_settings);
+        _launcher.AddStep(new PendingLoadoutStep());
+        _roster = new Roster(_settings);
 
-        var inventory = new InventoryScreen { Name = "Inventory" };
-        inventory.Initialize(settings, launcher);
-        tabs.AddChild(inventory);
+        _audio = new AudioDirector();
+        AddChild(_audio);
+        _backdrop = new Backdrop();
+        AddChild(_backdrop);
+        _backdrop.SetReduceMotion(_ui.ReduceMotion);
+        _backdrop.ShowWorld(_world, instant: true);
+
+        // Chrome: navigation over the pages.
+        var chrome = Ui.VBox(0);
+        chrome.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _chrome = chrome;
+        AddChild(chrome);
+        _nav = new NavBar(Pages);
+        _nav.PageChosen += i => GoTo(i);
+        chrome.AddChild(_nav);
+        _pageHost = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
+        chrome.AddChild(_pageHost);
+
+        _home = new HomePage(_roster, _world);
+        _home.WorldFocused += SetWorld;
+        _home.TravelRequested += g => _ = TravelAsync(g);
+        _home.EquipmentRequested += () => GoTo(1);
+        AddPage(_home);
+
+        var inventory = new InventoryScreen();
+        inventory.Initialize(_settings, _launcher);
+        AddPage(inventory);
+
+        AddPage(new BonfiresPage());
+
+        _bosses = new BossesPage(_roster, _world);
+        _bosses.WorldFocused += SetWorld;
+        AddPage(_bosses);
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
-        multiplayer.Name = "Multiplayer";
-        multiplayer.Initialize(MultiplayerOptions(settings));
-        tabs.AddChild(multiplayer);
+        multiplayer.Initialize(MultiplayerOptions(_settings));
+        AddPage(multiplayer);
+
+        var settingsPage = new SettingsPage(_ui, _settings);
+        settingsPage.Changed += ApplyUi;
+        settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        AddPage(settingsPage);
+
+        _curtain = new LaunchCurtain();
+        AddChild(_curtain);
+        _curtain.Closed += () => { _launching = false; _audio.Restore(); };
+
+        _roster.Changed += UpdateCharacterChip;
+        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+
+        // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
+        _launcher.StarterOverride = async (game, ct) =>
+            await multiplayer.Hub.PrepareLaunchAsync(game, ct) is { } start ? new FuncStarter($"{multiplayer.Hub.ModeFor(game)} launch", () => start()) : null;
+
+        // Skip logos and title screen: the boot DLL from the auto-boot work, when it is present (Windows only).
+        if (OperatingSystem.IsWindows() && FindBootDll(_settings) is { } dll)
+        {
+            var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
+            _launcher.Booter = async (game, start, ct) =>
+            {
+                if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
+                if (!_ui.AutoBoot)
+                {
+                    start();
+                    return "Started normally (skip-title boot is off in Settings).";
+                }
+                var result = await booter.BootAsync(game, start, ct: ct);
+                return $"Boot: {result.Outcome} ({result.Detail})";
+            };
+        }
+
+        ApplyUi();
+        int startPage = Math.Max(0, Array.FindIndex(Pages, p => p.Equals(System.Environment.GetEnvironmentVariable("DSC_PAGE"), StringComparison.OrdinalIgnoreCase)));
+        GoTo(startPage, instant: true);
+        _audio.PlayWorld(_world);
+
+        bool skipIntro = _ui.SkipIntro || System.Environment.GetEnvironmentVariable("DSC_SKIP_INTRO") == "1";
+        if (!skipIntro)
+        {
+            _chrome.Visible = false;
+            var title = new TitleScreen();
+            title.Continued += () =>
+            {
+                _audio.Confirm();
+                _chrome.Visible = true;
+                _chrome.Modulate = new Color(1, 1, 1, 0);
+                CreateTween().TweenProperty(_chrome, "modulate:a", 1f, 0.8f).SetDelay(0.3f);
+            };
+            AddChild(title);
+            MoveChild(_curtain, -1);
+        }
+
+        // DSC_PREVIEW_CURTAIN=1 shows the travel curtain without launching anything (for screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CURTAIN") == "1")
+            GetTree().CreateTimer(0.5).Timeout += () => _curtain.Begin(_world);
 
         // Automated screenshots for checking the UI without a person at the screen:
         // DSC_SCREENSHOT=<file.png> [DSC_SCREENSHOT_DELAY=seconds] saves one frame, then quits.
@@ -50,22 +164,123 @@ public partial class LauncherRoot : Control
                 GetTree().Quit();
             };
         }
+    }
 
-        // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
-        launcher.StarterOverride = async (game, ct) =>
-            await multiplayer.Hub.PrepareLaunchAsync(game, ct) is { } start ? new FuncStarter($"{multiplayer.Hub.ModeFor(game)} launch", () => start()) : null;
+    void AddPage(Control page)
+    {
+        page.Visible = false;
+        page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _pageHost.AddChild(page);
+        _pages.Add(page);
+    }
 
-        // Skip logos and title screen: the boot DLL from the auto-boot work, when it is present (Windows only).
-        if (OperatingSystem.IsWindows() && FindBootDll(settings) is { } dll)
+    void GoTo(int index, bool instant = false)
+    {
+        index = (index % _pages.Count + _pages.Count) % _pages.Count;
+        if (index == _page) return;
+        var old = _page >= 0 ? _pages[_page] : null;
+        bool forward = index > _page;
+        _page = index;
+        var page = _pages[index];
+        _nav.Select(index);
+        _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
+        if (!instant) _audio.Move();
+        if (page == _bosses) _bosses.Show(_world);
+
+        if (old == null || instant)
         {
-            var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
-            launcher.Booter = async (game, start, ct) =>
-            {
-                if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
-                var result = await booter.BootAsync(game, start, ct: ct);
-                return $"Boot: {result.Outcome} ({result.Detail})";
-            };
+            if (old != null) old.Visible = false;
+            page.Visible = true;
+            page.Modulate = Colors.White;
+            page.Position = Vector2.Zero;
+            return;
         }
+        Ui.LeavePage(old, _ui.ReduceMotion, forward ? -28 : 28).TweenCallback(Callable.From(() =>
+        {
+            if (_pages[_page] != old) old.Visible = false;
+        }));
+        page.Visible = true;
+        Ui.EnterPage(page, _ui.ReduceMotion, forward ? 28 : -28);
+    }
+
+    void SetWorld(Game game)
+    {
+        if (game == _world) return;
+        _world = game;
+        _ui.World = game;
+        _ui.Save();
+        _audio.Move();
+        _backdrop.ShowWorld(game);
+        _audio.PlayWorld(game);
+        UpdateCharacterChip();
+    }
+
+    void UpdateCharacterChip()
+    {
+        var c = _roster.Of(_world) ?? _roster.Home;
+        if (c == null) _nav.SetCharacter("", _roster.Loaded ? "no character found" : "");
+        else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}  ·  {WorldStyle.For(c.Game).Realm}");
+    }
+
+    void ApplyUi()
+    {
+        _audio.ApplyVolumes(_ui);
+        _backdrop.SetReduceMotion(_ui.ReduceMotion);
+        var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
+        if (DisplayServer.WindowGetMode() != mode && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Maximized | _ui.Fullscreen)
+            DisplayServer.WindowSetMode(mode);
+    }
+
+    async Task TravelAsync(Game game)
+    {
+        if (_launching) return;
+        _launching = true;
+        _audio.Confirm();
+        _audio.Travel();
+        _audio.FadeOutAll(2f);
+        _curtain.Begin(game);
+        try
+        {
+            await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
+            var request = new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, null);
+            var outcome = await _launcher.LaunchAsync(request);
+            _curtain.Finish(outcome);
+        }
+        catch (Exception ex)
+        {
+            _curtain.Fail(ex.Message);
+        }
+        // A finished game changes saves: read them again when the launcher gets focus back.
+        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+    }
+
+    static void RegisterInput()
+    {
+        void Add(string action, Key key, JoyButton pad)
+        {
+            if (InputMap.HasAction(action)) return;
+            InputMap.AddAction(action);
+            InputMap.ActionAddEvent(action, new InputEventKey { Keycode = key });
+            InputMap.ActionAddEvent(action, new InputEventJoypadButton { ButtonIndex = pad });
+        }
+        Add("nav_prev", Key.Q, JoyButton.LeftShoulder);
+        Add("nav_next", Key.E, JoyButton.RightShoulder);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!_chrome.Visible || _curtain.Visible) return;
+        // Typing in a text box must not flip pages.
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        if (e.IsActionPressed("nav_prev")) { GoTo(_page - 1); AcceptEvent(); }
+        else if (e.IsActionPressed("nav_next")) { GoTo(_page + 1); AcceptEvent(); }
+    }
+
+    public override void _Notification(int what)
+    {
+        // Back from a game: the saves may have changed.
+        if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching)
+            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
     }
 
     /// <summary>dscboot.dll: launcher.json BootDll, next to the launcher, or in %LocalAppData%\DSCollection.</summary>

@@ -1,0 +1,259 @@
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Saves;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Shell;
+
+/// <summary>
+/// Home: the three worlds as a title-screen menu on the left, the character as it stands in the chosen world on the
+/// right, the middle left open for the 3D character over the bonfire. Hovering or focusing a world turns the
+/// backdrop, music and light to it; Travel (or Enter) starts it.
+/// </summary>
+public partial class HomePage : Control
+{
+    public event Action<Game>? WorldFocused;
+    public event Action<Game>? TravelRequested;
+    public event Action? EquipmentRequested;
+
+    readonly Roster _roster;
+    Game _world;
+    readonly Dictionary<Game, Button> _worldButtons = new();
+    readonly Dictionary<Game, Control> _markers = new();
+    readonly Dictionary<Game, Label> _progress = new();
+    Button _travel = null!;
+    Label _cardCaption = null!, _name = null!, _line = null!, _souls = null!, _time = null!, _problem = null!;
+    GridContainer _stats = null!;
+    Control _card = null!;
+    CharacterView _view = null!;
+    LoadedCharacter? _shown;
+
+    /// <summary>Where the 3D character goes (the inventory thread's CharacterView), between the menu and the card.</summary>
+    public Control CharacterSlot { get; private set; } = null!;
+
+    public HomePage(Roster roster, Game world)
+    {
+        _roster = roster;
+        _world = world;
+    }
+
+    public HomePage() : this(null!, Game.Ds3) { }
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var row = Ui.HBox(0);
+        row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(row);
+
+        row.AddChild(BuildMenu());
+        CharacterSlot = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+        row.AddChild(CharacterSlot);
+        _view = new CharacterView();
+        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        CharacterSlot.AddChild(_view);
+        row.AddChild(BuildCard());
+
+        _roster.Changed += Refresh;
+        Refresh();
+        Highlight(_world, announce: false);
+        CallDeferred(MethodName.FocusWorld);
+    }
+
+    public override void _ExitTree() => _roster.Changed -= Refresh;
+
+    void FocusWorld()
+    {
+        // Up/down move between worlds; the Travel button sits below the last. Paths exist only once in the tree.
+        var buttons = WorldStyle.All.Select(s => _worldButtons[s.Game]).ToList();
+        for (int i = 0; i < buttons.Count; i++)
+        {
+            buttons[i].FocusNeighborTop = buttons[(i + buttons.Count - 1) % buttons.Count].GetPath();
+            buttons[i].FocusNeighborBottom = (i == buttons.Count - 1 ? (Control)_travel : buttons[i + 1]).GetPath();
+        }
+        _travel.FocusNeighborTop = buttons[^1].GetPath();
+        _worldButtons[_world].GrabFocus();
+    }
+
+    Control BuildMenu()
+    {
+        var col = Ui.VBox(0);
+        col.Alignment = BoxContainer.AlignmentMode.End;
+        col.CustomMinimumSize = new Vector2(620, 0);
+        col.AddChild(Ui.Label("CHOOSE YOUR WORLD", "Caption"));
+        col.AddChild(Ui.Margin(Ui.Rule(300), 0, 6, 0, 18));
+
+        foreach (var style in WorldStyle.All)
+        {
+            var game = style.Game;
+            var entry = Ui.VBox(0);
+
+            var titleRow = Ui.HBox(14);
+            var marker = new TextureRect { Texture = LauncherTheme.Diamond(12, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(16, 0), Modulate = new Color(1, 1, 1, 0) };
+            _markers[game] = marker;
+            titleRow.AddChild(marker);
+            var b = new Button { Text = style.Title, ThemeTypeVariation = "WorldButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand };
+            b.AddThemeFontOverride("font", LauncherTheme.Display);
+            b.MouseEntered += () => Highlight(game);
+            b.FocusEntered += () => Highlight(game);
+            b.Pressed += () => { if (_world == game) TravelRequested?.Invoke(game); else Highlight(game); };
+            _worldButtons[game] = b;
+            titleRow.AddChild(b);
+            entry.AddChild(titleRow);
+
+            var sub = Ui.Label((style.Realm + (game == Game.Ds3 ? "  ·  home game" : "")).ToUpperInvariant(), "Caption");
+            var progress = Ui.Label("", "ItalicLabel");
+            _progress[game] = progress;
+            var subs = Ui.VBox(0);
+            subs.AddChild(sub);
+            subs.AddChild(progress);
+            entry.AddChild(Ui.Margin(subs, 30, 2, 0, 0));
+            col.AddChild(Ui.Margin(entry, 0, 0, 0, 22));
+        }
+
+        _travel = new Button { ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(340, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
+        _travel.Pressed += () => TravelRequested?.Invoke(_world);
+        var travelRow = Ui.HBox(16);
+        travelRow.AddChild(_travel);
+        var hint = Ui.Label("ENTER", "Caption");
+        travelRow.AddChild(hint);
+        col.AddChild(Ui.Margin(travelRow, 30, 10, 0, 0));
+
+        return Ui.Margin(col, 96, 40, 40, 96);
+    }
+
+    Control BuildCard()
+    {
+        var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(430, 0), SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        _card = card;
+        var col = Ui.VBox(4);
+        card.AddChild(col);
+        _cardCaption = Ui.Label("", "Caption");
+        col.AddChild(_cardCaption);
+        _name = Ui.Label("—", "TitleLabel");
+        _name.ClipText = true;
+        col.AddChild(_name);
+        _line = Ui.Label("", "ItalicLabel");
+        col.AddChild(_line);
+        col.AddChild(Ui.Margin(Ui.Rule(390), 0, 8, 0, 8));
+        _stats = new GridContainer { Columns = 4 };
+        _stats.AddThemeConstantOverride("h_separation", 18);
+        _stats.AddThemeConstantOverride("v_separation", 2);
+        col.AddChild(_stats);
+        col.AddChild(Ui.Margin(Ui.Rule(390), 0, 8, 0, 8));
+        var foot = Ui.HBox(24);
+        _souls = Ui.Label("", "BodyLabel");
+        _time = Ui.Label("", "BodyLabel");
+        foot.AddChild(_souls);
+        foot.AddChild(Ui.Spacer());
+        foot.AddChild(_time);
+        col.AddChild(foot);
+        _problem = Ui.Label("", "DimLabel");
+        _problem.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _problem.Visible = false;
+        col.AddChild(_problem);
+        var equip = new Button { Text = "Equipment  ›", ThemeTypeVariation = "NavButton", Alignment = HorizontalAlignment.Right, MouseDefaultCursorShape = CursorShape.PointingHand };
+        equip.Pressed += () => EquipmentRequested?.Invoke();
+        col.AddChild(Ui.Margin(equip, 0, 10, 0, 0));
+        return Ui.Margin(card, 20, 40, 72, 96);
+    }
+
+    void Highlight(Game game, bool announce = true)
+    {
+        bool changed = game != _world;
+        _world = game;
+        foreach (var (g, marker) in _markers)
+        {
+            marker.CreateTween().TweenProperty(marker, "modulate:a", g == game ? 1f : 0f, 0.25f);
+            var b = _worldButtons[g];
+            b.AddThemeColorOverride("font_color", g == game ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.45f));
+        }
+        _travel.Text = $"TRAVEL TO {WorldStyle.For(game).Realm.ToUpperInvariant()}";
+        ShowCard(game, animate: changed);
+        if (announce && changed) WorldFocused?.Invoke(game);
+        else if (announce && !changed) WorldFocused?.Invoke(game);
+    }
+
+    void Refresh()
+    {
+        foreach (var style in WorldStyle.All)
+        {
+            var c = _roster.Of(style.Game);
+            int total = BossList.For(style.Game).Count;
+            _progress[style.Game].Text = c == null
+                ? (_roster.Loaded ? _roster.ProblemOf(style.Game) ?? "No character yet" : "Reading save…")
+                : $"{c.Character.Name}, soul level {c.Character.SoulLevel}  ·  {c.Character.BossesDefeated.Count} of {total} lords  ·  {Deaths(c.Character)}";
+        }
+        ShowCard(_world, animate: false);
+    }
+
+    static string Deaths(GameCharacter c) => c.Deaths is int d ? $"{d} deaths" : "deaths unknown";
+
+    void ShowCard(Game game, bool animate)
+    {
+        if (_name == null) return;
+        var c = _roster.Of(game);
+        _cardCaption.Text = $"YOUR CHARACTER IN {WorldStyle.For(game).Realm.ToUpperInvariant()}";
+        _stats.QueueFreeChildren();
+        if (c != null && c != _shown)
+        {
+            _shown = c;
+            _view.ShowCharacter(c);
+        }
+        if (c == null)
+        {
+            _name.Text = _roster.Loaded ? "No character" : "…";
+            _line.Text = "";
+            _souls.Text = _time.Text = "";
+            _problem.Text = _roster.ProblemOf(game) ?? "";
+            _problem.Visible = _problem.Text.Length > 0;
+        }
+        else
+        {
+            var ch = c.Character;
+            _name.Text = ch.Name;
+            var bits = new List<string>();
+            if (c.StartingClass is { Length: > 0 } cls) bits.Add(cls);
+            bits.Add($"Soul Level {ch.SoulLevel}");
+            if (ch.NewGamePlus is int ng and > 0) bits.Add($"NG+{ng}");
+            _line.Text = string.Join("  ·  ", bits);
+            foreach (var (stat, value) in ch.Stats)
+            {
+                _stats.AddChild(Ui.Label(stat.ToUpperInvariant(), "Caption"));
+                var v = Ui.Label(value.ToString(), "ValueLabel", HorizontalAlignment.Right);
+                v.CustomMinimumSize = new Vector2(44, 0);
+                _stats.AddChild(v);
+            }
+            _souls.Text = $"{ch.Souls:N0} souls";
+            _time.Text = Roster.PlayTime(ch.PlayTimeSeconds);
+            _problem.Visible = false;
+        }
+        if (animate)
+        {
+            _card.Modulate = new Color(1, 1, 1, 0.3f);
+            _card.CreateTween().TweenProperty(_card, "modulate:a", 1f, 0.35f).SetTrans(Tween.TransitionType.Sine);
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!IsVisibleInTree()) return;
+        if (e.IsActionPressed("ui_accept") && GetViewport().GuiGetFocusOwner() == null)
+        {
+            TravelRequested?.Invoke(_world);
+            AcceptEvent();
+        }
+    }
+}
+
+static class NodeExtensions
+{
+    public static void QueueFreeChildren(this Node node)
+    {
+        foreach (var child in node.GetChildren())
+        {
+            node.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+}
