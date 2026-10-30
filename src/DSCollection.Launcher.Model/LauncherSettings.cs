@@ -127,6 +127,12 @@ public sealed class LauncherSettings
     /// Default on; off = through Steam as before. docs/research/direct-start.md.</summary>
     public bool DirectStart { get; set; } = true;
 
+    /// <summary>
+    /// The character's DS2 and DS1 views draw DS3's own armour and weapons fitted to that game's body (the same look in
+    /// all three games) instead of that game's own versions of them. Off by default: each game looks like itself.
+    /// </summary>
+    public bool MatchArmorAcrossGames { get; set; }
+
     /// <summary>The boot DLL goes into a directly started game as soon as its loader is done (at most 2 s). Off by default.
     /// The one place it is read: the launcher's call site, <c>new GameBooter(dll, GameBooter.DefaultWorkDir) { EarlyInjection =
     /// _settings.DirectStartEarlyInjection }</c> (the booter does the injection; GameLauncher does not own it).</summary>

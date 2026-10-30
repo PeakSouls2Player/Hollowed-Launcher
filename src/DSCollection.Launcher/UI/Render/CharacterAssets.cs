@@ -17,6 +17,7 @@ public static class CharacterAssets
     static Lazy<Ds3CharacterAssembler?> _dsr = new(() => null);
     static Lazy<Ds3CharacterAssembler?> _dsrOwn = new(() => null);
     static bool _configured;
+    static bool _matchArmor;
 
     public static string? Problem { get; private set; } = "3D data not configured.";
     public static PreviewItemMap PreviewMap { get; } = new();
@@ -41,6 +42,7 @@ public static class CharacterAssets
     {
         if (_configured) return;
         _configured = true;
+        _matchArmor = settings.MatchArmorAcrossGames;
         EnsureDataFindable();
         var dirs = settings.ResolveDs3DataDirs();
         var regulation = settings.ResolveDs3Regulation();
@@ -130,9 +132,10 @@ public static class CharacterAssets
         item == null ? null : PreviewMap.ToDs3(game, item.Category, item.Id, item.Name);
 
     /// <summary>
-    /// Builds the character wearing a loadout, off the main thread, on <paramref name="body"/>'s body. The gear is
-    /// always DS3's (the home game's) so it looks the same everywhere; DS2 and DSR fit it to their own skeleton and put
-    /// their stock head on it, and fall back to DS3 when their data is missing. Null when there is no 3D data.
+    /// Builds the character wearing a loadout, off the main thread, on <paramref name="body"/>'s body. DS2 and DSR draw
+    /// their own body, head and versions of the gear (GearPort's tables); a piece that game has no version of is DS3's,
+    /// fitted to that body. With <see cref="LauncherSettings.MatchArmorAcrossGames"/> all the gear is DS3's, fitted.
+    /// Either falls back to DS3 when that game's data is missing. Null when there is no 3D data.
     /// </summary>
     public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null, Game body = Game.Ds3)
     {
@@ -143,10 +146,45 @@ public static class CharacterAssets
         if (assembler == null) return null;
         // The face is the save's own when the loader read one (DS3); otherwise the default look.
         var look = Appearance.Of(draft.Character) ?? Appearance.Default;
+        if (body != Game.Ds3 && !_matchArmor)
+        {
+            var bodyPose = On(body, pose ?? Pose.Ds3Idle);
+            var own = await Task.Run(() => body == Game.Ds2
+                ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look)
+                // No DS3 look for DSR's body: its own head parts (BodyParts), not DS3's face pieces.
+                : _dsr.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose)).ConfigureAwait(false);
+            if (own != null)
+                return Fitted(body, assembler) is { } fill
+                    ? await Task.Run(() => WithFittedFallback(own, fill, ids, bodyPose, look)).ConfigureAwait(false)
+                    : own;
+        }
         if (body != Game.Ds3 && Fitted(body, assembler) is { } fitted)
             return await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, On(body, pose ?? Pose.Ds3Idle), look))
                 .ConfigureAwait(false);
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The own-game character with each piece that game has no version of (a note names its slot, or a weapon is not
+    /// drawn) replaced by DS3's piece fitted to that body, so nothing equipped goes missing.
+    /// </summary>
+    static AssembledCharacter WithFittedFallback(AssembledCharacter own, FittedCharacterAssembler fitted,
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose pose, Appearance look)
+    {
+        bool Missing(string role, int? id) => id != null && (own.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal))
+            || (role.EndsWith("Weapon", StringComparison.Ordinal) && !pose.HidesWeapons && own.Parts.All(p => p.Role != role)));
+        var missing = new[]
+        {
+            ("Head", ids.Head), ("Chest", ids.Chest), ("Hands", ids.Hands), ("Legs", ids.Legs), ("RightWeapon", ids.Right), ("LeftWeapon", ids.Left),
+        }.Where(s => Missing(s.Item1, s.Item2)).Select(s => s.Item1).ToHashSet();
+        if (missing.Count == 0) return own;
+        int? Only(string role, int? id) => missing.Contains(role) ? id : null;
+        var fill = fitted.Assemble(Only("Head", ids.Head), Only("Chest", ids.Chest), Only("Hands", ids.Hands), Only("Legs", ids.Legs),
+            Only("RightWeapon", ids.Right), Only("LeftWeapon", ids.Left), pose, look);
+        var parts = own.Parts.Where(p => !missing.Contains(p.Role)).Concat(fill.Parts.Where(p => missing.Contains(p.Role))).ToList();
+        var notes = own.Notes.Where(n => !missing.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))
+            .Concat(missing.Select(r => $"{r}: no version of its own in this game, drawn as Dark Souls III's")).ToList();
+        return new AssembledCharacter(parts, notes, own.Look ?? look);
     }
 
     static readonly ConcurrentDictionary<Game, FittedCharacterAssembler?> _fitted = new();
