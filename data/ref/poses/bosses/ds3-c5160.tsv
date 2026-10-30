@@ -114,7 +114,7 @@ R_CalfTwist1	1 0 -0 0 1 -0 -0 0 1 -0 0 0
 L_Shoulder	1 -0 0 -0 1 0 -0 0 1 0 0 0
 L_UpArmTwist	1 0 0 -0 1 -0 0 -0 1 -0 -0 -0
 L_UpArmTwist1	1 0 0 -0 1 -0 0 0 1 -0 -0 0
-L_Weapon001	1 -0 -0 -0 1 -0 -0 -0 1 0 0 0
+L_Weapon001	1 0 -0 -0 1 0 0 0 1 0 0 0
 R_Shoulder	1 -0 0 0 1 0 -0 -0 1 -0 0 -0
 R_UpArmTwist	1 0 -0 -0 1 0 -0 -0 1 0 -0 0
 R_UpArmTwist1	1 0 0 0 1 -0 0 0 1 0 0 -0
