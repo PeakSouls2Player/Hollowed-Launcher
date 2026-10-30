@@ -220,6 +220,10 @@ static DWORD WINAPI Run(LPVOID) {
         Log("RESULT unsupported: host is not DarkSoulsRemastered.exe, DarkSoulsII.exe or DarkSoulsIII.exe");
         return 0;
     }
+    Config c = LoadConfig(game);
+    // Hide first: the overlay's start (a D3D device to find Present) can hold this up long
+    // enough for the game's first screens to show.
+    if (c.enabled && c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
     // The overlay gets its own thread only when [overlay] enabled = 1; otherwise nothing of it
     // runs and D3D11 is never hooked.
     if (overlay::Enabled()) {
@@ -231,7 +235,6 @@ static DWORD WINAPI Run(LPVOID) {
         HANDLE k = CreateThread(nullptr, 0, casts::Run, nullptr, 0, nullptr);
         if (k) CloseHandle(k);
     }
-    Config c = LoadConfig(game);
     Log("start game=%s skip_logos=%d autoload=%d input=%s buttons=%zu keys=%zu", GameName(game), c.skipLogos,
         c.autoload, c.input.c_str(), c.buttons.size(), c.keys.size());
     if (!c.enabled) {
@@ -239,9 +242,9 @@ static DWORD WINAPI Run(LPVOID) {
         return 0;
     }
 
+    // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden
+    // (cloak::Begin above).
     Stage(1, "boot");
-    // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden.
-    if (c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
     if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
 
     GameState state(game);
