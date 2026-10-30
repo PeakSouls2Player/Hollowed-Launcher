@@ -28,6 +28,9 @@ using GetStateFn = DWORD(WINAPI*)(DWORD, State*);
 static std::atomic<WORD> g_fake{0};
 static std::atomic<DWORD> g_fakeSeq{0};
 static std::atomic<bool> g_realSeen{false};
+static std::atomic<bool> g_block{false};
+static std::mutex g_padMutex;
+static Pad g_lastPad;
 
 struct Hooked {
     const wchar_t* dll;
@@ -52,6 +55,27 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     WORD fake = g_fake.load();
     if (result == ERROR_SUCCESS) {
         if ((state->Gamepad.wButtons & ~fake) != 0) g_realSeen = true;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_padMutex);
+        g_lastPad.connected = result == ERROR_SUCCESS;
+        if (g_lastPad.connected) {
+            const auto& g = state->Gamepad;
+            g_lastPad.buttons = g.wButtons;
+            g_lastPad.leftTrigger = g.bLeftTrigger;
+            g_lastPad.rightTrigger = g.bRightTrigger;
+            g_lastPad.lx = g.sThumbLX; g_lastPad.ly = g.sThumbLY;
+            g_lastPad.rx = g.sThumbRX; g_lastPad.ry = g.sThumbRY;
+        } else {
+            g_lastPad = Pad{};
+        }
+    }
+    if (g_block.load()) {
+        // Keep the packet number moving so the game sees the release, then nothing.
+        DWORD packet = result == ERROR_SUCCESS ? state->dwPacketNumber : 0;
+        memset(state, 0, sizeof(*state));
+        state->dwPacketNumber = packet ^ 0x80000000u;
+        return ERROR_SUCCESS;
     }
     if (fake == 0 && g_fakeSeq.load() == 0) return result;
     if (result != ERROR_SUCCESS) {
@@ -128,6 +152,13 @@ void SetFakeButtons(WORD buttons) {
 }
 
 bool RealButtonsSeen() { return g_realSeen.load(); }
+
+Pad LastRealPad() {
+    std::lock_guard<std::mutex> lock(g_padMutex);
+    return g_lastPad;
+}
+
+void SetBlockGame(bool block) { g_block = block; }
 
 WORD ParseButton(const std::string& name) {
     struct { const char* name; WORD bit; } table[] = {

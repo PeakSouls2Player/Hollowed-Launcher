@@ -106,8 +106,10 @@ public sealed class Ds2SaveReader : ISaveReader
         if (!_names.Loaded) warn.Add($"item names not loaded: {Ds2ItemNames.RelativeDir} not found");
 
         IReadOnlyList<string> bosses = [];
+        IReadOnlyList<int> bonfires = [];
         if (world != null && world.Length > L.BonfireLevels)
         {
+            bonfires = Ds2EventFlags.Bonfires(world).Where(b => b.Level > 0).Select(b => (int)b.Id).ToList();
             bosses = Ds2BossFlags.Read(world).Where(s => s.Defeated).Select(s => s.BossId).ToList();
             warn.Add("BossesDefeated: all 41 DS2 bosses read from once-killed flags and kill counts (rule observed on one third-party save and Michael's saves; NG+ behaviour unknown)");
         }
@@ -132,6 +134,7 @@ public sealed class Ds2SaveReader : ISaveReader
             Inventory = inventory,
             Equipped = equipped,
             BossesDefeated = bosses,
+            BonfiresLit = bonfires,
             Warnings = warn,
         };
     }

@@ -284,6 +284,8 @@ public sealed class GameHistory
     /// <summary>Estus shards and bones held in the slot when last read, by standard id (estus.shard, estus.bone). Information
     /// only: Estus belongs to the spells thread, and the migrator keeps each slot's own Estus items as they are.</summary>
     public Dictionary<string, int>? EstusItems { get; set; }
+    /// <summary>Lit bonfires as last read (GameCharacter.BonfiresLit); like bosses, they only accumulate.</summary>
+    public List<int> BonfiresLit { get; set; } = [];
     public List<string> LastSyncNotes { get; set; } = [];
     public DateTimeOffset? LastReadUtc { get; set; }
 }

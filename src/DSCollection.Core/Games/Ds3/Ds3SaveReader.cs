@@ -43,7 +43,10 @@ public sealed class Ds3SaveReader : ISaveReader
         _names = names ?? new Ds3ItemNames();
         _bosses = LoadBossTable(bossTablePath ?? FindUp(BossTableRelativePath));
         _modded = modded;
+        _bonfires = Difficulty.TierTable.Load().Bonfires.Where(b => b.Game == Game.Ds3).ToList();
     }
+
+    readonly IReadOnlyList<Difficulty.BonfireTier> _bonfires;
 
     public Game Game => Game.Ds3;
 
@@ -214,6 +217,12 @@ public sealed class Ds3SaveReader : ISaveReader
             if (unverifiedBlock)
                 warn.Add("BossesDefeated: flag bit layout verified on Michael's saves for Cemetery of Ash/Firelink (block 18) and High Wall (block 3) only; for the other maps, er-save-manager's block numbers agree byte-for-byte and bit-for-bit with the boss tables of alfizari and sl2-analyzer (all 25 bosses), but no save of Michael's has been there (unverified here)");
         }
+        // --- lit bonfires (BonfireWarpParam eventflagId, data/difficulty/bonfires.tsv) ---
+        var bonfires = new List<int>();
+        foreach (var b in _bonfires)
+            if (b.LitFlag is int f && Ds3EventFlags.TryIsFlagSet(data, f) == true && !bonfires.Contains(b.Id)) bonfires.Add(b.Id);
+        if (_bonfires.Count == 0) warn.Add($"BonfiresLit empty: {Difficulty.TierTable.BonfiresRelativePath} not found");
+
         if (!string.Equals(Path.GetFileName(file.Path), "DS30000.sl2", StringComparison.OrdinalIgnoreCase))
             warn.Add("file is not named DS30000.sl2 (a mod save?): a mod can change item rows and boss event flags, so names and bosses may not match the mod's content");
 
@@ -242,6 +251,7 @@ public sealed class Ds3SaveReader : ISaveReader
             Inventory = items,
             Equipped = loadout,
             BossesDefeated = bosses,
+            BonfiresLit = bonfires,
             Warnings = warn,
         };
     }

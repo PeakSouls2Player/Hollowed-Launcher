@@ -26,6 +26,8 @@ public partial class CharacterView : SubViewportContainer
     Label _status = null!;
     float _yaw, _targetYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _height = 1.05f, _lookY = 1.0f;
     bool _dragging, _idleSpin;
+    BonfireScene? _bonfire;
+    float _keyScale = 1f;
     Tween? _moodTween;
     int _generation;
 
@@ -64,21 +66,22 @@ public partial class CharacterView : SubViewportContainer
         };
         _viewport.AddChild(new WorldEnvironment { Environment = _env });
 
-        // Warm bonfire key from the front low left, cool rim from behind right, a soft ember fill near the floor.
+        // Key from the front low left, rim from behind right, a soft fill near the floor. Colours come from the
+        // shell's mood (ApplyMood below); these are neutral starting values.
         _key = new DirectionalLight3D
         {
-            LightColor = new Color("ffcf95"), LightEnergy = 1.7f, ShadowEnabled = true,
+            LightColor = Colors.White, LightEnergy = 1.7f, ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBlur = 1.5f,
             RotationDegrees = new Vector3(-28, -35, 0),
         };
         _rim = new DirectionalLight3D
         {
-            LightColor = new Color("8fa6c8"), LightEnergy = 1.4f,
+            LightColor = Colors.White, LightEnergy = 1.4f,
             RotationDegrees = new Vector3(-15, 150, 0),
         };
         _fill = new OmniLight3D
         {
-            LightColor = new Color("ff8a3a"), LightEnergy = 0.7f, OmniRange = 3.5f,
+            LightColor = Colors.White, LightEnergy = 0.5f, OmniRange = 3.5f,
             Position = new Vector3(0.7f, 0.2f, 1.0f),
         };
         _viewport.AddChild(_key);
@@ -138,11 +141,12 @@ public partial class CharacterView : SubViewportContainer
     /// </summary>
     public async void ShowLoadout(LoadoutDraft draft)
     {
+        _shownDraft = draft;
         int generation = ++_generation;
         SetStatus("Loading model…");
         AssembledCharacter? built = null;
         string? error = null;
-        try { built = await CharacterAssets.AssembleAsync(draft); }
+        try { built = await CharacterAssets.AssembleAsync(draft, Pose, Presentation); }
         catch (Exception ex) { error = ex.Message; }
         if (generation != _generation || !IsInsideTree()) return;
         if (built != null) ShowCharacter(built);
@@ -161,7 +165,59 @@ public partial class CharacterView : SubViewportContainer
         ShowItem(part, caption);
     }
 
+    /// <summary>
+    /// Seats the character at a bonfire (Home): the fire becomes the main light, the camera frames both, and dragging
+    /// turns the whole scene. The inventory keeps the plain stage.
+    /// </summary>
+    public void UseBonfireScene()
+    {
+        if (_bonfire != null) return;
+        _bonfire = new BonfireScene();
+        _turntable.AddChild(_bonfire);
+        _stage.Position = BonfireScene.SeatPosition;
+        _stage.Rotation = new Vector3(0, BonfireScene.SeatYaw, 0);
+        _keyScale = 0.35f;
+        _status.Visible = false;
+        // Resting at the fire: DS3's own bonfire sit, weapons put down.
+        Pose = Pose.BonfireSit;
+        ApplyMood(LauncherMood.Current, 0.01f);
+        ResetCamera();
+        _distance = _targetDistance;
+    }
+
     public void SetStatus(string text) => _status.Text = text;
+
+    /// <summary>
+    /// The game whose body, face and skeleton the one (DS3) character is drawn on; the gear and stats stay the same.
+    /// DS2 and DSR draw that game's body with GearPort's versions of the gear.
+    /// </summary>
+    public DSCollection.Core.Model.Game Presentation { get; private set; } = DSCollection.Core.Model.Game.Ds3;
+
+    LoadoutDraft? _shownDraft;
+    Pose? _pose;
+
+    /// <summary>
+    /// The pose the character is drawn in; null is the game's standing idle. Poses sampled on DS3's skeleton
+    /// (<see cref="Pose.BonfireSit"/>) are carried over to the DS2 and DSR bodies. Setting it redraws the shown loadout.
+    /// </summary>
+    public Pose? Pose
+    {
+        get => _pose;
+        set
+        {
+            if (ReferenceEquals(_pose, value)) return;
+            _pose = value;
+            if (_shownDraft != null) ShowLoadout(_shownDraft);
+        }
+    }
+
+    /// <summary>Switches the body the character is drawn on, redrawing the shown loadout if there is one.</summary>
+    public void SetPresentation(DSCollection.Core.Model.Game game)
+    {
+        if (Presentation == game) return;
+        Presentation = game;
+        if (_shownDraft != null) ShowLoadout(_shownDraft);
+    }
 
     /// <summary>
     /// Re-lights the stage for a game's mood (the shell calls this when the game changes): bonfire key, rim and
@@ -172,8 +228,9 @@ public partial class CharacterView : SubViewportContainer
         _moodTween?.Kill();
         _moodTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         _moodTween.TweenProperty(_key, "light_color", key, seconds);
-        _moodTween.TweenProperty(_key, "light_energy", 1.7f * energy, seconds);
-        _moodTween.TweenProperty(_fill, "light_color", key.Lerp(new Color("ff6a20"), 0.4f), seconds);
+        _moodTween.TweenProperty(_key, "light_energy", 1.7f * energy * _keyScale, seconds);
+        // The fill only lifts the shadows, so it takes the mood's ambient colour and adds no tint of its own.
+        _moodTween.TweenProperty(_fill, "light_color", ambient, seconds);
         _moodTween.TweenProperty(_rim, "light_color", rim, seconds);
         _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy, seconds);
         _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);
@@ -235,8 +292,9 @@ public partial class CharacterView : SubViewportContainer
     void ResetCamera()
     {
         _targetYaw = 0;
-        _targetDistance = DefaultDistance;
-        _height = 1.05f;
+        _targetDistance = _bonfire != null ? BonfireScene.CameraDistance : DefaultDistance;
+        _height = _bonfire != null ? BonfireScene.CameraHeight : 1.05f;
+        if (_bonfire != null) _lookY = BonfireScene.LookHeight;
     }
 
     void UpdateCamera()
@@ -245,6 +303,9 @@ public partial class CharacterView : SubViewportContainer
         _turntable.Rotation = new Vector3(0, _yaw, 0);
         _camera.Position = new Vector3(0, _height, _distance);
         _camera.LookAt(new Vector3(0, Mathf.Lerp(_lookY, _height, 0.4f), 0));
+        // Off-centre framing (Home's bonfire sits in the gap between the menu and the card): slide the view sideways.
+        if (_bonfire != null && Size.Y > 0)
+            _camera.HOffset = -(BonfireScene.FrameCentreX - 0.5f) * 2f * _distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) * Size.X / Size.Y;
     }
 
     void Clear()
@@ -276,11 +337,11 @@ public partial class CharacterView : SubViewportContainer
         _generation++;
         Clear();
         _idleSpin = false;
-        _lookY = 1.0f;
+        _lookY = _bonfire != null ? BonfireScene.LookHeight : 1.0f;
         if (_targetDistance < 2f) _targetDistance = DefaultDistance;
         foreach (var part in character.Parts)
         {
-            if (Meshes.Build(part.Model, part.Meshes) is not { } mesh) continue;
+            if (Meshes.Build(part.Model, part.Meshes, character.Look) is not { } mesh) continue;
             _stage.AddChild(new MeshInstance3D { Name = part.Role, Mesh = mesh, Transform = PartMeshes.ToTransform(part.Transform) });
         }
         FadeIn();

@@ -9,12 +9,16 @@ namespace DSCollection.Launcher.UI.Render;
 /// </summary>
 public sealed class PartMeshes
 {
-    static readonly Color Skin = new("b9967e");
+    // DS3 draws skin, hair and eyes from grey textures tinted by the character's colours (Appearance). The game's
+    // shader brightens them somewhat; this factor matches its default look on our lighting.
+    const float TintGain = 1.35f;
     readonly Dictionary<string, Texture2D?> _textures = new();
 
     /// <summary>One ArrayMesh with a surface per mesh, materials set. Null when nothing is visible.</summary>
-    public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes)
+    public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes, Appearance? look = null)
     {
+        look ??= Appearance.Default;
+        var own = look.ColorOf(model.Name);
         var mesh = new ArrayMesh();
         foreach (var m in meshes)
         {
@@ -27,7 +31,7 @@ public sealed class PartMeshes
             if (tangents) arrays[(int)Mesh.ArrayType.Tangent] = m.Tangents;
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents));
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own));
         }
         return mesh.GetSurfaceCount() == 0 ? null : mesh;
     }
@@ -36,7 +40,9 @@ public sealed class PartMeshes
         new Basis(new Vector3(t.M11, t.M12, t.M13), new Vector3(t.M21, t.M22, t.M23), new Vector3(t.M31, t.M32, t.M33)),
         new Vector3(t.M41, t.M42, t.M43));
 
-    Material Material(PartModel model, int materialIndex, bool tangents)
+    static Color Tint(Rgb c) => new(Math.Min(1f, c.R / 255f * TintGain), Math.Min(1f, c.G / 255f * TintGain), Math.Min(1f, c.B / 255f * TintGain));
+
+    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
     {
         var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
         var mat = new StandardMaterial3D
@@ -47,33 +53,47 @@ public sealed class PartMeshes
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
+        string mtd = info?.Mtd ?? "";
+        // DS3's character-creation materials (ChrCustom_*) are grey and take the character's colours; DS2's
+        // (Human[Skin], [Hair]) are already coloured.
+        bool custom = mtd.Contains("ChrCustom_", StringComparison.OrdinalIgnoreCase);
+        bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase);
+        bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
+        bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
+        var tint = !custom ? Colors.White : skin ? Tint(skinColor) : (hair || eye) && ownColor is { } oc ? Tint(oc) : Colors.White;
         var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
         if (albedo != null)
         {
             mat.AlbedoTexture = albedo;
-            mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-            mat.AlphaScissorThreshold = 0.5f;
-            mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
-        }
-        else
-        {
-            bool skin = info?.Mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) == true;
-            bool hair = info?.Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase) == true;
-            mat.AlbedoColor = skin ? Skin : hair ? new Color("2b2420") : new Color("6b6457");
-            if (skin)
+            // Eyes keep their whites: only the iris takes the colour, so tint them halfway.
+            mat.AlbedoColor = eye ? Colors.White.Lerp(tint, 0.5f) : tint;
+            // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
+            // metal and cloth keep other data there).
+            bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
+                          || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
+                          || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
+            if (cutout)
             {
-                // Subsurface scattering is off in transparent viewports (the stage is one), so fake the soft glow of
-                // skin with a warm back-light term and a little rim.
-                mat.Roughness = 0.7f;
-                mat.BacklightEnabled = true;
-                mat.Backlight = new Color("5a2a1e");
-                mat.RimEnabled = true;
-                mat.Rim = 0.25f;
-                mat.RimTint = 0.6f;
+                mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+                // Hair cards fade out at the tips; a lower cut keeps them full.
+                mat.AlphaScissorThreshold = hair ? 0.3f : 0.5f;
+                mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
             }
         }
+        else mat.AlbedoColor = skin ? Tint(skinColor) * 0.8f : hair ? new Color("2b2420") : new Color("6b6457");
+        if (skin)
+        {
+            // Subsurface scattering is off in transparent viewports (the stage is one), so fake the soft light
+            // through skin with a faint back-light and a little rim.
+            mat.Roughness = 0.7f;
+            mat.BacklightEnabled = true;
+            mat.Backlight = new Color(0.16f, 0.1f, 0.08f);
+            mat.RimEnabled = true;
+            mat.Rim = 0.2f;
+            mat.RimTint = 0.5f;
+        }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
-        if (info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
+        if (!skin && !hair && !eye && info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
         {
             mat.MetallicTexture = refl;
             mat.MetallicTextureChannel = BaseMaterial3D.TextureChannel.Grayscale;

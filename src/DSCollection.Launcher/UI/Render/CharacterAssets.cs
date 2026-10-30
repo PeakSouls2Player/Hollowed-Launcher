@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Inventory;
@@ -12,6 +13,8 @@ namespace DSCollection.Launcher.UI.Render;
 public static class CharacterAssets
 {
     static Task<Ds3CharacterAssembler?> _assembler = Task.FromResult<Ds3CharacterAssembler?>(null);
+    static Lazy<Ds2CharacterAssembler?> _ds2 = new(() => null);
+    static Lazy<Ds3CharacterAssembler?> _dsr = new(() => null);
     static bool _configured;
 
     public static string? Problem { get; private set; } = "3D data not configured.";
@@ -21,10 +24,23 @@ public static class CharacterAssets
 
     public static Task<Ds3CharacterAssembler?> Assembler => _assembler;
 
+    /// <summary>
+    /// Makes repo-relative data (data/ref, data/bosses) findable. Run from the Godot editor, neither the process's
+    /// working directory nor AppContext.BaseDirectory is guaranteed to sit under the repo, so start from the project
+    /// folder (res://), which does.
+    /// </summary>
+    public static void EnsureDataFindable()
+    {
+        if (DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs", "DS3")) != null) return;
+        string project = Godot.ProjectSettings.GlobalizePath("res://");
+        if (Directory.Exists(project)) Directory.SetCurrentDirectory(project);
+    }
+
     public static void Configure(LauncherSettings settings)
     {
         if (_configured) return;
         _configured = true;
+        EnsureDataFindable();
         var dirs = settings.ResolveDs3DataDirs();
         var regulation = settings.ResolveDs3Regulation();
         if (dirs.Count == 0 || regulation == null)
@@ -34,6 +50,33 @@ public static class CharacterAssets
                 : "No DS3 regulation (Data0.bdt) found. Set Ds3Regulation in launcher.json to show the real model.";
             return;
         }
+        _ds2 = new(() =>
+        {
+            var ds2Dirs = settings.ResolveDs2ModelDirs();
+            if (ds2Dirs.Count == 0) return null;
+            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())) { RestPose = On(Game.Ds2, Pose.Ds3Idle) }; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        });
+        _dsr = new(() =>
+        {
+            // DSR's own parts, skeleton and params from the install (read only), GearPort's converted DS3 gear first.
+            string install = settings.InstallDirOf(Game.Dsr);
+            string gameParam = Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx");
+            string paramdefs = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
+            string gearPort = Path.Combine(settings.ResolveGearPortOut(), "dsr");
+            if (!File.Exists(gameParam) || !File.Exists(paramdefs)) return null;
+            try
+            {
+                return new Ds3CharacterAssembler([gearPort, install], new DsrModelTable(gameParam, paramdefs, gearPort))
+                {
+                    DrawModelZero = true,
+                    // DSR's player face is FaceGen-made at run time; FC_M_9000 is its stock full head.
+                    BodyParts = ["FC_M_9000", "HR_M_0001"],
+                    RestPose = On(Game.Dsr, Pose.Ds3Idle),
+                };
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+        });
         Problem = null;
         _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
         {
@@ -46,19 +89,48 @@ public static class CharacterAssets
         });
     }
 
+    static readonly ConcurrentDictionary<(Game, string), Pose> _poses = new();
+
+    /// <summary>
+    /// A pose sampled on DS3's skeleton (the idle, the bonfire sit) carried over to DS2's or DSR's body. Hand-made
+    /// poses and the DS3 body take the pose as it is; without DS3's skeleton the game's own rest pose stands in.
+    /// </summary>
+    static Pose On(Game body, Pose pose)
+    {
+        if (body == Game.Ds3 || pose.Placed.Count == 0) return pose;
+        return _poses.GetOrAdd((body, pose.Name), _ =>
+        {
+            var skeleton = _assembler.Result?.Skeleton;
+            if (skeleton == null) return body == Game.Ds2 ? Pose.Ds2Rest : Pose.DsrRest;
+            return Pose.Retarget($"{pose.Name}On{body}", pose, skeleton, body == Game.Ds2 ? Pose.Ds2Helpers : Pose.DsrHelpers);
+        });
+    }
+
     /// <summary>The DS3 row to draw for an item of <paramref name="game"/>, or null.</summary>
     public static int? Ds3Row(Game game, InventoryItem? item) =>
         item == null ? null : PreviewMap.ToDs3(game, item.Category, item.Id, item.Name);
 
-    /// <summary>Builds the character wearing a loadout, off the main thread. Null when there is no 3D data.</summary>
-    public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null)
+    /// <summary>
+    /// Builds the character wearing a loadout, off the main thread, on <paramref name="body"/>'s body (DS3 by default;
+    /// DS2 and DSR draw GearPort's versions of the gear on those games' bodies, and fall back to DS3 when their data
+    /// is missing). Null when there is no 3D data.
+    /// </summary>
+    public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null, Game body = Game.Ds3)
     {
         int? Row(SlotKind kind) => Ds3Row(draft.Game, draft[new EquipSlot(kind, 0)]);
         var ids = (Head: Row(SlotKind.Head), Chest: Row(SlotKind.Chest), Hands: Row(SlotKind.Hands), Legs: Row(SlotKind.Legs),
             Right: Row(SlotKind.RightHand), Left: Row(SlotKind.LeftHand));
         var assembler = await _assembler.ConfigureAwait(false);
         if (assembler == null) return null;
-        return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose)).ConfigureAwait(false);
+        // The face is the save's own when the loader read one (DS3); otherwise the default look.
+        var look = Appearance.Of(draft.Character) ?? Appearance.Default;
+        if (body == Game.Ds2 && _ds2.Value is { } ds2)
+            return await Task.Run(() => ds2.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose == null ? null : On(Game.Ds2, pose), look))
+                .ConfigureAwait(false);
+        if (body == Game.Dsr && _dsr.Value is { } dsr)
+            return await Task.Run(() => dsr.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose == null ? null : On(Game.Dsr, pose)))
+                .ConfigureAwait(false);
+        return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
     }
 
     /// <summary>One item's part (DS3 model), off the main thread.</summary>

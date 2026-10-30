@@ -28,7 +28,7 @@ public partial class HomePage : Control
     CharacterView _view = null!;
     LoadedCharacter? _shown;
 
-    /// <summary>Where the 3D character goes (the inventory thread's CharacterView), between the menu and the card.</summary>
+    /// <summary>The gap between the menu and the card, where the bonfire scene shows.</summary>
     public Control CharacterSlot { get; private set; } = null!;
 
     public HomePage(Roster roster, Game world)
@@ -42,16 +42,21 @@ public partial class HomePage : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // The bonfire scene fills the whole page behind the menu and the card, so the fire's glow is never cut off;
+        // the gap between them lets the mouse through to it.
+        _view = new CharacterView();
+        AddChild(_view);
+        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _view.UseBonfireScene();
+
         var row = Ui.HBox(0);
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        row.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(row);
 
         row.AddChild(BuildMenu());
-        CharacterSlot = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+        CharacterSlot = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         row.AddChild(CharacterSlot);
-        _view = new CharacterView();
-        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        CharacterSlot.AddChild(_view);
         row.AddChild(BuildCard());
 
         _roster.Changed += Refresh;

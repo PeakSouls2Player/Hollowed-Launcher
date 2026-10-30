@@ -40,7 +40,7 @@ What is still unknown is listed in order of risk: 2, 5, 9, 7. A single boot of e
 
 ## Online safety
 
-The logo patch changes game code. Use it only offline or on Seamless Co-op and Collection servers, never on FromSoftware's servers. The launcher never launches modded characters on retail online anyway (private-multiplayer plan). Faked input does not change game code.
+The logo patch changes game code. Use it only offline or on Seamless Co-op and Collection servers, never on FromSoftware's servers. So `AutoBootSettings.OfflineConfirmed` defaults to false, and without it the ini says `skip_logos = 0`: input only, and DS3's logos are pressed through instead. The launcher's offline guard step sets the flag; `dsc boot` takes `--offline`. The launcher never launches modded characters on retail online anyway (private-multiplayer plan). Faked input does not change game code.
 
 ## Sources
 

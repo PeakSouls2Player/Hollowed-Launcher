@@ -33,6 +33,12 @@ public sealed class LauncherSettings
     public Game ShownGame { get; set; } = Game.Ds3;
 
     /// <summary>
+    /// Difficulty preset (docs/research/difficulty-tiers.md). Off by default: enemies stay vanilla and tiers are only
+    /// shown. Scaled and Hard are single-player only and only make areas harder.
+    /// </summary>
+    public DSCollection.Core.Difficulty.DifficultyPreset Difficulty { get; set; } = DSCollection.Core.Difficulty.DifficultyPreset.Off;
+
+    /// <summary>
     /// Unpacked DS3 data folders (each with parts\ and chr\, as UXM or BonfireCollection leaves them) for the 3D
     /// preview, searched in order. Default: Bonfire Collection's build (its DS2 armor), its unpacked DS3, then the
     /// DS3 install's Game folder.
@@ -41,6 +47,15 @@ public sealed class LauncherSettings
 
     /// <summary>DS3 regulation (Data0.bdt) for armor and weapon model ids. Default: BonfireCollection's build, then the game's.</summary>
     public string? Ds3Regulation { get; set; }
+
+    /// <summary>
+    /// DS2 "model" folders (each with parts\ and chr\) for drawing the character on DS2's body. Default: GearPort's
+    /// DS2 pack (converted DS3 gear), then Bonfire Collection's unpacked DS2.
+    /// </summary>
+    public List<string>? Ds2ModelDirs { get; set; }
+
+    /// <summary>GearPort's output folder, holding ds3-to-ds2-armor.tsv and ds3-to-ds2-weapons.tsv. Default: C:\Modding\GearPort\out.</summary>
+    public string? GearPortOut { get; set; }
 
     public string SteamRoot { get; set; } = @"C:\Program Files (x86)\Steam";
 
@@ -121,6 +136,17 @@ public sealed class LauncherSettings
             .Where(d => Directory.Exists(Path.Combine(d, "parts")) || Directory.Exists(Path.Combine(d, "chr")))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    public static readonly string[] DefaultDs2ModelDirs =
+        [@"C:\Modding\GearPort\out\ds2\pack\gamedata\model", @"C:\Modding\BonfireCollection\data\ds2\model"];
+    public const string DefaultGearPortOut = @"C:\Modding\GearPort\out";
+
+    public IReadOnlyList<string> ResolveDs2ModelDirs() =>
+        (Ds2ModelDirs is { Count: > 0 } configured ? (IEnumerable<string>)configured : DefaultDs2ModelDirs)
+        .Where(d => Directory.Exists(Path.Combine(d, "parts")) || Directory.Exists(Path.Combine(d, "chr")))
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    public string ResolveGearPortOut() => GearPortOut is { Length: > 0 } g ? g : DefaultGearPortOut;
 
     public string? ResolveDs3Regulation()
     {

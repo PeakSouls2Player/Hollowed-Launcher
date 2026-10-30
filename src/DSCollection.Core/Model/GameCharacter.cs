@@ -43,6 +43,8 @@ public sealed record GameCharacter
     public Loadout? Equipped { get; init; }
     /// <summary>Boss ids (see data/bosses/&lt;game&gt;.tsv) whose defeat flag is set.</summary>
     public IReadOnlyList<string> BossesDefeated { get; init; } = [];
+    /// <summary>Lit bonfires (see data/difficulty/bonfires.tsv): DS2 MapObjectBonfireParam ids, DS3 BonfireWarpParam rows. DSR: not read yet.</summary>
+    public IReadOnlyList<int> BonfiresLit { get; init; } = [];
     /// <summary>Anything the reader could not decode with confidence, so callers never mistake a guess for a fact.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }

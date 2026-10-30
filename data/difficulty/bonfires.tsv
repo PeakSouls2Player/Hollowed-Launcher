@@ -1,0 +1,157 @@
+# Bonfires per game with their area and tier. DS2: bonfire = MapObjectBonfireParam id (lit when its level in the save's bonfire table is > 0). DS3: bonfire = BonfireWarpParam row, lit_flag = its eventflagId (vanilla Data0, rows 0-81). DSR: not listed yet (no bonfire flag list decoded). Names: DS2 from Smithbox community row names; DS3 from the game's menu text (BonfireNameId). DS3 Dancer's bonfire is filed under Lothric Castle and Oceiros' under Consumed King's Garden, since High Wall's tier would mislabel them. Generated 2026-10-30 from tools/AreaSurvey output.
+game	bonfire	lit_flag	name	area	tier
+DS2	2650		Fire Keeper's Dwelling	Things Betwixt	1
+DS2	4650		Far Fire	Majula	1
+DS2	10655		Cardinal Tower	Forest of Fallen Giants	2
+DS2	10660		Soldier's Rest	Forest of Fallen Giants	2
+DS2	10670		Crestfallen's Retreat	Forest of Fallen Giants	2
+DS2	10675		The Place Unbeknownst	Forest of Fallen Giants	2
+DS2	11650		Tower of Prayer	Shrine of Amana	6
+DS2	11655		Crumbled Ruins	Shrine of Amana	6
+DS2	11660		Rhoy's Resting Place	Shrine of Amana	6
+DS2	11670		Rise of the Dead	Shrine of Amana	6
+DS2	14650		Lower Brightstone Cove	Brightstone Cove Tseldora	5
+DS2	14655		Royal Army Campsite	Brightstone Cove Tseldora	5
+DS2	14660		Chapel Threshold	Brightstone Cove Tseldora	5
+DS2	15650		Foregarden	Aldia's Keep	7
+DS2	15655		Ritual Site	Aldia's Keep	7
+DS2	16650		Straid's Cell	The Lost Bastille	3
+DS2	16655		Exile Holding Cells	The Lost Bastille	3
+DS2	16660		The Tower Apart	The Lost Bastille	3
+DS2	16665		Upper Ramparts	Belfry Luna	3
+DS2	16670		McDuff's Workshop	The Lost Bastille	3
+DS2	16675		Servant's Quarters	The Lost Bastille	3
+DS2	16685		The Saltfort	Sinners' Rise	4
+DS2	17650		The Mines	Harvest Valley	4
+DS2	17655		Lower Earthen Peak	Earthen Peak	4
+DS2	17665		Poison Pool	Harvest Valley	4
+DS2	17670		Central Earthen Peak	Earthen Peak	4
+DS2	17675		Upper Earthen Peak	Earthen Peak	4
+DS2	18650		Unseen Path to Heide	No-man's Wharf	3
+DS2	19650		Ironhearth Hall	Iron Keep	5
+DS2	19655		Threshold Bridge	Iron Keep	5
+DS2	19660		Eygil's Idol	Iron Keep	5
+DS2	19665		Belfry Sol Approach	Belfry Sol	5
+DS2	21650		King's Gate	Drangleic Castle	6
+DS2	21655		Central Castle Drangleic	Drangleic Castle	6
+DS2	21660		Forgotten Chamber	Drangleic Castle	6
+DS2	21665		Underneath Castle Drangleic	Drangleic Castle	6
+DS2	23650		Undead Refuge	Huntsman's Copse	3
+DS2	23655		Bridge Approach	Huntsman's Copse	3
+DS2	23660		Undead Lockaway	Huntsman's Copse	3
+DS2	23665		Undead Purgatory	Huntsman's Copse	3
+DS2	24650		Undead Ditch	Undead Crypt	6
+DS2	24655		Undead Crypt Entrance	Undead Crypt	6
+DS2	25650		Black Gulch Mouth	Black Gulch	5
+DS2	25655		Central Gutter	The Gutter	4
+DS2	25660		Hidden Chamber	Black Gulch	5
+DS2	25665		Upper Gutter	The Gutter	4
+DS2	27650		Dragon Aerie	Dragon Aerie	7
+DS2	27655		Shrine Entrance	Dragon Shrine	7
+DS2	29650		Old Akelarre	Shaded Woods	5
+DS2	31650		Tower of Flame	Heide's Tower of Flame	2
+DS2	31655		Heide's Ruin	Heide's Tower of Flame	2
+DS2	31660		The Blue Cathedral	Heide's Tower of Flame	2
+DS2	32655		Ruined Fork Road	Shaded Woods	5
+DS2	32660		Shaded Ruins	Shaded Woods	5
+DS2	33655		Gyrm's Respite	Doors of Pharros	5
+DS2	33660		Ordeal's End	Doors of Pharros	5
+DS2	34650		Grave Entrance	Grave of Saints	4
+DS2	34655		Harvel's Resting Place	Grave of Saints	4
+DS2	35650		Sanctum Walk	Shulva, Sanctum City	7
+DS2	35655		Priestess's Chamber	Shulva, Sanctum City	7
+DS2	35665		Sanctum Nadir	Dragon's Rest	8
+DS2	35670		Hidden Sanctum Chamber	Dragon's Sanctum	8
+DS2	35675		Lair of the Imperfect	Dragon's Sanctum	8
+DS2	35680		Sanctum Interior	Dragon's Sanctum	8
+DS2	35685		Tower of Prayer	Shulva, Sanctum City	7
+DS2	36650		Throne Floor	Brume Tower	8
+DS2	36655		Foyer	Brume Tower	8
+DS2	36660		Brume Tower Upper Floor	Brume Tower Upper Floor	8
+DS2	36665		Iron Passage	Iron Passage	10
+DS2	36670		Lowermost Floor	Brume Tower	8
+DS2	36675		The Smelter Throne	Brume Tower	8
+DS2	37650		Outer Wall	Frozen Eleum Loyce	9
+DS2	37660		Abandoned Dwelling	Frozen Eleum Loyce	9
+DS2	37665		Lower Garrison	Frozen Eleum Loyce	9
+DS2	37670		Grand Cathedral	Grand Cathedral	9
+DS2	37675		Expulsion Chamber	Frozen Eleum Loyce	9
+DS2	37685		Inner Wall	Frozen Eleum Loyce	9
+DS3	0	14000000	Firelink Shrine	Firelink Shrine	1
+DS3	2	14000001	Cemetery of Ash	Cemetery of Ash	1
+DS3	3	14000002	Iudex Gundyr	Cemetery of Ash	1
+DS3	4	14000003	Untended Graves	Untended Graves	7
+DS3	5	14000004	Champion Gundyr	Untended Graves	7
+DS3	6	13000009	High Wall of Lothric	High Wall of Lothric	2
+DS3	8	13000005	Tower on the Wall	High Wall of Lothric	2
+DS3	9	13000002	Vordt of the Boreal Valley	High Wall of Lothric	2
+DS3	10	13000004	Dancer of the Boreal Valley	Lothric Castle	7
+DS3	11	13000001	Oceiros, the Consumed King	Consumed King's Garden	8
+DS3	14	13010000	Lothric Castle	Lothric Castle	7
+DS3	15	13010002	Dragon Barracks	Lothric Castle	7
+DS3	16	13010001	Dragonslayer Armour	Lothric Castle	7
+DS3	17	13410001	Grand Archives	Grand Archives	8
+DS3	18	13410000	Twin Princes	Grand Archives	8
+DS3	19	13100004	Foot of the High Wall	Undead Settlement	2
+DS3	20	13100000	Undead Settlement	Undead Settlement	2
+DS3	21	13100002	Cliff Underside	Undead Settlement	2
+DS3	22	13100003	Dilapidated Bridge	Undead Settlement	2
+DS3	23	13100001	Pit of Hollows	Undead Settlement	2
+DS3	24	13200000	Archdragon Peak	Archdragon Peak	8
+DS3	25	13200003	Dragon-Kin Mausoleum	Archdragon Peak	8
+DS3	26	13200002	Great Belfry	Archdragon Peak	8
+DS3	27	13200001	Nameless King	Archdragon Peak	8
+DS3	28	13300006	Road of Sacrifices	Road of Sacrifices	3
+DS3	29	13300000	Halfway Fortress	Road of Sacrifices	3
+DS3	30	13300007	Crucifixion Woods	Road of Sacrifices	3
+DS3	31	13300002	Crystal Sage	Road of Sacrifices	3
+DS3	32	13300003	Farron Keep	Farron Keep	4
+DS3	33	13300004	Keep Ruins	Farron Keep	4
+DS3	34	13300008	Farron Keep Perimeter	Farron Keep	4
+DS3	35	13300005	Old Wolf of Farron	Farron Keep	4
+DS3	36	13300001	Abyss Watchers	Farron Keep	4
+DS3	37	13500003	Cathedral of the Deep	Cathedral of the Deep	3
+DS3	38	13500000	Cleansing Chapel	Cathedral of the Deep	3
+DS3	39	13500001	Deacons of the Deep	Cathedral of the Deep	3
+DS3	40	13500002	Rosaria's Bed Chamber	Cathedral of the Deep	3
+DS3	41	13700007	Irithyll of the Boreal Valley	Irithyll of the Boreal Valley	5
+DS3	42	13700004	Central Irithyll	Irithyll of the Boreal Valley	5
+DS3	43	13700000	Church of Yorshka	Irithyll of the Boreal Valley	5
+DS3	44	13700005	Distant Manor	Irithyll of the Boreal Valley	5
+DS3	45	13700001	Pontiff Sulyvahn	Irithyll of the Boreal Valley	5
+DS3	46	13700006	Water Reserve	Irithyll of the Boreal Valley	5
+DS3	47	13700003	Anor Londo	Anor Londo	6
+DS3	48	13700008	Prison Tower	Irithyll of the Boreal Valley	5
+DS3	49	13700002	Aldrich, Devourer of Gods	Anor Londo	6
+DS3	50	13800006	Catacombs of Carthus	Catacombs of Carthus	5
+DS3	51	13800000	High Lord Wolnir	Catacombs of Carthus	5
+DS3	52	13800001	Abandoned Tomb	Catacombs of Carthus	5
+DS3	53	13800002	Old King's Antechamber	Smouldering Lake	6
+DS3	54	13800003	Demon Ruins	Smouldering Lake	6
+DS3	55	13800004	Old Demon King	Smouldering Lake	6
+DS3	56	13900000	Irithyll Dungeon	Irithyll Dungeon	6
+DS3	57	13900002	Profaned Capital	Profaned Capital	7
+DS3	58	13900001	Yhorm the Giant	Profaned Capital	7
+DS3	59	14100000	Flameless Shrine	Kiln of the First Flame	8
+DS3	60	14100001	Kiln of the First Flame	Kiln of the First Flame	8
+DS3	61	14100002	The First Flame	Kiln of the First Flame	8
+DS3	62	14500001	Snowfield	Painted World of Ariandel	9
+DS3	63	14500002	Rope Bridge Cave	Painted World of Ariandel	9
+DS3	64	14500003	Corvian Settlement	Painted World of Ariandel	9
+DS3	65	14500004	Snowy Mountain Pass	Painted World of Ariandel	9
+DS3	66	14500005	Ariandel Chapel	Painted World of Ariandel	9
+DS3	67	14500000	Sister Friede	Painted World of Ariandel	9
+DS3	68	14500007	Depths of the Painting	Painted World of Ariandel	9
+DS3	69	14500006	Champion's Gravetender	Painted World of Ariandel	9
+DS3	70	15000001	The Dreg Heap	The Dreg Heap	10
+DS3	71	15000002	Earthen Peak Ruins	The Dreg Heap	10
+DS3	72	15000003	Within the Earthen Peak Ruins	The Dreg Heap	10
+DS3	73	15000000	The Demon Prince	The Dreg Heap	10
+DS3	74	15100002	Mausoleum Lookout	The Ringed City	10
+DS3	75	15100003	Ringed Inner Wall	The Ringed City	10
+DS3	76	15100004	Ringed City Streets	The Ringed City	10
+DS3	77	15100005	Shared Grave	The Ringed City	10
+DS3	78	15100000	Church of Filianore	The Ringed City	10
+DS3	79	15100001	Darkeater Midir	The Ringed City	10
+DS3	80	15110001	Filianore's Rest	The Ringed City	10
+DS3	81	15110000	Slave Knight Gael	The Ringed City	10

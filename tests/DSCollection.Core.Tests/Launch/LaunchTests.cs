@@ -19,6 +19,14 @@ public sealed class AutoBootSettingsTests
     }
 
     [Fact]
+    public void ToIni_PatchesLogosOnlyWhenOfflineIsConfirmed()
+    {
+        Assert.Contains("skip_logos = 0\r\n", new AutoBootSettings().ToIni());
+        Assert.Contains("skip_logos = 1\r\n", new AutoBootSettings { OfflineConfirmed = true }.ToIni());
+        Assert.Contains("skip_logos = 0\r\n", new AutoBootSettings { OfflineConfirmed = true, SkipLogos = false }.ToIni());
+    }
+
+    [Fact]
     public void ToIni_RejectsLineBreaks()
     {
         var settings = new AutoBootSettings { Input = "auto\r\nenabled = 0" };

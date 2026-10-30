@@ -1,39 +1,230 @@
+using DSCollection.Core.Difficulty;
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Difficulty;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
-/// Placeholder for the bonfire browser: every bonfire the character has lit across the three worlds, filtered by
-/// difficulty tier against the character's own tier, and travel straight to one. The tier data comes from the
-/// difficulty-balancing work; the warp needs the boot DLL to set the spawn bonfire. Until then this page says so.
+/// The bonfire browser: every area of Lordran, Drangleic and Lothric with its difficulty tier (data/difficulty), filtered
+/// by tier against the character's own tier, with the bonfires the character has lit. DSR's bonfires are not read from
+/// the save yet, so its areas show without them. Travel to a bonfire needs the boot DLL to set the spawn bonfire
+/// ("Skip title screen on game launch"), so the button stays disabled until then.
 /// </summary>
 public partial class BonfiresPage : Control
 {
+    readonly Roster _roster;
+    readonly LauncherSettings _settings;
+    readonly BonfireBrowser _browser = new();
+    readonly HashSet<int> _tiers = [];
+    readonly Dictionary<int, Button> _chips = new();
+    Game? _game;
+    bool _litOnly;
+    bool _tiersChosen;
+    Label _tierNumeral = null!, _tierWhy = null!, _who = null!;
+    VBoxContainer _list = null!;
+
+    public event Action<Game>? WorldFocused;
+
+    /// <summary>Follows the world chosen on Home, like BossesPage (null = all worlds).</summary>
+    public void Show(Game? game)
+    {
+        _game = game;
+        if (_worldTabs.TryGetValue(game ?? AllWorlds, out var tab)) tab.SetPressedNoSignal(true);
+        Rebuild();
+    }
+
+    const Game AllWorlds = (Game)(-1);
+    readonly Dictionary<Game, Button> _worldTabs = new();
+
+    public BonfiresPage(Roster roster, LauncherSettings settings)
+    {
+        _roster = roster;
+        _settings = settings;
+    }
+
+    public BonfiresPage() : this(null!, new LauncherSettings()) { }
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var col = Ui.VBox(10);
-        var margin = Ui.Margin(col, 96, 36, 96, 36);
+        var col = Ui.VBox(16);
+        var margin = Ui.Margin(col, 96, 36, 96, 28);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
-        col.AddChild(Ui.Label("TRAVEL BY BONFIRE", "Caption"));
-        col.AddChild(Ui.Label("Bonfires", "TitleLabel"));
-        var note = Ui.Label("Every bonfire you have lit in Lordran, Drangleic and Lothric, sorted by how dangerous the area is for your character, with travel straight to it. Arrives with the difficulty tiers.", "ItalicLabel");
-        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        note.CustomMinimumSize = new Vector2(760, 0);
-        col.AddChild(note);
-        col.AddChild(Ui.Margin(Ui.Rule(600), 0, 10, 0, 10));
-        var row = Ui.HBox(16);
-        foreach (var style in WorldStyle.All)
+
+        var head = Ui.HBox(28);
+        var titles = Ui.VBox(0);
+        titles.AddChild(Ui.Label("TRAVEL BY BONFIRE", "Caption"));
+        titles.AddChild(Ui.Label("Bonfires", "TitleLabel"));
+        _who = Ui.Label("", "ItalicLabel");
+        titles.AddChild(_who);
+        head.AddChild(titles);
+        head.AddChild(Ui.Spacer());
+        var tierBox = Ui.VBox(0);
+        tierBox.AddChild(Ui.Label("YOUR TIER", "Caption", HorizontalAlignment.Right));
+        _tierNumeral = Ui.Label("—", "TitleLabel", HorizontalAlignment.Right);
+        tierBox.AddChild(_tierNumeral);
+        _tierWhy = Ui.Label("", "ItalicLabel", HorizontalAlignment.Right);
+        tierBox.AddChild(_tierWhy);
+        head.AddChild(tierBox);
+        col.AddChild(head);
+
+        // Tier chips I-X in their colours; worlds; lit only.
+        var filters = Ui.HBox(6);
+        filters.AddChild(Ui.Label("TIER", "Caption"));
+        for (int t = TierStyle.Min; t <= TierStyle.Max; t++)
         {
-            var card = new PanelContainer { ThemeTypeVariation = "CardDim", CustomMinimumSize = new Vector2(320, 140) };
-            var box = Ui.VBox(4);
-            card.AddChild(box);
-            box.AddChild(Ui.Label(style.Realm.ToUpperInvariant(), "Caption"));
-            box.AddChild(Ui.Label(style.Title, "HeaderMedium"));
-            box.AddChild(Ui.Label("Bonfires appear here once the tiers are in.", "DimLabel"));
-            row.AddChild(card);
+            int tier = t;
+            var chip = new Button { Text = TierStyle.Numeral(t), ToggleMode = true, CustomMinimumSize = new Vector2(44, 30), MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = $"Tier {t}" };
+            chip.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(t), 0.55f));
+            chip.AddThemeColorOverride("font_pressed_color", new Color(TierStyle.Colour(t)));
+            chip.AddThemeColorOverride("font_hover_color", new Color(TierStyle.Colour(t)));
+            chip.Toggled += on => { _tiersChosen = true; if (on) _tiers.Add(tier); else _tiers.Remove(tier); Rebuild(); };
+            _chips[t] = chip;
+            filters.AddChild(chip);
         }
-        col.AddChild(row);
+        filters.AddChild(Ui.Spacer());
+        var worlds = Ui.HBox(24);
+        filters.AddChild(worlds);
+        var group = new ButtonGroup();
+        foreach (var (label, game) in new (string, Game?)[] { ("All worlds", null), ("Lordran", Game.Dsr), ("Drangleic", Game.Ds2), ("Lothric", Game.Ds3) })
+        {
+            var b = new Button { Text = label, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = game == null, MouseDefaultCursorShape = CursorShape.PointingHand };
+            b.Pressed += () => { _game = game; Rebuild(); if (game is Game g) WorldFocused?.Invoke(g); };
+            _worldTabs[game ?? AllWorlds] = b;
+            worlds.AddChild(b);
+        }
+        var lit = new CheckBox { Text = "Lit only", MouseDefaultCursorShape = CursorShape.PointingHand };
+        lit.Toggled += on => { _litOnly = on; Rebuild(); };
+        filters.AddChild(lit);
+        col.AddChild(filters);
+        col.AddChild(Ui.Rule(1400));
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _list = Ui.VBox(18);
+        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(_list);
+        col.AddChild(scroll);
+
+        if (_roster != null) _roster.Changed += Rebuild;
+        Rebuild();
+    }
+
+    public override void _ExitTree()
+    {
+        if (_roster != null) _roster.Changed -= Rebuild;
+    }
+
+    DSCollection.Launcher.Model.Saves.LoadedCharacter? Character(Game g) => _roster?.Of(g);
+
+    void Rebuild()
+    {
+        if (_list == null) return;
+        _list.QueueFreeChildren();
+        if (!_browser.HasData)
+        {
+            _list.AddChild(Ui.Label("No tier table found (data/difficulty/area-tiers.tsv).", "DimLabel"));
+            return;
+        }
+
+        var info = BonfireBrowser.TierOf(Character);
+        _tierNumeral.Text = TierStyle.Numeral(info.Tier);
+        _tierNumeral.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(info.Tier)));
+        _tierNumeral.AddThemeFontOverride("font", LauncherTheme.Display);
+        _tierWhy.Text = $"{(info.Level is int l ? $"Level {l}" : "Level unknown")}  ·  best weapon {info.BestUpgradeShare * 100:0}% upgraded";
+        _who.Text = $"{_roster?.Home?.Character.Name ?? "Your character"}  ·  difficulty {Preset(_settings.Difficulty)}";
+
+        // Until the player picks tiers, show their own tier and one either side.
+        if (!_tiersChosen)
+        {
+            _tiers.Clear();
+            for (int t = Math.Max(TierStyle.Min, info.Tier - 1); t <= Math.Min(TierStyle.Max, info.Tier + 1); t++) _tiers.Add(t);
+            foreach (var (t, chip) in _chips) chip.SetPressedNoSignal(_tiers.Contains(t));
+        }
+
+        var rows = _browser.Rows(Character, info.Tier, _settings.Difficulty, _tiers.Count > 0 ? _tiers : null, _game, _litOnly);
+        if (rows.Count == 0)
+        {
+            _list.AddChild(Ui.Label(_litOnly ? "No lit bonfires at these tiers." : "No areas at these tiers.", "DimLabel"));
+            return;
+        }
+        foreach (var byTier in rows.GroupBy(r => r.EffectiveTier))
+        {
+            var heading = Ui.HBox(12);
+            var name = Ui.Label($"TIER {TierStyle.Numeral(byTier.Key)}", "HeaderMedium");
+            name.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(byTier.Key)));
+            name.AddThemeFontOverride("font", LauncherTheme.Display);
+            heading.AddChild(name);
+            heading.AddChild(Ui.Label(Bands[byTier.Key - 1], "DimLabel"));
+            _list.AddChild(heading);
+            var grid = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            grid.AddThemeConstantOverride("h_separation", 12);
+            grid.AddThemeConstantOverride("v_separation", 12);
+            foreach (var row in byTier) grid.AddChild(Card(row));
+            _list.AddChild(grid);
+        }
+        Ui.EnterPage(_list, reduceMotion: true);
+    }
+
+    static readonly string[] Bands = ["levels 1-15", "levels 16-25", "levels 26-35", "levels 36-45", "levels 46-55", "levels 56-65", "levels 66-80", "levels 81-100", "levels 101-125", "levels 126 and up"];
+
+    static string Preset(DifficultyPreset p) => p switch
+    {
+        DifficultyPreset.Off => "off (vanilla enemies)",
+        DifficultyPreset.Tiered => "tiered",
+        DifficultyPreset.Scaled => "scaled",
+        _ => "hard",
+    };
+
+    static Control Card(AreaRow row)
+    {
+        var colour = new Color(TierStyle.Colour(row.EffectiveTier));
+        var edgeColour = row.EffectiveTier == 1 ? new Color(colour, 0.6f) : colour; // tier I's near-white would outshine the gold
+        var card = new PanelContainer { ThemeTypeVariation = row.LitCount > 0 ? "Card" : "CardDim", CustomMinimumSize = new Vector2(420, 96), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var edge = Ui.HBox(10);
+        card.AddChild(edge);
+        edge.AddChild(new ColorRect { Color = edgeColour, CustomMinimumSize = new Vector2(2, 0), SizeFlagsVertical = SizeFlags.ExpandFill });
+        var col = Ui.VBox(3);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        edge.AddChild(col);
+        var top = Ui.HBox(8);
+        var realm = Ui.Label(WorldStyle.For(row.Game).Realm.ToUpperInvariant(), "Caption");
+        realm.AddThemeFontSizeOverride("font_size", 10);
+        realm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(realm);
+        string chipText = row.EffectiveTier == row.AreaTier ? TierStyle.Numeral(row.AreaTier) : $"{TierStyle.Numeral(row.AreaTier)} → {TierStyle.Numeral(row.EffectiveTier)}";
+        var chip = Ui.Label(chipText, "Caption", HorizontalAlignment.Right);
+        chip.AddThemeColorOverride("font_color", colour);
+        chip.AddThemeFontOverride("font", LauncherTheme.Display);
+        chip.TooltipText = row.EffectiveTier == row.AreaTier ? $"Tier {row.AreaTier} area" : $"Tier {row.AreaTier} area, raised to tier {row.EffectiveTier} by the difficulty setting";
+        chip.MouseFilter = MouseFilterEnum.Pass;
+        top.AddChild(chip);
+        col.AddChild(top);
+
+        var name = Ui.Label(row.Area, "BodyLabel");
+        name.AddThemeColorOverride("font_color", row.LitCount > 0 ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.6f));
+        name.ClipText = true;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        col.AddChild(name);
+
+        if (!row.BonfiresKnown)
+        {
+            col.AddChild(Ui.Label("Bonfires not read from this save yet", "DimLabel"));
+            return card;
+        }
+        col.AddChild(Ui.Label($"{row.LitCount} of {row.Bonfires.Count} bonfires lit", "Caption"));
+        foreach (var b in row.Bonfires.Where(b => b.Lit))
+        {
+            var line = Ui.HBox(8);
+            line.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, colour), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+            var bn = Ui.Label(b.Bonfire.Name, "ItalicLabel");
+            bn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            line.AddChild(bn);
+            line.AddChild(new Button { Text = "Travel", Disabled = true, TooltipText = "Arrives with bonfire boot", ThemeTypeVariation = "NavButton", Modulate = new Color(1, 1, 1, 0.4f) });
+            col.AddChild(line);
+        }
+        return card;
     }
 }

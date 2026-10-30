@@ -39,6 +39,18 @@ The launcher writes this file next to the DLL (`AutoBootSettings.ToIni`). You ca
 
 Press Esc or any pad button to take over at any time.
 
-## Smoke test
+The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the
+link protocol and the evidence ledger are in [`docs/research/overlay.md`](../../docs/research/overlay.md).
+
+## Smoke tests
 
 `test/fakegame.cpp` is a fake `DarkSoulsIII.exe`: it plants the DS3 patterns, polls XInput like a game, and walks title → menu → loading → world. Build it next to the DLL and run it under Wine or Windows. Exit code 0 means the DLL drove it into the world and patched the logo site.
+
+The overlay has two more:
+
+- `test/overlay_model_test.cpp` tests the overlay's state on any OS:
+  `g++ -std=c++17 -Isrc test/overlay_model_test.cpp src/overlay_model.cpp -o /tmp/omt && /tmp/omt`
+- `test/overlay-smoke.sh <dscboot.dll> <out dir>` builds `test/fakeds3_overlay.cpp` (a fake DS3 with a D3D11 window
+  and the 1.15.2 statics, which also plays the launcher's end of the pipe) and runs it under Wine on a virtual
+  display (Xvfb, xdotool, ImageMagick). It sits down, opens the panel with F1, clicks through travel and saves
+  screenshots. Exit code 0 means hello, rest, quit to title and at_title all happened.

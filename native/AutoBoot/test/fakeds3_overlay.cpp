@@ -1,0 +1,235 @@
+// Smoke test host for the overlay in dscboot.dll, built as DarkSoulsIII.exe and run under Wine
+// (with a virtual X display) or Windows. It plays both sides of the overlay:
+//   - a fake DS3: a D3D11 window that presents every frame, the DS3 statics at the 1.15.2
+//     addresses the overlay's build table expects, a player that sits at a bonfire after 3 s,
+//     and a fake Travel menu function and quit-to-title flag;
+//   - a fake launcher: the \\.\pipe\DSCollection.Overlay server, which sends the character and
+//     destinations, then asks for a quit to title.
+// Exit code 0 = hello, rest, quit and at_title all happened. Screenshots are taken from outside
+// (test/overlay-smoke.sh) while the toast and the panel are up.
+#include <windows.h>
+#include <d3d11.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+// DS3 1.15.2 addresses (exe-relative) the overlay checks and uses: gamecalls.cpp.
+static const uintptr_t kWorldChrMan = 0x477fdb8, kMenuMan = 0x4763258, kTravelMenu = 0xbecff0;
+
+// One big zeroed block in the image, so those addresses land inside our own module.
+static uint8_t g_image[0x4800000];
+
+static uint8_t g_code[64] = {
+    // WorldChrMan: 48 8b 0d rel32 | 45 33 c0 48 8d 55 e7 e8 rel32 0f 2f 73 70 72 0d f3 x8 0f 11 43 70
+    0x48, 0x8b, 0x0d, 0, 0, 0, 0, 0x45, 0x33, 0xc0, 0x48, 0x8d, 0x55, 0xe7, 0xe8, 1, 2, 3, 4,
+    0x0f, 0x2f, 0x73, 0x70, 0x72, 0x0d, 0xf3, 9, 9, 9, 9, 9, 9, 9, 9, 0x0f, 0x11, 0x43, 0x70,
+    0xcc, 0xcc,
+    // Loading (offset 40): c6 05 rel32 imm8 | e8 rel32 84 c0 0f 94 c0 e9
+    0xc6, 0x05, 0, 0, 0, 0, 0x01, 0xe8, 1, 2, 3, 4, 0x84, 0xc0, 0x0f, 0x94, 0xc0, 0xe9,
+};
+static int32_t g_loadingFlag[2] = {0, 0};
+static volatile uint8_t g_travelOpened = 0;
+
+static uint8_t* Exe(uintptr_t rva) { return reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)) + rva; }
+
+static void SetRel(int at, int relAt, int instrLen, const void* target) {
+    int32_t rel = (int32_t)((intptr_t)target - (intptr_t)(g_code + at + instrLen));
+    memcpy(g_code + at + relAt, &rel, 4);
+}
+
+static void* Alloc(size_t n) { return VirtualAlloc(nullptr, n, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); }
+
+// The fake engine objects.
+static uint8_t* g_playerIns;
+static uint8_t* g_worldChrManObj;
+static int32_t* g_anim;
+static uint8_t* g_menuManObj;
+
+static bool PlantStatics() {
+    uintptr_t lo = (uintptr_t)g_image, hi = lo + sizeof(g_image);
+    uintptr_t base = (uintptr_t)GetModuleHandleW(nullptr);
+    for (uintptr_t rva : {kWorldChrMan, kMenuMan, kTravelMenu + 16}) {
+        if (base + rva < lo || base + rva >= hi) {
+            printf("FAKEDS3 rva 0x%llx not inside the image block\n", (unsigned long long)rva);
+            return false;
+        }
+    }
+    g_worldChrManObj = (uint8_t*)Alloc(0x1000);
+    g_playerIns = (uint8_t*)Alloc(0x4000);
+    uint8_t* animModule = (uint8_t*)Alloc(0x1000);
+    uint8_t* animState = (uint8_t*)Alloc(0x1000);
+    g_menuManObj = (uint8_t*)Alloc(0x1000);
+    // [[[[WorldChrMan] + 0x80] + 0x1F90] + 0x80] + 0xC8 = animation id
+    *(uint8_t**)(g_playerIns + 0x1f90) = animModule;
+    *(uint8_t**)(animModule + 0x80) = animState;
+    g_anim = (int32_t*)(animState + 0xC8);
+    *(uint8_t**)Exe(kWorldChrMan) = g_worldChrManObj;
+    *(uint8_t**)Exe(kMenuMan) = g_menuManObj;
+
+    SetRel(0, 3, 7, Exe(kWorldChrMan));
+    SetRel(40, 2, 7, (uint8_t*)g_loadingFlag + 1);
+
+    // Travel menu opener: mov byte [rip + rel32], 1 ; ret
+    uint8_t* fn = Exe(kTravelMenu);
+    DWORD old;
+    VirtualProtect(fn, 16, PAGE_EXECUTE_READWRITE, &old);
+    int32_t rel = (int32_t)((intptr_t)&g_travelOpened - (intptr_t)(fn + 7));
+    uint8_t stub[8] = {0xC6, 0x05, 0, 0, 0, 0, 0x01, 0xC3};
+    memcpy(stub + 2, &rel, 4);
+    memcpy(fn, stub, sizeof(stub));
+    FlushInstructionCache(GetCurrentProcess(), fn, 16);
+    return true;
+}
+
+static void SetPlayer(bool loaded) { *(uint8_t**)(g_worldChrManObj + 0x80) = loaded ? g_playerIns : nullptr; }
+
+// ---- fake launcher -------------------------------------------------------------------------
+
+static volatile bool g_hello = false, g_rest = false, g_atTitle = false, g_quitSent = false;
+static volatile bool g_overlayOpened = false, g_travel = false;
+static volatile ULONGLONG g_start = 0;
+
+static void Send(HANDLE pipe, const std::string& line) {
+    DWORD w = 0;
+    std::string l = line + "\n";
+    WriteFile(pipe, l.data(), (DWORD)l.size(), &w, nullptr);
+}
+
+static DWORD WINAPI Launcher(LPVOID) {
+    HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\DSCollection.Overlay", PIPE_ACCESS_DUPLEX,
+                                   PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
+    if (pipe == INVALID_HANDLE_VALUE) { printf("FAKEDS3 pipe create failed\n"); return 1; }
+    if (!ConnectNamedPipe(pipe, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) { printf("FAKEDS3 connect failed\n"); return 1; }
+    printf("FAKEDS3 launcher: overlay connected\n");
+    std::string pending;
+    while (true) {
+        DWORD avail = 0;
+        if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &avail, nullptr)) break;
+        if (avail) {
+            char buf[1024];
+            DWORD r = 0;
+            if (!ReadFile(pipe, buf, sizeof(buf) < avail ? sizeof(buf) : avail, &r, nullptr)) break;
+            pending.append(buf, r);
+            size_t nl;
+            while ((nl = pending.find('\n')) != std::string::npos) {
+                std::string line = pending.substr(0, nl);
+                pending.erase(0, nl + 1);
+                std::string shown = line;
+                for (auto& c : shown) if (c == '\t') c = '|';
+                printf("FAKEDS3 launcher <- %s\n", shown.c_str());
+                if (line.rfind("hello\t", 0) == 0) {
+                    g_hello = true;
+                    Send(pipe, "character\tAshen One\t42\t3\tVigor 27  Endurance 20  Strength 18\tLothric Knight Sword +5");
+                    Send(pipe, "dest_begin");
+                    Send(pipe, "dest\tds3\t14000000\tFirelink Shrine\tFirelink Shrine\t1");
+                    Send(pipe, "dest\tds3\t14000001\tCemetery of Ash\tCemetery of Ash\t1");
+                    Send(pipe, "dest\tds3\t13000009\tHigh Wall of Lothric\tHigh Wall of Lothric\t2");
+                    Send(pipe, "dest\tds2\t10670000\tThe Far Fire\tMajula\t1");
+                    Send(pipe, "dest\tds2\t10100000\tCrestfallen's Retreat\tForest of Fallen Giants\t2");
+                    Send(pipe, "dest\tdsr\t1012960\tFirelink Shrine\tFirelink Shrine\t1");
+                    Send(pipe, "dest\tdsr\t1012961\tAnor Londo\tAnor Londo\t6");
+                    Send(pipe, "dest_end");
+                } else if (line.rfind("rest\t1", 0) == 0) {
+                    g_rest = true;
+                } else if (line == "overlay\topen") {
+                    g_overlayOpened = true;
+                } else if (line == "at_title") {
+                    g_atTitle = true;
+                } else if (line.rfind("travel\t", 0) == 0 && !g_quitSent) {
+                    g_travel = true;
+                    Send(pipe, "quitout");  // what the launcher does first for a cross-game trip
+                    g_quitSent = true;
+                }
+            }
+        }
+        if (!g_quitSent && GetTickCount64() - g_start > 32000) {
+            Send(pipe, "quitout");
+            g_quitSent = true;
+        }
+        Sleep(20);
+    }
+    return 0;
+}
+
+// ---- fake game -----------------------------------------------------------------------------
+
+int main() {
+    g_start = GetTickCount64();
+    if (!PlantStatics()) return 2;
+    HANDLE lt = CreateThread(nullptr, 0, Launcher, nullptr, 0, nullptr);
+    if (lt) CloseHandle(lt);
+
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"FDPclass";
+    RegisterClassExW(&wc);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"DARK SOULS III", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 1280,
+                                720, nullptr, nullptr, wc.hInstance, nullptr);
+    RECT rc;
+    GetClientRect(hwnd, &rc);
+    DXGI_SWAP_CHAIN_DESC sd{};
+    sd.BufferCount = 2;
+    sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    sd.BufferDesc.Width = rc.right;
+    sd.BufferDesc.Height = rc.bottom;
+    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    sd.OutputWindow = hwnd;
+    sd.SampleDesc.Count = 1;
+    sd.Windowed = TRUE;
+    sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+    IDXGISwapChain* chain = nullptr;
+    ID3D11Device* dev = nullptr;
+    ID3D11DeviceContext* ctx = nullptr;
+    if (FAILED(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
+                                             D3D11_SDK_VERSION, &sd, &chain, &dev, nullptr, &ctx))) {
+        printf("FAKEDS3 no D3D11\n");
+        return 2;
+    }
+    ID3D11Texture2D* back = nullptr;
+    chain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back);
+    ID3D11RenderTargetView* rtv = nullptr;
+    dev->CreateRenderTargetView(back, nullptr, &rtv);
+    back->Release();
+
+    // The game is already in the world (auto boot is off in this test's ini).
+    SetPlayer(true);
+    *g_anim = 0;
+    if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEDS3 LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
+    printf("FAKEDS3 in world\n");
+
+    bool quitSeen = false;
+    ULONGLONG quitAt = 0;
+    while (GetTickCount64() - g_start < 45000) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        ULONGLONG t = GetTickCount64() - g_start;
+        // Sit down at 3 s: sit animation, then the seated loop.
+        if (t > 3000 && *g_anim == 0) *g_anim = 68000;
+        if (t > 3500 && *g_anim == 68000) *g_anim = 68010;
+        if (!quitSeen && g_menuManObj[0x250] == 1) {
+            quitSeen = true;
+            quitAt = GetTickCount64();
+            printf("FAKEDS3 quit to title requested at t=%llu\n", t);
+        }
+        if (quitSeen && quitAt && GetTickCount64() - quitAt > 1500) {
+            SetPlayer(false);  // the title screen
+            quitAt = 0;
+        }
+        // Background shifts colour slowly, like a scene.
+        float shade = 0.08f + 0.04f * (float)((t / 40) % 100) / 100.0f;
+        float color[4] = {shade * 1.6f, shade * 1.1f, shade * 0.8f, 1.0f};
+        ctx->OMSetRenderTargets(1, &rtv, nullptr);
+        ctx->ClearRenderTargetView(rtv, color);
+        chain->Present(1, 0);
+        if (g_atTitle && quitSeen && !quitAt) break;
+        Sleep(10);
+    }
+    printf("FAKEDS3 end hello=%d rest=%d overlay_opened=%d travel_menu=%d travel_request=%d quit=%d at_title=%d\n",
+           g_hello, g_rest, g_overlayOpened, g_travelOpened, g_travel, quitSeen, g_atTitle);
+    return g_hello && g_rest && quitSeen && g_atTitle ? 0 : 1;
+}

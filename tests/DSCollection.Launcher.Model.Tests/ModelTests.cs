@@ -82,8 +82,77 @@ public class Ds3AssemblyTests
         if (Files() is not var (data, reg)) return;
         var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, null, null);
         Assert.DoesNotContain(c.Parts, p => p.Role is "Head" or "Chest" or "Hands" or "Legs");
-        Assert.True(c.Parts.Single(p => p.Role == "Face").VisibleMeshes.Count > 20);
+        var face = c.Parts.Single(p => p.Role == "Face");
+        Assert.True(face.VisibleMeshes.Count > 12);
+        // The body-hair layer drawn over the skin is left out, and the skin has its texture from common_body.tpf.
+        Assert.DoesNotContain(face.VisibleMeshes, i => face.Model.Materials[face.Model.Meshes[i].Material].Mtd.Contains("ChrCustom_Hair"));
+        Assert.Contains(face.VisibleMeshes, i => face.Model.Materials[face.Model.Meshes[i].Material].Albedo == "fc_m_0000_a");
         // With no helmet the face, eyes and eyebrows show.
         Assert.All(c.Parts.Where(p => p.Role.StartsWith("FG_A_")), p => Assert.NotEmpty(p.VisibleMeshes));
+    }
+
+    [Fact]
+    public void Weapons_are_held_blade_down_and_forward()
+    {
+        if (Files() is not var (data, reg)) return;
+        // Long Sword in the right hand: its blade is the weapon's -Y, and the character faces -Z.
+        var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, 2010000, null, Pose.Rest);
+        if (c.Parts.SingleOrDefault(p => p.Role == "RightWeapon") is not { } sword) return;
+        var blade = -new System.Numerics.Vector3(sword.Transform.M21, sword.Transform.M22, sword.Transform.M23);
+        Assert.True(blade.Y < -0.3f, $"blade {blade}");
+        Assert.True(blade.Z < -0.3f, $"blade {blade}");
+        Assert.InRange(sword.Transform.Translation.X, 0.15f, 0.45f);
+    }
+
+    [Fact]
+    public void Bonfire_sit_puts_the_hips_near_the_floor_and_the_weapons_down()
+    {
+        var sit = Pose.BonfireSit;
+        Assert.True(sit.HidesWeapons);
+        var hips = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, 0.97f, 0), sit.Placed["Pelvis"]);
+        Assert.InRange(hips.Y, 0.03f, 0.2f);
+    }
+
+    [Fact]
+    public void Idle_pose_comes_from_DS3s_own_clip()
+    {
+        var idle = Pose.Ds3Idle;
+        Assert.True(idle.Placed.Count > 100, $"{idle.Placed.Count} bones");
+        // The clip's whole-body turn is taken out: the root stays put.
+        Assert.Equal(System.Numerics.Matrix4x4.Identity, idle.Placed["Master"]);
+        // Arms come down from the bind pose's A: the right hand (Godot +X) drops and moves in.
+        var hand = new System.Numerics.Vector3(0.534f, 1.029f, 0.016f);
+        var posed = System.Numerics.Vector3.Transform(hand, idle.Placed["R_Hand"]);
+        Assert.InRange(posed.Y, 0.8f, 0.95f);
+        Assert.InRange(posed.X, 0.25f, 0.45f);
+    }
+
+    [Fact]
+    public void Appearance_names_the_head_parts_and_skips_empty_ones()
+    {
+        var look = Appearance.Default with { Hair = 6, Beard = 3, Brow = 0 };
+        Assert.Equal(["FG_A_0100", "FG_A_1500", "FG_A_1600", "FG_A_3003", "HR_A_0006"], look.HeadParts());
+        Assert.Equal(look.HairColor, look.ColorOf("hr_a_0006"));
+        Assert.Null(look.ColorOf("FC_M_0000"));
+    }
+
+    [Fact]
+    public void Ds2_gear_map_prefers_DS2s_own_model_for_shared_weapons()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "dsc-gearmap-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "ds3-to-ds2-armor.tsv"),
+                "ds3Id\tname\tslot\tds3Model\tgender\tresult\tds2Item\tds2Name\tds2ArmorParam\tds2Model\n19502000\tKnight Gauntlets\t2\t1950\t4\tshared\t21050102\tKnight Gauntlets\t11050102\t1050\n");
+            File.WriteAllText(Path.Combine(dir, "ds3-to-ds2-weapons.tsv"),
+                "ds3Id\tname\tkind\thow\tds2Model\ttemplateModel\n2010000\tLong Sword\tmelee\tsame weapon in DS2\t7811\t1220\n21040000\tKnight Shield\tshield\tclass: medium shield\t9024\t1127\n");
+            var map = new Ds2GearMap(dir);
+            Assert.Equal(1050, map.Armor(19502000));
+            Assert.Equal([1220, 7811], map.Weapon(2010105)!.Value.Models);
+            Assert.True(map.Weapon(21040000)!.Value.Shield);
+            Assert.Equal(9024, map.Weapon(21040000)!.Value.Models[0]);
+        }
+        finally { Directory.Delete(dir, true); }
     }
 }

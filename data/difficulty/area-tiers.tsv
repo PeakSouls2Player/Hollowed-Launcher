@@ -1,0 +1,88 @@
+# DSCollection area tiers v2, 2026-10-30. DSR/DS3 tiers MEASURED from each game's own per-area scaling SpEffect (maxHpRate), tier = 1+round(7*ln(rate)/ln(game max)); hubs kept at 1, DSR DLC floored at 8. DS2 has no area SpEffect: draft kept, measured HP/souls shown. Source: tools/AreaSurvey over DSR GameParam + MSBs, DS3 Data0 + MSBs (BonfireCollection), DS2 regulation + generator params.
+game	tier	draft_tier	area	launcher_level_range	measure	value	source	ds2_bonfire_ids	note
+DSR	1	1	Undead Asylum	1-15	area SpEffect maxHpRate	1	m18_01 none		first visit has no area SpEffect (return visit enemies use 7007)
+DSR	1	1	Firelink Shrine	1-15	area SpEffect maxHpRate	1.6	m10_02 7006		hub: kept at 1; its few enemies use 7006 (rate 1.6)
+DSR	2	2	Undead Burg	16-25	area SpEffect maxHpRate	1.2	m10_01 7003		
+DSR	2	2	Undead Parish	16-25	area SpEffect maxHpRate	1.2	m10_01 7003		
+DSR	3	3	Lower Undead Burg	26-35	area SpEffect maxHpRate	1.4	m10_01 7004		5 enemies only
+DSR	3	3	Depths	26-35	area SpEffect maxHpRate	1.4	m10_00 7004		
+DSR	4	3	Darkroot Garden	36-45	area SpEffect maxHpRate	1.5	m12_00 7005		
+DSR	7	3	Darkroot Basin	66-80	area SpEffect maxHpRate	2.2	m12_00 7011		38 enemies at 7011 (rate 2.2); which sub-area uses which rate is inferred
+DSR	5	4	Blighttown	46-55	area SpEffect maxHpRate	1.8	m14_00 7008		
+DSR	5	4	Quelaag's Domain	46-55	area SpEffect maxHpRate	1.8	m14_00 7008		same map as Blighttown, inferred
+DSR	7	4	The Great Hollow	66-80	area SpEffect maxHpRate	2.3	m13_02 7012		
+DSR	7	4	Ash Lake	66-80	area SpEffect maxHpRate	2.3	m13_02 7012		
+DSR	6	5	Sen's Fortress	56-65	area SpEffect maxHpRate	2	m15_00 7009		
+DSR	5	5	New Londo Ruins	46-55	area SpEffect maxHpRate	1.7	m16_00 7007		pre-drain ghosts
+DSR	5	5	The Catacombs	46-55	area SpEffect maxHpRate	1.7	m13_00 7007		
+DSR	6	6	Anor Londo	56-65	area SpEffect maxHpRate	2.1	m15_01 7010		
+DSR	7	6	Painted World of Ariamis	66-80	area SpEffect maxHpRate	2.5	m11_00 7014		
+DSR	7	6	Tomb of the Giants	66-80	area SpEffect maxHpRate	2.3	m13_01 7012		
+DSR	7	7	Duke's Archives	66-80	area SpEffect maxHpRate	2.5	m17_00 7014		
+DSR	7	7	Crystal Cave	66-80	area SpEffect maxHpRate	2.5	m17_00 7014		
+DSR	7	7	Demon Ruins	66-80	area SpEffect maxHpRate	2.4	m14_01 7013		map mixes 7008/7011/7013/7014
+DSR	7	7	Lost Izalith	66-80	area SpEffect maxHpRate	2.5	m14_01 7014		
+DSR	7	7	The Abyss	66-80	area SpEffect maxHpRate	2.2	m16_00 7011		post-drain New Londo
+DSR	8	8	Kiln of the First Flame	81-100	area SpEffect maxHpRate	2.7	m18_00 7015		
+DSR	8	9	Sanctuary Garden	81-100	area SpEffect maxHpRate	2.5	m12_01 7014		DLC: data says 7 (same rate as Izalith); floored at 8 because it is reached late
+DSR	8	9	Royal Wood	81-100	area SpEffect maxHpRate	2.5	m12_01 7014		DLC: data says 7 (same rate as Izalith); floored at 8 because it is reached late
+DSR	8	9	Oolacile Township	81-100	area SpEffect maxHpRate	2.5	m12_01 7014		DLC: data says 7 (same rate as Izalith); floored at 8 because it is reached late
+DSR	8	9	Chasm of the Abyss	81-100	area SpEffect maxHpRate	2.5	m12_01 7014		DLC: data says 7 (same rate as Izalith); floored at 8 because it is reached late
+DS3	1	1	Cemetery of Ash	1-15	area SpEffect maxHpRate	1	m40_00 none		
+DS3	1	1	Firelink Shrine	1-15	area SpEffect maxHpRate	1	m40_00 none		hub
+DS3	2	2	High Wall of Lothric	16-25	area SpEffect maxHpRate	1.116	m30_00 7010		
+DS3	2	3	Undead Settlement	16-25	area SpEffect maxHpRate	1.266	m31_00 7020		
+DS3	3	3	Road of Sacrifices	26-35	area SpEffect maxHpRate	1.55	m33_00 7030		
+DS3	3	4	Cathedral of the Deep	26-35	area SpEffect maxHpRate	1.6	m35_00 7040		
+DS3	4	4	Farron Keep	36-45	area SpEffect maxHpRate	1.866	m33_00 7045		
+DS3	5	5	Catacombs of Carthus	46-55	area SpEffect maxHpRate	2.133	m38_00 7060		
+DS3	6	5	Smouldering Lake	56-65	area SpEffect maxHpRate	2.716	m38_00 7070		
+DS3	5	6	Irithyll of the Boreal Valley	46-55	area SpEffect maxHpRate	2.616	m37_00 7080		
+DS3	6	6	Irithyll Dungeon	56-65	area SpEffect maxHpRate	2.683	m39_00 7090		
+DS3	7	6	Profaned Capital	66-80	area SpEffect maxHpRate	3.433	m39_00 7095		7 enemies only
+DS3	6	7	Anor Londo	56-65	area SpEffect maxHpRate	3.1	m37_00 7092		
+DS3	7	7	Untended Graves	66-80	area SpEffect maxHpRate	3.416	m40_00 7130		
+DS3	7	7	Lothric Castle	66-80	area SpEffect maxHpRate	3.683	m30_01 7093		
+DS3	8	7	Consumed King's Garden	81-100	area SpEffect maxHpRate	4.516	m30_01 7140		4 enemies; inferred sub-area
+DS3	8	8	Grand Archives	81-100	area SpEffect maxHpRate	4.4	m34_01 7135		
+DS3	8	8	Archdragon Peak	81-100	area SpEffect maxHpRate	4.466	m32_00 7120		
+DS3	8	8	Kiln of the First Flame	81-100	area SpEffect maxHpRate	4.516	m41_00 7140		
+DS3	9	9	Painted World of Ariandel	101-125	not measured				DLC maps are not in BonfireCollection\data\ds3\map; draft kept
+DS3	10	10	The Dreg Heap	126-	not measured				DLC maps are not in BonfireCollection\data\ds3\map; draft kept
+DS3	10	10	The Ringed City	126-	not measured				DLC maps are not in BonfireCollection\data\ds3\map; draft kept
+DS2	1	1	Things Betwixt	1-15	sqrt(median HP x median souls)	100		2650	
+DS2	1	1	Majula	1-15	sqrt(median HP x median souls)	908		4650	hub
+DS2	2	2	Forest of Fallen Giants	16-25	sqrt(median HP x median souls)	179		10655,10660,10670,10675	
+DS2	2	2	Heide's Tower of Flame	16-25	sqrt(median HP x median souls)	592		31650,31655,31660	data alone would say tier 5; DS2 HP and souls are a weak signal, draft kept
+DS2	3	3	No-man's Wharf	26-35	sqrt(median HP x median souls)	249		18650	
+DS2	3	3	The Lost Bastille	26-35	sqrt(median HP x median souls)	247		16650,16655,16660,16670,16675	
+DS2	3	3	Belfry Luna	26-35	sqrt(median HP x median souls)	519		16665	data alone would say tier 5; DS2 HP and souls are a weak signal, draft kept
+DS2	3	3	Huntsman's Copse	26-35	sqrt(median HP x median souls)	153		23650,23655,23660,23665	
+DS2	4	4	Harvest Valley	36-45	sqrt(median HP x median souls)	223		17650,17665	
+DS2	4	4	Earthen Peak	36-45	sqrt(median HP x median souls)	277		17655,17670,17675	
+DS2	4	4	Sinners' Rise	36-45	sqrt(median HP x median souls)	302		16685	
+DS2	4	4	Grave of Saints	36-45	sqrt(median HP x median souls)	130		34650,34655	data alone would say tier 2; DS2 HP and souls are a weak signal, draft kept
+DS2	4	4	The Gutter	36-45	sqrt(median HP x median souls)	184		25655,25665	data alone would say tier 2; DS2 HP and souls are a weak signal, draft kept
+DS2	5	5	Iron Keep	46-55	sqrt(median HP x median souls)	814		19650,19655,19660	
+DS2	5	5	Belfry Sol	46-55	sqrt(median HP x median souls)	953		19665	
+DS2	5	5	Black Gulch	46-55	sqrt(median HP x median souls)	434		25650,25660	
+DS2	5	5	Shaded Woods	46-55	sqrt(median HP x median souls)	510		29650,32655,32660	
+DS2	5	5	Doors of Pharros	46-55	sqrt(median HP x median souls)	435		33655,33660	
+DS2	5	5	Brightstone Cove Tseldora	46-55	sqrt(median HP x median souls)	179		14650,14655,14660	data alone would say tier 2; DS2 HP and souls are a weak signal, draft kept
+DS2	6	6	Drangleic Castle	56-65	sqrt(median HP x median souls)	849		21650,21655,21660,21665	
+DS2	6	6	Shrine of Amana	56-65	sqrt(median HP x median souls)	387		11650,11655,11660,11670	data alone would say tier 4; DS2 HP and souls are a weak signal, draft kept
+DS2	6	6	Undead Crypt	56-65	sqrt(median HP x median souls)	324		24650,24655	data alone would say tier 4; DS2 HP and souls are a weak signal, draft kept
+DS2	7	7	Aldia's Keep	66-80	sqrt(median HP x median souls)	1285		15650,15655	
+DS2	7	7	Dragon Aerie	66-80	sqrt(median HP x median souls)	213		27650	data alone would say tier 3; DS2 HP and souls are a weak signal, draft kept
+DS2	7	7	Dragon Shrine	66-80	sqrt(median HP x median souls)	1858		27655	
+DS2	7	7	Shulva, Sanctum City	66-80	sqrt(median HP x median souls)	672		35650,35655,35685	
+DS2	8	8	Dragon's Sanctum	81-100	sqrt(median HP x median souls)	1138		35670,35675,35680	
+DS2	8	8	Dragon's Rest	81-100				35665	not enough measured spawns
+DS2	8	8	Throne of Want	81-100					not enough measured spawns
+DS2	8	8	Brume Tower	81-100	sqrt(median HP x median souls)	800		36650,36655,36670,36675	data alone would say tier 6; DS2 HP and souls are a weak signal, draft kept
+DS2	8	8	Brume Tower Upper Floor	81-100	sqrt(median HP x median souls)	996		36660	
+DS2	9	9	Frozen Eleum Loyce	101-125	sqrt(median HP x median souls)	612		37650,37660,37665,37675,37685	data alone would say tier 5; DS2 HP and souls are a weak signal, draft kept
+DS2	9	9	Grand Cathedral	101-125	sqrt(median HP x median souls)	2266		37670	
+DS2	10	10	Iron Passage	126-	sqrt(median HP x median souls)	574		36665	data alone would say tier 5; DS2 HP and souls are a weak signal, draft kept
+DS2	10	10	Cave of the Dead	126-					not enough measured spawns
+DS2	10	10	Frigid Outskirts	126-					not enough measured spawns

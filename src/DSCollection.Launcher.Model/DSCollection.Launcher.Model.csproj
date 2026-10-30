@@ -21,4 +21,9 @@
     <None Include="..\..\data\ref\paramdefs\DS3\*.xml" LinkBase="data\ref\paramdefs\DS3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Poses sampled from the games' own animations (see Pose.FromTable). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\data\ref\poses\*.tsv" LogicalName="poses.%(Filename).tsv" />
+  </ItemGroup>
+
 </Project>

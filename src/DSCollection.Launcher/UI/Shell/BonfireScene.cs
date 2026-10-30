@@ -1,0 +1,418 @@
+using Godot;
+
+namespace DSCollection.Launcher.UI.Shell;
+
+/// <summary>
+/// Home's resting place: a bonfire (an ash mound with bones, the coiled sword, a living fire, embers rising) for the
+/// character to sit at. It sits inside CharacterView's turntable, so dragging turns the fire and the character
+/// together. The fire is the scene's main light and flickers; the coiled sword glows where it meets the embers.
+/// Everything is drawn here, nothing comes from the games.
+/// </summary>
+public partial class BonfireScene : Node3D
+{
+    /// <summary>The fire's place on the floor, in front of and to the left of the seated character as the camera sees it.</summary>
+    public static readonly Vector3 FirePosition = new(-0.46f, 0, 0.26f);
+
+    /// <summary>Where the seated character's root goes: 1.1 m from the fire, so the sitting feet (0.55 m ahead of the root) stay clear of the ash.</summary>
+    public static readonly Vector3 SeatPosition = new(0.54f, 0, -0.2f);
+
+    /// <summary>The character's turn about Y so that it faces the fire (characters face -Z in their own space).</summary>
+    public static float SeatYaw
+    {
+        get
+        {
+            var d = (FirePosition - SeatPosition).Normalized();
+            return Mathf.Atan2(-d.X, -d.Z);
+        }
+    }
+
+    /// <summary>Camera framing for this scene: eye height, distance and the height it looks at.</summary>
+    public const float CameraHeight = 1.0f, CameraDistance = 4.0f, LookHeight = 0.42f;
+
+    /// <summary>Where across the view the scene is centred: Home's gap between the world menu and the character card.</summary>
+    public const float FrameCentreX = 0.555f;
+
+    static readonly Color FireColor = new("ff9a4a");
+    const float LightEnergy = 1.5f, LightHeight = 0.55f;
+
+    OmniLight3D _light = null!, _bounce = null!;
+    readonly FastNoiseLite _noise = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 1f };
+    float _time;
+
+    public override void _Ready()
+    {
+        var fire = new Node3D { Position = FirePosition };
+        AddChild(fire);
+
+        AddChild(Ground());
+        fire.AddChild(LightPool());
+        fire.AddChild(AshMound());
+        foreach (var bone in Bones()) fire.AddChild(bone);
+        fire.AddChild(CoiledSword());
+        foreach (var flame in Flames()) fire.AddChild(flame);
+        fire.AddChild(Embers());
+
+        _light = new OmniLight3D
+        {
+            LightColor = FireColor, LightEnergy = LightEnergy, OmniRange = 5f, OmniAttenuation = 1.1f,
+            ShadowEnabled = true, ShadowBlur = 2f, Position = new Vector3(0, LightHeight, 0),
+        };
+        fire.AddChild(_light);
+        // A low second light so the fire also lights the floor and the underside of the character.
+        _bounce = new OmniLight3D
+        {
+            LightColor = new Color("ff7a30"), LightEnergy = 0.6f, OmniRange = 2.2f, Position = new Vector3(0, 0.08f, 0),
+        };
+        fire.AddChild(_bounce);
+    }
+
+    public override void _Process(double delta)
+    {
+        _time += (float)delta;
+        // Two speeds of noise: the fire's slow breathing and its quick licks.
+        float slow = _noise.GetNoise1D(_time * 1.3f), quick = _noise.GetNoise1D(100 + _time * 9f);
+        float flicker = 0.84f + 0.12f * slow + 0.07f * quick;
+        _light.LightEnergy = LightEnergy * flicker;
+        _bounce.LightEnergy = 0.6f * flicker;
+        _light.Position = new Vector3(0.025f * _noise.GetNoise1D(200 + _time * 3f), LightHeight + 0.03f * quick, 0.025f * _noise.GetNoise1D(300 + _time * 3f));
+    }
+
+    // ---- pieces --------------------------------------------------------------------------------------------------
+
+    static MeshInstance3D Ground() => new()
+    {
+        // Dark packed earth under the fire, lit by it and fading out into the backdrop, so the scene stands on something.
+        Mesh = new PlaneMesh { Size = new Vector2(5.5f, 5.5f) },
+        Position = new Vector3(FirePosition.X * 0.4f, -0.003f, FirePosition.Z * 0.4f),
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        MaterialOverride = new ShaderMaterial { Shader = Shader(GroundShader) },
+    };
+
+    static MeshInstance3D LightPool() => new()
+    {
+        // The warm pool the fire throws on the ground, additive so the backdrop shows through.
+        Mesh = new PlaneMesh { Size = new Vector2(2.6f, 2.6f) },
+        Position = new Vector3(0, 0.004f, 0),
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        MaterialOverride = new ShaderMaterial { Shader = Shader(PoolShader) },
+    };
+
+    static MeshInstance3D AshMound()
+    {
+        var mound = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.42f, Height = 0.84f, RadialSegments = 64, Rings = 32 },
+            Scale = new Vector3(1, 0.16f, 1),
+            Position = new Vector3(0, -0.015f, 0),
+            MaterialOverride = new ShaderMaterial { Shader = Shader(AshShader) },
+        };
+        return mound;
+    }
+
+    static IEnumerable<MeshInstance3D> Bones()
+    {
+        var bone = new StandardMaterial3D { AlbedoColor = new Color("221e19"), Roughness = 0.9f };
+        var charred = new StandardMaterial3D { AlbedoColor = new Color("0e0c0a"), Roughness = 1f };
+        // Long bones and charred stubs half sunk in the ash, laid around the sword at odd angles.
+        (float angle, float dist, float len, float tilt, bool burnt)[] pieces =
+        [
+            (20, 0.24f, 0.30f, 8, false), (95, 0.27f, 0.22f, -5, true), (160, 0.22f, 0.26f, 12, false),
+            (215, 0.28f, 0.18f, 4, true), (290, 0.23f, 0.28f, -10, false), (330, 0.30f, 0.16f, 6, true),
+        ];
+        foreach (var (angle, dist, len, tilt, burnt) in pieces)
+        {
+            float a = Mathf.DegToRad(angle);
+            yield return new MeshInstance3D
+            {
+                Mesh = new CapsuleMesh { Radius = burnt ? 0.016f : 0.011f, Height = len },
+                Position = new Vector3(Mathf.Cos(a) * dist, 0.025f, Mathf.Sin(a) * dist),
+                // Lying down (capsules stand on Y), pointing roughly around the mound.
+                RotationDegrees = new Vector3(90 + tilt, -angle + 70, 0),
+                MaterialOverride = burnt ? charred : bone,
+            };
+        }
+        yield return new MeshInstance3D
+        {
+            // A skull, face down in the ash.
+            Mesh = new SphereMesh { Radius = 0.045f, Height = 0.08f },
+            Position = new Vector3(-0.2f, 0.04f, 0.2f),
+            Scale = new Vector3(1, 0.85f, 1.15f),
+            MaterialOverride = bone,
+        };
+    }
+
+    static Node3D CoiledSword()
+    {
+        var sword = new Node3D { RotationDegrees = new Vector3(6, 25, -7) };
+        var iron = new ShaderMaterial { Shader = Shader(IronShader) };
+        void Part(Mesh mesh, Vector3 at, Vector3? rot = null) =>
+            sword.AddChild(new MeshInstance3D { Mesh = mesh, Position = at, RotationDegrees = rot ?? Vector3.Zero, MaterialOverride = iron });
+
+        // Blade sunk into the ash, a plain cross guard, wrapped grip and a round pommel.
+        Part(new PrismMesh { Size = new Vector3(0.055f, 0.08f, 0.012f) }, new Vector3(0, -0.04f, 0), new Vector3(180, 0, 0));
+        Part(new BoxMesh { Size = new Vector3(0.055f, 0.82f, 0.012f) }, new Vector3(0, 0.41f, 0));
+        Part(new BoxMesh { Size = new Vector3(0.24f, 0.032f, 0.045f) }, new Vector3(0, 0.835f, 0));
+        Part(new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.018f, Height = 0.17f, RadialSegments = 12 }, new Vector3(0, 0.935f, 0));
+        Part(new SphereMesh { Radius = 0.03f, Height = 0.06f, RadialSegments = 16, Rings = 8 }, new Vector3(0, 1.035f, 0));
+        // The coil: a twisted strip wound round the lower blade.
+        sword.AddChild(new MeshInstance3D { Mesh = Coil(), MaterialOverride = iron });
+        return sword;
+    }
+
+    /// <summary>A tube that winds round the blade from the ash up to about two thirds of its length.</summary>
+    static ArrayMesh Coil()
+    {
+        const int turns = 7, steps = turns * 28, sides = 8;
+        const float bottom = 0.02f, top = 0.6f, radius = 0.036f, tube = 0.0085f;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 Centre(float t)
+        {
+            float a = t * turns * Mathf.Tau;
+            // The coil flattens a little against the blade's faces.
+            return new Vector3(Mathf.Cos(a) * radius, Mathf.Lerp(bottom, top, t), Mathf.Sin(a) * radius * 0.7f);
+        }
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = i / (float)steps;
+            var c = Centre(t);
+            var tangent = (Centre(Mathf.Min(1, t + 0.001f)) - Centre(Mathf.Max(0, t - 0.001f))).Normalized();
+            var outward = new Vector3(c.X, 0, c.Z).Normalized();
+            var binormal = tangent.Cross(outward).Normalized();
+            var normal = binormal.Cross(tangent).Normalized();
+            // Thicker in the middle of its run, thinner where it ends.
+            float r = tube * (0.6f + 0.4f * Mathf.Sin(t * Mathf.Pi));
+            for (int s = 0; s <= sides; s++)
+            {
+                float b = s / (float)sides * Mathf.Tau;
+                var n = normal * Mathf.Cos(b) + binormal * Mathf.Sin(b);
+                st.SetNormal(n);
+                st.SetUV(new Vector2(s / (float)sides, t));
+                st.AddVertex(c + n * r);
+            }
+        }
+        for (int i = 0; i < steps; i++)
+        for (int s = 0; s < sides; s++)
+        {
+            int a = i * (sides + 1) + s, b = a + sides + 1;
+            st.AddIndex(a); st.AddIndex(b); st.AddIndex(a + 1);
+            st.AddIndex(a + 1); st.AddIndex(b); st.AddIndex(b + 1);
+        }
+        return st.Commit();
+    }
+
+    static IEnumerable<MeshInstance3D> Flames()
+    {
+        // Three billboards: a wide dim body, a tall bright core, and thin licks; each its own noise seed.
+        (float w, float h, float seed, float intensity, float speed)[] layers =
+        [
+            (0.78f, 0.92f, 0.0f, 0.7f, 1.0f),
+            (0.50f, 0.80f, 3.7f, 1.0f, 1.25f),
+            (0.36f, 1.08f, 9.1f, 0.6f, 1.6f),
+        ];
+        foreach (var (w, h, seed, intensity, speed) in layers)
+        {
+            var mat = new ShaderMaterial { Shader = Shader(FlameShader) };
+            mat.SetShaderParameter("seed", seed);
+            mat.SetShaderParameter("intensity", intensity);
+            mat.SetShaderParameter("speed", speed);
+            yield return new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(w, h), CenterOffset = new Vector3(0, h * 0.5f, 0) },
+                Position = new Vector3(0, 0.03f, 0),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = mat,
+            };
+        }
+        // A soft halo round the fire, standing in for bloom.
+        var halo = new ShaderMaterial { Shader = Shader(HaloShader) };
+        yield return new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(1.5f, 1.5f) },
+            Position = new Vector3(0, 0.35f, 0),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = halo,
+        };
+    }
+
+    static CpuParticles3D Embers()
+    {
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+            VertexColorUseAsAlbedo = true,
+            AlbedoTexture = EmberDot(),
+        };
+        var ramp = new Gradient();
+        ramp.SetColor(0, new Color(1f, 0.85f, 0.5f, 1));
+        ramp.SetColor(1, new Color(1f, 0.3f, 0.05f, 0));
+        ramp.AddPoint(0.35f, new Color(1f, 0.6f, 0.2f, 1));
+        var scale = new Curve();
+        scale.AddPoint(new Vector2(0, 1));
+        scale.AddPoint(new Vector2(1, 0.3f));
+        return new CpuParticles3D
+        {
+            Amount = 48,
+            Lifetime = 3.2f,
+            Preprocess = 3f,
+            Mesh = new QuadMesh { Size = new Vector2(0.018f, 0.018f), Material = mat },
+            Position = new Vector3(0, 0.25f, 0),
+            EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere,
+            EmissionSphereRadius = 0.16f,
+            Direction = Vector3.Up,
+            Spread = 22,
+            Gravity = new Vector3(0.05f, 0.22f, 0),
+            InitialVelocityMin = 0.25f,
+            InitialVelocityMax = 0.6f,
+            DampingMin = 0.05f,
+            DampingMax = 0.25f,
+            TangentialAccelMin = -0.3f,
+            TangentialAccelMax = 0.3f,
+            ScaleAmountMin = 0.5f,
+            ScaleAmountMax = 1.4f,
+            ScaleAmountCurve = scale,
+            ColorRamp = ramp,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+    }
+
+    static ImageTexture EmberDot()
+    {
+        const int size = 16;
+        var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = new Vector2(x - size / 2f + 0.5f, y - size / 2f + 0.5f).Length() / (size / 2f);
+            float a = Mathf.Clamp(1 - d, 0, 1);
+            img.SetPixel(x, y, new Color(1, 1, 1, a * a));
+        }
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    static readonly Dictionary<string, Shader> Shaders = new();
+
+    static Shader Shader(string code)
+    {
+        if (!Shaders.TryGetValue(code, out var shader)) Shaders[code] = shader = new Shader { Code = code };
+        return shader;
+    }
+
+    // ---- shaders -------------------------------------------------------------------------------------------------
+
+    const string Noise = """
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+        }
+        float fbm(vec2 p) {
+            float v = 0.0, a = 0.5;
+            for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+            return v;
+        }
+        """;
+
+    // Y-axis billboard (the quad turns to the camera but stays upright).
+    const string BillboardY = """
+        void vertex() {
+            MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
+                vec4(normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz)), 0.0),
+                vec4(0.0, 1.0, 0.0, 0.0),
+                vec4(normalize(cross(INV_VIEW_MATRIX[0].xyz, vec3(0.0, 1.0, 0.0))), 0.0),
+                MODEL_MATRIX[3]);
+        }
+        """;
+
+    const string FlameShader = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n"
+        + "uniform float seed = 0.0;\nuniform float intensity = 1.0;\nuniform float speed = 1.0;\n" + Noise + BillboardY + """
+        void fragment() {
+            float y = 1.0 - UV.y;            // 0 at the base, 1 at the tip
+            float x = (UV.x - 0.5) * 2.0;    // -1..1 across
+            float t = TIME * speed;
+            float n = fbm(vec2(x * 1.7 + seed, y * 2.4 - t * 2.1));
+            float m = fbm(vec2(x * 3.1 - seed, y * 4.0 - t * 3.3));
+            // Tongues: the flame narrows upward and its edge is torn by the noise, more so near the tip.
+            float sway = (n - 0.5) * 0.7 * y + sin(t * 1.7 + seed) * 0.05 * y;
+            float width = mix(0.62, 0.04, pow(y, 0.75));
+            float shape = 1.0 - smoothstep(width * 0.45, width, abs(x + sway));
+            float body = shape * (1.0 - smoothstep(0.35, 1.0, y + (m - 0.5) * 0.6)) * smoothstep(0.0, 0.1, y);
+            float core = body * (1.0 - smoothstep(0.0, 0.55, y)) * (1.0 - smoothstep(0.0, 0.4, abs(x + sway)));
+            vec3 deep = vec3(0.75, 0.16, 0.02), mid = vec3(1.0, 0.5, 0.12), hot = vec3(1.0, 0.86, 0.6);
+            vec3 col = mix(deep, mid, smoothstep(0.1, 0.7, body)) + hot * core * 0.9;
+            ALBEDO = col;
+            ALPHA = clamp(body * intensity, 0.0, 1.0);
+        }
+        """;
+
+    const string HaloShader = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" + BillboardY + """
+        void fragment() {
+            float d = length(UV - vec2(0.5)) * 2.0;
+            float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.4) * (0.2 + 0.03 * sin(TIME * 7.0) + 0.02 * sin(TIME * 13.0));
+            ALBEDO = vec3(1.0, 0.52, 0.18);
+            ALPHA = a;
+        }
+        """;
+
+    const string PoolShader = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, shadows_disabled;\n" + Noise + """
+        void fragment() {
+            float d = length(UV - vec2(0.5)) * 2.0;
+            float flick = 0.9 + 0.1 * noise(vec2(TIME * 4.0, 0.0));
+            float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.6) * 0.22 * flick;
+            ALBEDO = vec3(1.0, 0.45, 0.14);
+            ALPHA = a;
+        }
+        """;
+
+    const string GroundShader = "shader_type spatial;\nrender_mode depth_draw_never;\n" + Noise + """
+        void fragment() {
+            float d = length(UV - vec2(0.5)) * 2.0;
+            vec2 p = UV * 5.5;
+            float n = fbm(p * 3.0), stones = smoothstep(0.55, 0.75, noise(p * 9.0));
+            ALBEDO = mix(vec3(0.05, 0.045, 0.04), vec3(0.1, 0.09, 0.08), n * 0.7 + stones * 0.4);
+            ROUGHNESS = 0.95;
+            ALPHA = pow(clamp(1.0 - d, 0.0, 1.0), 1.4) * 0.92;
+        }
+        """;
+
+    const string AshShader = "shader_type spatial;\nvarying vec3 lp;\n" + Noise + """
+        void vertex() {
+            lp = VERTEX;
+            // Lumpy, and spread thin at the edge so the heap settles into the ground instead of ending in a lip.
+            float r = length(VERTEX.xz) / 0.42;
+            VERTEX.y = VERTEX.y * (0.75 + 0.6 * fbm(VERTEX.xz * 9.0)) * smoothstep(1.0, 0.55, r);
+            VERTEX.xz *= 1.0 + 0.18 * (fbm(VERTEX.xz * 5.0 + 3.0) - 0.5);
+        }
+        void fragment() {
+            float r = length(lp.xz) / 0.42;
+            float n = fbm(lp.xz * 22.0);
+            float grit = noise(lp.xz * 140.0);
+            vec3 ash = mix(vec3(0.014, 0.013, 0.012), vec3(0.05, 0.047, 0.044), n * 0.8 + grit * 0.25);
+            // Grey ash at the rim, black where it has burned, embers glowing under the fire.
+            ash = mix(ash, vec3(0.015, 0.012, 0.01), smoothstep(0.65, 0.15, r));
+            ALBEDO = ash;
+            ROUGHNESS = 1.0;
+            SPECULAR = 0.1;
+            float heat = (1.0 - smoothstep(0.0, 0.45, r)) * smoothstep(0.42, 0.75, n + grit * 0.2);
+            float flick = 0.7 + 0.3 * sin(TIME * 2.3 + n * 17.0);
+            EMISSION = vec3(1.0, 0.36, 0.08) * heat * 2.4 * flick;
+        }
+        """;
+
+    const string IronShader = "shader_type spatial;\nvarying float wy;\n" + Noise + """
+        void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+        void fragment() {
+            float rust = noise(UV * 40.0 + vec2(wy * 30.0));
+            ALBEDO = mix(vec3(0.2, 0.19, 0.18), vec3(0.28, 0.17, 0.1), rust * 0.7);
+            METALLIC = 0.35;
+            ROUGHNESS = mix(0.42, 0.75, rust);
+            // Red heat where the blade and coil come out of the embers, fading up the blade.
+            float heat = 1.0 - smoothstep(0.02, 0.32, wy);
+            EMISSION = mix(vec3(0.7, 0.12, 0.02), vec3(1.0, 0.45, 0.1), heat) * heat * heat * 2.0;
+        }
+        """;
+}

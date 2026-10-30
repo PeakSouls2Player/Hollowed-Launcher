@@ -54,6 +54,21 @@ public partial class SettingsPage : Control
         Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
             "Loads your character straight into the world (needs dscboot.dll). Off: the game starts normally.");
 
+        var difficulty = Section(left, "Difficulty");
+        var preset = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
+        foreach (var name in new[] { "Off", "Tiered", "Scaled", "Hard" }) preset.AddItem(name);
+        preset.Selected = (int)_settings.Difficulty;
+        var presetNote = Ui.Label(DifficultyNote(_settings.Difficulty), "DimLabel");
+        presetNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        preset.ItemSelected += i =>
+        {
+            _settings.Difficulty = (DSCollection.Core.Difficulty.DifficultyPreset)(int)i;
+            presetNote.Text = DifficultyNote(_settings.Difficulty);
+            SaveGames();
+        };
+        difficulty.AddChild(preset);
+        difficulty.AddChild(presetNote);
+
         var middle = Column(cols);
         var games = Section(middle, "Games");
         foreach (var info in GameInfo.All)
@@ -118,6 +133,14 @@ public partial class SettingsPage : Control
         cols.AddChild(c);
         return c;
     }
+
+    static string DifficultyNote(DSCollection.Core.Difficulty.DifficultyPreset p) => p switch
+    {
+        DSCollection.Core.Difficulty.DifficultyPreset.Off => "Every game keeps its own enemies; area tiers are only shown.",
+        DSCollection.Core.Difficulty.DifficultyPreset.Tiered => "Areas tuned so a tier means the same in all three games.",
+        DSCollection.Core.Difficulty.DifficultyPreset.Scaled => "Single-player: outgrown areas rise to one tier below yours. Never easier.",
+        _ => "Single-player: outgrown areas rise to your tier. Never easier.",
+    };
 
     static VBoxContainer Section(VBoxContainer column, string title)
     {

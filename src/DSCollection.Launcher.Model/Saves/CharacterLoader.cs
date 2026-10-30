@@ -81,7 +81,12 @@ public sealed class CharacterLoader
                     for (int s = 0; s < Ds3SaveFile.SlotCount; s++)
                     {
                         int slot = s;
-                        Try(slot, () => reader.ReadSlot(file, slot) is { } c ? new LoadedCharacter(c, path, Ds3Class(file, slot)) : null);
+                        Try(slot, () =>
+                        {
+                            if (reader.ReadSlot(file, slot) is not { } c) return null;
+                            if (file.Slot(slot) is { } data) Models.Appearance.Remember(c, Models.Appearance.ReadDs3(data));
+                            return new LoadedCharacter(c, path, Ds3Class(file, slot));
+                        });
                     }
                     break;
                 }
