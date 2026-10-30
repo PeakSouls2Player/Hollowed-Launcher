@@ -194,10 +194,12 @@ public sealed partial class PartMeshes
                 vec4 a = texture(albedo_tex, UV);
                 vec3 base = a.rgb * albedo_tint.rgb;
                 vec3 s = texture(refl_tex, UV).rgb;
-                float metal = smoothstep(0.1, 0.5, max(s.r, max(s.g, s.b)));
-                ALBEDO = mix(base, s, metal);
+                // Toned down (a few DS3 bosses and armour sets read as chrome): metal from a brighter reflectance, never
+                // fully mirror-like, and the albedo's grime kept under it.
+                float metal = 0.8 * smoothstep(0.18, 0.65, max(s.r, max(s.g, s.b)));
+                ALBEDO = mix(base, s * mix(vec3(1.0), base * 2.0, 0.35), metal);
                 METALLIC = metal;
-                ROUGHNESS = mix(0.62, 0.34, metal);
+                ROUGHNESS = mix(0.66, 0.42, metal);
                 SPECULAR = 0.5;
                 if (use_normal) { NORMAL_MAP = texture(normal_tex, UV).rgb; }
                 {{(cutout ? "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = cut;" : "")}}
@@ -252,9 +254,11 @@ public sealed partial class PartMeshes
                     void fragment() {
                         vec4 a = texture(albedo_tex, UV);
                         float iris = smoothstep(0.05, 0.6, a.a);
-                        ALBEDO = mix(a.rgb, a.rgb * iris_tint.rgb, iris);
-                        ROUGHNESS = 0.18;
-                        SPECULAR = 0.6;
+                        // Close up (Home's bonfire framing) the whites glared and the gloss read as glass: the whites a
+                        // little shaded, the cornea's gloss softer.
+                        ALBEDO = mix(a.rgb * 0.82, a.rgb * iris_tint.rgb, iris);
+                        ROUGHNESS = 0.32;
+                        SPECULAR = 0.42;
                         METALLIC = 0.0;
                     }
                     """,

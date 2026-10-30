@@ -6,8 +6,10 @@ game	id	name	model	where	note
 # or "-" when the game has no figure of their own to show. note: one line on what is easy to miss, or empty.
 # Stand-ins: DS2's Lonesome Gavlan has no chr in SotFS's files (EnemyParam 7260xx, no c7260); he stands as a Gyrm (c1340),
 # his people. Eingyi is the egg-burdened body of c3210 (the Egg Carrier model, its egg sack in mesh group 0).
+# The female Undead Merchant has none found yet: no NpcParam or CharaInitParam row names her, and c2511 is the male
+# merchant's ghost (c2510's body with Ghost_512 textures), not her.
 dsr	undead-merchant-male	Undead Merchant	chr c2510	Undead Burg, past the first bonfire	Keys, boxes and the basics of a first build.
-dsr	undead-merchant-female	Undead Merchant	chr c2511	Lower Undead Burg, near the way down to the Depths	Moss clumps, resins and a single Humanity.
+dsr	undead-merchant-female	Undead Merchant	-	Lower Undead Burg, near the way down to the Depths	Moss clumps, resins and a single Humanity.
 dsr	andre	Andre of Astora	Andre of Astora	Undead Parish, below the church	Also reinforces and repairs; the only Crest of Artorias.
 dsr	crestfallen-merchant	Crestfallen Merchant	Crestfallen Merchant	Sen's Fortress, on a ledge off the cage elevator	Two Stoneplate rings, Catarina and Balder armor.
 dsr	domhnall	Domhnall of Zena	Domhnall of Zena	The Depths, then Firelink Shrine	Sells the armor of the bosses and wanderers who have fallen.
@@ -30,6 +32,8 @@ dsr	vamos	Vamos	Vamos	Catacombs, past the pit	Also forges fire weapons.
 dsr	chester	Marvelous Chester	Marvelous Chester	Royal Wood, Oolacile	His prices are steep; Humanity in stock.
 dsr	elizabeth	Elizabeth	Elizabeth	Sanctuary Garden, Oolacile	Shares her sorceries with Dusk: buy once from either.
 dsr	gough	Hawkeye Gough	Hawkeye Gough	Oolacile Township, atop the tower	Reached through the door the Crest Key opens.
+dsr	anastacia	Anastacia of Astora	Anastacia of Astora	Firelink Shrine, in the cell below the bonfire	Sells nothing; tends the shrine's flame and strengthens your Estus.
+ds2	emerald-herald	Emerald Herald	chr c7005	Majula, by the cliff's edge	Sells nothing; she levels you and strengthens your Estus.
 ds2	melentia	Merchant Hag Melentia	Merchant Hag Melentia	Forest of Fallen Giants, then Majula	Sells the gear of NPCs who have died.
 ds2	lenigrast	Blacksmith Lenigrast	Blacksmith Lenigrast	Majula	Buy Lenigrast's Key from Melentia to open his shop.
 ds2	mcduff	Steady Hand McDuff	Steady Hand McDuff	The Lost Bastille	Light his forge with the Dull Ember.
@@ -55,6 +59,8 @@ ds2	gren	Titchy Gren	Titchy Gren	Grave of Saints	For the Brotherhood of Blood.
 ds2	agdayne	Grave Warden Agdayne	Grave Warden Agdayne	Undead Crypt	
 ds2	rat-king	The Rat King	The Rat King	Doors of Pharros	For the Rat King covenant.
 ds3	shrine-handmaid	Shrine Handmaid	Shrine Handmaid	Firelink Shrine	Every Umbral Ash you give her adds the dead merchant's wares.
+ds3	fire-keeper	Fire Keeper	Fire Keeper	Firelink Shrine	Sells nothing; she turns your souls into strength.
+ds3	andre	Blacksmith Andre	chr c3190	Firelink Shrine, at the anvil	Sells nothing; bring him coals and he infuses more.
 ds3	greirat	Greirat of the Undead Settlement	Greirat of the Undead Settlement	High Wall of Lothric, then Firelink Shrine	Each pillaging trip adds wares and risks his life.
 ds3	orbeck	Orbeck of Vinheim	Orbeck of Vinheim	Road of Sacrifices, then Firelink Shrine	Bring him scrolls for more.
 ds3	cornyx	Cornyx of the Great Swamp	Cornyx of the Great Swamp	Undead Settlement, then Firelink Shrine	Bring him pyromancy tomes for more.

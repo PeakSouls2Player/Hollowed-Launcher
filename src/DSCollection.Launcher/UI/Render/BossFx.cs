@@ -59,7 +59,7 @@ public static partial class BossFx
         {
             switch (row.Kind)
             {
-                case "glow": fx.Glow(shown, SurfacesOf(part, points)); break;
+                case "glow": fx.Glow(shown, SurfacesOf(part, points), row.Colour); break;
                 case "light": fx.Light(points, row.Colour, row.Amount, scale); break;
                 default:
                     if (IsParticles(row.Kind))
@@ -185,7 +185,9 @@ public static partial class BossFx
                 pm.DampingMin = 0.2f; pm.DampingMax = 0.6f;
                 pm.ScaleMin = 0.6f; pm.ScaleMax = 1.2f;
                 pm.ScaleCurve = Curve((0, 0.35f), (0.2f, 1f), (1, 0.1f));
-                pm.ColorRamp = Ramp((0, Hot(c, 0)), (0.12f, Hot(c, 0.9f)), (0.5f, Dim(c, 0.75f, 0.55f)), (1, Dim(c, 0.3f, 0)));
+                // The row's colour as the core (no white push), then a deep tail of its strongest channel: a hundred
+                // additive sprites overlapping at near-full alpha summed to white-hot on the Smelter Demon.
+                pm.ColorRamp = Ramp((0, Dim(c, 1, 0)), (0.12f, Dim(c, 0.9f, 0.32f)), (0.45f, Tail(c, 0.75f, 0.24f)), (1, Tail(c, 0.4f, 0)));
                 break;
             case "ember":
                 life = 1.6f; size = 0.028f * s; sprite = Sprites.Spark;
@@ -247,6 +249,14 @@ public static partial class BossFx
 
     static Color Hot(Color c, float alpha) => new(Math.Min(1, c.R * 1.25f + 0.15f), Math.Min(1, c.G * 1.25f + 0.15f), Math.Min(1, c.B * 1.25f + 0.15f), alpha);
     static Color Dim(Color c, float k, float alpha) => new(c.R * k, c.G * k, c.B * k, alpha);
+
+    /// <summary>A flame's cooling tail: the colour's strongest channel kept, the others sunk (orange to deep red).</summary>
+    static Color Tail(Color c, float k, float alpha)
+    {
+        float top = Math.Max(c.R, Math.Max(c.G, c.B));
+        float Keep(float v) => v >= top ? v : v * 0.3f;
+        return new Color(Keep(c.R) * k, Keep(c.G) * k, Keep(c.B) * k, alpha);
+    }
 
     static GradientTexture1D Ramp(params (float At, Color Colour)[] stops) => new()
     {
@@ -319,13 +329,20 @@ public static partial class BossFx
             _lights.Add((light, light.LightEnergy, GD.Randf() * 10));
         }
 
-        public void Glow(MeshInstance3D shown, IReadOnlyList<int> surfaces)
+        /// <summary>
+        /// The surfaces' own emissive maps flicker, tinted by the row's colour: the maps are near white where hottest,
+        /// and added at full strength they washed the Smelter Demon's chest pale peach instead of molten orange.
+        /// </summary>
+        public void Glow(MeshInstance3D shown, IReadOnlyList<int> surfaces, Color colour)
         {
             foreach (int s in surfaces)
             {
                 if (shown.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D { EmissionEnabled: true } mat) continue;
                 // Its own copy: the stage's materials are cached and shared with other views.
                 var own = (StandardMaterial3D)mat.Duplicate();
+                own.Emission = colour;
+                own.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
+                own.EmissionEnergyMultiplier *= 0.8f;
                 shown.SetSurfaceOverrideMaterial(s, own);
                 _glows.Add((own, own.EmissionEnergyMultiplier, GD.Randf() * 10));
             }

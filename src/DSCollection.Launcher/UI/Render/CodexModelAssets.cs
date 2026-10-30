@@ -101,16 +101,17 @@ public static class CodexModelAssets
     }
 
     /// <summary>
-    /// A shield stood up to face the camera: a plate-shaped part (its thinnest side under a third of its middle one,
-    /// the middle at least half its longest) is turned so its longest side is vertical and its face points at the
-    /// viewer. Shield parts lie as the hand holds them, so on the stage they lay flat on their long side.
+    /// A shield stood up to face the camera: a plate-shaped part (its thinnest side, grip and boss included, under 0.6
+    /// of its middle one, the middle at least 0.45 of its longest; a blade is far narrower) is turned so its longest
+    /// side is vertical and its face points at the viewer. Shield parts lie as the hand holds them, so on the stage
+    /// they lay flat on their long side.
     /// </summary>
     public static PartModel Upright(PartModel part)
     {
         var size = SizeOf(part);
         float[] s = [size.X, size.Y, size.Z];
         var order = new[] { 0, 1, 2 }.OrderBy(i => s[i]).ToArray(); // thinnest, middle, longest
-        if (s[order[0]] > s[order[1]] / 3 || s[order[1]] < s[order[2]] / 2) return part;
+        if (s[order[0]] > s[order[1]] * 0.6f || s[order[1]] < s[order[2]] * 0.45f) return part;
         // Rows: where each axis goes. Longest -> Y, thinnest -> Z, middle -> X, kept a rotation (no mirror).
         var to = new System.Numerics.Vector3[3];
         to[order[2]] = System.Numerics.Vector3.UnitY;
@@ -119,6 +120,28 @@ public static class CodexModelAssets
         System.Numerics.Matrix4x4 Rows() => new(to[0].X, to[0].Y, to[0].Z, 0, to[1].X, to[1].Y, to[1].Z, 0, to[2].X, to[2].Y, to[2].Z, 0, 0, 0, 0, 1);
         if (Rows().GetDeterminant() < 0) to[order[1]] = -System.Numerics.Vector3.UnitX;
         var m = Rows();
+        // Wider end up, as a kite shield is carried: turned half round the facing axis when its bottom is the wider.
+        float low = float.MaxValue, high = float.MinValue;
+        foreach (var mesh in part.Meshes)
+            for (int i = 0; i * 3 + 2 < mesh.Positions.Length; i++)
+            {
+                float y = System.Numerics.Vector3.Transform(new(mesh.Positions[i * 3], mesh.Positions[i * 3 + 1], mesh.Positions[i * 3 + 2]), m).Y;
+                low = Math.Min(low, y); high = Math.Max(high, y);
+            }
+        float WidthNear(float at)
+        {
+            float min = float.MaxValue, max = float.MinValue;
+            foreach (var mesh in part.Meshes)
+                for (int i = 0; i * 3 + 2 < mesh.Positions.Length; i++)
+                {
+                    var p = System.Numerics.Vector3.Transform(new(mesh.Positions[i * 3], mesh.Positions[i * 3 + 1], mesh.Positions[i * 3 + 2]), m);
+                    if (Math.Abs(p.Y - at) > (high - low) * 0.1f) continue;
+                    min = Math.Min(min, p.X); max = Math.Max(max, p.X);
+                }
+            return max - min;
+        }
+        if (WidthNear(low + (high - low) * 0.15f) > WidthNear(high - (high - low) * 0.15f) * 1.15f)
+            m *= System.Numerics.Matrix4x4.CreateRotationZ(MathF.PI);
         var meshes = part.Meshes.Select(mesh =>
         {
             var pos = (float[])mesh.Positions.Clone();

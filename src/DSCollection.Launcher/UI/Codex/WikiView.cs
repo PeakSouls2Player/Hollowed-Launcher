@@ -556,7 +556,8 @@ public partial class WikiView : HBoxContainer
                 {
                     // Its own game's model; the DS3 counterpart only where that is missing. Sized against a greatsword.
                     if (await Render.CodexModelAssets.LoadAsync(item) is not Render.CodexModelAssets.ItemModel model || !current()) break;
-                    stage.ShowItem(model.Part, Render.CodexModelAssets.Caption(model, hint: false), 0.35f, Render.CodexModelAssets.FrameAs(item.Entry.Category, model.Part));
+                    var part = item.Entry.Category == ItemCategory.Weapon ? Render.CodexModelAssets.Upright(model.Part) : model.Part;
+                    stage.ShowItem(part, Render.CodexModelAssets.Caption(model, hint: false), item.Entry.Category == ItemCategory.Weapon && part != model.Part ? 0 : 0.35f, Render.CodexModelAssets.FrameAs(item.Entry.Category, part));
                     ok = true;
                     break;
                 }
