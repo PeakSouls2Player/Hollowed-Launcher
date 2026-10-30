@@ -62,6 +62,8 @@ public partial class LauncherRoot : Control
     MapPage _map = null!;
     CodexPage _codex = null!;
     InventoryScreen _inventory = null!;
+    DSCollection.Launcher.UI.Inventory.InventoryBrowser _carried = null!;
+    Control? _respecCover;
     LaunchCurtain _curtain = null!;
     PlayModeChooser _chooser = null!;
     Game? _travelAfterChoice;
@@ -86,6 +88,10 @@ public partial class LauncherRoot : Control
 
         _settings = LauncherSettings.Load();
         _ui = UiSettings.Load();
+        // DSC_PREVIEW_MODE=classic|cross shows that play mode for a screenshot run only (never saved).
+        if (AutomatedRun && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE")?.ToLowerInvariant() is { } previewMode && previewMode is "classic" or "cross")
+            _settings.PlayMode = previewMode == "classic" ? PlayMode.Classic : PlayMode.Collection;
+        if (AutomatedRun && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CLASSIC_GAME") is { } pg && Enum.TryParse<Game>(pg, true, out var pgame)) _ui.ClassicGame = pgame;
         _world = _ui.World;
         CharacterAssets.Configure(_settings);
         BonfireScene.Configure(_settings);
@@ -141,6 +147,8 @@ public partial class LauncherRoot : Control
         _characters = _wiring.OneCharacter.Store;
         _readBack = _wiring.ReadBack;
         _roster = new Roster(_settings);
+        _roster.ClassicSlotOf = ClassicSlotOf;
+        ApplyRosterMode();
         // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
         _journey = new JourneyBook();
         _launcher.AddStep(new JourneyBaselineStep(_journey, g => IsClassic(g) ? null : JourneySource.Read(g, _settings, _characters.Directory)));
@@ -161,6 +169,8 @@ public partial class LauncherRoot : Control
         AddChild(chrome);
         _nav = new NavBar(Pages);
         _nav.PageChosen += i => GoTo(i);
+        _nav.SetMode(_settings.PlayMode);
+        _nav.ModePressed += () => OpenPlayModeChooser();
         chrome.AddChild(_nav);
         _pageHost = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
         chrome.AddChild(_pageHost);
@@ -189,6 +199,18 @@ public partial class LauncherRoot : Control
 
         _inventory = new InventoryScreen();
         _inventory.Initialize(_settings, _launcher);
+        // Classic Mode: each game's own character from its own save, one game at a time; the choice is remembered.
+        _inventory.Roster = _roster;
+        _inventory.ClassicSaveOf = ClassicSaveOf;
+        _inventory.ClassicSlotOf = ClassicSlotOf;
+        _inventory.SetMode(_settings.PlayMode, _ui.ClassicGame);
+        _inventory.ClassicSlotChosen += (g, slot) =>
+        {
+            _ui.ClassicSlots[g] = slot;
+            _ui.Save();
+            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        };
+        _inventory.ClassicGameChosen += g => { _ui.ClassicGame = g; _ui.Save(); };
         AddPage(_inventory);
 
         // Build planner (Character > Planner): stats and gear against all three games' requirements.
@@ -197,6 +219,8 @@ public partial class LauncherRoot : Control
         // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
         carried.Loadout = _inventory;
+        carried.SetMode(_settings.PlayMode);
+        _carried = carried;
         carried.WikiRequested += (meta, game) => { GoToPage("Codex"); _codex.FollowLink(meta, game); };
         AddPage(carried);
 
@@ -232,6 +256,7 @@ public partial class LauncherRoot : Control
         settingsPage.Changed += ApplyUi;
         settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
         settingsPage.GamesChanged += () => _home.ShowPlayMode(_settings.PlayMode);
+        settingsPage.PlayModeChanged += SetPlayMode;
         AddPage(settingsPage);
 
         // Restore points: browse the save backups and rewind the character to one.
@@ -460,6 +485,15 @@ public partial class LauncherRoot : Control
     {
         // One character across the Collection: the home game's. (The roster outlives the window's nodes.)
         if (!IsInstanceValid(this) || !IsInstanceValid(_nav)) return;
+        // Classic Mode: the chosen world's own character, named with its game.
+        if (_settings.PlayMode == PlayMode.Classic)
+        {
+            var own = _roster.Of(_world);
+            string game = ModeStyle.Short(_world);
+            if (own == null) _nav.SetCharacter("", _roster.Loaded ? $"no {game} character" : "");
+            else _nav.SetCharacter(own.Character.Name, $"{game} character  ·  SL {own.Character.SoulLevel}");
+            return;
+        }
         var c = _roster.Home;
         if (c == null) _nav.SetCharacter("", _roster.Loaded ? "no character found" : "");
         else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}");
@@ -524,8 +558,31 @@ public partial class LauncherRoot : Control
         try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
         _ui.PlayModeChosen = true;
         _ui.Save();
+        ApplyMode(mode);
         PlayModeChanged?.Invoke(mode);
     }
+
+    /// <summary>
+    /// Every page follows the mode: the top bar's edition and colours, the Character pages (the shared character, or
+    /// each game's own), Respec's cover, and the roster, which re-reads the saves the mode plays.
+    /// </summary>
+    void ApplyMode(PlayMode mode)
+    {
+        ApplyRosterMode();
+        _nav.SetMode(mode);
+        _inventory.SetMode(mode);
+        _carried.SetMode(mode);
+        if (_respecCover != null) _respecCover.Visible = mode == PlayMode.Classic;
+        UpdateCharacterChip();
+        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+    }
+
+    void ApplyRosterMode() =>
+        _roster.ClassicSaveOf = _settings.PlayMode == PlayMode.Classic ? ClassicSaveOf : null;
+
+    string? ClassicSaveOf(Game game) => ClassicSaves.PathOf(game, _settings, _profiles);
+
+    int? ClassicSlotOf(Game game) => _ui.ClassicSlots.TryGetValue(game, out int slot) ? slot : null;
 
     /// <summary>Travel, asking "How will you play?" first until a mode has been picked once.</summary>
     void RequestTravel(Game g)
@@ -713,6 +770,8 @@ public partial class LauncherRoot : Control
     void BeginTravel(Game game)
     {
         var (place, picture) = TravelPlace(game);
+        // Classic: the curtain names the edition, not a bonfire (the game opens at its own title screen).
+        if (_settings.PlayMode == PlayMode.Classic) place = $"{ModeStyle.Short(game)}  ·  Classic Mode";
         // The card shows the destination's own items: DS3's from its catalog, DS2's and DS1's from their games' text.
         var items = game == Game.Ds3 ? LaunchCurtain.Ds3Items(_roster.Home?.Character.Inventory) : _codex.LoadingItems(game);
         _curtain.Begin(game, place, items, picture);

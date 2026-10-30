@@ -47,6 +47,10 @@ public sealed class UiSettings
     public DSCollection.Core.Model.Game World { get; set; } = DSCollection.Core.Model.Game.Ds3;
     /// <summary>The player has picked Cross Mode or Classic once; until then the first Travel asks (PlayModeChooser).</summary>
     public bool PlayModeChosen { get; set; }
+    /// <summary>Classic Mode: the character slot shown for each game's own save (Character &gt; Equipment's picker).</summary>
+    public Dictionary<DSCollection.Core.Model.Game, int> ClassicSlots { get; set; } = new();
+    /// <summary>Classic Mode: the game whose own character Character &gt; Equipment last showed.</summary>
+    public DSCollection.Core.Model.Game ClassicGame { get; set; } = DSCollection.Core.Model.Game.Ds3;
 
     public static string DefaultPath => Path.Combine(LauncherSettings.DefaultDirectory, "ui.json");
 

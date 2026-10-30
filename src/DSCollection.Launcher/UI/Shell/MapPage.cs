@@ -253,14 +253,18 @@ public partial class MapPage : Control
         _detail.AddChild(Ui.Spacer(horizontal: false));
         var travel = new Button
         {
-            Text = $"Travel to {WorldStyle.For(node.Game).TravelVerb}",
+            Text = _settings.PlayMode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
+                ? $"Play {ModeStyle.Short(node.Game)} Classic" : $"Travel to {WorldStyle.For(node.Game).TravelVerb}",
             ThemeTypeVariation = "PrimaryButton",
             MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = "Starts the game at the bonfire you last rested at",
         };
+        ModeStyle.PaintPrimary(travel, _settings.PlayMode);
         travel.Pressed += Travel;
         _detail.AddChild(travel);
-        var note = Ui.Label("You arrive at the bonfire you last rested at. Arriving at a bonfire chosen here comes with bonfire boot.", "DimLabel");
+        var note = Ui.Label(_settings.PlayMode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
+            ? "Classic Mode: the game starts at its own title screen with its own characters, not at this bonfire."
+            : "You arrive at the bonfire you last rested at. Arriving at a bonfire chosen here comes with bonfire boot.", "DimLabel");
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detail.AddChild(note);
         Ui.EnterPage(_detail, reduceMotion: true);

@@ -16,6 +16,17 @@ public sealed class Roster
 
     public Roster(LauncherSettings settings) => _settings = settings;
 
+    /// <summary>
+    /// Classic Mode: each game's own save (its Classic characters) is read instead of the Collection's, so every page
+    /// shows the per-game characters. Set by LauncherRoot; null reads the Collection's saves.
+    /// </summary>
+    public Func<Game, string?>? ClassicSaveOf { get; set; }
+
+    /// <summary>Classic Mode's chosen character slot in each game's own save (Character &gt; Equipment's picker); else the first.</summary>
+    public Func<Game, int?> ClassicSlotOf { get; set; } = _ => null;
+
+    public bool Classic => ClassicSaveOf != null;
+
     public event Action? Changed;
 
     public LoadedCharacter? Of(Game game) => _byGame.GetValueOrDefault(game);
@@ -30,7 +41,8 @@ public sealed class Roster
     /// <summary>Reads all three games in the background; <see cref="Changed"/> fires on the caller's thread via <paramref name="post"/>.</summary>
     public async Task RefreshAsync(Action<Action> post)
     {
-        var results = await Task.Run(() => GameInfo.All.Select(g => (g.Game, Read(g.Game))).ToList());
+        var classic = ClassicSaveOf;
+        var results = await Task.Run(() => GameInfo.All.Select(g => (g.Game, classic != null ? ReadClassic(g.Game, classic) : Read(g.Game))).ToList());
         post(() =>
         {
             foreach (var (game, (character, problem)) in results)
@@ -52,6 +64,22 @@ public sealed class Roster
             var result = new CharacterLoader().Load(game, save.Path);
             if (result.Characters.Count == 0) return (null, result.Errors.FirstOrDefault() ?? "No characters in the save");
             var slot = _settings.For(game).Slot;
+            return (result.Characters.FirstOrDefault(c => c.Character.Slot == slot) ?? result.Characters[0], null);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    (LoadedCharacter?, string?) ReadClassic(Game game, Func<Game, string?> saveOf)
+    {
+        try
+        {
+            if (saveOf(game) is not { } path) return (null, $"No {GameInfo.Of(game).Short} save of its own found");
+            var result = new CharacterLoader().Load(game, path);
+            if (result.Characters.Count == 0) return (null, result.Errors.FirstOrDefault() ?? "No characters in the save");
+            var slot = ClassicSlotOf(game);
             return (result.Characters.FirstOrDefault(c => c.Character.Slot == slot) ?? result.Characters[0], null);
         }
         catch (Exception ex)

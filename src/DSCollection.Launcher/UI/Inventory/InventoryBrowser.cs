@@ -27,6 +27,29 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     readonly Roster _roster;
     readonly LauncherSettings _settings;
     readonly EquipmentRules _rules = new();
+    // The play mode strip; Classic reads each game's own character (the roster follows the mode) and equips nothing.
+    PanelContainer _modeStrip = null!, _modeBadge = null!;
+    Label _modeLine = null!;
+    DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
+    bool Classic => _mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic;
+
+    /// <summary>Repaints the mode strip and the character line; the roster's own re-read brings the items.</summary>
+    public void SetMode(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode)
+    {
+        _mode = mode;
+        if (_modeStrip == null) return;
+        PaintMode();
+        Reload();
+    }
+
+    void PaintMode()
+    {
+        ModeStyle.PaintStrip(_modeStrip, _mode);
+        ModeStyle.Paint(_modeBadge, _mode);
+        _modeLine.Text = Classic
+            ? "Each game's own character and what it carries. Nothing here changes them."
+            : "Everything the shared character carries in all three worlds.";
+    }
     ItemCatalog? _catalog;
     string? _catalogProblem;
 
@@ -77,6 +100,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         InventoryData.Configure(_settings);
         BuildLayout();
+        PaintMode();
         // DSC_INV_CATEGORY=<OwnedCategory> and DSC_INV_FILTER=ds1|ds2|ds3 open on that category and world (for screenshots).
         if (Enum.TryParse<OwnedCategory>(System.Environment.GetEnvironmentVariable("DSC_INV_CATEGORY"), true, out var startCategory))
             _category = startCategory;
@@ -144,10 +168,15 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     void BuildLayout()
     {
-        var row = Ui.HBox(24);
-        var margin = Ui.Margin(row, 48, 28, 28, 20);
+        var page = Ui.VBox(14);
+        var margin = Ui.Margin(page, 48, 14, 28, 20);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
+        _modeStrip = ModeStyle.Strip(_mode, "", out _modeLine, out _modeBadge);
+        page.AddChild(_modeStrip);
+        var row = Ui.HBox(24);
+        row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        page.AddChild(row);
         row.AddChild(BuildRail());
         row.AddChild(BuildCenter());
         row.AddChild(BuildDetail());
@@ -305,7 +334,10 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             _byGame[g] = OwnedItems.From(g, _roster.Of(g)?.Character, _roster.ProblemOf(g), _catalog, _rules);
         ApplyDraft();
         var home = _roster.Home?.Character;
-        _who.Text = home == null
+        if (Classic)
+            _who.Text = string.Join("\n", Worlds.Reverse().Select(g => $"{ModeStyle.Short(g)}: " +
+                (_roster.Of(g)?.Character is { } c ? $"{c.Name}  ·  SL {c.SoulLevel}" : _roster.Loaded ? "no character" : "…")));
+        else _who.Text = home == null
             ? _roster.Loaded ? "No DS3 character found." : "Reading the saves…"
             : $"{home.Name}  ·  Soul Level {home.SoulLevel}";
         RefreshGrid();
@@ -490,7 +522,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     {
         ClosePicker(refocus: false);
         _actions.QueueFreeChildren();
-        if (item == null || !CanBeEquipped(item)) return;
+        // Classic: each game's own character, shown as its save holds it; nothing is equipped from here.
+        if (item == null || !CanBeEquipped(item) || Classic) return;
         if (EquipTarget(item) is not ({ } target, { } copy))
         {
             string why = Loadout?.Draft == null ? "Equip needs your DS3 character (Character > Equipment reads it)."

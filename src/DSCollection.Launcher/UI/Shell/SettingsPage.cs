@@ -17,6 +17,8 @@ public partial class SettingsPage : Control
     public event Action? Changed;
     /// <summary>A game's install or save changed: re-read characters.</summary>
     public event Action? GamesChanged;
+    /// <summary>The play mode was changed here: the shell repaints every page for it.</summary>
+    public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChanged;
 
     public SettingsPage(UiSettings ui, LauncherSettings settings)
     {
@@ -84,6 +86,7 @@ public partial class SettingsPage : Control
             _ui.Save();
             modeNote.Text = PlayModeNote(_settings.PlayMode);
             SaveGames();
+            PlayModeChanged?.Invoke(_settings.PlayMode);
         };
         launch.AddChild(mode);
         // Home's switch changes the same setting.

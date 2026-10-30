@@ -4,6 +4,7 @@ using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Inventory;
 using DSCollection.Launcher.Model.Items;
 using DSCollection.Launcher.Model.Launch;
+using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.Model.Saves;
 using DSCollection.Launcher.Model.Stats;
 using DSCollection.Launcher.UI.Inventory;
@@ -23,7 +24,26 @@ namespace DSCollection.Launcher.UI;
 /// </summary>
 public partial class InventoryScreen : Control
 {
-    const Game Home = Game.Ds3;
+    // Cross Mode: the one character, DS3's. Classic Mode: the game whose own character the switcher shows.
+    Game Home => _mode == PlayMode.Classic ? _classicGame : Game.Ds3;
+
+    // Classic Mode (each game its own characters): a game switcher, the game's own save, nothing editable.
+    PlayMode _mode;
+    Game _classicGame = Game.Ds3;
+    PanelContainer _modeStrip = null!, _modeBadge = null!;
+    Label _modeLine = null!;
+    CharacterTabs _gameRow = null!;
+    Button _otherSave = null!;
+    Control _presentationRow = null!;
+
+    /// <summary>Classic Mode: the save holding a game's own characters (LauncherRoot: ClassicSaves.PathOf).</summary>
+    public Func<Game, string?> ClassicSaveOf { get; set; } = _ => null;
+    /// <summary>Classic Mode: the slot last shown for a game, and where a new choice goes.</summary>
+    public Func<Game, int?> ClassicSlotOf { get; set; } = _ => null;
+    public event Action<Game, int>? ClassicSlotChosen;
+    public event Action<Game>? ClassicGameChosen;
+    /// <summary>The per-game characters for the switcher's labels; set by the root.</summary>
+    public Roster? Roster { get; set; }
 
     enum Tab { Status, Weapons, Armor, Rings, Spells, Items }
 
@@ -73,7 +93,7 @@ public partial class InventoryScreen : Control
     /// The loadout being edited (DS3's one character), shared with the Inventory page's Equip: both change this draft,
     /// and Travel takes it along. Null until a character is read.
     /// </summary>
-    public LoadoutDraft? Draft => _draft;
+    public LoadoutDraft? Draft => _mode == PlayMode.Classic ? null : _draft;
 
     /// <summary>Fires when the draft is replaced (another character read) or one of its slots changes.</summary>
     public event Action? DraftChanged;
@@ -83,6 +103,62 @@ public partial class InventoryScreen : Control
     {
         _settings = settings;
         _launcher = launcher;
+        _mode = settings.PlayMode;
+    }
+
+    /// <summary>
+    /// Cross Mode shows and edits the one shared character. Classic Mode shows each game's own character from its own
+    /// save, one game at a time (the switcher), read-only: Classic plays the save as it is.
+    /// </summary>
+    public void SetMode(PlayMode mode, Game? classicGame = null)
+    {
+        bool changed = mode != _mode || (classicGame is { } g0 && g0 != _classicGame);
+        _mode = mode;
+        if (classicGame is { } g) _classicGame = g;
+        if (_name == null) return;
+        ApplyModeChrome();
+        if (changed) LoadCharacters();
+    }
+
+    void ApplyModeChrome()
+    {
+        bool classic = _mode == PlayMode.Classic;
+        ModeStyle.PaintStrip(_modeStrip, _mode);
+        ModeStyle.Paint(_modeBadge, _mode);
+        _modeLine.Text = classic
+            ? "Each of the three games keeps its own characters. Shown as their saves hold them; nothing here changes them."
+            : "One character shared across all three games. Changes here travel with it.";
+        _gameRow.Visible = classic;
+        _gameRow.Select(_classicGame);
+        _gameRow.SetAccent(ModeStyle.Of(_mode));
+        _otherSave.Visible = !classic;
+        _presentationRow.Visible = !classic;
+        _characterPicker.TooltipText = classic ? $"Character in {ModeStyle.Short(_classicGame)}'s own save" : "Character slot in your DS3 save";
+        _equip.Visible = _unequip.Visible = !classic;
+        if (_loadouts.GetParent() is Control loadouts) loadouts.Visible = !classic;
+        // Back in Cross Mode the shared character is drawn on the body last chosen below the stage.
+        if (!classic && _presentation.First(kv => kv.Value.ButtonPressed).Key is var shown && shown != _view.Presentation) SetPresentation(shown);
+        UpdateGameButtons();
+    }
+
+    /// <summary>The switcher's labels: each game's own character, as the roster read it.</summary>
+    void UpdateGameButtons()
+    {
+        if (!IsInstanceValid(_gameRow)) return;
+        foreach (var style in WorldStyle.All)
+        {
+            var c = Roster?.Of(style.Game)?.Character;
+            _gameRow.SetCharacter(style.Game, c?.Name, c?.SoulLevel, Roster?.Loaded ?? false);
+        }
+    }
+
+    void ChooseClassicGame(Game game)
+    {
+        if (game == _classicGame && _current?.Character.Game == game) return;
+        _classicGame = game;
+        ClassicGameChosen?.Invoke(game);
+        ApplyModeChrome();
+        LoadCharacters();
     }
 
     public override void _Ready()
@@ -93,13 +169,19 @@ public partial class InventoryScreen : Control
         InventoryData.Loaded += OnDataLoaded;
         if (ItemIcons.Instance == null) AddChild(new ItemIcons { Name = "ItemIcons" });
         BuildLayout();
+        ApplyModeChrome();
+        if (Roster != null) Roster.Changed += UpdateGameButtons;
         LoadCharacters();
         // DSC_INVENTORY_SLOT=<n> opens the browser on the n-th slot (for screenshots).
         if (int.TryParse(System.Environment.GetEnvironmentVariable("DSC_INVENTORY_SLOT"), out int n) && n < _slotTiles.Count)
             GetTree().CreateTimer(1.0).Timeout += () => _slotTiles.Values.ElementAt(n).ButtonPressed = true;
     }
 
-    public override void _ExitTree() => InventoryData.Loaded -= OnDataLoaded;
+    public override void _ExitTree()
+    {
+        InventoryData.Loaded -= OnDataLoaded;
+        if (Roster != null) Roster.Changed -= UpdateGameButtons;
+    }
 
     void OnDataLoaded()
     {
@@ -113,9 +195,15 @@ public partial class InventoryScreen : Control
 
     void BuildLayout()
     {
+        // The play mode across the top: which character(s) this page is about.
+        var page = Ui.VBox(0);
+        page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(page);
+        _modeStrip = ModeStyle.Strip(_mode, "", out _modeLine, out _modeBadge);
+        page.AddChild(Ui.Margin(_modeStrip, 48, 14, 28, 0));
         var row = Ui.HBox(0);
-        row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(row);
+        row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        page.AddChild(row);
         row.AddChild(BuildEquipment());
         row.AddChild(BuildCenter());
         row.AddChild(BuildRight());
@@ -125,6 +213,10 @@ public partial class InventoryScreen : Control
     {
         var col = Ui.VBox(6);
         col.CustomMinimumSize = new Vector2(540, 0);
+        // Classic Mode: a quiet tab per game, each leading with that game's own character.
+        _gameRow = new CharacterTabs();
+        _gameRow.Chosen += ChooseClassicGame;
+        col.AddChild(Ui.Margin(_gameRow, 0, 0, 0, 18));
         _name = Ui.Label("—", "TitleLabel");
         _name.AddThemeFontSizeOverride("font_size", 38);
         col.AddChild(_name);
@@ -166,7 +258,7 @@ public partial class InventoryScreen : Control
         _characterPicker = new OptionButton { TooltipText = "Character slot in your DS3 save" };
         _characterPicker.ItemSelected += i => SelectCharacter((int)i);
         top.AddChild(_characterPicker);
-        var pick = new Button { Text = "Other save…", TooltipText = "Open a different DS3 save (.sl2)" };
+        var pick = _otherSave = new Button { Text = "Other save…", TooltipText = "Open a different DS3 save (.sl2)" };
         pick.Pressed += PickSaveFile;
         top.AddChild(pick);
         var reload = new Button { Text = "Reload", TooltipText = "Read the save again (after playing)" };
@@ -197,6 +289,7 @@ public partial class InventoryScreen : Control
             bottom.AddChild(b);
         }
         _presentation[_view.Presentation].SetPressedNoSignal(true);
+        _presentationRow = bottom;
         stage.AddChild(bottom);
         return stage;
     }
@@ -279,6 +372,11 @@ public partial class InventoryScreen : Control
 
     void LoadCharacters()
     {
+        if (_mode == PlayMode.Classic)
+        {
+            LoadClassicCharacters();
+            return;
+        }
         var save = SaveLocator.Pick(Home, _settings.For(Home).SavePath, SaveLocator.Find(Home));
         _characters = [];
         _characterPicker.Clear();
@@ -306,10 +404,47 @@ public partial class InventoryScreen : Control
     {
         if (index < 0 || index >= _characters.Count) return;
         var c = _characters[index];
+        if (_mode == PlayMode.Classic)
+        {
+            // Classic's own save is never configured or written: only which character to show is remembered.
+            ClassicSlotChosen?.Invoke(_classicGame, c.Character.Slot);
+            ShowCharacter(c);
+            return;
+        }
         _settings.For(Home).Slot = c.Character.Slot;
         _settings.For(Home).SavePath = c.SavePath;
         SaveSettings();
         ShowCharacter(c);
+    }
+
+    /// <summary>Classic Mode: the chosen game's own characters, from the save its Classic launches play.</summary>
+    void LoadClassicCharacters()
+    {
+        var game = _classicGame;
+        _characters = [];
+        _characterPicker.Clear();
+        SetStatus("");
+        string? path = null;
+        try { path = ClassicSaveOf(game); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { SetStatus(ex.Message); }
+        if (path == null)
+        {
+            SetStatus($"No save of {ModeStyle.Short(game)}'s own found. Its first Classic journey starts one at the game's title screen.");
+            ShowCharacter(null);
+            return;
+        }
+        var result = _loader.Load(game, path);
+        _characters = result.Characters;
+        foreach (var c in _characters) _characterPicker.AddItem(c.Label);
+        if (result.Errors.Count > 0) SetStatus(string.Join("  ·  ", result.Errors.Take(2)));
+        if (_characters.Count == 0)
+        {
+            ShowCharacter(null);
+            return;
+        }
+        int wanted = ClassicSlotOf(game) is int slot ? Math.Max(0, _characters.ToList().FindIndex(c => c.Character.Slot == slot)) : 0;
+        _characterPicker.Select(wanted);
+        ShowCharacter(_characters[wanted]);
     }
 
     void PickSaveFile()
@@ -342,7 +477,10 @@ public partial class InventoryScreen : Control
         // DSC_BARE_HEAD=1 takes the helmet off (for screenshots of the head and neck).
         if (_draft != null && System.Environment.GetEnvironmentVariable("DSC_BARE_HEAD") == "1") _draft.Unequip(new EquipSlot(SlotKind.Head, 0));
         if (_draft != null) _draft.Changed += OnDraftChanged;
-        _loadouts.Bind(_draft);
+        // Saved loadouts belong to the shared character: none in Classic.
+        _loadouts.Bind(_mode == PlayMode.Classic ? null : _draft);
+        // Classic: each game's own character on its own game's body.
+        if (_mode == PlayMode.Classic && c != null) SetPresentation(c.Character.Game);
         _selectedSlot = null;
         _highlighted = null;
         if (c == null)
@@ -399,7 +537,7 @@ public partial class InventoryScreen : Control
                     tile.MouseEntered += () => HoverSlot(s);
                     tile.GuiInput += e =>
                     {
-                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _draft?.Unequip(s);
+                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && _mode != PlayMode.Classic) _draft?.Unequip(s);
                     };
                     _slotTiles[slot] = tile;
                     tiles.AddChild(tile);
@@ -603,7 +741,7 @@ public partial class InventoryScreen : Control
 
     void EquipItem(InventoryItem item)
     {
-        if (_draft == null || _selectedSlot is not EquipSlot slot) return;
+        if (_draft == null || _mode == PlayMode.Classic || _selectedSlot is not EquipSlot slot) return;
         if (!_draft.Equip(slot, item)) return;
         RefreshPreview();
         // Back to the slot, as in the game.
@@ -814,8 +952,9 @@ public partial class InventoryScreen : Control
         }
         _statusBody.AddChild(attrs);
 
-        _statusBody.AddChild(Ui.Margin(Ui.Label("IN THE OTHER WORLDS", "Caption"), 0, 10, 0, 0));
-        foreach (var g in GameInfo.All.Where(g => g.Game != Home))
+        // The shared character as the other worlds see it: Cross Mode only (Classic characters are each their own).
+        if (_mode != PlayMode.Classic) _statusBody.AddChild(Ui.Margin(Ui.Label("IN THE OTHER WORLDS", "Caption"), 0, 10, 0, 0));
+        foreach (var g in GameInfo.All.Where(g => g.Game != Home && _mode != PlayMode.Classic))
         {
             if (!sheet.Games.TryGetValue(g.Game, out var view)) continue;
             var row = Ui.HBox(12);
@@ -832,7 +971,7 @@ public partial class InventoryScreen : Control
 
         // Totals from what is equipped.
         var catalog = InventoryData.Ready;
-        if (catalog != null && _draft != null)
+        if (catalog != null && _draft != null && _draft.Game == Game.Ds3)
         {
             var equipped = _draft.Slots.Select(s => _draft[s]).OfType<InventoryItem>().Select(catalog.Details).OfType<ItemDetails>().ToList();
             var armor = equipped.Where(x => x.Category == ItemCategory.Armor).ToList();
@@ -892,6 +1031,8 @@ public partial class InventoryScreen : Control
     /// </summary>
     public LaunchRequest RequestFor(Game game)
     {
+        // Classic plays the game's own save as it is: no character, no loadout goes along.
+        if (_mode == PlayMode.Classic) return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, null);
         if (_current != null && game == Home)
             return new LaunchRequest(game, _current.SavePath, _current.Character.Slot, _draft?.ToLoadout());
         if (_current != null)

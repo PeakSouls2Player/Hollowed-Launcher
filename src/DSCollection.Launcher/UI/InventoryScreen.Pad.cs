@@ -1,4 +1,5 @@
 using DSCollection.Launcher.Model.Inventory;
+using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.UI.Inventory;
 using DSCollection.Launcher.UI.Shell;
 using DSCollection.Launcher.UI.Shell.Pad;
@@ -24,22 +25,22 @@ public partial class InventoryScreen : IPadHints, IPadActions
     {
         if (FocusedSlot(focus) is EquipSlot slot)
         {
-            hints.Add(PadButton.A, "Change");
-            if (_draft?[slot] != null) hints.Add(PadButton.X, "Remove");
+            hints.Add(PadButton.A, _mode == PlayMode.Classic ? "Look" : "Change");
+            if (_draft?[slot] != null && _mode != PlayMode.Classic) hints.Add(PadButton.X, "Remove");
         }
         else if (focus is ItemTile && _itemGrid.IsAncestorOf(focus))
         {
-            hints.Add(PadButton.A, _selectedSlot != null ? "Equip" : "Select");
+            hints.Add(PadButton.A, _selectedSlot != null && _mode != PlayMode.Classic ? "Equip" : "Select");
             if (!_inspect.Disabled) hints.Add(PadButton.Y, "Inspect");
         }
-        if (_tab == Tab.Status) hints.Add(PadButton.Y, "Change body");
+        if (_tab == Tab.Status) hints.Add(PadButton.Y, _mode == PlayMode.Classic ? "Next game" : "Change body");
         hints.Add(PadButton.RStick, "Turn");
     }
 
     public bool PadAction(PadButton button)
     {
         var focus = GetViewport().GuiGetFocusOwner();
-        if (button == PadButton.X && FocusedSlot(focus) is EquipSlot slot && _draft?[slot] != null)
+        if (button == PadButton.X && _mode != PlayMode.Classic && FocusedSlot(focus) is EquipSlot slot && _draft?[slot] != null)
         {
             _draft.Unequip(slot);
             return true;
@@ -48,6 +49,13 @@ public partial class InventoryScreen : IPadHints, IPadActions
         if (_tab != Tab.Status)
         {
             InspectHighlighted();
+            return true;
+        }
+        // Classic: the next game's own character, in the switcher's order.
+        if (_mode == PlayMode.Classic)
+        {
+            var order = WorldStyle.All.Select(s => s.Game).ToList();
+            ChooseClassicGame(order[(order.IndexOf(_classicGame) + 1) % order.Count]);
             return true;
         }
         // The next game's body, in the order of the buttons under the stage.

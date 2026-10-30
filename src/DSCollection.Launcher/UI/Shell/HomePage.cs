@@ -279,7 +279,17 @@ public partial class HomePage : Control
         if (_modeChip == null) return;
         _modeChip.SetMode(mode);
         _guide?.Show(mode);
+        ShowTravel();
         ShowCard(_world, animate: true);
+    }
+
+    /// <summary>Travel names the mode: "TRAVEL TO LOTHRIC" (Cross) or "PLAY DARK SOULS III · CLASSIC", tinted to match.</summary>
+    void ShowTravel()
+    {
+        if (_travel == null) return;
+        _travel.Text = ModeStyle.TravelText(_mode, _world);
+        ModeStyle.PaintPrimary(_travel, _mode);
+        _modeChip?.AddThemeColorOverride("font_color", ModeStyle.Of(_mode));
     }
 
     /// <summary>Opens Cross and Classic side by side, with what a Classic launch of the chosen world moves on this PC.</summary>
@@ -337,7 +347,7 @@ public partial class HomePage : Control
             var b = _worldButtons[g];
             b.AddThemeColorOverride("font_color", g == game ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.45f));
         }
-        _travel.Text = $"TRAVEL TO {WorldStyle.For(game).Realm.ToUpperInvariant()}";
+        ShowTravel();
         ShowCard(game, animate: changed);
         ShowHub(game);
         SizeWorlds(game);
@@ -389,22 +399,32 @@ public partial class HomePage : Control
     {
         if (_name == null) return;
         var c = _roster.Home;
-        _cardCaption.Text = "YOUR CHARACTER";
+        _cardCaption.Text = "CROSS MODE  ·  YOUR SHARED CHARACTER";
+        _cardCaption.RemoveThemeColorOverride("font_color");
         _stats.QueueFreeChildren();
         if (_mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic)
         {
-            // Classic: no shared character; the game's own title screen picks one of its characters.
-            _cardCaption.Text = "CLASSIC";
+            // Classic: no shared character; this game's own save, whose title screen picks one of its characters.
+            _cardCaption.Text = $"CLASSIC MODE  ·  {ModeStyle.Short(game)}'S OWN CHARACTER";
+            _cardCaption.AddThemeColorOverride("font_color", ModeStyle.ClassicColor);
             // No stats in Classic: one rule under the title, not an empty block between two.
             _stats.Visible = _statsRule.Visible = _foot.Visible = false;
-            _name.Text = "Your own characters";
-            _line.Text = $"{WorldStyle.For(game).Title} as it ships";
+            var own = _roster.Of(game);
+            if (own != null && own != _shown)
+            {
+                _shown = own;
+                _view.ShowCharacter(own);
+            }
+            _name.Text = own?.Character.Name ?? (_roster.Loaded ? "No character yet" : "…");
+            _line.Text = own != null
+                ? $"Soul Level {own.Character.SoulLevel}  ·  {ModeStyle.Short(game)} as it ships"
+                : $"{ModeStyle.Short(game)} as it ships";
             _souls.Text = "";
             _time.Text = "";
             var guide = GuideFor(game);
             _problem.Text = guide is { Blocked: true }
                 ? guide.Status + " Open How it works for the file and what to do."
-                : "Starts at the game's own title screen through Steam, with that game's characters. No shared character, no mods, no save sync. Your Cross Mode character is kept safe and returns when you switch back.";
+                : $"Classic Mode covers all three games, each with its own characters. {ModeStyle.Short(game)} opens at its own title screen through Steam: no shared character, no mods, no save sync. Your Cross Mode character waits until you switch back.";
             _problem.AddThemeColorOverride("font_color", guide is { Blocked: true } ? LauncherTheme.Danger : LauncherTheme.TextDim);
             _problem.Visible = true;
             if (animate)

@@ -26,6 +26,13 @@ public partial class NavBar : Control
     HBoxContainer _subRow = null!;
     Control _sub = null!;
     Label _who = null!, _whoSub = null!;
+    // The play mode, always in sight: the edition under the mark and the bar's bottom edge in the mode's colour.
+    Label _edition = null!;
+    StyleBoxFlat _barStyle = null!;
+    DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
+
+    /// <summary>The mode badge was clicked: open "How will you play?".</summary>
+    public event Action? ModePressed;
     int _current = -1;
     string? _shownGroup;
 
@@ -61,8 +68,9 @@ public partial class NavBar : Control
         // The window's title bar and taskbar entry carry the product name. Not project.godot's config/name: that names
         // Godot's user data folder, which the multiplayer mod root falls back to.
         GetWindow().Title = "Dark Souls Hollowed Collection";
-        var bg = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.35f), BorderColor = LauncherTheme.Border };
-        bg.BorderWidthBottom = 1;
+        var bg = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.35f), BorderColor = new Color(ModeStyle.Of(_mode), 0.55f) };
+        bg.BorderWidthBottom = 2;
+        _barStyle = bg;
         bg.SetContentMarginAll(0);
         CustomMinimumSize = new Vector2(0, BarHeight);
         var panel = new PanelContainer { AnchorRight = 1, OffsetBottom = BarHeight };
@@ -79,7 +87,19 @@ public partial class NavBar : Control
         m1.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         m1.AddThemeFontSizeOverride("font_size", 15);
         mark.AddChild(m1);
-        mark.AddChild(Ui.Label("HOLLOWED COLLECTION", "Caption"));
+        // The edition being played is the mark itself: "Hollowed Collection" (Cross Mode, one character) or "Classic
+        // Trilogy" (each game as it shipped), in the mode's colour; the tooltip says what it means. Click to change.
+        _edition = Ui.Label("", "Caption");
+        mark.AddChild(_edition);
+        mark.MouseFilter = MouseFilterEnum.Stop;
+        mark.MouseDefaultCursorShape = CursorShape.PointingHand;
+        mark.TooltipText = "The version of the trilogy you are playing. Hollowed Collection (Cross Mode): one character across all three games. Classic Trilogy: each game with its own characters. Click to change it.";
+        mark.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) ModePressed?.Invoke();
+        };
+        mark.MouseEntered += () => mark.Modulate = new Color(1.15f, 1.15f, 1.15f);
+        mark.MouseExited += () => mark.Modulate = Colors.White;
         bar.AddChild(mark);
 
         bar.AddChild(Ui.Spacer());
@@ -122,7 +142,8 @@ public partial class NavBar : Control
         sub.AddChild(_subRow);
         AddChild(sub);
 
-        _thread = new ColorRect { Color = LauncherTheme.Accent, Size = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore };
+        _thread = new ColorRect { Color = ModeStyle.Of(_mode), Size = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore };
+        SetMode(_mode);
         AddChild(_thread);
         Resized += () => CallDeferred(MethodName.PlaceThread, false);
     }
@@ -133,6 +154,17 @@ public partial class NavBar : Control
         if (!IsInstanceValid(this) || !IsInstanceValid(_who) || !IsInstanceValid(_whoSub)) return;
         _who.Text = name;
         _whoSub.Text = detail.ToUpperInvariant();
+    }
+
+    /// <summary>Shows the play mode: the badge, the bar's bottom edge and the gold (Cross) or steel (Classic) thread.</summary>
+    public void SetMode(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode)
+    {
+        _mode = mode;
+        if (_edition == null || !IsInstanceValid(_edition)) return;
+        _edition.Text = ModeStyle.Edition(mode).ToUpperInvariant();
+        _edition.AddThemeColorOverride("font_color", ModeStyle.Of(mode));
+        _barStyle.BorderColor = new Color(ModeStyle.Of(mode), 0.55f);
+        _thread.Color = ModeStyle.Of(mode);
     }
 
     public void Select(int index)
