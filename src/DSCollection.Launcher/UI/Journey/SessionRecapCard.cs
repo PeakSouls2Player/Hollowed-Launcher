@@ -73,8 +73,6 @@ public partial class SessionRecapCard : Control
         _continue = new Button { Text = "CONTINUE", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(220, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
         _continue.Pressed += () => Close(journey: false);
         foot.AddChild(_continue);
-        _journey.FocusNeighborRight = _continue.GetPath();
-        _continue.FocusNeighborLeft = _journey.GetPath();
         col.AddChild(Ui.Margin(foot, 0, 10, 0, 0));
     }
 
