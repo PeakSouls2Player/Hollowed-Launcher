@@ -483,6 +483,7 @@ public sealed record BossModel(PartModel Part, Vector3 Size, bool Partial)
         if (big <= 0) return this;
         float k = largest / big;
         var meshes = Part.Meshes.Select(m => m with { Positions = m.Positions.Select(v => v * k).ToArray() }).ToList();
-        return this with { Part = new PartModel { Name = Part.Name, Meshes = meshes, Materials = Part.Materials, Textures = Part.Textures } };
+        // Bone names stay: the Bosses page's effects find a weapon by the bone carrying it.
+        return this with { Part = new PartModel { Name = Part.Name, Meshes = meshes, Materials = Part.Materials, Textures = Part.Textures, NodeNames = Part.NodeNames, NodeParents = Part.NodeParents } };
     }
 }

@@ -1,0 +1,62 @@
+game	boss_id	kind	colour	where	amount	note
+# Animated effects on the Bosses page's models (UI/Render/BossFx.cs). kind: flame (rising fire sprites), ember (sparks
+# drifting up), arc (lightning crackle), mist (slow soft puffs; dark or poison), light (a flickering light at the spot),
+# glow (the model's own emissive map flickers). where, space-separated, all must hold: glow = vertices where the
+# material's emissive map is bright (the hot areas the game lights); bone:<regex> = vertices carried mostly by a matching
+# bone; not-bone:<regex>; mesh:<regex> = meshes whose material name matches; all = every vertex. amount scales the
+# particle count (capped per stage). Bones and meshes from the chr files (DS2 c3050: the sword is R_Weapon, mesh WP).
+ds2	smelter-demon	flame	#ff7a2a	glow not-bone:Weapon	1	the body's molten seams burn
+ds2	smelter-demon	flame	#ff8a30	bone:R_Weapon	1.2	the flaming sword
+ds2	smelter-demon	ember	#ffb060	glow	0.6
+ds2	smelter-demon	glow	#ff7a2a	glow	1
+ds2	smelter-demon	light	#ff7a30	bone:R_Weapon	1
+ds2	blue-smelter-demon	flame	#4a9cff	glow not-bone:Weapon	1	the blue fire of the Iron Passage's Smelter
+ds2	blue-smelter-demon	flame	#5aa8ff	bone:R_Weapon	1.2
+ds2	blue-smelter-demon	ember	#9cc8ff	glow	0.6
+ds2	blue-smelter-demon	glow	#4a9cff	glow	1
+ds2	blue-smelter-demon	light	#4a8cff	bone:R_Weapon	1
+dsr	gwyn-lord-of-cinder	flame	#ff8a30	bone:R_weapon	1.3	Gwyn's sword burns with the First Flame
+dsr	gwyn-lord-of-cinder	ember	#ffb060	all	0.35	cinders off his body
+dsr	gwyn-lord-of-cinder	light	#ff8030	bone:R_weapon	1
+ds3	soul-of-cinder	flame	#ff8a30	bone:R_Weapon001	1	the shown weapon form burns
+ds3	soul-of-cinder	ember	#ffb060	glow	0.6
+ds3	soul-of-cinder	glow	#ff7a2a	glow	1
+ds3	soul-of-cinder	light	#ff8030	bone:R_Weapon001	0.8
+ds2	old-iron-king	flame	#ff6a20	glow	0.9	lava in his body
+ds2	old-iron-king	ember	#ffa050	glow	0.8
+ds2	old-iron-king	glow	#ff6a20	glow	1
+ds2	old-iron-king	light	#ff6020	glow	1
+ds2	fume-knight	flame	#ff4a2a	bone:L_Weapon	1	Fume Sword (left hand)
+ds2	fume-knight	mist	#3a1414	bone:L_Weapon	0.6
+ds2	fume-knight	light	#ff4020	bone:L_Weapon	0.7
+ds2	burnt-ivory-king	flame	#ff8a30	bone:L_Weapon	1.1	the king's burning sword
+ds2	burnt-ivory-king	ember	#ffb060	all	0.4
+ds2	burnt-ivory-king	light	#ff8030	bone:L_Weapon	0.8
+ds3	yhorm-the-giant	flame	#ff7a2a	bone:R_Weapon001	1	the machete's fire
+ds3	yhorm-the-giant	ember	#ffb060	glow	0.5
+ds3	yhorm-the-giant	glow	#ff7a2a	glow	1
+ds3	old-demon-king	flame	#ff6a20	glow not-bone:Weapon	1	a demon of the Chaos flame
+ds3	old-demon-king	flame	#ff8030	bone:R_Weapon001	0.8
+ds3	old-demon-king	ember	#ffa050	glow	0.7
+ds3	old-demon-king	glow	#ff6a20	glow	1
+ds3	old-demon-king	light	#ff6020	glow	1
+ds3	demon-prince	flame	#ff6a20	glow	0.8
+ds3	demon-prince	ember	#ffa050	glow	0.8
+ds3	demon-prince	glow	#ff6a20	glow	1
+ds3	nameless-king	arc	#cfe4ff	mesh:Sword	1	lightning along the Storm Curved Sword (two chrs side by side: bones merged away, so by mesh)
+ds3	nameless-king	light	#a8c8ff	mesh:Sword	0.8
+dsr	manus-father-of-the-abyss	mist	#2a1838	all	0.9	the Abyss seeping off him
+dsr	manus-father-of-the-abyss	ember	#7a4aa8	bone:R_weapon	0.4
+ds3	darkeater-midir	mist	#24142e	not-bone:Weapon	0.8	darkness off the Darkeater
+ds3	darkeater-midir	glow	#7a4aff	glow	1
+ds3	slave-knight-gael	mist	#2a1010	all	0.5	the Dark Soul he carries
+ds3	slave-knight-gael	ember	#c04040	bone:R_Weapon	0.4
+ds2	sinh-the-slumbering-dragon	mist	#6a8a3a	all	0.8	poison off his body
+ds2	sinh-the-slumbering-dragon	flame	#ff7a2a	all	0.3
+ds3	pontiff-sulyvahn	flame	#ff7a30	bone:R_Weapon001	0.9	Profaned Greatsword
+ds3	pontiff-sulyvahn	flame	#7a6aff	bone:L_Weapon001	0.9	Greatsword of Judgment
+ds3	twin-princes	ember	#ffe8b0	all	0.5	Lothric's holy light
+ds3	twin-princes	light	#ffe0a0	bone:R_Weapon001	0.6
+ds3	twin-princes	glow	#ffe0a0	glow	1
+ds3	dragonslayer-armour	arc	#ffe8a0	bone:R_Weapon001	1	the greataxe's lightning
+ds3	dragonslayer-armour	light	#ffe090	bone:R_Weapon001	0.6

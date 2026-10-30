@@ -338,6 +338,7 @@ public partial class CharacterView : SubViewportContainer
     {
         _maxZoom = MaxDistance;
         _homeYaw = 0;
+        ItemMesh = null;
         foreach (var child in _stage.GetChildren()) child.QueueFree();
     }
 
@@ -409,7 +410,7 @@ public partial class CharacterView : SubViewportContainer
         var holder = new Node3D();
         // Stand the item on the floor, centred.
         holder.Position = new Vector3(-aabb.GetCenter().X, -aabb.Position.Y + 0.05f, -aabb.GetCenter().Z);
-        holder.AddChild(new MeshInstance3D { Mesh = mesh });
+        holder.AddChild(ItemMesh = new MeshInstance3D { Mesh = mesh });
         _stage.AddChild(holder);
         float size = Mathf.Max(aabb.Size.X, Mathf.Max(aabb.Size.Y, aabb.Size.Z));
         // Aimed a little below the middle, so a tall boss's feet clear the caption under the stage.
@@ -423,6 +424,12 @@ public partial class CharacterView : SubViewportContainer
         FadeIn();
         SetStatus(caption);
     }
+
+    /// <summary>
+    /// The one item (or boss) <see cref="ShowItem(PartModel, string, float?)"/> put on the stage, one surface per part
+    /// mesh, in the part's own space; null once the stage shows something else. Effects are added beside it.
+    /// </summary>
+    public MeshInstance3D? ItemMesh { get; private set; }
 
     /// <summary>The lowest point of what is on the stage, in the stage's own space.</summary>
     float LowestPoint()

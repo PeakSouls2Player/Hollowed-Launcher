@@ -492,6 +492,8 @@ public partial class BossesPage : Control
         string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
         stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : $"{size}  ·  drag to turn",
             Mathf.DegToRad(entry.ViewYaw));
+        // The Smelter Demon's fire, Gwyn's sword, the Nameless King's lightning (data/bosses/fx.tsv).
+        BossFx.Attach(stage, game, boss.Id, model.Part);
     }
 
     async void LoadInfo(Game game, BossEntry boss, int generation, Func<int> latest, Action<BossInfo> show)
