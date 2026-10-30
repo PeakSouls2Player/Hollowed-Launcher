@@ -378,7 +378,10 @@ public static partial class Wikitext
         var parts = SplitTopLevel(inner, '|');
         string target = parts[0].Trim();
         string lt = target.TrimStart(':').ToLowerInvariant();
-        if (lt.StartsWith("file:") || lt.StartsWith("image:") || lt.StartsWith("media:") || lt.StartsWith("category:")) return "";
+        bool special = lt.StartsWith("file:") || lt.StartsWith("image:") || lt.StartsWith("media:") || lt.StartsWith("category:");
+        // [[:Category:Locations|location]] is a visible link in MediaWiki: keep its words (no page here to open).
+        if (special && target.StartsWith(':')) return Inline(parts.Count > 1 ? string.Join("|", parts.Skip(1)) : PipeTrick(target), ctx);
+        if (special) return "";
         // Interwiki and language links ("w:c:...", "es:...") have no page here: keep their words.
         bool interwiki = InterwikiPrefix().IsMatch(lt);
         string label = parts.Count > 1 ? string.Join("|", parts.Skip(1)) : target.TrimStart(':');
