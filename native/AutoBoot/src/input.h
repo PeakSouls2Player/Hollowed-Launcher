@@ -20,6 +20,19 @@ bool RealButtonsSeen();
 
 WORD ParseButton(const std::string& name);  // "A", "START", ... ; 0 when unknown
 
+// The real pad 0 as the game last polled it, before any faking or blocking.
+struct Pad {
+    bool connected = false;
+    WORD buttons = 0;
+    BYTE leftTrigger = 0, rightTrigger = 0;
+    SHORT lx = 0, ly = 0, rx = 0, ry = 0;
+};
+Pad LastRealPad();
+
+// While true, the game is handed a connected pad with nothing pressed (the overlay has the
+// pad). Real buttons are still recorded for LastRealPad.
+void SetBlockGame(bool block);
+
 }  // namespace xinput
 
 namespace keyboard {

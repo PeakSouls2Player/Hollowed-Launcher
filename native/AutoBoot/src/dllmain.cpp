@@ -14,16 +14,18 @@
 
 #include "games.h"
 #include "input.h"
+#include "log.h"
 #include "memory.h"
+#include "overlay.h"
 
 namespace autoboot {
 
 static HMODULE g_self = nullptr;
 static std::wstring g_dir;
 
-static std::wstring SiblingPath(const wchar_t* fileName) { return g_dir + L"\\" + fileName; }
+std::wstring SiblingPath(const wchar_t* fileName) { return g_dir + L"\\" + fileName; }
 
-static void Log(const char* fmt, ...) {
+void Log(const char* fmt, ...) {
     char msg[1024];
     va_list args;
     va_start(args, fmt);
@@ -168,6 +170,12 @@ static DWORD WINAPI Run(LPVOID) {
         Log("RESULT unsupported: host is not DarkSoulsRemastered.exe, DarkSoulsII.exe or DarkSoulsIII.exe");
         return 0;
     }
+    // The overlay gets its own thread only when [overlay] enabled = 1; otherwise nothing of it
+    // runs and D3D11 is never hooked.
+    if (overlay::Enabled()) {
+        HANDLE o = CreateThread(nullptr, 0, overlay::Run, nullptr, 0, nullptr);
+        if (o) CloseHandle(o);
+    }
     Config c = LoadConfig(game);
     Log("start game=%s skip_logos=%d autoload=%d input=%s buttons=%zu keys=%zu", GameName(game), c.skipLogos,
         c.autoload, c.input.c_str(), c.buttons.size(), c.keys.size());
@@ -271,7 +279,8 @@ static DWORD WINAPI Run(LPVOID) {
     }
 
     xinput::SetFakeButtons(0);
-    xinput::RemoveHooks();
+    // The overlay reads the pad and blocks game input through the same hooks, so they stay.
+    if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);
     return 0;
 }

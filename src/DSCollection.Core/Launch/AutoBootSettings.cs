@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using DSCollection.Core.Model;
+using DSCollection.Core.Overlay;
 
 namespace DSCollection.Core.Launch;
 
@@ -39,6 +40,9 @@ public sealed record AutoBootSettings
     public int StartDelayMs { get; init; }
     public int TimeoutMs { get; init; } = 120_000;
 
+    /// <summary>The in-game overlay (its own [overlay] section); null leaves it off.</summary>
+    public OverlaySettings? Overlay { get; init; }
+
     /// <summary>
     /// Starting values per game. The menu flows are written down from memory of the games and are
     /// not verified yet (docs/research/autoboot.md); the boot log is how they get confirmed.
@@ -65,6 +69,7 @@ public sealed record AutoBootSettings
         Line(sb, "hold_ms", HoldMs);
         Line(sb, "start_delay_ms", StartDelayMs);
         Line(sb, "timeout_ms", TimeoutMs);
+        if (Overlay is not null) sb.Append(Overlay.ToIniSection());
         return sb.ToString();
     }
 

@@ -1,0 +1,278 @@
+using System.IO.Pipes;
+using System.Text;
+using DSCollection.Core.Launch;
+using DSCollection.Core.Model;
+using DSCollection.Core.Overlay;
+
+namespace DSCollection.Core.Tests.Overlay;
+
+public sealed class OverlayProtocolTests
+{
+    [Fact]
+    public void Parse_ReadsEveryMessageTheDllSends()
+    {
+        var hello = Assert.IsType<OverlayEvent.Hello>(OverlayProtocol.Parse("hello\tds3\t4242\ttravel,quit"));
+        Assert.Equal(Game.Ds3, hello.Game);
+        Assert.Equal(4242, hello.ProcessId);
+        Assert.Contains("quit", hello.Calls);
+
+        Assert.Equal(new OverlayEvent.Rest(true, 68010), OverlayProtocol.Parse("rest\t1\t68010"));
+        Assert.Equal(new OverlayEvent.Rest(false, -1), OverlayProtocol.Parse("rest\t0"));
+        Assert.Equal(new OverlayEvent.PanelChanged(true), OverlayProtocol.Parse("overlay\topen"));
+        Assert.Equal(new OverlayEvent.TravelRequested(Game.Ds2, 10670000), OverlayProtocol.Parse("travel\tds2\t10670000\r"));
+        Assert.IsType<OverlayEvent.OpenLauncher>(OverlayProtocol.Parse("open_launcher"));
+        Assert.IsType<OverlayEvent.AtTitle>(OverlayProtocol.Parse("at_title"));
+        Assert.IsType<OverlayEvent.QuitFailed>(OverlayProtocol.Parse("quit_failed"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("hello\tds4\t1")]
+    [InlineData("travel\tds2\tabc")]
+    [InlineData("travel\tds2")]
+    [InlineData("something_new\t1")]
+    public void Parse_IgnoresWhatItDoesNotKnow(string line) => Assert.Null(OverlayProtocol.Parse(line));
+
+    [Fact]
+    public void Destinations_AreOneBatchWithCleanFields()
+    {
+        var text = OverlayProtocol.Destinations([
+            new OverlayDestination(Game.Ds3, 14000000, "Firelink Shrine", "Firelink Shrine", 1),
+            new OverlayDestination(Game.Dsr, 1012960, "Bad\tname\nhere", "Firelink Shrine", 1),
+        ]);
+        Assert.Equal(
+            "dest_begin\n" +
+            "dest\tds3\t14000000\tFirelink Shrine\tFirelink Shrine\t1\n" +
+            "dest\tdsr\t1012960\tBad name here\tFirelink Shrine\t1\n" +
+            "dest_end\n", text);
+    }
+
+    [Fact]
+    public void Character_PutsSummaryLinesLast()
+    {
+        var text = OverlayProtocol.Character(new OverlayCharacter("Ashen One", 42, 3, ["Vigor 27", "Strength 18"]));
+        Assert.Equal("character\tAshen One\t42\t3\tVigor 27\tStrength 18\n", text);
+    }
+
+    [Fact]
+    public void AutoBootIni_CarriesTheOverlaySectionOnlyWhenAsked()
+    {
+        Assert.DoesNotContain("[overlay]", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());
+        Assert.Contains("[overlay]\r\nenabled = 0\r\n", new OverlaySettings().ToIniSection());
+        var ini = (AutoBootSettings.DefaultFor(Game.Ds3) with { Overlay = new OverlaySettings { Enabled = true } }).ToIni();
+        Assert.Contains("[overlay]\r\nenabled = 1\r\n", ini);
+        foreach (var key in new[] { "toast", "hotkey", "pad_button", "rest_anims", "log_anims" })
+            Assert.Contains($"\r\n{key} = ", ini);
+    }
+}
+
+public sealed class OverlayHostTests
+{
+    private static async Task SayHelloAsync(string pipe, int pid, Task? stayUntil = null)
+    {
+        await using var game = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await game.ConnectAsync(5000);
+        await game.WriteAsync(Encoding.UTF8.GetBytes($"hello\tds3\t{pid}\t\n"));
+        await game.FlushAsync();
+        if (stayUntil is not null) await Task.WhenAny(stayUntil, Task.Delay(1000));
+    }
+
+    private static string UniquePipe() => "dsc-overlay-test-" + Guid.NewGuid().ToString("N")[..8];
+
+    [Fact]
+    public async Task Hello_GetsCharacterAndDestinations_AndEventsArrive()
+    {
+        var name = UniquePipe();
+        await using var host = new OverlayHost(name)
+        {
+            CharacterProvider = () => new OverlayCharacter("Ashen One", 42, 3, ["Vigor 27"]),
+            DestinationProvider = () => [new OverlayDestination(Game.Ds2, 10670000, "The Far Fire", "Majula", 1)],
+        };
+        var events = new List<OverlayEvent>();
+        var travel = new TaskCompletionSource<OverlayEvent.TravelRequested>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Received += e =>
+        {
+            lock (events) events.Add(e);
+            if (e is OverlayEvent.TravelRequested t) travel.TrySetResult(t);
+        };
+        host.Start();
+
+        await using var game = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await game.ConnectAsync(5000);
+        using var reader = new StreamReader(game, Encoding.UTF8, false, 4096, leaveOpen: true);
+        await using var writer = new StreamWriter(game, new UTF8Encoding(false), 4096, leaveOpen: true) { NewLine = "\n", AutoFlush = true };
+
+        await writer.WriteLineAsync("hello\tds3\t1234\ttravel,quit");
+        Assert.Equal("character\tAshen One\t42\t3\tVigor 27", await reader.ReadLineAsync());
+        Assert.Equal("dest_begin", await reader.ReadLineAsync());
+        Assert.Equal("dest\tds2\t10670000\tThe Far Fire\tMajula\t1", await reader.ReadLineAsync());
+        Assert.Equal("dest_end", await reader.ReadLineAsync());
+        Assert.Equal(Game.Ds3, host.ConnectedGame);
+
+        await writer.WriteLineAsync("rest\t1\t68010");
+        await writer.WriteLineAsync("travel\tds2\t10670000");
+        var request = await travel.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(new OverlayEvent.TravelRequested(Game.Ds2, 10670000), request);
+        lock (events) Assert.Contains(new OverlayEvent.Rest(true, 68010), events);
+
+        await host.SendAsync(OverlayProtocol.Quitout());
+        Assert.Equal("quitout", await reader.ReadLineAsync());
+    }
+
+    [Fact]
+    public async Task ANewGameCanConnectAfterTheFirstOneExits()
+    {
+        var name = UniquePipe();
+        await using var host = new OverlayHost(name);
+        var hellos = new List<int>();
+        var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Received += e =>
+        {
+            if (e is not OverlayEvent.Hello h) return;
+            lock (hellos) hellos.Add(h.ProcessId);
+            if (h.ProcessId == 2) second.TrySetResult();
+        };
+        host.Start();
+
+        // The first game says hello and exits; the second retries like dscboot.dll does, because a
+        // connect can land while the host is still replacing the dead pipe.
+        await SayHelloAsync(name, 1);
+        await Task.Delay(200);
+        for (var attempt = 0; attempt < 10 && !second.Task.IsCompleted; attempt++)
+        {
+            try { await SayHelloAsync(name, 2, stayUntil: second.Task); }
+            catch (IOException) { await Task.Delay(200); }
+        }
+        await second.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        lock (hellos) Assert.Equal([1, 2], hellos);
+    }
+}
+
+public sealed class OverlayTravelTests
+{
+    private sealed class FakeLink : IOverlayLink
+    {
+        public event Action<OverlayEvent>? Received;
+        public Game? ConnectedGame { get; set; } = Game.Ds3;
+        public List<string> Sent { get; } = [];
+        public Action<string>? OnSend { get; set; }
+
+        public Task SendAsync(string text, CancellationToken ct = default)
+        {
+            lock (Sent) Sent.Add(text);
+            OnSend?.Invoke(text);
+            return Task.CompletedTask;
+        }
+
+        public void Raise(OverlayEvent e) => Received?.Invoke(e);
+    }
+
+    private sealed class FakeSteps : ITravelSteps
+    {
+        public List<string> Calls { get; } = [];
+        public string? FailAt { get; init; }
+
+        private Task Step(string name)
+        {
+            lock (Calls) Calls.Add(name);
+            if (name == FailAt) throw new InvalidOperationException("disk full");
+            return Task.CompletedTask;
+        }
+
+        public Task CloseGameAsync(Game game, CancellationToken ct) => Step($"close {game}");
+        public Task SyncFromAsync(Game game, CancellationToken ct) => Step($"sync {game}");
+        public Task WriteToAsync(Game game, CancellationToken ct) => Step($"write {game}");
+        public Task BootAsync(Game game, int bonfireId, CancellationToken ct) => Step($"boot {game} {bonfireId}");
+    }
+
+    private static bool Lit(Game game, int id) => game == Game.Ds2 && id == 10670000;
+
+    [Fact]
+    public async Task ATripRunsEveryStepInOrder_AfterTheGameIsAtItsTitle()
+    {
+        var link = new FakeLink();
+        var steps = new FakeSteps();
+        link.OnSend = text => { if (text == "quitout\n") Task.Run(() => link.Raise(new OverlayEvent.AtTitle())); };
+        using var travel = new OverlayTravel(link, steps, Lit);
+
+        link.Raise(new OverlayEvent.TravelRequested(Game.Ds2, 10670000));
+        var result = await travel.Running!.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(TravelOutcome.Arrived, result.Outcome);
+        Assert.Equal(["close Ds3", "sync Ds3", "write Ds2", "boot Ds2 10670000"], steps.Calls);
+    }
+
+    [Fact]
+    public async Task AnUnlitBonfireIsRefused_AndNothingIsTouched()
+    {
+        var link = new FakeLink();
+        var steps = new FakeSteps();
+        using var travel = new OverlayTravel(link, steps, Lit);
+
+        var result = await travel.TravelAsync(Game.Ds3, Game.Ds2, 999);
+
+        Assert.Equal(TravelOutcome.Rejected, result.Outcome);
+        Assert.Empty(steps.Calls);
+        Assert.DoesNotContain("quitout\n", link.Sent);
+        Assert.StartsWith("toast\t", link.Sent.Single());
+    }
+
+    [Fact]
+    public async Task AFailedQuitLeavesThePlayerInTheWorld()
+    {
+        var link = new FakeLink();
+        var steps = new FakeSteps();
+        link.OnSend = text => { if (text == "quitout\n") Task.Run(() => link.Raise(new OverlayEvent.QuitFailed())); };
+        using var travel = new OverlayTravel(link, steps, Lit);
+
+        var result = await travel.TravelAsync(Game.Ds3, Game.Ds2, 10670000).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(TravelOutcome.QuitFailed, result.Outcome);
+        Assert.Empty(steps.Calls);
+    }
+
+    [Fact]
+    public async Task NoTitleInTime_ClosesAndWritesNothing()
+    {
+        var link = new FakeLink();
+        var steps = new FakeSteps();
+        using var travel = new OverlayTravel(link, steps, Lit) { TitleTimeout = TimeSpan.FromMilliseconds(100) };
+
+        var result = await travel.TravelAsync(Game.Ds3, Game.Ds2, 10670000);
+
+        Assert.Equal(TravelOutcome.TitleTimeout, result.Outcome);
+        Assert.Empty(steps.Calls);
+    }
+
+    [Fact]
+    public async Task AStepFailure_StopsTheTrip_AndSaysWhere()
+    {
+        var link = new FakeLink();
+        var steps = new FakeSteps { FailAt = "write Ds2" };
+        link.OnSend = text => { if (text == "quitout\n") Task.Run(() => link.Raise(new OverlayEvent.AtTitle())); };
+        using var travel = new OverlayTravel(link, steps, Lit);
+
+        var result = await travel.TravelAsync(Game.Ds3, Game.Ds2, 10670000).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(TravelOutcome.Failed, result.Outcome);
+        Assert.Contains("writing the Ds2 save", result.Message);
+        Assert.Equal(["close Ds3", "sync Ds3", "write Ds2"], steps.Calls);
+    }
+
+    [Fact]
+    public async Task ASecondRequestWhileTravelling_IsTurnedAway()
+    {
+        var link = new FakeLink();
+        var steps = new FakeSteps();
+        using var travel = new OverlayTravel(link, steps, Lit) { TitleTimeout = TimeSpan.FromSeconds(5) };
+
+        link.Raise(new OverlayEvent.TravelRequested(Game.Ds2, 10670000));
+        var first = travel.Running;
+        link.Raise(new OverlayEvent.TravelRequested(Game.Ds2, 10670000));
+
+        Assert.Same(first, travel.Running);
+        Assert.Contains("toast\tAlready travelling\n", link.Sent);
+        link.Raise(new OverlayEvent.AtTitle());
+        Assert.Equal(TravelOutcome.Arrived, (await first!.WaitAsync(TimeSpan.FromSeconds(5))).Outcome);
+    }
+}
