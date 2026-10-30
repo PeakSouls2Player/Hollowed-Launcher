@@ -60,7 +60,8 @@ public sealed class GameBooterDirectTests : IDisposable
 
     GameBooter Booter(List<Injected> injected, Action<Process>? onInject = null, Func<Process, Game, bool>? isGame = null,
         Func<Game, DateTime, TimeSpan, IReadOnlySet<int>, CancellationToken, Task<Process?>>? find = null,
-        bool early = false, List<string>? gateCalls = null, Func<Process, int?>? exitCode = null) =>
+        bool early = false, List<string>? gateCalls = null, Func<Process, int?>? exitCode = null,
+        Func<Process, string, uint>? confirm = null, List<int>? killed = null, List<Game>? sweeps = null) =>
         new(Dll(), WorkDir)
         {
             ExitCodeOf = exitCode ?? (_ => 0),
@@ -68,6 +69,9 @@ public sealed class GameBooterDirectTests : IDisposable
             EarlyInjection = early,
             Inject = (p, _, _) => { injected.Add(new(p.Id, DateTime.Now)); onInject?.Invoke(p); },
             IsGameProcess = isGame ?? ((_, _) => true),
+            ConfirmServerBlock = confirm ?? ((_, _) => GameBooter.ServerBlockOk),
+            Kill = p => killed?.Add(p.Id),
+            KillStartedSince = (g, _) => { sweeps?.Add(g); return 0; },
             FindProcess = find ?? ((_, _, _, _, _) => Task.FromResult<Process?>(null)),
             Gate = (p, cap, _) =>
             {
@@ -299,6 +303,8 @@ public sealed class GameBooterDirectTests : IDisposable
         {
             FallbackScript = _ => null,
             Inject = (p, _, _) => { injected.Add(new(p.Id, DateTime.Now)); Log(p.Id, "RESULT ok"); },
+            ConfirmServerBlock = (_, _) => GameBooter.ServerBlockOk,
+            KillStartedSince = (_, _) => 0,
             FindProcess = (_, _, _, _, _) => { searched++; return Task.FromResult<Process?>(null); },
             // IsGameProcess: the real default
         };
@@ -330,5 +336,105 @@ public sealed class GameBooterDirectTests : IDisposable
         Assert.Equal(AppDataPaths.Autoboot, GameBooter.DefaultWorkDir);
         Assert.StartsWith(AppDataPaths.Root + Path.DirectorySeparatorChar, GameBooter.DefaultWorkDir);
         Assert.StartsWith(Path.GetFullPath(Path.GetTempPath()), GameBooter.DefaultWorkDir);
+    }
+
+    // ---- the FromSoftware server block (native/AutoBoot/src/serverblock.h): proven, or the game is closed
+
+    [Fact]
+    public async Task A_confirmed_server_block_lets_the_boot_go_on()
+    {
+        var injected = new List<Injected>();
+        var killed = new List<int>();
+        var asked = new List<int>();
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok"), killed: killed,
+            confirm: (p, _) => { asked.Add(p.Id); return GameBooter.ServerBlockOk; });
+        var game = Spawn();
+        var result = await booter.BootAsync(booter.Begin(Game.Dsr, Quick), game, DateTime.Now);
+
+        Assert.Equal(BootOutcome.Ok, result.Outcome);
+        Assert.Equal([game.Id], asked);
+        Assert.Equal(game.Id, booter.ServerBlockConfirmedPid);
+        Assert.Empty(killed);
+    }
+
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(1u)]
+    public async Task A_server_block_that_does_not_confirm_closes_the_game(uint answer)
+    {
+        var injected = new List<Injected>();
+        var killed = new List<int>();
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok"), killed: killed, confirm: (_, _) => answer);
+        var game = Spawn();
+        var result = await booter.BootAsync(booter.Begin(Game.Ds3, Quick), game, DateTime.Now);
+
+        Assert.Equal(BootOutcome.ServerBlockFailed, result.Outcome);
+        Assert.Equal([game.Id], killed);
+        Assert.Null(booter.ServerBlockConfirmedPid);
+        Assert.Contains("FromSoftware", result.Detail);
+    }
+
+    [Fact]
+    public async Task A_server_block_call_that_throws_closes_the_game()
+    {
+        var killed = new List<int>();
+        var booter = Booter([], killed: killed, confirm: (_, _) => throw new TimeoutException("DscServerBlock did not return in time."));
+        var game = Spawn();
+        var result = await booter.BootAsync(booter.Begin(Game.Ds2, Quick), game, DateTime.Now);
+
+        Assert.Equal(BootOutcome.ServerBlockFailed, result.Outcome);
+        Assert.Equal([game.Id], killed);
+        Assert.Contains("did not return in time", result.Detail);
+    }
+
+    [Fact]
+    public async Task A_boot_dll_that_cannot_be_loaded_closes_the_game_instead_of_the_key_script()
+    {
+        var killed = new List<int>();
+        var booter = Booter([], onInject: _ => throw new InvalidOperationException("LoadLibraryW failed"), killed: killed);
+        var game = Spawn();
+        var result = await booter.BootAsync(booter.Begin(Game.Dsr, Quick), game, DateTime.Now);
+
+        Assert.Equal(BootOutcome.ServerBlockFailed, result.Outcome);
+        Assert.Equal([game.Id], killed);
+    }
+
+    [Fact]
+    public async Task A_boot_that_never_proves_the_block_sweeps_for_a_late_copy_of_the_game()
+    {
+        var sweeps = new List<Game>();
+        var booter = Booter([], sweeps: sweeps); // the start returns nothing and no game is ever found
+        var result = await booter.BootAsync(Game.Ds3, () => null, Quick);
+
+        Assert.Equal(BootOutcome.NoResult, result.Outcome); // nothing was running to close
+        Assert.Equal([Game.Ds3], sweeps);
+    }
+
+    [Fact]
+    public async Task Without_the_requirement_nothing_is_confirmed_or_closed()
+    {
+        var killed = new List<int>();
+        var sweeps = new List<Game>();
+        var asked = 0;
+        var booter = Booter([], onInject: p => Log(p.Id, "RESULT ok"), killed: killed, sweeps: sweeps,
+            confirm: (_, _) => { asked++; return 0; });
+        var game = Spawn();
+        var result = await booter.BootAsync(booter.Begin(Game.Dsr, Quick with { RequireServerBlock = false }), game, DateTime.Now);
+
+        Assert.Equal(BootOutcome.Ok, result.Outcome);
+        Assert.Equal(0, asked);
+        Assert.Empty(killed);
+        Assert.Empty(sweeps);
+    }
+
+    [Fact]
+    public void The_ini_carries_the_server_block_and_requires_it_by_default()
+    {
+        var ini = new AutoBootSettings().ToIni();
+        Assert.Contains("[serverblock]\r\nmode = all\r\nrequired = 1\r\n", ini);
+        Assert.Contains("[autoboot]\r\nenabled = 1\r\n", ini);
+        var coop = new AutoBootSettings { ServerBlock = ServerBlockMode.FromSoftware, Enabled = false }.ToIni();
+        Assert.Contains("mode = fromsoftware", coop);
+        Assert.Contains("[autoboot]\r\nenabled = 0\r\n", coop);
     }
 }

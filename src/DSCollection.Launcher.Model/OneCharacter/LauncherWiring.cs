@@ -205,16 +205,32 @@ public sealed class LauncherWiring
         };
     };
 
-    /// <summary>The boot DLL's settings for this launch: <c>OfflineConfirmed</c> only from a fresh confirmed guard decision.</summary>
-    public AutoBootSettings BootSettingsFor(Game game) => AutoBootSettings.DefaultFor(game) with { OfflineConfirmed = Guard.OfflineConfirmedFor(game) };
+    /// <summary>
+    /// The boot DLL's settings for this launch: <c>OfflineConfirmed</c> only from a fresh confirmed guard decision; the
+    /// server block always required, refusing everything for a retail start and FromSoftware's names for Seamless Co-op and
+    /// the private server (which carry their own traffic).
+    /// </summary>
+    public AutoBootSettings BootSettingsFor(Game game) => AutoBootSettings.DefaultFor(game) with
+    {
+        OfflineConfirmed = Guard.OfflineConfirmedFor(game),
+        RequireServerBlock = true,
+        ServerBlock = RouteOf(Guard.LastResult(game)) == LaunchRoute.Retail ? ServerBlockMode.All : ServerBlockMode.FromSoftware,
+    };
 
     /// <summary>
     /// Sets <c>launcher.Booter</c> so the boot function gets <see cref="BootSettingsFor"/> of the game being started, e.g.
     /// <c>(game, start, boot, ct) =&gt; booter.BootAsync(game, start, boot, ct)</c>. The settings are taken when the start
     /// happens, after the guard's last check (StarterOverride runs before the Booter).
+    /// <paramref name="blocksServers"/>: the boot function always hands the settings to <c>GameBooter</c>, which proves the
+    /// in-game server block or closes the game. Then the guard no longer needs Steam offline for a Collection start
+    /// (<see cref="OfflineGuardStep.ServerBlock"/>). A boot function that may start the game without it must pass false.
     /// </summary>
-    public void UseBooter(GameLauncher launcher, Func<Game, Func<Process?>, AutoBootSettings, CancellationToken, Task<string>> boot) =>
+    public void UseBooter(GameLauncher launcher, Func<Game, Func<Process?>, AutoBootSettings, CancellationToken, Task<string>> boot,
+        bool blocksServers = false)
+    {
         launcher.Booter = (game, start, ct) => boot(game, start, BootSettingsFor(game), ct);
+        Guard.ServerBlock = blocksServers ? _ => true : null;
+    }
 }
 
 /// <summary>

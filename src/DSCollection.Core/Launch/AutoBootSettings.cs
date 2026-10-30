@@ -5,6 +5,15 @@ using DSCollection.Core.Overlay;
 
 namespace DSCollection.Core.Launch;
 
+/// <summary>What dscboot.dll's in-game server block refuses (dscboot.ini [serverblock] mode).</summary>
+public enum ServerBlockMode
+{
+    /// <summary>Every name but localhost, every address but loopback: nothing leaves the game.</summary>
+    All,
+    /// <summary>Only FromSoftware's names (Seamless Co-op, the private server).</summary>
+    FromSoftware,
+}
+
 /// <summary>How dscboot.dll drives the start of a game. Written to dscboot.ini before each launch.</summary>
 public sealed record AutoBootSettings
 {
@@ -19,6 +28,24 @@ public sealed record AutoBootSettings
     /// game starts through Seamless Co-op or the private server. Without it the DLL never patches code (input only).
     /// </summary>
     public bool OfflineConfirmed { get; init; }
+
+    /// <summary>
+    /// Skip-title boot on (default). Off: the DLL still goes in for the server block, but presses, hides and patches nothing.
+    /// </summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>
+    /// What the in-game server block ([serverblock], native/AutoBoot/src/serverblock.h) refuses: <see cref="ServerBlockMode.All"/>
+    /// (default: nothing leaves the game) or <see cref="ServerBlockMode.FromSoftware"/> (Seamless Co-op and the private server,
+    /// which carry their own traffic: only FromSoftware's names).
+    /// </summary>
+    public ServerBlockMode ServerBlock { get; init; } = ServerBlockMode.All;
+
+    /// <summary>
+    /// The game may only run with the server block proven in place (default). <see cref="GameBooter"/> closes the game when the
+    /// DLL cannot go in or its <c>DscServerBlock</c> does not confirm, and the DLL closes it itself when its block fails.
+    /// </summary>
+    public bool RequireServerBlock { get; init; } = true;
 
     /// <summary>The logo patch is applied only for a run confirmed offline.</summary>
     public bool PatchLogos => SkipLogos && OfflineConfirmed;
@@ -117,7 +144,7 @@ public sealed record AutoBootSettings
         var sb = new StringBuilder();
         sb.Append("; Written by the DSCollection launcher before each game start. Read by dscboot.dll.\r\n");
         sb.Append("[autoboot]\r\n");
-        Line(sb, "enabled", "1");
+        Line(sb, "enabled", Enabled ? "1" : "0");
         Line(sb, "skip_logos", PatchLogos ? "1" : "0");
         Line(sb, "autoload", Autoload ? "1" : "0");
         Line(sb, "input", Input);
@@ -137,6 +164,9 @@ public sealed record AutoBootSettings
             if (WarpFlag is uint flag) Line(sb, "warp_flag", flag.ToString(CultureInfo.InvariantCulture));
             if (WarpRaw) Line(sb, "warp_raw", "1");
         }
+        sb.Append("[serverblock]\r\n");
+        Line(sb, "mode", ServerBlock == ServerBlockMode.FromSoftware ? "fromsoftware" : "all");
+        Line(sb, "required", RequireServerBlock ? "1" : "0");
         if (Ds3Casts)
         {
             sb.Append("[casts]\r\n");

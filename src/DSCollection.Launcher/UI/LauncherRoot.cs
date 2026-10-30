@@ -290,14 +290,18 @@ public partial class LauncherRoot : Control
             _wiring.UseBooter(_launcher, async (game, start, boot, ct) =>
             {
                 if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
-                if (!_ui.AutoBoot)
+                // Always through the booter, also with the skip-title boot off: it proves the in-game block of
+                // FromSoftware's servers or closes the game, so Steam's online state never matters.
+                var result = await booter.BootAsync(game, start, BootSettingsFor(game) with
                 {
-                    start();
-                    return "Started normally (skip-title boot is off in Settings).";
-                }
-                var result = await booter.BootAsync(game, start, BootSettingsFor(game) with { OfflineConfirmed = boot.OfflineConfirmed }, ct);
+                    Enabled = _ui.AutoBoot,
+                    OfflineConfirmed = boot.OfflineConfirmed,
+                    ServerBlock = boot.ServerBlock,
+                    RequireServerBlock = boot.RequireServerBlock,
+                }, ct);
+                if (result.Outcome == BootOutcome.ServerBlockFailed) throw new InvalidOperationException(result.Detail);
                 return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
-            });
+            }, blocksServers: true);
         }
 
         // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
@@ -767,7 +771,9 @@ public partial class LauncherRoot : Control
             Path.Combine(LauncherSettings.DefaultDirectory, "dscboot.dll"),
             Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "native", "AutoBoot", "prebuilt", "dscboot.dll")),
         ];
-        return candidates.FirstOrDefault(p => p.Length > 0 && File.Exists(p));
+        // A copy with the FromSoftware server block comes first: an older one makes every boot close the game (fail closed).
+        return candidates.FirstOrDefault(p => p.Length > 0 && File.Exists(p) && DllInjector.HasExport(p, GameBooter.ServerBlockExport))
+            ?? candidates.FirstOrDefault(p => p.Length > 0 && File.Exists(p));
     }
 
     /// <summary>ds3os Injector.dll for the private-server start (its folder also holds the steam_appid.txt marker).</summary>

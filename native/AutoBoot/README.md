@@ -37,6 +37,8 @@ The launcher writes this file next to the DLL (`AutoBootSettings.ToIni`). You ca
 | `settle_ms` | 1500 | how long the player must exist before stopping |
 | `no_state_ms` | 20000 | give up (pressing nothing) if the game's state is not found by then |
 
+`[serverblock]` (`src/serverblock.h`): `mode` = `all` (default: no name but localhost resolves, no address but loopback is reached) or `fromsoftware` (only FromSoftware's names are refused; Seamless Co-op and the private server); `required` = 1 (default: the DLL closes the game when the block cannot be put in place). The launcher calls the export `DscServerBlock` right after the load and closes the game unless it returns `0x53420001`. Test: `test/serverblock_test.cpp` (build line at its top).
+
 Press Esc or any pad button to take over at any time.
 
 The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the

@@ -49,6 +49,38 @@ public sealed class OfflineGuardStepTests : IDisposable
         Assert.False(g.LastResult(Game.Dsr)!.Allowed);
     }
 
+    [Theory]
+    [InlineData(SteamMode.Online)]
+    [InlineData(SteamMode.Unknown)]
+    public async Task With_the_in_game_server_block_Steam_state_does_not_matter(SteamMode mode)
+    {
+        int probes = 0;
+        var steam = new SteamOnlineState(mode, "Steam is running but nobody is signed in", []);
+        var g = new OfflineGuardStep(() => { probes++; return steam; }, Written) { ServerBlock = _ => true };
+        var r = await g.RunAsync(Req(Game.Dsr), default);
+        Assert.True(r.Ok, r.Message);
+        Assert.Equal(OfflineBasis.ServerBlock, g.LastResult(Game.Dsr)!.Basis);
+        Assert.True(g.OfflineConfirmedFor(Game.Dsr));
+        Assert.Null(await g.StarterOverride(Game.Dsr, default)); // the retail start goes ahead, checked again without Steam
+        Assert.Equal(0, probes);
+    }
+
+    [Fact]
+    public async Task Classic_is_not_booted_so_the_server_block_does_not_cover_it()
+    {
+        var g = new OfflineGuardStep(() => Online, Written) { ServerBlock = _ => true };
+        var r = await g.RunAsync(new LaunchRequest(Game.Ds2, null, null, null, Launch.Classic.PlayMode.Classic), default);
+        Assert.False(r.Ok);
+        Assert.Contains("Go Offline", r.Message);
+    }
+
+    [Fact]
+    public async Task A_server_block_answer_that_throws_counts_as_no_block()
+    {
+        var g = new OfflineGuardStep(() => Online, Written) { ServerBlock = _ => throw new InvalidOperationException("no booter") };
+        Assert.False((await g.RunAsync(Req(Game.Ds3), default)).Ok);
+    }
+
     [Fact]
     public async Task Unknown_Steam_state_counts_as_online()
     {

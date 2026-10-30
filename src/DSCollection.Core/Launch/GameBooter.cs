@@ -74,6 +74,17 @@ public sealed class GameBooter
     internal Func<Game, DateTime, TimeSpan, IReadOnlySet<int>, CancellationToken, Task<Process?>> FindProcess { get; init; } =
         (game, after, timeout, ignore, ct) => GameProcesses.WaitForNewAsync(game, after, timeout, ignore, ct);
     internal Action<Process, string, TimeSpan> Inject { get; init; } = DllInjector.Inject;
+    /// <summary>Calls the DLL's DscServerBlock in the game; its exit code (<see cref="ServerBlockOk"/> = in place and self-tested).</summary>
+    internal Func<Process, string, uint> ConfirmServerBlock { get; init; } =
+        (p, dll) => DllInjector.CallExport(p, dll, ServerBlockExport, TimeSpan.FromSeconds(10));
+    /// <summary>Closes a game whose server block is not proven. Test seam.</summary>
+    internal Action<Process> Kill { get; init; } = p => { try { p.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } };
+    /// <summary>Closes every process of the game started at or after the time given (the one a failed boot could not prove). Test seam.</summary>
+    internal Func<Game, DateTime, int> KillStartedSince { get; init; } = GameProcesses.KillStartedSince;
+
+    /// <summary>dscboot.dll's export that puts the in-game FromSoftware server block in place (native/AutoBoot/src/serverblock.h).</summary>
+    public const string ServerBlockExport = "DscServerBlock";
+    public const uint ServerBlockOk = 0x53420001;
     internal Func<Process, TimeSpan, CancellationToken, Task<DirectStart.InjectionGate>> Gate { get; init; } = DirectStart.WaitUntilInjectableAsync;
     internal Func<Process, Game, bool> IsGameProcess { get; init; } = IsGameItself;
     internal Func<Process, bool> HasExited { get; init; } = p => p.HasExited;
@@ -141,8 +152,27 @@ public sealed class GameBooter
     private async Task<BootResult> RunAsync(BootStart begun, Process? direct, DateTime? createdAt, CancellationToken ct)
     {
         var timeline = new BootTimeline(begun.Game, begun.Requested);
-        var result = await BootCoreAsync(begun.Game, begun.Settings, begun.Dll, begun.Requested, direct, createdAt,
-            t => timeline = t(timeline), ct).ConfigureAwait(false);
+        ServerBlockConfirmedPid = null;
+        BootResult result;
+        try
+        {
+            result = await BootCoreAsync(begun.Game, begun.Settings, begun.Dll, begun.Requested, direct, createdAt,
+                t => timeline = t(timeline), ct).ConfigureAwait(false);
+        }
+        catch when (begun.Settings.RequireServerBlock && ServerBlockConfirmedPid == null)
+        {
+            KillStartedSince(begun.Game, begun.Requested); // a cancelled or failed boot leaves no unproven game running
+            throw;
+        }
+        // Every way out without a proven block (the game never found, kept exiting, ...) closes any copy of the game this
+        // start brought up, so one that comes up late is not left running unblocked.
+        if (begun.Settings.RequireServerBlock && ServerBlockConfirmedPid == null)
+        {
+            int closed = KillStartedSince(begun.Game, begun.Requested);
+            if (closed > 0 && result.Outcome != BootOutcome.ServerBlockFailed)
+                result = new BootResult(BootOutcome.ServerBlockFailed,
+                    $"{result.Detail} The block of FromSoftware's servers was never confirmed, so no copy of the game is left running.");
+        }
         timeline = timeline with { Finished = DateTime.Now, Outcome = result.Outcome.ToString() };
         LastTimeline = timeline;
         timeline.AppendTo(TimesPath);
@@ -166,6 +196,7 @@ public sealed class GameBooter
         int? previous = null;   // the pid tried last, which exited: the one a relaunch line names
         for (var attempt = 0; attempt < 3; attempt++)
         {
+            ServerBlockConfirmedPid = null; // only the pid this attempt boots counts
             bool ours = attempt == 0 && direct != null;
             var wait = previous is null ? TimeSpan.FromSeconds(90) : RelaunchWait;
             Process? found = ours ? null
@@ -205,7 +236,28 @@ public sealed class GameBooter
                     continue;
                 }
                 Report($"Could not load the boot DLL: {e.Message}");
+                if (settings.RequireServerBlock) return Refuse(game, process, $"the boot DLL could not be loaded ({e.Message})");
                 return await FallbackAsync(game, process, new BootResult(BootOutcome.NoResult, e.Message), ct).ConfigureAwait(false);
+            }
+
+            // The FromSoftware server block: proven in place now, or the game is closed (fail closed, whatever Steam's state).
+            if (settings.RequireServerBlock)
+            {
+                uint code;
+                string? why = null;
+                try { code = ConfirmServerBlock(process, dll); }
+                catch (Exception e) when (e is not OperationCanceledException) { code = 0; why = e.Message; }
+                if (code != ServerBlockOk)
+                {
+                    if (HasExited(process))
+                    {
+                        if (Crashed(game, process) is { } crashedAtBlock) return crashedAtBlock;
+                        continue;
+                    }
+                    return Refuse(game, process, why ?? $"{ServerBlockExport} answered 0x{code:x8}");
+                }
+                ServerBlockConfirmedPid = process.Id;
+                Report($"FromSoftware server block in place in pid {process.Id} ({settings.ServerBlock})");
             }
 
             var result = await WaitForResultAsync(process, TimeSpan.FromMilliseconds(settings.TimeoutMs + 15_000), ct).ConfigureAwait(false);
@@ -222,6 +274,19 @@ public sealed class GameBooter
                 : result;
         }
         return new BootResult(BootOutcome.NoResult, "The game kept exiting before it finished starting.");
+    }
+
+    /// <summary>The pid whose server block the last boot proved (null: none was proven).</summary>
+    public int? ServerBlockConfirmedPid { get; private set; }
+
+    /// <summary>Closes a game whose server block is not proven, and says why.</summary>
+    private BootResult Refuse(Game game, Process process, string why)
+    {
+        Kill(process);
+        var detail = $"{GameProcesses.ProcessName(game)}.exe (pid {process.Id}) was closed: the block of FromSoftware's servers could not be confirmed ({why}). " +
+            "A Collection character never plays where it could reach them.";
+        Report(detail);
+        return new BootResult(BootOutcome.ServerBlockFailed, detail);
     }
 
     /// <summary>

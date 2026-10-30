@@ -41,6 +41,28 @@ public static class GameProcesses
         return null;
     }
 
+    /// <summary>
+    /// Closes every process of the game started at or after <paramref name="startedAfter"/> (the same 2 s slack), and any whose
+    /// start time cannot be read (fail closed: it may be the one just started). For a start whose server block was not proven.
+    /// </summary>
+    public static int KillStartedSince(Game game, DateTime startedAfter)
+    {
+        int closed = 0;
+        foreach (var p in Process.GetProcessesByName(ProcessName(game)))
+        {
+            using (p)
+            {
+                bool ours;
+                try { ours = p.StartTime >= startedAfter.AddSeconds(-2); }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { ours = true; }
+                if (!ours) continue;
+                try { p.Kill(); closed++; }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+        }
+        return closed;
+    }
+
     private static bool StartedAfter(Process p, DateTime startedAfter)
     {
         try

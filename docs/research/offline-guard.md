@@ -5,6 +5,39 @@ Status 2026-10-30. Owner: the guard thread. Code: `src/DSCollection.Launcher.Mod
 (36 tests, all pass, observed; 6 added by the verify pass, section 8). Labels: **observed** (seen here: code, tests, files), **inferred** (from community sources or
 reasoning, not checked on Michael's PC), **unknown**.
 
+## 0. Update 2026-10-30: the in-game server block (Steam's state no longer matters)
+
+Michael's rule after a DSR Travel was refused with Steam running but signed out: Steam only checks the game files; a
+Collection character must never reach FromSoftware's servers whatever Steam's state is, and he must never have to touch
+Steam. So the guarantee moved into the game process (observed in code and tests; not yet watched in a real game boot):
+
+- **dscboot.dll blocks the servers** (`native/AutoBoot/src/serverblock.cpp`). It hooks Winsock's name lookups
+  (getaddrinfo, GetAddrInfoW, GetAddrInfoExA/W, gethostbyname, WSAAsyncGetHostByName, WSAConnectByNameA/W), the DNS API
+  (DnsQuery_A/W/UTF8, DnsQueryEx) and, in mode `all`, every connect and datagram (connect, WSAConnect, ConnectEx through
+  WSAIoctl, sendto, WSASendTo, WSASendMsg). Mode `all` (a normal Collection start) refuses every name but localhost and
+  every address but loopback: nothing leaves the game. Mode `fromsoftware` (Seamless Co-op, the private server, which
+  carry their own traffic) refuses only names containing "fromsoft". The DS3 exe imports getaddrinfo and gethostbyname
+  (observed in an unpacked dump); its server name is not in the image as text (encrypted, inferred), which is why the
+  block works on whatever name reaches the resolver instead of a list of names.
+- **Proven before the game plays.** `GameBooter` calls the export `DscServerBlock` on a remote thread right after the DLL
+  loads. It hooks, then self-tests through the real exports (a FromSoftware lookup must be refused; in `all`, a UDP connect
+  to 192.0.2.1 too; none of it touches the network) and returns 0x53420001. Any other answer, a DLL that will not load, or a
+  boot that never proves a pid closes the game (`BootOutcome.ServerBlockFailed`; a sweep closes any copy that came up late).
+  The DLL also closes the game itself when its block fails (`[serverblock] required = 1`), and a watchdog repeats the
+  self-test every 2 s and closes the game after two failures in a row.
+- **The guard** (`OfflineGuardStep.ServerBlock`, basis `OfflineBasis.ServerBlock`) passes a retail Collection start
+  without asking Steam when the launcher boots through `LauncherWiring.UseBooter(..., blocksServers: true)`. The launcher
+  now always boots through the booter (the skip-title switch only turns the presses off). Classic is not booted, so a
+  Classic start of a save that still holds the launcher-written slot keeps the Steam-offline rule below.
+- Test: `native/AutoBoot/test/serverblock_test.cpp` (both modes pass on Michael's PC, observed);
+  `GameBooterDirectTests` (confirm, refuse, throw, DLL not loaded, sweep); `OfflineGuardStepTests` (Steam online or
+  unknown passes with the block; Classic does not).
+- Window left: the game runs for the injection delay (about 100 ms after a direct start, observed in boot-times.tsv)
+  before the block is in. The login happens after the title screen, seconds later (inferred, not measured).
+
+The sections below describe the Steam-offline rule, which still applies where the block does not (Classic, a launcher
+without dscboot.dll).
+
 ## 1. The rule
 
 Michael's decision (2026-10-30): there is one character. The launcher writes it into DSR, DS2 and DS3 saves, so every copy

@@ -57,6 +57,82 @@ public static class DllInjector
         }
     }
 
+    /// <summary>
+    /// Runs an export of a DLL already loaded into <paramref name="process"/> (by <see cref="Inject"/>) on a remote thread,
+    /// outside the loader lock, and returns the thread's exit code. The export must be <c>DWORD WINAPI f(LPVOID)</c>; it gets 0.
+    /// </summary>
+    public static uint CallExport(Process process, string dllPath, string export, TimeSpan timeout)
+    {
+        dllPath = Path.GetFullPath(dllPath);
+        uint rva = ExportRva(dllPath, export) ?? throw new InvalidOperationException($"{Path.GetFileName(dllPath)} has no export {export}.");
+        nint module = RemoteModule(process, dllPath) ?? throw new InvalidOperationException($"{Path.GetFileName(dllPath)} is not loaded in pid {process.Id}.");
+
+        const uint access = 0x0002 | 0x0008 | 0x0010 | 0x0020 | 0x0400;
+        var handle = OpenProcess(access, false, (uint)process.Id);
+        if (handle == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), $"OpenProcess({process.Id})");
+        try
+        {
+            var thread = CreateRemoteThread(handle, 0, 0, module + (nint)rva, 0, 0, out _);
+            if (thread == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateRemoteThread");
+            try
+            {
+                if (WaitForSingleObject(thread, (uint)timeout.TotalMilliseconds) != 0)
+                    throw new TimeoutException($"{export} did not return in time.");
+                if (!GetExitCodeThread(thread, out var exit)) throw new Win32Exception(Marshal.GetLastWin32Error(), "GetExitCodeThread");
+                return exit;
+            }
+            finally { CloseHandle(thread); }
+        }
+        finally { CloseHandle(handle); }
+    }
+
+    /// <summary>Whether the DLL file exports <paramref name="export"/> (read from the file, nothing is loaded).</summary>
+    public static bool HasExport(string dllPath, string export)
+    {
+        try { return ExportRva(dllPath, export) != null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException) { return false; }
+    }
+
+    /// <summary>The export's RVA from the PE file's export directory; null when it has none of that name.</summary>
+    internal static uint? ExportRva(string dllPath, string export)
+    {
+        using var stream = File.OpenRead(dllPath);
+        using var pe = new System.Reflection.PortableExecutable.PEReader(stream);
+        var dir = pe.PEHeaders.PEHeader?.ExportTableDirectory ?? default;
+        if (dir.Size == 0) return null;
+        var image = pe.GetEntireImage().GetContent().ToArray();
+        int Offset(int rva)
+        {
+            foreach (var s in pe.PEHeaders.SectionHeaders)
+                if (rva >= s.VirtualAddress && rva < s.VirtualAddress + Math.Max(s.VirtualSize, s.SizeOfRawData))
+                    return rva - s.VirtualAddress + s.PointerToRawData;
+            throw new BadImageFormatException($"RVA 0x{rva:x} is in no section.");
+        }
+        uint U32(int off) => BitConverter.ToUInt32(image.AsSpan(off, 4));
+        int ed = Offset(dir.RelativeVirtualAddress);
+        uint names = U32(ed + 24), functions = U32(ed + 28), nameRvas = U32(ed + 32), ordinals = U32(ed + 36);
+        for (int i = 0; i < names; i++)
+        {
+            int nameOff = Offset((int)U32(Offset((int)nameRvas) + i * 4));
+            int end = Array.IndexOf(image, (byte)0, nameOff);
+            if (end < 0 || Encoding.ASCII.GetString(image, nameOff, end - nameOff) != export) continue;
+            ushort ordinal = BitConverter.ToUInt16(image.AsSpan(Offset((int)ordinals) + i * 2, 2));
+            return U32(Offset((int)functions) + ordinal * 4);
+        }
+        return null;
+    }
+
+    static nint? RemoteModule(Process process, string dllPath)
+    {
+        process.Refresh();
+        foreach (ProcessModule m in process.Modules)
+        {
+            using (m)
+                if (string.Equals(m.FileName, dllPath, StringComparison.OrdinalIgnoreCase)) return m.BaseAddress;
+        }
+        return null;
+    }
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
 

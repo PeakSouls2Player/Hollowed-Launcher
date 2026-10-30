@@ -15,6 +15,8 @@ public enum BootOutcome
     Disabled,
     /// <summary>No RESULT line from the DLL: it did not load, or the game closed first.</summary>
     NoResult,
+    /// <summary>The FromSoftware server block could not be proven in place, so the game was closed (fail closed).</summary>
+    ServerBlockFailed,
 }
 
 public sealed record BootResult(BootOutcome Outcome, string Detail);
@@ -89,6 +91,7 @@ public static class BootLog
         "timeout" => BootOutcome.Timeout,
         "unsupported" => BootOutcome.Unsupported,
         "disabled" => BootOutcome.Disabled,
+        "blocked" => BootOutcome.ServerBlockFailed,
         _ => BootOutcome.NoResult,
     };
 }

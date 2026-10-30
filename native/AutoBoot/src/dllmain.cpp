@@ -24,6 +24,7 @@
 #include "gamecalls.h"
 #include "overlay.h"
 #include "fps.h"
+#include "serverblock.h"
 
 namespace autoboot {
 
@@ -282,6 +283,13 @@ static DWORD WINAPI Run(LPVOID) {
     GameId game = DetectGame();
     if (game == GameId::Unknown) {
         Log("RESULT unsupported: host is not DarkSoulsRemastered.exe, DarkSoulsII.exe or DarkSoulsIII.exe");
+        return 0;
+    }
+    // The server block first: the launcher also calls DscServerBlock right after the load and
+    // closes the game when it fails, but the game must not run unblocked even if it never does.
+    if (!serverblock::Install() && serverblock::Required()) {
+        Log("RESULT blocked: the FromSoftware server block could not be put in place; closing the game");
+        TerminateProcess(GetCurrentProcess(), 0xDC5B0002);
         return 0;
     }
     Config c = LoadConfig(game);

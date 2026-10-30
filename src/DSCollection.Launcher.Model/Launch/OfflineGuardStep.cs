@@ -40,6 +40,11 @@ public enum OfflineBasis
     SteamOffline,
     SeamlessCoop,
     PrivateServer,
+    /// <summary>
+    /// The boot puts dscboot.dll's in-game server block in and proves it before the game plays, or closes the game
+    /// (GameBooter, AutoBootSettings.RequireServerBlock): FromSoftware's servers cannot be reached whatever Steam's state.
+    /// </summary>
+    ServerBlock,
 }
 
 /// <summary>What <see cref="OfflineGuardStep"/> decided for one launch.</summary>
@@ -104,6 +109,21 @@ public sealed class OfflineGuardStep : IPreLaunchStep
 
     public Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
 
+    /// <summary>
+    /// Whether a retail (Collection) start of this game goes through the boot with the in-game server block required: then
+    /// the game is closed unless the block is proven, so Steam's state no longer matters (Michael, 2026-10-30: Steam only
+    /// checks the files). Null or false: Steam must be offline, as before. Set by <c>LauncherWiring.UseBooter</c>.
+    /// </summary>
+    public Func<Game, bool>? ServerBlock { get; set; }
+
+    bool Blocks(Game game)
+    {
+        try { return ServerBlock?.Invoke(game) == true; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return false; }
+    }
+
+    const string BlockedMessage = "the boot blocks FromSoftware's servers inside the game and closes it unless the block is confirmed";
+
     /// <summary>How long a decision is good for the boot DLL and for the kept starter. Older ones count as not offline.</summary>
     public TimeSpan MaxAge { get; init; } = TimeSpan.FromMinutes(5);
 
@@ -146,7 +166,11 @@ public sealed class OfflineGuardStep : IPreLaunchStep
             return Pass(new OfflineGuardResult(game, true, basis, written, true, $"starts through {via}: FromSoftware's servers are not used", null, UtcNow()));
         }
 
-        // ---- a retail start: Steam must be offline
+        // ---- a retail start through the boot with the server block: Steam's state does not matter
+        if (!classic && Blocks(game))
+            return Pass(new OfflineGuardResult(game, true, OfflineBasis.ServerBlock, written, true, BlockedMessage, null, UtcNow()));
+
+        // ---- any other retail start (Classic, no boot DLL): Steam must be offline
         SteamOnlineState steam;
         try { steam = _steam(); }
         catch (Exception ex) when (ex is not OperationCanceledException) { steam = SteamOnlineState.Failed($"{ex.GetType().Name}: {ex.Message}"); }
@@ -210,6 +234,12 @@ public sealed class OfflineGuardStep : IPreLaunchStep
         { written = $"it could not be checked whether the launcher wrote this character ({ex.Message})"; }
         written ??= kept ? last?.LauncherWritten : null; // the step's own answer for this launch (e.g. its loadout)
         if (written == null) return starter;
+        if (Blocks(game))
+        {
+            if (last is not { Basis: OfflineBasis.ServerBlock, LauncherWritten: not null })
+                Record(new OfflineGuardResult(game, true, OfflineBasis.ServerBlock, written, true, BlockedMessage, null, UtcNow()));
+            return starter;
+        }
 
         SteamOnlineState steam;
         try { steam = _steam(); }
