@@ -3,6 +3,7 @@ using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Online;
 using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Difficulty;
 using DSCollection.Launcher.Model.Journey;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
@@ -154,6 +155,12 @@ public partial class LauncherRoot : Control
         _roster.Changed += UpdateCharacterChip;
         _roster.Changed += RecordJourney;
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+
+        // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
+        // names, written into the game files before launch; Off and online put the shipped values back.
+        _launcher.AddStep(new DifficultyStep(_settings,
+            () => _roster.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
+            g => multiplayer.Hub.ModeFor(g) != OnlineMode.Offline));
 
         // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
         _launcher.StarterOverride = async (game, ct) =>

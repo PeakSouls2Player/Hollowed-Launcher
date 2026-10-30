@@ -41,10 +41,35 @@ the project files under `difficulty/`.
   Tower on the Wall as lit (matches save-ds3.md). DS2's bonfire table also holds ids 40050-48150 that no row name
   covers; they are kept in `BonfiresLit` and ignored by the browser.
 
+## Game file writer (built 2026-10-30, Michael: "Yes, with backups")
+
+`Core/Difficulty/AreaScaling.cs` (`DifficultyWriter`), run by `Launch/DifficultyStep.cs` before every Collection launch
+of DSR or DS3 (never Classic).
+
+- Files: DSR `param\GameParam\GameParam.parambnd.dcx` and `msg\ENGLISH\item.msgbnd.dcx` (in place); DS3 the regulation
+  and `msg\engus\item_dlc2.msgbnd.dcx` in Mod Engine's override folder (`modOverrideDirectory`, Bonfire's `\bonfire`).
+  The stock DS3 `Game\Data0.bdt` is never edited.
+- Enemy scaling: only the area SpEffect rows (DSR 7003-7015, DS3 7010-7140 as listed in `AreaScalingRules`), fields
+  maxHpRate, the four (DS3: five) AttackPowerRate and DiffenceRate fields and staminaAttackRate. A row of tier r raised
+  to tier t is multiplied per field by K^((t-r)/7), K = that field's value in the Kiln row (DSR 7015, DS3 7140), so the
+  game's own curve is followed. Harder only. Only those rows' bytes change: the rows are spliced back into the param as
+  read (SoulsFormats' full rewrite of a DS3 param is not byte for byte).
+- Banner: every place-name FMG entry (`地名*.fmg`, `Place_name*`) whose name matches an area in area-tiers.tsv gets
+  "\nDIFFICULTY LEVEL N ZONE" (effective tier). Colour tags (`<font color>`) are supported but off: not yet seen in game.
+- Presets: Off puts everything back. Tiered = banner only. Scaled/Hard = scaling and banner. An online launch keeps the
+  banner at each area's own tier and puts the rows back.
+- Layering: other tools rewrite the same DSR files (GearPort, item standard, spells). The ledger
+  `%LocalAppData%\DSCollection\difficulty\<game>.json` keeps each touched value's original and what was written; a value
+  that is no longer what was written was changed by someone else and becomes the new original. No whole-file restore
+  ever. The first write of a file copies it once to `<file>.before-difficulty`.
+- Known gaps: enemies with no area row (a few in tier-1 areas) are not raised; DS3 DLC rows are not listed (DLC maps
+  were missing from the survey); files stay as last written if a game is started outside the launcher.
+- Tests: `DifficultyWriterTests` round-trips copies of the installed files (data/saves/gamefiles, gitignored): Hard at
+  tier 10 raises every row, re-apply writes nothing, a reinstall is not scaled twice, online and Off give the param back
+  byte for byte and the names as shipped.
+
 ## Next
 
-- Scaled/Hard for DSR and DS3 need no DLL: before launch, the launcher rewrites the area SpEffect rows (7003-7015,
-  7010-7140) with the rates of the effective tier. Areas that share a row rise together. Needs Michael's OK before any
-  game file is written.
+- See the colour tags and the banner in game once (DSR and DS3), then turn colour on.
 - DS2 needs the DLL (or, as a stopgap, the per-bonfire Ascetic level in the save).
-- DSR bonfire flags, banner text (PlaceName FMG), Travel (owned by the auto-boot work).
+- DSR bonfire flags, Travel (owned by the auto-boot work).
