@@ -15,6 +15,7 @@ public static class Program
         Usage:
           dsc show <save.sl2> [--slot N] [--json] [--game dsr|ds2|ds3] [--max-items N] [--no-warnings]
         {MigrateCommands.Usage}
+        {CharacterCommands.Usage}
 
         {BootCommand.Usage}
 
@@ -49,6 +50,8 @@ public static class Program
         }
         if (args[0] is "import" or "write" or "migrate")
             return MigrateCommands.Run(args, Console.Out, Console.Error);
+        if (args[0] == "character")
+            return CharacterCommands.Run(args, Console.Out, Console.Error);
         if (args[0] != "show")
         {
             Console.Error.WriteLine($"unknown command '{args[0]}'\n");

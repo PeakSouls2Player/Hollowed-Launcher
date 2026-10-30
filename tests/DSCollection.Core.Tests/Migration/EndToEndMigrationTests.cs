@@ -78,6 +78,18 @@ public class EndToEndMigrationTests(ITestOutputHelper output)
     static string OutDir => Path.Combine(Root, "scratch", "migrations");
     static string InDir => Path.Combine(OutDir, "inputs");
 
+    /// <summary>DSC_MATRIX_PRUNE=1: delete each run's .sl2 outputs once they are checked (the matrix writes about 850 MB
+    /// otherwise), except the four in-game test files. Every check and results.json are the same either way.</summary>
+    static bool Prune => Environment.GetEnvironmentVariable("DSC_MATRIX_PRUNE") == "1";
+    static readonly string[] InGameTestFiles = ["dsr-4-to-ds3.sl2", "dsr-4-to-ds3bc.sl2", "ds3-1-to-dsr.sl2", "dsr-4-to-ds2.sl2"];
+
+    static void PruneOutputs(params string[] paths)
+    {
+        if (!Prune) return;
+        foreach (var p in paths)
+            if (!InGameTestFiles.Contains(Path.GetFileName(p)) && File.Exists(p)) File.Delete(p);
+    }
+
     static ISaveWriter Writer(Game g) => g switch
     {
         Game.Dsr => new DsrSaveWriter(),
@@ -242,6 +254,7 @@ public class EndToEndMigrationTests(ITestOutputHelper output)
                 {
                     var o = Run(src, c, tgt, copy);
                     outcomes.Add(o);
+                    PruneOutputs(Path.Combine(Root, o.OutputFile), Path.Combine(Root, o.BackFile));
                     output.WriteLine($"{(o.Pass ? "PASS" : "FAIL")} {o.Source}-{o.SourceSlot} ({o.SourceName}) -> {o.Target} slot {o.TargetSlot}: " +
                         $"written {o.ItemsWritten}, vaulted {o.ItemsVaulted}, lossy {o.Lossy.Count}{(o.Problems.Count > 0 ? " | " + string.Join(" | ", o.Problems) : "")}");
                 }
@@ -328,6 +341,7 @@ public class EndToEndMigrationTests(ITestOutputHelper output)
                     failures.Add($"{tag} ({c.Name}): {ex.Message}");
                     output.WriteLine($"FAIL {tag} ({c.Name}): {ex.Message}");
                 }
+                PruneOutputs(Directory.GetFiles(dir, $"{tag}-*.sl2"));
             }
         Assert.Equal(14, runs);
         Assert.True(failures.Count == 0, string.Join("\n", failures));

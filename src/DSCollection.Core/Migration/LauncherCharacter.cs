@@ -16,7 +16,10 @@ namespace DSCollection.Core.Migration;
 public sealed class LauncherCharacter
 {
     public const string FormatName = "dscollection-launcher-character";
-    public const int CurrentFormatVersion = 1;
+    /// <summary>2: items classified by the item standard (stack quantities in standard units, links with SlotOwn and
+    /// Conversion). A version 1 file is read as is and upgraded by Migrator (ItemCatalogUpgrade.UpgradeLauncherFile) before
+    /// Plan and ReadBack; the committed master is version 2.</summary>
+    public const int CurrentFormatVersion = ItemCatalogUpgrade.LauncherFileVersion;
 
     public string Format { get; set; } = FormatName;
     public int FormatVersion { get; set; } = CurrentFormatVersion;

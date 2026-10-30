@@ -146,12 +146,30 @@ public sealed class DsrSaveReader : ISaveReader
             DsrSaveFile.U32(c, L.SoulsEarned + shift), shift);
     }
 
-    /// <summary>One slot (1-10) as a GameCharacter, or null if the slot is empty.</summary>
+    /// <summary>
+    /// One slot (1-10) as a GameCharacter, or null if the slot is empty. Throws <see cref="InvalidDataException"/> for an
+    /// occupied slot that cannot be read: no anchor and stats outside 1-99 at the fixed offsets (a slot of noise), or a value
+    /// that overflows while it is read. Callers report that slot as unreadable (SaveReaders.IsSlotFailure) and go on with the others.
+    /// </summary>
     public GameCharacter? ReadSlot(DsrSaveFile file, int slot)
     {
         if (slot is < 1 or > L.SlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
         if (!IsSlotOccupied(file, slot)) return null;
         byte[] c = file.Character(slot)!;
+        // A slot whose block is noise has no anchor, and its fixed offsets hold no stats: unreadable, not a character with
+        // garbage values. Before (round 3, observed on a copy of DRAKS0005.sl2 with slot 5 overwritten) the checked attribute
+        // sum below threw OverflowException, which no caller expected, and every dsc command exited 134.
+        if (FindAnchor(c) == null && !StatsSane(c, 0))
+            throw new InvalidDataException($"DSR slot {slot} (USER_DATA{slot - 1:D3}) is unreadable: the load menu marks it used, but its character block has no anchor pattern with sane stats and the fixed offsets hold no stats in 1-99 (the data is not a character)");
+        try { return ReadOccupiedSlot(file, slot, c); }
+        catch (ArithmeticException ex)
+        {
+            throw new InvalidDataException($"DSR slot {slot} (USER_DATA{slot - 1:D3}) is unreadable: {ex.Message}", ex);
+        }
+    }
+
+    GameCharacter ReadOccupiedSlot(DsrSaveFile file, int slot, byte[] c)
+    {
         var warn = new List<string>();
         if (!L.VerifiedAgainstRealSave) warn.AddRange(UnverifiedLayoutWarnings);
         warn.AddRange(file.Problems.Select(p => "save container: " + p));
@@ -181,10 +199,10 @@ public sealed class DsrSaveReader : ISaveReader
         }
         int sl = (int)DsrSaveFile.U32(c, L.SoulLevel + shift);
         int cls = Byte(c, L.Class + shift);
-        int sum = stats.Sum(s => s.Value);
+        long sum = stats.Sum(s => (long)s.Value);
         if (cls < ClassStart.Length)
         {
-            int expect = ClassStart[cls].Sl + sum - ClassStart[cls].Sum;
+            long expect = ClassStart[cls].Sl + sum - ClassStart[cls].Sum;
             if (expect != sl) warn.Add($"soul level {sl} != {ClassNames[cls]} start SL {ClassStart[cls].Sl} + (attribute sum {sum} - start sum {ClassStart[cls].Sum}) = {expect}: edited, or a field is mislocated");
         }
         else warn.Add($"class byte reads {cls} (expected 0-9)");

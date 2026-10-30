@@ -264,6 +264,21 @@ public sealed class ItemCatalogBuilder
                 if (set.Count == 1) aliases.Add(($"{old.Key}@{ItemCatalog.GameToken(g)}", set.First(), old.Name, null));
             _log.Add($"standard: old key '{old.Key}' maps to {targets.Count} standard ids ({string.Join(", ", targets.Order(StringComparer.Ordinal))}); aliased per game");
         }
+        // Standard ids an earlier item standard had (data/items/standard-renames.tsv, ours, hand-kept): a launcher file written
+        // with that standard holds them, so each gets an alias to the id that replaced it.
+        string renamesPath = Path.Combine(_root, ItemCatalog.RenamesRelativePath);
+        if (File.Exists(renamesPath))
+        {
+            var stdKeys = stdItems.ToDictionary(i => i.Key, StringComparer.Ordinal);
+            foreach (var (o, n, _) in ItemCatalog.ParseRenames(File.ReadAllLines(renamesPath)))
+            {
+                if (stdKeys.ContainsKey(o)) { _log.Add($"standard-renames.tsv: '{o}' is a standard id again; no alias"); continue; }
+                if (!stdKeys.TryGetValue(n, out var to)) { _log.Add($"standard-renames.tsv: '{o}' -> '{n}', which is not a standard id; no alias"); continue; }
+                if (aliases.Any(x => x.Item1 == o)) continue;
+                aliases.Add((o, n, to.Name, null));
+            }
+        }
+        else _log.Add($"{ItemCatalog.RenamesRelativePath} not found: no aliases for renamed standard ids");
         foreach (var w in standard.Warnings) _log.Add($"standard: {w}");
         var alias = aliases.ToDictionary(a => a.Item1, a => a.Item2, StringComparer.Ordinal);
         string Key(string k) => alias.GetValueOrDefault(k, k);

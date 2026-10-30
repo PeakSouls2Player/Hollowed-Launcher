@@ -46,7 +46,8 @@ public enum StandardDirection
 /// <summary>One line of item-standard.tsv, as written.</summary>
 public sealed record StandardRow(
     string StdId, string StdName, string Category, StandardRule Rule, Game Game, int? NativeId, string NativeName,
-    string NativeKind, StandardDirection Direction, int Units, string Balance, string Notes, string Confidence, string Owner, int Line);
+    string NativeKind, StandardDirection Direction, int Units, string Balance, string Notes, string Confidence, string Owner, int Line,
+    int? MaxNum = null);
 
 /// <summary>One native item of a standard item in one game.</summary>
 /// <param name="Kind">goods, ring, ammo or covenant (the standard's native_kind).</param>
@@ -55,7 +56,9 @@ public sealed record StandardRow(
 /// <param name="IsMod">The row has no vanilla row name: it exists only with Michael's mod (DS2 Echoes of Lordran, DS3 Bonfire Collection).</param>
 /// <param name="ReaderCategory">The category the game's save reader reports for this id (DS3 covenants: Other; DS2 Echoes ammo 66M: Goods).</param>
 /// <param name="Inferred">Not a standard row: an Echoes id the old catalog inferred from the id pattern (read only, recognition).</param>
-public sealed record StandardNative(Game Game, int? Id, string Name, string Kind, StandardDirection Direction, int Units, int Tier, bool IsMod, ItemCategory ReaderCategory, bool Inferred = false)
+/// <param name="MaxNum">How many of this item one character can hold in that game (the param's maxNum, column <c>max_num</c>),
+/// or null when the standard gives none (an inferred Echoes id, a standard file from before the column).</param>
+public sealed record StandardNative(Game Game, int? Id, string Name, string Kind, StandardDirection Direction, int Units, int Tier, bool IsMod, ItemCategory ReaderCategory, bool Inferred = false, int? MaxNum = null)
 {
     /// <summary>The migrator may write this row (both, or a tier row), when it has an id.</summary>
     public bool Writable => Id != null && Direction is StandardDirection.Both or StandardDirection.Tier;
@@ -83,8 +86,11 @@ public sealed class ItemStandard
     /// report to the standard's owner as wrong; the standard file itself is never edited here.</summary>
     public const string OverridesRelativePath = "data/items/standard-overrides.tsv";
 
+    /// <summary>Required columns, found by header name (the column order may change).</summary>
     public static readonly string[] Columns =
         ["std_id", "std_name", "category", "rule", "game", "native_id", "native_name", "native_kind", "direction", "units", "balance", "notes", "confidence", "owner"];
+    /// <summary>Optional columns: read when the header has them. <c>max_num</c> (added 2026-10-30) is the hold cap per native row.</summary>
+    public static readonly string[] OptionalColumns = ["max_num"];
 
     /// <summary>The standard ids whose held counts are recorded on the master (information only; owner: spells thread).</summary>
     public const string EstusShard = "estus.shard", EstusBone = "estus.bone";
@@ -134,9 +140,12 @@ public sealed class ItemStandard
         }
         foreach (var k in overrides.Keys.Where(k => rows.All(r => r.StdId != k)).ToList())
         {
-            warnings.Add($"standard-overrides.tsv: '{k}' is not in the standard (ignored)");
+            warnings.Add($"standard-overrides.tsv: '{k}' is not in the standard (ignored; remove the line)");
             overrides.Remove(k);
         }
+        foreach (var (k, (rule, _)) in overrides.ToList())
+            if (rows.First(r => r.StdId == k).Rule == rule)
+                warnings.Add($"standard-overrides.tsv: '{k}' is already rule {StandardRuleToken(rule)} in the standard (the override changes nothing; remove the line)");
         return new ItemStandard(rows, overrides, warnings, path);
     }
 
@@ -159,12 +168,17 @@ public sealed class ItemStandard
             var f = raw.Split('\t');
             if (col == null)
             {
-                col = Columns.Select(c => Array.IndexOf(f, c)).ToArray();
+                col = Columns.Concat(OptionalColumns).Select(c => Array.IndexOf(f, c)).ToArray();
                 var missing = Columns.Where((c, i) => col[i] < 0).ToArray();
                 if (missing.Length > 0) throw new InvalidDataException($"item-standard.tsv header lacks {string.Join(", ", missing)}");
                 continue;
             }
-            string Get(string name) { int i = col[Array.IndexOf(Columns, name)]; return i < f.Length ? f[i].Trim() : ""; }
+            string Get(string name)
+            {
+                int at = Array.IndexOf(Columns, name);
+                int i = at >= 0 ? col[at] : col[Columns.Length + Array.IndexOf(OptionalColumns, name)];
+                return i >= 0 && i < f.Length ? f[i].Trim() : "";
+            }
             try
             {
                 var rule = Get("rule") switch
@@ -186,6 +200,8 @@ public sealed class ItemStandard
                 if (id == null && dir != StandardDirection.NewRow) throw new FormatException("native_id is empty but direction is not new-row");
                 int units = Get("units") is { Length: > 0 } u ? int.Parse(u, NumberStyles.None, CultureInfo.InvariantCulture) : 1;
                 if (units < 1) throw new FormatException($"units {units} < 1");
+                int? maxNum = Get("max_num") is { Length: > 0 } mx ? int.Parse(mx, NumberStyles.None, CultureInfo.InvariantCulture) : null;
+                if (maxNum < 1) throw new FormatException($"max_num {maxNum} < 1");
                 string stdId = Get("std_id");
                 if (stdId.Length == 0) throw new FormatException("empty std_id");
                 if (id is int nid)
@@ -195,7 +211,7 @@ public sealed class ItemStandard
                     seen[(game, kind, nid)] = lineNo;
                 }
                 rows.Add(new StandardRow(stdId, Get("std_name"), Get("category"), rule, game, id, Get("native_name"), kind, dir, units,
-                    Get("balance"), Get("notes"), Get("confidence"), Get("owner"), lineNo));
+                    Get("balance"), Get("notes"), Get("confidence"), Get("owner"), lineNo, maxNum));
             }
             catch (Exception ex) when (ex is FormatException or OverflowException)
             {
@@ -252,7 +268,7 @@ public sealed class ItemStandard
     /// "Is this id a vanilla row?" from the readers' Smithbox row names (data/ref/rownames). The standard was built from
     /// DS2 Echoes of Lordran and DS3 Bonfire Collection params, so a row the vanilla names lack exists only with the mod.
     /// Observed: the 8 DS2 Echoes ammo rows 66000000-66120000 are the only such rows. When the row names are not found,
-    /// every row counts as vanilla.
+    /// every row counts as vanilla. DSR rows are never mod rows (see <see cref="ToCatalogItems"/>).
     /// </summary>
     public static Func<Game, ItemCategory, int, bool> VanillaFromRowNames(string? repoRoot = null)
     {
@@ -286,8 +302,11 @@ public sealed class ItemStandard
             {
                 var cat = r.NativeId is int id ? ReaderCategory(r.Game, r.NativeKind, id) : ItemCategory.Goods;
                 int tier = r.Direction == StandardDirection.Both ? 0 : TierRx.Match(r.NativeName) is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
-                bool mod = r.NativeId is int nid && isVanilla != null && !isVanilla(r.Game, cat, nid);
-                return new StandardNative(r.Game, r.NativeId, r.NativeName, r.NativeKind, r.Direction, r.Units, tier, mod, cat);
+                // DSR rows are never mod rows: the standard's DSR rows come from Michael's patched DSR params, which are the DSR
+                // he plays, and DSR has no mod id column (CatalogItem.ModFor). Observed: Estus Shard goods 2700 (added by his DSR
+                // patch) is the one DSR row without a Smithbox row name; it is a normal DSR row.
+                bool mod = r.Game != Game.Dsr && r.NativeId is int nid && isVanilla != null && !isVanilla(r.Game, cat, nid);
+                return new StandardNative(r.Game, r.NativeId, r.NativeName, r.NativeKind, r.Direction, r.Units, tier, mod, cat, MaxNum: r.MaxNum);
             }).ToList();
             var info = new StandardInfo(first.Category, rule, rule == StandardRule.Value ? SoulValueOf(first.StdId) : null, first.Owner,
                 first.Confidence, first.Balance, first.Notes, natives, Overrides.ContainsKey(first.StdId) ? $"{StandardRuleToken(first.Rule)} -> {StandardRuleToken(ov.Rule)}: {ov.Why}" : null);

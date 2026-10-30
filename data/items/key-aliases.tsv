@@ -47,7 +47,7 @@ rare-ring-of-sacrifice	ring.sacrifice-rare	Rare Ring of Sacrifice
 dark-wood-grain-ring	ring.dark-wood-grain	Dark Wood Grain Ring	
 ring-of-the-sun-princess	ring.hp-regen	Ring of the Sun Princess	
 old-witchs-ring	ring.ds1.old-witch-s-ring	Old Witch's Ring	
-covenant-of-artorias	covenant.ds1.covenant-of-artorias	Covenant of Artorias	
+covenant-of-artorias	world.ds1.covenant-of-artorias	Covenant of Artorias	
 orange-charred-ring	ring.ds1.orange-charred-ring	Orange Charred Ring	
 lingering-dragoncrest-ring	ring.lingering	Lingering Dragoncrest Ring	
 ring-of-the-evil-eye	ring.evil-eye	Ring of the Evil Eye	
@@ -64,13 +64,13 @@ red-sign-soapstone	mp.red-soapstone	Red Sign Soapstone
 red-eye-orb-goods	mp.red-eye-orb	Red Eye Orb	
 black-separation-crystal-goods	mp.black-separation	Black Separation Crystal	
 orange-guidance-soapstone	mp.orange-soapstone	Orange Guidance Soapstone	
-book-of-the-guilty	goods.ds1.book-of-the-guilty	Book of the Guilty	
+book-of-the-guilty	world.ds1.book-of-the-guilty	Book of the Guilty	
 eye-of-death	token.gravelord	Eye of Death	
 cracked-red-eye-orb	mp.cracked-red-eye-orb	Cracked Red Eye Orb	
-servant-roster	goods.ds1.servant-roster	Servant Roster	
+servant-roster	world.ds1.servant-roster	Servant Roster	
 blue-eye-orb	mp.blue-eye-orb	Blue Eye Orb	
 dragon-eye	mp.dragon-eye	Dragon Eye	
-black-eye-orb-goods	goods.ds1.black-eye-orb	Black Eye Orb -	
+black-eye-orb-goods	world.ds1.black-eye-orb	Black Eye Orb -	
 darksign-goods	tool.darksign	Darksign	
 purple-cowards-crystal	mp.purple-coward	Purple Coward's Crystal	
 estus-flask-goods	estus.flask	Estus Flask	
@@ -113,7 +113,7 @@ rotten-pine-resin	buff.resin.poison	Rotten Pine Resin
 homeward-bone	tool.homeward-bone	Homeward Bone	
 prism-stone	throw.prism-stone	Prism Stone	
 binoculars-goods	tool.binoculars	Binoculars	52371000
-indictment	goods.ds1.indictment	Indictment	
+indictment	world.ds1.indictment	Indictment	
 souvenir-of-reprisal	token.protector	Souvenir of Reprisal	
 sunlight-medal	token.sunlight	Sunlight Medal	
 pendant	tool.pendant	Pendant	52376000
@@ -307,7 +307,7 @@ gowers-ring-of-protection	ring.ds2.gower-s-ring-of-protection	Gower's Ring of Pr
 name-engraved-ring	ring.ds2.name-engraved-ring	Name-engraved Ring	
 old-sun-ring	ring.ds2.old-sun-ring	Old Sun Ring	
 illusory-ring-of-a-conqueror	ring.ds2.illusory-ring-of-a-conqueror	Illusory Ring of a Conqueror	
-kings-ring	ring.ds2.king-s-ring	King's Ring	
+kings-ring	world.ds2.king-s-ring	King's Ring	
 ring-of-the-dead	ring.ds2.ring-of-the-dead	Ring of the Dead	
 ring-of-thorns	ring.ds2.ring-of-thorns	Ring of Thorns	
 ring-of-thorns-plus-1	ring.ds2.ring-of-thorns	Ring of Thorns+1	
@@ -354,7 +354,7 @@ small-smooth-silky-stone	tool.small-smooth-silky	Small Smooth & Silky Stone
 rotunda-lockstone	world.ds2.rotunda-lockstone	Rotunda Lockstone	
 giants-kinship	world.ds2.giant-s-kinship	Giant's Kinship	
 ashen-mist-heart	world.ds2.ashen-mist-heart	Ashen Mist Heart	
-soul-of-a-giant	goods.ds2.soul-of-a-giant	Soul of a Giant	
+soul-of-a-giant	world.ds2.soul-of-a-giant	Soul of a Giant	
 tseldora-den-key	world.ds2.tseldora-den-key	Tseldora Den Key	
 champions-tablet	token.champions-tablet	Champion's Tablet	
 ladder-miniature	world.ds2.ladder-miniature	Ladder Miniature	
@@ -373,8 +373,8 @@ tower-key-goods	world.ds2.tower-key	Tower Key
 garrison-ward-key	world.ds2.garrison-ward-key	Garrison Ward Key	
 dragon-stone	world.ds2.dragon-stone	Dragon Stone	
 scorching-iron-scepter	world.ds2.scorching-iron-scepter	Scorching Iron Scepter	
-smelter-wedge	goods.ds2.smelter-wedge	Smelter Wedge	
-soul-of-nadalia-bride-of-ash-goods	goods.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	
+smelter-wedge	world.ds2.smelter-wedge	Smelter Wedge	
+soul-of-nadalia-bride-of-ash-goods	world.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	
 eye-of-the-priestess	world.ds2.eye-of-the-priestess	Eye of the Priestess	
 lifegem	heal.lifegem	Lifegem	
 radiant-lifegem	heal.radiant-lifegem	Radiant Lifegem	
@@ -410,7 +410,7 @@ aged-feather	tool.return-unlimited	Aged Feather
 silver-talisman	tool.silver-talisman	Silver Talisman	
 torch-goods	tool.torch	Torch	
 flame-butterfly	tool.flame-butterfly	Flame Butterfly	
-petrified-something	goods.ds2.petrified-something	Petrified Something	
+petrified-something	world.ds2.petrified-something	Petrified Something	
 estus-shard	estus.shard	Estus Shard	
 sublime-bone-dust	estus.bone	Sublime Bone Dust	
 bonfire-ascetic	tool.bonfire-ascetic	Bonfire Ascetic	
@@ -444,7 +444,7 @@ token-of-spite	token.invader	Token of Spite
 rat-tail	token.rat-tail	Rat Tail	
 awestone	token.awestone	Awestone	
 seed-of-a-giant-tree	tool.seed-giant-tree	Seed of a Giant Tree	
-petrified-egg	goods.ds2.petrified-egg	Petrified Egg	
+petrified-egg	world.ds2.petrified-egg	Petrified Egg	
 soul-of-the-pursuer	boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	
 soul-of-the-last-giant	boss-soul.ds2.soul-of-the-last-giant	Soul of the Last Giant	
 dragonrider-soul	boss-soul.ds2.dragonrider-soul	Dragonrider Soul	
@@ -575,8 +575,8 @@ dragonscale-ring	ring.ds3.dragonscale-ring	Dragonscale Ring
 chillbite-ring	ring.res.frost	Chillbite Ring	
 red-eye-orb-goods-ds3-102	mp.red-eye-orb	Red Eye Orb	
 black-separation-crystal-goods-ds3-103	mp.black-separation	Black Separation Crystal	
-roster-of-knights	goods.ds3.roster-of-knights	Roster of Knights	
-black-eye-orb-goods-ds3-115	goods.ds3.black-eye-orb	Black Eye Orb	
+roster-of-knights	world.ds3.roster-of-knights	Roster of Knights	
+black-eye-orb-goods-ds3-115	world.ds3.black-eye-orb	Black Eye Orb	
 darksign-goods-ds3-117	tool.darksign	Darksign	
 way-of-white-circlet	mp.way-of-white-circlet	Way of White Circlet	
 estus-flask-goods-ds3-150	estus.flask	Estus Flask	
@@ -657,8 +657,8 @@ yellow-bug-pellet	buff.def.lightning	Yellow Bug Pellet
 black-bug-pellet	buff.def.dark	Black Bug Pellet	
 dark-sigil	tool.dark-sigil	Dark Sigil	
 ember	restore.living	Ember	
-ritual-spear-fragment	goods.ds3.ritual-spear-fragment	Ritual Spear Fragment	
-divine-spear-fragment	goods.ds3.divine-spear-fragment	Divine Spear Fragment	
+ritual-spear-fragment	world.ds3.ritual-spear-fragment	Ritual Spear Fragment	
+divine-spear-fragment	world.ds3.divine-spear-fragment	Divine Spear Fragment	
 soul-of-champion-gundyr	boss-soul.ds3.soul-of-champion-gundyr	Soul of Champion Gundyr	
 soul-of-the-dancer	boss-soul.ds3.soul-of-the-dancer	Soul of the Dancer	
 soul-of-a-crystal-sage	boss-soul.ds3.soul-of-a-crystal-sage	Soul of a Crystal Sage	
@@ -726,7 +726,7 @@ karlas-ashes	world.ds3.karla-s-ashes	Karla's Ashes
 irinas-ashes	world.ds3.irina-s-ashes	Irina's Ashes	
 yurias-ashes	world.ds3.yuria-s-ashes	Yuria's Ashes	
 basin-of-vows	world.ds3.basin-of-vows	Basin of Vows	
-lorettas-bone	goods.ds3.loretta-s-bone	Loretta's Bone	
+lorettas-bone	world.ds3.loretta-s-bone	Loretta's Bone	
 braille-divine-tome-of-carim	world.ds3.braille-divine-tome-of-carim	Braille Divine Tome of Carim	
 braille-divine-tome-of-lothric	world.ds3.braille-divine-tome-of-lothric	Braille Divine Tome of Lothric	
 braille-divine-sunlight-tome	world.ds3.braille-divine-sunlight-tome	Braille Divine Sunlight Tome	
@@ -762,3 +762,19 @@ small-envoy-banner	world.ds3.small-envoy-banner	Small Envoy Banner
 old-womans-ashes	world.ds3.old-woman-s-ashes	Old Woman's Ashes	
 blood-of-the-dark-soul	world.ds3.blood-of-the-dark-soul	Blood of the Dark Soul	
 young-grass-dew	world.ds3.young-grass-dew	Young Grass Dew	
+covenant.ds1.covenant-of-artorias	world.ds1.covenant-of-artorias	Covenant of Artorias	
+goods.ds1.black-eye-orb	world.ds1.black-eye-orb	Black Eye Orb -	
+goods.ds1.book-of-the-guilty	world.ds1.book-of-the-guilty	Book of the Guilty	
+goods.ds1.indictment	world.ds1.indictment	Indictment	
+goods.ds1.servant-roster	world.ds1.servant-roster	Servant Roster	
+goods.ds2.petrified-egg	world.ds2.petrified-egg	Petrified Egg	
+goods.ds2.petrified-something	world.ds2.petrified-something	Petrified Something	
+goods.ds2.smelter-wedge	world.ds2.smelter-wedge	Smelter Wedge	
+goods.ds2.soul-of-a-giant	world.ds2.soul-of-a-giant	Soul of a Giant	
+goods.ds2.soul-of-nadalia-bride-of-ash	world.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	
+goods.ds3.black-eye-orb	world.ds3.black-eye-orb	Black Eye Orb	
+goods.ds3.divine-spear-fragment	world.ds3.divine-spear-fragment	Divine Spear Fragment	
+goods.ds3.loretta-s-bone	world.ds3.loretta-s-bone	Loretta's Bone	
+goods.ds3.ritual-spear-fragment	world.ds3.ritual-spear-fragment	Ritual Spear Fragment	
+goods.ds3.roster-of-knights	world.ds3.roster-of-knights	Roster of Knights	
+ring.ds2.king-s-ring	world.ds2.king-s-ring	King's Ring	

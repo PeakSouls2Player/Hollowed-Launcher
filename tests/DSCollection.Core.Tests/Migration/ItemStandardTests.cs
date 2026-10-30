@@ -195,10 +195,11 @@ public class ItemStandardTests
         var ds2 = Character(Game.Ds2, 1, "Warrior", [new(ItemCategory.Goods, 60010000, 4)]);
         var (r, _, _, _, _) = RoundTrip(ds2, "Warrior", Game.Ds3, Character(Game.Ds3, 0, "Knight", []), "Knight");
         Assert.Contains(r.Vaulted, v => v.Key == "heal.lifegem" && v.Reason.Contains("stash"));
-        // standard-overrides.tsv: King's Ring and Covenant of Artorias are 'native' in the standard but kept game-bound here.
-        Assert.Equal(ItemScope.GameBound, C["ring.ds2.king-s-ring"]!.Scope);
-        Assert.Equal(ItemScope.GameBound, C["covenant.ds1.covenant-of-artorias"]!.Scope);
-        Assert.Contains("world", C["ring.ds2.king-s-ring"]!.Standard!.RuleOverride);
+        // King's Ring and Covenant of Artorias are rule world in the standard since 2026-10-30 (standard-overrides.tsv kept them
+        // game-bound before; the overrides are gone, ItemStandardUpdateTests).
+        Assert.Equal(ItemScope.GameBound, C["world.ds2.king-s-ring"]!.Scope);
+        Assert.Equal(ItemScope.GameBound, C["world.ds1.covenant-of-artorias"]!.Scope);
+        Assert.Null(C["world.ds2.king-s-ring"]!.Standard!.RuleOverride);
     }
 
     [Fact]

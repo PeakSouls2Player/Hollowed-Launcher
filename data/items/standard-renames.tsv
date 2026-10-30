@@ -1,0 +1,20 @@
+# Item standard ids that the standard renamed, old -> new. Ours, hand-kept: ItemCatalogBuilder appends one key-aliases.tsv line per row,
+# so a launcher file holding an old standard id still finds its item. Add a row whenever a new item-standard.tsv drops a std_id that an
+# earlier one had (match the rows on game, native_kind and native_id). Columns: old_std_id, new_std_id, why.
+old_std_id	new_std_id	why
+covenant.ds1.covenant-of-artorias	world.ds1.covenant-of-artorias	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds1.black-eye-orb	world.ds1.black-eye-orb	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds1.book-of-the-guilty	world.ds1.book-of-the-guilty	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds1.indictment	world.ds1.indictment	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds1.servant-roster	world.ds1.servant-roster	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds2.petrified-egg	world.ds2.petrified-egg	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds2.petrified-something	world.ds2.petrified-something	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds2.smelter-wedge	world.ds2.smelter-wedge	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds2.soul-of-a-giant	world.ds2.soul-of-a-giant	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds2.soul-of-nadalia-bride-of-ash	world.ds2.soul-of-nadalia-bride-of-ash	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds3.black-eye-orb	world.ds3.black-eye-orb	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds3.divine-spear-fragment	world.ds3.divine-spear-fragment	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds3.loretta-s-bone	world.ds3.loretta-s-bone	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds3.ritual-spear-fragment	world.ds3.ritual-spear-fragment	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+goods.ds3.roster-of-knights	world.ds3.roster-of-knights	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world
+ring.ds2.king-s-ring	world.ds2.king-s-ring	item standard update of 2026-10-30 (commit e13f83e): same native row, rule native -> world

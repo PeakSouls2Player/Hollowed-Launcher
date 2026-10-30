@@ -80,10 +80,11 @@ public sealed class Migrator
     public static (int Hands, int Rings) SlotCounts(Game game) => game == Game.Dsr ? (2, 2) : (3, 4);
 
     /// <summary>
-    /// Stack limit of the held inventory (INFERRED from the wikis, not checked in game): DSR ammo 999, every other stack 99.
-    /// The rest of a bigger canonical stack stays on the master (held back), never lost.
+    /// Stack limit of the held inventory for target id <paramref name="id"/>: the item standard's max_num of that row
+    /// (observed in the params), never above the target writer's stack cap (<see cref="ItemCatalog.HoldCapOf"/>). The rest of
+    /// a bigger canonical stack stays on the master (held back), never lost.
     /// </summary>
-    public static int StackLimit(Game game, CatalogItem item) => game == Game.Dsr && item.Category == CatalogCategory.Ammo ? 999 : 99;
+    public static int StackLimit(Game game, CatalogItem item, int id) => item.HoldCap(game, id);
 
     // ================================================================== Import
 
@@ -321,7 +322,7 @@ public sealed class Migrator
             foreach (var grp in shares.GroupBy(sh => sh.Index))
             {
                 var first = grp.First();
-                int limit = StackLimit(target, first.Item);
+                var (limit, basis) = ItemCatalog.HoldCapOf(target, first.Item, first.Id);
                 int over = grp.Sum(sh => sh.Qty) - limit;
                 foreach (var sh in grp.Where(sh => sh.E.Native.Game != target).Reverse())
                 {
@@ -330,8 +331,8 @@ public sealed class Migrator
                     sh.Qty -= cut;
                     sh.HeldBack += cut * sh.Units;
                     over -= cut;
-                    lossy.Add(new("stack", sh.E.Key, $"{sh.Item.Name} x{sh.E.Quantity}: {target} holds at most {limit} (inferred limit); {cut * sh.Units} unit(s) stay on the master"));
-                    check.Add($"{sh.Item.Name}: stack limit {limit} in {target} is inferred from wikis");
+                    lossy.Add(new("stack", sh.E.Key, $"{sh.Item.Name} x{sh.E.Quantity}: {target} holds at most {limit} ({basis switch { "max_num" => "max_num in the item standard", "writer" => "the writer's stack cap", _ => "assumed limit" }}); {cut * sh.Units} unit(s) stay on the master"));
+                    if (basis == "assumed") check.Add($"{sh.Item.Name}: stack limit {limit} in {target} is assumed (the item standard has no max_num for it)");
                 }
             }
 
@@ -348,7 +349,7 @@ public sealed class Migrator
                     if (left < v) continue;
                     var key = (row.ReaderCategory, row.Id!.Value);
                     int have = stackIndex.TryGetValue(key, out int si) ? shares.Where(x => x.Index == si).Sum(x => x.Qty) : 0;
-                    int room = Math.Max(0, StackLimit(target, soul) - have);
+                    int room = Math.Max(0, StackLimit(target, soul, row.Id.Value) - have);
                     int n = (int)Math.Min(room, left / v);
                     if (n <= 0) continue;
                     if (!stackIndex.TryGetValue(key, out si))
@@ -380,7 +381,7 @@ public sealed class Migrator
                 {
                     if (sh.Qty == 0)
                     {
-                        var ve = new VaultEntry { Uid = sh.E.Uid, Key = sh.E.Key, Reason = $"the {target} stack is full (hold cap {StackLimit(target, sh.Item)}); it waits in the stash" };
+                        var ve = new VaultEntry { Uid = sh.E.Uid, Key = sh.E.Key, Reason = $"the {target} stack is full (hold cap {StackLimit(target, sh.Item, sh.Id)}); it waits in the stash" };
                         vaulted.Add(ve);
                         continue;
                     }
@@ -566,61 +567,11 @@ public sealed class Migrator
             .Select(x => (x.Item, x.Row!));
 
     /// <summary>
-    /// Launcher files written before the item standard hold old goods/ring/ammo keys: they are renamed to their standard
-    /// ids (data/items/key-aliases.tsv), and a stack of a multi-unit item (Twin Humanities) is counted in units.
+    /// Brings a launcher file written by an older build up to the current catalog (formatVersion 1 -> 2,
+    /// <see cref="ItemCatalogUpgrade.UpgradeLauncherFile"/>): old keys renamed, items that became shared kept as the slots' own,
+    /// items that became game-bound moved off the master. Idempotent; the committed master is written as version 2.
     /// </summary>
-    void NormalizeKeys(LauncherCharacter ch, List<string> notes)
-    {
-        int renamed = 0;
-        string? New(string key, Game? game)
-        {
-            if (_catalog.Contains(key)) return null;
-            if (game is Game g && _catalog.Aliases.TryGetValue($"{key}@{ItemCatalog.GameToken(g)}", out var kg) && _catalog.Contains(kg)) return kg;
-            return _catalog.Aliases.TryGetValue(key, out var k) && _catalog.Contains(k) ? k : null;
-        }
-        var gameOf = new Dictionary<int, Game>();
-        foreach (var e in ch.Inventory) gameOf.TryAdd(e.Uid, e.Native.Game);
-        foreach (var e in ch.Inventory)
-        {
-            if (New(e.Key, e.Native.Game) is not { } k) continue;
-            e.Key = k;
-            renamed++;
-            var item = _catalog[k]!;
-            if (item.Stackable && item.Standard?.Native(e.Native.Game, e.Native.Id) is { Units: > 1 } row) e.Quantity *= row.Units;
-        }
-        foreach (var (game, link) in ch.Links)
-            foreach (var w in link.WrittenItems)
-                if (New(w.Key, gameOf.TryGetValue(w.Uid, out var wg) ? wg : game) is { } k)
-                {
-                    w.Key = k;
-                    if (_catalog[k]!.Standard?.Native(game, w.Id) is { Units: > 1 } row) { w.Units = row.Units; w.HeldBack *= row.Units; }
-                }
-        foreach (var v in ch.Vaults.Values)
-            foreach (var h in v.Held) if (New(h.Key, gameOf.TryGetValue(h.Uid, out var hg) ? hg : null) is { } k) h.Key = k;
-        foreach (var (game, v) in ch.Vaults)
-            foreach (var x in v.NativeOnly.Concat(v.Displaced).Concat(v.Storage)) if (x.Key != null && New(x.Key, game) is { } k) x.Key = k;
-        if (renamed > 0) notes.Add($"{renamed} item key(s) from before the item standard renamed to standard ids (data/items/key-aliases.tsv)");
-
-        // Items a slot kept as game-bound when it was last synced (vault NativeOnly) that the catalog shares now (Darksign,
-        // Black Separation Crystal, the DS3 covenants, Way of White Circlet... were game-bound before the item standard):
-        // they were never the master's, so they stay the slot's own, as before. Otherwise the slot reads as changed, and
-        // reading it back makes each linked slot's copy a new master entry (one Darksign more per slot ever linked).
-        int adopted = 0;
-        foreach (var (game, link) in ch.Links)
-        {
-            if (!link.ItemsTracked || !ch.Vaults.TryGetValue(game, out var vault)) continue;
-            var own = link.SlotOwn.Select(x => (x.Category, x.Id)).ToList();
-            foreach (var x in vault.NativeOnly)
-            {
-                if (own.Remove((x.Category, x.Id))) continue;
-                if (_catalog.Find(game, x.Category, x.Id)?.Item is not { Scope: ItemScope.Shared } item) continue;
-                link.SlotOwn.Add(new NativeItem { Category = x.Category, Id = x.Id, Quantity = x.Quantity, Upgrade = x.Upgrade, Infusion = x.Infusion, Name = x.Name, Key = item.Key,
-                    Reason = $"the slot's own {item.Name}: game-bound when the slot was last synced, shared by the catalog now; left in the slot, not the master's" });
-                adopted++;
-            }
-        }
-        if (adopted > 0) notes.Add($"{adopted} item(s) the linked slots kept as game-bound before the item standard stay the slots' own (not the master's)");
-    }
+    void NormalizeKeys(LauncherCharacter ch, List<string> notes) => notes.AddRange(_catalog.UpgradeLauncherFile(ch).Notes);
 
     /// <summary>The target id, level and infusion of a canonical entry, or null when it goes to the vault.</summary>
     (int Id, int Level, string? Infusion)? Resolve(LauncherItem e, CatalogItem item, Game target, MigrationOptions o, List<LossyStep> lossy, List<string> check)

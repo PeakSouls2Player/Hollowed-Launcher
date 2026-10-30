@@ -12,6 +12,7 @@ using DSCollection.Core.Migration;
 using DSCollection.Core.Model;
 using DSCollection.Core.Saves;
 using DSCollection.Core.Stats;
+using DSCollection.Launcher.Model.OneCharacter;
 
 namespace DSCollection.Launcher.Model.Launch;
 
@@ -27,6 +28,10 @@ namespace DSCollection.Launcher.Model.Launch;
 ///  4. checks the temp file independently (BND4 walk, re-read against the plan, other slots unchanged), and only then
 ///     moves it over the save and stores the committed master (character.json, backed up first).
 /// Any problem aborts the launch and leaves the save exactly as it was. Design: docs/research/launcher-save-sync.md.
+/// With <see cref="OneCharacter"/> set (the one-character flow, docs/research/one-character.md), the master is never made
+/// by a launch, and a game the master has no slot in gets one from the slot provisioner first: the provisioned file is
+/// checked (<see cref="ProvisionChecks"/>), the writer writes the master into it, and the save is replaced once, with
+/// both steps or neither.
 /// </summary>
 public sealed class SaveWriteStep : IPreLaunchStep
 {
@@ -67,6 +72,13 @@ public sealed class SaveWriteStep : IPreLaunchStep
     /// </summary>
     public bool DiscardUnsyncedChanges { get; init; }
 
+    /// <summary>The one-character flow (null: the earlier behaviour, see <see cref="OneCharacterOptions"/>).</summary>
+    public OneCharacterOptions? OneCharacter { get; init; }
+
+    /// <summary>Do everything up to the replace (provision, plan, write and check temp files), then stop: the save,
+    /// character.json and the sync records are left as they are. For a preview and for <c>dsc character sync</c>.</summary>
+    public bool DryRun { get; init; }
+
     /// <summary>What the last run did, in full (the step's message is one line).</summary>
     public SaveWriteReport? LastReport { get; private set; }
 
@@ -76,7 +88,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
             var report = new SaveWriteReport { Game = request.Game };
             StepResult r;
             // The store's gate: a read-back still running after a game exited must not save its master over this one.
-            try { lock (_store.Gate) r = Run(request, report, cancel); }
+            try { lock (_store.Gate) r = RunAndClean(request, report, cancel); }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
@@ -96,6 +108,15 @@ public sealed class SaveWriteStep : IPreLaunchStep
         return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Short} save was not changed.");
     }
 
+    StepResult RunAndClean(LaunchRequest request, SaveWriteReport rep, CancellationToken cancel)
+    {
+        try { return Run(request, rep, cancel); }
+        finally
+        {
+            if (rep.ProvisionedPath is { } p && File.Exists(p)) { try { File.Delete(p); } catch (IOException) { } }
+        }
+    }
+
     StepResult Run(LaunchRequest request, SaveWriteReport rep, CancellationToken cancel)
     {
         var game = request.Game;
@@ -110,17 +131,43 @@ public sealed class SaveWriteStep : IPreLaunchStep
         var record = SaveSyncRecord.Load(_store.Directory, game, notes);
         var link = master?.Links.GetValueOrDefault(game);
 
+        var one = OneCharacter;
         string? savePath = request.SavePath ?? record?.SavePath;
         int? slot = link?.Slot ?? request.Slot;
-        if (savePath == null || slot == null)
+        bool provision = false;
+        if (one != null)
+        {
+            string home = GameInfo.Of(one.HomeGame).Short;
+            if (master == null)
+                return game == one.HomeGame
+                    ? StepResult.Done($"no character yet: {gs} starts with its own save. Create your character in {gs}, then choose it in the launcher")
+                    : Abort(rep, $"there is no character yet: create it in {home} first and choose it in the launcher; {gs} then gets its copy by itself");
+            if (link == null)
+            {
+                // Michael never picks a slot here: whatever the UI has selected is a character of that save, not the master.
+                if (request.Slot is int sel) notes.Add($"{gs} slot {Menu(game, sel)} selected in the launcher is not used: the master gets its own {gs} slot");
+                slot = null;
+                provision = true;
+            }
+            else if (request.Slot is int sel && sel != link.Slot)
+                notes.Add($"{gs} slot {Menu(game, sel)} selected in the launcher is not used: the master is in slot {Menu(game, link.Slot)}");
+            if (savePath == null && one.FindSave?.Invoke(game) is { } found)
+            {
+                savePath = found;
+                notes.Add($"{gs} save found at {found}");
+            }
+            if (savePath == null)
+                return Abort(rep, $"no {gs} save file is known: start {gs} once to its title screen so that it makes its save file, then set the save in Settings");
+        }
+        else if (savePath == null || slot == null)
         {
             if (master == null) return StepResult.Done("no character loaded and no master character yet: nothing to write");
             return Abort(rep, $"'{master.Name}' is not in {gs} yet and no save slot is chosen for {gs}: pick the save and a character slot to write over in the inventory or Settings");
         }
         savePath = Path.GetFullPath(savePath);
         rep.SavePath = savePath;
-        rep.Slot = slot.Value;
-        if (link != null && request.Slot is int asked && asked != link.Slot)
+        rep.Slot = slot ?? -1;
+        if (one == null && link != null && request.Slot is int asked && asked != link.Slot)
             return Abort(rep, $"the master character is linked to {gs} slot {Menu(game, link.Slot)}, but slot {Menu(game, asked)} is selected; select slot {Menu(game, link.Slot)} (writing another slot would leave the progress in slot {Menu(game, link.Slot)} behind)");
         if (link != null && record != null && !SamePath(record.SavePath, savePath))
             return Abort(rep, $"the master character is linked to {record.SavePath}, not {savePath}; select that save again");
@@ -143,7 +190,70 @@ public sealed class SaveWriteStep : IPreLaunchStep
         try { before = MigrationSaves.Read(game, savePath); }
         catch (Exception ex) when (SaveSyncIo.IsReadFailure(ex)) { return Abort(rep, $"{savePath} cannot be read as a {gs} save ({ex.Message})"); }
         if (Sha(File.ReadAllBytes(savePath)) != sha0) return Abort(rep, $"{savePath} changed while it was being read");
-        var current = before.SingleOrDefault(c => c.Slot == slot.Value);
+        var current = slot is int sl0 ? before.SingleOrDefault(c => c.Slot == sl0) : null;
+        // A launcher-made copy (provisioned, never Michael's own) deleted in game: make a new one rather than stop.
+        if (one != null && current == null && link != null && master != null && one.ReprovisionDeletedCopies && game != one.HomeGame
+            && record is { Provisioned: true } && record.Slot == link.Slot && SamePath(record.SavePath, savePath))
+        {
+            notes.Add($"the launcher's {gs} copy in slot {Menu(game, link.Slot)} is gone (deleted in game?): a new {gs} copy is made");
+            master = master.Clone();
+            master.Links.Remove(game);
+            link = null;
+            slot = null;
+            provision = true;
+        }
+
+        // ---- the one-character flow: create the master's slot first (into a temp file next to the save)
+        string sourcePath = savePath;
+        bool provisioned = false;
+        string? templateId = null;
+        if (provision)
+        {
+            var p = one!.Provisioner;
+            if (!p.Supports(game))
+                return Abort(rep, $"'{master!.Name}' has no {gs} copy yet, and this launcher cannot create a {gs} character (no slot provisioner for {gs} is connected)");
+            string provTmp = savePath + ".dsc-provisioning";
+            rep.ProvisionedPath = provTmp;
+            if (File.Exists(provTmp)) File.Delete(provTmp);
+            string? cls = master!.Links.GetValueOrDefault(one.HomeGame)?.ClassName;
+            var pr = p.Provision(new ProvisionRequest(game, savePath, provTmp, master.Name, cls));
+            rep.ProvisionChecks.AddRange(pr.Checks);
+            rep.Warnings.AddRange(pr.Warnings);
+            rep.ProvisionQuestion = pr.Question;
+            if (!pr.Ok)
+                return Abort(rep, $"a {gs} slot for '{master.Name}' could not be created: {string.Join("; ", pr.Problems.Take(4))}");
+            if (Sha(File.ReadAllBytes(savePath)) != sha0)
+            {
+                // The save is no longer what was read: do not say it was left as it was. Keep the bytes as read (the
+                // provisioner, or another program, changed it; which one is not known, so it is not put back blindly).
+                string why = $"{savePath} changed while the slot was being created (the provisioner must never write its input)";
+                rep.Problems.Add(why);
+                string kept;
+                try { kept = SaveBackups.Create(SaveBackups.DirectoryFor(_store.Directory, game), savePath, original, UtcNow(), KeepSaveBackups); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { kept = ""; rep.Problems.Add($"the save as it was could not be kept: {ex.Message}"); }
+                return StepResult.Abort(kept.Length > 0
+                    ? $"{why}. The {gs} save as it was before is kept as {kept}: compare, and copy it back over {savePath} if the change is not the game's. Launch aborted."
+                    : $"{why}, and the save as it was could not be kept. Launch aborted.");
+            }
+            var pchecks = ProvisionChecks.Verify(game, savePath, provTmp, pr, before, out var afterProvision);
+            rep.Checks.AddRange(pchecks.Select(c => "provision: " + c));
+            if (pchecks.Any(c => !c.Pass) || afterProvision == null)
+            {
+                string kept = File.Exists(provTmp) ? SaveBackups.KeepRejected(_store.Directory, game, provTmp, UtcNow()) : "(no file)";
+                return Abort(rep, $"the created {gs} slot failed a check ({pchecks.FirstOrDefault(c => !c.Pass)?.ToString() ?? "unreadable"}); kept for inspection as {kept}");
+            }
+            slot = pr.Slot;
+            rep.Slot = pr.Slot;
+            before = afterProvision;
+            current = before.Single(c => c.Slot == pr.Slot);
+            sourcePath = provTmp;
+            provisioned = true;
+            templateId = pr.TemplateId;
+            rep.Provisioned = true;
+            notes.Add($"created a {gs} slot for '{master.Name}': slot {Menu(game, pr.Slot)}{(pr.TemplateId != null ? $" from {pr.TemplateId}" : "")}");
+        }
+
+        if (slot == null) return Abort(rep, $"no {gs} slot to write");
         if (current == null) return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} of {savePath} holds no character (the writers write over an existing character, they never create one)");
         if (master != null && link != null && !SameCharacter(master.Name, current.Name))
             return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} of {savePath} holds '{current.Name}', not the master character '{master.Name}' (another save or a recreated character?); select the save the master was written to");
@@ -154,7 +264,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
         bool loadoutApplies;
         if (master == null)
         {
-            string? cls = MigrationSaves.StartingClass(game, savePath, slot.Value);
+            string? cls = MigrationSaves.StartingClass(game, sourcePath, slot.Value);
             if (cls == null) return Abort(rep, $"the starting class of {gs} slot {Menu(game, slot.Value)} cannot be read, so it cannot become the master character");
             try { master = m.Import(current, game, cls); }
             catch (MigrationRefusedException ex) { return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} cannot become the master character: {ex.Message}"); }
@@ -187,7 +297,9 @@ public sealed class SaveWriteStep : IPreLaunchStep
         }
         else
         {
-            notes.Add($"the master is not in {gs} yet: it is written over '{current.Name}' in slot {Menu(game, slot.Value)} (that character's shared gear goes to the {gs} vault)");
+            notes.Add(provisioned
+                ? $"the master is written into the new {gs} slot {Menu(game, slot.Value)} (the template's own gear goes to the {gs} vault)"
+                : $"the master is not in {gs} yet: it is written over '{current.Name}' in slot {Menu(game, slot.Value)} (that character's shared gear goes to the {gs} vault)");
             loadoutApplies = false;
         }
 
@@ -222,7 +334,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
         bool allowMods = !(game == Game.Ds3 && string.Equals(Path.GetFileName(savePath), "DS30000.sl2", StringComparison.OrdinalIgnoreCase));
         var options = new MigrationOptions
         {
-            TargetClass = MigrationSaves.StartingClass(game, savePath, slot.Value),
+            TargetClass = MigrationSaves.StartingClass(game, sourcePath, slot.Value),
             AllowModItems = allowMods,
             MakeLastPlayed = MakeLastPlayed,
             DiscardUnsyncedTargetChanges = DiscardUnsyncedChanges,
@@ -236,24 +348,27 @@ public sealed class SaveWriteStep : IPreLaunchStep
 
         // ---- 4. back up, write a temp file, check it
         string backupDir = SaveBackups.DirectoryFor(_store.Directory, game);
-        string backup;
-        try { backup = SaveBackups.Create(backupDir, savePath, original, UtcNow(), KeepSaveBackups); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { return Abort(rep, $"the save could not be backed up to {backupDir} ({ex.Message}), so it is not written"); }
-        rep.BackupPath = backup;
+        string backup = "";
+        if (!DryRun)
+        {
+            try { backup = SaveBackups.Create(backupDir, savePath, original, UtcNow(), KeepSaveBackups); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { return Abort(rep, $"the save could not be backed up to {backupDir} ({ex.Message}), so it is not written"); }
+            rep.BackupPath = backup;
+        }
 
         string tmp = savePath + ".dsc-writing";
         try
         {
             var writer = WriterFactory(game, allowMods);
-            var wr = WriteTemp(writer, savePath, tmp, plan, rep);
+            var wr = WriteTemp(writer, sourcePath, tmp, plan, rep);
             if (!wr.Ok && plan.MakeLastPlayed && wr.Problems.Any(p => p.StartsWith("MakeLastPlayed", StringComparison.Ordinal)))
             {
                 rep.LastPlayed = LastPlayedStatus.Refused;
                 rep.LastPlayedDetail = wr.Problems.First(p => p.StartsWith("MakeLastPlayed", StringComparison.Ordinal));
                 notes.Add($"the {gs} writer refused to mark slot {Menu(game, slot.Value)} as last played; written without it (the title screen's Continue may load another slot)");
                 plan = plan with { MakeLastPlayed = false };
-                wr = WriteTemp(writer, savePath, tmp, plan, rep);
+                wr = WriteTemp(writer, sourcePath, tmp, plan, rep);
             }
             if (!wr.Ok)
                 return Abort(rep, $"the {gs} writer refused: {string.Join("; ", wr.Problems.Take(4))}{(wr.Problems.Count > 4 ? $"; {wr.Problems.Count - 4} more" : "")}");
@@ -265,12 +380,18 @@ public sealed class SaveWriteStep : IPreLaunchStep
             }
             else if (rep.LastPlayed == LastPlayedStatus.NotRequested) rep.LastPlayedDetail = "not requested";
 
-            var checks = SaveVerifier.Verify(game, savePath, tmp, plan, wr, before);
+            var checks = SaveVerifier.Verify(game, sourcePath, tmp, plan, wr, before);
             rep.Checks.AddRange(checks.Select(c => c.ToString()));
             if (checks.FirstOrDefault(c => !c.Pass) is { } failed)
             {
                 string kept = SaveBackups.KeepRejected(_store.Directory, game, tmp, UtcNow());
                 return Abort(rep, $"the written file failed a check ({failed}); kept for inspection as {kept}");
+            }
+            if (DryRun)
+            {
+                rep.DryRun = true;
+                return StepResult.Done($"dry run: would write '{report.Committed.Name}' into {gs} slot {Menu(game, slot.Value)} of {Path.GetFileName(savePath)}" +
+                    $"{(provisioned ? " (a new slot)" : "")} ({report.Written.Count} item(s) written, {report.Vaulted.Count} in the {gs} vault, {report.Lossy.Count} lossy step(s)); every check passed; nothing was changed");
             }
 
             // ---- 5. replace the save atomically, then commit the master
@@ -319,6 +440,9 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 LastPlayedDetail = rep.LastPlayedDetail,
                 ReadBackPending = true,
                 SlotSouls = plan.Souls ?? current.Souls,
+                Provisioned = provisioned || (record is { Provisioned: true } && record.Slot == slot.Value && SamePath(record.SavePath, savePath)) ? true : null,
+                ProvisionedUtc = provisioned ? UtcNow() : record is { Provisioned: true } && record.Slot == slot.Value ? record.ProvisionedUtc : null,
+                TemplateId = provisioned ? templateId : record is { Provisioned: true } && record.Slot == slot.Value ? record.TemplateId : null,
             };
             try
             {
@@ -340,7 +464,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 LastPlayedStatus.Refused => "NOT marked last played (writer refused; Continue may load another slot)",
                 _ => "last played left as it was",
             };
-            return StepResult.Done($"wrote '{report.Committed.Name}' into {gs} slot {Menu(game, slot.Value)} of {Path.GetFileName(savePath)} " +
+            return StepResult.Done($"{(provisioned ? $"created {gs} slot {Menu(game, slot.Value)} and " : "")}wrote '{report.Committed.Name}' into {gs} slot {Menu(game, slot.Value)} of {Path.GetFileName(savePath)} " +
                 $"({report.Written.Count} item(s) written, {report.Vaulted.Count} in the {gs} vault, {report.Lossy.Count} lossy step(s)); {lp}; backup {Path.GetFileName(backup)}");
         }
         finally
@@ -423,6 +547,18 @@ public sealed class SaveWriteReport
     public string? SavePath { get; set; }
     public int Slot { get; set; }
     public bool Imported { get; set; }
+    /// <summary>The one-character flow created this slot in this run (it held no character before).</summary>
+    public bool Provisioned { get; set; }
+    /// <summary>The run stopped before the replace (<see cref="SaveWriteStep.DryRun"/>).</summary>
+    public bool DryRun { get; set; }
+    /// <summary>The provisioned temp file (removed at the end of the run).</summary>
+    public string? ProvisionedPath { get; set; }
+    /// <summary>The provisioner's own checks.</summary>
+    public List<string> ProvisionChecks { get; } = [];
+    /// <summary>When the slot could not be created for a reason the player can resolve: what to ask (a template to confirm once,
+    /// a slot to free, the game to start once). The launcher shows it; for ConfirmTemplate a Yes calls
+    /// <c>OneCharacterService.ConfirmTemplate</c> and the launch is tried again.</summary>
+    public ProvisionQuestion? ProvisionQuestion { get; set; }
     public bool ReadBackChanged { get; set; }
     public string? BackupPath { get; set; }
     public string? CharacterBackupPath { get; set; }
@@ -467,6 +603,12 @@ public sealed record SaveSyncRecord
     /// <summary>The souls the slot held after the launcher's last write or read-back (null in records from before this
     /// field). A stale slot whose souls differ was played outside the launcher; <see cref="SaveWriteStep"/> refuses it.</summary>
     public long? SlotSouls { get; init; }
+    /// <summary>The slot was created by the launcher (the one-character flow): a launcher-managed copy, never the player's own
+    /// character. Null in records from before this field.</summary>
+    public bool? Provisioned { get; init; }
+    public DateTime? ProvisionedUtc { get; init; }
+    /// <summary>What the provisioner made the slot from.</summary>
+    public string? TemplateId { get; init; }
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -645,7 +787,7 @@ public static class SaveVerifier
         yield return new("equipment as planned", Eq(eq) == Eq(after.Equipped), Eq(eq) == Eq(after.Equipped) ? Eq(after.Equipped) : $"planned {Eq(eq)}, read {Eq(after.Equipped)}");
     }
 
-    static List<string> OtherSlotsUnchanged(IReadOnlyList<GameCharacter> before, IReadOnlyList<GameCharacter> after, int slot)
+    internal static List<string> OtherSlotsUnchanged(IReadOnlyList<GameCharacter> before, IReadOnlyList<GameCharacter> after, int slot)
     {
         static string J(GameCharacter c) => JsonSerializer.Serialize(c with { Warnings = [] });
         var p = new List<string>();
