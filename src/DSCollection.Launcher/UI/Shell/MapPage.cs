@@ -90,6 +90,7 @@ public partial class MapPage : Control
             var g = style.Game;
             var b = new Button { Text = style.Realm, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.Pressed += () => { Show(g); WorldFocused?.Invoke(g); };
+            GameEmblem.OnButton(b, g, 20, dimIdle: true);
             _tabs[g] = b;
             tabs.AddChild(b);
         }

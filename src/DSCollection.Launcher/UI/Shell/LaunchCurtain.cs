@@ -63,6 +63,7 @@ public partial class LaunchCurtain : Control
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }
+    TextureRect _placeEmblem = null!;
     Label _place = null!, _status = null!, _itemName = null!, _itemKind = null!, _itemLore = null!, _failTitle = null!, _failText = null!;
     TextureRect _icon = null!;
     readonly ColorRect[] _embers = new ColorRect[4];
@@ -106,7 +107,12 @@ public partial class LaunchCurtain : Control
         _place.AddThemeFontOverride("font", LauncherTheme.Display);
         _place.AddThemeFontSizeOverride("font_size", 38);
         _place.AddThemeColorOverride("font_color", LauncherTheme.Bone);
-        top.AddChild(_place);
+        // The destination's emblem before its name.
+        var placeRow = Ui.HBox(14);
+        _placeEmblem = GameEmblem.Rect(Game.Ds3, 44);
+        placeRow.AddChild(_placeEmblem);
+        placeRow.AddChild(_place);
+        top.AddChild(placeRow);
         top.AddChild(Ui.Rule(300));
 
         // Middle: an item and its lore, as the games' loading screens show one.
@@ -256,6 +262,7 @@ public partial class LaunchCurtain : Control
         mat.SetShaderParameter("flare", 0f);
         _placeName = string.IsNullOrWhiteSpace(place) ? style.Realm : place;
         _place.Text = _placeName.ToUpperInvariant();
+        _placeEmblem.Texture = GameEmblem.For(game);
         _halted = false;
         _failBox.Visible = false;
         SetStatus("Preparing your character", 0);

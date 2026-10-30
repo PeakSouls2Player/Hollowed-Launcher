@@ -191,6 +191,7 @@ public partial class InventoryScreen : Control
                 TooltipText = $"Show your character as it looks in {style.Realm}", FocusMode = FocusModeEnum.None,
             };
             b.AddThemeFontSizeOverride("font_size", 13);
+            GameEmblem.OnButton(b, g, 20, dimIdle: true);
             b.Pressed += () => SetPresentation(g);
             _presentation[g] = b;
             bottom.AddChild(b);
