@@ -57,7 +57,9 @@ public sealed class PartMeshes
         // DS3's character-creation materials (ChrCustom_*) are grey and take the character's colours; DS2's
         // (Human[Skin], [Hair]) are already coloured.
         bool custom = mtd.Contains("ChrCustom_", StringComparison.OrdinalIgnoreCase);
-        bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase);
+        // DS2's stock head is NPCFace[...], DSR's bare body Ps_Body[...]: skin too, not metal.
+        bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.Contains("NPCFace", StringComparison.OrdinalIgnoreCase)
+                    || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase);
         bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
         bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
         var tint = !custom ? Colors.White : skin ? Tint(skinColor) : (hair || eye) && ownColor is { } oc ? Tint(oc) : Colors.White;
@@ -96,7 +98,9 @@ public sealed class PartMeshes
         if (!skin && !hair && !eye && info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
         {
             mat.MetallicTexture = refl;
-            mat.MetallicTextureChannel = BaseMaterial3D.TextureChannel.Grayscale;
+            // DS2's _s keeps specular in red and gloss in green, with blue a constant; the rest are grey.
+            mat.MetallicTextureChannel = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase)
+                ? BaseMaterial3D.TextureChannel.Red : BaseMaterial3D.TextureChannel.Grayscale;
             mat.Metallic = 0.85f;
             mat.Roughness = 0.45f;
         }
@@ -141,8 +145,12 @@ public sealed class PartMeshes
         int w = image.GetWidth(), h = image.GetHeight();
         var data = image.GetData();
         int count = Math.Min(w * h * 4, data.Length);
+        // DS2 packs its normal maps the DXT5nm way: X in alpha, Y in green, red and blue left at full. Read as RGB
+        // they tilt every normal hard sideways (half the body went dark, the face black).
+        bool swizzled = IsXInAlpha(data, count);
         for (int i = 0; i + 3 < count; i += 4)
         {
+            if (swizzled) data[i] = data[i + 3];
             float x = data[i] / 127.5f - 1f;
             float y = data[i + 1] / 127.5f - 1f;
             data[i + 1] = (byte)(255 - data[i + 1]);
@@ -153,6 +161,18 @@ public sealed class PartMeshes
         var flipped = Image.CreateFromData(w, h, false, Image.Format.Rgba8, data[..(w * h * 4)]);
         flipped.GenerateMipmaps();
         return flipped;
+    }
+
+    static bool IsXInAlpha(byte[] data, int count)
+    {
+        int step = Math.Max(4, count / 4096 / 4 * 4), samples = 0, fullRed = 0, alphaLow = 0;
+        for (int i = 0; i + 3 < count; i += step)
+        {
+            samples++;
+            if (data[i] >= 250 && data[i + 2] >= 250) fullRed++;
+            if (data[i + 3] < 250) alphaLow++;
+        }
+        return samples > 0 && fullRed > samples * 0.95 && alphaLow > samples * 0.5;
     }
 
     static bool HasTangents(float[] t)
