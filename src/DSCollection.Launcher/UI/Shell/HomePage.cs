@@ -128,6 +128,7 @@ public partial class HomePage : Control
         }
         _travel.FocusNeighborTop = buttons[^1].GetPath();
         _worldButtons[_world].GrabFocus();
+        WireContinueFocus(buttons);
     }
 
     // The hovered world's game case, beside the list (box art from the player's themes folder).
@@ -165,6 +166,7 @@ public partial class HomePage : Control
         col.Alignment = BoxContainer.AlignmentMode.End;
         col.CustomMinimumSize = new Vector2(620, 0);
         col.AddChild(BuildOnline());
+        col.AddChild(BuildContinue());
         col.AddChild(Ui.Label("CHOOSE YOUR WORLD", "Caption"));
         col.AddChild(Ui.Margin(Ui.Rule(300), 0, 6, 0, 18));
 

@@ -169,6 +169,7 @@ public partial class LauncherRoot : Control
         _home.TravelRequested += RequestTravel;
         _home.EquipmentRequested += () => GoTo(1);
         _home.GuideFor = PlayModeGuideOf;
+        WireContinue();
         _home.ShowPlayMode(_settings.PlayMode);
         _home.PlayModeChosen += mode =>
         {

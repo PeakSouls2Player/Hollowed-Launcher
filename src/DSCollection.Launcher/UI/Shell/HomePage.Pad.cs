@@ -12,7 +12,8 @@ public partial class HomePage : IPadPage, IPadHints, IPadActions
     public void AddPadHints(PadHints hints, Control? focus)
     {
         var world = _worldButtons.FirstOrDefault(w => w.Value == focus);
-        if (focus == _travel || world.Value != null && world.Key == _world) hints.Add(PadButton.A, "Travel");
+        if (ContinueFocused(focus)) hints.Add(PadButton.A, "Continue");
+        else if (focus == _travel || world.Value != null && world.Key == _world) hints.Add(PadButton.A, "Travel");
         else if (world.Value != null) hints.Add(PadButton.A, "Choose world");
         hints.Add(PadButton.X, PlayModeChooser.Title(_mode == PlayMode.Classic ? PlayMode.Collection : PlayMode.Classic));
         hints.Add(PadButton.Y, "Equipment");
