@@ -4,6 +4,7 @@ using DSCollection.Core.Model;
 using DSCollection.Core.Online;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Launch;
+using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.Multiplayer;
 using DSCollection.Launcher.UI.Render;
 using DSCollection.Launcher.UI.Shell;
@@ -30,6 +31,7 @@ public partial class LauncherRoot : Control
     GameLauncher _launcher = null!;
     CharacterStore _characters = null!;
     ReadBackStep _readBack = null!;
+    ProfileSwitch _profiles = null!;
     Roster _roster = null!;
     Backdrop _backdrop = null!;
     AudioDirector _audio = null!;
@@ -58,6 +60,12 @@ public partial class LauncherRoot : Control
         RegisterInput();
 
         _launcher = new GameLauncher(_settings);
+        // Classic play (each game normally, its own characters): the Classic side's save and game files go in place for
+        // the launch and the Collection's come back after it, so everything below always sees the Collection's files.
+        // First step, so a Collection launch has the Collection's files back before the save sync reads anything.
+        _profiles = new ProfileSwitch();
+        foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
+        _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings))));
         _launcher.AddStep(new PendingLoadoutStep());
         // The one character (DS3's) is written into the game's save before launch and read back after it exits.
         _characters = new CharacterStore();
@@ -268,12 +276,13 @@ public partial class LauncherRoot : Control
         {
             await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
             // The inventory's request carries its edited loadout when it shows this game's character.
-            var request = _inventory.RequestFor(game);
+            var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
             var launchedUtc = DateTime.UtcNow;
             var outcome = await _launcher.LaunchAsync(request);
             _curtain.Finish(outcome);
             if (outcome.Started)
-                _ = PostExit.RunAfterExitAsync(request, outcome, [_readBack], launchedUtc).ContinueWith(t =>
+                _ = PostExit.RunAfterExitAsync(request, outcome,
+                    request.Mode == PlayMode.Classic ? new IPostExitStep[] { new SwitchBackStep(_profiles) } : [_readBack], launchedUtc).ContinueWith(t =>
                     Callable.From(() =>
                     {
                         GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
@@ -314,7 +323,11 @@ public partial class LauncherRoot : Control
     {
         // Back from a game: the saves may have changed.
         if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching)
-            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        {
+            // A Classic game that outlived an earlier launcher: put the Collection's files back once it has exited.
+            _ = Task.Run(() => _profiles.Recover(GameInfo.All.Select(g => g.Game)))
+                .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred()));
+        }
     }
 
     /// <summary>

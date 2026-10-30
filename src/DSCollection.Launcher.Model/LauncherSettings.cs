@@ -19,6 +19,11 @@ public sealed class GameSettings
     /// </summary>
     public string? LaunchProgram { get; set; }
     public string? LaunchArguments { get; set; }
+    /// <summary>
+    /// More Collection-only files a Classic launch parks, relative to the install folder (e.g. a mod's own loader DLL).
+    /// The built-in list is in Launch/Classic/ClassicFiles.cs.
+    /// </summary>
+    public List<string>? ClassicExtraFiles { get; set; }
 }
 
 /// <summary>The launcher's own settings, in %LocalAppData%\DSCollection\launcher.json. Never holds save data.</summary>
@@ -28,6 +33,12 @@ public sealed class LauncherSettings
     {
         [Game.Dsr] = new(), [Game.Ds2] = new(), [Game.Ds3] = new(),
     };
+
+    /// <summary>
+    /// Collection (default): the one shared character, save sync and mods. Classic: each game played normally with its
+    /// own characters (Launch/Classic/PlayMode.cs).
+    /// </summary>
+    public Launch.Classic.PlayMode PlayMode { get; set; } = Launch.Classic.PlayMode.Collection;
 
     /// <summary>Which game's character the inventory shows. DS3 is the home game.</summary>
     public Game ShownGame { get; set; } = Game.Ds3;
