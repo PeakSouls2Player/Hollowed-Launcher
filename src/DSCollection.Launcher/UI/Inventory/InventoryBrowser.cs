@@ -279,6 +279,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(_detail);
         col.AddChild(scroll);
+        col.AddChild(BuildModelRow());
         _actions = Ui.VBox(8);
         col.AddChild(_actions);
         return card;
@@ -457,6 +458,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _selected = item;
         ShowDetail(item);
         ShowActions(item);
+        ShowModelAction(item);
     }
 
     /// <summary>The item's requirements in its own world, against the character's stats in that world.</summary>
@@ -706,10 +708,11 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     // ================================================================ pad
 
-    public Control? PadFocus => _tiles.Count > 0 ? _tiles[0].Tile : _railButtons[RailKey(_category)];
+    public Control? PadFocus => _gallery?.PadFocus ?? (_tiles.Count > 0 ? _tiles[0].Tile : _railButtons[RailKey(_category)]);
 
     public void AddPadHints(PadHints hints, Control? focus)
     {
+        if (ModelHints(hints, focus)) return;
         if (_picker != null)
         {
             hints.Add(PadButton.DPad, "Slot").Add(PadButton.A, "Equip").Add(PadButton.B, "Cancel");
@@ -721,6 +724,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     public bool PadAction(PadButton button)
     {
+        if (_gallery != null) return true;
         if (_picker != null) return false;
         if (button == PadButton.X)
         {
