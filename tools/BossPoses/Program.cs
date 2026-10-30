@@ -212,6 +212,10 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
 
 (string, float, List<(string, Matrix4x4)>) Ds2(string chr)
 {
+    // Bodies whose attack must keep head and tail level (see Stance). Only the Guardian Dragon so far: the other
+    // tailed DS2 bosses (Ancient Dragon, Sinh, the Belfry Gargoyles...) already pose well and would pick other clips.
+    string[] levelBodies = ["c2120"];
+    bool level = levelBodies.Contains(chr);
     var bnd = BND4.Read(Find(chr + ".bnd"));
     var flver = FLVER2.Read(bnd.Files.First(f => f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes);
     // Colour variants (c3052, the Blue Smelter) share their base chr's animations (c3050).
@@ -266,15 +270,22 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     }
     bool Attack(BinderFile f) => new[] { "attack", "atk" }.Any(w => NameOf(f).Contains(w, StringComparison.OrdinalIgnoreCase));
     // Whether the clip stands the body up somewhere in its middle: a crawler's (c1470, the Congregation's Undead
-    // Supplicant) usual swings keep it on all fours, but one rears up, and that one reads on a stage.
+    // Supplicant) usual swings keep it on all fours, but one rears up, and that one reads on a stage. A clip that
+    // holds a tailed body off the level for most of its middle (the Guardian Dragon hovering to breathe fire) is not
+    // a grounded attack, even when a frame or two passes.
     bool HasUpright(BinderFile f)
     {
         NsaAnim a;
         try { a = NsaCodec.Decode(NsaFile.Parse(f.Bytes)); } catch (Exception) { return false; }
         var m = MorphemePose.From(rig, maps.FirstOrDefault(x => x.AnimToRig.Count == a.ChannelCount) ?? maps.First());
-        for (int fr = (int)(a.Frames * 0.2f); fr <= (int)(a.Frames * 0.75f); fr++)
-            if (Stance(m, a, fr, flver).Upright) return true;
-        return false;
+        bool any = false; int flat = 0, frames = 0;
+        for (int fr = (int)(a.Frames * 0.2f); fr <= (int)(a.Frames * 0.75f); fr++, frames++)
+        {
+            var s = Stance(m, a, fr, flver, level);
+            any |= s.Upright;
+            if (s.Level) flat++;
+        }
+        return any && flat * 2 >= frames;
     }
     var attacks = nsas.Where(f => Attack(f) && !Unwanted(f)).ToList();
     // BOSSPOSE_CLIP=<part of a clip name> forces that clip (for looking at one with BOSSPOSE_DEBUG).
@@ -298,7 +309,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     float leastTilt = float.MaxValue; int leastTilted = best;
     for (int f = (int)(n * 0.2f); f <= (int)(n * 0.75f); f++)
     {
-        var (tilt, height, upright) = Stance(mp, anim, f, flver);
+        var (tilt, height, upright, _) = Stance(mp, anim, f, flver, level);
         // A crouch counts as lying down: rank it behind every frame that keeps the head up.
         float lean = height < 0.65f ? tilt + 90 : tilt;
         if (lean < leastTilt) { leastTilt = lean; leastTilted = f; }
@@ -337,24 +348,41 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     }
     var posed = Enumerable.Range(0, count).Select(i => bind[i] * delta[i]).ToArray();
     string clipName = pick.ID >= 0 && pick.ID < sourceNames.Count ? sourceNames[pick.ID] : pick.Name;
+    if (debug)
+    {
+        int hd = Enumerable.Range(0, count).FirstOrDefault(i => flver.Nodes[i].Name.Trim() == "Head", -1);
+        int tl = Enumerable.Range(0, count).LastOrDefault(i => flver.Nodes[i].Name.Trim().StartsWith("Tail"), -1);
+        if (hd >= 0 && tl >= 0)
+        {
+            var d0 = bind[hd].Translation - bind[tl].Translation; var d1 = posed[hd].Translation - posed[tl].Translation;
+            float Pitch(Vector3 v) => MathF.Atan2(v.Y, MathF.Sqrt(v.X * v.X + v.Z * v.Z)) * 180 / MathF.PI;
+            Console.WriteLine($"  body pitch: bind {Pitch(d0):0}, posed {Pitch(d1):0}; head y {bind[hd].M42:0.#} -> {posed[hd].M42:0.#}");
+        }
+    }
     return (Path.GetFileName(clipName.Replace('\\', '/')), best, Finish(flver, bind, posed));
 }
 
 /// <summary>
 /// How the body stands at a frame (Morpheme rig, Z up): the pelvis's lean from its bind lean, the head's height as a
 /// share of its bind height, and whether that is upright (lean at most 35 degrees, head at least 65% as high: a deep
-/// crouch, c1060's casting bow, spreads the robe on the floor and reads as lying down).
+/// crouch, c1060's casting bow, spreads the robe on the floor and reads as lying down). With <paramref name="keepLevel"/>
+/// (see LevelBodies) a body must also keep its head-to-tail line within 15 degrees of its bind pitch: hovering to breathe
+/// fire, the Guardian Dragon hangs from its wings, tail down, and stood 35 m tall on the stage.
 /// </summary>
-static (float Tilt, float Height, bool Upright) Stance(MorphemePose mp, NsaAnim anim, int frame, FLVER2 flver)
+static (float Tilt, float Height, bool Upright, bool Level) Stance(MorphemePose mp, NsaAnim anim, int frame, FLVER2 flver, bool keepLevel = false)
 {
     int hips = HipsOf(flver) is int h and >= 0 ? mp.Index(flver.Nodes[h].Name.Trim()) : -1;
-    int head = Enumerable.Range(0, flver.Nodes.Count).Where(i => flver.Nodes[i].Name.Trim().Equals("Head", StringComparison.OrdinalIgnoreCase))
-        .Select(i => mp.Index(flver.Nodes[i].Name.Trim())).FirstOrDefault(-1);
+    int RigBone(Func<string, bool> match) => Enumerable.Range(0, flver.Nodes.Count).Where(i => match(flver.Nodes[i].Name.Trim()))
+        .Select(i => mp.Index(flver.Nodes[i].Name.Trim())).Where(r => r >= 0).LastOrDefault(-1);
+    int head = RigBone(n => n.Equals("Head", StringComparison.OrdinalIgnoreCase));
+    int tail = keepLevel ? RigBone(n => n.StartsWith("Tail", StringComparison.OrdinalIgnoreCase)) : -1;
     var (restPos, restRot) = Fk(mp, null, 0);
     var (pos, rot) = Fk(mp, anim, frame);
     float tilt = hips >= 0 ? Tilt(Rt(new V3(0, 0, 0), restRot[hips]), Rt(new V3(0, 0, 0), rot[hips]), vertical: 2) : 0;
     float height = head >= 0 && restPos[head].Z > 0.1 ? (float)(pos[head].Z / restPos[head].Z) : 1;
-    return (tilt, height, tilt <= 35 && height >= 0.65f);
+    float Pitch(V3[] p) { var d = Vec(p[head]) - Vec(p[tail]); return MathF.Atan2(d.Z, MathF.Sqrt(d.X * d.X + d.Y * d.Y)) * 180 / MathF.PI; }
+    float pitch = head >= 0 && tail >= 0 ? MathF.Abs(Pitch(pos) - Pitch(restPos)) : 0;
+    return (tilt, height, tilt <= 35 && height >= 0.65f && pitch <= 15, pitch <= 15);
 }
 
 static Vector3 Vec(V3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
