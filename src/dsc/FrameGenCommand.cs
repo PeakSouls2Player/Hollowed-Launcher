@@ -1,0 +1,128 @@
+using System.Diagnostics;
+using DSCollection.Core.Graphics;
+using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
+
+namespace DSCollection.Cli;
+
+/// <summary>
+/// dsc framegen: what the launcher's Frame generation step does to a game's NVIDIA driver profile, from the command line
+/// (docs/framegen.md). on / off write directly (an elevated prompt is needed for the driver to take them); request goes
+/// through the "DSCollection FrameGen" task like the launcher; install-task / uninstall-task are the one-time setup.
+/// </summary>
+public static class FrameGenCommand
+{
+    public const string Usage = """
+          dsc framegen <status|on|off> [dsr|ds2|ds3]
+          dsc framegen request <apply|restore> <dsr|ds2|ds3>
+          dsc framegen <sync|install-task|uninstall-task>
+
+          status          the GPU, the task, and each game's driver profile and Smooth Motion values (all games when none is given)
+          on              Smooth Motion on with DX11 allowed, the previous values kept in %LOCALAPPDATA%\DSCollection\framegen-restore.json
+          off             the kept values back (a setting the profile did not have is deleted again); on and off need an elevated prompt
+          request         the same through the FrameGen task, as the launcher does it (waits up to 5 s)
+          sync            what the task runs: one request from %LOCALAPPDATA%\DSCollection\framegen-request.json
+          install-task    one-time setup: copies dsc-framegen.exe to Program Files and registers the task (one UAC prompt)
+          uninstall-task  removes the task and the copied helper (one UAC prompt)
+        """;
+
+    public static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        string verb = args.Length > 1 ? args[1] : "";
+        switch (verb)
+        {
+            case "sync":
+                var result = FrameGenSync.Run();
+                output.WriteLine(Describe(result));
+                return result.Ok ? 0 : 1;
+            case "install-task": return InstallTask(output, error);
+            case "uninstall-task": return Elevated(Path.Combine(Environment.SystemDirectory, "cmd.exe"), FrameGenTask.UninstallCommand(), output, error, "uninstall-task");
+            case "request":
+                if (args.Length < 4 || args[2] is not ("apply" or "restore") || GameNames.Parse(args[3]) is not Game rg) { error.WriteLine(Usage); return 1; }
+                if (!FrameGen.IsTaskInstalled()) { error.WriteLine("the FrameGen task is not installed (dsc framegen install-task)"); return 2; }
+                var r = FrameGenTask.Request(rg, args[2] == "apply");
+                output.WriteLine(r == null ? "the FrameGen task did not answer within 5 s" : Describe(r));
+                return r is { Ok: true } ? 0 : 1;
+        }
+        if (verb is not ("status" or "on" or "off")) { error.WriteLine(Usage); return 1; }
+        Game[] games;
+        if (args.Length > 2)
+        {
+            if (GameNames.Parse(args[2]) is not Game g) { error.WriteLine(Usage); return 1; }
+            games = [g];
+        }
+        else if (verb == "status") games = FrameGen.Games;
+        else { error.WriteLine(Usage); return 1; }
+
+        if (verb == "status")
+        {
+            var gpus = NvDrs.GpuNames();
+            output.WriteLine($"GPU: {(gpus.Count == 0 ? "no NVIDIA driver" : string.Join(", ", gpus))}; Smooth Motion supported: {FrameGen.IsSupported()}");
+            output.WriteLine($"Task \"{FrameGenTask.TaskName}\": {(FrameGen.IsTaskInstalled() ? $"installed ({FrameGenTask.InstalledHelper})" : "not installed")}");
+        }
+        foreach (var game in games)
+        {
+            if (verb == "on") output.WriteLine($"{GameNames.Short(game)}: {FrameGen.ApplyForBoot(game, true).Message}");
+            else if (verb == "off") output.WriteLine($"{GameNames.Short(game)}: {FrameGen.RestoreToken(game).Restore()}");
+            if (!Status(game, output)) { error.WriteLine("no NVIDIA driver"); return 2; }
+        }
+        return 0;
+    }
+
+    static string Describe(FrameGenResult r) =>
+        $"{(r.Ok ? "ok" : "failed")}: {r.Message}; profile {(r.Profile == null ? "none" : $"\"{r.Profile}\"")}; " +
+        $"Enable {(r.Enable is uint e ? $"0x{e:X}" : "unset")}; APIs {(r.Apis is uint a ? $"0x{a:X}" : "unset")}";
+
+    /// <summary>Finds the published helper (next to dsc, or out\dsc-framegen in the repo) and runs its elevated install.</summary>
+    static int InstallTask(TextWriter output, TextWriter error)
+    {
+        string? helper = Path.Combine(AppContext.BaseDirectory, FrameGenTask.HelperExe);
+        if (!File.Exists(helper)) helper = Program.FindUp(Path.Combine("out", "dsc-framegen", FrameGenTask.HelperExe));
+        if (helper == null)
+        {
+            error.WriteLine($"{FrameGenTask.HelperExe} not found. Publish it first: dotnet publish src\\DSCollection.FrameGenHelper -c Release -o out\\dsc-framegen");
+            return 2;
+        }
+        int code = Elevated(helper, "install", output, error, "install-task");
+        if (code != 0) return code;
+        bool ok = FrameGen.IsTaskInstalled();
+        output.WriteLine(ok ? $"installed: task \"{FrameGenTask.TaskName}\" runs {FrameGenTask.InstalledHelper} sync" : "the install ran but the task is not there");
+        return ok ? 0 : 1;
+    }
+
+    /// <summary>Runs <paramref name="exe"/> through a UAC prompt and waits for it.</summary>
+    static int Elevated(string exe, string arguments, TextWriter output, TextWriter error, string what)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })!;
+            p.WaitForExit();
+            if (p.ExitCode != 0) error.WriteLine($"{what} failed (exit code {p.ExitCode}; 3 = not elevated, 4 = schtasks refused)");
+            else if (what == "uninstall-task") output.WriteLine($"removed task \"{FrameGenTask.TaskName}\" and {FrameGenTask.InstallDirectory}");
+            return p.ExitCode;
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            error.WriteLine($"{what}: the administrator prompt was declined or failed ({ex.Message})");
+            return 5;
+        }
+    }
+
+    static bool Status(Game game, TextWriter output)
+    {
+        using var drs = NvDrs.Open();
+        if (drs == null) return false;
+        string exe = FrameGen.ExeOf(game);
+        string? profile = drs.FindAppProfile(exe);
+        if (profile == null)
+        {
+            output.WriteLine($"  {exe}: no driver profile");
+            return true;
+        }
+        output.WriteLine($"  {exe}: profile \"{profile}\"; Enable {Show(drs.Get(profile, FrameGen.SmoothMotionEnable))}; " +
+            $"APIs {Show(drs.Get(profile, FrameGen.SmoothMotionApis))}");
+        return true;
+    }
+
+    static string Show(DrsValue? v) => v == null ? "unset" : $"0x{v.Value:X}{(v.UserSet ? "" : " (driver default)")}";
+}

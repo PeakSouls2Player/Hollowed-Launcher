@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    dsc-framegen.exe: the program the elevated "DSCollection FrameGen" task runs (docs/framegen.md). Native AOT, so an
+    elevated run loads no .NET host, runtime config or startup hooks a user could redirect. Only the frame gen files
+    from Core are compiled in.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>dsc-framegen</AssemblyName>
+    <RootNamespace>DSCollection.FrameGenHelper</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <StartupHookSupport>false</StartupHookSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\DSCollection.Core\Graphics\*.cs" LinkBase="Graphics" />
+    <Compile Include="..\DSCollection.Core\Model\GameCharacter.cs" Link="Model\GameCharacter.cs" />
+  </ItemGroup>
+
+</Project>
