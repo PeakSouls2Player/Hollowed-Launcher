@@ -10,8 +10,8 @@ namespace DSCollection.Launcher.UI;
 /// fullscreen and adopts the game's window as an owned window of its own (<see cref="GameWindowHost"/>), frameless and
 /// fitted over it, as soon as it appears during the hidden boot. dscboot keeps it cloaked under the travel curtain until
 /// the world is loaded. It has no taskbar button or window of its own, so there is no fullscreen-over-fullscreen, no
-/// topmost window and no minimise/restore. F1 or View+Menu on the pad: dscboot cloaks the game (it keeps running) and
-/// the launcher's pages slide in over a live, darkened picture of it (the game never pauses); Back to game slides
+/// topmost window and no minimise/restore. F1, or "Open launcher" in the game's start menu on a pad: dscboot cloaks the game (it keeps running) and
+/// the launcher's pages slide in over a live, full-resolution picture of it under a plain dark tint (the game never pauses); Back to game slides
 /// them away and the game is shown again.
 /// While the game is shown the launcher stops rendering and ignores input; the game has the keyboard and the pad.
 /// </summary>
@@ -52,10 +52,12 @@ public partial class LauncherRoot
     void SetUpEmbed()
     {
         // Behind everything: the live game picture when the pages are up over it, black bars when the game is shown.
+        // Full resolution, filtered linearly, under a plain dark tint (_gameVeil): no blur, no pixelation.
         _liveGame = new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            TextureFilter = TextureFilterEnum.Linear,
             MouseFilter = MouseFilterEnum.Ignore,
             Visible = false,
         };
@@ -146,7 +148,7 @@ public partial class LauncherRoot
         GD.Print("Embed: game shown inside the launcher");
     }
 
-    /// <summary>The overlay asked for the launcher (F1 or View+Menu in the game): pages slide in over the live game.</summary>
+    /// <summary>The overlay asked for the launcher (F1, or "Open launcher" in the game's start menu): pages slide in over the live game.</summary>
     void ShowLauncherOverEmbedded()
     {
         if (!OperatingSystem.IsWindows() || _gameHost == null) return;
@@ -275,10 +277,11 @@ public partial class LauncherRoot
 
         void UpdateLive(GameWindowHost host)
         {
-            if (!OperatingSystem.IsWindows() || !host.TryReadFrame(ref Root._livePixels, out int w, out int h)) return;
-            // BGRA from the DLL; Godot wants RGBA.
+            if (!OperatingSystem.IsWindows() || !host.TryReadFrame(ref Root._livePixels, out int w, out int h, out bool rgba)) return;
+            // The DLL writes RGBA at the game's resolution; an older one wrote BGRA.
             var px = Root._livePixels;
-            for (int i = 0; i + 3 < px.Length; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
+            if (!rgba)
+                for (int i = 0; i + 3 < px.Length; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
             var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, px);
             if (Root._liveTexture is { } t && t.GetWidth() == w && t.GetHeight() == h) t.Update(image);
             else Root._liveGame.Texture = Root._liveTexture = ImageTexture.CreateFromImage(image);

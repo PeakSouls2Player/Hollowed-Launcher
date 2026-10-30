@@ -159,12 +159,14 @@ public sealed class GameWindowHost
     uint _lastSeq;
 
     /// <summary>
-    /// The newest live picture from the game, as BGRA rows, when there is one newer than the last read. The DLL writes
-    /// it about 15 times a second while the launcher's pages are up over the game.
+    /// The newest live picture from the game, at the game's own resolution, when there is one newer than the last read.
+    /// The DLL writes it about 15 times a second while the launcher's pages are up over the game. <paramref name="rgba"/>:
+    /// the rows are RGBA (the DLL's format 1); false: BGRA, from an older DLL.
     /// </summary>
-    public bool TryReadFrame(ref byte[] pixels, out int width, out int height)
+    public bool TryReadFrame(ref byte[] pixels, out int width, out int height, out bool rgba)
     {
         width = height = 0;
+        rgba = false;
         try
         {
             if (_frameView == null)
@@ -181,6 +183,7 @@ public sealed class GameWindowHost
         if (seq == _lastSeq || (seq & 1) != 0 || _frameView.ReadUInt32(0) != 0x46435344) return false;
         width = (int)_frameView.ReadUInt32(8);
         height = (int)_frameView.ReadUInt32(12);
+        rgba = _frameView.ReadUInt32(24) == 1;
         long size = (long)width * height * 4;
         if (width <= 0 || height <= 0 || 32 + size > _frameView.Capacity) return false;
         if (pixels.Length != size) pixels = new byte[size];

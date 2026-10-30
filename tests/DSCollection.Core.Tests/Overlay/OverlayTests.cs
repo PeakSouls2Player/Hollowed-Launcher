@@ -73,8 +73,10 @@ public sealed class OverlayProtocolTests
         Assert.Contains("[overlay]\r\nenabled = 0\r\n", new OverlaySettings().ToIniSection());
         var ini = (AutoBootSettings.DefaultFor(Game.Ds3) with { Overlay = new OverlaySettings { Enabled = true } }).ToIni();
         Assert.Contains("[overlay]\r\nenabled = 1\r\n", ini);
-        foreach (var key in new[] { "toast", "hotkey", "pad_button", "rest_anims", "log_anims" })
+        foreach (var key in new[] { "toast", "hotkey", "rest_anims", "log_anims" })
             Assert.Contains($"\r\n{key} = ", ini);
+        // No pad chord any more: on a pad the launcher opens from the game's start menu.
+        Assert.DoesNotContain("pad_button", ini);
     }
 }
 

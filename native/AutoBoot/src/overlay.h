@@ -4,7 +4,7 @@
 namespace autoboot {
 
 // The in-game Collection overlay: a toast when the player rests at a bonfire, and a panel
-// (F1, or View on a pad while seated) to travel to any discovered bonfire in the three games
+// (F1, or "Open launcher" in the game's start menu on a pad) to travel to any discovered bonfire in the three games
 // or open the launcher. Drawn with Dear ImGui from a D3D11 Present hook. Design and evidence:
 // docs/research/overlay.md.
 namespace overlay {

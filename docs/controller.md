@@ -15,6 +15,11 @@ every part of it can be reached with a pad.
 | Menu / Options | F10 | Settings |
 | View / Create | F1 | In game: back to the game |
 
+In the game itself (dscboot): F1 brings the launcher over the game anywhere in the world. On a pad, open the game's own
+start menu (Start / Options) and press L3 (left stick click): an "Open launcher" plate with the L3 glyph and the F1 key
+cap sits beside the menu while it is up, and can be clicked too. L3 keeps its normal job everywhere else; there is no
+button chord. How the start menu is detected: docs/research/launcher-entry.md.
+
 How it is put together (src/DSCollection.Launcher/UI/Shell/Pad, UI/LauncherRoot.Pad.cs):
 
 - `PadInput` registers the actions, tracks the device last used (the cursor hides while the pad drives), repeats held

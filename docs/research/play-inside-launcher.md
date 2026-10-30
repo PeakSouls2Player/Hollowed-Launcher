@@ -2,7 +2,8 @@
 
 Ask (Michael, 2026-10-30): run the games inside the launcher so they never visibly leave it; the launcher owns the
 screen so it can cover every loading screen with its own; a fullscreen launcher over a fullscreen game "keeps bugging
-out". View + Menu (Select + Start) on the pad slides the launcher into frame; backing out returns to the game. The
+out". View + Menu (Select + Start) on the pad slides the launcher into frame (2026-10-30 later: the chord is gone; on a pad it is
+"Open launcher", L3, beside the game's own start menu, see launcher-entry.md); backing out returns to the game. The
 game must never pause (no pausing is core to the series, and multiplayer).
 
 ## Options weighed
@@ -30,10 +31,10 @@ game must never pause (no pausing is core to the series, and multiplayer).
   `overlay::MakeBorderless` leaves an adopted window alone.
 - With the launcher's pages up, dscboot cloaks its own window (`embed::Park`, DWM cloak as in the hidden boot) and
   uncloaks it on "closed", which the launcher sends at the end of its slide-out.
-- Overlay: `pad_button` takes a chord (`BACK+START`, the new default) that opens anywhere in the world; a single
-  button keeps the seated-only rule. With the launcher up over an adopted game the Present hook copies the back buffer
-  about 15 times a second through a staging texture read a round later (no stall), downscaled to 640 wide, into the
-  file mapping `Local\DSCollection.GameFrame`; the launcher shows it behind its pages under a 55 % veil. The game keeps
+- Overlay: F1 opens anywhere in the world; on a pad, L3 while the game's start menu is up (launcher-entry.md; the
+  `pad_button` chord was removed). With the launcher up over an adopted game the Present hook copies the back buffer
+  about 15 times a second through a staging texture read a round later (no stall), at the game's own resolution (RGBA, 2x2 box-halved only past 3840 wide), into the
+  file mapping `Local\DSCollection.GameFrame`; the launcher shows it behind its pages under a plain 55 % dark tint (no blur or pixelation). The game keeps
   running throughout.
 - Travel between games: the old game closes, its window goes, the next boot's window is adopted under the curtain.
 

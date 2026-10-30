@@ -1,0 +1,352 @@
+#include "launcher_entry.h"
+
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <set>
+#include <vector>
+
+#include "input.h"
+#include "log.h"
+#include "memory.h"
+
+// The class names below are read from the games' own RTTI (the executables on disk list them as
+// ".?AV<name>@@" type descriptor names); no table or tool's code is used. MSVC x64 RTTI layout:
+// vtable[-1] -> CompleteObjectLocator {signature 1, offset, cdOffset, RVA type descriptor,
+// RVA class descriptor, RVA self}; the type descriptor's name starts at +0x10.
+
+namespace autoboot {
+namespace entry {
+
+namespace {
+
+const wchar_t* GameKey(GameId game) {
+    switch (game) {
+        case GameId::Ds3: return L"ds3";
+        case GameId::Dsr: return L"dsr";
+        case GameId::Ds2: return L"ds2";
+        default: return L"unknown";
+    }
+}
+
+// The start menu's top window in each game, and neighbours worth watching in a probe run.
+const char* DefaultClasses(GameId game) {
+    switch (game) {
+        case GameId::Ds3: return "NewIngameTopMenuWindow@AppMenu";
+        case GameId::Dsr: return "FrpgMenuDlgStartTab@NS_FRPG";
+        case GameId::Ds2: return "FeSceneInGameMenu";
+        default: return "";
+    }
+}
+
+const char* DefaultProbe(GameId game) {
+    switch (game) {
+        case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu";
+        case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG";
+        case GameId::Ds2: return "FeSceneInGameMenuBg,FeGroupInGameMenuEquipTop";
+        default: return "";
+    }
+}
+
+// dscboot-local.ini first (kept across launches), then dscboot.ini.
+std::wstring IniRaw(const wchar_t* key, const wchar_t* fallback) {
+    wchar_t buf[1024];
+    const wchar_t* kUnset = L"\x01";
+    GetPrivateProfileStringW(L"launcher_entry", key, kUnset, buf, 1024, SiblingPath(L"dscboot-local.ini").c_str());
+    if (wcscmp(buf, kUnset) != 0) return buf;
+    GetPrivateProfileStringW(L"launcher_entry", key, fallback, buf, 1024, SiblingPath(L"dscboot.ini").c_str());
+    return buf;
+}
+
+std::string Narrow(const std::wstring& w) {
+    std::string out;
+    for (wchar_t c : w) out.push_back(static_cast<char>(c));
+    return out;
+}
+
+std::string IniString(const wchar_t* key, const char* fallback) {
+    std::wstring wf(fallback, fallback + strlen(fallback));
+    return Narrow(IniRaw(key, wf.c_str()));
+}
+
+std::vector<std::string> Split(const std::string& list) {
+    std::vector<std::string> out;
+    size_t at = 0;
+    while (at <= list.size()) {
+        size_t comma = list.find(',', at);
+        if (comma == std::string::npos) comma = list.size();
+        std::string item = list.substr(at, comma - at);
+        while (!item.empty() && item.front() == ' ') item.erase(item.begin());
+        while (!item.empty() && item.back() == ' ') item.pop_back();
+        if (!item.empty()) out.push_back(item);
+        at = comma + 1;
+    }
+    return out;
+}
+
+Config g_config;
+bool g_loaded = false;
+
+constexpr int kMaxSlots = 96;
+
+struct Watched {
+    std::string name;
+    bool counts = false;  // a start menu class (false: logged by the probe only)
+    uintptr_t vtable = 0;
+    int slots = 0;
+    std::atomic<uint64_t>* counters = nullptr;  // one per slot, bumped by the thunks
+    std::vector<uint64_t> lastLogged;
+};
+
+std::vector<Watched*> g_watched;
+std::set<int> g_ignore;
+std::atomic<bool> g_installed{false};  // Install ran (guard)
+std::atomic<bool> g_ready{false};      // g_watched is complete: the render thread may read it
+
+// Render thread state.
+uint64_t g_lastTotal = 0;
+ULONGLONG g_lastActive = 0, g_activeSince = 0;
+bool g_silentSeen = false, g_wasOpen = false, g_saidStuck = false;
+ULONGLONG g_installedAt = 0;
+
+struct Region {
+    uint8_t* start;
+    uint8_t* end;
+    bool exec;
+};
+
+std::vector<Region> ImageRegions(const ModuleImage& image) {
+    std::vector<Region> out;
+    uint8_t* cursor = image.base;
+    uint8_t* end = image.base + image.size;
+    while (cursor < end) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(cursor, &mbi, sizeof(mbi))) break;
+        auto start = static_cast<uint8_t*>(mbi.BaseAddress);
+        auto stop = start + mbi.RegionSize;
+        if (stop > end) stop = end;
+        DWORD p = mbi.Protect & 0xFF;
+        bool readable = mbi.State == MEM_COMMIT && !(mbi.Protect & PAGE_GUARD) && p != PAGE_NOACCESS && p != 0;
+        bool exec = p == PAGE_EXECUTE || p == PAGE_EXECUTE_READ || p == PAGE_EXECUTE_READWRITE || p == PAGE_EXECUTE_WRITECOPY;
+        if (readable && (p != PAGE_EXECUTE)) out.push_back({start, stop, exec});
+        cursor = stop;
+    }
+    return out;
+}
+
+bool InExec(const std::vector<Region>& regions, uintptr_t at) {
+    for (const auto& r : regions)
+        if (r.exec && at >= reinterpret_cast<uintptr_t>(r.start) && at < reinterpret_cast<uintptr_t>(r.end)) return true;
+    return false;
+}
+
+uint8_t* FindBytes(const std::vector<Region>& regions, const char* bytes, size_t n) {
+    for (const auto& r : regions) {
+        if (r.exec || static_cast<size_t>(r.end - r.start) < n) continue;
+        for (uint8_t* p = r.start; p + n <= r.end; p++) {
+            p = static_cast<uint8_t*>(memchr(p, bytes[0], static_cast<size_t>(r.end - p) - n + 1));
+            if (!p) break;
+            if (memcmp(p, bytes, n) == 0) return p;
+        }
+    }
+    return nullptr;
+}
+
+// The class's primary vtable (complete object locator with offset 0), or 0.
+uintptr_t FindVtable(const std::vector<Region>& regions, uintptr_t base, const std::string& name) {
+    std::string mangled = ".?AV" + name + "@@";
+    uint8_t* text = FindBytes(regions, mangled.c_str(), mangled.size() + 1);  // with its NUL
+    if (!text) return 0;
+    uint32_t tdRva = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(text) - 0x10 - base);
+    uintptr_t col = 0;
+    for (const auto& r : regions) {
+        if (r.exec || col) continue;
+        auto* p = reinterpret_cast<uint32_t*>((reinterpret_cast<uintptr_t>(r.start) + 3) & ~uintptr_t(3));
+        for (; reinterpret_cast<uint8_t*>(p + 6) <= r.end; p++) {
+            if (p[3] != tdRva || p[0] != 1 || p[1] != 0) continue;
+            uint32_t self = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p) - base);
+            if (p[5] != self) continue;
+            col = reinterpret_cast<uintptr_t>(p);
+            break;
+        }
+    }
+    if (!col) return 0;
+    for (const auto& r : regions) {
+        if (r.exec) continue;
+        auto* q = reinterpret_cast<uintptr_t*>((reinterpret_cast<uintptr_t>(r.start) + 7) & ~uintptr_t(7));
+        for (; reinterpret_cast<uint8_t*>(q + 2) <= r.end; q++)
+            if (*q == col) return reinterpret_cast<uintptr_t>(q + 1);
+    }
+    return 0;
+}
+
+// mov rax, &counter; lock inc qword [rax]; mov rax, original; jmp rax. Only rax and the flags
+// change, both free at a function's entry in the x64 calling convention.
+constexpr size_t kThunkSize = 32;
+
+uint8_t* g_thunks = nullptr;
+size_t g_thunkUsed = 0, g_thunkCap = 0;
+
+void* MakeThunk(std::atomic<uint64_t>* counter, uintptr_t original) {
+    if (!g_thunks) {
+        g_thunkCap = 64 * 1024;
+        g_thunks = static_cast<uint8_t*>(VirtualAlloc(nullptr, g_thunkCap, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        if (!g_thunks) return nullptr;
+    }
+    if (g_thunkUsed + kThunkSize > g_thunkCap) return nullptr;
+    uint8_t* t = g_thunks + g_thunkUsed;
+    g_thunkUsed += kThunkSize;
+    uint64_t c = reinterpret_cast<uint64_t>(counter);
+    t[0] = 0x48; t[1] = 0xB8; memcpy(t + 2, &c, 8);   // mov rax, imm64
+    t[10] = 0xF0; t[11] = 0x48; t[12] = 0xFF; t[13] = 0x00;  // lock inc qword [rax]
+    t[14] = 0x48; t[15] = 0xB8; memcpy(t + 16, &original, 8);
+    t[24] = 0xFF; t[25] = 0xE0;  // jmp rax
+    for (size_t i = 26; i < kThunkSize; i++) t[i] = 0xCC;
+    FlushInstructionCache(GetCurrentProcess(), t, kThunkSize);
+    return t;
+}
+
+bool Wrap(Watched& w, const std::vector<Region>& regions) {
+    std::vector<uintptr_t> originals;
+    for (int i = 0; i < kMaxSlots; i++) {
+        uintptr_t fn = 0;
+        if (!ReadPtr(w.vtable + i * 8, fn) || !InExec(regions, fn)) break;
+        originals.push_back(fn);
+    }
+    if (originals.empty()) return false;
+    w.slots = static_cast<int>(originals.size());
+    w.counters = new std::atomic<uint64_t>[w.slots];
+    for (int i = 0; i < w.slots; i++) w.counters[i] = 0;
+    w.lastLogged.assign(w.slots, 0);
+    std::vector<void*> thunks;
+    for (int i = 0; i < w.slots; i++) {
+        void* t = MakeThunk(&w.counters[i], originals[i]);
+        if (!t) return false;
+        thunks.push_back(t);
+    }
+    DWORD old = 0;
+    auto* table = reinterpret_cast<void**>(w.vtable);
+    if (!VirtualProtect(table, w.slots * 8, PAGE_READWRITE, &old)) return false;
+    // One aligned 8-byte store each: a call running meanwhile sees the old or the new entry.
+    for (int i = 0; i < w.slots; i++)
+        reinterpret_cast<std::atomic<void*>*>(&table[i])->store(thunks[i]);
+    DWORD ignored = 0;
+    VirtualProtect(table, w.slots * 8, old, &ignored);
+    return true;
+}
+
+}  // namespace
+
+const Config& Settings(GameId game) {
+    if (g_loaded) return g_config;
+    g_loaded = true;
+    Config& c = g_config;
+    c.enabled = IniString(L"enabled", "1") != "0";
+    c.probe = IniString(L"probe", "0") == "1";
+    WORD pad = 0;
+    for (const auto& b : Split(IniString(L"pad_button", "LS"))) pad |= xinput::ParseButton(b);
+    if (pad) c.padButton = pad;
+    std::wstring key = GameKey(game);
+    c.classes = IniString((key + L"_classes").c_str(), DefaultClasses(game));
+    c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
+    c.ignoreSlots = IniString(L"ignore_slots", "0");
+    c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
+    if (c.holdMs < 50) c.holdMs = 250;
+    c.x = static_cast<float>(atof(IniString(L"x", "0.04").c_str()));
+    c.y = static_cast<float>(atof(IniString(L"y", "0.30").c_str()));
+    return c;
+}
+
+void Install(GameId game) {
+    const Config& c = Settings(game);
+    if (!c.enabled || g_installed.exchange(true)) return;
+    for (const auto& s : Split(c.ignoreSlots)) g_ignore.insert(atoi(s.c_str()));
+    auto image = MainModule();
+    if (!image.base) return;
+    auto regions = ImageRegions(image);
+    auto base = reinterpret_cast<uintptr_t>(image.base);
+    auto add = [&](const std::string& name, bool counts) {
+        auto* w = new Watched;
+        w->name = name;
+        w->counts = counts;
+        w->vtable = FindVtable(regions, base, name);
+        if (!w->vtable) {
+            Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
+            delete w;
+            return;
+        }
+        bool ok = Wrap(*w, regions);
+        Log("launcher_entry: %s: vtable exe+0x%llx, %d slots, %s%s", name.c_str(),
+            (unsigned long long)(w->vtable - base), w->slots, ok ? "watched" : "NOT wrapped",
+            counts ? " (start menu)" : " (probe only)");
+        if (ok) g_watched.push_back(w);
+    };
+    ULONGLONG t0 = GetTickCount64();
+    for (const auto& n : Split(c.classes)) add(n, true);
+    if (c.probe)
+        for (const auto& n : Split(c.probeClasses)) add(n, false);
+    g_installedAt = GetTickCount64();
+    g_ready = true;
+    Log("launcher_entry: ready in %llums (pad 0x%04x, probe %d, hold %lums)", g_installedAt - t0, c.padButton,
+        c.probe, c.holdMs);
+}
+
+bool MenuOpen(ULONGLONG now) {
+    if (!g_ready) return false;
+    uint64_t total = 0;
+    bool any = false;
+    for (auto* w : g_watched) {
+        if (!w->counts) continue;
+        any = true;
+        for (int i = 0; i < w->slots; i++)
+            if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+    }
+    if (!any) return false;
+    if (total != g_lastTotal) {
+        if (now - g_lastActive >= g_config.holdMs) g_activeSince = now;
+        g_lastTotal = total;
+        g_lastActive = now;
+    }
+    bool active = g_lastActive && now - g_lastActive < g_config.holdMs;
+    // Quiet once (1.5 s without a call) before it is trusted: a class that runs every frame
+    // whether or not its menu is up would otherwise steal the pad button in the world.
+    if (!g_silentSeen && now - (g_lastActive ? g_lastActive : g_installedAt) >= 1500) {
+        g_silentSeen = true;
+        Log("launcher_entry: signal quiet in the world; trusted");
+    }
+    bool stuck = active && now - g_activeSince > 600000;  // ten minutes without a break: not a menu
+    if (stuck && !g_saidStuck) {
+        g_saidStuck = true;
+        Log("launcher_entry: the start menu signal has not paused for ten minutes; ignored until it does");
+    }
+    if (!active) g_saidStuck = false;
+    bool open = g_silentSeen && active && !stuck;
+    if (open != g_wasOpen) {
+        g_wasOpen = open;
+        Log("launcher_entry: start menu %s", open ? "open" : "closed");
+    }
+    return open;
+}
+
+void ProbeTick(ULONGLONG now) {
+    static ULONGLONG last = 0;
+    if (!g_config.probe || !g_ready || now - last < 1000) return;
+    last = now;
+    for (auto* w : g_watched) {
+        std::string line;
+        for (int i = 0; i < w->slots; i++) {
+            uint64_t v = w->counters[i].load(std::memory_order_relaxed);
+            if (v != w->lastLogged[i]) {
+                char part[32];
+                snprintf(part, sizeof(part), " %d:+%llu", i, (unsigned long long)(v - w->lastLogged[i]));
+                line += part;
+                w->lastLogged[i] = v;
+            }
+        }
+        if (!line.empty()) Log("launcher_entry: probe %s%s", w->name.c_str(), line.c_str());
+    }
+}
+
+}  // namespace entry
+}  // namespace autoboot

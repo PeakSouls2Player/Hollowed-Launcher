@@ -24,6 +24,7 @@
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include "input.h"
+#include "launcher_entry.h"
 #include "log.h"
 #include "overlay_model.h"
 #include "pipe.h"
@@ -42,9 +43,7 @@ struct Config {
     bool toast = true;
     UINT hotkey = VK_F1;
     UINT learnKey = VK_F2;  // "I am resting now": adds the current animation to the seated set
-    // BACK+START (View + Menu) by default: both held opens the launcher anywhere in the world.
-    // One button (pad_button=BACK) keeps the old rule: only while seated at a bonfire.
-    WORD padButton = 0x0030;
+    // On a pad the launcher opens from the game's own start menu ("Open launcher", launcher_entry.h).
     std::string restAnims;
     DWORD restLeaveMs = 750;
     bool logAnims = true;
@@ -85,16 +84,6 @@ static Config LoadConfig() {
     c.toast = IniInt(L"toast", 1) != 0;
     c.hotkey = ParseHotkey(IniString(L"hotkey", "F1"));
     c.learnKey = ParseHotkey(IniString(L"learn_hotkey", "F2"));
-    // "BACK+START": every named button held together.
-    std::string padNames = IniString(L"pad_button", "BACK+START");
-    WORD pad = 0;
-    for (size_t at = 0; at <= padNames.size();) {
-        size_t plus = padNames.find('+', at);
-        if (plus == std::string::npos) plus = padNames.size();
-        pad |= xinput::ParseButton(padNames.substr(at, plus - at));
-        at = plus + 1;
-    }
-    if (pad) c.padButton = pad;
     // DS3's bonfire sit, idle and stand animations are not confirmed yet: the 68000s are a
     // guess (ledger row 4). The log lists every animation id so one rest settles it.
     c.restAnims = IniString(L"rest_anims", "68000-68999");
@@ -184,7 +173,23 @@ static bool IsInputMessage(UINT msg) {
            msg == WM_INPUT;
 }
 
+// "Open launcher" beside the game's start menu (launcher_entry.h): drawn by the render thread,
+// clicked on the game's window thread.
+static std::atomic<bool> g_entryShown{false};
+static std::atomic<bool> g_entryClicked{false};
+static std::atomic<int> g_entryLeft{0}, g_entryTop{0}, g_entryRight{0}, g_entryBottom{0};  // client pixels
+
+static bool InEntry(LPARAM lp) {
+    int x = static_cast<short>(LOWORD(lp)), y = static_cast<short>(HIWORD(lp));
+    return x >= g_entryLeft && x < g_entryRight && y >= g_entryTop && y < g_entryBottom;
+}
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (g_entryShown && !g_open && (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK) && InEntry(lp)) {
+        // The game's menu must not take the click too.
+        if (msg == WM_LBUTTONDOWN) g_entryClicked = true;
+        return 0;
+    }
     if (g_open && g_imguiReady) {
         ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp);
         // The game must not see keys or the mouse while the panel has them.
@@ -443,7 +448,7 @@ static void DrawToast(const Model& model) {
         const Character& ch = model.CurrentCharacter();
         if (ch.known) ImGui::Text("%s   Level %d", ch.name.c_str(), ch.level);
         if (!g_toastText.empty() && GetTickCount64() < g_toastUntil) ImGui::TextUnformatted(g_toastText.c_str());
-        ImGui::TextDisabled("F1 or View: travel and Collection");
+        ImGui::TextDisabled("F1: travel and Collection");
     }
     ImGui::End();
 }
@@ -633,24 +638,91 @@ static void HandleToggles() {
 
     xinput::Pad pad = xinput::LastRealPad();
     WORD pressed = pad.connected ? pad.buttons & ~g_lastPadButtons : 0;
-    // A chord (two or more buttons) fires on the frame the last of them goes down.
-    const WORD padMask = g_config.padButton;
-    const bool chord = (padMask & (padMask - 1)) != 0;
-    WORD held = pad.connected ? pad.buttons : 0;
-    bool padEdge = chord ? (held & padMask) == padMask && (g_lastPadButtons & padMask) != padMask
-                         : (pressed & padMask) != 0;
-    g_lastPadButtons = held;
+    g_lastPadButtons = pad.connected ? pad.buttons : 0;
+    bool clicked = g_entryClicked.exchange(false);
 
     if (g_open) {
         bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
         bool escape = focus && (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
-        if (hotkeyEdge || padEdge || (!popup && ((pressed & 0x2000) || escape)))
+        if (hotkeyEdge || (!popup && ((pressed & 0x2000) || escape)))
             if (!g_travelling) SetOpen(false);
     } else {
-        // F1 or the chord anywhere in the world; a single button (View) only while seated, so it
-        // keeps its normal job elsewhere.
-        if (hotkeyEdge || (padEdge && (chord || g_resting))) SetOpen(true);
+        // F1 anywhere in the world. On a pad: the entry's button, only while the game's own
+        // start menu is up (launcher_entry.h), so the button keeps its job everywhere else.
+        bool entryButton = g_entryShown && (pressed & entry::Settings(g_game).padButton) != 0;
+        if (hotkeyEdge || entryButton || (clicked && g_entryShown)) {
+            if (entryButton || clicked) Log("overlay: Open launcher from the start menu (%s)", clicked ? "click" : "pad");
+            SetOpen(true);
+        }
     }
+}
+
+// The start menu entry: a small launcher-styled plate with the pad glyph and the key hint.
+// Returns false when it is not drawn.
+static bool EntryWanted(ULONGLONG now) {
+    if (!g_config.enabled || !g_inWorld || g_open || g_launcherShown || g_travelling) return false;
+    if (!entry::Settings(g_game).enabled || !entry::MenuOpen(now)) return false;
+    if (g_launcherOnly) {
+        unsigned long pid = 0;
+        if (!UseLauncher(&pid)) return false;  // nothing would open
+    }
+    return true;
+}
+
+static void DrawEntry() {
+    ImGuiIO& io = ImGui::GetIO();
+    const auto& cfg = entry::Settings(g_game);
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * cfg.x, io.DisplaySize.y * cfg.y), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.88f);
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                             ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
+                             ImGuiWindowFlags_NoSavedSettings;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 8));
+    ImGui::PushStyleColor(ImGuiCol_Border, Hex(kGold, 0.45f));
+    if (ImGui::Begin("##collection-entry", nullptr, flags)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        float h = ImGui::GetTextLineHeight();
+        // The pad glyph, as the launcher draws a stick (PadGlyph.cs): a ring with its letter.
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        float r = h * 0.62f;
+        ImVec2 c(p.x + r, p.y + h * 0.5f);
+        ImU32 gold = ImGui::ColorConvertFloat4ToU32(Hex(kGold));
+        dl->AddCircleFilled(c, r, ImGui::ColorConvertFloat4ToU32(Hex(0x0B0A09, 0.9f)), 24);
+        dl->AddCircle(c, r, gold, 24, 1.6f);
+        dl->AddCircle(c, r * 0.62f, ImGui::ColorConvertFloat4ToU32(Hex(kGold, 0.35f)), 20, 1.0f);
+        const char* letter = cfg.padButton == 0x0080 ? "R" : "L";
+        ImVec2 ls = ImGui::CalcTextSize(letter);
+        dl->AddText(ImVec2(c.x - ls.x * 0.5f, c.y - ls.y * 0.5f), ImGui::ColorConvertFloat4ToU32(Hex(kBone)), letter);
+        ImGui::Dummy(ImVec2(r * 2, h));
+        ImGui::SameLine(0, 10);
+        PushTitleFont();
+        ImGui::TextColored(Hex(kGold), "OPEN LAUNCHER");
+        ImGui::PopFont();
+        ImGui::SameLine(0, 12);
+        // The keyboard hint, a small key cap.
+        const char* key = "F1";
+        ImVec2 ks = ImGui::CalcTextSize(key);
+        ImVec2 kp = ImGui::GetCursorScreenPos();
+        float pad = 5;
+        dl->AddRect(ImVec2(kp.x, kp.y), ImVec2(kp.x + ks.x + pad * 2, kp.y + h), ImGui::ColorConvertFloat4ToU32(Hex(kDim)), 2.0f);
+        dl->AddText(ImVec2(kp.x + pad, kp.y), ImGui::ColorConvertFloat4ToU32(Hex(kText)), key);
+        ImGui::Dummy(ImVec2(ks.x + pad * 2, h));
+        ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+        // Display size is the back buffer; the window's client area is what clicks are measured in.
+        RECT rc{};
+        float sx = 1, sy = 1;
+        if (g_hwnd && GetClientRect(g_hwnd, &rc) && io.DisplaySize.x > 0 && io.DisplaySize.y > 0) {
+            sx = rc.right / io.DisplaySize.x;
+            sy = rc.bottom / io.DisplaySize.y;
+        }
+        g_entryLeft = static_cast<int>(wp.x * sx);
+        g_entryTop = static_cast<int>(wp.y * sy);
+        g_entryRight = static_cast<int>((wp.x + ws.x) * sx);
+        g_entryBottom = static_cast<int>((wp.y + ws.y) * sy);
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -705,8 +777,8 @@ static void CaptureIfWanted(IDXGISwapChain* chain) {
     selftest::DeliverShot(pixels, w, h);
 }
 
-// The live picture behind the launcher's pages (embed.h): about 15 a second, never stalling the
-// game. The back buffer is copied into a staging texture and read one round later, when the GPU
+// The live picture behind the launcher's pages (embed.h): about 15 a second at the game's own
+// resolution, never stalling the game. The back buffer is copied into a staging texture and read one round later, when the GPU
 // is long done with it.
 static ID3D11Texture2D* g_liveStaging = nullptr;
 static bool g_liveCopied = false;
@@ -721,15 +793,9 @@ static void CaptureLive(IDXGISwapChain* chain) {
         g_liveCopied = false;
         if (SUCCEEDED(hr)) {
             bool rgba = d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-            if (rgba) {
-                // The launcher reads BGRA: swap in place on a copy of the rows we keep.
-                static std::vector<uint8_t> rows;
-                rows.assign(static_cast<const uint8_t*>(m.pData), static_cast<const uint8_t*>(m.pData) + static_cast<size_t>(m.RowPitch) * d.Height);
-                for (size_t i = 0; i + 3 < rows.size(); i += 4) std::swap(rows[i], rows[i + 2]);
-                embed::PublishLiveFrame(rows.data(), static_cast<int>(d.Width), static_cast<int>(d.Height), static_cast<int>(m.RowPitch));
-            } else {
-                embed::PublishLiveFrame(static_cast<const uint8_t*>(m.pData), static_cast<int>(d.Width), static_cast<int>(d.Height), static_cast<int>(m.RowPitch));
-            }
+            // Straight from the mapped staging rows into the shared picture, full size.
+            embed::PublishLiveFrame(static_cast<const uint8_t*>(m.pData), static_cast<int>(d.Width),
+                                    static_cast<int>(d.Height), static_cast<int>(m.RowPitch), rgba);
             g_context->Unmap(g_liveStaging, 0);
         }
     }
@@ -821,13 +887,16 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 }
             }
         } else if (g_config.enabled && g_inWorld) {
+            g_entryShown = EntryWanted(GetTickCount64());
             HandleToggles();
         }
+        if (g_launcherShown || g_open) g_entryShown = false;
         minimap::HandleHotkey(keyboard::GameHasFocus());
         bool toast = g_config.toast && g_resting && !g_open;
         bool panel = g_open && !g_launcherShown;
         bool hud = minimap::Visible() && !g_open && !g_travelling;
-        if (panel || toast || g_travelling || hud) {
+        bool entryPlate = g_entryShown;
+        if (panel || toast || g_travelling || hud || entryPlate) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -840,6 +909,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 if (panel || g_travelling) DrawPanel(*g_model);
                 else if (toast) DrawToast(*g_model);
             }
+            if (entryPlate && !panel) DrawEntry();
             if (hud) {
                 ImGui::PushFont(g_bodyFont ? g_bodyFont : ImGui::GetFont());
                 minimap::Draw(g_device);
@@ -1114,8 +1184,10 @@ DWORD WINAPI Run(LPVOID) {
     }
     static Model model(GameName(g_game));
     g_model = &model;
-    Log("overlay: start game=%s hotkey=0x%x pad=0x%x rest_anims=%s mode=%s borderless=%d", GameName(g_game),
-        g_config.hotkey, g_config.padButton, g_config.restAnims.c_str(), g_config.mode.c_str(), g_config.borderless);
+    Log("overlay: start game=%s hotkey=0x%x rest_anims=%s mode=%s borderless=%d", GameName(g_game),
+        g_config.hotkey, g_config.restAnims.c_str(), g_config.mode.c_str(), g_config.borderless);
+    // Read once here, before the render thread draws anything that asks for it.
+    entry::Settings(g_game);
 
     GameState state(g_game);
     ULONGLONG start = GetTickCount64();
@@ -1170,8 +1242,10 @@ DWORD WINAPI Run(LPVOID) {
                 std::string gateLog;
                 gamegate::Install(gateLog);
                 Log("overlay: input gate: %s", gateLog.c_str());
+                entry::Install(g_game);
             }
         }
+        entry::ProbeTick(now);
         static ULONGLONG worldAt = 0;
         static bool selftestStarted = false;
         if (g_inWorld && !worldAt) worldAt = now;

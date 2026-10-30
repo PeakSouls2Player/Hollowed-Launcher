@@ -11,14 +11,11 @@ public sealed record OverlaySettings
     /// <summary>Show the small Collection card while seated at a bonfire.</summary>
     public bool Toast { get; init; } = true;
 
-    /// <summary>F1 to F12, or a key name keyboard mode understands.</summary>
-    public string Hotkey { get; init; } = "F1";
-
     /// <summary>
-    /// The pad buttons that bring the launcher up: "BACK+START" (View + Menu held together) works anywhere in the world;
-    /// a single button ("BACK") only while seated at a bonfire, so it keeps its normal job elsewhere.
+    /// F1 to F12, or a key name keyboard mode understands. On a pad the launcher opens from the game's own start menu
+    /// ("Open launcher", L3; dscboot's [launcher_entry], native/AutoBoot/src/launcher_entry.h).
     /// </summary>
-    public string PadButton { get; init; } = "BACK+START";
+    public string Hotkey { get; init; } = "F1";
 
     /// <summary>
     /// Animation ids that mean seated at a bonfire, e.g. "68000-68999". Not confirmed on the real
@@ -37,7 +34,6 @@ public sealed record OverlaySettings
         Line(sb, "enabled", Enabled ? "1" : "0");
         Line(sb, "toast", Toast ? "1" : "0");
         Line(sb, "hotkey", Hotkey);
-        Line(sb, "pad_button", PadButton);
         Line(sb, "rest_anims", RestAnimations);
         Line(sb, "log_anims", LogAnimations ? "1" : "0");
         if (FontDirectory is not null) Line(sb, "font_dir", FontDirectory);

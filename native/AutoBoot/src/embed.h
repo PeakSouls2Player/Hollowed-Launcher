@@ -12,7 +12,7 @@ namespace autoboot {
 //  - GetForegroundWindow / GetActiveWindow answer with the game's window while the keyboard
 //    focus is inside it, so the game (and the boot's own focus checks) still see themselves as
 //    the foreground app. With the launcher's pages up they answer as usual.
-//  - Publishes a small live picture of the game (LiveFrame) while the launcher is up over it,
+//  - Publishes a live picture of the game (LiveFrame) while the launcher is up over it,
 //    so the launcher can show the running game behind its pages. The game never pauses.
 namespace embed {
 
@@ -48,14 +48,17 @@ void WaitForLauncher(DWORD timeoutMs);
 
 // The live picture for the launcher, written to the file mapping Local\DSCollection.GameFrame:
 // a 32-byte header {uint32 magic 'DSCF', uint32 seq, uint32 width, uint32 height, uint32 stride,
-// uint32 pid, 2 x reserved} then rows of BGRA. Downscaled to at most kLiveWidth wide.
-constexpr int kLiveWidth = 640;
+// uint32 pid, uint32 format, reserved} then rows of pixels. format 1: RGBA (the launcher uploads
+// it as is), 0: BGRA (older DLLs). Full resolution up to kLiveMaxWidth wide; a wider picture is
+// halved with a 2x2 box filter, never point-sampled.
+constexpr int kLiveMaxWidth = 3840;
+constexpr int kLiveMaxHeight = 2400;
 // The overlay's Present hook asks this at most every frame; true about 15 times a second while
 // the launcher is up over an adopted game.
 bool LiveFrameWanted();
 void SetLiveFrameWanted(bool on);
-// Full-size BGRA rows (stride in bytes); downscaled here.
-void PublishLiveFrame(const uint8_t* bgra, int width, int height, int stride);
+// Full-size rows from the back buffer (stride in bytes): BGRA, or RGBA with rgba set.
+void PublishLiveFrame(const uint8_t* pixels, int width, int height, int stride, bool rgba);
 
 }  // namespace embed
 }  // namespace autoboot

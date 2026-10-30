@@ -72,7 +72,6 @@ Bonfire ids are the ones bonfire boot uses for `warp_bonfire`: DS3 BonfireWarpPa
 | `enabled` | 0 | the launcher writes 1 for games it started |
 | `toast` | 1 | the Collection card while seated |
 | `hotkey` | F1 | opens and closes the panel anywhere in the world |
-| `pad_button` | BACK | opens the panel while seated, closes it |
 | `rest_anims` | 68000-68999 | animation ids that mean seated (ledger row 4) |
 | `learn_hotkey` | F2 | press while seated at a bonfire: the current animation id counts as seated from now on (saved in `dscboot-learned.ini` next to the DLL, which the launcher never rewrites) |
 | `rest_leave_ms` | 750 | how long without a seated id before "stood up" |

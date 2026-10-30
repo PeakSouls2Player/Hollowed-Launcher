@@ -175,14 +175,22 @@ bool LiveFrameWanted() {
     return true;
 }
 
-void PublishLiveFrame(const uint8_t* bgra, int width, int height, int stride) {
-    if (!bgra || width <= 0 || height <= 0) return;
-    int step = std::max(1, (width + kLiveWidth - 1) / kLiveWidth);
+// One pixel to RGBA with full alpha (the back buffer's alpha is whatever the game left there).
+static inline uint32_t ToRgba(uint32_t v, bool rgba) {
+    if (rgba) return v | 0xFF000000u;
+    return (v & 0x0000FF00u) | ((v & 0xFFu) << 16) | ((v >> 16) & 0xFFu) | 0xFF000000u;
+}
+
+void PublishLiveFrame(const uint8_t* pixels, int width, int height, int stride, bool rgba) {
+    if (!pixels || width <= 0 || height <= 0) return;
+    // Native size; past kLiveMaxWidth (a 5K or 8K screen) halved, each pixel the mean of four.
+    int step = width > kLiveMaxWidth ? 2 : 1;
     int w = width / step, h = height / step;
+    if (w > kLiveMaxWidth || h > kLiveMaxHeight) return;
     size_t need = 32 + static_cast<size_t>(w) * h * 4;
     if (!g_view) {
-        // Room for the largest picture: kLiveWidth x (kLiveWidth * 2) covers any monitor shape.
-        g_viewSize = 32 + static_cast<size_t>(kLiveWidth) * kLiveWidth * 2 * 4;
+        // Room for the largest picture; pages the picture never reaches are never touched.
+        g_viewSize = 32 + static_cast<size_t>(kLiveMaxWidth) * kLiveMaxHeight * 4;
         g_mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, static_cast<DWORD>(g_viewSize),
                                        L"Local\\DSCollection.GameFrame");
         if (g_mapping) g_view = static_cast<uint8_t*>(MapViewOfFile(g_mapping, FILE_MAP_WRITE, 0, 0, g_viewSize));
@@ -197,14 +205,22 @@ void PublishLiveFrame(const uint8_t* bgra, int width, int height, int stride) {
     // Odd seq = being written; the launcher skips a picture whose seq changed or is odd.
     header[1] = ++g_seq;
     MemoryBarrier();
-    uint8_t* dst = g_view + 32;
-    for (int y = 0; y < h; y++) {
-        const uint8_t* src = bgra + static_cast<size_t>(y) * step * stride;
-        for (int x = 0; x < w; x++, src += 4 * step, dst += 4) {
-            dst[0] = src[0];
-            dst[1] = src[1];
-            dst[2] = src[2];
-            dst[3] = 255;
+    auto* dst = reinterpret_cast<uint32_t*>(g_view + 32);
+    if (step == 1) {
+        for (int y = 0; y < h; y++) {
+            const auto* src = reinterpret_cast<const uint32_t*>(pixels + static_cast<size_t>(y) * stride);
+            for (int x = 0; x < w; x++) *dst++ = ToRgba(src[x], rgba);
+        }
+    } else {
+        for (int y = 0; y < h; y++) {
+            const uint8_t* a = pixels + static_cast<size_t>(y) * 2 * stride;
+            const uint8_t* b = a + stride;
+            for (int x = 0; x < w; x++, a += 8, b += 8) {
+                uint32_t mean = 0;
+                for (int c = 0; c < 3; c++)
+                    mean |= static_cast<uint32_t>((a[c] + a[4 + c] + b[c] + b[4 + c] + 2) / 4) << (8 * c);
+                *dst++ = ToRgba(mean, rgba);
+            }
         }
     }
     header[0] = 0x46435344;  // 'DSCF'
@@ -212,6 +228,7 @@ void PublishLiveFrame(const uint8_t* bgra, int width, int height, int stride) {
     header[3] = static_cast<uint32_t>(h);
     header[4] = static_cast<uint32_t>(w * 4);
     header[5] = GetCurrentProcessId();
+    header[6] = 1;  // RGBA
     MemoryBarrier();
     header[1] = ++g_seq;
 }
