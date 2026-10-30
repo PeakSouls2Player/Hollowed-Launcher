@@ -75,6 +75,9 @@ public partial class BossesPage : Control
         };
         _roster.Changed += Rebuild;
         Show(_game);
+        // DSC_BOSS=<boss id> opens that lord's page at start (screenshots, like DSC_PAGE).
+        if (System.Environment.GetEnvironmentVariable("DSC_BOSS") is { Length: > 0 } open && Bosses.FirstOrDefault(b => b.Id == open) is { } start)
+            Callable.From(() => OpenDetail(start)).CallDeferred();
     }
 
     public override void _ExitTree() => _roster.Changed -= Rebuild;
