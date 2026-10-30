@@ -1,5 +1,6 @@
 using DSCollection.Core.Lore;
 using DSCollection.Core.Model;
+using DSCollection.Core.Wiki;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.UI.Shell;
 using Godot;
@@ -274,7 +275,9 @@ public partial class CodexPage : Control
         double wait = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET_WAIT"), out var w) ? w : 3;
         var wiki = _data!.Wiki;
         var pages = new List<(string Title, Game Game)>();
-        foreach (var g in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
+        // DSC_CODEX_SHEET_ALL=1: the audit instead of the sample (see AuditRun).
+        if (System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET_ALL") == "1") pages = await AuditRun(dir);
+        else foreach (var g in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
         {
             foreach (var c in new[] { ItemCategory.Weapon, ItemCategory.Armor })
                 pages.AddRange(_data.GameText.Where(e => e.Game == g && e.Category == c && wiki.Find(e.Name, g) != null)
@@ -294,6 +297,68 @@ public partial class CodexPage : Control
             GD.Print($"codex sheet: {name}");
         }
         GetTree().Quit();
+    }
+
+    /// <summary>
+    /// The model audit (DSC_CODEX_SHEET_ALL=1 with DSC_CODEX_SHEET): every enemy, NPC and boss page of each game and
+    /// every weapon and armor page. Writes &lt;dir&gt;/coverage.tsv (per game and kind: pages, with a model, without),
+    /// missing.tsv (the enemy, NPC and boss pages with none), textures.tsv (loaded models with meshes whose base colour
+    /// texture is missing from every bank searched) and kinds.tsv (each shot's kind, for the contact sheets). Returns
+    /// the enemy, NPC and boss pages that have a model, to be shot.
+    /// </summary>
+    async Task<List<(string Title, Game Game)>> AuditRun(string dir)
+    {
+        var wiki = _data!.Wiki;
+        var shots = new List<(string Title, Game Game)>();
+        var coverage = new List<string> { "game\tkind\tpages\twith_model\twithout" };
+        var missing = new List<string> { "game\tkind\ttitle" };
+        var textures = new List<string> { "game\tkind\ttitle\tpart\tmeshes_without_albedo\tmeshes" };
+        var kinds = new List<string> { "file\tkind" };
+        WikiKind[] shown = [WikiKind.Enemy, WikiKind.Npc, WikiKind.Boss];
+        foreach (var g in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
+            foreach (var kind in new[] { WikiKind.Enemy, WikiKind.Npc, WikiKind.Boss, WikiKind.Weapon, WikiKind.Armor })
+            {
+                var all = wiki.Pages.Where(p => p.Game == g && p.Kind == kind).GroupBy(p => p.Title).Select(x => x.First()).ToList();
+                int with = 0;
+                foreach (var page in all)
+                {
+                    var source = Render.CodexModelAssets.Of(page, _data.GameText, wiki);
+                    if (source == null)
+                    {
+                        if (shown.Contains(kind)) missing.Add($"{g}\t{kind}\t{page.Title}");
+                        continue;
+                    }
+                    with++;
+                    if (!shown.Contains(kind)) continue;
+                    shots.Add((page.Title, g));
+                    string safe = string.Concat(page.Title.Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '-'));
+                    kinds.Add($"{g.ToString().ToLowerInvariant()}-{safe}.png\t{kind}");
+                    object? model = null;
+                    try { model = source is Render.CodexModelSource.Boss ? null : await Render.CodexModelAssets.LoadAsync(source); }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+                    IEnumerable<(DSCollection.Launcher.Model.Models.PartModel Part, IEnumerable<int> Meshes)> parts = model switch
+                    {
+                        DSCollection.Launcher.Model.Models.BossModel b => [(b.Part, Enumerable.Range(0, b.Part.Meshes.Count))],
+                        DSCollection.Launcher.Model.Models.AssembledCharacter c => c.Parts.Select(p => (p.Model, (IEnumerable<int>)p.VisibleMeshes)),
+                        _ => [],
+                    };
+                    foreach (var (part, meshes) in parts)
+                    {
+                        var list = meshes.ToList();
+                        int bare = list.Count(i => part.Meshes[i].Material >= part.Materials.Count
+                            || part.Materials[part.Meshes[i].Material].Albedo is not { } a || !part.Textures.ContainsKey(a));
+                        if (bare > 0) textures.Add($"{g}\t{kind}\t{page.Title}\t{part.Name}\t{bare}\t{list.Count}");
+                    }
+                }
+                coverage.Add($"{g}\t{kind}\t{all.Count}\t{with}\t{all.Count - with}");
+            }
+        File.WriteAllLines(Path.Combine(dir, "coverage.tsv"), coverage);
+        File.WriteAllLines(Path.Combine(dir, "missing.tsv"), missing);
+        File.WriteAllLines(Path.Combine(dir, "textures.tsv"), textures);
+        File.WriteAllLines(Path.Combine(dir, "kinds.tsv"), kinds);
+        GD.Print($"codex audit: {shots.Count} model pages to shoot");
+        if (System.Environment.GetEnvironmentVariable("DSC_CODEX_AUDIT_ONLY") == "1") shots.Clear();
+        return shots;
     }
 
     /// <summary>A new wiki import finished: read the copy again off the main thread.</summary>

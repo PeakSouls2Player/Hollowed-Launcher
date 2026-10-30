@@ -32,7 +32,7 @@ public static class CodexModelAssets
     /// <summary>
     /// The model a page shows, or null: a lord's page (the Bosses page's model, pose and effects; needs
     /// <paramref name="wiki"/> to match the page to the lord), an item page whose title is one of the game's weapons or
-    /// armor pieces, or an enemy or NPC page listed in models.tsv. Category pages ("Axes") name no item and get none.
+    /// armor pieces, or an enemy, NPC or lesser boss page listed in models.tsv. Category pages ("Axes") name no item and get none.
     /// Call on the main thread.
     /// </summary>
     public static CodexModelSource? Of(WikiPage page, IReadOnlyList<LoreEntry> gameText, WikiLibrary? wiki = null)
@@ -40,7 +40,7 @@ public static class CodexModelAssets
         string title = WikiClassifier.BaseTitle(page.Title);
         if (wiki != null && page.Kind is WikiKind.Boss or WikiKind.Npc or WikiKind.Enemy or WikiKind.Other && BossOf(page, wiki) is { } lord)
             return new CodexModelSource.Boss(lord.Game, title, lord.Boss);
-        if (page.Kind is WikiKind.Enemy or WikiKind.Npc or WikiKind.Other && Models.Find(title, page.Game) is { } row)
+        if (page.Kind is WikiKind.Enemy or WikiKind.Npc or WikiKind.Boss or WikiKind.Other && Models.Find(title, page.Game) is { } row)
             return row.Chr != null ? new CodexModelSource.Creature(row.Game, title, row) : new CodexModelSource.Human(row.Game, title, row);
         if (page.Kind is not (WikiKind.Weapon or WikiKind.Armor or WikiKind.Item or WikiKind.Other)) return null;
         string key = CodexModels.Key(title);
