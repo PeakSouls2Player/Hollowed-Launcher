@@ -1,4 +1,5 @@
 using DSCollection.Core.Model;
+using DSCollection.Launcher.UI.Render;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
@@ -6,7 +7,8 @@ namespace DSCollection.Launcher.UI.Shell;
 /// <summary>
 /// Lords felled in each world, from the save's defeat flags in play order with the death count.
 /// Main bosses first; optional and DLC bosses are marked. No boss art ships with the launcher (see
-/// docs: boss images are FromSoftware's), so the cards are typographic.
+/// docs: boss images are FromSoftware's), so the cards are typographic; hovering one shows that boss's own 3D model,
+/// read from the player's game files (<see cref="BossAssets"/>), on a stage beside the list.
 /// </summary>
 public partial class BossesPage : Control
 {
@@ -16,6 +18,11 @@ public partial class BossesPage : Control
     Label _tally = null!, _deaths = null!, _who = null!;
     VBoxContainer _list = null!;
     ScrollContainer _scroll = null!;
+    CharacterView _stage = null!;
+    Label _stageName = null!, _stageArea = null!;
+    string? _previewed;
+    BossEntry? _pendingPreview;
+    int _previewGeneration;
 
     public event Action<Game>? WorldFocused;
 
@@ -64,12 +71,35 @@ public partial class BossesPage : Control
         col.AddChild(tabs);
         col.AddChild(Ui.Rule(1400));
 
-        _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        // The list on the left, the hovered boss on a turning stage on the right.
+        var body = Ui.HBox(28);
+        body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _list = Ui.VBox(22);
         _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _scroll.AddChild(_list);
-        col.AddChild(_scroll);
+        body.AddChild(_scroll);
 
+        var stageCol = Ui.VBox(4);
+        stageCol.CustomMinimumSize = new Vector2(520, 0);
+        stageCol.SizeFlagsHorizontal = SizeFlags.Fill;
+        _stageArea = Ui.Label("", "Caption");
+        _stageArea.ClipText = true;
+        stageCol.AddChild(_stageArea);
+        _stageName = Ui.Label("", "TitleLabel");
+        _stageName.ClipText = true;
+        _stageName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        stageCol.AddChild(_stageName);
+        _stage = new CharacterView { SizeFlagsVertical = SizeFlags.ExpandFill };
+        stageCol.AddChild(_stage);
+        body.AddChild(stageCol);
+        col.AddChild(body);
+
+        // The page is built hidden at start-up; load the first model only once it is on screen.
+        VisibilityChanged += () =>
+        {
+            if (IsVisibleInTree() && _pendingPreview is { } pending) { _pendingPreview = null; Preview(pending); }
+        };
         _roster.Changed += Rebuild;
         Show(_game);
     }
@@ -103,17 +133,56 @@ public partial class BossesPage : Control
         }
 
         // One grid in play order (the TSVs are in play order); each card names its area.
-        var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var grid = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 12);
         grid.AddThemeConstantOverride("v_separation", 12);
         foreach (var boss in bosses) grid.AddChild(Card(boss, felled.Contains(boss.Id)));
         _list.AddChild(grid);
         Ui.EnterPage(_list, reduceMotion: true);
+        // Open on the lord the player is up against: the first one not yet felled (or the first of all).
+        if (_previewed == null || bosses.All(b => b.Id != _previewed))
+            Preview(bosses.FirstOrDefault(b => !felled.Contains(b.Id)) ?? bosses[0]);
     }
 
-    static Control Card(BossEntry boss, bool felled)
+    /// <summary>
+    /// Puts a boss on the stage. Sweeping the pointer across the grid only loads the card it settles on; a newer
+    /// hover wins over a model still loading.
+    /// </summary>
+    async void Preview(BossEntry boss)
     {
-        var card = new PanelContainer { ThemeTypeVariation = felled ? "CardFelled" : "CardDim", CustomMinimumSize = new Vector2(330, 74), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        if (_previewed == boss.Id) return;
+        if (!IsVisibleInTree()) { _pendingPreview = boss; return; }
+        _previewed = boss.Id;
+        int generation = ++_previewGeneration;
+        _stageArea.Text = boss.Area.ToUpperInvariant();
+        _stageName.Text = boss.Name;
+        _stageName.TooltipText = boss.Name;
+        await ToSignal(GetTree().CreateTimer(0.12), SceneTreeTimer.SignalName.Timeout);
+        if (generation != _previewGeneration || !IsInsideTree()) return;
+
+        var game = _game;
+        var entry = BossAssets.Entry(game, boss.Id);
+        if (entry == null || entry.Models.Count == 0)
+        {
+            _stage.ShowMannequin(entry == null ? "No model listed for this lord (data/bosses/models.tsv)." : "An armoured human: no creature model of their own.");
+            return;
+        }
+        _stage.SetStatus("Summoning…");
+        var model = await BossAssets.LoadAsync(game, boss.Id);
+        if (generation != _previewGeneration || !IsInsideTree()) return;
+        if (model == null)
+        {
+            _stage.ShowMannequin($"{boss.Name}'s model was not found in this game's files.");
+            return;
+        }
+        string size = model.Size.Y >= model.Size.X && model.Size.Y >= model.Size.Z ? $"{model.Size.Y:0.#} m tall" : $"{Math.Max(model.Size.X, model.Size.Z):0.#} m long";
+        _stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : $"{size}  ·  drag to turn");
+    }
+
+    Control Card(BossEntry boss, bool felled)
+    {
+        var card = new PanelContainer { ThemeTypeVariation = felled ? "CardFelled" : "CardDim", CustomMinimumSize = new Vector2(300, 74), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        card.MouseEntered += () => Preview(boss);
         var col = Ui.VBox(2);
         card.AddChild(col);
         var area = Ui.Label(boss.Area.ToUpperInvariant(), "Caption");

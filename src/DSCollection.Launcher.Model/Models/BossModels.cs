@@ -1,0 +1,350 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using DSCollection.Core.Model;
+using SoulsFormats;
+
+namespace DSCollection.Launcher.Model.Models;
+
+/// <summary>
+/// The 3D models of the bosses on the Bosses page, read from the player's own game data (nothing ships with the
+/// launcher). data/bosses/models.tsv names each boss's chr model(s), from Smithbox's character aliases; a fight with
+/// several bosses (Ornstein and Smough) lists them all and they stand side by side.
+/// </summary>
+/// <remarks>
+/// Where each game keeps them: DSR's install, chr\cXXXX.chrbnd.dcx with its textures in chr\cXXXX.chrtpfbdt (header
+/// .chrtpfbhd inside the chrbnd); DS2's unpacked model\chr\cXXXX.bnd (cXXXX.flv) with cXXXX.texbnd beside it; DS3's
+/// unpacked chr\cXXXX.chrbnd.dcx with cXXXX.texbnd.dcx (DLC bosses come from DLC1/DLC2, unpacked to data\ds3-dlc).
+/// Models are drawn in their bind pose.
+/// </remarks>
+public sealed class BossModels
+{
+    readonly IReadOnlyDictionary<Game, IReadOnlyList<string>> _chrDirs;
+    readonly Dictionary<(Game, string), BossModelEntry> _table;
+    readonly ConcurrentDictionary<(Game, string), PartModel?> _chrCache = new();
+    readonly ConcurrentDictionary<(Game, string), IReadOnlyDictionary<string, byte[]>> _texCache = new();
+    readonly Func<Game, NpcDisplayMasks?> _masks;
+
+    /// <param name="chrDirs">Per game, folders that hold the chr files directly (…\chr), searched in order.</param>
+    /// <param name="tablePath">data/bosses/models.tsv.</param>
+    /// <param name="masks">Each game's NpcParam display masks (which #NN# meshes a boss shows), when known.</param>
+    public BossModels(IReadOnlyDictionary<Game, IReadOnlyList<string>> chrDirs, string? tablePath, Func<Game, NpcDisplayMasks?>? masks = null)
+    {
+        _chrDirs = chrDirs;
+        _masks = masks ?? (_ => null);
+        _table = tablePath != null && File.Exists(tablePath) ? ReadTable(tablePath) : new();
+    }
+
+    public BossModelEntry? Entry(Game game, string bossId) => _table.TryGetValue((game, bossId), out var e) ? e : null;
+
+    /// <summary>
+    /// The boss (or the fight's bosses side by side) as one part, feet on Y = 0, centred, facing -Z like the player
+    /// models. Null when the table has no model for it or the game data is missing.
+    /// </summary>
+    public BossModel? Load(Game game, string bossId)
+    {
+        if (Entry(game, bossId) is not { } entry) return null;
+        var parts = entry.Models.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Shown(game, p!)).ToList();
+        if (parts.Count == 0) return null;
+        var merged = SideBySide($"{game}_{bossId}", parts);
+        var (min, max) = Bounds(merged);
+        return new BossModel(merged, max - min, parts.Count < entry.Models.Count);
+    }
+
+    /// <summary>One chr model, in its bind pose, with every texture its files hold.</summary>
+    public PartModel? LoadChr(Game game, string chr)
+    {
+        // Boss textures run to tens of MB each; keep the last few bosses, not all ninety.
+        if (_chrCache.Count > CacheLimit) _chrCache.Clear();
+        if (_texCache.Count > CacheLimit) _texCache.Clear();
+        return _chrCache.GetOrAdd((game, chr), _ => ReadChrSafe(game, chr));
+    }
+
+    const int CacheLimit = 12;
+
+    PartModel? ReadChrSafe(Game game, string chr)
+    {
+        try { return ReadChr(game, chr); }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException
+                                       or IndexOutOfRangeException or ArgumentOutOfRangeException or IOException) { return null; }
+    }
+
+    /// <summary>
+    /// Drops the #NN# meshes the boss does not show: alternate weapons and phase pieces (Soul of Cinder's five weapon
+    /// forms, Midir's crystal beam). NpcParam's modelDispMaskNN says which show; without it, only the lowest group.
+    /// </summary>
+    PartModel Shown(Game game, PartModel p)
+    {
+        if (!p.Meshes.Any(m => m.MaskGroup >= 0)) return p;
+        IReadOnlySet<int>? visible = int.TryParse(p.Name.AsSpan(1), out int chr) ? _masks(game)?.Visible(chr) : null;
+        visible ??= new HashSet<int> { p.Meshes.Where(m => m.MaskGroup >= 0).Min(m => m.MaskGroup) };
+        var meshes = p.Meshes.Where(m => m.MaskGroup < 0 || visible.Contains(m.MaskGroup)).ToList();
+        // A default row that shows nothing at all (Demon Prince's) is not what the fight shows: take the lowest group.
+        if (meshes.Count == 0)
+        {
+            int lowest = p.Meshes.Where(m => m.MaskGroup >= 0).Min(m => m.MaskGroup);
+            meshes = p.Meshes.Where(m => m.MaskGroup == lowest).ToList();
+        }
+        return new PartModel { Name = p.Name, Meshes = meshes, Materials = p.Materials, Textures = p.Textures, NodeNames = p.NodeNames, NodeParents = p.NodeParents };
+    }
+
+    /// <summary>The binder holding a chr's model: DSR and DS3 .chrbnd.dcx, DS2 .bnd.</summary>
+    IBinder? ReadChrbnd(Game game, string chr) => game switch
+    {
+        Game.Dsr => Find(game, chr + ".chrbnd.dcx") is { } p ? BND3.Read(p) : null,
+        Game.Ds2 => Find(game, chr + ".bnd") is { } p ? BND4.Read(p) : null,
+        _ => Find(game, chr + ".chrbnd.dcx") is { } p ? BND4.Read(p) : null,
+    };
+
+    /// <summary>
+    /// Every texture a chr's own files hold: TPFs inside its chrbnd, DSR's external .chrtpfbdt (header in the
+    /// chrbnd), DS2's .texbnd and DS3's .texbnd.dcx. Some chrs only carry textures (DSR c2239 for the Asylum,
+    /// Stray and Firesage demons; DS3 c5019 for the Nameless King).
+    /// </summary>
+    IReadOnlyDictionary<string, byte[]> ReadTextures(Game game, string chr) => _texCache.GetOrAdd((game, chr), _ =>
+    {
+        var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (ReadChrbnd(game, chr) is { } bnd)
+            {
+                AddTpfs(bnd, textures);
+                var bhd = bnd.Files.FirstOrDefault(f => f.Name.EndsWith(".chrtpfbhd", StringComparison.OrdinalIgnoreCase));
+                if (bhd != null && Find(game, chr + ".chrtpfbdt") is { } bdt) AddTpfs(BXF3.Read(bhd.Bytes, bdt), textures);
+            }
+            string? tex = game switch { Game.Ds2 => Find(game, chr + ".texbnd"), Game.Ds3 => Find(game, chr + ".texbnd.dcx"), _ => null };
+            if (tex != null) AddTpfs(BND4.Read(tex), textures);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IOException) { }
+        return textures;
+    });
+
+    static readonly System.Text.RegularExpressions.Regex ChrInPath = new(@"[\\/]chr[\\/](c\d{4})[\\/]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    PartModel? ReadChr(Game game, string chr)
+    {
+        if (ReadChrbnd(game, chr) is not { } bnd) return null;
+        // The full model is cXXXX.flver (DS2: .flv); skip other FLVERs in the binder (DS2's _s shadow mesh).
+        var file = bnd.Files.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')).Equals(chr, StringComparison.OrdinalIgnoreCase)
+                                                 && (f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)))
+                   ?? PartModel.FlverOf(bnd);
+        if (file == null) return null;
+        var flver = FLVER2.Read(file.Bytes);
+        BakeRigidMeshes(flver);
+        // Its own textures first, then those of every other chr its materials point at (…\chr\c5019\tex\…).
+        var textures = new Dictionary<string, byte[]>(ReadTextures(game, chr), StringComparer.OrdinalIgnoreCase);
+        var others = flver.Materials.SelectMany(m => m.Textures).Select(t => ChrInPath.Match(t.Path ?? ""))
+            .Where(m => m.Success).Select(m => m.Groups[1].Value.ToLowerInvariant()).Where(c => c != chr).Distinct();
+        foreach (var other in others)
+            foreach (var (k, v) in ReadTextures(game, other)) textures.TryAdd(k, v);
+        return PartModel.FromFlver(chr, flver, textures);
+    }
+
+    static void AddTpfs(IBinder bnd, Dictionary<string, byte[]> textures)
+    {
+        foreach (var f in bnd.Files.Where(f => f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".tpf.dcx", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                foreach (var t in TPF.Read(f.Bytes).Textures) textures.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) { }
+        }
+    }
+
+    /// <summary>
+    /// Meshes without bone weights store their vertices in their bone's space (DS1 mostly; armour plates and
+    /// rigid props in the others). Move them into model space so the bind pose draws whole.
+    /// </summary>
+    static void BakeRigidMeshes(FLVER2 flver)
+    {
+        var world = new Matrix4x4[flver.Nodes.Count];
+        for (int i = 0; i < flver.Nodes.Count; i++)
+        {
+            var m = Matrix4x4.Identity;
+            int d = 0;
+            for (int j = i; j >= 0 && j < flver.Nodes.Count && d < 256; j = flver.Nodes[j].ParentIndex, d++)
+                m *= flver.Nodes[j].ComputeLocalTransform();
+            world[i] = m;
+        }
+        foreach (var mesh in flver.Meshes)
+        {
+            if (mesh.UseBoneWeights) continue;
+            foreach (var v in mesh.Vertices)
+            {
+                int b = v.BoneIndices[0];
+                if (mesh.BoneIndices.Count > 0 && b >= 0 && b < mesh.BoneIndices.Count) b = mesh.BoneIndices[b];
+                else if (mesh.BoneIndices.Count == 0) b = mesh.NodeIndex;
+                if (b < 0 || b >= world.Length) continue;
+                var t = world[b];
+                v.Position = Vector3.Transform(v.Position, t);
+                v.Normal = Vector3.Normalize(Vector3.TransformNormal(v.Normal, t));
+                for (int k = 0; k < v.Tangents.Count; k++)
+                {
+                    var tg = v.Tangents[k];
+                    var dir = Vector3.TransformNormal(new Vector3(tg.X, tg.Y, tg.Z), t);
+                    v.Tangents[k] = new Vector4(Vector3.Normalize(dir), tg.W);
+                }
+            }
+        }
+    }
+
+    /// <summary>Several models in one part: each centred on its own footprint, then laid out left to right.</summary>
+    static PartModel SideBySide(string name, IReadOnlyList<PartModel> parts)
+    {
+        if (parts.Count == 1) return Grounded(parts[0], 0, name);
+        float total = parts.Sum(p => Width(p)) + 0.6f * (parts.Count - 1);
+        float x = -total / 2;
+        var meshes = new List<PartMesh>();
+        var materials = new List<PartMaterial>();
+        var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in parts)
+        {
+            float w = Width(p);
+            var g = Grounded(p, x + w / 2, p.Name);
+            int offset = materials.Count;
+            materials.AddRange(g.Materials);
+            meshes.AddRange(g.Meshes.Select(m => m with { Material = m.Material + offset }));
+            foreach (var (k, v) in g.Textures) textures.TryAdd(k, v);
+            x += w + 0.6f;
+        }
+        return new PartModel { Name = name, Meshes = meshes, Materials = materials, Textures = textures };
+    }
+
+    static float Width(PartModel p)
+    {
+        var (min, max) = Bounds(p);
+        return Math.Max(0.2f, max.X - min.X);
+    }
+
+    /// <summary>A copy moved so its feet sit on Y = 0 and its footprint is centred on (x, 0).</summary>
+    static PartModel Grounded(PartModel p, float x, string name)
+    {
+        var (min, max) = Bounds(p);
+        var shift = new Vector3(x - (min.X + max.X) / 2, -min.Y, -(min.Z + max.Z) / 2);
+        var meshes = p.Meshes.Select(m =>
+        {
+            var pos = (float[])m.Positions.Clone();
+            for (int i = 0; i + 2 < pos.Length; i += 3) { pos[i] += shift.X; pos[i + 1] += shift.Y; pos[i + 2] += shift.Z; }
+            return m with { Positions = pos };
+        }).ToList();
+        return new PartModel { Name = name, Meshes = meshes, Materials = p.Materials, Textures = p.Textures, NodeNames = p.NodeNames, NodeParents = p.NodeParents };
+    }
+
+    static (Vector3 Min, Vector3 Max) Bounds(PartModel p)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (var m in p.Meshes)
+            for (int i = 0; i + 2 < m.Positions.Length; i += 3)
+            {
+                var v = new Vector3(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2]);
+                min = Vector3.Min(min, v);
+                max = Vector3.Max(max, v);
+            }
+        return min.X > max.X ? (Vector3.Zero, Vector3.Zero) : (min, max);
+    }
+
+    string? Find(Game game, string file)
+    {
+        if (!_chrDirs.TryGetValue(game, out var dirs)) return null;
+        foreach (var dir in dirs)
+        {
+            string p = Path.Combine(dir, file);
+            if (File.Exists(p)) return p;
+        }
+        return null;
+    }
+
+    static Dictionary<(Game, string), BossModelEntry> ReadTable(string path)
+    {
+        var table = new Dictionary<(Game, string), BossModelEntry>();
+        var lines = File.ReadAllLines(path);
+        var header = lines.FirstOrDefault()?.Split('\t') ?? [];
+        int Col(string name) => Array.IndexOf(header, name);
+        int game = Col("game"), id = Col("boss_id"), models = Col("models"), note = Col("note");
+        foreach (var line in lines.Skip(1))
+        {
+            var f = line.Split('\t');
+            string Get(int i) => i >= 0 && i < f.Length ? f[i].Trim() : "";
+            Game? g = Get(game) switch { "dsr" => Game.Dsr, "ds2" => Game.Ds2, "ds3" => Game.Ds3, _ => null };
+            if (g == null || Get(id).Length == 0) continue;
+            var chrs = Get(models).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(m => m.StartsWith('c')).ToList();
+            table[(g.Value, Get(id))] = new BossModelEntry(Get(id), chrs, Get(note));
+        }
+        return table;
+    }
+}
+
+/// <summary>
+/// Which #NN# mesh groups each chr shows, from NpcParam's modelDispMask0..31 (DSR and DS3). A chr's default row is
+/// the lowest id in chr*100 .. chr*100+99 (Soul of Cinder c5280 is 528000).
+/// </summary>
+public sealed class NpcDisplayMasks
+{
+    readonly Dictionary<int, HashSet<int>> _byChr = new();
+
+    public NpcDisplayMasks(PARAM npcParam)
+    {
+        foreach (var row in npcParam.Rows.OrderBy(r => r.ID))
+        {
+            int chr = row.ID / 100;
+            if (_byChr.ContainsKey(chr)) continue;
+            var shown = new HashSet<int>();
+            bool any = false;
+            foreach (var c in row.Cells)
+            {
+                if (!c.Def.InternalName.StartsWith("modelDispMask", StringComparison.Ordinal)
+                    || !int.TryParse(c.Def.InternalName.AsSpan(13), out int g)) continue;
+                any = true;
+                if (Convert.ToInt32(c.Value) != 0) shown.Add(g);
+            }
+            if (any) _byChr[chr] = shown;
+        }
+    }
+
+    public IReadOnlySet<int>? Visible(int chr) => _byChr.GetValueOrDefault(chr);
+
+    /// <summary>DS3's NpcParam from a regulation (Data0.bdt), laid out by data/ref/paramdefs/DS3/NpcParam.xml.</summary>
+    public static NpcDisplayMasks? FromDs3Regulation(string regulation, string paramdefDir)
+    {
+        var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regulation);
+        var file = reg.Files.FirstOrDefault(f => f.Name.EndsWith("NpcParam.param", StringComparison.OrdinalIgnoreCase));
+        string def = Path.Combine(paramdefDir, "NpcParam.xml");
+        if (file == null || !File.Exists(def)) return null;
+        var p = PARAM.Read(file.Bytes);
+        p.ApplyParamdef(PARAMDEF.XmlDeserialize(def));
+        return new NpcDisplayMasks(p);
+    }
+
+    /// <summary>DSR's NpcParam from the install (param\GameParam\GameParam.parambnd.dcx and paramdef\paramdef.paramdefbnd.dcx).</summary>
+    public static NpcDisplayMasks? FromDsrInstall(string gameParam, string paramdefBnd)
+    {
+        if (!File.Exists(gameParam) || !File.Exists(paramdefBnd)) return null;
+        var def = BND3.Read(paramdefBnd).Files.Select(f => PARAMDEF.Read(f.Bytes)).FirstOrDefault(d => d.ParamType == "NPC_PARAM_ST");
+        var file = BND3.Read(gameParam).Files.FirstOrDefault(f => f.Name.EndsWith("NpcParam.param", StringComparison.OrdinalIgnoreCase));
+        if (def == null || file == null) return null;
+        var p = PARAM.Read(file.Bytes);
+        p.ApplyParamdef(def);
+        return new NpcDisplayMasks(p);
+    }
+}
+
+/// <summary>A boss's row in data/bosses/models.tsv: its chr models (none for armoured human NPCs) and a note.</summary>
+public sealed record BossModelEntry(string BossId, IReadOnlyList<string> Models, string Note);
+
+/// <summary>A loaded boss: the merged part, its real size in metres, and whether some of its models were missing.</summary>
+public sealed record BossModel(PartModel Part, Vector3 Size, bool Partial)
+{
+    /// <summary>
+    /// A copy whose largest side is <paramref name="largest"/> metres (feet stay on Y = 0), so any boss fits a stage
+    /// framed for a person. <see cref="Size"/> keeps the real size.
+    /// </summary>
+    public BossModel ScaledTo(float largest)
+    {
+        float big = Math.Max(Size.X, Math.Max(Size.Y, Size.Z));
+        if (big <= 0) return this;
+        float k = largest / big;
+        var meshes = Part.Meshes.Select(m => m with { Positions = m.Positions.Select(v => v * k).ToArray() }).ToList();
+        return this with { Part = new PartModel { Name = Part.Name, Meshes = meshes, Materials = Part.Materials, Textures = Part.Textures } };
+    }
+}

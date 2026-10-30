@@ -1,0 +1,93 @@
+game	boss_id	models	note
+dsr	asylum-demon	c2232	
+dsr	taurus-demon	c2250	
+dsr	bell-gargoyles	c5350	
+dsr	capra-demon	c2240	
+dsr	gaping-dragon	c5260	
+dsr	moonlight-butterfly	c3230	
+dsr	great-grey-wolf-sif	c5210	
+dsr	chaos-witch-quelaag	c5280	
+dsr	stray-demon	c2230	
+dsr	iron-golem	c2320	
+dsr	ornstein-and-smough	c5270 c2360	
+dsr	pinwheel	c3320	
+dsr	gravelord-nito	c5220	
+dsr	seath-the-scaleless	c5290	
+dsr	four-kings	c5390	
+dsr	crossbreed-priscilla	c2730	
+dsr	dark-sun-gwyndolin	c5320	
+dsr	ceaseless-discharge	c5250	
+dsr	demon-firesage	c2231	
+dsr	centipede-demon	c5200	
+dsr	bed-of-chaos	c5230	
+dsr	gwyn-lord-of-cinder	c5370	
+dsr	sanctuary-guardian	c3471	
+dsr	knight-artorias	c4100	
+dsr	black-dragon-kalameet	c4510	
+dsr	manus-father-of-the-abyss	c4500	
+ds2	the-last-giant	c3096	
+ds2	the-pursuer	c3180	
+ds2	dragonrider	c6110	
+ds2	old-dragonslayer	c6250	
+ds2	flexile-sentry	c3033	
+ds2	ruin-sentinels	c3250 c3250 c3250	
+ds2	the-lost-sinner	c6260	
+ds2	belfry-gargoyles	c3240	
+ds2	skeleton-lords	c1540	
+ds2	executioners-chariot	c6191	
+ds2	covetous-demon	c5000	
+ds2	mytha-the-baneful-queen	c5010	
+ds2	smelter-demon	c3050	
+ds2	old-iron-king	c6070	
+ds2	scorpioness-najka	c5030	
+ds2	royal-rat-authority	c6280	
+ds2	prowling-magus-and-congregation	human	human NPC (c0001 wearing armor)
+ds2	the-dukes-dear-freja	c6030	
+ds2	royal-rat-vanguard	c2261	
+ds2	the-rotten	c3260	
+ds2	twin-dragonriders	c6110 c6110	
+ds2	looking-glass-knight	c5040	
+ds2	demon-of-song	c6020	
+ds2	velstadt-the-royal-aegis	c3330	
+ds2	vendrick	c5146	
+ds2	guardian-dragon	c2120	
+ds2	ancient-dragon	c6000	
+ds2	giant-lord	c3097	
+ds2	throne-watcher-and-defender	c3340 c3320	
+ds2	nashandra	c6270	
+ds2	aldia-scholar-of-the-first-sin	c6920	
+ds2	darklurker	c5061	
+ds2	elana-the-squalid-queen	c6820	
+ds2	sinh-the-slumbering-dragon	c6810	
+ds2	graverobber-varg-and-cerah	human	human NPCs (c0001 wearing armor)
+ds2	fume-knight	c6750	
+ds2	sir-alonne	c6800	
+ds2	blue-smelter-demon	c3052	
+ds2	aava-the-kings-pet	c6791	
+ds2	burnt-ivory-king	c6900	
+ds2	lud-and-zallen	c6790	
+ds3	iudex-gundyr	c5110	
+ds3	vordt-of-the-boreal-valley	c2240	
+ds3	curse-rotted-greatwood	c5180	
+ds3	crystal-sage	c1320	
+ds3	abyss-watchers	c3040 c3040	
+ds3	deacons-of-the-deep	c5220	
+ds3	high-lord-wolnir	c5160	
+ds3	old-demon-king	c3050	
+ds3	pontiff-sulyvahn	c5140	
+ds3	aldrich-devourer-of-gods	c5150	
+ds3	yhorm-the-giant	c5260	
+ds3	dancer-of-the-boreal-valley	c5270	
+ds3	dragonslayer-armour	c3160	
+ds3	oceiros-the-consumed-king	c2090	
+ds3	champion-gundyr	c5110	
+ds3	twin-princes	c5250	
+ds3	ancient-wyvern	c3141	
+ds3	nameless-king	c5010 c5030	
+ds3	soul-of-cinder	c5280	
+ds3	champions-gravetender	c6030 human	Gravetender is a human NPC; Greatwolf is c6030
+ds3	sister-friede	c6020	
+ds3	demon-prince	c5020	
+ds3	halflight-spear-of-the-church	human	human NPC (c0000 wearing armor)
+ds3	darkeater-midir	c6211	
+ds3	slave-knight-gael	c6200	
