@@ -620,10 +620,15 @@ public partial class PlannerPage : Control
         return l;
     }
 
-    static Control Credit() =>
-        Wrap("Requirements, weights and attack data are read from each game's installed params (DS3 with Bonfire Collection, DS2 with Echoes of Lordran, DSR), " +
-             "with GearPort's ports for items a game lacks. Load, roll, slot and soul curves come from the Fextralife, Fandom, wikidot and wiki.gg wikis " +
-             "(docs/research/stats-*.md). Attack rating is estimated from the params and not yet checked against the in-game menus.", "DimLabel");
+    static Control Credit()
+    {
+        // The short line for players; where each number comes from stays one hover away.
+        var l = Wrap("Requirements, weights and attack ratings come from each game's installed files. Attack rating is an estimate until checked against the in-game menus.", "DimLabel");
+        l.TooltipText = "Params: DS3 with Bonfire Collection, DS2 with Echoes of Lordran, DSR, plus GearPort's ports for items a game lacks.\n" +
+                        "Load, roll, slot and soul curves: the Fextralife, Fandom, wikidot and wiki.gg wikis (docs/research/stats-*.md).";
+        l.MouseFilter = MouseFilterEnum.Pass;
+        return l;
+    }
 
     // ---------------------------------------------------------------- icons
 
