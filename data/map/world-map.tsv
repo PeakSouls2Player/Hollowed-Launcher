@@ -1,0 +1,88 @@
+# DSCollection world maps: a schematic node map of each world for the launcher's Map page. Hand-drawn layout, not traced from any game map: x and y are 0-100 across the map canvas (y grows downwards); routes are the main ways between areas, approximate on purpose, so tweak freely. Area names must match data/difficulty/area-tiers.tsv. boss_aliases: the area names data/bosses/<game>.tsv uses for this area when they differ (bosses are also matched without "The", apostrophes or a trailing "(...)"). Written 2026-10-30.
+game	area	x	y	routes	boss_aliases
+DSR	Undead Asylum	22	38	Firelink Shrine	Northern Undead Asylum
+DSR	Firelink Shrine	36	50	Undead Burg;New Londo Ruins;The Catacombs;Kiln of the First Flame	
+DSR	Undead Burg	50	40	Undead Parish;Lower Undead Burg;Darkroot Basin	
+DSR	Undead Parish	60	27	Sen's Fortress;Darkroot Garden	
+DSR	Sen's Fortress	50	14	Anor Londo	
+DSR	Anor Londo	34	12	Painted World of Ariamis;Duke's Archives	
+DSR	Painted World of Ariamis	18	5	
+DSR	Duke's Archives	20	22	Crystal Cave	
+DSR	Crystal Cave	8	30		
+DSR	Lower Undead Burg	64	50	Depths	
+DSR	Depths	70	62	Blighttown	The Depths
+DSR	Blighttown	62	75	Quelaag's Domain;The Great Hollow;New Londo Ruins	
+DSR	Quelaag's Domain	50	85	Demon Ruins	
+DSR	Demon Ruins	38	93	Lost Izalith	
+DSR	Lost Izalith	22	94		
+DSR	The Great Hollow	78	84	Ash Lake	
+DSR	Ash Lake	90	94		
+DSR	New Londo Ruins	44	66	The Abyss	
+DSR	The Abyss	36	80		
+DSR	The Catacombs	22	64	Tomb of the Giants	
+DSR	Tomb of the Giants	10	80		
+DSR	Kiln of the First Flame	6	52		
+DSR	Darkroot Garden	76	30	Darkroot Basin	
+DSR	Darkroot Basin	80	44	Sanctuary Garden	
+DSR	Sanctuary Garden	92	36	Royal Wood	
+DSR	Royal Wood	94	22	Oolacile Township	
+DSR	Oolacile Township	84	12	Chasm of the Abyss	
+DSR	Chasm of the Abyss	70	6		
+DS2	Things Betwixt	8	72	Majula	
+DS2	Majula	24	64	Forest of Fallen Giants;Heide's Tower of Flame;Huntsman's Copse;Grave of Saints;Shaded Woods	
+DS2	Forest of Fallen Giants	36	50	The Lost Bastille	Memory of Jeigh
+DS2	The Lost Bastille	50	40	Belfry Luna;Sinners' Rise	
+DS2	Belfry Luna	44	28		
+DS2	Sinners' Rise	62	32		
+DS2	Heide's Tower of Flame	36	80	No-man's Wharf	Cathedral of Blue
+DS2	No-man's Wharf	50	72	The Lost Bastille	
+DS2	Huntsman's Copse	62	60	Harvest Valley	Undead Purgatory
+DS2	Harvest Valley	72	68	Earthen Peak	
+DS2	Earthen Peak	82	60	Iron Keep	
+DS2	Iron Keep	88	46	Belfry Sol;Brume Tower;Iron Passage	
+DS2	Belfry Sol	96	36		
+DS2	Iron Passage	96	56		
+DS2	Brume Tower	78	34	Brume Tower Upper Floor	Memory of the Old Iron King
+DS2	Brume Tower Upper Floor	74	22		
+DS2	Grave of Saints	20	86	The Gutter	
+DS2	The Gutter	32	94	Black Gulch	
+DS2	Black Gulch	46	92	Shulva, Sanctum City	
+DS2	Shulva, Sanctum City	60	90	Dragon's Sanctum;Cave of the Dead	
+DS2	Dragon's Sanctum	74	92	Dragon's Rest	
+DS2	Dragon's Rest	88	88		
+DS2	Cave of the Dead	72	80		
+DS2	Shaded Woods	16	42	Doors of Pharros;Drangleic Castle;Frozen Eleum Loyce	
+DS2	Doors of Pharros	8	26	Brightstone Cove Tseldora	
+DS2	Brightstone Cove Tseldora	8	9		
+DS2	Frozen Eleum Loyce	4	52	Grand Cathedral;Frigid Outskirts	
+DS2	Grand Cathedral	4	38		
+DS2	Frigid Outskirts	6	64		
+DS2	Drangleic Castle	28	24	Shrine of Amana;Throne of Want;Aldia's Keep	King's Passage
+DS2	Throne of Want	32	5		
+DS2	Shrine of Amana	38	14	Undead Crypt	
+DS2	Undead Crypt	52	8		
+DS2	Aldia's Keep	64	16	Dragon Aerie	
+DS2	Dragon Aerie	78	10	Dragon Shrine	
+DS2	Dragon Shrine	90	6		
+DS3	Cemetery of Ash	34	92	Firelink Shrine	
+DS3	Firelink Shrine	24	76	High Wall of Lothric;Kiln of the First Flame	
+DS3	High Wall of Lothric	36	60	Undead Settlement;Lothric Castle	
+DS3	Undead Settlement	48	74	Road of Sacrifices	
+DS3	Road of Sacrifices	60	84	Cathedral of the Deep;Farron Keep	
+DS3	Cathedral of the Deep	64	96	Painted World of Ariandel	
+DS3	Painted World of Ariandel	82	94		
+DS3	Farron Keep	74	74	Catacombs of Carthus	
+DS3	Catacombs of Carthus	80	60	Smouldering Lake;Irithyll of the Boreal Valley	
+DS3	Smouldering Lake	94	68		
+DS3	Irithyll of the Boreal Valley	74	46	Irithyll Dungeon;Anor Londo	
+DS3	Anor Londo	90	38		
+DS3	Irithyll Dungeon	62	34	Profaned Capital;Archdragon Peak	
+DS3	Profaned Capital	54	22		
+DS3	Archdragon Peak	76	16		
+DS3	Lothric Castle	34	38	Consumed King's Garden;Grand Archives	
+DS3	Consumed King's Garden	20	30	Untended Graves	
+DS3	Untended Graves	8	46		
+DS3	Grand Archives	40	16		
+DS3	Kiln of the First Flame	8	66	The Dreg Heap	
+DS3	The Dreg Heap	8	90	The Ringed City	
+DS3	The Ringed City	20	97		
