@@ -28,6 +28,7 @@ public partial class CodexPage : Control
     CodexData? _data;
     Task? _loading;
     string? _pendingQuery;
+    readonly List<(string Title, Game Game, TextureRect Target)> _pendingPictures = new();
 
     readonly List<Button> _tabButtons = [];
     readonly Dictionary<int, Button> _worldButtons = new();
@@ -199,6 +200,9 @@ public partial class CodexPage : Control
             ShowTab(_tab);
             if (!string.IsNullOrWhiteSpace(_pendingQuery)) _wiki.Search(_pendingQuery!);
             _pendingQuery = null;
+            foreach (var (title, game, target) in _pendingPictures)
+                if (IsInstanceValid(target)) TryLoadPicture(title, game, target);
+            _pendingPictures.Clear();
             // Screenshots without a person at the screen: DSC_CODEX=wiki:<search> | lore[:<name>] | npc picks what shows.
             if (System.Environment.GetEnvironmentVariable("DSC_CODEX") is { Length: > 0 } shot)
             {
@@ -312,7 +316,15 @@ public partial class CodexPage : Control
     /// </summary>
     internal bool TryLoadPicture(string title, Game game, TextureRect target)
     {
-        if (_data?.Wiki.PictureOf(title, game) is not { } picture) return false;
+        // The wikis open with the Codex; asked before that (the Bonfires page first), they are opened now and the
+        // picture follows once they are read.
+        if (_data == null)
+        {
+            _pendingPictures.Add((title, game, target));
+            EnsureLoaded();
+            return true;
+        }
+        if (_data.Wiki.PictureOf(title, game) is not { } picture) return false;
         LoadWikiTexture(picture.Page, picture.File, tex =>
         {
             if (tex == null || !IsInstanceValid(target)) return;

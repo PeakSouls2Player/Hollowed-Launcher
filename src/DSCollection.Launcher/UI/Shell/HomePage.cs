@@ -126,15 +126,14 @@ public partial class HomePage : Control
         _caseHide = -1;
         if (_case == null)
         {
-            _case = new GameCaseShowcase { CustomMinimumSize = new Vector2(200, 260), Size = new Vector2(200, 260) };
+            _case = new GameCaseShowcase();
             AddChild(_case);
         }
-        // Just right of the world titles, level with the top of the list (clear of the bonfire below and right).
-        var list = _menu.GetGlobalRect();
-        var titles = _worldButtons.Values.Select(b => b.GetGlobalRect()).ToList();
-        float top = titles.Min(r => r.Position.Y);
-        float right = _worldButtons.Values.Max(b => b.GetGlobalRect().End.X);
-        _case.GlobalPosition = new Vector2(Math.Min(right + 20, list.End.X - 120), top - 30);
+        // Top right, over the character card and in line with its right edge, as large as the space above it allows.
+        var card = _card.GetGlobalRect();
+        float h = Math.Clamp(card.Position.Y - 110, 160, 340), w = h * 0.77f;
+        _case.Size = _case.CustomMinimumSize = new Vector2(w, h);
+        _case.GlobalPosition = new Vector2(card.End.X - w + 10, Math.Max(80, card.Position.Y - h - 14));
         _case.Show(game);
     }
 
