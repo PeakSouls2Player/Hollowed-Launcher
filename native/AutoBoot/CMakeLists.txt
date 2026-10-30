@@ -29,6 +29,7 @@ target_include_directories(imgui PUBLIC vendor/imgui vendor/imgui/backends)
 target_compile_definitions(imgui PUBLIC IMGUI_IMPL_WIN32_DISABLE_GAMEPAD IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 
 add_library(dscboot SHARED
+  src/d3d_runtime.cpp
   src/dllmain.cpp
   src/gamecalls.cpp
   src/games.cpp
@@ -37,14 +38,9 @@ add_library(dscboot SHARED
   src/overlay.cpp
   src/overlay_model.cpp
   src/pipe.cpp)
-target_link_libraries(dscboot PRIVATE minhook imgui d3d11 dwmapi)
-# The ImGui DX11 backend compiles its two shaders at start-up with d3dcompiler_47.dll, which
-# ships with Windows 10 and 11.
-if(MINGW)
-  target_link_libraries(dscboot PRIVATE d3dcompiler_47)
-else()
-  target_link_libraries(dscboot PRIVATE d3dcompiler)
-endif()
+# No D3D import libraries: d3d11.dll and d3dcompiler_47.dll are loaded at run time by the
+# overlay (overlay.cpp, d3d_runtime.cpp), so a plain boot does not depend on them.
+target_link_libraries(dscboot PRIVATE minhook imgui dwmapi)
 target_compile_definitions(dscboot PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 set_target_properties(dscboot PROPERTIES PREFIX "" OUTPUT_NAME "dscboot")
 

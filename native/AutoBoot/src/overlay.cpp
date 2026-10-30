@@ -590,8 +590,14 @@ static bool InstallD3DHooks() {
     ID3D11Device* device = nullptr;
     ID3D11DeviceContext* context = nullptr;
     HRESULT hr = E_FAIL;
+    // Resolved at run time, so dscboot.dll has no import of d3d11.dll (the game has it loaded).
+    HMODULE d3d11 = LoadLibraryW(L"d3d11.dll");
+    auto create = d3d11 ? reinterpret_cast<PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN>(
+                              GetProcAddress(d3d11, "D3D11CreateDeviceAndSwapChain"))
+                        : nullptr;
     for (D3D_DRIVER_TYPE type : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
-        hr = D3D11CreateDeviceAndSwapChain(nullptr, type, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &sd, &chain,
+        if (!create) break;
+        hr = create(nullptr, type, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &sd, &chain,
                                            &device, nullptr, &context);
         if (SUCCEEDED(hr)) break;
     }

@@ -13,7 +13,7 @@ Plan and feasibility (Claude Doc): https://claude.ai/artifact/KonJuRHV2y2wMPdQCy
 - `src/DSCollection.Core/Overlay`: `OverlayProtocol`, `OverlayHost` (pipe server), `OverlayTravel` (cross-game trip orchestrator over `ITravelSteps`), `OverlaySettings` (the `[overlay]` ini section, carried by `AutoBootSettings.Overlay`).
 - `dsc boot ds3 --overlay`: test command with a sample character and bonfire list. A cross-game pick only tests quit to title.
 
-The boot thread starts the overlay thread only when `[overlay] enabled = 1` (default 0), so a plain boot hooks nothing of D3D11. The DLL still imports d3d11.dll and d3dcompiler_47.dll statically; both are on every Windows 10 and 11 install, and the game has d3d11 loaded anyway. When it is on, the boot thread leaves the XInput hooks in place after its RESULT.
+The boot thread starts the overlay thread only when `[overlay] enabled = 1` (default 0), so a plain boot hooks nothing of D3D11. The DLL has no D3D imports: the overlay loads d3d11.dll and d3dcompiler_47.dll at run time (`d3d_runtime.cpp` stands in for `D3DCompile`), so a plain boot does not depend on them. When it is on, the boot thread leaves the XInput hooks in place after its RESULT.
 
 ## Evidence ledger (REA method)
 
@@ -29,7 +29,7 @@ The boot thread starts the overlay thread only when `[overlay] enabled = 1` (def
 | 8 | Calling the Travel opener from the Present hook is safe | **Inferred** | the practice tool calls it from its hudhook render callback |
 | 9 | Zeroing XInput blocks the pad for the game; DS3 keyboard input (DirectInput) may still reach the game | **Unknown** for keyboard | first real test; a DirectInput hook is the fallback |
 | 10 | dscboot's hooks coexist with ModEngine 0.1.13 (BonfireCollection), Steam's overlay and Seamless Co-op | **Inferred** | MinHook chains on an existing hook; Steam hooks Present too |
-| 11 | d3dcompiler_47.dll is present (ImGui compiles its shaders at start-up) | **Observed by others** | ships with Windows 10 and 11 |
+| 11 | d3dcompiler_47.dll is present when the overlay is on (ImGui compiles its shaders at start-up) | **Observed by others** | ships with Windows 10 and 11; loaded at run time, and the overlay logs ImGui init failed if it is missing |
 | 12 | DSR and DS2 have equivalent rest, Travel and quit hooks | **Unknown** | after DS3. Both render with D3D11, so the drawing code carries over |
 
 ## Look
