@@ -30,6 +30,7 @@ struct Config {
     bool enabled = false;
     bool toast = true;
     UINT hotkey = VK_F1;
+    UINT learnKey = VK_F2;  // "I am resting now": adds the current animation to the seated set
     WORD padButton = 0x0020;  // BACK / View
     std::string restAnims;
     DWORD restLeaveMs = 750;
@@ -65,6 +66,7 @@ static Config LoadConfig() {
     c.enabled = IniInt(L"enabled", 0) != 0;
     c.toast = IniInt(L"toast", 1) != 0;
     c.hotkey = ParseHotkey(IniString(L"hotkey", "F1"));
+    c.learnKey = ParseHotkey(IniString(L"learn_hotkey", "F2"));
     WORD pad = xinput::ParseButton(IniString(L"pad_button", "BACK"));
     if (pad) c.padButton = pad;
     // DS3's bonfire sit, idle and stand animations are not confirmed yet: the 68000s are a
@@ -491,6 +493,8 @@ static void DrawPanel(const Model& model) {
 }
 
 static bool g_lastHotkey = false;
+static bool g_lastLearnKey = false;
+static std::atomic<bool> g_learnRequest{false};  // set on the render thread, done on the overlay thread
 static WORD g_lastPadButtons = 0;
 
 static void HandleToggles() {
@@ -498,6 +502,10 @@ static void HandleToggles() {
     bool hotkey = focus && (GetAsyncKeyState(static_cast<int>(g_config.hotkey)) & 0x8000);
     bool hotkeyEdge = hotkey && !g_lastHotkey;
     g_lastHotkey = hotkey;
+    // Polled every frame like F1, so a quick tap is not missed.
+    bool learn = focus && (GetAsyncKeyState(static_cast<int>(g_config.learnKey)) & 0x8000);
+    if (learn && !g_lastLearnKey && !g_open) g_learnRequest = true;
+    g_lastLearnKey = learn;
 
     xinput::Pad pad = xinput::LastRealPad();
     WORD pressed = pad.connected ? pad.buttons & ~g_lastPadButtons : 0;
@@ -672,8 +680,20 @@ DWORD WINAPI Run(LPVOID) {
     pipe::OnConnect(SendHello);
     pipe::Start(g_config.pipeName);
 
-    const AnimRanges seated = AnimRanges::Parse(g_config.restAnims);
+    // Animation ids learned with the learn key (F2) live in their own file next to the DLL, which
+    // the launcher never rewrites, and add to rest_anims on every later launch.
+    const std::wstring learnedFile = SiblingPath(L"dscboot-learned.ini");
+    auto learned = [&] {
+        wchar_t buf[1024] = {};
+        GetPrivateProfileStringW(L"overlay", L"rest_anims", L"", buf, 1024, learnedFile.c_str());
+        return std::string(buf, buf + wcslen(buf));
+    };
+    std::string learnedAnims = learned();
+    auto seatedText = [&] { return learnedAnims.empty() ? g_config.restAnims : g_config.restAnims + "," + learnedAnims; };
+    AnimRanges seated = AnimRanges::Parse(seatedText());
     RestTracker rest(seated, g_config.restLeaveMs);
+    if (!learnedAnims.empty()) Log("overlay: learned seated animations: %s", learnedAnims.c_str());
+
     int loggedAnim = -2;
     ULONGLONG lastAnimLog = 0, lastHookTry = 0;
     int hooks = 0;
@@ -689,6 +709,25 @@ DWORD WINAPI Run(LPVOID) {
         }
 
         int anim = calls::CurrentAnimation();
+
+        if (g_learnRequest.exchange(false)) {
+            if (anim < 0) {
+                Log("overlay: learn key pressed, but no animation id can be read (%s)", calls::Describe().c_str());
+            } else if (!seated.Contains(anim)) {
+                learnedAnims += (learnedAnims.empty() ? "" : ",") + std::to_string(anim);
+                std::wstring w(learnedAnims.begin(), learnedAnims.end());
+                WritePrivateProfileStringW(L"overlay", L"rest_anims", w.c_str(), learnedFile.c_str());
+                seated = AnimRanges::Parse(seatedText());
+                rest = RestTracker(seated, g_config.restLeaveMs);
+                Log("overlay: learned animation %d as seated (saved to dscboot-learned.ini)", anim);
+                std::lock_guard<std::mutex> lock(g_modelMutex);
+                g_toastText = "Learned: this pose now counts as resting";
+                g_toastUntil = now + 6000;
+            } else {
+                Log("overlay: learn key pressed; animation %d already counts as seated", anim);
+            }
+        }
+
         if (g_config.logAnims && anim != loggedAnim && now - lastAnimLog >= 250) {
             Log("overlay: anim %d%s", anim, seated.Contains(anim) ? " (seated)" : "");
             loggedAnim = anim;
