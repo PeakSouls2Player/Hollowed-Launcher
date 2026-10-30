@@ -156,6 +156,7 @@ public partial class LauncherRoot : Control
         _codex = new CodexPage(_roster, _settings, _world);
         bonfires.WikiPicture = (title, game, target) => _codex.TryLoadPicture(title, game, target);
         _codex.WorldFocused += SetWorld;
+        if (_world != Game.Ds3) _codex.Preload();
         AddPage(_codex);
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
@@ -383,6 +384,8 @@ public partial class LauncherRoot : Control
         _audio.Move();
         _backdrop.ShowWorld(game);
         _audio.PlayWorld(game);
+        // DS2's and DS1's loading-screen items come from the Codex's game text: read it before the journey starts.
+        if (game != Game.Ds3) _codex.Preload();
         UpdateCharacterChip();
     }
 
@@ -588,7 +591,9 @@ public partial class LauncherRoot : Control
     void BeginTravel(Game game)
     {
         var (place, picture) = TravelPlace(game);
-        _curtain.Begin(game, place, _roster.Home?.Character.Inventory, picture);
+        // The card shows the destination's own items: DS3's from its catalog, DS2's and DS1's from their games' text.
+        var items = game == Game.Ds3 ? LaunchCurtain.Ds3Items(_roster.Home?.Character.Inventory) : _codex.LoadingItems(game);
+        _curtain.Begin(game, place, items, picture);
     }
 
     static void RegisterInput()
