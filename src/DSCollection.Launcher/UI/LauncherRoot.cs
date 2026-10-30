@@ -140,6 +140,8 @@ public partial class LauncherRoot : Control
         // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
         _journey = new JourneyBook();
         _launcher.AddStep(new JourneyBaselineStep(_journey, g => IsClassic(g) ? null : JourneySource.Read(g, _settings, _characters.Directory)));
+        // The welcome-back card measures each trip from the save as just written (LauncherRoot.Recap.cs).
+        InstallRecapStep();
 
         _audio = new AudioDirector();
         AddChild(_audio);
@@ -247,6 +249,7 @@ public partial class LauncherRoot : Control
         // DSC_PREVIEW_JOURNEY_TOAST=1 shows the card without earning anything (for screenshots).
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
             GetTree().CreateTimer(1.0).Timeout += () => toast.Announce(preview.Title, preview.Description);
+        AddRecapCard();
 
         // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
         _chooser = new PlayModeChooser();
@@ -629,6 +632,7 @@ public partial class LauncherRoot : Control
                 Callable.From(() =>
                 {
                     GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
+                    RecapAfterTrip(request.Game);
                     _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
                 }).CallDeferred());
         }

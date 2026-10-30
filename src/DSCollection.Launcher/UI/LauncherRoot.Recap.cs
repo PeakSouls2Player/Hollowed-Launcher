@@ -1,0 +1,110 @@
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Journey;
+using DSCollection.Launcher.UI.Journey;
+using Godot;
+
+namespace DSCollection.Launcher.UI;
+
+/// <summary>
+/// The welcome-back card: the save is kept as it was right before each trip (<see cref="RecapBaselineStep"/>) and
+/// compared with the save the game left once it has exited. The card comes up when the player is back in the
+/// launcher with no game running; trips from game to game collect until then and show together.
+/// </summary>
+public partial class LauncherRoot
+{
+    SessionRecaps _recaps = null!;
+    SessionRecapCard _recapCard = null!;
+
+    static readonly IReadOnlySet<JourneyEventKind> AchievementKind = new HashSet<JourneyEventKind> { JourneyEventKind.Achievement };
+
+    /// <summary>Called from _Ready right after the journey's step, so the trip starts from the save as just written.</summary>
+    void InstallRecapStep()
+    {
+        _recaps = new SessionRecaps();
+        _launcher.AddStep(new RecapBaselineStep(_recaps, g => IsClassic(g) ? null : JourneySource.Read(g, _settings, _characters.Directory)));
+    }
+
+    /// <summary>Called from _Ready once the pages exist (the card sits over them, under the curtain).</summary>
+    void AddRecapCard()
+    {
+        _recapCard = new SessionRecapCard { ReduceMotion = _ui.ReduceMotion };
+        AddChild(_recapCard);
+        _recapCard.Closed += () => _ = Task.Run(_recaps.MarkSeen);
+        _recapCard.JourneyRequested += () => GoToPage("Journey");
+        // Back from the game in the launcher's window (the embedded game closed after the read-back): the next read shows it.
+        _roster.Changed += () => Callable.From(ShowRecapIfBack).CallDeferred();
+
+        // DSC_PREVIEW_RECAP=1 (one trip) or =2 (a trip chain) shows sample trips without touching recap.json (screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_RECAP") is { Length: > 0 } preview)
+        {
+            GetTree().CreateTimer(1.5).Timeout += () => _recapCard.Open(PreviewTrips(preview == "2"));
+            return;
+        }
+        if (AutomatedRun) return;
+        // The launcher was closed while a game ran (or the last one never saw the game exit): finish those trips now,
+        // unless the game is still running (its own exit, through the overlay's relaunch, finishes it).
+        GetTree().CreateTimer(2.0).Timeout += () => _ = CatchUpTripsAsync();
+    }
+
+    async Task CatchUpTripsAsync()
+    {
+        if (RunningGame() is null)
+            foreach (var g in _recaps.Away()) await FinishTripAsync(g, show: false);
+        ShowRecapIfBack();
+    }
+
+    /// <summary>After a game exited and its save was read back: the trip's recap, then the card if the player is back.</summary>
+    void RecapAfterTrip(Game game) => _ = FinishTripAsync(game, show: true);
+
+    async Task FinishTripAsync(Game game, bool show)
+    {
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (IsClassic(game) || JourneySource.Read(game, _settings, _characters.Directory) is not { } c) return;
+                // The journey sees the same read first, so the trip's achievements are on its timeline.
+                _journey.Observe(c);
+                _journey.Save();
+                var earned = _journey.Timeline(game, AchievementKind)
+                    .Select(e => (e.At, Title: _journey.AchievementList.All.FirstOrDefault(a => a.Id == e.Ref)?.Title))
+                    .Where(e => e.Title != null).Select(e => (e.At, e.Title!));
+                _recaps.Return(c, earned);
+            });
+        }
+        catch (Exception ex) { GD.PushWarning($"recap: {ex.Message}"); }
+        if (show) Callable.From(ShowRecapIfBack).CallDeferred();
+    }
+
+    /// <summary>Shows the unseen trips when nothing else holds the screen: no game running, no travel, no curtain or chooser.</summary>
+    void ShowRecapIfBack()
+    {
+        if (!IsInstanceValid(this) || _recapCard.Visible || _launching || _inGame || _curtain.Visible || _chooser.Visible) return;
+        if (RunningGame() is not null) return;
+        var unseen = _recaps.Unseen();
+        if (unseen.Count == 0) return;
+        _recapCard.ReduceMotion = _ui.ReduceMotion;
+        _recapCard.Open(unseen);
+        _audio.Move();
+    }
+
+    static IReadOnlyList<SessionRecap> PreviewTrips(bool chain)
+    {
+        var now = DateTimeOffset.Now;
+        var ds3 = new SessionRecap
+        {
+            Game = Game.Ds3, Name = "Ashen One", Left = now.AddMinutes(-74), Returned = now, PlaySeconds = 74 * 60 + 12,
+            Souls = 48_210, LevelFrom = 31, LevelTo = 35, Deaths = 7,
+            Bosses = ["Vordt of the Boreal Valley", "Curse-rotted Greatwood"], Bonfires = ["Road of Sacrifices", "Halfway Fortress"], BonfiresLit = 3,
+            Achievements = ["Champion of Lothric's walls"],
+        };
+        if (!chain) return [ds3];
+        var ds2 = new SessionRecap
+        {
+            Game = Game.Ds2, Name = "Ashen One", Left = now.AddMinutes(-140), Returned = now.AddMinutes(-76), PlaySeconds = 61 * 60,
+            Souls = 22_900, LevelFrom = 29, LevelTo = 31, Deaths = 4, Bosses = ["The Last Giant"], Bonfires = ["Cardinal Tower"], BonfiresLit = 1,
+        };
+        return [ds2, ds3 with { Left = now.AddMinutes(-74) }];
+    }
+}
