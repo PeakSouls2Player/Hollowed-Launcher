@@ -388,7 +388,7 @@ public sealed class BossModels
         var lines = File.ReadAllLines(path);
         var header = lines.FirstOrDefault()?.Split('\t') ?? [];
         int Col(string name) => Array.IndexOf(header, name);
-        int game = Col("game"), id = Col("boss_id"), models = Col("models"), note = Col("note");
+        int game = Col("game"), id = Col("boss_id"), models = Col("models"), note = Col("note"), yaw = Col("view_yaw");
         foreach (var line in lines.Skip(1))
         {
             var f = line.Split('\t');
@@ -396,7 +396,8 @@ public sealed class BossModels
             Game? g = Get(game) switch { "dsr" => Game.Dsr, "ds2" => Game.Ds2, "ds3" => Game.Ds3, _ => null };
             if (g == null || Get(id).Length == 0) continue;
             var chrs = Get(models).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(m => m.StartsWith('c')).ToList();
-            table[(g.Value, Get(id))] = new BossModelEntry(Get(id), chrs, Get(note));
+            float viewYaw = float.TryParse(Get(yaw), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+            table[(g.Value, Get(id))] = new BossModelEntry(Get(id), chrs, Get(note), viewYaw);
         }
         return table;
     }
@@ -456,8 +457,12 @@ public sealed class NpcDisplayMasks
     }
 }
 
-/// <summary>A boss's row in data/bosses/models.tsv: its chr models (none for armoured human NPCs) and a note.</summary>
-public sealed record BossModelEntry(string BossId, IReadOnlyList<string> Models, string Note);
+/// <summary>
+/// A boss's row in data/bosses/models.tsv: its chr models (none for armoured human NPCs), a note, and the stage's
+/// starting turn in degrees (view_yaw, the turntable's; positive brings the camera round to the boss's right): the
+/// Looking Glass Knight's mirror shield, held out in front, hides him from straight ahead.
+/// </summary>
+public sealed record BossModelEntry(string BossId, IReadOnlyList<string> Models, string Note, float ViewYaw = 0);
 
 /// <summary>A loaded boss: the merged part, its real size in metres, and whether some of its models were missing.</summary>
 public sealed record BossModel(PartModel Part, Vector3 Size, bool Partial)

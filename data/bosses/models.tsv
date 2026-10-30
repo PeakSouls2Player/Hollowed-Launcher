@@ -1,4 +1,4 @@
-game	boss_id	models	note
+game	boss_id	models	note	view_yaw
 dsr	asylum-demon	c2232	
 dsr	taurus-demon	c2250	
 dsr	bell-gargoyles	c5350	
@@ -46,7 +46,7 @@ ds2	the-dukes-dear-freja	c6030
 ds2	royal-rat-vanguard	c2261	
 ds2	the-rotten	c3260	
 ds2	twin-dragonriders	c6110 c6110	
-ds2	looking-glass-knight	c5040	
+ds2	looking-glass-knight	c5040		60
 ds2	demon-of-song	c6020	
 ds2	velstadt-the-royal-aegis	c3330	
 ds2	vendrick	c5146	
