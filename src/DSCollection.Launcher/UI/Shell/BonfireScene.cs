@@ -146,16 +146,18 @@ public partial class BonfireScene : Node3D
     /// <summary>How a world's hub is seen and lit.</summary>
     /// <param name="Yaw">The hub's turn about the bonfire, choosing what is behind the fire (degrees).</param>
     /// <param name="Seat">Distance from the seated character to the bonfire's centre (DS3's bowl is wide).</param>
+    /// <param name="Contrast">The area's tone correction (DS1 ToneCorrectBank), with <paramref name="Saturation"/>.</param>
     readonly record struct HubLook(float Yaw, float Seat, Color Ambient, float AmbientEnergy, Color Fog, float FogDensity,
-        Color Sun, float SunEnergy, Vector3 SunAngles, float FireEnergy);
+        Color Sun, float SunEnergy, Vector3 SunAngles, float FireEnergy, float Contrast = 1f, float Saturation = 1f);
 
     static HubLook LookOf(Game game) => game switch
     {
         // Majula: the game's own baked light and sky; the sun and ambient only light what has no baked light (the
         // rocks round the fire, the character). The view looks out past the cliffs to the sunset sky.
         Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f),
-        // DSR's Firelink: grey-blue dusk under the open sky.
-        Game.Dsr => new(0f, 1.25f, new Color("3c4250"), 0.45f, new Color("2a2c33"), 0.014f, new Color("b8c4d8"), 0.7f, new Vector3(-40, 40, 0), 2.6f),
+        // DSR's Firelink, from its own draw params (a10 LightBank/FogBank/ToneCorrectBank row 20): a white sun at 1.5
+        // from 40° up, white-cyan ambient at 0.4, grey-teal mist closing in by 70 m, contrast 1.15 and saturation 1.2.
+        Game.Dsr => new(0f, 1.25f, new Color(245 / 255f, 1f, 1f), 0.4f, new Color(65 / 255f, 95 / 255f, 95 / 255f), 0.02f, Colors.White, 1.5f, new Vector3(-40, -75, 0), 2.6f, 1.15f, 1.2f),
         // DS3's Firelink: ash-grey light through the broken roof, the fire doing most of the work.
         _ => new(0f, 2.3f, new Color("4a443e"), 0.35f, new Color("2a221b"), 0.016f, new Color("c9c3b8"), 0.45f, new Vector3(-55, -30, 0), 3.2f),
     };
@@ -225,6 +227,9 @@ public partial class BonfireScene : Node3D
             env.SsaoEnabled = real;
             env.SsaoRadius = 1.2f;
             env.SsaoIntensity = 1.6f;
+            env.AdjustmentEnabled = real && (look.Contrast != 1f || look.Saturation != 1f);
+            env.AdjustmentContrast = look.Contrast;
+            env.AdjustmentSaturation = look.Saturation;
         }
         if (InHub != real)
         {

@@ -48,7 +48,7 @@ public sealed partial class PartMeshes
         uniform float light_range = 8.0;
         uniform vec4 light_rect = vec4(1.0, 1.0, 0.0, 0.0);
         uniform float light_gain = 1.0;
-        uniform float direct = 0.15;
+        uniform float direct = 0.4;
         varying vec4 vcol;
         varying vec2 layer_uv;
 
@@ -60,11 +60,11 @@ public sealed partial class PartMeshes
         void fragment() {
             vec4 a = texture(albedo_tex, UV);
             if (has_albedo2) {
-                // The vertex alpha paints between the layers (1: the first); the mask breaks up the edge between them.
+                // The vertex alpha paints between the layers (0: the first, 1: the second); the mask breaks up the edge.
                 float w = vcol.a;
                 if (has_mask) w = clamp(w * 2.0 - 1.0 + texture(mask_tex, UV).r, 0.0, 1.0);
                 vec4 b = texture(albedo2_tex, layer_uv);
-                a = mix(b, a, w);
+                a = mix(a, b, w);
             }
             vec3 col = a.rgb;
             if (cutout && a.a < 0.5) discard;
