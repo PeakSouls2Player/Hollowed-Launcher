@@ -210,7 +210,7 @@ public partial class JourneyPage : Control
         _body.QueueFreeChildren();
         switch (_view)
         {
-            case View.Overview: BuildWorldProgress(game, progress, done, steam); break;
+            case View.Overview: BuildWorldProgress(game, progress, done, steam, live); break;
             case View.Timeline: BuildTimeline(); break;
             default: BuildSteam(steam); break;
         }
@@ -218,7 +218,7 @@ public partial class JourneyPage : Control
         Ui.EnterPage(_body, reduceMotion: true);
     }
 
-    void BuildWorldProgress(Game game, WorldProgress progress, WorldCompletion done, IReadOnlyList<SteamAchievementState> steam)
+    void BuildWorldProgress(Game game, WorldProgress progress, WorldCompletion done, IReadOnlyList<SteamAchievementState> steam, GameCharacter? live)
     {
         var colour = Tint(game);
         _body.AddChild(new Bar { Share = (float)done.Share, Colour = colour, CustomMinimumSize = new Vector2(0, 6), SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -272,9 +272,41 @@ public partial class JourneyPage : Control
             }
             fires.AddChild(names);
         }
+        right.AddChild(Invasions(game, live));
         right.AddChild(fires);
 
         _body.AddChild(Ui.Label("Lords and bonfires come from the save's own flags. Lords felled count for half of the completion, bonfires lit and the Steam achievements the save can show for a quarter each.", "DimLabel"));
+    }
+
+    /// <summary>The four invasion results, from the save where it keeps them; the rest wait for the Collection's server.</summary>
+    static Control Invasions(Game game, GameCharacter? live)
+    {
+        var box = Ui.VBox(6);
+        box.AddChild(Ui.Label("INVASIONS", "Caption"));
+        var p = live?.Pvp;
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 22);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        void Row(string what, int? n)
+        {
+            var k = Ui.Label(what, "ValueLabel");
+            k.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            grid.AddChild(k);
+            var v = Ui.Label(n is { } x ? x.ToString("N0") : "not in the save", n != null ? "BodyLabel" : "DimLabel", HorizontalAlignment.Right);
+            if (n != null) v.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+            grid.AddChild(v);
+        }
+        Row("Invaded and won", p?.InvasionsWon);
+        Row("Invaded and lost", p?.InvasionsLost);
+        Row("Invaded, and drove them out", p?.DefendedWon);
+        Row("Invaded, and fell", p?.DefendedLost);
+        if (p?.CoopSuccesses is { } coop) Row("Co-op as a summon, completed", coop);
+        box.AddChild(grid);
+        box.AddChild(Ui.Label(game == Game.Ds3
+            ? "Lothric's save counts hosts and invaders felled. Deaths in an invasion are not kept, so the Collection's own server will count those."
+            : $"{WorldStyle.For(game).Realm}'s save keeps no invasion counts. The Collection's own server will count them for invasions played through it.", "DimLabel"));
+        ((Label)box.GetChild(box.GetChildCount() - 1)).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return box;
     }
 
     static Control AreaHead(string area, int have, int of, Color colour)

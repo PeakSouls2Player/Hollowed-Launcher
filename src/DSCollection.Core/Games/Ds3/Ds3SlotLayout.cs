@@ -70,6 +70,13 @@ public sealed class Ds3SlotLayout
         RelIntelligence = 0x48, RelFaith = 0x4C, RelLuck = 0x50, RelVitality = 0x5C;
     public const int RelSoulLevel = 0x60, RelSouls = 0x64, RelSoulMemory = 0x68;
     public const int RelName = 0x78, NameChars = 16;
+    /// <summary>
+    /// Online counters (PlayerGameData; save rel = memory offset - 0x10, the same shift as SL 0x70 -> 0x60 and name
+    /// 0x88 -> 0x78). Memory offsets from The Grand Archives' DS3 CT @6f6a1e0 (GameDataMan+0x10: MultiPlay 0xB4,
+    /// CoopPlaySuccess 0xB8, ThiefInvadePlaySuccess 0xBC, DarkSpiritDefeat 0x11C, HostDefeatCount 0x120). Single
+    /// source; Michael's saves have no online play, so all read 0 there.
+    /// </summary>
+    public const int RelMultiPlayCount = 0xA4, RelCoopSuccess = 0xA8, RelInvadeSuccess = 0xAC, RelDarkSpiritDefeat = 0x10C, RelHostDefeat = 0x110;
     public const int RelBodyType = 0x9A, RelClass = 0x9E;
     public const int RelEquipIndexes = 0x1F0, RelEquipIds = 0x264, RelEquipHandles = 0x2BC, EquipSlotCount = 22;
     public const int RelHeldInventory = 0x318;

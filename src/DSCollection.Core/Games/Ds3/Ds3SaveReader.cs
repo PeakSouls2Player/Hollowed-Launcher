@@ -254,6 +254,8 @@ public sealed class Ds3SaveReader : ISaveReader
             BossesDefeated = bosses,
             BonfiresLit = bonfires,
             LastBonfire = L.LastBonfireCandidate,
+            // Hosts felled as an invader and dark spirits felled (as host); deaths in either role are not counted by the game.
+            Pvp = new PvpCounts(L.Player(Ds3SlotLayout.RelHostDefeat), null, L.Player(Ds3SlotLayout.RelDarkSpiritDefeat), null, L.Player(Ds3SlotLayout.RelCoopSuccess)),
             Warnings = warn,
         };
     }

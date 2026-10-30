@@ -25,6 +25,13 @@ public sealed record Loadout(
     int?[] Rings,
     int?[] Spells);
 
+/// <summary>
+/// Invasion results as the save counts them. Null = the save does not keep that count (the Collection's own server
+/// will have to count it). As invader: hosts felled (won) and deaths (lost); as host: invaders felled (defended) and
+/// deaths to one (lost). <see cref="CoopSuccesses"/> = co-op sessions completed as a summon.
+/// </summary>
+public sealed record PvpCounts(int? InvasionsWon, int? InvasionsLost, int? DefendedWon, int? DefendedLost, int? CoopSuccesses = null);
+
 /// <summary>A character exactly as one game's save holds it, in that game's own terms.</summary>
 public sealed record GameCharacter
 {
@@ -50,6 +57,8 @@ public sealed record GameCharacter
     /// counter's 0xFFFFFFFF sentinel). Null when not read. The Map page turns it into an area.
     /// </summary>
     public int? LastBonfire { get; init; }
+    /// <summary>Invasion counters the save keeps (DS3 only so far). Null when the reader has none.</summary>
+    public PvpCounts? Pvp { get; init; }
     /// <summary>Anything the reader could not decode with confidence, so callers never mistake a guess for a fact.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
