@@ -101,11 +101,35 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
         int b = anim.TrackToBone[t];
         if (b >= 0 && b < skel.Names.Count) trackOf.TryAdd(skel.Names[b], t);
     }
-    // Which frame: the one furthest (summed rotation change) from frame 0, in the middle of the clip.
+    // Which frame: the one furthest (summed rotation change) from frame 0, in the middle of the clip, among the
+    // frames where the body stays roughly upright (a lord mid-dive or lying in a slam reads badly on a stage).
     int n = anim.NumFrames;
     float best = n / 2, bestScore = -1;
+    int hipsNode = HipsOf(flver);
+    Matrix4x4 HipsAt(int f)
+    {
+        var m = Matrix4x4.Identity;
+        for (int j = hipsNode, d = 0; j >= 0 && d < 256; j = flver.Nodes[j].ParentIndex, d++)
+        {
+            var node = flver.Nodes[j];
+            if (node.ParentIndex >= 0 && trackOf.TryGetValue(node.Name.Trim(), out int tj))
+            {
+                var (T, R, S) = anim.Sample(tj, f);
+                if (S.LengthSquared() < 1e-6f) S = Vector3.One;
+                m *= Matrix4x4.CreateScale(S) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(R)) * Matrix4x4.CreateTranslation(T);
+            }
+            else m *= node.ComputeLocalTransform();
+        }
+        return m;
+    }
+    Matrix4x4 hipsBind = Matrix4x4.Identity;
+    for (int j = hipsNode, d = 0; j >= 0 && d < 256; j = flver.Nodes[j].ParentIndex, d++) hipsBind *= flver.Nodes[j].ComputeLocalTransform();
+    float bestTilt = float.MaxValue; float leastTilted = n / 2;
     for (int f = (int)(n * 0.2f); f <= (int)(n * 0.75f); f++)
     {
+        float tilt = hipsNode >= 0 ? Tilt(hipsBind, HipsAt(f)) : 0;
+        if (tilt < bestTilt) { bestTilt = tilt; leastTilted = f; }
+        if (tilt > 35) continue;
         float score = 0;
         foreach (var t in trackOf.Values)
         {
@@ -115,6 +139,7 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
         }
         if (score > bestScore) { bestScore = score; best = f; }
     }
+    if (bestScore < 0) best = leastTilted;
 
     int count = flver.Nodes.Count;
     var bindLocal = new Matrix4x4[count];
@@ -161,14 +186,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     int count = flver.Nodes.Count;
     // Keep the body facing the way it does at rest: spinning attacks (Sif's) would show the lord's back. The turn of
     // the pelvis (or the bone carrying the most of the body) about the vertical is taken back out around that bone.
-    int hips = Enumerable.Range(0, count).FirstOrDefault(i => flver.Nodes[i].Name.Contains("Pelvis", StringComparison.OrdinalIgnoreCase), -1);
-    if (hips < 0)
-    {
-        var below = new int[count];
-        for (int i = 0; i < count; i++)
-            for (int j = flver.Nodes[i].ParentIndex, d = 0; j >= 0 && j < count && d < 256; j = flver.Nodes[j].ParentIndex, d++) below[j]++;
-        hips = Enumerable.Range(0, count).Where(i => flver.Nodes[i].ParentIndex >= 0).OrderByDescending(i => below[i]).FirstOrDefault(-1);
-    }
+    int hips = HipsOf(flver);
     if (hips >= 0 && Environment.GetEnvironmentVariable("BOSSPOSE_REF") != "1")
     {
         var b = bind[hips]; var p = posed[hips];
@@ -196,8 +214,9 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
 {
     var bnd = BND4.Read(Find(chr + ".bnd"));
     var flver = FLVER2.Read(bnd.Files.First(f => f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes);
-    var anibndPath = dirs.Select(d => Path.Combine(d, chr + ".anibnd.dcx")).Concat(dirs.Select(d => Path.Combine(d, chr + ".anibnd"))).FirstOrDefault(File.Exists)
-                     ?? throw new FileNotFoundException(chr + ".anibnd");
+    // Colour variants (c3052, the Blue Smelter) share their base chr's animations (c3050).
+    string? AnibndOf(string c) => dirs.Select(d => Path.Combine(d, c + ".anibnd.dcx")).Concat(dirs.Select(d => Path.Combine(d, c + ".anibnd"))).FirstOrDefault(File.Exists);
+    var anibndPath = AnibndOf(chr) ?? AnibndOf(chr[..^1] + "0") ?? throw new FileNotFoundException(chr + ".anibnd");
     var ani = BND4.Read(anibndPath);
     var nmbFile = ani.Files.First(f => f.Name.EndsWith(".nmb", StringComparison.OrdinalIgnoreCase));
     var nmb = NmbFile.Read(nmbFile.Bytes);
@@ -323,4 +342,26 @@ static double[,] Solve(double[,] a, double[,] b)
     }
     for (int c = 0; c < n; c++) for (int j = 0; j < k; j++) x[c, j] /= m[c, c];
     return x;
+}
+
+/// <summary>The pelvis, or else the bone carrying the most of the body.</summary>
+static int HipsOf(FLVER2 flver)
+{
+    int count = flver.Nodes.Count;
+    int hips = Enumerable.Range(0, count).FirstOrDefault(i => flver.Nodes[i].Name.Contains("Pelvis", StringComparison.OrdinalIgnoreCase), -1);
+    if (hips >= 0) return hips;
+    var below = new int[count];
+    for (int i = 0; i < count; i++)
+        for (int j = flver.Nodes[i].ParentIndex, d = 0; j >= 0 && j < count && d < 256; j = flver.Nodes[j].ParentIndex, d++) below[j]++;
+    return Enumerable.Range(0, count).Where(i => flver.Nodes[i].ParentIndex >= 0).OrderByDescending(i => below[i]).FirstOrDefault(-1);
+}
+
+/// <summary>Degrees the bone's most vertical axis (at bind) leans away from where it points at bind.</summary>
+static float Tilt(Matrix4x4 bind, Matrix4x4 posed)
+{
+    Vector3 Row(Matrix4x4 m, int a) => a == 0 ? new(m.M11, m.M12, m.M13) : a == 1 ? new(m.M21, m.M22, m.M23) : new(m.M31, m.M32, m.M33);
+    int up = Enumerable.Range(0, 3).OrderByDescending(a => MathF.Abs(Vector3.Normalize(Row(bind, a)).Y)).First();
+    var b = Vector3.Normalize(Row(bind, up)); var p = Vector3.Normalize(Row(posed, up));
+    // Compare only how far each leans from the vertical, so a turn about the vertical is not counted.
+    return MathF.Abs(MathF.Acos(Math.Clamp(MathF.Abs(b.Y), 0, 1)) - MathF.Acos(Math.Clamp(MathF.Abs(p.Y), 0, 1))) * 180 / MathF.PI;
 }

@@ -63,17 +63,17 @@ public sealed class PartMeshes
         bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
         bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
         var tint = !custom ? Colors.White : skin ? Tint(skinColor) : (hair || eye) && ownColor is { } oc ? Tint(oc) : Colors.White;
-        var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
+        // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
+        // metal, cloth and glowing parts keep other data there).
+        bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
+                      || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
+                      || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
+        var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false, opaque: !cutout) : null;
         if (albedo != null)
         {
             mat.AlbedoTexture = albedo;
             // Eyes keep their whites: only the iris takes the colour, so tint them halfway.
             mat.AlbedoColor = eye ? Colors.White.Lerp(tint, 0.5f) : tint;
-            // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
-            // metal and cloth keep other data there).
-            bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
-                          || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
-                          || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
             if (cutout)
             {
                 mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
@@ -129,9 +129,12 @@ public sealed class PartMeshes
         return mat;
     }
 
-    Texture2D? Texture(PartModel model, string name, bool normalMap)
+    /// <param name="opaque">Drop the albedo's alpha. The stage's viewport is transparent, and Godot writes an opaque
+    /// material's texture alpha into it, so a part whose alpha holds other data (DS2's glowing EmFlow parts keep it
+    /// near 0: the Smelter Demon) came out see-through, its lighting added over the page as flat white.</param>
+    Texture2D? Texture(PartModel model, string name, bool normalMap, bool opaque = false)
     {
-        string key = model.Name + "/" + name + (normalMap ? "#n" : "");
+        string key = model.Name + "/" + name + (normalMap ? "#n" : opaque ? "#o" : "");
         if (_textures.TryGetValue(key, out var cached)) return cached;
         // Browsing many armor sets would keep every texture on the GPU; start over past a few hundred.
         if (_textures.Count > 500) _textures.Clear();
@@ -152,6 +155,21 @@ public sealed class PartMeshes
             if (loaded == Error.Ok)
             {
                 if (normalMap) image = ToGodotNormal(image);
+                else if (opaque && image.GetFormat() is Image.Format.Dxt3 or Image.Format.Dxt5 or Image.Format.BptcRgba
+                         or Image.Format.Rgba8 or Image.Format.Rgba4444 or Image.Format.La8)
+                {
+                    // Only textures whose alpha really is not solid are rebuilt (uncompressed, so only those pay).
+                    var flat = (Image)image.Duplicate();
+                    if (flat.IsCompressed()) flat.Decompress();
+                    flat.ClearMipmaps();
+                    flat.Convert(Image.Format.Rgba8);
+                    if (flat.DetectAlpha() != Image.AlphaMode.None)
+                    {
+                        flat.Convert(Image.Format.Rgb8);
+                        flat.GenerateMipmaps();
+                        image = flat;
+                    }
+                }
                 else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
                 tex = ImageTexture.CreateFromImage(image);
             }

@@ -81,7 +81,39 @@ public partial class BossesPage : Control
         if (System.Environment.GetEnvironmentVariable("DSC_BOSS") is { Length: > 0 } open
             && new[] { Game.Ds3, Game.Ds2, Game.Dsr }.SelectMany(g => BossList.For(g).Select(b => (Game: g, Boss: b)))
                 .FirstOrDefault(x => x.Boss.Id == open) is { Boss: not null } start)
+        {
+            // The shell applies the saved world a moment later; for the first seconds the lord's world wins.
+            _startBoss = start;
             Callable.From(() => { Show(start.Game); OpenDetail(start.Boss); }).CallDeferred();
+            GetTree().CreateTimer(4.0).Timeout += () => _startBoss = null;
+        }
+        if (System.Environment.GetEnvironmentVariable("DSC_BOSS_SHEET") is { Length: > 0 } sheet) SheetRun(sheet);
+    }
+
+    (Game Game, BossEntry Boss)? _startBoss;
+
+    /// <summary>
+    /// DSC_BOSS_SHEET=&lt;folder&gt;: opens every lord's page in turn (DSR, DS2, DS3), saves each as
+    /// &lt;game&gt;-&lt;id&gt;.png at half size, then quits. For checking every model's textures and pose in one run.
+    /// </summary>
+    async void SheetRun(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        await ToSignal(GetTree().CreateTimer(4.0), SceneTreeTimer.SignalName.Timeout);
+        double wait = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_BOSS_SHEET_WAIT"), out var w) ? w : 2.5;
+        foreach (var game in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
+            foreach (var boss in BossList.For(game))
+            {
+                Show(game);
+                OpenDetail(boss);
+                await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+                var image = GetViewport().GetTexture().GetImage();
+                image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Bilinear);
+                string name = $"{game.ToString().ToLowerInvariant()}-{boss.Id}.png";
+                image.SavePng(Path.Combine(dir, name));
+                GD.Print($"boss sheet: {name}");
+            }
+        GetTree().Quit();
     }
 
     public override void _ExitTree() => _roster.Changed -= Rebuild;
@@ -173,10 +205,12 @@ public partial class BossesPage : Control
     /// <summary>Follows the world chosen on Home.</summary>
     public void Show(Game game)
     {
+        if (_startBoss is { } start) game = start.Game;
         if (_game != game) CloseDetail();
         _game = game;
         if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
         Rebuild();
+        if (_startBoss is { } again && !_detail.Visible) Callable.From(() => OpenDetail(again.Boss)).CallDeferred();
     }
 
     IReadOnlyList<BossEntry> Bosses => BossList.For(_game);
