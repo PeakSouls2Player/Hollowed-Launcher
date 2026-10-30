@@ -68,13 +68,20 @@ public sealed class PartMeshes
         bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
-        var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
+        // Veils (the Dancer's, c5270[Veil]) are sheer cloth: the albedo's alpha is their opacity.
+        bool veil = mtd.Contains("[Veil]", StringComparison.OrdinalIgnoreCase);
+        var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false, keepAlpha: cutout || veil) : null;
         if (albedo != null)
         {
             mat.AlbedoTexture = albedo;
             // Eyes keep their whites: only the iris takes the colour, so tint them halfway.
             mat.AlbedoColor = eye ? Colors.White.Lerp(tint, 0.5f) : tint;
-            if (cutout)
+            if (veil)
+            {
+                mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+                mat.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
+            }
+            else if (cutout)
             {
                 mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
                 // Hair cards fade out at the tips; a lower cut keeps them full.
@@ -136,9 +143,9 @@ public sealed class PartMeshes
         return mat;
     }
 
-    Texture2D? Texture(PartModel model, string name, bool normalMap)
+    Texture2D? Texture(PartModel model, string name, bool normalMap, bool keepAlpha = false)
     {
-        string key = model.Name + "/" + name + (normalMap ? "#n" : "");
+        string key = model.Name + "/" + name + (normalMap ? "#n" : "") + (keepAlpha ? "#c" : "");
         if (_textures.TryGetValue(key, out var cached)) return cached;
         // Browsing many armor sets would keep every texture on the GPU; start over past a few hundred.
         if (_textures.Count > 500) _textures.Clear();
@@ -148,6 +155,8 @@ public sealed class PartMeshes
             var image = new Image();
             var fitted = FitMips(dds);
             var loaded = image.LoadDdsFromBuffer(fitted);
+            // Godot can answer Ok with an empty image (a mip chain it does not accept); that is a failure too.
+            if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
             if (loaded != Error.Ok)
             {
                 // Some DDS files end a few bytes short of the size Godot computes for their mip chain; pad and retry.
@@ -155,11 +164,20 @@ public sealed class PartMeshes
                 fitted.CopyTo(padded, 0);
                 image = new Image();
                 loaded = image.LoadDdsFromBuffer(padded);
+                if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
             }
             // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...): decoded here.
             if (loaded != Error.Ok && DdsFallback.Decode(dds) is { } decoded) { image = decoded; loaded = Error.Ok; }
             if (loaded == Error.Ok)
             {
+                // Godot uploads DXT1 as BC1 RGB, dropping its 1-bit alpha on the GPU; cut-outs (Aldia's root cards,
+                // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives.
+                if (keepAlpha && image.GetFormat() == Image.Format.Dxt1)
+                {
+                    image.Decompress();
+                    image.Convert(Image.Format.Rgba8);
+                    if (!image.HasMipmaps()) image.GenerateMipmaps();
+                }
                 if (normalMap) image = ToGodotNormal(image);
                 else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
                 tex = ImageTexture.CreateFromImage(image);
@@ -218,13 +236,14 @@ public sealed class PartMeshes
     /// <summary>
     /// DSR's (and some DS3) block-compressed textures that are not square stop their mip chain once the short side
     /// reaches 1 pixel; Godot wants it down to 1x1 and rejects the file ("Expected Image data size ... got ... bytes"),
-    /// which left those bosses grey. The missing tiny levels are filled with the last level's final block.
+    /// which left those bosses grey. DS2 ships square ones with only 3 levels, which Godot loads as an empty image
+    /// (the Giant Lord's head and cloth). The missing tiny levels are filled with the last level's final block.
     /// </summary>
     internal static byte[] FitMips(byte[] dds)
     {
         if (dds.Length < 128 || BitConverter.ToUInt32(dds, 0) != 0x20534444) return dds;
         int height = BitConverter.ToInt32(dds, 12), width = BitConverter.ToInt32(dds, 16), mips = BitConverter.ToInt32(dds, 28);
-        if (width == height || width <= 0 || height <= 0 || mips <= 1 || (BitConverter.ToUInt32(dds, 80) & 4) == 0) return dds;
+        if (width <= 0 || height <= 0 || mips <= 1 || (BitConverter.ToUInt32(dds, 80) & 4) == 0) return dds;
         string fourCc = System.Text.Encoding.ASCII.GetString(dds, 84, 4);
         int offset = 128, block;
         if (fourCc == "DX10")
