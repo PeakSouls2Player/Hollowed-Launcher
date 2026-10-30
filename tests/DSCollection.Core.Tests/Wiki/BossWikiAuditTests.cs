@@ -86,8 +86,12 @@ public sealed class BossWikiAuditTests
                 if (Regex.Match(bb, @"\[url=[^\]]*['""]") is { Success: true } q) issues.Add($"quote in a link: \"{Snip(bb, q.Index)}\"");
             if (doc.Summary.Length == 0) issues.Add("summary empty");
             else if (!char.IsUpper(doc.Summary[0]) && !char.IsDigit(doc.Summary[0])) issues.Add($"summary starts mid-sentence: \"{Snip(doc.Summary, 0)}\"");
+            // The Bosses page's stats come from the infobox; none means an empty panel.
+            if (doc.Infobox.Count == 0) issues.Add("stats empty");
             foreach (var (label, value) in doc.Infobox)
             {
+                // Raw NPC Equip parameters ("RH1", "LH2 Img") instead of one Equipment row.
+                if (Regex.IsMatch(label, @"^(RH|LH)\d", RegexOptions.IgnoreCase)) issues.Add($"raw param key {label}");
                 string plain = Wikitext.PlainText(value);
                 report.Append($"   {label} = {plain.Replace("\n", " ⏎ ")}\n");
                 if (plain.Length == 0) issues.Add($"{label} empty");
