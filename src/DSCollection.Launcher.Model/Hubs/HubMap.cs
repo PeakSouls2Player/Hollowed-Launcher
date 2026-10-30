@@ -105,7 +105,7 @@ public static class HubMaps
             if (file == null) continue;
             if (!isObject && !BoundsNear(file, Placement(part), bonfire.Position, spec.Radius)) continue;
             var model = Model(file, () => isObject
-                ? PartModel.ReadPartsbnd(file)
+                ? PartModel.ReadPartsbnd(file, rigidInModelSpace: true)
                 : ReadMapPiece(file, textures));
             if (model == null || model.Meshes.Count == 0) continue;
             var world = Placement(part) * origin;

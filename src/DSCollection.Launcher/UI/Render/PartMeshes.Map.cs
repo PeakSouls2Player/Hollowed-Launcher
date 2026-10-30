@@ -15,32 +15,30 @@ public sealed partial class PartMeshes
 
     static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader, _seaShader;
 
-    // The sea (DS2 Water[DSB][M]): its texture drifting slowly, a calm glossy surface that takes the sun and sky.
+    // The sea (DS2 Water[DSB][M]): unlit like the sky over it (the scene's warm ambient and low sun turned lit water
+    // into a tan sheet). Deep blue-grey broken up by its drifting texture, the sky's pale grey in the ripples that
+    // face away and toward the horizon, and a faint warm glint on them.
     const string SeaShader = """
         shader_type spatial;
-        render_mode cull_disabled, fog_disabled;
+        render_mode unshaded, cull_disabled, fog_disabled;
         uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform bool has_normal = false;
         uniform vec3 deep : source_color = vec3(0.13, 0.17, 0.2);
-        uniform vec3 horizon : source_color = vec3(0.58, 0.58, 0.56);
+        uniform vec3 sky : source_color = vec3(0.6, 0.6, 0.58);
+        uniform vec3 glint : source_color = vec3(1.0, 0.8, 0.55);
         void fragment() {
             vec2 drift = vec2(TIME * 0.004, TIME * 0.0025);
-            vec3 a = texture(albedo_tex, UV + drift).rgb;
-            float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-            // The sea's own colour is deep blue-grey; its texture only breaks it up. Out of the scene's fog (which would
-            // turn kilometres of water into one flat sheet of haze), it pales toward the horizon by itself.
-            float detail = dot(a, vec3(0.3, 0.59, 0.11));
-            float dist = length(VERTEX);
-            ALBEDO = mix(deep * (0.7 + 0.6 * detail), horizon, 1.0 - exp(-dist * 0.0012));
+            float detail = dot(texture(albedo_tex, UV + drift).rgb, vec3(0.3, 0.59, 0.11));
+            vec3 n = NORMAL;
             if (has_normal) {
-                NORMAL_MAP = normalize(texture(normal_tex, UV * 1.7 + drift * 3.0).rgb + texture(normal_tex, UV * 0.6 - drift * 2.0).rgb - 0.5);
-                NORMAL_MAP_DEPTH = 0.6;
+                vec3 t = texture(normal_tex, UV * 1.7 + drift * 3.0).rgb + texture(normal_tex, UV * 0.6 - drift * 2.0).rgb - 1.0;
+                n = normalize(NORMAL + (TANGENT * t.x + BINORMAL * t.y) * 0.35);
             }
-            ROUGHNESS = 0.18;
-            SPECULAR = 0.6;
-            // Brighter toward the horizon, as open water is.
-            ALBEDO = mix(ALBEDO, ALBEDO * 1.4, pow(1.0 - facing, 3.0));
+            float away = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
+            float far = 1.0 - exp(-length(VERTEX) * 0.0012);
+            vec3 col = mix(deep * (0.7 + 0.6 * detail), sky, clamp(pow(away, 4.0) * 0.8 + far, 0.0, 1.0));
+            ALBEDO = col + glint * pow(away, 12.0) * (1.0 - far) * 0.25;
         }
         """;
 
@@ -52,11 +50,14 @@ public sealed partial class PartMeshes
         uniform bool cutout = false;
         uniform sampler2D albedo2_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform bool has_albedo2 = false;
+        uniform bool albedo2_on_uv2 = false;
         uniform bool tint = false;
         void fragment() {
             vec4 a = texture(albedo_tex, UV);
-            // DS2's [M] skies paint between two textures by vertex alpha (the sunset into the cloud layer).
-            if (has_albedo2) a = mix(a, texture(albedo2_tex, UV), COLOR.a);
+            // DS2's [M] skies paint between two textures by vertex alpha (the sky into the distant mountains, the cloud
+            // cap). The second texture is laid out on the mesh's second UV set: on the first, enkei2's mountains were
+            // smeared into flat slabs and wedges across the sky.
+            if (has_albedo2) a = mix(a, texture(albedo2_tex, albedo2_on_uv2 ? UV2 : UV), COLOR.a);
             if (cutout && a.a < 0.5) discard;
             #ifdef BLEND
             ALPHA = a.a;
@@ -190,6 +191,7 @@ public sealed partial class PartMeshes
             {
                 picture.SetShaderParameter("albedo2_tex", pt2);
                 picture.SetShaderParameter("has_albedo2", true);
+                picture.SetShaderParameter("albedo2_on_uv2", m.LightUvs != null);
             }
             // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
             picture.SetShaderParameter("cutout", !soft);

@@ -284,6 +284,8 @@ public partial class BonfireScene : Node3D
     /// </summary>
     public async Task PrepareOtherHubsAsync(Game shown)
     {
+        // Screenshot runs show one world and quit; building the others would only slow them down.
+        if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 }) return;
         foreach (var game in new[] { Game.Ds3, Game.Ds2, Game.Dsr })
         {
             if (game == shown || SpecFor(game) == null) continue;

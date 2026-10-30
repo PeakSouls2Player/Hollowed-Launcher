@@ -169,9 +169,12 @@ public sealed partial class PartMeshes
         Texture2D? tex = null;
         if (model.Textures.TryGetValue(name, out var dds))
         {
-            var image = new Image();
             var fitted = FitMips(dds);
-            var loaded = image.LoadDdsFromBuffer(fitted);
+            // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...) go straight to our decoder: tried by Godot
+            // first, each one logged an "Unrecognized or unsupported color layout" error before the fallback read it.
+            var image = DdsFallback.Decode(dds);
+            var loaded = image != null ? Error.Ok : Error.FileUnrecognized;
+            if (image == null) { image = new Image(); loaded = image.LoadDdsFromBuffer(fitted); }
             // Godot can answer Ok with an empty image (a mip chain it does not accept); that is a failure too.
             if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
             if (loaded != Error.Ok)

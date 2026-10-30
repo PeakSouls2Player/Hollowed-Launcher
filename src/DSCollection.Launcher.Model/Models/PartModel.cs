@@ -49,7 +49,9 @@ public sealed class PartModel
     /// Reads a .partsbnd.dcx. Only the full-detail face set (LOD 0, no motion blur) of each mesh is kept.
     /// A material named "#NN#..." belongs to mask group NN: EquipParamProtector's MaskNN hides it.
     /// </summary>
-    public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null)
+    /// <param name="rigidInModelSpace">Map objects: rigid meshes (no bone weights) store their vertices in their node's
+    /// space; place them by the node's bind transform (DS3's bonfire sword sits on its own node, and drew buried in the ash).</param>
+    public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null, bool rigidInModelSpace = false)
     {
         var bnd = ReadBinder(path);
         var flverFile = FlverOf(bnd) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
@@ -59,7 +61,7 @@ public sealed class PartModel
                 textures.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
         if (extraTextures != null)
             foreach (var (k, v) in extraTextures) textures.TryAdd(k, v);
-        return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures);
+        return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures, rigidInModelSpace);
     }
 
     /// <summary>A binder file: BND3 (DSR) or BND4 (DS2, DS3), compressed or not.</summary>
@@ -69,8 +71,17 @@ public sealed class PartModel
     internal static BinderFile? FlverOf(IBinder bnd) => bnd.Files.FirstOrDefault(f =>
         f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
 
-    public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures)
+    public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures, bool rigidInModelSpace = false)
     {
+        var nodeWorld = new Matrix4x4?[flver.Nodes.Count];
+        Matrix4x4 NodeWorld(int i)
+        {
+            if (nodeWorld[i] is { } known) return known;
+            var m = Matrix4x4.Identity;
+            for (int j = i, d = 0; j >= 0 && j < flver.Nodes.Count && d < 256; j = flver.Nodes[j].ParentIndex, d++)
+                m *= flver.Nodes[j].ComputeLocalTransform();
+            return (nodeWorld[i] = m).Value;
+        }
         var materials = flver.Materials.Select(m => new PartMaterial(
             m.Name,
             Path.GetFileName(m.MTD ?? ""),
@@ -105,8 +116,20 @@ public sealed class PartModel
             for (int i = 0; i < n; i++)
             {
                 var v = mesh.Vertices[i];
-                pos[i * 3] = -v.Position.X; pos[i * 3 + 1] = v.Position.Y; pos[i * 3 + 2] = v.Position.Z;
+                var p = v.Position;
                 var no = v.Normal;
+                if (rigidInModelSpace && !mesh.UseBoneWeights)
+                {
+                    int b = v.BoneIndices[0];
+                    int node = mesh.BoneIndices.Count > 0 && b >= 0 && b < mesh.BoneIndices.Count ? mesh.BoneIndices[b] : mesh.NodeIndex;
+                    if (node >= 0 && node < flver.Nodes.Count)
+                    {
+                        var m = NodeWorld(node);
+                        p = Vector3.Transform(p, m);
+                        no = Vector3.Normalize(Vector3.TransformNormal(no, m));
+                    }
+                }
+                pos[i * 3] = -p.X; pos[i * 3 + 1] = p.Y; pos[i * 3 + 2] = p.Z;
                 nrm[i * 3] = -no.X; nrm[i * 3 + 1] = no.Y; nrm[i * 3 + 2] = no.Z;
                 if (v.UVs.Count > 0) { uv[i * 2] = v.UVs[0].X; uv[i * 2 + 1] = v.UVs[0].Y; }
                 if (lightUv != null && v.UVs.Count == uvSets) { lightUv[i * 2] = v.UVs[^1].X; lightUv[i * 2 + 1] = v.UVs[^1].Y; }
