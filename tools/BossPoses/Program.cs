@@ -234,7 +234,15 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     var nsas = ani.Files.Where(f => f.Name.EndsWith(".nsa", StringComparison.OrdinalIgnoreCase) && f.Bytes.Length > 0).ToList();
     if (Environment.GetEnvironmentVariable("BOSSPOSE_LIST") == "1")
         foreach (var f in nsas) Console.WriteLine($"  {f.ID}\t{f.Name}\t{(f.ID >= 0 && f.ID < sourceNames.Count ? sourceNames[f.ID] : "")}\t{IdOf(f)}");
-    var pick = nsas.Where(f => IdOf(f) is >= 3000 and < 4000).OrderBy(IdOf).FirstOrDefault()
+    // An attack: id 3000-3999, else a clip named as one; never a death, damage or idle clip (a00_17_0010 DieNormalSlash
+    // has the lowest id on many bosses and laid them out flat).
+    string NameOf(BinderFile f) => f.ID >= 0 && f.ID < sourceNames.Count ? sourceNames[f.ID] : f.Name;
+    bool Unwanted(BinderFile f) => new[] { "die", "dead", "death", "dmg", "damage", "idle", "wait", "guard", "parry", "down", "fall" }
+        .Any(w => NameOf(f).Contains(w, StringComparison.OrdinalIgnoreCase));
+    bool Attack(BinderFile f) => new[] { "attack", "atk" }.Any(w => NameOf(f).Contains(w, StringComparison.OrdinalIgnoreCase));
+    var pick = nsas.Where(f => IdOf(f) is >= 3000 and < 4000 && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
+               ?? nsas.Where(f => Attack(f) && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
+               ?? nsas.Where(f => IdOf(f) > 0 && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
                ?? nsas.Where(f => IdOf(f) > 0).OrderBy(IdOf).FirstOrDefault() ?? throw new InvalidDataException("no clip");
     var anim = NsaCodec.Decode(NsaFile.Parse(pick.Bytes));
     var map = maps.FirstOrDefault(m => m.AnimToRig.Count == anim.ChannelCount) ?? maps.First();

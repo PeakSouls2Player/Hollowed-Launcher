@@ -139,7 +139,11 @@ public sealed class PartModel
 
     static string? FindTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, string paramA, string paramB, string suffix)
     {
-        foreach (var t in m.Textures)
+        // Blend materials (DS3 *_m.mtd) lay a detail layer (g_DiffuseTexture: Pontiff's corrosion) over the part's own
+        // texture in g_DiffuseTexture2; without the blend mask, the second layer is the one that looks right.
+        bool blend = Path.GetFileNameWithoutExtension(m.MTD ?? "").EndsWith("_m", StringComparison.OrdinalIgnoreCase);
+        var ordered = blend ? m.Textures.OrderBy(t => t.ParamName.EndsWith('2') ? 0 : 1).ToList() : m.Textures;
+        foreach (var t in ordered)
         {
             if (string.IsNullOrEmpty(t.Path)) continue;
             bool wanted = t.ParamName.Contains(paramA, StringComparison.OrdinalIgnoreCase) || t.ParamName.Contains(paramB, StringComparison.OrdinalIgnoreCase);
