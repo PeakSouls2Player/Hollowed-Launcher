@@ -37,7 +37,7 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
         _chips.CustomMinimumSize = new Vector2(460, 0);
         AddChild(_chips);
 
-        _rename = new LineEdit { Visible = false, MaxLength = SavedLoadouts.MaxNameLength, PlaceholderText = "Loadout name", CustomMinimumSize = new Vector2(300, 0), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _rename = new LineEdit { Visible = false, MaxLength = SavedLoadouts.MaxNameLength, PlaceholderText = "Loadout name", CustomMinimumSize = new Vector2(300, 40), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         _rename.TextSubmitted += _ => FinishRename(commit: true);
         _rename.FocusExited += () => FinishRename(commit: true);
         _rename.GuiInput += e =>
@@ -47,7 +47,10 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
         AddChild(_rename);
 
         _line = Ui.Label("", "Caption");
-        _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        // One line, so the column never grows past the page (the full text is the tooltip).
+        _line.ClipText = true;
+        _line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _line.MouseFilter = MouseFilterEnum.Pass;
         _line.CustomMinimumSize = new Vector2(460, 0);
         AddChild(_line);
 
@@ -67,7 +70,7 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
 
         _store.Changed += Rebuild;
         Rebuild();
-        if (_store.Problem is { } p) _line.Text = p;
+        if (_store.Problem is { } p) Say(p);
     }
 
     /// <summary>The page's draft (a new one each time a character is read). Null: nothing to save or equip.</summary>
@@ -76,6 +79,26 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
         _draft = draft;
         _current = null;
         Rebuild();
+        // DSC_LOADOUTS_SHOT=save|row|menu|rename|equip:<name> (for screenshots): one action once a character is read.
+        if (draft != null && System.Environment.GetEnvironmentVariable("DSC_LOADOUTS_SHOT") is { Length: > 0 } shot)
+            GetTree().CreateTimer(1.5).Timeout += () => ScreenshotAction(shot);
+    }
+
+    void ScreenshotAction(string shot)
+    {
+        var first = _store.For(_draft?.Game ?? DSCollection.Core.Model.Game.Ds3).FirstOrDefault();
+        switch (shot)
+        {
+            case "save": SaveNew(); break;
+            case "row": FocusChip(first); break;
+            case "menu" when first != null:
+                var chip = _byChip.First(kv => ReferenceEquals(kv.Value, first)).Key;
+                chip.GrabFocus();
+                PadAction(PadButton.Y);
+                break;
+            case "rename" when first != null: StartRename(first); break;
+            case var e when e.StartsWith("equip:") && _store.Find(e[6..]) is { } lo: Equip(lo); FocusChip(lo); break;
+        }
     }
 
     // ================================================================ chips
@@ -136,12 +159,18 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
 
     // ================================================================ actions
 
+    void Say(string text)
+    {
+        _line.Text = text;
+        _line.TooltipText = text;
+    }
+
     void Equip(SavedLoadout lo)
     {
         if (_draft == null) return;
         var result = SavedLoadouts.Apply(lo, _draft, _rules);
         _current = lo;
-        _line.Text = result.Summary(lo.Name) + (result.Missing.Count > 0 ? "" : "  ·  Travel takes it along");
+        Say(result.Summary(lo.Name) + (result.Missing.Count > 0 ? "" : "  ·  Travel takes it along"));
         foreach (var (chip, l) in _byChip) chip.SetPressedNoSignal(ReferenceEquals(l, lo));
     }
 
@@ -150,7 +179,7 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
         if (_draft == null) return;
         var lo = _store.Save(_store.NextName(), _draft);
         _current = lo;
-        _line.Text = _store.Problem ?? $"Saved “{lo.Name}”  ·  X renames it";
+        Say(_store.Problem ?? $"Saved “{lo.Name}”  ·  X renames it");
         FocusChip(lo);
     }
 
@@ -159,7 +188,7 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
         if (_draft == null) return;
         var saved = _store.Save(lo.Name, _draft);
         _current = saved;
-        _line.Text = _store.Problem ?? $"“{saved.Name}” now holds what is equipped";
+        Say(_store.Problem ?? $"“{saved.Name}” now holds what is equipped");
         FocusChip(saved);
     }
 
@@ -167,16 +196,18 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
     {
         _target = lo;
         _rename.Text = lo.Name;
+        _chips.Visible = false;   // the box takes the chips' place, so the column keeps its height
         _rename.Visible = true;
         _rename.GrabFocus();
         _rename.SelectAll();
-        _line.Text = "Type a name  ·  Enter keeps it, Esc cancels";
+        Say("Type a name  ·  Enter keeps it, Esc cancels");
     }
 
     void FinishRename(bool commit)
     {
         if (!_rename.Visible) return;
         _rename.Visible = false;
+        _chips.Visible = true;
         var lo = _target;
         if (commit && lo != null && _rename.Text.Trim() != lo.Name)
         {
@@ -186,9 +217,9 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
                 if (ReferenceEquals(_current, lo)) _current = renamed;
                 lo = renamed;
             }
-            else _line.Text = _rename.Text.Trim().Length == 0 ? "A loadout needs a name." : $"There is already a loadout called “{_rename.Text.Trim()}”.";
+            else Say(_rename.Text.Trim().Length == 0 ? "A loadout needs a name." : $"There is already a loadout called “{_rename.Text.Trim()}”.");
         }
-        if (_line.Text.StartsWith("Type a name")) _line.Text = _store.Problem ?? "";
+        if (_line.Text.StartsWith("Type a name")) Say(_store.Problem ?? "");
         FocusChip(lo);
     }
 
@@ -204,7 +235,7 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
     {
         if (!_store.Delete(lo)) return;
         if (ReferenceEquals(_current, lo)) _current = null;
-        _line.Text = _store.Problem ?? $"Deleted “{lo.Name}”";
+        Say(_store.Problem ?? $"Deleted “{lo.Name}”");
         FocusChip(null);
     }
 
@@ -239,7 +270,9 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
 
     public bool PadAction(PadButton button)
     {
-        if (ChipLoadout(GetViewport().GuiGetFocusOwner()) is not { } lo) return false;
+        var focus = GetViewport().GuiGetFocusOwner();
+        if (focus == _rename) return true;   // typing: X and Y do nothing else (no body change behind the box)
+        if (ChipLoadout(focus) is not { } lo) return false;
         if (button == PadButton.X) { StartRename(lo); return true; }
         if (button == PadButton.Y)
         {

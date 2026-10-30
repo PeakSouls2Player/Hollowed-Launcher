@@ -21,8 +21,9 @@ public sealed record LoadoutApplyResult(int Equipped, IReadOnlyList<SavedSlot> M
     public string Summary(string name) => Missing.Count switch
     {
         0 => $"“{name}” equipped",
-        1 => $"“{name}” equipped  ·  1 item missing: {Missing[0].Text}",
-        int n => $"“{name}” equipped  ·  {n} items missing: {string.Join(", ", Missing.Take(3).Select(m => m.Text))}{(n > 3 ? "…" : "")}",
+        // The highlighted chip already names the loadout: the one line under it is for what is missing.
+        1 => $"1 item missing: {Missing[0].Text}",
+        int n => $"{n} items missing: {string.Join(", ", Missing.Take(3).Select(m => m.Text))}{(n > 3 ? "…" : "")}",
     };
 }
 
