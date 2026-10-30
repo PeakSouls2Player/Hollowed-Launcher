@@ -548,12 +548,16 @@ public partial class BossesPage : Control
         _detailStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
         _detailText.QueueFreeChildren();
         _detailText.AddChild(Ui.Label("Reading…", "DimLabel"));
-        if (!_detail.Visible)
+        // Reopening while the page is still fading out (switching worlds) cancels the fade, which would hide it.
+        bool closing = _detailFade is { } running && running.IsRunning() && _closing;
+        if (closing) _detailFade!.Kill();
+        if (!_detail.Visible || closing)
         {
             _detail.Visible = true;
-            _detail.Modulate = new Color(1, 1, 1, 0);
+            if (!closing) _detail.Modulate = new Color(1, 1, 1, 0);
+            _closing = false;
             // Once faded in, the list is hidden: nothing of it shows through, and its stage stops drawing.
-            var t = CreateTween();
+            var t = _detailFade = CreateTween();
             t.TweenProperty(_detail, "modulate:a", 1f, 0.25f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             t.TweenCallback(Callable.From(() => { if (_detail.Visible) _main.Visible = false; }));
         }
@@ -562,14 +566,19 @@ public partial class BossesPage : Control
         _ = ShowModel(_detailStage, game, boss, () => generation == _detailGeneration);
     }
 
+    Tween? _detailFade;
+    bool _closing;
+
     void CloseDetail()
     {
         if (_detail == null || !_detail.Visible) return;
         _detailGeneration++;
         _main.Visible = true;
-        var t = CreateTween();
+        _detailFade?.Kill();
+        _closing = true;
+        var t = _detailFade = CreateTween();
         t.TweenProperty(_detail, "modulate:a", 0f, 0.18f);
-        t.TweenCallback(Callable.From(() => _detail.Visible = false));
+        t.TweenCallback(Callable.From(() => { _detail.Visible = false; _closing = false; }));
         if (_detailBoss != null && _rows.TryGetValue(_detailBoss.Id, out var row)) row.GrabFocus();
     }
 

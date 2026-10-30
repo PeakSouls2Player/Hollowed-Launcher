@@ -240,11 +240,21 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     var map = maps.FirstOrDefault(m => m.AnimToRig.Count == anim.ChannelCount) ?? maps.First();
     var mp = MorphemePose.From(rig, map);
 
-    // Most changed middle frame, as for the Havok games.
+    // Most changed middle frame among the upright ones, as for the Havok games (Morpheme space is Z up).
     int n = anim.Frames;
     int best = n / 2; double bestScore = -1;
+    int hipsRig = HipsOf(flver) is int hn and >= 0 ? mp.Index(flver.Nodes[hn].Name.Trim()) : -1;
+    var (_, bindRot) = Fk(mp, null, 0);
+    float leastTilt = float.MaxValue; int leastTilted = best;
     for (int f = (int)(n * 0.2f); f <= (int)(n * 0.75f); f++)
     {
+        if (hipsRig >= 0)
+        {
+            var (_, fr) = Fk(mp, anim, f);
+            float tilt = Tilt(Rt(new V3(0, 0, 0), bindRot[hipsRig]), Rt(new V3(0, 0, 0), fr[hipsRig]), vertical: 2);
+            if (tilt < leastTilt) { leastTilt = tilt; leastTilted = f; }
+            if (tilt > 35) continue;
+        }
         double score = 0;
         for (int c = 0; c < anim.ChannelCount; c++)
         {
@@ -253,6 +263,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
         }
         if (score > bestScore) { bestScore = score; best = f; }
     }
+    if (bestScore < 0) best = leastTilted;
     var (bp, bq) = Fk(mp, null, 0);
     var (pp, pq) = Fk(mp, anim, best);
 
@@ -357,11 +368,12 @@ static int HipsOf(FLVER2 flver)
 }
 
 /// <summary>Degrees the bone's most vertical axis (at bind) leans away from where it points at bind.</summary>
-static float Tilt(Matrix4x4 bind, Matrix4x4 posed)
+static float Tilt(Matrix4x4 bind, Matrix4x4 posed, int vertical = 1)
 {
     Vector3 Row(Matrix4x4 m, int a) => a == 0 ? new(m.M11, m.M12, m.M13) : a == 1 ? new(m.M21, m.M22, m.M23) : new(m.M31, m.M32, m.M33);
-    int up = Enumerable.Range(0, 3).OrderByDescending(a => MathF.Abs(Vector3.Normalize(Row(bind, a)).Y)).First();
+    float V(Vector3 v) => vertical == 1 ? v.Y : v.Z;
+    int up = Enumerable.Range(0, 3).OrderByDescending(a => MathF.Abs(V(Vector3.Normalize(Row(bind, a))))).First();
     var b = Vector3.Normalize(Row(bind, up)); var p = Vector3.Normalize(Row(posed, up));
     // Compare only how far each leans from the vertical, so a turn about the vertical is not counted.
-    return MathF.Abs(MathF.Acos(Math.Clamp(MathF.Abs(b.Y), 0, 1)) - MathF.Acos(Math.Clamp(MathF.Abs(p.Y), 0, 1))) * 180 / MathF.PI;
+    return MathF.Abs(MathF.Acos(Math.Clamp(MathF.Abs(V(b)), 0, 1)) - MathF.Acos(Math.Clamp(MathF.Abs(V(p)), 0, 1))) * 180 / MathF.PI;
 }
