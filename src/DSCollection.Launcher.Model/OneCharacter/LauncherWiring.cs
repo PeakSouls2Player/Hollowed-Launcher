@@ -10,6 +10,7 @@ namespace DSCollection.Launcher.Model.OneCharacter;
 /// The launch wiring of the one-character flow in one place, UI-free, so the Godot launcher's call site is a few lines
 /// (round 4; docs/round4-results.md, "Call site"). It registers, in this order, after whatever the launcher already has
 /// (<see cref="PendingLoadoutStep"/>):
+///  0. with mods, <see cref="ModMountWiring.Step"/> (mount for the session; start-up recovery runs in <see cref="Install"/>);
 ///  1. <see cref="OfflineGuardStep"/> (offline-guard.md): judges the starter that will really run and Steam's real state;
 ///  2. <see cref="OnlineGuardStep"/>, fed from the guard's decision (offline-guard.md 5c; one-character.md section 9);
 ///  3. <see cref="SaveWriteStep"/> in the one-character mode, with Core's slot provisioners (<see cref="CoreSlotProvisioner"/>);
@@ -20,12 +21,40 @@ namespace DSCollection.Launcher.Model.OneCharacter;
 /// </summary>
 public sealed class LauncherWiring
 {
-    LauncherWiring(OfflineGuardStep guard, OneCharacterService oneCharacter, SaveWriteStep saveWrite, ReadBackStep readBack)
+    LauncherWiring(OfflineGuardStep guard, OneCharacterService oneCharacter, SaveWriteStep saveWrite, ReadBackStep readBack, ModMountWiring? mods,
+        IReadOnlyList<string> recovered)
     {
         Guard = guard;
         OneCharacter = oneCharacter;
         SaveWrite = saveWrite;
         ReadBack = readBack;
+        Mods = mods;
+        Recovered = recovered;
+    }
+
+    /// <summary>The mod mount (null when <see cref="Install"/> got none): its <see cref="ModMountWiring.Step"/> is registered
+    /// before the guard and the save write; pass <see cref="PostExitSteps"/> and use <see cref="RunAfterExitAsync"/> after a launch.</summary>
+    public ModMountWiring? Mods { get; }
+
+    /// <summary>What the start-up recovery of leftover mounts did (one line per game that had something to undo).</summary>
+    public IReadOnlyList<string> Recovered { get; }
+
+    /// <summary>The post-exit steps of a launch: Collection = the unmount (when mods are wired), then the read-back.</summary>
+    public IReadOnlyList<IPostExitStep> PostExitSteps(LaunchRequest request) =>
+        request.Mode == Launch.Classic.PlayMode.Classic ? [] : Mods is { } m ? [m.UnmountStep, ReadBack] : [ReadBack];
+
+    /// <summary>
+    /// After <see cref="GameLauncher.LaunchAsync"/>: waits for the game to exit and runs <see cref="PostExitSteps"/> plus
+    /// <paramref name="extra"/> (e.g. the Classic switch back); with mods wired, the game is recovered afterwards in every
+    /// case (a game never seen, a launch that did not start).
+    /// </summary>
+    public Task<IReadOnlyList<string>> RunAfterExitAsync(LaunchRequest request, LaunchOutcome outcome, DateTime launchedUtc,
+        IEnumerable<IPostExitStep>? extra = null, CancellationToken cancel = default)
+    {
+        var steps = PostExitSteps(request).Concat(extra ?? []).ToList();
+        return Mods is { } m
+            ? m.RunAfterExitAsync(request, outcome, steps, launchedUtc, cancel)
+            : PostExit.RunAfterExitAsync(request, outcome, steps, launchedUtc, cancel);
     }
 
     public OfflineGuardStep Guard { get; }
@@ -41,15 +70,36 @@ public sealed class LauncherWiring
     /// <param name="steam">The Steam probe, e.g. <c>() =&gt; SteamOnlineState.Probe(settings.SteamRoot)</c>.</param>
     /// <param name="offServer">The co-op / private-server start (null: retail only). <see cref="OffServerStarterFrom"/> builds it
     /// from the Multiplayer hub; any off-server start must come back as <see cref="IOffServerStarter"/>.</param>
+    /// <param name="mods">The mod mount ("mount for the session", docs/research/mod-mount.md). When given, leftover mounts of
+    /// a crash are recovered now (start-up), and its <see cref="ModMountWiring.Step"/> is registered first, before the guard
+    /// and the save write, so a refused mount writes nothing; it checks the mount again right before the start, so a step
+    /// registered after it (the difficulty writer) may still edit the sources. The <see cref="Launch.Classic.PlayModeStep"/>
+    /// (registered before this) must get the same <paramref name="mods"/>, so a Classic launch recovers first.</param>
     public static LauncherWiring Install(GameLauncher launcher, OneCharacterService oneCharacter, Func<SteamOnlineState> steam,
-        Func<Game, CancellationToken, Task<IGameStarter?>>? offServer = null)
+        Func<Game, CancellationToken, Task<IGameStarter?>>? offServer = null, ModMountWiring? mods = null)
     {
-        var guard = new OfflineGuardStep(steam, OfflineGuardStep.LauncherWrittenFrom(oneCharacter.Store), offServer);
+        IReadOnlyList<string> recovered = mods?.RecoverAll() ?? [];
+        if (mods != null) launcher.AddStep(mods.Step);
+        var guard = new OfflineGuardStep(steam, WrittenOrModded(OfflineGuardStep.LauncherWrittenFrom(oneCharacter.Store), mods), offServer);
         launcher.AddStep(guard);
         var write = oneCharacter.AddLaunchSteps(launcher, route: g => RouteOf(guard.LastResult(g)), offlineConfirmed: guard.OfflineConfirmedFor);
         launcher.StarterOverride = guard.StarterOverride;
-        return new LauncherWiring(guard, oneCharacter, write, oneCharacter.ReadStep());
+        return new LauncherWiring(guard, oneCharacter, write, oneCharacter.ReadStep(), mods, recovered);
     }
+
+    /// <summary>
+    /// The guard's "launcher-written" question, widened for the session mount (round 5): with mods wired, every Collection
+    /// launch counts, because the mod is mounted for it (DSR: GearPort's params, DS2: Echoes' loader, DS3: me3's packages).
+    /// So a Collection launch never starts on FromSoftware's servers even without a character, a loadout or a sync record.
+    /// Classic launches keep the plain rule (their folder is checked clean before the start).
+    /// </summary>
+    public static Func<LaunchRequest, string?> WrittenOrModded(Func<LaunchRequest, string?> written, ModMountWiring? mods) =>
+        mods == null ? written : request =>
+        {
+            if (request.Mode == Launch.Classic.PlayMode.Collection)
+                return written(request) is { } why ? why : $"the Collection's mod for {GameInfo.Of(request.Game).Short} is mounted for this launch";
+            return written(request);
+        };
 
     /// <summary>The one-character steps' route from the guard's decision: only a start the guard saw as off-server counts as one.</summary>
     public static LaunchRoute RouteOf(OfflineGuardResult? r) => r?.Basis switch

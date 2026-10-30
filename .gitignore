@@ -10,3 +10,4 @@ scratch/
 deploy/.env
 deploy/keys/
 native/AutoBoot/build/
+out/

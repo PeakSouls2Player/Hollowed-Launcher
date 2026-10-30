@@ -25,6 +25,8 @@ public static class Program
 
         {DifficultyCommand.Usage}
 
+        {ModsCommand.Usage}
+
         dsc show (read-only):
 
           --slot N        only the character in slot N (the slot number dsc prints; DS3 slots are 0-9, DSR/DS2 1-10)
@@ -61,6 +63,8 @@ public static class Program
         }
         if (args[0] == "lore") return WikiCommands.RunLore(args, Console.Out);
         if (args[0] == "map") return MapCommand.Run(args);
+        if (args[0] == "mods")
+            return ModsCommand.Run(args, Console.Out, Console.Error);
         if (args[0] == "difficulty")
             return DifficultyCommand.Run(args, Console.Out, Console.Error);
         if (args[0] is "import" or "write" or "migrate")

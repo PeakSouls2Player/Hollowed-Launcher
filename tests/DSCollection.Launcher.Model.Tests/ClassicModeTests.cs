@@ -168,13 +168,13 @@ public sealed class ClassicModeTests : IDisposable
     {
         var settings = new LauncherSettings { SteamRoot = Path.Combine(_dir, "steam") };
         var ds3 = ClassicFiles.For(Game.Ds3, settings, Save);
-        Assert.Contains(ds3, e => e.Id == "game/dinput8.dll" && e.LivePath == Path.Combine(settings.ExeDirOf(Game.Ds3), "dinput8.dll") && e.Seed == ClassicSeed.Absent);
+        // Mod files are no longer switched: the mod mount keeps the folder vanilla at rest (ModMountWiring).
+        Assert.DoesNotContain(ds3, e => e.Id is "game/dinput8.dll" or "game/modengine.ini");
         Assert.Contains(ds3, e => e.Id == "save/DS30000.sl2" && e.Seed == ClassicSeed.CopyOfLive);
         // The Collection on Bonfire Collection's own save: DS30000.sl2 is already Classic's alone.
         Assert.DoesNotContain(ClassicFiles.For(Game.Ds3, settings, Path.Combine(_saves, "BonfireCollection.sl2")), e => e.Id.StartsWith("save/"));
-        var dsr = ClassicFiles.For(Game.Dsr, settings, null);
-        Assert.Contains(dsr, e => e.Id == "game/param/GameParam/GameParam.parambnd.dcx" && e.Seed == ClassicSeed.FromFile);
-        Assert.Contains(dsr, e => e.Id == "game/msg/ENGLISH/item.msgbnd.dcx");
+        Assert.Empty(ClassicFiles.For(Game.Dsr, settings, null));
+        Assert.Empty(ClassicFiles.For(Game.Ds2, settings, null));
         settings.For(Game.Ds2).ClassicExtraFiles = [@"Game\lordran.dll"];
         Assert.Contains(ClassicFiles.For(Game.Ds2, settings, null), e => e.Id == "game/Game/lordran.dll");
     }

@@ -6,8 +6,11 @@ namespace DSCollection.Launcher.Model.Launch.Classic;
 /// First step of every launch, in both modes: puts the side the launch is for in place. Collection: the Collection's
 /// files back if a Classic session left them out (before the save sync reads anything). Classic: the Classic files in
 /// (<see cref="ClassicFiles"/>). A refusal aborts the launch.
+/// With <paramref name="mods"/> (the mod mount), a leftover mount of the game is undone first, in both modes, and a Classic
+/// launch also needs the game folder at rest (DSR brought to stock, nothing of a mod in it) before
+/// <see cref="ProfileSwitch.ToClassic"/> runs (docs/research/mod-mount.md, section 9).
 /// </summary>
-public sealed class PlayModeStep(ProfileSwitch profiles, Func<Game, IReadOnlyList<ClassicEntry>> classicEntries) : IPreLaunchStep
+public sealed class PlayModeStep(ProfileSwitch profiles, Func<Game, IReadOnlyList<ClassicEntry>> classicEntries, ModMountWiring? mods = null) : IPreLaunchStep
 {
     public string Name => "Play mode";
 
@@ -16,10 +19,17 @@ public sealed class PlayModeStep(ProfileSwitch profiles, Func<Game, IReadOnlyLis
     public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel) =>
         Task.Run(() =>
         {
+            string mounts = "";
+            if (mods != null)
+            {
+                var m = mods.BeforePlayMode(request.Game, request.Mode);
+                if (!m.Ok) return StepResult.Abort($"{request.Mode}: {m.Message}");
+                mounts = $" [mods: {m.Message}]";
+            }
             var r = request.Mode == PlayMode.Classic
                 ? profiles.ToClassic(request.Game, classicEntries(request.Game))
                 : profiles.ToCollection(request.Game);
-            string detail = r.Log.Count > 0 ? $" [{string.Join("; ", r.Log)}]" : "";
+            string detail = (r.Log.Count > 0 ? $" [{string.Join("; ", r.Log)}]" : "") + mounts;
             return r.Ok ? StepResult.Done($"{request.Mode}: {r.Message}{detail}") : StepResult.Abort($"{request.Mode}: {r.Message}{detail}");
         }, cancel);
 }

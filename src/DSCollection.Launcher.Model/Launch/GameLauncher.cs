@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Launch.Classic;
 
@@ -28,6 +29,24 @@ public interface IPreLaunchStep
 
     /// <summary>Whether the step runs for a launch in <paramref name="mode"/>. Default: Collection launches only.</summary>
     bool RunsIn(PlayMode mode) => mode == PlayMode.Collection;
+}
+
+/// <summary>
+/// A pre-launch step that has something to do right before the start, after every step ran (the mod mount checks that
+/// its mount still matches the sources a later step may have rewritten, e.g. the difficulty writer). A refusal aborts.
+/// </summary>
+public interface IBeforeStartStep
+{
+    Task<StepResult> BeforeStartAsync(LaunchRequest request, CancellationToken cancel);
+}
+
+/// <summary>
+/// A pre-launch step that must be undone when the launch does not start after it ran: a later step refused, the starter
+/// was refused, or the start threw (the mod mount unmounts). Called in reverse order; exceptions are logged, not thrown.
+/// </summary>
+public interface ILaunchAbortStep
+{
+    Task<string?> OnLaunchAbortedAsync(LaunchRequest request, CancellationToken cancel);
 }
 
 /// <summary>Starts the game itself. The default starts it through Steam; a multiplayer launch or mod launcher can replace it.</summary>
@@ -69,7 +88,20 @@ public sealed class GameLauncher
     public Func<Game, Func<Process?>, CancellationToken, Task<string>>? Booter { get; set; }
 
     public async Task<IGameStarter> StarterForAsync(Game game, CancellationToken cancel = default) =>
-        (StarterOverride == null ? null : await StarterOverride(game, cancel).ConfigureAwait(false)) ?? new SettingsStarter(_settings);
+        (StarterOverride == null ? null : await StarterOverride(game, cancel).ConfigureAwait(false)) ?? DefaultStarter(game);
+
+    /// <summary>
+    /// The Collection start when no override applies: DS3 through me3 (<see cref="Me3Starter"/>, Bonfire Collection and
+    /// GearPort served from their own folders) unless a launch program is configured for DS3; otherwise
+    /// <see cref="SettingsStarter"/> (the configured program, or Steam).
+    /// </summary>
+    public IGameStarter DefaultStarter(Game game) =>
+        game == Game.Ds3 && string.IsNullOrWhiteSpace(_settings.For(game).LaunchProgram)
+            ? new Me3Starter(_settings, Me3DataDirectory)
+            : new SettingsStarter(_settings);
+
+    /// <summary>Where the me3 profile and log go (null: the launcher data folder).</summary>
+    public string? Me3DataDirectory { get; set; }
 
     /// <summary>Each launch log line as it happens (steps, starting, boot), for the loading screen. Raised off the main thread.</summary>
     public event Action<string>? Progress;
@@ -84,17 +116,55 @@ public sealed class GameLauncher
             Note("Classic: the game is played normally with its own characters (no save sync, no mods, nothing injected).");
         else if (steps.Count == 0)
             Note("No save sync is installed yet: the game starts with the character its own save already has.");
-        foreach (var step in steps)
+        var ran = new List<IPreLaunchStep>();
+        async Task<LaunchOutcome> Aborted()
         {
-            StepResult r;
-            try { r = await step.RunAsync(request, cancel).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { r = StepResult.Abort(ex.Message); }
-            Note($"{step.Name}: {r.Message}");
-            if (!r.Ok)
+            // Undo what the steps that ran left for the session (the mod mount), newest first. The cancel token is not
+            // passed on: a cancelled launch must still unmount.
+            for (int i = ran.Count - 1; i >= 0; i--)
             {
-                Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
-                return new LaunchOutcome(false, log, null);
+                if (ran[i] is not ILaunchAbortStep undo) continue;
+                try { if (await undo.OnLaunchAbortedAsync(request, CancellationToken.None).ConfigureAwait(false) is { } line) Note($"{ran[i].Name}: {line}"); }
+                catch (Exception ex) { Note($"{ran[i].Name}: undo failed ({ex.Message}); the next start recovers it"); }
             }
+            return new LaunchOutcome(false, log, null);
+        }
+
+        try
+        {
+            foreach (var step in steps)
+            {
+                StepResult r;
+                try { r = await step.RunAsync(request, cancel).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { r = StepResult.Abort(ex.Message); }
+                // A step that refused may still have done part of its work (a mount refused half-way is undone by itself,
+                // but undoing twice is harmless), so it is undone too.
+                ran.Add(step);
+                Note($"{step.Name}: {r.Message}");
+                if (!r.Ok)
+                {
+                    Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
+                    return await Aborted().ConfigureAwait(false);
+                }
+            }
+            foreach (var step in ran)
+            {
+                if (step is not IBeforeStartStep before) continue;
+                StepResult r;
+                try { r = await before.BeforeStartAsync(request, cancel).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { r = StepResult.Abort(ex.Message); }
+                if (!r.Ok || r.Message.Length > 0) Note($"{step.Name}: {r.Message}");
+                if (!r.Ok)
+                {
+                    Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
+                    return await Aborted().ConfigureAwait(false);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            await Aborted().ConfigureAwait(false);
+            throw;
         }
 
         IGameStarter starter;
@@ -103,23 +173,49 @@ public sealed class GameLauncher
         {
             Note($"Online launch refused: {ex.Message}");
             Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
-            return new LaunchOutcome(false, log, null);
+            return await Aborted().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await Aborted().ConfigureAwait(false);
+            throw;
         }
         Note($"Starting {GameInfo.Of(request.Game).Name}: {starter.Describe(request.Game)}");
+        // Whether the start function returned: until then the game was not started, and anything that throws (a starter's
+        // own error, the boot function failing to stage its DLL, a cancel) is undone like a refusal. After it, the game may
+        // be coming up (Steam starts it a few seconds later), so nothing is undone: the caller's post-exit wait recovers it.
+        bool startReturned = false;
+        Process? Start()
+        {
+            var p = starter.Start(request.Game);
+            startReturned = true;
+            return p;
+        }
         try
         {
             if (Booter != null && !classic)
             {
-                Note(await Booter(request.Game, () => starter.Start(request.Game), cancel).ConfigureAwait(false));
+                Note(await Booter(request.Game, Start, cancel).ConfigureAwait(false));
                 return new LaunchOutcome(true, log, null);
             }
-            var p = starter.Start(request.Game);
-            return new LaunchOutcome(true, log, p);
+            return new LaunchOutcome(true, log, Start());
+        }
+        catch (Exception ex) when (!startReturned && ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException or PlatformNotSupportedException)
+        {
+            Note($"Could not start: {ex.Message}");
+            return await Aborted().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!startReturned)
+        {
+            Note($"Could not start: {ex.Message}");
+            await Aborted().ConfigureAwait(false);
+            throw;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException or PlatformNotSupportedException)
         {
-            Note($"Could not start: {ex.Message}");
-            return new LaunchOutcome(false, log, null);
+            // The game was started; only the boot after it failed. Started, so the post-exit steps (the unmount) run after it exits.
+            Note($"Started, but the boot failed: {ex.Message}");
+            return new LaunchOutcome(true, log, null);
         }
     }
 }
@@ -159,3 +255,27 @@ public sealed class SteamStarter : IGameStarter
 
     public Process? Start(Game game) => Process.Start(StartInfo(game));
 }
+
+/// <summary>
+/// DS3's Collection start: me3 (Mod Engine 3) with the launcher's generated profile (<see cref="Me3Launch"/>). Nothing
+/// goes in the DS3 folder. Throws <see cref="InvalidOperationException"/> when a prerequisite is missing (me3, a package,
+/// the Collection save, Steam), which aborts the launch. The returned process is me3.exe, which lives as long as the game;
+/// the boot DLL and the read-back find DarkSoulsIII.exe by name.
+/// </summary>
+public sealed class Me3Starter(LauncherSettings settings, string? dataDirectory = null) : IGameStarter
+{
+    public Me3Launch Launch()
+    {
+        string data = dataDirectory ?? LauncherSettings.DefaultDirectory;
+        return new Me3Launch(new ModSources(settings.ModSourceRoots(), data), settings.Me3Options(), data);
+    }
+
+    public string Describe(Game game) => Launch().Describe();
+
+    public Process? Start(Game game)
+    {
+        if (game != Game.Ds3) throw new InvalidOperationException($"me3 starts DS3 only, not {GameInfo.Of(game).Short}.");
+        return Launch().Start();
+    }
+}
+

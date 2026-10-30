@@ -29,6 +29,15 @@ public static class BootCommand
                           bonfire list until the game exits. Picking a bonfire in another game only tests
                           quit to title: nothing is closed, synced or written
           --rest-anims    animation ids that count as seated at a bonfire (see dscboot.log "overlay: anim")
+          --classic       a Classic boot: leftover mounts are undone, DSR is brought to stock, and the boot is refused
+                          unless the game folder is clean (vanilla). Nothing is mounted
+          --no-mods       boot as the folder is, without recovering, mounting or checking anything (the old behaviour)
+          A Collection boot of DSR or DS2 (or DS3 with --start) is refused unless Steam is in offline mode or --offline
+          is given: the mounted mod must never reach FromSoftware's servers.
+          Default (a Collection boot): leftover mounts are recovered, the game's Collection mod is mounted for the
+          session (DSR, DS2; dsc mods), and unmounted after the game exits; dsc waits for that. DS3 starts through me3
+          with the launcher's profile unless --start is given (nothing goes in the DS3 folder). Mod sources, me3 and the
+          game folders come from %LOCALAPPDATA%\DSCollection\launcher.json (defaults: Michael's layout)
           Progress: %LOCALAPPDATA%\DSCollection\autoboot\dscboot.log
         """;
 
@@ -48,12 +57,15 @@ public static class BootCommand
         string start = "steam";
         string dll = Path.Combine(AppContext.BaseDirectory, "native", "dscboot.dll");
         bool fallback = true;
+        bool classic = false, noMods = false, startGiven = false, offlineGiven = false;
         for (int i = 2; i < args.Length; i++)
         {
             string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
             switch (args[i])
             {
-                case "--start": start = Next(); break;
+                case "--start": start = Next(); startGiven = true; break;
+                case "--classic": classic = true; break;
+                case "--no-mods": noMods = true; break;
                 case "--dll": dll = Next(); break;
                 case "--no-logos": settings = settings with { SkipLogos = false }; break;
                 case "--no-autoload": settings = settings with { Autoload = false }; break;
@@ -62,7 +74,7 @@ public static class BootCommand
                 case "--keys": settings = settings with { Keys = Next().Split(',') }; break;
                 case "--hide": settings = settings with { Hide = Next() }; break;
                 case "--no-fallback": fallback = false; break;
-                case "--offline": settings = settings with { OfflineConfirmed = true }; break;
+                case "--offline": settings = settings with { OfflineConfirmed = true }; offlineGiven = true; break;
                 case "--overlay": settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } }; break;
                 case "--rest-anims":
                     settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, RestAnimations = Next() } };
@@ -71,7 +83,54 @@ public static class BootCommand
             }
         }
 
-        Func<Process?> starter = start == "steam"
+        if (classic && noMods) throw new ArgumentException("--classic and --no-mods do not go together");
+
+        // Mount for the session (docs/research/mod-mount.md): recover leftovers, then Classic = clean folder, Collection = mount.
+        var launcherSettings = DSCollection.Launcher.Model.LauncherSettings.Load();
+        var mods = new DSCollection.Launcher.Model.Launch.ModMountWiring(launcherSettings);
+        bool mounted = false;
+        bool viaMe3 = !classic && !noMods && game == Game.Ds3 && !startGiven;
+        if (!noMods)
+        {
+            foreach (var line in mods.RecoverAll()) Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: recovered {line}");
+            var mode = classic ? DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic : DSCollection.Launcher.Model.Launch.Classic.PlayMode.Collection;
+            var pre = mods.BeforePlayMode(game, mode);
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: {pre.Message}");
+            if (!pre.Ok) { Console.Error.WriteLine("Boot refused: the game folder is not ready (dsc mods status)."); return 5; }
+            if (!classic && !viaMe3 && !offlineGiven)
+            {
+                // Round 5: the mounted mod (GearPort's params, Echoes' loader) must never reach FromSoftware's servers. me3 starts
+                // DS3 with --online=false itself; every other Collection boot needs Steam offline or the player's --offline.
+                var steamState = DSCollection.Launcher.Model.Launch.SteamOnlineState.Probe(launcherSettings.SteamRoot);
+                if (!steamState.IsOffline)
+                {
+                    Console.Error.WriteLine($"Boot refused: a Collection boot mounts the mod, and Steam is not in offline mode ({steamState.Mode}). "
+                        + "Go Offline in Steam, or pass --offline if you have made sure the game cannot reach FromSoftware's servers; --no-mods boots the folder as it is.");
+                    return 5;
+                }
+            }
+            if (!classic)
+            {
+                // The session (its lock file) keeps the launcher's start-up / focus-in recovery off this mount until the exit.
+                if (game != Game.Ds3) mods.BeginSession(game);
+                var m = mods.MountFor(game, checkMe3: viaMe3);
+                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: {m.Message}");
+                if (!m.Ok)
+                {
+                    if (game != Game.Ds3) { mods.UnmountFor(game); mods.EndSession(game); }
+                    Console.Error.WriteLine("Boot refused: the Collection mod could not be mounted (dsc mods status).");
+                    return 5;
+                }
+                mounted = game != Game.Ds3;
+            }
+        }
+        if (mounted)
+            Console.CancelKeyPress += (_, _) => Console.Error.WriteLine(
+                $"dsc boot stopped: {Program.GameLabel(game)} stays mounted until it exits; then run 'dsc mods recover {Program.GameArg(game)}' (the launcher also recovers at start-up).");
+
+        Func<Process?> starter = viaMe3
+            ? () => mods.Me3().Start()
+            : start == "steam"
             ? () => Process.Start(new ProcessStartInfo($"steam://rungameid/{SteamAppIds[game]}") { UseShellExecute = true })
             : () => Process.Start(new ProcessStartInfo(Path.GetFullPath(start))
             {
@@ -83,18 +142,48 @@ public static class BootCommand
         booter.Status += s => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {s}");
         if (settings.Overlay is { FontDirectory: null } overlay && FindLauncherFonts() is { } fonts)
             settings = settings with { Overlay = overlay with { FontDirectory = fonts } };
-        // The overlay connects whenever it is ready, so the host is up before the game starts.
-        var host = settings.Overlay is null ? null : StartOverlayTestHost();
-        var result = booter.BootAsync(game, starter, settings).GetAwaiter().GetResult();
-        Console.WriteLine($"result: {result.Outcome} ({result.Detail})");
-        Console.WriteLine($"log: {booter.LogPath}");
-        if (host is not null)
+        // Everything from here on runs inside try/finally: a boot that throws (the DLL missing or locked, Steam's URL not
+        // registered, an overlay error) must not leave the game folder mounted.
+        OverlayHost? host = null;
+        BootResult? result = null;
+        try
         {
-            Console.WriteLine("Overlay test: rest at a bonfire, press F1 (or View while seated). Waiting for the game to exit.");
-            while (Process.GetProcessesByName(GameProcesses.ProcessName(game)).Length > 0) Thread.Sleep(1000);
-            host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            // The overlay connects whenever it is ready, so the host is up before the game starts.
+            host = settings.Overlay is null ? null : StartOverlayTestHost();
+            result = booter.BootAsync(game, starter, settings).GetAwaiter().GetResult();
+            Console.WriteLine($"result: {result.Outcome} ({result.Detail})");
+            Console.WriteLine($"log: {booter.LogPath}");
+            if (viaMe3) Console.WriteLine($"me3 output: {mods.Me3().LogPath}");
+            if (host is not null || mounted)
+            {
+                Console.WriteLine(host is not null
+                    ? "Overlay test: rest at a bonfire, press F1 (or View while seated). Waiting for the game to exit."
+                    : $"Waiting for {Program.GameLabel(game)} to exit, then its mod is unmounted (Ctrl+C leaves it mounted until 'dsc mods recover').");
+                while (IsRunning(game)) Thread.Sleep(1000);
+            }
+        }
+        finally
+        {
+            try { host?.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+            catch (Exception ex) { Console.Error.WriteLine($"overlay host: {ex.Message}"); }
+            if (mounted)
+            {
+                if (result is null) Console.Error.WriteLine($"The boot failed; {Program.GameLabel(game)} is unmounted once it is not running (or never started).");
+                // Waits until the game has stayed gone for a few seconds (a Steam relaunch gets a new pid), then unmounts
+                // and ends the session.
+                var u = mods.UnmountStep.RunAsync(new DSCollection.Launcher.Model.Launch.LaunchRequest(game, null, null, null), default).GetAwaiter().GetResult();
+                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: {u.Message}");
+                if (!u.Ok) Console.Error.WriteLine($"The {Program.GameLabel(game)} folder is not back at rest yet: run 'dsc mods recover {Program.GameArg(game)}'.");
+            }
         }
         return result.Outcome == BootOutcome.Ok ? 0 : 2;
+    }
+
+    static bool IsRunning(Game game)
+    {
+        var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
+        foreach (var p in ps) p.Dispose();
+        return ps.Length > 0;
     }
 
     /// <summary>The launcher's bundled fonts, looked up from dsc's folder towards the repo root.</summary>

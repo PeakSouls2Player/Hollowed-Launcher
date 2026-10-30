@@ -81,6 +81,48 @@ public sealed class LauncherSettings
     /// <summary>dscboot.dll (skip logos and title screen). Default: next to the launcher, then %LocalAppData%\DSCollection.</summary>
     public string? BootDll { get; set; }
 
+    // ---------------------------------------------------------------- Collection mods (mount for the session, docs/research/mod-mount.md)
+
+    /// <summary>
+    /// Where each game's Collection mod is read from, by game: DSR = GearPort's DSR output (laid out like the install
+    /// folder), DS2 = the folder holding Echoes of Lordran's dinput8.dll. Unset = <see cref="Core.Launch.ModSourceRoots"/>'s
+    /// defaults (the producers' folders on Michael's PC). DS3's mod is <see cref="Ds3Packages"/>.
+    /// </summary>
+    public Dictionary<Game, string>? ModSources { get; set; }
+
+    /// <summary>The Echoes of Lordran content pack DS2's lordran.ini points at. Default: the wall12 pack.</summary>
+    public string? Ds2Pack { get; set; }
+
+    /// <summary>The launcher-owned folder DS2's lordran\ junction points at. Default: &lt;launcher data&gt;\mods\ds2\lordran.</summary>
+    public string? Ds2LordranDir { get; set; }
+
+    /// <summary>The me3 packages DS3's Collection start serves, in load order (the later wins). Default: Bonfire's package, then ds3-build.</summary>
+    public List<string>? Ds3Packages { get; set; }
+
+    /// <summary>me3.exe (Mod Engine 3), which starts DS3 in the Collection. Default: <see cref="Core.Launch.Me3Options.DefaultMe3Exe"/>.</summary>
+    public string? Me3Exe { get; set; }
+
+    /// <summary>The save me3 redirects DS3 to in the Collection. Default: BonfireCollection.sl2 (DS30000.sl2 stays Classic's).</summary>
+    public string? Ds3Savefile { get; set; }
+
+    /// <summary>The mount engine's source roots from these settings (each unset value is the default).</summary>
+    public Core.Launch.ModSourceRoots ModSourceRoots() => new()
+    {
+        DsrSource = ModSources?.GetValueOrDefault(Game.Dsr) is { Length: > 0 } dsr ? dsr : Core.Launch.ModSourceRoots.DefaultDsrSource,
+        Ds2LoaderDir = ModSources?.GetValueOrDefault(Game.Ds2) is { Length: > 0 } ds2 ? ds2 : Core.Launch.ModSourceRoots.DefaultDs2LoaderDir,
+        Ds2Pack = Ds2Pack is { Length: > 0 } pack ? pack : Core.Launch.ModSourceRoots.DefaultDs2Pack,
+        Ds2LordranDir = Ds2LordranDir is { Length: > 0 } lr ? lr : null,
+        Ds3Packages = Ds3Packages is { Count: > 0 } p ? p : Core.Launch.ModSourceRoots.DefaultDs3Packages,
+    };
+
+    /// <summary>The me3 start's options from these settings: me3.exe, the save name, and the DS3 exe the launcher checks.</summary>
+    public Core.Launch.Me3Options Me3Options() => new()
+    {
+        Me3Exe = Me3Exe is { Length: > 0 } m ? m : Core.Launch.Me3Options.DefaultMe3Exe,
+        Savefile = Ds3Savefile is { Length: > 0 } s ? s : Core.Launch.Me3Options.DefaultSavefile,
+        GameExe = ExePathOf(Game.Ds3),
+    };
+
     public string ExePathOf(Game game) =>
         Path.Combine(InstallDirOf(game), GameInfo.Of(game).ExeRelative.Replace('\\', Path.DirectorySeparatorChar));
 
@@ -103,8 +145,10 @@ public sealed class LauncherSettings
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public static string DefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection");
+    /// <summary>The launcher folder: <see cref="DSCollection.Core.Common.AppDataPaths.Root"/> (DSC_DATA_DIR when set, else the
+    /// user's real %LocalAppData%\DSCollection, never a package's private copy; docs/research/packaged-appdata.md 5). The mount
+    /// journals, the me3 profile and DS2's lordran\ junction target follow it.</summary>
+    public static string DefaultDirectory => DSCollection.Core.Common.AppDataPaths.Root;
 
     public static string DefaultPath => Path.Combine(DefaultDirectory, "launcher.json");
 
