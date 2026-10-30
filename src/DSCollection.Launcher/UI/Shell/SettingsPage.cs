@@ -52,6 +52,8 @@ public partial class SettingsPage : Control
         Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
         Toggle(display, "Skip the launcher's title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
         Toggle(display, "Reduce motion", _ui.ReduceMotion, v => _ui.ReduceMotion = v, "Plain fades instead of dissolves, still fog, no embers.");
+        Toggle(display, "Live player count", _ui.LivePlayerCount, v => _ui.LivePlayerCount = v,
+            "Home shows how many are playing and in which world. Counts you too, anonymously: only which game is running.");
 
         var graphics = Section(left, "Graphics");
         FrameRateCap(graphics);

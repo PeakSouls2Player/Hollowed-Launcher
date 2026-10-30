@@ -8,6 +8,8 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton(sp => new Store(sp.GetRequiredService<ServerSettings>().DatabasePath));
 builder.Services.AddSingleton(sp => new Ds3osAdmissions(sp.GetRequiredService<ServerSettings>().DatabasePath));
 builder.Services.AddSingleton<LiveHub>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PlayerCounter>();
 builder.Services.AddSingleton<PendingSignIns>();
 builder.Services.AddHttpClient<ISteamOpenIdVerifier, SteamOpenIdVerifier>();
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -64,6 +66,22 @@ app.MapPost("/auth/dev", (DevSignInRequest body, Store store, ServerSettings set
         return Results.BadRequest("SteamId must be a SteamID64.");
     var profile = store.GetOrCreateUser(body.SteamId);
     return Results.Ok(new SignInResult(store.IssueToken(body.SteamId), profile));
+});
+
+// ---- Live player count (anonymous, no sign-in) ----------------------------------------
+
+static string Address(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "";
+
+app.MapGet("/players", (PlayerCounter counter) => counter.Snapshot());
+
+// Each open launcher beats every 30 s; the reply is the count, so one call does both.
+app.MapPost("/players/heartbeat", (HttpContext http, PlayerHeartbeat body, PlayerCounter counter) =>
+    counter.Beat(body, Address(http)) ? Results.Ok(counter.Snapshot()) : Results.BadRequest());
+
+app.MapPost("/players/leave", (PlayerLeave body, PlayerCounter counter) =>
+{
+    counter.Leave(body.InstallId);
+    return Results.NoContent();
 });
 
 // ---- Signed-in API -------------------------------------------------------------------

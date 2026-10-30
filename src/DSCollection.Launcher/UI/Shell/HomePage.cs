@@ -35,6 +35,9 @@ public partial class HomePage : Control
     readonly Dictionary<Game, Button> _worldButtons = new();
     readonly Dictionary<Game, Control> _markers = new();
     readonly Dictionary<Game, Label> _progress = new();
+    readonly Dictionary<Game, Label> _realm = new();
+    Control _online = null!;
+    Label _onlineText = null!;
     Button _travel = null!;
     Control _statsRule = null!, _foot = null!;
     Label _cardCaption = null!, _name = null!, _line = null!, _souls = null!, _time = null!, _problem = null!;
@@ -161,6 +164,7 @@ public partial class HomePage : Control
         _menu = col;
         col.Alignment = BoxContainer.AlignmentMode.End;
         col.CustomMinimumSize = new Vector2(620, 0);
+        col.AddChild(BuildOnline());
         col.AddChild(Ui.Label("CHOOSE YOUR WORLD", "Caption"));
         col.AddChild(Ui.Margin(Ui.Rule(300), 0, 6, 0, 18));
 
@@ -184,7 +188,8 @@ public partial class HomePage : Control
             titleRow.AddChild(b);
             entry.AddChild(titleRow);
 
-            var sub = Ui.Label((style.Realm + (game == Game.Ds3 ? "  ·  home game" : "")).ToUpperInvariant(), "Caption");
+            var sub = Ui.Label(RealmLine(game, 0), "Caption");
+            _realm[game] = sub;
             var progress = Ui.Label("", "ItalicLabel");
             _progress[game] = progress;
             var subs = Ui.VBox(0);
@@ -218,6 +223,51 @@ public partial class HomePage : Control
         col.AddChild(Ui.Margin(modeRow, 30, 12, 0, 0));
 
         return Ui.Margin(col, 96, 40, 40, 96);
+    }
+
+    // "12 online now · 3 at the bonfire" over the world list, with a slow ember pulse. Hidden until the server answers.
+    Control BuildOnline()
+    {
+        var row = Ui.HBox(10);
+        row.Modulate = new Color(1, 1, 1, 0);
+        row.Visible = false;
+        var ember = Ui.Label("●", "Caption");
+        ember.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+        ember.AddThemeFontSizeOverride("font_size", 10);
+        var pulse = ember.CreateTween().SetLoops();
+        pulse.TweenProperty(ember, "modulate:a", 0.35f, 1.1f).SetTrans(Tween.TransitionType.Sine);
+        pulse.TweenProperty(ember, "modulate:a", 1f, 1.1f).SetTrans(Tween.TransitionType.Sine);
+        row.AddChild(ember);
+        _onlineText = Ui.Label("", "Caption");
+        _onlineText.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        row.AddChild(_onlineText);
+        _online = Ui.Margin(row, 0, 0, 0, 14);
+        _online.Visible = false;
+        return _online;
+    }
+
+    static string RealmLine(Game game, int playing) =>
+        (WorldStyle.For(game).Realm + (game == Game.Ds3 ? "  ·  home game" : "") + (playing > 0 ? $"  ·  {playing} here now" : "")).ToUpperInvariant();
+
+    /// <summary>The live player count (null: server unreachable or the count is off). Set by LauncherRoot.Players.</summary>
+    public void ShowPlayerCount(DSCollection.Core.Online.PlayerCount? count)
+    {
+        if (_onlineText == null) return;
+        foreach (var (game, label) in _realm)
+            label.Text = RealmLine(game, count?.Playing(game.ToString()) ?? 0);
+        var row = (Control)_online.GetChild(0);
+        if (count is not { Online: > 0 } c)
+        {
+            _online.Visible = row.Visible = false;
+            row.Modulate = new Color(1, 1, 1, 0);
+            return;
+        }
+        _onlineText.Text = (c.InLauncher > 0 && c.InLauncher < c.Online
+            ? $"{c.Online} online now  ·  {c.InLauncher} at the bonfire"
+            : $"{c.Online} online now").ToUpperInvariant();
+        if (row.Visible) return;
+        _online.Visible = row.Visible = true;
+        row.CreateTween().TweenProperty(row, "modulate:a", 1f, 0.6f).SetTrans(Tween.TransitionType.Sine);
     }
 
     /// <summary>Shows which way the worlds will be played; Classic swaps the card for the games' own characters.</summary>

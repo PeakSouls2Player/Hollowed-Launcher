@@ -482,6 +482,7 @@ public partial class LauncherRoot : Control
         _audio.ApplyVolumes(_ui);
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
         _map.ReduceMotion = _ui.ReduceMotion;
+        ApplyPlayerCount();
         var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
         if (DisplayServer.WindowGetMode() != mode && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Maximized | _ui.Fullscreen)
             DisplayServer.WindowSetMode(mode);
@@ -644,6 +645,7 @@ public partial class LauncherRoot : Control
     {
         if (_quitting) return;
         _quitting = true;
+        await LeavePlayerCountAsync();
         if (_mods != null && _mods.HasPendingWork)
         {
             GD.Print("Mods: closing after the running game's mods are unmounted");
