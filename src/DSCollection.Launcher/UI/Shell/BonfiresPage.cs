@@ -327,7 +327,7 @@ public partial class BonfiresPage : Control
 
         if (!row.BonfiresKnown)
         {
-            col.AddChild(Ui.Label("Bonfires not read from this save yet", "Caption"));
+            col.AddChild(Ui.Label(row.Game == Game.Dsr ? "No warp bonfire here" : "Bonfires not read from this save yet", "Caption"));
             return card;
         }
         col.AddChild(Ui.Label($"{row.LitCount} of {row.Bonfires.Count} bonfires lit", "Caption"));

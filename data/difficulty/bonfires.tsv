@@ -1,4 +1,4 @@
-# Bonfires per game with their area and tier. DS2: bonfire = MapObjectBonfireParam id (lit when its level in the save's bonfire table is > 0). DS3: bonfire = BonfireWarpParam row, lit_flag = its eventflagId (vanilla Data0, rows 0-81). DSR: not listed yet (no bonfire flag list decoded). Names: DS2 from Smithbox community row names; DS3 from the game's menu text (BonfireNameId). DS3 Dancer's bonfire is filed under Lothric Castle and Oceiros' under Consumed King's Garden, since High Wall's tier would mislabel them. Generated 2026-10-30 from tools/AreaSurvey output.
+# Bonfires per game with their area and tier. DS2: bonfire = MapObjectBonfireParam id (lit when its level in the save's bonfire table is > 0). DS3: bonfire = BonfireWarpParam row, lit_flag = its eventflagId (vanilla Data0, rows 0-81). DSR: the 21 bonfires the warp menu lists, bonfire = the entity id the save keeps as the last bonfire rested at (DSR-Gadget's bonfire list), lit_flag = event flag 200-220 (group 0; Piroshkiv/DSRSave's warp bits at pattern1+0x6B..0x6D = flag region bytes 0x18-0x1A, checked on Michael's save 2026-10-30: four characters, flags set match where each last rested); DSR's other bonfires are not tracked in the save as far as known, so they are left out. Names: DS2 from Smithbox community row names; DS3 from the game's menu text (BonfireNameId). DS3 Dancer's bonfire is filed under Lothric Castle and Oceiros' under Consumed King's Garden, since High Wall's tier would mislabel them. Generated 2026-10-30 from tools/AreaSurvey output.
 game	bonfire	lit_flag	name	area	tier
 DS2	2650		Fire Keeper's Dwelling	Things Betwixt	1
 DS2	4650		Far Fire	Majula	1
@@ -155,3 +155,24 @@ DS3	78	15100000	Church of Filianore	The Ringed City	9
 DS3	79	15100001	Darkeater Midir	The Ringed City	9
 DS3	80	15110001	Filianore's Rest	The Ringed City	9
 DS3	81	15110000	Slave Knight Gael	The Ringed City	9
+DSR	1022960	200	Firelink Shrine	Firelink Shrine	1
+DSR	1012961	205	Sunlight Altar	Undead Parish	2
+DSR	1012964	215	Undead Parish	Undead Parish	2
+DSR	1002960	214	Depths	Depths	3
+DSR	1402960	202	Daughter of Chaos	Quelaag's Domain	5
+DSR	1302960	220	The Catacombs	The Catacombs	5
+DSR	1512961	203	Anor Londo	Anor Londo	6
+DSR	1512950	207	Chamber of the Princess	Anor Londo	6
+DSR	1512962	208	Darkmoon Tomb	Anor Londo	6
+DSR	1102960	216	Painted World of Ariamis	Painted World of Ariamis	7
+DSR	1312960	217	Tomb of Giants	Tomb of the Giants	7
+DSR	1312961	206	Altar of the Gravelord	Tomb of the Giants	7
+DSR	1322960	201	Stone Dragon	Ash Lake	7
+DSR	1602950	204	The Abyss	The Abyss	7
+DSR	1702960	218	The Duke's Archives	Duke's Archives	7
+DSR	1702950	219	Crystal Cave	Crystal Cave	7
+DSR	1212963	209	Sanctuary Garden	Sanctuary Garden	8
+DSR	1212961	210	Oolacile Sanctuary	Sanctuary Garden	8
+DSR	1212962	211	Oolacile	Oolacile Township	8
+DSR	1212964	213	Oolacile Township Dungeon	Oolacile Township	8
+DSR	1212950	212	Chasm of the Abyss	Chasm of the Abyss	8

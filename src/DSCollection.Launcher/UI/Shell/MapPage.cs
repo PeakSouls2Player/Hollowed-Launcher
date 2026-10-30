@@ -4,6 +4,7 @@ using DSCollection.Core.Model;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Difficulty;
 using DSCollection.Launcher.Model.Map;
+using DSCollection.Launcher.Model.Progress;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
@@ -14,6 +15,8 @@ namespace DSCollection.Launcher.UI.Shell;
 /// the last rested bonfire). Otherwise, and on request, each world as a schematic of its areas and the roads between
 /// them (data/map/world-map.tsv, hand-drawn, no game art), every area in its tier colour, with the bonfires lit and the
 /// lords felled from the saves.
+/// The Checklist view (and each area's panel) marks what is left: the lords not felled and the bonfires not lit, per
+/// area (<see cref="WorldProgress"/>, the same counts the Journey page shows); the map marks each area's count too.
 /// Choosing an area shows its details and Travel. Travel starts the area's game like Home does: the character arrives
 /// at the bonfire they last rested at until bonfire boot ("Skip title screen on game launch") can pick the bonfire.
 /// </summary>
@@ -26,13 +29,14 @@ public partial class MapPage : Control
     readonly Dictionary<Game, string> _selected = new();
     Game _game;
     WorldMapView? _view;
+    WorldProgress? _progress;
     MapCanvas _canvas = null!;
     Label _realm = null!, _summary = null!, _elsewhere = null!, _atlasStatus = null!;
     Control _mapHost = null!;
     AtlasView? _atlasView;
     Game? _atlasGame;
-    Button _realButton = null!, _schematicButton = null!, _minimapButton = null!, _buildButton = null!, _floorUp = null!, _floorDown = null!;
-    bool _schematic, _building;
+    Button _realButton = null!, _schematicButton = null!, _minimapButton = null!, _buildButton = null!, _floorUp = null!, _floorDown = null!, _checklistButton = null!;
+    bool _schematic, _building, _checklist;
     VBoxContainer _detail = null!;
 
     public event Action<Game>? WorldFocused;
@@ -115,8 +119,12 @@ public partial class MapPage : Control
         col.AddChild(body);
 
         if (_roster != null) _roster.Changed += Rebuild;
-        // Screenshot hooks (docs/launcher-ux.md): DSC_MAP_WORLD=dsr|ds2|ds3 picks the world, DSC_MAP_MINIMAP=1 opens the minimap.
+        // Screenshot hooks (docs/launcher-ux.md): DSC_MAP_WORLD=dsr|ds2|ds3 picks the world, DSC_MAP_MINIMAP=1 opens the minimap,
+        // DSC_MAP_CHECKLIST=1 opens the checklist, DSC_MAP_AREA=<area> picks an area, DSC_MAP_ROUTES=1 shows the schematic.
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_CHECKLIST") == "1") { _checklist = true; _checklistButton.SetPressedNoSignal(true); }
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_ROUTES") == "1") { _schematic = true; _schematicButton.SetPressedNoSignal(true); }
         Show(_game);
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_AREA") is { Length: > 0 } shotArea) Select(shotArea);
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_MINIMAP") == "1")
             PressMinimapWhenPlaced(20);
     }
@@ -153,14 +161,14 @@ public partial class MapPage : Control
         _view = _map.Build(_game, g => _roster?.Of(g), tier.Tier, _settings.Difficulty, bosses);
 
         var nodes = _view.Nodes;
-        int reached = nodes.Count(n => n.Reached), felled = nodes.Sum(n => n.FelledCount) + _view.Unplaced.Count(b => b.Felled);
-        int lords = nodes.Sum(n => n.Bosses.Count) + _view.Unplaced.Count;
-        string bonfires = nodes.Any(n => n.BonfiresKnown)
-            ? $"{nodes.Sum(n => n.LitCount)} of {nodes.Sum(n => n.Bonfires.Count)} bonfires lit"
-            : "bonfires not read from this save yet";
+        _progress = WorldProgress.From(_view);
+        var p = _progress;
+        int reached = nodes.Count(n => n.Reached);
+        // DSR keeps only its warp-menu bonfires in the save, so those are the ones counted.
+        string bonfires = $"{p.BonfiresLit} of {p.Bonfires} {(_game == Game.Dsr ? "warp bonfires" : "bonfires")} lit";
         _summary.Text = _roster?.Of(_game) == null
             ? $"{nodes.Count} areas  ·  no {style.Title} save read yet"
-            : $"{reached} of {nodes.Count} areas reached  ·  {bonfires}  ·  {felled} of {lords} lords felled";
+            : $"{reached} of {nodes.Count} areas reached  ·  {bonfires}  ·  {p.BossesFelled} of {p.Bosses} lords felled  ·  {p.Completion:P0} done";
         _elsewhere.Text = _view.Unplaced.Count == 0 ? "" :
             "Beyond the map: " + string.Join(",  ", _view.Unplaced.Select(b => $"{b.Name} ({(b.Felled ? "felled" : "not yet")})"));
 
@@ -174,6 +182,8 @@ public partial class MapPage : Control
     }
 
     internal WorldMapView? View => _view;
+    internal WorldProgress? Progress => _progress;
+    internal bool ChecklistShown => _checklist;
     internal Game World => _game;
     internal string? SelectedArea => _selected.GetValueOrDefault(_game);
 
@@ -181,7 +191,9 @@ public partial class MapPage : Control
     {
         if (area == null) { ShowDetail(null); return; }
         _selected[_game] = area;
-        ShowDetail(_view?.Node(area));
+        if (focus && _checklist) SetChecklist(false); // picking an area opens its own panel
+        if (_checklist) ShowChecklist();
+        else ShowDetail(_view?.Node(area));
         if (focus && _atlasView is { Visible: true, Minimap: false } av && av.Atlas.Maps.FirstOrDefault(m => m.Areas.Contains(area)) is { } map)
             av.Focus(map);
         _canvas.QueueRedraw();
@@ -215,23 +227,26 @@ public partial class MapPage : Control
         name.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         _detail.AddChild(name);
         _detail.AddChild(Ui.Label(node.Reached ? "You have been here." : "Not reached yet.", "ItalicLabel"));
+        if (_progress?.Area(node.Area) is { Total: > 0 } list)
+        {
+            var left = Ui.Label(list.Done ? "Everything here is done." : list.Summary + " here.", "BodyLabel");
+            left.AddThemeColorOverride("font_color", list.Done ? LauncherTheme.Accent : LauncherTheme.Bone);
+            _detail.AddChild(left);
+        }
         _detail.AddChild(new ColorRect { Color = new Color(colour, 0.6f), CustomMinimumSize = new Vector2(0, 2) });
 
-        _detail.AddChild(Ui.Label("BONFIRES", "Caption"));
+        _detail.AddChild(Heading("BONFIRES", node.LitCount, node.Bonfires.Count, "lit"));
         if (!node.BonfiresKnown)
-            _detail.AddChild(Ui.Label("Not read from this save yet", "DimLabel"));
+            _detail.AddChild(Ui.Label(node.Game == Game.Dsr ? "No warp bonfire here (Lordran's save keeps only those)" : "None listed here", "DimLabel"));
         else
             foreach (var b in node.Bonfires)
                 _detail.AddChild(Line(b.Bonfire.Name, b.Lit, b.Lit ? colour : new Color(LauncherTheme.TextDim, 0.5f)));
 
         if (node.Bosses.Count > 0)
         {
-            _detail.AddChild(Ui.Label("LORDS", "Caption"));
+            _detail.AddChild(Heading("LORDS", node.FelledCount, node.Bosses.Count, "felled"));
             foreach (var boss in node.Bosses)
-            {
-                string tag = boss.Dlc ? "  · DLC" : boss.Optional ? "  · optional" : "";
-                _detail.AddChild(Line(boss.Name + tag, boss.Felled, boss.Felled ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.5f)));
-            }
+                _detail.AddChild(Line(boss.Name + BossTag(boss), boss.Felled, boss.Felled ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.5f)));
         }
 
         _detail.AddChild(Ui.Spacer(horizontal: false));
@@ -249,6 +264,155 @@ public partial class MapPage : Control
         _detail.AddChild(note);
         Ui.EnterPage(_detail, reduceMotion: true);
     }
+
+    // ---- Checklist ----
+
+    void SetChecklist(bool on)
+    {
+        _checklist = on;
+        _checklistButton.SetPressedNoSignal(on);
+        if (on) ShowChecklist();
+        else ShowDetail(_view?.Node(SelectedArea ?? ""));
+    }
+
+    /// <summary>
+    /// The world's checklist in the side panel: each area with something left, what is left there (lords first), then the
+    /// areas already done. Choosing an area opens its panel and finds it on the map.
+    /// </summary>
+    void ShowChecklist()
+    {
+        _detail.QueueFreeChildren();
+        var p = _progress;
+        var top = Ui.HBox(8);
+        var caption = Ui.Label("CHECKLIST", "Caption");
+        caption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(caption);
+        if (p != null && p.Total > 0)
+        {
+            var pct = Ui.Label($"{p.Completion:P0}", "Caption", HorizontalAlignment.Right);
+            pct.AddThemeFontOverride("font", LauncherTheme.Display);
+            pct.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+            top.AddChild(pct);
+        }
+        _detail.AddChild(top);
+        var title = Ui.Label(p == null || p.Left == 0 && p.Total > 0 ? "Nothing left" : "What is left", "HeaderMedium");
+        title.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        _detail.AddChild(title);
+        if (p == null) { _detail.AddChild(Ui.Label("No map data.", "DimLabel")); return; }
+        var sub = Ui.Label(p.Left == 0 ? $"Every lord of {WorldStyle.For(_game).Realm} is felled and every bonfire lit."
+            : WorldProgress.LeftText(p.Bosses - p.BossesFelled, p.Bonfires - p.BonfiresLit) + $" across {p.AreasWithList - p.AreasDone} areas.", "ItalicLabel");
+        sub.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _detail.AddChild(sub);
+        if (_game == Game.Dsr)
+        {
+            var note = Ui.Label("Lordran's save keeps only the bonfires you can warp to, so those are the ones listed.", "DimLabel");
+            note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _detail.AddChild(note);
+        }
+        _detail.AddChild(new ColorRect { Color = new Color(WorldStyle.For(_game).Glow, 0.5f), CustomMinimumSize = new Vector2(0, 2) });
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var list = Ui.VBox(4);
+        list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(list);
+        _detail.AddChild(scroll);
+
+        Button? first = null;
+        foreach (var area in p.Areas.Where(a => a.Left > 0))
+        {
+            var node = _view?.Node(area.Area);
+            var colour = node == null ? LauncherTheme.TextDim : new Color(TierStyle.Colour(node.EffectiveTier));
+            var row = AreaButton(area, colour);
+            first ??= row;
+            list.AddChild(row);
+            foreach (var boss in area.Bosses.Where(b => !b.Felled))
+                list.AddChild(Indent(Line(boss.Name + BossTag(boss), false, new Color(LauncherTheme.Accent, 0.55f), hollow: true)));
+            foreach (var b in area.Bonfires.Where(b => !b.Lit))
+                list.AddChild(Indent(Line(b.Bonfire.Name, false, new Color("ffad55", 0.55f), hollow: true)));
+        }
+        var done = p.Areas.Where(a => a.Done).ToList();
+        if (done.Count > 0)
+        {
+            list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+            list.AddChild(Ui.Label($"DONE  ·  {done.Count}", "Caption"));
+            foreach (var area in done)
+            {
+                var node = _view?.Node(area.Area);
+                var row = AreaButton(area, node == null ? LauncherTheme.TextDim : new Color(TierStyle.Colour(node.EffectiveTier)));
+                first ??= row;
+                list.AddChild(row);
+            }
+        }
+        Ui.EnterPage(_detail, reduceMotion: true);
+    }
+
+    /// <summary>One area's row in the checklist: its name in tier colour and how much is left; pressing it opens the area.</summary>
+    Button AreaButton(AreaChecklist area, Color colour)
+    {
+        var b = new Button
+        {
+            Flat = true,
+            Alignment = HorizontalAlignment.Left,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            FocusMode = FocusModeEnum.All,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, 30),
+            TooltipText = area.OnMap ? $"Show {area.Area} on the map" : "",
+        };
+        var row = Ui.HBox(8);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(10, area.Done ? LauncherTheme.Accent : colour), StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Ignore });
+        var name = Ui.Label(area.Area, "BodyLabel");
+        name.AddThemeColorOverride("font_color", area.Done ? new Color(LauncherTheme.Text, 0.7f) : LauncherTheme.Bone);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.ClipText = true;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        name.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(name);
+        var count = Ui.Label(area.Done ? "DONE" : $"{area.Left} LEFT", "Caption", HorizontalAlignment.Right);
+        count.AddThemeFontOverride("font", LauncherTheme.Display);
+        count.AddThemeColorOverride("font_color", area.Done ? LauncherTheme.Accent : LauncherTheme.TextDim);
+        count.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(count);
+        b.AddChild(row);
+        if (area.OnMap) b.Pressed += () => Select(area.Area);
+        return b;
+    }
+
+    static Control Indent(Control c) => Ui.Margin(c, 22, 0, 0, 0);
+
+    static string BossTag(MapBoss boss) => boss.Dlc ? "  · DLC" : boss.Optional ? "  · optional" : "";
+
+    /// <summary>A section caption with its count: "BONFIRES  2 / 5 lit".</summary>
+    static Control Heading(string caption, int done, int total, string verb)
+    {
+        var row = Ui.HBox(8);
+        var c = Ui.Label(caption, "Caption");
+        c.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(c);
+        if (total > 0)
+        {
+            var n = Ui.Label($"{done} / {total} {verb}", "Caption", HorizontalAlignment.Right);
+            n.AddThemeColorOverride("font_color", done == total ? LauncherTheme.Accent : LauncherTheme.TextDim);
+            row.AddChild(n);
+        }
+        return row;
+    }
+
+    /// <summary>Remaining counts on the real map's area names ("UNDEAD BURG · 2 LEFT"), for the areas the map piece holds.</summary>
+    string? AtlasNote(AtlasMap m)
+    {
+        if (_progress == null) return null;
+        var areas = _progress.Areas.Where(a => a.OnMap && m.Areas.Contains(a.Area) && a.Total > 0).ToList();
+        if (areas.Count == 0) return null;
+        int left = areas.Sum(a => a.Left);
+        return left == 0 ? "DONE" : $"{left} LEFT";
+    }
+
+    /// <summary>Lit or not for a bonfire marker on the real map, when the checklist knows that bonfire (DSR's ids match).</summary>
+    bool? AtlasBonfireLit(int id) =>
+        _view?.Nodes.SelectMany(n => n.Bonfires).FirstOrDefault(b => b.Bonfire.Id == id) is { } row ? row.Lit : null;
 
     // ---- Real map ----
 
@@ -270,6 +434,9 @@ public partial class MapPage : Control
         _minimapButton = new Button { Text = "Minimap", ThemeTypeVariation = "NavButton", ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Close up around you, with everything above your head cut away" };
         _minimapButton.Toggled += on => _atlasView?.SetMinimap(on);
         row.AddChild(_minimapButton);
+        _checklistButton = new Button { Text = "Checklist", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonPressed = _checklist, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The lords and bonfires left in each area" };
+        _checklistButton.Toggled += SetChecklist;
+        row.AddChild(_checklistButton);
         _floorDown = new Button { Text = "▼", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level down (Page Down)" };
         _floorDown.Pressed += () => _atlasView?.StepFloor(-1);
         _floorUp = new Button { Text = "▲", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level up (Page Up)" };
@@ -299,7 +466,7 @@ public partial class MapPage : Control
             _atlasGame = _game;
             if (can && MapAtlas.Load(AtlasDir(_game)) is { } atlas)
             {
-                _atlasView = new AtlasView(AtlasDir(_game), atlas) { ReduceMotion = ReduceMotion };
+                _atlasView = new AtlasView(AtlasDir(_game), atlas) { ReduceMotion = ReduceMotion, LabelNote = AtlasNote, BonfireLit = AtlasBonfireLit };
                 _atlasView.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
                 _atlasView.FloorChanged += UpdateFloorLabel;
                 _atlasView.MapClicked += m =>
@@ -318,6 +485,7 @@ public partial class MapPage : Control
             UpdatePlayer();
         }
         _canvas.Visible = !real;
+        _atlasView?.QueueRedraw(); // the checklist counts on its labels follow the save
         _realButton.Visible = _schematicButton.Visible = _atlasView != null;
         _minimapButton.Visible = real && _atlasView!.Player != null;
         _buildButton.Visible = can && !_building;
@@ -397,10 +565,11 @@ public partial class MapPage : Control
         }).CallDeferred());
     }
 
-    static Control Line(string text, bool on, Color mark)
+    static Control Line(string text, bool on, Color mark, bool hollow = false)
     {
         var line = Ui.HBox(8);
-        line.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, mark), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+        line.AddChild(hollow ? new HollowDiamond { Colour = mark, CustomMinimumSize = new Vector2(10, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter }
+            : new TextureRect { Texture = LauncherTheme.Diamond(8, mark), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
         var label = Ui.Label(text, on ? "ItalicLabel" : "DimLabel");
         label.ClipText = true;
         label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -432,6 +601,19 @@ public partial class MapPage : Control
         row.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
         row.AddChild(Ui.Label("dim = not reached", "Caption"));
         return row;
+    }
+
+    /// <summary>An outlined diamond: a checklist item still to do.</summary>
+    sealed partial class HollowDiamond : Control
+    {
+        public Color Colour { get; set; }
+
+        public override void _Draw()
+        {
+            var c = Size / 2;
+            float r = Mathf.Min(Size.X, Size.Y) / 2 - 1;
+            DrawPolyline([c + new Vector2(0, -r), c + new Vector2(r, 0), c + new Vector2(0, r), c + new Vector2(-r, 0), c + new Vector2(0, -r)], Colour, 1.2f, true);
+        }
     }
 
     /// <summary>Draws one world: roads, area nodes in tier colours, bonfire and lord marks, names. Mouse, keys and pad pick areas.</summary>
@@ -556,6 +738,10 @@ public partial class MapPage : Control
                 DrawString(font, p + new Vector2(Radius + 8, 5), n.Area, fontSize: 16, modulate: nameColour);
                 float w = font.GetStringSize(n.Area, fontSize: 16).X;
                 DrawString(display, p + new Vector2(Radius + 14 + w, 5), TierStyle.Numeral(n.EffectiveTier), fontSize: 11, modulate: new Color(colour, 0.9f));
+                // The checklist: what is left here, or done.
+                if (n.Done) DrawString(display, p + new Vector2(Radius + 8, 20), "DONE", fontSize: 10, modulate: new Color(LauncherTheme.Accent, 0.9f));
+                else if (n.BossesLeft + n.BonfiresLeft > 0)
+                    DrawString(display, p + new Vector2(Radius + 8, 20), $"{n.BossesLeft + n.BonfiresLeft} LEFT", fontSize: 10, modulate: new Color(LauncherTheme.TextDim, n.Reached ? 0.9f : 0.55f));
             }
         }
 

@@ -19,10 +19,15 @@ public sealed record MapBoss(string Id, string Name, bool Optional, bool Dlc, bo
 public sealed record MapNode(Game Game, string Area, float X, float Y, int AreaTier, int EffectiveTier,
     IReadOnlyList<BonfireRow> Bonfires, IReadOnlyList<MapBoss> Bosses)
 {
-    /// <summary>False for DSR until its bonfire flags are decoded.</summary>
+    /// <summary>The area has bonfires to tick (DSR lists only its 21 warp-menu bonfires, so most of its areas have none).</summary>
     public bool BonfiresKnown => Bonfires.Count > 0;
     public int LitCount => Bonfires.Count(b => b.Lit);
     public int FelledCount => Bosses.Count(b => b.Felled);
+    /// <summary>Lords not felled and bonfires not lit (the map's checklist, see Progress.WorldProgress).</summary>
+    public int BossesLeft => Bosses.Count - FelledCount;
+    public int BonfiresLeft => Bonfires.Count - LitCount;
+    /// <summary>Every lord felled and bonfire lit; false for an area with neither.</summary>
+    public bool Done => Bosses.Count + Bonfires.Count > 0 && BossesLeft + BonfiresLeft == 0;
     /// <summary>The save shows the character has been here: a lit bonfire or a felled boss.</summary>
     public bool Reached => LitCount > 0 || FelledCount > 0;
 }

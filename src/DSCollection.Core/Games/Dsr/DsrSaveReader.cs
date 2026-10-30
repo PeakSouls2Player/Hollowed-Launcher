@@ -59,11 +59,14 @@ public sealed class DsrSaveReader : ISaveReader
 
     readonly DsrItemNames _names;
     readonly DsrBossTable _bosses;
+    readonly IReadOnlyList<Difficulty.BonfireTier> _bonfires;
 
-    public DsrSaveReader(DsrItemNames? names = null, DsrBossTable? bosses = null)
+    public DsrSaveReader(DsrItemNames? names = null, DsrBossTable? bosses = null, IReadOnlyList<Difficulty.BonfireTier>? bonfires = null)
     {
         _names = names ?? new DsrItemNames();
         _bosses = bosses ?? new DsrBossTable();
+        // The 21 warp-menu bonfires and their event flags (data/difficulty/bonfires.tsv).
+        _bonfires = (bonfires ?? Difficulty.TierTable.Load().Bonfires).Where(b => b.Game == Game.Dsr && b.LitFlag != null).ToList();
     }
 
     public Game Game => Game.Dsr;
@@ -229,6 +232,7 @@ public sealed class DsrSaveReader : ISaveReader
         if (!_names.Loaded) warn.Add($"item names not loaded: {DsrItemNames.RelativeDir} not found");
 
         var bosses = ReadBosses(c, world, warn);
+        var bonfires = ReadBonfires(c, world, warn);
 
         return new GameCharacter
         {
@@ -246,6 +250,7 @@ public sealed class DsrSaveReader : ISaveReader
             Inventory = inventory.Items,
             Equipped = equipped,
             BossesDefeated = bosses,
+            BonfiresLit = bonfires,
             Warnings = warn,
         };
     }
@@ -395,6 +400,21 @@ public sealed class DsrSaveReader : ISaveReader
         var list = new List<string>();
         foreach (var (boss, flag) in _bosses.Bosses)
             if (DsrEventFlags.TryIsFlagSet(c, flag, world.EventFlags, out bool set) && set) list.Add(boss);
+        return list;
+    }
+
+    /// <summary>
+    /// Lit bonfires: only the 21 the warp menu lists are kept in the save, as event flags 200-220 (Piroshkiv/DSRSave's warp
+    /// bits at pattern1 + 0x6B..0x6D, which are flag region bytes 0x18-0x1A). On Michael's save (2026-10-30) each of four
+    /// characters had Firelink Shrine's flag set and the flags of the bonfires around where it last rested.
+    /// </summary>
+    IReadOnlyList<int> ReadBonfires(byte[] c, DsrWorldBlock? world, List<string> warn)
+    {
+        if (_bonfires.Count == 0) { warn.Add($"BonfiresLit empty: no DSR rows in {Difficulty.TierTable.BonfiresRelativePath}"); return []; }
+        if (world == null || !DsrEventFlags.RegionLooksSane(c, world.EventFlags, out _)) return []; // already warned
+        var list = new List<int>();
+        foreach (var b in _bonfires)
+            if (DsrEventFlags.TryIsFlagSet(c, b.LitFlag!.Value, world.EventFlags, out bool set) && set && !list.Contains(b.Id)) list.Add(b.Id);
         return list;
     }
 

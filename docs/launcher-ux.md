@@ -52,4 +52,4 @@ No game assets ship with the launcher. Per world, `%LocalAppData%\DSCollection\t
 - `DSC_INV_CATEGORY=<category>` / `DSC_INV_FILTER=ds1|ds2|ds3` open Character > Inventory (`DSC_PAGE=Inventory`) on that category and world.
 - `DSC_INV_MODEL=<item name or id>` (with `DSC_PAGE=Inventory`) selects that item once the saves are read and opens its 3D model gallery (the Codex's stage). Exact name first, then a name containing it; combine with `DSC_INV_CATEGORY` / `DSC_INV_FILTER` to pick the world.
 - `DSC_PREVIEW_CURTAIN=1` shows the travel curtain without launching anything.
-- `DSC_MAP_WORLD=dsr|ds2|ds3` opens the Map page on that world; `DSC_MAP_MINIMAP=1` turns its minimap on. `dsc map dsr` builds Lordran's map first.
+- `DSC_MAP_WORLD=dsr|ds2|ds3` opens the Map page on that world; `DSC_MAP_MINIMAP=1` turns its minimap on. `DSC_MAP_CHECKLIST=1` opens the checklist (lords and bonfires left per area), `DSC_MAP_AREA=<area>` picks an area, `DSC_MAP_ROUTES=1` shows the schematic. `dsc map dsr` builds Lordran's map first.

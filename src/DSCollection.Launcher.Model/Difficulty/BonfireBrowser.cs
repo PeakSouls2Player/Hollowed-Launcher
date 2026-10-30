@@ -14,7 +14,7 @@ public sealed record BonfireRow(BonfireTier Bonfire, bool Lit);
 /// <summary>One area in the browser, with its own tier, the tier it plays at under the preset, and its bonfires.</summary>
 public sealed record AreaRow(Game Game, string Area, int AreaTier, int EffectiveTier, IReadOnlyList<BonfireRow> Bonfires)
 {
-    /// <summary>False for DSR until its bonfire flags are decoded: the area is listed, its bonfires are not.</summary>
+    /// <summary>The area has bonfires to list (DSR lists only its 21 warp-menu bonfires, so most of its areas have none).</summary>
     public bool BonfiresKnown => Bonfires.Count > 0;
     public int LitCount => Bonfires.Count(b => b.Lit);
 }

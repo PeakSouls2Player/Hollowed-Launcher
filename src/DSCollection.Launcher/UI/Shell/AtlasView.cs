@@ -31,6 +31,10 @@ public partial class AtlasView : Control
     public string PlayerNote { get; private set; } = "";
     public bool Minimap { get; private set; }
     public bool ReduceMotion { get; set; }
+    /// <summary>A note after a map's name ("2 LEFT", the page's checklist), or null for none.</summary>
+    public Func<AtlasMap, string?>? LabelNote { get; set; }
+    /// <summary>Lit or not for a bonfire id the checklist knows; null draws the plain marker.</summary>
+    public Func<int, bool?>? BonfireLit { get; set; }
 
     /// <summary>Clicking a map file's picture (its id).</summary>
     public event Action<AtlasMap>? MapClicked;
@@ -323,7 +327,14 @@ public partial class AtlasView : Control
             var p = ToScreen(b.X, b.Z);
             if (!view.HasPoint(p)) continue;
             if (Minimap && Player is { } pl && b.Y > pl.Y + 4) continue; // above the ceiling
-            Diamond(p, 4.5f * markerScale, Ember, new Color(0, 0, 0, 0.6f));
+            // Checklist: a bonfire still to light is an outline; lit (or not known) is the full ember.
+            if (BonfireLit?.Invoke(b.Id) == false)
+            {
+                float r = 4.5f * markerScale;
+                Diamond(p, r, new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0.6f));
+                DrawPolyline([p + new Vector2(0, -r), p + new Vector2(r, 0), p + new Vector2(0, r), p + new Vector2(-r, 0), p + new Vector2(0, -r)], Ember, 1.5f, true);
+            }
+            else Diamond(p, 4.5f * markerScale, Ember, new Color(0, 0, 0, 0.6f));
         }
 
         // Map names when zoomed out far enough that they do not crowd the picture: at the map's bonfires (where its
@@ -338,6 +349,7 @@ public partial class AtlasView : Control
                 var c = LabelPoint(m);
                 if (!view.HasPoint(c)) continue;
                 string text = m.Name.ToUpperInvariant();
+                if (LabelNote?.Invoke(m) is { Length: > 0 } note) text += "  ·  " + note;
                 var sz = font.GetStringSize(text, fontSize: size);
                 var box = new Rect2(c - new Vector2(sz.X / 2, sz.Y * 0.8f), sz).Grow(4);
                 if (!view.Encloses(box) || placed.Any(r => r.Intersects(box))) continue;
