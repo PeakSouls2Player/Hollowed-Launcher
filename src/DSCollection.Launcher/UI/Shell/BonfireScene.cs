@@ -13,8 +13,8 @@ public partial class BonfireScene : Node3D
     /// <summary>The fire's place on the floor, in front of and to the left of the seated character as the camera sees it.</summary>
     public static readonly Vector3 FirePosition = new(-0.46f, 0, 0.26f);
 
-    /// <summary>Where the seated character's root goes.</summary>
-    public static readonly Vector3 SeatPosition = new(0.36f, 0, -0.12f);
+    /// <summary>Where the seated character's root goes: 1.1 m from the fire, so the sitting feet (0.55 m ahead of the root) stay clear of the ash.</summary>
+    public static readonly Vector3 SeatPosition = new(0.54f, 0, -0.2f);
 
     /// <summary>The character's turn about Y so that it faces the fire (characters face -Z in their own space).</summary>
     public static float SeatYaw
