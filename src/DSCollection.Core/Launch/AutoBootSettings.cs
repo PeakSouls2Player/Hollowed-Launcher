@@ -7,8 +7,20 @@ namespace DSCollection.Core.Launch;
 /// <summary>How dscboot.dll drives the start of a game. Written to dscboot.ini before each launch.</summary>
 public sealed record AutoBootSettings
 {
-    /// <summary>Remove the publisher and engine logos (DS3 only; DSR and DS2 press through them).</summary>
+    /// <summary>
+    /// Remove the publisher and engine logos (DS3 only; DSR and DS2 press through them). This patches game code,
+    /// so it only happens when <see cref="OfflineConfirmed"/> is also set.
+    /// </summary>
     public bool SkipLogos { get; init; } = true;
+
+    /// <summary>
+    /// The caller has checked that this run cannot reach FromSoftware's servers: Steam is in offline mode, or the
+    /// game starts through Seamless Co-op or the private server. Without it the DLL never patches code (input only).
+    /// </summary>
+    public bool OfflineConfirmed { get; init; }
+
+    /// <summary>The logo patch is applied only for a run confirmed offline.</summary>
+    public bool PatchLogos => SkipLogos && OfflineConfirmed;
 
     /// <summary>Press through the title screen and "Continue" until the character is in the world.</summary>
     public bool Autoload { get; init; } = true;
@@ -44,7 +56,7 @@ public sealed record AutoBootSettings
         sb.Append("; Written by the DSCollection launcher before each game start. Read by dscboot.dll.\r\n");
         sb.Append("[autoboot]\r\n");
         Line(sb, "enabled", "1");
-        Line(sb, "skip_logos", SkipLogos ? "1" : "0");
+        Line(sb, "skip_logos", PatchLogos ? "1" : "0");
         Line(sb, "autoload", Autoload ? "1" : "0");
         Line(sb, "input", Input);
         Line(sb, "buttons", string.Join(",", Buttons));

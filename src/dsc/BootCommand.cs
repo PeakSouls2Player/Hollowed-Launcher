@@ -14,12 +14,14 @@ public static class BootCommand
 {
     public const string Usage = """
           dsc boot <dsr|ds2|ds3> [--start steam|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
-                   [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--no-fallback]
+                   [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--no-fallback] [--offline]
 
           --start         steam (default: steam://rungameid) or an exe that starts the game, such as
                           ds3sc_launcher.exe for Seamless Co-op or the game exe with a mod loader next to it
           --dll           the boot DLL (default: native\dscboot.dll next to dsc)
           --no-logos      leave the DS3 logos alone (no code patch; input only)
+          --offline       you have made sure the game cannot reach FromSoftware's servers (Steam offline mode,
+                          Seamless Co-op, private server). Only then is the DS3 logo patch applied
           --no-fallback   do not play the timed key script when the DLL cannot drive
           Progress: %LOCALAPPDATA%\DSCollection\autoboot\dscboot.log
         """;
@@ -53,6 +55,7 @@ public static class BootCommand
                 case "--buttons": settings = settings with { Buttons = Next().Split(',') }; break;
                 case "--keys": settings = settings with { Keys = Next().Split(',') }; break;
                 case "--no-fallback": fallback = false; break;
+                case "--offline": settings = settings with { OfflineConfirmed = true }; break;
                 default: throw new ArgumentException($"unknown option '{args[i]}'");
             }
         }
