@@ -14,7 +14,7 @@ namespace DSCollection.Cli;
 public static class BootCommand
 {
     public const string Usage = """
-          dsc boot <dsr|ds2|ds3> [--classic|--no-mods] [--start steam|direct|<exe>] [--dll <dscboot.dll>] [--no-logos]
+          dsc boot <dsr|ds2|ds3> [--classic|--no-mods|--skip-mods] [--start steam|direct|<exe>] [--dll <dscboot.dll>] [--no-logos]
                    [--no-autoload] [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off]
                    [--no-fallback] [--offline] [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms]
                    [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag | DSR/DS2 bonfire id>] [--reveal-delay ms]
@@ -51,6 +51,10 @@ public static class BootCommand
           --no-mods       boot as the folder is, without recovering, mounting or checking it; refused unless Steam is in
                           offline mode or --offline is given (a crash may have left the mod mounted, the save may hold the
                           launcher-written character)
+          --skip-mods     a Collection boot without the Collection mod: leftover mounts are recovered as usual, then nothing
+                          is mounted (DS2 starts without the Lordran loader, DSR without its mod set; DS3 starts through
+                          Steam, not me3). Same as DSC_SKIP_MODS=1 in the environment. Steam must be offline, as for any
+                          Collection boot
           A Collection boot (any game, also DS3 through me3) is refused unless Steam is in offline mode or --offline is
           given, the same as the launcher: the mounted mod and the launcher-written character must never reach
           FromSoftware's servers. Steam is checked before the mount and again right before the start.
@@ -86,6 +90,7 @@ public static class BootCommand
         string dll = Path.Combine(AppContext.BaseDirectory, "native", "dscboot.dll");
         bool fallback = true;
         bool classic = false, noMods = false, startGiven = false, offlineGiven = false;
+        bool skipMods = Environment.GetEnvironmentVariable("DSC_SKIP_MODS") is "1" or "true";
         bool embed = false;
         string? closeAfter = null;
         // A usage error (unknown game or option, a value missing or not a number) is one "dsc boot: ..." line and exit 1,
@@ -108,6 +113,7 @@ public static class BootCommand
                     case "--start": start = Next(); startGiven = true; break;
                     case "--classic": classic = true; break;
                     case "--no-mods": noMods = true; break;
+                    case "--skip-mods": skipMods = true; break;
                     case "--dll": dll = Next(); break;
                     case "--no-logos": settings = settings with { SkipLogos = false }; break;
                     case "--no-autoload": settings = settings with { Autoload = false }; break;
@@ -147,6 +153,7 @@ public static class BootCommand
                     _ => BonfireBoot.Ds2(settings, int.Parse(bonfire)),
                 };
             if (classic && noMods) throw new ArgumentException("--classic and --no-mods do not go together");
+            if (skipMods && (classic || noMods)) throw new ArgumentException("--skip-mods (or DSC_SKIP_MODS=1) is for a Collection boot: not with --classic or --no-mods");
             // DirectStart starts DSR and DS2 only (it throws for DS3 after the mount): refused here, before anything happens.
             if (start == "direct" && game == Game.Ds3)
                 throw new ArgumentException("--start direct is for DSR and DS2. A DS3 Collection boot starts through me3 (leave --start out); --start <exe> starts another program");
@@ -162,7 +169,8 @@ public static class BootCommand
         var launcherSettings = DSCollection.Launcher.Model.LauncherSettings.Load();
         var mods = new DSCollection.Launcher.Model.Launch.ModMountWiring(launcherSettings);
         bool mounted = false;
-        bool viaMe3 = !classic && !noMods && game == Game.Ds3 && !startGiven;
+        // --skip-mods: DS3 through me3 would load the launcher's profile (its mods), so it starts through Steam instead.
+        bool viaMe3 = !classic && !noMods && !skipMods && game == Game.Ds3 && !startGiven;
         // FromSoftware's servers (round 7 audit): every boot that is not --offline is checked, before the mount and again
         // right before the start (the mount takes a while; Steam may go online meanwhile).
         string? OnlineRefusal() => BootOnlineCheck.Refusal(game, classic, noMods, offlineGiven,
@@ -176,7 +184,9 @@ public static class BootCommand
             var pre = mods.BeforePlayMode(game, mode);
             Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: {pre.Message}");
             if (!pre.Ok) { Console.Error.WriteLine("Boot refused: the game folder is not ready (dsc mods status)."); return 5; }
-            if (!classic)
+            if (!classic && skipMods)
+                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: skipped (--skip-mods / DSC_SKIP_MODS): the folder is at rest and nothing is mounted");
+            else if (!classic)
             {
                 // The session (its lock file) keeps the launcher's start-up / focus-in recovery off this mount until the exit.
                 if (game != Game.Ds3) mods.BeginSession(game);
