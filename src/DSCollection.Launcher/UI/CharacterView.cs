@@ -404,7 +404,10 @@ public partial class CharacterView : SubViewportContainer
         float size = Mathf.Max(aabb.Size.X, Mathf.Max(aabb.Size.Y, aabb.Size.Z));
         _lookY = 0.05f + aabb.Size.Y * 0.5f;
         _height = _lookY + size * 0.15f;
-        _targetDistance = Mathf.Clamp(size * 2.4f, MinDistance, MaxDistance);
+        // Fitted to the model's height and the circle it sweeps turning: flat, wide bosses (dragons) come closer.
+        float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
+        _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z), _camera.Fov, aspect, size * 2.4f),
+            MinDistance, MaxDistance);
         _idleSpin = true;
         FadeIn();
         SetStatus(caption);
