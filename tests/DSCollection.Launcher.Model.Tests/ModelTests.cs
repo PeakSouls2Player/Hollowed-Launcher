@@ -96,12 +96,15 @@ public class Ds3AssemblyTests
     {
         if (Files() is not var (data, reg)) return;
         // Long Sword in the right hand: its blade is the weapon's -Y, and the character faces -Z.
-        var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, 2010000, null, Pose.Rest);
-        if (c.Parts.SingleOrDefault(p => p.Role == "RightWeapon") is not { } sword) return;
-        var blade = -new System.Numerics.Vector3(sword.Transform.M21, sword.Transform.M22, sword.Transform.M23);
-        Assert.True(blade.Y < -0.3f, $"blade {blade}");
-        Assert.True(blade.Z < -0.3f, $"blade {blade}");
-        Assert.InRange(sword.Transform.Translation.X, 0.15f, 0.45f);
+        foreach (var pose in new[] { Pose.Rest, Pose.Ds3Idle })
+        {
+            var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, 2010000, null, pose);
+            if (c.Parts.SingleOrDefault(p => p.Role == "RightWeapon") is not { } sword) return;
+            var blade = -new System.Numerics.Vector3(sword.Transform.M21, sword.Transform.M22, sword.Transform.M23);
+            Assert.True(blade.Y < -0.3f, $"{pose.Name} blade {blade}");
+            Assert.True(blade.Z < -0.3f, $"{pose.Name} blade {blade}");
+            Assert.InRange(sword.Transform.Translation.X, 0.15f, 0.45f);
+        }
     }
 
     [Fact]
@@ -118,6 +121,9 @@ public class Ds3AssemblyTests
     {
         var idle = Pose.Ds3Idle;
         Assert.True(idle.Placed.Count > 100, $"{idle.Placed.Count} bones");
+        // Weapons use the hand-made grips (the clip's weapon bones hold blades backwards and shields inside-out).
+        Assert.True(idle.HandsFollowGrips);
+        Assert.Equal(Pose.Rest.Grips["L_Weapon"], idle.Grips["L_Weapon"]);
         // The clip's whole-body turn is taken out: the root stays put.
         Assert.Equal(System.Numerics.Matrix4x4.Identity, idle.Placed["Master"]);
         // Arms come down from the bind pose's A: the right hand (Godot +X) drops and moves in.

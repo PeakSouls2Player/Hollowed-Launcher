@@ -47,6 +47,12 @@ public sealed class Pose
     /// <summary>How far the whole skeleton is moved (character space), e.g. down to the floor for sitting.</summary>
     public Vector3 Shift { get; init; }
 
+    /// <summary>
+    /// The hands turn so their weapon bones take <see cref="Grips"/> exactly (the fist closes around the grip). Used by
+    /// poses sampled from clips, whose own weapon-bone angles do not match how the game attaches weapons.
+    /// </summary>
+    public bool HandsFollowGrips { get; init; }
+
     /// <summary>Weapons are left out (the character has put them down, as at a bonfire).</summary>
     public bool HidesWeapons { get; init; }
 
@@ -103,9 +109,9 @@ public sealed class Pose
             Aim(s + "Foot", s + "Toe0");
         }
 
-        var grips = new Dictionary<string, Matrix4x4>();
+        var grips = new Dictionary<string, Matrix4x4>(source.Grips);
         foreach (var w in new[] { "R_Weapon", "L_Weapon" })
-            if (Has(w))
+            if (Has(w) && !grips.ContainsKey(w))
             {
                 var g = from.World[w] * d[w];
                 g.Translation = Vector3.Zero;
@@ -113,6 +119,7 @@ public sealed class Pose
             }
         return new Pose(name, [], grips, oriented: oriented, aims: aims, follows: follows)         {
             HidesWeapons = source.HidesWeapons,
+            HandsFollowGrips = source.HandsFollowGrips,
             // The hips go where the source's do (sitting brings them to the floor); the limbs follow by aim.
             Shift = Has("Pelvis") ? At("Pelvis") - from.World["Pelvis"].Translation : Vector3.Zero,
         };
@@ -143,7 +150,9 @@ public sealed class Pose
                       ?? throw new InvalidOperationException($"pose table {table} is not embedded");
         using var r = new StreamReader(s);
         var pose = FromTable(name, r);
-        return new Pose(pose.Name, [], placed: pose.Placed) { HidesWeapons = hidesWeapons };
+        // The clips' weapon bones hold blades backwards and shields inside-out compared with the game (which attaches
+        // weapons through the model's own dummies), so sampled poses take the hand-made grips and turn the hands to them.
+        return new Pose(pose.Name, [], Rest.Grips, pose.Placed) { HidesWeapons = hidesWeapons, HandsFollowGrips = true };
     }
 
     /// <summary>
@@ -295,6 +304,17 @@ public sealed class Pose
             }
             if (q != Quaternion.Identity) d *= About(pivot, q);
             own[bone] = q;
+            if (HandsFollowGrips && bone.Length > 2 && bone.EndsWith("_Hand") && Grips.TryGetValue(bone[..2] + "Weapon", out var grip)
+                && skeleton.World.TryGetValue(bone[..2] + "Weapon", out var weaponBind))
+            {
+                var now = weaponBind * d;
+                now.Translation = Vector3.Zero;
+                var g = grip;
+                g.Translation = Vector3.Zero;
+                var turn = Quaternion.Normalize(Quaternion.Concatenate(Quaternion.Inverse(Quaternion.CreateFromRotationMatrix(now)),
+                    Quaternion.CreateFromRotationMatrix(g)));
+                d *= About(pivot, turn);
+            }
             if (turns.TryGetValue(bone, out var list))
             {
                 // Turn about the joint where the parent's turns have already moved it.
