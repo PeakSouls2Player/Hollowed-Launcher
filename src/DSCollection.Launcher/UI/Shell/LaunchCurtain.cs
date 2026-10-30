@@ -215,6 +215,8 @@ public partial class LaunchCurtain : Control
         _content.AddChild(state);
         _status = Ui.Label("", "ItalicLabel", HorizontalAlignment.Right);
         _status.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
+        // A launch warning can be a sentence or two: it wraps within the box, which grows upward.
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         state.AddChild(_status);
         var embers = Ui.HBox(10);
         embers.Alignment = BoxContainer.AlignmentMode.End;
@@ -302,13 +304,14 @@ public partial class LaunchCurtain : Control
         var mat = (ShaderMaterial)_flame.Material;
         if (outcome.Started)
         {
-            SetStatus("You have arrived", 4);
+            // Started, but not as planned (not found after the boot, or Steam started it): say so instead, and longer.
+            SetStatus(outcome.Warning ?? "You have arrived", 4);
             var t = CreateTween();
             t.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("flare", v)), 0f, 1f, 0.6f);
-            t.TweenInterval(3.0);
+            t.TweenInterval(outcome.Warning != null ? 8.0 : 3.0);
             t.TweenCallback(Callable.From(Lift));
         }
-        else Halt(string.Join("\n", outcome.Log.TakeLast(4)));
+        else Halt(outcome.Refusal ?? string.Join("\n", outcome.Log.TakeLast(4)));
     }
 
     public void Fail(string message) => Halt(message);

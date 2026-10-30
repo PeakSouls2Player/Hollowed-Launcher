@@ -97,6 +97,9 @@ public partial class LauncherRoot : Control
         // Mods mount for a Collection session only (docs/research/mod-mount.md 9): the game folders rest vanilla.
         // LauncherWiring.Install (below) recovers a crash's leftover mounts and registers the mount step.
         _mods = new ModMountWiring(_settings);
+        _mods.DeferredRecovered += line => GD.Print($"Mods: {line}");
+        // Closing the launcher while a game runs must not leave that game's folder mounted: the close handler waits.
+        GetTree().AutoAcceptQuit = false;
         _profiles = new ProfileSwitch();
         foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
         _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings)), _mods));
@@ -586,9 +589,11 @@ public partial class LauncherRoot : Control
         // A launch that did not start prints its whole log: the step that refused says why.
         foreach (var line in outcome.Started ? outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:")) : outcome.Log)
             GD.Print($"Launch: {line}");
-        _launchFailure = outcome.Started ? null : FailureText(outcome.Log);
+        if (outcome.Warning is { } warning) GD.Print($"Launch: warning: {warning}");
+        // The refusing step's own words (e.g. DS3's Cross Mode save refusal, which names the way out), not the undo lines after it.
+        _launchFailure = outcome.Started ? outcome.Warning : outcome.Refusal ?? string.Join("\n", outcome.Log.TakeLast(3));
         // The save write needs a slot for the character first (free one, or start the game once): say what to do.
-        if (!outcome.Started && _wiring.SaveWrite.LastReport?.ProvisionQuestion is { } question)
+        if (!outcome.Started && outcome.RefusedBy == _wiring.SaveWrite.Name && _wiring.SaveWrite.LastReport?.ProvisionQuestion is { } question)
             _launchFailure = question.Text;
         // A launch that did not start shows its refusal (or the slot question), not the undo lines after it.
         if (outcome.Started) _curtain.Finish(outcome);
@@ -610,16 +615,24 @@ public partial class LauncherRoot : Control
         return outcome.Started;
     }
 
+    bool _quitting;
+
     /// <summary>
-    /// Why a launch did not start, as the player sees it: the refusing step's own line as it is (e.g. DS3's Cross Mode
-    /// save refusal, which names the way out), not the undo lines that come after it.
+    /// The window's close: a game still running (or a mount still being undone) keeps the launcher alive, hidden, until
+    /// its mods are unmounted (docs/research/mod-mount.md 11.1); otherwise it quits at once.
     /// </summary>
-    static string FailureText(IReadOnlyList<string> log)
+    async Task QuitWhenIdleAsync()
     {
-        int aborted = -1;
-        for (int i = log.Count - 1; i >= 0; i--)
-            if (log[i].StartsWith("Launch of ") && log[i].EndsWith(" aborted.")) { aborted = i; break; }
-        return aborted > 0 ? log[aborted - 1] : string.Join("\n", log.TakeLast(3));
+        if (_quitting) return;
+        _quitting = true;
+        if (_mods != null && _mods.HasPendingWork)
+        {
+            GD.Print("Mods: closing after the running game's mods are unmounted");
+            GetWindow().Hide();
+            try { await _mods.WhenIdleAsync(); }
+            catch (Exception ex) { GD.PushWarning($"Mods: waiting for the unmount failed ({ex.Message}); the next start recovers it"); }
+        }
+        GetTree().Quit();
     }
 
     /// <summary>The Collection game that is running now, if any.</summary>
@@ -682,6 +695,11 @@ public partial class LauncherRoot : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMCloseRequest)
+        {
+            _ = QuitWhenIdleAsync();
+            return;
+        }
         // Back from a game: the saves may have changed.
         if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching)
         {
