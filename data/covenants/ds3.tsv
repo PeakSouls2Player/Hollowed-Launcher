@@ -1,0 +1,31 @@
+# Dark Souls III covenants: one row per (covenant, rank). covenant_id is the covenant item (EquipParamAccessory row below
+# 20000) worn in equip slot 21 (Ds3Covenant). required = offerings in all to reach that rank; rank 0 is joining. Items are
+# family:id as the save reader reports them; reward_items held mark a reward held, and earned (a rank floor) when
+# exclusive = yes, i.e. only the covenant gives it.
+# Rank tables from the Dark Souls Wiki (Fandom), CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ ;
+# source = page@revision, https://darksouls.fandom.com/wiki/<page>. Notes are short summaries in our own words. Read only:
+# covenants belong to each game and are never mapped across games.
+covenant_id	covenant	rank	required	offering	offering_items	reward	reward_items	exclusive	codex	note	source
+10040	Warrior of Sunlight	0		Sunlight Medal	goods:375	Gold summon sign				A medal for each boss helped with.	Warrior of Sunlight (Dark Souls III)@353140
+10040	Warrior of Sunlight	1	10	Sunlight Medal	goods:375	Sacred Oath	goods:3563000	yes	Sacred Oath (Dark Souls III)		Warrior of Sunlight (Dark Souls III)@353140
+10040	Warrior of Sunlight	2	30	Sunlight Medal	goods:375	Great Lightning Spear	goods:3551000	yes	Great Lightning Spear (Dark Souls III)		Warrior of Sunlight (Dark Souls III)@353140
+10060	Way of Blue	0				Blue spirits defend you				No ranks: Blue Sentinels and Darkmoon Blades answer invasions.	Way of Blue (Dark Souls III)@354457
+10070	Blue Sentinels	0		Proof of a Concord Kept	goods:372	Summoned to defend the Way of Blue				No ranks of its own: proofs go to Yorshka as a Blade of the Darkmoon.	Blue Sentinels (Dark Souls III)@355964
+10000	Blade of the Darkmoon	0		Proof of a Concord Kept	goods:372	Summoned to defend the Way of Blue				Joined through Yorshka with the Darkmoon Loyalty gesture.	Blade of the Darkmoon (Dark Souls III)@353982
+10000	Blade of the Darkmoon	1	10	Proof of a Concord Kept	goods:372	Darkmoon Ring	ring:20330	yes	Darkmoon Ring		Blade of the Darkmoon (Dark Souls III)@353982
+10000	Blade of the Darkmoon	2	30	Proof of a Concord Kept	goods:372	Darkmoon Blade	goods:3591000	yes	Darkmoon Blade (Dark Souls III)		Blade of the Darkmoon (Dark Souls III)@353982
+10080	Rosaria's Fingers	0		Pale Tongue	goods:373	Red-orb invasions				Invade for Pale Tongues, offered to Rosaria.	Rosaria's Fingers@355145
+10080	Rosaria's Fingers	1	10	Pale Tongue	goods:373	Obscuring Ring	ring:20580	yes	Obscuring Ring		Rosaria's Fingers@355145
+10080	Rosaria's Fingers	2	30	Pale Tongue	goods:373	Man-grub's Staff	weapon:13100000	yes	Man-grub's Staff		Rosaria's Fingers@355145
+10020	Watchdogs of Farron	0		Wolf's Blood Swordgrass	goods:366	Guard Farron Keep				Summoned against intruders in the swamp.	Watchdogs of Farron@356111
+10020	Watchdogs of Farron	1	10	Wolf's Blood Swordgrass	goods:366	Old Wolf Curved Sword	weapon:6360000	yes	Old Wolf Curved Sword		Watchdogs of Farron@356111
+10020	Watchdogs of Farron	2	30	Wolf's Blood Swordgrass	goods:366	Wolf Ring and Wolf Knight's Greatshield	ring:20190,weapon:22090000	yes	Wolf Ring (Dark Souls III)		Watchdogs of Farron@356111
+10030	Aldrich Faithful	0		Human Dregs	goods:367	Guard the Cathedral and Anor Londo				Summoned against intruders.	Aldrich Faithful@353085
+10030	Aldrich Faithful	1	10	Human Dregs	goods:367	Great Deep Soul	goods:1309000	yes	Great Deep Soul		Aldrich Faithful@353085
+10030	Aldrich Faithful	2	30	Human Dregs	goods:367	Archdeacon's Great Staff	weapon:13110000	yes	Archdeacon's Great Staff		Aldrich Faithful@353085
+10050	Mound-makers	0		Vertebra Shackle	goods:374	Purple spirits				Fight host and invaders alike; shackles go to the Pit of Hollows altar.	Mound-makers@354611
+10050	Mound-makers	1	10	Vertebra Shackle	goods:374	Bloodlust	weapon:5040000	yes	Bloodlust		Mound-makers@354611
+10050	Mound-makers	2	30	Vertebra Shackle	goods:374	Warmth	goods:2470000	yes	Warmth (Dark Souls III)		Mound-makers@354611
+10090	Spears of the Church	0		Filianore's Spear Ornament	goods:379	Guard the Ringed City church				Summoned as the church's guardian boss.	Spears of the Church@364319
+10090	Spears of the Church	1	10	Filianore's Spear Ornament	goods:379	Young Grass Dew	goods:2159	yes	Young Grass Dew		Spears of the Church@364319
+10090	Spears of the Church	2	30	Filianore's Spear Ornament	goods:379	Divine Spear Fragment	goods:651	yes	Divine Spear Fragment		Spears of the Church@364319

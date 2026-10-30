@@ -45,7 +45,7 @@ public partial class NavBar : Control
     public static string GroupOf(string page) => page switch
     {
         "Bonfires" or "Map" or "Bosses" => "World",
-        "Planner" or "Respec" or "Inventory" => "Character",
+        "Planner" or "Respec" or "Inventory" or "Covenants" => "Character",
         "Saves" => "Settings",
         "Multiplayer" => "Online",
         _ => page,

@@ -31,7 +31,7 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Inventory", "Bonfires", "Map", "Bosses", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
     static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
 
@@ -237,6 +237,11 @@ public partial class LauncherRoot : Control
         _carried = carried;
         carried.WikiRequested += (meta, game) => { GoToPage("Codex"); _codex.FollowLink(meta, game); };
         AddPage(carried);
+
+        // Character > Covenants: each world's own covenant and its ranks, read from that world's save (never carried across).
+        var covenants = new CovenantsPage(_roster);
+        covenants.CodexRequested += (title, game) => { GoToPage("Codex"); _codex.OpenWikiPage(title, game); };
+        AddPage(covenants);
 
         var bonfires = new BonfiresPage(_roster, _settings);
         bonfires.WorldFocused += SetWorld;

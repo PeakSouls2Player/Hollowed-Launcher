@@ -1,0 +1,38 @@
+# Dark Souls Remastered covenants: one row per (covenant, rank). covenant_id is the save's covenant byte (DsrCovenant: 0 none .. 9).
+# required = offerings (or victories) offered in all to reach that rank; rank 0 is what joining gives. Items are family:id
+# (weapon, armor, ring, goods) as the save reader reports them; reward_items held in the inventory mark a reward as held, and
+# as earned (a rank floor) when exclusive = yes, i.e. only the covenant gives it.
+# Rank tables from the Dark Souls Wiki (Fandom), CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ ;
+# source = page@revision, https://darksouls.fandom.com/wiki/<page>. Notes are short summaries in our own words. Read only:
+# covenants belong to each game and are never mapped across games.
+covenant_id	covenant	rank	required	offering	offering_items	reward	reward_items	exclusive	codex	note	source
+1	Way of White	0				Earlier access to Petrus's miracles			Way of White	Knights and Clerics start in it; no ranks.	Way of White@359692
+2	Princess's Guard	0				Ring of the Sun Princess	ring:130	yes	Ring of the Sun Princess	Also lets Soothing and Bountiful Sunlight be cast; no ranks.	Princess's Guard@356182
+3	Warrior of Sunlight	0		Sunlight Medal	goods:375	Lightning Spear	goods:5500	yes	Lightning Spear	Gold summon sign; medals for each boss helped with.	Warrior of Sunlight@357073
+3	Warrior of Sunlight	1	10	Sunlight Medal	goods:375	Great Lightning Spear	goods:5510	yes	Great Lightning Spear	Sunlight Spear too, for the Soul of Gwyn in NG+.	Warrior of Sunlight@357073
+3	Warrior of Sunlight	2	30	Sunlight Medal	goods:375	No new reward					Warrior of Sunlight@357073
+3	Warrior of Sunlight	3	80	Sunlight Medal	goods:375	No new reward					Warrior of Sunlight@357073
+4	Darkwraith	0		Humanity	goods:500	Dark Hand	weapon:904000	yes	Dark Hand	Cracked Red Eye Orbs become available.	Darkwraith (covenant)@356214
+4	Darkwraith	1	10	Humanity	goods:500	Red Eye Orb	goods:102	yes	Red Eye Orb	Unlimited invasions; Dark Hand steals up to 3 humanity.	Darkwraith (covenant)@356214
+4	Darkwraith	2	30	Humanity	goods:500	Darksword and Dark Set	weapon:210000,armor:41000	yes	Dark Set	Found nowhere else; Dark Hand steals up to 5.	Darkwraith (covenant)@356214
+4	Darkwraith	3	80	Humanity	goods:500	Stronger Dark Hand				Dark Hand steals up to 10 humanity.	Darkwraith (covenant)@356214
+5	Path of the Dragon	0		Dragon Scale	goods:1110	Dragon Eye and Dragon Head Stone	goods:114,goods:377	yes	Dragon Head Stone	Dragon duels by sign.	Path of the Dragon@355545
+5	Path of the Dragon	1	10	Dragon Scale	goods:1110	Stronger dragon breath				Head Stone flame and Torso Stone roar grow.	Path of the Dragon@355545
+5	Path of the Dragon	2	30	Dragon Scale	goods:1110	Dragon Torso Stone	goods:378	yes	Dragon Torso Stone	Breath and roar grow again.	Path of the Dragon@355545
+5	Path of the Dragon	3	80	Dragon Scale	goods:1110	Strongest dragon breath				Last increase to breath and roar.	Path of the Dragon@355545
+6	Gravelord Servant	0		Eye of Death	goods:109	Gravelord Sword and Gravelord Sword Dance	weapon:453000,goods:5100	yes	Gravelord Sword	Curse other worlds with black phantoms.	Gravelord Servant@358612
+6	Gravelord Servant	1	10	Eye of Death	goods:109	Gravelord Greatsword Dance	goods:5110	yes	Gravelord Greatsword Dance	Gravelord dances hit harder (+0.1).	Gravelord Servant@358612
+6	Gravelord Servant	2	30	Eye of Death	goods:109	Stronger dances				Gravelord dances +0.2.	Gravelord Servant@358612
+6	Gravelord Servant	3	80	Eye of Death	goods:109	Strongest dances				Gravelord dances +0.3.	Gravelord Servant@358612
+7	Forest Hunter	0		Victories		Cat Covenant Ring	ring:103	yes	Cat Covenant Ring	Shiva trades; 1 win a Divine Blessing, 3 wins the Ring of Fog.	Forest Hunter@360114
+7	Forest Hunter	1	10	Victories		No new reward					Forest Hunter@360114
+7	Forest Hunter	2	30	Victories		No new reward					Forest Hunter@360114
+7	Forest Hunter	3	80	Victories		No new reward					Forest Hunter@360114
+8	Darkmoon Blade	0		Souvenir of Reprisal	goods:374	Blue Eye Orb and Darkmoon Blade Covenant Ring	goods:113,ring:102	yes	Darkmoon Blade Covenant Ring	Hunt sinners as a spirit of vengeance.	Blade of the Darkmoon@362353
+8	Darkmoon Blade	1	10	Souvenir of Reprisal	goods:374	Darkmoon Blade and Darkmoon Talisman	goods:5910,weapon:1366000	yes	Darkmoon Blade	Once per character.	Blade of the Darkmoon@362353
+8	Darkmoon Blade	2	30	Souvenir of Reprisal	goods:374	Stronger Darkmoon Blade				Darkmoon Blade's magic bonus grows.	Darkmoon Blade@358161
+8	Darkmoon Blade	3	80	Souvenir of Reprisal	goods:374	Strongest Darkmoon Blade				Darkmoon Blade's magic bonus grows again.	Darkmoon Blade@358161
+9	Chaos Servant	0		Humanity	goods:500	Great Chaos Fireball	goods:4500	yes	Great Chaos Fireball		Chaos Servant@357911
+9	Chaos Servant	1	10	Humanity	goods:500	No new reward					Chaos Servant@357911
+9	Chaos Servant	2	30	Humanity	goods:500	Chaos Storm	goods:4510	yes	Chaos Storm	Opens the shortcut to Lost Izalith for good.	Chaos Servant@357911
+9	Chaos Servant	3	80	Humanity	goods:500	No new reward					Chaos Servant@357911

@@ -1272,6 +1272,41 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
         Assert.True(fails.Count == 0, string.Join("\n", fails));
     }
 
+    [Ds3SavesFact]
+    public void Worn_Covenant_Is_Kept_When_The_Plan_Drops_It()
+    {
+        // Covenants belong to each save. Craft a slot that wears Warrior of Sunlight (accessory 10040) in equip slot 21, then
+        // write a plan without it (what a shared master that never held it would send): the entry and slot 21 stay.
+        string src = Path.Combine(fx.InDir, "BonfireCollection.sl2");
+        var cur = Current(Read(src, 1));
+        var (added, fa) = Run(src, new WritePlan { Game = Game.Ds3, Slot = 1, Items = [.. cur, new PlannedItem(ItemCategory.Other, 10040, 1)] }, "covenant-add");
+        Assert.True(fa.Count == 0, string.Join("\n", fa));
+        var ob = File.ReadAllBytes(added.OutputPath);
+        var s1 = Ds3Indep.Container(ob).First(e => e.Name == "USER_DATA001");
+        var plain = (byte[])s1.Plain.Clone();
+        var S = Ds3Indep.Slot.Parse(plain);
+        var cov = S.Held().Single(e => e.Id == 0x20000000u + 10040);
+        const int k = Ds3SaveWriter.CovenantSlot;
+        BinaryPrimitives.WriteUInt32LittleEndian(plain.AsSpan(S.G + 0x1F0 + 4 * k), cov.Idx & 0xFFF);
+        BinaryPrimitives.WriteUInt32LittleEndian(plain.AsSpan(S.G + 0x264 + 4 * k), 10040);
+        BinaryPrimitives.WriteUInt32LittleEndian(plain.AsSpan(S.G + 0x2BC + 4 * k), cov.H);
+        BinaryPrimitives.WriteUInt32LittleEndian(plain.AsSpan(S.IdCopy + 4 * k), cov.Id);
+        Reencrypt(ob, s1, plain);
+        string worn = Path.Combine(fx.Work, "crafted-covenant-" + Guid.NewGuid().ToString("N") + ".sl2");
+        File.WriteAllBytes(worn, ob);
+        var before = Ds3SlotLayout.Parse(Ds3SaveFile.Open(worn).Slot(1)!);
+        Assert.Equal(10040, before.Player(Ds3SlotLayout.RelEquipIds + 4 * k));
+
+        var r = new Ds3SaveWriter(fx.Names).Write(worn, Out("covenant-drop"), new WritePlan { Game = Game.Ds3, Slot = 1, Items = cur, Souls = 1234 });
+        Assert.True(r.Ok, string.Join("\n", r.Problems));
+        Assert.Contains(r.Warnings, w => w.Contains("covenant this save has joined"));
+        var after = Ds3SlotLayout.Parse(Ds3SaveFile.Open(r.OutputPath).Slot(1)!);
+        foreach (int rel in new[] { Ds3SlotLayout.RelEquipIndexes, Ds3SlotLayout.RelEquipIds, Ds3SlotLayout.RelEquipHandles })
+            Assert.Equal(before.Player(rel + 4 * k), after.Player(rel + 4 * k));
+        Assert.Contains(Read(r.OutputPath, 1).Inventory, i => i.Category == ItemCategory.Other && i.Id == 10040);
+        Assert.Equal(1234, Read(r.OutputPath, 1).Souls);
+    }
+
     static void Reencrypt(byte[] raw, Ds3Indep.Ent e, byte[] plain)
     {
         using var aes = Aes.Create();

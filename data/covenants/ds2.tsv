@@ -1,0 +1,44 @@
+# Dark Souls II: Scholar of the First Sin covenants: one row per (covenant, rank). covenant_id is the save's current-covenant
+# byte (Ds2Covenant; id order from DS2S-META, unverified on a save with a covenant). required = offerings or victories in all
+# to reach that rank; rank 0 is what joining gives. Items are ItemParam ids (family:id); reward_items held mark a reward held,
+# and earned (a rank floor) when exclusive = yes, i.e. only the covenant gives it (no = also found or sold elsewhere).
+# Rank tables from the Dark Souls Wiki (Fandom), CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ ;
+# source = page@revision, https://darksouls.fandom.com/wiki/<page>. Notes are short summaries in our own words. Read only:
+# covenants belong to each game and are never mapped across games.
+covenant_id	covenant	rank	required	offering	offering_items	reward	reward_items	exclusive	codex	note	source
+1	Heirs of the Sun	0		Sunlight Medal	goods:62120000	Sun Seal	ring:40770000	yes	Sun Seal	Gold summon sign; a medal per boss helped with.	Heirs of the Sun@362553
+1	Heirs of the Sun	1	10	Sunlight Medal	goods:62120000	No new reward					Heirs of the Sun@362553
+1	Heirs of the Sun	2	20	Sunlight Medal	goods:62120000	Sun Sword	weapon:1360000	yes	Sun Sword		Heirs of the Sun@362553
+1	Heirs of the Sun	3	30	Sunlight Medal	goods:62120000	Sunlight Spear	goods:32160000	yes	Sunlight Spear (Dark Souls II)	Usable even after leaving.	Heirs of the Sun@362553
+2	Blue Sentinels	0		Token of Fidelity	goods:62100000	Guardian's Seal	ring:40720000	yes	Guardian's Seal	Defend Way of Blue members from invaders.	Blue Sentinels@362456
+2	Blue Sentinels	1	50	Token of Fidelity	goods:62100000	Spirit Tree Shield	weapon:11300000	yes	Spirit Tree Shield	Faint blue aura as a phantom.	Blue Sentinels@362456
+2	Blue Sentinels	2	150	Token of Fidelity	goods:62100000	Wrath of the Gods	goods:32110000	no	Wrath of the Gods (Dark Souls II)	Strong blue aura as a phantom.	Blue Sentinels@362456
+2	Blue Sentinels	3	500	Token of Fidelity	goods:62100000	Bountiful Sunlight	goods:32080000	yes	Bountiful Sunlight (Dark Souls II)		Blue Sentinels@362456
+3	Brotherhood of Blood	0		Token of Spite	goods:62110000	Crest of Blood	ring:40730000	yes	Crest of Blood	Titchy Gren trades with members.	Brotherhood of Blood@362457
+3	Brotherhood of Blood	1	50	Token of Spite	goods:62110000	Curved Twinblade	weapon:5360000	no	Curved Twinblade	Faint red aura as a phantom.	Brotherhood of Blood@362457
+3	Brotherhood of Blood	2	150	Token of Spite	goods:62110000	Crescent Sickle	weapon:3040000	no	Crescent Sickle	Strong red aura as a phantom.	Brotherhood of Blood@362457
+3	Brotherhood of Blood	3	500	Token of Spite	goods:62110000	Great Chaos Fireball, Nahr Alma Set, Scythe of Nahr Alma	goods:33040000,weapon:3050000,armor:27830100	yes	Scythe of Nahr Alma		Brotherhood of Blood@362457
+4	Way of Blue	0		Invaders defeated		Blue Seal	ring:40740000	yes	Blue Seal	Blue Sentinels may answer when you are invaded.	Way of Blue@362449
+4	Way of Blue	1	1	Invaders defeated		Bloodbite Ring	ring:40110000	no	Bloodbite Ring (Dark Souls II)		Way of Blue@362449
+4	Way of Blue	2	5	Invaders defeated		Hush	goods:31230000	no	Hush (Dark Souls II)		Way of Blue@362449
+4	Way of Blue	3	10	Invaders defeated		Blue Tearstone Ring	ring:40280000	no	Blue Tearstone Ring (Dark Souls II)		Way of Blue@362449
+5	Rat King	0		Rat Tail	goods:62140000	Crest of the Rat	ring:40700000	yes	Crest of the Rat	Pull players into the Rat King's domain.	Rat King (covenant)@362461
+5	Rat King	1	10	Rat Tail	goods:62140000	10 Small Smooth & Silky Stones	goods:50885000	no	Small Smooth & Silky Stone		Rat King (covenant)@362461
+5	Rat King	2	20	Rat Tail	goods:62140000	10 Smooth & Silky Stones	goods:50880000	no	Smooth & Silky Stone		Rat King (covenant)@362461
+5	Rat King	3	35	Rat Tail	goods:62140000	Slumbering Dragoncrest Ring	ring:40460000	yes	Slumbering Dragoncrest Ring (Dark Souls II)		Rat King (covenant)@362461
+6	Bell Keepers	0		Victories		Bell Keeper's Seal	ring:40710000	yes	Bell Keeper's Seal	Guard the belfries against intruders.	Bell Keepers@362455
+6	Bell Keepers	1	10	Victories		Titanite Slab	goods:60990000	no	Titanite Slab (Dark Souls II)		Bell Keepers@362455
+6	Bell Keepers	2	30	Victories		Hidden Weapon	goods:31250000	yes	Hidden Weapon (Dark Souls II)		Bell Keepers@362455
+6	Bell Keepers	3	100	Victories		Bell Keeper Set	armor:27530100	yes	Bell Keeper Set		Bell Keepers@362455
+7	Dragon Remnants	0		Dragon Scale	goods:62130000	Ancient Dragon Seal and Dragon Eye	ring:40780000,goods:62070000	yes	Ancient Dragon Seal	Duel by Dragon Eye sign for scales.	Dragon Remnants@362459
+7	Dragon Remnants	1	10	Dragon Scale	goods:62130000	Dragon Head Stone	goods:60405000	yes	Dragon Head Stone (Dark Souls II)		Dragon Remnants@362459
+7	Dragon Remnants	2	20	Dragon Scale	goods:62130000	Dragon Torso Stone	goods:60406000	yes	Dragon Torso Stone (Dark Souls II)		Dragon Remnants@362459
+7	Dragon Remnants	3	30	Dragon Scale	goods:62130000	Black Dragon Greatsword	weapon:1920000	yes	Black Dragon Greatsword		Dragon Remnants@362459
+8	Company of Champions	0		Awestone	goods:62150000	Champion's Tablet	goods:50940000	yes	Champion's Tablet	Harder enemies, no friendly summons.	Company of Champions@364743
+8	Company of Champions	1	10	Awestone	goods:62150000	Great Magic Weapon	goods:31190000	no	Great Magic Weapon (Dark Souls II)		Company of Champions@364743
+8	Company of Champions	2	25	Awestone	goods:62150000	First Dragon Ring	ring:40040000	yes	First Dragon Ring		Company of Champions@364743
+8	Company of Champions	3	50	Awestone	goods:62150000	Vanquisher's Seal	ring:40760000	yes	Vanquisher's Seal		Company of Champions@364743
+9	Pilgrims of Dark	0		Dark chasms cleared		Abyss Seal	ring:40750000	yes	Abyss Seal	Hexes 7% stronger for 30 HP a cast.	Pilgrims of Dark@362462
+9	Pilgrims of Dark	1	1	Dark chasms cleared		Resonant Soul	goods:35030000	yes	Resonant Soul	One Dark Chasm of Old cleared.	Pilgrims of Dark@362462
+9	Pilgrims of Dark	2	3	Dark chasms cleared		Great Resonant Soul	goods:35040000	yes	Great Resonant Soul	Three chasms cleared and every beacon lit.	Pilgrims of Dark@362462
+9	Pilgrims of Dark	3	4	Dark chasms cleared		Climax and Xanthous Set	goods:35050000,armor:21340100	yes	Climax	The Darklurker defeated; the chasm stays open.	Pilgrims of Dark@362462

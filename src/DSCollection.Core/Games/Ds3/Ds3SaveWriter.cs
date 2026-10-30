@@ -534,6 +534,8 @@ public sealed class Ds3SaveWriter : ISaveWriter
 
     static readonly int[] RightHandSlots = [1, 3, 5], LeftHandSlots = [0, 2, 4], RingSlots = [17, 18, 19, 20];
     const int HeadSlot = 12;
+    /// <summary>Equip slot of the covenant item. Covenants belong to each save: the entry worn there is never removed.</summary>
+    public const int CovenantSlot = 21;
 
     static bool IsHandSlot(int k) => k is >= 0 and <= 5;
     static bool IsArmorSlot(int k) => k is >= 12 and <= 15;
@@ -698,6 +700,15 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 var f = FromExisting(e);
                 finals.Add(f); autoKept.Add(f);
                 c.Warnings.Add($"kept {Describe(e.TypedId)} (held entry {e.Position}) although the plan does not list it: one of the six extra item records after the quick slots points at it and their purpose is unknown");
+                continue;
+            }
+            // The covenant this save has joined is its own (never synced or mapped from another game): a plan that drops the
+            // worn covenant item, say because the shared master does not hold it, keeps the entry and the slot as they are.
+            if (curEquip[CovenantSlot] == e)
+            {
+                var f = FromExisting(e);
+                finals.Add(f); autoKept.Add(f);
+                c.Warnings.Add($"kept {Describe(e.TypedId)} (held entry {e.Position}) although the plan does not list it: it is the covenant this save has joined, and covenants are never synced between games");
                 continue;
             }
             if (e.Kind == 4 && _names.IsMagicRow(e.Id) && attuned.Contains(e.Id))
