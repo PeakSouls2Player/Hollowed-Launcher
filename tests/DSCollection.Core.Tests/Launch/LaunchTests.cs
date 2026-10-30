@@ -36,6 +36,25 @@ public sealed class AutoBootSettingsTests
     }
 
     [Fact]
+    public void ToIni_WritesTheWarpOnlyWhenABonfireIsSet()
+    {
+        Assert.DoesNotContain("warp_bonfire", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());
+        var ini = BonfireBoot.Ds3(AutoBootSettings.DefaultFor(Game.Ds3), 14000000).ToIni();
+        Assert.Contains("warp_bonfire = 4002950\r\n", ini);
+        Assert.Contains("warp_flag = 14000000\r\n", ini);
+        Assert.Contains("reveal_delay_ms = 1500\r\n", ini);
+    }
+
+    [Theory]
+    [InlineData(14000000u, 4002950)] // Firelink Shrine
+    [InlineData(13000005u, 3002955)] // Tower on the Wall
+    [InlineData(13000009u, 3002950)] // High Wall of Lothric, the one exception
+    [InlineData(13010000u, 3012950)] // Lothric Castle
+    [InlineData(15110001u, 5112951)] // Filianore's Rest
+    public void Ds3EntityFromLitFlag_MatchesTheGamesBonfireIds(uint flag, int entity) =>
+        Assert.Equal(entity, BonfireBoot.Ds3EntityFromLitFlag(flag));
+
+    [Fact]
     public void ToIni_RejectsLineBreaks()
     {
         var settings = new AutoBootSettings { Input = "auto\r\nenabled = 0" };

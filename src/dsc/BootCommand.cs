@@ -17,7 +17,7 @@ public static class BootCommand
           dsc boot <dsr|ds2|ds3> [--start steam|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
                    [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off] [--no-fallback] [--offline]
                    [--overlay] [--rest-anims 68000-68999] [--interval ms] [--hold ms] [--settle ms]
-                   [--close-after <save file>]
+                   [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms]
 
           --start         steam (default: steam://rungameid) or an exe that starts the game, such as
                           ds3sc_launcher.exe for Seamless Co-op or the game exe with a mod loader next to it
@@ -31,6 +31,8 @@ public static class BootCommand
                           quit to title: nothing is closed, synced or written
           --rest-anims    animation ids that count as seated at a bonfire (see dscboot.log "overlay: anim")
           --interval, --hold, --settle   press cadence and settle time in ms (dscboot.ini interval_ms, hold_ms, settle_ms)
+          --bonfire       DS3: once in the world, warp to the bonfire with this lit flag (BonfireWarpParam
+                          eventflagId, data/difficulty/bonfires.tsv) if it is lit, before the game is shown
           --close-after   after the boot, the first half of a trip to another game: quit to the title through the
                           overlay (turns --overlay on), close the game fast once <save file> is quiet (GameCloser),
                           and print how long each part took
@@ -77,6 +79,8 @@ public static class BootCommand
                 case "--interval": settings = settings with { IntervalMs = int.Parse(Next()) }; break;
                 case "--hold": settings = settings with { HoldMs = int.Parse(Next()) }; break;
                 case "--settle": settings = settings with { SettleMs = int.Parse(Next()) }; break;
+                case "--bonfire": settings = BonfireBoot.Ds3(settings, uint.Parse(Next())); break;
+                case "--reveal-delay": settings = settings with { RevealDelayMs = int.Parse(Next()) }; break;
                 case "--close-after":
                     closeAfter = Next();
                     settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };

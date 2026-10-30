@@ -10,6 +10,7 @@
 #include <cstdarg>
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -19,7 +20,9 @@
 #include "memory.h"
 #include "cloak.h"
 #include "casts.h"
+#include "gamecalls.h"
 #include "overlay.h"
+#include "fps.h"
 
 namespace autoboot {
 
@@ -64,6 +67,10 @@ struct Config {
     DWORD hideStallMs = 45000;   // hidden this long with no loading or player seen: try the next way of hiding (DS2 takes ~23 s to start loading)
     std::string hide = "cloak";  // cloak | alpha | off: keep the game's window out of sight until in the world
     bool mute = true;            // mute the game's audio for the same time
+    DWORD revealDelayMs = 0;     // stay hidden this much longer once in the world (DS3's loading card outlasts the player check)
+    int warpBonfire = 0;         // once in the world, warp here before showing the game (DS3: bonfire entity id, e.g. 4002950)
+    DWORD warpFlag = 0;          // the bonfire's lit flag; warp only when it is set (0: do not check)
+    DWORD warpTimeoutMs = 60000; // give up waiting for the warp's load after this
 };
 
 static std::string IniString(const wchar_t* key, const char* fallback) {
@@ -120,6 +127,10 @@ static Config LoadConfig(GameId game) {
     c.noStateMs = IniInt(L"no_state_ms", c.noStateMs);
     c.logoWindowMs = IniInt(L"logo_window_ms", c.logoWindowMs);
     c.hideStallMs = IniInt(L"hide_stall_ms", c.hideStallMs);
+    c.revealDelayMs = IniInt(L"reveal_delay_ms", c.revealDelayMs);
+    c.warpBonfire = static_cast<int>(IniInt(L"warp_bonfire", 0));
+    c.warpFlag = IniInt(L"warp_flag", 0);
+    c.warpTimeoutMs = IniInt(L"warp_timeout_ms", c.warpTimeoutMs);
     return c;
 }
 
@@ -206,6 +217,57 @@ static void DumpImage(GameId game) {
     Log("dumped %zu bytes of the game image to %ls", image.size, name);
 }
 
+// Bonfire boot, route B: with the character in the world and the game still hidden, warp to the
+// launcher's bonfire through the game's own Travel call, then wait out that second load.
+// "WARP <ok|not-lit|unsupported|no-load|timeout> ..." in the log.
+static void WarpToBonfire(const Config& c, GameState& state) {
+    const ULONGLONG start = GetTickCount64();
+    if (!calls::Init(state) || !calls::Ready()) {
+        Log("WARP unsupported: %s", calls::Describe().c_str());
+        return;
+    }
+    if (c.warpFlag) {
+        int lit = calls::EventFlag(c.warpFlag);
+        if (lit != 1) {
+            Log("WARP not-lit: bonfire %d, flag %lu reads %d; staying where the save put us", c.warpBonfire,
+                static_cast<unsigned long>(c.warpFlag), lit);
+            return;
+        }
+    }
+    if (!calls::WarpToBonfire(c.warpBonfire)) {
+        Log("WARP unsupported: no warp call for bonfire %d on this build", c.warpBonfire);
+        return;
+    }
+    Log("warp: requested bonfire %d", c.warpBonfire);
+    // The warp first unloads the player (or raises the loading flag), then loads the new map.
+    bool left = false;
+    ULONGLONG loadedSince = 0;
+    while (GetTickCount64() - start < c.warpTimeoutMs) {
+        ULONGLONG now = GetTickCount64();
+        Tri player = state.PlayerLoaded();
+        Tri loading = state.Loading();
+        if (!left) {
+            if (player == Tri::No || loading == Tri::Yes) {
+                left = true;
+                Log("warp: left the map after %llums", now - start);
+            } else if (now - start >= 10000) {
+                Log("WARP no-load: nothing happened 10 s after the call");
+                return;
+            }
+        } else if (player == Tri::Yes && loading != Tri::Yes) {
+            if (!loadedSince) loadedSince = now;
+            if (now - loadedSince >= c.settleMs) {
+                Log("WARP ok: bonfire %d after %llums", c.warpBonfire, now - start);
+                return;
+            }
+        } else {
+            loadedSince = 0;
+        }
+        Sleep(50);
+    }
+    Log("WARP timeout after %llums", GetTickCount64() - start);
+}
+
 static void Press(const Config& c, bool useXInput, size_t index) {
     bool both = c.input == "auto";
     if (useXInput && !c.buttons.empty()) xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
@@ -221,6 +283,9 @@ static DWORD WINAPI Run(LPVOID) {
         return 0;
     }
     Config c = LoadConfig(game);
+    // Frame rate unlock ([fps]): before anything else, so the DSR/DS2 unlocks see the game's
+    // D3D and dinput set-up. Off or cap 60 = the game as shipped.
+    fps::Start(game);
     // Hide first: the overlay's start (a D3D device to find Present) can hold this up long
     // enough for the game's first screens to show.
     if (c.enabled && c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
@@ -355,7 +420,6 @@ static DWORD WINAPI Run(LPVOID) {
         if (player == Tri::Yes && seenNotLoaded) {
             if (!loadedSince) loadedSince = now;
             if (now - loadedSince >= c.settleMs && (loading != Tri::Yes || now - loadedSince >= 10000)) {
-                Stage(4, "world");
                 result = "ok";
                 break;
             }
@@ -376,6 +440,11 @@ static DWORD WINAPI Run(LPVOID) {
 
     xinput::SetFakeButtons(0);
     xinput::SetPresent(false);
+    if (strcmp(result, "ok") == 0 && c.autoload) {
+        if (c.warpBonfire) WarpToBonfire(c, state);
+        if (c.revealDelayMs) Sleep(c.revealDelayMs);
+        Stage(4, "world");
+    }
     cloak::End();
     // The overlay reads the pad and blocks game input through the same hooks, so they stay.
     if (!overlay::Enabled()) xinput::RemoveHooks();

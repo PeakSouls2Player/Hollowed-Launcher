@@ -34,9 +34,13 @@ bool OpenTravelMenu();
 // Quit to the title screen the way the system menu does: the game saves first.
 bool QuitToTitle();
 
+// An event flag's value: 1 set, 0 clear, -1 when this build has no reader.
+int EventFlag(uint32_t flag);
+
 // Route B of bonfire boot (owned by the "Skip title screen" thread): warp the loaded
-// character to a bonfire (DS3 BonfireWarpParam row id, DS2 / DSR bonfire id).
-// Returns false while not implemented for this game or build.
+// character to a bonfire. DS3: the bonfire's entity id as the game's last-bonfire field holds
+// it (Firelink Shrine 4002950). Returns false where not implemented for this game or build.
+// Does not check the bonfire is lit; EventFlag on its BonfireWarpParam eventflagId does.
 bool WarpToBonfire(int id);
 
 // For the difficulty work: apply a SpEffect to the player. Not implemented yet.

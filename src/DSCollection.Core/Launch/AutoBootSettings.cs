@@ -65,6 +65,25 @@ public sealed record AutoBootSettings
     /// </summary>
     public bool Ds3Casts { get; init; }
 
+    /// <summary>
+    /// Stay hidden this much longer once the character is in the world, before the game is shown. DS3 still has its
+    /// loading card up when the player check passes (loading-speed thread, 2026-10-30).
+    /// </summary>
+    public int RevealDelayMs { get; init; }
+
+    /// <summary>
+    /// Bonfire boot: once in the world, and still hidden, warp to this bonfire through the game's own Travel call,
+    /// then show the game. DS3: the bonfire's entity id (Firelink Shrine 4002950, see <see cref="BonfireBoot"/>).
+    /// Null stays where the save left the character. DSR and DS2 ignore it for now.
+    /// </summary>
+    public int? WarpBonfire { get; init; }
+
+    /// <summary>The bonfire's lit flag (DS3: its BonfireWarpParam eventflagId). The DLL warps only when it is set.</summary>
+    public uint? WarpFlag { get; init; }
+
+    /// <summary>The frame rate cap (its own [fps] section); null or 60 leaves the game's frame rate as shipped.</summary>
+    public FpsSettings? Fps { get; init; }
+
     /// <summary>The in-game overlay (its own [overlay] section); null leaves it off.</summary>
     public OverlaySettings? Overlay { get; init; }
 
@@ -77,7 +96,7 @@ public sealed record AutoBootSettings
     {
         // DS2 stalled on its logos while DWM-cloaked (2026-10-30), so it is hidden by transparency instead.
         Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"], Hide = "alpha" },
-        Game.Ds3 => new AutoBootSettings { Ds3Casts = true },
+        Game.Ds3 => new AutoBootSettings { Ds3Casts = true, RevealDelayMs = 1500 },
         _ => new AutoBootSettings(),
     };
 
@@ -99,11 +118,18 @@ public sealed record AutoBootSettings
         Line(sb, "settle_ms", SettleMs);
         Line(sb, "hide", Hide);
         Line(sb, "mute", Mute ? "1" : "0");
+        if (RevealDelayMs > 0) Line(sb, "reveal_delay_ms", RevealDelayMs);
+        if (WarpBonfire is int bonfire)
+        {
+            Line(sb, "warp_bonfire", bonfire);
+            if (WarpFlag is uint flag) Line(sb, "warp_flag", flag.ToString(CultureInfo.InvariantCulture));
+        }
         if (Ds3Casts)
         {
             sb.Append("[casts]\r\n");
             Line(sb, "enabled", "1");
         }
+        if (Fps is not null) sb.Append(Fps.ToIniSection());
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
         return sb.ToString();
     }

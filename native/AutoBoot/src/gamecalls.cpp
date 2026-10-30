@@ -21,10 +21,13 @@ struct Build {
     uintptr_t travelMenu;   // function, exe-relative
     intptr_t animOffset;    // PlayerIns + this -> anim module
     intptr_t quitoutOffset; // [MenuMan] + this, write 1
+    uintptr_t luaEventMan;  // static, exe-relative: the event manager the Travel menu warps through
+    uintptr_t luaWarp;      // function, exe-relative: (manager, a, bonfire - 1000, c), runs the game's "Lua_Warp"
+    uintptr_t eventFlag;    // function, exe-relative: (unused, flag id) -> bool, reads an event flag
 };
 
 static const Build kBuilds[] = {
-    {"ds3-1.15.2", GameId::Ds3, 0x477fdb8, 0x4763258, 0xbecff0, 0x1f90, 0x250},
+    {"ds3-1.15.2", GameId::Ds3, 0x477fdb8, 0x4763258, 0xbecff0, 0x1f90, 0x250, 0x4751b08, 0x475f00, 0x4ab310},
 };
 
 static const Build* g_build = nullptr;
@@ -105,7 +108,25 @@ bool QuitToTitle() {
     return true;
 }
 
-bool WarpToBonfire(int) { return false; }
+int EventFlag(uint32_t flag) {
+    if (!g_build || !g_build->eventFlag) return -1;
+    // The Travel menu's own lit check: it reads the flag manager itself and ignores rcx.
+    auto fn = reinterpret_cast<bool (*)(void*, uint32_t)>(Exe(g_build->eventFlag));
+    return fn(nullptr, flag) ? 1 : 0;
+}
+
+bool WarpToBonfire(int id) {
+    if (!g_build || !g_build->luaWarp || id <= 1000) return false;
+    uintptr_t manager = 0;
+    if (!ReadPtr(Exe(g_build->luaEventMan), manager) || !manager) return false;
+    // What the Travel menu runs on a pick: the game's "Lua_Warp" with the bonfire's entity id
+    // minus 1000, the same value the menu stores for its selection (GameMan + 0xAD8 - 1000).
+    // DS3 1.15 cheat tables pass it as both first arguments; the third is a menu entry's short,
+    // -1 here. docs/research/autoboot.md, bonfire boot rows.
+    auto fn = reinterpret_cast<void (*)(uintptr_t, int, int, int)>(Exe(g_build->luaWarp));
+    fn(manager, id - 1000, id - 1000, -1);
+    return true;
+}
 bool ApplySpEffect(int) { return false; }
 
 }  // namespace calls
