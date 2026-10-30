@@ -68,17 +68,23 @@ public partial class MultiplayerTab : Control
         var margin = new MarginContainer();
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         foreach (var side in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride($"margin_{side}", 24);
+            margin.AddThemeConstantOverride($"margin_{side}", side is "left" or "right" ? 96 : side == "top" ? 36 : 28);
         AddChild(margin);
 
         var root = new VBoxContainer();
-        root.AddThemeConstantOverride("separation", 16);
+        root.AddThemeConstantOverride("separation", 18);
         margin.AddChild(root);
 
+        // Same header as the launcher's other pages: caption, title, one italic line.
         var header = new HBoxContainer();
-        header.AddChild(new Label { Text = "Multiplayer", ThemeTypeVariation = "HeaderLarge" });
+        var titles = new VBoxContainer();
+        titles.AddThemeConstantOverride("separation", 0);
+        titles.AddChild(new Label { Text = "PLAY TOGETHER", ThemeTypeVariation = "Caption" });
+        titles.AddChild(new Label { Text = "Online", ThemeTypeVariation = "TitleLabel" });
+        titles.AddChild(new Label { Text = "Co-op and the private server, only ever with other Collection players on the same version.", ThemeTypeVariation = "ItalicLabel" });
+        header.AddChild(titles);
         header.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        _status = new Label();
+        _status = new Label { ThemeTypeVariation = "Caption", SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Pass };
         header.AddChild(_status);
         root.AddChild(header);
 
@@ -136,7 +142,7 @@ public partial class MultiplayerTab : Control
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 8);
         inner.AddChild(box);
-        box.AddChild(new Label { Text = title, ThemeTypeVariation = "HeaderSmall" });
+        box.AddChild(new Label { Text = title.ToUpperInvariant(), ThemeTypeVariation = "Caption" });
         var body = new VBoxContainer();
         body.AddThemeConstantOverride("separation", 6);
         box.AddChild(body);
@@ -158,13 +164,14 @@ public partial class MultiplayerTab : Control
         _refreshQueued = false;
         var hub = Hub;
 
-        _status.Text = $"Collection {hub.CollectionVersion}  ·  " + (hub.SignInState, hub.Connected) switch
+        _status.Text = (hub.SignInState, hub.Connected) switch
         {
-            (SignInState.SignedIn, true) => "Online",
-            (SignInState.SignedIn, false) => "Connecting…",
-            (SignInState.SigningIn, _) => "Signing in…",
-            _ => "Signed out",
+            (SignInState.SignedIn, true) => "ONLINE",
+            (SignInState.SignedIn, false) => "CONNECTING…",
+            (SignInState.SigningIn, _) => "SIGNING IN…",
+            _ => "SIGNED OUT",
         };
+        _status.TooltipText = $"Collection {hub.CollectionVersion}";
         _error.Text = hub.Error ?? "";
         _error.Visible = hub.Error is not null;
 
@@ -265,7 +272,8 @@ public partial class MultiplayerTab : Control
     {
         Clear(_invites);
         var invites = hub.Invites;
-        _invites.GetParent().GetParent().GetParent().GetParent<Control>().Visible = invites.Count > 0;
+        // The section's panel (body -> box -> margin -> panel). One more level up is the whole left column.
+        _invites.GetParent().GetParent().GetParent<Control>().Visible = invites.Count > 0;
         foreach (var invite in invites)
         {
             var row = new HBoxContainer();
