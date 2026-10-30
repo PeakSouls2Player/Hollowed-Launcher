@@ -1,0 +1,598 @@
+merchant	row	category	item	price	cost_item	cost_count	stock	unlock	bosses
+# What DARK SOULS III merchants sell, from the game's ShopLineupParam (Game/Data0.bdt), written by tools/NpcShops + a one-off script
+# (rows mapped to merchants by Smithbox's row names and row ranges; unlock lines in our own words, checked against the
+# wikis' Wares tables). Item and cost names are NOT here: the launcher reads them from the player's own game text.
+# merchant: data/npcs/merchants.tsv id. category: weapon, ammo, armor, ring, goods, spell (the game text's category).
+# price: souls (0 = free). cost_item/cost_count: a trade's other cost, a goods id (boss soul), or empty.
+# stock: how many before it sells out, -1 = unlimited. unlock: when it goes on sale, empty = from the start.
+# bosses: data/bosses/ds3.tsv ids that must be felled first (the launcher marks the line locked until then).
+ludleth	30000	weapon	10100000	0	712	1	1		champion-gundyr
+ludleth	30001	ring	20550	0	712	1	1		champion-gundyr
+ludleth	30020	weapon	16040000	0	714	1	1		dancer-of-the-boreal-valley
+ludleth	30021	goods	3503000	5000	714	1	1		dancer-of-the-boreal-valley
+ludleth	30030	weapon	3040000	0	715	1	1		crystal-sage
+ludleth	30031	goods	1373000	1500	715	1	1		crystal-sage
+ludleth	30040	weapon	6200000	0	717	1	1		abyss-watchers
+ludleth	30041	weapon	6300000	10000	717	1	1		abyss-watchers
+ludleth	30050	weapon	6320000	10000	718	1	1		oceiros-the-consumed-king
+ludleth	30051	goods	1370000	10000	718	1	1		oceiros-the-consumed-king
+ludleth	30060	weapon	8180000	0	719	1	1		vordt-of-the-boreal-valley
+ludleth	30061	ring	20790	0	719	1	1		vordt-of-the-boreal-valley
+ludleth	30070	weapon	8190000	0	720	1	1		old-demon-king
+ludleth	30071	goods	2456000	5000	720	1	1		old-demon-king
+ludleth	30080	weapon	7110000	0	721	1	1		dragonslayer-armour
+ludleth	30081	weapon	22040000	0	721	1	1		dragonslayer-armour
+ludleth	30090	weapon	9160000	10000	722	1	1		nameless-king
+ludleth	30091	weapon	4080000	5000	722	1	1		nameless-king
+ludleth	30092	goods	3553000	5000	722	1	1		nameless-king
+ludleth	30110	weapon	6170000	3000	724	1	1		pontiff-sulyvahn
+ludleth	30111	weapon	6180000	3000	724	1	1		pontiff-sulyvahn
+ludleth	30120	weapon	14130000	5000	725	1	1		aldrich-devourer-of-gods
+ludleth	30121	goods	3730000	5000	725	1	1		aldrich-devourer-of-gods
+ludleth	30130	weapon	6290000	0	726	1	1		high-lord-wolnir
+ludleth	30131	goods	2407000	0	726	1	1		high-lord-wolnir
+ludleth	30140	weapon	9170000	1000	727	1	1		curse-rotted-greatwood
+ludleth	30141	weapon	6310000	1000	727	1	1		curse-rotted-greatwood
+ludleth	30153	goods	3505000	0	728	1	1		
+ludleth	30160	goods	1308000	0	729	1	1		deacons-of-the-deep
+ludleth	30161	weapon	2160000	0	729	1	1		deacons-of-the-deep
+ludleth	30170	weapon	6260000	0	731	1	1		twin-princes
+ludleth	30171	weapon	6280000	5000	731	1	1		twin-princes
+ludleth	30180	weapon	6230000	0	732	1	1		yhorm-the-giant
+ludleth	30181	weapon	22070000	0	732	1	1		yhorm-the-giant
+ludleth	30190	weapon	6340000	15000	733	1	1		soul-of-cinder
+ludleth	30191	goods	3552000	10000	733	1	1		soul-of-cinder
+ludleth	30200	weapon	7120000	0	739	1	1		
+ludleth	30201	weapon	11030000	0	739	1	1		
+ludleth	30210	goods	2630000	0	743	1	1		
+ludleth	30211	ring	20020	5000	743	1	1		
+ludleth	30220	weapon	10180000	10000	744	1	1		sister-friede
+ludleth	30221	weapon	12070000	3000	744	1	1		sister-friede
+ludleth	30230	weapon	2260000	20000	745	1	1		slave-knight-gael
+ludleth	30231	weapon	14190000	5000	745	1	1		slave-knight-gael
+ludleth	30240	weapon	4130000	10000	746	1	1		demon-prince
+ludleth	30241	goods	2660000	10000	746	1	1		demon-prince
+ludleth	30250	weapon	5060000	5000	747	1	1		darkeater-midir
+ludleth	30251	goods	1376000	15000	747	1	1		darkeater-midir
+yoel	40000	weapon	11040000	12000			1		
+yoel	40001	goods	2145	50			1		
+yoel	40002	ring	20210	5000			3		
+yoel	40003	ring	20440	5000			1		
+yoel	40004	ring	20560	5000			1		
+yoel	40005	goods	274	4500			-1		
+yoel	40006	goods	311	100			-1		
+yoel	50000	goods	1300000	1000			1		
+yoel	50001	goods	1302000	2000			1		
+yoel	50002	goods	1310000	4500			1		
+yoel	50003	goods	1330000	4500			1		
+yoel	50100	goods	1374000	5000			1	After Yoel has drawn out your true strength	
+shrine-handmaid	110000	weapon	1000000	300			-1		
+shrine-handmaid	110001	weapon	2000000	600			-1		
+shrine-handmaid	110003	weapon	4030000	600			-1		
+shrine-handmaid	110004	weapon	10030000	1500			-1		
+shrine-handmaid	110005	weapon	13050000	500			-1		
+shrine-handmaid	110006	weapon	13060000	500			-1		
+shrine-handmaid	110007	weapon	20040000	800			-1		
+shrine-handmaid	110008	weapon	20180000	600			-1		
+shrine-handmaid	110009	weapon	20220000	500			-1		
+shrine-handmaid	110011	weapon	20230000	800			-1		
+shrine-handmaid	110012	weapon	23000000	300			-1		
+shrine-handmaid	110013	armor	70000000	500			-1		
+shrine-handmaid	110014	armor	70001000	800			-1		
+shrine-handmaid	110015	armor	70002000	500			-1		
+shrine-handmaid	110016	armor	70003000	500			-1		
+shrine-handmaid	110017	goods	271	500			6		
+shrine-handmaid	110018	goods	280	600			-1		
+shrine-handmaid	110019	goods	292	100			-1		
+shrine-handmaid	110020	goods	350	500			-1		
+shrine-handmaid	110021	goods	370	10			-1		
+shrine-handmaid	110022	goods	100	500			1		
+shrine-handmaid	110023	goods	385	2000			1		
+shrine-handmaid	110024	goods	500	2500			3		
+shrine-handmaid	110025	goods	2013	20000			1		
+shrine-handmaid	110026	goods	1200000	1000			1		
+shrine-handmaid	110027	goods	1300000	2000			1		
+shrine-handmaid	110028	goods	3490000	500			1		
+shrine-handmaid	110029	weapon	400600	5			-1		
+shrine-handmaid	110030	weapon	404300	10			-1		
+shrine-handmaid	110050	goods	294	500			6	After giving her the Mortician's Ashes	
+shrine-handmaid	110051	goods	330	500			-1	After giving her the Mortician's Ashes	
+shrine-handmaid	110052	goods	334	1500			3	After giving her the Mortician's Ashes	
+shrine-handmaid	110053	goods	340	300			-1	After giving her the Mortician's Ashes	
+shrine-handmaid	110054	goods	500	2500			3	After giving her the Mortician's Ashes	
+shrine-handmaid	110055	goods	2009	1500			1	After giving her the Mortician's Ashes	
+shrine-handmaid	110100	weapon	14020000	3500			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110101	armor	76001000	800			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110102	armor	76002000	500			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110103	armor	76003000	500			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110104	ring	20000	1500			1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110105	goods	260	1000			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110106	goods	331	1000			3	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110107	goods	341	600			6	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110108	goods	343	500			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110109	goods	461	1500			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110110	weapon	400400	100			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110111	goods	1000	800			-1	After giving her the Dreamchaser's Ashes	
+shrine-handmaid	110150	weapon	8020000	2500			-1	After giving her the Paladin's Ashes	
+shrine-handmaid	110151	weapon	7040000	4000			-1	After giving her the Paladin's Ashes	
+shrine-handmaid	110152	weapon	13270000	3000			-1	After giving her the Paladin's Ashes	
+shrine-handmaid	110153	ring	20670	2500			1	After giving her the Paladin's Ashes	
+shrine-handmaid	110154	goods	271	500			-1	After giving her the Paladin's Ashes	
+shrine-handmaid	110155	goods	272	1000			4	After giving her the Paladin's Ashes	
+shrine-handmaid	110156	goods	296	500			-1	After giving her the Paladin's Ashes	
+shrine-handmaid	110157	goods	304	500			-1	After giving her the Paladin's Ashes	
+shrine-handmaid	110200	goods	290	50			-1	After giving her the Grave Warden's Ashes	
+shrine-handmaid	110201	goods	335	1000			-1	After giving her the Grave Warden's Ashes	
+shrine-handmaid	110202	goods	460	1500			-1	After giving her the Grave Warden's Ashes	
+shrine-handmaid	110203	goods	500	2500			3	After giving her the Grave Warden's Ashes	
+shrine-handmaid	110204	goods	1000	800			-1	After giving her the Grave Warden's Ashes	
+shrine-handmaid	110250	goods	272	1000			-1	After giving her the Excrement-Covered Ashes	
+shrine-handmaid	110251	goods	293	50			-1	After giving her the Excrement-Covered Ashes	
+shrine-handmaid	110252	goods	303	50			-1	After giving her the Excrement-Covered Ashes	
+shrine-handmaid	110253	goods	458	1500			-1	After giving her the Excrement-Covered Ashes	
+shrine-handmaid	110300	goods	276	500			-1	After giving her the Prisoner Chief's Ashes	
+shrine-handmaid	110301	goods	336	1000			-1	After giving her the Prisoner Chief's Ashes	
+shrine-handmaid	110302	armor	99000000	5000			1	After giving her the Prisoner Chief's Ashes	
+shrine-handmaid	110303	armor	99001000	8000			1	After giving her the Prisoner Chief's Ashes	
+shrine-handmaid	110304	armor	99002000	5000			1	After giving her the Prisoner Chief's Ashes	
+shrine-handmaid	110305	armor	99003000	5000			1	After giving her the Prisoner Chief's Ashes	
+shrine-handmaid	110350	goods	331	1000			-1	After giving her the Xanthous Ashes	
+shrine-handmaid	110351	goods	341	600			-1	After giving her the Xanthous Ashes	
+shrine-handmaid	110352	goods	454	1000			-1	After giving her the Xanthous Ashes	
+shrine-handmaid	110353	armor	23501000	10000			1	After giving her the Xanthous Ashes	
+shrine-handmaid	110354	armor	23502000	7000			1	After giving her the Xanthous Ashes	
+shrine-handmaid	110355	armor	23503000	7000			1	After giving her the Xanthous Ashes	
+shrine-handmaid	110400	goods	274	3000			-1	After giving her the Hollow's Ashes	
+shrine-handmaid	110401	goods	311	120			-1	After giving her the Hollow's Ashes	
+shrine-handmaid	110402	ring	20210	5000			3	After giving her the Hollow's Ashes	
+shrine-handmaid	110450	goods	500	2500			6	After giving her the Dragon Chaser's Ashes	
+shrine-handmaid	110451	goods	1002	13000			-1	After giving her the Dragon Chaser's Ashes	
+shrine-handmaid	110452	goods	1020	20000			-1	After giving her the Dragon Chaser's Ashes	
+shrine-handmaid	110453	goods	1030	15000			-1	After giving her the Dragon Chaser's Ashes	
+shrine-handmaid	110500	weapon	5010000	7500			1	After giving her the Easterner's Ashes	
+shrine-handmaid	110502	weapon	20240000	3000			-1	After giving her the Easterner's Ashes	
+shrine-handmaid	110503	ring	20140	3000			1	After giving her the Easterner's Ashes	
+shrine-handmaid	110504	armor	82000000	5000			1	After giving her the Easterner's Ashes	
+shrine-handmaid	110505	armor	82001000	8000			1	After giving her the Easterner's Ashes	
+shrine-handmaid	110506	armor	82002000	5000			1	After giving her the Easterner's Ashes	
+shrine-handmaid	110507	armor	82003000	5000			1	After giving her the Easterner's Ashes	
+shrine-handmaid	110508	weapon	400700	200			-1	After giving her the Easterner's Ashes	
+shrine-handmaid	110509	weapon	402300	600			-1	After giving her the Easterner's Ashes	
+shrine-handmaid	110510	goods	1001	4000			-1	After giving her the Easterner's Ashes	
+shrine-handmaid	110511	goods	452	1500			-1	After giving her the Easterner's Ashes	
+shrine-handmaid	110550	armor	21000000	12000			1	After the Soul of Cinder is defeated	soul-of-cinder
+shrine-handmaid	110551	armor	21001000	20000			1	After the Soul of Cinder is defeated	soul-of-cinder
+shrine-handmaid	110552	armor	21002000	12000			1	After the Soul of Cinder is defeated	soul-of-cinder
+shrine-handmaid	110553	armor	21003000	12000			1	After the Soul of Cinder is defeated	soul-of-cinder
+shrine-handmaid	110600	armor	57000000	8000			1	After the Nameless King is defeated	nameless-king
+shrine-handmaid	110601	armor	57001000	12000			1	After the Nameless King is defeated	nameless-king
+shrine-handmaid	110602	armor	57002000	8000			1	After the Nameless King is defeated	nameless-king
+shrine-handmaid	110603	armor	57003000	8000			1	After the Nameless King is defeated	nameless-king
+shrine-handmaid	110650	armor	58000000	7000			1	After the Abyss Watchers are defeated	abyss-watchers
+shrine-handmaid	110651	armor	58001000	10000			1	After the Abyss Watchers are defeated	abyss-watchers
+shrine-handmaid	110652	armor	58002000	7000			1	After the Abyss Watchers are defeated	abyss-watchers
+shrine-handmaid	110653	armor	58003000	7000			1	After the Abyss Watchers are defeated	abyss-watchers
+shrine-handmaid	110700	armor	94000000	7000			1	After Aldrich, Devourer of Gods is defeated	aldrich-devourer-of-gods
+shrine-handmaid	110701	armor	94001000	10000			1	After Aldrich, Devourer of Gods is defeated	aldrich-devourer-of-gods
+shrine-handmaid	110702	armor	94002000	7000			1	After Aldrich, Devourer of Gods is defeated	aldrich-devourer-of-gods
+shrine-handmaid	110703	armor	94003000	7000			1	After Aldrich, Devourer of Gods is defeated	aldrich-devourer-of-gods
+shrine-handmaid	110750	armor	61000000	10000			1	After the Twin Princes are defeated	twin-princes
+shrine-handmaid	110751	armor	61001000	15000			1	After the Twin Princes are defeated	twin-princes
+shrine-handmaid	110752	armor	61002000	10000			1	After the Twin Princes are defeated	twin-princes
+shrine-handmaid	110753	armor	61003000	10000			1	After the Twin Princes are defeated	twin-princes
+shrine-handmaid	110800	armor	64000000	8000			1	After Champion Gundyr is defeated	champion-gundyr
+shrine-handmaid	110801	armor	64001000	12000			1	After Champion Gundyr is defeated	champion-gundyr
+shrine-handmaid	110802	armor	64002000	8000			1	After Champion Gundyr is defeated	champion-gundyr
+shrine-handmaid	110803	armor	64003000	8000			1	After Champion Gundyr is defeated	champion-gundyr
+shrine-handmaid	110850	armor	63000000	7000			1	After the Dancer of the Boreal Valley is defeated	dancer-of-the-boreal-valley
+shrine-handmaid	110851	armor	63001000	10000			1	After the Dancer of the Boreal Valley is defeated	dancer-of-the-boreal-valley
+shrine-handmaid	110852	armor	63002000	7000			1	After the Dancer of the Boreal Valley is defeated	dancer-of-the-boreal-valley
+shrine-handmaid	110853	armor	63003000	7000			1	After the Dancer of the Boreal Valley is defeated	dancer-of-the-boreal-valley
+shrine-handmaid	110900	armor	57500000	15000			1	After High Lord Wolnir is defeated	high-lord-wolnir
+shrine-handmaid	110950	armor	43000000	10000			1	After the Crystal Sage is defeated	crystal-sage
+shrine-handmaid	111000	armor	27500000	4000			1	After Yuria of Londor dies	
+shrine-handmaid	111001	armor	27501000	6000			1	After Yuria of Londor dies	
+shrine-handmaid	111002	armor	27502000	4000			1	After Yuria of Londor dies	
+shrine-handmaid	111003	armor	27503000	4000			1	After Yuria of Londor dies	
+shrine-handmaid	111050	armor	22500000	5000			1	After Sirris of the Sunless Realms dies or her questline ends	
+shrine-handmaid	111051	armor	22501000	8000			1	After Sirris of the Sunless Realms dies or her questline ends	
+shrine-handmaid	111052	armor	22502000	5000			1	After Sirris of the Sunless Realms dies or her questline ends	
+shrine-handmaid	111053	armor	22503000	5000			1	After Sirris of the Sunless Realms dies or her questline ends	
+shrine-handmaid	111100	armor	72000000	3000			1	After Anri of Astora dies or is defeated	
+shrine-handmaid	111101	armor	72001000	4500			1	After Anri of Astora dies or is defeated	
+shrine-handmaid	111102	armor	72002000	3000			1	After Anri of Astora dies or is defeated	
+shrine-handmaid	111103	armor	72003000	3000			1	After Anri of Astora dies or is defeated	
+shrine-handmaid	111150	armor	73000000	4000			1	After Lion Knight Albert is defeated	
+shrine-handmaid	111151	armor	73001000	6000			1	After Lion Knight Albert is defeated	
+shrine-handmaid	111152	armor	73002000	4000			1	After Lion Knight Albert is defeated	
+shrine-handmaid	111153	armor	73003000	4000			1	After Lion Knight Albert is defeated	
+shrine-handmaid	111200	armor	23000000	3000			1	After Black Hand Kamui is defeated	
+shrine-handmaid	111201	armor	23001000	4500			1	After Black Hand Kamui is defeated	
+shrine-handmaid	111250	armor	24500000	5000			1	After Eygon of Carim dies or is defeated	
+shrine-handmaid	111251	armor	24501000	8000			1	After Eygon of Carim dies or is defeated	
+shrine-handmaid	111252	armor	24502000	5000			1	After Eygon of Carim dies or is defeated	
+shrine-handmaid	111253	armor	24503000	5000			1	After Eygon of Carim dies or is defeated	
+shrine-handmaid	111301	armor	25001000	4500			1	After Ringfinger Leonhard is defeated	
+shrine-handmaid	111302	armor	25002000	3000			1	After Ringfinger Leonhard is defeated	
+shrine-handmaid	111303	armor	25003000	3000			1	After Ringfinger Leonhard is defeated	
+shrine-handmaid	111350	armor	27000000	4000			1	After Horace the Hushed is defeated	
+shrine-handmaid	111351	armor	27001000	6000			1	After Horace the Hushed is defeated	
+shrine-handmaid	111352	armor	27002000	4000			1	After Horace the Hushed is defeated	
+shrine-handmaid	111353	armor	27003000	4000			1	After Horace the Hushed is defeated	
+shrine-handmaid	111400	armor	55000000	3000			1	After the Exile Watchdogs are defeated	
+shrine-handmaid	111401	armor	55001000	4500			1	After the Exile Watchdogs are defeated	
+shrine-handmaid	111402	armor	55002000	3000			1	After the Exile Watchdogs are defeated	
+shrine-handmaid	111403	armor	55003000	3000			1	After the Exile Watchdogs are defeated	
+shrine-handmaid	111450	armor	90000000	5000			1	After Knight Slayer Tsorig is defeated	
+shrine-handmaid	111451	armor	90001000	6500			1	After Knight Slayer Tsorig is defeated	
+shrine-handmaid	111452	armor	90002000	5000			1	After Knight Slayer Tsorig is defeated	
+shrine-handmaid	111453	armor	90003000	5000			1	After Knight Slayer Tsorig is defeated	
+shrine-handmaid	111500	armor	30101000	4000			1	After Orbeck of Vinheim dies	
+shrine-handmaid	111550	armor	83000000	7000			1	After obtaining the Ring of Favor	
+shrine-handmaid	111551	armor	83001000	10000			1	After obtaining the Ring of Favor	
+shrine-handmaid	111552	armor	83002000	7000			1	After obtaining the Ring of Favor	
+shrine-handmaid	111553	armor	83003000	7000			1	After obtaining the Ring of Favor	
+shrine-handmaid	111560	armor	32000000	7000			1	After Amnesiac Lapp is killed	
+shrine-handmaid	111561	armor	32001000	10000			1	After Amnesiac Lapp is killed	
+shrine-handmaid	111562	armor	32002000	7000			1	After Amnesiac Lapp is killed	
+shrine-handmaid	111563	armor	32003000	7000			1	After Amnesiac Lapp is killed	
+shrine-handmaid	111600	armor	56500000	9000			1	After Sister Friede is defeated	sister-friede
+shrine-handmaid	111601	armor	56501000	15000			1	After Sister Friede is defeated	sister-friede
+shrine-handmaid	111602	armor	56503000	9000			1	After Sister Friede is defeated	sister-friede
+shrine-handmaid	111650	weapon	402400	800			-1	After giving her the Captain's Ashes	
+shrine-handmaid	111651	armor	60500000	5000			1	After giving her the Captain's Ashes	
+shrine-handmaid	111652	armor	60501000	8500			1	After giving her the Captain's Ashes	
+shrine-handmaid	111653	armor	60502000	5000			1	After giving her the Captain's Ashes	
+shrine-handmaid	111654	armor	60503000	5000			1	After giving her the Captain's Ashes	
+shrine-handmaid	111655	goods	1120	5000			3	After giving her the Captain's Ashes	
+shrine-handmaid	111656	goods	1020	20000			1	After giving her the Captain's Ashes	
+shrine-handmaid	111950	goods	241	1000			1	After giving her the Dreamchaser's Ashes and saying where they were found	
+shrine-handmaid	111951	goods	262	10			1	After Aldrich is defeated, during Sirris's questline	aldrich-devourer-of-gods
+shrine-handmaid	111952	goods	1003	30000			1	After offering every Cinder of a Lord	
+shrine-handmaid	112000	weapon	11040000	12000			1	After Yoel of Londor dies	
+shrine-handmaid	112001	goods	2145	50			1	After Yoel of Londor dies	
+shrine-handmaid	112002	ring	20210	5000			3	After Yoel of Londor dies	
+shrine-handmaid	112003	ring	20440	5000			1	After Yoel of Londor dies	
+shrine-handmaid	112004	ring	20560	5000			1	After Yoel of Londor dies	
+shrine-handmaid	112005	goods	274	4500			-1	After Yoel of Londor dies	
+shrine-handmaid	112006	goods	311	100			-1	After Yoel of Londor dies	
+shrine-handmaid	112500	goods	1300000	1000			1	After Yoel of Londor dies	
+shrine-handmaid	112501	goods	1302000	2000			1	After Yoel of Londor dies	
+shrine-handmaid	112502	goods	1310000	4500			1	After Yoel of Londor dies	
+shrine-handmaid	112503	goods	1330000	4500			1	After Yoel of Londor dies	
+shrine-handmaid	112600	goods	1374000	5000			1	After Yoel of Londor dies, if he had drawn out your true strength	
+shrine-handmaid	113000	weapon	1010000	1500			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113001	weapon	2010000	1000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113002	weapon	6000000	3000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113003	weapon	8010000	600			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113004	weapon	9000000	600			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113005	weapon	14040000	1000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113006	weapon	20000000	2000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113007	weapon	20030000	1000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113008	weapon	20120000	4000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113009	weapon	20170000	1500			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113010	armor	74500000	1500			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113011	armor	74501000	2500			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113012	armor	74502000	1000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113013	armor	74503000	1000			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113014	armor	40200000	400			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113015	goods	270	500			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113016	goods	292	50			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113017	goods	299	50			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113018	goods	310	20			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113019	goods	500	2000			3	After giving her Greirat's Ashes	
+shrine-handmaid	113020	weapon	400000	10			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113021	weapon	400100	100			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113022	weapon	404000	30			-1	After giving her Greirat's Ashes	
+shrine-handmaid	113100	weapon	3000000	3000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113101	weapon	6040000	6000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113102	weapon	8240000	1500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113103	weapon	10020000	3500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113104	weapon	13220000	4000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113105	weapon	14010000	1000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113106	weapon	20160000	2500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113107	weapon	21040000	1500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113108	armor	19500000	2000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113109	armor	19501000	3000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113110	armor	19502000	2000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113111	armor	19503000	3000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113112	armor	23002000	1500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113113	armor	23003000	1500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113114	armor	23101000	1500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113115	armor	23100000	1500			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113116	goods	280	300			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113117	goods	300	700			6	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113118	goods	500	2000			4	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113119	weapon	400300	50			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113120	weapon	404100	100			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113121	weapon	404200	150			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113122	goods	240	8000			1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113124	weapon	4070000	6000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113125	weapon	21060000	3000			-1	After giving her Greirat's Ashes, after his first journey (Undead Settlement)	
+shrine-handmaid	113200	weapon	400500	500			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113201	weapon	402000	500			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113202	weapon	402200	750			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113203	weapon	404400	300			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113204	goods	240	8000			1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113205	goods	241	8000			1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113206	goods	1020	16000			3	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113207	goods	1030	12000			3	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113208	weapon	1070000	3500			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113209	weapon	2060000	4000			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113210	weapon	6100000	7000			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113211	weapon	9090000	4500			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113212	weapon	14100000	3000			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113213	weapon	21010000	3000			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113214	weapon	22010000	5000			-1	After giving her Greirat's Ashes, after his second journey (Irithyll)	
+shrine-handmaid	113300	goods	300	700			-1	After giving her Greirat's Ashes, after his third journey (Lothric Castle)	
+shrine-handmaid	113301	goods	500	2000			6	After giving her Greirat's Ashes, after his third journey (Lothric Castle)	
+shrine-handmaid	113302	weapon	404500	280			-1	After giving her Greirat's Ashes, after his third journey (Lothric Castle)	
+shrine-handmaid	113303	weapon	404600	300			-1	After giving her Greirat's Ashes, after his third journey (Lothric Castle)	
+shrine-handmaid	114100	goods	1200000	500			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114101	goods	1300000	1000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114102	goods	1301000	3000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114103	goods	1302000	2000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114104	goods	1303000	4000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114105	goods	1310000	3000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114106	goods	1330000	3000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114107	goods	1374000	5000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114108	goods	1375000	3000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114109	goods	1354000	2000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114110	goods	1356000	2000			1	After giving her Orbeck's Ashes	
+shrine-handmaid	114200	goods	1740000	1000			1	After giving her Orbeck's Ashes, if he had been given any scroll	
+shrine-handmaid	114300	goods	1210000	2000			1	After giving her Orbeck's Ashes, if he had been given the Sage's Scroll	
+shrine-handmaid	114301	goods	1350000	1000			1	After giving her Orbeck's Ashes, if he had been given the Sage's Scroll	
+shrine-handmaid	114302	goods	1372000	5000			1	After giving her Orbeck's Ashes, if he had been given the Sage's Scroll	
+shrine-handmaid	114303	goods	1651000	6000			1	After giving her Orbeck's Ashes, if he had been given the Sage's Scroll	
+shrine-handmaid	114400	goods	1304000	6000			1	After giving her Orbeck's Ashes, if he had been given the Golden Scroll	
+shrine-handmaid	114401	goods	1306000	5000			1	After giving her Orbeck's Ashes, if he had been given the Golden Scroll	
+shrine-handmaid	114500	goods	1305000	18000			1	After giving her Orbeck's Ashes, if he had been given Logan's Scroll	
+shrine-handmaid	114501	goods	1307000	15000			1	After giving her Orbeck's Ashes, if he had been given Logan's Scroll	
+shrine-handmaid	114502	goods	1312000	10000			1	After giving her Orbeck's Ashes, if he had been given Logan's Scroll	
+shrine-handmaid	114600	goods	1340000	1500			1	After giving her Orbeck's Ashes, if he had been given the Crystal Scroll	
+shrine-handmaid	114601	goods	1341000	3000			1	After giving her Orbeck's Ashes, if he had been given the Crystal Scroll	
+shrine-handmaid	114602	goods	1353000	2000			1	After giving her Orbeck's Ashes, if he had been given the Crystal Scroll	
+shrine-handmaid	115000	armor	28000000	500			-1	After giving her Cornyx's Ashes	
+shrine-handmaid	115001	armor	28001000	800			-1	After giving her Cornyx's Ashes	
+shrine-handmaid	115002	armor	28002000	500			-1	After giving her Cornyx's Ashes	
+shrine-handmaid	115003	armor	28003000	500			-1	After giving her Cornyx's Ashes	
+shrine-handmaid	115100	goods	2400000	1000			1	After giving her Cornyx's Ashes	
+shrine-handmaid	115101	goods	2405000	1000			1	After giving her Cornyx's Ashes	
+shrine-handmaid	115102	goods	2411000	3000			1	After giving her Cornyx's Ashes	
+shrine-handmaid	115103	goods	2431000	1500			1	After giving her Cornyx's Ashes	
+shrine-handmaid	115104	goods	2420000	2000			1	After giving her Cornyx's Ashes	
+shrine-handmaid	115200	goods	2402000	3000			1	After giving her Cornyx's Ashes, if he had been given the Great Swamp Pyromancy Tome	
+shrine-handmaid	115201	goods	2562000	2000			1	After giving her Cornyx's Ashes, if he had been given the Great Swamp Pyromancy Tome	
+shrine-handmaid	115202	goods	2620000	5000			1	After giving her Cornyx's Ashes, if he had been given the Great Swamp Pyromancy Tome	
+shrine-handmaid	115300	goods	2422000	6000			1	After giving her Cornyx's Ashes, if he had been given the Carthus Pyromancy Tome	
+shrine-handmaid	115301	goods	2435000	10000			1	After giving her Cornyx's Ashes, if he had been given the Carthus Pyromancy Tome	
+shrine-handmaid	115302	goods	2650000	8000			1	After giving her Cornyx's Ashes, if he had been given the Carthus Pyromancy Tome	
+shrine-handmaid	115400	goods	2450000	10000			1	After giving her Cornyx's Ashes, if he had been given the Izalith Pyromancy Tome	
+shrine-handmaid	115401	goods	2451000	12000			1	After giving her Cornyx's Ashes, if he had been given the Izalith Pyromancy Tome	
+shrine-handmaid	116100	goods	1603000	15000			1	After giving her Karla's Ashes	
+shrine-handmaid	116101	goods	1613000	8000			1	After giving her Karla's Ashes	
+shrine-handmaid	116200	goods	2452000	10000			1	After giving her Karla's Ashes, if she had been given the Londor Braille Divine Tome	
+shrine-handmaid	116201	goods	2403000	15000			1	After giving her Karla's Ashes, if she had been given the Londor Braille Divine Tome	
+shrine-handmaid	116202	goods	2436000	7000			1	After giving her Karla's Ashes, if she had been given the Londor Braille Divine Tome	
+shrine-handmaid	116300	goods	2453000	10000			1	After giving her Karla's Ashes, if she had been given the Deep Braille Divine Tome	
+shrine-handmaid	116301	goods	2610000	10000			1	After giving her Karla's Ashes, if she had been given the Deep Braille Divine Tome	
+shrine-handmaid	116400	goods	3770000	4000			1	After giving her Karla's Ashes, if she had been given the Grave Warden Pyromancy Tome	
+shrine-handmaid	116401	goods	3554000	2000			1	After giving her Karla's Ashes, if she had been given the Grave Warden Pyromancy Tome	
+shrine-handmaid	116500	goods	3581000	15000			1	After giving her Karla's Ashes, if she had been given the Quelana Pyromancy Tome	
+shrine-handmaid	116501	goods	3640000	10000			1	After giving her Karla's Ashes, if she had been given the Quelana Pyromancy Tome	
+shrine-handmaid	116502	goods	3700000	5000			1	After giving her Karla's Ashes, if she had been given the Quelana Pyromancy Tome	
+shrine-handmaid	117000	ring	20310	300			1	After giving her Irina's Ashes	
+shrine-handmaid	117100	goods	3500000	1000			1	After giving her Irina's Ashes	
+shrine-handmaid	117101	goods	3504000	1000			1	After giving her Irina's Ashes	
+shrine-handmaid	117102	goods	3508000	1500			1	After giving her Irina's Ashes	
+shrine-handmaid	117103	goods	3521000	3000			1	After giving her Irina's Ashes	
+shrine-handmaid	117200	goods	3501000	3500			1	After giving her Irina's Ashes, if she had been given the Braille Divine Tome of Carim	
+shrine-handmaid	117201	goods	3520000	10000			1	After giving her Irina's Ashes, if she had been given the Braille Divine Tome of Carim	
+shrine-handmaid	117202	goods	3530000	1000			1	After giving her Irina's Ashes, if she had been given the Braille Divine Tome of Carim	
+shrine-handmaid	117300	goods	3507000	5000			1	After giving her Irina's Ashes, if she had been given the Braille Divine Tome of Lothric	
+shrine-handmaid	117301	goods	3560000	5000			1	After giving her Irina's Ashes, if she had been given the Braille Divine Tome of Lothric	
+shrine-handmaid	117302	goods	3760000	8000			1	After giving her Irina's Ashes, if she had been given the Braille Divine Tome of Lothric	
+shrine-handmaid	117400	goods	3770000	4000			1	After giving her Irina's Ashes, if she had been given the Deep Braille Divine Tome	
+shrine-handmaid	117401	goods	3554000	2000			1	After giving her Irina's Ashes, if she had been given the Deep Braille Divine Tome	
+shrine-handmaid	117500	goods	3581000	15000			1	After giving her Irina's Ashes, if she had been given the Londor Braille Divine Tome	
+shrine-handmaid	117501	goods	3640000	10000			1	After giving her Irina's Ashes, if she had been given the Londor Braille Divine Tome	
+shrine-handmaid	117502	goods	3700000	5000			1	After giving her Irina's Ashes, if she had been given the Londor Braille Divine Tome	
+shrine-handmaid	118000	weapon	1020000	2000			-1	After giving her Patches' Ashes	
+shrine-handmaid	118001	weapon	4010000	4000			2	After giving her Patches' Ashes	
+shrine-handmaid	118002	weapon	9010000	1500			-1	After giving her Patches' Ashes	
+shrine-handmaid	118003	armor	78001000	2500			-1	After giving her Patches' Ashes	
+shrine-handmaid	118004	armor	78002000	2000			-1	After giving her Patches' Ashes	
+shrine-handmaid	118005	armor	78003000	2000			-1	After giving her Patches' Ashes	
+shrine-handmaid	118011	goods	294	800			-1	After giving her Patches' Ashes	
+shrine-handmaid	118012	goods	297	300			-1	After giving her Patches' Ashes	
+shrine-handmaid	118013	goods	302	300			-1	After giving her Patches' Ashes	
+shrine-handmaid	118014	goods	334	1500			-1	After giving her Patches' Ashes	
+shrine-handmaid	118015	goods	380	200			-1	After giving her Patches' Ashes	
+shrine-handmaid	118016	goods	455	200			-1	After giving her Patches' Ashes	
+shrine-handmaid	118017	goods	459	1000			-1	After giving her Patches' Ashes	
+shrine-handmaid	118018	weapon	400200	120			-1	After giving her Patches' Ashes	
+shrine-handmaid	118100	goods	500	5000			4	After giving her Patches' Ashes, if he had heard of one of Greirat's journeys	
+shrine-handmaid	118200	goods	241	16000			1	After giving her Patches' Ashes, if he had heard of Greirat's trip to Lothric Castle	
+shrine-handmaid	118300	ring	20720	500			1	After giving her Patches' Ashes, if Greirat had been at Firelink Shrine with him	
+shrine-handmaid	119000	weapon	10170000	11000			1	After giving her the Old Woman's Ashes	
+shrine-handmaid	119001	goods	240	8000			1	After giving her the Old Woman's Ashes	
+shrine-handmaid	119002	goods	241	8000			1	After giving her the Old Woman's Ashes	
+shrine-handmaid	119003	goods	500	2500			5	After giving her the Old Woman's Ashes	
+shrine-handmaid	119004	goods	455	200			-1	After giving her the Old Woman's Ashes	
+shrine-handmaid	119005	goods	457	1800			3	After giving her the Old Woman's Ashes	
+shrine-handmaid	119900	goods	280	600			-1	In the Untended Graves	
+shrine-handmaid	119901	goods	350	500			-1	In the Untended Graves	
+shrine-handmaid	119902	goods	370	10			-1	In the Untended Graves	
+shrine-handmaid	119903	goods	500	2500			2	In the Untended Graves	
+shrine-handmaid	119904	goods	100	500			1	In the Untended Graves	
+shrine-handmaid	119905	goods	385	2000			1	In the Untended Graves	
+shrine-handmaid	119906	goods	2013	20000			1	In the Untended Graves	
+shrine-handmaid	119907	ring	20160	1000			1	In the Untended Graves	
+shrine-handmaid	119950	armor	92000000	10000			1	In the Untended Graves, after the Abyss Watchers are defeated	abyss-watchers
+shrine-handmaid	119951	armor	92001000	16000			1	In the Untended Graves, after the Abyss Watchers are defeated	abyss-watchers
+shrine-handmaid	119952	armor	92002000	10000			1	In the Untended Graves, after the Abyss Watchers are defeated	abyss-watchers
+shrine-handmaid	119953	armor	92003000	10000			1	In the Untended Graves, after the Abyss Watchers are defeated	abyss-watchers
+greirat	120000	weapon	1010000	1500			-1		
+greirat	120001	weapon	2010000	1000			-1		
+greirat	120002	weapon	6000000	3000			-1		
+greirat	120003	weapon	8010000	600			-1		
+greirat	120004	weapon	9000000	600			-1		
+greirat	120005	weapon	14040000	1000			-1		
+greirat	120006	weapon	20000000	2000			-1		
+greirat	120007	weapon	20030000	1000			-1		
+greirat	120008	weapon	20120000	4000			-1		
+greirat	120009	weapon	20170000	1500			-1		
+greirat	120010	armor	74500000	1500			-1		
+greirat	120011	armor	74501000	2500			-1		
+greirat	120012	armor	74502000	1000			-1		
+greirat	120013	armor	74503000	1000			-1		
+greirat	120014	armor	40200000	400			-1		
+greirat	120015	goods	270	500			-1		
+greirat	120016	goods	292	50			-1		
+greirat	120017	goods	299	50			-1		
+greirat	120018	goods	310	20			-1		
+greirat	120019	goods	500	2000			3		
+greirat	120020	weapon	400000	10			-1		
+greirat	120021	weapon	400100	100			-1		
+greirat	120022	weapon	404000	30			-1		
+greirat	120100	weapon	3000000	3000			-1	After his first journey (Undead Settlement)	
+greirat	120101	weapon	6040000	6000			-1	After his first journey (Undead Settlement)	
+greirat	120102	weapon	8240000	1500			-1	After his first journey (Undead Settlement)	
+greirat	120103	weapon	10020000	3500			-1	After his first journey (Undead Settlement)	
+greirat	120104	weapon	13220000	4000			-1	After his first journey (Undead Settlement)	
+greirat	120105	weapon	14010000	1000			-1	After his first journey (Undead Settlement)	
+greirat	120106	weapon	20160000	2500			-1	After his first journey (Undead Settlement)	
+greirat	120107	weapon	21040000	1500			-1	After his first journey (Undead Settlement)	
+greirat	120108	armor	19500000	2000			-1	After his first journey (Undead Settlement)	
+greirat	120109	armor	19501000	3000			-1	After his first journey (Undead Settlement)	
+greirat	120110	armor	19502000	2000			-1	After his first journey (Undead Settlement)	
+greirat	120111	armor	19503000	3000			-1	After his first journey (Undead Settlement)	
+greirat	120112	armor	23002000	1500			-1	After his first journey (Undead Settlement)	
+greirat	120113	armor	23003000	1500			-1	After his first journey (Undead Settlement)	
+greirat	120114	armor	23101000	1500			-1	After his first journey (Undead Settlement)	
+greirat	120115	armor	23100000	1500			-1	After his first journey (Undead Settlement)	
+greirat	120116	goods	280	300			-1	After his first journey (Undead Settlement)	
+greirat	120117	goods	300	700			6	After his first journey (Undead Settlement)	
+greirat	120118	goods	500	2000			4	After his first journey (Undead Settlement)	
+greirat	120119	weapon	400300	50			-1	After his first journey (Undead Settlement)	
+greirat	120120	weapon	404100	100			-1	After his first journey (Undead Settlement)	
+greirat	120121	weapon	404200	150			-1	After his first journey (Undead Settlement)	
+greirat	120122	goods	240	8000			1	After his first journey (Undead Settlement)	
+greirat	120124	weapon	4070000	6000			-1	After his first journey (Undead Settlement)	
+greirat	120125	weapon	21060000	3000			-1	After his first journey (Undead Settlement)	
+greirat	120200	weapon	400500	500			-1	After his second journey (Irithyll)	
+greirat	120201	weapon	402000	500			-1	After his second journey (Irithyll)	
+greirat	120202	weapon	402200	750			-1	After his second journey (Irithyll)	
+greirat	120203	weapon	404400	300			-1	After his second journey (Irithyll)	
+greirat	120204	goods	240	8000			1	After his second journey (Irithyll)	
+greirat	120205	goods	241	8000			1	After his second journey (Irithyll)	
+greirat	120206	goods	1020	16000			3	After his second journey (Irithyll)	
+greirat	120207	goods	1030	12000			3	After his second journey (Irithyll)	
+greirat	120208	weapon	1070000	3500			-1	After his second journey (Irithyll)	
+greirat	120209	weapon	2060000	4000			-1	After his second journey (Irithyll)	
+greirat	120210	weapon	6100000	7000			-1	After his second journey (Irithyll)	
+greirat	120211	weapon	9090000	4500			-1	After his second journey (Irithyll)	
+greirat	120212	weapon	14100000	3000			-1	After his second journey (Irithyll)	
+greirat	120213	weapon	21010000	3000			-1	After his second journey (Irithyll)	
+greirat	120214	weapon	22010000	5000			-1	After his second journey (Irithyll)	
+greirat	120300	goods	300	700			-1	After his third journey (Lothric Castle)	
+greirat	120301	goods	500	2000			6	After his third journey (Lothric Castle)	
+greirat	120302	weapon	404500	280			-1	After his third journey (Lothric Castle)	
+greirat	120303	weapon	404600	300			-1	After his third journey (Lothric Castle)	
+orbeck	130100	goods	1200000	500			1		
+orbeck	130101	goods	1300000	1000			1		
+orbeck	130102	goods	1301000	3000			1		
+orbeck	130103	goods	1302000	2000			1		
+orbeck	130104	goods	1303000	4000			1		
+orbeck	130105	goods	1310000	3000			1		
+orbeck	130106	goods	1330000	3000			1		
+orbeck	130107	goods	1374000	5000			1		
+orbeck	130108	goods	1375000	3000			1		
+orbeck	130109	goods	1354000	2000			1		
+orbeck	130110	goods	1356000	2000			1		
+orbeck	130200	goods	1740000	1000			1	After giving him any scroll	
+orbeck	130300	goods	1210000	2000			1	After giving him the Sage's Scroll	
+orbeck	130301	goods	1372000	5000			1	After giving him the Sage's Scroll	
+orbeck	130400	goods	1304000	6000			1	After giving him the Golden Scroll	
+orbeck	130401	goods	1306000	5000			1	After giving him the Golden Scroll	
+orbeck	130500	goods	1305000	18000			1	After giving him Logan's Scroll	
+orbeck	130501	goods	1307000	15000			1	After giving him Logan's Scroll	
+orbeck	130502	goods	1312000	10000			1	After giving him Logan's Scroll	
+orbeck	130600	goods	1340000	1500			1	After giving him the Crystal Scroll	
+orbeck	130601	goods	1341000	3000			1	After giving him the Crystal Scroll	
+orbeck	130602	goods	1353000	2000			1	After giving him the Crystal Scroll	
+orbeck	130603	goods	1350000	1000			1	After giving him the Crystal Scroll	
+orbeck	130604	goods	1651000	6000			1	After giving him the Crystal Scroll	
+cornyx	140000	armor	28000000	500			-1		
+cornyx	140001	armor	28001000	800			-1		
+cornyx	140002	armor	28002000	500			-1		
+cornyx	140003	armor	28003000	500			-1		
+cornyx	140100	goods	2400000	1000			1		
+cornyx	140101	goods	2405000	1000			1		
+cornyx	140102	goods	2411000	3000			1		
+cornyx	140103	goods	2431000	1500			1		
+cornyx	140200	goods	2402000	3000			1	After giving him the Great Swamp Pyromancy Tome	
+cornyx	140201	goods	2562000	2000			1	After giving him the Great Swamp Pyromancy Tome	
+cornyx	140202	goods	2620000	5000			1	After giving him the Great Swamp Pyromancy Tome	
+cornyx	140203	goods	2420000	2000			1	After giving him the Great Swamp Pyromancy Tome	
+cornyx	140300	goods	2422000	6000			1	After giving him the Carthus Pyromancy Tome	
+cornyx	140301	goods	2435000	10000			1	After giving him the Carthus Pyromancy Tome	
+cornyx	140302	goods	2650000	8000			1	After giving him the Carthus Pyromancy Tome	
+cornyx	140400	goods	2450000	10000			1	After giving him the Izalith Pyromancy Tome	
+cornyx	140401	goods	2451000	12000			1	After giving him the Izalith Pyromancy Tome	
+karla	150100	goods	1603000	15000			1		
+karla	150101	goods	1613000	8000			1		
+karla	150200	goods	2452000	10000			1	After giving her the Quelana Pyromancy Tome	
+karla	150201	goods	2403000	15000			1	After giving her the Quelana Pyromancy Tome	
+karla	150202	goods	2436000	7000			1	After giving her the Quelana Pyromancy Tome	
+karla	150300	goods	2453000	10000			1	After giving her the Grave Warden Pyromancy Tome	
+karla	150301	goods	2610000	10000			1	After giving her the Grave Warden Pyromancy Tome	
+karla	150400	goods	3770000	4000			1	After giving her the Deep Braille Divine Tome	
+karla	150401	goods	3554000	2000			1	After giving her the Deep Braille Divine Tome	
+karla	150500	goods	3581000	15000			1	After giving her the Londor Braille Divine Tome	
+karla	150501	goods	3640000	10000			1	After giving her the Londor Braille Divine Tome	
+karla	150502	goods	3700000	5000			1	After giving her the Londor Braille Divine Tome	
+irina	160000	ring	20310	300			1		
+irina	160100	goods	3500000	1000			1		
+irina	160101	goods	3504000	1000			1		
+irina	160102	goods	3508000	1500			1		
+irina	160103	goods	3521000	3000			1		
+irina	160200	goods	3501000	3500			1	After giving her the Braille Divine Tome of Carim	
+irina	160201	goods	3520000	10000			1	After giving her the Braille Divine Tome of Carim	
+irina	160202	goods	3530000	1000			1	After giving her the Braille Divine Tome of Carim	
+irina	160300	goods	3507000	5000			1	After giving her the Braille Divine Tome of Lothric	
+irina	160301	goods	3560000	5000			1	After giving her the Braille Divine Tome of Lothric	
+irina	160302	goods	3760000	8000			1	After giving her the Braille Divine Tome of Lothric	
+irina	160400	goods	3770000	4000			1	After giving her the Deep Braille Divine Tome	
+irina	160401	goods	3554000	2000			1	After giving her the Deep Braille Divine Tome	
+irina	160500	goods	3581000	15000			1	After giving her the Londor Braille Divine Tome	
+irina	160501	goods	3640000	10000			1	After giving her the Londor Braille Divine Tome	
+irina	160502	goods	3700000	5000			1	After giving her the Londor Braille Divine Tome	
+patches	200000	weapon	1020000	2000			-1		
+patches	200001	weapon	4010000	4000			2		
+patches	200002	weapon	9010000	1500			-1		
+patches	200003	armor	78001000	2500			-1		
+patches	200004	armor	78002000	2000			-1		
+patches	200005	armor	78003000	2000			-1		
+patches	200006	armor	74000000	3500			1	Once he has settled at Firelink Shrine	
+patches	200007	armor	74001000	4500			1	Once he has settled at Firelink Shrine	
+patches	200008	armor	74002000	3500			1	Once he has settled at Firelink Shrine	
+patches	200009	armor	74003000	3500			1	Once he has settled at Firelink Shrine	
+patches	200010	weapon	21140000	3000			1	Once he has settled at Firelink Shrine	
+patches	200011	goods	294	800			-1		
+patches	200012	goods	297	300			-1		
+patches	200013	goods	302	300			-1		
+patches	200014	goods	334	1500			-1		
+patches	200015	goods	380	200			-1		
+patches	200016	goods	455	200			-1		
+patches	200017	goods	459	1000			-1		
+patches	200018	weapon	400200	120			-1		
+patches	200100	goods	500	5000			4	After you tell him of one of Greirat's journeys	
+patches	200200	goods	241	16000			1	After you tell him of Greirat's trip to Lothric Castle	
+patches	200300	ring	20720	500			1	While Greirat is also at Firelink Shrine	
+stone-humped-hag	760000	weapon	10170000	11000			1		
+stone-humped-hag	760001	goods	240	8000			1		
+stone-humped-hag	760002	goods	241	8000			1		
+stone-humped-hag	760003	goods	500	2500			5		
+stone-humped-hag	760004	goods	455	200			-1		
+stone-humped-hag	760005	goods	457	1800			3		

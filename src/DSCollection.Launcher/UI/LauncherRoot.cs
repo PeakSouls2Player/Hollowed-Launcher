@@ -31,9 +31,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -59,6 +59,7 @@ public partial class LauncherRoot : Control
     readonly List<Control> _pages = [];
     HomePage _home = null!;
     BossesPage _bosses = null!;
+    MerchantsPage _merchants = null!;
     MapPage _map = null!;
     CodexPage _codex = null!;
     InventoryScreen _inventory = null!;
@@ -251,6 +252,11 @@ public partial class LauncherRoot : Control
         _bosses = new BossesPage(_roster, _world);
         _bosses.WorldFocused += SetWorld;
         AddPage(_bosses);
+
+        // World > Merchants: who sells what in each world, unlock by unlock (data/npcs, the games' ShopLineupParam).
+        _merchants = new MerchantsPage(_roster, _settings, _world);
+        _merchants.WorldFocused += SetWorld;
+        AddPage(_merchants);
 
         _journeyPage = new JourneyPage(_roster, _journey);
         _journeyPage.WorldFocused += SetWorld;
@@ -453,6 +459,7 @@ public partial class LauncherRoot : Control
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
+        if (page == _merchants) _merchants.Show(_world);
         if (page == _bonfires) _bonfires.Show(_world);
         if (page == _map) _map.Show(_world);
         if (page == _codex) _codex.Show(_world);

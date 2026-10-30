@@ -1,0 +1,64 @@
+game	id	name	model	where	note
+# Merchants for the launcher's Merchants page: who sells, where you meet them, and the 3D figure they stand as. Written for
+# DSCollection (not copied from a wiki). Their wares are data/npcs/shops-<game>.tsv (from the games' ShopLineupParam).
+# model: a data/codex/models.tsv title (its chr or armoured human, posed idle), "chr cXXXX" (a creature, posed by
+# data/ref/poses/codex/<game>-cXXXX.tsv), "human <id>" (DSR/DS3 CharaInitParam row; DS2 data/codex/ds2-npc-gear.tsv row),
+# or "-" when the game has no figure of their own to show. note: one line on what is easy to miss, or empty.
+dsr	undead-merchant-male	Undead Merchant	chr c2510	Undead Burg, past the first bonfire	Keys, boxes and the basics of a first build.
+dsr	undead-merchant-female	Undead Merchant	-	Lower Undead Burg, near the way down to the Depths	Moss clumps, resins and a single Humanity.
+dsr	andre	Andre of Astora	Andre of Astora	Undead Parish, below the church	Also reinforces and repairs; the only Crest of Artorias.
+dsr	crestfallen-merchant	Crestfallen Merchant	Crestfallen Merchant	Sen's Fortress, on a ledge off the cage elevator	Two Stoneplate rings, Catarina and Balder armor.
+dsr	domhnall	Domhnall of Zena	Domhnall of Zena	The Depths, then Firelink Shrine	Sells the armor of the bosses and wanderers who have fallen.
+dsr	patches	Trusty Patches	Patches	Tomb of the Giants, then Firelink Shrine	
+dsr	shiva	Shiva of the East	Shiva of the East	Darkroot Garden, with the Forest Hunters	Trades only with members of the Forest Hunter covenant.
+dsr	griggs	Griggs of Vinheim	Griggs of Vinheim	Lower Undead Burg, then Firelink Shrine	Needs 10 Intelligence before he teaches.
+dsr	rickert	Rickert of Vinheim	human 6220	New Londo Ruins, shackled in the Valley of Drakes	Also reinforces weapons.
+dsr	logan	Big Hat Logan	Big Hat Logan	Firelink Shrine, then the Duke's Archives	Needs 15 Intelligence before he teaches.
+dsr	dusk	Dusk of Oolacile	Dusk of Oolacile	Darkroot Basin	Free her from the Golden Crystal Golem.
+dsr	ingward	Ingward	Ingward	New Londo Ruins, in the tower	Also lifts curses for one Humanity.
+dsr	laurentius	Laurentius of the Great Swamp	Laurentius of the Great Swamp	The Depths, then Firelink Shrine	Also upgrades Pyromancy Flames.
+dsr	eingyi	Eingyi	-	Quelaag's Domain, at the Fair Lady	
+dsr	quelana	Quelana of Izalith	Quelana of Izalith	Blighttown swamp, after Quelaag falls	Appears once your Pyromancy Flame is +10.
+dsr	petrus	Petrus of Thorolund	Petrus of Thorolund	Firelink Shrine	Miracles of the Way of White.
+dsr	rhea	Rhea of Thorolund	human 6070	Firelink Shrine	
+dsr	oswald	Oswald of Carim	Oswald of Carim	Undead Parish belfry	Absolves sin as well as sells.
+dsr	kaathe	Darkstalker Kaathe	-	The Abyss, below New Londo	Only after joining the Darkwraiths.
+dsr	giant-blacksmith	Giant Blacksmith	chr c2860	Anor Londo, past the rafters	Also reinforces weapons, twinkling titanite included.
+dsr	vamos	Vamos	Vamos	Catacombs, past the pit	Also forges fire weapons.
+dsr	chester	Marvelous Chester	Marvelous Chester	Royal Wood, Oolacile	His prices are steep; Humanity in stock.
+dsr	elizabeth	Elizabeth	Elizabeth	Sanctuary Garden, Oolacile	Shares her sorceries with Dusk: buy once from either.
+dsr	gough	Hawkeye Gough	Hawkeye Gough	Oolacile Township, atop the tower	Reached through the door the Crest Key opens.
+ds2	melentia	Merchant Hag Melentia	Merchant Hag Melentia	Forest of Fallen Giants, then Majula	Sells the gear of NPCs who have died.
+ds2	lenigrast	Blacksmith Lenigrast	Blacksmith Lenigrast	Majula	Buy Lenigrast's Key from Melentia to open his shop.
+ds2	mcduff	Steady Hand McDuff	Steady Hand McDuff	The Lost Bastille	Light his forge with the Dull Ember.
+ds2	gavlan	Lonesome Gavlan	-	Harvest Valley, then Doors of Pharros	
+ds2	chloanne	Stone Trader Chloanne	Stone Trader Chloanne	Huntsman's Copse, then Majula	Her ores grow with every great foe felled.
+ds2	maughlin	Maughlin the Armourer	human 7610	Majula	Spend souls with him and his stock grows.
+ds2	rosabeth	Rosabeth of Melfia	-	Forest of Fallen Giants	Free her with a Fragrant Branch of Yore.
+ds2	straid	Straid of Olaphis	Straid of Olaphis	Lost Bastille, Servants' Quarters	Unpetrify him with a Fragrant Branch of Yore.
+ds2	carhillion	Carhillion of the Fold	Carhillion of the Fold	No-man's Wharf	
+ds2	licia	Licia of Lindeldt	Licia of Lindeldt	Heide's Tower of Flame, then Majula	
+ds2	felkin	Felkin the Outcast	Felkin the Outcast	Huntsman's Copse	
+ds2	navlaan	Royal Sorcerer Navlaan	Royal Sorcerer Navlaan	Earthen Peak	
+ds2	ornifex	Weaponsmith Ornifex	Weaponsmith Ornifex	Brightstone Cove Tseldora	The first boss soul trade is free.
+ds2	grandahl	Darkdiver Grandahl	Darkdiver Grandahl	Black Gulch, Doors of Pharros and other hideouts	
+ds2	gilligan	Laddersmith Gilligan	Laddersmith Gilligan	Majula, then Earthen Peak	Ladders and the odd sling.
+ds2	targray	Blue Sentinel Targray	Blue Sentinel Targray	Cathedral of Blue, Heide's Tower of Flame	For the Blue Sentinels.
+ds2	magerold	Magerold of Lanafir	Magerold of Lanafir	Brume Tower	His stock grows as the lost crowns' lords fall.
+ds2	wellager	Chancellor Wellager	Chancellor Wellager	Drangleic Castle	
+ds2	cromwell	Cromwell the Pardoner	Cromwell the Pardoner	Majula	
+ds2	vengarl	Head of Vengarl	chr c3071	Huntsman's Copse, Ruined Fork Road	Only a head, still in business.
+ds2	shalquoir	Sweet Shalquoir	Sweet Shalquoir	Majula, Rotunda Lockstone	A cat of discerning prices.
+ds2	gren	Titchy Gren	Titchy Gren	Grave of Saints	For the Brotherhood of Blood.
+ds2	agdayne	Grave Warden Agdayne	Grave Warden Agdayne	Undead Crypt	
+ds2	rat-king	The Rat King	The Rat King	Doors of Pharros	For the Rat King covenant.
+ds3	shrine-handmaid	Shrine Handmaid	Shrine Handmaid	Firelink Shrine	Every Umbral Ash you give her adds the dead merchant's wares.
+ds3	greirat	Greirat of the Undead Settlement	Greirat of the Undead Settlement	High Wall of Lothric, then Firelink Shrine	Each pillaging trip adds wares and risks his life.
+ds3	orbeck	Orbeck of Vinheim	Orbeck of Vinheim	Road of Sacrifices, then Firelink Shrine	Bring him scrolls for more.
+ds3	cornyx	Cornyx of the Great Swamp	Cornyx of the Great Swamp	Undead Settlement, then Firelink Shrine	Bring him pyromancy tomes for more.
+ds3	karla	Karla	Karla	Irithyll Dungeon, then Firelink Shrine	Bring her tomes of dark miracles and pyromancy.
+ds3	irina	Irina of Carim	Irina of Carim	Undead Settlement, then Firelink Shrine	Bring her the braille tomes.
+ds3	yoel	Yoel of Londor	Yoel of Londor	Undead Settlement, then Firelink Shrine	
+ds3	patches	Unbreakable Patches	Unbreakable Patches	Cathedral of the Deep, then Firelink Shrine	His prices change with Greirat's fate.
+ds3	stone-humped-hag	Stone-humped Hag	chr c2160	The Dreg Heap	Old wares at a fair price.
+ds3	ludleth	Ludleth of Courland	Ludleth of Courland	Firelink Shrine	Transposes lords' souls once he has the Transposing Kiln.

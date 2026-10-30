@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Reads each game's ShopLineupParam (DSR GameParam, DS2 enc_regulation, DS3 Data0.bdt) and writes every row with its
+    fields and Smithbox's row name, the raw material for data/npcs/shops-<game>.tsv. Read-only: never writes to an install.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DSCollection.Core\DSCollection.Core.csproj" />
+  </ItemGroup>
+
+</Project>

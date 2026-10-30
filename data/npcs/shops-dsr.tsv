@@ -1,0 +1,327 @@
+merchant	row	category	item	price	cost_item	cost_count	stock	unlock	bosses
+# What DARK SOULS REMASTERED merchants sell, from the game's ShopLineupParam (param/GameParam/GameParam.parambnd.dcx), written by tools/NpcShops + a one-off script
+# (rows mapped to merchants by Smithbox's row names and row ranges; unlock lines in our own words, checked against the
+# wikis' Wares tables). Item and cost names are NOT here: the launcher reads them from the player's own game text.
+# merchant: data/npcs/merchants.tsv id. category: weapon, ammo, armor, ring, goods, spell (the game text's category).
+# price: souls (0 = free). cost_item/cost_count: a trade's other cost, a goods id (boss soul), or empty.
+# stock: how many before it sells out, -1 = unlimited. unlock: when it goes on sale, empty = from the start.
+# bosses: data/bosses/dsr.tsv ids that must be felled first (the launcher marks the line locked until then).
+undead-merchant-male	1100	goods	106	100			1		
+undead-merchant-male	1101	goods	280	500			-1		
+undead-merchant-male	1102	goods	290	10			-1		
+undead-merchant-male	1103	goods	292	50			-1		
+undead-merchant-male	1104	goods	296	500			-1		
+undead-merchant-male	1105	goods	2021	1000			1		
+undead-merchant-male	1106	goods	2602	3000			1		
+undead-merchant-male	1107	weapon	100000	300			-1		
+undead-merchant-male	1108	weapon	200000	600			-1		
+undead-merchant-male	1110	weapon	400000	600			-1		
+undead-merchant-male	1111	weapon	601000	600			-1		
+undead-merchant-male	1112	weapon	700000	450			-1		
+undead-merchant-male	1113	weapon	800000	150			-1		
+undead-merchant-male	1114	weapon	809000	350			-1		
+undead-merchant-male	1115	weapon	1000000	600			-1		
+undead-merchant-male	1116	weapon	1200000	1000			-1		
+undead-merchant-male	1117	weapon	1400000	400			-1		
+undead-merchant-male	1118	weapon	1403000	600			-1		
+undead-merchant-male	1119	weapon	1405000	800			-1		
+undead-merchant-male	1120	weapon	1408000	800			-1		
+undead-merchant-male	1121	weapon	1450000	1000			-1		
+undead-merchant-male	1122	weapon	1460000	800			-1		
+undead-merchant-male	1123	weapon	2000000	10			-1		
+undead-merchant-male	1124	weapon	2001000	50			-1		
+undead-merchant-male	1125	weapon	2006000	3			-1		
+undead-merchant-male	1126	weapon	2100000	30			-1		
+undead-merchant-male	1127	weapon	2101000	100			-1		
+undead-merchant-male	1128	weapon	2103000	10			-1		
+undead-merchant-male	1129	armor	170000	500			-1		
+undead-merchant-male	1130	armor	171000	800			-1		
+undead-merchant-male	1131	armor	172000	500			-1		
+undead-merchant-male	1132	armor	173000	500			-1		
+undead-merchant-male	1133	goods	2608	1000			1		
+undead-merchant-male	1134	goods	385	2000			1		
+undead-merchant-female	1200	goods	270	300			-1		
+undead-merchant-female	1201	goods	271	500			-1		
+undead-merchant-female	1202	goods	272	1000			-1		
+undead-merchant-female	1203	goods	291	100			-1		
+undead-merchant-female	1204	goods	293	200			-1		
+undead-merchant-female	1205	goods	294	500			-1		
+undead-merchant-female	1206	goods	310	500			-1		
+undead-merchant-female	1207	goods	312	4000			4		
+undead-merchant-female	1208	goods	313	1000			-1		
+undead-merchant-female	1209	goods	330	500			-1		
+undead-merchant-female	1210	goods	370	10			-1		
+undead-merchant-female	1211	goods	500	5000			1		
+undead-merchant-female	1212	weapon	2003000	100			-1		
+undead-merchant-female	1213	weapon	2004000	100			-1		
+undead-merchant-female	1214	goods	274	6000			-1		
+undead-merchant-female	1215	weapon	2000000	10			-1		
+undead-merchant-female	1216	weapon	2001000	50			-1		
+undead-merchant-female	1217	weapon	2006000	3			-1		
+undead-merchant-female	1218	weapon	2100000	30			-1		
+undead-merchant-female	1219	weapon	2101000	100			-1		
+undead-merchant-female	1220	weapon	2103000	10			-1		
+crestfallen-merchant	5300	goods	260	1000			-1		
+crestfallen-merchant	5301	goods	297	500			-1		
+crestfallen-merchant	5302	goods	1000	1000			-1		
+crestfallen-merchant	5303	goods	1010	4000			-1		
+crestfallen-merchant	5304	goods	1020	5000			-1		
+crestfallen-merchant	5306	ring	106	15000			1		
+crestfallen-merchant	5307	ring	107	15000			1		
+crestfallen-merchant	5308	weapon	351000	8000			-1		
+crestfallen-merchant	5309	weapon	750000	8000			-1		
+crestfallen-merchant	5310	weapon	1455000	4000			-1		
+crestfallen-merchant	5311	weapon	1501000	8000			-1		
+crestfallen-merchant	5312	weapon	2000000	10			-1		
+crestfallen-merchant	5313	weapon	2001000	50			-1		
+crestfallen-merchant	5314	weapon	2002000	100			-1		
+crestfallen-merchant	5315	weapon	2100000	30			-1		
+crestfallen-merchant	5316	weapon	2101000	100			-1		
+crestfallen-merchant	5317	weapon	2102000	250			-1		
+crestfallen-merchant	5318	armor	10000	10000			-1		
+crestfallen-merchant	5319	armor	11000	10000			-1		
+crestfallen-merchant	5320	armor	12000	7000			-1		
+crestfallen-merchant	5321	armor	13000	7000			-1		
+crestfallen-merchant	5322	armor	490000	5000			-1		
+crestfallen-merchant	5323	armor	491000	8000			-1		
+crestfallen-merchant	5324	armor	492000	5000			-1		
+crestfallen-merchant	5325	armor	493000	5000			-1		
+crestfallen-merchant	5326	armor	510000	5000			-1		
+crestfallen-merchant	5327	armor	511000	8000			-1		
+crestfallen-merchant	5328	armor	512000	5000			-1		
+crestfallen-merchant	5329	armor	513000	5000			-1		
+andre	1400	goods	1000	800			-1		
+andre	1401	goods	2002	20000			1		
+andre	1402	goods	2600	2000			1		
+andre	1403	goods	2601	2000			1		
+andre	1404	goods	2602	2000			1		
+andre	1405	weapon	201000	1000			-1		
+andre	1406	weapon	202000	1000			-1		
+andre	1407	weapon	300000	3000			-1		
+andre	1408	weapon	701000	1000			-1		
+andre	1409	weapon	803000	800			-1		
+andre	1410	weapon	901000	200			-1		
+andre	1411	weapon	1050000	2000			-1		
+andre	1412	weapon	1402000	800			-1		
+andre	1413	weapon	1452000	1000			-1		
+andre	1414	weapon	1477000	1000			-1		
+andre	1415	weapon	2000000	10			-1		
+andre	1416	weapon	2001000	50			-1		
+andre	1417	weapon	2006000	3			-1		
+andre	1418	weapon	2100000	30			-1		
+andre	1419	weapon	2101000	100			-1		
+andre	1420	weapon	2103000	10			-1		
+domhnall	1500	goods	311	1000			3		
+domhnall	1501	goods	2608	1000			1		
+domhnall	1502	weapon	205000	4000			-1		
+domhnall	1503	weapon	304000	6000			-1		
+domhnall	1504	weapon	1471000	4000			-1		
+domhnall	1505	armor	110000	12000			-1		
+domhnall	1506	armor	111000	15000			-1		
+domhnall	1507	armor	112000	10000			-1		
+domhnall	1508	armor	113000	10000			-1		
+domhnall	1509	weapon	2000000	10			-1		
+domhnall	1510	weapon	2001000	50			-1		
+domhnall	1511	weapon	2006000	3			-1		
+domhnall	1512	weapon	2100000	30			-1		
+domhnall	1513	weapon	2101000	100			-1		
+domhnall	1514	weapon	2103000	10			-1		
+domhnall	1550	armor	470000	5000			1	After the Iron Golem is defeated	iron-golem
+domhnall	1551	armor	471000	7000			1	After the Iron Golem is defeated	iron-golem
+domhnall	1552	armor	472000	5000			1	After the Iron Golem is defeated	iron-golem
+domhnall	1553	armor	473000	5000			1	After the Iron Golem is defeated	iron-golem
+domhnall	1554	armor	80000	6000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1555	armor	81000	7000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1556	armor	82000	5000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1557	armor	83000	5000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1558	armor	270000	7000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1559	armor	271000	8000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1560	armor	272000	6000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1561	armor	273000	6000			1	After Ornstein and Smough are defeated	ornstein-and-smough
+domhnall	1562	armor	540000	10000			1	After Dark Sun Gwyndolin is defeated	dark-sun-gwyndolin
+domhnall	1563	armor	541000	10000			1	After Dark Sun Gwyndolin is defeated	dark-sun-gwyndolin
+domhnall	1564	armor	542000	10000			1	After Dark Sun Gwyndolin is defeated	dark-sun-gwyndolin
+domhnall	1565	armor	543000	10000			1	After Dark Sun Gwyndolin is defeated	dark-sun-gwyndolin
+domhnall	1566	armor	550000	20000			1	After Gwyn, Lord of Cinder is defeated (NG+)	gwyn-lord-of-cinder
+domhnall	1567	armor	551000	20000			1	After Gwyn, Lord of Cinder is defeated (NG+)	gwyn-lord-of-cinder
+domhnall	1568	armor	552000	20000			1	After Gwyn, Lord of Cinder is defeated (NG+)	gwyn-lord-of-cinder
+domhnall	1569	armor	553000	20000			1	After Gwyn, Lord of Cinder is defeated (NG+)	gwyn-lord-of-cinder
+domhnall	1580	goods	2100	5000			1	Once he has moved to Firelink Shrine	
+domhnall	1581	armor	660000	20000			1	After Knight Artorias is defeated	knight-artorias
+domhnall	1582	armor	661000	20000			1	After Knight Artorias is defeated	knight-artorias
+domhnall	1583	armor	662000	20000			1	After Knight Artorias is defeated	knight-artorias
+domhnall	1584	armor	663000	20000			1	After Knight Artorias is defeated	knight-artorias
+patches	1600	goods	109	3000			3		
+patches	1601	goods	240	20000			1		
+patches	1602	goods	370	10			-1		
+patches	1603	goods	500	10000			3		
+patches	1604	goods	501	20000			1		
+patches	1605	goods	5000	5000			1		
+patches	1606	goods	5020	10000			1		
+patches	1607	weapon	702000	10000			1		
+patches	1608	weapon	801000	3000			-1		
+patches	1609	weapon	1361000	1000			-1		
+patches	1610	weapon	1362000	5000			-1		
+patches	1611	armor	590000	8000			-1		
+patches	1612	armor	600000	8000			-1		
+patches	1613	armor	610000	8000			-1		
+patches	1614	armor	180000	5000			-1		
+patches	1615	armor	181000	7000			-1		
+patches	1616	armor	182000	5000			-1		
+patches	1617	armor	183000	5000			-1		
+shiva	1700	ring	145	10000			1		
+shiva	1701	weapon	303000	10000			-1		
+shiva	1702	weapon	306000	15000			-1		
+shiva	1703	weapon	352000	10000			-1		
+shiva	1704	weapon	402000	10000			-1		
+shiva	1705	weapon	500000	5000			-1		
+shiva	1706	weapon	501000	20000			-1		
+shiva	1707	weapon	751000	10000			-1		
+shiva	1708	weapon	902000	5000			-1		
+shiva	1709	weapon	1003000	15000			-1		
+griggs	2000	goods	3000	1000			1		
+griggs	2001	goods	3010	6000			1		
+griggs	2002	goods	3020	2000			1		
+griggs	2003	goods	3030	8000			1		
+griggs	2004	goods	3100	3000			1		
+griggs	2005	goods	3300	3000			1		
+griggs	2006	goods	3520	1000			1		
+griggs	2007	goods	3540	1500			1		
+griggs	2008	ring	115	20000			1		
+griggs	2009	ring	141	20000			1		
+griggs	2010	weapon	1300000	500			-1		
+griggs	2020	goods	3040	20000			1	Once Big Hat Logan has left Firelink Shrine	
+griggs	2021	goods	3060	40000			1	Once Big Hat Logan has left Firelink Shrine	
+rickert	2100	goods	3000	2000			1		
+rickert	2101	goods	3020	4000			1		
+rickert	2102	weapon	1300000	500			-1		
+dusk	2200	goods	3400	2000			1		
+dusk	2201	goods	3410	2000			1		
+dusk	2202	goods	3500	1000			1		
+dusk	2203	goods	3530	10000			1		
+dusk	2204	goods	3550	3000			1		
+dusk	2205	weapon	1305000	1000			-1		
+ingward	2400	goods	3600	5000			1		
+ingward	2401	goods	312	1000			-1		
+laurentius	3000	goods	4000	800			1		
+laurentius	3001	goods	4010	8000			1		
+laurentius	3002	goods	4100	500			1		
+laurentius	3003	goods	4300	2000			1		
+laurentius	3004	goods	4310	2000			1		
+eingyi	3200	goods	112	500			1		
+eingyi	3210	goods	275	1000			-1		
+eingyi	3211	goods	4200	10000			1		
+eingyi	3212	goods	4210	25000			1		
+quelana	3400	goods	4000	800			1		
+quelana	3401	goods	4010	8000			1		
+quelana	3402	goods	4020	20000			1		
+quelana	3403	goods	4030	30000			1		
+quelana	3404	goods	4060	10000			1		
+quelana	3405	goods	4100	500			1		
+quelana	3406	goods	4110	5000			1		
+quelana	3407	goods	4360	10000			1		
+petrus	4000	goods	5000	4000			1		
+petrus	4001	goods	5020	10000			1		
+petrus	4002	goods	5210	8000			1		
+petrus	4003	goods	5300	4000			1		
+petrus	4004	goods	5400	2000			1		
+petrus	4005	weapon	1360000	1000			-1		
+petrus	4006	weapon	1362000	5000			-1		
+rhea	4200	goods	240	1000			1		
+rhea	4201	goods	5000	1000			1		
+rhea	4205	goods	5010	10000			1		
+rhea	4202	goods	5020	2000			1		
+rhea	4203	goods	5210	1000			1		
+rhea	4204	goods	5300	1000			1		
+rhea	4206	goods	5310	10000			1		
+rhea	4207	goods	5400	500			1		
+rhea	4208	goods	5600	6000			1		
+rhea	4209	weapon	1360000	200			-1		
+oswald	4400	goods	108	1000			1		
+oswald	4401	goods	274	3000			5		
+oswald	4402	goods	373	200			-1		
+oswald	4403	spell	5700	40000			1		
+oswald	4404	weapon	1367000	5000			-1		
+oswald	4405	ring	109	10000			1		
+oswald	4406	ring	110	15000			1		
+oswald	4407	ring	126	5000			10		
+oswald	4408	goods	330	500			-1		
+logan	5000	goods	3000	1000			1		
+logan	5001	goods	3010	6000			1		
+logan	5002	goods	3020	2000			1		
+logan	5003	goods	3030	8000			1		
+logan	5004	goods	3040	20000			1		
+logan	5005	goods	3060	40000			1		
+logan	5006	goods	3100	3000			1		
+logan	5007	goods	3300	3000			1		
+logan	5020	goods	3050	30000			1	Only at the Duke's Archives	
+logan	5021	goods	3070	50000			1	Only at the Duke's Archives	
+logan	5022	goods	3120	20000			1	Only at the Duke's Archives	
+kaathe	6100	goods	111	3000			-1		
+giant-blacksmith	6200	weapon	1101000	5000			-1		
+giant-blacksmith	6201	weapon	1502000	10000			-1		
+giant-blacksmith	6202	weapon	2005000	500			-1		
+giant-blacksmith	6203	weapon	2007000	500			-1		
+giant-blacksmith	6204	weapon	2000000	10			-1		
+giant-blacksmith	6205	weapon	2001000	50			-1		
+giant-blacksmith	6206	weapon	2002000	100			-1		
+giant-blacksmith	6207	weapon	2104000	700			-1		
+giant-blacksmith	6208	weapon	2100000	30			-1		
+giant-blacksmith	6209	weapon	2101000	100			-1		
+giant-blacksmith	6210	weapon	2102000	250			-1		
+giant-blacksmith	6211	armor	530000	6000			-1		
+giant-blacksmith	6212	armor	531000	8000			-1		
+giant-blacksmith	6213	armor	532000	6000			-1		
+giant-blacksmith	6214	armor	533000	6000			-1		
+giant-blacksmith	6215	goods	2600	2000			1		
+giant-blacksmith	6216	goods	2601	2000			1		
+giant-blacksmith	6217	goods	2602	2000			1		
+giant-blacksmith	6218	goods	1000	800			-1		
+giant-blacksmith	6219	goods	1010	3800			-1		
+giant-blacksmith	6220	goods	1020	4800			-1		
+giant-blacksmith	6221	goods	1130	8000			-1		
+vamos	6300	goods	330	500			-1		
+vamos	6301	goods	1000	800			-1		
+vamos	6302	goods	2600	2000			1		
+vamos	6303	goods	2601	2000			1		
+vamos	6304	goods	2602	2000			1		
+vamos	6305	weapon	2000000	10			-1		
+vamos	6306	weapon	2001000	50			-1		
+vamos	6307	weapon	2006000	3			-1		
+vamos	6308	weapon	2100000	30			-1		
+vamos	6309	weapon	2101000	100			-1		
+vamos	6310	weapon	2103000	10			-1		
+chester	6410	goods	260	1200			-1		
+chester	6411	goods	270	400			-1		
+chester	6412	goods	271	600			-1		
+chester	6413	goods	272	1500			-1		
+chester	6414	goods	290	30			-1		
+chester	6415	goods	292	100			-1		
+chester	6416	goods	294	800			-1		
+chester	6417	goods	296	800			-1		
+chester	6418	goods	297	800			-1		
+chester	6419	goods	330	600			-1		
+chester	6420	goods	500	10000			13		
+chester	6421	weapon	2000000	20			-1		
+chester	6422	weapon	2001000	100			-1		
+chester	6423	weapon	2002000	200			-1		
+chester	6424	weapon	2100000	50			-1		
+chester	6425	weapon	2101000	150			-1		
+chester	6426	weapon	2102000	400			-1		
+elizabeth	6500	goods	280	300			-1		
+elizabeth	6501	goods	311	1000			6		
+elizabeth	6502	goods	3400	2000			1		
+elizabeth	6503	goods	3410	2000			1		
+elizabeth	6504	goods	3500	1000			1		
+elizabeth	6505	goods	3530	10000			1		
+elizabeth	6506	goods	3550	3000			1		
+elizabeth	6507	weapon	1305000	1000			-1		
+gough	6600	goods	293	200			-1		
+gough	6601	goods	330	300			-1		
+gough	6602	goods	370	10			-1		
+gough	6603	goods	510	5			1		
+gough	6604	goods	511	5			1		
+gough	6608	goods	1000	800			-1		
+gough	6609	goods	1010	3800			-1		
+gough	6610	goods	1020	4800			-1		
+gough	6611	weapon	2008000	650			-1		
