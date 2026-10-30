@@ -142,7 +142,7 @@ public partial class SettingsPage : Control
         }
 
         var aboutBox = Section(right, "About");
-        var text = Ui.Label($"Dark Souls Hollowed Collection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}", "DimLabel");
+        var text = Ui.Label($"Dark Souls Hollowed Collection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}{(DSCollection.Core.Common.AppDataPaths.Warning is { } w ? $"\n{w}" : "")}", "DimLabel");
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         aboutBox.AddChild(text);
     }
