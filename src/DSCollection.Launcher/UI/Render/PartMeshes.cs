@@ -74,6 +74,10 @@ public sealed partial class PartMeshes
         bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
         var tint = !custom ? Colors.White : skin ? Calibrated(skinColor, SkinGrey)
             : hair && ownColor is { } hc ? Calibrated(hc, HairGrey) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
+        // DS3's eyes (ChrCustom_Eye): the albedo's alpha is the iris mask (about 5% of the texture), not a cut-out.
+        // Cut at 0.5 it removed nearly the whole eyeball, so characters showed empty sockets.
+        if (eye && custom && info?.Albedo is string eyeAlbedo && Texture(model, eyeAlbedo, normalMap: false, keepAlpha: true) is { } eyeTex)
+            return Tagged(EyeMaterial(eyeTex, tint), "eye");
         // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
         // metal, cloth and glowing parts keep other data there).
         bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
@@ -157,6 +161,55 @@ public sealed partial class PartMeshes
             mat.NormalTexture = normal;
             mat.NormalScale = 1f;
         }
+        return Tagged(mat, skin ? "skin" : hair ? "hair" : eye ? "eye" : null);
+    }
+
+    /// <summary>
+    /// The meta key on character materials saying what they draw: "skin" (face and body skin), "hair" (hair, brows,
+    /// beards) or "eye", for code that restyles them after a character is built (a Hollow's skin and eyes).
+    /// </summary>
+    public const string KindMeta = "dsc_kind";
+
+    /// <summary>What a character material draws (<see cref="KindMeta"/>): "skin", "hair", "eye", or null.</summary>
+    public static string? KindOf(Material? material) =>
+        material != null && material.HasMeta(KindMeta) ? material.GetMeta(KindMeta).AsString() : null;
+
+    static Material Tagged(Material mat, string? kind)
+    {
+        if (kind != null) mat.SetMeta(KindMeta, kind);
+        return mat;
+    }
+
+    static Shader? _eyeShader;
+
+    /// <summary>
+    /// A DS3 eye: the albedo as drawn, the iris (the albedo's alpha) tinted with the save's eye colour, a wet gloss
+    /// over the whole eye standing in for the cornea. The tint is the "iris_tint" parameter.
+    /// </summary>
+    static ShaderMaterial EyeMaterial(Texture2D albedo, Color tint)
+    {
+        var mat = new ShaderMaterial
+        {
+            Shader = _eyeShader ??= new Shader
+            {
+                Code = """
+                    shader_type spatial;
+                    render_mode cull_disabled;
+                    uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
+                    uniform vec4 iris_tint : source_color = vec4(1.0);
+                    void fragment() {
+                        vec4 a = texture(albedo_tex, UV);
+                        float iris = smoothstep(0.05, 0.6, a.a);
+                        ALBEDO = mix(a.rgb, a.rgb * iris_tint.rgb, iris);
+                        ROUGHNESS = 0.18;
+                        SPECULAR = 0.6;
+                        METALLIC = 0.0;
+                    }
+                    """,
+            },
+        };
+        mat.SetShaderParameter("albedo_tex", albedo);
+        mat.SetShaderParameter("iris_tint", tint);
         return mat;
     }
 
