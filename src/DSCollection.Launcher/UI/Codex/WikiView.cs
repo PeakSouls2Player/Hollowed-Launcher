@@ -540,7 +540,8 @@ public partial class WikiView : HBoxContainer
             {
                 Text = WikiClassifier.BaseTitle(p.Title), ThemeTypeVariation = "SlotButton", CustomMinimumSize = new Vector2(176, 150),
                 ExpandIcon = true, IconAlignment = HorizontalAlignment.Center, VerticalIconAlignment = VerticalAlignment.Top,
-                ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None,
+                ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, TooltipText = WikiClassifier.BaseTitle(p.Title),
+                MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None,
             };
             card.AddThemeFontOverride("font", LauncherTheme.Serif);
             card.AddThemeFontSizeOverride("font_size", 15);
