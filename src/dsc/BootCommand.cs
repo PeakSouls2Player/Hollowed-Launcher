@@ -16,7 +16,7 @@ public static class BootCommand
     public const string Usage = """
           dsc boot <dsr|ds2|ds3> [--start steam|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
                    [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off] [--no-fallback] [--offline]
-                   [--overlay] [--rest-anims 68000-68999] [--interval ms] [--hold ms] [--settle ms]
+                   [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms] [--settle ms]
                    [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms] [--fps 60|120|144|165|240]
 
           --start         steam (default: steam://rungameid) or an exe that starts the game, such as
@@ -29,6 +29,9 @@ public static class BootCommand
           --overlay       turn on the in-game Collection overlay (DS3) and serve it a sample character and
                           bonfire list until the game exits. Picking a bonfire in another game only tests
                           quit to title: nothing is closed, synced or written
+          --embed         Play inside the launcher test: [embed] on and the overlay on without dsc's own test host, for
+                          a launcher started with DSC_EMBED=1 DSC_EMBED_ATTACH=<game> that adopts the window and serves
+                          the overlay itself
           --rest-anims    animation ids that count as seated at a bonfire (see dscboot.log "overlay: anim")
           --interval, --hold, --settle   press cadence and settle time in ms (dscboot.ini interval_ms, hold_ms, settle_ms)
           --bonfire       DS3: once in the world, warp to the bonfire with this lit flag (BonfireWarpParam
@@ -58,6 +61,7 @@ public static class BootCommand
         string start = "steam";
         string dll = Path.Combine(AppContext.BaseDirectory, "native", "dscboot.dll");
         bool fallback = true;
+        bool embed = false;
         string? closeAfter = null;
         for (int i = 2; i < args.Length; i++)
         {
@@ -74,6 +78,10 @@ public static class BootCommand
                 case "--hide": settings = settings with { Hide = Next() }; break;
                 case "--no-fallback": fallback = false; break;
                 case "--offline": settings = settings with { OfflineConfirmed = true }; break;
+                case "--embed":
+                    embed = true;
+                    settings = settings with { Embed = true, Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };
+                    break;
                 case "--overlay": settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } }; break;
                 case "--rest-anims":
                     settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, RestAnimations = Next() } };
@@ -105,7 +113,7 @@ public static class BootCommand
         if (settings.Overlay is { FontDirectory: null } overlay && FindLauncherFonts() is { } fonts)
             settings = settings with { Overlay = overlay with { FontDirectory = fonts } };
         // The overlay connects whenever it is ready, so the host is up before the game starts.
-        var host = settings.Overlay is null ? null : StartOverlayTestHost();
+        var host = settings.Overlay is null || embed ? null : StartOverlayTestHost();
         var result = booter.BootAsync(game, starter, settings).GetAwaiter().GetResult();
         Console.WriteLine($"result: {result.Outcome} ({result.Detail})");
         Console.WriteLine($"log: {booter.LogPath}");

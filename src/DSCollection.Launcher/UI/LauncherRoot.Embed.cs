@@ -26,6 +26,10 @@ public partial class LauncherRoot
     TextureRect _liveGame = null!;
     ImageTexture? _liveTexture;
     byte[] _livePixels = [];
+    // DSC_EMBED_ATTACH=<dsr|ds2|ds3> (tests with dsc boot --embed): adopt that game's next window without a Travel and
+    // reveal it when its dscboot.log reaches STAGE world. Nothing is written to any save.
+    string? _attachLog;
+    long _attachLogFrom;
 
     /// <summary>The setting is on and can work here (Windows, the boot DLL, skip-title boot on).</summary>
     bool PlayInLauncher =>
@@ -58,6 +62,14 @@ public partial class LauncherRoot
         AddChild(watcher);
         // Last in the tree root: sees input first, and swallows it while the game has the screen.
         Callable.From(() => GetTree().Root.AddChild(new EmbedInputSink { Root = this })).CallDeferred();
+
+        if (System.Environment.GetEnvironmentVariable("DSC_EMBED_ATTACH") is { Length: > 0 } attach &&
+            Enum.TryParse<Game>(attach, ignoreCase: true, out var attachGame) && PlayInLauncher)
+        {
+            _attachLog = Path.Combine(GameBooter.DefaultWorkDir, "dscboot.log");
+            _attachLogFrom = File.Exists(_attachLog) ? new FileInfo(_attachLog).Length : 0;
+            GetTree().CreateTimer(1.0).Timeout += () => StartEmbedding(attachGame);
+        }
     }
 
     /// <summary>A Collection boot starts: go fullscreen and watch for the game's window.</summary>
@@ -216,6 +228,11 @@ public partial class LauncherRoot
                 }
                 if (Root._embedWatching && DateTime.Now - Root._embedSince > TimeSpan.FromSeconds(120)) Root._embedWatching = false;
             }
+            else if (Root._attachLog is { } log && host is { Game: not 0, Shown: false } && !Root._inGame && BootReachedWorld(log, Root._attachLogFrom))
+            {
+                Root._attachLog = null;
+                Root.RevealEmbedded();
+            }
             else if (host.Game == 0 && (host.Shown || Root._gameStage.Visible || Root._liveGame.Visible))
             {
                 GD.Print("Embed: the game window is gone");
@@ -232,6 +249,19 @@ public partial class LauncherRoot
             var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, px);
             if (Root._liveTexture is { } t && t.GetWidth() == w && t.GetHeight() == h) t.Update(image);
             else Root._liveGame.Texture = Root._liveTexture = ImageTexture.CreateFromImage(image);
+        }
+
+        static bool BootReachedWorld(string log, long from)
+        {
+            try
+            {
+                using var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (f.Length <= from) return false;
+                f.Seek(from, SeekOrigin.Begin);
+                string text = new StreamReader(f).ReadToEnd();
+                return text.Contains("STAGE world") || text.Contains("RESULT ");
+            }
+            catch (IOException) { return false; }
         }
 
         static bool StartedSince(Process p, DateTime since)
