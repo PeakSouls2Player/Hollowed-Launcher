@@ -14,6 +14,9 @@ namespace minimap {
 
 bool Enabled();  // reads the ini once
 
+// The player's position as last read by Tick (false when unreadable).
+bool LastPosition(float out[3]);
+
 // Overlay thread, about 10 times a second: reads the position and map block, loads the
 // block's images when it changes (decoding happens here, off the render thread).
 void Tick(const std::string& game);

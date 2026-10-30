@@ -235,7 +235,7 @@ static void Probe(uintptr_t player, ULONGLONG now) {
     }
     Log("minimap probe: position%s", line.c_str());
     // DS3 map ids are ints like 30010000 (m30_01_00_00): list PlayerIns fields shaped like one.
-    static std::string lastIds;
+    static std::string lastIds = "-";  // so the first probe always logs, "none" included
     std::string ids;
     for (intptr_t off = 0; off < 0x2000; off += 4) {
         int32_t v = 0;
@@ -248,6 +248,13 @@ static void Probe(uintptr_t player, ULONGLONG now) {
     }
     if (ids != lastIds) Log("minimap probe: map-id-shaped fields in PlayerIns:%s", ids.empty() ? " none" : ids.c_str());
     lastIds = ids;
+}
+
+bool LastPosition(float out[3]) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_havePos) return false;
+    std::copy(g_pos, g_pos + 3, out);
+    return true;
 }
 
 void Tick(const std::string& game) {

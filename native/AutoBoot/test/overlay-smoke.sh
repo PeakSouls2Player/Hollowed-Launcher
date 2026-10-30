@@ -21,6 +21,8 @@ if [ -n "${FONT_DIR:-}" ]; then
 fi
 # LEARN=1: start with no seated animations and teach the sit pose with the learn key (F2).
 [ -n "${LEARN:-}" ] && printf 'rest_anims = 1\r\n' >> "$WORK/dscboot.ini"
+# SELFTEST=1: the overlay drives itself once in the world and saves screenshots + report.txt.
+[ -n "${SELFTEST:-}" ] && printf 'selftest = 1\r\n' >> "$WORK/dscboot.ini"
 # (sections are read once each, so [minimap] goes after every [overlay] line)
 # Minimap: one block map (a 400x400 test pattern, 0.5 m per pixel, centred on 0,0) and the
 # fake's map id field; probe=1 logs the candidate offsets.
@@ -47,6 +49,14 @@ fi
 xdotool keydown space; sleep 0.25; xdotool keyup space; sleep 0.3  # with the panel closed the game does see it
 xdotool mousemove_relative 40 20; sleep 0.2; xdotool mousemove_relative -- -40 -20; sleep 0.3  # and the mouse
 sleep 2;  import -window root "$OUT/1-toast.png"
+if [ -n "${SELFTEST:-}" ]; then
+  for i in $(seq 1 60); do [ -f "$WORK/selftest/report.txt" ] && break; sleep 1; done
+  mkdir -p "$OUT/selftest" && cp "$WORK"/selftest/* "$OUT/selftest/" 2>/dev/null
+  cat "$OUT/selftest/report.txt" 2>/dev/null
+  cp "$WORK/dscboot.log" "$OUT/dscboot.log" 2>/dev/null
+  kill $GAME 2>/dev/null; wineserver -k 2>/dev/null; kill $XVFB 2>/dev/null
+  [ -f "$OUT/selftest/report.txt" ] && exit 0 || exit 1
+fi
 if [ -n "${LAUNCHER:-}" ]; then
   # Launcher mode: F1 brings the (fake) launcher window over the game; it sends "Back to game"
   # after 4 s; the second F1 ends in a cross-game trip that quits to the title.

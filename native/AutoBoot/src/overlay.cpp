@@ -3,9 +3,16 @@
 #include <d3d11.h>
 #include <dxgi.h>
 #include <MinHook.h>
+#include <wincodec.h>
 #include <atomic>
 #include <cstdio>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstdarg>
+#include <cstring>
 #include <mutex>
+#include <vector>
 #include <string>
 
 #include "gamecalls.h"
@@ -43,6 +50,7 @@ struct Config {
     // "panel": always the built-in panel.
     std::string mode = "auto";
     bool borderless = true;  // turn a windowed game into a borderless one so the launcher can sit on top
+    bool selftest = false;   // drive the overlay once in the world and save in-game screenshots
 };
 
 static std::string IniString(const wchar_t* key, const char* fallback) {
@@ -87,6 +95,7 @@ static Config LoadConfig() {
     c.fontDir = dir;
     c.mode = IniString(L"mode", "auto");
     c.borderless = IniInt(L"borderless", 1) != 0;
+    c.selftest = IniInt(L"selftest", 0) != 0;
     return c;
 }
 
@@ -112,7 +121,8 @@ static std::atomic<bool> g_pendingTravelMenu{false};
 static std::atomic<bool> g_travelling{false};      // cross-game travel requested
 static std::atomic<bool> g_waitingForTitle{false};  // quit to title issued
 static std::string g_travelTarget;                  // shown on the "Travelling" screen
-static std::atomic<bool> g_inWorld{false};          // the player reached the world once (boot is over)
+static std::atomic<bool> g_inWorld{false};
+static std::atomic<int> g_selectTab{-1};              // the self-test picks panel tabs          // the player reached the world once (boot is over)
 static std::atomic<bool> g_launcherShown{false};   // open, and the launcher window is the overlay
 static std::atomic<bool> g_launcherTookFocus{false};
 static ULONGLONG g_launcherShownAt = 0;
@@ -527,7 +537,9 @@ static void DrawPanel(const Model& model) {
                                                   : "Waiting for the launcher...");
         } else if (ImGui::BeginTabBar("tabs")) {
             PushTitleFont();
-            bool tabTravel = ImGui::BeginTabItem("TRAVEL");
+            int pick = g_selectTab.exchange(-1);
+            auto flag = [&](int i) { return pick == i ? ImGuiTabItemFlags_SetSelected : 0; };
+            bool tabTravel = ImGui::BeginTabItem("TRAVEL", nullptr, flag(0));
             ImGui::PopFont();
             if (tabTravel) {
                 ImGui::BeginChild("travel-list");
@@ -536,14 +548,14 @@ static void DrawPanel(const Model& model) {
                 ImGui::EndTabItem();
             }
             PushTitleFont();
-            bool tabCharacter = ImGui::BeginTabItem("CHARACTER");
+            bool tabCharacter = ImGui::BeginTabItem("CHARACTER", nullptr, flag(1));
             ImGui::PopFont();
             if (tabCharacter) {
                 DrawCharacterTab(model);
                 ImGui::EndTabItem();
             }
             PushTitleFont();
-            bool tabCollection = ImGui::BeginTabItem("COLLECTION");
+            bool tabCollection = ImGui::BeginTabItem("COLLECTION", nullptr, flag(2));
             ImGui::PopFont();
             if (tabCollection) {
                 DrawCollectionTab();
@@ -583,6 +595,72 @@ static void HandleToggles() {
         // F1 anywhere in the world; View only while seated, so it keeps its normal job elsewhere.
         if (hotkeyEdge || (g_resting && (pressed & g_config.padButton))) SetOpen(true);
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// In-game screenshots for the self-test: the back buffer with the overlay drawn, as it is shown.
+
+static std::mutex g_shotMutex;
+static std::condition_variable g_shotCv;
+static bool g_shotWanted = false, g_shotDone = false;
+static int g_shotW = 0, g_shotH = 0;
+static std::vector<uint8_t> g_shotBgra;
+
+static void CaptureIfWanted(IDXGISwapChain* chain) {
+    {
+        std::lock_guard<std::mutex> lock(g_shotMutex);
+        if (!g_shotWanted) return;
+    }
+    std::vector<uint8_t> pixels;
+    int w = 0, h = 0;
+    ID3D11Texture2D* back = nullptr;
+    if (SUCCEEDED(chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back))) && back) {
+        D3D11_TEXTURE2D_DESC d{};
+        back->GetDesc(&d);
+        bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+        bool rgba = d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+        if ((bgra || rgba) && d.SampleDesc.Count == 1) {
+            D3D11_TEXTURE2D_DESC sd = d;
+            sd.Usage = D3D11_USAGE_STAGING;
+            sd.BindFlags = 0;
+            sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            sd.MiscFlags = 0;
+            sd.MipLevels = 1;
+            sd.ArraySize = 1;
+            ID3D11Texture2D* staging = nullptr;
+            if (SUCCEEDED(g_device->CreateTexture2D(&sd, nullptr, &staging)) && staging) {
+                g_context->CopyResource(staging, back);
+                D3D11_MAPPED_SUBRESOURCE m{};
+                if (SUCCEEDED(g_context->Map(staging, 0, D3D11_MAP_READ, 0, &m))) {
+                    w = static_cast<int>(d.Width);
+                    h = static_cast<int>(d.Height);
+                    pixels.resize(static_cast<size_t>(w) * h * 4);
+                    for (int y = 0; y < h; y++) {
+                        const uint8_t* src = static_cast<const uint8_t*>(m.pData) + static_cast<size_t>(y) * m.RowPitch;
+                        uint8_t* dst = &pixels[static_cast<size_t>(y) * w * 4];
+                        for (int x = 0; x < w; x++, src += 4, dst += 4) {
+                            dst[0] = rgba ? src[2] : src[0];
+                            dst[1] = src[1];
+                            dst[2] = rgba ? src[0] : src[2];
+                            dst[3] = 255;
+                        }
+                    }
+                    g_context->Unmap(staging, 0);
+                }
+                staging->Release();
+            }
+        } else {
+            Log("overlay: selftest: back buffer format %d / %u samples can't be captured", d.Format, d.SampleDesc.Count);
+        }
+        back->Release();
+    }
+    std::lock_guard<std::mutex> lock(g_shotMutex);
+    g_shotBgra.swap(pixels);
+    g_shotW = w;
+    g_shotH = h;
+    g_shotWanted = false;
+    g_shotDone = true;
+    g_shotCv.notify_all();
 }
 
 static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, UINT flags) {
@@ -659,6 +737,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             if (oldRtv) oldRtv->Release();
             if (oldDsv) oldDsv->Release();
         }
+        CaptureIfWanted(chain);
     }
     return g_present(chain, sync, flags);
 }
@@ -756,6 +835,227 @@ static void MakeBorderless(HWND hwnd) {
     Log("overlay: game window made borderless (%ldx%ld)", m.right - m.left, m.bottom - m.top);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Self-test ([overlay] selftest=1): once in the world, the overlay drives itself with real
+// input (SendInput) and saves in-game screenshots and a report next to the DLL in selftest\.
+// It checks what a player would: the mouse turns the camera with the panel closed and not
+// with it open, keys don't move the character under the panel, tabs and F3 work.
+
+static bool SavePng(const std::wstring& path, int w, int h, const std::vector<uint8_t>& bgra) {
+    IWICImagingFactory* f = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f)))) return false;
+    bool ok = false;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* enc = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    if (SUCCEEDED(f->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+        SUCCEEDED(f->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+        SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
+        SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(w, h))) {
+        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
+        ok = SUCCEEDED(frame->SetPixelFormat(&fmt)) && IsEqualGUID(fmt, GUID_WICPixelFormat32bppBGRA) &&
+             SUCCEEDED(frame->WritePixels(h, w * 4, static_cast<UINT>(bgra.size()), const_cast<BYTE*>(bgra.data()))) &&
+             SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    }
+    if (frame) frame->Release();
+    if (enc) enc->Release();
+    if (stream) stream->Release();
+    f->Release();
+    return ok;
+}
+
+struct Shot {
+    int w = 0, h = 0;
+    std::vector<uint8_t> bgra;
+};
+
+static std::wstring g_selftestDir;
+static std::string g_selftestReport;
+
+static Shot TakeShot(const char* name) {
+    Shot shot;
+    std::unique_lock<std::mutex> lock(g_shotMutex);
+    g_shotDone = false;
+    g_shotWanted = true;
+    if (!g_shotCv.wait_for(lock, std::chrono::seconds(3), [] { return g_shotDone; })) {
+        g_shotWanted = false;
+        Log("overlay: selftest: no frame for %s", name);
+        return shot;
+    }
+    shot.w = g_shotW;
+    shot.h = g_shotH;
+    shot.bgra.swap(g_shotBgra);
+    lock.unlock();
+    if (shot.w > 0) {
+        std::wstring path = g_selftestDir + L"\\" + std::wstring(name, name + strlen(name)) + L".png";
+        Log("overlay: selftest: %s.png %s", name, SavePng(path, shot.w, shot.h, shot.bgra) ? "saved" : "could not be saved");
+    }
+    return shot;
+}
+
+// Mean difference per channel in a strip at the left edge, which the panel never covers.
+static double StripDiff(const Shot& a, const Shot& b) {
+    if (a.w == 0 || a.w != b.w || a.h != b.h) return -1;
+    long long sum = 0, n = 0;
+    for (int y = a.h * 15 / 100; y < a.h * 85 / 100; y += 4)
+        for (int x = a.w * 2 / 100; x < a.w * 22 / 100; x += 4) {
+            size_t i = (static_cast<size_t>(y) * a.w + x) * 4;
+            for (int c = 0; c < 3; c++) sum += std::abs(static_cast<int>(a.bgra[i + c]) - static_cast<int>(b.bgra[i + c]));
+            n += 3;
+        }
+    return n ? static_cast<double>(sum) / n : -1;
+}
+
+static void Mouse(int dx, int dy, DWORD flags = MOUSEEVENTF_MOVE) {
+    INPUT in{};
+    in.type = INPUT_MOUSE;
+    in.mi.dx = dx;
+    in.mi.dy = dy;
+    in.mi.dwFlags = flags;
+    SendInput(1, &in, sizeof(in));
+}
+
+static void Sweep(int dx, int dy, int ms) {
+    for (int t = 0; t < ms; t += 16) {
+        Mouse(dx, dy);
+        Sleep(16);
+    }
+}
+
+static void Key(WORD vk, bool down) {
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = vk;
+    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+    SendInput(1, &in, sizeof(in));
+}
+
+static void Tap(WORD vk, int holdMs = 120) {
+    Key(vk, true);
+    Sleep(holdMs);
+    Key(vk, false);
+}
+
+static void Report(const char* fmt, ...) {
+    char line[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    Log("overlay: selftest: %s", line);
+    g_selftestReport += line;
+    g_selftestReport += "\r\n";
+}
+
+static double Distance(const float a[3], const float b[3]) {
+    double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+static DWORD WINAPI SelfTest(LPVOID) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    g_selftestDir = SiblingPath(L"selftest");
+    CreateDirectoryW(g_selftestDir.c_str(), nullptr);
+    Report("start (game window %p)", g_hwnd);
+    SetForegroundWindow(g_hwnd);
+    Sleep(1500);
+    bool focused = GetForegroundWindow() == g_hwnd;
+    Report("game has the foreground: %s%s", focused ? "yes" : "no", focused ? "" : " (inputs may not reach the game)");
+
+    float p0[3], p1[3];
+    // 1. The world, with the minimap. Then the mouse with the panel closed: the camera turns.
+    Shot world = TakeShot("01-world");
+    Sweep(25, 0, 900);
+    Sleep(400);
+    Shot turned = TakeShot("02-camera-turned-panel-closed");
+    double diffClosed = StripDiff(world, turned);
+    Report("camera with the panel closed: picture change %.1f (big = the camera turned)", diffClosed);
+
+    // 2. Walk forward, then sideways: the minimap probe logs the position candidates.
+    bool havePos = minimap::LastPosition(p0);
+    Key('W', true);
+    Sleep(2500);
+    Key('W', false);
+    Key('D', true);
+    Sleep(2000);
+    Key('D', false);
+    Sleep(600);
+    havePos = havePos && minimap::LastPosition(p1);
+    if (havePos) Report("walking moved the player %.2f m (position chain readable)", Distance(p0, p1));
+    else Report("walking: position not readable with the current chain (see the minimap probe lines)");
+    TakeShot("03-after-walk");
+
+    // 3. The panel: the mouse, clicks and keys must not reach the game.
+    SetOpen(true);
+    Sleep(900);
+    Shot open = TakeShot("04-panel-open");
+    float q0[3] = {}, q1[3] = {};
+    bool qa = minimap::LastPosition(q0);
+    int animBefore = calls::CurrentAnimation();
+    Sweep(30, 0, 700);
+    Sweep(-30, 12, 700);
+    Mouse(0, 0, MOUSEEVENTF_LEFTDOWN);
+    Sleep(60);
+    Mouse(0, 0, MOUSEEVENTF_LEFTUP);
+    Tap(VK_SPACE);
+    Key('W', true);
+    Sleep(1200);
+    Key('W', false);
+    Mouse(0, 0, MOUSEEVENTF_RIGHTDOWN);
+    Sleep(60);
+    Mouse(0, 0, MOUSEEVENTF_RIGHTUP);
+    Sleep(700);
+    int animAfter = calls::CurrentAnimation();
+    bool qb = qa && minimap::LastPosition(q1);
+    Shot afterInput = TakeShot("05-panel-after-mouse-and-keys");
+    double diffOpen = StripDiff(open, afterInput);
+    const char* verdict = diffClosed < 0 || diffOpen < 0 ? "UNKNOWN (no screenshots)"
+                          : diffClosed < 4.0          ? "INCONCLUSIVE (the camera barely moved even with the panel closed)"
+                          : diffOpen < diffClosed * 0.35 ? "PASS"
+                                                        : "FAIL";
+    Report("camera with the panel open: picture change %.1f vs %.1f closed -> %s", diffOpen, diffClosed, verdict);
+    if (qb) Report("character moved %.2f m under the panel -> %s", Distance(q0, q1), Distance(q0, q1) < 0.3 ? "PASS" : "FAIL");
+    Report("animation before/after the inputs under the panel: %d / %d", animBefore, animAfter);
+    Report("panel still open after the inputs: %s", g_open ? "yes" : "no");
+
+    // 4. Tabs.
+    const char* tabs[] = {"06-tab-character", "07-tab-collection", "08-tab-travel"};
+    for (int i = 0; i < 3; i++) {
+        g_selectTab = (i + 1) % 3;
+        Sleep(500);
+        TakeShot(tabs[i]);
+    }
+
+    // 5. Close; the mouse turns the camera again.
+    SetOpen(false);
+    Sleep(600);
+    Shot closed = TakeShot("09-panel-closed");
+    Sweep(-25, 0, 900);
+    Sleep(400);
+    Shot turnedBack = TakeShot("10-camera-turned-again");
+    double diffAfter = StripDiff(closed, turnedBack);
+    Report("camera after closing: picture change %.1f -> %s", diffAfter,
+           diffAfter < 0 ? "UNKNOWN" : diffAfter > diffOpen * 2 && diffAfter >= 4.0 ? "PASS" : "CHECK");
+
+    // 6. F3 hides and shows the minimap.
+    Tap(VK_F3);
+    Sleep(500);
+    TakeShot("11-minimap-hidden");
+    Tap(VK_F3);
+    Sleep(500);
+    TakeShot("12-minimap-shown");
+    Report("done");
+
+    HANDLE f = CreateFileW((g_selftestDir + L"\\report.txt").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        DWORD wrote = 0;
+        WriteFile(f, g_selftestReport.data(), static_cast<DWORD>(g_selftestReport.size()), &wrote, nullptr);
+        CloseHandle(f);
+    }
+    return 0;
+}
+
 static BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
@@ -797,6 +1097,9 @@ DWORD WINAPI Run(LPVOID) {
         EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&window));
         if (!window) Sleep(500);
     }
+    // Nothing D3D happens during boot: a probe device made while the game is still starting
+    // its own is one more risk at the title screen, and the overlay is only for the world.
+    while (state.PlayerLoaded() != Tri::Yes) Sleep(250);
     if (!InstallD3DHooks()) {
         Log("overlay: RESULT off (no Present hook)");
         return 0;
@@ -833,6 +1136,14 @@ DWORD WINAPI Run(LPVOID) {
                 gamegate::Install(gateLog);
                 Log("overlay: input gate: %s", gateLog.c_str());
             }
+        }
+        static ULONGLONG worldAt = 0;
+        static bool selftestStarted = false;
+        if (g_inWorld && !worldAt) worldAt = now;
+        if (g_config.selftest && g_config.enabled && worldAt && !selftestStarted && now - worldAt > 6000) {
+            selftestStarted = true;
+            HANDLE t = CreateThread(nullptr, 0, SelfTest, nullptr, 0, nullptr);
+            if (t) CloseHandle(t);
         }
         if (g_inWorld && g_config.enabled && now - lastHookTry >= 2000) {
             // Auto boot may run with input = keyboard and never hook XInput; the overlay needs it.
