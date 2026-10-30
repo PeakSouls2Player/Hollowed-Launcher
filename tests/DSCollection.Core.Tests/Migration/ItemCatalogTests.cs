@@ -108,11 +108,13 @@ public class ItemCatalogTests
         // Observed in DS2SOFS0000.sl2 (unnamed ids): 7204000, 8103000, 54014000.
         Assert.Equal("balder-side-sword", C.Find(Game.Ds2, ItemCategory.Weapon, 7204000)!.Item.Key);
         Assert.Equal("gargoyles-halberd", C.Find(Game.Ds2, ItemCategory.Weapon, 8103000)!.Item.Key);
-        // DS1 Key to Depths is a standard 'world' row now; its inferred Echoes id is kept on it as a read-only DS2 row.
+        // Echoes' copy of the DS1 Key to Depths is its own DS2 world row (item standard 2026-10-30, from the decrypted Echoes
+        // regulation): game-bound, observed, never linked to the DS1 key.
         var key = C.Find(Game.Ds2, ItemCategory.Goods, 54014000)!.Item;
-        Assert.Equal("world.ds1.key-to-depths", key.Key);
+        Assert.Equal("world.ds2.key-to-depths-echoes", key.Key);
         Assert.Equal(ItemScope.GameBound, key.Scope);
-        Assert.True(key.Standard!.Native(Game.Ds2, 54014000)!.Inferred);
+        Assert.False(key.Standard!.Native(Game.Ds2, 54014000)!.Inferred);
+        Assert.Null(key.Standard!.Native(Game.Dsr, 2014));
         // Master rows: every DS2 mod id is inferred. Standard rows: the Echoes arrows are observed rows of the Echoes params.
         Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard == null), i => Assert.Equal(MappingSource.ModEchoesInferred, i.Ds2Mod.Source));
         Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard != null), i => Assert.Equal(MappingSource.ModEchoes, i.Ds2Mod.Source));

@@ -5,10 +5,10 @@ dsr	ds2	weapon	120	58	0	41	62
 dsr	ds2	shield	42	8	0	28	34
 dsr	ds2	catalyst	21	1	0	17	20
 dsr	ds2	armor	249	58	0	0	191
-dsr	ds2	ring	39	24	0	0	15
+dsr	ds2	ring	39	24	15	0	0
 dsr	ds2	spell	72	52	0	0	20
 dsr	ds2	ammo	14	10	4	0	0
-dsr	ds2	goods	79	51	0	0	28
+dsr	ds2	goods	79	51	25	0	3
 dsr	ds3	weapon	120	67	4	0	49
 dsr	ds3	shield	42	26	2	0	14
 dsr	ds3	catalyst	21	4	0	0	17
@@ -45,7 +45,7 @@ ds3	ds2	weapon	193	63	0	12	130
 ds3	ds2	shield	65	15	0	19	50
 ds3	ds2	catalyst	28	6	0	3	22
 ds3	ds2	armor	366	67	0	0	299
-ds3	ds2	ring	79	38	0	0	41
+ds3	ds2	ring	79	38	10	0	31
 ds3	ds2	spell	106	47	0	0	59
 ds3	ds2	ammo	19	13	4	0	2
-ds3	ds2	goods	138	76	0	0	62
+ds3	ds2	goods	138	76	6	0	56

@@ -308,21 +308,6 @@ dsr	ds2	dragon-arms	armor	Dragon Arms	1002000
 dsr	ds2	dragon-legs	armor	Dragon Legs	1003000	
 dsr	ds2	egg	armor	Egg	1010000	
 dsr	ds2	egg-final-stage	armor	Egg - Final Stage	1020000	
-dsr	ds2	ring.favor	ring	Ring of Favor	143	standard merge: waits in the stash
-dsr	ds2	ring.def.all-elements	ring	Speckled Stoneplate Ring	108	standard same: waits in the stash
-dsr	ds2	ring.dark-wood-grain	ring	Dark Wood Grain Ring	128	standard native: waits in the stash
-dsr	ds2	ring.wolf	ring	Wolf Ring	146	standard same: waits in the stash
-dsr	ds2	ring.hornet	ring	Hornet Ring	117	standard same: waits in the stash
-dsr	ds2	ring.dusk-crown	ring	Dusk Crown Ring	116	standard same: waits in the stash
-dsr	ds2	ring.bellowing	ring	Bellowing Dragoncrest Ring	115	standard same: waits in the stash
-dsr	ds2	ring.sun-firstborn	ring	Ring of the Sun's First Born	148	standard same: waits in the stash
-dsr	ds2	ring.calamity	ring	Calamity Ring	150	standard same: waits in the stash
-dsr	ds2	ring.stealth	ring	Obscuring Ring	124	standard merge: waits in the stash
-dsr	ds2	covenant.darkmoon	ring	Blade of the Darkmoon	102	standard merge: waits in the stash
-dsr	ds2	covenant.ds1.cat-covenant-ring	ring	Cat Covenant Ring	103	standard native: waits in the stash
-dsr	ds2	ring.ds1.rusted-iron-ring	ring	Rusted Iron Ring	125	standard native: waits in the stash
-dsr	ds2	ring.ds1.old-witch-s-ring	ring	Old Witch's Ring	137	standard native: waits in the stash
-dsr	ds2	ring.ds1.orange-charred-ring	ring	Orange Charred Ring	139	standard native: waits in the stash
 dsr	ds2	magic-shield-spell	spell	Magic Shield	3300	
 dsr	ds2	hidden-body	spell	Hidden Body	3410	
 dsr	ds2	aural-decoy	spell	Aural Decoy	3520	
@@ -343,34 +328,9 @@ dsr	ds2	karmic-justice	spell	Karmic Justice	5700
 dsr	ds2	tranquil-walk-of-peace	spell	Tranquil Walk of Peace	5800	
 dsr	ds2	vow-of-silence	spell	Vow of Silence	5810	
 dsr	ds2	darkmoon-blade	spell	Darkmoon Blade	5910	
-dsr	ds2	cure.toxic	goods	Blooming Purple Moss Clump	272	standard same: waits in the stash
-dsr	ds2	cure.bleed	goods	Bloodred Moss Clump	270	standard same: waits in the stash
-dsr	ds2	cure.curse	goods	Purging Stone	274	standard same: waits in the stash
-dsr	ds2	cure.egg	goods	Egg Vermifuge	275	standard native: waits in the stash
-dsr	ds2	buff.transient-curse	goods	Transient Curse	312	standard native: waits in the stash
-dsr	ds2	tool.binoculars	goods	Binoculars	371	standard same: waits in the stash
-dsr	ds2	tool.pendant	goods	Pendant	376	standard same: waits in the stash
-dsr	ds2	tool.silver-pendant	goods	Silver Pendant	220	standard native: waits in the stash
 dsr	ds2	mp.red-eye-orb	goods	Red Eye Orb	102	standard same: waits in the stash
-dsr	ds2	mp.carving.help	goods	Help me! Carving	514	standard same: waits in the stash
 dsr	ds2	mp.orange-soapstone	goods	Orange Guidance Soapstone	106	standard native: waits in the stash
 dsr	ds2	mp.purple-coward	goods	Purple Coward's Crystal	118	standard native: waits in the stash
-dsr	ds2	token.gravelord	goods	Eye of Death	109	standard native: waits in the stash
-dsr	ds2	goods.ds1.copper-coin	goods	Copper Coin	381	standard native: waits in the stash
-dsr	ds2	goods.ds1.silver-coin	goods	Silver Coin	382	standard native: waits in the stash
-dsr	ds2	goods.ds1.gold-coin	goods	Gold Coin	383	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-quelaag	goods	Soul of Quelaag	700	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-sif	goods	Soul of Sif	701	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	goods	Soul of Gwyn, Lord of Cinder	702	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.core-of-an-iron-golem	goods	Core of an Iron Golem	703	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-ornstein	goods	Soul of Ornstein	704	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-the-moonlight-butterfly	goods	Soul of the Moonlight Butterfly	705	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-smough	goods	Soul of Smough	706	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-priscilla	goods	Soul of Priscilla	707	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-gwyndolin	goods	Soul of Gwyndolin	708	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.guardian-soul	goods	Guardian Soul	709	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-artorias	goods	Soul of Artorias	710	standard native: waits in the stash
-dsr	ds2	boss-soul.ds1.soul-of-manus	goods	Soul of Manus	711	standard native: waits in the stash
 dsr	ds3	ghost-blade	weapon	Ghost Blade	102000	
 dsr	ds3	priscillas-dagger	weapon	Priscilla's Dagger	104000	
 dsr	ds3	balder-side-sword	weapon	Balder Side Sword	204000	
@@ -586,12 +546,12 @@ dsr	ds3	no-travel-gear-arms	armor	No Travel Gear / Arms	952000
 dsr	ds3	no-travel-gear-legs	armor	No Travel Gear / Legs	953000	
 dsr	ds3	egg	armor	Egg	1010000	
 dsr	ds3	egg-final-stage	armor	Egg - Final Stage	1020000	
-dsr	ds3	ring.dark-wood-grain	ring	Dark Wood Grain Ring	128	standard native: waits in the stash
+dsr	ds3	ring.dark-wood-grain	ring	Dark Wood Grain Ring	128	standard same: waits in the stash
 dsr	ds3	ring.sacrifice-rare	ring	Rare Ring of Sacrifice	127	standard merge: waits in the stash
-dsr	ds3	covenant.ds1.cat-covenant-ring	ring	Cat Covenant Ring	103	standard native: waits in the stash
-dsr	ds3	ring.ds1.rusted-iron-ring	ring	Rusted Iron Ring	125	standard native: waits in the stash
-dsr	ds3	ring.ds1.old-witch-s-ring	ring	Old Witch's Ring	137	standard native: waits in the stash
-dsr	ds3	ring.ds1.orange-charred-ring	ring	Orange Charred Ring	139	standard native: waits in the stash
+dsr	ds3	covenant.ds1.cat-covenant-ring	ring	Cat Covenant Ring	103	standard same: waits in the stash
+dsr	ds3	ring.ds1.rusted-iron-ring	ring	Rusted Iron Ring	125	standard same: waits in the stash
+dsr	ds3	ring.ds1.old-witch-s-ring	ring	Old Witch's Ring	137	standard same: waits in the stash
+dsr	ds3	ring.ds1.orange-charred-ring	ring	Orange Charred Ring	139	standard same: waits in the stash
 dsr	ds3	strong-magic-shield	spell	Strong Magic Shield	3310	
 dsr	ds3	hush	spell	Hush	3510	
 dsr	ds3	fall-control	spell	Fall Control	3540	
@@ -615,29 +575,29 @@ dsr	ds3	karmic-justice	spell	Karmic Justice	5700
 dsr	ds3	tranquil-walk-of-peace	spell	Tranquil Walk of Peace	5800	
 dsr	ds3	sunlight-blade	spell	Sunlight Blade	5900	
 dsr	ds3	heal.elizabeth-mushroom	goods	Elizabeth's Mushroom	230	standard same: waits in the stash
-dsr	ds3	cure.egg	goods	Egg Vermifuge	275	standard native: waits in the stash
-dsr	ds3	buff.transient-curse	goods	Transient Curse	312	standard native: waits in the stash
-dsr	ds3	tool.silver-pendant	goods	Silver Pendant	220	standard native: waits in the stash
+dsr	ds3	cure.egg	goods	Egg Vermifuge	275	standard same: waits in the stash
+dsr	ds3	buff.transient-curse	goods	Transient Curse	312	standard same: waits in the stash
+dsr	ds3	tool.silver-pendant	goods	Silver Pendant	220	standard same: waits in the stash
 dsr	ds3	mp.blue-eye-orb	goods	Blue Eye Orb	113	standard merge: waits in the stash
 dsr	ds3	mp.dragon-eye	goods	Dragon Eye	114	standard same: waits in the stash
 dsr	ds3	mp.orange-soapstone	goods	Orange Guidance Soapstone	106	standard native: waits in the stash
 dsr	ds3	mp.purple-coward	goods	Purple Coward's Crystal	118	standard native: waits in the stash
-dsr	ds3	token.gravelord	goods	Eye of Death	109	standard native: waits in the stash
-dsr	ds3	goods.ds1.copper-coin	goods	Copper Coin	381	standard native: waits in the stash
-dsr	ds3	goods.ds1.silver-coin	goods	Silver Coin	382	standard native: waits in the stash
-dsr	ds3	goods.ds1.gold-coin	goods	Gold Coin	383	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-quelaag	goods	Soul of Quelaag	700	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-sif	goods	Soul of Sif	701	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	goods	Soul of Gwyn, Lord of Cinder	702	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.core-of-an-iron-golem	goods	Core of an Iron Golem	703	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-ornstein	goods	Soul of Ornstein	704	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-the-moonlight-butterfly	goods	Soul of the Moonlight Butterfly	705	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-smough	goods	Soul of Smough	706	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-priscilla	goods	Soul of Priscilla	707	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-gwyndolin	goods	Soul of Gwyndolin	708	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.guardian-soul	goods	Guardian Soul	709	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-artorias	goods	Soul of Artorias	710	standard native: waits in the stash
-dsr	ds3	boss-soul.ds1.soul-of-manus	goods	Soul of Manus	711	standard native: waits in the stash
+dsr	ds3	token.gravelord	goods	Eye of Death	109	standard same: waits in the stash
+dsr	ds3	goods.ds1.copper-coin	goods	Copper Coin	381	standard same: waits in the stash
+dsr	ds3	goods.ds1.silver-coin	goods	Silver Coin	382	standard same: waits in the stash
+dsr	ds3	goods.ds1.gold-coin	goods	Gold Coin	383	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-quelaag	goods	Soul of Quelaag	700	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-sif	goods	Soul of Sif	701	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	goods	Soul of Gwyn, Lord of Cinder	702	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.core-of-an-iron-golem	goods	Core of an Iron Golem	703	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-ornstein	goods	Soul of Ornstein	704	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-the-moonlight-butterfly	goods	Soul of the Moonlight Butterfly	705	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-smough	goods	Soul of Smough	706	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-priscilla	goods	Soul of Priscilla	707	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-gwyndolin	goods	Soul of Gwyndolin	708	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.guardian-soul	goods	Guardian Soul	709	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-artorias	goods	Soul of Artorias	710	standard same: waits in the stash
+dsr	ds3	boss-soul.ds1.soul-of-manus	goods	Soul of Manus	711	standard same: waits in the stash
 ds2	dsr	mythas-bent-blade	weapon	Mytha's Bent Blade	1040000	
 ds2	dsr	shadow-dagger	weapon	Shadow Dagger	1050000	
 ds2	dsr	thief-dagger	weapon	Thief Dagger	1060000	
@@ -2818,19 +2778,9 @@ ds3	ds2	karlas-gloves	armor	Karla's Gloves	99002000
 ds3	ds2	karlas-trousers	armor	Karla's Trousers	99003000	
 ds3	ds2	ring.estus	ring	Estus Ring	20700	standard native: waits in the stash
 ds3	ds2	ring.ashen-estus	ring	Ashen Estus Ring	20710	standard owned: waits in the stash
-ds3	ds2	ring.favor	ring	Ring of Favor	20030	standard merge: waits in the stash
-ds3	ds2	ring.def.all-elements	ring	Speckled Stoneplate Ring	20090	standard same: waits in the stash
 ds3	ds2	ring.res.frost	ring	Chillbite Ring	21000	standard native: waits in the stash
 ds3	ds2	ring.res.all	ring	Fleshbite Ring	20130	standard native: waits in the stash
 ds3	ds2	ring.attune.2	ring	Darkmoon Ring	20330	standard owned: waits in the stash
-ds3	ds2	ring.wolf	ring	Wolf Ring	20190	standard same: waits in the stash
-ds3	ds2	ring.hornet	ring	Hornet Ring	20380	standard same: waits in the stash
-ds3	ds2	ring.dusk-crown	ring	Dusk Crown Ring	20300	standard same: waits in the stash
-ds3	ds2	ring.bellowing	ring	Bellowing Dragoncrest Ring	20231	standard same: waits in the stash
-ds3	ds2	ring.sun-firstborn	ring	Ring of the Sun's First Born	20251	standard same: waits in the stash
-ds3	ds2	ring.calamity	ring	Calamity Ring	20600	standard same: waits in the stash
-ds3	ds2	ring.stealth	ring	Obscuring Ring	20580	standard merge: waits in the stash
-ds3	ds2	covenant.darkmoon	ring	Blade of the Darkmoon	10000	standard merge: waits in the stash
 ds3	ds2	covenant.ds3.watchdogs-of-farron	ring	Watchdogs of Farron	10020	standard native: waits in the stash
 ds3	ds2	covenant.ds3.aldrich-faithful	ring	Aldrich Faithful	10030	standard native: waits in the stash
 ds3	ds2	covenant.ds3.mound-makers	ring	Mound-makers	10050	standard native: waits in the stash
@@ -2918,10 +2868,7 @@ ds3	ds2	deep-protection	spell	Deep Protection	3770000
 ds3	ds2	atonement	spell	Atonement	3780000	
 ds3	ds2	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	402300	standard native: waits in the stash
 ds3	ds2	ammo.bolt.splintering	ammo	Splintering Bolt	404500	standard native: waits in the stash
-ds3	ds2	cure.toxic	goods	Blooming Purple Moss Clump	272	standard same: waits in the stash
-ds3	ds2	cure.bleed	goods	Bloodred Moss Clump	270	standard same: waits in the stash
 ds3	ds2	cure.frost	goods	Rime-blue Moss Clump	276	standard native: waits in the stash
-ds3	ds2	cure.curse	goods	Purging Stone	274	standard same: waits in the stash
 ds3	ds2	buff.budding-green-blossom	goods	Budding Green Blossom	261	standard native: waits in the stash
 ds3	ds2	buff.resin.magic	goods	Pale Pine Resin	336	standard native: waits in the stash
 ds3	ds2	buff.bundle.fire	goods	Charcoal Pine Bundle	340	standard native: waits in the stash
@@ -2936,12 +2883,9 @@ ds3	ds2	throw.rope-black-firebomb	goods	Rope Black Firebomb	302	standard native:
 ds3	ds2	throw.stalk-dung-pie	goods	Stalk Dung Pie	303	standard native: waits in the stash
 ds3	ds2	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
 ds3	ds2	throw.church-shiv	goods	Church Guardian Shiv	315	standard native: waits in the stash
-ds3	ds2	tool.binoculars	goods	Binoculars	371	standard same: waits in the stash
 ds3	ds2	tool.twinkling-dragon-head	goods	Twinkling Dragon Head Stone	387	standard native: waits in the stash
 ds3	ds2	tool.twinkling-dragon-torso	goods	Twinkling Dragon Torso Stone	388	standard native: waits in the stash
-ds3	ds2	tool.pendant	goods	Pendant	376	standard same: waits in the stash
 ds3	ds2	mp.red-eye-orb	goods	Red Eye Orb	102	standard same: waits in the stash
-ds3	ds2	mp.carving.help	goods	Help me! Carving	524	standard same: waits in the stash
 ds3	ds2	mp.way-of-white-circlet	goods	Way of White Circlet	119	standard native: waits in the stash
 ds3	ds2	mp.forked-pale-tongue	goods	Forked Pale Tongue	368	standard native: waits in the stash
 ds3	ds2	mp.concord-well-kept	goods	Proof of a Concord Well Kept	369	standard native: waits in the stash
