@@ -6,7 +6,7 @@ namespace DSCollection.Launcher.Model.Inventory;
 /// Which inventory item fits which slot. Armor pieces are told apart by their param row id:
 /// DSR and vanilla DS3 put the piece in the thousands digit (Catarina Helm 10000, Armor 11000, Gauntlets 12000,
 /// Leggings 13000; DS3 Elite Knight 72000000..72003000), DS2 in the last digit (Elite Knight 11060100..11060103).
-/// The DS2-in-DS3 rows of Bonfire Collection (80000000+) do not follow either rule, so their slot comes from
+/// The DS2-in-DS3 rows of Bonfire Collection (120000000+) do not follow either rule, so their slot comes from
 /// data/ref/ds2-armor-rows.tsv (column "slot": 0 head, 1 chest, 2 hands, 3 legs).
 /// </summary>
 public sealed class EquipmentRules

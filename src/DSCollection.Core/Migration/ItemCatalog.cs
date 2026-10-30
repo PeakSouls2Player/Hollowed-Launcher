@@ -304,7 +304,7 @@ public sealed class ItemCatalog
 
     /// <summary>
     /// Finds the catalog row of a stored item (an id as the reader reports it). When one id is both a vanilla row and a
-    /// mod row of another item (DS3 Alva armor 80000000-80003000 vs Bonfire Collection armor), <paramref name="preferMod"/>
+    /// mod row of another item (none since Bonfire Collection moved its DS2 armor to 120000000+), <paramref name="preferMod"/>
     /// decides: false (default) reads it as the vanilla item.
     /// </summary>
     public CatalogHit? Find(Game game, ItemCategory category, int id, bool preferMod = false)

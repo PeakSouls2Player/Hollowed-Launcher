@@ -140,8 +140,7 @@ public sealed class Pools
         {
             var c = line.Split('\t');
             if (line.StartsWith('#') || c.Length < 4 || !int.TryParse(c[1], out int r) || !int.TryParse(c[2], out int s)) continue;
-            // Skip the ids that collide with vanilla Alva rows (80000000-80003000): the writer warns there by design.
-            if (c[3] != "UNKNOWN" && !c[3].StartsWith("Balance") && r > 80003000) ModArmor.Add((r, s));
+            if (c[3] != "UNKNOWN" && !c[3].StartsWith("Balance")) ModArmor.Add((r, s));
         }
     }
 }
@@ -745,7 +744,7 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
         }
     }
 
-    int ArmorPiece(PlannedItem p) => p.Id >= 80000000 ? fx.Pools.ModArmor.First(a => a.Id == p.Id).Piece : p.Id / 1000 % 10;
+    int ArmorPiece(PlannedItem p) => fx.Pools.ModArmor.Any(a => a.Id == p.Id) ? fx.Pools.ModArmor.First(a => a.Id == p.Id).Piece : p.Id / 1000 % 10;
 
     PlannedLoadout RandomLoadout(Random r, List<PlannedItem> items)
     {

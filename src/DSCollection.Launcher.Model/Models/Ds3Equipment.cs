@@ -21,7 +21,7 @@ public interface IPartTable
 
 /// <summary>
 /// DS3 armor and weapon model ids, read from a regulation (Data0.bdt) with the Smithbox/Paramdex layouts in
-/// data/ref/paramdefs/DS3. With Bonfire Collection's regulation this also covers the DS2 rows (40000000+, 80000000+).
+/// data/ref/paramdefs/DS3. With Bonfire Collection's regulation this also covers the DS2 rows (40000000+, 120000000+).
 /// </summary>
 public sealed class Ds3ModelTable : IPartTable
 {

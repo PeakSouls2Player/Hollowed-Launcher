@@ -8,7 +8,7 @@ namespace DSCollection.Core.Games.Ds3;
 /// <summary>Options for <see cref="Ds3SaveWriter"/>. The defaults are what the launcher should use.</summary>
 public sealed record Ds3WriterOptions
 {
-    /// <summary>Allow ids that exist only as DS2-in-DS3 mod rows (Bonfire Collection, 40000000+ weapons, 80000000+ armour).
+    /// <summary>Allow ids that exist only as DS2-in-DS3 mod rows (Bonfire Collection, 40000000+ weapons, 120000000+ armour).
     /// null (default): allowed unless the file is named DS30000.sl2 (the vanilla game's save).</summary>
     public bool? AllowModIds { get; init; }
 

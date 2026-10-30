@@ -191,26 +191,26 @@ oolacile-catalyst	catalyst		shared	Oolacile Catalyst	9018000			native										0
 guardian-tail	weapon		shared	Guardian Tail	9019000			native										15			dsr:infusable	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 obsidian-greatsword	weapon		shared	Obsidian Greatsword	9020000			native										5			dsr:no-infusion-rows	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 goughs-greatbow	weapon	bow	shared	Gough's Greatbow	9021000			native										5			dsr:no-infusion-rows	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-catarina-helm	armor	head	shared	Catarina Helm	10000	21480100	74000000	native	vanilla-same-item	name-match			80098000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-catarina-armor	armor	chest	shared	Catarina Armor	11000	21480101	74001000	native	vanilla-same-item	name-match			80099000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-catarina-gauntlets	armor	hands	shared	Catarina Gauntlets	12000	21480102	74002000	native	vanilla-same-item	name-match			80100000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-catarina-leggings	armor	legs	shared	Catarina Leggings	13000	21480103	74003000	native	vanilla-same-item	name-match			80101000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+catarina-helm	armor	head	shared	Catarina Helm	10000	21480100	74000000	native	vanilla-same-item	name-match			120098000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+catarina-armor	armor	chest	shared	Catarina Armor	11000	21480101	74001000	native	vanilla-same-item	name-match			120099000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+catarina-gauntlets	armor	hands	shared	Catarina Gauntlets	12000	21480102	74002000	native	vanilla-same-item	name-match			120100000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+catarina-leggings	armor	legs	shared	Catarina Leggings	13000	21480103	74003000	native	vanilla-same-item	name-match			120101000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 paladin-helm	armor	head	shared	Paladin Helm	20000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 paladin-armor	armor	chest	shared	Paladin Armor	21000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 paladin-gauntlets	armor	hands	shared	Paladin Gauntlets	22000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 paladin-leggings	armor	legs	shared	Paladin Leggings	23000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-dark-mask	armor	head	shared	Dark Mask	40000	22360100	54500000	native	vanilla-same-item	name-match			80203000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dark-armor	armor	chest	shared	Dark Armor	41000	22360101	54501000	native	vanilla-same-item	name-match			80204000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dark-gauntlets	armor	hands	shared	Dark Gauntlets	42000	22360102	54502000	native	vanilla-same-item	name-match			80205000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dark-leggings	armor	legs	shared	Dark Leggings	43000	22360103	54503000	native	vanilla-same-item	name-match			80206000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-hood	armor	head	shared	Brigand Hood	50000	21080100	75500000	native	vanilla-same-item	name-match			80034000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-armor	armor	chest	shared	Brigand Armor	51000	21080101	75501000	native	vanilla-same-item	name-match			80035000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-gauntlets	armor	hands	shared	Brigand Gauntlets	52000	21080102	75502000	native	vanilla-same-item	name-match			80036000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-trousers	armor	legs	shared	Brigand Trousers	53000	21080103	75503000	native	vanilla-same-item	name-match			80037000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-shadow-mask	armor	head	shared	Shadow Mask	60000	22230100	81000000	native	vanilla-same-item	name-match			80176000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+dark-mask	armor	head	shared	Dark Mask	40000	22360100	54500000	native	vanilla-same-item	name-match			120203000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+dark-armor	armor	chest	shared	Dark Armor	41000	22360101	54501000	native	vanilla-same-item	name-match			120204000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+dark-gauntlets	armor	hands	shared	Dark Gauntlets	42000	22360102	54502000	native	vanilla-same-item	name-match			120205000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+dark-leggings	armor	legs	shared	Dark Leggings	43000	22360103	54503000	native	vanilla-same-item	name-match			120206000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+brigand-hood	armor	head	shared	Brigand Hood	50000	21080100	75500000	native	vanilla-same-item	name-match			120034000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+brigand-armor	armor	chest	shared	Brigand Armor	51000	21080101	75501000	native	vanilla-same-item	name-match			120035000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+brigand-gauntlets	armor	hands	shared	Brigand Gauntlets	52000	21080102	75502000	native	vanilla-same-item	name-match			120036000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+brigand-trousers	armor	legs	shared	Brigand Trousers	53000	21080103	75503000	native	vanilla-same-item	name-match			120037000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+shadow-mask	armor	head	shared	Shadow Mask	60000	22230100	81000000	native	vanilla-same-item	name-match			120176000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 shadow-garb	armor	chest	shared	Shadow Garb	61000		81001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-shadow-gauntlets	armor	hands	shared	Shadow Gauntlets	62000	22230102	81002000	native	vanilla-same-item	name-match			80178000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-shadow-leggings	armor	legs	shared	Shadow Leggings	63000	22230103	81003000	native	vanilla-same-item	name-match			80179000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+shadow-gauntlets	armor	hands	shared	Shadow Gauntlets	62000	22230102	81002000	native	vanilla-same-item	name-match			120178000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+shadow-leggings	armor	legs	shared	Shadow Leggings	63000	22230103	81003000	native	vanilla-same-item	name-match			120179000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 black-iron-helm	armor	head	shared	Black Iron Helm	70000		90000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 black-iron-armor	armor	chest	shared	Black Iron Armor	71000		90001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 black-iron-gauntlets	armor	hands	shared	Black Iron Gauntlets	72000		90002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -264,22 +264,22 @@ helm-of-thorns	armor	head	shared	Helm of Thorns	200000		96000000	native		name-ma
 armor-of-thorns	armor	chest	shared	Armor of Thorns	201000		96001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 gauntlets-of-thorns	armor	hands	shared	Gauntlets of Thorns	202000		96002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 leggings-of-thorns	armor	legs	shared	Leggings of Thorns	203000		96003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-standard-helm	armor	head	shared	Standard Helm	210000	27440100	74500000	native	vanilla-same-item	name-match			80403000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-hard-leather-armor	armor	chest	shared	Hard Leather Armor	211000	27440101	74501000	native	vanilla-same-item	name-match			80404000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-hard-leather-gauntlets	armor	hands	shared	Hard Leather Gauntlets	212000	27440102	74502000	native	vanilla-same-item	name-match			80405000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-hard-leather-boots	armor	legs	shared	Hard Leather Boots	213000	27440103	74503000	native	vanilla-same-item	name-match			80406000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+standard-helm	armor	head	shared	Standard Helm	210000	27440100	74500000	native	vanilla-same-item	name-match			120403000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+hard-leather-armor	armor	chest	shared	Hard Leather Armor	211000	27440101	74501000	native	vanilla-same-item	name-match			120404000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+hard-leather-gauntlets	armor	hands	shared	Hard Leather Gauntlets	212000	27440102	74502000	native	vanilla-same-item	name-match			120405000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+hard-leather-boots	armor	legs	shared	Hard Leather Boots	213000	27440103	74503000	native	vanilla-same-item	name-match			120406000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 sorcerer-hat	armor	head	shared	Sorcerer Hat	220000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sorcerer-cloak	armor	chest	shared	Sorcerer Cloak	221000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sorcerer-gauntlets	armor	hands	shared	Sorcerer Gauntlets	222000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sorcerer-boots	armor	legs	shared	Sorcerer Boots	223000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-tattered-cloth-hood	armor	head	shared	Tattered Cloth Hood	230000	21070100		native	vanilla-same-item				80030000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-tattered-cloth-robe	armor	chest	shared	Tattered Cloth Robe	231000	21070101		native	vanilla-same-item				80031000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+tattered-cloth-hood	armor	head	shared	Tattered Cloth Hood	230000	21070100		native	vanilla-same-item				120030000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+tattered-cloth-robe	armor	chest	shared	Tattered Cloth Robe	231000	21070101		native	vanilla-same-item				120031000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 tattered-cloth-manchette	armor	hands	shared	Tattered Cloth Manchette	232000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-heavy-boots	armor	legs	shared	Heavy Boots	233000	21070103		native	vanilla-same-item				80033000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+heavy-boots	armor	legs	shared	Heavy Boots	233000	21070103		native	vanilla-same-item				120033000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 phariss-hat	armor	head	shared	Pharis's Hat	240000		76000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-leather-armor	armor	chest	shared	Leather Armor	241000	21040101	76001000	native	vanilla-same-item	name-match			80018000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-leather-gloves	armor	hands	shared	Leather Gloves	242000	21040102	76002000	native	vanilla-same-item	name-match			80019000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-leather-boots	armor	legs	shared	Leather Boots	243000	21040103	76003000	native	vanilla-same-item	name-match			80020000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+leather-armor	armor	chest	shared	Leather Armor	241000	21040101	76001000	native	vanilla-same-item	name-match			120018000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+leather-gloves	armor	hands	shared	Leather Gloves	242000	21040102	76002000	native	vanilla-same-item	name-match			120019000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+leather-boots	armor	legs	shared	Leather Boots	243000	21040103	76003000	native	vanilla-same-item	name-match			120020000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 painting-guardian-hood	armor	head	shared	Painting Guardian Hood	250000		91000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 painting-guardian-robe	armor	chest	shared	Painting Guardian Robe	251000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 painting-guardian-gloves	armor	hands	shared	Painting Guardian Gloves	252000		91002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -292,14 +292,14 @@ eastern-helm	armor	head	shared	Eastern Helm	280000		82000000	native		name-match	
 eastern-armor	armor	chest	shared	Eastern Armor	281000		82001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 eastern-gauntlets	armor	hands	shared	Eastern Gauntlets	282000		82002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 eastern-leggings	armor	legs	shared	Eastern Leggings	283000		82003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-xanthous-crown	armor	head	shared	Xanthous Crown	290000	21340100	23500000	native	vanilla-same-item	name-match			80066000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-xanthous-overcoat	armor	chest	shared	Xanthous Overcoat	291000	21340101	23501000	native	vanilla-same-item	name-match			80067000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-xanthous-gloves	armor	hands	shared	Xanthous Gloves	292000	21340102	23502000	native	vanilla-same-item	name-match			80068000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-xanthous-waistcloth	armor	legs	shared	Xanthous Waistcloth	293000	21340103		native	vanilla-same-item				80069000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-thief-mask	armor	head	shared	Thief Mask	300000	21020100	40200000	native	vanilla-same-item	name-match			80009000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-black-leather-armor	armor	chest	shared	Black Leather Armor	301000	21020101	78001000	native	vanilla-same-item	name-match			80010000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-black-leather-gloves	armor	hands	shared	Black Leather Gloves	302000	21020102	78002000	native	vanilla-same-item	name-match			80011000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-black-leather-boots	armor	legs	shared	Black Leather Boots	303000	21020103	78003000	native	vanilla-same-item	name-match			80012000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+xanthous-crown	armor	head	shared	Xanthous Crown	290000	21340100	23500000	native	vanilla-same-item	name-match			120066000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+xanthous-overcoat	armor	chest	shared	Xanthous Overcoat	291000	21340101	23501000	native	vanilla-same-item	name-match			120067000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+xanthous-gloves	armor	hands	shared	Xanthous Gloves	292000	21340102	23502000	native	vanilla-same-item	name-match			120068000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+xanthous-waistcloth	armor	legs	shared	Xanthous Waistcloth	293000	21340103		native	vanilla-same-item				120069000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+thief-mask	armor	head	shared	Thief Mask	300000	21020100	40200000	native	vanilla-same-item	name-match			120009000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+black-leather-armor	armor	chest	shared	Black Leather Armor	301000	21020101	78001000	native	vanilla-same-item	name-match			120010000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+black-leather-gloves	armor	hands	shared	Black Leather Gloves	302000	21020102	78002000	native	vanilla-same-item	name-match			120011000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+black-leather-boots	armor	legs	shared	Black Leather Boots	303000	21020103	78003000	native	vanilla-same-item	name-match			120012000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 priests-hat	armor	head	shared	Priest's Hat	310000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 holy-robe	armor	chest	shared	Holy Robe	311000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 traveling-gloves	armor	hands	shared	Traveling Gloves	312000			native							382000			10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -316,14 +316,14 @@ witch-hat	armor	head	shared	Witch Hat	340000			native										10			dsr:inferred
 witch-cloak	armor	chest	shared	Witch Cloak	341000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 witch-gloves	armor	hands	shared	Witch Gloves	342000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 witch-skirt	armor	legs	shared	Witch Skirt	343000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-elite-knight-helm	armor	head	shared	Elite Knight Helm	350000	21060100	72000000	native	vanilla-same-item	name-match			80026000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-elite-knight-armor	armor	chest	shared	Elite Knight Armor	351000	21060101	72001000	native	vanilla-same-item	name-match			80027000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-elite-knight-gauntlets	armor	hands	shared	Elite Knight Gauntlets	352000	21060102	72002000	native	vanilla-same-item	name-match			80028000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 name 'Elite Knight Gauntlets', DS2 name 'Elite Knight Gloves' (Michael's table); DS1 -> DS3 chained through DS2
-elite-knight-leggings	armor	legs	shared	Elite Knight Leggings	353000	21060103	72003000	native	vanilla-same-item	name-match			80029000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-wanderer-hood	armor	head	shared	Wanderer Hood	360000	21030100		native	vanilla-same-item				80013000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-wanderer-coat	armor	chest	shared	Wanderer Coat	361000	21030101		native	vanilla-same-item				80014000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+elite-knight-helm	armor	head	shared	Elite Knight Helm	350000	21060100	72000000	native	vanilla-same-item	name-match			120026000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+elite-knight-armor	armor	chest	shared	Elite Knight Armor	351000	21060101	72001000	native	vanilla-same-item	name-match			120027000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+elite-knight-gauntlets	armor	hands	shared	Elite Knight Gauntlets	352000	21060102	72002000	native	vanilla-same-item	name-match			120028000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 name 'Elite Knight Gauntlets', DS2 name 'Elite Knight Gloves' (Michael's table); DS1 -> DS3 chained through DS2
+elite-knight-leggings	armor	legs	shared	Elite Knight Leggings	353000	21060103	72003000	native	vanilla-same-item	name-match			120029000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+wanderer-hood	armor	head	shared	Wanderer Hood	360000	21030100		native	vanilla-same-item				120013000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+wanderer-coat	armor	chest	shared	Wanderer Coat	361000	21030101		native	vanilla-same-item				120014000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 wanderer-manchette	armor	hands	shared	Wanderer Manchette	362000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-wanderer-boots	armor	legs	shared	Wanderer Boots	363000	21030103		native	vanilla-same-item				80016000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+wanderer-boots	armor	legs	shared	Wanderer Boots	363000	21030103		native	vanilla-same-item				120016000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 mage-smith-hat	armor	head	shared	Mage Smith Hat	370000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mage-smith-coat	armor	chest	shared	Mage Smith Coat	371000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mage-smith-gauntlets	armor	hands	shared	Mage Smith Gauntlets	372000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -331,14 +331,14 @@ mage-smith-boots	armor	legs	shared	Mage Smith Boots	373000			native										10	
 big-hat	armor	head	shared	Big Hat	380000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sage-robe	armor	chest	shared	Sage Robe	381000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 traveling-boots	armor	legs	shared	Traveling Boots	383000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-knight-helm	armor	head	shared	Knight Helm	390000	21050100	19500000	native	vanilla-same-item	name-match			80022000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-knight-armor	armor	chest	shared	Knight Armor	391000	21050101	19501000	native	vanilla-same-item	name-match			80023000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-knight-gauntlets	armor	hands	shared	Knight Gauntlets	392000	21050102	19502000	native	vanilla-same-item	name-match			80024000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-knight-leggings	armor	legs	shared	Knight Leggings	393000	21050103	19503000	native	vanilla-same-item	name-match			80025000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dingy-hood	armor	head	shared	Dingy Hood	400000	21390100		native	vanilla-same-item				80087000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-dingy-robe	armor	chest	shared	Dingy Robe	401000	21390101		native	vanilla-same-item				80088000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+knight-helm	armor	head	shared	Knight Helm	390000	21050100	19500000	native	vanilla-same-item	name-match			120022000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+knight-armor	armor	chest	shared	Knight Armor	391000	21050101	19501000	native	vanilla-same-item	name-match			120023000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+knight-gauntlets	armor	hands	shared	Knight Gauntlets	392000	21050102	19502000	native	vanilla-same-item	name-match			120024000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+knight-leggings	armor	legs	shared	Knight Leggings	393000	21050103	19503000	native	vanilla-same-item	name-match			120025000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+dingy-hood	armor	head	shared	Dingy Hood	400000	21390100		native	vanilla-same-item				120087000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+dingy-robe	armor	chest	shared	Dingy Robe	401000	21390101		native	vanilla-same-item				120088000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 dingy-gloves	armor	hands	shared	Dingy Gloves	402000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-blood-stained-skirt	armor	legs	shared	Blood-Stained Skirt	403000	21390103		native	vanilla-same-item				80090000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+blood-stained-skirt	armor	legs	shared	Blood-Stained Skirt	403000	21390103		native	vanilla-same-item				120090000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 maiden-hood	armor	head	shared	Maiden Hood	410000		79500000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 maiden-robe	armor	chest	shared	Maiden Robe	411000		79501000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 maiden-gloves	armor	hands	shared	Maiden Gloves	412000		79502000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -347,10 +347,10 @@ silver-knight-helm	armor	head	shared	Silver Knight Helm	420000		85000000	native	
 silver-knight-armor	armor	chest	shared	Silver Knight Armor	421000		85001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 silver-knight-gauntlets	armor	hands	shared	Silver Knight Gauntlets	422000		85002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 silver-knight-leggings	armor	legs	shared	Silver Knight Leggings	423000		85003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-havels-helm	armor	head	shared	Havel's Helm	440000	21160100	75000000	native	vanilla-same-item	name-match			80046000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-havels-armor	armor	chest	shared	Havel's Armor	441000	21160101	75001000	native	vanilla-same-item	name-match			80047000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-havels-gauntlets	armor	hands	shared	Havel's Gauntlets	442000	21160102	75002000	native	vanilla-same-item	name-match			80048000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-havels-leggings	armor	legs	shared	Havel's Leggings	443000	21160103	75003000	native	vanilla-same-item	name-match			80049000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+havels-helm	armor	head	shared	Havel's Helm	440000	21160100	75000000	native	vanilla-same-item	name-match			120046000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+havels-armor	armor	chest	shared	Havel's Armor	441000	21160101	75001000	native	vanilla-same-item	name-match			120047000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+havels-gauntlets	armor	hands	shared	Havel's Gauntlets	442000	21160102	75002000	native	vanilla-same-item	name-match			120048000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+havels-leggings	armor	legs	shared	Havel's Leggings	443000	21160103	75003000	native	vanilla-same-item	name-match			120049000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 brass-helm	armor	head	shared	Brass Helm	450000		84000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 brass-armor	armor	chest	shared	Brass Armor	451000		84001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 brass-gauntlets	armor	hands	shared	Brass Gauntlets	452000		84002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -363,13 +363,13 @@ golem-helm	armor	head	shared	Golem Helm	470000			native										10			dsr:inferr
 golem-armor	armor	chest	shared	Golem Armor	471000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 golem-gauntlets	armor	hands	shared	Golem Gauntlets	472000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 golem-leggings	armor	legs	shared	Golem Leggings	473000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-hollow-soldier-helm	armor	head	shared	Hollow Soldier Helm	480000	22020100		native	vanilla-same-item				80129000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-hollow-soldier-armor	armor	chest	shared	Hollow Soldier Armor	481000	22020101		native	vanilla-same-item				80130000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+hollow-soldier-helm	armor	head	shared	Hollow Soldier Helm	480000	22020100		native	vanilla-same-item				120129000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+hollow-soldier-armor	armor	chest	shared	Hollow Soldier Armor	481000	22020101		native	vanilla-same-item				120130000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 hollow-soldier-waistcloth	armor	legs	shared	Hollow Soldier Waistcloth	483000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-steel-helm	armor	head	shared	Steel Helm	490000	22220100		native	vanilla-same-item				80172000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-steel-armor	armor	chest	shared	Steel Armor	491000	22220101		native	vanilla-same-item				80173000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-steel-gauntlets	armor	hands	shared	Steel Gauntlets	492000	22220102		native	vanilla-same-item				80174000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-steel-leggings	armor	legs	shared	Steel Leggings	493000	22220103		native	vanilla-same-item				80175000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+steel-helm	armor	head	shared	Steel Helm	490000	22220100		native	vanilla-same-item				120172000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+steel-armor	armor	chest	shared	Steel Armor	491000	22220101		native	vanilla-same-item				120173000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+steel-gauntlets	armor	hands	shared	Steel Gauntlets	492000	22220102		native	vanilla-same-item				120174000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+steel-leggings	armor	legs	shared	Steel Leggings	493000	22220103		native	vanilla-same-item				120175000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
 hollow-thiefs-hood	armor	head	shared	Hollow Thief's Hood	500000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 hollow-thiefs-leather-armor	armor	chest	shared	Hollow Thief's Leather Armor	501000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 hollow-thiefs-tights	armor	legs	shared	Hollow Thief's Tights	503000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -393,7 +393,7 @@ robe-of-the-great-lord	armor	chest	shared	Robe of the Great Lord	551000			native
 bracelet-of-the-great-lord	armor	hands	shared	Bracelet of the Great Lord	552000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 anklet-of-the-great-lord	armor	legs	shared	Anklet of the Great Lord	553000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sack	armor	head	shared	Sack	560000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-symbol-of-avarice	armor	head	shared	Symbol of Avarice	570000	21710100	78500000	native	vanilla-same-item	name-match			80128000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+symbol-of-avarice	armor	head	shared	Symbol of Avarice	570000	21710100	78500000	native	vanilla-same-item	name-match			120128000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
 royal-helm	armor	head	shared	Royal Helm	580000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mask-of-the-father	armor	head	shared	Mask of the Father	590000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mask-of-the-mother	armor	head	shared	Mask of the Mother	600000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -784,377 +784,377 @@ yellow-quartz-shield	shield		shared	Yellow Quartz Shield		11810000			native				5
 bound-wooden-shield	shield		shared	Bound Wooden Shield		11820000			native				56710000	mod-bonfire							ds2:unknown	
 homunculus-wooden-shield	shield		shared	Homunculus Wooden Shield		11830000			native				56720000	mod-bonfire							ds2:unknown	
 transgressors-leather-shield	shield		shared	Transgressor's Leather Shield		11840000			native				56730000	mod-bonfire							ds2:unknown	
-pates-helm	armor	head	shared	Pate's Helm		21010100			native				80005000	mod-bonfire					10		ds2:inferred	
-pates-armor	armor	chest	shared	Pate's Armor		21010101			native				80006000	mod-bonfire					10		ds2:inferred	
-pates-gloves	armor	hands	shared	Pate's Gloves		21010102			native				80007000	mod-bonfire					10		ds2:inferred	
-pates-trousers	armor	legs	shared	Pate's Trousers		21010103			native				80008000	mod-bonfire					10		ds2:inferred	
-wanderer-manchettes	armor	hands	shared	Wanderer Manchettes		21030102			native				80015000	mod-bonfire					10		ds2:inferred	
-hunters-hat	armor	head	shared	Hunter's Hat		21040100			native				80017000	mod-bonfire					10		ds2:inferred	
-tattered-cloth-manchettes	armor	hands	shared	Tattered Cloth Manchettes		21070102			native				80032000	mod-bonfire					10		ds2:inferred	
-imported-hood	armor	head	shared	Imported Hood		21100100			native				80038000	mod-bonfire					10		ds2:inferred	
-imported-tunic	armor	chest	shared	Imported Tunic		21100101			native				80039000	mod-bonfire					10		ds2:inferred	
-imported-manchettes	armor	hands	shared	Imported Manchettes		21100102			native				80040000	mod-bonfire					10		ds2:inferred	
-imported-trousers	armor	legs	shared	Imported Trousers		21100103			native				80041000	mod-bonfire					10		ds2:inferred	
-traveling-merchant-hat	armor	head	shared	Traveling Merchant Hat		21140100			native				80042000	mod-bonfire					10		ds2:inferred	
-traveling-merchant-coat	armor	chest	shared	Traveling Merchant Coat		21140101			native				80043000	mod-bonfire					10		ds2:inferred	
-traveling-merchant-gloves	armor	hands	shared	Traveling Merchant Gloves		21140102			native				80044000	mod-bonfire					10		ds2:inferred	
-traveling-merchant-boots	armor	legs	shared	Traveling Merchant Boots		21140103			native				80045000	mod-bonfire					10		ds2:inferred	
-jesters-cap	armor	head	shared	Jester's Cap		21210100			native				80050000	mod-bonfire					10		ds2:inferred	
-jesters-robes	armor	chest	shared	Jester's Robes		21210101			native				80051000	mod-bonfire					10		ds2:inferred	
-jesters-gloves	armor	hands	shared	Jester's Gloves		21210102			native				80052000	mod-bonfire					10		ds2:inferred	
-jesters-tights	armor	legs	shared	Jester's Tights		21210103			native				80053000	mod-bonfire					10		ds2:inferred	
-moon-hat	armor	head	shared	Moon Hat		21230100			native				80054000	mod-bonfire					10		ds2:inferred	
-astrologists-robe	armor	chest	shared	Astrologist's Robe		21230101			native				80055000	mod-bonfire					10		ds2:inferred	
-astrologists-gauntlets	armor	hands	shared	Astrologist's Gauntlets		21230102			native				80056000	mod-bonfire					10		ds2:inferred	
-astrologists-bottoms	armor	legs	shared	Astrologist's Bottoms		21230103			native				80057000	mod-bonfire					10		ds2:inferred	
-faraam-helm	armor	head	shared	Faraam Helm		21320100	73000000		native	name-match			80058000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-faraam-armor	armor	chest	shared	Faraam Armor		21320101	73001000		native	name-match			80059000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-faraam-gauntlets	armor	hands	shared	Faraam Gauntlets		21320102	73002000		native	name-match			80060000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-faraam-boots	armor	legs	shared	Faraam Boots		21320103	73003000		native	name-match			80061000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-black-dragon-helm	armor	head	shared	Black Dragon Helm		21330100			native				80062000	mod-bonfire					10		ds2:inferred	
-black-dragon-armor	armor	chest	shared	Black Dragon Armor		21330101			native				80063000	mod-bonfire					10		ds2:inferred	
-black-dragon-gauntlets	armor	hands	shared	Black Dragon Gauntlets		21330102			native				80064000	mod-bonfire					10		ds2:inferred	
-black-dragon-leggings	armor	legs	shared	Black Dragon Leggings		21330103			native				80065000	mod-bonfire					10		ds2:inferred	
-mask-of-judgment	armor	head	shared	Mask of Judgment		21350100			native				80070000	mod-bonfire					10		ds2:inferred	
-robe-of-judgment	armor	chest	shared	Robe of Judgment		21350101			native				80071000	mod-bonfire					10		ds2:inferred	
-manchettes-of-judgment	armor	hands	shared	Manchettes of Judgment		21350102			native				80072000	mod-bonfire					10		ds2:inferred	
-tights-of-judgment	armor	legs	shared	Tights of Judgment		21350103			native				80073000	mod-bonfire					10		ds2:inferred	
-helm-of-aurous	armor	head	shared	Helm of Aurous		21360100			native				80074000	mod-bonfire		21361100			10		ds2:inferred	
-armor-of-aurous	armor	chest	shared	Armor of Aurous		21360101			native				80075000	mod-bonfire		21361101			10		ds2:inferred	
-gauntlets-of-aurous	armor	hands	shared	Gauntlets of Aurous		21360102			native				80076000	mod-bonfire		21361102			10		ds2:inferred	
-leggings-of-aurous	armor	legs	shared	Leggings of Aurous		21360103			native				80077000	mod-bonfire		21361103			10		ds2:inferred	
-monastery-headcloth	armor	head	shared	Monastery Headcloth		21370100			native				80082000	mod-bonfire					10		ds2:inferred	
-monastery-longshirt	armor	chest	shared	Monastery Longshirt		21370101			native				80083000	mod-bonfire					10		ds2:inferred	
-monastery-long-gloves	armor	hands	shared	Monastery Long Gloves		21370102			native				80084000	mod-bonfire					10		ds2:inferred	
-monastery-skirt	armor	legs	shared	Monastery Skirt		21370103			native				80085000	mod-bonfire					10		ds2:inferred	
-dingy-cuffs	armor	hands	shared	Dingy Cuffs		21390102			native				80089000	mod-bonfire					10		ds2:inferred	
-durgos-hat	armor	head	shared	Durgo's Hat		21430100			native				80091000	mod-bonfire					10		ds2:inferred	
-engraved-gauntlets	armor	hands	shared	Engraved Gauntlets		21440102			native				80092000	mod-bonfire					10		ds2:inferred	
-flying-feline-boots	armor	legs	shared	Flying Feline Boots		21460103			native				80093000	mod-bonfire					10		ds2:inferred	
-moon-butterfly-hat	armor	head	shared	Moon Butterfly Hat		21470100			native				80094000	mod-bonfire					10		ds2:inferred	
-moon-butterfly-wings	armor	chest	shared	Moon Butterfly Wings		21470101			native				80095000	mod-bonfire					10		ds2:inferred	
-moon-butterfly-cuffs	armor	hands	shared	Moon Butterfly Cuffs		21470102			native				80096000	mod-bonfire					10		ds2:inferred	
-moon-butterfly-skirt	armor	legs	shared	Moon Butterfly Skirt		21470103			native				80097000	mod-bonfire					10		ds2:inferred	
-alva-helm	armor	head	shared	Alva Helm		21490100	80000000		native	name-match			80102000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-alva-armor	armor	chest	shared	Alva Armor		21490101	80001000		native	name-match			80103000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-alva-gauntlets	armor	hands	shared	Alva Gauntlets		21490102	80002000		native	name-match			80104000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-alva-leggings	armor	legs	shared	Alva Leggings		21490103	80003000		native	name-match			80105000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-black-witch-veil	armor	head	shared	Black Witch Veil		21500100	83500000		native	name-match			80106000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-black-witch-robe	armor	chest	shared	Black Witch Robe		21500101			native				80107000	mod-bonfire					10		ds2:inferred	
-black-witch-gloves	armor	hands	shared	Black Witch Gloves		21500102			native				80108000	mod-bonfire					10		ds2:inferred	
-black-witch-trousers	armor	legs	shared	Black Witch Trousers		21500103	82503000		native	name-match			80109000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-black-witch-hat	armor	head	shared	Black Witch Hat		21501100	82500000		native	name-match			80110000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-black-witch-domino-mask	armor	head	shared	Black Witch Domino Mask		21502100			native				80111000	mod-bonfire					10		ds2:inferred	
-drakeblood-helm	armor	head	shared	Drakeblood Helm		21600100	88000000		native	name-match			80112000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-drakeblood-armor	armor	chest	shared	Drakeblood Armor		21600101	88001000		native	name-match			80113000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-drakeblood-gauntlets	armor	hands	shared	Drakeblood Gauntlets		21600102	88002000		native	name-match			80114000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-drakeblood-leggings	armor	legs	shared	Drakeblood Leggings		21600103	88003000		native	name-match			80115000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-northwarder-hood	armor	head	shared	Northwarder Hood		21610100			native				80116000	mod-bonfire					10		ds2:inferred	
-northwarder-robe	armor	chest	shared	Northwarder Robe		21610101			native				80117000	mod-bonfire					10		ds2:inferred	
-northwarder-manchettes	armor	hands	shared	Northwarder Manchettes		21610102			native				80118000	mod-bonfire					10		ds2:inferred	
-northwarder-trousers	armor	legs	shared	Northwarder Trousers		21610103			native				80119000	mod-bonfire					10		ds2:inferred	
-crown-of-the-old-iron-king	armor	head	shared	Crown of the Old Iron King		21630100			native				80120000	mod-bonfire					10		ds2:inferred	
-crown-of-the-ivory-king	armor	head	shared	Crown of the Ivory King		21640100			native				80121000	mod-bonfire					10		ds2:inferred	
-crown-of-the-sunken-king	armor	head	shared	Crown of the Sunken King		21650100			native				80122000	mod-bonfire					10		ds2:inferred	
-old-bell-helm	armor	head	shared	Old Bell Helm		21660100			native				80123000	mod-bonfire					10		ds2:inferred	
-hollow-skin	armor	head	shared	Hollow Skin		21670100			native				80124000	mod-bonfire					10		ds2:inferred	
-pharros-mask	armor	head	shared	Pharros Mask		21680100			native				80125000	mod-bonfire					10		ds2:inferred	
-flower-skirt	armor	legs	shared	Flower Skirt		21690103			native				80126000	mod-bonfire					10		ds2:inferred	
-minotaur-helm	armor	head	shared	Minotaur Helm		21700100			native				80127000	mod-bonfire					10		ds2:inferred	
-hollow-soldier-gauntlets	armor	hands	shared	Hollow Soldier Gauntlets		22020102			native				80131000	mod-bonfire					10		ds2:inferred	
-hollow-soldier-leggings	armor	legs	shared	Hollow Soldier Leggings		22020103			native				80132000	mod-bonfire					10		ds2:inferred	
-royal-soldier-helm	armor	head	shared	Royal Soldier Helm		22021100			native				80133000	mod-bonfire					10		ds2:inferred	
-royal-soldier-armor	armor	chest	shared	Royal Soldier Armor		22021101			native				80134000	mod-bonfire					10		ds2:inferred	
-royal-soldier-gauntlets	armor	hands	shared	Royal Soldier Gauntlets		22021102			native				80135000	mod-bonfire					10		ds2:inferred	
-royal-soldier-leggings	armor	legs	shared	Royal Soldier Leggings		22021103			native				80136000	mod-bonfire					10		ds2:inferred	
-hollow-infantry-helm	armor	head	shared	Hollow Infantry Helm		22030100			native				80137000	mod-bonfire					10		ds2:inferred	
-hollow-infantry-armor	armor	chest	shared	Hollow Infantry Armor		22030101			native				80138000	mod-bonfire					10		ds2:inferred	
-hollow-infantry-gloves	armor	hands	shared	Hollow Infantry Gloves		22030102			native				80139000	mod-bonfire					10		ds2:inferred	
-hollow-infantry-boots	armor	legs	shared	Hollow Infantry Boots		22030103			native				80140000	mod-bonfire					10		ds2:inferred	
-infantry-helm	armor	head	shared	Infantry Helm		22031100			native				80141000	mod-bonfire					10		ds2:inferred	
-infantry-armor	armor	chest	shared	Infantry Armor		22031101			native				80142000	mod-bonfire					10		ds2:inferred	
-infantry-gloves	armor	hands	shared	Infantry Gloves		22031102			native				80143000	mod-bonfire					10		ds2:inferred	
-infantry-boots	armor	legs	shared	Infantry Boots		22031103			native				80144000	mod-bonfire					10		ds2:inferred	
-white-priest-headpiece	armor	head	shared	White Priest Headpiece		22060100			native				80145000	mod-bonfire					10		ds2:inferred	
-white-priest-robe	armor	chest	shared	White Priest Robe		22060101			native				80146000	mod-bonfire					10		ds2:inferred	
-white-priest-gloves	armor	hands	shared	White Priest Gloves		22060102			native				80147000	mod-bonfire					10		ds2:inferred	
-white-priest-skirt	armor	legs	shared	White Priest Skirt		22060103			native				80148000	mod-bonfire					10		ds2:inferred	
-priestess-headpiece	armor	head	shared	Priestess Headpiece		22062100			native				80149000	mod-bonfire					10		ds2:inferred	
-priestess-robe	armor	chest	shared	Priestess Robe		22062101			native				80150000	mod-bonfire					10		ds2:inferred	
-priestess-gloves	armor	hands	shared	Priestess Gloves		22062102			native				80151000	mod-bonfire					10		ds2:inferred	
-priestess-skirt	armor	legs	shared	Priestess Skirt		22062103			native				80152000	mod-bonfire					10		ds2:inferred	
-rogue-hood	armor	head	shared	Rogue Hood		22080100			native				80153000	mod-bonfire					10		ds2:inferred	
-rogue-armor	armor	chest	shared	Rogue Armor		22080101			native				80154000	mod-bonfire					10		ds2:inferred	
-rogue-gauntlets	armor	hands	shared	Rogue Gauntlets		22080102			native				80155000	mod-bonfire					10		ds2:inferred	
-rogue-leggings	armor	legs	shared	Rogue Leggings		22080103			native				80156000	mod-bonfire					10		ds2:inferred	
-spiked-bandit-helm	armor	head	shared	Spiked Bandit Helm		22110100			native				80157000	mod-bonfire					10		ds2:inferred	
-bandit-armor	armor	chest	shared	Bandit Armor		22110101			native				80158000	mod-bonfire					10		ds2:inferred	
-bandit-gauntlets	armor	hands	shared	Bandit Gauntlets		22110102			native				80159000	mod-bonfire					10		ds2:inferred	
-bandit-boots	armor	legs	shared	Bandit Boots		22110103			native				80160000	mod-bonfire					10		ds2:inferred	
-varangian-helm	armor	head	shared	Varangian Helm		22130100			native				80161000	mod-bonfire					10		ds2:inferred	
-varangian-armor	armor	chest	shared	Varangian Armor		22130101			native				80162000	mod-bonfire					10		ds2:inferred	
-varangian-cuffs	armor	hands	shared	Varangian Cuffs		22130102			native				80163000	mod-bonfire					10		ds2:inferred	
-varangian-leggings	armor	legs	shared	Varangian Leggings		22130103			native				80164000	mod-bonfire					10		ds2:inferred	
-black-hollow-mage-hood	armor	head	shared	Black Hollow Mage Hood		22180100			native				80165000	mod-bonfire					10		ds2:inferred	
-black-hollow-mage-robe	armor	chest	shared	Black Hollow Mage Robe		22180101			native				80166000	mod-bonfire					10		ds2:inferred	
-white-hollow-mage-hood	armor	head	shared	White Hollow Mage Hood		22182100			native				80167000	mod-bonfire					10		ds2:inferred	
-white-hollow-mage-robe	armor	chest	shared	White Hollow Mage Robe		22182101			native				80168000	mod-bonfire					10		ds2:inferred	
-lion-mage-robe	armor	chest	shared	Lion Mage Robe		22190101			native				80169000	mod-bonfire					10		ds2:inferred	
-lion-mage-cuffs	armor	hands	shared	Lion Mage Cuffs		22190102			native				80170000	mod-bonfire					10		ds2:inferred	
-lion-mage-skirt	armor	legs	shared	Lion Mage Skirt		22190103			native				80171000	mod-bonfire					10		ds2:inferred	
-shadow-top	armor	chest	shared	Shadow Top		22230101			native				80177000	mod-bonfire					10		ds2:inferred	
-manikin-mask	armor	head	shared	Manikin Mask		22240100			native				80180000	mod-bonfire					10		ds2:inferred	
-manikin-top	armor	chest	shared	Manikin Top		22240101			native				80181000	mod-bonfire					10		ds2:inferred	
-manikin-gloves	armor	hands	shared	Manikin Gloves		22240102			native				80182000	mod-bonfire					10		ds2:inferred	
-manikin-boots	armor	legs	shared	Manikin Boots		22240103			native				80183000	mod-bonfire					10		ds2:inferred	
-prisoners-hood	armor	head	shared	Prisoner's Hood		22270100			native				80184000	mod-bonfire		22271100			10		ds2:inferred	
-prisoners-tatters	armor	chest	shared	Prisoner's Tatters		22270101			native				80185000	mod-bonfire		22271101			10		ds2:inferred	
-prisoners-gloves	armor	hands	shared	Prisoner's Gloves		22270102			native				80186000	mod-bonfire					10		ds2:inferred	
-prisoners-waistcloth	armor	legs	shared	Prisoner's Waistcloth		22270103			native				80187000	mod-bonfire					10		ds2:inferred	
-archdrake-helm	armor	head	shared	Archdrake Helm		22310100			native				80190000	mod-bonfire					10		ds2:inferred	
-archdrake-robes	armor	chest	shared	Archdrake Robes		22310101			native				80191000	mod-bonfire					10		ds2:inferred	
-archdrake-gloves	armor	hands	shared	Archdrake Gloves		22310102			native				80192000	mod-bonfire					10		ds2:inferred	
-archdrake-boots	armor	legs	shared	Archdrake Boots		22310103			native				80193000	mod-bonfire					10		ds2:inferred	
-gyrm-helm	armor	head	shared	Gyrm Helm		22340100			native				80194000	mod-bonfire					10		ds2:inferred	
-gyrm-armor	armor	chest	shared	Gyrm Armor		22340101			native				80195000	mod-bonfire					10		ds2:inferred	
-gyrm-gloves	armor	hands	shared	Gyrm Gloves		22340102			native				80196000	mod-bonfire					10		ds2:inferred	
-gyrm-boots	armor	legs	shared	Gyrm Boots		22340103			native				80197000	mod-bonfire					10		ds2:inferred	
-gyrm-warrior-helm	armor	head	shared	Gyrm Warrior Helm		22350100			native				80198000	mod-bonfire					10		ds2:inferred	
-gyrm-warrior-armor	armor	chest	shared	Gyrm Warrior Armor		22350101			native				80199000	mod-bonfire					10		ds2:inferred	
-gyrm-warrior-gloves	armor	hands	shared	Gyrm Warrior Gloves		22350102			native				80200000	mod-bonfire					10		ds2:inferred	
-gyrm-warrior-boots	armor	legs	shared	Gyrm Warrior Boots		22350103			native				80201000	mod-bonfire					10		ds2:inferred	
-gyrm-warrior-greathelm	armor	head	shared	Gyrm Warrior Greathelm		22351100			native				80202000	mod-bonfire					10		ds2:inferred	
-warlock-mask	armor	head	shared	Warlock Mask		22370100			native				80207000	mod-bonfire					10		ds2:inferred	
-tseldora-cap	armor	head	shared	Tseldora Cap		22460100			native				80208000	mod-bonfire					10		ds2:inferred	
-tseldora-robe	armor	chest	shared	Tseldora Robe		22460101			native				80209000	mod-bonfire					10		ds2:inferred	
-tseldora-manchettes	armor	hands	shared	Tseldora Manchettes		22460102			native				80210000	mod-bonfire					10		ds2:inferred	
-tseldora-trousers	armor	legs	shared	Tseldora Trousers		22460103			native				80211000	mod-bonfire					10		ds2:inferred	
-peasant-hat	armor	head	shared	Peasant Hat		22480100			native				80212000	mod-bonfire					10		ds2:inferred	
-peasant-attire	armor	chest	shared	Peasant Attire		22480101			native				80213000	mod-bonfire					10		ds2:inferred	
-peasant-long-gloves	armor	hands	shared	Peasant Long Gloves		22480102			native				80214000	mod-bonfire					10		ds2:inferred	
-peasant-trousers	armor	legs	shared	Peasant Trousers		22480103			native				80215000	mod-bonfire					10		ds2:inferred	
-ironclad-helm	armor	head	shared	Ironclad Helm		22510100			native				80216000	mod-bonfire					10		ds2:inferred	
-ironclad-armor	armor	chest	shared	Ironclad Armor		22510101			native				80217000	mod-bonfire					10		ds2:inferred	
-ironclad-gauntlets	armor	hands	shared	Ironclad Gauntlets		22510102			native				80218000	mod-bonfire					10		ds2:inferred	
-ironclad-leggings	armor	legs	shared	Ironclad Leggings		22510103			native				80219000	mod-bonfire					10		ds2:inferred	
-old-ironclad-helm	armor	head	shared	Old Ironclad Helm		22512100			native				80220000	mod-bonfire					10		ds2:inferred	
-old-ironclad-armor	armor	chest	shared	Old Ironclad Armor		22512101			native				80221000	mod-bonfire					10		ds2:inferred	
-old-ironclad-gauntlets	armor	hands	shared	Old Ironclad Gauntlets		22512102			native				80222000	mod-bonfire					10		ds2:inferred	
-old-ironclad-leggings	armor	legs	shared	Old Ironclad Leggings		22512103			native				80223000	mod-bonfire					10		ds2:inferred	
-royal-swordsman-helm	armor	head	shared	Royal Swordsman Helm		22520100			native				80224000	mod-bonfire					10		ds2:inferred	
-royal-swordsman-armor	armor	chest	shared	Royal Swordsman Armor		22520101			native				80225000	mod-bonfire					10		ds2:inferred	
-royal-swordsman-gloves	armor	hands	shared	Royal Swordsman Gloves		22520102			native				80226000	mod-bonfire					10		ds2:inferred	
-royal-swordsman-leggings	armor	legs	shared	Royal Swordsman Leggings		22520103			native				80227000	mod-bonfire					10		ds2:inferred	
-syans-helm	armor	head	shared	Syan's Helm		22530100			native				80228000	mod-bonfire					10		ds2:inferred	
-syans-armor	armor	chest	shared	Syan's Armor		22530101			native				80229000	mod-bonfire					10		ds2:inferred	
-syans-gauntlets	armor	hands	shared	Syan's Gauntlets		22530102			native				80230000	mod-bonfire					10		ds2:inferred	
-syans-leggings	armor	legs	shared	Syan's Leggings		22530103			native				80231000	mod-bonfire					10		ds2:inferred	
-bone-crown	armor	head	shared	Bone Crown		22540100			native				80232000	mod-bonfire					10		ds2:inferred	
-bone-king-robe	armor	chest	shared	Bone King Robe		22540101			native				80233000	mod-bonfire					10		ds2:inferred	
-bone-king-cuffs	armor	hands	shared	Bone King Cuffs		22540102			native				80234000	mod-bonfire					10		ds2:inferred	
-bone-king-skirt	armor	legs	shared	Bone King Skirt		22540103			native				80235000	mod-bonfire					10		ds2:inferred	
-heide-knight-greathelm	armor	head	shared	Heide Knight Greathelm		23010100			native				80236000	mod-bonfire					10		ds2:inferred	
-heide-knight-chainmail	armor	chest	shared	Heide Knight Chainmail		23010101			native				80237000	mod-bonfire					10		ds2:inferred	
-heide-knight-gauntlets	armor	hands	shared	Heide Knight Gauntlets		23010102			native				80238000	mod-bonfire					10		ds2:inferred	
-heide-knight-leggings	armor	legs	shared	Heide Knight Leggings		23010103			native				80239000	mod-bonfire					10		ds2:inferred	
-heide-knight-iron-mask	armor	head	shared	Heide Knight Iron Mask		23011100			native				80240000	mod-bonfire					10		ds2:inferred	
-singers-dress	armor	chest	shared	Singer's Dress		23040101			native				80241000	mod-bonfire					10		ds2:inferred	
-smelter-demon-helm	armor	head	shared	Smelter Demon Helm		23050100			native				80242000	mod-bonfire					10		ds2:inferred	
-smelter-demon-armor	armor	chest	shared	Smelter Demon Armor		23050101			native				80243000	mod-bonfire					10		ds2:inferred	
-smelter-demon-gauntlets	armor	hands	shared	Smelter Demon Gauntlets		23050102			native				80244000	mod-bonfire					10		ds2:inferred	
-smelter-demon-leggings	armor	legs	shared	Smelter Demon Leggings		23050103			native				80245000	mod-bonfire					10		ds2:inferred	
-alonne-captain-helm	armor	head	shared	Alonne Captain Helm		23060100			native				80246000	mod-bonfire					10		ds2:inferred	
-alonne-captain-armor	armor	chest	shared	Alonne Captain Armor		23060101			native				80247000	mod-bonfire					10		ds2:inferred	
-alonne-knight-helm	armor	head	shared	Alonne Knight Helm		23061100			native				80250000	mod-bonfire					10		ds2:inferred	
-alonne-knight-armor	armor	chest	shared	Alonne Knight Armor		23061101			native				80251000	mod-bonfire					10		ds2:inferred	
-alonne-knight-gauntlets	armor	hands	shared	Alonne Knight Gauntlets		23061102			native				80252000	mod-bonfire					10		ds2:inferred	
-alonne-knight-leggings	armor	legs	shared	Alonne Knight Leggings		23061103			native				80253000	mod-bonfire					10		ds2:inferred	
-vengarls-helm	armor	head	shared	Vengarl's Helm		23070100			native				80254000	mod-bonfire					10		ds2:inferred	
-vengarls-armor	armor	chest	shared	Vengarl's Armor		23070101			native				80255000	mod-bonfire					10		ds2:inferred	
-vengarls-gloves	armor	hands	shared	Vengarl's Gloves		23070102			native				80256000	mod-bonfire					10		ds2:inferred	
-vengarls-boots	armor	legs	shared	Vengarl's Boots		23070103			native				80257000	mod-bonfire					10		ds2:inferred	
-lion-warrior-cape	armor	chest	shared	Lion Warrior Cape		23080101			native				80258000	mod-bonfire					10		ds2:inferred	
-lion-warrior-cuffs	armor	hands	shared	Lion Warrior Cuffs		23080102			native				80259000	mod-bonfire					10		ds2:inferred	
-lion-warrior-skirt	armor	legs	shared	Lion Warrior Skirt		23080103			native				80260000	mod-bonfire					10		ds2:inferred	
-lion-warrior-helm	armor	head	shared	Lion Warrior Helm		23081100			native				80261000	mod-bonfire					10		ds2:inferred	
-red-lion-warrior-cape	armor	chest	shared	Red Lion Warrior Cape		23081101			native				80262000	mod-bonfire					10		ds2:inferred	
-grave-warden-mask	armor	head	shared	Grave Warden Mask		23120100			native				80264000	mod-bonfire					10		ds2:inferred	
-grave-warden-top	armor	chest	shared	Grave Warden Top		23120101			native				80265000	mod-bonfire					10		ds2:inferred	
-grave-warden-cuffs	armor	hands	shared	Grave Warden Cuffs		23120102			native				80266000	mod-bonfire					10		ds2:inferred	
-grave-warden-bottoms	armor	legs	shared	Grave Warden Bottoms		23120103			native				80267000	mod-bonfire					10		ds2:inferred	
-falconer-helm	armor	head	shared	Falconer Helm		23130100			native				80268000	mod-bonfire					10		ds2:inferred	
-falconer-armor	armor	chest	shared	Falconer Armor		23130101			native				80269000	mod-bonfire					10		ds2:inferred	
-falconer-gloves	armor	hands	shared	Falconer Gloves		23130102			native				80270000	mod-bonfire					10		ds2:inferred	
-falconer-boots	armor	legs	shared	Falconer Boots		23130103			native				80271000	mod-bonfire					10		ds2:inferred	
-rusted-mastodon-helm	armor	head	shared	Rusted Mastodon Helm		23140100			native				80272000	mod-bonfire					10		ds2:inferred	
-rusted-mastodon-armor	armor	chest	shared	Rusted Mastodon Armor		23140101			native				80273000	mod-bonfire					10		ds2:inferred	
-rusted-mastodon-gauntlets	armor	hands	shared	Rusted Mastodon Gauntlets		23140102			native				80274000	mod-bonfire					10		ds2:inferred	
-rusted-mastodon-leggings	armor	legs	shared	Rusted Mastodon Leggings		23140103			native				80275000	mod-bonfire					10		ds2:inferred	
-mastodon-helm	armor	head	shared	Mastodon Helm		23150100			native				80276000	mod-bonfire					10		ds2:inferred	
-mastodon-armor	armor	chest	shared	Mastodon Armor		23150101			native				80277000	mod-bonfire					10		ds2:inferred	
-mastodon-gauntlets	armor	hands	shared	Mastodon Gauntlets		23150102			native				80278000	mod-bonfire					10		ds2:inferred	
-mastodon-leggings	armor	legs	shared	Mastodon Leggings		23150103			native				80279000	mod-bonfire					10		ds2:inferred	
-desert-sorceress-hood	armor	head	shared	Desert Sorceress Hood		23160100			native				80280000	mod-bonfire					10		ds2:inferred	
-desert-sorceress-top	armor	chest	shared	Desert Sorceress Top		23160101			native				80281000	mod-bonfire					10		ds2:inferred	
-desert-sorceress-gloves	armor	hands	shared	Desert Sorceress Gloves		23160102			native				80282000	mod-bonfire					10		ds2:inferred	
-desert-sorceress-skirt	armor	legs	shared	Desert Sorceress Skirt		23160103			native				80283000	mod-bonfire					10		ds2:inferred	
-dragon-acolyte-mask	armor	head	shared	Dragon Acolyte Mask		23170100			native				80284000	mod-bonfire					10		ds2:inferred	
-dragon-acolyte-robe	armor	chest	shared	Dragon Acolyte Robe		23170101			native				80285000	mod-bonfire					10		ds2:inferred	
-dragon-acolyte-gloves	armor	hands	shared	Dragon Acolyte Gloves		23170102			native				80286000	mod-bonfire					10		ds2:inferred	
-dragon-acolyte-boots	armor	legs	shared	Dragon Acolyte Boots		23170103			native				80287000	mod-bonfire					10		ds2:inferred	
-dragon-sage-hood	armor	head	shared	Dragon Sage Hood		23171100			native				80288000	mod-bonfire					10		ds2:inferred	
-ruin-helm	armor	head	shared	Ruin Helm		23250100	80500000		native	name-match			80289000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-ruin-armor	armor	chest	shared	Ruin Armor		23250101	80501000		native	name-match			80290000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-ruin-gauntlets	armor	hands	shared	Ruin Gauntlets		23250102	80502000		native	name-match			80291000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-ruin-leggings	armor	legs	shared	Ruin Leggings		23250103	80503000		native	name-match			80292000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-old-knight-helm	armor	head	shared	Old Knight Helm		23300100			native				80293000	mod-bonfire					10		ds2:inferred	
-old-knight-armor	armor	chest	shared	Old Knight Armor		23300101			native				80294000	mod-bonfire					10		ds2:inferred	
-old-knight-gauntlets	armor	hands	shared	Old Knight Gauntlets		23300102			native				80295000	mod-bonfire					10		ds2:inferred	
-old-knight-leggings	armor	legs	shared	Old Knight Leggings		23300103			native				80296000	mod-bonfire					10		ds2:inferred	
-drakekeeper-helm	armor	head	shared	Drakekeeper Helm		23310100			native				80297000	mod-bonfire					10		ds2:inferred	
-drakekeeper-armor	armor	chest	shared	Drakekeeper Armor		23310101			native				80298000	mod-bonfire					10		ds2:inferred	
-drakekeeper-gauntlets	armor	hands	shared	Drakekeeper Gauntlets		23310102			native				80299000	mod-bonfire					10		ds2:inferred	
-drakekeeper-boots	armor	legs	shared	Drakekeeper Boots		23310103			native				80300000	mod-bonfire					10		ds2:inferred	
-throne-defender-helm	armor	head	shared	Throne Defender Helm		23320100			native				80301000	mod-bonfire					10		ds2:inferred	
-throne-defender-armor	armor	chest	shared	Throne Defender Armor		23320101			native				80302000	mod-bonfire					10		ds2:inferred	
-throne-defender-gauntlets	armor	hands	shared	Throne Defender Gauntlets		23320102			native				80303000	mod-bonfire					10		ds2:inferred	
-throne-defender-leggings	armor	legs	shared	Throne Defender Leggings		23320103			native				80304000	mod-bonfire					10		ds2:inferred	
-velstadts-helm	armor	head	shared	Velstadt's Helm		23330100			native				80305000	mod-bonfire					10		ds2:inferred	
-velstadts-armor	armor	chest	shared	Velstadt's Armor		23330101			native				80306000	mod-bonfire					10		ds2:inferred	
-velstadts-gauntlets	armor	hands	shared	Velstadt's Gauntlets		23330102			native				80307000	mod-bonfire					10		ds2:inferred	
-velstadts-leggings	armor	legs	shared	Velstadt's Leggings		23330103			native				80308000	mod-bonfire					10		ds2:inferred	
-throne-watcher-helm	armor	head	shared	Throne Watcher Helm		23340100			native				80309000	mod-bonfire					10		ds2:inferred	
-throne-watcher-armor	armor	chest	shared	Throne Watcher Armor		23340101			native				80310000	mod-bonfire					10		ds2:inferred	
-throne-watcher-gauntlets	armor	hands	shared	Throne Watcher Gauntlets		23340102			native				80311000	mod-bonfire					10		ds2:inferred	
-throne-watcher-leggings	armor	legs	shared	Throne Watcher Leggings		23340103			native				80312000	mod-bonfire					10		ds2:inferred	
-looking-glass-mask	armor	head	shared	Looking Glass Mask		25040100			native				80313000	mod-bonfire					10		ds2:inferred	
-looking-glass-armor	armor	chest	shared	Looking Glass Armor		25040101			native				80314000	mod-bonfire					10		ds2:inferred	
-looking-glass-gauntlets	armor	hands	shared	Looking Glass Gauntlets		25040102			native				80315000	mod-bonfire					10		ds2:inferred	
-looking-glass-leggings	armor	legs	shared	Looking Glass Leggings		25040103			native				80316000	mod-bonfire					10		ds2:inferred	
-agdaynes-black-robe	armor	chest	shared	Agdayne's Black Robe		25060101			native				80317000	mod-bonfire					10		ds2:inferred	
-agdaynes-cuffs	armor	hands	shared	Agdayne's Cuffs		25060102			native				80318000	mod-bonfire					10		ds2:inferred	
-agdaynes-kilt	armor	legs	shared	Agdayne's Kilt		25060103			native				80319000	mod-bonfire					10		ds2:inferred	
-leydia-black-hood	armor	head	shared	Leydia Black Hood		25090100			native				80320000	mod-bonfire					10		ds2:inferred	
-leydia-black-robe	armor	chest	shared	Leydia Black Robe		25090101			native				80321000	mod-bonfire					10		ds2:inferred	
-insolent-helm	armor	head	shared	Insolent Helm		25100100			native				80322000	mod-bonfire					10		ds2:inferred	
-insolent-armor	armor	chest	shared	Insolent Armor		25100101			native				80323000	mod-bonfire					10		ds2:inferred	
-insolent-gloves	armor	hands	shared	Insolent Gloves		25100102			native				80324000	mod-bonfire					10		ds2:inferred	
-insolent-boots	armor	legs	shared	Insolent Boots		25100103			native				80325000	mod-bonfire					10		ds2:inferred	
-imperious-helm	armor	head	shared	Imperious Helm		25110100			native				80326000	mod-bonfire					10		ds2:inferred	
-imperious-armor	armor	chest	shared	Imperious Armor		25110101			native				80327000	mod-bonfire					10		ds2:inferred	
-imperious-gloves	armor	hands	shared	Imperious Gloves		25110102			native				80328000	mod-bonfire					10		ds2:inferred	
-imperious-leggings	armor	legs	shared	Imperious Leggings		25110103			native				80329000	mod-bonfire					10		ds2:inferred	
-leydia-white-hood	armor	head	shared	Leydia White Hood		25120100			native				80330000	mod-bonfire					10		ds2:inferred	
-leydia-white-robe	armor	chest	shared	Leydia White Robe		25120101			native				80331000	mod-bonfire					10		ds2:inferred	
-leydia-gauntlets	armor	hands	shared	Leydia Gauntlets		25120102			native				80332000	mod-bonfire					10		ds2:inferred	
-kings-crown	armor	head	shared	King's Crown		25130100			native				80333000	mod-bonfire					10		ds2:inferred	
-kings-armor	armor	chest	shared	King's Armor		25130101			native				80334000	mod-bonfire					10		ds2:inferred	
-kings-gauntlets	armor	hands	shared	King's Gauntlets		25130102			native				80335000	mod-bonfire					10		ds2:inferred	
-kings-leggings	armor	legs	shared	King's Leggings		25130103			native				80336000	mod-bonfire					10		ds2:inferred	
-dragonrider-helm	armor	head	shared	Dragonrider Helm		26100100			native				80337000	mod-bonfire					10		ds2:inferred	
-dragonrider-armor	armor	chest	shared	Dragonrider Armor		26100101			native				80338000	mod-bonfire					10		ds2:inferred	
-dragonrider-gauntlets	armor	hands	shared	Dragonrider Gauntlets		26100102			native				80339000	mod-bonfire					10		ds2:inferred	
-dragonrider-leggings	armor	legs	shared	Dragonrider Leggings		26100103			native				80340000	mod-bonfire					10		ds2:inferred	
-executioner-helm	armor	head	shared	Executioner Helm		26180100	27000000		native	name-match			80341000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-executioner-armor	armor	chest	shared	Executioner Armor		26180101	27001000		native	name-match			80342000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-executioner-gauntlets	armor	hands	shared	Executioner Gauntlets		26180102	27002000		native	name-match			80343000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-executioner-leggings	armor	legs	shared	Executioner Leggings		26180103	27003000		native	name-match			80344000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-penal-mask	armor	head	shared	Penal Mask		26260100			native				80345000	mod-bonfire					10		ds2:inferred	
-penal-straightjacket	armor	chest	shared	Penal Straightjacket		26260101			native				80346000	mod-bonfire					10		ds2:inferred	
-penal-handcuffs	armor	hands	shared	Penal Handcuffs		26260102			native				80347000	mod-bonfire					10		ds2:inferred	
-penal-skirt	armor	legs	shared	Penal Skirt		26260103			native				80348000	mod-bonfire					10		ds2:inferred	
-fume-sorcerer-mask	armor	head	shared	Fume Sorcerer Mask		26510100			native				80349000	mod-bonfire					10		ds2:inferred	
-fume-sorcerer-robes	armor	chest	shared	Fume Sorcerer Robes		26510101			native				80350000	mod-bonfire					10		ds2:inferred	
-fume-sorcerer-gloves	armor	hands	shared	Fume Sorcerer Gloves		26510102			native				80351000	mod-bonfire					10		ds2:inferred	
-fume-sorcerer-boots	armor	legs	shared	Fume Sorcerer Boots		26510103			native				80352000	mod-bonfire					10		ds2:inferred	
-rampart-golem-helm	armor	head	shared	Rampart Golem Helm		26590100			native				80353000	mod-bonfire					10		ds2:inferred	
-rampart-golem-armor	armor	chest	shared	Rampart Golem Armor		26590101			native				80354000	mod-bonfire					10		ds2:inferred	
-rampart-golem-gauntlets	armor	hands	shared	Rampart Golem Gauntlets		26590102			native				80355000	mod-bonfire					10		ds2:inferred	
-rampart-golem-leggings	armor	legs	shared	Rampart Golem Leggings		26590103			native				80356000	mod-bonfire					10		ds2:inferred	
-sanctum-knight-helm	armor	head	shared	Sanctum Knight Helm		26650100			native				80357000	mod-bonfire					10		ds2:inferred	
-sanctum-knight-armor	armor	chest	shared	Sanctum Knight Armor		26650101			native				80358000	mod-bonfire					10		ds2:inferred	
-sanctum-knight-gauntlets	armor	hands	shared	Sanctum Knight Gauntlets		26650102			native				80359000	mod-bonfire					10		ds2:inferred	
-sanctum-knight-leggings	armor	legs	shared	Sanctum Knight Leggings		26650103			native				80360000	mod-bonfire					10		ds2:inferred	
-sanctum-soldier-gauntlet	armor	hands	shared	Sanctum Soldier Gauntlet		26660102			native				80361000	mod-bonfire					10		ds2:inferred	
-sanctum-priestess-tiara	armor	head	shared	Sanctum Priestess Tiara		26700100			native				80362000	mod-bonfire					10		ds2:inferred	
-raimes-helm	armor	head	shared	Raime's Helm		26750100			native				80363000	mod-bonfire					10		ds2:inferred	
-raimes-armor	armor	chest	shared	Raime's Armor		26750101			native				80364000	mod-bonfire					10		ds2:inferred	
-raimes-gauntlets	armor	hands	shared	Raime's Gauntlets		26750102			native				80365000	mod-bonfire					10		ds2:inferred	
-raimes-leggings	armor	legs	shared	Raime's Leggings		26750103			native				80366000	mod-bonfire					10		ds2:inferred	
-retainer-robe	armor	chest	shared	Retainer Robe		26770101			native				80367000	mod-bonfire					10		ds2:inferred	
-alonnes-helm	armor	head	shared	Alonne's Helm		26800100			native				80368000	mod-bonfire					10		ds2:inferred	
-alonnes-armor	armor	chest	shared	Alonne's Armor		26800101			native				80369000	mod-bonfire					10		ds2:inferred	
-alonnes-gauntlets	armor	hands	shared	Alonne's Gauntlets		26800102			native				80370000	mod-bonfire					10		ds2:inferred	
-alonnes-leggings	armor	legs	shared	Alonne's Leggings		26800103			native				80371000	mod-bonfire					10		ds2:inferred	
-loyce-helm	armor	head	shared	Loyce Helm		26880100			native				80372000	mod-bonfire					10		ds2:inferred	
-loyce-armor	armor	chest	shared	Loyce Armor		26880101			native				80373000	mod-bonfire					10		ds2:inferred	
-loyce-gauntlets	armor	hands	shared	Loyce Gauntlets		26880102			native				80374000	mod-bonfire					10		ds2:inferred	
-loyce-leggings	armor	legs	shared	Loyce Leggings		26880103			native				80375000	mod-bonfire					10		ds2:inferred	
-charred-loyce-helm	armor	head	shared	Charred Loyce Helm		26890100			native				80376000	mod-bonfire					10		ds2:inferred	
-charred-loyce-armor	armor	chest	shared	Charred Loyce Armor		26890101			native				80377000	mod-bonfire					10		ds2:inferred	
-charred-loyce-gauntlets	armor	hands	shared	Charred Loyce Gauntlets		26890102			native				80378000	mod-bonfire					10		ds2:inferred	
-charred-loyce-leggings	armor	legs	shared	Charred Loyce Leggings		26890103			native				80379000	mod-bonfire					10		ds2:inferred	
-ivory-king-helm	armor	head	shared	Ivory King Helm		26900100			native				80380000	mod-bonfire					10		ds2:inferred	
-ivory-king-armor	armor	chest	shared	Ivory King Armor		26900101			native				80381000	mod-bonfire					10		ds2:inferred	
-ivory-king-gauntlets	armor	hands	shared	Ivory King Gauntlets		26900102			native				80382000	mod-bonfire					10		ds2:inferred	
-ivory-king-leggings	armor	legs	shared	Ivory King Leggings		26900103			native				80383000	mod-bonfire					10		ds2:inferred	
-hood-of-the-forlorn	armor	head	shared	Hood of the Forlorn		26940100			native				80384000	mod-bonfire					10		ds2:inferred	
-armor-of-the-forlorn	armor	chest	shared	Armor of the Forlorn		26940101			native				80385000	mod-bonfire					10		ds2:inferred	
-gauntlets-of-the-forlorn	armor	hands	shared	Gauntlets of the Forlorn		26940102			native				80386000	mod-bonfire					10		ds2:inferred	
-leggings-of-the-forlorn	armor	legs	shared	Leggings of the Forlorn		26940103			native				80387000	mod-bonfire					10		ds2:inferred	
-llewellyn-armor	armor	chest	shared	Llewellyn Armor		27210101			native				80388000	mod-bonfire					10		ds2:inferred	
-llewellyn-gloves	armor	hands	shared	Llewellyn Gloves		27210102			native				80389000	mod-bonfire					10		ds2:inferred	
-llewellyn-shoes	armor	legs	shared	Llewellyn Shoes		27210103			native				80390000	mod-bonfire					10		ds2:inferred	
-drangleic-helm	armor	head	shared	Drangleic Helm		27240100			native				80391000	mod-bonfire					10		ds2:inferred	
-drangleic-mail	armor	chest	shared	Drangleic Mail		27240101			native				80392000	mod-bonfire					10		ds2:inferred	
-drangleic-gauntlets	armor	hands	shared	Drangleic Gauntlets		27240102			native				80393000	mod-bonfire					10		ds2:inferred	
-drangleic-leggings	armor	legs	shared	Drangleic Leggings		27240103			native				80394000	mod-bonfire					10		ds2:inferred	
-creightons-steel-mask	armor	head	shared	Creighton's Steel Mask		27420100	79000000		native	name-match			80395000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-creightons-chainmail	armor	chest	shared	Creighton's Chainmail		27420101			native				80396000	mod-bonfire					10		ds2:inferred	
-creightons-chain-gloves	armor	hands	shared	Creighton's Chain Gloves		27420102			native				80397000	mod-bonfire					10		ds2:inferred	
-creightons-chain-leggings	armor	legs	shared	Creighton's Chain Leggings		27420103			native				80398000	mod-bonfire					10		ds2:inferred	
-benharts-knight-helm	armor	head	shared	Benhart's Knight Helm		27430100			native				80399000	mod-bonfire					10		ds2:inferred	
-benharts-armor	armor	chest	shared	Benhart's Armor		27430101			native				80400000	mod-bonfire					10		ds2:inferred	
-benharts-gauntlets	armor	hands	shared	Benhart's Gauntlets		27430102			native				80401000	mod-bonfire					10		ds2:inferred	
-benharts-boots	armor	legs	shared	Benhart's Boots		27430103			native				80402000	mod-bonfire					10		ds2:inferred	
-cales-helm	armor	head	shared	Cale's Helm		27510100			native				80407000	mod-bonfire					10		ds2:inferred	
-cales-leather-armor	armor	chest	shared	Cale's Leather Armor		27510101			native				80408000	mod-bonfire					10		ds2:inferred	
-cales-shoes	armor	legs	shared	Cale's Shoes		27510103			native				80409000	mod-bonfire					10		ds2:inferred	
-lucatiels-mask	armor	head	shared	Lucatiel's Mask		27520100	86000000		native	name-match			80410000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-lucatiels-vest	armor	chest	shared	Lucatiel's Vest		27520101			native				80411000	mod-bonfire					10		ds2:inferred	
-lucatiels-gloves	armor	hands	shared	Lucatiel's Gloves		27520102			native				80412000	mod-bonfire					10		ds2:inferred	
-lucatiels-trousers	armor	legs	shared	Lucatiel's Trousers		27520103			native				80413000	mod-bonfire					10		ds2:inferred	
-mirrah-hat	armor	head	shared	Mirrah Hat		27521100			native				80414000	mod-bonfire					10		ds2:inferred	
-bell-keeper-helmet	armor	head	shared	Bell Keeper Helmet		27530100			native				80415000	mod-bonfire					10		ds2:inferred	
-bell-keeper-bellyband	armor	chest	shared	Bell Keeper Bellyband		27530101			native				80416000	mod-bonfire					10		ds2:inferred	
-bell-keeper-cuffs	armor	hands	shared	Bell Keeper Cuffs		27530102			native				80417000	mod-bonfire					10		ds2:inferred	
-bell-keeper-trousers	armor	legs	shared	Bell Keeper Trousers		27530103			native				80418000	mod-bonfire					10		ds2:inferred	
-mad-warrior-mask	armor	head	shared	Mad Warrior Mask		27550100			native				80419000	mod-bonfire					10		ds2:inferred	
-mad-warrior-armor	armor	chest	shared	Mad Warrior Armor		27550101			native				80420000	mod-bonfire					10		ds2:inferred	
-mad-warrior-gauntlets	armor	hands	shared	Mad Warrior Gauntlets		27550102			native				80421000	mod-bonfire					10		ds2:inferred	
-mad-warrior-leggings	armor	legs	shared	Mad Warrior Leggings		27550103			native				80422000	mod-bonfire					10		ds2:inferred	
-black-hood	armor	head	shared	Black Hood		27680100			native				80423000	mod-bonfire					10		ds2:inferred	
-black-robes	armor	chest	shared	Black Robes		27680101			native				80424000	mod-bonfire					10		ds2:inferred	
-black-gloves	armor	hands	shared	Black Gloves		27680102			native				80425000	mod-bonfire					10		ds2:inferred	
-black-boots	armor	legs	shared	Black Boots		27680103			native				80426000	mod-bonfire					10		ds2:inferred	
-saints-hood	armor	head	shared	Saint's Hood		27690100			native				80427000	mod-bonfire					10		ds2:inferred	
-saints-dress	armor	chest	shared	Saint's Dress		27690101			native				80428000	mod-bonfire					10		ds2:inferred	
-saints-long-gloves	armor	hands	shared	Saint's Long Gloves		27690102			native				80429000	mod-bonfire					10		ds2:inferred	
-saints-trousers	armor	legs	shared	Saint's Trousers		27690103			native				80430000	mod-bonfire					10		ds2:inferred	
-hexers-hood	armor	head	shared	Hexer's Hood		27700100			native				80431000	mod-bonfire					10		ds2:inferred	
-hexers-robes	armor	chest	shared	Hexer's Robes		27700101			native				80432000	mod-bonfire					10		ds2:inferred	
-hexers-gloves	armor	hands	shared	Hexer's Gloves		27700102			native				80433000	mod-bonfire					10		ds2:inferred	
-hexers-boots	armor	legs	shared	Hexer's Boots		27700103			native				80434000	mod-bonfire					10		ds2:inferred	
-chaos-hood	armor	head	shared	Chaos Hood		27710100			native				80435000	mod-bonfire					10		ds2:inferred	
-chaos-robe	armor	chest	shared	Chaos Robe		27710101			native				80436000	mod-bonfire					10		ds2:inferred	
-chaos-gloves	armor	hands	shared	Chaos Gloves		27710102			native				80437000	mod-bonfire					10		ds2:inferred	
-chaos-boots	armor	legs	shared	Chaos Boots		27710103			native				80438000	mod-bonfire					10		ds2:inferred	
-nahr-alma-hood	armor	head	shared	Nahr Alma Hood		27830100			native				80439000	mod-bonfire					10		ds2:inferred	
-nahr-alma-robes	armor	chest	shared	Nahr Alma Robes		27830101			native				80440000	mod-bonfire					10		ds2:inferred	
-targrays-helm	armor	head	shared	Targray's Helm		27950100			native				80441000	mod-bonfire					10		ds2:inferred	
-targrays-armor	armor	chest	shared	Targray's Armor		27950101			native				80442000	mod-bonfire					10		ds2:inferred	
-targrays-manifers	armor	hands	shared	Targray's Manifers		27950102			native				80443000	mod-bonfire					10		ds2:inferred	
-targrays-leggings	armor	legs	shared	Targray's Leggings		27950103			native				80444000	mod-bonfire					10		ds2:inferred	
+pates-helm	armor	head	shared	Pate's Helm		21010100			native				120005000	mod-bonfire					10		ds2:inferred	
+pates-armor	armor	chest	shared	Pate's Armor		21010101			native				120006000	mod-bonfire					10		ds2:inferred	
+pates-gloves	armor	hands	shared	Pate's Gloves		21010102			native				120007000	mod-bonfire					10		ds2:inferred	
+pates-trousers	armor	legs	shared	Pate's Trousers		21010103			native				120008000	mod-bonfire					10		ds2:inferred	
+wanderer-manchettes	armor	hands	shared	Wanderer Manchettes		21030102			native				120015000	mod-bonfire					10		ds2:inferred	
+hunters-hat	armor	head	shared	Hunter's Hat		21040100			native				120017000	mod-bonfire					10		ds2:inferred	
+tattered-cloth-manchettes	armor	hands	shared	Tattered Cloth Manchettes		21070102			native				120032000	mod-bonfire					10		ds2:inferred	
+imported-hood	armor	head	shared	Imported Hood		21100100			native				120038000	mod-bonfire					10		ds2:inferred	
+imported-tunic	armor	chest	shared	Imported Tunic		21100101			native				120039000	mod-bonfire					10		ds2:inferred	
+imported-manchettes	armor	hands	shared	Imported Manchettes		21100102			native				120040000	mod-bonfire					10		ds2:inferred	
+imported-trousers	armor	legs	shared	Imported Trousers		21100103			native				120041000	mod-bonfire					10		ds2:inferred	
+traveling-merchant-hat	armor	head	shared	Traveling Merchant Hat		21140100			native				120042000	mod-bonfire					10		ds2:inferred	
+traveling-merchant-coat	armor	chest	shared	Traveling Merchant Coat		21140101			native				120043000	mod-bonfire					10		ds2:inferred	
+traveling-merchant-gloves	armor	hands	shared	Traveling Merchant Gloves		21140102			native				120044000	mod-bonfire					10		ds2:inferred	
+traveling-merchant-boots	armor	legs	shared	Traveling Merchant Boots		21140103			native				120045000	mod-bonfire					10		ds2:inferred	
+jesters-cap	armor	head	shared	Jester's Cap		21210100			native				120050000	mod-bonfire					10		ds2:inferred	
+jesters-robes	armor	chest	shared	Jester's Robes		21210101			native				120051000	mod-bonfire					10		ds2:inferred	
+jesters-gloves	armor	hands	shared	Jester's Gloves		21210102			native				120052000	mod-bonfire					10		ds2:inferred	
+jesters-tights	armor	legs	shared	Jester's Tights		21210103			native				120053000	mod-bonfire					10		ds2:inferred	
+moon-hat	armor	head	shared	Moon Hat		21230100			native				120054000	mod-bonfire					10		ds2:inferred	
+astrologists-robe	armor	chest	shared	Astrologist's Robe		21230101			native				120055000	mod-bonfire					10		ds2:inferred	
+astrologists-gauntlets	armor	hands	shared	Astrologist's Gauntlets		21230102			native				120056000	mod-bonfire					10		ds2:inferred	
+astrologists-bottoms	armor	legs	shared	Astrologist's Bottoms		21230103			native				120057000	mod-bonfire					10		ds2:inferred	
+faraam-helm	armor	head	shared	Faraam Helm		21320100	73000000		native	name-match			120058000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+faraam-armor	armor	chest	shared	Faraam Armor		21320101	73001000		native	name-match			120059000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+faraam-gauntlets	armor	hands	shared	Faraam Gauntlets		21320102	73002000		native	name-match			120060000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+faraam-boots	armor	legs	shared	Faraam Boots		21320103	73003000		native	name-match			120061000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+black-dragon-helm	armor	head	shared	Black Dragon Helm		21330100			native				120062000	mod-bonfire					10		ds2:inferred	
+black-dragon-armor	armor	chest	shared	Black Dragon Armor		21330101			native				120063000	mod-bonfire					10		ds2:inferred	
+black-dragon-gauntlets	armor	hands	shared	Black Dragon Gauntlets		21330102			native				120064000	mod-bonfire					10		ds2:inferred	
+black-dragon-leggings	armor	legs	shared	Black Dragon Leggings		21330103			native				120065000	mod-bonfire					10		ds2:inferred	
+mask-of-judgment	armor	head	shared	Mask of Judgment		21350100			native				120070000	mod-bonfire					10		ds2:inferred	
+robe-of-judgment	armor	chest	shared	Robe of Judgment		21350101			native				120071000	mod-bonfire					10		ds2:inferred	
+manchettes-of-judgment	armor	hands	shared	Manchettes of Judgment		21350102			native				120072000	mod-bonfire					10		ds2:inferred	
+tights-of-judgment	armor	legs	shared	Tights of Judgment		21350103			native				120073000	mod-bonfire					10		ds2:inferred	
+helm-of-aurous	armor	head	shared	Helm of Aurous		21360100			native				120074000	mod-bonfire		21361100			10		ds2:inferred	
+armor-of-aurous	armor	chest	shared	Armor of Aurous		21360101			native				120075000	mod-bonfire		21361101			10		ds2:inferred	
+gauntlets-of-aurous	armor	hands	shared	Gauntlets of Aurous		21360102			native				120076000	mod-bonfire		21361102			10		ds2:inferred	
+leggings-of-aurous	armor	legs	shared	Leggings of Aurous		21360103			native				120077000	mod-bonfire		21361103			10		ds2:inferred	
+monastery-headcloth	armor	head	shared	Monastery Headcloth		21370100			native				120082000	mod-bonfire					10		ds2:inferred	
+monastery-longshirt	armor	chest	shared	Monastery Longshirt		21370101			native				120083000	mod-bonfire					10		ds2:inferred	
+monastery-long-gloves	armor	hands	shared	Monastery Long Gloves		21370102			native				120084000	mod-bonfire					10		ds2:inferred	
+monastery-skirt	armor	legs	shared	Monastery Skirt		21370103			native				120085000	mod-bonfire					10		ds2:inferred	
+dingy-cuffs	armor	hands	shared	Dingy Cuffs		21390102			native				120089000	mod-bonfire					10		ds2:inferred	
+durgos-hat	armor	head	shared	Durgo's Hat		21430100			native				120091000	mod-bonfire					10		ds2:inferred	
+engraved-gauntlets	armor	hands	shared	Engraved Gauntlets		21440102			native				120092000	mod-bonfire					10		ds2:inferred	
+flying-feline-boots	armor	legs	shared	Flying Feline Boots		21460103			native				120093000	mod-bonfire					10		ds2:inferred	
+moon-butterfly-hat	armor	head	shared	Moon Butterfly Hat		21470100			native				120094000	mod-bonfire					10		ds2:inferred	
+moon-butterfly-wings	armor	chest	shared	Moon Butterfly Wings		21470101			native				120095000	mod-bonfire					10		ds2:inferred	
+moon-butterfly-cuffs	armor	hands	shared	Moon Butterfly Cuffs		21470102			native				120096000	mod-bonfire					10		ds2:inferred	
+moon-butterfly-skirt	armor	legs	shared	Moon Butterfly Skirt		21470103			native				120097000	mod-bonfire					10		ds2:inferred	
+alva-helm	armor	head	shared	Alva Helm		21490100	80000000		native	name-match			120102000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+alva-armor	armor	chest	shared	Alva Armor		21490101	80001000		native	name-match			120103000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+alva-gauntlets	armor	hands	shared	Alva Gauntlets		21490102	80002000		native	name-match			120104000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+alva-leggings	armor	legs	shared	Alva Leggings		21490103	80003000		native	name-match			120105000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+black-witch-veil	armor	head	shared	Black Witch Veil		21500100	83500000		native	name-match			120106000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+black-witch-robe	armor	chest	shared	Black Witch Robe		21500101			native				120107000	mod-bonfire					10		ds2:inferred	
+black-witch-gloves	armor	hands	shared	Black Witch Gloves		21500102			native				120108000	mod-bonfire					10		ds2:inferred	
+black-witch-trousers	armor	legs	shared	Black Witch Trousers		21500103	82503000		native	name-match			120109000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+black-witch-hat	armor	head	shared	Black Witch Hat		21501100	82500000		native	name-match			120110000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+black-witch-domino-mask	armor	head	shared	Black Witch Domino Mask		21502100			native				120111000	mod-bonfire					10		ds2:inferred	
+drakeblood-helm	armor	head	shared	Drakeblood Helm		21600100	88000000		native	name-match			120112000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+drakeblood-armor	armor	chest	shared	Drakeblood Armor		21600101	88001000		native	name-match			120113000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+drakeblood-gauntlets	armor	hands	shared	Drakeblood Gauntlets		21600102	88002000		native	name-match			120114000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+drakeblood-leggings	armor	legs	shared	Drakeblood Leggings		21600103	88003000		native	name-match			120115000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+northwarder-hood	armor	head	shared	Northwarder Hood		21610100			native				120116000	mod-bonfire					10		ds2:inferred	
+northwarder-robe	armor	chest	shared	Northwarder Robe		21610101			native				120117000	mod-bonfire					10		ds2:inferred	
+northwarder-manchettes	armor	hands	shared	Northwarder Manchettes		21610102			native				120118000	mod-bonfire					10		ds2:inferred	
+northwarder-trousers	armor	legs	shared	Northwarder Trousers		21610103			native				120119000	mod-bonfire					10		ds2:inferred	
+crown-of-the-old-iron-king	armor	head	shared	Crown of the Old Iron King		21630100			native				120120000	mod-bonfire					10		ds2:inferred	
+crown-of-the-ivory-king	armor	head	shared	Crown of the Ivory King		21640100			native				120121000	mod-bonfire					10		ds2:inferred	
+crown-of-the-sunken-king	armor	head	shared	Crown of the Sunken King		21650100			native				120122000	mod-bonfire					10		ds2:inferred	
+old-bell-helm	armor	head	shared	Old Bell Helm		21660100			native				120123000	mod-bonfire					10		ds2:inferred	
+hollow-skin	armor	head	shared	Hollow Skin		21670100			native				120124000	mod-bonfire					10		ds2:inferred	
+pharros-mask	armor	head	shared	Pharros Mask		21680100			native				120125000	mod-bonfire					10		ds2:inferred	
+flower-skirt	armor	legs	shared	Flower Skirt		21690103			native				120126000	mod-bonfire					10		ds2:inferred	
+minotaur-helm	armor	head	shared	Minotaur Helm		21700100			native				120127000	mod-bonfire					10		ds2:inferred	
+hollow-soldier-gauntlets	armor	hands	shared	Hollow Soldier Gauntlets		22020102			native				120131000	mod-bonfire					10		ds2:inferred	
+hollow-soldier-leggings	armor	legs	shared	Hollow Soldier Leggings		22020103			native				120132000	mod-bonfire					10		ds2:inferred	
+royal-soldier-helm	armor	head	shared	Royal Soldier Helm		22021100			native				120133000	mod-bonfire					10		ds2:inferred	
+royal-soldier-armor	armor	chest	shared	Royal Soldier Armor		22021101			native				120134000	mod-bonfire					10		ds2:inferred	
+royal-soldier-gauntlets	armor	hands	shared	Royal Soldier Gauntlets		22021102			native				120135000	mod-bonfire					10		ds2:inferred	
+royal-soldier-leggings	armor	legs	shared	Royal Soldier Leggings		22021103			native				120136000	mod-bonfire					10		ds2:inferred	
+hollow-infantry-helm	armor	head	shared	Hollow Infantry Helm		22030100			native				120137000	mod-bonfire					10		ds2:inferred	
+hollow-infantry-armor	armor	chest	shared	Hollow Infantry Armor		22030101			native				120138000	mod-bonfire					10		ds2:inferred	
+hollow-infantry-gloves	armor	hands	shared	Hollow Infantry Gloves		22030102			native				120139000	mod-bonfire					10		ds2:inferred	
+hollow-infantry-boots	armor	legs	shared	Hollow Infantry Boots		22030103			native				120140000	mod-bonfire					10		ds2:inferred	
+infantry-helm	armor	head	shared	Infantry Helm		22031100			native				120141000	mod-bonfire					10		ds2:inferred	
+infantry-armor	armor	chest	shared	Infantry Armor		22031101			native				120142000	mod-bonfire					10		ds2:inferred	
+infantry-gloves	armor	hands	shared	Infantry Gloves		22031102			native				120143000	mod-bonfire					10		ds2:inferred	
+infantry-boots	armor	legs	shared	Infantry Boots		22031103			native				120144000	mod-bonfire					10		ds2:inferred	
+white-priest-headpiece	armor	head	shared	White Priest Headpiece		22060100			native				120145000	mod-bonfire					10		ds2:inferred	
+white-priest-robe	armor	chest	shared	White Priest Robe		22060101			native				120146000	mod-bonfire					10		ds2:inferred	
+white-priest-gloves	armor	hands	shared	White Priest Gloves		22060102			native				120147000	mod-bonfire					10		ds2:inferred	
+white-priest-skirt	armor	legs	shared	White Priest Skirt		22060103			native				120148000	mod-bonfire					10		ds2:inferred	
+priestess-headpiece	armor	head	shared	Priestess Headpiece		22062100			native				120149000	mod-bonfire					10		ds2:inferred	
+priestess-robe	armor	chest	shared	Priestess Robe		22062101			native				120150000	mod-bonfire					10		ds2:inferred	
+priestess-gloves	armor	hands	shared	Priestess Gloves		22062102			native				120151000	mod-bonfire					10		ds2:inferred	
+priestess-skirt	armor	legs	shared	Priestess Skirt		22062103			native				120152000	mod-bonfire					10		ds2:inferred	
+rogue-hood	armor	head	shared	Rogue Hood		22080100			native				120153000	mod-bonfire					10		ds2:inferred	
+rogue-armor	armor	chest	shared	Rogue Armor		22080101			native				120154000	mod-bonfire					10		ds2:inferred	
+rogue-gauntlets	armor	hands	shared	Rogue Gauntlets		22080102			native				120155000	mod-bonfire					10		ds2:inferred	
+rogue-leggings	armor	legs	shared	Rogue Leggings		22080103			native				120156000	mod-bonfire					10		ds2:inferred	
+spiked-bandit-helm	armor	head	shared	Spiked Bandit Helm		22110100			native				120157000	mod-bonfire					10		ds2:inferred	
+bandit-armor	armor	chest	shared	Bandit Armor		22110101			native				120158000	mod-bonfire					10		ds2:inferred	
+bandit-gauntlets	armor	hands	shared	Bandit Gauntlets		22110102			native				120159000	mod-bonfire					10		ds2:inferred	
+bandit-boots	armor	legs	shared	Bandit Boots		22110103			native				120160000	mod-bonfire					10		ds2:inferred	
+varangian-helm	armor	head	shared	Varangian Helm		22130100			native				120161000	mod-bonfire					10		ds2:inferred	
+varangian-armor	armor	chest	shared	Varangian Armor		22130101			native				120162000	mod-bonfire					10		ds2:inferred	
+varangian-cuffs	armor	hands	shared	Varangian Cuffs		22130102			native				120163000	mod-bonfire					10		ds2:inferred	
+varangian-leggings	armor	legs	shared	Varangian Leggings		22130103			native				120164000	mod-bonfire					10		ds2:inferred	
+black-hollow-mage-hood	armor	head	shared	Black Hollow Mage Hood		22180100			native				120165000	mod-bonfire					10		ds2:inferred	
+black-hollow-mage-robe	armor	chest	shared	Black Hollow Mage Robe		22180101			native				120166000	mod-bonfire					10		ds2:inferred	
+white-hollow-mage-hood	armor	head	shared	White Hollow Mage Hood		22182100			native				120167000	mod-bonfire					10		ds2:inferred	
+white-hollow-mage-robe	armor	chest	shared	White Hollow Mage Robe		22182101			native				120168000	mod-bonfire					10		ds2:inferred	
+lion-mage-robe	armor	chest	shared	Lion Mage Robe		22190101			native				120169000	mod-bonfire					10		ds2:inferred	
+lion-mage-cuffs	armor	hands	shared	Lion Mage Cuffs		22190102			native				120170000	mod-bonfire					10		ds2:inferred	
+lion-mage-skirt	armor	legs	shared	Lion Mage Skirt		22190103			native				120171000	mod-bonfire					10		ds2:inferred	
+shadow-top	armor	chest	shared	Shadow Top		22230101			native				120177000	mod-bonfire					10		ds2:inferred	
+manikin-mask	armor	head	shared	Manikin Mask		22240100			native				120180000	mod-bonfire					10		ds2:inferred	
+manikin-top	armor	chest	shared	Manikin Top		22240101			native				120181000	mod-bonfire					10		ds2:inferred	
+manikin-gloves	armor	hands	shared	Manikin Gloves		22240102			native				120182000	mod-bonfire					10		ds2:inferred	
+manikin-boots	armor	legs	shared	Manikin Boots		22240103			native				120183000	mod-bonfire					10		ds2:inferred	
+prisoners-hood	armor	head	shared	Prisoner's Hood		22270100			native				120184000	mod-bonfire		22271100			10		ds2:inferred	
+prisoners-tatters	armor	chest	shared	Prisoner's Tatters		22270101			native				120185000	mod-bonfire		22271101			10		ds2:inferred	
+prisoners-gloves	armor	hands	shared	Prisoner's Gloves		22270102			native				120186000	mod-bonfire					10		ds2:inferred	
+prisoners-waistcloth	armor	legs	shared	Prisoner's Waistcloth		22270103			native				120187000	mod-bonfire					10		ds2:inferred	
+archdrake-helm	armor	head	shared	Archdrake Helm		22310100			native				120190000	mod-bonfire					10		ds2:inferred	
+archdrake-robes	armor	chest	shared	Archdrake Robes		22310101			native				120191000	mod-bonfire					10		ds2:inferred	
+archdrake-gloves	armor	hands	shared	Archdrake Gloves		22310102			native				120192000	mod-bonfire					10		ds2:inferred	
+archdrake-boots	armor	legs	shared	Archdrake Boots		22310103			native				120193000	mod-bonfire					10		ds2:inferred	
+gyrm-helm	armor	head	shared	Gyrm Helm		22340100			native				120194000	mod-bonfire					10		ds2:inferred	
+gyrm-armor	armor	chest	shared	Gyrm Armor		22340101			native				120195000	mod-bonfire					10		ds2:inferred	
+gyrm-gloves	armor	hands	shared	Gyrm Gloves		22340102			native				120196000	mod-bonfire					10		ds2:inferred	
+gyrm-boots	armor	legs	shared	Gyrm Boots		22340103			native				120197000	mod-bonfire					10		ds2:inferred	
+gyrm-warrior-helm	armor	head	shared	Gyrm Warrior Helm		22350100			native				120198000	mod-bonfire					10		ds2:inferred	
+gyrm-warrior-armor	armor	chest	shared	Gyrm Warrior Armor		22350101			native				120199000	mod-bonfire					10		ds2:inferred	
+gyrm-warrior-gloves	armor	hands	shared	Gyrm Warrior Gloves		22350102			native				120200000	mod-bonfire					10		ds2:inferred	
+gyrm-warrior-boots	armor	legs	shared	Gyrm Warrior Boots		22350103			native				120201000	mod-bonfire					10		ds2:inferred	
+gyrm-warrior-greathelm	armor	head	shared	Gyrm Warrior Greathelm		22351100			native				120202000	mod-bonfire					10		ds2:inferred	
+warlock-mask	armor	head	shared	Warlock Mask		22370100			native				120207000	mod-bonfire					10		ds2:inferred	
+tseldora-cap	armor	head	shared	Tseldora Cap		22460100			native				120208000	mod-bonfire					10		ds2:inferred	
+tseldora-robe	armor	chest	shared	Tseldora Robe		22460101			native				120209000	mod-bonfire					10		ds2:inferred	
+tseldora-manchettes	armor	hands	shared	Tseldora Manchettes		22460102			native				120210000	mod-bonfire					10		ds2:inferred	
+tseldora-trousers	armor	legs	shared	Tseldora Trousers		22460103			native				120211000	mod-bonfire					10		ds2:inferred	
+peasant-hat	armor	head	shared	Peasant Hat		22480100			native				120212000	mod-bonfire					10		ds2:inferred	
+peasant-attire	armor	chest	shared	Peasant Attire		22480101			native				120213000	mod-bonfire					10		ds2:inferred	
+peasant-long-gloves	armor	hands	shared	Peasant Long Gloves		22480102			native				120214000	mod-bonfire					10		ds2:inferred	
+peasant-trousers	armor	legs	shared	Peasant Trousers		22480103			native				120215000	mod-bonfire					10		ds2:inferred	
+ironclad-helm	armor	head	shared	Ironclad Helm		22510100			native				120216000	mod-bonfire					10		ds2:inferred	
+ironclad-armor	armor	chest	shared	Ironclad Armor		22510101			native				120217000	mod-bonfire					10		ds2:inferred	
+ironclad-gauntlets	armor	hands	shared	Ironclad Gauntlets		22510102			native				120218000	mod-bonfire					10		ds2:inferred	
+ironclad-leggings	armor	legs	shared	Ironclad Leggings		22510103			native				120219000	mod-bonfire					10		ds2:inferred	
+old-ironclad-helm	armor	head	shared	Old Ironclad Helm		22512100			native				120220000	mod-bonfire					10		ds2:inferred	
+old-ironclad-armor	armor	chest	shared	Old Ironclad Armor		22512101			native				120221000	mod-bonfire					10		ds2:inferred	
+old-ironclad-gauntlets	armor	hands	shared	Old Ironclad Gauntlets		22512102			native				120222000	mod-bonfire					10		ds2:inferred	
+old-ironclad-leggings	armor	legs	shared	Old Ironclad Leggings		22512103			native				120223000	mod-bonfire					10		ds2:inferred	
+royal-swordsman-helm	armor	head	shared	Royal Swordsman Helm		22520100			native				120224000	mod-bonfire					10		ds2:inferred	
+royal-swordsman-armor	armor	chest	shared	Royal Swordsman Armor		22520101			native				120225000	mod-bonfire					10		ds2:inferred	
+royal-swordsman-gloves	armor	hands	shared	Royal Swordsman Gloves		22520102			native				120226000	mod-bonfire					10		ds2:inferred	
+royal-swordsman-leggings	armor	legs	shared	Royal Swordsman Leggings		22520103			native				120227000	mod-bonfire					10		ds2:inferred	
+syans-helm	armor	head	shared	Syan's Helm		22530100			native				120228000	mod-bonfire					10		ds2:inferred	
+syans-armor	armor	chest	shared	Syan's Armor		22530101			native				120229000	mod-bonfire					10		ds2:inferred	
+syans-gauntlets	armor	hands	shared	Syan's Gauntlets		22530102			native				120230000	mod-bonfire					10		ds2:inferred	
+syans-leggings	armor	legs	shared	Syan's Leggings		22530103			native				120231000	mod-bonfire					10		ds2:inferred	
+bone-crown	armor	head	shared	Bone Crown		22540100			native				120232000	mod-bonfire					10		ds2:inferred	
+bone-king-robe	armor	chest	shared	Bone King Robe		22540101			native				120233000	mod-bonfire					10		ds2:inferred	
+bone-king-cuffs	armor	hands	shared	Bone King Cuffs		22540102			native				120234000	mod-bonfire					10		ds2:inferred	
+bone-king-skirt	armor	legs	shared	Bone King Skirt		22540103			native				120235000	mod-bonfire					10		ds2:inferred	
+heide-knight-greathelm	armor	head	shared	Heide Knight Greathelm		23010100			native				120236000	mod-bonfire					10		ds2:inferred	
+heide-knight-chainmail	armor	chest	shared	Heide Knight Chainmail		23010101			native				120237000	mod-bonfire					10		ds2:inferred	
+heide-knight-gauntlets	armor	hands	shared	Heide Knight Gauntlets		23010102			native				120238000	mod-bonfire					10		ds2:inferred	
+heide-knight-leggings	armor	legs	shared	Heide Knight Leggings		23010103			native				120239000	mod-bonfire					10		ds2:inferred	
+heide-knight-iron-mask	armor	head	shared	Heide Knight Iron Mask		23011100			native				120240000	mod-bonfire					10		ds2:inferred	
+singers-dress	armor	chest	shared	Singer's Dress		23040101			native				120241000	mod-bonfire					10		ds2:inferred	
+smelter-demon-helm	armor	head	shared	Smelter Demon Helm		23050100			native				120242000	mod-bonfire					10		ds2:inferred	
+smelter-demon-armor	armor	chest	shared	Smelter Demon Armor		23050101			native				120243000	mod-bonfire					10		ds2:inferred	
+smelter-demon-gauntlets	armor	hands	shared	Smelter Demon Gauntlets		23050102			native				120244000	mod-bonfire					10		ds2:inferred	
+smelter-demon-leggings	armor	legs	shared	Smelter Demon Leggings		23050103			native				120245000	mod-bonfire					10		ds2:inferred	
+alonne-captain-helm	armor	head	shared	Alonne Captain Helm		23060100			native				120246000	mod-bonfire					10		ds2:inferred	
+alonne-captain-armor	armor	chest	shared	Alonne Captain Armor		23060101			native				120247000	mod-bonfire					10		ds2:inferred	
+alonne-knight-helm	armor	head	shared	Alonne Knight Helm		23061100			native				120250000	mod-bonfire					10		ds2:inferred	
+alonne-knight-armor	armor	chest	shared	Alonne Knight Armor		23061101			native				120251000	mod-bonfire					10		ds2:inferred	
+alonne-knight-gauntlets	armor	hands	shared	Alonne Knight Gauntlets		23061102			native				120252000	mod-bonfire					10		ds2:inferred	
+alonne-knight-leggings	armor	legs	shared	Alonne Knight Leggings		23061103			native				120253000	mod-bonfire					10		ds2:inferred	
+vengarls-helm	armor	head	shared	Vengarl's Helm		23070100			native				120254000	mod-bonfire					10		ds2:inferred	
+vengarls-armor	armor	chest	shared	Vengarl's Armor		23070101			native				120255000	mod-bonfire					10		ds2:inferred	
+vengarls-gloves	armor	hands	shared	Vengarl's Gloves		23070102			native				120256000	mod-bonfire					10		ds2:inferred	
+vengarls-boots	armor	legs	shared	Vengarl's Boots		23070103			native				120257000	mod-bonfire					10		ds2:inferred	
+lion-warrior-cape	armor	chest	shared	Lion Warrior Cape		23080101			native				120258000	mod-bonfire					10		ds2:inferred	
+lion-warrior-cuffs	armor	hands	shared	Lion Warrior Cuffs		23080102			native				120259000	mod-bonfire					10		ds2:inferred	
+lion-warrior-skirt	armor	legs	shared	Lion Warrior Skirt		23080103			native				120260000	mod-bonfire					10		ds2:inferred	
+lion-warrior-helm	armor	head	shared	Lion Warrior Helm		23081100			native				120261000	mod-bonfire					10		ds2:inferred	
+red-lion-warrior-cape	armor	chest	shared	Red Lion Warrior Cape		23081101			native				120262000	mod-bonfire					10		ds2:inferred	
+grave-warden-mask	armor	head	shared	Grave Warden Mask		23120100			native				120264000	mod-bonfire					10		ds2:inferred	
+grave-warden-top	armor	chest	shared	Grave Warden Top		23120101			native				120265000	mod-bonfire					10		ds2:inferred	
+grave-warden-cuffs	armor	hands	shared	Grave Warden Cuffs		23120102			native				120266000	mod-bonfire					10		ds2:inferred	
+grave-warden-bottoms	armor	legs	shared	Grave Warden Bottoms		23120103			native				120267000	mod-bonfire					10		ds2:inferred	
+falconer-helm	armor	head	shared	Falconer Helm		23130100			native				120268000	mod-bonfire					10		ds2:inferred	
+falconer-armor	armor	chest	shared	Falconer Armor		23130101			native				120269000	mod-bonfire					10		ds2:inferred	
+falconer-gloves	armor	hands	shared	Falconer Gloves		23130102			native				120270000	mod-bonfire					10		ds2:inferred	
+falconer-boots	armor	legs	shared	Falconer Boots		23130103			native				120271000	mod-bonfire					10		ds2:inferred	
+rusted-mastodon-helm	armor	head	shared	Rusted Mastodon Helm		23140100			native				120272000	mod-bonfire					10		ds2:inferred	
+rusted-mastodon-armor	armor	chest	shared	Rusted Mastodon Armor		23140101			native				120273000	mod-bonfire					10		ds2:inferred	
+rusted-mastodon-gauntlets	armor	hands	shared	Rusted Mastodon Gauntlets		23140102			native				120274000	mod-bonfire					10		ds2:inferred	
+rusted-mastodon-leggings	armor	legs	shared	Rusted Mastodon Leggings		23140103			native				120275000	mod-bonfire					10		ds2:inferred	
+mastodon-helm	armor	head	shared	Mastodon Helm		23150100			native				120276000	mod-bonfire					10		ds2:inferred	
+mastodon-armor	armor	chest	shared	Mastodon Armor		23150101			native				120277000	mod-bonfire					10		ds2:inferred	
+mastodon-gauntlets	armor	hands	shared	Mastodon Gauntlets		23150102			native				120278000	mod-bonfire					10		ds2:inferred	
+mastodon-leggings	armor	legs	shared	Mastodon Leggings		23150103			native				120279000	mod-bonfire					10		ds2:inferred	
+desert-sorceress-hood	armor	head	shared	Desert Sorceress Hood		23160100			native				120280000	mod-bonfire					10		ds2:inferred	
+desert-sorceress-top	armor	chest	shared	Desert Sorceress Top		23160101			native				120281000	mod-bonfire					10		ds2:inferred	
+desert-sorceress-gloves	armor	hands	shared	Desert Sorceress Gloves		23160102			native				120282000	mod-bonfire					10		ds2:inferred	
+desert-sorceress-skirt	armor	legs	shared	Desert Sorceress Skirt		23160103			native				120283000	mod-bonfire					10		ds2:inferred	
+dragon-acolyte-mask	armor	head	shared	Dragon Acolyte Mask		23170100			native				120284000	mod-bonfire					10		ds2:inferred	
+dragon-acolyte-robe	armor	chest	shared	Dragon Acolyte Robe		23170101			native				120285000	mod-bonfire					10		ds2:inferred	
+dragon-acolyte-gloves	armor	hands	shared	Dragon Acolyte Gloves		23170102			native				120286000	mod-bonfire					10		ds2:inferred	
+dragon-acolyte-boots	armor	legs	shared	Dragon Acolyte Boots		23170103			native				120287000	mod-bonfire					10		ds2:inferred	
+dragon-sage-hood	armor	head	shared	Dragon Sage Hood		23171100			native				120288000	mod-bonfire					10		ds2:inferred	
+ruin-helm	armor	head	shared	Ruin Helm		23250100	80500000		native	name-match			120289000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+ruin-armor	armor	chest	shared	Ruin Armor		23250101	80501000		native	name-match			120290000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+ruin-gauntlets	armor	hands	shared	Ruin Gauntlets		23250102	80502000		native	name-match			120291000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+ruin-leggings	armor	legs	shared	Ruin Leggings		23250103	80503000		native	name-match			120292000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+old-knight-helm	armor	head	shared	Old Knight Helm		23300100			native				120293000	mod-bonfire					10		ds2:inferred	
+old-knight-armor	armor	chest	shared	Old Knight Armor		23300101			native				120294000	mod-bonfire					10		ds2:inferred	
+old-knight-gauntlets	armor	hands	shared	Old Knight Gauntlets		23300102			native				120295000	mod-bonfire					10		ds2:inferred	
+old-knight-leggings	armor	legs	shared	Old Knight Leggings		23300103			native				120296000	mod-bonfire					10		ds2:inferred	
+drakekeeper-helm	armor	head	shared	Drakekeeper Helm		23310100			native				120297000	mod-bonfire					10		ds2:inferred	
+drakekeeper-armor	armor	chest	shared	Drakekeeper Armor		23310101			native				120298000	mod-bonfire					10		ds2:inferred	
+drakekeeper-gauntlets	armor	hands	shared	Drakekeeper Gauntlets		23310102			native				120299000	mod-bonfire					10		ds2:inferred	
+drakekeeper-boots	armor	legs	shared	Drakekeeper Boots		23310103			native				120300000	mod-bonfire					10		ds2:inferred	
+throne-defender-helm	armor	head	shared	Throne Defender Helm		23320100			native				120301000	mod-bonfire					10		ds2:inferred	
+throne-defender-armor	armor	chest	shared	Throne Defender Armor		23320101			native				120302000	mod-bonfire					10		ds2:inferred	
+throne-defender-gauntlets	armor	hands	shared	Throne Defender Gauntlets		23320102			native				120303000	mod-bonfire					10		ds2:inferred	
+throne-defender-leggings	armor	legs	shared	Throne Defender Leggings		23320103			native				120304000	mod-bonfire					10		ds2:inferred	
+velstadts-helm	armor	head	shared	Velstadt's Helm		23330100			native				120305000	mod-bonfire					10		ds2:inferred	
+velstadts-armor	armor	chest	shared	Velstadt's Armor		23330101			native				120306000	mod-bonfire					10		ds2:inferred	
+velstadts-gauntlets	armor	hands	shared	Velstadt's Gauntlets		23330102			native				120307000	mod-bonfire					10		ds2:inferred	
+velstadts-leggings	armor	legs	shared	Velstadt's Leggings		23330103			native				120308000	mod-bonfire					10		ds2:inferred	
+throne-watcher-helm	armor	head	shared	Throne Watcher Helm		23340100			native				120309000	mod-bonfire					10		ds2:inferred	
+throne-watcher-armor	armor	chest	shared	Throne Watcher Armor		23340101			native				120310000	mod-bonfire					10		ds2:inferred	
+throne-watcher-gauntlets	armor	hands	shared	Throne Watcher Gauntlets		23340102			native				120311000	mod-bonfire					10		ds2:inferred	
+throne-watcher-leggings	armor	legs	shared	Throne Watcher Leggings		23340103			native				120312000	mod-bonfire					10		ds2:inferred	
+looking-glass-mask	armor	head	shared	Looking Glass Mask		25040100			native				120313000	mod-bonfire					10		ds2:inferred	
+looking-glass-armor	armor	chest	shared	Looking Glass Armor		25040101			native				120314000	mod-bonfire					10		ds2:inferred	
+looking-glass-gauntlets	armor	hands	shared	Looking Glass Gauntlets		25040102			native				120315000	mod-bonfire					10		ds2:inferred	
+looking-glass-leggings	armor	legs	shared	Looking Glass Leggings		25040103			native				120316000	mod-bonfire					10		ds2:inferred	
+agdaynes-black-robe	armor	chest	shared	Agdayne's Black Robe		25060101			native				120317000	mod-bonfire					10		ds2:inferred	
+agdaynes-cuffs	armor	hands	shared	Agdayne's Cuffs		25060102			native				120318000	mod-bonfire					10		ds2:inferred	
+agdaynes-kilt	armor	legs	shared	Agdayne's Kilt		25060103			native				120319000	mod-bonfire					10		ds2:inferred	
+leydia-black-hood	armor	head	shared	Leydia Black Hood		25090100			native				120320000	mod-bonfire					10		ds2:inferred	
+leydia-black-robe	armor	chest	shared	Leydia Black Robe		25090101			native				120321000	mod-bonfire					10		ds2:inferred	
+insolent-helm	armor	head	shared	Insolent Helm		25100100			native				120322000	mod-bonfire					10		ds2:inferred	
+insolent-armor	armor	chest	shared	Insolent Armor		25100101			native				120323000	mod-bonfire					10		ds2:inferred	
+insolent-gloves	armor	hands	shared	Insolent Gloves		25100102			native				120324000	mod-bonfire					10		ds2:inferred	
+insolent-boots	armor	legs	shared	Insolent Boots		25100103			native				120325000	mod-bonfire					10		ds2:inferred	
+imperious-helm	armor	head	shared	Imperious Helm		25110100			native				120326000	mod-bonfire					10		ds2:inferred	
+imperious-armor	armor	chest	shared	Imperious Armor		25110101			native				120327000	mod-bonfire					10		ds2:inferred	
+imperious-gloves	armor	hands	shared	Imperious Gloves		25110102			native				120328000	mod-bonfire					10		ds2:inferred	
+imperious-leggings	armor	legs	shared	Imperious Leggings		25110103			native				120329000	mod-bonfire					10		ds2:inferred	
+leydia-white-hood	armor	head	shared	Leydia White Hood		25120100			native				120330000	mod-bonfire					10		ds2:inferred	
+leydia-white-robe	armor	chest	shared	Leydia White Robe		25120101			native				120331000	mod-bonfire					10		ds2:inferred	
+leydia-gauntlets	armor	hands	shared	Leydia Gauntlets		25120102			native				120332000	mod-bonfire					10		ds2:inferred	
+kings-crown	armor	head	shared	King's Crown		25130100			native				120333000	mod-bonfire					10		ds2:inferred	
+kings-armor	armor	chest	shared	King's Armor		25130101			native				120334000	mod-bonfire					10		ds2:inferred	
+kings-gauntlets	armor	hands	shared	King's Gauntlets		25130102			native				120335000	mod-bonfire					10		ds2:inferred	
+kings-leggings	armor	legs	shared	King's Leggings		25130103			native				120336000	mod-bonfire					10		ds2:inferred	
+dragonrider-helm	armor	head	shared	Dragonrider Helm		26100100			native				120337000	mod-bonfire					10		ds2:inferred	
+dragonrider-armor	armor	chest	shared	Dragonrider Armor		26100101			native				120338000	mod-bonfire					10		ds2:inferred	
+dragonrider-gauntlets	armor	hands	shared	Dragonrider Gauntlets		26100102			native				120339000	mod-bonfire					10		ds2:inferred	
+dragonrider-leggings	armor	legs	shared	Dragonrider Leggings		26100103			native				120340000	mod-bonfire					10		ds2:inferred	
+executioner-helm	armor	head	shared	Executioner Helm		26180100	27000000		native	name-match			120341000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+executioner-armor	armor	chest	shared	Executioner Armor		26180101	27001000		native	name-match			120342000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+executioner-gauntlets	armor	hands	shared	Executioner Gauntlets		26180102	27002000		native	name-match			120343000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+executioner-leggings	armor	legs	shared	Executioner Leggings		26180103	27003000		native	name-match			120344000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+penal-mask	armor	head	shared	Penal Mask		26260100			native				120345000	mod-bonfire					10		ds2:inferred	
+penal-straightjacket	armor	chest	shared	Penal Straightjacket		26260101			native				120346000	mod-bonfire					10		ds2:inferred	
+penal-handcuffs	armor	hands	shared	Penal Handcuffs		26260102			native				120347000	mod-bonfire					10		ds2:inferred	
+penal-skirt	armor	legs	shared	Penal Skirt		26260103			native				120348000	mod-bonfire					10		ds2:inferred	
+fume-sorcerer-mask	armor	head	shared	Fume Sorcerer Mask		26510100			native				120349000	mod-bonfire					10		ds2:inferred	
+fume-sorcerer-robes	armor	chest	shared	Fume Sorcerer Robes		26510101			native				120350000	mod-bonfire					10		ds2:inferred	
+fume-sorcerer-gloves	armor	hands	shared	Fume Sorcerer Gloves		26510102			native				120351000	mod-bonfire					10		ds2:inferred	
+fume-sorcerer-boots	armor	legs	shared	Fume Sorcerer Boots		26510103			native				120352000	mod-bonfire					10		ds2:inferred	
+rampart-golem-helm	armor	head	shared	Rampart Golem Helm		26590100			native				120353000	mod-bonfire					10		ds2:inferred	
+rampart-golem-armor	armor	chest	shared	Rampart Golem Armor		26590101			native				120354000	mod-bonfire					10		ds2:inferred	
+rampart-golem-gauntlets	armor	hands	shared	Rampart Golem Gauntlets		26590102			native				120355000	mod-bonfire					10		ds2:inferred	
+rampart-golem-leggings	armor	legs	shared	Rampart Golem Leggings		26590103			native				120356000	mod-bonfire					10		ds2:inferred	
+sanctum-knight-helm	armor	head	shared	Sanctum Knight Helm		26650100			native				120357000	mod-bonfire					10		ds2:inferred	
+sanctum-knight-armor	armor	chest	shared	Sanctum Knight Armor		26650101			native				120358000	mod-bonfire					10		ds2:inferred	
+sanctum-knight-gauntlets	armor	hands	shared	Sanctum Knight Gauntlets		26650102			native				120359000	mod-bonfire					10		ds2:inferred	
+sanctum-knight-leggings	armor	legs	shared	Sanctum Knight Leggings		26650103			native				120360000	mod-bonfire					10		ds2:inferred	
+sanctum-soldier-gauntlet	armor	hands	shared	Sanctum Soldier Gauntlet		26660102			native				120361000	mod-bonfire					10		ds2:inferred	
+sanctum-priestess-tiara	armor	head	shared	Sanctum Priestess Tiara		26700100			native				120362000	mod-bonfire					10		ds2:inferred	
+raimes-helm	armor	head	shared	Raime's Helm		26750100			native				120363000	mod-bonfire					10		ds2:inferred	
+raimes-armor	armor	chest	shared	Raime's Armor		26750101			native				120364000	mod-bonfire					10		ds2:inferred	
+raimes-gauntlets	armor	hands	shared	Raime's Gauntlets		26750102			native				120365000	mod-bonfire					10		ds2:inferred	
+raimes-leggings	armor	legs	shared	Raime's Leggings		26750103			native				120366000	mod-bonfire					10		ds2:inferred	
+retainer-robe	armor	chest	shared	Retainer Robe		26770101			native				120367000	mod-bonfire					10		ds2:inferred	
+alonnes-helm	armor	head	shared	Alonne's Helm		26800100			native				120368000	mod-bonfire					10		ds2:inferred	
+alonnes-armor	armor	chest	shared	Alonne's Armor		26800101			native				120369000	mod-bonfire					10		ds2:inferred	
+alonnes-gauntlets	armor	hands	shared	Alonne's Gauntlets		26800102			native				120370000	mod-bonfire					10		ds2:inferred	
+alonnes-leggings	armor	legs	shared	Alonne's Leggings		26800103			native				120371000	mod-bonfire					10		ds2:inferred	
+loyce-helm	armor	head	shared	Loyce Helm		26880100			native				120372000	mod-bonfire					10		ds2:inferred	
+loyce-armor	armor	chest	shared	Loyce Armor		26880101			native				120373000	mod-bonfire					10		ds2:inferred	
+loyce-gauntlets	armor	hands	shared	Loyce Gauntlets		26880102			native				120374000	mod-bonfire					10		ds2:inferred	
+loyce-leggings	armor	legs	shared	Loyce Leggings		26880103			native				120375000	mod-bonfire					10		ds2:inferred	
+charred-loyce-helm	armor	head	shared	Charred Loyce Helm		26890100			native				120376000	mod-bonfire					10		ds2:inferred	
+charred-loyce-armor	armor	chest	shared	Charred Loyce Armor		26890101			native				120377000	mod-bonfire					10		ds2:inferred	
+charred-loyce-gauntlets	armor	hands	shared	Charred Loyce Gauntlets		26890102			native				120378000	mod-bonfire					10		ds2:inferred	
+charred-loyce-leggings	armor	legs	shared	Charred Loyce Leggings		26890103			native				120379000	mod-bonfire					10		ds2:inferred	
+ivory-king-helm	armor	head	shared	Ivory King Helm		26900100			native				120380000	mod-bonfire					10		ds2:inferred	
+ivory-king-armor	armor	chest	shared	Ivory King Armor		26900101			native				120381000	mod-bonfire					10		ds2:inferred	
+ivory-king-gauntlets	armor	hands	shared	Ivory King Gauntlets		26900102			native				120382000	mod-bonfire					10		ds2:inferred	
+ivory-king-leggings	armor	legs	shared	Ivory King Leggings		26900103			native				120383000	mod-bonfire					10		ds2:inferred	
+hood-of-the-forlorn	armor	head	shared	Hood of the Forlorn		26940100			native				120384000	mod-bonfire					10		ds2:inferred	
+armor-of-the-forlorn	armor	chest	shared	Armor of the Forlorn		26940101			native				120385000	mod-bonfire					10		ds2:inferred	
+gauntlets-of-the-forlorn	armor	hands	shared	Gauntlets of the Forlorn		26940102			native				120386000	mod-bonfire					10		ds2:inferred	
+leggings-of-the-forlorn	armor	legs	shared	Leggings of the Forlorn		26940103			native				120387000	mod-bonfire					10		ds2:inferred	
+llewellyn-armor	armor	chest	shared	Llewellyn Armor		27210101			native				120388000	mod-bonfire					10		ds2:inferred	
+llewellyn-gloves	armor	hands	shared	Llewellyn Gloves		27210102			native				120389000	mod-bonfire					10		ds2:inferred	
+llewellyn-shoes	armor	legs	shared	Llewellyn Shoes		27210103			native				120390000	mod-bonfire					10		ds2:inferred	
+drangleic-helm	armor	head	shared	Drangleic Helm		27240100			native				120391000	mod-bonfire					10		ds2:inferred	
+drangleic-mail	armor	chest	shared	Drangleic Mail		27240101			native				120392000	mod-bonfire					10		ds2:inferred	
+drangleic-gauntlets	armor	hands	shared	Drangleic Gauntlets		27240102			native				120393000	mod-bonfire					10		ds2:inferred	
+drangleic-leggings	armor	legs	shared	Drangleic Leggings		27240103			native				120394000	mod-bonfire					10		ds2:inferred	
+creightons-steel-mask	armor	head	shared	Creighton's Steel Mask		27420100	79000000		native	name-match			120395000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+creightons-chainmail	armor	chest	shared	Creighton's Chainmail		27420101			native				120396000	mod-bonfire					10		ds2:inferred	
+creightons-chain-gloves	armor	hands	shared	Creighton's Chain Gloves		27420102			native				120397000	mod-bonfire					10		ds2:inferred	
+creightons-chain-leggings	armor	legs	shared	Creighton's Chain Leggings		27420103			native				120398000	mod-bonfire					10		ds2:inferred	
+benharts-knight-helm	armor	head	shared	Benhart's Knight Helm		27430100			native				120399000	mod-bonfire					10		ds2:inferred	
+benharts-armor	armor	chest	shared	Benhart's Armor		27430101			native				120400000	mod-bonfire					10		ds2:inferred	
+benharts-gauntlets	armor	hands	shared	Benhart's Gauntlets		27430102			native				120401000	mod-bonfire					10		ds2:inferred	
+benharts-boots	armor	legs	shared	Benhart's Boots		27430103			native				120402000	mod-bonfire					10		ds2:inferred	
+cales-helm	armor	head	shared	Cale's Helm		27510100			native				120407000	mod-bonfire					10		ds2:inferred	
+cales-leather-armor	armor	chest	shared	Cale's Leather Armor		27510101			native				120408000	mod-bonfire					10		ds2:inferred	
+cales-shoes	armor	legs	shared	Cale's Shoes		27510103			native				120409000	mod-bonfire					10		ds2:inferred	
+lucatiels-mask	armor	head	shared	Lucatiel's Mask		27520100	86000000		native	name-match			120410000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+lucatiels-vest	armor	chest	shared	Lucatiel's Vest		27520101			native				120411000	mod-bonfire					10		ds2:inferred	
+lucatiels-gloves	armor	hands	shared	Lucatiel's Gloves		27520102			native				120412000	mod-bonfire					10		ds2:inferred	
+lucatiels-trousers	armor	legs	shared	Lucatiel's Trousers		27520103			native				120413000	mod-bonfire					10		ds2:inferred	
+mirrah-hat	armor	head	shared	Mirrah Hat		27521100			native				120414000	mod-bonfire					10		ds2:inferred	
+bell-keeper-helmet	armor	head	shared	Bell Keeper Helmet		27530100			native				120415000	mod-bonfire					10		ds2:inferred	
+bell-keeper-bellyband	armor	chest	shared	Bell Keeper Bellyband		27530101			native				120416000	mod-bonfire					10		ds2:inferred	
+bell-keeper-cuffs	armor	hands	shared	Bell Keeper Cuffs		27530102			native				120417000	mod-bonfire					10		ds2:inferred	
+bell-keeper-trousers	armor	legs	shared	Bell Keeper Trousers		27530103			native				120418000	mod-bonfire					10		ds2:inferred	
+mad-warrior-mask	armor	head	shared	Mad Warrior Mask		27550100			native				120419000	mod-bonfire					10		ds2:inferred	
+mad-warrior-armor	armor	chest	shared	Mad Warrior Armor		27550101			native				120420000	mod-bonfire					10		ds2:inferred	
+mad-warrior-gauntlets	armor	hands	shared	Mad Warrior Gauntlets		27550102			native				120421000	mod-bonfire					10		ds2:inferred	
+mad-warrior-leggings	armor	legs	shared	Mad Warrior Leggings		27550103			native				120422000	mod-bonfire					10		ds2:inferred	
+black-hood	armor	head	shared	Black Hood		27680100			native				120423000	mod-bonfire					10		ds2:inferred	
+black-robes	armor	chest	shared	Black Robes		27680101			native				120424000	mod-bonfire					10		ds2:inferred	
+black-gloves	armor	hands	shared	Black Gloves		27680102			native				120425000	mod-bonfire					10		ds2:inferred	
+black-boots	armor	legs	shared	Black Boots		27680103			native				120426000	mod-bonfire					10		ds2:inferred	
+saints-hood	armor	head	shared	Saint's Hood		27690100			native				120427000	mod-bonfire					10		ds2:inferred	
+saints-dress	armor	chest	shared	Saint's Dress		27690101			native				120428000	mod-bonfire					10		ds2:inferred	
+saints-long-gloves	armor	hands	shared	Saint's Long Gloves		27690102			native				120429000	mod-bonfire					10		ds2:inferred	
+saints-trousers	armor	legs	shared	Saint's Trousers		27690103			native				120430000	mod-bonfire					10		ds2:inferred	
+hexers-hood	armor	head	shared	Hexer's Hood		27700100			native				120431000	mod-bonfire					10		ds2:inferred	
+hexers-robes	armor	chest	shared	Hexer's Robes		27700101			native				120432000	mod-bonfire					10		ds2:inferred	
+hexers-gloves	armor	hands	shared	Hexer's Gloves		27700102			native				120433000	mod-bonfire					10		ds2:inferred	
+hexers-boots	armor	legs	shared	Hexer's Boots		27700103			native				120434000	mod-bonfire					10		ds2:inferred	
+chaos-hood	armor	head	shared	Chaos Hood		27710100			native				120435000	mod-bonfire					10		ds2:inferred	
+chaos-robe	armor	chest	shared	Chaos Robe		27710101			native				120436000	mod-bonfire					10		ds2:inferred	
+chaos-gloves	armor	hands	shared	Chaos Gloves		27710102			native				120437000	mod-bonfire					10		ds2:inferred	
+chaos-boots	armor	legs	shared	Chaos Boots		27710103			native				120438000	mod-bonfire					10		ds2:inferred	
+nahr-alma-hood	armor	head	shared	Nahr Alma Hood		27830100			native				120439000	mod-bonfire					10		ds2:inferred	
+nahr-alma-robes	armor	chest	shared	Nahr Alma Robes		27830101			native				120440000	mod-bonfire					10		ds2:inferred	
+targrays-helm	armor	head	shared	Targray's Helm		27950100			native				120441000	mod-bonfire					10		ds2:inferred	
+targrays-armor	armor	chest	shared	Targray's Armor		27950101			native				120442000	mod-bonfire					10		ds2:inferred	
+targrays-manifers	armor	hands	shared	Targray's Manifers		27950102			native				120443000	mod-bonfire					10		ds2:inferred	
+targrays-leggings	armor	legs	shared	Targray's Leggings		27950103			native				120444000	mod-bonfire					10		ds2:inferred	
 homing-soul-arrow	spell		shared	Homing Soul Arrow		31050000			native										0			
 heavy-homing-soul-arrow	spell		shared	Heavy Homing Soul Arrow		31060000			native										0			
 shockwave	spell		shared	Shockwave		31110000			native										0			

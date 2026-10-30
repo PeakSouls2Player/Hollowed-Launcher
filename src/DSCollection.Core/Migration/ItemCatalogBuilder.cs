@@ -818,7 +818,7 @@ public sealed class ItemCatalogBuilder
                 }
                 if (vanillaDs3.Contains((fam, ds3)))
                 {
-                    // Observed in the row names: Bonfire armor 80000000-80003000 are also vanilla DS3 Alva rows (save-ds3.md).
+                    // Guard only: Bonfire Collection moved its DS2 armor to 120000000+ (2026-10-30) so no row collides today.
                     _log.Add($"bonfire: DS3 mod row {ds3} '{name}' is also a vanilla DS3 row '{_src[(Game.Ds3, fam, ds3)].Name}' (id collision)");
                     row.Notes.Add($"Bonfire Collection row {ds3} collides with vanilla DS3 '{_src[(Game.Ds3, fam, ds3)].Name}': never written");
                 }
