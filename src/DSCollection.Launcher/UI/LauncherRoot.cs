@@ -31,9 +31,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Inventory", "Bonfires", "Map", "Bosses", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Inventory", "Bonfires", "Map", "Bosses", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -215,6 +215,17 @@ public partial class LauncherRoot : Control
 
         // Build planner (Character > Planner): stats and gear against all three games' requirements.
         AddPage(new DSCollection.Launcher.UI.Planner.PlannerPage(_roster));
+
+        // Character > Respec: move the shared character's points between stats; every world gets them on its next Travel.
+        var respec = new DSCollection.Launcher.UI.Planner.RespecPage(new DSCollection.Launcher.Model.Stats.RespecService(_characters, _wiring.OneCharacter.IsGameRunning));
+        AddPage(respec);
+        // Classic Mode has no shared character to respec: the page says so instead.
+        _respecCover = ModeStyle.ClassicCover("Respec is for your shared character",
+            "In Classic Mode each game plays its own character and levels it in the game itself, at its own Firekeeper, " +
+            "Emerald Herald or level-up NPC. Respec moves the points of your Cross Mode character, which waits unchanged until you switch back.",
+            () => SetPlayMode(PlayMode.Collection));
+        respec.AddChild(_respecCover);
+        _respecCover.Visible = _settings.PlayMode == PlayMode.Classic;
 
         // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
