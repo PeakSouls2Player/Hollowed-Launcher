@@ -8,6 +8,7 @@ using DSCollection.Launcher.Model.Difficulty;
 using DSCollection.Launcher.Model.Journey;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
+using DSCollection.Launcher.Model.OneCharacter;
 using DSCollection.Launcher.Multiplayer;
 using DSCollection.Launcher.UI.Journey;
 using DSCollection.Launcher.UI.Codex;
@@ -38,6 +39,10 @@ public partial class LauncherRoot : Control
     GameLauncher _launcher = null!;
     CharacterStore _characters = null!;
     ReadBackStep _readBack = null!;
+    // The one-character launch flow: offline guard, online guard, the save write in one-character mode, the read-back.
+    LauncherWiring _wiring = null!;
+    // The Multiplayer tab's hub (co-op / private server starts); made after the launch steps, read when a launch starts.
+    MultiplayerHub? _hub;
     ProfileSwitch _profiles = null!;
     Roster _roster = null!;
     JourneyBook _journey = null!;
@@ -83,10 +88,15 @@ public partial class LauncherRoot : Control
         foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
         _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings))));
         _launcher.AddStep(new PendingLoadoutStep());
-        // The one character (DS3's) is written into the game's save before launch and read back after it exits.
-        _characters = new CharacterStore();
-        _launcher.AddStep(new SaveWriteStep(_characters));
-        _readBack = new ReadBackStep(_characters);
+        // The one character (DS3's) is written into the game's save before launch and read back after it exits, through
+        // the one-character flow (LauncherWiring: offline guard, online guard, a save write that never writes the character
+        // over a slot it did not come from). Its guard also decides how the game starts (StarterOverride).
+        _wiring = LauncherWiring.Install(_launcher, new OneCharacterService(new CharacterStore()),
+            steam: () => SteamOnlineState.Probe(_settings.SteamRoot),
+            offServer: LauncherWiring.OffServerStarterFrom(g => _hub?.ModeFor(g) ?? OnlineMode.Offline,
+                (g, ct) => _hub?.PrepareLaunchAsync(g, ct) ?? Task.FromResult<Func<Process>?>(null)));
+        _characters = _wiring.OneCharacter.Store;
+        _readBack = _wiring.ReadBack;
         _roster = new Roster(_settings);
         // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
         _journey = new JourneyBook();
@@ -161,6 +171,7 @@ public partial class LauncherRoot : Control
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
         multiplayer.Initialize(MultiplayerOptions(_settings));
+        _hub = multiplayer.Hub;
         AddPage(multiplayer);
 
         var settingsPage = new SettingsPage(_ui, _settings);
@@ -218,9 +229,7 @@ public partial class LauncherRoot : Control
             () => _roster.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
             g => multiplayer.Hub.ModeFor(g) != OnlineMode.Offline));
 
-        // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
-        _launcher.StarterOverride = async (game, ct) =>
-            await multiplayer.Hub.PrepareLaunchAsync(game, ct) is { } start ? new FuncStarter($"{multiplayer.Hub.ModeFor(game)} launch", () => start()) : null;
+        // A game set to co-op or private server in the Multiplayer tab starts its way, through the offline guard (above).
 
         // Skip logos and title screen: the boot DLL from the auto-boot work, when it is present (Windows only).
         string? bootDll = OperatingSystem.IsWindows() ? FindBootDll(_settings) : null;
@@ -236,7 +245,8 @@ public partial class LauncherRoot : Control
                 // Play inside the launcher: the boot reveals the world, the adopted game comes on screen.
                 if (stage == "world") RevealEmbedded();
             }).CallDeferred();
-            _launcher.Booter = async (game, start, ct) =>
+            // The guard's offline confirmation rides with the launcher's own boot settings (overlay, frame cap, embed).
+            _wiring.UseBooter(_launcher, async (game, start, boot, ct) =>
             {
                 if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
                 if (!_ui.AutoBoot)
@@ -244,9 +254,9 @@ public partial class LauncherRoot : Control
                     start();
                     return "Started normally (skip-title boot is off in Settings).";
                 }
-                var result = await booter.BootAsync(game, start, BootSettingsFor(game), ct);
+                var result = await booter.BootAsync(game, start, BootSettingsFor(game) with { OfflineConfirmed = boot.OfflineConfirmed }, ct);
                 return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
-            };
+            });
         }
 
         // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
@@ -546,6 +556,9 @@ public partial class LauncherRoot : Control
         foreach (var line in outcome.Started ? outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:")) : outcome.Log)
             GD.Print($"Launch: {line}");
         _launchFailure = outcome.Started ? null : string.Join("\n", outcome.Log.TakeLast(3));
+        // The save write needs a slot for the character first (free one, or start the game once): say what to do.
+        if (!outcome.Started && _wiring.SaveWrite.LastReport?.ProvisionQuestion is { } question)
+            _launchFailure = question.Text;
         _curtain.Finish(outcome);
         EmbedLaunchFinished(outcome.Started);
         if (outcome.Started)
