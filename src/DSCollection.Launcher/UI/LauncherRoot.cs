@@ -251,6 +251,7 @@ public partial class LauncherRoot : Control
         _map.WorldFocused += SetWorld;
         _map.TravelRequested += RequestTravel;
         AddPage(_map);
+        WireBonfires(bonfires);
 
         _bosses = new BossesPage(_roster, _world);
         _bosses.WorldFocused += SetWorld;
@@ -348,13 +349,13 @@ public partial class LauncherRoot : Control
                 if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
                 // Always through the booter, also with the skip-title boot off: it proves the in-game block of
                 // FromSoftware's servers or closes the game, so Steam's online state never matters.
-                var result = await booter.BootAsync(game, start, BootSettingsFor(game) with
+                var result = await booter.BootAsync(game, start, WithBonfireWarp(game, BootSettingsFor(game) with
                 {
                     Enabled = _ui.AutoBoot,
                     OfflineConfirmed = boot.OfflineConfirmed,
                     ServerBlock = boot.ServerBlock,
                     RequireServerBlock = boot.RequireServerBlock,
-                }, ct);
+                }), ct);
                 if (result.Outcome == BootOutcome.ServerBlockFailed) throw new InvalidOperationException(result.Detail);
                 return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
             }, blocksServers: true);
@@ -453,6 +454,7 @@ public partial class LauncherRoot : Control
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
+        if (page == _bonfires) _bonfires.Show(_world);
         if (page == _map) _map.Show(_world);
         if (page == _codex) _codex.Show(_world);
         if (page == _journeyPage) _journeyPage.Show(_world);
@@ -789,6 +791,7 @@ public partial class LauncherRoot : Control
     /// </summary>
     (string? Name, Texture2D? Picture) TravelPlace(Game game)
     {
+        if (WarpPlace(game) is { } warp) return warp;
         if (_settings.PlayMode == PlayMode.Classic || game != Game.Ds3 || _roster.Of(game)?.Character.LastBonfire is not int saved) return (null, null);
         var images = BonfiresPage.Images(_settings);
         if (!images.IsCompletedSuccessfully || images.Result is not { } table || table.RowOfLastBonfire(saved) is not int row) return (null, null);

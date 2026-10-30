@@ -8,36 +8,58 @@ using Godot;
 namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
-/// The bonfire browser: every area of Lordran, Drangleic and Lothric with its difficulty tier (data/difficulty), filtered
-/// by tier against the character's own tier, with the bonfires the character has lit. DSR's bonfires are not read from
-/// the save yet, so its areas show without them. Travel to a bonfire needs the boot DLL to set the spawn bonfire
-/// ("Skip title screen on game launch"), so the button stays disabled until then.
+/// Travel by bonfire, laid out like the Bosses page and the games' own warp menus: a ledger on the left (the world's
+/// bonfires in tier order, grouped by area, each one a row) and a showcase on the right, where the bonfire under the
+/// pointer (or the focused row) shows large with its warp-menu picture, tier and whether it is kindled. Pressing a
+/// kindled bonfire travels there (<see cref="TravelRequested"/>; the boot DLL warps to it). The ledger shows kindled
+/// bonfires by default; "All bonfires" adds the unlit ones and the areas with no warp bonfire (most of Lordran's). A
+/// world with nothing kindled offers the realm itself, arriving at the bonfire the character last rested at.
 /// </summary>
 public partial class BonfiresPage : Control
 {
-    readonly Roster _roster;
-    readonly LauncherSettings _settings;
-    readonly BonfireBrowser _browser = new();
-    readonly HashSet<int> _tiers = [];
-    readonly Dictionary<int, Button> _chips = new();
-    Game? _game;
-    bool _litOnly;
-    bool _tiersChosen;
-    Label _tierNumeral = null!, _tierWhy = null!, _who = null!;
-    VBoxContainer _list = null!;
-
-    public event Action<Game>? WorldFocused;
-
-    /// <summary>Follows the world chosen on Home, like BossesPage (null = all worlds).</summary>
-    public void Show(Game? game)
+    /// <summary>One ledger row: a bonfire, or the realm itself (Area and Bonfire null: arrive at the last bonfire rested at).</summary>
+    sealed record Entry(Game Game, AreaRow? Area, BonfireRow? Bonfire)
     {
-        _game = game;
-        if (_worldTabs.TryGetValue(game ?? AllWorlds, out var tab)) tab.SetPressedNoSignal(true);
-        Rebuild();
+        public string Key => Bonfire != null ? $"{Game}:{Bonfire.Bonfire.Id}" : $"{Game}:{Area?.Area}";
+        public bool Lit => Bonfire?.Lit ?? false;
+        /// <summary>A kindled bonfire, or the realm (travel arrives at the last bonfire rested at).</summary>
+        public bool CanTravel => Bonfire == null || Bonfire.Lit && (Game != Game.Ds3 || Bonfire.Bonfire.LitFlag != null);
+        public string Name => Bonfire?.Bonfire.Name ?? Area?.Area ?? WorldStyle.For(Game).Realm;
     }
 
     const Game AllWorlds = (Game)(-1);
+
+    readonly Roster _roster;
+    readonly LauncherSettings _settings;
+    readonly BonfireBrowser _browser = new();
+    Game? _game;
+    bool _litOnly = true;
+
+    // Ledger (left).
     readonly Dictionary<Game, Button> _worldTabs = new();
+    Button _chipLit = null!, _chipAll = null!;
+    Label _tally = null!, _tierNumeral = null!, _who = null!;
+    ProgressBar _progress = null!;
+    ScrollContainer _scroll = null!;
+    VBoxContainer _ledger = null!;
+    readonly Dictionary<string, Button> _rows = new();
+    readonly Dictionary<string, Entry> _entries = new();
+
+    // Showcase (right).
+    Control _frame = null!, _standIn = null!;
+    TextureRect _picture = null!;
+    Label _standInName = null!, _showRealm = null!, _showName = null!, _showArea = null!, _showTier = null!, _showStatus = null!, _showNote = null!;
+    TextureRect _statusGem = null!;
+    Button _travel = null!;
+    Entry? _shown;
+    string? _pictureKey;
+    int _previewGeneration;
+    int _characterTier = 1;
+
+    public event Action<Game>? WorldFocused;
+
+    /// <summary>Travel to a world, to this bonfire when there is one (null = the bonfire last rested at).</summary>
+    public event Action<Game, BonfireTier?>? TravelRequested;
 
     public BonfiresPage(Roster roster, LauncherSettings settings)
     {
@@ -47,67 +69,30 @@ public partial class BonfiresPage : Control
 
     public BonfiresPage() : this(null!, new LauncherSettings()) { }
 
+    /// <summary>Follows the world chosen on Home, like BossesPage (null = all worlds).</summary>
+    public void Show(Game? game)
+    {
+        if (_game == game && _ledger != null && _ledger.GetChildCount() > 0) return;
+        _game = game;
+        MarkWorldTab();
+        Rebuild();
+    }
+
+    /// <summary>SetPressedNoSignal does not release the group's other buttons, so each tab is set.</summary>
+    void MarkWorldTab()
+    {
+        foreach (var (g, tab) in _worldTabs) tab.SetPressedNoSignal(g == (_game ?? AllWorlds));
+    }
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var col = Ui.VBox(16);
-        var margin = Ui.Margin(col, 96, 36, 96, 28);
+        var body = Ui.HBox(48);
+        var margin = Ui.Margin(body, 96, 30, 96, 24);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
-
-        var head = Ui.HBox(28);
-        var titles = Ui.VBox(0);
-        titles.AddChild(Ui.Label("TRAVEL BY BONFIRE", "Caption"));
-        titles.AddChild(Ui.Label("Bonfires", "TitleLabel"));
-        _who = Ui.Label("", "ItalicLabel");
-        titles.AddChild(_who);
-        head.AddChild(titles);
-        head.AddChild(Ui.Spacer());
-        var tierBox = Ui.VBox(0);
-        tierBox.AddChild(Ui.Label("YOUR TIER", "Caption", HorizontalAlignment.Right));
-        _tierNumeral = Ui.Label("—", "TitleLabel", HorizontalAlignment.Right);
-        tierBox.AddChild(_tierNumeral);
-        _tierWhy = Ui.Label("", "ItalicLabel", HorizontalAlignment.Right);
-        tierBox.AddChild(_tierWhy);
-        head.AddChild(tierBox);
-        col.AddChild(head);
-
-        // Tier chips I-X in their colours; worlds; lit only.
-        var filters = Ui.HBox(6);
-        filters.AddChild(Ui.Label("TIER", "Caption"));
-        for (int t = TierStyle.Min; t <= TierStyle.Max; t++)
-        {
-            int tier = t;
-            var chip = new Button { Text = TierStyle.Numeral(t), ToggleMode = true, CustomMinimumSize = new Vector2(44, 30), MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = $"Tier {t}" };
-            chip.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(t), 0.55f));
-            chip.AddThemeColorOverride("font_pressed_color", new Color(TierStyle.Colour(t)));
-            chip.AddThemeColorOverride("font_hover_color", new Color(TierStyle.Colour(t)));
-            chip.Toggled += on => { _tiersChosen = true; if (on) _tiers.Add(tier); else _tiers.Remove(tier); Rebuild(); };
-            _chips[t] = chip;
-            filters.AddChild(chip);
-        }
-        filters.AddChild(Ui.Spacer());
-        var worlds = Ui.HBox(24);
-        filters.AddChild(worlds);
-        var group = new ButtonGroup();
-        foreach (var (label, game) in new (string, Game?)[] { ("All worlds", null), ("Lordran", Game.Dsr), ("Drangleic", Game.Ds2), ("Lothric", Game.Ds3) })
-        {
-            var b = new Button { Text = label, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = game == null, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { _game = game; Rebuild(); if (game is Game g) WorldFocused?.Invoke(g); };
-            _worldTabs[game ?? AllWorlds] = b;
-            worlds.AddChild(b);
-        }
-        var lit = new CheckBox { Text = "Lit only", MouseDefaultCursorShape = CursorShape.PointingHand };
-        lit.Toggled += on => { _litOnly = on; Rebuild(); };
-        filters.AddChild(lit);
-        col.AddChild(filters);
-        col.AddChild(Ui.Rule(1400));
-
-        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _list = Ui.VBox(18);
-        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(_list);
-        col.AddChild(scroll);
+        body.AddChild(BuildLedger());
+        body.AddChild(BuildShowcase());
 
         if (_roster != null) _roster.Changed += Rebuild;
         Rebuild();
@@ -120,66 +105,606 @@ public partial class BonfiresPage : Control
 
     DSCollection.Launcher.Model.Saves.LoadedCharacter? Character(Game g) => _roster?.Of(g);
 
+    // ---- Ledger -------------------------------------------------------------------------------------------------
+
+    Control BuildLedger()
+    {
+        var col = Ui.VBox(14);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.SizeFlagsStretchRatio = 0.72f;
+
+        var tabs = Ui.HBox(26);
+        var group = new ButtonGroup();
+        foreach (var (label, game) in new (string, Game?)[] { ("All worlds", null), ("Lordran", Game.Dsr), ("Drangleic", Game.Ds2), ("Lothric", Game.Ds3) })
+        {
+            var b = new Button { Text = label, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = game == _game, MouseDefaultCursorShape = CursorShape.PointingHand };
+            b.Pressed += () => PickWorld(game);
+            _worldTabs[game ?? AllWorlds] = b;
+            tabs.AddChild(b);
+        }
+        col.AddChild(tabs);
+
+        var head = Ui.HBox(24);
+        var titles = Ui.VBox(0);
+        titles.AddChild(Ui.Label("BONFIRES KINDLED", "Caption"));
+        _tally = Ui.Label("", "TitleLabel");
+        titles.AddChild(_tally);
+        head.AddChild(titles);
+        head.AddChild(Ui.Spacer());
+        var tierBox = Ui.VBox(0);
+        tierBox.AddChild(Ui.Label("YOUR TIER", "Caption", HorizontalAlignment.Right));
+        _tierNumeral = Ui.Label("—", "TitleLabel", HorizontalAlignment.Right);
+        _tierNumeral.AddThemeFontOverride("font", LauncherTheme.Display);
+        tierBox.AddChild(_tierNumeral);
+        head.AddChild(tierBox);
+        col.AddChild(head);
+
+        // A thin gold line: how many of the shown world's bonfires are kindled.
+        _progress = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 3), MaxValue = 1 };
+        _progress.AddThemeStyleboxOverride("background", LauncherTheme.Box(new Color(1, 1, 1, 0.06f), null, 0, 0, 0));
+        _progress.AddThemeStyleboxOverride("fill", LauncherTheme.Box(LauncherTheme.Accent, null, 0, 0, 0));
+        col.AddChild(_progress);
+        _who = Ui.Label("", "ItalicLabel");
+        _who.ClipText = true;
+        _who.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        col.AddChild(_who);
+
+        var chips = Ui.HBox(6);
+        var chipGroup = new ButtonGroup();
+        _chipLit = Chip("KINDLED", chipGroup, true);
+        _chipAll = Chip("ALL BONFIRES", chipGroup, false);
+        chips.AddChild(_chipLit);
+        chips.AddChild(_chipAll);
+        col.AddChild(chips);
+
+        _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        _ledger = Ui.VBox(2);
+        _ledger.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var inset = Ui.Margin(_ledger, 0, 0, 14, 0);
+        inset.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _scroll.AddChild(inset);
+        col.AddChild(_scroll);
+        return col;
+    }
+
+    Button Chip(string text, ButtonGroup group, bool litOnly)
+    {
+        var chip = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _litOnly == litOnly, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None };
+        chip.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        chip.AddThemeFontSizeOverride("font_size", 11);
+        chip.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
+        chip.AddThemeColorOverride("font_hover_color", LauncherTheme.Text);
+        chip.AddThemeColorOverride("font_pressed_color", LauncherTheme.Bone);
+        chip.AddThemeColorOverride("font_hover_pressed_color", LauncherTheme.Bone);
+        chip.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.Border, 1, 10, 7));
+        chip.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.04f), LauncherTheme.AccentDim, 1, 10, 7));
+        chip.AddThemeStyleboxOverride("pressed", LauncherTheme.Box(new Color(0.2f, 0.15f, 0.08f, 0.85f), LauncherTheme.Accent, 1, 10, 7));
+        chip.AddThemeStyleboxOverride("hover_pressed", LauncherTheme.Box(new Color(0.24f, 0.17f, 0.09f, 0.9f), LauncherTheme.Accent, 1, 10, 7));
+        chip.Pressed += () => SetLitOnly(litOnly);
+        return chip;
+    }
+
+    void PickWorld(Game? game)
+    {
+        if (_game == game) return;
+        _game = game;
+        MarkWorldTab();
+        Rebuild();
+        if (game is Game g) WorldFocused?.Invoke(g);
+    }
+
+    void SetLitOnly(bool on)
+    {
+        if (_litOnly == on) return;
+        _litOnly = on;
+        _chipLit.SetPressedNoSignal(on);
+        _chipAll.SetPressedNoSignal(!on);
+        Rebuild();
+    }
+
     void Rebuild()
     {
-        if (_list == null) return;
-        _list.QueueFreeChildren();
+        if (_ledger == null) return;
+        bool hadFocus = _rows.Values.Any(r => IsInstanceValid(r) && r.HasFocus());
+        _ledger.QueueFreeChildren();
+        _rows.Clear();
+        _entries.Clear();
         if (!_browser.HasData)
         {
-            _list.AddChild(Ui.Label("No tier table found (data/difficulty/area-tiers.tsv).", "DimLabel"));
+            _ledger.AddChild(Ui.Label("No tier table found (data/difficulty/area-tiers.tsv).", "DimLabel"));
             return;
         }
 
         var info = BonfireBrowser.TierOf(Character);
+        _characterTier = info.Tier;
         _tierNumeral.Text = TierStyle.Numeral(info.Tier);
         _tierNumeral.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(info.Tier)));
-        _tierNumeral.AddThemeFontOverride("font", LauncherTheme.Display);
-        _tierWhy.Text = $"{(info.Level is int l ? $"Level {l}" : "Level unknown")}  ·  best weapon {info.BestUpgradeShare * 100:0}% upgraded";
-        _who.Text = $"{_roster?.Home?.Character.Name ?? "Your character"}  ·  difficulty {Preset(_settings.Difficulty)}";
+        _tierNumeral.TooltipText = $"{(info.Level is int lv ? $"Level {lv}" : "Level unknown")}, best weapon {info.BestUpgradeShare * 100:0}% upgraded";
+        _tierNumeral.MouseFilter = MouseFilterEnum.Pass;
 
-        // Until the player picks tiers, show their own tier and one either side.
-        if (!_tiersChosen)
-        {
-            _tiers.Clear();
-            for (int t = Math.Max(TierStyle.Min, info.Tier - 1); t <= Math.Min(TierStyle.Max, info.Tier + 1); t++) _tiers.Add(t);
-            foreach (var (t, chip) in _chips) chip.SetPressedNoSignal(_tiers.Contains(t));
-        }
+        var rows = _browser.Rows(Character, info.Tier, _settings.Difficulty, null, _game, false);
+        var known = rows.SelectMany(r => r.Bonfires).ToList();
+        int lit = known.Count(b => b.Lit);
+        _tally.Text = known.Count > 0 ? $"{lit} / {known.Count}" : "—";
+        _progress.Value = known.Count == 0 ? 0 : (double)lit / known.Count;
+        string where = _game is Game only ? $" in {WorldStyle.For(only).Realm}" : "";
+        _who.Text = $"{_roster?.Home?.Character.Name ?? "Your character"}{where}  ·  {(info.Level is int l ? $"level {l}" : "level unknown")}  ·  difficulty {Preset(_settings.Difficulty)}";
 
-        var rows = _browser.Rows(Character, info.Tier, _settings.Difficulty, _tiers.Count > 0 ? _tiers : null, _game, _litOnly);
-        if (rows.Count == 0)
-        {
-            _list.AddChild(Ui.Label(_litOnly ? "No lit bonfires at these tiers." : "No areas at these tiers.", "DimLabel"));
-            return;
-        }
+        var entries = new List<Entry>();
         foreach (var byTier in rows.GroupBy(r => r.EffectiveTier))
         {
-            var heading = Ui.HBox(12);
-            var name = Ui.Label($"TIER {TierStyle.Numeral(byTier.Key)}", "HeaderMedium");
-            name.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(byTier.Key)));
-            name.AddThemeFontOverride("font", LauncherTheme.Display);
-            heading.AddChild(name);
-            heading.AddChild(Ui.Label(Bands[byTier.Key - 1], "DimLabel"));
-            _list.AddChild(heading);
-            var grid = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            grid.AddThemeConstantOverride("h_separation", 12);
-            grid.AddThemeConstantOverride("v_separation", 12);
-            foreach (var row in byTier) grid.AddChild(Card(row));
-            _list.AddChild(grid);
+            var shown = byTier.Where(a => !_litOnly || a.LitCount > 0).ToList();
+            if (shown.Count == 0) continue;
+            _ledger.AddChild(TierDivider(byTier.Key, byTier.Key == info.Tier));
+            foreach (var area in shown)
+            {
+                _ledger.AddChild(AreaHeading(area));
+                foreach (var b in area.Bonfires.Where(b => !_litOnly || b.Lit))
+                    AddRow(new Entry(area.Game, area, b), entries);
+            }
         }
-        Ui.EnterPage(_list, reduceMotion: true);
+
+        // Nothing kindled to list: the realm itself is offered, arriving where the character last rested, so the page
+        // never ends in a dead end.
+        if (_litOnly && entries.Count == 0 && _game is Game g)
+        {
+            var note = Ui.Label("No bonfire kindled here yet. Light one in the game and it appears here.", "DimLabel");
+            note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _ledger.AddChild(Ui.Margin(note, 14, 18, 14, 10));
+            AddRow(new Entry(g, null, null), entries);
+        }
+        if (entries.Count == 0)
+            _ledger.AddChild(Ui.Margin(Ui.Label(_litOnly ? "No bonfire kindled yet. Light one in the game and it appears here." : "No areas found.", "DimLabel"), 14, 18, 14, 10));
+
+        Ui.EnterPage(_ledger, reduceMotion: true);
+
+        // Keep the bonfire shown when it is still listed; else the first kindled one at the character's tier (the place
+        // they are most likely heading), else the first kindled one, else the first row.
+        var pick = (_shown != null ? entries.FirstOrDefault(e => e.Key == _shown.Key) : null)
+            ?? entries.FirstOrDefault(e => e.CanTravel && e.Area?.EffectiveTier == info.Tier)
+            ?? entries.FirstOrDefault(e => e.CanTravel)
+            ?? entries.FirstOrDefault();
+        if (pick != null) Preview(pick, force: true);
+        else ClearShowcase();
+        if (pick != null && _rows.TryGetValue(pick.Key, out var pickRow))
+            Callable.From(() =>
+            {
+                if (!IsInstanceValid(pickRow)) return;
+                if (hadFocus) pickRow.GrabFocus();
+                else _scroll.EnsureControlVisible(pickRow);
+            }).CallDeferred();
+    }
+
+    void AddRow(Entry e, List<Entry> entries)
+    {
+        var row = Row(e);
+        _rows[e.Key] = row;
+        _entries[e.Key] = e;
+        entries.Add(e);
+        _ledger.AddChild(row);
+    }
+
+    Control TierDivider(int tier, bool yours)
+    {
+        var box = Ui.HBox(12);
+        var name = Ui.Label($"TIER {TierStyle.Numeral(tier)}", "Caption");
+        name.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        name.AddThemeFontSizeOverride("font_size", 13);
+        name.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(tier)));
+        box.AddChild(name);
+        var band = Ui.Label(Bands[tier - 1], "Caption");
+        band.AddThemeFontSizeOverride("font_size", 10);
+        box.AddChild(band);
+        // A hairline through the middle of the words, in the tier's colour.
+        box.AddChild(new ColorRect { Color = new Color(TierStyle.Colour(tier)) { A = 0.22f }, CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        if (yours)
+        {
+            var mark = Ui.Label("YOUR TIER", "Caption");
+            mark.AddThemeFontSizeOverride("font_size", 10);
+            mark.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+            box.AddChild(mark);
+        }
+        return Ui.Margin(box, 0, 20, 0, 4);
+    }
+
+    Control AreaHeading(AreaRow area)
+    {
+        var line = Ui.HBox(10);
+        line.CustomMinimumSize = new Vector2(0, 30);
+        var margin = Ui.Margin(line, 14, 6, 14, 0);
+        var name = Ui.Label(area.Area.ToUpperInvariant(), "Caption");
+        name.AddThemeFontSizeOverride("font_size", 11);
+        name.AddThemeColorOverride("font_color", area.LitCount > 0 ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.8f));
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.ClipText = true;
+        line.AddChild(name);
+        if (_game == null)
+        {
+            var realm = Ui.Label(WorldStyle.For(area.Game).Realm.ToUpperInvariant(), "Caption");
+            realm.AddThemeFontSizeOverride("font_size", 10);
+            realm.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
+            line.AddChild(realm);
+        }
+        var count = Ui.Label(area.BonfiresKnown ? $"{area.LitCount}/{area.Bonfires.Count}" : "NO WARP BONFIRE", "Caption");
+        count.AddThemeFontSizeOverride("font_size", 10);
+        if (!area.BonfiresKnown) count.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.55f));
+        line.AddChild(count);
+        if (area.EffectiveTier != area.AreaTier)
+        {
+            var raised = Ui.Label($"{TierStyle.Numeral(area.AreaTier)} → {TierStyle.Numeral(area.EffectiveTier)}", "Caption");
+            raised.AddThemeFontSizeOverride("font_size", 10);
+            raised.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(area.EffectiveTier)));
+            raised.TooltipText = $"Tier {area.AreaTier} area, raised to tier {area.EffectiveTier} by the difficulty setting";
+            raised.MouseFilter = MouseFilterEnum.Pass;
+            line.AddChild(raised);
+        }
+        return margin;
+    }
+
+    /// <summary>One bonfire: a gem in its tier's colour when kindled, a hollow one when not, and its name. A button, so mouse, keys and pad all work.</summary>
+    Button Row(Entry e)
+    {
+        var row = new Button
+        {
+            CustomMinimumSize = new Vector2(0, 48), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MouseDefaultCursorShape = e.CanTravel ? CursorShape.PointingHand : CursorShape.Arrow, FocusMode = FocusModeEnum.All,
+        };
+        row.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+        row.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
+        row.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.035f), null, 0, 1, 0));
+        row.AddThemeStyleboxOverride("focus", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.AccentDim, 1, 1, 0));
+
+        var line = Ui.HBox(14);
+        line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        line.OffsetLeft = 22;
+        line.OffsetRight = -14;
+        row.AddChild(line);
+
+        var tierColour = new Color(TierStyle.Colour(e.Area?.EffectiveTier ?? _characterTier));
+        var gem = new TextureRect
+        {
+            Texture = e.Lit ? LauncherTheme.Diamond(11, tierColour) : Hollow(11, e.Bonfire == null ? new Color(LauncherTheme.Accent, 0.5f) : new Color(LauncherTheme.TextDim, 0.45f)),
+            StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(12, 0),
+        };
+        line.AddChild(gem);
+
+        var name = Ui.Label(e.Bonfire != null ? e.Name : $"Travel to {WorldStyle.For(e.Game).Realm}", "ValueLabel");
+        name.AddThemeFontSizeOverride("font_size", 20);
+        name.AddThemeColorOverride("font_color", e.Lit ? LauncherTheme.Bone : e.Bonfire == null ? new Color(LauncherTheme.Text, 0.8f) : new Color(LauncherTheme.Text, 0.42f));
+        if (e.Bonfire == null) name.AddThemeFontOverride("font", LauncherTheme.SerifItalic);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.ClipText = true;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        line.AddChild(name);
+
+        if (e.Bonfire is { Lit: false })
+        {
+            var unlit = Ui.Label("UNLIT", "Caption");
+            unlit.AddThemeFontSizeOverride("font_size", 10);
+            unlit.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.55f));
+            line.AddChild(unlit);
+        }
+        foreach (var child in line.GetChildren().OfType<Control>()) child.MouseFilter = MouseFilterEnum.Ignore;
+        line.MouseFilter = MouseFilterEnum.Ignore;
+
+        row.MouseEntered += () => Preview(e);
+        row.FocusEntered += () => Preview(e);
+        row.Pressed += () => Travel(e);
+        return row;
+    }
+
+    /// <summary>An outlined diamond: a bonfire not kindled yet.</summary>
+    static ImageTexture Hollow(int size, Color color)
+    {
+        var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        float c = (size - 1) / 2f;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Mathf.Abs(x - c) + Mathf.Abs(y - c);
+                float a = Mathf.Clamp(1.2f - Mathf.Abs(d - (c - 0.8f)), 0, 1);
+                img.SetPixel(x, y, new Color(color, color.A * a));
+            }
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    /// <summary>The shown bonfire's row gets a gold edge on its left, so the ledger says what the showcase shows.</summary>
+    void Highlight()
+    {
+        foreach (var (key, row) in _rows)
+        {
+            if (!IsInstanceValid(row)) continue;
+            bool on = _shown?.Key == key;
+            row.AddThemeStyleboxOverride("normal", on ? EdgeBox(new Color(0.2f, 0.15f, 0.08f, 0.55f)) : new StyleBoxEmpty());
+            row.AddThemeStyleboxOverride("hover", on ? EdgeBox(new Color(0.24f, 0.17f, 0.09f, 0.65f)) : LauncherTheme.Box(new Color(1, 1, 1, 0.035f), null, 0, 1, 0));
+        }
+    }
+
+    static StyleBoxFlat EdgeBox(Color bg)
+    {
+        var box = LauncherTheme.Box(bg, LauncherTheme.Accent, 0, 1, 0);
+        box.BorderWidthLeft = 2;
+        return box;
     }
 
     static readonly string[] Bands = ["levels 1-15", "levels 16-25", "levels 26-35", "levels 36-45", "levels 46-55", "levels 56-65", "levels 66-80", "levels 81-100", "levels 101-125", "levels 126 and up"];
 
     static string Preset(DifficultyPreset p) => p switch
     {
-        DifficultyPreset.Off => "off (vanilla enemies)",
+        DifficultyPreset.Off => "off",
         DifficultyPreset.Tiered => "tiered",
         DifficultyPreset.Scaled => "scaled",
         _ => "hard",
     };
 
-    // The games' own warp-menu pictures (DS3, DS2), read once in the background and decoded as cards need them.
+    // ---- Showcase -----------------------------------------------------------------------------------------------
+
+    Control BuildShowcase()
+    {
+        var col = Ui.VBox(18);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.SizeFlagsVertical = SizeFlags.ExpandFill;
+
+        // The picture, 16:9, with the place's name over a dark fall at its foot.
+        _frame = new PanelContainer { ClipContents = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _frame.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.03f, 0.028f, 0.024f, 0.9f), LauncherTheme.Border, 1, 1, 0));
+        col.AddChild(_frame);
+        // 16:9 to the column's width, leaving room under it for the facts and Travel.
+        col.Resized += () => _frame.CustomMinimumSize = new Vector2(0, Mathf.Max(240, Mathf.Min(col.Size.X * 9 / 16, col.Size.Y - 170)));
+
+        var layers = new Control { ClipContents = true };
+        _frame.AddChild(layers);
+
+        _standIn = new Control();
+        _standIn.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _standIn.AddChild(new TextureRect { Name = "Sky", AnchorRight = 1, AnchorBottom = 1, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale });
+        _standInName = Ui.Label("", "Caption", HorizontalAlignment.Center);
+        _standInName.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        _standInName.AddThemeFontSizeOverride("font_size", 30);
+        _standInName.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _standInName.OffsetBottom = -60;
+        _standIn.AddChild(_standInName);
+        layers.AddChild(_standIn);
+
+        _picture = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Visible = false };
+        _picture.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _picture.Resized += () => _picture.PivotOffset = _picture.Size / 2;
+        layers.AddChild(_picture);
+
+        // Dark fall over the lower third, so the name reads on any picture.
+        var fall = new Gradient();
+        fall.SetColor(0, new Color(0, 0, 0, 0));
+        fall.SetColor(1, new Color(0.02f, 0.016f, 0.012f, 0.92f));
+        var scrim = new TextureRect
+        {
+            AnchorTop = 0.45f, AnchorRight = 1, AnchorBottom = 1, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
+            Texture = new GradientTexture2D { Gradient = fall, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 64 },
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        layers.AddChild(scrim);
+
+        var title = Ui.VBox(2);
+        title.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        title.GrowVertical = GrowDirection.Begin;
+        title.OffsetLeft = 32;
+        title.OffsetRight = -32;
+        title.OffsetBottom = -26;
+        title.MouseFilter = MouseFilterEnum.Ignore;
+        _showRealm = Ui.Label("", "Caption");
+        _showRealm.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+        title.AddChild(_showRealm);
+        _showName = Ui.Label("", "HeaderLarge");
+        _showName.AddThemeFontSizeOverride("font_size", 46);
+        _showName.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        _showName.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
+        _showName.AddThemeConstantOverride("shadow_offset_y", 2);
+        _showName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        title.AddChild(_showName);
+        _showArea = Ui.Label("", "ItalicLabel");
+        _showArea.AddThemeFontSizeOverride("font_size", 20);
+        title.AddChild(_showArea);
+        layers.AddChild(title);
+
+        // Under the picture: tier, kindled or not, and the one call to action.
+        var facts = Ui.HBox(18);
+        var text = Ui.VBox(6);
+        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _showTier = Ui.Label("", "Caption");
+        _showTier.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        _showTier.AddThemeFontSizeOverride("font_size", 13);
+        text.AddChild(_showTier);
+        var status = Ui.HBox(10);
+        _statusGem = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(12, 0) };
+        status.AddChild(_statusGem);
+        _showStatus = Ui.Label("", "Caption");
+        _showStatus.AddThemeFontSizeOverride("font_size", 12);
+        status.AddChild(_showStatus);
+        text.AddChild(status);
+        _showNote = Ui.Label("", "ItalicLabel");
+        _showNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _showNote.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
+        text.AddChild(_showNote);
+        facts.AddChild(text);
+
+        _travel = new Button { Text = "TRAVEL", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(240, 60), SizeFlagsVertical = SizeFlags.ShrinkBegin, FocusMode = FocusModeEnum.None };
+        _travel.Pressed += () => { if (_shown != null) Travel(_shown); };
+        facts.AddChild(_travel);
+        col.AddChild(facts);
+        return col;
+    }
+
+    void ClearShowcase()
+    {
+        _shown = null;
+        _pictureKey = null;
+        _picture.Visible = false;
+        _standIn.Visible = true;
+        _standInName.Text = "";
+        _showRealm.Text = _game is Game g ? WorldStyle.For(g).Realm.ToUpperInvariant() : "";
+        _showName.Text = "No bonfire";
+        _showArea.Text = "";
+        _showTier.Text = "";
+        _showStatus.Text = "";
+        _statusGem.Texture = null;
+        _showNote.Text = "";
+        _travel.Disabled = true;
+        _travel.Visible = false;
+        Highlight();
+    }
+
+    /// <summary>Puts a bonfire on the showcase: its words at once, its picture once the pointer settles.</summary>
+    async void Preview(Entry e, bool force = false)
+    {
+        if (!force && _shown?.Key == e.Key) return;
+        _shown = e;
+        Highlight();
+        var style = WorldStyle.For(e.Game);
+        int tier = e.Area?.EffectiveTier ?? _characterTier;
+        var tierColour = new Color(TierStyle.Colour(tier));
+
+        _showRealm.Text = style.Realm.ToUpperInvariant();
+        _showName.Text = e.Name;
+        _showArea.Text = e.Area?.Area ?? "";
+        _showTier.Text = e.Area == null ? "" : e.Area.EffectiveTier == e.Area.AreaTier
+            ? $"TIER {TierStyle.Numeral(tier)}   ·   {Bands[tier - 1].ToUpperInvariant()}"
+            : $"TIER {TierStyle.Numeral(tier)}   ·   RAISED FROM {TierStyle.Numeral(e.Area.AreaTier)} BY DIFFICULTY";
+        _showTier.AddThemeColorOverride("font_color", tierColour);
+
+        if (e.Bonfire == null)
+        {
+            _statusGem.Texture = Hollow(11, new Color(LauncherTheme.Accent, 0.6f));
+            _showStatus.Text = "LAST BONFIRE";
+            _showNote.Text = "You arrive at the bonfire you last rested at.";
+        }
+        else if (e.Lit)
+        {
+            _statusGem.Texture = LauncherTheme.Diamond(11, tierColour);
+            _showStatus.Text = "KINDLED";
+            _showNote.Text = e.CanTravel ? (tier > _characterTier + 1 ? "A harder place than your tier. Tread carefully." : "") : "This bonfire cannot be travelled to yet.";
+        }
+        else
+        {
+            _statusGem.Texture = Hollow(11, new Color(LauncherTheme.TextDim, 0.6f));
+            _showStatus.Text = "NOT YET KINDLED";
+            _showNote.Text = "Find and light this bonfire in the game to travel here.";
+        }
+        _showStatus.AddThemeColorOverride("font_color", e.Lit ? LauncherTheme.Bone : LauncherTheme.TextDim);
+        _travel.Visible = true;
+        _travel.Disabled = !e.CanTravel;
+        _travel.Text = e.CanTravel ? "TRAVEL" : "UNLIT";
+
+        int generation = ++_previewGeneration;
+        // A sweep of the pointer over the ledger only loads the picture of the row it settles on.
+        if (!force) await ToSignal(GetTree().CreateTimer(0.09), SceneTreeTimer.SignalName.Timeout);
+        if (generation != _previewGeneration || !IsInsideTree()) return;
+        ShowPicture(e, generation);
+    }
+
+    /// <summary>
+    /// The place's picture: the wikis' first for DSR and DS2 (DSR has none in the game, DS2's are small), else the game's
+    /// own warp-menu picture of this bonfire (DS3, DS2). Until one arrives the world's sky stands in, with the place's name.
+    /// </summary>
+    async void ShowPicture(Entry e, int generation)
+    {
+        string key = e.Area != null ? $"{e.Game}:{e.Area.Area}:{e.Bonfire?.Bonfire.Id}" : $"{e.Game}";
+        if (_pictureKey == key) return;
+        _pictureKey = key;
+
+        var style = WorldStyle.For(e.Game);
+        var sky = new Gradient();
+        sky.SetColor(0, style.SkyTop.Lerp(style.Glow, 0.14f));
+        sky.SetColor(1, style.SkyBottom.Darkened(0.45f));
+        _standIn.GetNode<TextureRect>("Sky").Texture = new GradientTexture2D { Gradient = sky, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 64 };
+        _standInName.Text = (e.Area?.Area ?? style.Realm).ToUpperInvariant();
+        _standInName.AddThemeColorOverride("font_color", new Color(style.Glow, 0.3f));
+
+        // The wikis' picture lands in a hidden stand-in rect (they load in the background); it is taken from there.
+        if (e.Area != null && e.Game is Game.Dsr or Game.Ds2 && WikiPicture != null)
+        {
+            var proxy = new TextureRect { Visible = false };
+            AddChild(proxy);
+            bool done = false;
+            proxy.VisibilityChanged += () =>
+            {
+                if (done || !proxy.Visible || proxy.Texture == null) return;
+                done = true;
+                if (generation == _previewGeneration) Reveal(proxy.Texture, e.Lit || e.Bonfire == null);
+                proxy.QueueFree();
+            };
+            if (WikiPicture(e.Area.Area, e.Game, proxy))
+            {
+                GetTree().CreateTimer(6).Timeout += () => { if (IsInstanceValid(proxy)) proxy.QueueFree(); };
+                FadeToStandIn();
+                return;
+            }
+            proxy.QueueFree();
+        }
+
+        var tex = await GamePicture(e);
+        if (generation != _previewGeneration || !IsInsideTree()) return;
+        if (tex != null) Reveal(tex, e.Lit || e.Bonfire == null);
+        else FadeToStandIn();
+    }
+
+    void FadeToStandIn()
+    {
+        _standIn.Visible = true;
+        if (!_picture.Visible) return;
+        var t = _picture.CreateTween();
+        t.TweenProperty(_picture, "modulate:a", 0f, 0.18f);
+        t.TweenCallback(Callable.From(() => _picture.Visible = false));
+    }
+
+    /// <summary>Fades the picture in with a slow settle, the way the games' loading art comes up. Unlit places stay dim.</summary>
+    void Reveal(Texture2D tex, bool bright)
+    {
+        _picture.Texture = tex;
+        _picture.Visible = true;
+        _picture.Modulate = new Color(1, 1, 1, 0);
+        _picture.Scale = new Vector2(1.06f, 1.06f);
+        _picture.SelfModulate = bright ? Colors.White : new Color(0.55f, 0.55f, 0.6f);
+        var t = _picture.CreateTween().SetParallel();
+        t.TweenProperty(_picture, "modulate:a", 1f, 0.35f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        t.TweenProperty(_picture, "scale", Vector2.One, 1.4f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        t.Chain().TweenCallback(Callable.From(() => { if (_picture.Texture == tex) _standIn.Visible = false; }));
+    }
+
+    async Task<Texture2D?> GamePicture(Entry e)
+    {
+        if (e.Game is not (Game.Ds3 or Game.Ds2) || e.Area == null) return null;
+        var images = await (e.Game == Game.Ds3 ? Images() : Ds2Images(_settings));
+        if (images == null) return null;
+        // This bonfire's own picture; for a place with no bonfire picked, its first kindled bonfire's.
+        var ids = e.Bonfire != null ? [e.Bonfire.Bonfire.Id] : e.Area.Bonfires.OrderByDescending(b => b.Lit).Select(b => b.Bonfire.Id);
+        if (ids.Select(images.ImageOf).FirstOrDefault(i => i != null) is not int id)
+            if (e.Area.Bonfires.Select(b => images.ImageOf(b.Bonfire.Id)).FirstOrDefault(i => i != null) is not int fallback) return null;
+            else id = fallback;
+        // DS2 bonfire ids and DS3 picture ids overlap (10650 is both), so DS2's are kept apart in the cache.
+        int key = e.Game == Game.Ds2 ? -id : id;
+        if (Pictures.TryGetValue(key, out var tex)) return tex;
+        var dds = await Task.Run(() => images.Dds(id));
+        if (!Pictures.TryGetValue(key, out tex))
+        {
+            tex = dds != null ? FromDds(dds) : null;
+            Pictures[key] = tex;
+        }
+        return tex;
+    }
+
+    void Travel(Entry e)
+    {
+        if (_shown?.Key != e.Key) Preview(e);
+        if (!e.CanTravel)
+        {
+            // Not kindled: the status line answers instead of a dead click.
+            _showStatus.Modulate = new Color(1, 1, 1, 0.2f);
+            _showStatus.CreateTween().TweenProperty(_showStatus, "modulate:a", 1f, 0.35f);
+            return;
+        }
+        TravelRequested?.Invoke(e.Game, e.Bonfire?.Bonfire);
+    }
+
+    // The games' own warp-menu pictures (DS3, DS2), read once in the background and decoded as the showcase needs them.
     static Task<BonfireImages?>? _images, _ds2Images;
     static readonly Dictionary<int, Texture2D?> Pictures = new();
 
@@ -207,6 +732,16 @@ public partial class BonfiresPage : Control
         return Pictures[imageId] = tex;
     }
 
+    /// <summary>The warp picture of a bonfire (DS3 BonfireWarpParam row, DS2 bonfire id) if its table is read, for the loading screen.</summary>
+    internal static Texture2D? PictureOfBonfire(LauncherSettings settings, Game game, int bonfireId)
+    {
+        var task = game switch { Game.Ds3 => Images(settings), Game.Ds2 => Ds2Images(settings), _ => null };
+        if (task is not { IsCompletedSuccessfully: true } || task.Result is not { } images || images.ImageOf(bonfireId) is not int id) return null;
+        int key = game == Game.Ds2 ? -id : id;
+        if (Pictures.TryGetValue(key, out var cached)) return cached;
+        return Pictures[key] = images.Dds(id) is { } dds ? FromDds(dds) : null;
+    }
+
     /// <summary>
     /// A picture from its DDS. DS2's sit in the corner of a larger transparent texture, so the picture is cut to the
     /// part that is drawn.
@@ -226,121 +761,4 @@ public partial class BonfiresPage : Control
     /// small, so these come first for them. Returns false when the wikis have none. Set by LauncherRoot.
     /// </summary>
     public Func<string, Game, TextureRect, bool>? WikiPicture { get; set; }
-
-    /// <summary>Puts the area's picture (its first lit bonfire's, else its first bonfire's) into <paramref name="frame"/>.</summary>
-    async void LoadPicture(AreaRow row, TextureRect frame)
-    {
-        if (row.Game is Game.Dsr or Game.Ds2 && WikiPicture?.Invoke(row.Area, row.Game, frame) == true) return;
-        if (row.Game is not (Game.Ds3 or Game.Ds2) || row.Bonfires.Count == 0) return;
-        var images = await (row.Game == Game.Ds3 ? Images() : Ds2Images(_settings));
-        if (images == null) return;
-        var pick = row.Bonfires.OrderByDescending(b => b.Lit).Select(b => images.ImageOf(b.Bonfire.Id)).FirstOrDefault(i => i != null);
-        if (pick is not int id) return;
-        // DS2 bonfire ids and DS3 picture ids overlap (10650 is both), so DS2's are kept apart in the cache.
-        int key = row.Game == Game.Ds2 ? -id : id;
-        if (!Pictures.TryGetValue(key, out var tex))
-        {
-            var dds = await Task.Run(() => images.Dds(id));
-            if (!IsInstanceValid(frame)) return;
-            if (!Pictures.TryGetValue(key, out tex))
-            {
-                tex = dds != null ? FromDds(dds) : null;
-                Pictures[key] = tex;
-            }
-        }
-        if (tex == null || !IsInstanceValid(frame)) return;
-        frame.Texture = tex;
-        frame.Visible = true;
-        // The stand-in (sky and the area's name) would show through a dimmed picture.
-        foreach (var other in frame.GetParent().GetChildren().OfType<CanvasItem>())
-            if (other != frame) other.Visible = false;
-        frame.Modulate = new Color(1, 1, 1, 0);
-        frame.CreateTween().TweenProperty(frame, "modulate:a", row.LitCount > 0 ? 1f : 0.45f, 0.4f);
-    }
-
-    Control Card(AreaRow row)
-    {
-        var colour = new Color(TierStyle.Colour(row.EffectiveTier));
-        var edgeColour = row.EffectiveTier == 1 ? new Color(colour, 0.6f) : colour; // tier I's near-white would outshine the gold
-        // Focusable so a pad can walk the grid (the list scrolls with it).
-        var card = new PanelContainer { ThemeTypeVariation = row.LitCount > 0 ? "Card" : "CardDim", CustomMinimumSize = new Vector2(420, 96), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.All };
-        var edge = Ui.HBox(10);
-        card.AddChild(edge);
-        edge.AddChild(new ColorRect { Color = edgeColour, CustomMinimumSize = new Vector2(2, 0), SizeFlagsVertical = SizeFlags.ExpandFill });
-        var col = Ui.VBox(3);
-        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        edge.AddChild(col);
-        // The game's own warp-menu picture of the place (DS3, DS2), dimmed while no bonfire there is lit. Every card keeps
-        // the frame so the grid stays even: until a picture arrives (or where the game has none, DSR) it shows the
-        // world's sky.
-        var style = WorldStyle.For(row.Game);
-        var frame = new Control { CustomMinimumSize = new Vector2(0, 150), ClipContents = true };
-        var sky = new Gradient();
-        sky.SetColor(0, style.SkyTop.Lerp(style.Glow, 0.12f));
-        sky.SetColor(1, style.SkyBottom.Darkened(0.4f));
-        frame.AddChild(new TextureRect
-        {
-            AnchorRight = 1, AnchorBottom = 1, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
-            Texture = new GradientTexture2D { Gradient = sky, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 64 },
-            Modulate = new Color(1, 1, 1, row.LitCount > 0 ? 0.9f : 0.5f),
-        });
-        var initial = Ui.Label(row.Area.ToUpperInvariant(), "Caption", HorizontalAlignment.Center);
-        initial.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        initial.AddThemeFontSizeOverride("font_size", 18);
-        initial.AddThemeColorOverride("font_color", new Color(style.Glow, 0.35f));
-        initial.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        frame.AddChild(initial);
-        var picture = new TextureRect
-        {
-            AnchorRight = 1, AnchorBottom = 1, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Visible = false,
-        };
-        frame.AddChild(picture);
-        // Whichever source fills the picture, the stand-in under it goes (it would show through a dimmed picture).
-        picture.VisibilityChanged += () =>
-        {
-            if (!picture.Visible || picture.Texture == null) return;
-            foreach (var other in frame.GetChildren().OfType<CanvasItem>())
-                if (other != picture) other.Visible = false;
-        };
-        col.AddChild(frame);
-        LoadPicture(row, picture);
-        var top = Ui.HBox(8);
-        var realm = Ui.Label(WorldStyle.For(row.Game).Realm.ToUpperInvariant(), "Caption");
-        realm.AddThemeFontSizeOverride("font_size", 10);
-        realm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        top.AddChild(realm);
-        string chipText = row.EffectiveTier == row.AreaTier ? TierStyle.Numeral(row.AreaTier) : $"{TierStyle.Numeral(row.AreaTier)} → {TierStyle.Numeral(row.EffectiveTier)}";
-        var chip = Ui.Label(chipText, "Caption", HorizontalAlignment.Right);
-        chip.AddThemeColorOverride("font_color", colour);
-        chip.AddThemeFontOverride("font", LauncherTheme.Display);
-        chip.TooltipText = row.EffectiveTier == row.AreaTier ? $"Tier {row.AreaTier} area" : $"Tier {row.AreaTier} area, raised to tier {row.EffectiveTier} by the difficulty setting";
-        chip.MouseFilter = MouseFilterEnum.Pass;
-        top.AddChild(chip);
-        col.AddChild(top);
-
-        var name = Ui.Label(row.Area, "BodyLabel");
-        name.AddThemeColorOverride("font_color", row.LitCount > 0 ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.6f));
-        name.ClipText = true;
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        col.AddChild(name);
-
-        if (!row.BonfiresKnown)
-        {
-            col.AddChild(Ui.Label(row.Game == Game.Dsr ? "No warp bonfire here" : "Bonfires not read from this save yet", "Caption"));
-            return card;
-        }
-        col.AddChild(Ui.Label($"{row.LitCount} of {row.Bonfires.Count} bonfires lit", "Caption"));
-        foreach (var b in row.Bonfires.Where(b => b.Lit))
-        {
-            var line = Ui.HBox(8);
-            line.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, colour), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-            var bn = Ui.Label(b.Bonfire.Name, "ItalicLabel");
-            bn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            line.AddChild(bn);
-            line.AddChild(new Button { Text = "Travel", Disabled = true, TooltipText = "Arrives with bonfire boot", ThemeTypeVariation = "NavButton", Modulate = new Color(1, 1, 1, 0.4f) });
-            col.AddChild(line);
-        }
-        return card;
-    }
 }
