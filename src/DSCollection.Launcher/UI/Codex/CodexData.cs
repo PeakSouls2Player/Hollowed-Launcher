@@ -20,6 +20,12 @@ public sealed class CodexData
     public static CodexData Load(LauncherSettings settings)
     {
         var data = new CodexData();
+        try
+        {
+            if (WikiStore.AdoptPackagedCopies() is { Count: > 0 } adopted)
+                Godot.GD.Print($"Codex: copied the wiki downloaded from the Claude app ({string.Join(", ", adopted)})");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { data.Problems.Add($"Wiki copy: {ex.Message}"); }
         data.ReloadWiki();
         var text = new List<LoreEntry>();
         void Read(string what, string? path, Func<string, List<LoreEntry>> reader)

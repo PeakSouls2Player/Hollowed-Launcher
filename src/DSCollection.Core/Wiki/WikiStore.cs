@@ -26,6 +26,51 @@ public sealed class WikiStore
     public static string DefaultRoot => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "wiki");
 
+    /// <summary>
+    /// Copies in a wiki that was downloaded by a tool started from a Windows packaged app (the Claude app): Windows
+    /// keeps what such programs write under AppData in the app's own folder (Packages\&lt;app&gt;\LocalCache\Local),
+    /// where a launcher started normally cannot see it. A copy is taken when it is newer than the one here; pictures
+    /// already here are kept. Returns the sources copied.
+    /// </summary>
+    public static List<string> AdoptPackagedCopies(string? root = null, string? localAppData = null)
+    {
+        var adopted = new List<string>();
+        localAppData ??= Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        root ??= DefaultRoot;
+        string packages = Path.Combine(localAppData, "Packages");
+        if (!Directory.Exists(packages)) return adopted;
+        foreach (var app in Directory.EnumerateDirectories(packages))
+        {
+            string wiki = Path.Combine(app, "LocalCache", "Local", "DSCollection", "wiki");
+            if (!Directory.Exists(wiki) || Path.GetFullPath(wiki).Equals(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var from in Directory.EnumerateDirectories(wiki))
+            {
+                string to = Path.Combine(root, Path.GetFileName(from));
+                var theirs = new FileInfo(Path.Combine(from, "pages.jsonl.gz"));
+                var ours = new FileInfo(Path.Combine(to, "pages.jsonl.gz"));
+                if (!theirs.Exists || (ours.Exists && ours.LastWriteTimeUtc >= theirs.LastWriteTimeUtc && ours.Length > 0)) continue;
+                CopyTree(from, to);
+                adopted.Add(Path.GetFileName(from));
+            }
+        }
+        return adopted;
+    }
+
+    static void CopyTree(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.EnumerateFiles(from))
+        {
+            string name = Path.GetFileName(file);
+            if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+            string target = Path.Combine(to, name);
+            // Pictures never change under one name: keep ours. The text files are replaced.
+            if (Path.GetFileName(from) == "images" && File.Exists(target)) continue;
+            File.Copy(file, target, overwrite: true);
+        }
+        foreach (var dir in Directory.EnumerateDirectories(from)) CopyTree(dir, Path.Combine(to, Path.GetFileName(dir)));
+    }
+
     public static WikiStore For(WikiSource source, string? root = null) => new(Path.Combine(root ?? DefaultRoot, source.Id));
 
     string PagesPath => Path.Combine(Folder, "pages.jsonl.gz");

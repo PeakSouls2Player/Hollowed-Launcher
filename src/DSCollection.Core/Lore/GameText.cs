@@ -151,7 +151,7 @@ public static class GameText
         {
             var nameOf = names.GetValueOrDefault(cat) ?? [];
             var effectOf = effects.GetValueOrDefault(cat) ?? [];
-            foreach (var group in texts.Where(kv => nameOf.ContainsKey(kv.Key)).GroupBy(kv => (kv.Value, Family(game, cat, kv.Key))))
+            foreach (var group in texts.Where(kv => nameOf.TryGetValue(kv.Key, out var n) && !Placeholder(n)).GroupBy(kv => (kv.Value, Family(game, cat, kv.Key))))
             {
                 var ids = group.Select(kv => kv.Key).OrderBy(i => i).ToList();
                 int id = ids[0];
@@ -174,7 +174,24 @@ public static class GameText
     /// <summary>The games wrap lore at fixed widths; join wrapped lines back into paragraphs.</summary>
     public static string Tidy(string text)
     {
-        var paragraphs = text.Replace("\r", "").Split("\n\n").Select(p => string.Join(' ', p.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)));
+        var paragraphs = text.Replace("\r", "").Split("\n\n").Select(p => JoinLines(p.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList()));
         return string.Join("\n\n", paragraphs.Where(p => p.Length > 0));
     }
+
+    /// <summary>Joins a paragraph's wrapped lines, but keeps "Weapon type: Great Hammer" style lines apart.</summary>
+    static string JoinLines(List<string> lines)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (i > 0) sb.Append(Field(lines[i]) || Field(lines[i - 1]) ? '\n' : ' ');
+            sb.Append(lines[i]);
+        }
+        return sb.ToString();
+    }
+
+    static bool Field(string line) => System.Text.RegularExpressions.Regex.IsMatch(line, @"^[A-Z][A-Za-z ]{1,22}: ");
+
+    /// <summary>The bare-body rows (Head, No Travel Gear / Arms…) the armor tables carry: not items.</summary>
+    static bool Placeholder(string name) => name is "Head" or "Body" or "Arms" or "Legs" || name.StartsWith("No Travel Gear", StringComparison.Ordinal);
 }

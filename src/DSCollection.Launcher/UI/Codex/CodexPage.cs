@@ -160,7 +160,9 @@ public partial class CodexPage : Control
 
     void SelectWorldButton()
     {
-        if (_worldButtons.TryGetValue(_game is { } g ? (int)g : -1, out var b)) b.SetPressedNoSignal(true);
+        // SetPressedNoSignal skips the button group, so the others are released by hand.
+        int key = _game is { } g ? (int)g : -1;
+        foreach (var (k, b) in _worldButtons) b.SetPressedNoSignal(k == key);
     }
 
     void ShowTab(int index)

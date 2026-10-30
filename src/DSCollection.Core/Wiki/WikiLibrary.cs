@@ -78,6 +78,36 @@ public sealed class WikiLibrary
     /// </summary>
     public (WikiPage Page, string File)? PictureOf(string title, Game? game = null)
     {
+        foreach (var name in NameVariants(title))
+            if (PictureOfTitle(name, game) is { } found) return found;
+        return null;
+    }
+
+    static readonly (string Short, string Long)[] Abbreviations =
+        [("Crys.", "Crystal"), ("Str.", "Straight"), ("Silv.", "Silver"), ("Ctlyst.", "Catalyst"), ("Gr.", "Great"), ("Sw.", "Sword")];
+
+    static readonly string[] Infusions =
+        ["Heavy", "Sharp", "Refined", "Simple", "Crystal", "Fire", "Chaos", "Lightning", "Deep", "Dark", "Poison", "Blood", "Raw",
+         "Hollow", "Blessed", "Magic", "Enchanted", "Occult", "Mundane", "Divine"];
+
+    /// <summary>
+    /// The names an item's picture may be under: as the game writes it, with DS1's shortened words spelled out
+    /// ("Crys. Barbed Str. Sword"), without its upgrade level ("Life Ring+2") and without an infusion ("Heavy Longbow").
+    /// </summary>
+    public static IEnumerable<string> NameVariants(string name)
+    {
+        yield return name;
+        string full = string.Join(' ', name.Split(' ').Select(w => Abbreviations.FirstOrDefault(a => a.Short == w).Long ?? w));
+        if (full != name) yield return full;
+        string bare = System.Text.RegularExpressions.Regex.Replace(full, @"\s*\+\d+$", "");
+        if (bare != full) yield return bare;
+        foreach (var inf in Infusions.Distinct())
+            if (bare.StartsWith(inf + " ", StringComparison.Ordinal) && bare.Length > inf.Length + 3)
+                yield return bare[(inf.Length + 1)..];
+    }
+
+    (WikiPage Page, string File)? PictureOfTitle(string title, Game? game)
+    {
         var first = Find(title, game);
         if (first == null) return null;
         var candidates = new List<WikiPage> { first };

@@ -358,6 +358,16 @@ public sealed class LoreTests
         Assert.Equal([Entries[3]], new LoreCodex(Entries, [], []).Counterparts(Entries[2]));
 
     [Fact]
+    public void Tidy_KeepsFieldLinesApart() =>
+        Assert.Equal("Weapon type: Great Hammer\nAttack type: Strike\n\nA hammer of the demons.",
+            GameText.Tidy("Weapon type: Great Hammer\nAttack type: Strike\n\nA hammer of\nthe demons."));
+
+    [Fact]
+    public void PictureNames_SpellOutAndDropLevelsAndInfusions() =>
+        Assert.Equal(["Crys. Barbed Str. Sword", "Crystal Barbed Straight Sword", "Barbed Straight Sword"],
+            WikiLibrary.NameVariants("Crys. Barbed Str. Sword"));
+
+    [Fact]
     public void Tidy_JoinsWrappedLines() =>
         Assert.Equal("Ring named after Havel the Rock.\n\nBoosts load.", GameText.Tidy(" \nRing named after\nHavel the Rock.\n\nBoosts load."));
 
@@ -483,5 +493,31 @@ public sealed class WikiLibraryTests
         // Both wikis have the hammer: listed once. The text match comes after the title matches.
         var hits = lib.Search("hammer", Game.Ds2);
         Assert.Equal(["Demon's Great Hammer (Dark Souls II)", "Sword of Avowal"], hits.Select(h => h.Page.Title));
+    }
+
+    [Fact]
+    public void AdoptPackagedCopies_CopiesNewerWikiKeepsPictures()
+    {
+        string tmp = Path.Combine(Path.GetTempPath(), "dsc-adopt-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string local = Path.Combine(tmp, "Local"), root = Path.Combine(local, "DSCollection", "wiki");
+            string packaged = Path.Combine(local, "Packages", "Claude_x", "LocalCache", "Local", "DSCollection", "wiki", "fandom");
+            Directory.CreateDirectory(Path.Combine(packaged, "images"));
+            File.WriteAllText(Path.Combine(packaged, "pages.jsonl.gz"), "new");
+            File.WriteAllText(Path.Combine(packaged, "images", "a.png"), "theirs");
+            File.WriteAllText(Path.Combine(packaged, "images", "b.png"), "theirs");
+            Directory.CreateDirectory(Path.Combine(root, "fandom", "images"));
+            File.WriteAllText(Path.Combine(root, "fandom", "images", "a.png"), "ours");
+            File.WriteAllText(Path.Combine(root, "fandom", "pages.jsonl.gz"), "old");
+            File.SetLastWriteTimeUtc(Path.Combine(root, "fandom", "pages.jsonl.gz"), DateTime.UtcNow.AddDays(-1));
+
+            Assert.Equal(["fandom"], WikiStore.AdoptPackagedCopies(root, local));
+            Assert.Equal("new", File.ReadAllText(Path.Combine(root, "fandom", "pages.jsonl.gz")));
+            Assert.Equal("ours", File.ReadAllText(Path.Combine(root, "fandom", "images", "a.png")));
+            Assert.Equal("theirs", File.ReadAllText(Path.Combine(root, "fandom", "images", "b.png")));
+            Assert.Empty(WikiStore.AdoptPackagedCopies(root, local));
+        }
+        finally { Directory.Delete(tmp, true); }
     }
 }
