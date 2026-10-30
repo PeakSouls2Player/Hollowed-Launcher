@@ -206,7 +206,16 @@ public partial class WikiView : HBoxContainer
         var world = _page.World;
         if (q.Length == 0 && kind == null)
         {
-            Fill(WithThumbs(wiki, _recent), _recent.Count > 0 ? "READ LATELY" : "TYPE TO SEARCH, OR PICK A CATEGORY");
+            if (_recent.Count > 0)
+            {
+                Fill(WithThumbs(wiki, _recent), "READ LATELY");
+                return;
+            }
+            var lords = Lords(wiki);
+            Task.Run(() => WithThumbs(wiki, lords)).ContinueWith(t => Callable.From(() =>
+            {
+                if (run == _searchRun && t.IsCompletedSuccessfully) Fill(t.Result, "LORDS  ·  OR TYPE TO SEARCH");
+            }).CallDeferred());
             return;
         }
         Task.Run(() => WithThumbs(wiki, wiki.Search(q, world, kind, limit: q.Length == 0 ? 500 : 120).Select(h => h.Page)))
@@ -233,6 +242,10 @@ public partial class WikiView : HBoxContainer
         var pages = WithThumbs(wiki, wiki.Search(q, _page.World, _kind, limit: 120).Select(h => h.Page));
         Fill(pages, $"{pages.Count} RESULTS");
     }
+
+    /// <summary>The wiki pages of the bosses of the world in view (every world's when none is picked), in game order.</summary>
+    List<WikiPage> Lords(WikiLibrary wiki) =>
+        _page.Bosses().Where(b => _page.World == null || b.Game == _page.World).Select(b => wiki.Find(b.Name, b.Game)).OfType<WikiPage>().Distinct().ToList();
 
     /// <summary>Each page with its cached main picture, if any (rendering pages is slow: done on the search's worker).</summary>
     static List<(WikiPage Page, string? Thumb)> WithThumbs(WikiLibrary wiki, IEnumerable<WikiPage> pages) =>
@@ -515,7 +528,7 @@ public partial class WikiView : HBoxContainer
         }
 
         // The lords of the world in view, as picture cards.
-        var bosses = wiki.Search("", _page.World, WikiKind.Boss, limit: 400).Select(h => h.Page).Take(30).ToList();
+        var bosses = Lords(wiki);
         if (bosses.Count == 0) return;
         _content.AddChild(Ui.Label(_page.World is { } g ? $"LORDS OF {WorldStyle.For(g).Title}" : "LORDS OF ALL THREE WORLDS", "Caption"));
         var grid = new HFlowContainer();

@@ -7,7 +7,7 @@ every part of it can be reached with a pad.
 |---|---|---|
 | A / Cross | Enter | Select, confirm |
 | B / Circle | Esc | Back: closes what the page has open, then goes to Home. On Home over a game: back to the game |
-| X / Square, Y / Triangle | X, Y | Page actions named in the prompt bar (Home: Classic play, Equipment; Equipment: Remove, Change body, Inspect; map: floors) |
+| X / Square, Y / Triangle | X, Y | Page actions named in the prompt bar (Home: Classic play, Equipment; Equipment: Remove, Change body, Inspect; map: floors; Codex: Y search, X previous page or show all lore) |
 | LB / RB (L1 / R1) | Q / E | Top bar sections (Home, Character, World, Journey, Codex, Online, Settings) |
 | LT / RT (L2 / R2) | Z / C | The section's tabs (Equipment / Planner, Bonfires / Map / Bosses, Options / Saves), or the page's own tabs (Codex, Journey) |
 | D-pad, left stick | Arrows | Move focus; held, it repeats |

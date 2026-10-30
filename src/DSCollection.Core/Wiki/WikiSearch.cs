@@ -78,14 +78,20 @@ sealed class WikiSearch
         bool textSearch = words.Count > 0 && words.Sum(w => w.Length) >= 3 && best.Count < limit;
         if (textSearch)
         {
-            var raw = query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => GameWord(Normalize(w)) == null).ToList();
-            foreach (var e in _entries)
+            var raw = query.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => GameWord(Normalize(w)) == null && !StopWords.Contains(w)).ToList();
+            string phrase = string.Join(' ', raw);
+            foreach (var e in raw.Count == 0 ? [] : _entries)
             {
                 if (e.Alias || best.ContainsKey(e.Page)) continue;
                 if (game != null && e.Page.Game != game) continue;
                 if (kind != null && e.Page.Kind != kind) continue;
-                if (raw.All(w => e.Page.Wikitext.Contains(w, StringComparison.OrdinalIgnoreCase)))
-                    best[e.Page] = 100 - Math.Min(e.Key.Length, 60) / 2 - (e.Page.Kind == WikiKind.Other ? 25 : 0);
+                string text = e.Page.Wikitext;
+                if (!raw.All(w => text.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
+                // Pages that use the word most, and the words together, first.
+                best[e.Page] = 100 + Count(text, raw[0])
+                    + (raw.Count > 1 && text.Contains(phrase, StringComparison.OrdinalIgnoreCase) ? 40 : 0)
+                    - Math.Min(e.Key.Length, 60) / 2 - (e.Page.Kind == WikiKind.Other ? 25 : 0);
             }
         }
 
@@ -95,6 +101,17 @@ sealed class WikiSearch
             .Take(limit)
             .Select(kv => new WikiHit(kv.Key, kv.Value < 300 && words.Count > 0 ? snippet(kv.Key, words[0]) : "", kv.Value))
             .ToList();
+    }
+
+    static readonly HashSet<string> StopWords = new(["of", "the", "a", "an", "and", "in", "to", "on", "for", "at"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How often a word is in a text, up to 30.</summary>
+    static int Count(string text, string word)
+    {
+        int n = 0;
+        for (int at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); at >= 0 && n < 30;
+             at = text.IndexOf(word, at + word.Length, StringComparison.OrdinalIgnoreCase)) n++;
+        return n;
     }
 
     static int TitleScore(Entry e, string q, List<string> words)

@@ -141,18 +141,19 @@ public sealed class WikiLibrary
             var aliases = _redirects.Select(r => (r.Key, Find(r.Value))).Where(r => r.Item2 != null).Select(r => (r.Key, r.Item2!));
             _search = search = new WikiSearch(_all, aliases);
         }
-        return search.Search(query, game, kind, limit, (p, w) => Snippet(p.Wikitext, w));
+        return search.Search(query, game, kind, limit, (p, w) => Snippet(p, w));
     }
 
-    static string Snippet(string text, string word)
+    /// <summary>The rendered page's text around the first use of the word, cut at whole words.</summary>
+    string Snippet(WikiPage page, string word)
     {
+        string text = Wikitext.PlainText(Render(page).Bbcode).Replace('\n', ' ');
         int at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase);
         if (at < 0) return "";
         int start = Math.Max(0, at - 60), end = Math.Min(text.Length, at + 100);
-        string s = Wikitext.PlainText(Wikitext.Render(text[start..end]).Bbcode).Replace('\n', ' ');
-        // The cut can fall inside a link or template; drop the half markup it leaves.
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"\[\[(?:[^|\]]*\|)?|\]\]|\{\{|\}\}|\|", "");
-        return (start > 0 ? "…" : "") + s + (end < text.Length ? "…" : "");
+        while (start > 0 && text[start - 1] != ' ') start--;
+        while (end < text.Length && text[end] != ' ') end++;
+        return (start > 0 ? "…" : "") + text[start..end].Trim() + (end < text.Length ? "…" : "");
     }
 
     /// <summary>The credit line under a page: wiki, license, link to the page and its history (its authors).</summary>

@@ -113,6 +113,8 @@ public static partial class Wikitext
         text = text.Replace("\r", "");
         text = Comment().Replace(text, "");
         text = RefTag().Replace(text, "");
+        // Tabs (an item's +1, +2...) show the first tab, which holds the page's infobox.
+        text = Tabber().Replace(text, m => TabLabel().Replace(m.Groups[1].Value.Split("|-|")[0], "", 1).TrimStart());
         text = DropTags().Replace(text, "");
         text = BehaviorSwitch().Replace(text, "");
         text = NoIncludeTags().Replace(text, "");
@@ -198,7 +200,12 @@ public static partial class Wikitext
 
         if (lname.StartsWith("#") || lname.StartsWith("subst:") || lname.StartsWith("msgnw:")) return "";
 
-        if (lname.Contains("infobox") || (topLevel && named.Count >= 4 && ctx.Infobox.Count == 0))
+        // Any big template at the top can be the infobox, but not an achievement box or a navigation box.
+        bool notInfobox = lname.Contains("achievement") || lname.Contains("trophy") || lname.Contains("nav");
+        // A small template with a picture is an item's infobox too ({{Ring|image=...|found=...|effect=...}}), also
+        // when a table or tabs wrap it.
+        bool withPicture = named.Count >= 3 && named.Any(n => IsImageKey(n.Key) && !CaptionKey().IsMatch(n.Key) && FileNames().IsMatch(n.Value));
+        if (lname.Contains("infobox") || (ctx.Infobox.Count == 0 && !notInfobox && (topLevel && named.Count >= 4 || withPicture)))
         {
             foreach (var (key, value) in named)
             {
@@ -287,6 +294,8 @@ public static partial class Wikitext
         {
             string line = lines[li].Trim();
             if (line.Length == 0) continue;
+            // A template over several lines stays in its cell; its "|name = ..." lines are not cells.
+            while (Opens(line) > 0 && li + 1 < lines.Length) line += "\n" + lines[++li];
             if (line.StartsWith("{|"))
             {
                 int depth = 1, end = li + 1;
@@ -324,7 +333,7 @@ public static partial class Wikitext
                 row[^1] = (t + " " + Inline(line, ctx), h);
             }
         }
-        rows.RemoveAll(r => r.Count == 0);
+        rows.RemoveAll(r => r.All(c => c.Text.Trim().Length == 0));
         if (rows.Count == 0) return "";
         if (nested)
             return string.Join("\n", rows.Select(r => string.Join("  —  ", r.Where(c => c.Text.Length > 0).Select(c => c.Header ? $"[b]{c.Text}[/b]" : c.Text))));
@@ -338,6 +347,9 @@ public static partial class Wikitext
             }
         return sb.Append("[/table]").ToString();
     }
+
+    /// <summary>How many more "{{" than "}}" a line has.</summary>
+    static int Opens(string line) => Regex.Count(line, @"\{\{") - Regex.Count(line, @"\}\}");
 
     /// <summary>Splits on <paramref name="sep"/> outside [[...]], {{...}} and {|...|}.</summary>
     static List<string> SplitTopLevel(string s, char sep)
@@ -475,8 +487,15 @@ public static partial class Wikitext
     [GeneratedRegex(@"<ref[^>/]*/>|<ref[^>]*>.*?</ref>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex RefTag();
 
-    [GeneratedRegex(@"<(gallery|references|math|timeline|imagemap|mainpage-\w+|tabber|inputbox|poem|syntaxhighlight|score|nowiki|youtube|video)[^>]*>.*?</\1>|<references\s*/>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"<(gallery|references|math|timeline|imagemap|mainpage-\w+|inputbox|poem|syntaxhighlight|score|nowiki|youtube|video)[^>]*>.*?</\1>|<references\s*/>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex DropTags();
+
+    [GeneratedRegex(@"<tabber[^>]*>(.*?)</tabber>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex Tabber();
+
+    /// <summary>"Regular =" before a tab's content.</summary>
+    [GeneratedRegex(@"^\s*[^=\n{}\[\]|]*=")]
+    private static partial Regex TabLabel();
 
     [GeneratedRegex(@"</?(noinclude|includeonly|onlyinclude)[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex NoIncludeTags();

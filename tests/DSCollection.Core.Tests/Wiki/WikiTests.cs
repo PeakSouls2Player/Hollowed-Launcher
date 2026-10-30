@@ -107,6 +107,35 @@ public sealed class WikitextTests
     }
 
     [Fact]
+    public void Render_AchievementBoxIsNotAnInfobox()
+    {
+        var doc = Wikitext.Render("{{Achievement\n|name = Reach Anor Londo\n|points = 25\n|icon = x.png\n|text = Arrive\n}}\nAnor Londo is a city.");
+        Assert.Empty(doc.Infobox);
+        Assert.Contains("Anor Londo is a city.", doc.Bbcode);
+    }
+
+    [Fact]
+    public void Render_FindsPicturesOfSmallAndTabbedInfoboxes()
+    {
+        // Fandom's Havel's Ring: three fields, the picture as a file link.
+        var havel = Wikitext.Render("{{Ring\n|image = [[File:Havel's Ring.png]]\n|found = [[Havel the Rock]] - Drop\n|effect = Boosts maximum equipment load}}\n" +
+                                    "{{For|the [[Dark Souls II]] equivalent|Royal Soldier's Ring}}\n'''Havel's Ring''' is a [[Rings (Dark Souls)|ring]].");
+        Assert.Equal(["Havel's Ring.png"], havel.Images);
+        Assert.Contains(("Found", "Havel the Rock - Drop"), havel.Infobox.Select(i => (i.Label, Wikitext.PlainText(i.Value))));
+
+        // Fandom's Life Ring: one infobox per upgrade in tabs, inside a floating table, the picture a bare file name.
+        var life = Wikitext.Render("{|style=\"float:right\"\n|<tabber>Regular =\n{{DaSIIRing\n|name       = Life Ring\n|image      = Life Ring.png\n" +
+                                   "|found      = [[Forest of Fallen Giants]] - chest\n|effect     = Raises maximum [[Health (Dark Souls II)|HP]] by 5%.\n|weight     = 0.2\n}}\n" +
+                                   "|-|+1 =\n{{DaSIIRing\n|name       = Life Ring+1\n|image      = Life Ring.png\n|found      = [[Iron Keep]] - chest\n}}\n</tabber>\n|}\n" +
+                                   "The '''Life Ring''' is a ring in ''[[Dark Souls II]]''.");
+        Assert.Equal(["Life Ring.png"], life.Images);
+        Assert.Contains(("Name", "Life Ring"), life.Infobox.Select(i => (i.Label, Wikitext.PlainText(i.Value))));
+        Assert.DoesNotContain("Iron Keep", life.Bbcode);
+        Assert.DoesNotContain("[table", life.Bbcode);
+        Assert.StartsWith("The [b]Life Ring[/b]", life.Bbcode);
+    }
+
+    [Fact]
     public void Render_SurvivesBrokenMarkup()
     {
         var doc = Wikitext.Render("{{Unclosed | [[Link without end ''' {| |- || <div> &bogus;");

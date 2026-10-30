@@ -137,9 +137,12 @@ public partial class LoreView : HBoxContainer
     void ShowEmpty(bool noTexts)
     {
         ClearPane();
-        _content.AddChild(CodexUi.Wrapped(noTexts
+        var note = CodexUi.Wrapped(noTexts
             ? "The lore comes from the games' own text files on this PC, and none were found."
-            : _spoilers.ButtonPressed ? "Nothing matches." : "Nothing found here yet. Pick things up, fell lords, and their stories gather here.", "ItalicLabel"));
+            : _spoilers.ButtonPressed ? "Nothing matches." : "Nothing found here yet. Pick things up, fell lords, and their stories gather here.", "ItalicLabel");
+        // A width of its own: laid out while the tab is still hidden, a wrapped label can end up a letter wide.
+        note.CustomMinimumSize = new Vector2(360, 0);
+        _content.AddChild(note);
     }
 
     void ShowRow(object row)

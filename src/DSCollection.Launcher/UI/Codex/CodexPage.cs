@@ -73,7 +73,10 @@ public partial class CodexPage : Control
         for (int i = 0; i < Tabs.Length; i++)
         {
             int index = i;
-            var b = new Button { Text = Tabs[i], ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = tabGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
+            // No focus frame on a clicked tab (it looked selected while another was); LT / RT step the tabs on a pad.
+            var b = new Button { Text = Tabs[i], ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = tabGroup, MouseDefaultCursorShape = CursorShape.PointingHand,
+                                 FocusMode = FocusModeEnum.None };
+            b.SetMeta("pad_skip", true);
             b.Pressed += () => ShowTab(index);
             _tabButtons.Add(b);
             tabs.AddChild(b);
@@ -89,7 +92,8 @@ public partial class CodexPage : Control
         var worldGroup = new ButtonGroup();
         void AddWorld(string text, Game? game)
         {
-            var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
+            var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand,
+                                 FocusMode = FocusModeEnum.None };
             b.AddThemeFontSizeOverride("font_size", 13);
             b.Pressed += () =>
             {
@@ -169,7 +173,8 @@ public partial class CodexPage : Control
     void ShowTab(int index)
     {
         _tab = index;
-        _tabButtons[index].SetPressedNoSignal(true);
+        // As with the worlds, the group does not release the other tabs.
+        for (int i = 0; i < _tabButtons.Count; i++) _tabButtons[i].SetPressedNoSignal(i == index);
         _title.Text = Titles[index];
         _subtitle.Text = Subtitles[index];
         for (int i = 0; i < _views.Count; i++)
@@ -275,8 +280,13 @@ public partial class CodexPage : Control
         LoadWikiTexture(page, file, tex =>
         {
             if (!IsInstanceValid(target) || superseded?.Invoke() == true) return;
-            if (tex != null) target.Texture = tex;
-            else missing();
+            if (tex == null) { missing(); return; }
+            target.Texture = tex;
+            // Small pictures (an item icon) are not blown up past half again their size.
+            var max = tex.GetSize() * 1.5f;
+            var size = target.CustomMinimumSize;
+            if (size.X > max.X || size.Y > max.Y)
+                target.CustomMinimumSize = size * Math.Min(max.X / size.X, max.Y / size.Y);
         });
 
     /// <summary>A wiki picture as a texture (null when missing), downloaded into this PC's cache first if needed; called on the main thread.</summary>
