@@ -71,7 +71,7 @@ public partial class LauncherRoot
     {
         void Button(JoyButton b)
         {
-            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true, Pressure = 1 });
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = true });
             Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = b, Pressed = false });
         }
         void Axis(JoyAxis a, float v)

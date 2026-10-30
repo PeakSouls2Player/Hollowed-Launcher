@@ -4,13 +4,13 @@ namespace DSCollection.Launcher.UI.Shell.Pad;
 
 /// <summary>
 /// The pad's cursor: gold corner marks with a soft glow that glide from one focused control to the next and breathe
-/// while resting. Shown only to pad and keyboard players; large controls (the map, long lists) keep their own highlight.
+/// while resting. Shown only to pad and keyboard players; large controls (the map, long lists) get a quiet inset edge.
 /// </summary>
 public partial class FocusFrame : Control
 {
     Rect2 _rect, _target;
     float _alpha, _time;
-    bool _placed;
+    bool _placed, _big;
 
     public override void _Ready()
     {
@@ -26,7 +26,8 @@ public partial class FocusFrame : Control
         bool show = PadInput.Device != InputDevice.Mouse && focus != null && focus.IsVisibleInTree() && Wants(focus) && Modulated(focus) > 0.5f;
         if (show)
         {
-            var target = Clip(focus!, focus!.GetGlobalRect().Grow(5)) ;
+            _big = Big(focus!);
+            var target = Clip(focus!, focus!.GetGlobalRect().Grow(_big ? -3 : 5));
             target.Position -= GetGlobalRect().Position;
             if (!_placed || _alpha < 0.05f) { _rect = target; _placed = true; }
             _target = target;
@@ -37,12 +38,15 @@ public partial class FocusFrame : Control
         QueueRedraw();
     }
 
-    static bool Wants(Control c)
+    // Text boxes show their own caret and border.
+    static bool Wants(Control c) => c is not (TextEdit or LineEdit);
+
+    /// <summary>A map or a long list: framed by a quiet edge inside it rather than the glowing corners.</summary>
+    static bool Big(Control c)
     {
         var vp = c.GetViewportRect().Size;
         var r = c.GetGlobalRect();
-        // A focused map or full-height list is its own highlight.
-        return r.Size.X * r.Size.Y < vp.X * vp.Y * 0.18f && c is not (ItemList or TextEdit or Tree or LineEdit);
+        return r.Size.X * r.Size.Y >= vp.X * vp.Y * 0.18f || c is ItemList or Tree;
     }
 
     /// <summary>A fading page (between two pages) hides the frame with it.</summary>
@@ -69,6 +73,19 @@ public partial class FocusFrame : Control
         var gold = new Color(LauncherTheme.Accent, _alpha * breathe);
         var glow = new Color(LauncherTheme.Accent, 0.08f * _alpha);
         var r = _rect;
+        if (_big)
+        {
+            DrawRect(r, new Color(LauncherTheme.Accent, 0.32f * _alpha * breathe), false, 1);
+            float l = Mathf.Min(26, Mathf.Min(r.Size.X, r.Size.Y) / 4);
+            Vector2[] cs = [r.Position, new(r.End.X, r.Position.Y), r.End, new(r.Position.X, r.End.Y)];
+            Vector2[] ds = [new(1, 1), new(-1, 1), new(-1, -1), new(1, -1)];
+            for (int i = 0; i < 4; i++)
+            {
+                DrawLine(cs[i], cs[i] + new Vector2(ds[i].X * l, 0), gold, 2);
+                DrawLine(cs[i], cs[i] + new Vector2(0, ds[i].Y * l), gold, 2);
+            }
+            return;
+        }
         // Soft glow: a few widening outlines.
         for (int i = 1; i <= 3; i++)
             DrawStyleBox(LauncherTheme.Box(new Color(0, 0, 0, 0), glow, 2, 4 + i * 2, 0), r.Grow(i * 2));
