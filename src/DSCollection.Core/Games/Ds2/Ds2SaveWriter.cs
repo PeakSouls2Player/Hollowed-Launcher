@@ -69,6 +69,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
     {
         ItemCategory.Weapon => id is >= 7_000_000 and < 10_000_000 or >= 17_000_000 and < 20_000_000,
         ItemCategory.Goods => id is >= 52_000_000 and < 60_000_000 or >= 66_000_000 and < 67_000_000,
+        // DS1 rings: 43M + 1000 * DSR id (item standard, read from the Echoes regulation).
+        ItemCategory.Ring => id is >= 43_000_000 and < 44_000_000,
         _ => false,
     };
 
@@ -602,7 +604,9 @@ public sealed class Ds2SaveWriter : ISaveWriter
                     if (it.Id is >= 60_155_000 and < 60_155_100 or 60_156_000) ctx.Fail($"{what}: the Estus Flask record holds its charges in +10/+11 and an unverified byte +12; the writer only keeps an Estus Flask the slot already has");
                     break;
                 case ItemCategory.Spell:
-                    if (same.Count == 0) { ctx.Fail($"{what}: a spell record's +8 value is not understood (casts?) and no slot of this file holds this spell to copy it from"); break; }
+                    // +8 is the casts left (u32: a Soul Arrow record holds 30, its DS2 casts). A spell no slot holds yet starts
+                    // with 1 cast; resting at a bonfire refills it to what the game's params and attunement give.
+                    if (same.Count == 0) { BitConverter.TryWriteBytes(n.B.AsSpan(L.RecCount), 1u); ctx.Warnings.Add($"{what}: new spell, written with 1 cast left (no slot of this file holds it to copy from); rest at a bonfire to refill it"); break; }
                     Array.Copy(same[0].B, 8, n.B, 8, 4);
                     break;
                 default: // weapon, armor, ring: f32 durability

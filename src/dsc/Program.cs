@@ -16,6 +16,7 @@ public static class Program
           dsc show <save.sl2> [--slot N] [--json] [--game dsr|ds2|ds3] [--max-items N] [--no-warnings]
         {MigrateCommands.Usage}
         {CharacterCommands.Usage}
+        {MasterCommand.Usage}
 
         {BootCommand.Usage}
 
@@ -80,6 +81,8 @@ public static class Program
             return MigrateCommands.Run(args, Console.Out, Console.Error);
         if (args[0] == "character")
             return CharacterCommands.Run(args, Console.Out, Console.Error);
+        if (args[0] == "master")
+            return MasterCommand.Run(args, Console.Out, Console.Error);
         if (args[0] != "show")
         {
             Console.Error.WriteLine($"unknown command '{args[0]}'\n");
