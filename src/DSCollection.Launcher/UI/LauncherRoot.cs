@@ -9,6 +9,7 @@ using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.Multiplayer;
 using DSCollection.Launcher.UI.Journey;
 using DSCollection.Launcher.UI.Render;
+using DSCollection.Launcher.UI.Saves;
 using DSCollection.Launcher.UI.Shell;
 using Godot;
 
@@ -24,9 +25,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Bonfires", "Map", "Bosses", "Journey", "Multiplayer", "Settings"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Bonfires", "Map", "Bosses", "Journey", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -133,6 +134,11 @@ public partial class LauncherRoot : Control
         settingsPage.Changed += ApplyUi;
         settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
         AddPage(settingsPage);
+
+        // Restore points: browse the save backups and rewind the character to one.
+        var saves = new SavesPage(new RestorePoints(_characters) { FallbackSavePath = g => _settings.For(g).SavePath, ClassicInPlace = _profiles.NeedsSwitchBack });
+        saves.Restored += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        AddPage(saves);
 
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
