@@ -40,7 +40,7 @@ public partial class LauncherRoot : Control
     LaunchCurtain _curtain = null!;
     int _page = -1;
     Game _world;
-    bool _launching;
+    bool _launching, _titleShowing;
 
     public override void _Ready()
     {
@@ -137,17 +137,21 @@ public partial class LauncherRoot : Control
         bool skipIntro = _ui.SkipIntro || System.Environment.GetEnvironmentVariable("DSC_SKIP_INTRO") == "1";
         if (!skipIntro)
         {
-            _chrome.Visible = false;
+            // Hidden by alpha, not Visible: a hidden container gets no layout, and the 3D views inside would be
+            // created at zero size with screen effects on (a flood of rendering errors on Forward+).
+            _chrome.Modulate = new Color(1, 1, 1, 0);
+            _titleShowing = true;
             var title = new TitleScreen();
             title.Continued += () =>
             {
                 _audio.Confirm();
-                _chrome.Visible = true;
-                _chrome.Modulate = new Color(1, 1, 1, 0);
+                _titleShowing = false;
                 CreateTween().TweenProperty(_chrome, "modulate:a", 1f, 0.8f).SetDelay(0.3f);
             };
             AddChild(title);
             MoveChild(_curtain, -1);
+            // Home grabs focus deferred; take it back so keys reach the title, not a world button.
+            title.CallDeferred(Control.MethodName.GrabFocus);
         }
 
         // DSC_PREVIEW_CURTAIN=1 shows the travel curtain without launching anything (for screenshots).
@@ -271,7 +275,7 @@ public partial class LauncherRoot : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!_chrome.Visible || _curtain.Visible) return;
+        if (_titleShowing || _curtain.Visible) return;
         // Typing in a text box must not flip pages.
         if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
         if (e.IsActionPressed("nav_prev")) { GoTo(_page - 1); AcceptEvent(); }
