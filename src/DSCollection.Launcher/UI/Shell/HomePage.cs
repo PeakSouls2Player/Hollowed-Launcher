@@ -340,6 +340,7 @@ public partial class HomePage : Control
         _travel.Text = $"TRAVEL TO {WorldStyle.For(game).Realm.ToUpperInvariant()}";
         ShowCard(game, animate: changed);
         ShowHub(game);
+        SizeWorlds(game);
         if (announce && changed) WorldFocused?.Invoke(game);
         else if (announce && !changed) WorldFocused?.Invoke(game);
     }
