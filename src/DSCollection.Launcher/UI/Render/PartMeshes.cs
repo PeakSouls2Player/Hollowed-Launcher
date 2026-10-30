@@ -68,7 +68,7 @@ public sealed class PartMeshes
         bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
-        var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false, opaque: !cutout) : null;
+        var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
         if (albedo != null)
         {
             mat.AlbedoTexture = albedo;
@@ -110,7 +110,9 @@ public sealed class PartMeshes
         {
             mat.EmissionEnabled = true;
             mat.EmissionTexture = glow;
-            mat.Emission = Colors.White;
+            // Godot adds the emission colour to the texture (operator Add): black, so only the map glows. White
+            // here lit every glowing part solid white (Smelter Demon, Old Demon King, Soul of Cinder).
+            mat.Emission = Colors.Black;
             mat.EmissionEnergyMultiplier = 1.6f;
         }
         else if (albedo != null && mtd.Contains("Fire", StringComparison.OrdinalIgnoreCase))
@@ -118,6 +120,8 @@ public sealed class PartMeshes
             mat.EmissionEnabled = true;
             mat.EmissionTexture = albedo;
             mat.Emission = new Color(1f, 0.45f, 0.15f);
+            // Tint the albedo (multiply); added, the orange flooded the whole part (Quelaag, Ceaseless Discharge).
+            mat.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
             mat.EmissionEnergyMultiplier = 0.6f;
         }
         if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
@@ -129,12 +133,9 @@ public sealed class PartMeshes
         return mat;
     }
 
-    /// <param name="opaque">Drop the albedo's alpha. The stage's viewport is transparent, and Godot writes an opaque
-    /// material's texture alpha into it, so a part whose alpha holds other data (DS2's glowing EmFlow parts keep it
-    /// near 0: the Smelter Demon) came out see-through, its lighting added over the page as flat white.</param>
-    Texture2D? Texture(PartModel model, string name, bool normalMap, bool opaque = false)
+    Texture2D? Texture(PartModel model, string name, bool normalMap)
     {
-        string key = model.Name + "/" + name + (normalMap ? "#n" : opaque ? "#o" : "");
+        string key = model.Name + "/" + name + (normalMap ? "#n" : "");
         if (_textures.TryGetValue(key, out var cached)) return cached;
         // Browsing many armor sets would keep every texture on the GPU; start over past a few hundred.
         if (_textures.Count > 500) _textures.Clear();
@@ -155,21 +156,6 @@ public sealed class PartMeshes
             if (loaded == Error.Ok)
             {
                 if (normalMap) image = ToGodotNormal(image);
-                else if (opaque && image.GetFormat() is Image.Format.Dxt3 or Image.Format.Dxt5 or Image.Format.BptcRgba
-                         or Image.Format.Rgba8 or Image.Format.Rgba4444 or Image.Format.La8)
-                {
-                    // Only textures whose alpha really is not solid are rebuilt (uncompressed, so only those pay).
-                    var flat = (Image)image.Duplicate();
-                    if (flat.IsCompressed()) flat.Decompress();
-                    flat.ClearMipmaps();
-                    flat.Convert(Image.Format.Rgba8);
-                    if (flat.DetectAlpha() != Image.AlphaMode.None)
-                    {
-                        flat.Convert(Image.Format.Rgb8);
-                        flat.GenerateMipmaps();
-                        image = flat;
-                    }
-                }
                 else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
                 tex = ImageTexture.CreateFromImage(image);
             }

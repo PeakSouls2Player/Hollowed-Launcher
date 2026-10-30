@@ -104,9 +104,11 @@ public partial class BossesPage : Control
         foreach (var game in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
             foreach (var boss in BossList.For(game))
             {
+                bool switched = _game != game;
                 Show(game);
                 OpenDetail(boss);
-                await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+                // A new world's first page also waits out the page's fade in.
+                await ToSignal(GetTree().CreateTimer(switched ? wait + 2 : wait), SceneTreeTimer.SignalName.Timeout);
                 var image = GetViewport().GetTexture().GetImage();
                 image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Bilinear);
                 string name = $"{game.ToString().ToLowerInvariant()}-{boss.Id}.png";
