@@ -165,10 +165,11 @@ public partial class HomePage : Control
             titleRow.AddChild(marker);
             var b = new Button { Text = style.Title, ThemeTypeVariation = "WorldButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.AddThemeFontOverride("font", LauncherTheme.Display);
-            b.MouseEntered += () => { Highlight(game); ShowCase(game); };
+            b.MouseEntered += () => ShowCase(game);
             b.FocusEntered += () => Highlight(game);
             b.MouseExited += () => _caseHide = 0.6;
-            b.Pressed += () => { if (_world == game) TravelRequested?.Invoke(game); else Highlight(game); };
+            // Picking a world only chooses it (its hub, light and music); only the Travel button launches.
+            b.Pressed += () => Highlight(game);
             _worldButtons[game] = b;
             titleRow.AddChild(b);
             entry.AddChild(titleRow);
