@@ -171,12 +171,16 @@ public sealed class PartMeshes
             if (loaded == Error.Ok)
             {
                 // Godot uploads DXT1 as BC1 RGB, dropping its 1-bit alpha on the GPU; cut-outs (Aldia's root cards,
-                // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives.
-                if (keepAlpha && image.GetFormat() == Image.Format.Dxt1)
+                // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives. Only textures that use it,
+                // at most 1024 px: full-size RGBA copies of every cut-out ran the launcher out of memory.
+                if (keepAlpha && image.GetFormat() == Image.Format.Dxt1 && UsesPunchThrough(fitted))
                 {
                     image.Decompress();
+                    image.ClearMipmaps();
                     image.Convert(Image.Format.Rgba8);
-                    if (!image.HasMipmaps()) image.GenerateMipmaps();
+                    int w = image.GetWidth(), h = image.GetHeight(), big = Math.Max(w, h);
+                    if (big > 1024) image.Resize(Math.Max(1, w * 1024 / big), Math.Max(1, h * 1024 / big), Image.Interpolation.Bilinear);
+                    image.GenerateMipmaps();
                 }
                 if (normalMap) image = ToGodotNormal(image);
                 else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
@@ -185,6 +189,24 @@ public sealed class PartMeshes
         }
         _textures[key] = tex;
         return tex;
+    }
+
+    /// <summary>Whether a DXT1 file's top level has any transparent texels (blocks in 3-colour mode using index 3).</summary>
+    static bool UsesPunchThrough(byte[] dds)
+    {
+        if (dds.Length < 128 || BitConverter.ToUInt32(dds, 0) != 0x20534444) return false;
+        int height = BitConverter.ToInt32(dds, 12), width = BitConverter.ToInt32(dds, 16);
+        int offset = System.Text.Encoding.ASCII.GetString(dds, 84, 4) == "DX10" ? 148 : 128;
+        long blocks = (long)Math.Max(1, (width + 3) / 4) * Math.Max(1, (height + 3) / 4);
+        for (long i = 0; i < blocks && offset + i * 8 + 8 <= dds.Length; i++)
+        {
+            int at = (int)(offset + i * 8);
+            if (BitConverter.ToUInt16(dds, at) > BitConverter.ToUInt16(dds, at + 2)) continue;
+            uint bits = BitConverter.ToUInt32(dds, at + 4);
+            for (int k = 0; k < 16; k++)
+                if (((bits >> (k * 2)) & 3) == 3) return true;
+        }
+        return false;
     }
 
     readonly Dictionary<string, Texture2D?> _glows = new();
