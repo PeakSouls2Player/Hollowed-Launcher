@@ -55,7 +55,10 @@ public sealed class SaveSyncFixture : IDisposable
     public DateTime Now() => _clock = _clock.AddSeconds(1);
 
     public SaveWriteStep WriteStep(Func<Game, bool, ISaveWriter>? writer = null) =>
-        new(Store, M) { IsGameRunning = _ => false, UtcNow = Now, WriterFactory = writer ?? SaveWriteStep.DefaultWriter };
+        new(Store, M) { IsGameRunning = _ => false, UtcNow = Now, WriterFactory = writer ?? SaveWriteStep.DefaultWriter, WriteOverOtherCharactersForTests = true };
+
+    /// <summary>The step as the launcher builds it: no test-only switches.</summary>
+    public SaveWriteStep LauncherWriteStep() => new(Store, M) { IsGameRunning = _ => false, UtcNow = Now };
 
     public ReadBackStep ReadStep() => new(Store, M) { UtcNow = Now, Retries = 0 };
 
@@ -124,6 +127,43 @@ public sealed class SaveSyncTests(ITestOutputHelper output) : IDisposable
     }
 
     // ================================================================== the whole cycle
+
+    [SavesFact]
+    public async Task The_master_is_never_written_over_a_character_it_did_not_come_from()
+    {
+        // 2026-10-30 on Michael's PC: a master imported from DS2 (ACHILLES) was written over his DS3 "MP" because DS3 slot 2
+        // was selected. The launcher's step must refuse that and leave the save byte-identical.
+        var write = _f.LauncherWriteStep();
+        var mike = _f.Slot(Game.Dsr, _f.Dsr, 4);
+        var r1 = await write.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, 4, mike.Equipped), default);
+        Assert.True(r1.Ok, r1.Message);
+        Assert.True(write.LastReport!.Imported);
+
+        string sha = SaveSyncFixture.Sha(_f.Ds3);
+        var mp = _f.Slot(Game.Ds3, _f.Ds3, 2);
+        var r2 = await write.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3, 2, mp.Equipped), default);
+        Assert.False(r2.Ok);
+        Assert.Contains("never writes the master over another character", r2.Message);
+        Assert.Equal(sha, SaveSyncFixture.Sha(_f.Ds3));
+        Assert.Null(SaveSyncRecord.Load(_f.AppData, Game.Ds3));
+        Assert.False(_f.Store.Load()!.Links.ContainsKey(Game.Ds3));
+    }
+
+    [SavesFact]
+    public async Task The_master_is_never_written_into_another_save_file()
+    {
+        var write = _f.LauncherWriteStep();
+        var mike = _f.Slot(Game.Dsr, _f.Dsr, 4);
+        Assert.True((await write.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, 4, mike.Equipped), default)).Ok);
+        string copy = Path.Combine(_f.Root, "games", "dsr-copy", "DRAKS0005.sl2");
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.Copy(_f.Dsr, copy);
+        string sha = SaveSyncFixture.Sha(copy);
+        var r = await write.RunAsync(new LaunchRequest(Game.Dsr, copy, 4, null), default);
+        Assert.False(r.Ok);
+        Assert.Contains("linked to", r.Message);   // the existing linked-save check refuses it first
+        Assert.Equal(sha, SaveSyncFixture.Sha(copy));
+    }
 
     [SavesFact]
     public async Task Whole_cycle_dsr_to_ds3_play_read_back_to_ds2_and_home_loses_nothing()
