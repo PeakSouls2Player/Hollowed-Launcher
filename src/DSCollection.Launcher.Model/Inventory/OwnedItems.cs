@@ -173,13 +173,16 @@ public static class OwnedItems
     /// <summary>Games in the rail's order of worlds (DSR, DS2, DS3), for the Game sort.</summary>
     static int GameOrder(Game g) => g switch { Game.Dsr => 0, Game.Ds2 => 1, _ => 2 };
 
+    /// <summary>The name as sorted: gestures' quotes ignored, rows with no name ("#id") after every named item.</summary>
+    static string NameKey(OwnedItem i) => i.Name.StartsWith('#') ? "\uffff" + i.Name : i.Name.TrimStart('"', '\'', '\u201c');
+
     public static IEnumerable<OwnedItem> Sort(IEnumerable<OwnedItem> items, OwnedSort sort) => sort switch
     {
-        OwnedSort.Type => items.OrderBy(i => i.Category).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ThenBy(i => GameOrder(i.HeldIn)),
-        OwnedSort.Game => items.OrderBy(i => GameOrder(i.HeldIn)).ThenBy(i => i.Category).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase),
-        OwnedSort.Quantity => items.OrderByDescending(i => i.Item.Quantity).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase),
+        OwnedSort.Type => items.OrderBy(i => i.Category).ThenBy(NameKey, StringComparer.OrdinalIgnoreCase).ThenBy(i => GameOrder(i.HeldIn)),
+        OwnedSort.Game => items.OrderBy(i => GameOrder(i.HeldIn)).ThenBy(i => i.Category).ThenBy(NameKey, StringComparer.OrdinalIgnoreCase),
+        OwnedSort.Quantity => items.OrderByDescending(i => i.Item.Quantity).ThenBy(NameKey, StringComparer.OrdinalIgnoreCase),
         OwnedSort.Acquired => items.OrderByDescending(i => i.Order).ThenBy(i => GameOrder(i.HeldIn)),
-        _ => items.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Item.Upgrade).ThenBy(i => GameOrder(i.HeldIn)),
+        _ => items.OrderBy(NameKey, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Item.Upgrade).ThenBy(i => GameOrder(i.HeldIn)),
     };
 
     /// <summary>The name with infusion and "+N", as the games' menus write it.</summary>

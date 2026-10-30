@@ -65,6 +65,18 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         InventoryData.Configure(_settings);
         BuildLayout();
+        // DSC_INV_CATEGORY=<OwnedCategory> and DSC_INV_FILTER=ds1|ds2|ds3 open on that category and world (for screenshots).
+        if (Enum.TryParse<OwnedCategory>(System.Environment.GetEnvironmentVariable("DSC_INV_CATEGORY"), true, out var startCategory))
+            _category = startCategory;
+        _world = System.Environment.GetEnvironmentVariable("DSC_INV_FILTER")?.ToLowerInvariant() switch
+        {
+            "ds1" or "dsr" => Game.Dsr,
+            "ds2" => Game.Ds2,
+            "ds3" => Game.Ds3,
+            _ => null,
+        };
+        _railButtons[RailKey(_category)].SetPressedNoSignal(true);
+        _chips[_world?.ToString() ?? "All"].SetPressedNoSignal(true);
         _roster.Changed += Reload;
         InventoryData.Loaded += OnDataLoaded;
         // The master catalog and the item standard (categories, where a ported item comes from): read once, off the main thread.
@@ -267,6 +279,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             OwnedCategory? c = key == "All" ? null : Enum.Parse<OwnedCategory>(key);
             int n = c is OwnedCategory cat ? counts.GetValueOrDefault(cat) : matching.Count;
             button.Text = $"{(c is OwnedCategory l ? OwnedItems.Label(l) : "All")}   {n}";
+            // Empty categories stay in their place but step back.
+            button.Modulate = new Color(1, 1, 1, n > 0 ? 1f : 0.4f);
             // Categories the saves never fill (Other) hide when empty.
             _railRows[key].Visible = c != OwnedCategory.Other || n > 0 || _category == OwnedCategory.Other;
         }
@@ -310,7 +324,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         var lines = new List<string>();
         foreach (var g in Worlds)
             if ((_world == null || _world == g) && _byGame.GetValueOrDefault(g)?.Unavailable is { } why)
-                lines.Add($"{GameInfo.Of(g).Short}: {why}");
+                lines.Add($"{ChipLabel(g)}: {why}");
         if (_catalogProblem != null) lines.Add($"Categories from the save readers only ({_catalogProblem}).");
         _note.Text = string.Join("   ·   ", lines);
         _note.Visible = lines.Count > 0;
@@ -323,12 +337,13 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         // Until an icon arrives (or for items no icon is found for), the name.
         var name = new Label
         {
-            Text = OwnedItems.DisplayName(item), ThemeTypeVariation = "Caption", AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = Shown(item), ThemeTypeVariation = "DimLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 4, OffsetRight = -4, OffsetTop = 14, OffsetBottom = -14,
-            ClipText = true, MouseFilter = MouseFilterEnum.Ignore,
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 5, OffsetRight = -5, OffsetTop = 16, OffsetBottom = -14,
+            ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore,
         };
-        name.AddThemeFontSizeOverride("font_size", 10);
+        name.AddThemeFontSizeOverride("font_size", 12);
+        name.AddThemeConstantOverride("line_spacing", -2);
         tile.AddChild(name);
         tile.AddChild(Badge(item.Origin, item.Ported));
         var it = item;
@@ -342,6 +357,9 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         });
         return tile;
     }
+
+    /// <summary>The display name, except a row no name was found for (the reader writes its id as "#…"): that reads as unknown.</summary>
+    static string Shown(OwnedItem i) => i.Name.StartsWith('#') ? "Unknown item" : OwnedItems.DisplayName(i);
 
     static string Numeral(Game g) => g switch { Game.Dsr => "I", Game.Ds2 => "II", _ => "III" };
 
@@ -365,7 +383,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     static string Tooltip(OwnedItem i)
     {
-        string text = OwnedItems.DisplayName(i);
+        string text = Shown(i);
+        if (i.Name.StartsWith('#')) text += $"  (id {i.Name.TrimStart('#')})";
         if (i.Ported) text += $"\nFrom {WorldStyle.For(i.Origin).Title}, carried in {WorldStyle.For(i.HeldIn).Realm}";
         else text += $"\n{WorldStyle.For(i.HeldIn).Title}";
         if (i.Equipped) text += "  ·  equipped";
@@ -411,11 +430,21 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             _detail.AddChild(Ui.Label("Nothing selected.", "DimLabel"));
             return;
         }
-        var icon = new TextureRect { CustomMinimumSize = new Vector2(150, 150), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
-        InventoryData.Icon(item.HeldIn, item.Item, tex => { if (_selected == item && IsInstanceValid(icon)) icon.Texture = tex; });
+        // Collapsed until an icon arrives, so an item without one does not open on an empty square.
+        var icon = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(150, 150), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, Visible = false,
+        };
+        InventoryData.Icon(item.HeldIn, item.Item, tex =>
+        {
+            if (_selected != item || !IsInstanceValid(icon) || tex == null) return;
+            icon.Texture = tex;
+            icon.Visible = true;
+        });
         _detail.AddChild(icon);
 
-        var name = Ui.Label(OwnedItems.DisplayName(item), "HeaderMedium");
+        var name = Ui.Label(Shown(item), "HeaderMedium");
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detail.AddChild(name);
         var d = item.HeldIn == Game.Ds3 ? InventoryData.Ready?.Details(item.Item) : null;
@@ -425,6 +454,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             ? $"From {WorldStyle.For(item.Origin).Title}  ·  carried in {WorldStyle.For(item.HeldIn).Realm}"
             : $"{WorldStyle.For(item.HeldIn).Title}  ·  {WorldStyle.For(item.HeldIn).Realm}", "Caption");
         origin.AddThemeColorOverride("font_color", WorldStyle.For(item.Origin).Glow);
+        // A ported item's line is long; wrapped, it keeps the card (and the grid beside it) at its width.
+        origin.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detail.AddChild(origin);
 
         var facts = new List<string>();
@@ -439,7 +470,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         // Where else the item exists (the catalog), so a player knows what travels.
         if (item.Catalog is { } c)
         {
-            var worlds = Worlds.Where(c.InGame).Select(g => GameInfo.Of(g).Short).ToList();
+            var worlds = Worlds.Where(c.InGame).Select(ChipLabel).ToList();
             if (worlds.Count > 0) _detail.AddChild(Ui.Label($"Exists in {string.Join(" · ", worlds)}" + (c.Scope == ItemScope.GameBound ? "  ·  stays in its world" : ""), "DimLabel"));
             if (c.For(item.HeldIn).MaxUpgrade is int max and > 0) _detail.AddChild(Ui.Label($"Reinforces to +{max}", "DimLabel"));
         }

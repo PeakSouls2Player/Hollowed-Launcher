@@ -49,5 +49,6 @@ No game assets ship with the launcher. Per world, `%LocalAppData%\DSCollection\t
 - `DSC_SCREENSHOT=<png>` saves one frame after `DSC_SCREENSHOT_DELAY` seconds, then quits.
 - `DSC_PAGE=<page name>` picks the opening page.
 - `DSC_SKIP_INTRO=1` skips the title screen.
+- `DSC_INV_CATEGORY=<category>` / `DSC_INV_FILTER=ds1|ds2|ds3` open Character > Inventory (`DSC_PAGE=Inventory`) on that category and world.
 - `DSC_PREVIEW_CURTAIN=1` shows the travel curtain without launching anything.
 - `DSC_MAP_WORLD=dsr|ds2|ds3` opens the Map page on that world; `DSC_MAP_MINIMAP=1` turns its minimap on. `dsc map dsr` builds Lordran's map first.
