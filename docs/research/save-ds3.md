@@ -155,7 +155,7 @@ every storage box in Michael's saves is empty (all 0x780 entries are empty-patte
 **Spells** are goods. A goods id that is a row in `Magic.json` (for example 1300000 Soul Arrow) is reported as
 `ItemCategory.Spell`. Attuned spells come right after the held inventory (`G+0x318+0x8810`): 14 records of
 `(u32 spell id, u32 0xFFFFFFFF)`, empty `(0xFFFFFFFF, 0)`, then an s32 selected record and 10 quick-item records
-`(handle, index)`. **source** (er-save-manager): none of Michael's characters owns a spell. The empty records match the
+`(handle, index)`. **source** (er-save-manager; location since observed, see [ds3-attunement.md](ds3-attunement.md)): none of Michael's characters owns a spell. The empty records match the
 pattern, and the quick items (Estus, Firebomb) are where er-save-manager says. `Loadout.Spells` = the attuned spell ids.
 
 Items the reader leaves out of `Inventory`: Fists 110000 and bare armour 900000-903000 (equip placeholders), goods 94

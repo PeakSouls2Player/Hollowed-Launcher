@@ -31,6 +31,7 @@ proof), and small read-side additions in `Ds3SaveFile.cs` (raw entry locations, 
 | `Items` | held inventory (common + key list), gaitem table, counters, equip and quick slots that pointed at removed items | see "Items" below |
 | `Equipped` | 22 equip slots (index, id, handle), the second id copy, load-screen equip ids | see "Equipment" below |
 | `MakeLastPlayed` | USER_DATA010 `+0xFE8` (i32) | see "Last-played slot" below |
+| `Attuned` | 14 attunement records + s32 selected record right after the held inventory | location observed (empty block in every slot on disk); attuned-record encoding from er-save-manager, unverified: [ds3-attunement.md](ds3-attunement.md) |
 
 `G` is the gaitem end (the player block anchor). Soul memory is never changed (it only affects matchmaking; the writer
 warns when the SL goes up without it). The starting class byte, body type, NG+ counter, event flags, storage box and

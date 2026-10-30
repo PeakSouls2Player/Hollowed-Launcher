@@ -1,6 +1,7 @@
 using System.Text;
 using DSCollection.Core.Migration;
 using DSCollection.Core.Model;
+using DSCollection.Core.Planner;
 using DSCollection.Core.Stats;
 
 namespace DSCollection.Core.Games.Ds3;
@@ -275,6 +276,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 ip = PlanItems(ctx, file, L, plan, allowMod);
             ctx.FlushGroups();
         }
+        int[]? newAttuned = plan.Attuned == null ? null : PlanAttunement(ctx, L, plan.Attuned, ip, allowMod, newStats?[1] ?? curStats[1]);
         if (problems.Count > 0) return Refuse();
 
         // ------------------------- apply -------------------------
@@ -324,6 +326,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             }
         }
         if (plan.Souls is long s2) ed.WriteU32(G + Ds3SlotLayout.RelSouls, (uint)s2);
+        if (newAttuned != null) WriteAttunement(ed, NL, newAttuned);
 
         bool slotChanged = ed.Changed;
         var sed = new Ds3ByteEditor(sumOrig, sumOrig.Length);
@@ -386,6 +389,48 @@ public sealed class Ds3SaveWriter : ISaveWriter
             return new WriteResult(false, outputPath, changed, checks, problems, warnings);
         }
         return new WriteResult(true, outputPath, changed, checks, problems, warnings);
+    }
+
+    // Attunement (docs/research/ds3-attunement.md): 14 records right after the held inventory, then the s32 selected
+    // record. Empty = (0xFFFFFFFF, 0), observed in every slot on disk. An attuned record = (spell id, 0xFFFFFFFF), packed
+    // from the first: er-save-manager's encoding, not yet seen in a game-written save.
+    const uint AttunedTail = 0xFFFFFFFF;
+    const uint GoodsTyped = 0x40000000;  // type nibble of a goods id in the inventory
+
+    int[]? PlanAttunement(Ctx c, Ds3SlotLayout L, IReadOnlyList<int> spells, ItemPlan? ip, bool allowMod, int atn)
+    {
+        if (spells.Count > Ds3SlotLayout.AttunementSlots)
+        { c.Problems.Add($"Attuned lists {spells.Count} spells; DS3 has {Ds3SlotLayout.AttunementSlots} attunement records"); return null; }
+        var held = ip != null
+            ? ip.Finals.Where(f => !f.Placeholder).Select(f => f.TypedId).ToHashSet()
+            : L.Entries(Ds3ItemList.Held).Select(e => e.TypedId).ToHashSet();
+        int before = c.Problems.Count;
+        foreach (var g in spells.GroupBy(x => x).Where(g => g.Count() > 1))
+            c.Problems.Add($"Attuned lists spell {g.Key} {g.Count()} times");
+        foreach (int id in spells)
+        {
+            if (id is <= 0 or > 0x0FFFFFFF) { c.Problems.Add($"Attuned: {id} is not a goods id"); continue; }
+            if (!_names.IsMagicRow(id) && !allowMod) c.Problems.Add($"Attuned: {id} is not a Magic row of the vanilla regulation (allow mod ids to write a modded spell)");
+            if (!held.Contains(GoodsTyped | (uint)id)) c.Problems.Add($"Attuned: spell {Describe(GoodsTyped | (uint)id)} is not held after the write; a spell must be in the inventory to be attuned");
+        }
+        if (c.Problems.Count > before) return null;
+        int slots = GameRules.AttunementSlots(Game.Ds3, atn);
+        if (spells.Count > slots)
+            c.Warnings.Add($"Attuned: {spells.Count} spells at ATN {atn}, which gives {slots} slot(s) without rings, and some spells take more than one; how the game treats too many is unknown (needs in-game check)");
+        c.Warnings.Add("Attuned: the attuned-record encoding (spell id, 0xFFFFFFFF) comes from er-save-manager and has not been seen in a game-written save (docs/research/ds3-attunement.md)");
+        return spells.ToArray();
+    }
+
+    static void WriteAttunement(Ds3ByteEditor ed, Ds3SlotLayout L, int[] spells)
+    {
+        for (int k = 0; k < Ds3SlotLayout.AttunementSlots; k++)
+        {
+            ed.WriteU32(L.Attunement + 8 * k, k < spells.Length ? (uint)spells[k] : EmptyId);
+            ed.WriteU32(L.Attunement + 8 * k + 4, k < spells.Length ? AttunedTail : 0);
+        }
+        int selField = L.Attunement + Ds3SlotLayout.AttunementSlots * 8;
+        int sel = (int)Ds3SlotLayout.U32(ed.Data, selField);
+        ed.WriteI32(selField, spells.Length == 0 ? -1 : sel >= 0 && sel < spells.Length ? sel : 0);
     }
 
     static readonly int[] StatRel =
@@ -583,7 +628,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             if (!byIndex.TryGetValue(idx, out var xh)) { c.Problems.Add($"extra item slot {k} points at index 0x{idx:X}, which no held entry has"); return null; }
             extraRefs.Add(idx);
         }
-        var attuned = L.AttunedSpells();
+        var attuned = plan.Attuned ?? L.AttunedSpells();
         c.Checks.Add($"inventory validates: {held.Count} held + {key.Count} key entries, handles match gaitem ids, index = 0x80 + position, 22 equip slots and 10 quick slots agree with the inventory and the second id copy");
 
         // --- resolve the plan's items ---
@@ -656,7 +701,12 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 continue;
             }
             if (e.Kind == 4 && _names.IsMagicRow(e.Id) && attuned.Contains(e.Id))
-            { c.Problems.Add($"the plan removes attuned spell {Describe(e.TypedId)}; the attunement record layout is unverified, so the writer does not edit it (unattune it in game, or keep the spell)"); return null; }
+            {
+                c.Problems.Add(plan.Attuned != null
+                    ? $"the plan removes spell {Describe(e.TypedId)}, which Attuned lists; drop it from Attuned or keep the spell"
+                    : $"the plan removes attuned spell {Describe(e.TypedId)}; list the spells that stay attuned in Attuned, or keep the spell");
+                return null;
+            }
             removed.Add(e);
         }
 
@@ -1225,6 +1275,24 @@ public sealed class Ds3SaveWriter : ISaveWriter
             if (ch.SoulLevel != newSl) c.Problems.Add($"re-read soul level {ch.SoulLevel} != {newSl}");
         }
         if (plan.Souls is long s) { fieldsChecked++; if (ch.Souls != s) c.Problems.Add($"re-read souls {ch.Souls} != {s}"); }
+        if (plan.Attuned != null)
+        {
+            fieldsChecked++;
+            var got = NL.AttunedSpells();
+            if (!got.SequenceEqual(plan.Attuned)) c.Problems.Add($"re-read attuned {string.Join(",", got)} != {string.Join(",", plan.Attuned)}");
+            var spells = (ch.Equipped?.Spells ?? []).Where(x => x != null).Select(x => x!.Value).ToList();
+            if (!spells.SequenceEqual(plan.Attuned)) c.Problems.Add($"re-read loadout spells {string.Join(",", spells)} != Attuned");
+            for (int k = 0; k < Ds3SlotLayout.AttunementSlots; k++)
+            {
+                uint id = Ds3SlotLayout.U32(NL.Data, NL.Attunement + 8 * k), tail = Ds3SlotLayout.U32(NL.Data, NL.Attunement + 8 * k + 4);
+                bool ok = k < plan.Attuned.Count ? id == (uint)plan.Attuned[k] && tail == AttunedTail : id == EmptyId && tail == 0;
+                if (!ok) c.Problems.Add($"attunement record {k} reads back (0x{id:X}, 0x{tail:X})");
+            }
+            int sel = (int)Ds3SlotLayout.U32(NL.Data, NL.Attunement + Ds3SlotLayout.AttunementSlots * 8);
+            if (plan.Attuned.Count == 0 ? sel != -1 : sel < 0 || sel >= plan.Attuned.Count)
+                c.Problems.Add($"selected attunement record {sel} is outside the {plan.Attuned.Count} attuned");
+            else c.Checks.Add($"attunement: {plan.Attuned.Count} record(s) read back in order, the rest empty, selected record {sel}");
+        }
         if (ch.Warnings.Any(w => w.StartsWith("soul level") && w.Contains("attribute sum"))) c.Problems.Add("re-read: soul level != attribute sum - 89");
         foreach (var w in ch.Warnings.Where(w => w.Contains("do not match the held inventory") || w.Contains("differ from their gaitem entry") || (edited.Count > 0 && w.StartsWith("load-screen"))))
             c.Problems.Add($"re-read warning: {w}");
