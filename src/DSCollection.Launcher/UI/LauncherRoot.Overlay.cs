@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Overlay;
+using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.UI.Shell;
 using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
@@ -17,6 +18,8 @@ namespace DSCollection.Launcher.UI;
 public partial class LauncherRoot
 {
     OverlayHost? _overlay;
+    // Trips from the running game to another one (Travel while the launcher is over a game, or the overlay's own Travel).
+    OverlayTravel? _travel;
     bool _inGame, _overlayPreview;
     // The window as it was before it went over the game.
     DisplayServer.WindowMode _savedMode;
@@ -83,6 +86,17 @@ public partial class LauncherRoot
             _overlay.Received += e => Callable.From(() => OnOverlayEvent(e)).CallDeferred();
             _overlay.Start();
             GD.Print("Overlay: serving the in-game overlay pipe");
+
+            var steps = new LauncherTravelSteps(
+                g => SaveSyncRecord.Load(_characters.Directory, g)?.SavePath ?? _settings.For(g).SavePath,
+                _readBack,
+                g => new LaunchRequest(g, _settings.For(g).SavePath, null, null),
+                (g, _) => OnMainThread(() => LaunchIntoAsync(g)));
+            steps.Status += line => GD.Print($"Travel: {line}");
+            // Bonfire warps are not in the boot yet (the target continues at its last bonfire), so every trip is allowed;
+            // the overlay's destination list is the launcher's own.
+            _travel = new OverlayTravel(new QuitAnswers(_overlay), steps, (_, _) => true);
+            _travel.Status += line => GD.Print($"Travel: {line}");
         }
 
         // DSC_OVERLAY_PREVIEW=1 shows the in-game state without a game (for screenshots): over the current window.
@@ -119,14 +133,50 @@ public partial class LauncherRoot
                 RaiseLauncher();
                 break;
             case OverlayEvent.TravelRequested travel:
-                // TODO(cross-game travel from the overlay): the launcher's TravelAsync starts a game but has no
-                // quitout -> at_title -> close -> read back -> write -> boot path yet. Core's OverlayTravel runs exactly
-                // that over ITravelSteps; the launcher needs an ITravelSteps on its save sync, ReadBackStep and GameBooter
-                // (BootSettingsFor + WarpBonfire). Until then nothing is closed or written.
-                GD.Print($"Overlay: travel to {travel.Game} bonfire {travel.BonfireId} asked; cross-game travel is not wired in the launcher yet");
-                _ = _overlay?.SendAsync(OverlayProtocol.Toast("Travel to another game from the launcher's Home for now"));
+                // The same trip as Travel on Home while over the game: quit to title, close fast, read back, launch.
+                // (Bonfire warps are not in the boot yet: the target continues at its last bonfire.)
+                GD.Print($"Overlay: travel to {travel.Game} bonfire {travel.BonfireId} asked");
+                if (travel.Game == _overlay?.ConnectedGame)
+                    _ = _overlay?.SendAsync(OverlayProtocol.Toast("Use the game's own Travel menu for this game"));
+                else
+                    _ = TravelAsync(travel.Game);
                 break;
         }
+    }
+
+    /// <summary>Runs <paramref name="work"/> on the main thread (travel steps run on the thread pool) and gives its result.</summary>
+    Task<bool> OnMainThread(Func<Task<bool>> work)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async void Run()
+        {
+            try { done.SetResult(await work()); }
+            catch (Exception e) { done.SetException(e); }
+        }
+        Callable.From(Run).CallDeferred();
+        return done.Task;
+    }
+
+    /// <summary>
+    /// The overlay link as <see cref="OverlayTravel"/> sees it: only the game's answers to a quit (at_title, quit_failed).
+    /// Travel requests go through <see cref="OnOverlayEvent"/>, so a trip always runs under the launcher's curtain.
+    /// </summary>
+    sealed class QuitAnswers : IOverlayLink
+    {
+        readonly OverlayHost _host;
+
+        public QuitAnswers(OverlayHost host)
+        {
+            _host = host;
+            _host.Received += e =>
+            {
+                if (e is OverlayEvent.AtTitle or OverlayEvent.QuitFailed) Received?.Invoke(e);
+            };
+        }
+
+        public event Action<OverlayEvent>? Received;
+        public Game? ConnectedGame => _host.ConnectedGame;
+        public Task SendAsync(string text, CancellationToken ct = default) => _host.SendAsync(text, ct);
     }
 
     /// <summary>Puts the window borderless and on top exactly over the game window, in front.</summary>

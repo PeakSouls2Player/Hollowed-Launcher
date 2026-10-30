@@ -40,6 +40,33 @@ public sealed class LaunchTests : IDisposable
     }
 
     [Fact]
+    public async Task Steps_run_before_the_start_gate_opens_and_the_game_waits_for_it()
+    {
+        var starter = new FakeStarter();
+        var launcher = new GameLauncher(new LauncherSettings()) { StarterOverride = (_, _) => Task.FromResult<IGameStarter?>(starter) };
+        launcher.AddStep(new Step(true));
+        var gate = new TaskCompletionSource();
+        var launch = launcher.LaunchAsync(new LaunchRequest(Game.Ds3, null, null, null), default, gate.Task);
+        await Task.Delay(100);
+        Assert.False(launch.IsCompleted);
+        Assert.Empty(starter.Started);
+        gate.SetResult();
+        var outcome = await launch;
+        Assert.True(outcome.Started);
+        Assert.Equal([Game.Ds3], starter.Started);
+        Assert.Contains(outcome.Log, l => l.StartsWith("Step timing: ok-step ") && l.EndsWith(" ms in all"));
+    }
+
+    [Fact]
+    public async Task A_failing_step_never_waits_for_the_gate()
+    {
+        var launcher = new GameLauncher(new LauncherSettings());
+        launcher.AddStep(new Step(false));
+        var outcome = await launcher.LaunchAsync(new LaunchRequest(Game.Ds3, null, null, null), default, new TaskCompletionSource().Task);
+        Assert.False(outcome.Started);
+    }
+
+    [Fact]
     public async Task Pending_loadout_is_recorded_before_the_game_starts()
     {
         var starter = new FakeStarter();

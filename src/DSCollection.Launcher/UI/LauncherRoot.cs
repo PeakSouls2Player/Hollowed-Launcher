@@ -2,6 +2,7 @@ using System.Diagnostics;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Online;
+using DSCollection.Core.Overlay;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Difficulty;
 using DSCollection.Launcher.Model.Journey;
@@ -56,6 +57,7 @@ public partial class LauncherRoot : Control
     int _page = -1;
     Game _world;
     bool _launching, _titleShowing;
+    Task _curtainUp = Task.CompletedTask;
 
     public override void _Ready()
     {
@@ -224,7 +226,7 @@ public partial class LauncherRoot : Control
                     return "Started normally (skip-title boot is off in Settings).";
                 }
                 var result = await booter.BootAsync(game, start, BootSettingsFor(game), ct);
-                return $"Boot: {result.Outcome} ({result.Detail})";
+                return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
             };
         }
 
@@ -419,27 +421,40 @@ public partial class LauncherRoot : Control
     async Task TravelAsync(Game game)
     {
         if (_launching) return;
+        // One Dark Souls game at a time. Over the game it is already in, Travel just goes back to it.
+        var running = RunningGame();
+        if (running == game && _inGame)
+        {
+            BackToGame();
+            return;
+        }
         _launching = true;
         _audio.Confirm();
         _audio.Travel();
         _audio.FadeOutAll(2f);
         BeginTravel(game);
+        // The curtain takes 1.2 s to come up. The launch's steps run meanwhile; the game starts once it is up.
+        _curtainUp = Task.Delay(1200);
         try
         {
-            await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
-            // The inventory's request carries its edited loadout when it shows this game's character.
-            var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
-            var launchedUtc = DateTime.UtcNow;
-            var outcome = await _launcher.LaunchAsync(request);
-            _curtain.Finish(outcome);
-            if (outcome.Started)
-                _ = PostExit.RunAfterExitAsync(request, outcome,
-                    request.Mode == PlayMode.Classic ? new IPostExitStep[] { new SwitchBackStep(_profiles) } : [_readBack], launchedUtc).ContinueWith(t =>
-                    Callable.From(() =>
-                    {
-                        GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
-                        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
-                    }).CallDeferred());
+            if (running is { } from)
+            {
+                // From one game to another: the running game quits to its title (it saves), closes fast, its save is
+                // read back, then the target launches. The curtain covers all of it. Needs the in-game overlay, which
+                // is what asks the game to quit; without it the player quits first.
+                if (from == game || _travel == null || _overlay?.ConnectedGame != from)
+                {
+                    _curtain.Fail(from == game
+                        ? $"{GameInfo.Of(from).Name} is already running."
+                        : $"{GameInfo.Of(from).Name} is still running. Quit it from its menu first, then travel.");
+                    return;
+                }
+                var trip = await _travel.TravelAsync(from, game, 0);
+                GD.Print($"Travel: {trip.Message}");
+                if (trip.Outcome != TravelOutcome.Arrived && _curtain.Visible) _curtain.Fail(trip.Message);
+                return;
+            }
+            await LaunchIntoAsync(game);
         }
         catch (Exception ex)
         {
@@ -447,6 +462,44 @@ public partial class LauncherRoot : Control
         }
         // A finished game changes saves: read them again when the launcher gets focus back.
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+    }
+
+    /// <summary>The launch itself, under a curtain that is already up: steps, start, boot, read back after exit.</summary>
+    async Task<bool> LaunchIntoAsync(Game game)
+    {
+        // The inventory's request carries its edited loadout when it shows this game's character.
+        var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
+        var launchedUtc = DateTime.UtcNow;
+        // Off the main thread, so a step's file work never stutters the curtain coming up.
+        var curtainUp = _curtainUp;
+        var outcome = await Task.Run(() => _launcher.LaunchAsync(request, default, curtainUp));
+        foreach (var line in outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:"))) GD.Print(line);
+        _curtain.Finish(outcome);
+        if (outcome.Started)
+        {
+            // Arrived from over another game: the launcher stops being the layer on top of it.
+            if (_inGame) LeaveGame(minimise: true);
+            _ = PostExit.RunAfterExitAsync(request, outcome,
+                request.Mode == PlayMode.Classic ? new IPostExitStep[] { new SwitchBackStep(_profiles) } : [_readBack], launchedUtc).ContinueWith(t =>
+                Callable.From(() =>
+                {
+                    GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
+                    _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+                }).CallDeferred());
+        }
+        return outcome.Started;
+    }
+
+    /// <summary>The Collection game that is running now, if any.</summary>
+    static Game? RunningGame()
+    {
+        foreach (var g in GameInfo.All.Select(i => i.Game))
+        {
+            var found = Process.GetProcessesByName(GameProcesses.ProcessName(g));
+            foreach (var p in found) p.Dispose();
+            if (found.Length > 0) return g;
+        }
+        return null;
     }
 
     /// <summary>

@@ -54,6 +54,12 @@ public sealed record AutoBootSettings
     public int TimeoutMs { get; init; } = 120_000;
 
     /// <summary>
+    /// How long the character must have existed (with the loading flag down) before the boot counts as done and the game
+    /// is shown. The DLL's own default is 1500.
+    /// </summary>
+    public int SettleMs { get; init; } = 1500;
+
+    /// <summary>
     /// DS3 casts per spell ([casts] section): dscboot.dll turns the FP bar into the selected spell's casts, from the
     /// dscboot-casts.tsv GearPort's ds3-spells writes (shipped next to the DLL). Spell standard: /mnt/project-files/spells.
     /// </summary>
@@ -90,6 +96,7 @@ public sealed record AutoBootSettings
         Line(sb, "hold_ms", HoldMs);
         Line(sb, "start_delay_ms", StartDelayMs);
         Line(sb, "timeout_ms", TimeoutMs);
+        Line(sb, "settle_ms", SettleMs);
         Line(sb, "hide", Hide);
         Line(sb, "mute", Mute ? "1" : "0");
         if (Ds3Casts)

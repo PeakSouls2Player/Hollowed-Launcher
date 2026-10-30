@@ -40,15 +40,35 @@ public sealed class GameBooter
     /// <summary>The DLL's STAGE lines as they appear (boot, menus, loading, world), for a loading screen.</summary>
     public event Action<string>? StageReached;
 
+    /// <summary>Where the last boot's time went (also appended to boot-times.tsv next to the log).</summary>
+    public BootTimeline? LastTimeline { get; private set; }
+
+    public string TimesPath => Path.Combine(_workDir, BootTimeline.FileName);
+
+    // dscboot.log only ever grows (every boot appends), so a boot reads it from where it ended when this boot began.
+    private long _logStart;
+
     /// <param name="start">Starts the game (or the launcher that starts it). The returned process, if any, is not the one injected.</param>
     public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
     {
         settings ??= AutoBootSettings.DefaultFor(game);
         var dll = Stage(settings);
         var startedAfter = DateTime.Now;
+        var timeline = new BootTimeline(game, startedAfter);
+        _logStart = LogLength();
         using (start()) { }
         Report($"Waiting for {GameProcesses.ProcessName(game)}.exe");
+        var result = await BootCoreAsync(game, settings, dll, startedAfter, t => timeline = t(timeline), ct).ConfigureAwait(false);
+        timeline = timeline with { Finished = DateTime.Now, Outcome = result.Outcome.ToString() };
+        LastTimeline = timeline;
+        timeline.AppendTo(TimesPath);
+        Report(timeline.Describe());
+        return result;
+    }
 
+    private async Task<BootResult> BootCoreAsync(Game game, AutoBootSettings settings, string dll, DateTime startedAfter,
+        Action<Func<BootTimeline, BootTimeline>> note, CancellationToken ct)
+    {
         // A game started outside Steam can exit at once and be restarted by Steam with a new
         // process id, so a game that exits before the DLL reports gets one more try.
         var tried = new HashSet<int>();
@@ -58,10 +78,15 @@ public sealed class GameBooter
             if (process is null)
                 return new BootResult(BootOutcome.NoResult, "The game did not start within 90 seconds.");
             tried.Add(process.Id);
+            var seen = DateTime.Now;
+            DateTime? processStart = null;
+            try { processStart = process.StartTime; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            note(t => t with { ProcessSeen = seen, ProcessStarted = processStart });
 
             try
             {
                 DllInjector.Inject(process, dll, TimeSpan.FromSeconds(15));
+                note(t => t with { DllLoaded = DateTime.Now });
                 Report($"Boot DLL loaded into pid {process.Id}");
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -72,6 +97,7 @@ public sealed class GameBooter
             }
 
             var result = await WaitForResultAsync(process, TimeSpan.FromMilliseconds(settings.TimeoutMs + 15_000), ct).ConfigureAwait(false);
+            if (ReadLog() is { } log) note(t => t with { Stages = BootLog.StageTimes(log, process.Id) });
             if (result is null && process.HasExited) continue;
             result ??= new BootResult(BootOutcome.NoResult, "The boot DLL did not report.");
             Report($"Boot result: {result.Outcome} ({result.Detail})");
@@ -114,16 +140,24 @@ public sealed class GameBooter
             }
             var result = log == null ? null : BootLog.FindResult(log, game.Id);
             if (result is not null) return result;
-            await Task.Delay(250, ct).ConfigureAwait(false);
+            await Task.Delay(100, ct).ConfigureAwait(false);
         }
         return ReadLog() is { } last ? BootLog.FindResult(last, game.Id) : null;
     }
 
+    private long LogLength()
+    {
+        try { return new FileInfo(LogPath).Length; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
+    }
+
+    /// <summary>The log from where it ended when this boot began (all of it if it was replaced meanwhile).</summary>
     private string? ReadLog()
     {
         try
         {
             using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (_logStart <= stream.Length) stream.Position = _logStart;
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd();
         }

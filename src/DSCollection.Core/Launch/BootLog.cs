@@ -56,6 +56,30 @@ public static class BootLog
         return found;
     }
 
+    /// <summary>
+    /// When process <paramref name="pid"/> first wrote each STAGE (boot, menus, loading, world), from the DLL's own
+    /// timestamps (local time, millisecond precision). For the boot timeline in boot-times.tsv.
+    /// </summary>
+    public static IReadOnlyDictionary<string, DateTime> StageTimes(string logText, int pid)
+    {
+        var marker = $" pid={pid} STAGE ";
+        var times = new Dictionary<string, DateTime>();
+        foreach (var raw in logText.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            var at = line.IndexOf(marker, StringComparison.Ordinal);
+            if (at < 0) continue;
+            var stage = line[(at + marker.Length)..].Split(' ')[0];
+            if (!times.ContainsKey(stage) && LineTime(line) is { } t) times[stage] = t;
+        }
+        return times;
+    }
+
+    /// <summary>The "yyyy-MM-dd HH:mm:ss.fff" stamp at the start of a dscboot.log line.</summary>
+    public static DateTime? LineTime(string line) =>
+        line.Length >= 23 && DateTime.TryParseExact(line[..23], "yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeLocal, out var t) ? t : null;
+
     private static BootOutcome Parse(string word) => word switch
     {
         "ok" => BootOutcome.Ok,
