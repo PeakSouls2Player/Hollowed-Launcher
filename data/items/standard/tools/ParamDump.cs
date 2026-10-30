@@ -1,6 +1,7 @@
 using GearPort; using SoulsFormats; using System.Text.RegularExpressions;
 // dump <game> <file> <defsDir> <outDir> <paramRegex>
 var (game, file, defs, outDir, rx) = (args[0], args[1], args[2], args[3], new Regex(args[4]));
+if (game == "DS2ENC") { var raw = Lordran.Tools.Formats.Ds2RegulationCipher.Decrypt(File.ReadAllBytes(file)); file = Path.Combine(outDir + ".bnd"); File.WriteAllBytes(file, SoulsFormats.DCX.Decompress(raw).ToArray()); game = "DS2S"; }
 var gp = game switch { "DS3" => GameParams.LoadDs3(file, defs), "DS2S" => GameParams.LoadDs2(file, defs), _ => GameParams.LoadDsr(file, defs) };
 Directory.CreateDirectory(outDir);
 File.WriteAllLines(Path.Combine(outDir, "_params.txt"), gp.Params.Select(p => $"{p.Key}\t{p.Value.Rows.Count}"));

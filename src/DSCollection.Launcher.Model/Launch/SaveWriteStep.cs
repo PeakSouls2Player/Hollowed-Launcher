@@ -79,6 +79,14 @@ public sealed class SaveWriteStep : IPreLaunchStep
     /// character.json and the sync records are left as they are. For a preview and for <c>dsc character sync</c>.</summary>
     public bool DryRun { get; init; }
 
+    /// <summary>
+    /// Tests only, never set by the launcher or dsc: lets the master be written over a character of a game it has no link
+    /// in (the pre-2026-10-30 rule several save-sync tests use to get the master into a second game). Without it the step
+    /// refuses: the master goes only into its own linked slot, a slot the launcher created for it, or the slot it is
+    /// imported from.
+    /// </summary>
+    public bool WriteOverOtherCharactersForTests { get; init; }
+
     /// <summary>What the last run did, in full (the step's message is one line).</summary>
     public SaveWriteReport? LastReport { get; private set; }
 
@@ -255,6 +263,13 @@ public sealed class SaveWriteStep : IPreLaunchStep
 
         if (slot == null) return Abort(rep, $"no {gs} slot to write");
         if (current == null) return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} of {savePath} holds no character (the writers write over an existing character, they never create one)");
+        // Never write the master over a character it did not come from (2026-10-30: a launcher start on Michael's PC wrote
+        // the master ACHILLES, imported from his DS2 save, over his DS3 character "MP" because DS3 slot 2 was selected).
+        // The master may only be written into its own linked slot, a slot the launcher created for it, or the slot it is
+        // imported from right now (master == null: a round trip of that same character).
+        if (master != null && link == null && !provisioned && !WriteOverOtherCharactersForTests)
+            return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} of {savePath} holds '{current.Name}', which is not the master character '{master.Name}' " +
+                $"and was not made by the launcher: the launcher never writes the master over another character. Nothing was written");
         if (master != null && link != null && !SameCharacter(master.Name, current.Name))
             return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} of {savePath} holds '{current.Name}', not the master character '{master.Name}' (another save or a recreated character?); select the save the master was written to");
         cancel.ThrowIfCancellationRequested();

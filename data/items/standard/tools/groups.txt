@@ -9,7 +9,7 @@
 ## Estus (decided by the "Unify spell casting across games" thread; ids listed so migration has them)
 estus.flask | estus | owned | Estus Flask | #200-215 | #60155000-60155030 | #150-171 | HP only. Charges and potency come from estus.shard / estus.bone counts, never from the flask item | One flask item; level and charges rebuilt per game from canonical shards/bones used | high | spells-thread
 estus.ashen | estus | owned | Ashen Estus Flask (removed) |  |  | #190-211 | Removed: spells move to casts; Ashen charges fold into Estus charges | Never written. DS3 reader converts its charges back to Estus | high | spells-thread
-estus.shard | estus | owned | Estus Shard | +new:Estus Shard | Estus Flask Shard | Estus Shard | +1 charge each, totals clamped to DS3 (11) | DS1R has none: needs a new goods row in the DSR param patch. DS1 kindling with Humanity no longer adds charges | high | spells-thread
+estus.shard | estus | owned | Estus Shard | Estus Shard | Estus Flask Shard | Estus Shard | +1 charge each, totals clamped to DS3 (11) | DS1R has none: needs a new goods row in the DSR param patch. DS1 kindling with Humanity no longer adds charges | high | spells-thread
 estus.bone | estus | owned | Undead Bone Shard | #390-396 | Sublime Bone Dust | Undead Bone Shard | +1 potency each, totals clamped to DS3 (10) | DS1 Fire Keeper Souls count as bone shards | high | spells-thread
 estus.kindling | estus | owned | Rite of Kindling | Rite of Kindling |  |  | DS1 kindle levels are written from canonical charges | DS1 key item, stays in DS1 | high | spells-thread
 ring.estus | ring | native | Estus Ring |  |  | Estus Ring |  | DS3 +20% Estus healing. No DS1/DS2 counterpart | high |
@@ -104,7 +104,7 @@ tool.twinkling-dragon-torso | tool | native | Twinkling Dragon Torso Stone |  | 
 tool.seed-giant-tree | tool | merge | Seed of a Giant Tree |  | Seed of a Tree of Giants | Seed of a Giant Tree | | Same item, renamed | high |
 tool.flame-butterfly | tool | native | Flame Butterfly |  | Flame Butterfly |  | | | high |
 tool.silver-talisman | tool | native | Silver Talisman |  | Silver Talisman |  | | | low |
-tool.soul-vessel | tool | native | Soul Vessel |  | Soul Vessel |  | | DS2 respec; respec is a launcher stat action, not an item, in the shared character | medium |
+tool.soul-vessel | tool | world | Soul Vessel |  | Soul Vessel |  | | DS2 respec; respec is a launcher stat action, not an item, in the shared character | medium |
 tool.bonfire-ascetic | tool | native | Bonfire Ascetic |  | Bonfire Ascetic |  | | | high |
 tool.fragrant-branch | tool | native | Fragrant Branch of Yore |  | Fragrant Branch of Yore |  | | | high |
 tool.pharros-lockstone | tool | native | Pharros' Lockstone |  | Pharros' Lockstone |  | | Opens DS2 contraptions only | high |
@@ -114,7 +114,7 @@ tool.rubbish | tool | same | Rubbish | Rubbish | Rubbish | Rubbish | | | high |
 tool.pendant | tool | same | Pendant | Pendant |  | Pendant | | | high |
 tool.dried-finger | tool | merge | Dried Finger | Dried Finger | Dried Fingers | Dried Finger | | | high |
 tool.silver-pendant | tool | native | Silver Pendant | Silver Pendant |  |  | | | high |
-tool.dark-sigil | tool | native | Dark Sigil |  |  | Dark Sigil | | Londor hollowing item; hollowing itself is character state | medium |
+tool.dark-sigil | tool | world | Dark Sigil |  |  | Dark Sigil | | Londor quest item; hollowing itself is character state | medium |
 
 ## Multiplayer items
 mp.white-soapstone | multiplayer | same | White Sign Soapstone | White Sign Soapstone | White Sign Soapstone | White Sign Soapstone | | | high |

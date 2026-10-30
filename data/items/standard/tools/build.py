@@ -8,6 +8,8 @@ S = sys.argv[1]
 OUT = sys.argv[2]
 
 def load(p):
+    # ds1 = the installed DSR GameParam (spells + item patches applied), dumped to p/new
+    p = p.replace("ds1/", "new/", 1) if p.startswith("ds1/") else p
     return list(csv.DictReader(open(f"{S}/p/{p}", encoding="utf-8"), delimiter="\t"))
 
 def nm(s):
@@ -47,14 +49,22 @@ for r in load("ds3/EquipParamWeapon.tsv"):
     i = int(r["id"])
     if 400000 <= i < 409000 and i % 100 == 0 and nm(r["name"]):
         games["ds3"][("ammo", i)] = dict(name=nm(r["name"]), kind="ammo", type="", soul=0, maxNum=r["maxArrowQuantity"])
-for r in load("ds2/ItemParam.tsv"):
+# DS2 = Echoes' current pack regulation (wall12, decrypted) so Echoes' DS1 ports are present
+ECHOES = {}  # (kind, ds2 id) -> ds1 (kind, id): Echoes GoodsPorter.Id = 52M + 1000*ds1, RingPorter.Id = 43M + 1000*ds1
+for r in csv.DictReader((l for l in open("/mnt/user-data/uploads/Modding/DSCollection/data/ref/ds1-to-ds2-item-map.tsv", encoding="utf-8")), delimiter="\t"):
+    if r["result"] in ("new", "system-new") and r["kind"] in ("Goods", "Ring"):
+        d1 = int(r["ds1_id"])
+        ECHOES[("ring", 43_000_000 + 1000 * d1) if r["kind"] == "Ring" else ("goods", 52_000_000 + 1000 * d1)] = (("ring" if r["kind"] == "Ring" else "goods", d1), nm(r["ds1_name"]))
+for r in load("ds2pack/ItemParam.tsv"):
     i = int(r["id"])
     n = nm(r["name"])
-    if not (40000000 <= i < 43000000 or 50000000 <= i < 63000000 or 64000000 <= i < 65000000 or 66000000 <= i < 67000000):
+    if not (40000000 <= i < 44000000 or 50000000 <= i < 63000000 or 64000000 <= i < 65000000 or 66000000 <= i < 67000000):
         continue
     if n in ("UNKNOWN", "Empty"):
         n = ""
-    kind = "ring" if i < 43000000 else ("ammo" if 60760000 <= i <= 60960000 or i >= 66000000 else "goods")
+    if not n and (k2 := ("ring" if 43000000 <= i < 44000000 else "goods", i)) in ECHOES:
+        n = ECHOES[k2][1] + " (Echoes)"
+    kind = "ring" if i < 44000000 else ("ammo" if 60760000 <= i <= 60960000 or i >= 66000000 else "goods")
     games["ds2"][(kind, i)] = dict(name=n, kind=kind, type=r["itemTypeParamId"], soul=0, maxNum=r["maxNum"])
 # Echoes' DS1 ammo ports in DS2 carry no names in Smithbox's list; ids follow DS1's order (2000000 + 1000k -> 66000000 + 10000k)
 for k, n in {0: "Standard Arrow", 1: "Large Arrow", 2: "Feather Arrow", 5: "Moonlight Arrow", 7: "Dragonslayer Arrow",
@@ -79,8 +89,13 @@ for gm, rows in games.items():
         by_name[gm][g["name"].lower()].append(i)
 
 used = {gm: {} for gm in games}
+# progress/quest items that are not key-type rows but must never leave their save (launcher thread review, 2026-10-30)
+WORLD = {("ds2", "King's Ring"), ("ds1", "Covenant of Artorias"), ("ds3", "Dark Sigil"), ("ds3", "Loretta's Bone"),
+         ("ds3", "Ritual Spear Fragment"), ("ds3", "Divine Spear Fragment"), ("ds2", "Smelter Wedge"), ("ds2", "Soul of a Giant"),
+         ("ds2", "Soul of Nadalia, Bride of Ash"), ("ds1", "Black Eye Orb -"), ("ds1", "Book of the Guilty"), ("ds1", "Servant Roster"),
+         ("ds1", "Indictment"), ("ds2", "Petrified Something"), ("ds2", "Petrified Egg"), ("ds3", "Roster of Knights"), ("ds3", "Black Eye Orb"), ("ds2", "Covenant of Artorias (Echoes)")}
 out = []
-COLS = ["std_id", "std_name", "category", "rule", "game", "native_id", "native_name", "native_kind", "direction", "units",
+COLS = ["std_id", "std_name", "category", "rule", "game", "native_id", "native_name", "native_kind", "direction", "units", "max_num",
         "balance", "notes", "confidence", "owner"]
 
 def add(std, game, nid, direction, units):
@@ -91,7 +106,7 @@ def add(std, game, nid, direction, units):
     used[game][nid] = std["std_id"]
     g = games[game].get(nid, {"name": "", "kind": ""})
     out.append({**std, "game": game, "native_id": nid[1], "native_name": g["name"], "native_kind": g["kind"],
-                "direction": direction, "units": units})
+                "direction": direction, "units": units, "max_num": g.get("maxNum", "")})
 
 def resolve(game, tok):
     tok = tok.strip()
@@ -138,6 +153,16 @@ for line in open(f"{S}/an/groups.txt", encoding="utf-8"):
         if r["std_id"] == std["std_id"] and r["direction"] == "in" and (re.search(r"\+\d+$", r["native_name"]) or r["category"] == "estus"):
             r["direction"] = "tier"
 
+# ---- Echoes ports: a DS2 copy of a DS1 item joins its DS1 item's standard (written to DS2 only when DS2 has no own item)
+for k2, (k1, n1) in ECHOES.items():
+    if k2 not in games["ds2"] or k2 in used["ds2"] or k1 not in used["ds1"]:
+        continue
+    sid = used["ds1"][k1]
+    std = next(r for r in out if r["std_id"] == sid)
+    std = {x: std[x] for x in ("std_id", "std_name", "category", "rule", "balance", "notes", "confidence", "owner")}
+    has_own = any(r["std_id"] == sid and r["game"] == "ds2" and r["direction"] == "both" for r in out)
+    add(std, "ds2", k2, "in" if has_own else "both", 1)
+
 # ---- soul items: one standard per soul value
 soul_std = {}
 for game, rows in games.items():
@@ -163,7 +188,7 @@ for game, rows in games.items():
             continue
         n = g["name"]
         boss = (game in ("ds1", "ds3") and 700 <= i < 800 and g["kind"] == "goods") or (game == "ds2" and 64000000 <= i < 65000000)
-        world = (game in ("ds1", "ds3") and g["kind"] == "goods" and g["type"] == "1") or (game == "ds2" and g["type"] == "9000")
+        world = (game, n) in WORLD or (game in ("ds1", "ds3") and g["kind"] == "goods" and g["type"] == "1") or (game == "ds2" and g["type"] == "9000")
         tiered = re.search(r"\+\d+$", n)
         slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"\+\d+$", "", n).lower()).strip("-")
         if boss:
@@ -182,6 +207,33 @@ for game, rows in games.items():
         if tiered:
             std = {**std, "std_name": re.sub(r"\+\d+$", "", n)}
         add(std, game, key, "tier" if tiered else "both", 1)
+
+# auto-made DS1 standards (boss souls, native rings/goods) get their Echoes port too; world items stay per game
+for k2, (k1, n1) in ECHOES.items():
+    if k2 not in games["ds2"] or k1 not in used["ds1"]:
+        continue
+    sid1 = used["ds1"][k1]
+    r1 = next(r for r in out if r["std_id"] == sid1)
+    if r1["rule"] == "world" or used["ds2"].get(k2) == sid1:
+        continue
+    # move the DS2 copy from its own auto standard into the DS1 one
+    for r in out:
+        if r["game"] == "ds2" and (r["native_kind"], r["native_id"]) == k2:
+            r.update({x: r1[x] for x in ("std_id", "std_name", "category", "balance", "notes", "confidence", "owner")})
+            r["rule"] = "same" if r1["rule"] == "native" else r1["rule"]
+            r["direction"] = "both"
+            used["ds2"][k2] = sid1
+    for r in out:
+        if r["std_id"] == sid1 and r1["rule"] == "native":
+            r["rule"] = "same"
+            r["notes"] = "Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)"
+
+span = defaultdict(set)
+for r in out:
+    span[r["std_id"]].add(r["game"])
+for r in out:
+    if r["rule"] == "native" and len(span[r["std_id"]]) > 1:
+        r["rule"] = "same"
 
 with open(OUT, "w", encoding="utf-8", newline="") as o:
     o.write("# DSCollection cross-game item standard. One row per (standard item, game, native item). Generated by build.py from\n")

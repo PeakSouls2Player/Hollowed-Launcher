@@ -108,7 +108,7 @@ cure.bleed	Bloodred Moss Clump	cure	same	ds3	270	Bloodred Moss Clump	goods	both	
 cure.frost	Rime-blue Moss Clump	cure	native	ds3	276	Rime-blue Moss Clump	goods	both	1	99			high	
 cure.curse	Purging Stone	cure	same	ds1	274	Purging Stone	goods	both	1	99		DS2 curse is petrification (Fragrant Branch, world item)	high	
 cure.curse	Purging Stone	cure	same	ds3	274	Purging Stone	goods	both	1	99		DS2 curse is petrification (Fragrant Branch, world item)	high	
-cure.egg	Egg Vermifuge	cure	native	ds1	275	Egg Vermifuge	goods	both	1	99			high	
+cure.egg	Egg Vermifuge	cure	same	ds1	275	Egg Vermifuge	goods	both	1	99			high	
 cure.aromatic-ooze	Aromatic Ooze	cure	native	ds2	60240000	Aromatic Ooze	goods	both	1	99		Bonfire maps it to Purple Moss Clump; its DS2 effect is not confirmed from params (DS2 SpEffectParam is not in the regulation), so it stays native until checked	low	
 buff.green-blossom	Green Blossom	buff	same	ds1	260	Green Blossom	goods	both	1	99		Stamina regen in all three	high	
 buff.green-blossom	Green Blossom	buff	same	ds2	60310000	Green Blossom	goods	both	1	99		Stamina regen in all three	high	
@@ -131,7 +131,7 @@ buff.resin.bleed	Carthus Rouge	buff	merge	ds2	60290000	Bleeding Serum	goods	both
 buff.resin.bleed	Carthus Rouge	buff	merge	ds3	335	Carthus Rouge	goods	both	1	5			high	
 buff.bundle.fire	Charcoal Pine Bundle	buff	native	ds3	340	Charcoal Pine Bundle	goods	both	1	20		Short (11 s) thrown/applied buff, not merged with the 60 s resin	high	
 buff.bundle.lightning	Gold Pine Bundle	buff	native	ds3	341	Gold Pine Bundle	goods	both	1	20			high	
-buff.transient-curse	Transient Curse	buff	native	ds1	312	Transient Curse	goods	both	1	99			high	
+buff.transient-curse	Transient Curse	buff	same	ds1	312	Transient Curse	goods	both	1	99			high	
 buff.def.magic	Blue Bug Pellet	buff	merge	ds2	60160000	Small Blue Burr	goods	both	1	99	Native durations kept	Element defence buff	medium	
 buff.def.magic	Blue Bug Pellet	buff	merge	ds3	458	Blue Bug Pellet	goods	both	1	5	Native durations kept	Element defence buff	medium	
 buff.def.fire	Red Bug Pellet	buff	merge	ds2	60180000	Small Orange Burr	goods	both	1	99			medium	
@@ -240,7 +240,7 @@ tool.pendant	Pendant	tool	same	ds3	376	Pendant	goods	both	1	99			high
 tool.dried-finger	Dried Finger	tool	merge	ds1	385	Dried Finger	goods	both	1	1			high	
 tool.dried-finger	Dried Finger	tool	merge	ds2	62000000	Dried Fingers	goods	both	1	1			high	
 tool.dried-finger	Dried Finger	tool	merge	ds3	385	Dried Finger	goods	both	1	1			high	
-tool.silver-pendant	Silver Pendant	tool	native	ds1	220	Silver Pendant	goods	both	1	99			high	
+tool.silver-pendant	Silver Pendant	tool	same	ds1	220	Silver Pendant	goods	both	1	99			high	
 tool.dark-sigil	Dark Sigil	tool	world	ds3	490	Dark Sigil	goods	both	1	8		Londor quest item; hollowing itself is character state	medium	
 mp.white-soapstone	White Sign Soapstone	multiplayer	same	ds1	100	White Sign Soapstone	goods	both	1	1			high	
 mp.white-soapstone	White Sign Soapstone	multiplayer	same	ds2	62030000	White Sign Soapstone	goods	both	1	1			high	
@@ -289,7 +289,7 @@ token.protector	Proof of a Concord Kept	covenant	merge	ds2	62100000	Token of Fid
 token.protector	Proof of a Concord Kept	covenant	merge	ds3	372	Proof of a Concord Kept	goods	both	1	99		Token for punishing invaders/sinners (Darkmoon, Blue Sentinels). Echoes already maps Souvenir -> Token of Fidelity	high	
 token.invader	Pale Tongue	covenant	merge	ds2	62110000	Token of Spite	goods	both	1	99		Token for successful invasions	medium	
 token.invader	Pale Tongue	covenant	merge	ds3	373	Pale Tongue	goods	both	1	99		Token for successful invasions	medium	
-token.gravelord	Eye of Death	covenant	native	ds1	109	Eye of Death	goods	both	1	99			high	
+token.gravelord	Eye of Death	covenant	same	ds1	109	Eye of Death	goods	both	1	99			high	
 token.dragon-remnant	Dragon Scale (DS2)	covenant	native	ds2	62130000	Dragon Scale	goods	both	1	99		Not DS1's Dragon Scale: DS1's is an upgrade material (see upgrade.boss)	medium	
 token.rat-tail	Rat Tail	covenant	native	ds2	62140000	Rat Tail	goods	both	1	99			high	
 token.awestone	Awestone	covenant	native	ds2	62150000	Awestone	goods	both	1	99			high	
@@ -508,7 +508,7 @@ ring.durability	Wood Grain Ring	ring	merge	ds2	40120002	Bracing Knuckle Ring+2	r
 ring.durability	Wood Grain Ring	ring	merge	ds3	20140	Wood Grain Ring	ring	both	1	1		Weapon durability	high	
 ring.durability	Wood Grain Ring	ring	merge	ds3	20141	Wood Grain Ring+1	ring	tier	1	1		Weapon durability	high	
 ring.durability	Wood Grain Ring	ring	merge	ds3	20142	Wood Grain Ring+2	ring	tier	1	1		Weapon durability	high	
-ring.dark-wood-grain	Dark Wood Grain Ring	ring	native	ds1	128	Dark Wood Grain Ring	ring	both	1	1			high	
+ring.dark-wood-grain	Dark Wood Grain Ring	ring	same	ds1	128	Dark Wood Grain Ring	ring	both	1	1			high	
 ring.stat.int	Scholar Ring	ring	merge	ds2	40210000	Ring of Knowledge	ring	both	1	1		+INT	medium	
 ring.stat.int	Scholar Ring	ring	merge	ds3	20150	Scholar Ring	ring	both	1	1		+INT	medium	
 ring.stat.fth	Priestess Ring	ring	merge	ds2	40220000	Ring of Prayer	ring	both	1	1		+FTH	medium	
@@ -625,6 +625,40 @@ covenant.way-of-blue	Way of Blue	covenant	merge	ds2	40740000	Blue Seal	ring	both
 covenant.way-of-blue	Way of Blue	covenant	merge	ds3	10060	Way of Blue	covenant	both	1	1			medium	multiplayer-thread
 covenant.darkmoon	Blade of the Darkmoon	covenant	merge	ds1	102	Darkmoon Blade Covenant Ring	ring	both	1	1			medium	multiplayer-thread
 covenant.darkmoon	Blade of the Darkmoon	covenant	merge	ds3	10000	Blade of the Darkmoon	covenant	both	1	1			medium	multiplayer-thread
+ring.equip-load	Havel's Ring	ring	merge	ds2	43100000	Havel's Ring (Echoes)	ring	in	1	1	Native values: DS1 x1.5 is far above DS3 x1.15; recommend DSR patch to DS3's value	Royal Soldier's Ring is DS2's equip-load ring	medium	
+covenant.darkmoon	Blade of the Darkmoon	covenant	merge	ds2	43102000	Darkmoon Blade Covenant Ring (Echoes)	ring	both	1	1			medium	multiplayer-thread
+ring.def.fire	Flame Stoneplate Ring	ring	merge	ds2	43105000	Flame Stoneplate Ring (Echoes)	ring	in	1	1			high	
+ring.def.lightning	Thunder Stoneplate Ring	ring	merge	ds2	43106000	Thunder Stoneplate Ring (Echoes)	ring	in	1	1			high	
+ring.def.magic	Magic Stoneplate Ring	ring	merge	ds2	43107000	Spell Stoneplate Ring (Echoes)	ring	in	1	1			high	
+ring.def.all-elements	Speckled Stoneplate Ring	ring	same	ds2	43108000	Speckled Stoneplate Ring (Echoes)	ring	both	1	1			high	
+ring.life	Life Ring	ring	merge	ds2	43111000	Tiny Being's Ring (Echoes)	ring	in	1	1		DS1 Tiny Being's Ring = +5% HP, the same job	high	
+ring.attune.1	Saint's Ring	ring	owned	ds2	43114000	White Seance Ring (Echoes)	ring	in	1	1		+1 slot (DS2 band adds more per tier)	high	spells-thread
+ring.bellowing	Bellowing Dragoncrest Ring	ring	same	ds2	43115000	Bellowing Dragoncrest Ring (Echoes)	ring	both	1	1			high	
+ring.dusk-crown	Dusk Crown Ring	ring	same	ds2	43116000	Dusk Crown Ring (Echoes)	ring	both	1	1			high	spells-thread
+ring.hornet	Hornet Ring	ring	same	ds2	43117000	Hornet Ring (Echoes)	ring	both	1	1			high	
+ring.stealth	Obscuring Ring	ring	merge	ds2	43124000	Ring of Fog (Echoes)	ring	both	1	1			low	
+ring.sacrifice	Ring of Sacrifice	ring	merge	ds2	43126000	Ring of Sacrifice (Echoes)	ring	in	1	1		Breaks on death, keeps souls	high	
+ring.sacrifice-rare	Rare Ring of Sacrifice	ring	merge	ds2	43127000	Rare Ring of Sacrifice (Echoes)	ring	in	1	1		Stronger sacrifice ring (DS2 one is repairable); DS3 has none	medium	
+ring.dark-wood-grain	Dark Wood Grain Ring	ring	same	ds2	43128000	Dark Wood Grain Ring (Echoes)	ring	both	1	1			high	
+ring.hp-regen	Sun Princess Ring	ring	merge	ds2	43130000	Ring of the Sun Princess (Echoes)	ring	in	1	1		Name trap: DS1's ring boosts healing miracles, DS3's regenerates HP; grouped by name, DS2 joins by function	low	
+ring.favor	Ring of Favor	ring	merge	ds2	43143000	Ring of Favor and Protection (Echoes)	ring	both	1	1	DS1 +20%/20%/20% vs DS3 +3% HP/+5% load/+9% stamina; recommend DSR patch to DS3's value		high	
+ring.leo	Leo Ring	ring	merge	ds2	43144000	Leo Ring (Echoes)	ring	in	1	1			high	
+ring.durability	Wood Grain Ring	ring	merge	ds2	43145000	East Wood Grain Ring (Echoes)	ring	in	1	1		Weapon durability	high	
+ring.wolf	Wolf Ring	ring	same	ds2	43146000	Wolf Ring (Echoes)	ring	both	1	1			high	
+ring.sun-firstborn	Ring of the Sun's First Born	ring	same	ds2	43148000	Ring of the Sun's Firstborn (Echoes)	ring	both	1	1			high	
+ring.attune.1	Saint's Ring	ring	owned	ds2	43149000	Darkmoon Seance Ring (Echoes)	ring	in	1	1		+1 slot (DS2 band adds more per tier)	high	spells-thread
+ring.calamity	Calamity Ring	ring	same	ds2	43150000	Calamity Ring (Echoes)	ring	both	1	1			high	
+token.gravelord	Eye of Death	covenant	same	ds2	52109000	Eye of Death (Echoes)	goods	both	1	99			high	
+tool.silver-pendant	Silver Pendant	tool	same	ds2	52220000	Silver Pendant (Echoes)	goods	both	1	1			high	
+cure.bleed	Bloodred Moss Clump	cure	same	ds2	52270000	Bloodred Moss Clump (Echoes)	goods	both	1	99			high	
+cure.poison	Purple Moss Clump	cure	merge	ds2	52271000	Purple Moss Clump (Echoes)	goods	in	1	99			high	
+cure.toxic	Blooming Purple Moss Clump	cure	same	ds2	52272000	Blooming Purple Moss Clump (Echoes)	goods	both	1	99		DS2 has no toxic cure item	high	
+cure.curse	Purging Stone	cure	same	ds2	52274000	Purging Stone (Echoes)	goods	both	1	99		DS2 curse is petrification (Fragrant Branch, world item)	high	
+cure.egg	Egg Vermifuge	cure	same	ds2	52275000	Egg Vermifuge (Echoes)	goods	both	1	99			high	
+buff.transient-curse	Transient Curse	buff	same	ds2	52312000	Transient Curse (Echoes)	goods	both	1	99			high	
+tool.binoculars	Binoculars	tool	same	ds2	52371000	Binoculars (Echoes)	goods	both	1	1			high	
+tool.pendant	Pendant	tool	same	ds2	52376000	Pendant (Echoes)	goods	both	1	99			high	
+mp.carving.help	Help me! Carving	multiplayer	same	ds2	52514000	Help me! Carving (Echoes)	goods	both	1	1			high	
 soul.200	Soul item worth 200 souls	soul	value	ds1	400	Soul of a Lost Undead	goods	both	1	99	Converted by soul value: a game without a 200-soul item gets its native items that add up to the value, remainder added to held souls	Matched by value, not name: DS1 Soul of a Nameless Soldier = 800 but DS3's = 2000; Bonfire's Proud Knight -> Proud Paladin map is 2000 -> 500	high	
 soul.400	Soul item worth 400 souls	soul	value	ds1	401	Large Soul of a Lost Undead	goods	both	1	99	Converted by soul value: a game without a 400-soul item gets its native items that add up to the value, remainder added to held souls	Matched by value, not name: DS1 Soul of a Nameless Soldier = 800 but DS3's = 2000; Bonfire's Proud Knight -> Proud Paladin map is 2000 -> 500	high	
 soul.800	Soul item worth 800 souls	soul	value	ds1	402	Soul of a Nameless Soldier	goods	both	1	99	Converted by soul value: a game without a 800-soul item gets its native items that add up to the value, remainder added to held souls	Matched by value, not name: DS1 Soul of a Nameless Soldier = 800 but DS3's = 2000; Bonfire's Proud Knight -> Proud Paladin map is 2000 -> 500	high	
@@ -672,22 +706,22 @@ world.ds1.servant-roster	Servant Roster	key	world	ds1	112	Servant Roster	goods	b
 world.ds1.black-eye-orb	Black Eye Orb -	key	world	ds1	115	Black Eye Orb -	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.black-eye-orb	Black Eye Orb -	key	world	ds1	116	Black Eye Orb -	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.indictment	Indictment	key	world	ds1	373	Indictment	goods	both	1	99		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
-goods.ds1.copper-coin	Copper Coin	goods	native	ds1	381	Copper Coin	goods	both	1	99		No counterpart in the other games: held in the launcher stash while playing them	high	
-goods.ds1.silver-coin	Silver Coin	goods	native	ds1	382	Silver Coin	goods	both	1	99		No counterpart in the other games: held in the launcher stash while playing them	high	
-goods.ds1.gold-coin	Gold Coin	goods	native	ds1	383	Gold Coin	goods	both	1	99		No counterpart in the other games: held in the launcher stash while playing them	high	
+goods.ds1.copper-coin	Copper Coin	goods	same	ds1	381	Copper Coin	goods	both	1	99		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+goods.ds1.silver-coin	Silver Coin	goods	same	ds1	382	Silver Coin	goods	both	1	99		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+goods.ds1.gold-coin	Gold Coin	goods	same	ds1	383	Gold Coin	goods	both	1	99		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
 world.ds1.peculiar-doll	Peculiar Doll	key	world	ds1	384	Peculiar Doll	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
-boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	boss-soul	native	ds1	700	Soul of Quelaag	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-sif	Soul of Sif	boss-soul	native	ds1	701	Soul of Sif	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	boss-soul	native	ds1	702	Soul of Gwyn, Lord of Cinder	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	boss-soul	native	ds1	703	Core of an Iron Golem	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	boss-soul	native	ds1	704	Soul of Ornstein	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	boss-soul	native	ds1	705	Soul of the Moonlight Butterfly	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-smough	Soul of Smough	boss-soul	native	ds1	706	Soul of Smough	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	boss-soul	native	ds1	707	Soul of Priscilla	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	boss-soul	native	ds1	708	Soul of Gwyndolin	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.guardian-soul	Guardian Soul	boss-soul	native	ds1	709	Guardian Soul	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-artorias	Soul of Artorias	boss-soul	native	ds1	710	Soul of Artorias	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-boss-soul.ds1.soul-of-manus	Soul of Manus	boss-soul	native	ds1	711	Soul of Manus	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	boss-soul	same	ds1	700	Soul of Quelaag	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-sif	Soul of Sif	boss-soul	same	ds1	701	Soul of Sif	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	boss-soul	same	ds1	702	Soul of Gwyn, Lord of Cinder	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	boss-soul	same	ds1	703	Core of an Iron Golem	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	boss-soul	same	ds1	704	Soul of Ornstein	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	boss-soul	same	ds1	705	Soul of the Moonlight Butterfly	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-smough	Soul of Smough	boss-soul	same	ds1	706	Soul of Smough	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	boss-soul	same	ds1	707	Soul of Priscilla	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	boss-soul	same	ds1	708	Soul of Gwyndolin	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.guardian-soul	Guardian Soul	boss-soul	same	ds1	709	Guardian Soul	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-artorias	Soul of Artorias	boss-soul	same	ds1	710	Soul of Artorias	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+boss-soul.ds1.soul-of-manus	Soul of Manus	boss-soul	same	ds1	711	Soul of Manus	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere	Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
 world.ds1.large-ember	Large Ember	key	world	ds1	800	Large Ember	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.very-large-ember	Very Large Ember	key	world	ds1	801	Very Large Ember	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.crystal-ember	Crystal Ember	key	world	ds1	802	Crystal Ember	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
@@ -731,11 +765,11 @@ world.ds1.weapon-smithbox	Weapon Smithbox	key	world	ds1	2600	Weapon Smithbox	goo
 world.ds1.armor-smithbox	Armor Smithbox	key	world	ds1	2601	Armor Smithbox	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.repairbox	Repairbox	key	world	ds1	2602	Repairbox	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.bottomless-box	Bottomless Box	key	world	ds1	2608	Bottomless Box	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
-covenant.ds1.cat-covenant-ring	Cat Covenant Ring	covenant	native	ds1	103	Cat Covenant Ring	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-ring.ds1.rusted-iron-ring	Rusted Iron Ring	ring	native	ds1	125	Rusted Iron Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
-ring.ds1.old-witch-s-ring	Old Witch's Ring	ring	native	ds1	137	Old Witch's Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
+covenant.ds1.cat-covenant-ring	Cat Covenant Ring	covenant	same	ds1	103	Cat Covenant Ring	ring	both	1	1		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	medium	multiplayer-thread
+ring.ds1.rusted-iron-ring	Rusted Iron Ring	ring	same	ds1	125	Rusted Iron Ring	ring	both	1	1		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
+ring.ds1.old-witch-s-ring	Old Witch's Ring	ring	same	ds1	137	Old Witch's Ring	ring	both	1	1		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
 world.ds1.covenant-of-artorias	Covenant of Artorias	key	world	ds1	138	Covenant of Artorias	ring	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
-ring.ds1.orange-charred-ring	Orange Charred Ring	ring	native	ds1	139	Orange Charred Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
+ring.ds1.orange-charred-ring	Orange Charred Ring	ring	same	ds1	139	Orange Charred Ring	ring	both	1	1		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
 world.ds2.soldier-key	Soldier Key	key	world	ds2	50600000	Soldier Key	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.key-to-king-s-passage	Key to King's Passage	key	world	ds2	50610000	Key to King's Passage	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.bastille-key	Bastille Key	key	world	ds2	50800000	Bastille Key	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
@@ -759,15 +793,62 @@ goods.ds2.skeptic-s-spice	Skeptic's Spice	goods	native	ds2	51020000	Skeptic's Sp
 world.ds2.aldia-key	Aldia Key	key	world	ds2	51030000	Aldia Key	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.dragon-talon	Dragon Talon	key	world	ds2	52000000	Dragon Talon	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.heavy-iron-key	Heavy Iron Key	key	world	ds2	52100000	Heavy Iron Key	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.black-eye-orb-echoes	Black Eye Orb - (Echoes)	key	world	ds2	52115000	Black Eye Orb - (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.black-eye-orb-echoes	Black Eye Orb - (Echoes)	key	world	ds2	52116000	Black Eye Orb - (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.frozen-flower	Frozen Flower	key	world	ds2	52200000	Frozen Flower	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.eternal-sanctum-key	Eternal Sanctum Key	key	world	ds2	52300000	Eternal Sanctum Key	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+goods.ds1.copper-coin	Copper Coin	goods	same	ds2	52381000	Copper Coin (Echoes)	goods	both	1	99		No counterpart in the other games: held in the launcher stash while playing them	high	
+goods.ds1.silver-coin	Silver Coin	goods	same	ds2	52382000	Silver Coin (Echoes)	goods	both	1	99		No counterpart in the other games: held in the launcher stash while playing them	high	
+goods.ds1.gold-coin	Gold Coin	goods	same	ds2	52383000	Gold Coin (Echoes)	goods	both	1	99		No counterpart in the other games: held in the launcher stash while playing them	high	
+world.ds2.peculiar-doll-echoes	Peculiar Doll (Echoes)	key	world	ds2	52384000	Peculiar Doll (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.tower-key	Tower Key	key	world	ds2	52400000	Tower Key	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.garrison-ward-key	Garrison Ward Key	key	world	ds2	52500000	Garrison Ward Key	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.dragon-stone	Dragon Stone	key	world	ds2	52650000	Dragon Stone	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	boss-soul	same	ds2	52700000	Soul of Quelaag (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-sif	Soul of Sif	boss-soul	same	ds2	52701000	Soul of Sif (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	boss-soul	same	ds2	52702000	Soul of Gwyn, Lord of Cinder (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	boss-soul	same	ds2	52703000	Core of an Iron Golem (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	boss-soul	same	ds2	52704000	Soul of Ornstein (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	boss-soul	same	ds2	52705000	Soul of the Moonlight Butterfly (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-smough	Soul of Smough	boss-soul	same	ds2	52706000	Soul of Smough (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	boss-soul	same	ds2	52707000	Soul of Priscilla (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	boss-soul	same	ds2	52708000	Soul of Gwyndolin (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.guardian-soul	Guardian Soul	boss-soul	same	ds2	52709000	Guardian Soul (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-artorias	Soul of Artorias	boss-soul	same	ds2	52710000	Soul of Artorias (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
+boss-soul.ds1.soul-of-manus	Soul of Manus	boss-soul	same	ds2	52711000	Soul of Manus (Echoes)	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
 world.ds2.scorching-iron-scepter	Scorching Iron Scepter	key	world	ds2	53100000	Scorching Iron Scepter	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.smelter-wedge	Smelter Wedge	key	world	ds2	53200000	Smelter Wedge	goods	both	1	99		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	key	world	ds2	53300000	Soul of Nadalia, Bride of Ash	goods	both	1	99		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.eye-of-the-priestess	Eye of the Priestess	key	world	ds2	53600000	Eye of the Priestess	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.basement-key-echoes	Basement Key (Echoes)	key	world	ds2	54001000	Basement Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.crest-of-artorias-echoes	Crest of Artorias (Echoes)	key	world	ds2	54002000	Crest of Artorias (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.cage-key-echoes	Cage Key (Echoes)	key	world	ds2	54003000	Cage Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.archive-tower-cell-key-echoes	Archive Tower Cell Key (Echoes)	key	world	ds2	54004000	Archive Tower Cell Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.archive-tower-giant-door-key-echoes	Archive Tower Giant Door Key (Echoes)	key	world	ds2	54005000	Archive Tower Giant Door Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.archive-tower-giant-cell-key-echoes	Archive Tower Giant Cell Key (Echoes)	key	world	ds2	54006000	Archive Tower Giant Cell Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.blighttown-key-echoes	Blighttown Key (Echoes)	key	world	ds2	54007000	Blighttown Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.key-to-new-londo-ruins-echoes	Key to New Londo Ruins (Echoes)	key	world	ds2	54008000	Key to New Londo Ruins (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.annex-key-echoes	Annex Key (Echoes)	key	world	ds2	54009000	Annex Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.dungeon-cell-key-echoes	Dungeon Cell Key (Echoes)	key	world	ds2	54010000	Dungeon Cell Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.big-pilgrim-s-key-echoes	Big Pilgrim's Key (Echoes)	key	world	ds2	54011000	Big Pilgrim's Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.undead-asylum-f2-east-key-echoes	Undead Asylum F2 East Key (Echoes)	key	world	ds2	54012000	Undead Asylum F2 East Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.key-to-the-seal-echoes	Key to the Seal (Echoes)	key	world	ds2	54013000	Key to the Seal (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.key-to-depths-echoes	Key to Depths (Echoes)	key	world	ds2	54014000	Key to Depths (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.lift-chamber-key-echoes	Lift Chamber Key (Echoes)	key	world	ds2	54015000	Lift Chamber Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.undead-asylum-f2-west-key-echoes	Undead Asylum F2 West Key (Echoes)	key	world	ds2	54016000	Undead Asylum F2 West Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.mystery-key-echoes	Mystery Key (Echoes)	key	world	ds2	54017000	Mystery Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.sewer-chamber-key-echoes	Sewer Chamber Key (Echoes)	key	world	ds2	54018000	Sewer Chamber Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.watchtower-basement-key-echoes	Watchtower Basement Key (Echoes)	key	world	ds2	54019000	Watchtower Basement Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.archive-prison-extra-key-echoes	Archive Prison Extra Key (Echoes)	key	world	ds2	54020000	Archive Prison Extra Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.residence-key-echoes	Residence Key (Echoes)	key	world	ds2	54021000	Residence Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.crest-key-echoes	Crest Key (Echoes)	key	world	ds2	54022000	Crest Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.master-key-echoes	Master Key (Echoes)	key	world	ds2	54100000	Master Key (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.lord-soul-echoes	Lord Soul (Echoes)	key	world	ds2	54500000	Lord Soul (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.lord-soul-echoes	Lord Soul (Echoes)	key	world	ds2	54501000	Lord Soul (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.bequeathed-lord-soul-shard-echoes	Bequeathed Lord Soul Shard (Echoes)	key	world	ds2	54502000	Bequeathed Lord Soul Shard (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.bequeathed-lord-soul-shard-echoes	Bequeathed Lord Soul Shard (Echoes)	key	world	ds2	54503000	Bequeathed Lord Soul Shard (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.lordvessel-echoes	Lordvessel (Echoes)	key	world	ds2	54510000	Lordvessel (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+world.ds2.broken-pendant-echoes	Broken Pendant (Echoes)	key	world	ds2	54520000	Broken Pendant (Echoes)	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.petrified-something	Petrified Something	key	world	ds2	60511000	Petrified Something	goods	both	1	99		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds2.petrified-egg	Petrified Egg	key	world	ds2	62190000	Petrified Egg	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	boss-soul	native	ds2	64000000	Soul of the Pursuer	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
@@ -856,6 +937,11 @@ ring.ds2.ring-of-the-embedded	Ring of the Embedded	ring	native	ds2	41110000	Ring
 ring.ds2.ring-of-the-living	Ring of the Living	ring	native	ds2	41120000	Ring of the Living	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.yorgh-s-ring	Yorgh's Ring	ring	native	ds2	41130000	Yorgh's Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.agape-ring	Agape Ring	ring	native	ds2	42000000	Agape Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
+covenant.ds1.cat-covenant-ring	Cat Covenant Ring	covenant	same	ds2	43103000	Cat Covenant Ring (Echoes)	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
+ring.ds1.rusted-iron-ring	Rusted Iron Ring	ring	same	ds2	43125000	Rusted Iron Ring (Echoes)	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
+ring.ds1.old-witch-s-ring	Old Witch's Ring	ring	same	ds2	43137000	Old Witch's Ring (Echoes)	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
+world.ds2.covenant-of-artorias-echoes	Covenant of Artorias (Echoes)	key	world	ds2	43138000	Covenant of Artorias (Echoes)	ring	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
+ring.ds1.orange-charred-ring	Orange Charred Ring	ring	same	ds2	43139000	Orange Charred Ring (Echoes)	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 covenant.ds3.watchdogs-of-farron	Watchdogs of Farron	covenant	native	ds3	10020	Watchdogs of Farron	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
 covenant.ds3.aldrich-faithful	Aldrich Faithful	covenant	native	ds3	10030	Aldrich Faithful	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
 covenant.ds3.mound-makers	Mound-makers	covenant	native	ds3	10050	Mound-makers	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread

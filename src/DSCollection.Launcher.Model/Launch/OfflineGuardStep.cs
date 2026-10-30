@@ -215,7 +215,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
     static string RefusalMessage(Game game, string written, SteamOnlineState steam) =>
         $"{GameInfo.Of(game).Name} would start on FromSoftware's servers with a launcher-written character ({written}). " +
         $"{Capital(steam.Summary)}. A modded character must never go online there (ban risk). " +
-        $"{SteamOnlineState.HowToGoOffline} Or set {GameInfo.Of(game).Short} to Seamless Co-op or Private server in the Multiplayer tab. " +
+        $"{SteamOnlineState.HowToGoOffline} Or set {GameInfo.Of(game).Short} to Seamless Co-op or Private server in the Online tab. " +
         "The game was not started.";
 
     /// <summary>

@@ -70,7 +70,8 @@ cracked-red-eye-orb	mp.cracked-red-eye-orb	Cracked Red Eye Orb
 servant-roster	world.ds1.servant-roster	Servant Roster	
 blue-eye-orb	mp.blue-eye-orb	Blue Eye Orb	
 dragon-eye	mp.dragon-eye	Dragon Eye	
-black-eye-orb-goods	world.ds1.black-eye-orb	Black Eye Orb -	
+black-eye-orb-goods@dsr	world.ds1.black-eye-orb	Black Eye Orb -	
+black-eye-orb-goods@ds2	world.ds2.black-eye-orb-echoes	Black Eye Orb -	
 darksign-goods	tool.darksign	Darksign	
 purple-cowards-crystal	mp.purple-coward	Purple Coward's Crystal	
 estus-flask-goods	estus.flask	Estus Flask	
@@ -89,15 +90,15 @@ estus-flask-plus-6-goods	estus.flask	Estus Flask +6
 estus-flask-plus-6-drained	estus.flask	Estus Flask +6 - Drained	
 estus-flask-plus-7-goods	estus.flask	Estus Flask +7	
 estus-flask-plus-7-drained	estus.flask	Estus Flask +7 - Drained	
-silver-pendant	tool.silver-pendant	Silver Pendant	52220000
+silver-pendant	tool.silver-pendant	Silver Pendant	
 elizabeth-mushroom	heal.elizabeth-mushroom	Elizabeth Mushroom	
 divine-blessing	heal.divine-blessing	Divine Blessing	
 green-blossom	buff.green-blossom	Green Blossom	
-bloodred-moss-clump	cure.bleed	Bloodred Moss Clump	52270000
-purple-moss-clump	cure.poison	Purple Moss Clump	52271000
-blooming-purple-moss-clump	cure.toxic	Blooming Purple Moss Clump	52272000
+bloodred-moss-clump	cure.bleed	Bloodred Moss Clump	
+purple-moss-clump	cure.poison	Purple Moss Clump	
+blooming-purple-moss-clump	cure.toxic	Blooming Purple Moss Clump	
 purging-stone	cure.curse	Purging Stone	
-egg-vermifuge	cure.egg	Egg Vermifuge	52275000
+egg-vermifuge	cure.egg	Egg Vermifuge	
 repair-powder	item.repair-powder	Repair Powder	
 throwing-knife	throw.knife	Throwing Knife	
 poison-throwing-knife	throw.poison-knife	Poison Throwing Knife	
@@ -112,18 +113,19 @@ transient-curse	buff.transient-curse	Transient Curse
 rotten-pine-resin	buff.resin.poison	Rotten Pine Resin	
 homeward-bone	tool.homeward-bone	Homeward Bone	
 prism-stone	throw.prism-stone	Prism Stone	
-binoculars-goods	tool.binoculars	Binoculars	52371000
+binoculars-goods	tool.binoculars	Binoculars	
 indictment	world.ds1.indictment	Indictment	
 souvenir-of-reprisal	token.protector	Souvenir of Reprisal	
 sunlight-medal	token.sunlight	Sunlight Medal	
-pendant	tool.pendant	Pendant	52376000
+pendant	tool.pendant	Pendant	
 dragon-head-stone	tool.dragon-head-stone	Dragon Head Stone	
 dragon-torso-stone	tool.dragon-torso-stone	Dragon Torso Stone	
 rubbish	tool.rubbish	Rubbish	
-copper-coin	goods.ds1.copper-coin	Copper Coin	52381000
-silver-coin	goods.ds1.silver-coin	Silver Coin	52382000
-gold-coin	goods.ds1.gold-coin	Gold Coin	52383000
-peculiar-doll	world.ds1.peculiar-doll	Peculiar Doll	52384000
+copper-coin	goods.ds1.copper-coin	Copper Coin	
+silver-coin	goods.ds1.silver-coin	Silver Coin	
+gold-coin	goods.ds1.gold-coin	Gold Coin	
+peculiar-doll@dsr	world.ds1.peculiar-doll	Peculiar Doll	
+peculiar-doll@ds2	world.ds2.peculiar-doll-echoes	Peculiar Doll	
 dried-finger-goods	tool.dried-finger	Dried Finger	
 fire-keeper-soul-goods	estus.bone	Fire Keeper Soul	
 soul-of-a-lost-undead	soul.200	Soul of a Lost Undead	
@@ -146,19 +148,19 @@ hello-carving	mp.carving.hello	Hello Carving
 thank-you-carving	mp.carving.thanks	Thank you Carving	
 very-good-carving	mp.carving.very-good	Very good! Carving	
 im-sorry-carving	mp.carving.sorry	I'm sorry Carving	
-help-me-carving	mp.carving.help	Help me! Carving	52514000
-soul-of-quelaag	boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	52700000
-soul-of-sif	boss-soul.ds1.soul-of-sif	Soul of Sif	52701000
-soul-of-gwyn-lord-of-cinder	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	52702000
-core-of-an-iron-golem	boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	52703000
-soul-of-ornstein	boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	52704000
-soul-of-the-moonlight-butterfly	boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	52705000
-soul-of-smough	boss-soul.ds1.soul-of-smough	Soul of Smough	52706000
-soul-of-priscilla	boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	52707000
-soul-of-gwyndolin	boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	52708000
-guardian-soul	boss-soul.ds1.guardian-soul	Guardian Soul	52709000
-soul-of-artorias	boss-soul.ds1.soul-of-artorias	Soul of Artorias	52710000
-soul-of-manus	boss-soul.ds1.soul-of-manus	Soul of Manus	52711000
+help-me-carving	mp.carving.help	Help me! Carving	
+soul-of-quelaag	boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	
+soul-of-sif	boss-soul.ds1.soul-of-sif	Soul of Sif	
+soul-of-gwyn-lord-of-cinder	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	
+core-of-an-iron-golem	boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	
+soul-of-ornstein	boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	
+soul-of-the-moonlight-butterfly	boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	
+soul-of-smough	boss-soul.ds1.soul-of-smough	Soul of Smough	
+soul-of-priscilla	boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	
+soul-of-gwyndolin	boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	
+guardian-soul	boss-soul.ds1.guardian-soul	Guardian Soul	
+soul-of-artorias	boss-soul.ds1.soul-of-artorias	Soul of Artorias	
+soul-of-manus	boss-soul.ds1.soul-of-manus	Soul of Manus	
 large-ember	world.ds1.large-ember	Large Ember	
 very-large-ember	world.ds1.very-large-ember	Very Large Ember	
 crystal-ember	world.ds1.crystal-ember	Crystal Ember	
@@ -186,33 +188,59 @@ demon-titanite	upgrade.boss	Demon Titanite
 twinkling-titanite@dsr	upgrade.unique	Twinkling Titanite	
 twinkling-titanite@ds2	upgrade.unique	Twinkling Titanite	
 twinkling-titanite@ds3	upgrade.boss	Twinkling Titanite	
-basement-key	world.ds1.basement-key	Basement Key	54001000
-crest-of-artorias	world.ds1.crest-of-artorias	Crest of Artorias	54002000
-cage-key	world.ds1.cage-key	Cage Key	54003000
-archive-tower-cell-key	world.ds1.archive-tower-cell-key	Archive Tower Cell Key	54004000
-archive-tower-giant-door-key	world.ds1.archive-tower-giant-door-key	Archive Tower Giant Door Key	54005000
-archive-tower-giant-cell-key	world.ds1.archive-tower-giant-cell-key	Archive Tower Giant Cell Key	54006000
-blighttown-key	world.ds1.blighttown-key	Blighttown Key	54007000
-key-to-new-londo-ruins	world.ds1.key-to-new-londo-ruins	Key to New Londo Ruins	54008000
-annex-key	world.ds1.annex-key	Annex Key	54009000
-dungeon-cell-key	world.ds1.dungeon-cell-key	Dungeon Cell Key	54010000
-big-pilgrims-key	world.ds1.big-pilgrim-s-key	Big Pilgrim's Key	54011000
-undead-asylum-f2-east-key	world.ds1.undead-asylum-f2-east-key	Undead Asylum F2 East Key	54012000
-key-to-the-seal	world.ds1.key-to-the-seal	Key to the Seal	54013000
-key-to-depths	world.ds1.key-to-depths	Key to Depths	54014000
-lift-chamber-key-goods	world.ds1.lift-chamber-key	Lift Chamber Key	54015000
-undead-asylum-f2-west-key	world.ds1.undead-asylum-f2-west-key	Undead Asylum F2 West Key	54016000
-mystery-key	world.ds1.mystery-key	Mystery Key	54017000
-sewer-chamber-key	world.ds1.sewer-chamber-key	Sewer Chamber Key	54018000
-watchtower-basement-key	world.ds1.watchtower-basement-key	Watchtower Basement Key	54019000
-archive-prison-extra-key	world.ds1.archive-prison-extra-key	Archive Prison Extra Key	54020000
-residence-key	world.ds1.residence-key	Residence Key	54021000
-crest-key	world.ds1.crest-key	Crest Key	54022000
-master-key	world.ds1.master-key	Master Key	54100000
-lord-soul	world.ds1.lord-soul	Lord Soul	54500000
-bequeathed-lord-soul-shard	world.ds1.bequeathed-lord-soul-shard	Bequeathed Lord Soul Shard	54502000
+basement-key@dsr	world.ds1.basement-key	Basement Key	
+basement-key@ds2	world.ds2.basement-key-echoes	Basement Key	
+crest-of-artorias@dsr	world.ds1.crest-of-artorias	Crest of Artorias	
+crest-of-artorias@ds2	world.ds2.crest-of-artorias-echoes	Crest of Artorias	
+cage-key@dsr	world.ds1.cage-key	Cage Key	
+cage-key@ds2	world.ds2.cage-key-echoes	Cage Key	
+archive-tower-cell-key@dsr	world.ds1.archive-tower-cell-key	Archive Tower Cell Key	
+archive-tower-cell-key@ds2	world.ds2.archive-tower-cell-key-echoes	Archive Tower Cell Key	
+archive-tower-giant-door-key@dsr	world.ds1.archive-tower-giant-door-key	Archive Tower Giant Door Key	
+archive-tower-giant-door-key@ds2	world.ds2.archive-tower-giant-door-key-echoes	Archive Tower Giant Door Key	
+archive-tower-giant-cell-key@dsr	world.ds1.archive-tower-giant-cell-key	Archive Tower Giant Cell Key	
+archive-tower-giant-cell-key@ds2	world.ds2.archive-tower-giant-cell-key-echoes	Archive Tower Giant Cell Key	
+blighttown-key@dsr	world.ds1.blighttown-key	Blighttown Key	
+blighttown-key@ds2	world.ds2.blighttown-key-echoes	Blighttown Key	
+key-to-new-londo-ruins@dsr	world.ds1.key-to-new-londo-ruins	Key to New Londo Ruins	
+key-to-new-londo-ruins@ds2	world.ds2.key-to-new-londo-ruins-echoes	Key to New Londo Ruins	
+annex-key@dsr	world.ds1.annex-key	Annex Key	
+annex-key@ds2	world.ds2.annex-key-echoes	Annex Key	
+dungeon-cell-key@dsr	world.ds1.dungeon-cell-key	Dungeon Cell Key	
+dungeon-cell-key@ds2	world.ds2.dungeon-cell-key-echoes	Dungeon Cell Key	
+big-pilgrims-key@dsr	world.ds1.big-pilgrim-s-key	Big Pilgrim's Key	
+big-pilgrims-key@ds2	world.ds2.big-pilgrim-s-key-echoes	Big Pilgrim's Key	
+undead-asylum-f2-east-key@dsr	world.ds1.undead-asylum-f2-east-key	Undead Asylum F2 East Key	
+undead-asylum-f2-east-key@ds2	world.ds2.undead-asylum-f2-east-key-echoes	Undead Asylum F2 East Key	
+key-to-the-seal@dsr	world.ds1.key-to-the-seal	Key to the Seal	
+key-to-the-seal@ds2	world.ds2.key-to-the-seal-echoes	Key to the Seal	
+key-to-depths@dsr	world.ds1.key-to-depths	Key to Depths	
+key-to-depths@ds2	world.ds2.key-to-depths-echoes	Key to Depths	
+lift-chamber-key-goods@dsr	world.ds1.lift-chamber-key	Lift Chamber Key	
+lift-chamber-key-goods@ds2	world.ds2.lift-chamber-key-echoes	Lift Chamber Key	
+undead-asylum-f2-west-key@dsr	world.ds1.undead-asylum-f2-west-key	Undead Asylum F2 West Key	
+undead-asylum-f2-west-key@ds2	world.ds2.undead-asylum-f2-west-key-echoes	Undead Asylum F2 West Key	
+mystery-key@dsr	world.ds1.mystery-key	Mystery Key	
+mystery-key@ds2	world.ds2.mystery-key-echoes	Mystery Key	
+sewer-chamber-key@dsr	world.ds1.sewer-chamber-key	Sewer Chamber Key	
+sewer-chamber-key@ds2	world.ds2.sewer-chamber-key-echoes	Sewer Chamber Key	
+watchtower-basement-key@dsr	world.ds1.watchtower-basement-key	Watchtower Basement Key	
+watchtower-basement-key@ds2	world.ds2.watchtower-basement-key-echoes	Watchtower Basement Key	
+archive-prison-extra-key@dsr	world.ds1.archive-prison-extra-key	Archive Prison Extra Key	
+archive-prison-extra-key@ds2	world.ds2.archive-prison-extra-key-echoes	Archive Prison Extra Key	
+residence-key@dsr	world.ds1.residence-key	Residence Key	
+residence-key@ds2	world.ds2.residence-key-echoes	Residence Key	
+crest-key@dsr	world.ds1.crest-key	Crest Key	
+crest-key@ds2	world.ds2.crest-key-echoes	Crest Key	
+master-key@dsr	world.ds1.master-key	Master Key	
+master-key@ds2	world.ds2.master-key-echoes	Master Key	
+lord-soul@dsr	world.ds1.lord-soul	Lord Soul	
+lord-soul@ds2	world.ds2.lord-soul-echoes	Lord Soul	
+bequeathed-lord-soul-shard@dsr	world.ds1.bequeathed-lord-soul-shard	Bequeathed Lord Soul Shard	
+bequeathed-lord-soul-shard@ds2	world.ds2.bequeathed-lord-soul-shard-echoes	Bequeathed Lord Soul Shard	
 lordvessel	world.ds1.lordvessel	Lordvessel	
-broken-pendant	world.ds1.broken-pendant	Broken Pendant	54520000
+broken-pendant@dsr	world.ds1.broken-pendant	Broken Pendant	
+broken-pendant@ds2	world.ds2.broken-pendant-echoes	Broken Pendant	
 weapon-smithbox	world.ds1.weapon-smithbox	Weapon Smithbox	
 armor-smithbox	world.ds1.armor-smithbox	Armor Smithbox	
 repairbox	world.ds1.repairbox	Repairbox	
