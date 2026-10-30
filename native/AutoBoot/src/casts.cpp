@@ -183,6 +183,7 @@ DWORD WINAPI Run(LPVOID) {
         Log("casts: WorldChrMan=%p GameDataMan=%p not found; FP stays DS3's", (void*)worldChrMan, (void*)gameDataMan);
         return 0;
     }
+    Log("casts: WorldChrMan=%p GameDataMan=%p", (void*)worldChrMan, (void*)gameDataMan);
 
     std::map<uint32_t, int> left;   // casts left per spell id
     std::map<uint32_t, int> maxOf;  // max casts per spell id at the current ATN
@@ -191,7 +192,8 @@ DWORD WINAPI Run(LPVOID) {
     uint32_t lastSpell = 0;
     int32_t written = -1;   // FP we last wrote, -1 = none (next frame only writes)
     int32_t wroteMax = -1;  // max FP we last wrote
-    bool maxWritable = true, loggedReady = false, lost = false;
+    bool maxWritable = true, loggedReady = false, lost = false, loggedPlayer = false;
+    ULONGLONG lastNoBlock = 0, lastNoSpell = 0;
     int maxMisses = 0;
 
     for (;;) {
@@ -211,6 +213,10 @@ DWORD WINAPI Run(LPVOID) {
         }
         int32_t atn = 0;
         if (!ReadI32(pgd + 0x48, atn) || atn < 1 || atn > 99) { written = -1; continue; }
+        if (!loggedPlayer) {
+            Log("casts: player hp %d/%d fp %d/%d atn %d", l.hp, l.maxHp, l.fp, l.maxFp, atn);
+            loggedPlayer = true;
+        }
 
         ULONGLONG now = GetTickCount64();
         if (pgd != blockPgd || (!block && now - lastFind > 2000)) {
@@ -220,6 +226,10 @@ DWORD WINAPI Run(LPVOID) {
             lastFind = now;
             if (block) Log("casts: attunement block at PlayerGameData%+lld", (long long)(block - pgd));
             else if (n > 1) Log("casts: %d places look like the attunement block; not trusting any", n);
+            else if (now - lastNoBlock > 60000) {
+                Log("casts: no attunement block yet (no spell attuned?)");
+                lastNoBlock = now;
+            }
             written = -1;
             if (!block) continue;
         }
@@ -235,6 +245,10 @@ DWORD WINAPI Run(LPVOID) {
         auto it = g_table.find(spell);
         if (it == g_table.end()) {  // empty slot or a block that moved: look again
             if (spell != 0 && spell != 0xFFFFFFFF) block = 0;
+            if (now - lastNoSpell > 60000) {
+                Log("casts: selected slot %d holds %08x, not in the table; FP stays DS3's", sel, spell);
+                lastNoSpell = now;
+            }
             written = -1;
             continue;
         }
