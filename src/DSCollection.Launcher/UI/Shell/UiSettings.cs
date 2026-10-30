@@ -23,6 +23,8 @@ public sealed class UiSettings
     public bool InGameOverlay { get; set; }
     /// <summary>The crackle of the bonfire under the music.</summary>
     public bool BonfireAmbience { get; set; } = true;
+    /// <summary>The Cross / Classic guide has been shown once; it opens by itself the first time the play mode is switched.</summary>
+    public bool PlayModeGuideSeen { get; set; }
     public float MasterVolume { get; set; } = 0.8f;
     public float MusicVolume { get; set; } = 0.7f;
     public float EffectsVolume { get; set; } = 0.6f;

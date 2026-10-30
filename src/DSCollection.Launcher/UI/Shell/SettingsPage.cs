@@ -134,8 +134,8 @@ public partial class SettingsPage : Control
 
     public static string PlayModeNote(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode) =>
         mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
-            ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync."
-            : "Your one character travels between the worlds: its save is written before each game starts and read back after.";
+            ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync. How it works on Home shows what this moves on this PC."
+            : "Your one character travels between the worlds: its save is written before each game starts and read back after. How it works on Home compares it with Classic.";
 
     void SaveGames()
     {

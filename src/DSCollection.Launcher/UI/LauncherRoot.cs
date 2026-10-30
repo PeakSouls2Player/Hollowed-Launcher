@@ -112,8 +112,19 @@ public partial class LauncherRoot : Control
         _home.WorldFocused += SetWorld;
         _home.TravelRequested += RequestTravel;
         _home.EquipmentRequested += () => GoTo(1);
+        _home.GuideFor = PlayModeGuideOf;
         _home.ShowPlayMode(_settings.PlayMode);
-        _home.PlayModeChosen += SetPlayMode;
+        _home.PlayModeChosen += mode =>
+        {
+            SetPlayMode(mode);
+            // The first switch explains both modes once; How it works opens it again.
+            if (!_ui.PlayModeGuideSeen)
+            {
+                _ui.PlayModeGuideSeen = true;
+                _ui.Save();
+                _home.OpenGuide();
+            }
+        };
         _home.PlayModeChooserRequested += () => OpenPlayModeChooser();
         PlayModeChanged += _home.ShowPlayMode;
         AddPage(_home);
@@ -272,6 +283,15 @@ public partial class LauncherRoot : Control
                 _curtain.Stage("menus");
             };
 
+        // DSC_PREVIEW_MODE_GUIDE=1 opens Home's Cross / Classic guide (for screenshots); DSC_MODE_GUIDE_SCROLL=pixels scrolls it.
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE_GUIDE") == "1")
+            GetTree().CreateTimer(5).Timeout += () =>
+            {
+                _home.OpenGuide();
+                if (int.TryParse(System.Environment.GetEnvironmentVariable("DSC_MODE_GUIDE_SCROLL"), out int px))
+                    foreach (var s in _home.FindChildren("*", nameof(ScrollContainer), true, false).OfType<ScrollContainer>()) s.ScrollVertical = px;
+            };
+
         // Automated screenshots for checking the UI without a person at the screen:
         // DSC_SCREENSHOT=<file.png> [DSC_SCREENSHOT_DELAY=seconds] saves one frame, then quits.
         if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shot)
@@ -378,6 +398,21 @@ public partial class LauncherRoot : Control
             }
             catch (Exception ex) { GD.PushWarning($"journey: {ex.Message}"); }
         });
+
+    /// <summary>What a Classic launch of <paramref name="game"/> would move, from the same entries the launch uses.</summary>
+    PlayModeGuide.GameGuide? PlayModeGuideOf(Game game)
+    {
+        try
+        {
+            string? save = ClassicFiles.CollectionSaveOf(game, _settings);
+            return PlayModeGuide.For(game, ClassicFiles.For(game, _settings, save), save, _profiles);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            GD.PushWarning($"Play mode guide for {game}: {ex.Message}");
+            return null;
+        }
+    }
 
     bool IsClassic(Game game) => _profiles.State(game) is { } s && (s.Active == PlayMode.Classic || s.Phase != SwitchPhase.Stable);
 
