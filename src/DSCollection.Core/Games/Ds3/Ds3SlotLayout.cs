@@ -265,6 +265,9 @@ public sealed class Ds3SlotLayout
         DeathsField >= 0 && DeathsSentinelField + 4 <= Data.Length && U32(Data, DeathsSentinelField) == 0xFFFFFFFF
             ? (int)U32(Data, DeathsField) : null;
 
+    /// <summary>Last rested bonfire candidate: the u32 after the death counter's sentinel (Elden Ring keeps its last grace there too).</summary>
+    public int? LastBonfireCandidate => DeathCountCandidate != null && DeathsSentinelField + 8 <= Data.Length ? (int)U32(Data, DeathsSentinelField + 4) : null;
+
     /// <summary>Equip slot k (0-21): (inventory index or 0xFFFFFFFF, item id without type nibble, gaitem/goods handle).</summary>
     public (uint Index, uint Id, uint Handle) Equip(int k) =>
         (U32(Data, GaitemEnd + RelEquipIndexes + 4 * k), U32(Data, GaitemEnd + RelEquipIds + 4 * k), U32(Data, GaitemEnd + RelEquipHandles + 4 * k));

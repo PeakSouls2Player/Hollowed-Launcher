@@ -1,0 +1,232 @@
+using System.IO.Compression;
+using System.Numerics;
+
+namespace DSCollection.Core.Maps;
+
+/// <summary>
+/// Height layers seen from above: per pixel up to <see cref="Layers"/> surfaces, highest first (depth peeling with
+/// surfaces closer than <see cref="Merge"/> metres merged). Layer 0 is the plain top-down view; the lower layers let a
+/// minimap cut away everything above the player (roofs, bridges, the floor above).
+/// </summary>
+public sealed class TopDown
+{
+    public const int Layers = 4;
+    const float Merge = 2.5f;
+    public const float Empty = float.NegativeInfinity;
+
+    public float MinX { get; }
+    public float MaxZ { get; }
+    public float MetresPerPixel { get; }
+    public int Width { get; }
+    public int Height { get; }
+    /// <summary>[layer][y * Width + x] surface height (world y), <see cref="Empty"/> where nothing.</summary>
+    public float[][] Heights { get; }
+
+    public TopDown(float minX, float minZ, float maxX, float maxZ, float metresPerPixel)
+    {
+        MinX = minX;
+        MaxZ = maxZ;
+        MetresPerPixel = metresPerPixel;
+        Width = Math.Max(1, (int)MathF.Ceiling((maxX - minX) / metresPerPixel));
+        Height = Math.Max(1, (int)MathF.Ceiling((maxZ - minZ) / metresPerPixel));
+        Heights = Enumerable.Range(0, Layers).Select(_ => Enumerable.Repeat(Empty, Width * Height).ToArray()).ToArray();
+    }
+
+    /// <summary>A copy of the area between the given world corners (clamped to this picture).</summary>
+    public TopDown Crop(float minX, float minZ, float maxX, float maxZ)
+    {
+        int x0 = Math.Clamp((int)((minX - MinX) / MetresPerPixel), 0, Width), x1 = Math.Clamp((int)MathF.Ceiling((maxX - MinX) / MetresPerPixel), 0, Width);
+        int y0 = Math.Clamp((int)((MaxZ - maxZ) / MetresPerPixel), 0, Height), y1 = Math.Clamp((int)MathF.Ceiling((MaxZ - minZ) / MetresPerPixel), 0, Height);
+        int w = Math.Max(1, x1 - x0), h = Math.Max(1, y1 - y0);
+        var c = new TopDown(MinX + x0 * MetresPerPixel, MaxZ - (y0 + h) * MetresPerPixel, MinX + (x0 + w) * MetresPerPixel, MaxZ - y0 * MetresPerPixel, MetresPerPixel);
+        for (int k = 0; k < Layers; k++)
+            for (int y = 0; y < Math.Min(h, c.Height); y++)
+                for (int x = 0; x < Math.Min(w, c.Width); x++)
+                    if (y0 + y < Height && x0 + x < Width)
+                        c.Heights[k][y * c.Width + x] = Heights[k][(y0 + y) * Width + x0 + x];
+        return c;
+    }
+
+    /// <summary>World (x, z) to image pixel: x to the right, +z up the image.</summary>
+    public Vector2 ToPixel(float x, float z) => new((x - MinX) / MetresPerPixel, (MaxZ - z) / MetresPerPixel);
+
+    public static TopDown For(IEnumerable<MapGeometry> maps, float metresPerPixel, float margin = 8)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (var m in maps)
+        {
+            var (a, b) = m.Bounds();
+            min = Vector3.Min(min, a);
+            max = Vector3.Max(max, b);
+        }
+        var td = new TopDown(min.X - margin, min.Z - margin, max.X + margin, max.Z + margin, metresPerPixel);
+        foreach (var m in maps) td.Add(m);
+        return td;
+    }
+
+    /// <summary>Rasterizes every triangle (scanline over its pixel box, barycentric height).</summary>
+    public void Add(MapGeometry map)
+    {
+        var t = map.Triangles;
+        for (int i = 0; i + 8 < t.Length; i += 9)
+        {
+            var p0 = ToPixel(t[i], t[i + 2]);
+            var p1 = ToPixel(t[i + 3], t[i + 5]);
+            var p2 = ToPixel(t[i + 6], t[i + 8]);
+            float h0 = t[i + 1], h1 = t[i + 4], h2 = t[i + 7];
+            float area = (p1.X - p0.X) * (p2.Y - p0.Y) - (p2.X - p0.X) * (p1.Y - p0.Y);
+            if (MathF.Abs(area) < 1e-6f) continue; // vertical walls: seen edge-on from above
+            int x0 = Math.Max(0, (int)MathF.Floor(MathF.Min(p0.X, MathF.Min(p1.X, p2.X))));
+            int x1 = Math.Min(Width - 1, (int)MathF.Ceiling(MathF.Max(p0.X, MathF.Max(p1.X, p2.X))));
+            int y0 = Math.Max(0, (int)MathF.Floor(MathF.Min(p0.Y, MathF.Min(p1.Y, p2.Y))));
+            int y1 = Math.Min(Height - 1, (int)MathF.Ceiling(MathF.Max(p0.Y, MathF.Max(p1.Y, p2.Y))));
+            float inv = 1f / area;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float w0 = ((p1.X - px) * (p2.Y - py) - (p2.X - px) * (p1.Y - py)) * inv;
+                    float w1 = ((p2.X - px) * (p0.Y - py) - (p0.X - px) * (p2.Y - py)) * inv;
+                    float w2 = 1 - w0 - w1;
+                    if (w0 < -1e-4f || w1 < -1e-4f || w2 < -1e-4f) continue;
+                    Insert(y * Width + x, w0 * h0 + w1 * h1 + w2 * h2);
+                }
+        }
+    }
+
+    void Insert(int px, float h)
+    {
+        var L = Heights;
+        for (int k = 0; k < Layers; k++)
+        {
+            float cur = L[k][px];
+            if (cur == Empty) { L[k][px] = h; return; }
+            if (MathF.Abs(cur - h) < Merge) { if (h > cur) L[k][px] = h; return; }
+            if (h > cur)
+            {
+                for (int j = Layers - 1; j > k; j--) L[j][px] = L[j - 1][px];
+                L[k][px] = h;
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The surface a viewer standing at <paramref name="ceiling"/> sees from above: the highest layer below it (no
+    /// ceiling = layer 0, the plain top-down view). Where every layer is above the ceiling (a slope or stairs rising
+    /// away from the player) the lowest one stays, so only roofs and floors above other ground are cut away.
+    /// </summary>
+    public float SurfaceAt(int px, float ceiling = float.PositiveInfinity)
+    {
+        float lowest = Empty;
+        for (int k = 0; k < Layers; k++)
+        {
+            float h = Heights[k][px];
+            if (h == Empty) break;
+            if (h <= ceiling) return h;
+            lowest = h;
+        }
+        return lowest;
+    }
+
+    /// <summary>
+    /// Draws the map in the launcher's look: dark umber lowlands to pale bone heights, hill shading from the north-west,
+    /// ink lines where the ground drops away. RGBA, transparent where there is nothing.
+    /// </summary>
+    public byte[] Render(float ceiling = float.PositiveInfinity, float? lowest = null, float? highest = null)
+    {
+        int w = Width, hgt = Height;
+        var surf = new float[w * hgt];
+        float lo = float.MaxValue, hi = float.MinValue;
+        for (int i = 0; i < surf.Length; i++)
+        {
+            float s = SurfaceAt(i, ceiling);
+            surf[i] = s;
+            if (s != Empty) { lo = MathF.Min(lo, s); hi = MathF.Max(hi, s); }
+        }
+        lo = lowest ?? lo;
+        hi = highest ?? hi;
+        float span = MathF.Max(1, hi - lo);
+        var rgba = new byte[w * hgt * 4];
+        // Palette stops: low ground to high ground.
+        Vector3[] ramp = [new(0.24f, 0.19f, 0.14f), new(0.42f, 0.34f, 0.24f), new(0.64f, 0.55f, 0.40f), new(0.90f, 0.84f, 0.70f)];
+        var light = Vector3.Normalize(new Vector3(-1, 1.6f, -1));
+        float mpp = MetresPerPixel;
+        for (int y = 0; y < hgt; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x;
+                float h = surf[i];
+                if (h == Empty) continue;
+                float Hs(int dx, int dy)
+                {
+                    int xx = Math.Clamp(x + dx, 0, w - 1), yy = Math.Clamp(y + dy, 0, hgt - 1);
+                    float v = surf[yy * w + xx];
+                    return v == Empty ? h - 8 : v;
+                }
+                float hl = Hs(-1, 0), hr = Hs(1, 0), hu = Hs(0, -1), hd = Hs(0, 1);
+                // Normal from the height field; y of the image grows southwards (world -z).
+                var n = Vector3.Normalize(new Vector3((hl - hr) / (2 * mpp), 1, (hd - hu) / (2 * mpp)));
+                float shade = 0.55f + 0.6f * MathF.Max(0, Vector3.Dot(n, light)) - 0.25f * (1 - n.Y);
+                float t = Math.Clamp((h - lo) / span, 0, 1) * (ramp.Length - 1);
+                int k = Math.Min((int)t, ramp.Length - 2);
+                var c = Vector3.Lerp(ramp[k], ramp[k + 1], t - k) * shade;
+                // Ink where a neighbour sits well below (a ledge or wall seen from above).
+                float drop = h - MathF.Min(MathF.Min(hl, hr), MathF.Min(hu, hd));
+                if (drop > 1.5f) c *= MathF.Max(0.25f, 1 - drop / 6f);
+                rgba[i * 4] = (byte)(Math.Clamp(c.X, 0, 1) * 255);
+                rgba[i * 4 + 1] = (byte)(Math.Clamp(c.Y, 0, 1) * 255);
+                rgba[i * 4 + 2] = (byte)(Math.Clamp(c.Z, 0, 1) * 255);
+                rgba[i * 4 + 3] = 255;
+            }
+        return rgba;
+    }
+
+    /// <summary>Minimal PNG (RGBA8, zlib) so the generator needs no image library.</summary>
+    public static void WritePng(string path, byte[] rgba, int width, int height)
+    {
+        using var raw = new MemoryStream();
+        using (var z = new ZLibStream(raw, CompressionLevel.Optimal, leaveOpen: true))
+            for (int y = 0; y < height; y++)
+            {
+                z.WriteByte(0);
+                z.Write(rgba, y * width * 4, width * 4);
+            }
+        using var f = File.Create(path);
+        f.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        var ihdr = new byte[13];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ihdr, width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4), height);
+        ihdr[8] = 8; ihdr[9] = 6;
+        Chunk(f, "IHDR", ihdr);
+        Chunk(f, "IDAT", raw.ToArray());
+        Chunk(f, "IEND", []);
+    }
+
+    static void Chunk(Stream s, string type, byte[] data)
+    {
+        Span<byte> len = stackalloc byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(len, data.Length);
+        s.Write(len);
+        var typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
+        s.Write(typeBytes);
+        s.Write(data);
+        uint crc = Crc(Crc(0xFFFFFFFF, typeBytes), data) ^ 0xFFFFFFFF;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(len, crc);
+        s.Write(len);
+    }
+
+    static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(n =>
+    {
+        uint c = (uint)n;
+        for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+        return c;
+    }).ToArray();
+
+    static uint Crc(uint crc, byte[] data)
+    {
+        foreach (var b in data) crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        return crc;
+    }
+}

@@ -1,0 +1,19 @@
+# Lordran's map files for the launcher's real map (built on the player's PC from their DSR install's map folder). name = label on the map; areas = data/difficulty/area-tiers.tsv areas it holds; clip_max_x drops geometry east of this x (the DLC arena maps; a long cutscene walkway east of Anor Londo). Lordran's maps share one world frame, so they are drawn in place. 2026-10-30.
+map	name	areas	clip_max_x
+m18_01_00_00	Undead Asylum	Undead Asylum	
+m10_02_00_00	Firelink Shrine	Firelink Shrine	
+m10_01_00_00	Undead Burg & Parish	Undead Burg;Undead Parish;Lower Undead Burg	
+m10_00_00_00	The Depths	Depths	
+m14_00_00_00	Blighttown	Blighttown;Quelaag's Domain	
+m12_00_00_00	Darkroot	Darkroot Garden;Darkroot Basin	
+m15_00_00_00	Sen's Fortress	Sen's Fortress	
+m15_01_00_00	Anor Londo	Anor Londo	700
+m11_00_00_00	Painted World of Ariamis	Painted World of Ariamis	
+m16_00_00_00	New Londo Ruins	New Londo Ruins;The Abyss	
+m13_02_00_00	The Great Hollow & Ash Lake	The Great Hollow;Ash Lake	
+m14_01_00_00	Demon Ruins & Lost Izalith	Demon Ruins;Lost Izalith	
+m13_00_00_00	The Catacombs	The Catacombs	
+m13_01_00_00	Tomb of the Giants	Tomb of the Giants	
+m17_00_00_00	Duke's Archives & Crystal Cave	Duke's Archives;Crystal Cave	
+m18_00_00_00	Kiln of the First Flame	Kiln of the First Flame	
+m12_01_00_00	Oolacile	Sanctuary Garden;Royal Wood;Oolacile Township;Chasm of the Abyss	1120

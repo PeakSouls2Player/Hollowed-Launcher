@@ -252,6 +252,7 @@ public sealed class Ds3SaveReader : ISaveReader
             Equipped = loadout,
             BossesDefeated = bosses,
             BonfiresLit = bonfires,
+            LastBonfire = L.LastBonfireCandidate,
             Warnings = warn,
         };
     }

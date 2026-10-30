@@ -1,0 +1,186 @@
+using System.Numerics;
+using SoulsFormats;
+
+namespace DSCollection.Core.Maps;
+
+/// <summary>One map's level geometry in world space: a flat triangle list (x, y, z per corner; y is up).</summary>
+public sealed record MapGeometry(string MapId, float[] Triangles)
+{
+    public int TriangleCount => Triangles.Length / 9;
+
+    /// <summary>Drops triangles whose centre lies east of <paramref name="maxX"/>.</summary>
+    public MapGeometry Clip(float maxX)
+    {
+        var kept = new List<float>(Triangles.Length);
+        for (int i = 0; i + 8 < Triangles.Length; i += 9)
+            if ((Triangles[i] + Triangles[i + 3] + Triangles[i + 6]) / 3 <= maxX) kept.AddRange(Triangles.AsSpan(i, 9));
+        return this with { Triangles = kept.ToArray() };
+    }
+
+    public (Vector3 Min, Vector3 Max) Bounds()
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        for (int i = 0; i < Triangles.Length; i += 3)
+        {
+            var v = new Vector3(Triangles[i], Triangles[i + 1], Triangles[i + 2]);
+            min = Vector3.Min(min, v);
+            max = Vector3.Max(max, v);
+        }
+        return (min, max);
+    }
+}
+
+/// <summary>
+/// Reads a game's map pieces (the visible level models) from the player's own install and places them as the map's MSB
+/// does. Nothing from the games is shipped: the launcher builds its maps from these on the player's PC.
+/// </summary>
+public static class MapPieces
+{
+    /// <summary>
+    /// DS1 Remastered: map\MapStudio\mAA_BB_00_00.msb places map\mAA_BB_00_00\{model}A{AA}.flver.dcx. Lordran's maps share
+    /// one world frame (the Painted World, Kiln, Asylum and Oolacile sit apart from the rest).
+    /// </summary>
+    public static MapGeometry ReadDsr(string mapDir, string mapId)
+    {
+        var msb = MSB1.Read(Path.Combine(mapDir, "MapStudio", mapId + ".msb"));
+        var models = new Dictionary<string, List<(Vector3[] Pos, List<int> Tris)>?>();
+        var tris = new List<float>();
+        // Where the area is played: every placed character, object and region. Sky domes and far scenery reach kilometres
+        // past it and would bury the map, so only triangles near these points are kept.
+        var reach = new PlayArea(msb.Parts.GetEntries().Where(p => p is not MSB1.Part.MapPiece).Select(p => p.Position)
+            .Concat(msb.Regions.GetEntries().Select(r => r.Position)));
+        var walk = ReadDsrNavmesh(mapDir, mapId, msb);
+        var floors = walk.TriangleCount > 0 ? new Floors(walk) : null;
+        foreach (var piece in msb.Parts.MapPieces)
+        {
+            if (piece.ModelName.StartsWith("m9")) continue; // sky domes
+            if (!models.TryGetValue(piece.ModelName, out var model))
+            {
+                string file = Path.Combine(mapDir, mapId, $"{piece.ModelName}A{mapId.Substring(1, 2)}.flver.dcx");
+                models[piece.ModelName] = model = File.Exists(file) ? Load(FLVER2.Read(file)) : null;
+            }
+            if (model == null) continue;
+            var m = Transform(piece.Position, piece.Rotation, piece.Scale);
+            foreach (var (pos, idx) in model)
+                for (int i = 0; i + 2 < idx.Count; i += 3)
+                {
+                    var a = Vector3.Transform(pos[idx[i]], m);
+                    var b = Vector3.Transform(pos[idx[i + 1]], m);
+                    var c = Vector3.Transform(pos[idx[i + 2]], m);
+                    if (!float.IsFinite(a.X + a.Y + a.Z + b.X + b.Y + b.Z + c.X + c.Y + c.Z)) continue;
+                    var mid = (a + b + c) / 3;
+                    if (!reach.Contains(mid)) continue;
+                    // Only what lies on or just above ground you can walk on: drops ceilings, cliffs and far scenery.
+                    if (floors != null && !floors.Near(mid)) continue;
+                    tris.AddRange([a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z]);
+                }
+        }
+        return new MapGeometry(mapId, tris.ToArray());
+    }
+
+    /// <summary>
+    /// The map's navmesh (map\mAA_BB_00_00\mAA_BB_00_00.nvmbnd.dcx, one .nvm per MSB navmesh part): exactly the ground
+    /// characters can walk on.
+    /// </summary>
+    public static MapGeometry ReadDsrNavmesh(string mapDir, string mapId, MSB1? msb = null)
+    {
+        msb ??= MSB1.Read(Path.Combine(mapDir, "MapStudio", mapId + ".msb"));
+        string bndPath = Path.Combine(mapDir, mapId, mapId + ".nvmbnd.dcx");
+        var tris = new List<float>();
+        if (!File.Exists(bndPath)) return new MapGeometry(mapId, []);
+        var bnd = BND3.Read(bndPath);
+        // Binder names are Windows paths (N:\FRPG\...\n1000B1A10.nvm), so split on the backslash on every OS.
+        var files = bnd.Files.GroupBy(f => Path.GetFileNameWithoutExtension(f.Name[(f.Name.LastIndexOf('\\') + 1)..]), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        foreach (var part in msb.Parts.Navmeshes)
+        {
+            string key = $"{part.ModelName}A{mapId.Substring(1, 2)}";
+            if (!files.TryGetValue(key, out var file)) continue;
+            var nvm = NVM.Read(file.Bytes);
+            var m = Transform(part.Position, part.Rotation, part.Scale);
+            foreach (var t in nvm.Triangles)
+                foreach (var vi in new[] { t.VertexIndex1, t.VertexIndex2, t.VertexIndex3 })
+                {
+                    var v = Vector3.Transform(nvm.Vertices[vi], m);
+                    tris.AddRange([v.X, v.Y, v.Z]);
+                }
+        }
+        return new MapGeometry(mapId, tris.ToArray());
+    }
+
+    /// <summary>Highest-detail face set of every mesh.</summary>
+    static List<(Vector3[], List<int>)> Load(FLVER2 flver)
+    {
+        var meshes = new List<(Vector3[], List<int>)>();
+        foreach (var mesh in flver.Meshes)
+        {
+            var fs = mesh.FaceSets.FirstOrDefault(f => (f.Flags & (FLVER2.FaceSet.FSFlags.LodLevel1 | FLVER2.FaceSet.FSFlags.LodLevel2 | FLVER2.FaceSet.FSFlags.MotionBlur)) == 0)
+                ?? mesh.FaceSets.FirstOrDefault();
+            if (fs == null) continue;
+            meshes.Add((mesh.Vertices.Select(v => v.Position).ToArray(), fs.Triangulate(mesh.Vertices.Count < ushort.MaxValue)));
+        }
+        return meshes;
+    }
+
+    /// <summary>MSB part transform: scale, then rotations X, Z, Y in degrees, then position (as DSMapStudio places parts).</summary>
+    public static Matrix4x4 Transform(Vector3 position, Vector3 rotationDeg, Vector3 scale)
+    {
+        const float r = MathF.PI / 180f;
+        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationX(rotationDeg.X * r) * Matrix4x4.CreateRotationZ(rotationDeg.Z * r)
+            * Matrix4x4.CreateRotationY(rotationDeg.Y * r) * Matrix4x4.CreateTranslation(position);
+    }
+
+    /// <summary>Cells of <see cref="Cell"/> metres (x/z) around the given points, grown by <see cref="Margin"/> cells.</summary>
+    sealed class PlayArea
+    {
+        const float Cell = 10f;
+        const int Margin = 6;
+        readonly HashSet<(int, int)> _cells = [];
+
+        public PlayArea(IEnumerable<Vector3> points)
+        {
+            foreach (var p in points)
+            {
+                if (!float.IsFinite(p.X + p.Z) || p == Vector3.Zero) continue;
+                int cx = (int)MathF.Floor(p.X / Cell), cz = (int)MathF.Floor(p.Z / Cell);
+                for (int dx = -Margin; dx <= Margin; dx++)
+                    for (int dz = -Margin; dz <= Margin; dz++)
+                        if (dx * dx + dz * dz <= Margin * Margin) _cells.Add((cx + dx, cz + dz));
+            }
+        }
+
+        public bool Contains(Vector3 p) => _cells.Contains(((int)MathF.Floor(p.X / Cell), (int)MathF.Floor(p.Z / Cell)));
+    }
+
+    /// <summary>Walkable ground heights on a 1 m grid (grown by two cells), to keep only level geometry near it.</summary>
+    sealed class Floors
+    {
+        const float Cell = 1f, Below = 1.5f, Above = 4f;
+        readonly Dictionary<(int, int), List<float>> _cells = new();
+
+        public Floors(MapGeometry walk)
+        {
+            var td = TopDown.For([walk], Cell, 0);
+            for (int y = 0; y < td.Height; y++)
+                for (int x = 0; x < td.Width; x++)
+                    for (int k = 0; k < TopDown.Layers; k++)
+                    {
+                        float h = td.Heights[k][y * td.Width + x];
+                        if (h == TopDown.Empty) break;
+                        float wx = td.MinX + (x + 0.5f) * Cell, wz = td.MaxZ - (y + 0.5f) * Cell;
+                        for (int dx = -2; dx <= 2; dx++)
+                            for (int dz = -2; dz <= 2; dz++)
+                            {
+                                var key = (Key(wx) + dx, Key(wz) + dz);
+                                if (!_cells.TryGetValue(key, out var list)) _cells[key] = list = [];
+                                list.Add(h);
+                            }
+                    }
+        }
+
+        static int Key(float v) => (int)MathF.Floor(v / Cell);
+
+        public bool Near(Vector3 p) =>
+            _cells.TryGetValue((Key(p.X), Key(p.Z)), out var list) && list.Exists(h => p.Y >= h - Below && p.Y <= h + Above);
+    }
+}
