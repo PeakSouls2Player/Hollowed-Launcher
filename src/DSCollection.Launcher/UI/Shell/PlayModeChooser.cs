@@ -28,7 +28,7 @@ public partial class PlayModeChooser : Control
         ("The games", "The Collection's changes are on: shared items, gear ported between games, the difficulty tiers and the bonfire travel menu."),
         ("Your saves", "Before each journey the launcher writes your hero into that game's save, and reads it back when you quit. A backup is kept every time."),
         ("Starting", "Straight into the world: no logos, no title screen."),
-        ("Online", "Only with other Collection players, from the Multiplayer tab."),
+        ("Online", "Only with other Collection players, from the Online tab."),
     ];
 
     static readonly (string Head, string Body)[] ClassicPoints =
