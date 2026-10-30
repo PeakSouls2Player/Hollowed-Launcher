@@ -15,7 +15,7 @@ public static class BootCommand
 {
     public const string Usage = """
           dsc boot <dsr|ds2|ds3> [--start steam|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
-                   [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--no-fallback] [--offline]
+                   [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off] [--no-fallback] [--offline]
                    [--overlay] [--rest-anims 68000-68999]
 
           --start         steam (default: steam://rungameid) or an exe that starts the game, such as
@@ -60,6 +60,7 @@ public static class BootCommand
                 case "--input": settings = settings with { Input = Next() }; break;
                 case "--buttons": settings = settings with { Buttons = Next().Split(',') }; break;
                 case "--keys": settings = settings with { Keys = Next().Split(',') }; break;
+                case "--hide": settings = settings with { Hide = Next() }; break;
                 case "--no-fallback": fallback = false; break;
                 case "--offline": settings = settings with { OfflineConfirmed = true }; break;
                 case "--overlay": settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } }; break;
