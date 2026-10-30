@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
 
 namespace DSCollection.Cli;
 
@@ -72,13 +73,8 @@ public static class Program
                     case "--max-items": maxItems = int.Parse(Next()); break;
                     case "--no-warnings": warnings = false; break;
                     case "--game":
-                        forced = Next().ToLowerInvariant() switch
-                        {
-                            "dsr" or "ds1" or "ds1r" => Game.Dsr,
-                            "ds2" or "ds2s" or "sotfs" => Game.Ds2,
-                            "ds3" => Game.Ds3,
-                            var g => throw new ArgumentException($"unknown game '{g}' (use dsr, ds2 or ds3)"),
-                        };
+                        string gv = Next();
+                        forced = GameNames.Parse(gv) ?? throw new ArgumentException($"unknown game '{gv.ToLowerInvariant()}' (use dsr, ds2 or ds3)");
                         break;
                     default:
                         if (a.StartsWith("--")) throw new ArgumentException($"unknown option {a}");
@@ -97,7 +93,7 @@ public static class Program
         if (!File.Exists(path)) { Console.Error.WriteLine($"dsc: file not found: {path}"); return 2; }
 
         OpenedSave save;
-        try { save = SaveDetector.Open(path, forced); }
+        try { save = SaveFiles.Detect(path, forced); }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"dsc: {ex.Message}");
@@ -120,14 +116,9 @@ public static class Program
         return report.SlotErrors.Count > 0 && report.Characters.Count == 0 ? 4 : 0;
     }
 
-    public static string GameArg(Game g) => g switch { Game.Dsr => "dsr", Game.Ds2 => "ds2", _ => "ds3" };
-    public static string GameLabel(Game g) => g switch { Game.Dsr => "DSR", Game.Ds2 => "DS2", _ => "DS3" };
-    public static string GameName(Game g) => g switch
-    {
-        Game.Dsr => "Dark Souls Remastered",
-        Game.Ds2 => "Dark Souls II: Scholar of the First Sin",
-        _ => "Dark Souls III",
-    };
+    public static string GameArg(Game g) => GameNames.Arg(g);
+    public static string GameLabel(Game g) => GameNames.Short(g);
+    public static string GameName(Game g) => GameNames.Full(g);
 
     /// <summary>Finds a repo-relative file or folder next to dsc (copied at build) or above the current directory.</summary>
     public static string? FindUp(string relative)

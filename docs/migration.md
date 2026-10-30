@@ -6,6 +6,11 @@ Michael's four saves, which were opened read-only and are unchanged (SHA-256 che
 migrator never writes a save. It produces a `WritePlan` for the per-game writers (`ISaveWriter`, other threads). Nothing
 here has been loaded in a game yet. Everything that only the game can confirm is under "Needs in-game check".
 
+**Item standard (2026-10-30).** Goods, rings, ammo and covenant items now come from the cross-game item standard,
+`data/items/standard/item-standard.tsv` (another thread's output, built from the real params; read only here). Weapons,
+shields, catalysts, armor and spells stay on `master-items.tsv`. Section 1.0 has the rules. On the real saves, 75 of the
+109 goods/ring/ammo entries the old catalog vaulted across the matrix are now written, and every round trip is still exact.
+
 Labels follow Michael's REA method:
 
 - **observed**: seen in the data in this repo (row names, Michael's tables, his saves).
@@ -14,21 +19,118 @@ Labels follow Michael's REA method:
 
 | File | What it is |
 |---|---|
-| `data/items/master-items.tsv` | The catalog. It has one row per canonical item. It is **generated**, so do not edit it by hand. |
+| `data/items/standard/item-standard.tsv` | The item standard: one row per (standard item, game, native item) for goods, rings, ammo and covenants. **Another thread's file**: read here, never edited. Bad rows are reported (section 1.0), not fixed. |
+| `data/items/standard-overrides.tsv` | Ours, hand-edited: a standard item whose rule we override, with the reason. Two rows (King's Ring, Covenant of Artorias). Each is a report to the standard's owner. |
+| `data/items/master-items.tsv` | The catalog of weapons, shields, catalysts, armor and spells (plus the gestures the standard leaves out). One row per canonical item. It is **generated**, so do not edit it by hand. |
+| `data/items/key-aliases.tsv` | Generated: old goods/ring/ammo keys -> standard ids, for launcher files written before the standard, and the inferred Echoes ids the standard lacks. |
 | `data/items/coverage.tsv`, `unmapped.tsv`, `conversions.tsv` | Generated next to it: coverage per direction and category, every item without a target, and Michael's closest-item suggestions |
 | `data/items/manual-links.tsv` | Hand links and blocks (empty so far). This is the only items file meant for hand edits. |
-| `src/DSCollection.Core/Migration/ItemCatalog.cs` | Loads the TSV and looks up a game id (reader conventions) |
+| `src/DSCollection.Core/Migration/ItemStandard.cs` | Loads the item standard and the overrides, and turns each standard item into a catalog row |
+| `src/DSCollection.Core/Migration/ItemCatalog.cs` | Loads master-items.tsv + the standard, and looks up a game id (reader conventions) |
 | `src/DSCollection.Core/Migration/ItemCatalogBuilder.cs` | Builds the TSVs from `data/ref` |
 | `src/DSCollection.Core/Migration/UpgradeRules.cs` | Reinforcement maxima, level mapping and the infusion table |
 | `src/DSCollection.Core/Migration/LauncherCharacter.cs` | The master character and its versioned JSON file |
 | `src/DSCollection.Core/Migration/Migrator.cs` | `Import`, `Plan`, `ReadBack`, plus `MigrationSaves` (class byte, read-only) |
-| `tests/DSCollection.Core.Tests/Migration/` | 39 tests. The catalog tests need no saves. The save tests skip when `data/saves` is absent. |
+| `tests/DSCollection.Core.Tests/Migration/` | 57 tests (15 of them in `ItemStandardTests` for the standard's rules). The catalog and standard tests need no saves. The save tests skip when `data/saves` is absent. |
 
-To regenerate the catalog after `data/ref` or the builder changes, run
+To regenerate the catalog after `data/ref`, the item standard or the builder changes, run
 `DSC_REGEN_CATALOG=1 dotnet test --filter CatalogFilesAreUpToDate`. Without the variable, the same test fails when the
 committed files are out of date.
 
 ## 1. The item catalog
+
+### 1.0 The item standard: goods, rings, ammo and covenants
+
+`ItemCatalog.Load` reads `master-items.tsv` and then `data/items/standard/item-standard.tsv` (next to the catalog as
+`standard/item-standard.tsv`, else found above the app folder), `standard-overrides.tsv` and `key-aliases.tsv` (same search).
+All three are required: a missing one is a `FileNotFoundException`, not a silent fallback (without the overrides King's Ring
+and Covenant of Artorias would quietly become shared again). Each standard item (`std_id`) becomes one catalog row whose
+key is the `std_id` (`ring.equip-load`, `soul.2000`, `covenant.darkmoon`). A master row of the goods/ring/ammo families that
+shares an id with the standard is dropped; the builder no longer writes such rows (only the 68 gesture rows, which the
+standard leaves out, stay in `master-items.tsv`). The standard's header says how to read it; this is how the migrator uses it
+(observed in the file unless marked):
+
+| Column / value | Use here |
+|---|---|
+| key `(game, native_kind, native_id)` | Native items are indexed per game **and family**: DS1 and DS3 goods and ring ids overlap (goods 100 White Sign Soapstone, ring 100 Havel's Ring). A duplicate key is refused at load. The family is the one the save reader reports: DS3 covenants are read as `Other` (ring family), DS2 Echoes arrows 66M as `Goods`. |
+| direction `both` | Read and written: the row the standard item is written as in that game. |
+| direction `in` | Read only (a mod duplicate or variant, e.g. DSR Twin Humanities, Green Titanite Shard): recognised, written only back into its own game (origin rule). |
+| direction `tier` | A "+N" row (ring tiers): a +N item is written as the target's +N row, else the highest tier below it, else the base row (reported as `ring tier`; the master keeps the +N and it comes back). |
+| direction `new-row` | The game has no row yet: the item waits in that game's stash (vault) with that reason. |
+| `units` | A stack is held on the master in standard units: one Twin Humanities = 2 units of `restore.living`. A target item of u units takes `units / u` items; the rest stays on the master. |
+| rule `same` / `merge` | One standard item: written 1:1 as the target's `both` row (merge: several native items read as one). |
+| rule `native` | Exists in one game: it travels with the master and waits in the stash (vault, `Held`) in the other games. |
+| rule `value` (`soul.N`) | Soul items, matched by soul value N. If the target has an N-soul item it is written 1:1. If not, the value of all such stacks is converted **greedily** into the target's own soul items (largest first, within the hold cap) and the remainder is added to the souls written. The original stacks stay on the master in the target's stash, and the conversion is recorded on the link (`GameLink.Conversion`). |
+| rule `world` | Key and progress items: game-bound. The target keeps its own exactly; nothing is copied. |
+| rule `owned`, category `estus` | Game-bound, as Estus was before: each slot keeps its own flasks, shards and bones exactly. The held `estus.shard` / `estus.bone` counts are recorded on the master as information only (`GameHistory.EstusItems`; the spells thread owns Estus). |
+| rule `owned`, other categories | The attunement rings (`ring.attune.1/2`, `ring.northern-ritual`), Ashen Estus Ring and Hidden Blessing: written 1:1 by the standard's rows, with a needs-in-game-check line naming the owner (a choice made here, **inferred** from the rows being `both`; the spells thread may change their effect). |
+| `owner`, `confidence`, `balance`, `notes` | Kept on the row (`StandardInfo`) and shown in reasons; not used for decisions. |
+
+**Mod rows.** The standard was built from the DS2 Echoes of Lordran regulation and the DS3 Bonfire Collection params. A row
+without a vanilla Smithbox row name is a mod row (`ItemStandard.VanillaFromRowNames`). Observed: the 8 DS2 Echoes arrows
+66000000-66120000 are the only ones (4 `both`, 4 `in`). They are written only with `AllowModItems` (default true) and listed as
+needs in-game check, like Bonfire Collection weapons. Every DS3 and DSR row of the standard is a vanilla row.
+
+**Inferred Echoes ids.** The old catalog inferred 50 DS2 Echoes goods ids (52M + 1000 x DS1 id). They have no row name, so
+the standard (built from named rows) lacks them. They are kept on the standard item as read-only DS2 rows (from
+`key-aliases.tsv`, column `ds2_inferred_id`), so Michael's DS2 slot 4 still reads 54014000 as DS1 Key to Depths (`world`,
+kept in its slot). They are written only with `WriteInferredModIds`, as before.
+
+**Hold cap and overflow.** Stacks that land on the same target id are merged into one planned stack, and each entry's share is
+recorded on the link. Above the target's hold cap (99; DSR ammo 999; inferred, section 2), the shares read in the target game
+stay whole and the other shares are held back. The rest stays on the master (in the stash) and is added again on read-back.
+
+**Read-back of a merged stack.** The slot's count of that id is split back over the shares: a shortfall comes first off the
+entries read in that game, then the others, then the soul conversion; an excess goes to an entry read in that game (else the
+first). A changed share becomes native to that game; an untouched one keeps its origin, so it goes home exactly.
+
+**Soul-value conversion on read-back.** Untouched (the converted items are all there and the souls are at least the souls
+added): the added souls are taken out again and the converted items are not the master's, so the originals go home exactly.
+Used (a converted item is gone, or the souls fell below the souls added): the conversion is **settled**. The originals leave
+the master, what is left of the converted items becomes the master's (native to that game), and the souls stay as held.
+Value is kept either way.
+
+**Exception: a slot's own multiplayer items.** On the first write over a slot, the slot's own items of standard rule `native`
+and category `multiplayer` (DS3 Way of White Circlet, Forked Pale Tongue, Proof of a Concord Well Kept; DSR Orange Guidance
+Soapstone, Purple Coward's Crystal; DS2 Small White Sign Soapstone) stay in the slot like game-bound items and are never the
+master's (`GameLink.SlotOwn`). Why (observed): the DS3 writer keeps Way of White Circlet when the plan drops it, because one of
+the six unknown extra item records after the quick slots points at it; displacing it gave a plan the writer cannot write
+(every DSR and DS2 -> DS3 run of the matrix failed its verify step until this exception). When the master holds that item
+itself (a DS3 character going to another DS3 slot, e.g. `DS30000.sl2` -> `BonfireCollection.sl2`), the master's copy is
+written and the slot's copy goes to the Displaced vault: keeping both listed goods 119 twice, which the DS3 writer refuses
+("item 0x40000077 is listed 2 times"; observed in the verification run, fixed there,
+`AMasterWithItsOwnCircletTakesTheSlotsPlaceInAnotherDs3Slot`).
+
+**Overrides (`standard-overrides.tsv`).** `ring.ds2.king-s-ring` and `covenant.ds1.covenant-of-artorias` are `native` in the
+standard; here they are `world`. As shared items, the first write over a slot would move the slot's own ring to the Displaced
+vault and lock that slot out of the King's Gates or the Abyss (audit fix 3 below). Remove a line when the standard agrees.
+
+**Old launcher files.** Files written before the standard hold old keys (`havels-ring-plus-2`, `humanity`). `Plan` and
+`ReadBack` rename them through `key-aliases.tsv` (and count a Twin Humanities stack in units). Four old rows were split by the
+standard and have one alias per game, chosen by the game the entry was read from: Soul of a Nameless Soldier (DS1/DS2 800,
+DS3 2000: the old catalog linked them by name, a value false friend), its Large form (1000 / 3000), Twinkling Titanite
+(DS1/DS2 `upgrade.unique`, DS3 `upgrade.boss`) and Dragon Scale. Items that were game-bound and are shared now (Darksign,
+Black Separation Crystal, the DS3 covenants, Way of White Circlet...) are in an old link's vault `NativeOnly`, not in its
+snapshot: they were never the master's. `Plan` and `ReadBack` make them the slot's own (`GameLink.SlotOwn`), so the slot
+keeps them exactly as before and reads as unchanged (`ItemsALinkedSlotKeptAsGameBoundBeforeTheStandardStayTheSlotsOwn`).
+Before this fix (verification run, observed on 30 launcher files written by the HEAD build for every matrix run): every
+linked slot read as changed, every home plan was refused, and a read-back made the slot's copies new master entries ("new in
+Ds3: Darksign x1"; inferred: one Darksign more per linked slot once each is read back). With it, all 30 read back unchanged
+and go home exactly.
+
+**Rows reported to the standard's owner** (not edited here; labels as in this doc):
+
+- `ring.ds2.king-s-ring`, `covenant.ds1.covenant-of-artorias`: should be `world` (overridden here, see above; observed reason).
+- Other progress or quest items the standard makes `native` (shared) that the old catalog kept game-bound: DS3 Dark Sigil 490
+  and Loretta's Bone 2118 (both in the DS3 writer's key-item list), Ritual/Divine Spear Fragment 650/651, DS2 Soul Vessel,
+  Smelter Wedge, Soul of a Giant, Soul of Nadalia, DSR Black Eye Orb 115/116, Book of the Guilty, Servant Roster, Indictment.
+  Candidates for `world` (inferred: none has been checked in game).
+- `upgrade.t2` merges DSR Green Titanite Shard (direction `in`) with Large Titanite Shard: a DSR Green Titanite Shard is written
+  as a DS3 Large Titanite Shard (inferred to be a different material: DS1 Green Titanite feeds the elemental paths).
+- `world.ds1.lord-soul` (2500/2501), `world.ds1.bequeathed-lord-soul-shard` (2502/2503), `world.ds3.tower-key` (2013/2015) and
+  `world.ds3.cinders-of-a-lord` (2123-2126) have several `both` rows in one game. Harmless here (world items are never
+  written), but `both` means "the row written".
+- The standard has no `maxNum`: per-row hold caps below 99 are unknown here (section 6, item 5).
 
 ### 8. Audit (milestone 2, adversarial check of the catalog and the migrator)
 
@@ -52,7 +154,7 @@ committed files are out of date.
 
 1. **Cut spells were writable.** DS3 Dark Orb and Combustion had DS3 ids with no goods row. DSR/DS2 Dark Orb and Combustion going to DS3 would have been written as items that do not exist. They now go to the DS3 vault.
 2. **17 DS1 boss-soul weapons were dropped** from the catalog, as "boss-variant rows". A DSR save holding one read it as unknown, so it could never travel. It now has a row.
-3. **Two progression rings were shared:** DSR Covenant of Artorias and DS2 King's Ring. A first write over a slot would have displaced them and locked the slot out of the Abyss or the King's Gates. They are now game-bound and kept.
+3. **Two progression rings were shared:** DSR Covenant of Artorias and DS2 King's Ring. A first write over a slot would have displaced them and locked the slot out of the Abyss or the King's Gates. They are now game-bound and kept. (The item standard makes them `native` again; `standard-overrides.tsv` keeps them `world`, section 1.0.)
 4. **The equipment of vaulted items was lost on a round trip.** Read-back now keeps the master's choice for a slot left empty because its item was vaulted.
 5. **Untouched stacks lost their origin on read-back**, so going home applied the inferred stack limit, for example 150 shards -> 99. They now keep the origin.
 6. **Boss-weapon variant digits read as infusions** (856400 "Magic") are ignored when the item changes game.
@@ -114,7 +216,12 @@ committed files are out of date.
 
 ### Game-bound items (never leave their game)
 
-These are observed ids, set in `ItemCatalogBuilder.*GoodsScope`:
+Goods, rings and covenants: the item standard decides (rule `world`, Estus `owned`, and the two overrides above); the slot
+keeps its own copies and nothing is copied across. **Since the standard, these are shared** (they were game-bound below):
+Darksign, Black Separation Crystal, the DSR Red/Blue Eye Orbs and Dried Finger, the DS3 covenant accessories (Way of Blue,
+Blade of the Darkmoon, Warrior of Sunlight and Blue Sentinels merge with the DS2 seals and the DSR Darkmoon ring), and the
+`native` items listed in section 1.0. The list below is the old catalog's (before the standard), kept for the record; for
+weapons, armor and spells it still holds. These are observed ids, set in `ItemCatalogBuilder.*GoodsScope`:
 
 - **DSR**: Estus 200-215, Darksign 117, Black Separation Crystal 103, Black Eye Orb 115/116, Fire Keeper Souls 390-396, embers 800-813, keys and progression 2000-2999 (keys, Lordvessel, Lord Souls, Rite of Kindling), Peculiar Doll 384, Covenant of Artorias ring 138 (needed to walk the Abyss to the Four Kings), gestures 9000+, and Michael's `system-*` rows.
 - **DS2**: keys 50M-54M, Estus 60155000-030, Estus Flask Shard, Sublime Bone Dust, Darksign, Black Separation Crystal, King's Ring 40510000 (opens the King's Gates and leaves the inventory on a new cycle like a key; Fextralife "King's Ring"), gestures (63M).
@@ -148,31 +255,46 @@ An inferred id is dropped when it collides with a vanilla DS2 row or falls in an
 
 | From -> to | Shared items | Vanilla id | Mod row only | Inferred only | Vault (no writable id) | Mapped |
 |---|---|---|---|---|---|---|
-| DSR -> DS2 | 638 | 240 | 0 | 109 | 398 | 38% |
-| DSR -> DS3 | 638 | 321 | 22 | 0 | 295 | 54% |
-| DS2 -> DSR | 1153 | 240 | 0 | 0 | 913 | 21% |
-| DS2 -> DS3 | 1153 | 277 | 601 | 0 | 275 | 76% |
-| DS3 -> DSR | 1031 | 321 | 0 | 0 | 710 | 31% |
-| DS3 -> DS2 | 1031 | 277 | 0 | 40 | 754 | 27% |
+| DSR -> DS2 | 640 | 262 | 4 | 86 | 374 | 42% |
+| DSR -> DS3 | 640 | 347 | 22 | 0 | 271 | 58% |
+| DS2 -> DSR | 1116 | 263 | 0 | 0 | 853 | 24% |
+| DS2 -> DS3 | 1116 | 319 | 601 | 0 | 196 | 82% |
+| DS3 -> DSR | 1000 | 354 | 0 | 0 | 646 | 35% |
+| DS3 -> DS2 | 1000 | 325 | 4 | 34 | 671 | 33% |
 
 Mapped / items per category:
 
 | From -> to | weapon | shield | catalyst | armor | ring | spell | ammo | goods |
 |---|---|---|---|---|---|---|---|---|
-| DSR -> DS2 | 58/120 | 8/42 | 1/21 | 58/249 | 13/40 | 52/72 | 6/14 | 44/80 |
-| DSR -> DS3 | 71/120 | 28/42 | 4/21 | 114/249 | 25/40 | 50/72 | 12/14 | 39/80 |
-| DS2 -> DSR | 58/223 | 8/74 | 1/27 | 58/429 | 13/121 | 52/106 | 6/18 | 44/155 |
-| DS2 -> DS3 | 222/223 | 74/74 | 27/27 | 429/429 | 36/121 | 47/106 | 7/18 | 36/155 |
-| DS3 -> DSR | 67/193 | 26/65 | 4/28 | 98/366 | 25/116 | 50/106 | 12/19 | 39/138 |
-| DS3 -> DS2 | 63/193 | 15/65 | 6/28 | 67/366 | 36/116 | 47/106 | 7/19 | 36/138 |
+| DSR -> DS2 | 58/120 | 8/42 | 1/21 | 58/249 | 24/39 | 52/72 | 14/14 | 51/83 |
+| DSR -> DS3 | 71/120 | 28/42 | 4/21 | 114/249 | 33/39 | 50/72 | 14/14 | 55/83 |
+| DS2 -> DSR | 58/223 | 8/74 | 1/27 | 58/429 | 24/74 | 52/106 | 10/18 | 52/165 |
+| DS2 -> DS3 | 222/223 | 74/74 | 27/27 | 429/429 | 38/74 | 47/106 | 13/18 | 70/165 |
+| DS3 -> DSR | 67/193 | 26/65 | 4/28 | 98/366 | 33/79 | 50/106 | 14/19 | 62/144 |
+| DS3 -> DS2 | 63/193 | 15/65 | 6/28 | 67/366 | 38/79 | 47/106 | 17/19 | 76/144 |
 
-The full unmapped list (3,345 lines, one per item and direction) is `data/items/unmapped.tsv`. Its patterns:
+Ring, ammo and goods before the standard -> now (mapped / items). Ring counts fell because a ring and its +N tiers are one
+standard item now, and covenant tokens and accessories moved between families. Soul items without a same-value item count as
+mapped (they are converted by value).
+
+| From -> to | ring | ammo | goods |
+|---|---|---|---|
+| DSR -> DS2 | 13/40 -> 24/39 | 6/14 -> 14/14 | 44/80 -> 51/83 |
+| DSR -> DS3 | 25/40 -> 33/39 | 12/14 -> 14/14 | 39/80 -> 55/83 |
+| DS2 -> DSR | 13/121 -> 24/74 | 6/18 -> 10/18 | 44/155 -> 52/165 |
+| DS2 -> DS3 | 36/121 -> 38/74 | 7/18 -> 13/18 | 36/155 -> 70/165 |
+| DS3 -> DSR | 25/116 -> 33/79 | 12/19 -> 14/19 | 39/138 -> 62/144 |
+| DS3 -> DS2 | 36/116 -> 38/79 | 7/19 -> 17/19 | 36/138 -> 76/144 |
+
+The full unmapped list (3,011 lines, one per item and direction; 3,345 before the standard) is `data/items/unmapped.tsv`. Its patterns:
 
 - **DSR -> DS2**: the 408 Echoes-only DS1 items (unique and boss weapons, DS1 armor sets, DS1-only rings and spells).
 - **DS2 -> DS3**: DS2-only rings, spells and goods. All DS2 weapons and armor reach DS3 through Bonfire Collection, except the Binoculars "weapon".
-- **DS3 -> DSR / DS2**: DS3-only gear (Lothric, Northern and Deserter sets, the Lothric Knight Sword, ring tiers).
+- **DS3 -> DSR / DS2**: DS3-only gear (Lothric, Northern and Deserter sets, the Lothric Knight Sword).
+- Goods, rings and ammo: the standard's `native` items (boss souls, Lifegem, Bone of Order, Eye of Death...), noted
+  "standard native: waits in the stash".
 
-`conversions.tsv` holds 119 of Michael's closest-item pairs, such as Humanity -> Human Effigy and Strength Ring -> Knight's Ring. They are many-to-one and cannot be reversed. **The migrator never applies them.** It names the suggestion in the vault reason, so Michael can decide later.
+`conversions.tsv` holds 90 of Michael's closest-item pairs, such as Large Ember -> Titanite Chunk and Strength Ring -> Knight's Ring (119 before the standard: a pair the standard now makes one item, such as Humanity -> Human Effigy = `restore.living`, is dropped, and goods/ring keys follow the aliases). They are many-to-one and cannot be reversed. **The migrator never applies them.** It names the suggestion in the vault reason, so Michael can decide later.
 
 ## 2. Upgrades and infusions (`UpgradeRules`)
 
@@ -197,8 +319,10 @@ The full unmapped list (3,345 lines, one per item and direction) is `data/items/
 - **Armor reinforcement never crosses games.** It is written +0, and DS3 armor cannot be reinforced at all. Upgrading DSR/DS2 armor from another game's level was judged too risky: DSR armor levels are param rows, and a wrong level is an invalid id.
 - **Mod rows are written at +0 with no infusion.** The upgrade and infusion digits of Bonfire Collection rows are unverified (`save-ds3.md`).
 - A level whose maximum is unknown in either game (DS2-only weapons going elsewhere) is written +0.
-- A DS3 or DS2 ring tier the target lacks (e.g. DS3 Havel's Ring+2 -> DSR) is written as the base ring. The master keeps the tier, and it comes back when the item returns.
-- Stacks above the target's inferred limit (DSR ammo 999, every other stack 99) are cut. The rest is held back on the master and added again on read-back.
+- A DS3 or DS2 ring tier the target lacks (e.g. DS3 Havel's Ring+2 -> DSR) is written as the highest tier the target has (the base ring). The master keeps the tier, and it comes back when the item returns.
+- Stacks above the target's inferred limit (DSR ammo 999, every other stack 99) are cut. The rest is held back on the master (in the stash) and added again on read-back.
+- Soul items with no same-value item in the target are converted by value (section 1.0); the originals stay in the stash.
+- A stack of a multi-unit item whose units do not fill a target item keeps the rest on the master (units).
 
 ## 3. The master character (`LauncherCharacter`)
 
@@ -207,21 +331,22 @@ The master character holds:
 - the name
 - 10 launcher stat points (`StatTranslator`, `docs/stat-equivalence.md`)
 - souls
-- a **canonical inventory**: catalog keys only, one entry per copy (one stack per key for goods and ammo). Each entry has a `uid` and its native state (game, id, level, infusion as that game stored it).
+- a **canonical inventory**: catalog keys only (master-items keys and item-standard ids), one entry per copy. Goods and ammo are one stack per key **and native item** (game, id), counted in standard units, so a standard item that merges several native items of one game (Humanity and Twin Humanities) goes home as the items it was read as. Each entry has a `uid` and its native state (game, id, level, infusion as that game stored it).
 - a **canonical loadout**: uids, 3 per hand and 4 rings
 - per game:
-  - a **link**: slot, class baseline, the stats and items last written or read (the snapshot), equipped game-bound items, and the revision
+  - a **link**: slot, class baseline, the stats and items last written or read (the snapshot: each entry's share of a stack, with its units and the units held back), equipped game-bound items, the soul-value conversion written there (`Conversion`), the slot's own multiplayer items left in place (`SlotOwn`), and the revision
   - a **vault**:
     - `Held`: canonical items the last plan could not write there, with the reason
     - `NativeOnly`: this game's own keys, Estus and unknown ids, as last seen
     - `Displaced`: another character's gear that was in the slot before the master was first written over it
     - `Storage`: the storage box, which is not migrated
-  - **history**: SL, deaths, play time, NG+, soul memory, bosses (accumulating), and the last sync notes
+  - **history**: SL, deaths, play time, NG+, soul memory, bosses (accumulating), the Estus shards and bones held (`EstusItems`, information only), and the last sync notes
 
 **Nothing in a vault is ever deleted by the migrator.**
 
 The file is JSON (System.Text.Json, camelCase, enums as names) with `"format": "dscollection-launcher-character"` and
-`"formatVersion": 1`. `LauncherCharacter.FromJson` refuses three things: another format, a newer version, and a broken
+`"formatVersion": 1` (the standard's fields are additive and optional, so the version did not change; old keys are renamed on
+use, section 1.0). `LauncherCharacter.FromJson` refuses three things: another format, a newer version, and a broken
 structure (duplicate uids, loadout pointing at a missing item, points outside 0-98). `Save` writes a temp file, then
 moves it into place.
 
@@ -232,33 +357,37 @@ moves it into place.
 - `className` is the slot's starting class. Read it with `MigrationSaves.StartingClass`, which uses the same bytes as `dsc show`.
 - Stats go through `StatTranslator.Import`. A save that does not add up throws `MigrationRefusedException`. Michael's DS2 slot 4 (all stats 1, edited) is refused this way.
 - Shared items become canonical entries. Game-bound and unknown items go to that game's `NativeOnly` vault, and the storage box to `Storage`.
-- The loadout becomes uids. An equipped game-bound item, such as a DS3 covenant, is remembered on the link.
+- The loadout becomes uids. An equipped game-bound item (a DSR Covenant of Artorias, say) is remembered on the link. A
+  covenant item of the standard worn in a ring slot (DS2 seals) is never put in a DS3 ring slot, where the same covenant is an
+  accessory row read as `Other`: that slot is left empty and reported.
 
 **`Plan(LauncherCharacter, target, slot, existingTarget?, options)` -> `(WritePlan, MigrationReport)`.** Plan is pure: it never changes the master it is given.
 
 - **Stats** are built on the target slot's class row: the linked baseline, or `options.TargetClass` for a slot not linked yet. Without either, the plan is refused.
 - **The slot must be in sync.** A linked slot whose stats or shared items differ from the last snapshot is refused ("read it back first"), unless `DiscardUnsyncedTargetChanges` is set. With that option, the shared items that are not the master's go to `Displaced`.
-- **Kept**: every game-bound or unknown item of `existingTarget`, exactly as stored. That covers Estus, keys, Darksign, covenants and gestures, so they are never deleted.
+- **Kept**: every game-bound or unknown item of `existingTarget`, exactly as stored. That covers Estus, keys and other `world` items and gestures, so they are never deleted, plus the slot's own multiplayer items on a first write (section 1.0).
 - **Displaced**: on the first write over a slot, its other shared items leave the slot and go to that game's `Displaced` vault.
 - **Written**: each canonical entry, by these steps:
   - the origin rule first (see section 2);
+  - a standard item (goods, ring, ammo, covenant): the target's `both` row, or the tier row (section 1.0); a mod-only row only with `AllowModItems`; soul items without a same-value item are converted by value; stacks landing on one id are merged and capped;
   - otherwise the vanilla id;
   - otherwise a mod id. This needs `AllowModItems` (default **true**, Michael's decision) and, for an inferred Echoes id, `WriteInferredModIds` (default false);
   - otherwise the item goes to the target vault with a reason, plus Michael's suggestion when `conversions.tsv` has one.
 - **Equipment** maps by uid. A slot whose item is vaulted, does not fit, or is beyond the target's slot count (DSR has 2 hands and 2 rings) is left empty, and that is reported. An equipped game-bound item is re-equipped where the master's slot is empty. Attunement is not planned, because `WritePlan` has no spell slots.
 - `MakeLastPlayed` is passed through from `options` unchanged. Where each game stores the last-played slot is the writers' task.
 - Without `existingTarget`, only the name, stats and souls are planned (`Items` and `Equipped` are null). The link then tracks items only if its old snapshot is still current.
-- The report lists `Problems` (write only when `Ok`), `Lossy` (every lossy step), `NeedsInGameCheck`, `Kept`, `Vaulted`, `Written` and `Committed`. `Committed` is the master with the link, snapshot and vault updated. **Save it only after the writer returns Ok.**
+- The report lists `Problems` (write only when `Ok`), `Lossy` (every lossy step), `NeedsInGameCheck`, `Kept`, `Vaulted`, `Converted` (soul stacks converted by value; also in `Vaulted`), `SoulsAdded`, `Written` and `Committed`. `Committed` is the master with the link, snapshot and vault updated. **Save it only after the writer returns Ok.**
 
 **`ReadBack(LauncherCharacter, game, afterPlay)`** runs after a session. `ReadBackDetailed` gives the report too.
 
 - **Stats**: `StatTranslator.ReadBack` against the written snapshot. A refusal keeps the old points and reports a problem.
-- **Souls**: taken from the save.
+- **Souls**: taken from the save, minus the souls an untouched soul-value conversion added (section 1.0).
 - **Items**: matched to the snapshot by uid. A record matches when it has the same catalog key, or the same written id (for a stand-in ring).
   - An unchanged item keeps its native state.
   - A changed level or infusion makes the entry native to this game.
   - A missing copy was sold, dropped or used, so it leaves the master.
-  - A stack is set to what was found plus what was held back. It becomes native to this game only when it changed here (another id, or another quantity than written). An untouched stack keeps its origin, so it goes home without the stack limit.
+  - A stack is set to what was found plus what was held back. A stack id that several entries shared is split back over them (section 1.0). An entry becomes native to this game only when its share changed here. An untouched stack keeps its origin, so it goes home without the stack limit.
+  - A soul-value conversion is kept when untouched and settled when used (section 1.0).
   - New shared items become new entries.
   - This game's keys and Estus refresh its `NativeOnly` vault.
   - Items vaulted for this game are not touched.
@@ -277,40 +406,73 @@ The test `EveryRealCharacterRoundTripsIntoItsOwnSlotUnchanged` (observed) checks
 
 The DSR, DS2, DS3 and BonfireCollection files are byte-identical before and after.
 
-The examples below come from a scratch run of `Migrator` on the real saves. Counts are from that run; nothing was written.
+The examples below come from a scratch run of `Migrator` on the real saves, re-run with the item standard (2026-10-30,
+mod items on). Counts are from that run; nothing was written. The numbers before the standard are in brackets.
 
 **A. MIKEBTC (DSR slot 4, Warrior SL 25) -> DS3 `DS30000.sl2` slot 1 (MWP, Warrior).**
 
 - Import:
   - DSR stats `21 8 13 20 16 11 9 9` give launcher points VGR 10, END 1, STR 7, DEX 3 (level 22).
-  - There are 55 canonical items.
-  - 13 items stay in the DSR vault: 9 keys and the Rite of Kindling, Estus 201 ×5, Darksign, Black Separation Crystal and Eye of Death.
+  - There are 58 canonical items [55]: Darksign, Black Separation Crystal and Eye of Death are standard items now.
+  - 10 items stay in the DSR vault [13]: 7 keys, the Rite of Kindling, the Weapon Smithbox and Estus 201 x5.
 - The plan into the Warrior row gives DS3 stats `24 6 13 11 23 12 8 9 11`, SL 28.
-- 44 items are written:
-  - **Kept**: DS3 Estus 151 ×3, Ashen Estus 190, Darksign, Black Separation Crystal, Way of White Circlet.
-  - **Written**: 39 mapped items.
+- 50 records are planned [44]:
+  - **Kept** (3): DS3 Estus 151 x3, Ashen Estus 190, and MWP's own Way of White Circlet (a slot-own multiplayer item, section 1.0).
+  - **Written**: 47 master entries [39]. New among them: Humanity x6 -> Ember x6, Darkmoon Seance Ring -> Saint's Ring
+    (`ring.attune.1`), Green Titanite Shard -> Large Titanite Shard (`upgrade.t2`, reported above), and the soul items by value:
+    Soul of a Proud Knight (2000) x4 -> DS3 Soul of a Nameless Soldier 405 (2000). Before, DSR Soul of a Nameless Soldier (800)
+    was name-matched to DS3 Soul of a Nameless Soldier (2000); now it is written as Soul of an Unknown Traveler 403 (800).
 - **Battle Axe +3 -> 7010002 (+2/10), equipped R1.** This is the item Michael confirmed in game. Also equipped: Dragon Crest Shield L1, Leather Gloves and Boots, Havel's Ring 20020 and Blue Tearstone Ring 20180.
-- **Vaulted (16)**, among them: Straight Sword Hilt, Heater Shield, Humanity, Soul of the Moonlight Butterfly, Astora's Straight Sword, Darkmoon Seance Ring, Green Titanite Shard, and Mask of the Mother (so the head slot is empty).
-- MWP's own 31 shared items are **displaced** into the DS3 vault.
+- **Vaulted (11)** [16]: Straight Sword Hilt, Heater Shield, Soul of the Moonlight Butterfly and Eye of Death (DSR `native`), Astora's Straight Sword, the Hollow Warrior, Balder and Gargoyle pieces, Gargoyle Tail Axe, and Mask of the Mother (so the head slot is empty).
+- MWP's own 33 shared items [31] are **displaced** into the DS3 vault (Darksign and Black Separation Crystal are shared now).
 - Needs in-game check: Hollow Soldier Shield is written as Bonfire Collection row 56390000. That row is only valid in a save loaded with the mod.
 
 **B. MIKE (DS2 slot 1, Swordsman SL 12) -> DS3 `BonfireCollection.sl2` slot 1.**
 
-- 21 items are written and 5 kept (DS3 Estus ×4 …). Bone of Order, Lifegem, Human Effigy and Aged Feather go to the vault. The Human Effigy -> Ember suggestion is not applied.
+- 25 entries are written [21] and 3 kept (DS3 Estus, Ashen Estus, the slot's Way of White Circlet). Human Effigy x9 -> Ember x9
+  and Aged Feather -> Coiled Sword Fragment (`tool.return-unlimited`) are written now; Bone of Order and Lifegem (DS2 `native`)
+  wait in the stash.
 - Scimitar +1 -> vanilla 4030001 and Shortsword +1 -> 2000001 (DS3 has both).
 - Bluemoon Greatsword, Blacksmith's Hammer, and the Tseldora, Wanderer and Imported sets become Bonfire Collection rows (`mod-bonfire`). Each is listed as needs in-game check.
 
 **C. MWP (DS3 slot 1, Warrior SL 17) -> DSR slot 4 (MIKEBTC's slot).**
 
-- 10 of 31 items are written and 21 go to the DSR vault (the Lothric Knight and Northern sets, Life Ring, Ember …).
-- MIKEBTC's keys and Estus are kept, and his 55 shared items are displaced, not lost.
-- Equipped: only the Battle Axe 701000. The other slots are empty because their items are vaulted, and each empty slot is reported.
+- 17 of 34 entries are written [10 of 31] and 17 go to the DSR vault (the Lothric Knight and Northern sets, Way of White Circlet,
+  Raw Gem, ...). New: Life Ring -> Tiny Being's Ring 111 (`ring.life`, equipped in ring 1), Ember -> Humanity, Titanite Scale ->
+  Twinkling Titanite (`upgrade.unique`), Darksign and Black Separation Crystal.
+- Soul value: DS3 Fading Soul (50) x2 has no DSR 50-soul item and nothing smaller than 200: 100 souls are added, the two Fading
+  Souls wait in the stash.
+- MIKEBTC's keys, Rite of Kindling, Weapon Smithbox and Estus are kept, and his 58 shared items are displaced, not lost.
+- Equipped: the Battle Axe 701000 and Tiny Being's Ring. The other slots are empty because their items are vaulted, and each empty slot is reported.
 
 **D. MIKEBTC -> DS2 slot 1 (MIKE).**
 
 - Battle Axe +3 -> 2010000 +2. The DS2 maximum is inferred.
-- 23 items are vaulted. 11 of them have only an inferred Echoes id, among them Straight Sword Hilt 7212000 and Dragon Crest Shield 18457000.
-- The DS2 gestures, Darksign and Black Separation Crystal are kept.
+- 16 entries are vaulted [23]. Binoculars and Bloodred Moss Clump have only an inferred Echoes id; Straight Sword Hilt 7212000 and Dragon Crest Shield 18457000 too.
+- Feather Arrow x16 -> Echoes row 66020000 (needs in-game check: no vanilla DS2 row).
+- The DS2 gestures are kept; Darksign and Black Separation Crystal are written from the master (DS2 ids 60360000, 62160000).
+
+### The migration matrix with the item standard (observed, 2026-10-30)
+
+`EveryCharacterToEveryOtherGameAndBack` (every character x every other game, A -> B -> A) and
+`EveryCharacterThroughAllThreeGamesAndHome` (A -> B -> C -> A), on copies of the four saves: all 36 runs pass (the 3 runs of
+DS2 slot 4 are refused at import, as before), all 14 chains pass, and every round trip is exact: the home slot reads back with
+the original stats, souls, held inventory and equipment, with no vault entry and no lossy step at home. The real saves'
+SHA-256 is unchanged. `scratch/migrations/results.json` has per run the entries written and vaulted per category
+(`WrittenByCategory`, `VaultedByCategory`), the converted soul stacks and the souls added.
+
+Goods, rings and ammo across the 36 runs (counted by master entry):
+
+| | Before the standard | With the standard |
+|---|---|---|
+| Vaulted | 109 | 45 |
+| ... of the 109, now written | | 75 |
+| Converted by soul value (written as souls) | | 4 (DS3 Fading Soul -> DSR, 50 or 100 souls added) |
+| Vaulted now, game-bound before | | 15: the master's own Way of White Circlet (DS3 `native`, 12 runs) and Eye of Death (DSR `native`, 3 runs) wait in the stash in the other games |
+
+What is still vaulted: the standard's `native` items (Lifegem, Bone of Order, Soul of the Moonlight Butterfly, Transient Curse,
+Eye of Death, Way of White Circlet), items the target has no row for (Raw Gem, Coiled Sword Fragment and Rusted Coin into DSR),
+and Binoculars / Bloodred Moss Clump into DS2 (only an inferred Echoes id).
 
 ## 6. Needs in-game check (Michael)
 
@@ -324,16 +486,37 @@ The examples below come from a scratch run of `Migrator` on the real saves. Coun
 4. **DS2 reinforcement maxima.** Is DS2 +10/+5 right for weapons that only DS1 or DS3 classify? Does a DS2 weapon accept the infusion byte?
 5. **Stack limits.** Are 99 (and DSR ammo 999) the held-inventory limits in each game?
 6. **DSR Estus 200/201.** The names look swapped (`milestone1-results.md`). Both are game-bound, so the migrator is not affected.
+7. **Item standard writes.** Do the standard's 1:1 merges hold in play: DS3 Life Ring as DSR Tiny Being's Ring, DS3 Titanite
+   Scale as DSR Twinkling Titanite, DS2 Aged Feather as DS3 Coiled Sword Fragment, DSR Darkmoon Blade Covenant Ring as the DS3
+   Blade of the Darkmoon covenant item (written unequipped: covenants have their own slot)? Do the DS2 Echoes arrows
+   66010000/66020000/66100000/66120000 appear in a DS2 save loaded with Echoes of Lordran?
+8. **Soul-value conversion.** A converted soul item written into DSR or DS2 (e.g. DS3 Soul of a Proud Paladin -> DSR souls and
+   soul items) gives its value when used, and the souls written include the remainder.
 
 ## 7. Unknown / open
 
 - **Spell attunement** cannot be planned (`WritePlan` has no spell slots). The slot keeps its own attunement, as far as the writer leaves it.
 - **Storage boxes** are not migrated, because DSR and DS2 boxes are not located.
 - **No death or boss transfer.** Bosses and deaths are history only: a boss beaten in one game is not beaten in another.
-- **Name-match equivalence** (401 DS3 ids) is inferred from names. A row that is wrong in play goes to `manual-links.tsv` (`block`).
+- **Name-match equivalence** (401 DS3 ids) is inferred from names. A row that is wrong in play goes to `manual-links.tsv` (`block`). For goods, rings, ammo and covenants the item standard decides now; a wrong standard row is reported to its owner, or overridden in `standard-overrides.tsv` with a reason.
+- **Per-row hold caps.** The standard has no `maxNum` column, so the migrator caps every stack at 99 (DSR ammo 999). A row with a lower cap in the game (DS3 Fire Gem...) is unknown here.
+- **Display names.** A standard item is shown by its `std_name` ("Soul item worth 2000 souls", "Ember (restore living form)"), not the target's own item name; `StandardInfo.Natives` has the native names if the CLI wants them.
+- **A first write displaces the slot's now-shared items** (observed in the verification run, every DSR/DS2/DS3 target slot of
+  the matrix): Darksign and Black Separation Crystal of the slot written over leave it for the Displaced vault (7 records
+  displaced in the DSR slot instead of 5, 8 instead of 6 in DS3, 14 instead of 12 in DS2), and the master's are written only when
+  it has them (every character in the four saves has a Darksign, so every run writes the master's: observed). Same for the
+  slot's own `native` quest items (Dark Sigil, Loretta's Bone, Smelter Wedge...) the standard shares. Nothing is lost (the
+  vault keeps them), but a master without a Darksign would leave the slot without one (inferred).
+  Whether Darksign should be `world` (or slot-own like the multiplayer items) is the standard owner's call (inferred).
+- **Launcher file version.** The file is still `formatVersion` 1 although stack quantities are now standard units (Twin
+  Humanities = 2) and links carry `SlotOwn` and `Conversion`. A build from before the standard would read a new file without
+  refusing it: every standard key unknown (vaulted), Twin Humanities doubled, an open soul conversion's added souls kept.
+  Bumping the version is a cross-thread change (README, `SaveWriteStep`), so it is left open.
+- **Published `dsc`.** `src/dsc/dsc.csproj` (not this thread's file) copies `master-items.tsv` and `conversions.tsv` next to `dsc.dll`, but not `standard/item-standard.tsv`, `standard-overrides.tsv` or `key-aliases.tsv`. Inside the repo `ItemCatalog.Load` finds them above the app folder; a `dsc` published outside the repo refuses to load the catalog (`FileNotFoundException`) until those three files are copied too (one line in the csproj).
 
 ## Sources
 
+- Item standard: `data/items/standard/item-standard.tsv` and its builder `data/items/standard/tools/build.py` (DSR GameParam, DS2 SotFS regulation of the Echoes build, DS3 Data0 of the Bonfire build; another thread's output).
 - Smithbox row names: `data/ref/rownames` (see `docs/research/save-*.md`).
 - Michael's tables: `data/ref/ds1-to-ds2-item-map.tsv`, `ds2-weapon-rows.tsv`, `ds2-armor-rows.tsv`, `ds2-item-map.tsv`.
 - Michael's notes: `data/ref/michael-code/ds2-re-notes.md` (DS2 id ranges, "we use 18M").

@@ -2,44 +2,27 @@
 # ds1-to-ds2-item-map.tsv (result system-map) and ds2-item-map.tsv (rows whose reason is not 'same item').
 # The migrator never applies them: it names them as a suggestion when the item goes to the vault.
 from_game	from_key	to_game	to_key	source	why
-dsr	estus-flask-goods	ds2	estus-shard	ds1-to-ds2-item-map system-map	'Estus Flask' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
-dsr	estus-flask-drained	ds2	estus-shard	ds1-to-ds2-item-map system-map	'Estus Flask - Drained' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
-dsr	humanity	ds2	human-effigy	ds1-to-ds2-item-map system-map	'Humanity' -> 'Human Effigy' (Michael's Echoes system mapping)
-dsr	souvenir-of-reprisal	ds2	token-of-fidelity	ds1-to-ds2-item-map system-map	'Souvenir of Reprisal' -> 'Token of Fidelity' (Michael's Echoes system mapping)
-dsr	fire-keeper-soul-goods	ds2	sublime-bone-dust	ds1-to-ds2-item-map system-map	'Fire Keeper Soul' -> 'Sublime Bone Dust' (Michael's Echoes system mapping)
-dsr	twin-humanities	ds2	human-effigy	ds1-to-ds2-item-map system-map	'Twin Humanities' -> 'Human Effigy' (Michael's Echoes system mapping)
-dsr	large-ember	ds2	titanite-chunk	ds1-to-ds2-item-map system-map	'Large Ember' -> 'Titanite Chunk' (Michael's Echoes system mapping)
-dsr	very-large-ember	ds2	titanite-slab	ds1-to-ds2-item-map system-map	'Very Large Ember' -> 'Titanite Slab' (Michael's Echoes system mapping)
-dsr	crystal-ember	ds2	twinkling-titanite	ds1-to-ds2-item-map system-map	'Crystal Ember' -> 'Twinkling Titanite' (Michael's Echoes system mapping)
-dsr	large-magic-ember	ds2	faintstone	ds1-to-ds2-item-map system-map	'Large Magic Ember' -> 'Faintstone' (Michael's Echoes system mapping)
-dsr	enchanted-ember	ds2	magic-stone	ds1-to-ds2-item-map system-map	'Enchanted Ember' -> 'Magic Stone' (Michael's Echoes system mapping)
-dsr	divine-ember	ds2	boltstone	ds1-to-ds2-item-map system-map	'Divine Ember' -> 'Boltstone' (Michael's Echoes system mapping)
-dsr	large-divine-ember	ds2	boltstone	ds1-to-ds2-item-map system-map	'Large Divine Ember' -> 'Boltstone' (Michael's Echoes system mapping)
-dsr	dark-ember	ds2	darknight-stone	ds1-to-ds2-item-map system-map	'Dark Ember' -> 'Darknight Stone' (Michael's Echoes system mapping)
-dsr	large-flame-ember	ds2	firedrake-stone	ds1-to-ds2-item-map system-map	'Large Flame Ember' -> 'Firedrake Stone' (Michael's Echoes system mapping)
-dsr	chaos-flame-ember	ds2	firedrake-stone	ds1-to-ds2-item-map system-map	'Chaos Flame Ember' -> 'Firedrake Stone' (Michael's Echoes system mapping)
-dsr	green-titanite-shard	ds2	large-titanite-shard	ds1-to-ds2-item-map system-map	'Green Titanite Shard' -> 'Large Titanite Shard' (Michael's Echoes system mapping)
-dsr	blue-titanite-chunk	ds2	titanite-chunk	ds1-to-ds2-item-map system-map	'Blue Titanite Chunk' -> 'Titanite Chunk' (Michael's Echoes system mapping)
-dsr	white-titanite-chunk	ds2	titanite-chunk	ds1-to-ds2-item-map system-map	'White Titanite Chunk' -> 'Titanite Chunk' (Michael's Echoes system mapping)
-dsr	red-titanite-chunk	ds2	titanite-chunk	ds1-to-ds2-item-map system-map	'Red Titanite Chunk' -> 'Titanite Chunk' (Michael's Echoes system mapping)
-dsr	blue-titanite-slab	ds2	titanite-slab	ds1-to-ds2-item-map system-map	'Blue Titanite Slab' -> 'Titanite Slab' (Michael's Echoes system mapping)
-dsr	white-titanite-slab	ds2	titanite-slab	ds1-to-ds2-item-map system-map	'White Titanite Slab' -> 'Titanite Slab' (Michael's Echoes system mapping)
-dsr	red-titanite-slab	ds2	titanite-slab	ds1-to-ds2-item-map system-map	'Red Titanite Slab' -> 'Titanite Slab' (Michael's Echoes system mapping)
-dsr	demon-titanite	ds2	twinkling-titanite	ds1-to-ds2-item-map system-map	'Demon Titanite' -> 'Twinkling Titanite' (Michael's Echoes system mapping)
-dsr	rite-of-kindling	ds2	estus-shard	ds1-to-ds2-item-map system-map	'Rite of Kindling' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
-ds2	soul-of-a-lost-undead	ds3	soul-of-a-deserted-corpse	ds2-item-map	smallest soul item
-ds2	large-soul-of-a-lost-undead	ds3	large-soul-of-a-deserted-corpse	ds2-item-map	next soul item
-ds2	soul-of-a-proud-knight	ds3	soul-of-a-proud-paladin	ds2-item-map	mid soul item
-ds2	large-soul-of-a-proud-knight	ds3	large-soul-of-a-proud-paladin	ds2-item-map	mid soul item
-ds2	human-effigy	ds3	ember	ds2-item-map	restores the living state
-ds2	lifegem	ds3	green-blossom	ds2-item-map	slow healing over time
-ds2	radiant-lifegem	ds3	budding-green-blossom	ds2-item-map	stronger slow healing
-ds2	amber-herb	ds3	green-blossom	ds2-item-map	slow healing over time
-ds2	aromatic-ooze	ds3	purple-moss-clump	ds2-item-map	poison cure
-ds2	poison-moss	ds3	purple-moss-clump	ds2-item-map	poison cure
-ds2	witching-urn	ds3	black-firebomb	ds2-item-map	thrown dark/fire pot
-ds2	rouge-water	ds3	repair-powder	ds2-item-map	consumable buff
-ds2	small-smooth-silky-stone	ds3	rusted-coin	ds2-item-map	trivial trade/consumable
+dsr	estus.flask	ds2	estus.shard	ds1-to-ds2-item-map system-map	'Estus Flask' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
+dsr	estus.flask	ds2	estus.shard	ds1-to-ds2-item-map system-map	'Estus Flask - Drained' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
+dsr	world.ds1.large-ember	ds2	upgrade.t3	ds1-to-ds2-item-map system-map	'Large Ember' -> 'Titanite Chunk' (Michael's Echoes system mapping)
+dsr	world.ds1.very-large-ember	ds2	upgrade.t4	ds1-to-ds2-item-map system-map	'Very Large Ember' -> 'Titanite Slab' (Michael's Echoes system mapping)
+dsr	world.ds1.large-magic-ember	ds2	infuse.magic	ds1-to-ds2-item-map system-map	'Large Magic Ember' -> 'Faintstone' (Michael's Echoes system mapping)
+dsr	world.ds1.enchanted-ember	ds2	infuse.enchanted	ds1-to-ds2-item-map system-map	'Enchanted Ember' -> 'Magic Stone' (Michael's Echoes system mapping)
+dsr	world.ds1.divine-ember	ds2	infuse.lightning	ds1-to-ds2-item-map system-map	'Divine Ember' -> 'Boltstone' (Michael's Echoes system mapping)
+dsr	world.ds1.large-divine-ember	ds2	infuse.lightning	ds1-to-ds2-item-map system-map	'Large Divine Ember' -> 'Boltstone' (Michael's Echoes system mapping)
+dsr	world.ds1.dark-ember	ds2	infuse.dark	ds1-to-ds2-item-map system-map	'Dark Ember' -> 'Darknight Stone' (Michael's Echoes system mapping)
+dsr	world.ds1.large-flame-ember	ds2	infuse.fire	ds1-to-ds2-item-map system-map	'Large Flame Ember' -> 'Firedrake Stone' (Michael's Echoes system mapping)
+dsr	world.ds1.chaos-flame-ember	ds2	infuse.fire	ds1-to-ds2-item-map system-map	'Chaos Flame Ember' -> 'Firedrake Stone' (Michael's Echoes system mapping)
+dsr	estus.kindling	ds2	estus.shard	ds1-to-ds2-item-map system-map	'Rite of Kindling' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
+ds2	soul.2000	ds3	soul.500	ds2-item-map	mid soul item
+ds2	soul.3000	ds3	soul.1000	ds2-item-map	mid soul item
+ds2	heal.lifegem	ds3	buff.green-blossom	ds2-item-map	slow healing over time
+ds2	heal.radiant-lifegem	ds3	buff.budding-green-blossom	ds2-item-map	stronger slow healing
+ds2	heal.amber-herb	ds3	buff.green-blossom	ds2-item-map	slow healing over time
+ds2	cure.aromatic-ooze	ds3	cure.poison	ds2-item-map	poison cure
+ds2	throw.witching-urn	ds3	throw.black-firebomb	ds2-item-map	thrown dark/fire pot
+ds2	buff.ds2.rouge-water	ds3	item.repair-powder	ds2-item-map	consumable buff
+ds2	tool.small-smooth-silky	ds3	item.discovery	ds2-item-map	trivial trade/consumable
 ds2	blinding-bolt	ds3	lightning-spear	ds2-item-map	fast lightning bolt
 ds2	caressing-prayer	ds3	caressing-tears	ds2-item-map	cure
 ds2	climax	ds3	great-deep-soul	ds2-item-map	big dark projectile
@@ -95,29 +78,17 @@ ds2	unleash-magic	ds3	great-magic-weapon	ds2-item-map	magic buff
 ds2	unveil	ds3	hidden-weapon	ds2-item-map	stealth
 ds2	whisper-of-despair	ds3	spook	ds2-item-map	stealth/utility
 ds2	yearn	ds3	aural-decoy	ds2-item-map	draws enemies
-ds2	flame-quartz-ring	ds3	flame-stoneplate-ring	ds2-item-map	fire defence
-ds2	dark-quartz-ring	ds3	dark-stoneplate-ring	ds2-item-map	dark defence
-ds2	thunder-quartz-ring	ds3	thunder-stoneplate-ring	ds2-item-map	lightning defence
-ds2	spell-quartz-ring	ds3	magic-stoneplate-ring	ds2-item-map	magic defence
-ds2	clear-bluestone-ring	ds3	sage-ring	ds2-item-map	cast speed
-ds2	strength-ring	ds3	knights-ring	ds2-item-map	strength
-ds2	ring-of-blades	ds3	knights-ring	ds2-item-map	physical attack
-ds2	dexterity-ring	ds3	hunters-ring	ds2-item-map	dexterity
-ds2	ring-of-knowledge	ds3	scholar-ring	ds2-item-map	intelligence
-ds2	ring-of-prayer	ds3	priestess-ring	ds2-item-map	faith
-ds2	royal-soldiers-ring	ds3	havels-ring	ds2-item-map	equip load
-ds2	ring-of-giants	ds3	wolf-ring	ds2-item-map	poise
-ds2	stone-ring	ds3	wolf-ring	ds2-item-map	poise damage
-ds2	ring-of-resistance	ds3	ring-of-steel-protection	ds2-item-map	defence
-ds2	ring-of-life-protection	ds3	ring-of-sacrifice	ds2-item-map	keep souls
-ds2	ring-of-soul-protection	ds3	ring-of-sacrifice	ds2-item-map	keep souls
-ds2	ring-of-binding	ds3	ring-of-sacrifice	ds2-item-map	death penalty
-ds2	southern-ritual-band	ds3	darkmoon-ring	ds2-item-map	spell slots
-ds2	northern-ritual-band	ds3	bellowing-dragoncrest-ring	ds2-item-map	spell power
-ds2	agape-ring	ds3	covetous-silver-serpent-ring	ds2-item-map	souls
-ds2	old-leo-ring	ds3	leo-ring	ds2-item-map	thrust counter
-ds2	simpletons-ring	ds3	chloranthy-ring	ds2-item-map	stamina
-ds2	first-dragon-ring	ds3	ring-of-favor	ds2-item-map	stats
-ds2	second-dragon-ring	ds3	ring-of-favor	ds2-item-map	stats
-ds2	third-dragon-ring	ds3	ring-of-favor	ds2-item-map	stats
-ds2	bracing-knuckle-ring	ds3	lingering-dragoncrest-ring	ds2-item-map	durability -> duration
+ds2	ring.ds2.ring-of-blades	ds3	ring.stat.str	ds2-item-map	physical attack
+ds2	ring.ds2.ring-of-giants	ds3	ring.wolf	ds2-item-map	poise
+ds2	ring.ds2.stone-ring	ds3	ring.wolf	ds2-item-map	poise damage
+ds2	ring.res.ds2-resistance	ds3	ring.steel-protection	ds2-item-map	defence
+ds2	ring.sacrifice-rare	ds3	ring.sacrifice	ds2-item-map	keep souls
+ds2	ring.ds2.ring-of-binding	ds3	ring.sacrifice	ds2-item-map	death penalty
+ds2	ring.attune.1	ds3	ring.attune.2	ds2-item-map	spell slots
+ds2	ring.northern-ritual	ds3	ring.bellowing	ds2-item-map	spell power
+ds2	ring.ds2.agape-ring	ds3	ring.covetous-silver	ds2-item-map	souls
+ds2	ring.ds2.simpleton-s-ring	ds3	ring.chloranthy	ds2-item-map	stamina
+ds2	ring.ds2.first-dragon-ring	ds3	ring.favor	ds2-item-map	stats
+ds2	ring.ds2.second-dragon-ring	ds3	ring.favor	ds2-item-map	stats
+ds2	ring.ds2.third-dragon-ring	ds3	ring.favor	ds2-item-map	stats
+ds2	ring.durability	ds3	ring.lingering	ds2-item-map	durability -> duration

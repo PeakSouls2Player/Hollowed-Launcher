@@ -9,7 +9,8 @@ namespace DSCollection.Core.Tests.Migration;
 public class MigratorTests
 {
     // ---- a DS3 Knight: Long Sword +3 (R1), Lothric Knight Sword (DS3 only), Life Ring, Havel's Ring+2, Knight Helm,
-    //      Titanite Shard x150, Feather Arrow x30, and game-bound items: Estus x3, Ashen Estus, Darksign, a covenant.
+    //      Titanite Shard x150, Feather Arrow x30, Darksign and the Way of Blue covenant (both shared items of the item
+    //      standard), and game-bound items: Estus x3, Ashen Estus.
     static readonly InventoryItem LongSword = new(ItemCategory.Weapon, 2010003, 1, 3, null, "Long Sword");
     static readonly InventoryItem LothricSword = new(ItemCategory.Weapon, 2060000, 1, 0, null, "Lothric Knight Sword");
     static readonly InventoryItem LifeRing = new(ItemCategory.Ring, 20000, 1);
@@ -43,15 +44,16 @@ public class MigratorTests
         var ch = Imported();
         Assert.Equal(0, ch.LauncherPoints.Total);                     // the Knight class row itself
         Assert.Equal(1000, ch.Souls);
-        Assert.Equal(["long-sword", "lothric-knight-sword", "life-ring", "havels-ring-plus-2", "knight-helm", "titanite-shard", "feather-arrow"],
+        // Goods, rings, ammo and covenants carry item-standard ids; Havel's Ring+2 is the +2 tier of ring.equip-load.
+        Assert.Equal(["long-sword", "lothric-knight-sword", "ring.life", "ring.equip-load", "knight-helm", "upgrade.t1", "ammo.arrow.feather", "tool.darksign", "covenant.way-of-blue"],
             ch.Inventory.Select(i => i.Key).ToArray());
         var native = ch.Vault(Game.Ds3).NativeOnly.Select(n => n.Id).ToHashSet();
-        Assert.True(native.SetEquals([151, 191, 117, 10060]));
+        Assert.True(native.SetEquals([151, 191]));                     // Estus and Ashen Estus (owned by the spells thread)
         var sword = ch.Inventory[0];
         Assert.Equal((Game.Ds3, 2010003, 3), (sword.Native.Game, sword.Native.Id, sword.Native.Level));
         Assert.Equal(sword.Uid, ch.Loadout.RightHand[0]);
-        Assert.Null(ch.Loadout.Rings[2]);                              // the covenant is game-bound: remembered on the link
-        Assert.Equal(10060, ch.Links[Game.Ds3].NativeEquipped["Ring 3"]);
+        Assert.Equal(20022, ch.Inventory.Single(i => i.Key == "ring.equip-load").Native.Id);
+        Assert.Equal(ch.Inventory.Single(i => i.Key == "covenant.way-of-blue").Uid, ch.Loadout.Rings[2]);
     }
 
     [Fact]
@@ -81,10 +83,11 @@ public class MigratorTests
         var (plan, report) = M.Plan(ch, Game.Dsr, 2, existing, new MigrationOptions { TargetClass = "Warrior" });
         Assert.True(report.Ok, string.Join("; ", report.Problems));
         var items = plan.Items!;
-        // Kept exactly: Master Key, Estus x5, Darksign.
+        // Kept exactly: Master Key and Estus x5. Darksign is one standard item: the master's own is written (same id 117).
         foreach (var k in new[] { MasterKey, DsrEstus, DsrDarksign })
             Assert.Contains(items, p => p.Category == k.Category && p.Id == k.Id && p.Quantity == k.Quantity);
-        Assert.Equal(3, report.Kept.Count);
+        Assert.Equal(2, report.Kept.Count);
+        Assert.Equal("tool.darksign", items.Single(p => p.Id == 117 && p.Category == ItemCategory.Goods).CanonicalKey);
         // The Warrior's own Shortsword leaves the slot but is kept on the master (Displaced), never lost.
         Assert.DoesNotContain(items, p => p.Id == 200000);
         Assert.Contains(report.Committed!.Vault(Game.Dsr).Displaced, d => d.Id == 200000);
@@ -94,13 +97,16 @@ public class MigratorTests
         Assert.Contains(report.Lossy, l => l.Kind == "upgrade" && l.Key == "long-sword");
         // DS3-only items go to the DSR vault with a reason; nothing silently disappears.
         Assert.Contains(report.Vaulted, v => v.Key == "lothric-knight-sword");
-        Assert.Contains(report.Vaulted, v => v.Key == "life-ring");
+        // The standard merges DS3 Life Ring with DSR Tiny Being's Ring: written as 111 (it was vaulted before the standard).
+        Assert.Contains(items, p => p.Category == ItemCategory.Ring && p.Id == 111 && p.CanonicalKey == "ring.life");
+        // The DS3 covenant goes to DSR only where the standard has a row: Way of Blue has none (DS2 Blue Seal only).
+        Assert.Contains(report.Vaulted, v => v.Key == "covenant.way-of-blue");
         // Havel's Ring+2 has no DSR row: written as Havel's Ring (lossy), the master keeps the +2.
         Assert.Contains(items, p => p.Category == ItemCategory.Ring && p.Id == 100);
         Assert.Contains(report.Lossy, l => l.Kind == "ring tier");
-        // Equipment: R1 Long Sword; Life Ring vaulted -> ring 1 empty; the DS3 covenant is not carried.
+        // Equipment: R1 Long Sword; ring 1 Tiny Being's Ring (Life Ring), ring 2 Havel's Ring; the DS3 covenant is vaulted.
         Assert.Equal(sword, items[plan.Equipped!.RightHand[0]!.Value]);
-        Assert.Null(plan.Equipped.Rings[0]);
+        Assert.Equal(111, items[plan.Equipped.Rings[0]!.Value].Id);
         Assert.Equal(100, items[plan.Equipped.Rings[1]!.Value].Id);
         Assert.Equal(2, plan.Equipped.RightHand.Length);
         // Every canonical entry is either written or vaulted.
@@ -158,10 +164,10 @@ public class MigratorTests
         Assert.Equal(1, m.LauncherPoints[LauncherStat.Str]);
         var sword = m.Inventory.Single(i => i.Key == "long-sword");
         Assert.Equal((Game.Dsr, 201000, 7), (sword.Native.Game, sword.Native.Id, sword.Native.Level));
-        Assert.Equal(140, m.Inventory.Single(i => i.Key == "titanite-shard").Quantity);   // 99 written - 10 used + 51 held back
+        Assert.Equal(140, m.Inventory.Single(i => i.Key == "upgrade.t1").Quantity);   // 99 written - 10 used + 51 held back
         Assert.Contains(m.Inventory, i => i.Key == "claymore" && i.Native.Game == Game.Dsr);
         // Untouched stand-in: the master still holds Havel's Ring+2 as DS3 stored it.
-        var ring = m.Inventory.Single(i => i.Key == "havels-ring-plus-2");
+        var ring = m.Inventory.Single(i => i.Key == "ring.equip-load");
         Assert.Equal((Game.Ds3, 20022), (ring.Native.Game, ring.Native.Id));
         // Vaulted for DSR: still on the master.
         Assert.Contains(m.Inventory, i => i.Key == "lothric-knight-sword");
@@ -194,7 +200,7 @@ public class MigratorTests
         var rb = M.ReadBackDetailed(r1.Committed!, Game.Dsr, AfterWrite(p1, dsr));
         Assert.Empty(rb.Problems);
         Assert.False(rb.Changed, string.Join("; ", rb.Notes));
-        Assert.Equal(150, rb.Character.Inventory.Single(i => i.Key == "titanite-shard").Quantity);
+        Assert.Equal(150, rb.Character.Inventory.Single(i => i.Key == "upgrade.t1").Quantity);
 
         var original = Ds3Knight();
         var (p2, r2) = M.Plan(rb.Character, Game.Ds3, 0, original);

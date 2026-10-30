@@ -57,6 +57,12 @@ public class EndToEndMigrationTests(ITestOutputHelper output)
         public int ItemsWritten { get; set; }
         public int ItemsVaulted { get; set; }
         public int ItemsKept { get; set; }
+        /// <summary>Soul items converted by value (item standard rule "value"; counted in ItemsVaulted too: the originals wait in the stash).</summary>
+        public int ItemsConverted { get; set; }
+        public long SoulsAdded { get; set; }
+        /// <summary>Master entries written / vaulted per catalog category (weapon, armor, ring, goods, ammo, ...); converted soul items count as written goods.</summary>
+        public Dictionary<string, int> WrittenByCategory { get; set; } = [];
+        public Dictionary<string, int> VaultedByCategory { get; set; } = [];
         public int Displaced { get; set; }
         public List<string> Lossy { get; set; } = [];
         public List<string> Vaulted { get; set; } = [];
@@ -428,6 +434,15 @@ public class EndToEndMigrationTests(ITestOutputHelper output)
             o.ItemsWritten = rep.Written.Count;
             o.ItemsVaulted = rep.Vaulted.Count;
             o.ItemsKept = rep.Kept.Count;
+            o.ItemsConverted = rep.Converted.Count;
+            o.SoulsAdded = rep.SoulsAdded;
+            string CatOf(string key) => Catalog[key] is { } it ? ItemCatalog.CategoryToken(it.Category) : "unknown";
+            var conv = rep.Converted.Select(v => v.Uid).ToHashSet();
+            foreach (var e in ch.Inventory)
+            {
+                var d = rep.Written.ContainsKey(e.Uid) || conv.Contains(e.Uid) ? o.WrittenByCategory : o.VaultedByCategory;
+                d[CatOf(e.Key)] = d.GetValueOrDefault(CatOf(e.Key)) + 1;
+            }
             o.Notes.AddRange(rep.Notes);
             if (!rep.Ok) { o.Problems.AddRange(rep.Problems.Select(p => "plan: " + p)); return o; }
             // Every canonical item of the master is either written or vaulted (none silently dropped).

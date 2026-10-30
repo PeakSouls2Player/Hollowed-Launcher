@@ -106,12 +106,16 @@ public sealed class LauncherCharacter
     }
 }
 
-/// <summary>One canonical inventory entry. Weapons, armor, rings and spells: one entry per copy. Goods and ammo: one stack per key.</summary>
+/// <summary>One canonical inventory entry. Weapons, armor, rings and spells: one entry per copy. Goods and ammo: one stack
+/// per key and native item (game, id), so a standard item that merges several native items of one game (Humanity and Twin
+/// Humanities) still goes home as the items it was read as.</summary>
 public sealed class LauncherItem
 {
     public int Uid { get; set; }
-    /// <summary>Catalog canonical_key (data/items/master-items.tsv).</summary>
+    /// <summary>Catalog key: a master-items.tsv canonical_key (weapons, armor, spells) or an item-standard.tsv std_id
+    /// (goods, rings, ammo, covenants).</summary>
     public string Key { get; set; } = "";
+    /// <summary>Copies, or for a stack its size in standard units (one Twin Humanities = 2 units of restore.living).</summary>
     public int Quantity { get; set; } = 1;
     /// <summary>The item as the game it was last read from (or changed in) stores it. Written back to that game exactly;
     /// other games get a mapped level and infusion (UpgradeRules), so a round trip never drifts.</summary>
@@ -171,6 +175,11 @@ public sealed class GameLink
     public bool ItemsTracked { get; set; } = true;
     /// <summary>Canonical entries the slot holds, as written (or as read).</summary>
     public List<WrittenItem> WrittenItems { get; set; } = [];
+    /// <summary>The slot's own multiplayer items from before the master was written there (standard rule native, category
+    /// multiplayer, e.g. DS3 Way of White Circlet): left in the slot like game-bound items, never the master's.</summary>
+    public List<NativeItem> SlotOwn { get; set; } = [];
+    /// <summary>Soul items converted by value into this slot's own soul items (item standard rule "value"), or null.</summary>
+    public SoulConversion? Conversion { get; set; }
     /// <summary>Equipped game-bound items (e.g. a DS3 covenant), by slot name ("R1", "Ring 1", ...), as native ids.</summary>
     public Dictionary<string, int> NativeEquipped { get; set; } = new();
     /// <summary><see cref="LauncherCharacter.Revision"/> at which this slot was last written or read.</summary>
@@ -189,9 +198,40 @@ public sealed class WrittenItem
     public int Id { get; set; }
     public int Upgrade { get; set; }
     public string? Infusion { get; set; }
+    /// <summary>Items written (for a stack, what the slot holds of this entry).</summary>
     public int Quantity { get; set; }
-    /// <summary>Part of the canonical stack NOT written (over the game's stack limit); it stays on the master.</summary>
+    /// <summary>Standard units one written item stands for (1 unless the item standard says otherwise, e.g. Twin Humanities 2).</summary>
+    public int Units { get; set; } = 1;
+    /// <summary>Units of the canonical stack NOT written (over the game's hold cap, or less than one target item); they stay on the master.</summary>
     public int HeldBack { get; set; }
+}
+
+/// <summary>
+/// Soul items (item standard rule "value") the target had no same-value item for, converted by soul value into the target's
+/// own soul items, greedily from the largest, with the remainder added to the souls written. The original entries stay on
+/// the master (in the target's stash). On read-back an untouched conversion is taken out again (souls minus
+/// <see cref="SoulsAdded"/>, the converted items ignored), so the originals go home exactly; a conversion the player used
+/// (fewer converted items, or fewer souls than were added) is settled: the originals leave the master and what is left of
+/// the converted items becomes the master's.
+/// </summary>
+public sealed class SoulConversion
+{
+    public List<int> SourceUids { get; set; } = [];
+    /// <summary>Total soul value of the source entries.</summary>
+    public long Value { get; set; }
+    public List<ConvertedStack> Items { get; set; } = [];
+    /// <summary>Souls added to the souls written (the value the target's soul items could not hold).</summary>
+    public long SoulsAdded { get; set; }
+}
+
+/// <summary>One target soul item written by a <see cref="SoulConversion"/>.</summary>
+public sealed class ConvertedStack
+{
+    public string Key { get; set; } = "";
+    public ItemCategory Category { get; set; }
+    public int Id { get; set; }
+    public int Quantity { get; set; }
+    public long SoulValue { get; set; }
 }
 
 /// <summary>What the master keeps for one game that is not (or not all) in that game's slot. Nothing here is ever deleted by the migrator.</summary>
@@ -241,6 +281,9 @@ public sealed class GameHistory
     public int? NewGamePlus { get; set; }
     public long? SoulMemory { get; set; }
     public List<string> BossesDefeated { get; set; } = [];
+    /// <summary>Estus shards and bones held in the slot when last read, by standard id (estus.shard, estus.bone). Information
+    /// only: Estus belongs to the spells thread, and the migrator keeps each slot's own Estus items as they are.</summary>
+    public Dictionary<string, int>? EstusItems { get; set; }
     public List<string> LastSyncNotes { get; set; } = [];
     public DateTimeOffset? LastReadUtc { get; set; }
 }

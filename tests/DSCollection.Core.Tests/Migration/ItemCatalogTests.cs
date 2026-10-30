@@ -26,11 +26,13 @@ public class ItemCatalogTests
     public void KeysAreUniqueKebabCaseAndEveryRowHasAnId()
     {
         Assert.True(C.Items.Count > 2000);
+        // master-items.tsv keys are kebab-case; item-standard.tsv ids are dotted kebab-case (soul.200, ring.equip-load).
         var kebab = new Regex("^[a-z0-9]+(-[a-z0-9]+)*$");
+        var dotted = new Regex("^[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)+$");
         foreach (var i in C.Items)
         {
-            Assert.Matches(kebab, i.Key);
-            Assert.True(i.InGame(Game.Dsr) || i.InGame(Game.Ds2) || i.InGame(Game.Ds3), i.Key);
+            Assert.Matches(i.Standard == null ? kebab : dotted, i.Key);
+            Assert.True(i.InGame(Game.Dsr) || i.InGame(Game.Ds2) || i.InGame(Game.Ds3) || i.Standard!.Natives.Any(n => n.Id != null), i.Key);
         }
         Assert.Equal(C.Items.Count, C.Items.Select(i => i.Key).Distinct().Count());
     }
@@ -69,12 +71,14 @@ public class ItemCatalogTests
         var hit = C.Find(Game.Ds3, ItemCategory.Weapon, 40810000)!;
         Assert.Equal("battle-axe", hit.Item.Key);
         Assert.True(hit.IsMod);
-        // DSR ids repeat across params: 100 is Havel's Ring and White Sign Soapstone.
-        Assert.Equal("havels-ring", C.Find(Game.Dsr, ItemCategory.Ring, 100)!.Item.Key);
-        Assert.Equal("white-sign-soapstone", C.Find(Game.Dsr, ItemCategory.Goods, 100)!.Item.Key);
-        // DS3 covenants are read as Other and are game-bound.
-        var cov = C.Find(Game.Ds3, ItemCategory.Other, 10000);
-        if (cov != null) Assert.Equal(ItemScope.GameBound, cov.Item.Scope);
+        // DSR ids repeat across params: 100 is Havel's Ring and White Sign Soapstone (the standard keys on native_kind too).
+        Assert.Equal("ring.equip-load", C.Find(Game.Dsr, ItemCategory.Ring, 100)!.Item.Key);
+        Assert.Equal("mp.white-soapstone", C.Find(Game.Dsr, ItemCategory.Goods, 100)!.Item.Key);
+        // DS3 covenants are read as Other (ring family): Blade of the Darkmoon is the DSR Darkmoon Blade Covenant Ring (merge).
+        var cov = C.Find(Game.Ds3, ItemCategory.Other, 10000)!;
+        Assert.Equal("covenant.darkmoon", cov.Item.Key);
+        Assert.Equal(102, cov.Item.Dsr.Id);
+        Assert.Equal("covenant.darkmoon", C.Find(Game.Dsr, ItemCategory.Ring, 102)!.Item.Key);
     }
 
     [Fact]
@@ -88,9 +92,11 @@ public class ItemCatalogTests
         Assert.Equal(ItemScope.GameBound, ds2.Scope);
         foreach (int estus in new[] { 150, 151, 170, 190, 211 })
             Assert.Equal(ItemScope.GameBound, C.Find(Game.Ds3, ItemCategory.Goods, estus)!.Item.Scope);
-        Assert.Equal(ItemScope.GameBound, C.Find(Game.Dsr, ItemCategory.Goods, 201)!.Item.Scope);    // DSR Estus
-        Assert.Equal(ItemScope.GameBound, C.Find(Game.Dsr, ItemCategory.Goods, 117)!.Item.Scope);    // Darksign
-        Assert.Equal(ItemScope.GameBound, C.Find(Game.Dsr, ItemCategory.Goods, 2100)!.Item.Scope);   // Master Key
+        Assert.Equal(ItemScope.GameBound, C.Find(Game.Dsr, ItemCategory.Goods, 201)!.Item.Scope);    // DSR Estus (owned, estus)
+        Assert.Equal(ItemScope.GameBound, C.Find(Game.Dsr, ItemCategory.Goods, 2100)!.Item.Scope);   // Master Key (world)
+        // The standard makes Darksign one item in all three games (rule same), so it is shared now.
+        Assert.Equal("tool.darksign", C.Find(Game.Dsr, ItemCategory.Goods, 117)!.Item.Key);
+        Assert.Equal(ItemScope.Shared, C.Find(Game.Dsr, ItemCategory.Goods, 117)!.Item.Scope);
         Assert.Equal(ItemScope.GameBound, C.Find(Game.Ds2, ItemCategory.Goods, 60155000)!.Item.Scope);
         // Game-bound rows carry no name-matched ids.
         Assert.DoesNotContain(C.Items, i => i.Scope == ItemScope.GameBound && ItemCatalog.AllGames.Any(g => i.For(g).Source == MappingSource.NameMatch));
@@ -102,10 +108,16 @@ public class ItemCatalogTests
         // Observed in DS2SOFS0000.sl2 (unnamed ids): 7204000, 8103000, 54014000.
         Assert.Equal("balder-side-sword", C.Find(Game.Ds2, ItemCategory.Weapon, 7204000)!.Item.Key);
         Assert.Equal("gargoyles-halberd", C.Find(Game.Ds2, ItemCategory.Weapon, 8103000)!.Item.Key);
-        Assert.Equal("key-to-depths", C.Find(Game.Ds2, ItemCategory.Goods, 54014000)!.Item.Key);
-        Assert.All(C.Items.Where(i => i.Ds2Mod.Present), i => Assert.Equal(MappingSource.ModEchoesInferred, i.Ds2Mod.Source));
+        // DS1 Key to Depths is a standard 'world' row now; its inferred Echoes id is kept on it as a read-only DS2 row.
+        var key = C.Find(Game.Ds2, ItemCategory.Goods, 54014000)!.Item;
+        Assert.Equal("world.ds1.key-to-depths", key.Key);
+        Assert.Equal(ItemScope.GameBound, key.Scope);
+        Assert.True(key.Standard!.Native(Game.Ds2, 54014000)!.Inferred);
+        // Master rows: every DS2 mod id is inferred. Standard rows: the Echoes arrows are observed rows of the Echoes params.
+        Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard == null), i => Assert.Equal(MappingSource.ModEchoesInferred, i.Ds2Mod.Source));
+        Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard != null), i => Assert.Equal(MappingSource.ModEchoes, i.Ds2Mod.Source));
         // An inferred id never shadows a vanilla DS2 row.
-        Assert.DoesNotContain(C.Items, i => i.Ds2Mod.Present && C.Find(Game.Ds2, i.ModelCategory, i.Ds2Mod.Id!.Value)!.Item.Key != i.Key);
+        Assert.DoesNotContain(C.Items, i => i.Ds2Mod.Present && C.Find(Game.Ds2, i.Standard == null ? i.ModelCategory : DSCollection.Core.Games.Ds2.Ds2ItemNames.Categorize(i.Ds2Mod.Id!.Value), i.Ds2Mod.Id!.Value)!.Item.Key != i.Key);
     }
 
     [Fact]
@@ -115,7 +127,7 @@ public class ItemCatalogTests
         Assert.Equal(0, C["sorcerers-catalyst"]!.Dsr.MaxUpgrade);                       // DS1 catalysts cannot be reinforced
         Assert.Equal(15, C["pyromancy-flame"]!.Dsr.MaxUpgrade);
         Assert.Equal(5, C["drake-sword"]!.Dsr.MaxUpgrade);                              // special: no infusion rows
-        Assert.Equal(0, C["havels-ring"]!.Ds3.MaxUpgrade);
+        Assert.Equal(0, C["ring.equip-load"]!.Ds3.MaxUpgrade);
         Assert.All(C.Items.Where(i => i.Category == CatalogCategory.Armor && i.Ds3.Present), i => Assert.Equal(0, i.Ds3.MaxUpgrade));
     }
 

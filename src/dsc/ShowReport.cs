@@ -2,6 +2,7 @@ using DSCollection.Core.Games.Ds2;
 using DSCollection.Core.Games.Ds3;
 using DSCollection.Core.Games.Dsr;
 using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
 using DSCollection.Core.Stats;
 
 namespace DSCollection.Cli;
@@ -63,15 +64,8 @@ public sealed record BossLine(string Id, string Name, string? Area, bool Dlc);
 
 public sealed class ShowReportBuilder
 {
-    readonly DsrItemNames _dsrNames = new();
-    readonly Ds2ItemNames _ds2Names = new();
-    readonly Ds3ItemNames _ds3Names = new();
-
-    /// <summary>DS2 starting-class byte (character +0x404) values. MIKE 9 / test 7 seen on Michael's save; the rest from sl2-analyzer (docs/research/save-ds2.md).</summary>
-    static readonly Dictionary<int, string> Ds2ClassIds = new()
-    {
-        [1] = "Warrior", [2] = "Knight", [4] = "Bandit", [6] = "Cleric", [7] = "Sorcerer", [8] = "Explorer", [9] = "Swordsman", [10] = "Deprived",
-    };
+    /// <summary>The game readers, with item-name tables shared by every slot (Core.Saves, shared with the launcher).</summary>
+    readonly SaveReaders _readers = new();
 
     public ShowReport Build(string path, OpenedSave save, int? onlySlot)
     {
@@ -79,7 +73,7 @@ public sealed class ShowReportBuilder
         var slotErrors = new List<string>();
         var bossTable = BossTable.Load(save.Game);
 
-        foreach (var (slot, read) in ReadSlots(save))
+        foreach (var (slot, read) in _readers.Slots(save))
         {
             if (onlySlot is int s && s != slot) continue;
             try
@@ -88,7 +82,7 @@ public sealed class ShowReportBuilder
                 if (c == null) continue;
                 characters.Add(Describe(save, c, bossTable));
             }
-            catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException or NotSupportedException)
+            catch (Exception ex) when (SaveReaders.IsSlotFailure(ex))
             {
                 slotErrors.Add($"slot {slot}: {ex.Message}");
             }
@@ -107,41 +101,16 @@ public sealed class ShowReportBuilder
             Note: "Read-only: dsc opens saves with FileAccess.Read and never writes them.");
     }
 
-    /// <summary>Slot number (as the reader numbers it) and a deferred read, so one bad slot does not hide the others.</summary>
-    IEnumerable<(int Slot, Func<GameCharacter?> Read)> ReadSlots(OpenedSave save)
-    {
-        switch (save.Game)
-        {
-            case Game.Dsr:
-            {
-                var reader = new DsrSaveReader(_dsrNames);
-                for (int slot = 1; slot <= DsrSaveLayout.SlotCount; slot++) { int s = slot; yield return (s, () => reader.ReadSlot(save.Dsr!, s)); }
-                break;
-            }
-            case Game.Ds2:
-            {
-                var reader = new Ds2SaveReader(_ds2Names);
-                for (int slot = 1; slot <= Ds2SaveLayout.SlotCount; slot++) { int s = slot; yield return (s, () => reader.ReadSlot(save.Ds2!, s)); }
-                break;
-            }
-            case Game.Ds3:
-            {
-                var reader = new Ds3SaveReader(_ds3Names);
-                for (int slot = 0; slot < Ds3SaveFile.SlotCount; slot++) { int s = slot; yield return (s, () => reader.ReadSlot(save.Ds3!, s)); }
-                break;
-            }
-        }
-    }
-
     CharacterReport Describe(OpenedSave save, GameCharacter c, BossTable bossTable)
     {
-        var (cls, clsSource) = StartingClass(save, c.Slot);
+        var startingClass = StartingClasses.Of(save, c.Slot);
+        string? cls = startingClass.Name, clsSource = startingClass.Source;
         var stats = new Dictionary<string, int>();
         foreach (var kv in c.Stats) stats[kv.Key] = kv.Value;
 
         return new CharacterReport(
             Slot: c.Slot,
-            MenuPosition: c.Game == Game.Ds3 ? c.Slot + 1 : c.Slot,
+            MenuPosition: SaveSlots.MenuPosition(c.Game, c.Slot),
             Name: c.Name,
             StartingClass: cls,
             ClassSource: clsSource,
@@ -152,41 +121,12 @@ public sealed class ShowReportBuilder
             SoulMemory: c.SoulMemory,
             Deaths: c.Deaths,
             PlayTimeSeconds: c.PlayTimeSeconds,
-            PlayTime: c.PlayTimeSeconds is int t ? $"{t / 3600}:{t / 60 % 60:D2}:{t % 60:D2}" : null,
+            PlayTime: c.PlayTimeSeconds is int t ? CharacterSummary.FormatPlayTime(t) : null,
             NewGamePlus: c.NewGamePlus,
             Equipped: Equipped(c),
             Inventory: Inventory(c),
             Bosses: Bosses(c, bossTable),
             Warnings: c.Warnings);
-    }
-
-    (string? Name, string? Source) StartingClass(OpenedSave save, int slot)
-    {
-        switch (save.Game)
-        {
-            case Game.Dsr:
-            {
-                var d = new DsrSaveReader(_dsrNames).ReadDetails(save.Dsr!, slot);
-                return d?.ClassName != null
-                    ? (d.ClassName, $"class byte +0x{DsrSaveLayout.Class:X} (id {d.ClassId})")
-                    : (null, d == null ? "slot details not readable" : $"class byte reads {d.ClassId}, not 0-9");
-            }
-            case Game.Ds2:
-            {
-                var ch = save.Ds2!.Character(slot);
-                if (ch == null || ch.Length <= Ds2SaveLayout.StartingClass) return (null, "character entry too short");
-                int id = ch[Ds2SaveLayout.StartingClass];
-                return Ds2ClassIds.TryGetValue(id, out var n) ? (n, $"class byte +0x{Ds2SaveLayout.StartingClass:X} (id {id})") : (null, $"class byte +0x{Ds2SaveLayout.StartingClass:X} reads {id}, unknown id");
-            }
-            case Game.Ds3:
-            {
-                var sd = save.Ds3!.SummaryData;
-                if (sd == null || sd.Length < Ds3Summary.EntryBase + Ds3Summary.EntryStride * Ds3SaveFile.SlotCount) return (null, "USER_DATA010 missing");
-                int id = new Ds3Summary(sd).StartingClass(slot);
-                return id < Ds3Summary.ClassNames.Count ? (Ds3Summary.ClassNames[id], $"USER_DATA010 class byte (id {id})") : (null, $"USER_DATA010 class byte reads {id}, unknown id");
-            }
-        }
-        return (null, null);
     }
 
     static LauncherReport Translate(GameCharacter c, string? cls)
@@ -262,13 +202,13 @@ public sealed class ShowReportBuilder
 
     string? FallbackName(Game game, ItemCategory kind, int id) => game switch
     {
-        Game.Ds2 => _ds2Names.Get(id),
-        Game.Ds3 => _ds3Names.Describe((uint)((kind switch { ItemCategory.Weapon => 0, ItemCategory.Armor => 1, ItemCategory.Ring => 2, _ => 4 }) << 28) | (uint)id, false).Name,
+        Game.Ds2 => _readers.Ds2Names.Get(id),
+        Game.Ds3 => _readers.Ds3Names.Describe((uint)((kind switch { ItemCategory.Weapon => 0, ItemCategory.Armor => 1, ItemCategory.Ring => 2, _ => 4 }) << 28) | (uint)id, false).Name,
         Game.Dsr => kind switch
         {
-            ItemCategory.Weapon => _dsrNames.WeaponName(id),
-            ItemCategory.Armor => _dsrNames.ArmorName(id),
-            ItemCategory.Ring => _dsrNames.RingName(id),
+            ItemCategory.Weapon => _readers.DsrNames.WeaponName(id),
+            ItemCategory.Armor => _readers.DsrNames.ArmorName(id),
+            ItemCategory.Ring => _readers.DsrNames.RingName(id),
             _ => null,
         },
         _ => null,
