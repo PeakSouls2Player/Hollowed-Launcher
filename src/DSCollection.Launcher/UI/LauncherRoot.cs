@@ -75,6 +75,8 @@ public partial class LauncherRoot : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
+        // One launcher at a time: a second start shows the running one (LauncherRoot.Instance.cs).
+        if (!ClaimSingleInstance()) return;
 
         // A packaged launcher's data may live in the package's private folder: say so, and move an older copy out first
         // (the migration may create launcher.json, so before it is read).
@@ -645,7 +647,10 @@ public partial class LauncherRoot : Control
         {
             GD.Print("Mods: closing after the running game's mods are unmounted");
             GetWindow().Hide();
-            try { await _mods.WhenIdleAsync(); }
+            _quitWait = new System.Threading.CancellationTokenSource();
+            try { await _mods.WhenIdleAsync(_quitWait.Token); }
+            // Started again meanwhile (BringBack): the launcher stays open.
+            catch (OperationCanceledException) { return; }
             catch (Exception ex) { GD.PushWarning($"Mods: waiting for the unmount failed ({ex.Message}); the next start recovers it"); }
         }
         GetTree().Quit();
