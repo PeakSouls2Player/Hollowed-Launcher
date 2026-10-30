@@ -44,16 +44,17 @@ public class MigratorTests
         var ch = Imported();
         Assert.Equal(0, ch.LauncherPoints.Total);                     // the Knight class row itself
         Assert.Equal(1000, ch.Souls);
-        // Goods, rings, ammo and covenants carry item-standard ids; Havel's Ring+2 is the +2 tier of ring.equip-load.
-        Assert.Equal(["long-sword", "lothric-knight-sword", "ring.life", "ring.equip-load", "knight-helm", "upgrade.t1", "ammo.arrow.feather", "tool.darksign", "covenant.way-of-blue"],
+        // Goods, rings and ammo carry item-standard ids; Havel's Ring+2 is the +2 tier of ring.equip-load.
+        Assert.Equal(["long-sword", "lothric-knight-sword", "ring.life", "ring.equip-load", "knight-helm", "upgrade.t1", "ammo.arrow.feather", "tool.darksign"],
             ch.Inventory.Select(i => i.Key).ToArray());
         var native = ch.Vault(Game.Ds3).NativeOnly.Select(n => n.Id).ToHashSet();
-        Assert.True(native.SetEquals([151, 191]));                     // Estus and Ashen Estus (owned by the spells thread)
+        // Estus and Ashen Estus (owned by the spells thread), and the Way of Blue covenant: covenants are each game's own.
+        Assert.True(native.SetEquals([151, 191, 10060]));
         var sword = ch.Inventory[0];
         Assert.Equal((Game.Ds3, 2010003, 3), (sword.Native.Game, sword.Native.Id, sword.Native.Level));
         Assert.Equal(sword.Uid, ch.Loadout.RightHand[0]);
         Assert.Equal(20022, ch.Inventory.Single(i => i.Key == "ring.equip-load").Native.Id);
-        Assert.Equal(ch.Inventory.Single(i => i.Key == "covenant.way-of-blue").Uid, ch.Loadout.Rings[2]);
+        Assert.Null(ch.Loadout.Rings[2]);                               // the worn covenant stays the DS3 slot's own
     }
 
     [Fact]
@@ -99,8 +100,9 @@ public class MigratorTests
         Assert.Contains(report.Vaulted, v => v.Key == "lothric-knight-sword");
         // The standard merges DS3 Life Ring with DSR Tiny Being's Ring: written as 111 (it was vaulted before the standard).
         Assert.Contains(items, p => p.Category == ItemCategory.Ring && p.Id == 111 && p.CanonicalKey == "ring.life");
-        // The DS3 covenant goes to DSR only where the standard has a row: Way of Blue has none (DS2 Blue Seal only).
-        Assert.Contains(report.Vaulted, v => v.Key == "covenant.way-of-blue");
+        // The DS3 covenant never goes to DSR: covenants are each game's own (not even vaulted there).
+        Assert.DoesNotContain(items, p => p.Category == ItemCategory.Other && p.Id == 10060);
+        Assert.DoesNotContain(report.Vaulted, v => v.Key.StartsWith("covenant."));
         // Havel's Ring+2 has no DSR row: written as Havel's Ring (lossy), the master keeps the +2.
         Assert.Contains(items, p => p.Category == ItemCategory.Ring && p.Id == 100);
         Assert.Contains(report.Lossy, l => l.Kind == "ring tier");

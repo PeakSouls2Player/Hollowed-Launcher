@@ -74,11 +74,13 @@ public class ItemCatalogTests
         // DSR ids repeat across params: 100 is Havel's Ring and White Sign Soapstone (the standard keys on native_kind too).
         Assert.Equal("ring.equip-load", C.Find(Game.Dsr, ItemCategory.Ring, 100)!.Item.Key);
         Assert.Equal("mp.white-soapstone", C.Find(Game.Dsr, ItemCategory.Goods, 100)!.Item.Key);
-        // DS3 covenants are read as Other (ring family): Blade of the Darkmoon is the DSR Darkmoon Blade Covenant Ring (merge).
+        // DS3 covenants are read as Other (ring family). Covenant items are each game's own: DS3 Blade of the Darkmoon and
+        // the DSR Darkmoon Blade Covenant Ring are two game-bound items, never linked.
         var cov = C.Find(Game.Ds3, ItemCategory.Other, 10000)!;
-        Assert.Equal("covenant.darkmoon", cov.Item.Key);
-        Assert.Equal(102, cov.Item.Dsr.Id);
-        Assert.Equal("covenant.darkmoon", C.Find(Game.Dsr, ItemCategory.Ring, 102)!.Item.Key);
+        Assert.Equal("covenant.ds3.blade-of-the-darkmoon", cov.Item.Key);
+        Assert.Equal(ItemScope.GameBound, cov.Item.Scope);
+        Assert.Null(cov.Item.Dsr.Id);
+        Assert.Equal("covenant.ds1.darkmoon-blade-covenant-ring", C.Find(Game.Dsr, ItemCategory.Ring, 102)!.Item.Key);
     }
 
     [Fact]

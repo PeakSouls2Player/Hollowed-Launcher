@@ -57,7 +57,7 @@ public class ItemStandardTests
     }
 
     [Fact]
-    public void SameAndMergeAreOneItemAndCovenantsTravel()
+    public void SameAndMergeAreOneItemAndCovenantsStayHome()
     {
         // DSR Titanite Shard x30 (same) and Large Titanite Shard x5 (merge with DS3 Large Titanite Shard) into DS3.
         var dsr = Character(Game.Dsr, 1, "Warrior", [new(ItemCategory.Goods, 1000, 30), new(ItemCategory.Goods, 1010, 5), new(ItemCategory.Ring, 102, 1)]);
@@ -65,24 +65,24 @@ public class ItemStandardTests
         var (r, p, _, _, _) = RoundTrip(dsr, "Warrior", Game.Ds3, ds3, "Knight");
         Assert.Contains(p.Items!, i => i.Category == ItemCategory.Goods && i.Id == 1000 && i.Quantity == 30);
         Assert.Contains(p.Items!, i => i.Category == ItemCategory.Goods && i.Id == 1001 && i.Quantity == 5);
-        // DSR Darkmoon Blade Covenant Ring 102 is DS3 Blade of the Darkmoon (covenant accessory 10000, read as Other).
-        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Other && i.Id == 10000 && i.CanonicalKey == "covenant.darkmoon");
+        // Covenant items are each game's own: the DSR Darkmoon Blade Covenant Ring 102 never becomes DS3 Blade of the Darkmoon.
+        Assert.DoesNotContain(p.Items!, i => i.Category == ItemCategory.Other && i.Id == 10000);
+        Assert.DoesNotContain(p.Items!, i => i.Category == ItemCategory.Ring && i.Id == 102);
         Assert.Empty(r.Vaulted);
     }
 
     [Fact]
     public void ACovenantIsNotWornInARingSlotOfAnotherGame()
     {
-        // DS2 Blue Seal worn in ring 1 -> DS3 Way of Blue is a covenant (Other): written, but not into a ring slot.
+        // DS2 Blue Seal worn in ring 1 is DS2's own covenant item: nothing of it reaches DS3 (no Way of Blue, no ring).
         var ds2 = Character(Game.Ds2, 1, "Warrior", [new(ItemCategory.Ring, 40740000, 1)],
             new Loadout([null, null, null], [null, null, null], null, null, null, null, [40740000, null, null, null], []));
         var ch = M.Import(ds2, Game.Ds2, "Warrior");
+        Assert.DoesNotContain(ch.Inventory, i => i.Key.StartsWith("covenant."));
         var (p, r) = M.Plan(ch, Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", []), To("Knight"));
         Assert.True(r.Ok);
-        var idx = p.Items!.ToList().FindIndex(i => i.Id == 10060 && i.Category == ItemCategory.Other);
-        Assert.True(idx >= 0);
+        Assert.DoesNotContain(p.Items!, i => i.Id == 10060 && i.Category == ItemCategory.Other);
         Assert.Null(p.Equipped!.Rings[0]);
-        Assert.Contains(r.Lossy, l => l.Kind == "equipment" && l.Key == "covenant.way-of-blue");
     }
 
     [Fact]

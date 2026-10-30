@@ -617,16 +617,16 @@ ring.clutch.dark	Dark Clutch Ring	ring	same	ds2	41070000	Dark Clutch Ring	ring	b
 ring.clutch.dark	Dark Clutch Ring	ring	same	ds3	20520	Dark Clutch Ring	ring	both	1	1			high	
 ring.stealth	Obscuring Ring	ring	merge	ds1	124	Ring of Fog	ring	both	1	1			low	
 ring.stealth	Obscuring Ring	ring	merge	ds3	20580	Obscuring Ring	ring	both	1	1			low	
-covenant.sunlight	Warrior of Sunlight	covenant	merge	ds2	40770000	Sun Seal	ring	both	1	1		DS1 Warrior of Sunlight has no item (covenant state only)	medium	multiplayer-thread
-covenant.sunlight	Warrior of Sunlight	covenant	merge	ds3	10040	Warrior of Sunlight	covenant	both	1	1		DS1 Warrior of Sunlight has no item (covenant state only)	medium	multiplayer-thread
-covenant.blue-sentinels	Blue Sentinels	covenant	merge	ds2	40720000	Guardian's Seal	ring	both	1	1			medium	multiplayer-thread
-covenant.blue-sentinels	Blue Sentinels	covenant	merge	ds3	10070	Blue Sentinels	covenant	both	1	1			medium	multiplayer-thread
-covenant.way-of-blue	Way of Blue	covenant	merge	ds2	40740000	Blue Seal	ring	both	1	1			medium	multiplayer-thread
-covenant.way-of-blue	Way of Blue	covenant	merge	ds3	10060	Way of Blue	covenant	both	1	1			medium	multiplayer-thread
-covenant.darkmoon	Blade of the Darkmoon	covenant	merge	ds1	102	Darkmoon Blade Covenant Ring	ring	both	1	1			medium	multiplayer-thread
-covenant.darkmoon	Blade of the Darkmoon	covenant	merge	ds3	10000	Blade of the Darkmoon	covenant	both	1	1			medium	multiplayer-thread
+covenant.ds2.sun-seal	Sun Seal	covenant	world	ds2	40770000	Sun Seal	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
+covenant.ds3.warrior-of-sunlight	Warrior of Sunlight	covenant	world	ds3	10040	Warrior of Sunlight	covenant	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
+covenant.ds2.guardians-seal	Guardian's Seal	covenant	world	ds2	40720000	Guardian's Seal	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
+covenant.ds3.blue-sentinels	Blue Sentinels	covenant	world	ds3	10070	Blue Sentinels	covenant	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
+covenant.ds2.blue-seal	Blue Seal	covenant	world	ds2	40740000	Blue Seal	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
+covenant.ds3.way-of-blue	Way of Blue	covenant	world	ds3	10060	Way of Blue	covenant	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
+covenant.ds1.darkmoon-blade-covenant-ring	Darkmoon Blade Covenant Ring	covenant	world	ds1	102	Darkmoon Blade Covenant Ring	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
+covenant.ds3.blade-of-the-darkmoon	Blade of the Darkmoon	covenant	world	ds3	10000	Blade of the Darkmoon	covenant	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
 ring.equip-load	Havel's Ring	ring	merge	ds2	43100000	Havel's Ring (Echoes)	ring	in	1	1	Native values: DS1 x1.5 is far above DS3 x1.15; recommend DSR patch to DS3's value	Royal Soldier's Ring is DS2's equip-load ring	medium	
-covenant.darkmoon	Blade of the Darkmoon	covenant	merge	ds2	43102000	Darkmoon Blade Covenant Ring (Echoes)	ring	both	1	1			medium	multiplayer-thread
+covenant.ds2.darkmoon-blade-covenant-ring-echoes	Darkmoon Blade Covenant Ring (Echoes)	covenant	world	ds2	43102000	Darkmoon Blade Covenant Ring (Echoes)	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
 ring.def.fire	Flame Stoneplate Ring	ring	merge	ds2	43105000	Flame Stoneplate Ring (Echoes)	ring	in	1	1			high	
 ring.def.lightning	Thunder Stoneplate Ring	ring	merge	ds2	43106000	Thunder Stoneplate Ring (Echoes)	ring	in	1	1			high	
 ring.def.magic	Magic Stoneplate Ring	ring	merge	ds2	43107000	Spell Stoneplate Ring (Echoes)	ring	in	1	1			high	
@@ -765,7 +765,7 @@ world.ds1.weapon-smithbox	Weapon Smithbox	key	world	ds1	2600	Weapon Smithbox	goo
 world.ds1.armor-smithbox	Armor Smithbox	key	world	ds1	2601	Armor Smithbox	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.repairbox	Repairbox	key	world	ds1	2602	Repairbox	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds1.bottomless-box	Bottomless Box	key	world	ds1	2608	Bottomless Box	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
-covenant.ds1.cat-covenant-ring	Cat Covenant Ring	covenant	same	ds1	103	Cat Covenant Ring	ring	both	1	1		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	medium	multiplayer-thread
+covenant.ds1.cat-covenant-ring	Cat Covenant Ring	covenant	world	ds1	103	Cat Covenant Ring	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
 ring.ds1.rusted-iron-ring	Rusted Iron Ring	ring	same	ds1	125	Rusted Iron Ring	ring	both	1	1		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
 ring.ds1.old-witch-s-ring	Old Witch's Ring	ring	same	ds1	137	Old Witch's Ring	ring	both	1	1		Echoes of Lordran ports this DS1 item into DS2 (id 52M/43M + 1000 x DS1 id)	high	
 world.ds1.covenant-of-artorias	Covenant of Artorias	key	world	ds1	138	Covenant of Artorias	ring	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
@@ -937,7 +937,7 @@ ring.ds2.ring-of-the-embedded	Ring of the Embedded	ring	native	ds2	41110000	Ring
 ring.ds2.ring-of-the-living	Ring of the Living	ring	native	ds2	41120000	Ring of the Living	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.yorgh-s-ring	Yorgh's Ring	ring	native	ds2	41130000	Yorgh's Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.agape-ring	Agape Ring	ring	native	ds2	42000000	Agape Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
-covenant.ds1.cat-covenant-ring	Cat Covenant Ring	covenant	same	ds2	43103000	Cat Covenant Ring (Echoes)	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
+covenant.ds2.cat-covenant-ring-echoes	Cat Covenant Ring (Echoes)	covenant	world	ds2	43103000	Cat Covenant Ring (Echoes)	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
 ring.ds1.rusted-iron-ring	Rusted Iron Ring	ring	same	ds2	43125000	Rusted Iron Ring (Echoes)	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds1.old-witch-s-ring	Old Witch's Ring	ring	same	ds2	43137000	Old Witch's Ring (Echoes)	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 world.ds2.covenant-of-artorias-echoes	Covenant of Artorias (Echoes)	key	world	ds2	43138000	Covenant of Artorias (Echoes)	ring	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	

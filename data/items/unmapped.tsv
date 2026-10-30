@@ -548,7 +548,6 @@ dsr	ds3	egg	armor	Egg	1010000
 dsr	ds3	egg-final-stage	armor	Egg - Final Stage	1020000	
 dsr	ds3	ring.dark-wood-grain	ring	Dark Wood Grain Ring	128	standard same: waits in the stash
 dsr	ds3	ring.sacrifice-rare	ring	Rare Ring of Sacrifice	127	standard merge: waits in the stash
-dsr	ds3	covenant.ds1.cat-covenant-ring	ring	Cat Covenant Ring	103	standard same: waits in the stash
 dsr	ds3	ring.ds1.rusted-iron-ring	ring	Rusted Iron Ring	125	standard same: waits in the stash
 dsr	ds3	ring.ds1.old-witch-s-ring	ring	Old Witch's Ring	137	standard same: waits in the stash
 dsr	ds3	ring.ds1.orange-charred-ring	ring	Orange Charred Ring	139	standard same: waits in the stash
@@ -1240,9 +1239,6 @@ ds2	dsr	ring.clutch.magic	ring	Magic Clutch Ring	41040000	standard merge: waits 
 ds2	dsr	ring.clutch.lightning	ring	Lightning Clutch Ring	41050000	standard same: waits in the stash
 ds2	dsr	ring.clutch.fire	ring	Fire Clutch Ring	41060000	standard same: waits in the stash
 ds2	dsr	ring.clutch.dark	ring	Dark Clutch Ring	41070000	standard same: waits in the stash
-ds2	dsr	covenant.sunlight	ring	Warrior of Sunlight	40770000	standard merge: waits in the stash
-ds2	dsr	covenant.blue-sentinels	ring	Blue Sentinels	40720000	standard merge: waits in the stash
-ds2	dsr	covenant.way-of-blue	ring	Way of Blue	40740000	standard merge: waits in the stash
 ds2	dsr	ring.ds2.first-dragon-ring	ring	First Dragon Ring	40040000	standard native: waits in the stash
 ds2	dsr	ring.ds2.second-dragon-ring	ring	Second Dragon Ring	40040001	standard native: waits in the stash
 ds2	dsr	ring.ds2.third-dragon-ring	ring	Third Dragon Ring	40040002	standard native: waits in the stash
@@ -2109,9 +2105,6 @@ ds3	dsr	ring.clutch.magic	ring	Magic Clutch Ring	20490	standard merge: waits in 
 ds3	dsr	ring.clutch.lightning	ring	Lightning Clutch Ring	20500	standard same: waits in the stash
 ds3	dsr	ring.clutch.fire	ring	Fire Clutch Ring	20510	standard same: waits in the stash
 ds3	dsr	ring.clutch.dark	ring	Dark Clutch Ring	20520	standard same: waits in the stash
-ds3	dsr	covenant.sunlight	ring	Warrior of Sunlight	10040	standard merge: waits in the stash
-ds3	dsr	covenant.blue-sentinels	ring	Blue Sentinels	10070	standard merge: waits in the stash
-ds3	dsr	covenant.way-of-blue	ring	Way of Blue	10060	standard merge: waits in the stash
 ds3	dsr	covenant.ds3.watchdogs-of-farron	ring	Watchdogs of Farron	10020	standard native: waits in the stash
 ds3	dsr	covenant.ds3.aldrich-faithful	ring	Aldrich Faithful	10030	standard native: waits in the stash
 ds3	dsr	covenant.ds3.mound-makers	ring	Mound-makers	10050	standard native: waits in the stash

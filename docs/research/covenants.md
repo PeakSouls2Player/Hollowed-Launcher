@@ -27,6 +27,7 @@ it). Reward item ids were looked up in data/ref/rownames.
 provisioners clone a fresh game-written template into an empty slot (nothing to preserve). Ds3SaveWriter could empty slot
 21: the item standard (`data/items/standard/item-standard.tsv`, another thread's file) lists DS3 covenant items as shared
 items, so a plan from a master without the worn covenant item removed it. The writer now keeps the entry worn in slot 21
-(and the slot) with a warning (`Worn_Covenant_Is_Kept_When_The_Plan_Drops_It`). The standard still maps covenant
-*items* between games (DS2 Sun Seal and the DS3 Warrior of Sunlight item); that adds an unequipped item and never changes
-the joined covenant, but it is reported to that file's owner.
+(and the slot) with a warning (`Worn_Covenant_Is_Kept_When_The_Plan_Drops_It`). Since then the standard links no
+covenant item across games: its 11 cross-game covenant rows (`covenant.sunlight`, `.blue-sentinels`, `.way-of-blue`,
+`.darkmoon`, `.ds1.cat-covenant-ring`) became one game-bound id per game (`covenant.<game>.<item>`, rule `world`), so
+each save keeps its own covenant items exactly and none is carried on the shared master.

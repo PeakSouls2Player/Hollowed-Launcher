@@ -20,7 +20,7 @@ wood-bolt	ammo.bolt.wood	Wood Bolt
 lightning-bolt	ammo.bolt.lightning	Lightning Bolt	
 havels-ring	ring.equip-load	Havel's Ring	
 red-tearstone-ring	ring.tearstone.red	Red Tearstone Ring	
-darkmoon-blade-covenant-ring	covenant.darkmoon	Darkmoon Blade Covenant Ring	
+darkmoon-blade-covenant-ring	covenant.ds1.darkmoon-blade-covenant-ring	Darkmoon Blade Covenant Ring	
 cat-covenant-ring	covenant.ds1.cat-covenant-ring	Cat Covenant Ring	
 chloranthy-ring	ring.chloranthy	Chloranthy Ring	
 flame-stoneplate-ring	ring.def.fire	Flame Stoneplate Ring	
@@ -346,12 +346,12 @@ ring-of-whispers	ring.ds2.ring-of-whispers	Ring of Whispers
 illusory-ring-of-the-exalted	ring.ds2.illusory-ring-of-the-exalted	Illusory Ring of the Exalted	
 crest-of-the-rat	covenant.ds2.crest-of-the-rat	Crest of the Rat	
 bell-keepers-seal	covenant.ds2.bell-keeper-s-seal	Bell Keeper's Seal	
-guardians-seal	covenant.blue-sentinels	Guardian's Seal	
+guardians-seal	covenant.ds2.guardians-seal	Guardian's Seal	
 crest-of-blood	covenant.ds2.crest-of-blood	Crest of Blood	
-blue-seal	covenant.way-of-blue	Blue Seal	
+blue-seal	covenant.ds2.blue-seal	Blue Seal	
 abyss-seal	covenant.ds2.abyss-seal	Abyss Seal	
 vanquishers-seal	covenant.ds2.vanquisher-s-seal	Vanquisher's Seal	
-sun-seal	covenant.sunlight	Sun Seal	
+sun-seal	covenant.ds2.sun-seal	Sun Seal	
 ancient-dragon-seal	covenant.ds2.ancient-dragon-seal	Ancient Dragon Seal	
 simpletons-ring	ring.ds2.simpleton-s-ring	Simpleton's Ring	
 strength-ring	ring.stat.str	Strength Ring	
@@ -524,13 +524,13 @@ onislayer-greatarrow	ammo.greatarrow.onislayer	Onislayer Greatarrow
 millwood-greatarrow	ammo.greatarrow.heavy	Millwood Greatarrow	
 splintering-bolt	ammo.bolt.splintering	Splintering Bolt	
 exploding-bolt	ammo.bolt.fire	Exploding Bolt	
-blade-of-the-darkmoon	covenant.darkmoon	Blade of the Darkmoon	
+blade-of-the-darkmoon	covenant.ds3.blade-of-the-darkmoon	Blade of the Darkmoon	
 watchdogs-of-farron	covenant.ds3.watchdogs-of-farron	Watchdogs of Farron	
 aldrich-faithful	covenant.ds3.aldrich-faithful	Aldrich Faithful	
-warrior-of-sunlight	covenant.sunlight	Warrior of Sunlight	
+warrior-of-sunlight	covenant.ds3.warrior-of-sunlight	Warrior of Sunlight	
 mound-makers	covenant.ds3.mound-makers	Mound-makers	
-way-of-blue	covenant.way-of-blue	Way of Blue	
-blue-sentinels	covenant.blue-sentinels	Blue Sentinels	
+way-of-blue	covenant.ds3.way-of-blue	Way of Blue	
+blue-sentinels	covenant.ds3.blue-sentinels	Blue Sentinels	
 rosarias-fingers	covenant.ds3.rosaria-s-fingers	Rosaria's Fingers	
 spears-of-the-church	covenant.ds3.spears-of-the-church	Spears of the Church	
 chloranthy-ring-plus-3	ring.chloranthy	Chloranthy Ring+3	

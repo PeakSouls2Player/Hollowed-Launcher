@@ -89,21 +89,17 @@ public class LauncherFileUpgradeTests
     [Fact]
     public void A_pre_standard_ds3_covenant_kept_by_the_slot_stays_the_slots_own()
     {
-        // DS3 Blade of the Darkmoon (covenant accessory 10000, read as Other) was game-bound before the standard; the standard
-        // merges it with the DSR/DS2 Darkmoon covenant items (covenant.darkmoon, shared).
+        // DS3 Blade of the Darkmoon (covenant accessory 10000, read as Other) was game-bound before the standard and still is:
+        // covenant items are each game's own (covenant.ds3.blade-of-the-darkmoon, rule world), never on the shared master.
         var ds3 = Character(Game.Ds3, 1, "Knight", [new(ItemCategory.Other, 10000, 1), new(ItemCategory.Goods, 1000, 2)]);
         var ch = M.Import(ds3, Game.Ds3, "Knight");
-        var cov = ch.Inventory.Single(i => i.Key == "covenant.darkmoon");
-        ch.Inventory.Remove(cov);
-        ch.Loadout.Remove(cov.Uid);
-        ch.Links[Game.Ds3].WrittenItems.RemoveAll(w => w.Uid == cov.Uid);
-        ch.Vault(Game.Ds3).NativeOnly.Add(new NativeItem { Category = ItemCategory.Other, Id = 10000, Quantity = 1, Key = "blade-of-the-darkmoon", Reason = "game-bound (covenant)" });
+        Assert.DoesNotContain(ch.Inventory, i => i.Key.StartsWith("covenant."));
+        Assert.Contains(ch.Vault(Game.Ds3).NativeOnly, n => n.Category == ItemCategory.Other && n.Id == 10000);
         var old = AsVersion1(ch);
 
         var up = old.Clone();
-        var res = C.UpgradeLauncherFile(up);
-        Assert.Equal(1, res.AdoptedAsSlotOwn);
-        Assert.Contains(up.Links[Game.Ds3].SlotOwn, x => x.Category == ItemCategory.Other && x.Id == 10000 && x.Key == "covenant.darkmoon");
+        C.UpgradeLauncherFile(up);
+        Assert.DoesNotContain(up.Inventory, i => i.Key.StartsWith("covenant."));
         var (p, r) = M.Plan(up, Game.Ds3, 1, ds3);
         Assert.True(r.Ok, string.Join("; ", r.Problems));
         Assert.Empty(r.Lossy);
