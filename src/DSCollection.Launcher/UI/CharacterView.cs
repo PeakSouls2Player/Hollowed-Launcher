@@ -313,6 +313,7 @@ public partial class CharacterView : SubViewportContainer
         _targetDistance = _bonfire != null ? _bonfire.Framing.Distance : DefaultDistance;
         _height = _bonfire != null ? _bonfire.Framing.Height : 1.05f;
         if (_bonfire != null) _lookY = _bonfire.Framing.Look;
+        _camera.Fov = _bonfire != null ? _bonfire.Framing.Fov : 32f;
     }
 
     void UpdateCamera()

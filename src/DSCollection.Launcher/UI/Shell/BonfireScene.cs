@@ -51,8 +51,8 @@ public partial class BonfireScene : Node3D
     /// <summary>Whether a real hub is shown (rather than the drawn bonfire).</summary>
     public bool InHub { get; private set; }
 
-    /// <summary>The camera's eye height, distance and look height for what is shown now.</summary>
-    public (float Height, float Distance, float Look) Framing { get; private set; } = (CameraHeight, CameraDistance, LookHeight);
+    /// <summary>The camera's eye height, distance, look height and vertical field of view for what is shown now.</summary>
+    public (float Height, float Distance, float Look, float Fov) Framing { get; private set; } = (CameraHeight, CameraDistance, LookHeight, 32f);
 
     /// <summary>Raised when the scene switches between the drawn bonfire and a hub (the view re-frames and re-lights).</summary>
     public event Action? FramingChanged;
@@ -147,14 +147,19 @@ public partial class BonfireScene : Node3D
     /// <param name="Yaw">The hub's turn about the bonfire, choosing what is behind the fire (degrees).</param>
     /// <param name="Seat">Distance from the seated character to the bonfire's centre (DS3's bowl is wide).</param>
     /// <param name="Contrast">The area's tone correction (DS1 ToneCorrectBank), with <paramref name="Saturation"/>.</param>
+    /// <param name="Fov">The camera's vertical field of view; with <paramref name="CamHeight"/> and <paramref name="CamDistance"/>
+    /// it decides how much of the place shows above the fire.</param>
     readonly record struct HubLook(float Yaw, float Seat, Color Ambient, float AmbientEnergy, Color Fog, float FogDensity,
-        Color Sun, float SunEnergy, Vector3 SunAngles, float FireEnergy, float Contrast = 1f, float Saturation = 1f);
+        Color Sun, float SunEnergy, Vector3 SunAngles, float FireEnergy, float Contrast = 1f, float Saturation = 1f,
+        float Fov = 32f, float CamHeight = 2.3f, float CamDistance = 8.5f, float CamLook = 0.9f);
 
     static HubLook LookOf(Game game) => game switch
     {
         // Majula: the game's own baked light and sky; the sun and ambient only light what has no baked light (the
         // rocks round the fire, the character). The view looks out past the cliffs to the sunset sky.
-        Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f),
+        // A wider, lower view than the others, as the game's own camera sees it: the obelisk on its steps stands over the fire.
+        Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f,
+            Fov: 50f, CamHeight: 1.1f, CamDistance: 5.5f, CamLook: 1.5f),
         // DSR's Firelink, from its own draw params (a10 LightBank/FogBank/ToneCorrectBank row 20): a white sun at 1.5
         // from 40° up, white-cyan ambient at 0.4, grey-teal mist closing in by 70 m, contrast 1.15 and saturation 1.2.
         Game.Dsr => new(0f, 1.25f, new Color(245 / 255f, 1f, 1f), 0.4f, new Color(65 / 255f, 95 / 255f, 95 / 255f), 0.02f, Colors.White, 1.5f, new Vector3(-40, -75, 0), 2.6f, 1.15f, 1.2f),
@@ -231,10 +236,14 @@ public partial class BonfireScene : Node3D
             env.AdjustmentContrast = look.Contrast;
             env.AdjustmentSaturation = look.Saturation;
         }
-        if (InHub != real)
+        var framing = real ? (look.CamHeight, look.CamDistance, look.CamLook, look.Fov) : (CameraHeight, CameraDistance, LookHeight, 32f);
+        // DSC_HUB_FRAMING=height,distance,look,fov tries another view.
+        if (real && System.Environment.GetEnvironmentVariable("DSC_HUB_FRAMING")?.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is { Length: 4 } f)
+            framing = (f[0], f[1], f[2], f[3]);
+        if (InHub != real || Framing != framing)
         {
+            Framing = framing;
             InHub = real;
-            Framing = real ? (2.3f, 8.5f, 0.9f) : (CameraHeight, CameraDistance, LookHeight);
             FramingChanged?.Invoke();
         }
     }
