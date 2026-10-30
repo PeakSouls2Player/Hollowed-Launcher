@@ -11,6 +11,12 @@ enum class Mode { Off, Cloak, Alpha };
 // session for the same time. Safe to call from the boot thread only.
 void Begin(Mode mode, bool mute);
 
+// Switches the windows already hidden (and any later ones) to another way of hiding, or shows
+// them for Off. Used when the game seems to stall while cloaked: DXGI reports a cloaked window
+// as occluded, and a game may stop advancing its screens then.
+void SetMode(Mode mode);
+Mode CurrentMode();
+
 // Shows the windows again, unmutes, and brings the game to the front. Idempotent.
 void End();
 

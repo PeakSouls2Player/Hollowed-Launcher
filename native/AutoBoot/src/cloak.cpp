@@ -37,18 +37,34 @@ bool AlreadyHidden(HWND hwnd) {
     return false;
 }
 
+bool Apply(const Hidden& h, Mode mode) {
+    if (mode == Mode::Cloak) {
+        BOOL on = TRUE;
+        if (FAILED(DwmSetWindowAttribute(h.hwnd, kCloakAttribute, &on, sizeof(on)))) {
+            Log("cloak: DWM cloak refused for hwnd %p", h.hwnd);
+            return false;
+        }
+    } else if (mode == Mode::Alpha) {
+        SetWindowLongPtrW(h.hwnd, GWL_EXSTYLE, h.exStyle | WS_EX_LAYERED);
+        SetLayeredWindowAttributes(h.hwnd, 0, 0, LWA_ALPHA);
+    }
+    return true;
+}
+
+void Undo(const Hidden& h, Mode mode) {
+    if (!IsWindow(h.hwnd)) return;
+    if (mode == Mode::Cloak) {
+        BOOL off = FALSE;
+        DwmSetWindowAttribute(h.hwnd, kCloakAttribute, &off, sizeof(off));
+    } else if (mode == Mode::Alpha) {
+        SetLayeredWindowAttributes(h.hwnd, 0, 255, LWA_ALPHA);
+        SetWindowLongPtrW(h.hwnd, GWL_EXSTYLE, h.exStyle);
+    }
+}
+
 void HideWindow(HWND hwnd) {
     Hidden h{hwnd, GetWindowLongPtrW(hwnd, GWL_EXSTYLE)};
-    if (g_mode == Mode::Cloak) {
-        BOOL on = TRUE;
-        if (FAILED(DwmSetWindowAttribute(hwnd, kCloakAttribute, &on, sizeof(on)))) {
-            Log("cloak: DWM cloak refused for hwnd %p", hwnd);
-            return;
-        }
-    } else {
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, h.exStyle | WS_EX_LAYERED);
-        SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
-    }
+    if (!Apply(h, g_mode)) return;
     g_hidden.push_back(h);
     Log("cloak: hid window %p", hwnd);
 }
@@ -115,6 +131,23 @@ Mode ParseMode(const char* text) {
     return Mode::Cloak;
 }
 
+Mode CurrentMode() { return g_active.load() ? g_mode : Mode::Off; }
+
+void SetMode(Mode mode) {
+    if (!g_active.load() || mode == g_mode) return;
+    if (mode == Mode::Off) {
+        End();
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_mutex);
+    for (auto& h : g_hidden) {
+        Undo(h, g_mode);
+        Apply(h, mode);
+    }
+    g_mode = mode;
+    Log("cloak: switched to %s", mode == Mode::Alpha ? "alpha" : "cloak");
+}
+
 void Begin(Mode mode, bool mute) {
     if (mute) Mute();
     if (mode == Mode::Off || g_active.load()) return;
@@ -134,13 +167,7 @@ void End() {
         HWND front = nullptr;
         for (auto& h : g_hidden) {
             if (!IsWindow(h.hwnd)) continue;
-            if (g_mode == Mode::Cloak) {
-                BOOL off = FALSE;
-                DwmSetWindowAttribute(h.hwnd, kCloakAttribute, &off, sizeof(off));
-            } else {
-                SetLayeredWindowAttributes(h.hwnd, 0, 255, LWA_ALPHA);
-                SetWindowLongPtrW(h.hwnd, GWL_EXSTYLE, h.exStyle);
-            }
+            Undo(h, g_mode);
             if (!front && IsWindowVisible(h.hwnd)) front = h.hwnd;
         }
         if (!g_hidden.empty()) Log("cloak: showed %zu window(s)", g_hidden.size());

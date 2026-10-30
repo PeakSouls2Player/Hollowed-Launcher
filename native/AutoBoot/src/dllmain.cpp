@@ -61,6 +61,7 @@ struct Config {
     DWORD settleMs = 1500;       // player must stay loaded this long before we stop
     DWORD noStateMs = 20000;     // give up when the game's state cannot be read by then
     DWORD logoWindowMs = 20000;  // only patch logos this early in the boot
+    DWORD hideStallMs = 20000;   // hidden this long with no loading or player seen: try the next way of hiding
     std::string hide = "cloak";  // cloak | alpha | off: keep the game's window out of sight until in the world
     bool mute = true;            // mute the game's audio for the same time
 };
@@ -118,6 +119,7 @@ static Config LoadConfig(GameId game) {
     c.settleMs = IniInt(L"settle_ms", c.settleMs);
     c.noStateMs = IniInt(L"no_state_ms", c.noStateMs);
     c.logoWindowMs = IniInt(L"logo_window_ms", c.logoWindowMs);
+    c.hideStallMs = IniInt(L"hide_stall_ms", c.hideStallMs);
     return c;
 }
 
@@ -246,7 +248,8 @@ static DWORD WINAPI Run(LPVOID) {
     const ULONGLONG start = GetTickCount64();
     ULONGLONG lastScan = 0, lastHook = 0, nextPress = start + c.startDelayMs, loadedSince = 0, lastTrace = 0;
     bool logosDone = !c.skipLogos || state.LogoPatches().empty();
-    bool seenNotLoaded = false, describedState = false;
+    bool seenNotLoaded = false, describedState = false, progressSeen = false;
+    ULONGLONG hiddenSince = start;
     int xinputHooks = 0;
     size_t pressIndex = 0;
     Tri lastPlayer = Tri::Unknown, lastLoading = Tri::Unknown;
@@ -300,13 +303,25 @@ static DWORD WINAPI Run(LPVOID) {
         Tri player = state.PlayerLoaded();
         Tri loading = state.Loading();
         if (player != lastPlayer || loading != lastLoading || now - lastTrace >= 5000) {
-            Log("t=%llums player=%s loading=%s presses=%zu", elapsed, TriName(player), TriName(loading), pressIndex);
+            Log("t=%llums player=%s loading=%s presses=%zu focus=%d", elapsed, TriName(player), TriName(loading),
+                pressIndex, keyboard::GameHasFocus() ? 1 : 0);
             lastPlayer = player;
             lastLoading = loading;
             lastTrace = now;
         }
         if (player == Tri::No) seenNotLoaded = true;
         if (pressIndex > 0 && loading == Tri::Yes) Stage(3, "loading");
+        // A game may stop advancing while its window is hidden (DXGI reports a cloaked window as
+        // occluded). With no loading or player seen for a while, try alpha, then show the window,
+        // so a stalled boot still reaches the world instead of timing out on the logos.
+        if (loading == Tri::Yes || player == Tri::Yes) progressSeen = true;
+        if (!progressSeen && cloak::CurrentMode() != cloak::Mode::Off && now - hiddenSince >= c.hideStallMs) {
+            bool wasCloak = cloak::CurrentMode() == cloak::Mode::Cloak;
+            Log("cloak: no progress after %llums hidden; %s", now - hiddenSince,
+                wasCloak ? "trying alpha" : "showing the game");
+            cloak::SetMode(wasCloak ? cloak::Mode::Alpha : cloak::Mode::Off);
+            hiddenSince = now;
+        }
         if (player == Tri::Unknown) {
             // Without the player check we cannot tell the menu from the world, so do not press:
             // a confirm button in the world talks, opens doors or sits at bonfires.

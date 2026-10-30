@@ -69,7 +69,8 @@ public sealed record AutoBootSettings
     /// </summary>
     public static AutoBootSettings DefaultFor(Game game) => game switch
     {
-        Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"] },
+        // DS2 stalled on its logos while DWM-cloaked (2026-10-30), so it is hidden by transparency instead.
+        Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"], Hide = "alpha" },
         Game.Ds3 => new AutoBootSettings { Ds3Casts = true },
         _ => new AutoBootSettings(),
     };
