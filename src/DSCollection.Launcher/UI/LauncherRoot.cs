@@ -24,9 +24,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Bonfires", "Map", "Bosses", "Journey", "Multiplayer", "Settings"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Bonfires", "Map", "Bosses", "Journey", "Multiplayer", "Settings"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -106,6 +106,9 @@ public partial class LauncherRoot : Control
         _inventory = new InventoryScreen();
         _inventory.Initialize(_settings, _launcher);
         AddPage(_inventory);
+
+        // Build planner (Character > Planner): stats and gear against all three games' requirements.
+        AddPage(new DSCollection.Launcher.UI.Planner.PlannerPage(_roster));
 
         var bonfires = new BonfiresPage(_roster, _settings);
         bonfires.WorldFocused += SetWorld;
