@@ -252,7 +252,8 @@ static DWORD WINAPI Run(LPVOID) {
     ULONGLONG lastScan = 0, lastHook = 0, nextPress = start + c.startDelayMs, loadedSince = 0, lastTrace = 0;
     bool logosDone = !c.skipLogos || state.LogoPatches().empty();
     bool seenNotLoaded = false, describedState = false, progressSeen = false;
-    ULONGLONG hiddenSince = start;
+    ULONGLONG hiddenSince = start, focusLostSince = 0, lastRefocus = 0;
+    int refocusTries = 0;
     int xinputHooks = 0;
     size_t pressIndex = 0;
     Tri lastPlayer = Tri::Unknown, lastLoading = Tri::Unknown;
@@ -314,6 +315,19 @@ static DWORD WINAPI Run(LPVOID) {
         }
         if (player == Tri::No) seenNotLoaded = true;
         if (pressIndex > 0 && loading == Tri::Yes) Stage(3, "loading");
+        // The game only reads the pad while it is the foreground window, and it can lose that
+        // while hidden (a new window during loading, the launcher, Steam's popups). Take it back
+        // after 3 s, at most every 3 s, until the character is in the world.
+        if (player != Tri::Yes && !keyboard::GameHasFocus()) {
+            if (!focusLostSince) focusLostSince = now;
+            if (now - focusLostSince >= 3000 && now - lastRefocus >= 3000 && refocusTries < 20) {
+                lastRefocus = now;
+                refocusTries++;
+                if (cloak::BringToFront()) focusLostSince = 0;
+            }
+        } else {
+            focusLostSince = 0;
+        }
         // A game may stop advancing while its window is hidden (DXGI reports a cloaked window as
         // occluded). With no loading or player seen for a while, try alpha, then show the window,
         // so a stalled boot still reaches the world instead of timing out on the logos.

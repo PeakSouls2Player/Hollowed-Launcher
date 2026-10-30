@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstring>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace autoboot::cloak {
@@ -131,6 +132,50 @@ Mode ParseMode(const char* text) {
     return Mode::Cloak;
 }
 
+namespace {
+
+BOOL CALLBACK LargestWindow(HWND hwnd, LPARAM param) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != GetCurrentProcessId() || GetWindow(hwnd, GW_OWNER) != nullptr || !IsWindowVisible(hwnd)) return TRUE;
+    wchar_t cls[16] = {};
+    GetClassNameW(hwnd, cls, 16);
+    if (wcscmp(cls, L"#32770") == 0) return TRUE;
+    RECT r{};
+    GetWindowRect(hwnd, &r);
+    auto* best = reinterpret_cast<std::pair<HWND, long long>*>(param);
+    long long area = (long long)(r.right - r.left) * (r.bottom - r.top);
+    if (area > best->second) *best = {hwnd, area};
+    return TRUE;
+}
+
+bool OwnsForeground() {
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+}  // namespace
+
+bool BringToFront() {
+    if (OwnsForeground()) return true;
+    std::pair<HWND, long long> best{nullptr, 0};
+    EnumWindows(LargestWindow, reinterpret_cast<LPARAM>(&best));
+    HWND hwnd = best.first;
+    if (!hwnd) return false;
+    HWND fg = GetForegroundWindow();
+    DWORD me = GetCurrentThreadId();
+    DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+    bool attached = fgThread && fgThread != me && AttachThreadInput(me, fgThread, TRUE);
+    BringWindowToTop(hwnd);
+    SetForegroundWindow(hwnd);
+    if (attached) AttachThreadInput(me, fgThread, FALSE);
+    bool ok = OwnsForeground();
+    Log("focus: game window %p %s", hwnd, ok ? "brought to the front" : "could not take the foreground");
+    return ok;
+}
+
 Mode CurrentMode() { return g_active.load() ? g_mode : Mode::Off; }
 
 void SetMode(Mode mode) {
@@ -164,15 +209,13 @@ void End() {
             g_thread = nullptr;
         }
         std::lock_guard<std::mutex> lock(g_mutex);
-        HWND front = nullptr;
         for (auto& h : g_hidden) {
             if (!IsWindow(h.hwnd)) continue;
             Undo(h, g_mode);
-            if (!front && IsWindowVisible(h.hwnd)) front = h.hwnd;
         }
         if (!g_hidden.empty()) Log("cloak: showed %zu window(s)", g_hidden.size());
         g_hidden.clear();
-        if (front) SetForegroundWindow(front);
+        BringToFront();
     }
     Unmute();
 }

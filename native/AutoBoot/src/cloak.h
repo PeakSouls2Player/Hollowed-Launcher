@@ -17,6 +17,11 @@ void Begin(Mode mode, bool mute);
 void SetMode(Mode mode);
 Mode CurrentMode();
 
+// Makes the game's main window (its largest visible top-level window) the foreground window, so
+// it keeps reading the pad while hidden. Windows only lets the foreground process hand focus on,
+// so this joins the foreground thread's input state first. Returns whether the game has focus.
+bool BringToFront();
+
 // Shows the windows again, unmutes, and brings the game to the front. Idempotent.
 void End();
 
