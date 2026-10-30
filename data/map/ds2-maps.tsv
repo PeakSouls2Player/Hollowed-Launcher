@@ -1,0 +1,30 @@
+# Drangleic's map files for the launcher's real map (built on the player's PC from an unpacked DS2 SotFS: Bonfire Collection's data\ds2, map\<id>\<id>.msb + .ngp and model\map\<id>.mapbhd/.mapbdt). Names from the game's own mapname.fmg; areas = data/difficulty/area-tiers.tsv areas it holds. Drangleic's maps share one world frame (each MSB's MapOffset event places it); apart=yes marks the memories, the Dark Chasm and the DLC maps, which sit in their own frames near the origin and are laid out east of Drangleic for the zoomed-out view. 2026-10-30.
+map	name	areas	clip_max_x	apart
+m10_02_00_00	Things Betwixt	Things Betwixt		
+m10_04_00_00	Majula	Majula		
+m10_10_00_00	Forest of Fallen Giants	Forest of Fallen Giants		
+m10_29_00_00	Path to Shaded Woods	Shaded Woods		
+m10_32_00_00	Shaded Woods	Shaded Woods		
+m10_33_00_00	Doors of Pharros	Doors of Pharros		
+m10_14_00_00	Brightstone Cove Tseldora	Brightstone Cove Tseldora		
+m10_15_00_00	Aldia's Keep	Aldia's Keep		
+m10_31_00_00	Heide's Tower of Flame	Heide's Tower of Flame		
+m10_30_00_00	Path to No-man's Wharf	Heide's Tower of Flame		
+m10_18_00_00	No-man's Wharf	No-man's Wharf		
+m10_16_00_00	The Lost Bastille	The Lost Bastille;Belfry Luna;Sinners' Rise		
+m10_23_00_00	Huntsman's Copse	Huntsman's Copse		
+m10_17_00_00	Harvest Valley & Earthen Peak	Harvest Valley;Earthen Peak		
+m10_19_00_00	Iron Keep	Iron Keep;Belfry Sol		
+m10_34_00_00	Grave of Saints	Grave of Saints		
+m10_25_00_00	The Gutter & Black Gulch	The Gutter;Black Gulch		
+m20_21_00_00	Drangleic Castle	Drangleic Castle;Throne of Want		
+m20_11_00_00	Shrine of Amana	Shrine of Amana		
+m20_24_00_00	Undead Crypt	Undead Crypt		
+m10_27_00_00	Dragon Aerie	Dragon Aerie;Dragon Shrine		
+m20_10_00_00	Memories of the Giants			yes
+m20_26_00_00	Dragon Memories			yes
+m40_03_00_00	Dark Chasm of Old			yes
+m50_35_00_00	Shulva, Sanctum City	Shulva, Sanctum City;Dragon's Sanctum;Dragon's Rest;Cave of the Dead		yes
+m50_36_00_00	Brume Tower	Brume Tower;Brume Tower Upper Floor;Iron Passage		yes
+m50_37_00_00	Frozen Eleum Loyce	Frozen Eleum Loyce;Grand Cathedral;Frigid Outskirts		yes
+m50_38_00_00	Memory of the King			yes

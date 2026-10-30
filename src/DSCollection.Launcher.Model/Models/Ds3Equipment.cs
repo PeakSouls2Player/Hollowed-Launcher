@@ -139,13 +139,15 @@ public sealed class Ds3CharacterAssembler
     /// </summary>
     public IReadOnlyList<string> BodyParts { get; set; } = ["FC_M_0000", "FG_A_0100", "FG_A_1500", "FG_A_1600", "FG_A_2001", "HR_A_0001"];
 
+    /// <param name="deltas">Bone moves to skin with instead of <paramref name="pose"/>'s own (see <see cref="BodyFit"/>);
+    /// the pose still gives the weapon grips.</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
-        Appearance? look = null)
+        Appearance? look = null, IReadOnlyDictionary<string, Matrix4x4>? deltas = null)
     {
         IReadOnlyList<string> bodyParts = look != null ? ["FC_M_0000", .. look.HeadParts()] : BodyParts;
         pose ??= RestPose;
         var skeleton = _skeleton.Value;
-        var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
+        deltas ??= skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
         var armor = new List<ArmorModel>();
         foreach (var (slot, id) in new[] { (SlotKind.Head, head), (SlotKind.Chest, chest), (SlotKind.Hands, hands), (SlotKind.Legs, legs) })

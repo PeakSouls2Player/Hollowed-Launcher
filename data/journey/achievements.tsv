@@ -1,0 +1,47 @@
+# Cross-game achievements for the Journey page. Titles and descriptions are the Collection's own (no FromSoftware trophy text).
+# kind: bosses (all of the listed game:boss_id, ids from data/bosses/<game>.tsv), boss_count, world_main / world_dlc / world_all (param = dsr|ds2|ds3),
+# deaths, playtime_hours, soul_level, souls, bonfires, worlds, ngplus, flawless (lords felled in a session without dying).
+# group: trilogy | lordran | drangleic | lothric | journey. Order here is the display order within a group.
+id	group	title	description	kind	target	param
+three-flames	trilogy	Three Flames, One Ash	Fell the last lord of every age: Gwyn, Nashandra and the Soul of Cinder.	bosses	3	dsr:gwyn-lord-of-cinder ds2:nashandra ds3:soul-of-cinder
+first-steps	trilogy	Undead, Cursed, Unkindled	Fell the first lord each world sets before you.	bosses	3	dsr:asylum-demon ds2:the-last-giant ds3:iudex-gundyr
+lord-souls	trilogy	Bearer of the Lord Souls	Claim the souls Gwyn's rivals left behind: Nito, the Witch's Bed of Chaos, the Four Kings and Seath.	bosses	4	dsr:gravelord-nito dsr:bed-of-chaos dsr:four-kings dsr:seath-the-scaleless
+old-ones	trilogy	The Great Souls	Take the four great souls of Drangleic's Old Ones.	bosses	4	ds2:the-lost-sinner ds2:old-iron-king ds2:the-dukes-dear-freja ds2:the-rotten
+lords-of-cinder	trilogy	Thrones Filled	Return the four Lords of Cinder to their thrones.	bosses	4	ds3:abyss-watchers ds3:aldrich-devourer-of-gods ds3:yhorm-the-giant ds3:twin-princes
+three-crowns	trilogy	Crowned Thrice	Win the three lost crowns of Drangleic.	bosses	3	ds2:sinh-the-slumbering-dragon ds2:fume-knight ds2:burnt-ivory-king
+abyss	trilogy	Walker of the Abyss	Face the Abyss in every age: the Four Kings, Artorias, Manus and the Abyss Watchers.	bosses	4	dsr:four-kings dsr:knight-artorias dsr:manus-father-of-the-abyss ds3:abyss-watchers
+dragons	trilogy	Dragonslayer of Three Ages	Bring down Kalameet, the Ancient Dragon, Sinh and Midir.	bosses	4	dsr:black-dragon-kalameet ds2:ancient-dragon ds2:sinh-the-slumbering-dragon ds3:darkeater-midir
+painted-worlds	trilogy	Two Painted Worlds	Fell the guardians of Ariamis and Ariandel.	bosses	2	dsr:crossbreed-priscilla ds3:sister-friede
+gundyr	trilogy	Gundyr, Twice	Best Gundyr as judge and as champion.	bosses	2	ds3:iudex-gundyr ds3:champion-gundyr
+three-worlds	trilogy	Wanderer of Three Worlds	Play a session in Lordran, Drangleic and Lothric.	worlds	3	
+all-main	trilogy	Through Every Age	Fell every required lord in all three worlds.	world_main	3	all
+all-bosses	trilogy	Nothing Left Standing	Fell all 92 bosses of the trilogy, DLC included.	boss_count	92	
+lordran-main	lordran	Lordran Delivered	Fell every required lord of Lordran.	world_main	1	dsr
+lordran-dlc	lordran	Oolacile Remembered	Fell every lord of the Artorias of the Abyss DLC.	world_dlc	1	dsr
+lordran-all	lordran	Every Lord of Lordran	Fell all 26 bosses of Lordran.	world_all	1	dsr
+drangleic-main	drangleic	Drangleic's Throne	Fell every required lord of Drangleic.	world_main	1	ds2
+drangleic-dlc	drangleic	The Lost Crowns	Fell every lord of the three crown DLCs.	world_dlc	1	ds2
+drangleic-all	drangleic	Every Lord of Drangleic	Fell all 41 bosses of Drangleic.	world_all	1	ds2
+lothric-main	lothric	The Kiln Reached	Fell every required lord of Lothric.	world_main	1	ds3
+lothric-dlc	lothric	Beyond the Ringed Wall	Fell every lord of Ashes of Ariandel and The Ringed City.	world_dlc	1	ds3
+lothric-all	lothric	Every Lord of Lothric	Fell all 25 bosses of Lothric.	world_all	1	ds3
+lords-10	journey	Ten Lords Felled	Fell 10 bosses across the trilogy.	boss_count	10	
+lords-50	journey	Fifty Lords Felled	Fell 50 bosses across the trilogy.	boss_count	50	
+flawless-1	journey	Clean Duel	Fell a lord in a session without dying once.	flawless	1	
+flawless-10	journey	Ten Clean Duels	Fell 10 lords in sessions without a death.	flawless	10	
+death-1	journey	The First Death	Die for the first time on this journey.	deaths	1	
+death-100	journey	Hollow Hundred	Die 100 times.	deaths	100	
+death-500	journey	Five Hundred Returns	Die 500 times.	deaths	500	
+death-1000	journey	Undying Will	Die 1,000 times and keep going.	deaths	1000	
+hours-10	journey	Ten Hours of Ash	Play 10 hours across the trilogy.	playtime_hours	10	
+hours-50	journey	Fifty Hours of Ash	Play 50 hours across the trilogy.	playtime_hours	50	
+hours-100	journey	A Hundred Hours of Ash	Play 100 hours across the trilogy.	playtime_hours	100	
+sl-50	journey	Soul Level 50	Reach soul level 50 in any world.	soul_level	50	
+sl-100	journey	Soul Level 100	Reach soul level 100 in any world.	soul_level	100	
+sl-150	journey	Soul Level 150	Reach soul level 150 in any world.	soul_level	150	
+souls-1m	journey	A Million Souls	Earn 1,000,000 souls across the trilogy.	souls	1000000	
+souls-10m	journey	Ten Million Souls	Earn 10,000,000 souls across the trilogy.	souls	10000000	
+bonfires-25	journey	Kindler	Light 25 bonfires.	bonfires	25	
+bonfires-100	journey	Keeper of a Hundred Flames	Light 100 bonfires.	bonfires	100	
+ngplus-1	journey	The Cycle Turns	Begin a New Game+ in any world.	ngplus	1	
+ngplus-7	journey	Seventh Cycle	Reach NG+7 in any world.	ngplus	7	

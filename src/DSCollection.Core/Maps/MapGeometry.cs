@@ -1,0 +1,315 @@
+using System.Numerics;
+using SoulsFormats;
+
+namespace DSCollection.Core.Maps;
+
+/// <summary>One map's level geometry in world space: a flat triangle list (x, y, z per corner; y is up).</summary>
+public sealed record MapGeometry(string MapId, float[] Triangles)
+{
+    public int TriangleCount => Triangles.Length / 9;
+
+    /// <summary>Drops triangles whose centre lies east of <paramref name="maxX"/>.</summary>
+    public MapGeometry Clip(float maxX)
+    {
+        var kept = new List<float>(Triangles.Length);
+        for (int i = 0; i + 8 < Triangles.Length; i += 9)
+            if ((Triangles[i] + Triangles[i + 3] + Triangles[i + 6]) / 3 <= maxX) kept.AddRange(Triangles.AsSpan(i, 9));
+        return this with { Triangles = kept.ToArray() };
+    }
+
+    public (Vector3 Min, Vector3 Max) Bounds()
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        for (int i = 0; i < Triangles.Length; i += 3)
+        {
+            var v = new Vector3(Triangles[i], Triangles[i + 1], Triangles[i + 2]);
+            min = Vector3.Min(min, v);
+            max = Vector3.Max(max, v);
+        }
+        return (min, max);
+    }
+}
+
+/// <summary>
+/// One map's level geometry, streamed: <see cref="Stream"/> hands every kept triangle to a sink without holding the map
+/// in memory (a DS3 map is millions of triangles). <see cref="MinX"/>..<see cref="MaxZ"/> bound where it is played.
+/// </summary>
+public sealed class MapSource(string mapId, float minX, float minZ, float maxX, float maxZ, Action<Action<Vector3, Vector3, Vector3>> stream)
+{
+    public string MapId { get; } = mapId;
+    public float MinX { get; } = minX;
+    public float MinZ { get; } = minZ;
+    public float MaxX { get; } = maxX;
+    public float MaxZ { get; } = maxZ;
+
+    public void Stream(Action<Vector3, Vector3, Vector3> sink) => stream(sink);
+
+    /// <summary>Only triangles whose centre lies west of <paramref name="maxX"/>.</summary>
+    public MapSource Clip(float maxX) =>
+        new(MapId, MinX, MinZ, Math.Min(MaxX, maxX), MaxZ, sink => Stream((a, b, c) => { if ((a.X + b.X + c.X) / 3 <= maxX) sink(a, b, c); }));
+
+    /// <summary>The same triangles moved by (dx, dz): lays out maps that sit in their own frame (see MapAtlas apart maps).</summary>
+    public MapSource Shift(float dx, float dz) =>
+        new(MapId, MinX + dx, MinZ + dz, MaxX + dx, MaxZ + dz, sink => Stream((a, b, c) =>
+        {
+            var d = new Vector3(dx, 0, dz);
+            sink(a + d, b + d, c + d);
+        }));
+
+    /// <summary>All triangles in memory (tests and small maps).</summary>
+    public MapGeometry Collect()
+    {
+        var t = new List<float>();
+        Stream((a, b, c) => t.AddRange([a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z]));
+        return new MapGeometry(MapId, t.ToArray());
+    }
+}
+
+/// <summary>
+/// Reads a game's map pieces (the visible level models) from the player's own install and places them as the map's MSB
+/// does. Nothing from the games is shipped: the launcher builds its maps from these on the player's PC.
+/// </summary>
+public static class MapPieces
+{
+    /// <summary>
+    /// DS1 Remastered: map\MapStudio\mAA_BB_00_00.msb places map\mAA_BB_00_00\{model}A{AA}.flver.dcx. Lordran's maps share
+    /// one world frame (the Painted World, Kiln, Asylum and Oolacile sit apart from the rest).
+    /// </summary>
+    public static MapSource ReadDsr(string mapDir, string mapId)
+    {
+        var msb = MSB1.Read(Path.Combine(mapDir, "MapStudio", mapId + ".msb"));
+        var walk = ReadDsrNavmesh(mapDir, mapId, msb);
+        return Place(mapId,
+            msb.Parts.MapPieces.Where(p => !p.ModelName.StartsWith("m9")) // sky domes
+                .Select(p => (p.ModelName, p.Position, p.Rotation, p.Scale)),
+            model => Path.Combine(mapDir, mapId, $"{model}A{mapId.Substring(1, 2)}.flver.dcx") is var f && File.Exists(f) ? FLVER2.Read(f) : null,
+            msb.Parts.GetEntries().Where(p => p is not MSB1.Part.MapPiece).Select(p => p.Position).Concat(msb.Regions.GetEntries().Select(r => r.Position)),
+            walk.TriangleCount > 0 ? new Floors(walk) : null);
+    }
+
+    /// <summary>
+    /// DS3: map\mapstudio\mAA_BB_00_00.msb.dcx places map\mAA_BB_00_00\mAA_BB_00_00_{model digits}.mapbnd.dcx (one FLVER
+    /// each), from an unpacked game (UXM or Bonfire Collection's data\ds3). DS3's navmeshes are Havok files, so instead of
+    /// the walkable-ground test only upward-facing surfaces are kept (ceilings face down, walls sideways).
+    /// </summary>
+    public static MapSource ReadDs3(string mapDir, string mapId)
+    {
+        var msb = MSB3.Read(Path.Combine(mapDir, "mapstudio", mapId + ".msb.dcx"));
+        return Place(mapId,
+            msb.Parts.MapPieces.Select(p => (p.ModelName, p.Position, p.Rotation, p.Scale)),
+            model =>
+            {
+                string f = Path.Combine(mapDir, mapId, $"{mapId}_{model[1..]}.mapbnd.dcx");
+                if (!File.Exists(f)) return null;
+                var file = BND4.Read(f).Files.FirstOrDefault(x => x.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase));
+                return file == null ? null : FLVER2.Read(file.Bytes);
+            },
+            msb.Parts.GetEntries().Where(p => p is not MSB3.Part.MapPiece).Select(p => p.Position).Concat(msb.Regions.GetEntries().Select(r => r.Position)),
+            floors: null, minUp: 0.3f);
+    }
+
+    /// <summary>
+    /// DS2 SotFS, unpacked (UXM; Bonfire Collection's data\ds2): map\mAA_BB_00_00\mAA_BB_00_00.msb places the models in
+    /// model\map\mAA_BB_00_00.mapbhd/.mapbdt ({model}.flv.dcx), and the map's .ngp navmesh is the walkable ground.
+    /// </summary>
+    public static MapSource ReadDs2(string dataDir, string mapId)
+    {
+        var msb = MSB2.Read(Path.Combine(dataDir, "map", mapId, mapId + ".msb"));
+        string bhd = Path.Combine(dataDir, "model", "map", mapId + ".mapbhd"), bdt = Path.Combine(dataDir, "model", "map", mapId + ".mapbdt");
+        var files = File.Exists(bhd) && File.Exists(bdt)
+            ? BXF4.Read(bhd, bdt).Files.GroupBy(f => Path.GetFileName(f.Name.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)
+            : [];
+        var walk = ReadDs2Navmesh(dataDir, mapId, msb);
+        return Place(mapId,
+            msb.Parts.MapPieces.Select(p => (p.ModelName, p.Position, p.Rotation, p.Scale)),
+            model => files.TryGetValue(model + ".flv.dcx", out var f) ? FLVER2.Read(f.Bytes) : null,
+            msb.Parts.GetEntries().Where(p => p is not MSB2.Part.MapPiece).Select(p => p.Position).Concat(msb.Regions.GetEntries().Select(r => r.Position)),
+            walk.TriangleCount > 0 ? new Floors(walk) : null);
+    }
+
+    /// <summary>
+    /// DS2's navmesh (map\mAA_BB_00_00\mAA_BB_00_00.ngp). Its vertices are relative to the MSB's navmesh parts, which
+    /// all sit at one place per map (e.g. m10_10 at 208, 10, -133), so they are moved by the first part's transform.
+    /// </summary>
+    public static MapGeometry ReadDs2Navmesh(string dataDir, string mapId, MSB2? msb = null)
+    {
+        string path = Path.Combine(dataDir, "map", mapId, mapId + ".ngp");
+        if (!File.Exists(path)) return new MapGeometry(mapId, []);
+        msb ??= MSB2.Read(Path.Combine(dataDir, "map", mapId, mapId + ".msb"));
+        var part = msb.Parts.GetEntries().OfType<MSB2.Part.Navmesh>().FirstOrDefault();
+        var m = part == null ? Matrix4x4.Identity : Transform(part.Position, part.Rotation, part.Scale);
+        var ngp = NGP.Read(path);
+        var tris = new List<float>();
+        foreach (var mesh in ngp.Meshes)
+            foreach (var f in mesh.Faces)
+                foreach (var vi in new[] { f.V1, f.V2, f.V3 })
+                {
+                    var v = Vector3.Transform(mesh.Vertices[vi], m);
+                    tris.AddRange([v.X, v.Y, v.Z]);
+                }
+        return new MapGeometry(mapId, tris.ToArray());
+    }
+
+    /// <summary>
+    /// Places every map piece's model and keeps the triangles a top-down map wants: near where the area is played (every
+    /// placed character, object and region; sky domes and far scenery reach kilometres past it), and either near walkable
+    /// ground (<paramref name="floors"/>) or facing up at least <paramref name="minUp"/>.
+    /// </summary>
+    const float MaxEdge2 = 18f * 18f;
+
+    static MapSource Place(string mapId, IEnumerable<(string Model, Vector3 Position, Vector3 Rotation, Vector3 Scale)> pieces,
+        Func<string, FLVER2?> loadModel, IEnumerable<Vector3> playPoints, Floors? floors, float minUp = -2)
+    {
+        var reach = new PlayArea(playPoints);
+        var list = pieces.ToList();
+        var (minX, minZ, maxX, maxZ) = reach.Extent();
+        return new MapSource(mapId, minX, minZ, maxX, maxZ, sink =>
+        {
+            // A model is kept in memory only while later pieces still use it.
+            var uses = list.GroupBy(p => p.Model).ToDictionary(g => g.Key, g => g.Count());
+            var models = new Dictionary<string, List<(Vector3[] Pos, List<int> Tris)>?>();
+            foreach (var piece in list)
+            {
+                if (!models.TryGetValue(piece.Model, out var model))
+                    models[piece.Model] = model = loadModel(piece.Model) is { } flver ? Load(flver) : null;
+                if (--uses[piece.Model] == 0) models[piece.Model] = null;
+                if (model == null) continue;
+                var m = Transform(piece.Position, piece.Rotation, piece.Scale);
+                foreach (var (pos, idx) in model)
+                    for (int i = 0; i + 2 < idx.Count; i += 3)
+                    {
+                        var a = Vector3.Transform(pos[idx[i]], m);
+                        var b = Vector3.Transform(pos[idx[i + 1]], m);
+                        var c = Vector3.Transform(pos[idx[i + 2]], m);
+                        if (!float.IsFinite(a.X + a.Y + a.Z + b.X + b.Y + b.Z + c.X + c.Y + c.Z)) continue;
+                        var mid = (a + b + c) / 3;
+                        if (!reach.Contains(mid)) continue;
+                        // Only what lies on or just above ground you can walk on: drops ceilings, cliffs and far scenery.
+                        if (floors != null && !floors.Near(mid)) continue;
+                        if (minUp > -1)
+                        {
+                            // Backdrop cliffs and far scenery are a few huge triangles; level geometry is finely cut.
+                            if (Vector3.DistanceSquared(a, b) > MaxEdge2 || Vector3.DistanceSquared(b, c) > MaxEdge2 || Vector3.DistanceSquared(c, a) > MaxEdge2) continue;
+                            // FromSoftware winds faces so that this normal points down on a floor: a ceiling's underside
+                            // (same plane, other winding) and walls are dropped.
+                            var n = Vector3.Cross(b - a, c - a);
+                            float len = n.Length();
+                            if (len < 1e-6f || -n.Y / len < minUp) continue;
+                        }
+                        sink(a, b, c);
+                    }
+            }
+        });
+    }
+
+    /// <summary>
+    /// The map's navmesh (map\mAA_BB_00_00\mAA_BB_00_00.nvmbnd.dcx, one .nvm per MSB navmesh part): exactly the ground
+    /// characters can walk on.
+    /// </summary>
+    public static MapGeometry ReadDsrNavmesh(string mapDir, string mapId, MSB1? msb = null)
+    {
+        msb ??= MSB1.Read(Path.Combine(mapDir, "MapStudio", mapId + ".msb"));
+        string bndPath = Path.Combine(mapDir, mapId, mapId + ".nvmbnd.dcx");
+        var tris = new List<float>();
+        if (!File.Exists(bndPath)) return new MapGeometry(mapId, []);
+        var bnd = BND3.Read(bndPath);
+        // Binder names are Windows paths (N:\FRPG\...\n1000B1A10.nvm), so split on the backslash on every OS.
+        var files = bnd.Files.GroupBy(f => Path.GetFileNameWithoutExtension(f.Name[(f.Name.LastIndexOf('\\') + 1)..]), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        foreach (var part in msb.Parts.Navmeshes)
+        {
+            string key = $"{part.ModelName}A{mapId.Substring(1, 2)}";
+            if (!files.TryGetValue(key, out var file)) continue;
+            var nvm = NVM.Read(file.Bytes);
+            var m = Transform(part.Position, part.Rotation, part.Scale);
+            foreach (var t in nvm.Triangles)
+                foreach (var vi in new[] { t.VertexIndex1, t.VertexIndex2, t.VertexIndex3 })
+                {
+                    var v = Vector3.Transform(nvm.Vertices[vi], m);
+                    tris.AddRange([v.X, v.Y, v.Z]);
+                }
+        }
+        return new MapGeometry(mapId, tris.ToArray());
+    }
+
+    /// <summary>Highest-detail face set of every mesh.</summary>
+    static List<(Vector3[], List<int>)> Load(FLVER2 flver)
+    {
+        var meshes = new List<(Vector3[], List<int>)>();
+        foreach (var mesh in flver.Meshes)
+        {
+            var fs = mesh.FaceSets.FirstOrDefault(f => (f.Flags & (FLVER2.FaceSet.FSFlags.LodLevel1 | FLVER2.FaceSet.FSFlags.LodLevel2 | FLVER2.FaceSet.FSFlags.MotionBlur)) == 0)
+                ?? mesh.FaceSets.FirstOrDefault();
+            if (fs == null) continue;
+            meshes.Add((mesh.Vertices.Select(v => v.Position).ToArray(), fs.Triangulate(mesh.Vertices.Count < ushort.MaxValue)));
+        }
+        return meshes;
+    }
+
+    /// <summary>MSB part transform: scale, then rotations X, Z, Y in degrees, then position (as DSMapStudio places parts).</summary>
+    public static Matrix4x4 Transform(Vector3 position, Vector3 rotationDeg, Vector3 scale)
+    {
+        const float r = MathF.PI / 180f;
+        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationX(rotationDeg.X * r) * Matrix4x4.CreateRotationZ(rotationDeg.Z * r)
+            * Matrix4x4.CreateRotationY(rotationDeg.Y * r) * Matrix4x4.CreateTranslation(position);
+    }
+
+    /// <summary>Cells of <see cref="Cell"/> metres (x/z) around the given points, grown by <see cref="Margin"/> cells.</summary>
+    sealed class PlayArea
+    {
+        const float Cell = 10f;
+        const int Margin = 6;
+        readonly HashSet<(int, int)> _cells = [];
+
+        public PlayArea(IEnumerable<Vector3> points)
+        {
+            foreach (var p in points)
+            {
+                if (!float.IsFinite(p.X + p.Z) || p == Vector3.Zero) continue;
+                int cx = (int)MathF.Floor(p.X / Cell), cz = (int)MathF.Floor(p.Z / Cell);
+                for (int dx = -Margin; dx <= Margin; dx++)
+                    for (int dz = -Margin; dz <= Margin; dz++)
+                        if (dx * dx + dz * dz <= Margin * Margin) _cells.Add((cx + dx, cz + dz));
+            }
+        }
+
+        public bool Contains(Vector3 p) => _cells.Contains(((int)MathF.Floor(p.X / Cell), (int)MathF.Floor(p.Z / Cell)));
+
+        /// <summary>World x/z rectangle around every cell.</summary>
+        public (float MinX, float MinZ, float MaxX, float MaxZ) Extent() => _cells.Count == 0 ? (0, 0, 0, 0) :
+            (_cells.Min(c => c.Item1) * Cell, _cells.Min(c => c.Item2) * Cell, (_cells.Max(c => c.Item1) + 1) * Cell, (_cells.Max(c => c.Item2) + 1) * Cell);
+    }
+
+    /// <summary>Walkable ground heights on a 1 m grid (grown by two cells), to keep only level geometry near it.</summary>
+    sealed class Floors
+    {
+        const float Cell = 1f, Below = 1.5f, Above = 4f;
+        readonly Dictionary<(int, int), List<float>> _cells = new();
+
+        public Floors(MapGeometry walk)
+        {
+            var td = TopDown.For([walk], Cell, 0);
+            for (int y = 0; y < td.Height; y++)
+                for (int x = 0; x < td.Width; x++)
+                    for (int k = 0; k < TopDown.Layers; k++)
+                    {
+                        float h = td.Heights[k][y * td.Width + x];
+                        if (h == TopDown.Empty) break;
+                        float wx = td.MinX + (x + 0.5f) * Cell, wz = td.MaxZ - (y + 0.5f) * Cell;
+                        for (int dx = -2; dx <= 2; dx++)
+                            for (int dz = -2; dz <= 2; dz++)
+                            {
+                                var key = (Key(wx) + dx, Key(wz) + dz);
+                                if (!_cells.TryGetValue(key, out var list)) _cells[key] = list = [];
+                                list.Add(h);
+                            }
+                    }
+        }
+
+        static int Key(float v) => (int)MathF.Floor(v / Cell);
+
+        public bool Near(Vector3 p) =>
+            _cells.TryGetValue((Key(p.X), Key(p.Z)), out var list) && list.Exists(h => p.Y >= h - Below && p.Y <= h + Above);
+    }
+}

@@ -53,6 +53,24 @@ public partial class SettingsPage : Control
         var launch = Section(left, "Travel");
         Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
             "Loads your character straight into the world (needs dscboot.dll). Off: the game starts normally.");
+        var mode = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
+        mode.AddItem("Cross Mode: one character across all three worlds");
+        mode.AddItem("Classic: each game's own characters");
+        mode.Selected = (int)_settings.PlayMode;
+        var modeNote = Ui.Label(PlayModeNote(_settings.PlayMode), "DimLabel");
+        modeNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        mode.ItemSelected += i =>
+        {
+            _settings.PlayMode = (DSCollection.Launcher.Model.Launch.Classic.PlayMode)(int)i;
+            _ui.PlayModeChosen = true;
+            _ui.Save();
+            modeNote.Text = PlayModeNote(_settings.PlayMode);
+            SaveGames();
+        };
+        launch.AddChild(mode);
+        // Home's switch changes the same setting.
+        VisibilityChanged += () => { mode.Selected = (int)_settings.PlayMode; modeNote.Text = PlayModeNote(_settings.PlayMode); };
+        launch.AddChild(modeNote);
 
         var difficulty = Section(left, "Difficulty");
         var preset = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
@@ -114,6 +132,11 @@ public partial class SettingsPage : Control
         aboutBox.AddChild(text);
     }
 
+    public static string PlayModeNote(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode) =>
+        mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
+            ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync."
+            : "Your one character travels between the worlds: its save is written before each game starts and read back after.";
+
     void SaveGames()
     {
         try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
@@ -136,10 +159,10 @@ public partial class SettingsPage : Control
 
     static string DifficultyNote(DSCollection.Core.Difficulty.DifficultyPreset p) => p switch
     {
-        DSCollection.Core.Difficulty.DifficultyPreset.Off => "Every game keeps its own enemies; area tiers are only shown.",
-        DSCollection.Core.Difficulty.DifficultyPreset.Tiered => "Areas tuned so a tier means the same in all three games.",
-        DSCollection.Core.Difficulty.DifficultyPreset.Scaled => "Single-player: outgrown areas rise to one tier below yours. Never easier.",
-        _ => "Single-player: outgrown areas rise to your tier. Never easier.",
+        DSCollection.Core.Difficulty.DifficultyPreset.Off => "Every game keeps its own enemies and files; area tiers are shown here only.",
+        DSCollection.Core.Difficulty.DifficultyPreset.Tiered => "Enemies as shipped; DSR and DS3 show a tier line under each area name.",
+        DSCollection.Core.Difficulty.DifficultyPreset.Scaled => "Single-player: outgrown DSR/DS3 areas rise to one tier below yours, with the tier line. Never easier.",
+        _ => "Single-player: outgrown DSR/DS3 areas rise to your tier, with the tier line. Never easier.",
     };
 
     static VBoxContainer Section(VBoxContainer column, string title)

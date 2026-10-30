@@ -37,6 +37,9 @@ public sealed class GameBooter
 
     public event Action<string>? Status;
 
+    /// <summary>The DLL's STAGE lines as they appear (boot, menus, loading, world), for a loading screen.</summary>
+    public event Action<string>? StageReached;
+
     /// <param name="start">Starts the game (or the launcher that starts it). The returned process, if any, is not the one injected.</param>
     public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
     {
@@ -80,6 +83,9 @@ public sealed class GameBooter
     }
 
     /// <summary>Copies the DLL under a content-hashed name (a running game keeps the old file locked) and writes the ini next to it.</summary>
+    /// <summary>dscboot.dll reads it next to itself (casts.cpp); GearPort ds3-spells writes it.</summary>
+    public const string CastsTable = "dscboot-casts.tsv";
+
     private string Stage(AutoBootSettings settings)
     {
         Directory.CreateDirectory(_workDir);
@@ -88,28 +94,38 @@ public sealed class GameBooter
         var dll = Path.Combine(_workDir, $"dscboot-{hash}.dll");
         if (!File.Exists(dll)) File.WriteAllBytes(dll, bytes);
         File.WriteAllText(Path.Combine(_workDir, "dscboot.ini"), settings.ToIni());
+        // DS3 casts per spell: the table ships next to the DLL (native/AutoBoot/prebuilt/dscboot-casts.tsv)
+        var casts = Path.Combine(Path.GetDirectoryName(_dllSource) ?? ".", CastsTable);
+        if (settings.Ds3Casts && File.Exists(casts)) File.Copy(casts, Path.Combine(_workDir, CastsTable), overwrite: true);
         return dll;
     }
 
     private async Task<BootResult?> WaitForResultAsync(Process game, TimeSpan timeout, CancellationToken ct)
     {
         var deadline = DateTime.UtcNow + timeout;
+        string? stage = null;
         while (DateTime.UtcNow < deadline && !game.HasExited)
         {
-            var result = ReadResult(game.Id);
+            var log = ReadLog();
+            if (log != null && BootLog.FindStage(log, game.Id) is { } now && now != stage)
+            {
+                stage = now;
+                StageReached?.Invoke(now);
+            }
+            var result = log == null ? null : BootLog.FindResult(log, game.Id);
             if (result is not null) return result;
             await Task.Delay(250, ct).ConfigureAwait(false);
         }
-        return ReadResult(game.Id);
+        return ReadLog() is { } last ? BootLog.FindResult(last, game.Id) : null;
     }
 
-    private BootResult? ReadResult(int pid)
+    private string? ReadLog()
     {
         try
         {
             using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            return BootLog.FindResult(reader.ReadToEnd(), pid);
+            return reader.ReadToEnd();
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }

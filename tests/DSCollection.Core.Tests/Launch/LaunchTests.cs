@@ -14,7 +14,8 @@ public sealed class AutoBootSettingsTests
         Assert.Contains("[autoboot]\r\n", ini);
         Assert.Contains("buttons = START,A\r\n", ini);
         Assert.Contains("keys = RETURN\r\n", ini);
-        foreach (var key in new[] { "enabled", "skip_logos", "autoload", "input", "interval_ms", "hold_ms", "start_delay_ms", "timeout_ms" })
+        Assert.Contains("hide = alpha\r\n", ini);
+        foreach (var key in new[] { "enabled", "skip_logos", "autoload", "input", "interval_ms", "hold_ms", "start_delay_ms", "timeout_ms", "hide", "mute" })
             Assert.Contains($"\r\n{key} = ", ini);
     }
 
@@ -24,6 +25,14 @@ public sealed class AutoBootSettingsTests
         Assert.Contains("skip_logos = 0\r\n", new AutoBootSettings().ToIni());
         Assert.Contains("skip_logos = 1\r\n", new AutoBootSettings { OfflineConfirmed = true }.ToIni());
         Assert.Contains("skip_logos = 0\r\n", new AutoBootSettings { OfflineConfirmed = true, SkipLogos = false }.ToIni());
+    }
+
+    [Fact]
+    public void ToIni_TurnsOnDs3CastsOnlyForDs3()
+    {
+        Assert.Contains("[casts]\r\nenabled = 1\r\n", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());
+        Assert.DoesNotContain("[casts]", AutoBootSettings.DefaultFor(Game.Ds2).ToIni());
+        Assert.DoesNotContain("[casts]", AutoBootSettings.DefaultFor(Game.Dsr).ToIni());
     }
 
     [Fact]
@@ -56,6 +65,15 @@ public sealed class BootLogTests
     {
         var result = BootLog.FindResult("x pid=5 RESULT unsupported: host is not a game\n", 5);
         Assert.Equal(BootOutcome.Unsupported, result!.Outcome);
+    }
+
+    [Fact]
+    public void FindStage_ReturnsThatProcessLatestStage()
+    {
+        const string log = "t pid=7 STAGE boot\r\nt pid=8 STAGE world\r\nt pid=7 STAGE menus\r\nt pid=7 STAGE loading\r\n";
+        Assert.Equal("loading", BootLog.FindStage(log, 7));
+        Assert.Equal("world", BootLog.FindStage(log, 8));
+        Assert.Null(BootLog.FindStage(log, 9));
     }
 }
 

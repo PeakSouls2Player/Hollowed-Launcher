@@ -27,6 +27,10 @@ public sealed class Ds3ItemCatalog
 {
     readonly Dictionary<int, PARAM.Row> _weapons = new(), _reinforce = new(), _armor = new(), _rings = new(), _goods = new(), _magic = new();
     readonly Dictionary<int, string> _info = new(), _lore = new();
+    // CalcCorrectGraph rows (stat -> scaling %) and AttackElementCorrectParam rows (which stats scale which element),
+    // read raw: neither has a paramdef in data/ref.
+    readonly Dictionary<int, float[]> _graphs = new();
+    readonly Dictionary<int, uint> _elementCorrect = new();
 
     public Ds3ItemCatalog(string regulation, string? msgbnd, string? paramdefDir = null)
     {
@@ -48,6 +52,10 @@ public sealed class Ds3ItemCatalog
         Load("EquipParamAccessory", _rings);
         Load("EquipParamGoods", _goods);
         Load("Magic", _magic);
+        foreach (var (id, raw) in Raw(reg, "CalcCorrectGraph", 80))
+            _graphs[id] = Enumerable.Range(0, 15).Select(i => BitConverter.ToSingle(raw, i * 4)).ToArray();
+        foreach (var (id, raw) in Raw(reg, "AttackElementCorrectParam", 128))
+            _elementCorrect[id] = BitConverter.ToUInt32(raw, 0);
 
         if (msgbnd != null && File.Exists(msgbnd))
         {
@@ -65,6 +73,17 @@ public sealed class Ds3ItemCatalog
                     if (!string.IsNullOrWhiteSpace(e.Text)) target.TryAdd(e.ID + KindOffset(f.ID), e.Text.Trim());
             }
         }
+    }
+
+    static IEnumerable<(int Id, byte[] Raw)> Raw(BND4 reg, string name, int size)
+    {
+        var file = reg.Files.FirstOrDefault(f => f.Name.EndsWith(name + ".param", StringComparison.OrdinalIgnoreCase));
+        if (file == null) yield break;
+        var p = PARAM.Read(file.Bytes);
+        var def = new PARAMDEF { ParamType = p.ParamType, DataVersion = p.ParamdefDataVersion, Unicode = true, Fields = [] };
+        def.Fields.Add(new PARAMDEF.Field(def, PARAMDEF.DefType.dummy8, "raw") { ArrayLength = size });
+        if (!p.ApplyParamdefCarefully(def)) yield break;
+        foreach (var row in p.Rows) yield return (row.ID, (byte[])row.Cells[0].Value);
     }
 
     // Texts of different kinds share ids (a ring and a spell can both be 100), so each kind gets its own key space.
@@ -202,6 +221,76 @@ public sealed class Ds3ItemCatalog
         string kind = Num(row, "headEquip") != 0 ? "Head" : Num(row, "bodyEquip") != 0 ? "Chest" : Num(row, "armEquip") != 0 ? "Hands" : "Legs";
         return new ItemDetails(row.ID, item.Category, kind, IconId(item.Category, item.Id), Num(row, "weight"), stats, [], [],
             _info.GetValueOrDefault(row.ID), _lore.GetValueOrDefault(row.ID));
+    }
+
+    /// <summary>
+    /// A stat's scaling percentage on a CalcCorrectGraph curve: five break points (stat values) with the percentage at
+    /// each, and an exponent per segment that bends it (negative bends the other way).
+    /// </summary>
+    double Graph(int id, int stat)
+    {
+        if (!_graphs.TryGetValue(id, out var g)) return 0;
+        // g[0..4] stat break points, g[5..9] percentage at each, g[10..14] the exponent of each segment.
+        if (stat <= g[0]) return g[5];
+        for (int i = 1; i < 5; i++)
+        {
+            if (stat > g[i] && i < 4) continue;
+            double x0 = g[i - 1], x1 = g[i], y0 = g[i + 4], y1 = g[i + 5], exp = g[i + 9];
+            double t = x1 > x0 ? Math.Clamp((stat - x0) / (x1 - x0), 0, 1) : 1;
+            t = exp > 0 ? Math.Pow(t, exp) : 1 - Math.Pow(1 - t, -exp);
+            return y0 + (y1 - y0) * t;
+        }
+        return g[9];
+    }
+
+    static readonly string[] ScalingStats = ["STR", "DEX", "INT", "FTH", "LCK"];
+
+    /// <summary>
+    /// A weapon's attack rating per element for a character's stats, as the game's status screen shows it (one-handed):
+    /// base damage at the weapon's level plus each scaling stat's share, using the weapon's correction curves and which
+    /// stats its infusion lets touch each element. A stat below the weapon's requirement adds nothing.
+    /// </summary>
+    public IReadOnlyList<ItemStat> AttackRating(InventoryItem weapon, IReadOnlyDictionary<string, int> stats)
+    {
+        var row = Find(ItemCategory.Weapon, weapon.Id);
+        if (row == null) return [];
+        int level = Math.Max(0, weapon.Upgrade);
+        var rf = _reinforce.GetValueOrDefault((int)Num(row, "reinforceTypeId") + level)
+                 ?? _reinforce.GetValueOrDefault((int)Num(row, "reinforceTypeId"));
+        double R(string field) => rf == null ? 1 : Num(rf, field);
+        double[] correct =
+        [
+            Num(row, "correctStrength") * R("correctStrengthRate"), Num(row, "correctAgility") * R("correctAgilityRate"),
+            Num(row, "corretMagic") * R("correctMagicRate"), Num(row, "corretFaith") * R("correctFaithRate"),
+            Num(row, "correctLuck") * R("correctLuckRate"),
+        ];
+        string[] properFields = ["properStrength", "properAgility", "properMagic", "properFaith", "properLuck"];
+        bool[] met = properFields.Select((f, i) => stats.GetValueOrDefault(ScalingStats[i]) >= Num(row, f)).ToArray();
+        uint bits = _elementCorrect.GetValueOrDefault((int)Num(row, "attackElementCorrectId"), 0b00000_00000_00000_00100_00011u);
+        var result = new List<ItemStat>();
+        (string Name, string Base, string Rate, string Graph)[] elements =
+        [
+            ("Physical", "atkBasePhysics", "physicsAtkRate", "correctType"),
+            ("Magic", "atkBaseMagic", "magicAtkRate", "correctType_Magic"),
+            ("Fire", "atkBaseFire", "fireAtkRate", "correctType_Fire"),
+            ("Lightning", "atkBaseThunder", "thunderAtkRate", "correctType_Thunder"),
+            ("Dark", "atkBaseDark", "darkAtkRate", "correctType_Dark"),
+        ];
+        for (int e = 0; e < elements.Length; e++)
+        {
+            var (name, baseField, rateField, graphField) = elements[e];
+            double basis = Num(row, baseField) * R(rateField);
+            if (basis <= 0) continue;
+            double bonus = 0;
+            for (int s = 0; s < 5; s++)
+            {
+                // Element e, stat s: bit e * 5 + s says whether the stat scales that element.
+                if ((bits >> (e * 5 + s) & 1) == 0 || !met[s] || correct[s] <= 0) continue;
+                bonus += basis * correct[s] / 100 * Graph((int)Num(row, graphField), stats.GetValueOrDefault(ScalingStats[s])) / 100;
+            }
+            result.Add(new("Attack", name, Math.Floor(basis + bonus)));
+        }
+        return result;
     }
 
     /// <summary>DS3's scaling letters from the effective correction value.</summary>

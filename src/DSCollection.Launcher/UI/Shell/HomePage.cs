@@ -15,6 +15,16 @@ public partial class HomePage : Control
     public event Action<Game>? WorldFocused;
     public event Action<Game>? TravelRequested;
     public event Action? EquipmentRequested;
+    /// <summary>The player picked Cross Mode or Classic from Home.</summary>
+    public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChosen;
+    /// <summary>The play mode chip under Travel was pressed: open "How will you play?".</summary>
+    public event Action? PlayModeChooserRequested;
+
+    /// <summary>The launcher is up over a running game (the in-game overlay, F1). Set by LauncherRoot.Overlay.</summary>
+    public bool InGame { get; set; }
+
+    DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
+    PlayModeChip? _modeChip;
 
     readonly Roster _roster;
     Game _world;
@@ -48,6 +58,7 @@ public partial class HomePage : Control
         AddChild(_view);
         _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _view.UseBonfireScene();
+        AddChild(Scrim());
 
         var row = Ui.HBox(0);
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -63,6 +74,31 @@ public partial class HomePage : Control
         Refresh();
         Highlight(_world, announce: false);
         CallDeferred(MethodName.FocusWorld);
+        // DSC_CASE=ds3|ds2|dsr shows that world's game case as if hovered (for screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_CASE") is { Length: > 0 } c)
+            GetTree().CreateTimer(3).Timeout += () => ShowCase(c.ToLowerInvariant() switch { "ds2" => Game.Ds2, "dsr" or "ds1" => Game.Dsr, _ => Game.Ds3 });
+    }
+
+    // A shade from the left edge and the bottom under the world list, so its lines read on a bright hub (Majula's sand).
+    static Control Scrim()
+    {
+        static GradientTexture2D Fade(Vector2 from, Vector2 to, float strength) => new()
+        {
+            Gradient = new Gradient { Colors = [new Color(0, 0, 0, strength), new Color(0, 0, 0, strength * 0.55f), new Color(0, 0, 0, 0)], Offsets = [0f, 0.45f, 1f] },
+            FillFrom = from, FillTo = to, Width = 64, Height = 64,
+        };
+        var scrim = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        scrim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var left = new TextureRect { Texture = Fade(Vector2.Zero, Vector2.Right, 0.62f), StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore };
+        left.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
+        left.AnchorRight = 0.42f;
+        left.OffsetRight = 0;
+        scrim.AddChild(left);
+        var bottom = new TextureRect { Texture = Fade(Vector2.Down, Vector2.Zero, 0.45f), StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore };
+        bottom.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        bottom.OffsetTop = -320;
+        scrim.AddChild(bottom);
+        return scrim;
     }
 
     public override void _ExitTree() => _roster.Changed -= Refresh;
@@ -80,9 +116,38 @@ public partial class HomePage : Control
         _worldButtons[_world].GrabFocus();
     }
 
+    // The hovered world's game case, beside the list (box art from the player's themes folder).
+    GameCaseShowcase? _case;
+    Control _menu = null!;
+    double _caseHide = -1;
+
+    void ShowCase(Game game)
+    {
+        _caseHide = -1;
+        if (_case == null)
+        {
+            _case = new GameCaseShowcase();
+            AddChild(_case);
+        }
+        // Top right, over the character card and in line with its right edge, as large as the space above it allows.
+        var card = _card.GetGlobalRect();
+        float h = Math.Clamp(card.Position.Y - 110, 160, 340), w = h * 0.77f;
+        _case.Size = _case.CustomMinimumSize = new Vector2(w, h);
+        _case.GlobalPosition = new Vector2(card.End.X - w + 10, Math.Max(80, card.Position.Y - h - 14));
+        _case.Show(game);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_caseHide < 0) return;
+        _caseHide -= delta;
+        if (_caseHide < 0) _case?.Hide();
+    }
+
     Control BuildMenu()
     {
         var col = Ui.VBox(0);
+        _menu = col;
         col.Alignment = BoxContainer.AlignmentMode.End;
         col.CustomMinimumSize = new Vector2(620, 0);
         col.AddChild(Ui.Label("CHOOSE YOUR WORLD", "Caption"));
@@ -99,9 +164,11 @@ public partial class HomePage : Control
             titleRow.AddChild(marker);
             var b = new Button { Text = style.Title, ThemeTypeVariation = "WorldButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.AddThemeFontOverride("font", LauncherTheme.Display);
-            b.MouseEntered += () => Highlight(game);
+            b.MouseEntered += () => ShowCase(game);
             b.FocusEntered += () => Highlight(game);
-            b.Pressed += () => { if (_world == game) TravelRequested?.Invoke(game); else Highlight(game); };
+            b.MouseExited += () => _caseHide = 0.6;
+            // Picking a world only chooses it (its hub, light and music); only the Travel button launches.
+            b.Pressed += () => Highlight(game);
             _worldButtons[game] = b;
             titleRow.AddChild(b);
             entry.AddChild(titleRow);
@@ -120,11 +187,28 @@ public partial class HomePage : Control
         _travel.Pressed += () => TravelRequested?.Invoke(_world);
         var travelRow = Ui.HBox(16);
         travelRow.AddChild(_travel);
-        var hint = Ui.Label("ENTER", "Caption");
+        var hint = new Pad.PadGlyph(Pad.PadButton.A);
         travelRow.AddChild(hint);
         col.AddChild(Ui.Margin(travelRow, 30, 10, 0, 0));
 
+        // How to play: one character across the worlds (Cross Mode) or each game normally with its own characters
+        // (Classic). The chip opens both side by side.
+        _modeChip = new PlayModeChip();
+        _modeChip.AddThemeFontSizeOverride("font_size", 13);
+        _modeChip.SetMode(_mode);
+        _modeChip.Pressed += () => PlayModeChooserRequested?.Invoke();
+        col.AddChild(Ui.Margin(_modeChip, 30, 12, 0, 0));
+
         return Ui.Margin(col, 96, 40, 40, 96);
+    }
+
+    /// <summary>Shows which way the worlds will be played; Classic swaps the card for the games' own characters.</summary>
+    public void ShowPlayMode(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode)
+    {
+        _mode = mode;
+        if (_modeChip == null) return;
+        _modeChip.SetMode(mode);
+        ShowCard(_world, animate: true);
     }
 
     Control BuildCard()
@@ -175,8 +259,29 @@ public partial class HomePage : Control
         }
         _travel.Text = $"TRAVEL TO {WorldStyle.For(game).Realm.ToUpperInvariant()}";
         ShowCard(game, animate: changed);
+        ShowHub(game);
         if (announce && changed) WorldFocused?.Invoke(game);
         else if (announce && !changed) WorldFocused?.Invoke(game);
+    }
+
+    Game? _hubWanted;
+
+    /// <summary>
+    /// Moves the bonfire to the world's hub (Firelink Shrine, Majula ...): read in the background, then a short fade
+    /// while the scene swaps. The drawn bonfire stays until the hub is ready.
+    /// </summary>
+    async void ShowHub(Game game)
+    {
+        if (_view.Bonfire is not { } scene || _hubWanted == game) return;
+        _hubWanted = game;
+        await BonfireScene.Load(game);
+        if (_hubWanted != game || !IsInsideTree()) return;
+        var fade = _view.CreateTween();
+        fade.TweenProperty(_view, "modulate:a", 0f, 0.25f).SetTrans(Tween.TransitionType.Sine);
+        await ToSignal(fade, Tween.SignalName.Finished);
+        await scene.ShowHubAsync(game);
+        if (_hubWanted != game || !IsInsideTree()) return;
+        _view.CreateTween().TweenProperty(_view, "modulate:a", 1f, 0.5f).SetTrans(Tween.TransitionType.Sine);
     }
 
     void Refresh()
@@ -201,6 +306,23 @@ public partial class HomePage : Control
         var c = _roster.Home;
         _cardCaption.Text = "YOUR CHARACTER";
         _stats.QueueFreeChildren();
+        if (_mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic)
+        {
+            // Classic: no shared character; the game's own title screen picks one of its characters.
+            _cardCaption.Text = "CLASSIC";
+            _name.Text = "Your own characters";
+            _line.Text = $"{WorldStyle.For(game).Title} as it ships";
+            _souls.Text = "";
+            _time.Text = "";
+            _problem.Text = "Starts at the game's own title screen through Steam, with that game's characters. No shared character, no mods, no save sync. Your Cross Mode character is kept safe and returns when you switch back.";
+            _problem.Visible = true;
+            if (animate)
+            {
+                _card.Modulate = new Color(1, 1, 1, 0.3f);
+                _card.CreateTween().TweenProperty(_card, "modulate:a", 1f, 0.35f).SetTrans(Tween.TransitionType.Sine);
+            }
+            return;
+        }
         if (c != null && c != _shown)
         {
             _shown = c;

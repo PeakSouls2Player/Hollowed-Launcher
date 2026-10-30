@@ -1,0 +1,7 @@
+game	boss_id	name	head	chest	hands	legs	right	left
+# DS3: EquipParamProtector / EquipParamWeapon rows from CharaInitParam (Halflight: m51_00 enemy c0000_0010, NpcParam 21800 -> CharaInitParam 21800; his helm row 28500000 does not exist, so bare-headed).
+ds3	halflight-spear-of-the-church	Halflight	-	28501000	28502000	-	5060000	21040000
+# DS2: part model numbers via EnemyParam.npcStatusId -> NpcPlayerStatusParam -> ArmorParam.modelId / WeaponParam.weaponModelId (m50_35, Cave of the Dead).
+ds2	graverobber-varg-and-cerah	Graverobber	1490	1490	1490	1490	1770	1770
+ds2	graverobber-varg-and-cerah	Varg	1160	1160	1160	1160	2680	1590
+ds2	graverobber-varg-and-cerah	Cerah	7520	1020	1040	1040	4420	-

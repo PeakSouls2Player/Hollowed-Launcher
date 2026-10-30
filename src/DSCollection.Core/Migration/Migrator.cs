@@ -895,6 +895,10 @@ public sealed class Migrator
         {
             var hit = _catalog.Find(game, it);
             if (it.InStorage) { vault.Storage.Add(NativeItem.From(it, hit?.Item.Key, "storage box (not migrated)")); continue; }
+            // The held flask's +N is Estus progress (bones used); its charges are not read yet, so shards only come from games
+            // that store them in the flask (none yet). Highest across games wins.
+            if (it.Category == ItemCategory.Goods && EstusProgress.FlaskLevel(game, it.Id) is int level)
+                ch.Estus = ch.Estus.Max(EstusProgress.From(game, new GameFlask(0, level)));
             if (hit == null) { vault.NativeOnly.Add(NativeItem.From(it, null, "no catalog row")); continue; }
             if (ownLeft.Remove((it.Category, it.Id)))
             {

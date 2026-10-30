@@ -39,6 +39,23 @@ public static class BootLog
         return found;
     }
 
+    /// <summary>
+    /// The latest STAGE line written by process <paramref name="pid"/> (boot, menus, loading, world), or null. Stages only
+    /// move forward, so the last one is where the boot is.
+    /// </summary>
+    public static string? FindStage(string logText, int pid)
+    {
+        var marker = $" pid={pid} STAGE ";
+        string? found = null;
+        foreach (var raw in logText.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            var at = line.IndexOf(marker, StringComparison.Ordinal);
+            if (at >= 0) found = line[(at + marker.Length)..].Split(' ')[0];
+        }
+        return found;
+    }
+
     private static BootOutcome Parse(string word) => word switch
     {
         "ok" => BootOutcome.Ok,

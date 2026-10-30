@@ -19,6 +19,11 @@ public sealed class GameSettings
     /// </summary>
     public string? LaunchProgram { get; set; }
     public string? LaunchArguments { get; set; }
+    /// <summary>
+    /// More Collection-only files a Classic launch parks, relative to the install folder (e.g. a mod's own loader DLL).
+    /// The built-in list is in Launch/Classic/ClassicFiles.cs.
+    /// </summary>
+    public List<string>? ClassicExtraFiles { get; set; }
 }
 
 /// <summary>The launcher's own settings, in %LocalAppData%\DSCollection\launcher.json. Never holds save data.</summary>
@@ -28,6 +33,12 @@ public sealed class LauncherSettings
     {
         [Game.Dsr] = new(), [Game.Ds2] = new(), [Game.Ds3] = new(),
     };
+
+    /// <summary>
+    /// Collection (default): the one shared character, save sync and mods. Classic: each game played normally with its
+    /// own characters (Launch/Classic/PlayMode.cs).
+    /// </summary>
+    public Launch.Classic.PlayMode PlayMode { get; set; } = Launch.Classic.PlayMode.Collection;
 
     /// <summary>Which game's character the inventory shows. DS3 is the home game.</summary>
     public Game ShownGame { get; set; } = Game.Ds3;
@@ -145,6 +156,42 @@ public sealed class LauncherSettings
         (Ds2ModelDirs is { Count: > 0 } configured ? (IEnumerable<string>)configured : DefaultDs2ModelDirs)
         .Where(d => Directory.Exists(Path.Combine(d, "parts")) || Directory.Exists(Path.Combine(d, "chr")))
         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Extra DSR data folders (map\, obj\ as in the install's DATA), tried before the install. Optional.</summary>
+    public List<string>? DsrDataDirs { get; set; }
+
+    /// <summary>DSR's loose game files: <see cref="DsrDataDirs"/>, then the install itself (map\ at its root; DATA\ on older layouts).</summary>
+    public IReadOnlyList<string> ResolveDsrDataDirs() =>
+        (DsrDataDirs ?? []).Append(InstallDirOf(Game.Dsr)).Append(Path.Combine(InstallDirOf(Game.Dsr), "DATA"))
+        .Where(d => Directory.Exists(Path.Combine(d, "map"))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Unpacked DS2 data folders (map\, model\, menu\): each DS2 model folder's parent.</summary>
+    public IReadOnlyList<string> ResolveDs2DataDirs() =>
+        (Ds2ModelDirs is { Count: > 0 } configured ? (IEnumerable<string>)configured : DefaultDs2ModelDirs)
+        .Select(d => Path.GetDirectoryName(d.TrimEnd('\\', '/')) ?? d)
+        .Where(d => Directory.Exists(Path.Combine(d, "map"))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Unpacked DS2 menu folders (bonfire pictures): each DS2 model folder's sibling "menu".</summary>
+    public IReadOnlyList<string> ResolveDs2MenuDirs() =>
+        (Ds2ModelDirs is { Count: > 0 } configured ? (IEnumerable<string>)configured : DefaultDs2ModelDirs)
+        .Select(d => Path.Combine(Path.GetDirectoryName(d.TrimEnd('\\', '/')) ?? d, "menu"))
+        .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>
+    /// Where the Map page reads a world's level files: DSR's own map folder; an unpacked DS3 map folder (mapstudio\
+    /// + mapbnds: the DS3 data folders above, then the install); an unpacked DS2 (map\ + model\map: the install's
+    /// Game folder when UXM unpacked it, then the parent of the DS2 model folders above). Null when none is found.
+    /// </summary>
+    public string? ResolveMapData(Game game) => game switch
+    {
+        Game.Dsr => Path.Combine(ExeDirOf(game), "map") is var d && Directory.Exists(Path.Combine(d, "MapStudio")) ? d : null,
+        Game.Ds3 => (Ds3DataDirs is { Count: > 0 } c ? (IEnumerable<string>)c : DefaultDs3DataDirs).Append(ExeDirOf(game))
+            .Select(d => Path.Combine(d, "map")).FirstOrDefault(d => Directory.Exists(Path.Combine(d, "mapstudio"))),
+        Game.Ds2 => new[] { ExeDirOf(game) }.Concat((Ds2ModelDirs is { Count: > 0 } m ? (IEnumerable<string>)m : DefaultDs2ModelDirs)
+                .Select(d => Path.GetDirectoryName(d.TrimEnd('\\', '/'))).OfType<string>())
+            .FirstOrDefault(d => File.Exists(Path.Combine(d, "map", "m10_04_00_00", "m10_04_00_00.msb")) && Directory.Exists(Path.Combine(d, "model", "map"))),
+        _ => null,
+    };
 
     public string ResolveGearPortOut() => GearPortOut is { Length: > 0 } g ? g : DefaultGearPortOut;
 

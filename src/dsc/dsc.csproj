@@ -28,6 +28,10 @@
     <!-- The item catalog dsc import / write / migrate use (Migrator, ItemCatalog.RelativePath). -->
     <None Include="..\..\data\items\*.tsv" LinkBase="data\items" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\items\standard\item-standard.tsv" LinkBase="data\items\standard" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- dsc difficulty: area tiers and the SpEffect paramdefs the writer reads. -->
+    <None Include="..\..\data\difficulty\*.tsv" LinkBase="data\difficulty" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\ref\paramdefs\DS1R\SpEffect.xml" LinkBase="data\ref\paramdefs\DS1R" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\ref\paramdefs\DS3\SpEffectParam.xml" LinkBase="data\ref\paramdefs\DS3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

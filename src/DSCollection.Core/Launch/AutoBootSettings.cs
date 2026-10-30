@@ -26,19 +26,38 @@ public sealed record AutoBootSettings
     /// <summary>Press through the title screen and "Continue" until the character is in the world.</summary>
     public bool Autoload { get; init; } = true;
 
+    /// <summary>
+    /// Keep the game's window out of sight while the boot presses through the logos, title and menus, so the player
+    /// only sees the launcher's own loading screen: "cloak" (DWM cloaking, default), "alpha" (fully transparent) or
+    /// "off". Neither works in exclusive fullscreen.
+    /// </summary>
+    public string Hide { get; init; } = "cloak";
+
+    /// <summary>Mute the game's audio for the same time.</summary>
+    public bool Mute { get; init; } = true;
+
     /// <summary>"auto" (a fake pad when the game has XInput loaded, else keys), "xinput" or "keyboard".</summary>
     public string Input { get; init; } = "auto";
 
     /// <summary>XInput buttons pressed in turn: A, B, X, Y, START, BACK, UP, DOWN, LEFT, RIGHT, LB, RB, LS, RS.</summary>
     public IReadOnlyList<string> Buttons { get; init; } = ["A"];
 
-    /// <summary>Keys pressed in turn when the keyboard is used: a letter or digit, RETURN, SPACE, arrows, TAB.</summary>
-    public IReadOnlyList<string> Keys { get; init; } = ["E"];
+    /// <summary>
+    /// Keys pressed in turn: a letter or digit, RETURN, SPACE, arrows, TAB. With Input "auto" a key goes with every pad
+    /// press (DS3 1.15.2 ignored the fake pad alone), and only while the game has focus.
+    /// </summary>
+    public IReadOnlyList<string> Keys { get; init; } = ["RETURN", "E"];
 
     public int IntervalMs { get; init; } = 450;
     public int HoldMs { get; init; } = 90;
     public int StartDelayMs { get; init; }
     public int TimeoutMs { get; init; } = 120_000;
+
+    /// <summary>
+    /// DS3 casts per spell ([casts] section): dscboot.dll turns the FP bar into the selected spell's casts, from the
+    /// dscboot-casts.tsv GearPort's ds3-spells writes (shipped next to the DLL). Spell standard: /mnt/project-files/spells.
+    /// </summary>
+    public bool Ds3Casts { get; init; }
 
     /// <summary>The in-game overlay (its own [overlay] section); null leaves it off.</summary>
     public OverlaySettings? Overlay { get; init; }
@@ -50,7 +69,9 @@ public sealed record AutoBootSettings
     /// </summary>
     public static AutoBootSettings DefaultFor(Game game) => game switch
     {
-        Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"] },
+        // DS2 stalled on its logos while DWM-cloaked (2026-10-30), so it is hidden by transparency instead.
+        Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"], Hide = "alpha" },
+        Game.Ds3 => new AutoBootSettings { Ds3Casts = true },
         _ => new AutoBootSettings(),
     };
 
@@ -69,6 +90,13 @@ public sealed record AutoBootSettings
         Line(sb, "hold_ms", HoldMs);
         Line(sb, "start_delay_ms", StartDelayMs);
         Line(sb, "timeout_ms", TimeoutMs);
+        Line(sb, "hide", Hide);
+        Line(sb, "mute", Mute ? "1" : "0");
+        if (Ds3Casts)
+        {
+            sb.Append("[casts]\r\n");
+            Line(sb, "enabled", "1");
+        }
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
         return sb.ToString();
     }

@@ -19,6 +19,12 @@ public static class Program
 
         {BootCommand.Usage}
 
+        {WikiCommands.Usage}
+
+        {MapCommand.Usage}
+
+        {DifficultyCommand.Usage}
+
         dsc show (read-only):
 
           --slot N        only the character in slot N (the slot number dsc prints; DS3 slots are 0-9, DSR/DS2 1-10)
@@ -48,6 +54,15 @@ public static class Program
             }
             return BootCommand.Run(args);
         }
+        if (args[0] == "wiki")
+        {
+            try { return WikiCommands.RunAsync(args, Console.Out, Console.Error).GetAwaiter().GetResult(); }
+            catch (ArgumentException e) { Console.Error.WriteLine(e.Message); return 1; }
+        }
+        if (args[0] == "lore") return WikiCommands.RunLore(args, Console.Out);
+        if (args[0] == "map") return MapCommand.Run(args);
+        if (args[0] == "difficulty")
+            return DifficultyCommand.Run(args, Console.Out, Console.Error);
         if (args[0] is "import" or "write" or "migrate")
             return MigrateCommands.Run(args, Console.Out, Console.Error);
         if (args[0] == "character")

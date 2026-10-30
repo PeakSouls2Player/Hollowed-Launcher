@@ -240,6 +240,7 @@ public sealed class DsrSaveReader : ISaveReader
             Souls = souls,
             SoulMemory = null, // DS1 has no soul memory; +0xE8 "souls earned" is exposed via ReadDetails only.
             Deaths = deaths,
+            LastBonfire = world == null ? null : (int)DsrSaveFile.U32(c, world.Deaths + 8),
             PlayTimeSeconds = playTime,
             NewGamePlus = ngPlus,
             Inventory = inventory.Items,

@@ -121,6 +121,9 @@ public partial class Backdrop : Control
         // Older layers stay underneath until the new one fully covers them.
         tween.TweenCallback(Callable.From(() =>
         {
+            // Fully shown: no dissolve mask left to leave holes.
+            mat.SetShaderParameter("reveal", 1f);
+            mat.SetShaderParameter("dissolve", 0f);
             foreach (var child in _layers.GetChildren())
                 if (child != layer) child.QueueFree();
         }));
@@ -179,7 +182,8 @@ uniform float reveal = 1.0;
 uniform float dissolve = 1.0;
 uniform float motion = 1.0;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Sine-free hash (Dave Hoskins): sin() of large values loses precision on some GPUs and turns the noise blocky.
+float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     vec2 u = f * f * (3.0 - 2.0 * f);

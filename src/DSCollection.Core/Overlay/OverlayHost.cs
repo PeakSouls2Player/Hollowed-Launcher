@@ -31,6 +31,7 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     private Task? _loop;
     private NamedPipeServerStream? _current;
     private Game? _game;
+    private int? _gamePid;
 
     public OverlayHost(string pipeName = OverlayProtocol.PipeName) => _pipeName = pipeName;
 
@@ -38,11 +39,26 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
 
     public Game? ConnectedGame => _game;
 
+    /// <summary>The connected game's process id from its hello; null while nothing is connected.</summary>
+    public int? GameProcessId => _gamePid;
+
+    /// <summary>
+    /// Answer every hello with the launcher line advertising "overlay", so F1 brings the launcher up over the game
+    /// (<see cref="OverlayEvent.LauncherOverlayRequested"/>) instead of the DLL's built-in panel.
+    /// </summary>
+    public bool AdvertiseLauncherOverlay { get; set; }
+
+    /// <summary>The pid sent in the launcher line; the DLL lets this process take the foreground. Defaults to this process.</summary>
+    public int LauncherProcessId { get; set; } = Environment.ProcessId;
+
     /// <summary>Asked for on every hello. Null = send nothing.</summary>
     public Func<OverlayCharacter?>? CharacterProvider { get; set; }
 
     /// <summary>Asked for on every hello: the lit bonfires of all three games.</summary>
     public Func<IReadOnlyList<OverlayDestination>>? DestinationProvider { get; set; }
+
+    /// <summary>Asked for on every hello and by <see cref="SendStateAsync"/>: the connected game's map.</summary>
+    public Func<Game, OverlayMap?>? MapProvider { get; set; }
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
 
@@ -50,7 +66,18 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     {
         while (!ct.IsCancellationRequested)
         {
-            var server = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            NamedPipeServerStream server;
+            try
+            {
+                server = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            }
+            catch (IOException)
+            {
+                // Another host owns the pipe (dsc boot --overlay, or a second launcher): try again until it lets go.
+                try { await Task.Delay(2000, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+                continue;
+            }
             try
             {
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
@@ -63,6 +90,7 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
             {
                 _current = null;
                 _game = null;
+                _gamePid = null;
                 await server.DisposeAsync().ConfigureAwait(false);
             }
         }
@@ -79,6 +107,9 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
             if (message is OverlayEvent.Hello hello)
             {
                 _game = hello.Game;
+                _gamePid = hello.ProcessId;
+                if (AdvertiseLauncherOverlay)
+                    await SendAsync(OverlayProtocol.Launcher(LauncherProcessId, "travel", "overlay"), ct).ConfigureAwait(false);
                 await SendStateAsync(ct).ConfigureAwait(false);
             }
             Received?.Invoke(message);
@@ -92,6 +123,8 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
             await SendAsync(OverlayProtocol.Character(character), ct).ConfigureAwait(false);
         if (DestinationProvider is { } destinations)
             await SendAsync(OverlayProtocol.Destinations(destinations()), ct).ConfigureAwait(false);
+        if (_game is Game game && MapProvider?.Invoke(game) is { } map)
+            await SendAsync(OverlayProtocol.Map(map), ct).ConfigureAwait(false);
     }
 
     public async Task SendAsync(string text, CancellationToken ct = default)

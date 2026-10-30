@@ -83,6 +83,14 @@ public:
     // Set by a "toast" message.
     std::string TakeToast();
 
+    // "launcher <pid> <capabilities>": the launcher says who it is. With the "overlay"
+    // capability, F1 shows the launcher itself over the game instead of the built-in panel.
+    unsigned long LauncherPid() const { return launcherPid_; }
+    bool LauncherOverlay() const { return launcherOverlay_; }
+    void ForgetLauncher() { launcherPid_ = 0, launcherOverlay_ = false; }
+    // Set by "overlay_close": the player went back to the game from the launcher.
+    bool TakeCloseRequest();
+
 private:
     std::string currentGame_;
     std::vector<Destination> destinations_, incoming_;
@@ -90,6 +98,9 @@ private:
     Character character_;
     bool quitRequested_ = false;
     std::string toast_;
+    unsigned long launcherPid_ = 0;
+    bool launcherOverlay_ = false;
+    bool closeRequested_ = false;
 };
 
 }  // namespace overlay

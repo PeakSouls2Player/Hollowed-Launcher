@@ -42,6 +42,9 @@ public sealed class LauncherCharacter
     public Dictionary<Game, GameLink> Links { get; set; } = new();
     public Dictionary<Game, GameVault> Vaults { get; set; } = new();
     public Dictionary<Game, GameHistory> History { get; set; } = new();
+    /// <summary>Estus Shards and Undead Bone Shards used, counted in any game (EstusProgress: one flask, DS3 totals).
+    /// Only goes up: carry-over keeps the highest progress read from any linked game.</summary>
+    public EstusProgress Estus { get; set; } = EstusProgress.None;
 
     [JsonIgnore] public LauncherPoints LauncherPoints => new(Points);
 

@@ -1,10 +1,14 @@
 using System.Diagnostics;
 using DSCollection.Core.Model;
+using DSCollection.Launcher.Model.Launch.Classic;
 
 namespace DSCollection.Launcher.Model.Launch;
 
-/// <summary>What the player picked: a game, and the character and loadout to bring into it.</summary>
-public sealed record LaunchRequest(Game Game, string? SavePath, int? Slot, Loadout? Loadout);
+/// <summary>
+/// What the player picked: a game, and the character and loadout to bring into it. <paramref name="Mode"/> Classic plays the
+/// game normally with its own characters (no save sync, no mods, nothing injected).
+/// </summary>
+public sealed record LaunchRequest(Game Game, string? SavePath, int? Slot, Loadout? Loadout, PlayMode Mode = PlayMode.Collection);
 
 public sealed record StepResult(bool Ok, string Message)
 {
@@ -21,6 +25,9 @@ public interface IPreLaunchStep
 {
     string Name { get; }
     Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel);
+
+    /// <summary>Whether the step runs for a launch in <paramref name="mode"/>. Default: Collection launches only.</summary>
+    bool RunsIn(PlayMode mode) => mode == PlayMode.Collection;
 }
 
 /// <summary>Starts the game itself. The default starts it through Steam; a multiplayer launch or mod launcher can replace it.</summary>
@@ -34,7 +41,9 @@ public sealed record LaunchOutcome(bool Started, IReadOnlyList<string> Log, Proc
 
 /// <summary>
 /// Runs the pre-launch steps in order and then starts the game. Steps are registered by the parts that own them;
-/// with none registered the game starts with whatever its save already holds, and the log says so.
+/// with none registered the game starts with whatever its save already holds, and the log says so. A Classic launch runs
+/// only the steps that run in Classic and starts the game through Steam, without <see cref="StarterOverride"/>,
+/// <see cref="Booter"/> or a configured launch program.
 /// </summary>
 public sealed class GameLauncher
 {
@@ -62,38 +71,46 @@ public sealed class GameLauncher
     public async Task<IGameStarter> StarterForAsync(Game game, CancellationToken cancel = default) =>
         (StarterOverride == null ? null : await StarterOverride(game, cancel).ConfigureAwait(false)) ?? new SettingsStarter(_settings);
 
+    /// <summary>Each launch log line as it happens (steps, starting, boot), for the loading screen. Raised off the main thread.</summary>
+    public event Action<string>? Progress;
+
     public async Task<LaunchOutcome> LaunchAsync(LaunchRequest request, CancellationToken cancel = default)
     {
         var log = new List<string>();
-        if (_steps.Count == 0)
-            log.Add("No save sync is installed yet: the game starts with the character its own save already has.");
-        foreach (var step in _steps)
+        void Note(string line) { log.Add(line); Progress?.Invoke(line); }
+        bool classic = request.Mode == PlayMode.Classic;
+        var steps = _steps.Where(s => s.RunsIn(request.Mode)).ToList();
+        if (classic)
+            Note("Classic: the game is played normally with its own characters (no save sync, no mods, nothing injected).");
+        else if (steps.Count == 0)
+            Note("No save sync is installed yet: the game starts with the character its own save already has.");
+        foreach (var step in steps)
         {
             StepResult r;
             try { r = await step.RunAsync(request, cancel).ConfigureAwait(false); }
             catch (Exception ex) when (ex is not OperationCanceledException) { r = StepResult.Abort(ex.Message); }
-            log.Add($"{step.Name}: {r.Message}");
+            Note($"{step.Name}: {r.Message}");
             if (!r.Ok)
             {
-                log.Add($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
+                Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
                 return new LaunchOutcome(false, log, null);
             }
         }
 
         IGameStarter starter;
-        try { starter = await StarterForAsync(request.Game, cancel).ConfigureAwait(false); }
+        try { starter = classic ? new SteamStarter() : await StarterForAsync(request.Game, cancel).ConfigureAwait(false); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            log.Add($"Online launch refused: {ex.Message}");
-            log.Add($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
+            Note($"Online launch refused: {ex.Message}");
+            Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
             return new LaunchOutcome(false, log, null);
         }
-        log.Add($"Starting {GameInfo.Of(request.Game).Name}: {starter.Describe(request.Game)}");
+        Note($"Starting {GameInfo.Of(request.Game).Name}: {starter.Describe(request.Game)}");
         try
         {
-            if (Booter != null)
+            if (Booter != null && !classic)
             {
-                log.Add(await Booter(request.Game, () => starter.Start(request.Game), cancel).ConfigureAwait(false));
+                Note(await Booter(request.Game, () => starter.Start(request.Game), cancel).ConfigureAwait(false));
                 return new LaunchOutcome(true, log, null);
             }
             var p = starter.Start(request.Game);
@@ -101,7 +118,7 @@ public sealed class GameLauncher
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException or PlatformNotSupportedException)
         {
-            log.Add($"Could not start: {ex.Message}");
+            Note($"Could not start: {ex.Message}");
             return new LaunchOutcome(false, log, null);
         }
     }
@@ -129,6 +146,16 @@ public sealed class SettingsStarter(LauncherSettings settings) : IGameStarter
         var si = StartInfo(game);
         return string.IsNullOrEmpty(si.Arguments) ? si.FileName : $"{si.FileName} {si.Arguments}";
     }
+
+    public Process? Start(Game game) => Process.Start(StartInfo(game));
+}
+
+/// <summary>Starts the game through Steam (steam://rungameid/&lt;app id&gt;), ignoring any configured program: Classic launches.</summary>
+public sealed class SteamStarter : IGameStarter
+{
+    public static ProcessStartInfo StartInfo(Game game) => new($"steam://rungameid/{GameInfo.Of(game).SteamAppId}") { UseShellExecute = true };
+
+    public string Describe(Game game) => StartInfo(game).FileName;
 
     public Process? Start(Game game) => Process.Start(StartInfo(game));
 }

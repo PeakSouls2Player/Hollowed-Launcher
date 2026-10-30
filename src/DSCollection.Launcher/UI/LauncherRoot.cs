@@ -3,17 +3,24 @@ using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Online;
 using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Difficulty;
+using DSCollection.Launcher.Model.Journey;
 using DSCollection.Launcher.Model.Launch;
+using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.Multiplayer;
+using DSCollection.Launcher.UI.Journey;
+using DSCollection.Launcher.UI.Codex;
 using DSCollection.Launcher.UI.Render;
+using DSCollection.Launcher.UI.Saves;
 using DSCollection.Launcher.UI.Shell;
+using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
 
 /// <summary>
 /// The main scene and the shell around every page: the world backdrop and its music, the title screen, the top
-/// navigation (Home, Character, Bonfires, Bosses, Multiplayer, Settings) with page transitions, and the travel curtain.
+/// navigation (Home, Character, Bonfires, Map, Bosses, Journey, Codex, Multiplayer, Settings) with page transitions, and the travel curtain.
 /// Wires the launch to the pre-launch steps, the Multiplayer tab's online modes and the skip-title boot DLL.
 /// See docs/launcher-ux.md for the design.
 /// </summary>
@@ -21,14 +28,18 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Bonfires", "Bosses", "Multiplayer", "Settings"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Bonfires", "Map", "Bosses", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.35f, 0.45f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
     GameLauncher _launcher = null!;
+    CharacterStore _characters = null!;
+    ReadBackStep _readBack = null!;
+    ProfileSwitch _profiles = null!;
     Roster _roster = null!;
+    JourneyBook _journey = null!;
     Backdrop _backdrop = null!;
     AudioDirector _audio = null!;
     NavBar _nav = null!;
@@ -36,8 +47,12 @@ public partial class LauncherRoot : Control
     readonly List<Control> _pages = [];
     HomePage _home = null!;
     BossesPage _bosses = null!;
+    MapPage _map = null!;
+    CodexPage _codex = null!;
     InventoryScreen _inventory = null!;
     LaunchCurtain _curtain = null!;
+    PlayModeChooser _chooser = null!;
+    Game? _travelAfterChoice;
     int _page = -1;
     Game _world;
     bool _launching, _titleShowing;
@@ -51,12 +66,27 @@ public partial class LauncherRoot : Control
         _ui = UiSettings.Load();
         _world = _ui.World;
         CharacterAssets.Configure(_settings);
+        BonfireScene.Configure(_settings);
+        LaunchCurtain.Configure(_settings.ResolveDs3DataDirs());
         ThemeAssets.EnsureFolders();
         RegisterInput();
 
         _launcher = new GameLauncher(_settings);
+        // Classic play (each game normally, its own characters): the Classic side's save and game files go in place for
+        // the launch and the Collection's come back after it, so everything below always sees the Collection's files.
+        // First step, so a Collection launch has the Collection's files back before the save sync reads anything.
+        _profiles = new ProfileSwitch();
+        foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
+        _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings))));
         _launcher.AddStep(new PendingLoadoutStep());
+        // The one character (DS3's) is written into the game's save before launch and read back after it exits.
+        _characters = new CharacterStore();
+        _launcher.AddStep(new SaveWriteStep(_characters));
+        _readBack = new ReadBackStep(_characters);
         _roster = new Roster(_settings);
+        // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
+        _journey = new JourneyBook();
+        _launcher.AddStep(new JourneyBaselineStep(_journey, g => IsClassic(g) ? null : JourneySource.Read(g, _settings, _characters.Directory)));
 
         _audio = new AudioDirector();
         AddChild(_audio);
@@ -78,21 +108,40 @@ public partial class LauncherRoot : Control
 
         _home = new HomePage(_roster, _world);
         _home.WorldFocused += SetWorld;
-        _home.TravelRequested += g => _ = TravelAsync(g);
+        _home.TravelRequested += RequestTravel;
         _home.EquipmentRequested += () => GoTo(1);
+        _home.ShowPlayMode(_settings.PlayMode);
+        _home.PlayModeChosen += SetPlayMode;
+        _home.PlayModeChooserRequested += () => OpenPlayModeChooser();
+        PlayModeChanged += _home.ShowPlayMode;
         AddPage(_home);
 
         _inventory = new InventoryScreen();
         _inventory.Initialize(_settings, _launcher);
         AddPage(_inventory);
 
+        // Build planner (Character > Planner): stats and gear against all three games' requirements.
+        AddPage(new DSCollection.Launcher.UI.Planner.PlannerPage(_roster));
+
         var bonfires = new BonfiresPage(_roster, _settings);
         bonfires.WorldFocused += SetWorld;
         AddPage(bonfires);
 
+        _map = new MapPage(_roster, _settings, _world);
+        _map.WorldFocused += SetWorld;
+        _map.TravelRequested += RequestTravel;
+        AddPage(_map);
+
         _bosses = new BossesPage(_roster, _world);
         _bosses.WorldFocused += SetWorld;
         AddPage(_bosses);
+
+        AddPage(new JourneyPage(_roster, _journey));
+
+        _codex = new CodexPage(_roster, _settings, _world);
+        bonfires.WikiPicture = (title, game, target) => _codex.TryLoadPicture(title, game, target);
+        _codex.WorldFocused += SetWorld;
+        AddPage(_codex);
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
         multiplayer.Initialize(MultiplayerOptions(_settings));
@@ -101,14 +150,57 @@ public partial class LauncherRoot : Control
         var settingsPage = new SettingsPage(_ui, _settings);
         settingsPage.Changed += ApplyUi;
         settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        settingsPage.GamesChanged += () => _home.ShowPlayMode(_settings.PlayMode);
         AddPage(settingsPage);
+
+        // Restore points: browse the save backups and rewind the character to one.
+        var saves = new SavesPage(new RestorePoints(_characters) { FallbackSavePath = g => _settings.For(g).SavePath, ClassicInPlace = _profiles.NeedsSwitchBack });
+        saves.Restored += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        AddPage(saves);
+
+        _ = BonfiresPage.Images(_settings);  // bonfire names and pictures for the loading screen, read in the background
+        // Achievements earned by a read of the saves (back from a game, or the in-game overlay's launcher) announce themselves.
+        var toast = new JourneyToast();
+        AddChild(toast);
+        toast.Activated += () => GoTo(Array.IndexOf(Pages, "Journey"));
+        _journey.Recorded += events =>
+        {
+            var earned = events.Where(e => e.Kind == JourneyEventKind.Achievement && e.Ref != null).ToList();
+            if (earned.Count == 0) return;
+            Callable.From(() =>
+            {
+                foreach (var e in earned)
+                    if (_journey.AchievementList.All.FirstOrDefault(a => a.Id == e.Ref) is { } a) toast.Announce(a.Title, a.Description);
+            }).CallDeferred();
+        };
+        // DSC_PREVIEW_JOURNEY_TOAST=1 shows the card without earning anything (for screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
+            GetTree().CreateTimer(1.0).Timeout += () => toast.Announce(preview.Title, preview.Description);
+
+        // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
+        _chooser = new PlayModeChooser();
+        AddChild(_chooser);
+        _chooser.Chosen += mode =>
+        {
+            SetPlayMode(mode);
+            if (_travelAfterChoice is { } g) { _travelAfterChoice = null; _ = TravelAsync(g); }
+        };
+        _chooser.Cancelled += () => _travelAfterChoice = null;
 
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
+        _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
         _curtain.Closed += () => { _launching = false; _audio.Restore(); };
 
         _roster.Changed += UpdateCharacterChip;
+        _roster.Changed += RecordJourney;
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+
+        // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
+        // names, written into the game files before launch; Off and online put the shipped values back.
+        _launcher.AddStep(new DifficultyStep(_settings,
+            () => _roster.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
+            g => multiplayer.Hub.ModeFor(g) != OnlineMode.Offline));
 
         // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
         _launcher.StarterOverride = async (game, ct) =>
@@ -121,6 +213,8 @@ public partial class LauncherRoot : Control
         if (OperatingSystem.IsWindows() && bootDll is { } dll)
         {
             var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
+            // The boot DLL's stages (menus skipped, loading, in the world) drive the loading screen's status line.
+            booter.StageReached += stage => Callable.From(() => _curtain.Stage(stage)).CallDeferred();
             _launcher.Booter = async (game, start, ct) =>
             {
                 if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
@@ -129,10 +223,15 @@ public partial class LauncherRoot : Control
                     start();
                     return "Started normally (skip-title boot is off in Settings).";
                 }
-                var result = await booter.BootAsync(game, start, ct: ct);
+                var result = await booter.BootAsync(game, start, BootSettingsFor(game), ct);
                 return $"Boot: {result.Outcome} ({result.Detail})";
             };
         }
+
+        // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
+        SetUpOverlay();
+        // Controller first: sections on the bumpers, tabs on the triggers, prompts and the focus frame (LauncherRoot.Pad.cs).
+        SetUpPad();
 
         ApplyUi();
         int startPage = Math.Max(0, Array.FindIndex(Pages, p => p.Equals(System.Environment.GetEnvironmentVariable("DSC_PAGE"), StringComparison.OrdinalIgnoreCase)));
@@ -159,9 +258,17 @@ public partial class LauncherRoot : Control
             title.CallDeferred(Control.MethodName.GrabFocus);
         }
 
+        // DSC_PREVIEW_PLAYMODE=1 opens "How will you play?" as the first Travel would (for screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_PLAYMODE") == "1")
+            GetTree().CreateTimer(0.5).Timeout += () => OpenPlayModeChooser(_world);
+
         // DSC_PREVIEW_CURTAIN=1 shows the travel curtain without launching anything (for screenshots).
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CURTAIN") == "1")
-            GetTree().CreateTimer(0.5).Timeout += () => _curtain.Begin(_world);
+            GetTree().CreateTimer(6).Timeout += () =>
+            {
+                BeginTravel(_world);
+                _curtain.Stage("menus");
+            };
 
         // Automated screenshots for checking the UI without a person at the screen:
         // DSC_SCREENSHOT=<file.png> [DSC_SCREENSHOT_DELAY=seconds] saves one frame, then quits.
@@ -193,9 +300,12 @@ public partial class LauncherRoot : Control
         _page = index;
         var page = _pages[index];
         _nav.Select(index);
+        _pad?.PageShown();
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
+        if (page == _map) _map.Show(_world);
+        if (page == _codex) _codex.Show(_world);
 
         if (old == null || instant)
         {
@@ -211,6 +321,26 @@ public partial class LauncherRoot : Control
         }));
         page.Visible = true;
         Ui.EnterPage(page, _ui.ReduceMotion, forward ? 28 : -28);
+    }
+
+    /// <summary>Goes to a page by its name in <see cref="Pages"/> ("Codex", "Bosses" ...); unknown names do nothing.</summary>
+    public void GoToPage(string name)
+    {
+        int index = Array.FindIndex(Pages, p => p.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0) GoTo(index);
+    }
+
+    /// <summary>
+    /// The in-game overlay's Codex button (pipe line open_codex): bring the launcher to the front on the Codex,
+    /// searching <paramref name="query"/> when it has one.
+    /// </summary>
+    public void OpenCodex(string? query)
+    {
+        if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized)
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+        DisplayServer.WindowMoveToForeground();
+        GoToPage("Codex");
+        _codex.Open(query);
     }
 
     void SetWorld(Game game)
@@ -233,13 +363,57 @@ public partial class LauncherRoot : Control
         else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}");
     }
 
+    /// <summary>After every read of the saves: what changed since the last read goes into the journey (off the main thread).</summary>
+    void RecordJourney() =>
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                // A game whose Classic files are in place holds the player's own characters, not the Collection's.
+                foreach (var g in GameInfo.All)
+                    if (!IsClassic(g.Game) && JourneySource.Read(g.Game, _settings, _characters.Directory) is { } c) _journey.Observe(c);
+                _journey.Save();
+            }
+            catch (Exception ex) { GD.PushWarning($"journey: {ex.Message}"); }
+        });
+
+    bool IsClassic(Game game) => _profiles.State(game) is { } s && (s.Active == PlayMode.Classic || s.Phase != SwitchPhase.Stable);
+
     void ApplyUi()
     {
         _audio.ApplyVolumes(_ui);
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
+        _map.ReduceMotion = _ui.ReduceMotion;
         var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
         if (DisplayServer.WindowGetMode() != mode && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Maximized | _ui.Fullscreen)
             DisplayServer.WindowSetMode(mode);
+    }
+
+    /// <summary>Opens "How will you play?". With <paramref name="travelTo"/>, the journey goes on once a mode is picked.</summary>
+    public void OpenPlayModeChooser(Game? travelTo = null)
+    {
+        _travelAfterChoice = travelTo;
+        _audio.Move();
+        _chooser.Open(_settings.PlayMode, forTravel: travelTo != null);
+    }
+
+    /// <summary>Raised after the play mode changes (Home's card and Settings follow it).</summary>
+    public event Action<PlayMode>? PlayModeChanged;
+
+    public void SetPlayMode(PlayMode mode)
+    {
+        _settings.PlayMode = mode;
+        try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
+        _ui.PlayModeChosen = true;
+        _ui.Save();
+        PlayModeChanged?.Invoke(mode);
+    }
+
+    /// <summary>Travel, asking "How will you play?" first until a mode has been picked once.</summary>
+    void RequestTravel(Game g)
+    {
+        if (!_ui.PlayModeChosen) OpenPlayModeChooser(g);
+        else _ = TravelAsync(g);
     }
 
     async Task TravelAsync(Game game)
@@ -249,14 +423,23 @@ public partial class LauncherRoot : Control
         _audio.Confirm();
         _audio.Travel();
         _audio.FadeOutAll(2f);
-        _curtain.Begin(game);
+        BeginTravel(game);
         try
         {
             await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
             // The inventory's request carries its edited loadout when it shows this game's character.
-            var request = _inventory.RequestFor(game);
+            var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
+            var launchedUtc = DateTime.UtcNow;
             var outcome = await _launcher.LaunchAsync(request);
             _curtain.Finish(outcome);
+            if (outcome.Started)
+                _ = PostExit.RunAfterExitAsync(request, outcome,
+                    request.Mode == PlayMode.Classic ? new IPostExitStep[] { new SwitchBackStep(_profiles) } : [_readBack], launchedUtc).ContinueWith(t =>
+                    Callable.From(() =>
+                    {
+                        GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
+                        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+                    }).CallDeferred());
         }
         catch (Exception ex)
         {
@@ -264,6 +447,25 @@ public partial class LauncherRoot : Control
         }
         // A finished game changes saves: read them again when the launcher gets focus back.
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+    }
+
+    /// <summary>
+    /// Where the journey ends: the bonfire the character last rested at and its warp-menu picture, when the save and
+    /// the game's bonfire table know it (DS3 for now). Null name = the realm.
+    /// </summary>
+    (string? Name, Texture2D? Picture) TravelPlace(Game game)
+    {
+        if (_settings.PlayMode == PlayMode.Classic || game != Game.Ds3 || _roster.Of(game)?.Character.LastBonfire is not int saved) return (null, null);
+        var images = BonfiresPage.Images(_settings);
+        if (!images.IsCompletedSuccessfully || images.Result is not { } table || table.RowOfLastBonfire(saved) is not int row) return (null, null);
+        string? name = DSCollection.Launcher.Model.Journey.JourneyAtlas.Default.BonfireName(game, row);
+        return (name, table.ImageOf(row) is int image ? BonfiresPage.Picture(table, image) : null);
+    }
+
+    void BeginTravel(Game game)
+    {
+        var (place, picture) = TravelPlace(game);
+        _curtain.Begin(game, place, _roster.Home?.Character.Inventory, picture);
     }
 
     static void RegisterInput()
@@ -277,22 +479,29 @@ public partial class LauncherRoot : Control
         }
         Add("nav_prev", Key.Q, JoyButton.LeftShoulder);
         Add("nav_next", Key.E, JoyButton.RightShoulder);
+        PadInput.RegisterActions();
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_titleShowing || _curtain.Visible) return;
-        // Typing in a text box must not flip pages.
-        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
-        if (e.IsActionPressed("nav_prev")) { GoTo(_page - 1); AcceptEvent(); }
-        else if (e.IsActionPressed("nav_next")) { GoTo(_page + 1); AcceptEvent(); }
+        if (_titleShowing || _curtain.Visible || _chooser.Visible) return;
+        // Typing in a text box must not flip pages (the pad's bumpers still do).
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && PadInput.Device != InputDevice.Pad) return;
+        // Bumpers step the top bar's sections; the triggers step a section's tabs (PadInput.TabStep).
+        if (e.IsActionPressed("nav_prev")) { GoTo(_nav.StepGroup(-1)); AcceptEvent(); }
+        else if (e.IsActionPressed("nav_next")) { GoTo(_nav.StepGroup(1)); AcceptEvent(); }
+        else if (PadBack(e) || PadAction(e)) AcceptEvent();
     }
 
     public override void _Notification(int what)
     {
         // Back from a game: the saves may have changed.
         if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching)
-            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        {
+            // A Classic game that outlived an earlier launcher: put the Collection's files back once it has exited.
+            _ = Task.Run(() => _profiles.Recover(GameInfo.All.Select(g => g.Game)))
+                .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred()));
+        }
     }
 
     /// <summary>

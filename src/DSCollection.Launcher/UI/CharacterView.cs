@@ -27,7 +27,7 @@ public partial class CharacterView : SubViewportContainer
     float _yaw, _targetYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _height = 1.05f, _lookY = 1.0f;
     bool _dragging, _idleSpin;
     BonfireScene? _bonfire;
-    float _keyScale = 1f;
+    float _keyScale = 1f, _rimScale = 1f;
     Tween? _moodTween;
     int _generation;
 
@@ -107,7 +107,8 @@ public partial class CharacterView : SubViewportContainer
         _stage = new Node3D { RotationDegrees = new Vector3(0, 180, 0) };
         _turntable.AddChild(_stage);
 
-        _camera = new Camera3D { Fov = 32, Current = true };
+        // Far enough for a hub's sky dome and sea (thousands of metres out).
+        _camera = new Camera3D { Fov = 32, Current = true, Far = 20000f };
         _viewport.AddChild(_camera);
         UpdateCamera();
 
@@ -169,6 +170,9 @@ public partial class CharacterView : SubViewportContainer
     /// Seats the character at a bonfire (Home): the fire becomes the main light, the camera frames both, and dragging
     /// turns the whole scene. The inventory keeps the plain stage.
     /// </summary>
+    /// <summary>The bonfire scene, once <see cref="UseBonfireScene"/> has set it up.</summary>
+    public BonfireScene? Bonfire => _bonfire;
+
     public void UseBonfireScene()
     {
         if (_bonfire != null) return;
@@ -178,6 +182,15 @@ public partial class CharacterView : SubViewportContainer
         _stage.Rotation = new Vector3(0, BonfireScene.SeatYaw, 0);
         _keyScale = 0.35f;
         _status.Visible = false;
+        // Inside a real hub the fire is nearly the only light, and the camera stands back to show the place.
+        _bonfire.FramingChanged += () =>
+        {
+            _keyScale = _bonfire.InHub ? 0.12f : 0.35f;
+            _rimScale = _bonfire.InHub ? 0.2f : 1f;
+            ApplyMood(LauncherMood.Current, 0.6f);
+            ResetCamera();
+            _distance = _targetDistance;
+        };
         // Resting at the fire: DS3's own bonfire sit, weapons put down.
         Pose = Pose.BonfireSit;
         ApplyMood(LauncherMood.Current, 0.01f);
@@ -191,7 +204,13 @@ public partial class CharacterView : SubViewportContainer
     /// The game whose body, face and skeleton the one (DS3) character is drawn on; the gear and stats stay the same.
     /// DS2 and DSR draw that game's body with GearPort's versions of the gear.
     /// </summary>
-    public DSCollection.Core.Model.Game Presentation { get; private set; } = DSCollection.Core.Model.Game.Ds3;
+    // DSC_PRESENTATION=ds2|dsr starts on that game's body (for screenshots).
+    public DSCollection.Core.Model.Game Presentation { get; private set; } = System.Environment.GetEnvironmentVariable("DSC_PRESENTATION")?.ToLowerInvariant() switch
+    {
+        "ds2" => DSCollection.Core.Model.Game.Ds2,
+        "dsr" or "ds1" => DSCollection.Core.Model.Game.Dsr,
+        _ => DSCollection.Core.Model.Game.Ds3,
+    };
 
     LoadoutDraft? _shownDraft;
     Pose? _pose;
@@ -232,7 +251,7 @@ public partial class CharacterView : SubViewportContainer
         // The fill only lifts the shadows, so it takes the mood's ambient colour and adds no tint of its own.
         _moodTween.TweenProperty(_fill, "light_color", ambient, seconds);
         _moodTween.TweenProperty(_rim, "light_color", rim, seconds);
-        _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy, seconds);
+        _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy * _rimScale, seconds);
         _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);
     }
 
@@ -275,14 +294,13 @@ public partial class CharacterView : SubViewportContainer
         // Ease the camera instead of snapping, so turning and zooming feel weighted.
         float k = 1f - Mathf.Exp(-10f * (float)delta);
         if (_idleSpin && !_dragging) _targetYaw += 0.35f * (float)delta;
-        // Controller: right stick turns and tilts the view, triggers zoom (only while this view is on screen).
+        // Controller: right stick turns (left/right) and zooms (up/down) the view while it is on screen; the triggers
+        // belong to the launcher's tabs.
         if (IsVisibleInTree() && Input.GetConnectedJoypads().Count > 0)
         {
             float rx = Input.GetJoyAxis(0, JoyAxis.RightX), ry = Input.GetJoyAxis(0, JoyAxis.RightY);
-            float zoom = Input.GetJoyAxis(0, JoyAxis.TriggerRight) - Input.GetJoyAxis(0, JoyAxis.TriggerLeft);
             if (Mathf.Abs(rx) > 0.15f) _targetYaw += rx * 2.6f * (float)delta;
-            if (Mathf.Abs(ry) > 0.15f) _height = Mathf.Clamp(_height + ry * 0.9f * (float)delta, 0.3f, 1.8f);
-            if (Mathf.Abs(zoom) > 0.1f) _targetDistance = Mathf.Clamp(_targetDistance * (1f - zoom * 0.9f * (float)delta), MinDistance, MaxDistance);
+            if (Mathf.Abs(ry) > 0.15f) _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * (float)delta), MinDistance, MaxDistance);
         }
         _yaw = Mathf.Lerp(_yaw, _targetYaw, k);
         _distance = Mathf.Lerp(_distance, _targetDistance, k);
@@ -292,9 +310,9 @@ public partial class CharacterView : SubViewportContainer
     void ResetCamera()
     {
         _targetYaw = 0;
-        _targetDistance = _bonfire != null ? BonfireScene.CameraDistance : DefaultDistance;
-        _height = _bonfire != null ? BonfireScene.CameraHeight : 1.05f;
-        if (_bonfire != null) _lookY = BonfireScene.LookHeight;
+        _targetDistance = _bonfire != null ? _bonfire.Framing.Distance : DefaultDistance;
+        _height = _bonfire != null ? _bonfire.Framing.Height : 1.05f;
+        if (_bonfire != null) _lookY = _bonfire.Framing.Look;
     }
 
     void UpdateCamera()
@@ -337,13 +355,15 @@ public partial class CharacterView : SubViewportContainer
         _generation++;
         Clear();
         _idleSpin = false;
-        _lookY = _bonfire != null ? BonfireScene.LookHeight : 1.0f;
+        _lookY = _bonfire != null ? _bonfire.Framing.Look : 1.0f;
         if (_targetDistance < 2f) _targetDistance = DefaultDistance;
         foreach (var part in character.Parts)
         {
             if (Meshes.Build(part.Model, part.Meshes, character.Look) is not { } mesh) continue;
             _stage.AddChild(new MeshInstance3D { Name = part.Role, Mesh = mesh, Transform = PartMeshes.ToTransform(part.Transform) });
         }
+        // At the bonfire, set the character down on the floor: its lowest point (a seated pose's hips or feet) at zero.
+        if (_bonfire != null) _stage.Position = BonfireScene.SeatPosition with { Y = -LowestPoint() };
         FadeIn();
         SetStatus(character.Notes.Count == 0 ? "Drag to turn · scroll to zoom · double-click to reset" : string.Join("\n", character.Notes.Take(3)));
     }
@@ -367,6 +387,19 @@ public partial class CharacterView : SubViewportContainer
         _idleSpin = true;
         FadeIn();
         SetStatus(caption);
+    }
+
+    /// <summary>The lowest point of what is on the stage, in the stage's own space.</summary>
+    float LowestPoint()
+    {
+        float low = float.MaxValue;
+        foreach (var child in _stage.GetChildren())
+        {
+            if (child is not MeshInstance3D { Mesh: { } mesh } mi) continue;
+            var box = mesh.GetAabb();
+            for (int i = 0; i < 8; i++) low = Mathf.Min(low, (mi.Transform * box.GetEndpoint(i)).Y);
+        }
+        return low == float.MaxValue ? 0 : low;
     }
 
     void FadeIn()

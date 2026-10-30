@@ -60,7 +60,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
     public Func<Game, bool, ISaveWriter> WriterFactory { get; init; } = DefaultWriter;
 
     /// <summary>Whether the game is running now (its save must not be replaced under it). Tests replace it.</summary>
-    public Func<Game, bool> IsGameRunning { get; init; } = DefaultIsRunning;
+    public Func<Game, bool> IsGameRunning { get; init; } = IsRunning;
 
     public Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
 
@@ -351,7 +351,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
         string backup = "";
         if (!DryRun)
         {
-            try { backup = SaveBackups.Create(backupDir, savePath, original, UtcNow(), KeepSaveBackups); }
+            try { backup = SaveBackups.Create(backupDir, savePath, original, UtcNow(), KeepSaveBackups, _store.Directory, $"Before launching {GameInfo.Of(game).Name}"); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { return Abort(rep, $"the save could not be backed up to {backupDir} ({ex.Message}), so it is not written"); }
             rep.BackupPath = backup;
@@ -516,7 +516,8 @@ public sealed class SaveWriteStep : IPreLaunchStep
     static string? Ds3ModTablesDirectory() =>
         DataFiles.FindUp(Path.Combine("data", "ref", "ds2-weapon-rows.tsv")) is { } f ? Path.GetDirectoryName(f) : null;
 
-    static bool DefaultIsRunning(Game game)
+    /// <summary>Whether the game's process is running.</summary>
+    public static bool IsRunning(Game game)
     {
         var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
         foreach (var p in ps) p.Dispose();
@@ -648,15 +649,25 @@ public sealed record SaveSyncRecord
     }
 }
 
-/// <summary>Timestamped save backups: %LocalAppData%\DSCollection\backups\&lt;game&gt;\&lt;utc stamp&gt;_&lt;file name&gt;.</summary>
+/// <summary>
+/// Timestamped save backups: %LocalAppData%\DSCollection\backups\&lt;game&gt;\&lt;utc stamp&gt;_&lt;file name&gt;, each with the
+/// launcher's state at that moment in &lt;backup&gt;.state\ (character.json, sync-&lt;game&gt;.json, reason.txt) so that
+/// <see cref="RestorePoints"/> can rewind the character with the save.
+/// </summary>
 public static class SaveBackups
 {
+    public const string ReasonFile = "reason.txt";
+
     public static string DirectoryFor(string launcherDirectory, Game game) =>
         Path.Combine(launcherDirectory, "backups", GameInfo.Of(game).Short.ToLowerInvariant());
 
+    /// <summary>The folder holding the launcher state kept with a backup.</summary>
+    public static string StateDirectoryOf(string backup) => backup + ".state";
+
     /// <summary>Copies <paramref name="original"/> (the bytes read from <paramref name="savePath"/>) to a new backup, checks
-    /// it, and deletes the oldest backups beyond <paramref name="keep"/>. Returns the backup's path.</summary>
-    public static string Create(string dir, string savePath, byte[] original, DateTime utc, int keep)
+    /// it, keeps the launcher state from <paramref name="stateFrom"/> (character.json and the sync records, as they are now)
+    /// beside it, and deletes the oldest backups beyond <paramref name="keep"/>. Returns the backup's path.</summary>
+    public static string Create(string dir, string savePath, byte[] original, DateTime utc, int keep, string? stateFrom = null, string? reason = null)
     {
         Directory.CreateDirectory(dir);
         string name = Path.GetFileName(savePath);
@@ -664,9 +675,32 @@ public static class SaveBackups
         File.WriteAllBytes(target + ".tmp", original);
         File.Move(target + ".tmp", target);
         if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(original)) throw new IOException($"backup {target} does not read back as written");
+        if (stateFrom != null) KeepState(stateFrom, StateDirectoryOf(target), reason);
         var all = List(dir);
-        for (int i = 0; i < all.Count - keep; i++) File.Delete(all[i]);
+        for (int i = 0; i < all.Count - keep; i++)
+        {
+            File.Delete(all[i]);
+            if (Directory.Exists(StateDirectoryOf(all[i]))) Directory.Delete(StateDirectoryOf(all[i]), recursive: true);
+        }
         return target;
+    }
+
+    /// <summary>Copies character.json and every sync record into <paramref name="stateDir"/> (written as .partial and renamed,
+    /// so a state folder that exists is complete).</summary>
+    static void KeepState(string launcherDirectory, string stateDir, string? reason)
+    {
+        string partial = stateDir + ".partial";
+        if (Directory.Exists(partial)) Directory.Delete(partial, recursive: true);
+        Directory.CreateDirectory(partial);
+        string character = Path.Combine(launcherDirectory, "character.json");
+        if (File.Exists(character)) File.Copy(character, Path.Combine(partial, "character.json"));
+        foreach (var g in GameInfo.All)
+        {
+            string rec = SaveSyncRecord.PathFor(launcherDirectory, g.Game);
+            if (File.Exists(rec)) File.Copy(rec, SaveSyncRecord.PathFor(partial, g.Game));
+        }
+        if (reason != null) File.WriteAllText(Path.Combine(partial, ReasonFile), reason);
+        Directory.Move(partial, stateDir);
     }
 
     /// <summary>Backups in <paramref name="dir"/>, oldest first.</summary>

@@ -94,6 +94,13 @@ void Model::Apply(const std::vector<std::string>& m) {
         quitRequested_ = true;
     } else if (verb == "toast") {
         toast_ = at(1);
+    } else if (verb == "launcher") {
+        launcherPid_ = static_cast<unsigned long>(ToInt(at(1)));
+        launcherOverlay_ = false;
+        std::string caps = "," + at(2) + ",";
+        launcherOverlay_ = launcherPid_ && caps.find(",overlay,") != std::string::npos;
+    } else if (verb == "overlay_close") {
+        closeRequested_ = true;
     }
 }
 
@@ -126,6 +133,12 @@ bool Model::TakeQuitRequest() {
     bool q = quitRequested_;
     quitRequested_ = false;
     return q;
+}
+
+bool Model::TakeCloseRequest() {
+    bool c = closeRequested_;
+    closeRequested_ = false;
+    return c;
 }
 
 std::string Model::TakeToast() {

@@ -26,6 +26,14 @@ static uint8_t g_code[256] = {
     0xcc, 0xcc,
     // Logo site (offset 60): e8 rel32 90 4d 8b c7 49 8b d4 48 8b c8 e8 rel32
     0xe8, 5, 6, 7, 8, 0x90, 0x4d, 0x8b, 0xc7, 0x49, 0x8b, 0xd4, 0x48, 0x8b, 0xc8, 0xe8, 5, 6, 7, 8,
+    0xc7, 0x44, 0x24, 0x50, 0x01, 0x00, 0x00, 0x00,
+    // Look-alike site (as on 1.15.2) that must stay untouched: same 20 bytes, then [rsp+20h]
+    0xe8, 5, 6, 7, 8, 0x90, 0x4d, 0x8b, 0xc7, 0x49, 0x8b, 0xd4, 0x48, 0x8b, 0xc8, 0xe8, 5, 6, 7, 8,
+    0xc7, 0x44, 0x24, 0x20, 0x01, 0x00, 0x00, 0x00,
+    0xcc, 0xcc, 0xcc, 0xcc,
+    // DSR WorldChrManImp (offset 120): 48 8b 0d rel32 0f 28 f1 48 85 c9 74 xx 48 89 7c; PlayerIns at +0x68.
+    // Copy the exe to DarkSoulsRemastered.exe to test the DSR flow (no loading flag, no logo patch).
+    0x48, 0x8b, 0x0d, 0, 0, 0, 0, 0x0f, 0x28, 0xf1, 0x48, 0x85, 0xc9, 0x74, 0x05, 0x48, 0x89, 0x7c,
 };
 
 static void SetRel(int at, int instrLen, const void* target) {
@@ -37,10 +45,21 @@ int main() {
     g_worldChrMan = (uintptr_t)g_worldChrManObj;
     SetRel(0, 7, &g_worldChrMan);
     SetRel(40, 7, (uint8_t*)g_loadingFlag + 1);
+    SetRel(120, 7, &g_worldChrMan);
 
     HMODULE xi = LoadLibraryW(L"xinput1_3.dll");
     auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
     if (!getState) { printf("FAKEGAME no xinput\n"); return 2; }
+    // A game window, so the boot's hide-until-loaded can be checked (hide = alpha under Wine).
+    HWND wnd = CreateWindowExW(0, L"STATIC", L"fake game", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 320, 200,
+                               nullptr, nullptr, nullptr, nullptr);
+    auto alphaOf = [&]() -> int {
+        if (!(GetWindowLongPtrW(wnd, GWL_EXSTYLE) & WS_EX_LAYERED)) return 255;
+        BYTE a = 255; DWORD flags = 0;
+        GetLayeredWindowAttributes(wnd, nullptr, &a, &flags);
+        return (flags & LWA_ALPHA) ? a : 255;
+    };
+    int alphaInMenu = -1;
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEGAME LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
 
     enum { Title, Menu, Loading, World } phase = Title;
@@ -48,6 +67,8 @@ int main() {
     bool wasDown = false;
     ULONGLONG start = GetTickCount64(), loadStart = 0;
     while (GetTickCount64() - start < 30000) {
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         State s{};
         bool down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
         bool edge = down && !wasDown;
@@ -58,12 +79,16 @@ int main() {
         else if (phase == Loading && GetTickCount64() - loadStart > 2000) {
             phase = World; g_loadingFlag[0] = 0;
             memcpy(g_worldChrManObj + 0x80, &g_playerIns, sizeof(g_playerIns));
+            memcpy(g_worldChrManObj + 0x68, &g_playerIns, sizeof(g_playerIns));  // DSR
         }
         if (phase != before) printf("FAKEGAME t=%llu %s\n", GetTickCount64() - start, names[phase]);
+        if (phase == Menu && alphaInMenu < 0) alphaInMenu = alphaOf();
         if (phase == World && GetTickCount64() - loadStart > 6000) break;
         Sleep(16);
     }
-    bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0;
-    printf("FAKEGAME end phase=%s logo_patched=%d\n", names[phase], patched);
+    // Only the real site is patched; the look-alike at 88 keeps its call.
+    bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0 && g_code[88] == 0xe8;
+    printf("FAKEGAME end phase=%s logo_patched=%d alpha_in_menu=%d alpha_at_end=%d\n", names[phase], patched,
+           alphaInMenu, alphaOf());
     return phase == World && patched ? 0 : 1;
 }

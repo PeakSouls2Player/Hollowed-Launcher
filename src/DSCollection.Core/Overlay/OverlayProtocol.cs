@@ -8,6 +8,12 @@ namespace DSCollection.Core.Overlay;
 /// <param name="Tier">Area tier 1-10 from the balance work, 0 when unknown.</param>
 public sealed record OverlayDestination(Game Game, int Id, string Name, string Area, int Tier);
 
+/// <summary>One area on the overlay's map (the launcher's Map page: data/map/world-map.tsv layout, x and y 0-100).</summary>
+public sealed record OverlayMapNode(string Area, float X, float Y, int Tier, bool Reached, int Lit, int Felled, bool Here);
+
+/// <summary>One world's map for the overlay: its areas and the roads between them.</summary>
+public sealed record OverlayMap(Game Game, IReadOnlyList<OverlayMapNode> Nodes, IReadOnlyList<(string From, string To)> Routes);
+
 /// <summary>The character card the overlay shows. <paramref name="Lines"/> are short summary lines.</summary>
 public sealed record OverlayCharacter(string Name, int Level, int Tier, IReadOnlyList<string> Lines);
 
@@ -18,11 +24,23 @@ public abstract record OverlayEvent
     public sealed record Hello(Game Game, int ProcessId, IReadOnlySet<string> Calls) : OverlayEvent;
     public sealed record Rest(bool Resting, int Animation) : OverlayEvent;
     public sealed record PanelChanged(bool Open) : OverlayEvent;
+    /// <summary>
+    /// F1 in launcher mode: show the launcher over the game. The rect is the game window's in screen pixels and
+    /// <paramref name="GameWindow"/> its HWND. The DLL has already let the launcher take the foreground and blocked the game's input.
+    /// </summary>
+    public sealed record LauncherOverlayRequested(int X, int Y, int Width, int Height, long GameWindow) : OverlayEvent;
     public sealed record TravelRequested(Game Game, int BonfireId) : OverlayEvent;
     public sealed record OpenLauncher : OverlayEvent;
+    /// <summary>Raise the launcher on its Codex page; <paramref name="Query"/> (may be empty) is searched there.</summary>
+    public sealed record OpenCodex(string Query) : OverlayEvent;
     /// <summary>The game reached its title screen after a quit request: it has saved.</summary>
     public sealed record AtTitle : OverlayEvent;
     public sealed record QuitFailed : OverlayEvent;
+    /// <summary>
+    /// Where the player is, read from game memory: the last rested bonfire (the save's id: entity id + 1000) and the
+    /// map or play region id. Either is -1 when the overlay does not know it.
+    /// </summary>
+    public sealed record Where(Game Game, int LastBonfire, int MapId) : OverlayEvent;
 }
 
 /// <summary>
@@ -56,16 +74,24 @@ public static class OverlayProtocol
                 return new OverlayEvent.Hello(game, Int(2), calls);
             case "rest":
                 return new OverlayEvent.Rest(At(1) == "1", f.Length > 2 ? Int(2) : -1);
+            case "overlay" when At(1) == "open" && At(2) == "launcher":
+                return new OverlayEvent.LauncherOverlayRequested(Int(3), Int(4), Int(5), Int(6),
+                    long.TryParse(At(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out var hwnd) ? hwnd : 0);
             case "overlay":
                 return new OverlayEvent.PanelChanged(At(1) == "open");
             case "travel" when ParseGame(At(1)) is { } target && Int(2) != 0:
                 return new OverlayEvent.TravelRequested(target, Int(2));
             case "open_launcher":
                 return new OverlayEvent.OpenLauncher();
+            case "open_codex":
+                return new OverlayEvent.OpenCodex(At(1).Trim());
             case "at_title":
                 return new OverlayEvent.AtTitle();
             case "quit_failed":
                 return new OverlayEvent.QuitFailed();
+            case "where" when ParseGame(At(1)) is { } where:
+                return new OverlayEvent.Where(where, int.TryParse(At(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var b) ? b : -1,
+                    int.TryParse(At(3), NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) ? m : -1);
             default:
                 return null;
         }
@@ -83,10 +109,35 @@ public static class OverlayProtocol
         return lines.Append(Line("dest_end")).ToString();
     }
 
+    /// <summary>
+    /// The map as one batch (the overlay swaps its map only on map_end): map_begin, one mapnode per area (game, area, x,
+    /// y, tier, reached, lit bonfires, lords felled, here), one maproute per road (game, area, area), map_end.
+    /// </summary>
+    public static string Map(OverlayMap map)
+    {
+        string g = GameId(map.Game);
+        var lines = new System.Text.StringBuilder(Line("map_begin", g));
+        foreach (var n in map.Nodes)
+            lines.Append(Line("mapnode", g, n.Area, n.X.ToString("0.#", CultureInfo.InvariantCulture), n.Y.ToString("0.#", CultureInfo.InvariantCulture),
+                n.Tier, n.Reached ? 1 : 0, n.Lit, n.Felled, n.Here ? 1 : 0));
+        foreach (var (from, to) in map.Routes)
+            lines.Append(Line("maproute", g, from, to));
+        return lines.Append(Line("map_end", g)).ToString();
+    }
+
     public static string Character(OverlayCharacter c) =>
         Line([.. new object[] { "character", c.Name, c.Level, c.Tier }, .. c.Lines]);
 
     public static string Quitout() => Line("quitout");
+
+    /// <summary>
+    /// The launcher's answer to hello: its pid and what it can do. "overlay" turns on launcher mode (F1 asks the launcher
+    /// to come up over the game instead of drawing the built-in panel).
+    /// </summary>
+    public static string Launcher(int pid, params string[] caps) => Line("launcher", pid, string.Join(",", caps));
+
+    /// <summary>"Back to game" from the launcher overlay. Call AllowSetForegroundWindow(game pid) first; the DLL answers overlay closed.</summary>
+    public static string OverlayClose() => Line("overlay_close");
 
     /// <summary>A short line on the overlay's toast. While a cross-game trip waits, a toast also cancels it in the overlay.</summary>
     public static string Toast(string text) => Line("toast", text);

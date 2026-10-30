@@ -8,6 +8,7 @@
 
 #include <windows.h>
 #include <cstdarg>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -16,6 +17,8 @@
 #include "input.h"
 #include "log.h"
 #include "memory.h"
+#include "cloak.h"
+#include "casts.h"
 #include "overlay.h"
 
 namespace autoboot {
@@ -58,6 +61,9 @@ struct Config {
     DWORD settleMs = 1500;       // player must stay loaded this long before we stop
     DWORD noStateMs = 20000;     // give up when the game's state cannot be read by then
     DWORD logoWindowMs = 20000;  // only patch logos this early in the boot
+    DWORD hideStallMs = 45000;   // hidden this long with no loading or player seen: try the next way of hiding (DS2 takes ~23 s to start loading)
+    std::string hide = "cloak";  // cloak | alpha | off: keep the game's window out of sight until in the world
+    bool mute = true;            // mute the game's audio for the same time
 };
 
 static std::string IniString(const wchar_t* key, const char* fallback) {
@@ -101,17 +107,30 @@ static Config LoadConfig(GameId game) {
     c.autoload = IniInt(L"autoload", 1) != 0;
     c.input = IniString(L"input", "auto");
     const char* defaultButtons = game == GameId::Ds2 ? "START,A" : "A";
-    const char* defaultKeys = game == GameId::Ds2 ? "RETURN" : "E";
+    const char* defaultKeys = game == GameId::Ds2 ? "RETURN" : "RETURN,E";
     c.buttons = ParseList(IniString(L"buttons", defaultButtons), xinput::ParseButton, "button");
     c.keys = ParseList(IniString(L"keys", defaultKeys), keyboard::ParseKey, "key");
     c.intervalMs = IniInt(L"interval_ms", c.intervalMs);
     c.holdMs = IniInt(L"hold_ms", c.holdMs);
     c.startDelayMs = IniInt(L"start_delay_ms", c.startDelayMs);
     c.timeoutMs = IniInt(L"timeout_ms", c.timeoutMs);
+    c.hide = IniString(L"hide", c.hide.c_str());
+    c.mute = IniInt(L"mute", 1) != 0;
     c.settleMs = IniInt(L"settle_ms", c.settleMs);
     c.noStateMs = IniInt(L"no_state_ms", c.noStateMs);
     c.logoWindowMs = IniInt(L"logo_window_ms", c.logoWindowMs);
+    c.hideStallMs = IniInt(L"hide_stall_ms", c.hideStallMs);
     return c;
+}
+
+// Progress for the launcher's loading screen: "STAGE <name>" lines, only ever moving forward.
+// boot (DLL running), menus (pressing through logos, title, Continue), loading (the game's
+// loading flag after the menus; on DS3 its boot notices can raise it early), world (in game).
+static int g_stage = 0;
+static void Stage(int n, const char* name) {
+    if (n <= g_stage) return;
+    g_stage = n;
+    Log("STAGE %s", name);
 }
 
 static const char* TriName(Tri t) { return t == Tri::Yes ? "yes" : t == Tri::No ? "no" : "?"; }
@@ -122,6 +141,11 @@ static bool TryLogoPatches(const GameState& state) {
     for (const auto& patch : state.LogoPatches()) {
         auto pattern = ParsePattern(patch.pattern);
         auto matches = FindAll(image, pattern, 2);
+        if (matches.size() > 1) {
+            static bool logged = false;
+            if (!logged) Log("logo patch %s: pattern matches more than once, not applied", patch.name);
+            logged = true;
+        }
         if (matches.size() != 1) continue;  // not unpacked yet, already patched, or ambiguous
         std::string error;
         if (PatchCode(matches[0], patch.bytes.data(), patch.bytes.size(), error)) {
@@ -154,14 +178,40 @@ static bool DialogOpen() {
     return found;
 }
 
-static void Press(const Config& c, bool useXInput, size_t index) {
-    if (useXInput && !c.buttons.empty()) {
-        xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
-        Sleep(c.holdMs);
-        xinput::SetFakeButtons(0);
-    } else if (!c.keys.empty()) {
-        keyboard::Tap(c.keys[index % c.keys.size()], c.holdMs);
+// input = auto sends both the pad press and a key press (keys only reach the game while it has
+// focus): DS3 1.15.2 ignored the fake pad alone in the first real launches.
+// Research aid (REA method): when dscboot-dump.flag exists next to the DLL, write the game's
+// unpacked image to dscboot-dump-<game>.bin once its code is readable, for offline analysis of
+// patterns that changed between game versions. Unreadable pages are written as zeros.
+static void DumpImage(GameId game) {
+    if (GetFileAttributesW(SiblingPath(L"dscboot-dump.flag").c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    auto image = MainModule();
+    wchar_t name[64];
+    swprintf(name, 64, L"dscboot-dump-%hs.bin", GameName(game));
+    HANDLE f = CreateFileW(SiblingPath(name).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    std::vector<uint8_t> page(0x10000);
+    for (size_t off = 0; off < image.size; off += page.size()) {
+        size_t n = std::min(page.size(), image.size - off);
+        if (!SafeRead(image.base + off, page.data(), n)) {
+            // Read page by page so one unreadable page does not zero the whole chunk.
+            for (size_t p = 0; p < n; p += 0x1000)
+                if (!SafeRead(image.base + off + p, page.data() + p, std::min<size_t>(0x1000, n - p)))
+                    memset(page.data() + p, 0, std::min<size_t>(0x1000, n - p));
+        }
+        DWORD written = 0;
+        WriteFile(f, page.data(), static_cast<DWORD>(n), &written, nullptr);
     }
+    CloseHandle(f);
+    Log("dumped %zu bytes of the game image to %ls", image.size, name);
+}
+
+static void Press(const Config& c, bool useXInput, size_t index) {
+    bool both = c.input == "auto";
+    if (useXInput && !c.buttons.empty()) xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
+    if ((both || !useXInput) && !c.keys.empty()) keyboard::Tap(c.keys[index % c.keys.size()], c.holdMs);
+    else Sleep(c.holdMs);
+    if (useXInput) xinput::SetFakeButtons(0);
 }
 
 static DWORD WINAPI Run(LPVOID) {
@@ -170,13 +220,21 @@ static DWORD WINAPI Run(LPVOID) {
         Log("RESULT unsupported: host is not DarkSoulsRemastered.exe, DarkSoulsII.exe or DarkSoulsIII.exe");
         return 0;
     }
+    Config c = LoadConfig(game);
+    // Hide first: the overlay's start (a D3D device to find Present) can hold this up long
+    // enough for the game's first screens to show.
+    if (c.enabled && c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
     // The overlay gets its own thread only when [overlay] enabled = 1; otherwise nothing of it
     // runs and D3D11 is never hooked.
     if (overlay::Enabled()) {
         HANDLE o = CreateThread(nullptr, 0, overlay::Run, nullptr, 0, nullptr);
         if (o) CloseHandle(o);
     }
-    Config c = LoadConfig(game);
+    // DS3 casts per spell ([casts] enabled = 1): its own thread for the whole session.
+    if (game == GameId::Ds3 && casts::Enabled()) {
+        HANDLE k = CreateThread(nullptr, 0, casts::Run, nullptr, 0, nullptr);
+        if (k) CloseHandle(k);
+    }
     Log("start game=%s skip_logos=%d autoload=%d input=%s buttons=%zu keys=%zu", GameName(game), c.skipLogos,
         c.autoload, c.input.c_str(), c.buttons.size(), c.keys.size());
     if (!c.enabled) {
@@ -184,11 +242,18 @@ static DWORD WINAPI Run(LPVOID) {
         return 0;
     }
 
+    // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden
+    // (cloak::Begin above).
+    Stage(1, "boot");
+    if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
+
     GameState state(game);
     const ULONGLONG start = GetTickCount64();
     ULONGLONG lastScan = 0, lastHook = 0, nextPress = start + c.startDelayMs, loadedSince = 0, lastTrace = 0;
     bool logosDone = !c.skipLogos || state.LogoPatches().empty();
-    bool seenNotLoaded = false, describedState = false;
+    bool seenNotLoaded = false, describedState = false, progressSeen = false;
+    ULONGLONG hiddenSince = start, focusLostSince = 0, lastRefocus = 0;
+    int refocusTries = 0;
     int xinputHooks = 0;
     size_t pressIndex = 0;
     Tri lastPlayer = Tri::Unknown, lastLoading = Tri::Unknown;
@@ -216,6 +281,7 @@ static DWORD WINAPI Run(LPVOID) {
             if (state.Resolved() && !describedState) {
                 Log("state found after %llums: %s", elapsed, state.Describe().c_str());
                 describedState = true;
+                DumpImage(game);
             }
         }
         if (c.input != "keyboard" && now - lastHook >= 1000) {
@@ -241,12 +307,38 @@ static DWORD WINAPI Run(LPVOID) {
         Tri player = state.PlayerLoaded();
         Tri loading = state.Loading();
         if (player != lastPlayer || loading != lastLoading || now - lastTrace >= 5000) {
-            Log("t=%llums player=%s loading=%s presses=%zu", elapsed, TriName(player), TriName(loading), pressIndex);
+            Log("t=%llums player=%s loading=%s presses=%zu focus=%d", elapsed, TriName(player), TriName(loading),
+                pressIndex, keyboard::GameHasFocus() ? 1 : 0);
             lastPlayer = player;
             lastLoading = loading;
             lastTrace = now;
         }
         if (player == Tri::No) seenNotLoaded = true;
+        if (pressIndex > 0 && loading == Tri::Yes) Stage(3, "loading");
+        // The game only reads the pad while it is the foreground window, and it can lose that
+        // while hidden (a new window during loading, the launcher, Steam's popups). Take it back
+        // after 3 s, at most every 3 s, until the character is in the world.
+        if (player != Tri::Yes && !keyboard::GameHasFocus()) {
+            if (!focusLostSince) focusLostSince = now;
+            if (now - focusLostSince >= 3000 && now - lastRefocus >= 3000 && refocusTries < 20) {
+                lastRefocus = now;
+                refocusTries++;
+                if (cloak::BringToFront()) focusLostSince = 0;
+            }
+        } else {
+            focusLostSince = 0;
+        }
+        // A game may stop advancing while its window is hidden (DXGI reports a cloaked window as
+        // occluded). With no loading or player seen for a while, try alpha, then show the window,
+        // so a stalled boot still reaches the world instead of timing out on the logos.
+        if (loading == Tri::Yes || player == Tri::Yes) progressSeen = true;
+        if (!progressSeen && cloak::CurrentMode() != cloak::Mode::Off && now - hiddenSince >= c.hideStallMs) {
+            bool wasCloak = cloak::CurrentMode() == cloak::Mode::Cloak;
+            Log("cloak: no progress after %llums hidden; %s", now - hiddenSince,
+                wasCloak ? "trying alpha" : "showing the game");
+            cloak::SetMode(wasCloak ? cloak::Mode::Alpha : cloak::Mode::Off);
+            hiddenSince = now;
+        }
         if (player == Tri::Unknown) {
             // Without the player check we cannot tell the menu from the world, so do not press:
             // a confirm button in the world talks, opens doors or sits at bonfires.
@@ -258,9 +350,12 @@ static DWORD WINAPI Run(LPVOID) {
             Sleep(50);
             continue;
         }
-        if (player == Tri::Yes && loading != Tri::Yes && seenNotLoaded) {
+        // The loading flag is not trusted on its own (on DS3 1.15.2 it read "yes" through the whole
+        // title screen), so a player that has existed for 10 s counts as loaded whatever it says.
+        if (player == Tri::Yes && seenNotLoaded) {
             if (!loadedSince) loadedSince = now;
-            if (now - loadedSince >= c.settleMs) {
+            if (now - loadedSince >= c.settleMs && (loading != Tri::Yes || now - loadedSince >= 10000)) {
+                Stage(4, "world");
                 result = "ok";
                 break;
             }
@@ -272,6 +367,7 @@ static DWORD WINAPI Run(LPVOID) {
         // its own notices too ("Quit Game might not have been selected", checking save data),
         // which need a confirm. A real loading screen ignores the presses.
         if (player == Tri::No && now >= nextPress) {
+            Stage(2, "menus");
             Press(c, useXInput, pressIndex++);
             nextPress = GetTickCount64() + c.intervalMs;
         }
@@ -279,6 +375,8 @@ static DWORD WINAPI Run(LPVOID) {
     }
 
     xinput::SetFakeButtons(0);
+    xinput::SetPresent(false);
+    cloak::End();
     // The overlay reads the pad and blocks game input through the same hooks, so they stay.
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);

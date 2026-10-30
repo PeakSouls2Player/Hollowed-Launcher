@@ -62,6 +62,19 @@ int main() {
     CHECK(m.TakeQuitRequest() && !m.TakeQuitRequest());
     m.Apply({"toast", "Travel cancelled"});
     CHECK(m.TakeToast() == "Travel cancelled" && m.TakeToast().empty());
+    // The launcher introduces itself; only the "overlay" capability turns on launcher mode.
+    CHECK(!m.LauncherOverlay() && m.LauncherPid() == 0);
+    m.Apply({"launcher", "4321", "travel"});
+    CHECK(m.LauncherPid() == 4321 && !m.LauncherOverlay());
+    m.Apply({"launcher", "4321", "travel,overlay"});
+    CHECK(m.LauncherOverlay());
+    m.ForgetLauncher();
+    CHECK(!m.LauncherOverlay() && m.LauncherPid() == 0);
+    m.Apply({"launcher", "0", "overlay"});
+    CHECK(!m.LauncherOverlay());
+    CHECK(!m.TakeCloseRequest());
+    m.Apply({"overlay_close"});
+    CHECK(m.TakeCloseRequest() && !m.TakeCloseRequest());
     m.Apply({});
     m.Apply({"unknown", "x"});
 

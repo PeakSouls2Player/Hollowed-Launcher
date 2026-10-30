@@ -69,6 +69,8 @@ public static class Ds2SaveLayout
     public const int FlagSection = 0x26D34, FlagCategoryStride = 0x4E4, FlagCategoryBytes = 1250;
     /// <summary>u16 bonfireIds[256] (sorted, 0-terminated), then u8 levels[256] at +0x200.</summary>
     public const int BonfireTable = 0x282CC, BonfireLevels = 0x284CC, BonfireCapacity = 256;
+    /// <summary>The bonfire last rested at: u8 BB, u8 AA, u16 bonfire id (data/ref/michael-code/ds2-re-notes.md, session 4).</summary>
+    public const int LastBonfire = 0x28ECE;
 
     // ---- writer-side layout (docs/research/write-ds2.md; observed on Michael's 4 slots and the alfizari sample's 6)
     /// <summary>Block header of the inventory block in the character entry: u32 type 0x0A, u32 version 0x6C, u32 size 0x100BC.</summary>

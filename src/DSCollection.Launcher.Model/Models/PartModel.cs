@@ -13,13 +13,17 @@ namespace DSCollection.Launcher.Model.Models;
 /// and <see cref="Weights"/> the matching weights. Rigid meshes get their mesh node with weight 1.
 /// </remarks>
 public sealed record PartMesh(int Material, float[] Positions, float[] Normals, float[] Uvs, int[] Indices, int MaskGroup,
-    int[] Bones, float[] Weights, float[] Tangents)
+    int[] Bones, float[] Weights, float[] Tangents, float[]? LightUvs = null, float[]? LayerUvs = null, float[]? Colors = null)
 {
     public int VertexCount => Positions.Length / 3;
 }
 
 /// <summary>Texture names (keys of <see cref="PartModel.Textures"/>) a material uses.</summary>
-public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null);
+/// <remarks><see cref="Emissive"/>: glow (DS3 _em, DS2 _e: the Smelter Demon's fire, Soul of Cinder's embers).
+/// <see cref="Albedo2"/>, <see cref="BlendMask"/> and <see cref="Lightmap"/> are map pieces' second ground layer, the mask
+/// between the two and the baked light (DS2 g_GITexture, DS1/DS3 g_Lightmap, on the second UV set).</remarks>
+public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
+    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null);
 
 /// <summary>A FLVER part (armor piece, weapon, face) converted to plain arrays plus its DDS textures. No Godot types.</summary>
 public sealed class PartModel
@@ -67,7 +71,11 @@ public sealed class PartModel
             Path.GetFileName(m.MTD ?? ""),
             FindTexture(m, textures, "AlbedoMap", "g_Diffuse", "_a"),
             FindTexture(m, textures, "NormalMap", "g_Bumpmap", "_n"),
-            FindTexture(m, textures, "ReflectanceMap", "g_Specular", "_r"))).ToList();
+            FindTexture(m, textures, "ReflectanceMap", "g_Specular", "_r"),
+            FindTexture(m, textures, "EmissiveMap", "g_Emissive", "_em"),
+            ExactTexture(m, textures, "g_DiffuseTexture2"),
+            ExactTexture(m, textures, "g_BlendMaskTexture", "g_BlendMask"),
+            ExactTexture(m, textures, "g_GITexture", "g_Lightmap", "g_LightmapTexture"))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)
@@ -83,6 +91,12 @@ public sealed class PartModel
             var tan = new float[n * 4];
             var bones = new int[n * 4];
             var weights = new float[n * 4];
+            // Map pieces: the baked light's UV set (the last one), the second ground layer's (the middle one, when there
+            // are three) and the vertex colours (alpha: the blend between the two layers).
+            int uvSets = mesh.Vertices[0].UVs.Count;
+            var lightUv = uvSets > 1 ? new float[n * 2] : null;
+            var layerUv = uvSets > 2 ? new float[n * 2] : null;
+            var col = mesh.Vertices[0].Colors.Count > 0 ? new float[n * 4] : null;
             for (int i = 0; i < n; i++)
             {
                 var v = mesh.Vertices[i];
@@ -90,6 +104,9 @@ public sealed class PartModel
                 var no = v.Normal;
                 nrm[i * 3] = -no.X; nrm[i * 3 + 1] = no.Y; nrm[i * 3 + 2] = no.Z;
                 if (v.UVs.Count > 0) { uv[i * 2] = v.UVs[0].X; uv[i * 2 + 1] = v.UVs[0].Y; }
+                if (lightUv != null && v.UVs.Count == uvSets) { lightUv[i * 2] = v.UVs[^1].X; lightUv[i * 2 + 1] = v.UVs[^1].Y; }
+                if (layerUv != null && v.UVs.Count == uvSets) { layerUv[i * 2] = v.UVs[1].X; layerUv[i * 2 + 1] = v.UVs[1].Y; }
+                if (col != null && v.Colors.Count > 0) { var c = v.Colors[0]; col[i * 4] = c.R; col[i * 4 + 1] = c.G; col[i * 4 + 2] = c.B; col[i * 4 + 3] = c.A; }
                 if (v.Tangents.Count > 0)
                 {
                     // Mirroring X flips the handedness of the tangent frame, so the bitangent sign flips too.
@@ -125,7 +142,7 @@ public sealed class PartModel
             string matName = mesh.MaterialIndex < flver.Materials.Count ? flver.Materials[mesh.MaterialIndex].Name : "";
             var tag = MaskTag.Match(matName);
             meshes.Add(new PartMesh(mesh.MaterialIndex, pos, nrm, uv, idx.ToArray(), tag.Success ? int.Parse(tag.Groups[1].Value) : -1,
-                bones, weights, tan));
+                bones, weights, tan, lightUv, layerUv, col));
         }
         return new PartModel
         {
@@ -135,9 +152,25 @@ public sealed class PartModel
         };
     }
 
-    static string? FindTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, string paramA, string paramB, string suffix)
+    /// <summary>The texture in a parameter with exactly one of these names, when this part's textures hold it.</summary>
+    static string? ExactTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, params string[] names)
     {
         foreach (var t in m.Textures)
+        {
+            if (string.IsNullOrEmpty(t.Path) || !names.Contains(t.ParamName, StringComparer.OrdinalIgnoreCase)) continue;
+            string key = Path.GetFileNameWithoutExtension(t.Path.Replace('\\', '/')).ToLowerInvariant();
+            if (textures.ContainsKey(key)) return key;
+        }
+        return null;
+    }
+
+    static string? FindTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, string paramA, string paramB, string suffix)
+    {
+        // Blend materials (DS3 *_m.mtd) lay a detail layer (g_DiffuseTexture: Pontiff's corrosion) over the part's own
+        // texture in g_DiffuseTexture2; without the blend mask, the second layer is the one that looks right.
+        bool blend = Path.GetFileNameWithoutExtension(m.MTD ?? "").EndsWith("_m", StringComparison.OrdinalIgnoreCase);
+        var ordered = blend ? m.Textures.OrderBy(t => t.ParamName.EndsWith('2') ? 0 : 1).ToList() : m.Textures;
+        foreach (var t in ordered)
         {
             if (string.IsNullOrEmpty(t.Path)) continue;
             bool wanted = t.ParamName.Contains(paramA, StringComparison.OrdinalIgnoreCase) || t.ParamName.Contains(paramB, StringComparison.OrdinalIgnoreCase);

@@ -9,10 +9,14 @@
 // (test/overlay-smoke.sh) while the toast and the panel are up.
 #include <windows.h>
 #include <d3d11.h>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#define DIRECTINPUT_VERSION 0x0800
+#include <dinput.h>
 
 // DS3 1.15.2 addresses (exe-relative) the overlay checks and uses: gamecalls.cpp.
 static const uintptr_t kWorldChrMan = 0x477fdb8, kMenuMan = 0x4763258, kTravelMenu = 0xbecff0;
@@ -46,6 +50,8 @@ static uint8_t* g_worldChrManObj;
 static int32_t* g_anim;
 static uint8_t* g_menuManObj;
 
+static float* g_pos = nullptr;
+
 static bool PlantStatics() {
     uintptr_t lo = (uintptr_t)g_image, hi = lo + sizeof(g_image);
     uintptr_t base = (uintptr_t)GetModuleHandleW(nullptr);
@@ -64,6 +70,12 @@ static bool PlantStatics() {
     *(uint8_t**)(g_playerIns + 0x1f90) = animModule;
     *(uint8_t**)(animModule + 0x80) = animState;
     g_anim = (int32_t*)(animState + 0xC8);
+    // Minimap: position at [[PlayerIns + 0x1F90] + 0x68] + 0x80 (the overlay's default chain)
+    // and a map id at PlayerIns + 0x1E00 (the smoke test's ini points map_chain there).
+    uint8_t* physics = (uint8_t*)Alloc(0x1000);
+    *(uint8_t**)(animModule + 0x68) = physics;
+    g_pos = (float*)(physics + 0x80);
+    *(int32_t*)(g_playerIns + 0x1E00) = 40000000;
     *(uint8_t**)Exe(kWorldChrMan) = g_worldChrManObj;
     *(uint8_t**)Exe(kMenuMan) = g_menuManObj;
 
@@ -88,6 +100,12 @@ static void SetPlayer(bool loaded) { *(uint8_t**)(g_worldChrManObj + 0x80) = loa
 
 static volatile bool g_hello = false, g_rest = false, g_atTitle = false, g_quitSent = false;
 static volatile bool g_overlayOpened = false, g_travel = false;
+static volatile bool g_panelOpen = false;  // as the overlay reports it
+// FAKE_LAUNCHER_OVERLAY=1: the launcher says it can be the overlay, and F1 must bring its
+// window over the game instead of the built-in panel.
+static bool g_launcherMode = false;
+static volatile int g_launcherShows = 0, g_backToGame = 0;
+static HWND g_gameHwnd = nullptr;
 static volatile ULONGLONG g_start = 0;
 
 static void Send(HANDLE pipe, const std::string& line) {
@@ -103,6 +121,14 @@ static DWORD WINAPI Launcher(LPVOID) {
     if (!ConnectNamedPipe(pipe, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) { printf("FAKEDS3 connect failed\n"); return 1; }
     printf("FAKEDS3 launcher: overlay connected\n");
     std::string pending;
+    HWND launcherWnd = nullptr;
+    ULONGLONG shownAt = 0, closedAt = 0;
+    WNDCLASSEXW lc{sizeof(lc)};
+    lc.lpfnWndProc = DefWindowProcW;
+    lc.hInstance = GetModuleHandleW(nullptr);
+    lc.hbrBackground = CreateSolidBrush(RGB(24, 20, 16));
+    lc.lpszClassName = L"FakeLauncher";
+    RegisterClassExW(&lc);
     while (true) {
         DWORD avail = 0;
         if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &avail, nullptr)) break;
@@ -120,6 +146,8 @@ static DWORD WINAPI Launcher(LPVOID) {
                 printf("FAKEDS3 launcher <- %s\n", shown.c_str());
                 if (line.rfind("hello\t", 0) == 0) {
                     g_hello = true;
+                    if (g_launcherMode)
+                        Send(pipe, "launcher\t" + std::to_string(GetCurrentProcessId()) + "\ttravel,overlay");
                     Send(pipe, "character\tAshen One\t42\t3\tVigor 27  Endurance 20  Strength 18\tLothric Knight Sword +5");
                     Send(pipe, "dest_begin");
                     Send(pipe, "dest\tds3\t14000000\tFirelink Shrine\tFirelink Shrine\t1");
@@ -134,6 +162,25 @@ static DWORD WINAPI Launcher(LPVOID) {
                     g_rest = true;
                 } else if (line == "overlay\topen") {
                     g_overlayOpened = true;
+                    g_panelOpen = true;
+                } else if (line.rfind("overlay\topen\tlauncher\t", 0) == 0) {
+                    // Like the real launcher: borderless, on top, over the game's rect.
+                    g_overlayOpened = true;
+                    g_panelOpen = true;
+                    int x = 0, y = 0, w = 0, h = 0;
+                    sscanf(line.c_str() + 22, "%d\t%d\t%d\t%d", &x, &y, &w, &h);
+                    launcherWnd = CreateWindowExW(WS_EX_TOPMOST, lc.lpszClassName, L"Collection Launcher", WS_POPUP | WS_VISIBLE,
+                                            x + 40, y + 40, w - 80, h - 80, nullptr, nullptr, lc.hInstance, nullptr);
+                    SetForegroundWindow(launcherWnd);
+                    g_launcherShows++;
+                    shownAt = GetTickCount64();
+                } else if (line == "overlay\tclosed") {
+                    g_panelOpen = false;
+                    if (launcherWnd) {
+                        DestroyWindow(launcherWnd);
+                        launcherWnd = nullptr;
+                        closedAt = GetTickCount64();
+                    }
                 } else if (line == "at_title") {
                     g_atTitle = true;
                 } else if (line.rfind("travel\t", 0) == 0 && !g_quitSent) {
@@ -142,6 +189,24 @@ static DWORD WINAPI Launcher(LPVOID) {
                     g_quitSent = true;
                 }
             }
+        }
+        MSG lm;
+        while (PeekMessageW(&lm, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&lm);
+        // First show: "Back to game" after 4 s. Second show: a cross-game trip (quit to title).
+        if (launcherWnd && g_launcherShows == 1 && GetTickCount64() - shownAt > 4000) {
+            AllowSetForegroundWindow(ASFW_ANY);
+            Send(pipe, "overlay_close");
+            shownAt = ~0ull / 2;
+        }
+        if (launcherWnd && g_launcherShows == 2 && !g_quitSent && GetTickCount64() - shownAt > 3000) {
+            g_travel = true;
+            Send(pipe, "quitout");
+            g_quitSent = true;
+        }
+        if (closedAt && GetTickCount64() - closedAt > 600) {
+            if (GetForegroundWindow() == g_gameHwnd) g_backToGame++;
+            printf("FAKEDS3 launcher hidden; game has the foreground: %s\n", GetForegroundWindow() == g_gameHwnd ? "yes" : "no");
+            closedAt = 0;
         }
         if (!g_quitSent && GetTickCount64() - g_start > 32000) {
             Send(pipe, "quitout");
@@ -157,6 +222,7 @@ static DWORD WINAPI Launcher(LPVOID) {
 int main() {
     g_start = GetTickCount64();
     if (!PlantStatics()) return 2;
+    g_launcherMode = getenv("FAKE_LAUNCHER_OVERLAY") != nullptr;
     HANDLE lt = CreateThread(nullptr, 0, Launcher, nullptr, 0, nullptr);
     if (lt) CloseHandle(lt);
 
@@ -167,6 +233,7 @@ int main() {
     RegisterClassExW(&wc);
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"DARK SOULS III", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 1280,
                                 720, nullptr, nullptr, wc.hInstance, nullptr);
+    g_gameHwnd = hwnd;
     RECT rc;
     GetClientRect(hwnd, &rc);
     DXGI_SWAP_CHAIN_DESC sd{};
@@ -194,6 +261,26 @@ int main() {
     back->Release();
 
     // The game is already in the world (auto boot is off in this test's ini).
+    // Like DS3: keyboard through DirectInput 8, read every frame.
+    IDirectInput8W* di = nullptr;
+    IDirectInputDevice8W* kb = nullptr;
+    if (SUCCEEDED(DirectInput8Create(GetModuleHandleW(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8W, (void**)&di, nullptr)) &&
+        SUCCEEDED(di->CreateDevice(GUID_SysKeyboard, &kb, nullptr))) {
+        kb->SetDataFormat(&c_dfDIKeyboard);
+        kb->SetCooperativeLevel(hwnd, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE);
+        kb->Acquire();
+    } else {
+        printf("FAKEDS3 no DirectInput keyboard\n");
+    }
+    int spaceWhileClosed = 0, spaceWhileOpen = 0;
+    bool lastSpace = false;
+    // Like DS3: the camera turns from raw mouse motion, read in the message loop.
+    RAWINPUTDEVICE rid{0x01, 0x02, 0, hwnd};  // generic desktop, mouse
+    if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) printf("FAKEDS3 no raw mouse\n");
+    long rawWhileClosed = 0, rawWhileOpen = 0;
+    int cursorMovesWhileOpen = 0;
+    POINT lastSeen{};
+    bool wasOpen = false;
     SetPlayer(true);
     *g_anim = 0;
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEDS3 LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
@@ -204,6 +291,15 @@ int main() {
     while (GetTickCount64() - g_start < 45000) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_INPUT) {
+                RAWINPUT ri{};
+                UINT size = sizeof(ri);
+                if (GetRawInputData((HRAWINPUT)msg.lParam, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != UINT(-1) &&
+                    ri.header.dwType == RIM_TYPEMOUSE) {
+                    long d = labs(ri.data.mouse.lLastX) + labs(ri.data.mouse.lLastY);
+                    (g_panelOpen ? rawWhileOpen : rawWhileClosed) += d;
+                }
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -220,16 +316,47 @@ int main() {
             SetPlayer(false);  // the title screen
             quitAt = 0;
         }
+        // Walk a slow circle around (0, 0, 0) of m40_00_00_00, so the minimap scrolls.
+        float angle = (float)t / 4000.0f;
+        g_pos[0] = 30.0f * cosf(angle);
+        g_pos[1] = 1.0f;
+        g_pos[2] = 30.0f * sinf(angle);
         // Background shifts colour slowly, like a scene.
         float shade = 0.08f + 0.04f * (float)((t / 40) % 100) / 100.0f;
         float color[4] = {shade * 1.6f, shade * 1.1f, shade * 0.8f, 1.0f};
         ctx->OMSetRenderTargets(1, &rtv, nullptr);
         ctx->ClearRenderTargetView(rtv, color);
         chain->Present(1, 0);
+        // Like DS3 in the world: re-centre the cursor every frame (the overlay must stop this).
+        if (GetForegroundWindow() == hwnd) {
+            POINT mid{rc.right / 2, rc.bottom / 2};
+            ClientToScreen(hwnd, &mid);
+            SetCursorPos(mid.x, mid.y);
+        }
+        // Cursor-delta camera: while the panel is open the game must see the cursor stand still.
+        POINT seen{};
+        GetCursorPos(&seen);
+        bool open = g_panelOpen;
+        if (open && wasOpen && (seen.x != lastSeen.x || seen.y != lastSeen.y)) cursorMovesWhileOpen++;
+        lastSeen = seen;
+        wasOpen = open;
+        if (kb) {
+            BYTE keys[256] = {};
+            if (FAILED(kb->GetDeviceState(sizeof(keys), keys))) kb->Acquire();
+            bool space = keys[DIK_SPACE] & 0x80;
+            if (space && !lastSpace) (g_panelOpen ? spaceWhileOpen : spaceWhileClosed)++;
+            lastSpace = space;
+        }
         if (g_atTitle && quitSeen && !quitAt) break;
         Sleep(10);
     }
+    printf("FAKEDS3 dinput space presses: %d with the panel closed, %d leaked while open\n", spaceWhileClosed, spaceWhileOpen);
+    printf("FAKEDS3 raw mouse motion: %ld with the panel closed, %ld leaked while open; cursor moves seen while open: %d\n",
+           rawWhileClosed, rawWhileOpen, cursorMovesWhileOpen);
     printf("FAKEDS3 end hello=%d rest=%d overlay_opened=%d travel_menu=%d travel_request=%d quit=%d at_title=%d\n",
            g_hello, g_rest, g_overlayOpened, g_travelOpened, g_travel, quitSeen, g_atTitle);
-    return g_hello && g_rest && quitSeen && g_atTitle ? 0 : 1;
+    bool launcherOk = !g_launcherMode || (g_launcherShows == 2 && g_backToGame == 1);
+    if (g_launcherMode) printf("FAKEDS3 launcher overlay: shown %d times, back to game %d\n", g_launcherShows, g_backToGame);
+    return g_hello && g_rest && quitSeen && g_atTitle && g_travel && spaceWhileOpen == 0 && rawWhileOpen == 0 &&
+                   cursorMovesWhileOpen <= 1 && launcherOk ? 0 : 1;
 }

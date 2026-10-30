@@ -101,7 +101,7 @@ public static class InventoryData
             var tex = TPF.Read(path).Textures.FirstOrDefault();
             if (tex == null) continue;
             var img = new Image();
-            if (img.LoadDdsFromBuffer(tex.Bytes) != Error.Ok) continue;
+            if (img.LoadDdsFromBuffer(Render.PartMeshes.FitMips(tex.Bytes)) != Error.Ok) continue;
             if (img.IsCompressed()) img.Decompress();
             return img;
         }

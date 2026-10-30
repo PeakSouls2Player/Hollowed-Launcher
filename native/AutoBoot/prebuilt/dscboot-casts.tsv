@@ -1,0 +1,180 @@
+# dscboot casts table (GearPort ds3-spells): DS3 Magic id, casts at ATN 30, FP cost, name
+id	casts	fp	name
+1200000	50	3	Farron Dart
+1210000	38	4	Great Farron Dart
+1300000	30	7	Soul Arrow
+1301000	20	10	Great Soul Arrow
+1302000	12	11	Heavy Soul Arrow
+1303000	8	14	Great Heavy Soul Arrow
+1304000	10	20	Homing Soulmass
+1305000	10	43	Homing Crystal Soulmass
+1306000	4	32	Soul Spear
+1307000	4	46	Crystal Soul Spear
+1308000	25	6	Deep Soul
+1309000	17	9	Great Deep Soul
+1310000	5	25	Magic Weapon
+1311000	3	35	Great Magic Weapon
+1312000	3	45	Crystal Magic Weapon
+1313000	5	30	Frozen Weapon
+1330000	5	30	Magic Shield
+1331000	3	60	Great Magic Shield
+1340000	3	25	Hidden Weapon
+1341000	3	25	Hidden Body
+1350000	3	20	Cast Light
+1353000	1	20	Repair
+1354000	10	15	Spook
+1355000	11	20	Chameleon
+1356000	20	15	Aural Decoy
+1370000	20	25	White Dragon Breath
+1372000	38	4	Farron Hail
+1373000	8	19	Crystal Hail
+1374000	3	23	Soul Greatsword
+1375000	38	4	Farron Flashsword
+1376000	7	23	Old Moonlight
+1603000	8	40	Affinity
+1604000	5	30	Great Soul Dregs
+1613000	6	26	Dark Edge
+1620000	3	55	Soul Stream
+1651000	15	10	Twisted Wall of Light
+1740000	12	13	Pestilent Mist
+1741000	9	16	Snap Freeze
+2400000	8	10	Fireball
+2402000	6	14	Fire Orb
+2403000	20	2	Firestorm
+2405000	80	2	Fire Surge
+2407000	8	19	Black Serpent
+2410000	16	16	Combustion
+2411000	8	17	Great Combustion
+2420000	3	18	Poison Mist
+2421000	1	24	Toxic Mist
+2422000	2	24	Acid Surge
+2430000	3	40	Iron Flesh
+2431000	3	20	Flash Sweat
+2435000	3	30	Carthus Flame Arc
+2436000	7	30	Rapport
+2440000	1	30	Power Within
+2450000	3	32	Great Chaos Fire Orb
+2451000	20	3	Chaos Storm
+2452000	80	2	Fire Whip
+2453000	8	25	Black Flame
+2455000	3	30	Profaned Flame
+2456000	2	35	Chaos Bed Vestiges
+2457000	4	20	Floating Chaos
+2458000	9	9	Flame Fan
+2470000	6	50	Warmth
+2562000	4	20	Profuse Sweat
+2600000	12	16	Dark Orb
+2610000	7	22	Black Fire Orb
+2620000	6	14	Bursting Fireball
+2630000	5	17	Boulder Heave
+2640000	3	25	Sacred Flame
+2650000	2	35	Carthus Beacon
+2660000	3	28	Seething Chaos
+3490000	4	27	Heal Aid
+3500000	5	45	Heal
+3501000	3	55	Med Heal
+3502000	3	65	Great Heal
+3503000	3	80	Soothing Sunlight
+3504000	2	30	Replenishment
+3505000	2	70	Bountiful Sunlight
+3507000	3	45	Bountiful Light
+3508000	9	14	Caressing Tears
+3509000	6	19	Lightning Arrow
+3513000	12	10	Morbid Temptation
+3520000	1	100	Tears of Denial
+3521000	1	30	Homeward
+3530000	21	26	Force
+3531000	3	40	Wrath of the Gods
+3532000	6	20	Emit Force
+3540000	5	15	Seek Guidance
+3550000	10	23	Lightning Spear
+3551000	10	32	Great Lightning Spear
+3552000	5	48	Sunlight Spear
+3553000	3	36	Lightning Storm
+3554000	8	15	Gnaw
+3555000	8	20	Dorhys' Gnawing
+3556000	8	15	Way of White Corona
+3557000	2	55	Projected Heal
+3560000	4	30	Magic Barrier
+3561000	2	40	Great Magic Barrier
+3563000	4	65	Sacred Oath
+3581000	2	35	Vow of Silence
+3590000	2	50	Lightning Blade
+3591000	1	50	Darkmoon Blade
+3640000	4	35	Dark Blade
+3700000	10	45	Dead Again
+3710000	4	34	Lightning Stake
+3720000	4	3	Divine Pillars of Light
+3730000	8	20	Lifehunt Scythe
+3750000	8	20	Dorris Swarm
+3760000	3	35	Blessed Weapon
+3770000	5	25	Deep Protection
+3780000	8	15	Atonement
+4000000	3	50	Great Magic Shield
+4001000	6	24	Hush
+4002000	10	14	Fall Control
+4003000	4	36	Resist Curse
+4004000	4	36	Remedy
+4005000	6	24	Dark Bead
+4006000	2	27	Dark Fog
+4007000	3	67	Pursuers
+4008000	4	20	Great Fireball
+4009000	20	2	Fire Tempest
+4010000	7	11	Rapport
+4011000	4	20	Great Chaos Fireball
+4012000	80	2	Chaos Fire Whip
+4013000	1	195	Great Heal Excerpt
+4014000	40	3	Gravelord Sword Dance
+4015000	40	3	Gravelord Greatsword Dance
+4016000	1	120	Escape Death
+4017000	4	30	Karmic Justice
+4018000	5	24	Tranquil Walk of Peace
+4019000	1	50	Sunlight Blade
+8000000	2	75	Focus Souls
+8001000	8	19	Heavy Homing Soul Arrow
+8002000	10	15	Homing Soul Arrow
+8003000	3	50	Shockwave
+8004000	3	50	Soul Bolt
+8005000	4	38	Soul Flash
+8006000	1	150	Soul Geyser
+8007000	5	30	Soul Shower
+8008000	3	50	Soul Spear Barrage
+8009000	4	38	Soul Vortex
+8010000	1	150	Unleash Magic
+8011000	4	38	Yearn
+8012000	3	40	Climax
+8013000	3	40	Dark Dance
+8014000	3	50	Dark Greatsword
+8015000	8	19	Dark Hail
+8016000	4	38	Dark Weapon
+8017000	3	40	Darkstorm
+8018000	4	30	Great Resonant Soul
+8019000	3	40	Lifedrain Patch
+8020000	3	50	Numbness
+8021000	1	120	Profound Still
+8022000	2	60	Promised Walk of Peace
+8023000	6	25	Recollection
+8024000	15	10	Repel
+8025000	2	60	Resonant Flesh
+8026000	20	6	Resonant Soul
+8027000	2	60	Resonant Weapon
+8028000	4	30	Scraps of Life
+8029000	20	8	Twisted Barricade
+8030000	2	75	Whisper of Despair
+8031000	6	20	Blinding Bolt
+8032000	12	10	Caressing Prayer
+8033000	2	60	Denial
+8034000	8	15	Heavenly Thunder
+8035000	12	10	Perseverance
+8036000	3	40	Resplendent Life
+8037000	3	40	Soul Appease
+8038000	3	40	Splintering Lightning Spear
+8039000	12	10	Unveil
+8040000	4	20	Dance of Fire
+8041000	3	27	Fire Snake
+8042000	3	27	Flame Swathe
+8043000	6	14	Flame Weapon
+8044000	2	41	Forbidden Sun
+8045000	12	7	Immolation
+8046000	6	14	Lingering Flame
+8047000	2	41	Outcry

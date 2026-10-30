@@ -16,6 +16,11 @@ public sealed class UiSettings
     public bool ReduceMotion { get; set; }
     /// <summary>Skip logos and the title screen when a game starts (the boot DLL). Off = start the game normally.</summary>
     public bool AutoBoot { get; set; } = true;
+    /// <summary>
+    /// The in-game overlay: F1 brings the launcher up over the game. Off until it is tested on the real games;
+    /// DSC_OVERLAY=1 turns it on for one run.
+    /// </summary>
+    public bool InGameOverlay { get; set; }
     /// <summary>The crackle of the bonfire under the music.</summary>
     public bool BonfireAmbience { get; set; } = true;
     public float MasterVolume { get; set; } = 0.8f;
@@ -23,6 +28,8 @@ public sealed class UiSettings
     public float EffectsVolume { get; set; } = 0.6f;
     /// <summary>The world last chosen on Home; the backdrop and music open on it.</summary>
     public DSCollection.Core.Model.Game World { get; set; } = DSCollection.Core.Model.Game.Ds3;
+    /// <summary>The player has picked Cross Mode or Classic once; until then the first Travel asks (PlayModeChooser).</summary>
+    public bool PlayModeChosen { get; set; }
 
     public static string DefaultPath => Path.Combine(LauncherSettings.DefaultDirectory, "ui.json");
 

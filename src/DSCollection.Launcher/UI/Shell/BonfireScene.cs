@@ -1,3 +1,7 @@
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Hubs;
+using DSCollection.Launcher.UI.Render;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
@@ -6,7 +10,8 @@ namespace DSCollection.Launcher.UI.Shell;
 /// Home's resting place: a bonfire (an ash mound with bones, the coiled sword, a living fire, embers rising) for the
 /// character to sit at. It sits inside CharacterView's turntable, so dragging turns the fire and the character
 /// together. The fire is the scene's main light and flickers; the coiled sword glows where it meets the embers.
-/// Everything is drawn here, nothing comes from the games.
+/// When the world's hub can be read from the player's own unpacked game data (DS3: Firelink Shrine), the real map and
+/// its bonfire are placed around the fire instead of the drawn mound and ground (<see cref="ShowHubAsync"/>).
 /// </summary>
 public partial class BonfireScene : Node3D
 {
@@ -34,21 +39,91 @@ public partial class BonfireScene : Node3D
 
     static readonly Color FireColor = new("ff9a4a");
     const float LightEnergy = 1.5f, LightHeight = 0.55f;
+    float _lightEnergy = LightEnergy;
 
     OmniLight3D _light = null!, _bounce = null!;
+    // The hub's daylight (Majula's sunset, the shrines' grey sky); off with the drawn bonfire.
+    DirectionalLight3D _sky = null!;
+    Node3D _fire = null!, _drawn = null!;
+    readonly Dictionary<Game, Node3D> _hubs = new();
+    Game? _wantedHub;
+
+    /// <summary>Whether a real hub is shown (rather than the drawn bonfire).</summary>
+    public bool InHub { get; private set; }
+
+    /// <summary>The camera's eye height, distance and look height for what is shown now.</summary>
+    public (float Height, float Distance, float Look) Framing { get; private set; } = (CameraHeight, CameraDistance, LookHeight);
+
+    /// <summary>Raised when the scene switches between the drawn bonfire and a hub (the view re-frames and re-lights).</summary>
+    public event Action? FramingChanged;
+
+
+    static IReadOnlyList<string> _ds3Dirs = [], _ds2Dirs = [], _dsrDirs = [];
+    static readonly Dictionary<Game, Task<HubMap?>> Loads = new();
+
+    /// <summary>Where the hubs are read from (the unpacked DS3 data folders). Call once at startup.</summary>
+    public static void Configure(LauncherSettings settings)
+    {
+        _ds3Dirs = settings.ResolveDs3DataDirs();
+        _ds2Dirs = settings.ResolveDs2DataDirs();
+        _dsrDirs = settings.ResolveDsrDataDirs();
+    }
+
+    /// <summary>The hub drawn for a world, if one is known for it.</summary>
+    /// DSC_HUBS=0 turns them off (the plain bonfire on black).
+    static HubSpec? SpecFor(Game game) => System.Environment.GetEnvironmentVariable("DSC_HUBS") == "0" ? null : game switch
+    {
+        Game.Ds3 => HubMaps.Ds3Firelink,
+        Game.Ds2 => HubMaps.Ds2Majula,
+        Game.Dsr => HubMaps.DsrFirelink,
+        _ => null,
+    };
+
+    /// <summary>Starts reading a world's hub in the background (once; later calls share the result).</summary>
+    public static Task<HubMap?> Load(Game game)
+    {
+        if (Loads.TryGetValue(game, out var task)) return task;
+        var spec = SpecFor(game);
+        var dirs = game switch { Game.Ds2 => _ds2Dirs, Game.Dsr => _dsrDirs, _ => _ds3Dirs };
+        task = spec == null || dirs.Count == 0
+            ? Task.FromResult<HubMap?>(null)
+            : Task.Run(() =>
+            {
+                try
+                {
+                    return game switch
+                    {
+                        Game.Ds2 => HubMaps.LoadDs2(dirs, spec),
+                        Game.Dsr => HubMaps.LoadDsr(dirs, spec),
+                        _ => HubMaps.LoadDs3(dirs, spec),
+                    };
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    GD.PushWarning($"Hub {spec.Title}: {ex.Message}");
+                    return null;
+                }
+            });
+        return Loads[game] = task;
+    }
     readonly FastNoiseLite _noise = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Frequency = 1f };
     float _time;
 
     public override void _Ready()
     {
-        var fire = new Node3D { Position = FirePosition };
+        var fire = _fire = new Node3D { Position = FirePosition };
         AddChild(fire);
 
-        AddChild(Ground());
-        fire.AddChild(LightPool());
-        fire.AddChild(AshMound());
-        foreach (var bone in Bones()) fire.AddChild(bone);
-        fire.AddChild(CoiledSword());
+        // The drawn bonfire and ground, shown until (or unless) a real hub replaces them.
+        _drawn = new Node3D();
+        fire.AddChild(_drawn);
+        var ground = Ground();
+        ground.Position -= FirePosition;
+        _drawn.AddChild(ground);
+        _drawn.AddChild(LightPool());
+        _drawn.AddChild(AshMound());
+        foreach (var bone in Bones()) _drawn.AddChild(bone);
+        _drawn.AddChild(CoiledSword());
         foreach (var flame in Flames()) fire.AddChild(flame);
         fire.AddChild(Embers());
 
@@ -64,7 +139,26 @@ public partial class BonfireScene : Node3D
             LightColor = new Color("ff7a30"), LightEnergy = 0.6f, OmniRange = 2.2f, Position = new Vector3(0, 0.08f, 0),
         };
         fire.AddChild(_bounce);
+        _sky = new DirectionalLight3D { Visible = false, ShadowEnabled = true, DirectionalShadowMaxDistance = 40f };
+        AddChild(_sky);
     }
+
+    /// <summary>How a world's hub is seen and lit.</summary>
+    /// <param name="Yaw">The hub's turn about the bonfire, choosing what is behind the fire (degrees).</param>
+    /// <param name="Seat">Distance from the seated character to the bonfire's centre (DS3's bowl is wide).</param>
+    readonly record struct HubLook(float Yaw, float Seat, Color Ambient, float AmbientEnergy, Color Fog, float FogDensity,
+        Color Sun, float SunEnergy, Vector3 SunAngles, float FireEnergy);
+
+    static HubLook LookOf(Game game) => game switch
+    {
+        // Majula: the game's own baked light and sky; the sun and ambient only light what has no baked light (the
+        // rocks round the fire, the character). The view looks out past the cliffs to the sunset sky.
+        Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f),
+        // DSR's Firelink: grey-blue dusk under the open sky.
+        Game.Dsr => new(0f, 1.25f, new Color("3c4250"), 0.45f, new Color("2a2c33"), 0.014f, new Color("b8c4d8"), 0.7f, new Vector3(-40, 40, 0), 2.6f),
+        // DS3's Firelink: ash-grey light through the broken roof, the fire doing most of the work.
+        _ => new(0f, 2.3f, new Color("4a443e"), 0.35f, new Color("2a221b"), 0.016f, new Color("c9c3b8"), 0.45f, new Vector3(-55, -30, 0), 3.2f),
+    };
 
     public override void _Process(double delta)
     {
@@ -72,9 +166,110 @@ public partial class BonfireScene : Node3D
         // Two speeds of noise: the fire's slow breathing and its quick licks.
         float slow = _noise.GetNoise1D(_time * 1.3f), quick = _noise.GetNoise1D(100 + _time * 9f);
         float flicker = 0.84f + 0.12f * slow + 0.07f * quick;
-        _light.LightEnergy = LightEnergy * flicker;
+        _light.LightEnergy = _lightEnergy * flicker;
         _bounce.LightEnergy = 0.6f * flicker;
         _light.Position = new Vector3(0.025f * _noise.GetNoise1D(200 + _time * 3f), LightHeight + 0.03f * quick, 0.025f * _noise.GetNoise1D(300 + _time * 3f));
+    }
+
+    /// <summary>The camera's view into a hub: the hub is turned by this about the bonfire (degrees).</summary>
+    static float ViewYaw(Game game) =>
+        float.TryParse(System.Environment.GetEnvironmentVariable("DSC_HUB_YAW"), out var y) ? y : LookOf(game).Yaw;
+
+    /// <summary>
+    /// Shows <paramref name="game"/>'s hub round the fire, reading and building it the first time (the build is spread
+    /// over frames so the launcher keeps moving). Worlds without a hub, or without game data, keep the drawn bonfire.
+    /// Returns once the scene shows what was asked for, or a newer call took over.
+    /// </summary>
+    public async Task ShowHubAsync(Game game)
+    {
+        _wantedHub = game;
+        if (!_hubs.ContainsKey(game))
+        {
+            var map = await Load(game);
+            if (_wantedHub != game || !IsInsideTree()) return;
+            if (map != null && map.Pieces.Count > 0 && !_hubs.ContainsKey(game))
+            {
+                var node = new Node3D { Name = $"Hub_{game}", Visible = false, RotationDegrees = new Vector3(0, ViewYaw(game), 0) };
+                _fire.AddChild(node);
+                _hubs[game] = node;
+                ulong t0 = Time.GetTicksMsec();
+                await BuildHub(node, map);
+                GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
+                if (_wantedHub != game || !IsInsideTree()) return;
+            }
+        }
+        foreach (var (g, node) in _hubs) node.Visible = g == game;
+        bool real = _hubs.ContainsKey(game);
+        _drawn.Visible = !real;
+        // The fire moves back along the same line so the seated character clears the bowl; it lights a whole room.
+        var look = LookOf(game);
+        var toFire = (FirePosition - SeatPosition) with { Y = 0 };
+        _fire.Position = real ? SeatPosition + toFire.Normalized() * look.Seat : FirePosition;
+        _light.OmniRange = real ? 20f : 5f;
+        _light.OmniAttenuation = real ? 1.4f : 1.1f;
+        _lightEnergy = real ? look.FireEnergy : LightEnergy;
+        _sky.Visible = real;
+        _sky.LightColor = look.Sun;
+        _sky.LightEnergy = look.SunEnergy;
+        _sky.RotationDegrees = look.SunAngles;
+        if (GetViewport()?.GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment is { } env)
+        {
+            // The world's own light, so every texture reads, with haze for depth.
+            env.AmbientLightSource = real ? Godot.Environment.AmbientSource.Color : env.AmbientLightSource;
+            if (real) env.AmbientLightColor = look.Ambient;
+            env.AmbientLightEnergy = real ? look.AmbientEnergy : 0.45f;
+            env.FogEnabled = real;
+            env.FogLightColor = look.Fog;
+            env.FogDensity = look.FogDensity;
+            // Contact shadows in corners and under stones (Forward+ only; ignored elsewhere).
+            env.SsaoEnabled = real;
+            env.SsaoRadius = 1.2f;
+            env.SsaoIntensity = 1.6f;
+        }
+        if (InHub != real)
+        {
+            InHub = real;
+            Framing = real ? (2.3f, 8.5f, 0.9f) : (CameraHeight, CameraDistance, LookHeight);
+            FramingChanged?.Invoke();
+        }
+    }
+
+    // The games brighten their baked light with their own exposure and grading; this matches it on our tonemapping.
+    static float BakedGain => float.TryParse(System.Environment.GetEnvironmentVariable("DSC_BAKED_GAIN"), System.Globalization.CultureInfo.InvariantCulture, out var g) ? g : 2.0f;
+
+    async Task BuildHub(Node3D root, HubMap map)
+    {
+        var meshes = new Dictionary<Model.Models.PartModel, ArrayMesh?>();
+        var started = Time.GetTicksMsec();
+        foreach (var piece in map.Pieces)
+        {
+            // Meshes without a texture are the map's helper geometry (shadow casters, occluders): not drawn.
+            if (!meshes.TryGetValue(piece.Model, out var mesh))
+            {
+                var drawn = piece.Model.Meshes.Where(m => m.Material < piece.Model.Materials.Count && piece.Model.Materials[m.Material].Albedo != null).ToList();
+                // Pieces with the game's baked light, and the sky, sea and distant views, are drawn the game's way;
+                // the rest (objects) are lit by the scene like the character.
+                bool baked = piece.Model.Materials.Any(m => m.Lightmap != null);
+                meshes[piece.Model] = mesh = baked || piece.Far
+                    ? CharacterAssets.Meshes.BuildMap(piece.Model, drawn, piece.Far, BakedGain)
+                    : CharacterAssets.Meshes.Build(piece.Model, drawn);
+            }
+            if (mesh != null)
+                root.AddChild(new MeshInstance3D
+                {
+                    Mesh = mesh, Transform = PartMeshes.ToTransform(piece.Transform),
+                    CastShadow = piece.Far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+                    // The sky dome and the sea reach thousands of metres; never culled by the camera's range.
+                    ExtraCullMargin = piece.Far ? 16384f : 0f,
+                });
+            // Keep each frame short: building meshes and decoding textures happens here, on the main thread.
+            if (Time.GetTicksMsec() - started > 12)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!IsInsideTree()) return;
+                started = Time.GetTicksMsec();
+            }
+        }
     }
 
     // ---- pieces --------------------------------------------------------------------------------------------------
@@ -206,13 +401,15 @@ public partial class BonfireScene : Node3D
         // Three billboards: a wide dim body, a tall bright core, and thin licks; each its own noise seed.
         (float w, float h, float seed, float intensity, float speed)[] layers =
         [
-            (0.78f, 0.92f, 0.0f, 0.7f, 1.0f),
-            (0.50f, 0.80f, 3.7f, 1.0f, 1.25f),
-            (0.36f, 1.08f, 9.1f, 0.6f, 1.6f),
+            (0.86f, 0.95f, 0.0f, 0.55f, 0.9f),
+            (0.62f, 0.88f, 0.31f, 0.8f, 1.1f),
+            (0.44f, 0.80f, 0.57f, 1.0f, 1.3f),
+            (0.34f, 1.10f, 0.83f, 0.55f, 1.6f),
         ];
         foreach (var (w, h, seed, intensity, speed) in layers)
         {
             var mat = new ShaderMaterial { Shader = Shader(FlameShader) };
+            mat.SetShaderParameter("noise_tex", FlameNoise);
             mat.SetShaderParameter("seed", seed);
             mat.SetShaderParameter("intensity", intensity);
             mat.SetShaderParameter("speed", speed);
@@ -293,6 +490,20 @@ public partial class BonfireScene : Node3D
         return ImageTexture.CreateFromImage(img);
     }
 
+    /// <summary>
+    /// Smooth, tiling fractal noise the flames are torn and shaped by. Sampled from a texture (filtered and
+    /// mip-mapped) rather than computed per pixel, so the flame edges stay soft at any screen size.
+    /// </summary>
+    static readonly NoiseTexture2D FlameNoise = new()
+    {
+        Width = 512, Height = 512, Seamless = true, GenerateMipmaps = true,
+        Noise = new FastNoiseLite
+        {
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.012f,
+            FractalType = FastNoiseLite.FractalTypeEnum.Fbm, FractalOctaves = 5, FractalGain = 0.5f,
+        },
+    };
+
     static readonly Dictionary<string, Shader> Shaders = new();
 
     static Shader Shader(string code)
@@ -329,23 +540,29 @@ public partial class BonfireScene : Node3D
         """;
 
     const string FlameShader = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n"
-        + "uniform float seed = 0.0;\nuniform float intensity = 1.0;\nuniform float speed = 1.0;\n" + Noise + BillboardY + """
+        + "uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;\nuniform float seed = 0.0;\nuniform float intensity = 1.0;\nuniform float speed = 1.0;\n" + BillboardY + """
         void fragment() {
             float y = 1.0 - UV.y;            // 0 at the base, 1 at the tip
             float x = (UV.x - 0.5) * 2.0;    // -1..1 across
             float t = TIME * speed;
-            float n = fbm(vec2(x * 1.7 + seed, y * 2.4 - t * 2.1));
-            float m = fbm(vec2(x * 3.1 - seed, y * 4.0 - t * 3.3));
-            // Tongues: the flame narrows upward and its edge is torn by the noise, more so near the tip.
-            float sway = (n - 0.5) * 0.7 * y + sin(t * 1.7 + seed) * 0.05 * y;
-            float width = mix(0.62, 0.04, pow(y, 0.75));
-            float shape = 1.0 - smoothstep(width * 0.45, width, abs(x + sway));
-            float body = shape * (1.0 - smoothstep(0.35, 1.0, y + (m - 0.5) * 0.6)) * smoothstep(0.0, 0.1, y);
-            float core = body * (1.0 - smoothstep(0.0, 0.55, y)) * (1.0 - smoothstep(0.0, 0.4, abs(x + sway)));
-            vec3 deep = vec3(0.75, 0.16, 0.02), mid = vec3(1.0, 0.5, 0.12), hot = vec3(1.0, 0.86, 0.6);
-            vec3 col = mix(deep, mid, smoothstep(0.1, 0.7, body)) + hot * core * 0.9;
-            ALBEDO = col;
-            ALPHA = clamp(body * intensity, 0.0, 1.0);
+            // Two layers of smooth noise rising at different speeds; the slow one sways the flame, the fast one tears it.
+            vec2 base = vec2(UV.x * 0.55 + seed, UV.y * 0.7);
+            float slow = texture(noise_tex, base + vec2(0.0, t * 0.22)).r;
+            float fast = texture(noise_tex, base * 2.1 + vec2(seed * 3.0, t * 0.55)).r;
+            float sway = (slow - 0.5) * 0.9 * y * y + sin(t * 1.3 + seed * 6.0) * 0.04 * y;
+            float xs = x + sway;
+            // A teardrop: wide and round at the base, drawn to a point; the torn edge eats in more towards the tip.
+            float width = mix(0.78, 0.0, pow(y, 0.85)) * (0.85 + 0.3 * slow);
+            float edge = smoothstep(width, width * 0.25, abs(xs));
+            float rise = 1.0 - smoothstep(0.25, 1.0, y + (fast - 0.5) * 0.75 * (0.4 + y));
+            float body = edge * rise * smoothstep(0.0, 0.12, y);
+            body = clamp(body * (0.75 + 0.6 * fast), 0.0, 1.0);
+            float core = smoothstep(0.55, 1.0, body) * (1.0 - smoothstep(0.1, 0.6, y));
+            // Deep red at the thin edges, orange in the body, a pale gold core near the base.
+            vec3 col = mix(vec3(0.55, 0.08, 0.01), vec3(1.0, 0.42, 0.08), smoothstep(0.05, 0.55, body));
+            col = mix(col, vec3(1.0, 0.82, 0.5), core);
+            ALBEDO = col * (1.0 + core * 0.6);
+            ALPHA = clamp(pow(body, 1.2) * intensity, 0.0, 1.0);
         }
         """;
 
