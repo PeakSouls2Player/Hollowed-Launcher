@@ -38,8 +38,12 @@ public sealed record GameReport(
     public bool AllMet => Items.All(i => !i.InGame || i.Missing.Count == 0) && SlotsUsed <= SlotsAvailable && Roll != RollClass.Overloaded;
 }
 
-public sealed record PlanReport(BuildPlan Plan, IReadOnlyDictionary<Game, GameReport> Games)
+public sealed record PlanReport(BuildPlan Plan, IReadOnlyDictionary<Game, GameReport> Games, LauncherPoints? Current = null)
 {
+    /// <summary>Stats the plan lowers below the character's current points: reaching it needs a respec (DS3 Rosaria, DS2 Soul Vessel).</summary>
+    public IReadOnlyList<LauncherStat> Lowered => Current == null ? [] :
+        Enum.GetValues<LauncherStat>().Where(s => Plan.Points[s] < Current[s]).ToArray();
+
     public bool AllMet => Games.Values.All(g => g.AllMet);
 }
 
@@ -71,7 +75,7 @@ public sealed class BuildPlanner
     {
         var games = new Dictionary<Game, GameReport>();
         foreach (var g in Games) games[g] = EvaluateGame(g, plan, current);
-        return new PlanReport(plan, games);
+        return new PlanReport(plan, games, current);
     }
 
     GameReport EvaluateGame(Game game, BuildPlan plan, LauncherPoints? current)
@@ -90,6 +94,11 @@ public sealed class BuildPlanner
         {
             var item = _data.Item(pg.Ds3Id);
             if (item == null) { notes.Add($"{slot}: item {pg.Ds3Id} is not in the planner data"); continue; }
+            if (BuildPlan.IsRing(slot) && slot - PlanSlot.Ring1 >= GameRules.RingSlots(game))
+            {
+                notes.Add($"{item.Name} is not worn here: this game has {GameRules.RingSlots(game)} ring slots.");
+                continue;
+            }
             var v = item.In(game);
             bool twoHand = plan.TwoHand && slot == PlanSlot.R1;
             var missing = v is { Available: true } ? Check(game, v.Requirements, stats, twoHand) : [];
@@ -102,6 +111,8 @@ public sealed class BuildPlanner
         }
 
         int slotsUsed = 0;
+        var catalysts = items.Where(i => i.Slot is PlanSlot s && BuildPlan.IsHand(s) && i.Usable).Select(i => i.Item.Kind).ToHashSet();
+        var uncastable = new SortedSet<string>();
         foreach (int id in plan.Spells)
         {
             var item = _data.Item(id);
@@ -111,19 +122,35 @@ public sealed class BuildPlanner
             if (v is { Available: true }) slotsUsed += Math.Max(1, v.Slots);
             int? casts = item.Casts?.For(game, stats[StatName(game, "ATN")]);
             items.Add(new ItemCheck(null, item, v, missing, null, casts));
+            if (v is { Available: true } && item.School.Length > 0 && !GameRules.CatalystsFor(item.School).Any(catalysts.Contains))
+                uncastable.Add(item.School);
         }
+        foreach (var school in uncastable)
+            notes.Add($"No usable {CatalystName(school)} in hand here, so the {Plural(school)} cannot be cast.");
 
         double maxLoad = GameRules.EquipLoad(game, stats) * loadRate;
         var roll = GameRules.Roll(game, maxLoad <= 0 ? 0 : weight / maxLoad);
         int slots = GameRules.AttunementSlots(game, stats[StatName(game, "ATN")]);
         var agility = game == Game.Ds2 ? GameRules.Ds2Agility(stats["ADP"], stats["ATN"]) : ((int, int)?)null;
         if (build.UnplacedPoints > 0) notes.Add($"{build.UnplacedPoints} points have nowhere to go (every stat is 99)");
+        if (items.Any(i => i.Variant is { Installed: false } && i.Variant.Via != "pending"))
+            notes.Add("Some items are GearPort's DSR ports that are built but not installed in the game yet (GearPort install-dsr.cmd).");
         if (items.Any(i => i.Variant?.Via == "pending"))
             notes.Add("Some items are GearPort ports not installed in this game yet; their numbers are the source item's (GearPort copies them).");
         return new GameReport(game, build, souls, Math.Round(weight, 2), Math.Round(maxLoad, 2), roll, slots, slotsUsed, agility, items, notes);
     }
 
-    static string StatName(Game game, string stat) => stat; // ATN, STR, DEX, INT, FTH are spelled the same in every game
+    static string StatName(Game game, string stat) => stat;
+
+    static string CatalystName(string school) => school switch
+    {
+        "sorcery" => "staff", "miracle" => "talisman or chime", "pyromancy" => "pyromancy flame", _ => "staff or chime",
+    };
+
+    static string Plural(string school) => school switch
+    {
+        "sorcery" => "sorceries", "miracle" => "miracles", "pyromancy" => "pyromancies", _ => "hexes",
+    }; // ATN, STR, DEX, INT, FTH are spelled the same in every game
 
     static List<Shortfall> Check(Game game, IReadOnlyList<int> req, NativeStats stats, bool twoHand)
     {

@@ -154,6 +154,53 @@ public sealed class PlannerTests
     }
 
     [Fact]
+    public void Rings_BeyondDsrsTwoSlotsAreNotWorn()
+    {
+        var plan = new BuildPlan();
+        plan.Gear[PlanSlot.Ring3] = new PlannedGear(HavelsRing);
+        var r = Planner().Evaluate(plan);
+        Assert.Equal(2, GameRules.RingSlots(Game.Dsr));
+        Assert.DoesNotContain(r.Games[Game.Dsr].Items, i => i.Slot == PlanSlot.Ring3);
+        Assert.Contains(r.Games[Game.Dsr].Notes, n => n.Contains("2 ring slots"));
+        Assert.Contains(r.Games[Game.Ds3].Items, i => i.Slot == PlanSlot.Ring3);
+    }
+
+    [Fact]
+    public void Spells_WithoutACatalystInHandAreFlagged()
+    {
+        var plan = new BuildPlan { Points = LauncherPoints.Of((LauncherStat.Atn, 20), (LauncherStat.Int, 5)) };
+        plan.Spells.Add(SoulArrow);
+        Assert.Contains(Planner().Evaluate(plan).Games[Game.Ds3].Notes, n => n.Contains("cannot be cast"));
+        var staff = Data.Value.Gear.First(g => g.Kind == GearKind.Staff && g.In(Game.Ds3) is { Available: true } v && v.Requirements.All(x => x == 0 || x <= 10));
+        plan.Gear[PlanSlot.L1] = new PlannedGear(staff.Ds3Id);
+        Assert.DoesNotContain(Planner().Evaluate(plan).Games[Game.Ds3].Notes, n => n.Contains("cannot be cast"));
+    }
+
+    [Fact]
+    public void Lowered_ListsStatsBelowTheCharacterNow()
+    {
+        var plan = new BuildPlan { Points = LauncherPoints.Of((LauncherStat.Str, 5), (LauncherStat.Dex, 20)) };
+        var now = LauncherPoints.Of((LauncherStat.Str, 10), (LauncherStat.Dex, 10));
+        Assert.Equal([LauncherStat.Str], Planner().Evaluate(plan, now).Lowered);
+        Assert.Empty(Planner().Evaluate(plan).Lowered);
+    }
+
+    [Fact]
+    public void Draft_RoundTripsAndToleratesABrokenFile()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dsc-draft-{Guid.NewGuid():N}.json");
+        try
+        {
+            var plan = new BuildPlan { Name = "Draft", Points = LauncherPoints.Of((LauncherStat.Fth, 7)) };
+            plan.SaveDraft(path);
+            Assert.Equal(plan.Points, BuildPlan.LoadDraft(path)!.Points);
+            File.WriteAllText(path, "{ not json");
+            Assert.Null(BuildPlan.LoadDraft(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void Plans_RoundTripThroughJson()
     {
         var plan = new BuildPlan { Name = "Quality", Points = LauncherPoints.Of((LauncherStat.Str, 20)), TwoHand = true };

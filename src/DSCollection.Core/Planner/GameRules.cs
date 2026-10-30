@@ -56,6 +56,19 @@ public static class GameRules
         return (Math.Min(agl, 120), frames);
     }
 
+    /// <summary>Ring slots: DSR has two, DS2 and DS3 four.</summary>
+    public static int RingSlots(Game game) => game == Game.Dsr ? 2 : 4;
+
+    /// <summary>The catalyst kinds that cast a school. Hexes (DS2's dark school) take a staff or a chime/talisman.</summary>
+    public static GearKind[] CatalystsFor(string school) => school switch
+    {
+        "sorcery" => [GearKind.Staff],
+        "miracle" => [GearKind.Talisman],
+        "pyromancy" => [GearKind.Flame],
+        "hex" => [GearKind.Staff, GearKind.Talisman],
+        _ => [],
+    };
+
     /// <summary>Does this game count ring weight toward equip load? DS3 and DS2 do; DSR rings weigh nothing.</summary>
     public static bool RingsCount(Game game) => game != Game.Dsr;
 

@@ -19,14 +19,18 @@ public static class Req
 /// Via: native, port, counterpart, echoes, pending (GearPort port not installed yet: the source item's numbers),
 /// missing (mapped, but that game's params lack the row).
 /// </summary>
-public sealed record GearVariant(Game Game, int Id, string Via, IReadOnlyList<int> Requirements, double Weight, double Poise, int Slots, double LoadRate)
+public sealed record GearVariant(Game Game, int Id, string Via, IReadOnlyList<int> Requirements, double Weight, double Poise, int Slots, double LoadRate, bool Installed = true)
 {
     public bool Available => Via != "missing";
     public bool Exact => Via is "native" or "port" or "counterpart" or "echoes";
 }
 
-/// <summary>A planner item, keyed by its DS3 row (the shared character lives in DS3).</summary>
-public sealed record GearItem(int Ds3Id, string Name, GearKind Kind, IReadOnlyDictionary<Game, GearVariant> Games, SpellCasts? Casts)
+/// <summary>
+/// A planner item, keyed by its DS3 row (the shared character lives in DS3). School: sorcery, miracle, pyromancy or hex
+/// for spells. IconId: DS3's menu icon (menu_knowledge_NNNNN), -1 when it has none.
+/// </summary>
+public sealed record GearItem(int Ds3Id, string Name, GearKind Kind, IReadOnlyDictionary<Game, GearVariant> Games, SpellCasts? Casts,
+    string School = "", int IconId = -1)
 {
     public GearVariant? In(Game game) => Games.GetValueOrDefault(game);
     public bool IsArmor => Kind is GearKind.Head or GearKind.Chest or GearKind.Hands or GearKind.Legs;
@@ -112,11 +116,13 @@ public sealed class PlannerData
             if (r["ds2_via"] != "none" && int.TryParse(r["ds2_id"], out int d2))
                 games[Game.Ds2] = new(Game.Ds2, d2, r["ds2_via"], Ints(r["ds2_req"]), D(r["ds2_weight"]), 0, I(r["ds2_slots"]), 0);
             if (r["dsr_via"] != "none" && int.TryParse(r["dsr_id"], out int d1))
-                games[Game.Dsr] = new(Game.Dsr, d1, r["dsr_via"], Ints(r["dsr_req"]), D(r["dsr_weight"]), D(r["dsr_poise"]), I(r["dsr_slots"]), D(r["dsr_load"]));
+                games[Game.Dsr] = new(Game.Dsr, d1, r["dsr_via"], Ints(r["dsr_req"]), D(r["dsr_weight"]), D(r["dsr_poise"]), I(r["dsr_slots"]), D(r["dsr_load"]),
+                    r.GetValueOrDefault("dsr_installed", "1") != "0");
             SpellCasts? casts = kind == GearKind.Spell && int.TryParse(r.GetValueOrDefault("casts"), out int flat)
                 ? new SpellCasts(flat, I(r.GetValueOrDefault("casts_atn10", "")), I(r.GetValueOrDefault("casts_atn30", "")), I(r.GetValueOrDefault("casts_atn99", "")))
                 : null;
-            gear.Add(new GearItem(id, r["name"], kind.Value, games, casts));
+            int icon = int.TryParse(r.GetValueOrDefault("icon"), out int ic) ? ic : -1;
+            gear.Add(new GearItem(id, r["name"], kind.Value, games, casts, r.GetValueOrDefault("school", ""), icon));
         }
 
         var ar = new Dictionary<(Game, int), WeaponAr>();

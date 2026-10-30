@@ -9,7 +9,8 @@ using SoulsFormats;
 //   dotnet run --project tools/DSCollection.PlannerData -- \
 //     --ds3 C:\Modding\GearPort\out\ds3\Data0.bdt          (or BonfireCollection\data\ds3-build\Data0.bdt)
 //     --ds2 C:\Modding\GearPort\out\ds2\regulation.bnd      (decrypted regulation of the DS2 pack)
-//     --dsr "...\DARK SOULS REMASTERED\param\GameParam\GameParam.parambnd.dcx"
+//     --dsr C:\Modding\GearPort\out\dsr\param\GameParam\GameParam.parambnd.dcx   (GearPort's DSR build)
+//     [--dsr-installed "...\DARK SOULS REMASTERED\param\GameParam\GameParam.parambnd.dcx"]
 //     --gearport C:\Modding\GearPort\out
 //     [--out data/planner]
 //
@@ -33,6 +34,9 @@ string names = Path.Combine(repo, "data", "ref", "rownames");
 var ds3 = Params.Load(SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(Need("ds3")).Files, Path.Combine(defs, "DS3"));
 var ds2 = Params.Load(BND4.Read(Need("ds2")).Files, Path.Combine(defs, "DS2S"));
 var dsr = Params.Load(BND3.Read(Need("dsr")).Files, Path.Combine(defs, "DS1R"));
+// --dsr is what DSR runs once GearPort's port is installed (GearPort out\dsr\param); --dsr-installed, when given, is the
+// game's current file, so rows that only GearPort's build has can say "not installed yet".
+var dsrInstalled = opt.GetValueOrDefault("dsr-installed") is { } inst ? Params.Load(BND3.Read(inst).Files, Path.Combine(defs, "DS1R")) : null;
 Console.WriteLine($"DS3 {ds3.Count} params, DS2 {ds2.Count}, DSR {dsr.Count}");
 
 var ds3Names = new Dictionary<string, Dictionary<int, string>>
@@ -74,16 +78,21 @@ var ds1FromDs2 = new Dictionary<int, int>();
 foreach (var r in Tsv(Path.Combine(repo, "data", "ref", "ds1-to-ds2-item-map.tsv")))
     if (r.GetValueOrDefault("result") == "shared" && Int(r, "ds2_item_id") > 0) ds1FromDs2.TryAdd(Int(r, "ds2_item_id"), Int(r, "ds1_id"));
 foreach (var (k, v) in ds1FromDs2) dsrFromDs2.TryAdd(k, (v, "native"));
+var bonfireRows = new HashSet<int>();
 foreach (var c in Lines(Path.Combine(repo, "data", "ref", "ds2-weapon-rows.tsv")))
     if (c.Length >= 4 && int.TryParse(c[0], out int ds2W) && int.TryParse(c[1], out int row))
     {
+        bonfireRows.Add(row);
         toDs2.TryAdd(("weapon", row), (ds2W, "native"));
         if (dsrFromDs2.TryGetValue(ds2W, out var d)) toDsr.TryAdd(("weapon", row), d);
         extraNames.TryAdd(row, c[3]);
     }
-foreach (var c in Lines(Path.Combine(repo, "data", "ref", "ds2-armor-rows.tsv")))
+// Bonfire moved its DS2 armor rows from 80M+ to 120M+ (GearPort fix-bonfire-armor-ids, 2026-10-30): pass Bonfire's own
+// Rules\ds2-armor-rows.tsv with --ds2-armor-rows until data/ref has the new ids.
+foreach (var c in Lines(opt.GetValueOrDefault("ds2-armor-rows") ?? Path.Combine(repo, "data", "ref", "ds2-armor-rows.tsv")))
     if (c.Length >= 4 && int.TryParse(c[0], out int ds2A) && int.TryParse(c[1], out int row) && ds2A >= 1_000_000)
     {
+        bonfireRows.Add(row);
         int item = ds2A + 10_000_000;   // DS2 armor item = ArmorParam row + 10,000,000
         toDs2.TryAdd(("armor", row), (item, "native"));
         if (dsrFromDs2.TryGetValue(item, out var d)) toDsr.TryAdd(("armor", row), d);
@@ -108,6 +117,7 @@ foreach (var (file, kind) in new[] { ("ds1-to-ds3-weapons.tsv", "weapon"), ("ds1
 
 // Spells: the unified spell table first (spells/spell-standard.tsv), then GearPort's spell ports.
 var spellCasts = new Dictionary<int, string[]>();
+var spellSchool = new Dictionary<int, string>();
 string? spellStd = opt.GetValueOrDefault("spells") ?? FirstFile(Path.Combine(gp, "ds2", "spell-standard.tsv"), Path.Combine(repo, "data", "items", "standard", "spell-standard.tsv"));
 if (spellStd != null)
     foreach (var r in Tsv(spellStd))
@@ -116,6 +126,7 @@ if (spellStd != null)
         if (ds3Id <= 0) continue;
         if (Int(r, "ds2") > 0) toDs2[("spell", ds3Id)] = (Int(r, "ds2"), "native");
         if (Int(r, "dsr") > 0) toDsr[("spell", ds3Id)] = (Int(r, "dsr"), "native");
+        if (r.GetValueOrDefault("school") is { Length: > 0 } school) spellSchool[ds3Id] = school;
         spellCasts[ds3Id] = [r.GetValueOrDefault("casts", ""), r.GetValueOrDefault("ds2ds3_atn10", ""), r.GetValueOrDefault("ds2ds3_atn30", ""), r.GetValueOrDefault("ds2ds3_atn99", "")];
     }
 foreach (var r in Tsv(Path.Combine(gp, "ds2", "spells.tsv")))
@@ -184,6 +195,11 @@ var dsrArmor = dsr.Rows("EquipParamProtector");
 var dsrRings = dsr.Rows("EquipParamAccessory");
 var dsrMagic = dsr.Rows("Magic");
 var dsrSpEffect = dsr.Rows("SpEffectParam");
+var installedRows = dsrInstalled == null ? null : new Dictionary<string, Dictionary<int, PARAM.Row>>
+{
+    ["weapon"] = dsrInstalled.Rows("EquipParamWeapon"), ["armor"] = dsrInstalled.Rows("EquipParamProtector"),
+    ["ring"] = dsrInstalled.Rows("EquipParamAccessory"), ["spell"] = dsrInstalled.Rows("Magic"),
+};
 
 (int[] Req, double Weight, int Slots, double Poise, double Load)? DsrStats(string kind, int id)
 {
@@ -211,22 +227,23 @@ var ds3Armor = ds3.Rows("EquipParamProtector");
 var ds3Rings = ds3.Rows("EquipParamAccessory");
 var ds3Magic = ds3.Rows("Magic");
 var ds3SpEffect = ds3.Rows("SpEffectParam");
+var ds3Goods = ds3.Rows("EquipParamGoods");
 
 // ---- gear.tsv ----
 var sb = new StringBuilder();
 sb.AppendLine("# DSCollection build planner gear table. GENERATED by tools/DSCollection.PlannerData from the installed params; columns in README.md.");
-sb.AppendLine("# Requirements are STR/DEX/INT/FTH/LCK. via: native = the game's own item, port = GearPort's converted item, counterpart = item-standard ring, echoes = Echoes of Lordran's DS1 port, pending = GearPort port not installed yet (source item's numbers shown), missing = mapped but not in that game's params.");
+sb.AppendLine("# Requirements are STR/DEX/INT/FTH/LCK. dsr_installed 0 = only GearPort's DSR build has the row. via: native = the game's own item, port = GearPort's converted item, counterpart = item-standard ring, echoes = Echoes of Lordran's DS1 port, pending = GearPort port not installed yet (source item's numbers shown), missing = mapped but not in that game's params.");
 sb.AppendLine(string.Join('\t', "ds3_id", "name", "kind", "slot",
     "ds3_req", "ds3_weight", "ds3_poise", "ds3_slots", "ds3_load",
     "ds2_id", "ds2_via", "ds2_req", "ds2_weight", "ds2_slots",
     "dsr_id", "dsr_via", "dsr_req", "dsr_weight", "dsr_poise", "dsr_slots", "dsr_load",
-    "casts", "casts_atn10", "casts_atn30", "casts_atn99"));
+    "casts", "casts_atn10", "casts_atn30", "casts_atn99", "school", "icon", "dsr_installed"));
 
 string Req(int[] r) => string.Join('/', r);
 string Num(double v) => Math.Round(v, 3).ToString(CultureInfo.InvariantCulture);
 int rowsOut = 0;
 
-void Emit(string kind, string slot, int id, string name, int[] req, double weight, double poise, int slots, double load)
+void Emit(string kind, string slot, int id, string name, int[] req, double weight, double poise, int slots, double load, int icon, string school = "")
 {
     var cells = new List<string> { id.ToString(), name, kind, slot, Req(req), Num(weight), Num(poise), slots.ToString(), Num(load) };
     string mapKind = kind is "head" or "chest" or "hands" or "legs" ? "armor" : kind is "ring" or "spell" ? kind : "weapon";
@@ -243,7 +260,7 @@ void Emit(string kind, string slot, int id, string name, int[] req, double weigh
     {
         // GearPort's DSR port is not installed yet. Its rows copy the source item's requirements and weight
         // (GearPort DsrWeapons.cs, DsrFromDs2.cs), so show those: DS2's for Bonfire's DS2 rows, else DS3's.
-        bool fromDs2 = id >= 40_000_000 && id < 60_000_000 || id >= 80_000_000;
+        bool fromDs2 = bonfireRows.Contains(id);
         var src = fromDs2 && toDs2.TryGetValue((mapKind, id), out var s) && Ds2Stats(mapKind, s.Id) is { } st ? (st.Req, st.Weight, st.Slots) : (req, weight, slots);
         cells.AddRange([d1.Id.ToString(), "pending", Req(src.Item1), Num(src.Item2), "", src.Item3.ToString(), ""]);
     }
@@ -251,6 +268,8 @@ void Emit(string kind, string slot, int id, string name, int[] req, double weigh
 
     var casts = kind == "spell" && spellCasts.TryGetValue(id, out var c) ? c : ["", "", "", ""];
     cells.AddRange(casts);
+    bool installed = installedRows == null || !toDsr.TryGetValue((mapKind, id), out var di) || installedRows[mapKind].ContainsKey(di.Id);
+    cells.AddRange([school, icon.ToString(), installed ? "1" : "0"]);
     sb.AppendLine(string.Join('\t', cells.Select(x => x.Replace('\t', ' '))));
     rowsOut++;
 }
@@ -268,26 +287,27 @@ foreach (var (id, w) in ds3Weapons.OrderBy(k => k.Key))
         : cat == 12 ? "shield" : cat is 10 or 11 ? "bow" : "weapon";
     Emit(kind, "hand", id, name,
         [(int)P.Get(w, "properStrength"), (int)P.Get(w, "properAgility"), (int)P.Get(w, "properMagic"), (int)P.Get(w, "properFaith"), (int)P.Get(w, "properLuck")],
-        P.Get(w, "weight"), 0, 0, 0);
+        P.Get(w, "weight"), 0, 0, 0, (int)P.Get(w, "iconId"));
 }
 foreach (var (id, a) in ds3Armor.OrderBy(k => k.Key))
 {
     if (id < 1_000_000) continue;                                 // DS1 leftovers and naked rows
     if (Ds3Name("armor", id) is not { } name || name.StartsWith('[')) continue;
     string slot = P.Get(a, "headEquip") != 0 ? "head" : P.Get(a, "bodyEquip") != 0 ? "chest" : P.Get(a, "armEquip") != 0 ? "hands" : "legs";
-    Emit(slot, slot, id, name, [0, 0, 0, 0, 0], P.Get(a, "weight"), Math.Round((1 - P.Get(a, "toughnessDamageCutRate")) * 100, 1), 0, 0);
+    Emit(slot, slot, id, name, [0, 0, 0, 0, 0], P.Get(a, "weight"), Math.Round((1 - P.Get(a, "toughnessDamageCutRate")) * 100, 1), 0, 0, (int)P.Get(a, "iconIdM"));
 }
 foreach (var (id, r) in ds3Rings.OrderBy(k => k.Key))
 {
     if (Ds3Name("ring", id) is not { } name || name.StartsWith('[')) continue;
     double load = ds3SpEffect.TryGetValue((int)P.Get(r, "refId"), out var se) ? P.Get(se, "equipWeightChangeRate") : 0;
-    Emit("ring", "ring", id, name, [0, 0, 0, 0, 0], P.Get(r, "weight"), 0, 0, load);
+    Emit("ring", "ring", id, name, [0, 0, 0, 0, 0], P.Get(r, "weight"), 0, 0, load, (int)P.Get(r, "iconId"));
 }
 foreach (var (id, m) in ds3Magic.OrderBy(k => k.Key))
 {
     if (Ds3Name("spell", id) is not { } name || name.StartsWith('[')) continue;
     Emit("spell", "spell", id, name, [0, 0, (int)P.Get(m, "requirementIntellect"), (int)P.Get(m, "requirementFaith"), (int)P.Get(m, "requirementLuck")],
-        0, 0, Math.Max(1, (int)P.Get(m, "slotLength")), 0);
+        0, 0, Math.Max(1, (int)P.Get(m, "slotLength")), 0, ds3Goods.TryGetValue(id, out var gd) ? (int)P.Get(gd, "iconId") : -1,
+        spellSchool.GetValueOrDefault(id) ?? SchoolOf((int)P.Get(m, "ezStateBehaviorType")));
 }
 Directory.CreateDirectory(outDir);
 File.WriteAllText(Path.Combine(outDir, "gear.tsv"), sb.ToString());
@@ -376,6 +396,9 @@ static string FindRepo()
         if (File.Exists(Path.Combine(d.FullName, "DSCollection.slnx"))) return d.FullName;
     throw new DirectoryNotFoundException("run inside the DSCollection repo or pass --repo");
 }
+
+// DS3 Magic.ezStateBehaviorType, checked against the spell table's schools for the spells both have.
+static string SchoolOf(int behavior) => behavior switch { 0 => "sorcery", 1 => "miracle", 2 => "pyromancy", _ => "" };
 
 static string? FirstFile(params string[] paths) => paths.FirstOrDefault(File.Exists);
 

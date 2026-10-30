@@ -8,14 +8,19 @@ rerun the generator after GearPort, Bonfire Collection or Echoes of Lordran chan
 dotnet run --project tools/DSCollection.PlannerData -- ^
   --ds3 C:\Modding\GearPort\out\ds3\Data0.bdt ^
   --ds2 C:\Modding\GearPort\out\ds2\regulation.bnd ^
-  --dsr "C:\Program Files (x86)\Steam\steamapps\common\DARK SOULS REMASTERED\param\GameParam\GameParam.parambnd.dcx" ^
+  --dsr C:\Modding\GearPort\out\dsr\param\GameParam\GameParam.parambnd.dcx ^
+  --dsr-installed "C:\Program Files (x86)\Steam\steamapps\common\DARK SOULS REMASTERED\param\GameParam\GameParam.parambnd.dcx" ^
   --gearport C:\Modding\GearPort\out ^
-  --spells <project files>\spells\spell-standard.tsv
+  --spells <project files>\spells\spell-standard.tsv ^
+  --ds2-armor-rows C:\Modding\BonfireCollection\src\BonfireCollection\Rules\ds2-armor-rows.tsv
 ```
 
 Inputs used for the committed files (2026-10-30): GearPort `out/ds3/Data0.bdt` (Bonfire Collection build + GearPort's
-DS1 ports), GearPort `out/ds2/regulation.bnd` (the Echoes pack with GearPort's DS3 ports merged), the installed DSR
-GameParam (spells and item-standard patches; GearPort's DSR ports were not installed yet, so those rows say `pending`).
+DS1 ports), GearPort `out/ds2/regulation.bnd` (the Echoes pack with GearPort's DS3 ports merged), GearPort's DSR build
+`out/dsr/param` (the ports' real numbers), and the installed DSR GameParam (`--dsr-installed`) to tell which ports are
+in the game yet: ports missing there have `dsr_installed` 0 and the planner says "built, not installed yet" until
+GearPort's install-dsr.cmd runs. `--ds2-armor-rows` is Bonfire Collection's Rules file: its DS2 armor rows moved to
+120,000,000+ (the copy in data/ref still lists the old 80M ids).
 
 ## gear.tsv
 
@@ -29,8 +34,11 @@ One row per DS3 item (base weapon rows, armor 1,000,000+, rings, spells), becaus
 | {game}_req | STR/DEX/INT/FTH/LCK requirements in that game |
 | {game}_weight, _poise, _slots, _load | Weight; poise (DS3 = 1 - toughnessDamageCutRate, DSR saDurability); attunement slots a spell takes; ring equip-load multiplier (SpEffect equipWeightChangeRate) |
 | casts, casts_atn10/30/99 | Spell casts from the unified spell table (DSR flat; DS2/DS3 scale with ATN) |
+| school | sorcery, miracle, pyromancy or hex (unified spell table; the planner checks for a catalyst that casts it) |
+| icon | DS3 menu icon id (menu_knowledge_NNNNN), -1 when none |
+| dsr_installed | 1 when the DSR item is in the installed GameParam, 0 for a GearPort port that is built but not installed |
 
-Ring tiers (+1..+3) use their base ring's counterpart. Bonfire Collection's DS2 rows in DS3 (40M+ weapons, 80M+ armor)
+Ring tiers (+1..+3) use their base ring's counterpart. Bonfire Collection's DS2 rows in DS3 (40M+ weapons, armor from its Rules file)
 map back to the DS2 item they came from, and to DSR through Echoes' shared items or GearPort's DS2 -> DSR ports.
 
 ## Attack rating files (DS3 and DSR)

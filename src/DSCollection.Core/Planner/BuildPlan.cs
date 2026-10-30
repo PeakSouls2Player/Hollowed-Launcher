@@ -71,6 +71,26 @@ public sealed class BuildPlan
         return path;
     }
 
+    /// <summary>The plan being edited, kept between launches (outside the saved-builds folder so it is not listed there).</summary>
+    public static string DraftPath =>
+        Path.Combine(Path.GetDirectoryName(DefaultDirectory)!, "planner-draft.json");
+
+    public void SaveDraft(string? path = null)
+    {
+        path ??= DraftPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, ToJson());
+    }
+
+    /// <summary>The draft left by the last session, or null when there is none or it cannot be read.</summary>
+    public static BuildPlan? LoadDraft(string? path = null)
+    {
+        path ??= DraftPath;
+        if (!File.Exists(path)) return null;
+        try { return FromJson(File.ReadAllText(path)); }
+        catch (Exception e) when (e is JsonException or InvalidDataException or ArgumentException or IOException) { return null; }
+    }
+
     public static IReadOnlyList<BuildPlan> LoadAll(string? directory = null)
     {
         directory ??= DefaultDirectory;
