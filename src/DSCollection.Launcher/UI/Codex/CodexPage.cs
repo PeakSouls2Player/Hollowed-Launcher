@@ -387,7 +387,10 @@ static class CodexUi
         card.AddChild(scroll);
         var content = Ui.VBox(12);
         content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        scroll.AddChild(Ui.Margin(content, 18, 10, 26, 18));
+        // The scroll only stretches a child that asks to expand; without it the page hugs its widest rule (600px).
+        var margin = Ui.Margin(content, 18, 10, 26, 18);
+        margin.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(margin);
         return (card, content, scroll);
     }
 
