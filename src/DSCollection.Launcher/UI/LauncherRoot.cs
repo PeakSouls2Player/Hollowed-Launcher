@@ -439,7 +439,8 @@ public partial class LauncherRoot : Control
 
     void UpdateCharacterChip()
     {
-        // One character across the Collection: the home game's.
+        // One character across the Collection: the home game's. (The roster outlives the window's nodes.)
+        if (!IsInstanceValid(this) || !IsInstanceValid(_nav)) return;
         var c = _roster.Home;
         if (c == null) _nav.SetCharacter("", _roster.Loaded ? "no character found" : "");
         else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}");
@@ -712,6 +713,16 @@ public partial class LauncherRoot : Control
         if (e.IsActionPressed("nav_prev")) { GoTo(_nav.StepGroup(-1)); AcceptEvent(); }
         else if (e.IsActionPressed("nav_next")) { GoTo(_nav.StepGroup(1)); AcceptEvent(); }
         else if (PadBack(e) || PadAction(e)) AcceptEvent();
+    }
+
+    public override void _ExitTree()
+    {
+        // The roster's reads finish on their own time: they must not reach this window's freed nodes.
+        if (_roster != null)
+        {
+            _roster.Changed -= UpdateCharacterChip;
+            _roster.Changed -= RecordJourney;
+        }
     }
 
     public override void _Notification(int what)

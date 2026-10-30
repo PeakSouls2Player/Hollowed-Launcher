@@ -129,6 +129,8 @@ public partial class NavBar : Control
 
     public void SetCharacter(string name, string detail)
     {
+        // A save read that finishes after the bar was freed (closing, a rebuilt window) has nothing to update.
+        if (!IsInstanceValid(this) || !IsInstanceValid(_who) || !IsInstanceValid(_whoSub)) return;
         _who.Text = name;
         _whoSub.Text = detail.ToUpperInvariant();
     }

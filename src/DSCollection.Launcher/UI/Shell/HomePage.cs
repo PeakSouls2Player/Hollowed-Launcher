@@ -36,6 +36,7 @@ public partial class HomePage : Control
     readonly Dictionary<Game, Control> _markers = new();
     readonly Dictionary<Game, Label> _progress = new();
     Button _travel = null!;
+    Control _statsRule = null!, _foot = null!;
     Label _cardCaption = null!, _name = null!, _line = null!, _souls = null!, _time = null!, _problem = null!;
     GridContainer _stats = null!;
     Control _card = null!;
@@ -244,7 +245,8 @@ public partial class HomePage : Control
         _cardCaption = Ui.Label("", "Caption");
         col.AddChild(_cardCaption);
         _name = Ui.Label("—", "TitleLabel");
-        _name.ClipText = true;
+        // Long titles ("Your own characters") wrap inside the card instead of running off its edge.
+        _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_name);
         _line = Ui.Label("", "ItalicLabel");
         col.AddChild(_line);
@@ -253,8 +255,10 @@ public partial class HomePage : Control
         _stats.AddThemeConstantOverride("h_separation", 18);
         _stats.AddThemeConstantOverride("v_separation", 2);
         col.AddChild(_stats);
-        col.AddChild(Ui.Margin(Ui.Rule(390), 0, 8, 0, 8));
+        _statsRule = Ui.Margin(Ui.Rule(390), 0, 8, 0, 8);
+        col.AddChild(_statsRule);
         var foot = Ui.HBox(24);
+        _foot = foot;
         _souls = Ui.Label("", "BodyLabel");
         _time = Ui.Label("", "BodyLabel");
         foot.AddChild(_souls);
@@ -289,6 +293,7 @@ public partial class HomePage : Control
     }
 
     Game? _hubWanted;
+    bool _othersStarted;
 
     /// <summary>
     /// Moves the bonfire to the world's hub (Firelink Shrine, Majula ...): read in the background, then a short fade
@@ -298,7 +303,8 @@ public partial class HomePage : Control
     {
         if (_view.Bonfire is not { } scene || _hubWanted == game) return;
         _hubWanted = game;
-        await BonfireScene.Load(game);
+        // The cached scene (or, the first time, the map) is read off the main thread before the view fades.
+        await BonfireScene.Prepare(game);
         if (_hubWanted != game || !IsInsideTree()) return;
         var fade = _view.CreateTween();
         fade.TweenProperty(_view, "modulate:a", 0f, 0.25f).SetTrans(Tween.TransitionType.Sine);
@@ -306,6 +312,8 @@ public partial class HomePage : Control
         await scene.ShowHubAsync(game);
         if (_hubWanted != game || !IsInsideTree()) return;
         _view.CreateTween().TweenProperty(_view, "modulate:a", 1f, 0.5f).SetTrans(Tween.TransitionType.Sine);
+        // Then the other worlds, so a switch shows them at once.
+        if (!_othersStarted) { _othersStarted = true; _ = scene.PrepareOtherHubsAsync(game); }
     }
 
     void Refresh()
@@ -334,6 +342,8 @@ public partial class HomePage : Control
         {
             // Classic: no shared character; the game's own title screen picks one of its characters.
             _cardCaption.Text = "CLASSIC";
+            // No stats in Classic: one rule under the title, not an empty block between two.
+            _stats.Visible = _statsRule.Visible = _foot.Visible = false;
             _name.Text = "Your own characters";
             _line.Text = $"{WorldStyle.For(game).Title} as it ships";
             _souls.Text = "";
@@ -351,6 +361,7 @@ public partial class HomePage : Control
             }
             return;
         }
+        _stats.Visible = _statsRule.Visible = _foot.Visible = true;
         if (c != null && c != _shown)
         {
             _shown = c;

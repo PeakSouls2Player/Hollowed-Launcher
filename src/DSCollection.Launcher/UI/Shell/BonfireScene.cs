@@ -192,18 +192,8 @@ public partial class BonfireScene : Node3D
         _wantedHub = game;
         if (!_hubs.ContainsKey(game))
         {
-            var map = await Load(game);
+            await EnsureHub(game);
             if (_wantedHub != game || !IsInsideTree()) return;
-            if (map != null && map.Pieces.Count > 0 && !_hubs.ContainsKey(game))
-            {
-                var node = new Node3D { Name = $"Hub_{game}", Visible = false, RotationDegrees = new Vector3(0, ViewYaw(game), 0) };
-                _fire.AddChild(node);
-                _hubs[game] = node;
-                ulong t0 = Time.GetTicksMsec();
-                await BuildHub(node, map);
-                GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
-                if (_wantedHub != game || !IsInsideTree()) return;
-            }
         }
         foreach (var (g, node) in _hubs) node.Visible = g == game;
         bool real = _hubs.ContainsKey(game);
@@ -245,6 +235,61 @@ public partial class BonfireScene : Node3D
             Framing = framing;
             InHub = real;
             FramingChanged?.Invoke();
+        }
+    }
+
+    readonly Dictionary<Game, Task> _hubBuilds = new();
+
+    /// <summary>
+    /// Puts a world's hub (hidden) round the fire: from its cache when there is one, else read and built, then cached.
+    /// Once per world; a second call waits on the first. Nothing happens for a world without a hub or game data.
+    /// </summary>
+    Task EnsureHub(Game game)
+    {
+        if (_hubBuilds.TryGetValue(game, out var running)) return running;
+        return _hubBuilds[game] = BuildOrRestore(game);
+    }
+
+    async Task BuildOrRestore(Game game)
+    {
+        ulong t0 = Time.GetTicksMsec();
+        if (await CachedScene(game) is { } packed && IsInsideTree() && packed.Instantiate() is Node3D cached)
+        {
+            AddHub(game, cached);
+            GD.Print($"Hub {game}: shown from the cache in {Time.GetTicksMsec() - t0} ms");
+            return;
+        }
+        var map = await Load(game);
+        if (map == null || map.Pieces.Count == 0 || !IsInsideTree()) return;
+        var content = new Node3D { Name = "Content" };
+        AddHub(game, content);
+        t0 = Time.GetTicksMsec();
+        await BuildHub(content, map);
+        if (!IsInsideTree()) return;
+        GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
+        SaveCache(game, content);
+    }
+
+    void AddHub(Game game, Node3D content)
+    {
+        var node = new Node3D { Name = $"Hub_{game}", Visible = false, RotationDegrees = new Vector3(0, ViewYaw(game), 0) };
+        node.AddChild(content);
+        _fire.AddChild(node);
+        _hubs[game] = node;
+    }
+
+    /// <summary>
+    /// After the shown world's hub is up: the other worlds' hubs get ready one by one in the background (from their
+    /// caches, or built and cached), so switching worlds on Home is instant.
+    /// </summary>
+    public async Task PrepareOtherHubsAsync(Game shown)
+    {
+        foreach (var game in new[] { Game.Ds3, Game.Ds2, Game.Dsr })
+        {
+            if (game == shown || SpecFor(game) == null) continue;
+            if (!await Prepare(game) || !IsInsideTree()) continue;
+            await EnsureHub(game);
+            if (!IsInsideTree()) return;
         }
     }
 

@@ -9,6 +9,8 @@ config/name="DSCollection"
 config/description="One character for Dark Souls Remastered, Dark Souls II: SotFS and Dark Souls III."
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
 
 [display]
 
