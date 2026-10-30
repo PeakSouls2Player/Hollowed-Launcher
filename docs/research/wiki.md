@@ -58,6 +58,20 @@ On Michael's files: DSR 821, DS2 1,253, DS3 1,733 descriptions.
 `LoreCodex` marks an entry unlocked when the item (any upgrade or infusion) is in a save's inventory or its boss is
 felled (boss souls), and links the same item across games by name.
 
+## Where to get it
+
+`Core/Wiki/ItemSources.cs` answers "where do I get this?" for an item in one game, from the pages already imported:
+the item page's Availability / Location / Acquisition section (any heading level; the infobox's `found` line when
+there is none), split into one way per top-level bullet, paragraph or table, each tagged Found, Drop, Merchant, Boss
+soul, Trade, Reward or Starting gift from its words. Then every enemy and merchant page of that game whose Drops or
+Wares list names the item (Fandom's `{{Drops}}` / `{{Wares}}` templates, the DS2 wiki's tables), unless the
+availability text already links that page. Only a page about that game counts (a bare title that redirects to a
+disambiguation page is retried with "(Dark Souls II)" etc.). Coverage on 2026-10-30, master catalog items with a
+vanilla id: DS1 489/519, DS2 856/879, DS3 749/791; the misses are gestures, cut items and a few set pieces without
+pages of their own. Shown by `UI/Codex/ItemSourcesView` under the Lore tab's entries (the item and its counterparts in
+the other games) and under Character > Inventory's selected item (its home world first, then the worlds the catalog
+maps it to), each with the page's credit. CLI: `dsc wiki sources <item> [--game ds3]`.
+
 ## NPC questlines
 
 `data/npcs/npcs.tsv` (written for DSCollection) lists who to follow, where they are first met and what is easy to

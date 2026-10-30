@@ -13,6 +13,7 @@ public static class WikiCommands
           dsc wiki status [--root DIR]
           dsc wiki search <words> [--game dsr|ds2|ds3] [--root DIR]
           dsc wiki show <title> [--game dsr|ds2|ds3] [--root DIR]
+          dsc wiki sources <item> [--game dsr|ds2|ds3] [--root DIR]
           dsc lore <dsr item.msgbnd.dcx> <ds2 menu\text\english> <ds3 item_dlc2.msgbnd.dcx> [<words>] [--pictures [--download]]
 
         dsc wiki import copies a wiki's article text into %LocalAppData%\DSCollection\wiki for the Codex page:
@@ -20,6 +21,7 @@ public static class WikiCommands
         that changed. Stop it any time; the next run carries on. --dump reads a MediaWiki XML export instead of the
         API. Only openly licensed wikis are offered; each page keeps its credit and license. --images: each page's main
         picture (default), every picture, or none; pictures stay on this PC (they are FromSoftware's, not CC BY-SA).
+        dsc wiki sources lists where to get an item in each game (or one game): places, drops, merchants, trades.
         dsc lore --pictures counts the Lore entries and bosses with a wiki picture; --download fetches the missing ones.
         """;
 
@@ -113,6 +115,29 @@ public static class WikiCommands
                 output.WriteLine(Wikitext.PlainText(doc.Bbcode));
                 output.WriteLine();
                 output.WriteLine(Wikitext.PlainText(lib.CreditOf(page)));
+                return 0;
+            }
+            case "sources":
+            {
+                var lib = WikiLibrary.Load(root);
+                var sources = new ItemSources(lib);
+                string name = string.Join(' ', words);
+                var games = game is { } one ? [one] : Enum.GetValues<Game>();
+                var found = sources.Across(games.Select(g => (name, g)));
+                if (found.Count == 0)
+                {
+                    error.WriteLine("no wiki page lists where to get that");
+                    return 1;
+                }
+                foreach (var s in found)
+                {
+                    output.WriteLine($"{GameNames.Short(s.Game)}: {s.Page.Title}  [{string.Join(", ", s.Kinds.Select(ItemSources.KindLabel))}]");
+                    foreach (var e in s.Entries)
+                        output.WriteLine($"  - ({string.Join(", ", e.Kinds.Select(ItemSources.KindLabel))}) {Wikitext.PlainText(e.Bbcode).Replace("\n", "\n    ")}");
+                    foreach (var l in s.ListedBy)
+                        output.WriteLine($"  * {ItemSources.KindLabel(l.Kind)}: {l.Name}{(l.Detail.Length > 0 ? $" ({l.Detail})" : "")}");
+                    output.WriteLine($"  {Wikitext.PlainText(s.Credit)}");
+                }
                 return 0;
             }
             default:

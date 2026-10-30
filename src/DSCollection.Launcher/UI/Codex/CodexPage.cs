@@ -195,7 +195,7 @@ public partial class CodexPage : Control
     {
         if (_loading != null || _data != null) return;
         var settings = _settings;
-        _loading = Task.Run(() => CodexData.Load(settings)).ContinueWith(t => Callable.From(() =>
+        _loading = CodexData.Shared(settings).ContinueWith(t => Callable.From(() =>
         {
             if (!IsInstanceValid(this) || IsQueuedForDeletion()) return;
             // Off the tree for now (a page swap at startup): fill it when it comes back.

@@ -176,7 +176,13 @@ public partial class LoreView : HBoxContainer
         row.AddChild(text);
         _content.AddChild(row);
         Picture(e, icon);
-        Links(e.Name, e.Game, codex.Counterparts(e).ToList());
+        var counterparts = codex.Counterparts(e).ToList();
+        Links(e.Name, e.Game, counterparts);
+        if (_page.Data is { } data)
+        {
+            var items = counterparts.Select(o => (o.Name, o.Game)).Prepend((e.Name, e.Game)).ToList();
+            ItemSourcesView.Fill(_content, () => data.Sources.Across(items, e.Game), (meta, game) => _page.FollowLink(meta, game));
+        }
     }
 
     void ShowBoss(BossLore b)

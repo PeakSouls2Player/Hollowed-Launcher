@@ -197,6 +197,7 @@ public partial class LauncherRoot : Control
         // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
         carried.Loadout = _inventory;
+        carried.WikiRequested += (meta, game) => { GoToPage("Codex"); _codex.FollowLink(meta, game); };
         AddPage(carried);
 
         var bonfires = new BonfiresPage(_roster, _settings);

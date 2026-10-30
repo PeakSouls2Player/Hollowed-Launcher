@@ -63,6 +63,9 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     /// </summary>
     public InventoryScreen? Loadout { get; set; }
 
+    /// <summary>A wiki link in "Where to get it": the root opens that page in the Codex (meta "page:Title", and the game).</summary>
+    public event Action<string, Game>? WikiRequested;
+
     public InventoryBrowser(Roster roster, LauncherSettings settings)
     {
         _roster = roster;
@@ -84,6 +87,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             "ds3" => Game.Ds3,
             _ => null,
         };
+        // DSC_INV_SEARCH=<words> opens with that search typed, so the first match is the selected item.
+        if (System.Environment.GetEnvironmentVariable("DSC_INV_SEARCH") is { Length: > 0 } startSearch) _search.Text = startSearch;
         _railButtons[RailKey(_category)].SetPressedNoSignal(true);
         _chips[_world?.ToString() ?? "All"].SetPressedNoSignal(true);
         _roster.Changed += Reload;
@@ -673,6 +678,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
                 : InventoryData.ProblemOf(item.HeldIn) ?? (InventoryData.Loading(item.HeldIn) ? "Reading item data…" : $"No {ChipLabel(item.HeldIn)} item data."), "DimLabel");
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _detail.AddChild(l);
+            AddSources(item);
             return;
         }
 
@@ -704,6 +710,26 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _detail.AddChild(Ui.Margin(l, 0, 8, 0, 0));
         }
+        AddSources(item);
+    }
+
+    /// <summary>
+    /// "Where to get it" in each world that has the item: its own world first (an item from another world is found
+    /// only there), then the others the catalog maps it to. From the wikis the Codex imported.
+    /// </summary>
+    void AddSources(OwnedItem item)
+    {
+        var items = new List<(string Name, Game Game)> { (item.HeldIn == item.Origin ? item.Name : item.Catalog?.Name ?? item.Name, item.Origin) };
+        if (item.Catalog is { } c)
+            foreach (var g in Worlds.Where(g => g != item.Origin && c.For(g).Present))
+                items.Add((g == item.HeldIn ? item.Name : c.Name, g));
+        if (item.Name.StartsWith('#')) return;
+        var data = DSCollection.Launcher.UI.Codex.CodexData.Shared(_settings);
+        DSCollection.Launcher.UI.Codex.ItemSourcesView.Fill(_detail, () => data.Result.Sources.Across(items, item.Origin), (meta, game) =>
+        {
+            if (meta.StartsWith("web:")) OS.ShellOpen(meta[4..]);
+            else WikiRequested?.Invoke(meta, game);
+        }, textSize: 16, cap: 5);
     }
 
     // ================================================================ pad

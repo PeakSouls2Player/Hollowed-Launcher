@@ -13,9 +13,25 @@ namespace DSCollection.Launcher.UI.Codex;
 public sealed class CodexData
 {
     public WikiLibrary Wiki { get; private set; } = new([]);
+    ItemSources? _sources;
+    /// <summary>"Where to get it" for items, over <see cref="Wiki"/> (made on first use, remade after a wiki reload).</summary>
+    public ItemSources Sources => _sources ??= new ItemSources(Wiki);
     public IReadOnlyList<LoreEntry> GameText { get; private set; } = [];
     public NpcQuests Npcs { get; private set; } = new([], NpcQuests.DefaultProgressPath);
     public List<string> Problems { get; } = [];
+
+    static Task<CodexData>? _shared;
+
+    /// <summary>
+    /// The one copy every page reads (the Codex, Inventory's "Where to get it"), loaded once in the background. A
+    /// failed load is tried again on the next call.
+    /// </summary>
+    public static Task<CodexData> Shared(LauncherSettings settings)
+    {
+        var task = _shared;
+        if (task == null || task.IsFaulted || task.IsCanceled) _shared = task = Task.Run(() => Load(settings));
+        return task;
+    }
 
     public static CodexData Load(LauncherSettings settings)
     {
@@ -46,7 +62,11 @@ public sealed class CodexData
         return data;
     }
 
-    public void ReloadWiki() => Wiki = WikiLibrary.Load();
+    public void ReloadWiki()
+    {
+        Wiki = WikiLibrary.Load();
+        _sources = null;
+    }
 
     /// <summary>DSR keeps its texts loose in the install: msg\ENGLISH\item.msgbnd.dcx.</summary>
     static string? DsrText(LauncherSettings s) =>

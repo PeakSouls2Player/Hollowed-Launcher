@@ -21,6 +21,8 @@ public sealed class WikiLibrary
     WikiSearch? _search;
     public IReadOnlyList<WikiSourceInfo> Sources { get; }
     public IReadOnlyCollection<WikiPage> Pages => _byTitle.Values;
+    /// <summary>Every page of every wiki, including a title both wikis have (which <see cref="Pages"/> holds once).</summary>
+    public IReadOnlyList<WikiPage> AllPages => _all;
     public bool IsEmpty => _byTitle.Count == 0;
 
     public WikiLibrary(IEnumerable<(WikiSource Source, IEnumerable<WikiPage> Pages, IEnumerable<(string From, string To)> Redirects, WikiSourceInfo? Info)> sources)
