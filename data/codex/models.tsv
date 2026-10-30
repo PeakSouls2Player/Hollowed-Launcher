@@ -3,6 +3,7 @@ game	title	chr	pose	chara_init	note
 # chr: the creature model (Smithbox Aliases Characters.json names matched to the wiki's enemy and NPC pages), or 'human' for an
 # armoured human drawn as a player in the gear of CharaInitParam row chara_init (DSR GameParam, DS3 regulation).
 # pose: action (an attack frame, data/ref/poses/codex) or idle (standing; NPCs). Rows are checked by hand where noted.
+# Not listed: DS3's "Lords of Cinder" (a page about the four lords; c5280 is the Soul of Cinder, shown on its own page).
 ds2	Acid Horn Beetle	c2051	action	-	Smithbox: Acid Horn Beetle
 ds2	Alonne Knight	c3190	action	-	Smithbox: Alonne Knight
 ds2	Alsanna, Silent Oracle	c6580	idle	-	Smithbox: Alsanna, Silent Oracle
@@ -155,7 +156,6 @@ ds3	Irithyllian Slave	c1350	action	-	Smithbox: Irithyllian Slave
 ds3	Jailer	c2230	action	-	Smithbox: Jailer
 ds3	Large Hollow Soldier	c1105	action	-	Smithbox: Large Hollow Soldier
 ds3	Lesser Crab	c2271	action	-	Smithbox: Lesser Crab
-ds3	Lords of Cinder	c5280	idle	-	Smithbox: Lords of Cinder
 ds3	Lothric Priest	c1442	action	-	Smithbox: Lothric Priest
 ds3	Ludleth of Courland	c1450	idle	-	Smithbox: Ludleth of Courland
 ds3	Lycanthrope	c1360	action	-	Smithbox: Lycanthrope
