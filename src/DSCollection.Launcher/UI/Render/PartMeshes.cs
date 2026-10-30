@@ -67,10 +67,18 @@ public sealed class PartMeshes
             mat.AlbedoTexture = albedo;
             // Eyes keep their whites: only the iris takes the colour, so tint them halfway.
             mat.AlbedoColor = eye ? Colors.White.Lerp(tint, 0.5f) : tint;
-            mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-            // Hair cards fade out at the tips; a lower cut keeps them full.
-            mat.AlphaScissorThreshold = hair ? 0.3f : 0.5f;
-            mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
+            // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
+            // metal and cloth keep other data there).
+            bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
+                          || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
+                          || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
+            if (cutout)
+            {
+                mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+                // Hair cards fade out at the tips; a lower cut keeps them full.
+                mat.AlphaScissorThreshold = hair ? 0.3f : 0.5f;
+                mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
+            }
         }
         else mat.AlbedoColor = skin ? Tint(skinColor) * 0.8f : hair ? new Color("2b2420") : new Color("6b6457");
         if (skin)

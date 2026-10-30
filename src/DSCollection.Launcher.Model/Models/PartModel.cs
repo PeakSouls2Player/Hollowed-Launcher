@@ -40,7 +40,7 @@ public sealed class PartModel
     /// </summary>
     public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null)
     {
-        var bnd = BND4.Read(path);
+        var bnd = ReadBinder(path);
         var flverFile = FlverOf(bnd) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
         var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in bnd.Files.Where(f => f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase)))
@@ -51,8 +51,11 @@ public sealed class PartModel
         return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures);
     }
 
+    /// <summary>A binder file: BND3 (DSR) or BND4 (DS2, DS3), compressed or not.</summary>
+    internal static IBinder ReadBinder(string path) => BND3.Is(path) ? BND3.Read(path) : BND4.Read(path);
+
     /// <summary>The model in a binder: ".flver" in DS3, ".flv" in DS2.</summary>
-    internal static BinderFile? FlverOf(BND4 bnd) => bnd.Files.FirstOrDefault(f =>
+    internal static BinderFile? FlverOf(IBinder bnd) => bnd.Files.FirstOrDefault(f =>
         f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
 
     public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures)
@@ -60,15 +63,16 @@ public sealed class PartModel
         var materials = flver.Materials.Select(m => new PartMaterial(
             m.Name,
             Path.GetFileName(m.MTD ?? ""),
-            FindTexture(m, textures, "AlbedoMap", "g_DiffuseTexture", "_a"),
-            FindTexture(m, textures, "NormalMap", "g_BumpmapTexture", "_n"),
-            FindTexture(m, textures, "ReflectanceMap", "g_SpecularTexture", "_r"))).ToList();
+            FindTexture(m, textures, "AlbedoMap", "g_Diffuse", "_a"),
+            FindTexture(m, textures, "NormalMap", "g_Bumpmap", "_n"),
+            FindTexture(m, textures, "ReflectanceMap", "g_Specular", "_r"))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)
         {
             var faceSet = mesh.FaceSets.FirstOrDefault(fs => fs.Flags == FLVER2.FaceSet.FSFlags.None) ?? mesh.FaceSets.FirstOrDefault();
-            if (faceSet == null || mesh.Vertices.Count == 0) continue;
+            // Some DSR face meshes carry no positions (FaceGen fills them in at run time); skip those.
+            if (faceSet == null || mesh.Vertices.Count == 0 || mesh.Vertices[0].Positions.Count == 0) continue;
             var tri = faceSet.Triangulate(allowPrimitiveRestarts: mesh.Vertices.Count < ushort.MaxValue);
             int n = mesh.Vertices.Count;
             var pos = new float[n * 3];
@@ -166,7 +170,7 @@ public sealed class Skeleton
 
     public static Skeleton ReadChrbnd(string path)
     {
-        var file = PartModel.FlverOf(BND4.Read(path)) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
+        var file = PartModel.FlverOf(PartModel.ReadBinder(path)) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
         return FromFlver(FLVER2.Read(file.Bytes));
     }
 

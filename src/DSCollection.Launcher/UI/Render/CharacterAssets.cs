@@ -13,6 +13,7 @@ public static class CharacterAssets
 {
     static Task<Ds3CharacterAssembler?> _assembler = Task.FromResult<Ds3CharacterAssembler?>(null);
     static Lazy<Ds2CharacterAssembler?> _ds2 = new(() => null);
+    static Lazy<Ds3CharacterAssembler?> _dsr = new(() => null);
     static bool _configured;
 
     public static string? Problem { get; private set; } = "3D data not configured.";
@@ -55,6 +56,26 @@ public static class CharacterAssets
             try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         });
+        _dsr = new(() =>
+        {
+            // DSR's own parts, skeleton and params from the install (read only), GearPort's converted DS3 gear first.
+            string install = settings.InstallDirOf(Game.Dsr);
+            string gameParam = Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx");
+            string paramdefs = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
+            string gearPort = Path.Combine(settings.ResolveGearPortOut(), "dsr");
+            if (!File.Exists(gameParam) || !File.Exists(paramdefs)) return null;
+            try
+            {
+                return new Ds3CharacterAssembler([gearPort, install], new DsrModelTable(gameParam, paramdefs, gearPort))
+                {
+                    DrawModelZero = true,
+                    // DSR's player face is FaceGen-made at run time; FC_M_9000 is its stock full head.
+                    BodyParts = ["FC_M_9000", "HR_M_0001"],
+                    RestPose = Pose.DsrRest,
+                };
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+        });
         Problem = null;
         _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
         {
@@ -73,8 +94,8 @@ public static class CharacterAssets
 
     /// <summary>
     /// Builds the character wearing a loadout, off the main thread, on <paramref name="body"/>'s body (DS3 by default;
-    /// DS2 draws GearPort's DS2 versions of the gear; DSR is not drawn yet and falls back to DS3). Null when there is
-    /// no 3D data.
+    /// DS2 and DSR draw GearPort's versions of the gear on those games' bodies, and fall back to DS3 when their data
+    /// is missing). Null when there is no 3D data.
     /// </summary>
     public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null, Game body = Game.Ds3)
     {
@@ -87,6 +108,8 @@ public static class CharacterAssets
         var look = Appearance.Of(draft.Character) ?? Appearance.Default;
         if (body == Game.Ds2 && _ds2.Value is { } ds2)
             return await Task.Run(() => ds2.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, null, look)).ConfigureAwait(false);
+        if (body == Game.Dsr && _dsr.Value is { } dsr)
+            return await Task.Run(() => dsr.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left)).ConfigureAwait(false);
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
     }
 

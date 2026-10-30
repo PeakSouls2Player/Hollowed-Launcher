@@ -167,7 +167,7 @@ public partial class CharacterView : SubViewportContainer
 
     /// <summary>
     /// The game whose body, face and skeleton the one (DS3) character is drawn on; the gear and stats stay the same.
-    /// DS2 draws DS2's body with GearPort's DS2 versions of the gear; DSR is not drawn yet and shows the DS3 body.
+    /// DS2 and DSR draw that game's body with GearPort's versions of the gear.
     /// </summary>
     public DSCollection.Core.Model.Game Presentation { get; private set; } = DSCollection.Core.Model.Game.Ds3;
 

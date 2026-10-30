@@ -8,16 +8,28 @@ namespace DSCollection.Launcher.Model.Models;
 /// <summary>An armor row's model: which parts file and which mask groups of the other parts it hides.</summary>
 public sealed record ArmorModel(int Id, SlotKind Slot, int ModelId, int Gender, IReadOnlySet<int> HiddenGroups);
 
+/// <summary>Where a game's armor and weapon models come from: model ids and hiding rules per item row.</summary>
+public interface IPartTable
+{
+    /// <summary>Where the rows were read from, for notes.</summary>
+    string Source { get; }
+    ArmorModel? Armor(int id);
+    /// <summary>The bare row of a slot: no model (or the bare model 0), but its masks pick the bare skin.</summary>
+    ArmorModel? Bare(SlotKind slot);
+    int? WeaponModel(int id);
+}
+
 /// <summary>
 /// DS3 armor and weapon model ids, read from a regulation (Data0.bdt) with the Smithbox/Paramdex layouts in
 /// data/ref/paramdefs/DS3. With Bonfire Collection's regulation this also covers the DS2 rows (40000000+, 80000000+).
 /// </summary>
-public sealed class Ds3ModelTable
+public sealed class Ds3ModelTable : IPartTable
 {
     readonly Dictionary<int, ArmorModel> _armor = new();
     readonly Dictionary<int, int> _weapons = new();
 
     public string Regulation { get; }
+    public string Source => Path.GetFileName(Regulation);
     public int ArmorRows => _armor.Count;
     public int WeaponRows => _weapons.Count;
 
@@ -92,21 +104,30 @@ public sealed record AssembledCharacter(IReadOnlyList<PlacedPart> Parts, IReadOn
 public sealed class Ds3CharacterAssembler
 {
     readonly IReadOnlyList<string> _dataDirs;
-    readonly Ds3ModelTable _table;
+    readonly IPartTable _table;
+    readonly string _skeletonFile;
     readonly ConcurrentDictionary<string, PartModel?> _cache = new(StringComparer.OrdinalIgnoreCase);
     readonly Lazy<Skeleton?> _skeleton;
     readonly Lazy<IReadOnlyDictionary<string, byte[]>> _commonBody;
 
     /// <param name="dataDirs">Unpacked DS3 folders holding parts\ and chr\, searched in order (mod build first).</param>
-    public Ds3CharacterAssembler(IReadOnlyList<string> dataDirs, Ds3ModelTable table)
+    /// <param name="skeletonFile">The player's chr binder in chr\ (DS3 and DSR both use c0000.chrbnd.dcx).</param>
+    public Ds3CharacterAssembler(IReadOnlyList<string> dataDirs, IPartTable table, string skeletonFile = "c0000.chrbnd.dcx")
     {
         _dataDirs = dataDirs;
         _table = table;
-        _skeleton = new(() => Find("chr", "c0000.chrbnd.dcx") is { } p ? Skeleton.ReadChrbnd(p) : null);
+        _skeletonFile = skeletonFile;
+        _skeleton = new(() => Find("chr", _skeletonFile) is { } p ? Skeleton.ReadChrbnd(p) : null);
         _commonBody = new(ReadCommonBody);
     }
 
-    public Ds3ModelTable Table => _table;
+    public IPartTable Table => _table;
+
+    /// <summary>Draw model 0 of a slot (DSR's bare body parts BD_M_0000 and so on) instead of nothing.</summary>
+    public bool DrawModelZero { get; set; }
+
+    /// <summary>The rest pose used when Assemble is given none.</summary>
+    public Pose RestPose { get; set; } = Pose.Rest;
 
     /// <summary>
     /// Body and head parts under the armor, in DS3's facegen split: FC_M_0000 is the whole bare body (in mask groups),
@@ -119,7 +140,7 @@ public sealed class Ds3CharacterAssembler
         Appearance? look = null)
     {
         IReadOnlyList<string> bodyParts = look != null ? ["FC_M_0000", .. look.HeadParts()] : BodyParts;
-        pose ??= Pose.Rest;
+        pose ??= RestPose;
         var skeleton = _skeleton.Value;
         var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
@@ -127,7 +148,7 @@ public sealed class Ds3CharacterAssembler
         foreach (var (slot, id) in new[] { (SlotKind.Head, head), (SlotKind.Chest, chest), (SlotKind.Hands, hands), (SlotKind.Legs, legs) })
         {
             var a = id is int v ? _table.Armor(v) : null;
-            if (id is int missing && a == null) notes.Add($"{slot}: armor row {missing} is not in {Path.GetFileName(_table.Regulation)}");
+            if (id is int missing && a == null) notes.Add($"{slot}: armor row {missing} is not in {_table.Source}");
             if ((a ?? _table.Bare(slot)) is { } use) armor.Add(use);
         }
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups));
@@ -155,7 +176,7 @@ public sealed class Ds3CharacterAssembler
             Add(body.StartsWith("FC", StringComparison.OrdinalIgnoreCase) ? "Face" : body, LoadPart(body), Matrix4x4.Identity);
         foreach (var a in armor)
         {
-            if (a.ModelId == 0) continue;
+            if (a.ModelId == 0 && !DrawModelZero) continue;
             string prefix = a.Slot switch { SlotKind.Head => "HD", SlotKind.Chest => "BD", SlotKind.Hands => "AM", _ => "LG" };
             var model = LoadPart($"{prefix}_M_{a.ModelId:D4}") ?? LoadPart($"{prefix}_A_{a.ModelId:D4}") ?? LoadPart($"{prefix}_F_{a.ModelId:D4}");
             if (model == null) notes.Add($"{a.Slot}: no parts file for model {prefix}_*_{a.ModelId:D4}");
@@ -236,14 +257,14 @@ public sealed class Ds3CharacterAssembler
         {
             try
             {
-                foreach (var f in BND4.Read(lowPath).Files.Where(f => f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase)))
+                foreach (var f in PartModel.ReadBinder(lowPath).Files.Where(f => f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase)))
                     foreach (var t in TPF.Read(f.Bytes).Textures) extra.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
             }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) { extra.Clear(); }
         }
-        // Skin, underwear and body-hair textures of the bare body and face live in parts\common_body.tpf.
-        if (n.StartsWith("FC_") || n.StartsWith("FG_") || n.StartsWith("HR_"))
-            foreach (var (k, v) in _commonBody.Value) extra.TryAdd(k, v);
+        // Skin, underwear and body-hair textures of the bare body and face live in parts\common_body.tpf (DS3) or
+        // parts\Common_Body.tpf (DSR).
+        foreach (var (k, v) in _commonBody.Value) extra.TryAdd(k, v);
         try { return PartModel.ReadPartsbnd(path, extra); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
@@ -251,7 +272,7 @@ public sealed class Ds3CharacterAssembler
     IReadOnlyDictionary<string, byte[]> ReadCommonBody()
     {
         var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in new[] { "common_body.tpf.dcx", "common_body_m.tpf.dcx" })
+        foreach (var file in new[] { "common_body.tpf.dcx", "common_body_m.tpf.dcx", "Common_Body.tpf", "Common_Body_M.tpf" })
         {
             if (Find("parts", file) is not { } path) continue;
             try
@@ -265,11 +286,13 @@ public sealed class Ds3CharacterAssembler
 
     string? Find(string folder, string file)
     {
+        // DS3's files are lower case, DSR's upper case; on a case-sensitive file system try both.
         foreach (var dir in _dataDirs)
-        {
-            string p = Path.Combine(dir, folder, file);
-            if (File.Exists(p)) return p;
-        }
+            foreach (var name in new[] { file, file.ToUpperInvariant().Replace(".PARTSBND.DCX", ".partsbnd.dcx").Replace(".TPF", ".tpf") })
+            {
+                string p = Path.Combine(dir, folder, name);
+                if (File.Exists(p)) return p;
+            }
         return null;
     }
 }

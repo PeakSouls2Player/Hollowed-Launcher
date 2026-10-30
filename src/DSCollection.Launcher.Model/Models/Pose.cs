@@ -83,6 +83,16 @@ public sealed class Pose
         new("R_Forearm", Vector3.UnitX, 15f), new("R_ForeTwist", Vector3.UnitX, 15f), new("R_Elbow", Vector3.UnitX, 7f),
     ], Rest.Grips);
 
+    /// <summary><see cref="Rest"/> on DSR's skeleton, whose bind pose is a full T. Its upper-arm twist bones are
+    /// siblings of the upper arms and its forearm twist bones children of them, so they get the same turns.</summary>
+    public static Pose DsrRest { get; } = new("DsrRest",
+    [
+        new("L_UpperArm", Vector3.UnitZ, 74f), new("LUpArmTwist", Vector3.UnitZ, 74f),
+        new("R_UpperArm", Vector3.UnitZ, -74f), new("RUpArmTwist", Vector3.UnitZ, -74f),
+        new("L_Forearm", Vector3.UnitX, 18f), new("L_ForeTwist", Vector3.UnitX, 18f),
+        new("R_Forearm", Vector3.UnitX, 18f), new("R_ForeTwist", Vector3.UnitX, 18f),
+    ], Rest.Grips);
+
     public IReadOnlyDictionary<string, Matrix4x4> Solve(Skeleton skeleton)
     {
         var turns = Turns.GroupBy(t => t.Bone).ToDictionary(g => g.Key, g => g.ToList());
