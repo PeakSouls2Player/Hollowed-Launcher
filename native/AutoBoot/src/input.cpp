@@ -155,14 +155,18 @@ bool GameHasFocus() {
 
 bool Tap(WORD vk, DWORD holdMs) {
     if (!GameHasFocus()) return false;  // never type into another program
+    // Both the virtual key and the scan code: Michael's keys.ps1 found that DS3 ignores
+    // KEYEVENTF_SCANCODE-only input.
     WORD scan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    bool extended = vk == VK_UP || vk == VK_DOWN || vk == VK_LEFT || vk == VK_RIGHT;
     INPUT in[1] = {};
     in[0].type = INPUT_KEYBOARD;
+    in[0].ki.wVk = vk;
     in[0].ki.wScan = scan;
-    in[0].ki.dwFlags = KEYEVENTF_SCANCODE;
+    in[0].ki.dwFlags = extended ? KEYEVENTF_EXTENDEDKEY : 0;
     SendInput(1, in, sizeof(INPUT));
     Sleep(holdMs);
-    in[0].ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
+    in[0].ki.dwFlags |= KEYEVENTF_KEYUP;
     SendInput(1, in, sizeof(INPUT));
     return true;
 }

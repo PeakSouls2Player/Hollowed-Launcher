@@ -22,6 +22,7 @@
     <None Include="..\..\data\bosses\*.tsv" LinkBase="data\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\*.tsv" LinkBase="data\ref" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\native\AutoBoot\prebuilt\dscboot.dll" Link="native\dscboot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

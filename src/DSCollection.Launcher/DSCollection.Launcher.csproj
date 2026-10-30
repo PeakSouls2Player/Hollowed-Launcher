@@ -22,6 +22,8 @@
     <None Include="..\..\data\bosses\*.tsv" LinkBase="data\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\*.tsv" LinkBase="data\ref" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The skip-logos/title boot DLL (native/AutoBoot), found next to the assembly by LauncherRoot.FindBootDll. -->
+    <None Include="..\..\native\AutoBoot\prebuilt\dscboot.dll" Link="dscboot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

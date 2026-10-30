@@ -113,7 +113,10 @@ public partial class LauncherRoot : Control
             await multiplayer.Hub.PrepareLaunchAsync(game, ct) is { } start ? new FuncStarter($"{multiplayer.Hub.ModeFor(game)} launch", () => start()) : null;
 
         // Skip logos and title screen: the boot DLL from the auto-boot work, when it is present (Windows only).
-        if (OperatingSystem.IsWindows() && FindBootDll(_settings) is { } dll)
+        string? bootDll = OperatingSystem.IsWindows() ? FindBootDll(_settings) : null;
+        if (OperatingSystem.IsWindows() && bootDll == null)
+            GD.PushWarning("dscboot.dll not found: games start without skipping the logos and title screen.");
+        if (OperatingSystem.IsWindows() && bootDll is { } dll)
         {
             var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
             _launcher.Booter = async (game, start, ct) =>
@@ -290,14 +293,20 @@ public partial class LauncherRoot : Control
             _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
     }
 
-    /// <summary>dscboot.dll: launcher.json BootDll, next to the launcher, or in %LocalAppData%\DSCollection.</summary>
+    /// <summary>
+    /// dscboot.dll: launcher.json BootDll, next to the launcher assembly (the build copies it there), in
+    /// %LocalAppData%\DSCollection, or the repo's prebuilt copy when running from the source tree.
+    /// </summary>
     static string? FindBootDll(LauncherSettings settings)
     {
+        string assemblyDir = Path.GetDirectoryName(typeof(LauncherRoot).Assembly.Location) ?? AppContext.BaseDirectory;
         string[] candidates =
         [
             settings.BootDll ?? "",
+            Path.Combine(assemblyDir, "dscboot.dll"),
             Path.Combine(AppContext.BaseDirectory, "dscboot.dll"),
             Path.Combine(LauncherSettings.DefaultDirectory, "dscboot.dll"),
+            Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "native", "AutoBoot", "prebuilt", "dscboot.dll")),
         ];
         return candidates.FirstOrDefault(p => p.Length > 0 && File.Exists(p));
     }

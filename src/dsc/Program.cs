@@ -8,8 +8,8 @@ namespace DSCollection.Cli;
 
 public static class Program
 {
-    const string Usage = """
-        dsc - DSCollection save inspector (read-only; never writes a save)
+    static readonly string Usage = $$"""
+        dsc - DSCollection save inspector (read-only; never writes a save) and boot tester
 
         Usage:
           dsc show <save.sl2> [--slot N] [--json] [--game dsr|ds2|ds3] [--max-items N] [--no-warnings]
@@ -19,6 +19,8 @@ public static class Program
           --game G        skip auto-detection and open the file as dsr, ds2 or ds3
           --max-items N   print at most N items per inventory category (text output only)
           --no-warnings   leave out the per-character warnings (text output only)
+
+        {{BootCommand.Usage}}
 
         The game is detected by trying each game's save key (file name first: DRAKS0005 = DSR,
         DS2SOFS0000 = DS2 SotFS, DS30000 = DS3); a mod save with another name still works.
@@ -31,6 +33,15 @@ public static class Program
         {
             Console.WriteLine(Usage);
             return args.Length == 0 ? 1 : 0;
+        }
+        if (args[0] == "boot")
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Console.Error.WriteLine("dsc boot runs on Windows only.");
+                return 1;
+            }
+            return BootCommand.Run(args);
         }
         if (args[0] != "show")
         {
