@@ -50,6 +50,15 @@ public sealed class AutoBootSettingsTests
         Assert.Contains("warp_bonfire = 4002950\r\n", ini);
         Assert.Contains("warp_flag = 14000000\r\n", ini);
         Assert.Contains("reveal_delay_ms = 1500\r\n", ini);
+        Assert.DoesNotContain("warp_raw", ini);
+    }
+
+    [Fact]
+    public void ToIni_RawWarpSkipsTheFlag()
+    {
+        var ini = BonfireBoot.Raw(AutoBootSettings.DefaultFor(Game.Ds3), 4001950).ToIni();
+        Assert.Contains("warp_bonfire = 4001950\r\nwarp_raw = 1\r\n", ini);
+        Assert.DoesNotContain("warp_flag", ini);
     }
 
     [Theory]

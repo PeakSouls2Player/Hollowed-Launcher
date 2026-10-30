@@ -81,6 +81,12 @@ public sealed record AutoBootSettings
     /// <summary>The bonfire's lit flag (DS3: its BonfireWarpParam eventflagId). The DLL warps only when it is set.</summary>
     public uint? WarpFlag { get; init; }
 
+    /// <summary>
+    /// <see cref="WarpBonfire"/> is a raw spawn entity (arenas): no lit check. DS3 hands it to Lua_Warp as is
+    /// instead of the bonfire's entity minus 1000; DSR and DS2 still take a bonfire id.
+    /// </summary>
+    public bool WarpRaw { get; init; }
+
     /// <summary>The frame rate cap (its own [fps] section); null or 60 leaves the game's frame rate as shipped.</summary>
     public FpsSettings? Fps { get; init; }
 
@@ -129,6 +135,7 @@ public sealed record AutoBootSettings
         {
             Line(sb, "warp_bonfire", bonfire);
             if (WarpFlag is uint flag) Line(sb, "warp_flag", flag.ToString(CultureInfo.InvariantCulture));
+            if (WarpRaw) Line(sb, "warp_raw", "1");
         }
         if (Ds3Casts)
         {

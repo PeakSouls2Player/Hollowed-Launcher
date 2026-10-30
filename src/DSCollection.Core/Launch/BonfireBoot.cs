@@ -44,6 +44,16 @@ public static class BonfireBoot
         return settings with { WarpBonfire = bonfireId, WarpFlag = null };
     }
 
+    /// <summary>
+    /// Settings for warping to a raw spawn entity with no lit check (arenas). DS3: the warp point entity Lua_Warp
+    /// takes (a bonfire's own is its entity minus 1000, Firelink 4001950). DSR and DS2: a bonfire id, unchecked.
+    /// </summary>
+    public static AutoBootSettings Raw(AutoBootSettings settings, int entity)
+    {
+        if (entity <= 0) throw new ArgumentOutOfRangeException(nameof(entity), entity, "Not an entity id.");
+        return settings with { WarpBonfire = entity, WarpFlag = null, WarpRaw = true };
+    }
+
     /// <summary>DS3 settings for booting to the bonfire with this lit flag.</summary>
     public static AutoBootSettings Ds3(AutoBootSettings settings, uint litFlag) =>
         settings with { WarpBonfire = Ds3EntityFromLitFlag(litFlag), WarpFlag = litFlag };

@@ -17,7 +17,7 @@ public static class BootCommand
           dsc boot <dsr|ds2|ds3> [--classic|--no-mods|--skip-mods] [--start steam|direct|<exe>] [--dll <dscboot.dll>] [--no-logos]
                    [--no-autoload] [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off]
                    [--no-fallback] [--offline] [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms]
-                   [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag | DSR/DS2 bonfire id>] [--reveal-delay ms]
+                   [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag | DSR/DS2 bonfire id>] [--warp-entity id] [--reveal-delay ms]
                    [--fps 60|120|144|165|240] [--early-inject on|off]
 
           --start         steam (default: steam://rungameid), direct (DSR and DS2 only: the game's exe with its Steam app
@@ -67,6 +67,8 @@ public static class BootCommand
           --bonfire       once in the world, warp to this bonfire if it is lit, before the game is shown.
                           DS3: its lit flag (BonfireWarpParam eventflagId, data/difficulty/bonfires.tsv).
                           DSR: its bonfire id (Firelink Shrine 1021960). DS2: its bonfire id (Far Fire 4650)
+          --warp-entity   like --bonfire with no lit check (arenas). DS3: a spawn entity for Lua_Warp as is
+                          (Firelink's is 4001950). DSR/DS2: a bonfire id. Not with --bonfire
           --fps           frame rate cap (dscboot [fps], as the launcher's Settings > Frame rate cap); 60 = as shipped.
           --early-inject  with --start direct: on loads the boot DLL as soon as the game's loader is done (at most 2 s
                           after the start), off one name-poll interval (100 ms) after it, as through Steam. Default:
@@ -89,6 +91,7 @@ public static class BootCommand
         Game game;
         AutoBootSettings settings;
         string? bonfire = null;
+        int? warpEntity = null;
         string start = "steam";
         string dll = Path.Combine(AppContext.BaseDirectory, "native", "dscboot.dll");
         bool fallback = true;
@@ -147,6 +150,7 @@ public static class BootCommand
                     case "--hold": settings = settings with { HoldMs = int.Parse(Next()) }; break;
                     case "--settle": settings = settings with { SettleMs = int.Parse(Next()) }; break;
                     case "--bonfire": bonfire = Next(); break;
+                    case "--warp-entity": warpEntity = int.Parse(Next()); break;
                     case "--reveal-delay": settings = settings with { RevealDelayMs = int.Parse(Next()) }; break;
                     case "--fps": settings = settings with { Fps = new FpsSettings { Cap = int.Parse(Next()) } }; break;
                     case "--close-after":
@@ -164,6 +168,11 @@ public static class BootCommand
                     Game.Dsr => BonfireBoot.Dsr(settings, int.Parse(bonfire)),
                     _ => BonfireBoot.Ds2(settings, int.Parse(bonfire)),
                 };
+            if (warpEntity is int entity)
+            {
+                if (bonfire is not null) throw new ArgumentException("--warp-entity and --bonfire do not go together");
+                settings = BonfireBoot.Raw(settings, entity);
+            }
             if (classic && noMods) throw new ArgumentException("--classic and --no-mods do not go together");
             if (skipMods && (classic || noMods)) throw new ArgumentException("--skip-mods (or DSC_SKIP_MODS=1) is for a Collection boot: not with --classic or --no-mods");
             // DirectStart starts DSR and DS2 only (it throws for DS3 after the mount): refused here, before anything happens.

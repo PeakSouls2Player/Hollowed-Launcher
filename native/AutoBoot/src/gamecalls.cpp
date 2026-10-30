@@ -244,11 +244,11 @@ int BonfireLit(int id, uint32_t flag) {
 std::string g_warpWhy;
 std::string WarpFailure() { return g_warpWhy; }
 
-bool WarpToBonfire(int id) {
+bool WarpToBonfire(int id, bool raw) {
     g_warpWhy.clear();
     if (g_game == GameId::Dsr) return dsr::Warp(id, g_warpWhy);
     if (g_game == GameId::Ds2) return ds2::Warp(id, g_warpWhy);
-    if (!g_build || !g_build->luaWarp || id <= 1000) {
+    if (!g_build || !g_build->luaWarp || id <= (raw ? 0 : 1000)) {
         g_warpWhy = g_build ? "bad bonfire id" : "no known build";
         return false;
     }
@@ -258,8 +258,10 @@ bool WarpToBonfire(int id) {
     // minus 1000, the same value the menu stores for its selection (GameMan + 0xAD8 - 1000).
     // DS3 1.15 cheat tables pass it as both first arguments; the third is a menu entry's short,
     // -1 here. docs/research/autoboot.md, bonfire boot rows.
+    // raw: an arena's spawn point entity, passed as is (unverified in game).
     auto fn = reinterpret_cast<void (*)(uintptr_t, int, int, int)>(Exe(g_build->luaWarp));
-    fn(manager, id - 1000, id - 1000, -1);
+    const int target = raw ? id : id - 1000;
+    fn(manager, target, target, -1);
     return true;
 }
 bool ApplySpEffect(int) { return false; }

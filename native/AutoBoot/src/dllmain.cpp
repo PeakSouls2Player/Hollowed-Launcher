@@ -72,6 +72,7 @@ struct Config {
     int warpBonfire = 0;         // once in the world, warp here before showing the game (DS3: bonfire entity id, e.g. 4002950)
     DWORD warpFlag = 0;          // the bonfire's lit flag; warp only when it is set (0: do not check)
     DWORD warpTimeoutMs = 60000; // give up waiting for the warp's load after this
+    bool warpRaw = false;        // warp_bonfire is a raw spawn entity: no lit check (DS3: passed to Lua_Warp as is)
 };
 
 static std::string IniString(const wchar_t* key, const char* fallback) {
@@ -132,6 +133,7 @@ static Config LoadConfig(GameId game) {
     c.warpBonfire = static_cast<int>(IniInt(L"warp_bonfire", 0));
     c.warpFlag = IniInt(L"warp_flag", 0);
     c.warpTimeoutMs = IniInt(L"warp_timeout_ms", c.warpTimeoutMs);
+    c.warpRaw = IniInt(L"warp_raw", 0) != 0;
     return c;
 }
 
@@ -220,11 +222,12 @@ static void DumpImage(GameId game) {
 
 // Bonfire boot, route B: with the character in the world and the game still hidden, warp to the
 // launcher's bonfire through the game's own Travel call, then wait out that second load.
-// "WARP <ok|not-lit|unsupported|no-load|timeout> ..." in the log.
+// "WARP <ok|not-lit|unsupported|no-load|timeout> ..." in the log. warp_raw = 1 (arenas): warp_bonfire is a
+// spawn entity, warped to without any lit check.
 static void WarpToBonfire(const Config& c, GameState& state) {
     const ULONGLONG start = GetTickCount64();
     calls::Init(state);  // DS3 needs its build anchor; DSR finds its calls by pattern
-    if (c.warpFlag || state.Game() != GameId::Ds3) {
+    if (!c.warpRaw && (c.warpFlag || state.Game() != GameId::Ds3)) {
         int lit = calls::BonfireLit(c.warpBonfire, c.warpFlag);
         if (lit != 1) {
             Log("WARP not-lit: bonfire %d, flag %lu reads %d; staying where the save put us", c.warpBonfire,
@@ -232,12 +235,12 @@ static void WarpToBonfire(const Config& c, GameState& state) {
             return;
         }
     }
-    if (!calls::WarpToBonfire(c.warpBonfire)) {
+    if (!calls::WarpToBonfire(c.warpBonfire, c.warpRaw)) {
         Log("WARP unsupported: bonfire %d: %s (%s)", c.warpBonfire, calls::WarpFailure().c_str(),
             calls::Describe().c_str());
         return;
     }
-    Log("warp: requested bonfire %d", c.warpBonfire);
+    Log("warp: requested %s %d", c.warpRaw ? "raw entity" : "bonfire", c.warpBonfire);
     // The warp first unloads the player (or raises the loading flag), then loads the new map.
     bool left = false;
     ULONGLONG loadedSince = 0;

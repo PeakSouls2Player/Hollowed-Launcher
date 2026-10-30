@@ -41,7 +41,9 @@ int EventFlag(uint32_t flag);
 // character to a bonfire. DS3: the bonfire's entity id as the game's last-bonfire field holds
 // it (Firelink Shrine 4002950). Returns false where not implemented for this game or build.
 // Does not check the bonfire is lit; EventFlag on its BonfireWarpParam eventflagId does.
-bool WarpToBonfire(int id);
+// raw: DS3 passes `id` to Lua_Warp as a spawn entity (no -1000); DSR and DS2 have no raw
+// entity warp, so there it is still their bonfire id (the caller only skips the lit check).
+bool WarpToBonfire(int id, bool raw = false);
 std::string WarpFailure();  // why the last WarpToBonfire returned false
 
 // Whether the bonfire is lit: 1 yes, 0 no, -1 unknown. DS3 reads `flag` (its lit flag);
