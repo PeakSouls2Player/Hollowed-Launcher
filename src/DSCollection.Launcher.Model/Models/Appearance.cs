@@ -20,12 +20,37 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
         new Rgb(0x91, 0x82, 0x78), new Rgb(0x32, 0x32, 0x32), new Rgb(0x46, 0x46, 0x46), new Rgb(0x46, 0x46, 0x46),
         new Rgb(0x32, 0x32, 0x32), new Rgb(0x32, 0x32, 0x32));
 
-    /// <summary>The head parts to draw over the bare body FC_M_0000, in this look.</summary>
+    /// <summary>A woman: the female bare body (FC_F_0000) and her armor's _F_ parts, and no beard.</summary>
+    public bool Female { get; init; }
+
+    /// <summary>
+    /// The whole list of body and head parts to draw instead of DS3's facegen split, for a game whose heads are made
+    /// another way (DSR's NPCs: FC_F_9000 and their own HR_F_0006). Null: the bare body plus <see cref="HeadParts"/>.
+    /// </summary>
+    public IReadOnlyList<string>? Parts { get; init; }
+
+    /// <summary>The bare body under the armor: FC_F_0000 for a woman, FC_M_0000 for a man.</summary>
+    public string Body => Female ? "FC_F_0000" : "FC_M_0000";
+
+    /// <summary>
+    /// A DS3 NPC's look: their FaceParam row (CharaInitParam.npcPlayerFaceGenId) with its part ids and colours, and
+    /// their sex (CharaInitParam.NpcPlayerSex, 0 for a woman). FaceParam's Gender is a face slider, not the sex.
+    /// </summary>
+    public static Appearance FromFaceParam(SoulsFormats.PARAM.Row row, bool female)
+    {
+        int Id(string field) => row[field] is { } c ? Convert.ToInt32(c.Value) : 0;
+        Rgb Colour(string prefix) => new((byte)Id(prefix + "_R"), (byte)Id(prefix + "_G"), (byte)Id(prefix + "_B"));
+        return new Appearance(Id("facePartsId"), Id("hairPartsId"), Id("eyeLPartsId"), Id("eyeRPartsId"), Id("eyeBrowPartsId"), Id("beardPartsId"),
+            Colour("skinColor"), Colour("hairColor"), Colour("eyeLColor"), Colour("eyeRColor"), Colour("eyeBrowColor"), Colour("beardColor")) { Female = female };
+    }
+
+    /// <summary>The head parts to draw over the bare body (<see cref="Body"/>), in this look.</summary>
     public IReadOnlyList<string> HeadParts()
     {
         var parts = new List<string> { $"FG_A_{100 + Face:D4}", $"FG_A_{1500 + EyeL:D4}", $"FG_A_{1600 + EyeR:D4}" };
         if (Brow > 0) parts.Add($"FG_A_{2000 + Brow:D4}");
-        if (Beard > 0) parts.Add($"FG_A_{3000 + Beard:D4}");
+        // Women's FaceParam rows carry a beard id too (Irina's is 2); the game draws none on them.
+        if (Beard > 0 && !Female) parts.Add($"FG_A_{3000 + Beard:D4}");
         if (Hair > 0) parts.Add($"HR_A_{Hair:D4}");
         return parts;
     }

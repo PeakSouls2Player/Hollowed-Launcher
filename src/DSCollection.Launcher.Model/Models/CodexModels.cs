@@ -61,15 +61,23 @@ public sealed class CodexModels
 
 /// <summary>
 /// An NPC's gear from CharaInitParam (the row a map's enemy entry points at): DS3's regulation or DSR's GameParam.
-/// Ids are the game's own item rows: weapons without their upgrade level, -1 slots as null.
+/// Ids are the game's own item rows: weapons without their upgrade level, -1 slots as null. With the face rows the
+/// NPC's own look comes too: DS3's FaceParam, DSR's FaceGenParam (hair style and colours), and their sex.
 /// </summary>
 public sealed class CharaInitGear
 {
     readonly Dictionary<int, PARAM.Row> _rows;
+    readonly Dictionary<int, PARAM.Row> _faces;
+    readonly bool _dsr;
 
-    CharaInitGear(PARAM param) => _rows = param.Rows.GroupBy(r => r.ID).ToDictionary(g => g.Key, g => g.First());
+    CharaInitGear(PARAM param, PARAM? faces, bool dsr)
+    {
+        _rows = param.Rows.GroupBy(r => r.ID).ToDictionary(g => g.Key, g => g.First());
+        _faces = faces?.Rows.GroupBy(r => r.ID).ToDictionary(g => g.Key, g => g.First()) ?? [];
+        _dsr = dsr;
+    }
 
-    /// <summary>The row's gear, or null when the row is missing.</summary>
+    /// <summary>The row's gear and look, or null when the row is missing.</summary>
     public HumanFigure? Figure(int row, string name)
     {
         if (!_rows.TryGetValue(row, out var r)) return null;
@@ -82,32 +90,63 @@ public sealed class CharaInitGear
             // Weapon rows carry their upgrade in the last two digits (DSR also its infusion in the hundreds).
             return weapon ? v - v % 100 : v;
         }
+        int Int(string field) => r.Cells.FirstOrDefault(c => c.Def.InternalName.Equals(field, StringComparison.OrdinalIgnoreCase)) is { } c ? Convert.ToInt32(c.Value) : -1;
+        // npcPlayerSex (DSR) / NpcPlayerSex (DS3): 0 a woman, 1 a man.
+        bool female = Int("npcPlayerSex") == 0;
         // DSR's paramdef spells the chest slot equip_Armer: read as equip_Armor, every DSR NPC stood bare-chested.
         return new HumanFigure(name, Cell("equip_Helm", false), Cell("equip_Armor", false) ?? Cell("equip_Armer", false), Cell("equip_Gaunt", false), Cell("equip_Leg", false),
-            Cell("equip_Wep_Right", true), Cell("equip_Wep_Left", true));
+            Cell("equip_Wep_Right", true), Cell("equip_Wep_Left", true), female) { Look = LookOf(Int("npcPlayerFaceGenId"), female) };
     }
 
-    /// <summary>DS3: CharaInitParam from a regulation (Data0.bdt), laid out by data/ref/paramdefs/DS3/CharaInitParam.xml.</summary>
+    Appearance? LookOf(int face, bool female)
+    {
+        if (!_faces.TryGetValue(face, out var f)) return female ? Appearance.Default with { Female = true, Beard = 0 } : null;
+        if (!_dsr) return Appearance.FromFaceParam(f, female);
+        // DSR: FaceGen shapes the head at run time, which this does not; the stock head of their sex with their own
+        // hair style (HR_M_0004 for hairStyle 4) and colours.
+        int Int(string field) => f[field] is { } c ? Convert.ToInt32(c.Value) : 0;
+        Rgb Colour(string prefix) => new((byte)Int(prefix + "_R"), (byte)Int(prefix + "_G"), (byte)Int(prefix + "_B"));
+        string sex = female ? "F" : "M";
+        return Appearance.Default with
+        {
+            HairColor = Colour("hairColor"), EyeLColor = Colour("eyeColor"), EyeRColor = Colour("eyeColor"), BrowColor = Colour("hairColor"),
+            Female = female, Parts = [$"FC_{sex}_9000", $"HR_{sex}_{Int("hairStyle"):D4}"],
+        };
+    }
+
+    /// <summary>DS3: CharaInitParam and FaceParam from a regulation (Data0.bdt), laid out by data/ref/paramdefs/DS3.</summary>
     public static CharaInitGear? FromDs3Regulation(string regulation, string paramdefDir)
     {
         var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regulation);
-        var file = reg.Files.FirstOrDefault(f => f.Name.EndsWith("CharaInitParam.param", StringComparison.OrdinalIgnoreCase));
-        string def = Path.Combine(paramdefDir, "CharaInitParam.xml");
-        if (file == null || !File.Exists(def)) return null;
-        var p = PARAM.Read(file.Bytes);
-        p.ApplyParamdef(PARAMDEF.XmlDeserialize(def));
-        return new CharaInitGear(p);
+        PARAM? Read(string name)
+        {
+            var file = reg.Files.FirstOrDefault(f => f.Name.EndsWith(name + ".param", StringComparison.OrdinalIgnoreCase));
+            string def = Path.Combine(paramdefDir, name + ".xml");
+            if (file == null || !File.Exists(def)) return null;
+            var p = PARAM.Read(file.Bytes);
+            p.ApplyParamdef(PARAMDEF.XmlDeserialize(def));
+            return p;
+        }
+        return Read("CharaInitParam") is { } init ? new CharaInitGear(init, Read("FaceParam"), dsr: false) : null;
     }
 
-    /// <summary>DSR: CharaInitParam from the install (param\GameParam\GameParam.parambnd.dcx, paramdef\paramdef.paramdefbnd.dcx).</summary>
+    /// <summary>DSR: CharaInitParam and FaceGenParam from the install (param\GameParam\GameParam.parambnd.dcx, paramdef\paramdef.paramdefbnd.dcx).</summary>
     public static CharaInitGear? FromDsrInstall(string gameParam, string paramdefBnd)
     {
         if (!File.Exists(gameParam) || !File.Exists(paramdefBnd)) return null;
-        var def = BND3.Read(paramdefBnd).Files.Select(f => PARAMDEF.Read(f.Bytes)).FirstOrDefault(d => d.ParamType == "CHARACTER_INIT_PARAM");
-        var file = BND3.Read(gameParam).Files.FirstOrDefault(f => f.Name.EndsWith("CharaInitParam.param", StringComparison.OrdinalIgnoreCase));
-        if (def == null || file == null) return null;
-        var p = PARAM.Read(file.Bytes);
-        p.ApplyParamdef(def);
-        return new CharaInitGear(p);
+        var defs = BND3.Read(paramdefBnd).Files.Select(f => PARAMDEF.Read(f.Bytes)).ToList();
+        var files = BND3.Read(gameParam).Files;
+        PARAM? Read(string name, string type)
+        {
+            var def = defs.FirstOrDefault(d => d.ParamType == type);
+            var file = files.FirstOrDefault(f => f.Name.EndsWith(name + ".param", StringComparison.OrdinalIgnoreCase));
+            if (def == null || file == null) return null;
+            var p = PARAM.Read(file.Bytes);
+            p.ApplyParamdef(def);
+            return p;
+        }
+        var faces = files.FirstOrDefault(f => f.Name.EndsWith("FaceGenParam.param", StringComparison.OrdinalIgnoreCase)) is { } ff
+            ? Read("FaceGenParam", PARAM.Read(ff.Bytes).ParamType) : null;
+        return Read("CharaInitParam", "CHARACTER_INIT_PARAM") is { } init ? new CharaInitGear(init, faces, dsr: true) : null;
     }
 }

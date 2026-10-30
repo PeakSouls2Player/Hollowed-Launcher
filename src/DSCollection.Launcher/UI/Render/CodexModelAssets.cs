@@ -278,6 +278,8 @@ public static class CodexModelAssets
             {
                 Head = Ds3(ItemCategory.Armor, figure.Head), Chest = Ds3(ItemCategory.Armor, figure.Chest), Hands = Ds3(ItemCategory.Armor, figure.Hands),
                 Legs = Ds3(ItemCategory.Armor, figure.Legs), Right = Ds3(ItemCategory.Weapon, figure.Right), Left = Ds3(ItemCategory.Weapon, figure.Left),
+                // DSR's heads (FC_F_9000) are not DS3 parts: DS3's stock look of their sex instead.
+                Look = figure.Female ? Appearance.Default with { Female = true, Beard = 0 } : null,
             };
         }
         return await CharacterAssets.AssembleFiguresAsync(Game.Ds3, [figure]).ConfigureAwait(false);

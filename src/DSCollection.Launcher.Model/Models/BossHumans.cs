@@ -7,7 +7,11 @@ namespace DSCollection.Launcher.Model.Models;
 /// rows, or DS2 part model numbers (hd_XXXX_m, wp_XXXX_m). Empty slots are bare or empty-handed. DS2 figures may be
 /// <paramref name="Female"/> (the _f parts and body) and name their own <paramref name="Face"/> (fc_XXXX).
 /// </summary>
-public sealed record HumanFigure(string Name, int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left, bool Female = false, int? Face = null);
+public sealed record HumanFigure(string Name, int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left, bool Female = false, int? Face = null)
+{
+    /// <summary>A DS3 or DSR NPC's own look (face and hair parts, colours, sex), from their game's face params.</summary>
+    public Appearance? Look { get; init; }
+}
 
 /// <summary>
 /// data/bosses/humans.tsv: the bosses that are armoured humans rather than creatures (Halflight, the Prowling Magus,

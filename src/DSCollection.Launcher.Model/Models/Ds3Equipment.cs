@@ -144,7 +144,8 @@ public sealed class Ds3CharacterAssembler
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
         Appearance? look = null, IReadOnlyDictionary<string, Matrix4x4>? deltas = null)
     {
-        IReadOnlyList<string> bodyParts = look != null ? ["FC_M_0000", .. look.HeadParts()] : BodyParts;
+        IReadOnlyList<string> bodyParts = look?.Parts ?? (look != null ? [look.Body, .. look.HeadParts()] : BodyParts);
+        bool female = look?.Female == true;
         pose ??= RestPose;
         var skeleton = _skeleton.Value;
         deltas ??= skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
@@ -157,7 +158,7 @@ public sealed class Ds3CharacterAssembler
             if ((a ?? _table.Bare(slot)) is { } use) armor.Add(use);
         }
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups));
-        var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h) : null;
+        var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h, female) : null;
         if (helm != null) UncoverFace(hidden, armor, helm, bodyParts);
 
         var parts = new List<PlacedPart>();
@@ -183,7 +184,7 @@ public sealed class Ds3CharacterAssembler
         {
             if (a.ModelId == 0 && !DrawModelZero) continue;
             string prefix = a.Slot switch { SlotKind.Head => "HD", SlotKind.Chest => "BD", SlotKind.Hands => "AM", _ => "LG" };
-            PartModel? Load(int id) => LoadPart($"{prefix}_M_{id:D4}") ?? LoadPart($"{prefix}_A_{id:D4}") ?? LoadPart($"{prefix}_F_{id:D4}");
+            PartModel? Load(int id) => Gendered(prefix, id, female);
             var model = Load(a.ModelId);
             if (model == null)
             {
@@ -214,7 +215,12 @@ public sealed class Ds3CharacterAssembler
         return new AssembledCharacter(parts, notes, look);
     }
 
-    PartModel? LoadHelm(ArmorModel a) => LoadPart($"HD_M_{a.ModelId:D4}") ?? LoadPart($"HD_A_{a.ModelId:D4}") ?? LoadPart($"HD_F_{a.ModelId:D4}");
+    PartModel? LoadHelm(ArmorModel a, bool female = false) => Gendered("HD", a.ModelId, female);
+
+    /// <summary>An armor part in the wearer's cut: a man's _M_ first, a woman's _F_ first, then the shared _A_ and the other.</summary>
+    PartModel? Gendered(string prefix, int id, bool female) => female
+        ? LoadPart($"{prefix}_F_{id:D4}") ?? LoadPart($"{prefix}_A_{id:D4}") ?? LoadPart($"{prefix}_M_{id:D4}")
+        : LoadPart($"{prefix}_M_{id:D4}") ?? LoadPart($"{prefix}_A_{id:D4}") ?? LoadPart($"{prefix}_F_{id:D4}");
 
     /// <summary>
     /// Shows again the face and head skin that only the helmet hides but that the helmet does not actually cover.
