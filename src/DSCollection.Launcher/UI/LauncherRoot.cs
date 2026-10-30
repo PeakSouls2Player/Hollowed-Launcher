@@ -51,8 +51,6 @@ public partial class LauncherRoot : Control
     InventoryScreen _inventory = null!;
     LaunchCurtain _curtain = null!;
     PlayModeChooser _chooser = null!;
-    PlayModeChip _modeChip = null!;
-    Control _modeChipBox = null!;
     Game? _travelAfterChoice;
     int _page = -1;
     Game _world;
@@ -108,15 +106,12 @@ public partial class LauncherRoot : Control
 
         _home = new HomePage(_roster, _world);
         _home.WorldFocused += SetWorld;
-        _home.TravelRequested += g => _ = TravelAsync(g);
+        _home.TravelRequested += RequestTravel;
         _home.EquipmentRequested += () => GoTo(1);
         _home.ShowPlayMode(_settings.PlayMode);
-        _home.PlayModeChosen += mode =>
-        {
-            _settings.PlayMode = mode;
-            try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
-            _home.ShowPlayMode(mode);
-        };
+        _home.PlayModeChosen += SetPlayMode;
+        _home.PlayModeChooserRequested += () => OpenPlayModeChooser();
+        PlayModeChanged += _home.ShowPlayMode;
         AddPage(_home);
 
         _inventory = new InventoryScreen();
@@ -132,7 +127,7 @@ public partial class LauncherRoot : Control
 
         _map = new MapPage(_roster, _settings, _world);
         _map.WorldFocused += SetWorld;
-        _map.TravelRequested += g => _ = TravelAsync(g);
+        _map.TravelRequested += RequestTravel;
         AddPage(_map);
 
         _bosses = new BossesPage(_roster, _world);
@@ -179,15 +174,7 @@ public partial class LauncherRoot : Control
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
             GetTree().CreateTimer(1.0).Timeout += () => toast.Announce(preview.Title, preview.Description);
 
-        // Cross Mode or Classic: asked on the first Travel, changed any time from the chip under Travel (Home only).
-        _modeChip = new PlayModeChip();
-        _modeChip.SetMode(_settings.PlayMode);
-        _modeChip.Pressed += () => OpenPlayModeChooser();
-        var chipBox = Ui.Margin(_modeChip, 126, 0, 0, 34);
-        chipBox.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.KeepSize);
-        chipBox.GrowVertical = GrowDirection.Begin;
-        _pageHost.AddChild(chipBox);
-        _modeChipBox = chipBox;
+        // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
         _chooser = new PlayModeChooser();
         AddChild(_chooser);
         _chooser.Chosen += mode =>
@@ -308,7 +295,6 @@ public partial class LauncherRoot : Control
         _page = index;
         var page = _pages[index];
         _nav.Select(index);
-        _modeChipBox.Visible = index == 0;
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
@@ -411,21 +397,22 @@ public partial class LauncherRoot : Control
     public void SetPlayMode(PlayMode mode)
     {
         _settings.PlayMode = mode;
-        _settings.Save();
+        try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
         _ui.PlayModeChosen = true;
         _ui.Save();
-        _modeChip.SetMode(mode);
         PlayModeChanged?.Invoke(mode);
+    }
+
+    /// <summary>Travel, asking "How will you play?" first until a mode has been picked once.</summary>
+    void RequestTravel(Game g)
+    {
+        if (!_ui.PlayModeChosen) OpenPlayModeChooser(g);
+        else _ = TravelAsync(g);
     }
 
     async Task TravelAsync(Game game)
     {
         if (_launching) return;
-        if (!_ui.PlayModeChosen)
-        {
-            OpenPlayModeChooser(game);
-            return;
-        }
         _launching = true;
         _audio.Confirm();
         _audio.Travel();

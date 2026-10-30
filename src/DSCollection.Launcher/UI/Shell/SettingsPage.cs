@@ -54,7 +54,7 @@ public partial class SettingsPage : Control
         Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
             "Loads your character straight into the world (needs dscboot.dll). Off: the game starts normally.");
         var mode = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
-        mode.AddItem("Collection: one shared character");
+        mode.AddItem("Cross Mode: one character across all three worlds");
         mode.AddItem("Classic: each game's own characters");
         mode.Selected = (int)_settings.PlayMode;
         var modeNote = Ui.Label(PlayModeNote(_settings.PlayMode), "DimLabel");
@@ -62,6 +62,8 @@ public partial class SettingsPage : Control
         mode.ItemSelected += i =>
         {
             _settings.PlayMode = (DSCollection.Launcher.Model.Launch.Classic.PlayMode)(int)i;
+            _ui.PlayModeChosen = true;
+            _ui.Save();
             modeNote.Text = PlayModeNote(_settings.PlayMode);
             SaveGames();
         };
