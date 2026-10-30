@@ -24,7 +24,11 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 /// between the two and the baked light (DS2 g_GITexture, DS1/DS3 g_Lightmap, on the last UV set). <see cref="LightmapRect"/>
 /// (scale x, y, offset x, y) places the light UVs in a shared atlas, for pieces placed many times.</remarks>
 public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
-    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null);
+    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null)
+{
+    /// <summary>The material definition's file name ("Water[DSB][M].mtd"): DS2 names its MTDs by full path.</summary>
+    public string MtdFile => Mtd[(Mtd.LastIndexOfAny(['\\', '/']) + 1)..];
+}
 
 /// <summary>A FLVER part (armor piece, weapon, face) converted to plain arrays plus its DDS textures. No Godot types.</summary>
 public sealed class PartModel

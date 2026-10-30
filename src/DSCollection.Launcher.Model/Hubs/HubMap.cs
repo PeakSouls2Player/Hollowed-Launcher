@@ -80,7 +80,7 @@ public static class HubMaps
         PartModel? Model(string file, Func<PartModel> read)
         {
             if (models.TryGetValue(file, out var m)) return m;
-            try { m = read(); }
+            try { m = WithoutHelpers(read()); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException)
             {
                 notes.Add($"{Path.GetFileName(file)}: {ex.Message}");
@@ -159,7 +159,7 @@ public static class HubMaps
         PartModel? Model(string key, Func<PartModel> read)
         {
             if (models.TryGetValue(key, out var m)) return m;
-            try { m = read(); }
+            try { m = WithoutHelpers(read()); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
             {
                 notes.Add($"{key}: {ex.Message}");
@@ -242,7 +242,7 @@ public static class HubMaps
         PartModel? Model(string file, Func<PartModel> read)
         {
             if (models.TryGetValue(file, out var m)) return m;
-            try { m = read(); }
+            try { m = WithoutHelpers(read()); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
             {
                 notes.Add($"{Path.GetFileName(file)}: {ex.Message}");
@@ -342,12 +342,28 @@ public static class HubMaps
     }
 
     /// <summary>
+    /// Drops the meshes the game never draws: those textured "dummy" (DS2's Majula has two, m2000/m2001, that cover
+    /// the sea in a flat tan sheet when drawn).
+    /// </summary>
+    static PartModel WithoutHelpers(PartModel model)
+    {
+        bool Helper(PartMesh m) => m.Material < model.Materials.Count
+            && string.Equals(model.Materials[m.Material].Albedo, "dummy", StringComparison.OrdinalIgnoreCase);
+        if (!model.Meshes.Any(Helper)) return model;
+        return new PartModel
+        {
+            Name = model.Name, Meshes = model.Meshes.Where(m => !Helper(m)).ToList(), Materials = model.Materials, Textures = model.Textures,
+            NodeNames = model.NodeNames, NodeParents = model.NodeParents,
+        };
+    }
+
+    /// <summary>
     /// The sky dome (unlit NoLit materials), the sea (Water/Sea) and the painted distant views (enkei* textures): kept
     /// whatever their distance, since they are what the area looks out on.
     /// </summary>
     static bool IsFar(PartModel model) => model.Materials.Any(m =>
-        m.Mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || m.Mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase)
-        || m.Mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase)
+        m.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || m.MtdFile.StartsWith("Water", StringComparison.OrdinalIgnoreCase)
+        || m.MtdFile.StartsWith("Sea", StringComparison.OrdinalIgnoreCase)
         || (m.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (m.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase));
 
     static List<HubPiece> FixNormals(List<HubPiece> pieces)

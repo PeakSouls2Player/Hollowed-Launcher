@@ -13,7 +13,31 @@ public sealed partial class PartMeshes
     // How bright the baked light is drawn. DS2 stores it as RGBM: colour × alpha × 8.
     public const float LightmapRange = 8f;
 
-    static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader;
+    static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader, _seaShader;
+
+    // The sea (DS2 Water[DSB][M]): its texture drifting slowly, a calm glossy surface that takes the sun and sky.
+    const string SeaShader = """
+        shader_type spatial;
+        render_mode cull_disabled;
+        uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform bool has_normal = false;
+        uniform vec3 deep : source_color = vec3(0.16, 0.2, 0.22);
+        void fragment() {
+            vec2 drift = vec2(TIME * 0.004, TIME * 0.0025);
+            vec3 a = texture(albedo_tex, UV + drift).rgb;
+            float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+            ALBEDO = mix(a, deep, 0.35) * 0.8;
+            if (has_normal) {
+                NORMAL_MAP = normalize(texture(normal_tex, UV * 1.7 + drift * 3.0).rgb + texture(normal_tex, UV * 0.6 - drift * 2.0).rgb - 0.5);
+                NORMAL_MAP_DEPTH = 0.6;
+            }
+            ROUGHNESS = 0.18;
+            SPECULAR = 0.6;
+            // Brighter toward the horizon, as open water is.
+            ALBEDO = mix(ALBEDO, ALBEDO * 1.4, pow(1.0 - facing, 3.0));
+        }
+        """;
 
     // Sky dome and painted distant views: the texture as it is (times the vertex colour), never lit or hazed.
     const string PictureShader = """
@@ -131,7 +155,7 @@ public sealed partial class PartMeshes
     Material MapMaterial(PartModel model, PartMesh m, bool tangents, bool far, float lightGain)
     {
         var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
-        string mtd = info?.Mtd ?? "";
+        string mtd = info?.MtdFile ?? "";
         bool noLit = mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase);
         bool water = mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase) || mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase);
         bool blend = mtd.Contains("_Alp.", StringComparison.OrdinalIgnoreCase) || water;
@@ -156,6 +180,17 @@ public sealed partial class PartMeshes
             picture.SetShaderParameter("cutout", cutout || (blend && !soft));
             picture.SetShaderParameter("tint", m.Colors != null);
             return picture;
+        }
+        if (water)
+        {
+            var sea = new ShaderMaterial { Shader = _seaShader ??= new Shader { Code = SeaShader } };
+            if (info?.Albedo is string sa && Texture(model, sa, normalMap: false) is { } st) sea.SetShaderParameter("albedo_tex", st);
+            if (tangents && info?.Normal is string sn && Texture(model, sn, normalMap: true) is { } snt)
+            {
+                sea.SetShaderParameter("normal_tex", snt);
+                sea.SetShaderParameter("has_normal", true);
+            }
+            return sea;
         }
         var mat = new ShaderMaterial { Shader = MapShader(blend) };
         if (info?.Albedo is string a && Texture(model, a, normalMap: false, keepAlpha: true) is { } albedo) mat.SetShaderParameter("albedo_tex", albedo);
