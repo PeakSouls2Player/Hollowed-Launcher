@@ -81,11 +81,24 @@ public partial class TitleScreen : Control
 
     public override void _UnhandledInput(InputEvent e) => TryContinue(e);
 
+    /// <summary>Gone at once, as if a button was pressed (the launcher coming up over a running game).</summary>
+    public void Dismiss()
+    {
+        if (_done) return;
+        Finish();
+        Modulate = new Color(1, 1, 1, 0);
+    }
+
     void TryContinue(InputEvent e)
     {
         bool press = e is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true } or InputEventJoypadButton { Pressed: true };
         if (!press || _done) return;
         AcceptEvent();
+        Finish();
+    }
+
+    void Finish()
+    {
         if (!_ready)
         {
             // First press during the fade-in just finishes it.

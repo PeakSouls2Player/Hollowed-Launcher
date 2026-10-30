@@ -402,8 +402,8 @@ static void SetOpen(bool open) {
         g_launcherTookFocus = false;
         g_launcherShownAt = GetTickCount64();
         g_launcherShown = true;
-        // Inside the launcher it shows the running game behind its pages (embed.h).
-        embed::SetLiveFrameWanted(embed::Adopted(g_hwnd));
+        // The launcher shows the running game behind its pages (embed.h), adopted or as a window over it.
+        embed::SetLiveFrameWanted(true);
         pipe::Send({"overlay", "open", "launcher", std::to_string(r.left), std::to_string(r.top),
                     std::to_string(r.right - r.left), std::to_string(r.bottom - r.top),
                     std::to_string(reinterpret_cast<uintptr_t>(g_hwnd))});
@@ -860,6 +860,12 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             gamegate::SetClosed(false);
         }
         if (g_launcherShown) {
+            // Keys and buttons held while the launcher is up are not new presses once it closes: the F1 that closed
+            // it reopened it 18 ms later (real DS3 run 2026-10-30), its edge seen against a state from before.
+            g_lastHotkey = (GetAsyncKeyState(static_cast<int>(g_config.hotkey)) & 0x8000) != 0;
+            xinput::Pad held = xinput::LastRealPad();
+            g_lastPadButtons = held.connected ? held.buttons : 0;
+            g_entryClicked = false;
             // The launcher has the foreground while it is the overlay. Coming back to the game
             // (alt-tab, a click past the launcher) closes it; so does a launcher that never shows.
             HWND fg = GetForegroundWindow();

@@ -63,6 +63,32 @@ public static class LauncherTheme
         return sb;
     }
 
+    // The panel looks that go translucent over a running game, and their full colours while they are.
+    static readonly (string Name, string Type)[] OverlayPanels =
+    [
+        ("panel", "PanelContainer"), ("panel", "Panel"), ("panel", "RaisedPanel"), ("panel", "BarPanel"), ("panel", "ItemList"),
+        ("panel", "TabContainer"), ("panel", "Card"), ("panel", "CardFelled"), ("panel", "CardDim"),
+    ];
+    static readonly Dictionary<StyleBoxFlat, Color> SolidPanels = [];
+
+    /// <summary>
+    /// Over a running game (the launcher as an overlay): panels and cards let the live game read through; off: as made.
+    /// The theme's style boxes are shared, so every page follows.
+    /// </summary>
+    public static void SetOverlayLook(Theme theme, bool on)
+    {
+        foreach (var (name, type) in OverlayPanels)
+        {
+            if (!theme.HasStylebox(name, type) || theme.GetStylebox(name, type) is not StyleBoxFlat box) continue;
+            if (on)
+            {
+                if (!SolidPanels.TryGetValue(box, out var solid)) SolidPanels[box] = solid = box.BgColor;
+                box.BgColor = solid with { A = solid.A * 0.6f };
+            }
+            else if (SolidPanels.Remove(box, out var solid)) box.BgColor = solid;
+        }
+    }
+
     public static Theme Create()
     {
         var t = new Theme { DefaultFont = Sans, DefaultFontSize = 15 };

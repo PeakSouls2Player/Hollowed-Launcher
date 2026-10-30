@@ -31,6 +31,12 @@ public partial class LauncherRoot
     TextureRect _liveGame = null!;
     ImageTexture? _liveTexture;
     byte[] _livePixels = [];
+    // Reads the live picture when the launcher is a window over the game (not adopted): the same mapping, no game window.
+    GameWindowHost? _frameReader;
+
+    /// <summary>Where the live picture comes from while the launcher is up over a game, adopted or not.</summary>
+    GameWindowHost? LiveFrames => !OperatingSystem.IsWindows() ? null
+        : _gameHost ?? (_frameReader ??= new GameWindowHost((nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle)));
     // DSC_EMBED_ATTACH=<dsr|ds2|ds3> (tests with dsc boot --embed): adopt that game's next window without a Travel and
     // reveal it when its dscboot.log reaches STAGE world. Nothing is written to any save.
     string? _attachLog;
@@ -172,12 +178,12 @@ public partial class LauncherRoot
         _inGame = true;
         _overGameAt = Time.GetTicksMsec();
         SetInGameLook(true);
-        // Lighter than over a window behind: the live picture is the game, it should read through.
-        _gameVeil.Color = new Color(0, 0, 0, 0.55f);
-        float h = Size.Y;
-        _chrome.Position = new Vector2(_chrome.Position.X, -h);
-        CreateTween().TweenProperty(_chrome, "position:y", 0f, _ui.ReduceMotion ? 0.01f : 0.38f)
-            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        // An overlay coming up: a short drop and a fade, no curtain.
+        _chrome.Position = new Vector2(_chrome.Position.X, _ui.ReduceMotion ? 0 : -36);
+        _chrome.Modulate = new Color(1, 1, 1, 0);
+        var tween = CreateTween().SetParallel();
+        tween.TweenProperty(_chrome, "position:y", 0f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tween.TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
     }
 
     /// <summary>Back to game inside the launcher: pages slide away, the game fills the screen again.</summary>
@@ -187,11 +193,12 @@ public partial class LauncherRoot
         _inGame = false;
         SetInGameLook(false);
         var tween = CreateTween();
-        tween.TweenProperty(_chrome, "position:y", -Size.Y, _ui.ReduceMotion ? 0.01f : 0.28f)
-            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        tween.Parallel().TweenProperty(_chrome, "position:y", _ui.ReduceMotion ? 0f : -36f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        tween.Parallel().TweenProperty(_chrome, "modulate:a", 0f, OverGameFade);
         tween.TweenCallback(Callable.From(() =>
         {
             _chrome.Position = new Vector2(_chrome.Position.X, 0);
+            _chrome.Modulate = Colors.White;
             foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = true;
             // Only now: dscboot shows the game again when it hears this.
             if (tellGame) _ = _overlay?.SendAsync(DSCollection.Core.Overlay.OverlayProtocol.OverlayClose());
@@ -326,7 +333,7 @@ public partial class LauncherRoot
         {
             if (!OperatingSystem.IsWindows()) return;
             var host = Root._gameHost;
-            if (Root._inGame && host is { Game: not 0 } && Root._liveGame.Visible) UpdateLive(host);
+            if (Root._inGame && Root._liveGame.Visible && Root.LiveFrames is { } frames) UpdateLive(frames);
             if ((_poll += delta) < 0.05) return;
             _poll = 0;
             if (host == null) return;

@@ -58,19 +58,22 @@ public partial class LauncherRoot
 
         _backToGame = new Button
         {
-            Text = "‹  Back to game",
+            Text = "‹  Back to game    F1 · B",
             ThemeTypeVariation = "GameButton",
             Visible = false,
             MouseDefaultCursorShape = CursorShape.PointingHand,
-            TooltipText = "F1, Esc or the View button",
+            TooltipText = "F1 or Esc on the keyboard, B or View on a pad",
         };
-        // Bottom-right corner, growing up and left from it.
-        _backToGame.SetAnchorsPreset(LayoutPreset.BottomRight);
+        // Top-right corner of the top bar, over the character's name there (pages below keep their whole width):
+        // solid, so the name does not show through.
+        _backToGame.SetAnchorsPreset(LayoutPreset.TopRight);
         _backToGame.GrowHorizontal = GrowDirection.Begin;
-        _backToGame.GrowVertical = GrowDirection.Begin;
-        _backToGame.OffsetLeft = _backToGame.OffsetRight = -28;
-        // Above the button prompts strip (LauncherRoot.Pad.cs).
-        _backToGame.OffsetTop = _backToGame.OffsetBottom = -24 - PromptBar.Height;
+        _backToGame.OffsetLeft = _backToGame.OffsetRight = -24;
+        _backToGame.OffsetTop = _backToGame.OffsetBottom = 10;
+        _backToGame.CustomMinimumSize = new Vector2(0, 44);
+        _backToGame.AddThemeFontSizeOverride("font_size", 15);
+        _backToGame.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color("100e0b"), LauncherTheme.AccentDim, 1, 1, 14));
+        _backToGame.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color("1c160e"), LauncherTheme.Accent, 1, 1, 14));
         _backToGame.Pressed += BackToGame;
         AddChild(_backToGame);
         MoveChild(_backToGame, _curtain.GetIndex());
@@ -212,6 +215,8 @@ public partial class LauncherRoot
         GetWindow().GrabFocus();
 
         SetInGameLook(true);
+        _chrome.Modulate = new Color(1, 1, 1, 0);
+        CreateTween().TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
     }
 
     /// <summary>Back to game: let the game take the foreground, tell the DLL, put the window back and get out of the way.</summary>
@@ -234,14 +239,12 @@ public partial class LauncherRoot
         if (!_inGame) return;
         // Inside the launcher the window never changes: the DLL closed the overlay (the game is shown again), or the
         // game is gone (travel arrived elsewhere, EmbedWatcher ends the embedding).
-        if (PlayInLauncher && _gameHost != null)
+        // Play inside the launcher with a game that was never adopted (real DS3 run 2026-10-30: "not adopted; showing
+        // the game anyway") is the window-over-the-game case below: returning here kept the launcher borderless and
+        // always on top over the game, with no way back.
+        if (Embedded)
         {
-            if (Embedded) BackToEmbeddedGame(tellGame: false);
-            else
-            {
-                _inGame = false;
-                SetInGameLook(false);
-            }
+            BackToEmbeddedGame(tellGame: false);
             return;
         }
         _inGame = false;
@@ -265,17 +268,34 @@ public partial class LauncherRoot
         DisplayServer.WindowMoveToForeground();
     }
 
+    /// <summary>How dark the live game is under the pages while the launcher is up over it (Michael, 2026-10-30: heavy).</summary>
+    const float OverGameTint = 0.72f;
+
+    /// <summary>Fade in and out over the game: quick, an overlay, not a curtain.</summary>
+    const float OverGameFade = 0.18f;
+
     void SetInGameLook(bool on)
     {
         _nav.InGame = on;
         _home.InGame = on;
         _backToGame.Visible = on;
-        // The game is behind: the world backdrop goes dark. The launcher's music is already out for the whole game
-        // (AudioDirector.SetGameActive): opening or closing this never brings it back.
+        // An overlay over the running game (Steam / Discord style): the live game picture is the only background, sharp
+        // under a heavy plain tint. No world backdrop (art, video, embers), no Home hub render, translucent panels.
+        // The launcher's music is already out for the whole game (AudioDirector.SetGameActive): opening or closing
+        // this never brings it back.
+        _backdrop.Visible = !on;
+        if (on)
+            foreach (var title in GetChildren().OfType<TitleScreen>()) title.Dismiss();
+        _liveGame.Visible = on || (Embedded && !_gameStage.Visible);
+        if (on)
+            foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = false;
+        // Inside the launcher the hub comes back once the pages have slid away (BackToEmbeddedGame).
+        else if (!Embedded)
+            foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = true;
+        LauncherTheme.SetOverlayLook(Theme, on);
         _gameVeil.Visible = true;
         var tween = CreateTween();
-        // Over the live picture of an adopted game (LauncherRoot.Embed.cs) lighter, so the game reads through.
-        tween.TweenProperty(_gameVeil, "color:a", on ? (Embedded ? 0.55f : 0.82f) : 0f, on ? 0.25f : 0.15f);
+        tween.TweenProperty(_gameVeil, "color:a", on ? OverGameTint : 0f, OverGameFade);
         if (!on) tween.TweenCallback(Callable.From(() => _gameVeil.Visible = _inGame));
         // Home is the hub over the game (TRAVEL, BACK TO GAME); a preview stays on DSC_PAGE for screenshots.
         if (on && !(_overlayPreview && System.Environment.GetEnvironmentVariable("DSC_PAGE") is { Length: > 0 })) GoToPage("Home");
