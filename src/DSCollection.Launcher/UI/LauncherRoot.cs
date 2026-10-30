@@ -58,6 +58,8 @@ public partial class LauncherRoot : Control
     Game _world;
     bool _launching, _titleShowing;
     Task _curtainUp = Task.CompletedTask;
+    // The last lines of a launch that did not start, for the travel curtain.
+    string? _launchFailure;
 
     public override void _Ready()
     {
@@ -464,6 +466,7 @@ public partial class LauncherRoot : Control
             return;
         }
         _launching = true;
+        _launchFailure = null;
         _audio.Confirm();
         _audio.Travel();
         _audio.FadeOutAll(2f);
@@ -486,7 +489,14 @@ public partial class LauncherRoot : Control
                 }
                 var trip = await _travel.TravelAsync(from, game, 0);
                 GD.Print($"Travel: {trip.Message}");
-                if (trip.Outcome != TravelOutcome.Arrived && _curtain.Visible) _curtain.Fail(trip.Message);
+                if (trip.Outcome != TravelOutcome.Arrived)
+                {
+                    // The launch's own lines say why it stopped; the trip's message alone only says that it did.
+                    _curtain.Fail(_launchFailure is { } why ? $"{trip.Message}\n{why}" : trip.Message);
+                    // The old game closed: the window goes back to how it was instead of staying a borderless layer on
+                    // top of nothing. (When the quit failed the game is still there and the launcher stays over it.)
+                    if (_inGame && RunningGame() == null) LeaveGame(minimise: false);
+                }
                 return;
             }
             await LaunchIntoAsync(game);
@@ -508,7 +518,10 @@ public partial class LauncherRoot : Control
         // Off the main thread, so a step's file work never stutters the curtain coming up.
         var curtainUp = _curtainUp;
         var outcome = await Task.Run(() => _launcher.LaunchAsync(request, default, curtainUp));
-        foreach (var line in outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:"))) GD.Print(line);
+        // A launch that did not start prints its whole log: the step that refused says why.
+        foreach (var line in outcome.Started ? outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:")) : outcome.Log)
+            GD.Print($"Launch: {line}");
+        _launchFailure = outcome.Started ? null : string.Join("\n", outcome.Log.TakeLast(3));
         _curtain.Finish(outcome);
         if (outcome.Started)
         {
