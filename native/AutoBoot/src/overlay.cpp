@@ -436,6 +436,12 @@ static void DrawCollectionTab() {
         pipe::Send({"open_launcher"});
         SetOpen(false);
     }
+    ImGui::SameLine();
+    // The wiki and lore live in the launcher; this opens it on its Codex page.
+    if (ImGui::Button("Open the Codex")) {
+        pipe::Send({"open_codex", ""});
+        SetOpen(false);
+    }
     ImGui::EndDisabled();
     if (!linked) ImGui::TextDisabled("The launcher is not running.");
 }

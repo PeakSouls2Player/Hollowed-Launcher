@@ -49,6 +49,7 @@ Game to launcher:
 | `overlay <open/closed>` | the panel opened or closed |
 | `travel <game> <bonfire id>` | the player picked a bonfire in another game |
 | `open_launcher` | raise the launcher window |
+| `open_codex [search]` | raise the launcher on its Codex (wiki and lore) page; empty search = Codex home |
 | `at_title` | after `quitout`: the game is at its title screen (player pointer null) |
 | `quit_failed` | `quitout` could not be done on this build |
 
