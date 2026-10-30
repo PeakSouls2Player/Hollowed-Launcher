@@ -327,9 +327,9 @@ public sealed partial class PartMeshes
         int w = image.GetWidth(), h = image.GetHeight();
         var data = image.GetData();
         int count = Math.Min(w * h * 4, data.Length);
-        // DS2 packs its normal maps the DXT5nm way: X in alpha, Y in green, red and blue left at full. Read as RGB
-        // they tilt every normal hard sideways (half the body went dark, the face black).
-        bool swizzled = IsXInAlpha(data, count);
+        // DS2 packs its normal maps the DXT5nm way: X in alpha, Y in green, red left at full. Read as RGB they tilt
+        // every normal hard sideways (half the body went dark, the face black, grey-white patches on armour).
+        bool swizzled = NormalMaps.IsXInAlpha(data.AsSpan(0, count));
         for (int i = 0; i + 3 < count; i += 4)
         {
             if (swizzled) data[i] = data[i + 3];
@@ -343,18 +343,6 @@ public sealed partial class PartMeshes
         var flipped = Image.CreateFromData(w, h, false, Image.Format.Rgba8, data[..(w * h * 4)]);
         flipped.GenerateMipmaps();
         return flipped;
-    }
-
-    static bool IsXInAlpha(byte[] data, int count)
-    {
-        int step = Math.Max(4, count / 4096 / 4 * 4), samples = 0, fullRed = 0, alphaLow = 0;
-        for (int i = 0; i + 3 < count; i += step)
-        {
-            samples++;
-            if (data[i] >= 250 && data[i + 2] >= 250) fullRed++;
-            if (data[i + 3] < 250) alphaLow++;
-        }
-        return samples > 0 && fullRed > samples * 0.95 && alphaLow > samples * 0.5;
     }
 
     static bool HasTangents(float[] t)
