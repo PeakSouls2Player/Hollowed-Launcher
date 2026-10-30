@@ -51,6 +51,13 @@ public static class OverlayProtocol
 {
     public const string PipeName = "DSCollection.Overlay";
 
+    /// <summary>
+    /// The pipe this process serves and writes into dscboot.ini: <see cref="PipeName"/>, or DSC_OVERLAY_PIPE when set, so a
+    /// test launcher and its test game can run beside another launcher that holds the usual (single-instance) pipe.
+    /// </summary>
+    public static string ActivePipeName =>
+        Environment.GetEnvironmentVariable("DSC_OVERLAY_PIPE") is { Length: > 0 } name ? name : PipeName;
+
     public static string GameId(Game game) => game switch { Game.Dsr => "dsr", Game.Ds2 => "ds2", _ => "ds3" };
 
     public static Game? ParseGame(string id) => id switch

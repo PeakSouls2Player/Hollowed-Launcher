@@ -33,7 +33,7 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     private Game? _game;
     private int? _gamePid;
 
-    public OverlayHost(string pipeName = OverlayProtocol.PipeName) => _pipeName = pipeName;
+    public OverlayHost(string? pipeName = null) => _pipeName = pipeName ?? OverlayProtocol.ActivePipeName;
 
     public event Action<OverlayEvent>? Received;
 

@@ -37,6 +37,8 @@ public sealed record OverlaySettings
         Line(sb, "rest_anims", RestAnimations);
         Line(sb, "log_anims", LogAnimations ? "1" : "0");
         if (FontDirectory is not null) Line(sb, "font_dir", FontDirectory);
+        // DSC_OVERLAY_PIPE (tests beside another launcher): the game talks to this process's pipe.
+        if (OverlayProtocol.ActivePipeName != OverlayProtocol.PipeName) Line(sb, "pipe", @"\\.\pipe\" + OverlayProtocol.ActivePipeName);
         return sb.ToString();
     }
 
