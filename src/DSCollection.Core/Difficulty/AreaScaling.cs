@@ -286,7 +286,15 @@ public sealed class DifficultyWriter
         string tmp = path + ".dsc-tmp";
         if (game == Game.Ds3 && regulation) SoulsFormats.Cryptography.RegulationDecryptor.EncryptDS3Regulation(tmp, (BND4)bnd);
         else File.WriteAllBytes(tmp, bnd switch { BND3 b3 => b3.Write(), BND4 b4 => b4.Write(), _ => throw new NotSupportedException() });
-        File.Move(tmp, path, overwrite: true);
+        // Written over the file's own contents instead of moved in: the launcher mounts mod files into the game folder as
+        // hard links (and Mod Engine's folder as a junction), and a replaced file would no longer be the one linked.
+        byte[] bytes = File.ReadAllBytes(tmp);
+        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read))
+        {
+            fs.SetLength(0);
+            fs.Write(bytes);
+        }
+        File.Delete(tmp);
     }
 
     /// <summary>Original and written value of every managed cell, by key. Values are invariant strings.</summary>
