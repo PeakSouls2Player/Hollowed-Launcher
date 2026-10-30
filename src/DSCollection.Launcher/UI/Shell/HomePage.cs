@@ -73,6 +73,9 @@ public partial class HomePage : Control
         Refresh();
         Highlight(_world, announce: false);
         CallDeferred(MethodName.FocusWorld);
+        // DSC_CASE=ds3|ds2|dsr shows that world's game case as if hovered (for screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_CASE") is { Length: > 0 } c)
+            GetTree().CreateTimer(3).Timeout += () => ShowCase(c.ToLowerInvariant() switch { "ds2" => Game.Ds2, "dsr" or "ds1" => Game.Dsr, _ => Game.Ds3 });
     }
 
     public override void _ExitTree() => _roster.Changed -= Refresh;
@@ -90,9 +93,39 @@ public partial class HomePage : Control
         _worldButtons[_world].GrabFocus();
     }
 
+    // The hovered world's game case, beside the list (box art from the player's themes folder).
+    GameCaseShowcase? _case;
+    Control _menu = null!;
+    double _caseHide = -1;
+
+    void ShowCase(Game game)
+    {
+        _caseHide = -1;
+        if (_case == null)
+        {
+            _case = new GameCaseShowcase { CustomMinimumSize = new Vector2(200, 260), Size = new Vector2(200, 260) };
+            AddChild(_case);
+        }
+        // Just right of the world titles, level with the top of the list (clear of the bonfire below and right).
+        var list = _menu.GetGlobalRect();
+        var titles = _worldButtons.Values.Select(b => b.GetGlobalRect()).ToList();
+        float top = titles.Min(r => r.Position.Y);
+        float right = _worldButtons.Values.Max(b => b.GetGlobalRect().End.X);
+        _case.GlobalPosition = new Vector2(Math.Min(right + 20, list.End.X - 120), top - 30);
+        _case.Show(game);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_caseHide < 0) return;
+        _caseHide -= delta;
+        if (_caseHide < 0) _case?.Hide();
+    }
+
     Control BuildMenu()
     {
         var col = Ui.VBox(0);
+        _menu = col;
         col.Alignment = BoxContainer.AlignmentMode.End;
         col.CustomMinimumSize = new Vector2(620, 0);
         col.AddChild(Ui.Label("CHOOSE YOUR WORLD", "Caption"));
@@ -109,8 +142,9 @@ public partial class HomePage : Control
             titleRow.AddChild(marker);
             var b = new Button { Text = style.Title, ThemeTypeVariation = "WorldButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.AddThemeFontOverride("font", LauncherTheme.Display);
-            b.MouseEntered += () => Highlight(game);
+            b.MouseEntered += () => { Highlight(game); ShowCase(game); };
             b.FocusEntered += () => Highlight(game);
+            b.MouseExited += () => _caseHide = 0.6;
             b.Pressed += () => { if (_world == game) TravelRequested?.Invoke(game); else Highlight(game); };
             _worldButtons[game] = b;
             titleRow.AddChild(b);

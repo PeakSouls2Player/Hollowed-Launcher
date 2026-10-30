@@ -67,6 +67,7 @@ public partial class LauncherRoot : Control
         _world = _ui.World;
         CharacterAssets.Configure(_settings);
         BonfireScene.Configure(_settings);
+        LaunchCurtain.Configure(_settings.ResolveDs3DataDirs());
         ThemeAssets.EnsureFolders();
         RegisterInput();
 
@@ -138,6 +139,7 @@ public partial class LauncherRoot : Control
         AddPage(new JourneyPage(_roster, _journey));
 
         _codex = new CodexPage(_roster, _settings, _world);
+        bonfires.WikiPicture = (title, game, target) => _codex.TryLoadPicture(title, game, target);
         _codex.WorldFocused += SetWorld;
         AddPage(_codex);
 
@@ -221,7 +223,7 @@ public partial class LauncherRoot : Control
                     start();
                     return "Started normally (skip-title boot is off in Settings).";
                 }
-                var result = await booter.BootAsync(game, start, ct: ct);
+                var result = await booter.BootAsync(game, start, BootSettingsFor(game), ct);
                 return $"Boot: {result.Outcome} ({result.Detail})";
             };
         }

@@ -101,8 +101,11 @@ public sealed class PartMeshes
             // DS2's _s keeps specular in red and gloss in green, with blue a constant; the rest are grey.
             mat.MetallicTextureChannel = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase)
                 ? BaseMaterial3D.TextureChannel.Red : BaseMaterial3D.TextureChannel.Grayscale;
-            mat.Metallic = 0.85f;
-            mat.Roughness = 0.45f;
+            // Map stone and wood (M[...] materials) take only a little of it; as metal they look wet and mirrored.
+            string mtdName = mtd[(mtd.LastIndexOfAny(['\\', '/']) + 1)..];
+            bool map = mtdName.StartsWith("M[", StringComparison.OrdinalIgnoreCase) || mtdName.StartsWith("GI_M[", StringComparison.OrdinalIgnoreCase);
+            mat.Metallic = map ? 0.12f : 0.85f;
+            mat.Roughness = map ? 0.7f : 0.45f;
         }
         // Glow: the material's emissive map (fire, embers, crystal). DS1's fire materials have none (the game's
         // shader burns them), so they glow faintly from their own albedo.
@@ -153,6 +156,8 @@ public sealed class PartMeshes
                 image = new Image();
                 loaded = image.LoadDdsFromBuffer(padded);
             }
+            // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...): decoded here.
+            if (loaded != Error.Ok && DdsFallback.Decode(dds) is { } decoded) { image = decoded; loaded = Error.Ok; }
             if (loaded == Error.Ok)
             {
                 if (normalMap) image = ToGodotNormal(image);

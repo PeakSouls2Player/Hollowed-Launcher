@@ -32,6 +32,37 @@ public partial class LaunchCurtain : Control
     TextureRect _backdrop = null!;
     Control _content = null!, _card = null!, _failBox = null!;
     ColorRect _flame = null!;
+    // DS3's own loading-screen bonfire (menu\04_nowloading.tpf: MENU_LoadingIcon, 8 x 4 frames of 128 px), read from the
+    // player's install; the shader flame stands in when it is not there.
+    TextureRect _sprite = null!;
+    AtlasTexture? _frames;
+    double _frameClock;
+    const int FrameCount = 32, FrameColumns = 8, FrameSize = 128;
+    const double FrameRate = 20;
+    static IReadOnlyList<string> _ds3Dirs = [];
+    static Task<Image?>? _loadingIcon;
+
+    /// <summary>Where DS3's unpacked menu files are (for the loading-screen bonfire).</summary>
+    public static void Configure(IReadOnlyList<string> ds3DataDirs)
+    {
+        _ds3Dirs = ds3DataDirs;
+        _loadingIcon = Task.Run(LoadIcon);
+    }
+
+    static Image? LoadIcon()
+    {
+        try
+        {
+            var path = _ds3Dirs.Select(d => Path.Combine(d, "menu", "04_nowloading.tpf.dcx")).FirstOrDefault(File.Exists);
+            if (path == null) return null;
+            var dds = SoulsFormats.TPF.Read(path).Textures.FirstOrDefault(t => t.Name == "MENU_LoadingIcon")?.Bytes;
+            var image = new Image();
+            if (dds == null || image.LoadDdsFromBuffer(dds) != Error.Ok) return null;
+            if (image.IsCompressed()) image.Decompress();
+            return image.GetWidth() >= FrameColumns * FrameSize && image.GetHeight() >= FrameCount / FrameColumns * FrameSize ? image : null;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+    }
     Label _place = null!, _status = null!, _itemName = null!, _itemKind = null!, _itemLore = null!, _failTitle = null!, _failText = null!;
     TextureRect _icon = null!;
     readonly ColorRect[] _embers = new ColorRect[4];
@@ -154,6 +185,13 @@ public partial class LaunchCurtain : Control
         };
         ((ShaderMaterial)_flame.Material).SetShaderParameter("noise_tex", FlameNoise);
         sign.AddChild(_flame);
+        _sprite = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(104, 104), Visible = false, SizeFlagsVertical = SizeFlags.ShrinkEnd,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        };
+        sign.AddChild(_sprite);
+        _ = UseGameBonfire();
         var name = Ui.VBox(0);
         name.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         sign.AddChild(name);
@@ -293,8 +331,23 @@ public partial class LaunchCurtain : Control
         InventoryData.Icon(Game.Ds3, shown, tex => { if (_items.Count > 0 && _items[_itemIndex].Item == shown) _icon.Texture = tex; });
     }
 
+    async Task UseGameBonfire()
+    {
+        if (_loadingIcon == null || await _loadingIcon is not { } image || !IsInstanceValid(this)) return;
+        _frames = new AtlasTexture { Atlas = ImageTexture.CreateFromImage(image), Region = new Rect2(0, 0, FrameSize, FrameSize) };
+        _sprite.Texture = _frames;
+        _sprite.Visible = true;
+        _flame.Visible = false;
+    }
+
     public override void _Process(double delta)
     {
+        if (Visible && _frames != null)
+        {
+            _frameClock += delta;
+            int frame = (int)(_frameClock * FrameRate) % FrameCount;
+            _frames.Region = new Rect2(frame % FrameColumns * FrameSize, frame / FrameColumns * FrameSize, FrameSize, FrameSize);
+        }
         if (!Visible || _halted || _items.Count < 2) return;
         _itemClock += delta;
         if (_itemClock < ItemSeconds) return;

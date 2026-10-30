@@ -33,8 +33,6 @@ public partial class LauncherRoot
 
     /// <summary>
     /// The boot settings for a game started with the overlay on: the [overlay] section and the launcher's fonts.
-    /// TODO(launcher UI thread): the <c>_launcher.Booter</c> block still calls <c>BootAsync(game, start, ct: ct)</c>
-    /// without settings, so games the launcher boots never turn the overlay on; pass <c>settings: BootSettingsFor(game)</c> there.
     /// </summary>
     AutoBootSettings BootSettingsFor(Game game)
     {

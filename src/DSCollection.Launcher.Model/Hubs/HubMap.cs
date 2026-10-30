@@ -30,6 +30,12 @@ public sealed record HubSpec(string Title, string MapId, string BonfirePart, flo
 public static class HubMaps
 {
     /// <summary>DS3's Firelink Shrine: m40_00_00_00, the shrine's own bonfire (entity 4001950).</summary>
+    /// <summary>DS2's Majula: m10_04_00_00, the Far Fire bonfire (object o00_0100_0000).</summary>
+    public static readonly HubSpec Ds2Majula = new("Majula", "m10_04_00_00", "o00_0100_0000", 45f);
+
+    /// <summary>DSR's Firelink Shrine: m10_02_00_00, the shrine's bonfire.</summary>
+    public static readonly HubSpec DsrFirelink = new("Firelink Shrine", "m10_02_00_00", "o0200_0000", 40f);  // entity 1021960
+
     public static readonly HubSpec Ds3Firelink = new("Firelink Shrine", "m40_00_00_00", "o400100_1000", 42f, DisplayGroup: 26);  // h002600, the shrine hall
 
     /// <summary>
@@ -119,6 +125,165 @@ public static class HubMaps
     }
 
     /// <summary>
+    /// Reads a DS2 (SotFS) hub from an unpacked data folder: map\mAA_BB_00_00\mAA_BB_00_00.msb places
+    /// model\map\mAA_BB_00_00.mapbhd/.mapbdt's {model}.flv.dcx (map pieces, modelled in place) with textures from
+    /// model\map\tAA_BB_00_00.tpfbhd, and model\obj\{model}.bnd objects. Everything is moved so the bonfire stands at
+    /// the origin.
+    /// </summary>
+    public static HubMap? LoadDs2(IEnumerable<string> dataDirs, HubSpec spec, CancellationToken cancel = default)
+    {
+        var dirs = dataDirs.ToList();
+        string? Find(params string[] relative) =>
+            dirs.Select(d => Path.Combine([d, .. relative])).FirstOrDefault(File.Exists);
+        string? msbPath = Find("map", spec.MapId, $"{spec.MapId}.msb");
+        string? bhd = Find("model", "map", $"{spec.MapId}.mapbhd");
+        if (msbPath == null || bhd == null || !File.Exists(Path.ChangeExtension(bhd, ".mapbdt"))) return null;
+        var msb = MSB2.Read(msbPath);
+        var bonfire = msb.Parts.GetEntries().FirstOrDefault(p => p.Name == spec.BonfirePart);
+        if (bonfire == null) return null;
+        var notes = new List<string>();
+        string texId = "t" + spec.MapId[1..];
+        using var textures = new TextureArchive(dirs.Select(d => Path.Combine(d, "model", "map", texId + ".tpfbhd")).Where(File.Exists).Take(1));
+        using var pieceFiles = new BXF4Reader(bhd, Path.ChangeExtension(bhd, ".mapbdt"));
+        var byModel = pieceFiles.Files.GroupBy(f => Path.GetFileName(f.Name.Replace('\\', '/')).Split('.')[0], StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.FirstOrDefault(f => f.Name.Contains(".flv", StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+
+        var origin = Matrix4x4.CreateTranslation(-bonfire.Position);
+        var models = new Dictionary<string, PartModel?>(StringComparer.OrdinalIgnoreCase);
+        var pieces = new List<HubPiece>();
+        PartModel? Model(string key, Func<PartModel> read)
+        {
+            if (models.TryGetValue(key, out var m)) return m;
+            try { m = read(); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
+            {
+                notes.Add($"{key}: {ex.Message}");
+                m = null;
+            }
+            return models[key] = m;
+        }
+
+        foreach (var part in msb.Parts.MapPieces.Cast<MSB2.Part>().Concat(msb.Parts.Objects))
+        {
+            cancel.ThrowIfCancellationRequested();
+            bool isObject = part is MSB2.Part.Object;
+            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) continue;
+            PartModel? model;
+            if (isObject)
+            {
+                if (Find("model", "obj", $"{part.ModelName}.bnd") is not { } file) continue;
+                // DS2's object binders hold only the model; their textures sit in the map's texture archive.
+                model = Model(file, () =>
+                {
+                    var flv = PartModel.FlverOf(PartModel.ReadBinder(file)) ?? throw new InvalidDataException("no .flv");
+                    var wanted = FLVER2.Read(flv.Bytes).Materials.SelectMany(m => m.Textures)
+                        .Select(t => Path.GetFileNameWithoutExtension((t.Path ?? "").Replace('\\', '/')).ToLowerInvariant())
+                        .Where(n => n.Length > 0);
+                    return PartModel.ReadPartsbnd(file, textures.Get(wanted));
+                });
+            }
+            else
+            {
+                if (!byModel.TryGetValue(part.ModelName, out var header) || header == null) continue;
+                model = Model(part.ModelName, () =>
+                {
+                    var flver = FLVER2.Read(pieceFiles.ReadFile(header));
+                    var wanted = flver.Materials.SelectMany(m => m.Textures)
+                        .Select(t => Path.GetFileNameWithoutExtension((t.Path ?? "").Replace('\\', '/')).ToLowerInvariant())
+                        .Where(n => n.Length > 0);
+                    return PartModel.FromFlver(part.ModelName, flver, textures.Get(wanted));
+                });
+            }
+            if (model == null || model.Meshes.Count == 0) continue;
+            var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
+            if (!Near(model, world, spec.Radius)) continue;
+            var placed = new HubPiece(model, Mirror(world));
+            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
+            pieces.Add(placed);
+        }
+        return new HubMap
+        {
+            Name = spec.Title,
+            Pieces = FixNormals(pieces),
+            BonfireYaw = -bonfire.Rotation.Y * MathF.PI / 180f,
+            Notes = notes,
+        };
+    }
+
+    /// <summary>
+    /// Reads a DS1 Remastered hub from the install's DATA folder (loose files): map\MapStudio\mAA_BB_00_00.msb places
+    /// map\mAA_BB_00_00\{model}A{AA}.flver.dcx with textures from map\mAA\*.tpfbhd, and obj\{model}.objbnd.dcx objects.
+    /// </summary>
+    public static HubMap? LoadDsr(IEnumerable<string> dataDirs, HubSpec spec, CancellationToken cancel = default)
+    {
+        var dirs = dataDirs.ToList();
+        string? Find(params string[] relative) =>
+            dirs.Select(d => Path.Combine([d, .. relative])).FirstOrDefault(File.Exists);
+        string? msbPath = Find("map", "MapStudio", $"{spec.MapId}.msb");
+        if (msbPath == null) return null;
+        var msb = MSB1.Read(msbPath);
+        var bonfire = msb.Parts.GetEntries().FirstOrDefault(p => p.Name == spec.BonfirePart);
+        if (bonfire == null) return null;
+        var notes = new List<string>();
+        string area = spec.MapId[..3];  // m10
+        using var textures = new TextureArchive(dirs.Select(d => Path.Combine(d, "map", area)).Where(Directory.Exists)
+            .SelectMany(d => Directory.GetFiles(d, "*.tpfbhd")).GroupBy(Path.GetFileName).Select(g => g.First()));
+
+        var origin = Matrix4x4.CreateTranslation(-bonfire.Position);
+        var models = new Dictionary<string, PartModel?>(StringComparer.OrdinalIgnoreCase);
+        var pieces = new List<HubPiece>();
+        PartModel? Model(string file, Func<PartModel> read)
+        {
+            if (models.TryGetValue(file, out var m)) return m;
+            try { m = read(); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
+            {
+                notes.Add($"{Path.GetFileName(file)}: {ex.Message}");
+                m = null;
+            }
+            return models[file] = m;
+        }
+        IEnumerable<string> Wanted(FLVER2 flver) => flver.Materials.SelectMany(m => m.Textures)
+            .Select(t => Path.GetFileNameWithoutExtension((t.Path ?? "").Replace('\\', '/')).ToLowerInvariant())
+            .Where(n => n.Length > 0);
+
+        foreach (var part in msb.Parts.MapPieces.Cast<MSB1.Part>().Concat(msb.Parts.Objects))
+        {
+            cancel.ThrowIfCancellationRequested();
+            bool isObject = part is MSB1.Part.Object;
+            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) continue;
+            if (!isObject && part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase)) continue;  // sky domes
+            string? file = isObject
+                ? Find("obj", $"{part.ModelName}.objbnd.dcx")
+                : Find("map", spec.MapId, $"{part.ModelName}A{spec.MapId.Substring(1, 2)}.flver.dcx");
+            if (file == null) continue;
+            var model = Model(file, () =>
+            {
+                if (isObject)
+                {
+                    var flv = PartModel.FlverOf(PartModel.ReadBinder(file)) ?? throw new InvalidDataException("no .flver");
+                    return PartModel.ReadPartsbnd(file, textures.Get(Wanted(FLVER2.Read(flv.Bytes))));
+                }
+                var flver = FLVER2.Read(file);
+                return PartModel.FromFlver(part.ModelName, flver, textures.Get(Wanted(flver)));
+            });
+            if (model == null || model.Meshes.Count == 0) continue;
+            var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
+            if (!Near(model, world, spec.Radius)) continue;
+            var placed = new HubPiece(model, Mirror(world));
+            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
+            pieces.Add(placed);
+        }
+        return new HubMap
+        {
+            Name = spec.Title,
+            Pieces = FixNormals(pieces),
+            BonfireYaw = -bonfire.Rotation.Y * MathF.PI / 180f,
+            Notes = notes,
+        };
+    }
+
+    /// <summary>
     /// Some map meshes (DS3's MultiBlend floors among them) come out with vertex normals facing away from their
     /// triangles, so a floor lit from above renders black. Each mesh is compared with the convention most of the map
     /// follows (vertex normals against triangle winding, weighted by area) and the odd ones get their normals turned.
@@ -151,10 +316,18 @@ public static class HubMaps
                 Name = model.Name, Materials = model.Materials, Textures = model.Textures,
                 NodeNames = model.NodeNames, NodeParents = model.NodeParents,
                 Meshes = model.Meshes.Select(m => agreement.TryGetValue(m, out var a) && Math.Sign(a) == -Math.Sign(total)
-                    ? m with { Normals = m.Normals.Select(v => -v).ToArray() } : m).ToList(),
+                    ? m with { Normals = m.Normals.Select(v => -v).ToArray(), Tangents = FlipHandedness(m.Tangents) } : m).ToList(),
             };
         }
         return pieces.Select(p => fixedModels.TryGetValue(p.Model, out var f) ? p with { Model = f } : p).ToList();
+    }
+
+    // A turned normal flips the bitangent the tangent's w makes with it; turning w too keeps the normal map's frame.
+    static float[] FlipHandedness(float[] tangents)
+    {
+        var t = (float[])tangents.Clone();
+        for (int i = 3; i < t.Length; i += 4) t[i] = -t[i];
+        return t;
     }
 
     static readonly Dictionary<string, (Vector3 Min, Vector3 Max)?> BoundsCache = new(StringComparer.OrdinalIgnoreCase);
@@ -243,12 +416,14 @@ public static class HubMaps
     /// An MSB placement as a matrix in FromSoftware's space (row vectors): scale, then X, Z and Y turns (the order the
     /// map editors use), then the position.
     /// </summary>
-    static Matrix4x4 Placement(MSB3.Part part)
+    static Matrix4x4 Placement(MSB3.Part part) => Placement(part.Position, part.Rotation, part.Scale);
+
+    static Matrix4x4 Placement(Vector3 position, Vector3 rotationDegrees, Vector3 scale)
     {
         const float rad = MathF.PI / 180f;
-        var r = part.Rotation * rad;
-        return Matrix4x4.CreateScale(part.Scale) * Matrix4x4.CreateRotationX(r.X) * Matrix4x4.CreateRotationZ(r.Z)
-               * Matrix4x4.CreateRotationY(r.Y) * Matrix4x4.CreateTranslation(part.Position);
+        var r = rotationDegrees * rad;
+        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationX(r.X) * Matrix4x4.CreateRotationZ(r.Z)
+               * Matrix4x4.CreateRotationY(r.Y) * Matrix4x4.CreateTranslation(position);
     }
 
     static readonly Matrix4x4 FlipX = Matrix4x4.CreateScale(-1, 1, 1);
@@ -278,7 +453,7 @@ public static class HubMaps
     /// </summary>
     sealed class TextureArchive : IDisposable
     {
-        readonly List<(BXF4Reader Reader, Dictionary<string, BinderFileHeader> Files)> _archives = new();
+        readonly List<(BinderReader Reader, Dictionary<string, BinderFileHeader> Files)> _archives = new();
         readonly Dictionary<string, byte[]?> _cache = new(StringComparer.OrdinalIgnoreCase);
 
         public TextureArchive(IEnumerable<string> headers)
@@ -287,7 +462,8 @@ public static class HubMaps
             {
                 string bdt = Path.ChangeExtension(bhd, ".tpfbdt");
                 if (!File.Exists(bdt)) continue;
-                var reader = new BXF4Reader(bhd, bdt);
+                // BHF3 (DSR) or BHF4 (DS2, DS3) headers.
+                BinderReader reader = BXF3.IsHeader(bhd) ? new BXF3Reader(bhd, bdt) : new BXF4Reader(bhd, bdt);
                 var files = new Dictionary<string, BinderFileHeader>(StringComparer.OrdinalIgnoreCase);
                 foreach (var f in reader.Files)
                     files.TryAdd(Path.GetFileName(f.Name.Replace('\\', '/')).Split('.')[0], f);

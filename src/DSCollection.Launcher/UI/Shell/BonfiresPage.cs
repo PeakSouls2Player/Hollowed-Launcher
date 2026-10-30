@@ -221,9 +221,16 @@ public partial class BonfiresPage : Control
         return ImageTexture.CreateFromImage(image);
     }
 
+    /// <summary>
+    /// The wikis' picture of a place (the Codex's local cache): DSR has no warp pictures in the game, and DS2's are
+    /// small, so these come first for them. Returns false when the wikis have none. Set by LauncherRoot.
+    /// </summary>
+    public Func<string, Game, TextureRect, bool>? WikiPicture { get; set; }
+
     /// <summary>Puts the area's picture (its first lit bonfire's, else its first bonfire's) into <paramref name="frame"/>.</summary>
     async void LoadPicture(AreaRow row, TextureRect frame)
     {
+        if (row.Game is Game.Dsr or Game.Ds2 && WikiPicture?.Invoke(row.Area, row.Game, frame) == true) return;
         if (row.Game is not (Game.Ds3 or Game.Ds2) || row.Bonfires.Count == 0) return;
         var images = await (row.Game == Game.Ds3 ? Images() : Ds2Images(_settings));
         if (images == null) return;
@@ -244,6 +251,9 @@ public partial class BonfiresPage : Control
         if (tex == null || !IsInstanceValid(frame)) return;
         frame.Texture = tex;
         frame.Visible = true;
+        // The stand-in (sky and the area's name) would show through a dimmed picture.
+        foreach (var other in frame.GetParent().GetChildren().OfType<CanvasItem>())
+            if (other != frame) other.Visible = false;
         frame.Modulate = new Color(1, 1, 1, 0);
         frame.CreateTween().TweenProperty(frame, "modulate:a", row.LitCount > 0 ? 1f : 0.45f, 0.4f);
     }
@@ -286,6 +296,13 @@ public partial class BonfiresPage : Control
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Visible = false,
         };
         frame.AddChild(picture);
+        // Whichever source fills the picture, the stand-in under it goes (it would show through a dimmed picture).
+        picture.VisibilityChanged += () =>
+        {
+            if (!picture.Visible || picture.Texture == null) return;
+            foreach (var other in frame.GetChildren().OfType<CanvasItem>())
+                if (other != picture) other.Visible = false;
+        };
         col.AddChild(frame);
         LoadPicture(row, picture);
         var top = Ui.HBox(8);

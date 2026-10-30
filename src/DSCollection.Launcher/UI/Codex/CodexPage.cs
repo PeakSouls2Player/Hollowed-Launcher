@@ -306,6 +306,22 @@ public partial class CodexPage : Control
         LoadWikiImage(picture.Page, picture.File, target, () => { if (superseded?.Invoke() != true && IsInstanceValid(target)) target.Visible = false; }, superseded);
     }
 
+    /// <summary>
+    /// The main wiki picture for a title into <paramref name="target"/> (cached on this PC; downloaded once when online).
+    /// False when the wikis have none, so the caller can fall back to its own picture. Used by the Bonfires page.
+    /// </summary>
+    internal bool TryLoadPicture(string title, Game game, TextureRect target)
+    {
+        if (_data?.Wiki.PictureOf(title, game) is not { } picture) return false;
+        LoadWikiTexture(picture.Page, picture.File, tex =>
+        {
+            if (tex == null || !IsInstanceValid(target)) return;
+            target.Texture = tex;
+            target.Visible = true;
+        });
+        return true;
+    }
+
     /// <summary>A link in any reading pane: wiki pages open in the Wiki tab, web links in the browser.</summary>
     internal void FollowLink(string meta, Game? game)
     {

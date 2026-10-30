@@ -42,6 +42,8 @@ public partial class BonfireScene : Node3D
     float _lightEnergy = LightEnergy;
 
     OmniLight3D _light = null!, _bounce = null!;
+    // The hub's daylight (Majula's sunset, the shrines' grey sky); off with the drawn bonfire.
+    DirectionalLight3D _sky = null!;
     Node3D _fire = null!, _drawn = null!;
     readonly Dictionary<Game, Node3D> _hubs = new();
     Game? _wantedHub;
@@ -55,20 +57,25 @@ public partial class BonfireScene : Node3D
     /// <summary>Raised when the scene switches between the drawn bonfire and a hub (the view re-frames and re-lights).</summary>
     public event Action? FramingChanged;
 
-    // In a hub the real bonfire is a wide stone bowl, so the character sits further from its centre.
-    const float HubSeatDistance = 2.3f;
 
-    static IReadOnlyList<string> _ds3Dirs = [];
+    static IReadOnlyList<string> _ds3Dirs = [], _ds2Dirs = [], _dsrDirs = [];
     static readonly Dictionary<Game, Task<HubMap?>> Loads = new();
 
     /// <summary>Where the hubs are read from (the unpacked DS3 data folders). Call once at startup.</summary>
-    public static void Configure(LauncherSettings settings) => _ds3Dirs = settings.ResolveDs3DataDirs();
+    public static void Configure(LauncherSettings settings)
+    {
+        _ds3Dirs = settings.ResolveDs3DataDirs();
+        _ds2Dirs = settings.ResolveDs2DataDirs();
+        _dsrDirs = settings.ResolveDsrDataDirs();
+    }
 
     /// <summary>The hub drawn for a world, if one is known for it.</summary>
     /// DSC_HUBS=0 turns them off (the plain bonfire on black).
     static HubSpec? SpecFor(Game game) => System.Environment.GetEnvironmentVariable("DSC_HUBS") == "0" ? null : game switch
     {
         Game.Ds3 => HubMaps.Ds3Firelink,
+        Game.Ds2 => HubMaps.Ds2Majula,
+        Game.Dsr => HubMaps.DsrFirelink,
         _ => null,
     };
 
@@ -77,12 +84,20 @@ public partial class BonfireScene : Node3D
     {
         if (Loads.TryGetValue(game, out var task)) return task;
         var spec = SpecFor(game);
-        var dirs = _ds3Dirs;
+        var dirs = game switch { Game.Ds2 => _ds2Dirs, Game.Dsr => _dsrDirs, _ => _ds3Dirs };
         task = spec == null || dirs.Count == 0
             ? Task.FromResult<HubMap?>(null)
             : Task.Run(() =>
             {
-                try { return HubMaps.LoadDs3(dirs, spec); }
+                try
+                {
+                    return game switch
+                    {
+                        Game.Ds2 => HubMaps.LoadDs2(dirs, spec),
+                        Game.Dsr => HubMaps.LoadDsr(dirs, spec),
+                        _ => HubMaps.LoadDs3(dirs, spec),
+                    };
+                }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
                 {
                     GD.PushWarning($"Hub {spec.Title}: {ex.Message}");
@@ -124,7 +139,25 @@ public partial class BonfireScene : Node3D
             LightColor = new Color("ff7a30"), LightEnergy = 0.6f, OmniRange = 2.2f, Position = new Vector3(0, 0.08f, 0),
         };
         fire.AddChild(_bounce);
+        _sky = new DirectionalLight3D { Visible = false, ShadowEnabled = true, DirectionalShadowMaxDistance = 40f };
+        AddChild(_sky);
     }
+
+    /// <summary>How a world's hub is seen and lit.</summary>
+    /// <param name="Yaw">The hub's turn about the bonfire, choosing what is behind the fire (degrees).</param>
+    /// <param name="Seat">Distance from the seated character to the bonfire's centre (DS3's bowl is wide).</param>
+    readonly record struct HubLook(float Yaw, float Seat, Color Ambient, float AmbientEnergy, Color Fog, float FogDensity,
+        Color Sun, float SunEnergy, Vector3 SunAngles, float FireEnergy);
+
+    static HubLook LookOf(Game game) => game switch
+    {
+        // Majula: low gold sun over the sea, warm haze.
+        Game.Ds2 => new(270f, 1.25f, new Color("6b5038"), 0.55f, new Color("8a5a32"), 0.012f, new Color("ffc27a"), 1.6f, new Vector3(-12, 120, 0), 2.2f),
+        // DSR's Firelink: grey-blue dusk under the open sky.
+        Game.Dsr => new(0f, 1.25f, new Color("3c4250"), 0.45f, new Color("2a2c33"), 0.014f, new Color("b8c4d8"), 0.7f, new Vector3(-40, 40, 0), 2.6f),
+        // DS3's Firelink: ash-grey light through the broken roof, the fire doing most of the work.
+        _ => new(0f, 2.3f, new Color("4a443e"), 0.35f, new Color("2a221b"), 0.016f, new Color("c9c3b8"), 0.45f, new Vector3(-55, -30, 0), 3.2f),
+    };
 
     public override void _Process(double delta)
     {
@@ -139,11 +172,7 @@ public partial class BonfireScene : Node3D
 
     /// <summary>The camera's view into a hub: the hub is turned by this about the bonfire (degrees).</summary>
     static float ViewYaw(Game game) =>
-        float.TryParse(System.Environment.GetEnvironmentVariable("DSC_HUB_YAW"), out var y) ? y : game switch
-        {
-            Game.Ds3 => 0f,
-            _ => 0f,
-        };
+        float.TryParse(System.Environment.GetEnvironmentVariable("DSC_HUB_YAW"), out var y) ? y : LookOf(game).Yaw;
 
     /// <summary>
     /// Shows <paramref name="game"/>'s hub round the fire, reading and building it the first time (the build is spread
@@ -172,18 +201,29 @@ public partial class BonfireScene : Node3D
         bool real = _hubs.ContainsKey(game);
         _drawn.Visible = !real;
         // The fire moves back along the same line so the seated character clears the bowl; it lights a whole room.
+        var look = LookOf(game);
         var toFire = (FirePosition - SeatPosition) with { Y = 0 };
-        _fire.Position = real ? SeatPosition + toFire.Normalized() * HubSeatDistance : FirePosition;
+        _fire.Position = real ? SeatPosition + toFire.Normalized() * look.Seat : FirePosition;
         _light.OmniRange = real ? 20f : 5f;
         _light.OmniAttenuation = real ? 1.4f : 1.1f;
-        _lightEnergy = real ? 3.2f : LightEnergy;
+        _lightEnergy = real ? look.FireEnergy : LightEnergy;
+        _sky.Visible = real;
+        _sky.LightColor = look.Sun;
+        _sky.LightEnergy = look.SunEnergy;
+        _sky.RotationDegrees = look.SunAngles;
         if (GetViewport()?.GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment is { } env)
         {
-            // Dim, warm, a little haze for depth: the shrine by firelight rather than lit like a stage.
-            env.AmbientLightEnergy = real ? 0.12f : 0.45f;
+            // The world's own light, so every texture reads, with haze for depth.
+            env.AmbientLightSource = real ? Godot.Environment.AmbientSource.Color : env.AmbientLightSource;
+            if (real) env.AmbientLightColor = look.Ambient;
+            env.AmbientLightEnergy = real ? look.AmbientEnergy : 0.45f;
             env.FogEnabled = real;
-            env.FogLightColor = new Color("1d150f");
-            env.FogDensity = 0.018f;
+            env.FogLightColor = look.Fog;
+            env.FogDensity = look.FogDensity;
+            // Contact shadows in corners and under stones (Forward+ only; ignored elsewhere).
+            env.SsaoEnabled = real;
+            env.SsaoRadius = 1.2f;
+            env.SsaoIntensity = 1.6f;
         }
         if (InHub != real)
         {

@@ -157,6 +157,20 @@ public sealed class LauncherSettings
         .Where(d => Directory.Exists(Path.Combine(d, "parts")) || Directory.Exists(Path.Combine(d, "chr")))
         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+    /// <summary>Extra DSR data folders (map\, obj\ as in the install's DATA), tried before the install. Optional.</summary>
+    public List<string>? DsrDataDirs { get; set; }
+
+    /// <summary>DSR's loose game files: <see cref="DsrDataDirs"/>, then the install itself (map\ at its root; DATA\ on older layouts).</summary>
+    public IReadOnlyList<string> ResolveDsrDataDirs() =>
+        (DsrDataDirs ?? []).Append(InstallDirOf(Game.Dsr)).Append(Path.Combine(InstallDirOf(Game.Dsr), "DATA"))
+        .Where(d => Directory.Exists(Path.Combine(d, "map"))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Unpacked DS2 data folders (map\, model\, menu\): each DS2 model folder's parent.</summary>
+    public IReadOnlyList<string> ResolveDs2DataDirs() =>
+        (Ds2ModelDirs is { Count: > 0 } configured ? (IEnumerable<string>)configured : DefaultDs2ModelDirs)
+        .Select(d => Path.GetDirectoryName(d.TrimEnd('\\', '/')) ?? d)
+        .Where(d => Directory.Exists(Path.Combine(d, "map"))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>Unpacked DS2 menu folders (bonfire pictures): each DS2 model folder's sibling "menu".</summary>
     public IReadOnlyList<string> ResolveDs2MenuDirs() =>
         (Ds2ModelDirs is { Count: > 0 } configured ? (IEnumerable<string>)configured : DefaultDs2ModelDirs)
