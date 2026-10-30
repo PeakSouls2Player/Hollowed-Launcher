@@ -7,7 +7,8 @@ namespace DSCollection.Launcher.Model.Launch.Classic;
 /// Which files differ between the Collection and Classic, per game (<see cref="ProfileSwitch"/>):
 /// <list type="bullet">
 /// <item>The game's own save (DRAKS0005.sl2, DS2SOFS0000.sl2, DS30000.sl2) when it is the file the Collection plays.
-/// Classic starts with a copy of it. When the Collection plays a mod save (Bonfire Collection's
+/// Classic starts from the save as it was before the launcher's first write (<see cref="PreLauncherSave"/>), else a copy of
+/// it. When the Collection plays a mod save (Bonfire Collection's
 /// BonfireCollection.sl2 through me3's save redirect), the game's own save is already Classic's alone and is left
 /// where it is.</item>
 /// <item>Extra files: <see cref="LauncherSettings.ClassicExtraFiles"/> (paths relative to the game's install folder).</item>
@@ -53,7 +54,7 @@ public static class ClassicFiles
     /// The entries for a Classic launch of <paramref name="game"/>. <paramref name="collectionSave"/> is the save the
     /// Collection plays in that game (<see cref="CollectionSaveOf"/>); null when there is none yet.
     /// </summary>
-    public static IReadOnlyList<ClassicEntry> For(Game game, LauncherSettings settings, string? collectionSave)
+    public static IReadOnlyList<ClassicEntry> For(Game game, LauncherSettings settings, string? collectionSave, string? launcherDirectory = null)
     {
         var list = new List<ClassicEntry>();
         string install = settings.InstallDirOf(game);
@@ -65,9 +66,22 @@ public static class ClassicFiles
         // move Classic's progress into the launcher's store (audit 2026-10-30).
         if (game != Game.Ds3 && collectionSave is { Length: > 0 }
             && string.Equals(Path.GetFileName(collectionSave), SaveLocations.GameFileName(game), StringComparison.OrdinalIgnoreCase))
-            list.Add(new ClassicEntry(SaveId(game), collectionSave, ClassicSeed.CopyOfLive));
+        {
+            // Classic's first save is the one from before the launcher's first write (the oldest backup, kept for good), so it
+            // never holds the launcher's character. No backup: the launcher never wrote this save, and a copy of it is clean.
+            string? before = PreLauncherSave(game, collectionSave, launcherDirectory ?? LauncherSettings.DefaultDirectory);
+            list.Add(before != null
+                ? new ClassicEntry(SaveId(game), collectionSave, ClassicSeed.FromFile, [before])
+                : new ClassicEntry(SaveId(game), collectionSave, ClassicSeed.CopyOfLive));
+        }
         return list;
     }
+
+    /// <summary>The save of <paramref name="game"/> as it was before the launcher first wrote it: the oldest backup of that file
+    /// (<see cref="SaveBackups"/> never deletes it); null when there is none.</summary>
+    public static string? PreLauncherSave(Game game, string savePath, string launcherDirectory) =>
+        SaveBackups.List(SaveBackups.DirectoryFor(launcherDirectory, game))
+            .FirstOrDefault(b => Path.GetFileName(b).EndsWith("_" + Path.GetFileName(savePath), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The save the Collection plays in <paramref name="game"/>: the one the save sync last wrote (sync-&lt;game&gt;.json),

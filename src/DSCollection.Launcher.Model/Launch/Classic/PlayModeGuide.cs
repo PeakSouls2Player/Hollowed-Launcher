@@ -54,7 +54,7 @@ public static class PlayModeGuide
             string name = System.IO.Path.GetFileName(e.LivePath);
             bool present = File.Exists(e.LivePath);
             string? classicCopy = Safe(() => profiles.ClassicPath(game, e.Id));
-            switch (e.Seed)
+            switch (e.Id == ClassicFiles.SaveId(game) ? ClassicSeed.CopyOfLive : e.Seed)
             {
                 case ClassicSeed.Absent:
                     files.Add(new FileLine(name + (ClassicFiles.LoaderFiles.Contains(name, StringComparer.OrdinalIgnoreCase) ? " (mod loader)" : ""), e.LivePath,
@@ -79,7 +79,9 @@ public static class PlayModeGuide
                     string now = classicNow ? "Classic's save is in place" : present ? "Holds your Cross character" : "No save yet";
                     string classic = classicCopy != null
                         ? $"Classic's own save goes in (last played {File.GetLastWriteTime(classicCopy):d MMM yyyy}); yours comes back when the game closes"
-                        : "First Classic launch: Classic starts as a copy of this save, so the characters already in it are on both sides. A dated copy is kept too.";
+                        : e.Seed == ClassicSeed.FromFile && e.SeedFrom?.FirstOrDefault(File.Exists) is { } before
+                            ? $"First Classic launch: Classic starts from your save as it was before the launcher first wrote it ({File.GetLastWriteTime(before):d MMM yyyy}), so it holds your own characters and not the Cross one."
+                            : "First Classic launch: Classic starts as a copy of this save, so the characters already in it are on both sides. A dated copy is kept too.";
                     files.Add(new FileLine("Your save, " + name, e.LivePath, now, classic));
                     break;
             }

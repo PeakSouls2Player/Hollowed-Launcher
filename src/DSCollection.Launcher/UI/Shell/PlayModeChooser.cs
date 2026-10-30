@@ -35,7 +35,7 @@ public partial class PlayModeChooser : Control
     [
         ("Your characters", "Each game keeps its own. Pick or create one on the game's title screen, as usual."),
         ("The games", "Untouched: no mods, nothing added, started through Steam like normal."),
-        ("Your saves", "Kept apart from Cross Mode. The launcher puts Classic's own save in place for the session and puts Cross Mode's back when you quit. The first time, Classic starts with a copy of your current save."),
+        ("Your saves", "Kept apart from Cross Mode. The launcher puts Classic's own save in place for the session and puts Cross Mode's back when you quit. The first time, Classic starts from your save as it was before the launcher first wrote to it, so your own characters are there and the Cross one isn't."),
         ("Starting", "The game's own logos and title screen."),
         ("Online", "The official servers, as normal."),
     ];
