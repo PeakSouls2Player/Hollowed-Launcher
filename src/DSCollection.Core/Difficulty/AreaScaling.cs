@@ -20,12 +20,18 @@ public sealed record AreaScalingRules(Game Game, IReadOnlyList<int> AreaRows, in
         "staminaAttackRate",
     ];
 
-    /// <summary>SpEffect 7003-7015. 7100 (rate 2.0 in every map, a handful of enemies each) is not an area row.</summary>
-    public static AreaScalingRules Dsr { get; } = new(Game.Dsr, Enumerable.Range(7003, 13).ToArray(), 7015, CommonFields);
+    /// <summary>
+    /// SpEffect 7001-7015 ("Area Scaling - Undead Asylum" ... "Kiln of the First Flame / DLC"; 7001 is rate 1.0).
+    /// 7100 is the Black Phantom row, not an area.
+    /// </summary>
+    public static AreaScalingRules Dsr { get; } = new(Game.Dsr, Enumerable.Range(7001, 15).ToArray(), 7015, CommonFields);
 
-    /// <summary>The area rows found on enemies in the base game's maps (BonfireCollection regulation).</summary>
+    /// <summary>
+    /// "Level Scaling - &lt;area&gt;" rows 7000 (Cemetery of Ash, rate 1.0) to 7170 (Ringed City). 7300 is the Black
+    /// Phantom row and 7400+ the NG+ rows: left alone.
+    /// </summary>
     public static AreaScalingRules Ds3 { get; } = new(Game.Ds3,
-        [7010, 7020, 7030, 7040, 7045, 7060, 7070, 7080, 7090, 7092, 7093, 7095, 7120, 7130, 7135, 7140], 7140,
+        [7000, 7010, 7020, 7030, 7040, 7045, 7060, 7070, 7080, 7090, 7092, 7093, 7095, 7120, 7130, 7135, 7140, 7150, 7160, 7170], 7140,
         [.. CommonFields, "darkAttackPowerRate", "darkDiffenceRate"]);
 
     public static AreaScalingRules? For(Game game) => game switch { Game.Dsr => Dsr, Game.Ds3 => Ds3, _ => null };

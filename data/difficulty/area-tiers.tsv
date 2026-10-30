@@ -47,9 +47,9 @@ DS3	8	7	Consumed King's Garden	81-100	area SpEffect maxHpRate	4.516	m30_01 7140	
 DS3	8	8	Grand Archives	81-100	area SpEffect maxHpRate	4.4	m34_01 7135		
 DS3	8	8	Archdragon Peak	81-100	area SpEffect maxHpRate	4.466	m32_00 7120		
 DS3	8	8	Kiln of the First Flame	81-100	area SpEffect maxHpRate	4.516	m41_00 7140		
-DS3	9	9	Painted World of Ariandel	101-125	not measured				DLC maps are not in BonfireCollection\data\ds3\map; draft kept
-DS3	10	10	The Dreg Heap	126-	not measured				DLC maps are not in BonfireCollection\data\ds3\map; draft kept
-DS3	10	10	The Ringed City	126-	not measured				DLC maps are not in BonfireCollection\data\ds3\map; draft kept
+DS3	8	9	Painted World of Ariandel	81-100	area SpEffect maxHpRate	4.466	m45_00 7150 (row named "Level Scaling - Ariandel")		DLC maps absent; measured from the regulation row that Smithbox names for the area
+DS3	9	10	The Dreg Heap	101-125	area SpEffect maxHpRate	5.25	m50_00 7160 (row named "Level Scaling - Dreg Heap")		DLC maps absent; measured from the regulation row that Smithbox names for the area
+DS3	9	10	The Ringed City	101-125	area SpEffect maxHpRate	5.417	m51_00 7170 (row named "Level Scaling - Ringed City")		DLC maps absent; measured from the regulation row that Smithbox names for the area
 DS2	1	1	Things Betwixt	1-15	sqrt(median HP x median souls)	100		2650	
 DS2	1	1	Majula	1-15	sqrt(median HP x median souls)	908		4650	hub
 DS2	2	2	Forest of Fallen Giants	16-25	sqrt(median HP x median souls)	179		10655,10660,10670,10675	

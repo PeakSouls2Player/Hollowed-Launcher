@@ -49,7 +49,7 @@ of DSR or DS3 (never Classic).
 - Files: DSR `param\GameParam\GameParam.parambnd.dcx` and `msg\ENGLISH\item.msgbnd.dcx` (in place); DS3 the regulation
   and `msg\engus\item_dlc2.msgbnd.dcx` in Mod Engine's override folder (`modOverrideDirectory`, Bonfire's `\bonfire`).
   The stock DS3 `Game\Data0.bdt` is never edited.
-- Enemy scaling: only the area SpEffect rows (DSR 7003-7015, DS3 7010-7140 as listed in `AreaScalingRules`), fields
+- Enemy scaling: only the area SpEffect rows (DSR 7001-7015, DS3 7000-7170 as listed in `AreaScalingRules`; Smithbox names them "Area Scaling - <area>" / "Level Scaling - <area>"; the Black Phantom rows 7100/7300 and DS3's NG+ rows 7400+ are left alone), fields
   maxHpRate, the four (DS3: five) AttackPowerRate and DiffenceRate fields and staminaAttackRate. A row of tier r raised
   to tier t is multiplied per field by K^((t-r)/7), K = that field's value in the Kiln row (DSR 7015, DS3 7140), so the
   game's own curve is followed. Harder only. Only those rows' bytes change: the rows are spliced back into the param as
@@ -62,8 +62,10 @@ of DSR or DS3 (never Classic).
   `%LocalAppData%\DSCollection\difficulty\<game>.json` keeps each touched value's original and what was written; a value
   that is no longer what was written was changed by someone else and becomes the new original. No whole-file restore
   ever. The first write of a file copies it once to `<file>.before-difficulty`.
-- Known gaps: enemies with no area row (a few in tier-1 areas) are not raised; DS3 DLC rows are not listed (DLC maps
-  were missing from the survey); files stay as last written if a game is started outside the launcher.
+- DS3 DLC tiers measured from their named rows (Ariandel 7150 = 4.466 -> 8, Dreg Heap 7160 = 5.25 -> 9, Ringed City
+  7170 = 5.417 -> 9). No shipped area reaches tier X in any game; X is only reached by Scaled/Hard.
+- Known gaps: enemies with no area row at all are not raised; DS3 NG+ adds its own 7400+ rows on top (not adjusted);
+  files stay as last written if a game is started outside the launcher.
 - Tests: `DifficultyWriterTests` round-trips copies of the installed files (data/saves/gamefiles, gitignored): Hard at
   tier 10 raises every row, re-apply writes nothing, a reinstall is not scaled twice, online and Off give the param back
   byte for byte and the names as shipped.
