@@ -29,19 +29,28 @@ public partial class SettingsPage : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        // Follows the pad's focus down to the sections below the fold.
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(scroll);
+        var page = Ui.VBox(18);
+        page.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var titles = Ui.VBox(0);
+        titles.AddChild(Ui.Label("THE LAUNCHER", "Caption"));
+        titles.AddChild(Ui.Label("Settings", "TitleLabel"));
+        titles.AddChild(Ui.Label("Display, sound, travel and where each game lives. Changes are kept at once.", "ItalicLabel"));
+        page.AddChild(titles);
         var cols = Ui.HBox(28);
         cols.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var m = Ui.Margin(cols, 96, 36, 96, 36);
+        page.AddChild(cols);
+        var m = Ui.Margin(page, 96, 36, 96, 36);
         m.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(m);
 
         var left = Column(cols);
         var display = Section(left, "Display");
         Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
-        Toggle(display, "Skip the title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
+        Toggle(display, "Skip the launcher's title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
         Toggle(display, "Reduce motion", _ui.ReduceMotion, v => _ui.ReduceMotion = v, "Plain fades instead of dissolves, still fog, no embers.");
 
         var graphics = Section(left, "Graphics");
@@ -131,7 +140,7 @@ public partial class SettingsPage : Control
         }
 
         var aboutBox = Section(right, "About");
-        var text = Ui.Label($"DSCollection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}", "DimLabel");
+        var text = Ui.Label($"Dark Souls Hollowed Collection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}", "DimLabel");
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         aboutBox.AddChild(text);
     }
