@@ -79,6 +79,10 @@ public partial class CharacterView : SubViewportContainer
             SsaoEnabled = false,
             SsaoRadius = 0.6f,
             SsaoIntensity = 1.4f,
+            // Metal needs something to reflect: a soft studio sky, used for reflections only (the background stays
+            // clear). Reflecting the clear colour, blades and plate armour came out near black.
+            Sky = new Sky { SkyMaterial = StudioSky },
+            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
         };
         _viewport.AddChild(new WorldEnvironment { Environment = _env });
 
@@ -221,6 +225,25 @@ public partial class CharacterView : SubViewportContainer
         AddChild(_pending);
     }
 
+    // Screenshot runs hold the model at its starting view (a boss's view_yaw), so shots show what a visitor sees first.
+    static readonly bool Still = System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 };
+
+    static ProceduralSkyMaterial? _studioSky;
+
+    /// <summary>A neutral studio for reflections: a bright soft top, a lighter horizon band, a dark floor, a small sun as a highlight.</summary>
+    static ProceduralSkyMaterial StudioSky => _studioSky ??= new ProceduralSkyMaterial
+    {
+        SkyTopColor = new Color(0.42f, 0.41f, 0.40f),
+        SkyHorizonColor = new Color(0.78f, 0.75f, 0.70f),
+        SkyCurve = 0.12f,
+        GroundHorizonColor = new Color(0.30f, 0.28f, 0.26f),
+        GroundBottomColor = new Color(0.04f, 0.035f, 0.03f),
+        GroundCurve = 0.05f,
+        SunAngleMax = 12f,
+        SunCurve = 0.08f,
+        EnergyMultiplier = 1.0f,
+    };
+
     static Shader? _contactShader;
 
     /// <summary>A round, soft shadow where the model meets the floor, darkest at the middle.</summary>
@@ -341,6 +364,8 @@ public partial class CharacterView : SubViewportContainer
         if (_bonfire != null) return;
         _bonfire = new BonfireScene();
         _turntable.AddChild(_bonfire);
+        // At the fire, metal reflects the dark place, not a studio.
+        _env.ReflectedLightSource = Godot.Environment.ReflectionSource.Bg;
         _stage.Position = BonfireScene.SeatPosition;
         _stage.Rotation = new Vector3(0, BonfireScene.SeatYaw, 0);
         _keyScale = 0.35f;
@@ -485,7 +510,7 @@ public partial class CharacterView : SubViewportContainer
         }
         else _velocity = 0;
         // The idle turn pauses while the viewer handles the model and eases back in a few seconds after.
-        float idle = _idleSpin && !_dragging && _calm > IdleResume ? (_showcase ? ShowcaseSpeed : IdleSpeed) : 0;
+        float idle = _idleSpin && !_dragging && _calm > IdleResume && !Still ? (_showcase ? ShowcaseSpeed : IdleSpeed) : 0;
         _spin = Mathf.Lerp(_spin, idle, 1f - Mathf.Exp(-1.5f * dt));
         _targetYaw += _spin * dt;
         // Controller: right stick turns (left/right) and zooms (up/down) the view while it is on screen; the triggers
@@ -533,6 +558,8 @@ public partial class CharacterView : SubViewportContainer
         _turntable.Rotation = new Vector3(0, _yaw, 0);
         _camera.Position = new Vector3(0, _height, _distance);
         _camera.LookAt(new Vector3(0, Mathf.Lerp(_lookY, _height, 0.4f), 0));
+        // A showcase sets the model a little above the middle, so its feet clear the caption under it.
+        if (_showcase) _camera.VOffset = -0.1f * _distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f));
         // Off-centre framing (Home's bonfire sits in the gap between the menu and the card): slide the view sideways.
         if (_bonfire != null && Size.Y > 0)
             _camera.HOffset = -(BonfireScene.FrameCentreX - 0.5f) * 2f * _distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) * Size.X / Size.Y;
@@ -643,6 +670,8 @@ public partial class CharacterView : SubViewportContainer
         _minZoom = Mathf.Clamp(size * 0.45f, 0.25f, MinDistance);
         _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z) * grow, _camera.Fov, aspect, frame * 2.4f),
             _minZoom, MaxDistance);
+        // StageFraming leaves room for any model; a showcase can stand a little closer and let it fill the stage.
+        if (_showcase) _targetDistance = Mathf.Max(_minZoom, _targetDistance * 0.88f);
         SetHome();
         SetContact(Mathf.Max(aabb.Size.X, aabb.Size.Z) * 1.25f);
         _idleSpin = true;

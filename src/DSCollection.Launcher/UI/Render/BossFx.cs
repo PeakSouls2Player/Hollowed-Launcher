@@ -177,7 +177,8 @@ public static partial class BossFx
         switch (row.Kind)
         {
             case "flame":
-                life = 0.65f; size = 0.11f * s; sprite = Sprites.Flame;
+                // Big enough to read on the stage: at 0.11 the Smelter Demon's flames were too small to see.
+                life = 0.65f; size = 0.2f * s; sprite = Sprites.Flame;
                 pm.Direction = Vector3.Up; pm.Spread = 18;
                 pm.InitialVelocityMin = 0.05f * s; pm.InitialVelocityMax = 0.22f * s;
                 pm.Gravity = new Vector3(0, 0.9f * s, 0);
