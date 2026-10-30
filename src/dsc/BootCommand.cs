@@ -16,7 +16,8 @@ public static class BootCommand
     public const string Usage = """
           dsc boot <dsr|ds2|ds3> [--start steam|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
                    [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off] [--no-fallback] [--offline]
-                   [--overlay] [--rest-anims 68000-68999]
+                   [--overlay] [--rest-anims 68000-68999] [--interval ms] [--hold ms] [--settle ms]
+                   [--close-after <save file>]
 
           --start         steam (default: steam://rungameid) or an exe that starts the game, such as
                           ds3sc_launcher.exe for Seamless Co-op or the game exe with a mod loader next to it
@@ -29,6 +30,11 @@ public static class BootCommand
                           bonfire list until the game exits. Picking a bonfire in another game only tests
                           quit to title: nothing is closed, synced or written
           --rest-anims    animation ids that count as seated at a bonfire (see dscboot.log "overlay: anim")
+          --interval, --hold, --settle   press cadence and settle time in ms (dscboot.ini interval_ms, hold_ms, settle_ms)
+          --close-after   after the boot, the first half of a trip to another game: quit to the title through the
+                          overlay (turns --overlay on), close the game fast once <save file> is quiet (GameCloser),
+                          and print how long each part took
+          Timing of every boot: %LOCALAPPDATA%\DSCollection\autoboot\boot-times.tsv
           Progress: %LOCALAPPDATA%\DSCollection\autoboot\dscboot.log
         """;
 
@@ -48,6 +54,7 @@ public static class BootCommand
         string start = "steam";
         string dll = Path.Combine(AppContext.BaseDirectory, "native", "dscboot.dll");
         bool fallback = true;
+        string? closeAfter = null;
         for (int i = 2; i < args.Length; i++)
         {
             string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
@@ -66,6 +73,13 @@ public static class BootCommand
                 case "--overlay": settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } }; break;
                 case "--rest-anims":
                     settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, RestAnimations = Next() } };
+                    break;
+                case "--interval": settings = settings with { IntervalMs = int.Parse(Next()) }; break;
+                case "--hold": settings = settings with { HoldMs = int.Parse(Next()) }; break;
+                case "--settle": settings = settings with { SettleMs = int.Parse(Next()) }; break;
+                case "--close-after":
+                    closeAfter = Next();
+                    settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };
                     break;
                 default: throw new ArgumentException($"unknown option '{args[i]}'");
             }
@@ -88,13 +102,43 @@ public static class BootCommand
         var result = booter.BootAsync(game, starter, settings).GetAwaiter().GetResult();
         Console.WriteLine($"result: {result.Outcome} ({result.Detail})");
         Console.WriteLine($"log: {booter.LogPath}");
-        if (host is not null)
+        if (booter.LastTimeline is { } timeline) Console.WriteLine($"{timeline.Describe()} -> {booter.TimesPath}");
+        if (host is not null && closeAfter is not null && result.Outcome == BootOutcome.Ok)
+        {
+            CloseAfter(game, host, closeAfter);
+            host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        else if (host is not null)
         {
             Console.WriteLine("Overlay test: rest at a bonfire, press F1 (or View while seated). Waiting for the game to exit.");
             while (Process.GetProcessesByName(GameProcesses.ProcessName(game)).Length > 0) Thread.Sleep(1000);
             host.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
         return result.Outcome == BootOutcome.Ok ? 0 : 2;
+    }
+
+    /// <summary>Quit to title through the overlay, then close the game the way a trip to another game does.</summary>
+    private static void CloseAfter(Game game, OverlayHost host, string savePath)
+    {
+        Thread.Sleep(3000);  // let the world settle and the overlay say hello
+        var clock = Stopwatch.StartNew();
+        var atTitle = new TaskCompletionSource<OverlayEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Received += e => { if (e is OverlayEvent.AtTitle or OverlayEvent.QuitFailed) atTitle.TrySetResult(e); };
+        host.SendAsync(OverlayProtocol.Quitout()).GetAwaiter().GetResult();
+        if (!atTitle.Task.Wait(TimeSpan.FromSeconds(60)) || atTitle.Task.Result is OverlayEvent.QuitFailed)
+        {
+            Console.WriteLine($"close: the game did not reach its title ({(atTitle.Task.IsCompleted ? "quit failed" : "timed out")}); left running");
+            return;
+        }
+        long titleMs = clock.ElapsedMilliseconds;
+        foreach (var p in Process.GetProcessesByName(GameProcesses.ProcessName(game)))
+        {
+            using (p)
+            {
+                var r = GameCloser.CloseAsync(p, savePath).GetAwaiter().GetResult();
+                Console.WriteLine($"close: at title after {titleMs} ms; {r.Outcome}: {r.Detail}; closed {r.Took.TotalMilliseconds:0} ms later");
+            }
+        }
     }
 
     /// <summary>The launcher's bundled fonts, looked up from dsc's folder towards the repo root.</summary>
