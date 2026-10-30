@@ -57,13 +57,15 @@ public sealed class MediaWikiClient
         var list = new List<(string, string)>();
         await foreach (var doc in QueryAllAsync(new()
         {
-            ["generator"] = "allpages", ["gapnamespace"] = "0", ["gapfilterredir"] = "redirects", ["gaplimit"] = "max",
-            ["redirects"] = "1",
+            ["generator"] = "allpages", ["gapnamespace"] = "0", ["gapfilterredir"] = "nonredirects", ["gaplimit"] = "max",
+            ["prop"] = "redirects", ["rdnamespace"] = "0", ["rdlimit"] = "max", ["rdprop"] = "title",
         }, ct))
         {
-            if (!doc.RootElement.TryGetProperty("query", out var q) || !q.TryGetProperty("redirects", out var reds)) continue;
-            foreach (var r in reds.EnumerateArray())
-                list.Add((r.GetProperty("from").GetString()!, r.GetProperty("to").GetString()!));
+            if (!doc.RootElement.TryGetProperty("query", out var q) || !q.TryGetProperty("pages", out var pages)) continue;
+            foreach (var p in pages.EnumerateArray())
+                if (p.TryGetProperty("title", out var to) && p.TryGetProperty("redirects", out var reds))
+                    foreach (var r in reds.EnumerateArray())
+                        list.Add((r.GetProperty("title").GetString()!, to.GetString()!));
         }
         return list;
     }

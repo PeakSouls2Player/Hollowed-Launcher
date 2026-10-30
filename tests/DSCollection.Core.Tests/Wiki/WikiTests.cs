@@ -143,8 +143,13 @@ public sealed class WikiImportTests : IDisposable
                         }).ToArray(),
                     },
                 };
-            else if (form.GetValueOrDefault("gapfilterredir") == "redirects")
-                body = new { query = new { redirects = Redirects.Select(r => new { from = r.Item1, to = r.Item2 }).ToArray() } };
+            else if (form.GetValueOrDefault("prop") == "redirects")
+            {
+                // Like MediaWiki: redirects=1 with an allpages generator is an error.
+                Assert.False(form.ContainsKey("redirects"));
+                Assert.Equal("nonredirects", form["gapfilterredir"]);
+                body = new { query = new { pages = Redirects.GroupBy(r => r.Item2).Select(g => new { title = g.Key, redirects = g.Select(r => new { title = r.Item1 }).ToArray() }).ToArray() } };
+            }
             else
             {
                 // Two pages per "batch" so continuation is exercised.

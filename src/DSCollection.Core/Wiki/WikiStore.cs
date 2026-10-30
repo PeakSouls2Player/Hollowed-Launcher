@@ -141,7 +141,14 @@ public static class WikiImporter
         }
 
         progress?.Report(new("Listing redirects", 0, 0));
-        var redirects = await client.ListRedirectsAsync(ct);
+        // Redirects only help old link names resolve: without them the copy is still worth keeping.
+        List<(string From, string To)> redirects;
+        try { redirects = await client.ListRedirectsAsync(ct); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+        {
+            progress?.Report(new("Redirects skipped", 0, 0, ex.Message));
+            redirects = store.LoadRedirects();
+        }
 
         var keep = listed.Select(l => l.Title).ToHashSet(StringComparer.Ordinal);
         var info = Info(source, complete: maxPages == null, method: "api");
