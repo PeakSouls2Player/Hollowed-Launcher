@@ -87,6 +87,7 @@ public partial class WikiView : HBoxContainer
         var (card, content, scroll) = CodexUi.ReadingPane();
         _content = content;
         _scroll = scroll;
+        _scroll.Resized += FitHero;
         AddChild(card);
 
         _search.TextChanged += _ => _searchDelay = 0.12;
@@ -406,6 +407,8 @@ public partial class WikiView : HBoxContainer
 
         var body = CodexUi.Rich();
 
+        AddModelStage(page);
+
         // Contents: the page's sections, one click away.
         if (doc.Sections.Count >= 3)
         {
@@ -456,8 +459,6 @@ public partial class WikiView : HBoxContainer
             _content.AddChild(top);
         }
 
-        AddModelStage(page);
-
         body.Text = doc.Bbcode.Length > 0 ? doc.Bbcode : "[i]This page has no text of its own.[/i]";
         body.MetaClicked += meta => _page.FollowLink(meta.AsString(), page.Game);
         _content.AddChild(body);
@@ -492,73 +493,110 @@ public partial class WikiView : HBoxContainer
 
     // Bumped by every page shown (and every clear): a model still loading for an older page drops its result.
     int _modelRun;
+    // The page's showcase band and its share of the reading pane's height (items take less than creatures).
+    Control? _hero;
+    float _heroShare;
 
     /// <summary>
-    /// The page's 3D model on a stage like the Bosses page's (drag to turn, size in the caption): an item, an enemy
-    /// caught mid-attack, an NPC at rest or in their own gear. Loaded in the background; the stage stays hidden until
-    /// a model arrives, so a page without one shows no empty box.
+    /// The page's 3D model in a showcase band under the title, as the Bosses page shows lords (lords themselves with
+    /// their pose, view_yaw and effects): an item on a studio turntable, an enemy caught mid-attack, an NPC at rest or
+    /// in their own gear. The band takes its room at once, so nothing jumps when the model arrives; the model fades in,
+    /// with a "Summoning…" placeholder only if it takes over 200 ms. A page whose model the game data lacks folds the
+    /// band away. Once shown, the list's next and previous pages' models load in the background.
     /// </summary>
     void AddModelStage(WikiPage page)
     {
         int run = ++_modelRun;
-        if (_page.Data is not { } data || Render.CodexModelAssets.Of(page, data.GameText) is not { } source) return;
-        var frame = new PanelContainer { ThemeTypeVariation = "RaisedPanel", CustomMinimumSize = new Vector2(0, 440), Visible = false };
-        var stage = new CharacterView();
+        _hero = null;
+        if (_page.Data is not { } data || Render.CodexModelAssets.Of(page, data.GameText, data.Wiki) is not { } source) return;
+        _heroShare = source is Render.CodexModelSource.Item ? 0.42f : 0.56f;
+        var frame = new PanelContainer { ThemeTypeVariation = "RaisedPanel", ClipContents = true };
+        frame.AddChild(Render.StageBackdrop.Create());
+        var stage = new CharacterView { Showcase = true, Studio = source is Render.CodexModelSource.Item };
         frame.AddChild(stage);
         _content.AddChild(frame);
-        LoadModel(source, stage, frame, () => run == _modelRun && IsInstanceValid(stage) && stage.IsInsideTree());
+        _hero = frame;
+        FitHero();
+        stage.ShowPending();
+        LoadModel(source, stage, frame, () => run == _modelRun && IsInstanceValid(stage) && stage.IsInsideTree(), () => PreloadNeighbours(page));
     }
 
-    static async void LoadModel(Render.CodexModelSource source, CharacterView stage, Control frame, Func<bool> current)
+    /// <summary>Sizes the showcase band to the reading pane: generous, but leaving the article's start in view.</summary>
+    void FitHero()
+    {
+        if (_hero == null || !IsInstanceValid(_hero) || _hero.IsQueuedForDeletion()) return;
+        float min = _heroShare < 0.5f ? 300 : 360;
+        _hero.CustomMinimumSize = new Vector2(0, Mathf.Clamp(_scroll.Size.Y * _heroShare, min, 640));
+    }
+
+    /// <summary>Loads the models of the pages before and after this one in the list, so stepping through it shows them at once.</summary>
+    void PreloadNeighbours(WikiPage page)
+    {
+        int at = _results.IndexOf(page);
+        if (at < 0 || _page.Data is not { } data) return;
+        foreach (int i in new[] { at + 1, at - 1 })
+            if (i >= 0 && i < _results.Count && Render.CodexModelAssets.Of(_results[i], data.GameText, data.Wiki) is { } next)
+                Render.CodexModelAssets.Preload(next);
+    }
+
+    async void LoadModel(Render.CodexModelSource source, CharacterView stage, Control frame, Func<bool> current, Action shown)
     {
         try
         {
+            // A moment's wait first: arrowing down the list only loads the page it stops on (and lets the band lay out).
+            await stage.ToSignal(stage.GetTree().CreateTimer(0.12), SceneTreeTimer.SignalName.Timeout);
+            if (!current()) return;
+            bool ok = false;
             switch (source)
             {
+                case Render.CodexModelSource.Boss boss:
+                    ok = await BossesPage.ShowModel(stage, boss.Game, boss.Entry, current, mannequin: false);
+                    break;
                 case Render.CodexModelSource.Item item:
                 {
-                    // Its own game's model; the DS3 counterpart only where that is missing.
-                    var model = await Render.CodexModelAssets.ItemModelAsync(item.Game, new InventoryItem(item.Entry.Category, item.Entry.Id, 1));
-                    if (!current() || model == null) return;
-                    frame.Visible = true;
-                    if (!await Laid(stage, current)) return;
-                    stage.ShowItem(model.Part, Render.CodexModelAssets.Caption(model));
+                    // Its own game's model; the DS3 counterpart only where that is missing. Sized against a greatsword.
+                    if (await Render.CodexModelAssets.LoadAsync(item) is not Render.CodexModelAssets.ItemModel model || !current()) break;
+                    stage.ShowItem(model.Part, Render.CodexModelAssets.Caption(model, hint: false), 0.35f, Render.CodexModelAssets.FrameAs(item.Entry.Category, model.Part));
+                    ok = true;
                     break;
                 }
                 case Render.CodexModelSource.Creature creature:
                 {
-                    var model = await Render.CodexModelAssets.CreatureAsync(creature.Entry);
-                    if (!current() || model == null) return;
-                    frame.Visible = true;
-                    if (!await Laid(stage, current)) return;
+                    if (await Render.CodexModelAssets.LoadAsync(creature) is not DSCollection.Launcher.Model.Models.BossModel model || !current()) break;
                     // As on the Bosses page: height, unless the body is mostly length (a dog, a drake).
                     float span = Math.Max(model.Size.X, model.Size.Z);
                     string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
-                    stage.ShowItem(model.Part, $"{size}  ·  drag to turn");
+                    stage.ShowItem(model.Part, size, Render.CodexModelAssets.ViewYaw(creature.Entry));
+                    ok = true;
                     break;
                 }
                 case Render.CodexModelSource.Human human:
                 {
-                    var figure = await Render.CodexModelAssets.HumanAsync(human.Entry, human.Name);
-                    if (!current() || figure == null || figure.Parts.Count == 0) return;
-                    frame.Visible = true;
-                    if (!await Laid(stage, current)) return;
-                    stage.ShowFigures(figure, $"{human.Name}, in their own gear  ·  drag to turn");
+                    if (await Render.CodexModelAssets.LoadAsync(human) is not DSCollection.Launcher.Model.Models.AssembledCharacter { Parts.Count: > 0 } figure || !current()) break;
+                    stage.ShowFigures(figure, $"{human.Name}, in their own gear");
+                    ok = true;
                     break;
                 }
             }
+            if (!current()) return;
+            if (ok) shown();
+            else Fold(frame);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             GD.PushWarning($"Codex model for {source.Name}: {ex.Message}");
+            if (current()) Fold(frame);
         }
     }
 
-    /// <summary>Waits a frame for a stage just shown to get its size (the framing reads it); false when the page moved on.</summary>
-    static async Task<bool> Laid(CharacterView stage, Func<bool> current)
+    /// <summary>Folds away the band of a page whose model the game data lacks, instead of leaving an empty stage.</summary>
+    void Fold(Control frame)
     {
-        await stage.ToSignal(stage.GetTree(), SceneTree.SignalName.ProcessFrame);
-        return current();
+        if (_hero == frame) _hero = null;
+        var t = frame.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+        t.TweenProperty(frame, "modulate:a", 0f, 0.2f);
+        t.TweenProperty(frame, "custom_minimum_size:y", 0f, 0.3f);
+        t.Chain().TweenCallback(Callable.From(() => frame.Visible = false));
     }
 
     /// <summary>Scrolls the pane to a section heading in the page body.</summary>

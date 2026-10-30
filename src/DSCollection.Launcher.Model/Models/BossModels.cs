@@ -143,6 +143,25 @@ public sealed class BossModels
     });
 
     /// <summary>
+    /// The stage's starting turn (degrees) that tools/BossPoses suggested for a chr's pose, from its table's
+    /// "readability: ... view_yaw N" line (a 3/4 view where the face reads better); 0 when it has none.
+    /// </summary>
+    public float PoseViewYaw(Game game, string chr)
+    {
+        string file = $"{(game == Game.Dsr ? "dsr" : game == Game.Ds2 ? "ds2" : "ds3")}-{chr}.tsv";
+        string? path = _poseDirs.OfType<string>().Select(d => Path.Combine(d, file)).FirstOrDefault(File.Exists);
+        if (path == null) return 0;
+        foreach (var line in File.ReadLines(path))
+        {
+            if (!line.StartsWith('#')) break;
+            int at = line.IndexOf("view_yaw ", StringComparison.Ordinal);
+            if (at >= 0 && float.TryParse(line[(at + 9)..].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float yaw))
+                return yaw;
+        }
+        return 0;
+    }
+
+    /// <summary>
     /// Drops the #NN# meshes the boss does not show: alternate weapons and phase pieces (Soul of Cinder's five weapon
     /// forms, Midir's crystal beam). NpcParam's modelDispMaskNN says which show; without it, only the lowest group.
     /// </summary>

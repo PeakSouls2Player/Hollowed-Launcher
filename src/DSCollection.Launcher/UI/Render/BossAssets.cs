@@ -60,12 +60,17 @@ public static class BossAssets
     /// <summary>The table row for a boss (its chr models, or a note when there is no creature model).</summary>
     public static BossModelEntry? Entry(Game game, string bossId) => Models.Value.Entry(game, bossId);
 
+    // The last few bosses shown or preloaded (the Codex loads the next page's ahead): a boss is tens of MB.
+    static readonly RecentLoads<BossModel> Loaded = new(4);
+
     /// <summary>A boss scaled to <see cref="StageSize"/>, with its real size. Null when its files are missing.</summary>
-    public static Task<BossModel?> LoadAsync(Game game, string bossId) => Task.Run(() =>
+    public static Task<BossModel?> LoadAsync(Game game, string bossId) => Loaded.GetOrAdd($"{game}|{bossId}", () => Task.FromResult(Load(game, bossId)));
+
+    static BossModel? Load(Game game, string bossId)
     {
         try { return Models.Value.Load(game, bossId)?.ScaledTo(StageSize); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
-    });
+    }
 }
 
 /// <summary>What the Bosses page says about a boss beside its model.</summary>

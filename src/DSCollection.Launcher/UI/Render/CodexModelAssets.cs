@@ -4,12 +4,14 @@ using DSCollection.Core.Model;
 using DSCollection.Core.Wiki;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Models;
+using DSCollection.Launcher.UI.Shell;
 
 namespace DSCollection.Launcher.UI.Render;
 
-/// <summary>What a Codex wiki page shows in 3D: an item's part, a creature (posed), or an NPC in their own gear.</summary>
+/// <summary>What a Codex wiki page shows in 3D: an item's part, a creature (posed), an NPC in their own gear, or a lord as the Bosses page shows them.</summary>
 public abstract record CodexModelSource(Game Game, string Name)
 {
+    public sealed record Boss(Game Game, string Name, BossEntry Entry) : CodexModelSource(Game, Name);
     public sealed record Item(Game Game, string Name, LoreEntry Entry) : CodexModelSource(Game, Name);
     public sealed record Creature(Game Game, string Name, CodexModelEntry Entry) : CodexModelSource(Game, Name);
     public sealed record Human(Game Game, string Name, CodexModelEntry Entry) : CodexModelSource(Game, Name);
@@ -28,12 +30,16 @@ public static class CodexModelAssets
     public static CodexModels Models => Table.Value;
 
     /// <summary>
-    /// The model a page shows, or null: an item page whose title is one of the game's weapons or armor pieces, or an
-    /// enemy or NPC page listed in models.tsv. Category pages ("Axes") name no item and get none.
+    /// The model a page shows, or null: a lord's page (the Bosses page's model, pose and effects; needs
+    /// <paramref name="wiki"/> to match the page to the lord), an item page whose title is one of the game's weapons or
+    /// armor pieces, or an enemy or NPC page listed in models.tsv. Category pages ("Axes") name no item and get none.
+    /// Call on the main thread.
     /// </summary>
-    public static CodexModelSource? Of(WikiPage page, IReadOnlyList<LoreEntry> gameText)
+    public static CodexModelSource? Of(WikiPage page, IReadOnlyList<LoreEntry> gameText, WikiLibrary? wiki = null)
     {
         string title = WikiClassifier.BaseTitle(page.Title);
+        if (wiki != null && page.Kind is WikiKind.Boss or WikiKind.Npc or WikiKind.Enemy or WikiKind.Other && BossOf(page, wiki) is { } lord)
+            return new CodexModelSource.Boss(lord.Game, title, lord.Boss);
         if (page.Kind is WikiKind.Enemy or WikiKind.Npc or WikiKind.Other && Models.Find(title, page.Game) is { } row)
             return row.Chr != null ? new CodexModelSource.Creature(row.Game, title, row) : new CodexModelSource.Human(row.Game, title, row);
         if (page.Kind is not (WikiKind.Weapon or WikiKind.Armor or WikiKind.Item or WikiKind.Other)) return null;
@@ -41,6 +47,57 @@ public static class CodexModelAssets
         var hits = gameText.Where(e => e.Category is ItemCategory.Weapon or ItemCategory.Armor && CodexModels.Key(e.Name) == key).ToList();
         var hit = hits.FirstOrDefault(e => e.Game == page.Game) ?? (page.Game == null ? hits.OrderBy(e => e.Game == Game.Ds3 ? 0 : 1).FirstOrDefault() : null);
         return hit == null ? null : new CodexModelSource.Item(hit.Game, title, hit);
+    }
+
+    /// <summary>The lord whose wiki page this is (as the Bosses page finds it), when the Bosses page has a model for them.</summary>
+    static (Game Game, BossEntry Boss)? BossOf(WikiPage page, WikiLibrary wiki)
+    {
+        foreach (var game in page.Game is { } only ? [only] : new[] { Game.Ds3, Game.Ds2, Game.Dsr })
+            foreach (var boss in BossList.For(game))
+                if (wiki.FindBoss(boss.Name, game) == page
+                    && (BossAssets.Entry(game, boss.Id) is { Models.Count: > 0 } || BossAssets.HumansOf(game, boss.Id).Count > 0))
+                    return (game, boss);
+        return null;
+    }
+
+    // The last few models shown or preloaded (the list's next and previous pages are loaded ahead).
+    static readonly RecentLoads<object> Loaded = new(6);
+
+    /// <summary>
+    /// A page's model, loaded off the main thread and kept among the last few: an <see cref="ItemModel"/>, a creature's
+    /// <see cref="BossModel"/> or an NPC's <see cref="AssembledCharacter"/>. Null when the game data lacks it. Lords load
+    /// through the Bosses page (<see cref="BossAssets.LoadAsync"/>): null here.
+    /// </summary>
+    public static Task<object?> LoadAsync(CodexModelSource source) => source switch
+    {
+        CodexModelSource.Item item => Loaded.GetOrAdd($"item|{item.Game}|{item.Entry.Category}|{item.Entry.Id}",
+            async () => await ItemModelAsync(item.Game, new InventoryItem(item.Entry.Category, item.Entry.Id, 1)).ConfigureAwait(false)),
+        CodexModelSource.Creature c => Loaded.GetOrAdd($"chr|{c.Game}|{c.Entry.Chr}", async () => await CreatureAsync(c.Entry).ConfigureAwait(false)),
+        CodexModelSource.Human h => Loaded.GetOrAdd($"human|{h.Game}|{h.Entry.CharaInit}|{h.Name}", async () => await HumanAsync(h.Entry, h.Name).ConfigureAwait(false)),
+        _ => Task.FromResult<object?>(null),
+    };
+
+    /// <summary>Starts loading a page's model in the background (the next or previous one in a list), so it shows at once when picked.</summary>
+    public static void Preload(CodexModelSource source)
+    {
+        if (source is CodexModelSource.Boss boss) _ = BossAssets.LoadAsync(boss.Game, boss.Entry.Id);
+        else _ = LoadAsync(source);
+    }
+
+    /// <summary>The stage's starting turn for a creature, radians: its pose's suggested view_yaw (a 3/4 view where the face reads better), else face on.</summary>
+    public static float ViewYaw(CodexModelEntry row) =>
+        row.Chr is { } chr ? BossAssets.CodexChrs.Value.PoseViewYaw(row.Game, chr) * MathF.PI / 180f : 0f;
+
+    /// <summary>
+    /// How large to frame an item, in metres: as if its longest side were between its own and a reference piece's
+    /// (a greatsword for weapons, a chest piece for armor), so a dagger stands small on the stage and a greatsword fills it.
+    /// </summary>
+    public static float FrameAs(ItemCategory category, PartModel part)
+    {
+        var size = SizeOf(part);
+        float length = Math.Max(size.X, Math.Max(size.Y, size.Z));
+        float reference = category == ItemCategory.Armor ? 1.0f : 1.6f;
+        return Math.Max(length, MathF.Sqrt(length * reference));
     }
 
     /// <summary>An item drawn in 3D: its part, and whether that is its own game's (false: its DS3 counterpart).</summary>
@@ -63,12 +120,13 @@ public static class CodexModelAssets
     }
 
     /// <summary>The stage's caption for an item: its length, and when it is drawn as its DS3 counterpart.</summary>
-    public static string Caption(ItemModel model)
+    /// <param name="hint">Ends with "drag to turn" (a showcase stage shows its own hint instead).</param>
+    public static string Caption(ItemModel model, bool hint = true)
     {
         var size = SizeOf(model.Part);
         float length = Math.Max(size.X, Math.Max(size.Y, size.Z));
         string body = model.Own ? "" : "  ·  drawn as its Dark Souls III counterpart";
-        return $"{length:0.##} m{body}  ·  drag to turn";
+        return $"{length:0.##} m{body}{(hint ? "  ·  drag to turn" : "")}";
     }
 
     /// <summary>
