@@ -234,6 +234,44 @@ public sealed class LauncherSettings
         .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>
+    /// DS1's item data for the Inventory, read-only: GameParam (the Collection's DSR mod output first, so its ported rows
+    /// are known, then the install), the install's paramdefs, the item texts (same order) and the menu folder (icons).
+    /// </summary>
+    public Items.Ds1ItemSources ResolveDs1ItemSources()
+    {
+        string install = InstallDirOf(Game.Dsr), mod = ModSourceRoots().DsrSource;
+        string[] roots = [mod, install];
+        string paramdef = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
+        string menu = Path.Combine(install, "menu");
+        return new(
+            roots.Select(r => Path.Combine(r, "param", "GameParam", "GameParam.parambnd.dcx")).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            File.Exists(paramdef) ? paramdef : null,
+            roots.Select(r => Path.Combine(r, "msg", "ENGLISH", "item.msgbnd.dcx")).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            File.Exists(Path.Combine(menu, "menu.drb")) ? menu : null);
+    }
+
+    /// <summary>
+    /// DS2's item data for the Inventory, read-only. The install's regulation is encrypted, so the params come from the
+    /// mods' unencrypted ones: Echoes of Lordran's pack, GearPort's output, the regulation the Echoes loader last loaded.
+    /// Texts and icons: the pack's menu folder, then the unpacked DS2 menu folders (<see cref="ResolveDs2MenuDirs"/>).
+    /// </summary>
+    public Items.Ds2ItemSources ResolveDs2ItemSources()
+    {
+        var roots = ModSourceRoots();
+        string packMenu = Path.Combine(roots.Ds2Pack, "gamedata", "menu");
+        var menus = new[] { packMenu }.Concat(ResolveDs2MenuDirs()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return new(
+            new[]
+            {
+                Path.Combine(roots.Ds2Pack, "title", "enc_regulation.bnd.dcx"),
+                Path.Combine(ResolveGearPortOut(), "ds2", "regulation.bnd"),
+                Path.Combine(roots.Ds2LoaderDir, "lordran", "regulation-loaded.bnd"),
+            }.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            menus.Select(m => Path.Combine(m, "text", "english")).Where(Directory.Exists).ToList(),
+            menus.Select(m => Path.Combine(m, "tex", "icon")).Where(Directory.Exists).ToList());
+    }
+
+    /// <summary>
     /// Where the Map page reads a world's level files: DSR's own map folder; an unpacked DS3 map folder (mapstudio\
     /// + mapbnds: the DS3 data folders above, then the install); an unpacked DS2 (map\ + model\map: the install's
     /// Game folder when UXM unpacked it, then the parent of the DS2 model folders above). Null when none is found.

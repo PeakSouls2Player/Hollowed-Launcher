@@ -79,6 +79,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _chips[_world?.ToString() ?? "All"].SetPressedNoSignal(true);
         _roster.Changed += Reload;
         InventoryData.Loaded += OnDataLoaded;
+        InventoryData.StatusChanged += UpdateNote;
         // The master catalog and the item standard (categories, where a ported item comes from): read once, off the main thread.
         Task.Run(() =>
         {
@@ -97,6 +98,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     {
         _roster.Changed -= Reload;
         InventoryData.Loaded -= OnDataLoaded;
+        InventoryData.StatusChanged -= UpdateNote;
     }
 
     void OnDataLoaded()
@@ -326,6 +328,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             if ((_world == null || _world == g) && _byGame.GetValueOrDefault(g)?.Unavailable is { } why)
                 lines.Add($"{ChipLabel(g)}: {why}");
         if (_catalogProblem != null) lines.Add($"Categories from the save readers only ({_catalogProblem}).");
+        if (InventoryData.Status is { } status) lines.Add(status);
         _note.Text = string.Join("   ·   ", lines);
         _note.Visible = lines.Count > 0;
     }
@@ -447,8 +450,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         var name = Ui.Label(Shown(item), "HeaderMedium");
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detail.AddChild(name);
-        var d = item.HeldIn == Game.Ds3 ? InventoryData.Ready?.Details(item.Item) : null;
-        _detail.AddChild(Ui.Label(d?.Kind ?? OwnedItems.Label(item.Category), "ItalicLabel"));
+        var d = InventoryData.Details(item.HeldIn, item.Item);
+        _detail.AddChild(Ui.Label(d?.Kind is { Length: > 0 } kind ? kind : OwnedItems.Label(item.Category), "ItalicLabel"));
 
         var origin = Ui.Label(item.Ported
             ? $"From {WorldStyle.For(item.Origin).Title}  ·  carried in {WorldStyle.For(item.HeldIn).Realm}"
@@ -464,7 +467,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         if (item.Item.Infusion is { Length: > 0 } inf) facts.Add(inf);
         if (item.Item.InStorage) facts.Add("In the bottomless box");
         if (d != null && d.Weight > 0) facts.Add($"Weight {d.Weight:0.0}");
-        if (facts.Count > 0) _detail.AddChild(Ui.Label(string.Join("  ·  ", facts), "BodyLabel"));
+        if (facts.Count > 0) _detail.AddChild(Ui.Label(string.Join("  ·  ", facts), "Caption"));
         if (item.Equipped) _detail.AddChild(Ui.Label("EQUIPPED", "Caption"));
 
         // Where else the item exists (the catalog), so a player knows what travels.
@@ -475,16 +478,12 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             if (c.For(item.HeldIn).MaxUpgrade is int max and > 0) _detail.AddChild(Ui.Label($"Reinforces to +{max}", "DimLabel"));
         }
 
-        if (item.HeldIn != Game.Ds3)
-        {
-            var l = Ui.Label("Numbers and descriptions are read from DS3's data, so they show for items carried in DS3.", "DimLabel");
-            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _detail.AddChild(Ui.Margin(l, 0, 8, 0, 0));
-            return;
-        }
         if (d == null)
         {
-            _detail.AddChild(Ui.Label(InventoryData.Ready == null ? InventoryData.Problem ?? "Reading item data…" : "No DS3 data for this item.", "DimLabel"));
+            var l = Ui.Label(InventoryData.ReadyFor(item.HeldIn) != null ? $"No {ChipLabel(item.HeldIn)} data for this item."
+                : InventoryData.ProblemOf(item.HeldIn) ?? (InventoryData.Loading(item.HeldIn) ? "Reading item data…" : $"No {ChipLabel(item.HeldIn)} item data."), "DimLabel");
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _detail.AddChild(l);
             return;
         }
 
@@ -507,16 +506,18 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
         if (d.Scaling.Count > 0 || d.Requirements.Count > 0)
         {
-            _detail.AddChild(Ui.Margin(Ui.Label("SCALING  ·  REQUIRES", "Caption"), 0, 8, 0, 0));
-            var have = _roster.Home?.Character.Stats.ToDictionary(kv => kv.Key.ToUpperInvariant(), kv => kv.Value) ?? [];
+            // DS2 keeps no scaling letters in its params: its row is requirements only. Luck is DS3's alone.
+            bool grades = item.HeldIn != Game.Ds2;
+            _detail.AddChild(Ui.Margin(Ui.Label(grades ? "SCALING  ·  REQUIRES" : "REQUIRES", "Caption"), 0, 8, 0, 0));
+            var have = _roster.Of(item.HeldIn)?.Character.Stats.ToDictionary(kv => kv.Key.ToUpperInvariant(), kv => kv.Value) ?? [];
             var row = Ui.HBox(18);
-            foreach (var stat in new[] { "STR", "DEX", "INT", "FTH", "LCK" })
+            foreach (var stat in item.HeldIn == Game.Ds3 ? new[] { "STR", "DEX", "INT", "FTH", "LCK" } : ["STR", "DEX", "INT", "FTH"])
             {
                 string grade = d.Scaling.FirstOrDefault(s => s.Stat == stat).Grade ?? "–";
                 int need = d.Requirements.FirstOrDefault(r => r.Stat == stat).Needed;
                 var cell = Ui.VBox(0);
                 cell.AddChild(Ui.Label(stat, "Caption", HorizontalAlignment.Center));
-                cell.AddChild(Ui.Label(grade, "ValueLabel", HorizontalAlignment.Center));
+                if (grades) cell.AddChild(Ui.Label(grade, "ValueLabel", HorizontalAlignment.Center));
                 var req = Ui.Label(need > 0 ? need.ToString() : "–", "BodyLabel", HorizontalAlignment.Center);
                 if (need > 0 && have.TryGetValue(stat, out int value) && value < need) req.AddThemeColorOverride("font_color", LauncherTheme.Danger);
                 cell.AddChild(req);

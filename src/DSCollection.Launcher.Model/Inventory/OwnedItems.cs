@@ -52,6 +52,7 @@ public static class OwnedItems
         for (int i = 0; i < character.Inventory.Count; i++)
         {
             var item = character.Inventory[i];
+            if (IsGesture(game, item, catalog)) continue;
             var key = (Family(item.Category), item.Id);
             int left = item.InStorage ? 0 : equipped.GetValueOrDefault(key);
             bool isEquipped = left > 0;
@@ -59,6 +60,18 @@ public static class OwnedItems
             items.Add(Classify(game, item, i, isEquipped, catalog, rules));
         }
         return new GameInventory(game, items, character.Inventory.Count == 0 && character.Warnings.Count > 0 ? character.Warnings[0] : null);
+    }
+
+    /// <summary>
+    /// A gesture: the saves keep the learnt gestures as goods (DSR and DS3 9000+, DS2 63000000+), but they are not
+    /// carried, so the Inventory leaves them out (and out of every count). The catalog's gesture rows decide; for an id
+    /// it does not know, the games' gesture ranges.
+    /// </summary>
+    public static bool IsGesture(Game game, InventoryItem item, ItemCatalog? catalog)
+    {
+        if (catalog?.Find(game, item)?.Item is { Category: CatalogCategory.Goods, Subtype: "gesture" }) return true;
+        if (item.Category is not (ItemCategory.Goods or ItemCategory.Other)) return false;
+        return game == Game.Ds2 ? item.Id is >= 63000000 and < 64000000 : item.Id is >= 9000 and < 9100;
     }
 
     public static OwnedItem Classify(Game game, InventoryItem item, int order, bool equipped, ItemCatalog? catalog, EquipmentRules? rules = null)

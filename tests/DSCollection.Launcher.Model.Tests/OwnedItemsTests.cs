@@ -60,6 +60,31 @@ public class OwnedItemsTests
     }
 
     [Fact]
+    public void Gestures_are_left_out_in_every_game_and_every_count()
+    {
+        var catalog = new ItemCatalog(
+        [
+            new CatalogItem { Key = "point-gesture", Category = CatalogCategory.Goods, Subtype = "gesture", Name = "\"Point\" Gesture", Ds2 = Native(63000000) },
+            new CatalogItem { Key = "estus", Category = CatalogCategory.Goods, Subtype = "estus", Name = "Estus Flask", Ds2 = Native(60010000) },
+        ]);
+        var ds2 = OwnedItems.From(Game.Ds2, Character(Game.Ds2, null,
+            new(ItemCategory.Other, 63000000, 1),               // in the catalog
+            new(ItemCategory.Other, 63013000, 1),               // not in it: DS2's gesture range
+            new(ItemCategory.Goods, 60010000, 1)), null, catalog);
+        var dsr = OwnedItems.From(Game.Dsr, Character(Game.Dsr, null,
+            new(ItemCategory.Goods, 9003, 1), new(ItemCategory.Goods, 201, 1, Name: "Estus Flask")), null, null);
+        var ds3 = OwnedItems.From(Game.Ds3, Character(Game.Ds3, null,
+            new(ItemCategory.Goods, 9035, 1), new(ItemCategory.Weapon, 9000, 1, Name: "A weapon row, not a gesture")), null, null);
+
+        Assert.Equal([60010000], ds2.Items.Select(i => i.Item.Id));
+        Assert.Equal([201], dsr.Items.Select(i => i.Item.Id));
+        Assert.Equal([9000], ds3.Items.Select(i => i.Item.Id));
+        var counts = OwnedItems.Counts(ds2.Items.Concat(dsr.Items).Concat(ds3.Items));
+        Assert.False(counts.ContainsKey(OwnedCategory.Other));
+        Assert.Equal(2, counts[OwnedCategory.Consumables]);
+    }
+
+    [Fact]
     public void A_game_without_a_character_says_why()
     {
         var inv = OwnedItems.From(Game.Ds2, null, "No DS2 save found", Catalog);

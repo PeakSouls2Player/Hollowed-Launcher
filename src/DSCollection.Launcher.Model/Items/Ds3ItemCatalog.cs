@@ -3,10 +3,13 @@ using SoulsFormats;
 
 namespace DSCollection.Launcher.Model.Items;
 
-/// <summary>One line of an item's numbers, e.g. ("Physical", 110). Higher is better unless <see cref="LowerIsBetter"/>.</summary>
-public sealed record ItemStat(string Group, string Name, double Value, string Format = "0", bool LowerIsBetter = false)
+/// <summary>
+/// One line of an item's numbers, e.g. ("Physical", 110). Higher is better unless <see cref="LowerIsBetter"/>.
+/// <see cref="Shown"/> replaces the formatted value where one number says too little (DS2's "57 → 115").
+/// </summary>
+public sealed record ItemStat(string Group, string Name, double Value, string Format = "0", bool LowerIsBetter = false, string? Shown = null)
 {
-    public string Text => Value.ToString(Format);
+    public string Text => Shown ?? Value.ToString(Format);
 }
 
 /// <summary>What the inventory shows about an item: its numbers, requirements, icon and the game's own texts.</summary>
@@ -17,13 +20,22 @@ public sealed record ItemDetails(
     IReadOnlyList<(string Stat, string Grade)> Scaling,
     string? Effect, string? Lore);
 
+/// <summary>One game's item numbers and texts, looked up by the ids its save stores (<see cref="InventoryItem.Id"/>).</summary>
+public interface IItemCatalog
+{
+    /// <summary>The game's own icon number for the item (what its menu draws), or -1.</summary>
+    int IconId(ItemCategory category, int id);
+
+    ItemDetails? Details(InventoryItem item);
+}
+
 /// <summary>
 /// DS3 item numbers and texts from a regulation (Data0.bdt) and an unpacked msg\engus\item_dlc2.msgbnd.dcx, the way
 /// the game's equipment menu shows them. Weapons: base damage at the item's upgrade level (from ReinforceParamWeapon),
 /// scaling grades, requirements, guard absorption. Armor: absorption, resistances, poise. Rings, spells, goods: their
 /// effect line and lore. Read-only; with Bonfire Collection's regulation this covers its DS2 rows too.
 /// </summary>
-public sealed class Ds3ItemCatalog
+public sealed class Ds3ItemCatalog : IItemCatalog
 {
     readonly Dictionary<int, PARAM.Row> _weapons = new(), _reinforce = new(), _armor = new(), _rings = new(), _goods = new(), _magic = new();
     readonly Dictionary<int, string> _info = new(), _lore = new();
