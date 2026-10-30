@@ -1,0 +1,96 @@
+using System.Globalization;
+using DSCollection.Core.Model;
+
+namespace DSCollection.Core.Overlay;
+
+/// <summary>A bonfire the character has lit, offered as a travel destination in the in-game overlay.</summary>
+/// <param name="Id">DS3 BonfireWarpParam row id, DS2 or DSR bonfire id (the same ids as bonfire boot's WarpBonfire).</param>
+/// <param name="Tier">Area tier 1-10 from the balance work, 0 when unknown.</param>
+public sealed record OverlayDestination(Game Game, int Id, string Name, string Area, int Tier);
+
+/// <summary>The character card the overlay shows. <paramref name="Lines"/> are short summary lines.</summary>
+public sealed record OverlayCharacter(string Name, int Level, int Tier, IReadOnlyList<string> Lines);
+
+/// <summary>What the overlay in the game tells the launcher.</summary>
+public abstract record OverlayEvent
+{
+    /// <summary>The overlay connected. <paramref name="Calls"/> lists what this game build supports, e.g. "travel", "quit".</summary>
+    public sealed record Hello(Game Game, int ProcessId, IReadOnlySet<string> Calls) : OverlayEvent;
+    public sealed record Rest(bool Resting, int Animation) : OverlayEvent;
+    public sealed record PanelChanged(bool Open) : OverlayEvent;
+    public sealed record TravelRequested(Game Game, int BonfireId) : OverlayEvent;
+    public sealed record OpenLauncher : OverlayEvent;
+    /// <summary>The game reached its title screen after a quit request: it has saved.</summary>
+    public sealed record AtTitle : OverlayEvent;
+    public sealed record QuitFailed : OverlayEvent;
+}
+
+/// <summary>
+/// The overlay link's wire format: one message per line, fields separated by tabs, UTF-8.
+/// Kept in step with native/AutoBoot/src/overlay.cpp and pipe.cpp; see docs/research/overlay.md.
+/// </summary>
+public static class OverlayProtocol
+{
+    public const string PipeName = "DSCollection.Overlay";
+
+    public static string GameId(Game game) => game switch { Game.Dsr => "dsr", Game.Ds2 => "ds2", _ => "ds3" };
+
+    public static Game? ParseGame(string id) => id switch
+    {
+        "dsr" => Game.Dsr,
+        "ds2" => Game.Ds2,
+        "ds3" => Game.Ds3,
+        _ => null,
+    };
+
+    /// <summary>Parses one line from the overlay; null for anything unknown or malformed.</summary>
+    public static OverlayEvent? Parse(string line)
+    {
+        var f = line.TrimEnd('\r').Split('\t');
+        string At(int i) => i < f.Length ? f[i] : "";
+        int Int(int i) => int.TryParse(At(i), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
+        switch (f[0])
+        {
+            case "hello" when ParseGame(At(1)) is { } game:
+                var calls = At(3).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+                return new OverlayEvent.Hello(game, Int(2), calls);
+            case "rest":
+                return new OverlayEvent.Rest(At(1) == "1", f.Length > 2 ? Int(2) : -1);
+            case "overlay":
+                return new OverlayEvent.PanelChanged(At(1) == "open");
+            case "travel" when ParseGame(At(1)) is { } target && Int(2) != 0:
+                return new OverlayEvent.TravelRequested(target, Int(2));
+            case "open_launcher":
+                return new OverlayEvent.OpenLauncher();
+            case "at_title":
+                return new OverlayEvent.AtTitle();
+            case "quit_failed":
+                return new OverlayEvent.QuitFailed();
+            default:
+                return null;
+        }
+    }
+
+    public static string Line(params object[] fields) =>
+        string.Join('\t', fields.Select(f => Clean(Convert.ToString(f, CultureInfo.InvariantCulture) ?? ""))) + "\n";
+
+    /// <summary>Destinations go as one batch, so the overlay never shows a half-sent list.</summary>
+    public static string Destinations(IEnumerable<OverlayDestination> destinations)
+    {
+        var lines = new System.Text.StringBuilder(Line("dest_begin"));
+        foreach (var d in destinations)
+            lines.Append(Line("dest", GameId(d.Game), d.Id, d.Name, d.Area, d.Tier));
+        return lines.Append(Line("dest_end")).ToString();
+    }
+
+    public static string Character(OverlayCharacter c) =>
+        Line([.. new object[] { "character", c.Name, c.Level, c.Tier }, .. c.Lines]);
+
+    public static string Quitout() => Line("quitout");
+
+    /// <summary>A short line on the overlay's toast. While a cross-game trip waits, a toast also cancels it in the overlay.</summary>
+    public static string Toast(string text) => Line("toast", text);
+
+    /// <summary>Tabs and line breaks cannot travel inside a field; they become spaces.</summary>
+    public static string Clean(string field) => field.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
+}

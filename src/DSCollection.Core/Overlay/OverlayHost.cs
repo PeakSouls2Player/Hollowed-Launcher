@@ -1,0 +1,127 @@
+using System.IO.Pipes;
+using System.Text;
+using DSCollection.Core.Model;
+
+namespace DSCollection.Core.Overlay;
+
+/// <summary>The launcher's side of the overlay link, as the travel flow sees it.</summary>
+public interface IOverlayLink
+{
+    /// <summary>Raised on the link's reader thread for every message from the game.</summary>
+    event Action<OverlayEvent>? Received;
+
+    /// <summary>The game on the other end, once it said hello; null while nothing is connected.</summary>
+    Game? ConnectedGame { get; }
+
+    /// <summary>Sends text made by <see cref="OverlayProtocol"/>. Dropped while nothing is connected.</summary>
+    Task SendAsync(string text, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Serves \\.\pipe\DSCollection.Overlay for dscboot.dll's overlay. One game at a time: the
+/// Collection runs one game at a time, and a new connection replaces a dead one. On hello it
+/// sends the current character and destinations, so a game started outside a travel still
+/// gets a full overlay.
+/// </summary>
+public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
+{
+    private readonly string _pipeName;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private Task? _loop;
+    private NamedPipeServerStream? _current;
+    private Game? _game;
+
+    public OverlayHost(string pipeName = OverlayProtocol.PipeName) => _pipeName = pipeName;
+
+    public event Action<OverlayEvent>? Received;
+
+    public Game? ConnectedGame => _game;
+
+    /// <summary>Asked for on every hello. Null = send nothing.</summary>
+    public Func<OverlayCharacter?>? CharacterProvider { get; set; }
+
+    /// <summary>Asked for on every hello: the lit bonfires of all three games.</summary>
+    public Func<IReadOnlyList<OverlayDestination>>? DestinationProvider { get; set; }
+
+    public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
+
+    private async Task RunAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            var server = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            try
+            {
+                await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
+                _current = server;
+                await ReadAsync(server, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (IOException) { }  // the game exited or crashed; wait for the next one
+            finally
+            {
+                _current = null;
+                _game = null;
+                await server.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task ReadAsync(NamedPipeServerStream server, CancellationToken ct)
+    {
+        using var reader = new StreamReader(server, new UTF8Encoding(false), false, 4096, leaveOpen: true);
+        while (!ct.IsCancellationRequested)
+        {
+            var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+            if (line is null) return;
+            if (OverlayProtocol.Parse(line) is not { } message) continue;
+            if (message is OverlayEvent.Hello hello)
+            {
+                _game = hello.Game;
+                await SendStateAsync(ct).ConfigureAwait(false);
+            }
+            Received?.Invoke(message);
+        }
+    }
+
+    /// <summary>Sends the character and destinations again, e.g. after the launcher re-read a save.</summary>
+    public async Task SendStateAsync(CancellationToken ct = default)
+    {
+        if (CharacterProvider?.Invoke() is { } character)
+            await SendAsync(OverlayProtocol.Character(character), ct).ConfigureAwait(false);
+        if (DestinationProvider is { } destinations)
+            await SendAsync(OverlayProtocol.Destinations(destinations()), ct).ConfigureAwait(false);
+    }
+
+    public async Task SendAsync(string text, CancellationToken ct = default)
+    {
+        var pipe = _current;
+        if (pipe is null || !pipe.IsConnected) return;
+        var bytes = Encoding.UTF8.GetBytes(text);
+        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await pipe.WriteAsync(bytes, ct).ConfigureAwait(false);
+            await pipe.FlushAsync(ct).ConfigureAwait(false);
+        }
+        catch (IOException) { }  // the game went away mid-write; the reader loop notices
+        catch (ObjectDisposedException) { }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _stop.Cancel();
+        if (_loop is not null)
+        {
+            try { await _loop.ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+        }
+        _stop.Dispose();
+        _writeLock.Dispose();
+    }
+}

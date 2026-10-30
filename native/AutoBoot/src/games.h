@@ -42,6 +42,10 @@ public:
 
     const std::vector<CodePatch>& LogoPatches() const { return logoPatches_; }
 
+    // Resolved address of a static by name, 0 when not found (yet).
+    uintptr_t Address(const char* name) const { return Addr(name); }
+    GameId Game() const { return game_; }
+
 private:
     GameId game_;
     std::vector<StaticRef> refs_;

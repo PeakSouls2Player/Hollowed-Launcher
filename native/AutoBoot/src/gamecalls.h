@@ -1,0 +1,41 @@
+#pragma once
+#include <cstdint>
+#include <string>
+
+#include "games.h"
+
+namespace autoboot {
+
+// Calls into the game's own code and reads of its live state, gated per game build.
+//
+// Every address here is tied to one exe build. Before anything is called, Init checks an
+// anchor: the WorldChrMan static found by AOB scan must sit exactly where the build's table
+// says. A patched or different exe fails that check, and every call then returns false
+// instead of jumping to a wrong address. Offsets: docs/research/overlay.md.
+namespace calls {
+
+// Pass the boot thread's resolved GameState (WorldChrMan found). Safe to call repeatedly.
+bool Init(const GameState& state);
+bool Ready();
+std::string Describe();  // the build that matched, or why none did, for the log
+
+// The player's current animation id, or -1 when there is no player or no known offset.
+int32_t CurrentAnimation();
+
+// Opens the game's own bonfire Travel menu. Call on the game's render thread (the overlay
+// calls it from its Present hook, as practice tools do).
+bool OpenTravelMenu();
+
+// Quit to the title screen the way the system menu does: the game saves first.
+bool QuitToTitle();
+
+// Route B of bonfire boot (owned by the "Skip title screen" thread): warp the loaded
+// character to a bonfire (DS3 BonfireWarpParam row id, DS2 / DSR bonfire id).
+// Returns false while not implemented for this game or build.
+bool WarpToBonfire(int id);
+
+// For the difficulty work: apply a SpEffect to the player. Not implemented yet.
+bool ApplySpEffect(int id);
+
+}  // namespace calls
+}  // namespace autoboot

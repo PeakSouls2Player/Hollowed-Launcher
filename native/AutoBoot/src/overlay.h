@@ -1,0 +1,19 @@
+#pragma once
+#include <windows.h>
+
+namespace autoboot {
+
+// The in-game Collection overlay: a toast when the player rests at a bonfire, and a panel
+// (F1, or View on a pad while seated) to travel to any discovered bonfire in the three games
+// or open the launcher. Drawn with Dear ImGui from a D3D11 Present hook. Design and evidence:
+// docs/research/overlay.md.
+namespace overlay {
+
+// [overlay] enabled = 1 in dscboot.ini. The launcher writes it only for games it started.
+bool Enabled();
+
+// Thread entry, started from DllMain. Returns at once when the overlay is disabled.
+DWORD WINAPI Run(LPVOID);
+
+}  // namespace overlay
+}  // namespace autoboot

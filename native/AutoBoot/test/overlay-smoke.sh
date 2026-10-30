@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Runs the overlay smoke test under Wine on a virtual display and saves screenshots.
+# Usage: test/overlay-smoke.sh <dscboot.dll> <out dir>
+set -u
+DLL=$1; OUT=$2
+# Click targets on the 1280x720 virtual screen with FONT_DIR set, read off the screenshots.
+TRAVEL_XY=${TRAVEL_XY:-"445 260"}; CHAR_TAB_XY=${CHAR_TAB_XY:-"468 199"}; TRAVEL_TAB_XY=${TRAVEL_TAB_XY:-"390 199"}
+DS2_XY=${DS2_XY:-"510 427"}; DS2_FIRST_XY=${DS2_FIRST_XY:-"410 474"}; CONFIRM_XY=${CONFIRM_XY:-"412 409"}
+HERE=$(cd "$(dirname "$0")" && pwd)
+WORK=$(mktemp -d)
+mkdir -p "$OUT"
+x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -o "$WORK/DarkSoulsIII.exe" "$HERE/fakeds3_overlay.cpp" -ld3d11 || exit 2
+cp "$DLL" "$WORK/dscboot.dll"
+printf '[autoboot]\r\nenabled = 0\r\n[overlay]\r\nenabled = 1\r\n' > "$WORK/dscboot.ini"
+# Optional: the launcher's fonts (FONT_DIR = a Linux path holding EBGaramond.ttf and Cinzel.ttf).
+if [ -n "${FONT_DIR:-}" ]; then
+  mkdir -p "$WORK/fonts" && cp "$FONT_DIR"/*.ttf "$WORK/fonts/"
+  printf 'font_dir = Z:%s\r\n' "$(echo "$WORK/fonts" | tr / '\\')" >> "$WORK/dscboot.ini"
+fi
+export DISPLAY=:97 WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine-overlay}
+Xvfb :97 -screen 0 1280x720x24 >/dev/null 2>&1 & XVFB=$!
+sleep 1
+wineboot -i >/dev/null 2>&1
+(cd "$WORK" && wine DarkSoulsIII.exe > "$OUT/fakeds3.out" 2>&1; echo "exit $?" >> "$OUT/fakeds3.out") & GAME=$!
+sleep 7;  import -window root "$OUT/1-toast.png"
+WIN=$(xdotool search --name "DARK SOULS III" | head -1)
+[ -n "$WIN" ] && xdotool windowactivate --sync "$WIN" 2>/dev/null; xdotool windowfocus "$WIN" 2>/dev/null
+# F1 until the log says the panel opened (focus on a virtual display can take a moment).
+for i in 1 2 3 4 5; do
+  xdotool key F1; sleep 1
+  grep -q "overlay: opened" "$WORK/dscboot.log" 2>/dev/null && break
+done
+sleep 0.5; import -window root "$OUT/2-panel.png"
+# "Open the Travel menu" (the window sits at 4,30 on the virtual screen)
+xdotool mousemove $TRAVEL_XY click 1
+sleep 2; import -window root "$OUT/3-after-travel-menu.png"
+for i in 1 2 3 4 5; do
+  xdotool key F1; sleep 1
+  [ "$(grep -c "overlay: opened" "$WORK/dscboot.log")" -ge 2 ] && break
+done
+xdotool mousemove $CHAR_TAB_XY click 1
+sleep 1.5;  import -window root "$OUT/4-character-tab.png"
+# Back to Travel, open the DS2 group, pick its first bonfire: the cross-game confirm.
+xdotool mousemove $TRAVEL_TAB_XY click 1; sleep 0.5
+xdotool mousemove $DS2_XY click 1; sleep 0.8
+import -window root "$OUT/5-other-games.png"
+xdotool mousemove $DS2_FIRST_XY click 1; sleep 0.8
+import -window root "$OUT/6-confirm.png"
+xdotool mousemove $CONFIRM_XY click 1; sleep 1
+import -window root "$OUT/7-travelling.png"
+wait $GAME
+cp "$WORK/dscboot.log" "$OUT/dscboot.log" 2>/dev/null
+kill $XVFB 2>/dev/null
+tail -3 "$OUT/fakeds3.out"

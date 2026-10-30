@@ -1,0 +1,50 @@
+using System.Text;
+
+namespace DSCollection.Core.Overlay;
+
+/// <summary>The [overlay] section of dscboot.ini. The launcher turns the overlay on only for games it started.</summary>
+public sealed record OverlaySettings
+{
+    /// <summary>Off unless asked for: dscboot.dll hooks nothing of D3D11 while this is 0.</summary>
+    public bool Enabled { get; init; }
+
+    /// <summary>Show the small Collection card while seated at a bonfire.</summary>
+    public bool Toast { get; init; } = true;
+
+    /// <summary>F1 to F12, or a key name keyboard mode understands.</summary>
+    public string Hotkey { get; init; } = "F1";
+
+    /// <summary>The pad button that opens the panel while seated.</summary>
+    public string PadButton { get; init; } = "BACK";
+
+    /// <summary>
+    /// Animation ids that mean seated at a bonfire, e.g. "68000-68999". Not confirmed on the real
+    /// game yet: dscboot.log lists every animation id, so one rest gives the real values.
+    /// </summary>
+    public string RestAnimations { get; init; } = "68000-68999";
+
+    public bool LogAnimations { get; init; } = true;
+
+    /// <summary>The launcher's Assets\Fonts (EB Garamond, Cinzel), so the overlay matches it; null = Segoe UI.</summary>
+    public string? FontDirectory { get; init; }
+
+    public string ToIniSection()
+    {
+        var sb = new StringBuilder("[overlay]\r\n");
+        Line(sb, "enabled", Enabled ? "1" : "0");
+        Line(sb, "toast", Toast ? "1" : "0");
+        Line(sb, "hotkey", Hotkey);
+        Line(sb, "pad_button", PadButton);
+        Line(sb, "rest_anims", RestAnimations);
+        Line(sb, "log_anims", LogAnimations ? "1" : "0");
+        if (FontDirectory is not null) Line(sb, "font_dir", FontDirectory);
+        return sb.ToString();
+    }
+
+    private static void Line(StringBuilder sb, string key, string value)
+    {
+        if (value.IndexOfAny(['\r', '\n']) >= 0)
+            throw new ArgumentException($"Value for {key} cannot contain line breaks.");
+        sb.Append(key).Append(" = ").Append(value).Append("\r\n");
+    }
+}
