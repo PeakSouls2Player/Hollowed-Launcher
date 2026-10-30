@@ -193,11 +193,17 @@ public partial class CodexPage : Control
             ShowTab(_tab);
             if (!string.IsNullOrWhiteSpace(_pendingQuery)) _wiki.Search(_pendingQuery!);
             _pendingQuery = null;
-            // Screenshots without a person at the screen: DSC_CODEX=wiki:<search> | lore | npc picks what shows.
+            // Screenshots without a person at the screen: DSC_CODEX=wiki:<search> | lore[:<name>] | npc picks what shows.
             if (System.Environment.GetEnvironmentVariable("DSC_CODEX") is { Length: > 0 } shot)
             {
                 if (shot.StartsWith("wiki:")) _wiki.Search(shot[5..]);
                 else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : 0);
+                if (shot.StartsWith("lore:"))
+                {
+                    _game = null;
+                    SelectWorldButton();
+                    _lore.Open(shot[5..]);
+                }
             }
         }).CallDeferred());
     }

@@ -117,6 +117,17 @@ public partial class LoreView : HBoxContainer
         if (_rows.Count == 0) ShowEmpty(total == 0);
     }
 
+    /// <summary>Searches everything, found or not, and opens the first hit (DSC_CODEX=lore:&lt;name&gt; screenshots).</summary>
+    public void Open(string name)
+    {
+        _spoilers.SetPressedNoSignal(true);
+        _search.Text = name;
+        Refresh();
+        if (_rows.Count == 0) return;
+        _list.Select(0);
+        ShowRow(_rows[0]);
+    }
+
     void ClearPane()
     {
         foreach (var c in _content.GetChildren()) c.QueueFree();
