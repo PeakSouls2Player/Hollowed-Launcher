@@ -18,6 +18,12 @@ public sealed record WorldTotals(Game Game, long PlaySeconds, int Deaths, long S
 
 public sealed record AreaDeaths(Game Game, string Area, int Deaths);
 
+/// <summary>Play time on one day (local), per world, from the sessions that ended that day.</summary>
+public sealed record PlayDay(DateOnly Day, IReadOnlyDictionary<Game, long> Seconds)
+{
+    public long Total => Seconds.Values.Sum();
+}
+
 public sealed record BossDeaths(Game Game, string BossId, string Name, string Area, int Deaths, bool Flawless);
 
 /// <summary>
@@ -55,6 +61,10 @@ public sealed class JourneyBook
 
     /// <summary>Fires after an observation changed the journal (on the observing thread).</summary>
     public event Action? Changed;
+
+    /// <summary>The new timeline entries of each observation that added any (on the observing thread), e.g. for an
+    /// "achievement earned" toast.</summary>
+    public event Action<IReadOnlyList<JourneyEvent>>? Recorded;
 
     static JourneyJournal LoadOrNew(string path, out string? problem)
     {
@@ -127,7 +137,11 @@ public sealed class JourneyBook
             }
             j.Events.AddRange(added);
         }
-        if (added.Count > 0) Changed?.Invoke();
+        if (added.Count > 0)
+        {
+            Changed?.Invoke();
+            Recorded?.Invoke(added);
+        }
         return added;
     }
 
@@ -314,6 +328,31 @@ public sealed class JourneyBook
     public IReadOnlyList<AchievementState> AchievementStates()
     {
         lock (_gate) return _achievements.Evaluate(Journal, _atlas);
+    }
+
+    /// <summary>Unearned achievements with some progress, closest to done first.</summary>
+    public IReadOnlyList<AchievementState> ClosestAchievements(int count) =>
+        AchievementStates().Where(a => !a.Unlocked && a.Goal > 0 && a.Progress > 0)
+            .OrderByDescending(a => a.Fraction).ThenBy(a => a.Goal - a.Progress).Take(count).ToList();
+
+    /// <summary>The last <paramref name="days"/> days ending <paramref name="today"/> (default: today), oldest first, with each
+    /// world's play time. A session counts on the day it was recorded (when the launcher read the save after it).</summary>
+    public IReadOnlyList<PlayDay> PlayByDay(int days, DateOnly? today = null)
+    {
+        var end = today ?? DateOnly.FromDateTime(Now().LocalDateTime);
+        var start = end.AddDays(1 - days);
+        var map = new Dictionary<DateOnly, Dictionary<Game, long>>();
+        lock (_gate)
+            foreach (var e in Journal.Events)
+            {
+                if (e.Kind != JourneyEventKind.Session || e.Game is not { } g || e.Value is not long v || v <= 0) continue;
+                var d = DateOnly.FromDateTime(e.At.LocalDateTime);
+                if (d < start || d > end) continue;
+                var day = map.TryGetValue(d, out var x) ? x : map[d] = new();
+                day[g] = day.GetValueOrDefault(g) + v;
+            }
+        return Enumerable.Range(0, days).Select(i => start.AddDays(i))
+            .Select(d => new PlayDay(d, map.TryGetValue(d, out var x) ? x : new Dictionary<Game, long>())).ToList();
     }
 
     // ------------------------------------------------------------------ text

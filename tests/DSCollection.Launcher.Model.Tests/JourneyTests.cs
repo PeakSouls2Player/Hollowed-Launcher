@@ -165,6 +165,28 @@ public class JourneyTests : IDisposable
     }
 
     [Fact]
+    public void Play_by_day_sums_sessions_per_world_and_closest_achievements_rank_by_progress()
+    {
+        var book = Book();
+        var seen = new List<JourneyEvent>();
+        book.Recorded += seen.AddRange;
+        book.Observe(Ds3(600, 0));
+        _now = _now.AddHours(1);
+        book.Observe(Ds3(1800, 0, bosses: ["iudex-gundyr"]));
+        _now = _now.AddDays(1);
+        book.Observe(Ds3(2400, 1));
+        var days = book.PlayByDay(3, DateOnly.FromDateTime(_now.LocalDateTime));
+        Assert.Equal(3, days.Count);
+        Assert.Equal(1200, days[1].Seconds[Game.Ds3]);
+        Assert.Equal(600, days[2].Total);
+        Assert.Equal(0, days[0].Total);
+        Assert.Contains(seen, e => e.Kind == JourneyEventKind.Achievement && e.Ref == "death-1");
+        var closest = book.ClosestAchievements(5);
+        Assert.Equal("lothric-main", closest[0].Def.Id); // 1 of 2
+        Assert.DoesNotContain(closest, a => a.Unlocked);
+    }
+
+    [Fact]
     public void Dsr_souls_are_estimated_from_souls_held_and_levels_bought()
     {
         var book = Book();

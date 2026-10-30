@@ -131,6 +131,40 @@ public partial class JourneyPage : Control
         foreach (var style in WorldStyle.All) worlds.AddChild(WorldCard(style, _book.Totals(style.Game)));
         _body.AddChild(worlds);
 
+        var middle = Ui.HBox(36);
+        middle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _body.AddChild(middle);
+
+        var rhythm = Ui.VBox(8);
+        rhythm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        rhythm.SizeFlagsStretchRatio = 1.6f;
+        var days = _book.PlayByDay(30);
+        var rhythmHead = Ui.HBox(12);
+        rhythmHead.AddChild(Ui.Label("THE LAST THIRTY DAYS", "Caption"));
+        rhythmHead.AddChild(Ui.Spacer());
+        foreach (var style in WorldStyle.All)
+        {
+            rhythmHead.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, Tint(style.Game)), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+            rhythmHead.AddChild(Ui.Label(style.Realm.ToUpperInvariant(), "Caption"));
+        }
+        rhythm.AddChild(rhythmHead);
+        rhythm.AddChild(new PlayChart { Days = days, CustomMinimumSize = new Vector2(0, 150), SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        long month = days.Sum(d => d.Total);
+        int active = days.Count(d => d.Total > 0);
+        rhythm.AddChild(Ui.Label(month > 0
+            ? $"{JourneyBook.Clock(month)} over {Plural(active, "day")} of play  ·  longest day {JourneyBook.Clock(days.Max(d => d.Total))}"
+            : "No sessions in the last thirty days.", "DimLabel"));
+        middle.AddChild(rhythm);
+
+        var reach = Ui.VBox(8);
+        reach.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        reach.AddChild(Ui.Label("WITHIN REACH", "Caption"));
+        var closest = _book.ClosestAchievements(4);
+        if (closest.Count == 0) reach.AddChild(Ui.Label("Fell a lord or light a bonfire to start on the achievements.", "ItalicLabel"));
+        foreach (var a in closest)
+            reach.AddChild(BarRow(a.Def.Title, a.Def.Description, (float)a.Fraction, $"{a.Progress:N0} / {a.Goal:N0}", LauncherTheme.AccentDim.Lightened(0.25f), plainCaption: true));
+        middle.AddChild(reach);
+
         var lower = Ui.HBox(36);
         lower.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _body.AddChild(lower);
@@ -142,7 +176,7 @@ public partial class JourneyPage : Control
         if (areas.Count == 0)
             deaths.AddChild(Ui.Label("No deaths recorded in an area yet. Each session's deaths are put against the area you were pushing into.", "ItalicLabel"));
         int top = areas.Count > 0 ? areas[0].Deaths : 1;
-        foreach (var a in areas.Take(10)) deaths.AddChild(BarRow(a.Area, WorldStyle.For(a.Game).Realm, a.Deaths, top, WorldStyle.For(a.Game).Glow));
+        foreach (var a in areas.Take(10)) deaths.AddChild(BarRow(a.Area, WorldStyle.For(a.Game).Realm, a.Deaths, top, Tint(a.Game)));
         if (_book.CarriedDeaths() is > 0 and var carried)
             deaths.AddChild(Ui.Label($"{carried:N0} deaths from before the journal began have no area.", "DimLabel"));
         lower.AddChild(deaths);
@@ -189,7 +223,10 @@ public partial class JourneyPage : Control
         return card;
     }
 
-    static Control BarRow(string name, string caption, int value, int max, Color colour)
+    static Control BarRow(string name, string caption, int value, int max, Color colour) =>
+        BarRow(name, caption, max <= 0 ? 0 : (float)value / max, value.ToString("N0"), colour);
+
+    static Control BarRow(string name, string caption, float share, string valueText, Color colour, bool plainCaption = false)
     {
         var row = Ui.VBox(2);
         var top = Ui.HBox(10);
@@ -198,11 +235,13 @@ public partial class JourneyPage : Control
         n.ClipText = true;
         n.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         top.AddChild(n);
-        top.AddChild(Ui.Label(value.ToString("N0"), "ValueLabel", HorizontalAlignment.Right));
+        top.AddChild(Ui.Label(valueText, "ValueLabel", HorizontalAlignment.Right));
         row.AddChild(top);
-        row.AddChild(new Bar { Share = max <= 0 ? 0 : (float)value / max, Colour = colour, CustomMinimumSize = new Vector2(0, 4), SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        var c = Ui.Label(caption.ToUpperInvariant(), "Caption");
-        c.AddThemeFontSizeOverride("font_size", 10);
+        row.AddChild(new Bar { Share = share, Colour = colour, CustomMinimumSize = new Vector2(0, 4), SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var c = plainCaption ? Ui.Label(caption, "DimLabel") : Ui.Label(caption.ToUpperInvariant(), "Caption");
+        if (!plainCaption) c.AddThemeFontSizeOverride("font_size", 10);
+        c.ClipText = true;
+        c.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         row.AddChild(c);
         return row;
     }
@@ -253,7 +292,7 @@ public partial class JourneyPage : Control
         var time = Ui.Label(e.At.LocalDateTime.ToString("HH:mm"), "DimLabel");
         time.CustomMinimumSize = new Vector2(48, 0);
         row.AddChild(time);
-        var colour = e.Game is { } g ? WorldStyle.For(g).Glow : LauncherTheme.Accent;
+        var colour = e.Game is { } g ? Tint(g) : LauncherTheme.Accent;
         bool major = e.Kind is JourneyEventKind.Boss or JourneyEventKind.Achievement or JourneyEventKind.NewGamePlus;
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(major ? 12 : 8, major ? LauncherTheme.Accent : new Color(colour, 0.7f)), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(14, 0) });
         var realm = Ui.Label(e.Game is { } gg ? WorldStyle.For(gg).Realm.ToUpperInvariant() : "", "Caption");
@@ -348,9 +387,57 @@ public partial class JourneyPage : Control
         return card;
     }
 
+    /// <summary>One colour per world that stays apart in charts (the backdrop glows are all firelight orange).</summary>
+    static Color Tint(Game game) => game switch
+    {
+        Game.Ds2 => new Color("6fb3a6"),   // Drangleic: sea-teal
+        Game.Dsr => new Color("8d97d4"),   // Lordran: moonlight
+        _ => new Color("e0894a"),          // Lothric: ember
+    };
+
     static string Short(long n) => n >= 10_000_000 ? $"{n / 1_000_000.0:0.#}M" : n >= 100_000 ? $"{n / 1000.0:0}k" : n.ToString("N0");
 
     static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n:N0} {word}s";
+
+    /// <summary>Thirty days of play as stacked columns, one colour per world, with the week starts marked.</summary>
+    sealed partial class PlayChart : Control
+    {
+        public IReadOnlyList<PlayDay> Days = [];
+
+        public override void _Draw()
+        {
+            if (Days.Count == 0) return;
+            const float labelH = 18;
+            const float axis = 30;
+            float h = Size.Y - labelH, slot = (Size.X - axis) / Days.Count, bar = Math.Max(2, slot * 0.62f);
+            long max = Math.Max(3600, Days.Max(d => d.Total));
+            // Hour guides.
+            for (long hr = 3600; hr <= max; hr += max > 6 * 3600 ? 3 * 3600 : 3600)
+            {
+                float y = h - h * hr / max;
+                DrawLine(new Vector2(axis, y), new Vector2(Size.X, y), new Color(1, 1, 1, 0.05f));
+                DrawString(LauncherTheme.Serif, new Vector2(0, y + 4), $"{hr / 3600}h", HorizontalAlignment.Left, axis, 12, new Color(LauncherTheme.TextDim, 0.7f));
+            }
+            DrawLine(new Vector2(axis, h), new Vector2(Size.X, h), new Color(LauncherTheme.Accent, 0.25f));
+            for (int i = 0; i < Days.Count; i++)
+            {
+                var d = Days[i];
+                float x = axis + i * slot + (slot - bar) / 2, y = h;
+                foreach (var style in WorldStyle.All)
+                {
+                    if (!d.Seconds.TryGetValue(style.Game, out var s) || s <= 0) continue;
+                    float bh = Math.Max(2, h * s / max);
+                    DrawRect(new Rect2(x, y - bh, bar, bh), new Color(Tint(style.Game), 0.85f));
+                    y -= bh;
+                }
+                if (d.Total > 0) DrawRect(new Rect2(x, y - 1, bar, 1), LauncherTheme.Bone);
+                bool today = i == Days.Count - 1;
+                if (today || d.Day.DayOfWeek == DayOfWeek.Monday)
+                    DrawString(LauncherTheme.Serif, new Vector2(axis + i * slot + slot / 2 - 40, Size.Y - 2), today ? "today" : d.Day.ToString("d MMM"),
+                        HorizontalAlignment.Center, 80, 12, new Color(LauncherTheme.TextDim, today ? 1f : 0.75f));
+            }
+        }
+    }
 
     /// <summary>A thin progress line: dim track, coloured fill, soft end.</summary>
     sealed partial class Bar : Control

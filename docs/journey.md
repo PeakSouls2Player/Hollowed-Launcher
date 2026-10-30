@@ -17,6 +17,12 @@ Saves only keep running totals (deaths so far, play time, soul memory, defeat fl
 - **Lords or bonfires that appear with no play time** (a reader update that can now see them) join the totals but are not counted as that session's kills.
 - **Bonfires.** DS2 and DS3 only, until DSR's bonfire flags are decoded.
 
+## Overview extras
+
+- **The last thirty days:** play time per day as stacked columns, one colour per world (Lothric ember, Drangleic teal, Lordran moonlight; the backdrop glows are all orange, so the chart uses its own tints). A session counts on the day the launcher read the save after it.
+- **Within reach:** the four unearned achievements closest to done (`JourneyBook.ClosestAchievements`).
+- **Achievement toast:** when a read of the saves earns an achievement (back from a game, or the launcher opened over the game with the overlay), a card rises in the bottom-right corner for about five seconds; clicking it opens the Journey page. `JourneyBook.Recorded` carries each observation's new entries. `DSC_PREVIEW_JOURNEY_TOAST=1` shows one for screenshots.
+
 ## Achievements
 
 `data/journey/achievements.tsv`: 42 achievements in five groups (Across the trilogy, Lothric, Drangleic, Lordran, The road). Kinds: `bosses` (a named set of `game:boss_id`), `boss_count`, `world_main` / `world_dlc` / `world_all`, `deaths`, `playtime_hours`, `soul_level`, `souls`, `bonfires`, `worlds` (sessions played in N worlds), `ngplus`, `flawless`. Titles and descriptions are the Collection's own, not the games' trophy text. An achievement is earned the first time a read satisfies it; the time is kept in the journal, and the timeline gets an entry.

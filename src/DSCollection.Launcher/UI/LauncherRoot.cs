@@ -157,6 +157,24 @@ public partial class LauncherRoot : Control
         AddPage(saves);
 
         _ = BonfiresPage.Images(_settings);  // bonfire names and pictures for the loading screen, read in the background
+        // Achievements earned by a read of the saves (back from a game, or the in-game overlay's launcher) announce themselves.
+        var toast = new JourneyToast();
+        AddChild(toast);
+        toast.Activated += () => GoTo(Array.IndexOf(Pages, "Journey"));
+        _journey.Recorded += events =>
+        {
+            var earned = events.Where(e => e.Kind == JourneyEventKind.Achievement && e.Ref != null).ToList();
+            if (earned.Count == 0) return;
+            Callable.From(() =>
+            {
+                foreach (var e in earned)
+                    if (_journey.AchievementList.All.FirstOrDefault(a => a.Id == e.Ref) is { } a) toast.Announce(a.Title, a.Description);
+            }).CallDeferred();
+        };
+        // DSC_PREVIEW_JOURNEY_TOAST=1 shows the card without earning anything (for screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
+            GetTree().CreateTimer(1.0).Timeout += () => toast.Announce(preview.Title, preview.Description);
+
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
         _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
