@@ -141,9 +141,21 @@ public partial class InventoryBrowser
             Select(item);
             tile.GrabFocus();
             _scroll.EnsureControlVisible(tile);
-            OpenModel();
+            OpenWhenShown(item, 40);
         }).CallDeferred();
         return true;
+    }
+
+    /// <summary>Opens the gallery once the page is on screen (start-up shows and hides pages before the first one settles).</summary>
+    void OpenWhenShown(OwnedItem item, int tries)
+    {
+        if (!IsInstanceValid(this) || _selected != item) return;
+        if (IsVisibleInTree())
+        {
+            GD.Print($"DSC_INV_MODEL: opening {Shown(item)} ({item.HeldIn})");
+            OpenModel();
+        }
+        else if (tries > 0) GetTree().CreateTimer(0.25).Timeout += () => OpenWhenShown(item, tries - 1);
     }
 
     /// <summary>R3 (or V) opens the selected item's model from the grid; the gallery itself closes on R3.</summary>

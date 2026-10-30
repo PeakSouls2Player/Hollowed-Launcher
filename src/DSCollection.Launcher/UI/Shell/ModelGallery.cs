@@ -20,10 +20,11 @@ public sealed partial class ModelGallery : Control, IPadStick
     ColorRect _dim = null!;
     Control _panel = null!;
     CharacterView _stage = null!;
+    Label _caption = null!;
     Button _back = null!;
     bool _closing;
 
-    /// <summary>Raised once, as the gallery starts to close (focus can go back at once).</summary>
+    /// <summary>Raised once, when the gallery is gone (after the fade, or at once when the page hides).</summary>
     public event Action? Closed;
 
     /// <summary>The control a pad lands on while the gallery is open.</summary>
@@ -65,7 +66,14 @@ public sealed partial class ModelGallery : Control, IPadStick
         frame.GetChild(0).QueueFree();
         AddChild(frame);
 
-        var panel = new PanelContainer { ThemeTypeVariation = "RaisedPanel", MouseFilter = MouseFilterEnum.Stop };
+        // Opaque, unlike the page's translucent cards: the grid must not show through behind the model.
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
+        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color("14120e"), BorderColor = new Color(LauncherTheme.Accent, 0.32f), BorderWidthTop = 1, BorderWidthBottom = 1,
+            BorderWidthLeft = 1, BorderWidthRight = 1, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3,
+            CornerRadiusBottomRight = 3, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 24,
+        });
         _panel = panel;
         frame.AddChild(panel);
         var col = Ui.VBox(8);
@@ -81,6 +89,9 @@ public sealed partial class ModelGallery : Control, IPadStick
 
         _stage = new CharacterView();
         col.AddChild(_stage);
+        // The size line under the stage, not on it: a tall piece (a chest, a greatsword) would run into it.
+        _caption = Ui.Label("", "Caption", HorizontalAlignment.Center);
+        col.AddChild(_caption);
 
         var foot = Ui.HBox(10);
         var hint = Ui.Label("Drag or right stick to turn  ·  wheel to zoom  ·  double-click to reset", "DimLabel");
@@ -91,7 +102,7 @@ public sealed partial class ModelGallery : Control, IPadStick
         _back.AddThemeFontSizeOverride("font_size", 15);
         _back.Pressed += Close;
         // The one control here: the d-pad stays on it rather than wandering onto the page underneath.
-        var self = _back.GetPath();
+        var self = new NodePath(".");
         _back.FocusNeighborLeft = _back.FocusNeighborRight = _back.FocusNeighborTop = _back.FocusNeighborBottom = self;
         _back.FocusNext = _back.FocusPrevious = self;
         foot.AddChild(_back);
@@ -132,10 +143,14 @@ public sealed partial class ModelGallery : Control, IPadStick
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this) || _closing) return;
         if (model == null) _stage.SetStatus("No 3D model for this item in your game data.");
-        else _stage.ShowItem(model.Part, CodexModelAssets.Caption(model));
+        else
+        {
+            _stage.ShowItem(model.Part, "");
+            _caption.Text = CodexModelAssets.Caption(model, hint: false);
+        }
     }
 
-    /// <summary>Fades out and frees itself; <see cref="Closed"/> fires at once so the page can take focus back.</summary>
+    /// <summary>Fades out (input goes through at once), then <see cref="Closed"/> fires and it frees itself.</summary>
     public void Close()
     {
         if (_closing) return;
@@ -144,17 +159,16 @@ public sealed partial class ModelGallery : Control, IPadStick
         _dim.MouseFilter = MouseFilterEnum.Ignore;
         _panel.MouseFilter = MouseFilterEnum.Ignore;
         _stage.MouseFilter = MouseFilterEnum.Ignore;
-        Closed?.Invoke();
-        Closed = null;
         _panel.PivotOffset = _panel.Size / 2;
         var tween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
         tween.TweenProperty(_dim, "modulate:a", 0f, OutSeconds);
         tween.TweenProperty(_panel, "modulate:a", 0f, OutSeconds);
         tween.TweenProperty(_panel, "scale", new Vector2(0.97f, 0.97f), OutSeconds);
-        tween.Chain().TweenCallback(Callable.From(QueueFree));
+        // Focus goes back as the fade ends, so the focus frame does not show through the fading panel.
+        tween.Chain().TweenCallback(Callable.From(Finish));
     }
 
-    /// <summary>Gone at once, without the fade (the page went away under it).</summary>
+    /// <summary>Gone: <see cref="Closed"/>, then freed (at the end of the fade, or at once when the page went away).</summary>
     void Finish()
     {
         if (!IsInstanceValid(this) || IsQueuedForDeletion()) return;
