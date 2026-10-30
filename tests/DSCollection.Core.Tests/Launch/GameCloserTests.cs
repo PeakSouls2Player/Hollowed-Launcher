@@ -10,7 +10,7 @@ public sealed class GameCloserTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, true);
 
-    [Fact]
+    [WindowsFact]
     public async Task SaveQuiet_waits_while_the_save_is_still_being_written()
     {
         var save = Path.Combine(_dir, "DS30000.sl2");
@@ -30,7 +30,7 @@ public sealed class GameCloserTests : IDisposable
         Assert.True(clock.ElapsedMilliseconds >= 900, $"quiet after {clock.ElapsedMilliseconds} ms");
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task SaveQuiet_is_false_for_a_save_held_open_for_writing_or_missing()
     {
         var save = Path.Combine(_dir, "DRAKS0005.sl2");
@@ -52,7 +52,7 @@ public sealed class GameCloserTests : IDisposable
         return Process.Start(info);
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task A_game_with_a_quiet_save_is_ended_after_the_grace_period()
     {
         var save = Path.Combine(_dir, "DS2SOFS0000.sl2");
@@ -63,7 +63,7 @@ public sealed class GameCloserTests : IDisposable
         Assert.True(p.HasExited);
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task A_game_whose_save_never_goes_quiet_is_left_running()
     {
         var save = Path.Combine(_dir, "DS30000.sl2");
