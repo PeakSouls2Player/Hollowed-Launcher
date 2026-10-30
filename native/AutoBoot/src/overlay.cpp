@@ -361,7 +361,11 @@ static void SetOpen(bool open) {
     if (open && g_launcherOnly && !g_open) {
         unsigned long pid = 0;
         if (!UseLauncher(&pid)) {
-            Log("overlay: the launcher can't come up over the game now (no link, or exclusive fullscreen); nothing opened");
+            static ULONGLONG lastSaid = 0;
+            if (GetTickCount64() - lastSaid > 10000) {
+                lastSaid = GetTickCount64();
+                Log("overlay: the launcher can't come up over the game now (no link, or exclusive fullscreen); nothing opened");
+            }
             return;
         }
     }
@@ -784,6 +788,8 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     g_open = false;
                     xinput::SetBlockGame(false);
                     gamegate::SetClosed(false);
+                    g_launcherTookFocus = false;
+                    if (GetForegroundWindow() != g_hwnd && !embed::IsEmbedded(g_hwnd)) SetForegroundWindow(g_hwnd);
                 } else {
                     {
                         std::lock_guard<std::mutex> lock(g_modelMutex);

@@ -521,6 +521,13 @@ public partial class LauncherRoot : Control
             GD.Print($"Travel to {game} skipped: automated run (no save is written, no game starts).");
             return;
         }
+        // A game plays inside the launcher and its pages are not up over it: nothing the player sees asked for a trip.
+        // (Pad input reaches the launcher whatever has the focus; during the boot nothing swallows it yet.)
+        if (!_inGame && (Embedded || _embedWatching))
+        {
+            GD.Print($"Travel to {game} ignored: {_embedGame} is playing inside the launcher and the launcher is not up over it.");
+            return;
+        }
         // One Dark Souls game at a time. Over the game it is already in, Travel just goes back to it.
         var running = RunningGame();
         if (running == game && _inGame)
