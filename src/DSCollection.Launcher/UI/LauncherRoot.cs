@@ -36,6 +36,7 @@ public partial class LauncherRoot : Control
     readonly List<Control> _pages = [];
     HomePage _home = null!;
     BossesPage _bosses = null!;
+    InventoryScreen _inventory = null!;
     LaunchCurtain _curtain = null!;
     int _page = -1;
     Game _world;
@@ -81,9 +82,9 @@ public partial class LauncherRoot : Control
         _home.EquipmentRequested += () => GoTo(1);
         AddPage(_home);
 
-        var inventory = new InventoryScreen();
-        inventory.Initialize(_settings, _launcher);
-        AddPage(inventory);
+        _inventory = new InventoryScreen();
+        _inventory.Initialize(_settings, _launcher);
+        AddPage(_inventory);
 
         AddPage(new BonfiresPage());
 
@@ -242,7 +243,8 @@ public partial class LauncherRoot : Control
         try
         {
             await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
-            var request = new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, null);
+            // The inventory's request carries its edited loadout when it shows this game's character.
+            var request = _inventory.RequestFor(game);
             var outcome = await _launcher.LaunchAsync(request);
             _curtain.Finish(outcome);
         }
