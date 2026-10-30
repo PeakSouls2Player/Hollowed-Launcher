@@ -112,7 +112,11 @@ public partial class MapPage : Control
         col.AddChild(body);
 
         if (_roster != null) _roster.Changed += Rebuild;
+        // Screenshot hooks (docs/launcher-ux.md): DSC_MAP_WORLD=dsr|ds2|ds3 picks the world, DSC_MAP_MINIMAP=1 opens the minimap.
+        if (DSCollection.Core.Overlay.OverlayProtocol.ParseGame(System.Environment.GetEnvironmentVariable("DSC_MAP_WORLD") ?? "") is { } world) _game = world;
         Show(_game);
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_MINIMAP") == "1")
+            GetTree().CreateTimer(1.5).Timeout += () => { _minimapButton.ButtonPressed = true; };
     }
 
     public override void _ExitTree()
@@ -292,6 +296,7 @@ public partial class MapPage : Control
         if (_atlasView != null)
         {
             _atlasView.Visible = real;
+            if (!real && _atlasView.Minimap) _minimapButton.ButtonPressed = false;
             _atlasView.ReduceMotion = ReduceMotion;
             UpdatePlayer();
         }

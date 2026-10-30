@@ -5,13 +5,13 @@ namespace DSCollection.Core.Maps;
 
 /// <summary>
 /// Height layers seen from above: per pixel up to <see cref="Layers"/> surfaces, highest first (depth peeling with
-/// surfaces closer than <see cref="Merge"/> metres merged). Layer 0 is the plain top-down view; the lower layers let a
+/// surfaces closer than <see cref="MergeGap"/> metres merged). Layer 0 is the plain top-down view; the lower layers let a
 /// minimap cut away everything above the player (roofs, bridges, the floor above).
 /// </summary>
 public sealed class TopDown
 {
     public const int Layers = 4;
-    const float Merge = 2.5f;
+    const float MergeGap = 2.5f;
     public const float Empty = float.NegativeInfinity;
 
     public float MinX { get; }
@@ -70,13 +70,67 @@ public sealed class TopDown
     {
         var t = map.Triangles;
         for (int i = 0; i + 8 < t.Length; i += 9)
+            Add(new Vector3(t[i], t[i + 1], t[i + 2]), new Vector3(t[i + 3], t[i + 4], t[i + 5]), new Vector3(t[i + 6], t[i + 7], t[i + 8]));
+    }
+
+    /// <summary>A streamed map, drawn at <paramref name="metresPerPixel"/> and trimmed to what it holds.</summary>
+    public static TopDown For(MapSource map, float metresPerPixel, float margin = 8)
+    {
+        var td = new TopDown(map.MinX - margin, map.MinZ - margin, map.MaxX + margin, map.MaxZ + margin, metresPerPixel);
+        map.Stream(td.Add);
+        return td.Trim(margin);
+    }
+
+    /// <summary>Cut down to the pixels that hold something, plus <paramref name="margin"/> metres.</summary>
+    public TopDown Trim(float margin)
+    {
+        int x0 = Width, y0 = Height, x1 = -1, y1 = -1;
+        var top = Heights[0];
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+                if (top[y * Width + x] != Empty) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+        if (x1 < 0) return Crop(MinX, MaxZ - MetresPerPixel, MinX + MetresPerPixel, MaxZ);
+        return Crop(MinX + x0 * MetresPerPixel - margin, MaxZ - (y1 + 1) * MetresPerPixel - margin,
+            MinX + (x1 + 1) * MetresPerPixel + margin, MaxZ - y0 * MetresPerPixel + margin);
+    }
+
+    /// <summary>Lowest and highest surface held, for the atlas.</summary>
+    public (float Min, float Max) HeightRange()
+    {
+        float lo = float.MaxValue, hi = float.MinValue;
+        foreach (var layer in Heights)
+            foreach (var h in layer)
+                if (h != Empty) { lo = MathF.Min(lo, h); hi = MathF.Max(hi, h); }
+        return lo > hi ? (0, 0) : (lo, hi);
+    }
+
+    /// <summary>Copies another picture's surfaces into this one (a world picture built map by map).</summary>
+    public void Merge(TopDown src)
+    {
+        for (int y = 0; y < src.Height; y++)
+            for (int x = 0; x < src.Width; x++)
+            {
+                var p = ToPixel(src.MinX + (x + 0.5f) * src.MetresPerPixel, src.MaxZ - (y + 0.5f) * src.MetresPerPixel);
+                int px = (int)p.X, py = (int)p.Y;
+                if (px < 0 || py < 0 || px >= Width || py >= Height) continue;
+                for (int k = 0; k < Layers; k++)
+                {
+                    float h = src.Heights[k][y * src.Width + x];
+                    if (h == Empty) break;
+                    Insert(py * Width + px, h);
+                }
+            }
+    }
+
+    public void Add(Vector3 a, Vector3 b, Vector3 c)
+    {
         {
-            var p0 = ToPixel(t[i], t[i + 2]);
-            var p1 = ToPixel(t[i + 3], t[i + 5]);
-            var p2 = ToPixel(t[i + 6], t[i + 8]);
-            float h0 = t[i + 1], h1 = t[i + 4], h2 = t[i + 7];
+            var p0 = ToPixel(a.X, a.Z);
+            var p1 = ToPixel(b.X, b.Z);
+            var p2 = ToPixel(c.X, c.Z);
+            float h0 = a.Y, h1 = b.Y, h2 = c.Y;
             float area = (p1.X - p0.X) * (p2.Y - p0.Y) - (p2.X - p0.X) * (p1.Y - p0.Y);
-            if (MathF.Abs(area) < 1e-6f) continue; // vertical walls: seen edge-on from above
+            if (MathF.Abs(area) < 1e-6f) return; // vertical walls: seen edge-on from above
             int x0 = Math.Max(0, (int)MathF.Floor(MathF.Min(p0.X, MathF.Min(p1.X, p2.X))));
             int x1 = Math.Min(Width - 1, (int)MathF.Ceiling(MathF.Max(p0.X, MathF.Max(p1.X, p2.X))));
             int y0 = Math.Max(0, (int)MathF.Floor(MathF.Min(p0.Y, MathF.Min(p1.Y, p2.Y))));
@@ -102,7 +156,7 @@ public sealed class TopDown
         {
             float cur = L[k][px];
             if (cur == Empty) { L[k][px] = h; return; }
-            if (MathF.Abs(cur - h) < Merge) { if (h > cur) L[k][px] = h; return; }
+            if (MathF.Abs(cur - h) < MergeGap) { if (h > cur) L[k][px] = h; return; }
             if (h > cur)
             {
                 for (int j = Layers - 1; j > k; j--) L[j][px] = L[j - 1][px];

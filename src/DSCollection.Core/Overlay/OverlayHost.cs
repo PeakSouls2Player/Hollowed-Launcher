@@ -44,6 +44,9 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     /// <summary>Asked for on every hello: the lit bonfires of all three games.</summary>
     public Func<IReadOnlyList<OverlayDestination>>? DestinationProvider { get; set; }
 
+    /// <summary>Asked for on every hello and by <see cref="SendStateAsync"/>: the connected game's map.</summary>
+    public Func<Game, OverlayMap?>? MapProvider { get; set; }
+
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
 
     private async Task RunAsync(CancellationToken ct)
@@ -92,6 +95,8 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
             await SendAsync(OverlayProtocol.Character(character), ct).ConfigureAwait(false);
         if (DestinationProvider is { } destinations)
             await SendAsync(OverlayProtocol.Destinations(destinations()), ct).ConfigureAwait(false);
+        if (_game is Game game && MapProvider?.Invoke(game) is { } map)
+            await SendAsync(OverlayProtocol.Map(map), ct).ConfigureAwait(false);
     }
 
     public async Task SendAsync(string text, CancellationToken ct = default)

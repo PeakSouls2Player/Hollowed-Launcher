@@ -121,6 +121,12 @@ public sealed class WorldMap
         return new WorldMapView(game, nodes, routes, unplaced);
     }
 
+    /// <summary>The map as the in-game overlay draws it; <paramref name="hereArea"/> marks where the player is.</summary>
+    public static DSCollection.Core.Overlay.OverlayMap ToOverlay(WorldMapView view, string? hereArea) =>
+        new(view.Game,
+            view.Nodes.Select(n => new DSCollection.Core.Overlay.OverlayMapNode(n.Area, n.X, n.Y, n.EffectiveTier, n.Reached, n.LitCount, n.FelledCount, n.Area == hereArea)).ToList(),
+            view.Routes.Select(r => (r.From, r.To)).ToList());
+
     /// <summary>Tries the full name, then without a trailing "(...)", then what the brackets hold ("King's Passage (Drangleic Castle)").</summary>
     static string? AreaOf(string bossArea, Dictionary<string, string> byKey)
     {

@@ -93,38 +93,67 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
     /// a few hundred MB of memory; <paramref name="progress"/> gets one line per map.
     /// </summary>
     public static MapAtlas BuildDsr(string mapDir, string mapsTsv, string outDir, Action<string>? progress = null,
-        float metresPerPixel = 0.5f, float worldMetresPerPixel = 1.5f)
+        float metresPerPixel = 0.5f, float worldMetresPerPixel = 1.5f) =>
+        Build(Game.Dsr, "Lordran", mapsTsv, outDir, progress, metresPerPixel, worldMetresPerPixel,
+            id => File.Exists(Path.Combine(mapDir, "MapStudio", id + ".msb")),
+            id => MapPieces.ReadDsr(mapDir, id),
+            id => MSB1.Read(Path.Combine(mapDir, "MapStudio", id + ".msb")).Parts.Objects
+                .Where(o => o.ModelName == "o0200" && o.EntityID > 0).Select(o => (o.EntityID, o.Position)));
+
+    /// <summary>
+    /// Lothric from an unpacked DS3 map folder (UXM, or Bonfire Collection's data\ds3\map). Bonfires are the o000100
+    /// objects; the save's last bonfire is their entity id + 1000, as in DSR (checked on Michael's saves: 3002955).
+    /// </summary>
+    public static MapAtlas BuildDs3(string mapDir, string mapsTsv, string outDir, Action<string>? progress = null,
+        float metresPerPixel = 0.5f, float worldMetresPerPixel = 1.5f) =>
+        Build(Game.Ds3, "Lothric", mapsTsv, outDir, progress, metresPerPixel, worldMetresPerPixel,
+            id => File.Exists(Path.Combine(mapDir, "mapstudio", id + ".msb.dcx")),
+            id => MapPieces.ReadDs3(mapDir, id),
+            id => MSB3.Read(Path.Combine(mapDir, "mapstudio", id + ".msb.dcx")).Parts.Objects
+                .Where(o => o.ModelName == "o000100" && o.EntityID > 0 && o.Position.Y > -900).Select(o => (o.EntityID, o.Position)));
+
+    static MapAtlas Build(Game game, string worldName, string mapsTsv, string outDir, Action<string>? progress,
+        float metresPerPixel, float worldMetresPerPixel, Func<string, bool> exists, Func<string, MapSource> read,
+        Func<string, IEnumerable<(int Entity, Vector3 Position)>> bonfireObjects)
     {
         Directory.CreateDirectory(outDir);
         var maps = new List<AtlasMap>();
-        var geometry = new List<MapGeometry>();
         var bonfires = new List<AtlasBonfire>();
+        var sources = new List<(MapEntry Entry, MapSource Source)>();
         foreach (var e in Entries(mapsTsv))
         {
-            if (!File.Exists(Path.Combine(mapDir, "MapStudio", e.Id + ".msb"))) { progress?.Invoke($"{e.Name}: not in this install, skipped"); continue; }
-            var g = MapPieces.ReadDsr(mapDir, e.Id);
-            if (e.ClipMaxX is float clip) g = g.Clip(maxX: clip);
-            if (g.TriangleCount == 0) continue;
-            geometry.Add(g);
-            var td = TopDown.For([g], metresPerPixel);
-            var (lo, hi) = g.Bounds();
+            if (!exists(e.Id)) { progress?.Invoke($"{e.Name}: not in this install, skipped"); continue; }
+            var src = read(e.Id);
+            sources.Add((e, e.ClipMaxX is float clip ? src.Clip(clip) : src));
+        }
+        if (sources.Count == 0) throw new InvalidDataException("none of the maps were found in this folder");
+
+        // The world picture is filled map by map, so only one map's triangles are ever in memory.
+        const float pad = 8;
+        var world = new TopDown(sources.Min(s => s.Source.MinX) - pad, sources.Min(s => s.Source.MinZ) - pad,
+            sources.Max(s => s.Source.MaxX) + pad, sources.Max(s => s.Source.MaxZ) + pad, worldMetresPerPixel);
+        foreach (var (e, src) in sources)
+        {
+            var td = TopDown.For(src, metresPerPixel);
+            var (lo, hi) = td.HeightRange();
+            if (lo == hi) { progress?.Invoke($"{e.Name}: nothing to draw"); continue; }
             string image = e.Id + ".png", heights = e.Id + ".heights";
             TopDown.WritePng(Path.Combine(outDir, image), td.Render(), td.Width, td.Height);
             WriteHeights(Path.Combine(outDir, heights), td);
-            maps.Add(new AtlasMap(e.Id, e.Name, e.Areas, image, heights, td.MinX, td.MaxZ, td.Width, td.Height, metresPerPixel, lo.Y, hi.Y));
+            maps.Add(new AtlasMap(e.Id, e.Name, e.Areas, image, heights, td.MinX, td.MaxZ, td.Width, td.Height, metresPerPixel, lo, hi));
+            world.Merge(td);
 
-            // Bonfires: o0200 objects (not the disabled Dummy copies); the save's "last bonfire" is their entity id + 1000.
-            var msb = MSB1.Read(Path.Combine(mapDir, "MapStudio", e.Id + ".msb"));
-            foreach (var o in msb.Parts.Objects.Where(o => o.ModelName == "o0200" && o.EntityID > 0))
-                if (e.ClipMaxX is not float cx || o.Position.X <= cx)
-                    bonfires.Add(new AtlasBonfire(o.EntityID + 1000, e.Id, o.Position.X, o.Position.Y, o.Position.Z));
-            progress?.Invoke($"{e.Name}: {g.TriangleCount:N0} triangles, {td.Width}x{td.Height}");
+            // Bonfires (not the disabled Dummy copies); the save's "last bonfire" is their entity id + 1000.
+            foreach (var (entity, pos) in bonfireObjects(e.Id))
+                if (e.ClipMaxX is not float cx || pos.X <= cx)
+                    bonfires.Add(new AtlasBonfire(entity + 1000, e.Id, pos.X, pos.Y, pos.Z));
+            progress?.Invoke($"{e.Name}: {td.Width}x{td.Height}");
         }
-        var world = TopDown.For(geometry, worldMetresPerPixel);
+        world = world.Trim(pad);
         TopDown.WritePng(Path.Combine(outDir, "world.png"), world.Render(), world.Width, world.Height);
-        var worldEntry = new AtlasMap("world", "Lordran", [], "world.png", "", world.MinX, world.MaxZ, world.Width, world.Height, worldMetresPerPixel,
-            geometry.Min(g => g.Bounds().Min.Y), geometry.Max(g => g.Bounds().Max.Y));
-        var atlas = new MapAtlas(CurrentVersion, Game.Dsr, worldEntry, maps, bonfires);
+        var (wlo, whi) = world.HeightRange();
+        var worldEntry = new AtlasMap("world", worldName, [], "world.png", "", world.MinX, world.MaxZ, world.Width, world.Height, worldMetresPerPixel, wlo, whi);
+        var atlas = new MapAtlas(CurrentVersion, game, worldEntry, maps, bonfires);
         File.WriteAllText(Path.Combine(outDir, FileName), JsonSerializer.Serialize(atlas, Json));
         return atlas;
     }

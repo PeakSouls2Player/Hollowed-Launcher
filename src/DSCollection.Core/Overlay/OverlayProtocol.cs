@@ -8,6 +8,12 @@ namespace DSCollection.Core.Overlay;
 /// <param name="Tier">Area tier 1-10 from the balance work, 0 when unknown.</param>
 public sealed record OverlayDestination(Game Game, int Id, string Name, string Area, int Tier);
 
+/// <summary>One area on the overlay's map (the launcher's Map page: data/map/world-map.tsv layout, x and y 0-100).</summary>
+public sealed record OverlayMapNode(string Area, float X, float Y, int Tier, bool Reached, int Lit, int Felled, bool Here);
+
+/// <summary>One world's map for the overlay: its areas and the roads between them.</summary>
+public sealed record OverlayMap(Game Game, IReadOnlyList<OverlayMapNode> Nodes, IReadOnlyList<(string From, string To)> Routes);
+
 /// <summary>The character card the overlay shows. <paramref name="Lines"/> are short summary lines.</summary>
 public sealed record OverlayCharacter(string Name, int Level, int Tier, IReadOnlyList<string> Lines);
 
@@ -25,6 +31,11 @@ public abstract record OverlayEvent
     /// <summary>The game reached its title screen after a quit request: it has saved.</summary>
     public sealed record AtTitle : OverlayEvent;
     public sealed record QuitFailed : OverlayEvent;
+    /// <summary>
+    /// Where the player is, read from game memory: the last rested bonfire (the save's id: entity id + 1000) and the
+    /// map or play region id. Either is -1 when the overlay does not know it.
+    /// </summary>
+    public sealed record Where(Game Game, int LastBonfire, int MapId) : OverlayEvent;
 }
 
 /// <summary>
@@ -70,6 +81,9 @@ public static class OverlayProtocol
                 return new OverlayEvent.AtTitle();
             case "quit_failed":
                 return new OverlayEvent.QuitFailed();
+            case "where" when ParseGame(At(1)) is { } where:
+                return new OverlayEvent.Where(where, int.TryParse(At(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var b) ? b : -1,
+                    int.TryParse(At(3), NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) ? m : -1);
             default:
                 return null;
         }
@@ -85,6 +99,22 @@ public static class OverlayProtocol
         foreach (var d in destinations)
             lines.Append(Line("dest", GameId(d.Game), d.Id, d.Name, d.Area, d.Tier));
         return lines.Append(Line("dest_end")).ToString();
+    }
+
+    /// <summary>
+    /// The map as one batch (the overlay swaps its map only on map_end): map_begin, one mapnode per area (game, area, x,
+    /// y, tier, reached, lit bonfires, lords felled, here), one maproute per road (game, area, area), map_end.
+    /// </summary>
+    public static string Map(OverlayMap map)
+    {
+        string g = GameId(map.Game);
+        var lines = new System.Text.StringBuilder(Line("map_begin", g));
+        foreach (var n in map.Nodes)
+            lines.Append(Line("mapnode", g, n.Area, n.X.ToString("0.#", CultureInfo.InvariantCulture), n.Y.ToString("0.#", CultureInfo.InvariantCulture),
+                n.Tier, n.Reached ? 1 : 0, n.Lit, n.Felled, n.Here ? 1 : 0));
+        foreach (var (from, to) in map.Routes)
+            lines.Append(Line("maproute", g, from, to));
+        return lines.Append(Line("map_end", g)).ToString();
     }
 
     public static string Character(OverlayCharacter c) =>

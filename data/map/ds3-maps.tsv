@@ -1,0 +1,14 @@
+# Lothric's map files for the launcher's real map (built on the player's PC from an unpacked DS3: UXM, or Bonfire Collection's data\ds3). name = label on the map; areas = data/difficulty/area-tiers.tsv areas it holds. The DLC maps (Ariandel, Dreg Heap, Ringed City) are not in Bonfire Collection's unpacked data. 2026-10-30.
+map	name	areas	clip_max_x
+m40_00_00_00	Firelink Shrine & Cemetery of Ash	Cemetery of Ash;Firelink Shrine;Untended Graves	
+m30_00_00_00	High Wall of Lothric	High Wall of Lothric	
+m31_00_00_00	Undead Settlement	Undead Settlement	
+m33_00_00_00	Road of Sacrifices & Farron Keep	Road of Sacrifices;Farron Keep	
+m35_00_00_00	Cathedral of the Deep	Cathedral of the Deep	
+m38_00_00_00	Catacombs of Carthus & Smouldering Lake	Catacombs of Carthus;Smouldering Lake	
+m37_00_00_00	Irithyll & Anor Londo	Irithyll of the Boreal Valley;Anor Londo	
+m39_00_00_00	Irithyll Dungeon & Profaned Capital	Irithyll Dungeon;Profaned Capital	
+m30_01_00_00	Lothric Castle & Consumed King's Garden	Lothric Castle;Consumed King's Garden	
+m34_01_00_00	Grand Archives	Grand Archives	
+m32_00_00_00	Archdragon Peak	Archdragon Peak	
+m41_00_00_00	Kiln of the First Flame	Kiln of the First Flame	
