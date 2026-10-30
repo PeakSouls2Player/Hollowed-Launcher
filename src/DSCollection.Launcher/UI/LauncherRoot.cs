@@ -573,6 +573,12 @@ public partial class LauncherRoot : Control
         _curtainUp = Task.Delay(1200);
         try
         {
+            // Pre-travel health check (Settings > Health check): a failing line for this world stops the trip with its fix.
+            if (await HealthRefusalAsync(game) is { } unhealthy)
+            {
+                _curtain.Fail(unhealthy);
+                return;
+            }
             if (running is { } from)
             {
                 // From one game to another: the running game quits to its title (it saves), closes fast, its save is
