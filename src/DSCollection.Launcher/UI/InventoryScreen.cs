@@ -2,53 +2,70 @@ using DSCollection.Core.Model;
 using DSCollection.Core.Stats;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Inventory;
+using DSCollection.Launcher.Model.Items;
 using DSCollection.Launcher.Model.Launch;
-using DSCollection.Launcher.Model.Models;
 using DSCollection.Launcher.Model.Saves;
 using DSCollection.Launcher.Model.Stats;
+using DSCollection.Launcher.UI.Inventory;
 using DSCollection.Launcher.UI.Render;
+using DSCollection.Launcher.UI.Shell;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
 
 /// <summary>
-/// The launcher's main screen: equipment slots on the left, the character in 3D in the middle, the item chooser and
-/// stats on the right, and the three games along the bottom. Pick a slot, pick an item, then pick a game.
-/// Edits stay in a <see cref="LoadoutDraft"/>; launching records it for the save writer. Nothing here writes a save.
+/// The Character page, laid out like DS3's equipment menu. Left: the equipment as icon tiles (hands, armor, rings,
+/// spells). Middle: the character in 3D, with DS3 / DS2 / DS1 to choose whose body it is drawn on. Right: Status
+/// (attributes, totals) or the item browser for a slot or category, with tabs, sort, filter, and a detail panel
+/// that compares the highlighted item with what is equipped. There is one character, the DS3 one; edits stay in a
+/// <see cref="LoadoutDraft"/> and Travel takes them along (<see cref="RequestFor"/>). Nothing here writes a save.
+/// Pad: the tiles take focus; A picks a slot, then A on an item equips it, B goes back.
 /// </summary>
 public partial class InventoryScreen : Control
 {
+    const Game Home = Game.Ds3;
+
+    enum Tab { Status, Weapons, Armor, Rings, Spells, Items }
+
+    static readonly (Tab Tab, string Title)[] Tabs =
+        [(Tab.Status, "Status"), (Tab.Weapons, "Weapons"), (Tab.Armor, "Armor"), (Tab.Rings, "Rings"), (Tab.Spells, "Spells"), (Tab.Items, "Items")];
+
+    enum Sort { Name, Weight, Power, Newest }
+
     LauncherSettings _settings = null!;
     GameLauncher _launcher = null!;
     readonly CharacterLoader _loader = new();
     static EquipmentRules _rules => CharacterAssets.Rules;
 
     // State
-    Game _shownGame;
     IReadOnlyList<LoadedCharacter> _characters = [];
     LoadedCharacter? _current;
     LoadoutDraft? _draft;
     EquipSlot? _selectedSlot;
+    Tab _tab = Tab.Status;
+    Sort _sort = Sort.Name;
+    InventoryItem? _highlighted;
     readonly List<InventoryItem> _listed = [];
     int _listVersion;
     bool _launching;
 
     // Widgets
-    readonly Dictionary<Game, Button> _sourceButtons = new();
-    OptionButton _characterPicker = null!;
-    Label _savePath = null!;
-    Label _name = null!, _subtitle = null!;
-    VBoxContainer _slotsBox = null!;
-    readonly Dictionary<EquipSlot, Button> _slotButtons = new();
+    Label _name = null!, _subtitle = null!, _slotTitle = null!, _slotItem = null!;
+    VBoxContainer _equipBox = null!;
+    readonly Dictionary<EquipSlot, ItemTile> _slotTiles = new();
     CharacterView _view = null!;
-    Label _chooserTitle = null!;
+    OptionButton _characterPicker = null!;
+    readonly Dictionary<Game, Button> _presentation = new();
+    readonly Dictionary<Tab, Button> _tabButtons = new();
+    Control _statusView = null!, _browseView = null!;
+    Label _browseTitle = null!;
+    OptionButton _sortPicker = null!;
     LineEdit _filter = null!;
-    ItemList _items = null!;
-    Button _equip = null!, _unequip = null!;
-    Label _itemDetail = null!;
-    GridContainer _launcherStats = null!, _nativeStats = null!;
-    Label _statNote = null!;
-    Label _vitals = null!;
+    GridContainer _itemGrid = null!;
+    ScrollContainer _itemScroll = null!;
+    VBoxContainer _detail = null!;
+    Button _equip = null!, _unequip = null!, _inspect = null!;
+    VBoxContainer _statusBody = null!;
     Label _status = null!;
 
     /// <summary>Set by the root before the screen enters the tree.</summary>
@@ -56,186 +73,209 @@ public partial class InventoryScreen : Control
     {
         _settings = settings;
         _launcher = launcher;
-        _shownGame = settings.ShownGame;
     }
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         CharacterAssets.Configure(_settings);
+        InventoryData.Configure(_settings);
+        InventoryData.Loaded += OnDataLoaded;
         if (ItemIcons.Instance == null) AddChild(new ItemIcons { Name = "ItemIcons" });
         BuildLayout();
-        LoadGame(_shownGame);
+        LoadCharacters();
+        // DSC_INVENTORY_SLOT=<n> opens the browser on the n-th slot (for screenshots).
+        if (int.TryParse(System.Environment.GetEnvironmentVariable("DSC_INVENTORY_SLOT"), out int n) && n < _slotTiles.Count)
+            GetTree().CreateTimer(1.0).Timeout += () => _slotTiles.Values.ElementAt(n).ButtonPressed = true;
+    }
+
+    public override void _ExitTree() => InventoryData.Loaded -= OnDataLoaded;
+
+    void OnDataLoaded()
+    {
+        RefreshSlotIcons();
+        RefreshBrowser();
+        RefreshStatus();
+        if (InventoryData.Problem is { } p) SetStatus(p);
     }
 
     // ================================================================ layout
 
     void BuildLayout()
     {
-        var root = new VBoxContainer { AnchorRight = 1, AnchorBottom = 1 };
-        root.AddThemeConstantOverride("separation", 0);
-        AddChild(root);
-
-        root.AddChild(BuildTopBar());
-
-        var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 0);
-        root.AddChild(body);
-        body.AddChild(BuildEquipmentPanel());
-        body.AddChild(BuildCenter());
-        body.AddChild(BuildRightPanel());
-
-        root.AddChild(BuildStatusStrip());
+        var row = Ui.HBox(0);
+        row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(row);
+        row.AddChild(BuildEquipment());
+        row.AddChild(BuildCenter());
+        row.AddChild(BuildRight());
     }
 
-    Control BuildTopBar()
+    Control BuildEquipment()
     {
-        var bar = new PanelContainer { ThemeTypeVariation = "BarPanel" };
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 10);
-        bar.AddChild(row);
-
-        row.AddChild(new Label { Text = "Character from", ThemeTypeVariation = "DimLabel", VerticalAlignment = VerticalAlignment.Center });
-        var group = new ButtonGroup();
-        foreach (var g in GameInfo.All)
-        {
-            var b = new Button { Text = g.Short, ToggleMode = true, ButtonGroup = group, TooltipText = $"Show the character from your {g.Name} save" + (g.Game == Game.Ds3 ? " (home game)" : "") };
-            var game = g.Game;
-            b.Pressed += () => { if (_shownGame != game) LoadGame(game); };
-            _sourceButtons[game] = b;
-            row.AddChild(b);
-        }
-
-        _characterPicker = new OptionButton { CustomMinimumSize = new Vector2(280, 0), TooltipText = "Character slot in this save" };
-        _characterPicker.ItemSelected += i => SelectCharacter((int)i);
-        row.AddChild(_characterPicker);
-
-        _savePath = new Label { ThemeTypeVariation = "DimLabel", SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, VerticalAlignment = VerticalAlignment.Center };
-        row.AddChild(_savePath);
-
-        var pick = new Button { Text = "Other save…", TooltipText = "Open a different .sl2 for this game" };
-        pick.Pressed += PickSaveFile;
-        row.AddChild(pick);
-        var reload = new Button { Text = "Reload", TooltipText = "Read the save again (after playing)" };
-        reload.Pressed += () => LoadGame(_shownGame);
-        row.AddChild(reload);
-        return bar;
-    }
-
-    Control BuildEquipmentPanel()
-    {
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(330, 0) };
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        panel.AddChild(scroll);
-        _slotsBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _slotsBox.AddThemeConstantOverride("separation", 6);
-        scroll.AddChild(_slotsBox);
-        return panel;
+        var col = Ui.VBox(6);
+        col.CustomMinimumSize = new Vector2(540, 0);
+        _name = Ui.Label("—", "TitleLabel");
+        _name.AddThemeFontSizeOverride("font_size", 38);
+        col.AddChild(_name);
+        _subtitle = Ui.Label("", "ItalicLabel");
+        col.AddChild(_subtitle);
+        col.AddChild(Ui.Margin(Ui.Rule(460), 0, 6, 0, 8));
+        _equipBox = Ui.VBox(4);
+        col.AddChild(_equipBox);
+        col.AddChild(Ui.Spacer(horizontal: false));
+        _slotTitle = Ui.Label("", "Caption");
+        col.AddChild(_slotTitle);
+        _slotItem = Ui.Label("", "HeaderMedium");
+        _slotItem.ClipText = true;
+        _slotItem.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        col.AddChild(_slotItem);
+        _status = Ui.Label("", "Caption");
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _status.CustomMinimumSize = new Vector2(460, 0);
+        col.AddChild(Ui.Margin(_status, 0, 6, 0, 0));
+        return Ui.Margin(col, 48, 28, 12, 20);
     }
 
     Control BuildCenter()
     {
-        var center = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
-        center.AddThemeConstantOverride("separation", 0);
-
-        var header = new VBoxContainer();
-        header.AddThemeConstantOverride("separation", 0);
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 20);
-        margin.AddThemeConstantOverride("margin_top", 12);
-        margin.AddChild(header);
-        _name = new Label { ThemeTypeVariation = "HeaderLarge", Text = "—" };
-        _subtitle = new Label { ThemeTypeVariation = "Caption" };
-        header.AddChild(_name);
-        header.AddChild(_subtitle);
-        center.AddChild(margin);
-
+        var stage = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
         _view = new CharacterView();
-        center.AddChild(_view);
-        return center;
+        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        stage.AddChild(_view);
+
+        // Top: the DS3 character slot and save.
+        var top = Ui.HBox(8);
+        top.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+        top.OffsetTop = 16;
+        top.OffsetLeft = 16;
+        top.OffsetRight = -16;
+        top.Alignment = BoxContainer.AlignmentMode.End;
+        _characterPicker = new OptionButton { TooltipText = "Character slot in your DS3 save" };
+        _characterPicker.ItemSelected += i => SelectCharacter((int)i);
+        top.AddChild(_characterPicker);
+        var pick = new Button { Text = "Other save…", TooltipText = "Open a different DS3 save (.sl2)" };
+        pick.Pressed += PickSaveFile;
+        top.AddChild(pick);
+        var reload = new Button { Text = "Reload", TooltipText = "Read the save again (after playing)" };
+        reload.Pressed += LoadCharacters;
+        top.AddChild(reload);
+        stage.AddChild(top);
+
+        // Bottom: whose body the one character is drawn on.
+        var bottom = Ui.HBox(24);
+        bottom.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
+        bottom.GrowHorizontal = GrowDirection.Both;
+        bottom.OffsetTop = -116;
+        bottom.OffsetBottom = -88;
+        bottom.Alignment = BoxContainer.AlignmentMode.Center;
+        var group = new ButtonGroup();
+        foreach (var style in WorldStyle.All)
+        {
+            var g = style.Game;
+            var b = new Button
+            {
+                Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group,
+                TooltipText = $"Show your character as it looks in {style.Realm}", FocusMode = FocusModeEnum.None,
+            };
+            b.AddThemeFontSizeOverride("font_size", 13);
+            b.Pressed += () => SetPresentation(g);
+            _presentation[g] = b;
+            bottom.AddChild(b);
+        }
+        _presentation[Home].SetPressedNoSignal(true);
+        stage.AddChild(bottom);
+        return stage;
     }
 
-    Control BuildRightPanel()
+    Control BuildRight()
     {
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(400, 0) };
-        var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 8);
-        panel.AddChild(col);
+        var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(500, 0) };
+        var col = Ui.VBox(10);
+        card.AddChild(col);
 
-        _chooserTitle = new Label { ThemeTypeVariation = "HeaderSmall", Text = "Select a slot" };
-        col.AddChild(_chooserTitle);
-        _filter = new LineEdit { PlaceholderText = "Filter by name", ClearButtonEnabled = true };
-        _filter.TextChanged += _ => RefreshItemList();
-        col.AddChild(_filter);
-
-        _items = new ItemList
+        var tabs = Ui.HBox(18);
+        var group = new ButtonGroup();
+        foreach (var (tab, title) in Tabs)
         {
-            SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 220), AllowReselect = true,
-            FixedIconSize = new Vector2I(56, 56), IconMode = ItemList.IconModeEnum.Left,
-        };
-        _items.ItemSelected += i => ShowItemDetail((int)i);
-        _items.ItemActivated += i => EquipListed((int)i);
-        col.AddChild(_items);
+            var t = tab;
+            var b = new Button { Text = title.ToUpperInvariant(), ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None };
+            b.AddThemeFontSizeOverride("font_size", 13);
+            b.Pressed += () => ShowTab(t, slot: null);
+            _tabButtons[tab] = b;
+            tabs.AddChild(b);
+        }
+        col.AddChild(tabs);
+        col.AddChild(Ui.Rule(460));
 
-        var buttons = new HBoxContainer();
-        _equip = new Button { Text = "Equip", SizeFlagsHorizontal = SizeFlags.ExpandFill, Disabled = true };
-        _equip.Pressed += () => { if (_items.GetSelectedItems() is { Length: > 0 } s) EquipListed(s[0]); };
-        _unequip = new Button { Text = "Remove", SizeFlagsHorizontal = SizeFlags.ExpandFill, Disabled = true };
-        _unequip.Pressed += () => { if (_selectedSlot is EquipSlot slot && _draft != null) _draft.Unequip(slot); };
+        // Status
+        var statusScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _statusBody = Ui.VBox(8);
+        _statusBody.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        statusScroll.AddChild(_statusBody);
+        _statusView = statusScroll;
+        col.AddChild(_statusView);
+
+        // Browser
+        var browse = Ui.VBox(8);
+        browse.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var head = Ui.HBox(8);
+        _browseTitle = Ui.Label("", "HeaderSmall");
+        _browseTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(_browseTitle);
+        _sortPicker = new OptionButton { TooltipText = "Sort", FocusMode = FocusModeEnum.None };
+        foreach (var s in new[] { "By name", "By weight", "By power", "Newest first" }) _sortPicker.AddItem(s);
+        _sortPicker.ItemSelected += i => { _sort = (Sort)(int)i; RefreshBrowser(); };
+        head.AddChild(_sortPicker);
+        browse.AddChild(head);
+        _filter = new LineEdit { PlaceholderText = "Search", ClearButtonEnabled = true };
+        _filter.TextChanged += _ => RefreshBrowser();
+        browse.AddChild(_filter);
+        _itemScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 160), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _itemGrid = new GridContainer { Columns = 6 };
+        _itemGrid.AddThemeConstantOverride("h_separation", 8);
+        _itemGrid.AddThemeConstantOverride("v_separation", 8);
+        _itemScroll.AddChild(_itemGrid);
+        browse.AddChild(_itemScroll);
+        browse.AddChild(Ui.Rule(460));
+        var detailScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _detail = Ui.VBox(4);
+        _detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        detailScroll.AddChild(_detail);
+        browse.AddChild(detailScroll);
+        var buttons = Ui.HBox(8);
+        _equip = new Button { Text = "EQUIP", ThemeTypeVariation = "PrimaryButton", SizeFlagsHorizontal = SizeFlags.ExpandFill, Disabled = true };
+        _equip.AddThemeFontSizeOverride("font_size", 15);
+        _equip.Pressed += () => { if (_highlighted != null) EquipItem(_highlighted); };
+        _unequip = new Button { Text = "Remove", Disabled = true };
+        _unequip.Pressed += () => { if (_selectedSlot is EquipSlot s && _draft != null) _draft.Unequip(s); };
+        _inspect = new Button { Text = "Inspect", Disabled = true, TooltipText = "Turn the item alone on the stage" };
+        _inspect.Pressed += InspectHighlighted;
         buttons.AddChild(_equip);
         buttons.AddChild(_unequip);
-        col.AddChild(buttons);
-        _itemDetail = new Label { ThemeTypeVariation = "ItalicLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0, 36) };
-        col.AddChild(_itemDetail);
+        buttons.AddChild(_inspect);
+        browse.AddChild(buttons);
+        _browseView = browse;
+        col.AddChild(_browseView);
 
-        col.AddChild(new HSeparator());
-        col.AddChild(new Label { ThemeTypeVariation = "HeaderSmall", Text = "Attributes" });
-        _launcherStats = new GridContainer { Columns = 4 };
-        _launcherStats.AddThemeConstantOverride("h_separation", 14);
-        col.AddChild(_launcherStats);
-        _nativeStats = new GridContainer { Columns = 4 };
-        _nativeStats.AddThemeConstantOverride("h_separation", 14);
-        col.AddChild(_nativeStats);
-        _statNote = new Label { ThemeTypeVariation = "Caption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        col.AddChild(_statNote);
-        _vitals = new Label { ThemeTypeVariation = "BodyLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        col.AddChild(_vitals);
-        return panel;
+        ShowTab(Tab.Status, null);
+        return Ui.Margin(card, 0, 20, 28, 20);
     }
 
-    /// <summary>A slim strip for notes (loading problems, unmatched items). Launching lives on the shell's Home page.</summary>
-    Control BuildStatusStrip()
+    // ================================================================ loading (one character: DS3's)
+
+    void LoadCharacters()
     {
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 16);
-        margin.AddThemeConstantOverride("margin_right", 16);
-        margin.AddThemeConstantOverride("margin_bottom", 6);
-        _status = new Label { ThemeTypeVariation = "Caption", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-        margin.AddChild(_status);
-        return margin;
-    }
-
-    // ================================================================ loading
-
-    void LoadGame(Game game)
-    {
-        _shownGame = game;
-        _settings.ShownGame = game;
-        SaveSettings();
-        _sourceButtons[game].SetPressedNoSignal(true);
-
-        var found = SaveLocator.Find(game);
-        var save = SaveLocator.Pick(game, _settings.For(game).SavePath, found);
+        var save = SaveLocator.Pick(Home, _settings.For(Home).SavePath, SaveLocator.Find(Home));
         _characters = [];
         _characterPicker.Clear();
         if (save == null)
         {
-            _savePath.Text = $"No {GameInfo.Of(game).Short} save found. Use \"Other save…\" to pick one.";
+            SetStatus("No DS3 save found. Use \"Other save…\" to pick one.");
             ShowCharacter(null);
             return;
         }
-        _savePath.Text = save.Path;
-        var result = _loader.Load(game, save.Path);
+        var result = _loader.Load(Home, save.Path);
         _characters = result.Characters;
         foreach (var c in _characters) _characterPicker.AddItem(c.Label);
         if (result.Errors.Count > 0) SetStatus(string.Join("  ·  ", result.Errors.Take(2)));
@@ -244,7 +284,7 @@ public partial class InventoryScreen : Control
             ShowCharacter(null);
             return;
         }
-        int wanted = _settings.For(game).Slot is int slot ? Math.Max(0, _characters.ToList().FindIndex(c => c.Character.Slot == slot)) : 0;
+        int wanted = _settings.For(Home).Slot is int slot ? Math.Max(0, _characters.ToList().FindIndex(c => c.Character.Slot == slot)) : 0;
         _characterPicker.Select(wanted);
         SelectCharacter(wanted);
     }
@@ -253,8 +293,8 @@ public partial class InventoryScreen : Control
     {
         if (index < 0 || index >= _characters.Count) return;
         var c = _characters[index];
-        _settings.For(c.Game).Slot = c.Character.Slot;
-        _settings.For(c.Game).SavePath = c.SavePath;
+        _settings.For(Home).Slot = c.Character.Slot;
+        _settings.For(Home).SavePath = c.SavePath;
         SaveSettings();
         ShowCharacter(c);
     }
@@ -265,15 +305,15 @@ public partial class InventoryScreen : Control
         {
             FileMode = FileDialog.FileModeEnum.OpenFile,
             Access = FileDialog.AccessEnum.Filesystem,
-            Filters = ["*.sl2 ; Dark Souls saves", "*.dscol ; Seamless Co-op saves"],
-            Title = $"Open a {GameInfo.Of(_shownGame).Short} save",
+            Filters = ["*.sl2 ; Dark Souls III saves"],
+            Title = "Open a DS3 save",
             UseNativeDialog = true,
         };
         dialog.FileSelected += path =>
         {
-            _settings.For(_shownGame).SavePath = path;
-            _settings.For(_shownGame).Slot = null;
-            LoadGame(_shownGame);
+            _settings.For(Home).SavePath = path;
+            _settings.For(Home).Slot = null;
+            LoadCharacters();
             dialog.QueueFree();
         };
         dialog.Canceled += dialog.QueueFree;
@@ -288,7 +328,7 @@ public partial class InventoryScreen : Control
         _draft = c == null ? null : new LoadoutDraft(c.Character, _rules);
         if (_draft != null) _draft.Changed += OnDraftChanged;
         _selectedSlot = null;
-
+        _highlighted = null;
         if (c == null)
         {
             _name.Text = "No character";
@@ -298,204 +338,446 @@ public partial class InventoryScreen : Control
         {
             var ch = c.Character;
             _name.Text = ch.Name;
-            _subtitle.Text = $"{GameInfo.Of(ch.Game).Name}  ·  {c.StartingClass ?? "class unknown"}  ·  Soul Level {ch.SoulLevel}  ·  slot {c.MenuPosition}";
+            _subtitle.Text = $"{c.StartingClass ?? "Class unknown"}  ·  Soul Level {ch.SoulLevel}" + (ch.NewGamePlus is int ng and > 0 ? $"  ·  NG+{ng}" : "");
         }
-        BuildSlots();
-        RefreshItemList();
-        RefreshStats();
+        BuildEquipment(c);
+        ShowTab(Tab.Status, null);
+        RefreshStatus();
         RefreshPreview();
         if (_draft?.Notes.Count > 0) SetStatus(string.Join("  ·  ", _draft.Notes.Take(2)));
     }
 
-    // ================================================================ equipment slots
-
-    void BuildSlots()
+    /// <summary>Only the look changes: the same character drawn on another game's body, face and skeleton.</summary>
+    void SetPresentation(Game game)
     {
-        foreach (var child in _slotsBox.GetChildren()) child.QueueFree();
-        _slotButtons.Clear();
-        if (_draft == null)
-        {
-            _slotsBox.AddChild(new Label { Text = "Nothing to show.", ThemeTypeVariation = "DimLabel" });
-            return;
-        }
+        LauncherMood.Set(game);
+        _view.SetPresentation(game);
+    }
+
+    // ================================================================ equipment tiles
+
+    void BuildEquipment(LoadedCharacter? c)
+    {
+        _equipBox.QueueFreeChildren();
+        _slotTiles.Clear();
+        if (_draft == null) return;
         var group = new ButtonGroup { AllowUnpress = true };
-        void Section(string title, IEnumerable<EquipSlot> slots, int columns)
+
+        HBoxContainer Row(params (string Caption, IEnumerable<EquipSlot> Slots, float Size)[] parts)
         {
-            var list = slots.ToList();
-            if (list.Count == 0) return;
-            _slotsBox.AddChild(new Label { Text = title, ThemeTypeVariation = "HeaderSmall" });
-            var grid = new GridContainer { Columns = columns, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            grid.AddThemeConstantOverride("h_separation", 6);
-            grid.AddThemeConstantOverride("v_separation", 6);
-            foreach (var slot in list)
+            var row = Ui.HBox(28);
+            foreach (var (caption, slots, size) in parts)
             {
-                var b = new Button
+                var list = slots.ToList();
+                if (list.Count == 0) continue;
+                var block = Ui.VBox(4);
+                block.AddChild(Ui.Label(caption, "Caption"));
+                var tiles = Ui.HBox(8);
+                foreach (var slot in list)
                 {
-                    ThemeTypeVariation = "SlotButton",
-                    ToggleMode = true,
-                    ButtonGroup = group,
-                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    CustomMinimumSize = new Vector2(0, 58),
-                    Alignment = HorizontalAlignment.Left,
-                    TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                    ClipText = true,
-                };
-                var s = slot;
-                b.Toggled += on => { if (on) SelectSlot(s); else if (_selectedSlot == s) SelectSlot(null); };
-                b.GuiInput += e =>
-                {
-                    if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _draft?.Unequip(s);
-                };
-                _slotButtons[slot] = b;
-                grid.AddChild(b);
-                UpdateSlotButton(slot);
+                    var tile = new ItemTile(size, ShortLabel(slot)) { ButtonGroup = group, TooltipText = slot.Label };
+                    var s = slot;
+                    tile.Toggled += on => { if (on) SelectSlot(s); };
+                    tile.FocusEntered += () => HoverSlot(s);
+                    tile.MouseEntered += () => HoverSlot(s);
+                    tile.GuiInput += e =>
+                    {
+                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _draft?.Unequip(s);
+                    };
+                    _slotTiles[slot] = tile;
+                    tiles.AddChild(tile);
+                }
+                block.AddChild(tiles);
+                row.AddChild(block);
             }
-            _slotsBox.AddChild(grid);
+            return row;
         }
-        Section("Right Hand", _draft.Slots.Where(s => s.Kind == SlotKind.RightHand), 1);
-        Section("Left Hand", _draft.Slots.Where(s => s.Kind == SlotKind.LeftHand), 1);
-        Section("Armor", _draft.Slots.Where(s => s.IsArmor), 2);
-        Section("Rings", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 2);
-        Section("Spells", _draft.Slots.Where(s => s.Kind == SlotKind.Spell), 2);
-        _slotsBox.AddChild(new Label { Text = "Right-click a slot to empty it.", ThemeTypeVariation = "Caption" });
+
+        _equipBox.AddChild(Row(("RIGHT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.RightHand), 76),
+                               ("LEFT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.LeftHand), 76)));
+        _equipBox.AddChild(Ui.Margin(Row(("ARMOR", _draft.Slots.Where(s => s.IsArmor), 76)), 0, 10, 0, 0));
+        _equipBox.AddChild(Ui.Margin(Row(("RINGS", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 76)), 0, 10, 0, 0));
+        var spells = _draft.Slots.Where(s => s.Kind == SlotKind.Spell).ToList();
+        _equipBox.AddChild(Ui.Margin(Row(("ATTUNED SPELLS", spells.Take(5), 52)), 0, 10, 0, 0));
+        if (spells.Count > 5) _equipBox.AddChild(Row(("", spells.Skip(5), 52)));
+        foreach (var slot in _slotTiles.Keys) UpdateSlotTile(slot);
+        CallDeferred(MethodName.FocusFirstSlot);
     }
 
-    void UpdateSlotButton(EquipSlot slot)
+    void FocusFirstSlot()
     {
-        if (!_slotButtons.TryGetValue(slot, out var b) || _draft == null) return;
-        var item = _draft[slot];
-        string label = slot.Kind is SlotKind.Head or SlotKind.Chest or SlotKind.Hands or SlotKind.Legs ? slot.Kind.ToString() : $"{slot.Index + 1}";
-        b.Text = item == null ? $"{label}\n—" : $"{label}\n{ItemText(item)}";
-        b.TooltipText = item == null ? $"{slot.Label}: empty" : $"{slot.Label}: {ItemText(item)} (id {item.Id})";
-        b.AddThemeColorOverride("font_color", item == null ? LauncherTheme.TextDim : LauncherTheme.Text);
+        if (IsVisibleInTree() && _slotTiles.Count > 0 && GetViewport().GuiGetFocusOwner() == null) _slotTiles.Values.First().GrabFocus();
     }
 
-    void SelectSlot(EquipSlot? slot)
+    static string ShortLabel(EquipSlot slot) => slot.Kind switch
+    {
+        SlotKind.RightHand => $"R{slot.Index + 1}",
+        SlotKind.LeftHand => $"L{slot.Index + 1}",
+        SlotKind.Ring => $"RING {slot.Index + 1}",
+        SlotKind.Spell => $"{slot.Index + 1}",
+        _ => slot.Kind.ToString().ToUpperInvariant(),
+    };
+
+    void UpdateSlotTile(EquipSlot slot)
+    {
+        if (!_slotTiles.TryGetValue(slot, out var tile) || _draft == null) return;
+        var item = _draft[slot];
+        tile.Clear();
+        if (item == null) return;
+        tile.SetItem(item.Upgrade > 0 ? $"+{item.Upgrade}" : item.Quantity > 1 && item.Category is ItemCategory.Goods ? item.Quantity.ToString() : "", false);
+        tile.TooltipText = $"{slot.Label}: {ItemText(item)}";
+        InventoryData.Icon(_draft.Game, item, tex =>
+        {
+            if (_draft != null && _draft[slot] == item) tile.SetIcon(tex);
+        });
+    }
+
+    void RefreshSlotIcons()
+    {
+        foreach (var slot in _slotTiles.Keys) UpdateSlotTile(slot);
+    }
+
+    void HoverSlot(EquipSlot slot)
+    {
+        _slotTitle.Text = slot.Label.ToUpperInvariant();
+        _slotItem.Text = _draft?[slot] is { } item ? ItemText(item) : "Empty";
+    }
+
+    void SelectSlot(EquipSlot slot)
     {
         _selectedSlot = slot;
-        _filter.Text = "";
-        RefreshItemList();
-        RefreshPreview();
+        ShowTab(TabFor(slot), slot);
+        // Pad: straight into the list.
+        CallDeferred(MethodName.FocusFirstItem);
     }
+
+    static Tab TabFor(EquipSlot slot) => slot.Kind switch
+    {
+        SlotKind.RightHand or SlotKind.LeftHand => Tab.Weapons,
+        SlotKind.Ring => Tab.Rings,
+        SlotKind.Spell => Tab.Spells,
+        _ => Tab.Armor,
+    };
 
     void OnDraftChanged(EquipSlot slot)
     {
-        UpdateSlotButton(slot);
-        RefreshItemList();
+        UpdateSlotTile(slot);
+        HoverSlot(slot);
+        RefreshBrowser();
+        RefreshStatus();
         if (slot.IsArmor || (slot.Kind is SlotKind.RightHand or SlotKind.LeftHand && slot.Index == 0)) RefreshPreview();
     }
 
-    // ================================================================ item chooser
+    // ================================================================ tabs and the item browser
 
-    void RefreshItemList()
+    void ShowTab(Tab tab, EquipSlot? slot)
     {
-        _items.Clear();
-        _listed.Clear();
-        _itemDetail.Text = "";
-        _equip.Disabled = true;
-        if (_draft == null || _selectedSlot is not EquipSlot slot)
+        _tab = tab;
+        if (slot == null)
         {
-            _chooserTitle.Text = "Select a slot";
-            _unequip.Disabled = true;
+            _selectedSlot = null;
+            foreach (var t in _slotTiles.Values) t.SetPressedNoSignal(false);
+        }
+        _tabButtons[tab].SetPressedNoSignal(true);
+        _statusView.Visible = tab == Tab.Status;
+        _browseView.Visible = tab != Tab.Status;
+        if (tab != Tab.Status)
+        {
+            _filter.Text = "";
+            RefreshBrowser();
+        }
+    }
+
+    IEnumerable<InventoryItem> ItemsForTab()
+    {
+        if (_draft == null) return [];
+        if (_selectedSlot is EquipSlot slot) return _draft.Candidates(slot);
+        return _draft.Held.Where(i => _tab switch
+        {
+            Tab.Weapons => i.Category == ItemCategory.Weapon,
+            Tab.Armor => i.Category == ItemCategory.Armor,
+            Tab.Rings => i.Category == ItemCategory.Ring,
+            Tab.Spells => i.Category == ItemCategory.Spell,
+            _ => i.Category is ItemCategory.Goods or ItemCategory.Ammo or ItemCategory.Other,
+        });
+    }
+
+    double Power(InventoryItem item)
+    {
+        var d = InventoryData.Ready?.Details(item);
+        if (d == null) return 0;
+        return item.Category switch
+        {
+            ItemCategory.Weapon => d.Stats.Where(s => s.Group == "Attack").Sum(s => s.Value),
+            ItemCategory.Armor => d.Stats.Where(s => s.Group == "Absorption").Sum(s => s.Value),
+            _ => 0,
+        };
+    }
+
+    void RefreshBrowser()
+    {
+        if (_itemGrid == null || _tab == Tab.Status) return;
+        _itemGrid.QueueFreeChildren();
+        _listed.Clear();
+        int version = ++_listVersion;
+        string filter = _filter.Text.Trim();
+        _browseTitle.Text = _selectedSlot is EquipSlot slot ? slot.Label : Tabs.First(t => t.Tab == _tab).Title;
+        _unequip.Disabled = _selectedSlot is not EquipSlot s2 || _draft?[s2] == null;
+        var items = ItemsForTab().Where(i => filter.Length == 0 || ItemText(i).Contains(filter, StringComparison.OrdinalIgnoreCase));
+        items = _sort switch
+        {
+            Sort.Weight => items.OrderBy(i => InventoryData.Ready?.Details(i)?.Weight ?? 0).ThenBy(ItemText),
+            Sort.Power => items.OrderByDescending(Power).ThenBy(ItemText),
+            Sort.Newest => items.Reverse(),
+            _ => items.OrderBy(i => i.Name ?? "￿").ThenBy(i => i.Id),
+        };
+        var group = new ButtonGroup();
+        foreach (var item in items)
+        {
+            var where = _draft!.SlotOf(item);
+            var tile = new ItemTile(68) { ButtonGroup = group, TooltipText = ItemText(item) + (where is EquipSlot w ? $"  (equipped: {w.Label})" : "") };
+            tile.SetItem(item.Upgrade > 0 ? $"+{item.Upgrade}" : item.Quantity > 1 && item.Category != ItemCategory.Weapon ? item.Quantity.ToString() : "", where != null);
+            var it = item;
+            tile.FocusEntered += () => Highlight(it);
+            tile.MouseEntered += () => Highlight(it);
+            tile.Pressed += () =>
+            {
+                if (_selectedSlot != null) EquipItem(it);
+                else Highlight(it);
+            };
+            _itemGrid.AddChild(tile);
+            _listed.Add(item);
+            InventoryData.Icon(_draft.Game, item, tex => { if (version == _listVersion) tile.SetIcon(tex); });
+        }
+        if (_listed.Count == 0)
+        {
+            var empty = Ui.Label(_selectedSlot != null ? "Nothing you carry fits this slot." : "Nothing here.", "ItalicLabel");
+            _itemGrid.AddChild(empty);
+        }
+        // Keep the detail on the equipped item of the slot, or the first one listed.
+        var show = _selectedSlot is EquipSlot sel && _draft?[sel] is { } eq ? eq : _listed.FirstOrDefault();
+        Highlight(show);
+    }
+
+    void FocusFirstItem()
+    {
+        if (_itemGrid.GetChildCount() > 0 && _itemGrid.GetChild(0) is ItemTile t) t.GrabFocus();
+    }
+
+    void Highlight(InventoryItem? item)
+    {
+        _highlighted = item;
+        _equip.Disabled = item == null || _selectedSlot == null || (_selectedSlot is EquipSlot s && _draft?[s] == item);
+        _inspect.Disabled = item == null || CharacterAssets.Ds3Row(Home, item) == null || item.Category is not (ItemCategory.Weapon or ItemCategory.Armor);
+        ShowDetail(item);
+    }
+
+    void EquipItem(InventoryItem item)
+    {
+        if (_draft == null || _selectedSlot is not EquipSlot slot) return;
+        if (!_draft.Equip(slot, item)) return;
+        RefreshPreview();
+        // Back to the slot, as in the game.
+        if (_slotTiles.TryGetValue(slot, out var tile)) tile.GrabFocus();
+    }
+
+    void InspectHighlighted()
+    {
+        if (_highlighted is { } item) _view.ShowItem(Home, item, ItemText(item));
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!IsVisibleInTree()) return;
+        if (e.IsActionPressed("ui_cancel") && _tab != Tab.Status)
+        {
+            var back = _selectedSlot is EquipSlot s && _slotTiles.TryGetValue(s, out var tile) ? tile : null;
+            ShowTab(Tab.Status, null);
+            RefreshPreview();
+            back?.GrabFocus();
+            AcceptEvent();
+        }
+    }
+
+    // ================================================================ item detail (and compare)
+
+    void ShowDetail(InventoryItem? item)
+    {
+        _detail.QueueFreeChildren();
+        if (item == null) return;
+        var catalog = InventoryData.Ready;
+        var d = catalog?.Details(item);
+        // Compare with what the selected slot holds now.
+        var equipped = _selectedSlot is EquipSlot slot ? _draft?[slot] : null;
+        var e = equipped != null && equipped != item ? catalog?.Details(equipped) : null;
+
+        var head = Ui.HBox(14);
+        var icon = new TextureRect { CustomMinimumSize = new Vector2(96, 96), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+        InventoryData.Icon(Home, item, tex => { if (_highlighted == item) icon.Texture = tex; });
+        head.AddChild(icon);
+        var titles = Ui.VBox(0);
+        titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var name = Ui.Label(ItemText(item), "HeaderMedium");
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        titles.AddChild(name);
+        titles.AddChild(Ui.Label(d?.Kind ?? item.Category.ToString(), "ItalicLabel"));
+        if (d != null && d.Weight > 0) titles.AddChild(Ui.Label($"Weight {d.Weight:0.0}" + Delta(d.Weight, e?.Weight, lowerIsBetter: true, "0.0"), "BodyLabel"));
+        if (_draft?.SlotOf(item) is EquipSlot w) titles.AddChild(Ui.Label($"EQUIPPED  ·  {w.Label.ToUpperInvariant()}", "Caption"));
+        head.AddChild(titles);
+        _detail.AddChild(head);
+
+        if (d == null)
+        {
+            _detail.AddChild(Ui.Label(catalog == null ? "Reading item data…" : "No DS3 data for this item.", "DimLabel"));
             return;
         }
-        _chooserTitle.Text = slot.Label;
-        _unequip.Disabled = _draft[slot] == null;
-        string filter = _filter.Text.Trim();
-        var candidates = _draft.Candidates(slot)
-            .Where(i => filter.Length == 0 || (i.Name ?? "").Contains(filter, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(i => i.Name ?? "￿").ThenBy(i => i.Id);
-        int version = ++_listVersion;
-        foreach (var item in candidates)
+
+        foreach (var group in d.Stats.GroupBy(s => s.Group))
         {
-            var where = _draft.SlotOf(item);
-            string suffix = where is EquipSlot w ? (w == slot ? "   ◆ equipped" : $"   ({w.Label})") : "";
-            int index = _items.AddItem(ItemText(item) + suffix);
-            if (where == slot) _items.SetItemCustomFgColor(index, LauncherTheme.Accent);
-            _listed.Add(item);
-            ItemIcons.Instance?.Request(_draft.Game, item, tex =>
+            _detail.AddChild(Ui.Margin(Ui.Label(group.Key.ToUpperInvariant(), "Caption"), 0, 8, 0, 0));
+            // Two stats per row: name, value, change against the equipped item.
+            var grid = new GridContainer { Columns = 6 };
+            grid.AddThemeConstantOverride("h_separation", 10);
+            foreach (var stat in group)
             {
-                // The list may have been rebuilt while the icon rendered.
-                if (version == _listVersion && index < _items.ItemCount) _items.SetItemIcon(index, tex);
-            });
-        }
-        if (_listed.Count == 0) _items.AddItem("Nothing in your inventory fits this slot.", selectable: false);
-    }
-
-    void ShowItemDetail(int index)
-    {
-        if (index < 0 || index >= _listed.Count) return;
-        var item = _listed[index];
-        _equip.Disabled = false;
-        var parts = new List<string> { $"{item.Category} · id {item.Id}" };
-        if (item.Quantity > 1) parts.Add($"×{item.Quantity}");
-        bool modeled = item.Category is ItemCategory.Weapon or ItemCategory.Armor && _current != null && CharacterAssets.Ds3Row(_current.Game, item) != null;
-        if (item.Category is ItemCategory.Weapon or ItemCategory.Armor && !modeled) parts.Add("no DS3 model to preview");
-        _itemDetail.Text = string.Join("  ·  ", parts);
-        // Inspect: the item alone on the stage, turning. Equipping (or Back) returns to the character.
-        if (modeled && _current != null) _view.ShowItem(_current.Game, item, ItemText(item));
-    }
-
-    void EquipListed(int index)
-    {
-        if (_draft == null || _selectedSlot is not EquipSlot slot || index < 0 || index >= _listed.Count) return;
-        _draft.Equip(slot, _listed[index]);
-        RefreshPreview();
-    }
-
-    static string ItemText(InventoryItem item)
-    {
-        string name = item.Name ?? $"#{item.Id}";
-        if (item.Infusion is { Length: > 0 } inf && !name.StartsWith(inf, StringComparison.OrdinalIgnoreCase)) name = $"{inf} {name}";
-        if (item.Upgrade > 0) name += $" +{item.Upgrade}";
-        return name;
-    }
-
-    // ================================================================ stats
-
-    void RefreshStats()
-    {
-        foreach (var child in _launcherStats.GetChildren()) child.QueueFree();
-        foreach (var child in _nativeStats.GetChildren()) child.QueueFree();
-        _statNote.Text = "";
-        _vitals.Text = "";
-        if (_current == null) return;
-
-        var sheet = StatSheet.From(_current);
-        if (sheet.Points is LauncherPoints p)
-        {
-            foreach (var stat in Enum.GetValues<LauncherStat>())
-            {
-                _launcherStats.AddChild(new Label { Text = LauncherPoints.NameOf(stat), ThemeTypeVariation = "Caption" });
-                _launcherStats.AddChild(new Label { Text = p[stat].ToString(), ThemeTypeVariation = "ValueLabel" });
+                var other = e?.Stats.FirstOrDefault(x => x.Group == stat.Group && x.Name == stat.Name);
+                grid.AddChild(Ui.Label(stat.Name, "BodyLabel"));
+                var v = Ui.Label(stat.Text, "ValueLabel", HorizontalAlignment.Right);
+                v.CustomMinimumSize = new Vector2(46, 0);
+                grid.AddChild(v);
+                var delta = Ui.Label(Delta(stat.Value, other?.Value, stat.LowerIsBetter, stat.Format), "BodyLabel");
+                delta.CustomMinimumSize = new Vector2(64, 0);
+                ColorDelta(delta, stat.Value, other?.Value, stat.LowerIsBetter);
+                grid.AddChild(delta);
             }
+            _detail.AddChild(grid);
         }
 
-        // Soul level in each game, home game first.
-        _nativeStats.Columns = 3;
-        foreach (var g in GameInfo.All)
+        if (d.Scaling.Count > 0 || d.Requirements.Count > 0)
+        {
+            _detail.AddChild(Ui.Margin(Ui.Label("SCALING  ·  REQUIRES", "Caption"), 0, 8, 0, 0));
+            var stats = _current?.Character.Stats.ToDictionary(kv => kv.Key.ToUpperInvariant(), kv => kv.Value) ?? [];
+            var row = Ui.HBox(18);
+            foreach (var stat in new[] { "STR", "DEX", "INT", "FTH", "LCK" })
+            {
+                string grade = d.Scaling.FirstOrDefault(s => s.Stat == stat).Grade ?? "–";
+                int need = d.Requirements.FirstOrDefault(r => r.Stat == stat).Needed;
+                var cell = Ui.VBox(0);
+                cell.AddChild(Ui.Label(stat, "Caption", HorizontalAlignment.Center));
+                cell.AddChild(Ui.Label(grade, "ValueLabel", HorizontalAlignment.Center));
+                var req = Ui.Label(need > 0 ? need.ToString() : "–", "BodyLabel", HorizontalAlignment.Center);
+                if (need > 0 && stats.TryGetValue(stat, out int have) && have < need) req.AddThemeColorOverride("font_color", LauncherTheme.Danger);
+                cell.AddChild(req);
+                row.AddChild(cell);
+            }
+            _detail.AddChild(row);
+        }
+
+        if (d.Effect is { Length: > 0 } effect)
+        {
+            var l = Ui.Label(effect, "BodyLabel");
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _detail.AddChild(Ui.Margin(l, 0, 8, 0, 0));
+        }
+        if (d.Lore is { Length: > 0 } lore)
+        {
+            var l = Ui.Label(lore, "ItalicLabel");
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _detail.AddChild(Ui.Margin(l, 0, 8, 0, 0));
+        }
+    }
+
+    static string Delta(double value, double? other, bool lowerIsBetter, string format)
+    {
+        if (other is not double o || Math.Abs(value - o) < 0.05) return "";
+        double diff = value - o;
+        return $"  {(diff > 0 ? "▲" : "▼")} {Math.Abs(diff).ToString(format)}";
+    }
+
+    static void ColorDelta(Label label, double value, double? other, bool lowerIsBetter)
+    {
+        if (other is not double o || Math.Abs(value - o) < 0.05) return;
+        bool better = lowerIsBetter ? value < o : value > o;
+        label.AddThemeColorOverride("font_color", better ? new Color("8fc27a") : LauncherTheme.Danger);
+    }
+
+    // ================================================================ status
+
+    void RefreshStatus()
+    {
+        if (_statusBody == null) return;
+        _statusBody.QueueFreeChildren();
+        if (_current == null) return;
+        var sheet = StatSheet.From(_current);
+        var ch = _current.Character;
+
+        // The one character's own numbers (DS3); the other worlds' versions follow below.
+        _statusBody.AddChild(Ui.Label("ATTRIBUTES", "Caption"));
+        var attrs = new GridContainer { Columns = 4 };
+        attrs.AddThemeConstantOverride("h_separation", 22);
+        foreach (var (stat, value) in ch.Stats)
+        {
+            var name = Ui.Label(stat, "BodyLabel");
+            name.CustomMinimumSize = new Vector2(70, 0);
+            attrs.AddChild(name);
+            var v = Ui.Label(value.ToString(), "ValueLabel", HorizontalAlignment.Right);
+            v.CustomMinimumSize = new Vector2(40, 0);
+            attrs.AddChild(v);
+        }
+        _statusBody.AddChild(attrs);
+
+        _statusBody.AddChild(Ui.Margin(Ui.Label("IN THE OTHER WORLDS", "Caption"), 0, 10, 0, 0));
+        foreach (var g in GameInfo.All.Where(g => g.Game != Home))
         {
             if (!sheet.Games.TryGetValue(g.Game, out var view)) continue;
-            _nativeStats.AddChild(new Label { Text = g.Short, ThemeTypeVariation = "HeaderSmall" });
-            _nativeStats.AddChild(new Label { Text = $"SL {view.SoulLevel}", ThemeTypeVariation = "ValueLabel" });
-            _nativeStats.AddChild(new Label
-            {
-                Text = string.Join(" ", view.Stats.Select(kv => $"{kv.Key} {kv.Value}")),
-                ThemeTypeVariation = "DimLabel",
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                TooltipText = view.FromSave ? "As the save holds it" : "What the launcher would write into this game (StatTranslator)",
-            });
+            var row = Ui.HBox(12);
+            var title = Ui.Label(WorldStyle.For(g.Game).Realm, "BodyLabel");
+            title.CustomMinimumSize = new Vector2(100, 0);
+            row.AddChild(title);
+            row.AddChild(Ui.Label($"SL {view.SoulLevel}", "ValueLabel"));
+            var line = Ui.Label(string.Join("  ", view.Stats.Select(kv => $"{kv.Key} {kv.Value}")), "DimLabel");
+            line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            line.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(line);
+            _statusBody.AddChild(row);
         }
-        if (sheet.Points == null) _statNote.Text = string.Join(" ", sheet.Notes.Take(1));
 
-        var ch = _current.Character;
-        var vitals = new List<string> { $"Souls {ch.Souls:N0}" };
-        if (ch.Deaths is int d) vitals.Add($"Deaths {d}");
-        vitals.Add($"Bosses {ch.BossesDefeated.Count}");
-        if (ch.PlayTimeSeconds is int t) vitals.Add($"Played {t / 3600}:{t / 60 % 60:D2}");
-        if (ch.NewGamePlus is int ng && ng > 0) vitals.Add($"NG+{ng}");
-        _vitals.Text = string.Join("  ·  ", vitals);
+        // Totals from what is equipped.
+        var catalog = InventoryData.Ready;
+        if (catalog != null && _draft != null)
+        {
+            var equipped = _draft.Slots.Select(s => _draft[s]).OfType<InventoryItem>().Select(catalog.Details).OfType<ItemDetails>().ToList();
+            var armor = equipped.Where(x => x.Category == ItemCategory.Armor).ToList();
+            double weight = equipped.Where(x => x.Category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Ring).Sum(x => x.Weight);
+            double poise = armor.Sum(x => x.Stats.FirstOrDefault(s => s.Name == "Poise")?.Value ?? 0);
+            // Absorption stacks multiplicatively, as in the game.
+            double Absorb(string kind) => (1 - armor.Aggregate(1.0, (acc, x) => acc * (1 - (x.Stats.FirstOrDefault(s => s.Group == "Absorption" && s.Name == kind)?.Value ?? 0) / 100))) * 100;
+            _statusBody.AddChild(Ui.Margin(Ui.Label("EQUIPMENT", "Caption"), 0, 10, 0, 0));
+            var totals = new GridContainer { Columns = 4 };
+            totals.AddThemeConstantOverride("h_separation", 22);
+            void T(string label, string value)
+            {
+                totals.AddChild(Ui.Label(label, "BodyLabel"));
+                totals.AddChild(Ui.Label(value, "ValueLabel", HorizontalAlignment.Right));
+            }
+            T("Weight", weight.ToString("0.0"));
+            T("Poise", poise.ToString("0.0"));
+            foreach (var kind in new[] { "Physical", "Magic", "Fire", "Lightning", "Dark" }) T(kind, $"{Absorb(kind):0.0}%");
+            _statusBody.AddChild(totals);
+        }
+
+        _statusBody.AddChild(Ui.Margin(Ui.Label("JOURNEY", "Caption"), 0, 10, 0, 0));
+        var journey = new List<string> { $"{ch.Souls:N0} souls" };
+        if (ch.Deaths is int deaths) journey.Add($"{deaths} deaths");
+        journey.Add($"{ch.BossesDefeated.Count} lords felled");
+        if (ch.PlayTimeSeconds is int t) journey.Add(Roster.PlayTime(t));
+        _statusBody.AddChild(Ui.Label(string.Join("  ·  ", journey), "BodyLabel"));
+        if (sheet.Points == null && sheet.Notes.Count > 0)
+        {
+            var note = Ui.Label(sheet.Notes[0], "DimLabel");
+            note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _statusBody.AddChild(note);
+        }
     }
 
     // ================================================================ 3D preview
@@ -506,20 +788,30 @@ public partial class InventoryScreen : Control
         else _view.ShowLoadout(_draft);
     }
 
+    static string ItemText(InventoryItem item)
+    {
+        string name = item.Name ?? $"#{item.Id}";
+        if (item.Infusion is { Length: > 0 } inf && !name.StartsWith(inf, StringComparison.OrdinalIgnoreCase)) name = $"{inf} {name}";
+        if (item.Upgrade > 0) name += $" +{item.Upgrade}";
+        return name;
+    }
+
     // ================================================================ launch
 
     /// <summary>
-    /// What to launch <paramref name="game"/> with: the shown character and its edited loadout when it is that game's,
-    /// otherwise that game's configured save and slot with no loadout change.
+    /// What to launch <paramref name="game"/> with: always the one DS3 character and its edited loadout; the save writer
+    /// translates it into the other games. Without a character, that game's configured save and slot.
     /// </summary>
     public LaunchRequest RequestFor(Game game)
     {
-        if (_current != null && _current.Game == game)
+        if (_current != null && game == Home)
             return new LaunchRequest(game, _current.SavePath, _current.Character.Slot, _draft?.ToLoadout());
+        if (_current != null)
+            return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, _draft?.ToLoadout());
         return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, null);
     }
 
-    /// <summary>Launches through the shared launcher and reports in the status strip. The shell's Travel uses RequestFor directly.</summary>
+    /// <summary>Launches through the shared launcher and reports in the status line. The shell's Travel uses RequestFor directly.</summary>
     public async Task LaunchAsync(Game game)
     {
         if (_launching) return;
@@ -532,8 +824,6 @@ public partial class InventoryScreen : Control
         }
         finally { _launching = false; }
     }
-
-    // ================================================================ helpers
 
     void SetStatus(string text) => _status.Text = text;
 
