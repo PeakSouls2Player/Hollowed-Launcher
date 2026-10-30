@@ -168,6 +168,7 @@ public sealed class PartMeshes
             }
             // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...): decoded here.
             if (loaded != Error.Ok && DdsFallback.Decode(dds) is { } decoded) { image = decoded; loaded = Error.Ok; }
+            if (loaded != Error.Ok) GD.PushWarning($"Texture {key}: DDS layout not read ({DdsFallback.Describe(dds)})");
             if (loaded == Error.Ok)
             {
                 // Godot uploads DXT1 as BC1 RGB, dropping its 1-bit alpha on the GPU; cut-outs (Aldia's root cards,

@@ -29,13 +29,13 @@ public sealed record HubSpec(string Title, string MapId, string BonfirePart, flo
 
 public static class HubMaps
 {
-    /// <summary>DS3's Firelink Shrine: m40_00_00_00, the shrine's own bonfire (entity 4001950).</summary>
     /// <summary>DS2's Majula: m10_04_00_00, the Far Fire bonfire (object o00_0100_0000).</summary>
     public static readonly HubSpec Ds2Majula = new("Majula", "m10_04_00_00", "o00_0100_0000", 45f);
 
     /// <summary>DSR's Firelink Shrine: m10_02_00_00, the shrine's bonfire.</summary>
     public static readonly HubSpec DsrFirelink = new("Firelink Shrine", "m10_02_00_00", "o0200_0000", 40f);  // entity 1021960
 
+    /// <summary>DS3's Firelink Shrine: m40_00_00_00, the shrine's own bonfire (entity 4001950).</summary>
     public static readonly HubSpec Ds3Firelink = new("Firelink Shrine", "m40_00_00_00", "o400100_1000", 42f, DisplayGroup: 26);  // h002600, the shrine hall
 
     /// <summary>

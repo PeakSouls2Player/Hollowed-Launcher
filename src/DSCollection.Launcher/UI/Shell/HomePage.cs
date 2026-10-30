@@ -58,6 +58,7 @@ public partial class HomePage : Control
         AddChild(_view);
         _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _view.UseBonfireScene();
+        AddChild(Scrim());
 
         var row = Ui.HBox(0);
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -76,6 +77,28 @@ public partial class HomePage : Control
         // DSC_CASE=ds3|ds2|dsr shows that world's game case as if hovered (for screenshots).
         if (System.Environment.GetEnvironmentVariable("DSC_CASE") is { Length: > 0 } c)
             GetTree().CreateTimer(3).Timeout += () => ShowCase(c.ToLowerInvariant() switch { "ds2" => Game.Ds2, "dsr" or "ds1" => Game.Dsr, _ => Game.Ds3 });
+    }
+
+    // A shade from the left edge and the bottom under the world list, so its lines read on a bright hub (Majula's sand).
+    static Control Scrim()
+    {
+        static GradientTexture2D Fade(Vector2 from, Vector2 to, float strength) => new()
+        {
+            Gradient = new Gradient { Colors = [new Color(0, 0, 0, strength), new Color(0, 0, 0, strength * 0.55f), new Color(0, 0, 0, 0)], Offsets = [0f, 0.45f, 1f] },
+            FillFrom = from, FillTo = to, Width = 64, Height = 64,
+        };
+        var scrim = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        scrim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var left = new TextureRect { Texture = Fade(Vector2.Zero, Vector2.Right, 0.62f), StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore };
+        left.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
+        left.AnchorRight = 0.42f;
+        left.OffsetRight = 0;
+        scrim.AddChild(left);
+        var bottom = new TextureRect { Texture = Fade(Vector2.Down, Vector2.Zero, 0.45f), StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore };
+        bottom.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        bottom.OffsetTop = -320;
+        scrim.AddChild(bottom);
+        return scrim;
     }
 
     public override void _ExitTree() => _roster.Changed -= Refresh;

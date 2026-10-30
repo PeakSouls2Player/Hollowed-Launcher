@@ -65,6 +65,17 @@ public static class DdsFallback
         return image;
     }
 
+    /// <summary>The header's format in a few words, for a warning when neither Godot nor <see cref="Decode"/> reads it.</summary>
+    public static string Describe(byte[] dds)
+    {
+        if (dds.Length < 128) return $"{dds.Length} bytes";
+        string fourCc = System.Text.Encoding.ASCII.GetString(dds, 84, 4);
+        string size = $"{BitConverter.ToInt32(dds, 16)}x{BitConverter.ToInt32(dds, 12)}";
+        if (fourCc == "DX10" && dds.Length >= 148) return $"{size} DXGI {BitConverter.ToInt32(dds, 128)}";
+        uint flags = BitConverter.ToUInt32(dds, 80);
+        return (flags & 0x4) != 0 ? $"{size} {fourCc.TrimEnd('\0')}" : $"{size} {BitConverter.ToInt32(dds, 88)}-bit flags {flags:X}";
+    }
+
     static float Channel(uint value, uint mask)
     {
         if (mask == 0) return 0;
