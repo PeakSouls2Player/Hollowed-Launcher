@@ -32,7 +32,7 @@ public partial class LauncherRoot
     public bool InGame => _inGame;
 
     /// <summary>The overlay is on: Settings (ui.json InGameOverlay) or DSC_OVERLAY=1 for one run.</summary>
-    bool OverlayEnabled => _ui.InGameOverlay || System.Environment.GetEnvironmentVariable("DSC_OVERLAY") == "1";
+    bool OverlayEnabled => _ui.InGameOverlay || PlayInLauncher || System.Environment.GetEnvironmentVariable("DSC_OVERLAY") == "1";
 
     /// <summary>
     /// The boot settings for a game started with the overlay on: the [overlay] section and the launcher's fonts.
@@ -40,6 +40,8 @@ public partial class LauncherRoot
     AutoBootSettings BootSettingsFor(Game game)
     {
         var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(_ui.FrameRateCap) } };
+        // Play inside the launcher (LauncherRoot.Embed.cs): the DLL keeps the adopted game seeing itself as the foreground app.
+        settings = settings with { Embed = PlayInLauncher };
         if (!OverlayEnabled) return settings;
         string fonts = ProjectSettings.GlobalizePath("res://Assets/Fonts");
         return settings with { Overlay = new OverlaySettings { Enabled = true, FontDirectory = Directory.Exists(fonts) ? fonts : null } };
@@ -183,6 +185,12 @@ public partial class LauncherRoot
     void ShowOverGame(OverlayEvent.LauncherOverlayRequested at)
     {
         if (at.Width <= 0 || at.Height <= 0) return;
+        // Inside the launcher there is no window to put on top: the game parks and the pages slide in.
+        if (Embedded)
+        {
+            ShowLauncherOverEmbedded();
+            return;
+        }
         if (!_inGame)
         {
             _savedMode = DisplayServer.WindowGetMode();
@@ -209,6 +217,11 @@ public partial class LauncherRoot
     void BackToGame()
     {
         if (!_inGame) return;
+        if (Embedded)
+        {
+            BackToEmbeddedGame();
+            return;
+        }
         if (OperatingSystem.IsWindows() && _overlay?.GameProcessId is int pid and > 0)
             AllowSetForegroundWindow(pid);
         _ = _overlay?.SendAsync(OverlayProtocol.OverlayClose());
@@ -218,6 +231,18 @@ public partial class LauncherRoot
     void LeaveGame(bool minimise)
     {
         if (!_inGame) return;
+        // Inside the launcher the window never changes: the DLL closed the overlay (the game is shown again), or the
+        // game is gone (travel arrived elsewhere, EmbedWatcher ends the embedding).
+        if (PlayInLauncher && _gameHost != null)
+        {
+            if (Embedded) BackToEmbeddedGame(tellGame: false);
+            else
+            {
+                _inGame = false;
+                SetInGameLook(false);
+            }
+            return;
+        }
         _inGame = false;
         SetInGameLook(false);
 
@@ -247,7 +272,8 @@ public partial class LauncherRoot
         // The game is behind: the world backdrop goes dark and the launcher's music stops.
         _gameVeil.Visible = true;
         var tween = CreateTween();
-        tween.TweenProperty(_gameVeil, "color:a", on ? 0.82f : 0f, on ? 0.25f : 0.15f);
+        // Over the live picture of an adopted game (LauncherRoot.Embed.cs) lighter, so the game reads through.
+        tween.TweenProperty(_gameVeil, "color:a", on ? (Embedded ? 0.55f : 0.82f) : 0f, on ? 0.25f : 0.15f);
         if (!on) tween.TweenCallback(Callable.From(() => _gameVeil.Visible = _inGame));
         int music = AudioServer.GetBusIndex("Music");
         if (music >= 0) AudioServer.SetBusMute(music, on || _ui.MusicVolume <= 0.001f);

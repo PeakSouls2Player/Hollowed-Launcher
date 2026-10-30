@@ -66,6 +66,8 @@ public partial class SettingsPage : Control
         var launch = Section(left, "Travel");
         Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
             "Loads your character straight into the world (needs dscboot.dll). Off: the game starts normally.");
+        Toggle(launch, "Play inside the launcher", _ui.PlayInLauncher, v => _ui.PlayInLauncher = v,
+            "The game runs inside the launcher's fullscreen window and never leaves it. F1 or View + Menu brings the launcher over the running game. The game must be set to windowed or borderless, not fullscreen.");
         var mode = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
         mode.AddItem("Cross Mode: one character across all three worlds");
         mode.AddItem("Classic: each game's own characters");

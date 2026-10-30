@@ -21,6 +21,11 @@ public sealed class UiSettings
     /// DSC_OVERLAY=1 turns it on for one run.
     /// </summary>
     public bool InGameOverlay { get; set; }
+    /// <summary>
+    /// Play inside the launcher: the launcher goes fullscreen and the game runs inside its window (LauncherRoot.Embed.cs),
+    /// so it never shows as a window of its own; turns the in-game overlay on with it. Needs skip-title boot.
+    /// </summary>
+    public bool PlayInLauncher { get; set; }
     /// <summary>Frame rate cap for all three games (dscboot [fps]); 60 = as shipped. One of FpsSettings.Choices.</summary>
     public int FrameRateCap { get; set; } = 120;
     /// <summary>The crackle of the bonfire under the music.</summary>

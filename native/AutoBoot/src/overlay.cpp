@@ -15,6 +15,7 @@
 #include <vector>
 #include <string>
 
+#include "embed.h"
 #include "gamecalls.h"
 #include "gamegate.h"
 #include "minimap.h"
@@ -41,7 +42,9 @@ struct Config {
     bool toast = true;
     UINT hotkey = VK_F1;
     UINT learnKey = VK_F2;  // "I am resting now": adds the current animation to the seated set
-    WORD padButton = 0x0020;  // BACK / View
+    // BACK+START (View + Menu) by default: both held opens the launcher anywhere in the world.
+    // One button (pad_button=BACK) keeps the old rule: only while seated at a bonfire.
+    WORD padButton = 0x0030;
     std::string restAnims;
     DWORD restLeaveMs = 750;
     bool logAnims = true;
@@ -82,7 +85,15 @@ static Config LoadConfig() {
     c.toast = IniInt(L"toast", 1) != 0;
     c.hotkey = ParseHotkey(IniString(L"hotkey", "F1"));
     c.learnKey = ParseHotkey(IniString(L"learn_hotkey", "F2"));
-    WORD pad = xinput::ParseButton(IniString(L"pad_button", "BACK"));
+    // "BACK+START": every named button held together.
+    std::string padNames = IniString(L"pad_button", "BACK+START");
+    WORD pad = 0;
+    for (size_t at = 0; at <= padNames.size();) {
+        size_t plus = padNames.find('+', at);
+        if (plus == std::string::npos) plus = padNames.size();
+        pad |= xinput::ParseButton(padNames.substr(at, plus - at));
+        at = plus + 1;
+    }
     if (pad) c.padButton = pad;
     // DS3's bonfire sit, idle and stand animations are not confirmed yet: the 68000s are a
     // guess (ledger row 4). The log lists every animation id so one rest settles it.
@@ -356,6 +367,8 @@ static void SetOpen(bool open) {
         g_launcherTookFocus = false;
         g_launcherShownAt = GetTickCount64();
         g_launcherShown = true;
+        // Inside the launcher it shows the running game behind its pages (embed.h).
+        embed::SetLiveFrameWanted(embed::IsEmbedded(g_hwnd));
         pipe::Send({"overlay", "open", "launcher", std::to_string(r.left), std::to_string(r.top),
                     std::to_string(r.right - r.left), std::to_string(r.bottom - r.top),
                     std::to_string(reinterpret_cast<uintptr_t>(g_hwnd))});
@@ -364,8 +377,10 @@ static void SetOpen(bool open) {
         return;
     }
     if (!open && g_launcherShown.exchange(false)) {
+        embed::SetLiveFrameWanted(false);
         pipe::Send({"overlay", "closed"});
-        if (g_hwnd) SetForegroundWindow(g_hwnd);  // the launcher allowed this before it let go
+        // Inside the launcher, the launcher hands the keyboard back itself.
+        if (g_hwnd && !embed::IsEmbedded(g_hwnd)) SetForegroundWindow(g_hwnd);  // the launcher allowed this before it let go
         Log("overlay: closed (back to the game from the launcher)");
         return;
     }
@@ -585,16 +600,23 @@ static void HandleToggles() {
 
     xinput::Pad pad = xinput::LastRealPad();
     WORD pressed = pad.connected ? pad.buttons & ~g_lastPadButtons : 0;
-    g_lastPadButtons = pad.connected ? pad.buttons : 0;
+    // A chord (two or more buttons) fires on the frame the last of them goes down.
+    const WORD padMask = g_config.padButton;
+    const bool chord = (padMask & (padMask - 1)) != 0;
+    WORD held = pad.connected ? pad.buttons : 0;
+    bool padEdge = chord ? (held & padMask) == padMask && (g_lastPadButtons & padMask) != padMask
+                         : (pressed & padMask) != 0;
+    g_lastPadButtons = held;
 
     if (g_open) {
         bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
         bool escape = focus && (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
-        if (hotkeyEdge || (pressed & g_config.padButton) || (!popup && ((pressed & 0x2000) || escape)))
+        if (hotkeyEdge || padEdge || (!popup && ((pressed & 0x2000) || escape)))
             if (!g_travelling) SetOpen(false);
     } else {
-        // F1 anywhere in the world; View only while seated, so it keeps its normal job elsewhere.
-        if (hotkeyEdge || (g_resting && (pressed & g_config.padButton))) SetOpen(true);
+        // F1 or the chord anywhere in the world; a single button (View) only while seated, so it
+        // keeps its normal job elsewhere.
+        if (hotkeyEdge || (padEdge && (chord || g_resting))) SetOpen(true);
     }
 }
 
@@ -648,6 +670,67 @@ static void CaptureIfWanted(IDXGISwapChain* chain) {
         back->Release();
     }
     selftest::DeliverShot(pixels, w, h);
+}
+
+// The live picture behind the launcher's pages (embed.h): about 15 a second, never stalling the
+// game. The back buffer is copied into a staging texture and read one round later, when the GPU
+// is long done with it.
+static ID3D11Texture2D* g_liveStaging = nullptr;
+static bool g_liveCopied = false;
+
+static void CaptureLive(IDXGISwapChain* chain) {
+    if (g_liveCopied) {
+        D3D11_TEXTURE2D_DESC d{};
+        g_liveStaging->GetDesc(&d);
+        D3D11_MAPPED_SUBRESOURCE m{};
+        HRESULT hr = g_context->Map(g_liveStaging, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
+        if (hr == DXGI_ERROR_WAS_STILL_DRAWING) return;
+        g_liveCopied = false;
+        if (SUCCEEDED(hr)) {
+            bool rgba = d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+            if (rgba) {
+                // The launcher reads BGRA: swap in place on a copy of the rows we keep.
+                static std::vector<uint8_t> rows;
+                rows.assign(static_cast<const uint8_t*>(m.pData), static_cast<const uint8_t*>(m.pData) + static_cast<size_t>(m.RowPitch) * d.Height);
+                for (size_t i = 0; i + 3 < rows.size(); i += 4) std::swap(rows[i], rows[i + 2]);
+                embed::PublishLiveFrame(rows.data(), static_cast<int>(d.Width), static_cast<int>(d.Height), static_cast<int>(m.RowPitch));
+            } else {
+                embed::PublishLiveFrame(static_cast<const uint8_t*>(m.pData), static_cast<int>(d.Width), static_cast<int>(d.Height), static_cast<int>(m.RowPitch));
+            }
+            g_context->Unmap(g_liveStaging, 0);
+        }
+    }
+    if (!embed::LiveFrameWanted()) return;
+    ID3D11Texture2D* back = nullptr;
+    if (FAILED(chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back))) || !back) return;
+    D3D11_TEXTURE2D_DESC d{};
+    back->GetDesc(&d);
+    bool ok = (d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB ||
+               d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB) &&
+              d.SampleDesc.Count == 1;
+    if (ok && g_liveStaging) {
+        D3D11_TEXTURE2D_DESC have{};
+        g_liveStaging->GetDesc(&have);
+        if (have.Width != d.Width || have.Height != d.Height || have.Format != d.Format) {
+            g_liveStaging->Release();
+            g_liveStaging = nullptr;
+        }
+    }
+    if (ok && !g_liveStaging) {
+        D3D11_TEXTURE2D_DESC sd = d;
+        sd.Usage = D3D11_USAGE_STAGING;
+        sd.BindFlags = 0;
+        sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        sd.MiscFlags = 0;
+        sd.MipLevels = 1;
+        sd.ArraySize = 1;
+        if (FAILED(g_device->CreateTexture2D(&sd, nullptr, &g_liveStaging))) g_liveStaging = nullptr;
+    }
+    if (ok && g_liveStaging) {
+        g_context->CopyResource(g_liveStaging, back);
+        g_liveCopied = true;
+    }
+    back->Release();
 }
 
 static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, UINT flags) {
@@ -725,6 +808,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             if (oldDsv) oldDsv->Release();
         }
         CaptureIfWanted(chain);
+        if (g_launcherShown) CaptureLive(chain);
     }
     return g_present(chain, sync, flags);
 }
@@ -805,7 +889,8 @@ static bool InstallD3DHooks() {
 // render thread.
 static void MakeBorderless(HWND hwnd) {
     static bool done = false;
-    if (done) return;
+    // Inside the launcher's window (embed.h) the launcher owns the frame and the size.
+    if (done || GetParent(hwnd)) return;
     done = true;
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     const LONG_PTR frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;

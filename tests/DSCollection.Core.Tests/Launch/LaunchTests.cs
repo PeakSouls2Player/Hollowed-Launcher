@@ -28,6 +28,13 @@ public sealed class AutoBootSettingsTests
     }
 
     [Fact]
+    public void Embed_writes_its_own_section_only_when_on()
+    {
+        Assert.DoesNotContain("[embed]", new AutoBootSettings().ToIni());
+        Assert.Contains("[embed]\r\nenabled = 1\r\n", new AutoBootSettings { Embed = true }.ToIni());
+    }
+
+    [Fact]
     public void ToIni_TurnsOnDs3CastsOnlyForDs3()
     {
         Assert.Contains("[casts]\r\nenabled = 1\r\n", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());

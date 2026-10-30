@@ -229,7 +229,12 @@ public partial class LauncherRoot : Control
         {
             var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
             // The boot DLL's stages (menus skipped, loading, in the world) drive the loading screen's status line.
-            booter.StageReached += stage => Callable.From(() => _curtain.Stage(stage)).CallDeferred();
+            booter.StageReached += stage => Callable.From(() =>
+            {
+                _curtain.Stage(stage);
+                // Play inside the launcher: the boot reveals the world, the adopted game comes on screen.
+                if (stage == "world") RevealEmbedded();
+            }).CallDeferred();
             _launcher.Booter = async (game, start, ct) =>
             {
                 if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
@@ -245,6 +250,8 @@ public partial class LauncherRoot : Control
 
         // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
         SetUpOverlay();
+        // Play inside the launcher: the game's window becomes a child of this one (LauncherRoot.Embed.cs).
+        SetUpEmbed();
         // Controller first: sections on the bumpers, tabs on the triggers, prompts and the focus frame (LauncherRoot.Pad.cs).
         SetUpPad();
 
@@ -530,12 +537,14 @@ public partial class LauncherRoot : Control
         var launchedUtc = DateTime.UtcNow;
         // Off the main thread, so a step's file work never stutters the curtain coming up.
         var curtainUp = _curtainUp;
+        StartEmbedding(game);
         var outcome = await Task.Run(() => _launcher.LaunchAsync(request, default, curtainUp));
         // A launch that did not start prints its whole log: the step that refused says why.
         foreach (var line in outcome.Started ? outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:")) : outcome.Log)
             GD.Print($"Launch: {line}");
         _launchFailure = outcome.Started ? null : string.Join("\n", outcome.Log.TakeLast(3));
         _curtain.Finish(outcome);
+        EmbedLaunchFinished(outcome.Started);
         if (outcome.Started)
         {
             // Arrived from over another game: the launcher stops being the layer on top of it.

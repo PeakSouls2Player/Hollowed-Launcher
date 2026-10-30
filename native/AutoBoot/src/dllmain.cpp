@@ -19,6 +19,7 @@
 #include "log.h"
 #include "memory.h"
 #include "cloak.h"
+#include "embed.h"
 #include "casts.h"
 #include "gamecalls.h"
 #include "overlay.h"
@@ -289,6 +290,9 @@ static DWORD WINAPI Run(LPVOID) {
     // Hide first: the overlay's start (a D3D device to find Present) can hold this up long
     // enough for the game's first screens to show.
     if (c.enabled && c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
+    // Inside the launcher's window ([embed] enabled = 1): the game still sees itself as the
+    // foreground app while it has the keyboard.
+    embed::Start();
     // The overlay gets its own thread only when [overlay] enabled = 1; otherwise nothing of it
     // runs and D3D11 is never hooked.
     if (overlay::Enabled()) {

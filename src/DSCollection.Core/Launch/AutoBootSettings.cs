@@ -88,6 +88,12 @@ public sealed record AutoBootSettings
     public OverlaySettings? Overlay { get; init; }
 
     /// <summary>
+    /// "Play inside the launcher" ([embed] section): the launcher adopts the game's window into its own
+    /// (<see cref="GameWindowHost"/>), and the DLL keeps the game seeing itself as the foreground app.
+    /// </summary>
+    public bool Embed { get; init; }
+
+    /// <summary>
     /// Starting values per game. The menu flows are written down from memory of the games and are
     /// not verified yet (docs/research/autoboot.md); the boot log is how they get confirmed.
     /// DS2 shows "Press Start" on its title, so it alternates START and A.
@@ -131,6 +137,11 @@ public sealed record AutoBootSettings
         }
         if (Fps is not null) sb.Append(Fps.ToIniSection());
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
+        if (Embed)
+        {
+            sb.Append("[embed]\r\n");
+            Line(sb, "enabled", "1");
+        }
         return sb.ToString();
     }
 

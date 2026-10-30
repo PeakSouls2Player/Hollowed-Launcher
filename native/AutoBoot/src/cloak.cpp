@@ -1,4 +1,5 @@
 #include "cloak.h"
+#include "embed.h"
 #include "log.h"
 
 #include <windows.h>
@@ -46,6 +47,9 @@ bool Apply(const Hidden& h, Mode mode) {
             return false;
         }
     } else if (mode == Mode::Alpha) {
+        // A layered child window needs Windows 8 and a manifest; inside the launcher the
+        // launcher keeps the window out of sight itself.
+        if (embed::IsEmbedded(h.hwnd)) return true;
         SetWindowLongPtrW(h.hwnd, GWL_EXSTYLE, h.exStyle | WS_EX_LAYERED);
         SetLayeredWindowAttributes(h.hwnd, 0, 0, LWA_ALPHA);
     }
@@ -159,6 +163,9 @@ bool OwnsForeground() {
 }  // namespace
 
 bool BringToFront() {
+    // Inside the launcher there is no top-level window of ours to bring up: the launcher gives
+    // the game window the keyboard itself.
+    if (embed::Embedded()) return embed::FocusInGame();
     if (OwnsForeground()) return true;
     std::pair<HWND, long long> best{nullptr, 0};
     EnumWindows(LargestWindow, reinterpret_cast<LPARAM>(&best));

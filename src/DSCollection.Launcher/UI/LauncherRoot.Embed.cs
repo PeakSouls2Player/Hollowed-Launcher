@@ -1,0 +1,255 @@
+using System.Diagnostics;
+using DSCollection.Core.Launch;
+using DSCollection.Core.Model;
+using Godot;
+
+namespace DSCollection.Launcher.UI;
+
+/// <summary>
+/// "Play inside the launcher" (Settings, ui.json PlayInLauncher; DSC_EMBED=1 for one run). The launcher goes borderless
+/// fullscreen and adopts the game's window as a child of its own (<see cref="GameWindowHost"/>) as soon as it appears
+/// during the hidden boot. It stays parked out of sight under the travel curtain until the boot reveals it, then fills
+/// the launcher. The game never becomes a window of its own, so there is no fullscreen-over-fullscreen, no topmost
+/// window and no minimise/restore. F1 or View+Menu on the pad parks the game again and slides the launcher's pages in
+/// over a live, darkened picture of the running game (the game never pauses); Back to game slides them away.
+/// While the game is shown the launcher stops rendering and ignores input; the game has the keyboard and the pad.
+/// </summary>
+public partial class LauncherRoot
+{
+    GameWindowHost? _gameHost;
+    Game? _embedGame;
+    DateTime _embedSince;
+    bool _embedWatching;
+    DisplayServer.WindowMode _embedSavedMode;
+    bool _embedSavedModeKept;
+    ColorRect _gameStage = null!;
+    TextureRect _liveGame = null!;
+    ImageTexture? _liveTexture;
+    byte[] _livePixels = [];
+
+    /// <summary>The setting is on and can work here (Windows, the boot DLL, skip-title boot on).</summary>
+    bool PlayInLauncher =>
+        OperatingSystem.IsWindows() && _ui.AutoBoot &&
+        (_ui.PlayInLauncher || System.Environment.GetEnvironmentVariable("DSC_EMBED") == "1");
+
+    /// <summary>A game window lives inside the launcher now.</summary>
+    bool Embedded => OperatingSystem.IsWindows() && _gameHost is { Game: not 0 };
+
+    /// <summary>Called once from _Ready, after the overlay is set up.</summary>
+    void SetUpEmbed()
+    {
+        // Behind everything: the live game picture when the pages are up over it, black bars when the game is shown.
+        _liveGame = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        _liveGame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_liveGame);
+        MoveChild(_liveGame, _backdrop.GetIndex() + 1);
+
+        _gameStage = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Stop, Visible = false };
+        _gameStage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_gameStage);
+
+        var watcher = new EmbedWatcher { Root = this };
+        AddChild(watcher);
+        // Last in the tree root: sees input first, and swallows it while the game has the screen.
+        Callable.From(() => GetTree().Root.AddChild(new EmbedInputSink { Root = this })).CallDeferred();
+    }
+
+    /// <summary>A Collection boot starts: go fullscreen and watch for the game's window.</summary>
+    void StartEmbedding(Game game)
+    {
+        if (!PlayInLauncher) return;
+        if (OperatingSystem.IsWindows() && _gameHost == null)
+            _gameHost = new GameWindowHost((nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));
+        if (!_embedSavedModeKept)
+        {
+            _embedSavedMode = DisplayServer.WindowGetMode();
+            _embedSavedModeKept = true;
+        }
+        // Borderless fullscreen, never exclusive: the game draws into a child of this window.
+        if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen)
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+        _embedGame = game;
+        _embedSince = DateTime.Now;
+        _embedWatching = true;
+        GD.Print($"Embed: watching for the {game} window");
+    }
+
+    /// <summary>The boot showed the world (dscboot STAGE world), or the launch ended: the game comes on screen.</summary>
+    void RevealEmbedded()
+    {
+        if (!OperatingSystem.IsWindows() || _gameHost is not { Game: not 0 } host || host.Shown || _inGame) return;
+        ShowEmbeddedGame();
+    }
+
+    /// <summary>The launch is over. Not started: nothing to wait for. Started: make sure the game is seen.</summary>
+    void EmbedLaunchFinished(bool started)
+    {
+        if (!started)
+        {
+            _embedWatching = false;
+            if (!Embedded) EndEmbedding();
+            return;
+        }
+        RevealEmbedded();
+    }
+
+    void ShowEmbeddedGame()
+    {
+        if (!OperatingSystem.IsWindows() || _gameHost == null) return;
+        _gameStage.Visible = true;
+        _liveGame.Visible = false;
+        _gameHost.Show();
+        // The game's own sound only; the launcher is silent and stops drawing behind it.
+        AudioServer.SetBusMute(0, true);
+        GetTree().CreateTimer(0.1).Timeout += () =>
+        {
+            if (OperatingSystem.IsWindows() && _gameHost is { Shown: true }) RenderingServer.RenderLoopEnabled = false;
+        };
+        GD.Print("Embed: game shown inside the launcher");
+    }
+
+    /// <summary>The overlay asked for the launcher (F1 or View+Menu in the game): pages slide in over the live game.</summary>
+    void ShowLauncherOverEmbedded()
+    {
+        if (!OperatingSystem.IsWindows() || _gameHost == null) return;
+        RenderingServer.RenderLoopEnabled = true;
+        AudioServer.SetBusMute(0, _ui.MasterVolume <= 0.001f);
+        _gameHost.Park();
+        _gameHost.FocusLauncher();
+        _gameStage.Visible = false;
+        _liveGame.Visible = true;
+        _inGame = true;
+        SetInGameLook(true);
+        // Lighter than over a window behind: the live picture is the game, it should read through.
+        _gameVeil.Color = new Color(0, 0, 0, 0.55f);
+        float h = Size.Y;
+        _chrome.Position = new Vector2(_chrome.Position.X, -h);
+        CreateTween().TweenProperty(_chrome, "position:y", 0f, _ui.ReduceMotion ? 0.01f : 0.38f)
+            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+    }
+
+    /// <summary>Back to game inside the launcher: pages slide away, the game fills the screen again.</summary>
+    void BackToEmbeddedGame(bool tellGame = true)
+    {
+        if (!_inGame) return;
+        _inGame = false;
+        if (tellGame) _ = _overlay?.SendAsync(DSCollection.Core.Overlay.OverlayProtocol.OverlayClose());
+        SetInGameLook(false);
+        var tween = CreateTween();
+        tween.TweenProperty(_chrome, "position:y", -Size.Y, _ui.ReduceMotion ? 0.01f : 0.28f)
+            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            _chrome.Position = new Vector2(_chrome.Position.X, 0);
+            if (Embedded) ShowEmbeddedGame();
+        }));
+    }
+
+    /// <summary>The adopted game is gone (it exited, or travel closed it): the launcher is itself again.</summary>
+    void EndEmbedding()
+    {
+        RenderingServer.RenderLoopEnabled = true;
+        AudioServer.SetBusMute(0, _ui.MasterVolume <= 0.001f);
+        if (OperatingSystem.IsWindows())
+        {
+            _gameHost?.Release();
+            _gameHost?.CloseFrame();
+        }
+        _gameStage.Visible = false;
+        _liveGame.Visible = false;
+        _chrome.Position = new Vector2(_chrome.Position.X, 0);
+        if (_inGame)
+        {
+            _inGame = false;
+            SetInGameLook(false);
+        }
+        // Travelling on: the next game's boot is already being watched, stay fullscreen under the curtain.
+        if (!_embedWatching && _embedSavedModeKept)
+        {
+            _embedSavedModeKept = false;
+            var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : _embedSavedMode;
+            if (DisplayServer.WindowGetMode() != mode) DisplayServer.WindowSetMode(mode);
+        }
+        DisplayServer.WindowMoveToForeground();
+    }
+
+    /// <summary>Finds and adopts the game's window during the boot, follows the live picture, notices the game leaving.</summary>
+    sealed partial class EmbedWatcher : Node
+    {
+        public LauncherRoot Root = null!;
+        double _poll;
+
+        public override void _Process(double delta)
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var host = Root._gameHost;
+            if (Root._inGame && host is { Game: not 0 } && Root._liveGame.Visible) UpdateLive(host);
+            if ((_poll += delta) < 0.05) return;
+            _poll = 0;
+            if (host == null) return;
+
+            if (Root._embedWatching && Root._embedGame is { } game)
+            {
+                // The next game's window (a travel: the previous one may still be closing).
+                int previous = host.GameProcessId;
+                foreach (var p in Process.GetProcessesByName(GameProcesses.ProcessName(game)))
+                {
+                    using (p)
+                    {
+                        if (p.Id == previous || !StartedSince(p, Root._embedSince)) continue;
+                        nint window = GameWindowHost.FindMainWindow(p.Id);
+                        if (window == 0) continue;
+                        if (previous != 0) host.Release();
+                        if (host.Adopt(window))
+                        {
+                            Root._embedWatching = false;
+                            GD.Print($"Embed: adopted the {game} window (pid {p.Id})");
+                        }
+                        break;
+                    }
+                }
+                if (Root._embedWatching && DateTime.Now - Root._embedSince > TimeSpan.FromSeconds(120)) Root._embedWatching = false;
+            }
+            else if (host.Game == 0 && (host.Shown || Root._gameStage.Visible || Root._liveGame.Visible))
+            {
+                GD.Print("Embed: the game window is gone");
+                Root.EndEmbedding();
+            }
+        }
+
+        void UpdateLive(GameWindowHost host)
+        {
+            if (!OperatingSystem.IsWindows() || !host.TryReadFrame(ref Root._livePixels, out int w, out int h)) return;
+            // BGRA from the DLL; Godot wants RGBA.
+            var px = Root._livePixels;
+            for (int i = 0; i + 3 < px.Length; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
+            var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, px);
+            if (Root._liveTexture is { } t && t.GetWidth() == w && t.GetHeight() == h) t.Update(image);
+            else Root._liveGame.Texture = Root._liveTexture = ImageTexture.CreateFromImage(image);
+        }
+
+        static bool StartedSince(Process p, DateTime since)
+        {
+            try { return p.StartTime >= since.AddSeconds(-2); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        }
+    }
+
+    /// <summary>While the game fills the screen, keys and pad buttons are the game's: none reach the launcher's pages.</summary>
+    sealed partial class EmbedInputSink : Node
+    {
+        public LauncherRoot Root = null!;
+
+        public override void _Input(InputEvent e)
+        {
+            if (OperatingSystem.IsWindows() && Root._gameHost is { Shown: true } && !Root._inGame)
+                GetViewport().SetInputAsHandled();
+        }
+    }
+}
