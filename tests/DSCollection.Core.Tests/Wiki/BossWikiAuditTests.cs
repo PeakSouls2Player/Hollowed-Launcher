@@ -81,6 +81,9 @@ public sealed class BossWikiAuditTests
             // The boss's own page shows the whole article: no wikitext syntax may be left in it either.
             string article = Wikitext.PlainText(doc.Bbcode);
             issues.AddRange(Problems(article).Where(p => p.StartsWith("template") || p.StartsWith("link")).Select(p => "article " + p));
+            // Godot drops a [url=...] whose value holds a quote.
+            foreach (var bb in doc.Infobox.Select(r => r.Value).Append(doc.Bbcode))
+                if (Regex.Match(bb, @"\[url=[^\]]*['""]") is { Success: true } q) issues.Add($"quote in a link: \"{Snip(bb, q.Index)}\"");
             if (doc.Summary.Length == 0) issues.Add("summary empty");
             else if (!char.IsUpper(doc.Summary[0]) && !char.IsDigit(doc.Summary[0])) issues.Add($"summary starts mid-sentence: \"{Snip(doc.Summary, 0)}\"");
             foreach (var (label, value) in doc.Infobox)

@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace DSCollection.Core.Wiki;
 
 /// <summary>A wiki page made ready to show: BBCode for Godot's RichTextLabel plus the infobox and links.</summary>
-/// <param name="Bbcode">The article body. Wiki links are [url=page:Title]...[/url], web links [url=web:https://...]...[/url].</param>
+/// <param name="Bbcode">The article body. Wiki links are [url=page:Title]...[/url] (see <see cref="Wikitext.LinkedPage"/>), web links [url=web:https://...]...[/url].</param>
 /// <param name="Infobox">The page's infobox as (label, BBCode value) pairs, in the wiki's order.</param>
 /// <param name="Summary">The first paragraph as plain text, for search results.</param>
 /// <param name="Links">Titles of the wiki pages this page links to.</param>
@@ -31,6 +31,15 @@ public static partial class Wikitext
 {
     /// <summary>Godot RichTextLabel needs literal '[' escaped.</summary>
     public static string Escape(string text) => text.Replace("[", "[lb]");
+
+    /// <summary>
+    /// A link target as a [url=...] value. Godot reads a quote inside the tag as the start of a quoted value and then
+    /// drops the whole link ("Filianore's Spear Ornament" vanished), so quotes and ']' are percent-encoded.
+    /// </summary>
+    static string UrlParam(string target) => target.Replace("]", "%5D").Replace("'", "%27").Replace("\"", "%22");
+
+    /// <summary>The page title of a "page:..." link's meta (after "page:"), quotes and ']' decoded.</summary>
+    public static string LinkedPage(string meta) => meta.Replace("%5D", "]").Replace("%27", "'").Replace("%22", "\"");
 
     /// <param name="pageName">The page's title, which {{PAGENAME}} stands for.</param>
     public static WikiDocument Render(string wikitext, string pageName = "")
@@ -435,7 +444,7 @@ public static partial class Wikitext
             if (text[i] == '[' && ExternalLink().Match(text, i) is { Success: true } ext && ext.Index == i)
             {
                 string url = ext.Groups[1].Value, label = ext.Groups[2].Success ? ext.Groups[2].Value.Trim() : url;
-                sb.Append($"[url=web:{url.Replace("]", "%5D")}]{Escape(WebUtility.HtmlDecode(label))}[/url]");
+                sb.Append($"[url=web:{UrlParam(url)}]{Escape(WebUtility.HtmlDecode(label))}[/url]");
                 i += ext.Length;
                 continue;
             }
@@ -507,7 +516,7 @@ public static partial class Wikitext
         if (page.Length == 0) return shown;
         page = char.ToUpperInvariant(page[0]) + page[1..];
         ctx.Links.Add(page);
-        return $"[url=page:{page.Replace("]", "%5D")}]{shown}[/url]";
+        return $"[url=page:{UrlParam(page)}]{shown}[/url]";
     }
 
     /// <summary>[[Darksign (Dark Souls III)|]] shows "Darksign".</summary>

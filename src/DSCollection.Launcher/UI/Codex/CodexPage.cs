@@ -347,7 +347,7 @@ public partial class CodexPage : Control
     /// <summary>A link in any reading pane: wiki pages open in the Wiki tab, web links in the browser.</summary>
     internal void FollowLink(string meta, Game? game)
     {
-        if (meta.StartsWith("page:")) OpenWikiPage(meta[5..], game);
+        if (meta.StartsWith("page:")) OpenWikiPage(DSCollection.Core.Wiki.Wikitext.LinkedPage(meta[5..]), game);
         else if (meta.StartsWith("web:")) OS.ShellOpen(meta[4..]);
     }
 }

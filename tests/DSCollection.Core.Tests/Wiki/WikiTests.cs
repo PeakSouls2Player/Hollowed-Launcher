@@ -133,7 +133,8 @@ public sealed class WikitextTests
             """);
         Assert.Contains("[i][color=#d8cfbd]Ring named after Havel the Rock.\nBoosts equip load.[/color][/i]", doc.Bbcode);
         Assert.Contains("[table=2]", doc.Bbcode);
-        Assert.Contains("[cell padding=6,2,6,2][url=page:Havel's Ring]Havel's Ring[/url][/cell][cell padding=6,2,6,2]+50% load[/cell]", doc.Bbcode);
+        Assert.Contains("[cell padding=6,2,6,2][url=page:Havel%27s Ring]Havel's Ring[/url][/cell][cell padding=6,2,6,2]+50% load[/cell]", doc.Bbcode);
+        Assert.Equal("Havel's Ring", Wikitext.LinkedPage("Havel%27s Ring"));
         Assert.Contains("Text with [lb]brackets] & & entities.", doc.Bbcode);
     }
 
