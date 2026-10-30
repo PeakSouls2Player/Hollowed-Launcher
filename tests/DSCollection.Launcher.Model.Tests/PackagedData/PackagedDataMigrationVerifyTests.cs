@@ -115,7 +115,7 @@ public sealed class PackagedDataMigrationVerifyTests : IDisposable
         Assert.True(Has(Path.Combine(Real, "archive", "packaged-app", Family), @"backups\ds3\20261030-060817-3874594_DS30000.sl2.bak"));
     }
 
-    [Fact]
+    [SymlinkFact]
     public void Links_in_the_packaged_folder_are_never_followed()
     {
         Put(Source, @"maps\ds3\atlas.json", "{}");

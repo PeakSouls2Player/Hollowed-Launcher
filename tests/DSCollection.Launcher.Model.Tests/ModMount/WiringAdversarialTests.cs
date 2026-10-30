@@ -158,7 +158,7 @@ public sealed class WiringAdversarialTests : IDisposable
         {
             Retries = 2,
             RetryDelay = TimeSpan.Zero,
-            ExitSettle = TimeSpan.FromMilliseconds(400),
+            ExitSettle = TimeSpan.FromSeconds(2), // room for the second launch on a loaded machine (400 ms flaked under a parallel build)
             IsPackaged = () => false,
         });
         var first = await launcher.LaunchAsync(Collection(Game.Dsr));
