@@ -1,4 +1,4 @@
-game	boss_id	models	note	view_yaw
+game	boss_id	models	note	view_yaw	focus
 dsr	asylum-demon	c2232		-40
 dsr	taurus-demon	c2250	
 dsr	bell-gargoyles	c5350	
@@ -13,7 +13,7 @@ dsr	ornstein-and-smough	c5270 c2360
 dsr	pinwheel	c3320	
 dsr	gravelord-nito	c5220	
 dsr	seath-the-scaleless	c5290	
-dsr	four-kings	c5390	
+dsr	four-kings	c5390 c5390	the kings come one after another; two side by side	
 dsr	crossbreed-priscilla	c2730	
 dsr	dark-sun-gwyndolin	c5320	
 dsr	ceaseless-discharge	c5250	
@@ -34,7 +34,7 @@ ds2	ruin-sentinels	c3250 c3250 c3250
 ds2	the-lost-sinner	c6260	
 ds2	belfry-gargoyles	c3240	
 ds2	skeleton-lords	c1540	
-ds2	executioners-chariot	c6191	
+ds2	executioners-chariot	c6191	the two-headed horse, the chariot and the Executioner in one model; from the side so the chariot shows	-70
 ds2	covetous-demon	c5000	
 ds2	mytha-the-baneful-queen	c5010	
 ds2	smelter-demon	c3050	
@@ -65,7 +65,7 @@ ds2	sir-alonne	c6800
 ds2	blue-smelter-demon	c3052	
 ds2	aava-the-kings-pet	c6791	
 ds2	burnt-ivory-king	c6900	
-ds2	lud-and-zallen	c6790	
+ds2	lud-and-zallen	c6790 c6790	Lud and Zallen, the two King's Pets (one model)	
 ds3	iudex-gundyr	c5110	
 ds3	vordt-of-the-boreal-valley	c2240	
 ds3	curse-rotted-greatwood	c5180	
@@ -81,13 +81,13 @@ ds3	dancer-of-the-boreal-valley	c5270
 ds3	dragonslayer-armour	c3160	
 ds3	oceiros-the-consumed-king	c2090	
 ds3	champion-gundyr	c5110	
-ds3	twin-princes	c5250	
+ds3	twin-princes	c5250[0]	Lorian with Lothric on his back (phase two; NpcParam's first row hides Lothric, mesh group 0)	
 ds3	ancient-wyvern	c3141	
-ds3	nameless-king	c5030	c5030 is the King riding the King of the Storm (dragon and rider in one model); c5010, the King on foot, stood tiny beside it	-55
+ds3	nameless-king	c5030	c5030 is the King riding the King of the Storm (dragon and rider in one model); c5010, the King on foot, stood tiny beside it	-55	^King_(?!.*Weapon) 3
 ds3	soul-of-cinder	c5280	
 ds3	champions-gravetender	c6030 human	Gravetender is a human NPC; Greatwolf is c6030
 ds3	sister-friede	c6020		-40
-ds3	demon-prince	c5020	
+ds3	demon-prince	c5020[0] c5020[9]	the Demon in Pain (mesh group 0) and the Demon from Below (group 9), one model	
 ds3	halflight-spear-of-the-church	human	human NPC (c0000 wearing armor): see humans.tsv
 ds3	darkeater-midir	c6211	
 ds3	slave-knight-gael	c6200	

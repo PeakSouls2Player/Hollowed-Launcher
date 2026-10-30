@@ -497,10 +497,38 @@ public partial class BossesPage : Control
         // Height, unless the boss is mostly length (dragons, wolves): outstretched swords don't make a knight "long".
         float span = Math.Max(model.Size.X, model.Size.Z);
         string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
-        stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : size, Mathf.DegToRad(entry.ViewYaw));
+        stage.ShowItem(model.Part, model.Partial ? $"{size}  ·  part of this fight is missing from the game files" : size, Mathf.DegToRad(entry.ViewYaw),
+            focus: FocusOf(model.Part, entry.Focus));
         // The Smelter Demon's fire, Gwyn's sword, the Nameless King's lightning (data/bosses/fx.tsv).
         BossFx.Attach(stage, game, boss.Id, model.Part);
         return true;
+    }
+
+    /// <summary>
+    /// The box round the vertices carried mostly by the bones models.tsv's focus names ("&lt;regex&gt; [room]"), grown by
+    /// its room (default 1.3) about its centre. Null without a focus or when no bone matches.
+    /// </summary>
+    static Aabb? FocusOf(DSCollection.Launcher.Model.Models.PartModel part, string focus)
+    {
+        var f = focus.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (f.Length == 0) return null;
+        var bones = new System.Text.RegularExpressions.Regex(f[0]);
+        float room = f.Length > 1 && float.TryParse(f[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float r) ? r : 1.3f;
+        var matching = part.NodeNames.Select(n => bones.IsMatch(n.Trim())).ToArray();
+        Vector3 min = Vector3.One * float.MaxValue, max = Vector3.One * float.MinValue;
+        foreach (var m in part.Meshes)
+            for (int v = 0; v * 3 + 2 < m.Positions.Length; v++)
+            {
+                int best = -1; float weight = -1;
+                for (int k = 0; k < 4 && v * 4 + k < m.Weights.Length; k++)
+                    if (m.Weights[v * 4 + k] > weight) { weight = m.Weights[v * 4 + k]; best = m.Bones[v * 4 + k]; }
+                if (best < 0 || best >= matching.Length || !matching[best]) continue;
+                var p = new Vector3(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]);
+                min = min.Min(p); max = max.Max(p);
+            }
+        if (min.X > max.X) return null;
+        var size = (max - min) * room;
+        return new Aabb((min + max) / 2 - size / 2, size);
     }
 
     async void LoadInfo(Game game, BossEntry boss, int generation, Func<int> latest, Action<BossInfo> show)

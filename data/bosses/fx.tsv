@@ -43,8 +43,8 @@ ds3	old-demon-king	light	#ff6020	glow	1
 ds3	demon-prince	flame	#ff6a20	glow	0.8
 ds3	demon-prince	ember	#ffa050	glow	0.8
 ds3	demon-prince	glow	#ff6a20	glow	1
-ds3	nameless-king	arc	#cfe4ff	mesh:Sword	1	lightning along the Storm Curved Sword (two chrs side by side: bones merged away, so by mesh)
-ds3	nameless-king	light	#a8c8ff	mesh:Sword	0.8
+ds3	nameless-king	arc	#cfe4ff	mesh:Sword	0.45	lightning along the Storm Curved Sword (two chrs side by side: bones merged away, so by mesh)
+ds3	nameless-king	light	#a8c8ff	mesh:Sword	0.5
 dsr	manus-father-of-the-abyss	mist	#2a1838	all	0.9	the Abyss seeping off him
 dsr	manus-father-of-the-abyss	ember	#7a4aa8	bone:R_weapon	0.4
 ds3	darkeater-midir	mist	#24142e	not-bone:Weapon	0.8	darkness off the Darkeater

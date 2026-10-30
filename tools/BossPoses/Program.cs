@@ -26,7 +26,8 @@ var lines = File.ReadAllLines(tsv);
 bool codex = lines[0].Split('\t').Contains("pose");
 var rows = lines.Skip(1).Select(l => l.Split('\t')).Where(f => f.Length > 2 && f[0] == game).ToList();
 var chrs = rows.Where(f => only.Count == 0 || only.Contains(f[1]) || only.Contains(f[2]))
-    .SelectMany(f => f[2].Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(c => c.StartsWith('c')).Distinct().ToList();
+    .SelectMany(f => f[2].Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(c => c.StartsWith('c'))
+    .Select(c => c.Split('[')[0]).Distinct().ToList(); // "c5020[9]": the chr with only some mesh groups shown
 // A chr shown at rest on any of its pages stands idle.
 var idle = codex ? rows.Where(f => f.Length > 3 && f[3] == "idle").Select(f => f[2]).ToHashSet() : [];
 int ok = 0;
@@ -49,7 +50,7 @@ foreach (var chr in chrs)
         Console.WriteLine($"{chr}: {clipName} frame {frame:0.#}, {pose.Count} bones{(Readability.Last is { } r ? $"; {r}" : "")}");
         ok++;
     }
-    catch (Exception ex) { Console.WriteLine($"{chr}: FAILED {ex.GetType().Name}: {ex.Message}"); }
+    catch (Exception ex) { Console.WriteLine($"{chr}: FAILED {ex.GetType().Name}: {(ex.InnerException ?? ex).Message}"); }
 }
 Console.WriteLine($"{ok}/{chrs.Count} posed");
 // readability-<game>.tsv: each pose's scores, for finding lords whose head the pose hides and the view_yaw that shows it.
@@ -64,26 +65,52 @@ string Find(string file) => dirs.Select(d => Path.Combine(d, file)).FirstOrDefau
 {
     var ani = BND3.Read(Find(chr + ".anibnd.dcx"));
     var skel = Ds1AnimBridge.ReadSkeleton(new HkTagfile(FileNamed(ani, "skeleton.hkx")!));
-    var (name, bytes) = PickClip(ani, n => n.StartsWith("a00_") && int.TryParse(n[4..8], out int id) ? id : -1, still);
+    var (name, bytes) = PickClip(ani, n => n.StartsWith("a00_") && int.TryParse(n[4..8], out int id) ? id : -1, still, Chosen(chr));
     var anim = new HkSplineAnim(new HkTagfile(bytes));
     var flver = FLVER2.Read(PartFlver(BND3.Read(Find(chr + ".chrbnd.dcx")), chr));
-    return Pose(name, anim, skel, flver, still);
+    return Pose(name, anim, skel, flver, still, Chosen(chr));
+}
+
+// Bodies whose default pick reads badly name their clip (a part of its file name), and optionally its frame and
+// "rotations only". BOSSPOSE_CLIP / BOSSPOSE_FRAME / BOSSPOSE_ROT=1 override for looking at one.
+// - DSR c5390 (the Four Kings): their attack clips stretch the limbs through translation tracks (an arm became a 6 m
+//   pole, the legs stilts); their rotations alone keep the body's own proportions.
+// - DSR c2360 (Smough): a00_3000 rolls him onto his back mid-swing; a00_3004's overhead hammer keeps him upright.
+static ClipChoice? Chosen(string chr)
+{
+    var known = new Dictionary<string, ClipChoice>
+    {
+        ["c5390"] = new("a00_3000", null, true),
+        ["c2360"] = new("a00_3004", null, false),
+    };
+    var env = Environment.GetEnvironmentVariable("BOSSPOSE_CLIP");
+    float? frame = float.TryParse(Environment.GetEnvironmentVariable("BOSSPOSE_FRAME"), NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? f : null;
+    bool rot = Environment.GetEnvironmentVariable("BOSSPOSE_ROT") == "1";
+    if (env != null) return new ClipChoice(env, frame, rot);
+    return known.TryGetValue(chr, out var c) ? c with { Frame = frame ?? c.Frame, RotationsOnly = rot || c.RotationsOnly } : null;
 }
 
 (string, float, List<(string, Matrix4x4)>) Ds3(string chr, bool still)
 {
-    var ani = BND4.Read(Find(chr + ".anibnd.dcx"));
     var chrbnd = BND4.Read(Find(chr + ".chrbnd.dcx"));
+    var flver = FLVER2.Read(PartFlver(chrbnd, chr));
+    // Chrs without clips of their own (c1442's anibnd holds only a placeholder) move with another's: SharedAnibnd.
+    bool HasClips(IBinder b) => b.Files.Any(f => Path.GetFileName(f.Name.Replace('\\', '/')).StartsWith("a000_", StringComparison.OrdinalIgnoreCase));
+    var ani = BND4.Read(Find(chr + ".anibnd.dcx"));
+    if (!HasClips(ani) && SharedAnibnd(flver, chr) is { } shared) ani = BND4.Read(shared);
     // DS3's Skeleton.HKX has no type section; the chr's ragdoll .HKX donates hkaSkeleton's layout (as GearPort does).
     var skelPf = new HkPackfile(FileNamed(ani, "skeleton.hkx")!);
     var donor = chrbnd.Files.FirstOrDefault(f => f.Name.EndsWith(chr + ".hkx", StringComparison.OrdinalIgnoreCase));
+    // A chr without a ragdoll (c6310 Filianore) borrows the type section of any other chr's: the layout is the game's.
+    donor ??= dirs.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "c*.chrbnd.dcx")).Select(p => BND4.Read(p).Files
+        .FirstOrDefault(f => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f.Name), @"^c\d{4}\.hkx$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+        .FirstOrDefault(f => f != null);
     if (donor != null) skelPf.AdoptTypes(new HkPackfile(donor.Bytes));
     var readSkeleton = typeof(Ds3AnimSource).GetMethod("ReadSkeleton", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
     var skel = (Ds1AnimBridge.Ds1Skeleton)readSkeleton.Invoke(null, [skelPf])!;
-    var (name, bytes) = PickClip(ani, n => n.StartsWith("a000_") && int.TryParse(n[5..11], out int id) ? id : -1, still);
+    var (name, bytes) = PickClip(ani, n => n.StartsWith("a000_") && int.TryParse(n[5..11], out int id) ? id : -1, still, Chosen(chr));
     var anim = Ds3AnimSource.ReadClip(bytes).Anim;
-    var flver = FLVER2.Read(PartFlver(chrbnd, chr));
-    return Pose(name, anim, skel, flver, still);
+    return Pose(name, anim, skel, flver, still, Chosen(chr));
 }
 
 static byte[]? FileNamed(IBinder bnd, string name) =>
@@ -97,10 +124,14 @@ static byte[] PartFlver(IBinder bnd, string chr) =>
 /// The first attack clip: 3000 if present, else the lowest id in 3000..3999, else the lowest id over 0. Standing
 /// <paramref name="still"/>: the idle, id 0 (else the lowest id under 1000).
 /// </summary>
-static (string, byte[]) PickClip(IBinder ani, Func<string, int> idOf, bool still = false)
+static (string, byte[]) PickClip(IBinder ani, Func<string, int> idOf, bool still = false, ClipChoice? chosen = null)
 {
     var clips = ani.Files.Select(f => (Name: Path.GetFileName(f.Name.Replace('\\', '/')).ToLowerInvariant(), f.Bytes))
         .Select(c => (c.Name, c.Bytes, Id: idOf(c.Name))).Where(c => c.Id >= 0 && c.Bytes.Length > 0).ToList();
+    // BOSSPOSE_LIST=1 prints the clips.
+    if (Environment.GetEnvironmentVariable("BOSSPOSE_LIST") == "1") foreach (var c in clips) Console.WriteLine($"  {c.Name}\t{c.Bytes.Length}");
+    if (!still && chosen != null && clips.FirstOrDefault(c => c.Name.Contains(chosen.Clip, StringComparison.OrdinalIgnoreCase)) is { Name: not null } named)
+        return (named.Name, named.Bytes);
     var rest = clips.Where(c => c.Id < 1000).OrderBy(c => c.Id).FirstOrDefault();
     if (still && rest.Name != null) return (rest.Name, rest.Bytes);
     var pick = clips.Where(c => c.Id >= 3000 && c.Id < 4000).OrderBy(c => c.Id).FirstOrDefault();
@@ -110,8 +141,15 @@ static (string, byte[]) PickClip(IBinder ani, Func<string, int> idOf, bool still
 }
 
 /// <summary>Samples the clip's most striking middle frame and turns it into bind -> posed matrices per FLVER node.</summary>
-static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim anim, Ds1AnimBridge.Ds1Skeleton skel, FLVER2 flver, bool still = false)
+static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim anim, Ds1AnimBridge.Ds1Skeleton skel, FLVER2 flver, bool still = false, ClipChoice? chosen = null)
 {
+    bool rotOnly = chosen?.RotationsOnly == true;
+    // Rotations only: each bone keeps its bind offset from its parent and its size.
+    (Vector3 T, Quaternion R, Vector3 S) Sample(int track, float frame, Vector3 bindT)
+    {
+        var (T, R, S) = anim.Sample(track, frame);
+        return rotOnly ? (bindT, R, Vector3.One) : (T, R, S);
+    }
     // Havok bone -> track.
     var trackOf = new Dictionary<string, int>();
     for (int t = 0; t < anim.TrackCount && t < anim.TrackToBone.Length; t++)
@@ -132,7 +170,7 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
             var node = flver.Nodes[j];
             if (node.ParentIndex >= 0 && trackOf.TryGetValue(node.Name.Trim(), out int tj))
             {
-                var (T, R, S) = anim.Sample(tj, f);
+                var (T, R, S) = Sample(tj, f, node.Translation);
                 if (S.LengthSquared() < 1e-6f) S = Vector3.One;
                 m *= Matrix4x4.CreateScale(S) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(R)) * Matrix4x4.CreateTranslation(T);
             }
@@ -167,6 +205,7 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
     // Of the most active frames, one that keeps the head in view (Readability); then the view_yaw that shows it best.
     var samples = Readability.Samples(flver);
     if (!still && candidates.Count > 0) best = Readability.Choose(candidates, f => At(f), flver, samples);
+    if (chosen?.Frame is float fixedFrame) best = Math.Clamp(fixedFrame, 0, n - 1);
     var result = At(best);
     Readability.Note(clip, best, flver, samples, result);
     return (clip, best, result);
@@ -182,7 +221,7 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
             var pl = local;
             if (trackOf.TryGetValue(node.Name.Trim(), out int t))
             {
-                var (T, R, S) = anim.Sample(t, frame);
+                var (T, R, S) = Sample(t, frame, node.Translation);
                 // BOSSPOSE_REF=1 writes the Havok reference pose instead: every matrix should come out as identity, which
                 // checks that Havok and FLVER bones agree (they do for DSR and DS3 once the root keeps its bind transform).
                 if (Environment.GetEnvironmentVariable("BOSSPOSE_REF") == "1")
@@ -211,7 +250,7 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
             Matrix4x4 local;
             if (trackOf.TryGetValue(skel.Names[hb], out int ht))
             {
-                var (T, R, S) = anim.Sample(ht, frame);
+                var (T, R, S) = Sample(ht, frame, new Vector3(skel.RefPos[hb][0], skel.RefPos[hb][1], skel.RefPos[hb][2]));
                 if (S.LengthSquared() < 1e-6f) S = Vector3.One;
                 local = Matrix4x4.CreateScale(S) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(R)) * Matrix4x4.CreateTranslation(T);
             }
@@ -286,7 +325,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     var flver = FLVER2.Read(bnd.Files.First(f => f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes);
     // Colour variants (c3052, the Blue Smelter) share their base chr's animations (c3050).
     string? AnibndOf(string c) => dirs.Select(d => Path.Combine(d, c + ".anibnd.dcx")).Concat(dirs.Select(d => Path.Combine(d, c + ".anibnd"))).FirstOrDefault(File.Exists);
-    var anibndPath = AnibndOf(chr) ?? AnibndOf(chr[..^1] + "0") ?? throw new FileNotFoundException(chr + ".anibnd");
+    var anibndPath = AnibndOf(chr) ?? AnibndOf(chr[..^1] + "0") ?? SharedAnibnd(flver, chr) ?? throw new FileNotFoundException(chr + ".anibnd");
     var ani = BND4.Read(anibndPath);
     var nmbFile = ani.Files.First(f => f.Name.EndsWith(".nmb", StringComparison.OrdinalIgnoreCase));
     var nmb = NmbFile.Read(nmbFile.Bytes);
@@ -461,6 +500,49 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
 }
 
 /// <summary>
+/// Chrs with no animations of their own (DS2 NPC bodies such as c7050 Strowen and c3310 the Drakekeeper; DS3's c1442,
+/// whose anibnd holds only a placeholder) move with another chr's, and nothing in the params names which. DS2: the
+/// anibnd whose Morpheme rig shares the most bone names with the model; DS3: the chr with clips whose model shares the
+/// most (Jaccard, at least 0.6, or 0.45 within the model's own family: c7050..c7059). A model and the skeleton built
+/// for it match bone for bone.
+/// </summary>
+string? SharedAnibnd(FLVER2 flver, string chr)
+{
+    var names = flver.Nodes.Select(n => n.Name.Trim()).Where(n => n.Length > 0).ToHashSet();
+    string? best = null; double bestScore = 0;
+    foreach (var path in dirs.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "c*.anibnd*")))
+    {
+        string other = Path.GetFileName(path)[..5];
+        if (other == chr) continue;
+        try
+        {
+            HashSet<string> bones;
+            var ani = BND4.Read(path);
+            if (game == "ds2")
+            {
+                var nmbFile = ani.Files.FirstOrDefault(f => f.Name.EndsWith(".nmb", StringComparison.OrdinalIgnoreCase));
+                if (nmbFile == null) continue;
+                var nmb = NmbFile.Read(nmbFile.Bytes);
+                bones = NmbRig.Read(nmb.Bundles[nmb.IndexOf(1)].Data).Names.ToHashSet();
+            }
+            else
+            {
+                if (!ani.Files.Any(f => Path.GetFileName(f.Name.Replace('\\', '/')).StartsWith("a000_", StringComparison.OrdinalIgnoreCase))) continue;
+                if (dirs.Select(d => Path.Combine(d, other + ".chrbnd.dcx")).FirstOrDefault(File.Exists) is not { } chrbnd) continue;
+                bones = FLVER2.Read(PartFlver(BND4.Read(chrbnd), other)).Nodes.Select(n => n.Name.Trim()).Where(n => n.Length > 0).ToHashSet();
+            }
+            double score = (double)names.Count(bones.Contains) / names.Union(bones).Count();
+            if (Environment.GetEnvironmentVariable("BOSSPOSE_LIST") == "1" && score > 0.3) Console.WriteLine($"  rig {other}: {score:0.00}");
+            double needed = other[..4] == chr[..4] ? 0.45 : 0.6;
+            if (score >= needed && score > bestScore) { bestScore = score; best = path; }
+        }
+        catch (Exception) { }
+    }
+    if (best != null) Console.WriteLine($"  animations from {Path.GetFileName(best)} (bone match {bestScore:0.00})");
+    return best;
+}
+
+/// <summary>
 /// How the body stands at a frame (Morpheme rig, Z up): the pelvis's lean from its bind lean, the head's height as a
 /// share of its bind height, and whether that is upright (lean at most 35 degrees, head at least 65% as high: a deep
 /// crouch, c1060's casting bow, spreads the robe on the floor and reads as lying down). With <paramref name="keepLevel"/>
@@ -570,3 +652,6 @@ static float Tilt(Matrix4x4 bind, Matrix4x4 posed, int vertical = 1)
     // Compare only how far each leans from the vertical, so a turn about the vertical is not counted.
     return MathF.Abs(MathF.Acos(Math.Clamp(MathF.Abs(V(b)), 0, 1)) - MathF.Acos(Math.Clamp(MathF.Abs(V(p)), 0, 1))) * 180 / MathF.PI;
 }
+
+/// <summary>A clip picked by hand (a part of its file name), optionally its frame, and whether only its rotations apply.</summary>
+record ClipChoice(string Clip, float? Frame, bool RotationsOnly);

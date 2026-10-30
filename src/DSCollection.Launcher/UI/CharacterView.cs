@@ -649,7 +649,9 @@ public partial class CharacterView : SubViewportContainer
     /// <param name="startYaw">Where the turn starts, in radians (a boss's view_yaw); null carries on from the last.</param>
     /// <param name="frameAs">Frames the model as if its longest side were this many metres (at least its own), so a
     /// dagger stands smaller on the stage than a greatsword; null fills the stage.</param>
-    public void ShowItem(PartModel model, string caption, float? startYaw = null, float? frameAs = null)
+    /// <param name="focus">A part of the model to frame and turn about instead of the whole (in the model's space): the
+    /// Nameless King on his dragon's neck, which would leave him a speck in the 48 m of dragon.</param>
+    public void ShowItem(PartModel model, string caption, float? startYaw = null, float? frameAs = null, Aabb? focus = null)
     {
         _generation++;
         Clear();
@@ -657,20 +659,23 @@ public partial class CharacterView : SubViewportContainer
         if (Meshes.Build(model, model.Meshes) is not { } mesh) { SetStatus($"{caption}: no model"); return; }
         var aabb = mesh.GetAabb();
         var holder = new Node3D();
-        // Stand the item on the floor, centred.
-        holder.Position = new Vector3(-aabb.GetCenter().X, -aabb.Position.Y + 0.05f, -aabb.GetCenter().Z);
+        // Stand the item on the floor, centred (on the focus, when there is one).
+        var axis = (focus ?? aabb).GetCenter();
+        holder.Position = new Vector3(-axis.X, -aabb.Position.Y + 0.05f, -axis.Z);
         holder.AddChild(ItemMesh = new MeshInstance3D { Mesh = mesh });
         _stage.AddChild(holder);
-        float size = Mathf.Max(aabb.Size.X, Mathf.Max(aabb.Size.Y, aabb.Size.Z));
+        var framed = focus ?? aabb;
+        float size = Mathf.Max(framed.Size.X, Mathf.Max(framed.Size.Y, framed.Size.Z));
         float frame = Mathf.Max(size, frameAs ?? size);
         float grow = size > 0 ? frame / size : 1f;
         // Aimed a little below the middle, so a tall boss's feet clear the caption under the stage.
-        _lookY = 0.05f + aabb.Size.Y * 0.46f;
-        _height = _lookY + frame * 0.15f;
+        _lookY = 0.05f + (focus is { } f ? f.GetCenter().Y - aabb.Position.Y : aabb.Size.Y * 0.46f);
+        // A focus (a rider) is seen from above, over the body around it.
+        _height = _lookY + frame * (focus != null ? 0.55f : 0.15f);
         // Fitted to the model's height and the circle it sweeps turning: flat, wide bosses (dragons) come closer.
         float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
         _minZoom = Mathf.Clamp(size * 0.45f, 0.25f, MinDistance);
-        _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z) * grow, _camera.Fov, aspect, frame * 2.4f),
+        _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(framed.Size.X, framed.Size.Y, framed.Size.Z) * grow, _camera.Fov, aspect, frame * 2.4f),
             _minZoom, MaxDistance);
         // StageFraming leaves room for any model; a showcase can stand a little closer and let it fill the stage.
         if (_showcase) _targetDistance = Mathf.Max(_minZoom, _targetDistance * 0.88f);

@@ -50,13 +50,30 @@ public sealed class BossModels
         Entry(game, bossId) is { } entry ? LoadModels(game, $"{game}_{bossId}", entry.Models) : null;
 
     /// <summary>Any chr models side by side, shown, textured and posed as a boss's are (the Codex's enemies). Null when none load.</summary>
+    /// <remarks>
+    /// A chr may name the #NN# mesh groups it shows, overriding NpcParam: "c5020[0]" and "c5020[9]" are the Demon in Pain
+    /// and the Demon from Below (one model, one group each); "c5250[0]" is Lorian with Lothric on his back (phase two).
+    /// </remarks>
     public BossModel? LoadModels(Game game, string name, IReadOnlyList<string> chrs)
     {
-        var parts = chrs.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Posed(game, Textured(Shown(game, p!)))).ToList();
+        var parts = chrs.Select(m => (Part: LoadChr(game, ChrOf(m)), Groups: GroupsOf(m))).Where(x => x.Part != null)
+            .Select(x => Posed(game, Textured(Shown(game, x.Part!, x.Groups)))).ToList();
         if (parts.Count == 0) return null;
         var merged = SideBySide(name, parts);
         var (min, max) = Bounds(merged);
         return new BossModel(merged, max - min, parts.Count < chrs.Count);
+    }
+
+    /// <summary>The chr of a models.tsv entry: "c5020[9]" is c5020.</summary>
+    static string ChrOf(string entry) => entry.IndexOf('[') is int at and > 0 ? entry[..at] : entry;
+
+    /// <summary>The mesh groups a models.tsv entry names ("c5020[0,2]"), or null to follow NpcParam.</summary>
+    static IReadOnlySet<int>? GroupsOf(string entry)
+    {
+        int at = entry.IndexOf('[');
+        if (at < 0 || !entry.EndsWith(']')) return null;
+        return entry[(at + 1)..^1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(g => int.TryParse(g, out int n) ? n : -1).Where(n => n >= 0).ToHashSet();
     }
 
     /// <summary>One chr model, in its bind pose, with every texture its files hold.</summary>
@@ -165,10 +182,10 @@ public sealed class BossModels
     /// Drops the #NN# meshes the boss does not show: alternate weapons and phase pieces (Soul of Cinder's five weapon
     /// forms, Midir's crystal beam). NpcParam's modelDispMaskNN says which show; without it, only the lowest group.
     /// </summary>
-    PartModel Shown(Game game, PartModel p)
+    PartModel Shown(Game game, PartModel p, IReadOnlySet<int>? groups = null)
     {
         if (!p.Meshes.Any(m => m.MaskGroup >= 0)) return p;
-        IReadOnlySet<int>? visible = int.TryParse(p.Name.AsSpan(1), out int chr) ? _masks(game)?.Visible(chr) : null;
+        IReadOnlySet<int>? visible = groups ?? (int.TryParse(p.Name.AsSpan(1), out int chr) ? _masks(game)?.Visible(chr) : null);
         visible ??= new HashSet<int> { p.Meshes.Where(m => m.MaskGroup >= 0).Min(m => m.MaskGroup) };
         var meshes = p.Meshes.Where(m => m.MaskGroup < 0 || visible.Contains(m.MaskGroup)).ToList();
         // A default row that shows nothing at all (Demon Prince's) is not what the fight shows: take the lowest group.
@@ -413,7 +430,7 @@ public sealed class BossModels
         var lines = File.ReadAllLines(path);
         var header = lines.FirstOrDefault()?.Split('\t') ?? [];
         int Col(string name) => Array.IndexOf(header, name);
-        int game = Col("game"), id = Col("boss_id"), models = Col("models"), note = Col("note"), yaw = Col("view_yaw");
+        int game = Col("game"), id = Col("boss_id"), models = Col("models"), note = Col("note"), yaw = Col("view_yaw"), focus = Col("focus");
         foreach (var line in lines.Skip(1))
         {
             var f = line.Split('\t');
@@ -422,7 +439,7 @@ public sealed class BossModels
             if (g == null || Get(id).Length == 0) continue;
             var chrs = Get(models).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(m => m.StartsWith('c')).ToList();
             float viewYaw = float.TryParse(Get(yaw), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
-            table[(g.Value, Get(id))] = new BossModelEntry(Get(id), chrs, Get(note), viewYaw);
+            table[(g.Value, Get(id))] = new BossModelEntry(Get(id), chrs, Get(note), viewYaw, Get(focus));
         }
         return table;
     }
@@ -485,9 +502,11 @@ public sealed class NpcDisplayMasks
 /// <summary>
 /// A boss's row in data/bosses/models.tsv: its chr models (none for armoured human NPCs), a note, and the stage's
 /// starting turn in degrees (view_yaw, the turntable's; positive brings the camera round to the boss's right): the
-/// Looking Glass Knight's mirror shield, held out in front, hides him from straight ahead.
+/// Looking Glass Knight's mirror shield, held out in front, hides him from straight ahead. Focus, when set, is a regex of
+/// bones the stage frames and turns about instead of the whole model, then how much room to leave round them
+/// ("^King_(?!.*Weapon) 3": the Nameless King, his sword left out, with room for his dragon's head and wings).
 /// </summary>
-public sealed record BossModelEntry(string BossId, IReadOnlyList<string> Models, string Note, float ViewYaw = 0);
+public sealed record BossModelEntry(string BossId, IReadOnlyList<string> Models, string Note, float ViewYaw = 0, string Focus = "");
 
 /// <summary>A loaded boss: the merged part, its real size in metres, and whether some of its models were missing.</summary>
 public sealed record BossModel(PartModel Part, Vector3 Size, bool Partial)
