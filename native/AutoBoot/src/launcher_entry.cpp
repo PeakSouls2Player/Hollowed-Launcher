@@ -143,7 +143,7 @@ bool InExec(const std::vector<Region>& regions, uintptr_t at) {
 
 uint8_t* FindBytes(const std::vector<Region>& regions, const char* bytes, size_t n) {
     for (const auto& r : regions) {
-        if (r.exec || static_cast<size_t>(r.end - r.start) < n) continue;
+        if (static_cast<size_t>(r.end - r.start) < n) continue;
         for (uint8_t* p = r.start; p + n <= r.end; p++) {
             p = static_cast<uint8_t*>(memchr(p, bytes[0], static_cast<size_t>(r.end - p) - n + 1));
             if (!p) break;
@@ -153,7 +153,9 @@ uint8_t* FindBytes(const std::vector<Region>& regions, const char* bytes, size_t
     return nullptr;
 }
 
-// The class's primary vtable (complete object locator with offset 0), or 0.
+// The class's primary vtable (complete object locator with offset 0), or 0. Every readable
+// region is searched, executable ones too: in the running, unpacked DS3 the RTTI data lies in
+// pages marked executable (real run 2026-10-30: nothing was found while those were skipped).
 uintptr_t FindVtable(const std::vector<Region>& regions, uintptr_t base, const std::string& name) {
     std::string mangled = ".?AV" + name + "@@";
     uint8_t* text = FindBytes(regions, mangled.c_str(), mangled.size() + 1);  // with its NUL
@@ -161,7 +163,7 @@ uintptr_t FindVtable(const std::vector<Region>& regions, uintptr_t base, const s
     uint32_t tdRva = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(text) - 0x10 - base);
     uintptr_t col = 0;
     for (const auto& r : regions) {
-        if (r.exec || col) continue;
+        if (col) continue;
         auto* p = reinterpret_cast<uint32_t*>((reinterpret_cast<uintptr_t>(r.start) + 3) & ~uintptr_t(3));
         for (; reinterpret_cast<uint8_t*>(p + 6) <= r.end; p++) {
             if (p[3] != tdRva || p[0] != 1 || p[1] != 0) continue;
@@ -173,7 +175,6 @@ uintptr_t FindVtable(const std::vector<Region>& regions, uintptr_t base, const s
     }
     if (!col) return 0;
     for (const auto& r : regions) {
-        if (r.exec) continue;
         auto* q = reinterpret_cast<uintptr_t*>((reinterpret_cast<uintptr_t>(r.start) + 7) & ~uintptr_t(7));
         for (; reinterpret_cast<uint8_t*>(q + 2) <= r.end; q++)
             if (*q == col) return reinterpret_cast<uintptr_t>(q + 1);
