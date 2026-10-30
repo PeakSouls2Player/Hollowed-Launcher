@@ -32,11 +32,13 @@ static const Build kBuilds[] = {
 
 static const Build* g_build = nullptr;
 static GameId g_game = GameId::Unknown;
+static uintptr_t g_ds2GameManager = 0;  // DS2: the GameManagerImp static, from the boot's state scan
 static std::atomic<bool> g_checked{false};
 static std::string g_describe = "not checked";
 
 bool Init(const GameState& state) {
     g_game = state.Game();
+    if (g_game == GameId::Ds2) g_ds2GameManager = state.Address("GameManagerImp");
     if (g_build) return true;
     uintptr_t world = state.Address("WorldChrMan");
     if (!world) {
@@ -183,10 +185,57 @@ static bool Warp(int id, std::string& why) {
 
 }  // namespace dsr
 
+// DS2 SotFS: also found by pattern at call time. Facts from DS2S META (Nordgaren, MIT;
+// Util/DS2SOffsets.cs, Util/DS2SHook.cs Warp, Resources/Assembly/BonfireWarp.txt). No code copied.
+namespace ds2 {
+
+// [[GameManagerImp] + 0x70] = the event manager.
+static uintptr_t EventManager() {
+    uintptr_t gm = 0, em = 0;
+    if (!g_ds2GameManager || !ReadPtr(g_ds2GameManager, gm) || !gm) return 0;
+    if (!ReadPtr(gm + 0x70, em)) return 0;
+    return em;
+}
+
+// Bonfire levels: [[eventManager + 0x58] + 0x20], 0x18-byte entries in bonfire id order, the
+// level byte at +2 (DS2S META: Fire Keepers' Dwelling 0x2, The Far Fire 0x1A, Cardinal Tower
+// 0x32). The id is taken to be the ushort at +0; a bonfire that is not found reads unknown.
+static int Level(int id) {
+    uintptr_t em = EventManager(), table = 0;
+    if (!em || !FollowChain(em + 0x58, {0x20}, table) || !ReadPtr(table, table) || !table) return -2;
+    for (int i = 0; i < 400; i++) {
+        uint8_t entry[4] = {};
+        if (!SafeRead(reinterpret_cast<void*>(table + i * 0x18), entry, sizeof(entry))) return -2;
+        if ((entry[0] | entry[1] << 8) == id) return entry[2];
+    }
+    return -1;
+}
+
+static bool Warp(int id, std::string& why) {
+    if (id <= 0 || id > 0xFFFF) { why = "not a DS2 bonfire id"; return false; }
+    uintptr_t em = EventManager(), warpManager = 0;
+    if (!em || !ReadPtr(em + 0x70, warpManager) || !warpManager) { why = "warp manager not set yet"; return false; }
+    auto setTarget = dsr::Function("48 89 5C 24 08 48 89 74 24 20 57 48 83 EC 60 0F B7 FA");
+    auto warp = dsr::Function("40 53 48 83 EC 60 8B 02 48 8B D9 89 01 8B 42 04");
+    if (!setTarget || !warp) { why = "a pattern did not match exactly once"; return false; }
+    // What the bonfire menu does: build the warp target for the bonfire, hand it to the warp manager.
+    alignas(16) uint8_t target[0x200] = {};
+    auto made = reinterpret_cast<void* (*)(void*, int, int)>(setTarget)(target, id, 2);
+    if (!made) { why = "the game made no warp target"; return false; }
+    reinterpret_cast<void (*)(uintptr_t, void*)>(warp)(warpManager, made);
+    return true;
+}
+
+}  // namespace ds2
+
 int BonfireLit(int id, uint32_t flag) {
     if (g_game == GameId::Dsr) {
         int state = dsr::BonfireState(id);
         return state <= -2 ? -1 : (state >= 10 ? 1 : 0);
+    }
+    if (g_game == GameId::Ds2) {
+        int level = ds2::Level(id);
+        return level < 0 ? -1 : (level > 0 ? 1 : 0);
     }
     if (flag) return EventFlag(flag);
     return -1;
@@ -198,6 +247,7 @@ std::string WarpFailure() { return g_warpWhy; }
 bool WarpToBonfire(int id) {
     g_warpWhy.clear();
     if (g_game == GameId::Dsr) return dsr::Warp(id, g_warpWhy);
+    if (g_game == GameId::Ds2) return ds2::Warp(id, g_warpWhy);
     if (!g_build || !g_build->luaWarp || id <= 1000) {
         g_warpWhy = g_build ? "bad bonfire id" : "no known build";
         return false;

@@ -33,6 +33,17 @@ public static class BonfireBoot
         return settings with { WarpBonfire = bonfireId, WarpFlag = null };
     }
 
+    /// <summary>
+    /// DS2 settings for booting to a bonfire by its id (MapObjectBonfireParam, as in data/difficulty/bonfires.tsv:
+    /// The Far Fire 4650). The DLL checks the bonfire's level in the game's table is above 0 first.
+    /// </summary>
+    public static AutoBootSettings Ds2(AutoBootSettings settings, int bonfireId)
+    {
+        if (bonfireId <= 0 || bonfireId > ushort.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(bonfireId), bonfireId, "Not a DS2 bonfire id.");
+        return settings with { WarpBonfire = bonfireId, WarpFlag = null };
+    }
+
     /// <summary>DS3 settings for booting to the bonfire with this lit flag.</summary>
     public static AutoBootSettings Ds3(AutoBootSettings settings, uint litFlag) =>
         settings with { WarpBonfire = Ds3EntityFromLitFlag(litFlag), WarpFlag = litFlag };

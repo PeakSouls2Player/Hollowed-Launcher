@@ -224,7 +224,7 @@ static void DumpImage(GameId game) {
 static void WarpToBonfire(const Config& c, GameState& state) {
     const ULONGLONG start = GetTickCount64();
     calls::Init(state);  // DS3 needs its build anchor; DSR finds its calls by pattern
-    if (c.warpFlag || state.Game() == GameId::Dsr) {
+    if (c.warpFlag || state.Game() != GameId::Ds3) {
         int lit = calls::BonfireLit(c.warpBonfire, c.warpFlag);
         if (lit != 1) {
             Log("WARP not-lit: bonfire %d, flag %lu reads %d; staying where the save put us", c.warpBonfire,
