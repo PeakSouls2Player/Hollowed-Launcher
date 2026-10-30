@@ -43,17 +43,42 @@ public static class CodexModelAssets
         return hit == null ? null : new CodexModelSource.Item(hit.Game, title, hit);
     }
 
-    /// <summary>An item's DS3 part (a DS1 or DS2 item's DS3 counterpart), off the main thread; null when there is none.</summary>
-    public static Task<PartModel?> ItemAsync(LoreEntry e) => CharacterAssets.ItemPartAsync(e.Game, new InventoryItem(e.Category, e.Id, 1));
+    /// <summary>An item drawn in 3D: its part, and whether that is its own game's (false: its DS3 counterpart).</summary>
+    public sealed record ItemModel(PartModel Part, bool Own);
+
+    /// <summary>Weapons, shields, catalysts and armor have parts; rings, goods and spells never do.</summary>
+    public static bool MayHaveModel(ItemCategory category) => category is ItemCategory.Weapon or ItemCategory.Armor;
+
+    /// <summary>
+    /// An item as the Codex and the Inventory draw it: its own game's part, the DS3 counterpart only where that is
+    /// missing. Off the main thread; null when the player's game data has no part for it.
+    /// </summary>
+    public static async Task<ItemModel?> ItemModelAsync(Game game, InventoryItem item)
+    {
+        if (!MayHaveModel(item.Category)) return null;
+        var part = await OwnItemAsync(game, item.Category, item.Id).ConfigureAwait(false);
+        bool own = part != null || game == Game.Ds3;
+        part ??= await CharacterAssets.ItemPartAsync(game, item).ConfigureAwait(false);
+        return part == null ? null : new ItemModel(part, own);
+    }
+
+    /// <summary>The stage's caption for an item: its length, and when it is drawn as its DS3 counterpart.</summary>
+    public static string Caption(ItemModel model)
+    {
+        var size = SizeOf(model.Part);
+        float length = Math.Max(size.X, Math.Max(size.Y, size.Z));
+        string body = model.Own ? "" : "  ·  drawn as its Dark Souls III counterpart";
+        return $"{length:0.##} m{body}  ·  drag to turn";
+    }
 
     /// <summary>
     /// A DS1 or DS2 item's own part, as its own game draws it: DSR's EquipParam model, DS2's part model number
     /// (data/codex/ds2-item-models.tsv). Null for DS3 items and when the game's files lack it.
     /// </summary>
-    public static async Task<PartModel?> OwnItemAsync(LoreEntry e)
+    static async Task<PartModel?> OwnItemAsync(Game game, ItemCategory category, int id)
     {
-        if (e.Game == Game.Dsr) return await CharacterAssets.DsrItemPartAsync(e.Category, e.Id).ConfigureAwait(false);
-        if (e.Game != Game.Ds2 || !Ds2Items.Value.TryGetValue(e.Id, out var m) || m.Model <= 0) return null;
+        if (game == Game.Dsr) return await CharacterAssets.DsrItemPartAsync(category, id).ConfigureAwait(false);
+        if (game != Game.Ds2 || !Ds2Items.Value.TryGetValue(id, out var m) || m.Model <= 0) return null;
         if (m.Slot == "-")
             return await CharacterAssets.Ds2PartAsync("weapon", $"wp_{m.Model:D4}_m").ConfigureAwait(false)
                    ?? await CharacterAssets.Ds2PartAsync("shield", $"sd_{m.Model:D4}_m").ConfigureAwait(false);
