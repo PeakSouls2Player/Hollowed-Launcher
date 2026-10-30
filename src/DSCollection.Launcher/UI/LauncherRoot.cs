@@ -51,6 +51,7 @@ public partial class LauncherRoot : Control
     readonly FrameGenStep _frameGen = new();
     Roster _roster = null!;
     JourneyBook _journey = null!;
+    JourneyPage _journeyPage = null!;
     Backdrop _backdrop = null!;
     AudioDirector _audio = null!;
     NavBar _nav = null!;
@@ -211,7 +212,9 @@ public partial class LauncherRoot : Control
         _bosses.WorldFocused += SetWorld;
         AddPage(_bosses);
 
-        AddPage(new JourneyPage(_roster, _journey));
+        _journeyPage = new JourneyPage(_roster, _journey);
+        _journeyPage.WorldFocused += SetWorld;
+        AddPage(_journeyPage);
 
         _codex = new CodexPage(_roster, _settings, _world);
         bonfires.WikiPicture = (title, game, target) => _codex.TryLoadPicture(title, game, target);
@@ -250,6 +253,7 @@ public partial class LauncherRoot : Control
             {
                 foreach (var e in earned)
                     if (_journey.AchievementList.All.FirstOrDefault(a => a.Id == e.Ref) is { } a) toast.Announce(a.Title, a.Description);
+                    else if (_journey.SteamList.All.FirstOrDefault(s => s.Key == e.Ref) is { } s) toast.Announce(s.Title, s.Description);
             }).CallDeferred();
         };
         // DSC_PREVIEW_JOURNEY_TOAST=1 shows the card without earning anything (for screenshots).
@@ -399,6 +403,7 @@ public partial class LauncherRoot : Control
         if (page == _bosses) _bosses.Show(_world);
         if (page == _map) _map.Show(_world);
         if (page == _codex) _codex.Show(_world);
+        if (page == _journeyPage) _journeyPage.Show(_world);
 
         if (old == null || instant)
         {

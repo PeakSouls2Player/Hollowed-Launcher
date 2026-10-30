@@ -1,5 +1,6 @@
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Journey;
+using DSCollection.Launcher.Model.Progress;
 using DSCollection.Launcher.UI.Shell;
 using Godot;
 
@@ -17,7 +18,14 @@ public partial class JourneyPage : Control
     enum View { Overview, Timeline, Achievements }
     View _view = View.Overview;
     Game? _timelineWorld;
+    /// <summary>The world shown, or null for the whole trilogy.</summary>
+    Game? _world;
     readonly Dictionary<View, Button> _tabs = new();
+    readonly Dictionary<Game, Button> _worldTabs = new();
+    Button _trilogyTab = null!;
+
+    /// <summary>The player picked a world here (the shell follows it, like the other pages).</summary>
+    public event Action<Game>? WorldFocused;
     Label _who = null!, _since = null!;
     HBoxContainer _strip = null!;
     VBoxContainer _body = null!;
@@ -36,9 +44,23 @@ public partial class JourneyPage : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var col = Ui.VBox(16);
-        var margin = Ui.Margin(col, 96, 36, 96, 28);
+        var margin = Ui.Margin(col, 96, 30, 96, 28);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
+
+        // Which world, like the Bosses page's switcher, plus the whole trilogy.
+        var worlds = Ui.HBox(28);
+        var worldGroup = new ButtonGroup();
+        Button WorldTab(string text, Game? g)
+        {
+            var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
+            b.Pressed += () => { SetWorld(g); if (g is { } gg) WorldFocused?.Invoke(gg); };
+            worlds.AddChild(b);
+            return b;
+        }
+        _trilogyTab = WorldTab("THE TRILOGY", null);
+        foreach (var style in WorldStyle.All) _worldTabs[style.Game] = WorldTab(style.Title, style.Game);
+        col.AddChild(worlds);
 
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
@@ -75,7 +97,14 @@ public partial class JourneyPage : Control
 
         // DSC_JOURNEY_VIEW=Timeline|Achievements opens on that tab (screenshots).
         if (Enum.TryParse<View>(System.Environment.GetEnvironmentVariable("DSC_JOURNEY_VIEW"), true, out var start)) _view = start;
+        // DSC_JOURNEY_WORLD=dsr|ds2|ds3|trilogy opens on that world (screenshots); otherwise the shell's world.
+        if (System.Environment.GetEnvironmentVariable("DSC_JOURNEY_WORLD") is { Length: > 0 } w)
+        {
+            _pinnedWorld = true;
+            _world = Achievements.GameOf(w);
+        }
         _tabs[_view].SetPressedNoSignal(true);
+        PressWorldTab();
         _book.Changed += MarkDirty;
         _roster.Changed += MarkDirty;
         VisibilityChanged += () => { if (Visible && _dirty) Rebuild(); };
@@ -91,10 +120,40 @@ public partial class JourneyPage : Control
     // The book changes on a worker thread; redraw on the main thread, and only when the page is shown.
     void MarkDirty() => Callable.From(() => { _dirty = true; if (IsVisibleInTree()) Rebuild(); }).CallDeferred();
 
+    bool _pinnedWorld;
+
+    /// <summary>Follows the world chosen on Home (the trilogy view stays one click away).</summary>
+    public void Show(Game game)
+    {
+        if (_pinnedWorld) return;
+        if (_world == game && _body != null && !_dirty) return;
+        _world = game;
+        PressWorldTab();
+        Rebuild();
+    }
+
+    void SetWorld(Game? game)
+    {
+        _world = game;
+        PressWorldTab();
+        Rebuild();
+    }
+
+    void PressWorldTab()
+    {
+        if (_trilogyTab == null) return;
+        if (_world is { } g && _worldTabs.TryGetValue(g, out var b)) b.SetPressedNoSignal(true);
+        else _trilogyTab.SetPressedNoSignal(true);
+        // In one world the first tab is its progress and the achievements are the game's own.
+        _tabs[View.Overview].Text = _world == null ? "OVERVIEW" : "PROGRESS";
+        _tabs[View.Achievements].Text = _world == null ? "ACHIEVEMENTS" : "STEAM ACHIEVEMENTS";
+    }
+
     void Rebuild()
     {
         if (_body == null) return;
         _dirty = false;
+        if (_world is { } world) { RebuildWorld(world); return; }
         var t = _book.Trilogy();
         var j = _book.Journal;
         var achievements = _book.AchievementStates();
@@ -109,7 +168,7 @@ public partial class JourneyPage : Control
         _strip.AddChild(Stat("DEATHS", t.Deaths.ToString("N0")));
         _strip.AddChild(Stat("LORDS FELLED", $"{t.BossesFelled} / {t.BossesTotal}"));
         _strip.AddChild(Stat("SOULS EARNED", (t.SoulsEstimated ? "~" : "") + Short(t.SoulsEarned), t.SoulsEstimated ? "Lordran's souls are estimated: its save keeps no soul memory." : null));
-        _strip.AddChild(Stat("BONFIRES LIT", t.BonfiresLit.ToString("N0"), "Drangleic and Lothric (Lordran's bonfire flags are not decoded yet)."));
+        _strip.AddChild(Stat("BONFIRES LIT", t.BonfiresLit.ToString("N0"), "Lordran counts the 21 bonfires of its warp menu."));
         _strip.AddChild(Stat("ACHIEVEMENTS", $"{achievements.Count(a => a.Unlocked)} / {achievements.Count}"));
 
         _body.QueueFreeChildren();
@@ -121,6 +180,214 @@ public partial class JourneyPage : Control
         }
         _scroll.ScrollVertical = 0;
         Ui.EnterPage(_body, reduceMotion: true);
+    }
+
+    // ------------------------------------------------------------------ One world
+
+    void RebuildWorld(Game game)
+    {
+        var style = WorldStyle.For(game);
+        var loaded = _roster.Of(game);
+        var live = loaded?.Character;
+        var t = _book.Totals(game);
+        var progress = WorldProgress.Of(game, loaded);
+        var done = _book.Completion(game, live, progress);
+        var steam = _book.SteamStates(game, live);
+        _who.Text = $"{live?.Name ?? _roster.Home?.Character.Name ?? "Your character"} in {style.Realm}";
+        _since.Text = live == null
+            ? $"No {style.Title} save found yet: the figures fill in once the launcher can read one."
+            : $"Read from the save  ·  soul level {live.SoulLevel}{(live.NewGamePlus is > 0 ? $"  ·  NG+{live.NewGamePlus}" : "")}{(t.LastPlayed is { } lp ? $"  ·  last played {lp.LocalDateTime:d MMM yyyy}" : "")}";
+
+        _strip.QueueFreeChildren();
+        _strip.AddChild(Stat("COMPLETED", $"{done.Share * 100:0}%", "Lords felled count for half, bonfires lit and the Steam achievements the save can show for a quarter each."));
+        _strip.AddChild(Stat("LORDS FELLED", $"{done.BossesFelled} / {done.BossesTotal}"));
+        _strip.AddChild(Stat("BONFIRES LIT", $"{done.BonfiresLit} / {done.BonfiresTotal}", game == Game.Dsr ? "Lordran's save keeps the 21 warp-menu bonfires." : null));
+        _strip.AddChild(Stat("STEAM ACHIEVEMENTS", $"{steam.Count(s => s.Status == SteamStatus.Earned)} / {steam.Count}",
+            "Read from the save, so Steam need not be online. Some cannot be seen in the save; they are marked."));
+        _strip.AddChild(Stat("DEATHS", (live?.Deaths ?? t.Deaths).ToString("N0")));
+        _strip.AddChild(Stat("TIME PLAYED", JourneyBook.Clock(live?.PlayTimeSeconds ?? t.PlaySeconds)));
+
+        _body.QueueFreeChildren();
+        switch (_view)
+        {
+            case View.Overview: BuildWorldProgress(game, progress, done, steam); break;
+            case View.Timeline: BuildTimeline(); break;
+            default: BuildSteam(steam); break;
+        }
+        _scroll.ScrollVertical = 0;
+        Ui.EnterPage(_body, reduceMotion: true);
+    }
+
+    void BuildWorldProgress(Game game, WorldProgress progress, WorldCompletion done, IReadOnlyList<SteamAchievementState> steam)
+    {
+        var colour = Tint(game);
+        _body.AddChild(new Bar { Share = (float)done.Share, Colour = colour, CustomMinimumSize = new Vector2(0, 6), SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
+        var cols = Ui.HBox(36);
+        cols.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _body.AddChild(cols);
+
+        // Lords, area by area in map order (WorldProgress, as on the World map's checklist).
+        var lords = Ui.VBox(6);
+        lords.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        lords.SizeFlagsStretchRatio = 1.2f;
+        lords.AddChild(Ui.Label("LORDS", "Caption"));
+        foreach (var area in progress.Areas.Where(a => a.Bosses.Count > 0))
+        {
+            lords.AddChild(AreaHead(area.Area, area.Bosses.Count(b => b.Felled), area.Bosses.Count, colour));
+            foreach (var b in area.Bosses)
+                lords.AddChild(Entry(b.Name, b.Felled, b.Dlc ? "DLC" : b.Optional ? "OPTIONAL" : null));
+        }
+        cols.AddChild(lords);
+
+        var right = Ui.VBox(22);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        cols.AddChild(right);
+
+        // Achievements closest to done, then the bonfires.
+        var reach = Ui.VBox(8);
+        reach.AddChild(Ui.Label("STEAM ACHIEVEMENTS WITHIN REACH", "Caption"));
+        var next = steam.Where(s => s.Status == SteamStatus.NotYet && s.Goal > 0 && s.Def.Rule != "all")
+            .OrderByDescending(s => s.Fraction).ThenByDescending(s => s.Def.GlobalPercent).Take(4).ToList();
+        if (next.Count == 0) reach.AddChild(Ui.Label("Nothing left that the save can show.", "ItalicLabel"));
+        foreach (var s in next)
+            reach.AddChild(BarRow(s.Def.Title, s.Def.Description, (float)s.Fraction, s.Goal > 1 ? $"{s.Progress:N0} / {s.Goal:N0}" : $"{s.Def.GlobalPercent:0.#}% of players", LauncherTheme.AccentDim.Lightened(0.25f), plainCaption: true));
+        right.AddChild(reach);
+
+        var fires = Ui.VBox(6);
+        fires.AddChild(Ui.Label("BONFIRES", "Caption"));
+        if (game == Game.Dsr) fires.AddChild(Ui.Label("Lordran's save keeps the 21 bonfires of the warp menu.", "DimLabel"));
+        foreach (var area in progress.Areas.Where(a => a.Bonfires.Count > 0))
+        {
+            int lit = area.Bonfires.Count(b => b.Lit);
+            fires.AddChild(AreaHead(area.Area, lit, area.Bonfires.Count, colour));
+            var names = new HFlowContainer();
+            names.AddThemeConstantOverride("h_separation", 16);
+            foreach (var b in area.Bonfires)
+            {
+                bool on = b.Lit;
+                var l = Ui.Label(b.Bonfire.Name, on ? "ValueLabel" : "DimLabel");
+                l.AddThemeColorOverride("font_color", on ? LauncherTheme.Bone : new Color(LauncherTheme.TextDim, 0.55f));
+                names.AddChild(l);
+            }
+            fires.AddChild(names);
+        }
+        right.AddChild(fires);
+
+        _body.AddChild(Ui.Label("Lords and bonfires come from the save's own flags. Lords felled count for half of the completion, bonfires lit and the Steam achievements the save can show for a quarter each.", "DimLabel"));
+    }
+
+    static Control AreaHead(string area, int have, int of, Color colour)
+    {
+        var row = Ui.HBox(10);
+        row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, have == of ? LauncherTheme.Accent : new Color(colour, 0.6f)), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+        var name = Ui.Label(area.ToUpperInvariant(), "Caption");
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (have == of) name.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        row.AddChild(name);
+        row.AddChild(Ui.Label($"{have} / {of}", "DimLabel", HorizontalAlignment.Right));
+        return row;
+    }
+
+    static Control Entry(string name, bool done, string? tag)
+    {
+        var row = Ui.HBox(10);
+        var spacer = new Control { CustomMinimumSize = new Vector2(18, 0) };
+        row.AddChild(spacer);
+        var n = Ui.Label(name, done ? "BodyLabel" : "ValueLabel");
+        n.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        n.AddThemeColorOverride("font_color", done ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.55f));
+        row.AddChild(n);
+        if (tag != null)
+        {
+            var c = Ui.Label(tag, "Caption");
+            c.AddThemeFontSizeOverride("font_size", 10);
+            row.AddChild(c);
+        }
+        var mark = Ui.Label(done ? "FELLED" : "", "Caption", HorizontalAlignment.Right);
+        mark.CustomMinimumSize = new Vector2(64, 0);
+        mark.AddThemeFontSizeOverride("font_size", 10);
+        mark.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+        row.AddChild(mark);
+        return row;
+    }
+
+    void BuildSteam(IReadOnlyList<SteamAchievementState> all)
+    {
+        if (all.Count == 0)
+        {
+            _body.AddChild(Ui.Label($"No Steam achievement list found ({SteamAchievements.RelativePath}).", "DimLabel"));
+            return;
+        }
+        int earned = all.Count(s => s.Status == SteamStatus.Earned), possible = all.Count(s => s.Status == SteamStatus.Possible), hidden = all.Count(s => s.Status == SteamStatus.NotTracked);
+        _body.AddChild(Ui.Label($"{earned} earned{(possible > 0 ? $"  ·  {possible} hang on which ending you chose" : "")}  ·  {all.Count - earned - possible - hidden} to go  ·  {hidden} the save cannot show yet", "ItalicLabel"));
+        var grid = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 12);
+        grid.AddThemeConstantOverride("v_separation", 12);
+        // Earned (newest first), the ending ones, then the closest to done, then the ones the save cannot show.
+        foreach (var s in all.OrderBy(s => s.Status switch { SteamStatus.Earned => 0, SteamStatus.Possible => 1, SteamStatus.NotYet => 2, _ => 3 })
+                     .ThenByDescending(s => s.EarnedAt).ThenByDescending(s => s.Fraction).ThenByDescending(s => s.Def.GlobalPercent))
+            grid.AddChild(SteamCard(s));
+        _body.AddChild(grid);
+        _body.AddChild(Ui.Label("Each game's own achievements, read from its save, so Steam need not be online. Rarity is the share of Steam players who have each one.", "DimLabel"));
+    }
+
+    static Control SteamCard(SteamAchievementState s)
+    {
+        bool earned = s.Status == SteamStatus.Earned;
+        var card = new PanelContainer { ThemeTypeVariation = earned ? "CardFelled" : "CardDim", CustomMinimumSize = new Vector2(420, 120), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        if (s.Status == SteamStatus.NotTracked) card.Modulate = new Color(1, 1, 1, 0.7f);
+        var col = Ui.VBox(4);
+        card.AddChild(col);
+        var top = Ui.HBox(8);
+        var name = Ui.Label(s.Def.Title, "BodyLabel");
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.ClipText = true;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        name.AddThemeColorOverride("font_color", earned ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.6f));
+        top.AddChild(name);
+        var rarity = Ui.Label($"{s.Def.GlobalPercent:0.#}%", "Caption");
+        rarity.TooltipText = "Share of Steam players who have it.";
+        rarity.MouseFilter = MouseFilterEnum.Pass;
+        rarity.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.8f));
+        top.AddChild(rarity);
+        if (earned) top.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(12, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+        col.AddChild(top);
+        var desc = Ui.Label(s.Def.Description, "DimLabel");
+        desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        desc.SizeFlagsVertical = SizeFlags.ExpandFill;
+        col.AddChild(desc);
+        if (s.Def.Note.Length > 0)
+        {
+            var note = Ui.Label((s.Def.StandIn ? "Stand-in: " : "") + s.Def.NoteText, "DimLabel");
+            note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            note.AddThemeFontSizeOverride("font_size", 12);
+            note.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
+            col.AddChild(note);
+        }
+        switch (s.Status)
+        {
+            case SteamStatus.Earned:
+                col.AddChild(Ui.Label(s.EarnedAt is { } at ? $"EARNED · RECORDED {at.LocalDateTime:d MMM yyyy}".ToUpperInvariant() : "EARNED", "Caption"));
+                break;
+            case SteamStatus.Possible:
+                col.AddChild(Ui.Label("AN ENDING WAS REACHED · THE SAVE DOES NOT SAY WHICH", "Caption"));
+                break;
+            case SteamStatus.NotTracked:
+                var n = Ui.Label("NOT IN THE SAVE", "Caption");
+                n.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
+                col.AddChild(n);
+                break;
+            default:
+                var p = Ui.HBox(10);
+                p.AddChild(new Bar { Share = (float)s.Fraction, Colour = LauncherTheme.AccentDim.Lightened(0.2f), CustomMinimumSize = new Vector2(0, 3), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+                var c = Ui.Label(s.Goal > 1 ? $"{s.Progress:N0} / {s.Goal:N0}" : "NOT YET", "Caption");
+                c.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.8f));
+                p.AddChild(c);
+                col.AddChild(p);
+                break;
+        }
+        return card;
     }
 
     // ------------------------------------------------------------------ Overview
@@ -216,7 +483,7 @@ public partial class JourneyPage : Control
         Row("Deaths", t.Deaths.ToString("N0"));
         Row("Lords", $"{t.BossesFelled} of {t.BossesTotal}");
         Row("Souls", t.SoulsEarned == 0 && t.Game == Game.Dsr && t.Sessions == 0 ? "counted from your next session" : (t.SoulsEstimated ? "~" : "") + t.SoulsEarned.ToString("N0"));
-        if (t.Game != Game.Dsr) Row("Bonfires", t.BonfiresLit.ToString("N0"));
+        Row("Bonfires", t.BonfiresLit.ToString("N0"));
         Row("Highest", $"SL {t.HighestSoulLevel}{(t.HighestNewGamePlus > 0 ? $", NG+{t.HighestNewGamePlus}" : "")}");
         if (t.LastPlayed is { } lp) Row("Last played", lp.LocalDateTime.ToString("d MMM yyyy"));
         col.AddChild(grid);
@@ -261,9 +528,9 @@ public partial class JourneyPage : Control
         }
         Filter("ALL WORLDS", null);
         foreach (var s in WorldStyle.All) Filter(s.Realm.ToUpperInvariant(), s.Game);
-        _body.AddChild(filters);
 
-        var events = _book.Timeline(_timelineWorld);
+        if (_world == null) _body.AddChild(filters);
+        var events = _book.Timeline(_world ?? _timelineWorld);
         if (events.Count == 0)
         {
             _body.AddChild(Ui.Label("The timeline fills in as you play: every session, lord, bonfire and achievement, newest first.", "ItalicLabel"));

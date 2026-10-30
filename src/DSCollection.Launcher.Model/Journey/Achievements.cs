@@ -62,6 +62,8 @@ public sealed class Achievements
         _ => null,
     };
 
+    public static string Short(Game g) => g switch { Game.Dsr => "dsr", Game.Ds2 => "ds2", _ => "ds3" };
+
     public IReadOnlyList<AchievementState> Evaluate(JourneyJournal j, JourneyAtlas atlas) =>
         All.Select(d =>
         {

@@ -15,7 +15,7 @@ Saves only keep running totals (deaths so far, play time, soul memory, defeat fl
 - **Souls earned.** Soul memory increase (DS2, DS3: exact). DSR keeps no soul memory: souls-held increase plus the cost of levels bought (community formula), shown with `~`.
 - **Restored or replaced saves.** Play time or deaths going down, or another name in the slot, start a new baseline: nothing negative is counted and the totals keep what they had.
 - **Lords or bonfires that appear with no play time** (a reader update that can now see them) join the totals but are not counted as that session's kills.
-- **Bonfires.** DS2 and DS3 only, until DSR's bonfire flags are decoded.
+- **Bonfires.** DS2 and DS3 from their bonfire tables; DSR the 21 warp-menu bonfires its save keeps.
 
 ## Overview extras
 
@@ -32,3 +32,13 @@ Add one by adding a row; `JourneyTests.Shipped_achievements_parse_and_name_real_
 ## Testing
 
 `DSC_PAGE=Journey DSC_JOURNEY_VIEW=Overview|Timeline|Achievements` opens the page on a tab (with `DSC_SCREENSHOT` for a frame).
+
+## One world (game switcher)
+
+The row above the title picks THE TRILOGY (the page as described above) or one game; it follows the world chosen on Home, like Bosses and the Map, and picking a game here sets the shell's world. In one game the tabs are:
+
+- **Progress:** lords and bonfires area by area from `WorldProgress` (the same checklist as the World map; DSR's bonfires are its 21 warp-menu ones), the Steam achievements closest to done, and a completion share: lords felled count for half, bonfires lit and the Steam achievements the save can show for a quarter each (a part with nothing to count is left out and the others weigh more).
+- **Timeline:** that world's entries only.
+- **Steam achievements:** the game's own list (`data/journey/steam-achievements.tsv`, 122 in all, names and global percentages from Steam), read from the save so Steam need not be online. 79 have a rule: boss flags, items carried or stored, bonfires lit, weapon upgrade (DSR: per infusion path), deaths, NG+. A rule whose note starts with `~` is a stand-in (e.g. the bells are counted when their boss falls) and the card says so. Endings show as "an ending was reached" because the save does not record which. The other 43 (full spell lists, covenants, NPC quests) are shown as not in the save. Earned ones are stamped in the journal (`steam:<game>:<api>`) on the read that first shows them, so a used-up item keeps it; a stamp on a later read toasts like the Collection's achievements.
+
+`DSC_JOURNEY_WORLD=dsr|ds2|ds3|trilogy` opens the page on a world (with `DSC_JOURNEY_VIEW` for the tab). Tests: `SteamAchievementsTests`.

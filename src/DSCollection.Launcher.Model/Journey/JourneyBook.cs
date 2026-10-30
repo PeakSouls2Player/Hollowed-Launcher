@@ -16,6 +16,9 @@ public enum ObserveMode
 public sealed record WorldTotals(Game Game, long PlaySeconds, int Deaths, long SoulsEarned, bool SoulsEstimated, int BossesFelled,
     int BossesTotal, int BonfiresLit, int Sessions, int HighestSoulLevel, int HighestNewGamePlus, DateTimeOffset? LastPlayed);
 
+/// <summary>How far through a world the character is (<see cref="JourneyBook.Completion"/>).</summary>
+public sealed record WorldCompletion(Game Game, double Share, int BossesFelled, int BossesTotal, int BonfiresLit, int BonfiresTotal, int SteamEarned, int SteamTracked);
+
 public sealed record AreaDeaths(Game Game, string Area, int Deaths);
 
 /// <summary>Play time on one day (local), per world, from the sessions that ended that day.</summary>
@@ -42,11 +45,14 @@ public sealed class JourneyBook
     readonly JourneyAtlas _atlas;
     readonly Achievements _achievements;
 
-    public JourneyBook(string? path = null, JourneyAtlas? atlas = null, Achievements? achievements = null)
+    readonly SteamAchievements _steam;
+
+    public JourneyBook(string? path = null, JourneyAtlas? atlas = null, Achievements? achievements = null, SteamAchievements? steam = null)
     {
         Path = path ?? System.IO.Path.Combine(LauncherSettings.DefaultDirectory, "journey.json");
         _atlas = atlas ?? JourneyAtlas.Default;
         _achievements = achievements ?? Achievements.Default;
+        _steam = steam ?? SteamAchievements.Default;
         Journal = LoadOrNew(Path, out var problem);
         LoadProblem = problem;
     }
@@ -135,6 +141,16 @@ public sealed class JourneyBook
                 j.Unlocked[a.Def.Id] = now;
                 added.Add(new JourneyEvent { At = now, Kind = JourneyEventKind.Achievement, Game = c.Game, Text = $"Achievement: {a.Def.Title}. {a.Def.Description}", Ref = a.Def.Id });
             }
+
+            // The game's own Steam achievements: stamped the first time a read shows them, so an item later used up keeps it.
+            var steamEarned = _steam.Evaluate(c.Game, SteamFacts.Of(c, w), _atlas, j.Unlocked)
+                .Where(s => s.Status == SteamStatus.Earned && s.EarnedAt == null).ToList();
+            foreach (var s in steamEarned) j.Unlocked[s.Def.Key] = now;
+            if (last == null && steamEarned.Count > 0)
+                Add(JourneyEventKind.Began, $"{Plural(steamEarned.Count, "Steam achievement")} already earned in {realm}, read from the save.");
+            else
+                foreach (var s in steamEarned)
+                    added.Add(new JourneyEvent { At = now, Kind = JourneyEventKind.Achievement, Game = c.Game, Text = $"Steam achievement: {s.Def.Title}. {s.Def.Description}", Ref = s.Def.Key });
             j.Events.AddRange(added);
         }
         if (added.Count > 0)
@@ -328,6 +344,31 @@ public sealed class JourneyBook
     public IReadOnlyList<AchievementState> AchievementStates()
     {
         lock (_gate) return _achievements.Evaluate(Journal, _atlas);
+    }
+
+    public SteamAchievements SteamList => _steam;
+
+    /// <summary>A game's Steam achievements, measured against <paramref name="live"/> (the character shown now) and the journal.</summary>
+    public IReadOnlyList<SteamAchievementState> SteamStates(Game game, GameCharacter? live)
+    {
+        lock (_gate) return _steam.Evaluate(game, SteamFacts.Of(live, Journal.Worlds.GetValueOrDefault(game)), _atlas, Journal.Unlocked);
+    }
+
+    /// <summary>
+    /// How much of a world is done: lords felled (half), bonfires lit (a quarter) and the Steam achievements the save
+    /// can show (a quarter), each as a share; lords and bonfires come from <see cref="Progress.WorldProgress"/>, and a
+    /// part with nothing to count is left out so the others weigh more.
+    /// </summary>
+    public WorldCompletion Completion(Game game, GameCharacter? live, Progress.WorldProgress progress)
+    {
+        var steam = SteamStates(game, live).Where(s => s.Def.Tracked && s.Def.Rule != "all").ToList();
+        int earned = steam.Count(s => s.Status == SteamStatus.Earned);
+        double sum = 0, weight = 0;
+        void Part(double w, int have, int of) { if (of <= 0) return; sum += w * have / of; weight += w; }
+        Part(0.5, progress.BossesFelled, progress.Bosses);
+        Part(0.25, progress.BonfiresLit, progress.Bonfires);
+        Part(0.25, earned, steam.Count);
+        return new WorldCompletion(game, weight > 0 ? sum / weight : 0, progress.BossesFelled, progress.Bosses, progress.BonfiresLit, progress.Bonfires, earned, steam.Count);
     }
 
     /// <summary>Unearned achievements with some progress, closest to done first.</summary>

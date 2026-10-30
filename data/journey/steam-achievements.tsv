@@ -1,0 +1,137 @@
+# Each game's own Steam achievements, read from the save (Steam need not be online). Names, descriptions and api names
+# from steamcommunity.com/stats/<app>/achievements; global_pct = share of Steam players who have it
+# (ISteamUserStats/GetGlobalAchievementPercentagesForApp), both fetched 2026-10-30. Apps: DSR 570940, DS2 SotFS 335300, DS3 374320.
+#
+# rule: what in the save earns it. Terms joined by '&' must all hold; '|' separates alternatives.
+#   boss:a,b         every listed boss (data/bosses/<game>.tsv ids) felled
+#   bonfires:N       at least N bonfires lit          bonfire_area:Name   a bonfire lit in that area (data/difficulty/bonfires.tsv)
+#   item:Name        an item with exactly that name, carried or stored     item~:Name   a name that starts with it
+#   upgrade:N        a weapon at +N or more           dsr_infusion:P:N    DSR weapon on infusion path P (id's hundreds digit) at +N
+#   deaths:N  ngplus:N  always
+#   ending:boss      an ending was reached (NG+ started, or the final lord felled), but the save does not say which one
+#   all              every other achievement of the game
+#   (empty)          the save does not show it; note says why
+# note: shown under the achievement. A leading ~ marks a stand-in (the save does not hold the exact event), then the reason.
+game	api	title	description	global_pct	rule	note
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_00	The Dark Soul	All achievements completed. Congratulations!	8.1	all
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_01	To Link the Fire	Reach 'To Link the Fire' ending.	30.9	ending:gwyn-lord-of-cinder
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_02	Dark Lord	Reach 'The Dark Lord' ending.	19.6	ending:gwyn-lord-of-cinder
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_03	Knight's Honor	Acquire all rare weapons.	8.3		Needs the full rare-weapon list, which is not mapped yet.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_04	Wisdom of a Sage	Acquire all sorceries.	11		Needs the full spell list, which is not mapped yet.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_05	Bond of a Pyromancer	Acquire all pyromancies.	10.1		Needs the full spell list, which is not mapped yet.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_06	Prayer of a Maiden	Acquire all miracles.	8.7		Needs the full spell list, which is not mapped yet.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_07	Covenant: Way of White	Discover Way of White covenant.	66.4		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_08	Covenant: Princess's Guard	Discover Princess's Guard covenant.	40.5		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_09	Covenant: Blade of the Darkmoon	Discover Blade of the Darkmoon covenant.	22.6		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_10	Covenant: Warrior of Sunlight	Discover Warrior of Sunlight covenant.	20.5		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_11	Covenant: Forest Hunter	Discover Forest Hunter covenant.	38		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_12	Covenant: Darkwraith	Discover Darkwraith covenant.	17		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_13	Covenant: Path of the Dragon	Discover Path of the Dragon covenant.	29.3		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_14	Covenant: Gravelord Servant	Discover Gravelord Servant covenant.	29.7		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_15	Covenant: Chaos Servant	Discover Chaos Servant covenant.	47.8		The save keeps only the current covenant.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_16	Strongest Weapon	Acquire best weapon through standard reinforcement.	24.6	dsr_infusion:0:15
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_17	Crystal Weapon	Acquire best weapon through crystal reinforcement.	11	dsr_infusion:1:5
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_18	Lightning Weapon	Acquire best weapon through lightning reinforcement.	13.8	dsr_infusion:2:5
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_19	Raw Weapon	Acquire best weapon through raw reinforcement.	13.3	dsr_infusion:3:5
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_20	Magic Weapon	Acquire best weapon through magic reinforcement.	9.7	dsr_infusion:4:10
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_21	Enchanted Weapon	Acquire best weapon through enchanted reinforcement.	11.4	dsr_infusion:5:5
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_22	Divine Weapon	Acquire best weapon through divine reinforcement.	12	dsr_infusion:6:10
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_23	Occult Weapon	Acquire best weapon through occult reinforcement.	10.7	dsr_infusion:7:5
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_24	Fire Weapon	Acquire best weapon through fire reinforcement.	10.7	dsr_infusion:8:10
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_25	Chaos Weapon	Acquire best weapon through chaos reinforcement.	11	dsr_infusion:9:5
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_26	Enkindle	Light bonfire flame.	96.5	bonfires:1|item~:Estus Flask|boss:asylum-demon	~ Lordran's bonfires are not read yet: the Estus Flask or the Asylum Demon stands in.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_27	Estus Flask	Acquire Estus Flask.	93.9	item~:Estus Flask|boss:asylum-demon
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_28	Reach Lordran	Arrive in Lordran.	91.5	boss:asylum-demon	~ The Asylum Demon falls just before the crow carries you there.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_29	Ring the Bell (Undead Church)	Ring Bell of Awakening at Undead Church.	67.7	boss:bell-gargoyles	~ Counted when the Bell Gargoyles fall; the bell itself is rung just after.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_30	Ring the Bell (Quelaag's Domain)	Ring Bell of Awakening in Quelaag's domain.	56.4	boss:chaos-witch-quelaag	~ Counted when Quelaag falls; the bell itself is rung just after.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_31	Rite of Kindling	Acquire the Rite of Kindling.	48.9	item:Rite of Kindling|boss:pinwheel
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_32	Art of Abysswalking	Acquire the Art of Abysswalking.	47.6	item:Covenant of Artorias
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_33	Reach Anor Londo	Arrive in Anor Londo.	52.9	boss:iron-golem	~ The Iron Golem falls just before you are carried there.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_34	Lordvessel	Acquire the Lordvessel.	50.3	item:Lordvessel|boss:ornstein-and-smough	~ The Lordvessel leaves the inventory once placed, so Ornstein and Smough stand in.
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_35	Defeat Gravelord Nito	Defeat the Soul Lord Gravelord Nito.	42.2	boss:gravelord-nito
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_36	Defeat Bed of Chaos	Defeat the Soul Lord Bed of Chaos.	41.9	boss:bed-of-chaos
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_37	Defeat the Four Kings	Defeat the Four Kings, inheritors of souls.	42.3	boss:four-kings
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_38	Defeat Seath the Scaleless	Defeat Seath the Scaleless, inheritors of souls.	42.6	boss:seath-the-scaleless
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_39	Defeat the Dark Sun Gwyndolin	Defeat Dark Sun Gwyndolin, the Darkmoon God.	31.6	boss:dark-sun-gwyndolin
+dsr	ACHIEVEMENT_FRPG_ACHIEVEMENTS_40	Defeat Crossbreed Priscilla	Defeat Crossbreed Priscilla, the Lifehunter	34.1	boss:crossbreed-priscilla
+ds2	ACHIEVEMENT_00	The Dark Soul	Earn all achievements	6.3	all
+ds2	ACHIEVEMENT_01	Self Recollection	Reclaim flesh and set out as an Undead	94	always
+ds2	ACHIEVEMENT_02	King's Ring	Acquire the King's Ring	43.7	item:King's Ring
+ds2	ACHIEVEMENT_03	Ancient Dragon	Acquire Ashen Mist Heart	42	item:Ashen Mist Heart
+ds2	ACHIEVEMENT_04	The Heir	See the ending	35.5	boss:nashandra|ngplus:1
+ds2	ACHIEVEMENT_05	Last Giant	Defeat the Last Giant	70.1	boss:the-last-giant
+ds2	ACHIEVEMENT_06	Sinner's Bonfire	Light the primal bonfire in Sinner's Rise	57.8	boss:the-lost-sinner	~ The primal bonfire is lit right after the Lost Sinner falls.
+ds2	ACHIEVEMENT_07	Iron Keep Bonfire	Light the primal bonfire in the Iron Keep	48.9	boss:old-iron-king	~ The primal bonfire is lit right after the Old Iron King falls.
+ds2	ACHIEVEMENT_08	Gulch Bonfire	Light the primal bonfire in the Black Gulch	48.7	boss:the-rotten	~ The primal bonfire is lit right after the Rotten falls.
+ds2	ACHIEVEMENT_09	Brightstone Bonfire	Light the primal bonfire in Brightstone Cove Tseldora	49.3	boss:the-dukes-dear-freja	~ The primal bonfire is lit right after the Duke's Dear Freja falls.
+ds2	ACHIEVEMENT_10	Looking Glass Knight	Defeat Looking Glass Knight	45.7	boss:looking-glass-knight
+ds2	ACHIEVEMENT_11	Vendrick	Defeat Vendrick	29.8	boss:vendrick
+ds2	ACHIEVEMENT_12	Supreme Weapon	Reinforce a weapon to its limit	48.1	upgrade:10	~ A +10 weapon; a +5 twinkling-titanite weapon is not recognised yet.
+ds2	ACHIEVEMENT_13	Gesture Maestro	Learn all gestures	12.9		Needs the full gesture list, which is not mapped yet.
+ds2	ACHIEVEMENT_14	Master of Sorcery	Learn all sorceries	6.9		Needs the full spell list, which is not mapped yet.
+ds2	ACHIEVEMENT_15	Master of Miracles	Learn all miracles	6.6		Needs the full spell list, which is not mapped yet.
+ds2	ACHIEVEMENT_16	Master of Pyromancy	Learn all pyromancies	6.6		Needs the full spell list, which is not mapped yet.
+ds2	ACHIEVEMENT_17	Master of Hexes	Learn all hexes	7.3		Needs the full spell list, which is not mapped yet.
+ds2	ACHIEVEMENT_18	Brilliant Covenant	Discover a most brilliant covenant	38.2		Covenant flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_19	Protector Covenant	Discover the covenant of the protectors	36.8		Covenant flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_20	Sanguinary Covenant	Discover the covenant of the bloodthirsty	29.6		Covenant flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_21	Covenant of the Meek	Discover the covenant of the meek	67.2		Covenant flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_22	Gnawing Covenant	Discover the covenant of rodents	48.8	boss:royal-rat-authority|boss:royal-rat-vanguard	~ The rat covenant is offered after a rat lord falls; joining it is not in the save.
+ds2	ACHIEVEMENT_23	Clangorous Covenant	Discover the clangorous covenant	49.7	boss:belfry-gargoyles	~ The bell keepers' covenant is offered in Belfry Luna; joining it is not in the save.
+ds2	ACHIEVEMENT_24	Covenant of Ancients	Discover an ancient covenant	20.2		Covenant flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_25	Covenant of the Fittest	Discover the covenant of the fittest	40.3		Covenant flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_26	Abysmal Covenant	Discover the abysmal covenant	28.5		Covenant flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_27	Selfless Giver	Max-out devotion to covenant	24.4		Covenant ranks are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_28	Curious Map	Light all flames on the map in Majula	17.7		The map's flames are not read from the save yet.
+ds2	ACHIEVEMENT_29	Change of Clothes	Give Rosabeth of Melfia something to wear	54.3		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_30	Gathering of Exiles	Increase the population of Majula	20.6		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_31	Moonlight Greatsword	Inherit Benhart of Jugo's equipment	12.3		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_32	Holder of the Fort	Inherit Captain Drummond's equipment	23.6		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_33	Lucatiel	Inherit equipment from Lucatiel of Mirrah	15.2		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_34	Smith for Life	Inherit Steady Hand McDuff's equipment	16.5		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_35	Garrulous Miser	Inherit Laddersmith Gilligan's equipment	24.4		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_36	Reflections on Disembodiment	Inherit equipment from the head of Vengarl	37.1		NPC quest flags are not read from Drangleic's save yet.
+ds2	ACHIEVEMENT_37	This is Dark Souls	Die for the first time	92.2	deaths:1
+ds3	ACH00	The Dark Soul	Complete all achievements.	5.1	all
+ds3	ACH01	To Link the First Flame	Reach 'To Link the First Flame' ending.	26.3	ending:soul-of-cinder
+ds3	ACH02	The End of Fire	Reach 'The End of Fire' ending.	21.3	ending:soul-of-cinder
+ds3	ACH03	The Usurpation of Fire	Reach 'The Usurpation of Fire' ending.	16	ending:soul-of-cinder
+ds3	ACH04	Lords of Cinder: Abyss Watchers	Defeat the Abyss Watchers, Lords of Cinder.	55	boss:abyss-watchers
+ds3	ACH05	Lord of Cinder: Yhorm the Giant	Defeat Yhorm the Giant, Lord of Cinder.	47.4	boss:yhorm-the-giant
+ds3	ACH06	Lord of Cinder: Aldrich, Devourer of Gods	Defeat Aldrich, Devourer of Gods, Lord of Cinder.	47.4	boss:aldrich-devourer-of-gods
+ds3	ACH07	Lord of Cinder: Lothric, Younger Prince	Defeat Lothric, Younger Prince, Lord of Cinder.	42.7	boss:twin-princes
+ds3	ACH08	Supreme Weapon Reinforcement	Reinforce any weapon to the highest level.	42.3	upgrade:10	~ A +10 weapon; a +5 unique weapon is not recognised yet.
+ds3	ACH09	Master of Infusion	Perform all forms of infusion.	8.7		Infusions done in the past are not kept in the save.
+ds3	ACH10	Master of Sorceries	Acquire all sorceries.	7.7		Needs the full spell list, which is not mapped yet.
+ds3	ACH11	Master of Pyromancies	Acquire all pyromancies.	7.1		Needs the full spell list, which is not mapped yet.
+ds3	ACH12	Master of Miracles	Acquire all miracles.	6.6		Needs the full spell list, which is not mapped yet.
+ds3	ACH13	Master of Rings	Acquire all rings.	6.1		Needs the full ring list, which is not mapped yet.
+ds3	ACH14	Master of Expression	Learn all gestures.	6.3		Gestures are not read from Lothric's save yet.
+ds3	ACH15	Ultimate Bonfire	Reinforce a bonfire to the highest level.	31.9		Bonfire reinforcement is not read from the save yet.
+ds3	ACH16	Ultimate Estus	Reinforce the Estus Flask to the highest level.	31.3		The Estus Flask's level is not read from the save yet.
+ds3	ACH17	Covenant: Warrior of Sunlight	Discover Warrior of Sunlight covenant.	52.2	item:Warrior of Sunlight
+ds3	ACH18	Covenant: Way of Blue	Discover Way of Blue covenant.	65.4	item:Way of Blue
+ds3	ACH19	Covenant: Blue Sentinels	Discover Blue Sentinels covenant.	60	item:Blue Sentinels
+ds3	ACH20	Covenant: Blade of the Darkmoon	Discover Blade of the Darkmoon covenant.	31.7	item:Blade of the Darkmoon
+ds3	ACH21	Covenant: Rosaria's Fingers	Discover Rosaria's Fingers covenant.	42.9	item:Rosaria's Fingers
+ds3	ACH22	Covenant: Mound-makers	Discover Mound-makers covenant.	35.1	item:Mound-makers
+ds3	ACH23	Covenant: Watchdogs of Farron	Discover Watchdogs of Farron covenant.	48.5	item:Watchdogs of Farron
+ds3	ACH24	Covenant: Aldrich Faithful	Discover Aldrich Faithful covenant.	33.8	item:Aldrich Faithful
+ds3	ACH25	Untended Graves	Reach the Untended Graves.	43.4	bonfire_area:Untended Graves|boss:champion-gundyr
+ds3	ACH26	Archdragon Peak	Reach Archdragon Peak.	40.7	bonfire_area:Archdragon Peak|boss:ancient-wyvern
+ds3	ACH27	Iudex Gundyr	Defeat Iudex Gundyr.	85.7	boss:iudex-gundyr
+ds3	ACH28	Vordt of the Boreal Valley	Defeat Vordt of the Boreal Valley.	67.8	boss:vordt-of-the-boreal-valley
+ds3	ACH29	Curse-rotted Greatwood	Defeat the Curse-rotted Greatwood.	61.2	boss:curse-rotted-greatwood
+ds3	ACH30	Crystal Sage	Defeat Crystal Sage.	57.6	boss:crystal-sage
+ds3	ACH31	Deacons of the Deep	Defeat the Deacons of the Deep.	54	boss:deacons-of-the-deep
+ds3	ACH32	High Lord Wolnir	Defeat High Lord Wolnir.	52.9	boss:high-lord-wolnir
+ds3	ACH33	Pontiff Sulyvahn	Defeat Pontiff Sulyvahn.	49.4	boss:pontiff-sulyvahn
+ds3	ACH34	Dancer of the Boreal Valley	Defeat Dancer of the Boreal Valley.	48.1	boss:dancer-of-the-boreal-valley
+ds3	ACH35	Dragonslayer Armour	Defeat Dragonslayer Armour.	45.1	boss:dragonslayer-armour
+ds3	ACH36	Old Demon King	Defeat Old Demon King.	45.8	boss:old-demon-king
+ds3	ACH37	Oceiros, the Consumed King	Defeat Oceiros, the Consumed King.	44.1	boss:oceiros-the-consumed-king
+ds3	ACH38	Champion Gundyr	Defeat Champion Gundyr.	42.6	boss:champion-gundyr
+ds3	ACH39	Ancient Wyvern	Defeat Ancient Wyvern.	40.3	boss:ancient-wyvern
+ds3	ACH40	The Nameless King	Defeat Nameless King.	36.2	boss:nameless-king
+ds3	ACH41	Enkindle	Light a bonfire flame for the first time.	93.9	bonfires:1|boss:iudex-gundyr
+ds3	ACH42	Embrace the Flame	Become a Host of Embers for the first time.	86.2	boss:iudex-gundyr	~ Felling a lord embers you; Iudex Gundyr is the first.
