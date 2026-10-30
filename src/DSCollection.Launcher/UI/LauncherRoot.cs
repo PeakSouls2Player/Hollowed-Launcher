@@ -28,6 +28,8 @@ public partial class LauncherRoot : Control
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
     GameLauncher _launcher = null!;
+    CharacterStore _characters = null!;
+    ReadBackStep _readBack = null!;
     Roster _roster = null!;
     Backdrop _backdrop = null!;
     AudioDirector _audio = null!;
@@ -56,6 +58,10 @@ public partial class LauncherRoot : Control
 
         _launcher = new GameLauncher(_settings);
         _launcher.AddStep(new PendingLoadoutStep());
+        // The one character (DS3's) is written into the game's save before launch and read back after it exits.
+        _characters = new CharacterStore();
+        _launcher.AddStep(new SaveWriteStep(_characters));
+        _readBack = new ReadBackStep(_characters);
         _roster = new Roster(_settings);
 
         _audio = new AudioDirector();
@@ -255,8 +261,16 @@ public partial class LauncherRoot : Control
             await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
             // The inventory's request carries its edited loadout when it shows this game's character.
             var request = _inventory.RequestFor(game);
+            var launchedUtc = DateTime.UtcNow;
             var outcome = await _launcher.LaunchAsync(request);
             _curtain.Finish(outcome);
+            if (outcome.Started)
+                _ = PostExit.RunAfterExitAsync(request, outcome, [_readBack], launchedUtc).ContinueWith(t =>
+                    Callable.From(() =>
+                    {
+                        GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
+                        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+                    }).CallDeferred());
         }
         catch (Exception ex)
         {
