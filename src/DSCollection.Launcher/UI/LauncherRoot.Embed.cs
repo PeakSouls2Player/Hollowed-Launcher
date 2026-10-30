@@ -255,7 +255,7 @@ public partial class LauncherRoot
         {
             try
             {
-                using var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var f = new FileStream(log, FileMode.Open, System.IO.FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 if (f.Length <= from) return false;
                 f.Seek(from, SeekOrigin.Begin);
                 string text = new StreamReader(f).ReadToEnd();
