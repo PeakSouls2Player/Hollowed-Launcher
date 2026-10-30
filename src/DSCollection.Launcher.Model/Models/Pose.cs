@@ -15,11 +15,38 @@ public sealed class Pose
     public string Name { get; }
     public IReadOnlyList<BoneTurn> Turns { get; }
 
-    public Pose(string name, IReadOnlyList<BoneTurn> turns)
+    /// <summary>
+    /// How a weapon bone (R_Weapon, L_Weapon) is turned in this pose, as a rotation in character space that replaces
+    /// the bone's own turn: rows are where the weapon's local X, Y and Z axes point. Every FromSoftware weapon is
+    /// modelled in the same grip frame, so one grip per hand fits swords, axes and shields alike.
+    /// </summary>
+    public IReadOnlyDictionary<string, Matrix4x4> Grips { get; }
+
+    public Pose(string name, IReadOnlyList<BoneTurn> turns, IReadOnlyDictionary<string, Matrix4x4>? grips = null)
     {
         Name = name;
         Turns = turns;
+        Grips = grips ?? new Dictionary<string, Matrix4x4>();
     }
+
+    /// <summary>
+    /// A grip from two directions in character space: where the weapon's local axis <paramref name="primary"/> points
+    /// and roughly where <paramref name="secondary"/> points (made square to the first).
+    /// </summary>
+    public static Matrix4x4 Grip(Axis primary, Vector3 primaryDir, Axis secondary, Vector3 secondaryDir)
+    {
+        var p = Vector3.Normalize(primaryDir);
+        var q = Vector3.Normalize(secondaryDir - Vector3.Dot(secondaryDir, p) * p);
+        var axes = new Vector3[3];
+        axes[(int)primary] = p;
+        axes[(int)secondary] = q;
+        int third = 3 - (int)primary - (int)secondary;
+        // Right-handed: X = Y x Z, Y = Z x X, Z = X x Y.
+        axes[third] = Vector3.Cross(axes[(third + 1) % 3], axes[(third + 2) % 3]);
+        return new Matrix4x4(axes[0].X, axes[0].Y, axes[0].Z, 0, axes[1].X, axes[1].Y, axes[1].Z, 0, axes[2].X, axes[2].Y, axes[2].Z, 0, 0, 0, 0, 1);
+    }
+
+    public enum Axis { X, Y, Z }
 
     public static Pose Bind { get; } = new("Bind", []);
 
@@ -33,7 +60,14 @@ public sealed class Pose
         new("R_UpperArm", Vector3.UnitZ, -34f),
         new("L_Forearm", Vector3.UnitX, 18f),
         new("R_Forearm", Vector3.UnitX, 18f),
-    ]);
+    ],
+    new Dictionary<string, Matrix4x4>
+    {
+        // Right hand: blade (the weapon's -Y) forward and down, flat facing in.
+        ["R_Weapon"] = Grip(Axis.Y, new Vector3(-0.05f, 0.6f, 0.8f), Axis.Z, new Vector3(-0.6f, 0, 0.8f)),
+        // Left hand: shield face (its -Z) forward and out to the left, its long axis (X) up and leaning back, carried low.
+        ["L_Weapon"] = Grip(Axis.Z, new Vector3(0.8f, 0, 0.6f), Axis.X, new Vector3(-0.3f, 0.75f, 0.6f)),
+    });
 
     public IReadOnlyDictionary<string, Matrix4x4> Solve(Skeleton skeleton)
     {

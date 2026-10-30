@@ -82,8 +82,25 @@ public class Ds3AssemblyTests
         if (Files() is not var (data, reg)) return;
         var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, null, null);
         Assert.DoesNotContain(c.Parts, p => p.Role is "Head" or "Chest" or "Hands" or "Legs");
-        Assert.True(c.Parts.Single(p => p.Role == "Face").VisibleMeshes.Count > 20);
+        var face = c.Parts.Single(p => p.Role == "Face");
+        Assert.True(face.VisibleMeshes.Count > 12);
+        // The body-hair layer drawn over the skin is left out, and the skin has its texture from common_body.tpf.
+        Assert.DoesNotContain(face.VisibleMeshes, i => face.Model.Materials[face.Model.Meshes[i].Material].Mtd.Contains("ChrCustom_Hair"));
+        Assert.Contains(face.VisibleMeshes, i => face.Model.Materials[face.Model.Meshes[i].Material].Albedo == "fc_m_0000_a");
         // With no helmet the face, eyes and eyebrows show.
         Assert.All(c.Parts.Where(p => p.Role.StartsWith("FG_A_")), p => Assert.NotEmpty(p.VisibleMeshes));
+    }
+
+    [Fact]
+    public void Weapons_are_held_blade_down_and_forward()
+    {
+        if (Files() is not var (data, reg)) return;
+        // Long Sword in the right hand: its blade is the weapon's -Y, and the character faces -Z.
+        var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, 2010000, null);
+        if (c.Parts.SingleOrDefault(p => p.Role == "RightWeapon") is not { } sword) return;
+        var blade = -new System.Numerics.Vector3(sword.Transform.M21, sword.Transform.M22, sword.Transform.M23);
+        Assert.True(blade.Y < -0.3f, $"blade {blade}");
+        Assert.True(blade.Z < -0.3f, $"blade {blade}");
+        Assert.InRange(sword.Transform.Translation.X, 0.15f, 0.45f);
     }
 }

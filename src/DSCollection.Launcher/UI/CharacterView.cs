@@ -64,21 +64,22 @@ public partial class CharacterView : SubViewportContainer
         };
         _viewport.AddChild(new WorldEnvironment { Environment = _env });
 
-        // Warm bonfire key from the front low left, cool rim from behind right, a soft ember fill near the floor.
+        // Key from the front low left, rim from behind right, a soft fill near the floor. Colours come from the
+        // shell's mood (ApplyMood below); these are neutral starting values.
         _key = new DirectionalLight3D
         {
-            LightColor = new Color("ffcf95"), LightEnergy = 1.7f, ShadowEnabled = true,
+            LightColor = Colors.White, LightEnergy = 1.7f, ShadowEnabled = true,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBlur = 1.5f,
             RotationDegrees = new Vector3(-28, -35, 0),
         };
         _rim = new DirectionalLight3D
         {
-            LightColor = new Color("8fa6c8"), LightEnergy = 1.4f,
+            LightColor = Colors.White, LightEnergy = 1.4f,
             RotationDegrees = new Vector3(-15, 150, 0),
         };
         _fill = new OmniLight3D
         {
-            LightColor = new Color("ff8a3a"), LightEnergy = 0.7f, OmniRange = 3.5f,
+            LightColor = Colors.White, LightEnergy = 0.5f, OmniRange = 3.5f,
             Position = new Vector3(0.7f, 0.2f, 1.0f),
         };
         _viewport.AddChild(_key);
@@ -164,6 +165,14 @@ public partial class CharacterView : SubViewportContainer
     public void SetStatus(string text) => _status.Text = text;
 
     /// <summary>
+    /// The game whose body, face and skeleton the one (DS3) character is drawn on; the gear and stats stay the same.
+    /// Only DS3's body is drawn so far, so for now this records the choice and keeps the DS3 body.
+    /// </summary>
+    public DSCollection.Core.Model.Game Presentation { get; private set; } = DSCollection.Core.Model.Game.Ds3;
+
+    public void SetPresentation(DSCollection.Core.Model.Game game) => Presentation = game;
+
+    /// <summary>
     /// Re-lights the stage for a game's mood (the shell calls this when the game changes): bonfire key, rim and
     /// ambient colours, overall energy, blended over <paramref name="seconds"/>.
     /// </summary>
@@ -173,7 +182,8 @@ public partial class CharacterView : SubViewportContainer
         _moodTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         _moodTween.TweenProperty(_key, "light_color", key, seconds);
         _moodTween.TweenProperty(_key, "light_energy", 1.7f * energy, seconds);
-        _moodTween.TweenProperty(_fill, "light_color", key.Lerp(new Color("ff6a20"), 0.4f), seconds);
+        // The fill only lifts the shadows, so it takes the mood's ambient colour and adds no tint of its own.
+        _moodTween.TweenProperty(_fill, "light_color", ambient, seconds);
         _moodTween.TweenProperty(_rim, "light_color", rim, seconds);
         _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy, seconds);
         _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);

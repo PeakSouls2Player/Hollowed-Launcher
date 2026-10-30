@@ -10,6 +10,9 @@ namespace DSCollection.Launcher.UI.Render;
 public sealed class PartMeshes
 {
     static readonly Color Skin = new("b9967e");
+    // DS3 draws skin and hair from grey textures tinted by the character's colours; these are its default tints.
+    static readonly Color SkinTint = new(1.0f, 0.8f, 0.68f);
+    static readonly Color HairTint = new(0.35f, 0.26f, 0.2f);
     readonly Dictionary<string, Texture2D?> _textures = new();
 
     /// <summary>One ArrayMesh with a surface per mesh, materials set. Null when nothing is visible.</summary>
@@ -47,33 +50,32 @@ public sealed class PartMeshes
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
+        bool skin = info?.Mtd.Contains("ChrCustom_Skin", StringComparison.OrdinalIgnoreCase) == true;
+        bool hair = info?.Mtd.Contains("ChrCustom_Hair", StringComparison.OrdinalIgnoreCase) == true;
         var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
         if (albedo != null)
         {
             mat.AlbedoTexture = albedo;
+            mat.AlbedoColor = skin ? SkinTint : hair ? HairTint : Colors.White;
             mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-            mat.AlphaScissorThreshold = 0.5f;
+            // Hair cards fade out at the tips; a lower cut keeps them full.
+            mat.AlphaScissorThreshold = hair ? 0.3f : 0.5f;
             mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
         }
-        else
+        else mat.AlbedoColor = skin ? Skin : hair ? new Color("2b2420") : new Color("6b6457");
+        if (skin)
         {
-            bool skin = info?.Mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) == true;
-            bool hair = info?.Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase) == true;
-            mat.AlbedoColor = skin ? Skin : hair ? new Color("2b2420") : new Color("6b6457");
-            if (skin)
-            {
-                // Subsurface scattering is off in transparent viewports (the stage is one), so fake the soft glow of
-                // skin with a warm back-light term and a little rim.
-                mat.Roughness = 0.7f;
-                mat.BacklightEnabled = true;
-                mat.Backlight = new Color("5a2a1e");
-                mat.RimEnabled = true;
-                mat.Rim = 0.25f;
-                mat.RimTint = 0.6f;
-            }
+            // Subsurface scattering is off in transparent viewports (the stage is one), so fake the soft light
+            // through skin with a faint back-light and a little rim.
+            mat.Roughness = 0.7f;
+            mat.BacklightEnabled = true;
+            mat.Backlight = new Color(0.16f, 0.1f, 0.08f);
+            mat.RimEnabled = true;
+            mat.Rim = 0.2f;
+            mat.RimTint = 0.5f;
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
-        if (info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
+        if (!skin && !hair && info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
         {
             mat.MetallicTexture = refl;
             mat.MetallicTextureChannel = BaseMaterial3D.TextureChannel.Grayscale;

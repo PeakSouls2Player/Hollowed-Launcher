@@ -21,10 +21,23 @@ public static class CharacterAssets
 
     public static Task<Ds3CharacterAssembler?> Assembler => _assembler;
 
+    /// <summary>
+    /// Makes repo-relative data (data/ref, data/bosses) findable. Run from the Godot editor, neither the process's
+    /// working directory nor AppContext.BaseDirectory is guaranteed to sit under the repo, so start from the project
+    /// folder (res://), which does.
+    /// </summary>
+    public static void EnsureDataFindable()
+    {
+        if (DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs", "DS3")) != null) return;
+        string project = Godot.ProjectSettings.GlobalizePath("res://");
+        if (Directory.Exists(project)) Directory.SetCurrentDirectory(project);
+    }
+
     public static void Configure(LauncherSettings settings)
     {
         if (_configured) return;
         _configured = true;
+        EnsureDataFindable();
         var dirs = settings.ResolveDs3DataDirs();
         var regulation = settings.ResolveDs3Regulation();
         if (dirs.Count == 0 || regulation == null)

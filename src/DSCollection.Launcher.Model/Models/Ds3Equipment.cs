@@ -94,6 +94,7 @@ public sealed class Ds3CharacterAssembler
     readonly Ds3ModelTable _table;
     readonly ConcurrentDictionary<string, PartModel?> _cache = new(StringComparer.OrdinalIgnoreCase);
     readonly Lazy<Skeleton?> _skeleton;
+    readonly Lazy<IReadOnlyDictionary<string, byte[]>> _commonBody;
 
     /// <param name="dataDirs">Unpacked DS3 folders holding parts\ and chr\, searched in order (mod build first).</param>
     public Ds3CharacterAssembler(IReadOnlyList<string> dataDirs, Ds3ModelTable table)
@@ -101,6 +102,7 @@ public sealed class Ds3CharacterAssembler
         _dataDirs = dataDirs;
         _table = table;
         _skeleton = new(() => Find("chr", "c0000.chrbnd.dcx") is { } p ? Skeleton.ReadChrbnd(p) : null);
+        _commonBody = new(ReadCommonBody);
     }
 
     public Ds3ModelTable Table => _table;
@@ -126,12 +128,16 @@ public sealed class Ds3CharacterAssembler
             if ((a ?? _table.Bare(slot)) is { } use) armor.Add(use);
         }
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups));
+        var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h) : null;
+        if (helm != null) UncoverFace(hidden, armor, helm);
 
         var parts = new List<PlacedPart>();
         void Add(string role, PartModel? model, Matrix4x4 transform, bool skin = true)
         {
             if (model == null) return;
-            var visible = Enumerable.Range(0, model.Meshes.Count).Where(i => model.Meshes[i].MaskGroup < 0 || !hidden.Contains(model.Meshes[i].MaskGroup)).ToList();
+            var visible = Enumerable.Range(0, model.Meshes.Count)
+                .Where(i => (model.Meshes[i].MaskGroup < 0 || !hidden.Contains(model.Meshes[i].MaskGroup)) && !IsBodyHair(model, model.Meshes[i]))
+                .ToList();
             var meshes = visible.Select(i =>
             {
                 var m = model.Meshes[i];
@@ -161,9 +167,83 @@ public sealed class Ds3CharacterAssembler
             var model = LoadPart($"WP_A_{modelId:D4}");
             if (model == null) { notes.Add($"{role}: no parts file WP_A_{modelId:D4}"); continue; }
             var at = skeleton?[bone] is { } bind ? bind * (deltas.TryGetValue(bone, out var d) ? d : Matrix4x4.Identity) : Matrix4x4.Identity;
+            // The bind skeleton's hands are open and turned for a T-pose; the pose says how the weapon is really held.
+            if (pose.Grips.TryGetValue(bone, out var grip))
+            {
+                grip.Translation = at.Translation;
+                at = grip;
+            }
             Add(role, model, at, skin: false);
         }
         return new AssembledCharacter(parts, notes);
+    }
+
+    PartModel? LoadHelm(ArmorModel a) => LoadPart($"HD_M_{a.ModelId:D4}") ?? LoadPart($"HD_A_{a.ModelId:D4}") ?? LoadPart($"HD_F_{a.ModelId:D4}");
+
+    /// <summary>
+    /// Shows again the face and head skin that only the helmet hides but that the helmet does not actually cover.
+    /// Some rows (open helms, caps, many of Bonfire Collection's DS2 ports) hide the whole face, which leaves an empty
+    /// hole or a hat floating over nothing. A mask group counts as covered when most of its points, looking straight
+    /// out from the skin, hit the helmet within a hand's width. Hair stays hidden: it pokes through helmets.
+    /// </summary>
+    void UncoverFace(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, PartModel helm)
+    {
+        var byHead = armor.Where(a => a.Slot == SlotKind.Head).SelectMany(a => a.HiddenGroups)
+            .Except(armor.Where(a => a.Slot != SlotKind.Head).SelectMany(a => a.HiddenGroups)).ToHashSet();
+        if (byHead.Count == 0) return;
+        var tris = new List<(Vector3 A, Vector3 B, Vector3 C)>();
+        foreach (var m in helm.Meshes)
+            for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                tris.Add((At(m, m.Indices[i]), At(m, m.Indices[i + 1]), At(m, m.Indices[i + 2])));
+        if (tris.Count == 0) return;
+
+        var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
+        foreach (var name in BodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (LoadPart(name) is not { } part) continue;
+            foreach (var m in part.Meshes)
+            {
+                if (!byHead.Contains(m.MaskGroup) || IsBodyHair(part, m)) continue;
+                var list = samples.TryGetValue(m.MaskGroup, out var l) ? l : samples[m.MaskGroup] = [];
+                int step = Math.Max(1, m.VertexCount / 60);
+                for (int v = 0; v < m.VertexCount; v += step)
+                {
+                    var n = new Vector3(m.Normals[v * 3], m.Normals[v * 3 + 1], m.Normals[v * 3 + 2]);
+                    if (n.LengthSquared() > 0) list.Add((At(m, v), Vector3.Normalize(n)));
+                }
+            }
+        }
+        foreach (var (group, points) in samples)
+        {
+            if (points.Count == 0) continue;
+            int covered = points.Count(p => tris.Any(t => Hit(p.P + p.N * 0.002f, p.N, t.A, t.B, t.C, 0.12f)));
+            if (covered < points.Count * 0.6f) hidden.Remove(group);
+        }
+    }
+
+    /// <summary>The bare body's body-hair overlay (FC parts' ChrCustom_Hair meshes): an alpha layer drawn over the skin.</summary>
+    internal static bool IsBodyHair(PartModel part, PartMesh mesh) =>
+        part.Name.StartsWith("fc_", StringComparison.OrdinalIgnoreCase) && mesh.Material < part.Materials.Count
+        && part.Materials[mesh.Material].Mtd.Contains("ChrCustom_Hair", StringComparison.OrdinalIgnoreCase);
+
+    static Vector3 At(PartMesh m, int v) => new(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]);
+
+    static bool Hit(Vector3 origin, Vector3 dir, Vector3 a, Vector3 b, Vector3 c, float maxDistance)
+    {
+        var e1 = b - a;
+        var e2 = c - a;
+        var p = Vector3.Cross(dir, e2);
+        float det = Vector3.Dot(e1, p);
+        if (MathF.Abs(det) < 1e-9f) return false;
+        float inv = 1f / det;
+        var s = origin - a;
+        float u = Vector3.Dot(s, p) * inv;
+        if (u < 0 || u > 1) return false;
+        var q = Vector3.Cross(s, e1);
+        float v = Vector3.Dot(dir, q) * inv;
+        if (v < 0 || u + v > 1) return false;
+        float t = Vector3.Dot(e2, q) * inv;
+        return t > 0 && t < maxDistance;
     }
 
     /// <summary>The part file of one armor piece or weapon (DS3 row), for item icons and item previews. Null when it has none.</summary>
@@ -182,20 +262,37 @@ public sealed class Ds3CharacterAssembler
         if (path == null) return null;
         // Low-detail "_l" parts can carry the textures the full part leaves out (faces do this).
         string lowPath = path.Replace(".partsbnd.dcx", "_l.partsbnd.dcx", StringComparison.OrdinalIgnoreCase);
-        Dictionary<string, byte[]>? extra = null;
+        var extra = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         if (File.Exists(lowPath))
         {
             try
             {
-                extra = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
                 foreach (var f in BND4.Read(lowPath).Files.Where(f => f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase)))
                     foreach (var t in TPF.Read(f.Bytes).Textures) extra.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
             }
-            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) { extra = null; }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) { extra.Clear(); }
         }
+        // Skin, underwear and body-hair textures of the bare body and face live in parts\common_body.tpf.
+        if (n.StartsWith("FC_") || n.StartsWith("FG_") || n.StartsWith("HR_"))
+            foreach (var (k, v) in _commonBody.Value) extra.TryAdd(k, v);
         try { return PartModel.ReadPartsbnd(path, extra); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
+
+    IReadOnlyDictionary<string, byte[]> ReadCommonBody()
+    {
+        var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in new[] { "common_body.tpf.dcx", "common_body_m.tpf.dcx" })
+        {
+            if (Find("parts", file) is not { } path) continue;
+            try
+            {
+                foreach (var t in TPF.Read(path).Textures) textures.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException) { }
+        }
+        return textures;
+    }
 
     string? Find(string folder, string file)
     {
