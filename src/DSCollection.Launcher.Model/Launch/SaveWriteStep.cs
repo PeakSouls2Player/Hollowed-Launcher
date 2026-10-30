@@ -148,7 +148,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
             var report = new SaveWriteReport { Game = request.Game };
             StepResult r;
             // The store's gate: a read-back still running after a game exited must not save its master over this one.
-            try { lock (_store.Gate) r = RunAndClean(request, report, cancel); }
+            try { using (_store.Exclusive()) r = RunAndClean(request, report, cancel); }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {

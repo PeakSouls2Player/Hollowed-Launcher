@@ -59,7 +59,7 @@ public sealed class ReadBackStep : IPostExitStep
     public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel) =>
         Task.Run(() =>
         {
-            try { lock (_store.Gate) return Run(request); }
+            try { using (_store.Exclusive()) return Run(request); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 return StepResult.Abort($"read-back failed, character.json left as it was: {ex.Message}");

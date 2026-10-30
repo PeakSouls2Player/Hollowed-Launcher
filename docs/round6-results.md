@@ -521,3 +521,18 @@ Open:
   is still the one line that turns early injection on.
 - No call-site change is needed for the save fixes: the new `ClassicInPlace` defaults use the same profiles root as
   `LauncherRoot.cs:94`.
+
+## Two launcher instances (after 6b)
+
+A launcher closed while its game runs now stays alive, hidden, until the unmount is done (UI 310a156), so a second
+launcher can start meanwhile. Two session-wide named mutexes keep the two (or a launcher and `dsc`) apart:
+
+- `ModMount`: `Local\DSCollection.ModMount.<hash of the game folder>` around every mount, unmount and recovery of that
+  folder. While another process holds it (up to `OtherProcessWait`, 60 s), a mount refuses with nothing changed and an
+  unmount or recovery is deferred (the deferred recovery retries). Tests: `ModMount/MountLockTests.cs`.
+- `CharacterStore.Exclusive()`: the in-process `Gate` plus `Local\DSCollection.Character.<hash of the launcher folder>`
+  around the save write, the read-back, character creation and a restore. Another process holding it longer than 2 min
+  aborts the step with nothing written. Tests: `SaveSync/CharacterLockTests.cs`.
+
+Observed on Linux only; Windows named mutexes are session-wide under `Local\`, which covers a packaged `dsc` and the
+launcher of the same user (inferred). No UI line is needed.

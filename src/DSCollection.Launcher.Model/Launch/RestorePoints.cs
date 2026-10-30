@@ -235,7 +235,7 @@ public sealed class RestorePoints
     public RestoreResult Restore(RestorePoint point)
     {
         var result = new RestoreResult();
-        lock (_store.Gate)
+        using (_store.Exclusive())
         {
             try { Run(point, result); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

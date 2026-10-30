@@ -185,7 +185,7 @@ public sealed class OneCharacterService
         try { master = _migrator.Value.Import(ch, HomeGame, cls); }
         catch (MigrationRefusedException ex) { return CreateResult.Refused($"'{ch.Name}' cannot become the character: {ex.Message}"); }
 
-        lock (_store.Gate)
+        using (_store.Exclusive())
         {
             LauncherCharacter? old = null;
             bool oldBroken = false;

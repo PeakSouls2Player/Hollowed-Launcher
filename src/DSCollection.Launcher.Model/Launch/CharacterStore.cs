@@ -53,6 +53,60 @@ public sealed class CharacterStore
     /// </summary>
     public object Gate => Gates.GetOrAdd(Directory, _ => new object());
 
+    /// <summary>How long <see cref="Exclusive"/> waits for another process that holds this launcher folder (default 2 min).</summary>
+    public TimeSpan OtherProcessWait { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// <see cref="Gate"/> plus a session-wide named mutex for this launcher folder, so a second launcher (one hidden while it
+    /// finishes its game's post-exit work, one started again) or dsc never syncs the same character at the same time.
+    /// Dispose on the thread that took it (use it around synchronous code only). Throws <see cref="TimeoutException"/> when
+    /// another process keeps it longer than <see cref="OtherProcessWait"/>; nothing has been changed then.
+    /// </summary>
+    public IDisposable Exclusive() => new Held(Gate, LockName(Directory), OtherProcessWait);
+
+    /// <summary>The mutex name for a launcher folder (case-insensitive on Windows).</summary>
+    public static string LockName(string directory)
+    {
+        string key = System.IO.Path.GetFullPath(directory).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+        if (OperatingSystem.IsWindows()) key = key.ToUpperInvariant();
+        return @"Local\DSCollection.Character." + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..16];
+    }
+
+    sealed class Held : IDisposable
+    {
+        readonly object _gate;
+        readonly Mutex _mutex;
+        bool _disposed;
+
+        public Held(object gate, string name, TimeSpan wait)
+        {
+            _gate = gate;
+            Monitor.Enter(gate);
+            try
+            {
+                _mutex = new Mutex(false, name);
+                bool held;
+                try { held = _mutex.WaitOne(wait); }
+                catch (AbandonedMutexException) { held = true; } // a crashed process: the write journal says what it did
+                if (!held)
+                {
+                    _mutex.Dispose();
+                    throw new TimeoutException("another DSCollection launcher or dsc is syncing the character right now; try again when it is done");
+                }
+            }
+            catch { Monitor.Exit(gate); throw; }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _mutex.ReleaseMutex();
+            _mutex.Dispose();
+            Monitor.Exit(_gate);
+        }
+    }
+
     /// <summary>The master character, or null when there is none yet. Throws <see cref="InvalidDataException"/> for a broken
     /// or newer-format file (callers abort; the file is left as it is).</summary>
     public LauncherCharacter? Load()

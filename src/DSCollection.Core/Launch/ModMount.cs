@@ -74,7 +74,11 @@ public sealed partial class ModMount
     /// Game\, checked only). Idempotent: an intact mount of the same folder is left as it is. A leftover journal is undone
     /// first. Refuses, with nothing changed, when a source is missing, the game runs or a foreign file is in the way.
     /// </summary>
-    public MountResult Mount(Game game, string gameFolder)
+    public MountResult Mount(Game game, string gameFolder) =>
+        Exclusive(game, gameFolder, () => MountCore(game, gameFolder),
+            m => new MountResult(game, MountOutcome.Refused, m + " Nothing was mounted; start the game again in a moment.", [m]));
+
+    MountResult MountCore(Game game, string gameFolder)
     {
         var log = new List<string>();
         gameFolder = Path.GetFullPath(gameFolder);
@@ -100,7 +104,7 @@ public sealed partial class ModMount
                     return new MountResult(game, MountOutcome.AlreadyMounted, log[^1], log);
                 }
                 log.Add($"{GameName(game)}: a previous mount ({existing.Phase}) is undone first.");
-                var u = Unmount(existing);
+                var u = UnmountCore(existing);
                 log.AddRange(u.Log);
                 if (!u.Ok) return Refuse($"The previous mount could not be undone: {u.Message}");
             }
@@ -312,12 +316,14 @@ public sealed partial class ModMount
     // ==== Unmount ====================================================================================================
 
     /// <summary>Undoes <paramref name="game"/>'s mount in <paramref name="gameFolder"/>, if there is one.</summary>
-    public UnmountResult Unmount(Game game, string gameFolder)
+    public UnmountResult Unmount(Game game, string gameFolder) => Exclusive(game, gameFolder, () => UnmountCore(game, gameFolder), m => Busy(game, m));
+
+    UnmountResult UnmountCore(Game game, string gameFolder)
     {
         MountJournal? j;
         try { j = LoadJournal(game, Path.GetFullPath(gameFolder)); }
         catch (InvalidDataException e) { return new UnmountResult(game, UnmountOutcome.Unreadable, e.Message, [e.Message], []); }
-        if (j is not null) return Unmount(j);
+        if (j is not null) return UnmountCore(j);
         // No journal: a crash between deleting the journal and its empty folders leaves an empty _dsc-mount tree. Tidy it
         // here too, not only in Recover (the Model's per-game recovery comes through this overload; round 5, observed
         // with a kill -9 during dsc mods unmount). Only empty folders go.
@@ -329,7 +335,9 @@ public sealed partial class ModMount
     /// Undoes a journal in reverse order: removes each placed entry that is unchanged, keeps (and reports) one that changed,
     /// and moves parked originals back. Deferred while the game runs or a file stays locked; the journal then stays.
     /// </summary>
-    public UnmountResult Unmount(MountJournal journal)
+    public UnmountResult Unmount(MountJournal journal) => Exclusive(journal.Game, journal.GameFolder, () => UnmountCore(journal), m => Busy(journal.Game, m));
+
+    UnmountResult UnmountCore(MountJournal journal)
     {
         var game = journal.Game;
         var log = new List<string>();
@@ -477,6 +485,38 @@ public sealed partial class ModMount
         }
         return results;
     }
+
+    // ==== One mount operation per game across processes ================================================================
+
+    /// <summary>How long a mount, unmount or recovery waits for another process's operation on the same game (default 60 s).</summary>
+    public TimeSpan OtherProcessWait { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Runs <paramref name="body"/> holding a named mutex for the game folder, so two launchers (one hidden, waiting for its
+    /// game to exit, and one started again), or a launcher and dsc, never mount, unmount or recover the same folder at once.
+    /// Re-entrant on the same thread. A mutex left by a crashed process is taken over: the journal says what was done.
+    /// </summary>
+    T Exclusive<T>(Game game, string gameFolder, Func<T> body, Func<string, T> busy)
+    {
+        using var mutex = new Mutex(false, LockName(gameFolder));
+        bool held;
+        try { held = mutex.WaitOne(OtherProcessWait); }
+        catch (AbandonedMutexException) { held = true; }
+        if (!held) return busy($"{GameName(game)}: another DSCollection launcher or dsc is mounting or unmounting its mod right now.");
+        try { return body(); }
+        finally { mutex.ReleaseMutex(); }
+    }
+
+    /// <summary>The session-wide mutex name for a game folder (case-insensitive on Windows).</summary>
+    public static string LockName(string gameFolder)
+    {
+        string key = Path.GetFullPath(gameFolder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (OperatingSystem.IsWindows()) key = key.ToUpperInvariant();
+        return @"Local\DSCollection.ModMount." + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..16];
+    }
+
+    static UnmountResult Busy(Game game, string m) =>
+        new(game, UnmountOutcome.Deferred, m + " It is finished later.", [m], []);
 
     /// <summary>Recovers one game (its data-folder journal and the mirror in <paramref name="gameFolder"/>).</summary>
     public IReadOnlyList<UnmountResult> Recover(Game game, string gameFolder) =>
