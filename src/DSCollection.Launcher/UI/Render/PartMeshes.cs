@@ -123,8 +123,12 @@ public sealed partial class PartMeshes
             mat.RimTint = 0.5f;
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
+        Texture2D? ds3Reflectance = null;
         if (!skin && !hair && !eye && info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
         {
+            // DS3's reflectance maps (_r) are the specular colour of a specular workflow: steel is a dark albedo with a
+            // bright _r. Drawn below with its own shader; DS1's and DS2's _s keep the metallic mapping here.
+            if (r.EndsWith("_r", StringComparison.OrdinalIgnoreCase)) ds3Reflectance = refl;
             mat.MetallicTexture = refl;
             // DS2's _s keeps specular in red and gloss in green, with blue a constant; the rest are grey.
             mat.MetallicTextureChannel = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase)
@@ -161,7 +165,55 @@ public sealed partial class PartMeshes
             mat.NormalTexture = normal;
             mat.NormalScale = 1f;
         }
+        if (ds3Reflectance != null && !mat.EmissionEnabled && !veil && mat.AlbedoTexture != null)
+            return SpecularMaterial(mat, ds3Reflectance);
         return Tagged(mat, skin ? "skin" : hair ? "hair" : eye ? "eye" : null);
+    }
+
+    static Shader? _specularShader, _specularCutShader;
+
+    /// <summary>
+    /// A DS3 part in its own specular workflow: where the reflectance map is bright the surface is metal, coloured by
+    /// the reflectance (Godot's metallic workflow takes a metal's colour from the albedo, and DS3 keeps steel's albedo
+    /// dark, so blades and plate drew near black); elsewhere the albedo as drawn. Normal map and cut-out as
+    /// <paramref name="from"/> has them.
+    /// </summary>
+    static ShaderMaterial SpecularMaterial(StandardMaterial3D from, Texture2D reflectance)
+    {
+        bool cut = from.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor;
+        string Code(bool cutout) => $$"""
+            shader_type spatial;
+            render_mode cull_disabled{{(cutout ? ", alpha_to_coverage" : "")}};
+            uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
+            uniform vec4 albedo_tint : source_color = vec4(1.0);
+            uniform sampler2D refl_tex : source_color, filter_linear_mipmap_anisotropic;
+            uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
+            uniform bool use_normal = false;
+            uniform float cut = 0.5;
+            void fragment() {
+                vec4 a = texture(albedo_tex, UV);
+                vec3 base = a.rgb * albedo_tint.rgb;
+                vec3 s = texture(refl_tex, UV).rgb;
+                float metal = smoothstep(0.1, 0.5, max(s.r, max(s.g, s.b)));
+                ALBEDO = mix(base, s, metal);
+                METALLIC = metal;
+                ROUGHNESS = mix(0.62, 0.34, metal);
+                SPECULAR = 0.5;
+                if (use_normal) { NORMAL_MAP = texture(normal_tex, UV).rgb; }
+                {{(cutout ? "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = cut;" : "")}}
+            }
+            """;
+        var mat = new ShaderMaterial
+        {
+            Shader = cut ? _specularCutShader ??= new Shader { Code = Code(true) } : _specularShader ??= new Shader { Code = Code(false) },
+        };
+        mat.SetShaderParameter("albedo_tex", from.AlbedoTexture);
+        mat.SetShaderParameter("albedo_tint", from.AlbedoColor);
+        mat.SetShaderParameter("refl_tex", reflectance);
+        mat.SetShaderParameter("use_normal", from.NormalEnabled && from.NormalTexture != null);
+        if (from.NormalEnabled && from.NormalTexture != null) mat.SetShaderParameter("normal_tex", from.NormalTexture);
+        mat.SetShaderParameter("cut", from.AlphaScissorThreshold);
+        return mat;
     }
 
     /// <summary>

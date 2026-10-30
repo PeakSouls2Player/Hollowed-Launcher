@@ -230,14 +230,16 @@ public partial class CharacterView : SubViewportContainer
 
     static ProceduralSkyMaterial? _studioSky;
 
-    /// <summary>A neutral studio for reflections: a bright soft top, a lighter horizon band, a dark floor, a small sun as a highlight.</summary>
+    /// <summary>A neutral studio for reflections: a soft top, a bright horizon band, a grey floor, a small sun as a highlight.</summary>
     static ProceduralSkyMaterial StudioSky => _studioSky ??= new ProceduralSkyMaterial
     {
         SkyTopColor = new Color(0.42f, 0.41f, 0.40f),
         SkyHorizonColor = new Color(0.78f, 0.75f, 0.70f),
         SkyCurve = 0.12f,
-        GroundHorizonColor = new Color(0.30f, 0.28f, 0.26f),
-        GroundBottomColor = new Color(0.04f, 0.035f, 0.03f),
+        // A lit studio floor: a vertical blade seen from a little above reflects mostly the ground, and a dark one
+        // left the Long Sword black.
+        GroundHorizonColor = new Color(0.60f, 0.57f, 0.52f),
+        GroundBottomColor = new Color(0.30f, 0.28f, 0.26f),
         GroundCurve = 0.05f,
         SunAngleMax = 12f,
         SunCurve = 0.08f,
