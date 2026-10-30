@@ -94,7 +94,7 @@ public sealed class Ds3osLauncher(string injectorDllPath)
                 "This game version isn't supported by the private server. Update the game through Steam.");
 
         var exeDirectory = Path.GetDirectoryName(Path.GetFullPath(exePath))!;
-        File.WriteAllText(Path.Combine(exeDirectory, "steam_appid.txt"), Ds3osGame.For(game).SteamAppId.ToString());
+        var appIdFile = WriteTemporaryAppId(exeDirectory, Ds3osGame.For(game).SteamAppId);
 
         var process = Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = exeDirectory, UseShellExecute = false })
             ?? throw new InvalidOperationException("The game didn't start.");
@@ -104,11 +104,64 @@ public sealed class Ds3osLauncher(string injectorDllPath)
         }
         catch
         {
-            process.Kill();
+            // Never leave a modded game running without the redirect: it would reach FromSoftware's servers.
+            try { process.Kill(); process.WaitForExit(5000); } catch (InvalidOperationException) { }
             process.Dispose();
+            RemoveTemporaryAppId(appIdFile);
             throw;
         }
+
+        // Keep the game folder vanilla: drop steam_appid.txt once the game closes. If the launcher
+        // closes first, CleanUpLeftovers removes it on the next start.
+        if (appIdFile is not null)
+        {
+            process.EnableRaisingEvents = true;
+            process.Exited += (_, _) => RemoveTemporaryAppId(appIdFile);
+        }
         return process;
+    }
+
+    /// <summary>
+    /// Removes steam_appid.txt files a previous private-server launch created and couldn't clean
+    /// up (launcher closed before the game). Call on launcher start, when no game is running.
+    /// </summary>
+    public void CleanUpLeftovers()
+    {
+        if (!File.Exists(AppIdMarkerPath))
+            return;
+        foreach (var file in File.ReadAllLines(AppIdMarkerPath).Where(l => l.Length > 0).Distinct())
+            RemoveTemporaryAppId(file);
+    }
+
+    private string AppIdMarkerPath => Path.Combine(Path.GetDirectoryName(InjectorDllPath)!, "created-steam_appid.txt");
+
+    /// <summary>Writes steam_appid.txt so the exe can start outside Steam. Returns its path only if we created it.</summary>
+    private string? WriteTemporaryAppId(string exeDirectory, int appId)
+    {
+        var file = Path.Combine(exeDirectory, "steam_appid.txt");
+        if (File.Exists(file))
+            return null; // The player's own file; leave it alone.
+        File.AppendAllLines(AppIdMarkerPath, [file]);
+        File.WriteAllText(file, appId.ToString());
+        return file;
+    }
+
+    private void RemoveTemporaryAppId(string? file)
+    {
+        if (file is null)
+            return;
+        try
+        {
+            File.Delete(file);
+            if (File.Exists(AppIdMarkerPath))
+            {
+                var rest = File.ReadAllLines(AppIdMarkerPath).Where(l => l.Length > 0 && l != file).ToArray();
+                if (rest.Length == 0) File.Delete(AppIdMarkerPath);
+                else File.WriteAllLines(AppIdMarkerPath, rest);
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>Writes the config and loads the DLL into an already running game process.</summary>
@@ -139,12 +192,43 @@ public sealed class Ds3osLauncher(string injectorDllPath)
         var thread = Native.CreateRemoteThread(process.Handle, 0, 0, loadLibrary, remote, 0, 0);
         if (thread == 0)
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Couldn't start the redirect DLL in the game.");
-        Native.CloseHandle(thread);
+        try
+        {
+            // LoadLibraryW's return value (the low 32 bits of the module handle) is the thread's
+            // exit code: zero means the DLL did not load and the game is NOT redirected.
+            if (Native.WaitForSingleObject(thread, 30_000) != Native.WaitObject0)
+                throw new InvalidOperationException("The redirect DLL didn't finish loading in time.");
+            if (!Native.GetExitCodeThread(thread, out var exitCode))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Couldn't check whether the redirect DLL loaded.");
+            if (exitCode == 0)
+                throw new InvalidOperationException("The redirect DLL failed to load in the game.");
+        }
+        finally
+        {
+            Native.CloseHandle(thread);
+            Native.VirtualFreeEx(process.Handle, remote, 0, Native.MemRelease);
+        }
+
+        // Belt and braces: the module must now be listed in the game process.
+        process.Refresh();
+        var name = Path.GetFileName(InjectorDllPath);
+        if (!process.Modules.Cast<ProcessModule>().Any(m => string.Equals(m.ModuleName, name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("The redirect DLL isn't loaded in the game.");
     }
 
     private static class Native
     {
-        public const uint MemCommit = 0x1000, MemReserve = 0x2000, PageReadWrite = 0x04;
+        public const uint MemCommit = 0x1000, MemReserve = 0x2000, MemRelease = 0x8000, PageReadWrite = 0x04;
+        public const uint WaitObject0 = 0;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern uint WaitForSingleObject(nint handle, uint milliseconds);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool GetExitCodeThread(nint thread, out uint exitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool VirtualFreeEx(nint process, nint address, nuint size, uint freeType);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern nint GetModuleHandleW(string name);
