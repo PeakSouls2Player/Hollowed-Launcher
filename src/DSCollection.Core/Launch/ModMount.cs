@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 
 namespace DSCollection.Core.Launch;
@@ -25,7 +26,7 @@ public sealed partial class ModMount
     const string TmpSuffix = ".dsc-mount-tmp";
 
     public static string DefaultDataDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection");
+        AppDataPaths.Root;
 
     readonly ModSources _sources;
     readonly string _dataDir;

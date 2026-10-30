@@ -57,7 +57,7 @@ The one place that resolves the launcher data folder.
 | Member | What it gives |
 |---|---|
 | `LocalAppData` | The **real** `%LocalAppData%`: `SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_NO_PACKAGE_REDIRECTION)`, falling back to `Environment.GetFolderPath`. Microsoft on that flag: "returns the path that would be returned were it not running inside a packaged process" (observed, docs). |
-| `Root` | `DSC_DATA_DIR` if it is set to a fully qualified path (surrounding spaces and quotes trimmed, so cmd's `set DSC_DATA_DIR="C:\x"` works; a drive-relative `C:x` or rooted `\x` is ignored), else `<LocalAppData>\DSCollection`. `RootFor(local, override)` is the testable form. |
+| `Root` | `DSC_DATA_DIR` if it is set to a fully qualified path (surrounding spaces and quotes trimmed, so cmd's `set DSC_DATA_DIR="C:\x"` works; a drive-relative `C:x` or rooted `\x` is ignored), else `<LocalAppData>\DSCollection`. `RootFor(local, override)` is the testable form. In a test host it throws unless `DSC_DATA_DIR` is a safe temp folder (section 8; `ResolveRoot` is the testable form). |
 | `Combine(...)`, `Autoboot`, `Difficulty`, `Wiki`, `Plans`, `Templates`, `Maps`, `Hubs`, `Archive` | Paths under `Root`. |
 | `Package`, `IsPackaged`, `Detect()` | `GetCurrentPackageFullName`. `APPMODEL_ERROR_NO_PACKAGE` (15700) means not packaged, and `ERROR_INSUFFICIENT_BUFFER` (122) means packaged. A missing API (Windows 7) counts as unpackaged. It never throws. The family name comes from the full name (`Name_Version_Arch_Resource_Publisher` → `Name_Publisher`). The redirection target comes from `KF_FLAG_RETURN_FILTER_REDIRECTION_TARGET` ("This flag causes the target of the direction to be returned", observed, docs), or else `Packages\<family>\LocalCache\Local`. |
 | `Warning`, `WarningFor(ctx, root, localAppData?)` | Null when not packaged, or when `Root` is outside any `AppData` folder, the real LocalAppData and the real roaming AppData (a `DSC_DATA_DIR` elsewhere is not redirected; a LocalAppData moved by folder redirection, with no `\AppData\` in its path, still warns). Otherwise it is one paragraph that says the package's name, where new files really go, and that the launcher Michael starts himself will not see them. It also says how to avoid this: start from Explorer or a normal terminal, or set `DSC_DATA_DIR`. |
@@ -180,33 +180,53 @@ The migration archives both save backups and names them in notices. Putting eith
 
 ## 5. Call sites that should switch to `AppDataPaths` (for the integrator)
 
-I changed none of these. Each edit replaces one expression. Files in Core need `using DSCollection.Core.Common;`
-(`NpcQuests.cs` already has it). Files in Launcher.Model, the launcher and `dsc` need the same using, or the fully
-qualified name.
+Status 2026-10-30 (round 6, test isolation): every row marked **done** is applied. Each edit replaced one expression
+and, in Core, added `using DSCollection.Core.Common;`. The rows marked **open** belong to files other agents own this
+round, or to the Godot project (not compiled here); their exact lines are given.
 
-**The edit that matters most** is `LauncherSettings.DefaultDirectory`. Most of the launcher derives from it:
+**The edit that matters most** is `LauncherSettings.DefaultDirectory` (done in round 5). Most of the launcher derives from it:
 
 - `ThemeAssets.Root`, `UiSettings.DefaultPath`, `MapPage.AtlasDir`, `ItemIcons.CacheDir`;
-- `SettingsPage`, and `LauncherRoot` lines 519, 527 and 532;
-- `ProfileSwitch.DefaultRoot`, `CharacterStore`, `LoadoutDraft`, `JourneyBook`, `JourneySource`, `ClassicFiles`.
+- `SettingsPage`, and `LauncherRoot.MultiplayerOptions` (lines 668-673);
+- `ProfileSwitch.DefaultRoot`, `CharacterStore`, `PendingLoadout.PathFor`, `JourneyBook`, `JourneySource`, `ClassicFiles`,
+  `FrameGenSettings.DefaultPath`, `ModMountStep`, `GameLauncher` (Me3 data directory).
 
-| File:line | Now | Change to |
-|---|---|---|
-| `src/DSCollection.Launcher.Model/LauncherSettings.cs:107` | `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection");` | `DSCollection.Core.Common.AppDataPaths.Root;` |
-| `src/DSCollection.Core/Launch/GameBooter.cs:31` | `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "autoboot");` | `AppDataPaths.Autoboot;` |
-| `src/DSCollection.Core/Difficulty/AreaScaling.cs:133` | `… "DSCollection", "difficulty");` | `AppDataPaths.Difficulty;` |
-| `src/DSCollection.Core/Planner/BuildPlan.cs:62` | `… "DSCollection", "plans");` | `AppDataPaths.Plans;` (line 76, `planner-draft.json` in the parent folder, then follows) |
-| `src/DSCollection.Core/Lore/NpcQuests.cs:41-42` | `Path.Combine(Environment.GetFolderPath(…LocalApplicationData), "DSCollection", "npc-quests.json");` | `AppDataPaths.Combine("npc-quests.json");` |
-| `src/DSCollection.Core/Games/SlotProvisioner.cs:142` | `Path.Combine(Environment.GetFolderPath(…), "DSCollection", "templates", game.ToString().ToLowerInvariant());` | `Path.Combine(AppDataPaths.Templates, game.ToString().ToLowerInvariant());` |
-| `src/DSCollection.Core/Wiki/WikiStore.cs:26-27` | `Path.Combine(Environment.GetFolderPath(…), "DSCollection", "wiki");` | `AppDataPaths.Wiki;` |
-| `src/DSCollection.Core/Wiki/WikiStore.cs:38` | `localAppData ??= Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);` | `localAppData ??= AppDataPaths.LocalAppData;` |
-| `src/DSCollection.Launcher.Model/Hubs/HubMap.cs:400` | `Path.Combine(System.Environment.GetFolderPath(…), "DSCollection", "hubs", "bounds.tsv");` | `Path.Combine(DSCollection.Core.Common.AppDataPaths.Hubs, "bounds.tsv");` |
-| `src/dsc/MapCommand.cs:37` | `outDir ??= Path.Combine(Environment.GetFolderPath(…), "DSCollection", "maps", game);` | `outDir ??= Path.Combine(AppDataPaths.Maps, game);` |
-| `src/DSCollection.Launcher/UI/LauncherRoot.cs:530` (Godot) | `: Path.Combine(OS.GetUserDataDir(), "mod");` | `: AppDataPaths.Combine("mod");` (optional: an empty fallback for the co-op hash; `OS.GetUserDataDir()` is `%APPDATA%\Godot\app_userdata\DSCollection`, a second folder that is also redirected when packaged, row 4) |
+| File:line | Was | Now | Status |
+|---|---|---|---|
+| `src/DSCollection.Launcher.Model/LauncherSettings.cs:151` | `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection");` | `DSCollection.Core.Common.AppDataPaths.Root;` | done (round 5) |
+| `src/DSCollection.Core/Difficulty/AreaScaling.cs:134` (`DifficultyWriter.DefaultLedgerDirectory`) | `… "DSCollection", "difficulty");` | `AppDataPaths.Difficulty;` | done |
+| `src/DSCollection.Core/Planner/BuildPlan.cs:63` | `… "DSCollection", "plans");` | `AppDataPaths.Plans;` (line 77, `planner-draft.json` in the parent folder, follows) | done |
+| `src/DSCollection.Core/Lore/NpcQuests.cs:41` | `Path.Combine(Environment.GetFolderPath(…LocalApplicationData), "DSCollection", "npc-quests.json");` | `AppDataPaths.Combine("npc-quests.json");` | done |
+| `src/DSCollection.Core/Games/SlotProvisioner.cs:143` (`SlotTemplate.DefaultDirectory`) | `Path.Combine(Environment.GetFolderPath(…), "DSCollection", "templates", game.ToString().ToLowerInvariant());` | `Path.Combine(AppDataPaths.Templates, game.ToString().ToLowerInvariant());` | done |
+| `src/DSCollection.Core/Wiki/WikiStore.cs:27` | `Path.Combine(Environment.GetFolderPath(…), "DSCollection", "wiki");` | `AppDataPaths.Wiki;` | done |
+| `src/DSCollection.Core/Wiki/WikiStore.cs:38` | `localAppData ??= Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);` | `localAppData ??= AppDataPaths.LocalAppData;` | done |
+| `src/DSCollection.Core/Launch/ModMount.cs:29` (`ModMount.DefaultDataDirectory`, new row) | `Path.Combine(Environment.GetFolderPath(…LocalApplicationData), "DSCollection");` | `AppDataPaths.Root;` | done. `ModSources`' default data folder now agrees with `LauncherSettings.DefaultDirectory` when `DSC_DATA_DIR` is set (before, Core's default ignored it) |
+| `src/DSCollection.Launcher.Model/Hubs/HubMap.cs:467` | `Path.Combine(System.Environment.GetFolderPath(…), "DSCollection", "hubs", "bounds.tsv");` | `Path.Combine(DSCollection.Core.Common.AppDataPaths.Hubs, "bounds.tsv");` | done |
+| `src/dsc/MapCommand.cs:37` | `outDir ??= Path.Combine(Environment.GetFolderPath(…), "DSCollection", "maps", game);` | `outDir ??= Path.Combine(DSCollection.Core.Common.AppDataPaths.Maps, game);` | done. Now agrees with the launcher's `MapPage.AtlasDir` (`LauncherSettings.DefaultDirectory\maps`) when `DSC_DATA_DIR` is set. The in-game minimap (`native/AutoBoot/src/minimap.cpp:86-91`) still reads `FOLDERID_LocalAppData\DSCollection\maps` unless `dscboot.ini` has `[minimap] dir=`, which the launcher does not write (observed by grep), so with `DSC_DATA_DIR` set the minimap does not see these atlases (before: the launcher's Map page did not). Open: write `[minimap] dir=<AppDataPaths.Maps>` into `dscboot.ini` (GameBooter's owner) |
+| `src/DSCollection.Core/Launch/GameBooter.cs:31` (`GameBooter.DefaultWorkDir`) | `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "autoboot");` | `AppDataPaths.Autoboot;` plus `using DSCollection.Core.Common;` | done by GameBooter.cs's owner this round (observed in the working tree, line 36, adversarial pass 2026-10-30) |
+| `src/DSCollection.Launcher/UI/LauncherRoot.cs:671` (Godot) | `: Path.Combine(OS.GetUserDataDir(), "mod");` | `: AppDataPaths.Combine("mod");` (needs `using DSCollection.Core.Common;`). Optional: an empty fallback for the co-op hash; `OS.GetUserDataDir()` is `%APPDATA%\Godot\app_userdata\DSCollection`, a second folder that is also redirected when packaged, row 4 | **open** (Godot, not compiled here) |
 
-These stay as they are:
+**Deliberately not switched:**
 
-- `MultiplayerTab.cs:387-388`: the F6 standalone test, which is meant to use Godot's own folder.
+- `src/DSCollection.Core/Graphics/FrameGen.cs:26` (`FrameGen.DefaultDirectory`, `framegen-restore.json`,
+  `framegen-request.json`). That file is also compiled into `dsc-framegen.exe` (`DSCollection.FrameGenHelper.csproj`
+  links `Core/Graphics/*.cs` only), the Native AOT program the elevated scheduled task runs. `AppDataPaths` is not in
+  that project (observed: the build fails with CS0234), and making the elevated helper honour `DSC_DATA_DIR`, a
+  variable any user process can set, would widen what it trusts. The launcher (unpackaged) and the helper agree on
+  `GetFolderPath(LocalApplicationData)` today (inferred). Tests pass their own restore path (observed:
+  `FrameGenTests.RestorePath`). If it is ever switched, link `Common/AppDataPaths.cs` into the helper and decide
+  whether the helper may read `DSC_DATA_DIR`.
+- `src/DSCollection.Launcher.Model/Launch/ModMountStep.cs:454-455` (`UnderAppData`): it asks whether a mount target is
+  inside any AppData folder (the packaged-refusal check), not where launcher data lives. It already lists
+  `AppDataPaths.LocalAppData` first.
+- `src/DSCollection.Core/Graphics/FrameGenTask.cs:22` (`ProgramFiles\DSCollection\FrameGen`, the helper's install
+  folder) and `src/dsc/DifficultyCommand.cs:45` (`ProgramFilesX86\Steam`, the game install): not launcher data.
+- `src/DSCollection.Core/Launch/Me3Launch.cs:63` and `SaveLocations.KnownFolders` (`%APPDATA%\DarkSoulsIII`, Documents):
+  the games' saves, not the launcher folder (see section 8 for what that means for tests).
+
+These also stay as they are:
+
+- `MultiplayerTab.cs:395-396`: the F6 standalone test, which is meant to use Godot's own folder.
 - `SaveLocations.KnownFolders.RoamingAppData()`: the games' saves, not the launcher folder.
 - The help and doc-comment strings that say `%LocalAppData%\DSCollection`: still correct.
 
@@ -216,7 +236,7 @@ start-up it has nothing left to do, so the `CodexData.cs:24-28` block can be rem
 
 **New wiring (also not done; the Godot edits are not compiled here):**
 
-1. `LauncherRoot._Ready`, as the first line before `_settings = LauncherSettings.Load();` (line 65), because the
+1. `LauncherRoot._Ready`, as the first line before `_settings = LauncherSettings.Load();` (line 74), because the
    migration may create `launcher.json`:
    `RunAtStartup` never throws (any exception becomes a warning and the run is retried at the next start), and `RunOne`
    refuses in a packaged process just as `Run` does.
@@ -227,7 +247,7 @@ start-up it has nothing left to do, so the `CodexData.cs:24-28` block can be rem
    Show each report's `Notices` once to Michael, for example as a status line. They are kept in the marker, so the
    Settings page can list them again with `PackagedDataMigration.History()`. The first run copies about 210 MB, about
    10 s here. If that is too slow on the UI thread, run it before the window shows.
-2. `SettingsPage.cs:130`: append `AppDataPaths.Warning` to the `Settings: …` label when it is not null.
+2. `SettingsPage.cs:145`: append `AppDataPaths.Warning` to the `Settings: …` label when it is not null.
 3. `src/dsc/Program.cs` `Main`, after the encoding line:
    `if (DSCollection.Core.Common.AppDataPaths.Warning is { } w) Console.Error.WriteLine("warning: " + w);`
 4. Optional `dsc appdata status|import [--dry-run] [--force]`. `status` prints `AppDataPaths.Root`, `Package.Detail`,
@@ -283,6 +303,95 @@ in `AppDataPathsTests.cs`); all 9 failed on the code as first written and pass n
   `GetCurrentPackageFullName`. A packaged app's own `LocalCache` files are expected to be ordinary files (not reparse
   points); if they were, the walk would skip them and report every one as a link, which the summary would show.
 
+## 8. Test isolation (round 6, 2026-10-30)
+
+Why: on 2026-10-30 06:08 a test launcher run wrote the master over Michael's DS3 character (fixed in `291a12e`). The
+rule since: a test can never resolve the real `%LocalAppData%\DSCollection`, and every default that would is a bug.
+
+**The guard (`AppDataPaths`, Core).** `Root`, and so every folder under it (`Combine`, `Autoboot`, `Difficulty`,
+`Wiki`, `Plans`, `Templates`, `Maps`, `Hubs`, `Archive`, `Warning`) and everything that derives from it
+(`LauncherSettings.DefaultDirectory`, `DefaultPath`, `Load()`, `new CharacterStore()`, `ProfileSwitch.DefaultRoot`,
+...), throws `TestHostDataException` (an `InvalidOperationException`) when the process is a test host and
+`DSC_DATA_DIR` is not a safe folder.
+
+| Member | What |
+|---|---|
+| `TestHost`, `IsTestHost` | Why this process counts as a test host, decided once: `DSC_TEST_HOST` or `DOTNET_RUNNING_IN_TEST` set (anything but empty, `0`, `false`); the entry assembly or the process (`Environment.ProcessPath`) named with `testhost`, `xunit`, `vstest`, or ending in `.Tests` (Microsoft.Testing.Platform runs the test project's own exe); or a loaded `xunit.*`, `Microsoft.TestPlatform.*`, `Microsoft.VisualStudio.TestPlatform.*` or `testhost` assembly. `DetectTestHost(entry, process, assemblies, env)` is the testable form. Observed here: `dotnet test` gives entry assembly `testhost`, process `dotnet`. |
+| `ResolveRoot(local, override, testHost, temp?)` | `RootFor` when `testHost` is null. In a test host it throws unless the override is fully qualified, **inside the system temp folder** (`temp`, default `Path.GetTempPath()`), not inside `<LocalAppData>\DSCollection` or `<LocalAppData>\Packages`, and does not contain LocalAppData. Both the real LocalAppData (`KF_FLAG_NO_PACKAGE_REDIRECTION`) and this process's `GetFolderPath(LocalApplicationData)` are checked. |
+
+Inside temp, not just outside LocalAppData (adversarial pass, 2026-10-30): the first version accepted any absolute
+folder outside LocalAppData, so `%APPDATA%\DarkSoulsIII` (the DS3 and DS2 saves), `Documents\NBGI` (DSR's),
+`C:\Modding\DSCollection` or a Steam game folder passed the guard; off Windows it also accepted the real
+`~/.local/share/DSCollection`, because the initializer has already moved `XDG_DATA_HOME`, so the "real LocalAppData"
+the guard compared with was the moved copy (observed: the proof test, extended with the folders as they were before
+the initializer, failed on Linux before the fix). A string under temp is also the only form that passes, so a
+`\\?\C:\...`, UNC or 8.3 spelling of a real folder is refused too (inferred; Windows paths cannot be built on Linux).
+Windows puts temp at `%LocalAppData%\Temp\` (inferred: the default `TMP`), which is why temp, not "outside
+LocalAppData", is the rule. The launcher folder and `Packages\` are refused even under temp. Not covered: a symbolic
+link or junction under temp that points at a real folder (the check compares strings; no test makes one). There is no opt-out other than `DSC_DATA_DIR`. Outside a test host nothing
+changed (`RootFor` is the same; tests prove the default is still `<LocalAppData>\DSCollection`).
+
+**The module initializers (`tests/*/TestDataIsolation.cs`, one per test project).** Before any test of the assembly
+runs, `[ModuleInitializer] TestDataIsolation.Initialize` makes `<temp>/dsc-tests/<core|model>-<pid>-<random>/`, sets
+`DSC_DATA_DIR` to its `data/` (always, overriding any inherited value, so two runs never share), sets `DSC_TEST_HOST=1`
+(child processes inherit both), and deletes the folder at process exit. vstest sometimes ends the test host before
+`ProcessExit` runs (observed: two run folders left behind once), so each start also removes earlier run folders whose
+process is gone and that are older than ten minutes (observed: both were removed by the next run). Off Windows it also points `XDG_DATA_HOME`
+(`SpecialFolder.LocalApplicationData`), `XDG_CONFIG_HOME` (`ApplicationData`, the saves' `%APPDATA%` and the
+`user-dirs.dirs` that `MyDocuments` reads), `XDG_CACHE_HOME`, `XDG_STATE_HOME` and `HOME` (`UserProfile`,
+`MyDocuments` = `HOME/Documents`) into the run folder, creating each (`GetFolderPath` returns "" for a missing
+folder). No code in `src/` reads `LOCALAPPDATA`, `APPDATA`, `HOME` or `XDG_*` itself (observed by grep), so on Windows
+only `DSC_DATA_DIR` matters: Windows Known Folders are not environment variables and cannot be moved in-process.
+
+**Proof (tests in the same files).** `TestDataIsolationRealRootTests.The_real_launcher_folder_throws_in_the_test_host`
+runs alone (a `DisableParallelization` collection, after the parallel tests), clears `DSC_DATA_DIR`, then sets it to
+`""`, a relative path, `<LocalAppData>\DSCollection` and, for each user folder as it was before the initializer
+(`TestDataIsolation.OriginalUserFolders`: LocalAppData, ApplicationData, Documents, the profile), the folder itself and
+its `DSCollection`, `DarkSoulsIII` and `NBGI`, and asserts that `AppDataPaths.Root`, `Autoboot`,
+`Combine`, `Warning`, the Core defaults (`DifficultyWriter.DefaultLedgerDirectory`, `BuildPlan.DefaultDirectory`,
+`NpcQuests.DefaultProgressPath`, `SlotTemplate.DefaultDirectory`, `WikiStore.DefaultRoot`, `ModMount.DefaultDataDirectory`)
+and the launcher defaults (`LauncherSettings.DefaultDirectory`, `DefaultPath`, `Load()`, `new CharacterStore()`,
+`ProfileSwitch.DefaultRoot`, `FrameGenSettings.DefaultPath`, `PendingLoadout.PathFor`, `DifficultyStep.LedgerDirectory`)
+all throw. Other tests check that each default lands under the run's temp root, that this process is detected as a
+test host, the detection rule, and the `ResolveRoot` cases above (observed: all pass on Linux).
+
+**What the suite wrote before (observed, Linux).** A run with `HOME` pointed at an empty sentinel folder, before the
+initializers existed, left nothing there but .NET's own `.dotnet/corefx` shared memory; an instrumented run with the
+initializers, keeping the run folders, left `data/` and the XDG folders empty. So no current test writes the default
+launcher folder or the user folders; the guard is the backstop that makes a future one fail instead of writing.
+
+**Test audit: paths that can still reach real user folders (grep of `tests/` for `SpecialFolder`, `%LOCALAPPDATA%`,
+`%APPDATA%`, `Documents`, `C:\Users`, `C:\Modding`, and of the APIs that default to real folders).**
+
+| Test | What | Risk | Status |
+|---|---|---|---|
+| `Launcher.Model.Tests/OneCharacter/OnlineGuardTests.cs:61` `The_guard_runs_before_the_save_write_so_a_refused_launch_writes_nothing` | `new OneCharacterService(Store, NoSlotProvisioner.Instance)` with no `FindSave` and no `SaveRoots`, a saved master and a DS3 launch with no save path, on `new GameLauncher(new LauncherSettings())` with no starter override. | **High (inferred).** If the online guard ever let it through, `SaveWriteStep` asks `FindSave`, which is `FindSaveOnDisk` over `SaveRoots.Current()`: on Windows Michael's real `%APPDATA%\DarkSoulsIII\<id>\DS30000.sl2`, the incident's file. Then the default starter runs: for DS3 `Me3Starter` with the default settings' me3 path (`C:\Modding\BonfireCollection\tools\me3\...`), so the test would also start DS3 on the PC. Off Windows it now scans the run folder. | done (observed in the working tree, round-6 integration): `FindSave = _ => null` and a fake starter. |
+| `Launcher.Model.Tests/Round5/Round5IntegrationTests.cs:96` | Same construction for a Collection launch of DSR and DS2 with no character. | Medium (inferred): no master, so nothing to write today; a fixture change that adds one would scan the real saves. | done (round-6 integration). |
+| `Launcher.Model.Tests/ModMount/LaunchWiringTests.cs:266` | Same construction; no launch runs. | Low. | done (round-6 integration). |
+| `Launcher.Model.Tests/Round6Wiring/FrameGenWiringTests.cs:72` and `:96`, `Round4/CoreProvisionerTests.cs:48` | Same construction (no `FindSave`, no `SaveRoots`); no launch runs (missed by the first audit, found in the adversarial pass). | Low. | done (round-6 integration; also `WiringVerifyTests.cs:134/137`). |
+| `Launcher.Model.Tests/ModMount/LaunchWiringTests.cs:250` `A_packaged_process_refuses_a_ds2_mount_whose_junction_target_is_under_appdata` | Builds `Ds2LordranDir` under the real `GetFolderPath(LocalApplicationData)` (`DSCollection-test-never-created\lordran`) and asserts the packaged refusal does not create it. | Medium (inferred): if the refusal regressed, a junction target would be created under Michael's real `%LocalAppData%` on Windows (a sibling of `DSCollection`, not inside it). Off Windows it is now the run folder. | done (round-6 integration): the target is under both `AppDataPaths.LocalAppData` and the run folder, else the test returns. |
+| `Launcher.Model.Tests/ClassicRealFilesTests.cs:28` | `LauncherSettings.Load()` with no path, opt-in (`DSC_REAL_FILES=1`). | None now: it used to read Michael's real `launcher.json`; it now reads the run folder's (absent), so it gets the default settings. | Behaviour change to note: to read the real settings again, copy `launcher.json` somewhere and pass that path (e.g. from a `DSC_REAL_LAUNCHER_JSON` variable). |
+| `Core.Tests/Wiki/WikiTests.cs:501` | `NpcQuests.Load()`: progress from `DefaultProgressPath`. | None now: read-only, and now the run folder (before: the real `npc-quests.json` on Windows, so the result depended on Michael's progress). | fixed by the guard and initializer. |
+| `Core.Tests/Saves/SaveLocationsTests.cs:136` `Current_user_folders_resolve` | `SaveRoots.Current()` and `GetFolderPath(ApplicationData)`. | None: strings only, no file is opened. On Windows they are the real folders by design. | keep. |
+| `Core.Tests/Graphics/FrameGenTests.cs:182` | `GetFolderPath(ProgramFiles)` compared with `FrameGenTask.InstalledHelper`. | None: strings only. | keep. |
+| `C:\Users\player\…`, `C:\Modding\…`, `C:\Program Files (x86)\Steam` literals in `PackagedDataMigration*Tests`, `AppDataPathsTests`, `BaselineAndSourcesTests`, `LaunchTests`, `LaunchWiringTests:323`, `Me3LaunchTests`, `SteamOnlineStateTests`, `SaveLocationsTests:52` | JSON or expected strings; the migration tests check existence through an injected set (`_existing`). | None found (inferred from reading each use): no file is opened at those paths. | keep. |
+
+**Recommended next guard (applied in the round-6 integration: `KnownFolders.Documents()`/`RoamingAppData()` return `<DSC_DATA_DIR>\test-user\...` in a test host, and `Me3Launch.SaveRoot` falls back through `KnownFolders.RoamingAppData()`; see docs/round6-results.md).** `SaveRoots.Current()` / `KnownFolders.Documents()` /
+`KnownFolders.RoamingAppData()` (`Core/Saves/SaveLocations.cs`) and `Me3Launch.SaveRoot`'s fallback
+(`Core/Launch/Me3Launch.cs:63`) resolve the real save folders in a test host on Windows. Making them throw under
+`AppDataPaths.IsTestHost` (as `Root` does), unless a `DSC_SAVE_ROOTS`-style override is set, would turn the first row
+above from "inferred high" into "cannot happen". `SaveLocationsTests.Current_user_folders_resolve` would then assert
+the throw instead.
+
+**Pre-existing failures seen while doing this (observed, not caused by it).** `GameCloserTests.A_game_whose_save_never_goes_quiet_is_left_running`
+and `SaveQuiet_is_false_for_a_save_held_open_for_writing_or_missing` failed in an unmodified copy of the repo on this
+Linux box, before any edit, and once passed in a later run (timing). Some Core writer and provisioning tests failed
+once with `No space left on device` while other agents shared the disk; they pass when rerun.
+In the adversarial pass (a copy of the working tree at 09:30) Launcher.Model had 24 failures in `OneCharacterTests`,
+`OneCharacterVerifyTests`, `CoreProvisionerTests`, `OneCharacterLoopTests` and `Ds3SaveGuardTests` (the DS3
+Collection-save rule other agents were changing at the time). They fail the same with this section's `AppDataPaths`
+change reverted (observed), and none mentions `TestHostDataException`.
+
 ## Sources
 
 - **PC, read-only:**
@@ -299,6 +408,9 @@ in `AppDataPathsTests.cs`); all 9 failed on the code as first written and pass n
     `KF_FLAG_NO_PACKAGE_REDIRECTION` 0x10000, `KF_FLAG_RETURN_FILTER_REDIRECTION_TARGET` 0x40000;
   - `GetCurrentPackageFullName` return codes (`APPMODEL_ERROR_NO_PACKAGE` 15700, `ERROR_INSUFFICIENT_BUFFER` 122):
     from the Win32 API as known, not fetched this session.
+- **Round 6 (section 8):** `dotnet test DSCollection.slnx` on Linux with `HOME` at an empty sentinel folder (before the
+  initializers), and an instrumented run that kept the run folders; `DSCollection.FrameGenHelper.csproj` (what it
+  compiles); grep of `tests/` for the paths and APIs in the audit table.
 - **Repo:**
   - `docs/research/mod-mount-wiring.md` section 3, `mod-mount-ds3.md` item 7;
   - grep of `LocalApplicationData`, `GetUserDataDir` and `LauncherSettings.DefaultDirectory` over `src/` and `tests/`;

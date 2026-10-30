@@ -59,8 +59,10 @@ public sealed class Me3Launch
     /// <summary>me3.exe's stdout and stderr of the last start (its own log is %LocalAppData%\garyttierney\me3\data\logs\collection-ds3\).</summary>
     public string LogPath => Path.Combine(_dataDir, "me3", "last-launch.log");
 
+    // KnownFolders.RoamingAppData() is GetFolderPath(ApplicationData) for a normal process (the same Known Folder), and
+    // the test run's own folder in a test host (round 6 isolation), so a test never reaches the real DS3 saves.
     public string SaveRoot => Options.SaveRoot
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DarkSoulsIII");
+        ?? Path.Combine(DSCollection.Core.Saves.KnownFolders.RoamingAppData(), "DarkSoulsIII");
 
     /// <summary>The package folders the profile lists, in load order.</summary>
     public IReadOnlyList<string> Packages => [.. _sources.Roots.Ds3Packages, .. Options.ExtraPackages];

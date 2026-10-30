@@ -123,6 +123,17 @@ public sealed class LauncherSettings
         GameExe = ExePathOf(Game.Ds3),
     };
 
+    /// <summary>Collection DSR / DS2 start from their exe (app id in the environment; Steam must run) instead of steam://.
+    /// Default on; off = through Steam as before. docs/research/direct-start.md.</summary>
+    public bool DirectStart { get; set; } = true;
+
+    /// <summary>The boot DLL goes into a directly started game as soon as its loader is done (at most 2 s). Off by default.</summary>
+    public bool DirectStartEarlyInjection { get; set; }
+
+    /// <summary>The direct start's options from these settings.</summary>
+    public Core.Launch.DirectStartOptions DirectStartSettings() =>
+        new() { Enabled = DirectStart, EarlyInjection = DirectStartEarlyInjection };
+
     public string ExePathOf(Game game) =>
         Path.Combine(InstallDirOf(game), GameInfo.Of(game).ExeRelative.Replace('\\', Path.DirectorySeparatorChar));
 

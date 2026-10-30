@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
+using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 
 namespace DSCollection.Core.Launch;
@@ -11,7 +12,10 @@ namespace DSCollection.Core.Launch;
 /// and waits for the DLL's result. Falls back to a timed key script when the DLL cannot drive.
 ///
 /// The caller owns how the game starts, so this composes with every launch path, e.g.
-/// <c>() => seamlessSession.Launch()</c> for Seamless Co-op, a mod launcher, or the Steam URL.
+/// <c>() => seamlessSession.Launch()</c> for Seamless Co-op, a mod launcher, the Steam URL, or <see cref="DirectStart"/>
+/// (the game's own exe: the start returns the game's process itself, and that pid is the one booted; a relaunch with a
+/// new pid is still accepted). <see cref="Begin"/> + <see cref="BootAsync(BootStart, Process, DateTime, CancellationToken)"/>
+/// is the same for a caller that starts the process itself.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class GameBooter
@@ -27,8 +31,9 @@ public sealed class GameBooter
         _workDir = workDir;
     }
 
-    public static string DefaultWorkDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "autoboot");
+    /// <summary>&lt;launcher data&gt;\autoboot: <see cref="AppDataPaths.Autoboot"/> (DSC_DATA_DIR when set, never a package's copy,
+    /// never the real folder from a test host; docs/research/packaged-appdata.md 5).</summary>
+    public static string DefaultWorkDir => AppDataPaths.Autoboot;
 
     public string LogPath => Path.Combine(_workDir, "dscboot.log");
 
@@ -48,17 +53,89 @@ public sealed class GameBooter
     // dscboot.log only ever grows (every boot appends), so a boot reads it from where it ended when this boot began.
     private long _logStart;
 
-    /// <param name="start">Starts the game (or the launcher that starts it). The returned process, if any, is not the one injected.</param>
-    public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
+    /// <summary>
+    /// Early injection for a directly started game (<see cref="DirectStartOptions.EarlyInjection"/>): the DLL goes in as soon
+    /// as <see cref="DirectStart.WaitUntilInjectableAsync(Process, TimeSpan, CancellationToken)"/> opens (kernel32 and user32
+    /// listed, or input idle), at most <see cref="EarlyInjectionCap"/>. Off (default): one <see cref="DirectInjectDelay"/>
+    /// after the start, no earlier than a Steam start's name poll gets it in. Never while suspended: a direct start is not.
+    /// </summary>
+    public bool EarlyInjection { get; init; }
+
+    public TimeSpan EarlyInjectionCap { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Without early injection, how long after a direct start the DLL goes in: one name-poll interval (100 ms), so it lands
+    /// no earlier than through Steam, where the poll first sees the game (boot-times.tsv on the PC: DLL 28 to 113 ms after
+    /// the OS start time, observed). Measured from the start returning.
+    /// </summary>
+    public TimeSpan DirectInjectDelay { get; init; } = TimeSpan.FromMilliseconds(100);
+
+    // ---- seams for tests (the defaults are the real Windows calls)
+    internal Func<Game, DateTime, TimeSpan, IReadOnlySet<int>, CancellationToken, Task<Process?>> FindProcess { get; init; } =
+        (game, after, timeout, ignore, ct) => GameProcesses.WaitForNewAsync(game, after, timeout, ignore, ct);
+    internal Action<Process, string, TimeSpan> Inject { get; init; } = DllInjector.Inject;
+    internal Func<Process, TimeSpan, CancellationToken, Task<DirectStart.InjectionGate>> Gate { get; init; } = DirectStart.WaitUntilInjectableAsync;
+    internal Func<Process, Game, bool> IsGameProcess { get; init; } = IsGameItself;
+    internal Func<Process, bool> HasExited { get; init; } = p => p.HasExited;
+
+    /// <summary>What <see cref="Begin"/> fixed before the start: the staged DLL, the settings, the request time, the log offset.</summary>
+    public sealed record BootStart(Game Game, AutoBootSettings Settings, string Dll, DateTime Requested, long LogOffset);
+
+    /// <summary>
+    /// Everything that must happen BEFORE the game starts: stage the DLL and its ini, take the request time (the timeline's
+    /// start) and where dscboot.log ends now (this boot reads only what is written after it). Start the game after this.
+    /// </summary>
+    public BootStart Begin(Game game, AutoBootSettings? settings = null)
     {
         settings ??= AutoBootSettings.DefaultFor(game);
         var dll = Stage(game, ref settings);
-        var startedAfter = DateTime.Now;
-        var timeline = new BootTimeline(game, startedAfter);
+        var requested = DateTime.Now;
         _logStart = LogLength();
-        using (start()) { }
+        return new BootStart(game, settings, dll, requested, _logStart);
+    }
+
+    /// <param name="start">Starts the game (or the launcher that starts it). When it returns the game's own process (a direct
+    /// start), that process is booted first; anything else it returns (me3, a co-op launcher) is only disposed.</param>
+    public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
+    {
+        var begun = Begin(game, settings);
+        var started = start();
+        var created = DateTime.Now;
+        if (started != null && IsGameProcess(started, game))
+        {
+            using (started) return await BootAsync(begun, started, created, ct).ConfigureAwait(false);
+        }
+        started?.Dispose();
         Report($"Waiting for {GameProcesses.ProcessName(game)}.exe");
-        var result = await BootCoreAsync(game, settings, dll, startedAfter, t => timeline = t(timeline), ct).ConfigureAwait(false);
+        return await RunAsync(begun, null, null, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Boots a game the caller already started (a direct start), after <see cref="Begin"/> ran before that start. The
+    /// timeline's process time is <paramref name="createdAt"/> (when the start returned), so boot-times.tsv stays comparable
+    /// with Steam starts. If this process exits before the DLL reports (Steam relaunched it), the new pid is booted instead.
+    /// The caller keeps ownership of <paramref name="started"/>.
+    /// </summary>
+    public Task<BootResult> BootAsync(BootStart begun, Process started, DateTime createdAt, CancellationToken ct = default)
+    {
+        _logStart = begun.LogOffset;
+        Report($"Started {GameProcesses.ProcessName(begun.Game)}.exe directly (pid {started.Id})");
+        return RunAsync(begun, started, createdAt, ct);
+    }
+
+    /// <summary>Starts <paramref name="direct"/> right after <see cref="Begin"/> and boots it.</summary>
+    public async Task<BootResult> BootAsync(DirectStart direct, AutoBootSettings? settings = null, CancellationToken ct = default)
+    {
+        var begun = Begin(direct.Game, settings);
+        using var started = direct.Start();
+        return await BootAsync(begun, started, DateTime.Now, ct).ConfigureAwait(false);
+    }
+
+    private async Task<BootResult> RunAsync(BootStart begun, Process? direct, DateTime? createdAt, CancellationToken ct)
+    {
+        var timeline = new BootTimeline(begun.Game, begun.Requested);
+        var result = await BootCoreAsync(begun.Game, begun.Settings, begun.Dll, begun.Requested, direct, createdAt,
+            t => timeline = t(timeline), ct).ConfigureAwait(false);
         timeline = timeline with { Finished = DateTime.Now, Outcome = result.Outcome.ToString() };
         LastTimeline = timeline;
         timeline.AppendTo(TimesPath);
@@ -66,39 +143,54 @@ public sealed class GameBooter
         return result;
     }
 
+    /// <summary>Whether <paramref name="p"/> is the game's own exe (a direct start), not a launcher in front of it.</summary>
+    private static bool IsGameItself(Process p, Game game)
+    {
+        try { return string.Equals(p.ProcessName, GameProcesses.ProcessName(game), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
     private async Task<BootResult> BootCoreAsync(Game game, AutoBootSettings settings, string dll, DateTime startedAfter,
-        Action<Func<BootTimeline, BootTimeline>> note, CancellationToken ct)
+        Process? direct, DateTime? createdAt, Action<Func<BootTimeline, BootTimeline>> note, CancellationToken ct)
     {
         // A game started outside Steam can exit at once and be restarted by Steam with a new
         // process id, so a game that exits before the DLL reports gets one more try.
         var tried = new HashSet<int>();
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            using var process = await GameProcesses.WaitForNewAsync(game, startedAfter, TimeSpan.FromSeconds(90), tried, ct).ConfigureAwait(false);
+            bool ours = attempt == 0 && direct != null;
+            Process? found = ours ? null
+                : await FindProcess(game, startedAfter, TimeSpan.FromSeconds(90), tried, ct).ConfigureAwait(false);
+            using var owned = found; // a process this booter found is disposed here; the direct one belongs to the caller
+            var process = ours ? direct! : found;
             if (process is null)
                 return new BootResult(BootOutcome.NoResult, "The game did not start within 90 seconds.");
             tried.Add(process.Id);
-            var seen = DateTime.Now;
+            var seen = ours ? createdAt ?? DateTime.Now : DateTime.Now;
             DateTime? processStart = null;
-            try { processStart = process.StartTime; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            try { processStart = process.StartTime; } catch (Exception e) when (e is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { }
             note(t => t with { ProcessSeen = seen, ProcessStarted = processStart });
+            if (!ours && direct != null)
+                Report($"pid {direct.Id} exited before the boot DLL reported; booting the new pid {process.Id} (Steam may have restarted the game)");
+
+            if (ours && !await DirectReadyAsync(process, seen, ct).ConfigureAwait(false)) continue;
 
             try
             {
-                DllInjector.Inject(process, dll, TimeSpan.FromSeconds(15));
+                Inject(process, dll, TimeSpan.FromSeconds(15));
                 note(t => t with { DllLoaded = DateTime.Now });
                 Report($"Boot DLL loaded into pid {process.Id}");
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                if (process.HasExited) continue;
+                if (HasExited(process)) continue;
                 Report($"Could not load the boot DLL: {e.Message}");
                 return await FallbackAsync(game, process, new BootResult(BootOutcome.NoResult, e.Message), ct).ConfigureAwait(false);
             }
 
             var result = await WaitForResultAsync(process, TimeSpan.FromMilliseconds(settings.TimeoutMs + 15_000), ct).ConfigureAwait(false);
             if (ReadLog() is { } log) note(t => t with { Stages = BootLog.StageTimes(log, process.Id) });
-            if (result is null && process.HasExited) continue;
+            if (result is null && HasExited(process)) continue;
             result ??= new BootResult(BootOutcome.NoResult, "The boot DLL did not report.");
             Report($"Boot result: {result.Outcome} ({result.Detail})");
             return result.Outcome is BootOutcome.NoState or BootOutcome.NoResult
@@ -106,6 +198,23 @@ public sealed class GameBooter
                 : result;
         }
         return new BootResult(BootOutcome.NoResult, "The game kept exiting before it finished starting.");
+    }
+
+    /// <summary>
+    /// When the DLL may go into a directly started process: early injection waits for the gate (loader done or input
+    /// idle, capped); otherwise one <see cref="DirectInjectDelay"/> after the start. False when the process exited meanwhile.
+    /// </summary>
+    private async Task<bool> DirectReadyAsync(Process process, DateTime created, CancellationToken ct)
+    {
+        if (EarlyInjection)
+        {
+            var gate = await Gate(process, EarlyInjectionCap, ct).ConfigureAwait(false);
+            Report($"Early injection into pid {process.Id}: {gate.Describe()}");
+            return !gate.Exited && !HasExited(process);
+        }
+        var wait = DirectInjectDelay - (DateTime.Now - created);
+        if (wait > TimeSpan.Zero) await Task.Delay(wait, ct).ConfigureAwait(false);
+        return !HasExited(process);
     }
 
     /// <summary>Copies the DLL under a content-hashed name (a running game keeps the old file locked) and writes the ini next to it.</summary>

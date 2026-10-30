@@ -38,8 +38,7 @@ public sealed partial class NpcQuests
             : [];
     }
 
-    public static string DefaultProgressPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "npc-quests.json");
+    public static string DefaultProgressPath => AppDataPaths.Combine("npc-quests.json");
 
     public static NpcQuests Load(string? npcsTsv = null, string? progressPath = null) =>
         new(ReadNpcs(npcsTsv ?? RepoPaths.FindUp(Path.Combine("data", "npcs", "npcs.tsv"), RepoPaths.Kind.File)), progressPath ?? DefaultProgressPath);

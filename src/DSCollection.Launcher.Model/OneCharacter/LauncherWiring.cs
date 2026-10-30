@@ -11,9 +11,14 @@ namespace DSCollection.Launcher.Model.OneCharacter;
 /// (round 4; docs/round4-results.md, "Call site"). It registers, in this order, after whatever the launcher already has
 /// (<see cref="PendingLoadoutStep"/>):
 ///  0. with mods, <see cref="ModMountWiring.Step"/> (mount for the session; start-up recovery runs in <see cref="Install"/>);
+///  0b. with frame gen, <see cref="FrameGenLaunchStep"/> around the frame-gen thread's <see cref="FrameGenStep"/> (round 6):
+///     Collection only, never fails a boot; its start-up restore (<see cref="FrameGenStep.RecoverAtStartup"/>) starts in
+///     <see cref="Install"/> next to the mount recovery, and its restore runs after the unmount (<see cref="PostExitSteps"/>);
 ///  1. <see cref="OfflineGuardStep"/> (offline-guard.md): judges the starter that will really run and Steam's real state;
 ///  2. <see cref="OnlineGuardStep"/>, fed from the guard's decision (offline-guard.md 5c; one-character.md section 9);
-///  3. <see cref="SaveWriteStep"/> in the one-character mode, with Core's slot provisioners (<see cref="CoreSlotProvisioner"/>);
+///  3. <see cref="SaveWriteStep"/> in the one-character mode, with Core's slot provisioners (<see cref="CoreSlotProvisioner"/>),
+///     which answer the first DSR / DS2 copy's "starting point" question themselves when the player's own save holds exactly
+///     one fresh character (round 6, <see cref="CoreSlotProvisioner.AutoConfirm"/>; off with <c>autoConfirmTemplates: TemplateAutoConfirm.Off</c>);
 /// and sets <c>GameLauncher.StarterOverride</c> to the guard's (the checked start is the start that runs, and a retail start
 /// of a launcher-written character is checked again right before it). The boot DLL gets
 /// <see cref="BootSettingsFor"/>: <c>AutoBootSettings.DefaultFor(game) with { OfflineConfirmed = guard.OfflineConfirmedFor(game) }</c>
@@ -22,7 +27,7 @@ namespace DSCollection.Launcher.Model.OneCharacter;
 public sealed class LauncherWiring
 {
     LauncherWiring(OfflineGuardStep guard, OneCharacterService oneCharacter, SaveWriteStep saveWrite, ReadBackStep readBack, ModMountWiring? mods,
-        IReadOnlyList<string> recovered)
+        IReadOnlyList<string> recovered, FrameGenLaunchStep? frameGen, Task<string>? frameGenRecovery)
     {
         Guard = guard;
         OneCharacter = oneCharacter;
@@ -30,7 +35,17 @@ public sealed class LauncherWiring
         ReadBack = readBack;
         Mods = mods;
         Recovered = recovered;
+        FrameGen = frameGen;
+        FrameGenRecovery = frameGenRecovery;
     }
+
+    /// <summary>The frame-gen step as registered (null when <see cref="Install"/> got none).</summary>
+    public FrameGenLaunchStep? FrameGen { get; }
+
+    /// <summary>The start-up restore of a session's leftover Smooth Motion values (<see cref="FrameGenStep.RecoverAtStartup"/>),
+    /// started by <see cref="Install"/> in the background (it may wait for the elevated task); its line, e.g. "nothing to
+    /// restore". Never faults. The first frame-gen launch waits for it. Null without frame gen.</summary>
+    public Task<string>? FrameGenRecovery { get; }
 
     /// <summary>The mod mount (null when <see cref="Install"/> got none): its <see cref="ModMountWiring.Step"/> is registered
     /// before the guard and the save write; pass <see cref="PostExitSteps"/> and use <see cref="RunAfterExitAsync"/> after a launch.</summary>
@@ -39,22 +54,44 @@ public sealed class LauncherWiring
     /// <summary>What the start-up recovery of leftover mounts did (one line per game that had something to undo).</summary>
     public IReadOnlyList<string> Recovered { get; }
 
-    /// <summary>The post-exit steps of a launch: Collection = the unmount (when mods are wired), then the read-back.</summary>
-    public IReadOnlyList<IPostExitStep> PostExitSteps(LaunchRequest request) =>
-        request.Mode == Launch.Classic.PlayMode.Classic ? [] : Mods is { } m ? [m.UnmountStep, ReadBack] : [ReadBack];
+    /// <summary>The post-exit steps of a launch: Collection = the unmount (when mods are wired), the frame-gen restore (when
+    /// frame gen is wired), then the read-back. Classic: none.</summary>
+    public IReadOnlyList<IPostExitStep> PostExitSteps(LaunchRequest request)
+    {
+        if (request.Mode == Launch.Classic.PlayMode.Classic) return [];
+        var steps = new List<IPostExitStep>(3);
+        if (Mods is { } m) steps.Add(m.UnmountStep);
+        if (FrameGen is { } f) steps.Add(f);
+        steps.Add(ReadBack);
+        return steps;
+    }
 
     /// <summary>
     /// After <see cref="GameLauncher.LaunchAsync"/>: waits for the game to exit and runs <see cref="PostExitSteps"/> plus
     /// <paramref name="extra"/> (e.g. the Classic switch back); with mods wired, the game is recovered afterwards in every
-    /// case (a game never seen, a launch that did not start).
+    /// case (a game never seen, a launch that did not start), and so are frame gen's values (unless a newer launch applied
+    /// them meanwhile). <paramref name="findTimeout"/>: how long the game's process is looked for (default 3 minutes).
     /// </summary>
-    public Task<IReadOnlyList<string>> RunAfterExitAsync(LaunchRequest request, LaunchOutcome outcome, DateTime launchedUtc,
-        IEnumerable<IPostExitStep>? extra = null, CancellationToken cancel = default)
+    public async Task<IReadOnlyList<string>> RunAfterExitAsync(LaunchRequest request, LaunchOutcome outcome, DateTime launchedUtc,
+        IEnumerable<IPostExitStep>? extra = null, CancellationToken cancel = default, TimeSpan? findTimeout = null)
     {
         var steps = PostExitSteps(request).Concat(extra ?? []).ToList();
-        return Mods is { } m
-            ? m.RunAfterExitAsync(request, outcome, steps, launchedUtc, cancel)
-            : PostExit.RunAfterExitAsync(request, outcome, steps, launchedUtc, cancel);
+        long? session = FrameGen?.Session;
+        var log = new List<string>();
+        try
+        {
+            log.AddRange(Mods is { } m
+                ? await m.RunAfterExitAsync(request, outcome, steps, launchedUtc, cancel, findTimeout).ConfigureAwait(false)
+                : await PostExit.RunAfterExitAsync(request, outcome, steps, launchedUtc, cancel, findTimeout).ConfigureAwait(false));
+        }
+        finally
+        {
+            // The game was never seen (or did not start): the steps did not run, so the values go back now.
+            if (FrameGen is { } f && request.Mode == Launch.Classic.PlayMode.Collection && f.Session == session
+                && await f.RestoreLeftoverAsync(request).ConfigureAwait(false) is { } line)
+                log.Add($"{f.Name}: {line}");
+        }
+        return log;
     }
 
     public OfflineGuardStep Guard { get; }
@@ -75,17 +112,56 @@ public sealed class LauncherWiring
     /// and the save write, so a refused mount writes nothing; it checks the mount again right before the start, so a step
     /// registered after it (the difficulty writer) may still edit the sources. The <see cref="Launch.Classic.PlayModeStep"/>
     /// (registered before this) must get the same <paramref name="mods"/>, so a Classic launch recovers first.</param>
+    /// <param name="frameGen">NVIDIA Smooth Motion for a Collection boot (the frame-gen thread's step; null: none). Registered
+    /// right after the mount step, wrapped in <see cref="FrameGenLaunchStep"/> so it never fails a boot and is undone when the
+    /// launch does not start; its restore is in <see cref="PostExitSteps"/> after the unmount. Do not also register it or
+    /// pass it as an extra post-exit step.</param>
+    /// <param name="recoverFrameGen">The start-up restore (null: <see cref="FrameGenStep.RecoverAtStartup"/>), started here in
+    /// the background when <paramref name="frameGen"/> is given (<see cref="FrameGenRecovery"/>). Tests pass their own, so
+    /// nothing reads the real %LocalAppData%.</param>
+    /// <param name="autoConfirmTemplates">Round 6: whether Core's provisioner answers the first DSR / DS2 copy's "starting
+    /// point" question itself for the player's own save of that game (<see cref="OwnSaveOf"/>): default
+    /// <see cref="TemplateAutoConfirm.OnlyFreshCharacter"/> (exactly one fresh character in it); <see cref="TemplateAutoConfirm.Off"/>
+    /// asks as before; <see cref="TemplateAutoConfirm.YoungestFreshCharacter"/> also takes the youngest of several.</param>
     public static LauncherWiring Install(GameLauncher launcher, OneCharacterService oneCharacter, Func<SteamOnlineState> steam,
-        Func<Game, CancellationToken, Task<IGameStarter?>>? offServer = null, ModMountWiring? mods = null)
+        Func<Game, CancellationToken, Task<IGameStarter?>>? offServer = null, ModMountWiring? mods = null,
+        FrameGenStep? frameGen = null, Func<string>? recoverFrameGen = null, TemplateAutoConfirm autoConfirmTemplates = TemplateAutoConfirm.OnlyFreshCharacter)
     {
         IReadOnlyList<string> recovered = mods?.RecoverAll() ?? [];
+        Task<string>? frameGenRecovery = null;
+        FrameGenLaunchStep? fg = null;
+        if (frameGen != null)
+        {
+            var recover = recoverFrameGen ?? FrameGenStep.RecoverAtStartup;
+            frameGenRecovery = Task.Run(() =>
+            {
+                try { return recover(); }
+                catch (Exception ex) { return $"the start-up restore failed ({ex.GetType().Name}: {ex.Message}); it is tried again at the next start"; }
+            });
+            fg = new FrameGenLaunchStep(frameGen, frameGenRecovery);
+        }
         if (mods != null) launcher.AddStep(mods.Step);
+        if (fg != null) launcher.AddStep(fg);
+        if (oneCharacter.Provisioner is CoreSlotProvisioner core)
+        {
+            core.AutoConfirmChoice = autoConfirmTemplates;
+            core.AutoConfirm = autoConfirmTemplates == TemplateAutoConfirm.Off ? null : core.AutoConfirm ?? OwnSaveOf(oneCharacter);
+        }
         var guard = new OfflineGuardStep(steam, WrittenOrModded(OfflineGuardStep.LauncherWrittenFrom(oneCharacter.Store), mods), offServer);
         launcher.AddStep(guard);
         var write = oneCharacter.AddLaunchSteps(launcher, route: g => RouteOf(guard.LastResult(g)), offlineConfirmed: guard.OfflineConfirmedFor);
         launcher.StarterOverride = guard.StarterOverride;
-        return new LauncherWiring(guard, oneCharacter, write, oneCharacter.ReadStep(), mods, recovered);
+        return new LauncherWiring(guard, oneCharacter, write, oneCharacter.ReadStep(), mods, recovered, fg, frameGenRecovery);
     }
+
+    /// <summary>
+    /// "The player's own save of that game" for the template auto-confirm: the save the launcher itself resolves for the
+    /// game (<see cref="OneCharacterService.SaveFor"/>: the sync record's, else the one found in the game's save folders,
+    /// the save <c>dsc character template --accept</c> reads when no --save is given). A save named only by the launch
+    /// request (another file) is not taken: the question is asked.
+    /// </summary>
+    public static Func<Game, string, bool> OwnSaveOf(OneCharacterService oneCharacter) => (game, savePath) =>
+        oneCharacter.SaveFor(game) is { } own && SaveWriteStep.SamePath(own, savePath);
 
     /// <summary>
     /// The guard's "launcher-written" question, widened for the session mount (round 5): with mods wired, every Collection
@@ -139,6 +215,124 @@ public sealed class LauncherWiring
     /// </summary>
     public void UseBooter(GameLauncher launcher, Func<Game, Func<Process?>, AutoBootSettings, CancellationToken, Task<string>> boot) =>
         launcher.Booter = (game, start, ct) => boot(game, start, BootSettingsFor(game), ct);
+}
+
+/// <summary>
+/// The frame-gen thread's <see cref="FrameGenStep"/> as <see cref="LauncherWiring"/> registers it (round 6): Collection
+/// launches only; never fails a boot (a refusal or an exception of the step becomes a Done line, "booting without it");
+/// waits (at most <see cref="StartupWait"/>) for the start-up restore so the two never talk to the elevated task at the same
+/// time; restores the values when the launch does not start (<see cref="ILaunchAbortStep"/>), and as a post-exit step.
+/// Every call of the wrapped step goes through one gate, so the elevated task (one request file, FrameGenTask.Request) is
+/// never asked two things at once (verified round 6: a post-exit restore and the next launch's apply overlapped). The
+/// wrapped step remembers one applied game only, so this step keeps which launch's values are on: a launch of another
+/// game first puts the earlier game's values back (travel: the first game closes, the next one launches while the first
+/// one's post-exit wait is still unmounting), and a late post-exit or recovery of an older launch never restores a newer
+/// launch's values.
+/// </summary>
+public sealed class FrameGenLaunchStep : IPreLaunchStep, IPostExitStep, ILaunchAbortStep
+{
+    readonly Task? _startup;
+    readonly SemaphoreSlim _gate = new(1, 1);
+    // The pre-launch run (session) of each request object, so a post-exit of an older request of the same game is known.
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<LaunchRequest, System.Runtime.CompilerServices.StrongBox<long>> _sessionOf = new();
+    long _session;
+    // The game whose values the wrapped step may hold applied, and the session that applied them (under _gate).
+    Game? _onGame;
+    long _onSession;
+
+    internal FrameGenLaunchStep(FrameGenStep inner, Task? startupRecovery)
+    {
+        Inner = inner;
+        _startup = startupRecovery;
+    }
+
+    /// <summary>The wrapped step (the frame-gen thread's).</summary>
+    public FrameGenStep Inner { get; }
+
+    /// <summary>How long a launch waits for the start-up restore before it boots without frame gen (default 6 s: the task's 5 s and a margin).</summary>
+    public TimeSpan StartupWait { get; init; } = TimeSpan.FromSeconds(6);
+
+    public string Name => Inner.Name;
+
+    /// <summary>Counts the pre-launch runs, so a late post-exit recovery never restores a newer launch's values.</summary>
+    public long Session => Interlocked.Read(ref _session);
+
+    public bool RunsIn(Launch.Classic.PlayMode mode) => mode == Launch.Classic.PlayMode.Collection;
+
+    async Task<StepResult> IPreLaunchStep.RunAsync(LaunchRequest request, CancellationToken cancel)
+    {
+        if (request.Mode != Launch.Classic.PlayMode.Collection) return StepResult.Done("Classic: no frame generation");
+        long session = Interlocked.Increment(ref _session);
+        _sessionOf.AddOrUpdate(request, new System.Runtime.CompilerServices.StrongBox<long>(session));
+        if (_startup is { IsCompleted: false } startup)
+        {
+            try { await startup.WaitAsync(StartupWait, cancel).ConfigureAwait(false); }
+            catch (TimeoutException) { return StepResult.Done("Smooth Motion not applied: the start-up restore is still running; booting without it"); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { }
+        }
+        await _gate.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            string? earlier = null;
+            if (_onGame is Game prev && prev != request.Game)
+            {
+                // Another game's values are still on (its post-exit has not run yet): back first, so they are not lost.
+                earlier = $"{GameInfo.Of(prev).Short} values put back first ({(await RestoreInnerAsync(request, CancellationToken.None).ConfigureAwait(false)).Message})";
+                _onGame = null;
+            }
+            // From here the values on (if any) are this launch's; a same-game launch takes over the earlier one's.
+            _onGame = request.Game;
+            _onSession = session;
+            StepResult r;
+            try
+            {
+                r = await ((IPreLaunchStep)Inner).RunAsync(request, cancel).ConfigureAwait(false);
+                if (!r.Ok) r = StepResult.Done($"{r.Message} (booting without frame generation)");
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
+            catch (Exception ex) { r = StepResult.Done($"Smooth Motion not applied ({ex.GetType().Name}: {ex.Message}); booting without it"); }
+            return earlier == null ? r : StepResult.Done($"{r.Message}; {earlier}");
+        }
+        finally { _gate.Release(); }
+    }
+
+    Task<StepResult> IPostExitStep.RunAsync(LaunchRequest request, CancellationToken cancel) => RestoreForAsync(request, cancel);
+
+    async Task<string?> ILaunchAbortStep.OnLaunchAbortedAsync(LaunchRequest request, CancellationToken cancel) =>
+        await RestoreLeftoverAsync(request).ConfigureAwait(false);
+
+    /// <summary>Puts back values this step applied for <paramref name="request"/>'s launch and has not restored yet; null
+    /// when there were none (or they belong to a newer launch). Never throws.</summary>
+    public async Task<string?> RestoreLeftoverAsync(LaunchRequest request)
+    {
+        StepResult r;
+        try { r = await RestoreForAsync(request, CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception ex) { return $"Smooth Motion: the restore failed ({ex.GetType().Name}: {ex.Message}); restored at the next launcher start"; }
+        return r.Message.EndsWith("nothing to restore", StringComparison.Ordinal) ? null : r.Message;
+    }
+
+    async Task<StepResult> RestoreForAsync(LaunchRequest request, CancellationToken cancel)
+    {
+        await _gate.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            if (_onGame is Game on && (on != request.Game
+                || (_sessionOf.TryGetValue(request, out var s) && s.Value != _onSession)))
+                return StepResult.Done($"Smooth Motion: a newer {GameInfo.Of(on).Short} launch has its values on (restored after its game exits); nothing to restore");
+            var r = await RestoreInnerAsync(request, cancel).ConfigureAwait(false);
+            _onGame = null;
+            return r;
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>The wrapped step's restore of the game it applied (the caller holds the gate).</summary>
+    async Task<StepResult> RestoreInnerAsync(LaunchRequest request, CancellationToken cancel)
+    {
+        try { return await ((IPostExitStep)Inner).RunAsync(request, cancel).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
+        catch (Exception ex) { return StepResult.Done($"Smooth Motion: the restore failed ({ex.GetType().Name}: {ex.Message}); restored at the next launcher start"); }
+    }
 }
 
 /// <summary>A starter from a plain start function (no route mark: the guard treats it as retail).</summary>

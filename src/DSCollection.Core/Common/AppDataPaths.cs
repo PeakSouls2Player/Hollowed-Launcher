@@ -47,8 +47,113 @@ public static class AppDataPaths
         KnownFolderPath(LocalAppDataId, KfFlagNoPackageRedirection)
         ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-    /// <summary>The launcher folder: DSC_DATA_DIR if set (absolute), else &lt;real LocalAppData&gt;\DSCollection.</summary>
-    public static string Root => RootFor(LocalAppData, Environment.GetEnvironmentVariable(OverrideVariable));
+    /// <summary>
+    /// The launcher folder: DSC_DATA_DIR if set (absolute), else &lt;real LocalAppData&gt;\DSCollection.
+    /// In a test host (<see cref="TestHost"/>) it throws <see cref="TestHostDataException"/> unless DSC_DATA_DIR names an
+    /// absolute folder inside the system temp folder (and not the launcher folder or Packages\), so a test can never read
+    /// or write Michael's launcher data, a save folder or a game folder through it. Every folder below (<see cref="Combine"/>, <see cref="Autoboot"/>, ...) inherits it.
+    /// </summary>
+    public static string Root => ResolveRoot(LocalAppData, Environment.GetEnvironmentVariable(OverrideVariable), TestHost);
+
+    /// <summary>
+    /// <see cref="Root"/> for a given LocalAppData, override value and test-host marker (null: not a test host).
+    /// Throws <see cref="TestHostDataException"/> when <paramref name="testHost"/> is set and the override is missing,
+    /// not fully qualified, or not inside <paramref name="tempPath"/> (default <see cref="Path.GetTempPath"/>; on Windows
+    /// that is %LocalAppData%\Temp). The launcher folder itself, Packages\ and a folder containing LocalAppData (of
+    /// <paramref name="localAppData"/> or this process's own) are refused even under temp.
+    /// </summary>
+    public static string ResolveRoot(string localAppData, string? overrideDir, string? testHost, string? tempPath = null)
+    {
+        string root = RootFor(localAppData, overrideDir);
+        if (testHost is null) return root;
+        if (!IsUsableOverride(overrideDir))
+            throw new TestHostDataException(
+                $"This process is a test host ({testHost}) and {OverrideVariable} is not set to an absolute folder, so the " +
+                $"launcher folder would be the real {Path.Combine(localAppData, FolderName)}. Tests must set {OverrideVariable} " +
+                "to a temp folder (tests/*/TestDataIsolation.cs does, as a [ModuleInitializer]).");
+        if (TestRootRefusal(root, localAppData, tempPath ?? Path.GetTempPath()) is { } why)
+            throw new TestHostDataException(
+                $"This process is a test host ({testHost}) and {OverrideVariable}={root} {why}. Tests must use a temp folder.");
+        return root;
+    }
+
+    /// <summary>Why a test host may not use <paramref name="root"/>, or null when it may.</summary>
+    static string? TestRootRefusal(string root, string localAppData, string tempPath)
+    {
+        string? own = SafeFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        foreach (var local in new[] { localAppData, own })
+        {
+            if (string.IsNullOrEmpty(local)) continue;
+            if (IsUnder(root, Path.Combine(local, FolderName))) return $"is inside the real launcher folder {Path.Combine(local, FolderName)}";
+            if (IsUnder(root, Path.Combine(local, "Packages"))) return $"is inside {Path.Combine(local, "Packages")} (packaged copies)";
+            if (IsUnder(root, local) && !IsUnder(root, tempPath)) return $"is inside the real LocalAppData {local}";
+            if (IsUnder(local, root)) return $"contains the real LocalAppData {local}";
+        }
+        // Outside LocalAppData is not safe either: %APPDATA%\DarkSoulsIII and DarkSoulsII (saves), Documents\NBGI (DSR
+        // saves), C:\Modding\DSCollection or a game folder. Off Windows the test initializers move HOME/XDG, so the
+        // LocalAppData above is the moved copy and the real ~/.local/share/DSCollection is caught only here.
+        if (!IsUnder(root, tempPath)) return $"is not inside the system temp folder {tempPath}";
+        return null;
+    }
+
+    static bool IsUsableOverride(string? overrideDir) =>
+        overrideDir?.Trim().Trim('"').Trim() is { Length: > 0 } o && Path.IsPathFullyQualified(o);
+
+    static string? SafeFolderPath(Environment.SpecialFolder folder)
+    {
+        try { return Environment.GetFolderPath(folder); } catch (PlatformNotSupportedException) { return null; }
+    }
+
+    // ---------------------------------------------------------------- test host detection
+
+    /// <summary>Environment variables that mark a test run on their own (any value but empty, 0 or false).</summary>
+    public static readonly IReadOnlyList<string> TestHostVariables = ["DSC_TEST_HOST", "DOTNET_RUNNING_IN_TEST"];
+
+    static readonly Lazy<string?> DetectedTestHost = new(() => DetectTestHost(
+        System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name,
+        ProcessName(),
+        AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name),
+        name => Environment.GetEnvironmentVariable(name)));
+
+    /// <summary>
+    /// Why this process counts as a test host (e.g. "entry assembly testhost"), or null when it does not. Decided once.
+    /// A test host must set DSC_DATA_DIR (see <see cref="Root"/>).
+    /// </summary>
+    public static string? TestHost => DetectedTestHost.Value;
+
+    /// <summary>True when this process is a test host (vstest's testhost, an xunit runner, a test project's own exe).</summary>
+    public static bool IsTestHost => TestHost is not null;
+
+    /// <summary>The detection rule behind <see cref="TestHost"/>, for given facts (tests).</summary>
+    public static string? DetectTestHost(string? entryAssembly, string? processName, IEnumerable<string?> loadedAssemblies,
+        Func<string, string?> environment)
+    {
+        foreach (var v in TestHostVariables)
+            if (environment(v)?.Trim() is { Length: > 0 } value && value != "0" && !value.Equals("false", StringComparison.OrdinalIgnoreCase))
+                return $"{v}={value}";
+        if (LooksLikeTestHost(entryAssembly)) return "entry assembly " + entryAssembly;
+        if (LooksLikeTestHost(processName)) return "process " + processName;
+        foreach (var a in loadedAssemblies)
+            if (a is not null && (a.StartsWith("xunit.", StringComparison.OrdinalIgnoreCase)
+                                  || a.StartsWith("Microsoft.TestPlatform.", StringComparison.OrdinalIgnoreCase)
+                                  || a.StartsWith("Microsoft.VisualStudio.TestPlatform.", StringComparison.OrdinalIgnoreCase)
+                                  || a.Equals("testhost", StringComparison.OrdinalIgnoreCase)))
+                return "loaded assembly " + a;
+        return null;
+    }
+
+    static bool LooksLikeTestHost(string? name) =>
+        name is { Length: > 0 }
+        && (name.Contains("testhost", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("xunit", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("vstest", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase));
+
+    static string? ProcessName()
+    {
+        try { return Environment.ProcessPath is { } p ? Path.GetFileNameWithoutExtension(p) : null; }
+        catch (Exception) { return null; }
+    }
 
     /// <summary><see cref="Root"/> for a given LocalAppData and override value (tests).</summary>
     /// <remarks>Surrounding spaces and quotes are trimmed (cmd's <c>set DSC_DATA_DIR="C:\x"</c> keeps them). Only a fully
@@ -232,3 +337,6 @@ public static class AppDataPaths
     [DllImport("shell32.dll", ExactSpelling = true)]
     static extern int SHGetKnownFolderPath(ref Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr ppszPath);
 }
+
+/// <summary>A test host asked for the launcher folder without a safe DSC_DATA_DIR (<see cref="AppDataPaths.Root"/>).</summary>
+public sealed class TestHostDataException(string message) : InvalidOperationException(message);

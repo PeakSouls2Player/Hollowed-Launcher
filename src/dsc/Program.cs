@@ -43,6 +43,9 @@ public static class Program
     public static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
+        // Packaged (e.g. run from Claude's app): new files under %LocalAppData% are redirected (docs/research/packaged-appdata.md).
+        try { if (DSCollection.Core.Common.AppDataPaths.Warning is { } appDataWarning) Console.Error.WriteLine("warning: " + appDataWarning); }
+        catch (InvalidOperationException) { }   // a test host without a safe DSC_DATA_DIR: the command that needs the folder says so
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
             Console.WriteLine(Usage);

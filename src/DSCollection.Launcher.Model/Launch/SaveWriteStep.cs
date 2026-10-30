@@ -32,6 +32,9 @@ namespace DSCollection.Launcher.Model.Launch;
 /// by a launch, and a game the master has no slot in gets one from the slot provisioner first: the provisioned file is
 /// checked (<see cref="ProvisionChecks"/>), the writer writes the master into it, and the save is replaced once, with
 /// both steps or neither.
+/// A Collection launch only ever reads and writes the game's Collection save (<see cref="CollectionSaveName"/>): for DS3 that
+/// is the me3 savefile (BonfireCollection.sl2 by default), never DS30000.sl2, which is Classic's alone. The rule is on the
+/// step itself, so it holds when the step is built bare (2026-10-30: a launcher start wrote into DS30000.sl2 slot 2).
 /// </summary>
 public sealed class SaveWriteStep : IPreLaunchStep
 {
@@ -86,6 +89,23 @@ public sealed class SaveWriteStep : IPreLaunchStep
     /// imported from.
     /// </summary>
     public bool WriteOverOtherCharactersForTests { get; init; }
+
+    /// <summary>
+    /// The only save file name a Collection launch may read or write for a game, or null when any name is allowed. Default
+    /// <see cref="DefaultCollectionSaveName"/>: DS3 = <see cref="Me3Options.DefaultSavefile"/> (BonfireCollection.sl2, the
+    /// save me3 makes DS3 Cross Mode play), DSR and DS2 = null. A launcher with settings passes
+    /// <see cref="CollectionSaveNameFrom"/> so a Ds3Savefile in launcher.json is honoured. A save of another name, DS30000.sl2
+    /// above all (Classic's save), is refused before it is opened (<see cref="CollectionSave.Problem"/>).
+    /// </summary>
+    public Func<Game, string?> CollectionSaveName { get; init; } = DefaultCollectionSaveName;
+
+    /// <summary>The Collection save name without settings: the me3 default for DS3, any name for DSR and DS2.</summary>
+    public static string? DefaultCollectionSaveName(Game game) => game == Game.Ds3 ? Me3Options.DefaultSavefile : null;
+
+    /// <summary>The Collection save name from launcher.json: DS3 = <c>settings.Me3Options().Savefile</c> (Ds3Savefile, else the
+    /// me3 default), the same name the me3 profile is written with; DSR and DS2 = null.</summary>
+    public static Func<Game, string?> CollectionSaveNameFrom(LauncherSettings settings) =>
+        game => game == Game.Ds3 ? settings.Me3Options().Savefile : null;
 
     /// <summary>What the last run did, in full (the step's message is one line).</summary>
     public SaveWriteReport? LastReport { get; private set; }
@@ -175,6 +195,20 @@ public sealed class SaveWriteStep : IPreLaunchStep
         savePath = Path.GetFullPath(savePath);
         rep.SavePath = savePath;
         rep.Slot = slot ?? -1;
+        // The Collection's save only (DS3: the me3 savefile), checked before the save is opened: DS30000.sl2 is Classic's.
+        // Whatever the request's Mode says: this step is the Collection's save sync (it never runs in Classic), and a
+        // request marked Classic must not carry a bare step past the rule.
+        if (CollectionSave.Problem(game, savePath, CollectionSaveName) is { } wrongSave)
+            return Abort(rep, link != null && record != null && !SamePath(record.SavePath, savePath)
+                ? $"{wrongSave}; the master character is linked to {record.SavePath}"
+                : wrongSave);
+        // Linked to a save the Collection may not use (the 2026-10-30 incident left the master linked to DS30000.sl2): "select
+        // that save again" would send Michael to a file the rule above refuses. The way out is choosing the character again.
+        if (link != null && record != null && !SamePath(record.SavePath, savePath)
+            && CollectionSave.Problem(game, record.SavePath, CollectionSaveName) != null)
+            return Abort(rep, $"the master character '{master!.Name}' is linked to {record.SavePath}, {CollectionSave.WhatItIs(game, record.SavePath)}, " +
+                $"so it is never synced there again; to play from {savePath}, choose your character again from that save in the launcher " +
+                $"(dsc character create \"{savePath}\" --slot N --replace; the current character is kept as a backup). Nothing is read from or written to {Path.GetFileName(record.SavePath)}");
         if (one == null && link != null && request.Slot is int asked && asked != link.Slot)
             return Abort(rep, $"the master character is linked to {gs} slot {Menu(game, link.Slot)}, but slot {Menu(game, asked)} is selected; select slot {Menu(game, link.Slot)} (writing another slot would leave the progress in slot {Menu(game, link.Slot)} behind)");
         if (link != null && record != null && !SamePath(record.SavePath, savePath))
@@ -324,6 +358,12 @@ public sealed class SaveWriteStep : IPreLaunchStep
         {
             var orec = SaveSyncRecord.Load(_store.Directory, other, notes);
             if (orec is not { ReadBackPending: true } || !master.Links.ContainsKey(other)) continue;
+            if (CollectionSave.Problem(other, orec.SavePath, CollectionSaveName) is { } wrongOther)
+            {
+                notes.Add($"WARNING: {GameInfo.Of(other).Short} was not read back after play: {wrongOther}");
+                rep.Warnings.Add(wrongOther);
+                continue;
+            }
             var res = ReadBackStep.ReadBackCore(m, master, other, orec.SavePath, retries: 0, TimeSpan.Zero);
             if (res.Problem != null) { notes.Add($"WARNING: {GameInfo.Of(other).Short} was not read back after play ({res.Problem}); its progress stays in its save"); rep.Warnings.Add(res.Problem); continue; }
             master = res.Character!;
@@ -538,6 +578,41 @@ public sealed class SaveWriteStep : IPreLaunchStep
         foreach (var p in ps) p.Dispose();
         return ps.Length > 0;
     }
+}
+
+/// <summary>
+/// Which save file a Collection launch may touch. DS3 Cross Mode plays the me3 savefile (LauncherSettings.Ds3Savefile,
+/// default BonfireCollection.sl2: me3 redirects every .sl2 DS3 opens to it), so DS30000.sl2 belongs to Classic alone, and the
+/// save sync, the read-back and the character's creation refuse any DS3 file of another name (docs/research/mod-mount.md 9.3,
+/// round5-results.md section 5 item 4; the 2026-10-30 06:08 write into DS30000.sl2 slot 2 on Michael's PC).
+/// </summary>
+public static class CollectionSave
+{
+    /// <summary>Why <paramref name="savePath"/> is not <paramref name="game"/>'s Collection save, or null when it is (or when
+    /// <paramref name="nameOf"/> allows any name for the game). Only the path is looked at: nothing is opened.</summary>
+    public static string? Problem(Game game, string savePath, Func<Game, string?> nameOf)
+    {
+        string? want = nameOf(game);
+        if (want == null) return null;
+        string gs = GameInfo.Of(game).Short;
+        if (game == Game.Ds3 && Me3Launch.SavefileNameProblem(want) is { } badName)
+            return $"the DS3 Collection save name is refused ({badName.TrimEnd('.')}); fix Ds3Savefile in launcher.json. No DS3 save is read or written until then";
+        string name = Path.GetFileName(savePath);
+        if (string.Equals(name, want, StringComparison.OrdinalIgnoreCase)) return null;
+        string? dir = Path.GetDirectoryName(savePath);
+        string right = dir != null ? Path.Combine(dir, want) : want;
+        string there = dir == null ? "" : File.Exists(right) ? " (it is there)" : " (it is not there yet: put the Collection's save there first)";
+        string what = $"{name} is {WhatItIs(game, savePath)}";
+        string plays = game == Game.Ds3 ? $"DS3 Cross Mode plays {want} (the me3 savefile, Ds3Savefile in launcher.json)" : $"the {gs} Collection plays {want}";
+        return $"{plays}; {what} ({savePath}). Choose {right} as the {gs} save instead{there}";
+    }
+
+    /// <summary>What a save that <see cref="Problem"/> refuses is, for a message: "Classic's DS3 save, ..." for DS30000.sl2,
+    /// else "not the &lt;game&gt; Collection save, ...".</summary>
+    public static string WhatItIs(Game game, string savePath) =>
+        game == Game.Ds3 && string.Equals(Path.GetFileName(savePath), SaveLocations.GameFileName(Game.Ds3), StringComparison.OrdinalIgnoreCase)
+            ? "Classic's DS3 save, which the Collection never reads or writes"
+            : $"not the {GameInfo.Of(game).Short} Collection save, so the Collection does not read or write it";
 }
 
 /// <summary>Whether the written slot is the one the title screen's Continue loads (the auto-boot presses Continue).</summary>

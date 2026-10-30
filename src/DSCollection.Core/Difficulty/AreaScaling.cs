@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 using SoulsFormats;
 
@@ -130,7 +131,7 @@ public sealed class DifficultyWriter
     /// <param name="paramdefDir">data/ref/paramdefs (with DS1R/SpEffect.xml and DS3/SpEffectParam.xml).</param>
     /// <summary>%LocalAppData%\DSCollection\difficulty, shared by the launcher and dsc.</summary>
     public static string DefaultLedgerDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "difficulty");
+        AppDataPaths.Difficulty;
 
     public DifficultyWriter(string ledgerDir, TierTable tiers, string paramdefDir)
     {

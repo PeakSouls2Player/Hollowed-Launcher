@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 
 namespace DSCollection.Core.Wiki;
@@ -23,8 +24,7 @@ public sealed class WikiStore
 
     public WikiStore(string folder) => Folder = folder;
 
-    public static string DefaultRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "wiki");
+    public static string DefaultRoot => AppDataPaths.Wiki;
 
     /// <summary>
     /// Copies in a wiki that was downloaded by a tool started from a Windows packaged app (the Claude app): Windows
@@ -35,7 +35,7 @@ public sealed class WikiStore
     public static List<string> AdoptPackagedCopies(string? root = null, string? localAppData = null)
     {
         var adopted = new List<string>();
-        localAppData ??= Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        localAppData ??= AppDataPaths.LocalAppData;
         root ??= DefaultRoot;
         string packages = Path.Combine(localAppData, "Packages");
         if (!Directory.Exists(packages)) return adopted;

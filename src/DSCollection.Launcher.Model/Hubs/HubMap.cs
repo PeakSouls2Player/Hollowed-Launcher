@@ -464,7 +464,7 @@ public static class HubMaps
         }
     }
 
-    static string BoundsCachePath => Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "DSCollection", "hubs", "bounds.tsv");
+    static string BoundsCachePath => Path.Combine(DSCollection.Core.Common.AppDataPaths.Hubs, "bounds.tsv");
 
     static void LoadBoundsCache()
     {

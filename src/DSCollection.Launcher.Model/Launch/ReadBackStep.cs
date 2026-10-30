@@ -22,7 +22,8 @@ public interface IPostExitStep
 /// (stats, souls, items, equipment, history) into the master character (Migrator.ReadBack). character.json is backed up
 /// before it is replaced. A refusal (wrong slot, stale slot, unreadable save) leaves character.json untouched; the
 /// progress stays in the save, and <see cref="SaveWriteStep"/> reads it back first on the next launch of this game.
-/// Never writes a save.
+/// A Collection read-back reads only the game's Collection save (<see cref="CollectionSaveName"/>; DS3: the me3 savefile,
+/// never DS30000.sl2, which is Classic's). Never writes a save.
 /// </summary>
 public sealed class ReadBackStep : IPostExitStep
 {
@@ -41,6 +42,10 @@ public sealed class ReadBackStep : IPostExitStep
     public int Retries { get; init; } = 10;
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(1);
     public Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
+
+    /// <summary>The only save file name a Collection read-back reads for a game (null: any). Default
+    /// <see cref="SaveWriteStep.DefaultCollectionSaveName"/> (DS3: BonfireCollection.sl2), as on <see cref="SaveWriteStep"/>.</summary>
+    public Func<Game, string?> CollectionSaveName { get; init; } = SaveWriteStep.DefaultCollectionSaveName;
 
     /// <summary>The last read-back's report (null when none ran or it was refused before reading).</summary>
     public ReadBackReport? LastReport { get; private set; }
@@ -70,6 +75,10 @@ public sealed class ReadBackStep : IPostExitStep
         var record = SaveSyncRecord.Load(_store.Directory, game);
         string? savePath = record?.SavePath ?? request.SavePath;
         if (savePath == null) return StepResult.Abort($"no {gs} save is known to read back from; it is read back before the next {gs} launch");
+        // Whatever the request's Mode says (this read-back never runs after a Classic session; a request marked Classic must
+        // not carry a bare step past the rule).
+        if (CollectionSave.Problem(game, savePath, CollectionSaveName) is { } wrongSave)
+            return StepResult.Abort($"{wrongSave}. Nothing was read back; character.json left as it was");
         if (record != null && record.Slot != link.Slot)
             return StepResult.Abort($"the sync record names {gs} slot {SaveWriteStep.Menu(game, record.Slot)} but the master is linked to slot {SaveWriteStep.Menu(game, link.Slot)}; nothing read back");
 

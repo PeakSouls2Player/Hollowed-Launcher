@@ -10,7 +10,7 @@ namespace DSCollection.Launcher.Model.Tests.OneCharacter;
 
 /// <summary>
 /// The one-character flow on copies of Michael's saves (data/saves; skipped when absent). The home save is the DS3 copy of
-/// DS30000.sl2 (MWP, slot 1); DSR and DS2 slots are created by <see cref="CloneProvisioner"/>, the stand-in for Core's
+/// BonfireCollection.sl2 (MWP, slot 1), the Collection's DS3 save (DS30000.sl2 is Classic's, never synced); DSR and DS2 slots are created by <see cref="CloneProvisioner"/>, the stand-in for Core's
 /// provisioners. Every test ends by checking that the four real saves are unchanged.
 /// </summary>
 public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
@@ -62,14 +62,14 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
     public void Create_from_a_ds3_slot_makes_the_one_master_and_writes_no_save()
     {
         var svc = Service();
-        string sha = SaveSyncFixture.Sha(_f.Ds3Vanilla);
+        string sha = SaveSyncFixture.Sha(_f.Ds3);
         Assert.Equal(OneCharacterState.NoCharacter, svc.Status().State);
-        Assert.Contains(svc.Candidates(_f.Ds3Vanilla), c => c.Slot == 1 && c.Name == "MWP");
+        Assert.Contains(svc.Candidates(_f.Ds3), c => c.Slot == 1 && c.Name == "MWP");
 
-        var r = svc.Create(_f.Ds3Vanilla, 1);
+        var r = svc.Create(_f.Ds3, 1);
         output.WriteLine(r.Message);
         Assert.True(r.Ok, r.Message);
-        Assert.Equal(sha, SaveSyncFixture.Sha(_f.Ds3Vanilla));            // read only
+        Assert.Equal(sha, SaveSyncFixture.Sha(_f.Ds3));            // read only
         var master = _f.Store.Load()!;
         Assert.Equal("MWP", master.Name);
         Assert.Equal([Game.Ds3], master.Links.Keys);
@@ -78,7 +78,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(Game.Ds3, origin.HomeGame);
         Assert.Equal(1, origin.Slot);
         var rec = SaveSyncRecord.Load(_f.AppData, Game.Ds3)!;
-        Assert.Equal(Path.GetFullPath(_f.Ds3Vanilla), rec.SavePath);
+        Assert.Equal(Path.GetFullPath(_f.Ds3), rec.SavePath);
         Assert.False(rec.ReadBackPending);
         var st = svc.Status();
         Assert.Equal(OneCharacterState.Ready, st.State);
@@ -91,16 +91,16 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
     public void Only_one_master_a_second_create_needs_replace_and_the_old_one_is_archived()
     {
         var svc = Service();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string before = File.ReadAllText(_f.Store.Path);
 
-        var again = svc.Create(_f.Ds3Vanilla, 0);
+        var again = svc.Create(_f.Ds3, 0);
         output.WriteLine(again.Message);
         Assert.False(again.Ok);
         Assert.Contains("already 'MWP'", again.Message);
         Assert.Equal(before, File.ReadAllText(_f.Store.Path));
 
-        var replaced = svc.Create(_f.Ds3Vanilla, 0, replace: true);
+        var replaced = svc.Create(_f.Ds3, 0, replace: true);
         output.WriteLine(replaced.Message);
         Assert.True(replaced.Ok, replaced.Message);
         Assert.Equal("MP", _f.Store.Load()!.Name);
@@ -123,7 +123,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(r.Message);
         Assert.False(r.Ok);
         Assert.Contains("is a DSR save", r.Message);
-        var empty = svc.Create(_f.Ds3Vanilla, 7);
+        var empty = svc.Create(_f.Ds3, 7);
         Assert.False(empty.Ok);
         Assert.Contains("holds no character", empty.Message);
         Assert.False(_f.Store.Exists);
@@ -137,9 +137,9 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
     {
         var svc = Service();
         var w = svc.WriteStep();
-        string dsr = SaveSyncFixture.Sha(_f.Dsr), ds3 = SaveSyncFixture.Sha(_f.Ds3Vanilla);
+        string dsr = SaveSyncFixture.Sha(_f.Dsr), ds3 = SaveSyncFixture.Sha(_f.Ds3);
 
-        var r3 = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3Vanilla, 1, null), default);
+        var r3 = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3, 1, null), default);
         Log("DS3", r3);
         Assert.True(r3.Ok);
         Assert.Contains("Create your character in DS3", r3.Message);
@@ -150,7 +150,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("create it in DS3 first", r1.Message);
         Assert.False(_f.Store.Exists);                                     // never imported from DSR
         Assert.Equal(dsr, SaveSyncFixture.Sha(_f.Dsr));
-        Assert.Equal(ds3, SaveSyncFixture.Sha(_f.Ds3Vanilla));
+        Assert.Equal(ds3, SaveSyncFixture.Sha(_f.Ds3));
         _f.AssertRealSavesUnchanged();
     }
 
@@ -159,7 +159,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
     {
         var p = new CloneProvisioner();
         var svc = Service(p);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         var namesBefore = Names(Game.Dsr, _f.Dsr);
         var othersBefore = MigrationSaves.Read(Game.Dsr, _f.Dsr);
         Assert.Equal(5, namesBefore.Count);
@@ -213,18 +213,18 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         var svc = Service();
         var w = svc.WriteStep();
         var rb = svc.ReadStep();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         int points0 = _f.Store.Load()!.Points.Sum();
-        int sl0 = _f.Slot(Game.Ds3, _f.Ds3Vanilla, 1).SoulLevel;
+        int sl0 = _f.Slot(Game.Ds3, _f.Ds3, 1).SoulLevel;
 
         // DS3 (the origin): written like the others, Continue set.
-        var r3 = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3Vanilla, 1, null), default);
+        var r3 = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3, 1, null), default);
         Log("DS3", r3, w.LastReport);
         Assert.True(r3.Ok, r3.Message);
         Assert.False(w.LastReport!.Provisioned);
         Assert.Equal(LastPlayedStatus.Set, w.LastReport.LastPlayed);
         long souls0 = _f.Store.Load()!.Souls;
-        Play(Game.Ds3, _f.Ds3Vanilla, 1000);
+        Play(Game.Ds3, _f.Ds3, 1000);
         var b3 = await rb.RunAsync(new LaunchRequest(Game.Ds3, null, null, null), default);
         output.WriteLine($"read back DS3: {b3.Message}");
         Assert.True(b3.Ok, b3.Message);
@@ -260,10 +260,10 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(points0 + 3, master.Points.Sum());                      // one level from each game
 
         // Home again: DS3 is stale, written over with everything earned elsewhere.
-        var back = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3Vanilla, 1, null), default);
+        var back = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3, 1, null), default);
         Log("DS3 again", back, w.LastReport);
         Assert.True(back.Ok, back.Message);
-        var home = _f.Slot(Game.Ds3, _f.Ds3Vanilla, 1);
+        var home = _f.Slot(Game.Ds3, _f.Ds3, 1);
         Assert.Equal("MWP", home.Name);
         Assert.Equal(master.Souls, home.Souls);
         Assert.Equal(sl0 + 3, home.SoulLevel);                               // the DSR and DS2 levels arrived in DS3
@@ -274,7 +274,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(CopyRole.Origin, st.Games.Single(g => g.Game == Game.Ds3).Role);
         Assert.Equal(CopyRole.LauncherCopy, st.Games.Single(g => g.Game == Game.Dsr).Role);
         Assert.Equal(CopyRole.LauncherCopy, st.Games.Single(g => g.Game == Game.Ds2).Role);
-        foreach (var s in new[] { _f.Dsr, _f.Ds2, _f.Ds3Vanilla }) Assert.Empty(SaveSyncFixture.Strays(s));
+        foreach (var s in new[] { _f.Dsr, _f.Ds2, _f.Ds3 }) Assert.Empty(SaveSyncFixture.Strays(s));
         _f.AssertRealSavesUnchanged();
     }
 
@@ -282,7 +282,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
     public async Task A_launch_that_names_no_save_finds_the_games_save()
     {
         var svc = Service(findSave: g => g == Game.Ds2 ? _f.Ds2 : null);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Ds2, null, null, null), default);
         Log("DS2", r, w.LastReport);
@@ -299,7 +299,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
     public async Task With_no_provisioner_a_game_without_a_copy_is_refused_and_nothing_changes()
     {
         var svc = Service(NoSlotProvisioner.Instance);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string sha = SaveSyncFixture.Sha(_f.Ds2), json = File.ReadAllText(_f.Store.Path);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Ds2, _f.Ds2, 3, null), default);
@@ -327,7 +327,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
             },
         };
         var svc = Service(p);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string sha = SaveSyncFixture.Sha(_f.Ds2), json = File.ReadAllText(_f.Store.Path);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Ds2, _f.Ds2, null, null), default);
@@ -358,7 +358,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
             },
         };
         var svc = Service(p);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string sha = SaveSyncFixture.Sha(_f.Dsr);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, null, null), default);
@@ -377,7 +377,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         var svc = Service(p);
         var w = svc.WriteStep();
         var rb = svc.ReadStep();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         Assert.True((await w.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, null, null), default)).Ok);
         Assert.True((await rb.RunAsync(new LaunchRequest(Game.Dsr, null, null, null), default)).Ok);
         Bnd4.DeleteDsrSlot(_f.Dsr, 6);
@@ -398,7 +398,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
     public async Task Dry_run_provisions_writes_and_checks_temp_files_only()
     {
         var svc = Service();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string sha = SaveSyncFixture.Sha(_f.Ds2), json = File.ReadAllText(_f.Store.Path);
         var (r, rep) = await svc.SyncAsync(Game.Ds2, _f.Ds2, dryRun: true);
         Log("DS2 dry run", r, rep);

@@ -70,7 +70,14 @@ public static class CharacterCommands
     }
 
     // No provisioner passed: SlotProvisioners.For(store), Core's provisioners with the templates in <dir>\templates.
-    static OneCharacterService Service(CliArgs a) => new(new CharacterStore(a.Value("--dir")));
+    // The DS3 Collection save name comes from <dir>\launcher.json (Ds3Savefile, else BonfireCollection.sl2), the name
+    // the launcher's me3 profile plays; read once, since dsc is one command per process (round 6).
+    static OneCharacterService Service(CliArgs a)
+    {
+        var store = new CharacterStore(a.Value("--dir"));
+        string? ds3 = SaveWriteStep.CollectionSaveNameFrom(LauncherSettings.Load(Path.Combine(store.Directory, "launcher.json")))(Game.Ds3);
+        return new(store) { CollectionSaveName = g => g == Game.Ds3 ? ds3 : null };
+    }
 
     static Game GameOf(CliArgs a)
     {

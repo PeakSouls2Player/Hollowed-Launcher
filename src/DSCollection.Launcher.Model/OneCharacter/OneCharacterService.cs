@@ -86,14 +86,23 @@ public sealed class OneCharacterService
     /// <see cref="FindSaveOnDisk"/>.</summary>
     public Func<Game, string?>? FindSave { get; init; }
 
+    /// <summary>
+    /// The only save file name the Collection uses per game (null: any), passed to every <see cref="SaveWriteStep"/> and
+    /// <see cref="ReadBackStep"/> made here and used by <see cref="Create"/> and <see cref="FindSaveOnDisk"/>. Default
+    /// <see cref="SaveWriteStep.DefaultCollectionSaveName"/>: DS3 = BonfireCollection.sl2, the me3 savefile DS3 Cross Mode
+    /// plays (DS30000.sl2 is Classic's). The launcher passes <c>SaveWriteStep.CollectionSaveNameFrom(settings)</c>.
+    /// </summary>
+    public Func<Game, string?> CollectionSaveName { get; init; } = SaveWriteStep.DefaultCollectionSaveName;
+
     /// <summary>The folders <see cref="FindSaveOnDisk"/> scans (null: this Windows user's, <see cref="Core.Saves.SaveRoots.Current"/>; tests pass their own).</summary>
     public SaveRoots? SaveRoots { get; init; }
 
     public OneCharacterOptions Options => new() { Provisioner = _provisioner, HomeGame = HomeGame, FindSave = FindSave ?? FindSaveOnDisk };
 
     /// <summary>
-    /// The game's own save file (DRAKS0005.sl2, DS2SOFS0000.sl2, DS30000.sl2) in the games' save folders
-    /// (<see cref="SaveLocations.Scan(Game, SaveRoots?)"/>). When the master's DS3 save is in a Steam account folder, only
+    /// The game's Collection save in the games' save folders (<see cref="SaveLocations.Scan(Game, SaveRoots?)"/>): the file
+    /// named <see cref="CollectionSaveName"/> (DS3: BonfireCollection.sl2, never DS30000.sl2), else, for a game without one,
+    /// the game's own save (DRAKS0005.sl2, DS2SOFS0000.sl2). When the master's DS3 save is in a Steam account folder, only
     /// that account's save is taken (null when it has none: the game was never started on that account); otherwise the newest.
     /// Null when there is none (the game has never made its save).
     /// </summary>
@@ -107,7 +116,14 @@ public sealed class OneCharacterService
                 account = SaveLocations.SteamAccountIdFromFolder(o.HomeGame, Path.GetFileName(dir));
             // The origin's Steam account is known: only that account's save. Another account's save is another player's
             // (or another Steam login's) file, and a copy of the master must not be created there by a guess.
-            return account is uint a ? scan.Newest(game, a)?.Path : scan.Newest(game)?.Path;
+            if (CollectionSaveName(game) is not { } want)
+                return account is uint a ? scan.Newest(game, a)?.Path : scan.Newest(game)?.Path;
+            // A named Collection save (DS3's me3 savefile) is listed as a mod save next to the game's own one: only that name.
+            return scan.Saves.Concat(scan.ModSaves)
+                .Where(s => s.Game == game && string.Equals(s.FileName, want, StringComparison.OrdinalIgnoreCase)
+                    && (account is not uint acc || s.SteamAccountId == acc))
+                .OrderByDescending(s => s.LastWriteUtc).ThenBy(s => s.Path, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault()?.Path;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
     }
@@ -123,10 +139,11 @@ public sealed class OneCharacterService
 
     /// <summary>
     /// Makes <paramref name="slot"/> of <paramref name="homeSavePath"/> (a DS3 save) the master character, origin DS3. The save
-    /// is only read. Refused when a master exists and <paramref name="replace"/> is false; with it, the current
-    /// character.json, one-character.json and sync records are archived under backups\replaced\&lt;stamp&gt;\ first, and
-    /// character.json is backed up as on every save. The old master's copies in DSR and DS2 stay in those saves as they are;
-    /// the new master gets new slots there on its first launch.
+    /// is only read, and must be the home game's Collection save (<see cref="CollectionSaveName"/>: BonfireCollection.sl2;
+    /// DS30000.sl2, Classic's save, is refused). Refused when a master exists and <paramref name="replace"/> is false; with
+    /// it, the current character.json, one-character.json and sync records are archived under
+    /// backups\replaced\&lt;stamp&gt;\ first, and character.json is backed up as on every save. The old master's copies in
+    /// DSR and DS2 stay in those saves as they are; the new master gets new slots there on its first launch.
     /// </summary>
     public CreateResult Create(string homeSavePath, int slot, bool replace = false)
     {
@@ -143,6 +160,10 @@ public sealed class OneCharacterService
         catch (Exception ex) when (SaveSyncIo.IsReadFailure(ex)) { return CreateResult.Refused($"{path} cannot be read as a save ({ex.Message})"); }
         if (detected != HomeGame)
             return CreateResult.Refused($"{Path.GetFileName(path)} is a {GameInfo.Of(detected).Short} save: the character is created in {hs} (the launcher makes the {GameInfo.Of(detected).Short} copy itself)");
+        // Only read so far. The character lives in the Collection's save (DS3: the me3 savefile); a slot of Classic's
+        // DS30000.sl2 never becomes it.
+        if (CollectionSave.Problem(HomeGame, path, CollectionSaveName) is { } wrongSave)
+            return CreateResult.Refused($"the character is created from {hs}'s Collection save only: {wrongSave}. Nothing was created");
 
         byte[] raw;
         IReadOnlyList<GameCharacter> chars;
@@ -238,13 +259,14 @@ public sealed class OneCharacterService
     {
         OneCharacter = Options,
         DryRun = dryRun,
+        CollectionSaveName = CollectionSaveName,
         IsGameRunning = IsGameRunning,
         UtcNow = UtcNow,
         WriterFactory = WriterFactory,
     };
 
     /// <summary>The read-back after a game exits (the same step for all three games).</summary>
-    public ReadBackStep ReadStep() => new(_store, _migrator.Value) { UtcNow = UtcNow };
+    public ReadBackStep ReadStep() => new(_store, _migrator.Value) { UtcNow = UtcNow, CollectionSaveName = CollectionSaveName };
 
     /// <summary>
     /// Registers the launch steps on <paramref name="launcher"/>, after <see cref="PendingLoadoutStep"/>: the online guard
@@ -343,7 +365,8 @@ public sealed class OneCharacterService
             };
             string line = $"{gs}: slot {menu} ({what}){(rec != null ? $" of {Path.GetFileName(rec.SavePath)}" : "")}, " +
                 (pending ? "played, read back after the game exits" : upToDate ? "up to date" : "updated on its next launch") +
-                (h?.SoulLevel is int sl ? $", SL {sl}" : "");
+                (h?.SoulLevel is int sl ? $", SL {sl}" : "") +
+                (rec != null && CollectionSave.Problem(g, rec.SavePath, CollectionSaveName) is { } wrong ? $"; NOT SYNCED: {wrong}" : "");
             games.Add(new(g, role, rec?.SavePath, link.Slot, upToDate, pending, h?.SoulLevel, rec?.WrittenUtc, rec?.LastPlayed, line));
         }
         var state = origin != null && origin.Name == master.Name ? OneCharacterState.Ready : OneCharacterState.LegacyMaster;

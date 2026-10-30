@@ -116,7 +116,7 @@ public sealed class OneCharacterLoopTests(ITestOutputHelper output) : IDisposabl
         if (rep.ProvisionQuestion is { } q) T($"   ask ({q.Ask}): {q.Text}");
     }
 
-    string Save(Game g) => g switch { Game.Dsr => _f.Dsr, Game.Ds2 => _f.Ds2, _ => _f.Ds3Vanilla };
+    string Save(Game g) => g switch { Game.Dsr => _f.Dsr, Game.Ds2 => _f.Ds2, _ => _f.Ds3 };
 
     static readonly string[] PickUps = ["dagger", "club", "mace", "hand-axe", "spear", "rapier", "scimitar", "shortsword", "broadsword", "longsword", "halberd", "whip", "morning-star", "winged-spear", "falchion", "bandit-s-knife", "reinforced-club"];
 
@@ -182,17 +182,17 @@ public sealed class OneCharacterLoopTests(ITestOutputHelper output) : IDisposabl
         var rig = Wire(() => steam, g => Save(g));                               // FindSave: the games' save folders
         var svc = rig.Wiring.OneCharacter;
         var used = new HashSet<string>();
-        var real0 = new[] { _f.Dsr, _f.Ds2, _f.Ds3Vanilla }.ToDictionary(p => p, SaveSyncFixture.Sha);
+        var real0 = new[] { _f.Dsr, _f.Ds2, _f.Ds3 }.ToDictionary(p => p, SaveSyncFixture.Sha);
         var others0 = ItemCatalog.AllGames.ToDictionary(g => g, g => MigrationSaves.Read(g, Save(g)).ToDictionary(c => c.Slot, c => c.Name));
 
         // 0. Michael made MWP in DS3 (slot 2 on the load screen) and picks it.
-        var created = svc.Create(_f.Ds3Vanilla, 1);
+        var created = svc.Create(_f.Ds3, 1);
         T($"## create: {created.Message}");
         Assert.True(created.Ok);
         var m0 = _f.Store.Load()!;
-        int p0 = m0.Points.Sum(), sl0 = _f.Slot(Game.Ds3, _f.Ds3Vanilla, 1).SoulLevel;
+        int p0 = m0.Points.Sum(), sl0 = _f.Slot(Game.Ds3, _f.Ds3, 1).SoulLevel;
         long s0 = m0.Souls;
-        Assert.Equal(real0[_f.Ds3Vanilla], SaveSyncFixture.Sha(_f.Ds3Vanilla));  // create only reads
+        Assert.Equal(real0[_f.Ds3], SaveSyncFixture.Sha(_f.Ds3));  // create only reads
 
         // 1. DS3, the home game.
         Assert.True((await Travel(rig, Game.Ds3, "travel to DS3")).Started);
@@ -220,12 +220,14 @@ public sealed class OneCharacterLoopTests(ITestOutputHelper output) : IDisposabl
         Play(Game.Dsr, 2000, b);
         await ReadBack(rig, Game.Dsr);
 
-        // 3. DS2: the same, slot 5 from "test".
-        Assert.False((await Travel(rig, Game.Ds2, "travel to DS2 (first time)")).Started);
-        yes = svc.ConfirmTemplate(Game.Ds2);
-        T($"## Michael answers yes: {yes.Message}");
-        Assert.True(yes.Ok);
-        Assert.True((await Travel(rig, Game.Ds2, "travel to DS2")).Started);
+        // 3. DS2: slot 5 from "test". Round 6: "test" is DS2's only fresh character, so the template auto-confirm
+        // (LauncherWiring.Install, TemplateAutoConfirm.OnlyFreshCharacter) takes it without asking and the first launch starts.
+        string ds2Sha = SaveSyncFixture.Sha(_f.Ds2);
+        var ds2First = await Travel(rig, Game.Ds2, "travel to DS2 (first time, auto-confirmed)");
+        Assert.True(ds2First.Started);
+        Assert.Null(rig.Wiring.SaveWrite.LastReport!.ProvisionQuestion);
+        Assert.True(rig.Wiring.SaveWrite.LastReport.Provisioned);
+        Assert.NotEqual(ds2Sha, SaveSyncFixture.Sha(_f.Ds2));
         Assert.Equal(5, _f.Store.Load()!.Links[Game.Ds2].Slot);
         var inDs2 = _f.Slot(Game.Ds2, _f.Ds2, 5);
         Assert.Equal("MWP", inDs2.Name);
@@ -237,17 +239,17 @@ public sealed class OneCharacterLoopTests(ITestOutputHelper output) : IDisposabl
 
         // 4. Michael forgets to go offline: the launch is refused before anything is written.
         steam = Online;
-        string ds3Sha = SaveSyncFixture.Sha(_f.Ds3Vanilla);
+        string ds3Sha = SaveSyncFixture.Sha(_f.Ds3);
         var refused = await Travel(rig, Game.Ds3, "travel to DS3 with Steam online");
         Assert.False(refused.Started);
         Assert.Contains(refused.Log, l => l.StartsWith("Offline guard:", StringComparison.Ordinal) && l.Contains("Go Offline", StringComparison.Ordinal));
-        Assert.Equal(ds3Sha, SaveSyncFixture.Sha(_f.Ds3Vanilla));
+        Assert.Equal(ds3Sha, SaveSyncFixture.Sha(_f.Ds3));
         steam = Offline;
 
         // 5. Home to DS3: the slot is stale and written over with everything earned elsewhere.
         Assert.True((await Travel(rig, Game.Ds3, "travel to DS3 (home again)")).Started);
         var master = _f.Store.Load()!;
-        var home = _f.Slot(Game.Ds3, _f.Ds3Vanilla, 1);
+        var home = _f.Slot(Game.Ds3, _f.Ds3, 1);
         T($"## DS3 slot 1 now: {home.Name} SL {home.SoulLevel}, {home.Souls} souls");
         Assert.Equal("MWP", home.Name);
         Assert.Equal(master.Souls, home.Souls);
@@ -276,7 +278,8 @@ public sealed class OneCharacterLoopTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal(OneCharacterState.Ready, st.State);
 
         // Every other character of the three saves is as it was; no temp file is left; the boot DLL was told "offline"
-        // on every start, and the game started 5 times (the two first-time asks and the online attempt never started).
+        // on every start, and the game started 5 times (the DSR first-time ask and the online attempt never started; DS2's
+        // first launch is auto-confirmed, round 6).
         foreach (var g in ItemCatalog.AllGames)
         {
             var now = MigrationSaves.Read(g, Save(g)).ToDictionary(x => x.Slot, x => x.Name);

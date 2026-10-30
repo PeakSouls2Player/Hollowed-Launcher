@@ -245,7 +245,7 @@ public sealed class ShowReportBuilder
                 break;
             case Game.Ds2:
                 detectable = Ds2BossFlags.Bosses.Count;
-                note = "once-killed flags and kill counts from data/bosses/ds2-save-bosses.tsv (rule observed on a third-party NG+2 save; NG+ behaviour unknown)";
+                note = "once-killed flags and kill counts per Ds2BossFlags (same table as data/bosses/ds2-save-bosses.tsv; rule from er-save-manager, observed on a third-party NG+2 save; NG+ behaviour unknown)";
                 break;
             default:
                 detectable = table.Rows.Count(r => int.TryParse(r.Flag, out int f) && Ds3EventFlags.BlockOf(f) != null);

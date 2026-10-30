@@ -56,9 +56,12 @@ public sealed class OnlineGuardTests : IDisposable
     public async Task The_guard_runs_before_the_save_write_so_a_refused_launch_writes_nothing()
     {
         SaveMaster();
-        var launcher = new GameLauncher(new LauncherSettings());
+        // Isolation (round 6): a fake starter and no save search, so a guard regression can neither start DS3 nor reach
+        // the real DS3 save folder.
+        var starter = new NeverStarter();
+        var launcher = new GameLauncher(new LauncherSettings()) { StarterOverride = (_, _) => Task.FromResult<IGameStarter?>(starter) };
         launcher.AddStep(new PendingLoadoutStep(_dir));
-        var svc = new OneCharacterService(Store, NoSlotProvisioner.Instance) { IsGameRunning = _ => false };
+        var svc = new OneCharacterService(Store, NoSlotProvisioner.Instance) { IsGameRunning = _ => false, FindSave = _ => null };
         svc.AddLaunchSteps(launcher, _ => LaunchRoute.Retail, _ => false);
         Assert.IsType<OnlineGuardStep>(launcher.Steps[1]);
         Assert.IsType<SaveWriteStep>(launcher.Steps[2]);
@@ -66,6 +69,14 @@ public sealed class OnlineGuardTests : IDisposable
         Assert.False(outcome.Started);
         Assert.Contains(outcome.Log, l => l.StartsWith("Online guard:", StringComparison.Ordinal));
         Assert.DoesNotContain(outcome.Log, l => l.StartsWith("Save sync:", StringComparison.Ordinal));
+        Assert.Equal(0, starter.Starts);
+    }
+
+    sealed class NeverStarter : IGameStarter
+    {
+        public int Starts { get; private set; }
+        public string Describe(Game game) => "test starter";
+        public System.Diagnostics.Process? Start(Game game) { Starts++; return null; }
     }
 
     [Fact]

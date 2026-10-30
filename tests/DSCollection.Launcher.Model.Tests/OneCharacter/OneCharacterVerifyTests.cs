@@ -55,7 +55,7 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
             },
         };
         var svc = Service(p);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string sha = SaveSyncFixture.Sha(_f.Dsr), json = File.ReadAllText(_f.Store.Path);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, null, null), default);
@@ -84,7 +84,7 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
             },
         };
         var svc = Service(p);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string sha = SaveSyncFixture.Sha(_f.Ds2);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Ds2, _f.Ds2, null, null), default);
@@ -101,7 +101,7 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
     public async Task The_clone_provisioner_still_passes_the_menu_range_check_on_both_games()
     {
         var svc = Service();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         var w = svc.WriteStep();
         foreach (var (g, save) in new[] { (Game.Dsr, _f.Dsr), (Game.Ds2, _f.Ds2) })
         {
@@ -131,7 +131,7 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
     public async Task A_provisioner_that_writes_its_input_is_refused_and_the_save_as_it_was_is_kept()
     {
         var svc = Service(new InputWriter());
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         byte[] before = File.ReadAllBytes(_f.Dsr);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, null, null), default);
@@ -162,7 +162,7 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
     public async Task A_provisioner_that_throws_leaves_the_save_and_the_game_folder_as_they_were()
     {
         var svc = Service(new Thrower());
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string sha = SaveSyncFixture.Sha(_f.Ds2), json = File.ReadAllText(_f.Store.Path);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Ds2, _f.Ds2, null, null), default);
@@ -181,14 +181,24 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
     public async Task A_ds3_launch_naming_another_ds3_save_is_refused_and_writes_nothing()
     {
         var svc = Service();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
-        string sha = SaveSyncFixture.Sha(_f.Ds3), shaV = SaveSyncFixture.Sha(_f.Ds3Vanilla);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
+        // Another Collection save (same name, another folder): refused by the link.
+        string other = Path.Combine(_f.Root, "games", "ds3-other", "BonfireCollection.sl2");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.Copy(_f.Ds3, other);
+        string sha = SaveSyncFixture.Sha(_f.Ds3), shaO = SaveSyncFixture.Sha(other), shaV = SaveSyncFixture.Sha(_f.Ds3Vanilla);
         var w = svc.WriteStep();
-        var r = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3, 1, null), default);
+        var r = await w.RunAsync(new LaunchRequest(Game.Ds3, other, 1, null), default);
         Log("DS3 other file", r, w.LastReport);
         Assert.False(r.Ok);
         Assert.Contains("linked to", r.Message);
+        // Classic's DS30000.sl2: refused by its name before it is opened.
+        r = await w.RunAsync(new LaunchRequest(Game.Ds3, _f.Ds3Vanilla, 1, null), default);
+        Log("DS3 Classic file", r, w.LastReport);
+        Assert.False(r.Ok);
+        Assert.Contains("Classic's DS3 save", r.Message);
         Assert.Equal(sha, SaveSyncFixture.Sha(_f.Ds3));
+        Assert.Equal(shaO, SaveSyncFixture.Sha(other));
         Assert.Equal(shaV, SaveSyncFixture.Sha(_f.Ds3Vanilla));
         _f.AssertRealSavesUnchanged();
     }
@@ -198,12 +208,12 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
     {
         var svc = Service();
         var w = svc.WriteStep();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         Assert.True((await w.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, null, null), default)).Ok);
         var withOld = MigrationSaves.Read(Game.Dsr, _f.Dsr);
         Assert.Equal("MWP", withOld.Single(c => c.Slot == 6).Name);
 
-        var rep = svc.Create(_f.Ds3Vanilla, 0, replace: true);
+        var rep = svc.Create(_f.Ds3, 0, replace: true);
         Assert.True(rep.Ok, rep.Message);
         Assert.Null(SaveSyncRecord.Load(_f.AppData, Game.Dsr));            // archived with the old master
         var r = await w.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, 6, null), default);   // the old copy selected: ignored
@@ -225,14 +235,14 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
     public void A_replace_whose_character_json_cannot_be_saved_puts_the_old_records_back()
     {
         var svc = Service();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         string json = File.ReadAllText(_f.Store.Path);
         string origin = File.ReadAllText(_f.Store.OriginPath);
         string rec3 = File.ReadAllText(SaveSyncRecord.PathFor(_f.AppData, Game.Ds3));
         // CharacterStore.Save writes character.json.tmp first: a folder in its way makes the save fail after the archive.
         Directory.CreateDirectory(_f.Store.Path + ".tmp");
 
-        var r = svc.Create(_f.Ds3Vanilla, 0, replace: true);
+        var r = svc.Create(_f.Ds3, 0, replace: true);
         output.WriteLine(r.Message);
         Assert.False(r.Ok);
         Assert.Equal(json, File.ReadAllText(_f.Store.Path));
@@ -258,7 +268,10 @@ public sealed class OneCharacterVerifyTests(ITestOutputHelper output) : IDisposa
             File.Copy(from, p);
             return p;
         }
-        string ds3 = Put(Game.Ds3, 1, _f.Ds3Vanilla);
+        // DS3's Collection save is the me3 savefile, in the account folder next to DS30000.sl2.
+        string ds3 = Path.Combine(Path.GetDirectoryName(SaveLocations.ExpectedPath(Game.Ds3, 1, roots))!, "BonfireCollection.sl2");
+        Directory.CreateDirectory(Path.GetDirectoryName(ds3)!);
+        File.Copy(_f.Ds3, ds3);
         Put(Game.Dsr, 2, _f.Dsr);
         string ds2Mine = Put(Game.Ds2, 1, _f.Ds2);
         File.SetLastWriteTimeUtc(ds2Mine, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));

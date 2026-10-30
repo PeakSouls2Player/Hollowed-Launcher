@@ -260,9 +260,23 @@ public static class KnownFolders
     /// <summary>FOLDERID_RoamingAppData (%APPDATA%).</summary>
     public static readonly Guid RoamingAppDataId = new("3EB685DB-65F9-4CF6-A03A-E3EF65729F3D");
 
-    public static string Documents() => Get(DocumentsId) ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    public static string Documents() =>
+        TestHostFolder("Documents") ?? Get(DocumentsId) ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
-    public static string RoamingAppData() => Get(RoamingAppDataId) ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    public static string RoamingAppData() =>
+        TestHostFolder(Path.Combine("AppData", "Roaming")) ?? Get(RoamingAppDataId) ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    /// <summary>
+    /// In a test host (<see cref="DSCollection.Core.Common.AppDataPaths.IsTestHost"/>) the saves' user folders are
+    /// <c>&lt;DSC_DATA_DIR&gt;\test-user\&lt;sub&gt;</c> (not created), so no test can find, read or write the real saves
+    /// through <see cref="SaveRoots.Current"/> (round 6, after the 2026-10-30 incident). <c>AppDataPaths.Root</c> throws
+    /// when DSC_DATA_DIR is not a safe temp folder, so this fails closed too. Null outside a test host. <see cref="Get"/>
+    /// is not redirected: it only returns strings.
+    /// </summary>
+    static string? TestHostFolder(string sub) =>
+        DSCollection.Core.Common.AppDataPaths.IsTestHost
+            ? Path.Combine(DSCollection.Core.Common.AppDataPaths.Root, "test-user", sub)
+            : null;
 
     /// <summary>The folder's path for the current user, or null off Windows or when the shell does not know it.</summary>
     public static string? Get(Guid folderId)

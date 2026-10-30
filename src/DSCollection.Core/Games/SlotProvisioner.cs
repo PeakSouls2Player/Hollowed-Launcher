@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using DSCollection.Core.Games.Ds2;
 using DSCollection.Core.Games.Ds3;
 using DSCollection.Core.Games.Dsr;
+using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 
 namespace DSCollection.Core.Games;
@@ -139,7 +140,7 @@ public sealed record SlotTemplate
 
     /// <summary>The launcher's suggested folder: %LOCALAPPDATA%\DSCollection\templates\&lt;game&gt;\ (beside character.json; never a game save folder).</summary>
     public static string DefaultDirectory(Game game) =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "templates", game.ToString().ToLowerInvariant());
+        Path.Combine(AppDataPaths.Templates, game.ToString().ToLowerInvariant());
 
     /// <summary>The suggested file: <see cref="DefaultDirectory"/>\slot-template.json.</summary>
     public static string DefaultPath(Game game) => Path.Combine(DefaultDirectory(game), "slot-template.json");

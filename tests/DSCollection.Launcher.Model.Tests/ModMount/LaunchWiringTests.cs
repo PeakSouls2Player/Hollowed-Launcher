@@ -1,3 +1,4 @@
+using DSCollection.Core.Common;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Launch;
@@ -247,9 +248,19 @@ public sealed class LaunchWiringTests : IDisposable
     [Fact]
     public void A_packaged_process_refuses_a_ds2_mount_whose_junction_target_is_under_appdata()
     {
-        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrEmpty(local)) return;
-        _f.Settings.Ds2LordranDir = Path.Combine(local, "DSCollection-test-never-created", "lordran");
+        // Isolation (round 6): the target must count as "under AppData" and still be inside this run's temp folder, so a
+        // regressed refusal can never create a junction target in the real %LocalAppData%. Off Windows LocalAppData is
+        // the run folder's XDG_DATA_HOME; on Windows temp is %LocalAppData%\Temp, so the run folder itself qualifies.
+        string run = TestDataIsolation.RunFolder;
+        string local = AppDataPaths.LocalAppData;
+        string? target = new[]
+            {
+                string.IsNullOrEmpty(local) ? null : Path.Combine(local, "DSCollection-test-never-created", "lordran"),
+                Path.Combine(run, "never-created", "lordran"),
+            }
+            .FirstOrDefault(t => t != null && Under(t, run) && !string.IsNullOrEmpty(local) && Under(t, local));
+        if (target == null) return;   // temp is outside LocalAppData here and LocalAppData is real: nothing safe to test with
+        _f.Settings.Ds2LordranDir = target;
         var r = _f.Mods(isPackaged: () => true).MountFor(Game.Ds2, false);
         Assert.False(r.Ok);
         Assert.Contains("app package", r.Message);
@@ -257,13 +268,17 @@ public sealed class LaunchWiringTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_f.Folder(Game.Ds2), "dinput8.dll")));
     }
 
+    static bool Under(string path, string root) =>
+        Path.GetFullPath(path).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+
     [Fact]
     public void Start_up_recovery_in_the_wiring_undoes_a_crash_and_registers_the_mount_before_the_guard()
     {
         var mods = _f.Mods();
         Assert.True(mods.MountFor(Game.Dsr, false).Ok);
         var launcher = new GameLauncher(_f.Settings);
-        var svc = new OneCharacterService(new CharacterStore(_f.P("store")));
+        var svc = new OneCharacterService(new CharacterStore(_f.P("store"))) { FindSave = _ => null };   // isolation: never scan the real save folders
         var wiring = LauncherWiring.Install(launcher, svc, () => SteamOnlineState.Failed("test"), mods: mods);
         Assert.Contains(wiring.Recovered, l => l.StartsWith("DSR: Unmounted"));
         Assert.True(mods.Status(Game.Dsr).Clean);

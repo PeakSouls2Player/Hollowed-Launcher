@@ -14,12 +14,13 @@ namespace DSCollection.Cli;
 public static class BootCommand
 {
     public const string Usage = """
-          dsc boot <dsr|ds2|ds3> [--start steam|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
+          dsc boot <dsr|ds2|ds3> [--start steam|direct|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
                    [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off] [--no-fallback] [--offline]
                    [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms] [--settle ms]
                    [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms] [--fps 60|120|144|165|240]
 
-          --start         steam (default: steam://rungameid) or an exe that starts the game, such as
+          --start         steam (default: steam://rungameid), direct (DSR/DS2: the game's exe with its Steam app id
+                          in the environment; Steam must run), or an exe that starts the game, such as
                           ds3sc_launcher.exe for Seamless Co-op or the game exe with a mod loader next to it
           --dll           the boot DLL (default: native\dscboot.dll next to dsc)
           --no-logos      leave the DS3 logos alone (no code patch; input only)
@@ -159,6 +160,8 @@ public static class BootCommand
 
         Func<Process?> starter = viaMe3
             ? () => mods.Me3().Start()
+            : start == "direct"
+            ? () => new DirectStart(game, launcherSettings.ExePathOf(game)).Start()
             : start == "steam"
             ? () => Process.Start(new ProcessStartInfo($"steam://rungameid/{SteamAppIds[game]}") { UseShellExecute = true })
             : () => Process.Start(new ProcessStartInfo(Path.GetFullPath(start))

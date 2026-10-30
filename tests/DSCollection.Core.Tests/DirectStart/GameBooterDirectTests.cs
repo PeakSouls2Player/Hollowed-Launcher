@@ -1,0 +1,257 @@
+using System.Diagnostics;
+using System.Globalization;
+using DSCollection.Core.Common;
+using DSCollection.Core.Launch;
+using DSCollection.Core.Model;
+
+namespace DSCollection.Core.Tests.DirectStart;
+
+#pragma warning disable CA1416 // GameBooter is Windows-only for its real calls; here every Windows call is a seam, so the logic runs anywhere
+
+/// <summary>
+/// GameBooter with a process the caller started (a direct start): the DLL goes into that pid, the log offset is taken
+/// before the start, the timeline's process time is the start, a relaunch with a new pid is still booted, and early
+/// injection waits for its gate. Real child processes (sleep) stand in for the game; the injection, the process search and
+/// the "is it the game" check are seams.
+/// </summary>
+public sealed class GameBooterDirectTests : IDisposable
+{
+    readonly string _dir = Directory.CreateTempSubdirectory("dsc-booter-direct-").FullName;
+    readonly List<int> _spawned = [];
+
+    /// <summary>Kills the stand-ins by pid (the booter may have disposed the Process object a start function returned).</summary>
+    public void Dispose()
+    {
+        foreach (var pid in _spawned)
+        {
+            try { using var p = Process.GetProcessById(pid); p.Kill(); p.WaitForExit(); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        Directory.Delete(_dir, true);
+    }
+
+    string WorkDir => Path.Combine(_dir, "autoboot");
+    string LogPath => Path.Combine(WorkDir, "dscboot.log");
+
+    Process Spawn()
+    {
+        var p = Process.Start(new ProcessStartInfo(OperatingSystem.IsWindows() ? "ping" : "sleep", OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "60")
+        { UseShellExecute = false, RedirectStandardOutput = OperatingSystem.IsWindows() })!;
+        _spawned.Add(p.Id);
+        return p;
+    }
+
+    string Dll()
+    {
+        string dll = Path.Combine(_dir, "dist", "dscboot.dll");
+        Directory.CreateDirectory(Path.GetDirectoryName(dll)!);
+        File.WriteAllBytes(dll, [0x4d, 0x5a, 1, 2, 3]);
+        return dll;
+    }
+
+    void Log(int pid, string what)
+    {
+        Directory.CreateDirectory(WorkDir);
+        string stamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
+        File.AppendAllText(LogPath, $"{stamp} dscboot pid={pid} {what}\r\n");
+    }
+
+    sealed record Injected(int Pid, DateTime At);
+
+    GameBooter Booter(List<Injected> injected, Action<Process>? onInject = null, Func<Process, Game, bool>? isGame = null,
+        Func<Game, DateTime, TimeSpan, IReadOnlySet<int>, CancellationToken, Task<Process?>>? find = null,
+        bool early = false, List<string>? gateCalls = null) =>
+        new(Dll(), WorkDir)
+        {
+            FallbackScript = _ => null,
+            EarlyInjection = early,
+            Inject = (p, _, _) => { injected.Add(new(p.Id, DateTime.Now)); onInject?.Invoke(p); },
+            IsGameProcess = isGame ?? ((_, _) => true),
+            FindProcess = find ?? ((_, _, _, _, _) => Task.FromResult<Process?>(null)),
+            Gate = (p, cap, _) =>
+            {
+                gateCalls?.Add($"{p.Id} cap={cap.TotalMilliseconds}");
+                return Task.FromResult(new DSCollection.Core.Launch.DirectStart.InjectionGate("loader", TimeSpan.FromMilliseconds(7)));
+            },
+        };
+
+    static AutoBootSettings Quick => new() { TimeoutMs = 2_000 };
+
+    [Fact]
+    public async Task The_started_process_is_the_one_injected_and_the_timeline_starts_at_its_creation()
+    {
+        var injected = new List<Injected>();
+        var found = 0;
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok after 1ms, 0 presses"),
+            find: (_, _, _, _, _) => { found++; return Task.FromResult<Process?>(null); });
+
+        var begun = booter.Begin(Game.Dsr, Quick);
+        var game = Spawn();
+        var created = DateTime.Now;
+        var result = await booter.BootAsync(begun, game, created);
+
+        Assert.Equal(BootOutcome.Ok, result.Outcome);
+        Assert.Equal([game.Id], injected.Select(i => i.Pid));
+        Assert.Equal(0, found); // the started pid is used as is: no search by name
+        var t = booter.LastTimeline!;
+        Assert.Equal(begun.Requested, t.Requested);
+        Assert.Equal(created, t.ProcessSeen);
+        Assert.NotNull(t.ProcessStarted);
+        Assert.True(File.Exists(booter.TimesPath));
+        Assert.Equal(BootTimeline.Header, File.ReadLines(booter.TimesPath).First());
+        Assert.False(game.HasExited); // the booter never kills or disposes the caller's process
+    }
+
+    [Fact]
+    public async Task Without_early_injection_the_dll_waits_one_poll_interval_after_the_start_and_the_gate_is_not_used()
+    {
+        var injected = new List<Injected>();
+        var gate = new List<string>();
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok"), gateCalls: gate);
+        var begun = booter.Begin(Game.Ds2, Quick);
+        var game = Spawn();
+        var created = DateTime.Now;
+        await booter.BootAsync(begun, game, created);
+
+        Assert.Empty(gate);
+        Assert.True(injected[0].At - created >= booter.DirectInjectDelay - TimeSpan.FromMilliseconds(15),
+            $"injected {(injected[0].At - created).TotalMilliseconds} ms after the start");
+    }
+
+    [Fact]
+    public async Task Early_injection_waits_for_the_gate_with_its_cap_then_injects()
+    {
+        var injected = new List<Injected>();
+        var gate = new List<string>();
+        var status = new List<string>();
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok"), early: true, gateCalls: gate);
+        booter.Status += status.Add;
+        var begun = booter.Begin(Game.Ds2, Quick);
+        var game = Spawn();
+        await booter.BootAsync(begun, game, DateTime.Now);
+
+        Assert.Equal([$"{game.Id} cap=2000"], gate);
+        Assert.Single(injected);
+        Assert.Contains(status, s => s.Contains("Early injection into pid") && s.Contains("injection gate: loader"));
+    }
+
+    [Fact]
+    public async Task The_log_offset_is_taken_before_the_start_and_a_relaunch_with_a_new_pid_is_booted()
+    {
+        var first = Spawn();
+        var second = Spawn();
+        // An older boot of the same pid number: written before Begin, so it must not count for this boot.
+        Log(first.Id, "RESULT dialog: from an older boot");
+
+        var injected = new List<Injected>();
+        var searches = new List<IReadOnlySet<int>>();
+        var status = new List<string>();
+        var booter = Booter(injected,
+            onInject: p =>
+            {
+                if (p.Id == first.Id) { Log(p.Id, "STAGE boot"); p.Kill(); p.WaitForExit(); } // "Steam restarts it"
+                else { Log(p.Id, "STAGE world"); Log(p.Id, "RESULT ok after 9ms, 3 presses"); }
+            },
+            find: (_, _, _, ignore, _) => { searches.Add(ignore.ToHashSet()); return Task.FromResult<Process?>(Process.GetProcessById(second.Id)); });
+        booter.Status += status.Add;
+
+        var begun = booter.Begin(Game.Ds2, Quick);
+        Assert.Equal(new FileInfo(LogPath).Length, begun.LogOffset);
+        var result = await booter.BootAsync(begun, first, DateTime.Now);
+
+        Assert.Equal(BootOutcome.Ok, result.Outcome); // not Dialog: the old line was before the offset
+        Assert.Equal([first.Id, second.Id], injected.Select(i => i.Pid));
+        Assert.Single(searches);
+        Assert.Contains(first.Id, searches[0]);
+        Assert.Contains(status, s => s.Contains($"pid {first.Id} exited before the boot DLL reported") && s.Contains($"new pid {second.Id}"));
+        Assert.Contains("world", booter.LastTimeline!.Stages.Keys);
+    }
+
+    [Fact]
+    public async Task A_start_function_that_returns_the_game_itself_boots_that_process()
+    {
+        var injected = new List<Injected>();
+        int searched = 0;
+        int pid = 0;
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok"),
+            find: (_, _, _, _, _) => { searched++; return Task.FromResult<Process?>(null); });
+        var result = await booter.BootAsync(Game.Dsr, () => { var p = Spawn(); pid = p.Id; return p; }, Quick);
+
+        Assert.Equal(BootOutcome.Ok, result.Outcome);
+        Assert.Equal([pid], injected.Select(i => i.Pid));
+        Assert.Equal(0, searched);
+    }
+
+    [Fact]
+    public async Task A_start_function_that_returns_a_launcher_is_disposed_and_the_game_is_searched_by_name()
+    {
+        var injected = new List<Injected>();
+        var launcher = Spawn();
+        var game = Spawn();
+        int searched = 0;
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok"), isGame: (_, _) => false,
+            find: (_, _, _, _, _) => { searched++; return Task.FromResult<Process?>(Process.GetProcessById(game.Id)); });
+        var result = await booter.BootAsync(Game.Ds3, () => Process.GetProcessById(launcher.Id), Quick);
+
+        Assert.Equal(BootOutcome.Ok, result.Outcome);
+        Assert.Equal([game.Id], injected.Select(i => i.Pid));
+        Assert.Equal(1, searched);
+        Assert.False(launcher.HasExited); // disposed, never killed (me3.exe lives as long as the game)
+    }
+
+    /// <summary>
+    /// Adversarial pass: every other test here replaces the "is it the game itself" check with a constant, so the real one
+    /// (the process name against GameProcesses.ProcessName) was never run. A copy of sleep named DarkSoulsII stands in for
+    /// the game (Linux; on Windows the name check is the same string compare on "DarkSoulsII"); one named me3 for a launcher.
+    /// </summary>
+    [Theory]
+    [InlineData("DarkSoulsII", true)]
+    [InlineData("me3", false)]
+    public async Task The_real_name_check_tells_the_game_from_a_launcher(string name, bool isGame)
+    {
+        if (OperatingSystem.IsWindows()) return; // a copied POSIX sleep stands in for the exe
+        string sleep = File.Exists("/bin/sleep") ? "/bin/sleep" : "/usr/bin/sleep";
+        string copy = Path.Combine(_dir, "bin", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.Copy(sleep, copy);
+        File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        var injected = new List<Injected>();
+        int searched = 0;
+        var booter = new GameBooter(Dll(), WorkDir)
+        {
+            FallbackScript = _ => null,
+            Inject = (p, _, _) => { injected.Add(new(p.Id, DateTime.Now)); Log(p.Id, "RESULT ok"); },
+            FindProcess = (_, _, _, _, _) => { searched++; return Task.FromResult<Process?>(null); },
+            // IsGameProcess: the real default
+        };
+        int pid = 0;
+        var result = await booter.BootAsync(Game.Ds2, () =>
+        {
+            var p = Process.Start(new ProcessStartInfo(copy, "60") { UseShellExecute = false })!;
+            _spawned.Add(p.Id);
+            pid = p.Id;
+            return p;
+        }, Quick);
+
+        if (isGame)
+        {
+            Assert.Equal(BootOutcome.Ok, result.Outcome);
+            Assert.Equal([pid], injected.Select(i => i.Pid));
+            Assert.Equal(0, searched);
+        }
+        else
+        {
+            Assert.Empty(injected);   // a launcher is never injected
+            Assert.Equal(1, searched); // the game is searched by name, as before
+        }
+    }
+
+    [Fact]
+    public void The_default_work_dir_is_under_the_launcher_folder_never_the_real_local_app_data()
+    {
+        Assert.Equal(AppDataPaths.Autoboot, GameBooter.DefaultWorkDir);
+        Assert.StartsWith(AppDataPaths.Root + Path.DirectorySeparatorChar, GameBooter.DefaultWorkDir);
+        Assert.StartsWith(Path.GetFullPath(Path.GetTempPath()), GameBooter.DefaultWorkDir);
+    }
+}

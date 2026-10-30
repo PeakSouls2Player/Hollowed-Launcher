@@ -27,7 +27,9 @@ public sealed record OneCharacterOptions
     public bool ReprovisionDeletedCopies { get; init; } = true;
 
     /// <summary>Finds the game's save when the launch request names none and no sync record does yet (null: none is
-    /// looked for). <see cref="OneCharacterService"/> passes one that scans the games' save folders.</summary>
+    /// looked for). <see cref="OneCharacterService"/> passes one that scans the games' save folders for the Collection save
+    /// (DS3: the me3 savefile, never DS30000.sl2). Whatever it returns, the step still refuses a file that is not the
+    /// Collection save (<see cref="Launch.SaveWriteStep.CollectionSaveName"/>).</summary>
     public Func<Game, string?>? FindSave { get; init; }
 }
 

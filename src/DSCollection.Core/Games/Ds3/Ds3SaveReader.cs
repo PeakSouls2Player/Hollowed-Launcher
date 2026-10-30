@@ -228,8 +228,9 @@ public sealed class Ds3SaveReader : ISaveReader
 
         int? deaths = L.DeathCountCandidate;
         if (deaths is int dc && dc is >= 0 and < 1_000_000)
-            warn.Add($"Deaths {dc}: UNVERIFIED candidate, u32 at event-flag section offset - 0x{Ds3SlotLayout.DeathsBeforeFlagSection:X} followed by 0xFFFFFFFF. " +
-                     "Inferred from 7 real slots (0 on characters whose souls equal their soul memory, non-zero where souls were lost); no open-source tool reads it and sl2-analyzer says DS3 keeps no death counter. Confirm with saves taken just before and after one death");
+            warn.Add($"Deaths {dc}: u32 at event-flag section offset - 0x{Ds3SlotLayout.DeathsBeforeFlagSection:X}, followed by 0xFFFFFFFF and the last bonfire id: " +
+                     "the same [deaths][-1][bonfire] record DSR keeps before its flags and Elden Ring's parsed layout names total_deaths_count (er-save-manager). " +
+                     "It rose 4 -> 36 with play on one of Michael's characters; no die-once diff yet, and it may be GameDataMan's Death Num or True Death Num");
         else
         {
             deaths = null;

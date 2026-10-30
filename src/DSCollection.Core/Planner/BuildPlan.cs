@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DSCollection.Core.Common;
 using DSCollection.Core.Stats;
 
 namespace DSCollection.Core.Planner;
@@ -59,7 +60,7 @@ public sealed class BuildPlan
     }
 
     public static string DefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "plans");
+        AppDataPaths.Plans;
 
     public string Save(string? directory = null)
     {

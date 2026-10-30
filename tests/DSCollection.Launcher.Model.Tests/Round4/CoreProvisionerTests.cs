@@ -45,7 +45,7 @@ public sealed class CoreProvisionerTests(ITestOutputHelper output) : IDisposable
         Assert.True(p.Supports(Game.Dsr));
         Assert.True(p.Supports(Game.Ds2));
         Assert.False(p.Supports(Game.Ds3));                                   // DS3 is created by the player
-        Assert.IsType<CoreSlotProvisioner>(new OneCharacterService(store).Provisioner);
+        Assert.IsType<CoreSlotProvisioner>(new OneCharacterService(store) { FindSave = _ => null }.Provisioner);
         var none = p.Provision(new ProvisionRequest(Game.Ds3, "x.sl2", "y.sl2", "MWP"));
         Assert.False(none.Ok);
         Assert.Contains("Create your character in Dark Souls III", none.Problems[0]);
@@ -56,7 +56,7 @@ public sealed class CoreProvisionerTests(ITestOutputHelper output) : IDisposable
     {
         var svc = Service();
         Assert.IsType<CoreSlotProvisioner>(svc.Provisioner);
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         var master0 = _f.Store.Load()!;
         var w = svc.WriteStep();
 
@@ -134,7 +134,7 @@ public sealed class CoreProvisionerTests(ITestOutputHelper output) : IDisposable
     {
         var store = _f.Store;
         var svc = Service(new CoreSlotProvisioner(CoreSlotProvisioner.TemplateRootFor(store.Directory), captureFromSave: _ => true));
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         var w = svc.WriteStep();
         var r = await w.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, null, null), default);
         Log("DSR", r, w.LastReport);
@@ -149,7 +149,7 @@ public sealed class CoreProvisionerTests(ITestOutputHelper output) : IDisposable
     public async Task A_damaged_template_asks_to_replace_it_and_writes_nothing()
     {
         var svc = Service();
-        Assert.True(svc.Create(_f.Ds3Vanilla, 1).Ok);
+        Assert.True(svc.Create(_f.Ds3, 1).Ok);
         Assert.True(svc.ConfirmTemplate(Game.Ds2, _f.Ds2).Ok);
         string path = svc.TemplateStatus(Game.Ds2, _f.Ds2)!.Path;
         File.WriteAllText(path, File.ReadAllText(path)[..2000]);              // truncated
@@ -178,7 +178,7 @@ public sealed class CoreProvisionerTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("not a fresh character", msg);
         Assert.False(svc.TemplateStatus(Game.Dsr, _f.Dsr)!.Ready);
         Assert.False(svc.ConfirmTemplate(Game.Dsr, _f.Dsr, slot: 8).Ok);         // empty
-        Assert.False(svc.ConfirmTemplate(Game.Ds3, _f.Ds3Vanilla).Ok);           // DS3 is created by the player
+        Assert.False(svc.ConfirmTemplate(Game.Ds3, _f.Ds3).Ok);           // DS3 is created by the player
         _f.AssertRealSavesUnchanged();
     }
 }

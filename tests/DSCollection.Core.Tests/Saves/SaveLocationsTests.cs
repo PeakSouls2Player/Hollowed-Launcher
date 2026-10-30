@@ -135,9 +135,14 @@ public sealed class SaveLocationsTests : IDisposable
     [Fact]
     public void Current_user_folders_resolve()
     {
+        // Round 6 isolation: in a test host the user folders are the run's own (under DSC_DATA_DIR), never the real ones.
         var r = SaveRoots.Current();
         Assert.False(string.IsNullOrEmpty(r.AppData));
-        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), r.AppData); // .NET uses the same Known Folder on Windows
-        if (!OperatingSystem.IsWindows()) Assert.Null(KnownFolders.Get(KnownFolders.DocumentsId));
+        Assert.StartsWith(TestDataIsolation.DataDirectory, r.AppData);
+        Assert.StartsWith(TestDataIsolation.DataDirectory, r.Documents);
+        Assert.Equal(r.AppData, KnownFolders.RoamingAppData());
+        if (OperatingSystem.IsWindows())   // the shell's answer itself is a string only and still the real folder
+            Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), KnownFolders.Get(KnownFolders.RoamingAppDataId));
+        else Assert.Null(KnownFolders.Get(KnownFolders.DocumentsId));
     }
 }

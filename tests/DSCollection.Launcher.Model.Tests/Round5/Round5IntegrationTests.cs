@@ -93,7 +93,7 @@ public sealed class Round5IntegrationTests : IDisposable
             var before = WiringFixture.Snapshot(folder);
             var mods = _f.Mods();
             var launcher = new GameLauncher(_f.Settings) { Me3DataDirectory = _f.DataDir };
-            var svc = new OneCharacterService(new CharacterStore(_f.P("store-" + game)));
+            var svc = new OneCharacterService(new CharacterStore(_f.P("store-" + game))) { FindSave = _ => null };   // isolation: never scan the real save folders
             // Steam's state unknown counts as online (fail closed); no character, no loadout, no sync record.
             LauncherWiring.Install(launcher, svc, () => SteamOnlineState.Failed("test: online"), mods: mods);
 

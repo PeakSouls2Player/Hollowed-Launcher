@@ -69,7 +69,11 @@ public sealed class GameLauncher
     readonly List<IPreLaunchStep> _steps = [];
     readonly LauncherSettings _settings;
 
-    public GameLauncher(LauncherSettings settings) => _settings = settings;
+    public GameLauncher(LauncherSettings settings)
+    {
+        _settings = settings;
+        DirectStartOptions = settings.DirectStartSettings(); // launcher.json DirectStart (default on)
+    }
 
     public IReadOnlyList<IPreLaunchStep> Steps => _steps;
 
@@ -91,14 +95,26 @@ public sealed class GameLauncher
         (StarterOverride == null ? null : await StarterOverride(game, cancel).ConfigureAwait(false)) ?? DefaultStarter(game);
 
     /// <summary>
-    /// The Collection start when no override applies: DS3 through me3 (<see cref="Me3Starter"/>, Bonfire Collection and
-    /// GearPort served from their own folders) unless a launch program is configured for DS3; otherwise
-    /// <see cref="SettingsStarter"/> (the configured program, or Steam).
+    /// The Collection start when no override applies (<see cref="StarterOverride"/>, Seamless Co-op or the private server,
+    /// always comes first). DS3: me3 (<see cref="Me3Starter"/>, Bonfire Collection and GearPort served from their own
+    /// folders) unless a launch program is configured. DSR and DS2: <see cref="SettingsStarter"/> with
+    /// <see cref="DirectStartOptions"/>, which is the configured program if there is one, else the game's exe directly
+    /// (<see cref="DirectStart"/>, when enabled and the exe exists), else Steam with a note in the log.
     /// </summary>
     public IGameStarter DefaultStarter(Game game) =>
         game == Game.Ds3 && string.IsNullOrWhiteSpace(_settings.For(game).LaunchProgram)
             ? new Me3Starter(_settings, Me3DataDirectory)
-            : new SettingsStarter(_settings);
+            : new SettingsStarter(_settings, DirectStartOptions, IsSteamRunning);
+
+    /// <summary>
+    /// Whether the Collection starts DSR and DS2 from their exe (default) instead of steam://rungameid
+    /// (docs/research/direct-start.md). Set from launcher.json's DirectStart in the constructor; <see cref="DirectStartOptions.Off"/> turns it off.
+    /// Classic always starts through Steam.
+    /// </summary>
+    public DirectStartOptions DirectStartOptions { get; set; } = DirectStartOptions.Default;
+
+    /// <summary>Whether the Steam client runs, for the direct start's check (null: <see cref="DirectStart.SteamClientRunning"/>).</summary>
+    public Func<bool>? IsSteamRunning { get; set; }
 
     /// <summary>Where the me3 profile and log go (null: the launcher data folder).</summary>
     public string? Me3DataDirectory { get; set; }
@@ -237,30 +253,74 @@ public sealed class GameLauncher
     }
 }
 
-/// <summary>The configured launch program for a game, or Steam (steam://rungameid/&lt;app id&gt;).</summary>
-public sealed class SettingsStarter(LauncherSettings settings) : IGameStarter
+/// <summary>How <see cref="SettingsStarter"/> starts a game.</summary>
+public enum StartRoute
 {
+    /// <summary>The configured launch program (GameSettings.LaunchProgram).</summary>
+    Program,
+    /// <summary>The game's own exe (<see cref="DirectStart"/>): DSR and DS2 in the Collection.</summary>
+    Direct,
+    /// <summary>steam://rungameid/&lt;app id&gt;.</summary>
+    Steam,
+}
+
+/// <summary>
+/// The configured launch program for a game; else, with <paramref name="direct"/> enabled, DSR's and DS2's own exe
+/// (<see cref="DirectStart"/>: app id in the environment, Steam must run, nothing written to the game folder); else Steam
+/// (steam://rungameid/&lt;app id&gt;). Without <paramref name="direct"/> (null) it never starts an exe directly. A direct start
+/// whose exe is missing falls back to Steam and says so in <see cref="Describe"/>; one that cannot run (Steam not running)
+/// throws from <see cref="Start"/>, which aborts the launch: it never falls back to an online Steam start.
+/// </summary>
+public sealed class SettingsStarter(LauncherSettings settings, DirectStartOptions? direct = null, Func<bool>? isSteamRunning = null) : IGameStarter
+{
+    public StartRoute Route(Game game)
+    {
+        if (!string.IsNullOrWhiteSpace(settings.For(game).LaunchProgram)) return StartRoute.Program;
+        if (direct is { Enabled: true } && DirectStart.Supports(game) && File.Exists(settings.ExePathOf(game))) return StartRoute.Direct;
+        return StartRoute.Steam;
+    }
+
+    /// <summary>The direct start for <paramref name="game"/> (also when <see cref="Route"/> is not <see cref="StartRoute.Direct"/>).</summary>
+    public DirectStart Direct(Game game) => new(game, settings.ExePathOf(game), isSteamRunning);
+
     public ProcessStartInfo StartInfo(Game game)
     {
         var g = settings.For(game);
-        if (!string.IsNullOrWhiteSpace(g.LaunchProgram))
+        switch (Route(game))
         {
-            return new ProcessStartInfo(g.LaunchProgram, g.LaunchArguments ?? "")
-            {
-                UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(g.LaunchProgram) ?? "",
-            };
+            case StartRoute.Program:
+                return new ProcessStartInfo(g.LaunchProgram!, g.LaunchArguments ?? "")
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(g.LaunchProgram) ?? "",
+                };
+            case StartRoute.Direct:
+                return Direct(game).StartInfo();
+            default:
+                return new ProcessStartInfo($"steam://rungameid/{GameInfo.Of(game).SteamAppId}") { UseShellExecute = true };
         }
-        return new ProcessStartInfo($"steam://rungameid/{GameInfo.Of(game).SteamAppId}") { UseShellExecute = true };
     }
+
+    /// <summary>Why the direct start was wanted but not used (the exe is missing), or null.</summary>
+    public string? FallbackNote(Game game) =>
+        direct is { Enabled: true } && DirectStart.Supports(game) && Route(game) == StartRoute.Steam
+            ? $"not started directly: {settings.ExePathOf(game)} does not exist, so through Steam"
+            : null;
 
     public string Describe(Game game)
     {
+        if (Route(game) == StartRoute.Direct)
+        {
+            var d = Direct(game);
+            return d.Note() is { } note ? $"{d.Describe()}; {note}" : d.Describe();
+        }
         var si = StartInfo(game);
-        return string.IsNullOrEmpty(si.Arguments) ? si.FileName : $"{si.FileName} {si.Arguments}";
+        string line = string.IsNullOrEmpty(si.Arguments) ? si.FileName : $"{si.FileName} {si.Arguments}";
+        return FallbackNote(game) is { } why ? $"{line} ({why})" : line;
     }
 
-    public Process? Start(Game game) => Process.Start(StartInfo(game));
+    public Process? Start(Game game) =>
+        Route(game) == StartRoute.Direct ? Direct(game).Start() : Process.Start(StartInfo(game));
 }
 
 /// <summary>Starts the game through Steam (steam://rungameid/&lt;app id&gt;), ignoring any configured program: Classic launches.</summary>

@@ -34,7 +34,7 @@ public static class MapCommand
             "ds2" => @"C:\Modding\BonfireCollection\data\ds2",
             _ => @"C:\Modding\BonfireCollection\data\ds3\map",
         };
-        outDir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection", "maps", game);
+        outDir ??= Path.Combine(DSCollection.Core.Common.AppDataPaths.Maps, game);
         string? tsv = Program.FindUp(Path.Combine("data", "map", $"{game}-maps.tsv"));
         if (tsv == null)
         {
