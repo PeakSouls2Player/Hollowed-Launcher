@@ -222,7 +222,7 @@ public sealed class NvDrs : IDrsSession
         var h = ProfileHandle(profile);
         var delete = Fn<DeleteSettingFn>(0xE4A26362);
         if (h == IntPtr.Zero || delete == null) return false;
-        return delete(_session, h, settingId) == Ok || Get(profile, settingId) is not { UserSet: true };
+        return Check(delete(_session, h, settingId)) || Get(profile, settingId) is not { UserSet: true };
     }
 
     public bool Save() => Fn<HandleFn>(0xFCBC7E14) is { } save && Check(save(_session));
@@ -333,7 +333,7 @@ public sealed class NvDrs : IDrsSession
         return name(id, buf.Ptr) == Ok ? Marshal.PtrToStringUni(buf.Ptr) : null;
     }
 
-    /// <summary>The NVAPI status of the last failed Set or Save (0 when none failed), e.g. -137 NVAPI_INVALID_USER_PRIVILEGE.</summary>
+    /// <summary>The NVAPI status of the last failed Set, Delete or Save (0 when none failed), e.g. -137 NVAPI_INVALID_USER_PRIVILEGE.</summary>
     public int LastError { get; private set; }
 
     bool Check(int status)

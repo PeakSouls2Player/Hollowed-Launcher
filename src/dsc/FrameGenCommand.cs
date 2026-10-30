@@ -16,6 +16,7 @@ public static class FrameGenCommand
           dsc framegen <status|on|off> [dsr|ds2|ds3]
           dsc framegen request <apply|restore> <dsr|ds2|ds3>
           dsc framegen dump <dsr|ds2|ds3> [hex-id...] | dump <all|every> [nvdrsdb0.bin]
+          dsc framegen probe <dsr|ds2|ds3> <hex-id> <dword> | probe-delete <dsr|ds2|ds3> <hex-id>
           dsc framegen <sync|install-task|uninstall-task>
 
           status          the GPU, the task, and each game's driver profile and Smooth Motion values (all games when none is given)
@@ -23,6 +24,8 @@ public static class FrameGenCommand
           off             the kept values back (a setting the profile did not have is deleted again); on and off need an elevated prompt
           request         the same through the FrameGen task, as the launcher does it (waits up to 5 s)
           dump            read-only: every setting the game's profile reads, and the driver's settings named like Smooth Motion
+          probe           elevated: backs up the driver database to scratch\framegen\probe-backup, sets (probe-delete: deletes)
+                          one setting on the game's profile, saves, and shows that id's raw records in the database
           sync            what the task runs: one request from %LOCALAPPDATA%\DSCollection\framegen-request.json
           install-task    one-time setup: copies dsc-framegen.exe to Program Files and registers the task (one UAC prompt)
           uninstall-task  removes the task and the copied helper (one UAC prompt)
@@ -37,6 +40,9 @@ public static class FrameGenCommand
                 var result = FrameGenSync.Run();
                 output.WriteLine(Describe(result));
                 return result.Ok ? 0 : 1;
+            case "probe" or "probe-delete":
+                if (args.Length < (verb == "probe" ? 5 : 4) || GameNames.Parse(args[2]) is not Game pg) { error.WriteLine(Usage); return 1; }
+                return Probe(pg, Convert.ToUInt32(args[3], 16), verb == "probe" ? Number(args[4]) : null, output, error);
             case "dump" when args.Length > 2 && args[2] is "all" or "every":
                 return DumpAll(args.Length > 3 ? args[3] : null, args[2] == "every", output, error);
             case "dump":
@@ -156,7 +162,10 @@ public static class FrameGenCommand
             }
             // EnumSettings leaves out some ids (Smooth Motion among them); GetSetting still reads them.
             foreach (var id in probe)
+            {
                 output.WriteLine($"  get 0x{id:X8}: {Show(drs.Get(profile, id))} name \"{NvDrs.SettingName(id)}\"");
+                foreach (var line in RawRecords(id)) output.WriteLine($"  {line}");
+            }
         }
         var ids = NvDrs.AvailableSettingIds();
         output.WriteLine($"driver knows {ids.Count} setting ids; names matching {string.Join(", ", SmoothMotionWords.Select(w => $"\"{w}\""))}:");
@@ -179,6 +188,71 @@ public static class FrameGenCommand
         lines.Sort(StringComparer.Ordinal);
         foreach (var l in lines) output.WriteLine(l);
         return 0;
+    }
+
+    const string DrsFolder = @"C:\ProgramData\NVIDIA Corporation\Drs";
+
+    /// <summary>Writes (or with a null value deletes) one setting on the game's profile and saves, after copying the driver
+    /// database to scratch\framegen\probe-backup. Then reads the raw database for that id, since NVAPI hides some ids
+    /// from EnumSettings and GetSetting. Needs an elevated prompt; for finding the right Smooth Motion id.</summary>
+    static int Probe(Game game, uint id, uint? value, TextWriter output, TextWriter error)
+    {
+        string? scratch = Program.FindUp(Path.Combine("scratch", "framegen"));
+        if (scratch == null) { error.WriteLine(@"scratch\framegen not found (run from C:\Modding)"); return 2; }
+        string backup = Path.Combine(scratch, "probe-backup", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+        Directory.CreateDirectory(backup);
+        foreach (var f in Directory.GetFiles(DrsFolder, "nvdrs*.bin")) File.Copy(f, Path.Combine(backup, Path.GetFileName(f)));
+        output.WriteLine($"backed up {DrsFolder} to {backup}");
+
+        using (var drs = NvDrs.Open())
+        {
+            if (drs == null) { error.WriteLine("no NVIDIA driver"); return 2; }
+            string exe = FrameGen.ExeOf(game);
+            if (drs.FindAppProfile(exe) is not { } profile) { error.WriteLine($"{exe}: no driver profile"); return 2; }
+            bool done = value is uint v ? drs.Set(profile, id, v) : drs.Delete(profile, id);
+            output.WriteLine($"{(value is uint w ? $"SetSetting 0x{id:X8}=0x{w:X}" : $"DeleteProfileSetting 0x{id:X8}")} on \"{profile}\": " +
+                $"{(drs.LastError == 0 ? "ok" : $"NVAPI {drs.LastError}")}");
+            if (drs.LastError == 0 || value == null)
+            {
+                bool saved = drs.Save();
+                output.WriteLine($"SaveSettings: {(saved ? "ok" : $"NVAPI {drs.LastError}")}");
+            }
+        }
+        foreach (var line in RawRecords(id)) output.WriteLine(line);
+        return 0;
+    }
+
+    /// <summary>Every 16-byte setting record for <paramref name="id"/> in the current driver database (nvdrssel.bin picks
+    /// nvdrsdb0 or 1): A4 00 10 00 | id | flags (0x1000 driver, 0x1002 user) | dword value. The profile is the name the
+    /// pointer just before the record list points at.</summary>
+    static IEnumerable<string> RawRecords(uint id)
+    {
+        int sel = File.ReadAllBytes(Path.Combine(DrsFolder, "nvdrssel.bin")) is [var s, ..] ? s : 0;
+        string file = Path.Combine(DrsFolder, $"nvdrsdb{sel}.bin");
+        byte[] db = File.ReadAllBytes(file);
+        uint U(int at) => BitConverter.ToUInt32(db, at);
+        int found = 0;
+        for (int at = 0; at + 16 <= db.Length; at += 4)
+        {
+            if (U(at) != 0x001000A4 || U(at + 4) != id) continue;
+            found++;
+            int first = at;
+            while (first >= 16 && U(first - 16) == 0x001000A4) first -= 16;
+            uint namePtr = first >= 4 ? U(first - 4) : 0;
+            string name = namePtr > 0 && namePtr < db.Length ? ReadUtf16(db, (int)namePtr) : "?";
+            yield return $"raw {Path.GetFileName(file)} @0x{at:X}: id 0x{id:X8} flags 0x{U(at + 8):X} value 0x{U(at + 12):X} profile \"{name}\"";
+        }
+        if (found == 0) yield return $"raw {Path.GetFileName(file)}: no record for 0x{id:X8}";
+    }
+
+    static uint Number(string s) => s.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToUInt32(s[2..], 16) : uint.Parse(s);
+
+    static string ReadUtf16(byte[] db, int at)
+    {
+        int end = at;
+        while (end + 1 < db.Length && (db[end] | db[end + 1]) != 0 && end - at < 512) end += 2;
+        string s = System.Text.Encoding.Unicode.GetString(db, at, end - at);
+        return s.Any(c => c > '˿' || char.IsControl(c)) ? "?" : s; // the pointer guess missed (another header layout)
     }
 
     static string Show(DrsValue? v) => v == null ? "unset" : $"0x{v.Value:X}{(v.UserSet ? "" : " (driver default)")}";
