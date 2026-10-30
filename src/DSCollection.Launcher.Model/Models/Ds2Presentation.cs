@@ -77,6 +77,9 @@ public sealed class Ds2CharacterAssembler
         _common = new(ReadCommon);
     }
 
+    /// <summary>DS2's player skeleton (model\chr\c0001.bnd), or null when it is not found.</summary>
+    public Skeleton? Skeleton => _skeleton.Value;
+
     /// <summary>The NPC head drawn for the character (face, eyes, brows, beard and hair in one DS2 part).</summary>
     public string Face { get; set; } = "FC_8100_M";
 

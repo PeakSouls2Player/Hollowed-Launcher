@@ -203,7 +203,13 @@ public partial class CharacterView : SubViewportContainer
     /// The game whose body, face and skeleton the one (DS3) character is drawn on; the gear and stats stay the same.
     /// DS2 and DSR draw that game's body with GearPort's versions of the gear.
     /// </summary>
-    public DSCollection.Core.Model.Game Presentation { get; private set; } = DSCollection.Core.Model.Game.Ds3;
+    // DSC_PRESENTATION=ds2|dsr starts on that game's body (for screenshots).
+    public DSCollection.Core.Model.Game Presentation { get; private set; } = System.Environment.GetEnvironmentVariable("DSC_PRESENTATION")?.ToLowerInvariant() switch
+    {
+        "ds2" => DSCollection.Core.Model.Game.Ds2,
+        "dsr" or "ds1" => DSCollection.Core.Model.Game.Dsr,
+        _ => DSCollection.Core.Model.Game.Ds3,
+    };
 
     LoadoutDraft? _shownDraft;
     Pose? _pose;

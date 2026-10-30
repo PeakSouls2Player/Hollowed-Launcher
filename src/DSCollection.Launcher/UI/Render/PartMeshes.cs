@@ -139,7 +139,17 @@ public sealed class PartMeshes
         if (model.Textures.TryGetValue(name, out var dds))
         {
             var image = new Image();
-            if (image.LoadDdsFromBuffer(FitMips(dds)) == Error.Ok)
+            var fitted = FitMips(dds);
+            var loaded = image.LoadDdsFromBuffer(fitted);
+            if (loaded != Error.Ok)
+            {
+                // Some DDS files end a few bytes short of the size Godot computes for their mip chain; pad and retry.
+                var padded = new byte[fitted.Length + 64];
+                fitted.CopyTo(padded, 0);
+                image = new Image();
+                loaded = image.LoadDdsFromBuffer(padded);
+            }
+            if (loaded == Error.Ok)
             {
                 if (normalMap) image = ToGodotNormal(image);
                 else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();

@@ -111,9 +111,9 @@ public static class CharacterAssets
         item == null ? null : PreviewMap.ToDs3(game, item.Category, item.Id, item.Name);
 
     /// <summary>
-    /// Builds the character wearing a loadout, off the main thread, on <paramref name="body"/>'s body (DS3 by default;
-    /// DS2 and DSR draw GearPort's versions of the gear on those games' bodies, and fall back to DS3 when their data
-    /// is missing). Null when there is no 3D data.
+    /// Builds the character wearing a loadout, off the main thread, on <paramref name="body"/>'s body. The gear is
+    /// always DS3's (the home game's) so it looks the same everywhere; DS2 and DSR fit it to their own skeleton and put
+    /// their stock head on it, and fall back to DS3 when their data is missing. Null when there is no 3D data.
     /// </summary>
     public static async Task<AssembledCharacter?> AssembleAsync(LoadoutDraft draft, Pose? pose = null, Game body = Game.Ds3)
     {
@@ -124,14 +124,23 @@ public static class CharacterAssets
         if (assembler == null) return null;
         // The face is the save's own when the loader read one (DS3); otherwise the default look.
         var look = Appearance.Of(draft.Character) ?? Appearance.Default;
-        if (body == Game.Ds2 && _ds2.Value is { } ds2)
-            return await Task.Run(() => ds2.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose == null ? null : On(Game.Ds2, pose), look))
-                .ConfigureAwait(false);
-        if (body == Game.Dsr && _dsr.Value is { } dsr)
-            return await Task.Run(() => dsr.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose == null ? null : On(Game.Dsr, pose)))
+        if (body != Game.Ds3 && Fitted(body, assembler) is { } fitted)
+            return await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, On(body, pose ?? Pose.Ds3Idle), look))
                 .ConfigureAwait(false);
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
     }
+
+    static readonly ConcurrentDictionary<Game, FittedCharacterAssembler?> _fitted = new();
+
+    /// <summary>DS3's gear on DS2's or DSR's skeleton with that game's head; null when that game's data is missing.</summary>
+    static FittedCharacterAssembler? Fitted(Game body, Ds3CharacterAssembler home) => _fitted.GetOrAdd(body, _ =>
+    {
+        if (body == Game.Ds2 && _ds2.Value is { Skeleton: { } s2 } ds2)
+            return new FittedCharacterAssembler(home, s2, () => ds2.LoadPart("face", ds2.Face) is { } f ? [f] : []);
+        if (body == Game.Dsr && _dsr.Value is { Skeleton: { } sr } dsr)
+            return new FittedCharacterAssembler(home, sr, () => dsr.BodyParts.Select(dsr.LoadPart).OfType<PartModel>().ToList());
+        return null;
+    });
 
     /// <summary>One item's part (DS3 model), off the main thread.</summary>
     public static async Task<PartModel?> ItemPartAsync(Game game, InventoryItem item)

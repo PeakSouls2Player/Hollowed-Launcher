@@ -1,0 +1,162 @@
+using System.Numerics;
+
+namespace DSCollection.Launcher.Model.Models;
+
+/// <summary>
+/// Moves DS3 parts (skinned to DS3's skeleton) onto another game's skeleton: each DS3 bone is carried to the bone of
+/// the same name, its limb turned to lie along that skeleton's limb and stretched to its length, then posed with that
+/// skeleton's pose. DS3 bones the other skeleton lacks follow their parent.
+/// </summary>
+public static class BodyFit
+{
+    // DS3's spine has three bones where DS1 and DS2 have two: DS3's chest (Spine2) is their Spine1, DS3's Spine1 rides along.
+    static readonly Dictionary<string, string?> Alias = new() { ["Spine1"] = null, ["Spine2"] = "Spine1" };
+
+    // Bones whose limb line (joint to the named bone further along) is matched between skeletons.
+    static readonly Dictionary<string, string> Limb = new[] { "L_", "R_" }.SelectMany(s => new[]
+    {
+        (s + "Clavicle", s + "UpperArm"), (s + "UpperArm", s + "Forearm"), (s + "Forearm", s + "Hand"), (s + "Hand", s + "Finger2"),
+        (s + "Thigh", s + "Calf"), (s + "Calf", s + "Foot"), (s + "Foot", s + "Toe0"),
+    }).ToDictionary(p => p.Item1, p => p.Item2);
+
+    /// <param name="from">DS3's skeleton, which the parts are skinned to.</param>
+    /// <param name="to">The skeleton to draw them on.</param>
+    /// <param name="toDeltas">That skeleton's pose (<see cref="Pose.Solve"/> on <paramref name="to"/>).</param>
+    /// <returns>Per DS3 bone, the matrix taking a DS3 bind-pose point to its place on the posed other body.</returns>
+    public static IReadOnlyDictionary<string, Matrix4x4> Deltas(Skeleton from, Skeleton to, IReadOnlyDictionary<string, Matrix4x4> toDeltas)
+    {
+        string? Target(string bone) => Alias.TryGetValue(bone, out var a) ? a : to.World.ContainsKey(bone) ? bone : null;
+        var root = toDeltas.TryGetValue("Pelvis", out var pd) && to.World.TryGetValue("Pelvis", out var pw) && from.World.TryGetValue("Pelvis", out var fw)
+            ? Matrix4x4.CreateTranslation(pw.Translation - fw.Translation) * pd
+            : Matrix4x4.Identity;
+        var fit = new Dictionary<string, Matrix4x4>();
+        foreach (var bone in from.Order)
+        {
+            if (Target(bone) is not { } t || !toDeltas.TryGetValue(t, out var d))
+            {
+                fit[bone] = from.Parent.TryGetValue(bone, out var p) && p != null && fit.TryGetValue(p, out var pf) ? pf : root;
+                continue;
+            }
+            var p3 = from.World[bone].Translation;
+            var pt = to.World[t].Translation;
+            var shape = Matrix4x4.Identity;
+            if (Limb.TryGetValue(bone, out var child) && from.World.TryGetValue(child, out var c3) && Target(child) is { } tc
+                && to.World.TryGetValue(tc, out var ct))
+            {
+                var a = c3.Translation - p3;
+                var b = ct.Translation - pt;
+                if (a.LengthSquared() > 1e-8f && b.LengthSquared() > 1e-8f)
+                {
+                    var dir = Vector3.Normalize(b);
+                    float s = Math.Clamp(b.Length() / a.Length(), 0.8f, 1.25f);
+                    // Stretch along the limb only: v + (s - 1)(v.dir)dir.
+                    var stretch = Matrix4x4.Identity + new Matrix4x4(
+                        dir.X * dir.X, dir.X * dir.Y, dir.X * dir.Z, 0,
+                        dir.Y * dir.X, dir.Y * dir.Y, dir.Y * dir.Z, 0,
+                        dir.Z * dir.X, dir.Z * dir.Y, dir.Z * dir.Z, 0,
+                        0, 0, 0, 0) * (s - 1);
+                    shape = Matrix4x4.CreateFromQuaternion(FromTo(a, b)) * stretch;
+                }
+            }
+            fit[bone] = Matrix4x4.CreateTranslation(-p3) * shape * Matrix4x4.CreateTranslation(pt) * d;
+        }
+        return fit;
+    }
+
+    static Quaternion FromTo(Vector3 a, Vector3 b)
+    {
+        a = Vector3.Normalize(a);
+        b = Vector3.Normalize(b);
+        float dot = Math.Clamp(Vector3.Dot(a, b), -1f, 1f);
+        if (dot > 0.99999f) return Quaternion.Identity;
+        var axis = Vector3.Cross(a, b);
+        if (axis.LengthSquared() < 1e-12f) axis = Math.Abs(a.X) < 0.9f ? Vector3.Cross(a, Vector3.UnitX) : Vector3.Cross(a, Vector3.UnitY);
+        return Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Acos(dot));
+    }
+}
+
+/// <summary>
+/// The character drawn on DS1's or DS2's body: the same DS3 armor, weapons and bare skin as the DS3 view, fitted to
+/// that game's skeleton (<see cref="BodyFit"/>), with that game's stock head in place of DS3's face and hair.
+/// </summary>
+public sealed class FittedCharacterAssembler
+{
+    // Above this (mesh middle, bind pose) FC_M_0000 is DS3s head; its neck and body skin stay and meet the other head.
+    const float HeadLine = 1.52f;
+    readonly Ds3CharacterAssembler _home;
+    readonly Skeleton _skeleton;
+    readonly Func<IReadOnlyList<PartModel>> _head;
+
+    /// <param name="home">DS3's assembler: armor, weapons and body come from it.</param>
+    /// <param name="skeleton">The other game's player skeleton.</param>
+    /// <param name="head">That game's head parts (face, hair), skinned to <paramref name="skeleton"/>.</param>
+    public FittedCharacterAssembler(Ds3CharacterAssembler home, Skeleton skeleton, Func<IReadOnlyList<PartModel>> head)
+    {
+        _home = home;
+        _skeleton = skeleton;
+        _head = head;
+    }
+
+    public Skeleton Skeleton => _skeleton;
+
+    /// <param name="pose">A pose for this body (one sampled on DS3, carried over with <see cref="Pose.Retarget"/>).</param>
+    public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
+        Appearance? look = null)
+    {
+        var deltas = pose.Solve(_skeleton);
+        var ds3 = _home.Skeleton;
+        if (ds3 == null) return new AssembledCharacter([], ["DS3 skeleton (chr\\c0000.chrbnd.dcx) not found"], look);
+        var fit = BodyFit.Deltas(ds3, _skeleton, deltas);
+        var built = _home.Assemble(head, chest, hands, legs, rightWeapon, leftWeapon, pose, look, fit);
+
+        var parts = new List<PlacedPart>();
+        foreach (var p in built.Parts)
+        {
+            if (p.Role.StartsWith("FG_", StringComparison.OrdinalIgnoreCase) || p.Role.StartsWith("HR_", StringComparison.OrdinalIgnoreCase)) continue;
+            if (p.Role != "Face") { parts.Add(p); continue; }
+            // Keep FC_M_0000's body; its head is replaced. Judged on the bind-pose mesh.
+            var keep = Enumerable.Range(0, p.VisibleMeshes.Count).Where(i => MidHeight(p.Model.Meshes[p.VisibleMeshes[i]]) < HeadLine).ToList();
+            parts.Add(p with { Role = "Body", VisibleMeshes = keep.Select(i => p.VisibleMeshes[i]).ToList(), Meshes = keep.Select(i => p.Meshes[i]).ToList() });
+        }
+
+        // The helmet as worn on this body, to tell which parts of the head it covers.
+        var helm = built.Parts.FirstOrDefault(p => p.Role == "Head") is { } h
+            ? new HelmCover(new PartModel { Name = h.Model.Name, Meshes = h.Meshes, Materials = h.Model.Materials, Textures = h.Model.Textures })
+            : null;
+        foreach (var model in _head())
+        {
+            var meshes = new List<PartMesh>();
+            var visible = new List<int>();
+            for (int i = 0; i < model.Meshes.Count; i++)
+            {
+                var m = model.Meshes[i];
+                var (pos, nrm, tan) = Pose.Skin(m, model.NodeNames, deltas, model.NodeParents);
+                var posed = m with { Positions = pos, Normals = nrm, Tangents = tan };
+                if (helm != null)
+                {
+                    // Hair pokes through helmets; the rest shows where the helmet leaves it bare.
+                    if (IsHair(model, m) || helm.Covers(HelmCover.Sample(posed).ToList())) continue;
+                }
+                meshes.Add(posed);
+                visible.Add(i);
+            }
+            parts.Add(new PlacedPart("Face", model, Matrix4x4.Identity, visible, meshes));
+        }
+        return new AssembledCharacter(parts, built.Notes, look);
+    }
+
+    static float MidHeight(PartMesh m)
+    {
+        float lo = float.MaxValue, hi = float.MinValue;
+        for (int i = 1; i < m.Positions.Length; i += 3)
+        {
+            lo = Math.Min(lo, m.Positions[i]);
+            hi = Math.Max(hi, m.Positions[i]);
+        }
+        return (lo + hi) / 2;
+    }
+
+    static bool IsHair(PartModel part, PartMesh mesh) =>
+        mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase)
+        && !part.Materials[mesh.Material].Mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
+}
