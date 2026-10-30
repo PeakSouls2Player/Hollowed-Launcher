@@ -24,7 +24,7 @@ public partial class CharacterView : SubViewportContainer
     Node3D _stage = null!;
     Camera3D _camera = null!;
     Label _status = null!;
-    float _yaw, _targetYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _height = 1.05f, _lookY = 1.0f;
+    float _yaw, _targetYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _maxZoom = MaxDistance, _height = 1.05f, _lookY = 1.0f;
     bool _dragging, _idleSpin;
     BonfireScene? _bonfire;
     float _keyScale = 1f, _rimScale = 1f;
@@ -265,10 +265,10 @@ public partial class CharacterView : SubViewportContainer
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
-                _targetDistance = Mathf.Clamp(_targetDistance * 0.9f, MinDistance, MaxDistance); AcceptEvent();
+                _targetDistance = Mathf.Clamp(_targetDistance * 0.9f, MinDistance, _maxZoom); AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
-                _targetDistance = Mathf.Clamp(_targetDistance * 1.1f, MinDistance, MaxDistance); AcceptEvent();
+                _targetDistance = Mathf.Clamp(_targetDistance * 1.1f, MinDistance, _maxZoom); AcceptEvent();
                 break;
             case InputEventMouseMotion m when _dragging:
                 _targetYaw += m.Relative.X * 0.01f;
@@ -300,7 +300,7 @@ public partial class CharacterView : SubViewportContainer
         {
             float rx = Input.GetJoyAxis(0, JoyAxis.RightX), ry = Input.GetJoyAxis(0, JoyAxis.RightY);
             if (Mathf.Abs(rx) > 0.15f) _targetYaw += rx * 2.6f * (float)delta;
-            if (Mathf.Abs(ry) > 0.15f) _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * (float)delta), MinDistance, MaxDistance);
+            if (Mathf.Abs(ry) > 0.15f) _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * (float)delta), MinDistance, _maxZoom);
         }
         _yaw = Mathf.Lerp(_yaw, _targetYaw, k);
         _distance = Mathf.Lerp(_distance, _targetDistance, k);
@@ -328,6 +328,7 @@ public partial class CharacterView : SubViewportContainer
 
     void Clear()
     {
+        _maxZoom = MaxDistance;
         foreach (var child in _stage.GetChildren()) child.QueueFree();
     }
 
@@ -366,6 +367,25 @@ public partial class CharacterView : SubViewportContainer
         if (_bonfire != null) _stage.Position = BonfireScene.SeatPosition with { Y = -LowestPoint() };
         FadeIn();
         SetStatus(character.Notes.Count == 0 ? "Drag to turn · scroll to zoom · double-click to reset" : string.Join("\n", character.Notes.Take(3)));
+    }
+
+    /// <summary>Shows assembled figures (a fight of armoured humans) centred and framed to fit them all.</summary>
+    public void ShowFigures(AssembledCharacter figures, string caption)
+    {
+        ShowCharacter(figures);
+        // The cleared stage's old children are only queued for freeing, so skip them.
+        var shown = _stage.GetChildren().OfType<MeshInstance3D>().Where(m => m.Mesh != null && !m.IsQueuedForDeletion()).ToList();
+        if (shown.Count == 0) { SetStatus(caption); return; }
+        var aabb = shown[0].Transform * shown[0].Mesh.GetAabb();
+        foreach (var m in shown.Skip(1)) aabb = aabb.Merge(m.Transform * m.Mesh.GetAabb());
+        var centre = aabb.GetCenter();
+        foreach (var m in shown) m.Position -= new Vector3(centre.X, 0, centre.Z);
+        float size = Mathf.Max(aabb.Size.X, aabb.Size.Y);
+        _lookY = aabb.Position.Y + aabb.Size.Y * 0.5f;
+        _height = _lookY + size * 0.1f;
+        _targetDistance = _distance = Mathf.Clamp(size * 2.4f, MinDistance, MaxDistance * 2f);
+        _maxZoom = Mathf.Max(MaxDistance, _targetDistance);
+        SetStatus(caption);
     }
 
     /// <summary>Shows one item on its own, slowly turning, framed to its size (the item inspect view).</summary>

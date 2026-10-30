@@ -461,8 +461,7 @@ public partial class BossesPage : Control
             if (!current() || !stage.IsInsideTree()) return;
             if (figures != null && figures.Parts.Count > 0)
             {
-                stage.ShowCharacter(figures);
-                stage.SetStatus(humans.Count == 1 ? $"{humans[0].Name}, in their own gear  ·  drag to turn" : $"{string.Join(", ", humans.Select(h => h.Name))}  ·  drag to turn");
+                stage.ShowFigures(figures, humans.Count == 1 ? $"{humans[0].Name}, in their own gear  ·  drag to turn" : $"{string.Join(", ", humans.Select(h => h.Name))}  ·  drag to turn");
                 return;
             }
         }
