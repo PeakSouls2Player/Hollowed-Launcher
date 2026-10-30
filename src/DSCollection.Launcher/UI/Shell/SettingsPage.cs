@@ -43,7 +43,10 @@ public partial class SettingsPage : Control
         Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
         Toggle(display, "Skip the title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
         Toggle(display, "Reduce motion", _ui.ReduceMotion, v => _ui.ReduceMotion = v, "Plain fades instead of dissolves, still fog, no embers.");
-        FrameRateCap(display);
+
+        var graphics = Section(left, "Graphics");
+        FrameRateCap(graphics);
+        FrameGeneration(graphics);
 
         var sound = Section(left, "Sound");
         Slider(sound, "Master", _ui.MasterVolume, v => _ui.MasterVolume = v);
@@ -154,6 +157,40 @@ public partial class SettingsPage : Control
         row.AddChild(pick);
         box.AddChild(row);
         var note = Ui.Label("All three games, from the next Travel. Game speed, ladders, jumps, sprinting and durability stay as at 60. Turn the game's own vsync off and play borderless for more than 60.", "DimLabel");
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
+    }
+
+    /// <summary>
+    /// NVIDIA Smooth Motion per game (framegen.json, FrameGenSettings), applied by FrameGenStep for a Collection boot only.
+    /// Greyed out with FrameGenStep.Unavailable's reason when this PC cannot use it yet.
+    /// </summary>
+    void FrameGeneration(VBoxContainer box)
+    {
+        var settings = DSCollection.Launcher.Model.Launch.FrameGenSettings.Load();
+        string? why = DSCollection.Launcher.Model.Launch.FrameGenStep.Unavailable();
+        box.AddChild(Ui.Margin(Ui.Label("Frame generation (NVIDIA Smooth Motion)", "BodyLabel"), 0, 8, 0, 0));
+        foreach (var info in GameInfo.All)
+        {
+            var g = info.Game;
+            var t = new CheckButton
+            {
+                Text = WorldStyle.For(g).Title,
+                ButtonPressed = settings.IsOn(g),
+                Disabled = why != null,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            t.Toggled += v =>
+            {
+                settings.Set(g, v);
+                try { settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
+            };
+            box.AddChild(t);
+        }
+        var note = Ui.Label(why != null
+                ? $"Not available yet: {why}. With it, a 120 FPS cap shows 240 on screen."
+                : "The driver doubles the frames each game shows, only while it runs from here. Pair it with the 120 FPS cap: 240 on screen.",
+            "DimLabel");
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
     }
