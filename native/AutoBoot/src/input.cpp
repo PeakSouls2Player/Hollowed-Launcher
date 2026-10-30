@@ -29,6 +29,7 @@ static std::atomic<WORD> g_fake{0};
 static std::atomic<DWORD> g_fakeSeq{0};
 static std::atomic<bool> g_realSeen{false};
 static std::atomic<bool> g_block{false};
+static std::atomic<bool> g_present{false};
 static std::mutex g_padMutex;
 static Pad g_lastPad;
 
@@ -77,7 +78,7 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
         state->dwPacketNumber = packet ^ 0x80000000u;
         return ERROR_SUCCESS;
     }
-    if (fake == 0 && g_fakeSeq.load() == 0) return result;
+    if (fake == 0 && g_fakeSeq.load() == 0 && !g_present.load()) return result;
     if (result != ERROR_SUCCESS) {
         // No real pad: present a neutral one so the faked buttons reach the game.
         memset(state, 0, sizeof(*state));
@@ -96,6 +97,59 @@ static void* const g_detours[] = {(void*)Detour0, (void*)Detour1, (void*)Detour2
                                   (void*)Detour4, (void*)Detour5, (void*)Detour6};
 static_assert(sizeof(g_detours) / sizeof(g_detours[0]) == sizeof(g_hooks) / sizeof(g_hooks[0]), "one detour per hook");
 
+// XINPUT_CAPABILITIES. A game may ask for a pad's capabilities before it reads its state, and
+// skip a slot that reports "not connected", so while the boot presents its pad this says yes.
+struct Capabilities {
+    BYTE Type;
+    BYTE SubType;
+    WORD Flags;
+    Gamepad Gamepad;
+    WORD LeftMotor, RightMotor;
+};
+using GetCapsFn = DWORD(WINAPI*)(DWORD, DWORD, Capabilities*);
+
+struct HookedCaps {
+    const wchar_t* dll;
+    void* target = nullptr;
+    GetCapsFn original = nullptr;
+};
+static HookedCaps g_caps[] = {{L"xinput1_4.dll"}, {L"xinput1_3.dll"}, {L"xinput9_1_0.dll"}};
+
+static DWORD FilterCaps(GetCapsFn original, DWORD index, DWORD flags, Capabilities* caps) {
+    DWORD result = original(index, flags, caps);
+    if (index != 0 || !caps || result == ERROR_SUCCESS || !g_present.load()) return result;
+    memset(caps, 0, sizeof(*caps));
+    caps->Type = 1;     // XINPUT_DEVTYPE_GAMEPAD
+    caps->SubType = 1;  // XINPUT_DEVSUBTYPE_GAMEPAD
+    caps->Gamepad.wButtons = 0xF3FF;
+    caps->Gamepad.bLeftTrigger = caps->Gamepad.bRightTrigger = 0xFF;
+    caps->Gamepad.sThumbLX = caps->Gamepad.sThumbLY = caps->Gamepad.sThumbRX = caps->Gamepad.sThumbRY = -64;
+    return ERROR_SUCCESS;
+}
+
+#define CAPS_DETOUR(n) \
+    static DWORD WINAPI CapsDetour##n(DWORD i, DWORD f, Capabilities* c) { return FilterCaps(g_caps[n].original, i, f, c); }
+CAPS_DETOUR(0) CAPS_DETOUR(1) CAPS_DETOUR(2)
+static void* const g_capsDetours[] = {(void*)CapsDetour0, (void*)CapsDetour1, (void*)CapsDetour2};
+
+static void InstallCapsHooks(std::string& log) {
+    for (size_t i = 0; i < sizeof(g_caps) / sizeof(g_caps[0]); i++) {
+        auto& h = g_caps[i];
+        if (h.target) continue;
+        HMODULE mod = GetModuleHandleW(h.dll);
+        if (!mod) continue;
+        void* target = reinterpret_cast<void*>(GetProcAddress(mod, "XInputGetCapabilities"));
+        if (!target) continue;
+        if (MH_CreateHook(target, g_capsDetours[i], reinterpret_cast<void**>(&h.original)) != MH_OK ||
+            MH_EnableHook(target) != MH_OK)
+            continue;
+        h.target = target;
+        char line[96];
+        snprintf(line, sizeof(line), "hooked %ls!XInputGetCapabilities; ", h.dll);
+        log += line;
+    }
+}
+
 int InstallHooks(std::string& log) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_mhReady) {
@@ -106,6 +160,7 @@ int InstallHooks(std::string& log) {
         }
         g_mhReady = true;
     }
+    InstallCapsHooks(log);
     int hooked = 0;
     for (size_t i = 0; i < sizeof(g_hooks) / sizeof(g_hooks[0]); i++) {
         auto& h = g_hooks[i];
@@ -142,7 +197,11 @@ int InstallHooks(std::string& log) {
 void RemoveHooks() {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_fake = 0;
+    g_present = false;
     for (auto& h : g_hooks) {
+        if (h.target) MH_DisableHook(h.target);
+    }
+    for (auto& h : g_caps) {
         if (h.target) MH_DisableHook(h.target);
     }
 }
@@ -152,6 +211,8 @@ void SetFakeButtons(WORD buttons) {
 }
 
 bool RealButtonsSeen() { return g_realSeen.load(); }
+
+void SetPresent(bool present) { g_present = present; }
 
 Pad LastRealPad() {
     std::lock_guard<std::mutex> lock(g_padMutex);

@@ -104,7 +104,7 @@ static Config LoadConfig(GameId game) {
     c.autoload = IniInt(L"autoload", 1) != 0;
     c.input = IniString(L"input", "auto");
     const char* defaultButtons = game == GameId::Ds2 ? "START,A" : "A";
-    const char* defaultKeys = game == GameId::Ds2 ? "RETURN" : "E";
+    const char* defaultKeys = game == GameId::Ds2 ? "RETURN" : "RETURN,E";
     c.buttons = ParseList(IniString(L"buttons", defaultButtons), xinput::ParseButton, "button");
     c.keys = ParseList(IniString(L"keys", defaultKeys), keyboard::ParseKey, "key");
     c.intervalMs = IniInt(L"interval_ms", c.intervalMs);
@@ -159,14 +159,14 @@ static bool DialogOpen() {
     return found;
 }
 
+// input = auto sends both the pad press and a key press (keys only reach the game while it has
+// focus): DS3 1.15.2 ignored the fake pad alone in the first real launches.
 static void Press(const Config& c, bool useXInput, size_t index) {
-    if (useXInput && !c.buttons.empty()) {
-        xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
-        Sleep(c.holdMs);
-        xinput::SetFakeButtons(0);
-    } else if (!c.keys.empty()) {
-        keyboard::Tap(c.keys[index % c.keys.size()], c.holdMs);
-    }
+    bool both = c.input == "auto";
+    if (useXInput && !c.buttons.empty()) xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
+    if ((both || !useXInput) && !c.keys.empty()) keyboard::Tap(c.keys[index % c.keys.size()], c.holdMs);
+    else Sleep(c.holdMs);
+    if (useXInput) xinput::SetFakeButtons(0);
 }
 
 static DWORD WINAPI Run(LPVOID) {
@@ -191,6 +191,7 @@ static DWORD WINAPI Run(LPVOID) {
 
     // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden.
     if (c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
+    if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
 
     GameState state(game);
     const ULONGLONG start = GetTickCount64();
@@ -266,9 +267,11 @@ static DWORD WINAPI Run(LPVOID) {
             Sleep(50);
             continue;
         }
-        if (player == Tri::Yes && loading != Tri::Yes && seenNotLoaded) {
+        // The loading flag is not trusted on its own (on DS3 1.15.2 it read "yes" through the whole
+        // title screen), so a player that has existed for 10 s counts as loaded whatever it says.
+        if (player == Tri::Yes && seenNotLoaded) {
             if (!loadedSince) loadedSince = now;
-            if (now - loadedSince >= c.settleMs) {
+            if (now - loadedSince >= c.settleMs && (loading != Tri::Yes || now - loadedSince >= 10000)) {
                 result = "ok";
                 break;
             }
@@ -287,6 +290,7 @@ static DWORD WINAPI Run(LPVOID) {
     }
 
     xinput::SetFakeButtons(0);
+    xinput::SetPresent(false);
     cloak::End();
     // The overlay reads the pad and blocks game input through the same hooks, so they stay.
     if (!overlay::Enabled()) xinput::RemoveHooks();

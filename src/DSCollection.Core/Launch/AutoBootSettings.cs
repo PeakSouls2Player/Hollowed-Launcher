@@ -42,8 +42,11 @@ public sealed record AutoBootSettings
     /// <summary>XInput buttons pressed in turn: A, B, X, Y, START, BACK, UP, DOWN, LEFT, RIGHT, LB, RB, LS, RS.</summary>
     public IReadOnlyList<string> Buttons { get; init; } = ["A"];
 
-    /// <summary>Keys pressed in turn when the keyboard is used: a letter or digit, RETURN, SPACE, arrows, TAB.</summary>
-    public IReadOnlyList<string> Keys { get; init; } = ["E"];
+    /// <summary>
+    /// Keys pressed in turn: a letter or digit, RETURN, SPACE, arrows, TAB. With Input "auto" a key goes with every pad
+    /// press (DS3 1.15.2 ignored the fake pad alone), and only while the game has focus.
+    /// </summary>
+    public IReadOnlyList<string> Keys { get; init; } = ["RETURN", "E"];
 
     public int IntervalMs { get; init; } = 450;
     public int HoldMs { get; init; } = 90;
