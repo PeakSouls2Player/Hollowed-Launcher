@@ -259,6 +259,8 @@ public partial class BossesPage : Control
         // Open on the lord the player is up against: the first one not yet felled (or the first of all).
         if (_shown == null || bosses.All(b => b.Id != _shown.Id))
             Preview(bosses.FirstOrDefault(b => !felled.Contains(b.Id)) ?? bosses[0]);
+        // Same lord, newer save (the first build can run before the roster has loaded): refresh its felled line.
+        else ShowStatus(_shown, felled.Contains(_shown.Id));
     }
 
     /// <summary>One ledger line: number, sigil, name over area, tags. A button, so mouse, keys and pad all work.</summary>
@@ -398,11 +400,9 @@ public partial class BossesPage : Control
         _shown = boss;
         Highlight();
         int generation = ++_previewGeneration;
-        bool felled = Felled.Contains(boss.Id);
         _showArea.Text = boss.Area.ToUpperInvariant();
         _showName.Text = boss.Name;
-        _showStatus.Text = string.Join("  ·  ", new[] { felled ? "FELLED" : "NOT YET FELLED", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
-        _showStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
+        ShowStatus(boss, Felled.Contains(boss.Id));
         _quickStats.QueueFreeChildren();
         await ToSignal(GetTree().CreateTimer(0.12), SceneTreeTimer.SignalName.Timeout);
         if (generation != _previewGeneration || !IsInsideTree()) return;
@@ -410,6 +410,12 @@ public partial class BossesPage : Control
         var game = _game;
         LoadInfo(game, boss, generation, () => _previewGeneration, info => FillQuickStats(info));
         await ShowModel(_stage, game, boss, () => generation == _previewGeneration);
+    }
+
+    void ShowStatus(BossEntry boss, bool felled)
+    {
+        _showStatus.Text = string.Join("  ·  ", new[] { felled ? "FELLED" : "NOT YET FELLED", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
+        _showStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
     }
 
     void FillQuickStats(BossInfo info)
