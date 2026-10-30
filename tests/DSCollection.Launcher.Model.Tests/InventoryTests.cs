@@ -15,8 +15,8 @@ public class InventoryTests
     [InlineData(Game.Ds2, 11060102, SlotKind.Hands)]   // Elite Knight Gloves
     [InlineData(Game.Ds3, 72001000, SlotKind.Chest)]   // Elite Knight Armor
     [InlineData(Game.Ds3, 21003000, SlotKind.Legs)]    // Knight Leggings
-    [InlineData(Game.Ds3, 80002000, SlotKind.Chest)]   // Bonfire Collection DS2 row, slot from ds2-armor-rows.tsv
-    [InlineData(Game.Ds3, 80003000, SlotKind.Hands)]
+    [InlineData(Game.Ds3, 120002000, SlotKind.Chest)]   // Bonfire Collection DS2 row, slot from ds2-armor-rows.tsv
+    [InlineData(Game.Ds3, 120003000, SlotKind.Hands)]
     public void Armor_slot_follows_each_games_id_scheme(Game game, int id, SlotKind expected)
     {
         Assert.True(Rules.ModArmorLoaded, "data/ref/ds2-armor-rows.tsv should be found from the test folder");

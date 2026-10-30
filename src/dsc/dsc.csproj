@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DSCollection.Core\DSCollection.Core.csproj" />
+    <!-- dsc character: the launcher's one-character flow (OneCharacterService, SaveWriteStep, ReadBackStep), the same code. -->
+    <ProjectReference Include="..\DSCollection.Launcher.Model\DSCollection.Launcher.Model.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

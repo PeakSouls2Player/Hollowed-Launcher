@@ -108,8 +108,9 @@ public sealed class SaveFilesTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>
-    /// A DSR slot whose data is noise (no anchor with sane stats): DsrSaveReader reads the fixed offsets and its checked
-    /// attribute sum overflows. ReadEach reports that slot and still returns the others; the index flags the slot.
+    /// A DSR slot whose data is noise (no anchor with sane stats): DsrSaveReader reports it unreadable (InvalidDataException;
+    /// it was an OverflowException from its checked attribute sum before round 4). ReadEach reports that slot and still
+    /// returns the others; the index flags the slot.
     /// </summary>
     [Fact]
     public void A_dsr_slot_that_overflows_the_reader_does_not_hide_the_others()
@@ -121,7 +122,7 @@ public sealed class SaveFilesTests(ITestOutputHelper output) : IDisposable
         File.WriteAllBytes(p, DsrSyntheticSave.Build(new Dictionary<int, DsrSyntheticCharacter> { [1] = good, [2] = noise, [3] = good }));
         var save = SaveFiles.Detect(p);
 
-        Assert.Throws<OverflowException>(() => new SaveReaders().ReadSlot(save, 2));
+        Assert.Throws<InvalidDataException>(() => new SaveReaders().ReadSlot(save, 2));
         var read = new SaveReaders().ReadEach(save);
         Assert.Equal([1, 3], read.Characters.Select(c => c.Slot));
         Assert.Equal([2], read.Errors.Select(e => e.Slot));

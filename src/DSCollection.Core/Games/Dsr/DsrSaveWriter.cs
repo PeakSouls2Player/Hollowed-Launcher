@@ -166,7 +166,7 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (c0 == null || slotEntry == null) { problems.Add($"{slotName} is missing"); return Refuse(); }
         if (m0 == null || menuEntry == null) { problems.Add("USER_DATA010 (load menu) is missing; the load screen could not be kept in sync"); return Refuse(); }
         if (!DsrSaveReader.IsSlotOccupied(file, plan.Slot))
-        { problems.Add($"slot {plan.Slot} is free (menu occupancy byte 0); creating a new character is not supported"); return Refuse(); }
+        { problems.Add($"slot {plan.Slot} is free (menu occupancy byte 0); the writer never creates a character: provision the slot first (DsrSlotProvisioner; for the master, Migration.NewSlotWriter)"); return Refuse(); }
 
         // The writer uses the fixed character-block offsets only (they hold on every character read so far).
         if (DsrSaveReader.FindAnchor(c0) != L.Anchor)

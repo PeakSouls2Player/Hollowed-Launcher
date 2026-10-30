@@ -58,9 +58,9 @@ empty; the storage box is empty (the plan only describes held items, and stored-
 
 **Resolving plan items.** Each `PlannedItem` must be a row of the DS3 param names (Smithbox) or, for weapons/armour,
 of Michael's Bonfire Collection tables (`data/ref/ds2-weapon-rows.tsv` 40000000-56xxxxxx, `ds2-armor-rows.tsv`
-80000000-80444000). Weapon ids are stored as base row + infusion x 100 + level (save-ds3.md). Mod ids are allowed by
+120000000-120444000; 80000000+ before 2026-10-30). Weapon ids are stored as base row + infusion x 100 + level (save-ds3.md). Mod ids are allowed by
 default except in a file named `DS30000.sl2` (`Ds3WriterOptions.AllowModIds` overrides). Armour piece of a mod row comes
-from the tsv's `slot` column, because mod rows do not follow the vanilla thousands-digit rule (80002000 is a chest).
+from the tsv's `slot` column, because mod rows do not follow the vanilla thousands-digit rule (120002000 is a chest).
 
 **Matching with what the slot holds.** A plan item with exactly the stored id keeps its entry (same handle, position,
 index). Goods and ammo take the plan's quantity. A weapon whose base row matches a held weapon with a different level or

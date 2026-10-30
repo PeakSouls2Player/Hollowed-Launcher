@@ -14,7 +14,9 @@ DSCollection is a launcher for **one character shared by three games**: Dark Sou
 | `src/DSCollection.Core/Migration` | The item catalog, upgrade rules, the master character (`LauncherCharacter`, the launcher file) and the `Migrator`. Design: [`docs/migration.md`](docs/migration.md) |
 | `src/DSCollection.Core/Common` | Shared container, crypto and file code ([`docs/performance.md`](docs/performance.md)) |
 | `src/DSCollection.Core/Stats` | `StatTranslator` (launcher points to and from each game's native stats) and the starting-class tables. Design: [`docs/stat-equivalence.md`](docs/stat-equivalence.md) |
-| `src/dsc` | `dsc`, the command-line tool: `show` (read-only), `import`, `write`, `migrate` |
+| `src/dsc` | `dsc`, the command-line tool: `show` (read-only), `import`, `write`, `migrate`, and `character` (the launcher's one-character flow, [`docs/research/one-character.md`](docs/research/one-character.md)) |
+| `src/DSCollection.Core/Games/*SlotProvisioner.cs`, `Core/Migration/NewSlotWriter.cs` | Slot provisioning: a new DSR or DS2 slot for the one character, cloned from a fresh character the game made ([`docs/research/provision.md`](docs/research/provision.md)) |
+| `src/DSCollection.Launcher.Model` | The launcher's UI-free code. `Launch/` has the save sync and the offline guard; `OneCharacter/` has the one-character flow and `LauncherWiring` ([`docs/round4-results.md`](docs/round4-results.md)) |
 | `vendor/SoulsFormatsNEXT` | BND4 container reading and the DS2/DS3 save keys (vendored source) |
 | `data/bosses/{dsr,ds2,ds3}.tsv` | Boss lists with defeat flags and sources ([`docs/research/bosses-and-images.md`](docs/research/bosses-and-images.md)) |
 | `data/ref/rownames/` | Smithbox param row names (item id to English name) for DS1R, DS2S and DS3 |
@@ -103,7 +105,27 @@ Other write options:
 - `--no-mods` and `--mods`. Items that exist only with Michael's Bonfire Collection / Echoes of Lordran mods are written by default, except into a DS3 file named `DS30000.sl2` (the vanilla game), where they are vaulted.
 - `--discard-target-changes`, `--character-out <path>` and `--force`.
 
-`dsc write --help` lists everything, including the exit codes. The slot numbers are the ones `dsc show` prints. Slot M must hold a character: the writers write into an existing character and never create one, so pick a throwaway character to write over.
+`dsc write --help` lists everything, including the exit codes. The slot numbers are the ones `dsc show` prints. Slot M must hold a character: the writers write into an existing character and never create one, so pick a throwaway character to write over. The one-character flow (`dsc character`, below) does not need that: it creates the DSR and DS2 slot itself.
+
+### `dsc character` (the one character: made in DS3, kept in DSR and DS2 by the launcher)
+
+```
+dsc character create <ds3 save.sl2> [--slot N] [--replace] [--dir D]
+dsc character status [--dir D]
+dsc character template --game dsr|ds2 [--save <save.sl2>] [--slot N] [--accept] [--dir D]
+dsc character sync --game dsr|ds2|ds3 [--save <save.sl2>] [--write] [--dir D]
+dsc character readback --game dsr|ds2|ds3 [--save <save.sl2>] [--dir D]
+```
+
+This runs the launcher's own code on a launcher folder (`--dir`, default `%LOCALAPPDATA%\DSCollection`).
+
+- **`sync --write` replaces the save in place**, as a launch does: a backup first, every check, then an atomic replace.
+- The first sync into DSR or DS2 asks once which fresh character of that save the new slot starts from. Answer it with
+  `template --accept`.
+- Example run: [`scratch/round4-ingame/README.md`](scratch/round4-ingame/README.md).
+
+Michael's rule: a character the launcher wrote is played **offline** (Steam in offline mode), or through Seamless Co-op or
+the private server, and never on FromSoftware's servers.
 
 Example, MIKEBTC from DSR into DS3. These are the files of the in-game test in `docs/milestone2-results.md`:
 
@@ -127,7 +149,7 @@ dsc write mikebtc.json --to DS30000.sl2 --target-slot 2 --last-played --out DS30
 
 ### The launcher file
 
-The launcher file is a JSON file (`"format": "dscollection-launcher-character"`, `"formatVersion": 1`; [`docs/migration.md`](docs/migration.md), section 3). It holds the master character and, per game, its link to a slot and its vault.
+The launcher file is a JSON file (`"format": "dscollection-launcher-character"`, `"formatVersion": 2` since round 4; a version 1 file is read and upgraded, `ItemCatalogUpgrade`; [`docs/migration.md`](docs/migration.md), section 3). It holds the master character and, per game, its link to a slot and its vault.
 
 **It lives wherever you put it.** dsc has no default folder: `import` writes it at `--out`, and `write` / `migrate` write the updated one next to the new output save, or at `--character-out`. The suggested place is `%LOCALAPPDATA%\DSCollection\characters\<name>.json`, next to the auto-boot settings that `Core/Launch` keeps in `%LOCALAPPDATA%\DSCollection\`. Keep it out of the game save folders and out of `data/saves/`.
 

@@ -220,7 +220,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
 
         if (!Ds2SaveReader.IsSlotOccupied(file, plan.Slot))
         {
-            ctx.Fail($"slot {plan.Slot} is empty (Data List soul level 0); creating a character is not supported");
+            ctx.Fail($"slot {plan.Slot} is empty (Data List soul level 0); the writer never creates a character: provision the slot first (Ds2SlotProvisioner; for the master, Migration.NewSlotWriter)");
             return Result(ctx, outputPath);
         }
         string chrName = L.CharacterEntry(plan.Slot);

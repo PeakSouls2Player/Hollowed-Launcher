@@ -1,6 +1,7 @@
 # Hand overrides of the item standard's rule (data/items/standard/item-standard.tsv is another thread's output and is never
 # edited here). Each line is a row reported back to the standard's owner as wrong; remove the line once the standard agrees.
 # Loaded by ItemStandard (ItemCatalog.Load, ItemCatalogBuilder). Columns: std_id, rule (same|merge|native|value|world|owned), why.
+# Empty since the item standard update of 2026-10-30 (commit e13f83e): the two former lines, King's Ring and Covenant of Artorias
+# (native -> world), are rule world in the standard now (world.ds2.king-s-ring, world.ds1.covenant-of-artorias). The file stays,
+# because ItemCatalog.Load requires it.
 std_id	rule	why
-covenant.ds1.covenant-of-artorias	world	Progression ring: worn to walk the Abyss to the Four Kings. As 'native' it is a shared item, so the first write over a slot moves the slot's own ring to the Displaced vault and locks that slot out of the Abyss (docs/migration.md audit fix 3)
-ring.ds2.king-s-ring	world	Opens the King's Gates and leaves the inventory on a new cycle like a key (Fextralife "King's Ring"). As 'native' the first write over a slot displaces it and locks the slot out (docs/migration.md audit fix 3)

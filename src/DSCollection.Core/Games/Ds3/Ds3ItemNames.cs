@@ -19,7 +19,7 @@ public sealed record Ds3ItemInfo(
 /// DS3 item id -> English name, from the Smithbox row names in data/ref/rownames/DS3/Param Row Names/English
 /// (EquipParamWeapon, EquipParamProtector, EquipParamAccessory, EquipParamGoods, Magic), plus the DS2-in-DS3 mod rows
 /// of BonfireCollection.sl2 from data/ref/ds2-weapon-rows.tsv (ds3Row 40000000-56730000) and ds2-armor-rows.tsv
-/// (ds3Row 80000000-80444000).
+/// (ds3Row 120000000-120444000; before 2026-10-30 Bonfire used 80000000+, which collided with vanilla rows).
 ///
 /// Item ids carry a type nibble in the top 4 bits: 0 weapon, 1 armor, 2 ring, 4 goods. A weapon id is
 /// base row + infusion * 100 + upgrade level (the infused rows exist in EquipParamWeapon, e.g. 2010100 "Heavy Longsword";

@@ -330,13 +330,14 @@ public class MigratorTests
         var ch = Imported();
         string json = ch.ToJson();
         Assert.Contains("\"format\": \"dscollection-launcher-character\"", json);
-        Assert.Contains("\"formatVersion\": 1", json);
+        string version = $"\"formatVersion\": {LauncherCharacter.CurrentFormatVersion}";
+        Assert.Contains(version, json);
         var back = LauncherCharacter.FromJson(json);
         Assert.Equal(json, back.ToJson());
         Assert.Equal(ch.Inventory.Count, back.Inventory.Count);
         Assert.True(back.Links.ContainsKey(Game.Ds3));
 
-        Assert.Throws<InvalidDataException>(() => LauncherCharacter.FromJson(json.Replace("\"formatVersion\": 1", "\"formatVersion\": 99")));
+        Assert.Throws<InvalidDataException>(() => LauncherCharacter.FromJson(json.Replace(version, "\"formatVersion\": 99")));
         Assert.Throws<InvalidDataException>(() => LauncherCharacter.FromJson(json.Replace("dscollection-launcher-character", "something-else")));
         var broken = LauncherCharacter.FromJson(json);
         broken.Inventory.Add(new LauncherItem { Uid = broken.Inventory[0].Uid, Key = "x" });

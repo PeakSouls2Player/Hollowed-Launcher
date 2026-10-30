@@ -1,13 +1,16 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using DSCollection.Core.Migration;
+using DSCollection.Launcher.Model.OneCharacter;
 
 namespace DSCollection.Launcher.Model.Launch;
 
 /// <summary>
 /// The master character on disk: %LocalAppData%\DSCollection\character.json (the Core launcher file,
 /// <see cref="LauncherCharacter"/>, docs/migration.md section 3), plus a versioned copy of every version it replaces under
-/// backups\character\. The save sync (<see cref="SaveWriteStep"/>, <see cref="ReadBackStep"/>) is the only writer.
+/// backups\character\. The save sync (<see cref="SaveWriteStep"/>, <see cref="ReadBackStep"/>) and the one-character
+/// flow's <see cref="OneCharacterService.Create"/> are the only writers. Only one master exists: creating another goes
+/// through <see cref="ArchiveForReplace"/> first (docs/research/one-character.md).
 /// Layout and failure behaviour: docs/research/launcher-save-sync.md.
 /// </summary>
 public sealed class CharacterStore
@@ -32,6 +35,12 @@ public sealed class CharacterStore
     public int KeepBackups { get; init; } = DefaultKeepBackups;
 
     public bool Exists => File.Exists(Path);
+
+    /// <summary>one-character.json: where the master was created (<see cref="MasterOrigin"/>).</summary>
+    public string OriginPath => System.IO.Path.Combine(Directory, "one-character.json");
+
+    /// <summary>Where a replaced master's files go: backups\replaced\&lt;utc stamp&gt;\.</summary>
+    public string ReplacedDirectory => System.IO.Path.Combine(Directory, "backups", "replaced");
 
     static readonly ConcurrentDictionary<string, object> Gates =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -93,6 +102,91 @@ public sealed class CharacterStore
         return backup;
     }
 
+    /// <summary>The master's origin, or null (no file: no master, or one made before the one-character flow). Throws
+    /// <see cref="InvalidDataException"/> for a broken file.</summary>
+    public MasterOrigin? LoadOrigin()
+    {
+        if (!File.Exists(OriginPath)) return null;
+        try { return MasterOrigin.FromJson(File.ReadAllText(OriginPath)); }
+        catch (System.Text.Json.JsonException ex) { throw new InvalidDataException($"{OriginPath}: {ex.Message}", ex); }
+    }
+
+    public void SaveOrigin(MasterOrigin origin)
+    {
+        System.IO.Directory.CreateDirectory(Directory);
+        string tmp = OriginPath + ".tmp";
+        File.WriteAllText(tmp, origin.ToJson());
+        File.Move(tmp, OriginPath, overwrite: true);
+    }
+
+    /// <summary>
+    /// Before a new master replaces the current one: copies character.json, one-character.json and every sync-&lt;game&gt;.json
+    /// into a new backups\replaced\&lt;stamp&gt;\ folder, checks each copy, and only then removes the origin and sync records
+    /// (they describe the old master's slots; the new master starts with no copies). character.json itself stays until
+    /// <see cref="Save"/> replaces it (which backs it up once more). The games' saves are not touched: the old character's
+    /// slots stay in them as they are. Returns the archive folder (null when there was nothing to archive).
+    /// </summary>
+    public string? ArchiveForReplace()
+    {
+        var files = new[] { Path, OriginPath }.Concat(SyncRecordPaths()).Where(File.Exists).ToList();
+        if (files.Count == 0) return null;
+        var now = _utcNow();
+        string dir;
+        for (int i = 0; ; i++)
+        {
+            dir = System.IO.Path.Combine(ReplacedDirectory, Stamp(now.AddTicks(i)));
+            if (!System.IO.Directory.Exists(dir) && !File.Exists(dir)) break;
+        }
+        System.IO.Directory.CreateDirectory(dir);
+        foreach (var f in files)
+        {
+            string to = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(f));
+            File.Copy(f, to);
+            if (!File.ReadAllBytes(to).AsSpan().SequenceEqual(File.ReadAllBytes(f))) throw new IOException($"archive copy {to} does not read back as written");
+        }
+        // Remove the old master's origin and sync records. A failure part way puts back what was already removed, so the
+        // caller's "nothing was changed" holds.
+        var removed = new List<string>();
+        try
+        {
+            foreach (var f in files.Where(f => f != Path)) { File.Delete(f); removed.Add(f); }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var notBack = new List<string>();
+            foreach (var f in removed)
+            {
+                try { File.Copy(System.IO.Path.Combine(dir, System.IO.Path.GetFileName(f)), f, overwrite: false); }
+                catch (Exception undo) when (undo is IOException or UnauthorizedAccessException) { notBack.Add(System.IO.Path.GetFileName(f)); }
+            }
+            throw new ArchiveIncompleteException(notBack.Count == 0
+                ? $"{ex.Message} (the files already removed were put back; the copies stay in {dir})"
+                : $"{ex.Message}; {string.Join(", ", notBack)} could NOT be put back: copy them from {dir} into {Directory} by hand", notBack.Count == 0, ex);
+        }
+        return dir;
+    }
+
+    /// <summary>
+    /// Undoes <see cref="ArchiveForReplace"/> when the new master could not be saved: copies one-character.json and the
+    /// sync records from <paramref name="archiveDir"/> back where they are missing (character.json was never replaced).
+    /// Returns the problems (empty when everything is back).
+    /// </summary>
+    public List<string> RestoreArchived(string archiveDir)
+    {
+        var problems = new List<string>();
+        foreach (var f in new[] { OriginPath }.Concat(SyncRecordPaths()))
+        {
+            string from = System.IO.Path.Combine(archiveDir, System.IO.Path.GetFileName(f));
+            if (!File.Exists(from) || File.Exists(f)) continue;
+            try { File.Copy(from, f); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problems.Add($"{System.IO.Path.GetFileName(f)}: {ex.Message}"); }
+        }
+        return problems;
+    }
+
+    IEnumerable<string> SyncRecordPaths() =>
+        ItemCatalog.AllGames.Select(g => SaveSyncRecord.PathFor(Directory, g));
+
     /// <summary>Copies the current character.json into the backup folder (no-op returning null when it is absent).</summary>
     public string? BackupCurrent()
     {
@@ -138,4 +232,10 @@ public sealed class CharacterStore
             if (!File.Exists(p)) return p;
         }
     }
+}
+
+/// <summary><see cref="CharacterStore.ArchiveForReplace"/> stopped part way. <see cref="Undone"/>: everything it removed is back.</summary>
+public sealed class ArchiveIncompleteException(string message, bool undone, Exception inner) : IOException(message, inner)
+{
+    public bool Undone { get; } = undone;
 }

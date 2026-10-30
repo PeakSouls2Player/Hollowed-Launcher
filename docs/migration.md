@@ -11,6 +11,15 @@ here has been loaded in a game yet. Everything that only the game can confirm is
 shields, catalysts, armor and spells stay on `master-items.tsv`. Section 1.0 has the rules. On the real saves, 75 of the
 109 goods/ring/ammo entries the old catalog vaulted across the matrix are now written, and every round trip is still exact.
 
+**Item standard update (2026-10-30, commit `e13f83e`; round 4 here).** The standard's owner added a `max_num` column (the
+hold cap per native row), made King's Ring, Covenant of Artorias and 16 quest items rule `world` (14 of them under new std
+ids), and regenerated the DSR rows from Michael's patched DSR params (Estus Shard goods 2700 is a normal row). What changed
+here (section 1.0, paragraphs marked round 4): both lines of `standard-overrides.tsv` are gone (the standard agrees now), the renamed std ids
+have aliases (`standard-renames.tsv`), hold caps come from `max_num` (capped at the writers' stack limits), launcher files
+get a one-time upgrade from formatVersion 1 to 2 (section 3), and the full migration matrix still round-trips exactly
+(section 5). **Edits outside this thread's files are still to be applied** for the hold caps and the version bump to
+take effect: `Migrator.cs`, `LauncherCharacter.cs` and one assertion in `SaveFilesTests.cs` (section 7, "Pending edits").
+
 Labels follow Michael's REA method:
 
 - **observed**: seen in the data in this repo (row names, Michael's tables, his saves).
@@ -20,18 +29,20 @@ Labels follow Michael's REA method:
 | File | What it is |
 |---|---|
 | `data/items/standard/item-standard.tsv` | The item standard: one row per (standard item, game, native item) for goods, rings, ammo and covenants. **Another thread's file**: read here, never edited. Bad rows are reported (section 1.0), not fixed. |
-| `data/items/standard-overrides.tsv` | Ours, hand-edited: a standard item whose rule we override, with the reason. Two rows (King's Ring, Covenant of Artorias). Each is a report to the standard's owner. |
+| `data/items/standard-overrides.tsv` | Ours, hand-edited: a standard item whose rule we override, with the reason. **Empty since round 4**: its two rows (King's Ring, Covenant of Artorias) are rule `world` in the standard now. The file stays because `ItemCatalog.Load` requires it. |
+| `data/items/standard-renames.tsv` | Ours, hand-kept: std ids an earlier standard had -> the id that replaced them (16 rows from `e13f83e`, e.g. `goods.ds3.loretta-s-bone` -> `world.ds3.loretta-s-bone`). The builder turns each into a `key-aliases.tsv` line. |
 | `data/items/master-items.tsv` | The catalog of weapons, shields, catalysts, armor and spells (plus the gestures the standard leaves out). One row per canonical item. It is **generated**, so do not edit it by hand. |
-| `data/items/key-aliases.tsv` | Generated: old goods/ring/ammo keys -> standard ids, for launcher files written before the standard, and the inferred Echoes ids the standard lacks. |
+| `data/items/key-aliases.tsv` | Generated: old goods/ring/ammo keys -> standard ids, for launcher files written before the standard, renamed std ids (from `standard-renames.tsv`), and the inferred Echoes ids the standard lacks. |
 | `data/items/coverage.tsv`, `unmapped.tsv`, `conversions.tsv` | Generated next to it: coverage per direction and category, every item without a target, and Michael's closest-item suggestions |
 | `data/items/manual-links.tsv` | Hand links and blocks (empty so far). This is the only items file meant for hand edits. |
 | `src/DSCollection.Core/Migration/ItemStandard.cs` | Loads the item standard and the overrides, and turns each standard item into a catalog row |
-| `src/DSCollection.Core/Migration/ItemCatalog.cs` | Loads master-items.tsv + the standard, and looks up a game id (reader conventions) |
+| `src/DSCollection.Core/Migration/ItemCatalog.cs` | Loads master-items.tsv + the standard, looks up a game id (reader conventions), and gives each row's hold cap (`CatalogItem.HoldCap`, `ItemCatalog.HoldCapOf`) |
+| `src/DSCollection.Core/Migration/ItemCatalogUpgrade.cs` | The one-time launcher-file upgrade, formatVersion 1 -> 2 (`UpgradeLauncherFile`, section 3) |
 | `src/DSCollection.Core/Migration/ItemCatalogBuilder.cs` | Builds the TSVs from `data/ref` |
 | `src/DSCollection.Core/Migration/UpgradeRules.cs` | Reinforcement maxima, level mapping and the infusion table |
 | `src/DSCollection.Core/Migration/LauncherCharacter.cs` | The master character and its versioned JSON file |
 | `src/DSCollection.Core/Migration/Migrator.cs` | `Import`, `Plan`, `ReadBack`, plus `MigrationSaves` (class byte, read-only) |
-| `tests/DSCollection.Core.Tests/Migration/` | 57 tests (15 of them in `ItemStandardTests` for the standard's rules). The catalog and standard tests need no saves. The save tests skip when `data/saves` is absent. |
+| `tests/DSCollection.Core.Tests/Migration/` | 73 test cases: `ItemStandardTests` (15, the standard's rules), `ItemStandardUpdateTests` (6, the round-4 update), `LauncherFileUpgradeTests` (4, version 1 -> 2), `DsrUnreadableSlotTests` (6, the DSR reader fix of round 4, kept here because this thread owns only this folder), and the catalog, migrator and save tests. The catalog and standard tests need no saves. The save tests skip when `data/saves` is absent. `DSC_MATRIX_PRUNE=1` makes the matrix delete each run's `.sl2` outputs once checked (about 850 MB otherwise), except the four in-game test files. |
 
 To regenerate the catalog after `data/ref`, the item standard or the builder changes, run
 `DSC_REGEN_CATALOG=1 dotnet test --filter CatalogFilesAreUpToDate`. Without the variable, the same test fails when the
@@ -58,6 +69,7 @@ standard leaves out, stay in `master-items.tsv`). The standard's header says how
 | direction `tier` | A "+N" row (ring tiers): a +N item is written as the target's +N row, else the highest tier below it, else the base row (reported as `ring tier`; the master keeps the +N and it comes back). |
 | direction `new-row` | The game has no row yet: the item waits in that game's stash (vault) with that reason. |
 | `units` | A stack is held on the master in standard units: one Twin Humanities = 2 units of `restore.living`. A target item of u units takes `units / u` items; the rest stays on the master. |
+| `max_num` | (Round 4; optional, read by header name.) How many of that native item a character holds: the hold cap of a planned stack (below, "Hold cap and overflow"). A file without the column still loads (no cap from the standard). |
 | rule `same` / `merge` | One standard item: written 1:1 as the target's `both` row (merge: several native items read as one). |
 | rule `native` | Exists in one game: it travels with the master and waits in the stash (vault, `Held`) in the other games. |
 | rule `value` (`soul.N`) | Soul items, matched by soul value N. If the target has an N-soul item it is written 1:1. If not, the value of all such stacks is converted **greedily** into the target's own soul items (largest first, within the hold cap) and the remainder is added to the souls written. The original stacks stay on the master in the target's stash, and the conversion is recorded on the link (`GameLink.Conversion`). |
@@ -66,10 +78,15 @@ standard leaves out, stay in `master-items.tsv`). The standard's header says how
 | rule `owned`, other categories | The attunement rings (`ring.attune.1/2`, `ring.northern-ritual`), Ashen Estus Ring and Hidden Blessing: written 1:1 by the standard's rows, with a needs-in-game-check line naming the owner (a choice made here, **inferred** from the rows being `both`; the spells thread may change their effect). |
 | `owner`, `confidence`, `balance`, `notes` | Kept on the row (`StandardInfo`) and shown in reasons; not used for decisions. |
 
-**Mod rows.** The standard was built from the DS2 Echoes of Lordran regulation and the DS3 Bonfire Collection params. A row
-without a vanilla Smithbox row name is a mod row (`ItemStandard.VanillaFromRowNames`). Observed: the 8 DS2 Echoes arrows
-66000000-66120000 are the only ones (4 `both`, 4 `in`). They are written only with `AllowModItems` (default true) and listed as
-needs in-game check, like Bonfire Collection weapons. Every DS3 and DSR row of the standard is a vanilla row.
+**Mod rows.** The standard was built from the DS2 Echoes of Lordran regulation and the DS3 Bonfire Collection params. A DS2
+or DS3 row without a vanilla Smithbox row name is a mod row (`ItemStandard.VanillaFromRowNames`). Observed: the 8 DS2 Echoes
+arrows 66000000-66120000 are the only ones (4 `both`, 4 `in`). They are written only with `AllowModItems` (default true) and
+listed as needs in-game check, like Bonfire Collection weapons. Every DS3 row of the standard is a vanilla row. **DSR rows
+are never mod rows** (round 4): the standard's DSR rows come from Michael's patched DSR params, the DSR he plays, and DSR has
+no mod id column. Observed: Estus Shard goods 2700 (added by his DSR patch) is the only DSR row without a Smithbox row name;
+before round 4 it was read as a mod row and the catalog row `estus.shard` had no DSR id. It is a normal DSR row now
+(`DsrEstusShard2700IsANormalDsrRow`). It is Estus (rule `owned`): kept in the slot exactly and counted on the master
+(`GameHistory.EstusItems`) as before.
 
 **Inferred Echoes ids.** The old catalog inferred 50 DS2 Echoes goods ids (52M + 1000 x DS1 id). They have no row name, so
 the standard (built from named rows) lacks them. They are kept on the standard item as read-only DS2 rows (from
@@ -77,8 +94,19 @@ the standard (built from named rows) lacks them. They are kept on the standard i
 kept in its slot). They are written only with `WriteInferredModIds`, as before.
 
 **Hold cap and overflow.** Stacks that land on the same target id are merged into one planned stack, and each entry's share is
-recorded on the link. Above the target's hold cap (99; DSR ammo 999; inferred, section 2), the shares read in the target game
-stay whole and the other shares are held back. The rest stays on the master (in the stash) and is added again on read-back.
+recorded on the link. Above the target's hold cap, the shares read in the target game stay whole and the other shares are held
+back. The rest stays on the master (in the stash) and is added again on read-back.
+
+The hold cap of a target row (`ItemCatalog.HoldCapOf`, round 4) is its `max_num` in the standard (observed: from the params),
+but never more than the target writer accepts in one stack it adds (`ItemCatalog.WriterStackCap`, observed in the writers:
+DSR ammo 999 and every other DSR stack 99, from DSRSave's MaxStackCount that `DsrSaveWriter` checks; DS2 99, `Ds2SaveWriter`
+"alfizari's editor caps every stack at 99"; DS3 99, `Ds3SaveWriter.MaxHeldStack`). A row without `max_num` gets the writer's
+cap, which is what was assumed for every row before (99, DSR ammo 999). Examples (observed in the standard): DS3 Firebomb 20,
+Green Blossom 10, Pine Resins 5, Dragonslayer Greatarrow 50; DS2 Iron Arrow `max_num` 999 is capped at 99 by the DS2 writer.
+
+The first matrix run with `max_num` alone (no writer cap) failed 2 runs and 2 chains (observed): Plato's 108 and 118 DSR
+Standard Arrows were planned into DS2 Iron Arrow (`max_num` 999) and `Ds2SaveWriter` refused the stack ("quantity 108 outside
+1-99"). Capping at the writer's limit fixed it; nothing else in the matrix changed (section 5).
 
 **Read-back of a merged stack.** The slot's count of that id is split back over the shares: a shortfall comes first off the
 entries read in that game, then the others, then the soul conversion; an excess goes to an entry read in that game (else the
@@ -101,11 +129,23 @@ written and the slot's copy goes to the Displaced vault: keeping both listed goo
 ("item 0x40000077 is listed 2 times"; observed in the verification run, fixed there,
 `AMasterWithItsOwnCircletTakesTheSlotsPlaceInAnotherDs3Slot`).
 
-**Overrides (`standard-overrides.tsv`).** `ring.ds2.king-s-ring` and `covenant.ds1.covenant-of-artorias` are `native` in the
-standard; here they are `world`. As shared items, the first write over a slot would move the slot's own ring to the Displaced
-vault and lock that slot out of the King's Gates or the Abyss (audit fix 3 below). Remove a line when the standard agrees.
+**Overrides (`standard-overrides.tsv`).** Empty since round 4. Its two lines made `ring.ds2.king-s-ring` and
+`covenant.ds1.covenant-of-artorias` (rule `native` then) `world` here: as shared items, the first write over a slot would have
+moved the slot's own ring to the Displaced vault and locked that slot out of the King's Gates or the Abyss (audit fix 3 below).
+The standard agrees now: they are `world.ds2.king-s-ring` and `world.ds1.covenant-of-artorias`, rule `world`
+(`KingsRingAndCovenantOfArtoriasAreWorldInTheStandardSoTheOverridesAreGone`). The loader reports an override whose std id is
+gone, or whose rule the standard already has ("remove the line").
 
-**Old launcher files.** Files written before the standard hold old keys (`havels-ring-plus-2`, `humanity`). `Plan` and
+**Renamed std ids (round 4).** The update renamed 16 std ids of items it made `world` (`goods.ds1.black-eye-orb` ->
+`world.ds1.black-eye-orb`, `ring.ds2.king-s-ring` -> `world.ds2.king-s-ring`, ...; the rows match on game, native kind and id,
+observed in the diff `e13f83e~1..e13f83e`). A launcher file written with the first standard can hold the old ids, so
+`standard-renames.tsv` lists them and the builder adds one `key-aliases.tsv` line each. The old catalog's keys (before the
+standard) are aliased to the new ids directly (`kings-ring` -> `world.ds2.king-s-ring`). Two items changed rule without a new
+id: `tool.dark-sigil` (DS3) and `tool.soul-vessel` (DS2).
+
+**Old launcher files.** The one-time upgrade to formatVersion 2 (section 3, `ItemCatalogUpgrade.UpgradeLauncherFile`) does
+what this paragraph describes, plus the round-4 step for items that became `world`. Files written before the standard hold old
+keys (`havels-ring-plus-2`, `humanity`). `Plan` and
 `ReadBack` rename them through `key-aliases.tsv` (and count a Twin Humanities stack in units). Four old rows were split by the
 standard and have one alias per game, chosen by the game the entry was read from: Soul of a Nameless Soldier (DS1/DS2 800,
 DS3 2000: the old catalog linked them by name, a value false friend), its Large form (1000 / 3000), Twinkling Titanite
@@ -120,17 +160,23 @@ and go home exactly.
 
 **Rows reported to the standard's owner** (not edited here; labels as in this doc):
 
-- `ring.ds2.king-s-ring`, `covenant.ds1.covenant-of-artorias`: should be `world` (overridden here, see above; observed reason).
-- Other progress or quest items the standard makes `native` (shared) that the old catalog kept game-bound: DS3 Dark Sigil 490
-  and Loretta's Bone 2118 (both in the DS3 writer's key-item list), Ritual/Divine Spear Fragment 650/651, DS2 Soul Vessel,
-  Smelter Wedge, Soul of a Giant, Soul of Nadalia, DSR Black Eye Orb 115/116, Book of the Guilty, Servant Roster, Indictment.
-  Candidates for `world` (inferred: none has been checked in game).
+- Resolved by the update of 2026-10-30: King's Ring and Covenant of Artorias are `world` (the overrides are gone), and so are
+  all the progress and quest items listed here before (DS3 Dark Sigil 490, Loretta's Bone 2118, Ritual/Divine Spear Fragment
+  650/651, Roster of Knights 108, Black Eye Orb 115; DS2 Soul Vessel, Smelter Wedge, Soul of a Giant, Soul of Nadalia, Petrified
+  Something, Petrified Egg; DSR Black Eye Orb 115/116, Book of the Guilty, Servant Roster, Indictment). Observed in the diff.
+- **New: DSR ammo `max_num` 99 looks wrong.** All 14 DSR ammo rows have `max_num` 99, but DSRSave's items.json gives
+  MaxStackCount 999 for each of them, and Michael's DSR save holds 108 and 118 Standard Arrows (Plato, slots 1 and 3; observed
+  with `dsc show`). Every DSR goods and ring row's `max_num` equals DSRSave's (observed, 0 differences). The migrator follows
+  `max_num` (99): conservative, so a stack from another game is held back above 99 instead of 999, and nothing is lost;
+  a stack read in DSR is never cut (origin rule).
+- DS2 ammo `max_num` 999 (18 rows) is above what `Ds2SaveWriter` writes (99). That is the writer's limit, not a standard defect;
+  the migrator caps at the writer (above). Whether DS2 really holds 999 arrows is unknown here.
 - `upgrade.t2` merges DSR Green Titanite Shard (direction `in`) with Large Titanite Shard: a DSR Green Titanite Shard is written
   as a DS3 Large Titanite Shard (inferred to be a different material: DS1 Green Titanite feeds the elemental paths).
 - `world.ds1.lord-soul` (2500/2501), `world.ds1.bequeathed-lord-soul-shard` (2502/2503), `world.ds3.tower-key` (2013/2015) and
   `world.ds3.cinders-of-a-lord` (2123-2126) have several `both` rows in one game. Harmless here (world items are never
   written), but `both` means "the row written".
-- The standard has no `maxNum`: per-row hold caps below 99 are unknown here (section 6, item 5).
+- (Round 3: "the standard has no `maxNum`". Resolved: the `max_num` column, round 4.)
 
 ### 8. Audit (milestone 2, adversarial check of the catalog and the migrator)
 
@@ -186,7 +232,7 @@ and go home exactly.
    - DSR weapon rows that his table leaves out are dropped when they are ghost, design or variant rows (observed in the build log). **Exception (audit fix):** his table leaves out all 17 DS1 boss-soul weapons (Smough's Hammer, Chaos Blade, Quelaag's Furysword, Golem Axe, Greatsword of Artorias and its cursed form, Great Lord Greatsword, Abyss Greatsword, Dragon Bone Fist, Dragonslayer Spear, Moonlight Butterfly Horn, Lifehunt Scythe, Darkmoon Bow, Tin Darkmoon Catalyst, Manus Catalyst, Crystal Ring Shield, Greatshield of Artorias). They are player items in DSRSave items.json, so they are kept as DSR-only rows. No DS2 id is known for them, and none is linked to DS2 or DS3: the DS2/DS3 Chaos Blade and Dragonslayer Spear stay on their own rows, because only Michael's table links DS1 to DS2. Their keys end in `-dsr` when the name was already taken (`chaos-blade-dsr`, `dragonslayer-spear-dsr`, `lifehunt-scythe-dsr`), so existing keys did not change.
 3. **Michael's `ds2-weapon-rows.tsv` / `ds2-armor-rows.tsv`** (observed). These give the DS3 row of a DS2 weapon or armor piece in his Bonfire Collection mod, and fill the **`ds3_mod_id`** column (`mod-bonfire`).
    - The armor table is keyed by ArmorParam id. The DS2 inventory and the catalog use ItemParam id = ArmorParam + 10,000,000 (`Ds2SaveLayout.ArmorParamToItemParam`).
-   - Developer rows (Japanese names) are skipped. The mod armor rows that collide with vanilla DS3 Alva rows (80000000-80003000, `save-ds3.md`) are all developer rows, so no written id collides. The self-check test `NoIdIsClaimedByTwoRows` holds this.
+   - Developer rows (Japanese names) are skipped. Bonfire Collection's DS2 armor rows are at 120000000+ since 2026-10-30 (they were at 80000000+, colliding with vanilla DS3 Alva rows 80000000-80003000); the builder still logs any vanilla/mod collision as a guard, and none occurs. The self-check test `NoIdIsClaimedByTwoRows` holds this.
 4. **Michael's `ds2-item-map.tsv`**. The 3 `same item` rows become `manual` links: Estus Flask Shard = Estus Shard, Soul of a Nameless Soldier, and Seed of a Tree of Giants = Seed of a Giant Tree. Every other row is a closest-item conversion.
 5. `data/items/manual-links.tsv`.
 6. **Name matching** (inferred): each vanilla DS3 item joins the row whose DSR or DS2 name has the same normalized form. The normalized form keeps lower-case letters, digits and `+`, so "Long Sword" = "Longsword" and "Darksword" = "Dark Sword". This is also the **DS1 -> DS3 chain through DS2**. For example, Battle Axe DSR 701000 -> DS2 2010000 (Michael) -> DS3 7010000 (name). There are 401 name-matched DS3 ids. The rules:
@@ -255,25 +301,33 @@ An inferred id is dropped when it collides with a vanilla DS2 row or falls in an
 
 | From -> to | Shared items | Vanilla id | Mod row only | Inferred only | Vault (no writable id) | Mapped |
 |---|---|---|---|---|---|---|
-| DSR -> DS2 | 640 | 262 | 4 | 86 | 374 | 42% |
-| DSR -> DS3 | 640 | 347 | 22 | 0 | 271 | 58% |
-| DS2 -> DSR | 1116 | 263 | 0 | 0 | 853 | 24% |
-| DS2 -> DS3 | 1116 | 319 | 601 | 0 | 196 | 82% |
-| DS3 -> DSR | 1000 | 354 | 0 | 0 | 646 | 35% |
-| DS3 -> DS2 | 1000 | 325 | 4 | 34 | 671 | 33% |
+| DSR -> DS2 | 636 | 262 | 4 | 86 | 370 | 42% |
+| DSR -> DS3 | 636 | 347 | 22 | 0 | 267 | 58% |
+| DS2 -> DSR | 1110 | 263 | 0 | 0 | 847 | 24% |
+| DS2 -> DS3 | 1110 | 319 | 601 | 0 | 190 | 83% |
+| DS3 -> DSR | 994 | 354 | 0 | 0 | 640 | 36% |
+| DS3 -> DS2 | 994 | 325 | 4 | 34 | 665 | 33% |
+
+**Round 4 (the standard update, observed in `coverage.tsv` before/after the regeneration):** only goods changed. The 16 quest
+items the standard made `world` are game-bound now, so they leave the shared-item counts (DSR 640 -> 636, DS2 1116 -> 1110,
+DS3 1000 -> 994) and the vault column; no mapped count changed (they were `native`, which waits in the stash, so none was
+mapped before). King's Ring and Covenant of Artorias were game-bound already (overrides). Goods per direction, mapped / items:
+DSR -> DS2 51/83 -> 51/79, DSR -> DS3 55/83 -> 55/79, DS2 -> DSR 52/165 -> 52/159, DS2 -> DS3 70/165 -> 70/159, DS3 -> DSR
+62/144 -> 62/138, DS3 -> DS2 76/144 -> 76/138. Note: the committed `coverage.tsv` and `unmapped.tsv` were not regenerated
+when the standard changed (`CatalogFilesAreUpToDate` failed on HEAD `e13f83e`, observed); they are now.
 
 Mapped / items per category:
 
 | From -> to | weapon | shield | catalyst | armor | ring | spell | ammo | goods |
 |---|---|---|---|---|---|---|---|---|
-| DSR -> DS2 | 58/120 | 8/42 | 1/21 | 58/249 | 24/39 | 52/72 | 14/14 | 51/83 |
-| DSR -> DS3 | 71/120 | 28/42 | 4/21 | 114/249 | 33/39 | 50/72 | 14/14 | 55/83 |
-| DS2 -> DSR | 58/223 | 8/74 | 1/27 | 58/429 | 24/74 | 52/106 | 10/18 | 52/165 |
-| DS2 -> DS3 | 222/223 | 74/74 | 27/27 | 429/429 | 38/74 | 47/106 | 13/18 | 70/165 |
-| DS3 -> DSR | 67/193 | 26/65 | 4/28 | 98/366 | 33/79 | 50/106 | 14/19 | 62/144 |
-| DS3 -> DS2 | 63/193 | 15/65 | 6/28 | 67/366 | 38/79 | 47/106 | 17/19 | 76/144 |
+| DSR -> DS2 | 58/120 | 8/42 | 1/21 | 58/249 | 24/39 | 52/72 | 14/14 | 51/79 |
+| DSR -> DS3 | 71/120 | 28/42 | 4/21 | 114/249 | 33/39 | 50/72 | 14/14 | 55/79 |
+| DS2 -> DSR | 58/223 | 8/74 | 1/27 | 58/429 | 24/74 | 52/106 | 10/18 | 52/159 |
+| DS2 -> DS3 | 222/223 | 74/74 | 27/27 | 429/429 | 38/74 | 47/106 | 13/18 | 70/159 |
+| DS3 -> DSR | 67/193 | 26/65 | 4/28 | 98/366 | 33/79 | 50/106 | 14/19 | 62/138 |
+| DS3 -> DS2 | 63/193 | 15/65 | 6/28 | 67/366 | 38/79 | 47/106 | 17/19 | 76/138 |
 
-Ring, ammo and goods before the standard -> now (mapped / items). Ring counts fell because a ring and its +N tiers are one
+Ring, ammo and goods before the standard -> round 3 (mapped / items; round 4 goods are in the table above). Ring counts fell because a ring and its +N tiers are one
 standard item now, and covenant tokens and accessories moved between families. Soul items without a same-value item count as
 mapped (they are converted by value).
 
@@ -286,7 +340,7 @@ mapped (they are converted by value).
 | DS3 -> DSR | 25/116 -> 33/79 | 12/19 -> 14/19 | 39/138 -> 62/144 |
 | DS3 -> DS2 | 36/116 -> 38/79 | 7/19 -> 17/19 | 36/138 -> 76/144 |
 
-The full unmapped list (3,011 lines, one per item and direction; 3,345 before the standard) is `data/items/unmapped.tsv`. Its patterns:
+The full unmapped list (2,979 lines, one per item and direction; 3,011 in round 3, 3,345 before the standard) is `data/items/unmapped.tsv`. Its patterns:
 
 - **DSR -> DS2**: the 408 Echoes-only DS1 items (unique and boss weapons, DS1 armor sets, DS1-only rings and spells).
 - **DS2 -> DS3**: DS2-only rings, spells and goods. All DS2 weapons and armor reach DS3 through Bonfire Collection, except the Binoculars "weapon".
@@ -320,7 +374,7 @@ The full unmapped list (3,011 lines, one per item and direction; 3,345 before th
 - **Mod rows are written at +0 with no infusion.** The upgrade and infusion digits of Bonfire Collection rows are unverified (`save-ds3.md`).
 - A level whose maximum is unknown in either game (DS2-only weapons going elsewhere) is written +0.
 - A DS3 or DS2 ring tier the target lacks (e.g. DS3 Havel's Ring+2 -> DSR) is written as the highest tier the target has (the base ring). The master keeps the tier, and it comes back when the item returns.
-- Stacks above the target's inferred limit (DSR ammo 999, every other stack 99) are cut. The rest is held back on the master (in the stash) and added again on read-back.
+- Stacks above the target row's hold cap (its `max_num` in the item standard, never above the writer's stack limit; section 1.0) are cut. The rest is held back on the master (in the stash) and added again on read-back.
 - Soul items with no same-value item in the target are converted by value (section 1.0); the originals stay in the stash.
 - A stack of a multi-unit item whose units do not fill a target item keeps the rest on the master (units).
 
@@ -345,10 +399,53 @@ The master character holds:
 **Nothing in a vault is ever deleted by the migrator.**
 
 The file is JSON (System.Text.Json, camelCase, enums as names) with `"format": "dscollection-launcher-character"` and
-`"formatVersion": 1` (the standard's fields are additive and optional, so the version did not change; old keys are renamed on
-use, section 1.0). `LauncherCharacter.FromJson` refuses three things: another format, a newer version, and a broken
+`"formatVersion"`. `LauncherCharacter.FromJson` refuses three things: another format, a newer version, and a broken
 structure (duplicate uids, loadout pointing at a missing item, points outside 0-98). `Save` writes a temp file, then
 moves it into place.
+
+### Launcher file versions (round 4)
+
+| Version | Written by | Items |
+|---|---|---|
+| 1 | milestone 2 and round 3 | Milestone 2: old catalog keys, stacks in items, Darksign / Black Separation Crystal / the DS3 covenants / Way of White Circlet game-bound (the slot's copies in the vault's NativeOnly). Round 3: standard ids, stacks in units, `SlotOwn` and `Conversion` on links, but std ids of the first standard and its `native` quest items as master entries. |
+| 2 | this build (with the pending `LauncherCharacter.cs` edit, section 7) | Classified by the current item standard. |
+
+**The one-time upgrade 1 -> 2** is `ItemCatalogUpgrade.UpgradeLauncherFile(catalog, character)`. It re-classifies the items
+and never refuses:
+
+1. **Keys.** Old catalog keys and renamed std ids go through `key-aliases.tsv` (a per-game alias `old@game` first). A stack
+   under an old catalog key (no dot in the key) was counted in items: a multi-unit item (Twin Humanities) is counted in units.
+2. **Now shared, kept by the slot.** An item a linked slot kept as game-bound when last synced (vault NativeOnly) that the
+   catalog shares now becomes the slot's own (`GameLink.SlotOwn`): it stays in the slot, is never the master's, and the slot
+   reads as unchanged. This was done on the fly by `Migrator.NormalizeKeys` since round 3; it is part of the upgrade now.
+3. **Now game-bound, held by the master.** A master entry whose item is game-bound now (the round-4 `world` items) leaves the
+   master. The linked slot that holds it keeps its copy as a game-bound item: the copy leaves the link's snapshot and is listed
+   in that game's NativeOnly vault. Units held back, or an entry no tracked slot holds, are recorded in the **Displaced** vault
+   of its own game: NativeOnly means "as last seen in the slot" and the next Plan or ReadBack of that game rebuilds it from the
+   slot, so a record there of units the slot does not hold was dropped by the first write of that game (found by the round-4
+   verification, observed in a synthetic test; Displaced is only ever appended to). Its Held-vault entries in other games and
+   its loadout slot go. A slot-own item that is game-bound now moves from SlotOwn to NativeOnly. Nothing is deleted.
+4. `formatVersion` becomes 2 (a newer version is left alone). `Revision` does not change, so no link becomes stale.
+
+Every step is idempotent: a version 2 file comes out unchanged (`A_current_file_is_left_as_it_is`), so the upgrade can run on
+every use. With the pending `Migrator.cs` edit it runs inside `Plan` and `ReadBack` (in place of `NormalizeKeys`), and the
+committed master is written as version 2. A build from before round 4 then refuses a version 2 file ("newer than this build")
+instead of misreading it, which closes the round-3 open item "Launcher file version".
+
+Tests (`LauncherFileUpgradeTests`, observed): a pre-standard DSR file (old keys, Darksign and Black Separation Crystal in
+NativeOnly) and a pre-standard DS3 covenant file plan into their linked slots with no refusal and no lossy step and read back
+unchanged; a round-3 file with Loretta's Bone (`goods.ds3.loretta-s-bone`) and Dark Sigil x3 as master entries in the linked
+DS3 slot, waiting in the DSR stash, plus a DS2 Soul Vessel no slot held: after the upgrade the DS3 plan holds each quest item
+once (the slot's own) and reads back unchanged, the Soul Vessel is in the DS2 Displaced vault and is still there after a DS2
+plan and read-back (none is written), and the DSR Held entries are gone.
+
+On real files (observed, dry runs, `scratch/items-r4/runs/oldfiles.txt`): the 7 milestone-2 launcher files
+(`/tmp/round3-before/scratch/cli`) and the 7 round-3 files (`scratch/cli`) each plan into their linked slot with exit 0, with
+the HEAD build and with this build (plan identical apart from the notes, e.g. "21 item key(s) ... renamed", "6 item(s) ... stay
+the slots' own", "formatVersion 1 -> 2"). A real write of the milestone-2 `mikebtc-ds3.launcher.json` into its linked slot
+passes every dsc self-check and writes a version 2 launcher file. None of the 14 holds a round-4 `world` item, so step 3 is
+covered by the synthetic test only. So the defect "old files read as changed" was already fixed on the fly in round 3 (the
+round-3 verification); round 4 makes it a recorded one-time upgrade and adds step 3, which round 3 did not have.
 
 ## 4. The migrator
 
@@ -452,7 +549,19 @@ mod items on). Counts are from that run; nothing was written. The numbers before
 - Feather Arrow x16 -> Echoes row 66020000 (needs in-game check: no vanilla DS2 row).
 - The DS2 gestures are kept; Darksign and Black Separation Crystal are written from the master (DS2 ids 60360000, 62160000).
 
-### The migration matrix with the item standard (observed, 2026-10-30)
+### The migration matrix after the round-4 standard update (observed, 2026-10-30)
+
+Re-run in `/tmp/work-items-r4` (the round-4 files plus the pending `Migrator.cs` / `LauncherCharacter.cs` edits), and again
+with only this thread's files on HEAD (`/tmp/work-items-r4-base`): **36 of 39 runs pass** (DS2 slot 4 refused at import, as
+always), **36 of 36 back files byte-identical**, **14 of 14 chains home byte-identical**, and the four in-game test files have
+the round-3 SHA-256 (`da930387`, `4b2fb45c`, `a2acd6c5`, `c4fa9edc`). `results.json` against round 3 (HEAD): the same counts
+in every run (written 643, vaulted 260, kept 167, converted 4, souls added 300, displaced 345). The only differences are the
+reason texts of the 6 stack-cap lines (Plato's 108/118 Standard Arrows into DS2 and DS3: "Ds2 holds at most 99 (the writer's
+stack cap)", "Ds3 holds at most 99 (max_num in the item standard)", was "(inferred limit)") and the 6 "stack limit ... is
+inferred from wikis" checks, which are gone. So `max_num` changed no write here: no character of Michael's carries a stack
+above a lower `max_num` into another game, and none holds a round-4 `world` item (observed with `dsc show`).
+
+### The migration matrix with the item standard (observed, 2026-10-30, round 3)
 
 `EveryCharacterToEveryOtherGameAndBack` (every character x every other game, A -> B -> A) and
 `EveryCharacterThroughAllThreeGamesAndHome` (A -> B -> C -> A), on copies of the four saves: all 36 runs pass (the 3 runs of
@@ -484,7 +593,9 @@ and Binoculars / Bloodred Moss Clump into DS2 (only an inferred Echoes id).
 2. **Bonfire Collection rows.** Do 40M+/56M+/80M+ rows appear, and are they named, in `BonfireCollection.sl2` with the mod loaded? Do they break the vanilla `DS30000.sl2`? Is their upgrade encoding `base + infusion*100 + level`?
 3. **Echoes ids.** One DS2 ItemParam dump from Echoes of Lordran (or one item of each kind in a save) would confirm or replace the inferred 7M/17M/52M pattern. That would turn 137 inferred ids into table ids.
 4. **DS2 reinforcement maxima.** Is DS2 +10/+5 right for weapons that only DS1 or DS3 classify? Does a DS2 weapon accept the infusion byte?
-5. **Stack limits.** Are 99 (and DSR ammo 999) the held-inventory limits in each game?
+5. **Stack limits.** The hold caps come from the standard's `max_num` now (observed from the params), capped at the writers'
+   limits. Still to check in game: DSR ammo (`max_num` 99, but DSRSave says 999 and Plato holds 108; section 1.0), and DS2
+   ammo (`max_num` 999, but the DS2 writer writes at most 99).
 6. **DSR Estus 200/201.** The names look swapped (`milestone1-results.md`). Both are game-bound, so the migrator is not affected.
 7. **Item standard writes.** Do the standard's 1:1 merges hold in play: DS3 Life Ring as DSR Tiny Being's Ring, DS3 Titanite
    Scale as DSR Twinkling Titanite, DS2 Aged Feather as DS3 Coiled Sword Fragment, DSR Darkmoon Blade Covenant Ring as the DS3
@@ -499,7 +610,8 @@ and Binoculars / Bloodred Moss Clump into DS2 (only an inferred Echoes id).
 - **Storage boxes** are not migrated, because DSR and DS2 boxes are not located.
 - **No death or boss transfer.** Bosses and deaths are history only: a boss beaten in one game is not beaten in another.
 - **Name-match equivalence** (401 DS3 ids) is inferred from names. A row that is wrong in play goes to `manual-links.tsv` (`block`). For goods, rings, ammo and covenants the item standard decides now; a wrong standard row is reported to its owner, or overridden in `standard-overrides.tsv` with a reason.
-- **Per-row hold caps.** The standard has no `maxNum` column, so the migrator caps every stack at 99 (DSR ammo 999). A row with a lower cap in the game (DS3 Fire Gem...) is unknown here.
+- **Per-row hold caps** (round 3: unknown). Resolved by the standard's `max_num` (section 1.0), once the pending `Migrator.cs`
+  edit below is applied.
 - **Display names.** A standard item is shown by its `std_name` ("Soul item worth 2000 souls", "Ember (restore living form)"), not the target's own item name; `StandardInfo.Natives` has the native names if the CLI wants them.
 - **A first write displaces the slot's now-shared items** (observed in the verification run, every DSR/DS2/DS3 target slot of
   the matrix): Darksign and Black Separation Crystal of the slot written over leave it for the Displaced vault (7 records
@@ -508,15 +620,43 @@ and Binoculars / Bloodred Moss Clump into DS2 (only an inferred Echoes id).
   slot's own `native` quest items (Dark Sigil, Loretta's Bone, Smelter Wedge...) the standard shares. Nothing is lost (the
   vault keeps them), but a master without a Darksign would leave the slot without one (inferred).
   Whether Darksign should be `world` (or slot-own like the multiplayer items) is the standard owner's call (inferred).
-- **Launcher file version.** The file is still `formatVersion` 1 although stack quantities are now standard units (Twin
-  Humanities = 2) and links carry `SlotOwn` and `Conversion`. A build from before the standard would read a new file without
-  refusing it: every standard key unknown (vaulted), Twin Humanities doubled, an open soul conversion's added souls kept.
-  Bumping the version is a cross-thread change (README, `SaveWriteStep`), so it is left open.
+- **Launcher file version** (round 3: open). Version 2 and the one-time upgrade are built (section 3); the version bump
+  itself waits for the pending `LauncherCharacter.cs` edit below. README still says `"formatVersion": 1` (not this thread's
+  file).
+- **Pending edits outside this thread's files** (round 4; the work copy `/tmp/work-items-r4` has them: every Migration,
+  Saves, Cli and Launcher.Model test passes there; the writer tests failed only with "No space left on device" on the shared
+  disk and pass when run alone; patches in `scratch/items-r4/patch/`):
+  - `src/DSCollection.Core/Migration/Migrator.cs`: `StackLimit(game, item, id) => item.HoldCap(game, id)`, the hold-cap loop
+    uses `ItemCatalog.HoldCapOf` (and names the basis in the lossy line), the soul-conversion room and the vault reason pass
+    the target id, and `NormalizeKeys` becomes `notes.AddRange(_catalog.UpgradeLauncherFile(ch).Notes)`.
+  - `src/DSCollection.Core/Migration/LauncherCharacter.cs`: `CurrentFormatVersion = ItemCatalogUpgrade.LauncherFileVersion` (2).
+  - `tests/DSCollection.Core.Tests/Saves/SaveFilesTests.cs`: `Assert.Throws<OverflowException>` -> `InvalidDataException`
+    (the DSR reader fix below changes the exception that test pinned).
+  - Add `scratch/items-r4/patch/HoldCapAndVersion2Tests.cs` to `tests/DSCollection.Core.Tests/Migration/` with the first two.
+  - README: `"formatVersion": 2`, and the `dsc.csproj` copy step for `standard-renames.tsv` is not needed (the loader reads
+    only `key-aliases.tsv`).
+  - Until `Migrator.cs` is edited (observed in `/tmp/work-items-r4-base`): hold caps stay 99 / DSR ammo 999 as in round 3,
+    and a round-3 file with a round-4 `world` item as a master entry plans it twice into its DS3 slot (the master's copy by the
+    origin rule and the slot's kept copy). Observed in the round-4 verification on the owned-files-only tree: Loretta's Bone
+    (`goods.ds3.loretta-s-bone`, now aliased to `world.ds3.loretta-s-bone`) gives 2 planned records and the plan is refused
+    ("Ds3 slot 1 changed since the launcher last wrote or read it (Goods 2118 x1 -> x0)"), so only `--discard-target-changes`
+    would write both. `Migrator.cs` as at HEAD does the same for `tool.dark-sigil` and `tool.soul-vessel` (same std id, rule
+    native -> world in e13f83e; observed for Dark Sigil x3: 2 planned records, 6 in all, plan refused). No real file has one (observed: none of the 14 launcher files holds any of these keys); `migrator.diff` fixes it.
+- **DSR noise slot** (round 3 defect 2, fixed in round 4 in `DsrSaveReader.ReadSlot`): an occupied DSR slot with no anchor and
+  no stats in 1-99 at the fixed offsets now throws `InvalidDataException` ("DSR slot N (USER_DATA00n) is unreadable: ..."), a
+  slot failure for `SaveReaders.ReadEach` and `dsc show`; an `ArithmeticException` while reading a slot is reported the same
+  way. Observed on a copy of `DRAKS0005.sl2` with slot 5 replaced by an encrypted entry of random bytes
+  (file in `/tmp/work-items-r4-runs/noise/`, dsc output in `scratch/items-r4/runs/show-*.txt` and `import-*.txt`): `dsc show` lists 4 characters and "could not read slot 5: ... unreadable" (the HEAD build
+  showed slot 5 as a character with SL 1434373384 and negative stats); `dsc import --slot 4` exits 3 with that message, because
+  dsc opens a file by reading every slot ("the first slot that cannot be read fails the open", `MigrateCommands.OpenSave`; the
+  HEAD build imported slot 4 there by reading the garbage slot too). Reading only the requested slot would be a dsc change
+  (not this thread's file). Tests: `DsrUnreadableSlotTests` (noise-filled synthetic slots, 3 seeds; dsc show; the overflow shape).
 - **Published `dsc`.** `src/dsc/dsc.csproj` (not this thread's file) copies `master-items.tsv` and `conversions.tsv` next to `dsc.dll`, but not `standard/item-standard.tsv`, `standard-overrides.tsv` or `key-aliases.tsv`. Inside the repo `ItemCatalog.Load` finds them above the app folder; a `dsc` published outside the repo refuses to load the catalog (`FileNotFoundException`) until those three files are copied too (one line in the csproj).
 
 ## Sources
 
-- Item standard: `data/items/standard/item-standard.tsv` and its builder `data/items/standard/tools/build.py` (DSR GameParam, DS2 SotFS regulation of the Echoes build, DS3 Data0 of the Bonfire build; another thread's output).
+- Item standard: `data/items/standard/item-standard.tsv` and its builder `data/items/standard/tools/build.py` (DSR GameParam, DS2 SotFS regulation of the Echoes build, DS3 Data0 of the Bonfire build; another thread's output). The round-4 changes are the diff `git diff e13f83e~1 e13f83e -- data/items/standard/item-standard.tsv` (974 rows before and after; 17 rows moved from 16 old std ids to 16 `world.*` ids, 3 rule or note changes, the new `max_num` column).
+- Writers' stack limits: `Ds2SaveWriter.MaxStack` (99), `Ds3SaveWriter.MaxHeldStack` (99), `DsrSaveWriter` against `DsrItemTable` (DSRSave MaxStackCount).
 - Smithbox row names: `data/ref/rownames` (see `docs/research/save-*.md`).
 - Michael's tables: `data/ref/ds1-to-ds2-item-map.tsv`, `ds2-weapon-rows.tsv`, `ds2-armor-rows.tsv`, `ds2-item-map.tsv`.
 - Michael's notes: `data/ref/michael-code/ds2-re-notes.md` (DS2 id ranges, "we use 18M").

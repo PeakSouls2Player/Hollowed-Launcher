@@ -17,8 +17,8 @@ public class PreviewMapTests
     public void Ds2_armor_item_ids_are_armor_rows_plus_ten_million()
     {
         // Seen in Michael's DS2 save: Tseldora Cap is item 22460100; ds2-armor-rows.tsv lists ArmorParam 12460100.
-        Assert.Equal(80208000, Map.ToDs3(Game.Ds2, ItemCategory.Armor, 22460100, "Tseldora Cap"));
-        Assert.Equal(80406000, Map.ToDs3(Game.Ds2, ItemCategory.Armor, 27440103, "Hard Leather Boots"));
+        Assert.Equal(120208000, Map.ToDs3(Game.Ds2, ItemCategory.Armor, 22460100, "Tseldora Cap"));
+        Assert.Equal(120406000, Map.ToDs3(Game.Ds2, ItemCategory.Armor, 27440103, "Hard Leather Boots"));
     }
 
     [Fact]

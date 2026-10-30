@@ -264,6 +264,21 @@ public sealed class ItemCatalogBuilder
                 if (set.Count == 1) aliases.Add(($"{old.Key}@{ItemCatalog.GameToken(g)}", set.First(), old.Name, null));
             _log.Add($"standard: old key '{old.Key}' maps to {targets.Count} standard ids ({string.Join(", ", targets.Order(StringComparer.Ordinal))}); aliased per game");
         }
+        // Standard ids an earlier item standard had (data/items/standard-renames.tsv, ours, hand-kept): a launcher file written
+        // with that standard holds them, so each gets an alias to the id that replaced it.
+        string renamesPath = Path.Combine(_root, ItemCatalog.RenamesRelativePath);
+        if (File.Exists(renamesPath))
+        {
+            var stdKeys = stdItems.ToDictionary(i => i.Key, StringComparer.Ordinal);
+            foreach (var (o, n, _) in ItemCatalog.ParseRenames(File.ReadAllLines(renamesPath)))
+            {
+                if (stdKeys.ContainsKey(o)) { _log.Add($"standard-renames.tsv: '{o}' is a standard id again; no alias"); continue; }
+                if (!stdKeys.TryGetValue(n, out var to)) { _log.Add($"standard-renames.tsv: '{o}' -> '{n}', which is not a standard id; no alias"); continue; }
+                if (aliases.Any(x => x.Item1 == o)) continue;
+                aliases.Add((o, n, to.Name, null));
+            }
+        }
+        else _log.Add($"{ItemCatalog.RenamesRelativePath} not found: no aliases for renamed standard ids");
         foreach (var w in standard.Warnings) _log.Add($"standard: {w}");
         var alias = aliases.ToDictionary(a => a.Item1, a => a.Item2, StringComparer.Ordinal);
         string Key(string k) => alias.GetValueOrDefault(k, k);
@@ -803,7 +818,7 @@ public sealed class ItemCatalogBuilder
                 }
                 if (vanillaDs3.Contains((fam, ds3)))
                 {
-                    // Observed in the row names: Bonfire armor 80000000-80003000 are also vanilla DS3 Alva rows (save-ds3.md).
+                    // Guard only: Bonfire Collection moved its DS2 armor to 120000000+ (2026-10-30) so no row collides today.
                     _log.Add($"bonfire: DS3 mod row {ds3} '{name}' is also a vanilla DS3 row '{_src[(Game.Ds3, fam, ds3)].Name}' (id collision)");
                     row.Notes.Add($"Bonfire Collection row {ds3} collides with vanilla DS3 '{_src[(Game.Ds3, fam, ds3)].Name}': never written");
                 }

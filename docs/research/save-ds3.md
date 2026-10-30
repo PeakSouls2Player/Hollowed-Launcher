@@ -185,8 +185,9 @@ Items the reader leaves out of `Inventory`: Fists 110000 and bare armour 900000-
   It is `ItemCategory.Ammo`.
 - An accessory id below 20000 is a covenant (`ItemCategory.Other`). Every other accessory id is a ring.
 - **DS2-in-DS3 mod ids (BonfireCollection.sl2)**: weapons use ds3Row 40000000-42xxxxxx and shields 56xxxxxx
-  (`data/ref/ds2-weapon-rows.tsv`). Vanilla DS3 has no weapon rows there. Armour uses 80000000-80444000
-  (`ds2-armor-rows.tsv`), which **collides** with vanilla Alva Helm/Armor/Gauntlets/Leggings (80000000-80003000).
+  (`data/ref/ds2-weapon-rows.tsv`). Vanilla DS3 has no weapon rows there. Armour uses 120000000-120444000
+  (`ds2-armor-rows.tsv`). Until 2026-10-30 Bonfire Collection used 80000000-80444000, which **collided** with vanilla Alva
+  Helm/Armor/Gauntlets/Leggings (80000000-80003000); the mod moved the rows (approved by Michael) and no row collides now.
   Without the `modded` option, the reader switches to the mod tables only when a slot holds an id that exists only as a
   mod row. For an Alva id that collides, it uses the mod name and adds a warning. **source / unverified**: Michael's
   BonfireCollection.sl2 holds only vanilla ids (the same characters as DS30000.sl2), so no mod id has been seen in a real save.

@@ -8,7 +8,7 @@ namespace DSCollection.Core.Games.Ds3;
 /// <summary>Options for <see cref="Ds3SaveWriter"/>. The defaults are what the launcher should use.</summary>
 public sealed record Ds3WriterOptions
 {
-    /// <summary>Allow ids that exist only as DS2-in-DS3 mod rows (Bonfire Collection, 40000000+ weapons, 80000000+ armour).
+    /// <summary>Allow ids that exist only as DS2-in-DS3 mod rows (Bonfire Collection, 40000000+ weapons, 120000000+ armour).
     /// null (default): allowed unless the file is named DS30000.sl2 (the vanilla game's save).</summary>
     public bool? AllowModIds { get; init; }
 
@@ -198,7 +198,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
         if (sumOrig == null || sumOrig.Length < Ds3Summary.EntryBase + Ds3Summary.EntryStride * Ds3SaveFile.SlotCount)
         { problems.Add("USER_DATA010 (load-screen directory) is missing or too short; the menu could not be kept in sync"); return Refuse(); }
         if (!Ds3SaveReader.IsSlotOccupied(file, plan.Slot))
-        { problems.Add($"slot {plan.Slot} is free (load-screen in-use byte 0 or blank data); creating a new character is not supported"); return Refuse(); }
+        { problems.Add($"slot {plan.Slot} is free (load-screen in-use byte 0 or blank data); the writer never creates a character: provision the slot first (Ds3SlotProvisioner, a restore only; for the master, Migration.NewSlotWriter)"); return Refuse(); }
 
         Ds3SlotLayout L;
         try { L = Ds3SlotLayout.Parse(slotOrig); }
