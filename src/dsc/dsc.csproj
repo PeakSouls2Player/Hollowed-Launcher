@@ -24,7 +24,8 @@
     <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\native\AutoBoot\prebuilt\dscboot.dll" Link="native\dscboot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The item catalog dsc import / write / migrate use (Migrator, ItemCatalog.RelativePath). -->
-    <None Include="..\..\data\items\master-items.tsv;..\..\data\items\conversions.tsv" LinkBase="data\items" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\items\*.tsv" LinkBase="data\items" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\items\standard\item-standard.tsv" LinkBase="data\items\standard" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,764 @@
+# Old catalog keys of goods, rings and ammo (before the item standard) -> the standard id that replaced them. GENERATED.
+# Migrator uses it for launcher files written before the switch. An old key whose ids the standard split across several
+# standard ids has one line per game instead ('old-key@dsr'), chosen by the game the entry was read from.
+# ds2_inferred_id: the old row's Echoes id inferred from the id pattern (no row name, so not in the standard); ItemCatalog
+# keeps it on the standard item as a read-only DS2 row so a DS2 save holding it still reads as that item.
+old_key	std_id	old_name	ds2_inferred_id
+standard-arrow	ammo.arrow.standard	Standard Arrow	
+large-arrow	ammo.arrow.large	Large Arrow	
+feather-arrow	ammo.arrow.feather	Feather Arrow	
+fire-arrow	ammo.arrow.fire	Fire Arrow	
+poison-arrow	ammo.arrow.poison	Poison Arrow	
+moonlight-arrow	ammo.arrow.magic	Moonlight Arrow	
+wood-arrow	ammo.arrow.wood	Wood Arrow	
+dragonslayer-arrow	ammo.greatarrow.standard	Dragonslayer Arrow	
+goughs-great-arrow	ammo.greatarrow.heavy	Gough's Great Arrow	
+standard-bolt	ammo.bolt.standard	Standard Bolt	
+heavy-bolt	ammo.bolt.heavy	Heavy Bolt	
+sniper-bolt	ammo.bolt.sniper	Sniper Bolt	
+wood-bolt	ammo.bolt.wood	Wood Bolt	
+lightning-bolt	ammo.bolt.lightning	Lightning Bolt	
+havels-ring	ring.equip-load	Havel's Ring	
+red-tearstone-ring	ring.tearstone.red	Red Tearstone Ring	
+darkmoon-blade-covenant-ring	covenant.darkmoon	Darkmoon Blade Covenant Ring	
+cat-covenant-ring	covenant.ds1.cat-covenant-ring	Cat Covenant Ring	
+chloranthy-ring	ring.chloranthy	Chloranthy Ring	
+flame-stoneplate-ring	ring.def.fire	Flame Stoneplate Ring	
+thunder-stoneplate-ring	ring.def.lightning	Thunder Stoneplate Ring	
+spell-stoneplate-ring	ring.def.magic	Spell Stoneplate Ring	
+speckled-stoneplate-ring	ring.def.all-elements	Speckled Stoneplate Ring	
+bloodbite-ring	ring.res.bleed	Bloodbite Ring	
+poisonbite-ring	ring.res.poison	Poisonbite Ring	
+tiny-beings-ring	ring.life	Tiny Being's Ring	
+cursebite-ring	ring.res.curse	Cursebite Ring	
+white-seance-ring	ring.attune.1	White Seance Ring	
+bellowing-dragoncrest-ring	ring.bellowing	Bellowing Dragoncrest Ring	
+dusk-crown-ring	ring.dusk-crown	Dusk Crown Ring	
+hornet-ring	ring.hornet	Hornet Ring	
+hawk-ring	ring.hawk	Hawk Ring	
+ring-of-steel-protection	ring.steel-protection	Ring of Steel Protection	
+covetous-gold-serpent-ring	ring.covetous-gold	Covetous Gold Serpent Ring	
+covetous-silver-serpent-ring	ring.covetous-silver	Covetous Silver Serpent Ring	
+slumbering-dragoncrest-ring	ring.slumbering	Slumbering Dragoncrest Ring	
+ring-of-fog	ring.stealth	Ring of Fog	
+rusted-iron-ring	ring.ds1.rusted-iron-ring	Rusted Iron Ring	
+ring-of-sacrifice	ring.sacrifice	Ring of Sacrifice	
+rare-ring-of-sacrifice	ring.sacrifice-rare	Rare Ring of Sacrifice	
+dark-wood-grain-ring	ring.dark-wood-grain	Dark Wood Grain Ring	
+ring-of-the-sun-princess	ring.hp-regen	Ring of the Sun Princess	
+old-witchs-ring	ring.ds1.old-witch-s-ring	Old Witch's Ring	
+covenant-of-artorias	covenant.ds1.covenant-of-artorias	Covenant of Artorias	
+orange-charred-ring	ring.ds1.orange-charred-ring	Orange Charred Ring	
+lingering-dragoncrest-ring	ring.lingering	Lingering Dragoncrest Ring	
+ring-of-the-evil-eye	ring.evil-eye	Ring of the Evil Eye	
+ring-of-favor-and-protection	ring.favor	Ring of Favor and Protection	
+leo-ring	ring.leo	Leo Ring	
+east-wood-grain-ring	ring.durability	East Wood Grain Ring	
+wolf-ring	ring.wolf	Wolf Ring	
+blue-tearstone-ring	ring.tearstone.blue	Blue Tearstone Ring	
+ring-of-the-suns-first-born	ring.sun-firstborn	Ring of the Sun's First Born	
+darkmoon-seance-ring	ring.attune.1	Darkmoon Seance Ring	
+calamity-ring	ring.calamity	Calamity Ring	
+white-sign-soapstone	mp.white-soapstone	White Sign Soapstone	
+red-sign-soapstone	mp.red-soapstone	Red Sign Soapstone	
+red-eye-orb-goods	mp.red-eye-orb	Red Eye Orb	
+black-separation-crystal-goods	mp.black-separation	Black Separation Crystal	
+orange-guidance-soapstone	mp.orange-soapstone	Orange Guidance Soapstone	
+book-of-the-guilty	goods.ds1.book-of-the-guilty	Book of the Guilty	
+eye-of-death	token.gravelord	Eye of Death	
+cracked-red-eye-orb	mp.cracked-red-eye-orb	Cracked Red Eye Orb	
+servant-roster	goods.ds1.servant-roster	Servant Roster	
+blue-eye-orb	mp.blue-eye-orb	Blue Eye Orb	
+dragon-eye	mp.dragon-eye	Dragon Eye	
+black-eye-orb-goods	goods.ds1.black-eye-orb	Black Eye Orb -	
+darksign-goods	tool.darksign	Darksign	
+purple-cowards-crystal	mp.purple-coward	Purple Coward's Crystal	
+estus-flask-goods	estus.flask	Estus Flask	
+estus-flask-drained	estus.flask	Estus Flask - Drained	
+estus-flask-plus-1-goods	estus.flask	Estus Flask +1	
+estus-flask-plus-1-drained	estus.flask	Estus Flask +1 - Drained	
+estus-flask-plus-2-goods	estus.flask	Estus Flask +2	
+estus-flask-plus-2-drained	estus.flask	Estus Flask +2 - Drained	
+estus-flask-plus-3-goods	estus.flask	Estus Flask +3	
+estus-flask-plus-3-drained	estus.flask	Estus Flask +3 - Drained	
+estus-flask-plus-4-goods	estus.flask	Estus Flask +4	
+estus-flask-plus-4-drained	estus.flask	Estus Flask +4 - Drained	
+estus-flask-plus-5-goods	estus.flask	Estus Flask +5	
+estus-flask-plus-5-drained	estus.flask	Estus Flask +5 - Drained	
+estus-flask-plus-6-goods	estus.flask	Estus Flask +6	
+estus-flask-plus-6-drained	estus.flask	Estus Flask +6 - Drained	
+estus-flask-plus-7-goods	estus.flask	Estus Flask +7	
+estus-flask-plus-7-drained	estus.flask	Estus Flask +7 - Drained	
+silver-pendant	tool.silver-pendant	Silver Pendant	52220000
+elizabeth-mushroom	heal.elizabeth-mushroom	Elizabeth Mushroom	
+divine-blessing	heal.divine-blessing	Divine Blessing	
+green-blossom	buff.green-blossom	Green Blossom	
+bloodred-moss-clump	cure.bleed	Bloodred Moss Clump	52270000
+purple-moss-clump	cure.poison	Purple Moss Clump	52271000
+blooming-purple-moss-clump	cure.toxic	Blooming Purple Moss Clump	52272000
+purging-stone	cure.curse	Purging Stone	
+egg-vermifuge	cure.egg	Egg Vermifuge	52275000
+repair-powder	item.repair-powder	Repair Powder	
+throwing-knife	throw.knife	Throwing Knife	
+poison-throwing-knife	throw.poison-knife	Poison Throwing Knife	
+firebomb	throw.firebomb	Firebomb	
+dung-pie	throw.dung-pie	Dung Pie	
+alluring-skull	throw.alluring-skull	Alluring Skull	
+lloyds-talisman	throw.no-heal-talisman	Lloyd's Talisman	
+black-firebomb	throw.black-firebomb	Black Firebomb	
+charcoal-pine-resin	buff.resin.fire	Charcoal Pine Resin	
+gold-pine-resin	buff.resin.lightning	Gold Pine Resin	
+transient-curse	buff.transient-curse	Transient Curse	
+rotten-pine-resin	buff.resin.poison	Rotten Pine Resin	
+homeward-bone	tool.homeward-bone	Homeward Bone	
+prism-stone	throw.prism-stone	Prism Stone	
+binoculars-goods	tool.binoculars	Binoculars	52371000
+indictment	goods.ds1.indictment	Indictment	
+souvenir-of-reprisal	token.protector	Souvenir of Reprisal	
+sunlight-medal	token.sunlight	Sunlight Medal	
+pendant	tool.pendant	Pendant	52376000
+dragon-head-stone	tool.dragon-head-stone	Dragon Head Stone	
+dragon-torso-stone	tool.dragon-torso-stone	Dragon Torso Stone	
+rubbish	tool.rubbish	Rubbish	
+copper-coin	goods.ds1.copper-coin	Copper Coin	52381000
+silver-coin	goods.ds1.silver-coin	Silver Coin	52382000
+gold-coin	goods.ds1.gold-coin	Gold Coin	52383000
+peculiar-doll	world.ds1.peculiar-doll	Peculiar Doll	52384000
+dried-finger-goods	tool.dried-finger	Dried Finger	
+fire-keeper-soul-goods	estus.bone	Fire Keeper Soul	
+soul-of-a-lost-undead	soul.200	Soul of a Lost Undead	
+large-soul-of-a-lost-undead	soul.400	Large Soul of a Lost Undead	
+soul-of-a-nameless-soldier@dsr	soul.800	Soul of a Nameless Soldier	
+soul-of-a-nameless-soldier@ds2	soul.800	Soul of a Nameless Soldier	
+soul-of-a-nameless-soldier@ds3	soul.2000	Soul of a Nameless Soldier	
+large-soul-of-a-nameless-soldier@dsr	soul.1000	Large Soul of a Nameless Soldier	
+large-soul-of-a-nameless-soldier@ds2	soul.1000	Large Soul of a Nameless Soldier	
+large-soul-of-a-nameless-soldier@ds3	soul.3000	Large Soul of a Nameless Soldier	
+soul-of-a-proud-knight	soul.2000	Soul of a Proud Knight	
+large-soul-of-a-proud-knight	soul.3000	Large Soul of a Proud Knight	
+soul-of-a-brave-warrior	soul.5000	Soul of a Brave Warrior	
+large-soul-of-a-brave-warrior	soul.8000	Large Soul of a Brave Warrior	
+soul-of-a-hero	soul.10000	Soul of a Hero	
+soul-of-a-great-hero	soul.20000	Soul of a Great Hero	
+humanity	restore.living	Humanity	
+twin-humanities	restore.living	Twin Humanities	
+hello-carving	mp.carving.hello	Hello Carving	
+thank-you-carving	mp.carving.thanks	Thank you Carving	
+very-good-carving	mp.carving.very-good	Very good! Carving	
+im-sorry-carving	mp.carving.sorry	I'm sorry Carving	
+help-me-carving	mp.carving.help	Help me! Carving	52514000
+soul-of-quelaag	boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	52700000
+soul-of-sif	boss-soul.ds1.soul-of-sif	Soul of Sif	52701000
+soul-of-gwyn-lord-of-cinder	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	52702000
+core-of-an-iron-golem	boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	52703000
+soul-of-ornstein	boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	52704000
+soul-of-the-moonlight-butterfly	boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	52705000
+soul-of-smough	boss-soul.ds1.soul-of-smough	Soul of Smough	52706000
+soul-of-priscilla	boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	52707000
+soul-of-gwyndolin	boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	52708000
+guardian-soul	boss-soul.ds1.guardian-soul	Guardian Soul	52709000
+soul-of-artorias	boss-soul.ds1.soul-of-artorias	Soul of Artorias	52710000
+soul-of-manus	boss-soul.ds1.soul-of-manus	Soul of Manus	52711000
+large-ember	world.ds1.large-ember	Large Ember	
+very-large-ember	world.ds1.very-large-ember	Very Large Ember	
+crystal-ember	world.ds1.crystal-ember	Crystal Ember	
+large-magic-ember	world.ds1.large-magic-ember	Large Magic Ember	
+enchanted-ember	world.ds1.enchanted-ember	Enchanted Ember	
+divine-ember	world.ds1.divine-ember	Divine Ember	
+large-divine-ember	world.ds1.large-divine-ember	Large Divine Ember	
+dark-ember	world.ds1.dark-ember	Dark Ember	
+large-flame-ember	world.ds1.large-flame-ember	Large Flame Ember	
+chaos-flame-ember	world.ds1.chaos-flame-ember	Chaos Flame Ember	
+titanite-shard	upgrade.t1	Titanite Shard	
+large-titanite-shard	upgrade.t2	Large Titanite Shard	
+green-titanite-shard	upgrade.t2	Green Titanite Shard	
+titanite-chunk	upgrade.t3	Titanite Chunk	
+blue-titanite-chunk	upgrade.t3	Blue Titanite Chunk	
+white-titanite-chunk	upgrade.t3	White Titanite Chunk	
+red-titanite-chunk	upgrade.t3	Red Titanite Chunk	
+titanite-slab	upgrade.t4	Titanite Slab	
+blue-titanite-slab	upgrade.t4	Blue Titanite Slab	
+white-titanite-slab	upgrade.t4	White Titanite Slab	
+red-titanite-slab	upgrade.t4	Red Titanite Slab	
+dragon-scale@dsr	upgrade.boss	Dragon Scale	
+dragon-scale@ds2	token.dragon-remnant	Dragon Scale	
+demon-titanite	upgrade.boss	Demon Titanite	
+twinkling-titanite@dsr	upgrade.unique	Twinkling Titanite	
+twinkling-titanite@ds2	upgrade.unique	Twinkling Titanite	
+twinkling-titanite@ds3	upgrade.boss	Twinkling Titanite	
+basement-key	world.ds1.basement-key	Basement Key	54001000
+crest-of-artorias	world.ds1.crest-of-artorias	Crest of Artorias	54002000
+cage-key	world.ds1.cage-key	Cage Key	54003000
+archive-tower-cell-key	world.ds1.archive-tower-cell-key	Archive Tower Cell Key	54004000
+archive-tower-giant-door-key	world.ds1.archive-tower-giant-door-key	Archive Tower Giant Door Key	54005000
+archive-tower-giant-cell-key	world.ds1.archive-tower-giant-cell-key	Archive Tower Giant Cell Key	54006000
+blighttown-key	world.ds1.blighttown-key	Blighttown Key	54007000
+key-to-new-londo-ruins	world.ds1.key-to-new-londo-ruins	Key to New Londo Ruins	54008000
+annex-key	world.ds1.annex-key	Annex Key	54009000
+dungeon-cell-key	world.ds1.dungeon-cell-key	Dungeon Cell Key	54010000
+big-pilgrims-key	world.ds1.big-pilgrim-s-key	Big Pilgrim's Key	54011000
+undead-asylum-f2-east-key	world.ds1.undead-asylum-f2-east-key	Undead Asylum F2 East Key	54012000
+key-to-the-seal	world.ds1.key-to-the-seal	Key to the Seal	54013000
+key-to-depths	world.ds1.key-to-depths	Key to Depths	54014000
+lift-chamber-key-goods	world.ds1.lift-chamber-key	Lift Chamber Key	54015000
+undead-asylum-f2-west-key	world.ds1.undead-asylum-f2-west-key	Undead Asylum F2 West Key	54016000
+mystery-key	world.ds1.mystery-key	Mystery Key	54017000
+sewer-chamber-key	world.ds1.sewer-chamber-key	Sewer Chamber Key	54018000
+watchtower-basement-key	world.ds1.watchtower-basement-key	Watchtower Basement Key	54019000
+archive-prison-extra-key	world.ds1.archive-prison-extra-key	Archive Prison Extra Key	54020000
+residence-key	world.ds1.residence-key	Residence Key	54021000
+crest-key	world.ds1.crest-key	Crest Key	54022000
+master-key	world.ds1.master-key	Master Key	54100000
+lord-soul	world.ds1.lord-soul	Lord Soul	54500000
+bequeathed-lord-soul-shard	world.ds1.bequeathed-lord-soul-shard	Bequeathed Lord Soul Shard	54502000
+lordvessel	world.ds1.lordvessel	Lordvessel	
+broken-pendant	world.ds1.broken-pendant	Broken Pendant	54520000
+weapon-smithbox	world.ds1.weapon-smithbox	Weapon Smithbox	
+armor-smithbox	world.ds1.armor-smithbox	Armor Smithbox	
+repairbox	world.ds1.repairbox	Repairbox	
+rite-of-kindling	estus.kindling	Rite of Kindling	
+bottomless-box	world.ds1.bottomless-box	Bottomless Box	
+iron-arrow	ammo.arrow.standard	Iron Arrow	
+magic-arrow	ammo.arrow.magic	Magic Arrow	
+lightning-arrow-ammo	ammo.arrow.lightning	Lightning Arrow	
+dark-arrow	ammo.arrow.dark	Dark Arrow	
+lacerating-arrow	ammo.arrow.bleed	Lacerating Arrow	
+iron-greatarrow	ammo.greatarrow.standard	Iron Greatarrow	
+lightning-greatarrow	ammo.greatarrow.lightning	Lightning Greatarrow	
+fire-greatarrow	ammo.greatarrow.fire	Fire Greatarrow	
+destructive-greatarrow	ammo.greatarrow.heavy	Destructive Greatarrow	
+magic-bolt	ammo.bolt.magic	Magic Bolt	
+fire-bolt	ammo.bolt.fire	Fire Bolt	
+dark-bolt	ammo.bolt.dark	Dark Bolt	
+life-ring	ring.life	Life Ring	
+life-ring-plus-1	ring.life	Life Ring+1	
+life-ring-plus-2	ring.life	Life Ring+2	
+life-ring-plus-3	ring.life	Life Ring+3	
+chloranthy-ring-plus-1	ring.chloranthy	Chloranthy Ring+1	
+chloranthy-ring-plus-2	ring.chloranthy	Chloranthy Ring+2	
+royal-soldiers-ring	ring.equip-load	Royal Soldier's Ring	
+royal-soldiers-ring-plus-1	ring.equip-load	Royal Soldier's Ring+1	
+royal-soldiers-ring-plus-2	ring.equip-load	Royal Soldier's Ring+2	
+first-dragon-ring	ring.ds2.first-dragon-ring	First Dragon Ring	
+second-dragon-ring	ring.ds2.second-dragon-ring	Second Dragon Ring	
+third-dragon-ring	ring.ds2.third-dragon-ring	Third Dragon Ring	
+ring-of-steel-protection-plus-1	ring.steel-protection	Ring of Steel Protection+1	
+ring-of-steel-protection-plus-2	ring.steel-protection	Ring of Steel Protection+2	
+spell-quartz-ring	ring.def.magic	Spell Quartz Ring	
+spell-quartz-ring-plus-1	ring.def.magic	Spell Quartz Ring+1	
+spell-quartz-ring-plus-2	ring.def.magic	Spell Quartz Ring+2	
+spell-quartz-ring-plus-3	ring.def.magic	Spell Quartz Ring+3	
+flame-quartz-ring	ring.def.fire	Flame Quartz Ring	
+flame-quartz-ring-plus-1	ring.def.fire	Flame Quartz Ring+1	
+flame-quartz-ring-plus-2	ring.def.fire	Flame Quartz Ring+2	
+flame-quartz-ring-plus-3	ring.def.fire	Flame Quartz Ring+3	
+thunder-quartz-ring	ring.def.lightning	Thunder Quartz Ring	
+thunder-quartz-ring-plus-1	ring.def.lightning	Thunder Quartz Ring+1	
+thunder-quartz-ring-plus-2	ring.def.lightning	Thunder Quartz Ring+2	
+thunder-quartz-ring-plus-3	ring.def.lightning	Thunder Quartz Ring+3	
+dark-quartz-ring	ring.def.dark	Dark Quartz Ring	
+dark-quartz-ring-plus-1	ring.def.dark	Dark Quartz Ring+1	
+dark-quartz-ring-plus-2	ring.def.dark	Dark Quartz Ring+2	
+dark-quartz-ring-plus-3	ring.def.dark	Dark Quartz Ring+3	
+poisonbite-ring-plus-1	ring.res.poison	Poisonbite Ring+1	
+bloodbite-ring-plus-1	ring.res.bleed	Bloodbite Ring+1	
+bracing-knuckle-ring	ring.durability	Bracing Knuckle Ring	
+bracing-knuckle-ring-plus-1	ring.durability	Bracing Knuckle Ring+1	
+bracing-knuckle-ring-plus-2	ring.durability	Bracing Knuckle Ring+2	
+ash-knuckle-ring	ring.ds2.ash-knuckle-ring	Ash Knuckle Ring	
+dispelling-ring	ring.ds2.dispelling-ring	Dispelling Ring	
+dispelling-ring-plus-1	ring.ds2.dispelling-ring	Dispelling Ring+1	
+ring-of-resistance	ring.res.ds2-resistance	Ring of Resistance	
+ring-of-resistance-plus-1	ring.res.ds2-resistance	Ring of Resistance+1	
+ring-of-blades	ring.ds2.ring-of-blades	Ring of Blades	
+ring-of-blades-plus-1	ring.ds2.ring-of-blades	Ring of Blades+1	
+ring-of-blades-plus-2	ring.ds2.ring-of-blades	Ring of Blades+2	
+ring-of-knowledge	ring.stat.int	Ring of Knowledge	
+ring-of-prayer	ring.stat.fth	Ring of Prayer	
+stone-ring	ring.ds2.stone-ring	Stone Ring	
+ring-of-giants	ring.ds2.ring-of-giants	Ring of Giants	
+ring-of-giants-plus-1	ring.ds2.ring-of-giants	Ring of Giants+1	
+ring-of-giants-plus-2	ring.ds2.ring-of-giants	Ring of Giants+2	
+old-leo-ring	ring.leo	Old Leo Ring	
+ring-of-soul-protection	ring.sacrifice	Ring of Soul Protection	
+ring-of-life-protection	ring.sacrifice-rare	Ring of Life Protection	
+lingering-dragoncrest-ring-plus-1	ring.lingering	Lingering Dragoncrest Ring+1	
+lingering-dragoncrest-ring-plus-2	ring.lingering	Lingering Dragoncrest Ring+2	
+clear-bluestone-ring	ring.cast-speed	Clear Bluestone Ring	
+clear-bluestone-ring-plus-1	ring.cast-speed	Clear Bluestone Ring+1	
+clear-bluestone-ring-plus-2	ring.cast-speed	Clear Bluestone Ring+2	
+northern-ritual-band	ring.northern-ritual	Northern Ritual Band	
+northern-ritual-band-plus-1	ring.northern-ritual	Northern Ritual Band+1	
+northern-ritual-band-plus-2	ring.northern-ritual	Northern Ritual Band+2	
+southern-ritual-band	ring.attune.1	Southern Ritual Band	
+southern-ritual-band-plus-1	ring.attune.1	Southern Ritual Band+1	
+southern-ritual-band-plus-2	ring.attune.1	Southern Ritual Band+2	
+covetous-gold-serpent-ring-plus-1	ring.covetous-gold	Covetous Gold Serpent Ring+1	
+covetous-gold-serpent-ring-plus-2	ring.covetous-gold	Covetous Gold Serpent Ring+2	
+covetous-silver-serpent-ring-plus-1	ring.covetous-silver	Covetous Silver Serpent Ring+1	
+covetous-silver-serpent-ring-plus-2	ring.covetous-silver	Covetous Silver Serpent Ring+2	
+ring-of-the-evil-eye-plus-1	ring.evil-eye	Ring of the Evil Eye+1	
+ring-of-the-evil-eye-plus-2	ring.evil-eye	Ring of the Evil Eye+2	
+ring-of-restoration	ring.hp-regen	Ring of Restoration	
+ring-of-binding	ring.ds2.ring-of-binding	Ring of Binding	
+silvercat-ring	ring.silvercat	Silvercat Ring	
+redeye-ring	ring.ds2.redeye-ring	Redeye Ring	
+gowers-ring-of-protection	ring.ds2.gower-s-ring-of-protection	Gower's Ring of Protection	
+name-engraved-ring	ring.ds2.name-engraved-ring	Name-engraved Ring	
+old-sun-ring	ring.ds2.old-sun-ring	Old Sun Ring	
+illusory-ring-of-a-conqueror	ring.ds2.illusory-ring-of-a-conqueror	Illusory Ring of a Conqueror	
+kings-ring	ring.ds2.king-s-ring	King's Ring	
+ring-of-the-dead	ring.ds2.ring-of-the-dead	Ring of the Dead	
+ring-of-thorns	ring.ds2.ring-of-thorns	Ring of Thorns	
+ring-of-thorns-plus-1	ring.ds2.ring-of-thorns	Ring of Thorns+1	
+ring-of-thorns-plus-2	ring.ds2.ring-of-thorns	Ring of Thorns+2	
+delicate-string	ring.ds2.delicate-string	Delicate String	
+white-ring	ring.ds2.white-ring	White Ring	
+ring-of-whispers	ring.ds2.ring-of-whispers	Ring of Whispers	
+illusory-ring-of-the-exalted	ring.ds2.illusory-ring-of-the-exalted	Illusory Ring of the Exalted	
+crest-of-the-rat	covenant.ds2.crest-of-the-rat	Crest of the Rat	
+bell-keepers-seal	covenant.ds2.bell-keeper-s-seal	Bell Keeper's Seal	
+guardians-seal	covenant.blue-sentinels	Guardian's Seal	
+crest-of-blood	covenant.ds2.crest-of-blood	Crest of Blood	
+blue-seal	covenant.way-of-blue	Blue Seal	
+abyss-seal	covenant.ds2.abyss-seal	Abyss Seal	
+vanquishers-seal	covenant.ds2.vanquisher-s-seal	Vanquisher's Seal	
+sun-seal	covenant.sunlight	Sun Seal	
+ancient-dragon-seal	covenant.ds2.ancient-dragon-seal	Ancient Dragon Seal	
+simpletons-ring	ring.ds2.simpleton-s-ring	Simpleton's Ring	
+strength-ring	ring.stat.str	Strength Ring	
+dexterity-ring	ring.stat.dex	Dexterity Ring	
+ivory-warrior-ring	ring.ds2.ivory-warrior-ring	Ivory Warrior Ring	
+sorcery-clutch-ring	ring.clutch.magic	Sorcery Clutch Ring	
+lightning-clutch-ring	ring.clutch.lightning	Lightning Clutch Ring	
+fire-clutch-ring	ring.clutch.fire	Fire Clutch Ring	
+dark-clutch-ring	ring.clutch.dark	Dark Clutch Ring	
+baneful-bird-ring	ring.ds2.baneful-bird-ring	Baneful Bird Ring	
+flynns-ring	ring.flynn	Flynn's Ring	
+ring-of-the-embedded	ring.ds2.ring-of-the-embedded	Ring of the Embedded	
+ring-of-the-living	ring.ds2.ring-of-the-living	Ring of the Living	
+yorghs-ring	ring.ds2.yorgh-s-ring	Yorgh's Ring	
+agape-ring	ring.ds2.agape-ring	Agape Ring	
+soldier-key	world.ds2.soldier-key	Soldier Key	
+key-to-kings-passage	world.ds2.key-to-king-s-passage	Key to King's Passage	
+bastille-key	world.ds2.bastille-key	Bastille Key	
+iron-key	world.ds2.iron-key	Iron Key	
+forgotten-key	world.ds2.forgotten-key	Forgotten Key	
+brightstone-key	world.ds2.brightstone-key	Brightstone Key	
+antiquated-key	world.ds2.antiquated-key	Antiquated Key	
+fang-key	world.ds2.fang-key	Fang Key	
+house-key	world.ds2.house-key	House Key	
+lenigrasts-key	world.ds2.lenigrast-s-key	Lenigrast's Key	
+smooth-silky-stone	tool.smooth-silky	Smooth & Silky Stone	
+small-smooth-silky-stone	tool.small-smooth-silky	Small Smooth & Silky Stone	
+rotunda-lockstone	world.ds2.rotunda-lockstone	Rotunda Lockstone	
+giants-kinship	world.ds2.giant-s-kinship	Giant's Kinship	
+ashen-mist-heart	world.ds2.ashen-mist-heart	Ashen Mist Heart	
+soul-of-a-giant	goods.ds2.soul-of-a-giant	Soul of a Giant	
+tseldora-den-key	world.ds2.tseldora-den-key	Tseldora Den Key	
+champions-tablet	token.champions-tablet	Champion's Tablet	
+ladder-miniature	world.ds2.ladder-miniature	Ladder Miniature	
+soul-vessel	tool.soul-vessel	Soul Vessel	
+undead-lockaway-key	world.ds2.undead-lockaway-key	Undead Lockaway Key	
+dull-ember	world.ds2.dull-ember	Dull Ember	
+crushed-eye-orb	mp.crushed-eye-orb	Crushed Eye Orb	
+simpletons-spice	goods.ds2.simpleton-s-spice	Simpleton's Spice	
+skeptics-spice	goods.ds2.skeptic-s-spice	Skeptic's Spice	
+aldia-key	world.ds2.aldia-key	Aldia Key	
+dragon-talon	world.ds2.dragon-talon	Dragon Talon	
+heavy-iron-key	world.ds2.heavy-iron-key	Heavy Iron Key	
+frozen-flower	world.ds2.frozen-flower	Frozen Flower	
+eternal-sanctum-key	world.ds2.eternal-sanctum-key	Eternal Sanctum Key	
+tower-key-goods	world.ds2.tower-key	Tower Key	
+garrison-ward-key	world.ds2.garrison-ward-key	Garrison Ward Key	
+dragon-stone	world.ds2.dragon-stone	Dragon Stone	
+scorching-iron-scepter	world.ds2.scorching-iron-scepter	Scorching Iron Scepter	
+smelter-wedge	goods.ds2.smelter-wedge	Smelter Wedge	
+soul-of-nadalia-bride-of-ash-goods	goods.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	
+eye-of-the-priestess	world.ds2.eye-of-the-priestess	Eye of the Priestess	
+lifegem	heal.lifegem	Lifegem	
+radiant-lifegem	heal.radiant-lifegem	Radiant Lifegem	
+old-radiant-lifegem	heal.old-radiant-lifegem	Old Radiant Lifegem	
+dried-root	heal.dried-root	Dried Root	
+amber-herb	heal.amber-herb	Amber Herb	
+twilight-herb	heal.twilight-herb	Twilight Herb	
+wilted-dusk-herb	heal.wilted-dusk-herb	Wilted Dusk Herb	
+poison-moss	cure.poison	Poison Moss	
+monastery-charm	buff.ds2.monastery-charm	Monastery Charm	
+dragon-charm	buff.ds2.dragon-charm	Dragon Charm	
+rouge-water	buff.ds2.rouge-water	Rouge Water	
+crimson-water	buff.ds2.crimson-water	Crimson Water	
+human-effigy	restore.living	Human Effigy	
+estus-flask-goods-ds2-60155000	estus.flask	Estus Flask	
+small-blue-burr	buff.def.magic	Small Blue Burr	
+small-yellow-burr	buff.def.lightning	Small Yellow Burr	
+small-orange-burr	buff.def.fire	Small Orange Burr	
+dark-troches	buff.def.dark	Dark Troches	
+common-fruit	buff.ds2.common-fruit	Common Fruit	
+red-leech-troches	buff.ds2.red-leech	Red Leech Troches	
+triclops-snake-troches	buff.ds2.triclops	Triclops Snake Troches	
+old-growth-balm	buff.ds2.old-growth-balm	Old Growth Balm	
+vine-balm	buff.ds2.vine-balm	Vine Balm	
+blackweed-balm	buff.ds2.blackweed-balm	Blackweed Balm	
+goldenfruit-balm	buff.ds2.goldenfruit-balm	Goldenfruit Balm	
+brightbug	buff.ds2.brightbug	Brightbug	
+aromatic-ooze	cure.aromatic-ooze	Aromatic Ooze	
+dark-pine-resin	buff.resin.dark	Dark Pine Resin	
+bleeding-serum	buff.resin.bleed	Bleeding Serum	
+rusted-coin	item.discovery	Rusted Coin	
+aged-feather	tool.return-unlimited	Aged Feather	
+silver-talisman	tool.silver-talisman	Silver Talisman	
+torch-goods	tool.torch	Torch	
+flame-butterfly	tool.flame-butterfly	Flame Butterfly	
+petrified-something	goods.ds2.petrified-something	Petrified Something	
+estus-shard	estus.shard	Estus Shard	
+sublime-bone-dust	estus.bone	Sublime Bone Dust	
+bonfire-ascetic	tool.bonfire-ascetic	Bonfire Ascetic	
+pharros-lockstone	tool.pharros-lockstone	Pharros' Lockstone	
+fragrant-branch-of-yore	tool.fragrant-branch	Fragrant Branch of Yore	
+fire-seed	upgrade.fire-seed	Fire Seed	
+witching-urn	throw.witching-urn	Witching Urn	
+lightning-urn	throw.lightning-urn	Lightning Urn	
+hexing-urn	throw.hexing-urn	Hexing Urn	
+lacerating-knife	throw.bleed-knife	Lacerating Knife	
+corrosive-urn	throw.corrosive-urn	Corrosive Urn	
+holy-water-urn	throw.holy-water-urn	Holy Water Urn	
+fading-soul	soul.50	Fading Soul	
+petrified-dragon-bone	upgrade.boss	Petrified Dragon Bone	
+faintstone	infuse.magic	Faintstone	
+boltstone	infuse.lightning	Boltstone	
+firedrake-stone	infuse.fire	Firedrake Stone	
+darknight-stone	infuse.dark	Darknight Stone	
+poison-stone	infuse.poison	Poison Stone	
+bleed-stone	infuse.bleed	Bleed Stone	
+raw-stone	infuse.raw	Raw Stone	
+magic-stone	infuse.enchanted	Magic Stone	
+old-mundane-stone	infuse.mundane	Old Mundane Stone	
+palestone	infuse.reset	Palestone	
+dried-fingers	tool.dried-finger	Dried Fingers	
+bone-of-order	token.bone-of-order	Bone of Order	
+small-white-sign-soapstone	mp.small-white-soapstone	Small White Sign Soapstone	
+cracked-blue-eye-orb	mp.blue-eye-orb	Cracked Blue Eye Orb	
+token-of-fidelity	token.protector	Token of Fidelity	
+token-of-spite	token.invader	Token of Spite	
+rat-tail	token.rat-tail	Rat Tail	
+awestone	token.awestone	Awestone	
+seed-of-a-giant-tree	tool.seed-giant-tree	Seed of a Giant Tree	
+petrified-egg	goods.ds2.petrified-egg	Petrified Egg	
+soul-of-the-pursuer	boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	
+soul-of-the-last-giant	boss-soul.ds2.soul-of-the-last-giant	Soul of the Last Giant	
+dragonrider-soul	boss-soul.ds2.dragonrider-soul	Dragonrider Soul	
+old-dragonslayer-soul	boss-soul.ds2.old-dragonslayer-soul	Old Dragonslayer Soul	
+flexile-sentry-soul	boss-soul.ds2.flexile-sentry-soul	Flexile Sentry Soul	
+ruin-sentinel-soul	boss-soul.ds2.ruin-sentinel-soul	Ruin Sentinel Soul	
+soul-of-the-lost-sinner	boss-soul.ds2.soul-of-the-lost-sinner	Soul of the Lost Sinner	
+executioners-chariot-soul	boss-soul.ds2.executioner-s-chariot-soul	Executioner's Chariot Soul	
+skeleton-lords-soul	boss-soul.ds2.skeleton-lord-s-soul	Skeleton Lord's Soul	
+covetous-demon-soul	boss-soul.ds2.covetous-demon-soul	Covetous Demon Soul	
+mytha-the-baneful-queen-soul	boss-soul.ds2.mytha-the-baneful-queen-soul	Mytha, the Baneful Queen Soul	
+smelter-demon-soul	boss-soul.ds2.smelter-demon-soul	Smelter Demon Soul	
+old-iron-king-soul	boss-soul.ds2.old-iron-king-soul	Old Iron King Soul	
+royal-rat-vanguard-soul	boss-soul.ds2.royal-rat-vanguard-soul	Royal Rat Vanguard Soul	
+soul-of-the-rotten	boss-soul.ds2.soul-of-the-rotten	Soul of the Rotten	
+scorpioness-najka-soul	boss-soul.ds2.scorpioness-najka-soul	Scorpioness Najka Soul	
+royal-rat-authority-soul	boss-soul.ds2.royal-rat-authority-soul	Royal Rat Authority Soul	
+soul-of-the-dukes-dear-freja	boss-soul.ds2.soul-of-the-duke-s-dear-freja	Soul of the Duke's Dear Freja	
+looking-glass-knight-soul	boss-soul.ds2.looking-glass-knight-soul	Looking Glass Knight Soul	
+demon-of-song-soul	boss-soul.ds2.demon-of-song-soul	Demon of Song Soul	
+soul-of-velstadt	boss-soul.ds2.soul-of-velstadt	Soul of Velstadt	
+soul-of-the-king	boss-soul.ds2.soul-of-the-king	Soul of the King	
+guardian-dragon-soul	boss-soul.ds2.guardian-dragon-soul	Guardian Dragon Soul	
+ancient-dragon-soul	boss-soul.ds2.ancient-dragon-soul	Ancient Dragon Soul	
+giant-lord-soul	boss-soul.ds2.giant-lord-soul	Giant Lord Soul	
+soul-of-nashandra	boss-soul.ds2.soul-of-nashandra	Soul of Nashandra	
+throne-defender-soul	boss-soul.ds2.throne-defender-soul	Throne Defender Soul	
+throne-watcher-soul	boss-soul.ds2.throne-watcher-soul	Throne Watcher Soul	
+darklurker-soul	boss-soul.ds2.darklurker-soul	Darklurker Soul	
+belfry-gargoyle-soul	boss-soul.ds2.belfry-gargoyle-soul	Belfry Gargoyle Soul	
+old-witch-soul	boss-soul.ds2.old-witch-soul	Old Witch Soul	
+old-king-soul	boss-soul.ds2.old-king-soul	Old King Soul	
+old-dead-one-soul	boss-soul.ds2.old-dead-one-soul	Old Dead One Soul	
+old-paledrake-soul	boss-soul.ds2.old-paledrake-soul	Old Paledrake Soul	
+soul-of-sinh-the-slumbering-dragon	boss-soul.ds2.soul-of-sinh-the-slumbering-dragon	Soul of Sinh, the Slumbering Dragon	
+soul-of-the-fume-knight	boss-soul.ds2.soul-of-the-fume-knight	Soul of the Fume Knight	
+soul-of-aava-the-kings-pet	boss-soul.ds2.soul-of-aava-the-king-s-pet	Soul of Aava, the King's Pet	
+soul-of-elana-squalid-queen	boss-soul.ds2.soul-of-elana-squalid-queen	Soul of Elana, Squalid Queen	
+soul-of-nadalia-bride-of-ash-goods-ds2-64540000	boss-soul.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	
+soul-of-alsanna-silent-oracle	boss-soul.ds2.soul-of-alsanna-silent-oracle	Soul of Alsanna, Silent Oracle	
+soul-of-sir-alonne	boss-soul.ds2.soul-of-sir-alonne	Soul of Sir Alonne	
+soul-of-the-ivory-king	boss-soul.ds2.soul-of-the-ivory-king	Soul of the Ivory King	
+soul-of-zallen-the-kings-pet	boss-soul.ds2.soul-of-zallen-the-king-s-pet	Soul of Zallen, the King's Pet	
+loyce-soul	boss-soul.ds2.loyce-soul	Loyce Soul	
+soul-of-lud-the-kings-pet	boss-soul.ds2.soul-of-lud-the-king-s-pet	Soul of Lud, the King's Pet	
+dragonslayer-greatarrow	ammo.greatarrow.standard	Dragonslayer Greatarrow	
+dragonslayer-lightning-arrow	ammo.greatarrow.lightning	Dragonslayer Lightning Arrow	
+onislayer-greatarrow	ammo.greatarrow.onislayer	Onislayer Greatarrow	
+millwood-greatarrow	ammo.greatarrow.heavy	Millwood Greatarrow	
+splintering-bolt	ammo.bolt.splintering	Splintering Bolt	
+exploding-bolt	ammo.bolt.fire	Exploding Bolt	
+blade-of-the-darkmoon	covenant.darkmoon	Blade of the Darkmoon	
+watchdogs-of-farron	covenant.ds3.watchdogs-of-farron	Watchdogs of Farron	
+aldrich-faithful	covenant.ds3.aldrich-faithful	Aldrich Faithful	
+warrior-of-sunlight	covenant.sunlight	Warrior of Sunlight	
+mound-makers	covenant.ds3.mound-makers	Mound-makers	
+way-of-blue	covenant.way-of-blue	Way of Blue	
+blue-sentinels	covenant.blue-sentinels	Blue Sentinels	
+rosarias-fingers	covenant.ds3.rosaria-s-fingers	Rosaria's Fingers	
+spears-of-the-church	covenant.ds3.spears-of-the-church	Spears of the Church	
+chloranthy-ring-plus-3	ring.chloranthy	Chloranthy Ring+3	
+havels-ring-plus-1	ring.equip-load	Havel's Ring+1	
+havels-ring-plus-2	ring.equip-load	Havel's Ring+2	
+havels-ring-plus-3	ring.equip-load	Havel's Ring+3	
+ring-of-favor	ring.favor	Ring of Favor	
+ring-of-favor-plus-1	ring.favor	Ring of Favor+1	
+ring-of-favor-plus-2	ring.favor	Ring of Favor+2	
+ring-of-favor-plus-3	ring.favor	Ring of Favor+3	
+ring-of-steel-protection-plus-3	ring.steel-protection	Ring of Steel Protection+3	
+flame-stoneplate-ring-plus-1	ring.def.fire	Flame Stoneplate Ring+1	
+flame-stoneplate-ring-plus-2	ring.def.fire	Flame Stoneplate Ring+2	
+thunder-stoneplate-ring-plus-1	ring.def.lightning	Thunder Stoneplate Ring+1	
+thunder-stoneplate-ring-plus-2	ring.def.lightning	Thunder Stoneplate Ring+2	
+magic-stoneplate-ring	ring.def.magic	Magic Stoneplate Ring	
+magic-stoneplate-ring-plus-1	ring.def.magic	Magic Stoneplate Ring+1	
+magic-stoneplate-ring-plus-2	ring.def.magic	Magic Stoneplate Ring+2	
+dark-stoneplate-ring	ring.def.dark	Dark Stoneplate Ring	
+dark-stoneplate-ring-plus-1	ring.def.dark	Dark Stoneplate Ring+1	
+dark-stoneplate-ring-plus-2	ring.def.dark	Dark Stoneplate Ring+2	
+speckled-stoneplate-ring-plus-1	ring.def.all-elements	Speckled Stoneplate Ring+1	
+fleshbite-ring	ring.res.all	Fleshbite Ring	
+fleshbite-ring-plus-1	ring.res.all	Fleshbite Ring+1	
+wood-grain-ring	ring.durability	Wood Grain Ring	
+wood-grain-ring-plus-1	ring.durability	Wood Grain Ring+1	
+wood-grain-ring-plus-2	ring.durability	Wood Grain Ring+2	
+scholar-ring	ring.stat.int	Scholar Ring	
+priestess-ring	ring.stat.fth	Priestess Ring	
+wolf-ring-plus-1	ring.wolf	Wolf Ring+1	
+wolf-ring-plus-2	ring.wolf	Wolf Ring+2	
+wolf-ring-plus-3	ring.wolf	Wolf Ring+3	
+young-dragon-ring	ring.ds3.young-dragon-ring	Young Dragon Ring	
+great-swamp-ring	ring.ds3.great-swamp-ring	Great Swamp Ring	
+witchs-ring	ring.ds3.witch-s-ring	Witch's Ring	
+mornes-ring	ring.ds3.morne-s-ring	Morne's Ring	
+sage-ring	ring.cast-speed	Sage Ring	
+sage-ring-plus-1	ring.cast-speed	Sage Ring+1	
+sage-ring-plus-2	ring.cast-speed	Sage Ring+2	
+saints-ring	ring.attune.1	Saint's Ring	
+deep-ring	ring.attune.1	Deep Ring	
+darkmoon-ring	ring.attune.2	Darkmoon Ring	
+covetous-gold-serpent-ring-plus-3	ring.covetous-gold	Covetous Gold Serpent Ring+3	
+covetous-silver-serpent-ring-plus-3	ring.covetous-silver	Covetous Silver Serpent Ring+3	
+sun-princess-ring	ring.hp-regen	Sun Princess Ring	
+skull-ring	ring.ds3.skull-ring	Skull Ring	
+untrue-white-ring	ring.ds3.untrue-white-ring	Untrue White Ring	
+carthus-milkring	ring.ds3.carthus-milkring	Carthus Milkring	
+knights-ring	ring.stat.str	Knight's Ring	
+hunters-ring	ring.stat.dex	Hunter's Ring	
+knight-slayers-ring	ring.ds3.knight-slayer-s-ring	Knight Slayer's Ring	
+magic-clutch-ring	ring.clutch.magic	Magic Clutch Ring	
+prisoners-chain	ring.ds3.prisoner-s-chain	Prisoner's Chain	
+untrue-dark-ring	ring.ds3.untrue-dark-ring	Untrue Dark Ring	
+obscuring-ring	ring.stealth	Obscuring Ring	
+ring-of-the-evil-eye-plus-3	ring.evil-eye	Ring of the Evil Eye+3	
+farron-ring	ring.ds3.farron-ring	Farron Ring	
+aldrichs-ruby	ring.ds3.aldrich-s-ruby	Aldrich's Ruby	
+aldrichs-sapphire	ring.ds3.aldrich-s-sapphire	Aldrich's Sapphire	
+lloyds-sword-ring	ring.ds3.lloyd-s-sword-ring	Lloyd's Sword Ring	
+lloyds-shield-ring	ring.ds3.lloyd-s-shield-ring	Lloyd's Shield Ring	
+estus-ring	ring.estus	Estus Ring	
+ashen-estus-ring	ring.ashen-estus	Ashen Estus Ring	
+horsehoof-ring	ring.ds3.horsehoof-ring	Horsehoof Ring	
+carthus-bloodring	ring.ds3.carthus-bloodring	Carthus Bloodring	
+reversal-ring	ring.ds3.reversal-ring	Reversal Ring	
+pontiffs-right-eye	ring.ds3.pontiff-s-right-eye	Pontiff's Right Eye	
+pontiffs-left-eye	ring.ds3.pontiff-s-left-eye	Pontiff's Left Eye	
+dragonscale-ring	ring.ds3.dragonscale-ring	Dragonscale Ring	
+chillbite-ring	ring.res.frost	Chillbite Ring	
+red-eye-orb-goods-ds3-102	mp.red-eye-orb	Red Eye Orb	
+black-separation-crystal-goods-ds3-103	mp.black-separation	Black Separation Crystal	
+roster-of-knights	goods.ds3.roster-of-knights	Roster of Knights	
+black-eye-orb-goods-ds3-115	goods.ds3.black-eye-orb	Black Eye Orb	
+darksign-goods-ds3-117	tool.darksign	Darksign	
+way-of-white-circlet	mp.way-of-white-circlet	Way of White Circlet	
+estus-flask-goods-ds3-150	estus.flask	Estus Flask	
+estus-flask-plus-1-goods-ds3-152	estus.flask	Estus Flask+1	
+estus-flask-plus-2-goods-ds3-154	estus.flask	Estus Flask+2	
+estus-flask-plus-3-goods-ds3-156	estus.flask	Estus Flask+3	
+estus-flask-plus-4-goods-ds3-158	estus.flask	Estus Flask+4	
+estus-flask-plus-5-goods-ds3-160	estus.flask	Estus Flask+5	
+estus-flask-plus-6-goods-ds3-162	estus.flask	Estus Flask+6	
+estus-flask-plus-7-goods-ds3-164	estus.flask	Estus Flask+7	
+estus-flask-plus-8	estus.flask	Estus Flask+8	
+estus-flask-plus-9	estus.flask	Estus Flask+9	
+estus-flask-plus-10	estus.flask	Estus Flask+10	
+ashen-estus-flask	estus.ashen	Ashen Estus Flask	
+ashen-estus-flask-plus-1	estus.ashen	Ashen Estus Flask+1	
+ashen-estus-flask-plus-2	estus.ashen	Ashen Estus Flask+2	
+ashen-estus-flask-plus-3	estus.ashen	Ashen Estus Flask+3	
+ashen-estus-flask-plus-4	estus.ashen	Ashen Estus Flask+4	
+ashen-estus-flask-plus-5	estus.ashen	Ashen Estus Flask+5	
+ashen-estus-flask-plus-6	estus.ashen	Ashen Estus Flask+6	
+ashen-estus-flask-plus-7	estus.ashen	Ashen Estus Flask+7	
+ashen-estus-flask-plus-8	estus.ashen	Ashen Estus Flask+8	
+ashen-estus-flask-plus-9	estus.ashen	Ashen Estus Flask+9	
+ashen-estus-flask-plus-10	estus.ashen	Ashen Estus Flask+10	
+hidden-blessing	buff.hidden-blessing	Hidden Blessing	
+budding-green-blossom	buff.budding-green-blossom	Budding Green Blossom	
+rime-blue-moss-clump	cure.frost	Rime-blue Moss Clump	
+kukri	throw.bleed-knife	Kukri	
+undead-hunter-charm	throw.no-heal-talisman	Undead Hunter Charm	
+rope-firebomb	throw.rope-firebomb	Rope Firebomb	
+rope-black-firebomb	throw.rope-black-firebomb	Rope Black Firebomb	
+stalk-dung-pie	throw.stalk-dung-pie	Stalk Dung Pie	
+duel-charm	throw.duel-charm	Duel Charm	
+church-guardian-shiv	throw.church-shiv	Church Guardian Shiv	
+human-pine-resin	buff.resin.dark	Human Pine Resin	
+carthus-rouge	buff.resin.bleed	Carthus Rouge	
+pale-pine-resin	buff.resin.magic	Pale Pine Resin	
+charcoal-pine-bundle	buff.bundle.fire	Charcoal Pine Bundle	
+gold-pine-bundle	buff.bundle.lightning	Gold Pine Bundle	
+coiled-sword-fragment	tool.return-unlimited	Coiled Sword Fragment	
+wolfs-blood-swordgrass	token.wolfs-blood	Wolf's Blood Swordgrass	
+human-dregs	token.human-dregs	Human Dregs	
+forked-pale-tongue	mp.forked-pale-tongue	Forked Pale Tongue	
+proof-of-a-concord-well-kept	mp.concord-well-kept	Proof of a Concord Well Kept	
+proof-of-a-concord-kept	token.protector	Proof of a Concord Kept	
+pale-tongue	token.invader	Pale Tongue	
+vertebra-shackle	token.vertebra	Vertebra Shackle	
+filianores-spear-ornament	token.filianore	Filianore's Spear Ornament	
+dried-finger-goods-ds3-385	tool.dried-finger	Dried Finger	
+twinkling-dragon-head-stone	tool.twinkling-dragon-head	Twinkling Dragon Head Stone	
+twinkling-dragon-torso-stone	tool.twinkling-dragon-torso	Twinkling Dragon Torso Stone	
+fire-keeper-soul-goods-ds3-390	world.ds3.fire-keeper-soul	Fire Keeper Soul	
+soul-of-a-deserted-corpse	soul.200	Soul of a Deserted Corpse	
+large-soul-of-a-deserted-corpse	soul.400	Large Soul of a Deserted Corpse	
+soul-of-an-unknown-traveler	soul.800	Soul of an Unknown Traveler	
+large-soul-of-an-unknown-traveler	soul.1000	Large Soul of an Unknown Traveler	
+soul-of-a-weary-warrior	soul.5000	Soul of a Weary Warrior	
+large-soul-of-a-weary-warrior	soul.8000	Large Soul of a Weary Warrior	
+soul-of-a-crestfallen-knight	soul.10000	Soul of a Crestfallen Knight	
+large-soul-of-a-crestfallen-knight	soul.20000	Large Soul of a Crestfallen Knight	
+soul-of-a-proud-paladin	soul.500	Soul of a Proud Paladin	
+large-soul-of-a-proud-paladin	soul.1000	Large Soul of a Proud Paladin	
+soul-of-an-intrepid-hero	soul.2000	Soul of an Intrepid Hero	
+large-soul-of-an-intrepid-hero	soul.2500	Large Soul of an Intrepid Hero	
+soul-of-a-seasoned-warrior	soul.5000	Soul of a Seasoned Warrior	
+large-soul-of-a-seasoned-warrior	soul.7500	Large Soul of a Seasoned Warrior	
+soul-of-an-old-hand	soul.12500	Soul of an Old Hand	
+soul-of-a-venerable-old-hand	soul.20000	Soul of a Venerable Old Hand	
+soul-of-a-champion	soul.25000	Soul of a Champion	
+soul-of-a-great-champion	soul.50000	Soul of a Great Champion	
+mossfruit	buff.mossfruit	Mossfruit	
+young-white-branch	buff.young-white-branch	Young White Branch	
+siegbrau	buff.siegbrau	Siegbräu	
+rusted-gold-coin	item.discovery-gold	Rusted Gold Coin	
+blue-bug-pellet	buff.def.magic	Blue Bug Pellet	
+red-bug-pellet	buff.def.fire	Red Bug Pellet	
+yellow-bug-pellet	buff.def.lightning	Yellow Bug Pellet	
+black-bug-pellet	buff.def.dark	Black Bug Pellet	
+dark-sigil	tool.dark-sigil	Dark Sigil	
+ember	restore.living	Ember	
+ritual-spear-fragment	goods.ds3.ritual-spear-fragment	Ritual Spear Fragment	
+divine-spear-fragment	goods.ds3.divine-spear-fragment	Divine Spear Fragment	
+soul-of-champion-gundyr	boss-soul.ds3.soul-of-champion-gundyr	Soul of Champion Gundyr	
+soul-of-the-dancer	boss-soul.ds3.soul-of-the-dancer	Soul of the Dancer	
+soul-of-a-crystal-sage	boss-soul.ds3.soul-of-a-crystal-sage	Soul of a Crystal Sage	
+soul-of-the-blood-of-the-wolf	boss-soul.ds3.soul-of-the-blood-of-the-wolf	Soul of the Blood of the Wolf	
+soul-of-consumed-oceiros	boss-soul.ds3.soul-of-consumed-oceiros	Soul of Consumed Oceiros	
+soul-of-boreal-valley-vordt	boss-soul.ds3.soul-of-boreal-valley-vordt	Soul of Boreal Valley Vordt	
+soul-of-the-old-demon-king	boss-soul.ds3.soul-of-the-old-demon-king	Soul of the Old Demon King	
+soul-of-dragonslayer-armour	boss-soul.ds3.soul-of-dragonslayer-armour	Soul of Dragonslayer Armour	
+soul-of-the-nameless-king	boss-soul.ds3.soul-of-the-nameless-king	Soul of the Nameless King	
+soul-of-pontiff-sulyvahn	boss-soul.ds3.soul-of-pontiff-sulyvahn	Soul of Pontiff Sulyvahn	
+soul-of-aldrich	boss-soul.ds3.soul-of-aldrich	Soul of Aldrich	
+soul-of-high-lord-wolnir	boss-soul.ds3.soul-of-high-lord-wolnir	Soul of High Lord Wolnir	
+soul-of-the-rotted-greatwood	boss-soul.ds3.soul-of-the-rotted-greatwood	Soul of the Rotted Greatwood	
+soul-of-rosaria	boss-soul.ds3.soul-of-rosaria	Soul of Rosaria	
+soul-of-the-deacons-of-the-deep	boss-soul.ds3.soul-of-the-deacons-of-the-deep	Soul of the Deacons of the Deep	
+soul-of-the-twin-princes	boss-soul.ds3.soul-of-the-twin-princes	Soul of the Twin Princes	
+soul-of-yhorm-the-giant	boss-soul.ds3.soul-of-yhorm-the-giant	Soul of Yhorm the Giant	
+soul-of-the-lords	boss-soul.ds3.soul-of-the-lords	Soul of the Lords	
+soul-of-a-demon	boss-soul.ds3.soul-of-a-demon	Soul of a Demon	
+soul-of-a-stray-demon	boss-soul.ds3.soul-of-a-stray-demon	Soul of a Stray Demon	
+soul-of-sister-friede	boss-soul.ds3.soul-of-sister-friede	Soul of Sister Friede	
+soul-of-slave-knight-gael	boss-soul.ds3.soul-of-slave-knight-gael	Soul of Slave Knight Gael	
+soul-of-the-demon-prince	boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	
+soul-of-darkeater-midir	boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	
+titanite-scale	upgrade.unique	Titanite Scale	
+heavy-gem	infuse.heavy	Heavy Gem	
+sharp-gem	infuse.sharp	Sharp Gem	
+refined-gem	infuse.refined	Refined Gem	
+crystal-gem	infuse.magic	Crystal Gem	
+simple-gem	infuse.simple	Simple Gem	
+fire-gem	infuse.fire	Fire Gem	
+chaos-gem	infuse.chaos	Chaos Gem	
+lightning-gem	infuse.lightning	Lightning Gem	
+deep-gem	infuse.deep	Deep Gem	
+dark-gem	infuse.dark	Dark Gem	
+poison-gem	infuse.poison	Poison Gem	
+blood-gem	infuse.bleed	Blood Gem	
+raw-gem	infuse.raw	Raw Gem	
+blessed-gem	infuse.blessed	Blessed Gem	
+hollow-gem	infuse.mundane	Hollow Gem	
+shriving-stone	infuse.reset	Shriving Stone	
+lift-chamber-key-goods-ds3-2001	world.ds3.lift-chamber-key	Lift Chamber Key	
+small-doll	world.ds3.small-doll	Small Doll	
+jailbreakers-key	world.ds3.jailbreaker-s-key	Jailbreaker's Key	
+jailers-key-ring	world.ds3.jailer-s-key-ring	Jailer's Key Ring	
+grave-key	world.ds3.grave-key	Grave Key	
+cell-key	world.ds3.cell-key	Cell Key	
+dungeon-ground-floor-key	world.ds3.dungeon-ground-floor-key	Dungeon Ground Floor Key	
+old-cell-key	world.ds3.old-cell-key	Old Cell Key	
+tower-key-goods-ds3-2013	world.ds3.tower-key	Tower Key	
+grand-archives-key	world.ds3.grand-archives-key	Grand Archives Key	
+small-lothric-banner	world.ds3.small-lothric-banner	Small Lothric Banner	
+farron-coal	world.ds3.farron-coal	Farron Coal	
+sages-coal	world.ds3.sage-s-coal	Sage's Coal	
+giants-coal	world.ds3.giant-s-coal	Giant's Coal	
+profaned-coal	world.ds3.profaned-coal	Profaned Coal	
+morticians-ashes	world.ds3.mortician-s-ashes	Mortician's Ashes	
+dreamchasers-ashes	world.ds3.dreamchaser-s-ashes	Dreamchaser's Ashes	
+paladins-ashes	world.ds3.paladin-s-ashes	Paladin's Ashes	
+grave-wardens-ashes	world.ds3.grave-warden-s-ashes	Grave Warden's Ashes	
+greirats-ashes	world.ds3.greirat-s-ashes	Greirat's Ashes	
+orbecks-ashes	world.ds3.orbeck-s-ashes	Orbeck's Ashes	
+cornyxs-ashes	world.ds3.cornyx-s-ashes	Cornyx's Ashes	
+karlas-ashes	world.ds3.karla-s-ashes	Karla's Ashes	
+irinas-ashes	world.ds3.irina-s-ashes	Irina's Ashes	
+yurias-ashes	world.ds3.yuria-s-ashes	Yuria's Ashes	
+basin-of-vows	world.ds3.basin-of-vows	Basin of Vows	
+lorettas-bone	goods.ds3.loretta-s-bone	Loretta's Bone	
+braille-divine-tome-of-carim	world.ds3.braille-divine-tome-of-carim	Braille Divine Tome of Carim	
+braille-divine-tome-of-lothric	world.ds3.braille-divine-tome-of-lothric	Braille Divine Tome of Lothric	
+braille-divine-sunlight-tome	world.ds3.braille-divine-sunlight-tome	Braille Divine Sunlight Tome	
+cinders-of-a-lord	world.ds3.cinders-of-a-lord	Cinders of a Lord	
+great-swamp-pyromancy-tome	world.ds3.great-swamp-pyromancy-tome	Great Swamp Pyromancy Tome	
+carthus-pyromancy-tome	world.ds3.carthus-pyromancy-tome	Carthus Pyromancy Tome	
+izalith-pyromancy-tome	world.ds3.izalith-pyromancy-tome	Izalith Pyromancy Tome	
+quelana-pyromancy-tome	world.ds3.quelana-pyromancy-tome	Quelana Pyromancy Tome	
+grave-warden-pyromancy-tome	world.ds3.grave-warden-pyromancy-tome	Grave Warden Pyromancy Tome	
+sages-scroll	world.ds3.sage-s-scroll	Sage's Scroll	
+logans-scroll	world.ds3.logan-s-scroll	Logan's Scroll	
+crystal-scroll	world.ds3.crystal-scroll	Crystal Scroll	
+transposing-kiln	world.ds3.transposing-kiln	Transposing Kiln	
+coiled-sword	world.ds3.coiled-sword	Coiled Sword	
+eyes-of-a-fire-keeper	world.ds3.eyes-of-a-fire-keeper	Eyes of a Fire Keeper	
+sword-of-avowal	world.ds3.sword-of-avowal	Sword of Avowal	
+golden-scroll	world.ds3.golden-scroll	Golden Scroll	
+hawkwoods-swordgrass	world.ds3.hawkwood-s-swordgrass	Hawkwood's Swordgrass	
+undead-bone-shard	estus.bone	Undead Bone Shard	
+deep-braille-divine-tome	world.ds3.deep-braille-divine-tome	Deep Braille Divine Tome	
+londor-braille-divine-tome	world.ds3.londor-braille-divine-tome	Londor Braille Divine Tome	
+excrement-covered-ashes	world.ds3.excrement-covered-ashes	Excrement-covered Ashes	
+prisoner-chiefs-ashes	world.ds3.prisoner-chief-s-ashes	Prisoner Chief's Ashes	
+xanthous-ashes	world.ds3.xanthous-ashes	Xanthous Ashes	
+hollows-ashes	world.ds3.hollow-s-ashes	Hollow's Ashes	
+patches-ashes	world.ds3.patches-ashes	Patches' Ashes	
+dragon-chasers-ashes	world.ds3.dragon-chaser-s-ashes	Dragon Chaser's Ashes	
+easterners-ashes	world.ds3.easterner-s-ashes	Easterner's Ashes	
+champions-bones	world.ds3.champion-s-bones	Champion's Bones	
+captains-ashes	world.ds3.captain-s-ashes	Captain's Ashes	
+contraption-key	world.ds3.contraption-key	Contraption Key	
+small-envoy-banner	world.ds3.small-envoy-banner	Small Envoy Banner	
+old-womans-ashes	world.ds3.old-woman-s-ashes	Old Woman's Ashes	
+blood-of-the-dark-soul	world.ds3.blood-of-the-dark-soul	Blood of the Dark Soul	
+young-grass-dew	world.ds3.young-grass-dew	Young Grass Dew	

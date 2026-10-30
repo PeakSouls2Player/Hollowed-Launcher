@@ -1,0 +1,776 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using DSCollection.Core.Games.Ds2;
+using DSCollection.Core.Games.Ds3;
+using DSCollection.Core.Games.Dsr;
+using DSCollection.Core.Launch;
+using DSCollection.Core.Migration;
+using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
+using DSCollection.Core.Stats;
+
+namespace DSCollection.Launcher.Model.Launch;
+
+/// <summary>
+/// Pre-launch step that writes the master character into the game's save, after <see cref="PendingLoadoutStep"/>:
+///  1. reads the save and, when the master is linked to this game and current there, reads back what was played in the
+///     linked slot (Migrator.ReadBack); a first launch with no master imports the slot instead;
+///  2. applies the loadout edited in the inventory screen (<see cref="LaunchRequest.Loadout"/>) to the master;
+///  3. plans the slot (Migrator.Plan), backs the save up (last <see cref="KeepSaveBackups"/> per game under
+///     backups\&lt;game&gt;\), writes a temp file next to the save with the game's writer, asking for MakeLastPlayed and
+///     falling back without it when the writer refuses it (recorded in the sync record: the auto-boot cannot rely on
+///     Continue then);
+///  4. checks the temp file independently (BND4 walk, re-read against the plan, other slots unchanged), and only then
+///     moves it over the save and stores the committed master (character.json, backed up first).
+/// Any problem aborts the launch and leaves the save exactly as it was. Design: docs/research/launcher-save-sync.md.
+/// </summary>
+public sealed class SaveWriteStep : IPreLaunchStep
+{
+    public const int DefaultKeepSaveBackups = 20;
+
+    readonly CharacterStore _store;
+    readonly Lazy<Migrator> _migrator;
+
+    public SaveWriteStep(CharacterStore? store = null, Migrator? migrator = null)
+    {
+        _store = store ?? new CharacterStore();
+        _migrator = new Lazy<Migrator>(() => migrator ?? new Migrator());
+    }
+
+    public string Name => "Save sync";
+
+    public CharacterStore Store => _store;
+
+    /// <summary>Save backups kept per game (oldest deleted first).</summary>
+    public int KeepSaveBackups { get; init; } = DefaultKeepSaveBackups;
+
+    /// <summary>Ask the writer to make the slot the one the title screen's Continue loads (the auto-boot relies on it).</summary>
+    public bool MakeLastPlayed { get; init; } = true;
+
+    /// <summary>The writer for a game (allowMods = false for the vanilla DS3 save DS30000.sl2). Tests replace it.</summary>
+    public Func<Game, bool, ISaveWriter> WriterFactory { get; init; } = DefaultWriter;
+
+    /// <summary>Whether the game is running now (its save must not be replaced under it). Tests replace it.</summary>
+    public Func<Game, bool> IsGameRunning { get; init; } = DefaultIsRunning;
+
+    public Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
+
+    /// <summary>
+    /// Write a stale linked slot over even though it was played since the launcher last wrote or read it (souls, stats or
+    /// items changed there): those changes are lost. Default false: the launch is refused and says what changed. Passed to
+    /// <see cref="MigrationOptions.DiscardUnsyncedTargetChanges"/>. For a UI "write over it anyway" after the player saw
+    /// the refusal; never set it by default.
+    /// </summary>
+    public bool DiscardUnsyncedChanges { get; init; }
+
+    /// <summary>What the last run did, in full (the step's message is one line).</summary>
+    public SaveWriteReport? LastReport { get; private set; }
+
+    public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel) =>
+        Task.Run(() =>
+        {
+            var report = new SaveWriteReport { Game = request.Game };
+            StepResult r;
+            // The store's gate: a read-back still running after a game exited must not save its master over this one.
+            try { lock (_store.Gate) r = Run(request, report, cancel); }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                // Run cleans up its temp file itself; reaching here means nothing was replaced.
+                report.Problems.Add($"{ex.GetType().Name}: {ex.Message}");
+                r = StepResult.Abort($"save sync failed, {GameInfo.Of(request.Game).Short} save left as it was: {ex.Message}");
+            }
+            report.Ok = r.Ok;
+            report.Message = r.Message;
+            LastReport = report;
+            return r;
+        }, cancel);
+
+    StepResult Abort(SaveWriteReport rep, string why)
+    {
+        rep.Problems.Add(why);
+        return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Short} save was not changed.");
+    }
+
+    StepResult Run(LaunchRequest request, SaveWriteReport rep, CancellationToken cancel)
+    {
+        var game = request.Game;
+        string gs = GameInfo.Of(game).Short;
+        var notes = rep.Notes;
+
+        // ---- the master and what the launcher last did in this game
+        LauncherCharacter? master;
+        try { master = _store.Load(); }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
+        { return Abort(rep, $"{_store.Path} cannot be read ({ex.Message}); fix or restore it from {_store.BackupDirectory}"); }
+        var record = SaveSyncRecord.Load(_store.Directory, game, notes);
+        var link = master?.Links.GetValueOrDefault(game);
+
+        string? savePath = request.SavePath ?? record?.SavePath;
+        int? slot = link?.Slot ?? request.Slot;
+        if (savePath == null || slot == null)
+        {
+            if (master == null) return StepResult.Done("no character loaded and no master character yet: nothing to write");
+            return Abort(rep, $"'{master.Name}' is not in {gs} yet and no save slot is chosen for {gs}: pick the save and a character slot to write over in the inventory or Settings");
+        }
+        savePath = Path.GetFullPath(savePath);
+        rep.SavePath = savePath;
+        rep.Slot = slot.Value;
+        if (link != null && request.Slot is int asked && asked != link.Slot)
+            return Abort(rep, $"the master character is linked to {gs} slot {Menu(game, link.Slot)}, but slot {Menu(game, asked)} is selected; select slot {Menu(game, link.Slot)} (writing another slot would leave the progress in slot {Menu(game, link.Slot)} behind)");
+        if (link != null && record != null && !SamePath(record.SavePath, savePath))
+            return Abort(rep, $"the master character is linked to {record.SavePath}, not {savePath}; select that save again");
+        // One game at a time: a game still running would read back after this write and leave this game's slot stale.
+        if (ItemCatalog.AllGames.Where(IsGameRunning).Select(g => (Game?)g).FirstOrDefault() is Game running)
+            return Abort(rep, $"{GameInfo.Of(running).Name} is running; quit it first (one game at a time keeps the shared character consistent)");
+        if (!File.Exists(savePath)) return Abort(rep, $"{savePath} does not exist");
+
+        // ---- read the save (and make sure nothing holds it open)
+        byte[] original;
+        try
+        {
+            using (new FileStream(savePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            original = File.ReadAllBytes(savePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { return Abort(rep, $"{savePath} is in use or cannot be opened ({ex.Message})"); }
+        string sha0 = Sha(original);
+        IReadOnlyList<GameCharacter> before;
+        try { before = MigrationSaves.Read(game, savePath); }
+        catch (Exception ex) when (SaveSyncIo.IsReadFailure(ex)) { return Abort(rep, $"{savePath} cannot be read as a {gs} save ({ex.Message})"); }
+        if (Sha(File.ReadAllBytes(savePath)) != sha0) return Abort(rep, $"{savePath} changed while it was being read");
+        var current = before.SingleOrDefault(c => c.Slot == slot.Value);
+        if (current == null) return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} of {savePath} holds no character (the writers write over an existing character, they never create one)");
+        if (master != null && link != null && !SameCharacter(master.Name, current.Name))
+            return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} of {savePath} holds '{current.Name}', not the master character '{master.Name}' (another save or a recreated character?); select the save the master was written to");
+        cancel.ThrowIfCancellationRequested();
+
+        var m = _migrator.Value;
+        // ---- 1. read back what was played in the linked slot, or import a first character
+        bool loadoutApplies;
+        if (master == null)
+        {
+            string? cls = MigrationSaves.StartingClass(game, savePath, slot.Value);
+            if (cls == null) return Abort(rep, $"the starting class of {gs} slot {Menu(game, slot.Value)} cannot be read, so it cannot become the master character");
+            try { master = m.Import(current, game, cls); }
+            catch (MigrationRefusedException ex) { return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} cannot become the master character: {ex.Message}"); }
+            notes.Add($"no master character yet: '{master.Name}' ({gs} slot {Menu(game, slot.Value)}) became the master");
+            rep.Imported = true;
+            loadoutApplies = true;
+        }
+        else if (link != null)
+        {
+            if (link.AtRevision == master.Revision)
+            {
+                var rb = m.ReadBackDetailed(master, game, current);
+                if (rb.Problems.Count > 0) return Abort(rep, $"read-back of {gs} slot {Menu(game, slot.Value)} refused: {string.Join("; ", rb.Problems)}");
+                master = rb.Character;
+                rep.ReadBackChanged = rb.Changed;
+                notes.Add(rb.Changed ? $"read back {gs} slot {Menu(game, slot.Value)}: {string.Join("; ", rb.Notes)}" : $"read back {gs} slot {Menu(game, slot.Value)}: no changes");
+            }
+            else
+            {
+                // Migrator.Plan refuses a stale slot whose stats or items changed since the launcher last wrote or read it,
+                // but it does not compare souls (GameLink keeps no souls), so souls gained there outside the launcher would
+                // be written over silently (observed before this check:
+                // SaveSyncVerifyTests.Souls_gained_on_a_stale_slot_outside_the_launcher_are_not_silently_written_over).
+                if (!DiscardUnsyncedChanges && record is { SlotSouls: long left } && record.Slot == slot.Value && SamePath(record.SavePath, savePath)
+                    && record.MasterRevision == link.AtRevision && current.Souls != left)
+                    return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} holds {current.Souls} souls but the launcher left {left} there, and the master has changed in another game since, so the slot cannot be read back: writing it would lose those souls (it was played outside the launcher?)");
+                notes.Add($"{gs} slot {Menu(game, slot.Value)} was written at revision {link.AtRevision}; the master is at {master.Revision} (it changed in another game since), so it is written over, not read back");
+            }
+            loadoutApplies = true;
+        }
+        else
+        {
+            notes.Add($"the master is not in {gs} yet: it is written over '{current.Name}' in slot {Menu(game, slot.Value)} (that character's shared gear goes to the {gs} vault)");
+            loadoutApplies = false;
+        }
+
+        // ---- other games whose read-back after play did not run (launcher closed while a game ran)
+        var caughtUp = new List<SaveSyncRecord>();
+        foreach (var other in ItemCatalog.AllGames.Where(g => g != game))
+        {
+            var orec = SaveSyncRecord.Load(_store.Directory, other, notes);
+            if (orec is not { ReadBackPending: true } || !master.Links.ContainsKey(other)) continue;
+            var res = ReadBackStep.ReadBackCore(m, master, other, orec.SavePath, retries: 0, TimeSpan.Zero);
+            if (res.Problem != null) { notes.Add($"WARNING: {GameInfo.Of(other).Short} was not read back after play ({res.Problem}); its progress stays in its save"); rep.Warnings.Add(res.Problem); continue; }
+            master = res.Character!;
+            caughtUp.Add(orec with { ReadBackPending = false, LastReadUtc = UtcNow(), LastReadSha256 = res.Sha256, SlotSouls = res.SlotSouls, MasterRevision = res.Character!.Revision });
+            notes.Add($"read back {GameInfo.Of(other).Short} (missed after its last session): {(res.Report!.Changed ? string.Join("; ", res.Report.Notes) : "no changes")}");
+        }
+
+        // ---- 2. the edited loadout
+        Loadout? edited = null;
+        if (request.Loadout != null)
+        {
+            if (loadoutApplies && request.Slot == slot.Value && request.SavePath != null && SamePath(request.SavePath, savePath))
+            {
+                master = master.Clone();
+                int changed = LoadoutMapper.Apply(master, game, current, request.Loadout, notes);
+                edited = request.Loadout;
+                notes.Add(changed == 0 ? "loadout: as in the save" : $"loadout: {changed} slot(s) changed in the inventory screen");
+            }
+            else notes.Add("the loadout shown belongs to the character being written over, not to the master: the master's own loadout is written");
+        }
+
+        // ---- 3. plan
+        bool allowMods = !(game == Game.Ds3 && string.Equals(Path.GetFileName(savePath), "DS30000.sl2", StringComparison.OrdinalIgnoreCase));
+        var options = new MigrationOptions
+        {
+            TargetClass = MigrationSaves.StartingClass(game, savePath, slot.Value),
+            AllowModItems = allowMods,
+            MakeLastPlayed = MakeLastPlayed,
+            DiscardUnsyncedTargetChanges = DiscardUnsyncedChanges,
+        };
+        var existing = edited != null ? current with { Equipped = edited } : current;
+        var (plan, report) = m.Plan(master, game, slot.Value, existing, options);
+        rep.Lossy.AddRange(report.Lossy.Select(l => l.ToString()));
+        rep.NeedsInGameCheck.AddRange(report.NeedsInGameCheck);
+        if (!report.Ok || report.Committed == null) return Abort(rep, $"plan for {gs} slot {Menu(game, slot.Value)} refused: {string.Join("; ", report.Problems)}");
+        cancel.ThrowIfCancellationRequested();
+
+        // ---- 4. back up, write a temp file, check it
+        string backupDir = SaveBackups.DirectoryFor(_store.Directory, game);
+        string backup;
+        try { backup = SaveBackups.Create(backupDir, savePath, original, UtcNow(), KeepSaveBackups); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { return Abort(rep, $"the save could not be backed up to {backupDir} ({ex.Message}), so it is not written"); }
+        rep.BackupPath = backup;
+
+        string tmp = savePath + ".dsc-writing";
+        try
+        {
+            var writer = WriterFactory(game, allowMods);
+            var wr = WriteTemp(writer, savePath, tmp, plan, rep);
+            if (!wr.Ok && plan.MakeLastPlayed && wr.Problems.Any(p => p.StartsWith("MakeLastPlayed", StringComparison.Ordinal)))
+            {
+                rep.LastPlayed = LastPlayedStatus.Refused;
+                rep.LastPlayedDetail = wr.Problems.First(p => p.StartsWith("MakeLastPlayed", StringComparison.Ordinal));
+                notes.Add($"the {gs} writer refused to mark slot {Menu(game, slot.Value)} as last played; written without it (the title screen's Continue may load another slot)");
+                plan = plan with { MakeLastPlayed = false };
+                wr = WriteTemp(writer, savePath, tmp, plan, rep);
+            }
+            if (!wr.Ok)
+                return Abort(rep, $"the {gs} writer refused: {string.Join("; ", wr.Problems.Take(4))}{(wr.Problems.Count > 4 ? $"; {wr.Problems.Count - 4} more" : "")}");
+            if (plan.MakeLastPlayed)
+            {
+                rep.LastPlayed = game == Game.Ds3 ? LastPlayedStatus.Set : LastPlayedStatus.SetUnconfirmed;
+                rep.LastPlayedDetail = game == Game.Ds3 ? "USER_DATA010 +0xFE8 (one source, write-ds3.md)"
+                    : wr.Warnings.FirstOrDefault(w => w.StartsWith("MakeLastPlayed", StringComparison.Ordinal)) ?? "location not confirmed in game";
+            }
+            else if (rep.LastPlayed == LastPlayedStatus.NotRequested) rep.LastPlayedDetail = "not requested";
+
+            var checks = SaveVerifier.Verify(game, savePath, tmp, plan, wr, before);
+            rep.Checks.AddRange(checks.Select(c => c.ToString()));
+            if (checks.FirstOrDefault(c => !c.Pass) is { } failed)
+            {
+                string kept = SaveBackups.KeepRejected(_store.Directory, game, tmp, UtcNow());
+                return Abort(rep, $"the written file failed a check ({failed}); kept for inspection as {kept}");
+            }
+
+            // ---- 5. replace the save atomically, then commit the master
+            if (Sha(File.ReadAllBytes(savePath)) != sha0) return Abort(rep, $"{savePath} changed while the launcher was writing it (is the game or a cloud sync running?)");
+            string shaNew = Sha(File.ReadAllBytes(tmp));
+            try { File.Move(tmp, savePath, overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { return Abort(rep, $"{savePath} could not be replaced ({ex.Message})"); }
+            // The save is replaced from here on: a failure to read it back must undo the move, not reach RunAsync's catch,
+            // whose message says the save was left as it was.
+            string? readBackProblem;
+            try { readBackProblem = Sha(File.ReadAllBytes(savePath)) == shaNew ? null : "it did not read back as written"; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { readBackProblem = $"it could not be read back ({ex.Message})"; }
+            if (readBackProblem != null)
+            {
+                bool undone = SaveSyncIo.RestoreFrom(backup, savePath, sha0);
+                rep.Problems.Add($"{savePath}: {readBackProblem}");
+                return StepResult.Abort(undone
+                    ? $"{savePath} was replaced but {readBackProblem}; put back from {backup}. Launch aborted."
+                    : $"{savePath} was replaced but {readBackProblem}, and could NOT be put back: copy {backup} over {savePath} by hand. Launch aborted.");
+            }
+
+            // From here on the save is replaced: every failure must undo that or say so, whatever its type.
+            try { rep.CharacterBackupPath = _store.Save(report.Committed); }
+            catch (Exception ex)
+            {
+                string undo = SaveSyncIo.RestoreFrom(backup, savePath, sha0)
+                    ? "the save was put back from the backup"
+                    : $"the save could NOT be put back: copy {backup} over {savePath} by hand";
+                rep.Problems.Add($"character.json not saved: {ex.Message}");
+                return StepResult.Abort($"{_store.Path} could not be saved ({ex.Message}); {undo}. Launch aborted.");
+            }
+
+            var newRecord = new SaveSyncRecord
+            {
+                Game = game,
+                SavePath = savePath,
+                Slot = slot.Value,
+                CharacterName = report.Committed.Name,
+                MasterRevision = report.Committed.Revision,
+                WrittenUtc = UtcNow(),
+                OriginalSha256 = sha0,
+                WrittenSha256 = shaNew,
+                BackupPath = backup,
+                LastPlayed = rep.LastPlayed,
+                LastPlayedDetail = rep.LastPlayedDetail,
+                ReadBackPending = true,
+                SlotSouls = plan.Souls ?? current.Souls,
+            };
+            try
+            {
+                newRecord.Save(_store.Directory);
+                foreach (var c in caughtUp) c.Save(_store.Directory);
+            }
+            catch (Exception ex)
+            {
+                rep.Warnings.Add($"sync record not saved: {ex.Message}");
+                notes.Add($"WARNING: {SaveSyncRecord.PathFor(_store.Directory, game)} could not be written ({ex.Message}); the read-back after play uses the request's save path");
+            }
+            rep.Written = true;
+            rep.Record = newRecord;
+
+            string lp = rep.LastPlayed switch
+            {
+                LastPlayedStatus.Set => "Continue loads it",
+                LastPlayedStatus.SetUnconfirmed => "marked last played (location not confirmed in game)",
+                LastPlayedStatus.Refused => "NOT marked last played (writer refused; Continue may load another slot)",
+                _ => "last played left as it was",
+            };
+            return StepResult.Done($"wrote '{report.Committed.Name}' into {gs} slot {Menu(game, slot.Value)} of {Path.GetFileName(savePath)} " +
+                $"({report.Written.Count} item(s) written, {report.Vaulted.Count} in the {gs} vault, {report.Lossy.Count} lossy step(s)); {lp}; backup {Path.GetFileName(backup)}");
+        }
+        finally
+        {
+            if (File.Exists(tmp)) { try { File.Delete(tmp); } catch (IOException) { } }
+        }
+    }
+
+    WriteResult WriteTemp(ISaveWriter writer, string savePath, string tmp, WritePlan plan, SaveWriteReport rep)
+    {
+        if (File.Exists(tmp)) File.Delete(tmp);
+        var wr = writer.Write(savePath, tmp, plan);
+        rep.WriterChecks.AddRange(wr.Checks);
+        rep.Warnings.AddRange(wr.Warnings);
+        rep.WriterProblems.AddRange(wr.Problems);
+        if (!wr.Ok)
+        {
+            if (File.Exists(tmp + ".rejected")) SaveBackups.KeepRejected(_store.Directory, plan.Game, tmp + ".rejected", UtcNow());
+            if (File.Exists(tmp)) File.Delete(tmp);
+        }
+        return wr;
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    internal static int Menu(Game game, int slot) => SaveSlots.MenuPosition(game, slot);
+
+    internal static bool SamePath(string a, string b) =>
+        string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    /// <summary>The slot still holds the master: same name (the games cannot rename a character), or the name cut short by the writer.</summary>
+    internal static bool SameCharacter(string masterName, string slotName) =>
+        masterName == slotName || (slotName.Length > 0 && masterName.StartsWith(slotName, StringComparison.Ordinal));
+
+    internal static string Sha(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+
+    public static ISaveWriter DefaultWriter(Game game, bool allowMods) => game switch
+    {
+        Game.Dsr => new DsrSaveWriter(),
+        Game.Ds2 => new Ds2SaveWriter(options: new Ds2WriterOptions { AllowModIds = allowMods }),
+        _ => new Ds3SaveWriter(new Ds3ItemNames(refDirectory: Ds3ModTablesDirectory()), new Ds3WriterOptions { AllowModIds = allowMods }),
+    };
+
+    /// <summary>
+    /// The data\ref folder that holds Michael's Bonfire Collection tables (ds2-weapon-rows.tsv). Ds3ItemNames looks for the
+    /// first data\ref folder upwards, and this project's build output has one holding only paramdefs\, so without this the DS3
+    /// writer would not know any mod row and refuse every Bonfire Collection item (observed in the tests).
+    /// </summary>
+    static string? Ds3ModTablesDirectory() =>
+        DataFiles.FindUp(Path.Combine("data", "ref", "ds2-weapon-rows.tsv")) is { } f ? Path.GetDirectoryName(f) : null;
+
+    static bool DefaultIsRunning(Game game)
+    {
+        var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
+        foreach (var p in ps) p.Dispose();
+        return ps.Length > 0;
+    }
+}
+
+/// <summary>Whether the written slot is the one the title screen's Continue loads (the auto-boot presses Continue).</summary>
+public enum LastPlayedStatus
+{
+    /// <summary>MakeLastPlayed was off.</summary>
+    NotRequested,
+    /// <summary>Written at a location with a source (DS3).</summary>
+    Set,
+    /// <summary>Written at an inferred location nobody has checked in game (DS2; DSR slot already last).</summary>
+    SetUnconfirmed,
+    /// <summary>The writer refused it (DSR slots 1-4 on Michael's file): Continue may load another slot.</summary>
+    Refused,
+}
+
+/// <summary>Everything one <see cref="SaveWriteStep"/> run did, for the UI and for tests.</summary>
+public sealed class SaveWriteReport
+{
+    public Game Game { get; init; }
+    public bool Ok { get; set; }
+    public bool Written { get; set; }
+    public string Message { get; set; } = "";
+    public string? SavePath { get; set; }
+    public int Slot { get; set; }
+    public bool Imported { get; set; }
+    public bool ReadBackChanged { get; set; }
+    public string? BackupPath { get; set; }
+    public string? CharacterBackupPath { get; set; }
+    public LastPlayedStatus LastPlayed { get; set; }
+    public string? LastPlayedDetail { get; set; }
+    public SaveSyncRecord? Record { get; set; }
+    public List<string> Notes { get; } = [];
+    public List<string> Lossy { get; } = [];
+    public List<string> NeedsInGameCheck { get; } = [];
+    public List<string> WriterChecks { get; } = [];
+    public List<string> WriterProblems { get; } = [];
+    public List<string> Warnings { get; } = [];
+    public List<string> Checks { get; } = [];
+    public List<string> Problems { get; } = [];
+}
+
+/// <summary>
+/// What the launcher last wrote into one game's save: %LocalAppData%\DSCollection\sync-&lt;game&gt;.json. The read-back
+/// after play uses its save path; the auto-boot reads <see cref="LastPlayed"/> to know whether Continue loads the slot.
+/// </summary>
+public sealed record SaveSyncRecord
+{
+    public const string FormatName = "dscollection-save-sync";
+    public string Format { get; init; } = FormatName;
+    public int FormatVersion { get; init; } = 1;
+    public Game Game { get; init; }
+    public string SavePath { get; init; } = "";
+    /// <summary>The reader's slot number (DS3 0-9, DSR/DS2 1-10).</summary>
+    public int Slot { get; init; }
+    public string CharacterName { get; init; } = "";
+    public int MasterRevision { get; init; }
+    public DateTime WrittenUtc { get; init; }
+    public string OriginalSha256 { get; init; } = "";
+    public string WrittenSha256 { get; init; } = "";
+    public string BackupPath { get; init; } = "";
+    public LastPlayedStatus LastPlayed { get; init; }
+    public string? LastPlayedDetail { get; init; }
+    /// <summary>True from the write until the read-back after play ran.</summary>
+    public bool ReadBackPending { get; init; }
+    public DateTime? LastReadUtc { get; init; }
+    public string? LastReadSha256 { get; init; }
+    /// <summary>The souls the slot held after the launcher's last write or read-back (null in records from before this
+    /// field). A stale slot whose souls differ was played outside the launcher; <see cref="SaveWriteStep"/> refuses it.</summary>
+    public long? SlotSouls { get; init; }
+
+    static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public static string PathFor(string directory, Game game) =>
+        Path.Combine(directory, $"sync-{GameInfo.Of(game).Short.ToLowerInvariant()}.json");
+
+    /// <summary>The record, or null when there is none (a broken one is reported in <paramref name="notes"/> and ignored).</summary>
+    public static SaveSyncRecord? Load(string directory, Game game, List<string>? notes = null)
+    {
+        string p = PathFor(directory, game);
+        if (!File.Exists(p)) return null;
+        try
+        {
+            var r = JsonSerializer.Deserialize<SaveSyncRecord>(File.ReadAllText(p), Json);
+            if (r == null || r.Format != FormatName || r.Game != game || r.SavePath.Length == 0) throw new InvalidDataException("not a save sync record");
+            return r;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or NotSupportedException)
+        {
+            notes?.Add($"{p} ignored: {ex.Message}");
+            return null;
+        }
+    }
+
+    public void Save(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        string p = PathFor(directory, Game);
+        File.WriteAllText(p + ".tmp", JsonSerializer.Serialize(this, Json));
+        File.Move(p + ".tmp", p, overwrite: true);
+    }
+}
+
+/// <summary>Timestamped save backups: %LocalAppData%\DSCollection\backups\&lt;game&gt;\&lt;utc stamp&gt;_&lt;file name&gt;.</summary>
+public static class SaveBackups
+{
+    public static string DirectoryFor(string launcherDirectory, Game game) =>
+        Path.Combine(launcherDirectory, "backups", GameInfo.Of(game).Short.ToLowerInvariant());
+
+    /// <summary>Copies <paramref name="original"/> (the bytes read from <paramref name="savePath"/>) to a new backup, checks
+    /// it, and deletes the oldest backups beyond <paramref name="keep"/>. Returns the backup's path.</summary>
+    public static string Create(string dir, string savePath, byte[] original, DateTime utc, int keep)
+    {
+        Directory.CreateDirectory(dir);
+        string name = Path.GetFileName(savePath);
+        string target = CharacterStore.UniqueStampedPath(dir, utc, stamp => $"{stamp}_{name}");
+        File.WriteAllBytes(target + ".tmp", original);
+        File.Move(target + ".tmp", target);
+        if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(original)) throw new IOException($"backup {target} does not read back as written");
+        var all = List(dir);
+        for (int i = 0; i < all.Count - keep; i++) File.Delete(all[i]);
+        return target;
+    }
+
+    /// <summary>Backups in <paramref name="dir"/>, oldest first.</summary>
+    public static IReadOnlyList<string> List(string dir) =>
+        Directory.Exists(dir)
+            ? Directory.GetFiles(dir).Where(f => IsBackupName(Path.GetFileName(f))).Order(StringComparer.Ordinal).ToList()
+            : [];
+
+    static bool IsBackupName(string n) => n.Length > 24 && n[8] == '-' && n[15] == '-' && n[23] == '_' && char.IsDigit(n[0]) && !n.EndsWith(".tmp", StringComparison.Ordinal);
+
+    /// <summary>Moves a file a writer or a check rejected to backups\..\rejected\&lt;game&gt;\ for inspection.</summary>
+    internal static string KeepRejected(string launcherDirectory, Game game, string path, DateTime utc)
+    {
+        string dir = Path.Combine(launcherDirectory, "rejected", GameInfo.Of(game).Short.ToLowerInvariant());
+        Directory.CreateDirectory(dir);
+        string target = CharacterStore.UniqueStampedPath(dir, utc, stamp => $"{stamp}_{Path.GetFileName(path)}");
+        try { File.Move(path, target); return target; }
+        catch (IOException) { try { File.Delete(path); } catch (IOException) { } return "(could not be kept)"; }
+    }
+}
+
+static class SaveSyncIo
+{
+    public static bool IsReadFailure(Exception ex) => ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException
+        or IndexOutOfRangeException or EndOfStreamException or NotSupportedException or InvalidOperationException or CryptographicException;
+
+    /// <summary>Puts the backup back over the save (temp file + move). True when the save then has <paramref name="sha"/>.</summary>
+    public static bool RestoreFrom(string backup, string savePath, string sha)
+    {
+        try
+        {
+            string tmp = savePath + ".dsc-restoring";
+            File.Copy(backup, tmp, overwrite: true);
+            File.Move(tmp, savePath, overwrite: true);
+            return SaveWriteStep.Sha(File.ReadAllBytes(savePath)) == sha;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+}
+
+/// <summary>One independent check of a written file.</summary>
+public sealed record SyncCheck(string Name, bool Pass, string Detail)
+{
+    public override string ToString() => $"{(Pass ? "PASS" : "FAIL")} {Name}{(Detail.Length > 0 ? ": " + Detail : "")}";
+}
+
+/// <summary>
+/// The launcher's own checks of a written temp file, on top of the writer's: a BND4 walk (same length, every entry's MD5,
+/// only the writer's ChangedEntries differ and only the expected ones), a re-read of the slot compared with the plan, and
+/// every other slot unchanged. Same checks as dsc's WriteVerifier (src/dsc/WriteVerifier.cs, not referenced from here).
+/// BND4 layout (docs/research/save-*.md): u32 entry count at 0x0C, 0x20-byte headers from 0x40 (+0x08 i64 size,
+/// +0x10 u32 data offset, +0x14 u32 UTF-16 name offset); each entry starts with MD5(rest of the entry).
+/// </summary>
+public static class SaveVerifier
+{
+    public static IReadOnlySet<string> AllowedEntries(Game g, int slot) => g switch
+    {
+        Game.Dsr => new HashSet<string> { $"USER_DATA{slot - 1:000}", "USER_DATA010" },
+        Game.Ds2 => new HashSet<string> { $"USER_DATA{slot:000}", "USER_DATA000", "USER_DATA022" },
+        _ => new HashSet<string> { $"USER_DATA{slot:000}", "USER_DATA010" },
+    };
+
+    public static List<SyncCheck> Verify(Game game, string inputPath, string outputPath, WritePlan plan, WriteResult result, IReadOnlyList<GameCharacter> before)
+    {
+        var checks = new List<SyncCheck> { Container(inputPath, outputPath, result.ChangedEntries, AllowedEntries(game, plan.Slot)) };
+        IReadOnlyList<GameCharacter> after;
+        try { after = MigrationSaves.Read(game, outputPath); }
+        catch (Exception ex) when (SaveSyncIo.IsReadFailure(ex)) { checks.Add(new("re-read the written file", false, ex.Message)); return checks; }
+        var slotBefore = before.Single(c => c.Slot == plan.Slot);
+        var slotAfter = after.SingleOrDefault(c => c.Slot == plan.Slot);
+        if (slotAfter == null) { checks.Add(new("re-read the written slot", false, $"slot {plan.Slot} is missing")); return checks; }
+        checks.AddRange(AgainstPlan(plan, slotBefore, slotAfter));
+        var others = OtherSlotsUnchanged(before, after, plan.Slot);
+        checks.Add(new("every other slot reads as before", others.Count == 0, others.Count == 0 ? $"{before.Count - 1} other character(s)" : string.Join("; ", others)));
+        return checks;
+    }
+
+    static string Sig(ItemCategory c, int id, int q, int u, string? inf) => $"{c}:{id}x{q}+{u}{(inf == null ? "" : "/" + inf.ToLowerInvariant())}";
+    static List<string> Held(GameCharacter c) => c.Inventory.Where(i => !i.InStorage).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
+    static List<string> Stored(GameCharacter c) => c.Inventory.Where(i => i.InStorage).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
+
+    static List<string> Diff(IReadOnlyList<string> want, IReadOnlyList<string> got)
+    {
+        var w = want.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+        var h = got.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+        return w.Keys.Union(h.Keys).Order(StringComparer.Ordinal)
+            .Where(k => w.GetValueOrDefault(k) != h.GetValueOrDefault(k))
+            .Select(k => $"{k}: expected {w.GetValueOrDefault(k)}, found {h.GetValueOrDefault(k)}").ToList();
+    }
+
+    static string Eq(Loadout? l) => l == null ? "null" :
+        $"R[{string.Join(",", l.RightHand)}] L[{string.Join(",", l.LeftHand)}] H{l.Head} C{l.Chest} A{l.Hands} G{l.Legs} Rings[{string.Join(",", l.Rings)}]";
+
+    static Loadout? PlannedEquip(WritePlan plan, GameCharacter existing)
+    {
+        if (plan.Equipped is not { } pe || plan.Items == null) return existing.Equipped;
+        int? Id(int? k) => k is int i ? plan.Items[i].Id : null;
+        return new Loadout(pe.RightHand.Select(Id).ToArray(), pe.LeftHand.Select(Id).ToArray(), Id(pe.Head), Id(pe.Chest), Id(pe.Hands), Id(pe.Legs), pe.Rings.Select(Id).ToArray(), []);
+    }
+
+    static IEnumerable<SyncCheck> AgainstPlan(WritePlan plan, GameCharacter before, GameCharacter after)
+    {
+        if (plan.Name != null) yield return new("name", plan.Name == after.Name, $"planned '{plan.Name}', read '{after.Name}'");
+        if (plan.Stats != null)
+        {
+            var read = StatTranslator.StatsOf(after);
+            yield return new("stats", plan.Stats.SequenceEqual(read), $"planned [{string.Join(" ", plan.Stats)}], read [{string.Join(" ", read)}]");
+        }
+        if (plan.SoulLevel is int sl) yield return new("soul level", sl == after.SoulLevel, $"planned {sl}, read {after.SoulLevel}");
+        if (plan.Souls is long s) yield return new("souls", s == after.Souls, $"planned {s}, read {after.Souls}");
+        var d = plan.Items != null
+            ? Diff(plan.Items.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList(), Held(after))
+            : Diff(Held(before), Held(after));
+        yield return new("held inventory as planned", d.Count == 0, d.Count == 0 ? $"{Held(after).Count} entries" : string.Join("; ", d.Take(8)));
+        var se = Diff(Stored(before), Stored(after));
+        yield return new("storage box unchanged", se.Count == 0, se.Count == 0 ? "" : string.Join("; ", se.Take(6)));
+        var eq = PlannedEquip(plan, before);
+        yield return new("equipment as planned", Eq(eq) == Eq(after.Equipped), Eq(eq) == Eq(after.Equipped) ? Eq(after.Equipped) : $"planned {Eq(eq)}, read {Eq(after.Equipped)}");
+    }
+
+    static List<string> OtherSlotsUnchanged(IReadOnlyList<GameCharacter> before, IReadOnlyList<GameCharacter> after, int slot)
+    {
+        static string J(GameCharacter c) => JsonSerializer.Serialize(c with { Warnings = [] });
+        var p = new List<string>();
+        var b = before.Where(c => c.Slot != slot).ToDictionary(c => c.Slot);
+        var a = after.Where(c => c.Slot != slot).ToDictionary(c => c.Slot);
+        if (!b.Keys.Order().SequenceEqual(a.Keys.Order())) p.Add($"occupied slots changed: [{string.Join(",", b.Keys.Order())}] -> [{string.Join(",", a.Keys.Order())}]");
+        foreach (var (k, c) in b)
+            if (a.TryGetValue(k, out var c2) && J(c) != J(c2)) p.Add($"slot {k} reads differently");
+        return p;
+    }
+
+    public static SyncCheck Container(string inputPath, string outputPath, IReadOnlyList<string> changedEntries, IReadOnlySet<string> allowed)
+    {
+        const string name = "container: same length, every MD5 valid, only the expected entries differ";
+        byte[] a = File.ReadAllBytes(inputPath), b = File.ReadAllBytes(outputPath);
+        if (a.Length != b.Length) return new(name, false, $"length {a.Length} -> {b.Length}");
+        if (b.Length < 0x40 || !b.AsSpan(0, 4).SequenceEqual("BND4"u8)) return new(name, false, "output is not BND4");
+        int n = BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(0x0C));
+        if (n < 1 || n > 64 || 0x40 + 0x20L * n > b.Length) return new(name, false, $"implausible entry count {n}");
+        var inside = new bool[b.Length];
+        var differ = new List<string>();
+        var problems = new List<string>();
+        for (int i = 0; i < n; i++)
+        {
+            int h = 0x40 + 0x20 * i;
+            long size = BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(h + 8));
+            int off = BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(h + 0x10));
+            int nameOff = BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(h + 0x14));
+            if (size < 16 || off < 0 || off + size > b.Length || nameOff < 0 || nameOff >= b.Length) return new(name, false, $"entry {i} header out of range");
+            int e = nameOff;
+            while (e + 1 < b.Length && (b[e] != 0 || b[e + 1] != 0)) e += 2;
+            string entry = Encoding.Unicode.GetString(b, nameOff, e - nameOff);
+            var blob = b.AsSpan(off, (int)size);
+            if (!MD5.HashData(blob[16..]).AsSpan().SequenceEqual(blob[..16])) problems.Add($"{entry}: MD5 invalid");
+            if (!a.AsSpan(off, (int)size).SequenceEqual(blob)) differ.Add(entry);
+            Array.Fill(inside, true, off, (int)size);
+        }
+        for (int k = 0; k < b.Length; k++)
+            if (!inside[k] && a[k] != b[k]) { problems.Add($"byte 0x{k:X} outside every entry changed"); break; }
+        if (!differ.Order().SequenceEqual(changedEntries.Order()))
+            problems.Add($"entries that differ [{string.Join(",", differ)}] are not the writer's ChangedEntries [{string.Join(",", changedEntries)}]");
+        foreach (var d in differ) if (!allowed.Contains(d)) problems.Add($"entry {d} changed but should not");
+        return problems.Count == 0
+            ? new(name, true, $"{n} entries, changed: {(differ.Count == 0 ? "none" : string.Join(", ", differ))}")
+            : new(name, false, string.Join("; ", problems));
+    }
+}
+
+/// <summary>
+/// Applies a loadout edited in the inventory screen (native ids of the slot's own items, <see cref="Loadout"/>) to the
+/// master's canonical loadout (uids). The slot's records are matched to the master's entries through the link's snapshot
+/// (what the launcher last wrote or read there; Migrator.Plan refuses a slot that no longer matches it). A game-bound item
+/// (a DS3 covenant, say) is not on the master: its slot is left empty there and the plan re-equips it from the edited
+/// loadout. Slots the game does not have, and an empty slot whose master item is not in this game (vaulted here), keep the
+/// master's choice, as Migrator.ReadBack does.
+/// </summary>
+public static class LoadoutMapper
+{
+    /// <returns>The number of master slots that changed.</returns>
+    public static int Apply(LauncherCharacter ch, Game game, GameCharacter slot, Loadout edited, List<string> notes)
+    {
+        var link = ch.Links[game];
+        var old = ch.Loadout;
+        var lo = new LauncherLoadout
+        {
+            RightHand = (int?[])old.RightHand.Clone(), LeftHand = (int?[])old.LeftHand.Clone(), Rings = (int?[])old.Rings.Clone(),
+            Head = old.Head, Chest = old.Chest, Hands = old.Hands, Legs = old.Legs, Spells = (int?[])old.Spells.Clone(),
+        };
+        var held = slot.Inventory.Where(i => !i.InStorage).ToList();
+        var takenRec = new HashSet<InventoryItem>(ReferenceEqualityComparer.Instance);
+        var usedW = new HashSet<WrittenItem>(ReferenceEqualityComparer.Instance);
+        var here = link.WrittenItems.Select(w => w.Uid).ToHashSet();
+
+        int? Map(string name, int? id, ItemCategory kind, int? before)
+        {
+            if (id is not int v) return before is int b && !here.Contains(b) && ch.Item(b) != null ? b : null;
+            var rec = held.FirstOrDefault(i => i.Id == v && SameKind(kind, i.Category) && !takenRec.Contains(i));
+            if (rec == null) { notes.Add($"loadout {name}: id {v} is not in the slot's inventory; left empty"); return null; }
+            takenRec.Add(rec);
+            var w = link.WrittenItems.FirstOrDefault(x => !usedW.Contains(x) && x.Category == rec.Category && x.Id == rec.Id && x.Upgrade == rec.Upgrade &&
+                string.Equals(x.Infusion, rec.Infusion, StringComparison.OrdinalIgnoreCase) && ch.Item(x.Uid) != null)
+                ?? link.WrittenItems.FirstOrDefault(x => !usedW.Contains(x) && x.Category == rec.Category && x.Id == rec.Id && ch.Item(x.Uid) != null);
+            if (w == null) return null;   // game-bound or unknown: the plan equips it from the edited loadout
+            usedW.Add(w);
+            return w.Uid;
+        }
+
+        var (hands, rings) = Migrator.SlotCounts(game);
+        for (int i = 0; i < Math.Min(hands, 3); i++)
+        {
+            if (i < edited.RightHand.Length) lo.RightHand[i] = Map($"R{i + 1}", edited.RightHand[i], ItemCategory.Weapon, old.RightHand.ElementAtOrDefault(i));
+            if (i < edited.LeftHand.Length) lo.LeftHand[i] = Map($"L{i + 1}", edited.LeftHand[i], ItemCategory.Weapon, old.LeftHand.ElementAtOrDefault(i));
+        }
+        lo.Head = Map("Head", edited.Head, ItemCategory.Armor, old.Head);
+        lo.Chest = Map("Chest", edited.Chest, ItemCategory.Armor, old.Chest);
+        lo.Hands = Map("Hands", edited.Hands, ItemCategory.Armor, old.Hands);
+        lo.Legs = Map("Legs", edited.Legs, ItemCategory.Armor, old.Legs);
+        for (int i = 0; i < Math.Min(rings, 4); i++)
+            if (i < edited.Rings.Length) lo.Rings[i] = Map($"Ring {i + 1}", edited.Rings[i], ItemCategory.Ring, old.Rings.ElementAtOrDefault(i));
+        lo.Spells = edited.Spells.Select(s => s is int v ? Map("Spell", v, ItemCategory.Spell, null) : null).Where(u => u != null).ToArray();
+
+        // One item, one slot.
+        var seen = new HashSet<int>();
+        int? Once(int? u) => u is int x && !seen.Add(x) ? null : u;
+        for (int i = 0; i < 3; i++) { lo.RightHand[i] = Once(lo.RightHand[i]); lo.LeftHand[i] = Once(lo.LeftHand[i]); }
+        lo.Head = Once(lo.Head); lo.Chest = Once(lo.Chest); lo.Hands = Once(lo.Hands); lo.Legs = Once(lo.Legs);
+        for (int i = 0; i < 4; i++) lo.Rings[i] = Once(lo.Rings[i]);
+
+        int changed = 0;
+        for (int i = 0; i < 3; i++) { if (lo.RightHand[i] != old.RightHand.ElementAtOrDefault(i)) changed++; if (lo.LeftHand[i] != old.LeftHand.ElementAtOrDefault(i)) changed++; }
+        for (int i = 0; i < 4; i++) if (lo.Rings[i] != old.Rings.ElementAtOrDefault(i)) changed++;
+        if (lo.Head != old.Head) changed++;
+        if (lo.Chest != old.Chest) changed++;
+        if (lo.Hands != old.Hands) changed++;
+        if (lo.Legs != old.Legs) changed++;
+        ch.Loadout = lo;
+        ch.Validate();
+        return changed;
+    }
+
+    static bool SameKind(ItemCategory slotKind, ItemCategory itemKind) => slotKind switch
+    {
+        ItemCategory.Weapon => itemKind is ItemCategory.Weapon or ItemCategory.Ammo,
+        ItemCategory.Ring => itemKind is ItemCategory.Ring or ItemCategory.Other,
+        ItemCategory.Spell => itemKind is ItemCategory.Spell or ItemCategory.Goods,
+        _ => itemKind == slotKind,
+    };
+}

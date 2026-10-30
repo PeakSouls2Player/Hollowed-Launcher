@@ -1,0 +1,333 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using DSCollection.Core.Games.Ds2;
+using DSCollection.Core.Games.Ds3;
+using DSCollection.Core.Games.Dsr;
+using DSCollection.Core.Model;
+
+namespace DSCollection.Core.Migration;
+
+// The cross-game item standard: data/items/standard/item-standard.tsv. Another thread builds it from the real params
+// (data/items/standard/tools/build.py); this file only reads it. It is the source of truth for GOODS, RINGS, AMMO and
+// COVENANT items: ItemCatalog turns each standard item into one catalog row, and the Migrator follows its rule.
+// Rules and their use here: docs/migration.md, section 1.
+
+/// <summary>How a standard item crosses games (item-standard.tsv column <c>rule</c>).</summary>
+public enum StandardRule
+{
+    /// <summary>The same item in each game that has it: written 1:1.</summary>
+    Same,
+    /// <summary>Several native items read as one standard item; written 1:1 as the target's "both" row.</summary>
+    Merge,
+    /// <summary>Exists in one game only: it travels with the master and waits in the stash (the vault) in the other games.</summary>
+    Native,
+    /// <summary>A soul item: matched by soul value. A game without an item of that value gets its own soul items worth the
+    /// same, greedily, with the remainder added to the held souls. The original items wait in the stash.</summary>
+    Value,
+    /// <summary>A key or progress item: it never leaves its game's save (the target keeps its own; nothing is copied).</summary>
+    World,
+    /// <summary>Owned by another thread (Estus: the spells thread). Estus rows are kept in each slot as they are.</summary>
+    Owned,
+}
+
+/// <summary>How one native row is used (item-standard.tsv column <c>direction</c>).</summary>
+public enum StandardDirection
+{
+    /// <summary>Read and written: the row the standard item is written as in this game.</summary>
+    Both,
+    /// <summary>Read only (a mod duplicate or a variant): recognised, never written cross-game.</summary>
+    In,
+    /// <summary>Written for that "+N" tier (ring tiers, Estus levels).</summary>
+    Tier,
+    /// <summary>The game has no row yet (it needs a new param row): nothing to read or write, the item stays in the stash.</summary>
+    NewRow,
+}
+
+/// <summary>One line of item-standard.tsv, as written.</summary>
+public sealed record StandardRow(
+    string StdId, string StdName, string Category, StandardRule Rule, Game Game, int? NativeId, string NativeName,
+    string NativeKind, StandardDirection Direction, int Units, string Balance, string Notes, string Confidence, string Owner, int Line);
+
+/// <summary>One native item of a standard item in one game.</summary>
+/// <param name="Kind">goods, ring, ammo or covenant (the standard's native_kind).</param>
+/// <param name="Units">How many standard units one of these items is (Twin Humanities = 2).</param>
+/// <param name="Tier">The "+N" tier of the row (0 for the base row).</param>
+/// <param name="IsMod">The row has no vanilla row name: it exists only with Michael's mod (DS2 Echoes of Lordran, DS3 Bonfire Collection).</param>
+/// <param name="ReaderCategory">The category the game's save reader reports for this id (DS3 covenants: Other; DS2 Echoes ammo 66M: Goods).</param>
+/// <param name="Inferred">Not a standard row: an Echoes id the old catalog inferred from the id pattern (read only, recognition).</param>
+public sealed record StandardNative(Game Game, int? Id, string Name, string Kind, StandardDirection Direction, int Units, int Tier, bool IsMod, ItemCategory ReaderCategory, bool Inferred = false)
+{
+    /// <summary>The migrator may write this row (both, or a tier row), when it has an id.</summary>
+    public bool Writable => Id != null && Direction is StandardDirection.Both or StandardDirection.Tier;
+}
+
+/// <summary>What the standard says about one standard item (all its rows).</summary>
+public sealed record StandardInfo(
+    string Category, StandardRule Rule, long? SoulValue, string Owner, string Confidence, string Balance, string Notes,
+    IReadOnlyList<StandardNative> Natives, string? RuleOverride = null)
+{
+    public IEnumerable<StandardNative> In(Game game) => Natives.Where(n => n.Game == game);
+
+    /// <summary>The row of <paramref name="id"/> in <paramref name="game"/>, or null.</summary>
+    public StandardNative? Native(Game game, int id) => Natives.FirstOrDefault(n => n.Game == game && n.Id == id);
+
+    /// <summary>Estus items: kept in each slot exactly as they are (the spells thread owns them).</summary>
+    public bool IsEstus => Category == "estus";
+}
+
+/// <summary>Loads data/items/standard/item-standard.tsv.</summary>
+public sealed class ItemStandard
+{
+    public const string RelativePath = "data/items/standard/item-standard.tsv";
+    /// <summary>Hand overrides of a standard item's rule (data/items/standard-overrides.tsv, ours). Each one is a row we
+    /// report to the standard's owner as wrong; the standard file itself is never edited here.</summary>
+    public const string OverridesRelativePath = "data/items/standard-overrides.tsv";
+
+    public static readonly string[] Columns =
+        ["std_id", "std_name", "category", "rule", "game", "native_id", "native_name", "native_kind", "direction", "units", "balance", "notes", "confidence", "owner"];
+
+    /// <summary>The standard ids whose held counts are recorded on the master (information only; owner: spells thread).</summary>
+    public const string EstusShard = "estus.shard", EstusBone = "estus.bone";
+
+    public IReadOnlyList<StandardRow> Rows { get; }
+    /// <summary>std_id -> (rule, why), from the overrides file.</summary>
+    public IReadOnlyDictionary<string, (StandardRule Rule, string Why)> Overrides { get; }
+    /// <summary>Rows that load but look wrong (reported, never fixed here).</summary>
+    public IReadOnlyList<string> Warnings { get; }
+    public string? SourcePath { get; }
+
+    ItemStandard(List<StandardRow> rows, Dictionary<string, (StandardRule, string)> overrides, List<string> warnings, string? path)
+    {
+        Rows = rows;
+        Overrides = overrides;
+        Warnings = warnings;
+        SourcePath = path;
+    }
+
+    public static ItemStandard Load(string path, string? overridesPath = null)
+    {
+        var rows = Parse(File.ReadAllLines(path));
+        var ov = overridesPath != null && File.Exists(overridesPath) ? ParseOverrides(File.ReadAllLines(overridesPath)) : [];
+        return Create(rows, ov, path);
+    }
+
+    public static ItemStandard Create(List<StandardRow> rows, Dictionary<string, (StandardRule, string)>? overrides = null, string? path = null)
+    {
+        overrides ??= [];
+        var warnings = new List<string>();
+        foreach (var g in rows.GroupBy(r => r.StdId))
+        {
+            var first = g.First();
+            if (g.Any(r => r.Rule != first.Rule || r.Category != first.Category))
+                throw new InvalidDataException($"item-standard.tsv line {g.First(r => r.Rule != first.Rule || r.Category != first.Category).Line}: '{first.StdId}' has rows with different rule or category");
+            foreach (var gg in g.GroupBy(r => r.Game))
+            {
+                int both = gg.Count(r => r.Direction == StandardDirection.Both);
+                bool written = first.Rule is StandardRule.Same or StandardRule.Merge or StandardRule.Value || (first.Rule == StandardRule.Owned && first.Category != "estus");
+                if (both > 1 && written)
+                    warnings.Add($"{first.StdId} {gg.Key}: {both} rows marked 'both' ({string.Join(", ", gg.Where(r => r.Direction == StandardDirection.Both).Select(r => $"{r.NativeId} {r.NativeName}"))}); the first is written");
+                if (written && both == 0 && gg.Any(r => r.Direction == StandardDirection.In) && !gg.Any(r => r.Direction == StandardDirection.Tier))
+                    warnings.Add($"{first.StdId} {gg.Key}: only read-only rows ({string.Join(", ", gg.Select(r => $"{r.NativeId} {r.NativeName}"))}); the item is read there but never written");
+            }
+            if (first.Rule == StandardRule.Value && SoulValueOf(first.StdId) == null)
+                warnings.Add($"{first.StdId}: rule 'value' but the id carries no soul value (soul.N)");
+        }
+        foreach (var k in overrides.Keys.Where(k => rows.All(r => r.StdId != k)).ToList())
+        {
+            warnings.Add($"standard-overrides.tsv: '{k}' is not in the standard (ignored)");
+            overrides.Remove(k);
+        }
+        return new ItemStandard(rows, overrides, warnings, path);
+    }
+
+    static readonly Regex TierRx = new(@"\+(\d+)$", RegexOptions.CultureInvariant);
+
+    /// <summary>The soul value of a "soul.N" standard id.</summary>
+    public static long? SoulValueOf(string stdId) =>
+        stdId.StartsWith("soul.", StringComparison.Ordinal) && long.TryParse(stdId[5..], NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    public static List<StandardRow> Parse(IEnumerable<string> lines)
+    {
+        var rows = new List<StandardRow>();
+        int[]? col = null;
+        int lineNo = 0;
+        var seen = new Dictionary<(Game, string, int), int>();
+        foreach (var raw in lines)
+        {
+            lineNo++;
+            if (raw.Length == 0 || raw[0] == '#') continue;
+            var f = raw.Split('\t');
+            if (col == null)
+            {
+                col = Columns.Select(c => Array.IndexOf(f, c)).ToArray();
+                var missing = Columns.Where((c, i) => col[i] < 0).ToArray();
+                if (missing.Length > 0) throw new InvalidDataException($"item-standard.tsv header lacks {string.Join(", ", missing)}");
+                continue;
+            }
+            string Get(string name) { int i = col[Array.IndexOf(Columns, name)]; return i < f.Length ? f[i].Trim() : ""; }
+            try
+            {
+                var rule = Get("rule") switch
+                {
+                    "same" => StandardRule.Same, "merge" => StandardRule.Merge, "native" => StandardRule.Native,
+                    "value" => StandardRule.Value, "world" => StandardRule.World, "owned" => StandardRule.Owned,
+                    var s => throw new FormatException($"unknown rule '{s}'"),
+                };
+                var dir = ParseDirection(Get("direction"));
+                var game = Get("game") switch
+                {
+                    "ds1" => Game.Dsr, "ds2" => Game.Ds2, "ds3" => Game.Ds3,
+                    var s => throw new FormatException($"unknown game '{s}'"),
+                };
+                string kind = Get("native_kind");
+                if (kind is not ("goods" or "ring" or "ammo" or "covenant")) throw new FormatException($"unknown native_kind '{kind}'");
+                string idText = Get("native_id");
+                int? id = idText.Length == 0 ? null : int.Parse(idText, NumberStyles.None, CultureInfo.InvariantCulture);
+                if (id == null && dir != StandardDirection.NewRow) throw new FormatException("native_id is empty but direction is not new-row");
+                int units = Get("units") is { Length: > 0 } u ? int.Parse(u, NumberStyles.None, CultureInfo.InvariantCulture) : 1;
+                if (units < 1) throw new FormatException($"units {units} < 1");
+                string stdId = Get("std_id");
+                if (stdId.Length == 0) throw new FormatException("empty std_id");
+                if (id is int nid)
+                {
+                    // The standard keys native items on (game, native_kind, native_id): DS1/DS3 goods and ring ids overlap.
+                    if (seen.TryGetValue((game, kind, nid), out int other)) throw new FormatException($"{Get("game")} {kind} {nid} is also on line {other}");
+                    seen[(game, kind, nid)] = lineNo;
+                }
+                rows.Add(new StandardRow(stdId, Get("std_name"), Get("category"), rule, game, id, Get("native_name"), kind, dir, units,
+                    Get("balance"), Get("notes"), Get("confidence"), Get("owner"), lineNo));
+            }
+            catch (Exception ex) when (ex is FormatException or OverflowException)
+            {
+                throw new InvalidDataException($"item-standard.tsv line {lineNo}: {ex.Message}", ex);
+            }
+        }
+        if (col == null) throw new InvalidDataException("item-standard.tsv has no header");
+        return rows;
+    }
+
+    static StandardDirection ParseDirection(string s) => s switch
+    {
+        "both" => StandardDirection.Both, "in" => StandardDirection.In, "tier" => StandardDirection.Tier, "new-row" => StandardDirection.NewRow,
+        _ => throw new FormatException($"unknown direction '{s}'"),
+    };
+
+    public static StandardRule ParseRule(string s) => s switch
+    {
+        "same" => StandardRule.Same, "merge" => StandardRule.Merge, "native" => StandardRule.Native,
+        "value" => StandardRule.Value, "world" => StandardRule.World, "owned" => StandardRule.Owned,
+        _ => throw new FormatException($"unknown rule '{s}'"),
+    };
+
+    /// <summary>standard-overrides.tsv: <c>std_id</c>, <c>rule</c>, <c>why</c> (tab separated, # comments).</summary>
+    public static Dictionary<string, (StandardRule, string)> ParseOverrides(IEnumerable<string> lines)
+    {
+        var d = new Dictionary<string, (StandardRule, string)>(StringComparer.Ordinal);
+        bool header = true;
+        int lineNo = 0;
+        foreach (var raw in lines)
+        {
+            lineNo++;
+            if (raw.Length == 0 || raw[0] == '#') continue;
+            if (header) { header = false; continue; }
+            var f = raw.Split('\t');
+            if (f.Length < 2) throw new InvalidDataException($"standard-overrides.tsv line {lineNo}: expected std_id, rule, why");
+            try { d[f[0].Trim()] = (ParseRule(f[1].Trim()), f.Length > 2 ? f[2].Trim() : ""); }
+            catch (FormatException ex) { throw new InvalidDataException($"standard-overrides.tsv line {lineNo}: {ex.Message}", ex); }
+        }
+        return d;
+    }
+
+    // ------------------------------------------------------------------ catalog rows
+
+    /// <summary>The category the save reader reports for a standard row (the writers take the same).</summary>
+    public static ItemCategory ReaderCategory(Game game, string kind, int id) => game switch
+    {
+        Game.Ds2 => Ds2ItemNames.Categorize(id),
+        Game.Ds3 when kind == "covenant" => ItemCategory.Other,
+        _ => kind switch { "ring" or "covenant" => ItemCategory.Ring, "ammo" => ItemCategory.Ammo, _ => ItemCategory.Goods },
+    };
+
+    /// <summary>
+    /// "Is this id a vanilla row?" from the readers' Smithbox row names (data/ref/rownames). The standard was built from
+    /// DS2 Echoes of Lordran and DS3 Bonfire Collection params, so a row the vanilla names lack exists only with the mod.
+    /// Observed: the 8 DS2 Echoes ammo rows 66000000-66120000 are the only such rows. When the row names are not found,
+    /// every row counts as vanilla.
+    /// </summary>
+    public static Func<Game, ItemCategory, int, bool> VanillaFromRowNames(string? repoRoot = null)
+    {
+        string? Dir(string rel) => repoRoot == null ? null : Path.Combine(repoRoot, rel);
+        var dsr = new Lazy<DsrItemNames>(() => new DsrItemNames(Dir(DsrItemNames.RelativeDir)));
+        var ds2 = new Lazy<Ds2ItemNames>(() => new Ds2ItemNames(Dir(Ds2ItemNames.RelativeDir)));
+        var ds3 = new Lazy<Ds3ItemNames>(() => new Ds3ItemNames(Dir(Ds3ItemNames.RowNamesRelativeDir)));
+        return (game, cat, id) => game switch
+        {
+            Game.Dsr => !dsr.Value.Loaded || dsr.Value.HasRow(cat == ItemCategory.Other ? ItemCategory.Goods : cat, id),
+            Game.Ds2 => !ds2.Value.Loaded || ds2.Value.Get(id) != null,
+            _ => !ds3.Value.Loaded || cat switch
+            {
+                ItemCategory.Ammo => ds3.Value.IsVanillaWeaponRow(id),
+                ItemCategory.Ring or ItemCategory.Other => ds3.Value.IsAccessoryRow(id),
+                _ => ds3.Value.IsGoodsRow(id),
+            },
+        };
+    }
+
+    /// <summary>One catalog row per standard item. <paramref name="isVanilla"/> tells vanilla rows from mod-only rows
+    /// (default: every row is vanilla).</summary>
+    public List<CatalogItem> ToCatalogItems(Func<Game, ItemCategory, int, bool>? isVanilla = null)
+    {
+        var list = new List<CatalogItem>();
+        foreach (var g in Rows.GroupBy(r => r.StdId))
+        {
+            var first = g.First();
+            var rule = Overrides.TryGetValue(first.StdId, out var ov) ? ov.Rule : first.Rule;
+            var natives = g.Select(r =>
+            {
+                var cat = r.NativeId is int id ? ReaderCategory(r.Game, r.NativeKind, id) : ItemCategory.Goods;
+                int tier = r.Direction == StandardDirection.Both ? 0 : TierRx.Match(r.NativeName) is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+                bool mod = r.NativeId is int nid && isVanilla != null && !isVanilla(r.Game, cat, nid);
+                return new StandardNative(r.Game, r.NativeId, r.NativeName, r.NativeKind, r.Direction, r.Units, tier, mod, cat);
+            }).ToList();
+            var info = new StandardInfo(first.Category, rule, rule == StandardRule.Value ? SoulValueOf(first.StdId) : null, first.Owner,
+                first.Confidence, first.Balance, first.Notes, natives, Overrides.ContainsKey(first.StdId) ? $"{StandardRuleToken(first.Rule)} -> {StandardRuleToken(ov.Rule)}: {ov.Why}" : null);
+            // Family: rings and covenant accessories are rings, ammo is ammo, everything else goods (DS3 covenant tokens are goods).
+            var kinds = natives.Select(n => n.Kind).Distinct().ToList();
+            var category = kinds.All(k => k is "ring" or "covenant") ? CatalogCategory.Ring : kinds.All(k => k == "ammo") ? CatalogCategory.Ammo : CatalogCategory.Goods;
+            bool gameBound = rule == StandardRule.World || (rule == StandardRule.Owned && info.IsEstus);
+
+            GameMapping Map(Game game, bool mod)
+            {
+                var rows = natives.Where(n => n.Game == game && n.Id != null && n.IsMod == mod).ToList();
+                if (rows.Count == 0) return GameMapping.Empty;
+                var primary = rows.FirstOrDefault(n => n.Direction == StandardDirection.Both) ?? rows.FirstOrDefault(n => n.Writable);
+                var alt = rows.Where(n => n != primary).Select(n => n.Id!.Value).ToArray();
+                var src = mod ? (game == Game.Ds2 ? MappingSource.ModEchoes : MappingSource.ModBonfire) : MappingSource.Standard;
+                return new GameMapping(primary?.Id, primary != null ? src : MappingSource.None, alt, primary != null ? 0 : null, "");
+            }
+
+            list.Add(new CatalogItem
+            {
+                Key = first.StdId,
+                Category = category,
+                Subtype = first.Category,
+                Scope = gameBound ? ItemScope.GameBound : ItemScope.Shared,
+                Name = first.StdName,
+                Dsr = Map(Game.Dsr, false),
+                Ds2 = Map(Game.Ds2, false),
+                Ds3 = Map(Game.Ds3, false),
+                Ds2Mod = Map(Game.Ds2, true),
+                Ds3Mod = Map(Game.Ds3, true),
+                Notes = $"standard: {StandardRuleToken(rule)}{(first.Owner.Length > 0 ? $", owner {first.Owner}" : "")}",
+                Standard = info,
+            });
+        }
+        return list;
+    }
+
+    public static string StandardRuleToken(StandardRule r) => r switch
+    {
+        StandardRule.Same => "same", StandardRule.Merge => "merge", StandardRule.Native => "native",
+        StandardRule.Value => "value", StandardRule.World => "world", _ => "owned",
+    };
+}

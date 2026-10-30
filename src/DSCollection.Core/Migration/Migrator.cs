@@ -46,6 +46,11 @@ public sealed record MigrationReport
     public IReadOnlyList<VaultEntry> Vaulted { get; init; } = [];
     /// <summary>Target slot items kept as they are (keys, Estus, game-bound and unknown items).</summary>
     public IReadOnlyList<PlannedItem> Kept { get; init; } = [];
+    /// <summary>Soul items converted by value (item standard rule "value"): also in <see cref="Vaulted"/>, because the
+    /// originals wait in the target's stash while the converted items and <see cref="SoulsAdded"/> are written.</summary>
+    public IReadOnlyList<VaultEntry> Converted { get; init; } = [];
+    /// <summary>Souls added to the written souls by the soul-value conversion (the remainder no soul item could hold).</summary>
+    public long SoulsAdded { get; init; }
     /// <summary>The master character to save once the write succeeded (link, snapshot and vault updated). Null when not Ok.</summary>
     public LauncherCharacter? Committed { get; init; }
 }
@@ -138,6 +143,7 @@ public sealed class Migrator
         var lossy = new List<LossyStep>();
         var check = new List<string>();
         var notes = new List<string>();
+        NormalizeKeys(ch, notes);
 
         if (existingTarget != null && (existingTarget.Game != target || existingTarget.Slot != targetSlot))
             problems.Add($"existing target character is {existingTarget.Game} slot {existingTarget.Slot}, not {target} slot {targetSlot}");
@@ -187,6 +193,10 @@ public sealed class Migrator
         var keptNative = new List<NativeItem>();
         var storage = new List<NativeItem>();
         var nativeEquipped = new Dictionary<string, int>();
+        var converted = new List<VaultEntry>();
+        var slotOwnItems = new List<NativeItem>();
+        SoulConversion? conversion = null;
+        long soulsAdded = 0;
 
         if (existingTarget != null)
         {
@@ -202,10 +212,34 @@ public sealed class Migrator
                     string k = Sig(w.Category, w.Id, w.Upgrade, w.Infusion, st);
                     known[k] = known.GetValueOrDefault(k) + (st ? w.Quantity : 1);
                 }
+            if (sameSlot && oldLink!.ItemsTracked && oldLink.Conversion is { } oc)
+                foreach (var cs in oc.Items)
+                {
+                    string k = Sig(cs.Category, cs.Id, 0, null, true);
+                    known[k] = known.GetValueOrDefault(k) + cs.Quantity;
+                }
+            var slotOwnLeft = sameSlot && oldLink!.ItemsTracked ? oldLink.SlotOwn.Select(x => (x.Category, x.Id)).ToList() : null;
+            // A first write keeps the slot's own multiplayer items only when the master has none of that item: the master's
+            // own copy (a DS3 character going to another DS3 slot) takes its place, else the slot would list it twice.
+            var masterKeys = ch.Inventory.Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
             foreach (var it in existingTarget.Inventory)
             {
                 if (it.InStorage) { storage.Add(NativeItem.From(it, _catalog.Find(target, it)?.Item.Key, "storage box (left alone)")); continue; }
                 var hit = _catalog.Find(target, it);
+                // The slot's own multiplayer items (DS3 Way of White Circlet...) stay in the slot, as before the item standard:
+                // the DS3 writer keeps an item one of the unknown extra records points at, so displacing it cannot be written.
+                bool slotOwn = hit != null && (slotOwnLeft == null ? IsSlotOwnKind(hit.Item, target) && !masterKeys.Contains(hit.Item.Key) : slotOwnLeft.Remove((it.Category, it.Id)));
+                if (slotOwn)
+                {
+                    keptIndexOfInventory[it] = items.Count;
+                    var p = new PlannedItem(it.Category, it.Id, it.Quantity, it.Upgrade, it.Infusion, hit!.Item.Key);
+                    items.Add(p);
+                    kept.Add(p);
+                    var ni = NativeItem.From(it, hit.Item.Key, $"the slot's own {hit.Item.Name} (standard rule native, multiplayer): left in the slot, not the master's");
+                    keptNative.Add(ni);
+                    slotOwnItems.Add(ni);
+                    continue;
+                }
                 if (hit == null || hit.Item.Scope == ItemScope.GameBound)
                 {
                     keptIndexOfInventory[it] = items.Count;
@@ -231,38 +265,133 @@ public sealed class Migrator
             if (displaced.Count > 0)
                 lossy.Add(new("displaced", null, $"{displaced.Count} shared item record(s) in {target} slot {targetSlot} that are not the master's leave the slot; they are kept on the master in the {target} vault (Displaced)"));
 
-            // 2. The master's canonical items.
+            // 2. The master's canonical items. Stacks (goods, ammo) that land on the same target id are merged into one
+            //    planned stack; each entry's share is recorded on the link, so read-back can split the stack again.
+            var stackIndex = new Dictionary<(ItemCategory, int), int>();
+            var shares = new List<StackShare>();
+            var pool = new List<(LauncherItem E, CatalogItem Item)>();
             foreach (var e in ch.Inventory)
             {
                 var item = _catalog[e.Key];
                 if (item == null) { vaulted.Add(new VaultEntry { Uid = e.Uid, Key = e.Key, Reason = "catalog key not found (catalog changed?)" }); lossy.Add(new("vault", e.Key, "not in the item catalog; kept on the master")); continue; }
-                var r = Resolve(e, item, target, options, lossy, check);
+                if (item.Standard is { Rule: StandardRule.Value } && e.Native.Game != target && !StandardTargets(item, target, options).Any())
+                {
+                    pool.Add((e, item));   // converted by soul value below
+                    continue;
+                }
+                (int Id, int Level, string? Infusion, ItemCategory Cat, int Units)? r = null;
+                if (item.Standard != null) r = ResolveStandard(e, item, target, options, lossy, check);
+                else if (Resolve(e, item, target, options, lossy, check) is { } rr) r = (rr.Id, rr.Level, rr.Infusion, item.ModelCategory, 1);
                 if (r == null)
                 {
-                    string reason = VaultReason(item, target, options);
+                    string reason = item.Standard != null ? StandardVaultReason(item, target, options) : VaultReason(item, target, options);
                     var conv = _catalog.ConversionFor(item.Key, target);
                     if (conv != null) reason += $"; Michael's closest item in {target}: {conv.ToKey} ({conv.Why}), not applied";
                     vaulted.Add(new VaultEntry { Uid = e.Uid, Key = e.Key, Reason = reason });
                     lossy.Add(new("vault", e.Key, $"{item.Name}: {reason}; kept on the master in the {target} vault"));
                     continue;
                 }
-                var (id, level, infusion) = r.Value;
-                int qty = e.Quantity, heldBack = 0;
-                if (item.Stackable && e.Native.Game != target)   // a stack read from this game already fits this game
+                var (id, level, infusion, cat, units) = r.Value;
+                if (!item.Stackable)
                 {
-                    int limit = StackLimit(target, item);
-                    if (qty > limit)
-                    {
-                        heldBack = qty - limit;
-                        qty = limit;
-                        lossy.Add(new("stack", e.Key, $"{item.Name} x{e.Quantity}: {target} holds at most {limit} (inferred limit); {heldBack} stay on the master"));
-                        check.Add($"{item.Name}: stack limit {limit} in {target} is inferred from wikis");
-                    }
+                    written[e.Uid] = items.Count;
+                    items.Add(new PlannedItem(cat, id, 1, level, infusion, item.Key));
+                    writtenItems.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = cat, Id = id, Upgrade = level, Infusion = infusion, Quantity = 1 });
+                    continue;
                 }
-                written[e.Uid] = items.Count;
-                var cat = item.ModelCategory;
-                items.Add(new PlannedItem(cat, id, qty, level, infusion, item.Key));
-                writtenItems.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = cat, Id = id, Upgrade = level, Infusion = infusion, Quantity = qty, HeldBack = heldBack });
+                int qty = e.Quantity / units, rest = e.Quantity % units;
+                if (qty == 0)
+                {
+                    string reason = $"{e.Quantity} unit(s) are less than one {target} item of {units} units";
+                    vaulted.Add(new VaultEntry { Uid = e.Uid, Key = e.Key, Reason = reason });
+                    lossy.Add(new("vault", e.Key, $"{item.Name}: {reason}; kept on the master in the {target} vault"));
+                    continue;
+                }
+                if (rest > 0) lossy.Add(new("units", e.Key, $"{item.Name}: {e.Quantity} units -> {qty} {target} item(s) of {units} units; {rest} unit(s) stay on the master"));
+                if (!stackIndex.TryGetValue((cat, id), out int idx))
+                {
+                    stackIndex[(cat, id)] = idx = items.Count;
+                    items.Add(new PlannedItem(cat, id, 0, 0, null, item.Key));
+                }
+                shares.Add(new StackShare(e, item, idx, cat, id, qty, units, rest));
+            }
+
+            // Hold cap: a planned stack above the target's limit keeps the shares read from this game whole and holds the
+            // rest of the other shares back (they stay on the master, in the stash).
+            foreach (var grp in shares.GroupBy(sh => sh.Index))
+            {
+                var first = grp.First();
+                int limit = StackLimit(target, first.Item);
+                int over = grp.Sum(sh => sh.Qty) - limit;
+                foreach (var sh in grp.Where(sh => sh.E.Native.Game != target).Reverse())
+                {
+                    if (over <= 0) break;
+                    int cut = Math.Min(over, sh.Qty);
+                    sh.Qty -= cut;
+                    sh.HeldBack += cut * sh.Units;
+                    over -= cut;
+                    lossy.Add(new("stack", sh.E.Key, $"{sh.Item.Name} x{sh.E.Quantity}: {target} holds at most {limit} (inferred limit); {cut * sh.Units} unit(s) stay on the master"));
+                    check.Add($"{sh.Item.Name}: stack limit {limit} in {target} is inferred from wikis");
+                }
+            }
+
+            // Soul items without a same-value item in the target: their value is converted greedily into the target's own
+            // soul items (largest first, within the hold cap), the remainder goes to the souls. The originals stay in the stash.
+            if (pool.Count > 0)
+            {
+                long value = pool.Sum(x => x.E.Quantity * (x.Item.Standard!.SoulValue ?? 0));
+                long left = value;
+                var made = new List<ConvertedStack>();
+                foreach (var (soul, row) in SoulItems(target, options))
+                {
+                    long v = soul.Standard!.SoulValue!.Value;
+                    if (left < v) continue;
+                    var key = (row.ReaderCategory, row.Id!.Value);
+                    int have = stackIndex.TryGetValue(key, out int si) ? shares.Where(x => x.Index == si).Sum(x => x.Qty) : 0;
+                    int room = Math.Max(0, StackLimit(target, soul) - have);
+                    int n = (int)Math.Min(room, left / v);
+                    if (n <= 0) continue;
+                    if (!stackIndex.TryGetValue(key, out si))
+                    {
+                        stackIndex[key] = si = items.Count;
+                        items.Add(new PlannedItem(row.ReaderCategory, row.Id.Value, 0, 0, null, soul.Key));
+                    }
+                    made.Add(new ConvertedStack { Key = soul.Key, Category = row.ReaderCategory, Id = row.Id.Value, Quantity = n, SoulValue = v });
+                    left -= (long)n * v;
+                }
+                soulsAdded = left;
+                conversion = new SoulConversion { SourceUids = pool.Select(x => x.E.Uid).ToList(), Value = value, Items = made, SoulsAdded = left };
+                string into = made.Count == 0 ? "no soul item" : string.Join(", ", made.Select(m => $"{_catalog[m.Key]?.Standard?.In(target).FirstOrDefault(n => n.Id == m.Id)?.Name ?? m.Key} x{m.Quantity}"));
+                foreach (var (e, item) in pool)
+                {
+                    var ve = new VaultEntry { Uid = e.Uid, Key = e.Key, Reason = $"converted by soul value ({target} has no {item.Standard!.SoulValue}-soul item): the original waits in the {target} stash and comes home" };
+                    vaulted.Add(ve);
+                    converted.Add(ve);
+                }
+                lossy.Add(new("soul value", null, $"{string.Join(", ", pool.Select(x => $"{x.Item.Name} x{x.E.Quantity}"))} ({value} souls) -> {target} {into}{(left > 0 ? $" + {left} souls" : "")}; the originals stay on the master in the {target} stash"));
+            }
+
+            // The planned stacks, with each share recorded on the link.
+            foreach (var grp in shares.GroupBy(sh => sh.Index))
+            {
+                int total = grp.Sum(sh => sh.Qty) + (conversion?.Items.Where(c => (c.Category, c.Id) == (grp.First().Cat, grp.First().Id)).Sum(c => c.Quantity) ?? 0);
+                items[grp.Key] = items[grp.Key] with { Quantity = total };
+                foreach (var sh in grp)
+                {
+                    if (sh.Qty == 0)
+                    {
+                        var ve = new VaultEntry { Uid = sh.E.Uid, Key = sh.E.Key, Reason = $"the {target} stack is full (hold cap {StackLimit(target, sh.Item)}); it waits in the stash" };
+                        vaulted.Add(ve);
+                        continue;
+                    }
+                    written[sh.E.Uid] = grp.Key;
+                    writtenItems.Add(new WrittenItem { Uid = sh.E.Uid, Key = sh.E.Key, Category = sh.Cat, Id = sh.Id, Quantity = sh.Qty, Units = sh.Units, HeldBack = sh.HeldBack });
+                }
+            }
+            foreach (var c in conversion?.Items ?? [])
+            {
+                int si = stackIndex[(c.Category, c.Id)];
+                if (shares.All(sh => sh.Index != si)) items[si] = items[si] with { Quantity = items[si].Quantity + c.Quantity };
             }
 
             // 3. Equipment.
@@ -284,7 +413,7 @@ public sealed class Migrator
             Name = ch.Name,
             Stats = build?.Stats,
             SoulLevel = build?.SoulLevel,
-            Souls = ch.Souls,
+            Souls = ch.Souls + soulsAdded,
             Items = items,
             Equipped = equipped,
             MakeLastPlayed = options.MakeLastPlayed,
@@ -307,6 +436,8 @@ public sealed class Migrator
                 ItemsTracked = existingTarget != null || (sameSlot && oldLink!.ItemsTracked && oldLink.AtRevision == ch.Revision),
                 WrittenItems = existingTarget != null ? writtenItems : sameSlot ? oldLink!.WrittenItems : [],
                 NativeEquipped = nativeEquipped,
+                Conversion = existingTarget != null ? conversion : sameSlot ? oldLink!.Conversion : null,
+                SlotOwn = existingTarget != null ? slotOwnItems : sameSlot ? oldLink!.SlotOwn : [],
                 AtRevision = ch.Revision,
                 LastSyncUtc = DateTimeOffset.UtcNow,
             };
@@ -333,6 +464,8 @@ public sealed class Migrator
             Written = written,
             Vaulted = vaulted,
             Kept = kept,
+            Converted = converted,
+            SoulsAdded = soulsAdded,
             Committed = committed,
         };
         return (plan, report);
@@ -348,6 +481,146 @@ public sealed class Migrator
     }
 
     static bool Collides(CatalogItem item) => item.Notes.Contains("never written", StringComparison.Ordinal);
+
+    /// <summary>A multiplayer item of <paramref name="game"/> only (standard rule native): kept in a slot written over the first time.</summary>
+    static bool IsSlotOwnKind(CatalogItem item, Game game) =>
+        item.Standard is { Rule: StandardRule.Native, Category: "multiplayer" } s && s.Natives.All(n => n.Game == game);
+
+    /// <summary>One master stack's share of a planned stack.</summary>
+    sealed class StackShare(LauncherItem e, CatalogItem item, int index, ItemCategory cat, int id, int qty, int units, int heldBack)
+    {
+        public LauncherItem E { get; } = e;
+        public CatalogItem Item { get; } = item;
+        public int Index { get; } = index;
+        public ItemCategory Cat { get; } = cat;
+        public int Id { get; } = id;
+        public int Qty { get; set; } = qty;
+        public int Units { get; } = units;
+        public int HeldBack { get; set; } = heldBack;
+    }
+
+    // ================================================================== the item standard (goods, rings, ammo, covenants)
+
+    /// <summary>The rows of a standard item the plan may write in <paramref name="target"/>: "both" and tier rows with an
+    /// id, vanilla first; a mod-only row (DS2 Echoes arrows) only with <see cref="MigrationOptions.AllowModItems"/>, and an
+    /// Echoes id inferred from the id pattern (no standard row) only with <see cref="MigrationOptions.WriteInferredModIds"/> too.</summary>
+    static IEnumerable<StandardNative> StandardTargets(CatalogItem item, Game target, MigrationOptions o) =>
+        item.Standard!.In(target).Where(n => (n.Writable || (n.Inferred && o.WriteInferredModIds)) && (!n.IsMod || o.AllowModItems))
+            .OrderBy(n => n.IsMod).ThenBy(n => n.Inferred);
+
+    /// <summary>
+    /// Target id, category and units per item of a standard item, or null (stash). Origin rule first: back in the game it
+    /// was read from, the entry is written as that game stored it, whatever the row's direction. Otherwise the target's
+    /// "both" row; a "+N" source picks the target tier N, else the highest tier below it, else the base row (lossy).
+    /// </summary>
+    (int Id, int Level, string? Infusion, ItemCategory Cat, int Units)? ResolveStandard(LauncherItem e, CatalogItem item, Game target, MigrationOptions o, List<LossyStep> lossy, List<string> check)
+    {
+        var std = item.Standard!;
+        var n = e.Native;
+        if (n.Game == target)
+        {
+            var row = std.Native(target, n.Id);
+            return (n.Id, 0, null, row?.ReaderCategory ?? item.ModelCategory, row?.Units ?? 1);
+        }
+        var src = std.Native(n.Game, n.Id);
+        int tier = src?.Tier ?? 0;
+        var rows = StandardTargets(item, target, o).ToList();
+        if (rows.Count == 0) return null;
+        bool vanilla = rows.Any(r => !r.IsMod);
+        var pick = rows.Where(r => r.IsMod != vanilla).ToList();
+        var chosen = pick.FirstOrDefault(r => r.Tier == tier)
+            ?? pick.Where(r => r.Tier < tier).OrderByDescending(r => r.Tier).ThenBy(r => r.Direction == StandardDirection.Both ? 0 : 1).FirstOrDefault()
+            ?? pick.FirstOrDefault(r => r.Direction == StandardDirection.Both) ?? pick[0];
+        if (chosen.Tier != tier)
+            lossy.Add(new(item.Category == CatalogCategory.Ring ? "ring tier" : "tier", item.Key,
+                $"{src?.Name ?? item.Name}: {target} has no +{tier} row; written as {chosen.Name} (the master keeps {src?.Name ?? item.Name})"));
+        if (chosen.IsMod) check.Add($"{chosen.Name}: {(target == Game.Ds2 ? "Echoes of Lordran" : "Bonfire Collection")} {(chosen.Inferred ? "id inferred from the id pattern" : "row")} {chosen.Id} (no vanilla row name; load {target} with the mod)");
+        if (std.Rule == StandardRule.Owned) check.Add($"{chosen.Name}: the standard marks {item.Name} as owned by the {(std.Owner.Length > 0 ? std.Owner : "owning thread")} ({std.Balance}); written 1:1");
+        return (chosen.Id!.Value, 0, null, chosen.ReaderCategory, chosen.Units);
+    }
+
+    string StandardVaultReason(CatalogItem item, Game target, MigrationOptions o)
+    {
+        var std = item.Standard!;
+        var rows = std.In(target).Where(r => !r.Inferred).ToList();
+        string rule = ItemStandard.StandardRuleToken(std.Rule);
+        if (std.In(target).FirstOrDefault(r => r.Inferred) is { } inf && rows.Count == 0)
+            return $"only an inferred Echoes id ({inf.Id}) exists in {target}; not written (WriteInferredModIds is off)";
+        if (rows.Count == 0)
+            return std.Rule == StandardRule.Native
+                ? $"{item.Name} exists only in {string.Join("/", std.Natives.Where(x => !x.Inferred).Select(x => x.Game).Distinct())}: it waits in the {target} stash (standard rule native)"
+                : $"no {target} row in the item standard (rule {rule}); it waits in the {target} stash";
+        if (rows.Any(r => r.Writable && r.IsMod) && !o.AllowModItems)
+            return $"exists in {target} only with Michael's mod ({string.Join(", ", rows.Where(r => r.IsMod).Select(r => r.Id))}); mod items are off";
+        if (rows.All(r => r.Direction == StandardDirection.NewRow))
+            return $"{target} has no row for {item.Name} yet (the standard marks it new-row: it needs a new param row); it waits in the stash";
+        return $"the standard marks the {target} rows of {item.Name} read-only ({string.Join(", ", rows.Select(r => $"{r.Id} {r.Name}"))}); it waits in the stash";
+    }
+
+    /// <summary>The soul items (rule value) <paramref name="target"/> can be written, largest value first, with the row written.</summary>
+    IEnumerable<(CatalogItem Item, StandardNative Row)> SoulItems(Game target, MigrationOptions o) =>
+        _catalog.Items.Where(i => i.Standard is { Rule: StandardRule.Value, SoulValue: > 0 })
+            .Select(i => (Item: i, Row: StandardTargets(i, target, o).FirstOrDefault(r => r.Direction == StandardDirection.Both)))
+            .Where(x => x.Row != null)
+            .OrderByDescending(x => x.Item.Standard!.SoulValue)
+            .Select(x => (x.Item, x.Row!));
+
+    /// <summary>
+    /// Launcher files written before the item standard hold old goods/ring/ammo keys: they are renamed to their standard
+    /// ids (data/items/key-aliases.tsv), and a stack of a multi-unit item (Twin Humanities) is counted in units.
+    /// </summary>
+    void NormalizeKeys(LauncherCharacter ch, List<string> notes)
+    {
+        int renamed = 0;
+        string? New(string key, Game? game)
+        {
+            if (_catalog.Contains(key)) return null;
+            if (game is Game g && _catalog.Aliases.TryGetValue($"{key}@{ItemCatalog.GameToken(g)}", out var kg) && _catalog.Contains(kg)) return kg;
+            return _catalog.Aliases.TryGetValue(key, out var k) && _catalog.Contains(k) ? k : null;
+        }
+        var gameOf = new Dictionary<int, Game>();
+        foreach (var e in ch.Inventory) gameOf.TryAdd(e.Uid, e.Native.Game);
+        foreach (var e in ch.Inventory)
+        {
+            if (New(e.Key, e.Native.Game) is not { } k) continue;
+            e.Key = k;
+            renamed++;
+            var item = _catalog[k]!;
+            if (item.Stackable && item.Standard?.Native(e.Native.Game, e.Native.Id) is { Units: > 1 } row) e.Quantity *= row.Units;
+        }
+        foreach (var (game, link) in ch.Links)
+            foreach (var w in link.WrittenItems)
+                if (New(w.Key, gameOf.TryGetValue(w.Uid, out var wg) ? wg : game) is { } k)
+                {
+                    w.Key = k;
+                    if (_catalog[k]!.Standard?.Native(game, w.Id) is { Units: > 1 } row) { w.Units = row.Units; w.HeldBack *= row.Units; }
+                }
+        foreach (var v in ch.Vaults.Values)
+            foreach (var h in v.Held) if (New(h.Key, gameOf.TryGetValue(h.Uid, out var hg) ? hg : null) is { } k) h.Key = k;
+        foreach (var (game, v) in ch.Vaults)
+            foreach (var x in v.NativeOnly.Concat(v.Displaced).Concat(v.Storage)) if (x.Key != null && New(x.Key, game) is { } k) x.Key = k;
+        if (renamed > 0) notes.Add($"{renamed} item key(s) from before the item standard renamed to standard ids (data/items/key-aliases.tsv)");
+
+        // Items a slot kept as game-bound when it was last synced (vault NativeOnly) that the catalog shares now (Darksign,
+        // Black Separation Crystal, the DS3 covenants, Way of White Circlet... were game-bound before the item standard):
+        // they were never the master's, so they stay the slot's own, as before. Otherwise the slot reads as changed, and
+        // reading it back makes each linked slot's copy a new master entry (one Darksign more per slot ever linked).
+        int adopted = 0;
+        foreach (var (game, link) in ch.Links)
+        {
+            if (!link.ItemsTracked || !ch.Vaults.TryGetValue(game, out var vault)) continue;
+            var own = link.SlotOwn.Select(x => (x.Category, x.Id)).ToList();
+            foreach (var x in vault.NativeOnly)
+            {
+                if (own.Remove((x.Category, x.Id))) continue;
+                if (_catalog.Find(game, x.Category, x.Id)?.Item is not { Scope: ItemScope.Shared } item) continue;
+                link.SlotOwn.Add(new NativeItem { Category = x.Category, Id = x.Id, Quantity = x.Quantity, Upgrade = x.Upgrade, Infusion = x.Infusion, Name = x.Name, Key = item.Key,
+                    Reason = $"the slot's own {item.Name}: game-bound when the slot was last synced, shared by the catalog now; left in the slot, not the master's" });
+                adopted++;
+            }
+        }
+        if (adopted > 0) notes.Add($"{adopted} item(s) the linked slots kept as game-bound before the item standard stay the slots' own (not the master's)");
+    }
 
     /// <summary>The target id, level and infusion of a canonical entry, or null when it goes to the vault.</summary>
     (int Id, int Level, string? Infusion)? Resolve(LauncherItem e, CatalogItem item, Game target, MigrationOptions o, List<LossyStep> lossy, List<string> check)
@@ -495,7 +768,8 @@ public sealed class Migrator
                 var item = e == null ? null : _catalog[e.Key];
                 if (e == null || item == null) { lossy.Add(new("equipment", null, $"{name}: item {u} is missing")); }
                 else if (!written.TryGetValue(u, out int idx)) lossy.Add(new("equipment", e.Key, $"{name}: {item.Name} is in the {target} vault; slot left empty"));
-                else if (!fits(item)) lossy.Add(new("equipment", e.Key, $"{name}: {item.Name} does not fit this slot; slot left empty"));
+                else if (!fits(item) || (name.StartsWith("Ring", StringComparison.Ordinal) && items[idx].Category != ItemCategory.Ring && e.Native.Game != target))
+                    lossy.Add(new("equipment", e.Key, $"{name}: {item.Name} does not fit this slot in {target}; slot left empty"));
                 else if (!used.Add(idx)) lossy.Add(new("equipment", e.Key, $"{name}: {item.Name} is already equipped in another slot"));
                 else return idx;
             }
@@ -552,11 +826,17 @@ public sealed class Migrator
         }
         var expected = link.WrittenItems.GroupBy(w => Sig(w.Category, w.Id, w.Upgrade, w.Infusion, _catalog[w.Key]?.Stackable == true))
             .ToDictionary(g => g.Key, g => g.Sum(w => w.Quantity));
+        foreach (var c in link.Conversion?.Items ?? [])
+        {
+            string k = Sig(c.Category, c.Id, 0, null, true);
+            expected[k] = expected.GetValueOrDefault(k) + c.Quantity;
+        }
         var actual = new Dictionary<string, int>();
+        var own = link.SlotOwn.Select(x => (x.Category, x.Id)).ToList();
         foreach (var it in now.Inventory.Where(i => !i.InStorage))
         {
             var hit = _catalog.Find(game, it);
-            if (hit == null || hit.Item.Scope == ItemScope.GameBound) continue;
+            if (hit == null || hit.Item.Scope == ItemScope.GameBound || own.Remove((it.Category, it.Id))) continue;
             string s = Sig(it.Category, it.Id, it.Upgrade, it.Infusion, hit.Item.Stackable);
             actual[s] = actual.GetValueOrDefault(s) + (hit.Item.Stackable ? it.Quantity : 1);
         }
@@ -589,6 +869,7 @@ public sealed class Migrator
         var ch = character.Clone();
         var notes = new List<string>();
         var problems = new List<string>();
+        NormalizeKeys(ch, notes);
         if (afterPlay.Game != game) throw new ArgumentException($"character is from {afterPlay.Game}, not {game}", nameof(afterPlay));
         if (!ch.Links.TryGetValue(game, out var link))
             return new ReadBackReport(character, SyncKind.Refused, notes, [$"the master is not linked to {game}; use Import or Plan first"], false);
@@ -613,20 +894,24 @@ public sealed class Migrator
         }
         else problems.Add($"stats not read back: {string.Join(" ", sync.Warnings)}");
 
-        if (ch.Souls != afterPlay.Souls) { changed = true; notes.Add($"souls {ch.Souls} -> {afterPlay.Souls}"); }
-        ch.Souls = afterPlay.Souls;
-
-        // ---- items
+        // ---- items (before the souls: an untouched soul conversion takes its added souls out again)
+        long soulsLent = 0;
         if (link.ItemsTracked)
         {
             int before = ch.Inventory.Count;
             var beforeSig = string.Join("|", ch.Inventory.Select(i => $"{i.Uid}:{i.Key}:{i.Quantity}:{i.Native.Game}:{i.Native.Id}:{i.Native.Level}:{i.Native.Infusion}"));
             var uidOf = AbsorbInventory(ch, game, afterPlay, link, notes, snapshot: link.WrittenItems);
+            soulsLent = link.Conversion?.SoulsAdded ?? 0;
             ch.Loadout = LoadoutFrom(game, afterPlay, uidOf, link, ch, keepOtherGames: true);
             var afterSig = string.Join("|", ch.Inventory.Select(i => $"{i.Uid}:{i.Key}:{i.Quantity}:{i.Native.Game}:{i.Native.Id}:{i.Native.Level}:{i.Native.Infusion}"));
             if (beforeSig != afterSig) changed = true;
         }
         else notes.Add($"{game} slot items were not written by the launcher (no existing character at plan time); items not read back");
+
+        // ---- souls
+        long souls = afterPlay.Souls - soulsLent;
+        if (ch.Souls != souls) { changed = true; notes.Add($"souls {ch.Souls} -> {souls}{(soulsLent > 0 ? $" ({afterPlay.Souls} held, {soulsLent} of them added by the soul-value conversion)" : "")}"); }
+        ch.Souls = souls;
 
         RecordHistory(ch, game, afterPlay, notes);
         if (changed) ch.Revision++;
@@ -640,8 +925,10 @@ public sealed class Migrator
 
     /// <summary>
     /// Reads a slot's held inventory into the master. With <paramref name="snapshot"/> null (import) every shared item
-    /// becomes a new entry. With a snapshot (read-back) the snapshot's entries are matched first. Updates the game's vault
-    /// (NativeOnly, Storage) and the link's WrittenItems. Returns, per inventory record, the uid it became (for the loadout).
+    /// becomes a new entry. With a snapshot (read-back) the snapshot's entries are matched first: one copy by its exact
+    /// record, then by key; a stack by its written (category, id), split back among the entries that shared it. Updates the
+    /// game's vault (NativeOnly, Storage), the link's WrittenItems and its soul conversion. Returns, per inventory record,
+    /// the uid it became (for the loadout).
     /// </summary>
     Dictionary<InventoryItem, int> AbsorbInventory(LauncherCharacter ch, Game game, GameCharacter c, GameLink link, List<string> notes, List<WrittenItem>? snapshot)
     {
@@ -650,44 +937,49 @@ public sealed class Migrator
         vault.NativeOnly = [];
         vault.Storage = [];
         var shared = new List<(InventoryItem It, CatalogItem Item)>();
+        var estus = new Dictionary<string, int>(StringComparer.Ordinal);
+        var ownLeft = snapshot != null ? link.SlotOwn.Select(x => (x.Category, x.Id)).ToList() : [];
+        var ownNow = new List<NativeItem>();
         foreach (var it in c.Inventory)
         {
             var hit = _catalog.Find(game, it);
             if (it.InStorage) { vault.Storage.Add(NativeItem.From(it, hit?.Item.Key, "storage box (not migrated)")); continue; }
             if (hit == null) { vault.NativeOnly.Add(NativeItem.From(it, null, "no catalog row")); continue; }
-            if (hit.Item.Scope == ItemScope.GameBound) { vault.NativeOnly.Add(NativeItem.From(it, hit.Item.Key, $"game-bound ({hit.Item.Subtype})")); continue; }
+            if (ownLeft.Remove((it.Category, it.Id)))
+            {
+                var ni = NativeItem.From(it, hit.Item.Key, $"the slot's own {hit.Item.Name}: left in the slot, not the master's");
+                vault.NativeOnly.Add(ni);
+                ownNow.Add(ni);
+                continue;
+            }
+            if (hit.Item.Scope == ItemScope.GameBound)
+            {
+                vault.NativeOnly.Add(NativeItem.From(it, hit.Item.Key, $"game-bound ({hit.Item.Subtype})"));
+                if (hit.Item.Key is ItemStandard.EstusShard or ItemStandard.EstusBone)
+                    estus[hit.Item.Key] = estus.GetValueOrDefault(hit.Item.Key) + it.Quantity * UnitsOf(hit.Item, game, it.Id);
+                continue;
+            }
             shared.Add((it, hit.Item));
         }
         if (vault.Storage.Count > 0) notes.Add($"{vault.Storage.Count} item(s) in the {game} storage box are not migrated (kept in the game)");
+        // Estus shards and bones are recorded for information only (the spells thread owns Estus).
+        ch.HistoryOf(game).EstusItems = estus.Count > 0 ? estus : null;
 
         var consumed = new HashSet<InventoryItem>(ReferenceEqualityComparer.Instance);
+        var newWritten = new List<WrittenItem>();
         if (snapshot != null)
         {
+            // ---- one copy (weapons, armor, rings, spells)
             foreach (var w in snapshot)
             {
                 var e = ch.Item(w.Uid);
                 if (e == null) continue; // removed from the master since (should not happen on a current slot)
                 var item = _catalog[w.Key];
-                if (item == null) continue;
+                if (item == null || item.Stackable) continue;
                 // A record matches an entry by catalog key, or by the id that was written (a ring tier written as its base ring).
                 bool Same((InventoryItem It, CatalogItem Item) s) => s.Item.Key == w.Key ||
                     (s.It.Category == w.Category && ItemCatalog.BaseId(game, s.It.Category, s.It.Id) == ItemCatalog.BaseId(game, w.Category, w.Id));
-                if (item.Stackable)
-                {
-                    var stacks = shared.Where(s => Same(s) && !consumed.Contains(s.It)).ToList();
-                    int found = stacks.Sum(s => s.It.Quantity);
-                    foreach (var s in stacks) { consumed.Add(s.It); uidOf[s.It] = e.Uid; }
-                    int total = found + w.HeldBack;
-                    if (total != e.Quantity) notes.Add($"{item.Name}: x{e.Quantity} -> x{total}{(w.HeldBack > 0 ? $" (incl. {w.HeldBack} held back)" : "")}");
-                    if (total <= 0) { ch.Inventory.Remove(e); ch.Loadout.Remove(e.Uid); continue; }
-                    e.Quantity = total;
-                    // The stack becomes native to this game only when it changed here (another record id, or a quantity
-                    // other than written): an untouched stack keeps its origin, so it goes home without the stack limit.
-                    if (stacks.Count > 0 && (stacks[0].It.Id != w.Id || (found != w.Quantity && e.Native.Game != game)))
-                        e.Native = new NativeState { Game = game, Id = stacks[0].It.Id };
-                    continue;
-                }
-                // One copy: the exact record first, then the same item with another level/infusion (upgraded in game).
+                // The exact record first, then the same item with another level/infusion (upgraded in game).
                 var exact = shared.FirstOrDefault(s => !consumed.Contains(s.It) && s.It.Category == w.Category && s.It.Id == w.Id && s.It.Upgrade == w.Upgrade && s.It.Infusion == w.Infusion);
                 var any = exact.It != null ? exact : shared.FirstOrDefault(s => !consumed.Contains(s.It) && Same(s));
                 if (any.It == null)
@@ -712,6 +1004,87 @@ public sealed class Migrator
                     e.Native = new NativeState { Game = game, Id = any.It.Id, Level = any.It.Upgrade, Infusion = any.It.Infusion };
                 }
                 // Unchanged: the entry keeps its native state (it may be native to another game; the round trip stays exact).
+                newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = any.It.Category, Id = any.It.Id, Upgrade = any.It.Upgrade, Infusion = any.It.Infusion, Quantity = 1 });
+            }
+
+            // ---- stacks, by the (category, id) written: shares of master entries, plus a soul-value conversion
+            var conv = link.Conversion;
+            var convLeft = new Dictionary<(ItemCategory, int), int>();
+            foreach (var cs in conv?.Items ?? []) convLeft[(cs.Category, cs.Id)] = convLeft.GetValueOrDefault((cs.Category, cs.Id)) + cs.Quantity;
+            bool convUsed = false;
+            var groups = snapshot.Where(w => _catalog[w.Key]?.Stackable == true && ch.Item(w.Uid) != null)
+                .GroupBy(w => (w.Category, w.Id)).Select(g => g.Key).Union(convLeft.Keys).ToList();
+            foreach (var key in groups)
+            {
+                var recs = shared.Where(s => !consumed.Contains(s.It) && s.Item.Stackable && s.It.Category == key.Item1 && s.It.Id == key.Item2).ToList();
+                int found = recs.Sum(s => s.It.Quantity);
+                // Shares: entries read from this game first, then the others; the conversion is reduced last.
+                var mine = snapshot.Where(w => (w.Category, w.Id) == key && _catalog[w.Key]?.Stackable == true && ch.Item(w.Uid) != null)
+                    .OrderBy(w => ch.Item(w.Uid)!.Native.Game == game ? 0 : 1).ToList();
+                int conversionQty = convLeft.GetValueOrDefault(key);
+                int expected = mine.Sum(w => w.Quantity) + conversionQty;
+                foreach (var s in recs) { consumed.Add(s.It); if (mine.Count > 0) uidOf[s.It] = mine[0].Uid; }
+                int deficit = Math.Max(0, expected - found), excess = Math.Max(0, found - expected);
+                foreach (var w in mine)
+                {
+                    var e = ch.Item(w.Uid)!;
+                    var item = _catalog[w.Key]!;
+                    int cut = Math.Min(deficit, w.Quantity);
+                    deficit -= cut;
+                    int add = 0;
+                    if (excess > 0 && (e.Native.Game == game || w == mine[^1] || mine.All(x => ch.Item(x.Uid)!.Native.Game != game))) { add = excess; excess = 0; }
+                    int keep = w.Quantity - cut + add;
+                    int total = keep * w.Units + w.HeldBack;
+                    if (cut == 0 && add == 0 && total == e.Quantity)
+                    {
+                        newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = w.Category, Id = w.Id, Quantity = w.Quantity, Units = w.Units, HeldBack = w.HeldBack });
+                        continue;   // untouched: the entry keeps its origin, so it goes home without the stack limit
+                    }
+                    notes.Add($"{item.Name}: x{e.Quantity} -> x{total}{(w.HeldBack > 0 ? $" (incl. {w.HeldBack} held back)" : "")}");
+                    if (total <= 0) { ch.Inventory.Remove(e); ch.Loadout.Remove(e.Uid); continue; }
+                    e.Quantity = total;
+                    // Changed here: the stack is now native to this game.
+                    e.Native = new NativeState { Game = game, Id = w.Id };
+                    if (keep > 0) newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = w.Category, Id = w.Id, Quantity = keep, Units = w.Units, HeldBack = w.HeldBack });
+                }
+                if (conversionQty > 0)
+                {
+                    int cut = Math.Min(deficit, conversionQty);
+                    deficit -= cut;
+                    if (cut > 0) { convUsed = true; convLeft[key] = conversionQty - cut; }
+                }
+                if (excess > 0)
+                {
+                    // More than written and no entry to give it to (only the conversion wrote this id): a new stack.
+                    var s0 = recs[0];
+                    var e = AddStack(ch, game, s0.Item, s0.It.Id, excess * UnitsOf(s0.Item, game, s0.It.Id));
+                    uidOf[s0.It] = e.Uid;
+                    notes.Add($"new in {game}: {s0.Item.Name} x{excess}");
+                    newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = key.Item1, Id = key.Item2, Quantity = excess, Units = UnitsOf(s0.Item, game, s0.It.Id) });
+                }
+            }
+
+            if (conv != null)
+            {
+                if (convUsed || c.Souls < conv.SoulsAdded)
+                {
+                    // The player used the converted soul items (or the souls added): the conversion is settled. The originals
+                    // leave the master; what is left of the converted items is the master's, native to this game.
+                    foreach (var uid in conv.SourceUids)
+                        if (ch.Item(uid) is { } src) { ch.Inventory.Remove(src); ch.Loadout.Remove(uid); }
+                    foreach (var ((cat, id), left) in convLeft)
+                    {
+                        if (left <= 0) continue;
+                        var item = _catalog.Find(game, cat, id)?.Item;
+                        if (item == null) continue;
+                        var e = AddStack(ch, game, item, id, left);
+                        var w = newWritten.FirstOrDefault(x => x.Uid == e.Uid);
+                        if (w != null) w.Quantity += left;
+                        else newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = cat, Id = id, Quantity = left });
+                    }
+                    notes.Add($"soul-value conversion settled in {game}: the {conv.SourceUids.Count} original soul item stack(s) were used here as {game} soul items; the master keeps what is left ({string.Join(", ", convLeft.Where(x => x.Value > 0).Select(x => $"{x.Key.Item2} x{x.Value}"))}) and the souls held");
+                    link.Conversion = null;
+                }
             }
         }
 
@@ -719,47 +1092,62 @@ public sealed class Migrator
         foreach (var (it, item) in shared)
         {
             if (consumed.Contains(it)) continue;
+            consumed.Add(it);
             if (item.Stackable)
             {
-                var stack = ch.Inventory.FirstOrDefault(x => x.Key == item.Key);
-                if (stack != null && snapshot == null) { stack.Quantity += it.Quantity; uidOf[it] = stack.Uid; continue; }
+                int units = UnitsOf(item, game, it.Id);
+                // One stack per key and native item: an entry of the same item from this game's same row takes it.
+                var stack = ch.Inventory.FirstOrDefault(x => x.Key == item.Key && x.Native.Game == game && x.Native.Id == it.Id);
                 if (stack != null)
                 {
-                    // A stack the master holds but did not write here (vaulted for this game, e.g. none of it fit): add to it.
-                    stack.Quantity += it.Quantity;
+                    stack.Quantity += it.Quantity * units;
                     uidOf[it] = stack.Uid;
-                    notes.Add($"{item.Name} x{it.Quantity} found in {game}: added to the master's stack");
+                    if (snapshot != null) notes.Add($"{item.Name} x{it.Quantity} found in {game}: added to the master's stack");
+                    var w = newWritten.FirstOrDefault(x => x.Uid == stack.Uid);
+                    if (w != null) w.Quantity += it.Quantity;
+                    else newWritten.Add(new WrittenItem { Uid = stack.Uid, Key = stack.Key, Category = it.Category, Id = it.Id, Quantity = it.Quantity, Units = units, HeldBack = Math.Max(0, stack.Quantity - it.Quantity * units) });
                     continue;
                 }
+                var ns = AddStack(ch, game, item, it.Id, it.Quantity * units);
+                uidOf[it] = ns.Uid;
+                if (snapshot != null) notes.Add($"new in {game}: {item.Name} x{it.Quantity}");
+                newWritten.Add(new WrittenItem { Uid = ns.Uid, Key = ns.Key, Category = it.Category, Id = it.Id, Quantity = it.Quantity, Units = units });
+                continue;
             }
             var e = new LauncherItem
             {
                 Uid = ch.NextUid++,
                 Key = item.Key,
-                Quantity = item.Stackable ? it.Quantity : 1,
+                Quantity = 1,
                 Native = new NativeState { Game = game, Id = it.Id, Level = it.Upgrade, Infusion = it.Infusion },
             };
             ch.Inventory.Add(e);
             uidOf[it] = e.Uid;
-            if (snapshot != null) notes.Add($"new in {game}: {item.Name}{(it.Upgrade > 0 ? $" +{it.Upgrade}" : "")}{(item.Stackable ? $" x{it.Quantity}" : "")}");
-            if (!item.Stackable && it.Quantity > 1) notes.Add($"{item.Name}: a non-stackable record holds quantity {it.Quantity}; read as one copy");
+            if (snapshot != null) notes.Add($"new in {game}: {item.Name}{(it.Upgrade > 0 ? $" +{it.Upgrade}" : "")}");
+            if (it.Quantity > 1) notes.Add($"{item.Name}: a non-stackable record holds quantity {it.Quantity}; read as one copy");
+            newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = it.Category, Id = it.Id, Upgrade = it.Upgrade, Infusion = it.Infusion, Quantity = 1 });
         }
 
-        // The slot now holds exactly these canonical entries.
-        link.WrittenItems = [];
-        foreach (var grp in uidOf.GroupBy(kv => kv.Value))
-        {
-            var e = ch.Item(grp.Key)!;
-            var first = grp.First().Key;
-            var item = _catalog[e.Key]!;
-            int qty = item.Stackable ? grp.Sum(kv => kv.Key.Quantity) : 1;
-            int heldBack = item.Stackable ? Math.Max(0, e.Quantity - qty) : 0;
-            link.WrittenItems.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = first.Category, Id = first.Id, Upgrade = first.Upgrade, Infusion = first.Infusion, Quantity = qty, HeldBack = heldBack });
-        }
+        // The slot now holds exactly these canonical entries (and the unsettled conversion's soul items).
+        link.WrittenItems = newWritten;
+        link.SlotOwn = ownNow;
         // Vaulted canonical entries for this game are the ones the slot does not hold.
         var held = link.WrittenItems.Select(w => w.Uid).ToHashSet();
         vault.Held = vault.Held.Where(v => !held.Contains(v.Uid) && ch.Item(v.Uid) != null).ToList();
         return uidOf;
+    }
+
+    /// <summary>Standard units of one <paramref name="id"/> item in <paramref name="game"/> (1 unless the standard says otherwise).</summary>
+    static int UnitsOf(CatalogItem item, Game game, int id) => item.Standard?.Native(game, id)?.Units ?? 1;
+
+    /// <summary>Adds <paramref name="units"/> to the master's stack of (key, game, id), creating it when needed.</summary>
+    static LauncherItem AddStack(LauncherCharacter ch, Game game, CatalogItem item, int id, int units)
+    {
+        var e = ch.Inventory.FirstOrDefault(x => x.Key == item.Key && x.Native.Game == game && x.Native.Id == id);
+        if (e != null) { e.Quantity += units; return e; }
+        e = new LauncherItem { Uid = ch.NextUid++, Key = item.Key, Quantity = units, Native = new NativeState { Game = game, Id = id } };
+        ch.Inventory.Add(e);
+        return e;
     }
 
     /// <summary>The canonical loadout from a slot's equipment. With <paramref name="keepOtherGames"/> (read-back), a slot the

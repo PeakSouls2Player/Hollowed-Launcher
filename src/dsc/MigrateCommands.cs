@@ -3,6 +3,7 @@ using DSCollection.Core.Games.Ds3;
 using DSCollection.Core.Games.Dsr;
 using DSCollection.Core.Migration;
 using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
 using DSCollection.Core.Stats;
 
 namespace DSCollection.Cli;
@@ -98,7 +99,7 @@ public static class MigrateCommands
         var src = OpenSave(save, ParseGame(a.Value("--game"), "--game"));
         var c = Slot(src, slot, "--slot");
         var m = new Migrator();
-        string cls = MigrationSaves.StartingClass(src.Game, save, slot)
+        string cls = StartingClasses.Of(src.Save, slot).Name
             ?? throw new CliException(ExitCodes.Refused, $"the starting class of {Label(src.Game)} slot {slot} cannot be read; it is the import baseline, so the import is refused");
 
         o.WriteLine($"Import: {Label(src.Game)} slot {slot} of {save}: {Describe(c, cls)}");
@@ -160,7 +161,7 @@ public static class MigrateCommands
         // ---- the target save and slot
         var tgt = OpenSave(target, ParseGame(a.Value("--game"), "--game"));
         var existing = Slot(tgt, targetSlot, "--target-slot");
-        string? targetClass = MigrationSaves.StartingClass(tgt.Game, target, targetSlot);
+        string? targetClass = StartingClasses.Of(tgt.Save, targetSlot).Name;
 
         // ---- the master character
         LauncherCharacter master;
@@ -173,7 +174,7 @@ public static class MigrateCommands
             var c = Slot(src, sourceSlot!.Value, "--slot");
             if (characterIn == null)
             {
-                string cls = MigrationSaves.StartingClass(src.Game, first, c.Slot)
+                string cls = StartingClasses.Of(src.Save, c.Slot).Name
                     ?? throw new CliException(ExitCodes.Refused, $"the starting class of {Label(src.Game)} slot {c.Slot} cannot be read; it is the import baseline, so the import is refused");
                 origin = $"{Label(src.Game)} slot {c.Slot} of {first}: {Describe(c, cls)} (imported now)";
                 try { master = m.Import(c, src.Game, cls); }
@@ -418,23 +419,25 @@ public static class MigrateCommands
         }
     }
 
-    static Game? ParseGame(string? v, string option) => v?.ToLowerInvariant() switch
+    static Game? ParseGame(string? v, string option) =>
+        v == null ? null : GameNames.Parse(v) ?? throw new CliException(ExitCodes.Usage, $"{option}: unknown game '{v}' (use dsr, ds2 or ds3)");
+
+    sealed record Opened(OpenedSave Save, IReadOnlyList<GameCharacter> Characters)
     {
-        null => null,
-        "dsr" or "ds1" or "ds1r" => Game.Dsr,
-        "ds2" or "ds2s" or "sotfs" => Game.Ds2,
-        "ds3" => Game.Ds3,
-        _ => throw new CliException(ExitCodes.Usage, $"{option}: unknown game '{v}' (use dsr, ds2 or ds3)"),
-    };
+        public Game Game => Save.Game;
+        public string Path => Save.Path;
+    }
 
-    sealed record Opened(Game Game, string Path, IReadOnlyList<GameCharacter> Characters);
+    /// <summary>The game readers with one set of item-name tables for every save this command opens.</summary>
+    static readonly SaveReaders Readers = new();
 
+    /// <summary>Detects the game and reads every character from the decrypted file (Core.Saves); the first slot that cannot be read fails the open.</summary>
     static Opened OpenSave(string path, Game? forced)
     {
         try
         {
-            var s = SaveDetector.Open(path, forced);
-            return new Opened(s.Game, path, MigrationSaves.Read(s.Game, path));
+            var s = SaveFiles.Detect(path, forced);
+            return new Opened(s, Readers.ReadAll(s));
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException or EndOfStreamException or InvalidOperationException or NotSupportedException)
         {

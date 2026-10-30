@@ -6,14 +6,18 @@ using DSCollection.Core.Model;
 namespace DSCollection.Core.Migration;
 
 /// <summary>
-/// Builds data/items/master-items.tsv (and conversions.tsv, unmapped.tsv, coverage.tsv) from:
+/// Builds data/items/master-items.tsv (and conversions.tsv, unmapped.tsv, coverage.tsv, key-aliases.tsv) from:
 /// <list type="bullet">
 /// <item>Smithbox row names, data/ref/rownames/{DS1R,DS2S,DS3} (item id to English name; every game's item list);</item>
 /// <item>Michael's data/ref/ds1-to-ds2-item-map.tsv (DS1 id to DS2 ItemParam id; "shared" = in both vanilla games,
 /// "new" = in DS2 only with Echoes of Lordran, "system-*" = system items, "via-spell" = the goods row of a spell);</item>
 /// <item>Michael's data/ref/ds2-weapon-rows.tsv and ds2-armor-rows.tsv (DS2 weapon/ArmorParam id to the DS3 row of his
 /// Bonfire Collection mod) and data/ref/ds2-item-map.tsv (DS2 goods/spell/ring name to the closest DS3 name);</item>
-/// <item>data/items/manual-links.tsv (hand links and blocked name matches, each with a reason).</item>
+/// <item>data/items/manual-links.tsv (hand links and blocked name matches, each with a reason);</item>
+/// <item>the item standard, data/items/standard/item-standard.tsv (another thread's output, read only): it is the source of
+/// truth for goods, rings, ammo and covenants. Every goods/ring/ammo row built here that shares an id with the standard is
+/// left out of master-items.tsv (ItemCatalog loads the standard beside it), its old key is written to key-aliases.tsv,
+/// and coverage is computed on master rows + standard rows.</item>
 /// </list>
 /// Deterministic: the same inputs always give the same files. Rules: docs/migration.md.
 /// Vanilla ids and mod-only ids are kept in separate columns (ds2_mod_id = Echoes, ds3_mod_id = Bonfire Collection), so the
@@ -26,7 +30,13 @@ public sealed class ItemCatalogBuilder
         IReadOnlyList<ItemConversion> Conversions,
         IReadOnlyList<string> Log,
         IReadOnlyList<CoverageLine> Coverage,
-        IReadOnlyList<UnmappedLine> Unmapped);
+        IReadOnlyList<UnmappedLine> Unmapped)
+    {
+        /// <summary>The standard's rows as catalog rows (loaded at run time from item-standard.tsv, not written to master-items.tsv).</summary>
+        public IReadOnlyList<CatalogItem> Standard { get; init; } = [];
+        /// <summary>Old goods/ring/ammo key -> standard id (key-aliases.tsv).</summary>
+        public IReadOnlyList<(string Old, string Std, string Name, int? Ds2Inferred)> Aliases { get; init; } = [];
+    }
 
     /// <summary>Shared items native to <see cref="From"/> (by category) and how many of them have an id in <see cref="To"/>.</summary>
     /// <param name="MappedVanilla">Target id is a vanilla row.</param>
@@ -111,7 +121,21 @@ public sealed class ItemCatalogBuilder
         ["conversions.tsv"] = ConversionsTsv(r),
         ["unmapped.tsv"] = UnmappedTsv(r),
         ["coverage.tsv"] = CoverageTsv(r),
+        ["key-aliases.tsv"] = AliasesTsv(r),
     };
+
+    public static string AliasesTsv(Result r)
+    {
+        var sb = new StringBuilder();
+        sb.Append("# Old catalog keys of goods, rings and ammo (before the item standard) -> the standard id that replaced them. GENERATED.\n");
+        sb.Append("# Migrator uses it for launcher files written before the switch. An old key whose ids the standard split across several\n");
+        sb.Append("# standard ids has one line per game instead ('old-key@dsr'), chosen by the game the entry was read from.\n");
+        sb.Append("# ds2_inferred_id: the old row's Echoes id inferred from the id pattern (no row name, so not in the standard); ItemCatalog\n");
+        sb.Append("# keeps it on the standard item as a read-only DS2 row so a DS2 save holding it still reads as that item.\n");
+        sb.Append("old_key\tstd_id\told_name\tds2_inferred_id\n");
+        foreach (var (o, n, name, inf) in r.Aliases) sb.Append($"{o}\t{n}\t{name}\t{inf}\n");
+        return sb.ToString();
+    }
 
     /// <summary>Builds and writes the generated files under data/items. Returns the result.</summary>
     public static Result BuildAndWrite(string repoRoot)
@@ -131,6 +155,8 @@ public sealed class ItemCatalogBuilder
         "ds3_id = DS3 base row (no infusion, no level). dsr/ds2/ds3_id are vanilla ids; ds2_mod_id exists only with Echoes of Lordran,",
         "ds3_mod_id only with Bonfire Collection. *_source: native | vanilla-same-item | mod-echoes | mod-echoes-inferred | mod-bonfire | name-match | manual.",
         "*_max: highest reinforcement (0 = none, empty = unknown). max_basis per game: infusable / no-infusion-rows (observed in row names), rule, inferred.",
+        "Goods, rings, ammo and covenants are NOT here: they come from the item standard (data/items/standard/item-standard.tsv),",
+        "which ItemCatalog.Load reads beside this file. Only gestures (no standard row) stay here as goods.",
         "Rules, labels and coverage: docs/migration.md.",
     ]);
 
@@ -207,14 +233,49 @@ public sealed class ItemCatalogBuilder
         foreach (var row in _rows) Finish(row);
         AssignKeys();
 
-        var items = _rows.Select(ToItem).ToList();
+        var built = _rows.Select(ToItem).ToList();
+
+        // The item standard replaces every goods/ring/ammo row it covers.
+        string stdPath = Path.Combine(_root, ItemStandard.RelativePath);
+        var standard = ItemStandard.Load(stdPath, Path.Combine(_root, ItemStandard.OverridesRelativePath));
+        var stdItems = standard.ToCatalogItems(ItemStandard.VanillaFromRowNames(_root));
+        var (merged, _) = ItemCatalog.Merge(built, stdItems, out var inferred);
+        stdItems = merged.Where(i => i.Standard != null).ToList();
+        var kept = merged.Where(i => i.Standard == null).ToList();
+        var keptKeys = kept.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+        var stdCatalog = new ItemCatalog(stdItems);
+        var aliases = new List<(string, string, string, int?)>();
+        foreach (var old in built.Where(i => !keptKeys.Contains(i.Key)))
+        {
+            var targets = new HashSet<string>(StringComparer.Ordinal);
+            var perGame = new Dictionary<Game, HashSet<string>>();
+            foreach (var g in ItemCatalog.AllGames)
+                foreach (var m in new[] { old.For(g), old.ModFor(g) })
+                    foreach (var id in (m.Id is int x ? new[] { x } : []).Concat(m.AltIds))
+                        if (stdCatalog.Find(g, old.ModelCategory == ItemCategory.Ring && g == Game.Ds3 && id < 20000 ? ItemCategory.Other : old.ModelCategory, id) is { } hit)
+                        {
+                            targets.Add(hit.Item.Key);
+                            (perGame.TryGetValue(g, out var set) ? set : perGame[g] = new HashSet<string>(StringComparer.Ordinal)).Add(hit.Item.Key);
+                        }
+            if (targets.Count == 1) { aliases.Add((old.Key, targets.First(), old.Name, old.Ds2Mod is { Id: int x, IsInferred: true } && inferred.Any(i => i.Ds2Id == x) ? x : null)); continue; }
+            // The standard split the old row (e.g. DS1/DS2 Soul of a Nameless Soldier = 800 souls, DS3's = 2000): one alias per
+            // game, "old-key@game", chosen by the game the entry was read from.
+            foreach (var (g, set) in perGame.OrderBy(kv => kv.Key))
+                if (set.Count == 1) aliases.Add(($"{old.Key}@{ItemCatalog.GameToken(g)}", set.First(), old.Name, null));
+            _log.Add($"standard: old key '{old.Key}' maps to {targets.Count} standard ids ({string.Join(", ", targets.Order(StringComparer.Ordinal))}); aliased per game");
+        }
+        foreach (var w in standard.Warnings) _log.Add($"standard: {w}");
+        var alias = aliases.ToDictionary(a => a.Item1, a => a.Item2, StringComparer.Ordinal);
+        string Key(string k) => alias.GetValueOrDefault(k, k);
+        var allKeys = merged.Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
+        // Michael's closest-item suggestions follow the alias; a pair the standard now merges into one item is dropped.
         var conversions = _conv
             .Where(c => _rowOf.ContainsKey((c.To, c.ToSrc.Family, c.ToSrc.Id)) && _rows.Contains(c.FromRow))
-            .Select(c => new ItemConversion(c.From, c.FromRow.Key, c.To, _rowOf[(c.To, c.ToSrc.Family, c.ToSrc.Id)].Key, c.Source, c.Why))
-            .Where(c => c.FromKey != c.ToKey)
+            .Select(c => new ItemConversion(c.From, Key(c.FromRow.Key), c.To, Key(_rowOf[(c.To, c.ToSrc.Family, c.ToSrc.Id)].Key), c.Source, c.Why))
+            .Where(c => c.FromKey != c.ToKey && allKeys.Contains(c.FromKey) && allKeys.Contains(c.ToKey))
             .Distinct().ToList();
-        var (coverage, unmapped) = Coverage(items);
-        return new Result(items, conversions, _log, coverage, unmapped);
+        var (coverage, unmapped) = Coverage(merged);
+        return new Result(kept, conversions, _log, coverage, unmapped) { Standard = stdItems, Aliases = aliases };
     }
 
     // ------------------------------------------------------------------ extraction
@@ -1036,12 +1097,15 @@ public sealed class ItemCatalogBuilder
                     int van = 0, mod = 0, inf = 0;
                     foreach (var i in cat)
                     {
+                        // A soul item without a same-value item in the target is converted by value (always written).
+                        if (i.Standard?.Rule == StandardRule.Value) { van++; continue; }
                         var v = i.For(to);
                         var m = i.ModFor(to);
                         bool collides = i.Notes.Contains("never written", StringComparison.Ordinal) && to == Game.Ds3;
                         if (v.Present) { van++; continue; }
                         if (m.Present && !m.IsInferred && !collides) { mod++; continue; }
-                        string note = m.Present && m.IsInferred ? "inferred Echoes id only" : collides ? "Bonfire row collides with a vanilla row" : "";
+                        string note = m.Present && m.IsInferred ? "inferred Echoes id only" : collides ? "Bonfire row collides with a vanilla row"
+                            : i.Standard != null ? $"standard {ItemStandard.StandardRuleToken(i.Standard.Rule)}: waits in the stash" : "";
                         if (m.Present && m.IsInferred) inf++;
                         unmapped.Add(new(from, to, i.Key, ItemCatalog.CategoryToken(i.Category), i.Name, i.For(from).Id!.Value, note));
                     }
