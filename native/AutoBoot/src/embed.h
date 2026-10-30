@@ -1,0 +1,61 @@
+#pragma once
+#include <windows.h>
+
+#include <cstdint>
+
+namespace autoboot {
+
+// "Play inside the launcher" ([embed] enabled = 1): the launcher adopts the game's window as a
+// child of its own fullscreen window (SetParent), so the game never shows as a window of its
+// own and the launcher can cover every boot and loading screen. The game itself is not told: it
+// keeps its swap chain and message loop. What this module does on the game's side:
+//  - GetForegroundWindow / GetActiveWindow answer with the game's window while the keyboard
+//    focus is inside it, so the game (and the boot's own focus checks) still see themselves as
+//    the foreground app. With the launcher's pages up they answer as usual.
+//  - Publishes a small live picture of the game (LiveFrame) while the launcher is up over it,
+//    so the launcher can show the running game behind its pages. The game never pauses.
+namespace embed {
+
+bool Enabled();
+
+// Installs the focus hooks. Safe to call once from the boot thread; does nothing when off.
+void Start();
+
+// The game's window when the launcher has adopted it (its parent belongs to another process),
+// else null. IsEmbedded(hwnd): that window is one of ours and adopted.
+HWND Embedded();
+bool IsEmbedded(HWND hwnd);
+
+// The keyboard focus of the launcher's window is the adopted game window (or inside it).
+bool FocusInGame();
+
+// The launcher's way since 2026-10-30 run 1 (a child window showed white: its DX11 presents never
+// reached the screen under the launcher's own swap chain): the game window stays top-level but is
+// OWNED by the launcher's window. Owned windows sit above their owner, have no taskbar button of
+// their own and go with it; the game composes as any top-level window.
+// OwnedHere: hwnd has an owner in this process (a game dialog or tool window, not the main window).
+bool OwnedHere(HWND hwnd);
+// Adopted: owned by, or a child of, a window of another process (the launcher).
+bool Adopted(HWND hwnd);
+// While the launcher's pages are up over the game: the game's window is cloaked (it keeps
+// running and rendering, as in the hidden boot), so the launcher underneath shows.
+void Park(HWND hwnd, bool parked);
+
+// At the end of the hidden boot, before the game is shown: the launcher adopts the window only
+// now (adopting it earlier undid DS2's transparent hiding), so wait for that, at most timeoutMs.
+// Logs "embed: waiting for the launcher" first, which the launcher's attach test also reads.
+void WaitForLauncher(DWORD timeoutMs);
+
+// The live picture for the launcher, written to the file mapping Local\DSCollection.GameFrame:
+// a 32-byte header {uint32 magic 'DSCF', uint32 seq, uint32 width, uint32 height, uint32 stride,
+// uint32 pid, 2 x reserved} then rows of BGRA. Downscaled to at most kLiveWidth wide.
+constexpr int kLiveWidth = 640;
+// The overlay's Present hook asks this at most every frame; true about 15 times a second while
+// the launcher is up over an adopted game.
+bool LiveFrameWanted();
+void SetLiveFrameWanted(bool on);
+// Full-size BGRA rows (stride in bytes); downscaled here.
+void PublishLiveFrame(const uint8_t* bgra, int width, int height, int stride);
+
+}  // namespace embed
+}  // namespace autoboot

@@ -240,6 +240,35 @@ public partial class CodexPage : Control
         Refresh();
     }
 
+    /// <summary>Starts reading the wikis and game text in the background, if not already.</summary>
+    internal void Preload() => EnsureLoaded();
+
+    /// <summary>
+    /// Loading-screen cards for a world: the items the character holds there with the game's own text, else any of
+    /// that game's items (as the games themselves show). Empty until the game text is read.
+    /// </summary>
+    internal List<LaunchCurtain.CurtainItem> LoadingItems(Game game)
+    {
+        EnsureLoaded();
+        if (_data == null) return [];
+        static bool Shown(LoreEntry e) => e.Category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Ring or ItemCategory.Goods
+            or ItemCategory.Spell && e.Text.Length > 40 && !string.IsNullOrWhiteSpace(e.Name);
+        var all = _data.GameText.Where(e => e.Game == game && Shown(e)).ToList();
+        var codex = Codex();
+        var held = all.Where(codex.IsUnlocked).ToList();
+        return (held.Count > 0 ? held : all).Select(e => new LaunchCurtain.CurtainItem(e.Name, KindOf(e.Category), e.Text.Trim(),
+            target => { if (!TryLoadPicture(e.Name, e.Game, target)) target.Visible = false; })).ToList();
+    }
+
+    static string KindOf(ItemCategory category) => category switch
+    {
+        ItemCategory.Weapon => "Weapon",
+        ItemCategory.Armor => "Armor",
+        ItemCategory.Ring => "Ring",
+        ItemCategory.Spell => "Spell",
+        _ => "Item",
+    };
+
     /// <summary>The lore codex for the current saves: every world's character, every world's bosses.</summary>
     internal LoreCodex Codex()
     {
@@ -347,7 +376,7 @@ public partial class CodexPage : Control
     /// <summary>A link in any reading pane: wiki pages open in the Wiki tab, web links in the browser.</summary>
     internal void FollowLink(string meta, Game? game)
     {
-        if (meta.StartsWith("page:")) OpenWikiPage(meta[5..], game);
+        if (meta.StartsWith("page:")) OpenWikiPage(DSCollection.Core.Wiki.Wikitext.LinkedPage(meta[5..]), game);
         else if (meta.StartsWith("web:")) OS.ShellOpen(meta[4..]);
     }
 }

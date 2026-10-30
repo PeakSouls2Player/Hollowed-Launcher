@@ -106,9 +106,15 @@ public sealed class GameLauncher
     /// <summary>Each launch log line as it happens (steps, starting, boot), for the loading screen. Raised off the main thread.</summary>
     public event Action<string>? Progress;
 
-    public async Task<LaunchOutcome> LaunchAsync(LaunchRequest request, CancellationToken cancel = default)
+    /// <param name="startGate">
+    /// Awaited after the steps and before the game starts, e.g. the loading screen finishing its fade-in. The steps run
+    /// meanwhile instead of after it, which is time the player no longer waits.
+    /// </param>
+    public async Task<LaunchOutcome> LaunchAsync(LaunchRequest request, CancellationToken cancel = default, Task? startGate = null)
     {
         var log = new List<string>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var timings = new List<string>();
         void Note(string line) { log.Add(line); Progress?.Invoke(line); }
         bool classic = request.Mode == PlayMode.Classic;
         var steps = _steps.Where(s => s.RunsIn(request.Mode)).ToList();
@@ -135,8 +141,10 @@ public sealed class GameLauncher
             foreach (var step in steps)
             {
                 StepResult r;
+                long stepStart = clock.ElapsedMilliseconds;
                 try { r = await step.RunAsync(request, cancel).ConfigureAwait(false); }
                 catch (Exception ex) when (ex is not OperationCanceledException) { r = StepResult.Abort(ex.Message); }
+                timings.Add($"{step.Name} {clock.ElapsedMilliseconds - stepStart} ms");
                 // A step that refused may still have done part of its work (a mount refused half-way is undone by itself,
                 // but undoing twice is harmless), so it is undone too.
                 ran.Add(step);
@@ -165,6 +173,15 @@ public sealed class GameLauncher
         {
             await Aborted().ConfigureAwait(false);
             throw;
+        }
+
+        // Not through Progress: the loading screen shows "Name: ..." lines as steps.
+        log.Add($"Step timing: {(timings.Count == 0 ? "no steps" : string.Join(", ", timings))}, {clock.ElapsedMilliseconds} ms in all");
+        if (startGate != null)
+        {
+            long gateStart = clock.ElapsedMilliseconds;
+            await startGate.ConfigureAwait(false);
+            if (clock.ElapsedMilliseconds - gateStart > 0) log.Add($"Waited {clock.ElapsedMilliseconds - gateStart} ms more for the loading screen");
         }
 
         IGameStarter starter;

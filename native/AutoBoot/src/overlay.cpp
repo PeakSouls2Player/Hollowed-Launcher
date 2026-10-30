@@ -15,6 +15,7 @@
 #include <vector>
 #include <string>
 
+#include "embed.h"
 #include "gamecalls.h"
 #include "gamegate.h"
 #include "minimap.h"
@@ -26,6 +27,7 @@
 #include "log.h"
 #include "overlay_model.h"
 #include "pipe.h"
+#include "selftest.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -40,7 +42,9 @@ struct Config {
     bool toast = true;
     UINT hotkey = VK_F1;
     UINT learnKey = VK_F2;  // "I am resting now": adds the current animation to the seated set
-    WORD padButton = 0x0020;  // BACK / View
+    // BACK+START (View + Menu) by default: both held opens the launcher anywhere in the world.
+    // One button (pad_button=BACK) keeps the old rule: only while seated at a bonfire.
+    WORD padButton = 0x0030;
     std::string restAnims;
     DWORD restLeaveMs = 750;
     bool logAnims = true;
@@ -81,7 +85,15 @@ static Config LoadConfig() {
     c.toast = IniInt(L"toast", 1) != 0;
     c.hotkey = ParseHotkey(IniString(L"hotkey", "F1"));
     c.learnKey = ParseHotkey(IniString(L"learn_hotkey", "F2"));
-    WORD pad = xinput::ParseButton(IniString(L"pad_button", "BACK"));
+    // "BACK+START": every named button held together.
+    std::string padNames = IniString(L"pad_button", "BACK+START");
+    WORD pad = 0;
+    for (size_t at = 0; at <= padNames.size();) {
+        size_t plus = padNames.find('+', at);
+        if (plus == std::string::npos) plus = padNames.size();
+        pad |= xinput::ParseButton(padNames.substr(at, plus - at));
+        at = plus + 1;
+    }
     if (pad) c.padButton = pad;
     // DS3's bonfire sit, idle and stand animations are not confirmed yet: the 68000s are a
     // guess (ledger row 4). The log lists every animation id so one rest settles it.
@@ -126,6 +138,9 @@ static std::atomic<int> g_selectTab{-1};              // the self-test picks pan
 static std::atomic<bool> g_launcherShown{false};   // open, and the launcher window is the overlay
 static std::atomic<bool> g_launcherTookFocus{false};
 static ULONGLONG g_launcherShownAt = 0;
+// DSR and DS2: no built-in panel yet (its game calls are DS3's), only the launcher over the game
+// (Play inside the launcher). Opening does nothing when the launcher cannot be the overlay.
+static bool g_launcherOnly = false;
 static std::atomic<int> g_windowed{-1};             // swap chain windowed: 1, exclusive fullscreen: 0
 static std::string g_toastText;  // under g_modelMutex
 static ULONGLONG g_toastUntil = 0;
@@ -343,6 +358,13 @@ static bool UseLauncher(unsigned long* pid) {
 }
 
 static void SetOpen(bool open) {
+    if (open && g_launcherOnly && !g_open) {
+        unsigned long pid = 0;
+        if (!UseLauncher(&pid)) {
+            Log("overlay: the launcher can't come up over the game now (no link, or exclusive fullscreen); nothing opened");
+            return;
+        }
+    }
     if (g_open.exchange(open) == open) return;
     xinput::SetBlockGame(open);
     gamegate::SetClosed(open);
@@ -355,16 +377,23 @@ static void SetOpen(bool open) {
         g_launcherTookFocus = false;
         g_launcherShownAt = GetTickCount64();
         g_launcherShown = true;
+        // Inside the launcher it shows the running game behind its pages (embed.h).
+        embed::SetLiveFrameWanted(embed::Adopted(g_hwnd));
         pipe::Send({"overlay", "open", "launcher", std::to_string(r.left), std::to_string(r.top),
                     std::to_string(r.right - r.left), std::to_string(r.bottom - r.top),
                     std::to_string(reinterpret_cast<uintptr_t>(g_hwnd))});
         Log("overlay: opened (launcher window over the game, %ldx%ld at %ld,%ld)", r.right - r.left,
             r.bottom - r.top, r.left, r.top);
+        // Owned by the launcher (embed.h), the game sits above it: step out of sight while it is up.
+        if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, true);
         return;
     }
     if (!open && g_launcherShown.exchange(false)) {
+        embed::SetLiveFrameWanted(false);
+        if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, false);
         pipe::Send({"overlay", "closed"});
-        if (g_hwnd) SetForegroundWindow(g_hwnd);  // the launcher allowed this before it let go
+        // Inside the launcher, the launcher hands the keyboard back itself.
+        if (g_hwnd && !embed::IsEmbedded(g_hwnd)) SetForegroundWindow(g_hwnd);  // the launcher allowed this before it let go
         Log("overlay: closed (back to the game from the launcher)");
         return;
     }
@@ -584,33 +613,32 @@ static void HandleToggles() {
 
     xinput::Pad pad = xinput::LastRealPad();
     WORD pressed = pad.connected ? pad.buttons & ~g_lastPadButtons : 0;
-    g_lastPadButtons = pad.connected ? pad.buttons : 0;
+    // A chord (two or more buttons) fires on the frame the last of them goes down.
+    const WORD padMask = g_config.padButton;
+    const bool chord = (padMask & (padMask - 1)) != 0;
+    WORD held = pad.connected ? pad.buttons : 0;
+    bool padEdge = chord ? (held & padMask) == padMask && (g_lastPadButtons & padMask) != padMask
+                         : (pressed & padMask) != 0;
+    g_lastPadButtons = held;
 
     if (g_open) {
         bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
         bool escape = focus && (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
-        if (hotkeyEdge || (pressed & g_config.padButton) || (!popup && ((pressed & 0x2000) || escape)))
+        if (hotkeyEdge || padEdge || (!popup && ((pressed & 0x2000) || escape)))
             if (!g_travelling) SetOpen(false);
     } else {
-        // F1 anywhere in the world; View only while seated, so it keeps its normal job elsewhere.
-        if (hotkeyEdge || (g_resting && (pressed & g_config.padButton))) SetOpen(true);
+        // F1 or the chord anywhere in the world; a single button (View) only while seated, so it
+        // keeps its normal job elsewhere.
+        if (hotkeyEdge || (padEdge && (chord || g_resting))) SetOpen(true);
     }
 }
 
 // ---------------------------------------------------------------------------------------------
-// In-game screenshots for the self-test: the back buffer with the overlay drawn, as it is shown.
-
-static std::mutex g_shotMutex;
-static std::condition_variable g_shotCv;
-static bool g_shotWanted = false, g_shotDone = false;
-static int g_shotW = 0, g_shotH = 0;
-static std::vector<uint8_t> g_shotBgra;
+// In-game screenshots for the self-tests (selftest.cpp): the back buffer with the overlay drawn,
+// as it is shown.
 
 static void CaptureIfWanted(IDXGISwapChain* chain) {
-    {
-        std::lock_guard<std::mutex> lock(g_shotMutex);
-        if (!g_shotWanted) return;
-    }
+    if (!selftest::ShotWanted()) return;
     std::vector<uint8_t> pixels;
     int w = 0, h = 0;
     ID3D11Texture2D* back = nullptr;
@@ -654,13 +682,68 @@ static void CaptureIfWanted(IDXGISwapChain* chain) {
         }
         back->Release();
     }
-    std::lock_guard<std::mutex> lock(g_shotMutex);
-    g_shotBgra.swap(pixels);
-    g_shotW = w;
-    g_shotH = h;
-    g_shotWanted = false;
-    g_shotDone = true;
-    g_shotCv.notify_all();
+    selftest::DeliverShot(pixels, w, h);
+}
+
+// The live picture behind the launcher's pages (embed.h): about 15 a second, never stalling the
+// game. The back buffer is copied into a staging texture and read one round later, when the GPU
+// is long done with it.
+static ID3D11Texture2D* g_liveStaging = nullptr;
+static bool g_liveCopied = false;
+
+static void CaptureLive(IDXGISwapChain* chain) {
+    if (g_liveCopied) {
+        D3D11_TEXTURE2D_DESC d{};
+        g_liveStaging->GetDesc(&d);
+        D3D11_MAPPED_SUBRESOURCE m{};
+        HRESULT hr = g_context->Map(g_liveStaging, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
+        if (hr == DXGI_ERROR_WAS_STILL_DRAWING) return;
+        g_liveCopied = false;
+        if (SUCCEEDED(hr)) {
+            bool rgba = d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+            if (rgba) {
+                // The launcher reads BGRA: swap in place on a copy of the rows we keep.
+                static std::vector<uint8_t> rows;
+                rows.assign(static_cast<const uint8_t*>(m.pData), static_cast<const uint8_t*>(m.pData) + static_cast<size_t>(m.RowPitch) * d.Height);
+                for (size_t i = 0; i + 3 < rows.size(); i += 4) std::swap(rows[i], rows[i + 2]);
+                embed::PublishLiveFrame(rows.data(), static_cast<int>(d.Width), static_cast<int>(d.Height), static_cast<int>(m.RowPitch));
+            } else {
+                embed::PublishLiveFrame(static_cast<const uint8_t*>(m.pData), static_cast<int>(d.Width), static_cast<int>(d.Height), static_cast<int>(m.RowPitch));
+            }
+            g_context->Unmap(g_liveStaging, 0);
+        }
+    }
+    if (!embed::LiveFrameWanted()) return;
+    ID3D11Texture2D* back = nullptr;
+    if (FAILED(chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&back))) || !back) return;
+    D3D11_TEXTURE2D_DESC d{};
+    back->GetDesc(&d);
+    bool ok = (d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB ||
+               d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB) &&
+              d.SampleDesc.Count == 1;
+    if (ok && g_liveStaging) {
+        D3D11_TEXTURE2D_DESC have{};
+        g_liveStaging->GetDesc(&have);
+        if (have.Width != d.Width || have.Height != d.Height || have.Format != d.Format) {
+            g_liveStaging->Release();
+            g_liveStaging = nullptr;
+        }
+    }
+    if (ok && !g_liveStaging) {
+        D3D11_TEXTURE2D_DESC sd = d;
+        sd.Usage = D3D11_USAGE_STAGING;
+        sd.BindFlags = 0;
+        sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        sd.MiscFlags = 0;
+        sd.MipLevels = 1;
+        sd.ArraySize = 1;
+        if (FAILED(g_device->CreateTexture2D(&sd, nullptr, &g_liveStaging))) g_liveStaging = nullptr;
+    }
+    if (ok && g_liveStaging) {
+        g_context->CopyResource(g_liveStaging, back);
+        g_liveCopied = true;
+    }
+    back->Release();
 }
 
 static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, UINT flags) {
@@ -692,15 +775,23 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             if (fg && fg != g_hwnd) g_launcherTookFocus = true;
             else if (g_launcherTookFocus) SetOpen(false);
             else if (GetTickCount64() - g_launcherShownAt > 3000) {
-                Log("overlay: the launcher did not come up; using the built-in panel");
+                Log("overlay: the launcher did not come up; %s", g_launcherOnly ? "closed" : "using the built-in panel");
                 g_launcherShown = false;
+                embed::SetLiveFrameWanted(false);
+                if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, false);
                 pipe::Send({"overlay", "closed"});
-                {
-                    std::lock_guard<std::mutex> lock(g_modelMutex);
-                    if (g_model) g_model->ForgetLauncher();
+                if (g_launcherOnly) {
+                    g_open = false;
+                    xinput::SetBlockGame(false);
+                    gamegate::SetClosed(false);
+                } else {
+                    {
+                        std::lock_guard<std::mutex> lock(g_modelMutex);
+                        if (g_model) g_model->ForgetLauncher();
+                    }
+                    g_open = false;
+                    SetOpen(true);
                 }
-                g_open = false;
-                SetOpen(true);
             }
         } else if (g_config.enabled && g_inWorld) {
             HandleToggles();
@@ -738,6 +829,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             if (oldDsv) oldDsv->Release();
         }
         CaptureIfWanted(chain);
+        if (g_launcherShown) CaptureLive(chain);
     }
     return g_present(chain, sync, flags);
 }
@@ -818,7 +910,8 @@ static bool InstallD3DHooks() {
 // render thread.
 static void MakeBorderless(HWND hwnd) {
     static bool done = false;
-    if (done) return;
+    // Inside the launcher's window (embed.h) the launcher owns the frame and the size.
+    if (done || embed::Adopted(hwnd)) return;
     done = true;
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     const LONG_PTR frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -846,57 +939,7 @@ static void MakeBorderless(HWND hwnd) {
 // It checks what a player would: the mouse turns the camera with the panel closed and not
 // with it open, keys don't move the character under the panel, tabs and F3 work.
 
-static bool SavePng(const std::wstring& path, int w, int h, const std::vector<uint8_t>& bgra) {
-    IWICImagingFactory* f = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f)))) return false;
-    bool ok = false;
-    IWICStream* stream = nullptr;
-    IWICBitmapEncoder* enc = nullptr;
-    IWICBitmapFrameEncode* frame = nullptr;
-    if (SUCCEEDED(f->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
-        SUCCEEDED(f->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
-        SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
-        SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(w, h))) {
-        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
-        ok = SUCCEEDED(frame->SetPixelFormat(&fmt)) && IsEqualGUID(fmt, GUID_WICPixelFormat32bppBGRA) &&
-             SUCCEEDED(frame->WritePixels(h, w * 4, static_cast<UINT>(bgra.size()), const_cast<BYTE*>(bgra.data()))) &&
-             SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
-    }
-    if (frame) frame->Release();
-    if (enc) enc->Release();
-    if (stream) stream->Release();
-    f->Release();
-    return ok;
-}
-
-struct Shot {
-    int w = 0, h = 0;
-    std::vector<uint8_t> bgra;
-};
-
-static std::wstring g_selftestDir;
-static std::string g_selftestReport;
-
-static Shot TakeShot(const char* name) {
-    Shot shot;
-    std::unique_lock<std::mutex> lock(g_shotMutex);
-    g_shotDone = false;
-    g_shotWanted = true;
-    if (!g_shotCv.wait_for(lock, std::chrono::seconds(3), [] { return g_shotDone; })) {
-        g_shotWanted = false;
-        Log("overlay: selftest: no frame for %s", name);
-        return shot;
-    }
-    shot.w = g_shotW;
-    shot.h = g_shotH;
-    shot.bgra.swap(g_shotBgra);
-    lock.unlock();
-    if (shot.w > 0) {
-        std::wstring path = g_selftestDir + L"\\" + std::wstring(name, name + strlen(name)) + L".png";
-        Log("overlay: selftest: %s.png %s", name, SavePng(path, shot.w, shot.h, shot.bgra) ? "saved" : "could not be saved");
-    }
-    return shot;
-}
+using selftest::Shot;
 
 // Mean difference per channel in a strip at the left edge, which the panel never covers.
 static double StripDiff(const Shot& a, const Shot& b) {
@@ -911,47 +954,10 @@ static double StripDiff(const Shot& a, const Shot& b) {
     return n ? static_cast<double>(sum) / n : -1;
 }
 
-static void Mouse(int dx, int dy, DWORD flags = MOUSEEVENTF_MOVE) {
-    INPUT in{};
-    in.type = INPUT_MOUSE;
-    in.mi.dx = dx;
-    in.mi.dy = dy;
-    in.mi.dwFlags = flags;
-    SendInput(1, &in, sizeof(in));
-}
-
-static void Sweep(int dx, int dy, int ms) {
-    for (int t = 0; t < ms; t += 16) {
-        Mouse(dx, dy);
-        Sleep(16);
-    }
-}
-
-static void Key(WORD vk, bool down) {
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-    in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
-    SendInput(1, &in, sizeof(in));
-}
-
-static void Tap(WORD vk, int holdMs = 120) {
-    Key(vk, true);
-    Sleep(holdMs);
-    Key(vk, false);
-}
-
-static void Report(const char* fmt, ...) {
-    char line[512];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(line, sizeof(line), fmt, args);
-    va_end(args);
-    Log("overlay: selftest: %s", line);
-    g_selftestReport += line;
-    g_selftestReport += "\r\n";
-}
+using selftest::Key;
+using selftest::Mouse;
+using selftest::Sweep;
+using selftest::Tap;
 
 static double Distance(const float a[3], const float b[3]) {
     double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
@@ -959,23 +965,19 @@ static double Distance(const float a[3], const float b[3]) {
 }
 
 static DWORD WINAPI SelfTest(LPVOID) {
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    g_selftestDir = SiblingPath(L"selftest");
-    CreateDirectoryW(g_selftestDir.c_str(), nullptr);
-    Report("start (game window %p)", g_hwnd);
-    SetForegroundWindow(g_hwnd);
-    Sleep(1500);
-    bool focused = GetForegroundWindow() == g_hwnd;
-    Report("game has the foreground: %s%s", focused ? "yes" : "no", focused ? "" : " (inputs may not reach the game)");
+    selftest::Session t("overlay: selftest", L"report.txt");
+    t.Report("start (game window %p)", g_hwnd);
+    bool focused = selftest::Foreground(g_hwnd);
+    t.Report("game has the foreground: %s%s", focused ? "yes" : "no", focused ? "" : " (inputs may not reach the game)");
 
     float p0[3], p1[3];
     // 1. The world, with the minimap. Then the mouse with the panel closed: the camera turns.
-    Shot world = TakeShot("01-world");
+    Shot world = t.TakeShot("01-world");
     Sweep(25, 0, 900);
     Sleep(400);
-    Shot turned = TakeShot("02-camera-turned-panel-closed");
+    Shot turned = t.TakeShot("02-camera-turned-panel-closed");
     double diffClosed = StripDiff(world, turned);
-    Report("camera with the panel closed: picture change %.1f (big = the camera turned)", diffClosed);
+    t.Report("camera with the panel closed: picture change %.1f (big = the camera turned)", diffClosed);
 
     // 2. Walk forward, then sideways: the minimap probe logs the position candidates.
     bool havePos = minimap::LastPosition(p0);
@@ -987,14 +989,14 @@ static DWORD WINAPI SelfTest(LPVOID) {
     Key('D', false);
     Sleep(600);
     havePos = havePos && minimap::LastPosition(p1);
-    if (havePos) Report("walking moved the player %.2f m (position chain readable)", Distance(p0, p1));
-    else Report("walking: position not readable with the current chain (see the minimap probe lines)");
-    TakeShot("03-after-walk");
+    if (havePos) t.Report("walking moved the player %.2f m (position chain readable)", Distance(p0, p1));
+    else t.Report("walking: position not readable with the current chain (see the minimap probe lines)");
+    t.TakeShot("03-after-walk");
 
     // 3. The panel: the mouse, clicks and keys must not reach the game.
     SetOpen(true);
     Sleep(900);
-    Shot open = TakeShot("04-panel-open");
+    Shot open = t.TakeShot("04-panel-open");
     float q0[3] = {}, q1[3] = {};
     bool qa = minimap::LastPosition(q0);
     int animBefore = calls::CurrentAnimation();
@@ -1013,58 +1015,52 @@ static DWORD WINAPI SelfTest(LPVOID) {
     Sleep(700);
     int animAfter = calls::CurrentAnimation();
     bool qb = qa && minimap::LastPosition(q1);
-    Shot afterInput = TakeShot("05-panel-after-mouse-and-keys");
+    Shot afterInput = t.TakeShot("05-panel-after-mouse-and-keys");
     double diffOpen = StripDiff(open, afterInput);
     const char* verdict = diffClosed < 0 || diffOpen < 0 ? "UNKNOWN (no screenshots)"
                           : diffClosed < 4.0          ? "INCONCLUSIVE (the camera barely moved even with the panel closed)"
                           : diffOpen < diffClosed * 0.35 ? "PASS"
                                                         : "FAIL";
-    Report("camera with the panel open: picture change %.1f vs %.1f closed -> %s", diffOpen, diffClosed, verdict);
-    if (qb) Report("character moved %.2f m under the panel -> %s", Distance(q0, q1), Distance(q0, q1) < 0.3 ? "PASS" : "FAIL");
-    Report("animation before/after the inputs under the panel: %d / %d", animBefore, animAfter);
-    Report("panel still open after the inputs: %s", g_open ? "yes" : "no");
+    t.Report("camera with the panel open: picture change %.1f vs %.1f closed -> %s", diffOpen, diffClosed, verdict);
+    if (qb) t.Report("character moved %.2f m under the panel -> %s", Distance(q0, q1), Distance(q0, q1) < 0.3 ? "PASS" : "FAIL");
+    t.Report("animation before/after the inputs under the panel: %d / %d", animBefore, animAfter);
+    t.Report("panel still open after the inputs: %s", g_open ? "yes" : "no");
 
     // 4. Tabs.
     const char* tabs[] = {"06-tab-character", "07-tab-collection", "08-tab-travel"};
     for (int i = 0; i < 3; i++) {
         g_selectTab = (i + 1) % 3;
         Sleep(500);
-        TakeShot(tabs[i]);
+        t.TakeShot(tabs[i]);
     }
 
     // 5. Close; the mouse turns the camera again.
     SetOpen(false);
     Sleep(600);
-    Shot closed = TakeShot("09-panel-closed");
+    Shot closed = t.TakeShot("09-panel-closed");
     Sweep(-25, 0, 900);
     Sleep(400);
-    Shot turnedBack = TakeShot("10-camera-turned-again");
+    Shot turnedBack = t.TakeShot("10-camera-turned-again");
     double diffAfter = StripDiff(closed, turnedBack);
-    Report("camera after closing: picture change %.1f -> %s", diffAfter,
+    t.Report("camera after closing: picture change %.1f -> %s", diffAfter,
            diffAfter < 0 ? "UNKNOWN" : diffAfter > diffOpen * 2 && diffAfter >= 4.0 ? "PASS" : "CHECK");
 
     // 6. F3 hides and shows the minimap.
     Tap(VK_F3);
     Sleep(500);
-    TakeShot("11-minimap-hidden");
+    t.TakeShot("11-minimap-hidden");
     Tap(VK_F3);
     Sleep(500);
-    TakeShot("12-minimap-shown");
-    Report("done");
-
-    HANDLE f = CreateFileW((g_selftestDir + L"\\report.txt").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (f != INVALID_HANDLE_VALUE) {
-        DWORD wrote = 0;
-        WriteFile(f, g_selftestReport.data(), static_cast<DWORD>(g_selftestReport.size()), &wrote, nullptr);
-        CloseHandle(f);
-    }
+    t.TakeShot("12-minimap-shown");
+    t.Report("done");
+    t.Finish();
     return 0;
 }
 
 static BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == GetCurrentProcessId() && IsWindowVisible(hwnd) && !GetWindow(hwnd, GW_OWNER)) {
+    if (pid == GetCurrentProcessId() && IsWindowVisible(hwnd) && !embed::OwnedHere(hwnd)) {
         *reinterpret_cast<HWND*>(param) = hwnd;
         return FALSE;
     }
@@ -1078,9 +1074,16 @@ DWORD WINAPI Run(LPVOID) {
     if (!Enabled()) return 0;
     g_game = DetectGame();
     if (g_game != GameId::Ds3) {
-        // DSR and DS2 come after the DS3 prototype (docs/research/overlay.md, plan step 4).
-        Log("overlay: not available for %s yet", GameName(g_game));
-        return 0;
+        // The panel's game calls (travel, quitout) are DS3-only so far (docs/research/overlay.md,
+        // plan step 4); DSR and DS2 get the minimap HUD and the launcher over the game.
+        if ((!minimap::Enabled() && !g_config.enabled) || (g_game != GameId::Dsr && g_game != GameId::Ds2)) {
+            Log("overlay: not available for %s yet", GameName(g_game));
+            return 0;
+        }
+        // The launcher over the game works for any game; only the built-in panel is DS3's.
+        g_launcherOnly = g_config.enabled;
+        if (g_config.enabled) Log("overlay: panel not available for %s; launcher mode only", GameName(g_game));
+        g_config.selftest = false;
     }
     static Model model(GameName(g_game));
     g_model = &model;
@@ -1161,7 +1164,7 @@ DWORD WINAPI Run(LPVOID) {
 
         if (g_inWorld && g_config.enabled && g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
-        minimap::Tick(GameName(g_game));
+        minimap::Tick(GameName(g_game), state.PlayerPtr(), state.WorldPtr());
         int anim = calls::CurrentAnimation();
 
         if (g_learnRequest.exchange(false)) {
@@ -1241,6 +1244,10 @@ DWORD WINAPI Run(LPVOID) {
         Sleep(100);
     }
 }
+
+bool InWorld() { return g_inWorld; }
+HWND GameWindow() { return g_hwnd; }
+void ClosePanel() { SetOpen(false); }
 
 }  // namespace overlay
 }  // namespace autoboot

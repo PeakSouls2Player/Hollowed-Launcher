@@ -2,11 +2,13 @@ using System.Diagnostics;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Online;
+using DSCollection.Core.Overlay;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Difficulty;
 using DSCollection.Launcher.Model.Journey;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
+using DSCollection.Launcher.Model.OneCharacter;
 using DSCollection.Launcher.Multiplayer;
 using DSCollection.Launcher.UI.Journey;
 using DSCollection.Launcher.UI.Codex;
@@ -37,6 +39,10 @@ public partial class LauncherRoot : Control
     GameLauncher _launcher = null!;
     CharacterStore _characters = null!;
     ReadBackStep _readBack = null!;
+    // The one-character launch flow: offline guard, online guard, the save write in one-character mode, the read-back.
+    LauncherWiring _wiring = null!;
+    // The Multiplayer tab's hub (co-op / private server starts); made after the launch steps, read when a launch starts.
+    MultiplayerHub? _hub;
     ProfileSwitch _profiles = null!;
     Roster _roster = null!;
     JourneyBook _journey = null!;
@@ -56,6 +62,9 @@ public partial class LauncherRoot : Control
     int _page = -1;
     Game _world;
     bool _launching, _titleShowing;
+    Task _curtainUp = Task.CompletedTask;
+    // The last lines of a launch that did not start, for the travel curtain.
+    string? _launchFailure;
 
     public override void _Ready()
     {
@@ -79,10 +88,15 @@ public partial class LauncherRoot : Control
         foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
         _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings))));
         _launcher.AddStep(new PendingLoadoutStep());
-        // The one character (DS3's) is written into the game's save before launch and read back after it exits.
-        _characters = new CharacterStore();
-        _launcher.AddStep(new SaveWriteStep(_characters));
-        _readBack = new ReadBackStep(_characters);
+        // The one character (DS3's) is written into the game's save before launch and read back after it exits, through
+        // the one-character flow (LauncherWiring: offline guard, online guard, a save write that never writes the character
+        // over a slot it did not come from). Its guard also decides how the game starts (StarterOverride).
+        _wiring = LauncherWiring.Install(_launcher, new OneCharacterService(new CharacterStore()),
+            steam: () => SteamOnlineState.Probe(_settings.SteamRoot),
+            offServer: LauncherWiring.OffServerStarterFrom(g => _hub?.ModeFor(g) ?? OnlineMode.Offline,
+                (g, ct) => _hub?.PrepareLaunchAsync(g, ct) ?? Task.FromResult<Func<Process>?>(null)));
+        _characters = _wiring.OneCharacter.Store;
+        _readBack = _wiring.ReadBack;
         _roster = new Roster(_settings);
         // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
         _journey = new JourneyBook();
@@ -110,8 +124,19 @@ public partial class LauncherRoot : Control
         _home.WorldFocused += SetWorld;
         _home.TravelRequested += RequestTravel;
         _home.EquipmentRequested += () => GoTo(1);
+        _home.GuideFor = PlayModeGuideOf;
         _home.ShowPlayMode(_settings.PlayMode);
-        _home.PlayModeChosen += SetPlayMode;
+        _home.PlayModeChosen += mode =>
+        {
+            SetPlayMode(mode);
+            // The first switch explains both modes once; How it works opens it again.
+            if (!_ui.PlayModeGuideSeen)
+            {
+                _ui.PlayModeGuideSeen = true;
+                _ui.Save();
+                _home.OpenGuide();
+            }
+        };
         _home.PlayModeChooserRequested += () => OpenPlayModeChooser();
         PlayModeChanged += _home.ShowPlayMode;
         AddPage(_home);
@@ -141,10 +166,12 @@ public partial class LauncherRoot : Control
         _codex = new CodexPage(_roster, _settings, _world);
         bonfires.WikiPicture = (title, game, target) => _codex.TryLoadPicture(title, game, target);
         _codex.WorldFocused += SetWorld;
+        if (_world != Game.Ds3) _codex.Preload();
         AddPage(_codex);
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
         multiplayer.Initialize(MultiplayerOptions(_settings));
+        _hub = multiplayer.Hub;
         AddPage(multiplayer);
 
         var settingsPage = new SettingsPage(_ui, _settings);
@@ -202,9 +229,7 @@ public partial class LauncherRoot : Control
             () => _roster.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
             g => multiplayer.Hub.ModeFor(g) != OnlineMode.Offline));
 
-        // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
-        _launcher.StarterOverride = async (game, ct) =>
-            await multiplayer.Hub.PrepareLaunchAsync(game, ct) is { } start ? new FuncStarter($"{multiplayer.Hub.ModeFor(game)} launch", () => start()) : null;
+        // A game set to co-op or private server in the Multiplayer tab starts its way, through the offline guard (above).
 
         // Skip logos and title screen: the boot DLL from the auto-boot work, when it is present (Windows only).
         string? bootDll = OperatingSystem.IsWindows() ? FindBootDll(_settings) : null;
@@ -214,8 +239,14 @@ public partial class LauncherRoot : Control
         {
             var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
             // The boot DLL's stages (menus skipped, loading, in the world) drive the loading screen's status line.
-            booter.StageReached += stage => Callable.From(() => _curtain.Stage(stage)).CallDeferred();
-            _launcher.Booter = async (game, start, ct) =>
+            booter.StageReached += stage => Callable.From(() =>
+            {
+                _curtain.Stage(stage);
+                // Play inside the launcher: the boot reveals the world, the adopted game comes on screen.
+                if (stage == "world") RevealEmbedded();
+            }).CallDeferred();
+            // The guard's offline confirmation rides with the launcher's own boot settings (overlay, frame cap, embed).
+            _wiring.UseBooter(_launcher, async (game, start, boot, ct) =>
             {
                 if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
                 if (!_ui.AutoBoot)
@@ -223,13 +254,15 @@ public partial class LauncherRoot : Control
                     start();
                     return "Started normally (skip-title boot is off in Settings).";
                 }
-                var result = await booter.BootAsync(game, start, BootSettingsFor(game), ct);
-                return $"Boot: {result.Outcome} ({result.Detail})";
-            };
+                var result = await booter.BootAsync(game, start, BootSettingsFor(game) with { OfflineConfirmed = boot.OfflineConfirmed }, ct);
+                return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
+            });
         }
 
         // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
         SetUpOverlay();
+        // Play inside the launcher: the game's window becomes a child of this one (LauncherRoot.Embed.cs).
+        SetUpEmbed();
         // Controller first: sections on the bumpers, tabs on the triggers, prompts and the focus frame (LauncherRoot.Pad.cs).
         SetUpPad();
 
@@ -268,6 +301,15 @@ public partial class LauncherRoot : Control
             {
                 BeginTravel(_world);
                 _curtain.Stage("menus");
+            };
+
+        // DSC_PREVIEW_MODE_GUIDE=1 opens Home's Cross / Classic guide (for screenshots); DSC_MODE_GUIDE_SCROLL=pixels scrolls it.
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE_GUIDE") == "1")
+            GetTree().CreateTimer(5).Timeout += () =>
+            {
+                _home.OpenGuide();
+                if (int.TryParse(System.Environment.GetEnvironmentVariable("DSC_MODE_GUIDE_SCROLL"), out int px))
+                    foreach (var s in _home.FindChildren("*", nameof(ScrollContainer), true, false).OfType<ScrollContainer>()) s.ScrollVertical = px;
             };
 
         // Automated screenshots for checking the UI without a person at the screen:
@@ -352,6 +394,8 @@ public partial class LauncherRoot : Control
         _audio.Move();
         _backdrop.ShowWorld(game);
         _audio.PlayWorld(game);
+        // DS2's and DS1's loading-screen items come from the Codex's game text: read it before the journey starts.
+        if (game != Game.Ds3) _codex.Preload();
         UpdateCharacterChip();
     }
 
@@ -376,6 +420,21 @@ public partial class LauncherRoot : Control
             }
             catch (Exception ex) { GD.PushWarning($"journey: {ex.Message}"); }
         });
+
+    /// <summary>What a Classic launch of <paramref name="game"/> would move, from the same entries the launch uses.</summary>
+    PlayModeGuide.GameGuide? PlayModeGuideOf(Game game)
+    {
+        try
+        {
+            string? save = ClassicFiles.CollectionSaveOf(game, _settings);
+            return PlayModeGuide.For(game, ClassicFiles.For(game, _settings, save), save, _profiles);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            GD.PushWarning($"Play mode guide for {game}: {ex.Message}");
+            return null;
+        }
+    }
 
     bool IsClassic(Game game) => _profiles.State(game) is { } s && (s.Active == PlayMode.Classic || s.Phase != SwitchPhase.Stable);
 
@@ -416,30 +475,63 @@ public partial class LauncherRoot : Control
         else _ = TravelAsync(g);
     }
 
+    /// <summary>
+    /// A screenshot or scripted-input run (DSC_SCREENSHOT, DSC_PAD_SCRIPT): it must never write a save or start a game,
+    /// whatever gets pressed, because it runs on the player's own PC beside their real saves.
+    /// </summary>
+    static bool AutomatedRun =>
+        System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } || System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT") is { Length: > 0 };
+
     async Task TravelAsync(Game game)
     {
         if (_launching) return;
+        if (AutomatedRun)
+        {
+            GD.Print($"Travel to {game} skipped: automated run (no save is written, no game starts).");
+            return;
+        }
+        // One Dark Souls game at a time. Over the game it is already in, Travel just goes back to it.
+        var running = RunningGame();
+        if (running == game && _inGame)
+        {
+            BackToGame();
+            return;
+        }
         _launching = true;
+        _launchFailure = null;
         _audio.Confirm();
         _audio.Travel();
         _audio.FadeOutAll(2f);
         BeginTravel(game);
+        // The curtain takes 1.2 s to come up. The launch's steps run meanwhile; the game starts once it is up.
+        _curtainUp = Task.Delay(1200);
         try
         {
-            await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
-            // The inventory's request carries its edited loadout when it shows this game's character.
-            var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
-            var launchedUtc = DateTime.UtcNow;
-            var outcome = await _launcher.LaunchAsync(request);
-            _curtain.Finish(outcome);
-            if (outcome.Started)
-                _ = PostExit.RunAfterExitAsync(request, outcome,
-                    request.Mode == PlayMode.Classic ? new IPostExitStep[] { new SwitchBackStep(_profiles) } : [_readBack], launchedUtc).ContinueWith(t =>
-                    Callable.From(() =>
-                    {
-                        GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
-                        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
-                    }).CallDeferred());
+            if (running is { } from)
+            {
+                // From one game to another: the running game quits to its title (it saves), closes fast, its save is
+                // read back, then the target launches. The curtain covers all of it. Needs the in-game overlay, which
+                // is what asks the game to quit; without it the player quits first.
+                if (from == game || _travel == null || _overlay?.ConnectedGame != from)
+                {
+                    _curtain.Fail(from == game
+                        ? $"{GameInfo.Of(from).Name} is already running."
+                        : $"{GameInfo.Of(from).Name} is still running. Quit it from its menu first, then travel.");
+                    return;
+                }
+                var trip = await _travel.TravelAsync(from, game, 0);
+                GD.Print($"Travel: {trip.Message}");
+                if (trip.Outcome != TravelOutcome.Arrived)
+                {
+                    // The launch's own lines say why it stopped; the trip's message alone only says that it did.
+                    _curtain.Fail(_launchFailure is { } why ? $"{trip.Message}\n{why}" : trip.Message);
+                    // The old game closed: the window goes back to how it was instead of staying a borderless layer on
+                    // top of nothing. (When the quit failed the game is still there and the launcher stays over it.)
+                    if (_inGame && RunningGame() == null) LeaveGame(minimise: false);
+                }
+                return;
+            }
+            await LaunchIntoAsync(game);
         }
         catch (Exception ex)
         {
@@ -447,6 +539,53 @@ public partial class LauncherRoot : Control
         }
         // A finished game changes saves: read them again when the launcher gets focus back.
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+    }
+
+    /// <summary>The launch itself, under a curtain that is already up: steps, start, boot, read back after exit.</summary>
+    async Task<bool> LaunchIntoAsync(Game game)
+    {
+        if (AutomatedRun) return false;
+        // The inventory's request carries its edited loadout when it shows this game's character.
+        var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
+        var launchedUtc = DateTime.UtcNow;
+        // Off the main thread, so a step's file work never stutters the curtain coming up.
+        var curtainUp = _curtainUp;
+        StartEmbedding(game);
+        var outcome = await Task.Run(() => _launcher.LaunchAsync(request, default, curtainUp));
+        // A launch that did not start prints its whole log: the step that refused says why.
+        foreach (var line in outcome.Started ? outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:")) : outcome.Log)
+            GD.Print($"Launch: {line}");
+        _launchFailure = outcome.Started ? null : string.Join("\n", outcome.Log.TakeLast(3));
+        // The save write needs a slot for the character first (free one, or start the game once): say what to do.
+        if (!outcome.Started && _wiring.SaveWrite.LastReport?.ProvisionQuestion is { } question)
+            _launchFailure = question.Text;
+        _curtain.Finish(outcome);
+        EmbedLaunchFinished(outcome.Started);
+        if (outcome.Started)
+        {
+            // Arrived from over another game: the launcher stops being the layer on top of it.
+            if (_inGame) LeaveGame(minimise: true);
+            _ = PostExit.RunAfterExitAsync(request, outcome,
+                request.Mode == PlayMode.Classic ? new IPostExitStep[] { new SwitchBackStep(_profiles) } : [_readBack], launchedUtc).ContinueWith(t =>
+                Callable.From(() =>
+                {
+                    GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
+                    _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+                }).CallDeferred());
+        }
+        return outcome.Started;
+    }
+
+    /// <summary>The Collection game that is running now, if any.</summary>
+    static Game? RunningGame()
+    {
+        foreach (var g in GameInfo.All.Select(i => i.Game))
+        {
+            var found = Process.GetProcessesByName(GameProcesses.ProcessName(g));
+            foreach (var p in found) p.Dispose();
+            if (found.Length > 0) return g;
+        }
+        return null;
     }
 
     /// <summary>
@@ -465,7 +604,9 @@ public partial class LauncherRoot : Control
     void BeginTravel(Game game)
     {
         var (place, picture) = TravelPlace(game);
-        _curtain.Begin(game, place, _roster.Home?.Character.Inventory, picture);
+        // The card shows the destination's own items: DS3's from its catalog, DS2's and DS1's from their games' text.
+        var items = game == Game.Ds3 ? LaunchCurtain.Ds3Items(_roster.Home?.Character.Inventory) : _codex.LoadingItems(game);
+        _curtain.Begin(game, place, items, picture);
     }
 
     static void RegisterInput()

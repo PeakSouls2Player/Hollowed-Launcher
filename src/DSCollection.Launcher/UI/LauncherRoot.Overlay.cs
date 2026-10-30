@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Overlay;
+using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.UI.Shell;
 using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
@@ -17,6 +18,8 @@ namespace DSCollection.Launcher.UI;
 public partial class LauncherRoot
 {
     OverlayHost? _overlay;
+    // Trips from the running game to another one (Travel while the launcher is over a game, or the overlay's own Travel).
+    OverlayTravel? _travel;
     bool _inGame, _overlayPreview;
     // The window as it was before it went over the game.
     DisplayServer.WindowMode _savedMode;
@@ -29,14 +32,16 @@ public partial class LauncherRoot
     public bool InGame => _inGame;
 
     /// <summary>The overlay is on: Settings (ui.json InGameOverlay) or DSC_OVERLAY=1 for one run.</summary>
-    bool OverlayEnabled => _ui.InGameOverlay || System.Environment.GetEnvironmentVariable("DSC_OVERLAY") == "1";
+    bool OverlayEnabled => _ui.InGameOverlay || PlayInLauncher || System.Environment.GetEnvironmentVariable("DSC_OVERLAY") == "1";
 
     /// <summary>
     /// The boot settings for a game started with the overlay on: the [overlay] section and the launcher's fonts.
     /// </summary>
     AutoBootSettings BootSettingsFor(Game game)
     {
-        var settings = AutoBootSettings.DefaultFor(game);
+        var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(_ui.FrameRateCap) } };
+        // Play inside the launcher (LauncherRoot.Embed.cs): the DLL keeps the adopted game seeing itself as the foreground app.
+        settings = settings with { Embed = PlayInLauncher };
         if (!OverlayEnabled) return settings;
         string fonts = ProjectSettings.GlobalizePath("res://Assets/Fonts");
         return settings with { Overlay = new OverlaySettings { Enabled = true, FontDirectory = Directory.Exists(fonts) ? fonts : null } };
@@ -83,6 +88,17 @@ public partial class LauncherRoot
             _overlay.Received += e => Callable.From(() => OnOverlayEvent(e)).CallDeferred();
             _overlay.Start();
             GD.Print("Overlay: serving the in-game overlay pipe");
+
+            var steps = new LauncherTravelSteps(
+                g => SaveSyncRecord.Load(_characters.Directory, g)?.SavePath ?? _settings.For(g).SavePath,
+                _readBack,
+                g => new LaunchRequest(g, _settings.For(g).SavePath, null, null),
+                (g, _) => OnMainThread(() => LaunchIntoAsync(g)));
+            steps.Status += line => GD.Print($"Travel: {line}");
+            // Bonfire warps are not in the boot yet (the target continues at its last bonfire), so every trip is allowed;
+            // the overlay's destination list is the launcher's own.
+            _travel = new OverlayTravel(new QuitAnswers(_overlay), steps, (_, _) => true);
+            _travel.Status += line => GD.Print($"Travel: {line}");
         }
 
         // DSC_OVERLAY_PREVIEW=1 shows the in-game state without a game (for screenshots): over the current window.
@@ -119,20 +135,62 @@ public partial class LauncherRoot
                 RaiseLauncher();
                 break;
             case OverlayEvent.TravelRequested travel:
-                // TODO(cross-game travel from the overlay): the launcher's TravelAsync starts a game but has no
-                // quitout -> at_title -> close -> read back -> write -> boot path yet. Core's OverlayTravel runs exactly
-                // that over ITravelSteps; the launcher needs an ITravelSteps on its save sync, ReadBackStep and GameBooter
-                // (BootSettingsFor + WarpBonfire). Until then nothing is closed or written.
-                GD.Print($"Overlay: travel to {travel.Game} bonfire {travel.BonfireId} asked; cross-game travel is not wired in the launcher yet");
-                _ = _overlay?.SendAsync(OverlayProtocol.Toast("Travel to another game from the launcher's Home for now"));
+                // The same trip as Travel on Home while over the game: quit to title, close fast, read back, launch.
+                // (Bonfire warps are not in the boot yet: the target continues at its last bonfire.)
+                GD.Print($"Overlay: travel to {travel.Game} bonfire {travel.BonfireId} asked");
+                if (travel.Game == _overlay?.ConnectedGame)
+                    _ = _overlay?.SendAsync(OverlayProtocol.Toast("Use the game's own Travel menu for this game"));
+                else
+                    _ = TravelAsync(travel.Game);
                 break;
         }
+    }
+
+    /// <summary>Runs <paramref name="work"/> on the main thread (travel steps run on the thread pool) and gives its result.</summary>
+    Task<bool> OnMainThread(Func<Task<bool>> work)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async void Run()
+        {
+            try { done.SetResult(await work()); }
+            catch (Exception e) { done.SetException(e); }
+        }
+        Callable.From(Run).CallDeferred();
+        return done.Task;
+    }
+
+    /// <summary>
+    /// The overlay link as <see cref="OverlayTravel"/> sees it: only the game's answers to a quit (at_title, quit_failed).
+    /// Travel requests go through <see cref="OnOverlayEvent"/>, so a trip always runs under the launcher's curtain.
+    /// </summary>
+    sealed class QuitAnswers : IOverlayLink
+    {
+        readonly OverlayHost _host;
+
+        public QuitAnswers(OverlayHost host)
+        {
+            _host = host;
+            _host.Received += e =>
+            {
+                if (e is OverlayEvent.AtTitle or OverlayEvent.QuitFailed) Received?.Invoke(e);
+            };
+        }
+
+        public event Action<OverlayEvent>? Received;
+        public Game? ConnectedGame => _host.ConnectedGame;
+        public Task SendAsync(string text, CancellationToken ct = default) => _host.SendAsync(text, ct);
     }
 
     /// <summary>Puts the window borderless and on top exactly over the game window, in front.</summary>
     void ShowOverGame(OverlayEvent.LauncherOverlayRequested at)
     {
         if (at.Width <= 0 || at.Height <= 0) return;
+        // Inside the launcher there is no window to put on top: the game parks and the pages slide in.
+        if (Embedded)
+        {
+            ShowLauncherOverEmbedded();
+            return;
+        }
         if (!_inGame)
         {
             _savedMode = DisplayServer.WindowGetMode();
@@ -142,6 +200,7 @@ public partial class LauncherRoot
             _savedOnTop = DisplayServer.WindowGetFlag(DisplayServer.WindowFlags.AlwaysOnTop);
         }
         _inGame = true;
+        _overGameAt = Time.GetTicksMsec();
 
         if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Windowed)
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -159,6 +218,11 @@ public partial class LauncherRoot
     void BackToGame()
     {
         if (!_inGame) return;
+        if (Embedded)
+        {
+            BackToEmbeddedGame();
+            return;
+        }
         if (OperatingSystem.IsWindows() && _overlay?.GameProcessId is int pid and > 0)
             AllowSetForegroundWindow(pid);
         _ = _overlay?.SendAsync(OverlayProtocol.OverlayClose());
@@ -168,6 +232,18 @@ public partial class LauncherRoot
     void LeaveGame(bool minimise)
     {
         if (!_inGame) return;
+        // Inside the launcher the window never changes: the DLL closed the overlay (the game is shown again), or the
+        // game is gone (travel arrived elsewhere, EmbedWatcher ends the embedding).
+        if (PlayInLauncher && _gameHost != null)
+        {
+            if (Embedded) BackToEmbeddedGame(tellGame: false);
+            else
+            {
+                _inGame = false;
+                SetInGameLook(false);
+            }
+            return;
+        }
         _inGame = false;
         SetInGameLook(false);
 
@@ -197,7 +273,8 @@ public partial class LauncherRoot
         // The game is behind: the world backdrop goes dark and the launcher's music stops.
         _gameVeil.Visible = true;
         var tween = CreateTween();
-        tween.TweenProperty(_gameVeil, "color:a", on ? 0.82f : 0f, on ? 0.25f : 0.15f);
+        // Over the live picture of an adopted game (LauncherRoot.Embed.cs) lighter, so the game reads through.
+        tween.TweenProperty(_gameVeil, "color:a", on ? (Embedded ? 0.55f : 0.82f) : 0f, on ? 0.25f : 0.15f);
         if (!on) tween.TweenCallback(Callable.From(() => _gameVeil.Visible = _inGame));
         int music = AudioServer.GetBusIndex("Music");
         if (music >= 0) AudioServer.SetBusMute(music, on || _ui.MusicVolume <= 0.001f);
@@ -219,7 +296,7 @@ public partial class LauncherRoot
 
         public override void _Input(InputEvent e)
         {
-            if (!Root._inGame || !e.IsPressed() || e.IsEcho()) return;
+            if (!Root._inGame || !e.IsPressed() || e.IsEcho() || Root.JustCameUp) return;
             if (e is InputEventKey { Keycode: Key.F1 } or InputEventJoypadButton { ButtonIndex: JoyButton.Back })
             {
                 Root.BackToGame();
@@ -229,7 +306,7 @@ public partial class LauncherRoot
 
         public override void _UnhandledInput(InputEvent e)
         {
-            if (Root._inGame && e is InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false })
+            if (Root._inGame && !Root.JustCameUp && e is InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false })
             {
                 Root.BackToGame();
                 GetViewport().SetInputAsHandled();

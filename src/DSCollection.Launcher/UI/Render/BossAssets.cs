@@ -101,7 +101,7 @@ public static class BossInfoAssets
         var (data, lore) = Loaded.Value;
         var soul = lore.Bosses.FirstOrDefault(b => b.Boss.Game == game && b.Boss.Id == boss.Id)?.Soul;
         var wiki = data.Wiki;
-        if (wiki.Find(boss.Name, game) is not { } page || page.Game is { } pageGame && pageGame != game) return new BossInfo("", [], soul, "");
+        if (wiki.FindBoss(boss.Name, game) is not { } page) return new BossInfo("", [], soul, "");
         var doc = wiki.Render(page);
         var stats = doc.Infobox.Where(r => Wanted.Any(w => r.Label.Contains(w, StringComparison.OrdinalIgnoreCase))).Take(10).ToList();
         if (stats.Count == 0) stats = doc.Infobox.Take(6).ToList();

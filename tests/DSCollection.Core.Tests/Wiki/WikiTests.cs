@@ -76,8 +76,70 @@ public sealed class WikitextTests
         Assert.Contains(("Weight", "1.5"), doc.Infobox);
         Assert.Contains(("Type", "[url=page:Daggers]Dagger[/url]"), doc.Infobox);
         Assert.DoesNotContain(doc.Infobox, kv => kv.Label == "Image");
-        Assert.Equal("A small  blade.", doc.Bbcode);
+        Assert.Equal("A small blade.", doc.Bbcode);
     }
+
+    [Fact]
+    public void Render_BossPage_NamesTabsAndEquipment()
+    {
+        var doc = Wikitext.Render("""
+            <tabber>
+            |-|Halflight =
+            {{DaSIIIEnemy
+            |name = Halflight, Spear of the Church
+            |image = Halflight.jpg
+            |hp = 3,379 <br /> 3,430
+            |souls = 80,000
+            }}
+            |-|Argo =
+            {{DaSIIIEnemy
+            |name = Judicator Argo
+            |image = Argo.jpg
+            |hp = 3,331
+            }}
+            </tabber>
+            The {{Japanese|'''Spear of the Church'''|教会の槍|lead=yes}} is a boss in {{DaSIIIK}}. {{PAGENAME}} again.
+            {{NPC Equip
+            | RH1 = Frayed Blade | RH1-upg = 5 | RH1-img = Frayed Blade.png
+            | LH1 = Knight Shield (Dark Souls III){{!}}Knight Shield | LH1-upg = 10 | LH1-img = Knight Shield (DSIII).png
+            | chest = Antiquated Plain Garb | chest-upg = | chest-img = Antiquated Plain Garb.png
+            }}
+            """, "Spear of the Church");
+        Assert.Contains(("Name", "Halflight, Spear of the Church"), doc.Infobox);
+        Assert.Contains(("Hp", "3,379\n3,430"), doc.Infobox);
+        Assert.DoesNotContain(doc.Infobox, r => r.Value.Contains("Argo") || r.Label.Contains("Img") || r.Label.StartsWith("RH"));
+        Assert.Equal("The Spear of the Church is a boss in Crown of the Ivory King. Spear of the Church again.", doc.Summary);
+        var equipment = Assert.Single(doc.Infobox, r => r.Label == "Equipment").Value;
+        Assert.Equal("Frayed Blade +5\nKnight Shield +10\nAntiquated Plain Garb", Wikitext.PlainText(equipment));
+        Assert.Contains("[url=page:Knight Shield (Dark Souls III)]Knight Shield[/url]", equipment);
+    }
+
+    [Fact]
+    public void Render_BossInfoboxNotesEditionMarksAndNamedValuesReadOnOneLine()
+    {
+        // The Guardian Dragon's and Ornstein and Smough's infoboxes, as the wikis have them.
+        var doc = Wikitext.Render("""
+            {{DaSIIEnemy
+            |image      = SotFS GDragon.jpg
+            |location   = [[Aldia's Keep]]<br />[[Heide's Tower of Flame]] {{SFS}}
+            |hp         = 5,270<small>([[Dragon Aerie]] and boss)</small><br>1,730<small>([[Heide's Tower of Flame]])
+            |drops      = '''Ornstein'''<br />(if killed last)<br />[[Leo Ring]]<br />[[Soul of Ornstein]]<br />'''Smough'''<br />(if killed last)<br />[[Soul of Smough]]
+            |hp-plus    = '''Ornstein'''<br />2873/5218<br />'''Smough'''<br>4630/7166
+            |souls      = [[Dragon King Greataxe]]<small><br />(if tail is severed)</small><br />[[Blighttown Key]]
+            }}
+            The '''Guardian Dragon''' is a boss.
+            """);
+        string Row(string label) => Wikitext.PlainText(doc.Infobox.Single(r => r.Label == label).Value);
+        Assert.Equal("Aldia's Keep\nHeide's Tower of Flame (Scholar of the First Sin)", Row("Location"));
+        Assert.Equal("5,270 (Dragon Aerie and boss)\n1,730 (Heide's Tower of Flame)", Row("Hp"));
+        Assert.Equal("Ornstein (if killed last): Leo Ring, Soul of Ornstein\nSmough (if killed last): Soul of Smough", Row("Drops"));
+        Assert.Equal("Ornstein: 2873/5218\nSmough: 4630/7166", Row("Hp Plus"));
+        Assert.Equal("Dragon King Greataxe (if tail is severed)\nBlighttown Key", Row("Souls"));
+    }
+
+    [Fact]
+    public void Render_AllBulletsPage_SummaryIsTheFirstItem() =>
+        Assert.Equal("The Lost Sinner is a boss.", Wikitext.Render("== Information ==\n* The Lost Sinner is a [[boss]].\n* She wields a sword.").Summary);
 
     [Fact]
     public void Render_QuotesTablesAndEscapesBrackets()
@@ -94,7 +156,8 @@ public sealed class WikitextTests
             """);
         Assert.Contains("[i][color=#d8cfbd]Ring named after Havel the Rock.\nBoosts equip load.[/color][/i]", doc.Bbcode);
         Assert.Contains("[table=2]", doc.Bbcode);
-        Assert.Contains("[cell padding=6,2,6,2][url=page:Havel's Ring]Havel's Ring[/url][/cell][cell padding=6,2,6,2]+50% load[/cell]", doc.Bbcode);
+        Assert.Contains("[cell padding=6,2,6,2][url=page:Havel%27s Ring]Havel's Ring[/url][/cell][cell padding=6,2,6,2]+50% load[/cell]", doc.Bbcode);
+        Assert.Equal("Havel's Ring", Wikitext.LinkedPage("Havel%27s Ring"));
         Assert.Contains("Text with [lb]brackets] & & entities.", doc.Bbcode);
     }
 

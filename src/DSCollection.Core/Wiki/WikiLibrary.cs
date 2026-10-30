@@ -73,6 +73,24 @@ public sealed class WikiLibrary
     }
 
     /// <summary>
+    /// A boss fight's page. Fights of two are often titled the other way round on the wikis ("Lothric, Younger Prince
+    /// and Lorian, Elder Prince" is "Lorian, Elder Prince and Lothric, Younger Prince") or by their short names
+    /// ("Lud and Zallen, the King's Pets" is "Lud and Zallen"). Null when no page is for <paramref name="game"/>.
+    /// </summary>
+    public WikiPage? FindBoss(string name, Game game)
+    {
+        var names = new List<string> { name };
+        int and = name.IndexOf(" and ", StringComparison.Ordinal);
+        if (and > 0) names.Add($"{name[(and + 5)..]} and {name[..and]}");
+        int comma = name.LastIndexOf(", ", StringComparison.Ordinal);
+        if (and > 0 && comma > and) names.Add(name[..comma]);
+        foreach (var n in names)
+            if (Find(n, game) is { } page && (page.Game == null || page.Game == game))
+                return page;
+        return null;
+    }
+
+    /// <summary>
     /// A picture for a title: the main picture of the game's own page, else of another page with that name (another
     /// wiki, then another game's). Null when no such page has a picture.
     /// </summary>
@@ -124,7 +142,7 @@ public sealed class WikiLibrary
     {
         lock (_rendered)
             if (_rendered.TryGetValue(page, out var doc)) return doc;
-        var rendered = Wikitext.Render(page.Wikitext);
+        var rendered = Wikitext.Render(page.Wikitext, WikiClassifier.BaseTitle(page.Title));
         lock (_rendered) _rendered[page] = rendered;
         return rendered;
     }

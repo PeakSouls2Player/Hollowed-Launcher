@@ -42,6 +42,16 @@ public sealed partial class PartMeshes
 
     static Color Tint(Rgb c) => new(Math.Min(1f, c.R / 255f * TintGain), Math.Min(1f, c.G / 255f * TintGain), Math.Min(1f, c.B / 255f * TintGain));
 
+    // DS3's skin and hair albedos are mid-dark grey detail (mean about 90/255), not a colour to multiply by. Scale
+    // them so that mean grey comes out at the save's colour (in linear light, a little under it for the lighting);
+    // a plain multiply left faces muddy brown and hair black.
+    const float SkinGrey = 0.10f, HairGrey = 0.093f;
+    static Color Calibrated(Rgb c, float grey)
+    {
+        var linear = new Color(c.R / 255f, c.G / 255f, c.B / 255f).SrgbToLinear() * (0.85f / grey);
+        return new Color(linear.R, linear.G, linear.B).LinearToSrgb();
+    }
+
     Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
     {
         var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
@@ -62,7 +72,8 @@ public sealed partial class PartMeshes
                     || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase);
         bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
         bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
-        var tint = !custom ? Colors.White : skin ? Tint(skinColor) : (hair || eye) && ownColor is { } oc ? Tint(oc) : Colors.White;
+        var tint = !custom ? Colors.White : skin ? Calibrated(skinColor, SkinGrey)
+            : hair && ownColor is { } hc ? Calibrated(hc, HairGrey) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
         // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
         // metal, cloth and glowing parts keep other data there).
         bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
@@ -90,6 +101,12 @@ public sealed partial class PartMeshes
             }
         }
         else mat.AlbedoColor = skin ? Tint(skinColor) * 0.8f : hair ? new Color("2b2420") : new Color("6b6457");
+        if (hair)
+        {
+            // Hair cards are thin and many; a strong highlight turns them into white-blue streaks of sky.
+            mat.Roughness = 0.8f;
+            mat.MetallicSpecular = 0.25f;
+        }
         if (skin)
         {
             // Subsurface scattering is off in transparent viewports (the stage is one), so fake the soft light
@@ -310,9 +327,9 @@ public sealed partial class PartMeshes
         int w = image.GetWidth(), h = image.GetHeight();
         var data = image.GetData();
         int count = Math.Min(w * h * 4, data.Length);
-        // DS2 packs its normal maps the DXT5nm way: X in alpha, Y in green, red and blue left at full. Read as RGB
-        // they tilt every normal hard sideways (half the body went dark, the face black).
-        bool swizzled = IsXInAlpha(data, count);
+        // DS2 packs its normal maps the DXT5nm way: X in alpha, Y in green, red left at full. Read as RGB they tilt
+        // every normal hard sideways (half the body went dark, the face black, grey-white patches on armour).
+        bool swizzled = NormalMaps.IsXInAlpha(data.AsSpan(0, count));
         for (int i = 0; i + 3 < count; i += 4)
         {
             if (swizzled) data[i] = data[i + 3];
@@ -326,18 +343,6 @@ public sealed partial class PartMeshes
         var flipped = Image.CreateFromData(w, h, false, Image.Format.Rgba8, data[..(w * h * 4)]);
         flipped.GenerateMipmaps();
         return flipped;
-    }
-
-    static bool IsXInAlpha(byte[] data, int count)
-    {
-        int step = Math.Max(4, count / 4096 / 4 * 4), samples = 0, fullRed = 0, alphaLow = 0;
-        for (int i = 0; i + 3 < count; i += step)
-        {
-            samples++;
-            if (data[i] >= 250 && data[i + 2] >= 250) fullRed++;
-            if (data[i + 3] < 250) alphaLow++;
-        }
-        return samples > 0 && fullRed > samples * 0.95 && alphaLow > samples * 0.5;
     }
 
     static bool HasTangents(float[] t)

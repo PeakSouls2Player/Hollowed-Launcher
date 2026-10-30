@@ -13,7 +13,36 @@ public sealed partial class PartMeshes
     // How bright the baked light is drawn. DS2 stores it as RGBM: colour × alpha × 8.
     public const float LightmapRange = 8f;
 
-    static Shader? _mapShader, _mapBlendShader, _pictureShader;
+    static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader, _seaShader;
+
+    // The sea (DS2 Water[DSB][M]): its texture drifting slowly, a calm glossy surface that takes the sun and sky.
+    const string SeaShader = """
+        shader_type spatial;
+        render_mode cull_disabled, fog_disabled;
+        uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform bool has_normal = false;
+        uniform vec3 deep : source_color = vec3(0.13, 0.17, 0.2);
+        uniform vec3 horizon : source_color = vec3(0.58, 0.58, 0.56);
+        void fragment() {
+            vec2 drift = vec2(TIME * 0.004, TIME * 0.0025);
+            vec3 a = texture(albedo_tex, UV + drift).rgb;
+            float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+            // The sea's own colour is deep blue-grey; its texture only breaks it up. Out of the scene's fog (which would
+            // turn kilometres of water into one flat sheet of haze), it pales toward the horizon by itself.
+            float detail = dot(a, vec3(0.3, 0.59, 0.11));
+            float dist = length(VERTEX);
+            ALBEDO = mix(deep * (0.7 + 0.6 * detail), horizon, 1.0 - exp(-dist * 0.0012));
+            if (has_normal) {
+                NORMAL_MAP = normalize(texture(normal_tex, UV * 1.7 + drift * 3.0).rgb + texture(normal_tex, UV * 0.6 - drift * 2.0).rgb - 0.5);
+                NORMAL_MAP_DEPTH = 0.6;
+            }
+            ROUGHNESS = 0.18;
+            SPECULAR = 0.6;
+            // Brighter toward the horizon, as open water is.
+            ALBEDO = mix(ALBEDO, ALBEDO * 1.4, pow(1.0 - facing, 3.0));
+        }
+        """;
 
     // Sky dome and painted distant views: the texture as it is (times the vertex colour), never lit or hazed.
     const string PictureShader = """
@@ -21,10 +50,17 @@ public sealed partial class PartMeshes
         render_mode unshaded, fog_disabled, cull_disabled;
         uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform bool cutout = false;
+        uniform sampler2D albedo2_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform bool has_albedo2 = false;
         uniform bool tint = false;
         void fragment() {
             vec4 a = texture(albedo_tex, UV);
+            // DS2's [M] skies paint between two textures by vertex alpha (the sunset into the cloud layer).
+            if (has_albedo2) a = mix(a, texture(albedo2_tex, UV), COLOR.a);
             if (cutout && a.a < 0.5) discard;
+            #ifdef BLEND
+            ALPHA = a.a;
+            #endif
             // Vertex colours are stored halved (0.5 = as painted).
             ALBEDO = tint ? a.rgb * min(COLOR.rgb * 2.0, vec3(1.5)) : a.rgb;
         }
@@ -43,8 +79,9 @@ public sealed partial class PartMeshes
         uniform bool has_light = false;
         uniform bool cutout = false;
         uniform float light_range = 8.0;
+        uniform vec4 light_rect = vec4(1.0, 1.0, 0.0, 0.0);
         uniform float light_gain = 1.0;
-        uniform float direct = 0.15;
+        uniform float direct = 0.4;
         varying vec4 vcol;
         varying vec2 layer_uv;
 
@@ -56,11 +93,11 @@ public sealed partial class PartMeshes
         void fragment() {
             vec4 a = texture(albedo_tex, UV);
             if (has_albedo2) {
-                // The vertex alpha paints between the layers (1: the first); the mask breaks up the edge between them.
+                // The vertex alpha paints between the layers (0: the first, 1: the second); the mask breaks up the edge.
                 float w = vcol.a;
                 if (has_mask) w = clamp(w * 2.0 - 1.0 + texture(mask_tex, UV).r, 0.0, 1.0);
                 vec4 b = texture(albedo2_tex, layer_uv);
-                a = mix(b, a, w);
+                a = mix(a, b, w);
             }
             vec3 col = a.rgb;
             if (cutout && a.a < 0.5) discard;
@@ -73,7 +110,7 @@ public sealed partial class PartMeshes
                 ROUGHNESS = 0.85;
                 SPECULAR = 0.25;
                 if (has_light) {
-                    vec4 g = texture(light_tex, UV2);
+                    vec4 g = texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
                     EMISSION = col * g.rgb * g.a * light_range * light_gain;
                 } else {
                     // No baked light (objects, unbaked pieces): lit by the scene like any model.
@@ -127,7 +164,7 @@ public sealed partial class PartMeshes
     Material MapMaterial(PartModel model, PartMesh m, bool tangents, bool far, float lightGain)
     {
         var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
-        string mtd = info?.Mtd ?? "";
+        string mtd = info?.MtdFile ?? "";
         bool noLit = mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase);
         bool water = mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase) || mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase);
         bool blend = mtd.Contains("_Alp.", StringComparison.OrdinalIgnoreCase) || water;
@@ -136,14 +173,39 @@ public sealed partial class PartMeshes
         // The sky dome and the painted distant views are pictures: drawn as they are, tinted by their vertex colours,
         // and kept out of the haze that softens everything nearer.
         // enkei* are painted distant views, but a few are rock layers in baked pieces: those keep their light.
-        bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase));
+        bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase)
+            // DS1's sky dome and its cloud layer (A10_02_m9000_Sky[Dn]_LS, ..._cloud[DB]_Alp).
+            || (far && (mtd.Contains("Sky", StringComparison.OrdinalIgnoreCase) || mtd.Contains("cloud", StringComparison.OrdinalIgnoreCase))));
         if (noLit || painted)
         {
-            var picture = new ShaderMaterial { Shader = _pictureShader ??= new Shader { Code = PictureShader } };
+            // Soft cloud layers blend; one-bit cut-outs and solid skies are drawn opaque.
+            bool soft = blend && !cutout;
+            var picture = new ShaderMaterial
+            {
+                Shader = soft ? _pictureBlendShader ??= new Shader { Code = PictureShader.Replace("cull_disabled;", "cull_disabled, depth_draw_never, blend_mix;\n#define BLEND") }
+                              : _pictureShader ??= new Shader { Code = PictureShader },
+            };
             if (info?.Albedo is string pa && Texture(model, pa, normalMap: false, keepAlpha: true) is { } pt) picture.SetShaderParameter("albedo_tex", pt);
-            picture.SetShaderParameter("cutout", cutout || blend);
+            if (m.Colors != null && info?.Albedo2 is string pa2 && Texture(model, pa2, normalMap: false, keepAlpha: true) is { } pt2)
+            {
+                picture.SetShaderParameter("albedo2_tex", pt2);
+                picture.SetShaderParameter("has_albedo2", true);
+            }
+            // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
+            picture.SetShaderParameter("cutout", !soft);
             picture.SetShaderParameter("tint", m.Colors != null);
             return picture;
+        }
+        if (water)
+        {
+            var sea = new ShaderMaterial { Shader = _seaShader ??= new Shader { Code = SeaShader } };
+            if (info?.Albedo is string sa && Texture(model, sa, normalMap: false) is { } st) sea.SetShaderParameter("albedo_tex", st);
+            if (tangents && info?.Normal is string sn && Texture(model, sn, normalMap: true) is { } snt)
+            {
+                sea.SetShaderParameter("normal_tex", snt);
+                sea.SetShaderParameter("has_normal", true);
+            }
+            return sea;
         }
         var mat = new ShaderMaterial { Shader = MapShader(blend) };
         if (info?.Albedo is string a && Texture(model, a, normalMap: false, keepAlpha: true) is { } albedo) mat.SetShaderParameter("albedo_tex", albedo);
@@ -162,12 +224,13 @@ public sealed partial class PartMeshes
             mat.SetShaderParameter("normal_tex", normal);
             mat.SetShaderParameter("has_normal", true);
         }
-        // Pieces placed many times (rocks, plants) name a tiny white stand-in: their light sits in shared atlases
-        // (_atlasNNN) at a per-placement spot not read yet, so they are lit by the scene like objects.
+        // Pieces placed many times (rocks, plants) name a tiny white stand-in; their placements' light comes from the
+        // shared atlases (LightmapRect). One with neither is lit by the scene like an object.
         if (m.LightUvs != null && info?.Lightmap is string l && Texture(model, l, normalMap: false) is { } light && light.GetWidth() > 32)
         {
             mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light", true);
+            if (info.LightmapRect is { Length: 4 } r) mat.SetShaderParameter("light_rect", new Vector4(r[0], r[1], r[2], r[3]));
         }
         mat.SetShaderParameter("has_layer_uv", m.LayerUvs != null);
         mat.SetShaderParameter("light_range", LightmapRange);

@@ -407,6 +407,20 @@ static class Ds3Indep
             allowed.Add((O.Quick, O.Quick + 80, "quick slots"));
             allowed.Add((O.IdCopy, O.IdCopy + 4 * 32, "id copy (equip + quick)"));
         }
+        if (plan.Attuned is { } att)
+        {
+            allowed.Add((O.Attune, O.Attune + 14 * 8 + 4, "attunement"));
+            // independent decode: (id, FFFFFFFF) packed from the first, then (FFFFFFFF, 0), then the selected record
+            for (int k = 0; k < 14; k++)
+            {
+                uint id = U32(b, O.Attune + 8 * k), tail = U32(b, O.Attune + 8 * k + 4);
+                bool ok = k < att.Count ? id == (uint)att[k] && tail == 0xFFFFFFFF : id == 0xFFFFFFFF && tail == 0;
+                if (!ok) Fail($"attunement record {k}: (0x{id:X}, 0x{tail:X})");
+            }
+            int sel = (int)U32(b, O.Attune + 14 * 8), selIn = (int)U32(a, I.Attune + 14 * 8);
+            int want = att.Count == 0 ? -1 : selIn >= 0 && selIn < att.Count ? selIn : 0;
+            if (sel != want) Fail($"selected attunement record {sel}, expected {want}");
+        }
         if (O.UsedEnd - O.G != I.UsedEnd - I.G) Fail("player data length changed");
         int bad = 0;
         for (int q = O.G; q < O.UsedEnd; q++)
@@ -1155,6 +1169,50 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
         var a = Ds3Indep.Container(File.ReadAllBytes(path)).First(e => e.Name == "USER_DATA000").Plain;
         var b = Ds3Indep.Container(File.ReadAllBytes(r2.OutputPath)).First(e => e.Name == "USER_DATA000").Plain;
         Assert.True(a.AsSpan().SequenceEqual(b), "150 -> 151 -> 150 does not give back the input slot");
+    }
+
+    [Ds3SavesFact]
+    public void Attuned_Writes_Reads_Back_And_Refuses_Bad_Lists()
+    {
+        var fails = new List<string>();
+        int runs = 0;
+        foreach (var (save, path, slot) in Slots())
+        {
+            var cur = Current(Read(path, slot));
+            var items = cur.Append(new PlannedItem(ItemCategory.Spell, 1300000, 1)).Append(new PlannedItem(ItemCategory.Spell, 3500000, 1)).ToList();
+            // 1. two spells attuned, in order; the reader's loadout follows
+            var (r, f) = Run(path, new WritePlan { Game = Game.Ds3, Slot = slot, Items = items, Attuned = [3500000, 1300000] }, "attune");
+            runs++;
+            fails.AddRange(f.Select(x => $"{save} s{slot} attune: {x}"));
+            if (!r.Ok) continue;
+            var spells = Read(r.OutputPath, slot).Equipped!.Spells;
+            if (!spells.SequenceEqual(new int?[] { 3500000, 1300000 })) fails.Add($"{save} s{slot}: loadout spells {string.Join(",", spells)}");
+            // 2. drop Heal from both the items and Attuned: allowed; keep it in Attuned only: refused
+            var (r2, f2) = Run(r.OutputPath, new WritePlan { Game = Game.Ds3, Slot = slot, Items = items.Take(items.Count - 1).ToList(), Attuned = [1300000] }, "unattune");
+            runs++;
+            fails.AddRange(f2.Select(x => $"{save} s{slot} unattune: {x}"));
+            var bad = new Ds3SaveWriter(fx.Names).Write(r.OutputPath, Out("bad"), new WritePlan { Game = Game.Ds3, Slot = slot, Items = items.Take(items.Count - 1).ToList(), Attuned = [1300000, 3500000] });
+            if (bad.Ok) fails.Add($"{save} s{slot}: Attuned with a spell the plan removes was not refused");
+            // 3. clear: every record empty, selected -1
+            var (r3, f3) = Run(r.OutputPath, new WritePlan { Game = Game.Ds3, Slot = slot, Attuned = [] }, "clear");
+            runs++;
+            fails.AddRange(f3.Select(x => $"{save} s{slot} clear: {x}"));
+            // 4. refusals: a spell not held, a duplicate, 15 spells
+            foreach (var (what, list) in new (string, int[])[] { ("not held", [1301000]), ("duplicate", [1300000, 1300000]), ("15", Enumerable.Repeat(1300000, 15).ToArray()) })
+                if (new Ds3SaveWriter(fx.Names).Write(r.OutputPath, Out("refuse"), new WritePlan { Game = Game.Ds3, Slot = slot, Attuned = list }).Ok)
+                    fails.Add($"{save} s{slot}: Attuned {what} was not refused");
+        }
+        AssertAll(fails, runs);
+    }
+
+    [Fact]
+    public void Attuned_Is_Refused_By_The_Dsr_And_Ds2_Writers()
+    {
+        string none = Path.Combine(Path.GetTempPath(), "no-such-save.sl2");
+        var dsr = new DSCollection.Core.Games.Dsr.DsrSaveWriter().Write(none, none + ".out", new WritePlan { Game = Game.Dsr, Slot = 1, Attuned = [1300000] });
+        Assert.Contains(dsr.Problems, p => p.StartsWith("Attuned"));
+        var ds2 = new DSCollection.Core.Games.Ds2.Ds2SaveWriter().Write(none, none + ".out", new WritePlan { Game = Game.Ds2, Slot = 1, Attuned = [1300000] });
+        Assert.Contains(ds2.Problems, p => p.StartsWith("Attuned"));
     }
 
     [Ds3SavesFact]

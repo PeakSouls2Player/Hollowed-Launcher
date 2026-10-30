@@ -1,0 +1,18 @@
+Frame rate unlocks loaded by dscboot.dll ([fps] in dscboot.ini; src/fps.cpp).
+
+dsr/  zofrea1/DS1-FPS-Unlock-PTDE-Remastered @ addc668b416eefe53aa7174a455ef8a37f0b917c (v1.9.0), MIT.
+      Remastered sources only (src/common, src/dsr); PTDE and DXVK parts left out.
+ds2/  zofrea1/DS2-FPS-Unlock-Vanilla-Scholar @ 656c1c1bc3602b436472b79ef1006a5473f01a5d (v1.2.0), MIT.
+      Scholar (x64) is the only build used.
+ds3/  Method only, no code copied: 0dm/DS3DebugFPS @ f0320728564da4445e79022eaa8c37d22f74856b, Apache-2.0
+      (SprjFlipper +0x354 debug fps, +0x358 use flag, the sprint stuck-check constants). Re-implemented
+      in src/fps.cpp; its license is kept here as LICENSE-DS3DebugFPS.txt.
+
+Sources are unchanged. Upstream builds with MSVC; here they build with llvm-mingw (clang 21) via
+build-fps.sh, with seh_compat.h force-included: MinGW clang accepts __try/__except but drops the
+handler, so seh_compat turns them into a per-thread setjmp + first vectored handler (tested: a fault
+inside a guarded read returns through the __except branch, 100k times in a row).
+
+Outputs: prebuilt/dsc-fps-dsr.dll, prebuilt/dsc-fps-ds2.dll, and their INI templates
+prebuilt/DSR-FPS-Unlock.ini, prebuilt/DS2-FPS-Unlock.ini (upstream defaults; the launcher only sets the
+cap lines, see FpsSettings.VendoredIniText).

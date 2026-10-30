@@ -26,6 +26,7 @@ public static class Program
         {DifficultyCommand.Usage}
 
         {ModsCommand.Usage}
+        {FrameGenCommand.Usage}
 
         dsc show (read-only):
 
@@ -67,6 +68,8 @@ public static class Program
             return ModsCommand.Run(args, Console.Out, Console.Error);
         if (args[0] == "difficulty")
             return DifficultyCommand.Run(args, Console.Out, Console.Error);
+        if (args[0] == "framegen")
+            return FrameGenCommand.Run(args, Console.Out, Console.Error);
         if (args[0] is "import" or "write" or "migrate")
             return MigrateCommands.Run(args, Console.Out, Console.Error);
         if (args[0] == "character")

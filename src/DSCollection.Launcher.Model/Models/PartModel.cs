@@ -21,9 +21,14 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 /// <summary>Texture names (keys of <see cref="PartModel.Textures"/>) a material uses.</summary>
 /// <remarks><see cref="Emissive"/>: glow (DS3 _em, DS2 _e: the Smelter Demon's fire, Soul of Cinder's embers).
 /// <see cref="Albedo2"/>, <see cref="BlendMask"/> and <see cref="Lightmap"/> are map pieces' second ground layer, the mask
-/// between the two and the baked light (DS2 g_GITexture, DS1/DS3 g_Lightmap, on the second UV set).</remarks>
+/// between the two and the baked light (DS2 g_GITexture, DS1/DS3 g_Lightmap, on the last UV set). <see cref="LightmapRect"/>
+/// (scale x, y, offset x, y) places the light UVs in a shared atlas, for pieces placed many times.</remarks>
 public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
-    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null);
+    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null)
+{
+    /// <summary>The material definition's file name ("Water[DSB][M].mtd"): DS2 names its MTDs by full path.</summary>
+    public string MtdFile => Mtd[(Mtd.LastIndexOfAny(['\\', '/']) + 1)..];
+}
 
 /// <summary>A FLVER part (armor piece, weapon, face) converted to plain arrays plus its DDS textures. No Godot types.</summary>
 public sealed class PartModel
@@ -73,7 +78,7 @@ public sealed class PartModel
             FindTexture(m, textures, "NormalMap", "g_Bumpmap", "_n"),
             FindTexture(m, textures, "ReflectanceMap", "g_Specular", "_r"),
             FindTexture(m, textures, "EmissiveMap", "g_Emissive", "_em"),
-            ExactTexture(m, textures, "g_DiffuseTexture2"),
+            ExactTexture(m, textures, "g_DiffuseTexture2", "g_Diffuse_2"),
             ExactTexture(m, textures, "g_BlendMaskTexture", "g_BlendMask"),
             ExactTexture(m, textures, "g_GITexture", "g_Lightmap", "g_LightmapTexture"))).ToList();
 

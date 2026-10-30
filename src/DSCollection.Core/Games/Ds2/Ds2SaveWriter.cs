@@ -199,6 +199,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     {
         // ---- plan-level checks that need no file
         if (plan.Game != Game.Ds2) ctx.Fail($"plan is for {plan.Game}, this writer writes Dark Souls II SotFS");
+        if (plan.Attuned != null) ctx.Fail("Attuned: the DS2 writer does not write attunement (its array length is unverified)");
         if (plan.Slot is < 1 or > L.SlotCount) ctx.Fail($"slot {plan.Slot} is outside 1-{L.SlotCount} (the Data List slot, as Ds2SaveReader numbers it)");
         string inFull = Path.GetFullPath(inputPath), outFull = Path.GetFullPath(outputPath);
         if (string.Equals(inFull, outFull, StringComparison.OrdinalIgnoreCase)) ctx.Fail("output path is the input path; the input is never written");

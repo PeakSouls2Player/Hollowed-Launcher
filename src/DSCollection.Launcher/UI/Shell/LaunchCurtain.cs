@@ -68,7 +68,7 @@ public partial class LaunchCurtain : Control
     readonly ColorRect[] _embers = new ColorRect[4];
     Button _back = null!;
 
-    readonly List<(InventoryItem Item, string Kind, string Lore)> _items = new();
+    readonly List<CurtainItem> _items = new();
     int _itemIndex;
     double _itemClock;
     string _placeName = "";
@@ -228,8 +228,24 @@ public partial class LaunchCurtain : Control
         Visible = false;
     }
 
-    /// <summary>Starts the journey to <paramref name="game"/>: <paramref name="place"/> names where (a bonfire or the realm).</summary>
-    public void Begin(Game game, string? place = null, IEnumerable<InventoryItem>? items = null, Texture2D? picture = null)
+    /// <summary>One item shown while the game loads: its name, kind, lore and a way to fetch its picture.</summary>
+    public sealed record CurtainItem(string Name, string Kind, string Lore, Action<TextureRect> LoadIcon);
+
+    /// <summary>The DS3 character's own items with their lore, as loading-screen cards.</summary>
+    public static IEnumerable<CurtainItem> Ds3Items(IEnumerable<InventoryItem>? items)
+    {
+        if (InventoryData.Ready is not { } catalog || items == null) yield break;
+        foreach (var item in items)
+            if (item.Category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Ring or ItemCategory.Goods or ItemCategory.Spell
+                && item.Name != null && catalog.Details(item) is { Lore: { Length: > 40 } lore } d)
+                yield return new CurtainItem(item.Name, d.Kind, lore.Trim(), target => InventoryData.Icon(Game.Ds3, item, tex => target.Texture = tex));
+    }
+
+    /// <summary>
+    /// Starts the journey to <paramref name="game"/>: <paramref name="place"/> names where (a bonfire or the realm),
+    /// <paramref name="items"/> are that world's items shown while it loads.
+    /// </summary>
+    public void Begin(Game game, string? place = null, IEnumerable<CurtainItem>? items = null, Texture2D? picture = null)
     {
         _backdrop.Texture = picture;
         var style = WorldStyle.For(game);
@@ -243,11 +259,7 @@ public partial class LaunchCurtain : Control
         SetStatus("Preparing your character", 0);
 
         _items.Clear();
-        if (InventoryData.Ready is { } catalog && items != null)
-            foreach (var item in items)
-                if (item.Category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Ring or ItemCategory.Goods or ItemCategory.Spell
-                    && item.Name != null && catalog.Details(item) is { Lore: { Length: > 40 } lore } d)
-                    _items.Add((item, d.Kind, lore.Trim()));
+        if (items != null) _items.AddRange(items);
         // A different item each journey, like the games' loading screens.
         var rng = new Random();
         for (int i = _items.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (_items[i], _items[j]) = (_items[j], _items[i]); }
@@ -321,14 +333,14 @@ public partial class LaunchCurtain : Control
         }
     }
 
-    void ShowItem((InventoryItem Item, string Kind, string Lore) entry)
+    void ShowItem(CurtainItem entry)
     {
-        _itemName.Text = entry.Item.Name!.ToUpperInvariant();
+        _itemName.Text = entry.Name.ToUpperInvariant();
         _itemKind.Text = entry.Kind.ToUpperInvariant();
         _itemLore.Text = entry.Lore;
         _icon.Texture = null;
-        var shown = entry.Item;
-        InventoryData.Icon(Game.Ds3, shown, tex => { if (_items.Count > 0 && _items[_itemIndex].Item == shown) _icon.Texture = tex; });
+        _icon.Visible = true;
+        entry.LoadIcon(_icon);
     }
 
     async Task UseGameBonfire()

@@ -29,20 +29,33 @@ public partial class SettingsPage : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        // Follows the pad's focus down to the sections below the fold.
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(scroll);
+        var page = Ui.VBox(18);
+        page.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var titles = Ui.VBox(0);
+        titles.AddChild(Ui.Label("THE LAUNCHER", "Caption"));
+        titles.AddChild(Ui.Label("Settings", "TitleLabel"));
+        titles.AddChild(Ui.Label("Display, sound, travel and where each game lives. Changes are kept at once.", "ItalicLabel"));
+        page.AddChild(titles);
         var cols = Ui.HBox(28);
         cols.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var m = Ui.Margin(cols, 96, 36, 96, 36);
+        page.AddChild(cols);
+        var m = Ui.Margin(page, 96, 36, 96, 36);
         m.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(m);
 
         var left = Column(cols);
         var display = Section(left, "Display");
         Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
-        Toggle(display, "Skip the title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
+        Toggle(display, "Skip the launcher's title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
         Toggle(display, "Reduce motion", _ui.ReduceMotion, v => _ui.ReduceMotion = v, "Plain fades instead of dissolves, still fog, no embers.");
+
+        var graphics = Section(left, "Graphics");
+        FrameRateCap(graphics);
+        FrameGeneration(graphics);
 
         var sound = Section(left, "Sound");
         Slider(sound, "Master", _ui.MasterVolume, v => _ui.MasterVolume = v);
@@ -53,6 +66,8 @@ public partial class SettingsPage : Control
         var launch = Section(left, "Travel");
         Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
             "Loads your character straight into the world (needs dscboot.dll). Off: the game starts normally.");
+        Toggle(launch, "Play inside the launcher", _ui.PlayInLauncher, v => _ui.PlayInLauncher = v,
+            "The game runs inside the launcher's fullscreen window and never leaves it. F1 or View + Menu brings the launcher over the running game. The game must be set to windowed or borderless, not fullscreen.");
         var mode = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
         mode.AddItem("Cross Mode: one character across all three worlds");
         mode.AddItem("Classic: each game's own characters");
@@ -127,15 +142,69 @@ public partial class SettingsPage : Control
         }
 
         var aboutBox = Section(right, "About");
-        var text = Ui.Label($"DSCollection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}", "DimLabel");
+        var text = Ui.Label($"Dark Souls Hollowed Collection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}", "DimLabel");
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         aboutBox.AddChild(text);
     }
 
     public static string PlayModeNote(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode) =>
         mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
-            ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync."
-            : "Your one character travels between the worlds: its save is written before each game starts and read back after.";
+            ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync. How it works on Home shows what this moves on this PC."
+            : "Your one character travels between the worlds: its save is written before each game starts and read back after. How it works on Home compares it with Classic.";
+
+    /// <summary>The frame rate cap for all three games (dscboot [fps], docs/research/fps-unlock.md).</summary>
+    void FrameRateCap(VBoxContainer box)
+    {
+        var choices = DSCollection.Core.Launch.FpsSettings.Choices;
+        var row = Ui.HBox(16);
+        var name = Ui.Label("Frame rate cap", "BodyLabel");
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(name);
+        var pick = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
+        foreach (var cap in choices) pick.AddItem(cap == DSCollection.Core.Launch.FpsSettings.Native ? "60 (as shipped)" : $"{cap} FPS");
+        int current = DSCollection.Core.Launch.FpsSettings.Normalize(_ui.FrameRateCap);
+        for (int i = 0; i < choices.Count; i++) if (choices[i] == current) pick.Selected = i;
+        pick.ItemSelected += i => { _ui.FrameRateCap = choices[(int)i]; Commit(); };
+        row.AddChild(pick);
+        box.AddChild(row);
+        var note = Ui.Label("All three games, from the next Travel. Game speed, ladders, jumps, sprinting and durability stay as at 60. Turn the game's own vsync off and play borderless for more than 60.", "DimLabel");
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
+    }
+
+    /// <summary>
+    /// NVIDIA Smooth Motion per game (framegen.json, FrameGenSettings), applied by FrameGenStep for a Collection boot only.
+    /// Greyed out with FrameGenStep.Unavailable's reason when this PC cannot use it yet.
+    /// </summary>
+    void FrameGeneration(VBoxContainer box)
+    {
+        var settings = DSCollection.Launcher.Model.Launch.FrameGenSettings.Load();
+        string? why = DSCollection.Launcher.Model.Launch.FrameGenStep.Unavailable();
+        box.AddChild(Ui.Margin(Ui.Label("Frame generation (NVIDIA Smooth Motion)", "BodyLabel"), 0, 8, 0, 0));
+        foreach (var info in GameInfo.All)
+        {
+            var g = info.Game;
+            var t = new CheckButton
+            {
+                Text = WorldStyle.For(g).Title,
+                ButtonPressed = settings.IsOn(g),
+                Disabled = why != null,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            t.Toggled += v =>
+            {
+                settings.Set(g, v);
+                try { settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
+            };
+            box.AddChild(t);
+        }
+        var note = Ui.Label(why != null
+                ? $"Not available yet: {why}. With it, a 120 FPS cap shows 240 on screen."
+                : "The driver doubles the frames each game shows, only while it runs from here. Pair it with the 120 FPS cap: 240 on screen.",
+            "DimLabel");
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
+    }
 
     void SaveGames()
     {

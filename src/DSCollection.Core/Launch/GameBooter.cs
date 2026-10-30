@@ -40,15 +40,35 @@ public sealed class GameBooter
     /// <summary>The DLL's STAGE lines as they appear (boot, menus, loading, world), for a loading screen.</summary>
     public event Action<string>? StageReached;
 
+    /// <summary>Where the last boot's time went (also appended to boot-times.tsv next to the log).</summary>
+    public BootTimeline? LastTimeline { get; private set; }
+
+    public string TimesPath => Path.Combine(_workDir, BootTimeline.FileName);
+
+    // dscboot.log only ever grows (every boot appends), so a boot reads it from where it ended when this boot began.
+    private long _logStart;
+
     /// <param name="start">Starts the game (or the launcher that starts it). The returned process, if any, is not the one injected.</param>
     public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
     {
         settings ??= AutoBootSettings.DefaultFor(game);
-        var dll = Stage(settings);
+        var dll = Stage(game, ref settings);
         var startedAfter = DateTime.Now;
+        var timeline = new BootTimeline(game, startedAfter);
+        _logStart = LogLength();
         using (start()) { }
         Report($"Waiting for {GameProcesses.ProcessName(game)}.exe");
+        var result = await BootCoreAsync(game, settings, dll, startedAfter, t => timeline = t(timeline), ct).ConfigureAwait(false);
+        timeline = timeline with { Finished = DateTime.Now, Outcome = result.Outcome.ToString() };
+        LastTimeline = timeline;
+        timeline.AppendTo(TimesPath);
+        Report(timeline.Describe());
+        return result;
+    }
 
+    private async Task<BootResult> BootCoreAsync(Game game, AutoBootSettings settings, string dll, DateTime startedAfter,
+        Action<Func<BootTimeline, BootTimeline>> note, CancellationToken ct)
+    {
         // A game started outside Steam can exit at once and be restarted by Steam with a new
         // process id, so a game that exits before the DLL reports gets one more try.
         var tried = new HashSet<int>();
@@ -58,10 +78,15 @@ public sealed class GameBooter
             if (process is null)
                 return new BootResult(BootOutcome.NoResult, "The game did not start within 90 seconds.");
             tried.Add(process.Id);
+            var seen = DateTime.Now;
+            DateTime? processStart = null;
+            try { processStart = process.StartTime; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            note(t => t with { ProcessSeen = seen, ProcessStarted = processStart });
 
             try
             {
                 DllInjector.Inject(process, dll, TimeSpan.FromSeconds(15));
+                note(t => t with { DllLoaded = DateTime.Now });
                 Report($"Boot DLL loaded into pid {process.Id}");
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -72,6 +97,7 @@ public sealed class GameBooter
             }
 
             var result = await WaitForResultAsync(process, TimeSpan.FromMilliseconds(settings.TimeoutMs + 15_000), ct).ConfigureAwait(false);
+            if (ReadLog() is { } log) note(t => t with { Stages = BootLog.StageTimes(log, process.Id) });
             if (result is null && process.HasExited) continue;
             result ??= new BootResult(BootOutcome.NoResult, "The boot DLL did not report.");
             Report($"Boot result: {result.Outcome} ({result.Detail})");
@@ -86,18 +112,47 @@ public sealed class GameBooter
     /// <summary>dscboot.dll reads it next to itself (casts.cpp); GearPort ds3-spells writes it.</summary>
     public const string CastsTable = "dscboot-casts.tsv";
 
-    private string Stage(AutoBootSettings settings)
+    private string Stage(Game game, ref AutoBootSettings settings)
     {
         Directory.CreateDirectory(_workDir);
-        var bytes = File.ReadAllBytes(_dllSource);
-        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes))[..12];
-        var dll = Path.Combine(_workDir, $"dscboot-{hash}.dll");
-        if (!File.Exists(dll)) File.WriteAllBytes(dll, bytes);
+        var dll = CopyHashed(_dllSource, "dscboot");
+        settings = StageFps(game, settings);
         File.WriteAllText(Path.Combine(_workDir, "dscboot.ini"), settings.ToIni());
         // DS3 casts per spell: the table ships next to the DLL (native/AutoBoot/prebuilt/dscboot-casts.tsv)
         var casts = Path.Combine(Path.GetDirectoryName(_dllSource) ?? ".", CastsTable);
         if (settings.Ds3Casts && File.Exists(casts)) File.Copy(casts, Path.Combine(_workDir, CastsTable), overwrite: true);
         return dll;
+    }
+
+    /// <summary>Copies a file under a content-hashed name, so a game still holding an older copy does not block it.</summary>
+    private string CopyHashed(string source, string stem)
+    {
+        var bytes = File.ReadAllBytes(source);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes))[..12];
+        var path = Path.Combine(_workDir, $"{stem}-{hash}.dll");
+        if (!File.Exists(path)) File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    /// <summary>
+    /// DSR / DS2 with a cap above 60: stage the vendored unlock (shipped next to dscboot.dll) and its INI, and name it
+    /// in [fps]. Missing files leave the game at its own frame rate.
+    /// </summary>
+    private AutoBootSettings StageFps(Game game, AutoBootSettings settings)
+    {
+        if (settings.Fps is not { Unlocked: true } fps || FpsSettings.VendoredDll(game) is not { } name) return settings;
+        var dir = Path.GetDirectoryName(_dllSource) ?? ".";
+        var source = Path.Combine(dir, name);
+        var iniName = FpsSettings.VendoredIni(game)!;
+        var template = Path.Combine(dir, iniName);
+        if (!File.Exists(source) || !File.Exists(template))
+        {
+            Report($"Frame rate unlock for {game} not shipped ({name}); the game keeps 60 FPS");
+            return settings with { Fps = fps with { Cap = FpsSettings.Native } };
+        }
+        var staged = CopyHashed(source, Path.GetFileNameWithoutExtension(name));
+        File.WriteAllText(Path.Combine(_workDir, iniName), FpsSettings.VendoredIniText(game, File.ReadAllText(template), fps.Cap));
+        return settings with { Fps = fps with { Dll = Path.GetFileName(staged) } };
     }
 
     private async Task<BootResult?> WaitForResultAsync(Process game, TimeSpan timeout, CancellationToken ct)
@@ -114,16 +169,24 @@ public sealed class GameBooter
             }
             var result = log == null ? null : BootLog.FindResult(log, game.Id);
             if (result is not null) return result;
-            await Task.Delay(250, ct).ConfigureAwait(false);
+            await Task.Delay(100, ct).ConfigureAwait(false);
         }
         return ReadLog() is { } last ? BootLog.FindResult(last, game.Id) : null;
     }
 
+    private long LogLength()
+    {
+        try { return new FileInfo(LogPath).Length; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
+    }
+
+    /// <summary>The log from where it ended when this boot began (all of it if it was replaced meanwhile).</summary>
     private string? ReadLog()
     {
         try
         {
             using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (_logStart <= stream.Length) stream.Position = _logStart;
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd();
         }

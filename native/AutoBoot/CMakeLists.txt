@@ -32,7 +32,9 @@ add_library(dscboot SHARED
   src/casts.cpp
   src/cloak.cpp
   src/d3d_runtime.cpp
+  src/embed.cpp
   src/dllmain.cpp
+  src/fps.cpp
   src/gamecalls.cpp
   src/gamegate.cpp
   src/games.cpp
@@ -42,7 +44,8 @@ add_library(dscboot SHARED
   src/minimap.cpp
   src/minimap_data.cpp
   src/overlay_model.cpp
-  src/pipe.cpp)
+  src/pipe.cpp
+  src/selftest.cpp)
 # No D3D import libraries: d3d11.dll and d3dcompiler_47.dll are loaded at run time by the
 # overlay (overlay.cpp, d3d_runtime.cpp), so a plain boot does not depend on them.
 target_link_libraries(dscboot PRIVATE minhook imgui dwmapi ole32 uuid)

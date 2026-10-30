@@ -31,10 +31,10 @@ public sealed record HubSpec(string Title, string MapId, string BonfirePart, flo
 public static class HubMaps
 {
     /// <summary>DS2's Majula: m10_04_00_00, the Far Fire bonfire (object o00_0100_0000).</summary>
-    public static readonly HubSpec Ds2Majula = new("Majula", "m10_04_00_00", "o00_0100_0000", 45f);
+    public static readonly HubSpec Ds2Majula = new("Majula", "m10_04_00_00", "o00_0100_0000", 130f);  // wide: the whole bowl, the obelisk and the cliffs
 
     /// <summary>DSR's Firelink Shrine: m10_02_00_00, the shrine's bonfire.</summary>
-    public static readonly HubSpec DsrFirelink = new("Firelink Shrine", "m10_02_00_00", "o0200_0000", 40f);  // entity 1021960
+    public static readonly HubSpec DsrFirelink = new("Firelink Shrine", "m10_02_00_00", "o0200_0000", 150f);  // entity 1021960; wide: the whole shrine, the cliffs and the aqueduct
 
     /// <summary>DS3's Firelink Shrine: m40_00_00_00, the shrine's own bonfire (entity 4001950).</summary>
     public static readonly HubSpec Ds3Firelink = new("Firelink Shrine", "m40_00_00_00", "o400100_1000", 42f, DisplayGroup: 26);  // h002600, the shrine hall
@@ -80,7 +80,7 @@ public static class HubMaps
         PartModel? Model(string file, Func<PartModel> read)
         {
             if (models.TryGetValue(file, out var m)) return m;
-            try { m = read(); }
+            try { m = WithoutHelpers(read()); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException)
             {
                 notes.Add($"{Path.GetFileName(file)}: {ex.Message}");
@@ -148,6 +148,8 @@ public static class HubMaps
         using var textures = new TextureArchive(new[] { texId + ".tpfbhd", "g" + spec.MapId[1..] + ".gibhd" }
             .Select(f => dirs.Select(d => Path.Combine(d, "model", "map", f)).FirstOrDefault(File.Exists)).OfType<string>());
         using var pieceFiles = new BXF4Reader(bhd, Path.ChangeExtension(bhd, ".mapbdt"));
+        // Pieces placed many times share lightmap atlases: atlasinfo.btab gives each placement's atlas and spot in it.
+        var atlas = ReadAtlasInfo(dirs.Select(d => Path.Combine(d, "model", "map", "g" + spec.MapId[1..] + ".gibhd")).FirstOrDefault(File.Exists));
         var byModel = pieceFiles.Files.GroupBy(f => Path.GetFileName(f.Name.Replace('\\', '/')).Split('.')[0], StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.FirstOrDefault(f => f.Name.Contains(".flv", StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
 
@@ -157,7 +159,7 @@ public static class HubMaps
         PartModel? Model(string key, Func<PartModel> read)
         {
             if (models.TryGetValue(key, out var m)) return m;
-            try { m = read(); }
+            try { m = WithoutHelpers(read()); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
             {
                 notes.Add($"{key}: {ex.Message}");
@@ -201,6 +203,7 @@ public static class HubMaps
             var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
             bool far = !isObject && IsFar(model);
             if (!far && !Near(model, world, spec.Radius)) continue;
+            if (!isObject && atlas.TryGetValue(part.Name, out var spots)) model = WithAtlasLight(model, part.ModelName, spots, textures);
             var placed = new HubPiece(model, Mirror(world), far);
             if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
             pieces.Add(placed);
@@ -239,7 +242,7 @@ public static class HubMaps
         PartModel? Model(string file, Func<PartModel> read)
         {
             if (models.TryGetValue(file, out var m)) return m;
-            try { m = read(); }
+            try { m = WithoutHelpers(read()); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
             {
                 notes.Add($"{Path.GetFileName(file)}: {ex.Message}");
@@ -256,7 +259,6 @@ public static class HubMaps
             cancel.ThrowIfCancellationRequested();
             bool isObject = part is MSB1.Part.Object;
             if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) continue;
-            if (!isObject && part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase)) continue;  // sky domes
             string? file = isObject
                 ? Find("obj", $"{part.ModelName}.objbnd.dcx")
                 : Find("map", spec.MapId, $"{part.ModelName}A{spec.MapId.Substring(1, 2)}.flver.dcx");
@@ -273,8 +275,10 @@ public static class HubMaps
             });
             if (model == null || model.Meshes.Count == 0) continue;
             var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
-            if (!Near(model, world, spec.Radius)) continue;
-            var placed = new HubPiece(model, Mirror(world));
+            // m9xxx: the sky dome with its clouds and the land far below, kept however far out it reaches.
+            bool far = !isObject && (part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase) || IsFar(model));
+            if (!far && !Near(model, world, spec.Radius)) continue;
+            var placed = new HubPiece(model, Mirror(world), far);
             if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
             pieces.Add(placed);
         }
@@ -292,13 +296,76 @@ public static class HubMaps
     /// triangles, so a floor lit from above renders black. Each mesh is compared with the convention most of the map
     /// follows (vertex normals against triangle winding, weighted by area) and the odd ones get their normals turned.
     /// </summary>
+    /// <summary>DS2's atlasinfo.btab in a gib archive: placement name → (material name, atlas number, UV scale and offset).</summary>
+    static Dictionary<string, List<BTAB.Entry>> ReadAtlasInfo(string? gibhd)
+    {
+        var result = new Dictionary<string, List<BTAB.Entry>>(StringComparer.OrdinalIgnoreCase);
+        if (gibhd == null || !File.Exists(Path.ChangeExtension(gibhd, ".gibdt"))) return result;
+        try
+        {
+            using var gib = new BXF4Reader(gibhd, Path.ChangeExtension(gibhd, ".gibdt"));
+            var file = gib.Files.FirstOrDefault(f => f.Name.Contains("atlasinfo", StringComparison.OrdinalIgnoreCase));
+            if (file == null) return result;
+            foreach (var e in BTAB.Read(gib.ReadFile(file)).Entries)
+            {
+                if (!result.TryGetValue(e.PartName, out var list)) result[e.PartName] = list = new();
+                list.Add(e);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException) { }
+        return result;
+    }
+
+    /// <summary>
+    /// One placement of a shared piece with its own baked light: the materials point at its atlas
+    /// ({model}_gi_00_atlasNNN) and say where in it this placement's light lies.
+    /// </summary>
+    static PartModel WithAtlasLight(PartModel model, string modelName, List<BTAB.Entry> spots, TextureArchive textures)
+    {
+        var names = spots.Select(e => $"{modelName}_gi_00_atlas{e.AtlasID:000}".ToLowerInvariant()).Distinct().ToList();
+        var found = textures.Get(names);
+        if (found.Count == 0) return model;
+        var merged = new Dictionary<string, byte[]>(model.Textures, StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in found) merged[k] = v;
+        var materials = model.Materials.Select(m =>
+        {
+            var e = spots.FirstOrDefault(s => s.MaterialName == m.Name) ?? (spots.Count == 1 ? spots[0] : null);
+            string key = e == null ? "" : $"{modelName}_gi_00_atlas{e.AtlasID:000}".ToLowerInvariant();
+            return e == null || m.Lightmap == null || !found.ContainsKey(key) ? m
+                : m with { Lightmap = key, LightmapRect = [e.UVScale.X, e.UVScale.Y, e.UVOffset.X, e.UVOffset.Y] };
+        }).ToList();
+        return new PartModel
+        {
+            Name = model.Name, Meshes = model.Meshes, Materials = materials, Textures = merged,
+            NodeNames = model.NodeNames, NodeParents = model.NodeParents,
+        };
+    }
+
+    /// <summary>
+    /// Drops the meshes the game never draws: those textured "dummy" (DS2's Majula has two, m2000/m2001, that cover
+    /// the sea in a flat tan sheet when drawn), and the unlit fog cards (NoLit fog_*), which the game blends in its own
+    /// way and which come out as flat grey slabs across the sky here; the scene's own haze stands in for them.
+    /// </summary>
+    static PartModel WithoutHelpers(PartModel model)
+    {
+        bool Helper(PartMesh m) => m.Material < model.Materials.Count && model.Materials[m.Material] is var mat
+            && (string.Equals(mat.Albedo, "dummy", StringComparison.OrdinalIgnoreCase)
+                || mat.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) && (mat.Albedo ?? "").StartsWith("fog_", StringComparison.OrdinalIgnoreCase));
+        if (!model.Meshes.Any(Helper)) return model;
+        return new PartModel
+        {
+            Name = model.Name, Meshes = model.Meshes.Where(m => !Helper(m)).ToList(), Materials = model.Materials, Textures = model.Textures,
+            NodeNames = model.NodeNames, NodeParents = model.NodeParents,
+        };
+    }
+
     /// <summary>
     /// The sky dome (unlit NoLit materials), the sea (Water/Sea) and the painted distant views (enkei* textures): kept
     /// whatever their distance, since they are what the area looks out on.
     /// </summary>
     static bool IsFar(PartModel model) => model.Materials.Any(m =>
-        m.Mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || m.Mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase)
-        || m.Mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase)
+        m.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || m.MtdFile.StartsWith("Water", StringComparison.OrdinalIgnoreCase)
+        || m.MtdFile.StartsWith("Sea", StringComparison.OrdinalIgnoreCase)
         || (m.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (m.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase));
 
     static List<HubPiece> FixNormals(List<HubPiece> pieces)
@@ -318,7 +385,7 @@ public static class HubMaps
         }
         // The sky dome and the sea face inwards or up whatever the rest does; they do not vote.
         var models = pieces.Where(p => !p.Far).Select(p => p.Model).Distinct().ToList();
-        var agreement = models.SelectMany(m => m.Meshes).Where(m => m.Normals.Length == m.Positions.Length).ToDictionary(m => m, Agreement);
+        var agreement = models.SelectMany(m => m.Meshes).Distinct().Where(m => m.Normals.Length == m.Positions.Length).ToDictionary(m => m, Agreement);
         double total = agreement.Values.Sum();
         if (total == 0) return pieces;
         var fixedModels = new Dictionary<PartModel, PartModel>();
@@ -465,7 +532,7 @@ public static class HubMaps
     /// An area's split texture archives (m40_0000.tpfbhd/.tpfbdt ...): one TPF per texture inside. Opens each archive's
     /// header once and reads only the textures asked for.
     /// </summary>
-    sealed class TextureArchive : IDisposable
+    internal sealed class TextureArchive : IDisposable
     {
         readonly List<(BinderReader Reader, Dictionary<string, BinderFileHeader> Files)> _archives = new();
         readonly Dictionary<string, byte[]?> _cache = new(StringComparer.OrdinalIgnoreCase);
@@ -478,8 +545,10 @@ public static class HubMaps
                 string ext = Path.GetExtension(bhd);
                 string bdt = Path.ChangeExtension(bhd, ext[..^2] + "dt");
                 if (!File.Exists(bdt)) continue;
-                // BHF3 (DSR) or BHF4 (DS2, DS3) headers.
-                BinderReader reader = BXF3.IsHeader(bhd) ? new BXF3Reader(bhd, bdt) : new BXF4Reader(bhd, bdt);
+                // BHF3 (DSR) or BHF4 (DS2, DS3) headers. DS2's *_low banks are not BXF4 at all; those are skipped.
+                BinderReader reader;
+                try { reader = BXF3.IsHeader(bhd) ? new BXF3Reader(bhd, bdt) : new BXF4Reader(bhd, bdt); }
+                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { continue; }
                 var files = new Dictionary<string, BinderFileHeader>(StringComparer.OrdinalIgnoreCase);
                 foreach (var f in reader.Files)
                     files.TryAdd(Path.GetFileName(f.Name.Replace('\\', '/')).Split('.')[0], f);

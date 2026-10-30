@@ -15,7 +15,7 @@ public partial class HomePage : Control
     public event Action<Game>? WorldFocused;
     public event Action<Game>? TravelRequested;
     public event Action? EquipmentRequested;
-    /// <summary>The player picked Cross Mode or Classic from Home.</summary>
+    /// <summary>The player picked Cross Mode or Classic in Home's guide.</summary>
     public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChosen;
     /// <summary>The play mode chip under Travel was pressed: open "How will you play?".</summary>
     public event Action? PlayModeChooserRequested;
@@ -25,6 +25,10 @@ public partial class HomePage : Control
 
     DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
     PlayModeChip? _modeChip;
+    PlayModeGuidePanel _guide = null!;
+
+    /// <summary>What a Classic launch of a world moves on this PC, for the guide. Set by LauncherRoot.</summary>
+    public Func<Game, DSCollection.Launcher.Model.Launch.Classic.PlayModeGuide.GameGuide?> GuideFor { get; set; } = _ => null;
 
     readonly Roster _roster;
     Game _world;
@@ -69,6 +73,12 @@ public partial class HomePage : Control
         CharacterSlot = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         row.AddChild(CharacterSlot);
         row.AddChild(BuildCard());
+
+        // Over everything else on the page.
+        _guide = new PlayModeGuidePanel(g => GuideFor(g));
+        _guide.ModeChosen += mode => PlayModeChosen?.Invoke(mode);
+        AddChild(_guide);
+        ShowPlayMode(_mode);
 
         _roster.Changed += Refresh;
         Refresh();
@@ -192,12 +202,19 @@ public partial class HomePage : Control
         col.AddChild(Ui.Margin(travelRow, 30, 10, 0, 0));
 
         // How to play: one character across the worlds (Cross Mode) or each game normally with its own characters
-        // (Classic). The chip opens both side by side.
+        // (Classic). The chip opens the chooser; How it works opens both side by side with this PC's files.
+        var modeRow = Ui.HBox(18);
         _modeChip = new PlayModeChip();
         _modeChip.AddThemeFontSizeOverride("font_size", 13);
         _modeChip.SetMode(_mode);
         _modeChip.Pressed += () => PlayModeChooserRequested?.Invoke();
-        col.AddChild(Ui.Margin(_modeChip, 30, 12, 0, 0));
+        modeRow.AddChild(_modeChip);
+        var how = new Button { Text = "HOW IT WORKS  ›", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
+        how.AddThemeFontSizeOverride("font_size", 13);
+        how.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+        how.Pressed += OpenGuide;
+        modeRow.AddChild(how);
+        col.AddChild(Ui.Margin(modeRow, 30, 12, 0, 0));
 
         return Ui.Margin(col, 96, 40, 40, 96);
     }
@@ -208,7 +225,14 @@ public partial class HomePage : Control
         _mode = mode;
         if (_modeChip == null) return;
         _modeChip.SetMode(mode);
+        _guide?.Show(mode);
         ShowCard(_world, animate: true);
+    }
+
+    /// <summary>Opens Cross and Classic side by side, with what a Classic launch of the chosen world moves on this PC.</summary>
+    public void OpenGuide()
+    {
+        if (!_guide.Visible) _guide.Open(_mode, _world);
     }
 
     Control BuildCard()
@@ -314,7 +338,11 @@ public partial class HomePage : Control
             _line.Text = $"{WorldStyle.For(game).Title} as it ships";
             _souls.Text = "";
             _time.Text = "";
-            _problem.Text = "Starts at the game's own title screen through Steam, with that game's characters. No shared character, no mods, no save sync. Your Cross Mode character is kept safe and returns when you switch back.";
+            var guide = GuideFor(game);
+            _problem.Text = guide is { Blocked: true }
+                ? guide.Status + " Open How it works for the file and what to do."
+                : "Starts at the game's own title screen through Steam, with that game's characters. No shared character, no mods, no save sync. Your Cross Mode character is kept safe and returns when you switch back.";
+            _problem.AddThemeColorOverride("font_color", guide is { Blocked: true } ? LauncherTheme.Danger : LauncherTheme.TextDim);
             _problem.Visible = true;
             if (animate)
             {
@@ -365,7 +393,7 @@ public partial class HomePage : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!IsVisibleInTree()) return;
+        if (!IsVisibleInTree() || _guide.Visible) return;
         if (e.IsActionPressed("ui_accept") && GetViewport().GuiGetFocusOwner() == null)
         {
             TravelRequested?.Invoke(_world);

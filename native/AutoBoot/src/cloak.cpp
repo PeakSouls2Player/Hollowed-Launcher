@@ -1,4 +1,5 @@
 #include "cloak.h"
+#include "embed.h"
 #include "log.h"
 
 #include <windows.h>
@@ -46,6 +47,9 @@ bool Apply(const Hidden& h, Mode mode) {
             return false;
         }
     } else if (mode == Mode::Alpha) {
+        // A layered child window needs Windows 8 and a manifest; inside the launcher the
+        // launcher keeps the window out of sight itself.
+        if (embed::IsEmbedded(h.hwnd)) return true;
         SetWindowLongPtrW(h.hwnd, GWL_EXSTYLE, h.exStyle | WS_EX_LAYERED);
         SetLayeredWindowAttributes(h.hwnd, 0, 0, LWA_ALPHA);
     }
@@ -73,7 +77,9 @@ void HideWindow(HWND hwnd) {
 BOOL CALLBACK HideEach(HWND hwnd, LPARAM) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid != GetCurrentProcessId() || GetWindow(hwnd, GW_OWNER) != nullptr) return TRUE;
+    // Windows owned by another process's window are still the game's main window: the launcher
+    // adopts it that way (embed.h).
+    if (pid != GetCurrentProcessId() || embed::OwnedHere(hwnd)) return TRUE;
     wchar_t cls[16] = {};
     GetClassNameW(hwnd, cls, 16);
     if (wcscmp(cls, L"#32770") == 0) return TRUE;  // never hide a dialog box
@@ -137,7 +143,7 @@ namespace {
 BOOL CALLBACK LargestWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid != GetCurrentProcessId() || GetWindow(hwnd, GW_OWNER) != nullptr || !IsWindowVisible(hwnd)) return TRUE;
+    if (pid != GetCurrentProcessId() || embed::OwnedHere(hwnd) || !IsWindowVisible(hwnd)) return TRUE;
     wchar_t cls[16] = {};
     GetClassNameW(hwnd, cls, 16);
     if (wcscmp(cls, L"#32770") == 0) return TRUE;
@@ -159,6 +165,9 @@ bool OwnsForeground() {
 }  // namespace
 
 bool BringToFront() {
+    // Inside the launcher there is no top-level window of ours to bring up: the launcher gives
+    // the game window the keyboard itself.
+    if (embed::Embedded()) return embed::FocusInGame();
     if (OwnsForeground()) return true;
     std::pair<HWND, long long> best{nullptr, 0};
     EnumWindows(LargestWindow, reinterpret_cast<LPARAM>(&best));

@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace DSCollection.Core.Wiki;
 
 /// <summary>A wiki page made ready to show: BBCode for Godot's RichTextLabel plus the infobox and links.</summary>
-/// <param name="Bbcode">The article body. Wiki links are [url=page:Title]...[/url], web links [url=web:https://...]...[/url].</param>
+/// <param name="Bbcode">The article body. Wiki links are [url=page:Title]...[/url] (see <see cref="Wikitext.LinkedPage"/>), web links [url=web:https://...]...[/url].</param>
 /// <param name="Infobox">The page's infobox as (label, BBCode value) pairs, in the wiki's order.</param>
 /// <param name="Summary">The first paragraph as plain text, for search results.</param>
 /// <param name="Links">Titles of the wiki pages this page links to.</param>
@@ -32,9 +32,19 @@ public static partial class Wikitext
     /// <summary>Godot RichTextLabel needs literal '[' escaped.</summary>
     public static string Escape(string text) => text.Replace("[", "[lb]");
 
-    public static WikiDocument Render(string wikitext)
+    /// <summary>
+    /// A link target as a [url=...] value. Godot reads a quote inside the tag as the start of a quoted value and then
+    /// drops the whole link ("Filianore's Spear Ornament" vanished), so quotes and ']' are percent-encoded.
+    /// </summary>
+    static string UrlParam(string target) => target.Replace("]", "%5D").Replace("'", "%27").Replace("\"", "%22");
+
+    /// <summary>The page title of a "page:..." link's meta (after "page:"), quotes and ']' decoded.</summary>
+    public static string LinkedPage(string meta) => meta.Replace("%5D", "]").Replace("%27", "'").Replace("%22", "\"");
+
+    /// <param name="pageName">The page's title, which {{PAGENAME}} stands for.</param>
+    public static WikiDocument Render(string wikitext, string pageName = "")
     {
-        var ctx = new Context();
+        var ctx = new Context { Title = pageName };
         // Gallery pictures are dropped from the text below; keep their file names first.
         foreach (Match g in Gallery().Matches(wikitext))
             ctx.Images.AddRange(FileNames().Matches(g.Groups[1].Value).Select(m => m.Value));
@@ -43,10 +53,11 @@ public static partial class Wikitext
 
         var sb = new StringBuilder();
         string? summary = null;
+        string? firstItem = null; // a page that opens with bullet points (DS2 wiki) is summed up by the first
         var para = new StringBuilder();
         void FlushPara()
         {
-            string p = para.ToString().Trim();
+            string p = Spaces().Replace(para.ToString(), " ").Trim();
             para.Clear();
             if (p.Length == 0) return;
             summary ??= PlainText(p);
@@ -83,6 +94,7 @@ public static partial class Wikitext
                 string marks = li.Groups[1].Value;
                 string body = Inline(li.Groups[2].Value.Trim(), ctx);
                 if (body.Length == 0) continue;
+                if (summary == null) firstItem ??= PlainText(body);
                 string indent = new(' ', Math.Max(0, marks.Length - 1) * 4);
                 char last = marks[^1];
                 string bullet = last switch { '*' => "•  ", '#' => "–  ", ';' => "", _ => "" };
@@ -96,7 +108,7 @@ public static partial class Wikitext
         FlushPara();
         string result = MultiBlank().Replace(sb.ToString(), "\n\n").Trim();
         var images = ctx.MainImages.Concat(ctx.Images).Select(NormalizeFile).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return new WikiDocument(result, ctx.Infobox, summary ?? "", ctx.Sections, ctx.Links.Distinct().ToList()) { Images = images };
+        return new WikiDocument(result, ctx.Infobox, firstItem ?? summary ?? "", ctx.Sections, ctx.Links.Distinct().ToList()) { Images = images };
     }
 
     /// <summary>BBCode or wikitext down to plain words, for search snippets.</summary>
@@ -105,6 +117,7 @@ public static partial class Wikitext
     sealed class Context
     {
         public readonly List<(string, string)> Infobox = [];
+        public string Title = "";
         public readonly List<string> Quotes = [], Tables = [], Sections = [], Links = [], Images = [], MainImages = [];
     }
 
@@ -113,8 +126,9 @@ public static partial class Wikitext
         text = text.Replace("\r", "");
         text = Comment().Replace(text, "");
         text = RefTag().Replace(text, "");
-        // Tabs (an item's +1, +2...) show the first tab, which holds the page's infobox.
-        text = Tabber().Replace(text, m => TabLabel().Replace(m.Groups[1].Value.Split("|-|")[0], "", 1).TrimStart());
+        // Tabs (an item's +1, +2...) show the first tab, which holds the page's infobox. Tabs may open with "|-|".
+        text = Tabber().Replace(text, m =>
+            TabLabel().Replace(m.Groups[1].Value.Split("|-|").FirstOrDefault(t => t.Trim().Length > 0) ?? "", "", 1).TrimStart());
         text = DropTags().Replace(text, "");
         text = BehaviorSwitch().Replace(text, "");
         text = NoIncludeTags().Replace(text, "");
@@ -199,6 +213,27 @@ public static partial class Wikitext
         }
 
         if (lname.StartsWith("#") || lname.StartsWith("subst:") || lname.StartsWith("msgnw:")) return "";
+        if (lname is "pagename" or "fullpagename" or "basepagename" or "subpagename") return ctx.Title;
+        // Hatnotes ({{Confuse|Royal Rat Vanguard}}, {{For|...}}) point elsewhere; they are not part of a sentence.
+        if (lname is "confuse" or "distinguish" or "for" or "about" or "main" or "see also" or "seealso" or "other uses" or "redirect") return "";
+        // A name with its Japanese original ({{Japanese|'''Gwyn'''|グウィン|...|lead=yes}}): the name.
+        if (lname is "japanese" or "nihongo" && positional.Count > 0) return positional[0];
+        // What an NPC carries ({{NPC Equip|RH1=Frayed Blade|RH1-upg=5|RH1-img=...}}): one "Equipment" row, the item
+        // names linked, without the pictures' file names.
+        if (lname.Contains("equip"))
+        {
+            if (ctx.Infobox.Any(r => r.Item1 == "Equipment")) return "";
+            var items = named.Where(n => !n.Key.Contains('-') && n.Value.Length > 0).Select(n =>
+            {
+                // "Knight Shield (Dark Souls III){{!}}Knight Shield" is a link target and its words.
+                string v = n.Value.Replace("{{!}}", "|");
+                string item = InlineNested(v.Contains("[[") ? v : $"[[{v}]]", ctx).Trim();
+                string upg = named.FirstOrDefault(u => u.Key.Equals(n.Key + "-upg", StringComparison.OrdinalIgnoreCase)).Value ?? "";
+                return upg.Length > 0 && upg != "0" ? $"{item} +{upg}" : item;
+            }).Where(i => i.Length > 0).ToList();
+            if (items.Count > 0) ctx.Infobox.Add(("Equipment", string.Join("\n", items)));
+            return "";
+        }
 
         // Any big template at the top can be the infobox, but not an achievement box or a navigation box.
         bool notInfobox = lname.Contains("achievement") || lname.Contains("trophy") || lname.Contains("nav");
@@ -209,7 +244,8 @@ public static partial class Wikitext
         {
             foreach (var (key, value) in named)
             {
-                string v = InlineNested(value, ctx).Trim();
+                // "'''Varg'''<br>" on its own line: one line break, not a blank line.
+                string v = BlankLines().Replace(InlineNested(InfoboxValue(value), ctx), "\n").Trim();
                 if (IsImageKey(key))
                 {
                     if (!CaptionKey().IsMatch(key)) ctx.MainImages.AddRange(FileNames().Matches(value).Select(m => m.Value));
@@ -246,7 +282,10 @@ public static partial class Wikitext
     {
         ["sotfs"] = "Scholar of the First Sin", ["ds1"] = "Dark Souls", ["dsr"] = "Dark Souls Remastered", ["ptde"] = "Prepare to Die Edition",
         ["ds2"] = "Dark Souls II", ["ds3"] = "Dark Souls III", ["aota"] = "Artorias of the Abyss",
-        ["aoa"] = "Ashes of Ariandel", ["trc"] = "The Ringed City",
+        ["aoa"] = "Ashes of Ariandel", ["trc"] = "The Ringed City", ["sfs"] = "Scholar of the First Sin",
+        ["dasiisk"] = "Crown of the Sunken King", ["cotsk"] = "Crown of the Sunken King",
+        ["dasiioik"] = "Crown of the Old Iron King", ["cotoik"] = "Crown of the Old Iron King",
+        ["dasiiik"] = "Crown of the Ivory King", ["cotik"] = "Crown of the Ivory King",
     };
 
     static bool IsImageKey(string key) => ImageKey().IsMatch(key);
@@ -276,12 +315,31 @@ public static partial class Wikitext
         return string.Join(' ', words.Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
     }
 
+    /// <summary>
+    /// Tidies an infobox field before it is rendered: "5,270&lt;small&gt;(Dragon Aerie)" gets its space; an edition mark
+    /// after an entry ("[[Heide's Tower of Flame]] {{SFS}}") becomes a note in brackets, not a stray "Scholar of the
+    /// First Sin"; a bracketed note on its own line joins the line above ("'''Ornstein'''&lt;br /&gt;(if killed
+    /// last)"), and a bold name over one short value reads "Ornstein: 1642/2981" instead of two lines.
+    /// </summary>
+    static string InfoboxValue(string value)
+    {
+        string v = SmallAfterWord().Replace(value, " <small>");
+        v = EditionMark().Replace(v, m => GameNames.TryGetValue(m.Groups[1].Value.Trim().ToLowerInvariant(), out var name) ? $" ({name})" : m.Value);
+        v = NoteOnItsOwnLine().Replace(v, " $1");
+        v = NamedValue().Replace(v, "$1: $2");
+        // "'''Ornstein''' (if killed last)<br />[[Leo Ring]]<br />[[Soul of Ornstein]]": the name's links on its line.
+        return NamedLinks().Replace(v, m => m.Groups[1].Value.TrimEnd() + ": "
+            + string.Join(", ", m.Groups[2].Captures.Select(c => c.Value.Trim())));
+    }
+
     static string InlineNested(string text, Context ctx)
     {
         string s = ExtractBlocks(text, ctx, topLevel: false);
         // Blocks inside an inline value (a quote in an infobox field) are kept as their text.
         s = BlockMarker().Replace(s, m => m.Groups[1].Value == "Q" ? ctx.Quotes[int.Parse(m.Groups[2].Value)] : "");
-        return string.Join("\n", s.Split('\n').Select(l => Inline(ListLine().Match(l) is { Success: true } li ? "•  " + li.Groups[2].Value.Trim() : l.Trim(), ctx)).Where(l => l.Length > 0));
+        string joined = string.Join("\n", s.Split('\n').Select(l => Inline(ListLine().Match(l) is { Success: true } li ? "•  " + li.Groups[2].Value.Trim() : l.Trim(), ctx)).Where(l => l.Length > 0));
+        // "15,860 <br /> 5,709": no spaces around the line break the <br> became.
+        return Spaces().Replace(SpacedBreak().Replace(joined, "\n"), " ");
     }
 
     /// <param name="nested">A table inside a table cell; Godot cannot nest tables, so its rows become lines of text in the outer cell.</param>
@@ -330,7 +388,7 @@ public static partial class Wikitext
             {
                 // A cell's text continuing on the next line.
                 var (t, h) = row[^1];
-                row[^1] = (t + " " + Inline(line, ctx), h);
+                row[^1] = (t + " " + InlineNested(line, ctx), h);
             }
         }
         rows.RemoveAll(r => r.All(c => c.Text.Trim().Length == 0));
@@ -403,7 +461,7 @@ public static partial class Wikitext
             if (text[i] == '[' && ExternalLink().Match(text, i) is { Success: true } ext && ext.Index == i)
             {
                 string url = ext.Groups[1].Value, label = ext.Groups[2].Success ? ext.Groups[2].Value.Trim() : url;
-                sb.Append($"[url=web:{url.Replace("]", "%5D")}]{Escape(WebUtility.HtmlDecode(label))}[/url]");
+                sb.Append($"[url=web:{UrlParam(url)}]{Escape(WebUtility.HtmlDecode(label))}[/url]");
                 i += ext.Length;
                 continue;
             }
@@ -475,7 +533,7 @@ public static partial class Wikitext
         if (page.Length == 0) return shown;
         page = char.ToUpperInvariant(page[0]) + page[1..];
         ctx.Links.Add(page);
-        return $"[url=page:{page.Replace("]", "%5D")}]{shown}[/url]";
+        return $"[url=page:{UrlParam(page)}]{shown}[/url]";
     }
 
     /// <summary>[[Darksign (Dark Souls III)|]] shows "Darksign".</summary>
@@ -515,6 +573,35 @@ public static partial class Wikitext
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex MultiBlank();
 
+    /// <summary>Runs of spaces inside text, but not the two after a list bullet.</summary>
+    [GeneratedRegex(@"(?<=[^\s•–]) {2,}")]
+    private static partial Regex Spaces();
+
+    [GeneratedRegex(@" *\n *")]
+    private static partial Regex SpacedBreak();
+
+    [GeneratedRegex(@"\n{2,}")]
+    private static partial Regex BlankLines();
+
+    [GeneratedRegex(@"(?<=[^\s>])<small>", RegexOptions.IgnoreCase)]
+    private static partial Regex SmallAfterWord();
+
+    /// <summary>A game-name template after text on the same line: "[[Heide's Tower of Flame]] {{SFS}}".</summary>
+    [GeneratedRegex(@"(?<=\S)[ \t]*\{\{\s*([A-Za-z0-9]+)\s*(\|[^{}]*)?\}\}")]
+    private static partial Regex EditionMark();
+
+    /// <summary>"[[Dragon King Greataxe]]&lt;small&gt;&lt;br /&gt;(if tail is severed)&lt;/small&gt;": the note, with or without its small tags.</summary>
+    [GeneratedRegex(@"\s*(?:<small>\s*)?<br\s*/?>\s*(?:<small>\s*)?(\([^()<>\n]{1,40}\))(?:\s*</small>)?(?=\s*(<br|$))", RegexOptions.IgnoreCase)]
+    private static partial Regex NoteOnItsOwnLine();
+
+    /// <summary>"'''Smough'''&lt;br&gt;2645/4094": a bold name, then one short plain value (no link, no markup) on its own line.</summary>
+    [GeneratedRegex(@"('''[^'<>\n]{1,30}''')\s*<br\s*/?>\s*([^\s<>\[\]{}'][^<>\[\]{}\n]{0,30}?)(?=\s*(<br|$))", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedValue();
+
+    /// <summary>A bold name (with an optional bracketed note) over lines that are each one link.</summary>
+    [GeneratedRegex(@"('''[^'<>\n]{1,30}'''[^<>\[\]\n]{0,40})(?:\s*<br\s*/?>\s*(\[\[[^\[\]\n]+\]\]))+?(?=\s*<br\s*/?>\s*'''|\s*$)", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedLinks();
+
     [GeneratedRegex(@"\[/?[a-z_]+(=[^\]]*)?( [^\]]*)?\]")]
     private static partial Regex BbTag();
 
@@ -539,6 +626,6 @@ public static partial class Wikitext
     [GeneratedRegex(@"^(nowrap|small|big|sic|color|colour|font|abbr|tooltip|nobr|nw|text|ds\d? ?link|link|l)$")]
     private static partial Regex InlineName();
 
-    [GeneratedRegex(@"image|icon|caption|^img|^file|^picture|^gallery", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"image|icon|caption|^img|img$|^file|^picture|^gallery", RegexOptions.IgnoreCase)]
     private static partial Regex ImageKey();
 }

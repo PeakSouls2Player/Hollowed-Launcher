@@ -136,6 +136,7 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (string.Equals(inFull, outFull, StringComparison.OrdinalIgnoreCase) || (File.Exists(outFull) && SameFile(inFull, outFull)))
         { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
         if (plan.Game != Game.Dsr) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Dsr}");
+        if (plan.Attuned != null) problems.Add("Attuned: the DSR writer has no attunement records (not located in DSR saves)");
         if (plan.Slot is < 1 or > L.SlotCount) problems.Add($"slot {plan.Slot} is outside 1-{L.SlotCount} (DSR slots are numbered like the reader and the load menu)");
         if (problems.Count > 0) return Refuse();
 

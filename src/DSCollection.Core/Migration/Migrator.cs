@@ -186,6 +186,7 @@ public sealed class Migrator
         // ---- items
         List<PlannedItem>? items = null;
         PlannedLoadout? equipped = null;
+        List<int>? attuned = null;
         var written = new Dictionary<int, int>();
         var writtenItems = new List<WrittenItem>();
         var vaulted = new List<VaultEntry>();
@@ -397,11 +398,18 @@ public sealed class Migrator
 
             // 3. Equipment.
             equipped = PlanLoadout(ch, target, existingTarget, items, written, keptIndexOfInventory, lossy, nativeEquipped);
-            // WritePlan has no spell slots: the slot's own attunement is left to the writer. Spells attuned in another game
-            // (or vaulted here) cannot be attuned by the plan.
+            // Attunement: only the DS3 writer writes it, and only for spells attuned in DS3 itself and written there (in
+            // loadout order). With none, the slot keeps its own. Spells attuned in another game (or vaulted here) are not
+            // carried over yet.
             var foreign = ch.Loadout.Spells.Where(u => u is int x && (!written.ContainsKey(x) || ch.Item(x)?.Native.Game != target)).ToList();
+            if (target == Game.Ds3)
+            {
+                var own = ch.Loadout.Spells.Where(u => u is int x && !foreign.Contains(x)).Select(u => items[written[u!.Value]])
+                    .Where(p => p.Category == ItemCategory.Spell).Select(p => p.Id).Distinct().ToList();
+                if (own.Count > 0) attuned = own;
+            }
             if (foreign.Count > 0)
-                lossy.Add(new("attunement", null, $"{foreign.Count} attuned spell(s) are not attuned in {target} (WritePlan has no spell slots); attune them in game"));
+                lossy.Add(new("attunement", null, $"{foreign.Count} attuned spell(s) are not attuned in {target} (only spells attuned in {target} itself are written); attune them in game"));
         }
         else
             notes.Add("no existing target character given: items and equipment are not planned (the slot keeps its own); read-back will not reconcile items for this slot");
@@ -417,6 +425,7 @@ public sealed class Migrator
             Souls = ch.Souls + soulsAdded,
             Items = items,
             Equipped = equipped,
+            Attuned = attuned,
             MakeLastPlayed = options.MakeLastPlayed,
         };
         if (options.MakeLastPlayed) check.Add($"{target}: the title screen's Continue loads slot {targetSlot} (MakeLastPlayed)");

@@ -78,5 +78,12 @@ std::string MapIdFromDecimal(int id) {
     return buf;
 }
 
+std::string MapIdFromPacked(uint32_t id) {
+    if (!id) return {};
+    char buf[16];
+    snprintf(buf, sizeof(buf), "m%02u_%02u_%02u_%02u", id >> 24, (id >> 16) & 0xFF, (id >> 8) & 0xFF, id & 0xFF);
+    return buf;
+}
+
 }  // namespace minimap
 }  // namespace autoboot

@@ -14,8 +14,11 @@ public sealed record OverlaySettings
     /// <summary>F1 to F12, or a key name keyboard mode understands.</summary>
     public string Hotkey { get; init; } = "F1";
 
-    /// <summary>The pad button that opens the panel while seated.</summary>
-    public string PadButton { get; init; } = "BACK";
+    /// <summary>
+    /// The pad buttons that bring the launcher up: "BACK+START" (View + Menu held together) works anywhere in the world;
+    /// a single button ("BACK") only while seated at a bonfire, so it keeps its normal job elsewhere.
+    /// </summary>
+    public string PadButton { get; init; } = "BACK+START";
 
     /// <summary>
     /// Animation ids that mean seated at a bonfire, e.g. "68000-68999". Not confirmed on the real

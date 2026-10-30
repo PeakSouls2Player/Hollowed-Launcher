@@ -46,7 +46,9 @@ static void Check(bool ok, const char* what) {
     if (!ok) g_failed++;
 }
 
-int main() {
+int main(int argc, char** argv) {
+    // "selftest": also turn on [casts] self_test. The fake has no window, so it must report and send no input.
+    const bool selftest = argc > 1 && strcmp(argv[1], "selftest") == 0;
     // pointer chain [[[WorldChrMan]+0x80]+0x1F90]+0x18 -> data; [[GameDataMan]+0x10] -> PlayerGameData
     g_worldChrMan = (uintptr_t)g_wcm;
     Put<uintptr_t>(g_wcm, 0x80, (uintptr_t)g_playerIns);
@@ -72,8 +74,9 @@ int main() {
     fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n");
     fclose(t);
     FILE* ini = fopen("dscboot.ini", "wb");
-    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\n");
+    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\n%s", selftest ? "self_test=1\n" : "");
     fclose(ini);
+    DeleteFileW(L"selftest\\casts-report.txt");
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKE LoadLibrary failed %lu\n", GetLastError()); return 2; }
 
     auto settle = [] { Sleep(60); };
@@ -115,6 +118,20 @@ int main() {
     Put<int32_t>(g_pgd, 0x48, 50);
     settle(); settle();
     Check(Fp() == (29 + 8) * 7, "ATN 50: max 38 casts, the 8 gained are added");
+    if (selftest) {
+        // 8 s after the player is there, the report: it must find the block and press nothing
+        char report[4096] = {};
+        for (int i = 0; i < 40 && !report[0]; i++) {
+            Sleep(500);
+            if (FILE* r = fopen("selftest\\casts-report.txt", "rb")) {
+                fread(report, 1, sizeof(report) - 1, r);
+                fclose(r);
+            }
+        }
+        printf("%s", report);
+        Check(strstr(report, "attunement block found: 2 attuned spells") != nullptr, "self_test finds the 2 attuned spells");
+        Check(strstr(report, "no inputs sent") != nullptr, "self_test sends no input without the game in the foreground");
+    }
     printf("FAKE done, %d failed\n", g_failed);
     return g_failed ? 1 : 0;
 }

@@ -137,6 +137,31 @@ Tri GameState::PlayerLoaded() const {
     }
 }
 
+static uintptr_t Deref(uintptr_t at) {
+    uintptr_t v = 0;
+    return at && ReadPtr(at, v) ? v : 0;
+}
+
+uintptr_t GameState::WorldPtr() const {
+    switch (game_) {
+        case GameId::Ds3:
+        case GameId::Dsr: return Deref(Addr("WorldChrMan"));
+        case GameId::Ds2: return Deref(Addr("GameManagerImp"));
+        default: return 0;
+    }
+}
+
+uintptr_t GameState::PlayerPtr() const {
+    uintptr_t world = WorldPtr();
+    if (!world) return 0;
+    switch (game_) {
+        case GameId::Ds3: return Deref(world + 0x80);
+        case GameId::Dsr: return Deref(world + 0x68);
+        case GameId::Ds2: return Deref(world + 0xD0);
+        default: return 0;
+    }
+}
+
 Tri GameState::Loading() const {
     switch (game_) {
         case GameId::Ds3: {

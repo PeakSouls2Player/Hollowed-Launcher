@@ -40,7 +40,7 @@ public partial class TitleScreen : Control
         ruleRow.AddChild(Ui.Rule(520, jewel: true));
         col.AddChild(ruleRow);
 
-        var sub = new Label { Text = "COLLECTION", HorizontalAlignment = HorizontalAlignment.Center };
+        var sub = new Label { Text = "HOLLOWED COLLECTION", HorizontalAlignment = HorizontalAlignment.Center };
         sub.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
         sub.AddThemeFontSizeOverride("font_size", 24);
         sub.AddThemeColorOverride("font_color", LauncherTheme.Accent);

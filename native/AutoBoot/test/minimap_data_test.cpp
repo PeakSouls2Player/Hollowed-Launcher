@@ -48,6 +48,9 @@ int main() {
     CHECK(MapIdFromDecimal(30010000) == "m30_01_00_00");
     CHECK(MapIdFromDecimal(40000000) == "m40_00_00_00");
     CHECK(MapIdFromDecimal(0).empty());
+    CHECK(MapIdFromPacked(0x0A020000) == "m10_02_00_00");
+    CHECK(MapIdFromPacked(0x12010000) == "m18_01_00_00");
+    CHECK(MapIdFromPacked(0).empty());
     if (g_failed) return 1;
     printf("minimap data: all checks passed\n");
     return 0;

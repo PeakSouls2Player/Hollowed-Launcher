@@ -75,6 +75,16 @@ public class BossModelFileTests
     }
 
     [Fact]
+    public void Ancient_wyvern_wears_the_dead_wyverns_map_textures()
+    {
+        // c3141's materials point at o302595_c3140_*, kept only in map\m33\m33_0003.tpfbhd beside the chr folder.
+        if (For(Game.Ds3, "DSC_DS3_CHR") is not { } models) return;
+        var boss = models.Load(Game.Ds3, "ancient-wyvern");
+        Assert.NotNull(boss);
+        Assert.True(boss!.Part.Meshes.All(m => boss.Part.Materials[m.Material].Albedo != null), "every shown mesh has its albedo");
+    }
+
+    [Fact]
     public void Soul_of_cinder_shows_one_weapon_form_without_npc_masks()
     {
         if (For(Game.Ds3, "DSC_DS3_CHR") is not { } models) return;
