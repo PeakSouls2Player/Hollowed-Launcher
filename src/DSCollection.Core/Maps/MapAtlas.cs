@@ -133,7 +133,8 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
 
     /// <summary>
     /// Lothric from an unpacked DS3 map folder (UXM, or Bonfire Collection's data\ds3\map). Bonfires are the o000100
-    /// objects; the save's last bonfire is their entity id + 1000, as in DSR (checked on Michael's saves: 3002955).
+    /// objects, plus Firelink's coiled sword (o400100, 4001950) and the Kiln's (o410100, 4101952); the save's last bonfire
+    /// is their entity id + 1000, as in DSR (checked on Michael's saves: 3002955, 4002950).
     /// </summary>
     public static MapAtlas BuildDs3(string mapDir, string mapsTsv, string outDir, Action<string>? progress = null,
         float metresPerPixel = 0.5f, float worldMetresPerPixel = 1.5f) =>
@@ -141,7 +142,7 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
             id => File.Exists(Path.Combine(mapDir, "mapstudio", id + ".msb.dcx")),
             id => MapPieces.ReadDs3(mapDir, id),
             id => MSB3.Read(Path.Combine(mapDir, "mapstudio", id + ".msb.dcx")).Parts.Objects
-                .Where(o => o.ModelName == "o000100" && o.EntityID > 0 && o.Position.Y > -900).Select(o => (o.EntityID, o.Position)));
+                .Where(o => o.ModelName is "o000100" or "o400100" or "o410100" && o.EntityID > 0 && o.Position.Y > -900).Select(o => (o.EntityID, o.Position)));
 
     /// <summary>
     /// Drangleic from an unpacked DS2 SotFS (Bonfire Collection's data\ds2). Bonfires are the o00_0100 objects; their

@@ -90,13 +90,21 @@ public partial class AtlasView : Control
     /// <summary>Minimap zoom: the cut-away square fills the view.</summary>
     float MinimapFill => Size.X < 10 ? MinimapZoom : Mathf.Clamp(Mathf.Max(Size.X, Size.Y) / (2 * MinimapSpan), 2f, MaxZoom);
 
-    /// <summary>The player's map fitted in view; the whole world when where they are is not known.</summary>
+    /// <summary>
+    /// The player's map fitted in view: its bonfires and the player with a margin, inside the map's box (a box can be
+    /// stretched by stray far-off pieces: Firelink's spans 730 m); the whole world when where they are is not known.
+    /// </summary>
     public void FitPlayer()
     {
         if (Player is { } p && _atlas.MapAt(p.X, p.Y, p.Z) is { } m && Size.X > 10)
         {
-            float w = m.Width * m.MetresPerPixel, h = m.Height * m.MetresPerPixel;
-            _center = new Vector2(m.MinX + w / 2, m.MaxZ - h / 2);
+            var box = new Rect2(m.MinX, m.MaxZ - m.Height * m.MetresPerPixel, m.Width * m.MetresPerPixel, m.Height * m.MetresPerPixel);
+            var area = new Rect2(p.X, p.Z, 0, 0);
+            foreach (var b in _atlas.Bonfires.Where(b => b.Map == m.Id)) area = area.Expand(new Vector2(b.X, b.Z));
+            area = area.Grow(120).Intersection(box);
+            if (area.Size.X < 1 || area.Size.Y < 1) area = box;
+            float w = area.Size.X, h = area.Size.Y;
+            _center = area.GetCenter();
             _targetZoom = _zoom = Mathf.Clamp(Mathf.Min(Size.X / w, Size.Y / h) * 0.85f, 1f / _atlas.World.MetresPerPixel, MaxZoom);
             _fitted = true;
             QueueRedraw();
@@ -290,14 +298,21 @@ public partial class AtlasView : Control
         else if (_zoom < 1f / _atlas.World.MetresPerPixel * 0.9f && Texture(_atlas.World) is { } world)
             DrawTextureRect(world, ScreenRect(_atlas.World), false);
         else
-            // Sharper per-map pictures, low maps first so the higher ones lie on top.
-            foreach (var m in _atlas.Maps.OrderBy(m => (m.MinY + m.MaxY) / 2))
+        {
+            // Sharper per-map pictures, low maps first so the higher ones lie on top; the player's own map last, so a
+            // low one (the Catacombs under Sen's Fortress and Anor Londo) is not hidden under the ground above it. Maps
+            // wholly above the player's, over it, are dimmed so the level they stand on reads first.
+            var mine = Player is { } at ? _atlas.MapAt(at.X, at.Y, at.Z) : null;
+            var mineRect = mine == null ? new Rect2() : ScreenRect(mine);
+            foreach (var m in _atlas.Maps.OrderBy(m => m == mine).ThenBy(m => (m.MinY + m.MaxY) / 2))
             {
                 var r = ScreenRect(m);
                 int f = FloorShown(m);
                 var file = f >= 0 ? m.Floors[f].Image : m.Image;
-                if (r.Intersects(view) && (Texture(file) ?? Texture(m)) is { } t) DrawTextureRect(t, r, false);
+                bool above = mine != null && m != mine && m.MinY > mine.MaxY && r.Intersects(mineRect);
+                if (r.Intersects(view) && (Texture(file) ?? Texture(m)) is { } t) DrawTextureRect(t, r, false, above ? new Color(1, 1, 1, 0.4f) : Colors.White);
             }
+        }
 
         DrawRect(view, LauncherTheme.Border, filled: false, width: 1);
 

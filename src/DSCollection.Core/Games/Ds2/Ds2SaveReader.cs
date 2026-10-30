@@ -112,8 +112,10 @@ public sealed class Ds2SaveReader : ISaveReader
         {
             bonfires = Ds2EventFlags.Bonfires(world).Where(b => b.Level > 0).Select(b => (int)b.Id).ToList();
             bosses = Ds2BossFlags.Read(world).Where(s => s.Defeated).Select(s => s.BossId).ToList();
-            // Only trusted when the id is one of the save's own bonfires (ids are BB*1000 + 650 + 5k).
-            if (world.Length >= L.LastBonfire + 4 && (world[L.LastBonfire + 3] << 8 | world[L.LastBonfire + 2]) is int last and > 0 && bonfires.Contains(last))
+            // Only trusted when it looks like a bonfire id: DS2's BB*1000 + 650 + 5k, or Bonfire Collection's Lordran
+            // 40000-48999 ending 50-95 (Firelink 40250). Not required to be lit: Michael's slot 2 rested at 40250, unlisted.
+            if (world.Length >= L.LastBonfire + 4 && (world[L.LastBonfire + 3] << 8 | world[L.LastBonfire + 2]) is int last and > 0
+                && (last % 1000 >= 650 || last is >= 40000 and < 49000 && last % 100 >= 50 && last % 5 == 0))
                 lastBonfire = last;
             warn.Add("BossesDefeated: all 41 DS2 bosses read from once-killed flags and kill counts (rule observed on one third-party save and Michael's saves; NG+ behaviour unknown)");
         }

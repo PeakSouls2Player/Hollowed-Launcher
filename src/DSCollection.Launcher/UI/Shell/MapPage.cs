@@ -329,17 +329,14 @@ public partial class MapPage : Control
                 : real ? _atlasView.PlayerNote : "";
     }
 
-    string _floorText = "";
-
     /// <summary>The level arrows show while the map in view has more than one level.</summary>
     void UpdateFloorLabel()
     {
         if (_atlasView is not { Visible: true } av || _building) return;
         string label = av.FloorLabel();
         _floorUp.Visible = _floorDown.Visible = label.Length > 0;
-        if (label == _floorText) return;
-        _floorText = label;
-        _atlasStatus.Text = label.Length > 0 ? label : av.PlayerNote;
+        string text = label.Length == 0 ? av.PlayerNote : av.PlayerNote.Length == 0 ? label : $"{label}  ·  {av.PlayerNote}";
+        if (text != _atlasStatus.Text) _atlasStatus.Text = text;
     }
 
     public override void _Process(double delta) => UpdateFloorLabel();
@@ -349,14 +346,16 @@ public partial class MapPage : Control
     {
         if (_atlasView == null) return;
         var c = _roster?.Of(_game)?.Character;
-        if (c?.LastBonfire is int id && _atlasView.Atlas.Bonfire(id) is { } b)
+        // An id the atlas lacks falls back to the nearest one in its map block (same thousand, within 20).
+        if (c?.LastBonfire is int id && (_atlasView.Atlas.Bonfire(id) ?? _atlasView.Atlas.Bonfires
+                .Where(x => x.Id / 1000 == id / 1000 && Math.Abs(x.Id - id) <= 20).MinBy(x => Math.Abs(x.Id - id))) is { } b)
         {
             string map = _atlasView.Atlas.Maps.FirstOrDefault(m => m.Id == b.Map)?.Name ?? "";
-            _atlasView.SetPlayer(new System.Numerics.Vector3(b.X, b.Y, b.Z), $"{c.Name} last rested at a bonfire in {map}.");
+            _atlasView.SetPlayer(new System.Numerics.Vector3(b.X, b.Y, b.Z), $"{c.Name} last rested {(b.Id == id ? "at" : "near")} a bonfire in {map}.");
         }
-        else _atlasView.SetPlayer(null, c == null ? "" : c.LastBonfire is int unknown
-            ? $"{c.Name} last rested at bonfire {unknown}, which is not on this map; redraw the map if the game was updated."
-            : "Where you last rested is not known for this save.");
+        else _atlasView.SetPlayer(null, c == null ? "" : c.LastBonfire is not int unknown ? "Where you last rested is not known for this save."
+            : _game == Game.Ds2 && unknown >= 40000 ? $"{c.Name} last rested at Bonfire Collection's Lordran (bonfire {unknown}), which is not on Drangleic's map."
+            : $"{c.Name} last rested at bonfire {unknown}, which is not on this map; redraw the map if the game was updated.");
     }
 
     void BuildAtlas()
