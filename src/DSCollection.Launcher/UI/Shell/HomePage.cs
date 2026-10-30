@@ -15,6 +15,11 @@ public partial class HomePage : Control
     public event Action<Game>? WorldFocused;
     public event Action<Game>? TravelRequested;
     public event Action? EquipmentRequested;
+    /// <summary>The player picked Collection or Classic on the switch under Travel.</summary>
+    public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChosen;
+
+    DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
+    Button _collectionMode = null!, _classicMode = null!;
 
     readonly Roster _roster;
     Game _world;
@@ -124,7 +129,37 @@ public partial class HomePage : Control
         travelRow.AddChild(hint);
         col.AddChild(Ui.Margin(travelRow, 30, 10, 0, 0));
 
+        // How to play: the one shared character (Collection) or each game normally with its own characters (Classic).
+        var modeRow = Ui.HBox(18);
+        modeRow.AddChild(Ui.Label("PLAY", "Caption"));
+        _collectionMode = ModeButton("Collection", DSCollection.Launcher.Model.Launch.Classic.PlayMode.Collection);
+        _classicMode = ModeButton("Classic", DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic);
+        modeRow.AddChild(_collectionMode);
+        modeRow.AddChild(_classicMode);
+        col.AddChild(Ui.Margin(modeRow, 30, 12, 0, 0));
+
         return Ui.Margin(col, 96, 40, 40, 96);
+    }
+
+    Button ModeButton(string text, DSCollection.Launcher.Model.Launch.Classic.PlayMode mode)
+    {
+        var b = new Button { Text = text.ToUpperInvariant(), ThemeTypeVariation = "NavButton", ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand };
+        b.AddThemeFontSizeOverride("font_size", 13);
+        b.Pressed += () => { if (_mode != mode) PlayModeChosen?.Invoke(mode); else ShowPlayMode(mode); };
+        return b;
+    }
+
+    /// <summary>Shows which way the worlds will be played; Classic swaps the card for the games' own characters.</summary>
+    public void ShowPlayMode(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode)
+    {
+        _mode = mode;
+        if (_collectionMode == null) return;
+        bool classic = mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic;
+        _collectionMode.SetPressedNoSignal(!classic);
+        _classicMode.SetPressedNoSignal(classic);
+        _collectionMode.AddThemeColorOverride("font_color", classic ? new Color(LauncherTheme.Text, 0.5f) : LauncherTheme.Bone);
+        _classicMode.AddThemeColorOverride("font_color", classic ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.5f));
+        ShowCard(_world, animate: true);
     }
 
     Control BuildCard()
@@ -222,6 +257,23 @@ public partial class HomePage : Control
         var c = _roster.Home;
         _cardCaption.Text = "YOUR CHARACTER";
         _stats.QueueFreeChildren();
+        if (_mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic)
+        {
+            // Classic: no shared character; the game's own title screen picks one of its characters.
+            _cardCaption.Text = "CLASSIC";
+            _name.Text = "Your own characters";
+            _line.Text = $"{WorldStyle.For(game).Title} as it ships";
+            _souls.Text = "";
+            _time.Text = "";
+            _problem.Text = "Starts at the game's own title screen through Steam, with that game's characters. No shared character, no mods, no save sync. Your Collection character is kept safe and returns when you switch back.";
+            _problem.Visible = true;
+            if (animate)
+            {
+                _card.Modulate = new Color(1, 1, 1, 0.3f);
+                _card.CreateTween().TweenProperty(_card, "modulate:a", 1f, 0.35f).SetTrans(Tween.TransitionType.Sine);
+            }
+            return;
+        }
         if (c != null && c != _shown)
         {
             _shown = c;

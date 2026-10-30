@@ -53,6 +53,22 @@ public partial class SettingsPage : Control
         var launch = Section(left, "Travel");
         Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
             "Loads your character straight into the world (needs dscboot.dll). Off: the game starts normally.");
+        var mode = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
+        mode.AddItem("Collection: one shared character");
+        mode.AddItem("Classic: each game's own characters");
+        mode.Selected = (int)_settings.PlayMode;
+        var modeNote = Ui.Label(PlayModeNote(_settings.PlayMode), "DimLabel");
+        modeNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        mode.ItemSelected += i =>
+        {
+            _settings.PlayMode = (DSCollection.Launcher.Model.Launch.Classic.PlayMode)(int)i;
+            modeNote.Text = PlayModeNote(_settings.PlayMode);
+            SaveGames();
+        };
+        launch.AddChild(mode);
+        // Home's switch changes the same setting.
+        VisibilityChanged += () => { mode.Selected = (int)_settings.PlayMode; modeNote.Text = PlayModeNote(_settings.PlayMode); };
+        launch.AddChild(modeNote);
 
         var difficulty = Section(left, "Difficulty");
         var preset = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
@@ -113,6 +129,11 @@ public partial class SettingsPage : Control
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         aboutBox.AddChild(text);
     }
+
+    public static string PlayModeNote(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode) =>
+        mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
+            ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync."
+            : "Your one character travels between the worlds: its save is written before each game starts and read back after.";
 
     void SaveGames()
     {

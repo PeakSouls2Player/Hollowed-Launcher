@@ -106,6 +106,13 @@ public partial class LauncherRoot : Control
         _home.WorldFocused += SetWorld;
         _home.TravelRequested += g => _ = TravelAsync(g);
         _home.EquipmentRequested += () => GoTo(1);
+        _home.ShowPlayMode(_settings.PlayMode);
+        _home.PlayModeChosen += mode =>
+        {
+            _settings.PlayMode = mode;
+            try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
+            _home.ShowPlayMode(mode);
+        };
         AddPage(_home);
 
         _inventory = new InventoryScreen();
@@ -141,6 +148,7 @@ public partial class LauncherRoot : Control
         var settingsPage = new SettingsPage(_ui, _settings);
         settingsPage.Changed += ApplyUi;
         settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        settingsPage.GamesChanged += () => _home.ShowPlayMode(_settings.PlayMode);
         AddPage(settingsPage);
 
         // Restore points: browse the save backups and rewind the character to one.
@@ -150,6 +158,7 @@ public partial class LauncherRoot : Control
 
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
+        _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
         _curtain.Closed += () => { _launching = false; _audio.Restore(); };
 
         _roster.Changed += UpdateCharacterChip;
@@ -173,6 +182,8 @@ public partial class LauncherRoot : Control
         if (OperatingSystem.IsWindows() && bootDll is { } dll)
         {
             var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
+            // The boot DLL's stages (menus skipped, loading, in the world) drive the loading screen's status line.
+            booter.StageReached += stage => Callable.From(() => _curtain.Stage(stage)).CallDeferred();
             _launcher.Booter = async (game, start, ct) =>
             {
                 if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
@@ -213,7 +224,11 @@ public partial class LauncherRoot : Control
 
         // DSC_PREVIEW_CURTAIN=1 shows the travel curtain without launching anything (for screenshots).
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CURTAIN") == "1")
-            GetTree().CreateTimer(0.5).Timeout += () => _curtain.Begin(_world);
+            GetTree().CreateTimer(6).Timeout += () =>
+            {
+                _curtain.Begin(_world, TravelPlace(_world), _roster.Home?.Character.Inventory);
+                _curtain.Stage("menus");
+            };
 
         // Automated screenshots for checking the UI without a person at the screen:
         // DSC_SCREENSHOT=<file.png> [DSC_SCREENSHOT_DELAY=seconds] saves one frame, then quits.
@@ -340,7 +355,7 @@ public partial class LauncherRoot : Control
         _audio.Confirm();
         _audio.Travel();
         _audio.FadeOutAll(2f);
-        _curtain.Begin(game);
+        _curtain.Begin(game, TravelPlace(game), _roster.Home?.Character.Inventory);
         try
         {
             await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
@@ -365,6 +380,11 @@ public partial class LauncherRoot : Control
         // A finished game changes saves: read them again when the launcher gets focus back.
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
     }
+
+    /// <summary>Where the journey ends: the bonfire the character last rested at, when the save and the atlas know it.</summary>
+    string? TravelPlace(Game game) =>
+        _settings.PlayMode != PlayMode.Classic && _roster.Of(game)?.Character.LastBonfire is int id
+            ? DSCollection.Launcher.Model.Journey.JourneyAtlas.Default.BonfireName(game, id) : null;
 
     static void RegisterInput()
     {

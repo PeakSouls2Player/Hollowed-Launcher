@@ -1,23 +1,46 @@
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Launch;
+using DSCollection.Launcher.UI.Inventory;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
-/// The journey between the launcher and a game: the screen sinks to black around a bonfire flame, "Travelling to
-/// Lothric", the launch steps scroll beneath it. On success the flame flares and the curtain lifts once the game has
-/// the screen; on failure it shows what stopped the launch and a way back.
+/// The journey between the launcher and a game, laid out like the games' own loading screens: black, "Travelling to
+/// Firelink Shrine" at the top, one of the character's items in the middle with its icon and lore (a new one every few
+/// seconds), and a small bonfire in the bottom-left corner signed "Dark Souls · Hollowed Collection". The status line
+/// follows the launch (save sync, starting) and the boot DLL's stages (menus skipped, loading, in the world), so the
+/// wait always says what is happening. On success the bonfire flares and the screen lifts once the game has the
+/// screen; on failure it says what stopped the launch and offers a way back.
 /// </summary>
 public partial class LaunchCurtain : Control
 {
+    const double ItemSeconds = 9;
+
     static readonly Shader FlameShader = new() { Code = FlameCode };
+    static readonly NoiseTexture2D FlameNoise = new()
+    {
+        Width = 256, Height = 256, Seamless = true, GenerateMipmaps = true,
+        Noise = new FastNoiseLite
+        {
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.02f,
+            FractalType = FastNoiseLite.FractalTypeEnum.Fbm, FractalOctaves = 5, FractalGain = 0.5f,
+        },
+    };
 
     ColorRect _black = null!;
-    Control _content = null!;
+    Control _content = null!, _card = null!, _failBox = null!;
     ColorRect _flame = null!;
-    Label _title = null!, _status = null!;
+    Label _place = null!, _status = null!, _itemName = null!, _itemKind = null!, _itemLore = null!, _failTitle = null!, _failText = null!;
+    TextureRect _icon = null!;
+    readonly ColorRect[] _embers = new ColorRect[4];
     Button _back = null!;
+
+    readonly List<(InventoryItem Item, string Kind, string Lore)> _items = new();
+    int _itemIndex;
+    double _itemClock;
+    string _placeName = "";
+    bool _halted;
 
     public event Action? Closed;
 
@@ -25,46 +48,165 @@ public partial class LaunchCurtain : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        _black = new ColorRect { Color = new Color(0.01f, 0.008f, 0.006f, 0), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
+        _black = new ColorRect { Color = new Color(0.008f, 0.007f, 0.006f, 0), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_black);
 
-        var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(center);
-        var col = Ui.VBox(14);
-        col.Alignment = BoxContainer.AlignmentMode.Center;
-        center.AddChild(col);
-        _content = col;
+        _content = new Control { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_content);
 
-        var flameBox = new CenterContainer();
-        _flame = new ColorRect { CustomMinimumSize = new Vector2(150, 210), Material = new ShaderMaterial { Shader = FlameShader } };
-        flameBox.AddChild(_flame);
-        col.AddChild(flameBox);
-        _title = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _title.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        _title.AddThemeFontSizeOverride("font_size", 26);
-        _title.AddThemeColorOverride("font_color", LauncherTheme.Bone);
-        col.AddChild(_title);
+        // Top: where the character is going.
+        var top = Ui.VBox(4);
+        top.AnchorLeft = 0.07f; top.AnchorTop = 0.08f; top.AnchorRight = 0.93f;
+        _content.AddChild(top);
+        var travelling = Ui.Label("TRAVELLING TO", "Caption");
+        travelling.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
+        top.AddChild(travelling);
+        _place = new Label();
+        _place.AddThemeFontOverride("font", LauncherTheme.Display);
+        _place.AddThemeFontSizeOverride("font_size", 38);
+        _place.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        top.AddChild(_place);
+        top.AddChild(Ui.Rule(300));
+
+        // Middle: an item and its lore, as the games' loading screens show one.
+        var middle = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, OffsetTop = 40, MouseFilter = MouseFilterEnum.Ignore };
+        _content.AddChild(middle);
+        var card = Ui.HBox(48);
+        card.Alignment = BoxContainer.AlignmentMode.Center;
+        middle.AddChild(card);
+        _card = card;
+        var iconFrame = new PanelContainer { CustomMinimumSize = new Vector2(232, 232), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        iconFrame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.05f, 0.045f, 0.04f, 0.9f), BorderColor = LauncherTheme.Border,
+            BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+            ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 18,
+        });
+        _icon = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(216, 216),
+        };
+        iconFrame.AddChild(_icon);
+        card.AddChild(iconFrame);
+        var words = Ui.VBox(8);
+        words.CustomMinimumSize = new Vector2(620, 0);
+        words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        card.AddChild(words);
+        _itemName = new Label();
+        _itemName.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        _itemName.AddThemeFontSizeOverride("font_size", 26);
+        _itemName.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        words.AddChild(_itemName);
+        _itemKind = Ui.Label("", "Caption");
+        _itemKind.AddThemeColorOverride("font_color", LauncherTheme.AccentDim);
+        words.AddChild(_itemKind);
+        words.AddChild(Ui.Rule(620));
+        _itemLore = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(620, 0) };
+        _itemLore.AddThemeFontOverride("font", LauncherTheme.SerifItalic);
+        _itemLore.AddThemeFontSizeOverride("font_size", 20);
+        _itemLore.AddThemeColorOverride("font_color", LauncherTheme.Text with { A = 0.86f });
+        _itemLore.AddThemeConstantOverride("line_spacing", 4);
+        words.AddChild(_itemLore);
+
+        // Failure: replaces the item with what went wrong and a way back.
+        var failCenter = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
+        _content.AddChild(failCenter);
+        var fail = Ui.VBox(14);
+        fail.Visible = false;
+        failCenter.AddChild(fail);
+        _failBox = fail;
+        _failTitle = new Label { Text = "THE JOURNEY WAS HALTED", HorizontalAlignment = HorizontalAlignment.Center };
+        _failTitle.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        _failTitle.AddThemeFontSizeOverride("font_size", 26);
+        _failTitle.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        fail.AddChild(_failTitle);
         var rule = new CenterContainer();
         rule.AddChild(Ui.Rule(360, jewel: true));
-        col.AddChild(rule);
-        _status = Ui.Label("", "ItalicLabel", HorizontalAlignment.Center);
-        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _status.CustomMinimumSize = new Vector2(720, 60);
-        col.AddChild(_status);
-        _back = new Button { Text = "RETURN TO THE BONFIRE", ThemeTypeVariation = "PrimaryButton", Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        fail.AddChild(rule);
+        _failText = Ui.Label("", "ItalicLabel", HorizontalAlignment.Center);
+        _failText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _failText.CustomMinimumSize = new Vector2(720, 60);
+        fail.AddChild(_failText);
+        _back = new Button { Text = "RETURN TO THE BONFIRE", ThemeTypeVariation = "PrimaryButton", SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         _back.Pressed += Lift;
-        col.AddChild(_back);
+        fail.AddChild(_back);
+
+        // Bottom-left: the bonfire and the Collection's name.
+        var sign = Ui.HBox(14);
+        sign.AnchorTop = 1; sign.AnchorBottom = 1; sign.OffsetLeft = 44; sign.OffsetTop = -118; sign.OffsetBottom = -36;
+        sign.GrowVertical = GrowDirection.Begin;
+        _content.AddChild(sign);
+        _flame = new ColorRect
+        {
+            CustomMinimumSize = new Vector2(60, 82),
+            Material = new ShaderMaterial { Shader = FlameShader },
+        };
+        ((ShaderMaterial)_flame.Material).SetShaderParameter("noise_tex", FlameNoise);
+        sign.AddChild(_flame);
+        var name = Ui.VBox(0);
+        name.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        sign.AddChild(name);
+        var ds = new Label { Text = "DARK SOULS" };
+        ds.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        ds.AddThemeFontSizeOverride("font_size", 13);
+        ds.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
+        name.AddChild(ds);
+        var hc = new Label { Text = "HOLLOWED COLLECTION" };
+        hc.AddThemeFontOverride("font", LauncherTheme.Display);
+        hc.AddThemeFontSizeOverride("font_size", 19);
+        hc.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        name.AddChild(hc);
+
+        // Bottom-right: what is happening now, and four embers that light as the boot moves on.
+        var state = Ui.VBox(8);
+        state.AnchorLeft = 1; state.AnchorRight = 1; state.AnchorTop = 1; state.AnchorBottom = 1;
+        state.OffsetLeft = -520; state.OffsetRight = -48; state.OffsetTop = -84; state.OffsetBottom = -40;
+        state.GrowHorizontal = GrowDirection.Begin; state.GrowVertical = GrowDirection.Begin;
+        state.Alignment = BoxContainer.AlignmentMode.End;
+        _content.AddChild(state);
+        _status = Ui.Label("", "ItalicLabel", HorizontalAlignment.Right);
+        _status.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
+        state.AddChild(_status);
+        var embers = Ui.HBox(10);
+        embers.Alignment = BoxContainer.AlignmentMode.End;
+        state.AddChild(embers);
+        for (int i = 0; i < _embers.Length; i++)
+        {
+            _embers[i] = new ColorRect { CustomMinimumSize = new Vector2(28, 2), Color = LauncherTheme.AccentDim with { A = 0.35f } };
+            embers.AddChild(_embers[i]);
+        }
+
         Visible = false;
     }
 
-    public void Begin(Game game)
+    /// <summary>Starts the journey to <paramref name="game"/>: <paramref name="place"/> names where (a bonfire or the realm).</summary>
+    public void Begin(Game game, string? place = null, IEnumerable<InventoryItem>? items = null)
     {
         var style = WorldStyle.For(game);
-        ((ShaderMaterial)_flame.Material).SetShaderParameter("tint", style.Glow);
-        ((ShaderMaterial)_flame.Material).SetShaderParameter("flare", 0f);
-        _title.Text = $"TRAVELLING TO {style.Realm.ToUpperInvariant()}";
-        _status.Text = "Preparing your character…";
-        _back.Visible = false;
+        var mat = (ShaderMaterial)_flame.Material;
+        mat.SetShaderParameter("tint", style.Glow);
+        mat.SetShaderParameter("flare", 0f);
+        _placeName = string.IsNullOrWhiteSpace(place) ? style.Realm : place;
+        _place.Text = _placeName.ToUpperInvariant();
+        _halted = false;
+        _failBox.Visible = false;
+        SetStatus("Preparing your character", 0);
+
+        _items.Clear();
+        if (InventoryData.Ready is { } catalog && items != null)
+            foreach (var item in items)
+                if (item.Category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Ring or ItemCategory.Goods or ItemCategory.Spell
+                    && item.Name != null && catalog.Details(item) is { Lore: { Length: > 40 } lore } d)
+                    _items.Add((item, d.Kind, lore.Trim()));
+        // A different item each journey, like the games' loading screens.
+        var rng = new Random();
+        for (int i = _items.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (_items[i], _items[j]) = (_items[j], _items[i]); }
+        _itemIndex = 0;
+        _itemClock = 0;
+        _card.Visible = _items.Count > 0;
+        if (_items.Count > 0) ShowItem(_items[0]);
+
         Visible = true;
         _content.Modulate = new Color(1, 1, 1, 0);
         var t = CreateTween();
@@ -72,33 +214,88 @@ public partial class LaunchCurtain : Control
         t.TweenProperty(_content, "modulate:a", 1f, 0.8f).SetTrans(Tween.TransitionType.Sine);
     }
 
+    /// <summary>A launch log line (save sync, starting the game). Shown in words a player reads, not the raw line.</summary>
+    public void Progress(string line)
+    {
+        if (_halted) return;
+        if (line.StartsWith("Starting ", StringComparison.Ordinal)) SetStatus("Kindling the flame", 1);
+        else if (line.StartsWith("Boot:", StringComparison.Ordinal) || line.StartsWith("Started normally", StringComparison.Ordinal)) { }
+        else if (line.Contains(':')) SetStatus($"Preparing your character · {line[..line.IndexOf(':')]}", 0);
+    }
+
+    /// <summary>A stage from the boot DLL: boot, menus, loading, world.</summary>
+    public void Stage(string stage)
+    {
+        if (_halted) return;
+        switch (stage)
+        {
+            case "boot": SetStatus("The flame takes hold", 1); break;
+            case "menus": SetStatus("Passing the gates", 2); break;
+            case "loading": SetStatus($"Crossing to {_placeName}", 3); break;
+            case "world": SetStatus("You have arrived", 4); break;
+        }
+    }
+
     public void Finish(LaunchOutcome outcome)
     {
         var mat = (ShaderMaterial)_flame.Material;
         if (outcome.Started)
         {
-            _title.Text = "THE FLAME IS LIT";
-            _status.Text = outcome.Log.LastOrDefault() ?? "";
+            SetStatus("You have arrived", 4);
             var t = CreateTween();
             t.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("flare", v)), 0f, 1f, 0.6f);
-            t.TweenInterval(4.0);
+            t.TweenInterval(3.0);
             t.TweenCallback(Callable.From(Lift));
         }
-        else
+        else Halt(string.Join("\n", outcome.Log.TakeLast(4)));
+    }
+
+    public void Fail(string message) => Halt(message);
+
+    void Halt(string message)
+    {
+        _halted = true;
+        _card.Visible = false;
+        _failBox.Visible = true;
+        _failText.Text = message;
+        SetStatus("", 0);
+        _back.GrabFocus();
+    }
+
+    void SetStatus(string text, int lit)
+    {
+        _status.Text = text.Length == 0 ? "" : text + "…";
+        for (int i = 0; i < _embers.Length; i++)
         {
-            _title.Text = "THE JOURNEY WAS HALTED";
-            _status.Text = string.Join("\n", outcome.Log.TakeLast(4));
-            _back.Visible = true;
-            _back.GrabFocus();
+            var target = i < lit ? LauncherTheme.Accent : LauncherTheme.AccentDim with { A = 0.35f };
+            if (_embers[i].Color != target) CreateTween().TweenProperty(_embers[i], "color", target, 0.5f);
         }
     }
 
-    public void Fail(string message)
+    void ShowItem((InventoryItem Item, string Kind, string Lore) entry)
     {
-        _title.Text = "THE JOURNEY WAS HALTED";
-        _status.Text = message;
-        _back.Visible = true;
-        _back.GrabFocus();
+        _itemName.Text = entry.Item.Name!.ToUpperInvariant();
+        _itemKind.Text = entry.Kind.ToUpperInvariant();
+        _itemLore.Text = entry.Lore;
+        _icon.Texture = null;
+        var shown = entry.Item;
+        InventoryData.Icon(Game.Ds3, shown, tex => { if (_items.Count > 0 && _items[_itemIndex].Item == shown) _icon.Texture = tex; });
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible || _halted || _items.Count < 2) return;
+        _itemClock += delta;
+        if (_itemClock < ItemSeconds) return;
+        _itemClock = 0;
+        var t = CreateTween();
+        t.TweenProperty(_card, "modulate:a", 0f, 0.6f);
+        t.TweenCallback(Callable.From(() =>
+        {
+            _itemIndex = (_itemIndex + 1) % _items.Count;
+            ShowItem(_items[_itemIndex]);
+        }));
+        t.TweenProperty(_card, "modulate:a", 1f, 0.8f);
     }
 
     void Lift()
@@ -109,35 +306,35 @@ public partial class LaunchCurtain : Control
         t.TweenCallback(Callable.From(() => { Visible = false; Closed?.Invoke(); }));
     }
 
+    // A small bonfire: flame tongues from scrolling noise over a bed of embers, with the coiled sword standing in it.
     const string FlameCode = """
 shader_type canvas_item;
 uniform vec4 tint : source_color = vec4(1.0, 0.55, 0.22, 1.0);
 uniform float flare = 0.0;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.1; a *= 0.5; } return v; }
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 
 void fragment() {
     vec2 uv = UV;
     float y = 1.0 - uv.y;
     float x = (uv.x - 0.5) * 2.0;
-    float n = fbm(vec2(x * 2.0, y * 3.0 - TIME * 2.2));
-    float width = mix(0.95, 0.08, pow(y, 0.7)) * (0.75 + 0.5 * n) * (1.0 + flare * 0.4);
-    float body = smoothstep(width, width * 0.25, abs(x + (n - 0.5) * 0.5 * y));
-    body *= smoothstep(1.0, 0.25 - flare * 0.2, y + n * 0.25);
-    body *= smoothstep(0.0, 0.08, y);
-    vec3 hot = mix(tint.rgb, vec3(1.0, 0.92, 0.75), smoothstep(0.35, 1.0, body) * (1.0 - y * 0.6));
-    float glow = exp(-length(vec2(x, (y - 0.1) * 1.6)) * 2.6) * (0.35 + 0.25 * flare);
-    // The coiled sword: a dark blade standing in the fire
-    float blade = step(abs(x), 0.035) * step(y, 0.62) * step(0.04, y);
-    vec3 col = hot * body * 1.6 + tint.rgb * glow;
-    col = mix(col, vec3(0.05, 0.04, 0.03), blade * 0.85);
-    float a = clamp(body + glow + blade * 0.9, 0.0, 1.0);
+    float n1 = texture(noise_tex, vec2(uv.x * 0.9, uv.y * 0.7 + TIME * 0.55)).r;
+    float n2 = texture(noise_tex, vec2(uv.x * 1.7 + 0.37, uv.y * 1.3 + TIME * 0.95)).r;
+    float n = n1 * 0.65 + n2 * 0.35;
+    float h = y / (0.82 + flare * 0.15);
+    float width = mix(0.78, 0.04, pow(clamp(h, 0.0, 1.0), 0.8)) * (0.7 + 0.6 * n);
+    float sway = (n - 0.5) * 0.55 * h;
+    float body = smoothstep(width, width * 0.2, abs(x + sway));
+    body *= smoothstep(1.0, 0.3, h + (n - 0.5) * 0.5);
+    body *= smoothstep(0.02, 0.12, y);
+    vec3 hot = mix(tint.rgb * 0.9, vec3(1.0, 0.93, 0.78), smoothstep(0.4, 1.0, body) * (1.0 - h * 0.7));
+    float bed = exp(-pow(x * 1.6, 2.0) - pow((y - 0.07) * 14.0, 2.0)) * (0.6 + 0.4 * n2);
+    float glow = exp(-length(vec2(x * 0.9, (y - 0.15) * 1.8)) * 3.0) * (0.3 + 0.25 * flare);
+    float blade = step(abs(x + 0.02), 0.03) * step(y, 0.66) * step(0.05, y);
+    float hilt = step(abs(x + 0.02), 0.09) * step(abs(y - 0.6), 0.012);
+    vec3 col = hot * body * 1.5 + tint.rgb * (glow + bed * 1.2);
+    float steel = max(blade, hilt);
+    col = mix(col, vec3(0.06, 0.05, 0.04) + tint.rgb * 0.08, steel * 0.9);
+    float a = clamp(body + glow + bed + steel * 0.9, 0.0, 1.0);
     COLOR = vec4(col, a);
 }
 """;

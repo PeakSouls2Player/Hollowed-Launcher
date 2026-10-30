@@ -57,6 +57,15 @@ public sealed class BootLogTests
         var result = BootLog.FindResult("x pid=5 RESULT unsupported: host is not a game\n", 5);
         Assert.Equal(BootOutcome.Unsupported, result!.Outcome);
     }
+
+    [Fact]
+    public void FindStage_ReturnsThatProcessLatestStage()
+    {
+        const string log = "t pid=7 STAGE boot\r\nt pid=8 STAGE world\r\nt pid=7 STAGE menus\r\nt pid=7 STAGE loading\r\n";
+        Assert.Equal("loading", BootLog.FindStage(log, 7));
+        Assert.Equal("world", BootLog.FindStage(log, 8));
+        Assert.Null(BootLog.FindStage(log, 9));
+    }
 }
 
 public sealed class KeyScriptTests

@@ -27,7 +27,7 @@ public partial class CharacterView : SubViewportContainer
     float _yaw, _targetYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _height = 1.05f, _lookY = 1.0f;
     bool _dragging, _idleSpin;
     BonfireScene? _bonfire;
-    float _keyScale = 1f;
+    float _keyScale = 1f, _rimScale = 1f;
     Tween? _moodTween;
     int _generation;
 
@@ -181,6 +181,15 @@ public partial class CharacterView : SubViewportContainer
         _stage.Rotation = new Vector3(0, BonfireScene.SeatYaw, 0);
         _keyScale = 0.35f;
         _status.Visible = false;
+        // Inside a real hub the fire is nearly the only light, and the camera stands back to show the place.
+        _bonfire.FramingChanged += () =>
+        {
+            _keyScale = _bonfire.InHub ? 0.12f : 0.35f;
+            _rimScale = _bonfire.InHub ? 0.2f : 1f;
+            ApplyMood(LauncherMood.Current, 0.6f);
+            ResetCamera();
+            _distance = _targetDistance;
+        };
         // Resting at the fire: DS3's own bonfire sit, weapons put down.
         Pose = Pose.BonfireSit;
         ApplyMood(LauncherMood.Current, 0.01f);
@@ -235,7 +244,7 @@ public partial class CharacterView : SubViewportContainer
         // The fill only lifts the shadows, so it takes the mood's ambient colour and adds no tint of its own.
         _moodTween.TweenProperty(_fill, "light_color", ambient, seconds);
         _moodTween.TweenProperty(_rim, "light_color", rim, seconds);
-        _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy, seconds);
+        _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy * _rimScale, seconds);
         _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);
     }
 
@@ -295,9 +304,9 @@ public partial class CharacterView : SubViewportContainer
     void ResetCamera()
     {
         _targetYaw = 0;
-        _targetDistance = _bonfire != null ? BonfireScene.CameraDistance : DefaultDistance;
-        _height = _bonfire != null ? BonfireScene.CameraHeight : 1.05f;
-        if (_bonfire != null) _lookY = BonfireScene.LookHeight;
+        _targetDistance = _bonfire != null ? _bonfire.Framing.Distance : DefaultDistance;
+        _height = _bonfire != null ? _bonfire.Framing.Height : 1.05f;
+        if (_bonfire != null) _lookY = _bonfire.Framing.Look;
     }
 
     void UpdateCamera()
@@ -340,7 +349,7 @@ public partial class CharacterView : SubViewportContainer
         _generation++;
         Clear();
         _idleSpin = false;
-        _lookY = _bonfire != null ? BonfireScene.LookHeight : 1.0f;
+        _lookY = _bonfire != null ? _bonfire.Framing.Look : 1.0f;
         if (_targetDistance < 2f) _targetDistance = DefaultDistance;
         foreach (var part in character.Parts)
         {

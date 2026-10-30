@@ -71,24 +71,28 @@ public sealed class GameLauncher
     public async Task<IGameStarter> StarterForAsync(Game game, CancellationToken cancel = default) =>
         (StarterOverride == null ? null : await StarterOverride(game, cancel).ConfigureAwait(false)) ?? new SettingsStarter(_settings);
 
+    /// <summary>Each launch log line as it happens (steps, starting, boot), for the loading screen. Raised off the main thread.</summary>
+    public event Action<string>? Progress;
+
     public async Task<LaunchOutcome> LaunchAsync(LaunchRequest request, CancellationToken cancel = default)
     {
         var log = new List<string>();
+        void Note(string line) { log.Add(line); Progress?.Invoke(line); }
         bool classic = request.Mode == PlayMode.Classic;
         var steps = _steps.Where(s => s.RunsIn(request.Mode)).ToList();
         if (classic)
-            log.Add("Classic: the game is played normally with its own characters (no save sync, no mods, nothing injected).");
+            Note("Classic: the game is played normally with its own characters (no save sync, no mods, nothing injected).");
         else if (steps.Count == 0)
-            log.Add("No save sync is installed yet: the game starts with the character its own save already has.");
+            Note("No save sync is installed yet: the game starts with the character its own save already has.");
         foreach (var step in steps)
         {
             StepResult r;
             try { r = await step.RunAsync(request, cancel).ConfigureAwait(false); }
             catch (Exception ex) when (ex is not OperationCanceledException) { r = StepResult.Abort(ex.Message); }
-            log.Add($"{step.Name}: {r.Message}");
+            Note($"{step.Name}: {r.Message}");
             if (!r.Ok)
             {
-                log.Add($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
+                Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
                 return new LaunchOutcome(false, log, null);
             }
         }
@@ -97,16 +101,16 @@ public sealed class GameLauncher
         try { starter = classic ? new SteamStarter() : await StarterForAsync(request.Game, cancel).ConfigureAwait(false); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            log.Add($"Online launch refused: {ex.Message}");
-            log.Add($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
+            Note($"Online launch refused: {ex.Message}");
+            Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
             return new LaunchOutcome(false, log, null);
         }
-        log.Add($"Starting {GameInfo.Of(request.Game).Name}: {starter.Describe(request.Game)}");
+        Note($"Starting {GameInfo.Of(request.Game).Name}: {starter.Describe(request.Game)}");
         try
         {
             if (Booter != null && !classic)
             {
-                log.Add(await Booter(request.Game, () => starter.Start(request.Game), cancel).ConfigureAwait(false));
+                Note(await Booter(request.Game, () => starter.Start(request.Game), cancel).ConfigureAwait(false));
                 return new LaunchOutcome(true, log, null);
             }
             var p = starter.Start(request.Game);
@@ -114,7 +118,7 @@ public sealed class GameLauncher
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException or PlatformNotSupportedException)
         {
-            log.Add($"Could not start: {ex.Message}");
+            Note($"Could not start: {ex.Message}");
             return new LaunchOutcome(false, log, null);
         }
     }

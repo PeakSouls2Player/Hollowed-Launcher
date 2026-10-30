@@ -37,6 +37,9 @@ public sealed class GameBooter
 
     public event Action<string>? Status;
 
+    /// <summary>The DLL's STAGE lines as they appear (boot, menus, loading, world), for a loading screen.</summary>
+    public event Action<string>? StageReached;
+
     /// <param name="start">Starts the game (or the launcher that starts it). The returned process, if any, is not the one injected.</param>
     public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
     {
@@ -94,22 +97,29 @@ public sealed class GameBooter
     private async Task<BootResult?> WaitForResultAsync(Process game, TimeSpan timeout, CancellationToken ct)
     {
         var deadline = DateTime.UtcNow + timeout;
+        string? stage = null;
         while (DateTime.UtcNow < deadline && !game.HasExited)
         {
-            var result = ReadResult(game.Id);
+            var log = ReadLog();
+            if (log != null && BootLog.FindStage(log, game.Id) is { } now && now != stage)
+            {
+                stage = now;
+                StageReached?.Invoke(now);
+            }
+            var result = log == null ? null : BootLog.FindResult(log, game.Id);
             if (result is not null) return result;
             await Task.Delay(250, ct).ConfigureAwait(false);
         }
-        return ReadResult(game.Id);
+        return ReadLog() is { } last ? BootLog.FindResult(last, game.Id) : null;
     }
 
-    private BootResult? ReadResult(int pid)
+    private string? ReadLog()
     {
         try
         {
             using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            return BootLog.FindResult(reader.ReadToEnd(), pid);
+            return reader.ReadToEnd();
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }

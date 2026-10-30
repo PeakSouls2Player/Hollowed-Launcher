@@ -2,6 +2,7 @@ using DSCollection.Core.Difficulty;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Difficulty;
+using DSCollection.Launcher.Model.Hubs;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
@@ -178,7 +179,43 @@ public partial class BonfiresPage : Control
         _ => "hard",
     };
 
-    static Control Card(AreaRow row)
+    // The games' own warp-menu pictures (DS3), read once in the background and decoded as cards need them.
+    static Task<BonfireImages?>? _images;
+    static readonly Dictionary<int, Texture2D?> Pictures = new();
+
+    Task<BonfireImages?> Images() => _images ??= Task.Run(() =>
+    {
+        try { return BonfireImages.LoadDs3(_settings.ResolveDs3Regulation(), _settings.ResolveDs3DataDirs()); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+    });
+
+    /// <summary>Puts the area's picture (its first lit bonfire's, else its first bonfire's) into <paramref name="frame"/>.</summary>
+    async void LoadPicture(AreaRow row, TextureRect frame)
+    {
+        if (row.Game != Game.Ds3 || row.Bonfires.Count == 0) return;
+        var images = await Images();
+        if (images == null) return;
+        var pick = row.Bonfires.OrderByDescending(b => b.Lit).Select(b => images.ImageOf(b.Bonfire.Id)).FirstOrDefault(i => i != null);
+        if (pick is not int id) return;
+        if (!Pictures.TryGetValue(id, out var tex))
+        {
+            var dds = await Task.Run(() => images.Dds(id));
+            if (!IsInstanceValid(frame)) return;
+            if (!Pictures.TryGetValue(id, out tex))
+            {
+                var img = new Image();
+                tex = dds != null && img.LoadDdsFromBuffer(dds) == Error.Ok ? ImageTexture.CreateFromImage(img) : null;
+                Pictures[id] = tex;
+            }
+        }
+        if (tex == null || !IsInstanceValid(frame)) return;
+        frame.Texture = tex;
+        frame.Visible = true;
+        frame.Modulate = new Color(1, 1, 1, 0);
+        frame.CreateTween().TweenProperty(frame, "modulate:a", row.LitCount > 0 ? 1f : 0.45f, 0.4f);
+    }
+
+    Control Card(AreaRow row)
     {
         var colour = new Color(TierStyle.Colour(row.EffectiveTier));
         var edgeColour = row.EffectiveTier == 1 ? new Color(colour, 0.6f) : colour; // tier I's near-white would outshine the gold
@@ -189,6 +226,14 @@ public partial class BonfiresPage : Control
         var col = Ui.VBox(3);
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         edge.AddChild(col);
+        // The game's own picture of the place, shown once it is read (DS3); dimmed while no bonfire there is lit.
+        var picture = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(0, 150), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Visible = false, ClipContents = true,
+        };
+        col.AddChild(picture);
+        LoadPicture(row, picture);
         var top = Ui.HBox(8);
         var realm = Ui.Label(WorldStyle.For(row.Game).Realm.ToUpperInvariant(), "Caption");
         realm.AddThemeFontSizeOverride("font_size", 10);

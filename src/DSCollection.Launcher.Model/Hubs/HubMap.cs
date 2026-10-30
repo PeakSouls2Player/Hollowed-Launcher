@@ -21,12 +21,16 @@ public sealed class HubMap
 }
 
 /// <summary>Which map, which bonfire and how far around it to draw.</summary>
-public sealed record HubSpec(string Title, string MapId, string BonfirePart, float Radius);
+/// <param name="DisplayGroup">
+/// The draw-group bit the game turns on while the player stands at this bonfire (the DispGroups bit of the collision
+/// under it). Only parts drawn in that group are loaded, as the game would show them; -1 = any group the bonfire is in.
+/// </param>
+public sealed record HubSpec(string Title, string MapId, string BonfirePart, float Radius, int DisplayGroup = -1);
 
 public static class HubMaps
 {
     /// <summary>DS3's Firelink Shrine: m40_00_00_00, the shrine's own bonfire (entity 4001950).</summary>
-    public static readonly HubSpec Ds3Firelink = new("Firelink Shrine", "m40_00_00_00", "o400100_1000", 42f);
+    public static readonly HubSpec Ds3Firelink = new("Firelink Shrine", "m40_00_00_00", "o400100_1000", 42f, DisplayGroup: 26);  // h002600, the shrine hall
 
     /// <summary>
     /// Reads a DS3 hub from an unpacked data folder (map\, obj\). Map pieces and objects whose placement lies within
@@ -60,7 +64,11 @@ public static class HubMaps
         var origin = Matrix4x4.CreateTranslation(-bonfire.Position);
         var models = new Dictionary<string, PartModel?>(StringComparer.OrdinalIgnoreCase);
         var pieces = new List<HubPiece>();
-        float slack = spec.Radius * 1.8f;
+        // Only what is drawn together with the bonfire: m40 also holds the Untended Graves copy of the shrine in the same
+        // place, shown in other draw groups.
+        bool SameScene(MSB3.Part p) => spec.DisplayGroup >= 0
+            ? spec.DisplayGroup / 32 < p.DrawGroups.Length && (p.DrawGroups[spec.DisplayGroup / 32] & (1u << spec.DisplayGroup % 32)) != 0
+            : p.DrawGroups.Zip(bonfire.DrawGroups).Any(g => (g.First & g.Second) != 0);
 
         PartModel? Model(string file, Func<PartModel> read)
         {
@@ -78,20 +86,29 @@ public static class HubMaps
         foreach (var part in parts)
         {
             cancel.ThrowIfCancellationRequested();
-            if (Vector3.Distance(part.Position, bonfire.Position) > slack) continue;
+            if (!SameScene(part)) continue;
             bool isObject = part is MSB3.Part.Object;
+            // Objects are small and stand at their position. Map pieces are often modelled far from their own origin
+            // (a floor placed at the map's corner), so they are judged by their FLVER bounds placed in the map.
+            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) continue;
+            if (!isObject && part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase)) continue;  // sky and far LOD
             string? file = isObject
                 ? Find("obj", $"{part.ModelName}.objbnd.dcx")
                 : Find("map", spec.MapId, $"{spec.MapId}_{part.ModelName[1..]}.mapbnd.dcx");
             if (file == null) continue;
+            if (!isObject && !BoundsNear(file, Placement(part), bonfire.Position, spec.Radius)) continue;
             var model = Model(file, () => isObject
                 ? PartModel.ReadPartsbnd(file)
                 : ReadMapPiece(file, textures));
             if (model == null || model.Meshes.Count == 0) continue;
             var world = Placement(part) * origin;
             if (!Near(model, world, spec.Radius)) continue;
-            pieces.Add(new HubPiece(model, Mirror(world)));
+            var placed = new HubPiece(model, Mirror(world));
+            // The same model in the same place twice (a scene's two states sharing a draw group) is drawn once.
+            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
+            pieces.Add(placed);
         }
+        pieces = FixNormals(pieces);
         return new HubMap
         {
             Name = spec.Title,
@@ -99,6 +116,115 @@ public static class HubMaps
             BonfireYaw = -bonfire.Rotation.Y * MathF.PI / 180f,
             Notes = notes,
         };
+    }
+
+    /// <summary>
+    /// Some map meshes (DS3's MultiBlend floors among them) come out with vertex normals facing away from their
+    /// triangles, so a floor lit from above renders black. Each mesh is compared with the convention most of the map
+    /// follows (vertex normals against triangle winding, weighted by area) and the odd ones get their normals turned.
+    /// </summary>
+    static List<HubPiece> FixNormals(List<HubPiece> pieces)
+    {
+        static double Agreement(PartMesh m)
+        {
+            double sum = 0;
+            for (int t = 0; t + 2 < m.Indices.Length; t += 3)
+            {
+                Vector3 P(int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+                Vector3 N(int i) => new(m.Normals[i * 3], m.Normals[i * 3 + 1], m.Normals[i * 3 + 2]);
+                int a = m.Indices[t], b = m.Indices[t + 1], c = m.Indices[t + 2];
+                var face = Vector3.Cross(P(b) - P(a), P(c) - P(a));
+                sum += Vector3.Dot(face, N(a) + N(b) + N(c));
+            }
+            return sum;
+        }
+        var models = pieces.Select(p => p.Model).Distinct().ToList();
+        var agreement = models.SelectMany(m => m.Meshes).Where(m => m.Normals.Length == m.Positions.Length).ToDictionary(m => m, Agreement);
+        double total = agreement.Values.Sum();
+        if (total == 0) return pieces;
+        var fixedModels = new Dictionary<PartModel, PartModel>();
+        foreach (var model in models)
+        {
+            if (!model.Meshes.Any(m => agreement.TryGetValue(m, out var a) && Math.Sign(a) == -Math.Sign(total))) continue;
+            fixedModels[model] = new PartModel
+            {
+                Name = model.Name, Materials = model.Materials, Textures = model.Textures,
+                NodeNames = model.NodeNames, NodeParents = model.NodeParents,
+                Meshes = model.Meshes.Select(m => agreement.TryGetValue(m, out var a) && Math.Sign(a) == -Math.Sign(total)
+                    ? m with { Normals = m.Normals.Select(v => -v).ToArray() } : m).ToList(),
+            };
+        }
+        return pieces.Select(p => fixedModels.TryGetValue(p.Model, out var f) ? p with { Model = f } : p).ToList();
+    }
+
+    static readonly Dictionary<string, (Vector3 Min, Vector3 Max)?> BoundsCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a map piece's bounding box, placed, comes within <paramref name="radius"/> of <paramref name="centre"/>.</summary>
+    static bool BoundsNear(string file, Matrix4x4 placement, Vector3 centre, float radius)
+    {
+        if (FlverBounds(file) is not var (min, max)) return false;
+        var size = max - min;
+        if (!float.IsFinite(size.X + size.Y + size.Z) || size.X > 1500 || size.Y > 1500 || size.Z > 1500) return false;
+        var lo = new Vector3(float.MaxValue);
+        var hi = new Vector3(float.MinValue);
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = Vector3.Transform(new Vector3((i & 1) == 0 ? min.X : max.X, (i & 2) == 0 ? min.Y : max.Y, (i & 4) == 0 ? min.Z : max.Z), placement);
+            lo = Vector3.Min(lo, corner);
+            hi = Vector3.Max(hi, corner);
+        }
+        return Vector3.Distance(Vector3.Clamp(centre, lo, hi), centre) < radius;
+    }
+
+    /// <summary>
+    /// The bounding box in a FLVER's header (at 0x28 and 0x34, little-endian floats), without reading the meshes.
+    /// Kept per file, also on disk (%LocalAppData%\DSCollection\hubs\bounds.tsv), so a hub opens quickly after the first time.
+    /// </summary>
+    static (Vector3 Min, Vector3 Max)? FlverBounds(string file)
+    {
+        lock (BoundsCache)
+        {
+            if (BoundsCache.Count == 0) LoadBoundsCache();
+            var info = new FileInfo(file);
+            string key = $"{file}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+            if (BoundsCache.TryGetValue(key, out var known)) return known;
+            (Vector3, Vector3)? bounds = null;
+            try
+            {
+                var flver = PartModel.FlverOf(PartModel.ReadBinder(file))?.Bytes;
+                if (flver is { Length: > 0x40 } && flver[0] == 'F' && flver[1] == 'L')
+                    bounds = (new Vector3(BitConverter.ToSingle(flver, 0x28), BitConverter.ToSingle(flver, 0x2C), BitConverter.ToSingle(flver, 0x30)),
+                        new Vector3(BitConverter.ToSingle(flver, 0x34), BitConverter.ToSingle(flver, 0x38), BitConverter.ToSingle(flver, 0x3C)));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException) { }
+            BoundsCache[key] = bounds;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(BoundsCachePath)!);
+                File.AppendAllText(BoundsCachePath, bounds is var (a, b)
+                    ? FormattableString.Invariant($"{key}\t{a.X}\t{a.Y}\t{a.Z}\t{b.X}\t{b.Y}\t{b.Z}\n")
+                    : $"{key}\tnone\n");
+            }
+            catch (IOException) { }
+            return bounds;
+        }
+    }
+
+    static string BoundsCachePath => Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "DSCollection", "hubs", "bounds.tsv");
+
+    static void LoadBoundsCache()
+    {
+        if (!File.Exists(BoundsCachePath)) return;
+        foreach (var line in File.ReadLines(BoundsCachePath))
+        {
+            var f = line.Split('\t');
+            if (f.Length == 2) BoundsCache[f[0]] = null;
+            else if (f.Length == 7 && f.Skip(1).All(x => float.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out _)))
+            {
+                var v = f.Skip(1).Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                BoundsCache[f[0]] = (new Vector3(v[0], v[1], v[2]), new Vector3(v[3], v[4], v[5]));
+            }
+        }
     }
 
     /// <summary>A map piece: the mapbnd's FLVER with its textures from the area's texture archives.</summary>
