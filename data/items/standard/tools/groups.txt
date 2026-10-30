@@ -1,0 +1,264 @@
+# std_id | category | rule | std_name | ds1 | ds2 | ds3 | balance | notes | confidence | owner
+# Item lists: ";"-separated names (exact row names) or #id or #lo-hi (every named row in range).
+# "*" before an item = maps IN to the standard but is never written OUT (a mod duplicate or a variant).
+# "xN" after an item = one native item is worth N standard units. Empty game column = the game has no counterpart.
+# rule: same (same item, same name) | merge (counterparts with one standard; each game writes its first non-* item)
+#       value (soul items: converted by soul value) | native (no counterpart; held in the launcher stash for other games)
+#       world (key/progress item, never leaves its own game's save) | owned (another thread decides; listed for ids)
+
+## Estus (decided by the "Unify spell casting across games" thread; ids listed so migration has them)
+estus.flask | estus | owned | Estus Flask | #200-215 | #60155000-60155030 | #150-171 | HP only. Charges and potency come from estus.shard / estus.bone counts, never from the flask item | One flask item; level and charges rebuilt per game from canonical shards/bones used | high | spells-thread
+estus.ashen | estus | owned | Ashen Estus Flask (removed) |  |  | #190-211 | Removed: spells move to casts; Ashen charges fold into Estus charges | Never written. DS3 reader converts its charges back to Estus | high | spells-thread
+estus.shard | estus | owned | Estus Shard | +new:Estus Shard | Estus Flask Shard | Estus Shard | +1 charge each, totals clamped to DS3 (11) | DS1R has none: needs a new goods row in the DSR param patch. DS1 kindling with Humanity no longer adds charges | high | spells-thread
+estus.bone | estus | owned | Undead Bone Shard | #390-396 | Sublime Bone Dust | Undead Bone Shard | +1 potency each, totals clamped to DS3 (10) | DS1 Fire Keeper Souls count as bone shards | high | spells-thread
+estus.kindling | estus | owned | Rite of Kindling | Rite of Kindling |  |  | DS1 kindle levels are written from canonical charges | DS1 key item, stays in DS1 | high | spells-thread
+ring.estus | ring | native | Estus Ring |  |  | Estus Ring |  | DS3 +20% Estus healing. No DS1/DS2 counterpart | high |
+ring.ashen-estus | ring | owned | Ashen Estus Ring |  |  | Ashen Estus Ring | FP is removed, so this ring needs a new effect | | high | spells-thread
+
+## Humanity / restoring the living form
+restore.living | restore | merge | Ember (restore living form) | #500; Twin Humanities x2; *#350 | Human Effigy | Ember | DS1 Humanity also adds +1 soft humanity when used; that stays a DS1-only side effect | DS1 Twin Humanities = 2 units. Bonfire Collection already maps Human Effigy -> Ember | high |
+
+## Healing and curing
+heal.divine-blessing | heal | same | Divine Blessing | Divine Blessing | Divine Blessing | Divine Blessing | Each game keeps its hold cap (DS3 holds 1); extra copies stay in the stash | | high |
+heal.elizabeth-mushroom | heal | same | Elizabeth's Mushroom | Elizabeth's Mushroom | Elizabeth Mushroom |  | | DS3 has no HP-over-time item; candidate for a Bonfire Collection goods row | high |
+heal.lifegem | heal | native | Lifegem |  | Lifegem |  | | DS2 HP-over-time ladder. Bonfire's map sends it to Green Blossom (a stamina item): that is a different function, so this standard keeps it in the stash instead | high |
+heal.radiant-lifegem | heal | native | Radiant Lifegem |  | Radiant Lifegem |  | | as Lifegem | high |
+heal.old-radiant-lifegem | heal | native | Old Radiant Lifegem |  | Old Radiant Lifegem |  | | as Lifegem | high |
+heal.amber-herb | heal | native | Amber Herb |  | Amber Herb |  | | DS2 fast heal ladder | medium |
+heal.twilight-herb | heal | native | Twilight Herb |  | Twilight Herb |  | | | medium |
+heal.wilted-dusk-herb | heal | native | Wilted Dusk Herb |  | Wilted Dusk Herb |  | | | medium |
+heal.dried-root | heal | native | Dried Root |  | Dried Root |  | | | medium |
+cure.poison | cure | merge | Purple Moss Clump | Purple Moss Clump | Poison Moss | Purple Moss Clump | | | high |
+cure.toxic | cure | same | Blooming Purple Moss Clump | Blooming Purple Moss Clump |  | Blooming Purple Moss Clump | | DS2 has no toxic cure item | high |
+cure.bleed | cure | same | Bloodred Moss Clump | Bloodred Moss Clump |  | Bloodred Moss Clump | | | high |
+cure.frost | cure | native | Rime-blue Moss Clump |  |  | Rime-blue Moss Clump | | | high |
+cure.curse | cure | same | Purging Stone | Purging Stone |  | Purging Stone | | DS2 curse is petrification (Fragrant Branch, world item) | high |
+cure.egg | cure | native | Egg Vermifuge | Egg Vermifuge |  |  | | | high |
+cure.aromatic-ooze | cure | native | Aromatic Ooze |  | Aromatic Ooze |  | | Bonfire maps it to Purple Moss Clump; its DS2 effect is not confirmed from params (DS2 SpEffectParam is not in the regulation), so it stays native until checked | low |
+
+## Buffs
+buff.green-blossom | buff | same | Green Blossom | Green Blossom | Green Blossom | Green Blossom | | Stamina regen in all three | high |
+buff.budding-green-blossom | buff | native | Budding Green Blossom |  |  | Budding Green Blossom; *#262 | | | high |
+buff.resin.fire | buff | same | Charcoal Pine Resin | Charcoal Pine Resin | Charcoal Pine Resin | Charcoal Pine Resin | Native values kept (DS1 +80 fire, DS3 +85, 60 s) | | high |
+buff.resin.lightning | buff | same | Gold Pine Resin | Gold Pine Resin | Gold Pine Resin | Gold Pine Resin | Native values kept (DS1 +150, DS3 +95) | | high |
+buff.resin.dark | buff | merge | Human Pine Resin | | Dark Pine Resin | Human Pine Resin | | | high |
+buff.resin.magic | buff | native | Pale Pine Resin |  |  | Pale Pine Resin | | | high |
+buff.resin.poison | buff | same | Rotten Pine Resin | Rotten Pine Resin | Rotten Pine Resin | Rotten Pine Resin | | | high |
+buff.resin.bleed | buff | merge | Carthus Rouge |  | Bleeding Serum | Carthus Rouge | | | high |
+buff.bundle.fire | buff | native | Charcoal Pine Bundle |  |  | Charcoal Pine Bundle | | Short (11 s) thrown/applied buff, not merged with the 60 s resin | high |
+buff.bundle.lightning | buff | native | Gold Pine Bundle |  |  | Gold Pine Bundle | | | high |
+buff.transient-curse | buff | native | Transient Curse | Transient Curse |  |  | | | high |
+buff.def.magic | buff | merge | Blue Bug Pellet |  | Small Blue Burr | Blue Bug Pellet | Native durations kept | Element defence buff | medium |
+buff.def.fire | buff | merge | Red Bug Pellet |  | Small Orange Burr | Red Bug Pellet | | | medium |
+buff.def.lightning | buff | merge | Yellow Bug Pellet |  | Small Yellow Burr | Yellow Bug Pellet | | | medium |
+buff.def.dark | buff | merge | Black Bug Pellet |  | Dark Troches | Black Bug Pellet | | | medium |
+buff.ds2.common-fruit | buff | native | Common Fruit |  | Common Fruit |  | | | medium |
+buff.ds2.red-leech | buff | native | Red Leech Troches |  | Red Leech Troches |  | | | medium |
+buff.ds2.triclops | buff | native | Triclops Snake Troches |  | Triclops Snake Troches |  | | | medium |
+buff.ds2.old-growth-balm | buff | native | Old Growth Balm |  | Old Growth Balm |  | | | medium |
+buff.ds2.vine-balm | buff | native | Vine Balm |  | Vine Balm |  | | | medium |
+buff.ds2.blackweed-balm | buff | native | Blackweed Balm |  | Blackweed Balm |  | | | medium |
+buff.ds2.goldenfruit-balm | buff | native | Goldenfruit Balm |  | Goldenfruit Balm |  | | | medium |
+buff.ds2.monastery-charm | buff | native | Monastery Charm |  | Monastery Charm |  | | | medium |
+buff.ds2.dragon-charm | buff | native | Dragon Charm |  | Dragon Charm |  | | | medium |
+buff.ds2.brightbug | buff | native | Brightbug |  | Brightbug |  | | | medium |
+buff.ds2.rouge-water | buff | native | Rouge Water |  | Rouge Water |  | | Bonfire maps it to Repair Powder; effect not confirmed from params | low |
+buff.ds2.crimson-water | buff | native | Crimson Water |  | Crimson Water |  | | | low |
+buff.mossfruit | buff | native | Mossfruit |  |  | Mossfruit | | | medium |
+buff.siegbrau | buff | native | Siegbräu |  |  | Siegbräu | | | high |
+buff.young-white-branch | buff | native | Young White Branch |  |  | Young White Branch; *#462; *#463 | | | high |
+buff.hidden-blessing | buff | owned | Hidden Blessing |  |  | Hidden Blessing | Restores FP; FP is removed | | high | spells-thread
+item.discovery | buff | same | Rusted Coin |  | Rusted Coin | Rusted Coin | | | high |
+item.discovery-gold | buff | native | Rusted Gold Coin |  |  | Rusted Gold Coin | | | high |
+item.repair-powder | buff | same | Repair Powder | Repair Powder | Repair Powder | Repair Powder | | | high |
+
+## Throwables and tools
+throw.knife | throw | same | Throwing Knife | Throwing Knife | Throwing Knife | Throwing Knife | | | high |
+throw.poison-knife | throw | same | Poison Throwing Knife | Poison Throwing Knife | Poison Throwing Knife | Poison Throwing Knife | | | high |
+throw.bleed-knife | throw | merge | Kukri |  | Lacerating Knife | Kukri | | | high |
+throw.firebomb | throw | same | Firebomb | Firebomb | Firebomb | Firebomb | Each game keeps its hold cap (DS3 holds 20) | | high |
+throw.black-firebomb | throw | same | Black Firebomb | Black Firebomb | Black Firebomb | Black Firebomb | | | high |
+throw.lightning-urn | throw | same | Lightning Urn |  | Lightning Urn | Lightning Urn | | | high |
+throw.rope-firebomb | throw | native | Rope Firebomb |  |  | Rope Firebomb | | | high |
+throw.rope-black-firebomb | throw | native | Rope Black Firebomb |  |  | Rope Black Firebomb | | | high |
+throw.witching-urn | throw | native | Witching Urn |  | Witching Urn |  | | Bonfire maps it to Black Firebomb; kept native because the damage type differs | medium |
+throw.hexing-urn | throw | native | Hexing Urn |  | Hexing Urn |  | | | medium |
+throw.corrosive-urn | throw | native | Corrosive Urn |  | Corrosive Urn |  | | | medium |
+throw.holy-water-urn | throw | native | Holy Water Urn |  | Holy Water Urn |  | | | medium |
+throw.dung-pie | throw | same | Dung Pie | Dung Pie | Dung Pie | Dung Pie | | | high |
+throw.stalk-dung-pie | throw | native | Stalk Dung Pie |  |  | Stalk Dung Pie | | | high |
+throw.alluring-skull | throw | same | Alluring Skull | Alluring Skull | Alluring Skull | Alluring Skull | | | high |
+throw.no-heal-talisman | throw | merge | Undead Hunter Charm | Lloyd's Talisman | Lloyd's Talisman | Undead Hunter Charm | | Same job: stops the target healing | high |
+throw.duel-charm | throw | native | Duel Charm |  |  | Duel Charm | | | high |
+throw.church-shiv | throw | native | Church Guardian Shiv |  |  | Church Guardian Shiv | | | high |
+throw.prism-stone | throw | same | Prism Stone | Prism Stone | Prism Stone | Prism Stone | | | high |
+tool.homeward-bone | tool | same | Homeward Bone | Homeward Bone | Homeward Bone | Homeward Bone | | | high |
+tool.return-unlimited | tool | merge | Coiled Sword Fragment |  | Aged Feather | Coiled Sword Fragment | | Unlimited return to the last bonfire with no soul loss | high |
+tool.darksign | tool | same | Darksign | Darksign | Darksign | Darksign | | | high |
+tool.binoculars | tool | same | Binoculars | Binoculars |  | Binoculars | | | high |
+tool.torch | tool | native | Torch |  | Torch |  | | DS3 torch is a weapon (weapon map) | high |
+tool.dragon-head-stone | tool | same | Dragon Head Stone | Dragon Head Stone | Dragon Head Stone; *#60405010 | Dragon Head Stone | | | high |
+tool.dragon-torso-stone | tool | same | Dragon Torso Stone | Dragon Torso Stone | Dragon Torso Stone; *#60406010 | Dragon Torso Stone | | | high |
+tool.twinkling-dragon-head | tool | native | Twinkling Dragon Head Stone |  |  | Twinkling Dragon Head Stone | | | high |
+tool.twinkling-dragon-torso | tool | native | Twinkling Dragon Torso Stone |  |  | Twinkling Dragon Torso Stone | | | high |
+tool.seed-giant-tree | tool | merge | Seed of a Giant Tree |  | Seed of a Tree of Giants | Seed of a Giant Tree | | Same item, renamed | high |
+tool.flame-butterfly | tool | native | Flame Butterfly |  | Flame Butterfly |  | | | high |
+tool.silver-talisman | tool | native | Silver Talisman |  | Silver Talisman |  | | | low |
+tool.soul-vessel | tool | native | Soul Vessel |  | Soul Vessel |  | | DS2 respec; respec is a launcher stat action, not an item, in the shared character | medium |
+tool.bonfire-ascetic | tool | native | Bonfire Ascetic |  | Bonfire Ascetic |  | | | high |
+tool.fragrant-branch | tool | native | Fragrant Branch of Yore |  | Fragrant Branch of Yore |  | | | high |
+tool.pharros-lockstone | tool | native | Pharros' Lockstone |  | Pharros' Lockstone |  | | Opens DS2 contraptions only | high |
+tool.smooth-silky | tool | native | Smooth & Silky Stone |  | Smooth & Silky Stone |  | | | high |
+tool.small-smooth-silky | tool | native | Small Smooth & Silky Stone |  | Small Smooth & Silky Stone |  | | Bonfire maps it to Rusted Coin; kept native (trade item) | medium |
+tool.rubbish | tool | same | Rubbish | Rubbish | Rubbish | Rubbish | | | high |
+tool.pendant | tool | same | Pendant | Pendant |  | Pendant | | | high |
+tool.dried-finger | tool | merge | Dried Finger | Dried Finger | Dried Fingers | Dried Finger | | | high |
+tool.silver-pendant | tool | native | Silver Pendant | Silver Pendant |  |  | | | high |
+tool.dark-sigil | tool | native | Dark Sigil |  |  | Dark Sigil | | Londor hollowing item; hollowing itself is character state | medium |
+
+## Multiplayer items
+mp.white-soapstone | multiplayer | same | White Sign Soapstone | White Sign Soapstone | White Sign Soapstone | White Sign Soapstone | | | high |
+mp.small-white-soapstone | multiplayer | native | Small White Sign Soapstone |  | Small White Sign Soapstone |  | | | high |
+mp.red-soapstone | multiplayer | same | Red Sign Soapstone | Red Sign Soapstone | Red Sign Soapstone | Red Sign Soapstone | | | high |
+mp.red-eye-orb | multiplayer | same | Red Eye Orb | Red Eye Orb |  | Red Eye Orb | | | high |
+mp.cracked-red-eye-orb | multiplayer | same | Cracked Red Eye Orb | Cracked Red Eye Orb | Cracked Red Eye Orb | Cracked Red Eye Orb | | | high |
+mp.blue-eye-orb | multiplayer | merge | Blue Eye Orb | Blue Eye Orb | Cracked Blue Eye Orb |  | | Invade sinners as a blue | medium |
+mp.dragon-eye | multiplayer | same | Dragon Eye | Dragon Eye | Dragon Eye |  | | | high |
+mp.black-separation | multiplayer | same | Black Separation Crystal | Black Separation Crystal | Black Separation Crystal | Black Separation Crystal | | | high |
+mp.carving.hello | multiplayer | same | Hello Carving | Hello Carving | Hello Carving | Hello Carving | | | high |
+mp.carving.thanks | multiplayer | same | Thank you Carving | Thank you Carving | Thank You Carving | Thank you Carving | | | high |
+mp.carving.very-good | multiplayer | same | Very good! Carving | Very good! Carving | Very Good! Carving | Very good! Carving | | | high |
+mp.carving.sorry | multiplayer | same | I'm sorry Carving | I'm sorry Carving | I'm Sorry Carving | I'm sorry Carving | | | high |
+mp.carving.help | multiplayer | same | Help me! Carving | Help me! Carving |  | Help me! Carving | | | high |
+mp.way-of-white-circlet | multiplayer | native | Way of White Circlet |  |  | Way of White Circlet | | | high |
+mp.forked-pale-tongue | multiplayer | native | Forked Pale Tongue |  |  | Forked Pale Tongue | | | high |
+mp.concord-well-kept | multiplayer | native | Proof of a Concord Well Kept |  |  | Proof of a Concord Well Kept | | | high |
+mp.orange-soapstone | multiplayer | native | Orange Guidance Soapstone | Orange Guidance Soapstone |  |  | | | high |
+mp.purple-coward | multiplayer | native | Purple Coward's Crystal | Purple Coward's Crystal |  |  | | | high |
+mp.crushed-eye-orb | multiplayer | world | Crushed Eye Orb |  | Crushed Eye Orb |  | | | high |
+
+## Covenant tokens (offering items). Covenant membership itself is character state, see doc
+token.sunlight | covenant | same | Sunlight Medal | Sunlight Medal | Sunlight Medal | Sunlight Medal | | | high |
+token.protector | covenant | merge | Proof of a Concord Kept | Souvenir of Reprisal | Token of Fidelity | Proof of a Concord Kept | | Token for punishing invaders/sinners (Darkmoon, Blue Sentinels). Echoes already maps Souvenir -> Token of Fidelity | high |
+token.invader | covenant | merge | Pale Tongue |  | Token of Spite | Pale Tongue | | Token for successful invasions | medium |
+token.gravelord | covenant | native | Eye of Death | Eye of Death |  |  | | | high |
+token.dragon-remnant | covenant | native | Dragon Scale (DS2) |  | Dragon Scale |  | | Not DS1's Dragon Scale: DS1's is an upgrade material (see upgrade.boss) | medium |
+token.rat-tail | covenant | native | Rat Tail |  | Rat Tail |  | | | high |
+token.awestone | covenant | native | Awestone |  | Awestone |  | | | high |
+token.bone-of-order | covenant | native | Bone of Order |  | Bone of Order |  | | | high |
+token.champions-tablet | covenant | world | Champion's Tablet |  | Champion's Tablet |  | | | high |
+token.wolfs-blood | covenant | native | Wolf's Blood Swordgrass |  |  | Wolf's Blood Swordgrass | | | high |
+token.human-dregs | covenant | native | Human Dregs |  |  | Human Dregs | | | high |
+token.vertebra | covenant | native | Vertebra Shackle |  |  | Vertebra Shackle | | | high |
+token.filianore | covenant | native | Filianore's Spear Ornament |  |  | Filianore's Spear Ornament | | | high |
+
+## Upgrade materials (one ladder; DS3 tiers +1-3 / +4-6 / +7-9 / +10)
+upgrade.t1 | upgrade | same | Titanite Shard | Titanite Shard | Titanite Shard | Titanite Shard | | | high |
+upgrade.t2 | upgrade | merge | Large Titanite Shard | Large Titanite Shard; Green Titanite Shard | Large Titanite Shard | Large Titanite Shard | DSR patch: elemental paths use Large Titanite Shard instead of Green Titanite Shard | Echoes already maps Green -> Large in DS2 | high |
+upgrade.t3 | upgrade | merge | Titanite Chunk | Titanite Chunk; Blue Titanite Chunk; White Titanite Chunk; Red Titanite Chunk | Titanite Chunk | Titanite Chunk | DSR patch: magic/divine/fire paths use Titanite Chunk | One kind per tier, as Michael asked | high |
+upgrade.t4 | upgrade | merge | Titanite Slab | Titanite Slab; Blue Titanite Slab; White Titanite Slab; Red Titanite Slab | Titanite Slab | Titanite Slab | DSR patch: path slabs become Titanite Slab | | high |
+upgrade.unique | upgrade | merge | Titanite Scale | Twinkling Titanite | Twinkling Titanite | Titanite Scale | | Upgrades unique (non-infusable) weapons. Name trap: DS1/DS2 "Twinkling Titanite" = DS3 "Titanite Scale" | high |
+upgrade.boss | upgrade | merge | Twinkling Titanite (DS3) | Demon Titanite; Dragon Scale | Petrified Dragon Bone | Twinkling Titanite | | Upgrades boss/dragon weapons. DS1 Dragon Scale (dragon weapons) joins here | high |
+upgrade.fire-seed | upgrade | native | Fire Seed |  | Fire Seed |  | | DS2 pyromancy flame upgrades | high |
+infuse.magic | upgrade | merge | Crystal Gem |  | Faintstone | Crystal Gem | | DS1 infusions come from ember unlocks + titanite paths, so DS1 has no infusion item | medium |
+infuse.lightning | upgrade | merge | Lightning Gem |  | Boltstone | Lightning Gem | | | high |
+infuse.fire | upgrade | merge | Fire Gem |  | Firedrake Stone | Fire Gem | | | high |
+infuse.dark | upgrade | merge | Dark Gem |  | Darknight Stone | Dark Gem | | | high |
+infuse.poison | upgrade | merge | Poison Gem |  | Poison Stone | Poison Gem | | | high |
+infuse.bleed | upgrade | merge | Blood Gem |  | Bleed Stone | Blood Gem | | | high |
+infuse.raw | upgrade | merge | Raw Gem |  | Raw Stone | Raw Gem | | | high |
+infuse.reset | upgrade | merge | Shriving Stone |  | Palestone | Shriving Stone | | Removes an infusion | high |
+infuse.enchanted | upgrade | native | Magic Stone |  | Magic Stone |  | | | high |
+infuse.mundane | upgrade | merge | Hollow Gem |  | Old Mundane Stone | Hollow Gem | | Closest match only (Mundane scales off the lowest stat, Hollow off Luck) | low |
+infuse.heavy | upgrade | native | Heavy Gem |  |  | Heavy Gem | | | high |
+infuse.sharp | upgrade | native | Sharp Gem |  |  | Sharp Gem | | | high |
+infuse.refined | upgrade | native | Refined Gem |  |  | Refined Gem | | | high |
+infuse.simple | upgrade | native | Simple Gem |  |  | Simple Gem | | | high |
+infuse.chaos | upgrade | native | Chaos Gem |  |  | Chaos Gem | | | high |
+infuse.deep | upgrade | native | Deep Gem |  |  | Deep Gem | | | high |
+infuse.blessed | upgrade | native | Blessed Gem |  |  | Blessed Gem | | | high |
+
+## Ammo (each game keeps its own damage numbers: DS2 bows use a different scale)
+ammo.arrow.wood | ammo | merge | Wood Arrow | Wooden Arrow | Wood Arrow | Wood Arrow | | | high |
+ammo.arrow.standard | ammo | merge | Standard Arrow | Standard Arrow | Iron Arrow; *#66000000 | Standard Arrow | | DS2 66000000 is Echoes' port of DS1 Standard Arrow (id pattern + damage) | high |
+ammo.arrow.large | ammo | same | Large Arrow | Large Arrow | #66010000 | Large Arrow | | DS2 = Echoes port | high |
+ammo.arrow.feather | ammo | same | Feather Arrow | Feather Arrow | #66020000 | Feather Arrow | | DS2 = Echoes port | high |
+ammo.arrow.fire | ammo | same | Fire Arrow | Fire Arrow | Fire Arrow | Fire Arrow | | | high |
+ammo.arrow.poison | ammo | same | Poison Arrow | Poison Arrow | Poison Arrow | Poison Arrow | | | high |
+ammo.arrow.magic | ammo | merge | Moonlight Arrow | Moonlight Arrow | Magic Arrow; *#66050000 | Moonlight Arrow | | | high |
+ammo.arrow.dark | ammo | same | Dark Arrow |  | Dark Arrow | Dark Arrow | | | high |
+ammo.arrow.lightning | ammo | native | Lightning Arrow |  | Lightning Arrow |  | | | high |
+ammo.arrow.bleed | ammo | native | Lacerating Arrow |  | Lacerating Arrow |  | | | high |
+ammo.greatarrow.standard | ammo | merge | Dragonslayer Greatarrow | Dragonslayer Arrow | Iron Greatarrow; *#66070000 | Dragonslayer Greatarrow | | | high |
+ammo.greatarrow.heavy | ammo | merge | Millwood Greatarrow | Gough's Great Arrow | Destructive Greatarrow; *#66080000 | Millwood Greatarrow | | | medium |
+ammo.greatarrow.lightning | ammo | merge | Dragonslayer Lightning Arrow |  | Lightning Greatarrow | Dragonslayer Lightning Arrow | | | high |
+ammo.greatarrow.fire | ammo | native | Fire Greatarrow |  | Fire Greatarrow |  | | | high |
+ammo.greatarrow.onislayer | ammo | native | Onislayer Greatarrow |  |  | Onislayer Greatarrow | | | high |
+ammo.bolt.wood | ammo | same | Wood Bolt | Wood Bolt | Wood Bolt | Wood Bolt | | | high |
+ammo.bolt.standard | ammo | same | Standard Bolt | Standard Bolt | #66100000 | Standard Bolt | | DS2 = Echoes port | high |
+ammo.bolt.heavy | ammo | same | Heavy Bolt | Heavy Bolt | Heavy Bolt | Heavy Bolt | | | high |
+ammo.bolt.sniper | ammo | same | Sniper Bolt | Sniper Bolt | #66120000 | Sniper Bolt | | DS2 = Echoes port | high |
+ammo.bolt.lightning | ammo | same | Lightning Bolt | Lightning Bolt | Lightning Bolt | Lightning Bolt | | | high |
+ammo.bolt.fire | ammo | merge | Exploding Bolt |  | Fire Bolt | Exploding Bolt | | | medium |
+ammo.bolt.magic | ammo | native | Magic Bolt |  | Magic Bolt |  | | | high |
+ammo.bolt.dark | ammo | native | Dark Bolt |  | Dark Bolt |  | | | high |
+ammo.bolt.splintering | ammo | native | Splintering Bolt |  |  | Splintering Bolt | | | high |
+
+## Rings (each game keeps its native ring numbers; +N tiers: standard keeps the tier, a game clamps to its highest)
+ring.life | ring | merge | Life Ring | Tiny Being's Ring | Life Ring; Life Ring+1; Life Ring+2; Life Ring+3 | Life Ring; Life Ring+1; Life Ring+2; Life Ring+3 | | DS1 Tiny Being's Ring = +5% HP, the same job | high |
+ring.chloranthy | ring | same | Chloranthy Ring | Cloranthy Ring | Chloranthy Ring; Chloranthy Ring+1; Chloranthy Ring+2 | Chloranthy Ring; Chloranthy Ring+1; Chloranthy Ring+2; Chloranthy Ring+3 | | | high |
+ring.equip-load | ring | merge | Havel's Ring | Havel's Ring | Royal Soldier's Ring; Royal Soldier's Ring+1; Royal Soldier's Ring+2 | Havel's Ring; Havel's Ring+1; Havel's Ring+2; Havel's Ring+3 | Native values: DS1 x1.5 is far above DS3 x1.15; recommend DSR patch to DS3's value | Royal Soldier's Ring is DS2's equip-load ring | medium |
+ring.favor | ring | merge | Ring of Favor | Ring of Favor and Protection |  | Ring of Favor; Ring of Favor+1; Ring of Favor+2; Ring of Favor+3 | DS1 +20%/20%/20% vs DS3 +3% HP/+5% load/+9% stamina; recommend DSR patch to DS3's value | | high |
+ring.steel-protection | ring | same | Ring of Steel Protection | Ring of Steel Protection | Ring of Steel Protection; Ring of Steel Protection+1; Ring of Steel Protection+2 | Ring of Steel Protection; Ring of Steel Protection+1; Ring of Steel Protection+2; Ring of Steel Protection+3 | | | high |
+ring.def.fire | ring | merge | Flame Stoneplate Ring | Flame Stoneplate Ring | Flame Quartz Ring; Flame Quartz Ring+1; Flame Quartz Ring+2; Flame Quartz Ring+3 | Flame Stoneplate Ring; Flame Stoneplate Ring+1; Flame Stoneplate Ring+2 | | | high |
+ring.def.lightning | ring | merge | Thunder Stoneplate Ring | Thunder Stoneplate Ring | Thunder Quartz Ring; Thunder Quartz Ring+1; Thunder Quartz Ring+2; Thunder Quartz Ring+3 | Thunder Stoneplate Ring; Thunder Stoneplate Ring+1; Thunder Stoneplate Ring+2 | | | high |
+ring.def.magic | ring | merge | Magic Stoneplate Ring | Spell Stoneplate Ring | Spell Quartz Ring; Spell Quartz Ring+1; Spell Quartz Ring+2; Spell Quartz Ring+3 | Magic Stoneplate Ring; Magic Stoneplate Ring+1; Magic Stoneplate Ring+2 | | | high |
+ring.def.dark | ring | merge | Dark Stoneplate Ring |  | Dark Quartz Ring; Dark Quartz Ring+1; Dark Quartz Ring+2; Dark Quartz Ring+3 | Dark Stoneplate Ring; Dark Stoneplate Ring+1; Dark Stoneplate Ring+2 | | | high |
+ring.def.all-elements | ring | same | Speckled Stoneplate Ring | Speckled Stoneplate Ring |  | Speckled Stoneplate Ring; Speckled Stoneplate Ring+1 | | | high |
+ring.res.bleed | ring | same | Bloodbite Ring | Bloodbite Ring | Bloodbite Ring; Bloodbite Ring+1 | Bloodbite Ring; Bloodbite Ring+1 | | | high |
+ring.res.poison | ring | same | Poisonbite Ring | Poisonbite Ring | Poisonbite Ring; Poisonbite Ring+1 | Poisonbite Ring; Poisonbite Ring+1 | | | high |
+ring.res.curse | ring | same | Cursebite Ring | Cursebite Ring | Cursebite Ring | Cursebite Ring | | | high |
+ring.res.frost | ring | native | Chillbite Ring |  |  | Chillbite Ring | | | high |
+ring.res.all | ring | native | Fleshbite Ring |  |  | Fleshbite Ring; Fleshbite Ring+1 | | | high |
+ring.res.ds2-resistance | ring | native | Ring of Resistance |  | Ring of Resistance; Ring of Resistance+1 |  | | | high |
+ring.durability | ring | merge | Wood Grain Ring | East Wood Grain Ring | Bracing Knuckle Ring; Bracing Knuckle Ring+1; Bracing Knuckle Ring+2 | Wood Grain Ring; Wood Grain Ring+1; Wood Grain Ring+2 | | Weapon durability | high |
+ring.dark-wood-grain | ring | native | Dark Wood Grain Ring | Dark Wood Grain Ring |  |  | | | high |
+ring.stat.int | ring | merge | Scholar Ring |  | Ring of Knowledge | Scholar Ring | | +INT | medium |
+ring.stat.fth | ring | merge | Priestess Ring |  | Ring of Prayer | Priestess Ring | | +FTH | medium |
+ring.stat.str | ring | merge | Knight's Ring |  | Strength Ring | Knight's Ring | | +STR | medium |
+ring.stat.dex | ring | merge | Hunter's Ring |  | Dexterity Ring | Hunter's Ring | | +DEX | medium |
+ring.cast-speed | ring | merge | Sage Ring |  | Clear Bluestone Ring; Clear Bluestone Ring+1; Clear Bluestone Ring+2 | Sage Ring; Sage Ring+1; Sage Ring+2 | | | medium | spells-thread
+ring.attune.1 | ring | owned | Saint's Ring | White Seance Ring; Darkmoon Seance Ring | Southern Ritual Band; Southern Ritual Band+1; Southern Ritual Band+2 | Saint's Ring; *Deep Ring | | +1 slot (DS2 band adds more per tier) | high | spells-thread
+ring.attune.2 | ring | owned | Darkmoon Ring |  |  | Darkmoon Ring | | +2 slots | high | spells-thread
+ring.northern-ritual | ring | owned | Northern Ritual Band |  | Northern Ritual Band; Northern Ritual Band+1; Northern Ritual Band+2 |  | | | medium | spells-thread
+ring.tearstone.red | ring | same | Red Tearstone Ring | Red Tearstone Ring | Red Tearstone Ring | Red Tearstone Ring | | | high |
+ring.tearstone.blue | ring | same | Blue Tearstone Ring | Blue Tearstone Ring | Blue Tearstone Ring | Blue Tearstone Ring | | | high |
+ring.hawk | ring | same | Hawk Ring | Hawk Ring | Hawk Ring | Hawk Ring | | | high |
+ring.covetous-gold | ring | same | Covetous Gold Serpent Ring | Covetous Gold Serpent Ring | Covetous Gold Serpent Ring; Covetous Gold Serpent Ring+1; Covetous Gold Serpent Ring+2 | Covetous Gold Serpent Ring; Covetous Gold Serpent Ring+1; Covetous Gold Serpent Ring+2; Covetous Gold Serpent Ring+3 | | | high |
+ring.covetous-silver | ring | same | Covetous Silver Serpent Ring | Covetous Silver Serpent Ring | Covetous Silver Serpent Ring; Covetous Silver Serpent Ring+1; Covetous Silver Serpent Ring+2 | Covetous Silver Serpent Ring; Covetous Silver Serpent Ring+1; Covetous Silver Serpent Ring+2; Covetous Silver Serpent Ring+3 | DS1 x1.2 souls vs DS3 x1.1 | | high |
+ring.slumbering | ring | same | Slumbering Dragoncrest Ring | Slumbering Dragoncrest Ring | Slumbering Dragoncrest Ring | Slumbering Dragoncrest Ring | | | high |
+ring.lingering | ring | same | Lingering Dragoncrest Ring | Lingering Dragoncrest Ring< | Lingering Dragoncrest Ring; Lingering Dragoncrest Ring+1; Lingering Dragoncrest Ring+2 | Lingering Dragoncrest Ring; Lingering Dragoncrest Ring+1; Lingering Dragoncrest Ring+2 | | | high |
+ring.evil-eye | ring | same | Ring of the Evil Eye | Ring of the Evil Eye | Ring of the Evil Eye; Ring of the Evil Eye+1; Ring of the Evil Eye+2 | Ring of the Evil Eye; Ring of the Evil Eye+1; Ring of the Evil Eye+2; Ring of the Evil Eye+3 | | | high |
+ring.sacrifice | ring | merge | Ring of Sacrifice | Ring of Sacrifice | Ring of Soul Protection | Ring of Sacrifice | | Breaks on death, keeps souls | high |
+ring.sacrifice-rare | ring | merge | Rare Ring of Sacrifice | Rare Ring of Sacrifice | Ring of Life Protection |  | | Stronger sacrifice ring (DS2 one is repairable); DS3 has none | medium |
+ring.leo | ring | merge | Leo Ring | Leo Ring | Old Leo Ring | Leo Ring | | | high |
+ring.wolf | ring | same | Wolf Ring | Wolf Ring |  | Wolf Ring; Wolf Ring+1; Wolf Ring+2; Wolf Ring+3 | | | high |
+ring.hornet | ring | same | Hornet Ring | Hornet Ring |  | Hornet Ring | | | high |
+ring.dusk-crown | ring | same | Dusk Crown Ring | Dusk Crown Ring |  | Dusk Crown Ring | | | high | spells-thread
+ring.bellowing | ring | same | Bellowing Dragoncrest Ring | Bellowing Dragoncrest Ring |  | Bellowing Dragoncrest Ring | | | high |
+ring.sun-firstborn | ring | same | Ring of the Sun's First Born | Ring of the Sun's Firstborn |  | Ring of the Sun's First Born | | | high |
+ring.calamity | ring | same | Calamity Ring | Calamity Ring |  | Calamity Ring | | | high |
+ring.hp-regen | ring | merge | Sun Princess Ring | Ring of the Sun Princess | Ring of Restoration | Sun Princess Ring | | Name trap: DS1's ring boosts healing miracles, DS3's regenerates HP; grouped by name, DS2 joins by function | low |
+ring.silvercat | ring | same | Silvercat Ring |  | Silvercat Ring | Silvercat Ring | | | high |
+ring.flynn | ring | same | Flynn's Ring |  | Flynn's Ring | Flynn's Ring | | | high |
+ring.clutch.magic | ring | merge | Magic Clutch Ring |  | Sorcery Clutch Ring | Magic Clutch Ring | | | high |
+ring.clutch.lightning | ring | same | Lightning Clutch Ring |  | Lightning Clutch Ring | Lightning Clutch Ring | | | high |
+ring.clutch.fire | ring | same | Fire Clutch Ring |  | Fire Clutch Ring | Fire Clutch Ring | | | high |
+ring.clutch.dark | ring | same | Dark Clutch Ring |  | Dark Clutch Ring | Dark Clutch Ring | | | high |
+ring.stealth | ring | merge | Obscuring Ring | Ring of Fog |  | Obscuring Ring | | | low |
+
+## Covenant membership items (DS3 covenant items, DS2 covenant seal rings, DS1 covenant rings). Membership and rank are character state
+covenant.sunlight | covenant | merge | Warrior of Sunlight |  | Sun Seal | Warrior of Sunlight | | DS1 Warrior of Sunlight has no item (covenant state only) | medium | multiplayer-thread
+covenant.blue-sentinels | covenant | merge | Blue Sentinels |  | Guardian's Seal | Blue Sentinels | | | medium | multiplayer-thread
+covenant.way-of-blue | covenant | merge | Way of Blue |  | Blue Seal | Way of Blue | | | medium | multiplayer-thread
+covenant.darkmoon | covenant | merge | Blade of the Darkmoon | Darkmoon Blade Covenant Ring |  | Blade of the Darkmoon | | | medium | multiplayer-thread
