@@ -8,7 +8,8 @@ namespace minimap {
 // One map block's minimap, as the launcher's map export writes it:
 // %LocalAppData%\DSCollection\maps\<game>\<mapid>.minimap.txt
 //   map <mapid> <minX> <maxZ> <metresPerPixel> <width> <height>
-//   floor <index> <minY> <maxY> <png>        (one per height band; each PNG is width x height)
+//   floor <index> <minY> <maxY> <png>        (one per height band; each PNG is width x height;
+//                                            no floor lines = one level, image <mapid>.png)
 // Pixel = ((x - minX) / mpp, (maxZ - z) / mpp) from the game's x/z (y is up).
 struct Floor {
     int index = 0;

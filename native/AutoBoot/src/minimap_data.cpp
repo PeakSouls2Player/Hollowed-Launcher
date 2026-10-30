@@ -38,6 +38,14 @@ BlockMap ParseBlockMap(const std::string& text) {
             if (!f.fail() && !fl.png.empty()) m.floors.push_back(fl);
         }
     }
+    // A map with one level has no floor lines; its image is <mapid>.png.
+    if (m.floors.empty() && !m.mapId.empty()) {
+        Floor only;
+        only.minY = -1e9f;
+        only.maxY = 1e9f;
+        only.png = m.mapId + ".png";
+        m.floors.push_back(only);
+    }
     return m;
 }
 

@@ -30,7 +30,10 @@ int main() {
     CHECK(m.PickFloor(100) == 1);    // above everything: nearest
     CHECK(m.PickFloor(-50) == 0);
     CHECK(!ParseBlockMap("map x 0 0 0 10 10\nfloor 0 0 1 a.png").Valid());  // 0 m per pixel
-    CHECK(!ParseBlockMap("map x 0 0 1 10 10").Valid());                      // no floors
+    BlockMap single = ParseBlockMap("map m31_00_00_00 0 0 1 10 10");      // one level: <mapid>.png
+    CHECK(single.Valid() && single.floors.size() == 1 && single.floors[0].png == "m31_00_00_00.png");
+    CHECK(single.PickFloor(-500) == 0 && single.PickFloor(500) == 0);
+    CHECK(!ParseBlockMap("floor 0 0 1 a.png").Valid());                      // no map line
     CHECK(MapIdFromDecimal(30010000) == "m30_01_00_00");
     CHECK(MapIdFromDecimal(40000000) == "m40_00_00_00");
     CHECK(MapIdFromDecimal(0).empty());
