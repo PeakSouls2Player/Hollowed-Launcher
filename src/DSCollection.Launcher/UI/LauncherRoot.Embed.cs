@@ -21,6 +21,10 @@ public partial class LauncherRoot
     Game? _embedGame;
     DateTime _embedSince;
     bool _embedWatching;
+    // The booting game's process, found during the boot. Its window is adopted only when the boot reaches the world:
+    // touching the window earlier undid DS2's transparent hidden boot (real run 4), and dscboot keeps the game hidden
+    // until the launcher has adopted it (embed::WaitForLauncher).
+    int _pendingPid;
     DisplayServer.WindowMode _embedSavedMode;
     bool _embedSavedModeKept;
     ColorRect _gameStage = null!;
@@ -100,7 +104,17 @@ public partial class LauncherRoot
     /// <summary>The boot showed the world (dscboot STAGE world), or the launch ended: the game comes on screen.</summary>
     void RevealEmbedded()
     {
-        if (!OperatingSystem.IsWindows() || _gameHost is not { Game: not 0 } host || host.Shown || _inGame) return;
+        if (!OperatingSystem.IsWindows() || _gameHost is not { } host || _inGame) return;
+        if (_pendingPid != 0)
+        {
+            nint window = GameWindowHost.FindMainWindow(_pendingPid);
+            if (window == 0) return;
+            if (host.Game != 0 && host.Game != window) host.Release();
+            if (!host.Adopt(window)) return;
+            GD.Print($"Embed: adopted the {_embedGame} window (pid {_pendingPid})");
+            _pendingPid = 0;
+        }
+        if (host.Game == 0 || host.Shown) return;
         ShowEmbeddedGame();
     }
 
@@ -110,6 +124,7 @@ public partial class LauncherRoot
         if (!started)
         {
             _embedWatching = false;
+            _pendingPid = 0;
             if (!Embedded) EndEmbedding();
             return;
         }
@@ -231,27 +246,22 @@ public partial class LauncherRoot
 
             if (Root._embedWatching && Root._embedGame is { } game)
             {
-                // The next game's window (a travel: the previous one may still be closing).
+                // The next game's process (a travel: the previous one may still be closing).
                 int previous = host.GameProcessId;
                 foreach (var p in Process.GetProcessesByName(GameProcesses.ProcessName(game)))
                 {
                     using (p)
                     {
                         if (p.Id == previous || !StartedSince(p, Root._embedSince)) continue;
-                        nint window = GameWindowHost.FindMainWindow(p.Id);
-                        if (window == 0) continue;
-                        if (previous != 0) host.Release();
-                        if (host.Adopt(window))
-                        {
-                            Root._embedWatching = false;
-                            GD.Print($"Embed: adopted the {game} window (pid {p.Id})");
-                        }
+                        Root._pendingPid = p.Id;
+                        Root._embedWatching = false;
+                        GD.Print($"Embed: found the {game} process (pid {p.Id}); its window is adopted at the world");
                         break;
                     }
                 }
                 if (Root._embedWatching && DateTime.Now - Root._embedSince > TimeSpan.FromSeconds(120)) Root._embedWatching = false;
             }
-            else if (Root._attachLog is { } log && host is { Game: not 0, Shown: false } && !Root._inGame && BootReachedWorld(log, Root._attachLogFrom))
+            else if (Root._attachLog is { } log && Root._pendingPid != 0 && !Root._inGame && BootReachedWorld(log, Root._attachLogFrom))
             {
                 Root._attachLog = null;
                 Root.RevealEmbedded();
@@ -282,7 +292,7 @@ public partial class LauncherRoot
                 if (f.Length <= from) return false;
                 f.Seek(from, SeekOrigin.Begin);
                 string text = new StreamReader(f).ReadToEnd();
-                return text.Contains("STAGE world") || text.Contains("RESULT ");
+                return text.Contains("STAGE world") || text.Contains("RESULT ") || text.Contains("embed: waiting for the launcher");
             }
             catch (IOException) { return false; }
         }

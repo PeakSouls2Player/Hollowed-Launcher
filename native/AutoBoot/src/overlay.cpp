@@ -138,6 +138,9 @@ static std::atomic<int> g_selectTab{-1};              // the self-test picks pan
 static std::atomic<bool> g_launcherShown{false};   // open, and the launcher window is the overlay
 static std::atomic<bool> g_launcherTookFocus{false};
 static ULONGLONG g_launcherShownAt = 0;
+// DSR and DS2: no built-in panel yet (its game calls are DS3's), only the launcher over the game
+// (Play inside the launcher). Opening does nothing when the launcher cannot be the overlay.
+static bool g_launcherOnly = false;
 static std::atomic<int> g_windowed{-1};             // swap chain windowed: 1, exclusive fullscreen: 0
 static std::string g_toastText;  // under g_modelMutex
 static ULONGLONG g_toastUntil = 0;
@@ -355,6 +358,13 @@ static bool UseLauncher(unsigned long* pid) {
 }
 
 static void SetOpen(bool open) {
+    if (open && g_launcherOnly && !g_open) {
+        unsigned long pid = 0;
+        if (!UseLauncher(&pid)) {
+            Log("overlay: the launcher can't come up over the game now (no link, or exclusive fullscreen); nothing opened");
+            return;
+        }
+    }
     if (g_open.exchange(open) == open) return;
     xinput::SetBlockGame(open);
     gamegate::SetClosed(open);
@@ -765,17 +775,23 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             if (fg && fg != g_hwnd) g_launcherTookFocus = true;
             else if (g_launcherTookFocus) SetOpen(false);
             else if (GetTickCount64() - g_launcherShownAt > 3000) {
-                Log("overlay: the launcher did not come up; using the built-in panel");
+                Log("overlay: the launcher did not come up; %s", g_launcherOnly ? "closed" : "using the built-in panel");
                 g_launcherShown = false;
                 embed::SetLiveFrameWanted(false);
                 if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, false);
                 pipe::Send({"overlay", "closed"});
-                {
-                    std::lock_guard<std::mutex> lock(g_modelMutex);
-                    if (g_model) g_model->ForgetLauncher();
+                if (g_launcherOnly) {
+                    g_open = false;
+                    xinput::SetBlockGame(false);
+                    gamegate::SetClosed(false);
+                } else {
+                    {
+                        std::lock_guard<std::mutex> lock(g_modelMutex);
+                        if (g_model) g_model->ForgetLauncher();
+                    }
+                    g_open = false;
+                    SetOpen(true);
                 }
-                g_open = false;
-                SetOpen(true);
             }
         } else if (g_config.enabled && g_inWorld) {
             HandleToggles();
@@ -1059,13 +1075,14 @@ DWORD WINAPI Run(LPVOID) {
     g_game = DetectGame();
     if (g_game != GameId::Ds3) {
         // The panel's game calls (travel, quitout) are DS3-only so far (docs/research/overlay.md,
-        // plan step 4); DSR and DS2 get the minimap HUD alone.
-        if (!minimap::Enabled() || (g_game != GameId::Dsr && g_game != GameId::Ds2)) {
+        // plan step 4); DSR and DS2 get the minimap HUD and the launcher over the game.
+        if ((!minimap::Enabled() && !g_config.enabled) || (g_game != GameId::Dsr && g_game != GameId::Ds2)) {
             Log("overlay: not available for %s yet", GameName(g_game));
             return 0;
         }
-        if (g_config.enabled) Log("overlay: panel not available for %s yet; minimap only", GameName(g_game));
-        g_config.enabled = false;
+        // The launcher over the game works for any game; only the built-in panel is DS3's.
+        g_launcherOnly = g_config.enabled;
+        if (g_config.enabled) Log("overlay: panel not available for %s; launcher mode only", GameName(g_game));
         g_config.selftest = false;
     }
     static Model model(GameName(g_game));

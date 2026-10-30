@@ -41,6 +41,11 @@ bool Adopted(HWND hwnd);
 // running and rendering, as in the hidden boot), so the launcher underneath shows.
 void Park(HWND hwnd, bool parked);
 
+// At the end of the hidden boot, before the game is shown: the launcher adopts the window only
+// now (adopting it earlier undid DS2's transparent hiding), so wait for that, at most timeoutMs.
+// Logs "embed: waiting for the launcher" first, which the launcher's attach test also reads.
+void WaitForLauncher(DWORD timeoutMs);
+
 // The live picture for the launcher, written to the file mapping Local\DSCollection.GameFrame:
 // a 32-byte header {uint32 magic 'DSCF', uint32 seq, uint32 width, uint32 height, uint32 stride,
 // uint32 pid, 2 x reserved} then rows of BGRA. Downscaled to at most kLiveWidth wide.

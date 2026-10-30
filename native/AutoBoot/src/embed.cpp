@@ -137,6 +137,27 @@ void Park(HWND hwnd, bool parked) {
     Log("embed: game window %s (%s)", parked ? "cloaked under the launcher" : "shown again", SUCCEEDED(hr) ? "ok" : "refused");
 }
 
+static BOOL CALLBACK AnyAdopted(HWND hwnd, LPARAM found) {
+    if (Ours(hwnd) && IsWindowVisible(hwnd) && Adopted(hwnd)) {
+        *reinterpret_cast<bool*>(found) = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+void WaitForLauncher(DWORD timeoutMs) {
+    if (!Enabled()) return;
+    Log("embed: waiting for the launcher to adopt the game window");
+    ULONGLONG start = GetTickCount64();
+    bool found = false;
+    while (true) {
+        EnumWindows(AnyAdopted, reinterpret_cast<LPARAM>(&found));
+        if (found || GetTickCount64() - start >= timeoutMs) break;
+        Sleep(20);
+    }
+    Log("embed: %s after %llums", found ? "adopted by the launcher" : "not adopted; showing the game anyway", GetTickCount64() - start);
+}
+
 bool FocusInGame() {
     HWND game = Embedded();
     return game && FocusInside(GetAncestor(game, GA_ROOT), game);

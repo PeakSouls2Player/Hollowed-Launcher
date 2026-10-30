@@ -448,6 +448,8 @@ static DWORD WINAPI Run(LPVOID) {
         if (c.warpBonfire) WarpToBonfire(c, state);
         if (c.revealDelayMs) Sleep(c.revealDelayMs);
         Stage(4, "world");
+        // Play inside the launcher: it adopts the window on STAGE world; stay hidden until it has.
+        embed::WaitForLauncher(2000);
     }
     cloak::End();
     // The overlay reads the pad and blocks game input through the same hooks, so they stay.
