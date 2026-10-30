@@ -76,8 +76,47 @@ public sealed class WikitextTests
         Assert.Contains(("Weight", "1.5"), doc.Infobox);
         Assert.Contains(("Type", "[url=page:Daggers]Dagger[/url]"), doc.Infobox);
         Assert.DoesNotContain(doc.Infobox, kv => kv.Label == "Image");
-        Assert.Equal("A small  blade.", doc.Bbcode);
+        Assert.Equal("A small blade.", doc.Bbcode);
     }
+
+    [Fact]
+    public void Render_BossPage_NamesTabsAndEquipment()
+    {
+        var doc = Wikitext.Render("""
+            <tabber>
+            |-|Halflight =
+            {{DaSIIIEnemy
+            |name = Halflight, Spear of the Church
+            |image = Halflight.jpg
+            |hp = 3,379 <br /> 3,430
+            |souls = 80,000
+            }}
+            |-|Argo =
+            {{DaSIIIEnemy
+            |name = Judicator Argo
+            |image = Argo.jpg
+            |hp = 3,331
+            }}
+            </tabber>
+            The {{Japanese|'''Spear of the Church'''|教会の槍|lead=yes}} is a boss in {{DaSIIIK}}. {{PAGENAME}} again.
+            {{NPC Equip
+            | RH1 = Frayed Blade | RH1-upg = 5 | RH1-img = Frayed Blade.png
+            | LH1 = Knight Shield (Dark Souls III){{!}}Knight Shield | LH1-upg = 10 | LH1-img = Knight Shield (DSIII).png
+            | chest = Antiquated Plain Garb | chest-upg = | chest-img = Antiquated Plain Garb.png
+            }}
+            """, "Spear of the Church");
+        Assert.Contains(("Name", "Halflight, Spear of the Church"), doc.Infobox);
+        Assert.Contains(("Hp", "3,379\n3,430"), doc.Infobox);
+        Assert.DoesNotContain(doc.Infobox, r => r.Value.Contains("Argo") || r.Label.Contains("Img") || r.Label.StartsWith("RH"));
+        Assert.Equal("The Spear of the Church is a boss in Crown of the Ivory King. Spear of the Church again.", doc.Summary);
+        var equipment = Assert.Single(doc.Infobox, r => r.Label == "Equipment").Value;
+        Assert.Equal("Frayed Blade +5\nKnight Shield +10\nAntiquated Plain Garb", Wikitext.PlainText(equipment));
+        Assert.Contains("[url=page:Knight Shield (Dark Souls III)]Knight Shield[/url]", equipment);
+    }
+
+    [Fact]
+    public void Render_AllBulletsPage_SummaryIsTheFirstItem() =>
+        Assert.Equal("The Lost Sinner is a boss.", Wikitext.Render("== Information ==\n* The Lost Sinner is a [[boss]].\n* She wields a sword.").Summary);
 
     [Fact]
     public void Render_QuotesTablesAndEscapesBrackets()
