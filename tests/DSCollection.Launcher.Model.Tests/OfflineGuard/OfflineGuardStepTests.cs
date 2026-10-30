@@ -44,7 +44,7 @@ public sealed class OfflineGuardStepTests : IDisposable
         Assert.False(r.Ok);
         Assert.Contains("FromSoftware's servers", r.Message);
         Assert.Contains("Go Offline", r.Message);
-        Assert.Contains("Multiplayer tab", r.Message);
+        Assert.Contains("Online tab", r.Message);
         Assert.False(g.OfflineConfirmedFor(Game.Dsr));
         Assert.False(g.LastResult(Game.Dsr)!.Allowed);
     }
