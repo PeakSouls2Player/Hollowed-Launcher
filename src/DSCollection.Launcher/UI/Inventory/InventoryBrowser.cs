@@ -297,6 +297,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             var glow = WorldStyle.For(g).Glow;
             b.AddThemeColorOverride("font_pressed_color", glow);
             b.AddThemeColorOverride("font_hover_pressed_color", glow);
+            GameEmblem.OnButton(b, g, 20, dimIdle: true);
         }
         b.Pressed += () => { _world = game; RefreshGrid(); };
         _chips[game?.ToString() ?? "All"] = b;
