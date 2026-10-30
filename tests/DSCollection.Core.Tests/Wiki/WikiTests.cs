@@ -1,0 +1,356 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using DSCollection.Core.Lore;
+using DSCollection.Core.Model;
+using DSCollection.Core.Wiki;
+
+namespace DSCollection.Core.Tests.Wiki;
+
+public sealed class WikitextTests
+{
+    [Fact]
+    public void Render_KeepsHeadingsListsLinksAndEmphasis()
+    {
+        var doc = Wikitext.Render("""
+            '''Siegward''' is a knight of [[Catarina]]. He loves [[Siegbräu|ale]] and [[Onion]]s.
+
+            == Questline ==
+            * Meet him in the [[Undead Settlement (Dark Souls III)|]].
+            ** Help him with the ''Fire Demon''.
+            """);
+        Assert.Contains("[b]Siegward[/b]", doc.Bbcode);
+        Assert.Contains("[url=page:Catarina]Catarina[/url]", doc.Bbcode);
+        Assert.Contains("[url=page:Siegbräu]ale[/url]", doc.Bbcode);
+        Assert.Contains("[url=page:Onion]Onions[/url]", doc.Bbcode); // link trail
+        Assert.Contains("[url=page:Undead Settlement (Dark Souls III)]Undead Settlement[/url]", doc.Bbcode); // pipe trick
+        Assert.Contains("•  Meet him", doc.Bbcode);
+        Assert.Contains("    •  Help him with the [i]Fire Demon[/i]", doc.Bbcode);
+        Assert.Equal(["Questline"], doc.Sections);
+        Assert.StartsWith("Siegward is a knight of Catarina", doc.Summary);
+        Assert.Contains("Undead Settlement (Dark Souls III)", doc.Links);
+    }
+
+    [Fact]
+    public void Render_TurnsInfoboxIntoPairsAndDropsImagesRefsAndCategories()
+    {
+        var doc = Wikitext.Render("""
+            {{Infobox weapon
+            |image = Dagger.png
+            |name = Dagger
+            |weight = 1.5
+            |type = [[Daggers|Dagger]]
+            }}
+            A small [[File:Dagger.png|thumb|A [[dagger]] picture]] blade.<ref>Patch notes</ref>
+            {{Stub}}
+            [[Category:Dark Souls III: Weapons]]
+            """);
+        Assert.Contains(("Name", "Dagger"), doc.Infobox);
+        Assert.Contains(("Weight", "1.5"), doc.Infobox);
+        Assert.Contains(("Type", "[url=page:Daggers]Dagger[/url]"), doc.Infobox);
+        Assert.DoesNotContain(doc.Infobox, kv => kv.Label == "Image");
+        Assert.Equal("A small  blade.", doc.Bbcode);
+    }
+
+    [Fact]
+    public void Render_QuotesTablesAndEscapesBrackets()
+    {
+        var doc = Wikitext.Render("""
+            {{Quote|Ring named after Havel the Rock.<br>Boosts equip load.}}
+
+            {| class="wikitable"
+            ! Name !! Effect
+            |-
+            | [[Havel's Ring]] || style="x" | +50% load
+            |}
+            Text with [brackets] & &amp; entities.
+            """);
+        Assert.Contains("[i][color=#d8cfbd]Ring named after Havel the Rock.\nBoosts equip load.[/color][/i]", doc.Bbcode);
+        Assert.Contains("[table=2]", doc.Bbcode);
+        Assert.Contains("[cell padding=6,2,6,2][url=page:Havel's Ring]Havel's Ring[/url][/cell][cell padding=6,2,6,2]+50% load[/cell]", doc.Bbcode);
+        Assert.Contains("Text with [lb]brackets] & & entities.", doc.Bbcode);
+    }
+
+    [Fact]
+    public void Render_SurvivesBrokenMarkup()
+    {
+        var doc = Wikitext.Render("{{Unclosed | [[Link without end ''' {| |- || <div> &bogus;");
+        Assert.NotNull(doc.Bbcode);
+    }
+}
+
+public sealed class WikiClassifierTests
+{
+    [Theory]
+    [InlineData("Darksign (Dark Souls III)", new string[0], Game.Ds3)]
+    [InlineData("Estus Flask (Dark Souls II)", new string[0], Game.Ds2)]
+    [InlineData("Havel's Ring", new[] { "Dark Souls: Rings" }, Game.Dsr)]
+    [InlineData("Zweihander", new[] { "Dark Souls III: Weapons", "Dark Souls Wiki stubs" }, Game.Ds3)]
+    [InlineData("Old Iron King", new[] { "Dark Souls II: Bosses", "Crown of the Old Iron King" }, Game.Ds2)]
+    public void GameOf_ReadsSuffixesAndCategories(string title, string[] cats, Game expected) =>
+        Assert.Equal(expected, WikiClassifier.GameOf(title, cats, null));
+
+    [Fact]
+    public void GameOf_SeveralGamesOrNoneIsNull() =>
+        Assert.Null(WikiClassifier.GameOf("Patches", ["Dark Souls: Characters", "Dark Souls III: Characters"], null));
+
+    [Fact]
+    public void KindAndBaseTitle()
+    {
+        Assert.Equal(WikiKind.Boss, WikiClassifier.KindOf("Vordt", ["Dark Souls III: Bosses", "Dark Souls III: Enemies"]));
+        Assert.Equal(WikiKind.Npc, WikiClassifier.KindOf("Siegward", ["Dark Souls III: Non-Player Characters"]));
+        Assert.Equal(WikiKind.Ring, WikiClassifier.KindOf("Havel's Ring", ["Dark Souls: Rings", "Items"]));
+        Assert.Equal("Darksign", WikiClassifier.BaseTitle("Darksign (Dark Souls III)"));
+        Assert.Equal("Ring (band)", WikiClassifier.BaseTitle("Ring (band)"));
+    }
+}
+
+public sealed class WikiImportTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "dsc-wiki-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+    }
+
+    /// <summary>A tiny MediaWiki: answers allpages, redirects and content queries from a dictionary, with paging.</summary>
+    sealed class FakeWiki : HttpMessageHandler
+    {
+        public readonly Dictionary<string, (long Rev, string Text, string[] Cats)> Pages = new();
+        public readonly List<(string, string)> Redirects = [];
+        public readonly List<Dictionary<string, string>> Requests = [];
+        public int RateLimitFirst;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var form = (await request.Content!.ReadAsStringAsync(ct)).Split('&')
+                .Select(kv => kv.Split('=')).ToDictionary(kv => WebUtility.UrlDecode(kv[0]), kv => WebUtility.UrlDecode(kv[1]));
+            Requests.Add(form);
+            Assert.True(request.Headers.UserAgent.ToString().Contains("DSCollection"));
+            if (RateLimitFirst-- > 0) return new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new(TimeSpan.Zero) } };
+            object body;
+            if (form.TryGetValue("titles", out var titles))
+                body = new
+                {
+                    query = new
+                    {
+                        pages = titles.Split('|').Where(Pages.ContainsKey).Select(t => new
+                        {
+                            title = t,
+                            revisions = new[] { new { revid = Pages[t].Rev, timestamp = "2026-10-01T00:00:00Z", slots = new { main = new { content = Pages[t].Text } } } },
+                            categories = Pages[t].Cats.Select(c => new { title = "Category:" + c }).ToArray(),
+                        }).ToArray(),
+                    },
+                };
+            else if (form.GetValueOrDefault("gapfilterredir") == "redirects")
+                body = new { query = new { redirects = Redirects.Select(r => new { from = r.Item1, to = r.Item2 }).ToArray() } };
+            else
+            {
+                // Two pages per "batch" so continuation is exercised.
+                var all = Pages.Keys.Order(StringComparer.Ordinal).ToList();
+                int from = form.TryGetValue("gapcontinue", out var c) ? all.IndexOf(c) : 0;
+                var slice = all.Skip(from).Take(2).ToList();
+                var pages = slice.Select(t => new { title = t, lastrevid = Pages[t].Rev }).ToArray();
+                body = from + 2 < all.Count
+                    ? new { query = new { pages }, @continue = (object)new { gapcontinue = all[from + 2], @continue = "gapcontinue||" } }
+                    : new { query = new { pages } };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+        }
+    }
+
+    [Fact]
+    public async Task Import_FetchesEverythingThenOnlyChanges_AndHonoursRetryAfter()
+    {
+        var wiki = new FakeWiki { RateLimitFirst = 1 };
+        wiki.Pages["Darksign (Dark Souls III)"] = (10, "Returns you to a bonfire.", ["Dark Souls III: Items"]);
+        wiki.Pages["Estus Flask"] = (11, "Heals.", ["Dark Souls: Items"]);
+        wiki.Pages["Siegward of Catarina"] = (12, "== Questline ==\n* Meet him.\n* Free him from his cell.", ["Dark Souls III: Non-Player Characters"]);
+        wiki.Redirects.Add(("Siegward", "Siegward of Catarina"));
+        var store = WikiStore.For(WikiSource.Fandom, _dir);
+        var client = new MediaWikiClient(new HttpClient(wiki), WikiSource.Fandom, TimeSpan.Zero);
+
+        var info = await WikiImporter.ImportAsync(WikiSource.Fandom, client, store);
+        Assert.Equal(3, info.Pages);
+        Assert.Equal(1, info.Redirects);
+        Assert.True(info.Complete);
+        Assert.Equal("CC BY-SA 3.0", info.License);
+
+        var lib = WikiLibrary.Load(_dir, [WikiSource.Fandom]);
+        var page = lib.Find("Siegward");
+        Assert.NotNull(page);
+        Assert.Equal(Game.Ds3, page!.Game);
+        Assert.Equal(WikiKind.Npc, page.Kind);
+        Assert.Equal("Darksign (Dark Souls III)", lib.Find("Darksign", Game.Ds3)!.Title);
+        Assert.Contains("CC BY-SA 3.0", lib.CreditOf(page));
+        Assert.Contains("https://darksouls.fandom.com/wiki/Siegward_of_Catarina?action=history", lib.CreditOf(page));
+
+        // Second run: one page changed, one deleted -> one content request for one title.
+        wiki.Pages["Estus Flask"] = (20, "Heals more.", ["Dark Souls: Items"]);
+        wiki.Pages.Remove("Darksign (Dark Souls III)");
+        wiki.Requests.Clear();
+        info = await WikiImporter.ImportAsync(WikiSource.Fandom, client, store);
+        var content = wiki.Requests.Where(r => r.ContainsKey("titles")).ToList();
+        Assert.Single(content);
+        Assert.Equal("Estus Flask", content[0]["titles"]);
+        Assert.Equal(2, info.Pages);
+        Assert.Equal("Heals more.", WikiLibrary.Load(_dir, [WikiSource.Fandom]).Find("Estus Flask")!.Wikitext);
+    }
+
+    [Fact]
+    public async Task Import_ResumesFromPendingPages()
+    {
+        var wiki = new FakeWiki();
+        for (int i = 0; i < 5; i++) wiki.Pages[$"Page {i}"] = (i + 1, $"Text {i}", []);
+        var store = WikiStore.For(WikiSource.Fandom, _dir);
+        // An earlier run got as far as Page 0 and Page 1 before it was stopped.
+        store.AppendPending([new WikiPage("fandom", "Page 0", 1, default, [], "Text 0"), new WikiPage("fandom", "Page 1", 2, default, [], "Text 1")]);
+        File.AppendAllText(Path.Combine(store.Folder, "pending.jsonl"), "{\"cut sho");
+
+        var client = new MediaWikiClient(new HttpClient(wiki), WikiSource.Fandom, TimeSpan.Zero);
+        var info = await WikiImporter.ImportAsync(WikiSource.Fandom, client, store);
+        Assert.Equal(5, info.Pages);
+        var asked = wiki.Requests.Where(r => r.ContainsKey("titles")).SelectMany(r => r["titles"].Split('|')).ToList();
+        Assert.DoesNotContain("Page 0", asked);
+        Assert.DoesNotContain("Page 1", asked);
+        Assert.False(File.Exists(Path.Combine(store.Folder, "pending.jsonl")));
+    }
+
+    [Fact]
+    public void ImportDump_ReadsArticlesAndRedirects()
+    {
+        string xml = Path.Combine(_dir, "dump.xml");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(xml, """
+            <mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/">
+              <page><title>Solaire of Astora</title><ns>0</ns><id>5</id>
+                <revision><id>777</id><timestamp>2026-01-02T03:04:05Z</timestamp><contributor><username>A</username><id>9</id></contributor>
+                <text bytes="10">Praise the sun. [[Category:Dark Souls: Characters]]</text></revision></page>
+              <page><title>Solaire</title><ns>0</ns><id>6</id><redirect title="Solaire of Astora" />
+                <revision><id>778</id><text>#REDIRECT [[Solaire of Astora]]</text></revision></page>
+              <page><title>Template:Infobox</title><ns>10</ns><id>7</id><revision><id>779</id><text>x</text></revision></page>
+            </mediawiki>
+            """);
+        var store = WikiStore.For(WikiSource.Fandom, _dir);
+        var info = WikiImporter.ImportDump(WikiSource.Fandom, xml, store);
+        Assert.Equal(1, info.Pages);
+        var lib = WikiLibrary.Load(_dir, [WikiSource.Fandom]);
+        var page = lib.Find("Solaire")!;
+        Assert.Equal(777, page.RevisionId);
+        Assert.Equal(Game.Dsr, page.Game);
+        Assert.Equal(WikiKind.Npc, page.Kind);
+    }
+}
+
+public sealed class LoreTests
+{
+    static GameCharacter Character(Game game, params InventoryItem[] items) => new()
+    {
+        Game = game, Slot = 0, Name = "Test", SoulLevel = 1, Stats = [], Inventory = items,
+    };
+
+    static readonly LoreEntry[] Entries =
+    [
+        new(Game.Ds3, ItemCategory.Weapon, 2240000, "Onyx Blade", null, "Elfriede's sword.", [2240000, 2240100]),
+        new(Game.Ds3, ItemCategory.Goods, 744, "Soul of Sister Friede", "One of the twisted souls", "Soul of Sister Friede.", [744]),
+        new(Game.Ds3, ItemCategory.Ring, 20023, "Havel's Ring+3", null, "A ring for warriors.", [20023]),
+        new(Game.Dsr, ItemCategory.Ring, 100, "Havel's Ring", null, "Named after Havel the Rock.", [100]),
+        new(Game.Dsr, ItemCategory.Weapon, 100000, "Dagger", null, "A small dagger.", [100000, 100100]),
+    ];
+
+    [Fact]
+    public void Unlocked_FromInventoryWithUpgradesAndInfusions_AndFromFelledBosses()
+    {
+        var codex = new LoreCodex(Entries,
+            [Character(Game.Ds3, new InventoryItem(ItemCategory.Weapon, 2240103, 1)), Character(Game.Dsr, new InventoryItem(ItemCategory.Weapon, 100105, 1))],
+            [new CodexBoss(Game.Ds3, "sister-friede", "Sister Friede", "Painted World of Ariandel", Felled: true)]);
+        Assert.True(codex.IsUnlocked(Entries[0])); // Heavy Onyx Blade+3
+        Assert.True(codex.IsUnlocked(Entries[4])); // Crystal Dagger+5
+        Assert.True(codex.IsUnlocked(Entries[1])); // boss felled
+        Assert.False(codex.IsUnlocked(Entries[3]));
+        Assert.Same(Entries[1], codex.Bosses.Single().Soul);
+        Assert.Equal(3, codex.UnlockedCount());
+    }
+
+    [Fact]
+    public void Counterparts_MatchNamesAcrossGames() =>
+        Assert.Equal([Entries[3]], new LoreCodex(Entries, [], []).Counterparts(Entries[2]));
+
+    [Fact]
+    public void Tidy_JoinsWrappedLines() =>
+        Assert.Equal("Ring named after Havel the Rock.\n\nBoosts load.", GameText.Tidy(" \nRing named after\nHavel the Rock.\n\nBoosts load."));
+
+    static readonly string Uploads = "/mnt/user-data/uploads";
+
+    /// <summary>Runs against real game text when it is on this machine (never committed: it is FromSoftware's).</summary>
+    [Fact]
+    public void RealGameText_WhenAvailable()
+    {
+        string dsr = Path.Combine(Uploads, "DARK SOULS REMASTERED", "msg", "ENGLISH", "item.msgbnd.dcx");
+        string ds3 = Path.Combine(Uploads, "Modding", "BonfireCollection", "data", "ds3", "msg", "engus", "item_dlc2.msgbnd.dcx");
+        string ds2 = Path.Combine(Uploads, "Modding", "BonfireCollection", "data", "ds2", "menu", "text", "english");
+        if (!File.Exists(dsr) || !File.Exists(ds3) || !Directory.Exists(ds2)) return;
+
+        var dsrText = GameText.ReadDsr(dsr);
+        Assert.Contains(dsrText, e => e.Name == "Havel's Ring" && e.Text.Contains("Havel the Rock"));
+        Assert.Contains(dsrText, e => e.Name == "Soul of Gwyn, Lord of Cinder" && e.IsBossSoul);
+        var ds3Text = GameText.ReadDs3(ds3);
+        var onyx = Assert.Single(ds3Text, e => e.Name == "Onyx Blade");
+        Assert.Contains(2240100, onyx.Ids);
+        Assert.Contains(ds3Text, e => e.Name == "Soul of Sister Friede" && e.IsBossSoul);
+        var ds2Text = GameText.ReadDs2(ds2);
+        Assert.Contains(ds2Text, e => e.Name == "Dagger" && e.Category == ItemCategory.Weapon);
+        Assert.DoesNotContain(ds2Text, e => e.Name == "no text");
+
+        var codex = new LoreCodex([.. dsrText, .. ds2Text, .. ds3Text], [],
+            [new CodexBoss(Game.Dsr, "gwyn", "Gwyn, Lord of Cinder", "Kiln", true), new CodexBoss(Game.Ds2, "the-last-giant", "The Last Giant", "Forest", false)]);
+        Assert.Equal("Soul of Gwyn, Lord of Cinder", codex.Bosses[0].Soul?.Name);
+        Assert.Equal("Soul of the Last Giant", codex.Bosses[1].Soul?.Name);
+        Assert.Contains(codex.Counterparts(ds3Text.First(e => e.Name == "Havel's Ring")), e => e.Game == Game.Dsr);
+    }
+}
+
+public sealed class NpcQuestTests
+{
+    [Fact]
+    public void NpcsFile_ParsesAndStepsComeFromTheQuestSection()
+    {
+        var npcs = NpcQuests.Load();
+        Assert.Contains(npcs.Npcs, n => n.Game == Game.Ds3 && n.Name == "Siegward of Catarina" && n.FirstMet == "Undead Settlement");
+        Assert.All(npcs.Npcs, n => Assert.False(string.IsNullOrWhiteSpace(n.WikiTitle)));
+
+        var page = new WikiPage("fandom", "Siegward of Catarina", 1, default, [], """
+            Intro text.
+            == Location ==
+            Somewhere.
+            == Questline ==
+            * Ride the elevator in the [[Undead Settlement (Dark Souls III)|]] and kill the Fire Demon.
+            * Fight [[Yhorm the Giant]] together.
+            === Notes ===
+            * A sub-note that belongs to the quest.
+            == Trivia ==
+            * Not a step.
+            """);
+        var steps = NpcQuests.StepsFrom(page, ["Yhorm the Giant", "Pontiff Sulyvahn"]);
+        Assert.Equal(3, steps.Count);
+        Assert.Equal(["Yhorm the Giant"], steps[1].Bosses);
+        Assert.DoesNotContain(steps, s => s.Bbcode.Contains("Not a step"));
+    }
+
+    [Fact]
+    public void Ticks_PersistByStepText()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "dsc-npc-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var npc = new Npc(Game.Ds3, "Anri of Astora", null, null, "Anri of Astora");
+            var step = new QuestStep("abc", "Meet Anri", []);
+            new NpcQuests([npc], path).SetDone(npc, step, true);
+            var again = new NpcQuests([npc], path);
+            Assert.True(again.IsDone(npc, step));
+            Assert.Equal(1, again.DoneCount(npc, [step, new QuestStep("def", "x", [])]));
+        }
+        finally { File.Delete(path); }
+    }
+}

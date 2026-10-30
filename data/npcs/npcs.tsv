@@ -1,0 +1,40 @@
+# NPCs with questlines, for the Codex's NPC Quests tab. Written for DSCollection (not copied from a wiki).
+# The steps themselves come from the NPC's page in the imported wiki (its Quest / Questline / Walkthrough section);
+# this file only says who to list, where you first meet them and what is easy to miss. Leave first_met empty rather
+# than guess. wiki = page title on the Dark Souls Wiki (the game suffix is added when the page has one).
+game	npc	first_met	watch_out	wiki
+dsr	Solaire of Astora	Undead Burg	Take the Sunlight Maggot in Lost Izalith before he finds it, or he goes hollow.	Solaire of Astora
+dsr	Siegmeyer of Catarina	Sen's Fortress	Talk to him every time you meet him; his story continues in Anor Londo, Blighttown and Lost Izalith.	Siegmeyer of Catarina
+dsr	Lautrec of Carim	Undead Parish (shackled in a cell)	Freed, he later kills the Fire Keeper at Firelink Shrine.	Knight Lautrec of Carim
+dsr	Big Hat Logan	Sen's Fortress (locked cell)	Free him with the Cage Key; he moves on to Firelink Shrine and the Duke's Archives.	Big Hat Logan
+dsr	Griggs of Vinheim	Lower Undead Burg (locked room)	Free him to learn sorceries; he follows Logan's path.	Griggs of Vinheim
+dsr	Laurentius of the Great Swamp	The Depths (inside a barrel)	Free him to learn pyromancy at Firelink Shrine.	Laurentius of the Great Swamp
+dsr	Rhea of Thorolund			Rhea of Thorolund
+dsr	Domhnall of Zena	The Depths		Domhnall of Zena
+dsr	Crestfallen Warrior	Firelink Shrine		Crestfallen Warrior
+ds2	Lucatiel of Mirrah			Lucatiel of Mirrah
+ds2	Benhart of Jugo			Benhart of Jugo
+ds2	Pate			Pate
+ds2	Creighton the Wanderer			Creighton the Wanderer
+ds2	Vengarl			Vengarl
+ds2	Felkin the Outcast	Huntsman's Copse		Felkin the Outcast
+ds2	Licia of Lindeldt	Heide's Tower of Flame		Licia of Lindeldt
+ds2	Navlaan			Navlaan
+ds2	Bell Keeper			Bell Keeper
+ds2	Gilligan	Majula		Gilligan
+ds2	Rosabeth of Melfia	Forest of Fallen Giants (petrified)	Free her with a Fragrant Branch of Yore.	Rosabeth of Melfia
+ds3	Siegward of Catarina	Undead Settlement	He only joins the Yhorm the Giant fight if you followed him through Irithyll and freed him from Irithyll Dungeon.	Siegward of Catarina
+ds3	Anri of Astora	Road of Sacrifices		Anri of Astora
+ds3	Horace the Hushed	Road of Sacrifices		Horace the Hushed
+ds3	Sirris of the Sunless Realms	Firelink Shrine		Sirris of the Sunless Realms
+ds3	Greirat of the Undead Settlement	High Wall of Lothric (locked cell)	Free him with the Cell Key; his trips to sell goods can kill him.	Greirat of the Undead Settlement
+ds3	Orbeck of Vinheim	Road of Sacrifices		Orbeck of Vinheim
+ds3	Cornyx of the Great Swamp	Undead Settlement		Cornyx of the Great Swamp
+ds3	Irina of Carim	Undead Settlement (Grave Key)		Irina of Carim
+ds3	Eygon of Carim	Undead Settlement (Grave Key)		Eygon of Carim
+ds3	Karla	Irithyll Dungeon (Jailer's Key Ring)		Karla
+ds3	Yoel of Londor	Undead Settlement		Yoel of Londor
+ds3	Yuria of Londor	Firelink Shrine		Yuria of Londor
+ds3	Leonhard the Ringfinger	Firelink Shrine		Leonhard the Ringfinger
+ds3	Hawkwood	Firelink Shrine		Hawkwood
+ds3	Patches	Cathedral of the Deep		Patches

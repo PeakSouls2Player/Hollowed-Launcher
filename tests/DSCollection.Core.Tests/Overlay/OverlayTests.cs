@@ -21,6 +21,8 @@ public sealed class OverlayProtocolTests
         Assert.Equal(new OverlayEvent.PanelChanged(true), OverlayProtocol.Parse("overlay\topen"));
         Assert.Equal(new OverlayEvent.TravelRequested(Game.Ds2, 10670000), OverlayProtocol.Parse("travel\tds2\t10670000\r"));
         Assert.IsType<OverlayEvent.OpenLauncher>(OverlayProtocol.Parse("open_launcher"));
+        Assert.Equal(new OverlayEvent.OpenCodex(""), OverlayProtocol.Parse("open_codex"));
+        Assert.Equal(new OverlayEvent.OpenCodex("Siegward of Catarina"), OverlayProtocol.Parse("open_codex\tSiegward of Catarina\r"));
         Assert.IsType<OverlayEvent.AtTitle>(OverlayProtocol.Parse("at_title"));
         Assert.IsType<OverlayEvent.QuitFailed>(OverlayProtocol.Parse("quit_failed"));
     }
