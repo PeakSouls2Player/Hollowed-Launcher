@@ -11,7 +11,6 @@
 #include <sstream>
 #include <vector>
 
-#include "gamecalls.h"
 #include "imgui.h"
 #include "log.h"
 #include "memory.h"
@@ -29,9 +28,9 @@ struct Config {
     int size = 240;        // at 1080p; scaled with the window height
     float zoom = 1.0f;     // screen pixels per map pixel
     std::wstring dir;      // %LocalAppData%\DSCollection\maps
-    // Offsets from PlayerIns: every one but the last is followed as a pointer, the last is
-    // added. DS3 1.15.2 defaults are inferred (cheat-table layout: ChrModules -> physics
-    // module -> position), not observed yet; probe=1 logs what each candidate reads.
+    // Offsets from the player object: every one but the last is followed as a pointer, the
+    // last is added. Empty = the game's default (DefaultPosChain); probe=1 logs what each
+    // candidate reads.
     std::vector<intptr_t> posChain;
     std::vector<intptr_t> mapChain;  // empty = map block unknown
     bool probe = false;
@@ -91,10 +90,20 @@ static Config LoadConfig() {
             CoTaskMemFree(local);
         }
     }
-    c.posChain = ParseChain(IniW(L"pos_chain", L"0x1F90,0x68,0x80"));
+    c.posChain = ParseChain(IniW(L"pos_chain", L""));
     c.mapChain = ParseChain(IniW(L"map_chain", L""));
     c.probe = GetPrivateProfileIntW(L"minimap", L"probe", 0, ini.c_str()) != 0;
     return c;
+}
+
+// DS3 1.15.2: [[PlayerIns+0x1F90]+0x68]+0x80, observed tracking a walk (self-test 2026-10-30).
+// DS2 SotFS: PlayerCtrl+0x90 (float3), from Michael's Ghidra notes (data/ref/michael-code/
+// ds2-re-notes.md, "Player"); not yet seen live. DSR: [[PlayerIns+0x68]+0x28]+0x10 is the
+// cheat-table layout (PlayerCtrl -> map data -> position), inferred only.
+static std::vector<std::vector<intptr_t>> PosCandidates(const std::string& game) {
+    if (game == "ds2") return {{0x90}, {0xA0}};
+    if (game == "dsr") return {{0x68, 0x28, 0x10}, {0x68, 0x28, 0x20}, {0x28, 0x1C, 0x10}, {0x68, 0x10}};
+    return {{0x1F90, 0x68, 0x80}, {0x18, 0x28, 0x80}, {0x1F90, 0x68, 0x70}, {0x1F90, 0x18, 0x10, 0x30}};
 }
 
 static Config g_config;
@@ -105,7 +114,7 @@ bool Enabled() {
         g_config = LoadConfig();
         if (g_config.enabled)
             Log("minimap: on (hotkey 0x%x, size %d, zoom %.2f, pos_chain %s, map_chain %s, maps in %s)", g_config.hotkey,
-                g_config.size, g_config.zoom, ChainText(g_config.posChain).c_str(),
+                g_config.size, g_config.zoom, g_config.posChain.empty() ? "game default" : ChainText(g_config.posChain).c_str(),
                 ChainText(g_config.mapChain).c_str(), Narrow(g_config.dir).c_str());
     }
     return g_config.enabled;
@@ -219,12 +228,11 @@ static void LoadBlock(const std::string& game, const std::string& mapId) {
 }
 
 // probe=1: what each candidate offset reads, so one walk in the game settles the defaults.
-static void Probe(uintptr_t player, ULONGLONG now) {
+static void Probe(const std::string& game, uintptr_t player, uintptr_t world, ULONGLONG now) {
     static ULONGLONG last = 0;
     if (now - last < 2000) return;
     last = now;
-    static const std::vector<std::vector<intptr_t>> candidates = {
-        {0x1F90, 0x68, 0x80}, {0x18, 0x28, 0x80}, {0x1F90, 0x68, 0x70}, {0x1F90, 0x18, 0x10, 0x30}};
+    const auto candidates = PosCandidates(game);
     std::string line;
     char buf[160];
     for (auto& c : candidates) {
@@ -234,8 +242,8 @@ static void Probe(uintptr_t player, ULONGLONG now) {
         line += buf;
     }
     Log("minimap probe: position%s", line.c_str());
-    // DS3 map ids are ints like 30010000 (m30_01_00_00), or packed as 0xAABBCCDD bytes: list
-    // fields shaped like one in PlayerIns, the WorldChrMan object and PlayerIns's modules.
+    // Map ids are ints like 30010000 (m30_01_00_00), or packed as 0xAABBCCDD bytes (DS2's own
+    // form): list fields shaped like one in the player, the world object and DS3's modules.
     static std::string lastIds = "-";  // so the first probe always logs, "none" included
     std::string ids;
     auto scan = [&](const char* where, uintptr_t base, intptr_t size) {
@@ -244,10 +252,10 @@ static void Probe(uintptr_t player, ULONGLONG now) {
             int32_t v = 0;
             if (!ReadI32(base + off, v) || v <= 0) continue;
             int area = v / 1000000;
-            bool decimal = v % 10000 == 0 && area >= 30 && area <= 55 && v % 1000000 / 10000 < 10;
+            bool decimal = v % 10000 == 0 && area >= 10 && area <= 55 && v % 1000000 / 10000 < 40;
             uint32_t u = static_cast<uint32_t>(v);
             int pa = static_cast<int>(u >> 24);
-            bool packed = pa >= 30 && pa <= 55 && ((u >> 16) & 0xFF) < 10 && (u & 0xFFFF) == 0;
+            bool packed = pa >= 10 && pa <= 55 && ((u >> 16) & 0xFF) < 40 && (u & 0xFFFF) == 0;
             if (decimal || packed) {
                 snprintf(buf, sizeof(buf), " %s+0x%llx=%s%d", where, static_cast<unsigned long long>(off),
                          packed ? "packed:" : "", packed ? static_cast<int>(u >> 16) : v);
@@ -255,9 +263,9 @@ static void Probe(uintptr_t player, ULONGLONG now) {
             }
         }
     };
-    scan("PlayerIns", player, 0x2000);
+    scan("player", player, 0x2000);
     uintptr_t modules = 0;
-    if (ReadPtr(player + 0x1F90, modules) && modules) {
+    if (game == "ds3" && ReadPtr(player + 0x1F90, modules) && modules) {
         for (int i = 0; i < 0x30; i++) {
             uintptr_t mod = 0;
             if (!ReadPtr(modules + i * 8, mod) || !mod) continue;
@@ -266,9 +274,8 @@ static void Probe(uintptr_t player, ULONGLONG now) {
             scan(where, mod, 0x400);
         }
     }
-    uintptr_t wcm = calls::WorldChrManObject();
-    scan("WorldChrMan", wcm, 0x4000);
-    if (ids != lastIds) Log("minimap probe: map-id-shaped fields in PlayerIns:%s", ids.empty() ? " none" : ids.c_str());
+    scan("world", world, 0x4000);
+    if (ids != lastIds) Log("minimap probe: map-id-shaped fields:%s", ids.empty() ? " none" : ids.c_str());
     lastIds = ids;
 }
 
@@ -307,21 +314,23 @@ static void IndexBlocks(const std::string& game) {
     g_index.swap(maps);
 }
 
-void Tick(const std::string& game) {
+void Tick(const std::string& game, uintptr_t player, uintptr_t world) {
     if (!Enabled()) return;
     static bool comReady = false;
     if (!comReady) comReady = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) || true;
-    uintptr_t player = calls::PlayerIns();
+    static const std::vector<intptr_t> posChain =
+        g_config.posChain.empty() ? PosCandidates(game).front() : g_config.posChain;
     float p[3] = {};
-    bool have = player && ReadPosition(player, g_config.posChain, p);
+    bool have = player && ReadPosition(player, posChain, p);
     std::string mapId;
     uintptr_t at = 0;
     int32_t raw = 0;
     if (player && Walk(player, g_config.mapChain, at) && ReadI32(at, raw)) mapId = MapIdFromDecimal(raw);
-    if (player && g_config.probe) Probe(player, GetTickCount64());
-    // No map id from the game: DS3 and DSR blocks share one world frame, so the position picks
-    // the block (DS2's blocks each have their own frame and need the id).
-    if (mapId.empty() && have && game != "ds2") {
+    if (player && g_config.probe) Probe(game, player, world, GetTickCount64());
+    // No map id from the game: each game's blocks share one world frame (DS2's Drangleic too,
+    // map-ds2-geometry; only its Memories and DLC sit apart near the origin), so the position
+    // picks the block, the smallest rect winning where they overlap.
+    if (mapId.empty() && have) {
         IndexBlocks(game);
         int i = PickBlock(g_index, p[0], p[1], p[2]);
         if (i >= 0) mapId = g_index[static_cast<size_t>(i)].mapId;

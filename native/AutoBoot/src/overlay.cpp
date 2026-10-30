@@ -968,9 +968,15 @@ DWORD WINAPI Run(LPVOID) {
     if (!Enabled()) return 0;
     g_game = DetectGame();
     if (g_game != GameId::Ds3) {
-        // DSR and DS2 come after the DS3 prototype (docs/research/overlay.md, plan step 4).
-        Log("overlay: not available for %s yet", GameName(g_game));
-        return 0;
+        // The panel's game calls (travel, quitout) are DS3-only so far (docs/research/overlay.md,
+        // plan step 4); DSR and DS2 get the minimap HUD alone.
+        if (!minimap::Enabled() || (g_game != GameId::Dsr && g_game != GameId::Ds2)) {
+            Log("overlay: not available for %s yet", GameName(g_game));
+            return 0;
+        }
+        if (g_config.enabled) Log("overlay: panel not available for %s yet; minimap only", GameName(g_game));
+        g_config.enabled = false;
+        g_config.selftest = false;
     }
     static Model model(GameName(g_game));
     g_model = &model;
@@ -1051,7 +1057,7 @@ DWORD WINAPI Run(LPVOID) {
 
         if (g_inWorld && g_config.enabled && g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
-        minimap::Tick(GameName(g_game));
+        minimap::Tick(GameName(g_game), state.PlayerPtr(), state.WorldPtr());
         int anim = calls::CurrentAnimation();
 
         if (g_learnRequest.exchange(false)) {

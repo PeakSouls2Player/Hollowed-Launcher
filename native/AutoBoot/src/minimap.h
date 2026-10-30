@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 
 struct ID3D11Device;
@@ -18,8 +19,9 @@ bool Enabled();  // reads the ini once
 bool LastPosition(float out[3]);
 
 // Overlay thread, about 10 times a second: reads the position and map block, loads the
-// block's images when it changes (decoding happens here, off the render thread).
-void Tick(const std::string& game);
+// block's images when it changes (decoding happens here, off the render thread). player is
+// the game's character object (GameState::PlayerPtr), world the object holding it.
+void Tick(const std::string& game, uintptr_t player, uintptr_t world);
 
 // Render thread, inside an ImGui frame. hidden = the panel or launcher is up.
 void HandleHotkey(bool gameHasFocus);

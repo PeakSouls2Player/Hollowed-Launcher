@@ -4,8 +4,8 @@
 set -u
 DLL=$1; OUT=$2
 # Click targets on the 1280x720 virtual screen with FONT_DIR set, read off the screenshots.
-TRAVEL_XY=${TRAVEL_XY:-"445 260"}; CHAR_TAB_XY=${CHAR_TAB_XY:-"468 199"}; TRAVEL_TAB_XY=${TRAVEL_TAB_XY:-"390 199"}
-DS2_XY=${DS2_XY:-"510 427"}; DS2_FIRST_XY=${DS2_FIRST_XY:-"410 474"}; CONFIRM_XY=${CONFIRM_XY:-"412 409"}
+TRAVEL_XY=${TRAVEL_XY:-"438 235"}; CHAR_TAB_XY=${CHAR_TAB_XY:-"446 188"}; TRAVEL_TAB_XY=${TRAVEL_TAB_XY:-"386 188"}
+DS2_XY=${DS2_XY:-"500 347"}; DS2_FIRST_XY=${DS2_FIRST_XY:-"409 381"}; CONFIRM_XY=${CONFIRM_XY:-"393 397"}
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 mkdir -p "$OUT"

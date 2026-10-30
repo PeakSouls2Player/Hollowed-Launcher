@@ -116,3 +116,6 @@ the launcher covers the game's window and comes to the front. `overlay_close` (B
 game), the game regaining the foreground, or the launcher going away return to the game.
 A windowed game is made borderless at its monitor's size (`borderless=1`); exclusive
 fullscreen keeps the built-in panel. `mode=panel` turns launcher mode off.
+
+### Minimap in DSR and DS2 (2026-10-30)
+The overlay runs in minimap-only mode in DSR and DS2: the panel's game calls are DS3-only, so `[overlay] enabled` is ignored there. The player object comes from `GameState::PlayerPtr()` (DS3 `[[WorldChrMan]+0x80]`, DSR `[[WorldChrMan]+0x68]`, DS2 `[[GameManagerImp]+0xD0]`, all already used for "player loaded"). Default position chains: DS2 PlayerCtrl+0x90 (**inferred**: Michael's Ghidra notes, data/ref/michael-code/ds2-re-notes.md), DSR `[[PlayerIns+0x68]+0x28]+0x10` (**unknown**: cheat-table layout from memory, probe=1 lists candidates). The block is picked from the position in all three games. DS2's Drangleic shares one world frame; its Memories and DLC maps sit near the origin and can be mis-picked until a map-id field is found (probe scans the player and GameManagerImp objects for packed `AABBCCDD` ids).

@@ -38,6 +38,10 @@ public:
     std::string Describe() const;  // which statics were found, for the log
 
     Tri PlayerLoaded() const;
+    // The player's character object (DS3/DSR PlayerIns, DS2 PlayerCtrl), 0 outside the world.
+    uintptr_t PlayerPtr() const;
+    // The object that holds the player pointer ([WorldChrMan], DS2 [GameManagerImp]).
+    uintptr_t WorldPtr() const;
     Tri Loading() const;
 
     const std::vector<CodePatch>& LogoPatches() const { return logoPatches_; }
