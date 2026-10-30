@@ -30,6 +30,10 @@ public partial class LauncherRoot
     // DSC_EMBED_ATTACH=<dsr|ds2|ds3> (tests with dsc boot --embed): adopt that game's next window without a Travel and
     // reveal it when its dscboot.log reaches STAGE world. Nothing is written to any save.
     string? _attachLog;
+    // When the launcher last came up over the game. The F1 (or View) that asked for it can reach the launcher too as it
+    // takes the foreground; the first F1 of a session then closed it again 0.35 s later (real DS3 run 3).
+    ulong _overGameAt;
+    bool JustCameUp => Time.GetTicksMsec() - _overGameAt < 600;
     long _attachLogFrom;
 
     /// <summary>The setting is on and can work here (Windows, the boot DLL, skip-title boot on).</summary>
@@ -141,6 +145,7 @@ public partial class LauncherRoot
         foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = false;
         _liveGame.Visible = true;
         _inGame = true;
+        _overGameAt = Time.GetTicksMsec();
         SetInGameLook(true);
         // Lighter than over a window behind: the live picture is the game, it should read through.
         _gameVeil.Color = new Color(0, 0, 0, 0.55f);

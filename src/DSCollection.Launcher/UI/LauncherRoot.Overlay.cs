@@ -200,6 +200,7 @@ public partial class LauncherRoot
             _savedOnTop = DisplayServer.WindowGetFlag(DisplayServer.WindowFlags.AlwaysOnTop);
         }
         _inGame = true;
+        _overGameAt = Time.GetTicksMsec();
 
         if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Windowed)
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
@@ -295,7 +296,7 @@ public partial class LauncherRoot
 
         public override void _Input(InputEvent e)
         {
-            if (!Root._inGame || !e.IsPressed() || e.IsEcho()) return;
+            if (!Root._inGame || !e.IsPressed() || e.IsEcho() || Root.JustCameUp) return;
             if (e is InputEventKey { Keycode: Key.F1 } or InputEventJoypadButton { ButtonIndex: JoyButton.Back })
             {
                 Root.BackToGame();
@@ -305,7 +306,7 @@ public partial class LauncherRoot
 
         public override void _UnhandledInput(InputEvent e)
         {
-            if (Root._inGame && e is InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false })
+            if (Root._inGame && !Root.JustCameUp && e is InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false })
             {
                 Root.BackToGame();
                 GetViewport().SetInputAsHandled();
