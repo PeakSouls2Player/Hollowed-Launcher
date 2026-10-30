@@ -107,7 +107,8 @@ public partial class CharacterView : SubViewportContainer
         _stage = new Node3D { RotationDegrees = new Vector3(0, 180, 0) };
         _turntable.AddChild(_stage);
 
-        _camera = new Camera3D { Fov = 32, Current = true };
+        // Far enough for a hub's sky dome and sea (thousands of metres out).
+        _camera = new Camera3D { Fov = 32, Current = true, Far = 20000f };
         _viewport.AddChild(_camera);
         UpdateCamera();
 

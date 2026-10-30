@@ -7,7 +7,7 @@ namespace DSCollection.Launcher.UI.Render;
 /// Turns <see cref="PartModel"/> data into Godot meshes and materials. Textures are decoded once and shared by
 /// the character view and the item icons.
 /// </summary>
-public sealed class PartMeshes
+public sealed partial class PartMeshes
 {
     // DS3 draws skin, hair and eyes from grey textures tinted by the character's colours (Appearance). The game's
     // shader brightens them somewhat; this factor matches its default look on our lighting.

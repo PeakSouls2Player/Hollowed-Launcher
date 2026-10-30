@@ -5,7 +5,8 @@ using SoulsFormats;
 namespace DSCollection.Launcher.Model.Hubs;
 
 /// <summary>One placed model of a hub: the part and where it stands, both already in Godot's space.</summary>
-public sealed record HubPiece(PartModel Model, Matrix4x4 Transform);
+/// <summary>A placed model. <see cref="Far"/>: sky dome, sea or distant backdrop, drawn however far away it is.</summary>
+public sealed record HubPiece(PartModel Model, Matrix4x4 Transform, bool Far = false);
 
 /// <summary>
 /// A game's hub (Firelink Shrine, Majula) around its bonfire, read from the game's own map files: the map pieces and
@@ -143,7 +144,9 @@ public static class HubMaps
         if (bonfire == null) return null;
         var notes = new List<string>();
         string texId = "t" + spec.MapId[1..];
-        using var textures = new TextureArchive(dirs.Select(d => Path.Combine(d, "model", "map", texId + ".tpfbhd")).Where(File.Exists).Take(1));
+        // The map's textures, then its baked light (g: the GI lightmaps the map pieces' g_GITexture names).
+        using var textures = new TextureArchive(new[] { texId + ".tpfbhd", "g" + spec.MapId[1..] + ".gibhd" }
+            .Select(f => dirs.Select(d => Path.Combine(d, "model", "map", f)).FirstOrDefault(File.Exists)).OfType<string>());
         using var pieceFiles = new BXF4Reader(bhd, Path.ChangeExtension(bhd, ".mapbdt"));
         var byModel = pieceFiles.Files.GroupBy(f => Path.GetFileName(f.Name.Replace('\\', '/')).Split('.')[0], StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.FirstOrDefault(f => f.Name.Contains(".flv", StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
@@ -196,8 +199,9 @@ public static class HubMaps
             }
             if (model == null || model.Meshes.Count == 0) continue;
             var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
-            if (!Near(model, world, spec.Radius)) continue;
-            var placed = new HubPiece(model, Mirror(world));
+            bool far = !isObject && IsFar(model);
+            if (!far && !Near(model, world, spec.Radius)) continue;
+            var placed = new HubPiece(model, Mirror(world), far);
             if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
             pieces.Add(placed);
         }
@@ -288,6 +292,15 @@ public static class HubMaps
     /// triangles, so a floor lit from above renders black. Each mesh is compared with the convention most of the map
     /// follows (vertex normals against triangle winding, weighted by area) and the odd ones get their normals turned.
     /// </summary>
+    /// <summary>
+    /// The sky dome (unlit NoLit materials), the sea (Water/Sea) and the painted distant views (enkei* textures): kept
+    /// whatever their distance, since they are what the area looks out on.
+    /// </summary>
+    static bool IsFar(PartModel model) => model.Materials.Any(m =>
+        m.Mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || m.Mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase)
+        || m.Mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase)
+        || (m.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (m.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase));
+
     static List<HubPiece> FixNormals(List<HubPiece> pieces)
     {
         static double Agreement(PartMesh m)
@@ -303,7 +316,8 @@ public static class HubMaps
             }
             return sum;
         }
-        var models = pieces.Select(p => p.Model).Distinct().ToList();
+        // The sky dome and the sea face inwards or up whatever the rest does; they do not vote.
+        var models = pieces.Where(p => !p.Far).Select(p => p.Model).Distinct().ToList();
         var agreement = models.SelectMany(m => m.Meshes).Where(m => m.Normals.Length == m.Positions.Length).ToDictionary(m => m, Agreement);
         double total = agreement.Values.Sum();
         if (total == 0) return pieces;
@@ -460,7 +474,9 @@ public static class HubMaps
         {
             foreach (var bhd in headers.OrderBy(h => h, StringComparer.OrdinalIgnoreCase))
             {
-                string bdt = Path.ChangeExtension(bhd, ".tpfbdt");
+                // x.tpfbhd → x.tpfbdt, DS2's baked light x.gibhd → x.gibdt.
+                string ext = Path.GetExtension(bhd);
+                string bdt = Path.ChangeExtension(bhd, ext[..^2] + "dt");
                 if (!File.Exists(bdt)) continue;
                 // BHF3 (DSR) or BHF4 (DS2, DS3) headers.
                 BinderReader reader = BXF3.IsHeader(bhd) ? new BXF3Reader(bhd, bdt) : new BXF4Reader(bhd, bdt);

@@ -1,0 +1,185 @@
+using DSCollection.Launcher.Model.Models;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Render;
+
+/// <summary>
+/// Map pieces as the games draw them: the baked light (DS2's GI lightmaps) on the second UV set instead of our
+/// lamps, the two ground layers blended by their mask or the vertex alpha, and the sky dome, sea and painted
+/// distant views unlit and out of the fog.
+/// </summary>
+public sealed partial class PartMeshes
+{
+    // How bright the baked light is drawn. DS2 stores it as RGBM: colour × alpha × 8.
+    public const float LightmapRange = 8f;
+
+    static Shader? _mapShader, _mapBlendShader, _pictureShader;
+
+    // Sky dome and painted distant views: the texture as it is (times the vertex colour), never lit or hazed.
+    const string PictureShader = """
+        shader_type spatial;
+        render_mode unshaded, fog_disabled, cull_disabled;
+        uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform bool cutout = false;
+        uniform bool tint = false;
+        void fragment() {
+            vec4 a = texture(albedo_tex, UV);
+            if (cutout && a.a < 0.5) discard;
+            // Vertex colours are stored halved (0.5 = as painted).
+            ALBEDO = tint ? a.rgb * min(COLOR.rgb * 2.0, vec3(1.5)) : a.rgb;
+        }
+        """;
+
+    const string MapShaderBody = """
+        uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D albedo2_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D mask_tex : filter_linear_mipmap, repeat_enable;
+        uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2D light_tex : filter_linear_mipmap, repeat_disable;
+        uniform bool has_albedo2 = false;
+        uniform bool has_layer_uv = false;
+        uniform bool has_mask = false;
+        uniform bool has_normal = false;
+        uniform bool has_light = false;
+        uniform bool cutout = false;
+        uniform float light_range = 8.0;
+        uniform float light_gain = 1.0;
+        uniform float direct = 0.15;
+        varying vec4 vcol;
+        varying vec2 layer_uv;
+
+        void vertex() {
+            vcol = COLOR;
+            layer_uv = has_layer_uv ? CUSTOM0.xy : UV;
+        }
+
+        void fragment() {
+            vec4 a = texture(albedo_tex, UV);
+            if (has_albedo2) {
+                // The vertex alpha paints between the layers (1: the first); the mask breaks up the edge between them.
+                float w = vcol.a;
+                if (has_mask) w = clamp(w * 2.0 - 1.0 + texture(mask_tex, UV).r, 0.0, 1.0);
+                vec4 b = texture(albedo2_tex, layer_uv);
+                a = mix(b, a, w);
+            }
+            vec3 col = a.rgb;
+            if (cutout && a.a < 0.5) discard;
+            #ifdef BLEND
+            ALPHA = a.a;
+            #endif
+            {
+                ALBEDO = col * direct;
+                if (has_normal) NORMAL_MAP = texture(normal_tex, UV).rgb;
+                ROUGHNESS = 0.85;
+                SPECULAR = 0.25;
+                if (has_light) {
+                    vec4 g = texture(light_tex, UV2);
+                    EMISSION = col * g.rgb * g.a * light_range * light_gain;
+                } else {
+                    // No baked light (objects, unbaked pieces): lit by the scene like any model.
+                    ALBEDO = col;
+                }
+            }
+        }
+        """;
+
+    static Shader MapShader(bool blend)
+    {
+        if (blend) return _mapBlendShader ??= new Shader
+        {
+            Code = "shader_type spatial;\nrender_mode cull_disabled, depth_draw_never, blend_mix;\n#define BLEND\n" + MapShaderBody,
+        };
+        return _mapShader ??= new Shader { Code = "shader_type spatial;\nrender_mode cull_disabled;\n" + MapShaderBody };
+    }
+
+    /// <summary>
+    /// A map piece's mesh with the game's own light: like <see cref="Build"/>, plus the second UV set and vertex colours,
+    /// and map materials. <paramref name="far"/>: sky, sea or distant view (unlit, no fog, no shadows).
+    /// </summary>
+    public ArrayMesh? BuildMap(PartModel model, IReadOnlyList<PartMesh> meshes, bool far, float lightGain = 1f)
+    {
+        var mesh = new ArrayMesh();
+        foreach (var m in meshes)
+        {
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = ToVector3(m.Positions);
+            arrays[(int)Mesh.ArrayType.Normal] = ToVector3(m.Normals);
+            arrays[(int)Mesh.ArrayType.TexUV] = ToVector2(m.Uvs);
+            if (m.LightUvs != null) arrays[(int)Mesh.ArrayType.TexUV2] = ToVector2(m.LightUvs);
+            // The second ground layer's UVs ride in CUSTOM0 (RG float).
+            Mesh.ArrayFormat format = 0;
+            if (m.LayerUvs != null)
+            {
+                arrays[(int)Mesh.ArrayType.Custom0] = m.LayerUvs;
+                format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+            }
+            if (m.Colors != null) arrays[(int)Mesh.ArrayType.Color] = ToColors(m.Colors);
+            bool tangents = HasTangents(m.Tangents);
+            if (tangents) arrays[(int)Mesh.ArrayType.Tangent] = m.Tangents;
+            arrays[(int)Mesh.ArrayType.Index] = m.Indices;
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: format);
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MapMaterial(model, m, tangents, far, lightGain));
+        }
+        return mesh.GetSurfaceCount() == 0 ? null : mesh;
+    }
+
+    Material MapMaterial(PartModel model, PartMesh m, bool tangents, bool far, float lightGain)
+    {
+        var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
+        string mtd = info?.Mtd ?? "";
+        bool noLit = mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase);
+        bool water = mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase) || mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase);
+        bool blend = mtd.Contains("_Alp.", StringComparison.OrdinalIgnoreCase) || water;
+        bool cutout = mtd.Contains("_Alp_1bit", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
+                      || mtd.Contains("Grass", StringComparison.OrdinalIgnoreCase);
+        // The sky dome and the painted distant views are pictures: drawn as they are, tinted by their vertex colours,
+        // and kept out of the haze that softens everything nearer.
+        // enkei* are painted distant views, but a few are rock layers in baked pieces: those keep their light.
+        bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase));
+        if (noLit || painted)
+        {
+            var picture = new ShaderMaterial { Shader = _pictureShader ??= new Shader { Code = PictureShader } };
+            if (info?.Albedo is string pa && Texture(model, pa, normalMap: false, keepAlpha: true) is { } pt) picture.SetShaderParameter("albedo_tex", pt);
+            picture.SetShaderParameter("cutout", cutout || blend);
+            picture.SetShaderParameter("tint", m.Colors != null);
+            return picture;
+        }
+        var mat = new ShaderMaterial { Shader = MapShader(blend) };
+        if (info?.Albedo is string a && Texture(model, a, normalMap: false, keepAlpha: true) is { } albedo) mat.SetShaderParameter("albedo_tex", albedo);
+        if (info?.Albedo2 is string a2 && Texture(model, a2, normalMap: false, keepAlpha: true) is { } albedo2)
+        {
+            mat.SetShaderParameter("albedo2_tex", albedo2);
+            mat.SetShaderParameter("has_albedo2", true);
+            if (info.BlendMask is string bm && Texture(model, bm, normalMap: false) is { } mask)
+            {
+                mat.SetShaderParameter("mask_tex", mask);
+                mat.SetShaderParameter("has_mask", true);
+            }
+        }
+        if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
+        {
+            mat.SetShaderParameter("normal_tex", normal);
+            mat.SetShaderParameter("has_normal", true);
+        }
+        // Pieces placed many times (rocks, plants) name a tiny white stand-in: their light sits in shared atlases
+        // (_atlasNNN) at a per-placement spot not read yet, so they are lit by the scene like objects.
+        if (m.LightUvs != null && info?.Lightmap is string l && Texture(model, l, normalMap: false) is { } light && light.GetWidth() > 32)
+        {
+            mat.SetShaderParameter("light_tex", light);
+            mat.SetShaderParameter("has_light", true);
+        }
+        mat.SetShaderParameter("has_layer_uv", m.LayerUvs != null);
+        mat.SetShaderParameter("light_range", LightmapRange);
+        mat.SetShaderParameter("light_gain", lightGain);
+        mat.SetShaderParameter("cutout", cutout);
+        return mat;
+    }
+
+    static Color[] ToColors(float[] f)
+    {
+        var c = new Color[f.Length / 4];
+        for (int i = 0; i < c.Length; i++) c[i] = new Color(f[i * 4], f[i * 4 + 1], f[i * 4 + 2], f[i * 4 + 3]);
+        return c;
+    }
+}

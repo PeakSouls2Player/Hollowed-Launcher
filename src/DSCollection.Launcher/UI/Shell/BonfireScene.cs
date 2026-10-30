@@ -151,8 +151,9 @@ public partial class BonfireScene : Node3D
 
     static HubLook LookOf(Game game) => game switch
     {
-        // Majula: low gold sun over the sea, warm haze.
-        Game.Ds2 => new(270f, 1.25f, new Color("6b5038"), 0.55f, new Color("8a5a32"), 0.012f, new Color("ffc27a"), 1.6f, new Vector3(-12, 120, 0), 2.2f),
+        // Majula: the game's own baked light and sky; the sun and ambient only light what has no baked light (the
+        // rocks round the fire, the character). The view looks out past the cliffs to the sunset sky.
+        Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f),
         // DSR's Firelink: grey-blue dusk under the open sky.
         Game.Dsr => new(0f, 1.25f, new Color("3c4250"), 0.45f, new Color("2a2c33"), 0.014f, new Color("b8c4d8"), 0.7f, new Vector3(-40, 40, 0), 2.6f),
         // DS3's Firelink: ash-grey light through the broken roof, the fire doing most of the work.
@@ -233,6 +234,9 @@ public partial class BonfireScene : Node3D
         }
     }
 
+    // The games brighten their baked light with their own exposure and grading; this matches it on our tonemapping.
+    static float BakedGain => float.TryParse(System.Environment.GetEnvironmentVariable("DSC_BAKED_GAIN"), System.Globalization.CultureInfo.InvariantCulture, out var g) ? g : 2.0f;
+
     async Task BuildHub(Node3D root, HubMap map)
     {
         var meshes = new Dictionary<Model.Models.PartModel, ArrayMesh?>();
@@ -241,10 +245,23 @@ public partial class BonfireScene : Node3D
         {
             // Meshes without a texture are the map's helper geometry (shadow casters, occluders): not drawn.
             if (!meshes.TryGetValue(piece.Model, out var mesh))
-                meshes[piece.Model] = mesh = CharacterAssets.Meshes.Build(piece.Model, piece.Model.Meshes
-                    .Where(m => m.Material < piece.Model.Materials.Count && piece.Model.Materials[m.Material].Albedo != null).ToList());
+            {
+                var drawn = piece.Model.Meshes.Where(m => m.Material < piece.Model.Materials.Count && piece.Model.Materials[m.Material].Albedo != null).ToList();
+                // Pieces with the game's baked light, and the sky, sea and distant views, are drawn the game's way;
+                // the rest (objects) are lit by the scene like the character.
+                bool baked = piece.Model.Materials.Any(m => m.Lightmap != null);
+                meshes[piece.Model] = mesh = baked || piece.Far
+                    ? CharacterAssets.Meshes.BuildMap(piece.Model, drawn, piece.Far, BakedGain)
+                    : CharacterAssets.Meshes.Build(piece.Model, drawn);
+            }
             if (mesh != null)
-                root.AddChild(new MeshInstance3D { Mesh = mesh, Transform = PartMeshes.ToTransform(piece.Transform) });
+                root.AddChild(new MeshInstance3D
+                {
+                    Mesh = mesh, Transform = PartMeshes.ToTransform(piece.Transform),
+                    CastShadow = piece.Far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+                    // The sky dome and the sea reach thousands of metres; never culled by the camera's range.
+                    ExtraCullMargin = piece.Far ? 16384f : 0f,
+                });
             // Keep each frame short: building meshes and decoding textures happens here, on the main thread.
             if (Time.GetTicksMsec() - started > 12)
             {
