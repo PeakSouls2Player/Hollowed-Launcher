@@ -120,6 +120,16 @@ static Config LoadConfig(GameId game) {
     return c;
 }
 
+// Progress for the launcher's loading screen: "STAGE <name>" lines, only ever moving forward.
+// boot (DLL running), menus (pressing through logos, title, Continue), loading (the game's
+// loading flag after the menus; on DS3 its boot notices can raise it early), world (in game).
+static int g_stage = 0;
+static void Stage(int n, const char* name) {
+    if (n <= g_stage) return;
+    g_stage = n;
+    Log("STAGE %s", name);
+}
+
 static const char* TriName(Tri t) { return t == Tri::Yes ? "yes" : t == Tri::No ? "no" : "?"; }
 
 static bool TryLogoPatches(const GameState& state) {
@@ -221,6 +231,7 @@ static DWORD WINAPI Run(LPVOID) {
         return 0;
     }
 
+    Stage(1, "boot");
     // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden.
     if (c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
     if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
@@ -289,6 +300,7 @@ static DWORD WINAPI Run(LPVOID) {
             lastTrace = now;
         }
         if (player == Tri::No) seenNotLoaded = true;
+        if (pressIndex > 0 && loading == Tri::Yes) Stage(3, "loading");
         if (player == Tri::Unknown) {
             // Without the player check we cannot tell the menu from the world, so do not press:
             // a confirm button in the world talks, opens doors or sits at bonfires.
@@ -305,6 +317,7 @@ static DWORD WINAPI Run(LPVOID) {
         if (player == Tri::Yes && seenNotLoaded) {
             if (!loadedSince) loadedSince = now;
             if (now - loadedSince >= c.settleMs && (loading != Tri::Yes || now - loadedSince >= 10000)) {
+                Stage(4, "world");
                 result = "ok";
                 break;
             }
@@ -316,6 +329,7 @@ static DWORD WINAPI Run(LPVOID) {
         // its own notices too ("Quit Game might not have been selected", checking save data),
         // which need a confirm. A real loading screen ignores the presses.
         if (player == Tri::No && now >= nextPress) {
+            Stage(2, "menus");
             Press(c, useXInput, pressIndex++);
             nextPress = GetTickCount64() + c.intervalMs;
         }
