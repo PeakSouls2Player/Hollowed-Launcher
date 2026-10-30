@@ -25,8 +25,16 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 /// (scale x, y, offset x, y) places the light UVs in a shared atlas, for pieces placed many times. DS3 bakes its light in
 /// two maps (g_DOLTexture1, g_DOLTexture2): <see cref="Lightmap"/> holds the first, <see cref="Lightmap2"/> the second.</remarks>
 public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
-    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null, string? Lightmap2 = null)
+    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null, string? Lightmap2 = null,
+    float[]? Tiling = null)
 {
+    /// <summary>
+    /// How many times a slot's texture repeats across its UVs (u, v), from the material's tiling scale: DS2's cliffs and
+    /// floors repeat theirs 2 to 11 times. Slots: 0 albedo, 1 second albedo, 2 normal map, 3 blend mask.
+    /// </summary>
+    public (float U, float V) TilingOf(int slot) =>
+        Tiling == null || slot < 0 || Tiling.Length < slot * 2 + 2 ? (1, 1) : (Tiling[slot * 2], Tiling[slot * 2 + 1]);
+
     /// <summary>The material definition's file name ("Water[DSB][M].mtd"): DS2 names its MTDs by full path.</summary>
     public string MtdFile => Mtd[(Mtd.LastIndexOfAny(['\\', '/']) + 1)..];
 }
@@ -83,7 +91,7 @@ public sealed class PartModel
                 m *= flver.Nodes[j].ComputeLocalTransform();
             return (nodeWorld[i] = m).Value;
         }
-        var materials = flver.Materials.Select(m => new PartMaterial(
+        var materials = flver.Materials.Select(m => WithTiling(m, new PartMaterial(
             m.Name,
             Path.GetFileName(m.MTD ?? ""),
             FindTexture(m, textures, "AlbedoMap", "g_Diffuse", "_a"),
@@ -93,7 +101,7 @@ public sealed class PartModel
             ExactTexture(m, textures, "g_DiffuseTexture2", "g_Diffuse_2") ?? SuffixTexture(m, textures, "_GSBlendMap_AlbedoMap_1"),
             ExactTexture(m, textures, "g_BlendMaskTexture", "g_BlendMask") ?? SuffixTexture(m, textures, "_GSBlendMap_BlendEdgeTexture"),
             ExactTexture(m, textures, "g_GITexture", "g_Lightmap", "g_LightmapTexture", "g_DOLTexture1"),
-            Lightmap2: ExactTexture(m, textures, "g_DOLTexture2"))).ToList();
+            Lightmap2: ExactTexture(m, textures, "g_DOLTexture2")))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)
@@ -198,6 +206,34 @@ public sealed class PartModel
             if (textures.ContainsKey(key)) return key;
         }
         return null;
+    }
+
+    /// <summary>The material's tiling scale for each texture slot that repeats (null when none does).</summary>
+    static PartMaterial WithTiling(FLVER2.Material m, PartMaterial info)
+    {
+        (float, float) Scale(string? key, Func<string, bool> param)
+        {
+            if (key == null) return (1, 1);
+            // The same texture can fill two slots at different scales (Majula's rockwall as both layers): the slot's own
+            // parameter first, then any use of the texture.
+            foreach (bool strict in new[] { true, false })
+                foreach (var t in m.Textures)
+                    if (!string.IsNullOrEmpty(t.Path) && t.TilingScale.X > 0 && t.TilingScale.Y > 0 && (!strict || param(t.ParamName))
+                        && Path.GetFileNameWithoutExtension(t.Path.Replace('\\', '/')).Equals(key, StringComparison.OrdinalIgnoreCase))
+                        return (t.TilingScale.X, t.TilingScale.Y);
+            return (1, 1);
+        }
+        static bool Second(string p) => p.EndsWith('2') || p.EndsWith("_1");
+        bool Has(string p, params string[] parts) => parts.Any(x => p.Contains(x, StringComparison.OrdinalIgnoreCase));
+        var s = new[]
+        {
+            Scale(info.Albedo, p => Has(p, "Diffuse", "AlbedoMap") && !Second(p)),
+            Scale(info.Albedo2, p => Has(p, "Diffuse", "AlbedoMap") && Second(p)),
+            Scale(info.Normal, p => Has(p, "Bumpmap", "NormalMap") && !Second(p)),
+            Scale(info.BlendMask, p => Has(p, "BlendMask", "BlendEdge")),
+        };
+        if (s.All(x => x == (1f, 1f))) return info;
+        return info with { Tiling = s.SelectMany(x => new[] { x.Item1, x.Item2 }).ToArray() };
     }
 
     /// <summary>A texture whose parameter name ends as given (DS3 MultiBlend2 layers: "..._GSBlendMap_AlbedoMap_1").</summary>

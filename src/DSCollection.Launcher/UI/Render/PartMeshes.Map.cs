@@ -86,6 +86,11 @@ public sealed partial class PartMeshes
         uniform sampler2D light_tex : filter_linear_mipmap, repeat_disable;
         uniform sampler2D light2_tex : filter_linear_mipmap, repeat_disable;
         uniform bool has_dol = false;
+        // The material's tiling: how often each texture repeats across its UVs.
+        uniform vec2 albedo_scale = vec2(1.0);
+        uniform vec2 albedo2_scale = vec2(1.0);
+        uniform vec2 normal_scale = vec2(1.0);
+        uniform vec2 mask_scale = vec2(1.0);
         uniform vec3 dol_weights = vec3(1.0, 2.0, 0.35);
         uniform bool has_albedo2 = false;
         uniform bool has_layer_uv = false;
@@ -106,12 +111,12 @@ public sealed partial class PartMeshes
         }
 
         void fragment() {
-            vec4 a = texture(albedo_tex, UV);
+            vec4 a = texture(albedo_tex, UV * albedo_scale);
             if (has_albedo2) {
                 // The vertex alpha paints between the layers (0: the first, 1: the second); the mask breaks up the edge.
                 float w = vcol.a;
-                if (has_mask) w = clamp(w * 2.0 - 1.0 + texture(mask_tex, UV).r, 0.0, 1.0);
-                vec4 b = texture(albedo2_tex, layer_uv);
+                if (has_mask) w = clamp(w * 2.0 - 1.0 + texture(mask_tex, UV * mask_scale).r, 0.0, 1.0);
+                vec4 b = texture(albedo2_tex, layer_uv * albedo2_scale);
                 a = mix(a, b, w);
             }
             vec3 col = a.rgb;
@@ -121,7 +126,7 @@ public sealed partial class PartMeshes
             #endif
             {
                 ALBEDO = col * direct;
-                if (has_normal) NORMAL_MAP = texture(normal_tex, UV).rgb;
+                if (has_normal) NORMAL_MAP = texture(normal_tex, UV * normal_scale).rgb;
                 ROUGHNESS = 0.85;
                 SPECULAR = 0.25;
                 if (has_dol) {
@@ -230,6 +235,14 @@ public sealed partial class PartMeshes
             return sea;
         }
         var mat = new ShaderMaterial { Shader = MapShader(blend) };
+        if (info?.Tiling != null)
+        {
+            foreach (var (slot, name) in new[] { (0, "albedo_scale"), (1, "albedo2_scale"), (2, "normal_scale"), (3, "mask_scale") })
+            {
+                var (u, v) = info.TilingOf(slot);
+                mat.SetShaderParameter(name, new Vector2(u, v));
+            }
+        }
         if (info?.Albedo is string a && Texture(model, a, normalMap: false, keepAlpha: true) is { } albedo) mat.SetShaderParameter("albedo_tex", albedo);
         if (info?.Albedo2 is string a2 && Texture(model, a2, normalMap: false, keepAlpha: true) is { } albedo2)
         {

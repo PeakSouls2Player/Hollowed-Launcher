@@ -13,7 +13,7 @@ namespace DSCollection.Launcher.UI.Shell;
 public partial class BonfireScene
 {
     /// <summary>Raise with every change to what <see cref="BuildHub"/> or the map materials produce.</summary>
-    const int HubCacheVersion = 3;
+    const int HubCacheVersion = 4;
 
     static readonly Dictionary<Game, Task<PackedScene?>> CachedScenes = new();
 
