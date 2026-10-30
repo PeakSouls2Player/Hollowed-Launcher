@@ -455,9 +455,21 @@ public partial class LauncherRoot : Control
         else _ = TravelAsync(g);
     }
 
+    /// <summary>
+    /// A screenshot or scripted-input run (DSC_SCREENSHOT, DSC_PAD_SCRIPT): it must never write a save or start a game,
+    /// whatever gets pressed, because it runs on the player's own PC beside their real saves.
+    /// </summary>
+    static bool AutomatedRun =>
+        System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } || System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT") is { Length: > 0 };
+
     async Task TravelAsync(Game game)
     {
         if (_launching) return;
+        if (AutomatedRun)
+        {
+            GD.Print($"Travel to {game} skipped: automated run (no save is written, no game starts).");
+            return;
+        }
         // One Dark Souls game at a time. Over the game it is already in, Travel just goes back to it.
         var running = RunningGame();
         if (running == game && _inGame)
@@ -512,6 +524,7 @@ public partial class LauncherRoot : Control
     /// <summary>The launch itself, under a curtain that is already up: steps, start, boot, read back after exit.</summary>
     async Task<bool> LaunchIntoAsync(Game game)
     {
+        if (AutomatedRun) return false;
         // The inventory's request carries its edited loadout when it shows this game's character.
         var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
         var launchedUtc = DateTime.UtcNow;
