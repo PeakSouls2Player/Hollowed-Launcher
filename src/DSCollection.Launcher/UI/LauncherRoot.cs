@@ -77,7 +77,7 @@ public partial class LauncherRoot : Control
         _roster = new Roster(_settings);
         // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
         _journey = new JourneyBook();
-        _launcher.AddStep(new JourneyBaselineStep(_journey, g => JourneySource.Read(g, _settings, _characters.Directory)));
+        _launcher.AddStep(new JourneyBaselineStep(_journey, g => IsClassic(g) ? null : JourneySource.Read(g, _settings, _characters.Directory)));
 
         _audio = new AudioDirector();
         AddChild(_audio);
@@ -272,12 +272,15 @@ public partial class LauncherRoot : Control
         {
             try
             {
+                // A game whose Classic files are in place holds the player's own characters, not the Collection's.
                 foreach (var g in GameInfo.All)
-                    if (JourneySource.Read(g.Game, _settings, _characters.Directory) is { } c) _journey.Observe(c);
+                    if (!IsClassic(g.Game) && JourneySource.Read(g.Game, _settings, _characters.Directory) is { } c) _journey.Observe(c);
                 _journey.Save();
             }
             catch (Exception ex) { GD.PushWarning($"journey: {ex.Message}"); }
         });
+
+    bool IsClassic(Game game) => _profiles.State(game) is { } s && (s.Active == PlayMode.Classic || s.Phase != SwitchPhase.Stable);
 
     void ApplyUi()
     {
