@@ -1,4 +1,5 @@
 using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
 
 namespace DSCollection.Launcher.Model.Saves;
 
@@ -8,31 +9,21 @@ public sealed record SaveFileRef(Game Game, string Path, DateTime LastWriteUtc)
 }
 
 /// <summary>
-/// Finds each game's saves where the games put them. Documents comes from the Known Folder API
-/// (Environment.SpecialFolder.MyDocuments), so a OneDrive-redirected Documents folder works.
-/// Only lists files; never opens them for writing.
+/// Finds each game's saves where the games put them, through Core's <see cref="SaveLocations"/> (Documents and
+/// AppData from the Windows Known Folder API, so a OneDrive-redirected Documents folder works). Mod saves such as
+/// BonfireCollection.sl2 are listed with DS3's own. Only lists files; never opens them for writing.
 /// </summary>
 public static class SaveLocator
 {
     public static IReadOnlyList<SaveFileRef> Find(Game game, string? documents = null, string? appData = null)
     {
-        documents ??= Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        appData ??= Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var (root, pattern) = game switch
-        {
-            // <numeric id>\DRAKS0005.sl2
-            Game.Dsr => (Path.Combine(documents, "NBGI", "DARK SOULS REMASTERED"), "DRAKS*.sl2"),
-            // <16 hex Steam id>\DS2SOFS0000.sl2
-            Game.Ds2 => (Path.Combine(appData, "DarkSoulsII"), "DS2SOFS*.sl2"),
-            // <16 hex Steam id>\DS30000.sl2, plus mod saves such as BonfireCollection.sl2
-            _ => (Path.Combine(appData, "DarkSoulsIII"), "*.sl2"),
-        };
-        if (!Directory.Exists(root)) return [];
-        var found = new List<SaveFileRef>();
-        foreach (var dir in Directory.EnumerateDirectories(root))
-            foreach (var f in Directory.EnumerateFiles(dir, pattern))
-                found.Add(new SaveFileRef(game, f, File.GetLastWriteTimeUtc(f)));
-        return found.OrderByDescending(f => f.LastWriteUtc).ToList();
+        var roots = documents == null && appData == null ? null
+            : new SaveRoots(documents ?? KnownFolders.Documents(), appData ?? KnownFolders.RoamingAppData());
+        var scan = SaveLocations.Scan(game, roots);
+        // DS3 mods (Bonfire Collection) keep their own .sl2 beside DS30000.sl2; DSR and DS2 list only the game's file.
+        return scan.SavesOf(game).Concat(game == Game.Ds3 ? scan.ModSavesOf(game) : [])
+            .Select(s => new SaveFileRef(game, s.Path, s.LastWriteUtc))
+            .OrderByDescending(f => f.LastWriteUtc).ToList();
     }
 
     /// <summary>The save the launcher should show: the configured one if it exists, else the newest.</summary>
