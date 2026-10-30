@@ -17,7 +17,7 @@ public static class BootCommand
           dsc boot <dsr|ds2|ds3> [--classic|--no-mods] [--start steam|direct|<exe>] [--dll <dscboot.dll>] [--no-logos]
                    [--no-autoload] [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off]
                    [--no-fallback] [--offline] [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms]
-                   [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms]
+                   [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag | DSR bonfire id>] [--reveal-delay ms]
                    [--fps 60|120|144|165|240]
 
           --start         steam (default: steam://rungameid), direct (DSR and DS2 only: the game's exe with its Steam app
@@ -60,8 +60,9 @@ public static class BootCommand
           game folders come from <data>\launcher.json (defaults: Michael's layout). <data> is the launcher's data folder:
           %LOCALAPPDATA%\DSCollection, or DSC_DATA_DIR when it is set
           --interval, --hold, --settle   press cadence and settle time in ms (dscboot.ini interval_ms, hold_ms, settle_ms)
-          --bonfire       DS3: once in the world, warp to the bonfire with this lit flag (BonfireWarpParam
-                          eventflagId, data/difficulty/bonfires.tsv) if it is lit, before the game is shown
+          --bonfire       once in the world, warp to this bonfire if it is lit, before the game is shown.
+                          DS3: its lit flag (BonfireWarpParam eventflagId, data/difficulty/bonfires.tsv).
+                          DSR: its bonfire id (Firelink Shrine 1021960)
           --fps           frame rate cap (dscboot [fps], as the launcher's Settings > Frame rate cap); 60 = as shipped.
                           DSR/DS2 load prebuilt/dsc-fps-*.dll found next to --dll
           --close-after   after the boot, the first half of a trip to another game: quit to the title through the
@@ -80,6 +81,7 @@ public static class BootCommand
         if (args.Length < 2) { error.WriteLine(Usage); return 1; }
         Game game;
         AutoBootSettings settings;
+        string? bonfire = null;
         string start = "steam";
         string dll = Path.Combine(AppContext.BaseDirectory, "native", "dscboot.dll");
         bool fallback = true;
@@ -126,7 +128,7 @@ public static class BootCommand
                     case "--interval": settings = settings with { IntervalMs = int.Parse(Next()) }; break;
                     case "--hold": settings = settings with { HoldMs = int.Parse(Next()) }; break;
                     case "--settle": settings = settings with { SettleMs = int.Parse(Next()) }; break;
-                    case "--bonfire": settings = BonfireBoot.Ds3(settings, uint.Parse(Next())); break;
+                    case "--bonfire": bonfire = Next(); break;
                     case "--reveal-delay": settings = settings with { RevealDelayMs = int.Parse(Next()) }; break;
                     case "--fps": settings = settings with { Fps = new FpsSettings { Cap = int.Parse(Next()) } }; break;
                     case "--close-after":
@@ -137,6 +139,13 @@ public static class BootCommand
                 }
             }
 
+            if (bonfire is not null)
+                settings = game switch
+                {
+                    Game.Ds3 => BonfireBoot.Ds3(settings, uint.Parse(bonfire)),
+                    Game.Dsr => BonfireBoot.Dsr(settings, int.Parse(bonfire)),
+                    _ => throw new ArgumentException("--bonfire is for DS3 and DSR so far"),
+                };
             if (classic && noMods) throw new ArgumentException("--classic and --no-mods do not go together");
             // DirectStart starts DSR and DS2 only (it throws for DS3 after the mount): refused here, before anything happens.
             if (start == "direct" && game == Game.Ds3)

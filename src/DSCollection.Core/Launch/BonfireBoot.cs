@@ -21,6 +21,18 @@ public static class BonfireBoot
         return map * 10_000 + 2950 + (int)(litFlag % 10);
     }
 
+    /// <summary>
+    /// DSR settings for booting to a bonfire by its id, the entity id the game keeps as the last bonfire
+    /// (Firelink Shrine 1021960, Undead Asylum Courtyard 1811960). The DLL checks the bonfire is lit in the game's
+    /// own bonfire list first. Vanilla DSR only allows travel once the Lordvessel is placed; this does not check that.
+    /// </summary>
+    public static AutoBootSettings Dsr(AutoBootSettings settings, int bonfireId)
+    {
+        if (bonfireId < 1_000_000 || bonfireId > 1_999_999 || bonfireId % 10_000 < 1950)
+            throw new ArgumentOutOfRangeException(nameof(bonfireId), bonfireId, "Not a DSR bonfire id.");
+        return settings with { WarpBonfire = bonfireId, WarpFlag = null };
+    }
+
     /// <summary>DS3 settings for booting to the bonfire with this lit flag.</summary>
     public static AutoBootSettings Ds3(AutoBootSettings settings, uint litFlag) =>
         settings with { WarpBonfire = Ds3EntityFromLitFlag(litFlag), WarpFlag = litFlag };

@@ -74,7 +74,7 @@ public sealed record AutoBootSettings
     /// <summary>
     /// Bonfire boot: once in the world, and still hidden, warp to this bonfire through the game's own Travel call,
     /// then show the game. DS3: the bonfire's entity id (Firelink Shrine 4002950, see <see cref="BonfireBoot"/>).
-    /// Null stays where the save left the character. DSR and DS2 ignore it for now.
+    /// DSR: the bonfire id. Null stays where the save left the character. DS2 ignores it for now.
     /// </summary>
     public int? WarpBonfire { get; init; }
 

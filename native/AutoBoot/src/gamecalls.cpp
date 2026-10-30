@@ -31,10 +31,12 @@ static const Build kBuilds[] = {
 };
 
 static const Build* g_build = nullptr;
+static GameId g_game = GameId::Unknown;
 static std::atomic<bool> g_checked{false};
 static std::string g_describe = "not checked";
 
 bool Init(const GameState& state) {
+    g_game = state.Game();
     if (g_build) return true;
     uintptr_t world = state.Address("WorldChrMan");
     if (!world) {
@@ -115,8 +117,91 @@ int EventFlag(uint32_t flag) {
     return fn(nullptr, flag) ? 1 : 0;
 }
 
+// DSR: found by AOB at call time, so no build table. Facts from DSR-Gadget (JKAnderson, GPL-3.0;
+// DSROffsets.cs, Resources/Assembly/BonfireWarp.txt) and SoulMemory (Remastered.cs). No code copied.
+namespace dsr {
+
+static uintptr_t Static(const char* pattern) {
+    auto matches = FindAll(MainModule(), ParsePattern(pattern), 2);
+    if (matches.size() != 1) return 0;
+    return reinterpret_cast<uintptr_t>(ResolveRelative(matches[0], 3, 7));
+}
+
+static uintptr_t Function(const char* pattern) {
+    auto matches = FindAll(MainModule(), ParsePattern(pattern), 2);
+    return matches.size() == 1 ? reinterpret_cast<uintptr_t>(matches[0]) : 0;
+}
+
+// DSR bonfire ids are entity ids like 1021960 (Firelink Shrine): 1xxx950..1xxx999.
+static bool LooksLikeBonfire(int32_t id) { return id >= 1000000 && id <= 1999999 && id % 10000 >= 1950; }
+
+// The bonfire's state in NetBonfireDb: -1 unknown, 0 discovered, 10 lit (unlocked), 20+ kindled.
+static int BonfireState(int id) {
+    uintptr_t netMan = Static("48 83 3d ? ? ? ? 00 48 8b f1");
+    if (!netMan) return -2;
+    // "48 83 3d rel32 imm8" is 8 bytes long, not 7.
+    netMan += 1;
+    // NetBonfireDb = [[FrpgNetManImp] + 0xB68]; its list head at +0x28, items at node + 0x10.
+    uintptr_t field = 0, db = 0, node = 0;
+    if (!FollowChain(netMan, {0xb68}, field) || !ReadPtr(field, db) || !db) return -2;
+    if (!ReadPtr(db + 0x28, node) || !node) return -2;
+    uintptr_t head = node;
+    for (int i = 0; i < 200; i++) {
+        if (!ReadPtr(node, node) || !node || node == head) return -1;
+        uintptr_t item = 0;
+        int32_t itemId = 0, state = -1;
+        if (!ReadPtr(node + 0x10, item) || !item) return -1;
+        if (!ReadI32(item + 0x8, itemId) || !ReadI32(item + 0xc, state)) return -2;
+        if (itemId == id) return state;
+    }
+    return -1;
+}
+
+static bool Warp(int id, std::string& why) {
+    if (!LooksLikeBonfire(id)) { why = "not a DSR bonfire id"; return false; }
+    uintptr_t chrClassWarp = Static("48 8B 05 ? ? ? ? 66 0F 7F 80 ? ? ? ? 0F 28 02 66 0F 7F 80 ? ? ? ? C6 80");
+    uintptr_t chrClassBase = Static("48 8B 05 ? ? ? ? 48 85 C0 ? ? F3 0F 58 80 AC 00 00 00");
+    uintptr_t warpFn = Function("48 89 5C 24 08 57 48 83 EC 20 48 8B D9 8B FA 48 8B 49 08 48 85 C9 0F 84 ? ? ? ? E8 ? ? ? ? 48 8B 4B 08");
+    if (!chrClassWarp || !chrClassBase || !warpFn) { why = "a pattern did not match exactly once"; return false; }
+    uintptr_t warpObj = 0, baseObj = 0;
+    if (!ReadPtr(chrClassWarp, warpObj) || !warpObj || !ReadPtr(chrClassBase, baseObj) || !baseObj) {
+        why = "statics not set yet";
+        return false;
+    }
+    // Last bonfire: +0xB24 before 1.01.2, +0xB34 since. Only write where a bonfire id already sits.
+    uintptr_t last = 0;
+    for (uintptr_t off : {0xB34, 0xB24}) {
+        int32_t cur = 0;
+        if (ReadI32(warpObj + off, cur) && LooksLikeBonfire(cur)) { last = warpObj + off; break; }
+    }
+    if (!last) { why = "last-bonfire field not recognised"; return false; }
+    *reinterpret_cast<volatile int32_t*>(last) = id;
+    // What the Homeward Bone does: warp to the last bonfire.
+    reinterpret_cast<void (*)(uintptr_t, int)>(warpFn)(baseObj, 1);
+    return true;
+}
+
+}  // namespace dsr
+
+int BonfireLit(int id, uint32_t flag) {
+    if (g_game == GameId::Dsr) {
+        int state = dsr::BonfireState(id);
+        return state <= -2 ? -1 : (state >= 10 ? 1 : 0);
+    }
+    if (flag) return EventFlag(flag);
+    return -1;
+}
+
+std::string g_warpWhy;
+std::string WarpFailure() { return g_warpWhy; }
+
 bool WarpToBonfire(int id) {
-    if (!g_build || !g_build->luaWarp || id <= 1000) return false;
+    g_warpWhy.clear();
+    if (g_game == GameId::Dsr) return dsr::Warp(id, g_warpWhy);
+    if (!g_build || !g_build->luaWarp || id <= 1000) {
+        g_warpWhy = g_build ? "bad bonfire id" : "no known build";
+        return false;
+    }
     uintptr_t manager = 0;
     if (!ReadPtr(Exe(g_build->luaEventMan), manager) || !manager) return false;
     // What the Travel menu runs on a pick: the game's "Lua_Warp" with the bonfire's entity id

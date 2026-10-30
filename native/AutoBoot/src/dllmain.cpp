@@ -223,12 +223,9 @@ static void DumpImage(GameId game) {
 // "WARP <ok|not-lit|unsupported|no-load|timeout> ..." in the log.
 static void WarpToBonfire(const Config& c, GameState& state) {
     const ULONGLONG start = GetTickCount64();
-    if (!calls::Init(state) || !calls::Ready()) {
-        Log("WARP unsupported: %s", calls::Describe().c_str());
-        return;
-    }
-    if (c.warpFlag) {
-        int lit = calls::EventFlag(c.warpFlag);
+    calls::Init(state);  // DS3 needs its build anchor; DSR finds its calls by pattern
+    if (c.warpFlag || state.Game() == GameId::Dsr) {
+        int lit = calls::BonfireLit(c.warpBonfire, c.warpFlag);
         if (lit != 1) {
             Log("WARP not-lit: bonfire %d, flag %lu reads %d; staying where the save put us", c.warpBonfire,
                 static_cast<unsigned long>(c.warpFlag), lit);
@@ -236,7 +233,8 @@ static void WarpToBonfire(const Config& c, GameState& state) {
         }
     }
     if (!calls::WarpToBonfire(c.warpBonfire)) {
-        Log("WARP unsupported: no warp call for bonfire %d on this build", c.warpBonfire);
+        Log("WARP unsupported: bonfire %d: %s (%s)", c.warpBonfire, calls::WarpFailure().c_str(),
+            calls::Describe().c_str());
         return;
     }
     Log("warp: requested bonfire %d", c.warpBonfire);

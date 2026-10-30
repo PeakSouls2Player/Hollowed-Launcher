@@ -42,6 +42,11 @@ int EventFlag(uint32_t flag);
 // it (Firelink Shrine 4002950). Returns false where not implemented for this game or build.
 // Does not check the bonfire is lit; EventFlag on its BonfireWarpParam eventflagId does.
 bool WarpToBonfire(int id);
+std::string WarpFailure();  // why the last WarpToBonfire returned false
+
+// Whether the bonfire is lit: 1 yes, 0 no, -1 unknown. DS3 reads `flag` (its lit flag);
+// DSR looks the bonfire id up in NetBonfireDb (state 10 or more), ignoring `flag`.
+int BonfireLit(int id, uint32_t flag);
 
 // For the difficulty work: apply a SpEffect to the player. Not implemented yet.
 bool ApplySpEffect(int id);
