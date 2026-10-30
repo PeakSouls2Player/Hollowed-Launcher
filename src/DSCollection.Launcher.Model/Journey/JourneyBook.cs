@@ -113,7 +113,7 @@ public sealed class JourneyBook
             if (last == null)
             {
                 CarryIn(w, c, now);
-                Add(JourneyEventKind.Began, $"{c.Name} was first recorded in {realm}: soul level {c.SoulLevel}, {Plural(c.BossesDefeated.Count, "lord")} felled, {Plural(c.Deaths ?? 0, "death")}, {Clock(c.PlayTimeSeconds ?? 0)} played.");
+                Add(JourneyEventKind.Began, $"First recorded in {realm}: soul level {c.SoulLevel}, {Plural(c.BossesDefeated.Count, "lord")} felled, {Plural(c.Deaths ?? 0, "death")}, {Clock(c.PlayTimeSeconds ?? 0)} played.");
             }
             else if (!SameRun(last, c, out var why))
             {
