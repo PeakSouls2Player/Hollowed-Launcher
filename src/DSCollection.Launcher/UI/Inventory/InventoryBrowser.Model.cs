@@ -8,10 +8,11 @@ using Godot;
 namespace DSCollection.Launcher.UI.Inventory;
 
 /// <summary>
-/// View 3D model: under the selected item's card when its game data has a part for it (weapons, shields, catalysts,
-/// armor; the Codex's loader, a DS1 or DS2 item as its DS3 counterpart only where its own part is missing). R3 or V
-/// (or the button) opens the Codex's stage over the page as a <see cref="ModelGallery"/>; B, Esc or R3 closes it and
-/// the grid, its scroll and the selection are as they were.
+/// View 3D model: under the selected item's card when it is equipment (<see cref="ItemRender.HasRender"/>) and its game
+/// data has a part for it (the Codex's loader, a DS1 or DS2 item as its DS3 counterpart only where its own part is
+/// missing). R3 or V (or the button) opens the Codex's stage over the page as a <see cref="ModelGallery"/>; B, Esc or R3
+/// closes it and the grid, its scroll and the selection are as they were. Any other item, or a part that fails to load,
+/// gets no row at all and the card closes up.
 /// </summary>
 public partial class InventoryBrowser
 {
@@ -27,6 +28,9 @@ public partial class InventoryBrowser
     string? _debugModel = System.Environment.GetEnvironmentVariable("DSC_INV_MODEL") is { Length: > 0 } v ? v.Trim() : null;
 
     static (Game, ItemCategory, int) ModelKey(OwnedItem item) => (item.HeldIn, item.Item.Category, item.Item.Id);
+
+    /// <summary>Equipment only (an arrow is a weapon row in DS3 but gets no render), and only where a part can exist.</summary>
+    static bool HasRender(OwnedItem item) => ItemRender.HasRender(item.Category) && CodexModelAssets.MayHaveModel(item.Item.Category);
 
     Control BuildModelRow()
     {
@@ -55,7 +59,7 @@ public partial class InventoryBrowser
         _modelProbe++;
         _modelRow.Visible = false;
         if (_debugModel != null && DebugModel()) return;
-        if (item == null || !CodexModelAssets.MayHaveModel(item.Item.Category)) return;
+        if (item == null || !HasRender(item)) return;
         var key = ModelKey(item);
         if (_hasModel.TryGetValue(key, out bool has))
         {
@@ -87,7 +91,7 @@ public partial class InventoryBrowser
 
     void OpenModel()
     {
-        if (_gallery != null || _selected is not { } item || !CodexModelAssets.MayHaveModel(item.Item.Category)) return;
+        if (_gallery != null || _selected is not { } item || !HasRender(item)) return;
         var key = ModelKey(item);
         if (_hasModel.TryGetValue(key, out bool has) && !has) return;
         var ready = _lastModel is { } last && last.Key == key ? last.Model : null;
