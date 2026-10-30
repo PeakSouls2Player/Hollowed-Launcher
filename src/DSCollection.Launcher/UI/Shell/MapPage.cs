@@ -346,6 +346,12 @@ public partial class MapPage : Control
     {
         if (_atlasView == null) return;
         var c = _roster?.Of(_game)?.Character;
+        // The map follows the active (home) character: another character in this world's save is not "you".
+        if (_roster?.Home?.Character is { } home && c != null && _game != Game.Ds3 && !string.Equals(c.Name, home.Name, StringComparison.Ordinal))
+        {
+            _atlasView.SetPlayer(null, $"{home.Name} has not rested in {WorldStyle.For(_game).Realm} yet.");
+            return;
+        }
         // An id the atlas lacks falls back to the nearest one in its map block (same thousand, within 20).
         if (c?.LastBonfire is int id && (_atlasView.Atlas.Bonfire(id) ?? _atlasView.Atlas.Bonfires
                 .Where(x => x.Id / 1000 == id / 1000 && Math.Abs(x.Id - id) <= 20).MinBy(x => Math.Abs(x.Id - id))) is { } b)
