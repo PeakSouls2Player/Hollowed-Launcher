@@ -43,6 +43,7 @@ public partial class SettingsPage : Control
         Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
         Toggle(display, "Skip the title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
         Toggle(display, "Reduce motion", _ui.ReduceMotion, v => _ui.ReduceMotion = v, "Plain fades instead of dissolves, still fog, no embers.");
+        FrameRateCap(display);
 
         var sound = Section(left, "Sound");
         Slider(sound, "Master", _ui.MasterVolume, v => _ui.MasterVolume = v);
@@ -136,6 +137,26 @@ public partial class SettingsPage : Control
         mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
             ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync. How it works on Home shows what this moves on this PC."
             : "Your one character travels between the worlds: its save is written before each game starts and read back after. How it works on Home compares it with Classic.";
+
+    /// <summary>The frame rate cap for all three games (dscboot [fps], docs/research/fps-unlock.md).</summary>
+    void FrameRateCap(VBoxContainer box)
+    {
+        var choices = DSCollection.Core.Launch.FpsSettings.Choices;
+        var row = Ui.HBox(16);
+        var name = Ui.Label("Frame rate cap", "BodyLabel");
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(name);
+        var pick = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
+        foreach (var cap in choices) pick.AddItem(cap == DSCollection.Core.Launch.FpsSettings.Native ? "60 (as shipped)" : $"{cap} FPS");
+        int current = DSCollection.Core.Launch.FpsSettings.Normalize(_ui.FrameRateCap);
+        for (int i = 0; i < choices.Count; i++) if (choices[i] == current) pick.Selected = i;
+        pick.ItemSelected += i => { _ui.FrameRateCap = choices[(int)i]; Commit(); };
+        row.AddChild(pick);
+        box.AddChild(row);
+        var note = Ui.Label("All three games, from the next Travel. Game speed, ladders, jumps, sprinting and durability stay as at 60. Turn the game's own vsync off and play borderless for more than 60.", "DimLabel");
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
+    }
 
     void SaveGames()
     {

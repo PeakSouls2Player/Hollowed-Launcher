@@ -33,6 +33,7 @@ add_library(dscboot SHARED
   src/cloak.cpp
   src/d3d_runtime.cpp
   src/dllmain.cpp
+  src/fps.cpp
   src/gamecalls.cpp
   src/gamegate.cpp
   src/games.cpp

@@ -1,0 +1,4591 @@
+#include "patches.h"
+
+#include "diag.h"
+#include "log.h"
+#include "profile.h"
+#include "state.h"
+#include "trace.h"
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <intrin.h>
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+
+#pragma comment(lib, "user32.lib")
+
+namespace {
+
+using QpcFn = BOOL(WINAPI*)(LARGE_INTEGER*);
+using SimFn = void (*)(void*, float);
+using FxFn = void (*)(void*, float);
+using RemoFn = void (*)(void*, float, void*);
+using MenuFn = uint8_t (*)(void*, int);
+using InputFn = void (*)(void*, void*, void*, void*, float);
+using LookupFn = void* (*)(void*, int);
+using MenuStepFn = void (*)(void*, float, void*);
+
+QpcFn g_qpc = nullptr;
+SimFn g_sim = nullptr;
+FxFn g_fx = nullptr;
+RemoFn g_remo = nullptr;
+MenuFn g_menu = nullptr;
+MenuStepFn g_common_menu = nullptr;
+MenuStepFn g_ingame_menu = nullptr;
+MenuStepFn g_title_menu = nullptr;
+InputFn g_press = nullptr;
+InputFn g_press_alt = nullptr;
+InputFn g_repeat = nullptr;
+InputFn g_repeat_alt = nullptr;
+LookupFn g_press_lookup = nullptr;
+LookupFn g_press_alt_lookup = nullptr;
+LookupFn g_repeat_lookup = nullptr;
+LookupFn g_repeat_alt_lookup = nullptr;
+
+void** g_qpc_iat = nullptr;
+void** g_sim_slot = nullptr;
+void** g_fx_slot = nullptr;
+void** g_remo_slot = nullptr;
+void** g_press_slot = nullptr;
+void** g_press_alt_slot = nullptr;
+void** g_repeat_slot = nullptr;
+void** g_repeat_alt_slot = nullptr;
+void** g_common_menu_slot = nullptr;
+void** g_ingame_menu_slot = nullptr;
+void** g_title_menu_slot = nullptr;
+
+// The frame loop's own frame measurement returns here (see hook_qpc_pacer).
+constexpr uint32_t kPacerMeasureReturn = 0xCE35C2;
+// Frame pacer clock (see hook_qpc_pacer): our anchor in real counts and the game's anchor it belongs to.
+int64_t g_pacer_anchor = 0;
+int64_t g_pacer_game_anchor = -1;
+int64_t g_qpc_freq = 0;
+std::atomic<uint64_t> g_pacer_on_time{0};
+void* g_qpc_thunk = nullptr;
+std::atomic<int> g_sim_logged{0};
+std::atomic<int> g_fx_logged{0};
+std::atomic<int> g_remo_logged{0};
+std::atomic<int> g_menu_step_logged{0};
+std::atomic<int> g_pacer_logged{0};
+std::atomic<int> g_repeat_logged{0};
+std::atomic<int> g_havok_state{0};
+std::atomic<int> g_menu_state{0};
+ULONGLONG g_install_ms = 0;
+void* g_havok_relay = nullptr;
+void* g_menu_trampoline = nullptr;
+
+constexpr int kMaxActions = 256;
+constexpr int kMaxSources = 128;
+constexpr int kMaxConsumers = 4096;
+
+struct PulseSource {
+    void* detector = nullptr;
+    uint8_t kind = 0;
+    uint32_t bits[kMaxActions / 32]{};
+};
+
+struct QueryConsumer {
+    void* menu = nullptr;
+    int64_t generation = 0;
+};
+
+PulseSource g_sources[kMaxSources];
+QueryConsumer g_consumers[kMaxConsumers];
+std::atomic<int64_t> g_action_generation[kMaxActions];
+std::atomic<int64_t> g_action_ms[kMaxActions];
+std::atomic<int64_t> g_pulse_generation{0};
+std::atomic<int64_t> g_pulse_batch_ms{0};
+std::atomic<int> g_pulse_lock{0};
+std::atomic<int> g_consumer_lock{0};
+
+void spin_lock(std::atomic<int>& lock) {
+    while (lock.exchange(1, std::memory_order_acquire) != 0) {
+        Sleep(0);
+    }
+}
+
+void spin_unlock(std::atomic<int>& lock) {
+    lock.store(0, std::memory_order_release);
+}
+
+bool executable(const void* address) {
+    MEMORY_BASIC_INFORMATION info{};
+    if (!VirtualQuery(address, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+        (info.Protect & PAGE_GUARD) != 0) {
+        return false;
+    }
+    const DWORD protect = info.Protect & 0xFF;
+    return protect == PAGE_EXECUTE || protect == PAGE_EXECUTE_READ ||
+           protect == PAGE_EXECUTE_READWRITE || protect == PAGE_EXECUTE_WRITECOPY;
+}
+
+bool patch_pointer(void** slot, void* value) {
+    DWORD old = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) {
+        return false;
+    }
+    InterlockedExchangePointer(reinterpret_cast<void* volatile*>(slot), value);
+    FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+    DWORD ignored = 0;
+    VirtualProtect(slot, sizeof(void*), old, &ignored);
+    return true;
+}
+
+// The step handed to the game for the frame in flight (see advance_frame_dt): the measured
+// frame time, or 1/TargetFPS when VariableFrameTime is off.
+float current_step() {
+    return g_frame_dt.load(std::memory_order_relaxed);
+}
+
+float scaled_frame(float frame_time) {
+    return frame_time * 60.0f * current_step();
+}
+
+// The retail scheduler hands every displayed frame a 1/60 step, including the
+// dormant 140 Hz flipper. Callers that already pass 1/TargetFPS are left alone.
+float correct_repeat_time(float frame_time) {
+    if (g_scheduler_active.load(std::memory_order_acquire) == 0) {
+        return frame_time;
+    }
+    const float step = current_step();
+    const float native_dt = std::fabs(frame_time - (1.0f / 60.0f));
+    const float target_dt = std::fabs(frame_time - step);
+    const float corrected = native_dt < target_dt ? frame_time * 60.0f * step : frame_time;
+    if (g_repeat_logged.exchange(1) == 0) {
+        LOG_INFO("Input repeat step: incoming=%.9f corrected=%.9f", frame_time, corrected);
+    }
+    return corrected;
+}
+
+bool pacer_call_matches(uint32_t return_rva, void** qpc_iat) {
+    uint8_t* ret = image_rva(return_rva);
+    const uint8_t* call = ret - 6;
+    if (call[0] != 0xFF || call[1] != 0x15) {
+        LOG_ERROR("Pacer call before RVA 0x%X is %02X %02X", return_rva, call[0], call[1]);
+        return false;
+    }
+    int32_t displacement = 0;
+    std::memcpy(&displacement, call + 2, sizeof(displacement));
+    auto** actual = reinterpret_cast<void**>(ret + displacement);
+    if (actual != qpc_iat) {
+        LOG_ERROR("Pacer call before RVA 0x%X uses a different QueryPerformanceCounter import",
+                  return_rva);
+        return false;
+    }
+    return true;
+}
+
+bool validate_static_sites() {
+    g_qpc_iat = reinterpret_cast<void**>(image_rva(kBuild.qpc_iat));
+    if (!*g_qpc_iat || !executable(*g_qpc_iat) ||
+        !pacer_call_matches(kBuild.pacer_first_return, g_qpc_iat) ||
+        !pacer_call_matches(kBuild.pacer_loop_return, g_qpc_iat) ||
+        !pacer_call_matches(kPacerMeasureReturn, g_qpc_iat)) {
+        LOG_ERROR("Frame pacer import does not match this build");
+        return false;
+    }
+
+    struct Slot {
+        const char* name;
+        uint32_t slot;
+        uint32_t fn;
+    };
+    const Slot slots[] = {
+        {"simulation", kBuild.sim_vtable, kBuild.sim_fn},
+        {"fx", kBuild.fx_vtable, kBuild.fx_fn},
+        {"press", kBuild.press_vtable, kBuild.press_fn},
+        {"press-alt", kBuild.press_alt_vtable, kBuild.press_alt_fn},
+        {"repeat", kBuild.repeat_vtable, kBuild.repeat_fn},
+        {"repeat-alt", kBuild.repeat_alt_vtable, kBuild.repeat_alt_fn},
+        {"common-menu", kBuild.common_menu_vtable, kBuild.common_menu_fn},
+        {"ingame-menu", kBuild.ingame_menu_vtable, kBuild.ingame_menu_fn},
+        {"title-menu", kBuild.title_menu_vtable, kBuild.title_menu_fn},
+    };
+    for (const Slot& slot : slots) {
+        void* value = *reinterpret_cast<void**>(image_rva(slot.slot));
+        void* expected = image_rva(slot.fn);
+        if (value != expected) {
+            LOG_ERROR("%s vtable is %p, expected %p", slot.name, value, expected);
+            return false;
+        }
+    }
+    return true;
+}
+
+// The frame loop (0xCE3550, rdi = frame loop object) paces the game in frames of 1/[object+0x60] s (60):
+// it measures frames = (qpc - [object+0x678]) * [object+0x60] / frequency (QueryPerformanceCounter call that
+// returns to 0xCE35C2), compares them with the next frame number [object+0x690], and when it is early it waits
+// in 0xCE3450 (calls returning to 0xCE3478 and 0xCE34AE) until the frames reach that number. When it is one to
+// three frames late it drops the next frame to catch up (and counts no frame); later than that it starts
+// counting from the present frame.
+//
+// Every one of those three calls gets the same clock, running at TargetFPS/60 of real time from the moment the
+// pacer is first seen (so it continues the real time the game counted until then), and re-anchored if the game
+// re-anchors. The measured frames and the wait then agree at any TargetFPS: the earlier version scaled only the
+// wait, which worked above 60 but below 60 kept handing the loop a frame number ahead of its own clock, each
+// wait twice as long as the last (MaxFPS 30 fell to a fraction of a frame per second). A frame that is only one
+// to three frames late is reported on time: the game takes no frame out of the picture and does not wait, and
+// the measured frame time keeps the game in real time. Dropping frames to catch up is meant for the original
+// fixed step and made a frame rate held below the cap (or capped outside the game) hitch.
+constexpr uint32_t kLoopRate = 0x60;      // uint32: frames per second the loop counts in (60)
+constexpr uint32_t kLoopAnchor = 0x678;   // int64: counter value of frame 0
+constexpr uint32_t kLoopNext = 0x690;     // uint32: next frame number
+constexpr int64_t kCatchUpFrames = 12;    // 3 x the largest frame divisor (4)
+
+BOOL hook_qpc_pacer(LARGE_INTEGER* counter, uint8_t* loop) {
+    const BOOL ok = g_qpc(counter);
+    if (!ok || !counter || g_scheduler_active.load(std::memory_order_acquire) == 0) {
+        return ok;
+    }
+    const void* caller = _ReturnAddress();
+    const bool measure = caller == image_rva(kPacerMeasureReturn);
+    if (!measure && caller != image_rva(kBuild.pacer_first_return) &&
+        caller != image_rva(kBuild.pacer_loop_return)) {
+        return ok;
+    }
+    int64_t game_anchor = 0;
+    uint32_t rate = 0, next = 0;
+    __try {
+        game_anchor = *reinterpret_cast<const int64_t*>(loop + kLoopAnchor);
+        rate = *reinterpret_cast<const uint32_t*>(loop + kLoopRate);
+        next = *reinterpret_cast<const uint32_t*>(loop + kLoopNext);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return ok;
+    }
+    const int64_t real = counter->QuadPart;
+    if (game_anchor == 0 || rate == 0 || real < game_anchor) {
+        return ok;
+    }
+    if (g_qpc_freq == 0) {
+        LARGE_INTEGER f{};
+        QueryPerformanceFrequency(&f);
+        g_qpc_freq = f.QuadPart;
+    }
+    if (game_anchor != g_pacer_game_anchor) {
+        if (g_pacer_game_anchor != -1) {
+            LOG_INFO("Frame pacer: the game counts frames from a new start; the clock follows");
+        }
+        g_pacer_game_anchor = game_anchor;
+        g_pacer_anchor = real;
+    }
+    const int64_t target = g_target_fps.load(std::memory_order_relaxed);
+    int64_t value = g_pacer_anchor + (real - g_pacer_anchor) * target / 60;
+    if (measure && g_qpc_freq > 0) {
+        const int64_t frames = (value - game_anchor) * static_cast<int64_t>(rate) / g_qpc_freq;
+        const int64_t late = frames - static_cast<int64_t>(next);
+        if (late > 0 && late <= kCatchUpFrames) {
+            // On time: exactly frame `next`.
+            value = game_anchor + (static_cast<int64_t>(next) * g_qpc_freq + rate - 1) / rate;
+            g_pacer_on_time.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    counter->QuadPart = value;
+    if (g_pacer_logged.exchange(1) == 0) {
+        LOG_INFO("Frame pacer active at %u FPS", static_cast<unsigned>(target));
+    }
+    return ok;
+}
+
+// The import slot points at a thunk that hands the caller's rdi (the frame loop object at the pacer's calls)
+// to the hook in rdx, which QueryPerformanceCounter does not use: mov rdx, rdi ; jmp [rip] ; dq hook.
+void* make_qpc_thunk() {
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    if (!code) {
+        return nullptr;
+    }
+    const uint8_t head[] = {0x48, 0x89, 0xFA, 0xFF, 0x25, 0x00, 0x00, 0x00, 0x00};
+    std::memcpy(code, head, sizeof(head));
+    const uint64_t target = reinterpret_cast<uint64_t>(&hook_qpc_pacer);
+    std::memcpy(code + sizeof(head), &target, sizeof(target));
+    DWORD old = 0;
+    VirtualProtect(code, 0x1000, PAGE_EXECUTE_READ, &old);
+    FlushInstructionCache(GetCurrentProcess(), code, 0x1000);
+    return code;
+}
+
+void* alloc_near(uint8_t* site) {
+    SYSTEM_INFO info{};
+    GetSystemInfo(&info);
+    const uintptr_t gran = info.dwAllocationGranularity;
+    const auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(g_image);
+    const auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(g_image + dos->e_lfanew);
+    uintptr_t cursor = (reinterpret_cast<uintptr_t>(g_image) + nt->OptionalHeader.SizeOfImage + gran - 1) &
+                       ~(gran - 1);
+    const uintptr_t limit = reinterpret_cast<uintptr_t>(site) + 0x70000000ull;
+    for (; cursor < limit; cursor += gran) {
+        void* page = VirtualAlloc(reinterpret_cast<void*>(cursor), 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                  PAGE_READWRITE);
+        if (page) {
+            return page;
+        }
+    }
+    return nullptr;
+}
+
+// Constants the game reads every frame, recomputed from the frame time by apply_frame_step().
+float* g_havok_cell = nullptr;     // Havok step scale (RW page, read by the relay)
+float* g_decay_cave = nullptr;     // airborne momentum damp per frame
+float* g_grav_cave = nullptr;      // slide gravity per frame
+float* g_friction_cave = nullptr;  // slide friction per frame
+int32_t* g_ghost_units = nullptr;  // ghost replay counter units for this frame (see patch_ghosts)
+float* g_ghost_turn = nullptr;     // 4 x (frame time * 60), the per-frame turn of replays and other players
+float* g_frame_cells = nullptr;    // frame constants page (see patch_frame_constants)
+float* g_foot_cells = nullptr;     // foot IK per-frame values (see patch_foot_ik and FootCell)
+
+// Layout of the foot IK cells, read by the patched code.
+enum FootCell : int {
+    kFootPelvisGain = 0,  // the pelvis's 0.2 a frame over this frame's time
+    kFootDecayN = 1,      // exponent for the pelvis decay [chr+0x364] (frames of the tuned rate in this step)
+    kFootOnOff = 2,       // the solver's on/off gain 0.2 over this frame's time
+    kFootRotation = 3,    // the solver's foot rotation gain 0.2 (Havok 2015) over this frame's time
+};
+
+// Layout of the frame constants page. The vector comes first so that it is 16-byte aligned (movaps).
+enum FrameCell : int {
+    kCellInvDtVec = 0,  // 4 x (1 / frame time), for the sound velocity (60 x 4 at 60 FPS)
+    kCellDt = 4,        // frame time (1/60 at 60 FPS)
+    kCellInvDt = 5,     // 1 / frame time (60 at 60 FPS)
+    kCellEase = 6,      // a 1/60 per-frame ease over this frame: 1 - (1 - 1/60) ^ (frame time * 60)
+};
+
+void write_frame_cells(float dt) {
+    const float inv = 1.0f / dt;
+    for (int i = 0; i < 4; ++i) {
+        g_frame_cells[kCellInvDtVec + i] = inv;
+    }
+    g_frame_cells[kCellDt] = dt;
+    g_frame_cells[kCellInvDt] = inv;
+    g_frame_cells[kCellEase] = static_cast<float>(1.0 - std::pow(1.0 - 1.0 / 60.0, static_cast<double>(dt) * 60.0));
+}
+
+constexpr float kMinStep = 1.0f / 2000.0f;
+constexpr float kMaxStep = kMaxFrameStep;
+
+int64_t g_dt_last_qpc = 0;
+int64_t g_dt_freq = 0;
+std::atomic<int> g_dt_logged{0};
+
+// Computes the step for this frame. With VariableFrameTime on it is the wall-clock time
+// since the previous simulation step, clamped so a hitch (loading, alt-tab) becomes one slow
+// frame instead of a physics explosion; off, it is the fixed 1/TargetFPS of the original
+// design. Called once per frame from the simulation hook.
+float advance_frame_dt() {
+    const float nominal = 1.0f / static_cast<float>(g_target_fps.load(std::memory_order_relaxed));
+    float dt = nominal;
+    if (g_variable_dt.load(std::memory_order_relaxed) != 0) {
+        if (g_dt_freq == 0) {
+            LARGE_INTEGER freq{};
+            QueryPerformanceFrequency(&freq);
+            g_dt_freq = freq.QuadPart;
+        }
+        LARGE_INTEGER now{};
+        QueryPerformanceCounter(&now);
+        if (g_dt_last_qpc != 0 && g_dt_freq != 0) {
+            const float sample = static_cast<float>(static_cast<double>(now.QuadPart - g_dt_last_qpc) /
+                                                     static_cast<double>(g_dt_freq));
+            dt = sample < kMinStep ? kMinStep : (sample > kMaxStep ? kMaxStep : sample);
+        }
+        g_dt_last_qpc = now.QuadPart;
+    }
+    g_frame_dt.store(dt, std::memory_order_relaxed);
+    if (g_dt_logged.fetch_add(1) == 120) {
+        LOG_INFO("Frame step after 120 frames: %.3f ms (%s)", dt * 1000.0f,
+                 g_variable_dt.load(std::memory_order_relaxed) != 0 ? "measured" : "fixed");
+    }
+    return dt;
+}
+
+// Airborne momentum damp over a frame of dt (see patch_decay): Remastered's 0.975 per 1/60 s, or the
+// original game's 0.95 per 1/30 s with AirDampingPtde.
+float air_damp_factor(double dt) {
+    if (g_air_damping_ptde.load(std::memory_order_relaxed) != 0) {
+        return static_cast<float>(std::exp(std::log(0.95) * dt * 30.0));
+    }
+    return static_cast<float>(std::exp(std::log(0.975) * dt * 60.0));
+}
+
+// Slide friction over a frame of dt (see patch_slide): 0.65 per 1/60 s as Remastered applies it, or per
+// 1/30 s as the original game did with SlideFrictionPtde.
+float slide_friction_factor(double dt) {
+    const double rate = g_slide_ptde.load(std::memory_order_relaxed) != 0 ? 30.0 : 60.0;
+    return static_cast<float>(std::exp(std::log(0.65) * dt * rate));
+}
+
+// Foot IK: Remastered applies the original game's per-frame pelvis and on/off gains 60 times a second;
+// FootIkPtdeSpeed applies them per 1/30 s as the original game did. The foot rotation smoothing is Havok
+// 2015's own (the original game's Havok has none) and stays at Remastered's rate.
+void write_foot_cells(float dt) {
+    const double rate = g_foot_ik_ptde_speed.load(std::memory_order_relaxed) != 0 ? 30.0 : 60.0;
+    const auto clamp_n = [](double n) { return n < 0.01 ? 0.01 : (n > 10.0 ? 10.0 : n); };
+    const double n = clamp_n(static_cast<double>(dt) * rate);
+    const double n_rotation = clamp_n(static_cast<double>(dt) * 60.0);
+    const float gain = static_cast<float>(1.0 - std::pow(0.8, n));
+    g_foot_cells[kFootPelvisGain] = gain;
+    g_foot_cells[kFootDecayN] = static_cast<float>(n);
+    g_foot_cells[kFootOnOff] = gain;
+    g_foot_cells[kFootRotation] = static_cast<float>(1.0 - std::pow(0.8, n_rotation));
+}
+
+// Pushes the frame time into every cave the game reads.
+void apply_frame_step(float dt) {
+    const double scale = static_cast<double>(dt) * 60.0;
+    if (g_havok_cell) {
+        *g_havok_cell = static_cast<float>(scale);
+    }
+    if (g_decay_cave) {
+        *g_decay_cave = air_damp_factor(dt);
+    }
+    if (g_grav_cave) {
+        *g_grav_cave = static_cast<float>(0.5 * scale);
+    }
+    if (g_friction_cave) {
+        *g_friction_cave = slide_friction_factor(dt);
+    }
+    if (g_ghost_units) {
+        *g_ghost_units = static_cast<int32_t>(std::lround(scale * 65536.0));
+    }
+    if (g_ghost_turn) {
+        for (int i = 0; i < 4; ++i) {
+            g_ghost_turn[i] = static_cast<float>(scale);
+        }
+    }
+    if (g_frame_cells) {
+        write_frame_cells(dt);
+    }
+    if (g_foot_cells) {
+        write_foot_cells(dt);
+    }
+}
+
+// Havok is stepped from a separate call with a fixed 1/60 in xmm1. The call
+// target is an Arxan stub, so the scale is applied in a nearby relay and the
+// stub is entered with the adjusted register. .text writes during the first
+// seconds of startup are rejected, so this runs from the simulation thread.
+bool patch_havok() {
+    auto* site = image_rva(kBuild.havok_call);
+    if (site[0] != 0xE8) {
+        LOG_ERROR("Havok call opcode is %02X", site[0]);
+        return false;
+    }
+    int32_t original_disp = 0;
+    std::memcpy(&original_disp, site + 1, sizeof(original_disp));
+    uint8_t* target = site + 5 + original_disp;
+    if (target != image_rva(kBuild.havok_fn)) {
+        LOG_ERROR("Havok call target is %p", target);
+        return false;
+    }
+    g_havok_relay = alloc_near(site);
+    if (!g_havok_relay) {
+        LOG_ERROR("Could not allocate the Havok relay (Win32=%lu)", GetLastError());
+        return false;
+    }
+
+    // The scale lives in its own read/write page so it can follow the frame time.
+    auto* cell = static_cast<float*>(alloc_near(site));
+    if (!cell) {
+        VirtualFree(g_havok_relay, 0, MEM_RELEASE);
+        g_havok_relay = nullptr;
+        LOG_ERROR("Could not allocate the Havok scale cell (Win32=%lu)", GetLastError());
+        return false;
+    }
+    const float scale = current_step() * 60.0f;
+    *cell = scale;
+    uint8_t code[13] = {
+        0xF3, 0x0F, 0x59, 0x0D, 0x00, 0x00, 0x00, 0x00,  // mulss xmm1, [rip+disp] (the scale cell)
+        0xE9, 0x00, 0x00, 0x00, 0x00,                    // jmp stub
+    };
+    const intptr_t cell_disp = reinterpret_cast<uint8_t*>(cell) - (static_cast<uint8_t*>(g_havok_relay) + 8);
+    const intptr_t jump = target - (static_cast<uint8_t*>(g_havok_relay) + 13);
+    if (jump < INT32_MIN || jump > INT32_MAX || cell_disp < INT32_MIN || cell_disp > INT32_MAX) {
+        VirtualFree(cell, 0, MEM_RELEASE);
+        VirtualFree(g_havok_relay, 0, MEM_RELEASE);
+        g_havok_relay = nullptr;
+        LOG_ERROR("Havok stub or scale cell is out of range of the relay");
+        return false;
+    }
+    const auto cell_rel = static_cast<int32_t>(cell_disp);
+    const auto rel = static_cast<int32_t>(jump);
+    std::memcpy(code + 4, &cell_rel, sizeof(cell_rel));
+    std::memcpy(code + 9, &rel, sizeof(rel));
+    std::memcpy(g_havok_relay, code, sizeof(code));
+    DWORD protect = 0;
+    if (!VirtualProtect(g_havok_relay, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        VirtualFree(g_havok_relay, 0, MEM_RELEASE);
+        g_havok_relay = nullptr;
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), g_havok_relay, sizeof(code));
+
+    const intptr_t disp = static_cast<uint8_t*>(g_havok_relay) - (site + 5);
+    if (disp < INT32_MIN || disp > INT32_MAX) {
+        VirtualFree(g_havok_relay, 0, MEM_RELEASE);
+        g_havok_relay = nullptr;
+        return false;
+    }
+    const auto rel_disp = static_cast<int32_t>(disp);
+    DWORD old = 0;
+    if (!VirtualProtect(site, 5, PAGE_EXECUTE_READWRITE, &old)) {
+        VirtualFree(g_havok_relay, 0, MEM_RELEASE);
+        g_havok_relay = nullptr;
+        return false;
+    }
+    std::memcpy(site + 1, &rel_disp, sizeof(rel_disp));
+    FlushInstructionCache(GetCurrentProcess(), site, 5);
+    DWORD ignored = 0;
+    VirtualProtect(site, 5, old, &ignored);
+    g_havok_cell = cell;
+    LOG_INFO("Havok step scaled by %.6f (follows the frame time)", scale);
+    return true;
+}
+
+uint8_t hook_menu(void* menu, int action) {
+    const uint8_t active = g_menu(menu, action);
+    if (active && g_input_log.load(std::memory_order_relaxed) != 0 && ((action >= 0x50 && action <= 0x54) || action == 0x70)) {
+        static std::atomic<int> raw_lines{0};
+        if (raw_lines.fetch_add(1) < 6000) {
+            LOG_INFO("[input] raw action=0x%02X menu=%p", action, menu);
+        }
+    }
+    if (!active || !menu || action < 0 || action >= kMaxActions ||
+        g_scheduler_active.load(std::memory_order_acquire) == 0) {
+        return active;
+    }
+    const int64_t generation = g_action_generation[action].load(std::memory_order_relaxed);
+    const uint64_t pulse_ms = static_cast<uint64_t>(g_action_ms[action].load(std::memory_order_relaxed));
+    const uint64_t now = GetTickCount64();
+    if (generation == 0 || now - pulse_ms > 250) {
+        return active;
+    }
+
+    const size_t hash =
+        ((reinterpret_cast<uintptr_t>(menu) >> 4) * 0x9E3779B1u) & (kMaxConsumers - 1);
+    QueryConsumer* consumer = nullptr;
+    spin_lock(g_consumer_lock);
+    for (size_t probe = 0; probe < kMaxConsumers; ++probe) {
+        QueryConsumer* candidate = &g_consumers[(hash + probe) & (kMaxConsumers - 1)];
+        if (!candidate->menu || candidate->menu == menu) {
+            consumer = candidate;
+            if (!candidate->menu) {
+                candidate->menu = menu;
+            }
+            break;
+        }
+    }
+    if (!consumer) {
+        consumer = &g_consumers[hash];
+        consumer->menu = menu;
+        consumer->generation = 0;
+    }
+    const bool suppress = consumer->generation == generation;
+    if (!suppress) {
+        consumer->generation = generation;
+    }
+    spin_unlock(g_consumer_lock);
+    if (g_input_log.load(std::memory_order_relaxed) != 0 && ((action >= 0x50 && action <= 0x54) || action == 0x70)) {
+        LOG_INFO("[input] query action=0x%02X %s", action, suppress ? "suppressed" : "delivered");
+    }
+    if (suppress) {
+        g_menu_suppressed.fetch_add(1, std::memory_order_relaxed);
+    }
+    return suppress ? 0 : active;
+}
+
+bool patch_menu() {
+    if (g_menu_filter.load(std::memory_order_relaxed) == 0) {
+        LOG_INFO("Menu input filter disabled by MenuInputFilter=false");
+        return true;
+    }
+    auto* target = image_rva(kBuild.menu_query);
+    static const uint8_t kPrologue[15] = {0x40, 0x57, 0x48, 0x83, 0xEC, 0x40, 0x48, 0xC7,
+                                           0x44, 0x24, 0x20, 0xFE, 0xFF, 0xFF, 0xFF};
+    if (std::memcmp(target, kPrologue, sizeof(kPrologue)) != 0) {
+        LOG_ERROR("Menu query prologue changed");
+        return false;
+    }
+    g_menu_trampoline = VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (!g_menu_trampoline) {
+        return false;
+    }
+    auto* trampoline = static_cast<uint8_t*>(g_menu_trampoline);
+    std::memcpy(trampoline, target, sizeof(kPrologue));
+    uint8_t back[14] = {0xFF, 0x25, 0, 0, 0, 0};
+    void* resume = target + sizeof(kPrologue);
+    std::memcpy(back + 6, &resume, sizeof(resume));
+    std::memcpy(trampoline + sizeof(kPrologue), back, sizeof(back));
+    DWORD protect = 0;
+    if (!VirtualProtect(trampoline, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        VirtualFree(trampoline, 0, MEM_RELEASE);
+        g_menu_trampoline = nullptr;
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), trampoline, sizeof(kPrologue) + sizeof(back));
+    g_menu = reinterpret_cast<MenuFn>(trampoline);
+
+    uint8_t detour[15] = {0xFF, 0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x90};
+    void* hook = reinterpret_cast<void*>(hook_menu);
+    std::memcpy(detour + 6, &hook, sizeof(hook));
+    DWORD old = 0;
+    if (!VirtualProtect(target, sizeof(detour), PAGE_EXECUTE_READWRITE, &old)) {
+        VirtualFree(trampoline, 0, MEM_RELEASE);
+        g_menu_trampoline = nullptr;
+        g_menu = reinterpret_cast<MenuFn>(target);
+        return false;
+    }
+    std::memcpy(target, detour, sizeof(detour));
+    FlushInstructionCache(GetCurrentProcess(), target, sizeof(detour));
+    DWORD ignored = 0;
+    VirtualProtect(target, sizeof(detour), old, &ignored);
+    LOG_INFO("Menu input filter active");
+    return true;
+}
+
+// Grazing a wall, or just sprinting at a high frame rate, used to slam the
+// character into a slow run. The check is length(position delta this frame) * 60 < 1,
+// and 60 is the retail rate, so a 240 FPS step is four times more likely to fail it.
+// The same test at any rate is length * (1 / frame_time) < 1. The 0.8 slowdown and
+// 1.2 recovery are per frame, so they are raised to frame_time * 60.
+constexpr uint32_t kSpeedMul = 0x379B9B;
+constexpr uint32_t kSpeedDecay = 0x379BB9;
+constexpr uint32_t kSpeedRecover = 0x379BEC;
+
+float* g_speed_cave = nullptr;
+int64_t g_speed_last_qpc = 0;
+int64_t g_speed_qpc_freq = 0;
+std::atomic<int> g_speed_state{0};
+std::atomic<int> g_speed_logged{0};
+
+bool write_disp32(uint8_t* disp, uint8_t* next_ip, const void* target) {
+    const intptr_t rel = static_cast<const uint8_t*>(target) - next_ip;
+    if (rel < INT32_MIN || rel > INT32_MAX) {
+        return false;
+    }
+    const auto value = static_cast<int32_t>(rel);
+    DWORD old = 0;
+    if (!VirtualProtect(disp, 4, PAGE_EXECUTE_READWRITE, &old)) {
+        return false;
+    }
+    std::memcpy(disp, &value, sizeof(value));
+    DWORD ignored = 0;
+    VirtualProtect(disp, 4, old, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), disp, 4);
+    return true;
+}
+
+// `mulss xmmN, dword ptr [rip + disp32]` whose operand is `expected`; `modrm` picks the register
+// (0x05 = xmm0, 0x0D = xmm1).
+bool rip_mulss_is(const uint8_t* insn, float expected, uint8_t modrm = 0x05) {
+    if (insn[0] != 0xF3 || insn[1] != 0x0F || insn[2] != 0x59 || insn[3] != modrm) {
+        return false;
+    }
+    int32_t disp = 0;
+    std::memcpy(&disp, insn + 4, sizeof(disp));
+    const auto* constant = reinterpret_cast<const float*>(insn + 8 + disp);
+    return std::fabs(*constant - expected) < 0.0001f;
+}
+
+// HUD gauges (health, stamina, boss and enemy bars). FrpgMenuDlgObjGauge::update moves the
+// displayed value toward the real one once per frame, by half the gap while the gap is over 2 and
+// by 1.0 otherwise. It has no time step, so at 240 FPS the Estus fill ran four times too fast.
+// The 1.0 (movss xmm1,[rip+d]) and 0.5 (mulss xmm1,[rip+d]) loads are retargeted to a pair of
+// floats rewritten every frame: 1.0 * n and 1 - 0.5^n, with n = frame time * 60.
+constexpr uint32_t kGaugeMin = 0x6664B7;
+constexpr uint32_t kGaugeK = 0x6664D6;
+float* g_gauge_cave = nullptr;
+std::atomic<int> g_gauge_state{0};
+
+// HUD gauge follower (fn 0x6692B0, this in rcx, FrpgMenuDlgObjSmoothGauge). The element's displayed
+// value ([+0x60], a fraction of the bar) moves toward its target ([+0x40]) by a fixed step per call:
+// [+0x70] when rising, [+0x68] when falling ([+0x6C] for the second value, [+0x64] toward [+0x44]);
+// a gap smaller than the step snaps. The player's health bar and its trailing ghost fill through
+// this, so an Estus heal was over in a few frames at a high frame rate. The three steps are
+// multiplied by frame time * 60 for the duration of each call and put back afterwards.
+//
+// The step is also the game's threshold: a change no bigger than one step is shown at once, and a
+// bigger one marks the gauge as moving ([+0x74]), holds the displayed value for the gauge's delay
+// ([+0x80], counted in real time by its update, 0x668EB0) and only then lets it go ([+0x75]): the
+// follower moves a value, up or down, only while [+0x75] is set (0x66936F, 0x66934B). Before that
+// the step is only the threshold. The held value is the yellow part of the stamina bar after a roll
+// or an attack (fall step 0.012, delay 1.5 s); a health bar waits for its own delay before an
+// Estus fill rises. A sprint takes one point every 0.1 s, less than 0.012 of a bar of 84 points or
+// more, so it never left a yellow part. A scaled step made the threshold smaller too: at a high
+// frame rate each sprint point started the hold, and the yellow part grew for 1.5 s, was wiped away
+// and came back. So a step is scaled only when the gauge may move ([+0x75]) and the gap is bigger
+// than the step: the threshold stays the original one and only the movement follows the frame time.
+constexpr uint32_t kGaugeFollowRva = 0x6692B0;
+using GaugeFollowFn = void (*)(void* gauge);
+GaugeFollowFn g_gauge_follow = nullptr;
+std::atomic<int> g_gauge_follow_state{0};
+
+float gauge_step(float step, float gap, bool go, float n) {
+    return go && gap > step ? step * n : step;
+}
+
+// Frames per second the HUD bars' per-frame steps are meant for: Remastered applies the original game's
+// steps 60 times a second, the original game 30 times (HudPtdeSpeed).
+float hud_rate() {
+    return g_hud_ptde_speed.load(std::memory_order_relaxed) != 0 ? 30.0f : 60.0f;
+}
+
+void hook_gauge_follow(void* gauge) {
+    // The follower's step sizes in Remastered (rise 0.048 / 0.038, from the logged values) are the
+    // original game's (its HUD sets the same 0.048 and 0.038), so at 60 FPS the bars move twice as
+    // fast as in Prepare to Die Edition. n = frame time * 60 keeps Remastered's speed; HudPtdeSpeed
+    // uses frame time * 30, the original game's.
+    const float rate = hud_rate();
+    float n = g_frame_dt.load(std::memory_order_relaxed) * rate;
+    if (n < 0.02f) {
+        n = 0.02f;
+    }
+    if (n > kMaxFrameStep * rate) {
+        n = kMaxFrameStep * rate;
+    }
+    auto* steps = static_cast<uint8_t*>(gauge);
+    float* fall1 = reinterpret_cast<float*>(steps + 0x68);
+    float* fall2 = reinterpret_cast<float*>(steps + 0x6C);
+    float* rise = reinterpret_cast<float*>(steps + 0x70);
+    const float saved1 = *fall1;
+    const float saved2 = *fall2;
+    const float saved3 = *rise;
+    {
+        // Log the first few distinct sets of step sizes, to compare with the original game's (the
+        // health bar there rises by 0.048 of the bar per frame, as in Remastered).
+        static std::atomic<int> logged{0};
+        static float last[3] = {-1.0f, -1.0f, -1.0f};
+        if (logged.load(std::memory_order_relaxed) < 8 && (saved1 != last[0] || saved2 != last[1] || saved3 != last[2]) &&
+            (saved1 > 0.0f || saved2 > 0.0f || saved3 > 0.0f)) {
+            logged.fetch_add(1, std::memory_order_relaxed);
+            last[0] = saved1;
+            last[1] = saved2;
+            last[2] = saved3;
+            LOG_INFO("Gauge follower steps: fall %.5f / %.5f, rise %.5f (scaled by %.3f)", saved1, saved2, saved3, n);
+        }
+    }
+    const auto value = [steps](int off) { return *reinterpret_cast<const float*>(steps + off); };
+    const bool go = steps[0x75] != 0;  // the follower may move the values
+    const float gap = std::fabs(value(0x60) - value(0x40));
+    *fall1 = gauge_step(saved1, gap, go, n);
+    *fall2 = gauge_step(saved2, std::fabs(value(0x64) - value(0x44)), go, n);
+    *rise = gauge_step(saved3, gap, go, n);
+    float before[2] = {0.0f, 0.0f};
+    const bool trace = g_input_log.load(std::memory_order_relaxed) != 0;
+    if (trace) {
+        before[0] = *reinterpret_cast<float*>(steps + 0x60);
+        before[1] = *reinterpret_cast<float*>(steps + 0x64);
+    }
+    g_gauge_follow(gauge);
+    if (trace) {
+        static std::atomic<int> lines{0};
+        const float after0 = *reinterpret_cast<float*>(steps + 0x60);
+        const float after1 = *reinterpret_cast<float*>(steps + 0x64);
+        if ((std::fabs(after0 - before[0]) > 0.001f || std::fabs(after1 - before[1]) > 0.001f) &&
+            lines.fetch_add(1, std::memory_order_relaxed) < 6000) {
+            LOG_INFO("[gauge] obj=%p value %.4f -> %.4f, second %.4f -> %.4f (target %.4f / %.4f)", gauge, before[0], after0,
+                     before[1], after1, *reinterpret_cast<float*>(steps + 0x40), *reinterpret_cast<float*>(steps + 0x44));
+        }
+    }
+    *fall1 = saved1;
+    *fall2 = saved2;
+    *rise = saved3;
+}
+
+bool patch_gauge_follow() {
+    static const uint8_t kExpect[9] = {0x48, 0x83, 0xEC, 0x18, 0xF3, 0x0F, 0x10, 0x59, 0x68};
+    uint8_t* site = image_rva(kGaugeFollowRva);
+    if (std::memcmp(site, kExpect, sizeof(kExpect)) != 0) {
+        LOG_ERROR("HUD gauge follower does not match this build");
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the gauge follower stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    // page+0: jmp [rip+0] ; hook      page+16: the stolen bytes, then jmp [rip+0] ; site+9
+    const uint64_t hook = reinterpret_cast<uint64_t>(&hook_gauge_follow);
+    const uint64_t resume = reinterpret_cast<uint64_t>(site + sizeof(kExpect));
+    page[0] = 0xFF;
+    page[1] = 0x25;
+    std::memset(page + 2, 0, 4);
+    std::memcpy(page + 6, &hook, 8);
+    std::memcpy(page + 16, site, sizeof(kExpect));
+    page[16 + 9] = 0xFF;
+    page[16 + 10] = 0x25;
+    std::memset(page + 16 + 11, 0, 4);
+    std::memcpy(page + 16 + 15, &resume, 8);
+    DWORD old = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &old)) {
+        LOG_ERROR("Could not make the gauge follower stub executable (Win32=%lu)", GetLastError());
+        return false;
+    }
+    const intptr_t rel = reinterpret_cast<intptr_t>(page) - reinterpret_cast<intptr_t>(site + 5);
+    if (rel < static_cast<intptr_t>(INT32_MIN) || rel > static_cast<intptr_t>(INT32_MAX)) {
+        LOG_ERROR("Gauge follower stub is out of range");
+        return false;
+    }
+    if (!VirtualProtect(site, sizeof(kExpect), PAGE_EXECUTE_READWRITE, &old)) {
+        LOG_ERROR("Could not unprotect the gauge follower (Win32=%lu)", GetLastError());
+        return false;
+    }
+    g_gauge_follow = reinterpret_cast<GaugeFollowFn>(page + 16);
+    site[0] = 0xE9;
+    const int32_t value = static_cast<int32_t>(rel);
+    std::memcpy(site + 1, &value, 4);
+    std::memset(site + 5, 0x90, sizeof(kExpect) - 5);
+    FlushInstructionCache(GetCurrentProcess(), site, sizeof(kExpect));
+    FlushInstructionCache(GetCurrentProcess(), page, 64);
+    VirtualProtect(site, sizeof(kExpect), old, &old);
+    LOG_INFO("HUD gauge fill follows the frame time (health bar animation, %s speed)",
+             g_hud_ptde_speed.load(std::memory_order_relaxed) != 0 ? "original game" : "Remastered");
+    return true;
+}
+
+// Diagnostic (InputLog): FrpgMenuDlgObjGauge::update (fn 0x666470, this in rcx) moves a bar's
+// displayed value ([+0x50]) toward its target ([+0x4C]). Logging every change of the pair shows how
+// each bar built on it (stamina among them) moves over time.
+constexpr uint32_t kObjGaugeRva = 0x666470;
+using ObjGaugeFn = void (*)(void* gauge);
+ObjGaugeFn g_objgauge = nullptr;
+std::atomic<int> g_objgauge_state{0};
+
+void hook_objgauge(void* gauge) {
+    auto* bytes = static_cast<uint8_t*>(gauge);
+    const float target_before = *reinterpret_cast<float*>(bytes + 0x4C);
+    const float value_before = *reinterpret_cast<float*>(bytes + 0x50);
+    g_objgauge(gauge);
+    static std::atomic<int> lines{0};
+    const float target = *reinterpret_cast<float*>(bytes + 0x4C);
+    const float value = *reinterpret_cast<float*>(bytes + 0x50);
+    if ((target != target_before || std::fabs(value - value_before) > 0.0005f) &&
+        lines.fetch_add(1, std::memory_order_relaxed) < 12000) {
+        LOG_INFO("[bar] obj=%p target %.2f -> %.2f value %.2f -> %.2f", gauge, target_before, target, value_before, value);
+    }
+}
+
+bool patch_objgauge_log() {
+    static const uint8_t kExpect[6] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x30};
+    uint8_t* site = image_rva(kObjGaugeRva);
+    if (std::memcmp(site, kExpect, sizeof(kExpect)) != 0) {
+        LOG_ERROR("Bar update does not match this build");
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        return false;
+    }
+    const uint64_t hook = reinterpret_cast<uint64_t>(&hook_objgauge);
+    const uint64_t resume = reinterpret_cast<uint64_t>(site + sizeof(kExpect));
+    page[0] = 0xFF;
+    page[1] = 0x25;
+    std::memset(page + 2, 0, 4);
+    std::memcpy(page + 6, &hook, 8);
+    std::memcpy(page + 16, site, sizeof(kExpect));
+    page[16 + 6] = 0xFF;
+    page[16 + 7] = 0x25;
+    std::memset(page + 16 + 8, 0, 4);
+    std::memcpy(page + 16 + 12, &resume, 8);
+    DWORD old = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &old)) {
+        return false;
+    }
+    const intptr_t rel = reinterpret_cast<intptr_t>(page) - reinterpret_cast<intptr_t>(site + 5);
+    if (rel < static_cast<intptr_t>(INT32_MIN) || rel > static_cast<intptr_t>(INT32_MAX)) {
+        return false;
+    }
+    if (!VirtualProtect(site, sizeof(kExpect), PAGE_EXECUTE_READWRITE, &old)) {
+        return false;
+    }
+    g_objgauge = reinterpret_cast<ObjGaugeFn>(page + 16);
+    site[0] = 0xE9;
+    const int32_t value = static_cast<int32_t>(rel);
+    std::memcpy(site + 1, &value, 4);
+    site[5] = 0x90;
+    FlushInstructionCache(GetCurrentProcess(), site, sizeof(kExpect));
+    FlushInstructionCache(GetCurrentProcess(), page, 64);
+    VirtualProtect(site, sizeof(kExpect), old, &old);
+    LOG_INFO("Bar log: [bar] lines for every gauge bar value change");
+    return true;
+}
+
+// Sprint stamina drain. The character update (fn 0x31FCA0) keeps a timer at [chr+0x1F0]: while the
+// character is spending stamina it adds the frame time, and when the sum reaches the interval
+// (0.1 s) it takes one tick off the stamina and then SETS THE TIMER TO ZERO. The leftover of the last
+// frame is thrown away, so the real interval is 0.1 s rounded up to a whole number of frames: 115 ms
+// at 61 FPS (8.7 ticks a second), 108 ms at 120, 104 ms at 240 and exactly 100 ms at 60. The store
+// that zeroes the timer becomes a call that subtracts the interval from the timer instead, which makes
+// the drain 10 ticks a second at any frame rate.
+constexpr uint32_t kTickCompareRva = 0x31FD6B;  // comiss xmm0, [rip + interval]
+constexpr uint32_t kTickResetRva = 0x31FD7F;    // mov [rsi + 0x1F0], r13d
+std::atomic<int> g_stamina_tick_state{0};
+
+bool patch_stamina_tick() {
+    static const uint8_t kReset[7] = {0x44, 0x89, 0xAE, 0xF0, 0x01, 0x00, 0x00};
+    uint8_t* compare = image_rva(kTickCompareRva);
+    uint8_t* site = image_rva(kTickResetRva);
+    if (compare[0] != 0x0F || compare[1] != 0x2F || compare[2] != 0x05 || std::memcmp(site, kReset, sizeof(kReset)) != 0) {
+        LOG_ERROR("Sprint stamina tick does not match this build");
+        return false;
+    }
+    int32_t disp = 0;
+    std::memcpy(&disp, compare + 3, sizeof(disp));
+    const auto* interval = reinterpret_cast<const float*>(compare + 7 + disp);
+    if (!(*interval >= 0.05f && *interval <= 0.5f)) {
+        LOG_ERROR("Sprint stamina tick interval is %.4f, not what was expected", *interval);
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the stamina tick stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    size_t n = 0;
+    auto emit = [&](std::initializer_list<uint8_t> bytes) {
+        for (uint8_t b : bytes) {
+            page[n++] = b;
+        }
+    };
+    emit({0xF3, 0x0F, 0x10, 0x86, 0xF0, 0x01, 0x00, 0x00});  // movss xmm0, [rsi + 1F0h]
+    emit({0x48, 0xB8});                                      // mov rax, &interval
+    const uint64_t address = reinterpret_cast<uint64_t>(interval);
+    std::memcpy(page + n, &address, 8);
+    n += 8;
+    emit({0xF3, 0x0F, 0x5C, 0x00});                          // subss xmm0, [rax]
+    emit({0xF3, 0x0F, 0x11, 0x86, 0xF0, 0x01, 0x00, 0x00});  // movss [rsi + 1F0h], xmm0
+    emit({0xC3});                                            // ret
+    DWORD old = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &old)) {
+        LOG_ERROR("Could not make the stamina tick stub executable (Win32=%lu)", GetLastError());
+        return false;
+    }
+    const intptr_t rel = reinterpret_cast<intptr_t>(page) - reinterpret_cast<intptr_t>(site + 5);
+    if (rel < static_cast<intptr_t>(INT32_MIN) || rel > static_cast<intptr_t>(INT32_MAX)) {
+        LOG_ERROR("Stamina tick stub is out of range");
+        return false;
+    }
+    if (!VirtualProtect(site, sizeof(kReset), PAGE_EXECUTE_READWRITE, &old)) {
+        LOG_ERROR("Could not unprotect the stamina tick (Win32=%lu)", GetLastError());
+        return false;
+    }
+    site[0] = 0xE8;
+    const int32_t value = static_cast<int32_t>(rel);
+    std::memcpy(site + 1, &value, 4);
+    site[5] = 0x90;
+    site[6] = 0x90;
+    FlushInstructionCache(GetCurrentProcess(), site, sizeof(kReset));
+    FlushInstructionCache(GetCurrentProcess(), page, 64);
+    VirtualProtect(site, sizeof(kReset), old, &old);
+    LOG_INFO("Sprint stamina drain keeps the leftover of each tick (interval %.3f s)", *interval);
+    return true;
+}
+
+bool rip_xmm1_load_is(const uint8_t* insn, uint8_t op, float expected) {
+    if (insn[0] != 0xF3 || insn[1] != 0x0F || insn[2] != op || insn[3] != 0x0D) {
+        return false;
+    }
+    int32_t disp = 0;
+    std::memcpy(&disp, insn + 4, sizeof(disp));
+    const auto* constant = reinterpret_cast<const float*>(insn + 8 + disp);
+    return std::fabs(*constant - expected) < 0.0001f;
+}
+
+void write_gauge_factors(float dt) {
+    if (!g_gauge_cave) {
+        return;
+    }
+    // The 0.5 and 1.0 per frame are the original game's too (0xC89AC3 / 0xC89A90 there), so this bar also
+    // moves at Remastered's doubled speed unless HudPtdeSpeed applies them per 1/30 s.
+    float n = dt * hud_rate();
+    if (n < 0.02f) {
+        n = 0.02f;
+    }
+    if (n > 10.0f) {
+        n = 10.0f;
+    }
+    g_gauge_cave[0] = n;
+    g_gauge_cave[1] = 1.0f - std::pow(0.5f, n);
+}
+
+bool patch_gauge() {
+    auto* min_step = image_rva(kGaugeMin);
+    auto* factor = image_rva(kGaugeK);
+    if (!rip_xmm1_load_is(min_step, 0x10, 1.0f) || !rip_xmm1_load_is(factor, 0x59, 0.5f)) {
+        LOG_ERROR("HUD gauge update does not match this build");
+        return false;
+    }
+    void* page = alloc_near(min_step);
+    if (!page) {
+        LOG_ERROR("Could not allocate the HUD gauge constants (Win32=%lu)", GetLastError());
+        return false;
+    }
+    auto* cave = static_cast<float*>(page);
+    cave[0] = 1.0f;
+    cave[1] = 0.5f;
+    if (!write_disp32(min_step + 4, min_step + 8, cave) || !write_disp32(factor + 4, factor + 8, cave + 1)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not retarget the HUD gauge constants");
+        return false;
+    }
+    g_gauge_cave = cave;
+    LOG_INFO("HUD gauge fill follows the frame time (Estus, stamina and boss bars, %s speed)",
+             g_hud_ptde_speed.load(std::memory_order_relaxed) != 0 ? "original game" : "Remastered");
+    return true;
+}
+
+// Loading screen swirl. FrpgMenuDlgNowLoading::update (0x6FEC50) adds one to two counters
+// ([rdi+0x208], [rdi+0x20C]) every time it is drawn; both wrap at 100 and turn the bonfire swirl,
+// so it spun at the frame rate. The three instructions that do it (18 bytes) become a call to a
+// stub that adds the number of 1/30 s steps that really elapsed instead.
+constexpr uint32_t kSwirlSite = 0x6FED0A;
+
+std::atomic<uint32_t> g_swirl_total{0};
+
+uint32_t swirl_steps() {
+    static int64_t freq = 0;
+    static int64_t last = 0;
+    static double carry = 0.0;
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    if (freq == 0) {
+        LARGE_INTEGER f{};
+        QueryPerformanceFrequency(&f);
+        freq = f.QuadPart;
+    }
+    if (last == 0) {
+        last = now.QuadPart;
+        return 1;
+    }
+    double elapsed = static_cast<double>(now.QuadPart - last) / static_cast<double>(freq);
+    last = now.QuadPart;
+    if (elapsed > 0.25) {
+        elapsed = 1.0 / 30.0;
+    }
+    carry += elapsed * 30.0;
+    const uint32_t whole = static_cast<uint32_t>(carry);
+    carry -= whole;
+    g_swirl_total.fetch_add(whole, std::memory_order_relaxed);
+    return whole;
+}
+
+std::atomic<int> g_swirl_state{0};
+
+bool patch_swirl() {
+    static const uint8_t kOriginal[18] = {0xFF, 0x87, 0x08, 0x02, 0x00, 0x00, 0x8B, 0x8F, 0x08,
+                                          0x02, 0x00, 0x00, 0xFF, 0x87, 0x0C, 0x02, 0x00, 0x00};
+    uint8_t* site = image_rva(kSwirlSite);
+    if (std::memcmp(site, kOriginal, sizeof(kOriginal)) != 0) {
+        LOG_ERROR("Loading screen swirl does not match this build");
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the loading swirl stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    size_t n = 0;
+    auto emit = [&](std::initializer_list<uint8_t> bytes) {
+        for (uint8_t b : bytes) {
+            page[n++] = b;
+        }
+    };
+    emit({0x48, 0x83, 0xEC, 0x28});  // sub rsp, 28h
+    emit({0x48, 0xB8});              // mov rax, swirl_steps
+    const uint64_t func = reinterpret_cast<uint64_t>(&swirl_steps);
+    std::memcpy(page + n, &func, 8);
+    n += 8;
+    emit({0xFF, 0xD0});                                  // call rax
+    emit({0x48, 0x83, 0xC4, 0x28});                      // add rsp, 28h
+    emit({0x01, 0x87, 0x08, 0x02, 0x00, 0x00});          // add [rdi+208h], eax
+    emit({0x01, 0x87, 0x0C, 0x02, 0x00, 0x00});          // add [rdi+20Ch], eax
+    emit({0x8B, 0x8F, 0x08, 0x02, 0x00, 0x00});          // mov ecx, [rdi+208h]
+    emit({0xC3});                                        // ret
+    const intptr_t rel = reinterpret_cast<intptr_t>(page) - reinterpret_cast<intptr_t>(site + 5);
+    if (rel < static_cast<intptr_t>(INT32_MIN) || rel > static_cast<intptr_t>(INT32_MAX)) {
+        LOG_ERROR("Loading swirl stub is out of range");
+        return false;
+    }
+    DWORD old = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &old)) {
+        LOG_ERROR("Could not make the loading swirl stub executable (Win32=%lu)", GetLastError());
+        return false;
+    }
+    if (!VirtualProtect(site, sizeof(kOriginal), PAGE_EXECUTE_READWRITE, &old)) {
+        LOG_ERROR("Could not unprotect the loading swirl (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, n);
+    site[0] = 0xE8;
+    const int32_t value = static_cast<int32_t>(rel);
+    std::memcpy(site + 1, &value, 4);
+    std::memset(site + 5, 0x90, sizeof(kOriginal) - 5);
+    FlushInstructionCache(GetCurrentProcess(), site, sizeof(kOriginal));
+    VirtualProtect(site, sizeof(kOriginal), old, &old);
+    LOG_INFO("Loading screen swirl follows real time");
+    return true;
+}
+
+// Exactly the retail test and rates at every frame rate: stuck below 1 unit per second, 0.8 per
+// 1/60 s while stuck, 1.2 per 1/60 s while moving. (Earlier builds gave the test 20% of slack and a
+// recovery base of 1.5 at 90 FPS and above; that made a character that had grazed a small step
+// able to climb it after a few seconds of jitter, which retail does not.)
+// Remastered kept the original game's 0.8 and 1.2 per frame, so it slows down and recovers twice as fast
+// as the original; GrazePtde applies them per 1/30 s as the original did. The test itself is the same in
+// both games.
+void write_speed_factors(float dt) {
+    const float target = static_cast<float>(g_target_fps.load(std::memory_order_relaxed));
+    const float leniency = 1.0f;
+    const float recover_base = 1.2f;
+    const float rate = g_graze_ptde.load(std::memory_order_relaxed) != 0 ? 30.0f : 60.0f;
+    if (dt < 1.0f / 480.0f) {
+        dt = 1.0f / 480.0f;
+    }
+    if (dt > kMaxStep) {
+        dt = 1.0f / target;
+    }
+    g_speed_cave[0] = (1.0f / dt) * leniency;
+    g_speed_cave[1] = std::exp(std::log(0.8f) * dt * rate);
+    g_speed_cave[2] = std::exp(std::log(recover_base) * dt * rate);
+}
+
+float sample_frame_dt(bool* measured) {
+    if (g_speed_qpc_freq == 0) {
+        LARGE_INTEGER freq{};
+        QueryPerformanceFrequency(&freq);
+        g_speed_qpc_freq = freq.QuadPart;
+    }
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    const float nominal = 1.0f / static_cast<float>(g_target_fps.load(std::memory_order_relaxed));
+    float dt = nominal;
+    *measured = false;
+    if (g_speed_last_qpc != 0 && g_speed_qpc_freq != 0) {
+        const float sample = static_cast<float>(static_cast<double>(now.QuadPart - g_speed_last_qpc) /
+                                                 static_cast<double>(g_speed_qpc_freq));
+        if (sample >= 1.0f / 480.0f && sample <= kMaxStep) {
+            dt = sample;
+            *measured = true;
+        }
+    }
+    g_speed_last_qpc = now.QuadPart;
+    return dt;
+}
+
+void update_speed_factors() {
+    if (!g_speed_cave) {
+        return;
+    }
+    bool measured = false;
+    const float dt = sample_frame_dt(&measured);
+    write_speed_factors(dt);
+    if (measured && g_speed_logged.exchange(1) == 0) {
+        LOG_INFO("Sprint graze using frame time %.3f ms, scale %.3f, decay %.4f, recover %.4f", dt * 1000.0f,
+                 g_speed_cave[0], g_speed_cave[1], g_speed_cave[2]);
+    }
+}
+
+bool patch_speed() {
+    auto* mul = image_rva(kSpeedMul);
+    auto* decay = image_rva(kSpeedDecay);
+    auto* recover = image_rva(kSpeedRecover);
+    if (!rip_mulss_is(mul, 60.0f) || !rip_mulss_is(decay, 0.8f) || !rip_mulss_is(recover, 1.2f)) {
+        LOG_ERROR("Sprint graze check does not match this build");
+        return false;
+    }
+    void* page = alloc_near(mul);
+    if (!page) {
+        LOG_ERROR("Could not allocate sprint constants (Win32=%lu)", GetLastError());
+        return false;
+    }
+    g_speed_cave = static_cast<float*>(page);
+    write_speed_factors(1.0f / static_cast<float>(g_target_fps.load(std::memory_order_relaxed)));
+    if (!write_disp32(mul + 4, mul + 8, g_speed_cave) ||
+        !write_disp32(decay + 4, decay + 8, g_speed_cave + 1) ||
+        !write_disp32(recover + 4, recover + 8, g_speed_cave + 2)) {
+        g_speed_cave = nullptr;
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not retarget the sprint graze multiplies");
+        return false;
+    }
+    LOG_INFO("Sprint graze check retargeted (vanilla multiplier 60, decay 0.8, recover 1.2, per 1/%d s)",
+             g_graze_ptde.load(std::memory_order_relaxed) != 0 ? 30 : 60);
+    return true;
+}
+
+// Airborne momentum: fn 0x2bbe40 damps body velocity by 0.975 per FRAME,
+// loaded from [body+0xf0] at 0x2bc24b. Retail only ran at sixty frames a
+// second, so 0.975 per frame was 0.975 per 1/60 s of wall time. At TargetFPS
+// the same per-frame factor decays that much faster per wall second - four
+// times faster at 240 - which drains walk-off momentum and the back half of
+// a jump before it can play out. Point the load at a cave float holding
+// 0.975 ^ (60 / TargetFPS): exactly 0.975 at 60 FPS, and the factor raised
+// to TargetFPS equals 0.975 raised to 60 per second, so the wall-time decay
+// matches retail at any target.
+// The original game damps by 0.95 per 1/30 s (its own constant, 0x11E8388) where
+// Remastered's character constructor puts 0.975 in [body+0xf0]. After a second the
+// original keeps 0.95^30 = 0.215 of the speed and Remastered 0.975^60 = 0.219, so the
+// original's momentum fades about 2% faster. AirDampingPtde uses the original's value
+// (see air_damp_factor).
+constexpr uint32_t kDecaySite = 0x2BC24B;
+
+std::atomic<int> g_decay_state{0};
+
+bool patch_decay() {
+    auto* site = image_rva(kDecaySite);
+    // movss xmm3, dword ptr [rbx + 0xf0] (f3 0f 10 9b f0 00 00 00), preceded
+    // by xorps xmm1, xmm1 and followed by movaps xmm2, xmm5.
+    static constexpr uint8_t kExpected[] = {0xF3, 0x0F, 0x10, 0x9B, 0xF0, 0x00, 0x00, 0x00};
+    if (site[-3] != 0x0F || site[-2] != 0x57 || site[-1] != 0xC9 ||
+        std::memcmp(site, kExpected, sizeof(kExpected)) != 0 || site[8] != 0x0F || site[9] != 0x28 ||
+        site[10] != 0xD5) {
+        LOG_ERROR("Velocity damp load does not match this build");
+        return false;
+    }
+    void* page = alloc_near(site);
+    if (!page) {
+        LOG_ERROR("Could not allocate the damp constant (Win32=%lu)", GetLastError());
+        return false;
+    }
+    auto* factor = static_cast<float*>(page);
+    *factor = air_damp_factor(current_step());
+
+    // Same length both ways: [rbx + disp32] becomes [rip + disp32] by
+    // changing only the ModRM byte (mod=00, reg=xmm3, rm=101), then the
+    // displacement is retargeted at the cave.
+    DWORD old = 0;
+    if (!VirtualProtect(site + 3, 1, PAGE_EXECUTE_READWRITE, &old)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not unprotect the velocity damp load (Win32=%lu)", GetLastError());
+        return false;
+    }
+    site[3] = 0x1D;
+    DWORD ignored = 0;
+    VirtualProtect(site + 3, 1, old, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), site + 3, 1);
+    if (!write_disp32(site + 4, site + 8, factor)) {
+        site[3] = 0x9B;
+        FlushInstructionCache(GetCurrentProcess(), site + 3, 1);
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not retarget the velocity damp load");
+        return false;
+    }
+    g_decay_cave = factor;
+    LOG_INFO("Velocity damp retargeted (per-frame factor %.6f instead of 0.975, follows the frame time, %s)", *factor,
+             g_air_damping_ptde.load(std::memory_order_relaxed) != 0 ? "original game's 0.95 per 1/30 s"
+                                                                     : "Remastered's 0.975 per 1/60 s");
+    return true;
+}
+
+// Ground slide: the same controller step (fn 0x2bbe40) keeps a slide velocity in
+// [body+0x120] that is fed into the velocity handed to the physics proxy.
+//  * While the body touches a slope, 0x2BBF5F adds a tangential gravity term of
+//    0.5 (u/s) per FRAME (it is projected off the contact normal, so it is zero
+//    on flat floor and non-zero on slopes, lips and curves).
+//  * While it is not touching, 0x2BC094 multiplies the slide velocity by 0.65
+//    per FRAME.
+// Neither uses dt, so at TargetFPS they run TargetFPS/60 times too often: slopes
+// and lips build downward speed several times faster (the character "snaps" off
+// them), and leftover slide speed dies several times faster once airborne.
+// Point both loads at cave floats holding the same amounts per 1/60 s:
+// 0.5 * 60/TargetFPS and 0.65 ^ (60/TargetFPS).
+// The original game adds 1.0 per 1/30 s (the same gravity per second) but also
+// multiplies by 0.65 per 1/30 s, so Remastered stops leftover slide speed twice as
+// fast. It also zeroes the slide speed below 0.07 u/s (squared 0.005, loaded at
+// 0x2BC0CA) where the original zeroes it below 0.1 (squared 0.01). SlideFrictionPtde
+// uses the original's friction rate and stop speed.
+constexpr uint32_t kSlideGravSite = 0x2BBF5F;
+constexpr uint32_t kSlideFrictionSite = 0x2BC094;
+constexpr uint32_t kSlideStopSite = 0x2BC0CA;  // movss xmm0, [rip+disp] (0.005), compared with the squared speed
+
+std::atomic<int> g_slide_state{0};
+
+// `movss xmmN, dword ptr [rip + disp32]` (F3 0F 10 modrm, mod=00 rm=101) whose
+// current value is `expected`; retargets the load at a cave float.
+bool retarget_movss_const(uint32_t rva, float expected, float replacement, const char* what, float** cave_out) {
+    auto* site = image_rva(rva);
+    if (site[0] != 0xF3 || site[1] != 0x0F || site[2] != 0x10 || (site[3] & 0xC7) != 0x05) {
+        LOG_ERROR("%s load at 0x%08X does not match this build", what, rva);
+        return false;
+    }
+    int32_t disp = 0;
+    std::memcpy(&disp, site + 4, sizeof(disp));
+    const auto* constant = reinterpret_cast<const float*>(site + 8 + disp);
+    if (std::fabs(*constant - expected) > 0.0001f) {
+        LOG_ERROR("%s constant at 0x%08X is %.6f, expected %.6f", what, rva, *constant, expected);
+        return false;
+    }
+    void* page = alloc_near(site);
+    if (!page) {
+        LOG_ERROR("Could not allocate the %s constant (Win32=%lu)", what, GetLastError());
+        return false;
+    }
+    *static_cast<float*>(page) = replacement;
+    if (!write_disp32(site + 4, site + 8, page)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not retarget the %s load", what);
+        return false;
+    }
+    if (cave_out) {
+        *cave_out = static_cast<float*>(page);
+    }
+    return true;
+}
+
+bool patch_slide() {
+    const double scale = 60.0 * static_cast<double>(current_step());
+    const float grav = static_cast<float>(0.5 * scale);
+    const float friction = slide_friction_factor(current_step());
+    float* grav_cave = nullptr;
+    float* friction_cave = nullptr;
+    if (!retarget_movss_const(kSlideGravSite, 0.5f, grav, "slide gravity", &grav_cave) ||
+        !retarget_movss_const(kSlideFrictionSite, 0.65f, friction, "slide friction", &friction_cave)) {
+        return false;
+    }
+    g_grav_cave = grav_cave;
+    g_friction_cave = friction_cave;
+    const bool ptde = g_slide_ptde.load(std::memory_order_relaxed) != 0;
+    LOG_INFO("Ground slide retargeted (gravity %.5f per frame instead of 0.5, friction %.5f instead of 0.65, %s)", grav,
+             friction, ptde ? "original game's friction rate" : "Remastered's friction rate");
+    if (ptde) {
+        if (retarget_movss_const(kSlideStopSite, 0.005f, 0.01f, "slide stop speed", nullptr)) {
+            LOG_INFO("Slide stop speed is the original game's 0.1 u/s");
+        } else {
+            LOG_ERROR("Slide stop speed stays at Remastered's 0.07 u/s");
+        }
+    }
+    return true;
+}
+
+struct CaveEmitter {
+    uint8_t* buf;
+    size_t len = 0;
+
+    void put(const void* p, size_t n) {
+        std::memcpy(buf + len, p, n);
+        len += n;
+    }
+    void b(uint8_t v) {
+        put(&v, 1);
+    }
+    void d(uint32_t v) {
+        put(&v, 4);
+    }
+    void q(uint64_t v) {
+        put(&v, 8);
+    }
+    size_t imm32() {
+        const size_t at = len;
+        d(0);
+        return at;
+    }
+    size_t imm64() {
+        const size_t at = len;
+        q(0);
+        return at;
+    }
+    void fix32(size_t at, const void* target) {
+        const auto rel = static_cast<int32_t>(static_cast<const uint8_t*>(target) - (buf + at + 4));
+        std::memcpy(buf + at, &rel, sizeof(rel));
+    }
+    void fix64(size_t at, uint64_t value) {
+        std::memcpy(buf + at, &value, sizeof(value));
+    }
+};
+
+// Ground snap ("step down"). Every frame the physics body is lifted by the step
+// height [phys+0xE4] (0.31), moved, then snapped back down onto ground within
+// reach (fn 0x2BCB00, applied by setPosition at 0x2BC7E9). Reach below the lifted
+// position is [phys+0xE4] + [phys+0x228]; [phys+0x228] (0.4) is the most the body
+// can be pulled down in ONE FRAME.
+//
+// That 0.4 plays two roles that only coincide at 60 FPS:
+//  * a geometric step-down height (walking off a 0.2 tread must be caught in one
+//    frame at any frame rate), and
+//  * a rate limit: a surface that drops away faster than 0.4 per frame (24 u/s)
+//    lets the character leave the ground. At TargetFPS the same surface drops
+//    1/N as much per frame, so the character stays glued to a curved lip and
+//    rides it down at up to 0.4/dt - the drop boost at every walk-off.
+//
+// Scaling the field by 60/TargetFPS fixed the boost but broke role one: steps
+// were no longer caught in a frame and the player fell for a few frames. Retail's
+// actual rule is "the snap may pull the body down at most 0.4 over one 1/60 s
+// frame". Emulate exactly that: keep a short history of each frame's pull and give
+// the next frame a reach of (0.4 * tolerance - pull over the last k-1 frames),
+// capped at the retail 0.4, where k = frames per 1/60 s (4 at 240 FPS, 1 at 60/61).
+// A fresh step-down has no recent pull, so it gets the full retail reach; a lip
+// that has already used up its budget over the last 1/60 s is released, at
+// retail's rate.
+//
+// The pull is the part of the snap below the body's moved position: the snap minus
+// the lift (the lift only puts back what was added before the move). The body's own
+// movement down a slope is not a pull. Up to 1.7.0 the whole descent of the frame
+// was counted, so on a slide, which carries the body down the slope with its own
+// speed, the slide used up the reach. The reach fell to its floor, the small gap a
+// sideways or downhill step opens on the slope was then out of reach, and the
+// character was let go: airborne, its speed clamped to 6 u/s horizontally and the
+// slide speed braked (no slide sound either), so a steered slide crawled down.
+// The sliding window is slightly stricter than retail's frame-grid-aligned one, so
+// a small tolerance keeps borderline slopes attached the way they are at 61 FPS.
+//
+// The field is written once by a setter that does not run every frame, so it is
+// managed from the snap-apply cave, which runs every frame with real dt: the
+// original ("base") value is remembered per physics object and the scaled or full
+// value is written back for the next frame's ground check.
+//
+// The original game has the same 0.4 per frame at 30 FPS, so it lets go of a surface
+// that drops away faster than 0.4 per 1/30 s (12 u/s) where Remastered holds on up to
+// 24 u/s. StepDownPtde uses the original's window (frames per 1/30 s).
+//
+// Step height: Remastered's character constructor (0x2276FBD, an immediate) puts 0.31
+// in [phys+0xE4]; the original game's puts 0.30 in its twin. With StepHeightPtde the
+// cave replaces a 0.31 it finds with 0.30, after the frame's lift and snap, so every
+// later frame lifts and snaps by 0.30. Writing the field leaves the constructor's code
+// untouched.
+//
+// In fn 0x2BC650 the position the body is moved from stays at [rsp+0x30] until the
+// snap is applied: [body+0x10] plus the lift, or [body+0x10] itself when the lift
+// was skipped (0x2BC870, the only call that gets it in between, only reads it). The
+// cave passes its height along so the ladder-exit cap knows exactly whether the lift
+// happened.
+constexpr uint32_t kSnapApplySite = 0x2BC7E9;
+constexpr uint32_t kReachOffset = 0x228;
+constexpr uint32_t kStepHeightOffset = 0xE4;
+constexpr float kStepHeight = 0.31f;      // Remastered
+constexpr float kStepHeightPtde = 0.30f;  // the original game
+
+std::atomic<int> g_step_down_state{0};
+
+// The step height bodies get from the constructor with the current settings.
+float default_step_height() {
+    return g_step_height_ptde.load(std::memory_order_relaxed) != 0 ? kStepHeightPtde : kStepHeight;
+}
+
+// Frames of the retail step-down rule: per 1/60 s frame (Remastered) or per 1/30 s frame (StepDownPtde).
+float step_down_rate() {
+    return g_step_down_ptde.load(std::memory_order_relaxed) != 0 ? 30.0f : 60.0f;
+}
+
+// Recent frames kept per body: one retail frame is 34 frames at 1000 FPS with StepDownPtde, and the
+// history leaves room for frames shorter than the MaxFPS one. Up to 1.7.0 it held 8 frames, so above
+// about 255 FPS with StepDownPtde (510 without) the window covered less than a retail frame and the
+// snap could pull the body down faster than the retail rate.
+constexpr unsigned kDropFrames = 64;
+
+struct GroundState {
+    std::atomic<const void*> phys{nullptr};
+    float base = 0.0f;
+    float written = -1.0f;
+    float drop[kDropFrames] = {};     // the snap's pull per recent frame (>= 0), newest at (head - 1)
+    float drop_dt[kDropFrames] = {};  // that frame's time
+    unsigned head = 0;
+    ULONGLONG last_ms = 0;
+};
+constexpr size_t kGroundSlots = 512;
+GroundState g_ground[kGroundSlots];
+
+GroundState* ground_slot(const void* phys, ULONGLONG now) {
+    const size_t start = ((reinterpret_cast<uintptr_t>(phys) >> 4) * 2654435761u) & (kGroundSlots - 1);
+    for (size_t n = 0; n < 64; ++n) {
+        GroundState& s = g_ground[(start + n) & (kGroundSlots - 1)];
+        const void* cur = s.phys.load(std::memory_order_acquire);
+        if (cur == phys) {
+            return &s;
+        }
+        // Claim a free slot, or one whose object has not updated for a minute.
+        if (!cur || now - s.last_ms > 60000) {
+            const void* expected = cur;
+            if (s.phys.compare_exchange_strong(expected, phys)) {
+                s.base = 0.0f;
+                s.written = -1.0f;
+                std::memset(s.drop, 0, sizeof(s.drop));
+                std::memset(s.drop_dt, 0, sizeof(s.drop_dt));
+                s.head = 0;
+                s.last_ms = now;
+                return &s;
+            }
+        }
+    }
+    return nullptr;
+}
+
+// Ladder exit: the same snap is applied unbalanced (lift skipped) at the bottom of
+// a ladder slide, pulling the body down 0.31 per FRAME through the collision
+// floor until it reaches a lower one (2+ units at 240 FPS). Where 0x1F4 is set and
+// the lift was skipped this frame, cap the snap at one retail frame's worth (the
+// step height) per episode, spread over frames by 60*dt (30*dt with StepDownPtde,
+// one original 1/30 s frame).
+//
+// Whether the lift happened is read from the lifted position itself (see
+// patch_ground_snap), not from the height change over the frame: that change also
+// holds the frame's move, and a ladder slide (5 units/s) moves 0.17 a frame at 30
+// FPS, enough to look like a skipped lift. The snap was then cut on every frame of
+// the slide while the lift still happened, and the character rose instead of
+// sliding down. PTDE records the lift exactly in the same way.
+struct SnapEpisode {
+    const void* phys = nullptr;
+    float applied = 0.0f;
+    ULONGLONG last_ms = 0;
+};
+SnapEpisode g_snap_episodes[8];
+
+// Last snap decision per body, for the trace (see ground_snap_debug).
+struct SnapDebug {
+    const void* phys = nullptr;
+    float factor = 1.0f;
+    int lifted = 0;
+};
+SnapDebug g_snap_debug[64];
+
+float ladder_snap_factor(const void* phys, float dt, bool lifted) {
+    const ULONGLONG now = GetTickCount64();
+    SnapEpisode* slot = nullptr;
+    SnapEpisode* stale = &g_snap_episodes[0];
+    for (auto& s : g_snap_episodes) {
+        if (s.phys == phys) {
+            slot = &s;
+            break;
+        }
+        if (s.last_ms < stale->last_ms) {
+            stale = &s;
+        }
+    }
+    if (!slot) {
+        slot = stale;
+        slot->phys = phys;
+        slot->applied = 0.0f;
+    }
+    if (lifted) {  // balanced frame: the next unbalanced run is a new episode
+        slot->applied = 0.0f;
+        slot->last_ms = now;
+        return 1.0f;
+    }
+    if (now - slot->last_ms > 250) {
+        slot->applied = 0.0f;
+    }
+    slot->last_ms = now;
+    const float step = default_step_height();
+    const float cap = step;
+    float factor = dt * step_down_rate();
+    if (factor > 1.0f) {
+        factor = 1.0f;
+    }
+    const float remaining = cap - slot->applied;
+    if (remaining <= 0.0f) {
+        return 0.0f;
+    }
+    if (step * factor > remaining) {
+        factor = remaining / step;
+    }
+    slot->applied += step * factor;
+    return factor;
+}
+
+// Called by the snap-apply cave once per physics update, right before the snap is
+// added to the proxy position. `snap` is the vertical offset about to be applied;
+// `lifted_y` is the height the body was moved from (the lifted position, or the
+// frame-start position when the lift was skipped).
+void ground_snap_step(const void* phys, float dt, float /*proxy_y*/, float start_y, float* snap, float lifted_y) {
+    auto* bytes = static_cast<const uint8_t*>(phys);
+    const ULONGLONG now = GetTickCount64();
+
+    // StepHeightPtde: this frame was lifted and is snapped with the height it started with; the next one
+    // uses the original game's. Only the constructor's own value is replaced.
+    if (g_step_height_ptde.load(std::memory_order_relaxed) != 0) {
+        auto* height = reinterpret_cast<float*>(const_cast<uint8_t*>(bytes) + kStepHeightOffset);
+        if (*height == kStepHeight) {
+            *height = kStepHeightPtde;
+        }
+    }
+    if (g_fix_step_down.load(std::memory_order_relaxed) == 0) {
+        return;  // the cave is installed for the step height only
+    }
+
+    // An exact copy of the start height when the lift was skipped; 0.31 (or 0.8) above it otherwise.
+    const bool lifted = lifted_y - start_y > 0.01f;
+    float factor = 1.0f;
+    if (bytes[0x1F4] != 0) {
+        factor = ladder_snap_factor(phys, dt, lifted);
+        *snap *= factor;
+    }
+    SnapDebug& debug = g_snap_debug[(reinterpret_cast<uintptr_t>(phys) >> 4) & 63];
+    debug.phys = phys;
+    debug.factor = factor;
+    debug.lifted = lifted ? 1 : 0;
+
+    GroundState* state = ground_slot(phys, now);
+    if (!state) {
+        return;
+    }
+    // Pull this frame: how far below the moved, unlifted position the snap puts the body.
+    // The lift is exact (lifted_y is the position the body was moved from).
+    const float lift = lifted ? lifted_y - start_y : 0.0f;
+    const float pull = -*snap - lift;
+    state->last_ms = now;
+    state->drop[state->head % kDropFrames] = pull > 0.0f ? pull : 0.0f;
+    state->drop_dt[state->head % kDropFrames] = dt;
+    state->head++;
+
+    auto* reach = reinterpret_cast<float*>(const_cast<uint8_t*>(bytes) + kReachOffset);
+    const float current = *reach;
+    if (current != state->written) {
+        state->base = current;  // the game (re)wrote it: that is the retail value
+    }
+    // The retail frame (1/60 s, or 1/30 s with StepDownPtde) ends with the next frame, taken to be as
+    // long as this one. The frames already done that fit in the rest of it, to the nearest frame, count:
+    // at a steady rate that is frames per retail frame - 1 (none at 60 FPS or below, or 30 with
+    // StepDownPtde), and a run of shorter or longer frames counts by their real time.
+    float recent = 0.0f;  // pull over those frames, incl. the one just done
+    if (dt > 0.0f) {
+        const float span = 1.0f / step_down_rate() - 0.5f * dt;
+        float covered = 0.0f;
+        for (unsigned i = 0; i < kDropFrames; ++i) {
+            const unsigned at = (state->head - 1 - i) % kDropFrames;
+            covered += state->drop_dt[at];
+            if (covered > span) {
+                break;
+            }
+            recent += state->drop[at];
+        }
+    }
+    constexpr float kTolerance = 1.2f;
+    float allowed = state->base * kTolerance - recent;
+    if (allowed > state->base) {
+        allowed = state->base;
+    }
+    const float floor_reach = state->base * 0.05f;
+    if (allowed < floor_reach) {
+        allowed = floor_reach;
+    }
+    state->written = allowed;
+    *reach = state->written;
+}
+
+bool patch_ground_snap() {
+    auto* site = image_rva(kSnapApplySite);
+    // movss xmm1, [rbx+0xC4] followed by xorps xmm3, xmm3
+    static constexpr uint8_t kExpected[11] = {0xF3, 0x0F, 0x10, 0x8B, 0xC4, 0x00, 0x00, 0x00,
+                                              0x0F, 0x57, 0xDB};
+    if (std::memcmp(site, kExpected, sizeof(kExpected)) != 0) {
+        LOG_ERROR("Snap apply site does not match this build");
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the snap cave (Win32=%lu)", GetLastError());
+        return false;
+    }
+    CaveEmitter e{page};
+    for (uint8_t b : {0xF3, 0x0F, 0x10, 0x8B, 0xC4, 0x00, 0x00, 0x00}) e.b(b);   // movss xmm1,[rbx+0xC4]
+    for (uint8_t b : {0x48, 0x83, 0xEC, 0x40}) e.b(b);                            // sub rsp,0x40 (16-aligned here)
+    for (uint8_t b : {0xF3, 0x0F, 0x11, 0x4C, 0x24, 0x30}) e.b(b);                // movss [rsp+0x30],xmm1 (snap)
+    for (uint8_t b : {0x48, 0x89, 0xD9}) e.b(b);                                  // mov rcx,rbx           (phys)
+    for (uint8_t b : {0xF3, 0x0F, 0x10, 0x4F, 0x08}) e.b(b);                      // movss xmm1,[rdi+8]    (dt)
+    for (uint8_t b : {0xF3, 0x0F, 0x10, 0x54, 0x24, 0x64}) e.b(b);                // movss xmm2,[rsp+0x64] (proxy y, was rsp+0x24)
+    for (uint8_t b : {0xF3, 0x0F, 0x10, 0x5B, 0x14}) e.b(b);                      // movss xmm3,[rbx+0x14] (frame-start y)
+    for (uint8_t b : {0x48, 0x8D, 0x44, 0x24, 0x30}) e.b(b);                      // lea rax,[rsp+0x30]
+    for (uint8_t b : {0x48, 0x89, 0x44, 0x24, 0x20}) e.b(b);                      // mov [rsp+0x20],rax    (5th arg: &snap)
+    for (uint8_t b : {0xF3, 0x0F, 0x10, 0x44, 0x24, 0x74}) e.b(b);                // movss xmm0,[rsp+0x74] (lifted y, was rsp+0x34)
+    for (uint8_t b : {0xF3, 0x0F, 0x11, 0x44, 0x24, 0x28}) e.b(b);                // movss [rsp+0x28],xmm0 (6th arg)
+    e.b(0x48); e.b(0xB8);                                                         // mov rax, ground_snap_step
+    const size_t fn = e.imm64();
+    e.fix64(fn, reinterpret_cast<uint64_t>(&ground_snap_step));
+    e.b(0xFF); e.b(0xD0);                                                         // call rax
+    for (uint8_t b : {0xF3, 0x0F, 0x10, 0x4C, 0x24, 0x30}) e.b(b);                // movss xmm1,[rsp+0x30] (snap, maybe scaled)
+    for (uint8_t b : {0x48, 0x83, 0xC4, 0x40}) e.b(b);                            // add rsp,0x40
+    e.b(0xE9);                                                                    // jmp back
+    const size_t jb = e.imm32();
+    e.fix32(jb, site + 8);
+    if (e.len > 0x100) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Snap cave did not fit");
+        return false;
+    }
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not protect the snap cave (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+
+    const intptr_t rel = page - (site + 5);
+    if (rel < INT32_MIN || rel > INT32_MAX) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        return false;
+    }
+    uint8_t patch[8] = {0xE9, 0, 0, 0, 0, 0x90, 0x90, 0x90};
+    const auto rel32 = static_cast<int32_t>(rel);
+    std::memcpy(patch + 1, &rel32, sizeof(rel32));
+    DWORD old = 0;
+    if (!VirtualProtect(site, sizeof(patch), PAGE_EXECUTE_READWRITE, &old)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not unprotect the snap apply site (Win32=%lu)", GetLastError());
+        return false;
+    }
+    std::memcpy(site, patch, sizeof(patch));
+    FlushInstructionCache(GetCurrentProcess(), site, sizeof(patch));
+    DWORD ignored = 0;
+    VirtualProtect(site, sizeof(patch), old, &ignored);
+    if (g_fix_step_down.load(std::memory_order_relaxed) != 0) {
+        LOG_INFO("Ground snap managed per frame (chained-descent reach scaling, ladder-exit cap, per 1/%d s)",
+                 static_cast<int>(step_down_rate()));
+    }
+    if (g_step_height_ptde.load(std::memory_order_relaxed) != 0) {
+        LOG_INFO("Step height %.2f (the original game's) instead of %.2f", kStepHeightPtde, kStepHeight);
+    }
+    return true;
+}
+
+// Jump take-off. A running jump does not leave the ground: for its first frames ([body+0x1F2] set) the body
+// follows the jump's root motion, then ([body+0x1F3]) the controller (fn 0x2BBE40) keeps that speed.
+// The held velocity is two slots that swap every frame. 0x2BC290 outputs [body+0xD0]. At 0x2BC329 that slot
+// is replaced with the physics velocity at [[body+0x38]+0x60], which the next frame then outputs. The jump
+// therefore alternates between the last two root-motion velocities of the take-off. Y is the gravity chain
+// (the half-strength fall at every frame rate), so only X and Z are touched.
+// At 30 FPS the take-off is three frames and one of them can carry no root motion. When that frame is one of
+// the last two, the slots alternate between stopped and full speed, the jump covers about half the distance,
+// and the graze check (fn 0x379B10) sees every other frame stopped. At 60 FPS the take-off is six frames and
+// the last two already match.
+// The stopped slot is often the physics velocity, not the output: raising the output alone leaves it in the
+// chain and it comes back next frame. While 0x1F3 is set, both slots get the faster horizontal velocity.
+// The free-mode path also reaches this load (0x6D set and 0x32 clear) with 0x1F3 clear, and that is left alone.
+constexpr uint32_t kJumpHoldSite = 0x2BC290;  // movaps xmm3, [rbx+0D0h] (7 bytes)
+std::atomic<int> g_jump_state{0};
+
+// rbx = body, rsi = step info; `out` gets the controller's output for this frame.
+void jump_hold_velocity(uint8_t* body, const float* /*step*/, float* out) {
+    const auto* prev = reinterpret_cast<const float*>(body + 0xD0);
+    for (int i = 0; i < 4; ++i) {
+        out[i] = prev[i];
+    }
+    if (body[0x1F3] == 0) {
+        return;
+    }
+    auto* world = *reinterpret_cast<uint8_t**>(body + 0x38);
+    if (!world) {
+        return;
+    }
+    // Saved over D0 at 0x2BC329, so this is the other link of the chain.
+    auto* vel = reinterpret_cast<float*>(world + 0x60);
+    const float prev_h = prev[0] * prev[0] + prev[2] * prev[2];
+    const float vel_h = vel[0] * vel[0] + vel[2] * vel[2];
+    if (vel_h > prev_h) {
+        out[0] = vel[0];
+        out[2] = vel[2];
+    } else if (prev_h > vel_h) {
+        vel[0] = prev[0];
+        vel[2] = prev[2];
+    }
+}
+
+bool patch_jump() {
+    auto* site = image_rva(kJumpHoldSite);
+    static constexpr uint8_t kExpected[7] = {0x0F, 0x28, 0x9B, 0xD0, 0x00, 0x00, 0x00};
+    // followed by movaps [rbp-29h], xmm3
+    static constexpr uint8_t kNext[4] = {0x0F, 0x29, 0x5D, 0xD7};
+    if (std::memcmp(site, kExpected, sizeof(kExpected)) != 0 || std::memcmp(site + 7, kNext, sizeof(kNext)) != 0) {
+        LOG_ERROR("Jump hold-velocity load does not match this build");
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the jump stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    // Every general register the stub touches is free here (the code after it reloads them), and xmm3 is
+    // the value the replaced load produces. rsp is 16-aligned at the site, 8 after the call.
+    CaveEmitter e{page};
+    for (uint8_t b : {0x48, 0x83, 0xEC, 0x38}) e.b(b);        // sub rsp, 38h (shadow space + a 16-aligned slot)
+    for (uint8_t b : {0x48, 0x89, 0xD9}) e.b(b);              // mov rcx, rbx  (body)
+    for (uint8_t b : {0x48, 0x89, 0xF2}) e.b(b);              // mov rdx, rsi  (step info)
+    for (uint8_t b : {0x4C, 0x8D, 0x44, 0x24, 0x20}) e.b(b);  // lea r8, [rsp+20h]
+    e.b(0x48); e.b(0xB8);                                     // mov rax, jump_hold_velocity
+    const size_t fn = e.imm64();
+    e.fix64(fn, reinterpret_cast<uint64_t>(&jump_hold_velocity));
+    e.b(0xFF); e.b(0xD0);                                     // call rax
+    for (uint8_t b : {0x0F, 0x28, 0x5C, 0x24, 0x20}) e.b(b);  // movaps xmm3, [rsp+20h]
+    for (uint8_t b : {0x48, 0x83, 0xC4, 0x38}) e.b(b);        // add rsp, 38h
+    e.b(0xC3);                                                // ret
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        LOG_ERROR("Could not protect the jump stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    uint8_t patch[7] = {0xE8, 0, 0, 0, 0, 0x90, 0x90};
+    const intptr_t rel = page - (site + 5);
+    if (rel < INT32_MIN || rel > INT32_MAX) {
+        return false;
+    }
+    const auto rel32 = static_cast<int32_t>(rel);
+    std::memcpy(patch + 1, &rel32, sizeof(rel32));
+    DWORD old = 0;
+    if (!VirtualProtect(site, sizeof(patch), PAGE_EXECUTE_READWRITE, &old)) {
+        LOG_ERROR("Could not unprotect the jump hold-velocity load (Win32=%lu)", GetLastError());
+        return false;
+    }
+    std::memcpy(site, patch, sizeof(patch));
+    FlushInstructionCache(GetCurrentProcess(), site, sizeof(patch));
+    DWORD ignored = 0;
+    VirtualProtect(site, sizeof(patch), old, &ignored);
+    LOG_INFO("Jump take-off holds the full take-off speed (both held-velocity slots)");
+    return true;
+}
+
+// Move-control dispatch: two call paths load a hardcoded 1/60 into xmm1 right
+// before the action functions run, so anything they scale by dt (ladder slide
+// speed, for one) moves 4x too far per frame at 240 FPS. In both places the real
+// frame time is already sitting in xmm6 (saved from the incoming xmm1), so the
+// 8-byte `movss xmm1, [rip+disp]` becomes `movaps xmm1, xmm6` plus NOPs.
+constexpr uint32_t kMoveDtSites[] = {0x379D94, 0x379DF2};
+
+std::atomic<int> g_move_dt_state{0};
+
+bool patch_move_dt() {
+    if (g_fix_move_dt.load(std::memory_order_relaxed) == 0) {
+        LOG_INFO("Move-control dt fix disabled by FixMoveDt=false");
+        return true;
+    }
+    for (uint32_t rva : kMoveDtSites) {
+        auto* site = image_rva(rva);
+        if (site[0] != 0xF3 || site[1] != 0x0F || site[2] != 0x10 || site[3] != 0x0D) {
+            LOG_ERROR("Move-control dt load at 0x%08X does not match this build", rva);
+            return false;
+        }
+        int32_t disp = 0;
+        std::memcpy(&disp, site + 4, sizeof(disp));
+        const auto* constant = reinterpret_cast<const float*>(site + 8 + disp);
+        if (std::fabs(*constant - 1.0f / 60.0f) > 0.000001f) {
+            LOG_ERROR("Move-control dt load at 0x%08X is not 1/60", rva);
+            return false;
+        }
+    }
+    static constexpr uint8_t kPatch[8] = {0x0F, 0x10, 0xCE, 0x90, 0x90, 0x90, 0x90, 0x90};
+    for (uint32_t rva : kMoveDtSites) {
+        auto* site = image_rva(rva);
+        DWORD old = 0;
+        if (!VirtualProtect(site, sizeof(kPatch), PAGE_EXECUTE_READWRITE, &old)) {
+            LOG_ERROR("Could not unprotect the move-control dt load (Win32=%lu)", GetLastError());
+            return false;
+        }
+        std::memcpy(site, kPatch, sizeof(kPatch));
+        FlushInstructionCache(GetCurrentProcess(), site, sizeof(kPatch));
+        DWORD ignored = 0;
+        VirtualProtect(site, sizeof(kPatch), old, &ignored);
+    }
+    LOG_INFO("Move-control dispatch now uses the real frame time (2 sites)");
+    return true;
+}
+
+// Movement tracer, only installed when the INI asks for Trace=1.
+//
+// ChrIns::Update(chr, dt) runs once per displayed frame with the real (already
+// scaled) dt, so anything inside it that assumes sixty steps a second shows up
+// as a per-frame error at a high target FPS. The cave logs the character,
+// move-control and physics state immediately before and after the original
+// call: the difference between a pre row and the previous post row is what the
+// physics step did, and the difference between a pre row and its own post row
+// is what the update itself did. Three call sites are retargeted at the cave.
+constexpr uint32_t kChrUpdate = 0x320AE0;
+constexpr uint32_t kChrUpdateSites[] = {0x36FBBD, 0x36FD49, 0x36FF2A};
+
+std::atomic<int> g_trace_state{0};
+
+bool build_trace_cave(uint8_t* page, const void* update_fn) {
+    CaveEmitter e{page};
+    e.b(0x50);        // push rax
+    e.b(0x51);        // push rcx
+    e.b(0x52);        // push rdx
+    e.b(0x41); e.b(0x50);   // push r8
+    e.b(0x41); e.b(0x51);   // push r9
+    e.b(0x41); e.b(0x52);   // push r10
+    e.b(0x41); e.b(0x53);   // push r11
+    e.b(0x48); e.b(0x81); e.b(0xEC); e.d(0xC0);                  // sub rsp, 0xC0
+    e.b(0x48); e.b(0x89); e.b(0x8C); e.b(0x24); e.d(0xB0);       // mov [rsp+0xB0], rcx   (chr)
+    e.b(0x48); e.b(0x8B); e.b(0x84); e.b(0x24); e.d(0xF8);       // mov rax, [rsp+0xF8]   (return address)
+    e.b(0x48); e.b(0x83); e.b(0xE8); e.b(0x05);                  // sub rax, 5            (call site)
+    e.b(0x48); e.b(0x89); e.b(0x84); e.b(0x24); e.d(0xB8);       // mov [rsp+0xB8], rax
+    for (int n = 0; n < 8; ++n) {                                // movdqu [rsp+0x30+n*0x10], xmmN
+        e.b(0xF3); e.b(0x0F); e.b(0x7F);
+        e.b(static_cast<uint8_t>(0x84 | (n << 3))); e.b(0x24);
+        e.d(static_cast<uint32_t>(0x30 + n * 0x10));
+    }
+    // trace_log(chr, dt, site, 0). MSVC maps parameters positionally: arg3
+    // (site) lands in r8 and arg4 (phase) in r9, not rdx/r8.
+    e.b(0x48); e.b(0x8B); e.b(0x8C); e.b(0x24); e.d(0xB0);       // mov rcx, [rsp+0xB0]
+    e.b(0xF3); e.b(0x0F); e.b(0x10); e.b(0x4C); e.b(0x24); e.b(0x40);  // movss xmm1, [rsp+0x40]
+    e.b(0x4C); e.b(0x8B); e.b(0x84); e.b(0x24); e.d(0xB8);       // mov r8, [rsp+0xB8]
+    e.b(0x45); e.b(0x31); e.b(0xC9);                              // xor r9d, r9d
+    e.b(0x48); e.b(0xB8); const size_t fn_pre = e.imm64();        // mov rax, trace_log
+    e.b(0xFF); e.b(0xD0);                                         // call rax
+    // ChrIns::Update(chr, dt)
+    e.b(0x48); e.b(0x8B); e.b(0x8C); e.b(0x24); e.d(0xB0);
+    e.b(0xF3); e.b(0x0F); e.b(0x10); e.b(0x4C); e.b(0x24); e.b(0x40);
+    e.b(0xE8); const size_t call_update = e.imm32();               // call ChrIns::Update
+    // trace_log(chr, dt, site, 1)
+    e.b(0x48); e.b(0x8B); e.b(0x8C); e.b(0x24); e.d(0xB0);
+    e.b(0xF3); e.b(0x0F); e.b(0x10); e.b(0x4C); e.b(0x24); e.b(0x40);
+    e.b(0x4C); e.b(0x8B); e.b(0x84); e.b(0x24); e.d(0xB8);   // mov r8, [rsp+0xB8]
+    e.b(0x41); e.b(0xB9); e.d(1);                              // mov r9d, 1
+    e.b(0x48); e.b(0xB8); const size_t fn_post = e.imm64();
+    e.b(0xFF); e.b(0xD0);
+    for (int n = 0; n < 8; ++n) {                                  // movdqu xmmN, [rsp+0x30+n*0x10]
+        e.b(0xF3); e.b(0x0F); e.b(0x6F);
+        e.b(static_cast<uint8_t>(0x84 | (n << 3))); e.b(0x24);
+        e.d(static_cast<uint32_t>(0x30 + n * 0x10));
+    }
+    e.b(0x48); e.b(0x81); e.b(0xC4); e.d(0xC0);                    // add rsp, 0xC0
+    e.b(0x41); e.b(0x5B); e.b(0x41); e.b(0x5A);                    // pop r11, r10
+    e.b(0x41); e.b(0x59); e.b(0x41); e.b(0x58);                    // pop r9, r8
+    e.b(0x5A); e.b(0x59); e.b(0x58);                               // pop rdx, rcx, rax
+    e.b(0xC3);                                                     // ret
+    if (e.len > 0xF00) {
+        return false;
+    }
+    e.fix32(call_update, update_fn);
+    e.fix64(fn_pre, reinterpret_cast<uint64_t>(&trace_log));
+    e.fix64(fn_post, reinterpret_cast<uint64_t>(&trace_log));
+    return true;
+}
+
+bool patch_trace() {
+    auto* update = image_rva(kChrUpdate);
+    if (std::memcmp(update, "\x48\x89\x5C\x24\x18", 5) != 0) {
+        LOG_ERROR("ChrIns::Update prologue does not match this build");
+        return false;
+    }
+    for (uint32_t rva : kChrUpdateSites) {
+        auto* site = image_rva(rva);
+        if (site[0] != 0xE8) {
+            LOG_ERROR("Chr update call at 0x%08X has opcode %02X", rva, site[0]);
+            return false;
+        }
+        int32_t disp = 0;
+        std::memcpy(&disp, site + 1, sizeof(disp));
+        if (site + 5 + disp != update) {
+            LOG_ERROR("Chr update call at 0x%08X has an unexpected target", rva);
+            return false;
+        }
+    }
+    uint8_t* page = static_cast<uint8_t*>(alloc_near(image_rva(kChrUpdateSites[0])));
+    if (!page) {
+        LOG_ERROR("Could not allocate the movement trace cave (Win32=%lu)", GetLastError());
+        return false;
+    }
+    if (!build_trace_cave(page, update)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Movement trace cave did not fit");
+        return false;
+    }
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not protect the movement trace cave (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    for (uint32_t rva : kChrUpdateSites) {
+        auto* site = image_rva(rva);
+        if (!write_disp32(site + 1, site + 5, page)) {
+            LOG_ERROR("Could not retarget the Chr update call at 0x%08X", rva);
+            return false;
+        }
+    }
+    LOG_INFO("Movement trace active (3 ChrIns::Update call sites)");
+    return true;
+}
+
+// Lock-on camera. ChrFollowCam::Update (0x236C60; rcx = camera, xmm1 = step, r8 = character) smooths
+// the camera toward its target with blend weights applied once per frame: [camera+0x23C] for the
+// yaw/pitch state (0.3 for the player's camera) and [camera+0x1BC] for the camera distance (0.4); the
+// remaining weights are handled by patch_camera_gains. At a higher frame rate the same per-frame weights finish
+// a pan in a fraction of the time, so switching targets snaps. The weights are replaced before
+// every update by the equivalent for this frame's step: k applied n = step * 60 times is
+// 1 - (1 - k)^n. Two call sites, both retargeted at a stub that does this and forwards.
+constexpr uint32_t kFollowUpdate = 0x236C60;
+constexpr uint32_t kFollowCallSites[] = {0x23518C, 0x23527A};
+constexpr uint32_t kFollowFields[] = {0x23C, 0x1BC};
+
+using FollowFn = void (*)(void*, float, void*, void*);
+FollowFn g_follow = nullptr;
+std::atomic<int> g_camera_state{0};
+
+struct FollowField {
+    float original = 0.0f;
+    float written = -1.0f;
+};
+struct FollowCamera {
+    void* object = nullptr;
+    FollowField field[2];
+    bool logged = false;
+};
+FollowCamera g_follow_cameras[4];
+
+FollowCamera* follow_slot(void* object) {
+    FollowCamera* free_slot = nullptr;
+    for (auto& c : g_follow_cameras) {
+        if (c.object == object) {
+            return &c;
+        }
+        if (!c.object && !free_slot) {
+            free_slot = &c;
+        }
+    }
+    if (!free_slot) {
+        free_slot = &g_follow_cameras[0];
+    }
+    *free_slot = FollowCamera();
+    free_slot->object = object;
+    return free_slot;
+}
+
+float scaled_weight(float original, double n) {
+    if (!(original > 0.0f) || original >= 1.0f) {
+        return original;
+    }
+    if (original <= 0.5f) {
+        return static_cast<float>(1.0 - std::pow(1.0 - static_cast<double>(original), n));
+    }
+    return static_cast<float>(std::pow(static_cast<double>(original), n));
+}
+
+bool follow_read(void* object, uint32_t offset, float* out) {
+    __try {
+        *out = *reinterpret_cast<volatile float*>(static_cast<uint8_t*>(object) + offset);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool follow_write(void* object, uint32_t offset, float value) {
+    __try {
+        *reinterpret_cast<volatile float*>(static_cast<uint8_t*>(object) + offset) = value;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void scale_follow_camera(void* object, float step) {
+    if (!object) {
+        return;
+    }
+    // n = how many "frames" of the tuned rate this step covers. Remastered keeps the weights it
+    // inherited from the 30 FPS game, so at its native 60 FPS the pan is twice as fast as the
+    // original; CameraPtdeSpeed evaluates them at 30 frames a second instead.
+    const double tuned_rate = g_camera_ptde_speed.load(std::memory_order_relaxed) != 0 ? 30.0 : 60.0;
+    double n = static_cast<double>(step) * tuned_rate;
+    if (n < 0.02) {
+        n = 0.02;
+    }
+    if (n > 10.0) {
+        n = 10.0;
+    }
+    FollowCamera* cam = follow_slot(object);
+    for (int i = 0; i < 2; ++i) {
+        float value = 0.0f;
+        if (!follow_read(object, kFollowFields[i], &value)) {
+            return;
+        }
+        FollowField& f = cam->field[i];
+        if (value != f.written) {
+            f.original = value;  // the game (re)wrote it: that is the 60 FPS value
+        }
+        const float target = scaled_weight(f.original, n);
+        f.written = target;
+        follow_write(object, kFollowFields[i], target);
+    }
+    if (!cam->logged) {
+        cam->logged = true;
+        LOG_INFO("Follow camera %p: blend weights +0x23C=%.4f +0x1BC=%.4f (retail values)", object,
+                 cam->field[0].original, cam->field[1].original);
+    }
+}
+
+// Set up by patch_camera_gains (in its stub page): n for the redirected weights, and the distance weight.
+float* g_cam_gain_n = nullptr;
+float* g_cam_dist_k = nullptr;
+
+// The follow camera's state after its last update, for the trace (see camera_trace).
+CameraTrace g_cam_trace;
+std::atomic<int> g_cam_trace_valid{0};
+
+bool copy_camera_trace(const uint8_t* cam, float step, CameraTrace* out) {
+    __try {
+        out->step = step;
+        out->weight = *reinterpret_cast<const volatile float*>(cam + 0x23C);
+        out->boost = *reinterpret_cast<const volatile float*>(cam + 0x130);
+        out->boost_hold = *reinterpret_cast<const volatile float*>(cam + 0x134);
+        out->yaw = *reinterpret_cast<const volatile float*>(cam + 0x140);
+        out->pitch = *reinterpret_cast<const volatile float*>(cam + 0x144);
+        for (int i = 0; i < 3; ++i) {
+            out->pos[i] = *reinterpret_cast<const volatile float*>(cam + 0x100 + 4 * i);
+            out->target[i] = *reinterpret_cast<const volatile float*>(cam + 0x250 + 4 * i);
+        }
+        out->locked = *reinterpret_cast<const volatile uint8_t*>(cam + 0x260);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void hook_follow(void* camera, float step, void* chr, void* extra) {
+    if (g_cam_gain_n && g_cam_dist_k) {
+        const double rate = g_camera_ptde_speed.load(std::memory_order_relaxed) != 0 ? 30.0 : 60.0;
+        double n = static_cast<double>(step) * rate;
+        n = n < 0.02 ? 0.02 : (n > 10.0 ? 10.0 : n);
+        *g_cam_gain_n = static_cast<float>(n);
+        *g_cam_dist_k = static_cast<float>(1.0 - std::pow(0.9, n));
+    }
+    scale_follow_camera(camera, step);
+    g_follow(camera, step, chr, extra);
+    if (trace_active() && camera) {
+        g_cam_trace.chr = chr;
+        g_cam_trace_valid.store(copy_camera_trace(static_cast<const uint8_t*>(camera), step, &g_cam_trace) ? 1 : 0,
+                                std::memory_order_relaxed);
+    }
+}
+
+bool patch_camera() {
+    if (g_fix_camera.load(std::memory_order_relaxed) == 0) {
+        LOG_INFO("Lock-on camera fix disabled by FixCamera=false");
+        return true;
+    }
+    for (uint32_t rva : kFollowCallSites) {
+        auto* site = image_rva(rva);
+        int32_t disp = 0;
+        std::memcpy(&disp, site + 1, sizeof(disp));
+        if (site[0] != 0xE8 || site + 5 + disp != image_rva(kFollowUpdate)) {
+            LOG_ERROR("Follow camera call at 0x%08X does not match this build", rva);
+            return false;
+        }
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(image_rva(kFollowCallSites[0])));
+    if (!page) {
+        LOG_ERROR("Could not allocate the follow camera stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    // jmp [rip+0] ; the address of hook_follow
+    const uint8_t jump[6] = {0xFF, 0x25, 0, 0, 0, 0};
+    void* target = reinterpret_cast<void*>(hook_follow);
+    std::memcpy(page, jump, sizeof(jump));
+    std::memcpy(page + sizeof(jump), &target, sizeof(target));
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        VirtualFree(page, 0, MEM_RELEASE);
+        LOG_ERROR("Could not protect the follow camera stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, sizeof(jump) + sizeof(target));
+    g_follow = reinterpret_cast<FollowFn>(image_rva(kFollowUpdate));
+    for (uint32_t rva : kFollowCallSites) {
+        auto* site = image_rva(rva);
+        if (!write_disp32(site + 1, site + 5, page)) {
+            LOG_ERROR("Could not retarget the follow camera call at 0x%08X", rva);
+            return false;
+        }
+    }
+    LOG_INFO("Lock-on camera smoothing follows the frame time (2 call sites)");
+    return true;
+}
+
+// Ghost replays (bloodstains, wandering ghosts) and the recorder that produces them count in frames.
+// Remastered doubled the original game's frame counts for 60 FPS:
+//  * Playback: ReplayManipulator::Update (fn 0x39AA10; rbx = manipulator, xmm6 = dt) steps to the next
+//    recorded sample every 20 frames ([rbx+0x278] counts down, reloaded with 20): one sample per 1/3 s
+//    at 60 FPS, so at 120 FPS ghosts ran twice as fast.
+//  * Recording: the player's PadManipulator update (fn 0x3976E0, no dt) takes a replay sample every
+//    20 frames ([rsi+0x344]) and a network-side sample every 10 frames ([rcx+0x238]). At a high frame
+//    rate the recorded data is too dense, so it plays back slowly for other players.
+// All three counters are rescaled to 1/65536 of a 60 FPS frame: the reloads add 20 (or 10) frames'
+// worth instead of setting it, so no fraction is lost, and each frame subtracts dt * 60 * 65536. At
+// exactly 60 FPS this is the retail behaviour.
+//  * Turning: each replay sample stores a twentieth of the turn to the next recorded facing (+0x260, sample
+//    loader 0x39AC60: 1/20 = 20 frames per sample) and each network sample of another player a tenth of
+//    theirs (NetworkManipulator +0x2B0, 1/10 = 10 frames per 1/6 s sample); the manipulator hands that
+//    amount to the character as this frame's turn (+0x20) every frame (0x39AB77, 0x39580B). Above 60 FPS
+//    ghosts and other players turned too far between samples and snapped back. The amount is scaled by
+//    dt * 60 where it is handed over.
+//  * Moving: each replay sample also stores a twentieth of the way to the next recorded point (+0x250). Every
+//    frame the manipulator hands that step to its move function (vtable +0x140 = 0x39AED0), which keeps a
+//    copy at +0x70 and turns it into a stick direction and a walk or run speed (|step| * 60 against
+//    2.5 m/s). The character controller (0x379682, 0x379770) then moves the body straight by +0x70 for
+//    replay and network manipulators: a fixed distance per FRAME. Above 60 FPS a ghost covered the
+//    segment in its first twenty frames, stopped (the manipulator zeroes the step once the point is
+//    reached) and waited for the next sample, so it moved in jerks while its walk or run animation played
+//    smoothly. Where the move function stores the copy, the step is scaled by dt * 60 when it is the stored
+//    step (+0x250); the far-behind catch-up warp (the whole distance in one frame) is left as it is, and
+//    the stick direction and speed still come from the unscaled step. Other players' characters
+//    (NetworkManipulator) already move by velocity * dt.
+constexpr int32_t kGhostUnit = 65536;
+constexpr uint32_t kGhostPlayDec = 0x39AA6A;     // dec dword ptr [rbx+278h]          (6 bytes)
+constexpr uint32_t kGhostPlayReload = 0x39AA7C;  // mov dword ptr [rbx+278h], 14h     (10 bytes)
+constexpr uint32_t kGhostNetDec = 0x3976FE;      // dec dword ptr [rcx+238h]          (6 bytes)
+constexpr uint32_t kGhostRecDec = 0x397739;      // dec dword ptr [rsi+344h]          (6 bytes)
+constexpr uint32_t kGhostRecReload = 0x3978CE;   // mov dword ptr [rsi+344h], 14h     (10 bytes)
+constexpr uint32_t kGhostNetReload = 0x397AB9;   // mov dword ptr [rsi+238h], 0Ah     (10 bytes)
+constexpr uint32_t kGhostReplayTurn = 0x39AB77;  // movaps xmm0, [rbx+260h]            (7 bytes)
+constexpr uint32_t kGhostRemoteTurn = 0x39580B;  // movaps xmm0, [rdi+2B0h]            (7 bytes)
+constexpr uint32_t kGhostReplayMove = 0x39AED0;  // movaps xmm0, [rdx] ; movdqa [rcx+70h], xmm0 (8 bytes)
+std::atomic<int> g_ghost_state{0};
+
+bool write_code(uint8_t* site, const uint8_t* bytes, size_t size) {
+    DWORD old = 0;
+    if (!VirtualProtect(site, size, PAGE_EXECUTE_READWRITE, &old)) {
+        return false;
+    }
+    std::memcpy(site, bytes, size);
+    FlushInstructionCache(GetCurrentProcess(), site, size);
+    DWORD ignored = 0;
+    VirtualProtect(site, size, old, &ignored);
+    return true;
+}
+
+bool write_near_call(uint8_t* site, size_t size, const uint8_t* target) {
+    const intptr_t rel = reinterpret_cast<intptr_t>(target) - reinterpret_cast<intptr_t>(site + 5);
+    if (rel < static_cast<intptr_t>(INT32_MIN) || rel > static_cast<intptr_t>(INT32_MAX)) {
+        return false;
+    }
+    uint8_t bytes[16];
+    bytes[0] = 0xE8;
+    const auto value = static_cast<int32_t>(rel);
+    std::memcpy(bytes + 1, &value, 4);
+    std::memset(bytes + 5, 0x90, size - 5);
+    return write_code(site, bytes, size);
+}
+
+// `mov dword ptr [reg+disp32], imm32` (C7 /0) becomes `add dword ptr [reg+disp32], imm32` (81 /0).
+bool reload_to_add(uint8_t* site, int32_t frames) {
+    uint8_t bytes[10];
+    std::memcpy(bytes, site, sizeof(bytes));
+    bytes[0] = 0x81;
+    const int32_t value = frames * kGhostUnit;
+    std::memcpy(bytes + 6, &value, 4);
+    return write_code(site, bytes, sizeof(bytes));
+}
+
+bool patch_ghosts() {
+    static const uint8_t kPlayDec[6] = {0xFF, 0x8B, 0x78, 0x02, 0x00, 0x00};
+    static const uint8_t kPlayReload[10] = {0xC7, 0x83, 0x78, 0x02, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00};
+    static const uint8_t kNetDec[6] = {0xFF, 0x89, 0x38, 0x02, 0x00, 0x00};
+    static const uint8_t kRecDec[6] = {0xFF, 0x8E, 0x44, 0x03, 0x00, 0x00};
+    static const uint8_t kRecReload[10] = {0xC7, 0x86, 0x44, 0x03, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00};
+    static const uint8_t kNetReload[10] = {0xC7, 0x86, 0x38, 0x02, 0x00, 0x00, 0x0A, 0x00, 0x00, 0x00};
+    static const uint8_t kReplayTurn[7] = {0x0F, 0x28, 0x83, 0x60, 0x02, 0x00, 0x00};
+    static const uint8_t kRemoteTurn[7] = {0x0F, 0x28, 0x87, 0xB0, 0x02, 0x00, 0x00};
+    static const uint8_t kReplayMove[8] = {0x0F, 0x28, 0x02, 0x66, 0x0F, 0x7F, 0x41, 0x70};
+    struct Check {
+        uint32_t rva;
+        const uint8_t* bytes;
+        size_t size;
+    };
+    const Check checks[] = {{kGhostPlayDec, kPlayDec, sizeof(kPlayDec)},
+                            {kGhostPlayReload, kPlayReload, sizeof(kPlayReload)},
+                            {kGhostNetDec, kNetDec, sizeof(kNetDec)},
+                            {kGhostRecDec, kRecDec, sizeof(kRecDec)},
+                            {kGhostRecReload, kRecReload, sizeof(kRecReload)},
+                            {kGhostNetReload, kNetReload, sizeof(kNetReload)},
+                            {kGhostReplayTurn, kReplayTurn, sizeof(kReplayTurn)},
+                            {kGhostRemoteTurn, kRemoteTurn, sizeof(kRemoteTurn)},
+                            {kGhostReplayMove, kReplayMove, sizeof(kReplayMove)}};
+    for (const Check& c : checks) {
+        if (std::memcmp(image_rva(c.rva), c.bytes, c.size) != 0) {
+            LOG_ERROR("Ghost replay site 0x%08X does not match this build", c.rva);
+            return false;
+        }
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(image_rva(kGhostPlayDec)));
+    if (!page) {
+        LOG_ERROR("Could not allocate the ghost replay stubs (Win32=%lu)", GetLastError());
+        return false;
+    }
+    // Data at the end of the page: units per second (float) and this frame's units (int), the latter
+    // rewritten every frame by apply_frame_step.
+    auto* per_second = reinterpret_cast<float*>(page + 0x800);
+    auto* units = reinterpret_cast<int32_t*>(page + 0x804);
+    auto* turn = reinterpret_cast<float*>(page + 0x810);  // 16-byte aligned for mulps
+    *per_second = 60.0f * kGhostUnit;
+    *units = kGhostUnit;
+    for (int i = 0; i < 4; ++i) {
+        turn[i] = 1.0f;
+    }
+    uint8_t* p = page;
+    auto emit = [&](std::initializer_list<uint8_t> bytes) {
+        for (uint8_t b : bytes) {
+            *p++ = b;
+        }
+    };
+    auto emit_rel = [&](const void* data) {  // rip-relative disp32 to `data` (the instruction's last field)
+        const auto value = static_cast<int32_t>(static_cast<const uint8_t*>(data) - (p + 4));
+        std::memcpy(p, &value, 4);
+        p += 4;
+    };
+    // Playback: xmm0, eax and the flags are free (overwritten before use by the code that follows).
+    uint8_t* play = p;
+    emit({0xF3, 0x0F, 0x10, 0xC6});              // movss xmm0, xmm6            (dt)
+    emit({0xF3, 0x0F, 0x59, 0x05});              // mulss xmm0, [per_second]
+    emit_rel(per_second);
+    emit({0xF3, 0x0F, 0x2D, 0xC0});              // cvtss2si eax, xmm0
+    emit({0x29, 0x83, 0x78, 0x02, 0x00, 0x00});  // sub [rbx+278h], eax
+    emit({0xC3});                                // ret
+    // Recorder, network counter: rax is reloaded right after.
+    uint8_t* net = p;
+    emit({0x8B, 0x05});                          // mov eax, [units]
+    emit_rel(units);
+    emit({0x29, 0x81, 0x38, 0x02, 0x00, 0x00});  // sub [rcx+238h], eax
+    emit({0xC3});
+    // Recorder, replay counter: rax is not read again before it is reloaded.
+    uint8_t* rec = p;
+    emit({0x8B, 0x05});                          // mov eax, [units]
+    emit_rel(units);
+    emit({0x29, 0x86, 0x44, 0x03, 0x00, 0x00});  // sub [rsi+344h], eax
+    emit({0xC3});
+    // Turns: xmm0 = the stored per-frame turn * this frame's 60 FPS frames, then stored by the game.
+    uint8_t* replay_turn = p;
+    emit({0x0F, 0x28, 0x83, 0x60, 0x02, 0x00, 0x00});  // movaps xmm0, [rbx+260h]
+    emit({0x0F, 0x59, 0x05});                          // mulps xmm0, [turn]
+    emit_rel(turn);
+    emit({0xC3});
+    uint8_t* remote_turn = p;
+    emit({0x0F, 0x28, 0x87, 0xB0, 0x02, 0x00, 0x00});  // movaps xmm0, [rdi+2B0h]
+    emit({0x0F, 0x59, 0x05});                          // mulps xmm0, [turn]
+    emit_rel(turn);
+    emit({0xC3});
+    // Replay move (rcx = manipulator, rdx = the vector handed in): the copy at +0x70 is the stored step times
+    // this frame's 60 FPS frames when rdx points at the stored step (+0x250), else the vector unchanged. The
+    // move function reloads xmm0 right after, and the flags are set again before they are tested.
+    uint8_t* replay_move = p;
+    emit({0x0F, 0x28, 0x02});                          // movaps xmm0, [rdx]
+    emit({0x50});                                      // push rax
+    emit({0x48, 0x8D, 0x81, 0x50, 0x02, 0x00, 0x00});  // lea rax, [rcx+250h]
+    emit({0x48, 0x39, 0xC2});                          // cmp rdx, rax
+    emit({0x58});                                      // pop rax
+    emit({0x75, 0x07});                                // jne store
+    emit({0x0F, 0x59, 0x05});                          // mulps xmm0, [turn]   (7 bytes)
+    emit_rel(turn);
+    emit({0x66, 0x0F, 0x7F, 0x41, 0x70});              // store: movdqa [rcx+70h], xmm0
+    emit({0xC3});
+    DWORD old = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READWRITE, &old)) {
+        LOG_ERROR("Could not make the ghost replay stubs executable (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    g_ghost_units = units;
+    g_ghost_turn = turn;
+    const bool ok = write_near_call(image_rva(kGhostPlayDec), 6, play) && reload_to_add(image_rva(kGhostPlayReload), 20) &&
+                    write_near_call(image_rva(kGhostNetDec), 6, net) && write_near_call(image_rva(kGhostRecDec), 6, rec) &&
+                    reload_to_add(image_rva(kGhostRecReload), 20) && reload_to_add(image_rva(kGhostNetReload), 10) &&
+                    write_near_call(image_rva(kGhostReplayTurn), 7, replay_turn) &&
+                    write_near_call(image_rva(kGhostRemoteTurn), 7, remote_turn) &&
+                    write_near_call(image_rva(kGhostReplayMove), 8, replay_move);
+    if (!ok) {
+        LOG_ERROR("Could not patch the ghost replay counters");
+        return false;
+    }
+    LOG_INFO("Ghost replays and the replay recorder follow real time (sample every 1/3 s, network sample every 1/6 s); "
+             "ghosts move evenly between samples; ghosts and other players turn at the original speed");
+    return true;
+}
+
+// Graze probe (Trace only). The sprint graze check (fn 0x379B10, rcx = move control; reached by a tail
+// jump from 0x320870, so the return address on the stack is that function's caller) is entered through a
+// stub that records each call per move control for the trace: caller, thread, the speed it is about to
+// test and the multiplier [mc+0x1B8] it starts from.
+constexpr uint32_t kGrazeEntry = 0x379B10;  // push rbx; sub rsp,20h; mov rax,[rcx+10h]; mov rbx,rcx (13 bytes)
+struct GrazeSlot {
+    std::atomic<const void*> mc{nullptr};
+    GrazeTrace data;
+};
+GrazeSlot g_graze_slots[64];
+
+void graze_probe(const uint8_t* mc, const uint8_t* ret) {
+    GrazeSlot& slot = g_graze_slots[(reinterpret_cast<uintptr_t>(mc) >> 4) & 63];
+    if (slot.mc.load(std::memory_order_relaxed) != mc) {
+        slot.mc.store(mc, std::memory_order_relaxed);
+        slot.data = GrazeTrace();
+    }
+    GrazeTrace& d = slot.data;
+    const unsigned i = d.calls < 2 ? d.calls : 1;
+    ++d.calls;
+    if (d.calls > 2) {
+        return;  // keep the first two
+    }
+    d.caller[i] = static_cast<unsigned>(ret - g_image);
+    d.thread[i] = GetCurrentThreadId();
+    __try {
+        const uint8_t* phys = *reinterpret_cast<uint8_t* const*>(mc + 0x28);
+        const float* cur = reinterpret_cast<const float*>(phys + 0x10);
+        const float* prev = reinterpret_cast<const float*>(phys + 0x20);
+        const float dx = cur[0] - prev[0], dy = cur[1] - prev[1], dz = cur[2] - prev[2];
+        const float dt = g_frame_dt.load(std::memory_order_relaxed);
+        d.speed[i] = std::sqrt(dx * dx + dy * dy + dz * dz) / (dt > 0.0f ? dt : 1.0f);
+        d.mul[i] = *reinterpret_cast<const float*>(mc + 0x1B8);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        d.speed[i] = -2.0f;
+    }
+}
+
+bool patch_graze_probe() {
+    auto* entry = image_rva(kGrazeEntry);
+    static constexpr uint8_t kPrologue[13] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48,
+                                              0x8B, 0x41, 0x10, 0x48, 0x8B, 0xD9};
+    if (std::memcmp(entry, kPrologue, sizeof(kPrologue)) != 0) {
+        LOG_ERROR("Graze check prologue does not match this build");
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(entry));
+    if (!page) {
+        LOG_ERROR("Could not allocate the graze probe stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    CaveEmitter e{page};
+    // rsp is 8 mod 16 here; push rcx + 20h of shadow space keeps the call aligned.
+    for (uint8_t b : {0x51}) e.b(b);                                   // push rcx
+    for (uint8_t b : {0x48, 0x83, 0xEC, 0x20}) e.b(b);                 // sub rsp, 20h
+    for (uint8_t b : {0x48, 0x8B, 0x54, 0x24, 0x28}) e.b(b);           // mov rdx, [rsp+28h] (return address)
+    e.b(0x48); e.b(0xB8);                                              // mov rax, graze_probe
+    const size_t fn = e.imm64();
+    e.fix64(fn, reinterpret_cast<uint64_t>(&graze_probe));
+    e.b(0xFF); e.b(0xD0);                                              // call rax
+    for (uint8_t b : {0x48, 0x83, 0xC4, 0x20}) e.b(b);                 // add rsp, 20h
+    e.b(0x59);                                                         // pop rcx
+    for (uint8_t b : kPrologue) e.b(b);                                // the original prologue
+    e.b(0xE9);                                                         // jmp back
+    const size_t back = e.imm32();
+    e.fix32(back, entry + sizeof(kPrologue));
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        LOG_ERROR("Could not protect the graze probe stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    uint8_t patch[13];
+    std::memset(patch, 0x90, sizeof(patch));
+    patch[0] = 0xE9;
+    const auto rel = static_cast<int32_t>(page - (entry + 5));
+    std::memcpy(patch + 1, &rel, 4);
+    if (!write_code(entry, patch, sizeof(patch))) {
+        LOG_ERROR("Could not patch the graze check entry");
+        return false;
+    }
+    LOG_INFO("Graze probe active (trace columns gz_*)");
+    return true;
+}
+
+// Lock-on body turn. With a target locked, TurnAnim and WalkAnim_Twist turn the Upper_Root,
+// Lower_Root, Spine, Spine1 and Head bones toward it through bone rotation controllers. Each
+// controller's update (fn 0x4425D0; rcx = controller, rdx = out, xmm2 = dt, r9 = pose) moves its
+// current angle [+0x24] toward the target [+0x20] by the blend weight [+0x30] once per frame, with no
+// frame time (0.6 for the roots while turning, 0.2 head, 0.1 spine: the original game's 30 FPS
+// values, kept unchanged, so retail Remastered already turns twice as fast as the original). For the
+// duration of each update the weight is replaced by the one that does the same over this frame's
+// time: 1 - (1 - w) ^ (dt * 60), or dt * 30 with LockOnPtdeSpeed.
+constexpr uint32_t kBoneUpdateRva = 0x4425D0;
+using BoneUpdateFn = void* (*)(void* controller, void* out, float dt, void* pose);
+BoneUpdateFn g_bone_update = nullptr;
+std::atomic<int> g_turn_state{0};
+
+void* hook_bone_update(void* controller, void* out, float dt, void* pose) {
+    auto* gain = reinterpret_cast<float*>(static_cast<uint8_t*>(controller) + 0x30);
+    const float saved = *gain;
+    if (!(saved > 0.0f) || saved >= 1.0f) {
+        return g_bone_update(controller, out, dt, pose);
+    }
+    float step = dt;
+    if (!(step > 0.0f) || step > 0.25f) {
+        step = current_step();
+    }
+    const double rate = g_camera_ptde_speed.load(std::memory_order_relaxed) != 0 ? 30.0 : 60.0;
+    double n = static_cast<double>(step) * rate;
+    if (n < 0.01) {
+        n = 0.01;
+    }
+    if (n > 8.0) {
+        n = 8.0;
+    }
+    *gain = static_cast<float>(1.0 - std::pow(1.0 - static_cast<double>(saved), n));
+    void* result = g_bone_update(controller, out, dt, pose);
+    *gain = saved;
+    return result;
+}
+
+bool patch_turn() {
+    // mov r11,rsp ; push rbp ; push rbx ; push rsi ; push r14 ; lea rbp,[r11-68h] ; sub rsp,148h
+    static const uint8_t kExpect[19] = {0x4C, 0x8B, 0xDC, 0x55, 0x53, 0x56, 0x41, 0x56, 0x49, 0x8D,
+                                        0x6B, 0x98, 0x48, 0x81, 0xEC, 0x48, 0x01, 0x00, 0x00};
+    uint8_t* site = image_rva(kBoneUpdateRva);
+    if (std::memcmp(site, kExpect, sizeof(kExpect)) != 0) {
+        LOG_ERROR("Bone rotation controller update does not match this build");
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the bone update stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    // page+0: jmp [rip+0] ; hook      page+16: the stolen bytes, then jmp [rip+0] ; site+19
+    const uint64_t hook = reinterpret_cast<uint64_t>(&hook_bone_update);
+    const uint64_t resume = reinterpret_cast<uint64_t>(site + sizeof(kExpect));
+    page[0] = 0xFF;
+    page[1] = 0x25;
+    std::memset(page + 2, 0, 4);
+    std::memcpy(page + 6, &hook, 8);
+    std::memcpy(page + 16, site, sizeof(kExpect));
+    uint8_t* back = page + 16 + sizeof(kExpect);
+    back[0] = 0xFF;
+    back[1] = 0x25;
+    std::memset(back + 2, 0, 4);
+    std::memcpy(back + 6, &resume, 8);
+    DWORD old = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &old)) {
+        LOG_ERROR("Could not make the bone update stub executable (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 64);
+    const intptr_t rel = reinterpret_cast<intptr_t>(page) - reinterpret_cast<intptr_t>(site + 5);
+    if (rel < static_cast<intptr_t>(INT32_MIN) || rel > static_cast<intptr_t>(INT32_MAX)) {
+        LOG_ERROR("Bone update stub is out of range");
+        return false;
+    }
+    g_bone_update = reinterpret_cast<BoneUpdateFn>(page + 16);
+    uint8_t jump[sizeof(kExpect)];
+    std::memset(jump, 0x90, sizeof(jump));
+    jump[0] = 0xE9;
+    const auto value = static_cast<int32_t>(rel);
+    std::memcpy(jump + 1, &value, 4);
+    if (!write_code(site, jump, sizeof(jump))) {
+        LOG_ERROR("Could not patch the bone rotation controller update");
+        return false;
+    }
+    LOG_INFO("Lock-on body turn (bone rotation blend) follows the frame time (%s speed)",
+             g_camera_ptde_speed.load(std::memory_order_relaxed) != 0 ? "original game" : "Remastered 60 FPS");
+    return true;
+}
+
+// Besides the two weights above, ChrFollowCam::Update blends several more values toward a target by
+// a weight once per frame, read from the camera (rsi) at the point of use (the same values as the
+// original game, which ran them at 30 FPS):
+//   [+0x1C0] / [+0x1C4]  look-at point toward its target while locked on (0.4 / 0.3)
+//   [+0x1A4] / [+0x1B0]  the same with no lock-on (0.1 / 0.03; +0x1A4 itself eases toward +0x1A8)
+//   [+0x190]             pivot following the character (0.1; eases toward +0x194)
+//   [+0x1A0]             yaw settling back to the reference yaw (0.3)
+//   [+0x238]             automatic turn toward the walking direction (0.06)
+//   [+0x288]             stick input smoothing
+//   [+0x320]             camera parameter changes: distance, height, look-at offset, FOV (0.05)
+// and the constant 0.1 loaded at 0x236F10 eases the camera distance [+0x184] toward [+0x188].
+// None use the frame time, so a lock-on pan (yaw/pitch weight AND look-at weights) still finished
+// early with only the first two scaled. Each load is redirected through a stub that computes
+// 1 - (1 - w)^n with the x87 unit (no general or vector register other than the destination
+// changes) and then performs the original instruction on that value.
+//   [+0x130]             boost of the look-at weights: the camera position follows its target by
+//                        w + (1 - w) * [+0x130] a frame (0x239931). Turning the camera with the stick or
+//                        mouse sets it to 1; it holds for [+0x1D8] (2 s) and then fades out over [+0x1DC]
+//                        (1 s), in real time, also after locking on. With only w scaled, the boost was
+//                        applied whole every frame, so for those seconds the camera followed several
+//                        times faster than it should above 60 FPS. Scaled the same way, the combined
+//                        weight is exactly 1 - ((1 - w)(1 - [+0x130]))^n.
+constexpr uint32_t kCamGainSites[] = {0x2396B7, 0x2396C1, 0x2396D5, 0x2396DF, 0x237708, 0x238A42, 0x238894, 0x238982,
+                                      0x238316, 0x238341, 0x236DF3, 0x236E1C, 0x236E41, 0x236E89, 0x236EEA, 0x239943};
+constexpr uint32_t kCamDistSite = 0x236F10;  // mulss xmm1, dword ptr [rip+disp] (0.1)
+
+// Decodes `F3 [REX] 0F 10|59 modrm(10 reg 110) disp32` (movss/mulss xmmN, [rsi+disp32]).
+bool decode_cam_gain_load(const uint8_t* p, size_t* size, uint8_t* op, int* reg, uint32_t* disp) {
+    size_t i = 0;
+    if (p[i++] != 0xF3) {
+        return false;
+    }
+    int rex_r = 0;
+    if (p[i] == 0x44) {
+        rex_r = 8;
+        ++i;
+    }
+    if (p[i++] != 0x0F) {
+        return false;
+    }
+    *op = p[i++];
+    if (*op != 0x10 && *op != 0x59) {
+        return false;
+    }
+    const uint8_t modrm = p[i++];
+    if ((modrm & 0xC7) != 0x86) {  // mod = 10, rm = 110 (rsi)
+        return false;
+    }
+    *reg = ((modrm >> 3) & 7) + rex_r;
+    std::memcpy(disp, p + i, 4);
+    i += 4;
+    *size = i;
+    return true;
+}
+
+bool patch_camera_gains() {
+    struct Site {
+        uint8_t* at;
+        size_t size;
+        uint8_t op;
+        int reg;
+        uint32_t disp;
+    };
+    Site sites[sizeof(kCamGainSites) / sizeof(kCamGainSites[0])];
+    size_t count = 0;
+    for (uint32_t rva : kCamGainSites) {
+        Site s{};
+        s.at = image_rva(rva);
+        if (!decode_cam_gain_load(s.at, &s.size, &s.op, &s.reg, &s.disp) || s.disp < 0x130 || s.disp > 0x330) {
+            LOG_ERROR("Camera gain load at 0x%08X does not match this build", rva);
+            return false;
+        }
+        sites[count++] = s;
+    }
+    uint8_t* dist = image_rva(kCamDistSite);  // mulss xmm1 (modrm 0x0D)
+    if (!rip_mulss_is(dist, 0.1f, 0x0D)) {
+        LOG_ERROR("Camera distance smoothing at 0x%08X does not match this build", kCamDistSite);
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(sites[0].at));
+    if (!page) {
+        LOG_ERROR("Could not allocate the camera gain stubs (Win32=%lu)", GetLastError());
+        return false;
+    }
+    auto* n_slot = reinterpret_cast<float*>(page + 0xF00);
+    auto* value_slot = reinterpret_cast<float*>(page + 0xF04);
+    auto* dist_slot = reinterpret_cast<float*>(page + 0xF08);
+    *n_slot = 1.0f;
+    *dist_slot = 0.1f;
+    uint8_t* stubs[sizeof(kCamGainSites) / sizeof(kCamGainSites[0])] = {};
+    uint8_t* p = page;
+    auto emit = [&](std::initializer_list<uint8_t> bytes) {
+        for (uint8_t b : bytes) {
+            *p++ = b;
+        }
+    };
+    auto emit32 = [&](uint32_t v) {
+        std::memcpy(p, &v, 4);
+        p += 4;
+    };
+    auto emit_rel = [&](const void* target) {  // rel32 to `target`, measured from the end of this field
+        emit32(static_cast<uint32_t>(static_cast<const uint8_t*>(target) - (p + 4)));
+    };
+    for (size_t k = 0; k < count; ++k) {
+        const Site& s = sites[k];
+        stubs[k] = p;
+        emit({0x9C});                                        // pushfq
+        emit({0x83, 0xBE});                                  // cmp dword ptr [rsi+disp], 0
+        emit32(s.disp);
+        emit({0x00});
+        emit({0x7E, 0x00});                                  // jle raw (patched below)
+        uint8_t* jle = p - 1;
+        emit({0x81, 0xBE});                                  // cmp dword ptr [rsi+disp], 1.0f
+        emit32(s.disp);
+        emit32(0x3F800000);
+        emit({0x7D, 0x00});                                  // jge raw (patched below)
+        uint8_t* jge = p - 1;
+        emit({0xD9, 0x05});                                  // fld dword ptr [n]
+        emit_rel(n_slot);
+        emit({0xD9, 0xE8});                                  // fld1
+        emit({0xD8, 0xA6});                                  // fsub dword ptr [rsi+disp]   1 - w, n
+        emit32(s.disp);
+        emit({0xD9, 0xF1});                                  // fyl2x                      y = n log2(1 - w)
+        emit({0xD9, 0xC0});                                  // fld st(0)
+        emit({0xD9, 0xFC});                                  // frndint                    i, y
+        emit({0xD9, 0xC9});                                  // fxch st(1)                 y, i
+        emit({0xD8, 0xE1});                                  // fsub st(0), st(1)          f, i
+        emit({0xD9, 0xF0});                                  // f2xm1
+        emit({0xD9, 0xE8});                                  // fld1
+        emit({0xDE, 0xC1});                                  // faddp st(1), st(0)         2^f, i
+        emit({0xD9, 0xFD});                                  // fscale                     2^y, i
+        emit({0xDD, 0xD9});                                  // fstp st(1)                 (1 - w)^n
+        emit({0xD9, 0xE0});                                  // fchs
+        emit({0xD9, 0xE8});                                  // fld1
+        emit({0xDE, 0xC1});                                  // faddp st(1), st(0)         1 - (1 - w)^n
+        emit({0xD9, 0x1D});                                  // fstp dword ptr [value]
+        emit_rel(value_slot);
+        emit({0x9D});                                        // popfq
+        emit({0xF3});                                        // op xmmN, dword ptr [value]
+        if (s.reg >= 8) {
+            emit({0x44});
+        }
+        emit({0x0F, s.op, static_cast<uint8_t>(0x05 | ((s.reg & 7) << 3))});
+        emit_rel(value_slot);
+        emit({0xE9});                                        // jmp back
+        emit_rel(s.at + s.size);
+        uint8_t* raw = p;
+        *jle = static_cast<uint8_t>(raw - (jle + 1));
+        *jge = static_cast<uint8_t>(raw - (jge + 1));
+        emit({0x9D});                                        // raw: popfq, the original instruction, jmp back
+        std::memcpy(p, s.at, s.size);
+        p += s.size;
+        emit({0xE9});
+        emit_rel(s.at + s.size);
+    }
+    DWORD old = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READWRITE, &old)) {
+        LOG_ERROR("Could not make the camera gain stubs executable (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    for (size_t k = 0; k < count; ++k) {
+        const Site& s = sites[k];
+        uint8_t jump[16];
+        std::memset(jump, 0x90, sizeof(jump));
+        jump[0] = 0xE9;
+        const auto rel = static_cast<int32_t>(stubs[k] - (s.at + 5));
+        std::memcpy(jump + 1, &rel, 4);
+        if (!write_code(s.at, jump, s.size)) {
+            LOG_ERROR("Could not patch the camera gain load at %p", s.at);
+            return false;
+        }
+    }
+    g_cam_dist_k = dist_slot;
+    g_cam_gain_n = n_slot;
+    if (!write_disp32(dist + 4, dist + 8, dist_slot)) {
+        LOG_ERROR("Could not retarget the camera distance smoothing");
+        return false;
+    }
+    LOG_INFO("Follow camera: %u more blend weights follow the frame time (look-at, pivot, yaw settle, auto turn, "
+             "stick, parameter changes, distance, look-at boost after turning the camera)",
+             static_cast<unsigned>(count) + 1);
+    return true;
+}
+
+// Constants that stand for one 60 FPS frame, loaded straight from .rdata by code that runs once per
+// frame. Remastered changed them from the original game's 30 FPS values (1/30 -> 1/60, 30 -> 60), which
+// is how they were found, but nothing scales them with the frame time. Each load's rip-relative operand
+// is retargeted at a cell in a page next to the image that apply_frame_step rewrites every frame:
+//   timers (FixTimers)
+//     ChrWepEnchantSlot (vtable slot 4, 0x3C3260): weapon buff glow fades in and out by 1/60 a frame
+//     ragdoll blend-in (0x2B5030): [+0x180] rises by 1/60 a frame to 1.0 (one second at 60 FPS)
+//     load queue (0x59E300): [+0x13C] counts down by 1/60 a frame
+//     ObjShineTreasureSlot (vtable slot 4, 0x31AC30): item glow fades by [+0x28] / 60 a frame
+//   smoothing (FixSmoothing)
+//     ChrFollowCam::Update: the pivot [+0x190] eases toward [+0x194] and [+0x1A4] toward [+0x1A8] by
+//     1/60 of the gap a frame (the original game used 1/30 at 30 FPS)
+//   velocities (FixVelocity)
+//     powered ragdoll (0x2B5FD0): a body is pulled toward its target with velocity (target - pos) * 60
+//     3D sound sources (0x3C6E70, 0x3C7520): velocity = (position - last frame's position) * 60, which
+//     FMOD uses for the Doppler shift
+// At exactly 60 FPS every cell equals the game's own constant.
+struct FrameConstSite {
+    uint32_t rva;
+    uint8_t prefix[4];  // opcode bytes before the disp32
+    uint8_t prefix_len;
+    uint8_t length;     // instruction length (the disp32 is relative to its end)
+    float original;     // the value the game's operand points at
+    int cell;
+    int group;          // 0 timers, 1 smoothing, 2 velocity
+};
+constexpr float k60 = 60.0f;
+constexpr float k1_60 = 1.0f / 60.0f;
+constexpr FrameConstSite kFrameConstSites[] = {
+    {0x3C3337, {0xF3, 0x0F, 0x58, 0x05}, 4, 8, k1_60, kCellDt, 0},     // addss xmm0, [1/60]  enchant fade in
+    {0x3C3357, {0xF3, 0x0F, 0x5C, 0x05}, 4, 8, k1_60, kCellDt, 0},     // subss xmm0, [1/60]  enchant fade out
+    {0x2B515D, {0xF3, 0x0F, 0x58, 0x05}, 4, 8, k1_60, kCellDt, 0},     // addss xmm0, [1/60]  ragdoll blend-in
+    {0x59E64F, {0xF3, 0x0F, 0x5C, 0x0D}, 4, 8, k1_60, kCellDt, 0},     // subss xmm1, [1/60]  load queue countdown
+    {0x31AC81, {0xF3, 0x0F, 0x5E, 0x05}, 4, 8, k60, kCellInvDt, 0},    // divss xmm0, [60]    treasure glow fade in
+    {0x31AE07, {0xF3, 0x0F, 0x5E, 0x05}, 4, 8, k60, kCellInvDt, 0},    // divss xmm0, [60]    treasure glow fade out
+    {0x239641, {0xF3, 0x0F, 0x59, 0x0D}, 4, 8, k1_60, kCellEase, 1},   // mulss xmm1, [1/60]  camera pivot ease
+    {0x239669, {0xF3, 0x0F, 0x59, 0x0D}, 4, 8, k1_60, kCellEase, 1},   // mulss xmm1, [1/60]  camera look-at ease
+    {0x2B60D6, {0xF3, 0x0F, 0x59, 0x05}, 4, 8, k60, kCellInvDt, 2},    // mulss xmm0, [60]    powered ragdoll
+    {0x3C7067, {0x0F, 0x28, 0x05}, 3, 7, k60, kCellInvDtVec, 2},       // movaps xmm0, [60 x4] sound velocity
+    {0x3C76F5, {0x0F, 0x28, 0x05}, 3, 7, k60, kCellInvDtVec, 2},       // movaps xmm0, [60 x4] sound velocity
+};
+std::atomic<int> g_frame_const_state{0};
+
+bool patch_frame_constants() {
+    const bool group_on[3] = {g_fix_timers.load(std::memory_order_relaxed) != 0,
+                              g_fix_smoothing.load(std::memory_order_relaxed) != 0,
+                              g_fix_velocity.load(std::memory_order_relaxed) != 0};
+    if (!group_on[0] && !group_on[1] && !group_on[2]) {
+        LOG_INFO("Frame constants left alone (FixTimers, FixSmoothing and FixVelocity are false)");
+        return true;
+    }
+    // Check every site first, so the build either gets all of a group or none of it.
+    for (const FrameConstSite& s : kFrameConstSites) {
+        const uint8_t* site = image_rva(s.rva);
+        if (std::memcmp(site, s.prefix, s.prefix_len) != 0) {
+            LOG_ERROR("Frame constant load at 0x%08X does not match this build", s.rva);
+            return false;
+        }
+        int32_t disp = 0;
+        std::memcpy(&disp, site + s.prefix_len, sizeof(disp));
+        const auto* value = reinterpret_cast<const float*>(site + s.length + disp);
+        const int lanes = s.cell == kCellInvDtVec ? 4 : 1;
+        for (int i = 0; i < lanes; ++i) {
+            if (std::fabs(value[i] - s.original) > s.original * 1e-5f) {
+                LOG_ERROR("Frame constant at 0x%08X reads %.6f, expected %.6f", s.rva, value[i], s.original);
+                return false;
+            }
+        }
+    }
+    auto* page = static_cast<float*>(alloc_near(image_rva(kFrameConstSites[0].rva)));
+    if (!page) {
+        LOG_ERROR("Could not allocate the frame constants page (Win32=%lu)", GetLastError());
+        return false;
+    }
+    g_frame_cells = page;
+    write_frame_cells(current_step());
+    int done = 0;
+    for (const FrameConstSite& s : kFrameConstSites) {
+        if (!group_on[s.group]) {
+            continue;
+        }
+        uint8_t* site = image_rva(s.rva);
+        if (!write_disp32(site + s.prefix_len, site + s.length, page + s.cell)) {
+            LOG_ERROR("Could not retarget the frame constant at 0x%08X", s.rva);
+            return false;
+        }
+        ++done;
+    }
+    LOG_INFO("Frame constants follow the frame time: %d loads (timers=%d smoothing=%d velocity=%d)", done,
+             group_on[0], group_on[1], group_on[2]);
+    return true;
+}
+
+// Script garbage collection (FixScriptMemory). The enemy AI (AiLuaMan) and a second script state run
+// on Lua 5.0 with the collector's own trigger switched off: FromSoft's luaC_checkGC needs a non-zero
+// GCthreshold, lua_open leaves it at 0 and a collection never raises it. The game instead collects
+// each state in full on a countdown driven by the simulation step:
+//   fn 0x5AD550 (AiLuaMan): [+0x10] -= step; at 0 it is reset to 0.5 s and the AI state is collected
+//   fn 0x4AEF30 (the other state): [+0x80] -= step; at 0 it is reset to 1 s and that state is collected
+// Retail always stepped 1/60, so that was every 30 and 60 frames, and the scripts make their garbage
+// every frame (the AI runs from the character update). At 360 FPS a 0.5 s countdown let six times as
+// much garbage pile up between collections. In a crowded area the AI's script heap filled, an
+// allocation in lua_newuserdata failed, and the memory error, which nothing catches, made the game
+// call exit(1). The v1.6.0 crash reports show that exit as a pure virtual call in a worker thread:
+// the exit had already destroyed the static heaps that thread was still using.
+// Each countdown now takes at least 1/60 a frame: a collection at least every 30 / 60 frames as in
+// retail, and still every 0.5 / 1 s of real time below 60 FPS.
+struct ScriptGcSite {
+    uint32_t rva;            // movss xmm2, [rcx + timer] ; xorps xmm0, xmm0 ; subss xmm2, xmm1
+    uint8_t code[15];
+    uint8_t length;          // bytes replaced (the three instructions)
+    uint8_t load_length;     // the movss
+    const char* what;
+};
+constexpr ScriptGcSite kScriptGcSites[] = {
+    {0x5AD550, {0xF3, 0x0F, 0x10, 0x51, 0x10, 0x0F, 0x57, 0xC0, 0xF3, 0x0F, 0x5C, 0xD1}, 12, 5, "AI scripts, 0.5 s"},
+    {0x4AEF34, {0xF3, 0x0F, 0x10, 0x91, 0x80, 0x00, 0x00, 0x00, 0x0F, 0x57, 0xC0, 0xF3, 0x0F, 0x5C, 0xD1}, 15, 8,
+     "other scripts, 1 s"},
+};
+std::atomic<int> g_script_gc_state{0};
+
+bool patch_script_gc() {
+    for (const ScriptGcSite& s : kScriptGcSites) {
+        if (std::memcmp(image_rva(s.rva), s.code, s.length) != 0) {
+            LOG_ERROR("Script collection countdown at 0x%08X does not match this build", s.rva);
+            return false;
+        }
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(image_rva(kScriptGcSites[0].rva)));
+    if (!page) {
+        LOG_ERROR("Could not allocate the script collection stubs (Win32=%lu)", GetLastError());
+        return false;
+    }
+    auto* min_step = reinterpret_cast<float*>(page + 0x800);
+    *min_step = 1.0f / 60.0f;
+    uint8_t* stubs[2] = {};
+    size_t offset = 0;
+    for (size_t i = 0; i < 2; ++i) {
+        const ScriptGcSite& s = kScriptGcSites[i];
+        uint8_t* site = image_rva(s.rva);
+        CaveEmitter e{page + offset};
+        e.put(site, s.load_length);                    // movss xmm2, [rcx + timer]
+        for (uint8_t b : {0xF3, 0x0F, 0x10, 0x05}) e.b(b);  // movss xmm0, [rip + min_step]
+        const size_t step = e.imm32();
+        e.fix32(step, min_step);
+        for (uint8_t b : {0xF3, 0x0F, 0x5F, 0xC1}) e.b(b);  // maxss xmm0, xmm1
+        for (uint8_t b : {0xF3, 0x0F, 0x5C, 0xD0}) e.b(b);  // subss xmm2, xmm0
+        for (uint8_t b : {0x0F, 0x57, 0xC0}) e.b(b);        // xorps xmm0, xmm0
+        e.b(0xE9);                                          // jmp back (comiss xmm0, xmm2)
+        const size_t back = e.imm32();
+        e.fix32(back, site + s.length);
+        stubs[i] = page + offset;
+        offset += (e.len + 15) & ~size_t{15};
+    }
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        LOG_ERROR("Could not protect the script collection stubs (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    for (size_t i = 0; i < 2; ++i) {
+        const ScriptGcSite& s = kScriptGcSites[i];
+        uint8_t* site = image_rva(s.rva);
+        uint8_t patch[15];
+        std::memset(patch, 0x90, sizeof(patch));
+        patch[0] = 0xE9;
+        const auto rel = static_cast<int32_t>(stubs[i] - (site + 5));
+        std::memcpy(patch + 1, &rel, 4);
+        if (!write_code(site, patch, s.length)) {
+            LOG_ERROR("Could not patch the script collection countdown at 0x%08X", s.rva);
+            return false;
+        }
+    }
+    LOG_INFO("Script garbage collection runs at least every 30 / 60 frames, as at 60 FPS (%s; %s)",
+             kScriptGcSites[0].what, kScriptGcSites[1].what);
+    return true;
+}
+
+// Script memory for the heartbeat line: the bytes each Lua state has allocated (global_State nblocks),
+// lowest and highest seen since the last heartbeat. The low is close to the live data after a
+// collection, the high to what piles up before one. Sampled once per simulation step.
+//   AiLuaMan = [[0x1C82508] + 0x17E8], the other state's manager = [[0x1C7B1B0] + 8];
+//   DLLua = [manager + 8], lua_State = [DLLua + 0x30], global_State = [L + 0x20], nblocks = [G + 0x3C].
+constexpr uint32_t kAiLuaManGlobal = 0x1C82508;
+constexpr uint32_t kOtherLuaGlobal = 0x1C7B1B0;
+struct ScriptMemory {
+    std::atomic<uint32_t> low{UINT32_MAX};
+    std::atomic<uint32_t> high{0};
+};
+ScriptMemory g_ai_script_memory;
+ScriptMemory g_other_script_memory;
+
+uint8_t* script_state(uint32_t global_rva, size_t manager_offset) {
+    __try {
+        const uint8_t* root = *reinterpret_cast<uint8_t* const*>(image_rva(global_rva));
+        if (!root) {
+            return nullptr;
+        }
+        const uint8_t* manager = *reinterpret_cast<uint8_t* const*>(root + manager_offset);
+        if (!manager) {
+            return nullptr;
+        }
+        const uint8_t* lua = *reinterpret_cast<uint8_t* const*>(manager + 8);
+        return lua ? *reinterpret_cast<uint8_t* const*>(lua + 0x30) : nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
+bool script_bytes(const uint8_t* state, uint32_t* bytes) {
+    if (!state) {
+        return false;
+    }
+    __try {
+        const uint8_t* global = *reinterpret_cast<uint8_t* const*>(state + 0x20);
+        if (!global) {
+            return false;
+        }
+        *bytes = *reinterpret_cast<const uint32_t*>(global + 0x3C);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void sample_script(ScriptMemory& m, uint32_t global_rva, size_t manager_offset) {
+    uint32_t bytes = 0;
+    if (!script_bytes(script_state(global_rva, manager_offset), &bytes)) {
+        return;
+    }
+    if (bytes < m.low.load(std::memory_order_relaxed)) {
+        m.low.store(bytes, std::memory_order_relaxed);
+    }
+    if (bytes > m.high.load(std::memory_order_relaxed)) {
+        m.high.store(bytes, std::memory_order_relaxed);
+    }
+}
+
+void sample_script_memory() {
+    sample_script(g_ai_script_memory, kAiLuaManGlobal, 0x17E8);
+    sample_script(g_other_script_memory, kOtherLuaGlobal, 8);
+}
+
+// "AI 3.10-4.20" (MB, low-high since the last call), or "-" when nothing was sampled.
+void take_script_memory(ScriptMemory& m, char* out, size_t size) {
+    const uint32_t low = m.low.exchange(UINT32_MAX, std::memory_order_relaxed);
+    const uint32_t high = m.high.exchange(0, std::memory_order_relaxed);
+    if (low == UINT32_MAX) {
+        std::snprintf(out, size, "-");
+        return;
+    }
+    std::snprintf(out, size, "%.2f-%.2f", low / 1048576.0, high / 1048576.0);
+}
+
+// Diagnostic: a script error that nothing catches. Lua 5.0's luaD_throw (fn 0xDD28B0) calls the panic
+// function and then exit(1) when the state has no error handler ([L + 0x90] = 0), and the game closes
+// with no message of its own (see patch_script_gc). The 7 bytes at the start of that path
+// (mov rax, [rcx + 20h] ; call [rax + 40h]) go to a stub that logs the error first and then runs them.
+constexpr uint32_t kLuaPanicPath = 0xDD28DC;
+std::atomic<int> g_script_panic_state{0};
+
+void log_script_panic(uint8_t* state, int code) {
+    static const char* const kCodes[] = {"no error", "runtime error", "file error", "syntax error", "out of memory",
+                                         "error in the error handler"};
+    const char* kind = code >= 0 && code <= 5 ? kCodes[code] : "unknown error";
+    const char* which = state == script_state(kAiLuaManGlobal, 0x17E8)
+                            ? "the AI scripts"
+                            : (state == script_state(kOtherLuaGlobal, 8) ? "the other script state" : "a script state");
+    uint32_t bytes = 0;
+    const bool have_bytes = script_bytes(state, &bytes);
+    char message[160] = {};
+    if (code == 1) {
+        // A runtime error leaves its message on top of the stack: TObject {int tt; Value} at L->top - 16,
+        // a string (tt 4) is a TString with the length at +0x10 and the characters at +0x18.
+        __try {
+            const uint8_t* top = *reinterpret_cast<uint8_t* const*>(state + 0x10);
+            if (*reinterpret_cast<const int*>(top - 0x10) == 4) {
+                const uint8_t* text = *reinterpret_cast<uint8_t* const*>(top - 0x08);
+                const size_t length = *reinterpret_cast<const size_t*>(text + 0x10);
+                const size_t n = length < sizeof(message) - 1 ? length : sizeof(message) - 1;
+                std::memcpy(message, text + 0x18, n);
+                for (size_t i = 0; i < n; ++i) {
+                    if (message[i] < 0x20) {
+                        message[i] = ' ';
+                    }
+                }
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            message[0] = 0;
+        }
+    }
+    char in_use[48] = "unknown";
+    if (have_bytes) {
+        std::snprintf(in_use, sizeof(in_use), "%.2f MB", bytes / 1048576.0);
+    }
+    LOG_ERROR("SCRIPT: %s hit an error that nothing catches (%s, Lua error %d); the game closes itself now "
+              "(script memory in use: %s)%s%s",
+              which, kind, code, in_use, message[0] ? ": " : "", message);
+}
+
+bool patch_script_panic_log() {
+    static constexpr uint8_t kPanic[7] = {0x48, 0x8B, 0x41, 0x20, 0xFF, 0x50, 0x40};
+    uint8_t* site = image_rva(kLuaPanicPath);
+    if (std::memcmp(site, kPanic, sizeof(kPanic)) != 0) {
+        LOG_ERROR("Script error path at 0x%08X does not match this build", kLuaPanicPath);
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the script error stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    CaveEmitter e{page};
+    // rsp is 0 mod 16 here (luaD_throw's own frame); two pushes and 20h of shadow space keep it so.
+    // rcx = L and edx = the error code are the logger's arguments and are needed again afterwards.
+    e.b(0x51);                                          // push rcx
+    e.b(0x52);                                          // push rdx
+    for (uint8_t b : {0x48, 0x83, 0xEC, 0x20}) e.b(b);  // sub rsp, 20h
+    e.b(0x48); e.b(0xB8);                               // mov rax, log_script_panic
+    const size_t fn = e.imm64();
+    e.fix64(fn, reinterpret_cast<uint64_t>(&log_script_panic));
+    e.b(0xFF); e.b(0xD0);                               // call rax
+    for (uint8_t b : {0x48, 0x83, 0xC4, 0x20}) e.b(b);  // add rsp, 20h
+    e.b(0x5A);                                          // pop rdx
+    e.b(0x59);                                          // pop rcx
+    for (uint8_t b : kPanic) e.b(b);                    // the original instructions (G(L)->panic(L))
+    e.b(0xE9);                                          // jmp back (exit(1))
+    const size_t back = e.imm32();
+    e.fix32(back, site + sizeof(kPanic));
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        LOG_ERROR("Could not protect the script error stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    uint8_t patch[sizeof(kPanic)];
+    std::memset(patch, 0x90, sizeof(patch));
+    patch[0] = 0xE9;
+    const auto rel = static_cast<int32_t>(page - (site + 5));
+    std::memcpy(patch + 1, &rel, 4);
+    if (!write_code(site, patch, sizeof(patch))) {
+        LOG_ERROR("Could not patch the script error path");
+        return false;
+    }
+    LOG_INFO("Script errors that close the game are logged (SCRIPT: lines)");
+    return true;
+}
+
+// Foot IK (stairs and slopes). Each leg's feet are placed by Havok's hkaFootPlacementIkSolver: the leg update
+// (0x2A0400) copies the solver input from the leg object (+0xE0, made by 0x8311A0) and calls doFootPlacement
+// (0x831280) at 0x2A0659 with the input in rdx. The character's pelvis is then lowered so both feet reach
+// (0x382500). Several steps are fixed fractions per frame, the original game's values:
+//  * the pelvis offset [chr+0x330] moves toward the legs' vertical error by 0.2 of it a frame (0x382742,
+//    mulss from a rip constant), clamped to +-0.5;
+//  * with no foot on the ground it decays by [chr+0x364] a frame (0.6 from the constructor, 0x382716);
+//  * the solver blends its weight toward on or off by the input's onOffGain [+0x70] (0.2) a call, and turns
+//    the foot toward the ground's slope by [+0x88] (0.2, new in Havok 2015) times that weight.
+// At a high frame rate the pelvis followed every step of a staircase several times as fast, and the body
+// bobbed with each step. The 0.2 gains become 1 - 0.8 ^ n and the decay 0.6 ^ n, n = frame time * 60 (or
+// * 30 with FootIkPtdeSpeed). The solver's other gains are 1.0 (applied in full), so they need nothing.
+constexpr uint32_t kFootSolveCall = 0x2A0659;   // call 0x831280 (rcx solver, rdx input, r8 output, r9 pose)
+constexpr uint32_t kFootSolve = 0x831280;
+constexpr uint32_t kPelvisDecaySite = 0x382716; // movss xmm0, dword ptr [rbx+0x364]
+constexpr uint32_t kPelvisGainSite = 0x382742;  // mulss xmm0, dword ptr [rip+disp] (0.2)
+constexpr uint32_t kHavokGain02 = 0x3E4CCCCD;   // 0.2f
+
+std::atomic<int> g_foot_state{0};
+
+bool patch_foot_ik() {
+    auto* call = image_rva(kFootSolveCall);
+    auto* decay = image_rva(kPelvisDecaySite);
+    auto* gain = image_rva(kPelvisGainSite);
+    int32_t call_rel = 0;
+    std::memcpy(&call_rel, call + 1, 4);
+    static constexpr uint8_t kDecayExpect[8] = {0xF3, 0x0F, 0x10, 0x83, 0x64, 0x03, 0x00, 0x00};
+    if (call[0] != 0xE8 || call + 5 + call_rel != image_rva(kFootSolve) ||
+        std::memcmp(decay, kDecayExpect, sizeof(kDecayExpect)) != 0 || !rip_mulss_is(gain, 0.2f, 0x05)) {
+        LOG_ERROR("Foot IK sites do not match this build");
+        return false;
+    }
+    auto* cells = static_cast<float*>(alloc_near(gain));
+    auto* page = static_cast<uint8_t*>(alloc_near(gain));
+    if (!cells || !page) {
+        LOG_ERROR("Could not allocate the foot IK pages (Win32=%lu)", GetLastError());
+        return false;
+    }
+    g_foot_cells = cells;
+    write_foot_cells(current_step());
+
+    CaveEmitter e{page};
+    // Pelvis decay: xmm0 = [rbx+0x364] ^ n for 0 < value < 1 (x87, so no other register changes).
+    uint8_t* decay_stub = page;
+    for (uint8_t b : {0xF3, 0x0F, 0x10, 0x83, 0x64, 0x03, 0x00, 0x00}) e.b(b);  // movss xmm0,[rbx+0x364]
+    e.b(0x9C);                                                                  // pushfq
+    for (uint8_t b : {0x83, 0xBB, 0x64, 0x03, 0x00, 0x00, 0x00}) e.b(b);        // cmp dword [rbx+0x364],0
+    e.b(0x7E);                                                                  // jle done
+    const size_t jle_at = e.len;
+    e.b(0);
+    for (uint8_t b : {0x81, 0xBB, 0x64, 0x03, 0x00, 0x00}) e.b(b);              // cmp dword [rbx+0x364],1.0f
+    e.d(0x3F800000);
+    e.b(0x7D);                                                                  // jge done
+    const size_t jge_at = e.len;
+    e.b(0);
+    for (uint8_t b : {0x48, 0x83, 0xEC, 0x08}) e.b(b);                          // sub rsp,8
+    e.b(0xD9);                                                                  // fld dword [rip+n]
+    e.b(0x05);
+    e.fix32(e.imm32(), &cells[kFootDecayN]);
+    for (uint8_t b : {0xD9, 0x83, 0x64, 0x03, 0x00, 0x00}) e.b(b);              // fld dword [rbx+0x364]
+    for (uint8_t b : {0xD9, 0xF1,                                               // fyl2x       y = n*log2(v)
+                      0xD9, 0xC0,                                               // fld st(0)
+                      0xD9, 0xFC,                                               // frndint     i, y
+                      0xDC, 0xE9,                                               // fsub st(1),st   i, f
+                      0xD9, 0xC9,                                               // fxch st(1)  f, i
+                      0xD9, 0xF0,                                               // f2xm1
+                      0xD9, 0xE8,                                               // fld1
+                      0xDE, 0xC1,                                               // faddp st(1),st  2^f, i
+                      0xD9, 0xFD,                                               // fscale      2^y, i
+                      0xDD, 0xD9,                                               // fstp st(1)  v^n
+                      0xD9, 0x1C, 0x24,                                         // fstp dword [rsp]
+                      0xF3, 0x0F, 0x10, 0x04, 0x24,                             // movss xmm0,[rsp]
+                      0x48, 0x83, 0xC4, 0x08})                                  // add rsp,8
+        e.b(b);
+    const size_t done = e.len;
+    e.buf[jle_at] = static_cast<uint8_t>(done - (jle_at + 1));
+    e.buf[jge_at] = static_cast<uint8_t>(done - (jge_at + 1));
+    e.b(0x9D);                                                                  // popfq
+    e.b(0xE9);                                                                  // jmp back
+    e.fix32(e.imm32(), decay + 8);
+
+    // Solver call: the input is a local copy made for this call, so its default 0.2 gains are replaced
+    // in place and nothing has to be put back. rax is free at a call.
+    uint8_t* solve_stub = page + e.len;
+    for (uint8_t b : {0x81, 0x7A, 0x70}) e.b(b);                                // cmp dword [rdx+0x70],0.2f
+    e.d(kHavokGain02);
+    e.b(0x75);                                                                  // jne +9
+    e.b(0x09);
+    e.b(0x8B);                                                                  // mov eax,[rip+on/off]
+    e.b(0x05);
+    e.fix32(e.imm32(), &cells[kFootOnOff]);
+    for (uint8_t b : {0x89, 0x42, 0x70}) e.b(b);                                // mov [rdx+0x70],eax
+    for (uint8_t b : {0x81, 0xBA, 0x88, 0x00, 0x00, 0x00}) e.b(b);              // cmp dword [rdx+0x88],0.2f
+    e.d(kHavokGain02);
+    e.b(0x75);                                                                  // jne +12
+    e.b(0x0C);
+    e.b(0x8B);                                                                  // mov eax,[rip+rotation]
+    e.b(0x05);
+    e.fix32(e.imm32(), &cells[kFootRotation]);
+    for (uint8_t b : {0x89, 0x82, 0x88, 0x00, 0x00, 0x00}) e.b(b);              // mov [rdx+0x88],eax
+    for (uint8_t b : {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00}) e.b(b);              // jmp [rip+0]
+    e.q(reinterpret_cast<uint64_t>(image_rva(kFootSolve)));
+
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        LOG_ERROR("Could not make the foot IK stubs executable (Win32=%lu)", GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+
+    const intptr_t decay_rel = decay_stub - (decay + 5);
+    const intptr_t solve_rel = solve_stub - (call + 5);
+    if (decay_rel < INT32_MIN || decay_rel > INT32_MAX || solve_rel < INT32_MIN || solve_rel > INT32_MAX) {
+        LOG_ERROR("Foot IK stubs are out of range");
+        return false;
+    }
+    uint8_t decay_jump[8] = {0xE9, 0, 0, 0, 0, 0x90, 0x90, 0x90};
+    const auto decay_rel32 = static_cast<int32_t>(decay_rel);
+    std::memcpy(decay_jump + 1, &decay_rel32, 4);
+    uint8_t call_patch[5] = {0xE8, 0, 0, 0, 0};
+    const auto solve_rel32 = static_cast<int32_t>(solve_rel);
+    std::memcpy(call_patch + 1, &solve_rel32, 4);
+    if (!write_disp32(gain + 4, gain + 8, &cells[kFootPelvisGain]) || !write_code(decay, decay_jump, 8) ||
+        !write_code(call, call_patch, 5)) {
+        LOG_ERROR("Could not patch the foot IK");
+        return false;
+    }
+    LOG_INFO("Foot IK follows the frame time (pelvis 0.2 / 0.6 and solver on/off 0.2 per 1/%d s, foot rotation "
+             "0.2 per 1/60 s)",
+             g_foot_ik_ptde_speed.load(std::memory_order_relaxed) != 0 ? 30 : 60);
+    return true;
+}
+
+// The three Prepare to Die Edition fixes of 1.9.0 that Remastered shares (src/ptde/slidecontact.cpp,
+// slidesteer.cpp, soulcounter.cpp). Remastered's code is the same FromSoftware code, so each site is the
+// twin of the PTDE one. The cutscene camera is not ported: Remastered's cutscenes already run at the frame
+// rate.
+
+double qpc_seconds() {
+    static LARGE_INTEGER freq{};
+    if (freq.QuadPart == 0) {
+        QueryPerformanceFrequency(&freq);
+    }
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    return static_cast<double>(now.QuadPart) / static_cast<double>(freq.QuadPart);
+}
+
+// Calls `target` from a cave in the middle of game code: every volatile register and xmm0-xmm5 are saved and
+// the stack is realigned, since the alignment at the site is not known. `args` loads rcx / rdx and `after`
+// runs with the result in rax; the caller's rcx is at [rbp-0x10].
+template <typename Args, typename After>
+void emit_guarded_call(CaveEmitter& e, const void* target, Args args, After after) {
+    e.b(0x55);                                                            // push rbp
+    for (uint8_t b : {0x48, 0x89, 0xE5}) e.b(b);                          // mov rbp, rsp
+    e.b(0x50);                                                            // push rax   [rbp-0x08]
+    e.b(0x51);                                                            // push rcx   [rbp-0x10]
+    e.b(0x52);                                                            // push rdx   [rbp-0x18]
+    for (uint8_t b : {0x41, 0x50}) e.b(b);                                // push r8
+    for (uint8_t b : {0x41, 0x51}) e.b(b);                                // push r9
+    for (uint8_t b : {0x41, 0x52}) e.b(b);                                // push r10
+    for (uint8_t b : {0x41, 0x53}) e.b(b);                                // push r11   [rbp-0x38]
+    for (uint8_t b : {0x48, 0x81, 0xEC, 0x80, 0x00, 0x00, 0x00}) e.b(b);  // sub rsp, 80h
+    for (uint8_t b : {0x48, 0x83, 0xE4, 0xF0}) e.b(b);                    // and rsp, -16
+    static const uint8_t kSave[6][5] = {{0x0F, 0x11, 0x44, 0x24, 0x20}, {0x0F, 0x11, 0x4C, 0x24, 0x30},
+                                        {0x0F, 0x11, 0x54, 0x24, 0x40}, {0x0F, 0x11, 0x5C, 0x24, 0x50},
+                                        {0x0F, 0x11, 0x64, 0x24, 0x60}, {0x0F, 0x11, 0x6C, 0x24, 0x70}};
+    for (const auto& s : kSave) e.put(s, sizeof(s));  // movups [rsp+20h..70h], xmm0-5
+    args(e);
+    e.b(0x48);
+    e.b(0xB8);  // mov rax, target
+    const size_t fn = e.imm64();
+    e.fix64(fn, reinterpret_cast<uint64_t>(target));
+    e.b(0xFF);
+    e.b(0xD0);  // call rax
+    after(e);
+    for (const auto& s : kSave) {  // movups xmm0-5, [rsp+20h..70h]
+        uint8_t load[5];
+        std::memcpy(load, s, sizeof(load));
+        load[1] = 0x10;
+        e.put(load, sizeof(load));
+    }
+    for (uint8_t b : {0x48, 0x8D, 0x65, 0xC8}) e.b(b);  // lea rsp, [rbp-38h]
+    for (uint8_t b : {0x41, 0x5B}) e.b(b);              // pop r11
+    for (uint8_t b : {0x41, 0x5A}) e.b(b);              // pop r10
+    for (uint8_t b : {0x41, 0x59}) e.b(b);              // pop r9
+    for (uint8_t b : {0x41, 0x58}) e.b(b);              // pop r8
+    e.b(0x5A);                                          // pop rdx
+    e.b(0x59);                                          // pop rcx
+    e.b(0x58);                                          // pop rax
+    e.b(0x5D);                                          // pop rbp
+}
+
+bool finish_cave(uint8_t* site, size_t site_size, uint8_t* page, const char* what) {
+    DWORD protect = 0;
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &protect)) {
+        LOG_ERROR("Could not protect the %s stub (Win32=%lu)", what, GetLastError());
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    const intptr_t rel = page - (site + 5);
+    if (rel < static_cast<intptr_t>(INT32_MIN) || rel > static_cast<intptr_t>(INT32_MAX)) {
+        LOG_ERROR("The %s stub is out of range", what);
+        return false;
+    }
+    uint8_t patch[8];
+    std::memset(patch, 0x90, sizeof(patch));
+    patch[0] = 0xE9;
+    const auto value = static_cast<int32_t>(rel);
+    std::memcpy(patch + 1, &value, 4);
+    if (!write_code(site, patch, site_size)) {
+        LOG_ERROR("Could not patch the %s (Win32=%lu)", what, GetLastError());
+        return false;
+    }
+    return true;
+}
+
+// Soul counter. The dialog that counts a soul pickup up on the HUD (fn 0x6742B0, this in rcx, frame time
+// in xmm1) steps its shown value [+0x228] toward the total [+0x22C] by a step that grows with the amount
+// left (tiers of 10M, 1M, ... 1), once a frame (0x6744DD). The step is multiplied by the frame time over
+// the frame the step was made for (1/30 s, or 1/60 s without HudPtdeSpeed) and the fraction is carried to
+// the next frame, so a large pickup is counted in the same time at any frame rate. One update adds at most
+// four steps, so a hitch does not skip the count ahead.
+constexpr uint32_t kSoulFnRva = 0x6742B0;
+constexpr uint32_t kSoulAddRva = 0x6744DD;  // add dword ptr [rdi+228h], eax
+constexpr int kSoulSlots = 4;
+constexpr double kSoulGapReset = 0.30;
+constexpr double kSoulMaxScale = 4.0;
+std::atomic<int> g_soul_state{0};
+
+struct SoulSlot {
+    const void* dialog = nullptr;
+    double carry = 0.0;
+    double seen = 0.0;
+    int sign = 0;
+    uint32_t stamp = 0;
+};
+SoulSlot g_soul_slots[kSoulSlots];
+uint32_t g_soul_clock = 0;
+
+SoulSlot* soul_slot_for(const void* dialog) {
+    int oldest = 0;
+    for (int i = 0; i < kSoulSlots; ++i) {
+        if (g_soul_slots[i].dialog == dialog) {
+            g_soul_slots[i].stamp = ++g_soul_clock;
+            return &g_soul_slots[i];
+        }
+        if (g_soul_slots[i].stamp < g_soul_slots[oldest].stamp) {
+            oldest = i;
+        }
+    }
+    int pick = oldest;
+    for (int i = 0; i < kSoulSlots; ++i) {
+        if (g_soul_slots[i].dialog == nullptr) {
+            pick = i;
+            break;
+        }
+    }
+    SoulSlot* s = &g_soul_slots[pick];
+    *s = SoulSlot();
+    s->dialog = dialog;
+    s->stamp = ++g_soul_clock;
+    return s;
+}
+
+void soul_add(uint8_t* dialog, int step) {
+    SoulSlot* s = soul_slot_for(dialog);
+    const double now = qpc_seconds();
+    const double gap = s->seen > 0.0 ? now - s->seen : 0.0;
+    s->seen = now;
+    const int sign = step > 0 ? 1 : (step < 0 ? -1 : 0);
+    if (gap > kSoulGapReset || (sign != 0 && s->sign != 0 && sign != s->sign)) {
+        s->carry = 0.0;
+    }
+    if (sign != 0) {
+        s->sign = sign;
+    }
+    double scale = static_cast<double>(g_frame_dt.load(std::memory_order_relaxed)) * static_cast<double>(hud_rate());
+    if (!(scale > 0.0)) {
+        scale = 1.0;
+    }
+    if (scale > kSoulMaxScale) {
+        scale = kSoulMaxScale;
+    }
+    const double scaled = static_cast<double>(step) * scale + s->carry;
+    const int add = static_cast<int>(scaled);  // toward zero, so the carry keeps the step's sign
+    s->carry = scaled - static_cast<double>(add);
+    *reinterpret_cast<int*>(dialog + 0x228) += add;
+}
+
+bool patch_soul_counter() {
+    static const uint8_t kFnExpect[7] = {0x48, 0x8B, 0xC4, 0x55, 0x56, 0x57, 0x41};
+    static const uint8_t kAddExpect[12] = {0x01, 0x87, 0x28, 0x02, 0x00, 0x00, 0x8B, 0x8F, 0x28, 0x02, 0x00, 0x00};
+    uint8_t* fn = image_rva(kSoulFnRva);
+    uint8_t* site = image_rva(kSoulAddRva);
+    if (std::memcmp(fn, kFnExpect, sizeof(kFnExpect)) != 0 || std::memcmp(site, kAddExpect, sizeof(kAddExpect)) != 0) {
+        LOG_ERROR("Soul counter at 0x%08X does not match this build. Not patching.", kSoulAddRva);
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the soul counter stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    CaveEmitter e{page};
+    emit_guarded_call(
+        e, reinterpret_cast<const void*>(&soul_add),
+        [](CaveEmitter& c) {
+            for (uint8_t b : {0x48, 0x89, 0xF9}) c.b(b);  // mov rcx, rdi (the dialog)
+            for (uint8_t b : {0x89, 0xC2}) c.b(b);        // mov edx, eax (the game's step)
+        },
+        [](CaveEmitter&) {});
+    e.b(0xE9);  // jmp back, after the add
+    const size_t back = e.imm32();
+    e.fix32(back, site + 6);
+    if (!finish_cave(site, 6, page, "soul counter")) {
+        return false;
+    }
+    LOG_INFO("Soul counter follows the frame time (site 0x%08X, %s speed, at most 4 steps a hitch)", kSoulAddRva,
+             g_hud_ptde_speed.load(std::memory_order_relaxed) != 0 ? "original game" : "Remastered");
+    return true;
+}
+
+// Frame rate the slide fixes are meant for: Remastered's own 60 FPS, or the original game's 30 (SlidePtdeSpeed).
+// Both games run the same slide code, so the fixes only differ in how long one native frame is.
+double slide_rate() {
+    return g_slide_ptde_speed.load(std::memory_order_relaxed) != 0 ? 30.0 : 60.0;
+}
+
+// Slide contact. The script input block (rebuilt each frame by fn 0x38A3E0) holds in the low bits of its byte
+// [+0x3C4] what the game reported for the character: bit 0 is "feet on the ground / slide" (bit 19 of the
+// state word [+0xC]); bit 3 is the previous frame's bit 0 (Remastered only). The byte goes to the character's
+// behaviour graph as a variable each frame. On a steep slide bit 0 can miss for a single short frame at a high
+// frame rate, and the slide animation cancels. The game itself is only ever as strict as one native frame, so
+// the bit is kept until it has been missing for that long: 1/60 s (1/30 s with SlidePtdeSpeed). Frames of
+// the native length or longer see no hold at all, so the game at its own rate (or below) is untouched. The
+// hold is a little under a native frame (kContactMargin) so that frame-time jitter near the native rate cannot
+// turn it on and off. A gap over 0.25 s (a load) drops it.
+constexpr uint32_t kSlideContactRva = 0x38A47C;  // mov [rcx+3C4h], r8b
+constexpr int kContactSlots = 64;
+constexpr double kContactGapReset = 0.25;
+constexpr double kContactMargin = 0.95;
+std::atomic<int> g_slide_contact_state{0};
+
+struct ContactSlot {
+    const void* block = nullptr;
+    double since = 1.0;  // seconds since the last real contact; the hold length or more means no hold
+    unsigned held = 0;   // frames the bit has been held in the current miss
+    double seen = 0.0;
+    uint32_t stamp = 0;
+};
+ContactSlot g_contact_slots[kContactSlots];
+uint32_t g_contact_stamp = 0;
+
+ContactSlot* contact_slot_for(const void* block, bool* fresh) {
+    ContactSlot* empty = nullptr;
+    ContactSlot* oldest = &g_contact_slots[0];
+    for (ContactSlot& s : g_contact_slots) {
+        if (s.block == block) {
+            *fresh = false;
+            return &s;
+        }
+        if (s.block == nullptr && empty == nullptr) {
+            empty = &s;
+        }
+        if (s.stamp < oldest->stamp) {
+            oldest = &s;
+        }
+    }
+    ContactSlot* s = empty != nullptr ? empty : oldest;
+    s->block = block;
+    s->since = 1.0;
+    s->held = 0;
+    s->seen = 0.0;
+    *fresh = true;
+    return s;
+}
+
+// The byte the game is about to store (bit 0 is this frame's contact) and the byte to store instead.
+uint8_t slide_contact_byte(const void* block, uint32_t bits) {
+    const uint8_t value = static_cast<uint8_t>(bits);
+    const bool contact = (value & 1) != 0;
+    const double hold = kContactMargin / slide_rate();
+    bool fresh = false;
+    ContactSlot* s = contact_slot_for(block, &fresh);
+    const double now = qpc_seconds();
+    const double gap = !fresh && s->seen > 0.0 ? now - s->seen : 1.0;
+    s->seen = now;
+    s->stamp = ++g_contact_stamp;
+
+    double step = static_cast<double>(g_frame_dt.load(std::memory_order_relaxed));
+    if (!(step > 0.0 && step <= kContactGapReset)) {
+        step = hold;
+    }
+    // A load, or a step that is already a native frame, drops the bit as the game does.
+    if (fresh || gap > kContactGapReset || step >= hold) {
+        s->since = contact ? 0.0 : hold;
+        s->held = 0;
+        return value;
+    }
+    if (contact) {
+        if (s->held != 0 && g_input_log.load(std::memory_order_relaxed) != 0) {
+            static std::atomic<int> lines{0};
+            if (lines.fetch_add(1, std::memory_order_relaxed) < 400) {
+                LOG_INFO("[slide] contact came back after %u held frame(s), step %.2f ms, hold %.2f ms", s->held,
+                         step * 1000.0, hold * 1000.0);
+            }
+        }
+        s->since = 0.0;
+        s->held = 0;
+        return value;
+    }
+    if (s->since + step < hold) {
+        s->since += step;
+        ++s->held;
+        return static_cast<uint8_t>(value | 1u);
+    }
+    s->since = hold;
+    s->held = 0;
+    return value;
+}
+
+bool patch_slide_contact() {
+    static const uint8_t kStoreExpect[7] = {0x44, 0x88, 0x81, 0xC4, 0x03, 0x00, 0x00};
+    static const uint8_t kReadExpect[8] = {0x44, 0x0F, 0xB6, 0x89, 0xC4, 0x03, 0x00, 0x00};
+    uint8_t* site = image_rva(kSlideContactRva);
+    if (std::memcmp(site, kStoreExpect, sizeof(kStoreExpect)) != 0 ||
+        std::memcmp(image_rva(0x38A3E6), kReadExpect, sizeof(kReadExpect)) != 0) {
+        LOG_ERROR("Slide contact at 0x%08X does not match this build. Not patching.", kSlideContactRva);
+        return false;
+    }
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!page) {
+        LOG_ERROR("Could not allocate the slide contact stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    CaveEmitter e{page};
+    emit_guarded_call(
+        e, reinterpret_cast<const void*>(&slide_contact_byte),
+        [](CaveEmitter& c) {
+            // rcx is still the block; the byte the game was about to store is in r8b.
+            for (uint8_t b : {0x41, 0x0F, 0xB6, 0xD0}) c.b(b);  // movzx edx, r8b
+        },
+        [](CaveEmitter& c) {
+            for (uint8_t b : {0x48, 0x8B, 0x4D, 0xF0}) c.b(b);              // mov rcx, [rbp-10h] (the block)
+            for (uint8_t b : {0x88, 0x81, 0xC4, 0x03, 0x00, 0x00}) c.b(b);  // mov [rcx+3C4h], al
+        });
+    e.b(0xE9);  // jmp back, after the store
+    const size_t back = e.imm32();
+    e.fix32(back, site + sizeof(kStoreExpect));
+    if (!finish_cave(site, sizeof(kStoreExpect), page, "slide contact")) {
+        return false;
+    }
+    LOG_INFO("Slide contact holds a miss shorter than 1/%d s (site 0x%08X, %s feel)", static_cast<int>(slide_rate()),
+             kSlideContactRva, g_slide_ptde_speed.load(std::memory_order_relaxed) != 0 ? "original game" : "Remastered");
+    return true;
+}
+
+// Slide steering. Havok's root motion for the pose (fn 0x843CC0, timer TtMotionExt) sums the animation
+// layers' weights; when the total is under the skeleton's threshold ([skeleton+0x38], 0.1, set by the
+// constructor at 0x8439B4) the root motion is divided by the threshold instead of the total, so it is scaled
+// down. A slide's turn restarts its animation every frame, so the only live layer is one frame old, and
+// after a short frame its weight is far under 0.1: the legs play the turn and the body barely moves.
+// The weight of a layer that has played for t seconds is a smoothstep, 3x^2 - 2x^3 with x = t / blend time
+// (ease-in curve 0, 0, 1, 1 from the control's constructor, 0x84BF29 here and 0x7C2CD0 in the original game),
+// so for the small x of a frame it is proportional to the frame time squared. The root motion kept per
+// frame is weight / threshold, and the animation moves by the frame time, so a slide's turn covers
+// (frame time)^3 / threshold per frame and (frame time)^2 / threshold per second: it dies away as the frame
+// rate rises. While the query runs the threshold is multiplied by (frame time * rate)^2, rate being 60 (30
+// with SlidePtdeSpeed), which keeps the turn as long as it is at that rate whatever the frame rate. Remastered
+// kept the original game's blend times and runs at twice the rate, so at 60 FPS its slide turn has a quarter of
+// the original game's weight: with SlidePtdeSpeed the threshold is a quarter at 60 FPS, without it the
+// game is left as it is there. Below the rate the factor grows (the game at 30 FPS keeps four times the
+// weight of 60 FPS, so a slide would turn four times as far per second), but the weight stops growing as
+// the square once a frame is a large part of the blend time, so the factor stops at 4. The stored threshold and
+// the pose blending that uses it are unchanged.
+constexpr uint32_t kSteerLoadRva = 0x843E49;  // movss xmm6, dword ptr [r14+38h]
+constexpr uint32_t kSteerCtorRva = 0x8439B4;  // mov dword ptr [rcx+38h], 0.1f
+std::atomic<int> g_slide_steer_state{0};
+std::atomic<float>* g_steer_cell = nullptr;
+
+bool patch_slide_steer() {
+    static const uint8_t kLoadExpect[6] = {0xF3, 0x41, 0x0F, 0x10, 0x76, 0x38};
+    static const uint8_t kSplatExpect[4] = {0x0F, 0xC6, 0xF6, 0x00};  // shufps xmm6, xmm6, 0 at 0x843E56
+    static const uint8_t kCtorExpect[7] = {0xC7, 0x41, 0x38, 0xCD, 0xCC, 0xCC, 0x3D};
+    uint8_t* site = image_rva(kSteerLoadRva);
+    if (std::memcmp(site, kLoadExpect, sizeof(kLoadExpect)) != 0 ||
+        std::memcmp(image_rva(0x843E56), kSplatExpect, sizeof(kSplatExpect)) != 0 ||
+        std::memcmp(image_rva(kSteerCtorRva), kCtorExpect, sizeof(kCtorExpect)) != 0) {
+        LOG_ERROR("Slide steering at 0x%08X does not match this build. Not patching.", kSteerLoadRva);
+        return false;
+    }
+    auto* cell = static_cast<float*>(alloc_near(site));
+    auto* page = static_cast<uint8_t*>(alloc_near(site));
+    if (!cell || !page) {
+        LOG_ERROR("Could not allocate the slide steering stub (Win32=%lu)", GetLastError());
+        return false;
+    }
+    *cell = 1.0f;
+    CaveEmitter e{page};
+    e.put(kLoadExpect, sizeof(kLoadExpect));            // movss xmm6, [r14+38h]
+    for (uint8_t b : {0xF3, 0x0F, 0x59, 0x35}) e.b(b);  // mulss xmm6, [rip+disp] (the scale)
+    const size_t disp = e.imm32();
+    e.fix32(disp, cell);
+    e.b(0xE9);  // jmp back, to the movaps after the load
+    const size_t back = e.imm32();
+    e.fix32(back, site + sizeof(kLoadExpect));
+    if (!finish_cave(site, sizeof(kLoadExpect), page, "slide steering")) {
+        return false;
+    }
+    g_steer_cell = reinterpret_cast<std::atomic<float>*>(cell);
+    LOG_INFO("Slide steering threshold follows the frame time (site 0x%08X, %s feel)", kSteerLoadRva,
+             g_slide_ptde_speed.load(std::memory_order_relaxed) != 0 ? "original game" : "Remastered");
+    return true;
+}
+
+// Called once per frame with the step handed to the game.
+void write_slide_steer(float dt) {
+    if (!g_steer_cell) {
+        return;
+    }
+    float n = dt * static_cast<float>(slide_rate());
+    if (!(n > 0.0f)) {
+        n = 1.0f;
+    }
+    if (n > 2.0f) {
+        n = 2.0f;
+    }
+    if (n < 0.03f) {
+        n = 0.03f;
+    }
+    g_steer_cell->store(n * n, std::memory_order_relaxed);
+}
+
+void try_delayed_patches() {
+    // Arxan rejects .text writes during the protected startup path. Wait until
+    // the scheduler switch has stuck and the process has been up for a few seconds.
+    if (g_scheduler_active.load(std::memory_order_acquire) == 0 || GetTickCount64() - g_install_ms < 5000) {
+        return;
+    }
+    int expected = 0;
+    if (g_havok_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = patch_havok();
+        g_havok_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_menu_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = patch_menu();
+        g_menu_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_speed_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = !g_fix_graze.load(std::memory_order_relaxed) || patch_speed();
+        g_speed_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_decay_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = !g_fix_damping.load(std::memory_order_relaxed) || patch_decay();
+        g_decay_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_slide_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = !g_fix_slide.load(std::memory_order_relaxed) || patch_slide();
+        g_slide_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_jump_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = !g_fix_jump.load(std::memory_order_relaxed) || patch_jump();
+        g_jump_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_foot_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_foot_ik.load(std::memory_order_relaxed) == 0 || patch_foot_ik();
+        g_foot_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_step_down_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = (!g_fix_step_down.load(std::memory_order_relaxed) &&
+                         !g_step_height_ptde.load(std::memory_order_relaxed)) ||
+                        patch_ground_snap();
+        g_step_down_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_move_dt_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = patch_move_dt();
+        g_move_dt_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_gauge_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_ui.load(std::memory_order_relaxed) == 0 || patch_gauge();
+        g_gauge_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_gauge_follow_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_ui.load(std::memory_order_relaxed) == 0 || patch_gauge_follow();
+        g_gauge_follow_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_stamina_tick_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_stamina_tick.load(std::memory_order_relaxed) == 0 || patch_stamina_tick();
+        g_stamina_tick_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_soul_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_soul_counter.load(std::memory_order_relaxed) == 0 || patch_soul_counter();
+        g_soul_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_slide_contact_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_slide_contact.load(std::memory_order_relaxed) == 0 || patch_slide_contact();
+        g_slide_contact_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_slide_steer_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_slide_steer.load(std::memory_order_relaxed) == 0 || patch_slide_steer();
+        g_slide_steer_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_objgauge_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_input_log.load(std::memory_order_relaxed) == 0 || patch_objgauge_log();
+        g_objgauge_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_swirl_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = true;  // the swirl counters are handled in hook_loading
+        g_swirl_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_camera_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = patch_camera() && (g_fix_camera.load(std::memory_order_relaxed) == 0 || patch_camera_gains());
+        g_camera_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_ghost_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_ghosts.load(std::memory_order_relaxed) == 0 || patch_ghosts();
+        g_ghost_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_turn_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_lock_on_turn.load(std::memory_order_relaxed) == 0 || patch_turn();
+        g_turn_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_frame_const_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = patch_frame_constants();
+        g_frame_const_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_script_gc_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = g_fix_script_memory.load(std::memory_order_relaxed) == 0 || patch_script_gc();
+        g_script_gc_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_script_panic_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = patch_script_panic_log();
+        g_script_panic_state.store(ok ? 2 : -1);
+    }
+    expected = 0;
+    if (g_trace_state.compare_exchange_strong(expected, 1)) {
+        const bool ok = !trace_active() || (patch_trace() && patch_graze_probe());
+        g_trace_state.store(ok ? 2 : -1);
+    }
+}
+
+void note_presses_impl(void* detector, void* input_state, void* resolved, size_t stride, size_t action_offset,
+                       size_t bits_offset, uint8_t kind, bool* held) {
+    if (g_scheduler_active.load(std::memory_order_acquire) == 0 || !detector || !input_state || !resolved) {
+        return;
+    }
+    auto* base = static_cast<uint8_t*>(resolved);
+    auto* entry = *reinterpret_cast<uint8_t**>(base + 0x10);
+    auto* end = *reinterpret_cast<uint8_t**>(base + 0x18);
+    auto* bits = *reinterpret_cast<uint32_t**>(static_cast<uint8_t*>(input_state) + bits_offset);
+    if (!entry || !end || end < entry || static_cast<size_t>(end - entry) > 0x1000 || !bits) {
+        return;
+    }
+
+    spin_lock(g_pulse_lock);
+    *held = true;
+    PulseSource* source = nullptr;
+    for (auto& candidate : g_sources) {
+        if ((candidate.detector == detector && candidate.kind == kind) || !candidate.detector) {
+            source = &candidate;
+            if (!candidate.detector) {
+                candidate.detector = detector;
+                candidate.kind = kind;
+            }
+            break;
+        }
+    }
+    if (!source) {
+        *held = false;
+        spin_unlock(g_pulse_lock);
+        return;
+    }
+    for (; entry + stride <= end; entry += stride) {
+        const int action = *reinterpret_cast<int*>(entry + action_offset);
+        if (action < 0 || action >= kMaxActions) {
+            continue;
+        }
+        const uint32_t mask = 1u << (action & 31);
+        uint32_t* word = &source->bits[static_cast<unsigned>(action) >> 5];
+        const bool active = (bits[static_cast<unsigned>(action) >> 5] & mask) != 0;
+        const bool was = (*word & mask) != 0;
+        if (active) {
+            *word |= mask;
+        } else {
+            *word &= ~mask;
+        }
+        if (!active || was) {
+            continue;
+        }
+        const uint64_t now = GetTickCount64();
+        if (g_input_log.load(std::memory_order_relaxed) != 0 && ((action >= 0x50 && action <= 0x54) || action == 0x70)) {
+            LOG_INFO("[input] pulse action=0x%02X source=%s", action,
+                     kind == 0 ? "press" : (kind == 1 ? "press-alt" : (kind == 2 ? "repeat" : "repeat-alt")));
+        }
+        const uint64_t batch = static_cast<uint64_t>(g_pulse_batch_ms.load(std::memory_order_relaxed));
+        int64_t generation = g_pulse_generation.load(std::memory_order_relaxed);
+        if (generation == 0 || now - batch > 40) {
+            generation = g_pulse_generation.fetch_add(1) + 1;
+            g_pulse_batch_ms.store(static_cast<int64_t>(now), std::memory_order_relaxed);
+        }
+        g_action_generation[action].store(generation, std::memory_order_relaxed);
+        g_action_ms[action].store(static_cast<int64_t>(now), std::memory_order_relaxed);
+    }
+    *held = false;
+    spin_unlock(g_pulse_lock);
+}
+
+// The input structures belong to the game; if one of them is ever not what the layout above
+// expects, skip the pulse instead of faulting inside the game's input thread.
+void note_presses(void* detector, void* input_state, void* resolved, size_t stride, size_t action_offset,
+                  size_t bits_offset, uint8_t kind) {
+    bool held = false;
+    __try {
+        note_presses_impl(detector, input_state, resolved, stride, action_offset, bits_offset, kind, &held);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (held) {
+            spin_unlock(g_pulse_lock);
+        }
+        static std::atomic<int> reported{0};
+        if (reported.fetch_add(1) < 3) {
+            LOG_ERROR("Input pulse read faulted and was skipped (layout mismatch?)");
+        }
+    }
+}
+
+void try_install_hold_state();
+
+void hook_sim(void* step, float frame_time) {
+    if (g_scheduler_active.load(std::memory_order_acquire) == 0) {
+        g_sim(step, frame_time);
+        return;
+    }
+    g_sim_count.fetch_add(1, std::memory_order_relaxed);
+    // Measure first: the work below (first-time patching, logging) must not count as frame time.
+    const float dt = advance_frame_dt();
+    apply_frame_step(dt);
+    write_gauge_factors(dt);
+    write_slide_steer(dt);
+    if (g_fix_hold.load(std::memory_order_relaxed) != 0) {
+        try_install_hold_state();
+    }
+    try_delayed_patches();
+    update_speed_factors();
+    const float corrected = scaled_frame(frame_time);
+    if (g_sim_logged.exchange(1) == 0) {
+        LOG_INFO("Simulation step: incoming=%.9f corrected=%.9f target=%u variable=%d", frame_time, corrected,
+                 g_target_fps.load(), g_variable_dt.load());
+    }
+    sample_script_memory();
+    g_sim(step, corrected);
+}
+
+// Title, common, and in-game menus are their own scheduler steps. Each still
+// receives a fixed 1/60 on every displayed frame, so widget animation runs at
+// TargetFPS/60. Scale that step the same way as simulation.
+float menu_step_time(float frame_time) {
+    if (g_scheduler_active.load(std::memory_order_acquire) == 0) {
+        return frame_time;
+    }
+    const float corrected = scaled_frame(frame_time);
+    if (g_menu_step_logged.exchange(1) == 0) {
+        LOG_INFO("Menu animation step: incoming=%.9f corrected=%.9f", frame_time, corrected);
+    }
+    return corrected;
+}
+
+void hook_common_menu(void* step, float frame_time, void* context) {
+    g_common_menu(step, menu_step_time(frame_time), context);
+}
+
+void hook_ingame_menu(void* step, float frame_time, void* context) {
+    g_ingame_menu(step, menu_step_time(frame_time), context);
+}
+
+void hook_title_menu(void* step, float frame_time, void* context) {
+    g_title_menu(step, menu_step_time(frame_time), context);
+}
+
+// The loading screen dialog (FrpgMenuDlgNowLoading, vtable slot 16 = update) is not run by the menu
+// steps hooked above, and it is drawn while the simulation is stopped, so it gets a fixed 1/60 on
+// every frame it is drawn and its swirl ran at the display rate. It is given the real time since
+// its previous update instead.
+constexpr uint32_t kLoadingVtable = 0x13CA258;
+constexpr uint32_t kLoadingFn = 0x6FEC50;
+using DialogUpdateFn = void (*)(void* dialog, float frame_time);
+DialogUpdateFn g_loading = nullptr;
+void** g_loading_slot = nullptr;
+std::atomic<int> g_loading_logged{0};
+
+void hook_loading(void* dialog, float frame_time) {
+    static int64_t freq = 0;
+    static int64_t last = 0;
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    if (freq == 0) {
+        LARGE_INTEGER f{};
+        QueryPerformanceFrequency(&f);
+        freq = f.QuadPart;
+    }
+    float dt = frame_time;
+    if (last != 0) {
+        const double elapsed = static_cast<double>(now.QuadPart - last) / static_cast<double>(freq);
+        if (elapsed > 0.0 && elapsed < 0.25) {
+            dt = static_cast<float>(elapsed);
+        }
+    }
+    last = now.QuadPart;
+    if (g_input_log.load(std::memory_order_relaxed) != 0) {
+        static int64_t mark = 0;
+        static uint32_t calls = 0;
+        static double sum = 0.0;
+        static uint32_t swirl_mark = 0;
+        if (mark == 0) {
+            mark = now.QuadPart;
+        }
+        ++calls;
+        sum += frame_time;
+        const double wall = static_cast<double>(now.QuadPart - mark) / static_cast<double>(freq);
+        if (wall >= 1.0) {
+            const uint32_t swirl = g_swirl_total.load(std::memory_order_relaxed);
+            LOG_INFO("[loading] %u updates, incoming dt summed %.3f s over %.3f s wall, swirl steps %u", calls, sum, wall,
+                     swirl - swirl_mark);
+            swirl_mark = swirl;
+            calls = 0;
+            sum = 0.0;
+            mark = now.QuadPart;
+        }
+    }
+    if (g_loading_logged.exchange(1) == 0) {
+        LOG_INFO("Loading screen step: incoming=%.9f corrected=%.9f", frame_time, dt);
+    }
+    // The dialog adds one to two counters ([+0x208], [+0x20C], wrapping at 100) every time it is
+    // updated; they turn the bonfire swirl. Set them so that its own increment lands on the value
+    // they should have after the 1/30 s steps that really elapsed. (Done here, through the vtable,
+    // so it works from the very first loading screen, before code patches are allowed.)
+    {
+        auto* counters = reinterpret_cast<int*>(static_cast<uint8_t*>(dialog) + 0x208);
+        const uint32_t steps = swirl_steps();
+        if (counters[0] >= 0 && counters[0] < 100 && counters[1] >= 0 && counters[1] < 100) {
+            counters[0] = static_cast<int>((static_cast<uint32_t>(counters[0]) + steps) % 100) - 1;
+            counters[1] = static_cast<int>((static_cast<uint32_t>(counters[1]) + steps) % 100) - 1;
+        }
+    }
+    g_loading(dialog, dt);
+}
+
+bool install_loading_hook() {
+    g_loading_slot = reinterpret_cast<void**>(image_rva(kLoadingVtable) + 16 * sizeof(void*));
+    if (*g_loading_slot != image_rva(kLoadingFn)) {
+        LOG_ERROR("Loading screen update slot does not match this build");
+        g_loading_slot = nullptr;
+        return false;
+    }
+    g_loading = reinterpret_cast<DialogUpdateFn>(*g_loading_slot);
+    if (!patch_pointer(g_loading_slot, reinterpret_cast<void*>(hook_loading))) {
+        g_loading = nullptr;
+        g_loading_slot = nullptr;
+        LOG_ERROR("Could not hook the loading screen update (Win32=%lu)", GetLastError());
+        return false;
+    }
+    LOG_INFO("Loading screen update follows real time");
+    return true;
+}
+
+// Held-button counters. The HUD shortcut handler asks the input system for the state of the D-pad
+// buttons (index 0xC = down, 0xD = up; slot 6 of the input object's vtable): the answer is the
+// number of frames the button has been held, and 15 triggers the hold action (down: back to the
+// first quick item). Counted in frames, 15 is a quarter of a second at 60 FPS and 62 ms at 240, so
+// the hold fired during an ordinary tap (and below 60 FPS it took longer). The answer is the count a
+// 60 FPS game would have reached in the real time the button has been down, and 15 is reported
+// once. Below 60 FPS that count moves by several per frame, so the frame that would pass 15 reports
+// 15 itself.
+constexpr uint32_t kInputObjectRva = 0x1CB5420;
+constexpr uint32_t kHoldStateFn = 0xC95E50;
+constexpr int kHoldFrames = 15;
+using HoldStateFn = int (*)(void* self, int index);
+HoldStateFn g_hold_orig = nullptr;
+std::atomic<int> g_hold_state{0};
+int g_hold_attempts = 0;
+
+struct HoldTrack {
+    int64_t start = 0;
+    int last = 0;
+};
+HoldTrack g_hold[2];
+
+int hook_hold_state(void* self, int index) {
+    const int result = g_hold_orig(self, index);
+    if (index != 0xC && index != 0xD) {
+        return result;
+    }
+    static int64_t freq = 0;
+    HoldTrack& t = g_hold[index - 0xC];
+    if (result <= 0) {
+        t.start = 0;
+        t.last = 0;
+        return result;
+    }
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    if (freq == 0) {
+        LARGE_INTEGER f{};
+        QueryPerformanceFrequency(&f);
+        freq = f.QuadPart;
+    }
+    if (t.start == 0 || result == 1) {
+        t.start = now.QuadPart;
+        t.last = 0;
+    }
+    const double held = static_cast<double>(now.QuadPart - t.start) / static_cast<double>(freq);
+    int n = 1 + static_cast<int>(held * 60.0);
+    if (n > kHoldFrames && t.last < kHoldFrames) {
+        n = kHoldFrames;
+    }
+    int answer = n;
+    if (n == t.last) {
+        answer = n | 0x100;  // already reported this count; a threshold test must not see it twice
+    } else {
+        t.last = n;
+    }
+    if (g_input_log.load(std::memory_order_relaxed) != 0 && (answer == 0xF || answer == 1)) {
+        LOG_INFO("[input] hold index=0x%X answer=0x%X (game counted %d, %.3f s held)", index, answer, result, held);
+    }
+    return answer;
+}
+
+void try_install_hold_state() {
+    if (g_hold_state.load(std::memory_order_relaxed) != 0 || ++g_hold_attempts > 3000) {
+        return;
+    }
+    void* object = nullptr;
+    __try {
+        object = *reinterpret_cast<void**>(image_rva(kInputObjectRva));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return;
+    }
+    if (!object) {
+        return;
+    }
+    void** slot = nullptr;
+    __try {
+        slot = *reinterpret_cast<void***>(object) + 6;
+        if (*slot != image_rva(kHoldStateFn)) {
+            LOG_ERROR("Input state slot does not match this build");
+            g_hold_state.store(-1);
+            return;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return;
+    }
+    g_hold_orig = reinterpret_cast<HoldStateFn>(*slot);
+    if (!patch_pointer(slot, reinterpret_cast<void*>(hook_hold_state))) {
+        g_hold_orig = nullptr;
+        LOG_ERROR("Could not hook the held-button counters (Win32=%lu)", GetLastError());
+        g_hold_state.store(-1);
+        return;
+    }
+    g_hold_state.store(1);
+    LOG_INFO("D-pad hold counter follows real time (hold = 15 frames at 60 FPS)");
+}
+
+void hook_fx(void* manager, float frame_time) {
+    // Code patches are applied only from the simulation hook (the thread that runs the patched
+    // code), never from here, so no other thread can be executing a site while it is rewritten.
+    if (g_scheduler_active.load(std::memory_order_acquire) == 0) {
+        g_fx(manager, frame_time);
+        return;
+    }
+    const float corrected = scaled_frame(frame_time);
+    if (g_fx_logged.exchange(1) == 0) {
+        LOG_INFO("FX step: incoming=%.9f corrected=%.9f", frame_time, corrected);
+    }
+    g_fx(manager, corrected);
+}
+
+void hook_remo(void* step, float frame_time, void* task) {
+    if (g_scheduler_active.load(std::memory_order_acquire) == 0) {
+        g_remo(step, frame_time, task);
+        return;
+    }
+    const float corrected = scaled_frame(frame_time);
+    if (g_remo_logged.exchange(1) == 0) {
+        LOG_INFO("Remo step: incoming=%.9f corrected=%.9f", frame_time, corrected);
+    }
+    g_remo(step, corrected, task);
+}
+
+void hook_press(void* detector, void* input_state, void* entries, void* settings, float frame_time) {
+    void* resolved = g_press_lookup(settings, 0);
+    g_press(detector, input_state, entries, settings, frame_time);
+    note_presses(detector, input_state, resolved, 8, 4, 0x198, 0);
+}
+
+void hook_press_alt(void* detector, void* input_state, void* entries, void* settings, float frame_time) {
+    void* resolved = g_press_alt_lookup(settings, 0);
+    g_press_alt(detector, input_state, entries, settings, frame_time);
+    note_presses(detector, input_state, resolved, 8, 4, 0x50, 1);
+}
+
+void hook_repeat(void* detector, void* input_state, void* entries, void* settings, float frame_time) {
+    void* resolved = g_repeat_lookup(settings, 0);
+    g_repeat(detector, input_state, entries, settings, correct_repeat_time(frame_time));
+    note_presses(detector, input_state, resolved, 12, 8, 0x198, 2);
+}
+
+void hook_repeat_alt(void* detector, void* input_state, void* entries, void* settings, float frame_time) {
+    void* resolved = g_repeat_alt_lookup(settings, 0);
+    g_repeat_alt(detector, input_state, entries, settings, correct_repeat_time(frame_time));
+    note_presses(detector, input_state, resolved, 12, 8, 0x50, 3);
+}
+
+bool writable_private(const MEMORY_BASIC_INFORMATION& info) {
+    return info.State == MEM_COMMIT && info.Type == MEM_PRIVATE && (info.Protect & 0xFF) == PAGE_READWRITE &&
+           (info.Protect & PAGE_GUARD) == 0;
+}
+
+// Memory scans. The game keeps allocating and releasing memory while these walk it, so a page
+// that VirtualQuery reported as committed can be gone by the time it is read. Every read here is
+// inside a structured-exception guard: a vanished page ends that region's scan instead of taking
+// the game down with an access violation (the most likely cause of start-up crashes).
+struct ScanStats {
+    unsigned regions = 0;
+    unsigned faults = 0;
+    uint64_t bytes = 0;
+};
+
+uint8_t* scan_region_for_scheduler(uintptr_t begin, uintptr_t end, uintptr_t vtable, bool* faulted) {
+    uint8_t* found = nullptr;
+    __try {
+        auto cursor = (begin + 7) & ~uintptr_t{7};
+        for (; cursor + 16 <= end; cursor += 8) {
+            auto* candidate = reinterpret_cast<uintptr_t*>(cursor);
+            if (candidate[0] == vtable && candidate[1] == 0) {
+                found = reinterpret_cast<uint8_t*>(candidate);
+                break;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *faulted = true;
+    }
+    return found;
+}
+
+LONG* scan_region_for_mode(uintptr_t begin, uintptr_t end, const uint8_t* scheduler, bool* faulted) {
+    LONG* found = nullptr;
+    __try {
+        auto cursor = (begin + 15) & ~uintptr_t{7};
+        for (; cursor + 8 <= end; cursor += 8) {
+            if (*reinterpret_cast<uint8_t**>(cursor) == scheduler && *reinterpret_cast<LONG*>(cursor - 8) == 4) {
+                found = reinterpret_cast<LONG*>(cursor - 8);
+                break;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *faulted = true;
+    }
+    return found;
+}
+
+// Walks the writable private regions. `preferred_heap` restricts the walk to the game's
+// 0x02001000-byte heap block (fast); otherwise every other writable private region up to
+// `max_region` bytes is walked. The retail layout keeps the object in the first kind or in a
+// small region; larger limits are only used after the quick passes have failed for a while.
+constexpr uint64_t kQuickRegionLimit = 0x08000000;
+constexpr uint64_t kAnyRegionLimit = ~uint64_t{0};
+uint8_t* find_scheduler(uintptr_t vtable, bool preferred_heap, uint64_t max_region, ScanStats* stats) {
+    uintptr_t address = 0x10000;
+    MEMORY_BASIC_INFORMATION info{};
+    while (VirtualQuery(reinterpret_cast<void*>(address), &info, sizeof(info)) && info.RegionSize) {
+        const uintptr_t next = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize;
+        if (next <= address) {
+            break;
+        }
+        const bool size_ok = preferred_heap ? info.RegionSize == 0x02001000
+                                             : info.RegionSize != 0x02001000 && info.RegionSize <= max_region;
+        if (writable_private(info) && size_ok) {
+            bool faulted = false;
+            stats->regions++;
+            stats->bytes += info.RegionSize;
+            uint8_t* hit = scan_region_for_scheduler(reinterpret_cast<uintptr_t>(info.BaseAddress), next, vtable, &faulted);
+            if (faulted) {
+                stats->faults++;
+            }
+            if (hit) {
+                return hit;
+            }
+        }
+        address = next;
+    }
+    return nullptr;
+}
+
+LONG* find_mode(uint8_t* scheduler, uint64_t max_region, ScanStats* stats) {
+    uintptr_t address = 0x10000;
+    MEMORY_BASIC_INFORMATION info{};
+    while (VirtualQuery(reinterpret_cast<void*>(address), &info, sizeof(info)) && info.RegionSize) {
+        const uintptr_t base = reinterpret_cast<uintptr_t>(info.BaseAddress);
+        const uintptr_t next = base + info.RegionSize;
+        if (next <= address) {
+            break;
+        }
+        if (writable_private(info) && info.RegionSize <= max_region) {
+            bool faulted = false;
+            stats->regions++;
+            stats->bytes += info.RegionSize;
+            LONG* hit = scan_region_for_mode(base, next, scheduler, &faulted);
+            if (faulted) {
+                stats->faults++;
+            }
+            if (hit) {
+                return hit;
+            }
+        }
+        address = next;
+    }
+    return nullptr;
+}
+
+struct WindowSearch {
+    DWORD pid;
+    bool found;
+};
+
+BOOL CALLBACK find_window(HWND window, LPARAM parameter) {
+    auto* search = reinterpret_cast<WindowSearch*>(parameter);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    if (pid == search->pid && IsWindowVisible(window) && GetWindow(window, GW_OWNER) == nullptr) {
+        search->found = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+bool has_window() {
+    WindowSearch search{GetCurrentProcessId(), false};
+    EnumWindows(find_window, reinterpret_cast<LPARAM>(&search));
+    return search.found;
+}
+
+bool try_hook_remo() {
+    if (g_remo) {
+        return true;
+    }
+    void* value = *g_remo_slot;
+    if (value != image_rva(kBuild.remo_fn)) {
+        return false;
+    }
+    g_remo = reinterpret_cast<RemoFn>(value);
+    if (!patch_pointer(g_remo_slot, reinterpret_cast<void*>(hook_remo))) {
+        g_remo = nullptr;
+        LOG_ERROR("Could not hook Remo (Win32=%lu)", GetLastError());
+        return false;
+    }
+    LOG_INFO("Remo callback hooked");
+    return true;
+}
+
+void rollback() {
+    if (g_qpc_iat && g_qpc) {
+        patch_pointer(g_qpc_iat, reinterpret_cast<void*>(g_qpc));
+    }
+    if (g_sim_slot && g_sim) {
+        patch_pointer(g_sim_slot, reinterpret_cast<void*>(g_sim));
+    }
+    if (g_fx_slot && g_fx) {
+        patch_pointer(g_fx_slot, reinterpret_cast<void*>(g_fx));
+    }
+    if (g_press_slot && g_press) {
+        patch_pointer(g_press_slot, reinterpret_cast<void*>(g_press));
+    }
+    if (g_press_alt_slot && g_press_alt) {
+        patch_pointer(g_press_alt_slot, reinterpret_cast<void*>(g_press_alt));
+    }
+    if (g_repeat_slot && g_repeat) {
+        patch_pointer(g_repeat_slot, reinterpret_cast<void*>(g_repeat));
+    }
+    if (g_repeat_alt_slot && g_repeat_alt) {
+        patch_pointer(g_repeat_alt_slot, reinterpret_cast<void*>(g_repeat_alt));
+    }
+    if (g_common_menu_slot && g_common_menu) {
+        patch_pointer(g_common_menu_slot, reinterpret_cast<void*>(g_common_menu));
+    }
+    if (g_ingame_menu_slot && g_ingame_menu) {
+        patch_pointer(g_ingame_menu_slot, reinterpret_cast<void*>(g_ingame_menu));
+    }
+    if (g_title_menu_slot && g_title_menu) {
+        patch_pointer(g_title_menu_slot, reinterpret_cast<void*>(g_title_menu));
+    }
+    if (g_remo_slot && g_remo) {
+        patch_pointer(g_remo_slot, reinterpret_cast<void*>(g_remo));
+    }
+    if (g_loading_slot && g_loading) {
+        patch_pointer(g_loading_slot, reinterpret_cast<void*>(g_loading));
+    }
+    g_scheduler_active.store(0, std::memory_order_release);
+}
+
+// Waits for the game's window. The hooks below are installed only once it exists, so nothing is
+// modified while the game (and its copy protection) is still starting up.
+bool wait_for_window(DWORD timeout_ms) {
+    for (DWORD waited = 0; waited < timeout_ms; waited += 250) {
+        if (has_window()) {
+            LOG_INFO("Game window is up after %lu ms", waited);
+            return true;
+        }
+        Sleep(250);
+    }
+    return false;
+}
+
+constexpr DWORD kSearchTimeoutMs = 150000;
+
+uint8_t* g_scheduler_object = nullptr;
+LONG* g_scheduler_mode = nullptr;
+
+// One line of flipper state for the heartbeat: a rest or a map reload may replace the scheduler
+// object, and this shows whether the one the mod switched is still the active one.
+// Once a second: log when the flipper object's state changes (the game switching it back, or
+// replacing the object after a rest or map load), with the time since the mod switched it.
+void flipper_tick() {
+    if (!g_scheduler_object) {
+        return;
+    }
+    static int last = -1;
+    static int lines = 0;
+    uintptr_t vtable = 0;
+    LONG mode = -1;
+    bool ok = true;
+    __try {
+        vtable = *reinterpret_cast<uintptr_t*>(g_scheduler_object);
+        mode = *g_scheduler_mode;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = false;
+    }
+    const uintptr_t v60 = reinterpret_cast<uintptr_t>(image_rva(kBuild.flipper60_vtable));
+    const uintptr_t v140 = reinterpret_cast<uintptr_t>(image_rva(kBuild.flipper140_vtable));
+    const int state = !ok ? 3 : (vtable == v140 ? 1 : (vtable == v60 ? 0 : 2)) + 10 * static_cast<int>(mode);
+    if (state != last && lines < 30) {
+        ++lines;
+        last = state;
+        LOG_INFO("Flipper state: %s, mode %ld", !ok ? "unreadable" : (vtable == v140 ? "140 Hz" : (vtable == v60 ? "60 Hz" : "other")), mode);
+    }
+}
+
+void describe_flipper(char* out, unsigned size) {
+    uintptr_t vtable = 0;
+    LONG mode = -1;
+    bool ok = true;
+    __try {
+        vtable = *reinterpret_cast<uintptr_t*>(g_scheduler_object);
+        mode = *g_scheduler_mode;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = false;
+    }
+    const uintptr_t v60 = reinterpret_cast<uintptr_t>(image_rva(kBuild.flipper60_vtable));
+    const uintptr_t v140 = reinterpret_cast<uintptr_t>(image_rva(kBuild.flipper140_vtable));
+    std::snprintf(out, size, "flipper %s, mode %ld, menu queries suppressed %llu",
+                  !ok ? "unreadable" : (vtable == v140 ? "140 Hz (switched)" : (vtable == v60 ? "60 Hz (the game resets it right after the switch; normal)" : "other")),
+                  mode, static_cast<unsigned long long>(g_menu_suppressed.load(std::memory_order_relaxed)));
+}
+
+void describe_heartbeat(char* out, unsigned size) {
+    char flipper[192];
+    describe_flipper(flipper, sizeof(flipper));
+    char ai[48];
+    char other[48];
+    take_script_memory(g_ai_script_memory, ai, sizeof(ai));
+    take_script_memory(g_other_script_memory, other, sizeof(other));
+    std::snprintf(out, size, "%s, script memory MB (low-high) AI %s, other %s", flipper, ai, other);
+}
+
+bool activate_scheduler() {
+    const uintptr_t vtable60 = reinterpret_cast<uintptr_t>(image_rva(kBuild.flipper60_vtable));
+    const uintptr_t vtable140 = reinterpret_cast<uintptr_t>(image_rva(kBuild.flipper140_vtable));
+    bool remo_warned = false;
+    bool logged_scheduler = false;
+    bool logged_no_mode = false;
+    ScanStats stats{};
+    unsigned passes = 0;
+    LOG_INFO("Looking for the 60 Hz flipper (for up to %lu s).", kSearchTimeoutMs / 1000);
+    for (DWORD waited = 0; waited < kSearchTimeoutMs;) {
+        try_hook_remo();
+        ++passes;
+        // Quick passes cover the usual places; after 20 s, every fourth pass also walks regions of
+        // any size in case this system's allocator lays the heap out differently.
+        const bool wide = waited >= 20000 && passes % 4 == 0;
+        const uint64_t limit = wide ? kAnyRegionLimit : kQuickRegionLimit;
+        uint8_t* scheduler = find_scheduler(vtable60, true, limit, &stats);
+        if (!scheduler) {
+            scheduler = find_scheduler(vtable60, false, limit, &stats);
+        }
+        if (scheduler) {
+            if (!logged_scheduler) {
+                logged_scheduler = true;
+                LOG_INFO("60 Hz flipper object found at %p after %lu ms", scheduler, waited);
+            }
+            LONG* mode = find_mode(scheduler, waited >= 20000 ? kAnyRegionLimit : kQuickRegionLimit, &stats);
+            if (mode) {
+                // The 140 Hz flipper writes the high-refresh timing constants.
+                // Mode 4 is the retail 60 Hz owner state; 5 keeps that flipper selected.
+                for (int attempt = 0; attempt < 5; ++attempt) {
+                    patch_pointer(reinterpret_cast<void**>(scheduler), reinterpret_cast<void*>(vtable140));
+                    InterlockedExchange(mode, 5);
+                    if (*reinterpret_cast<uintptr_t*>(scheduler) == vtable140 && *mode == 5) {
+                        g_scheduler_object = scheduler;
+                        g_scheduler_mode = mode;
+                        g_scheduler_active.store(1, std::memory_order_release);
+                        LOG_INFO("Flipper switched at %p. Owner mode at %p is 5. TargetFPS=%u", scheduler, mode,
+                                 g_target_fps.load());
+                        return true;
+                    }
+                    Sleep(100);
+                }
+                LOG_ERROR("Flipper switch did not stick (vtable %p, mode %ld); will look again",
+                          *reinterpret_cast<void**>(scheduler), *mode);
+            } else if (!logged_no_mode) {
+                logged_no_mode = true;
+                LOG_INFO("Found the flipper but not its owner mode yet (still starting up?); will keep looking");
+            }
+        }
+        if (!g_remo && waited >= 30000 && !remo_warned) {
+            remo_warned = true;
+            LOG_INFO("Remo callback is %p (expected %p). Cinematics stay on the retail clock.",
+                     *g_remo_slot, image_rva(kBuild.remo_fn));
+        }
+        // Quick polling while the game is starting, then a gentler one.
+        const DWORD pause = waited < 20000 ? 250 : 1000;
+        Sleep(pause);
+        waited += pause;
+    }
+    // Explain the failure: is a 140 Hz flipper already selected (display frequency set high)?
+    ScanStats probe{};
+    uint8_t* already = find_scheduler(vtable140, true, kAnyRegionLimit, &probe);
+    if (!already) {
+        already = find_scheduler(vtable140, false, kAnyRegionLimit, &probe);
+    }
+    LOG_ERROR("The 60 Hz flipper was not found within %lu s (%u passes, %u regions, %u guarded faults). "
+              "A 140 Hz flipper object %s. In System > PC Settings > Display, set Frequency to your monitor's "
+              "refresh rate and Vertical sync to off, then restart the game.",
+              kSearchTimeoutMs / 1000, passes, stats.regions, stats.faults,
+              already ? "IS already present (the game selected it itself)" : "was not found either");
+    return false;
+}
+
+}  // namespace
+
+bool ground_snap_debug(const void* phys, float* factor, int* lifted) {
+    const SnapDebug& debug = g_snap_debug[(reinterpret_cast<uintptr_t>(phys) >> 4) & 63];
+    if (debug.phys != phys) {
+        return false;
+    }
+    *factor = debug.factor;
+    *lifted = debug.lifted;
+    return true;
+}
+
+bool graze_trace_take(const void* mc, GrazeTrace* out) {
+    GrazeSlot& slot = g_graze_slots[(reinterpret_cast<uintptr_t>(mc) >> 4) & 63];
+    if (slot.mc.load(std::memory_order_relaxed) != mc) {
+        return false;
+    }
+    *out = slot.data;
+    slot.data = GrazeTrace();
+    return true;
+}
+
+bool camera_trace(CameraTrace* out) {
+    if (g_cam_trace_valid.load(std::memory_order_relaxed) == 0) {
+        return false;
+    }
+    *out = g_cam_trace;
+    return true;
+}
+
+bool patches_apply() {
+    g_image = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(g_image);
+    if (!g_image || dos->e_magic != IMAGE_DOS_SIGNATURE) {
+        LOG_ERROR("Could not read the game image");
+        return false;
+    }
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(g_image + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64) {
+        LOG_ERROR("DarkSoulsRemastered.exe is not the expected 64-bit image");
+        return false;
+    }
+    LOG_INFO("EXE timestamp=%08lX size=%08lX checksum=%08lX", nt->FileHeader.TimeDateStamp,
+             nt->OptionalHeader.SizeOfImage, nt->OptionalHeader.CheckSum);
+    if (nt->FileHeader.TimeDateStamp != kBuild.timestamp ||
+        nt->OptionalHeader.SizeOfImage != kBuild.image_size ||
+        nt->OptionalHeader.CheckSum != kBuild.checksum) {
+        LOG_ERROR("This DarkSoulsRemastered.exe is not the supported 2022 Steam build");
+        return false;
+    }
+    LOG_INFO("Recognized %s", kBuild.name);
+    if (!validate_static_sites()) {
+        return false;
+    }
+
+    g_sim_slot = reinterpret_cast<void**>(image_rva(kBuild.sim_vtable));
+    g_fx_slot = reinterpret_cast<void**>(image_rva(kBuild.fx_vtable));
+    g_remo_slot = reinterpret_cast<void**>(image_rva(kBuild.remo_slot));
+    g_press_slot = reinterpret_cast<void**>(image_rva(kBuild.press_vtable));
+    g_press_alt_slot = reinterpret_cast<void**>(image_rva(kBuild.press_alt_vtable));
+    g_repeat_slot = reinterpret_cast<void**>(image_rva(kBuild.repeat_vtable));
+    g_repeat_alt_slot = reinterpret_cast<void**>(image_rva(kBuild.repeat_alt_vtable));
+    g_common_menu_slot = reinterpret_cast<void**>(image_rva(kBuild.common_menu_vtable));
+    g_ingame_menu_slot = reinterpret_cast<void**>(image_rva(kBuild.ingame_menu_vtable));
+    g_title_menu_slot = reinterpret_cast<void**>(image_rva(kBuild.title_menu_vtable));
+
+    g_qpc = reinterpret_cast<QpcFn>(*g_qpc_iat);
+    g_sim = reinterpret_cast<SimFn>(*g_sim_slot);
+    g_fx = reinterpret_cast<FxFn>(*g_fx_slot);
+    g_menu = reinterpret_cast<MenuFn>(image_rva(kBuild.menu_query));
+    g_press = reinterpret_cast<InputFn>(*g_press_slot);
+    g_press_alt = reinterpret_cast<InputFn>(*g_press_alt_slot);
+    g_repeat = reinterpret_cast<InputFn>(*g_repeat_slot);
+    g_repeat_alt = reinterpret_cast<InputFn>(*g_repeat_alt_slot);
+    g_common_menu = reinterpret_cast<MenuStepFn>(*g_common_menu_slot);
+    g_ingame_menu = reinterpret_cast<MenuStepFn>(*g_ingame_menu_slot);
+    g_title_menu = reinterpret_cast<MenuStepFn>(*g_title_menu_slot);
+    g_press_lookup = reinterpret_cast<LookupFn>(image_rva(kBuild.press_lookup));
+    g_press_alt_lookup = reinterpret_cast<LookupFn>(image_rva(kBuild.press_alt_lookup));
+    g_repeat_lookup = reinterpret_cast<LookupFn>(image_rva(kBuild.repeat_lookup));
+    g_repeat_alt_lookup = reinterpret_cast<LookupFn>(image_rva(kBuild.repeat_alt_lookup));
+
+    if (!wait_for_window(120000)) {
+        LOG_ERROR("The game window did not appear within 120 seconds");
+        return false;
+    }
+    Sleep(1500);  // let start-up settle before anything is modified
+    g_install_ms = GetTickCount64();
+    g_qpc_thunk = make_qpc_thunk();
+    if (!g_qpc_thunk) {
+        LOG_ERROR("Could not allocate the frame pacer thunk (Win32=%lu)", GetLastError());
+        return false;
+    }
+    if (!patch_pointer(g_qpc_iat, g_qpc_thunk) ||
+        !patch_pointer(g_sim_slot, reinterpret_cast<void*>(hook_sim)) ||
+        !patch_pointer(g_fx_slot, reinterpret_cast<void*>(hook_fx)) ||
+        !patch_pointer(g_press_slot, reinterpret_cast<void*>(hook_press)) ||
+        !patch_pointer(g_press_alt_slot, reinterpret_cast<void*>(hook_press_alt)) ||
+        !patch_pointer(g_repeat_slot, reinterpret_cast<void*>(hook_repeat)) ||
+        !patch_pointer(g_repeat_alt_slot, reinterpret_cast<void*>(hook_repeat_alt)) ||
+        !patch_pointer(g_common_menu_slot, reinterpret_cast<void*>(hook_common_menu)) ||
+        !patch_pointer(g_ingame_menu_slot, reinterpret_cast<void*>(hook_ingame_menu)) ||
+        !patch_pointer(g_title_menu_slot, reinterpret_cast<void*>(hook_title_menu))) {
+        LOG_ERROR("Could not install a vtable hook (Win32=%lu)", GetLastError());
+        rollback();
+        return false;
+    }
+    if (!activate_scheduler()) {
+        rollback();
+        return false;
+    }
+    if (g_fix_ui.load(std::memory_order_relaxed) != 0) {
+        install_loading_hook();
+    }
+    diag_watchdog_start(
+        [] { return g_sim_count.load(std::memory_order_relaxed); },
+        [] { return g_frame_dt.load(std::memory_order_relaxed) * 1000.0f; },
+        describe_heartbeat, flipper_tick);
+    LOG_INFO("DS1 Remastered FPS Unlock v1.9.0 active. Frame cap %u FPS, %s step.", g_target_fps.load(),
+             g_variable_dt.load() ? "measured frame time" : "fixed 1/TargetFPS");
+    return true;
+}

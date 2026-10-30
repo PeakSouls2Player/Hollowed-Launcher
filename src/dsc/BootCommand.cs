@@ -17,7 +17,7 @@ public static class BootCommand
           dsc boot <dsr|ds2|ds3> [--start steam|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
                    [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off] [--no-fallback] [--offline]
                    [--overlay] [--rest-anims 68000-68999] [--interval ms] [--hold ms] [--settle ms]
-                   [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms]
+                   [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms] [--fps 60|120|144|165|240]
 
           --start         steam (default: steam://rungameid) or an exe that starts the game, such as
                           ds3sc_launcher.exe for Seamless Co-op or the game exe with a mod loader next to it
@@ -33,6 +33,8 @@ public static class BootCommand
           --interval, --hold, --settle   press cadence and settle time in ms (dscboot.ini interval_ms, hold_ms, settle_ms)
           --bonfire       DS3: once in the world, warp to the bonfire with this lit flag (BonfireWarpParam
                           eventflagId, data/difficulty/bonfires.tsv) if it is lit, before the game is shown
+          --fps           frame rate cap (dscboot [fps], as the launcher's Settings > Frame rate cap); 60 = as shipped.
+                          DSR/DS2 load prebuilt/dsc-fps-*.dll found next to --dll
           --close-after   after the boot, the first half of a trip to another game: quit to the title through the
                           overlay (turns --overlay on), close the game fast once <save file> is quiet (GameCloser),
                           and print how long each part took
@@ -81,6 +83,7 @@ public static class BootCommand
                 case "--settle": settings = settings with { SettleMs = int.Parse(Next()) }; break;
                 case "--bonfire": settings = BonfireBoot.Ds3(settings, uint.Parse(Next())); break;
                 case "--reveal-delay": settings = settings with { RevealDelayMs = int.Parse(Next()) }; break;
+                case "--fps": settings = settings with { Fps = new FpsSettings { Cap = int.Parse(Next()) } }; break;
                 case "--close-after":
                     closeAfter = Next();
                     settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };

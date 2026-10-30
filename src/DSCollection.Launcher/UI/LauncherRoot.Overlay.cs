@@ -39,7 +39,7 @@ public partial class LauncherRoot
     /// </summary>
     AutoBootSettings BootSettingsFor(Game game)
     {
-        var settings = AutoBootSettings.DefaultFor(game);
+        var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(_ui.FrameRateCap) } };
         if (!OverlayEnabled) return settings;
         string fonts = ProjectSettings.GlobalizePath("res://Assets/Fonts");
         return settings with { Overlay = new OverlaySettings { Enabled = true, FontDirectory = Directory.Exists(fonts) ? fonts : null } };

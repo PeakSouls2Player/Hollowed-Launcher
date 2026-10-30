@@ -52,7 +52,7 @@ public sealed class GameBooter
     public async Task<BootResult> BootAsync(Game game, Func<Process?> start, AutoBootSettings? settings = null, CancellationToken ct = default)
     {
         settings ??= AutoBootSettings.DefaultFor(game);
-        var dll = Stage(settings);
+        var dll = Stage(game, ref settings);
         var startedAfter = DateTime.Now;
         var timeline = new BootTimeline(game, startedAfter);
         _logStart = LogLength();
@@ -112,18 +112,47 @@ public sealed class GameBooter
     /// <summary>dscboot.dll reads it next to itself (casts.cpp); GearPort ds3-spells writes it.</summary>
     public const string CastsTable = "dscboot-casts.tsv";
 
-    private string Stage(AutoBootSettings settings)
+    private string Stage(Game game, ref AutoBootSettings settings)
     {
         Directory.CreateDirectory(_workDir);
-        var bytes = File.ReadAllBytes(_dllSource);
-        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes))[..12];
-        var dll = Path.Combine(_workDir, $"dscboot-{hash}.dll");
-        if (!File.Exists(dll)) File.WriteAllBytes(dll, bytes);
+        var dll = CopyHashed(_dllSource, "dscboot");
+        settings = StageFps(game, settings);
         File.WriteAllText(Path.Combine(_workDir, "dscboot.ini"), settings.ToIni());
         // DS3 casts per spell: the table ships next to the DLL (native/AutoBoot/prebuilt/dscboot-casts.tsv)
         var casts = Path.Combine(Path.GetDirectoryName(_dllSource) ?? ".", CastsTable);
         if (settings.Ds3Casts && File.Exists(casts)) File.Copy(casts, Path.Combine(_workDir, CastsTable), overwrite: true);
         return dll;
+    }
+
+    /// <summary>Copies a file under a content-hashed name, so a game still holding an older copy does not block it.</summary>
+    private string CopyHashed(string source, string stem)
+    {
+        var bytes = File.ReadAllBytes(source);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes))[..12];
+        var path = Path.Combine(_workDir, $"{stem}-{hash}.dll");
+        if (!File.Exists(path)) File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    /// <summary>
+    /// DSR / DS2 with a cap above 60: stage the vendored unlock (shipped next to dscboot.dll) and its INI, and name it
+    /// in [fps]. Missing files leave the game at its own frame rate.
+    /// </summary>
+    private AutoBootSettings StageFps(Game game, AutoBootSettings settings)
+    {
+        if (settings.Fps is not { Unlocked: true } fps || FpsSettings.VendoredDll(game) is not { } name) return settings;
+        var dir = Path.GetDirectoryName(_dllSource) ?? ".";
+        var source = Path.Combine(dir, name);
+        var iniName = FpsSettings.VendoredIni(game)!;
+        var template = Path.Combine(dir, iniName);
+        if (!File.Exists(source) || !File.Exists(template))
+        {
+            Report($"Frame rate unlock for {game} not shipped ({name}); the game keeps 60 FPS");
+            return settings with { Fps = fps with { Cap = FpsSettings.Native } };
+        }
+        var staged = CopyHashed(source, Path.GetFileNameWithoutExtension(name));
+        File.WriteAllText(Path.Combine(_workDir, iniName), FpsSettings.VendoredIniText(game, File.ReadAllText(template), fps.Cap));
+        return settings with { Fps = fps with { Dll = Path.GetFileName(staged) } };
     }
 
     private async Task<BootResult?> WaitForResultAsync(Process game, TimeSpan timeout, CancellationToken ct)

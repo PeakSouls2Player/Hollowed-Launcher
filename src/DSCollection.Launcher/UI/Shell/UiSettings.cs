@@ -21,6 +21,8 @@ public sealed class UiSettings
     /// DSC_OVERLAY=1 turns it on for one run.
     /// </summary>
     public bool InGameOverlay { get; set; }
+    /// <summary>Frame rate cap for all three games (dscboot [fps]); 60 = as shipped. One of FpsSettings.Choices.</summary>
+    public int FrameRateCap { get; set; } = 120;
     /// <summary>The crackle of the bonfire under the music.</summary>
     public bool BonfireAmbience { get; set; } = true;
     /// <summary>The Cross / Classic guide has been shown once; it opens by itself the first time the play mode is switched.</summary>
