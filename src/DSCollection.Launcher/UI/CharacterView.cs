@@ -1,28 +1,35 @@
+using DSCollection.Launcher.Model.Inventory;
 using DSCollection.Launcher.Model.Models;
+using DSCollection.Launcher.Model.Saves;
+using DSCollection.Launcher.UI.Render;
+using DSCollection.Launcher.UI.Shell;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
 
 /// <summary>
-/// The 3D character in the middle of the inventory screen: a SubViewport with its own world, lights, a floor,
-/// and the parts of an <see cref="AssembledCharacter"/>. Drag to turn the character, scroll to zoom,
-/// double-click to reset. Without DS3 data it shows a plain mannequin and says why.
+/// The 3D stage in the middle of the inventory screen: the character (or one item) in its own world, lit like the
+/// games' equipment screens, drawn over the shell's backdrop (the viewport is transparent, with no sky or background).
+/// Drag to turn, scroll to zoom, double-click to reset. Without DS3 data it shows a plain mannequin and says why.
 /// </summary>
 public partial class CharacterView : SubViewportContainer
 {
-    const float DefaultDistance = 3.1f, MinDistance = 1.2f, MaxDistance = 6f;
-    static readonly Color Skin = new("b9967e");
+    const float DefaultDistance = 3.1f, MinDistance = 0.8f, MaxDistance = 6f;
 
     SubViewport _viewport = null!;
+    Godot.Environment _env = null!;
+    DirectionalLight3D _key = null!, _rim = null!;
+    OmniLight3D _fill = null!;
     Node3D _turntable = null!;
-    Node3D _character = null!;
+    Node3D _stage = null!;
     Camera3D _camera = null!;
     Label _status = null!;
-    float _yaw, _distance = DefaultDistance, _height = 1.05f;
-    bool _dragging;
+    float _yaw, _targetYaw, _distance = DefaultDistance, _targetDistance = DefaultDistance, _height = 1.05f, _lookY = 1.0f;
+    bool _dragging, _idleSpin;
+    Tween? _moodTween;
+    int _generation;
 
-    // Textures are shared between rebuilds: switching a helmet must not decode every DDS again.
-    readonly Dictionary<string, Texture2D?> _textures = new();
+    static PartMeshes Meshes => CharacterAssets.Meshes;
 
     public override void _Ready()
     {
@@ -34,60 +41,69 @@ public partial class CharacterView : SubViewportContainer
         _viewport = new SubViewport
         {
             OwnWorld3D = true,
+            TransparentBg = true,
             Msaa3D = Viewport.Msaa.Msaa4X,
+            ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa,
             HandleInputLocally = false,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
         };
         AddChild(_viewport);
 
-        var env = new Godot.Environment
+        // Ambient and tonemap only: the shell draws the backdrop behind this viewport.
+        _env = new Godot.Environment
         {
-            BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color("0d0c0a"),
+            BackgroundMode = Godot.Environment.BGMode.ClearColor,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             AmbientLightColor = new Color("8a8170"),
-            AmbientLightEnergy = 0.55f,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic,
-            GlowEnabled = true,
-            GlowIntensity = 0.4f,
-            FogEnabled = true,
-            FogLightColor = new Color("0d0c0a"),
-            FogDensity = 0.04f,
+            AmbientLightEnergy = 0.45f,
+            TonemapMode = Godot.Environment.ToneMapper.Agx,
+            SsaoEnabled = true,
+            SsaoRadius = 0.6f,
+            SsaoIntensity = 1.4f,
         };
-        _viewport.AddChild(new WorldEnvironment { Environment = env });
+        _viewport.AddChild(new WorldEnvironment { Environment = _env });
 
-        // Bonfire-like warm key light from the front left, cool rim from behind, soft fill.
-        _viewport.AddChild(new DirectionalLight3D
+        // Warm bonfire key from the front low left, cool rim from behind right, a soft ember fill near the floor.
+        _key = new DirectionalLight3D
         {
-            LightColor = new Color("ffd9a8"), LightEnergy = 1.6f, ShadowEnabled = true,
-            RotationDegrees = new Vector3(-35, -30, 0),
-        });
-        _viewport.AddChild(new DirectionalLight3D
-        {
-            LightColor = new Color("8fa6c8"), LightEnergy = 0.9f,
-            RotationDegrees = new Vector3(-20, 160, 0),
-        });
-        _viewport.AddChild(new OmniLight3D
-        {
-            LightColor = new Color("ff9a4a"), LightEnergy = 0.8f, OmniRange = 4f,
-            Position = new Vector3(0.6f, 0.25f, 1.1f),
-        });
-
-        var floor = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 1.4f, BottomRadius = 1.4f, Height = 0.02f, RadialSegments = 64 },
-            Position = new Vector3(0, -0.011f, 0),
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("1a1714"), Roughness = 0.95f },
+            LightColor = new Color("ffcf95"), LightEnergy = 1.7f, ShadowEnabled = true,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBlur = 1.5f,
+            RotationDegrees = new Vector3(-28, -35, 0),
         };
-        _viewport.AddChild(floor);
+        _rim = new DirectionalLight3D
+        {
+            LightColor = new Color("8fa6c8"), LightEnergy = 1.4f,
+            RotationDegrees = new Vector3(-15, 150, 0),
+        };
+        _fill = new OmniLight3D
+        {
+            LightColor = new Color("ff8a3a"), LightEnergy = 0.7f, OmniRange = 3.5f,
+            Position = new Vector3(0.7f, 0.2f, 1.0f),
+        };
+        _viewport.AddChild(_key);
+        _viewport.AddChild(_rim);
+        _viewport.AddChild(_fill);
+
+        // A floor that only shows the character's shadow, so the backdrop stays visible around it.
+        _viewport.AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(6, 6) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                ShadowToOpacity = true,
+                AlbedoColor = new Color(0, 0, 0, 1),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 1,
+            },
+        });
 
         _turntable = new Node3D();
         _viewport.AddChild(_turntable);
         // DS3 characters face -Z in their own space; turn them to face the camera on +Z.
-        _character = new Node3D { RotationDegrees = new Vector3(0, 180, 0) };
-        _turntable.AddChild(_character);
+        _stage = new Node3D { RotationDegrees = new Vector3(0, 180, 0) };
+        _turntable.AddChild(_stage);
 
-        _camera = new Camera3D { Fov = 35, Current = true };
+        _camera = new Camera3D { Fov = 32, Current = true };
         _viewport.AddChild(_camera);
         UpdateCamera();
 
@@ -101,9 +117,66 @@ public partial class CharacterView : SubViewportContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(_status);
+
+        ApplyMood(LauncherMood.Current, 0.01f);
+        LauncherMood.Changed += OnMood;
+    }
+
+    public override void _ExitTree() => LauncherMood.Changed -= OnMood;
+
+    void OnMood(Mood mood) => Callable.From(() => ApplyMood(mood, 1f)).CallDeferred();
+
+    public void ApplyMood(Mood mood, float seconds) => ApplyMood(mood.KeyColor, mood.RimColor, mood.AmbientColor, mood.Energy, seconds);
+
+    /// <summary>Shows a character from a save, wearing what the save has equipped (for views other than the inventory).</summary>
+    public void ShowCharacter(LoadedCharacter character) => ShowLoadout(new LoadoutDraft(character.Character, CharacterAssets.Rules));
+
+    /// <summary>
+    /// Shows the character wearing <paramref name="draft"/>. Builds in the background; a newer call wins over an
+    /// older one still loading.
+    /// </summary>
+    public async void ShowLoadout(LoadoutDraft draft)
+    {
+        int generation = ++_generation;
+        SetStatus("Loading model…");
+        AssembledCharacter? built = null;
+        string? error = null;
+        try { built = await CharacterAssets.AssembleAsync(draft); }
+        catch (Exception ex) { error = ex.Message; }
+        if (generation != _generation || !IsInsideTree()) return;
+        if (built != null) ShowCharacter(built);
+        else ShowMannequin(error ?? CharacterAssets.Problem ?? "3D preview unavailable.");
+    }
+
+    /// <summary>Shows one inventory item on its own (the inspect view).</summary>
+    public async void ShowItem(DSCollection.Core.Model.Game game, DSCollection.Core.Model.InventoryItem item, string caption)
+    {
+        int generation = ++_generation;
+        PartModel? part = null;
+        try { part = await CharacterAssets.ItemPartAsync(game, item); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException) { }
+        if (generation != _generation || !IsInsideTree()) return;
+        if (part == null) { SetStatus($"{caption}: no 3D model"); return; }
+        ShowItem(part, caption);
     }
 
     public void SetStatus(string text) => _status.Text = text;
+
+    /// <summary>
+    /// Re-lights the stage for a game's mood (the shell calls this when the game changes): bonfire key, rim and
+    /// ambient colours, overall energy, blended over <paramref name="seconds"/>.
+    /// </summary>
+    public void ApplyMood(Color key, Color rim, Color ambient, float energy, float seconds = 1f)
+    {
+        _moodTween?.Kill();
+        _moodTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _moodTween.TweenProperty(_key, "light_color", key, seconds);
+        _moodTween.TweenProperty(_key, "light_energy", 1.7f * energy, seconds);
+        _moodTween.TweenProperty(_fill, "light_color", key.Lerp(new Color("ff6a20"), 0.4f), seconds);
+        _moodTween.TweenProperty(_rim, "light_color", rim, seconds);
+        _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy, seconds);
+        _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);
+    }
 
     public override void _GuiInput(InputEvent e)
     {
@@ -111,142 +184,112 @@ public partial class CharacterView : SubViewportContainer
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
                 _dragging = b.Pressed;
-                if (b.DoubleClick) { _yaw = 0; _distance = DefaultDistance; _height = 1.05f; UpdateCamera(); }
+                if (b.DoubleClick) ResetCamera();
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
-                _distance = Mathf.Clamp(_distance * 0.9f, MinDistance, MaxDistance); UpdateCamera(); AcceptEvent();
+                _targetDistance = Mathf.Clamp(_targetDistance * 0.9f, MinDistance, MaxDistance); AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
-                _distance = Mathf.Clamp(_distance * 1.1f, MinDistance, MaxDistance); UpdateCamera(); AcceptEvent();
+                _targetDistance = Mathf.Clamp(_targetDistance * 1.1f, MinDistance, MaxDistance); AcceptEvent();
                 break;
             case InputEventMouseMotion m when _dragging:
-                _yaw += m.Relative.X * 0.01f;
+                _targetYaw += m.Relative.X * 0.01f;
                 _height = Mathf.Clamp(_height + m.Relative.Y * 0.004f, 0.3f, 1.8f);
-                UpdateCamera();
                 AcceptEvent();
                 break;
         }
     }
 
+    public override void _Process(double delta)
+    {
+        // Ease the camera instead of snapping, so turning and zooming feel weighted.
+        float k = 1f - Mathf.Exp(-10f * (float)delta);
+        if (_idleSpin && !_dragging) _targetYaw += 0.35f * (float)delta;
+        _yaw = Mathf.Lerp(_yaw, _targetYaw, k);
+        _distance = Mathf.Lerp(_distance, _targetDistance, k);
+        UpdateCamera();
+    }
+
+    void ResetCamera()
+    {
+        _targetYaw = 0;
+        _targetDistance = DefaultDistance;
+        _height = 1.05f;
+    }
+
     void UpdateCamera()
     {
+        if (_turntable == null) return;
         _turntable.Rotation = new Vector3(0, _yaw, 0);
         _camera.Position = new Vector3(0, _height, _distance);
-        _camera.LookAt(new Vector3(0, Mathf.Lerp(0.95f, _height, 0.5f), 0));
+        _camera.LookAt(new Vector3(0, Mathf.Lerp(_lookY, _height, 0.4f), 0));
     }
 
     void Clear()
     {
-        foreach (var child in _character.GetChildren()) child.QueueFree();
+        foreach (var child in _stage.GetChildren()) child.QueueFree();
     }
 
     /// <summary>A plain stand-in figure, for when no DS3 data is available.</summary>
     public void ShowMannequin(string why)
     {
+        _generation++;
         Clear();
+        _idleSpin = false;
         var mat = new StandardMaterial3D { AlbedoColor = new Color("4a443b"), Roughness = 0.8f };
         void Piece(Mesh mesh, Vector3 at, Vector3? rot = null) =>
-            _character.AddChild(new MeshInstance3D { Mesh = mesh, Position = at, RotationDegrees = rot ?? Vector3.Zero, MaterialOverride = mat });
+            _stage.AddChild(new MeshInstance3D { Mesh = mesh, Position = at, RotationDegrees = rot ?? Vector3.Zero, MaterialOverride = mat });
         Piece(new SphereMesh { Radius = 0.11f, Height = 0.24f }, new Vector3(0, 1.62f, 0));
         Piece(new CapsuleMesh { Radius = 0.19f, Height = 0.66f }, new Vector3(0, 1.22f, 0));
-        Piece(new CapsuleMesh { Radius = 0.07f, Height = 0.62f }, new Vector3(0.36f, 1.17f, 0), new Vector3(0, 0, 45));
-        Piece(new CapsuleMesh { Radius = 0.07f, Height = 0.62f }, new Vector3(-0.36f, 1.17f, 0), new Vector3(0, 0, -45));
+        Piece(new CapsuleMesh { Radius = 0.07f, Height = 0.62f }, new Vector3(0.27f, 1.12f, 0), new Vector3(0, 0, 12));
+        Piece(new CapsuleMesh { Radius = 0.07f, Height = 0.62f }, new Vector3(-0.27f, 1.12f, 0), new Vector3(0, 0, -12));
         Piece(new CapsuleMesh { Radius = 0.09f, Height = 0.9f }, new Vector3(0.11f, 0.46f, 0));
         Piece(new CapsuleMesh { Radius = 0.09f, Height = 0.9f }, new Vector3(-0.11f, 0.46f, 0));
         SetStatus(why);
     }
 
-    /// <summary>Replaces the shown character. Call on the main thread; the parts are already decoded.</summary>
+    /// <summary>Replaces the stage with the character. Call on the main thread; the parts are already decoded and posed.</summary>
     public void ShowCharacter(AssembledCharacter character)
     {
+        _generation++;
         Clear();
+        _idleSpin = false;
+        _lookY = 1.0f;
+        if (_targetDistance < 2f) _targetDistance = DefaultDistance;
         foreach (var part in character.Parts)
         {
-            var mesh = new ArrayMesh();
-            foreach (int i in part.VisibleMeshes)
-            {
-                var m = part.Model.Meshes[i];
-                var arrays = new Godot.Collections.Array();
-                arrays.Resize((int)Mesh.ArrayType.Max);
-                arrays[(int)Mesh.ArrayType.Vertex] = ToVector3(m.Positions);
-                arrays[(int)Mesh.ArrayType.Normal] = ToVector3(m.Normals);
-                arrays[(int)Mesh.ArrayType.TexUV] = ToVector2(m.Uvs);
-                arrays[(int)Mesh.ArrayType.Index] = m.Indices;
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MaterialFor(part.Model, m.Material));
-            }
-            if (mesh.GetSurfaceCount() == 0) continue;
-            var t = part.Transform;
-            _character.AddChild(new MeshInstance3D
-            {
-                Name = part.Role,
-                Mesh = mesh,
-                Transform = new Transform3D(
-                    new Basis(new Vector3(t.M11, t.M12, t.M13), new Vector3(t.M21, t.M22, t.M23), new Vector3(t.M31, t.M32, t.M33)),
-                    new Vector3(t.M41, t.M42, t.M43)),
-            });
+            if (Meshes.Build(part.Model, part.Meshes) is not { } mesh) continue;
+            _stage.AddChild(new MeshInstance3D { Name = part.Role, Mesh = mesh, Transform = PartMeshes.ToTransform(part.Transform) });
         }
+        FadeIn();
         SetStatus(character.Notes.Count == 0 ? "Drag to turn · scroll to zoom · double-click to reset" : string.Join("\n", character.Notes.Take(3)));
     }
 
-    Material MaterialFor(PartModel model, int materialIndex)
+    /// <summary>Shows one item on its own, slowly turning, framed to its size (the item inspect view).</summary>
+    public void ShowItem(PartModel model, string caption)
     {
-        var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
-        var mat = new StandardMaterial3D
-        {
-            Roughness = 0.72f,
-            Metallic = 0.15f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-        };
-        var albedo = info?.Albedo is string a ? Texture(model, a) : null;
-        if (albedo != null)
-        {
-            mat.AlbedoTexture = albedo;
-            mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-            mat.AlphaScissorThreshold = 0.5f;
-        }
-        else
-        {
-            bool skin = info?.Mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) == true;
-            bool hair = info?.Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase) == true;
-            mat.AlbedoColor = skin ? Skin : hair ? new Color("2b2420") : new Color("6b6457");
-        }
-        return mat;
+        _generation++;
+        Clear();
+        if (Meshes.Build(model, model.Meshes) is not { } mesh) { SetStatus($"{caption}: no model"); return; }
+        var aabb = mesh.GetAabb();
+        var holder = new Node3D();
+        // Stand the item on the floor, centred.
+        holder.Position = new Vector3(-aabb.GetCenter().X, -aabb.Position.Y + 0.05f, -aabb.GetCenter().Z);
+        holder.AddChild(new MeshInstance3D { Mesh = mesh });
+        _stage.AddChild(holder);
+        float size = Mathf.Max(aabb.Size.X, Mathf.Max(aabb.Size.Y, aabb.Size.Z));
+        _lookY = 0.05f + aabb.Size.Y * 0.5f;
+        _height = _lookY + size * 0.15f;
+        _targetDistance = Mathf.Clamp(size * 2.4f, MinDistance, MaxDistance);
+        _idleSpin = true;
+        FadeIn();
+        SetStatus(caption);
     }
 
-    Texture2D? Texture(PartModel model, string name)
+    void FadeIn()
     {
-        string key = model.Name + "/" + name;
-        if (_textures.TryGetValue(key, out var cached)) return cached;
-        // Browsing many armor sets would keep every texture on the GPU; start over past a few hundred.
-        if (_textures.Count > 400) _textures.Clear();
-        Texture2D? tex = null;
-        if (model.Textures.TryGetValue(name, out var dds))
-        {
-            var image = new Image();
-            if (image.LoadDdsFromBuffer(dds) == Error.Ok)
-            {
-                if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
-                tex = ImageTexture.CreateFromImage(image);
-            }
-        }
-        _textures[key] = tex;
-        return tex;
-    }
-
-    static Vector3[] ToVector3(float[] f)
-    {
-        var v = new Vector3[f.Length / 3];
-        for (int i = 0; i < v.Length; i++) v[i] = new Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]);
-        return v;
-    }
-
-    static Vector2[] ToVector2(float[] f)
-    {
-        var v = new Vector2[f.Length / 2];
-        for (int i = 0; i < v.Length; i++) v[i] = new Vector2(f[i * 2], f[i * 2 + 1]);
-        return v;
+        Modulate = new Color(1, 1, 1, 0.35f);
+        CreateTween().TweenProperty(this, "modulate", Colors.White, 0.25f);
     }
 }

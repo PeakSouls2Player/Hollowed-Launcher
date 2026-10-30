@@ -52,7 +52,9 @@ public class Ds3AssemblyTests
         var assembler = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg));
         var c = assembler.Assemble(21000000, 21001000, 21002000, 21003000, 2000000, null);
         Assert.Empty(c.Notes);
-        Assert.Equal(["Face", "Head", "Chest", "Hands", "Legs", "RightWeapon"], c.Parts.Select(p => p.Role));
+        Assert.Equal(["Head", "Chest", "Hands", "Legs", "RightWeapon"], c.Parts.Select(p => p.Role).Where(r => r is not ("Face" or "FG_A_0100" or "FG_A_1500" or "FG_A_1600" or "FG_A_2001" or "HR_A_0001")));
+        // A closed helm hides the face, eyes, brows and hair entirely.
+        Assert.All(c.Parts.Where(p => p.Role.StartsWith("FG_A_15") || p.Role.StartsWith("HR_")), p => Assert.Empty(p.VisibleMeshes));
 
         // The chest's Mask54/55 hide the leggings' #54#/#55# meshes (the parts under the skirt).
         var legs = c.Parts.Single(p => p.Role == "Legs");
@@ -61,10 +63,16 @@ public class Ds3AssemblyTests
         var face = c.Parts.Single(p => p.Role == "Face");
         Assert.DoesNotContain(face.VisibleMeshes, i => face.Model.Meshes[i].MaskGroup is 3 or 4);
 
-        // The sword hangs from R_Weapon: the character's right hand is at +X in Godot space (mirrored from FromSoftware's -X).
-        var sword = c.Parts.Single(p => p.Role == "RightWeapon");
+        // In bind pose the sword hangs from R_Weapon with the arm out: the character's right hand is at +X in Godot
+        // space (mirrored from FromSoftware's -X).
+        var bind = assembler.Assemble(21000000, 21001000, 21002000, 21003000, 2000000, null, Pose.Bind);
+        var sword = bind.Parts.Single(p => p.Role == "RightWeapon");
         Assert.InRange(sword.Transform.Translation.X, 0.5f, 0.7f);
         Assert.InRange(sword.Transform.Translation.Y, 0.8f, 1.1f);
+        // The rest pose lowers the arms: the hand comes in towards the hip and down.
+        var rest = c.Parts.Single(p => p.Role == "RightWeapon").Transform.Translation;
+        Assert.InRange(rest.X, 0.15f, 0.45f);
+        Assert.True(rest.Y < 0.9f, $"hand at {rest}");
         Assert.NotNull(c.Parts.Single(p => p.Role == "Head").Model.Materials[0].Albedo);
     }
 
@@ -73,7 +81,9 @@ public class Ds3AssemblyTests
     {
         if (Files() is not var (data, reg)) return;
         var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, null, null);
-        var face = Assert.Single(c.Parts);
-        Assert.True(face.VisibleMeshes.Count > 20);
+        Assert.DoesNotContain(c.Parts, p => p.Role is "Head" or "Chest" or "Hands" or "Legs");
+        Assert.True(c.Parts.Single(p => p.Role == "Face").VisibleMeshes.Count > 20);
+        // With no helmet the face, eyes and eyebrows show.
+        Assert.All(c.Parts.Where(p => p.Role.StartsWith("FG_A_")), p => Assert.NotEmpty(p.VisibleMeshes));
     }
 }

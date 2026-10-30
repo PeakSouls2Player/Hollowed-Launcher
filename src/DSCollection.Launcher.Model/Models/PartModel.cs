@@ -8,13 +8,18 @@ namespace DSCollection.Launcher.Model.Models;
 /// One mesh of a part, already in Godot's space: right-handed, Y up, metres. FromSoftware's space is left-handed,
 /// so X is mirrored and every triangle's winding reversed (Godot treats clockwise triangles as front faces).
 /// </summary>
-public sealed record PartMesh(int Material, float[] Positions, float[] Normals, float[] Uvs, int[] Indices, int MaskGroup)
+/// <remarks>
+/// Skinning: <see cref="Bones"/> holds four indices into <see cref="PartModel.NodeNames"/> per vertex (-1 = none)
+/// and <see cref="Weights"/> the matching weights. Rigid meshes get their mesh node with weight 1.
+/// </remarks>
+public sealed record PartMesh(int Material, float[] Positions, float[] Normals, float[] Uvs, int[] Indices, int MaskGroup,
+    int[] Bones, float[] Weights, float[] Tangents)
 {
     public int VertexCount => Positions.Length / 3;
 }
 
 /// <summary>Texture names (keys of <see cref="PartModel.Textures"/>) a material uses.</summary>
-public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal);
+public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null);
 
 /// <summary>A FLVER part (armor piece, weapon, face) converted to plain arrays plus its DDS textures. No Godot types.</summary>
 public sealed class PartModel
@@ -24,6 +29,8 @@ public sealed class PartModel
     public required IReadOnlyList<PartMaterial> Materials { get; init; }
     /// <summary>DDS files by texture name, lower case (e.g. "hd_m_2100_a").</summary>
     public required IReadOnlyDictionary<string, byte[]> Textures { get; init; }
+    /// <summary>The FLVER's node names; vertex bone indices point here. Matched to the skeleton by name.</summary>
+    public IReadOnlyList<string> NodeNames { get; init; } = [];
 
     static readonly Regex MaskTag = new(@"#(\d\d)#", RegexOptions.Compiled);
 
@@ -51,7 +58,8 @@ public sealed class PartModel
             m.Name,
             Path.GetFileName(m.MTD ?? ""),
             FindTexture(m, textures, "AlbedoMap", "g_DiffuseTexture", "_a"),
-            FindTexture(m, textures, "NormalMap", "g_BumpmapTexture", "_n"))).ToList();
+            FindTexture(m, textures, "NormalMap", "g_BumpmapTexture", "_n"),
+            FindTexture(m, textures, "ReflectanceMap", "g_SpecularTexture", "_r"))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)
@@ -63,6 +71,9 @@ public sealed class PartModel
             var pos = new float[n * 3];
             var nrm = new float[n * 3];
             var uv = new float[n * 2];
+            var tan = new float[n * 4];
+            var bones = new int[n * 4];
+            var weights = new float[n * 4];
             for (int i = 0; i < n; i++)
             {
                 var v = mesh.Vertices[i];
@@ -70,6 +81,29 @@ public sealed class PartModel
                 var no = v.Normal;
                 nrm[i * 3] = -no.X; nrm[i * 3 + 1] = no.Y; nrm[i * 3 + 2] = no.Z;
                 if (v.UVs.Count > 0) { uv[i * 2] = v.UVs[0].X; uv[i * 2 + 1] = v.UVs[0].Y; }
+                if (v.Tangents.Count > 0)
+                {
+                    // Mirroring X flips the handedness of the tangent frame, so the bitangent sign flips too.
+                    var t = v.Tangents[0];
+                    tan[i * 4] = -t.X; tan[i * 4 + 1] = t.Y; tan[i * 4 + 2] = t.Z; tan[i * 4 + 3] = -t.W;
+                }
+                float wsum = 0;
+                for (int k = 0; k < 4; k++)
+                {
+                    float w = v.BoneWeights[k];
+                    int b = v.BoneIndices[k];
+                    if (mesh.BoneIndices.Count > 0 && b >= 0 && b < mesh.BoneIndices.Count) b = mesh.BoneIndices[b];
+                    bones[i * 4 + k] = w > 0 && b >= 0 && b < flver.Nodes.Count ? b : -1;
+                    weights[i * 4 + k] = bones[i * 4 + k] >= 0 ? w : 0;
+                    wsum += weights[i * 4 + k];
+                }
+                if (wsum <= 0)
+                {
+                    bones[i * 4] = mesh.NodeIndex >= 0 && mesh.NodeIndex < flver.Nodes.Count ? mesh.NodeIndex : -1;
+                    weights[i * 4] = 1;
+                }
+                else if (Math.Abs(wsum - 1) > 1e-3f)
+                    for (int k = 0; k < 4; k++) weights[i * 4 + k] /= wsum;
             }
             var idx = new List<int>(tri.Count);
             for (int i = 0; i + 2 < tri.Count; i += 3)
@@ -81,9 +115,14 @@ public sealed class PartModel
             if (idx.Count == 0) continue;
             string matName = mesh.MaterialIndex < flver.Materials.Count ? flver.Materials[mesh.MaterialIndex].Name : "";
             var tag = MaskTag.Match(matName);
-            meshes.Add(new PartMesh(mesh.MaterialIndex, pos, nrm, uv, idx.ToArray(), tag.Success ? int.Parse(tag.Groups[1].Value) : -1));
+            meshes.Add(new PartMesh(mesh.MaterialIndex, pos, nrm, uv, idx.ToArray(), tag.Success ? int.Parse(tag.Groups[1].Value) : -1,
+                bones, weights, tan));
         }
-        return new PartModel { Name = name, Meshes = meshes, Materials = materials, Textures = textures };
+        return new PartModel
+        {
+            Name = name, Meshes = meshes, Materials = materials, Textures = textures,
+            NodeNames = flver.Nodes.Select(nd => nd.Name).ToList(),
+        };
     }
 
     static string? FindTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, string paramA, string paramB, string suffix)
@@ -106,30 +145,50 @@ public sealed class PartModel
     }
 }
 
-/// <summary>Bone transforms of the DS3 player skeleton (chr\c0000.chrbnd.dcx), in Godot's space.</summary>
+/// <summary>Bind-pose bone transforms of the DS3 player skeleton (chr\c0000.chrbnd.dcx), in Godot's space.</summary>
 public sealed class Skeleton
 {
     public IReadOnlyDictionary<string, Matrix4x4> World { get; }
+    /// <summary>Bone name to parent bone name (null for roots).</summary>
+    public IReadOnlyDictionary<string, string?> Parent { get; }
+    /// <summary>Bone names, parents before children.</summary>
+    public IReadOnlyList<string> Order { get; }
 
-    Skeleton(Dictionary<string, Matrix4x4> world) => World = world;
+    Skeleton(Dictionary<string, Matrix4x4> world, Dictionary<string, string?> parent, List<string> order)
+    {
+        World = world;
+        Parent = parent;
+        Order = order;
+    }
 
     public static Skeleton ReadChrbnd(string path)
     {
         var bnd = BND4.Read(path);
         var file = bnd.Files.FirstOrDefault(f => f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase))
                    ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
-        var flver = FLVER2.Read(file.Bytes);
+        return FromFlver(FLVER2.Read(file.Bytes));
+    }
+
+    public static Skeleton FromFlver(FLVER2 flver)
+    {
         var mirror = Matrix4x4.CreateScale(-1, 1, 1);
         var world = new Dictionary<string, Matrix4x4>();
+        var parent = new Dictionary<string, string?>();
+        var depth = new Dictionary<string, int>();
         for (int i = 0; i < flver.Nodes.Count; i++)
         {
             var m = Matrix4x4.Identity;
-            for (int j = i, guard = 0; j >= 0 && guard < 256; j = flver.Nodes[j].ParentIndex, guard++)
+            int d = 0;
+            for (int j = i; j >= 0 && d < 256; j = flver.Nodes[j].ParentIndex, d++)
                 m *= flver.Nodes[j].ComputeLocalTransform();
+            string name = flver.Nodes[i].Name;
             // Same mirror as the meshes, applied on both sides so the bone's own axes stay a rotation.
-            world.TryAdd(flver.Nodes[i].Name, mirror * m * mirror);
+            if (!world.TryAdd(name, mirror * m * mirror)) continue;
+            int pi = flver.Nodes[i].ParentIndex;
+            parent[name] = pi >= 0 && pi < flver.Nodes.Count ? flver.Nodes[pi].Name : null;
+            depth[name] = d;
         }
-        return new Skeleton(world);
+        return new Skeleton(world, parent, depth.OrderBy(kv => kv.Value).Select(kv => kv.Key).ToList());
     }
 
     public Matrix4x4? this[string bone] => World.TryGetValue(bone, out var m) ? m : null;

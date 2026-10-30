@@ -1,0 +1,153 @@
+using DSCollection.Launcher.Model.Models;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Render;
+
+/// <summary>
+/// Turns <see cref="PartModel"/> data into Godot meshes and materials. Textures are decoded once and shared by
+/// the character view and the item icons.
+/// </summary>
+public sealed class PartMeshes
+{
+    static readonly Color Skin = new("b9967e");
+    readonly Dictionary<string, Texture2D?> _textures = new();
+
+    /// <summary>One ArrayMesh with a surface per mesh, materials set. Null when nothing is visible.</summary>
+    public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes)
+    {
+        var mesh = new ArrayMesh();
+        foreach (var m in meshes)
+        {
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = ToVector3(m.Positions);
+            arrays[(int)Mesh.ArrayType.Normal] = ToVector3(m.Normals);
+            arrays[(int)Mesh.ArrayType.TexUV] = ToVector2(m.Uvs);
+            bool tangents = HasTangents(m.Tangents);
+            if (tangents) arrays[(int)Mesh.ArrayType.Tangent] = m.Tangents;
+            arrays[(int)Mesh.ArrayType.Index] = m.Indices;
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents));
+        }
+        return mesh.GetSurfaceCount() == 0 ? null : mesh;
+    }
+
+    public static Transform3D ToTransform(System.Numerics.Matrix4x4 t) => new(
+        new Basis(new Vector3(t.M11, t.M12, t.M13), new Vector3(t.M21, t.M22, t.M23), new Vector3(t.M31, t.M32, t.M33)),
+        new Vector3(t.M41, t.M42, t.M43));
+
+    Material Material(PartModel model, int materialIndex, bool tangents)
+    {
+        var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
+        var mat = new StandardMaterial3D
+        {
+            Roughness = 0.62f,
+            Metallic = 0.0f,
+            MetallicSpecular = 0.55f,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
+        var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
+        if (albedo != null)
+        {
+            mat.AlbedoTexture = albedo;
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+            mat.AlphaScissorThreshold = 0.5f;
+            mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
+        }
+        else
+        {
+            bool skin = info?.Mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) == true;
+            bool hair = info?.Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase) == true;
+            mat.AlbedoColor = skin ? Skin : hair ? new Color("2b2420") : new Color("6b6457");
+            if (skin)
+            {
+                mat.SubsurfScatterEnabled = true;
+                mat.SubsurfScatterStrength = 0.35f;
+                mat.Roughness = 0.75f;
+            }
+        }
+        // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
+        if (info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
+        {
+            mat.MetallicTexture = refl;
+            mat.MetallicTextureChannel = BaseMaterial3D.TextureChannel.Grayscale;
+            mat.Metallic = 0.85f;
+            mat.Roughness = 0.45f;
+        }
+        if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
+        {
+            mat.NormalEnabled = true;
+            mat.NormalTexture = normal;
+            mat.NormalScale = 1f;
+        }
+        return mat;
+    }
+
+    Texture2D? Texture(PartModel model, string name, bool normalMap)
+    {
+        string key = model.Name + "/" + name + (normalMap ? "#n" : "");
+        if (_textures.TryGetValue(key, out var cached)) return cached;
+        // Browsing many armor sets would keep every texture on the GPU; start over past a few hundred.
+        if (_textures.Count > 500) _textures.Clear();
+        Texture2D? tex = null;
+        if (model.Textures.TryGetValue(name, out var dds))
+        {
+            var image = new Image();
+            if (image.LoadDdsFromBuffer(dds) == Error.Ok)
+            {
+                if (normalMap) image = ToGodotNormal(image);
+                else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
+                tex = ImageTexture.CreateFromImage(image);
+            }
+        }
+        _textures[key] = tex;
+        return tex;
+    }
+
+    /// <summary>
+    /// FromSoftware normal maps are DirectX style (green points down); Godot expects OpenGL style. Flip green and
+    /// rebuild blue, since some of these maps keep other data there.
+    /// </summary>
+    static Image ToGodotNormal(Image image)
+    {
+        if (image.IsCompressed()) image.Decompress();
+        image.Convert(Image.Format.Rgba8);
+        int w = image.GetWidth(), h = image.GetHeight();
+        var data = image.GetData();
+        int count = Math.Min(w * h * 4, data.Length);
+        for (int i = 0; i + 3 < count; i += 4)
+        {
+            float x = data[i] / 127.5f - 1f;
+            float y = data[i + 1] / 127.5f - 1f;
+            data[i + 1] = (byte)(255 - data[i + 1]);
+            float z = MathF.Sqrt(MathF.Max(0f, 1f - x * x - y * y));
+            data[i + 2] = (byte)Math.Clamp((int)((z * 0.5f + 0.5f) * 255f), 0, 255);
+            data[i + 3] = 255;
+        }
+        var flipped = Image.CreateFromData(w, h, false, Image.Format.Rgba8, data[..(w * h * 4)]);
+        flipped.GenerateMipmaps();
+        return flipped;
+    }
+
+    static bool HasTangents(float[] t)
+    {
+        for (int i = 0; i < t.Length; i += 4)
+            if (t[i] != 0 || t[i + 1] != 0 || t[i + 2] != 0) return true;
+        return false;
+    }
+
+    static Vector3[] ToVector3(float[] f)
+    {
+        var v = new Vector3[f.Length / 3];
+        for (int i = 0; i < v.Length; i++) v[i] = new Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]);
+        return v;
+    }
+
+    static Vector2[] ToVector2(float[] f)
+    {
+        var v = new Vector2[f.Length / 2];
+        for (int i = 0; i < v.Length; i++) v[i] = new Vector2(f[i * 2], f[i * 2 + 1]);
+        return v;
+    }
+}

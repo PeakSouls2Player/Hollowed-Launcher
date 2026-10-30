@@ -39,6 +39,18 @@ public partial class LauncherRoot : Control
         multiplayer.Initialize(MultiplayerOptions(settings));
         tabs.AddChild(multiplayer);
 
+        // Automated screenshots for checking the UI without a person at the screen:
+        // DSC_SCREENSHOT=<file.png> [DSC_SCREENSHOT_DELAY=seconds] saves one frame, then quits.
+        if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shot)
+        {
+            double delay = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT_DELAY"), out var d) ? d : 8;
+            GetTree().CreateTimer(delay).Timeout += () =>
+            {
+                GetViewport().GetTexture().GetImage().SavePng(shot);
+                GetTree().Quit();
+            };
+        }
+
         // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
         launcher.StarterOverride = async (game, ct) =>
             await multiplayer.Hub.PrepareLaunchAsync(game, ct) is { } start ? new FuncStarter($"{multiplayer.Hub.ModeFor(game)} launch", () => start()) : null;
@@ -49,6 +61,7 @@ public partial class LauncherRoot : Control
             var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
             launcher.Booter = async (game, start, ct) =>
             {
+                if (!OperatingSystem.IsWindows()) return "Boot: skipped (Windows only)";
                 var result = await booter.BootAsync(game, start, ct: ct);
                 return $"Boot: {result.Outcome} ({result.Detail})";
             };

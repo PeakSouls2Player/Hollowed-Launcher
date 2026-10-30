@@ -75,8 +75,11 @@ public sealed class Ds3ModelTable
     }
 }
 
-/// <summary>One part placed on the character: the model, where it goes, and which of its meshes show.</summary>
-public sealed record PlacedPart(string Role, PartModel Model, Matrix4x4 Transform, IReadOnlyList<int> VisibleMeshes);
+/// <summary>
+/// One part placed on the character: the model, where it goes, which of its meshes show, and those meshes in the
+/// character's pose (<see cref="Meshes"/>[i] is the posed copy of Model.Meshes[VisibleMeshes[i]]).
+/// </summary>
+public sealed record PlacedPart(string Role, PartModel Model, Matrix4x4 Transform, IReadOnlyList<int> VisibleMeshes, IReadOnlyList<PartMesh> Meshes);
 
 public sealed record AssembledCharacter(IReadOnlyList<PlacedPart> Parts, IReadOnlyList<string> Notes);
 
@@ -102,11 +105,18 @@ public sealed class Ds3CharacterAssembler
 
     public Ds3ModelTable Table => _table;
 
-    /// <summary>Face and skin part. DS3's FC_M_0000 holds the whole bare body, split into mask groups.</summary>
-    public string FacePart { get; set; } = "FC_M_0000";
+    /// <summary>
+    /// Body and head parts under the armor, in DS3's facegen split: FC_M_0000 is the whole bare body (in mask groups),
+    /// FG_A_0100 the face, FG_A_1500/1600 the eyes, FG_A_20xx eyebrows, HR_A_xxxx hair. Helmets hide them through masks.
+    /// A part that is not found is skipped.
+    /// </summary>
+    public IReadOnlyList<string> BodyParts { get; set; } = ["FC_M_0000", "FG_A_0100", "FG_A_1500", "FG_A_1600", "FG_A_2001", "HR_A_0001"];
 
-    public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon)
+    public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null)
     {
+        pose ??= Pose.Rest;
+        var skeleton = _skeleton.Value;
+        var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
         var armor = new List<ArmorModel>();
         foreach (var (slot, id) in new[] { (SlotKind.Head, head), (SlotKind.Chest, chest), (SlotKind.Hands, hands), (SlotKind.Legs, legs) })
@@ -118,14 +128,22 @@ public sealed class Ds3CharacterAssembler
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups));
 
         var parts = new List<PlacedPart>();
-        void Add(string role, PartModel? model, Matrix4x4 transform)
+        void Add(string role, PartModel? model, Matrix4x4 transform, bool skin = true)
         {
             if (model == null) return;
             var visible = Enumerable.Range(0, model.Meshes.Count).Where(i => model.Meshes[i].MaskGroup < 0 || !hidden.Contains(model.Meshes[i].MaskGroup)).ToList();
-            parts.Add(new PlacedPart(role, model, transform, visible));
+            var meshes = visible.Select(i =>
+            {
+                var m = model.Meshes[i];
+                if (!skin || deltas.Count == 0) return m;
+                var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas);
+                return m with { Positions = p, Normals = n, Tangents = t };
+            }).ToList();
+            parts.Add(new PlacedPart(role, model, transform, visible, meshes));
         }
 
-        Add("Face", LoadPart(FacePart), Matrix4x4.Identity);
+        foreach (var body in BodyParts)
+            Add(body.StartsWith("FC", StringComparison.OrdinalIgnoreCase) ? "Face" : body, LoadPart(body), Matrix4x4.Identity);
         foreach (var a in armor)
         {
             if (a.ModelId == 0) continue;
@@ -135,7 +153,6 @@ public sealed class Ds3CharacterAssembler
             Add(a.Slot.ToString(), model, Matrix4x4.Identity);
         }
 
-        var skeleton = _skeleton.Value;
         if (skeleton == null && (rightWeapon ?? leftWeapon) != null) notes.Add("chr\\c0000.chrbnd.dcx not found: weapons are placed at the origin");
         foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
         {
@@ -143,9 +160,20 @@ public sealed class Ds3CharacterAssembler
             if (_table.WeaponModel(wid) is not int modelId) { notes.Add($"{role}: weapon row {wid} has no model id"); continue; }
             var model = LoadPart($"WP_A_{modelId:D4}");
             if (model == null) { notes.Add($"{role}: no parts file WP_A_{modelId:D4}"); continue; }
-            Add(role, model, skeleton?[bone] ?? Matrix4x4.Identity);
+            var at = skeleton?[bone] is { } bind ? bind * (deltas.TryGetValue(bone, out var d) ? d : Matrix4x4.Identity) : Matrix4x4.Identity;
+            Add(role, model, at, skin: false);
         }
         return new AssembledCharacter(parts, notes);
+    }
+
+    /// <summary>The part file of one armor piece or weapon (DS3 row), for item icons and item previews. Null when it has none.</summary>
+    public PartModel? ItemPart(DSCollection.Core.Model.ItemCategory category, int ds3Row)
+    {
+        if (category == DSCollection.Core.Model.ItemCategory.Weapon)
+            return _table.WeaponModel(ds3Row) is int w ? LoadPart($"WP_A_{w:D4}") : null;
+        if (category != DSCollection.Core.Model.ItemCategory.Armor || _table.Armor(ds3Row) is not { ModelId: > 0 } a) return null;
+        string prefix = a.Slot switch { SlotKind.Head => "HD", SlotKind.Chest => "BD", SlotKind.Hands => "AM", _ => "LG" };
+        return LoadPart($"{prefix}_M_{a.ModelId:D4}") ?? LoadPart($"{prefix}_A_{a.ModelId:D4}") ?? LoadPart($"{prefix}_F_{a.ModelId:D4}");
     }
 
     public PartModel? LoadPart(string name) => _cache.GetOrAdd(name.ToUpperInvariant(), n =>

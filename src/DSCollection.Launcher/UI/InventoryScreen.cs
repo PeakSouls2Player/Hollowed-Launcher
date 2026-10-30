@@ -6,6 +6,7 @@ using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Models;
 using DSCollection.Launcher.Model.Saves;
 using DSCollection.Launcher.Model.Stats;
+using DSCollection.Launcher.UI.Render;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
@@ -20,10 +21,7 @@ public partial class InventoryScreen : Control
     LauncherSettings _settings = null!;
     GameLauncher _launcher = null!;
     readonly CharacterLoader _loader = new();
-    readonly EquipmentRules _rules = new();
-    readonly PreviewItemMap _previewMap = new();
-    Task<Ds3CharacterAssembler?>? _assembler;
-    string? _assemblerProblem;
+    static EquipmentRules _rules => CharacterAssets.Rules;
 
     // State
     Game _shownGame;
@@ -32,7 +30,7 @@ public partial class InventoryScreen : Control
     LoadoutDraft? _draft;
     EquipSlot? _selectedSlot;
     readonly List<InventoryItem> _listed = [];
-    int _previewGeneration;
+    int _listVersion;
     bool _launching;
 
     // Widgets
@@ -65,8 +63,9 @@ public partial class InventoryScreen : Control
     public override void _Ready()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
+        CharacterAssets.Configure(_settings);
+        if (ItemIcons.Instance == null) AddChild(new ItemIcons { Name = "ItemIcons" });
         BuildLayout();
-        StartAssemblerLoad();
         LoadGame(_shownGame);
     }
 
@@ -170,7 +169,11 @@ public partial class InventoryScreen : Control
         _filter.TextChanged += _ => RefreshItemList();
         col.AddChild(_filter);
 
-        _items = new ItemList { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 220), AllowReselect = true };
+        _items = new ItemList
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 220), AllowReselect = true,
+            FixedIconSize = new Vector2I(56, 56), IconMode = ItemList.IconModeEnum.Left,
+        };
         _items.ItemSelected += i => ShowItemDetail((int)i);
         _items.ItemActivated += i => EquipListed((int)i);
         col.AddChild(_items);
@@ -230,29 +233,6 @@ public partial class InventoryScreen : Control
     }
 
     // ================================================================ loading
-
-    void StartAssemblerLoad()
-    {
-        var dirs = _settings.ResolveDs3DataDirs();
-        var regulation = _settings.ResolveDs3Regulation();
-        if (dirs.Count == 0 || regulation == null)
-        {
-            _assemblerProblem = dirs.Count == 0
-                ? "No unpacked DS3 data found (parts\\ and chr\\). Set Ds3DataDirs in launcher.json to show the real model."
-                : "No DS3 regulation (Data0.bdt) found. Set Ds3Regulation in launcher.json to show the real model.";
-            _assembler = Task.FromResult<Ds3CharacterAssembler?>(null);
-            return;
-        }
-        _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
-        {
-            try { return new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); }
-            catch (Exception ex)
-            {
-                _assemblerProblem = $"Could not read {System.IO.Path.GetFileName(regulation)}: {ex.Message}";
-                return null;
-            }
-        });
-    }
 
     void LoadGame(Game game)
     {
@@ -414,6 +394,7 @@ public partial class InventoryScreen : Control
         _selectedSlot = slot;
         _filter.Text = "";
         RefreshItemList();
+        RefreshPreview();
     }
 
     void OnDraftChanged(EquipSlot slot)
@@ -443,6 +424,7 @@ public partial class InventoryScreen : Control
         var candidates = _draft.Candidates(slot)
             .Where(i => filter.Length == 0 || (i.Name ?? "").Contains(filter, StringComparison.OrdinalIgnoreCase))
             .OrderBy(i => i.Name ?? "￿").ThenBy(i => i.Id);
+        int version = ++_listVersion;
         foreach (var item in candidates)
         {
             var where = _draft.SlotOf(item);
@@ -450,6 +432,11 @@ public partial class InventoryScreen : Control
             int index = _items.AddItem(ItemText(item) + suffix);
             if (where == slot) _items.SetItemCustomFgColor(index, LauncherTheme.Accent);
             _listed.Add(item);
+            ItemIcons.Instance?.Request(_draft.Game, item, tex =>
+            {
+                // The list may have been rebuilt while the icon rendered.
+                if (version == _listVersion && index < _items.ItemCount) _items.SetItemIcon(index, tex);
+            });
         }
         if (_listed.Count == 0) _items.AddItem("Nothing in your inventory fits this slot.", selectable: false);
     }
@@ -461,15 +448,18 @@ public partial class InventoryScreen : Control
         _equip.Disabled = false;
         var parts = new List<string> { $"{item.Category} · id {item.Id}" };
         if (item.Quantity > 1) parts.Add($"×{item.Quantity}");
-        if (_current != null && _current.Game != Game.Ds3 && _previewMap.ToDs3(_current.Game, item.Category, item.Id, item.Name) is null && item.Category is ItemCategory.Weapon or ItemCategory.Armor)
-            parts.Add("no DS3 model to preview");
+        bool modeled = item.Category is ItemCategory.Weapon or ItemCategory.Armor && _current != null && CharacterAssets.Ds3Row(_current.Game, item) != null;
+        if (item.Category is ItemCategory.Weapon or ItemCategory.Armor && !modeled) parts.Add("no DS3 model to preview");
         _itemDetail.Text = string.Join("  ·  ", parts);
+        // Inspect: the item alone on the stage, turning. Equipping (or Back) returns to the character.
+        if (modeled && _current != null) _view.ShowItem(_current.Game, item, ItemText(item));
     }
 
     void EquipListed(int index)
     {
         if (_draft == null || _selectedSlot is not EquipSlot slot || index < 0 || index >= _listed.Count) return;
         _draft.Equip(slot, _listed[index]);
+        RefreshPreview();
     }
 
     static string ItemText(InventoryItem item)
@@ -531,36 +521,8 @@ public partial class InventoryScreen : Control
 
     void RefreshPreview()
     {
-        int generation = ++_previewGeneration;
-        if (_draft == null || _current == null)
-        {
-            _view.ShowMannequin("No character loaded.");
-            return;
-        }
-        var game = _current.Game;
-        int? Ds3(EquipSlot slot)
-        {
-            var item = _draft[slot];
-            return item == null ? null : _previewMap.ToDs3(game, item.Category, item.Id, item.Name);
-        }
-        var ids = (Head: Ds3(new(SlotKind.Head, 0)), Chest: Ds3(new(SlotKind.Chest, 0)), Hands: Ds3(new(SlotKind.Hands, 0)),
-            Legs: Ds3(new(SlotKind.Legs, 0)), Right: Ds3(new(SlotKind.RightHand, 0)), Left: Ds3(new(SlotKind.LeftHand, 0)));
-        _view.SetStatus("Loading model…");
-        var assemblerTask = _assembler!;
-        _ = Task.Run(async () =>
-        {
-            var assembler = await assemblerTask.ConfigureAwait(false);
-            AssembledCharacter? built = null;
-            string? error = null;
-            try { built = assembler?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left); }
-            catch (Exception ex) { error = ex.Message; }
-            Callable.From(() =>
-            {
-                if (generation != _previewGeneration) return;
-                if (built != null) _view.ShowCharacter(built);
-                else _view.ShowMannequin(error ?? _assemblerProblem ?? "3D preview unavailable.");
-            }).CallDeferred();
-        });
+        if (_draft == null || _current == null) _view.ShowMannequin("No character loaded.");
+        else _view.ShowLoadout(_draft);
     }
 
     // ================================================================ launch
