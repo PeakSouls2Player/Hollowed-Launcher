@@ -26,6 +26,10 @@ static uint8_t g_code[256] = {
     0xcc, 0xcc,
     // Logo site (offset 60): e8 rel32 90 4d 8b c7 49 8b d4 48 8b c8 e8 rel32
     0xe8, 5, 6, 7, 8, 0x90, 0x4d, 0x8b, 0xc7, 0x49, 0x8b, 0xd4, 0x48, 0x8b, 0xc8, 0xe8, 5, 6, 7, 8,
+    0xc7, 0x44, 0x24, 0x50, 0x01, 0x00, 0x00, 0x00,
+    // Look-alike site (as on 1.15.2) that must stay untouched: same 20 bytes, then [rsp+20h]
+    0xe8, 5, 6, 7, 8, 0x90, 0x4d, 0x8b, 0xc7, 0x49, 0x8b, 0xd4, 0x48, 0x8b, 0xc8, 0xe8, 5, 6, 7, 8,
+    0xc7, 0x44, 0x24, 0x20, 0x01, 0x00, 0x00, 0x00,
 };
 
 static void SetRel(int at, int instrLen, const void* target) {
@@ -76,7 +80,8 @@ int main() {
         if (phase == World && GetTickCount64() - loadStart > 6000) break;
         Sleep(16);
     }
-    bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0;
+    // Only the real site is patched; the look-alike at 88 keeps its call.
+    bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0 && g_code[88] == 0xe8;
     printf("FAKEGAME end phase=%s logo_patched=%d alpha_in_menu=%d alpha_at_end=%d\n", names[phase], patched,
            alphaInMenu, alphaOf());
     return phase == World && patched ? 0 : 1;

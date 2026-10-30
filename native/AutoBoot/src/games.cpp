@@ -41,9 +41,11 @@ GameState::GameState(GameId game) : game_(game) {
                 {"Loading", "c6 05 ? ? ? ? ? e8 ? ? ? ? 84 c0 0f 94 c0 e9", 2, 7},
             };
             // call X; nop; mov r8,r15; mov rdx,r12; mov rcx,rax; call Y  ->  zero the two
-            // out-pointers so the logo step is never created (bladecoding's patch).
+            // out-pointers so the logo step is never created (bladecoding's patch). On 1.15.2 the
+            // 20 bytes alone match twice; the logo site is the one followed by
+            // mov dword [rsp+50h],1 (its call targets equal bladecoding's 1.13-1.15 bytes).
             logoPatches_ = {
-                {"ds3-nologo", "e8 ? ? ? ? 90 4d 8b c7 49 8b d4 48 8b c8 e8 ? ? ? ?",
+                {"ds3-nologo", "e8 ? ? ? ? 90 4d 8b c7 49 8b d4 48 8b c8 e8 ? ? ? ? c7 44 24 50 01 00 00 00",
                  {0x48, 0x31, 0xC0, 0x48, 0x89, 0x02, 0x49, 0x89, 0x04, 0x24,
                   0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90}},
             };

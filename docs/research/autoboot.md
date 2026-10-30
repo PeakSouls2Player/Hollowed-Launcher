@@ -22,7 +22,7 @@ Files: `%LOCALAPPDATA%\DSCollection\autoboot\` holds `dscboot-<hash>.dll` (hashe
 | # | Claim | Status | Evidence |
 |---|---|---|---|
 | 1 | DS3 logo step can be removed with a 20-byte patch at `E8 ?? ?? ?? ?? 90 4D 8B C7 49 8B D4 48 8B C8 E8 ?? ?? ?? ??` | **Observed by others** for 1.04 and 1.08 to 1.15 | bladecoding/DarkSouls3RemoveIntroScreens (MIT), `dllmain.cpp`. The same original bytes (minus the call targets) appear in every version listed there |
-| 2 | That pattern is unique in DS3 1.15.x once Arxan has unpacked the code | **Unknown** | The DLL applies the patch only on exactly one match and logs the result. First real boot answers it |
+| 2 | That pattern is unique in DS3 1.15.x once Arxan has unpacked the code | **Observed false** on 1.15.2 (2026-10-30) | The unpacked image (dumped by the DLL on a real boot) has two matches, exe+0xba7fd8 and exe+0xbf43ef, so the patch was skipped. The second has the same call rel32s as bladecoding's 1.13 to 1.15 bytes (`1C BA FB FF`, `0D BA FB FF`) and is followed by `mov dword [rsp+50h],1`; the pattern now includes those 8 bytes and matches only it. Whether patching it in time removes the logos on the real game is **unknown** until the next boot log says `logo patch ds3-nologo applied` |
 | 3 | DS3 `[[WorldChrMan]+0x80]` (PlayerIns) is null on the title and menu, set in the world | **Observed by others** | SoulMemory `DarkSouls3.cs` (`playerIns` scan, `IsPlayerLoaded`) |
 | 4 | DSR `[[WorldChrManImp]+0x68]` behaves the same | **Observed by others** | SoulMemory `Remastered.cs` |
 | 5 | DS2 SotFS `[[GameManagerImp]+0xD0]` is null outside the world | **Inferred** | SoulMemory reads position and attributes through it, but has no `IsPlayerLoaded` for DS2. Needs one boot log |

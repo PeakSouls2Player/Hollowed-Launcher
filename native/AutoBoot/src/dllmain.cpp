@@ -128,6 +128,11 @@ static bool TryLogoPatches(const GameState& state) {
     for (const auto& patch : state.LogoPatches()) {
         auto pattern = ParsePattern(patch.pattern);
         auto matches = FindAll(image, pattern, 2);
+        if (matches.size() > 1) {
+            static bool logged = false;
+            if (!logged) Log("logo patch %s: pattern matches more than once, not applied", patch.name);
+            logged = true;
+        }
         if (matches.size() != 1) continue;  // not unpacked yet, already patched, or ambiguous
         std::string error;
         if (PatchCode(matches[0], patch.bytes.data(), patch.bytes.size(), error)) {
