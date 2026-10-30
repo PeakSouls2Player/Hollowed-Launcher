@@ -241,6 +241,8 @@ public sealed class GameHistory
     public int? NewGamePlus { get; set; }
     public long? SoulMemory { get; set; }
     public List<string> BossesDefeated { get; set; } = [];
+    /// <summary>Lit bonfires as last read (GameCharacter.BonfiresLit); like bosses, they only accumulate.</summary>
+    public List<int> BonfiresLit { get; set; } = [];
     public List<string> LastSyncNotes { get; set; } = [];
     public DateTimeOffset? LastReadUtc { get; set; }
 }

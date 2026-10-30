@@ -86,7 +86,9 @@ public partial class LauncherRoot : Control
         _inventory.Initialize(_settings, _launcher);
         AddPage(_inventory);
 
-        AddPage(new BonfiresPage());
+        var bonfires = new BonfiresPage(_roster, _settings);
+        bonfires.WorldFocused += SetWorld;
+        AddPage(bonfires);
 
         _bosses = new BossesPage(_roster, _world);
         _bosses.WorldFocused += SetWorld;

@@ -828,6 +828,7 @@ public sealed class Migrator
         h.SoulMemory = c.SoulMemory;
         // Boss defeats only accumulate: a flag the reader cannot see now is not a boss coming back to life.
         foreach (var b in c.BossesDefeated) if (!h.BossesDefeated.Contains(b)) h.BossesDefeated.Add(b);
+        foreach (var b in c.BonfiresLit) if (!h.BonfiresLit.Contains(b)) h.BonfiresLit.Add(b);
         h.LastSyncNotes = notes.ToList();
         h.LastReadUtc = DateTimeOffset.UtcNow;
     }

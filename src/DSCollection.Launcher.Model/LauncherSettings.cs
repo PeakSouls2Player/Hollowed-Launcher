@@ -33,6 +33,12 @@ public sealed class LauncherSettings
     public Game ShownGame { get; set; } = Game.Ds3;
 
     /// <summary>
+    /// Difficulty preset (docs/research/difficulty-tiers.md). Off by default: enemies stay vanilla and tiers are only
+    /// shown. Scaled and Hard are single-player only and only make areas harder.
+    /// </summary>
+    public DSCollection.Core.Difficulty.DifficultyPreset Difficulty { get; set; } = DSCollection.Core.Difficulty.DifficultyPreset.Off;
+
+    /// <summary>
     /// Unpacked DS3 data folders (each with parts\ and chr\, as UXM or BonfireCollection leaves them) for the 3D
     /// preview, searched in order. Default: Bonfire Collection's build (its DS2 armor), its unpacked DS3, then the
     /// DS3 install's Game folder.
