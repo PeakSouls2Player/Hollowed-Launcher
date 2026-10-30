@@ -1,6 +1,7 @@
 // Tests the minimap file format without Windows: g++ -std=c++17 -Isrc test/minimap_data_test.cpp
 // src/minimap_data.cpp -o /tmp/mdt && /tmp/mdt  (exit code 0 = pass)
 #include <cmath>
+#include <vector>
 #include <cstdio>
 
 #include "minimap_data.h"
@@ -34,6 +35,16 @@ int main() {
     CHECK(single.Valid() && single.floors.size() == 1 && single.floors[0].png == "m31_00_00_00.png");
     CHECK(single.PickFloor(-500) == 0 && single.PickFloor(500) == 0);
     CHECK(!ParseBlockMap("floor 0 0 1 a.png").Valid());                      // no map line
+    // Picking the block from the position (DS3/DSR share one world frame).
+    std::vector<BlockMap> maps = {
+        ParseBlockMap("map big 0 1000 1 1000 1000\nfloor 0 -100 100 big.png"),
+        ParseBlockMap("map small 100 900 1 200 200\nfloor 0 -100 100 small.png"),
+        ParseBlockMap("map high 100 900 1 200 200\nfloor 0 200 300 high.png"),
+    };
+    CHECK(PickBlock(maps, 150, 0, 850) == 1);     // inside all three: band first, then smallest
+    CHECK(PickBlock(maps, 150, 250, 850) == 2);   // only "high" has the band
+    CHECK(PickBlock(maps, 500, 0, 100) == 0);     // only the big one holds it
+    CHECK(PickBlock(maps, -5, 0, 100) == -1);     // outside everything
     CHECK(MapIdFromDecimal(30010000) == "m30_01_00_00");
     CHECK(MapIdFromDecimal(40000000) == "m40_00_00_00");
     CHECK(MapIdFromDecimal(0).empty());

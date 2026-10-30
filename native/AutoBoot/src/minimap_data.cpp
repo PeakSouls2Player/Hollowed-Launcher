@@ -49,6 +49,28 @@ BlockMap ParseBlockMap(const std::string& text) {
     return m;
 }
 
+int PickBlock(const std::vector<BlockMap>& maps, float x, float y, float z) {
+    int best = -1;
+    bool bestBand = false;
+    double bestArea = 0;
+    for (size_t i = 0; i < maps.size(); i++) {
+        const BlockMap& m = maps[i];
+        if (!m.Valid()) continue;
+        float px, py;
+        m.ToPixel(x, z, px, py);
+        if (px < 0 || py < 0 || px >= m.width || py >= m.height) continue;
+        bool band = false;
+        for (const Floor& f : m.floors) band = band || (y >= f.minY - 2 && y <= f.maxY + 2);
+        double area = static_cast<double>(m.width) * m.height * m.metresPerPixel * m.metresPerPixel;
+        if (best < 0 || (band && !bestBand) || (band == bestBand && area < bestArea)) {
+            best = static_cast<int>(i);
+            bestBand = band;
+            bestArea = area;
+        }
+    }
+    return best;
+}
+
 std::string MapIdFromDecimal(int id) {
     if (id <= 0) return {};
     char buf[16];

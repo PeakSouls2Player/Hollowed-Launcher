@@ -35,6 +35,11 @@ struct BlockMap {
 // Parses the text of a .minimap.txt; unknown lines are ignored. Valid() says if it is usable.
 BlockMap ParseBlockMap(const std::string& text);
 
+// DS3 and DSR blocks share one world frame, so the block can be found from the position:
+// among the maps whose pixel rectangle holds (x, z), prefer one with a floor band holding
+// y +-2, then the smallest rectangle. Returns the index into maps, or -1.
+int PickBlock(const std::vector<BlockMap>& maps, float x, float y, float z);
+
 // "m30_01_00_00" from the game's map id: DS3 keeps it as one int, e.g. 30010000.
 std::string MapIdFromDecimal(int id);
 

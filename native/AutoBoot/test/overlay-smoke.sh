@@ -30,7 +30,9 @@ mkdir -p "$WORK/maps/ds3"
 printf 'map m40_00_00_00 -100 100 0.5 400 400\nfloor 0 -20 20 m40_00_00_00.f0.png\n' > "$WORK/maps/ds3/m40_00_00_00.minimap.txt"
 convert -size 400x400 xc:'#2a241c' -fill '#6e5a33' -draw 'rectangle 40,40 360,360' -fill '#2a241c' -draw 'rectangle 60,60 340,340' \
   -fill '#8f8676' -draw 'circle 200,200 200,215' -fill '#c9a55c' -draw 'rectangle 195,0 205,400' "$WORK/maps/ds3/m40_00_00_00.f0.png"
-printf '[minimap]\r\ndir = Z:%s\r\nmap_chain = 0x1E00\r\nprobe = 1\r\n' "$(echo "$WORK/maps" | tr / '\\')" >> "$WORK/dscboot.ini"
+printf '[minimap]\r\ndir = Z:%s\r\nprobe = 1\r\n' "$(echo "$WORK/maps" | tr / '\\')" >> "$WORK/dscboot.ini"
+# The self-test run finds the block from the position (no map id), like real DS3 for now.
+[ -z "${SELFTEST:-}" ] && printf 'map_chain = 0x1E00\r\n' >> "$WORK/dscboot.ini"
 export DISPLAY=:97 WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine-overlay}
 Xvfb :97 -screen 0 1280x720x24 >/dev/null 2>&1 & XVFB=$!
 sleep 1

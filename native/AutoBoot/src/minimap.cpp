@@ -279,6 +279,34 @@ bool LastPosition(float out[3]) {
     return true;
 }
 
+// Every block's .minimap.txt for the game (not the images), so the block can be picked from
+// the position when the game's own map id isn't known. Re-read every minute: the launcher
+// may draw the maps while the game runs.
+static std::vector<BlockMap> g_index;
+
+static void IndexBlocks(const std::string& game) {
+    static ULONGLONG last = 0;
+    ULONGLONG now = GetTickCount64();
+    if (last && now - last < 60000) return;
+    last = now;
+    std::vector<BlockMap> maps;
+    std::wstring folder = g_config.dir + L"\\" + std::wstring(game.begin(), game.end()) + L"\\";
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((folder + L"*.minimap.txt").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            std::string text;
+            if (ReadWholeFile(folder + fd.cFileName, text)) {
+                BlockMap m = ParseBlockMap(text);
+                if (m.Valid()) maps.push_back(m);
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (maps.size() != g_index.size()) Log("minimap: %zu %s block maps found", maps.size(), game.c_str());
+    g_index.swap(maps);
+}
+
 void Tick(const std::string& game) {
     if (!Enabled()) return;
     static bool comReady = false;
@@ -291,6 +319,13 @@ void Tick(const std::string& game) {
     int32_t raw = 0;
     if (player && Walk(player, g_config.mapChain, at) && ReadI32(at, raw)) mapId = MapIdFromDecimal(raw);
     if (player && g_config.probe) Probe(player, GetTickCount64());
+    // No map id from the game: DS3 and DSR blocks share one world frame, so the position picks
+    // the block (DS2's blocks each have their own frame and need the id).
+    if (mapId.empty() && have && game != "ds2") {
+        IndexBlocks(game);
+        int i = PickBlock(g_index, p[0], p[1], p[2]);
+        if (i >= 0) mapId = g_index[static_cast<size_t>(i)].mapId;
+    }
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         if (have && g_havePos) {
