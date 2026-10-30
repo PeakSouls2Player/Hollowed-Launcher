@@ -13,7 +13,7 @@ namespace DSCollection.Launcher.UI;
 
 /// <summary>
 /// The main scene and the shell around every page: the world backdrop and its music, the title screen, the top
-/// navigation (Home, Character, Bonfires, Bosses, Multiplayer, Settings) with page transitions, and the travel curtain.
+/// navigation (Home, Character, Bonfires, Map, Bosses, Multiplayer, Settings) with page transitions, and the travel curtain.
 /// Wires the launch to the pre-launch steps, the Multiplayer tab's online modes and the skip-title boot DLL.
 /// See docs/launcher-ux.md for the design.
 /// </summary>
@@ -21,9 +21,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Bonfires", "Bosses", "Multiplayer", "Settings"];
+    static readonly string[] Pages = ["Home", "Character", "Bonfires", "Map", "Bosses", "Multiplayer", "Settings"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.35f, 0.45f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.35f, 0.4f, 0.45f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -38,6 +38,7 @@ public partial class LauncherRoot : Control
     readonly List<Control> _pages = [];
     HomePage _home = null!;
     BossesPage _bosses = null!;
+    MapPage _map = null!;
     InventoryScreen _inventory = null!;
     LaunchCurtain _curtain = null!;
     int _page = -1;
@@ -95,6 +96,11 @@ public partial class LauncherRoot : Control
         var bonfires = new BonfiresPage(_roster, _settings);
         bonfires.WorldFocused += SetWorld;
         AddPage(bonfires);
+
+        _map = new MapPage(_roster, _settings, _world);
+        _map.WorldFocused += SetWorld;
+        _map.TravelRequested += g => _ = TravelAsync(g);
+        AddPage(_map);
 
         _bosses = new BossesPage(_roster, _world);
         _bosses.WorldFocused += SetWorld;
@@ -202,6 +208,7 @@ public partial class LauncherRoot : Control
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
+        if (page == _map) _map.Show(_world);
 
         if (old == null || instant)
         {
@@ -243,6 +250,7 @@ public partial class LauncherRoot : Control
     {
         _audio.ApplyVolumes(_ui);
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
+        _map.ReduceMotion = _ui.ReduceMotion;
         var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
         if (DisplayServer.WindowGetMode() != mode && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Maximized | _ui.Fullscreen)
             DisplayServer.WindowSetMode(mode);
