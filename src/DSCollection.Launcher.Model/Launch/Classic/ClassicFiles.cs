@@ -34,6 +34,22 @@ public static class ClassicFiles
     public static string SaveId(Game game) => "save/" + SaveLocations.GameFileName(game);
 
     /// <summary>
+    /// Why Classic can't start <paramref name="game"/> because of a mod installed by hand in its exe folder
+    /// (<paramref name="exeDir"/>), in words for the player; null when there is none. Today: Echoes of Lordran's manual
+    /// DS2 install (dinput8.dll and lordran\ in Game\), which would load the mod in every DS2 start, Classic included.
+    /// </summary>
+    public static string? ManualInstallProblem(Game game, string exeDir)
+    {
+        if (game != Game.Ds2) return null;
+        bool dll = File.Exists(Path.Combine(exeDir, "dinput8.dll")), dir = Directory.Exists(Path.Combine(exeDir, "lordran"));
+        if (!dll && !dir) return null;
+        string what = dll && dir ? "dinput8.dll and the lordran folder" : dll ? "dinput8.dll" : "the lordran folder";
+        return $"Classic plays Dark Souls II as it ships, but Echoes of Lordran is installed by hand in {exeDir} ({what}), so DS2 would still load the mod. " +
+            $"Move {(dll && dir ? "both" : "it")} out of that folder (for example into C:\\Modding\\EchoesOfLordran\\game-folder-files\\DS2-Game), " +
+            "or play DS2 in Cross Mode, which loads the mod for its sessions only. Nothing was moved.";
+    }
+
+    /// <summary>
     /// The entries for a Classic launch of <paramref name="game"/>. <paramref name="collectionSave"/> is the save the
     /// Collection plays in that game (<see cref="CollectionSaveOf"/>); null when there is none yet.
     /// </summary>

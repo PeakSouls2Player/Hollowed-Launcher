@@ -195,6 +195,7 @@ public sealed class ModMountWiring
         }
         if (mode == PlayMode.Classic)
         {
+            if (ClassicFiles.ManualInstallProblem(game, folder) is { } manual) return StepResult.Abort(manual);
             var b = engine.EnsureBaseline(game, folder);
             if (!b.Ok) return StepResult.Abort($"Classic needs the stock {Short(game)} files: {b.Message}");
             if (b.Log.Count > 0) notes.Add(b.Message);

@@ -427,7 +427,7 @@ public partial class LauncherRoot : Control
         try
         {
             string? save = ClassicFiles.CollectionSaveOf(game, _settings);
-            return PlayModeGuide.For(game, ClassicFiles.For(game, _settings, save), save, _profiles);
+            return PlayModeGuide.For(game, ClassicFiles.For(game, _settings, save), save, _profiles, _settings.ExeDirOf(game));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {

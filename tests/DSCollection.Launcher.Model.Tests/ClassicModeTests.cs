@@ -247,4 +247,22 @@ public sealed class ClassicModeTests : IDisposable
         Assert.Equal(PlayMode.Classic, LauncherSettings.Load(path).PlayMode);
         Assert.Equal(PlayMode.Collection, new LauncherSettings().PlayMode);
     }
+
+    [Fact]
+    public void Ds2_classic_names_echoes_manual_install_and_what_to_do()
+    {
+        string game = Path.Combine(_dir, "ds2", "Game");
+        Directory.CreateDirectory(game);
+        Assert.Null(ClassicFiles.ManualInstallProblem(Game.Ds2, game));
+        Write(Path.Combine(game, "dinput8.dll"), "echoes loader");
+        Directory.CreateDirectory(Path.Combine(game, "lordran"));
+        string why = ClassicFiles.ManualInstallProblem(Game.Ds2, game)!;
+        Assert.Contains("dinput8.dll and the lordran folder", why);
+        Assert.Contains("Move both out", why);
+        Assert.Contains("Cross Mode", why);
+        Assert.Null(ClassicFiles.ManualInstallProblem(Game.Ds3, game));
+        var guide = PlayModeGuide.For(Game.Ds2, [], null, Switch(), game);
+        Assert.True(guide.Blocked);
+        Assert.Contains("can't start in Classic", guide.Status);
+    }
 }
