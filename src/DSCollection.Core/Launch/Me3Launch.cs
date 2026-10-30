@@ -107,8 +107,13 @@ public sealed class Me3Launch
         string root = SaveRoot;
         var folders = Directory.Exists(root) ? Directory.GetDirectories(root) : [];
         if (folders.Any(f => File.Exists(Path.Combine(f, Options.Savefile)))) return null;
-        return $"The DS3 Collection save {Options.Savefile} is not in any folder under {root}. me3 would make it as a copy of " +
-            "DS30000.sl2 (Classic's save), so the launch is refused. Put the Collection's save there first.";
+        // Polish audit: it said "Put the Collection's save there first" without saying how; nothing in the launcher makes it.
+        string where = folders.FirstOrDefault(f => File.Exists(Path.Combine(f, "DS30000.sl2"))) is { } account
+            ? $"{Path.Combine(account, "DS30000.sl2")} to {Path.Combine(account, Options.Savefile)}"
+            : $"your account folder's DS30000.sl2 (under {root}) to {Options.Savefile} beside it";
+        return $"The DS3 Collection save {Options.Savefile} is not in any folder under {root}. me3 would make it silently as a copy of " +
+            "DS30000.sl2 (Classic's save), so the launch is refused. Make it once yourself: quit DS3, then copy " + where +
+            ". Classic's save stays as it is; the copy starts with Classic's characters, and DS3 Cross Mode plays only the copy.";
     }
 
     /// <summary>The account folders that have the game's own save but not the Collection's (me3 would copy DS30000.sl2 there if that account plays).</summary>

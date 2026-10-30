@@ -11,11 +11,11 @@ input was sent to the PC, and no real save, `C:\Modding\DSCollection` or real/pa
 |---|---|
 | `dotnet build DSCollection.slnx` | **0 errors** (observed). Warnings: only the known NU1510 package-pruning ones (and the CA1416/CA2022 ones in Release). |
 | Launcher.Model.Tests | **299 passed, 0 failed, 2 skipped** of 301 (observed, Linux). |
-| Core.Tests | **488 passed, 2 failed, 3 skipped** of 493 alone, and 489 passed / 1 failed in the whole-solution `dotnet test DSCollection.slnx` run (observed, Linux). The failures are `GameCloserTests` only, see below; not skipped. |
+| Core.Tests | **488 passed, 2 failed, 3 skipped** of 493 alone, and 489 passed / 1 failed in the whole-solution `dotnet test DSCollection.slnx` run (observed, Linux). The failures are `GameCloserTests` only, see below; not skipped at the time. (Polish audit: since `064071f` they are `[WindowsFact]`, so off Windows all four are skipped, not failed; observed.) |
 | `dsc` for Windows | `dotnet publish src/dsc -c Release -r win-x64 --self-contained true -o /tmp/dsc-win`: worked (the runtime pack downloaded; observed). 254 files, 96 MB. On the PC at `C:\Modding\scratch\round6\dsc\` (`dsc.exe` SHA-256 `5f767ab1…614ec`, `dsc.dll` `c16bd0b3…7ea7f`, checked on the PC after unzip). Not run on Windows (unknown). |
 | `modmount-dryrun.ps1` | Updated in place (`C:\Modding\scratch\modmount\`) to find and run `C:\Modding\scratch\round6\dsc\dsc.exe` directly; the old version is kept as `C:\Modding\scratch\round6\modmount-dryrun.ps1.before-round6`. Not parsed by PowerShell here (no pwsh; unknown). |
 
-### The two GameCloserTests failures (Linux only, reported, not skipped)
+### The two GameCloserTests failures (Linux only; skipped off Windows since `064071f`)
 
 `SaveQuiet_is_false_for_a_save_held_open_for_writing_or_missing` and `A_game_whose_save_never_goes_quiet_is_left_running`
 hold the save open with `FileAccess.ReadWrite, FileShare.ReadWrite` and expect `SaveQuiet` to see it as busy.
@@ -94,7 +94,10 @@ PC should pass. If the save-quiet check is ever meant to work off Windows, it ne
 - **Decisions still with the lead:** DSR's first launch still asks (HAVAL slot 5 and Achilles slot 2 are both fresh);
   a `launcher.json` whose DS3 `SavePath` names `DS30000.sl2` refuses every DS3 Collection launch; DS3 via Seamless Co-op
   (`.co2`) or a `LaunchProgram` in Collection is refused by the same rule (unknown whether that route is used); a direct
-  start from a packaged launcher puts the game inside the package.
+  start from a packaged launcher puts the game inside the package. Nothing in the launcher or dsc makes a missing
+  `BonfireCollection.sl2`: since the polish audit the refusals (`Me3Launch.SavefileProblem`, `CollectionSave.Problem`)
+  tell the player to copy the account folder's `DS30000.sl2` to it once by hand (Classic's file stays as it is; the copy
+  starts with Classic's characters). Whether the launcher should make that copy itself, after a confirm, is open.
 - **Known gaps left as they are (inferred):** auto-confirm stores a template during a dry run; exceptions from
   `TryAutoConfirm` other than the caught ones abort the launch (nothing written); `CollectionSaveNameFrom` may add a
   `Games` entry from a worker thread when `launcher.json` has no DS3 key; a DS2 relaunch through Steam ends the
@@ -115,16 +118,18 @@ AOT `dsc-framegen.exe`), so it ignores `DSC_DATA_DIR`. Unverified on Windows: th
 
 **Skip-title thread.** `GameBooter` (direct-start work) now boots the pid the start returns when that process is the game
 itself (name check), and searches by name as before when the start returns a launcher (me3, ds2sc); early injection is
-opt-in and the call site must set `GameBooter.EarlyInjection` (nothing reads `DirectStartOptions.EarlyInjection`).
+opt-in and the call site must set `GameBooter.EarlyInjection` from `LauncherSettings.DirectStartEarlyInjection` (the
+dead `DirectStartOptions.EarlyInjection`, which nothing read, is removed: polish audit).
 `GameBooter.DefaultWorkDir` is `AppDataPaths.Autoboot`, so with `DSC_DATA_DIR` set `dscboot.log` and `boot-times.tsv`
 move there; the minimap still reads `%LocalAppData%\DSCollection\maps`. The three in-game checks are
-`docs/research/direct-start.md` section 5. The published `dsc.exe` has no `dsc boot --start direct` yet (that line is
-not in `BootCommand.cs`); `--start "<exe path>"` starts the exe without the Steam variables.
+`docs/research/direct-start.md` section 5. When this was written `BootCommand.cs` had no `dsc boot --start direct`; it has now
+(observed in the polish audit: `--start direct` starts DSR or DS2 through `DirectStart`; DS3 is refused as a usage error).
+Whether the published `dsc.exe` (`5f767ab1…`) has it is unknown. `--start "<exe path>"` starts the exe without the Steam variables.
 
 **Loading-speed thread.** Collection DSR/DS2 now skip the `steam://` round trip (direct exe start; on by default: `GameLauncher.DirectStartOptions` is
 `DirectStartOptions.Default`, `Enabled = true`, observed, so it applies even before any call-site line;
-`LauncherSettings.DirectStart`/`DirectStartEarlyInjection` to turn it off from `launcher.json` are not added yet,
-direct-start.md section 3). Early injection (at most 2 s after the loader settles) is the other lever: compare
+`"DirectStart": false` in `launcher.json` turns it off: `LauncherSettings.DirectStart`, read by `GameLauncher`'s
+constructor through `DirectStartSettings()`, observed in the polish audit). Early injection (at most 2 s after the loader settles) is the other lever: compare
 `to_dll_ms` / `to_world_ms` in `boot-times.tsv` with it on and off (check 3). No timing was measured here (unknown).
 
 **UI thread (Godot, `LauncherRoot.cs`, not compiled here).** Apply in one edit, against `f108979`:
@@ -133,9 +138,10 @@ the "Round 6 call site" section below (the `Install` block with
 deleting lines 245-248, `RunAfterExitAsync` at 562 and 593-595); the `_Ready` first lines
 (`AppDataPaths.Warning` and `PackagedDataMigration.RunAtStartup()`); `SettingsPage.cs:145` appends
 `AppDataPaths.Warning`; `LauncherRoot.cs:671` becomes `AppDataPaths.Combine("mod")`; direct start:
-`_launcher.DirectStartOptions = _settings.DirectStartSettings();` after `new GameLauncher` and
-`new GameBooter(dll, GameBooter.DefaultWorkDir) { EarlyInjection = _settings.DirectStartEarlyInjection }` (needs the
-`LauncherSettings` lines of direct-start.md section 3 first). Note: direct start is already on with no UI line (the model default); without the settings lines it can only be turned off in code. Show the DS3 way-out refusal text as it is: it names the
+`new GameBooter(dll, GameBooter.DefaultWorkDir) { EarlyInjection = _settings.DirectStartEarlyInjection }` (the
+`LauncherSettings` lines are in the tree). No `_launcher.DirectStartOptions = ...` line is needed: `new GameLauncher(_settings)`
+already takes `launcher.json`'s `DirectStart` (observed in the polish audit), so direct start is on by default and
+`"DirectStart": false` turns it off without code. Show the DS3 way-out refusal text as it is: it names the
 `dsc character create ... --replace` command. Decide the DSR auto-confirm (`TemplateAutoConfirm.YoungestFreshCharacter`
 or keep asking).
 
@@ -225,9 +231,8 @@ Add `using DSCollection.Core.Common;` for `AppDataPaths`.
         _readBack = _wiring.ReadBack;
 ```
 
-`OneCharacterService.CollectionSaveName` comes with the DS3 save guard work, which is not committed in this tree
-(observed: it is in the working tree's `OneCharacterService.cs`, not in `HEAD`). If that work lands, keep the
-initializer; if it does not, drop it (the line would not compile). Without it, a `Ds3Savefile` set in `launcher.json`
+`OneCharacterService.CollectionSaveName` came with the DS3 save guard work, which is committed (`7724fac`; observed in the
+polish audit), so keep the initializer. Without it, a `Ds3Savefile` set in `launcher.json`
 makes me3 play that file while the save write and the read-back keep `BonfireCollection.sl2` (inferred; the mismatch is
 shown in `WiringVerifyTests.The_call_site_must_pass_the_settings_ds3_savefile_...`, observed).
 
@@ -272,7 +277,10 @@ right, because `LaunchAsync` only throws here after every step ran, including th
 
 Keep the `ProvisionQuestion` fallback lines as they are. The question now comes only when there are several fresh
 characters, none, a damaged stored template, or a save the launcher did not find as the player's own. In that case it is
-the only text the player sees: there is still no Yes button.
+the only text the player sees: there is still no Yes button. Since the polish audit a Yes/No question's text says why
+the launcher did not answer it itself and how to answer it (`dsc character template --game <g> --save "<save>" --accept`,
+or, with several fresh characters, deleting all but one in the game's load menu), so `_launchFailure = question.Text`
+needs no change.
 
 ### Michael's DSR save still asks (observed)
 
@@ -282,7 +290,11 @@ the only text the player sees: there is still no Yes button.
 The decided rule is "exactly one, else the question". With the call site above:
 
 - **DS2:** the first launch starts.
-- **DSR:** the first launch still stops with the question, and its text names both slots.
+- **DSR:** the first launch still stops with the question. Before the polish audit its text named HAVAL only, and the
+  two-slot reason was only in `rep.Problems[1]` (observed). Now the text names both fresh slots, says the launcher does
+  not choose between them, and says how to answer: `dsc character template --game dsr --save "<DRAKS0005.sl2>" --accept`
+  (`--slot N` for another), or delete all but one fresh DSR character in the load menu (observed in
+  `TemplateAutoConfirmTests.The_first_dsr_question_names_both_fresh_characters_and_says_how_to_answer_it`).
 
 There are two ways to let DSR start without asking. This is a decision for the lead:
 
@@ -329,3 +341,183 @@ There are two ways to let DSR start without asking. This is a decision for the l
 - **`dsc character` keeps asking.** It builds its provisioner without `Install`, so `dsc character template` still asks
   and `--accept` still answers (inferred from `CharacterCommands.cs`). Integration (round 6) changed one thing there: the
   service now takes DS3's Collection save name from `<--dir>\launcher.json` (see "Integration edits" below).
+
+## Audit pass (round 6b)
+
+Four audit threads (saves, online, mount, polish) each audited one area, fixed what they could in a private copy and
+copied their files back. This pass integrated the four in this tree. Labels: **observed** (seen in a test or a run
+here), **inferred** (read from the code, not run), **unknown** (not checked; mostly Windows and Godot). Nothing ran on
+Windows, no game was started, the Godot project was not built, and nothing is committed.
+
+### Integration result
+
+- `dotnet build DSCollection.slnx`: 0 errors (observed).
+- `dotnet test DSCollection.slnx`, with copies of `data/saves` present, on a tmpfs copy of this tree (the root disk had
+  about 1 GB free; TMPDIR on tmpfs): Launcher.Model.Tests 337 passed, 0 failed, 2 skipped of 339; Core.Tests 525 passed,
+  0 failed, 7 skipped of 532. Four full runs in a row after the two integration fixes below were all green (observed).
+  The skips: `GameCloserTests` x4 (Windows only), the two `DifficultyWriterTests` and `ClassicRealFilesTests` /
+  `StagedLayoutTests` that need real game files, and `Ds2BossFlagsTests.ThirdPartySampleIfPresent`.
+- `data/saves` SHA-256 before and after: 87828fcd, 48b28c5c, 8a8ad45d, 0eb0694d, unchanged (observed).
+- Integration fix 1, `ModMountBaseline.cs`: the first-run backup folder is named by a millisecond stamp. The mount
+  thread's new F4 test runs two first runs back to back, and about 1 run in 6 they met the same millisecond and the
+  second one refused ("The backup ... already exists", observed). A folder that already exists now gets a `-2`, `-3`
+  suffix; the "already exists" check stays for a real collision. 15 runs after the fix: green (observed).
+- Integration fix 2, `SaveSyncVerifyTests.cs`: its case that starts a real process named `DarkSoulsIII` (a copy of
+  sleep) made DS3 tests running beside it see "Dark Souls III is running" (`Ds3SaveGuardTests`, `FrameGenWiringTests`
+  failed about 1 run in 3, observed; the mount thread reported the same). The class now runs in its own
+  `RealGameProcessCollection` (DisableParallelization). 8 runs of Launcher.Model.Tests alone and 4 solution runs after
+  the fix: green (observed).
+- Still flaky, not fixed (observed once in about 14 Launcher.Model runs, before fix 2):
+  `WiringAdversarialTests.A_new_launch_during_the_exit_settle_is_not_unmounted_by_the_old_session` ("the old session's
+  unmount took the new session's mount"). It is a timing test (2 s exit settle on a loaded 4-core machine). Inferred:
+  the second launch took longer than the settle. Not caused by a code change that was found here.
+- Also still possible (inferred): `GameBooterDirectTests.The_real_name_check_tells_the_game_from_a_launcher` in
+  Core.Tests starts a process named `DarkSoulsII` for up to 60 s. Process names are machine-wide, so a DS2 test in
+  Launcher.Model.Tests running at the same moment could see DS2 as running. xUnit collections cannot order two test
+  assemblies; it did not fail in the runs here.
+
+### Saves (save write, read-back, records, backups)
+
+Fixed (each failed before the fix in the thread's copy and passes now, observed unless marked):
+- **F2 (high) save write / read-back on Classic's save in place.** `SaveWriteStep` and `ReadBackStep` have a
+  `ClassicInPlace` check; its default reads the same `profiles` root the UI uses. With Classic in place the write
+  refuses before it opens the save, the read-back refuses and stays pending, and a state that cannot be read counts as in
+  place. A catch-up of another game whose Classic files are in place refuses the launch.
+- **F3 (high) a missed read-back plus a catch-up that meets a locked save.** The catch-up retries 3 x 500 ms; then the
+  launch is refused with nothing written ("... is not read back yet ... try again in a moment"). Permanent problems stay
+  warnings.
+- **F4 (medium) a damaged sync record turned off the souls guard and the launcher-copy mark.** A record that exists but
+  cannot be read is replaced by the newest kept copy in a backup's `.state` folder, used only where it still describes the
+  link. A stale link that no kept copy describes is refused unless `DiscardUnsyncedChanges` is set.
+- **F5 (medium) a crash between the save replace and `character.json`.** New journal `sync-<game>.writing.json`,
+  written and flushed before the move, deleted after the records are saved, and resolved at the start of each run
+  (undo, finish from the journal, or refuse when the save changed since).
+- **F6 (medium) writes not flushed before their rename.** `SaveSyncIo.WriteAllBytesDurable` / `WriteAllTextDurable` /
+  `FlushFile` (Flush to disk) for the save temp, backups, `character.json`, records and the journal. Inferred: a power cut
+  leaves the old or the new file; cannot be tested here.
+- **F7 (low) backup rotation deleted the pre-launcher save.** `SaveBackups.Create` and `CharacterStore.Prune` keep the
+  oldest backup for good, beside the newest ones.
+
+Refuted: none. **F1 (critical, Classic starts with the launcher's copy and nothing stopped it going online)** was
+reproduced (observed) and is fixed by the online thread's F2 (below); the saves thread removed its own guard so there is
+one Classic refusal, and added `A_classic_start_sees_the_launchers_copy_carried_into_classics_save` (passes).
+
+Open:
+- F1 root cause (inferred): `ClassicFiles.cs` still seeds Classic's DSR/DS2 save with `ClassicSeed.CopyOfLive`, so
+  Classic starts with the modded copy and stays offline-only until Michael deletes that slot in the load menu.
+  Suggestion: seed from the oldest backup in `backups\<game>\`, which F7 now keeps. **Decision for the lead.**
+- Inferred: `OfflineGuardStep.ClassicWritten` compares the slot name with the record's name by Ordinal equality; a name
+  the writer cut short would not match (`SaveWriteStep.SameCharacter` allows the prefix case). Not tested.
+- Inferred: a record that is readable but out of date (ReadBackStep's record save failed) still skips the souls guard;
+  usually the next catch-up repairs it.
+- Unknown: the UI race between the post-exit read-back and `PlayModeStep` (Godot not built); the read-back's new Classic
+  refusal closes the effect.
+
+### Online (offline guard, `dsc boot`, outcome)
+
+Fixed:
+- **F1 (high) `dsc boot --classic` / `--no-mods` started DSR/DS2 online with no check.** New `BootOnlineCheck` runs for
+  every boot without `--offline`, before the mount and again right before the boot. A probe that throws counts as online.
+  Tests `BootOnlineCheckTests` (8, observed pass); `BootCommand.Run` itself is Windows-only and was not run (unknown).
+- **F2 (high) a Classic launch skipped both guards.** `OfflineGuardStep.RunsIn` is true in both modes; in Classic the
+  guard asks `ClassicWritten`: the record's save is the game's own file, the launcher wrote it, and the file in place still
+  holds that slot under that name. Unreadable counts as written (fails closed). DS3 Classic (record on
+  `BonfireCollection.sl2`) and a slot deleted in the load menu start online as usual. Observed on a copy of the real
+  `DRAKS0005.sl2`.
+- **F4 (medium) a stale ProvisionQuestion or the undo lines replaced the guard's refusal.** `LaunchOutcome` gains
+  `Refusal`, `RefusedBy` and `Warning`. Godot call sites below.
+- **F5 (low) a failed me3 or booted start counted as arrived.** The launcher looks for the game's process for up to 30 s
+  (Windows by default); if it is not there, `Warning` says so (for me3 it names `last-launch.log`).
+- **F6 (low) the steam:// fallback was silent.** `Warning` now says the exe is missing and Steam started the game.
+- **F8 (low) `dsc boot ds3` through me3 skipped the Steam-offline check.** Same `BootOnlineCheck`, no me3 exemption.
+
+Refuted: none.
+
+Open (both outside the thread's file area, not fixed):
+- **F3 (medium)** `Ds3osLauncher.cs:139-143`: a private-server start does not wait for the `Injector.dll` remote thread
+  or check its exit code (observed in the code); that a failed load leaves DS3 online is inferred. Proposed: wait on the
+  thread, check `GetExitCodeThread`, kill the game on 0 or timeout. Seamless Co-op has the same gap.
+- **F7 (low)** `Ds3osLauncher.cs:97` writes `steam_appid.txt` into the game folder and never removes it (observed in
+  the code). Proposed: set the Steam app-id variables in the process environment instead (as DirectStart does) and add
+  `steam_appid.txt` to the Classic clean-folder check.
+- Inferred: a refused Classic launch leaves Classic's save switched in until the next Collection launch or
+  `ProfileSwitch.Recover` puts it back (same as other Classic refusals after the switch).
+
+### Mount (mod mount, baseline, Classic files)
+
+Fixed:
+- **F1 (high) a Collection mount outlived the launcher** when recovery was Deferred. `ModMountWiring.WatchDeferred`
+  keeps one watcher per game that recovers once the game has exited (back-off while a file stays locked, stops when a
+  new session starts). New API: `DeferredRecovered`, `HasPendingWork`, `WhenIdleAsync()`. Observed: the before-fix
+  variant failed ("still mounted 10 s after the game exited"). Closing the launcher while the game runs still needs the
+  Godot close handler below.
+- **F3 (high) a DS3 Classic session reverted `DS30000.sl2`.** `ClassicFiles.For(Ds3)` never lists the game's own save;
+  the Collection save of DS3 is always the me3 savefile (`BonfireCollection.sl2` by default). `ClassicModeTests`
+  updated.
+- **F4 (medium) the baseline put the old `.before-spells` over a Steam-updated GameParam.** After a recorded first run,
+  an unknown live file is refused with nothing changed; the message says to verify in Steam, then move the old
+  `.before-*` files aside.
+- **F5 (low)** the copy fallback now rewrites the journal once, not once per entry (at most 6 writes for a cross-volume
+  DSR mount).
+- **F6 (low)** a crash in the first mirror-journal write no longer leaves `_dsc-mount/journal.json.tmp` in the game
+  folder.
+- **F7 (low)** journal writes retry on a sharing violation and reads share ReadWrite|Delete. Observed on Linux with a
+  simulated sharing violation; Windows sharing itself is inferred.
+
+Refuted: **F2 (high) Classic DSR/DS2 runs no offline guard**: held at eec5c8e, fixed by the online thread's F2 (observed).
+
+Open:
+- F1 case (a): the Godot close handler (below). A launcher killed (not closed) while the game runs, and never started
+  again, stays mounted; fixing that needs a process that outlives the launcher (inferred, not done).
+- F3 residual (inferred): a `profiles\ds3\state.json` written before this fix with Classic in place switches
+  `DS30000.sl2` back once.
+- F4 is fail-closed by design: after a first run, an unknown GameParam blocks Classic and Collection DSR launches until a
+  verify or a move. **Decision for the lead** whether that is the wanted behaviour.
+- Housekeeping (observed): the thread deleted `/tmp/dsc-modmount-tests` (shared fixture root) to free disk; another
+  agent's run at that moment may have failed.
+
+### Polish (messages, `dsc` CLI, docs)
+
+Fixed (each new or changed test failed on the baseline sources, observed):
+1. **(high)** the DSR first-launch question now names the fresh characters and says how to answer it
+   (`dsc character template --game dsr --save "<save>" --accept`, `--slot N`); no doubled `world.;`.
+2. **(medium)** the DS3 mount line without me3 no longer also says "DS3 boots through me3".
+3. **(medium)** `dsc character create` on `DS30000.sl2` refuses (exit 5) instead of listing slots it would refuse.
+4. **(medium)** "Put the Collection's save there first" now says exactly which copy to make
+   (`DS30000.sl2` to `BonfireCollection.sl2`, by hand). Message only.
+5. **(medium)** stale claims in this file corrected (GameCloserTests Windows-only, `--start direct` DSR/DS2 only,
+   DirectStart settings already applied by GameLauncher, `CollectionSaveName` committed in 7724fac).
+6. **(low)** `dsc mods status` exits 5 for a mounted, not-clean or missing folder.
+7. **(low)** `dsc boot` / `dsc difficulty` argument errors are one line plus the usage, exit 1; `ds3 --start direct` is
+   refused before anything happens.
+8. **(low)** `dsc boot` usage lists and explains every option; `DSC_DATA_DIR` is named.
+9. **(low)** GameBooter names the pid that really exited after a second relaunch.
+10. **(low)** dead `DirectStartOptions.EarlyInjection` removed.
+11. **(low)** misplaced doc comments moved (comments only).
+
+Refuted: none.
+
+Open:
+- **Decision for the lead:** should the launcher make `BonfireCollection.sl2` itself (after a confirm) instead of
+  telling the player to copy it.
+- Behaviour change (observed): `dsc mods status all` exits 5 on a PC without one of the games; no script in the repo
+  reads that exit code.
+- Unknown: the CLI texts and exit codes were run on Linux only.
+
+### Godot call sites (not edited, not compiled)
+
+- `LauncherRoot.cs:583`: `_launchFailure = outcome.Started ? outcome.Warning : outcome.Refusal ?? string.Join("\n", outcome.Log.TakeLast(3));`
+- `LauncherRoot.cs:585`: `if (!outcome.Started && outcome.RefusedBy == _wiring.SaveWrite.Name && _wiring.SaveWrite.LastReport?.ProvisionQuestion is { } question)`
+- `LauncherRoot.cs:586` `_launchFailure = question.Text;` stays as it is (the text now explains itself).
+- `LauncherRoot.cs:581`: also `GD.Print($"Launch: warning: {outcome.Warning}")`.
+- `LaunchCurtain.cs:303`: when `outcome.Started` and `outcome.Warning` is set, show the warning instead of "You have
+  arrived". `LaunchCurtain.cs:309`: `Halt(outcome.Refusal ?? string.Join("\n", outcome.Log.TakeLast(4)))`.
+- After `LauncherRoot.cs:93`: `_mods.DeferredRecovered += line => GD.Print($"Mods: {line}");` and
+  `GetTree().AutoAcceptQuit = false;`. At the start of `_Notification` (`LauncherRoot.cs:663`), on
+  `NotificationWMCloseRequest`: if `_mods.HasPendingWork`, hide the window, `await _mods.WhenIdleAsync()`, then quit;
+  otherwise quit (docs/research/mod-mount.md 11.1).
+- The earlier instruction to add `_launcher.DirectStartOptions = _settings.DirectStartSettings();` is withdrawn
+  (redundant). `new GameBooter(dll, GameBooter.DefaultWorkDir) { EarlyInjection = _settings.DirectStartEarlyInjection }`
+  is still the one line that turns early injection on.
+- No call-site change is needed for the save fixes: the new `ClassicInPlace` defaults use the same profiles root as
+  `LauncherRoot.cs:94`.

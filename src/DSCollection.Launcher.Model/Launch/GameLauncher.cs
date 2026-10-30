@@ -56,7 +56,14 @@ public interface IGameStarter
     Process? Start(Game game);
 }
 
-public sealed record LaunchOutcome(bool Started, IReadOnlyList<string> Log, Process? Process);
+/// <param name="Refusal">A launch that did not start: why, in the refusing step's (or the start's) own words; null when it started.
+/// Show this, not the log's last lines (undo lines follow a refusal) and not a save-write report from an earlier launch.</param>
+/// <param name="RefusedBy">The name of the step that refused (<see cref="IPreLaunchStep.Name"/>), or <see cref="GameLauncher.StartRefusal"/>
+/// when the start itself was refused or failed; null when the launch started.</param>
+/// <param name="Warning">A launch that started, but not as planned: the game was not running after the boot (it never came up,
+/// or kept exiting; me3 exits without saying why), or the direct start fell back to steam://. Null when nothing is wrong.</param>
+public sealed record LaunchOutcome(bool Started, IReadOnlyList<string> Log, Process? Process,
+    string? Refusal = null, string? RefusedBy = null, string? Warning = null);
 
 /// <summary>
 /// Runs the pre-launch steps in order and then starts the game. Steps are registered by the parts that own them;
@@ -76,6 +83,44 @@ public sealed class GameLauncher
     }
 
     public IReadOnlyList<IPreLaunchStep> Steps => _steps;
+
+    /// <summary><see cref="LaunchOutcome.RefusedBy"/> when the start (the starter, its override or the boot's start) refused.</summary>
+    public const string StartRefusal = "Start";
+
+    /// <summary>Whether the game's process runs, checked after the boot function returned (null: by process name on Windows,
+    /// not checked elsewhere). Test seam.</summary>
+    public Func<Game, bool>? IsGameRunning { get; set; }
+
+    /// <summary>How long, after the boot function returned, the game's process is looked for before the outcome says it never
+    /// came up (the booter itself already waited up to 90 s; a boot function that only starts the game returns at once).</summary>
+    public TimeSpan GameAppearTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    async Task<bool> GameCameUpAsync(Game game, CancellationToken cancel)
+    {
+        var running = IsGameRunning ?? (OperatingSystem.IsWindows() ? GameRunning : null);
+        if (running == null) return true;
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            while (true)
+            {
+                if (running(game)) return true;
+                if (clock.Elapsed >= GameAppearTimeout) return false;
+                await Task.Delay(TimeSpan.FromMilliseconds(250), cancel).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            return true; // not known: no warning
+        }
+    }
+
+    static bool GameRunning(Game game)
+    {
+        var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
+        foreach (var p in ps) p.Dispose();
+        return ps.Length > 0;
+    }
 
     public void AddStep(IPreLaunchStep step) => _steps.Add(step);
 
@@ -111,7 +156,7 @@ public sealed class GameLauncher
     /// (docs/research/direct-start.md). Set from launcher.json's DirectStart in the constructor; <see cref="DirectStartOptions.Off"/> turns it off.
     /// Classic always starts through Steam.
     /// </summary>
-    public DirectStartOptions DirectStartOptions { get; set; } = DirectStartOptions.Default;
+    public DirectStartOptions DirectStartOptions { get; set; }
 
     /// <summary>Whether the Steam client runs, for the direct start's check (null: <see cref="DirectStart.SteamClientRunning"/>).</summary>
     public Func<bool>? IsSteamRunning { get; set; }
@@ -139,6 +184,8 @@ public sealed class GameLauncher
         else if (steps.Count == 0)
             Note("No save sync is installed yet: the game starts with the character its own save already has.");
         var ran = new List<IPreLaunchStep>();
+        string? refusal = null, refusedBy = null;
+        void Refused(string by, string why) { refusedBy ??= by; refusal ??= why; }
         async Task<LaunchOutcome> Aborted()
         {
             // Undo what the steps that ran left for the session (the mod mount), newest first. The cancel token is not
@@ -149,7 +196,7 @@ public sealed class GameLauncher
                 try { if (await undo.OnLaunchAbortedAsync(request, CancellationToken.None).ConfigureAwait(false) is { } line) Note($"{ran[i].Name}: {line}"); }
                 catch (Exception ex) { Note($"{ran[i].Name}: undo failed ({ex.Message}); the next start recovers it"); }
             }
-            return new LaunchOutcome(false, log, null);
+            return new LaunchOutcome(false, log, null, refusal ?? "The launch was cancelled.", refusedBy);
         }
 
         try
@@ -167,6 +214,7 @@ public sealed class GameLauncher
                 Note($"{step.Name}: {r.Message}");
                 if (!r.Ok)
                 {
+                    Refused(step.Name, r.Message);
                     Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
                     return await Aborted().ConfigureAwait(false);
                 }
@@ -180,6 +228,7 @@ public sealed class GameLauncher
                 if (!r.Ok || r.Message.Length > 0) Note($"{step.Name}: {r.Message}");
                 if (!r.Ok)
                 {
+                    Refused(step.Name, r.Message);
                     Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
                     return await Aborted().ConfigureAwait(false);
                 }
@@ -205,6 +254,7 @@ public sealed class GameLauncher
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Note($"Online launch refused: {ex.Message}");
+            Refused(StartRefusal, ex.Message);
             Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
             return await Aborted().ConfigureAwait(false);
         }
@@ -214,6 +264,11 @@ public sealed class GameLauncher
             throw;
         }
         Note($"Starting {GameInfo.Of(request.Game).Name}: {starter.Describe(request.Game)}");
+        // The direct start wanted but not used (its exe is missing): said in the outcome, not only inside the "Starting" line.
+        string? fallback = starter is SettingsStarter settingsStarter && settingsStarter.FallbackNote(request.Game) is { } why
+            ? $"{GameInfo.Of(request.Game).Name} was {why}."
+            : null;
+        string? Warn(string? more) => fallback == null ? more : more == null ? fallback : $"{more} {fallback}";
         // Whether the start function returned: until then the game was not started, and anything that throws (a starter's
         // own error, the boot function failing to stage its DLL, a cancel) is undone like a refusal. After it, the game may
         // be coming up (Steam starts it a few seconds later), so nothing is undone: the caller's post-exit wait recovers it.
@@ -229,18 +284,30 @@ public sealed class GameLauncher
             if (Booter != null && !classic)
             {
                 Note(await Booter(request.Game, Start, cancel).ConfigureAwait(false));
-                return new LaunchOutcome(true, log, null);
+                // The boot function returns a line whatever happened (the booter waits up to 90 s for the game, me3 exits 0
+                // even when it failed). Started stays true (the start ran: the post-exit wait recovers the mount), but a game
+                // that is not running now never arrived, and the outcome says so.
+                string? notRunning = null;
+                if (!await GameCameUpAsync(request.Game, cancel).ConfigureAwait(false))
+                {
+                    notRunning = $"{GameInfo.Of(request.Game).Name} is not running: the start did not bring it into the world.";
+                    if (starter is Me3Starter me3) notRunning += $" me3's output: {me3.Launch().LogPath}.";
+                    Note($"Started, but {notRunning}");
+                }
+                return new LaunchOutcome(true, log, null, Warning: Warn(notRunning));
             }
-            return new LaunchOutcome(true, log, Start());
+            return new LaunchOutcome(true, log, Start(), Warning: Warn(null));
         }
         catch (Exception ex) when (!startReturned && ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException or PlatformNotSupportedException)
         {
             Note($"Could not start: {ex.Message}");
+            Refused(StartRefusal, ex.Message);
             return await Aborted().ConfigureAwait(false);
         }
         catch (Exception ex) when (!startReturned)
         {
             Note($"Could not start: {ex.Message}");
+            Refused(StartRefusal, ex.Message);
             await Aborted().ConfigureAwait(false);
             throw;
         }
@@ -248,7 +315,7 @@ public sealed class GameLauncher
         {
             // The game was started; only the boot after it failed. Started, so the post-exit steps (the unmount) run after it exits.
             Note($"Started, but the boot failed: {ex.Message}");
-            return new LaunchOutcome(true, log, null);
+            return new LaunchOutcome(true, log, null, Warning: Warn($"The boot failed: {ex.Message}"));
         }
     }
 }

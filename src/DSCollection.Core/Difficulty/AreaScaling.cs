@@ -92,11 +92,11 @@ public sealed class DifficultyWriter
     /// <summary>Wrap the banner line in a Scaleform &lt;font color&gt; tag. Unverified in game, so off by default.</summary>
     public bool ColourTags { get; init; }
 
-    /// <param name="ledgerDir">Where the per-game ledgers live (%LocalAppData%\DSCollection\difficulty).</param>
-    /// <param name="paramdefDir">data/ref/paramdefs (with DS1R/SpEffect.xml and DS3/SpEffectParam.xml).</param>
     /// <summary>The launcher's data folder's difficulty\ (AppDataPaths.Difficulty), shared by the launcher and dsc.</summary>
     public static string DefaultLedgerDirectory => Common.AppDataPaths.Difficulty;
 
+    /// <param name="ledgerDir">Where the per-game ledgers live (<see cref="DefaultLedgerDirectory"/>: the launcher's data folder's difficulty\).</param>
+    /// <param name="paramdefDir">data/ref/paramdefs (with DS1R/SpEffect.xml and DS3/SpEffectParam.xml).</param>
     public DifficultyWriter(string ledgerDir, TierTable tiers, string paramdefDir)
     {
         _ledgerDir = ledgerDir;

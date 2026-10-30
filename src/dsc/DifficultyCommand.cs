@@ -35,7 +35,12 @@ public static class DifficultyCommand
         {
             switch (args[i])
             {
-                case "--tier": tier = int.Parse(args[++i]); break;
+                case "--tier":
+                    // A missing or non-numeric value is a usage error (polish audit: it was an unhandled exception).
+                    if (i + 1 >= args.Length || !int.TryParse(args[++i], out int t))
+                    { error.WriteLine($"dsc difficulty: --tier needs a number (1-10)\n{Usage}"); return 1; }
+                    tier = t;
+                    break;
                 case "--online": online = true; break;
                 case "--colour" or "--color": colour = true; break;
                 default: error.WriteLine($"unknown option {args[i]}\n{Usage}"); return 1;

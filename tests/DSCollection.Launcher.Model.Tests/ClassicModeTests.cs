@@ -170,7 +170,8 @@ public sealed class ClassicModeTests : IDisposable
         var ds3 = ClassicFiles.For(Game.Ds3, settings, Save);
         // Mod files are no longer switched: the mod mount keeps the folder vanilla at rest (ModMountWiring).
         Assert.DoesNotContain(ds3, e => e.Id is "game/dinput8.dll" or "game/modengine.ini");
-        Assert.Contains(ds3, e => e.Id == "save/DS30000.sl2" && e.Seed == ClassicSeed.CopyOfLive);
+        // DS30000.sl2 is Classic's on both sides (Cross Mode plays only BonfireCollection.sl2): never switched (mount audit).
+        Assert.DoesNotContain(ds3, e => e.Id.StartsWith("save/"));
         // The Collection on Bonfire Collection's own save: DS30000.sl2 is already Classic's alone.
         Assert.DoesNotContain(ClassicFiles.For(Game.Ds3, settings, Path.Combine(_saves, "BonfireCollection.sl2")), e => e.Id.StartsWith("save/"));
         Assert.Empty(ClassicFiles.For(Game.Dsr, settings, null));

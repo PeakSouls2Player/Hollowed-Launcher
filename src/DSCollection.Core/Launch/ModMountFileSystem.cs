@@ -116,11 +116,26 @@ public class ModMountFileSystem
         catch (IOException) { return false; }
     }
 
+    /// <summary>
+    /// Reads a journal or record without blocking its writer: shares Read, Write and Delete. File.ReadAllText shares Read
+    /// only, and on Windows the writer's rename over the file (MoveFileEx REPLACE_EXISTING needs DELETE access on the target)
+    /// then fails while the reader has it open, e.g. a <c>dsc mods status</c> during a mount (audit 2026-10-30).
+    /// </summary>
+    public static string ReadAllTextShared(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>The temp name <see cref="WriteAllTextAtomic"/> writes beside <paramref name="path"/> before the rename.</summary>
+    public static string AtomicTempOf(string path) => path + ".tmp";
+
     /// <summary>Writes a small text file atomically (temp file, flush to disk, rename over).</summary>
     public virtual void WriteAllTextAtomic(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string tmp = path + ".tmp";
+        string tmp = AtomicTempOf(path);
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
         {
             fs.Write(Encoding.UTF8.GetBytes(text));

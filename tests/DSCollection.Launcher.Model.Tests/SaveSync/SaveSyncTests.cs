@@ -594,10 +594,11 @@ public sealed class SaveSyncTests(ITestOutputHelper output) : IDisposable
         }
         Assert.Equal("V8", store.Load()!.Name);
         var backups = store.Backups();
-        Assert.Equal(5, backups.Count);
-        Assert.Equal(["V3", "V4", "V5", "V6", "V7"], backups.Select(p => LauncherCharacter.Load(p).Name));
+        // The newest five, and the first one ever replaced (the master as first created), which is never pruned.
+        Assert.Equal(6, backups.Count);
+        Assert.Equal(["V1", "V3", "V4", "V5", "V6", "V7"], backups.Select(p => LauncherCharacter.Load(p).Name));
         Assert.EndsWith("-r7.json", backups[^1]);
-        store.Restore(backups[0]);
+        store.Restore(backups[1]);
         Assert.Equal("V3", store.Load()!.Name);
         Assert.Equal("V8", LauncherCharacter.Load(store.Backups()[^1]).Name);
         Assert.False(File.Exists(store.Path + ".tmp"));
@@ -616,15 +617,16 @@ public sealed class SaveSyncTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
-    public void Save_backups_keep_the_last_twenty_per_game()
+    public void Save_backups_keep_the_last_twenty_per_game_and_the_first()
     {
         string dir = SaveBackups.DirectoryFor(_f.AppData, Game.Ds3);
         byte[] data = [1, 2, 3];
         var made = new List<string>();
         for (int i = 0; i < 25; i++) made.Add(SaveBackups.Create(dir, @"C:\saves\DS30000.sl2".Replace('\\', Path.DirectorySeparatorChar), [.. data, (byte)i], _f.Now(), SaveWriteStep.DefaultKeepSaveBackups));
         var list = SaveBackups.List(dir);
-        Assert.Equal(20, list.Count);
-        Assert.Equal(made.Skip(5), list);
+        // The newest twenty, and the oldest (the save before the launcher's first write), which is never deleted.
+        Assert.Equal(21, list.Count);
+        Assert.Equal(made.Take(1).Concat(made.Skip(5)), list);
         Assert.Equal((byte)24, File.ReadAllBytes(list[^1])[^1]);
         Assert.All(list, p => Assert.EndsWith("DS30000.sl2", p));
     }

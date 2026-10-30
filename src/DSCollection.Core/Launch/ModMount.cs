@@ -269,13 +269,21 @@ public sealed partial class ModMount
                         throw new IOException($"{je.Target}: the new link does not have the source's identity.");
                     return;
                 }
-                // Another volume: copy instead, and record the copy's hash in the journal before making it.
-                je.Kind = MountKind.Copy;
-                je.ExpectedId = null;
-                je.ExpectedSha256 = _fs.Sha256(je.Source);
-                je.Note = $"copied: {whyNot}";
+                // Another volume: copy instead. This entry and every hard link not placed yet become copies, and their
+                // hashes go into the journal in one write before the first copy, so recovery knows each one. Once per mount,
+                // not once per entry: DSR's 2178 entries would otherwise rewrite the whole journal (both copies, flushed)
+                // 2178 times (audit 2026-10-30).
                 string warn = $"Warning: {whyNot}, so {GameName(journal.Game)}'s mod files are copied instead of linked (slower, and uses disk space for the session).";
                 if (!journal.Warnings.Contains(warn)) journal.Warnings.Add(warn);
+                for (int i = journal.Entries.IndexOf(je); i < journal.Entries.Count; i++)
+                {
+                    var next = journal.Entries[i];
+                    if (next.Adopted || next.Kind != MountKind.HardLink) continue;
+                    next.Kind = MountKind.Copy;
+                    next.ExpectedId = null;
+                    next.ExpectedSha256 = _fs.Sha256(next.Source);
+                    next.Note = $"copied: {whyNot}";
+                }
                 WriteJournal(journal);
                 CopyVerified(je, target);
                 return;
@@ -448,7 +456,7 @@ public sealed partial class ModMount
             string primary = JournalPath(game);
             if (File.Exists(primary))
             {
-                try { if (MountJournal.Parse(File.ReadAllText(primary), primary) is { Game: var g } p && g == game) folders.Add(Path.GetFullPath(p.GameFolder)); }
+                try { if (MountJournal.Parse(ModMountFileSystem.ReadAllTextShared(primary), primary) is { Game: var g } p && g == game) folders.Add(Path.GetFullPath(p.GameFolder)); }
                 catch (InvalidDataException e) { Unreadable(e); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Unreadable(new InvalidDataException($"{primary} could not be read ({e.Message}).", e)); }
             }
@@ -572,7 +580,7 @@ public sealed partial class ModMount
         {
             if (!File.Exists(path)) continue;
             MountJournal j;
-            try { j = MountJournal.Parse(File.ReadAllText(path), path); }
+            try { j = MountJournal.Parse(ModMountFileSystem.ReadAllTextShared(path), path); }
             catch (InvalidDataException e) { error ??= e; continue; }
             if (j.Game != game || !SamePath(j.GameFolder, gameFolder)) continue;
             if (path != mirror && !File.Exists(mirror))
@@ -595,8 +603,10 @@ public sealed partial class ModMount
     {
         j.UpdatedUtc = DateTime.UtcNow;
         string json = j.ToJson();
-        _fs.WriteAllTextAtomic(JournalPath(j.Game), json);
-        _fs.WriteAllTextAtomic(MirrorPath(j.GameFolder), json);
+        // Retried like every other file operation: on Windows the rename over a journal fails while a reader (dsc mods
+        // status, another process's recovery) has it open, and a failed Mounted write would undo the whole mount.
+        Retry(() => _fs.WriteAllTextAtomic(JournalPath(j.Game), json));
+        Retry(() => _fs.WriteAllTextAtomic(MirrorPath(j.GameFolder), json));
     }
 
     void TryDeleteJournal(MountJournal j)
@@ -607,7 +617,7 @@ public sealed partial class ModMount
                 // Only the journal of this game folder: another folder's journal for the same game is not ours to drop.
                 try
                 {
-                    var other = MountJournal.Parse(File.ReadAllText(p), p);
+                    var other = MountJournal.Parse(ModMountFileSystem.ReadAllTextShared(p), p);
                     if (!SamePath(other.GameFolder, j.GameFolder)) continue;
                 }
                 catch (InvalidDataException)
@@ -625,6 +635,11 @@ public sealed partial class ModMount
     {
         string root = StateFolder(gameFolder);
         if (!_fs.IsDirectory(root)) return;
+        // The mirror's own temp file: a crash inside its atomic write (after the temp file, before the rename) leaves it,
+        // and with no journal nothing else would ever remove it (audit 2026-10-30). Called only when no journal is live;
+        // the name is the engine's own.
+        string tmp = ModMountFileSystem.AtomicTempOf(MirrorPath(gameFolder));
+        if (_fs.IsFile(tmp)) _fs.DeleteFile(tmp);
         // Own walk: Directory.EnumerateDirectories(AllDirectories) descends into symbolic links (observed on Linux), which
         // would clear empty folders inside a parked folder's link target, e.g. a mod pack (mod-mount.md 8.9).
         void Clear(string dir)
@@ -655,7 +670,7 @@ public sealed partial class ModMount
         string primary = JournalPath(game);
         if (!File.Exists(primary)) return null;
         MountJournal p;
-        try { p = MountJournal.Parse(File.ReadAllText(primary), primary); }
+        try { p = MountJournal.Parse(ModMountFileSystem.ReadAllTextShared(primary), primary); }
         catch (InvalidDataException) { return null; } // LoadJournal reports an unreadable one
         if (p.Game != game || SamePath(p.GameFolder, gameFolder)) return null;
         return LoadJournal(game, Path.GetFullPath(p.GameFolder));
@@ -747,7 +762,7 @@ public sealed partial class ModMount
         if (!File.Exists(path)) return [];
         try
         {
-            var rec = System.Text.Json.JsonSerializer.Deserialize<MountLeftovers>(File.ReadAllText(path), MountJournal.Json);
+            var rec = System.Text.Json.JsonSerializer.Deserialize<MountLeftovers>(ModMountFileSystem.ReadAllTextShared(path), MountJournal.Json);
             return rec is not null && SamePath(rec.GameFolder, gameFolder) ? rec.Paths.Where(_fs.Exists).ToList() : [];
         }
         catch (System.Text.Json.JsonException) { return []; }

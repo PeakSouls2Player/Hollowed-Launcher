@@ -91,6 +91,27 @@ public sealed class Me3LaunchTests : IDisposable
         Assert.Single(Launch().FoldersWithoutSavefile());
     }
 
+    /// <summary>Polish audit: a missing Collection save said "Put the Collection's save there first", and nothing says how.
+    /// Both refusals now name the copy to make (the files are only looked at).</summary>
+    [Fact]
+    public void A_missing_collection_save_says_how_to_make_it()
+    {
+        string account = Path.Combine(_f.P("fresh-root"), "0110000100bc614e");
+        WiringFixture.Write(account, "DS30000.sl2", "classic");
+        var me3 = Launch(new Me3Options { Me3Exe = _f.Me3Exe, SaveRoot = _f.P("fresh-root"), IsSteamRunning = () => true });
+        string p = me3.Problem()!;
+        Assert.DoesNotContain("there first", p, StringComparison.Ordinal);
+        Assert.Contains($"copy {Path.Combine(account, "DS30000.sl2")} to {Path.Combine(account, "BonfireCollection.sl2")}", p, StringComparison.Ordinal);
+        Assert.Contains("Classic's save stays as it is", p, StringComparison.Ordinal);
+
+        string classic = Path.Combine(account, "DS30000.sl2");
+        string why = DSCollection.Launcher.Model.Launch.CollectionSave.Problem(Game.Ds3, classic, DSCollection.Launcher.Model.Launch.SaveWriteStep.DefaultCollectionSaveName)!;
+        Assert.DoesNotContain("there first", why, StringComparison.Ordinal);
+        Assert.Contains($"copy {classic} (Classic's save) to {Path.Combine(account, "BonfireCollection.sl2")}", why, StringComparison.Ordinal);
+        Assert.Equal("classic", File.ReadAllText(classic));
+        Assert.False(File.Exists(Path.Combine(account, "BonfireCollection.sl2")));
+    }
+
     [Fact]
     public void Start_refuses_with_the_problem_and_starts_nothing()
     {

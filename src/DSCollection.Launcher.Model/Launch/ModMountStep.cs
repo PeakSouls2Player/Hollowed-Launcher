@@ -124,6 +124,10 @@ public sealed class ModMountWiring
                 foreach (var r in results)
                     if (r.Outcome != UnmountOutcome.NothingMounted || r.Kept.Count > 0)
                         lines.Add($"{Short(r.Game)}: {r.Outcome}: {r.Message}");
+                // A game still running (it outlived an earlier launcher) or a file still locked: recovered once it can be,
+                // not only at the next start-up or focus-in (audit 2026-10-30).
+                foreach (var g in results.Where(r => r.Outcome == UnmountOutcome.Deferred && r.Game is not null).Select(r => r.Game!.Value).Distinct()) WatchDeferred(g);
+                foreach (var g in skip.Where(g => !InSession(g) && InSessionElsewhere(g))) WatchDeferred(g);
             });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { lines.Add($"mod mount recovery: {ex.Message}"); }
@@ -144,7 +148,7 @@ public sealed class ModMountWiring
         {
             try
             {
-                var j = MountJournal.Parse(File.ReadAllText(primary), primary);
+                var j = MountJournal.Parse(ModMountFileSystem.ReadAllTextShared(primary), primary);
                 if (j.Game == game) folders.Add(Path.GetFullPath(j.GameFolder));
             }
             catch (InvalidDataException e) { results.Add(new UnmountResult(game, UnmountOutcome.Unreadable, e.Message + " It was left untouched.", [e.Message], [])); }
@@ -235,7 +239,8 @@ public sealed class ModMountWiring
         if (!r.Ok) return StepResult.Abort($"{r.Message}{detail}");
         if (game != Game.Ds3) return StepResult.Done($"{r.Outcome}: {r.Message}{detail}");
 
-        if (!checkMe3) return StepResult.Done($"{r.Message} (DS3 does not start through me3 for this launch)");
+        // Core's line says DS3 boots through me3; this launch does not (a launch program, an online mode, dsc boot --start).
+        if (!checkMe3) return StepResult.Done("nothing goes in the DS3 folder; this launch does not start through me3, so me3 is not checked");
         var me3 = Me3();
         if (me3.Problem() is { } p) return StepResult.Abort(p);
         string others = me3.FoldersWithoutSavefile() is { Count: > 0 } f
@@ -277,6 +282,9 @@ public sealed class ModMountWiring
                 }
                 result = RecoverGameCore(Engine(), game);
                 EndSession(game);
+                // The unmount after the exit and this recovery both found a file still locked (antivirus, Steam): try again
+                // once it is free, not only at the next start-up (audit 2026-10-30).
+                if (result.Any(r => r.Outcome == UnmountOutcome.Deferred)) WatchDeferred(game);
             });
             return result;
         }
@@ -310,6 +318,98 @@ public sealed class ModMountWiring
                     if (r.Outcome != UnmountOutcome.NothingMounted) log.Add($"Mod mount recovery: {r.Outcome}: {r.Message}");
         }
         return log;
+    }
+
+    // ---------------------------------------------------------------- deferred recoveries
+
+    /// <summary>How often a deferred recovery looks whether the game has exited (tests shorten it).</summary>
+    public TimeSpan DeferredPoll { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The longest wait between two tries of a recovery a locked file keeps deferring.</summary>
+    public TimeSpan DeferredMaxBackoff { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>A line for each deferred recovery that has run (the launcher prints it, as it does <see cref="RecoverAll"/>'s).</summary>
+    public event Action<string>? DeferredRecovered;
+
+    readonly Dictionary<Game, Task> _watchers = [];
+
+    /// <summary>
+    /// Whether this process still has mount work to finish: a Collection session (its post-exit unmount has not run yet) or a
+    /// deferred recovery waiting for the game to exit. The launcher's close handler keeps the process alive (window hidden)
+    /// until <see cref="WhenIdleAsync"/> returns: closing it while the game runs would leave the game folder modded, and a
+    /// later start from Steam would run the mod online (audit 2026-10-30).
+    /// </summary>
+    public bool HasPendingWork
+    {
+        get { lock (_sessionLock) return _sessions.Count > 0 || _watchers.Values.Any(t => !t.IsCompleted); }
+    }
+
+    /// <summary>Completes once <see cref="HasPendingWork"/> is false.</summary>
+    public async Task WhenIdleAsync(CancellationToken cancel = default)
+    {
+        while (HasPendingWork) await Task.Delay(TimeSpan.FromMilliseconds(250), cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>The latest deferred recovery of <paramref name="game"/> (going or finished), or null when none was needed.</summary>
+    public Task? DeferredRecovery(Game game)
+    {
+        lock (_sessionLock) return _watchers.TryGetValue(game, out var t) ? t : null;
+    }
+
+    /// <summary>
+    /// Recovers <paramref name="game"/> as soon as it can: once the game has exited and stayed gone for <see cref="ExitSettle"/>
+    /// and no session of it is going here or in another process; again, with a growing pause, while a locked file defers
+    /// it. Stops when the recovery is done or a new session of the game starts in this process (its own post-exit recovers
+    /// it). One watcher per game.
+    /// </summary>
+    internal void WatchDeferred(Game game)
+    {
+        if (game == Game.Ds3) return; // nothing is mounted in DS3's folder
+        lock (_sessionLock)
+        {
+            if (_watchers.TryGetValue(game, out var t) && !t.IsCompleted) return;
+            _watchers[game] = Task.Run(() => WatchAsync(game));
+        }
+    }
+
+    async Task WatchAsync(Game game)
+    {
+        var pause = DeferredPoll;
+        while (true)
+        {
+            await Task.Delay(pause).ConfigureAwait(false);
+            if (InSession(game)) return;
+            bool running;
+            try { running = IsRunning(game); } catch (Exception) { running = false; }
+            if (running) { pause = DeferredPoll; continue; }
+            await SettleAfterExitAsync(game).ConfigureAwait(false);
+            IReadOnlyList<UnmountResult> results = [];
+            bool skipped = false;
+            try
+            {
+                Locked(() =>
+                {
+                    if (InSession(game) || InSessionElsewhere(game)) { skipped = true; return; }
+                    results = RecoverGameCore(Engine(), game);
+                });
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Report($"{Short(game)}: deferred recovery failed ({ex.Message}); trying again");
+                skipped = true;
+            }
+            if (InSession(game)) return;
+            if (skipped) { pause = DeferredPoll; continue; }
+            foreach (var r in results)
+                if (r.Outcome != UnmountOutcome.NothingMounted || r.Kept.Count > 0) Report($"{Short(r.Game)}: {r.Outcome}: {r.Message}");
+            if (!results.Any(r => r.Outcome == UnmountOutcome.Deferred)) return;
+            pause = TimeSpan.FromTicks(Math.Min(Math.Max(pause.Ticks, DeferredPoll.Ticks) * 2, Math.Max(DeferredMaxBackoff.Ticks, DeferredPoll.Ticks)));
+        }
+    }
+
+    void Report(string line)
+    {
+        try { DeferredRecovered?.Invoke(line); } catch (Exception) { }
     }
 
     // ---------------------------------------------------------------- sessions

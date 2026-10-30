@@ -12,17 +12,10 @@ namespace DSCollection.Core.Launch;
 public sealed record DirectStartOptions
 {
     /// <summary>Start DarkSoulsRemastered.exe / Game\DarkSoulsII.exe directly instead of steam://rungameid. Default on.</summary>
+    /// <remarks>Early injection is not an option here: the booter does it (<see cref="GameBooter.EarlyInjection"/>, which the
+    /// launcher's call site sets from <c>LauncherSettings.DirectStartEarlyInjection</c>; docs/research/direct-start.md
+    /// section 3). This record had an EarlyInjection property that nothing read (polish audit).</remarks>
     public bool Enabled { get; init; } = true;
-
-    /// <summary>
-    /// The boot DLL goes into the directly started process as soon as its loader is done (kernel32 and user32 listed, or
-    /// WaitForInputIdle), at most <see cref="GameBooter.EarlyInjectionCap"/> after the start. Off by default: the DLL then
-    /// lands one name-poll interval after the start, as with a Steam start. The process is never started suspended either way.
-    /// <b>Nothing reads this value</b>: GameLauncher does not own the booter, so the launcher's call site sets
-    /// <c>GameBooter.EarlyInjection</c> from the same setting (docs/research/direct-start.md section 3). Setting only this
-    /// property changes nothing.
-    /// </summary>
-    public bool EarlyInjection { get; init; }
 
     public static DirectStartOptions Default { get; } = new();
     public static DirectStartOptions Off { get; } = new() { Enabled = false };
@@ -98,7 +91,7 @@ public sealed class DirectStart
     public string? Problem()
     {
         if (!Supports(Game))
-            return $"{Game} is not started directly: DS3's Collection start is me3, and Classic starts through Steam.";
+            return $"{Short(Game)} is not started directly (only DSR and DS2 are): DS3's Collection start is me3.";
         if (string.IsNullOrWhiteSpace(ExePath) || !File.Exists(ExePath))
             return $"The {Short(Game)} exe is not at {ExePath}: set the game's InstallDir in launcher.json.";
         if (AppIdFileId() is { } other && other != SteamAppIdOf(Game))

@@ -201,6 +201,20 @@ public sealed class LaunchWiringTests : IDisposable
         Assert.True(mods.Status(Game.Ds2).Clean);
     }
 
+    /// <summary>Polish audit: a DS3 mount for a launch without me3 said "DS3 boots through me3 ... (DS3 does not start through
+    /// me3 for this launch)" in one line.</summary>
+    [Fact]
+    public void A_ds3_mount_without_me3_does_not_say_that_ds3_boots_through_me3()
+    {
+        var before = WiringFixture.Snapshot(_f.Folder(Game.Ds3));
+        var r = _f.Mods().MountFor(Game.Ds3, checkMe3: false);
+        Assert.True(r.Ok, r.Message);
+        Assert.DoesNotContain("boots through me3", r.Message, StringComparison.Ordinal);
+        Assert.Contains("nothing goes in the DS3 folder", r.Message, StringComparison.Ordinal);
+        Assert.Contains("does not start through me3", r.Message, StringComparison.Ordinal);
+        Assert.Equal(before, WiringFixture.Snapshot(_f.Folder(Game.Ds3)));
+    }
+
     [Fact]
     public async Task Ds3_collection_launch_checks_me3_and_writes_nothing_in_the_ds3_folder()
     {

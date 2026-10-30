@@ -4,7 +4,8 @@ using DSCollection.Core.Model;
 namespace DSCollection.Core.Launch;
 
 /// <summary>One file the first run brought back to stock (&lt;data&gt;\mount\baseline-dsr.json).</summary>
-public sealed record BaselineFile(string Rel, string StockSha256, string StockFrom, string WasSha256, string Backup, DateTime WhenUtc);
+/// <param name="GameFolder">The install it was done in (null in records written before the audit of 2026-10-30: any folder).</param>
+public sealed record BaselineFile(string Rel, string StockSha256, string StockFrom, string WasSha256, string Backup, DateTime WhenUtc, string? GameFolder = null);
 
 public sealed partial class ModMount
 {
@@ -23,6 +24,15 @@ public sealed partial class ModMount
         "0d345219653ffdcf", // item.msgbnd, GearPort out\dsr
         "c3a9322bbbe35094", // item.msgbnd, GearPort _old
     ];
+
+    /// <summary>What earlier first runs recorded (empty when none, or when the record cannot be parsed).</summary>
+    List<BaselineFile> ReadBaselineRecord(Game game)
+    {
+        string record = BaselineRecordPath(game);
+        if (!File.Exists(record)) return [];
+        try { return JsonSerializer.Deserialize<List<BaselineFile>>(ModMountFileSystem.ReadAllTextShared(record), MountJournal.Json) ?? []; }
+        catch (JsonException) { return []; }
+    }
 
     string BaselineRecordPath(Game game) => Path.Combine(_dataDir, "mount", "baseline-" + game.ToString().ToLowerInvariant() + ".json");
 
@@ -64,6 +74,7 @@ public sealed partial class ModMount
         }
         catch (InvalidDataException e) { return Refuse(e.Message); }
 
+        var earlier = ReadBaselineRecord(game);
         var pending = new List<(string Rel, string Live, string Stock, string LiveSha, string StockSha)>();
         foreach (var (rel, backups) in ModSources.DsrStockBackups)
         {
@@ -95,6 +106,20 @@ public sealed partial class ModMount
                 log.Add($"{rel}: already stock ({stockSha[..16]}…).");
                 continue;
             }
+            // The first run is one-time. Once it brought this file to stock, a live file that is neither the stock copy, nor
+            // a known patched build, nor a patched file the first run saw before, is most likely a Steam update of DSR: the
+            // old *.before-* copy must not go over the new official file (on every launch). Refused, nothing changed: the way
+            // out is a verify (a patch tool wrote it again) or moving the old stock copy aside (Steam updated it). Accepting it
+            // as stock instead would let a patch tool's new build through to Classic online (audit 2026-10-30).
+            var done = earlier.Where(b => string.Equals(b.Rel, rel, StringComparison.OrdinalIgnoreCase)
+                && (b.GameFolder is null || SamePath(b.GameFolder, gameFolder))).ToList();
+            if (done.Count > 0 && !KnownPatchedDsr.Any(k => liveSha.StartsWith(k, StringComparison.Ordinal))
+                && !done.Any(b => string.Equals(b.WasSha256, liveSha, StringComparison.OrdinalIgnoreCase)))
+                return Refuse($"{rel} ({liveSha[..16]}…) is not the stock copy {Path.GetFileName(stock)} ({stockSha[..16]}…) and not a patched build " +
+                    $"this launcher knows, and the first run already brought it to stock on {done[^1].WhenUtc:u}. Either a patch tool wrote it again, or " +
+                    $"Steam updated DSR and {Path.GetFileName(stock)} is the old version's stock file. Nothing was changed. {verify} " +
+                    $"If this message comes back after the verify, Steam updated DSR: move {string.Join(" and ", backups.Select(ext => Path.GetFileName(live) + ext).Where(n => _fs.IsFile(Path.Combine(Path.GetDirectoryName(live)!, n))))} " +
+                    $"out of {Path.GetDirectoryName(live)}, then start again.");
             pending.Add((rel, live, stock, liveSha, stockSha));
         }
         if (pending.Count == 0) return new BaselineResult(true, "The DSR install is at stock.", log);
@@ -102,7 +127,11 @@ public sealed partial class ModMount
         // Back up every patched file first, all checked, before any change.
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
         string backupRoot = Path.Combine(_dataDir, "mount", "first-run", "dsr", stamp);
-        var done = new List<BaselineFile>();
+        // Two runs in the same millisecond (a patch tool rewrote the file right after a run) get their own folder,
+        // so the "already exists" check below only ever meets a real collision (integration 2026-10-30).
+        for (int n = 2; _fs.Exists(backupRoot); n++)
+            backupRoot = Path.Combine(_dataDir, "mount", "first-run", "dsr", $"{stamp}-{n}");
+        var placed = new List<BaselineFile>();
         foreach (var p in pending)
         {
             string backup = Abs(backupRoot, p.Rel);
@@ -129,15 +158,12 @@ public sealed partial class ModMount
             }
             if (_fs.Sha256(p.Live) != p.StockSha) return Refuse($"{p.Rel} does not have the stock SHA-256 after the copy. The patched file is in {backupRoot}.");
             log.Add($"{p.Rel}: stock file from {Path.GetFileName(p.Stock)} ({p.StockSha[..16]}…) put in place.");
-            done.Add(new BaselineFile(p.Rel, p.StockSha, p.Stock, p.LiveSha, Abs(backupRoot, p.Rel), DateTime.UtcNow));
+            placed.Add(new BaselineFile(p.Rel, p.StockSha, p.Stock, p.LiveSha, Abs(backupRoot, p.Rel), DateTime.UtcNow, gameFolder));
         }
-        string record = BaselineRecordPath(game);
-        var all = new List<BaselineFile>();
-        try { if (File.Exists(record)) all.AddRange(JsonSerializer.Deserialize<List<BaselineFile>>(File.ReadAllText(record), MountJournal.Json) ?? []); }
-        catch (JsonException) { }
-        all.AddRange(done);
-        _fs.WriteAllTextAtomic(record, JsonSerializer.Serialize(all, MountJournal.Json));
-        string m = $"The DSR install is back at stock ({done.Count} file(s)); the patched copies are kept in {backupRoot}.";
+        var all = new List<BaselineFile>(earlier);
+        all.AddRange(placed);
+        _fs.WriteAllTextAtomic(BaselineRecordPath(game), JsonSerializer.Serialize(all, MountJournal.Json));
+        string m = $"The DSR install is back at stock ({placed.Count} file(s)); the patched copies are kept in {backupRoot}.";
         log.Add(m);
         return new BaselineResult(true, m, log);
     }

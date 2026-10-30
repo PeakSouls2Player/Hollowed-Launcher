@@ -14,16 +14,26 @@ namespace DSCollection.Cli;
 public static class BootCommand
 {
     public const string Usage = """
-          dsc boot <dsr|ds2|ds3> [--start steam|direct|<exe>] [--dll <dscboot.dll>] [--no-logos] [--no-autoload]
-                   [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off] [--no-fallback] [--offline]
-                   [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms] [--settle ms]
-                   [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms] [--fps 60|120|144|165|240]
+          dsc boot <dsr|ds2|ds3> [--classic|--no-mods] [--start steam|direct|<exe>] [--dll <dscboot.dll>] [--no-logos]
+                   [--no-autoload] [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off]
+                   [--no-fallback] [--offline] [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms]
+                   [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag>] [--reveal-delay ms]
+                   [--fps 60|120|144|165|240]
 
-          --start         steam (default: steam://rungameid), direct (DSR/DS2: the game's exe with its Steam app id
-                          in the environment; Steam must run), or an exe that starts the game, such as
+          --start         steam (default: steam://rungameid), direct (DSR and DS2 only: the game's exe with its Steam app
+                          id in the environment; Steam must run), or an exe that starts the game, such as
                           ds3sc_launcher.exe for Seamless Co-op or the game exe with a mod loader next to it
           --dll           the boot DLL (default: native\dscboot.dll next to dsc)
           --no-logos      leave the DS3 logos alone (no code patch; input only)
+          --no-autoload   do not press through the title screen and Continue into the world
+          --input         how the presses are sent: auto (a fake pad when the game has XInput loaded, else keys; the
+                          default), xinput or keyboard
+          --buttons       pad buttons pressed in turn (A, B, X, Y, START, BACK, UP, DOWN, LEFT, RIGHT, LB, RB, LS, RS)
+          --keys          keys pressed in turn (a letter or digit, RETURN, SPACE, arrows, TAB); with --input auto a key
+                          goes with every pad press, only while the game has focus
+          --hide          how the game's window is kept out of sight until the character is in the world: cloak (the
+                          default; DS2: alpha), alpha (fully transparent) or off. Neither works in exclusive fullscreen
+          --reveal-delay  stay hidden this many ms longer once the character is in the world (DS3 default 1500)
           --offline       you have made sure the game cannot reach FromSoftware's servers (Steam offline mode,
                           Seamless Co-op, private server). Only then is the DS3 logo patch applied
           --no-fallback   do not play the timed key script when the DLL cannot drive
@@ -35,14 +45,20 @@ public static class BootCommand
                           the overlay itself
           --rest-anims    animation ids that count as seated at a bonfire (see dscboot.log "overlay: anim")
           --classic       a Classic boot: leftover mounts are undone, DSR is brought to stock, and the boot is refused
-                          unless the game folder is clean (vanilla). Nothing is mounted
-          --no-mods       boot as the folder is, without recovering, mounting or checking anything (the old behaviour)
-          A Collection boot of DSR or DS2 (or DS3 with --start) is refused unless Steam is in offline mode or --offline
-          is given: the mounted mod must never reach FromSoftware's servers.
+                          unless the game folder is clean (vanilla). Nothing is mounted. It plays the save in place (the
+                          Collection's: dsc does not switch saves), so while that save still holds the slot the launcher
+                          wrote, it is refused unless Steam is in offline mode or --offline is given
+          --no-mods       boot as the folder is, without recovering, mounting or checking it; refused unless Steam is in
+                          offline mode or --offline is given (a crash may have left the mod mounted, the save may hold the
+                          launcher-written character)
+          A Collection boot (any game, also DS3 through me3) is refused unless Steam is in offline mode or --offline is
+          given, the same as the launcher: the mounted mod and the launcher-written character must never reach
+          FromSoftware's servers. Steam is checked before the mount and again right before the start.
           Default (a Collection boot): leftover mounts are recovered, the game's Collection mod is mounted for the
           session (DSR, DS2; dsc mods), and unmounted after the game exits; dsc waits for that. DS3 starts through me3
           with the launcher's profile unless --start is given (nothing goes in the DS3 folder). Mod sources, me3 and the
-          game folders come from %LOCALAPPDATA%\DSCollection\launcher.json (defaults: Michael's layout)
+          game folders come from <data>\launcher.json (defaults: Michael's layout). <data> is the launcher's data folder:
+          %LOCALAPPDATA%\DSCollection, or DSC_DATA_DIR when it is set
           --interval, --hold, --settle   press cadence and settle time in ms (dscboot.ini interval_ms, hold_ms, settle_ms)
           --bonfire       DS3: once in the world, warp to the bonfire with this lit flag (BonfireWarpParam
                           eventflagId, data/difficulty/bonfires.tsv) if it is lit, before the game is shown
@@ -51,75 +67,99 @@ public static class BootCommand
           --close-after   after the boot, the first half of a trip to another game: quit to the title through the
                           overlay (turns --overlay on), close the game fast once <save file> is quiet (GameCloser),
                           and print how long each part took
-          Timing of every boot: %LOCALAPPDATA%\DSCollection\autoboot\boot-times.tsv
-          Progress: %LOCALAPPDATA%\DSCollection\autoboot\dscboot.log
+          Timing of every boot: <data>\autoboot\boot-times.tsv
+          Progress: <data>\autoboot\dscboot.log
         """;
 
     static readonly Dictionary<Game, int> SteamAppIds = new() { [Game.Dsr] = 570940, [Game.Ds2] = 335300, [Game.Ds3] = 374320 };
 
-    public static int Run(string[] args)
+    /// <param name="error">Where a usage error goes (default Console.Error); the boot itself writes to the console.</param>
+    public static int Run(string[] args, TextWriter? error = null)
     {
-        if (args.Length < 2) { Console.Error.WriteLine(Usage); return 1; }
-        Game game = args[1].ToLowerInvariant() switch
-        {
-            "dsr" => Game.Dsr,
-            "ds2" => Game.Ds2,
-            "ds3" => Game.Ds3,
-            _ => throw new ArgumentException($"unknown game '{args[1]}' (dsr, ds2 or ds3)"),
-        };
-        var settings = AutoBootSettings.DefaultFor(game);
+        error ??= Console.Error;
+        if (args.Length < 2) { error.WriteLine(Usage); return 1; }
+        Game game;
+        AutoBootSettings settings;
         string start = "steam";
         string dll = Path.Combine(AppContext.BaseDirectory, "native", "dscboot.dll");
         bool fallback = true;
         bool classic = false, noMods = false, startGiven = false, offlineGiven = false;
         bool embed = false;
         string? closeAfter = null;
-        for (int i = 2; i < args.Length; i++)
+        // A usage error (unknown game or option, a value missing or not a number) is one "dsc boot: ..." line and exit 1,
+        // as in dsc show, mods and character (polish audit: it was an unhandled exception), and nothing has started.
+        try
         {
-            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
-            switch (args[i])
+            game = args[1].ToLowerInvariant() switch
             {
-                case "--start": start = Next(); startGiven = true; break;
-                case "--classic": classic = true; break;
-                case "--no-mods": noMods = true; break;
-                case "--dll": dll = Next(); break;
-                case "--no-logos": settings = settings with { SkipLogos = false }; break;
-                case "--no-autoload": settings = settings with { Autoload = false }; break;
-                case "--input": settings = settings with { Input = Next() }; break;
-                case "--buttons": settings = settings with { Buttons = Next().Split(',') }; break;
-                case "--keys": settings = settings with { Keys = Next().Split(',') }; break;
-                case "--hide": settings = settings with { Hide = Next() }; break;
-                case "--no-fallback": fallback = false; break;
-                case "--offline": settings = settings with { OfflineConfirmed = true }; offlineGiven = true; break;
-                case "--embed":
-                    embed = true;
-                    settings = settings with { Embed = true, Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };
-                    break;
-                case "--overlay": settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } }; break;
-                case "--rest-anims":
-                    settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, RestAnimations = Next() } };
-                    break;
-                case "--interval": settings = settings with { IntervalMs = int.Parse(Next()) }; break;
-                case "--hold": settings = settings with { HoldMs = int.Parse(Next()) }; break;
-                case "--settle": settings = settings with { SettleMs = int.Parse(Next()) }; break;
-                case "--bonfire": settings = BonfireBoot.Ds3(settings, uint.Parse(Next())); break;
-                case "--reveal-delay": settings = settings with { RevealDelayMs = int.Parse(Next()) }; break;
-                case "--fps": settings = settings with { Fps = new FpsSettings { Cap = int.Parse(Next()) } }; break;
-                case "--close-after":
-                    closeAfter = Next();
-                    settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };
-                    break;
-                default: throw new ArgumentException($"unknown option '{args[i]}'");
+                "dsr" => Game.Dsr,
+                "ds2" => Game.Ds2,
+                "ds3" => Game.Ds3,
+                _ => throw new ArgumentException($"unknown game '{args[1]}' (dsr, ds2 or ds3)"),
+            };
+            settings = AutoBootSettings.DefaultFor(game);
+            for (int i = 2; i < args.Length; i++)
+            {
+                string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
+                switch (args[i])
+                {
+                    case "--start": start = Next(); startGiven = true; break;
+                    case "--classic": classic = true; break;
+                    case "--no-mods": noMods = true; break;
+                    case "--dll": dll = Next(); break;
+                    case "--no-logos": settings = settings with { SkipLogos = false }; break;
+                    case "--no-autoload": settings = settings with { Autoload = false }; break;
+                    case "--input": settings = settings with { Input = Next() }; break;
+                    case "--buttons": settings = settings with { Buttons = Next().Split(',') }; break;
+                    case "--keys": settings = settings with { Keys = Next().Split(',') }; break;
+                    case "--hide": settings = settings with { Hide = Next() }; break;
+                    case "--no-fallback": fallback = false; break;
+                    case "--offline": settings = settings with { OfflineConfirmed = true }; offlineGiven = true; break;
+                    case "--embed":
+                        embed = true;
+                        settings = settings with { Embed = true, Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };
+                        break;
+                    case "--overlay": settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } }; break;
+                    case "--rest-anims":
+                        settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, RestAnimations = Next() } };
+                        break;
+                    case "--interval": settings = settings with { IntervalMs = int.Parse(Next()) }; break;
+                    case "--hold": settings = settings with { HoldMs = int.Parse(Next()) }; break;
+                    case "--settle": settings = settings with { SettleMs = int.Parse(Next()) }; break;
+                    case "--bonfire": settings = BonfireBoot.Ds3(settings, uint.Parse(Next())); break;
+                    case "--reveal-delay": settings = settings with { RevealDelayMs = int.Parse(Next()) }; break;
+                    case "--fps": settings = settings with { Fps = new FpsSettings { Cap = int.Parse(Next()) } }; break;
+                    case "--close-after":
+                        closeAfter = Next();
+                        settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };
+                        break;
+                    default: throw new ArgumentException($"unknown option '{args[i]}'");
+                }
             }
-        }
 
-        if (classic && noMods) throw new ArgumentException("--classic and --no-mods do not go together");
+            if (classic && noMods) throw new ArgumentException("--classic and --no-mods do not go together");
+            // DirectStart starts DSR and DS2 only (it throws for DS3 after the mount): refused here, before anything happens.
+            if (start == "direct" && game == Game.Ds3)
+                throw new ArgumentException("--start direct is for DSR and DS2. A DS3 Collection boot starts through me3 (leave --start out); --start <exe> starts another program");
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        {
+            error.WriteLine($"dsc boot: {ex.Message}");
+            error.WriteLine("Usage:\n" + Usage);
+            return 1;
+        }
 
         // Mount for the session (docs/research/mod-mount.md): recover leftovers, then Classic = clean folder, Collection = mount.
         var launcherSettings = DSCollection.Launcher.Model.LauncherSettings.Load();
         var mods = new DSCollection.Launcher.Model.Launch.ModMountWiring(launcherSettings);
         bool mounted = false;
         bool viaMe3 = !classic && !noMods && game == Game.Ds3 && !startGiven;
+        // FromSoftware's servers (round 7 audit): every boot that is not --offline is checked, before the mount and again
+        // right before the start (the mount takes a while; Steam may go online meanwhile).
+        string? OnlineRefusal() => BootOnlineCheck.Refusal(game, classic, noMods, offlineGiven,
+            () => DSCollection.Launcher.Model.Launch.OfflineGuardStep.ClassicWritten(new DSCollection.Launcher.Model.Launch.CharacterStore().Directory, game),
+            () => DSCollection.Launcher.Model.Launch.SteamOnlineState.Probe(launcherSettings.SteamRoot));
+        if (OnlineRefusal() is { } refusedOnline) { Console.Error.WriteLine($"Boot refused: {refusedOnline}"); return 5; }
         if (!noMods)
         {
             foreach (var line in mods.RecoverAll()) Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: recovered {line}");
@@ -127,18 +167,6 @@ public static class BootCommand
             var pre = mods.BeforePlayMode(game, mode);
             Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] mods: {pre.Message}");
             if (!pre.Ok) { Console.Error.WriteLine("Boot refused: the game folder is not ready (dsc mods status)."); return 5; }
-            if (!classic && !viaMe3 && !offlineGiven)
-            {
-                // Round 5: the mounted mod (GearPort's params, Echoes' loader) must never reach FromSoftware's servers. me3 starts
-                // DS3 with --online=false itself; every other Collection boot needs Steam offline or the player's --offline.
-                var steamState = DSCollection.Launcher.Model.Launch.SteamOnlineState.Probe(launcherSettings.SteamRoot);
-                if (!steamState.IsOffline)
-                {
-                    Console.Error.WriteLine($"Boot refused: a Collection boot mounts the mod, and Steam is not in offline mode ({steamState.Mode}). "
-                        + "Go Offline in Steam, or pass --offline if you have made sure the game cannot reach FromSoftware's servers; --no-mods boots the folder as it is.");
-                    return 5;
-                }
-            }
             if (!classic)
             {
                 // The session (its lock file) keeps the launcher's start-up / focus-in recovery off this mount until the exit.
@@ -178,8 +206,16 @@ public static class BootCommand
         // registered, an overlay error) must not leave the game folder mounted.
         OverlayHost? host = null;
         BootResult? result = null;
+        bool refusedAtStart = false;
         try
         {
+            // Checked again after the mount, right before the start.
+            if (OnlineRefusal() is { } refusedLate)
+            {
+                Console.Error.WriteLine($"Boot refused: {refusedLate}");
+                refusedAtStart = true;
+                return 5;
+            }
             // The overlay connects whenever it is ready, so the host is up before the game starts.
             host = settings.Overlay is null || embed ? null : StartOverlayTestHost();
             result = booter.BootAsync(game, starter, settings).GetAwaiter().GetResult();
@@ -203,7 +239,7 @@ public static class BootCommand
             catch (Exception ex) { Console.Error.WriteLine($"overlay host: {ex.Message}"); }
             if (mounted)
             {
-                if (result is null) Console.Error.WriteLine($"The boot failed; {Program.GameLabel(game)} is unmounted once it is not running (or never started).");
+                if (result is null && !refusedAtStart) Console.Error.WriteLine($"The boot failed; {Program.GameLabel(game)} is unmounted once it is not running (or never started).");
                 // Waits until the game has stayed gone for a few seconds (a Steam relaunch gets a new pid), then unmounts
                 // and ends the session.
                 var u = mods.UnmountStep.RunAsync(new DSCollection.Launcher.Model.Launch.LaunchRequest(game, null, null, null), default).GetAwaiter().GetResult();
@@ -285,5 +321,44 @@ public static class BootCommand
         };
         host.Start();
         return host;
+    }
+}
+
+/// <summary>
+/// Whether <c>dsc boot</c> may start the game with Steam as it is (round 7 audit; the launcher's rule, OfflineGuardStep).
+/// Not Windows-only, so it is tested off Windows.
+/// <list type="bullet">
+/// <item>--offline: the player made sure; never refused here.</item>
+/// <item>A Collection boot (any game; DS3 through me3 too, whose <c>--online=false</c> is not watched to keep DS3 off the
+/// servers with Steam online): the mod is mounted and the save is the Collection's, so Steam must be offline.</item>
+/// <item>--no-mods: nothing is recovered or checked (a crash's mount may still be there) and the save is the Collection's:
+/// Steam must be offline.</item>
+/// <item>--classic: refused only while the save in place still holds the launcher-written slot
+/// (<c>OfflineGuardStep.ClassicWritten</c>); otherwise it starts online as usual.</item>
+/// </list>
+/// A Steam probe that throws counts as online (fail closed).
+/// </summary>
+public static class BootOnlineCheck
+{
+    public static string? Refusal(Game game, bool classic, bool noMods, bool offlineGiven, Func<string?> classicWritten,
+        Func<DSCollection.Launcher.Model.Launch.SteamOnlineState> steam)
+    {
+        if (offlineGiven) return null;
+        string? why;
+        if (classic)
+        {
+            try { why = classicWritten(); }
+            catch (Exception ex) { why = $"it could not be checked whether the save holds a launcher-written character ({ex.Message})"; }
+            if (why == null) return null;
+        }
+        else why = noMods
+            ? $"--no-mods boots the {DSCollection.Launcher.Model.GameInfo.Of(game).Short} folder and the Collection's save as they are (a crash may have left the mod mounted; the save may hold the launcher-written character)"
+            : $"a Collection boot mounts the {DSCollection.Launcher.Model.GameInfo.Of(game).Short} mod and plays the Collection's save";
+        DSCollection.Launcher.Model.Launch.SteamOnlineState state;
+        try { state = steam(); }
+        catch (Exception ex) { state = DSCollection.Launcher.Model.Launch.SteamOnlineState.Failed($"{ex.GetType().Name}: {ex.Message}"); }
+        if (state.IsOffline) return null;
+        return $"{why}, and Steam is not in offline mode ({state.Mode}: {state.Summary}). Go Offline in Steam, or pass --offline if you have "
+            + "made sure the game cannot reach FromSoftware's servers.";
     }
 }

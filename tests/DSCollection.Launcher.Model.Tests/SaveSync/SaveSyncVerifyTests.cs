@@ -10,6 +10,11 @@ namespace DSCollection.Launcher.Model.Tests.SaveSync;
 /// Cases found by the adversarial review of the save sync (docs/research/launcher-save-sync.md, "Review"): progress lost on
 /// a stale slot, and the read-back after exit racing a launch.
 /// </summary>
+/// <remarks>
+/// Runs alone (<see cref="RealGameProcessCollection"/>): one case starts a real process named DarkSoulsIII, which every
+/// DS3 test running beside it would see as "Dark Souls III is running" (1 run in 3 failed so, integration 2026-10-30).
+/// </remarks>
+[Collection(RealGameProcessCollection.Name)]
 public sealed class SaveSyncVerifyTests(ITestOutputHelper output) : IDisposable
 {
     readonly SaveSyncFixture _f = new();
@@ -140,4 +145,11 @@ public sealed class SaveSyncVerifyTests(ITestOutputHelper output) : IDisposable
         Assert.True(game.HasExited);
         Assert.Equal(1, step.Runs);
     }
+}
+
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class RealGameProcessCollection
+{
+    /// <summary>Tests that start a process named like a game's exe run alone, after the parallel ones.</summary>
+    public const string Name = "Real game process (alone)";
 }

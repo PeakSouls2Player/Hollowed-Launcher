@@ -191,6 +191,32 @@ public sealed class TemplateAutoConfirmTests(ITestOutputHelper output) : IDispos
         _f.AssertRealSavesUnchanged();
     }
 
+    /// <summary>
+    /// Polish audit: the Godot launcher shows only <c>question.Text</c> (LauncherRoot.cs, <c>_launchFailure = question.Text</c>;
+    /// no Yes button). Before the fix it named HAVAL only, did not say there are two fresh characters or how to answer, and
+    /// the step's message read "...world.; the starting point...".
+    /// </summary>
+    [SavesFact]
+    public async Task The_first_dsr_question_names_both_fresh_characters_and_says_how_to_answer_it()
+    {
+        var rig = Wire();
+        CreateMaster(rig);
+
+        var (o, rep) = await Launch(rig, Game.Dsr);
+
+        Assert.False(o.Started);
+        string text = rep.ProvisionQuestion!.Text;
+        Assert.Contains("slot 5 'HAVAL'", text, StringComparison.Ordinal);
+        Assert.Contains("2 fresh DSR characters (slot 5 'HAVAL', slot 2 'Achilles')", text, StringComparison.Ordinal);
+        Assert.Contains($"dsc character template --game dsr --save \"{_f.Dsr}\" --accept", text, StringComparison.Ordinal);
+        Assert.Contains("--slot N", text, StringComparison.Ordinal);
+        Assert.Contains("load menu", text, StringComparison.Ordinal);
+        Assert.Single(rep.Problems, p => p.Contains("2 fresh DSR characters", StringComparison.Ordinal));   // said once
+        Assert.DoesNotContain(o.Log, l => l.Contains(".;", StringComparison.Ordinal));
+        Assert.DoesNotContain(".;", rep.Message, StringComparison.Ordinal);
+        _f.AssertRealSavesUnchanged();
+    }
+
     [SavesFact]
     public async Task With_youngest_fresh_character_the_first_dsr_launch_starts_from_haval_and_the_other_slots_stay_byte_identical()
     {

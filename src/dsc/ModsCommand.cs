@@ -28,9 +28,10 @@ public static class ModsCommand
           unmount         puts the folder back: removes only what the mount placed and is unchanged, puts parked files back
           recover         undoes leftover mounts (a crash, a game that exited unseen); the launcher does this at start-up
           --install DIR   the game's install folder instead of the configured one (e.g. a copy under C:\Modding\scratch)
-          --data DIR      the launcher data folder holding the mount journals (default %LocalAppData%\DSCollection)
+          --data DIR      the launcher data folder holding the mount journals (default %LocalAppData%\DSCollection,
+                          or DSC_DATA_DIR when it is set)
           --settings FILE launcher.json to read the mod sources from (default <data>\launcher.json)
-          Exit codes: 0 ok, 1 usage, 5 refused or not at rest.
+          Exit codes: 0 ok, 1 usage, 5 refused or not at rest (status: a folder mounted, not clean, or not found).
         """;
 
     public static int Run(string[] args, TextWriter o, TextWriter e)
@@ -91,6 +92,7 @@ public static class ModsCommand
             if (!Directory.Exists(folder))
             {
                 o.WriteLine("  folder not found");
+                allClean = false;   // not known to be at rest
                 continue;
             }
             MountStatus s;
@@ -98,7 +100,7 @@ public static class ModsCommand
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { o.WriteLine($"  status failed: {ex.Message}"); allClean = false; continue; }
             o.WriteLine($"  {(s.Phase is { } p ? $"mount: {p}" : "no mount")}{(s.GameRunning ? ", game running" : "")}; {(s.Clean ? "clean (vanilla at rest)" : "NOT clean")}");
             foreach (var n in s.Notes) o.WriteLine($"  - {n}");
-            if (!s.Clean && !s.Mounted) allClean = false;
+            if (!s.Clean) allClean = false;   // a mount is not at rest either (polish audit: it exited 0)
             var src = mods.Sources();
             o.WriteLine($"  sources: {src.Problem(g) ?? "ready"}");
             if (g == Game.Ds3)

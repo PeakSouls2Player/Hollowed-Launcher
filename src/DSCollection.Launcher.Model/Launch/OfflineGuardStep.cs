@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
+using DSCollection.Launcher.Model.Launch.Classic;
 
 namespace DSCollection.Launcher.Model.Launch;
 
@@ -67,6 +69,11 @@ public sealed record OfflineGuardResult(
 /// online), so a launcher-written character never starts online even when this step saw the state before the write.
 /// <see cref="OfflineConfirmedFor"/> gives the boot DLL's <c>AutoBootSettings.OfflineConfirmed</c>.
 /// Call sites: docs/research/offline-guard.md.
+///
+/// It runs in Classic too (audit, round 7): Classic's first DSR / DS2 save is a copy of the Collection's, so it can still
+/// hold the launcher-written slot. A Classic start is always retail (steam://, no override is asked), and
+/// <see cref="LauncherWrittenFrom"/> answers for Classic only when the save in place still holds that slot, so a Classic
+/// save without it starts online as usual.
 /// </summary>
 public sealed class OfflineGuardStep : IPreLaunchStep
 {
@@ -92,6 +99,9 @@ public sealed class OfflineGuardStep : IPreLaunchStep
 
     public string Name => "Offline guard";
 
+    /// <summary>Both modes: a Classic launch is checked too (its save may be a copy holding the launcher-written slot).</summary>
+    public bool RunsIn(PlayMode mode) => true;
+
     public Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
 
     /// <summary>How long a decision is good for the boot DLL and for the kept starter. Older ones count as not offline.</summary>
@@ -107,6 +117,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
     {
         var game = request.Game;
         string name = GameInfo.Of(game).Name;
+        bool classic = request.Mode == PlayMode.Classic;
         lock (_lock) { _results.Remove(game); _resolved.Remove(game); }
 
         string? written;
@@ -115,8 +126,10 @@ public sealed class OfflineGuardStep : IPreLaunchStep
         { written = $"it could not be checked whether the launcher wrote this character ({ex.Message})"; }
 
         // ---- the starter: an off-server one is enough on its own
+        // Classic always starts through Steam (GameLauncher's SteamStarter): no co-op / private-server override is asked,
+        // and nothing is kept for StarterOverride, which a Classic launch does not use.
         IGameStarter? starter = null;
-        if (_inner != null)
+        if (_inner != null && !classic)
         {
             try { starter = await _inner(game, cancel).ConfigureAwait(false); }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -125,7 +138,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
                 return StepResult.Abort($"the {name} online start could not be prepared: {ex.Message}");
             }
         }
-        lock (_lock) _resolved[game] = (starter, UtcNow());
+        if (!classic) lock (_lock) _resolved[game] = (starter, UtcNow());
         if (starter is IOffServerStarter off)
         {
             var basis = off.Route == OffServerRoute.SeamlessCoop ? OfflineBasis.SeamlessCoop : OfflineBasis.PrivateServer;
@@ -144,7 +157,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
             return Pass(new OfflineGuardResult(game, false, OfflineBasis.None, null, true,
                 $"not confirmed offline ({steam.Summary}); fine, this save holds no launcher-written character", steam, UtcNow()));
 
-        string msg = RefusalMessage(game, written, steam);
+        string msg = RefusalMessage(game, written, steam, classic);
         Record(new OfflineGuardResult(game, false, OfflineBasis.None, written, false, msg, steam, UtcNow()));
         lock (_lock) _resolved.Remove(game);
         return StepResult.Abort(msg);
@@ -212,10 +225,13 @@ public sealed class OfflineGuardStep : IPreLaunchStep
         throw new InvalidOperationException(msg);
     };
 
-    static string RefusalMessage(Game game, string written, SteamOnlineState steam) =>
+    static string RefusalMessage(Game game, string written, SteamOnlineState steam, bool classic = false) =>
         $"{GameInfo.Of(game).Name} would start on FromSoftware's servers with a launcher-written character ({written}). " +
         $"{Capital(steam.Summary)}. A modded character must never go online there (ban risk). " +
-        $"{SteamOnlineState.HowToGoOffline} Or set {GameInfo.Of(game).Short} to Seamless Co-op or Private server in the Online tab. " +
+        $"{SteamOnlineState.HowToGoOffline} " +
+        (classic
+            ? "Or play Classic offline once and delete that character in the game's load menu; then Classic starts online as usual. "
+            : $"Or set {GameInfo.Of(game).Short} to Seamless Co-op or Private server in the Online tab. ") +
         "The game was not started.";
 
     /// <summary>
@@ -240,6 +256,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
     public static Func<LaunchRequest, string?> LauncherWrittenFrom(CharacterStore store) => request =>
     {
         string gs = GameInfo.Of(request.Game).Short;
+        if (request.Mode == PlayMode.Classic) return ClassicWritten(store.Directory, request.Game);
         if (store.Exists) return "the launcher keeps your character and writes it into the save before the start";
         // No SavePath needed: the save write falls back to the sync record's save (and, one-character flow, a found save).
         if (request.Loadout != null) return $"a loadout from the inventory screen is written into the {gs} save first";
@@ -252,4 +269,36 @@ public sealed class OfflineGuardStep : IPreLaunchStep
         }
         return null;
     };
+
+    /// <summary>
+    /// Classic's "launcher-written" test: whether the save Classic plays still holds the slot the launcher wrote. Classic
+    /// plays the game's own save file (DRAKS0005.sl2, DS2SOFS0000.sl2, DS30000.sl2), and its first copy is the Collection's
+    /// (<see cref="ClassicFiles"/>, <c>ClassicSeed.CopyOfLive</c>), launcher-written slot included. So when the sync record's save
+    /// is that file, the file in place (Classic's, once <see cref="PlayModeStep"/> switched it) is read, and the record's slot
+    /// counts while it holds a character of the record's name. A record or save that cannot be read counts as written (fail
+    /// closed). Null when the launcher never wrote this game's own save file, the save is gone, or the slot no longer holds
+    /// that character (deleted in the game's load menu).
+    /// </summary>
+    public static string? ClassicWritten(string storeDirectory, Game game)
+    {
+        string gs = GameInfo.Of(game).Short;
+        string rec = SaveSyncRecord.PathFor(storeDirectory, game);
+        if (!File.Exists(rec)) return null;
+        var r = SaveSyncRecord.Load(storeDirectory, game);
+        if (r == null) return $"the launcher's record of the {gs} save ({rec}) cannot be read, so Classic's save may hold a launcher-written character";
+        if (r.WrittenSha256.Length == 0 && r.Provisioned != true) return null;
+        if (!string.Equals(Path.GetFileName(r.SavePath), SaveLocations.GameFileName(game), StringComparison.OrdinalIgnoreCase)) return null;
+        if (!File.Exists(r.SavePath)) return null;
+        CharacterSummary? slot;
+        try { slot = CharacterIndex.Read(r.SavePath, game)[r.Slot]; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
+            or NotSupportedException or IndexOutOfRangeException)
+        {
+            return $"Classic's {gs} save {r.SavePath} could not be read ({ex.Message}), and the launcher once wrote slot {r.Slot} of it";
+        }
+        if (slot == null) return null;
+        if (r.CharacterName.Length > 0 && !string.Equals(slot.Name, r.CharacterName, StringComparison.Ordinal)) return null;
+        return $"Classic's {gs} save still holds the launcher-written copy '{slot.Name}' in slot {slot.MenuPosition}: " +
+            "Classic's first save was a copy of the Collection's";
+    }
 }

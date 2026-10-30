@@ -189,9 +189,10 @@ public sealed class RestorePointsTests(ITestOutputHelper output) : IDisposable
         var t = new DateTime(2026, 10, 30, 0, 0, 0, DateTimeKind.Utc);
         for (int i = 0; i < 4; i++) SaveBackups.Create(dir, "x/DS30000.sl2", [1, 2, (byte)i], t.AddMinutes(i), keep: 2, stateFrom: app, reason: $"r{i}");
         var left = SaveBackups.List(dir);
-        Assert.Equal(2, left.Count);
-        Assert.Equal(2, Directory.GetDirectories(dir).Length);
+        // The newest two and the first one (kept for good), each with its state; r1's state went with it.
+        Assert.Equal(3, left.Count);
+        Assert.Equal(3, Directory.GetDirectories(dir).Length);
         Assert.All(left, b => Assert.True(File.Exists(Path.Combine(SaveBackups.StateDirectoryOf(b), "character.json"))));
-        Assert.Equal("r3", File.ReadAllText(Path.Combine(SaveBackups.StateDirectoryOf(left[1]), SaveBackups.ReasonFile)));
+        Assert.Equal(["r0", "r2", "r3"], left.Select(b => File.ReadAllText(Path.Combine(SaveBackups.StateDirectoryOf(b), SaveBackups.ReasonFile))));
     }
 }

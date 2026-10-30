@@ -108,10 +108,13 @@ public sealed class CoreSlotProvisioner : ISlotProvisioner
         {
             string text = r.AskUser ?? CoreGames.SlotProvisioners.AskText(r.Ask, request.Game, request.InputPath);
             var cand = r.Ask == CoreGames.ProvisionAsk.ConfirmTemplate ? FirstCandidate(request.Game, request.InputPath) : null;
+            // The launcher shows only this text (it has no Yes button): a Yes/No question also says why it was not answered
+            // automatically (several fresh characters, another save) and how to answer it.
+            if (r.Ask == CoreGames.ProvisionAsk.ConfirmTemplate) text = HowToAnswer(text, request.Game, request.InputPath, auto);
             q = new ProvisionQuestion(r.Ask, text, cand?.Slot, cand?.Name);
             problems.Insert(0, text);
-            // Why the question was not answered automatically (several fresh characters, another save).
-            if (auto is { Chosen: false } a) problems.Insert(1, a.Message);
+            // Why the question was not answered automatically, when that was not a Yes/No question (it is in the text then).
+            if (auto is { Chosen: false } a && r.Ask != CoreGames.ProvisionAsk.ConfirmTemplate) problems.Insert(1, a.Message);
         }
         string? templateId = r.TemplateId;
         if (auto is { Chosen: true } chosen)
@@ -125,7 +128,28 @@ public sealed class CoreSlotProvisioner : ISlotProvisioner
 
     /// <summary>What <see cref="TryAutoConfirm"/> did: <see cref="Chosen"/> true when it stored a template (then
     /// <see cref="Short"/> is the line for the template id); false with the reason the question stays.</summary>
-    public sealed record AutoConfirmResult(bool Chosen, string Message, string Short = "");
+    public sealed record AutoConfirmResult(bool Chosen, string Message, string Short = "", bool Several = false);
+
+    const string NotChosen = "the starting point is not chosen automatically: ";
+
+    /// <summary>
+    /// The ConfirmTemplate question as the launcher shows it: Core's question, then why the launcher did not answer it
+    /// itself (<paramref name="auto"/> declined: several fresh characters, or not the player's own save), then how to answer
+    /// it: <c>dsc character template --accept</c> for this save, or (several fresh characters) keeping only one in the
+    /// game's load menu.
+    /// </summary>
+    static string HowToAnswer(string question, Game game, string savePath, AutoConfirmResult? auto)
+    {
+        string gs = GameInfo.Of(game).Short;
+        string why = auto is { Chosen: false } a
+            ? $" It was not answered automatically: {(a.Message.StartsWith(NotChosen, StringComparison.Ordinal) ? a.Message[NotChosen.Length..] : a.Message)}."
+            : "";
+        string accept = $"dsc character template --game {gs.ToLowerInvariant()} --save \"{savePath}\" --accept";
+        string or = auto is { Chosen: false, Several: true }
+            ? $" (add --slot N to take another of them), or delete all but one fresh {gs} character in {gs}'s load menu"
+            : "";
+        return $"{question}{why} To answer yes, run {accept}{or}; then start again.";
+    }
 
     /// <summary>
     /// Answers the ConfirmTemplate question without asking, when it may (see the class summary): no template stored for
@@ -159,8 +183,8 @@ public sealed class CoreSlotProvisioner : ISlotProvisioner
         if (usable.Count == 0) return null;                           // Core: CreateFreshCharacter
         string list = string.Join(", ", usable.Select(c => $"slot {Core.Saves.SaveSlots.MenuPosition(game, c.Slot)} '{c.Name}'"));
         if (usable.Count > 1 && AutoConfirmChoice != TemplateAutoConfirm.YoungestFreshCharacter)
-            return new(false, $"the starting point is not chosen automatically: {file} holds {usable.Count} fresh {gs} characters " +
-                $"({list}), and the launcher does not choose between them");
+            return new(false, $"{NotChosen}{file} holds {usable.Count} fresh {gs} characters " +
+                $"({list}), and the launcher does not choose between them", Several: true);
         // Core's order: the youngest usable first (the one Core's question names and its capture-from-save takes).
         var cand = usable[0];
         int menu = Core.Saves.SaveSlots.MenuPosition(game, cand.Slot);

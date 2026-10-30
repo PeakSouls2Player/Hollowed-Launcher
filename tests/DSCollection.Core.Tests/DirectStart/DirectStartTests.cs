@@ -210,7 +210,12 @@ public sealed class DirectStartTests : IDisposable
     public void Options_default_to_direct_start_on_and_early_injection_off()
     {
         Assert.True(DirectStartOptions.Default.Enabled);
-        Assert.False(DirectStartOptions.Default.EarlyInjection);
+        // Early injection is the booter's alone (GameBooter.EarlyInjection, off by default): the options' dead copy of it,
+        // which LauncherSettings filled and nothing read, is gone (polish audit).
+        Assert.Null(typeof(DirectStartOptions).GetProperty("EarlyInjection"));
+#pragma warning disable CA1416 // only a property is read: no Windows call
+        Assert.False(new GameBooter("dscboot.dll", Path.GetTempPath()).EarlyInjection);
+#pragma warning restore CA1416
         Assert.False(DirectStartOptions.Off.Enabled);
         Assert.True(Starter.Supports(Game.Dsr));
         Assert.True(Starter.Supports(Game.Ds2));

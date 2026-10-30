@@ -19,7 +19,7 @@ namespace DSCollection.Cli;
 public static class CharacterCommands
 {
     public const string Usage = """
-          dsc character create <ds3 save.sl2> [--slot N] [--replace] [--dir D]
+          dsc character create <ds3 Collection save.sl2> [--slot N] [--replace] [--dir D]
           dsc character status [--dir D]
           dsc character sync --game dsr|ds2|ds3 [--save <save.sl2>] [--write] [--dir D]
           dsc character readback --game dsr|ds2|ds3 [--save <save.sl2>] [--dir D]
@@ -27,7 +27,9 @@ public static class CharacterCommands
 
           The one character (the launcher's master character), made in DS3 and kept in DSR and DS2 by the launcher.
           create          makes DS3 slot N the character (the save is only read). Without --slot it lists the DS3
-                          characters. There is only one character: if one exists, --replace is needed, and the old
+                          characters. The save must be DS3's Collection save, the one DS3 Cross Mode plays:
+                          BonfireCollection.sl2 (or Ds3Savefile in <dir>\launcher.json); DS30000.sl2 is Classic's and is
+                          refused. There is only one character: if one exists, --replace is needed, and the old
                           one is archived under <dir>\backups\replaced\ first
           status          the character and its slot in each game
           sync            writes the character into the game's save now, as a launch does (a game it has no slot in yet
@@ -38,7 +40,7 @@ public static class CharacterCommands
                           itself made in that save (it stays as it is). Without --accept it shows what is stored, or the
                           one question the launcher asks; --accept answers yes (the save is only read) and stores it in
                           <dir>\templates\. --slot picks another fresh character than the one proposed
-          --dir D         the launcher folder (default %LocalAppData%\DSCollection)
+          --dir D         the launcher folder (default %LocalAppData%\DSCollection, or DSC_DATA_DIR when it is set)
 
           Play a written character offline, or with Seamless Co-op or the private server: never on FromSoftware's
           servers. Exit codes: 0 ok, 1 usage, 2 file not found, 3 not readable, 4 no such slot, 5 refused.
@@ -99,11 +101,15 @@ public static class CharacterCommands
         var svc = Service(a);
         if (a.Int("--slot") is not int slot)
         {
+            // Only the Collection save can hold the character (DS30000.sl2 is Classic's): said instead of listing slots that
+            // every --slot N would then refuse (polish audit). With --slot, Create says it.
+            if (CollectionSave.Problem(Game.Ds3, save, svc.CollectionSaveName) is { } wrongSave)
+                throw new CliException(ExitCodes.Refused, $"the character is created from DS3's Collection save only: {wrongSave}. Nothing was listed");
             IReadOnlyList<CharacterSummary> list;
             try { list = svc.Candidates(save); }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
             { throw new CliException(ExitCodes.CannotOpen, ex.Message); }
-            o.WriteLine($"DS3 characters in {save} (choose one with --slot N; N is the slot number, load screen position in brackets):");
+            o.WriteLine($"DS3 characters in DS3's Collection save {save} (choose one with --slot N; N is the slot number, load screen position in brackets):");
             foreach (var c in list) o.WriteLine($"  --slot {c.Slot}  [{c.MenuPosition}] {c.Name}, SL {c.SoulLevel}, {c.StartingClass ?? "class ?"}{(c.PlayTime is { } t ? $", {t}" : "")}{(c.Problem != null ? $"  ({c.Problem})" : "")}");
             if (list.Count == 0) o.WriteLine("  (none: create a character in DS3 first)");
             return ExitCodes.Ok;

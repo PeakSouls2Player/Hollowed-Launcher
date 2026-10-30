@@ -47,6 +47,12 @@ public sealed class ReadBackStep : IPostExitStep
     /// <see cref="SaveWriteStep.DefaultCollectionSaveName"/> (DS3: BonfireCollection.sl2), as on <see cref="SaveWriteStep"/>.</summary>
     public Func<Game, string?> CollectionSaveName { get; init; } = SaveWriteStep.DefaultCollectionSaveName;
 
+    /// <summary>Whether Classic's files are in place for a game (see <see cref="SaveWriteStep.ClassicInPlace"/>): the save
+    /// at the record's path is then Classic's, and nothing is read back from it (the read-back stays pending and runs
+    /// before the next launch, once the Collection's save is back). Null (default): the profile switch state under
+    /// &lt;launcher folder&gt;\profiles; a state that cannot be read counts as in place.</summary>
+    public Func<Game, bool>? ClassicInPlace { get; init; }
+
     /// <summary>The last read-back's report (null when none ran or it was refused before reading).</summary>
     public ReadBackReport? LastReport { get; private set; }
 
@@ -79,6 +85,10 @@ public sealed class ReadBackStep : IPostExitStep
         // not carry a bare step past the rule).
         if (CollectionSave.Problem(game, savePath, CollectionSaveName) is { } wrongSave)
             return StepResult.Abort($"{wrongSave}. Nothing was read back; character.json left as it was");
+        // Classic's save in place (a Classic launch started while this post-exit step waited, or a Classic session not
+        // switched back): its older copy of the slot would be read into the master.
+        if (SaveWriteStep.ClassicProblem(ClassicInPlace, _store.Directory, game) is { } classicIn)
+            return StepResult.Abort($"{classicIn}. Nothing was read back; character.json left as it was (the progress stays in the Collection's save and is read back before the next launch)");
         if (record != null && record.Slot != link.Slot)
             return StepResult.Abort($"the sync record names {gs} slot {SaveWriteStep.Menu(game, record.Slot)} but the master is linked to slot {SaveWriteStep.Menu(game, link.Slot)}; nothing read back");
 
@@ -101,7 +111,8 @@ public sealed class ReadBackStep : IPostExitStep
         return StepResult.Done($"read back {gs} slot {SaveWriteStep.Menu(game, link.Slot)}: {what}{(backup != null ? $"; previous character.json kept as {Path.GetFileName(backup)}" : "")}");
     }
 
-    internal sealed record CoreResult(LauncherCharacter? Character, ReadBackReport? Report, string? Problem, string? Sha256, long? SlotSouls = null);
+    /// <param name="Transient">The problem may go away by itself (the save is locked, or changed while it was read).</param>
+    internal sealed record CoreResult(LauncherCharacter? Character, ReadBackReport? Report, string? Problem, string? Sha256, long? SlotSouls = null, bool Transient = false);
 
     /// <summary>Reads the linked slot of <paramref name="savePath"/> and runs Migrator.ReadBackDetailed. Pure apart from reading the file.</summary>
     internal static CoreResult ReadBackCore(Migrator m, LauncherCharacter master, Game game, string savePath, int retries, TimeSpan delay)
@@ -128,7 +139,7 @@ public sealed class ReadBackStep : IPostExitStep
             { last = ex; if (attempt < retries) Thread.Sleep(delay); }
             catch (Exception ex) when (SaveSyncIo.IsReadFailure(ex)) { return new(null, null, $"{savePath} cannot be read as a {gs} save ({ex.Message})", null); }
         }
-        if (chars == null) return new(null, null, $"{savePath} cannot be opened ({last?.Message})", null);
+        if (chars == null) return new(null, null, $"{savePath} cannot be opened ({last?.Message})", null, Transient: true);
         var slot = chars.SingleOrDefault(c => c.Slot == link.Slot);
         if (slot == null) return new(null, null, $"{gs} slot {SaveWriteStep.Menu(game, link.Slot)} of {savePath} holds no character", sha);
         if (!SaveWriteStep.SameCharacter(master.Name, slot.Name))

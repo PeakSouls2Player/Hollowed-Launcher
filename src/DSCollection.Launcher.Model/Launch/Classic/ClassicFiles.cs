@@ -60,7 +60,10 @@ public static class ClassicFiles
         foreach (var rel in settings.For(game).ClassicExtraFiles ?? [])
             list.Add(new ClassicEntry("game/" + rel.Replace('\\', '/'), Path.Combine(install, Native(rel)), ClassicSeed.Absent));
 
-        if (collectionSave is { Length: > 0 }
+        // DS3: DS30000.sl2 is Classic's on both sides. Cross Mode plays only BonfireCollection.sl2 (me3's savefile), so the
+        // game's own save is never switched: switching it would put the pre-session copy back after a Classic session and
+        // move Classic's progress into the launcher's store (audit 2026-10-30).
+        if (game != Game.Ds3 && collectionSave is { Length: > 0 }
             && string.Equals(Path.GetFileName(collectionSave), SaveLocations.GameFileName(game), StringComparison.OrdinalIgnoreCase))
             list.Add(new ClassicEntry(SaveId(game), collectionSave, ClassicSeed.CopyOfLive));
         return list;
@@ -73,8 +76,21 @@ public static class ClassicFiles
     public static string? CollectionSaveOf(Game game, LauncherSettings settings, string? launcherDirectory = null)
     {
         var record = SaveSyncRecord.Load(launcherDirectory ?? LauncherSettings.DefaultDirectory, game);
-        if (record != null) return record.SavePath;
-        return Saves.SaveLocator.Pick(game, settings.For(game).SavePath, Saves.SaveLocator.Find(game))?.Path;
+        string? save = record?.SavePath ?? Saves.SaveLocator.Pick(game, settings.For(game).SavePath, Saves.SaveLocator.Find(game))?.Path;
+        return game == Game.Ds3 ? Ds3CollectionSave(save, settings) : save;
+    }
+
+    /// <summary>
+    /// DS3's Collection save is me3's savefile (launcher.json Ds3Savefile, default BonfireCollection.sl2), never DS30000.sl2:
+    /// a record, a SavePath or the newest file naming another file of the account folder is taken as that folder's me3 save.
+    /// </summary>
+    static string? Ds3CollectionSave(string? save, LauncherSettings settings)
+    {
+        if (save is not { Length: > 0 }) return save;
+        string name = settings.Me3Options().Savefile;
+        if (string.Equals(Path.GetFileName(save), name, StringComparison.OrdinalIgnoreCase)) return save;
+        string? dir = Path.GetDirectoryName(save);
+        return dir is { Length: > 0 } ? Path.Combine(dir, name) : null;
     }
 
     static string Native(string rel) => rel.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);

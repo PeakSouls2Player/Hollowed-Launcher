@@ -127,12 +127,13 @@ public sealed class LauncherSettings
     /// Default on; off = through Steam as before. docs/research/direct-start.md.</summary>
     public bool DirectStart { get; set; } = true;
 
-    /// <summary>The boot DLL goes into a directly started game as soon as its loader is done (at most 2 s). Off by default.</summary>
+    /// <summary>The boot DLL goes into a directly started game as soon as its loader is done (at most 2 s). Off by default.
+    /// The one place it is read: the launcher's call site, <c>new GameBooter(dll, GameBooter.DefaultWorkDir) { EarlyInjection =
+    /// _settings.DirectStartEarlyInjection }</c> (the booter does the injection; GameLauncher does not own it).</summary>
     public bool DirectStartEarlyInjection { get; set; }
 
-    /// <summary>The direct start's options from these settings.</summary>
-    public Core.Launch.DirectStartOptions DirectStartSettings() =>
-        new() { Enabled = DirectStart, EarlyInjection = DirectStartEarlyInjection };
+    /// <summary>The direct start's options from these settings (<see cref="DirectStart"/>; early injection is the booter's).</summary>
+    public Core.Launch.DirectStartOptions DirectStartSettings() => new() { Enabled = DirectStart };
 
     public string ExePathOf(Game game) =>
         Path.Combine(InstallDirOf(game), GameInfo.Of(game).ExeRelative.Replace('\\', Path.DirectorySeparatorChar));

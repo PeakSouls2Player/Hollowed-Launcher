@@ -107,6 +107,38 @@ public sealed class SaveWriteStep : IPreLaunchStep
     public static Func<Game, string?> CollectionSaveNameFrom(LauncherSettings settings) =>
         game => game == Game.Ds3 ? settings.Me3Options().Savefile : null;
 
+    /// <summary>
+    /// Whether Classic's files are in place for a game (a Classic session not switched back: the launcher closed while it
+    /// ran, or the switch back failed). The file at the save path is then Classic's save, not the Collection's, and this
+    /// step neither writes it nor catches its read-back up from it. Null (default): the <see cref="Classic.ProfileSwitch"/>
+    /// state under &lt;launcher folder&gt;\profiles (<see cref="Classic.ProfileSwitch.NeedsSwitchBack"/>), so a bare step
+    /// and <c>dsc character sync</c> are guarded too. A state that cannot be read counts as in place.
+    /// </summary>
+    public Func<Game, bool>? ClassicInPlace { get; init; }
+
+    /// <summary>How often a pending read-back of another game (its post-exit read-back did not run) is tried again when its
+    /// save is locked (a cloud sync flushing it), and how long between tries. Still locked: the launch is refused, so that
+    /// game's progress is not left behind a master that moves on.</summary>
+    public int CatchUpRetries { get; init; } = 3;
+    public TimeSpan CatchUpRetryDelay { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Why Classic's files may be in place for <paramref name="game"/>, or null when the Collection's are.</summary>
+    internal static string? ClassicProblem(Func<Game, bool>? classicInPlace, string launcherDirectory, Game game)
+    {
+        string gs = GameInfo.Of(game).Short;
+        try
+        {
+            bool inPlace = classicInPlace?.Invoke(game)
+                ?? new Classic.ProfileSwitch(Path.Combine(launcherDirectory, "profiles"), _ => false).NeedsSwitchBack(game);
+            return inPlace
+                ? $"{gs}'s Classic files are in place (a Classic session was not switched back), so the {gs} save there is Classic's now, not the Collection's; " +
+                  $"the launcher puts the Collection's back when it starts, or before the next {gs} Collection launch"
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
+        { return $"{gs}'s Classic/Collection switch state cannot be read ({ex.Message}), so the {gs} save there may be Classic's"; }
+    }
+
     /// <summary>What the last run did, in full (the step's message is one line).</summary>
     public SaveWriteReport? LastReport { get; private set; }
 
@@ -156,8 +188,41 @@ public sealed class SaveWriteStep : IPreLaunchStep
         try { master = _store.Load(); }
         catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
         { return Abort(rep, $"{_store.Path} cannot be read ({ex.Message}); fix or restore it from {_store.BackupDirectory}"); }
+
+        // ---- a write that a crash or a power cut cut short (between the save's replace and the records): finish or undo it
+        var interrupted = new HashSet<Game>();
+        foreach (var g in ItemCatalog.AllGames)
+        {
+            if (!File.Exists(PendingSaveWrite.PathFor(_store.Directory, g))) continue;
+            if (DryRun)
+            {
+                if (g == game) return Abort(rep, $"an earlier {gs} save write was cut short ({PendingSaveWrite.PathFor(_store.Directory, g)}); a real launch or sync finishes or undoes it first");
+                interrupted.Add(g);
+                continue;
+            }
+            // Never under a running game, nor over Classic's save in place (it may hold the same bytes as the write).
+            string? left = IsGameRunning(g) ? $"an earlier {GameInfo.Of(g).Short} save write was cut short; it is finished or undone once {GameInfo.Of(g).Name} is closed"
+                : ClassicProblem(ClassicInPlace, _store.Directory, g) is { } cl ? $"an earlier {GameInfo.Of(g).Short} save write was cut short; it is finished or undone once the Collection's files are back ({cl})"
+                : PendingSaveWrite.Recover(_store, g, master, notes);
+            if (left == null) continue;
+            if (g == game) return Abort(rep, left);
+            notes.Add($"WARNING: {left}");
+            rep.Warnings.Add(left);
+            interrupted.Add(g);
+        }
+        try { master = _store.Load(); }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
+        { return Abort(rep, $"{_store.Path} cannot be read ({ex.Message}); fix or restore it from {_store.BackupDirectory}"); }
+
         var record = SaveSyncRecord.Load(_store.Directory, game, notes);
+        // A record that exists but cannot be read (damaged by a power cut, edited): the souls guard and the launcher-copy mark
+        // need what it said. The newest copy kept with a save backup stands in where it still describes the link; a stale link
+        // it does not describe is refused below rather than written over blind.
+        bool recordUnreadable = record == null && File.Exists(SaveSyncRecord.PathFor(_store.Directory, game));
         var link = master?.Links.GetValueOrDefault(game);
+        var lastKnown = recordUnreadable && master != null ? SaveSyncRecord.LastKnown(_store.Directory, game, master.Name) : null;
+        if (lastKnown != null) notes.Add($"the {gs} sync record's newest copy kept with a save backup is used for its checks (revision {lastKnown.MasterRevision}, slot {Menu(game, lastKnown.Slot)})");
+        var known = record ?? lastKnown;
 
         var one = OneCharacter;
         string? savePath = request.SavePath ?? record?.SavePath;
@@ -213,6 +278,10 @@ public sealed class SaveWriteStep : IPreLaunchStep
             return Abort(rep, $"the master character is linked to {gs} slot {Menu(game, link.Slot)}, but slot {Menu(game, asked)} is selected; select slot {Menu(game, link.Slot)} (writing another slot would leave the progress in slot {Menu(game, link.Slot)} behind)");
         if (link != null && record != null && !SamePath(record.SavePath, savePath))
             return Abort(rep, $"the master character is linked to {record.SavePath}, not {savePath}; select that save again");
+        // Classic's save in place (a Classic session not switched back): writing would put the master into Classic's save,
+        // which goes online with no guard, and the switch back would keep it there as "Classic progress".
+        if (ClassicProblem(ClassicInPlace, _store.Directory, game) is { } classicIn)
+            return Abort(rep, $"{classicIn}. Nothing is written into {Path.GetFileName(savePath)}");
         // One game at a time: a game still running would read back after this write and leave this game's slot stale.
         if (ItemCatalog.AllGames.Where(IsGameRunning).Select(g => (Game?)g).FirstOrDefault() is Game running)
             return Abort(rep, $"{GameInfo.Of(running).Name} is running; quit it first (one game at a time keeps the shared character consistent)");
@@ -235,7 +304,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
         var current = slot is int sl0 ? before.SingleOrDefault(c => c.Slot == sl0) : null;
         // A launcher-made copy (provisioned, never Michael's own) deleted in game: make a new one rather than stop.
         if (one != null && current == null && link != null && master != null && one.ReprovisionDeletedCopies && game != one.HomeGame
-            && record is { Provisioned: true } && record.Slot == link.Slot && SamePath(record.SavePath, savePath))
+            && known is { Provisioned: true } && known.Slot == link.Slot && SamePath(known.SavePath, savePath))
         {
             notes.Add($"the launcher's {gs} copy in slot {Menu(game, link.Slot)} is gone (deleted in game?): a new {gs} copy is made");
             master = master.Clone();
@@ -263,7 +332,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
             rep.Warnings.AddRange(pr.Warnings);
             rep.ProvisionQuestion = pr.Question;
             if (!pr.Ok)
-                return Abort(rep, $"a {gs} slot for '{master.Name}' could not be created: {string.Join("; ", pr.Problems.Take(4))}");
+                return Abort(rep, $"a {gs} slot for '{master.Name}' could not be created: {JoinProblems(pr.Problems.Take(4))}");
             if (Sha(File.ReadAllBytes(savePath)) != sha0)
             {
                 // The save is no longer what was read: do not say it was left as it was. Keep the bytes as read (the
@@ -337,9 +406,17 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 // but it does not compare souls (GameLink keeps no souls), so souls gained there outside the launcher would
                 // be written over silently (observed before this check:
                 // SaveSyncVerifyTests.Souls_gained_on_a_stale_slot_outside_the_launcher_are_not_silently_written_over).
-                if (!DiscardUnsyncedChanges && record is { SlotSouls: long left } && record.Slot == slot.Value && SamePath(record.SavePath, savePath)
-                    && record.MasterRevision == link.AtRevision && current.Souls != left)
-                    return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} holds {current.Souls} souls but the launcher left {left} there, and the master has changed in another game since, so the slot cannot be read back: writing it would lose those souls (it was played outside the launcher?)");
+                bool describesLink = known is { SlotSouls: long } && known.Slot == slot.Value && SamePath(known.SavePath, savePath)
+                    && known.MasterRevision == link.AtRevision;
+                // The record exists but cannot be read, and no kept copy describes this link: what the launcher left in the
+                // slot is unknown, so souls gained there could not be told from the launcher's. Refused, not written over blind.
+                if (!DiscardUnsyncedChanges && recordUnreadable && !describesLink)
+                    return Abort(rep, $"{SaveSyncRecord.PathFor(_store.Directory, game)} cannot be read, so it cannot be checked whether {gs} slot {Menu(game, slot.Value)} " +
+                        $"was played since the launcher last wrote it, and the master has changed in another game since (the slot cannot be read back): " +
+                        $"writing it could lose what was played there. Restore that file from a backup's .state folder under {Path.Combine(_store.Directory, "backups")}, " +
+                        $"or choose to write over the slot anyway");
+                if (!DiscardUnsyncedChanges && describesLink && current.Souls != known!.SlotSouls)
+                    return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} holds {current.Souls} souls but the launcher left {known.SlotSouls} there, and the master has changed in another game since, so the slot cannot be read back: writing it would lose those souls (it was played outside the launcher?)");
                 notes.Add($"{gs} slot {Menu(game, slot.Value)} was written at revision {link.AtRevision}; the master is at {master.Revision} (it changed in another game since), so it is written over, not read back");
             }
             loadoutApplies = true;
@@ -357,15 +434,23 @@ public sealed class SaveWriteStep : IPreLaunchStep
         foreach (var other in ItemCatalog.AllGames.Where(g => g != game))
         {
             var orec = SaveSyncRecord.Load(_store.Directory, other, notes);
-            if (orec is not { ReadBackPending: true } || !master.Links.ContainsKey(other)) continue;
+            if (orec is not { ReadBackPending: true } || !master.Links.ContainsKey(other) || interrupted.Contains(other)) continue;
+            string os = GameInfo.Of(other).Short;
             if (CollectionSave.Problem(other, orec.SavePath, CollectionSaveName) is { } wrongOther)
             {
-                notes.Add($"WARNING: {GameInfo.Of(other).Short} was not read back after play: {wrongOther}");
+                notes.Add($"WARNING: {os} was not read back after play: {wrongOther}");
                 rep.Warnings.Add(wrongOther);
                 continue;
             }
-            var res = ReadBackStep.ReadBackCore(m, master, other, orec.SavePath, retries: 0, TimeSpan.Zero);
-            if (res.Problem != null) { notes.Add($"WARNING: {GameInfo.Of(other).Short} was not read back after play ({res.Problem}); its progress stays in its save"); rep.Warnings.Add(res.Problem); continue; }
+            // A pending read-back left behind now would be stale once this launch moves the master on (Migrator refuses a
+            // stale read-back for good), so a cause that goes away by itself refuses the launch instead of becoming a warning.
+            if (ClassicProblem(ClassicInPlace, _store.Directory, other) is { } classicOther)
+                return Abort(rep, $"{os}'s last Collection session is not read back yet, and {classicOther}. Start {gs} again once the Collection's {os} files are back, so that progress reaches your character first");
+            var res = ReadBackStep.ReadBackCore(m, master, other, orec.SavePath, CatchUpRetries, CatchUpRetryDelay);
+            if (res.Problem != null && res.Transient)
+                return Abort(rep, $"{os}'s last session is not read back yet and its save cannot be read now ({res.Problem}); starting {gs} now would leave that progress behind. " +
+                    "Try again in a moment (a cloud sync such as OneDrive may be holding the save)");
+            if (res.Problem != null) { notes.Add($"WARNING: {os} was not read back after play ({res.Problem}); its progress stays in its save"); rep.Warnings.Add(res.Problem); continue; }
             master = res.Character!;
             caughtUp.Add(orec with { ReadBackPending = false, LastReadUtc = UtcNow(), LastReadSha256 = res.Sha256, SlotSouls = res.SlotSouls, MasterRevision = res.Character!.Revision });
             notes.Add($"read back {GameInfo.Of(other).Short} (missed after its last session): {(res.Report!.Changed ? string.Join("; ", res.Report.Notes) : "no changes")}");
@@ -452,34 +537,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
             // ---- 5. replace the save atomically, then commit the master
             if (Sha(File.ReadAllBytes(savePath)) != sha0) return Abort(rep, $"{savePath} changed while the launcher was writing it (is the game or a cloud sync running?)");
             string shaNew = Sha(File.ReadAllBytes(tmp));
-            try { File.Move(tmp, savePath, overwrite: true); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            { return Abort(rep, $"{savePath} could not be replaced ({ex.Message})"); }
-            // The save is replaced from here on: a failure to read it back must undo the move, not reach RunAsync's catch,
-            // whose message says the save was left as it was.
-            string? readBackProblem;
-            try { readBackProblem = Sha(File.ReadAllBytes(savePath)) == shaNew ? null : "it did not read back as written"; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { readBackProblem = $"it could not be read back ({ex.Message})"; }
-            if (readBackProblem != null)
-            {
-                bool undone = SaveSyncIo.RestoreFrom(backup, savePath, sha0);
-                rep.Problems.Add($"{savePath}: {readBackProblem}");
-                return StepResult.Abort(undone
-                    ? $"{savePath} was replaced but {readBackProblem}; put back from {backup}. Launch aborted."
-                    : $"{savePath} was replaced but {readBackProblem}, and could NOT be put back: copy {backup} over {savePath} by hand. Launch aborted.");
-            }
-
-            // From here on the save is replaced: every failure must undo that or say so, whatever its type.
-            try { rep.CharacterBackupPath = _store.Save(report.Committed); }
-            catch (Exception ex)
-            {
-                string undo = SaveSyncIo.RestoreFrom(backup, savePath, sha0)
-                    ? "the save was put back from the backup"
-                    : $"the save could NOT be put back: copy {backup} over {savePath} by hand";
-                rep.Problems.Add($"character.json not saved: {ex.Message}");
-                return StepResult.Abort($"{_store.Path} could not be saved ({ex.Message}); {undo}. Launch aborted.");
-            }
-
+            var prov = known is { Provisioned: true } && known.Slot == slot.Value && SamePath(known.SavePath, savePath) ? known : null;
             var newRecord = new SaveSyncRecord
             {
                 Game = game,
@@ -495,19 +553,76 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 LastPlayedDetail = rep.LastPlayedDetail,
                 ReadBackPending = true,
                 SlotSouls = plan.Souls ?? current.Souls,
-                Provisioned = provisioned || (record is { Provisioned: true } && record.Slot == slot.Value && SamePath(record.SavePath, savePath)) ? true : null,
-                ProvisionedUtc = provisioned ? UtcNow() : record is { Provisioned: true } && record.Slot == slot.Value ? record.ProvisionedUtc : null,
-                TemplateId = provisioned ? templateId : record is { Provisioned: true } && record.Slot == slot.Value ? record.TemplateId : null,
+                Provisioned = provisioned || prov != null ? true : null,
+                ProvisionedUtc = provisioned ? UtcNow() : prov?.ProvisionedUtc,
+                TemplateId = provisioned ? templateId : prov?.TemplateId,
             };
+            // The write's journal, on disk before the save changes: a crash or a power cut from the replace until the records
+            // are saved leaves it, and the next run finishes the write (character.json saved) or undoes it (not saved), so a
+            // replaced save never stays without the character.json and the sync record that describe it.
+            var pending = new PendingSaveWrite
+            {
+                Game = game, SavePath = savePath, Slot = slot.Value, CharacterName = report.Committed.Name, OriginalSha256 = sha0, WrittenSha256 = shaNew,
+                BackupPath = backup, CommittedSha256 = CharacterStore.ContentSha(report.Committed), StartedUtc = newRecord.WrittenUtc,
+                Record = newRecord, CaughtUp = caughtUp,
+            };
+            try
+            {
+                SaveSyncIo.FlushFile(tmp);
+                pending.Save(_store.Directory);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                PendingSaveWrite.Delete(_store.Directory, game);
+                return Abort(rep, $"the write could not be made safe against a crash ({ex.Message}), so {savePath} is not replaced");
+            }
+            try { File.Move(tmp, savePath, overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                PendingSaveWrite.Delete(_store.Directory, game);
+                return Abort(rep, $"{savePath} could not be replaced ({ex.Message})");
+            }
+            // The save is replaced from here on: a failure to read it back must undo the move, not reach RunAsync's catch,
+            // whose message says the save was left as it was.
+            string? readBackProblem;
+            try { readBackProblem = Sha(File.ReadAllBytes(savePath)) == shaNew ? null : "it did not read back as written"; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { readBackProblem = $"it could not be read back ({ex.Message})"; }
+            if (readBackProblem != null)
+            {
+                bool undone = SaveSyncIo.RestoreFrom(backup, savePath, sha0);
+                if (undone) PendingSaveWrite.Delete(_store.Directory, game);
+                rep.Problems.Add($"{savePath}: {readBackProblem}");
+                return StepResult.Abort(undone
+                    ? $"{savePath} was replaced but {readBackProblem}; put back from {backup}. Launch aborted."
+                    : $"{savePath} was replaced but {readBackProblem}, and could NOT be put back: copy {backup} over {savePath} by hand. Launch aborted.");
+            }
+
+            // From here on the save is replaced: every failure must undo that or say so, whatever its type.
+            try { rep.CharacterBackupPath = _store.Save(report.Committed); }
+            catch (Exception ex)
+            {
+                bool undone = SaveSyncIo.RestoreFrom(backup, savePath, sha0);
+                if (undone) PendingSaveWrite.Delete(_store.Directory, game);
+                string undo = undone
+                    ? "the save was put back from the backup"
+                    : $"the save could NOT be put back: copy {backup} over {savePath} by hand";
+                rep.Problems.Add($"character.json not saved: {ex.Message}");
+                return StepResult.Abort($"{_store.Path} could not be saved ({ex.Message}); {undo}. Launch aborted.");
+            }
+
             try
             {
                 newRecord.Save(_store.Directory);
                 foreach (var c in caughtUp) c.Save(_store.Directory);
+                // Every file describes the write now: the journal goes (a failure to delete it only means the next run
+                // finishes the write again, which saves the same records).
+                try { PendingSaveWrite.Delete(_store.Directory, game); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _ = ex; }
             }
             catch (Exception ex)
             {
+                // The journal stays: the next run saves these records again before it reads anything.
                 rep.Warnings.Add($"sync record not saved: {ex.Message}");
-                notes.Add($"WARNING: {SaveSyncRecord.PathFor(_store.Directory, game)} could not be written ({ex.Message}); the read-back after play uses the request's save path");
+                notes.Add($"WARNING: {SaveSyncRecord.PathFor(_store.Directory, game)} could not be written ({ex.Message}); the next launch writes it from the write's journal");
             }
             rep.Written = true;
             rep.Record = newRecord;
@@ -571,6 +686,19 @@ public sealed class SaveWriteStep : IPreLaunchStep
     static string? Ds3ModTablesDirectory() =>
         DataFiles.FindUp(Path.Combine("data", "ref", "ds2-weapon-rows.tsv")) is { } f ? Path.GetDirectoryName(f) : null;
 
+    /// <summary>Problems for one message: "; " between them, or a space after one that already ends a sentence (a question
+    /// from the provisioner ends in '.' or '?'), so the message never reads "world.; ...".</summary>
+    internal static string JoinProblems(IEnumerable<string> problems)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var p in problems)
+        {
+            if (sb.Length > 0) sb.Append(sb[^1] is '.' or '?' or '!' ? " " : "; ");
+            sb.Append(p);
+        }
+        return sb.ToString();
+    }
+
     /// <summary>Whether the game's process is running.</summary>
     public static bool IsRunning(Game game)
     {
@@ -601,11 +729,23 @@ public static class CollectionSave
         if (string.Equals(name, want, StringComparison.OrdinalIgnoreCase)) return null;
         string? dir = Path.GetDirectoryName(savePath);
         string right = dir != null ? Path.Combine(dir, want) : want;
-        string there = dir == null ? "" : File.Exists(right) ? " (it is there)" : " (it is not there yet: put the Collection's save there first)";
+        string there = dir == null ? "" : File.Exists(right) ? " (it is there)" : $" (it is not there yet. {HowToMake(game, dir, want)})";
         string what = $"{name} is {WhatItIs(game, savePath)}";
         string plays = game == Game.Ds3 ? $"DS3 Cross Mode plays {want} (the me3 savefile, Ds3Savefile in launcher.json)" : $"the {gs} Collection plays {want}";
         return $"{plays}; {what} ({savePath}). Choose {right} as the {gs} save instead{there}";
     }
+
+    /// <summary>
+    /// How the player makes a missing Collection save (the launcher never makes it: polish audit, the message only said "put
+    /// it there"). DS3: a copy of Classic's DS30000.sl2 from the same account folder, made by hand once, is what me3 itself
+    /// would make; it is refused only when me3 would make it silently. Classic's file stays as it is; the copy starts with
+    /// Classic's characters, and DS3 Cross Mode plays only the copy from then on.
+    /// </summary>
+    public static string HowToMake(Game game, string folder, string name) => game == Game.Ds3
+        ? $"Make it once: quit DS3, then copy {Path.Combine(folder, SaveLocations.GameFileName(Game.Ds3))} (Classic's save) to {Path.Combine(folder, name)}. " +
+          "Classic's save stays as it is; the copy starts with Classic's characters, and DS3 Cross Mode plays only the copy. " +
+          "Then create the character in DS3 Cross Mode (New Game) or choose one of the copy's slots"
+        : $"Start {GameInfo.Of(game).Short} once so it makes {name} in {folder}";
 
     /// <summary>What a save that <see cref="Problem"/> refuses is, for a message: "Classic's DS3 save, ..." for DS30000.sl2,
     /// else "not the &lt;game&gt; Collection save, ...".</summary>
@@ -734,15 +874,145 @@ public sealed record SaveSyncRecord
     {
         Directory.CreateDirectory(directory);
         string p = PathFor(directory, Game);
-        File.WriteAllText(p + ".tmp", JsonSerializer.Serialize(this, Json));
+        SaveSyncIo.WriteAllTextDurable(p + ".tmp", JsonSerializer.Serialize(this, Json));
         File.Move(p + ".tmp", p, overwrite: true);
+    }
+
+    /// <summary>
+    /// The newest copy of the game's record kept with a save backup (backups\&lt;any game&gt;\&lt;backup&gt;.state\, written at
+    /// each backup), for a record that is damaged: only one for <paramref name="characterName"/>. Null when none is kept.
+    /// It may be older than the damaged record; callers use it only where it still matches (its revision, slot and save).
+    /// </summary>
+    public static SaveSyncRecord? LastKnown(string directory, Game game, string characterName)
+    {
+        string root = Path.Combine(directory, "backups");
+        if (!Directory.Exists(root)) return null;
+        try
+        {
+            var states = Directory.GetDirectories(root)
+                .SelectMany(d => Directory.GetDirectories(d, "*.state"))
+                .OrderByDescending(d => Path.GetFileName(d), StringComparer.Ordinal);
+            foreach (var st in states)
+                if (Load(st, game) is { } r && r.CharacterName == characterName) return r;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _ = ex; }
+        return null;
+    }
+}
+
+/// <summary>
+/// The journal of one save write (sync-&lt;game&gt;.writing.json in the launcher folder): written, and flushed, before the
+/// save is replaced, deleted once character.json and the sync records describe the write. Left behind by a crash or a
+/// power cut in between; <see cref="Recover"/> then finishes the write (character.json was saved: the records are saved
+/// from the journal) or undoes it (it was not: the save is put back from the backup made before the write), so the next
+/// launch neither creates a second copy next to an untracked one nor reads the launcher's own write back as play.
+/// </summary>
+public sealed record PendingSaveWrite
+{
+    public const string FormatName = "dscollection-save-write-journal";
+    public string Format { get; init; } = FormatName;
+    public Game Game { get; init; }
+    public string SavePath { get; init; } = "";
+    public int Slot { get; init; }
+    public string CharacterName { get; init; } = "";
+    public string OriginalSha256 { get; init; } = "";
+    public string WrittenSha256 { get; init; } = "";
+    public string BackupPath { get; init; } = "";
+    /// <summary>SHA-256 of the character.json the write commits (<see cref="CharacterStore.ContentSha"/>).</summary>
+    public string CommittedSha256 { get; init; } = "";
+    public DateTime StartedUtc { get; init; }
+    public SaveSyncRecord? Record { get; init; }
+    public List<SaveSyncRecord> CaughtUp { get; init; } = [];
+
+    static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public static string PathFor(string directory, Game game) =>
+        Path.Combine(directory, $"sync-{GameInfo.Of(game).Short.ToLowerInvariant()}.writing.json");
+
+    public void Save(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        string p = PathFor(directory, Game);
+        SaveSyncIo.WriteAllTextDurable(p + ".tmp", JsonSerializer.Serialize(this, Json));
+        File.Move(p + ".tmp", p, overwrite: true);
+    }
+
+    public static void Delete(string directory, Game game)
+    {
+        string p = PathFor(directory, game);
+        if (File.Exists(p)) File.Delete(p);
+    }
+
+    /// <summary>
+    /// Finishes or undoes the write <paramref name="game"/>'s journal describes. Returns null when that is done (and the
+    /// journal deleted), else why it cannot be done by itself (the journal stays, nothing is changed).
+    /// </summary>
+    internal static string? Recover(CharacterStore store, Game game, LauncherCharacter? master, List<string> notes)
+    {
+        string gs = GameInfo.Of(game).Short;
+        string jp = PathFor(store.Directory, game);
+        PendingSaveWrite? j;
+        try
+        {
+            j = JsonSerializer.Deserialize<PendingSaveWrite>(File.ReadAllText(jp), Json);
+            if (j == null || j.Format != FormatName || j.Game != game || j.SavePath.Length == 0) throw new InvalidDataException("not a save write journal");
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return $"an earlier {gs} save write was cut short, and its journal {jp} cannot be read ({ex.Message}); check the {gs} save against its newest backup, then delete that file";
+        }
+        string? live;
+        try { live = File.Exists(j.SavePath) ? SaveWriteStep.Sha(File.ReadAllBytes(j.SavePath)) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return $"an earlier {gs} save write was cut short, and {j.SavePath} cannot be read now ({ex.Message}); it is finished or undone on the next launch"; }
+        bool committed = master != null && File.Exists(store.Path) && CharacterStore.FileSha(store.Path) == j.CommittedSha256;
+        try
+        {
+            if (live == j.OriginalSha256)
+            {
+                Delete(store.Directory, game);
+                notes.Add($"an earlier {gs} write was cut short before the save was replaced: nothing to undo");
+                return null;
+            }
+            if (committed)
+            {
+                // character.json has the write: only the records are missing. The save may have been played since (a
+                // session whose read-back then runs as usual: the record says it is pending).
+                j.Record?.Save(store.Directory);
+                foreach (var c in j.CaughtUp) c.Save(store.Directory);
+                Delete(store.Directory, game);
+                notes.Add($"finished an earlier {gs} write that was cut short (its sync record is saved now)");
+                return null;
+            }
+            if (live == j.WrittenSha256)
+            {
+                // The save holds the launcher's write and nothing else (same bytes), but character.json does not know it:
+                // put the save back as it was before that write.
+                if (!SaveSyncIo.RestoreFrom(j.BackupPath, j.SavePath, j.OriginalSha256))
+                    return $"an earlier {gs} write into slot {SaveWriteStep.Menu(game, j.Slot)} of {j.SavePath} was cut short and could not be undone (the backup {j.BackupPath} could not be put back); copy it over the save by hand, then delete {jp}";
+                Delete(store.Directory, game);
+                notes.Add($"undid an earlier {gs} write into slot {SaveWriteStep.Menu(game, j.Slot)} that was cut short before character.json was saved: the save is back as it was before it ({Path.GetFileName(j.BackupPath)})");
+                return null;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { return $"an earlier {gs} save write was cut short and could not be finished now ({ex.Message}); it is tried again on the next launch"; }
+        return $"an earlier {gs} write of '{j.CharacterName}' into slot {SaveWriteStep.Menu(game, j.Slot)} of {j.SavePath} ({j.StartedUtc:u}) was cut short before character.json was saved, " +
+            $"and the save has changed since (played outside the launcher?), so it is neither finished nor undone by itself. The save as it was before that write is {j.BackupPath}; " +
+            $"once the save is as you want it, delete {jp}";
     }
 }
 
 /// <summary>
 /// Timestamped save backups: %LocalAppData%\DSCollection\backups\&lt;game&gt;\&lt;utc stamp&gt;_&lt;file name&gt;, each with the
 /// launcher's state at that moment in &lt;backup&gt;.state\ (character.json, sync-&lt;game&gt;.json, reason.txt) so that
-/// <see cref="RestorePoints"/> can rewind the character with the save.
+/// <see cref="RestorePoints"/> can rewind the character with the save. The oldest backup of each game is kept for good (the
+/// save before the launcher's first write); the newest <c>keep</c> are kept besides it.
 /// </summary>
 public static class SaveBackups
 {
@@ -762,12 +1032,14 @@ public static class SaveBackups
         Directory.CreateDirectory(dir);
         string name = Path.GetFileName(savePath);
         string target = CharacterStore.UniqueStampedPath(dir, utc, stamp => $"{stamp}_{name}");
-        File.WriteAllBytes(target + ".tmp", original);
+        SaveSyncIo.WriteAllBytesDurable(target + ".tmp", original);
         File.Move(target + ".tmp", target);
         if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(original)) throw new IOException($"backup {target} does not read back as written");
         if (stateFrom != null) KeepState(stateFrom, StateDirectoryOf(target), reason);
+        // The oldest backup is never deleted: it is the save as it was before the launcher first wrote it (the only way back
+        // to a save the launcher never touched). The newest `keep` are kept besides it.
         var all = List(dir);
-        for (int i = 0; i < all.Count - keep; i++)
+        for (int i = 1; i < all.Count - keep; i++)
         {
             File.Delete(all[i]);
             if (Directory.Exists(StateDirectoryOf(all[i]))) Directory.Delete(StateDirectoryOf(all[i]), recursive: true);
@@ -817,6 +1089,24 @@ static class SaveSyncIo
     public static bool IsReadFailure(Exception ex) => ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException
         or IndexOutOfRangeException or EndOfStreamException or NotSupportedException or InvalidOperationException or CryptographicException;
 
+    /// <summary>Writes a file and flushes it to the disk before returning (FlushFileBuffers / fsync), so a rename that follows
+    /// cannot outlive the data after a power cut.</summary>
+    public static void WriteAllBytesDurable(string path, byte[] data)
+    {
+        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        fs.Write(data);
+        fs.Flush(flushToDisk: true);
+    }
+
+    public static void WriteAllTextDurable(string path, string text) => WriteAllBytesDurable(path, new UTF8Encoding(false).GetBytes(text));
+
+    /// <summary>Flushes a file another writer made to the disk (a writer's temp file, a copy) before it is renamed over a save.</summary>
+    public static void FlushFile(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+        fs.Flush(flushToDisk: true);
+    }
+
     /// <summary>Puts the backup back over the save (temp file + move). True when the save then has <paramref name="sha"/>.</summary>
     public static bool RestoreFrom(string backup, string savePath, string sha)
     {
@@ -824,6 +1114,7 @@ static class SaveSyncIo
         {
             string tmp = savePath + ".dsc-restoring";
             File.Copy(backup, tmp, overwrite: true);
+            FlushFile(tmp);
             File.Move(tmp, savePath, overwrite: true);
             return SaveWriteStep.Sha(File.ReadAllBytes(savePath)) == sha;
         }

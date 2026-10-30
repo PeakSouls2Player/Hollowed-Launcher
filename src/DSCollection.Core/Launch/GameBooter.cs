@@ -54,7 +54,7 @@ public sealed class GameBooter
     private long _logStart;
 
     /// <summary>
-    /// Early injection for a directly started game (<see cref="DirectStartOptions.EarlyInjection"/>): the DLL goes in as soon
+    /// Early injection for a directly started game (launcher.json DirectStartEarlyInjection, set by the call site): the DLL goes in as soon
     /// as <see cref="DirectStart.WaitUntilInjectableAsync(Process, TimeSpan, CancellationToken)"/> opens (kernel32 and user32
     /// listed, or input idle), at most <see cref="EarlyInjectionCap"/>. Off (default): one <see cref="DirectInjectDelay"/>
     /// after the start, no earlier than a Steam start's name poll gets it in. Never while suspended: a direct start is not.
@@ -156,6 +156,7 @@ public sealed class GameBooter
         // A game started outside Steam can exit at once and be restarted by Steam with a new
         // process id, so a game that exits before the DLL reports gets one more try.
         var tried = new HashSet<int>();
+        int? previous = null;   // the pid tried last, which exited: the one a relaunch line names
         for (var attempt = 0; attempt < 3; attempt++)
         {
             bool ours = attempt == 0 && direct != null;
@@ -170,8 +171,9 @@ public sealed class GameBooter
             DateTime? processStart = null;
             try { processStart = process.StartTime; } catch (Exception e) when (e is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { }
             note(t => t with { ProcessSeen = seen, ProcessStarted = processStart });
-            if (!ours && direct != null)
-                Report($"pid {direct.Id} exited before the boot DLL reported; booting the new pid {process.Id} (Steam may have restarted the game)");
+            if (previous is int exited)
+                Report($"pid {exited} exited before the boot DLL reported; booting the new pid {process.Id} (Steam may have restarted the game)");
+            previous = process.Id;
 
             if (ours && !await DirectReadyAsync(process, seen, ct).ConfigureAwait(false)) continue;
 
@@ -217,10 +219,10 @@ public sealed class GameBooter
         return !HasExited(process);
     }
 
-    /// <summary>Copies the DLL under a content-hashed name (a running game keeps the old file locked) and writes the ini next to it.</summary>
     /// <summary>dscboot.dll reads it next to itself (casts.cpp); GearPort ds3-spells writes it.</summary>
     public const string CastsTable = "dscboot-casts.tsv";
 
+    /// <summary>Copies the DLL under a content-hashed name (a running game keeps the old file locked) and writes the ini next to it.</summary>
     private string Stage(Game game, ref AutoBootSettings settings)
     {
         Directory.CreateDirectory(_workDir);

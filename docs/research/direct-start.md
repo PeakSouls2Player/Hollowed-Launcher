@@ -74,7 +74,7 @@ start: a launcher-written or modded character needs Steam in offline mode. "Our 
 
 | Member | What |
 |---|---|
-| `DirectStartOptions { Enabled = true, EarlyInjection = false }`, `.Default`, `.Off` | The two switches |
+| `DirectStartOptions { Enabled = true }`, `.Default`, `.Off` | The switch. (Its `EarlyInjection` property, which nothing read, was removed in the polish audit: early injection is `GameBooter.EarlyInjection` alone.) |
 | `new DirectStart(game, exePath, isSteamRunning = null)` | DSR or DS2 only. DS3 is refused because me3 starts it |
 | `StartInfo()` | `ProcessStartInfo(fullExe) { UseShellExecute = false, WorkingDirectory = exe folder }`, plus the `SteamAppId`, `SteamGameId` and `SteamOverlayGameId` variables. No arguments |
 | `Problem()` | Null, or one of these: DS3; the exe is missing; **"Steam is not running. … start Steam (in offline mode) first."**; a `steam_appid.txt` next to the exe that names **another** app (Steamworks: the file "overrides the value that Steam provides"). A probe that throws counts as not running. It only reads the game folder |
@@ -143,10 +143,13 @@ start: a launcher-written or modded character needs Steam in offline mode. "Our 
     /// <summary>The boot DLL goes into a directly started game as soon as its loader is done (at most 2 s). Off by default.</summary>
     public bool DirectStartEarlyInjection { get; set; }
 
-    /// <summary>The direct start's options from these settings.</summary>
-    public Core.Launch.DirectStartOptions DirectStartSettings() =>
-        new() { Enabled = DirectStart, EarlyInjection = DirectStartEarlyInjection };
+    /// <summary>The direct start's options from these settings (early injection is the booter's).</summary>
+    public Core.Launch.DirectStartOptions DirectStartSettings() => new() { Enabled = DirectStart };
 ```
+
+These lines are in the tree now (observed), and `GameLauncher`'s constructor already does
+`DirectStartOptions = settings.DirectStartSettings()`, so the first `LauncherRoot.cs` line below is redundant (inferred:
+it sets the same value again). `DirectStartEarlyInjection` is read only by the `GameBooter` line.
 
 **`src/DSCollection.Launcher/UI/LauncherRoot.cs`.** Two lines, using the local line numbers (PC `f108979`: 87 and 258).
 
@@ -304,6 +307,7 @@ Each claim is labelled. Nothing was started on the PC and nothing was written th
   not a launch path.
 - `DirectStartOptions.EarlyInjection` said it was "read by GameBooter". Nothing reads it (observed: no reference outside
   its declaration). The comment now says so: the call site must set `GameBooter.EarlyInjection` itself, as section 3 does.
+  (Polish audit: the property is removed, and `LauncherSettings.DirectStartSettings()` no longer fills it.)
 
 **Tests tightened (they passed, but not for the reason they claimed):**
 

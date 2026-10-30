@@ -95,8 +95,9 @@ recognisable afterwards:
 - a copy is made as `<target>.dsc-mount-tmp` and then renamed, so a crash never leaves a half-copied file under the
   real name.
 
-One case needs an extra journal write. When the copy fallback starts (see 2.2), the entry's new kind and hash go into
-the journal before the copy is made.
+One case needs an extra journal write. When the copy fallback starts (see 2.2), that entry and every hard link not
+placed yet become copies, and their hashes go into the journal in one write before the first copy (once per mount; before
+the audit of section 11 it was once per entry).
 
 ### 2.2 `Mount(game, gameFolder)`
 
@@ -371,7 +372,7 @@ fixed. Linux only, like the rest: none of the Windows code has run.
 
 **Found, not fixed (for the project lead):**
 
-- **`EnsureBaseline` is not one-time.** It puts `.before-spells` back whenever the live file differs. That is safe
+- **`EnsureBaseline` is not one-time.** (Fixed in section 11: after a completed first run an unknown live file is refused, not overwritten.) It puts `.before-spells` back whenever the live file differs. That is safe
   against the patch tools writing into the install again. After a real Steam update of DSR, though, it would put the
   old stock file over the new one, on every launch. Accepting an unknown live hash as stock would reopen the "patched
   in place" risk, so this needs a decision. One option is to refuse and ask for "verify integrity" once
@@ -414,7 +415,7 @@ section is the Godot side. **The Godot project was not edited or built here**: t
 | `ClassicFiles.For` | `Launch/Classic/ClassicFiles.cs` | No longer lists `dinput8.dll`/`modengine.ini` or DSR's GameParam/item.msgbnd; the save rule and `ClassicExtraFiles` are unchanged |
 | `LauncherWiring.Install(..., mods:)` | `OneCharacter/LauncherWiring.cs` | Start-up `RecoverAll`, registers `mods.Step` before the guard and the save write; `PostExitSteps(request)` = `[UnmountStep, ReadBack]`; `RunAfterExitAsync` |
 | Settings | `LauncherSettings.cs` | `ModSources` (`{Dsr: GearPort\out\dsr, Ds2: Echoes game-folder-files\DS2-Game}`), `Ds2Pack`, `Ds2LordranDir`, `Ds3Packages`, `Me3Exe`, `Ds3Savefile`; unset = Michael's layout. `ModSourceRoots()`, `Me3Options()` |
-| `dsc mods status\|mount\|unmount\|recover [game] [--install DIR] [--data DIR] [--settings FILE]` | `src/dsc/ModsCommand.cs` | Exit 0 ok, 1 usage, 5 refused / not at rest. `--install` points one game at a copy (e.g. under `C:\Modding\scratch\modmount\`) for the first Windows try |
+| `dsc mods status\|mount\|unmount\|recover [game] [--install DIR] [--data DIR] [--settings FILE]` | `src/dsc/ModsCommand.cs` | Exit 0 ok, 1 usage, 5 refused / not at rest (`status`: a folder mounted, not clean or not found; before the polish audit a mounted or missing folder exited 0). `--install` points one game at a copy (e.g. under `C:\Modding\scratch\modmount\`) for the first Windows try |
 | `dsc boot <game> [--classic \| --no-mods]` | `src/dsc/BootCommand.cs` | Default (Collection): `RecoverAll`, `BeforePlayMode`, `MountFor`; DS3 starts through me3 unless `--start` is given; waits for the game to exit and unmounts. `--classic`: recover, baseline, refuse unless clean, mount nothing. `--no-mods`: the old behaviour |
 
 Tests: `tests/DSCollection.Launcher.Model.Tests/ModMount/` (fake Steam installs and sources; real `link(2)` and symlinks on
@@ -590,3 +591,48 @@ Changes made by the integration run (docs/round5-results.md has the whole accoun
 
 Failure-table row 44: crash after both journal deletes, before the empty folders go -> the per-game recovery removes them
 (`Round5TidyTests`, and the end-to-end run's kill -9 sweep).
+
+## 11. Mount audit fixes (2026-10-30)
+
+Each fix has a test that failed before it (observed, Linux; nothing ran on Windows or on the PC):
+`tests/DSCollection.Core.Tests/ModMount/MountAuditFixTests.cs`,
+`tests/DSCollection.Launcher.Model.Tests/ModMount/DeferredRecoveryTests.cs`,
+`tests/DSCollection.Launcher.Model.Tests/ClassicDs3SaveTests.cs`.
+
+| Finding | Before | Now |
+|---|---|---|
+| A recovery that came back `Deferred` (the game outlived the launcher and the launcher was started again; a hard-linked file still locked after the exit) | printed only; nothing retried until the next start-up or focus-in, so a Steam start ran the mod (online) | `ModMountWiring` watches the game (`DeferredPoll` 5 s, back-off to 1 min while a file stays locked) and recovers it once it has exited, unless a session of it is going here or in another process. `DeferredRecovered` gives the lines. `HasPendingWork` / `WhenIdleAsync()` say whether a session or a watch is still going |
+| The launcher closed while the game runs | the post-exit unmount died with the process | Model side done (above); **the Godot close handler is still to do** (call site below). A launcher killed while the game runs and never started again is still left mounted (inferred; it needs a process that outlives the launcher) |
+| DS3 Classic with `DS30000.sl2` newer than `BonfireCollection.sl2`, or a record / `SavePath` naming it | `ClassicFiles.For(Ds3)` switched `DS30000.sl2`: after the session the pre-session copy went back and that night's progress went into `profiles\ds3\classic` | DS3's own save is never a Classic entry, and `CollectionSaveOf(Ds3)` gives the account folder's me3 save (`Ds3Savefile`, default `BonfireCollection.sl2`). A `profiles\ds3\state.json` written before this fix with Classic in place still switches back once (inferred; not handled) |
+| `EnsureBaseline` after a Steam update of DSR | the old `.before-spells` went over the new official file on every launch | once `baseline-dsr.json` records a first run of the file (now with its `GameFolder`), a live file that is neither stock, nor a known patched build, nor a patched file that run backed up is **refused**, nothing changed; the message says to verify in Steam and, if it comes back after the verify, to move the old `.before-*` copies out of the folder. A patch tool writing the same or a known build again is still brought to stock |
+| Copy fallback (another volume) | the whole journal (both copies, flushed) rewritten once per entry: about 4,356 writes for DSR | one extra journal write per mount (6 in all for a cross-volume DSR mount); a crash at any step of a half-linked, half-copied mount is recovered byte-identical |
+| A crash inside the mirror's first atomic write | `_dsc-mount\journal.json.tmp` stayed in the game folder for good; `Status` said `Clean` | the clean-up of an un-journaled `_dsc-mount` removes the engine's own `journal.json.tmp` (start-up and per-game recovery both) |
+| A reader holding a journal while it is replaced (Windows: `File.ReadAllText` shares Read only, `MoveFileEx` needs DELETE) | the Mounted write failed and the whole mount was undone | every journal / record read shares Read, Write and Delete (`ModMountFileSystem.ReadAllTextShared`), and each journal write is retried like the other file operations. The Windows sharing itself is inferred, not run |
+
+Not changed here: the Classic offline guard for a Classic DSR / DS2 save that still holds the launcher-written copy is in
+the working tree already (`OfflineGuardStep.RunsIn` is true for both modes and `ClassicWritten` reads the save in place;
+another thread's uncommitted work, `OnlineAuditFixTests`).
+
+### 11.1 Godot call site (`src/DSCollection.Launcher/UI/LauncherRoot.cs`, not edited, not compiled)
+
+- After line 93 (`_mods = new ModMountWiring(_settings);`), before `LauncherWiring.Install` (its start-up recovery may
+  start a watch): `_mods.DeferredRecovered += line => GD.Print($"Mods: {line}");` and `GetTree().AutoAcceptQuit = false;`
+- In `_Notification` (line 663), first:
+
+```csharp
+        if (what == NotificationWMCloseRequest)
+        {
+            // A Collection session or a deferred recovery is still going: the game folder must go back to vanilla after the
+            // game exits, so the launcher stays alive (hidden) until then instead of leaving the mod mounted.
+            if (_mods is { HasPendingWork: true })
+            {
+                GetWindow().Hide();
+                _ = _mods.WhenIdleAsync().ContinueWith(_ => Callable.From(() => GetTree().Quit()).CallDeferred());
+            }
+            else GetTree().Quit();
+            return;
+        }
+```
+
+  `EmbedWatcher` (`LauncherRoot.Embed.cs:230`) still releases the game window on the same notification.
+

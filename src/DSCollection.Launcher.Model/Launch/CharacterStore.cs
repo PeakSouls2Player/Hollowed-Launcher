@@ -15,7 +15,7 @@ namespace DSCollection.Launcher.Model.Launch;
 /// </summary>
 public sealed class CharacterStore
 {
-    /// <summary>Backups of character.json kept (the oldest beyond this are deleted after each save).</summary>
+    /// <summary>Backups of character.json kept (the oldest beyond this are deleted after each save, except the very oldest).</summary>
     public const int DefaultKeepBackups = 50;
 
     readonly Func<DateTime> _utcNow;
@@ -75,7 +75,7 @@ public sealed class CharacterStore
         string? backup = null;
         if (File.Exists(Path)) backup = BackupCurrent();
         string tmp = Path + ".tmp";
-        File.WriteAllText(tmp, json);
+        SaveSyncIo.WriteAllTextDurable(tmp, json);   // flushed before the rename: a power cut leaves the old or the new file
         File.Move(tmp, Path, overwrite: true);
         try
         {
@@ -115,7 +115,7 @@ public sealed class CharacterStore
     {
         System.IO.Directory.CreateDirectory(Directory);
         string tmp = OriginPath + ".tmp";
-        File.WriteAllText(tmp, origin.ToJson());
+        SaveSyncIo.WriteAllTextDurable(tmp, origin.ToJson());
         File.Move(tmp, OriginPath, overwrite: true);
     }
 
@@ -213,11 +213,21 @@ public sealed class CharacterStore
         Save(c);
     }
 
+    /// <summary>Deletes the oldest backups beyond <see cref="KeepBackups"/>, except the oldest of all (the first character.json
+    /// ever replaced here, so the master as first created stays), which is kept besides them.</summary>
     void Prune()
     {
         var all = Backups();
-        for (int i = 0; i < all.Count - KeepBackups; i++) File.Delete(all[i]);
+        for (int i = 1; i < all.Count - KeepBackups; i++) File.Delete(all[i]);
     }
+
+    /// <summary>SHA-256 of the character.json <see cref="Save"/> writes for <paramref name="character"/> (as <see cref="FileSha"/> reads it).</summary>
+    public static string ContentSha(LauncherCharacter character) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(character.ToJson()))).ToLowerInvariant();
+
+    /// <summary>SHA-256 of a character.json's text.</summary>
+    public static string FileSha(string path) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(File.ReadAllText(path)))).ToLowerInvariant();
 
     /// <summary>Stamp format used in backup names: sortable, fixed width, 100 ns resolution.</summary>
     public static string Stamp(DateTime utc) => utc.ToString("yyyyMMdd-HHmmss-fffffff", CultureInfo.InvariantCulture);

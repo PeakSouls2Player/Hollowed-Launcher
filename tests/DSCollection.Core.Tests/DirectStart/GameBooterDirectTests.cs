@@ -167,6 +167,36 @@ public sealed class GameBooterDirectTests : IDisposable
         Assert.Contains("world", booter.LastTimeline!.Stages.Keys);
     }
 
+    /// <summary>Polish audit: after a second relaunch the line named the direct pid again, not the pid that had just exited.</summary>
+    [Fact]
+    public async Task A_second_relaunch_names_the_pid_that_actually_exited()
+    {
+        var first = Spawn();
+        var second = Spawn();
+        var third = Spawn();
+        var injected = new List<Injected>();
+        var status = new List<string>();
+        var booter = Booter(injected,
+            onInject: p =>
+            {
+                if (p.Id == third.Id) Log(p.Id, "RESULT ok after 9ms, 3 presses");
+                else { p.Kill(); p.WaitForExit(); }   // the direct pid and the first relaunch both exit
+            },
+            find: (_, _, _, ignore, _) => Task.FromResult<Process?>(Process.GetProcessById(ignore.Contains(second.Id) ? third.Id : second.Id)));
+        booter.Status += status.Add;
+
+        var result = await booter.BootAsync(booter.Begin(Game.Ds2, Quick), first, DateTime.Now);
+
+        Assert.Equal(BootOutcome.Ok, result.Outcome);
+        Assert.Equal([first.Id, second.Id, third.Id], injected.Select(i => i.Pid));
+        var relaunches = status.Where(s => s.Contains("exited before the boot DLL reported", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, relaunches.Count);
+        Assert.StartsWith($"pid {first.Id} exited", relaunches[0]);
+        Assert.Contains($"new pid {second.Id}", relaunches[0]);
+        Assert.StartsWith($"pid {second.Id} exited", relaunches[1]);
+        Assert.Contains($"new pid {third.Id}", relaunches[1]);
+    }
+
     [Fact]
     public async Task A_start_function_that_returns_the_game_itself_boots_that_process()
     {
