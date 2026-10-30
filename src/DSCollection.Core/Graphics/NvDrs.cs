@@ -233,9 +233,44 @@ public sealed class NvDrs : IDrsSession
 
     /// <summary>Every setting the profile reads (its own, predefined or inherited), as NvAPI_DRS_EnumSettings lists them;
     /// null when the profile is missing or NVAPI refuses. Read-only.</summary>
-    public IReadOnlyList<DrsSettingInfo>? EnumSettings(string profile)
+    public IReadOnlyList<DrsSettingInfo>? EnumSettings(string profile) => EnumSettings(ProfileHandle(profile));
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int EnumProfilesFn(IntPtr s, uint index, out IntPtr profile);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int LoadFileFn(IntPtr s, IntPtr fileName);
+
+    /// <summary>A session over a saved DRS database file (nvdrsdb0.bin) instead of the live store; null when NVAPI refuses it.</summary>
+    public static NvDrs? OpenFile(string path)
     {
-        var h = ProfileHandle(profile);
+        if (!Initialize()) return null;
+        var create = Fn<OutHandleFn>(0x0694D52E);
+        var load = Fn<LoadFileFn>(0xD3EDE889); // NvAPI_DRS_LoadSettingsFromFile
+        if (create == null || load == null || create(out var session) != Ok) return null;
+        using var name = UnicodeString(path);
+        if (load(session, name.Ptr) != Ok)
+        {
+            Fn<HandleFn>(0xDAD9CFF8)?.Invoke(session);
+            return null;
+        }
+        return new NvDrs(session);
+    }
+
+    /// <summary>Every profile in the store with the settings it reads (NvAPI_DRS_EnumProfiles + EnumSettings). Read-only.</summary>
+    public IEnumerable<(string Profile, IReadOnlyList<DrsSettingInfo> Settings)> EnumAllProfiles()
+    {
+        var enumProfiles = Fn<EnumProfilesFn>(0xBC371EE0);
+        var getInfo = Fn<ProfileInfoFn>(0x61CD6FD6);
+        if (enumProfiles == null || getInfo == null) yield break;
+        for (uint i = 0; enumProfiles(_session, i, out var h) == Ok; i++)
+        {
+            using var info = new Buffer(ProfileSize);
+            info.U32(0, Version(ProfileSize, 1));
+            string name = getInfo(_session, h, info.Ptr) == Ok ? Marshal.PtrToStringUni(info.Ptr + 4) ?? "" : $"#{i}";
+            yield return (name, EnumSettings(h) ?? []);
+        }
+    }
+
+    IReadOnlyList<DrsSettingInfo>? EnumSettings(IntPtr h)
+    {
         var enumSettings = Fn<EnumSettingsFn>(0xAE3039DA);
         if (h == IntPtr.Zero || enumSettings == null) return null;
         const uint Batch = 64;

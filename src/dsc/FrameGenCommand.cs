@@ -15,7 +15,7 @@ public static class FrameGenCommand
     public const string Usage = """
           dsc framegen <status|on|off> [dsr|ds2|ds3]
           dsc framegen request <apply|restore> <dsr|ds2|ds3>
-          dsc framegen dump <dsr|ds2|ds3>
+          dsc framegen dump <dsr|ds2|ds3> [hex-id...] | dump <all|every> [nvdrsdb0.bin]
           dsc framegen <sync|install-task|uninstall-task>
 
           status          the GPU, the task, and each game's driver profile and Smooth Motion values (all games when none is given)
@@ -37,9 +37,11 @@ public static class FrameGenCommand
                 var result = FrameGenSync.Run();
                 output.WriteLine(Describe(result));
                 return result.Ok ? 0 : 1;
+            case "dump" when args.Length > 2 && args[2] is "all" or "every":
+                return DumpAll(args.Length > 3 ? args[3] : null, args[2] == "every", output, error);
             case "dump":
                 if (args.Length < 3 || GameNames.Parse(args[2]) is not Game dg) { error.WriteLine(Usage); return 1; }
-                return Dump(dg, output, error);
+                return Dump(dg, args.Skip(3).Select(a => Convert.ToUInt32(a, 16)).ToArray(), output, error);
             case "install-task": return InstallTask(output, error);
             case "uninstall-task": return Elevated(Path.Combine(Environment.SystemDirectory, "cmd.exe"), FrameGenTask.UninstallCommand(), output, error, "uninstall-task");
             case "request":
@@ -133,7 +135,7 @@ public static class FrameGenCommand
 
     /// <summary>Read-only: every setting the game's profile reads, then the driver's known settings whose name looks like
     /// Smooth Motion. Writes nothing to the driver.</summary>
-    static int Dump(Game game, TextWriter output, TextWriter error)
+    static int Dump(Game game, uint[] probe, TextWriter output, TextWriter error)
     {
         using var drs = NvDrs.Open();
         if (drs == null) { error.WriteLine("no NVIDIA driver"); return 2; }
@@ -152,12 +154,30 @@ public static class FrameGenCommand
                     output.WriteLine($"  0x{s.Id:X8} type {s.Type} loc {s.Location} predef-current {(s.IsCurrentPredefined ? 1 : 0)} " +
                         $"current {s.Current} predefined {(s.IsPredefinedValid ? s.Predefined : "-")} name \"{s.Name}\"");
             }
+            // EnumSettings leaves out some ids (Smooth Motion among them); GetSetting still reads them.
+            foreach (var id in probe)
+                output.WriteLine($"  get 0x{id:X8}: {Show(drs.Get(profile, id))} name \"{NvDrs.SettingName(id)}\"");
         }
         var ids = NvDrs.AvailableSettingIds();
         output.WriteLine($"driver knows {ids.Count} setting ids; names matching {string.Join(", ", SmoothMotionWords.Select(w => $"\"{w}\""))}:");
         foreach (var id in ids.OrderBy(i => i))
             if (NvDrs.SettingName(id) is { } name && SmoothMotionWords.Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase)))
                 output.WriteLine($"  0x{id:X8} \"{name}\"");
+        return 0;
+    }
+
+    /// <summary>Read-only: every profile's user-set settings (not the driver's predefined values), from the live store or
+    /// from a saved nvdrsdb0.bin. One line per setting, sorted, so two dumps diff cleanly.</summary>
+    static int DumpAll(string? file, bool every, TextWriter output, TextWriter error)
+    {
+        using var drs = file == null ? NvDrs.Open() : NvDrs.OpenFile(Path.GetFullPath(file));
+        if (drs == null) { error.WriteLine(file == null ? "no NVIDIA driver" : $"NVAPI could not load {file}"); return 2; }
+        var lines = new List<string>();
+        foreach (var (profile, settings) in drs.EnumAllProfiles())
+            foreach (var s in settings.Where(s => every || s.Location == 0 && !s.IsCurrentPredefined))
+                lines.Add($"\"{profile}\" 0x{s.Id:X8} type {s.Type} loc {s.Location} predef-current {(s.IsCurrentPredefined ? 1 : 0)} current {s.Current} predefined {(s.IsPredefinedValid ? s.Predefined : "-")} name \"{s.Name}\"");
+        lines.Sort(StringComparer.Ordinal);
+        foreach (var l in lines) output.WriteLine(l);
         return 0;
     }
 
