@@ -20,6 +20,8 @@ public abstract record OverlayEvent
     public sealed record PanelChanged(bool Open) : OverlayEvent;
     public sealed record TravelRequested(Game Game, int BonfireId) : OverlayEvent;
     public sealed record OpenLauncher : OverlayEvent;
+    /// <summary>Raise the launcher on its Codex page; <paramref name="Query"/> (may be empty) is searched there.</summary>
+    public sealed record OpenCodex(string Query) : OverlayEvent;
     /// <summary>The game reached its title screen after a quit request: it has saved.</summary>
     public sealed record AtTitle : OverlayEvent;
     public sealed record QuitFailed : OverlayEvent;
@@ -62,6 +64,8 @@ public static class OverlayProtocol
                 return new OverlayEvent.TravelRequested(target, Int(2));
             case "open_launcher":
                 return new OverlayEvent.OpenLauncher();
+            case "open_codex":
+                return new OverlayEvent.OpenCodex(At(1).Trim());
             case "at_title":
                 return new OverlayEvent.AtTitle();
             case "quit_failed":

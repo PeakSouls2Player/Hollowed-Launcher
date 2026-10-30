@@ -1,0 +1,202 @@
+using DSCollection.Core.Lore;
+using DSCollection.Core.Model;
+using DSCollection.Core.Wiki;
+using DSCollection.Launcher.UI.Shell;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Codex;
+
+/// <summary>
+/// The Lore tab: item and boss descriptions in the games' own words. Only what the character has found shows by
+/// default (an item in any save's inventory, a boss felled); "Show what you haven't found" reveals the rest.
+/// Each entry links to the same item in the other games and to its wiki page.
+/// </summary>
+public partial class LoreView : HBoxContainer
+{
+    static readonly (string Label, ItemCategory? Category, bool Bosses)[] Filters =
+    [
+        ("Everything", null, false), ("Bosses", null, true), ("Weapons", ItemCategory.Weapon, false), ("Armor", ItemCategory.Armor, false),
+        ("Rings", ItemCategory.Ring, false), ("Items", ItemCategory.Goods, false), ("Spells", ItemCategory.Spell, false),
+    ];
+
+    readonly CodexPage _page;
+    LoreCodex? _codex;
+    LineEdit _search = null!;
+    ItemList _list = null!;
+    OptionButton _filter = null!;
+    CheckButton _spoilers = null!;
+    Label _count = null!;
+    VBoxContainer _content = null!;
+    ScrollContainer _scroll = null!;
+    readonly List<object> _rows = [];
+    double _searchDelay = -1;
+
+    public LoreView(CodexPage page) => _page = page;
+
+    public LoreView() : this(null!) { }
+
+    public override void _Ready()
+    {
+        AddThemeConstantOverride("separation", 22);
+        var (col, search, list) = CodexUi.ListColumn("Search names and descriptions…");
+        _search = search;
+        _list = list;
+        _filter = new OptionButton();
+        foreach (var (label, _, _) in Filters) _filter.AddItem(label);
+        _filter.ItemSelected += _ => Refresh();
+        col.AddChild(_filter);
+        col.MoveChild(_filter, 1);
+        _spoilers = new CheckButton { Text = "Show what you haven't found" };
+        _spoilers.Toggled += _ => Refresh();
+        col.AddChild(_spoilers);
+        _count = Ui.Label("", "DimLabel");
+        _count.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(_count);
+        AddChild(col);
+
+        var (card, content, scroll) = CodexUi.ReadingPane();
+        _content = content;
+        _scroll = scroll;
+        AddChild(card);
+
+        _search.TextChanged += _ => _searchDelay = 0.2;
+        _list.ItemSelected += i => { if (i < _rows.Count) ShowRow(_rows[(int)i]); };
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_searchDelay < 0) return;
+        _searchDelay -= delta;
+        if (_searchDelay < 0) Refresh();
+    }
+
+    public void Rebuild(LoreCodex codex)
+    {
+        _codex = codex;
+        if (IsNodeReady()) Refresh();
+    }
+
+    public void Refresh()
+    {
+        _searchDelay = -1;
+        if (_codex is not { } codex) return;
+        _list.Clear();
+        _rows.Clear();
+        var (_, category, bosses) = Filters[Math.Max(0, _filter.Selected)];
+        bool all = _spoilers.ButtonPressed;
+        string q = _search.Text.Trim();
+        var game = _page.World;
+
+        if (bosses)
+        {
+            foreach (var b in codex.Bosses.Where(b => game == null || b.Boss.Game == game)
+                         .Where(b => q.Length == 0 || b.Boss.Name.Contains(q, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!all && !b.Boss.Felled) continue;
+                _rows.Add(b);
+                int i = _list.AddItem($"{b.Boss.Name}   ·  {CodexUi.Short(b.Boss.Game)}");
+                if (!b.Boss.Felled) _list.SetItemCustomFgColor(i, LauncherTheme.TextDim);
+            }
+        }
+        else
+        {
+            foreach (var e in codex.Search(q, game, category, unlockedOnly: !all).Take(1500))
+            {
+                _rows.Add(e);
+                int i = _list.AddItem($"{e.Name}   ·  {CodexUi.Short(e.Game)}");
+                if (!codex.IsUnlocked(e)) _list.SetItemCustomFgColor(i, LauncherTheme.TextDim);
+            }
+        }
+
+        int total = codex.Entries.Count(e => game == null || e.Game == game);
+        int found = codex.UnlockedCount(game);
+        int felled = codex.Bosses.Count(b => (game == null || b.Boss.Game == game) && b.Boss.Felled);
+        _count.Text = total == 0
+            ? "No game texts found. The Codex reads them from your installs and unpacked data (see Settings)."
+            : $"{found:N0} of {total:N0} descriptions found · {felled} lords felled";
+        if (_rows.Count == 0) ShowEmpty(total == 0);
+    }
+
+    void ClearPane()
+    {
+        foreach (var c in _content.GetChildren()) c.QueueFree();
+        _scroll.ScrollVertical = 0;
+    }
+
+    void ShowEmpty(bool noTexts)
+    {
+        ClearPane();
+        _content.AddChild(CodexUi.Wrapped(noTexts
+            ? "The lore comes from the games' own text files on this PC, and none were found."
+            : _spoilers.ButtonPressed ? "Nothing matches." : "Nothing found here yet. Pick things up, fell lords, and their stories gather here.", "ItalicLabel"));
+    }
+
+    void ShowRow(object row)
+    {
+        if (row is LoreEntry e) ShowEntry(e);
+        else if (row is BossLore b) ShowBoss(b);
+    }
+
+    void Heading(string caption, string title)
+    {
+        _content.AddChild(Ui.Label(caption, "Caption"));
+        var t = CodexUi.Wrapped(title, "TitleLabel");
+        t.AddThemeFontSizeOverride("font_size", 34);
+        _content.AddChild(t);
+        _content.AddChild(Ui.Rule(600, jewel: true));
+    }
+
+    void ShowEntry(LoreEntry e)
+    {
+        if (_codex is not { } codex) return;
+        ClearPane();
+        bool unlocked = codex.IsUnlocked(e);
+        Heading($"{WorldStyle.For(e.Game).Title}  ·  {CategoryName(e.Category).ToUpperInvariant()}{(unlocked ? "" : "  ·  NOT FOUND YET")}", e.Name);
+        if (e.Effect is { Length: > 0 } effect) _content.AddChild(CodexUi.Wrapped(effect, "ItalicLabel"));
+        var text = CodexUi.Rich(21, selectable: true);
+        text.Text = Wikitext.Escape(e.Text);
+        if (!unlocked) text.Modulate = new Color(1, 1, 1, 0.75f);
+        _content.AddChild(text);
+        Links(e.Name, e.Game, codex.Counterparts(e).ToList());
+    }
+
+    void ShowBoss(BossLore b)
+    {
+        if (_codex is not { } codex) return;
+        ClearPane();
+        Heading($"{WorldStyle.For(b.Boss.Game).Title}  ·  {b.Boss.Area.ToUpperInvariant()}  ·  {(b.Boss.Felled ? "FELLED" : "NOT YET FELLED")}", b.Boss.Name);
+        if (b.Soul != null && (b.Boss.Felled || _spoilers.ButtonPressed))
+        {
+            _content.AddChild(Ui.Label(b.Soul.Name.ToUpperInvariant(), "Caption"));
+            var text = CodexUi.Rich(21);
+            text.Text = Wikitext.Escape(b.Soul.Text);
+            _content.AddChild(text);
+        }
+        else if (b.Soul != null)
+            _content.AddChild(CodexUi.Wrapped("Fell this lord to read their soul's story.", "ItalicLabel"));
+        else
+            _content.AddChild(CodexUi.Wrapped("This lord leaves no soul of their own; the wiki tells their story.", "ItalicLabel"));
+        Links(b.Boss.Name, b.Boss.Game, []);
+    }
+
+    void Links(string name, Game game, List<LoreEntry> counterparts)
+    {
+        var row = Ui.HBox(10);
+        if (counterparts.Count > 0)
+        {
+            row.AddChild(Ui.Label("ALSO IN", "Caption"));
+            foreach (var other in counterparts.GroupBy(o => o.Game).Select(g => g.First()))
+                row.AddChild(CodexUi.SmallButton(WorldStyle.For(other.Game).Title, () => ShowEntry(other)));
+        }
+        row.AddChild(Ui.Spacer());
+        row.AddChild(CodexUi.SmallButton("Read on the wiki", () => _page.OpenWikiPage(name, game)));
+        _content.AddChild(row);
+    }
+
+    static string CategoryName(ItemCategory c) => c switch
+    {
+        ItemCategory.Goods => "Item",
+        ItemCategory.Spell => "Spell",
+        _ => c.ToString(),
+    };
+}

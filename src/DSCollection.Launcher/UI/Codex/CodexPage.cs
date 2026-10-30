@@ -1,0 +1,322 @@
+using DSCollection.Core.Lore;
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.UI.Shell;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Codex;
+
+/// <summary>
+/// The Codex: the three games' wikis (copied from openly licensed wikis, text only, credited per page), the lore of
+/// every item and boss the character has found (from the games' own texts), and NPC questlines to tick off.
+/// Opened from the nav or from the in-game overlay's Codex button (<see cref="Open"/>).
+/// </summary>
+public partial class CodexPage : Control
+{
+    static readonly string[] Tabs = ["WIKI", "LORE", "NPC QUESTS"];
+    static readonly string[] Titles = ["Wiki", "Lore", "Questlines"];
+    static readonly string[] Subtitles =
+    [
+        "The three games' wikis, kept on this PC for reading anywhere, even in game.",
+        "Every description of what you have found, in the games' own words.",
+        "Where each NPC's story goes, so no one is missed.",
+    ];
+
+    readonly Roster _roster;
+    readonly LauncherSettings _settings;
+    Game? _game;
+    CodexData? _data;
+    Task? _loading;
+    string? _pendingQuery;
+
+    readonly List<Button> _tabButtons = [];
+    readonly Dictionary<int, Button> _worldButtons = new();
+    readonly List<Control> _views = [];
+    Label _title = null!, _subtitle = null!, _loadingLabel = null!;
+    WikiView _wiki = null!;
+    LoreView _lore = null!;
+    NpcView _npcs = null!;
+    int _tab;
+
+    public event Action<Game>? WorldFocused;
+
+    public CodexPage(Roster roster, LauncherSettings settings, Game game)
+    {
+        _roster = roster;
+        _settings = settings;
+        _game = game;
+    }
+
+    public CodexPage() : this(null!, null!, Game.Ds3) { }
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var col = Ui.VBox(14);
+        var margin = Ui.Margin(col, 96, 30, 96, 24);
+        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(margin);
+
+        var head = Ui.HBox(28);
+        var titles = Ui.VBox(0);
+        titles.AddChild(Ui.Label("THE CODEX", "Caption"));
+        _title = Ui.Label("", "TitleLabel");
+        titles.AddChild(_title);
+        _subtitle = Ui.Label("", "ItalicLabel");
+        titles.AddChild(_subtitle);
+        head.AddChild(titles);
+        head.AddChild(Ui.Spacer());
+        var tabs = Ui.HBox(30);
+        tabs.Alignment = BoxContainer.AlignmentMode.End;
+        var tabGroup = new ButtonGroup();
+        for (int i = 0; i < Tabs.Length; i++)
+        {
+            int index = i;
+            var b = new Button { Text = Tabs[i], ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = tabGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
+            b.Pressed += () => ShowTab(index);
+            _tabButtons.Add(b);
+            tabs.AddChild(b);
+        }
+        head.AddChild(tabs);
+        col.AddChild(head);
+
+        var worlds = Ui.HBox(26);
+        var worldGroup = new ButtonGroup();
+        void AddWorld(string text, Game? game)
+        {
+            var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
+            b.AddThemeFontSizeOverride("font_size", 13);
+            b.Pressed += () =>
+            {
+                _game = game;
+                if (game is { } g) WorldFocused?.Invoke(g);
+                Refresh();
+            };
+            _worldButtons[game is { } g2 ? (int)g2 : -1] = b;
+            worlds.AddChild(b);
+        }
+        AddWorld("ALL THREE", null);
+        foreach (var style in WorldStyle.All) AddWorld(style.Title, style.Game);
+        col.AddChild(worlds);
+        col.AddChild(Ui.Rule(1400));
+
+        var body = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        col.AddChild(body);
+        _wiki = new WikiView(this);
+        _lore = new LoreView(this);
+        _npcs = new NpcView(this);
+        foreach (var v in new Control[] { _wiki, _lore, _npcs })
+        {
+            v.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            v.Visible = false;
+            body.AddChild(v);
+            _views.Add(v);
+        }
+        _loadingLabel = Ui.Label("Opening the Codex…", "ItalicLabel", HorizontalAlignment.Center);
+        _loadingLabel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        body.AddChild(_loadingLabel);
+
+        _roster.Changed += OnRosterChanged;
+        VisibilityChanged += () => { if (IsVisibleInTree()) EnsureLoaded(); };
+        ShowTab(0);
+        SelectWorldButton();
+    }
+
+    public override void _ExitTree() => _roster.Changed -= OnRosterChanged;
+
+    internal CodexData? Data => _data;
+    internal Game? World => _game;
+    internal Roster Roster => _roster;
+    internal LauncherSettings Settings => _settings;
+
+    /// <summary>Follows the world chosen on Home, unless "All three" is picked.</summary>
+    public void Show(Game game)
+    {
+        if (_game == null) return;
+        _game = game;
+        SelectWorldButton();
+        Refresh();
+    }
+
+    /// <summary>From the overlay: the wiki tab, searching <paramref name="query"/> when given.</summary>
+    public void Open(string? query)
+    {
+        ShowTab(0);
+        if (_data == null) _pendingQuery = query;
+        else if (!string.IsNullOrWhiteSpace(query)) _wiki.Search(query);
+        EnsureLoaded();
+    }
+
+    /// <summary>Opens a wiki page in the Wiki tab (from a lore entry or a questline step).</summary>
+    internal void OpenWikiPage(string title, Game? game)
+    {
+        ShowTab(0);
+        _wiki.OpenTitle(title, game);
+    }
+
+    void SelectWorldButton()
+    {
+        if (_worldButtons.TryGetValue(_game is { } g ? (int)g : -1, out var b)) b.SetPressedNoSignal(true);
+    }
+
+    void ShowTab(int index)
+    {
+        _tab = index;
+        _tabButtons[index].SetPressedNoSignal(true);
+        _title.Text = Titles[index];
+        _subtitle.Text = Subtitles[index];
+        for (int i = 0; i < _views.Count; i++)
+        {
+            bool show = i == index && _data != null;
+            if (show && !_views[i].Visible) Ui.EnterPage(_views[i], reduceMotion: true);
+            _views[i].Visible = show;
+        }
+        Refresh();
+    }
+
+    void EnsureLoaded()
+    {
+        if (_loading != null) return;
+        var settings = _settings;
+        _loading = Task.Run(() => CodexData.Load(settings)).ContinueWith(t => Callable.From(() =>
+        {
+            if (!t.IsCompletedSuccessfully)
+            {
+                _loadingLabel.Text = $"The Codex could not open: {t.Exception?.GetBaseException().Message}";
+                _loading = null;
+                return;
+            }
+            _data = t.Result;
+            foreach (var p in _data.Problems) GD.PushWarning($"Codex: {p}");
+            _loadingLabel.Visible = false;
+            OnRosterChanged();
+            ShowTab(_tab);
+            if (!string.IsNullOrWhiteSpace(_pendingQuery)) _wiki.Search(_pendingQuery!);
+            _pendingQuery = null;
+        }).CallDeferred());
+    }
+
+    /// <summary>A new wiki import finished: read the copy again off the main thread.</summary>
+    internal void ReloadWiki(Action done)
+    {
+        var data = _data;
+        if (data == null) return;
+        Task.Run(data.ReloadWiki).ContinueWith(_ => Callable.From(() => { done(); Refresh(); }).CallDeferred());
+    }
+
+    /// <summary>Saves changed: felled bosses and found items unlock lore.</summary>
+    void OnRosterChanged()
+    {
+        if (_data == null) return;
+        _lore.Rebuild(Codex());
+        Refresh();
+    }
+
+    /// <summary>The lore codex for the current saves: every world's character, every world's bosses.</summary>
+    internal LoreCodex Codex()
+    {
+        var characters = Enum.GetValues<Game>().Select(g => _roster.Of(g)?.Character).OfType<GameCharacter>().ToList();
+        return new LoreCodex(_data?.GameText ?? [], characters, Bosses());
+    }
+
+    internal List<CodexBoss> Bosses()
+    {
+        var list = new List<CodexBoss>();
+        foreach (var g in new[] { Game.Ds3, Game.Ds2, Game.Dsr })
+        {
+            var felled = _roster.Of(g)?.Character.BossesDefeated.ToHashSet() ?? [];
+            list.AddRange(BossList.For(g).Select(b => new CodexBoss(g, b.Id, b.Name, b.Area, felled.Contains(b.Id))));
+        }
+        return list;
+    }
+
+    void Refresh()
+    {
+        if (_data == null) return;
+        switch (_tab)
+        {
+            case 0: _wiki.Refresh(); break;
+            case 1: _lore.Refresh(); break;
+            case 2: _npcs.Refresh(); break;
+        }
+    }
+
+    /// <summary>A link in any reading pane: wiki pages open in the Wiki tab, web links in the browser.</summary>
+    internal void FollowLink(string meta, Game? game)
+    {
+        if (meta.StartsWith("page:")) OpenWikiPage(meta[5..], game);
+        else if (meta.StartsWith("web:")) OS.ShellOpen(meta[4..]);
+    }
+}
+
+/// <summary>Building blocks shared by the Codex's three tabs.</summary>
+static class CodexUi
+{
+    /// <summary>Text with links, in the shell's serif. Grows with its text; the pane around it scrolls.</summary>
+    public static RichTextLabel Rich(int size = 19, bool selectable = true)
+    {
+        var rt = new RichTextLabel
+        {
+            BbcodeEnabled = true, FitContent = true, ScrollActive = false, SelectionEnabled = selectable,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MetaUnderlined = true,
+        };
+        rt.AddThemeFontOverride("normal_font", LauncherTheme.Serif);
+        rt.AddThemeFontOverride("italics_font", LauncherTheme.SerifItalic);
+        rt.AddThemeFontOverride("bold_font", LauncherTheme.Serif);
+        rt.AddThemeFontSizeOverride("normal_font_size", size);
+        rt.AddThemeFontSizeOverride("italics_font_size", size);
+        rt.AddThemeFontSizeOverride("bold_font_size", size);
+        rt.AddThemeFontSizeOverride("mono_font_size", size - 3);
+        rt.AddThemeConstantOverride("line_separation", 3);
+        rt.AddThemeColorOverride("default_color", LauncherTheme.Text);
+        rt.AddThemeColorOverride("table_odd_row_bg", new Color(1, 1, 1, 0.025f));
+        rt.AddThemeColorOverride("table_border", LauncherTheme.Border);
+        return rt;
+    }
+
+    /// <summary>The left column: a search box over a list.</summary>
+    public static (VBoxContainer Column, LineEdit Search, ItemList List) ListColumn(string placeholder)
+    {
+        var col = Ui.VBox(10);
+        col.CustomMinimumSize = new Vector2(430, 0);
+        var search = new LineEdit { PlaceholderText = placeholder, ClearButtonEnabled = true };
+        search.AddThemeFontOverride("font", LauncherTheme.Serif);
+        search.AddThemeFontSizeOverride("font_size", 18);
+        col.AddChild(search);
+        var list = new ItemList { SizeFlagsVertical = Control.SizeFlags.ExpandFill, AllowReselect = true, FocusMode = Control.FocusModeEnum.All };
+        list.AddThemeFontOverride("font", LauncherTheme.Serif);
+        list.AddThemeFontSizeOverride("font_size", 17);
+        col.AddChild(list);
+        return (col, search, list);
+    }
+
+    /// <summary>The right side: a card whose content scrolls.</summary>
+    public static (PanelContainer Card, VBoxContainer Content, ScrollContainer Scroll) ReadingPane()
+    {
+        var card = new PanelContainer { ThemeTypeVariation = "Card", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        card.AddChild(scroll);
+        var content = Ui.VBox(12);
+        content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(Ui.Margin(content, 18, 10, 26, 18));
+        return (card, content, scroll);
+    }
+
+    public static Label Wrapped(string text, string variation)
+    {
+        var l = Ui.Label(text, variation);
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        return l;
+    }
+
+    public static Button SmallButton(string text, Action pressed)
+    {
+        var b = new Button { Text = text, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.None };
+        b.Pressed += pressed;
+        return b;
+    }
+
+    public static string Short(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };
+}

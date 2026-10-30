@@ -8,6 +8,7 @@ using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.Multiplayer;
 using DSCollection.Launcher.UI.Journey;
+using DSCollection.Launcher.UI.Codex;
 using DSCollection.Launcher.UI.Render;
 using DSCollection.Launcher.UI.Saves;
 using DSCollection.Launcher.UI.Shell;
@@ -17,7 +18,7 @@ namespace DSCollection.Launcher.UI;
 
 /// <summary>
 /// The main scene and the shell around every page: the world backdrop and its music, the title screen, the top
-/// navigation (Home, Character, Bonfires, Map, Bosses, Journey, Multiplayer, Settings) with page transitions, and the travel curtain.
+/// navigation (Home, Character, Bonfires, Map, Bosses, Journey, Codex, Multiplayer, Settings) with page transitions, and the travel curtain.
 /// Wires the launch to the pre-launch steps, the Multiplayer tab's online modes and the skip-title boot DLL.
 /// See docs/launcher-ux.md for the design.
 /// </summary>
@@ -25,9 +26,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Bonfires", "Map", "Bosses", "Journey", "Multiplayer", "Settings", "Saves"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Bonfires", "Map", "Bosses", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -45,6 +46,7 @@ public partial class LauncherRoot : Control
     HomePage _home = null!;
     BossesPage _bosses = null!;
     MapPage _map = null!;
+    CodexPage _codex = null!;
     InventoryScreen _inventory = null!;
     LaunchCurtain _curtain = null!;
     int _page = -1;
@@ -125,6 +127,10 @@ public partial class LauncherRoot : Control
         AddPage(_bosses);
 
         AddPage(new JourneyPage(_roster, _journey));
+
+        _codex = new CodexPage(_roster, _settings, _world);
+        _codex.WorldFocused += SetWorld;
+        AddPage(_codex);
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
         multiplayer.Initialize(MultiplayerOptions(_settings));
@@ -235,6 +241,7 @@ public partial class LauncherRoot : Control
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
         if (page == _map) _map.Show(_world);
+        if (page == _codex) _codex.Show(_world);
 
         if (old == null || instant)
         {
@@ -250,6 +257,26 @@ public partial class LauncherRoot : Control
         }));
         page.Visible = true;
         Ui.EnterPage(page, _ui.ReduceMotion, forward ? 28 : -28);
+    }
+
+    /// <summary>Goes to a page by its name in <see cref="Pages"/> ("Codex", "Bosses" ...); unknown names do nothing.</summary>
+    public void GoToPage(string name)
+    {
+        int index = Array.FindIndex(Pages, p => p.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0) GoTo(index);
+    }
+
+    /// <summary>
+    /// The in-game overlay's Codex button (pipe line open_codex): bring the launcher to the front on the Codex,
+    /// searching <paramref name="query"/> when it has one.
+    /// </summary>
+    public void OpenCodex(string? query)
+    {
+        if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized)
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+        DisplayServer.WindowMoveToForeground();
+        GoToPage("Codex");
+        _codex.Open(query);
     }
 
     void SetWorld(Game game)
