@@ -141,6 +141,17 @@ static ULONGLONG g_launcherShownAt = 0;
 // DSR and DS2: no built-in panel yet (its game calls are DS3's), only the launcher over the game
 // (Play inside the launcher). Opening does nothing when the launcher cannot be the overlay.
 static bool g_launcherOnly = false;
+// Closing with a key or button still held (Esc, F1, B, View): the game gets its input back only once it is
+// let go, or that same press reaches the game too (real DSR run 5d: the Esc that closed the launcher opened the
+// game's item menu).
+static std::atomic<bool> g_gateUntilReleased{false};
+
+static bool CloseInputHeld() {
+    for (int vk : {VK_ESCAPE, VK_F1, VK_RETURN, VK_SPACE, VK_BACK})
+        if (GetAsyncKeyState(vk) & 0x8000) return true;
+    auto pad = xinput::LastRealPad();
+    return pad.connected && pad.buttons != 0;
+}
 static std::atomic<int> g_windowed{-1};             // swap chain windowed: 1, exclusive fullscreen: 0
 static std::string g_toastText;  // under g_modelMutex
 static ULONGLONG g_toastUntil = 0;
@@ -370,8 +381,13 @@ static void SetOpen(bool open) {
         }
     }
     if (g_open.exchange(open) == open) return;
-    xinput::SetBlockGame(open);
-    gamegate::SetClosed(open);
+    if (!open && CloseInputHeld()) {
+        g_gateUntilReleased = true;  // the present hook opens the gate once nothing is held
+    } else {
+        g_gateUntilReleased = false;
+        xinput::SetBlockGame(open);
+        gamegate::SetClosed(open);
+    }
     unsigned long launcherPid = 0;
     if (open && UseLauncher(&launcherPid)) {
         // The launcher raises its own window over ours: let it take the foreground.
@@ -771,6 +787,11 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 if (g_windowed.exchange(windowed) != windowed)
                     Log("overlay: game is %s", windowed ? "windowed" : "in exclusive fullscreen (built-in panel only)");
             }
+        }
+        if (g_gateUntilReleased && !g_open && !CloseInputHeld()) {
+            g_gateUntilReleased = false;
+            xinput::SetBlockGame(false);
+            gamegate::SetClosed(false);
         }
         if (g_launcherShown) {
             // The launcher has the foreground while it is the overlay. Coming back to the game
