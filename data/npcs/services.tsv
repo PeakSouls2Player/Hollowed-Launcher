@@ -1,0 +1,53 @@
+game	npc	service	name	max	options	cost	unlock	bosses	needs
+# What NPCs do besides selling, for the Merchants page's service filters and each NPC's Services section. Written for
+# DSCollection in our own words, checked against the imported wikis (each smith's and ember's page, Weapon Modification,
+# DS2 Infusion, DS3 Infusion and the coals). npc: data/npcs/merchants.tsv id (an NPC with services and no shop is listed
+# there too). service: reinforce (weapons), infuse (ascend or infuse), armor (reinforce armor), repair, souls (boss soul
+# trades and transposition), level (level up), estus, cleanse (curse, sin). max: the highest level it reaches, shown as a
+# pill. unlock: what opens it, in our words; empty when it is there from the start. bosses: data/bosses ids that must be
+# felled first (the save can tell). needs: items the NPC must be given (DSR/DS3 goods ids, DS2 item ids): the save shows
+# when you carry one, but not when it was already handed over, so those stay a label.
+dsr	andre	reinforce	Reinforce weapons	+15	Standard to +5 for anyone; Andre alone ascends past +5 (Large Ember) and past +10 (Very Large Ember). Unique and dragon weapons to +5.	Titanite shards to slabs, twinkling titanite or dragon scales; souls	The Large Ember and the Very Large Ember lift his limit		800 801
+dsr	andre	infuse	Ascend weapons	+10	Raw +5 (Large Ember) · Divine +10 (Divine Ember, then Large Divine Ember) · Occult +5 (Dark Ember)	Titanite and souls	Bring him each ember		800 808 809 810
+dsr	andre	armor	Reinforce armor	+10	Most armor to +10; unique armor to +5 with twinkling titanite; dragon armor with dragon scales	Titanite and souls
+dsr	andre	repair	Repair		Weapons and armor	Souls
+dsr	rickert	reinforce	Reinforce weapons	+5	Reinforces within any path; only Andre ascends standard weapons past +5	Titanite and souls
+dsr	rickert	infuse	Ascend weapons	+10	Magic +5, +10 with the Large Magic Ember · Enchanted +5 (Enchanted Ember)	Titanite and souls	Bring him the magic embers		806 807
+dsr	rickert	armor	Reinforce armor	+10	Most armor to +10; unique armor to +5	Titanite and souls
+dsr	rickert	repair	Repair		Weapons and armor	Souls
+dsr	vamos	reinforce	Reinforce weapons	+5	Reinforces within any path; only Andre ascends standard weapons past +5	Titanite and souls
+dsr	vamos	infuse	Ascend weapons	+10	Fire +5, +10 with the Large Flame Ember · Chaos +5 (Chaos Flame Ember)	Titanite and souls	Bring him the flame embers		812 813
+dsr	vamos	armor	Reinforce armor	+10	Most armor to +10; unique armor to +5	Titanite and souls
+dsr	vamos	repair	Repair		Weapons and armor	Souls
+dsr	giant-blacksmith	reinforce	Reinforce weapons	+5	Reinforces within any path, twinkling titanite included	Titanite and souls
+dsr	giant-blacksmith	infuse	Ascend weapons	+5	Lightning +5 from a standard +10 · Crystal +5 from a standard +10 (Crystal Ember)	Titanite and souls	Lightning from the start; Crystal once he has the Crystal Ember		802
+dsr	giant-blacksmith	souls	Boss soul weapons		Forges a lord's soul and a reinforced weapon into a weapon of legend	A boss soul, the weapon and souls
+dsr	giant-blacksmith	armor	Reinforce armor	+10	Most armor to +10; unique armor to +5	Titanite and souls
+dsr	giant-blacksmith	repair	Repair		Weapons and armor	Souls
+dsr	laurentius	reinforce	Reinforce Pyromancy Flame	+15	Strengthens the flame itself; he cannot ascend it	Souls only
+dsr	quelana	infuse	Ascend Pyromancy Flame	+5	A +15 flame becomes the Ascended Pyromancy Flame, then on to +5	Souls only	She shows herself once your flame is +10
+dsr	ingward	cleanse	Lift a curse		Ends the curse that halves your health	One Humanity
+dsr	oswald	cleanse	Absolve sin		Forgives sin, so wronged NPCs stand down	Souls, more at a higher level
+dsr	anastacia	estus	Reinforce Estus		Each Fire Keeper Soul makes the flask heal more, up to +7	A Fire Keeper Soul			390 391 392 393 394 395 396
+ds2	lenigrast	reinforce	Reinforce weapons	+10	Regular weapons to +10; unique and boss weapons to +5	Titanite shards to slab, twinkling titanite or petrified dragon bone; souls	Open his shop with Lenigrast's Key
+ds2	lenigrast	armor	Reinforce armor	+10	Regular armor to +10; unique armor to +5	Titanite and souls	Open his shop with Lenigrast's Key
+ds2	lenigrast	repair	Repair		Weapons and armor	Souls	Open his shop with Lenigrast's Key
+ds2	mcduff	reinforce	Reinforce weapons	+10	Regular weapons to +10; unique and boss weapons to +5	Titanite and souls	Light his forge with the Dull Ember	the-pursuer	50990000
+ds2	mcduff	infuse	Infuse weapons	Keeps its level	Magic, Fire, Lightning, Dark, Poison, Bleed, Raw, Enchanted, or Mundane to undo one. Staves take Magic or Dark only, chimes Lightning or Dark	One stone of the kind, and 2,000 souls	Light his forge with the Dull Ember	the-pursuer	50990000
+ds2	mcduff	armor	Reinforce armor	+10	Regular armor to +10; unique armor to +5	Titanite and souls	Light his forge with the Dull Ember	the-pursuer	50990000
+ds2	mcduff	repair	Repair		Weapons and armor	Souls	Light his forge with the Dull Ember	the-pursuer	50990000
+ds2	ornifex	reinforce	Reinforce weapons	+10	Regular weapons to +10; unique and boss weapons to +5	Titanite and souls
+ds2	ornifex	souls	Boss soul trades		Turns a boss soul into a weapon, shield, armor or spell	The boss soul and souls
+ds2	ornifex	armor	Reinforce armor	+10	Regular armor to +10; unique armor to +5	Titanite and souls
+ds2	ornifex	repair	Repair		Weapons and armor	Souls
+ds2	straid	souls	Boss soul trades		Turns a boss soul into a weapon, shield or spell	The boss soul and souls
+ds2	cromwell	cleanse	Absolve sin		Pardons sin, so wronged NPCs stand down	Souls
+ds2	emerald-herald	level	Level up		Spends souls on any attribute	Souls, more each level
+ds2	emerald-herald	estus	Reinforce Estus		Estus Flask Shards add a charge each, up to twelve	An Estus Flask Shard
+ds3	andre	reinforce	Reinforce weapons	+10	Regular weapons to +10; unique weapons (twinkling titanite) and soul-transposed weapons (titanite scales) to +5. The last level always takes a slab	Titanite and souls
+ds3	andre	infuse	Infuse weapons	15 infusions	Fire, Raw, Refined from the start · Heavy, Sharp, Poison (Farron Coal) · Crystal, Blessed, Deep (Sage's Coal) · Dark, Blood, Hollow (Profaned Coal) · Lightning, Simple, Chaos (Giant's Coal)	A gem of the kind, and souls	Each coal you bring him opens three more		2103 2104 2105 2106
+ds3	andre	repair	Repair		Weapons	Souls
+ds3	andre	estus	Estus Flask		Estus Shards add a charge; split charges between Estus and Ashen Estus	An Estus Shard
+ds3	ludleth	souls	Soul transposition		Transposes a lord's soul into a weapon, ring or spell	The boss soul and souls	Bring him the Transposing Kiln	curse-rotted-greatwood	2135
+ds3	fire-keeper	level	Level up		Spends souls on any attribute	Souls, more each level
+ds3	yoel	level	Draw out true strength		A free level, five times; each leaves a Dark Sigil	Free	Speak with him at Firelink Shrine

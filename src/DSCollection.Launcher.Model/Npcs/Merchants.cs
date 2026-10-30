@@ -11,15 +11,24 @@ namespace DSCollection.Launcher.Model.Npcs;
 public sealed record ShopLine(int Row, ItemCategory Category, int Item, int Price, int? CostItem, int CostCount, int Stock, string Unlock,
     IReadOnlyList<string> Bosses)
 {
+    /// <summary>What kind of thing it is (data/npcs/ware-kinds.tsv), for the page's filters.</summary>
+    public WareKind Kind { get; init; } = WareKind.Tool;
+
     /// <summary>A trade (a boss soul and souls) rather than a plain sale.</summary>
     public bool Trade => CostItem != null;
     public bool Unlimited => Stock < 0;
 }
 
-/// <summary>A merchant from data/npcs/merchants.tsv and their stock, in the game's own row order.</summary>
+/// <summary>A merchant from data/npcs/merchants.tsv and their stock, in the game's own row order; or an NPC who only serves.</summary>
 /// <param name="Model">A data/codex/models.tsv title, "chr cXXXX", "human &lt;id&gt;", or "" for none.</param>
 public sealed record Merchant(Game Game, string Id, string Name, string Model, string Where, string Note, IReadOnlyList<ShopLine> Stock)
 {
+    /// <summary>What they do besides selling (data/npcs/services.tsv), in the file's order.</summary>
+    public IReadOnlyList<NpcService> Services { get; init; } = [];
+
+    /// <summary>Their stock in each goods group, with spells counted by school.</summary>
+    public IEnumerable<GoodsGroup> Groups => Stock.SelectMany(MerchantFilter.GroupsOf).Distinct();
+
     /// <summary>The shop's tiers in the order a shop shows them: what is there at once, the trades, then each unlock in turn.</summary>
     public IEnumerable<(string Title, IReadOnlyList<ShopLine> Lines)> Tiers()
     {
@@ -51,16 +60,33 @@ public static class Merchants
         {
             if (Cache.TryGetValue(game, out var list)) return list;
             return Cache[game] = Load(game, DataFiles.FindUp(Path.Combine("data", "npcs", "merchants.tsv")),
-                DataFiles.FindUp(Path.Combine("data", "npcs", $"shops-{Key(game)}.tsv")));
+                DataFiles.FindUp(Path.Combine("data", "npcs", $"shops-{Key(game)}.tsv")),
+                DataFiles.FindUp(Path.Combine("data", "npcs", "ware-kinds.tsv")),
+                DataFiles.FindUp(Path.Combine("data", "npcs", "services.tsv")));
         }
     }
 
     public static string Key(Game game) => game switch { Game.Dsr => "dsr", Game.Ds2 => "ds2", _ => "ds3" };
 
-    /// <summary>Reads the two tables; a merchant with nothing listed is left out.</summary>
-    public static IReadOnlyList<Merchant> Load(Game game, string? merchantsPath, string? shopsPath)
+    /// <summary>Reads the tables; an NPC with nothing to sell and no service is left out.</summary>
+    public static IReadOnlyList<Merchant> Load(Game game, string? merchantsPath, string? shopsPath, string? kindsPath = null, string? servicesPath = null)
     {
         if (merchantsPath == null || shopsPath == null) return [];
+        string key = Key(game);
+        var kinds = new Dictionary<(string, int), WareKind>();
+        if (kindsPath != null)
+            foreach (var f in Rows(kindsPath, "game"))
+                if (f.Length >= 4 && f[0] == key && int.TryParse(f[2], out int id) && KindOf(f[3]) is { } kind) kinds[(f[1], id)] = kind;
+        var services = new Dictionary<string, List<NpcService>>();
+        if (servicesPath != null)
+            foreach (var f in Rows(servicesPath, "game"))
+            {
+                if (f.Length < 4 || f[0] != key || ServiceOf(f[2]) is not { } kind) continue;
+                string At(int i) => i < f.Length ? f[i].Trim() : "";  // trailing empty columns may be trimmed away
+                if (!services.TryGetValue(f[1], out var list)) services[f[1]] = list = [];
+                list.Add(new NpcService(kind, f[3], At(4), At(5), At(6), At(7), At(8).Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                    At(9).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList()));
+            }
         var stock = new Dictionary<string, List<ShopLine>>();
         foreach (var f in Rows(shopsPath, "merchant"))
         {
@@ -71,14 +97,19 @@ public static class Merchants
             int units = int.TryParse(f[7], out int s) ? s : -1;
             var bosses = f.Length > 9 ? f[9].Split(' ', StringSplitOptions.RemoveEmptyEntries) : [];
             if (!stock.TryGetValue(f[0], out var lines)) stock[f[0]] = lines = [];
-            lines.Add(new ShopLine(row, CategoryOf(f[2]), item, price, cost, cost == null ? 0 : Math.Max(1, costCount), units, f[8].Trim(), bosses));
+            lines.Add(new ShopLine(row, CategoryOf(f[2]), item, price, cost, cost == null ? 0 : Math.Max(1, costCount), units, f[8].Trim(), bosses)
+            {
+                Kind = kinds.TryGetValue((f[2], item), out var kind) ? kind : DefaultKind(f[2]),
+            });
         }
-        string key = Key(game);
         var merchants = new List<Merchant>();
         foreach (var f in Rows(merchantsPath, "game"))
         {
-            if (f.Length < 5 || f[0] != key || !stock.TryGetValue(f[1], out var lines) || lines.Count == 0) continue;
-            merchants.Add(new Merchant(game, f[1], f[2], f[3] == "-" ? "" : f[3], f[4], f.Length > 5 ? f[5] : "", lines));
+            if (f.Length < 5 || f[0] != key) continue;
+            var lines = stock.GetValueOrDefault(f[1]) ?? [];
+            var serves = services.GetValueOrDefault(f[1]) ?? [];
+            if (lines.Count == 0 && serves.Count == 0) continue;
+            merchants.Add(new Merchant(game, f[1], f[2], f[3] == "-" ? "" : f[3], f[4], f.Length > 5 ? f[5] : "", lines) { Services = serves });
         }
         return merchants;
     }
@@ -93,6 +124,21 @@ public static class Merchants
         "goods" => ItemCategory.Goods,
         _ => ItemCategory.Other,
     };
+
+    public static WareKind? KindOf(string name) => Enum.TryParse<WareKind>(name, ignoreCase: true, out var kind) ? kind : null;
+
+    /// <summary>For a ware ware-kinds.tsv does not list yet: its game-text category's nearest kind.</summary>
+    static WareKind DefaultKind(string category) => category switch
+    {
+        "weapon" => WareKind.Weapon,
+        "ammo" => WareKind.Ammo,
+        "armor" => WareKind.Armor,
+        "ring" => WareKind.Ring,
+        "spell" => WareKind.Sorcery,
+        _ => WareKind.Tool,
+    };
+
+    public static ServiceKind? ServiceOf(string name) => Enum.TryParse<ServiceKind>(name, ignoreCase: true, out var kind) ? kind : null;
 
     static IEnumerable<string[]> Rows(string path, string header) =>
         File.ReadLines(path).Where(l => l.Length > 0 && !l.StartsWith('#') && !l.StartsWith(header + "\t")).Select(l => l.Split('\t'));

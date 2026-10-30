@@ -14,7 +14,7 @@ public class MerchantsTests
     [InlineData(Game.Ds3, 10)]
     public void Every_listed_merchant_has_stock(Game game, int count)
     {
-        var merchants = Merchants.For(game);
+        var merchants = Merchants.For(game).Where(m => m.Services.Count == 0 || m.Stock.Count > 0).ToList();
         Assert.Equal(count, merchants.Count);
         Assert.All(merchants, m => Assert.NotEmpty(m.Stock));
         Assert.All(merchants.SelectMany(m => m.Stock), l => Assert.NotEqual(ItemCategory.Other, l.Category));
