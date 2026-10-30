@@ -186,51 +186,79 @@ public partial class CodexPage : Control
         Refresh();
     }
 
+    /// <summary>
+    /// Loads the Codex's data once, on a worker (a second call while loading waits for the same load), then fills the
+    /// page on the main thread. The page may be gone or not in the tree by then (startup, switching pages): nothing is
+    /// touched once it is freed, and a failure while filling it is logged and shown instead of taking the launcher down.
+    /// </summary>
     void EnsureLoaded()
     {
-        if (_loading != null) return;
+        if (_loading != null || _data != null) return;
         var settings = _settings;
         _loading = Task.Run(() => CodexData.Load(settings)).ContinueWith(t => Callable.From(() =>
         {
-            if (!t.IsCompletedSuccessfully)
+            if (!IsInstanceValid(this) || IsQueuedForDeletion()) return;
+            // Off the tree for now (a page swap at startup): fill it when it comes back.
+            if (!IsInsideTree()) Connect(Node.SignalName.TreeEntered, Callable.From(() => Fill(t)), (uint)ConnectFlags.OneShot);
+            else Fill(t);
+        }).CallDeferred(), TaskScheduler.Default);
+    }
+
+    void Fill(Task<CodexData> t)
+    {
+        try { Loaded(t); }
+        catch (Exception ex)
+        {
+            GD.PushError($"Codex: filling the page failed: {ex}");
+            if (IsInstanceValid(_loadingLabel))
             {
-                _loadingLabel.Text = $"The Codex could not open: {t.Exception?.GetBaseException().Message}";
-                _loading = null;
-                return;
+                _loadingLabel.Visible = true;
+                _loadingLabel.Text = $"The Codex could not open: {ex.Message}";
             }
-            _data = t.Result;
-            foreach (var p in _data.Problems) GD.PushWarning($"Codex: {p}");
-            _loadingLabel.Visible = false;
-            OnRosterChanged();
-            ShowTab(_tab);
-            if (!string.IsNullOrWhiteSpace(_pendingQuery)) _wiki.Search(_pendingQuery!);
-            _pendingQuery = null;
-            foreach (var (title, game, target) in _pendingPictures)
-                if (IsInstanceValid(target)) TryLoadPicture(title, game, target);
-            _pendingPictures.Clear();
-            // Screenshots without a person at the screen: DSC_CODEX=wiki:<search> | lore[:<name>] | npc picks what shows.
-            if (System.Environment.GetEnvironmentVariable("DSC_CODEX") is { Length: > 0 } shot)
-            {
-                // A named page or entry is looked up in all three worlds, whichever one Home last showed.
-                if (shot.StartsWith("wiki:") || shot.StartsWith("lore:"))
-                {
-                    _game = null;
-                    SelectWorldButton();
-                }
-                if (shot.StartsWith("wiki:")) _wiki.Search(shot[5..]);
-                else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : 0);
-                if (shot.StartsWith("lore:")) _lore.Open(shot[5..]);
-            }
-            // DSC_CODEX_PAGE=<title> opens that wiki page (any world); DSC_CODEX_SHEET=<folder> shoots a sample of the
-            // pages with 3D models and quits. Both with DSC_PAGE=Codex.
-            if (System.Environment.GetEnvironmentVariable("DSC_CODEX_PAGE") is { Length: > 0 } openTitle)
+        }
+    }
+
+    void Loaded(Task<CodexData> t)
+    {
+        if (!t.IsCompletedSuccessfully)
+        {
+            GD.PushWarning($"Codex: loading failed: {t.Exception?.GetBaseException()}");
+            _loadingLabel.Text = $"The Codex could not open: {t.Exception?.GetBaseException().Message}";
+            _loading = null;
+            return;
+        }
+        _data = t.Result;
+        foreach (var p in _data.Problems) GD.PushWarning($"Codex: {p}");
+        _loadingLabel.Visible = false;
+        OnRosterChanged();
+        ShowTab(_tab);
+        if (!string.IsNullOrWhiteSpace(_pendingQuery)) _wiki.Search(_pendingQuery!);
+        _pendingQuery = null;
+        foreach (var (title, game, target) in _pendingPictures)
+            if (IsInstanceValid(target)) TryLoadPicture(title, game, target);
+        _pendingPictures.Clear();
+        // Screenshots without a person at the screen: DSC_CODEX=wiki:<search> | lore[:<name>] | npc picks what shows.
+        if (System.Environment.GetEnvironmentVariable("DSC_CODEX") is { Length: > 0 } shot)
+        {
+            // A named page or entry is looked up in all three worlds, whichever one Home last showed.
+            if (shot.StartsWith("wiki:") || shot.StartsWith("lore:"))
             {
                 _game = null;
                 SelectWorldButton();
-                OpenWikiPage(openTitle, null);
             }
-            if (System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET") is { Length: > 0 } sheet) SheetRun(sheet);
-        }).CallDeferred());
+            if (shot.StartsWith("wiki:")) _wiki.Search(shot[5..]);
+            else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : 0);
+            if (shot.StartsWith("lore:")) _lore.Open(shot[5..]);
+        }
+        // DSC_CODEX_PAGE=<title> opens that wiki page (any world); DSC_CODEX_SHEET=<folder> shoots a sample of the
+        // pages with 3D models and quits. Both with DSC_PAGE=Codex.
+        if (System.Environment.GetEnvironmentVariable("DSC_CODEX_PAGE") is { Length: > 0 } openTitle)
+        {
+            _game = null;
+            SelectWorldButton();
+            OpenWikiPage(openTitle, null);
+        }
+        if (System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET") is { Length: > 0 } sheet) SheetRun(sheet);
     }
 
     /// <summary>
