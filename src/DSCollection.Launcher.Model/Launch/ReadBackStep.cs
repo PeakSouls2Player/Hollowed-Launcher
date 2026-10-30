@@ -183,6 +183,26 @@ public static class PostExit
                 return log;
             }
             await p.WaitForExitAsync(cancel).ConfigureAwait(false);
+            // Steam can start the game again with a new pid: when it is not signed in yet, the first process hands the
+            // start to Steam and exits at once, and the real game comes up after the sign-in. Running the steps in that
+            // gap is what let a Classic session swap the Collection's save back under a game still to come (2026-10-30
+            // 14:06, DSR). So a game that lived only briefly is waited for again, for a long time; any other exit for a
+            // short settle.
+            while (true)
+            {
+                DateTime exitedLocal = DateTime.Now;
+                TimeSpan lived = Lifetime(p);
+                // A caller's own findTimeout bounds both waits (tests pass short ones).
+                TimeSpan wait = lived < HandOffLifetime ? findTimeout ?? RelaunchAfterHandOff
+                    : findTimeout is { } f && f < RelaunchSettle ? f : RelaunchSettle;
+                var next = await GameProcesses.WaitForNewAsync(game, exitedLocal.AddSeconds(-1), wait, new HashSet<int> { SafeId(p) }, cancel).ConfigureAwait(false);
+                if (next == null) break;
+                log.Add($"{GameInfo.Of(game).Name} started again (pid {next.Id}) {(lived < HandOffLifetime ? $"after a {lived.TotalSeconds:0} s hand-off" : "after it exited")}: waiting for that one");
+                if (own) p.Dispose();
+                p = next;
+                own = true;
+                await p.WaitForExitAsync(cancel).ConfigureAwait(false);
+            }
         }
         finally { if (own) p?.Dispose(); }
 
@@ -194,6 +214,28 @@ public static class PostExit
             log.Add($"{step.Name}: {r.Message}");
         }
         return log;
+    }
+
+    /// <summary>A game process that exits within this of its start is taken for a hand-off to Steam (default 60 s).</summary>
+    public static TimeSpan HandOffLifetime { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>How long a new start is looked for after a hand-off when the caller gives no findTimeout: Steam may sit at its
+    /// sign-in window (default 10 minutes).</summary>
+    public static TimeSpan RelaunchAfterHandOff { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>How long a new start is looked for after any other exit (default 10 s).</summary>
+    public static TimeSpan RelaunchSettle { get; set; } = TimeSpan.FromSeconds(10);
+
+    static TimeSpan Lifetime(Process p)
+    {
+        try { return p.ExitTime - p.StartTime; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { return TimeSpan.MaxValue; }
+    }
+
+    static int SafeId(Process p)
+    {
+        try { return p.Id; }
+        catch (InvalidOperationException) { return -1; }
     }
 
     static bool HasExited(Process p)
