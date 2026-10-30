@@ -71,7 +71,9 @@ public static class CharacterAssets
             Right: Row(SlotKind.RightHand), Left: Row(SlotKind.LeftHand));
         var assembler = await _assembler.ConfigureAwait(false);
         if (assembler == null) return null;
-        return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose)).ConfigureAwait(false);
+        // The face is the save's own when the loader read one (DS3); otherwise the default look.
+        var look = Appearance.Of(draft.Character) ?? Appearance.Default;
+        return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
     }
 
     /// <summary>One item's part (DS3 model), off the main thread.</summary>

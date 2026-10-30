@@ -103,4 +103,13 @@ public class Ds3AssemblyTests
         Assert.True(blade.Z < -0.3f, $"blade {blade}");
         Assert.InRange(sword.Transform.Translation.X, 0.15f, 0.45f);
     }
+
+    [Fact]
+    public void Appearance_names_the_head_parts_and_skips_empty_ones()
+    {
+        var look = Appearance.Default with { Hair = 6, Beard = 3, Brow = 0 };
+        Assert.Equal(["FG_A_0100", "FG_A_1500", "FG_A_1600", "FG_A_3003", "HR_A_0006"], look.HeadParts());
+        Assert.Equal(look.HairColor, look.ColorOf("hr_a_0006"));
+        Assert.Null(look.ColorOf("FC_M_0000"));
+    }
 }

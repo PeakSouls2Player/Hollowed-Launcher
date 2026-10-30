@@ -81,7 +81,8 @@ public sealed class Ds3ModelTable
 /// </summary>
 public sealed record PlacedPart(string Role, PartModel Model, Matrix4x4 Transform, IReadOnlyList<int> VisibleMeshes, IReadOnlyList<PartMesh> Meshes);
 
-public sealed record AssembledCharacter(IReadOnlyList<PlacedPart> Parts, IReadOnlyList<string> Notes);
+/// <param name="Look">The face and colours the character was built with (null: the default look).</param>
+public sealed record AssembledCharacter(IReadOnlyList<PlacedPart> Parts, IReadOnlyList<string> Notes, Appearance? Look = null);
 
 /// <summary>
 /// Builds the DS3 character for the preview: face/body skin, the four armor parts and the active weapon in each
@@ -114,8 +115,10 @@ public sealed class Ds3CharacterAssembler
     /// </summary>
     public IReadOnlyList<string> BodyParts { get; set; } = ["FC_M_0000", "FG_A_0100", "FG_A_1500", "FG_A_1600", "FG_A_2001", "HR_A_0001"];
 
-    public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null)
+    public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
+        Appearance? look = null)
     {
+        IReadOnlyList<string> bodyParts = look != null ? ["FC_M_0000", .. look.HeadParts()] : BodyParts;
         pose ??= Pose.Rest;
         var skeleton = _skeleton.Value;
         var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
@@ -129,7 +132,7 @@ public sealed class Ds3CharacterAssembler
         }
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups));
         var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h) : null;
-        if (helm != null) UncoverFace(hidden, armor, helm);
+        if (helm != null) UncoverFace(hidden, armor, helm, bodyParts);
 
         var parts = new List<PlacedPart>();
         void Add(string role, PartModel? model, Matrix4x4 transform, bool skin = true)
@@ -148,7 +151,7 @@ public sealed class Ds3CharacterAssembler
             parts.Add(new PlacedPart(role, model, transform, visible, meshes));
         }
 
-        foreach (var body in BodyParts)
+        foreach (var body in bodyParts)
             Add(body.StartsWith("FC", StringComparison.OrdinalIgnoreCase) ? "Face" : body, LoadPart(body), Matrix4x4.Identity);
         foreach (var a in armor)
         {
@@ -175,7 +178,7 @@ public sealed class Ds3CharacterAssembler
             }
             Add(role, model, at, skin: false);
         }
-        return new AssembledCharacter(parts, notes);
+        return new AssembledCharacter(parts, notes, look);
     }
 
     PartModel? LoadHelm(ArmorModel a) => LoadPart($"HD_M_{a.ModelId:D4}") ?? LoadPart($"HD_A_{a.ModelId:D4}") ?? LoadPart($"HD_F_{a.ModelId:D4}");
@@ -186,7 +189,7 @@ public sealed class Ds3CharacterAssembler
     /// hole or a hat floating over nothing. A mask group counts as covered when most of its points, looking straight
     /// out from the skin, hit the helmet within a hand's width. Hair stays hidden: it pokes through helmets.
     /// </summary>
-    void UncoverFace(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, PartModel helm)
+    void UncoverFace(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, PartModel helm, IReadOnlyList<string> bodyParts)
     {
         var byHead = armor.Where(a => a.Slot == SlotKind.Head).SelectMany(a => a.HiddenGroups)
             .Except(armor.Where(a => a.Slot != SlotKind.Head).SelectMany(a => a.HiddenGroups)).ToHashSet();
@@ -198,7 +201,7 @@ public sealed class Ds3CharacterAssembler
         if (tris.Count == 0) return;
 
         var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
-        foreach (var name in BodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
+        foreach (var name in bodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
         {
             if (LoadPart(name) is not { } part) continue;
             foreach (var m in part.Meshes)

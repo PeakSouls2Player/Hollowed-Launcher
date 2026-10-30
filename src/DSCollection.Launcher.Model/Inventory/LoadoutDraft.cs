@@ -14,6 +14,8 @@ public sealed class LoadoutDraft
     readonly EquipmentRules _rules;
 
     public Game Game { get; }
+    /// <summary>The character as its save holds it (the draft's changes are not applied to it).</summary>
+    public GameCharacter Character { get; }
     public IReadOnlyList<EquipSlot> Slots { get; }
     /// <summary>Everything the character holds (not the storage box), in save order.</summary>
     public IReadOnlyList<InventoryItem> Held { get; }
@@ -25,6 +27,7 @@ public sealed class LoadoutDraft
     public LoadoutDraft(GameCharacter character, EquipmentRules rules)
     {
         Game = character.Game;
+        Character = character;
         _rules = rules;
         Held = character.Inventory.Where(i => !i.InStorage).ToList();
         Slots = SlotLayout.For(Game, character.Equipped);

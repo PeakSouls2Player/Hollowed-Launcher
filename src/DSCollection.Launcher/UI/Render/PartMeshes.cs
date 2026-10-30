@@ -9,15 +9,16 @@ namespace DSCollection.Launcher.UI.Render;
 /// </summary>
 public sealed class PartMeshes
 {
-    static readonly Color Skin = new("b9967e");
-    // DS3 draws skin and hair from grey textures tinted by the character's colours; these are its default tints.
-    static readonly Color SkinTint = new(1.0f, 0.8f, 0.68f);
-    static readonly Color HairTint = new(0.35f, 0.26f, 0.2f);
+    // DS3 draws skin, hair and eyes from grey textures tinted by the character's colours (Appearance). The game's
+    // shader brightens them somewhat; this factor matches its default look on our lighting.
+    const float TintGain = 1.35f;
     readonly Dictionary<string, Texture2D?> _textures = new();
 
     /// <summary>One ArrayMesh with a surface per mesh, materials set. Null when nothing is visible.</summary>
-    public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes)
+    public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes, Appearance? look = null)
     {
+        look ??= Appearance.Default;
+        var own = look.ColorOf(model.Name);
         var mesh = new ArrayMesh();
         foreach (var m in meshes)
         {
@@ -30,7 +31,7 @@ public sealed class PartMeshes
             if (tangents) arrays[(int)Mesh.ArrayType.Tangent] = m.Tangents;
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents));
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own));
         }
         return mesh.GetSurfaceCount() == 0 ? null : mesh;
     }
@@ -39,7 +40,9 @@ public sealed class PartMeshes
         new Basis(new Vector3(t.M11, t.M12, t.M13), new Vector3(t.M21, t.M22, t.M23), new Vector3(t.M31, t.M32, t.M33)),
         new Vector3(t.M41, t.M42, t.M43));
 
-    Material Material(PartModel model, int materialIndex, bool tangents)
+    static Color Tint(Rgb c) => new(Math.Min(1f, c.R / 255f * TintGain), Math.Min(1f, c.G / 255f * TintGain), Math.Min(1f, c.B / 255f * TintGain));
+
+    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
     {
         var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
         var mat = new StandardMaterial3D
@@ -52,17 +55,20 @@ public sealed class PartMeshes
         };
         bool skin = info?.Mtd.Contains("ChrCustom_Skin", StringComparison.OrdinalIgnoreCase) == true;
         bool hair = info?.Mtd.Contains("ChrCustom_Hair", StringComparison.OrdinalIgnoreCase) == true;
+        bool eye = info?.Mtd.Contains("ChrCustom_Eye", StringComparison.OrdinalIgnoreCase) == true;
+        var tint = skin ? Tint(skinColor) : (hair || eye) && ownColor is { } oc ? Tint(oc) : Colors.White;
         var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false) : null;
         if (albedo != null)
         {
             mat.AlbedoTexture = albedo;
-            mat.AlbedoColor = skin ? SkinTint : hair ? HairTint : Colors.White;
+            // Eyes keep their whites: only the iris takes the colour, so tint them halfway.
+            mat.AlbedoColor = eye ? Colors.White.Lerp(tint, 0.5f) : tint;
             mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
             // Hair cards fade out at the tips; a lower cut keeps them full.
             mat.AlphaScissorThreshold = hair ? 0.3f : 0.5f;
             mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
         }
-        else mat.AlbedoColor = skin ? Skin : hair ? new Color("2b2420") : new Color("6b6457");
+        else mat.AlbedoColor = skin ? Tint(skinColor) * 0.8f : hair ? new Color("2b2420") : new Color("6b6457");
         if (skin)
         {
             // Subsurface scattering is off in transparent viewports (the stage is one), so fake the soft light

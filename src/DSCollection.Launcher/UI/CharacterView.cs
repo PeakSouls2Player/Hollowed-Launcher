@@ -290,7 +290,7 @@ public partial class CharacterView : SubViewportContainer
         if (_targetDistance < 2f) _targetDistance = DefaultDistance;
         foreach (var part in character.Parts)
         {
-            if (Meshes.Build(part.Model, part.Meshes) is not { } mesh) continue;
+            if (Meshes.Build(part.Model, part.Meshes, character.Look) is not { } mesh) continue;
             _stage.AddChild(new MeshInstance3D { Name = part.Role, Mesh = mesh, Transform = PartMeshes.ToTransform(part.Transform) });
         }
         FadeIn();

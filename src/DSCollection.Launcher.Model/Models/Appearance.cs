@@ -1,0 +1,77 @@
+using System.Runtime.CompilerServices;
+using DSCollection.Core.Games.Ds3;
+using DSCollection.Core.Model;
+
+namespace DSCollection.Launcher.Model.Models;
+
+/// <summary>An sRGB colour from a save's face data (0-255 per channel).</summary>
+public readonly record struct Rgb(byte R, byte G, byte B);
+
+/// <summary>
+/// How a DS3 character looks: the face, hair, eye, eyebrow and beard parts and their colours, as character creation
+/// set them. Part ids follow FaceParam (FACE_PARAM_ST): face n is FG_A_01nn, hair n is HR_A_00nn, eyes are FG_A_15nn
+/// (left) and FG_A_16nn (right), eyebrows FG_A_20nn, beards FG_A_30nn; id 0 of brows and beards is "none".
+/// </summary>
+public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow, int Beard,
+    Rgb Skin, Rgb HairColor, Rgb EyeLColor, Rgb EyeRColor, Rgb BrowColor, Rgb BeardColor)
+{
+    /// <summary>The look the launcher shows when a save's face data can't be read: FaceParam row 1000's.</summary>
+    public static Appearance Default { get; } = new(0, 1, 0, 0, 1, 0,
+        new Rgb(0x91, 0x82, 0x78), new Rgb(0x32, 0x32, 0x32), new Rgb(0x46, 0x46, 0x46), new Rgb(0x46, 0x46, 0x46),
+        new Rgb(0x32, 0x32, 0x32), new Rgb(0x32, 0x32, 0x32));
+
+    /// <summary>The head parts to draw over the bare body FC_M_0000, in this look.</summary>
+    public IReadOnlyList<string> HeadParts()
+    {
+        var parts = new List<string> { $"FG_A_{100 + Face:D4}", $"FG_A_{1500 + EyeL:D4}", $"FG_A_{1600 + EyeR:D4}" };
+        if (Brow > 0) parts.Add($"FG_A_{2000 + Brow:D4}");
+        if (Beard > 0) parts.Add($"FG_A_{3000 + Beard:D4}");
+        if (Hair > 0) parts.Add($"HR_A_{Hair:D4}");
+        return parts;
+    }
+
+    /// <summary>
+    /// The colour a part's hair or eye material is tinted with (null when the part has no colour of its own, so it
+    /// takes the skin colour if it is skin).
+    /// </summary>
+    public Rgb? ColorOf(string partName)
+    {
+        string n = partName.ToUpperInvariant();
+        if (n.StartsWith("HR_")) return HairColor;
+        if (n.StartsWith("FG_A_15")) return EyeLColor;
+        if (n.StartsWith("FG_A_16")) return EyeRColor;
+        if (n.StartsWith("FG_A_20")) return BrowColor;
+        if (n.StartsWith("FG_A_30")) return BeardColor;
+        return null;
+    }
+
+    static readonly ConditionalWeakTable<GameCharacter, Appearance> Known = new();
+
+    /// <summary>The look read with <paramref name="character"/>, or null when none was read (DS2, DSR, or unreadable).</summary>
+    public static Appearance? Of(GameCharacter character) => Known.TryGetValue(character, out var a) ? a : null;
+
+    internal static void Remember(GameCharacter character, Appearance? look)
+    {
+        if (look != null) Known.AddOrUpdate(character, look);
+    }
+
+    /// <summary>
+    /// Reads the FACE block of a DS3 slot. Layout (after "FACE", version, size, padding): nine u32 part ids (face,
+    /// hair, left eye, right eye, eyebrows, beard, accessory, decal, eyelashes), then nine RGBA colours in the same
+    /// order except the first is skin; then FaceParam's shape bytes. Checked against FaceParam rows and two saves.
+    /// </summary>
+    public static Appearance? ReadDs3(byte[] slotData)
+    {
+        Ds3SlotLayout layout;
+        try { layout = Ds3SlotLayout.Parse(slotData); }
+        catch (InvalidDataException) { return null; }
+        int f = layout.Face;
+        if (f < 0 || f + 0x30 + 9 * 4 > slotData.Length || !slotData.AsSpan(f, 4).SequenceEqual("FACE"u8)) return null;
+        int Id(int i) => BitConverter.ToInt32(slotData, f + 0x0C + i * 4);
+        Rgb Color(int i) => new(slotData[f + 0x30 + i * 4], slotData[f + 0x31 + i * 4], slotData[f + 0x32 + i * 4]);
+        int[] ids = [Id(0), Id(1), Id(2), Id(3), Id(4), Id(5)];
+        if (ids.Any(v => v is < 0 or > 99)) return null;
+        return new Appearance(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5],
+            Color(0), Color(1), Color(2), Color(3), Color(4), Color(5));
+    }
+}
