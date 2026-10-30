@@ -112,6 +112,7 @@ static std::atomic<bool> g_pendingTravelMenu{false};
 static std::atomic<bool> g_travelling{false};      // cross-game travel requested
 static std::atomic<bool> g_waitingForTitle{false};  // quit to title issued
 static std::string g_travelTarget;                  // shown on the "Travelling" screen
+static std::atomic<bool> g_inWorld{false};          // the player reached the world once (boot is over)
 static std::atomic<bool> g_launcherShown{false};   // open, and the launcher window is the overlay
 static std::atomic<bool> g_launcherTookFocus{false};
 static ULONGLONG g_launcherShownAt = 0;
@@ -623,7 +624,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 g_open = false;
                 SetOpen(true);
             }
-        } else if (g_config.enabled) {
+        } else if (g_config.enabled && g_inWorld) {
             HandleToggles();
         }
         minimap::HandleHotkey(keyboard::GameHasFocus());
@@ -800,9 +801,8 @@ DWORD WINAPI Run(LPVOID) {
         Log("overlay: RESULT off (no Present hook)");
         return 0;
     }
-    std::string gateLog;
-    gamegate::Install(gateLog);
-    Log("overlay: input gate: %s", gateLog.c_str());
+    // The input gate, the XInput hooks and the borderless window wait until the player is in
+    // the world: during auto boot the title screen must see every press untouched.
     pipe::OnConnect(SendHello);
     pipe::Start(g_config.pipeName);
 
@@ -825,7 +825,16 @@ DWORD WINAPI Run(LPVOID) {
     int hooks = 0;
     while (true) {
         ULONGLONG now = GetTickCount64();
-        if (now - lastHookTry >= 2000) {
+        if (!g_inWorld && state.PlayerLoaded() == Tri::Yes) {
+            g_inWorld = true;
+            Log("overlay: player in the world; %s", g_config.enabled ? "panel ready" : "minimap only");
+            if (g_config.enabled) {
+                std::string gateLog;
+                gamegate::Install(gateLog);
+                Log("overlay: input gate: %s", gateLog.c_str());
+            }
+        }
+        if (g_inWorld && g_config.enabled && now - lastHookTry >= 2000) {
             // Auto boot may run with input = keyboard and never hook XInput; the overlay needs it.
             std::string hookLog;
             int n = xinput::InstallHooks(hookLog);
@@ -834,7 +843,7 @@ DWORD WINAPI Run(LPVOID) {
             lastHookTry = now;
         }
 
-        if (g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
+        if (g_inWorld && g_config.enabled && g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
         minimap::Tick(GameName(g_game));
         int anim = calls::CurrentAnimation();
