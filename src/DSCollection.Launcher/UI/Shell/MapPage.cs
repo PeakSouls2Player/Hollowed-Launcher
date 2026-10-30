@@ -326,10 +326,11 @@ public partial class MapPage : Control
             var row = AreaButton(area, colour);
             first ??= row;
             list.AddChild(row);
+            // A lord and a bonfire can share a name (DS3's "Vordt of the Boreal Valley"), so each line says which it is.
             foreach (var boss in area.Bosses.Where(b => !b.Felled))
-                list.AddChild(Indent(Line(boss.Name + BossTag(boss), false, new Color(LauncherTheme.Accent, 0.55f), hollow: true)));
+                list.AddChild(Indent(Line(boss.Name + BossTag(boss), false, new Color(LauncherTheme.Accent, 0.75f), hollow: true, kind: "LORD")));
             foreach (var b in area.Bonfires.Where(b => !b.Lit))
-                list.AddChild(Indent(Line(b.Bonfire.Name, false, new Color("ffad55", 0.55f), hollow: true)));
+                list.AddChild(Indent(Line(b.Bonfire.Name, false, new Color("ffad55", 0.75f), hollow: true, kind: "BONFIRE")));
         }
         var done = p.Areas.Where(a => a.Done).ToList();
         if (done.Count > 0)
@@ -566,7 +567,7 @@ public partial class MapPage : Control
         }).CallDeferred());
     }
 
-    static Control Line(string text, bool on, Color mark, bool hollow = false)
+    static Control Line(string text, bool on, Color mark, bool hollow = false, string? kind = null)
     {
         var line = Ui.HBox(8);
         line.AddChild(hollow ? new HollowDiamond { Colour = mark, CustomMinimumSize = new Vector2(10, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter }
@@ -576,6 +577,12 @@ public partial class MapPage : Control
         label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(label);
+        if (kind != null)
+        {
+            var tag = Ui.Label(kind, "Caption", HorizontalAlignment.Right);
+            tag.AddThemeColorOverride("font_color", new Color(mark, 0.8f));
+            line.AddChild(tag);
+        }
         return line;
     }
 
@@ -739,10 +746,17 @@ public partial class MapPage : Control
                 DrawString(font, p + new Vector2(Radius + 8, 5), n.Area, fontSize: 16, modulate: nameColour);
                 float w = font.GetStringSize(n.Area, fontSize: 16).X;
                 DrawString(display, p + new Vector2(Radius + 14 + w, 5), TierStyle.Numeral(n.EffectiveTier), fontSize: 11, modulate: new Color(colour, 0.9f));
-                // The checklist: what is left here, or done.
-                if (n.Done) DrawString(display, p + new Vector2(Radius + 8, 20), "DONE", fontSize: 10, modulate: new Color(LauncherTheme.Accent, 0.9f));
-                else if (n.BossesLeft + n.BonfiresLeft > 0)
-                    DrawString(display, p + new Vector2(Radius + 8, 20), $"{n.BossesLeft + n.BonfiresLeft} LEFT", fontSize: 10, modulate: new Color(LauncherTheme.TextDim, n.Reached ? 0.9f : 0.55f));
+                // The checklist: what is left here, or done, on a dark tab so routes and marks under it do not cross it.
+                int left = n.BossesLeft + n.BonfiresLeft;
+                if (n.Done || left > 0)
+                {
+                    string tag = n.Done ? "DONE" : $"{left} LEFT";
+                    var at = p + new Vector2(Radius + 8, 21);
+                    var tsz = display.GetStringSize(tag, fontSize: 11);
+                    DrawRect(new Rect2(at + new Vector2(-4, -tsz.Y + 2), tsz + new Vector2(8, 3)), new Color(LauncherTheme.Background, 0.85f));
+                    DrawString(display, at, tag, fontSize: 11,
+                        modulate: n.Done ? LauncherTheme.Accent : new Color(LauncherTheme.Bone, n.Reached ? 0.85f : 0.6f));
+                }
             }
         }
 
