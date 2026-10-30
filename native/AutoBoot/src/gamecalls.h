@@ -24,6 +24,8 @@ int32_t CurrentAnimation();
 
 // The player character's PlayerIns ([[WorldChrMan] + 0x80]), or 0 with no player loaded.
 uintptr_t PlayerIns();
+// The WorldChrMan object ([WorldChrMan]), or 0.
+uintptr_t WorldChrManObject();
 
 // Opens the game's own bonfire Travel menu. Call on the game's render thread (the overlay
 // calls it from its Present hook, as practice tools do).

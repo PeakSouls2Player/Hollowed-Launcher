@@ -234,18 +234,40 @@ static void Probe(uintptr_t player, ULONGLONG now) {
         line += buf;
     }
     Log("minimap probe: position%s", line.c_str());
-    // DS3 map ids are ints like 30010000 (m30_01_00_00): list PlayerIns fields shaped like one.
+    // DS3 map ids are ints like 30010000 (m30_01_00_00), or packed as 0xAABBCCDD bytes: list
+    // fields shaped like one in PlayerIns, the WorldChrMan object and PlayerIns's modules.
     static std::string lastIds = "-";  // so the first probe always logs, "none" included
     std::string ids;
-    for (intptr_t off = 0; off < 0x2000; off += 4) {
-        int32_t v = 0;
-        if (!ReadI32(player + off, v)) continue;
-        int area = v / 1000000;
-        if (v % 10000 == 0 && area >= 30 && area <= 55 && v % 1000000 / 10000 < 10) {
-            snprintf(buf, sizeof(buf), " +0x%llx=%d", static_cast<unsigned long long>(off), v);
-            ids += buf;
+    auto scan = [&](const char* where, uintptr_t base, intptr_t size) {
+        if (!base) return;
+        for (intptr_t off = 0; off < size; off += 4) {
+            int32_t v = 0;
+            if (!ReadI32(base + off, v) || v <= 0) continue;
+            int area = v / 1000000;
+            bool decimal = v % 10000 == 0 && area >= 30 && area <= 55 && v % 1000000 / 10000 < 10;
+            uint32_t u = static_cast<uint32_t>(v);
+            int pa = static_cast<int>(u >> 24);
+            bool packed = pa >= 30 && pa <= 55 && ((u >> 16) & 0xFF) < 10 && (u & 0xFFFF) == 0;
+            if (decimal || packed) {
+                snprintf(buf, sizeof(buf), " %s+0x%llx=%s%d", where, static_cast<unsigned long long>(off),
+                         packed ? "packed:" : "", packed ? static_cast<int>(u >> 16) : v);
+                ids += buf;
+            }
+        }
+    };
+    scan("PlayerIns", player, 0x2000);
+    uintptr_t modules = 0;
+    if (ReadPtr(player + 0x1F90, modules) && modules) {
+        for (int i = 0; i < 0x30; i++) {
+            uintptr_t mod = 0;
+            if (!ReadPtr(modules + i * 8, mod) || !mod) continue;
+            char where[32];
+            snprintf(where, sizeof(where), "module[%d]", i);
+            scan(where, mod, 0x400);
         }
     }
+    uintptr_t wcm = calls::WorldChrManObject();
+    scan("WorldChrMan", wcm, 0x4000);
     if (ids != lastIds) Log("minimap probe: map-id-shaped fields in PlayerIns:%s", ids.empty() ? " none" : ids.c_str());
     lastIds = ids;
 }

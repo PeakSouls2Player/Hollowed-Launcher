@@ -61,6 +61,12 @@ std::string Describe() { return g_describe; }
 
 static uintptr_t Exe(uintptr_t rva) { return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + rva; }
 
+uintptr_t WorldChrManObject() {
+    if (!g_build) return 0;
+    uintptr_t world = 0;
+    return ReadPtr(Exe(g_build->worldChrMan), world) ? world : 0;
+}
+
 uintptr_t PlayerIns() {
     if (!g_build) return 0;
     uintptr_t world = 0, player = 0;

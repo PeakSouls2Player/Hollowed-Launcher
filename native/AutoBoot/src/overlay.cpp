@@ -810,8 +810,10 @@ static bool InstallD3DHooks() {
     return ok;
 }
 
-// A windowed game becomes a borderless window covering its monitor, so the launcher can be
-// shown on top of it and the game keeps running behind (exclusive fullscreen would minimise).
+// A windowed game loses its frame so the launcher can sit exactly over it. The client size
+// stays the game's own render size: stretching the window to the monitor (observed on a
+// 1920x1080 game on a 2560x1440 screen) left the overlay's coordinates out of step with the
+// back buffer. A window smaller than its monitor is centred on it.
 // Runs on the overlay thread: SetWindowPos waits for the game's window thread, never the
 // render thread.
 static void MakeBorderless(HWND hwnd) {
@@ -819,20 +821,23 @@ static void MakeBorderless(HWND hwnd) {
     if (done) return;
     done = true;
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-    MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) return;
-    const RECT& m = mi.rcMonitor;
-    RECT w{};
-    GetWindowRect(hwnd, &w);
     const LONG_PTR frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
-    if (!(style & frame) && w.left == m.left && w.top == m.top && w.right == m.right && w.bottom == m.bottom) {
+    if (!(style & frame)) {
         Log("overlay: game window is already borderless");
         return;
     }
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    const RECT& m = mi.rcMonitor;
+    RECT c{};
+    GetClientRect(hwnd, &c);
+    LONG w = c.right, h = c.bottom;
+    LONG x = m.left + ((m.right - m.left) - w) / 2, y = m.top + ((m.bottom - m.top) - h) / 2;
+    if (x < m.left) x = m.left;
+    if (y < m.top) y = m.top;
     SetWindowLongPtrW(hwnd, GWL_STYLE, (style & ~frame) | WS_POPUP);
-    SetWindowPos(hwnd, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top,
-                 SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
-    Log("overlay: game window made borderless (%ldx%ld)", m.right - m.left, m.bottom - m.top);
+    SetWindowPos(hwnd, nullptr, x, y, w, h, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+    Log("overlay: game window made borderless (%ldx%ld at %ld,%ld)", w, h, x, y);
 }
 
 // ---------------------------------------------------------------------------------------------
