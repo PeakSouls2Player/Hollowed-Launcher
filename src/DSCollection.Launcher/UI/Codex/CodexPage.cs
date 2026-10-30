@@ -196,14 +196,15 @@ public partial class CodexPage : Control
             // Screenshots without a person at the screen: DSC_CODEX=wiki:<search> | lore[:<name>] | npc picks what shows.
             if (System.Environment.GetEnvironmentVariable("DSC_CODEX") is { Length: > 0 } shot)
             {
-                if (shot.StartsWith("wiki:")) _wiki.Search(shot[5..]);
-                else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : 0);
-                if (shot.StartsWith("lore:"))
+                // A named page or entry is looked up in all three worlds, whichever one Home last showed.
+                if (shot.StartsWith("wiki:") || shot.StartsWith("lore:"))
                 {
                     _game = null;
                     SelectWorldButton();
-                    _lore.Open(shot[5..]);
                 }
+                if (shot.StartsWith("wiki:")) _wiki.Search(shot[5..]);
+                else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : 0);
+                if (shot.StartsWith("lore:")) _lore.Open(shot[5..]);
             }
         }).CallDeferred());
     }
