@@ -169,6 +169,12 @@ public partial class PadInput : Node
     public void PageShown()
     {
         _modelScope = null;
+        // A mouse player's focus stays on the page they left; let it go so nothing there reacts to keys or prompts.
+        if (Device == InputDevice.Mouse)
+            Callable.From(() =>
+            {
+                if (GetViewport().GuiGetFocusOwner() is { } stale && !FocusOk(stale)) stale.ReleaseFocus();
+            }).CallDeferred();
         if (Device != InputDevice.Mouse) Callable.From(() => { if (!HasUsableFocus()) FocusDefault(); }).CallDeferred();
     }
 

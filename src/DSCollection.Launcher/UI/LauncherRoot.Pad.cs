@@ -49,7 +49,7 @@ public partial class LauncherRoot
         MoveChild(frame, _curtain.GetIndex());
 
         // DSC_PAD_SCRIPT="rb,down,a,..." presses pad buttons one by one after DSC_PAD_SCRIPT_DELAY seconds (default 4),
-        // for automated screenshots of pad navigation. Tokens: a b x y lb rb lt rt up down left right menu view rs-down.
+        // for automated screenshots of pad navigation. Tokens: a b x y lb rb lt rt up down left right menu view enter page:<Name>.
         if (System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT") is { Length: > 0 } script)
         {
             double at = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT_DELAY"), out var d) ? d : 4;
@@ -67,7 +67,7 @@ public partial class LauncherRoot
         }
     }
 
-    static void PressScripted(string token)
+    void PressScripted(string token)
     {
         void Button(JoyButton b)
         {
@@ -99,6 +99,8 @@ public partial class LauncherRoot
                 Input.ParseInputEvent(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true });
                 Input.ParseInputEvent(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
                 break;
+            // page:<Name> goes there as a mouse click on the top bar would (no key or pad input).
+            case var p when p.StartsWith("page:"): GoToPage(token[5..]); break;
             default: GD.PushWarning($"DSC_PAD_SCRIPT: unknown token {token}"); break;
         }
     }
@@ -126,6 +128,8 @@ public partial class LauncherRoot
     void PadPrompts(PadHints hints)
     {
         var focus = GetViewport().GuiGetFocusOwner();
+        // Focus left on a page that is no longer shown (a mouse player clicked Home, then a tab) is no focus.
+        if (focus != null && (!focus.IsVisibleInTree() || !_pad.FocusOk(focus))) focus = null;
         if (_chooser.Visible)
         {
             hints.Add(PadButton.A, "Select").Add(PadButton.B, "Back");
