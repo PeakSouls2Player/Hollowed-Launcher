@@ -8,6 +8,7 @@
 
 #include <windows.h>
 #include <cstdarg>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -161,6 +162,32 @@ static bool DialogOpen() {
 
 // input = auto sends both the pad press and a key press (keys only reach the game while it has
 // focus): DS3 1.15.2 ignored the fake pad alone in the first real launches.
+// Research aid (REA method): when dscboot-dump.flag exists next to the DLL, write the game's
+// unpacked image to dscboot-dump-<game>.bin once its code is readable, for offline analysis of
+// patterns that changed between game versions. Unreadable pages are written as zeros.
+static void DumpImage(GameId game) {
+    if (GetFileAttributesW(SiblingPath(L"dscboot-dump.flag").c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    auto image = MainModule();
+    wchar_t name[64];
+    swprintf(name, 64, L"dscboot-dump-%hs.bin", GameName(game));
+    HANDLE f = CreateFileW(SiblingPath(name).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    std::vector<uint8_t> page(0x10000);
+    for (size_t off = 0; off < image.size; off += page.size()) {
+        size_t n = std::min(page.size(), image.size - off);
+        if (!SafeRead(image.base + off, page.data(), n)) {
+            // Read page by page so one unreadable page does not zero the whole chunk.
+            for (size_t p = 0; p < n; p += 0x1000)
+                if (!SafeRead(image.base + off + p, page.data() + p, std::min<size_t>(0x1000, n - p)))
+                    memset(page.data() + p, 0, std::min<size_t>(0x1000, n - p));
+        }
+        DWORD written = 0;
+        WriteFile(f, page.data(), static_cast<DWORD>(n), &written, nullptr);
+    }
+    CloseHandle(f);
+    Log("dumped %zu bytes of the game image to %ls", image.size, name);
+}
+
 static void Press(const Config& c, bool useXInput, size_t index) {
     bool both = c.input == "auto";
     if (useXInput && !c.buttons.empty()) xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
@@ -225,6 +252,7 @@ static DWORD WINAPI Run(LPVOID) {
             if (state.Resolved() && !describedState) {
                 Log("state found after %llums: %s", elapsed, state.Describe().c_str());
                 describedState = true;
+                DumpImage(game);
             }
         }
         if (c.input != "keyboard" && now - lastHook >= 1000) {
