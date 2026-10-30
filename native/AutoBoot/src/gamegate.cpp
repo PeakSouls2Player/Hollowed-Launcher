@@ -1,0 +1,160 @@
+#include "gamegate.h"
+
+#include <windows.h>
+#include <MinHook.h>
+#include <atomic>
+#include <cstring>
+
+namespace autoboot {
+namespace gamegate {
+
+static std::atomic<bool> g_closed{false};
+static bool g_installed = false;
+static uintptr_t g_selfStart = 0, g_selfEnd = 0;
+
+// True when the caller is dscboot.dll itself (the overlay polls keys and the cursor too).
+static bool FromSelf(void* returnAddress) {
+    auto a = reinterpret_cast<uintptr_t>(returnAddress);
+    return a >= g_selfStart && a < g_selfEnd;
+}
+
+// ---- DirectInput 8: IDirectInputDevice8::GetDeviceState (vtable 9) and GetDeviceData (10).
+
+using GetDeviceStateFn = HRESULT(STDMETHODCALLTYPE*)(void*, DWORD, void*);
+using GetDeviceDataFn = HRESULT(STDMETHODCALLTYPE*)(void*, DWORD, void*, DWORD*, DWORD);
+static GetDeviceStateFn g_getStateA = nullptr, g_getStateW = nullptr;
+static GetDeviceDataFn g_getDataA = nullptr, g_getDataW = nullptr;
+
+static HRESULT FilterState(GetDeviceStateFn original, void* self, DWORD size, void* data) {
+    HRESULT hr = original(self, size, data);
+    if (g_closed && SUCCEEDED(hr) && data) memset(data, 0, size);  // nothing held, no mouse motion
+    return hr;
+}
+
+static HRESULT FilterData(GetDeviceDataFn original, void* self, DWORD itemSize, void* items, DWORD* count, DWORD flags) {
+    HRESULT hr = original(self, itemSize, items, count, flags);  // still drains the buffer
+    if (g_closed && SUCCEEDED(hr) && count) *count = 0;
+    return hr;
+}
+
+static HRESULT STDMETHODCALLTYPE GetStateA(void* s, DWORD n, void* d) { return FilterState(g_getStateA, s, n, d); }
+static HRESULT STDMETHODCALLTYPE GetStateW(void* s, DWORD n, void* d) { return FilterState(g_getStateW, s, n, d); }
+static HRESULT STDMETHODCALLTYPE GetDataA(void* s, DWORD n, void* i, DWORD* c, DWORD f) { return FilterData(g_getDataA, s, n, i, c, f); }
+static HRESULT STDMETHODCALLTYPE GetDataW(void* s, DWORD n, void* i, DWORD* c, DWORD f) { return FilterData(g_getDataW, s, n, i, c, f); }
+
+// ---- user32: the game must not re-centre or clip the cursor, nor see keys it polls itself.
+
+using SetCursorPosFn = BOOL(WINAPI*)(int, int);
+using ClipCursorFn = BOOL(WINAPI*)(const RECT*);
+using KeyStateFn = SHORT(WINAPI*)(int);
+static SetCursorPosFn g_setCursorPos = nullptr;
+static ClipCursorFn g_clipCursor = nullptr;
+static KeyStateFn g_getAsyncKeyState = nullptr, g_getKeyState = nullptr;
+
+static BOOL WINAPI SetCursorPosHook(int x, int y) {
+    if (g_closed && !FromSelf(__builtin_return_address(0))) return TRUE;
+    return g_setCursorPos(x, y);
+}
+
+static BOOL WINAPI ClipCursorHook(const RECT* rect) {
+    if (g_closed && !FromSelf(__builtin_return_address(0))) return g_clipCursor(nullptr);
+    return g_clipCursor(rect);
+}
+
+static SHORT WINAPI GetAsyncKeyStateHook(int key) {
+    if (g_closed && !FromSelf(__builtin_return_address(0))) return 0;
+    return g_getAsyncKeyState(key);
+}
+
+static SHORT WINAPI GetKeyStateHook(int key) {
+    if (g_closed && !FromSelf(__builtin_return_address(0))) return 0;
+    return g_getKeyState(key);
+}
+
+static bool Hook(void* target, void* detour, void** original, const char* name, std::string& log) {
+    if (!target) return false;
+    bool ok = MH_CreateHook(target, detour, original) == MH_OK && MH_EnableHook(target) == MH_OK;
+    log += std::string(ok ? "hooked " : "failed ") + name + "; ";
+    return ok;
+}
+
+// Device vtables come from a keyboard device made on our own DirectInput object; the functions
+// are shared by every device of that interface (keyboard and mouse alike).
+static void HookDirectInput(std::string& log) {
+    HMODULE dinput = LoadLibraryW(L"dinput8.dll");
+    using CreateFn = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, void**, void*);
+    auto create = dinput ? reinterpret_cast<CreateFn>(GetProcAddress(dinput, "DirectInput8Create")) : nullptr;
+    if (!create) {
+        log += "no DirectInput8Create; ";
+        return;
+    }
+    static const GUID kSysKeyboard = {0x6F1D2B61, 0xD5A0, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+    static const GUID kDirectInput8A = {0xBF798030, 0x483A, 0x4DA2, {0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00}};
+    static const GUID kDirectInput8W = {0xBF798031, 0x483A, 0x4DA2, {0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00}};
+    // IDirectInput8::CreateDevice is vtable slot 3; Release is 2.
+    using CreateDeviceFn = HRESULT(STDMETHODCALLTYPE*)(void*, REFGUID, void**, void*);
+    using ReleaseFn = ULONG(STDMETHODCALLTYPE*)(void*);
+    struct Variant { const GUID* iid; void* stateDetour; void** stateOrig; void* dataDetour; void** dataOrig; const char* name; };
+    Variant variants[] = {
+        {&kDirectInput8W, (void*)GetStateW, (void**)&g_getStateW, (void*)GetDataW, (void**)&g_getDataW, "W"},
+        {&kDirectInput8A, (void*)GetStateA, (void**)&g_getStateA, (void*)GetDataA, (void**)&g_getDataA, "A"},
+    };
+    void* hooked[4] = {};
+    int n = 0;
+    for (auto& v : variants) {
+        void* di = nullptr;
+        if (FAILED(create(GetModuleHandleW(nullptr), 0x0800, *v.iid, &di, nullptr)) || !di) continue;
+        void** diVtbl = *reinterpret_cast<void***>(di);
+        void* device = nullptr;
+        if (SUCCEEDED(reinterpret_cast<CreateDeviceFn>(diVtbl[3])(di, kSysKeyboard, &device, nullptr)) && device) {
+            void** vtbl = *reinterpret_cast<void***>(device);
+            void* state = vtbl[9];
+            void* data = vtbl[10];
+            bool seen = false;
+            for (int i = 0; i < n; i++) seen = seen || hooked[i] == state;  // A and W may share code
+            if (!seen) {
+                std::string name = std::string("dinput8 GetDeviceState") + v.name;
+                if (Hook(state, v.stateDetour, v.stateOrig, name.c_str(), log)) hooked[n++] = state;
+                name = std::string("dinput8 GetDeviceData") + v.name;
+                if (Hook(data, v.dataDetour, v.dataOrig, name.c_str(), log)) hooked[n++] = data;
+            }
+            reinterpret_cast<ReleaseFn>((*reinterpret_cast<void***>(device))[2])(device);
+        }
+        reinterpret_cast<ReleaseFn>(diVtbl[2])(di);
+    }
+}
+
+bool Install(std::string& log) {
+    if (g_installed) return true;
+    MH_STATUS st = MH_Initialize();
+    if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) {
+        log += "MH_Initialize failed";
+        return false;
+    }
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&Install), &self);
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(self);
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(reinterpret_cast<uint8_t*>(self) + dos->e_lfanew);
+    g_selfStart = reinterpret_cast<uintptr_t>(self);
+    g_selfEnd = g_selfStart + nt->OptionalHeader.SizeOfImage;
+
+    HookDirectInput(log);
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    Hook((void*)GetProcAddress(user32, "SetCursorPos"), (void*)SetCursorPosHook, (void**)&g_setCursorPos, "SetCursorPos", log);
+    Hook((void*)GetProcAddress(user32, "ClipCursor"), (void*)ClipCursorHook, (void**)&g_clipCursor, "ClipCursor", log);
+    Hook((void*)GetProcAddress(user32, "GetAsyncKeyState"), (void*)GetAsyncKeyStateHook, (void**)&g_getAsyncKeyState, "GetAsyncKeyState", log);
+    Hook((void*)GetProcAddress(user32, "GetKeyState"), (void*)GetKeyStateHook, (void**)&g_getKeyState, "GetKeyState", log);
+    g_installed = true;
+    return true;
+}
+
+void SetClosed(bool closed) {
+    g_closed = closed;
+    if (closed && g_clipCursor) g_clipCursor(nullptr);  // free the cursor at once
+}
+
+bool Closed() { return g_closed.load(); }
+
+}  // namespace gamegate
+}  // namespace autoboot

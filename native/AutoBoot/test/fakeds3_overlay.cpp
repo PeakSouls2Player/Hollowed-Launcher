@@ -13,6 +13,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#define DIRECTINPUT_VERSION 0x0800
+#include <dinput.h>
 
 // DS3 1.15.2 addresses (exe-relative) the overlay checks and uses: gamecalls.cpp.
 static const uintptr_t kWorldChrMan = 0x477fdb8, kMenuMan = 0x4763258, kTravelMenu = 0xbecff0;
@@ -88,6 +90,7 @@ static void SetPlayer(bool loaded) { *(uint8_t**)(g_worldChrManObj + 0x80) = loa
 
 static volatile bool g_hello = false, g_rest = false, g_atTitle = false, g_quitSent = false;
 static volatile bool g_overlayOpened = false, g_travel = false;
+static volatile bool g_panelOpen = false;  // as the overlay reports it
 static volatile ULONGLONG g_start = 0;
 
 static void Send(HANDLE pipe, const std::string& line) {
@@ -134,6 +137,9 @@ static DWORD WINAPI Launcher(LPVOID) {
                     g_rest = true;
                 } else if (line == "overlay\topen") {
                     g_overlayOpened = true;
+                    g_panelOpen = true;
+                } else if (line == "overlay\tclosed") {
+                    g_panelOpen = false;
                 } else if (line == "at_title") {
                     g_atTitle = true;
                 } else if (line.rfind("travel\t", 0) == 0 && !g_quitSent) {
@@ -194,6 +200,19 @@ int main() {
     back->Release();
 
     // The game is already in the world (auto boot is off in this test's ini).
+    // Like DS3: keyboard through DirectInput 8, read every frame.
+    IDirectInput8W* di = nullptr;
+    IDirectInputDevice8W* kb = nullptr;
+    if (SUCCEEDED(DirectInput8Create(GetModuleHandleW(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8W, (void**)&di, nullptr)) &&
+        SUCCEEDED(di->CreateDevice(GUID_SysKeyboard, &kb, nullptr))) {
+        kb->SetDataFormat(&c_dfDIKeyboard);
+        kb->SetCooperativeLevel(hwnd, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE);
+        kb->Acquire();
+    } else {
+        printf("FAKEDS3 no DirectInput keyboard\n");
+    }
+    int spaceWhileClosed = 0, spaceWhileOpen = 0;
+    bool lastSpace = false;
     SetPlayer(true);
     *g_anim = 0;
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEDS3 LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
@@ -226,10 +245,24 @@ int main() {
         ctx->OMSetRenderTargets(1, &rtv, nullptr);
         ctx->ClearRenderTargetView(rtv, color);
         chain->Present(1, 0);
+        // Like DS3 in the world: re-centre the cursor every frame (the overlay must stop this).
+        if (GetForegroundWindow() == hwnd) {
+            POINT mid{rc.right / 2, rc.bottom / 2};
+            ClientToScreen(hwnd, &mid);
+            SetCursorPos(mid.x, mid.y);
+        }
+        if (kb) {
+            BYTE keys[256] = {};
+            if (FAILED(kb->GetDeviceState(sizeof(keys), keys))) kb->Acquire();
+            bool space = keys[DIK_SPACE] & 0x80;
+            if (space && !lastSpace) (g_panelOpen ? spaceWhileOpen : spaceWhileClosed)++;
+            lastSpace = space;
+        }
         if (g_atTitle && quitSeen && !quitAt) break;
         Sleep(10);
     }
+    printf("FAKEDS3 dinput space presses: %d with the panel closed, %d leaked while open\n", spaceWhileClosed, spaceWhileOpen);
     printf("FAKEDS3 end hello=%d rest=%d overlay_opened=%d travel_menu=%d travel_request=%d quit=%d at_title=%d\n",
            g_hello, g_rest, g_overlayOpened, g_travelOpened, g_travel, quitSeen, g_atTitle);
-    return g_hello && g_rest && quitSeen && g_atTitle ? 0 : 1;
+    return g_hello && g_rest && quitSeen && g_atTitle && g_travel && spaceWhileOpen == 0 ? 0 : 1;
 }

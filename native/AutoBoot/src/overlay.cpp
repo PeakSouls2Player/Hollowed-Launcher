@@ -9,6 +9,7 @@
 #include <string>
 
 #include "gamecalls.h"
+#include "gamegate.h"
 #include "games.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -310,6 +311,15 @@ static void FeedPad(ImGuiIO& io, const xinput::Pad& pad) {
 static void SetOpen(bool open) {
     if (g_open.exchange(open) == open) return;
     xinput::SetBlockGame(open);
+    gamegate::SetClosed(open);
+    if (open && g_hwnd) {
+        // Start the free cursor in the middle of the panel.
+        RECT rc{};
+        GetClientRect(g_hwnd, &rc);
+        POINT mid{rc.right / 2, rc.bottom / 2};
+        ClientToScreen(g_hwnd, &mid);
+        SetCursorPos(mid.x, mid.y);
+    }
     pipe::Send({"overlay", open ? "open" : "closed"});
     Log("overlay: %s", open ? "opened" : "closed");
 }
@@ -683,6 +693,9 @@ DWORD WINAPI Run(LPVOID) {
         Log("overlay: RESULT off (no Present hook)");
         return 0;
     }
+    std::string gateLog;
+    gamegate::Install(gateLog);
+    Log("overlay: input gate: %s", gateLog.c_str());
     pipe::OnConnect(SendHello);
     pipe::Start(g_config.pipeName);
 
