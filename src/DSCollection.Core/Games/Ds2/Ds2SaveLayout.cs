@@ -31,6 +31,8 @@ public static class Ds2SaveLayout
     public const int SoulLevel = 0x3C, Souls = 0x40, SoulMemory1 = 0x44, SoulMemory2 = 0x48, CurrentHp = 0x4C;
     /// <summary>u32 total deaths (one source: sl2-analyzer differential). Unverified on Michael's saves.</summary>
     public const int Deaths = 0x6C;
+    /// <summary>Second copy of the death count; equal to <see cref="Deaths"/> on all 4 of Michael's characters (bosses thread, 2026-10-30). +0x1C6C is not a mirror.</summary>
+    public const int DeathsMirror = 0xBC;
     /// <summary>u16 playthrough number, 1 = first playthrough (NG), 2 = NG+1 ...</summary>
     public const int Playthrough = 0x408;
     /// <summary>u8 starting class id (1 Warrior, 2 Knight, 4 Bandit, 6 Cleric, 7 Sorcerer, 8 Explorer, 9 Swordsman, 10 Deprived).</summary>

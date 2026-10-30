@@ -104,9 +104,12 @@ public static class Ds2BossFlags
 
     static bool Bit(byte[] d, int at, byte mask) => at < d.Length && (d[at] & mask) != 0;
 
+    /// <summary>Boss states, or an empty list when the world entry has no per-map records (an unused slot holds
+    /// garbage there that would read as every boss defeated; seen on Michael's DS2 save, slots 5-10).</summary>
     public static IReadOnlyList<Ds2BossState> Read(byte[] world)
     {
         var order = MapRecordOrder(world);
+        if (order.Count == 0) return [];
         var list = new List<Ds2BossState>(Bosses.Count);
         foreach (var b in Bosses)
         {

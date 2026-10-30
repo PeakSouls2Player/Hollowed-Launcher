@@ -85,7 +85,10 @@ public sealed class Ds2SaveReader : ISaveReader
         if (souls > memory) warn.Add($"souls {souls} exceed soul memory {memory}");
 
         int deaths = (int)U32(c, L.Deaths);
-        warn.Add("Deaths: u32 at character +0x6C, from one source (sl2-analyzer's 201->202 differential); not yet confirmed by diffing one of Michael's saves.");
+        uint deathsMirror = U32(c, L.DeathsMirror);
+        warn.Add(deathsMirror == (uint)deaths
+            ? "Deaths: u32 at character +0x6C, matches its mirror at +0xBC (corroborated on Michael's saves, pending a die-once diff)."
+            : $"Deaths: +0x6C reads {deaths} but its mirror +0xBC reads {deathsMirror}; the value may be wrong.");
 
         int? ngPlus = null;
         int cycle = U16(c, L.Playthrough);
