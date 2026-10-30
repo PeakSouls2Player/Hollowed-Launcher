@@ -50,6 +50,10 @@ public partial class LauncherRoot : Control
     CodexPage _codex = null!;
     InventoryScreen _inventory = null!;
     LaunchCurtain _curtain = null!;
+    PlayModeChooser _chooser = null!;
+    PlayModeChip _modeChip = null!;
+    Control _modeChipBox = null!;
+    Game? _travelAfterChoice;
     int _page = -1;
     Game _world;
     bool _launching, _titleShowing;
@@ -175,6 +179,24 @@ public partial class LauncherRoot : Control
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
             GetTree().CreateTimer(1.0).Timeout += () => toast.Announce(preview.Title, preview.Description);
 
+        // Cross Mode or Classic: asked on the first Travel, changed any time from the chip under Travel (Home only).
+        _modeChip = new PlayModeChip();
+        _modeChip.SetMode(_settings.PlayMode);
+        _modeChip.Pressed += () => OpenPlayModeChooser();
+        var chipBox = Ui.Margin(_modeChip, 126, 0, 0, 34);
+        chipBox.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.KeepSize);
+        chipBox.GrowVertical = GrowDirection.Begin;
+        _pageHost.AddChild(chipBox);
+        _modeChipBox = chipBox;
+        _chooser = new PlayModeChooser();
+        AddChild(_chooser);
+        _chooser.Chosen += mode =>
+        {
+            SetPlayMode(mode);
+            if (_travelAfterChoice is { } g) { _travelAfterChoice = null; _ = TravelAsync(g); }
+        };
+        _chooser.Cancelled += () => _travelAfterChoice = null;
+
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
         _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
@@ -244,6 +266,10 @@ public partial class LauncherRoot : Control
             title.CallDeferred(Control.MethodName.GrabFocus);
         }
 
+        // DSC_PREVIEW_PLAYMODE=1 opens "How will you play?" as the first Travel would (for screenshots).
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_PLAYMODE") == "1")
+            GetTree().CreateTimer(0.5).Timeout += () => OpenPlayModeChooser(_world);
+
         // DSC_PREVIEW_CURTAIN=1 shows the travel curtain without launching anything (for screenshots).
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CURTAIN") == "1")
             GetTree().CreateTimer(6).Timeout += () =>
@@ -282,6 +308,7 @@ public partial class LauncherRoot : Control
         _page = index;
         var page = _pages[index];
         _nav.Select(index);
+        _modeChipBox.Visible = index == 0;
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant) _audio.Move();
         if (page == _bosses) _bosses.Show(_world);
@@ -370,9 +397,35 @@ public partial class LauncherRoot : Control
             DisplayServer.WindowSetMode(mode);
     }
 
+    /// <summary>Opens "How will you play?". With <paramref name="travelTo"/>, the journey goes on once a mode is picked.</summary>
+    public void OpenPlayModeChooser(Game? travelTo = null)
+    {
+        _travelAfterChoice = travelTo;
+        _audio.Move();
+        _chooser.Open(_settings.PlayMode, forTravel: travelTo != null);
+    }
+
+    /// <summary>Raised after the play mode changes (Home's card and Settings follow it).</summary>
+    public event Action<PlayMode>? PlayModeChanged;
+
+    public void SetPlayMode(PlayMode mode)
+    {
+        _settings.PlayMode = mode;
+        _settings.Save();
+        _ui.PlayModeChosen = true;
+        _ui.Save();
+        _modeChip.SetMode(mode);
+        PlayModeChanged?.Invoke(mode);
+    }
+
     async Task TravelAsync(Game game)
     {
         if (_launching) return;
+        if (!_ui.PlayModeChosen)
+        {
+            OpenPlayModeChooser(game);
+            return;
+        }
         _launching = true;
         _audio.Confirm();
         _audio.Travel();
@@ -437,7 +490,7 @@ public partial class LauncherRoot : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_titleShowing || _curtain.Visible) return;
+        if (_titleShowing || _curtain.Visible || _chooser.Visible) return;
         // Typing in a text box must not flip pages.
         if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
         if (e.IsActionPressed("nav_prev")) { GoTo(_page - 1); AcceptEvent(); }

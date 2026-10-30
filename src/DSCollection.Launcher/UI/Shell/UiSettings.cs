@@ -28,6 +28,8 @@ public sealed class UiSettings
     public float EffectsVolume { get; set; } = 0.6f;
     /// <summary>The world last chosen on Home; the backdrop and music open on it.</summary>
     public DSCollection.Core.Model.Game World { get; set; } = DSCollection.Core.Model.Game.Ds3;
+    /// <summary>The player has picked Cross Mode or Classic once; until then the first Travel asks (PlayModeChooser).</summary>
+    public bool PlayModeChosen { get; set; }
 
     public static string DefaultPath => Path.Combine(LauncherSettings.DefaultDirectory, "ui.json");
 
