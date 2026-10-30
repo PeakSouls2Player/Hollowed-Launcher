@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -42,6 +43,8 @@ int PickBlock(const std::vector<BlockMap>& maps, float x, float y, float z);
 
 // "m30_01_00_00" from the game's map id: DS3 keeps it as one int, e.g. 30010000.
 std::string MapIdFromDecimal(int id);
+// A map id packed as bytes 0xAABBCCDD (DS2's own form, and DSR's in PlayerIns) -> "mAA_BB_CC_DD".
+std::string MapIdFromPacked(uint32_t id);
 
 }  // namespace minimap
 }  // namespace autoboot
