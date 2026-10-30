@@ -413,12 +413,14 @@ public partial class MapPage : Control
     {
         var row = Ui.HBox(6);
         row.AddChild(Ui.Label("TIER", "Caption"));
+        row.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
         for (int t = TierStyle.Min; t <= TierStyle.Max; t++)
         {
-            var l = Ui.Label(TierStyle.Numeral(t), "Caption");
+            // Fixed, centred cells: VIII is three times as wide as I, and the row should read as an even scale.
+            var l = Ui.Label(TierStyle.Numeral(t), "Caption", HorizontalAlignment.Center);
             l.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(t)));
             l.AddThemeFontOverride("font", LauncherTheme.Display);
-            l.CustomMinimumSize = new Vector2(30, 0);
+            l.CustomMinimumSize = new Vector2(40, 0);
             row.AddChild(l);
         }
         row.AddChild(Ui.Spacer());
