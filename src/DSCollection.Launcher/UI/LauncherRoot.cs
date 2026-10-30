@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DSCollection.Core.Common;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Online;
@@ -75,6 +76,11 @@ public partial class LauncherRoot : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
 
+        // A packaged launcher's data may live in the package's private folder: say so, and move an older copy out first
+        // (the migration may create launcher.json, so before it is read).
+        if (AppDataPaths.Warning is { } packagedWarning) GD.PushWarning(packagedWarning);
+        foreach (var r in PackagedDataMigration.RunAtStartup()) foreach (var line in r.Summary()) GD.Print($"Packaged data: {line}");
+
         _settings = LauncherSettings.Load();
         _ui = UiSettings.Load();
         _world = _ui.World;
@@ -105,12 +111,17 @@ public partial class LauncherRoot : Control
         // The one character (DS3's) is written into the game's save before launch and read back after it exits, through
         // the one-character flow (LauncherWiring: offline guard, online guard, a save write that never writes the character
         // over a slot it did not come from). Its guard also decides how the game starts (StarterOverride).
-        _wiring = LauncherWiring.Install(_launcher, new OneCharacterService(new CharacterStore()),
+        // Frame gen comes right after the mount (Collection boots only, never fails a boot, restored after the unmount and
+        // when a launch does not start). The save write and the read-back take DS3's Collection save by the name me3 plays.
+        _wiring = LauncherWiring.Install(_launcher,
+            new OneCharacterService(new CharacterStore()) { CollectionSaveName = SaveWriteStep.CollectionSaveNameFrom(_settings) },
             steam: () => SteamOnlineState.Probe(_settings.SteamRoot),
             offServer: LauncherWiring.OffServerStarterFrom(g => _hub?.ModeFor(g) ?? OnlineMode.Offline,
                 (g, ct) => _hub?.PrepareLaunchAsync(g, ct) ?? Task.FromResult<Func<Process>?>(null)),
-            mods: _mods);
+            mods: _mods,
+            frameGen: _frameGen);
         foreach (var line in _wiring.Recovered) GD.Print($"Mods: {line}");
+        _ = _wiring.FrameGenRecovery!.ContinueWith(t => GD.Print($"Frame gen: {t.Result}"));
         // DS3 starts through me3 only for an Offline start without a launch program; only then are me3's prerequisites checked.
         _mods.Me3Required = g => g == Game.Ds3 && (_hub?.ModeFor(g) ?? OnlineMode.Offline) == OnlineMode.Offline
             && string.IsNullOrWhiteSpace(_settings.For(g).LaunchProgram);
@@ -242,11 +253,6 @@ public partial class LauncherRoot : Control
         _roster.Changed += RecordJourney;
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
 
-        // NVIDIA Smooth Motion for the games set on in Settings (Collection boots only); restored after the exit, and at
-        // start-up for a session that never got there.
-        _launcher.AddStep(_frameGen);
-        _ = Task.Run(() => GD.Print($"Frame gen: {FrameGenStep.RecoverAtStartup()}"));
-
         // A game set to co-op or private server in the Multiplayer tab starts its way, through the offline guard (above).
 
         // Skip logos and title screen: the boot DLL from the auto-boot work, when it is present (Windows only).
@@ -255,7 +261,7 @@ public partial class LauncherRoot : Control
             GD.PushWarning("dscboot.dll not found: games start without skipping the logos and title screen.");
         if (OperatingSystem.IsWindows() && bootDll is { } dll)
         {
-            var booter = new GameBooter(dll, GameBooter.DefaultWorkDir);
+            var booter = new GameBooter(dll, GameBooter.DefaultWorkDir) { EarlyInjection = _settings.DirectStartEarlyInjection };
             // The boot DLL's stages (menus skipped, loading, in the world) drive the loading screen's status line.
             booter.StageReached += stage => Callable.From(() =>
             {
@@ -559,7 +565,7 @@ public partial class LauncherRoot : Control
             // (Steam may still be bringing the game up). Recovering now could unmount under that game; the post-exit wait
             // finds it (or gives up after 3 minutes) and then unmounts.
             if (_lastRequest is { } failed && failed.Request.Game == game)
-                _ = _mods.RunAfterExitAsync(failed.Request, new LaunchOutcome(true, [], null), [], failed.LaunchedUtc);
+                _ = _wiring.RunAfterExitAsync(failed.Request, new LaunchOutcome(true, [], null), failed.LaunchedUtc);
         }
         // A finished game changes saves: read them again when the launcher gets focus back.
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
@@ -580,19 +586,21 @@ public partial class LauncherRoot : Control
         // A launch that did not start prints its whole log: the step that refused says why.
         foreach (var line in outcome.Started ? outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:")) : outcome.Log)
             GD.Print($"Launch: {line}");
-        _launchFailure = outcome.Started ? null : string.Join("\n", outcome.Log.TakeLast(3));
+        _launchFailure = outcome.Started ? null : FailureText(outcome.Log);
         // The save write needs a slot for the character first (free one, or start the game once): say what to do.
         if (!outcome.Started && _wiring.SaveWrite.LastReport?.ProvisionQuestion is { } question)
             _launchFailure = question.Text;
-        _curtain.Finish(outcome);
+        // A launch that did not start shows its refusal (or the slot question), not the undo lines after it.
+        if (outcome.Started) _curtain.Finish(outcome);
+        else _curtain.Fail(_launchFailure ?? "The launch did not start.");
         EmbedLaunchFinished(outcome.Started);
         if (outcome.Started)
         {
             // Arrived from over another game: the launcher stops being the layer on top of it.
             if (_inGame) LeaveGame(minimise: true);
-            // Collection: the unmount, the read-back and the frame-gen restore; the game's mount is recovered in every case.
+            // Collection: the unmount, the frame-gen restore, the read-back; the mount and frame gen are recovered in every case.
             _ = _wiring.RunAfterExitAsync(request, outcome, launchedUtc,
-                request.Mode == PlayMode.Classic ? [new SwitchBackStep(_profiles)] : [_frameGen]).ContinueWith(t =>
+                request.Mode == PlayMode.Classic ? [new SwitchBackStep(_profiles)] : null).ContinueWith(t =>
                 Callable.From(() =>
                 {
                     GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
@@ -600,6 +608,18 @@ public partial class LauncherRoot : Control
                 }).CallDeferred());
         }
         return outcome.Started;
+    }
+
+    /// <summary>
+    /// Why a launch did not start, as the player sees it: the refusing step's own line as it is (e.g. DS3's Cross Mode
+    /// save refusal, which names the way out), not the undo lines that come after it.
+    /// </summary>
+    static string FailureText(IReadOnlyList<string> log)
+    {
+        int aborted = -1;
+        for (int i = log.Count - 1; i >= 0; i--)
+            if (log[i].StartsWith("Launch of ") && log[i].EndsWith(" aborted.")) { aborted = i; break; }
+        return aborted > 0 ? log[aborted - 1] : string.Join("\n", log.TakeLast(3));
     }
 
     /// <summary>The Collection game that is running now, if any.</summary>
@@ -699,7 +719,7 @@ public partial class LauncherRoot : Control
         string tokenFile = Path.Combine(LauncherSettings.DefaultDirectory, "multiplayer.token");
         string modRoot = settings.ModRoot is { Length: > 0 } m ? m
             : Directory.Exists(LauncherSettings.DefaultModRoot) ? LauncherSettings.DefaultModRoot
-            : Path.Combine(OS.GetUserDataDir(), "mod");
+            : AppDataPaths.Combine("mod");
         Directory.CreateDirectory(modRoot);
         string injector = Path.Combine(LauncherSettings.DefaultDirectory, "ds3os", "Injector.dll");
         return new MultiplayerHubOptions
