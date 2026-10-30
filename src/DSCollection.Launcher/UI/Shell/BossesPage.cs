@@ -101,8 +101,10 @@ public partial class BossesPage : Control
         Directory.CreateDirectory(dir);
         await ToSignal(GetTree().CreateTimer(4.0), SceneTreeTimer.SignalName.Timeout);
         double wait = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_BOSS_SHEET_WAIT"), out var w) ? w : 2.5;
+        // DSC_BOSS_SHEET_ONLY=<id>,<id>... shoots only those lords.
+        var only = (System.Environment.GetEnvironmentVariable("DSC_BOSS_SHEET_ONLY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
         foreach (var game in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
-            foreach (var boss in BossList.For(game))
+            foreach (var boss in BossList.For(game).Where(b => only.Count == 0 || only.Contains(b.Id)))
             {
                 bool switched = _game != game;
                 Show(game);

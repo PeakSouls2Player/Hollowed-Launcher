@@ -200,6 +200,40 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
             bindLocal[i] = local;
             posedLocal[i] = pl;
         }
+        // Bones Havok hangs from another parent than the FLVER does (a rider's: the Nameless King's King_Pelvis is under a
+        // dragon neck bone in c5030's FLVER, under the King's own root in the clip's skeleton) take their pose relative
+        // to the FLVER parent from Havok's own chain. Composed with the FLVER's parent instead, the King sat inside the
+        // dragon's neck, upside down.
+        var havokWorld = new Dictionary<int, Matrix4x4>();
+        Matrix4x4 HavokWorld(int hb)
+        {
+            if (havokWorld.TryGetValue(hb, out var known)) return known;
+            Matrix4x4 local;
+            if (trackOf.TryGetValue(skel.Names[hb], out int ht))
+            {
+                var (T, R, S) = anim.Sample(ht, frame);
+                if (S.LengthSquared() < 1e-6f) S = Vector3.One;
+                local = Matrix4x4.CreateScale(S) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(R)) * Matrix4x4.CreateTranslation(T);
+            }
+            else
+            {
+                var r = skel.RefRot[hb];
+                local = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion(r[0], r[1], r[2], r[3])))
+                        * Matrix4x4.CreateTranslation(skel.RefPos[hb][0], skel.RefPos[hb][1], skel.RefPos[hb][2]);
+            }
+            int parent = hb < skel.Parents.Count ? skel.Parents[hb] : -1;
+            return havokWorld[hb] = parent >= 0 && parent != hb ? local * HavokWorld(parent) : local;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            var node = flver.Nodes[i];
+            if (node.ParentIndex < 0) continue;
+            int hb = skel.Names.IndexOf(node.Name.Trim());
+            int hp = skel.Names.IndexOf(flver.Nodes[node.ParentIndex].Name.Trim());
+            if (hb < 0 || hp < 0 || hb >= skel.Parents.Count || skel.Parents[hb] == hp) continue;
+            Matrix4x4.Invert(HavokWorld(hp), out var parentInverse);
+            posedLocal[i] = HavokWorld(hb) * parentInverse;
+        }
         Matrix4x4 World(Matrix4x4[] locals, int i)
         {
             var m = Matrix4x4.Identity;
