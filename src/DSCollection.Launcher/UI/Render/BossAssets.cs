@@ -16,9 +16,14 @@ public static class BossAssets
     /// <summary>The largest side a boss is scaled to on the stage, so a dragon and a knight both fill the view.</summary>
     public const float StageSize = 2.4f;
 
-    static readonly Lazy<BossModels> Models = new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
+    static readonly Lazy<BossModels> Models = new(() => Create(DataFiles.FindUp(Path.Combine("data", "bosses", "models.tsv")),
+        DataFiles.FindUp(Path.Combine("data", "ref", "poses", "bosses"))), LazyThreadSafetyMode.ExecutionAndPublication);
 
-    static BossModels Create()
+    /// <summary>The Codex's enemies and NPCs: their own poses (data/ref/poses/codex) first, a boss's for a chr that is both.</summary>
+    internal static readonly Lazy<BossModels> CodexChrs = new(() => Create(null, DataFiles.FindUp(Path.Combine("data", "ref", "poses", "codex")),
+        DataFiles.FindUp(Path.Combine("data", "ref", "poses", "bosses"))), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    static BossModels Create(string? table, string? poseDir, string? fallbackPoseDir = null)
     {
         var settings = LauncherSettings.Load();
         // DS3: each unpacked folder's chr\, then the DLC bosses unpacked beside it (data\ds3-dlc\chr, from DLC1/DLC2).
@@ -38,9 +43,7 @@ public static class BossAssets
         var ds3Masks = new Lazy<NpcDisplayMasks?>(() => settings.ResolveDs3Regulation() is { } reg
             && DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs", "DS3")) is { } defs
             ? Try(() => NpcDisplayMasks.FromDs3Regulation(reg, defs)) : null);
-        return new BossModels(dirs, DataFiles.FindUp(Path.Combine("data", "bosses", "models.tsv")),
-            g => g == Game.Dsr ? dsrMasks.Value : g == Game.Ds3 ? ds3Masks.Value : null,
-            DataFiles.FindUp(Path.Combine("data", "ref", "poses", "bosses")));
+        return new BossModels(dirs, table, g => g == Game.Dsr ? dsrMasks.Value : g == Game.Ds3 ? ds3Masks.Value : null, poseDir, fallbackPoseDir);
     }
 
     static NpcDisplayMasks? Try(Func<NpcDisplayMasks?> load)

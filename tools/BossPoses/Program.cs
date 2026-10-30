@@ -20,15 +20,22 @@ string tsv = args[0], outDir = args[1], game = args[2];
 var dirs = args[3].Split(';');
 var only = args.Skip(4).ToHashSet();
 Directory.CreateDirectory(outDir);
-var chrs = File.ReadAllLines(tsv).Skip(1).Select(l => l.Split('\t'))
-    .Where(f => f.Length > 2 && f[0] == game && (only.Count == 0 || only.Contains(f[1])))
+// data/codex/models.tsv (it has a "pose" column) works too: ids filter by title or chr, and "idle" rows take a standing
+// frame of the chr's idle clip (DSR a00_0000, DS3 a000_000000, DS2 a clip named idle or wait) instead of an attack.
+var lines = File.ReadAllLines(tsv);
+bool codex = lines[0].Split('\t').Contains("pose");
+var rows = lines.Skip(1).Select(l => l.Split('\t')).Where(f => f.Length > 2 && f[0] == game).ToList();
+var chrs = rows.Where(f => only.Count == 0 || only.Contains(f[1]) || only.Contains(f[2]))
     .SelectMany(f => f[2].Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(c => c.StartsWith('c')).Distinct().ToList();
+// A chr shown at rest on any of its pages stands idle.
+var idle = codex ? rows.Where(f => f.Length > 3 && f[3] == "idle").Select(f => f[2]).ToHashSet() : [];
 int ok = 0;
 foreach (var chr in chrs)
 {
     try
     {
-        var (clipName, frame, pose) = game == "dsr" ? Dsr(chr) : game == "ds2" ? Ds2(chr) : Ds3(chr);
+        bool still = idle.Contains(chr);
+        var (clipName, frame, pose) = game == "dsr" ? Dsr(chr, still) : game == "ds2" ? Ds2(chr, still) : Ds3(chr, still);
         string path = Path.Combine(outDir, $"{game}-{chr}.tsv");
         using var w = new StreamWriter(path);
         w.WriteLine($"# {game.ToUpperInvariant()} {chr} {clipName} frame {frame:0.#}: per bone, the matrix taking a bind-pose point to its posed place");
@@ -47,17 +54,17 @@ return 0;
 string Find(string file) => dirs.Select(d => Path.Combine(d, file)).FirstOrDefault(File.Exists)
                            ?? throw new FileNotFoundException(file);
 
-(string, float, List<(string, Matrix4x4)>) Dsr(string chr)
+(string, float, List<(string, Matrix4x4)>) Dsr(string chr, bool still)
 {
     var ani = BND3.Read(Find(chr + ".anibnd.dcx"));
     var skel = Ds1AnimBridge.ReadSkeleton(new HkTagfile(FileNamed(ani, "skeleton.hkx")!));
-    var (name, bytes) = PickClip(ani, n => n.StartsWith("a00_") && int.TryParse(n[4..8], out int id) ? id : -1);
+    var (name, bytes) = PickClip(ani, n => n.StartsWith("a00_") && int.TryParse(n[4..8], out int id) ? id : -1, still);
     var anim = new HkSplineAnim(new HkTagfile(bytes));
     var flver = FLVER2.Read(PartFlver(BND3.Read(Find(chr + ".chrbnd.dcx")), chr));
-    return Pose(name, anim, skel, flver);
+    return Pose(name, anim, skel, flver, still);
 }
 
-(string, float, List<(string, Matrix4x4)>) Ds3(string chr)
+(string, float, List<(string, Matrix4x4)>) Ds3(string chr, bool still)
 {
     var ani = BND4.Read(Find(chr + ".anibnd.dcx"));
     var chrbnd = BND4.Read(Find(chr + ".chrbnd.dcx"));
@@ -67,10 +74,10 @@ string Find(string file) => dirs.Select(d => Path.Combine(d, file)).FirstOrDefau
     if (donor != null) skelPf.AdoptTypes(new HkPackfile(donor.Bytes));
     var readSkeleton = typeof(Ds3AnimSource).GetMethod("ReadSkeleton", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
     var skel = (Ds1AnimBridge.Ds1Skeleton)readSkeleton.Invoke(null, [skelPf])!;
-    var (name, bytes) = PickClip(ani, n => n.StartsWith("a000_") && int.TryParse(n[5..11], out int id) ? id : -1);
+    var (name, bytes) = PickClip(ani, n => n.StartsWith("a000_") && int.TryParse(n[5..11], out int id) ? id : -1, still);
     var anim = Ds3AnimSource.ReadClip(bytes).Anim;
     var flver = FLVER2.Read(PartFlver(chrbnd, chr));
-    return Pose(name, anim, skel, flver);
+    return Pose(name, anim, skel, flver, still);
 }
 
 static byte[]? FileNamed(IBinder bnd, string name) =>
@@ -80,11 +87,16 @@ static byte[] PartFlver(IBinder bnd, string chr) =>
     (bnd.Files.FirstOrDefault(f => Path.GetFileName(f.Name.Replace('\\', '/')).Equals(chr + ".flver", StringComparison.OrdinalIgnoreCase))
      ?? bnd.Files.First(f => f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase))).Bytes;
 
-/// <summary>The first attack clip: 3000 if present, else the lowest id in 3000..3999, else the lowest id over 0.</summary>
-static (string, byte[]) PickClip(IBinder ani, Func<string, int> idOf)
+/// <summary>
+/// The first attack clip: 3000 if present, else the lowest id in 3000..3999, else the lowest id over 0. Standing
+/// <paramref name="still"/>: the idle, id 0 (else the lowest id under 1000).
+/// </summary>
+static (string, byte[]) PickClip(IBinder ani, Func<string, int> idOf, bool still = false)
 {
     var clips = ani.Files.Select(f => (Name: Path.GetFileName(f.Name.Replace('\\', '/')).ToLowerInvariant(), f.Bytes))
         .Select(c => (c.Name, c.Bytes, Id: idOf(c.Name))).Where(c => c.Id >= 0 && c.Bytes.Length > 0).ToList();
+    var rest = clips.Where(c => c.Id < 1000).OrderBy(c => c.Id).FirstOrDefault();
+    if (still && rest.Name != null) return (rest.Name, rest.Bytes);
     var pick = clips.Where(c => c.Id >= 3000 && c.Id < 4000).OrderBy(c => c.Id).FirstOrDefault();
     if (pick.Name == null) pick = clips.Where(c => c.Id > 0).OrderBy(c => c.Id).FirstOrDefault();
     if (pick.Name == null) throw new InvalidDataException("no clip");
@@ -92,7 +104,7 @@ static (string, byte[]) PickClip(IBinder ani, Func<string, int> idOf)
 }
 
 /// <summary>Samples the clip's most striking middle frame and turns it into bind -> posed matrices per FLVER node.</summary>
-static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim anim, Ds1AnimBridge.Ds1Skeleton skel, FLVER2 flver)
+static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim anim, Ds1AnimBridge.Ds1Skeleton skel, FLVER2 flver, bool still = false)
 {
     // Havok bone -> track.
     var trackOf = new Dictionary<string, int>();
@@ -140,6 +152,8 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
         if (score > bestScore) { bestScore = score; best = f; }
     }
     if (bestScore < 0) best = leastTilted;
+    // At rest: the idle's middle frame, not its most changed one.
+    if (still) best = n / 2;
 
     int count = flver.Nodes.Count;
     var bindLocal = new Matrix4x4[count];
@@ -210,7 +224,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     return result;
 }
 
-(string, float, List<(string, Matrix4x4)>) Ds2(string chr)
+(string, float, List<(string, Matrix4x4)>) Ds2(string chr, bool still)
 {
     // Bodies whose attack must keep head and tail level (see Stance). Only the Guardian Dragon so far: the other
     // tailed DS2 bosses (Ancient Dragon, Sinh, the Belfry Gargoyles...) already pose well and would pick other clips.
@@ -293,7 +307,8 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
     // straight up (171 degrees from hanging); a65_21 holds both hands out at chest height through its middle.
     var clipOf = new Dictionary<string, string> { ["c1060"] = "a65_21" };
     string? forced = Environment.GetEnvironmentVariable("BOSSPOSE_CLIP") ?? clipOf.GetValueOrDefault(chr);
-    var pick = (forced == null ? null : nsas.FirstOrDefault(f => NameOf(f).Contains(forced, StringComparison.OrdinalIgnoreCase)))
+    var resting = still ? nsas.Where(f => new[] { "idle", "wait" }.Any(w => NameOf(f).Contains(w, StringComparison.OrdinalIgnoreCase))).OrderBy(IdOf).FirstOrDefault() : null;
+    var pick = resting ?? (forced == null ? null : nsas.FirstOrDefault(f => NameOf(f).Contains(forced, StringComparison.OrdinalIgnoreCase)))
                ?? nsas.Where(f => IdOf(f) is >= 3000 and < 4000 && !Unwanted(f)).OrderBy(IdOf).FirstOrDefault()
                ?? MostMoving(attacks.Where(HasUpright).ToList())
                ?? MostMoving(attacks)
@@ -343,6 +358,7 @@ static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x
         if (score > bestScore) { bestScore = score; best = f; }
     }
     if (bestScore < 0) best = leastTilted;
+    if (resting != null) best = n / 2;
     var (bp, bq) = Fk(mp, null, 0);
     var (pp, pq) = Fk(mp, anim, best);
 

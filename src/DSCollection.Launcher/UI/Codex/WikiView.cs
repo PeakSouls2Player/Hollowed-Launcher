@@ -324,6 +324,7 @@ public partial class WikiView : HBoxContainer
 
     void Clear()
     {
+        _modelRun++;
         foreach (var c in _content.GetChildren()) c.QueueFree();
         _scroll.ScrollVertical = 0;
     }
@@ -455,6 +456,8 @@ public partial class WikiView : HBoxContainer
             _content.AddChild(top);
         }
 
+        AddModelStage(page);
+
         body.Text = doc.Bbcode.Length > 0 ? doc.Bbcode : "[i]This page has no text of its own.[/i]";
         body.MetaClicked += meta => _page.FollowLink(meta.AsString(), page.Game);
         _content.AddChild(body);
@@ -485,6 +488,79 @@ public partial class WikiView : HBoxContainer
         // Keep the list in step with the page shown.
         int row = _results.IndexOf(page);
         if (row >= 0 && !_list.IsSelected(row)) _list.Select(row);
+    }
+
+    // Bumped by every page shown (and every clear): a model still loading for an older page drops its result.
+    int _modelRun;
+
+    /// <summary>
+    /// The page's 3D model on a stage like the Bosses page's (drag to turn, size in the caption): an item, an enemy
+    /// caught mid-attack, an NPC at rest or in their own gear. Loaded in the background; the stage stays hidden until
+    /// a model arrives, so a page without one shows no empty box.
+    /// </summary>
+    void AddModelStage(WikiPage page)
+    {
+        int run = ++_modelRun;
+        if (_page.Data is not { } data || Render.CodexModelAssets.Of(page, data.GameText) is not { } source) return;
+        var frame = new PanelContainer { ThemeTypeVariation = "RaisedPanel", CustomMinimumSize = new Vector2(0, 440), Visible = false };
+        var stage = new CharacterView();
+        frame.AddChild(stage);
+        _content.AddChild(frame);
+        LoadModel(source, stage, frame, () => run == _modelRun && IsInstanceValid(stage) && stage.IsInsideTree());
+    }
+
+    static async void LoadModel(Render.CodexModelSource source, CharacterView stage, Control frame, Func<bool> current)
+    {
+        try
+        {
+            switch (source)
+            {
+                case Render.CodexModelSource.Item item:
+                {
+                    var part = await Render.CodexModelAssets.ItemAsync(item.Entry);
+                    if (!current() || part == null) return;
+                    frame.Visible = true;
+                    if (!await Laid(stage, current)) return;
+                    var size = Render.CodexModelAssets.SizeOf(part);
+                    float length = Math.Max(size.X, Math.Max(size.Y, size.Z));
+                    string body = item.Game == DSCollection.Core.Model.Game.Ds3 ? "" : "  ·  drawn as its Dark Souls III counterpart";
+                    stage.ShowItem(part, $"{length:0.##} m{body}  ·  drag to turn");
+                    break;
+                }
+                case Render.CodexModelSource.Creature creature:
+                {
+                    var model = await Render.CodexModelAssets.CreatureAsync(creature.Entry);
+                    if (!current() || model == null) return;
+                    frame.Visible = true;
+                    if (!await Laid(stage, current)) return;
+                    // As on the Bosses page: height, unless the body is mostly length (a dog, a drake).
+                    float span = Math.Max(model.Size.X, model.Size.Z);
+                    string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
+                    stage.ShowItem(model.Part, $"{size}  ·  drag to turn");
+                    break;
+                }
+                case Render.CodexModelSource.Human human:
+                {
+                    var figure = await Render.CodexModelAssets.HumanAsync(human.Entry, human.Name);
+                    if (!current() || figure == null || figure.Parts.Count == 0) return;
+                    frame.Visible = true;
+                    if (!await Laid(stage, current)) return;
+                    stage.ShowFigures(figure, $"{human.Name}, in their own gear  ·  drag to turn");
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Codex model for {source.Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Waits a frame for a stage just shown to get its size (the framing reads it); false when the page moved on.</summary>
+    static async Task<bool> Laid(CharacterView stage, Func<bool> current)
+    {
+        await stage.ToSignal(stage.GetTree(), SceneTree.SignalName.ProcessFrame);
+        return current();
     }
 
     /// <summary>Scrolls the pane to a section heading in the page body.</summary>

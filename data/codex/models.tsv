@@ -1,0 +1,289 @@
+game	title	chr	pose	chara_init	note
+# The Codex's 3D models for wiki pages about enemies and NPCs. title = the page's title without its game suffix.
+# chr: the creature model (Smithbox Aliases Characters.json names matched to the wiki's enemy and NPC pages), or 'human' for an
+# armoured human drawn as a player in the gear of CharaInitParam row chara_init (DSR GameParam, DS3 regulation).
+# pose: action (an attack frame, data/ref/poses/codex) or idle (standing; NPCs). Rows are checked by hand where noted.
+ds2	Acid Horn Beetle	c2051	action	-	Smithbox: Acid Horn Beetle
+ds2	Alonne Knight	c3190	action	-	Smithbox: Alonne Knight
+ds2	Alsanna, Silent Oracle	c6580	idle	-	Smithbox: Alsanna, Silent Oracle
+ds2	Amana Aberration	c1550	action	-	Smithbox: Amana Aberration
+ds2	Amana Shrine Maiden	c1050	action	-	Smithbox: Amana Shrine Maiden
+ds2	Artificial Undead	c1390	action	-	Smithbox: Artificial Undead
+ds2	Ashen Warrior	c6530	action	-	Smithbox: Ashen Warrior
+ds2	Basilisk	c2100	action	-	Smithbox: Basilisk
+ds2	Bell Keeper	c7530	action	-	Smithbox: Bell Keeper
+ds2	Bell Keeper (Dark Spirit)	c7530	action	-	Smithbox: Bell Keeper
+ds2	Bell Keeper (enemy)	c7530	action	-	Smithbox: Bell Keeper
+ds2	Benhart of Jugo	c7430	idle	-	Smithbox: Benhart of Jugo
+ds2	Blacksmith Lenigrast	c7640	idle	-	Smithbox: Blacksmith Lenigrast
+ds2	Blue Sentinel Targray	c7850	idle	-	Smithbox: Blue Sentinel Targray
+ds2	Body of Vengarl	c3070	action	-	Smithbox: Body of Vengarl
+ds2	Bonewheel Skeleton	c1330	action	-	Smithbox: Bonewheel Skeleton
+ds2	Captain Drummond	c7240	idle	-	Smithbox: Captain Drummond
+ds2	Captive Undead	c3370	action	-	Smithbox: Captive Undead
+ds2	Chancellor Wellager	c7210	idle	-	Smithbox: Chancellor Wellager
+ds2	Charred Loyce Knight	c6890	action	-	Smithbox: Charred Loyce Knight
+ds2	Corpse Rat	c2260	action	-	Smithbox: Corpse Rat
+ds2	Corrosive Ant Queen	c6080	action	-	Smithbox: Corrosive Ant Queen
+ds2	Corrosive Egg Insect	c6720	action	-	Smithbox: Corrosive Egg Insect
+ds2	Creighton the Wanderer	c7420	idle	-	Smithbox: Creighton the Wanderer
+ds2	Crystal Lizard	c2130	action	-	Smithbox: Crystal Lizard
+ds2	Dark Stalker	c2170	action	-	Smithbox: Dark Stalker
+ds2	Darkdiver Grandahl	c7250	idle	-	Smithbox: Darkdiver Grandahl
+ds2	Darksucker	c2240	action	-	Smithbox: Darksucker
+ds2	Desert Sorceress	c3160	action	-	Smithbox: Desert Sorceress
+ds2	Dog Rat	c2230	action	-	Smithbox: Dog Rat
+ds2	Dragon Acolyte	c3170	action	-	Smithbox: Dragon Acolyte
+ds2	Drakekeeper	c3310	action	-	Smithbox: Drakekeeper
+ds2	Duke Tseldora	c1460	action	-	Smithbox: Duke Tseldora
+ds2	Elite Giant	c3090	action	-	Smithbox: Elite Giant
+ds2	Enslaved Pig	c2011	action	-	Smithbox: Enslaved Pig
+ds2	Falconer	c3130	action	-	Smithbox: Falconer
+ds2	Felkin the Outcast	c7700	idle	-	Smithbox: Felkin the Outcast
+ds2	Flame Salamander	c6010	action	-	Smithbox: Flame Salamander
+ds2	Frost Hound	c2271	action	-	Smithbox: Frost Hound
+ds2	Frozen Golem	c6780	action	-	Smithbox: Frozen Golem
+ds2	Fume Sorcerer	c6510	action	-	Smithbox: Fume Sorcerer
+ds2	Giant	c1210	action	-	Smithbox: Giant
+ds2	Giant Acid Horn Beetle	c2200	action	-	Smithbox: Giant Acid Horn Beetle
+ds2	Giant Basilisk	c2220	action	-	Smithbox: Giant Basilisk
+ds2	Grave Warden	c3120	action	-	Smithbox: Grave Warden
+ds2	Grave Warden Agdayne	c5065	idle	-	Smithbox: Grave Warden Agdayne
+ds2	Griant	c7051	action	-	Smithbox: Griant (cutscene)
+ds2	Gyrm	c1340	action	-	Smithbox: Gyrm
+ds2	Gyrm Warrior	c1350	action	-	Smithbox: Gyrm Warrior
+ds2	Heide Knight	c3010	action	-	Smithbox: Heide Knight
+ds2	Hollow Infantry	c1030	action	-	Smithbox: Hollow Infantry
+ds2	Hollow Mage	c1180	action	-	Smithbox: Hollow Mage (Black)
+ds2	Hollow Priest	c1060	action	-	Smithbox: Hollow Priest
+ds2	Hollow Priestess	c1062	action	-	Smithbox: Hollow Priestess
+ds2	Hollow Rogue	c1080	action	-	Smithbox: Hollow Rogue
+ds2	Hollow Soldier	c1020	action	-	Smithbox: Hollow Soldier
+ds2	Hunting Dog	c2090	action	-	Smithbox: Hunting Dog
+ds2	Ice Golem	c6600	action	-	Smithbox: Ice Golem
+ds2	Imperious Knight	c5110	action	-	Smithbox: Imperious Knight
+ds2	Iron Warrior	c6500	action	-	Smithbox: Iron Warrior
+ds2	Ironclad Soldier	c1510	action	-	Smithbox: Ironclad Soldier
+ds2	Kobold	c1010	action	-	Smithbox: Kobold
+ds2	Laddersmith Gilligan	c7045	idle	-	Smithbox: Laddersmith Gilligan
+ds2	Leydia Pyromancer	c5120	action	-	Smithbox: Leydia Pyromancer
+ds2	Leydia Witch	c5090	action	-	Smithbox: Leydia Witch
+ds2	Licia of Lindeldt	c7690	idle	-	Smithbox: Licia of Lindeldt
+ds2	Lindelt Cleric	c1310	action	-	Smithbox: Lindelt Cleric
+ds2	Lion Clan Warrior	c3080	action	-	Smithbox: Lion Clan Warrior
+ds2	Looking Glass Phantom	c7300	action	-	Smithbox: Looking Glass Phantom (Ultra Greatsword)
+ds2	Loyce Knight	c6880	action	-	Smithbox: Loyce Knight
+ds2	Lucatiel of Mirrah	c7520	idle	-	Smithbox: Lucatiel of Mirrah
+ds2	Manikin	c1240	action	-	Smithbox: Manikin
+ds2	Manscorpion Tark	c5020	idle	-	Smithbox: Manscorpion Tark
+ds2	Merchant Hag Melentia	c7540	idle	-	Smithbox: Merchant Hag Melentia
+ds2	Mild-Mannered Pate	c7440	idle	-	Smithbox: Mild-mannered Pate
+ds2	Milfanito	c7600	idle	-	Smithbox: Milfanito (Blonde)
+ds2	Mimic	c3210	action	-	Smithbox: Mimic
+ds2	Morrel	c7053	idle	-	Smithbox: Morrel (cutscene)
+ds2	Mounted Overseer	c3110	action	-	Smithbox: Mounted Overseer
+ds2	Ogre	c3000	action	-	Smithbox: Ogre
+ds2	Old Ironclad Soldier	c1512	action	-	Smithbox: Old Ironclad Soldier
+ds2	Old Knight	c3300	action	-	Smithbox: Old Knight
+ds2	Pagan Tree	c6740	action	-	Smithbox: Pagan Tree
+ds2	Parasite Spider	c2030	action	-	Smithbox: Parasite Spider
+ds2	Parasitized Undead	c1070	action	-	Smithbox: Parasitized Undead
+ds2	Poison Horn Beetle	c2050	action	-	Smithbox: Poison Horn Beetle
+ds2	Poison Moth	c2040	action	-	Smithbox: Poison Moth
+ds2	Possessed Armor	c6560	action	-	Smithbox: Possessed Armor
+ds2	Primal Knight	c3140	action	-	Smithbox: Primal Knight (Undead)
+ds2	Rampart Golem	c6590	action	-	Smithbox: Rampart Golem
+ds2	Razorback Nightcrawler	c2060	action	-	Smithbox: Razorback Nightcrawler
+ds2	Red Crystal Lizard	c2131	action	-	Smithbox: Red Crystal Lizard
+ds2	Retainer	c6770	action	-	Smithbox: Retainer
+ds2	Royal Infantry	c1031	action	-	Smithbox: Royal Infantry
+ds2	Royal Soldier	c1021	action	-	Smithbox: Royal Soldier
+ds2	Royal Sorcerer Navlaan	c7710	idle	-	Smithbox: Royal Sorcerer Navlaan
+ds2	Royal Swordsman	c1520	action	-	Smithbox: Royal Swordsman
+ds2	Sanctum Knight	c6650	action	-	Smithbox: Sanctum Knight
+ds2	Sanctum Priestess	c6700	action	-	Smithbox: Sanctum Priestess
+ds2	Sanctum Soldier	c6660	action	-	Smithbox: Sanctum Soldier
+ds2	Skeleton	c1320	action	-	Smithbox: Skeleton
+ds2	Steady Hand McDuff	c7643	idle	-	Smithbox: Steady Hand McDuff
+ds2	Stone Knight	c1500	action	-	Smithbox: Stone Knight
+ds2	Stone Soldier	c1170	action	-	Smithbox: Stone Soldier
+ds2	Stone Trader Chloanne	c7620	idle	-	Smithbox: Stone Trader Chloanne
+ds2	Straid of Olaphis	c7680	idle	-	Smithbox: Straid of Olaphis
+ds2	Strowen	c7050	idle	-	Smithbox: Strowen (cutscene)
+ds2	Suspicious Shadow	c1230	action	-	Smithbox: Suspicious Shadow
+ds2	Sweet Shalquoir	c7770	idle	-	Smithbox: Sweet Shalquoir
+ds2	Syan Soldier	c1530	action	-	Smithbox: Syan Soldier
+ds2	The Imperfect	c6830	action	-	Smithbox: The Imperfect
+ds2	The Rat King	c2262	idle	-	Smithbox: The Rat King
+ds2	Titchy Gren	c7830	idle	-	Smithbox: Titchy Gren
+ds2	Torturer	c1380	action	-	Smithbox: Torturer
+ds2	Undead Aberration	c1410	action	-	Smithbox: Undead Aberration
+ds2	Undead Boar	c2021	action	-	Smithbox: Undead Boar
+ds2	Undead Citizen	c1250	action	-	Smithbox: Undead Citizen
+ds2	Undead Jailer	c3020	action	-	Smithbox: Undead Jailer
+ds2	Undead Laborer	c1270	action	-	Smithbox: Undead Laborer
+ds2	Undead Peasant	c1480	action	-	Smithbox: Undead Peasant
+ds2	Undead Steelworker	c1490	action	-	Smithbox: Undead Steelworker
+ds2	Undead Supplicant	c1470	action	-	Smithbox: Undead Supplicant
+ds2	Undead Traveler	c1150	action	-	Smithbox: Undead Traveler
+ds2	Varangian Sailor	c1130	action	-	Smithbox: Varangian Sailor
+ds2	Wall Ghost	c2160	action	-	Smithbox: Wall Ghost
+ds2	Weaponsmith Ornifex	c1400	idle	-	Smithbox: Weaponsmith Ornifex
+ds3	Basilisk	c2140	action	-	Smithbox: Basilisk
+ds3	Black Knight	c1300	action	-	Smithbox: Black Knight
+ds3	Cage Spider	c3090	action	-	Smithbox: Cage Spider
+ds3	Cathedral Knight	c1190	action	-	Smithbox: Cathedral Knight
+ds3	Corvian	c2210	action	-	Smithbox: Corvian
+ds3	Corvian Knight	c6070	action	-	Smithbox: Corvian Knight
+ds3	Crystal Lizard	c2150	action	-	Smithbox: Crystal Lizard
+ds3	Darkwraith	c3170	action	-	Smithbox: Darkwraith
+ds3	Demon Cleric	c3070	action	-	Smithbox: Demon Cleric
+ds3	Elder Ghru	c3120	action	-	Smithbox: Elder Ghru
+ds3	Farron Follower	c6000	action	-	Smithbox: Farron Follower
+ds3	Filianore	c6310	idle	-	Smithbox: Filianore
+ds3	Fire Keeper	c1400	idle	-	Smithbox: Fire Keeper
+ds3	Fire Witch	c5240	action	-	Smithbox: Fire Witch
+ds3	Giant Fly	c6090	action	-	Smithbox: Giant Fly
+ds3	Giant Slave	c3021	action	-	Smithbox: Giant Slave
+ds3	Grand Archives Scholar	c1340	action	-	Smithbox: Grand Archives Scholar
+ds3	Grave Warden	c1250	action	-	Smithbox: Grave Warden
+ds3	Hollow Manservant	c1260	action	-	Smithbox: Hollow Manservant
+ds3	Hollow Soldier	c1100	action	-	Smithbox: Hollow Soldier
+ds3	Hound Rat	c2110	action	-	Smithbox: Hound Rat
+ds3	Infested Corpse	c2060	action	-	Smithbox: Infested Corpse
+ds3	Irithyllian Slave	c1350	action	-	Smithbox: Irithyllian Slave
+ds3	Jailer	c2230	action	-	Smithbox: Jailer
+ds3	Large Hollow Soldier	c1105	action	-	Smithbox: Large Hollow Soldier
+ds3	Lesser Crab	c2271	action	-	Smithbox: Lesser Crab
+ds3	Lords of Cinder	c5280	idle	-	Smithbox: Lords of Cinder
+ds3	Lothric Priest	c1442	action	-	Smithbox: Lothric Priest
+ds3	Ludleth of Courland	c1450	idle	-	Smithbox: Ludleth of Courland
+ds3	Lycanthrope	c1360	action	-	Smithbox: Lycanthrope
+ds3	Lycanthrope Hunter	c1370	action	-	Smithbox: Lycanthrope Hunter
+ds3	Millwood Knight	c6100	action	-	Smithbox: Millwood Knight
+ds3	Monstrosity of Sin	c2040	action	-	Smithbox: Monstrosity of Sin
+ds3	Peasant Hollow	c1240	action	-	Smithbox: Peasant Hollow
+ds3	Pilgrim Butterfly	c3080	action	-	Smithbox: Pilgrim Butterfly
+ds3	Poisonhorn Bug	c3210	action	-	Smithbox: Poisonhorn Bug
+ds3	Pontiff Knight	c2030	action	-	Smithbox: Pontiff Knight
+ds3	Pus of Man	c1090	action	-	Smithbox: Pus of Man
+ds3	Reanimated Corpse	c1220	action	-	Smithbox: Reanimated Corpse
+ds3	Rock Lizard	c3220	action	-	Smithbox: Rock Lizard
+ds3	Rotten Slug	c1130	action	-	Smithbox: Rotten Slug
+ds3	Sewer Centipede	c2100	action	-	Smithbox: Sewer Centipede
+ds3	Shrine Handmaid	c3200	idle	-	Smithbox: Shrine Handmaid
+ds3	Silver Knight	c1410	action	-	Smithbox: Silver Knight
+ds3	Skeleton	c1070	action	-	Smithbox: Skeleton
+ds3	Starved Hound	c2021	action	-	Smithbox: Starved Hound
+ds3	Winged Knight	c1290	action	-	Smithbox: Winged Knight
+ds3	Wolf	c6040	action	-	Smithbox: Wolf
+ds3	Wretch	c2070	action	-	Smithbox: Wretch
+ds3	Yoel of Londor	c2160	idle	-	Smithbox: Yoel of Londor (Stone-humped Hag)
+dsr	Anastacia of Astora	c2750	idle	-	Smithbox: Anastacia of Astora
+dsr	Andre of Astora	c2640	idle	-	Smithbox: Andre of Astora
+dsr	Attack Dog	c4190	action	-	Smithbox: Attack Dog (DLC)
+dsr	Balder Knight	c2560	action	-	Smithbox: Balder Knight
+dsr	Basilisk	c3270	action	-	Smithbox: Basilisk
+dsr	Batwing Demon	c2260	action	-	Smithbox: Batwing Demon
+dsr	Bloathead	c4150	action	-	Smithbox: Bloathead
+dsr	Bloathead Sorcerer	c4160	action	-	Smithbox: Bloathead Sorcerer
+dsr	Bone Tower	c2960	action	-	Smithbox: Bone Tower
+dsr	Bonewheel Skeleton	c2930	action	-	Smithbox: Bonewheel Skeleton
+dsr	Burrowing Rockworm	c3390	action	-	Smithbox: Burrowing Rockworm
+dsr	Chaos Bug	c3480	action	-	Smithbox: Chaos Bug
+dsr	Cragspider	c3400	action	-	Smithbox: Crag-Spider
+dsr	Crow Demon	c2310	action	-	Smithbox: Crow Demon
+dsr	Crystal Golem	c2710	action	-	Smithbox: Crystal Golem
+dsr	Darkwraith (enemy)	c2390	action	-	Smithbox: Darkwraith
+dsr	Demonic Foliage	c2330	action	-	Smithbox: Demonic Foliage
+dsr	Demonic Statue	c2430	action	-	Smithbox: Demonic Statue
+dsr	Elizabeth	c4140	idle	-	Smithbox: Elizabeth
+dsr	Flaming Attack Dog	c3341	action	-	Smithbox: Flaming Attack Dog
+dsr	Frog-Ray	c3410	action	-	Smithbox: Frog-Ray
+dsr	Ghost	c2670	action	-	Smithbox: Ghost (Male)
+dsr	Giant Leech	c3380	action	-	Smithbox: Giant Leech
+dsr	Giant Mosquito	c3090	action	-	Smithbox: Giant Mosquito
+dsr	Giant Skeleton	c2910	action	-	Smithbox: Giant Skeleton
+dsr	Hawkeye Gough	c4110	idle	-	Smithbox: Hawkeye Gough
+dsr	Hollow (enemy)	c2500	action	-	Smithbox: Hollow
+dsr	Humanity Phantom	c4170	action	-	Smithbox: Humanity Phantom (small)
+dsr	Infested Barbarian	c2810	action	-	Smithbox: Infested Barbarian (Club)
+dsr	Infested Ghoul	c2060	action	-	Smithbox: Infested Ghoul
+dsr	Marvelous Chester	c4090	idle	-	Smithbox: Marvelous Chester
+dsr	Mushroom Child	c2280	action	-	Smithbox: Mushroom Child
+dsr	Mushroom Parent	c2270	action	-	Smithbox: Mushroom Parent
+dsr	Painting Guardian	c2400	action	-	Smithbox: Painting Guardian
+dsr	Phalanx	c2830	action	-	Smithbox: Phalanx
+dsr	Pisaca	c3330	action	-	Smithbox: Pisaca
+dsr	Serpent Mage	c2700	action	-	Smithbox: Serpent Mage
+dsr	Serpent Soldier	c2690	action	-	Smithbox: Serpent Soldier
+dsr	Silver Knight	c2410	action	-	Smithbox: Silver Knight
+dsr	Skeleton	c2900	action	-	Smithbox: Skeleton
+dsr	Slime	c3200	action	-	Smithbox: Slime
+dsr	Snow Rat	c1203	action	-	Smithbox: Snow Rat
+dsr	Stone Dragon	c3450	idle	-	Smithbox: Stone Dragon
+dsr	Tree Lizard	c3370	action	-	Smithbox: Tree Lizard
+dsr	Undead Crystal Soldier	c2800	action	-	Smithbox: Undead Crystal Soldier
+dsr	Vamos	c2920	idle	-	Smithbox: Vamos
+dsr	Vile Maggot	c3220	action	-	Smithbox: Vile Maggot
+dsr	Wisp	c3501	action	-	Smithbox: Wisp (exploding skull)
+ds3	Alva, Seeker of the Spurned	human	idle	22240	CharaInitParam: Alva, Seeker of the Spurned
+ds3	Amnesiac Lapp	human	idle	21400	CharaInitParam: Amnesiac Lapp
+ds3	Anri of Astora	human	idle	26000	CharaInitParam: Anri of Astora - Male - Road of Sacrifices
+dsr	Big Hat Logan	human	idle	6030	CharaInitParam: Big Hat Logan - Sen's Fortress
+ds3	Black Hand Gotthard	human	idle	27520	CharaInitParam: Black Hand Gotthard - White Phantom - Farron Keep
+ds3	Black Hand Kamui	human	idle	27500	CharaInitParam: Black Hand Kamui - Grand Archives
+ds3	Cornyx of the Great Swamp	human	idle	25500	CharaInitParam: Cornyx of the Great Swamp - Undead Settlement
+ds3	Creighton the Wanderer	human	idle	29340	CharaInitParam: Creighton the Wanderer - Red Phantom - Irithyll
+dsr	Crestfallen Merchant	human	idle	6250	CharaInitParam: Crestfallen Merchant
+dsr	Crestfallen Warrior	human	idle	6270	CharaInitParam: Crestfallen Warrior
+ds3	Daughter of Crystal Kriemhild	human	idle	28000	CharaInitParam: Daughter of Crystal Kriemhild
+ds3	Desert Pyromancer Zoey	human	idle	21940	CharaInitParam: Desert Pyromancer Zoey - Dreg Heap
+dsr	Domhnall of Zena	human	idle	6260	CharaInitParam: Domhnall of Zena
+ds3	Drakeblood Knight	human	idle	28800	CharaInitParam: Drakeblood Knight - Archdragon Peak
+ds3	Drang Knight	human	idle	29000	CharaInitParam: Drang Knight - Hammers - Irithyll
+dsr	Dusk of Oolacile	human	idle	6050	CharaInitParam: Dusk of Oolacile
+ds3	Eygon of Carim	human	idle	22340	CharaInitParam: Eygon of Carim
+ds3	Fallen Knight	human	idle	28500	CharaInitParam: Fallen Knight - Cathedral of the Deep
+ds3	Greirat of the Undead Settlement	human	idle	24800	CharaInitParam: Greirat of the Undead Settlement
+dsr	Griggs of Vinheim	human	idle	6040	CharaInitParam: Griggs of Vinheim - Undead Burg
+ds3	Havel the Rock	human	idle	28700	CharaInitParam: Havel the Rock - Archdragon Peak
+ds3	Hawkwood the Deserter	human	idle	25100	CharaInitParam: Hawkwood the Deserter - Firelink Shrine
+ds3	Holy Knight Hodrick	human	idle	27700	CharaInitParam: Holy Knight Hodrick - Undead Settlement
+ds3	Horace the Hushed	human	idle	26300	CharaInitParam: Horace the Hushed - Road of Sacrifices
+dsr	Ingward	human	idle	6180	CharaInitParam: Ingward
+ds3	Irina of Carim	human	idle	25700	CharaInitParam: Irina of Carim - Undead Settlement
+ds3	Karla	human	idle	25600	CharaInitParam: Karla - Irithyll Dungeon
+ds3	Knight Slayer Tsorig	human	idle	29200	CharaInitParam: Knight Slayer Tsorig - Smouldering Lake
+dsr	Laurentius of the Great Swamp	human	idle	6130	CharaInitParam: Laurentius of the Great Swamp
+ds3	Lion Knight Albert	human	idle	27900	CharaInitParam: Lion Knight Albert
+ds3	Livid Pyromancer Dunnel	human	idle	21200	CharaInitParam: Livid Pyromancer Dunnel
+ds3	Londor Pale Shade	human	idle	27800	CharaInitParam: Londor Pale Shade
+dsr	Lord's Blade Ciaran	human	idle	6740	CharaInitParam: Lord's Blade Ciaran
+dsr	Maneater Mildred	human	idle	6530	CharaInitParam: Maneater Mildred (Summon)
+dsr	Nico of Thorolund	human	idle	6100	CharaInitParam: Nico of Thorolund
+ds3	Orbeck of Vinheim	human	idle	25400	CharaInitParam: Orbeck of Vinheim - Road of Sacrifices
+dsr	Oscar, Knight of Astora	human	idle	6020	CharaInitParam: Oscar, Knight of Astora
+dsr	Oswald of Carim	human	idle	6370	CharaInitParam: Oswald of Carim
+dsr	Paladin Leeroy	human	idle	6550	CharaInitParam: Paladin Leeroy (Summon)
+dsr	Patches	human	idle	6320	CharaInitParam: Patches - Catacombs
+dsr	Petrus of Thorolund	human	idle	6080	CharaInitParam: Petrus of Thorolund
+dsr	Quelana of Izalith	human	idle	6170	CharaInitParam: Quelana of Izalith
+ds3	Ringfinger Leonhard	human	idle	25300	CharaInitParam: Ringfinger Leonhard - Firelink Shrine
+ds3	Shira, Knight of Filianore	human	idle	21500	CharaInitParam: Shira, Knight of Filianore
+dsr	Shiva of the East	human	idle	6310	CharaInitParam: Shiva of the East
+dsr	Shiva's Bodyguard	human	idle	6420	CharaInitParam: Shiva's Bodyguard
+dsr	Sieglinde of Catarina	human	idle	6290	CharaInitParam: Sieglinde of Catarina - Duke's Archives
+dsr	Siegmeyer of Catarina	human	idle	6280	CharaInitParam: Siegmeyer of Catarina - Sen's Fortress
+ds3	Siegward of Catarina	human	idle	26200	CharaInitParam: Siegward of Catarina - Undead Settlement
+ds3	Silver Knight Ledo	human	idle	22140	CharaInitParam: Silver Knight Ledo
+ds3	Sirris of the Sunless Realms	human	idle	25200	CharaInitParam: Sirris of the Sunless Realms - Firelink Shrine
+ds3	Sword Master	human	idle	27300	CharaInitParam: Sword Master - Firelink Shrine
+dsr	Vince of Thorolund	human	idle	6090	CharaInitParam: Vince of Thorolund
+dsr	Witch Beatrice	human	idle	6520	CharaInitParam: Witch Beatrice (Summon)
+dsr	Xanthous King, Jeremiah	human	idle	6570	CharaInitParam: Xanthous King, Jeremiah (Invader)
+ds3	Yellowfinger Heysel	human	idle	27420	CharaInitParam: Yellowfinger Heysel - Red Phantom - Farron Keep
+ds3	Yuria of Londor	human	idle	25020	CharaInitParam: Yuria of Londor - White Phantom-  Kiln of the First Flame
+dsr	Solaire of Astora	human	idle	6000	CharaInitParam: Knight Solaire - Undead Burg (checked by hand)
+dsr	Knight Lautrec of Carim	human	idle	6300	CharaInitParam: Knight Lautrec - Undead Burg (checked by hand)
+ds3	Unbreakable Patches	human	idle	26100	CharaInitParam: Patches - Cathedral of the Deep (checked by hand)

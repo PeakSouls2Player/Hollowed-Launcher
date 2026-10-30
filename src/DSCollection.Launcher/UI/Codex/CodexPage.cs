@@ -221,7 +221,51 @@ public partial class CodexPage : Control
                 else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : 0);
                 if (shot.StartsWith("lore:")) _lore.Open(shot[5..]);
             }
+            // DSC_CODEX_PAGE=<title> opens that wiki page (any world); DSC_CODEX_SHEET=<folder> shoots a sample of the
+            // pages with 3D models and quits. Both with DSC_PAGE=Codex.
+            if (System.Environment.GetEnvironmentVariable("DSC_CODEX_PAGE") is { Length: > 0 } openTitle)
+            {
+                _game = null;
+                SelectWorldButton();
+                OpenWikiPage(openTitle, null);
+            }
+            if (System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET") is { Length: > 0 } sheet) SheetRun(sheet);
         }).CallDeferred());
+    }
+
+    /// <summary>
+    /// DSC_CODEX_SHEET=&lt;folder&gt;: opens a sample of the wiki pages that show a 3D model (a few weapons and armor
+    /// pieces, creatures and NPCs of each game), saves each as &lt;game&gt;-&lt;title&gt;.png at half size, then quits.
+    /// </summary>
+    async void SheetRun(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        _game = null;
+        SelectWorldButton();
+        await ToSignal(GetTree().CreateTimer(3.0), SceneTreeTimer.SignalName.Timeout);
+        double wait = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET_WAIT"), out var w) ? w : 3;
+        var wiki = _data!.Wiki;
+        var pages = new List<(string Title, Game Game)>();
+        foreach (var g in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
+        {
+            foreach (var c in new[] { ItemCategory.Weapon, ItemCategory.Armor })
+                pages.AddRange(_data.GameText.Where(e => e.Game == g && e.Category == c && wiki.Find(e.Name, g) != null)
+                    .Select(e => (e.Name, g)).Distinct().Take(3));
+            pages.AddRange(Render.CodexModelAssets.Models.All.Where(r => r.Game == g)
+                .GroupBy(r => (r.Chr == null, r.Pose)).SelectMany(x => x.Take(3)).Select(r => (r.Title, g)));
+        }
+        foreach (var (title, game) in pages)
+        {
+            OpenWikiPage(title, game);
+            await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+            var image = GetViewport().GetTexture().GetImage();
+            image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Bilinear);
+            string safe = string.Concat(title.Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '-'));
+            string name = $"{game.ToString().ToLowerInvariant()}-{safe}.png";
+            image.SavePng(Path.Combine(dir, name));
+            GD.Print($"codex sheet: {name}");
+        }
+        GetTree().Quit();
     }
 
     /// <summary>A new wiki import finished: read the copy again off the main thread.</summary>

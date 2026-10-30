@@ -23,17 +23,20 @@ public sealed class BossModels
     readonly ConcurrentDictionary<(Game, string), PartModel?> _chrCache = new();
     readonly ConcurrentDictionary<(Game, string), IReadOnlyDictionary<string, byte[]>> _texCache = new();
     readonly Func<Game, NpcDisplayMasks?> _masks;
-    readonly string? _poseDir;
+    readonly string?[] _poseDirs;
 
     /// <param name="chrDirs">Per game, folders that hold the chr files directly (…\chr), searched in order.</param>
     /// <param name="tablePath">data/bosses/models.tsv.</param>
     /// <param name="masks">Each game's NpcParam display masks (which #NN# meshes a boss shows), when known.</param>
     /// <param name="poseDir">data/ref/poses/bosses: mid-attack poses per chr; null draws the bind pose.</param>
-    public BossModels(IReadOnlyDictionary<Game, IReadOnlyList<string>> chrDirs, string? tablePath, Func<Game, NpcDisplayMasks?>? masks = null, string? poseDir = null)
+    /// <param name="fallbackPoseDir">Searched when <paramref name="poseDir"/> has no table for a chr (the Codex's own
+    /// poses first, then a boss's).</param>
+    public BossModels(IReadOnlyDictionary<Game, IReadOnlyList<string>> chrDirs, string? tablePath, Func<Game, NpcDisplayMasks?>? masks = null, string? poseDir = null,
+        string? fallbackPoseDir = null)
     {
         _chrDirs = chrDirs;
         _masks = masks ?? (_ => null);
-        _poseDir = poseDir;
+        _poseDirs = [poseDir, fallbackPoseDir];
         _table = tablePath != null && File.Exists(tablePath) ? ReadTable(tablePath) : new();
     }
 
@@ -43,14 +46,17 @@ public sealed class BossModels
     /// The boss (or the fight's bosses side by side) as one part, feet on Y = 0, centred, facing -Z like the player
     /// models. Null when the table has no model for it or the game data is missing.
     /// </summary>
-    public BossModel? Load(Game game, string bossId)
+    public BossModel? Load(Game game, string bossId) =>
+        Entry(game, bossId) is { } entry ? LoadModels(game, $"{game}_{bossId}", entry.Models) : null;
+
+    /// <summary>Any chr models side by side, shown, textured and posed as a boss's are (the Codex's enemies). Null when none load.</summary>
+    public BossModel? LoadModels(Game game, string name, IReadOnlyList<string> chrs)
     {
-        if (Entry(game, bossId) is not { } entry) return null;
-        var parts = entry.Models.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Posed(game, Textured(Shown(game, p!)))).ToList();
+        var parts = chrs.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Posed(game, Textured(Shown(game, p!)))).ToList();
         if (parts.Count == 0) return null;
-        var merged = SideBySide($"{game}_{bossId}", parts);
+        var merged = SideBySide(name, parts);
         var (min, max) = Bounds(merged);
-        return new BossModel(merged, max - min, parts.Count < entry.Models.Count);
+        return new BossModel(merged, max - min, parts.Count < chrs.Count);
     }
 
     /// <summary>One chr model, in its bind pose, with every texture its files hold.</summary>
@@ -121,8 +127,8 @@ public sealed class BossModels
     Dictionary<string, Matrix4x4>? PoseTable(Game game, string chr) => _poses.GetOrAdd((game, chr), _ =>
     {
         string file = $"{(game == Game.Dsr ? "dsr" : game == Game.Ds2 ? "ds2" : "ds3")}-{chr}.tsv";
-        string? path = _poseDir != null ? Path.Combine(_poseDir, file) : null;
-        if (path == null || !File.Exists(path)) return null;
+        string? path = _poseDirs.OfType<string>().Select(d => Path.Combine(d, file)).FirstOrDefault(File.Exists);
+        if (path == null) return null;
         var table = new Dictionary<string, Matrix4x4>(StringComparer.Ordinal);
         foreach (var line in File.ReadLines(path))
         {
