@@ -270,14 +270,13 @@ public partial class LauncherRoot
         _nav.InGame = on;
         _home.InGame = on;
         _backToGame.Visible = on;
-        // The game is behind: the world backdrop goes dark and the launcher's music stops.
+        // The game is behind: the world backdrop goes dark. The launcher's music is already out for the whole game
+        // (AudioDirector.SetGameActive): opening or closing this never brings it back.
         _gameVeil.Visible = true;
         var tween = CreateTween();
         // Over the live picture of an adopted game (LauncherRoot.Embed.cs) lighter, so the game reads through.
         tween.TweenProperty(_gameVeil, "color:a", on ? (Embedded ? 0.55f : 0.82f) : 0f, on ? 0.25f : 0.15f);
         if (!on) tween.TweenCallback(Callable.From(() => _gameVeil.Visible = _inGame));
-        int music = AudioServer.GetBusIndex("Music");
-        if (music >= 0) AudioServer.SetBusMute(music, on || _ui.MusicVolume <= 0.001f);
         // Home is the hub over the game (TRAVEL, BACK TO GAME); a preview stays on DSC_PAGE for screenshots.
         if (on && !(_overlayPreview && System.Environment.GetEnvironmentVariable("DSC_PAGE") is { Length: > 0 })) GoToPage("Home");
     }

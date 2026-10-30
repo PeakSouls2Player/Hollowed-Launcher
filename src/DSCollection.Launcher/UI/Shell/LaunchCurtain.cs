@@ -323,6 +323,31 @@ public partial class LaunchCurtain : Control
 
     public void Fail(string message) => Halt(message);
 
+    /// <summary>
+    /// The game closed: plain black at once, in the very frame the launcher draws again (no stale or half-drawn frame),
+    /// lifted by <see cref="Uncover"/>. Over a curtain that is already up (a trip under way) it does nothing.
+    /// </summary>
+    public void Cover()
+    {
+        if (Visible) return;
+        _halted = true;
+        _card.Visible = false;
+        _failBox.Visible = false;
+        _content.Modulate = new Color(1, 1, 1, 0);
+        _black.Color = new Color(_black.Color, 1f);
+        Visible = true;
+    }
+
+    /// <summary>Fades a <see cref="Cover"/> away; <see cref="Closed"/> follows.</summary>
+    public void Uncover()
+    {
+        if (!Visible || _failBox.Visible) return;
+        // Only the black: there is no content to fade first.
+        var t = CreateTween();
+        t.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
+        t.TweenCallback(Callable.From(() => { Visible = false; Closed?.Invoke(); }));
+    }
+
     void Halt(string message)
     {
         _halted = true;

@@ -94,9 +94,15 @@ public partial class LauncherRoot
             _embedSavedMode = DisplayServer.WindowGetMode();
             _embedSavedModeKept = true;
         }
-        // Borderless fullscreen, never exclusive: the game draws into a child of this window.
+        // Borderless fullscreen, never exclusive: the game draws into a child of this window. Only once the curtain is
+        // up, so the switch from a windowed launcher happens behind black, not over Home.
         if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen)
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+            _curtainUp.ContinueWith(_ => Callable.From(() =>
+            {
+                if (_embedSavedModeKept && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen)
+                    DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+            }).CallDeferred());
+        _audio.SetGameActive(true);
         _embedGame = game;
         _embedSince = DateTime.Now;
         _embedWatching = true;
@@ -139,7 +145,9 @@ public partial class LauncherRoot
         _gameStage.Visible = true;
         _liveGame.Visible = false;
         _gameHost.Show();
-        // The game's own sound only; the launcher is silent and stops drawing behind it.
+        // The game's own sound only; the launcher is silent and stops drawing behind it. Its music stays faded out
+        // until the game closes, also while the launcher is up over the game.
+        _audio.SetGameActive(true);
         AudioServer.SetBusMute(0, true);
         GetTree().CreateTimer(0.1).Timeout += () =>
         {
@@ -194,6 +202,9 @@ public partial class LauncherRoot
     /// <summary>The adopted game is gone (it exited, or travel closed it): the launcher is itself again.</summary>
     void EndEmbedding()
     {
+        // The game quit, crashed or was closed (not a trip on, which is under its own curtain already): black in the
+        // first frame the launcher draws again, then Home fades in with the music.
+        if (!_launching) ReturnFromGame();
         RenderingServer.RenderLoopEnabled = true;
         AudioServer.SetBusMute(0, _ui.MasterVolume <= 0.001f);
         if (OperatingSystem.IsWindows())
@@ -210,14 +221,88 @@ public partial class LauncherRoot
             _inGame = false;
             SetInGameLook(false);
         }
-        // Travelling on: the next game's boot is already being watched, stay fullscreen under the curtain.
-        if (!_embedWatching && _embedSavedModeKept)
+        // Travelling on: the old game closes before the next one's boot is watched; stay fullscreen under the curtain
+        // for the whole trip.
+        if (!_embedWatching && !_launching && _embedSavedModeKept)
         {
             _embedSavedModeKept = false;
             var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : _embedSavedMode;
             if (DisplayServer.WindowGetMode() != mode) DisplayServer.WindowSetMode(mode);
         }
         DisplayServer.WindowMoveToForeground();
+        GetWindow().GrabFocus();
+    }
+
+    /// <summary>A game is running, booting, or about to be adopted: the launcher's music stays out.</summary>
+    bool GameSessionActive => _previewGame || Embedded || _embedWatching || _pendingPid != 0 || RunningGame() != null;
+
+    bool _previewGame;
+
+    /// <summary>
+    /// Back from a game: the curtain covers at once (the launcher has not drawn since the game came on screen), then
+    /// lifts off Home as the music fades back in.
+    /// </summary>
+    void ReturnFromGame()
+    {
+        _curtain.Cover();
+        GetTree().CreateTimer(0.35).Timeout += () =>
+        {
+            // A new trip started meanwhile: its own curtain goes on.
+            if (_launching) return;
+            _curtain.Uncover();
+            _audio.SetGameActive(false);
+        };
+    }
+
+    /// <summary>DSC_PREVIEW_GAMEACTIVE=1 (LauncherRoot._Ready): a game session without a game, for checking the fades.</summary>
+    void PreviewGameSession()
+    {
+        string? shots = System.Environment.GetEnvironmentVariable("DSC_PREVIEW_SHOTS");
+        if (shots is { Length: > 0 }) Directory.CreateDirectory(shots);
+        ulong start = Time.GetTicksMsec();
+        void At(double seconds, string what, Action act) => GetTree().CreateTimer(seconds).Timeout += () =>
+        {
+            GD.Print($"Preview: {seconds:0.00} s {what}");
+            act();
+        };
+        void Shot(double seconds, string name) => At(seconds, $"shot {name}", () =>
+        {
+            if (shots is { Length: > 0 }) GetViewport().GetTexture().GetImage().SavePng(Path.Combine(shots, name + ".png"));
+        });
+        var log = new Godot.Timer { WaitTime = 0.25, Autostart = true };
+        log.Timeout += () =>
+        {
+            int music = AudioServer.GetBusIndex("Music");
+            GD.Print($"MusicLevel t={(Time.GetTicksMsec() - start) / 1000.0:0.00} level={_audio.MusicLevel:0.000} " +
+                $"busDb={AudioServer.GetBusVolumeDb(music):0.0} mute={AudioServer.IsBusMute(music)} curtain={_curtain.Visible} inGame={_inGame}");
+        };
+        AddChild(log);
+        Shot(5.5, "0-home-before");
+        At(6, "a trip starts (curtain, music out)", () =>
+        {
+            _previewGame = true;
+            _launching = true;
+            _audio.Travel();
+            _audio.SetGameActive(true, 2f);
+            BeginTravel(_world);
+            _curtain.Stage("world");
+        });
+        Shot(8, "1-curtain-up");
+        At(12, "the game is on (curtain lifts; music must stay out)", () => _curtain.Finish(new DSCollection.Launcher.Model.Launch.LaunchOutcome(true, [], null)));
+        Shot(16.5, "2-home-while-game");
+        // As the overlay preview: no game pipe, so the overlay's dropped-pipe check must not put the window back.
+        At(17, "the launcher comes up over the game", () => { _overlayPreview = true; _inGame = true; _overGameAt = Time.GetTicksMsec(); SetInGameLook(true); });
+        Shot(18.5, "3-overlay-up");
+        At(21, "back to the game", () => { _inGame = false; SetInGameLook(false); });
+        At(24, "the game closes", () =>
+        {
+            _previewGame = false;
+            ReturnFromGame();
+        });
+        Shot(24.05, "4-return-cover");
+        Shot(24.7, "5-return-lifting");
+        Shot(28, "6-home-after");
+        At(30, "done", () => GetTree().Quit());
     }
 
     /// <summary>Finds and adopts the game's window during the boot, follows the live picture, notices the game leaving.</summary>

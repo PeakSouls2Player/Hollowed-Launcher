@@ -21,6 +21,10 @@ public partial class AudioDirector : Node
     Game? _track;
     Game? _lock;
     bool _ambienceOn = true;
+    // The music bus as the settings set it, and how much of it plays: 1, or 0 while a game is on (SetGameActive).
+    float _musicLinear = 1, _duck = 1;
+    bool _gameActive;
+    Tween? _duckTween;
 
     public override void _Ready()
     {
@@ -51,7 +55,8 @@ public partial class AudioDirector : Node
     public void ApplyVolumes(UiSettings ui)
     {
         SetBus("Master", ui.MasterVolume);
-        SetBus("Music", ui.MusicVolume);
+        _musicLinear = ui.MusicVolume;
+        ApplyDuck(_duck);
         SetBus("Effects", ui.EffectsVolume);
         _ambienceOn = ui.BonfireAmbience;
         if (_lock != ui.MusicLock)
@@ -69,6 +74,35 @@ public partial class AudioDirector : Node
         if (i < 0) return;
         AudioServer.SetBusVolumeDb(i, Mathf.LinearToDb(Mathf.Max(linear, 0.0001f)));
         AudioServer.SetBusMute(i, linear <= 0.001f);
+    }
+
+    /// <summary>
+    /// A game is on (from the Travel until it closes, the in-game launcher included): the music and the bonfire fade
+    /// out over 1.5 s and stay silent. Off: they fade back in over 2 s to the player's own volume (none when muted).
+    /// UI sounds are unaffected. Same state again: nothing.
+    /// </summary>
+    public void SetGameActive(bool active, float seconds = -1)
+    {
+        if (active == _gameActive) return;
+        _gameActive = active;
+        if (seconds < 0) seconds = active ? 1.5f : 2f;
+        _duckTween?.Kill();
+        _duckTween = CreateTween();
+        _duckTween.TweenMethod(Callable.From<float>(ApplyDuck), _duck, active ? 0f : 1f, Mathf.Max(seconds, 0.01f))
+            .SetTrans(Tween.TransitionType.Sine).SetEase(active ? Tween.EaseType.In : Tween.EaseType.Out);
+        GD.Print($"Audio: game {(active ? "on, music fading out" : "off, music fading in")}");
+    }
+
+    public bool GameActive => _gameActive;
+
+    /// <summary>What the music bus plays at now (linear, 0..1): the player's volume times the game fade.</summary>
+    public float MusicLevel => _musicLinear * _duck;
+
+    void ApplyDuck(float duck)
+    {
+        _duck = duck;
+        SetBus("Music", _musicLinear * duck);
+        _ambience.VolumeDb = -14 + Mathf.LinearToDb(Mathf.Max(duck, 0.0001f));
     }
 
     /// <summary>Crossfades to the world's music (or keeps the locked track). Same track: nothing.</summary>

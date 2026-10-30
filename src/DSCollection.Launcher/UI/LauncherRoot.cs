@@ -319,7 +319,8 @@ public partial class LauncherRoot : Control
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
         _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
-        _curtain.Closed += () => { _launching = false; _audio.Restore(); };
+        // The music stays out while a game is on (it came up, or is still coming up); a trip that went nowhere brings it back.
+        _curtain.Closed += () => { _launching = false; if (!GameSessionActive) _audio.SetGameActive(false); };
 
         _roster.Changed += UpdateCharacterChip;
         _roster.Changed += RecordJourney;
@@ -402,6 +403,12 @@ public partial class LauncherRoot : Control
                 BeginTravel(_world);
                 _curtain.Stage("menus");
             };
+
+        // DSC_PREVIEW_GAMEACTIVE=1 plays a game session without a game (for checking the fades): a trip's curtain and the
+        // music fading out at 6 s, the curtain lifting at 12 s, the in-game launcher up at 16 s and back at 20 s, then the
+        // game "closing" at 24 s (the return curtain, the music fading in). The music level is logged every 0.25 s.
+        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "1")
+            PreviewGameSession();
 
         // DSC_PREVIEW_MODE_GUIDE=1 opens Home's Cross / Classic guide (for screenshots); DSC_MODE_GUIDE_SCROLL=pixels scrolls it.
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE_GUIDE") == "1")
@@ -644,7 +651,8 @@ public partial class LauncherRoot : Control
         _lastRequest = null;
         _audio.Confirm();
         _audio.Travel();
-        _audio.FadeOutAll(2f);
+        // Silent from here until the game closes: the boot, the game, the launcher over it, any trip on to another game.
+        _audio.SetGameActive(true, 2f);
         BeginTravel(game);
         // The curtain takes 1.2 s to come up. The launch's steps run meanwhile; the game starts once it is up.
         _curtainUp = Task.Delay(1200);
@@ -731,6 +739,8 @@ public partial class LauncherRoot : Control
                 {
                     GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
                     RecapAfterTrip(request.Game);
+                    // A game outside the launcher (Play inside the launcher off) ends here; inside it, EndEmbedding did.
+                    if (!_launching && !GameSessionActive) _audio.SetGameActive(false);
                     _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
                 }).CallDeferred());
         }
