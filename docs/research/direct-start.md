@@ -227,8 +227,10 @@ Same as check 1, for DS2 (SteamAppId=335300). It also settles E3 for DS2's own `
 
 ### Check 3: early injection A/B (DSR and DS2)
 
-With `"DirectStartEarlyInjection": true` (or `new GameBooter(…) { EarlyInjection = true }`), boot each game twice; then
-twice with it off.
+Boot each game twice with `dsc boot dsr|ds2 --start direct --early-inject on`, then twice with `--early-inject off`
+(without the switch dsc follows launcher.json `"DirectStartEarlyInjection"`, as the launcher does). A game that crashes
+before the world now ends the boot at once with its exit status (`crashed with 0xc0000005`), so a crashing mod build
+costs seconds, not the old 90 s wait.
 
 - Pass if all of these hold:
   - every boot reaches `RESULT ok`;

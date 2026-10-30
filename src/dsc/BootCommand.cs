@@ -18,7 +18,7 @@ public static class BootCommand
                    [--no-autoload] [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off]
                    [--no-fallback] [--offline] [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms]
                    [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag | DSR/DS2 bonfire id>] [--reveal-delay ms]
-                   [--fps 60|120|144|165|240]
+                   [--fps 60|120|144|165|240] [--early-inject on|off]
 
           --start         steam (default: steam://rungameid), direct (DSR and DS2 only: the game's exe with its Steam app
                           id in the environment; Steam must run), or an exe that starts the game, such as
@@ -68,6 +68,9 @@ public static class BootCommand
                           DS3: its lit flag (BonfireWarpParam eventflagId, data/difficulty/bonfires.tsv).
                           DSR: its bonfire id (Firelink Shrine 1021960). DS2: its bonfire id (Far Fire 4650)
           --fps           frame rate cap (dscboot [fps], as the launcher's Settings > Frame rate cap); 60 = as shipped.
+          --early-inject  with --start direct: on loads the boot DLL as soon as the game's loader is done (at most 2 s
+                          after the start), off one name-poll interval (100 ms) after it, as through Steam. Default:
+                          launcher.json DirectStartEarlyInjection (off unless set)
                           DSR/DS2 load prebuilt/dsc-fps-*.dll found next to --dll
           --close-after   after the boot, the first half of a trip to another game: quit to the title through the
                           overlay (turns --overlay on), close the game fast once <save file> is quiet (GameCloser),
@@ -92,6 +95,7 @@ public static class BootCommand
         bool classic = false, noMods = false, startGiven = false, offlineGiven = false;
         bool skipMods = Environment.GetEnvironmentVariable("DSC_SKIP_MODS") is "1" or "true";
         bool embed = false;
+        bool? earlyInject = null;
         string? closeAfter = null;
         // A usage error (unknown game or option, a value missing or not a number) is one "dsc boot: ..." line and exit 1,
         // as in dsc show, mods and character (polish audit: it was an unhandled exception), and nothing has started.
@@ -111,6 +115,14 @@ public static class BootCommand
                 switch (args[i])
                 {
                     case "--start": start = Next(); startGiven = true; break;
+                    case "--early-inject":
+                        earlyInject = Next().ToLowerInvariant() switch
+                        {
+                            "on" => true,
+                            "off" => false,
+                            var v => throw new ArgumentException($"--early-inject is on or off, not '{v}'"),
+                        };
+                        break;
                     case "--classic": classic = true; break;
                     case "--no-mods": noMods = true; break;
                     case "--skip-mods": skipMods = true; break;
@@ -155,6 +167,8 @@ public static class BootCommand
             if (classic && noMods) throw new ArgumentException("--classic and --no-mods do not go together");
             if (skipMods && (classic || noMods)) throw new ArgumentException("--skip-mods (or DSC_SKIP_MODS=1) is for a Collection boot: not with --classic or --no-mods");
             // DirectStart starts DSR and DS2 only (it throws for DS3 after the mount): refused here, before anything happens.
+            if (earlyInject != null && start != "direct")
+                throw new ArgumentException("--early-inject only applies to --start direct (a Steam or me3 start finds the game by name)");
             if (start == "direct" && game == Game.Ds3)
                 throw new ArgumentException("--start direct is for DSR and DS2. A DS3 Collection boot starts through me3 (leave --start out); --start <exe> starts another program");
         }
@@ -217,7 +231,11 @@ public static class BootCommand
                 UseShellExecute = false,
             });
 
-        var booter = new GameBooter(dll, GameBooter.DefaultWorkDir) { FallbackScript = fallback ? KeyScript.DefaultFor : _ => null };
+        var booter = new GameBooter(dll, GameBooter.DefaultWorkDir)
+        {
+            FallbackScript = fallback ? KeyScript.DefaultFor : _ => null,
+            EarlyInjection = earlyInject ?? launcherSettings.DirectStartEarlyInjection,
+        };
         booter.Status += s => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {s}");
         if (settings.Overlay is { FontDirectory: null } overlay && FindLauncherFonts() is { } fonts)
             settings = settings with { Overlay = overlay with { FontDirectory = fonts } };

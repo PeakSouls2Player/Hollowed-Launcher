@@ -77,6 +77,13 @@ public sealed class GameBooter
     internal Func<Process, TimeSpan, CancellationToken, Task<DirectStart.InjectionGate>> Gate { get; init; } = DirectStart.WaitUntilInjectableAsync;
     internal Func<Process, Game, bool> IsGameProcess { get; init; } = IsGameItself;
     internal Func<Process, bool> HasExited { get; init; } = p => p.HasExited;
+    internal Func<Process, int?> ExitCodeOf { get; init; } = ReadExitCode;
+
+    /// <summary>
+    /// How long to look for a new pid after the game exited before the DLL reported (Steam relaunching a game started
+    /// outside it brings the new process up within seconds). The first search of a Steam start keeps its 90 seconds.
+    /// </summary>
+    public TimeSpan RelaunchWait { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>What <see cref="Begin"/> fixed before the start: the staged DLL, the settings, the request time, the log offset.</summary>
     public sealed record BootStart(Game Game, AutoBootSettings Settings, string Dll, DateTime Requested, long LogOffset);
@@ -160,12 +167,15 @@ public sealed class GameBooter
         for (var attempt = 0; attempt < 3; attempt++)
         {
             bool ours = attempt == 0 && direct != null;
+            var wait = previous is null ? TimeSpan.FromSeconds(90) : RelaunchWait;
             Process? found = ours ? null
-                : await FindProcess(game, startedAfter, TimeSpan.FromSeconds(90), tried, ct).ConfigureAwait(false);
+                : await FindProcess(game, startedAfter, wait, tried, ct).ConfigureAwait(false);
             using var owned = found; // a process this booter found is disposed here; the direct one belongs to the caller
             var process = ours ? direct! : found;
             if (process is null)
-                return new BootResult(BootOutcome.NoResult, "The game did not start within 90 seconds.");
+                return new BootResult(BootOutcome.NoResult, previous is null
+                    ? "The game did not start within 90 seconds."
+                    : $"pid {previous} exited before the boot DLL reported and no new pid came up within {wait.TotalSeconds:0} seconds.");
             tried.Add(process.Id);
             var seen = ours ? createdAt ?? DateTime.Now : DateTime.Now;
             DateTime? processStart = null;
@@ -175,7 +185,11 @@ public sealed class GameBooter
                 Report($"pid {exited} exited before the boot DLL reported; booting the new pid {process.Id} (Steam may have restarted the game)");
             previous = process.Id;
 
-            if (ours && !await DirectReadyAsync(process, seen, ct).ConfigureAwait(false)) continue;
+            if (ours && !await DirectReadyAsync(process, seen, ct).ConfigureAwait(false))
+            {
+                if (Crashed(game, process) is { } crashedEarly) return crashedEarly;
+                continue;
+            }
 
             try
             {
@@ -185,14 +199,22 @@ public sealed class GameBooter
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                if (HasExited(process)) continue;
+                if (HasExited(process))
+                {
+                    if (Crashed(game, process) is { } crashedAtInject) return crashedAtInject;
+                    continue;
+                }
                 Report($"Could not load the boot DLL: {e.Message}");
                 return await FallbackAsync(game, process, new BootResult(BootOutcome.NoResult, e.Message), ct).ConfigureAwait(false);
             }
 
             var result = await WaitForResultAsync(process, TimeSpan.FromMilliseconds(settings.TimeoutMs + 15_000), ct).ConfigureAwait(false);
             if (ReadLog() is { } log) note(t => t with { Stages = BootLog.StageTimes(log, process.Id) });
-            if (result is null && HasExited(process)) continue;
+            if (result is null && HasExited(process))
+            {
+                if (Crashed(game, process) is { } crashed) return crashed;
+                continue;
+            }
             result ??= new BootResult(BootOutcome.NoResult, "The boot DLL did not report.");
             Report($"Boot result: {result.Outcome} ({result.Detail})");
             return result.Outcome is BootOutcome.NoState or BootOutcome.NoResult
@@ -200,6 +222,25 @@ public sealed class GameBooter
                 : result;
         }
         return new BootResult(BootOutcome.NoResult, "The game kept exiting before it finished starting.");
+    }
+
+    /// <summary>
+    /// A game that exited with a Windows error status (0xC0000005 access violation and the like) crashed: Steam does not
+    /// start it again, so waiting for a new pid only adds a minute. Null when it exited some other way (a Steam relaunch
+    /// exits on its own) or the code cannot be read.
+    /// </summary>
+    private BootResult? Crashed(Game game, Process process)
+    {
+        if (ExitCodeOf(process) is not int code || (unchecked((uint)code) & 0xF0000000u) != 0xC0000000u) return null;
+        var detail = $"{GameProcesses.ProcessName(game)}.exe (pid {process.Id}) crashed with 0x{unchecked((uint)code):x8} before it reached the world.";
+        Report(detail);
+        return new BootResult(BootOutcome.NoResult, detail);
+    }
+
+    private static int? ReadExitCode(Process p)
+    {
+        try { return p.ExitCode; }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { return null; }
     }
 
     /// <summary>

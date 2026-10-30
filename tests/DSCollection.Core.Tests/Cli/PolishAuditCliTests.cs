@@ -121,6 +121,8 @@ public sealed class PolishAuditCliTests : IDisposable
     [InlineData("--interval", "boot", "dsr", "--interval", "abc")]
     [InlineData("--hold needs a value", "boot", "dsr", "--hold")]
     [InlineData("do not go together", "boot", "dsr", "--classic", "--no-mods")]
+    [InlineData("--early-inject only applies to --start direct", "boot", "dsr", "--early-inject", "on")]
+    [InlineData("--early-inject is on or off, not 'yes'", "boot", "dsr", "--start", "direct", "--early-inject", "yes")]
     public void Boot_usage_errors_are_one_line_and_exit_1(string why, params string[] args)
     {
         var r = Boot(args);
@@ -143,8 +145,8 @@ public sealed class PolishAuditCliTests : IDisposable
     {
         string u = BootCommand.Usage;
         string synopsis = u[..u.IndexOf("\n\n", StringComparison.Ordinal)];
-        Assert.Contains("[--classic|--no-mods]", synopsis, StringComparison.Ordinal);
-        foreach (var opt in new[] { "--no-autoload", "--input", "--buttons", "--keys", "--hide", "--reveal-delay", "--classic", "--no-mods" })
+        Assert.Contains("[--classic|--no-mods|--skip-mods]", synopsis, StringComparison.Ordinal);
+        foreach (var opt in new[] { "--no-autoload", "--input", "--buttons", "--keys", "--hide", "--reveal-delay", "--classic", "--no-mods", "--skip-mods", "--early-inject" })
             Assert.Matches($@"\n\s+{opt}\s{{2,}}\S", u[synopsis.Length..]);
         Assert.Contains("DSR and DS2 only", u, StringComparison.Ordinal);
         Assert.DoesNotContain(@"%LOCALAPPDATA%\DSCollection\autoboot", u, StringComparison.Ordinal);

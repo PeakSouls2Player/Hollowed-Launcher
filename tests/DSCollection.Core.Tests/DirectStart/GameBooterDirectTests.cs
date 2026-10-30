@@ -60,9 +60,10 @@ public sealed class GameBooterDirectTests : IDisposable
 
     GameBooter Booter(List<Injected> injected, Action<Process>? onInject = null, Func<Process, Game, bool>? isGame = null,
         Func<Game, DateTime, TimeSpan, IReadOnlySet<int>, CancellationToken, Task<Process?>>? find = null,
-        bool early = false, List<string>? gateCalls = null) =>
+        bool early = false, List<string>? gateCalls = null, Func<Process, int?>? exitCode = null) =>
         new(Dll(), WorkDir)
         {
+            ExitCodeOf = exitCode ?? (_ => 0),
             FallbackScript = _ => null,
             EarlyInjection = early,
             Inject = (p, _, _) => { injected.Add(new(p.Id, DateTime.Now)); onInject?.Invoke(p); },
@@ -165,6 +166,52 @@ public sealed class GameBooterDirectTests : IDisposable
         Assert.Contains(first.Id, searches[0]);
         Assert.Contains(status, s => s.Contains($"pid {first.Id} exited before the boot DLL reported") && s.Contains($"new pid {second.Id}"));
         Assert.Contains("world", booter.LastTimeline!.Stages.Keys);
+    }
+
+    /// <summary>
+    /// Direct-start check on the PC 2026-10-30: DSR with a broken mod build crashed 3 s in (0xc0000005) and dsc waited the
+    /// full 90 s for a relaunch that never comes. A crash ends the boot at once; nothing is searched for.
+    /// </summary>
+    [Fact]
+    public async Task A_game_that_crashes_before_the_world_ends_the_boot_at_once()
+    {
+        var first = Spawn();
+        var injected = new List<Injected>();
+        var searches = new List<TimeSpan>();
+        var booter = Booter(injected,
+            onInject: p => { Log(p.Id, "STAGE boot"); p.Kill(); p.WaitForExit(); },
+            find: (_, _, timeout, _, _) => { searches.Add(timeout); return Task.FromResult<Process?>(null); },
+            exitCode: _ => unchecked((int)0xC0000005));
+        var status = new List<string>();
+        booter.Status += status.Add;
+
+        var started = DateTime.Now;
+        var result = await booter.BootAsync(booter.Begin(Game.Dsr, Quick), first, DateTime.Now);
+
+        Assert.Equal(BootOutcome.NoResult, result.Outcome);
+        Assert.Contains("crashed with 0xc0000005", result.Detail);
+        Assert.Contains($"pid {first.Id}", result.Detail);
+        Assert.Empty(searches);
+        Assert.True(DateTime.Now - started < TimeSpan.FromSeconds(10));
+        Assert.Contains(status, s => s.Contains("crashed with 0xc0000005"));
+    }
+
+    [Fact]
+    public async Task A_game_that_exits_cleanly_is_looked_for_again_only_for_the_relaunch_wait()
+    {
+        var first = Spawn();
+        var injected = new List<Injected>();
+        var searches = new List<TimeSpan>();
+        var booter = Booter(injected,
+            onInject: p => { p.Kill(); p.WaitForExit(); },
+            find: (_, _, timeout, _, _) => { searches.Add(timeout); return Task.FromResult<Process?>(null); },
+            exitCode: _ => 0);
+
+        var result = await booter.BootAsync(booter.Begin(Game.Ds2, Quick), first, DateTime.Now);
+
+        Assert.Equal(BootOutcome.NoResult, result.Outcome);
+        Assert.Equal([booter.RelaunchWait], searches);
+        Assert.Contains($"pid {first.Id} exited before the boot DLL reported and no new pid came up within 30 seconds", result.Detail);
     }
 
     /// <summary>Polish audit: after a second relaunch the line named the direct pid again, not the pid that had just exited.</summary>
