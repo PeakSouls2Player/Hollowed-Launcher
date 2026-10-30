@@ -50,9 +50,13 @@ public sealed partial class PartMeshes
         render_mode unshaded, fog_disabled, cull_disabled;
         uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform bool cutout = false;
+        uniform sampler2D albedo2_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform bool has_albedo2 = false;
         uniform bool tint = false;
         void fragment() {
             vec4 a = texture(albedo_tex, UV);
+            // DS2's [M] skies paint between two textures by vertex alpha (the sunset into the cloud layer).
+            if (has_albedo2) a = mix(a, texture(albedo2_tex, UV), COLOR.a);
             if (cutout && a.a < 0.5) discard;
             #ifdef BLEND
             ALPHA = a.a;
@@ -182,6 +186,11 @@ public sealed partial class PartMeshes
                               : _pictureShader ??= new Shader { Code = PictureShader },
             };
             if (info?.Albedo is string pa && Texture(model, pa, normalMap: false, keepAlpha: true) is { } pt) picture.SetShaderParameter("albedo_tex", pt);
+            if (m.Colors != null && info?.Albedo2 is string pa2 && Texture(model, pa2, normalMap: false, keepAlpha: true) is { } pt2)
+            {
+                picture.SetShaderParameter("albedo2_tex", pt2);
+                picture.SetShaderParameter("has_albedo2", true);
+            }
             // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
             picture.SetShaderParameter("cutout", !soft);
             picture.SetShaderParameter("tint", m.Colors != null);
