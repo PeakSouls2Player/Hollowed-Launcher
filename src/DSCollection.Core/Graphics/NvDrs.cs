@@ -7,6 +7,11 @@ namespace DSCollection.Core.Graphics;
 /// driver's own predefined profile or is inherited from the global profile (deleting the setting puts that back).</summary>
 public sealed record DrsValue(uint Value, bool UserSet);
 
+/// <summary>One NVDRS_SETTING as EnumSettings reads it. <paramref name="Type"/>: 0 dword, 1 binary, 2 string, 3 wstring;
+/// <paramref name="Location"/>: 0 this profile, 1 global, 2 base, 3 driver default.</summary>
+public sealed record DrsSettingInfo(uint Id, string Name, uint Type, uint Location, bool IsCurrentPredefined,
+    bool IsPredefinedValid, string Predefined, string Current);
+
 /// <summary>The driver profile operations <see cref="FrameGen"/> needs, by profile name. <see cref="NvDrs"/> is the real one.</summary>
 public interface IDrsSession : IDisposable
 {
@@ -221,6 +226,77 @@ public sealed class NvDrs : IDrsSession
     }
 
     public bool Save() => Fn<HandleFn>(0xFCBC7E14) is { } save && Check(save(_session));
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int EnumSettingsFn(IntPtr s, IntPtr profile, uint start, ref uint count, IntPtr settings);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int EnumIdsFn([Out] uint[] ids, ref uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int NameFromIdFn(uint id, IntPtr name);
+
+    /// <summary>Every setting the profile reads (its own, predefined or inherited), as NvAPI_DRS_EnumSettings lists them;
+    /// null when the profile is missing or NVAPI refuses. Read-only.</summary>
+    public IReadOnlyList<DrsSettingInfo>? EnumSettings(string profile)
+    {
+        var h = ProfileHandle(profile);
+        var enumSettings = Fn<EnumSettingsFn>(0xAE3039DA);
+        if (h == IntPtr.Zero || enumSettings == null) return null;
+        const uint Batch = 64;
+        var list = new List<DrsSettingInfo>();
+        using var buf = new Buffer(SettingSize * (int)Batch);
+        for (uint start = 0; ; start += Batch)
+        {
+            Marshal.Copy(new byte[SettingSize * (int)Batch], 0, buf.Ptr, SettingSize * (int)Batch);
+            for (int i = 0; i < Batch; i++) buf.U32(i * SettingSize, Version(SettingSize, 1));
+            uint count = Batch;
+            int status = enumSettings(_session, h, start, ref count, buf.Ptr);
+            if (status == -7 /* NVAPI_END_ENUMERATION */) break;
+            if (status != Ok) { LastError = status; return list.Count == 0 ? null : list; }
+            for (int i = 0; i < count; i++) list.Add(ReadSetting(buf.Ptr + i * SettingSize));
+            if (count < Batch) break;
+        }
+        return list;
+    }
+
+    static DrsSettingInfo ReadSetting(IntPtr p)
+    {
+        uint U(int at) => (uint)Marshal.ReadInt32(p, at);
+        uint type = U(SettingTypeAt);
+        string Value(int at) => type switch
+        {
+            0 => $"0x{U(at):X8}",
+            1 => $"binary[{U(at)}] {Convert.ToHexString(Bytes(p + at + 4, (int)Math.Min(U(at), 64u)))}",
+            2 => $"\"{Marshal.PtrToStringAnsi(p + at)}\"",
+            _ => $"\"{Marshal.PtrToStringUni(p + at)}\"",
+        };
+        return new DrsSettingInfo(U(SettingIdAt), Marshal.PtrToStringUni(p + 4) ?? "", type, U(LocationAt),
+            U(IsPredefinedAt) != 0, U(IsPredefinedAt + 4) != 0, Value(SettingIdAt + 20), Value(CurrentValueAt));
+    }
+
+    static byte[] Bytes(IntPtr p, int n)
+    {
+        var b = new byte[n];
+        Marshal.Copy(p, b, 0, n);
+        return b;
+    }
+
+    /// <summary>Every setting id this driver knows (NvAPI_DRS_EnumAvailableSettingIds); empty without a driver.</summary>
+    public static IReadOnlyList<uint> AvailableSettingIds()
+    {
+        if (!Initialize()) return [];
+        var enumIds = Fn<EnumIdsFn>(0xF020614A);
+        if (enumIds == null) return [];
+        var ids = new uint[16384];
+        uint count = (uint)ids.Length;
+        return enumIds(ids, ref count) == Ok ? ids[..(int)Math.Min(count, (uint)ids.Length)] : [];
+    }
+
+    /// <summary>The driver's name for a setting id (NvAPI_DRS_GetSettingNameFromId), or null when it has none.</summary>
+    public static string? SettingName(uint id)
+    {
+        if (!Initialize()) return null;
+        var name = Fn<NameFromIdFn>(0xD61CBE6E);
+        if (name == null) return null;
+        using var buf = new Buffer(UnicodeBytes);
+        return name(id, buf.Ptr) == Ok ? Marshal.PtrToStringUni(buf.Ptr) : null;
+    }
 
     /// <summary>The NVAPI status of the last failed Set or Save (0 when none failed), e.g. -137 NVAPI_INVALID_USER_PRIVILEGE.</summary>
     public int LastError { get; private set; }

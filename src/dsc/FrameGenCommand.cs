@@ -15,12 +15,14 @@ public static class FrameGenCommand
     public const string Usage = """
           dsc framegen <status|on|off> [dsr|ds2|ds3]
           dsc framegen request <apply|restore> <dsr|ds2|ds3>
+          dsc framegen dump <dsr|ds2|ds3>
           dsc framegen <sync|install-task|uninstall-task>
 
           status          the GPU, the task, and each game's driver profile and Smooth Motion values (all games when none is given)
           on              Smooth Motion on with DX11 allowed, the previous values kept in %LOCALAPPDATA%\DSCollection\framegen-restore.json
           off             the kept values back (a setting the profile did not have is deleted again); on and off need an elevated prompt
           request         the same through the FrameGen task, as the launcher does it (waits up to 5 s)
+          dump            read-only: every setting the game's profile reads, and the driver's settings named like Smooth Motion
           sync            what the task runs: one request from %LOCALAPPDATA%\DSCollection\framegen-request.json
           install-task    one-time setup: copies dsc-framegen.exe to Program Files and registers the task (one UAC prompt)
           uninstall-task  removes the task and the copied helper (one UAC prompt)
@@ -35,6 +37,9 @@ public static class FrameGenCommand
                 var result = FrameGenSync.Run();
                 output.WriteLine(Describe(result));
                 return result.Ok ? 0 : 1;
+            case "dump":
+                if (args.Length < 3 || GameNames.Parse(args[2]) is not Game dg) { error.WriteLine(Usage); return 1; }
+                return Dump(dg, output, error);
             case "install-task": return InstallTask(output, error);
             case "uninstall-task": return Elevated(Path.Combine(Environment.SystemDirectory, "cmd.exe"), FrameGenTask.UninstallCommand(), output, error, "uninstall-task");
             case "request":
@@ -122,6 +127,38 @@ public static class FrameGenCommand
         output.WriteLine($"  {exe}: profile \"{profile}\"; Enable {Show(drs.Get(profile, FrameGen.SmoothMotionEnable))}; " +
             $"APIs {Show(drs.Get(profile, FrameGen.SmoothMotionApis))}");
         return true;
+    }
+
+    static readonly string[] SmoothMotionWords = ["smooth", "motion", "frame gen", "nvpresent"];
+
+    /// <summary>Read-only: every setting the game's profile reads, then the driver's known settings whose name looks like
+    /// Smooth Motion. Writes nothing to the driver.</summary>
+    static int Dump(Game game, TextWriter output, TextWriter error)
+    {
+        using var drs = NvDrs.Open();
+        if (drs == null) { error.WriteLine("no NVIDIA driver"); return 2; }
+        string exe = FrameGen.ExeOf(game);
+        string? profile = drs.FindAppProfile(exe);
+        output.WriteLine($"GPU: {string.Join(", ", NvDrs.GpuNames())}");
+        output.WriteLine($"{exe}: profile {(profile == null ? "none" : $"\"{profile}\"")}");
+        if (profile != null)
+        {
+            var settings = drs.EnumSettings(profile);
+            if (settings == null) output.WriteLine($"  EnumSettings failed (NVAPI {drs.LastError})");
+            else
+            {
+                output.WriteLine($"  {settings.Count} settings (location 0 this profile, 1 global, 2 base, 3 default; type 0 dword, 1 binary, 2 string, 3 wstring)");
+                foreach (var s in settings.OrderBy(s => s.Id))
+                    output.WriteLine($"  0x{s.Id:X8} type {s.Type} loc {s.Location} predef-current {(s.IsCurrentPredefined ? 1 : 0)} " +
+                        $"current {s.Current} predefined {(s.IsPredefinedValid ? s.Predefined : "-")} name \"{s.Name}\"");
+            }
+        }
+        var ids = NvDrs.AvailableSettingIds();
+        output.WriteLine($"driver knows {ids.Count} setting ids; names matching {string.Join(", ", SmoothMotionWords.Select(w => $"\"{w}\""))}:");
+        foreach (var id in ids.OrderBy(i => i))
+            if (NvDrs.SettingName(id) is { } name && SmoothMotionWords.Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase)))
+                output.WriteLine($"  0x{id:X8} \"{name}\"");
+        return 0;
     }
 
     static string Show(DrsValue? v) => v == null ? "unset" : $"0x{v.Value:X}{(v.UserSet ? "" : " (driver default)")}";
