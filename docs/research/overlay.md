@@ -28,6 +28,7 @@ The boot thread starts the overlay thread only when `[overlay] enabled = 1` (def
 | 7 | WorldChrMan static is `exe+0x477FDB8` on 1.15.2, so the AOB result can anchor the build | **Observed by others** | practice tool base addresses; the AOB is SoulMemory's |
 | 8 | Calling the Travel opener from the Present hook is safe | **Inferred** | the practice tool calls it from its hudhook render callback |
 | 9 | While the panel is open the game must get no input | **Observed** 2026-10-30 on Michael's PC: without a gate, clicks became attacks, Space dodged, and DS3 re-centred the cursor every frame so the panel could not be clicked in the world. Fixed by `gamegate.cpp` (DirectInput 8 GetDeviceState/GetDeviceData zeroed, SetCursorPos/ClipCursor and GetAsyncKeyState/GetKeyState ignored for callers outside dscboot.dll). The Wine smoke test reproduces both faults with the gate off and passes with it on. **Observed** later by Michael: moving the mouse over the panel still turned the camera, so the game also reads mouse motion another way (raw input or cursor deltas, **inferred**). The gate now also neutralises GetRawInputData (mouse deltas and buttons, keyboard keys), empties GetRawInputBuffer and freezes GetCursorPos for the game; the fake reads raw mouse in its message loop and sees 0 motion while open. Real-game re-test pending |
+| 10 | DS3 player position at `[[PlayerIns+0x1F90]+0x68]+0x80` (x, y, z floats) and the current map block id | **Inferred** (cheat-table layout: ChrModules, then the physics module); the map block field is **unknown**. `[minimap] probe=1` logs four position chains and every map-id-shaped int (e.g. 40000000) in PlayerIns every 2 s, so one walk in the real game settles both. Until then `map_chain` is empty and the minimap shows "Map unavailable" |
 | 10 | dscboot's hooks coexist with ModEngine 0.1.13 (BonfireCollection), Steam's overlay and Seamless Co-op | **Inferred** | MinHook chains on an existing hook; Steam hooks Present too |
 | 11 | d3dcompiler_47.dll is present when the overlay is on (ImGui compiles its shaders at start-up) | **Observed by others** | ships with Windows 10 and 11; loaded at run time, and the overlay logs ImGui init failed if it is missing |
 | 12 | DSR and DS2 have equivalent rest, Travel and quit hooks | **Unknown** | after DS3. Both render with D3D11, so the drawing code carries over |
@@ -89,3 +90,29 @@ The overlay runs only when the launcher wrote `enabled = 1`, which it does only 
 - FrankvdStam, SoulSplitter / SoulMemory (GPL-3.0, patterns used as facts): https://github.com/FrankvdStam/SoulSplitter
 - Dear ImGui (MIT), vendored at `native/AutoBoot/vendor/imgui`: https://github.com/ocornut/imgui
 - MinHook (BSD-2): https://github.com/TsudaKageyu/minhook
+
+
+## Minimap HUD (2026-10-30)
+
+Michael asked for a permanent minimap in the top-right corner of all three games. It lives in
+dscboot.dll (minimap.cpp, minimap_data.cpp), is drawn by the same ImGui layer as the panel,
+and is on by default; F3 hides and shows it, `[minimap] enabled=0` turns it off. Maps come
+from the launcher's map export (map thread):
+`%LocalAppData%\DSCollection\maps\<game>\<mapid>.minimap.txt` with
+`map <mapid> <minX> <maxZ> <metresPerPixel> <width> <height>` and one
+`floor <index> <minY> <maxY> <png>` per height band; pixel = ((x - minX)/mpp, (maxZ - z)/mpp);
+the floor is the one whose [minY-2, maxY+2] holds the player's y, else the nearest. PNGs are
+decoded with Windows' own WIC on the overlay thread and uploaded on the render thread. The
+arrow points where the player last moved (no heading offset needed). DS3 only for now, like
+the rest of the overlay; position and block chains are ini settings (`pos_chain`,
+`map_chain`) until row 10 is observed.
+
+## Launcher over the game (2026-10-30)
+
+Michael chose the launcher window itself as the rich overlay. With the launcher linked and
+advertising `launcher <pid> travel,overlay`, F1 blocks the game's input, allows the
+launcher to take the foreground and sends `overlay open launcher <x> <y> <w> <h> <hwnd>`;
+the launcher covers the game's window and comes to the front. `overlay_close` (Back to
+game), the game regaining the foreground, or the launcher going away return to the game.
+A windowed game is made borderless at its monitor's size (`borderless=1`); exclusive
+fullscreen keeps the built-in panel. `mode=panel` turns launcher mode off.

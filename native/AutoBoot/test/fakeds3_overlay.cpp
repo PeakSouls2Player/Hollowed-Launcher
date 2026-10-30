@@ -9,6 +9,7 @@
 // (test/overlay-smoke.sh) while the toast and the panel are up.
 #include <windows.h>
 #include <d3d11.h>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
@@ -49,6 +50,8 @@ static uint8_t* g_worldChrManObj;
 static int32_t* g_anim;
 static uint8_t* g_menuManObj;
 
+static float* g_pos = nullptr;
+
 static bool PlantStatics() {
     uintptr_t lo = (uintptr_t)g_image, hi = lo + sizeof(g_image);
     uintptr_t base = (uintptr_t)GetModuleHandleW(nullptr);
@@ -67,6 +70,12 @@ static bool PlantStatics() {
     *(uint8_t**)(g_playerIns + 0x1f90) = animModule;
     *(uint8_t**)(animModule + 0x80) = animState;
     g_anim = (int32_t*)(animState + 0xC8);
+    // Minimap: position at [[PlayerIns + 0x1F90] + 0x68] + 0x80 (the overlay's default chain)
+    // and a map id at PlayerIns + 0x1E00 (the smoke test's ini points map_chain there).
+    uint8_t* physics = (uint8_t*)Alloc(0x1000);
+    *(uint8_t**)(animModule + 0x68) = physics;
+    g_pos = (float*)(physics + 0x80);
+    *(int32_t*)(g_playerIns + 0x1E00) = 40000000;
     *(uint8_t**)Exe(kWorldChrMan) = g_worldChrManObj;
     *(uint8_t**)Exe(kMenuMan) = g_menuManObj;
 
@@ -307,6 +316,11 @@ int main() {
             SetPlayer(false);  // the title screen
             quitAt = 0;
         }
+        // Walk a slow circle around (0, 0, 0) of m40_00_00_00, so the minimap scrolls.
+        float angle = (float)t / 4000.0f;
+        g_pos[0] = 30.0f * cosf(angle);
+        g_pos[1] = 1.0f;
+        g_pos[2] = 30.0f * sinf(angle);
         // Background shifts colour slowly, like a scene.
         float shade = 0.08f + 0.04f * (float)((t / 40) % 100) / 100.0f;
         float color[4] = {shade * 1.6f, shade * 1.1f, shade * 0.8f, 1.0f};

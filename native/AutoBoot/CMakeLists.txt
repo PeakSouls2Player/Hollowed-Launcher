@@ -39,11 +39,13 @@ add_library(dscboot SHARED
   src/input.cpp
   src/memory.cpp
   src/overlay.cpp
+  src/minimap.cpp
+  src/minimap_data.cpp
   src/overlay_model.cpp
   src/pipe.cpp)
 # No D3D import libraries: d3d11.dll and d3dcompiler_47.dll are loaded at run time by the
 # overlay (overlay.cpp, d3d_runtime.cpp), so a plain boot does not depend on them.
-target_link_libraries(dscboot PRIVATE minhook imgui dwmapi ole32)
+target_link_libraries(dscboot PRIVATE minhook imgui dwmapi ole32 uuid)
 target_compile_definitions(dscboot PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 set_target_properties(dscboot PROPERTIES PREFIX "" OUTPUT_NAME "dscboot")
 

@@ -10,6 +10,7 @@
 
 #include "gamecalls.h"
 #include "gamegate.h"
+#include "minimap.h"
 #include "games.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -92,9 +93,11 @@ static Config LoadConfig() {
 static Config g_config;
 static std::atomic<bool> g_configLoaded{false};
 
+// The overlay thread also runs for the minimap alone ([minimap] enabled=1, [overlay] off):
+// then F1 and the panel stay off.
 bool Enabled() {
     if (!g_configLoaded.exchange(true)) g_config = LoadConfig();
-    return g_config.enabled;
+    return g_config.enabled || minimap::Enabled();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -368,7 +371,8 @@ static void SetOpen(bool open) {
 
 static void DrawToast(const Model& model) {
     ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 24, 24), ImGuiCond_Always, ImVec2(1, 0));
+    float top = minimap::BottomEdge(io.DisplaySize.y);
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 24, top > 0 ? top + 8 : 24), ImGuiCond_Always, ImVec2(1, 0));
     ImGui::SetNextWindowBgAlpha(0.85f);
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                              ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing;
@@ -619,12 +623,14 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 g_open = false;
                 SetOpen(true);
             }
-        } else {
+        } else if (g_config.enabled) {
             HandleToggles();
         }
+        minimap::HandleHotkey(keyboard::GameHasFocus());
         bool toast = g_config.toast && g_resting && !g_open;
         bool panel = g_open && !g_launcherShown;
-        if (panel || toast || g_travelling) {
+        bool hud = minimap::Visible() && !g_open && !g_travelling;
+        if (panel || toast || g_travelling || hud) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -635,7 +641,12 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             {
                 std::lock_guard<std::mutex> lock(g_modelMutex);
                 if (panel || g_travelling) DrawPanel(*g_model);
-                else DrawToast(*g_model);
+                else if (toast) DrawToast(*g_model);
+            }
+            if (hud) {
+                ImGui::PushFont(g_bodyFont ? g_bodyFont : ImGui::GetFont());
+                minimap::Draw(g_device);
+                ImGui::PopFont();
             }
             ImGui::Render();
             ID3D11RenderTargetView* oldRtv = nullptr;
@@ -825,6 +836,7 @@ DWORD WINAPI Run(LPVOID) {
 
         if (g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
+        minimap::Tick(GameName(g_game));
         int anim = calls::CurrentAnimation();
 
         if (g_learnRequest.exchange(false)) {

@@ -61,6 +61,14 @@ std::string Describe() { return g_describe; }
 
 static uintptr_t Exe(uintptr_t rva) { return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + rva; }
 
+uintptr_t PlayerIns() {
+    if (!g_build) return 0;
+    uintptr_t world = 0, player = 0;
+    if (!ReadPtr(Exe(g_build->worldChrMan), world) || !world) return 0;
+    if (!ReadPtr(world + 0x80, player)) return 0;
+    return player;
+}
+
 int32_t CurrentAnimation() {
     if (!g_build) return -1;
     // [[[[WorldChrMan] + 0x80] + animOffset] + 0x80] + 0xC8 = current animation id.
