@@ -18,16 +18,21 @@ public sealed partial class PartMeshes
     // The sea (DS2 Water[DSB][M]): its texture drifting slowly, a calm glossy surface that takes the sun and sky.
     const string SeaShader = """
         shader_type spatial;
-        render_mode cull_disabled;
+        render_mode cull_disabled, fog_disabled;
         uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform bool has_normal = false;
-        uniform vec3 deep : source_color = vec3(0.16, 0.2, 0.22);
+        uniform vec3 deep : source_color = vec3(0.13, 0.17, 0.2);
+        uniform vec3 horizon : source_color = vec3(0.58, 0.58, 0.56);
         void fragment() {
             vec2 drift = vec2(TIME * 0.004, TIME * 0.0025);
             vec3 a = texture(albedo_tex, UV + drift).rgb;
             float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-            ALBEDO = mix(a, deep, 0.35) * 0.8;
+            // The sea's own colour is deep blue-grey; its texture only breaks it up. Out of the scene's fog (which would
+            // turn kilometres of water into one flat sheet of haze), it pales toward the horizon by itself.
+            float detail = dot(a, vec3(0.3, 0.59, 0.11));
+            float dist = length(VERTEX);
+            ALBEDO = mix(deep * (0.7 + 0.6 * detail), horizon, 1.0 - exp(-dist * 0.0012));
             if (has_normal) {
                 NORMAL_MAP = normalize(texture(normal_tex, UV * 1.7 + drift * 3.0).rgb + texture(normal_tex, UV * 0.6 - drift * 2.0).rgb - 0.5);
                 NORMAL_MAP_DEPTH = 0.6;
@@ -177,7 +182,8 @@ public sealed partial class PartMeshes
                               : _pictureShader ??= new Shader { Code = PictureShader },
             };
             if (info?.Albedo is string pa && Texture(model, pa, normalMap: false, keepAlpha: true) is { } pt) picture.SetShaderParameter("albedo_tex", pt);
-            picture.SetShaderParameter("cutout", cutout || (blend && !soft));
+            // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
+            picture.SetShaderParameter("cutout", !soft);
             picture.SetShaderParameter("tint", m.Colors != null);
             return picture;
         }

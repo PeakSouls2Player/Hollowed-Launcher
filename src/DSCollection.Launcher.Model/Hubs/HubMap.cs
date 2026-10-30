@@ -343,12 +343,14 @@ public static class HubMaps
 
     /// <summary>
     /// Drops the meshes the game never draws: those textured "dummy" (DS2's Majula has two, m2000/m2001, that cover
-    /// the sea in a flat tan sheet when drawn).
+    /// the sea in a flat tan sheet when drawn), and the unlit fog cards (NoLit fog_*), which the game blends in its own
+    /// way and which come out as flat grey slabs across the sky here; the scene's own haze stands in for them.
     /// </summary>
     static PartModel WithoutHelpers(PartModel model)
     {
-        bool Helper(PartMesh m) => m.Material < model.Materials.Count
-            && string.Equals(model.Materials[m.Material].Albedo, "dummy", StringComparison.OrdinalIgnoreCase);
+        bool Helper(PartMesh m) => m.Material < model.Materials.Count && model.Materials[m.Material] is var mat
+            && (string.Equals(mat.Albedo, "dummy", StringComparison.OrdinalIgnoreCase)
+                || mat.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) && (mat.Albedo ?? "").StartsWith("fog_", StringComparison.OrdinalIgnoreCase));
         if (!model.Meshes.Any(Helper)) return model;
         return new PartModel
         {
