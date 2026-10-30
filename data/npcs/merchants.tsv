@@ -4,8 +4,10 @@ game	id	name	model	where	note
 # model: a data/codex/models.tsv title (its chr or armoured human, posed idle), "chr cXXXX" (a creature, posed by
 # data/ref/poses/codex/<game>-cXXXX.tsv), "human <id>" (DSR/DS3 CharaInitParam row; DS2 data/codex/ds2-npc-gear.tsv row),
 # or "-" when the game has no figure of their own to show. note: one line on what is easy to miss, or empty.
+# Stand-ins: DS2's Lonesome Gavlan has no chr in SotFS's files (EnemyParam 7260xx, no c7260); he stands as a Gyrm (c1340),
+# his people. Eingyi is the egg-burdened body of c3210 (the Egg Carrier model, its egg sack in mesh group 0).
 dsr	undead-merchant-male	Undead Merchant	chr c2510	Undead Burg, past the first bonfire	Keys, boxes and the basics of a first build.
-dsr	undead-merchant-female	Undead Merchant	-	Lower Undead Burg, near the way down to the Depths	Moss clumps, resins and a single Humanity.
+dsr	undead-merchant-female	Undead Merchant	chr c2511	Lower Undead Burg, near the way down to the Depths	Moss clumps, resins and a single Humanity.
 dsr	andre	Andre of Astora	Andre of Astora	Undead Parish, below the church	Also reinforces and repairs; the only Crest of Artorias.
 dsr	crestfallen-merchant	Crestfallen Merchant	Crestfallen Merchant	Sen's Fortress, on a ledge off the cage elevator	Two Stoneplate rings, Catarina and Balder armor.
 dsr	domhnall	Domhnall of Zena	Domhnall of Zena	The Depths, then Firelink Shrine	Sells the armor of the bosses and wanderers who have fallen.
@@ -17,12 +19,12 @@ dsr	logan	Big Hat Logan	Big Hat Logan	Firelink Shrine, then the Duke's Archives	
 dsr	dusk	Dusk of Oolacile	Dusk of Oolacile	Darkroot Basin	Free her from the Golden Crystal Golem.
 dsr	ingward	Ingward	Ingward	New Londo Ruins, in the tower	Also lifts curses for one Humanity.
 dsr	laurentius	Laurentius of the Great Swamp	Laurentius of the Great Swamp	The Depths, then Firelink Shrine	Also upgrades Pyromancy Flames.
-dsr	eingyi	Eingyi	-	Quelaag's Domain, at the Fair Lady	
+dsr	eingyi	Eingyi	chr c3210[0]	Quelaag's Domain, at the Fair Lady	
 dsr	quelana	Quelana of Izalith	Quelana of Izalith	Blighttown swamp, after Quelaag falls	Appears once your Pyromancy Flame is +10.
 dsr	petrus	Petrus of Thorolund	Petrus of Thorolund	Firelink Shrine	Miracles of the Way of White.
 dsr	rhea	Rhea of Thorolund	human 6070	Firelink Shrine	
 dsr	oswald	Oswald of Carim	Oswald of Carim	Undead Parish belfry	Absolves sin as well as sells.
-dsr	kaathe	Darkstalker Kaathe	-	The Abyss, below New Londo	Only after joining the Darkwraiths.
+dsr	kaathe	Darkstalker Kaathe	chr c5330	The Abyss, below New Londo	Only after joining the Darkwraiths.
 dsr	giant-blacksmith	Giant Blacksmith	chr c2860	Anor Londo, past the rafters	Also reinforces weapons, twinkling titanite included.
 dsr	vamos	Vamos	Vamos	Catacombs, past the pit	Also forges fire weapons.
 dsr	chester	Marvelous Chester	Marvelous Chester	Royal Wood, Oolacile	His prices are steep; Humanity in stock.
@@ -31,10 +33,10 @@ dsr	gough	Hawkeye Gough	Hawkeye Gough	Oolacile Township, atop the tower	Reached 
 ds2	melentia	Merchant Hag Melentia	Merchant Hag Melentia	Forest of Fallen Giants, then Majula	Sells the gear of NPCs who have died.
 ds2	lenigrast	Blacksmith Lenigrast	Blacksmith Lenigrast	Majula	Buy Lenigrast's Key from Melentia to open his shop.
 ds2	mcduff	Steady Hand McDuff	Steady Hand McDuff	The Lost Bastille	Light his forge with the Dull Ember.
-ds2	gavlan	Lonesome Gavlan	-	Harvest Valley, then Doors of Pharros	
+ds2	gavlan	Lonesome Gavlan	chr c1340	Harvest Valley, then Doors of Pharros	
 ds2	chloanne	Stone Trader Chloanne	Stone Trader Chloanne	Huntsman's Copse, then Majula	Her ores grow with every great foe felled.
 ds2	maughlin	Maughlin the Armourer	human 7610	Majula	Spend souls with him and his stock grows.
-ds2	rosabeth	Rosabeth of Melfia	-	Forest of Fallen Giants	Free her with a Fragrant Branch of Yore.
+ds2	rosabeth	Rosabeth of Melfia	human 7630	Forest of Fallen Giants	Free her with a Fragrant Branch of Yore.
 ds2	straid	Straid of Olaphis	Straid of Olaphis	Lost Bastille, Servants' Quarters	Unpetrify him with a Fragrant Branch of Yore.
 ds2	carhillion	Carhillion of the Fold	Carhillion of the Fold	No-man's Wharf	
 ds2	licia	Licia of Lindeldt	Licia of Lindeldt	Heide's Tower of Flame, then Majula	

@@ -4,9 +4,10 @@ namespace DSCollection.Launcher.Model.Models;
 
 /// <summary>
 /// One armoured human of a boss fight, in the gear the game gives them: DS3 EquipParamProtector / EquipParamWeapon
-/// rows, or DS2 part model numbers (hd_XXXX_m, wp_XXXX_m). Empty slots are bare or empty-handed.
+/// rows, or DS2 part model numbers (hd_XXXX_m, wp_XXXX_m). Empty slots are bare or empty-handed. DS2 figures may be
+/// <paramref name="Female"/> (the _f parts and body) and name their own <paramref name="Face"/> (fc_XXXX).
 /// </summary>
-public sealed record HumanFigure(string Name, int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left);
+public sealed record HumanFigure(string Name, int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left, bool Female = false, int? Face = null);
 
 /// <summary>
 /// data/bosses/humans.tsv: the bosses that are armoured humans rather than creatures (Halflight, the Prowling Magus,

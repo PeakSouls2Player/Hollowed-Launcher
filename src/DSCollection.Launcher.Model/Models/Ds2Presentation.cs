@@ -83,14 +83,22 @@ public sealed class Ds2CharacterAssembler
     /// <summary>The NPC head drawn for the character (face, eyes, brows, beard and hair in one DS2 part).</summary>
     public string Face { get; set; } = "FC_8100_M";
 
+    /// <summary>The stock face for a woman (DS2's female preset head).</summary>
+    public string FemaleFace { get; set; } = "FC_8120_F";
+
     /// <summary>The pose used when <see cref="Assemble"/> is given none.</summary>
     public Pose RestPose { get; set; } = Pose.Ds2Rest;
 
     /// <param name="modelNumbers">The ids are DS2's own part model numbers (hd_XXXX_m, wp_XXXX_m: an NPC's gear, the
     /// Bosses page's armoured humans), not DS3 items to look up in GearPort's table.</param>
+    /// <param name="female">The _f parts and bare body (Rosabeth's dress is only bd_7630_f), each falling back to _m.</param>
+    /// <param name="faceId">An NPC's own face part number (fc_7630_f), instead of <see cref="Face"/>.</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
-        Appearance? look = null, bool modelNumbers = false)
+        Appearance? look = null, bool modelNumbers = false, bool female = false, int? faceId = null)
     {
+        string sex = female ? "f" : "m";
+        PartModel? Gendered(string folder, string prefix, int model) =>
+            LoadPart(folder, $"{prefix}_{model:D4}_{sex}") ?? (female ? LoadPart(folder, $"{prefix}_{model:D4}_m") : null);
         pose ??= RestPose;
         var skeleton = _skeleton.Value;
         var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
@@ -118,15 +126,18 @@ public sealed class Ds2CharacterAssembler
         {
             int? model = id is int v ? modelNumbers ? v : _map.Armor(v) : null;
             if (id is int missing && model == null) notes.Add($"{slot}: no DS2 version of armor {missing} in GearPort's table");
-            var part = model is int m ? LoadPart(folder, $"{prefix}_{m:D4}_m") : null;
-            if (model is int mm && part == null) notes.Add($"{slot}: {prefix}_{mm:D4}_m.bnd not found");
-            if (part == null && slot != SlotKind.Head) part = LoadPart(folder, $"{prefix}_{Bare:D4}_m");
+            var part = model is int m ? Gendered(folder, prefix, m) : null;
+            if (model is int mm && part == null) notes.Add($"{slot}: {prefix}_{mm:D4}_{sex}.bnd not found");
+            if (part == null && slot != SlotKind.Head) part = Gendered(folder, prefix, Bare);
             if (part == null) continue;
             if (slot == SlotKind.Head) helm = part;
             Add(slot.ToString(), part, Matrix4x4.Identity);
         }
 
-        if (LoadPart("face", Face) is { } face)
+        // An NPC's own face, else the stock one (a woman's for a woman).
+        var facePart = (faceId is int own ? Gendered("face", "fc", own) : null)
+                       ?? (female ? LoadPart("face", FemaleFace) : null) ?? LoadPart("face", Face);
+        if (facePart is { } face)
         {
             // Hair always goes under a helmet; the rest of the head shows where the helmet leaves it bare.
             var cover = helm != null ? new HelmCover(helm) : null;

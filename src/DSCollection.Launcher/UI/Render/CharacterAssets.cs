@@ -217,7 +217,7 @@ public static class CharacterAssets
             {
                 var f = figures[i];
                 AssembledCharacter one = game == Game.Ds2 && _ds2.Value is { } ds2
-                    ? ds2.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, On(Game.Ds2, Pose.Ds3Idle), Appearance.Default, modelNumbers: true)
+                    ? ds2.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, On(Game.Ds2, Pose.Ds3Idle), Appearance.Default, modelNumbers: true, female: f.Female, faceId: f.Face)
                     : assembler.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, Pose.Ds3Idle, Appearance.Default);
                 var shift = System.Numerics.Matrix4x4.CreateTranslation((i - (figures.Count - 1) / 2f) * Gap, 0, 0);
                 parts.AddRange(one.Parts.Select(p => p with { Transform = p.Transform * shift }));

@@ -100,6 +100,50 @@ public static class CodexModelAssets
         return Math.Max(length, MathF.Sqrt(length * reference));
     }
 
+    /// <summary>
+    /// A shield stood up to face the camera: a plate-shaped part (its thinnest side under a third of its middle one,
+    /// the middle at least half its longest) is turned so its longest side is vertical and its face points at the
+    /// viewer. Shield parts lie as the hand holds them, so on the stage they lay flat on their long side.
+    /// </summary>
+    public static PartModel Upright(PartModel part)
+    {
+        var size = SizeOf(part);
+        float[] s = [size.X, size.Y, size.Z];
+        var order = new[] { 0, 1, 2 }.OrderBy(i => s[i]).ToArray(); // thinnest, middle, longest
+        if (s[order[0]] > s[order[1]] / 3 || s[order[1]] < s[order[2]] / 2) return part;
+        // Rows: where each axis goes. Longest -> Y, thinnest -> Z, middle -> X, kept a rotation (no mirror).
+        var to = new System.Numerics.Vector3[3];
+        to[order[2]] = System.Numerics.Vector3.UnitY;
+        to[order[0]] = System.Numerics.Vector3.UnitZ;
+        to[order[1]] = System.Numerics.Vector3.UnitX;
+        System.Numerics.Matrix4x4 Rows() => new(to[0].X, to[0].Y, to[0].Z, 0, to[1].X, to[1].Y, to[1].Z, 0, to[2].X, to[2].Y, to[2].Z, 0, 0, 0, 0, 1);
+        if (Rows().GetDeterminant() < 0) to[order[1]] = -System.Numerics.Vector3.UnitX;
+        var m = Rows();
+        var meshes = part.Meshes.Select(mesh =>
+        {
+            var pos = (float[])mesh.Positions.Clone();
+            var nrm = (float[])mesh.Normals.Clone();
+            var tan = (float[])mesh.Tangents.Clone();
+            for (int i = 0; i * 3 + 2 < pos.Length; i++)
+            {
+                var p = System.Numerics.Vector3.Transform(new(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), m);
+                pos[i * 3] = p.X; pos[i * 3 + 1] = p.Y; pos[i * 3 + 2] = p.Z;
+                if (i * 3 + 2 < nrm.Length)
+                {
+                    var n = System.Numerics.Vector3.TransformNormal(new(nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]), m);
+                    nrm[i * 3] = n.X; nrm[i * 3 + 1] = n.Y; nrm[i * 3 + 2] = n.Z;
+                }
+                if (i * 4 + 3 < tan.Length)
+                {
+                    var t = System.Numerics.Vector3.TransformNormal(new(tan[i * 4], tan[i * 4 + 1], tan[i * 4 + 2]), m);
+                    tan[i * 4] = t.X; tan[i * 4 + 1] = t.Y; tan[i * 4 + 2] = t.Z;
+                }
+            }
+            return mesh with { Positions = pos, Normals = nrm, Tangents = tan };
+        }).ToList();
+        return new PartModel { Name = part.Name, Meshes = meshes, Materials = part.Materials, Textures = part.Textures, NodeNames = part.NodeNames, NodeParents = part.NodeParents };
+    }
+
     /// <summary>An item drawn in 3D: its part, and whether that is its own game's (false: its DS3 counterpart).</summary>
     public sealed record ItemModel(PartModel Part, bool Own);
 
@@ -156,7 +200,7 @@ public static class CodexModelAssets
             {
                 var f = g.First();
                 static int? Id(string s) => int.TryParse(s.Trim(), out int v) ? v : null;
-                return new HumanFigure(f[1], Id(f[2]), Id(f[3]), Id(f[4]), Id(f[5]), Id(f[6]), Id(f[7]));
+                return new HumanFigure(f[1], Id(f[2]), Id(f[3]), Id(f[4]), Id(f[5]), Id(f[6]), Id(f[7]), Female: f.Length > 8 && f[8].Trim() == "f", Face: f.Length > 9 ? Id(f[9]) : null);
             }));
 
     /// <summary>A table's rows split on tabs, without comments or its header (the line starting with <paramref name="header"/>).</summary>

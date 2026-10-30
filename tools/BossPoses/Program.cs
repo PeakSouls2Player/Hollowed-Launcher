@@ -63,7 +63,8 @@ string Find(string file) => dirs.Select(d => Path.Combine(d, file)).FirstOrDefau
 
 (string, float, List<(string, Matrix4x4)>) Dsr(string chr, bool still)
 {
-    var ani = BND3.Read(Find(chr + ".anibnd.dcx"));
+    // A variant without an anibnd (c2511, the female Undead Merchant) moves with its base chr's (c2510).
+    var ani = BND3.Read(dirs.Select(d => Path.Combine(d, chr + ".anibnd.dcx")).FirstOrDefault(File.Exists) ?? Find(chr[..^1] + "0.anibnd.dcx"));
     var skel = Ds1AnimBridge.ReadSkeleton(new HkTagfile(FileNamed(ani, "skeleton.hkx")!));
     var (name, bytes) = PickClip(ani, n => n.StartsWith("a00_") && int.TryParse(n[4..8], out int id) ? id : -1, still, Chosen(chr));
     var anim = new HkSplineAnim(new HkTagfile(bytes));
@@ -76,12 +77,15 @@ string Find(string file) => dirs.Select(d => Path.Combine(d, file)).FirstOrDefau
 // - DSR c5390 (the Four Kings): their attack clips stretch the limbs through translation tracks (an arm became a 6 m
 //   pole, the legs stilts); their rotations alone keep the body's own proportions.
 // - DSR c2360 (Smough): a00_3000 rolls him onto his back mid-swing; a00_3004's overhead hammer keeps him upright.
+// - DSR c5330 (Frampt and Kaathe): the idle's translations sink the serpent into its hole, leaving only the mound;
+//   its rotations alone rear him up, head bowed to speak.
 static ClipChoice? Chosen(string chr)
 {
     var known = new Dictionary<string, ClipChoice>
     {
         ["c5390"] = new("a00_3000", null, true),
         ["c2360"] = new("a00_3004", null, false),
+        ["c5330"] = new("a00_0000", null, true),
     };
     var env = Environment.GetEnvironmentVariable("BOSSPOSE_CLIP");
     float? frame = float.TryParse(Environment.GetEnvironmentVariable("BOSSPOSE_FRAME"), NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? f : null;

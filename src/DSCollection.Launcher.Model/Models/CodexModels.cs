@@ -82,7 +82,8 @@ public sealed class CharaInitGear
             // Weapon rows carry their upgrade in the last two digits (DSR also its infusion in the hundreds).
             return weapon ? v - v % 100 : v;
         }
-        return new HumanFigure(name, Cell("equip_Helm", false), Cell("equip_Armor", false), Cell("equip_Gaunt", false), Cell("equip_Leg", false),
+        // DSR's paramdef spells the chest slot equip_Armer: read as equip_Armor, every DSR NPC stood bare-chested.
+        return new HumanFigure(name, Cell("equip_Helm", false), Cell("equip_Armor", false) ?? Cell("equip_Armer", false), Cell("equip_Gaunt", false), Cell("equip_Leg", false),
             Cell("equip_Wep_Right", true), Cell("equip_Wep_Left", true));
     }
 
