@@ -153,10 +153,15 @@ public partial class LoreView : HBoxContainer
         bool unlocked = codex.IsUnlocked(e);
         Heading($"{WorldStyle.For(e.Game).Title}  ·  {CategoryName(e.Category).ToUpperInvariant()}{(unlocked ? "" : "  ·  NOT FOUND YET")}", e.Name);
         if (e.Effect is { Length: > 0 } effect) _content.AddChild(CodexUi.Wrapped(effect, "ItalicLabel"));
+        var row = Ui.HBox(20);
+        var icon = CodexUi.Picture(new Vector2(160, 160));
+        row.AddChild(icon);
         var text = CodexUi.Rich(21, selectable: true);
         text.Text = Wikitext.Escape(e.Text);
         if (!unlocked) text.Modulate = new Color(1, 1, 1, 0.75f);
-        _content.AddChild(text);
+        row.AddChild(text);
+        _content.AddChild(row);
+        Picture(e, icon);
         Links(e.Name, e.Game, codex.Counterparts(e).ToList());
     }
 
@@ -165,12 +170,20 @@ public partial class LoreView : HBoxContainer
         if (_codex is not { } codex) return;
         ClearPane();
         Heading($"{WorldStyle.For(b.Boss.Game).Title}  ·  {b.Boss.Area.ToUpperInvariant()}  ·  {(b.Boss.Felled ? "FELLED" : "NOT YET FELLED")}", b.Boss.Name);
+        var portrait = CodexUi.Picture(new Vector2(560, 300));
+        _content.AddChild(portrait);
+        _page.LoadPicture(b.Boss.Name, b.Boss.Game, portrait);
         if (b.Soul != null && (b.Boss.Felled || _spoilers.ButtonPressed))
         {
             _content.AddChild(Ui.Label(b.Soul.Name.ToUpperInvariant(), "Caption"));
+            var row = Ui.HBox(20);
+            var icon = CodexUi.Picture(new Vector2(120, 120));
+            row.AddChild(icon);
             var text = CodexUi.Rich(21);
             text.Text = Wikitext.Escape(b.Soul.Text);
-            _content.AddChild(text);
+            row.AddChild(text);
+            _content.AddChild(row);
+            Picture(b.Soul, icon);
         }
         else if (b.Soul != null)
             _content.AddChild(CodexUi.Wrapped("Fell this lord to read their soul's story.", "ItalicLabel"));
@@ -191,6 +204,24 @@ public partial class LoreView : HBoxContainer
         row.AddChild(Ui.Spacer());
         row.AddChild(CodexUi.SmallButton("Read on the wiki", () => _page.OpenWikiPage(name, game)));
         _content.AddChild(row);
+    }
+
+    /// <summary>
+    /// The item's picture: the game's own menu icon when the unpacked data has it (DS3), otherwise the main picture
+    /// of the item's wiki page (cached on this PC). The game icon wins whichever arrives first.
+    /// </summary>
+    void Picture(LoreEntry e, TextureRect icon)
+    {
+        bool fromGame = false;
+        if (e.Game == Game.Ds3 && e.Category != ItemCategory.Spell)
+            Inventory.InventoryData.Icon(e.Game, new InventoryItem(e.Category, e.Id, 1), tex =>
+            {
+                if (!IsInstanceValid(icon)) return;
+                fromGame = true;
+                icon.Texture = tex;
+                icon.Visible = true;
+            });
+        if (!fromGame) _page.LoadPicture(e.Name, e.Game, icon, () => fromGame);
     }
 
     static string CategoryName(ItemCategory c) => c switch

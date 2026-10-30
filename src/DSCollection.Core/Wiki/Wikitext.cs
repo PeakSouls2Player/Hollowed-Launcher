@@ -9,12 +9,16 @@ namespace DSCollection.Core.Wiki;
 /// <param name="Infobox">The page's infobox as (label, BBCode value) pairs, in the wiki's order.</param>
 /// <param name="Summary">The first paragraph as plain text, for search results.</param>
 /// <param name="Links">Titles of the wiki pages this page links to.</param>
+/// <param name="Images">File names of the page's images ("Siegward.png", no "File:"), the infobox's main image first.</param>
 public sealed record WikiDocument(
     string Bbcode,
     IReadOnlyList<(string Label, string Value)> Infobox,
     string Summary,
     IReadOnlyList<string> Sections,
-    IReadOnlyList<string> Links);
+    IReadOnlyList<string> Links)
+{
+    public IReadOnlyList<string> Images { get; init; } = [];
+}
 
 /// <summary>
 /// Turns MediaWiki wikitext into BBCode. Not a full MediaWiki parser: templates are not expanded (the importer
@@ -31,6 +35,9 @@ public static partial class Wikitext
     public static WikiDocument Render(string wikitext)
     {
         var ctx = new Context();
+        // Gallery pictures are dropped from the text below; keep their file names first.
+        foreach (Match g in Gallery().Matches(wikitext))
+            ctx.Images.AddRange(FileNames().Matches(g.Groups[1].Value).Select(m => m.Value));
         string text = Clean(wikitext);
         text = ExtractBlocks(text, ctx, topLevel: true);
 
@@ -88,7 +95,8 @@ public static partial class Wikitext
         }
         FlushPara();
         string result = MultiBlank().Replace(sb.ToString(), "\n\n").Trim();
-        return new WikiDocument(result, ctx.Infobox, summary ?? "", ctx.Sections, ctx.Links.Distinct().ToList());
+        var images = ctx.MainImages.Concat(ctx.Images).Select(NormalizeFile).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return new WikiDocument(result, ctx.Infobox, summary ?? "", ctx.Sections, ctx.Links.Distinct().ToList()) { Images = images };
     }
 
     /// <summary>BBCode or wikitext down to plain words, for search snippets.</summary>
@@ -97,7 +105,7 @@ public static partial class Wikitext
     sealed class Context
     {
         public readonly List<(string, string)> Infobox = [];
-        public readonly List<string> Quotes = [], Tables = [], Sections = [], Links = [];
+        public readonly List<string> Quotes = [], Tables = [], Sections = [], Links = [], Images = [], MainImages = [];
     }
 
     static string Clean(string text)
@@ -195,7 +203,12 @@ public static partial class Wikitext
             foreach (var (key, value) in named)
             {
                 string v = InlineNested(value, ctx).Trim();
-                if (v.Length == 0 || IsImageKey(key)) continue;
+                if (IsImageKey(key))
+                {
+                    if (!CaptionKey().IsMatch(key)) ctx.MainImages.AddRange(FileNames().Matches(value).Select(m => m.Value));
+                    continue;
+                }
+                if (v.Length == 0) continue;
                 ctx.Infobox.Add((Label(key), v));
             }
             return "";
@@ -230,6 +243,24 @@ public static partial class Wikitext
     };
 
     static bool IsImageKey(string key) => ImageKey().IsMatch(key);
+
+    /// <summary>"File:Siegward_of_Catarina.png" -> "Siegward of Catarina.png", as the wiki's file title has it.</summary>
+    public static string NormalizeFile(string name)
+    {
+        string n = name.Trim().Replace('_', ' ');
+        int colon = n.IndexOf(':');
+        if (colon > 0 && n[..colon].Trim().ToLowerInvariant() is "file" or "image" or "media") n = n[(colon + 1)..].Trim();
+        return n.Length == 0 ? n : char.ToUpperInvariant(n[0]) + n[1..];
+    }
+
+    [GeneratedRegex(@"<gallery[^>]*>(.*?)</gallery>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex Gallery();
+
+    [GeneratedRegex(@"[^|\[\]{}<>\n=:]+\.(png|jpe?g|gif|webp)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex FileNames();
+
+    [GeneratedRegex(@"caption|alt", RegexOptions.IgnoreCase)]
+    private static partial Regex CaptionKey();
 
     /// <summary>"atk_physical" -> "Atk Physical".</summary>
     static string Label(string key)
@@ -410,7 +441,11 @@ public static partial class Wikitext
         bool special = lt.StartsWith("file:") || lt.StartsWith("image:") || lt.StartsWith("media:") || lt.StartsWith("category:");
         // [[:Category:Locations|location]] is a visible link in MediaWiki: keep its words (no page here to open).
         if (special && target.StartsWith(':')) return Inline(parts.Count > 1 ? string.Join("|", parts.Skip(1)) : PipeTrick(target), ctx);
-        if (special) return "";
+        if (special)
+        {
+            if (!lt.StartsWith("category:")) ctx.Images.Add(target.TrimStart(':')[(target.TrimStart(':').IndexOf(':') + 1)..]);
+            return "";
+        }
         // Interwiki and language links ("w:c:...", "es:...") have no page here: keep their words.
         bool interwiki = InterwikiPrefix().IsMatch(lt);
         string label = parts.Count > 1 ? string.Join("|", parts.Skip(1)) : target.TrimStart(':');

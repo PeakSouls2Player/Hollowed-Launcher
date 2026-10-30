@@ -106,6 +106,10 @@ public sealed class WikiStore
     }
 }
 
+/// <summary>Which pictures an import downloads: none, each page's main (infobox) picture, or every picture.
+/// Pictures not downloaded are fetched when their page is opened.</summary>
+public enum WikiImageScope { None, Main, All }
+
 /// <summary>Progress of an import: <paramref name="Done"/> of <paramref name="Total"/> in the current phase.</summary>
 public sealed record WikiImportProgress(string Phase, int Done, int Total, string? Detail = null);
 
@@ -118,7 +122,8 @@ public static class WikiImporter
     /// </summary>
     public static async Task<WikiSourceInfo> ImportAsync(
         WikiSource source, MediaWikiClient client, WikiStore store,
-        IProgress<WikiImportProgress>? progress = null, int? maxPages = null, CancellationToken ct = default)
+        IProgress<WikiImportProgress>? progress = null, int? maxPages = null, CancellationToken ct = default,
+        WikiImageScope images = WikiImageScope.Main)
     {
         var have = new Dictionary<string, WikiPage>(StringComparer.Ordinal);
         foreach (var p in store.LoadPages()) have[p.Title] = p;
@@ -153,6 +158,13 @@ public static class WikiImporter
         var keep = listed.Select(l => l.Title).ToHashSet(StringComparer.Ordinal);
         var info = Info(source, complete: maxPages == null, method: "api");
         store.Commit(have.Values.Where(p => keep.Contains(p.Title)), redirects, info);
+        if (images != WikiImageScope.None)
+        {
+            // Text first, so a stopped picture download still leaves a usable wiki; pictures resume on the next run.
+            var files = have.Values.Where(p => keep.Contains(p.Title))
+                .SelectMany(p => Wikitext.Render(p.Wikitext).Images.Take(images == WikiImageScope.All ? int.MaxValue : 1));
+            await new WikiImages(store).DownloadAsync(client, files, ct, progress);
+        }
         progress?.Report(new("Done", wanted.Count, wanted.Count));
         return store.LoadInfo()!;
     }

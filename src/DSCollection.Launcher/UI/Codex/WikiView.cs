@@ -153,9 +153,20 @@ public partial class WikiView : HBoxContainer
         _content.AddChild(title);
         _content.AddChild(Ui.Rule(600, jewel: true));
 
+        // The main picture beside the infobox; the page's other pictures in a strip under the text.
+        var top2 = Ui.HBox(18);
+        if (doc.Images.Count > 0)
+        {
+            var frame = new PanelContainer { ThemeTypeVariation = "RaisedPanel", CustomMinimumSize = new Vector2(300, 300), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+            var pic = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(300, 300) };
+            frame.AddChild(pic);
+            top2.AddChild(frame);
+            _page.LoadWikiImage(page, doc.Images[0], pic, () => frame.Visible = false);
+        }
+        _content.AddChild(top2);
         if (doc.Infobox.Count > 0)
         {
-            var box = new PanelContainer { ThemeTypeVariation = "RaisedPanel" };
+            var box = new PanelContainer { ThemeTypeVariation = "RaisedPanel", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkBegin };
             var grid = new GridContainer { Columns = 2 };
             grid.AddThemeConstantOverride("h_separation", 18);
             grid.AddThemeConstantOverride("v_separation", 4);
@@ -170,13 +181,28 @@ public partial class WikiView : HBoxContainer
                 grid.AddChild(v);
             }
             box.AddChild(Ui.Margin(grid, 12, 8, 12, 8));
-            _content.AddChild(box);
+            top2.AddChild(box);
         }
 
         var body = CodexUi.Rich();
         body.Text = doc.Bbcode.Length > 0 ? doc.Bbcode : "[i]This page has no text of its own.[/i]";
         body.MetaClicked += meta => _page.FollowLink(meta.AsString(), page.Game);
         _content.AddChild(body);
+
+        if (doc.Images.Count > 1)
+        {
+            _content.AddChild(Ui.Label("PICTURES", "Caption"));
+            var strip = new HFlowContainer();
+            strip.AddThemeConstantOverride("h_separation", 10);
+            strip.AddThemeConstantOverride("v_separation", 10);
+            foreach (var file in doc.Images.Skip(1).Take(16))
+            {
+                var thumb = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(170, 130), TooltipText = file };
+                strip.AddChild(thumb);
+                _page.LoadWikiImage(page, file, thumb, () => thumb.QueueFree());
+            }
+            _content.AddChild(strip);
+        }
 
         _content.AddChild(new HSeparator());
         var credit = CodexUi.Rich(13);
@@ -223,7 +249,8 @@ public partial class WikiView : HBoxContainer
             "The Codex keeps a copy of the Dark Souls Wiki (all three games) and the Dark Souls II Wiki on this PC, " +
             "so it works offline and in the in-game overlay. Their text is shared under Creative Commons " +
             "Attribution-ShareAlike licenses; every page shows where it came from, who wrote it and its license. " +
-            "Images are not copied (they belong to FromSoftware). Fextralife is not included: its pages are not openly licensed.", "BodyLabel"));
+            "Pictures come along too, kept on this PC only: they are FromSoftware's art, not under the text license, so they are never shared. " +
+            "Fextralife is not included: its pages are not openly licensed.", "BodyLabel"));
         _content.AddChild(CodexUi.Wrapped(
             "The first download takes about an hour at a polite one request per second, and resumes if stopped. " +
             "Later updates only fetch pages that changed.", "ItalicLabel"));
@@ -260,7 +287,7 @@ public partial class WikiView : HBoxContainer
             foreach (var source in WikiSource.Defaults)
             {
                 var client = new MediaWikiClient(http, source);
-                await WikiImporter.ImportAsync(source, client, WikiStore.For(source), new InlineProgress(p => Report(source, p)), ct: token);
+                await WikiImporter.ImportAsync(source, client, WikiStore.For(source), new InlineProgress(p => Report(source, p)), ct: token, images: WikiImageScope.Main);
             }
         }, token).ContinueWith(t => Callable.From(() =>
         {

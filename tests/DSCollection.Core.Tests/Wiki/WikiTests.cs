@@ -90,6 +90,14 @@ public sealed class WikitextTests
     }
 
     [Fact]
+    public void Render_ListsImagesMainFirst()
+    {
+        var doc = Wikitext.Render("{{Infobox NPC\n|image = [[File:Siegward_of_Catarina.png|250px]]\n|caption = Siegward.png\n|name = Siegward\n|location = here\n}}\nText [[File:Siegward armor.jpg|thumb|In armor]].\n<gallery>\nFile:Onion.webp|An onion\nSiegward.png\n</gallery>");
+        Assert.Equal(["Siegward of Catarina.png", "Onion.webp", "Siegward.png", "Siegward armor.jpg"], doc.Images);
+        Assert.DoesNotContain("File", doc.Bbcode);
+    }
+
+    [Fact]
     public void Render_SurvivesBrokenMarkup()
     {
         var doc = Wikitext.Render("{{Unclosed | [[Link without end ''' {| |- || <div> &bogus;");
@@ -219,6 +227,46 @@ public sealed class WikiImportTests : IDisposable
         Assert.Equal("Estus Flask", content[0]["titles"]);
         Assert.Equal(2, info.Pages);
         Assert.Equal("Heals more.", WikiLibrary.Load(_dir, [WikiSource.Fandom]).Find("Estus Flask")!.Wikitext);
+    }
+
+    [Fact]
+    public async Task Images_DownloadOnceAndRememberMissingFiles()
+    {
+        var handler = new ImageWiki();
+        var client = new MediaWikiClient(new HttpClient(handler), WikiSource.Fandom, TimeSpan.Zero);
+        var images = new WikiImages(WikiStore.For(WikiSource.Fandom, _dir));
+        Assert.Equal(1, await images.DownloadAsync(client, ["Siegward_of_Catarina.png", "Gone.png"]));
+        Assert.Equal([0x89, (byte)'P'], File.ReadAllBytes(images.Cached("Siegward of Catarina.png")!)[..2]);
+        Assert.Null(await images.GetAsync(client, "Gone.png"));
+        int calls = handler.Calls;
+        Assert.NotNull(await images.GetAsync(client, "Siegward of Catarina.png"));
+        Assert.Equal(calls, handler.Calls); // cached and known-missing files ask nothing
+    }
+
+    sealed class ImageWiki : HttpMessageHandler
+    {
+        public int Calls;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            if (request.Method == HttpMethod.Get)
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0x89, (byte)'P', (byte)'N', (byte)'G']) };
+            var form = await request.Content!.ReadAsStringAsync(ct);
+            Assert.Contains("iiurlwidth", form);
+            var body = new
+            {
+                query = new
+                {
+                    normalized = new[] { new { from = "File:Siegward_of_Catarina.png", to = "File:Siegward of Catarina.png" } },
+                    pages = new object[]
+                    {
+                        new { title = "File:Siegward of Catarina.png", imageinfo = new[] { new { thumburl = "https://img.example/s.png", url = "https://img.example/full.png" } } },
+                        new { title = "File:Gone.png", missing = true },
+                    },
+                },
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+        }
     }
 
     [Fact]
@@ -375,5 +423,32 @@ public sealed class NpcQuestTests
             Assert.Equal(1, again.DoneCount(npc, [step, new QuestStep("def", "x", [])]));
         }
         finally { File.Delete(path); }
+    }
+}
+
+public sealed class WikiLibraryTests
+{
+    static WikiPage Page(string source, string title, Game game, string text) =>
+        new(source, title, 1, default, [], text) { Game = game };
+
+    [Fact]
+    public void PictureOf_PrefersTheGamesPageThenSameNameElsewhere()
+    {
+        var lib = new WikiLibrary([
+            (WikiSource.Fandom, [
+                Page("fandom", "Demon's Great Hammer", Game.Dsr, "{{Infobox weapon|image=DGH DS1.png}}"),
+                Page("fandom", "Demon's Great Hammer (Dark Souls II)", Game.Ds2, "No picture here."),
+                Page("fandom", "Moonlight Greatsword (Dark Souls III)", Game.Ds3, "No picture here."),
+                Page("fandom", "Moonlight Greatsword", Game.Dsr, "[[File:MLGS.png]]"),
+            ], [], null),
+            // Same title as a Fandom DS1 page: still found for DS2.
+            (WikiSource.Ds2WikiGg, [Page("ds2wikigg", "Demon's Great Hammer", Game.Ds2, "{{Infobox weapon|image=DGH DS2.png}}")], [], null),
+        ]);
+        var dsr = lib.PictureOf("Demon's Great Hammer", Game.Dsr)!.Value;
+        Assert.Equal(("fandom", "DGH DS1.png"), (dsr.Page.SourceId, dsr.File));
+        var ds2 = lib.PictureOf("Demon's Great Hammer", Game.Ds2)!.Value;
+        Assert.Equal(("ds2wikigg", "DGH DS2.png"), (ds2.Page.SourceId, ds2.File));
+        Assert.Equal("MLGS.png", lib.PictureOf("Moonlight Greatsword", Game.Ds3)!.Value.File);
+        Assert.Null(lib.PictureOf("Nothing like it", Game.Ds3));
     }
 }

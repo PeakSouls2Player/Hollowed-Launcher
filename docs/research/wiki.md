@@ -7,13 +7,14 @@ questline tracker, usable from the in-game overlay too. This is what was checked
 
 | Source | Covers | Text license | Used? |
 | --- | --- | --- | --- |
-| Dark Souls Wiki, darksouls.fandom.com | DS1, DS2, DS3 (DS2/DS3 titles carry "(Dark Souls II)" / "(Dark Souls III)") | CC BY-SA 3.0 Unported (Fandom Help:Licensing) | Yes, text only |
-| Dark Souls II Wiki, darksouls2.wiki.gg | DS2 | CC BY-SA 4.0 (page footer) | Yes, text only |
+| Dark Souls Wiki, darksouls.fandom.com | DS1, DS2, DS3 (DS2/DS3 titles carry "(Dark Souls II)" / "(Dark Souls III)") | CC BY-SA 3.0 Unported (Fandom Help:Licensing) | Yes (text; pictures cached on the PC only) |
+| Dark Souls II Wiki, darksouls2.wiki.gg | DS2 | CC BY-SA 4.0 (page footer) | Yes (text; pictures cached on the PC only) |
 | Fextralife wikis | all | Not openly licensed; robots.txt disallows automated fetches | No |
 | The games' own item texts (FMG) | all | FromSoftware's | Read at run time from the player's install, never copied into the repo |
 
-- Fandom's license page says images and videos are not necessarily under CC BY-SA. Almost all are game screenshots,
-  so the Codex copies no images.
+- Fandom's license page says images and videos are not necessarily under CC BY-SA. Almost all are game screenshots
+  and art (FromSoftware's). Michael asked for the pictures anyway (2026-10-30), so they are cached on his PC only
+  (wiki\<source>\images), for his own use: never committed, shipped or shared, and the credit line says so.
 - Attribution, per the CC BY-SA terms and Fandom's guidance: name the license, link to it, and link to the source
   page (or list its authors). Every page in the Codex ends with `WikiLibrary.CreditOf`: page link, link to the page
   history (its contributors), license link, revision and date, and a note that formatting was simplified (the
@@ -31,6 +32,14 @@ questline tracker, usable from the in-game overlay too. This is what was checked
 - `WikiImporter.ImportDump` reads a MediaWiki XML export instead (Fandom offers dumps on Special:Statistics).
 - The cloud sandbox and the Cowork VM both get 403 from *.fandom.com, so the import runs on Michael's PC: the Codex
   page's "Download the wikis" button, or `dsc wiki import`.
+
+## Pictures
+
+`WikiDocument.Images` lists a page's pictures (infobox image first, then inline [[File:...]] links and galleries).
+`WikiImages` fetches thumbnail links (prop=imageinfo, 480 px, 50 per request) and downloads them into the cache;
+files the wiki lacks are remembered (.missing) so they are not asked for again. An import downloads each page's
+main picture (`--images main`, default; `all` or `none` also work); the rest download when a page is opened. The
+Lore tab prefers the game's own menu icon (DS3 unpacked data) and falls back to the item's wiki picture.
 
 ## Rendering
 

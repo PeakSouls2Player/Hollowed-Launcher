@@ -80,6 +80,9 @@ public partial class NpcView : HBoxContainer
         title.AddThemeFontSizeOverride("font_size", 34);
         _content.AddChild(title);
         _content.AddChild(Ui.Rule(600, jewel: true));
+        var portrait = CodexUi.Picture(new Vector2(560, 280));
+        _content.AddChild(portrait);
+        _page.LoadPicture(npc.WikiTitle, npc.Game, portrait);
         if (npc.WatchOut is { } warn)
         {
             var w = CodexUi.Wrapped("Watch out: " + warn, "BodyLabel");

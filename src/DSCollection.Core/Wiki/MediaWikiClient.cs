@@ -107,6 +107,47 @@ public sealed class MediaWikiClient
             .ToList();
     }
 
+    /// <summary>
+    /// Download links for up to <see cref="ContentBatch"/> image files ("Siegward.png"), as thumbnails at most
+    /// <paramref name="width"/> pixels wide. Files the wiki does not have are left out.
+    /// </summary>
+    public async Task<Dictionary<string, string>> ImageUrlsAsync(IReadOnlyList<string> files, int width = 480, CancellationToken ct = default)
+    {
+        if (files.Count > ContentBatch) throw new ArgumentException($"at most {ContentBatch} files per request");
+        var urls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // The API answers with its own spelling of each title; map it back to the name that was asked for.
+        var asked = files.ToDictionary(f => "File:" + f, f => f, StringComparer.OrdinalIgnoreCase);
+        await foreach (var doc in QueryAllAsync(new()
+        {
+            ["titles"] = string.Join('|', asked.Keys), ["prop"] = "imageinfo", ["iiprop"] = "url", ["iiurlwidth"] = width.ToString(),
+        }, ct))
+        {
+            if (!doc.RootElement.TryGetProperty("query", out var q)) continue;
+            if (q.TryGetProperty("normalized", out var norm))
+                foreach (var n in norm.EnumerateArray())
+                    if (asked.TryGetValue(n.GetProperty("from").GetString()!, out var original))
+                        asked[n.GetProperty("to").GetString()!] = original;
+            if (!q.TryGetProperty("pages", out var pages)) continue;
+            foreach (var p in pages.EnumerateArray())
+            {
+                if (!p.TryGetProperty("title", out var t) || !p.TryGetProperty("imageinfo", out var info) || info.GetArrayLength() == 0) continue;
+                var ii = info[0];
+                string? url = ii.TryGetProperty("thumburl", out var th) ? th.GetString() : ii.TryGetProperty("url", out var u) ? u.GetString() : null;
+                if (url != null && asked.TryGetValue(t.GetString()!, out var name)) urls[name] = url;
+            }
+        }
+        return urls;
+    }
+
+    /// <summary>One file from the wiki's image server, paced like the API calls.</summary>
+    public async Task<byte[]> DownloadAsync(string url, CancellationToken ct = default)
+    {
+        var wait = _last + _pause / 4 - DateTime.UtcNow;
+        if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+        _last = DateTime.UtcNow;
+        return await _http.GetByteArrayAsync(url, ct);
+    }
+
     static string StripNamespace(string title) => title.IndexOf(':') is var i and >= 0 ? title[(i + 1)..] : title;
 
     /// <summary>Runs a query and follows its "continue" blocks until the result is complete.</summary>

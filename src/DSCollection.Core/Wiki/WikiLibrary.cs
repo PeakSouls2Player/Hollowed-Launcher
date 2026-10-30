@@ -15,6 +15,7 @@ public sealed class WikiLibrary
     readonly Dictionary<string, string> _redirects = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, List<WikiPage>> _byBase = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, WikiSource> _sources = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, WikiImages> _images = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<WikiPage, WikiDocument> _rendered = new(ReferenceEqualityComparer.Instance);
     public IReadOnlyList<WikiSourceInfo> Sources { get; }
     public IReadOnlyCollection<WikiPage> Pages => _byTitle.Values;
@@ -29,8 +30,8 @@ public sealed class WikiLibrary
             if (info != null) infos.Add(info);
             foreach (var p in pages)
             {
-                // The first source listed wins a title both wikis have.
-                if (!_byTitle.TryAdd(p.Title, p)) continue;
+                // The first source listed wins a title both wikis have; the other page still serves Find by game.
+                _byTitle.TryAdd(p.Title, p);
                 string baseTitle = WikiClassifier.BaseTitle(p.Title);
                 if (!_byBase.TryGetValue(baseTitle, out var list)) _byBase[baseTitle] = list = [];
                 list.Add(p);
@@ -41,11 +42,17 @@ public sealed class WikiLibrary
     }
 
     /// <summary>Loads every source that has been imported under <paramref name="root"/>.</summary>
-    public static WikiLibrary Load(string? root = null, IEnumerable<WikiSource>? sources = null) =>
-        new((sources ?? WikiSource.Defaults)
-            .Select(s => (s, WikiStore.For(s, root)))
-            .Where(x => x.Item2.Exists)
-            .Select(x => (x.s, (IEnumerable<WikiPage>)x.Item2.LoadPages().ToList(), (IEnumerable<(string, string)>)x.Item2.LoadRedirects(), x.Item2.LoadInfo())));
+    public static WikiLibrary Load(string? root = null, IEnumerable<WikiSource>? sources = null)
+    {
+        var stores = (sources ?? WikiSource.Defaults).Select(s => (Source: s, Store: WikiStore.For(s, root))).Where(x => x.Store.Exists).ToList();
+        var lib = new WikiLibrary(stores.Select(x => (x.Source, (IEnumerable<WikiPage>)x.Store.LoadPages().ToList(),
+            (IEnumerable<(string, string)>)x.Store.LoadRedirects(), x.Store.LoadInfo())));
+        foreach (var (source, store) in stores) lib._images[source.Id] = new WikiImages(store);
+        return lib;
+    }
+
+    /// <summary>The picture cache of the wiki a page came from (null for a library built without stores).</summary>
+    public WikiImages? ImagesOf(WikiPage page) => _images.GetValueOrDefault(page.SourceId);
 
     public WikiSource? SourceOf(WikiPage page) => _sources.GetValueOrDefault(page.SourceId);
 
@@ -59,6 +66,23 @@ public sealed class WikiLibrary
         if (_byTitle.TryGetValue(title, out var page)) return page;
         if (_byBase.TryGetValue(WikiClassifier.BaseTitle(title), out var list))
             return list.FirstOrDefault(p => p.Game == game) ?? list[0];
+        return null;
+    }
+
+    /// <summary>
+    /// A picture for a title: the main picture of the game's own page, else of another page with that name (another
+    /// wiki, then another game's). Null when no such page has a picture.
+    /// </summary>
+    public (WikiPage Page, string File)? PictureOf(string title, Game? game = null)
+    {
+        var first = Find(title, game);
+        if (first == null) return null;
+        var candidates = new List<WikiPage> { first };
+        if (_byBase.TryGetValue(WikiClassifier.BaseTitle(first.Title), out var same))
+            candidates.AddRange(same.Where(p => p != first).OrderBy(p => p.Game == first.Game ? 0 : 1));
+        foreach (var page in candidates)
+            if (Render(page).Images is { Count: > 0 } images)
+                return (page, images[0]);
         return null;
     }
 
@@ -123,6 +147,7 @@ public sealed class WikiLibrary
         if (s == null) return "";
         return $"From [url=web:{s.UrlOf(page.Title)}]{Wikitext.Escape(page.Title)}[/url] on {Wikitext.Escape(s.Name)}, " +
                $"by [url=web:{s.HistoryUrlOf(page.Title)}]its contributors[/url], under [url=web:{s.LicenseUrl}]{s.License}[/url]. " +
-               $"Revision {page.RevisionId}, {page.Timestamp:yyyy-MM-dd}. Shown as text only; formatting simplified.";
+               $"Revision {page.RevisionId}, {page.Timestamp:yyyy-MM-dd}. Formatting simplified. " +
+               "Pictures are FromSoftware's and the wiki's uploaders', not under that license: cached on this PC for your own use, never shared.";
     }
 }

@@ -247,6 +247,48 @@ public partial class CodexPage : Control
         }
     }
 
+    System.Net.Http.HttpClient? _http;
+
+    /// <summary>
+    /// Shows a wiki picture in <paramref name="target"/>: from the cache on this PC, else downloaded now (and cached).
+    /// <paramref name="missing"/> runs when there is no picture to show (offline, no such file, or a format Godot
+    /// cannot read, such as GIF).
+    /// </summary>
+    internal void LoadWikiImage(DSCollection.Core.Wiki.WikiPage page, string file, TextureRect target, Action missing, Func<bool>? superseded = null)
+    {
+        var cache = _data?.Wiki.ImagesOf(page);
+        var source = _data?.Wiki.SourceOf(page);
+        if (cache == null || source == null) { missing(); return; }
+        _http ??= DSCollection.Core.Wiki.MediaWikiClient.CreateHttp();
+        var http = _http;
+        Task.Run(async () =>
+        {
+            var path = cache.Cached(file) ?? await cache.GetAsync(new DSCollection.Core.Wiki.MediaWikiClient(http, source, TimeSpan.Zero), file);
+            return path == null ? null : await File.ReadAllBytesAsync(path);
+        }).ContinueWith(t => Callable.From(() =>
+        {
+            if (!IsInstanceValid(target) || superseded?.Invoke() == true) return;
+            var tex = t.IsCompletedSuccessfully && t.Result is { } bytes ? CodexUi.Texture(bytes) : null;
+            if (tex != null) target.Texture = tex;
+            else missing();
+        }).CallDeferred());
+    }
+
+    /// <summary>
+    /// Shows the main wiki picture for a title (its page, or the same name on the other wiki or in another game) in
+    /// <paramref name="target"/>, downloading it into this PC's cache if needed; hides the target when there is none.
+    /// <paramref name="superseded"/> says a better picture (the game's own icon) arrived meanwhile.
+    /// </summary>
+    internal void LoadPicture(string title, Game game, TextureRect target, Func<bool>? superseded = null)
+    {
+        if (_data?.Wiki.PictureOf(title, game) is not { } picture)
+        {
+            if (superseded?.Invoke() != true) target.Visible = false;
+            return;
+        }
+        LoadWikiImage(picture.Page, picture.File, target, () => { if (superseded?.Invoke() != true && IsInstanceValid(target)) target.Visible = false; }, superseded);
+    }
+
     /// <summary>A link in any reading pane: wiki pages open in the Wiki tab, web links in the browser.</summary>
     internal void FollowLink(string meta, Game? game)
     {
@@ -258,6 +300,13 @@ public partial class CodexPage : Control
 /// <summary>Building blocks shared by the Codex's three tabs.</summary>
 static class CodexUi
 {
+    /// <summary>A picture frame that keeps the picture's shape inside <paramref name="size"/>.</summary>
+    public static TextureRect Picture(Vector2 size) => new()
+    {
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        CustomMinimumSize = size, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
+    };
+
     /// <summary>Text with links, in the shell's serif. Grows with its text; the pane around it scrolls.</summary>
     public static RichTextLabel Rich(int size = 19, bool selectable = true)
     {
@@ -322,6 +371,17 @@ static class CodexUi
         var b = new Button { Text = text, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.None };
         b.Pressed += pressed;
         return b;
+    }
+
+    /// <summary>A picture from its bytes (PNG, JPEG or WebP, told apart by their first bytes); null for anything else.</summary>
+    public static ImageTexture? Texture(byte[] bytes)
+    {
+        var img = new Image();
+        Error err = bytes.Length > 12 && bytes[0] == 0x89 && bytes[1] == (byte)'P' ? img.LoadPngFromBuffer(bytes)
+            : bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 ? img.LoadJpgFromBuffer(bytes)
+            : bytes.Length > 12 && bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P' ? img.LoadWebpFromBuffer(bytes)
+            : Error.FileUnrecognized;
+        return err == Error.Ok ? ImageTexture.CreateFromImage(img) : null;
     }
 
     public static string Short(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };
