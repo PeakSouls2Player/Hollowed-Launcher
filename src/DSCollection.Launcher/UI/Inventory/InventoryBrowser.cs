@@ -13,9 +13,11 @@ namespace DSCollection.Launcher.UI.Inventory;
 /// Character &gt; Inventory: everything the character carries in all three worlds, not only what fits a slot. The DS3
 /// save holds the one character; DS2's and DSR's saves hold its synced copies, each with its own inventory. Left: the
 /// categories with counts. Top: search, which world's inventory, sort. Middle: the items as tiles (icon, +N or count,
-/// the world the item comes from, a diamond when equipped). Right: the selected item, with Equip handing a DS3 item to
-/// the Equipment tab. Read-only, like every page that reads the saves.
-/// Pad: the tiles take focus and the d-pad walks the grid; X steps the category, Y equips, A selects.
+/// the world the item comes from, a diamond when equipped, a crimson X when the character's stats in that world fall
+/// short). Right: the selected item, its requirements against your stats, and Equip, which puts the item on through the
+/// Equipment tab's loadout draft (a DS1 or DS2 entry through the same item held in DS3). Reads the saves, writes none.
+/// Pad: the tiles take focus and the d-pad walks the grid; X steps the category, Y opens Equip's slot picker (d-pad
+/// chooses, A equips, B cancels), A selects.
 /// </summary>
 public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadActions
 {
@@ -48,11 +50,18 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     ScrollContainer _scroll = null!;
     GridContainer _grid = null!;
     Label _empty = null!;
-    VBoxContainer _detail = null!;
-    Button _equip = null!;
+    VBoxContainer _detail = null!, _actions = null!;
+    Button _usableOnly = null!;
+    bool _usableFilter;
+    // The Equip slot picker, while open: the slot buttons and the slot each stands for.
+    Control? _picker;
+    readonly List<(EquipSlot Slot, Button Button)> _pickerSlots = [];
 
-    /// <summary>Equip on a DS3 item: the root opens the Equipment tab on it.</summary>
-    public event Action<InventoryItem>? EquipRequested;
+    /// <summary>
+    /// The Equipment tab, whose <see cref="InventoryScreen.Draft"/> Equip changes (one loadout, one save path).
+    /// Set by the root; without it the card has no Equip.
+    /// </summary>
+    public InventoryScreen? Loadout { get; set; }
 
     public InventoryBrowser(Roster roster, LauncherSettings settings)
     {
@@ -80,6 +89,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _roster.Changed += Reload;
         InventoryData.Loaded += OnDataLoaded;
         InventoryData.StatusChanged += UpdateNote;
+        if (Loadout != null) Loadout.DraftChanged += OnDraftChanged;
         // The master catalog and the item standard (categories, where a ported item comes from): read once, off the main thread.
         Task.Run(() =>
         {
@@ -99,11 +109,30 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _roster.Changed -= Reload;
         InventoryData.Loaded -= OnDataLoaded;
         InventoryData.StatusChanged -= UpdateNote;
+        if (Loadout != null) Loadout.DraftChanged -= OnDraftChanged;
     }
 
     void OnDataLoaded()
     {
         RefreshGrid();
+    }
+
+    /// <summary>The Equipment tab's loadout changed (here or there): the DS3 diamonds follow it.</summary>
+    void OnDraftChanged()
+    {
+        if (_byGame.Count == 0) return;
+        ApplyDraft();
+        RefreshGrid();
+    }
+
+    /// <summary>DS3 entries are marked equipped from the draft being edited, not the save, so Equip shows at once.</summary>
+    void ApplyDraft()
+    {
+        if (Loadout?.Draft is not { } draft || !_byGame.TryGetValue(Game.Ds3, out var inv)) return;
+        var home = _roster.Home?.Character;
+        var items = inv.Items.Select(i => InventoryEquip.DraftCopy(draft, home, i) is { } copy ? i with { Equipped = draft.SlotOf(copy) != null } : i).ToList();
+        if (_selected is { HeldIn: Game.Ds3 } s) _selected = items.FirstOrDefault(i => i.Order == s.Order) ?? _selected;
+        _byGame[Game.Ds3] = inv with { Items = items };
     }
 
     // ================================================================ layout
@@ -185,6 +214,16 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         top.AddChild(chips);
         top.AddChild(Ui.Spacer());
 
+        _usableOnly = new Button
+        {
+            Text = "USABLE ONLY", ThemeTypeVariation = "NavButton", ToggleMode = true, FocusMode = FocusModeEnum.All,
+            TooltipText = "Hide the items your stats fall short of in their world (marked with an X)",
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        _usableOnly.AddThemeFontSizeOverride("font_size", 14);
+        _usableOnly.Toggled += on => { _usableFilter = on; RefreshGrid(); };
+        top.AddChild(_usableOnly);
+
         _sortPicker = new OptionButton { TooltipText = "Sort" };
         foreach (var s in new[] { "By name", "By type", "By game", "By quantity", "Last picked up" }) _sortPicker.AddItem(s);
         _sortPicker.ItemSelected += i => { _sort = (OwnedSort)(int)i; RefreshGrid(); };
@@ -240,10 +279,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(_detail);
         col.AddChild(scroll);
-        _equip = new Button { Text = "EQUIP", ThemeTypeVariation = "PrimaryButton", Disabled = true, TooltipText = "Open the Equipment tab on this item" };
-        _equip.AddThemeFontSizeOverride("font_size", 15);
-        _equip.Pressed += EquipSelected;
-        col.AddChild(_equip);
+        _actions = Ui.VBox(8);
+        col.AddChild(_actions);
         return card;
     }
 
@@ -260,6 +297,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _byGame.Clear();
         foreach (var g in Worlds)
             _byGame[g] = OwnedItems.From(g, _roster.Of(g)?.Character, _roster.ProblemOf(g), _catalog, _rules);
+        ApplyDraft();
         var home = _roster.Home?.Character;
         _who.Text = home == null
             ? _roster.Loaded ? "No DS3 character found." : "Reading the saves…"
@@ -293,7 +331,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _grid.QueueFreeChildren();
         _tiles.Clear();
         int version = ++_listVersion;
-        var items = OwnedItems.Sort(matching.Where(i => _category == null || i.Category == _category), _sort).ToList();
+        var items = OwnedItems.Sort(matching.Where(i => (_category == null || i.Category == _category) && (!_usableFilter || Check(i).Met)), _sort).ToList();
         var group = new ButtonGroup();
         foreach (var item in items)
         {
@@ -335,8 +373,10 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     ItemTile MakeTile(OwnedItem item, ButtonGroup group, int version)
     {
-        var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) };
+        bool unusable = !Check(item).Met;
+        var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) + (unusable ? "\nRequirements not met" : "") };
         tile.SetItem(OwnedItems.Corner(item), item.Equipped);
+        tile.SetUnusable(unusable);
         // Until an icon arrives (or for items no icon is found for), the name.
         var name = new Label
         {
@@ -415,14 +455,161 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     void Select(OwnedItem? item)
     {
         _selected = item;
-        _equip.Disabled = item == null || !OwnedItems.Equippable(item);
-        _equip.Visible = item == null || OwnedItems.Equippable(item);
         ShowDetail(item);
+        ShowActions(item);
     }
 
-    void EquipSelected()
+    /// <summary>The item's requirements in its own world, against the character's stats in that world.</summary>
+    RequirementCheck Check(OwnedItem item) =>
+        Requirements.Check(item.HeldIn, InventoryData.Details(item.HeldIn, item.Item), RequirementsView.ForChecks(_roster.Of(item.HeldIn)?.Character));
+
+    static bool CanBeEquipped(OwnedItem item) =>
+        item.Item.Category is ItemCategory.Weapon or ItemCategory.Armor or ItemCategory.Ring or ItemCategory.Spell;
+
+    /// <summary>
+    /// What Equip puts on for <paramref name="item"/>: the draft's copy of it (DS3), or of the same item held in DS3
+    /// (a DS1 or DS2 entry). Null when there is no draft or DS3 holds no copy out of storage.
+    /// </summary>
+    (OwnedItem Target, InventoryItem Copy)? EquipTarget(OwnedItem item)
     {
-        if (_selected is { } s && OwnedItems.Equippable(s)) EquipRequested?.Invoke(s.Item);
+        if (Loadout?.Draft is not { } draft || !CanBeEquipped(item)) return null;
+        var target = item.HeldIn == Game.Ds3 ? item : InventoryEquip.Ds3Counterpart(item, _byGame.GetValueOrDefault(Game.Ds3)?.Items ?? []);
+        if (target == null || !OwnedItems.Equippable(target)) return null;
+        return InventoryEquip.DraftCopy(draft, _roster.Home?.Character, target) is { } copy ? (target, copy) : null;
+    }
+
+    /// <summary>EQUIP (and UNEQUIP when it is on) under the card, or why this item cannot be equipped from here.</summary>
+    void ShowActions(OwnedItem? item)
+    {
+        ClosePicker(refocus: false);
+        _actions.QueueFreeChildren();
+        if (item == null || !CanBeEquipped(item)) return;
+        if (EquipTarget(item) is not ({ } target, { } copy))
+        {
+            string why = Loadout?.Draft == null ? "Equip needs your DS3 character (Character > Equipment reads it)."
+                : item.Item.InStorage ? "In the bottomless box: take it out in the game to equip it."
+                : item.HeldIn == Game.Ds3 ? "Not in the held inventory the Equipment tab read."
+                : $"Only your DS3 character's gear changes here (every world wears it). DS3 holds no copy of this item.";
+            var l = Ui.Label(why, "DimLabel");
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _actions.AddChild(l);
+            return;
+        }
+        var draft = Loadout!.Draft!;
+        var row = Ui.HBox(8);
+        bool ported = item.HeldIn != Game.Ds3;
+        var equip = new Button
+        {
+            Text = ported ? "EQUIP IN DS3" : "EQUIP", ThemeTypeVariation = "PrimaryButton", SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TooltipText = ported ? $"Put on the {OwnedItems.DisplayName(target)} your DS3 character holds; every world wears DS3's loadout" : "Choose a slot",
+        };
+        equip.AddThemeFontSizeOverride("font_size", 15);
+        equip.Pressed += OpenPicker;
+        row.AddChild(equip);
+        if (draft.SlotOf(copy) is EquipSlot on)
+        {
+            var off = new Button { Text = "UNEQUIP", TooltipText = $"Take it off ({on.Label})" };
+            off.AddThemeFontSizeOverride("font_size", 15);
+            off.Pressed += () => draft.Unequip(on);
+            row.AddChild(off);
+        }
+        _actions.AddChild(row);
+    }
+
+    /// <summary>
+    /// Equip: the slots the item fits (R1-R3 / L1-L3, Ring 1-4, the spell slots), each with what it holds now, the
+    /// first empty one chosen. An item with one slot and no shortfall goes straight on. The d-pad chooses, A puts it
+    /// on, B closes.
+    /// </summary>
+    void OpenPicker()
+    {
+        if (_selected is not { } item || EquipTarget(item) is not (_, { } copy) || Loadout?.Draft is not { } draft) return;
+        var slots = InventoryEquip.SlotsFor(draft, copy, _rules);
+        if (slots.Count == 0) return;
+        // The X is about the copy that goes on: DS3's, checked against DS3's stats.
+        var check = Requirements.Check(Game.Ds3, InventoryData.Details(Game.Ds3, copy), RequirementsView.ForChecks(_roster.Home?.Character));
+        if (slots.Count == 1 && check.Met)
+        {
+            draft.Equip(slots[0], copy);
+            return;
+        }
+        ClosePicker(refocus: false);
+        var box = Ui.VBox(6);
+        box.AddChild(Ui.Label("EQUIP TO", "Caption"));
+        if (!check.Met)
+        {
+            var warn = Ui.Label("Requirements not met" + (check.Summary is { } s ? $"  ·  {s}" : ""), "BodyLabel");
+            warn.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            warn.AddThemeColorOverride("font_color", UnusableMark.Crimson.Lightened(0.25f));
+            box.AddChild(warn);
+        }
+        var grid = new GridContainer { Columns = slots.Count > 4 ? 3 : Math.Max(1, slots.Count) };
+        if (slots.All(s => s.Kind == SlotKind.Spell) || slots.All(s => s.Kind == SlotKind.Ring)) grid.Columns = Math.Min(4, slots.Count);
+        grid.AddThemeConstantOverride("h_separation", 6);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        var chosen = InventoryEquip.DefaultSlot(draft, copy, slots);
+        var group = new ButtonGroup();
+        _pickerSlots.Clear();
+        foreach (var slot in slots)
+        {
+            string holds = draft[slot] is { } held ? ReferenceEquals(held, copy) ? "this item" : ItemName(held) : "Empty";
+            var b = new Button
+            {
+                Text = $"{InventoryEquip.ShortLabel(slot)}\n{holds}", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.All,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                CustomMinimumSize = new Vector2(120, 52), TooltipText = $"{slot.Label}: {holds}", MouseDefaultCursorShape = CursorShape.PointingHand,
+            };
+            b.AddThemeFontSizeOverride("font_size", 13);
+            if (draft[slot] == null) b.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+            var s2 = slot;
+            b.FocusEntered += () => b.SetPressedNoSignal(true);
+            b.Pressed += () => ConfirmEquip(s2);
+            grid.AddChild(b);
+            _pickerSlots.Add((slot, b));
+        }
+        box.AddChild(grid);
+        var cancel = new Button { Text = "Cancel", FocusMode = FocusModeEnum.All };
+        cancel.Pressed += () => ClosePicker(refocus: true);
+        box.AddChild(cancel);
+        _picker = box;
+        _actions.AddChild(box);
+        var first = _pickerSlots.FirstOrDefault(p => p.Slot == chosen).Button ?? _pickerSlots[0].Button;
+        first.SetPressedNoSignal(true);
+        Callable.From(() => { if (IsInstanceValid(first)) first.GrabFocus(); }).CallDeferred();
+    }
+
+    void ConfirmEquip(EquipSlot slot)
+    {
+        if (_selected is not { } item || EquipTarget(item) is not (_, { } copy) || Loadout?.Draft is not { } draft) return;
+        ClosePicker(refocus: false);
+        // The draft's Changed reaches the Equipment tab (its tiles, the 3D character) and, through DraftChanged, this grid.
+        draft.Equip(slot, copy);
+        Callable.From(() => _tiles.FirstOrDefault(t => t.Item == _selected).Tile?.GrabFocus()).CallDeferred();
+    }
+
+    void ClosePicker(bool refocus)
+    {
+        if (_picker == null) return;
+        if (IsInstanceValid(_picker)) _picker.QueueFree();
+        _picker = null;
+        _pickerSlots.Clear();
+        if (refocus) Callable.From(() => _tiles.FirstOrDefault(t => t.Item == _selected).Tile?.GrabFocus()).CallDeferred();
+    }
+
+    static string ItemName(InventoryItem i)
+    {
+        string name = i.Name ?? $"#{i.Id}";
+        if (i.Infusion is { Length: > 0 } inf && !name.StartsWith(inf, StringComparison.OrdinalIgnoreCase)) name = $"{inf} {name}";
+        return i.Upgrade > 0 ? $"{name} +{i.Upgrade}" : name;
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (_picker != null && IsVisibleInTree() && e.IsActionPressed("ui_cancel"))
+        {
+            ClosePicker(refocus: true);
+            AcceptEvent();
+        }
     }
 
     void ShowDetail(OwnedItem? item)
@@ -487,6 +674,9 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             return;
         }
 
+        // Requirements first, where a shortfall is seen without scrolling.
+        RequirementsView.Add(_detail, item.HeldIn, d, _roster.Of(item.HeldIn)?.Character);
+
         foreach (var group in d.Stats.GroupBy(s => s.Group))
         {
             _detail.AddChild(Ui.Margin(Ui.Label(group.Key.ToUpperInvariant(), "Caption"), 0, 8, 0, 0));
@@ -504,27 +694,6 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             _detail.AddChild(grid);
         }
 
-        if (d.Scaling.Count > 0 || d.Requirements.Count > 0)
-        {
-            // DS2 keeps no scaling letters in its params: its row is requirements only. Luck is DS3's alone.
-            bool grades = item.HeldIn != Game.Ds2;
-            _detail.AddChild(Ui.Margin(Ui.Label(grades ? "SCALING  ·  REQUIRES" : "REQUIRES", "Caption"), 0, 8, 0, 0));
-            var have = _roster.Of(item.HeldIn)?.Character.Stats.ToDictionary(kv => kv.Key.ToUpperInvariant(), kv => kv.Value) ?? [];
-            var row = Ui.HBox(18);
-            foreach (var stat in item.HeldIn == Game.Ds3 ? new[] { "STR", "DEX", "INT", "FTH", "LCK" } : ["STR", "DEX", "INT", "FTH"])
-            {
-                string grade = d.Scaling.FirstOrDefault(s => s.Stat == stat).Grade ?? "–";
-                int need = d.Requirements.FirstOrDefault(r => r.Stat == stat).Needed;
-                var cell = Ui.VBox(0);
-                cell.AddChild(Ui.Label(stat, "Caption", HorizontalAlignment.Center));
-                if (grades) cell.AddChild(Ui.Label(grade, "ValueLabel", HorizontalAlignment.Center));
-                var req = Ui.Label(need > 0 ? need.ToString() : "–", "BodyLabel", HorizontalAlignment.Center);
-                if (need > 0 && have.TryGetValue(stat, out int value) && value < need) req.AddThemeColorOverride("font_color", LauncherTheme.Danger);
-                cell.AddChild(req);
-                row.AddChild(cell);
-            }
-            _detail.AddChild(row);
-        }
 
         foreach (var (text, variation) in new[] { (d.Effect, "BodyLabel"), (d.Lore, "ItalicLabel") })
         {
@@ -541,21 +710,27 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     public void AddPadHints(PadHints hints, Control? focus)
     {
-        if (focus is ItemTile && _grid.IsAncestorOf(focus) && _selected is { } s && OwnedItems.Equippable(s)) hints.Add(PadButton.Y, "Equip");
+        if (_picker != null)
+        {
+            hints.Add(PadButton.DPad, "Slot").Add(PadButton.A, "Equip").Add(PadButton.B, "Cancel");
+            return;
+        }
+        if (focus is ItemTile && _grid.IsAncestorOf(focus) && _selected is { } s && EquipTarget(s) != null) hints.Add(PadButton.Y, "Equip");
         hints.Add(PadButton.X, "Category");
     }
 
     public bool PadAction(PadButton button)
     {
+        if (_picker != null) return false;
         if (button == PadButton.X)
         {
             StepCategory(1);
             Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();
             return true;
         }
-        if (button == PadButton.Y && _selected is { } s && OwnedItems.Equippable(s))
+        if (button == PadButton.Y && _selected is { } s && EquipTarget(s) != null)
         {
-            EquipSelected();
+            OpenPicker();
             return true;
         }
         return false;

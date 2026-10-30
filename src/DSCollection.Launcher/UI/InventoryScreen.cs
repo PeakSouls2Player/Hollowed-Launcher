@@ -69,6 +69,15 @@ public partial class InventoryScreen : Control
     Label _status = null!;
     LoadoutsPanel _loadouts = null!;
 
+    /// <summary>
+    /// The loadout being edited (DS3's one character), shared with the Inventory page's Equip: both change this draft,
+    /// and Travel takes it along. Null until a character is read.
+    /// </summary>
+    public LoadoutDraft? Draft => _draft;
+
+    /// <summary>Fires when the draft is replaced (another character read) or one of its slots changes.</summary>
+    public event Action? DraftChanged;
+
     /// <summary>Set by the root before the screen enters the tree.</summary>
     public void Initialize(LauncherSettings settings, GameLauncher launcher)
     {
@@ -347,6 +356,7 @@ public partial class InventoryScreen : Control
             _subtitle.Text = $"{c.StartingClass ?? "Class unknown"}  ·  Soul Level {ch.SoulLevel}" + (ch.NewGamePlus is int ng and > 0 ? $"  ·  NG+{ng}" : "");
         }
         BuildEquipment(c);
+        DraftChanged?.Invoke();
         ShowTab(Tab.Status, null);
         RefreshStatus();
         RefreshPreview();
@@ -431,7 +441,9 @@ public partial class InventoryScreen : Control
         tile.Clear();
         if (item == null) return;
         tile.SetItem(item.Upgrade > 0 ? $"+{item.Upgrade}" : item.Quantity > 1 && item.Category is ItemCategory.Goods ? item.Quantity.ToString() : "", false);
-        tile.TooltipText = $"{slot.Label}: {ItemText(item)}";
+        bool unusable = Unusable(item);
+        tile.SetUnusable(unusable);
+        tile.TooltipText = $"{slot.Label}: {ItemText(item)}" + (unusable ? "\nRequirements not met" : "");
         InventoryData.Icon(_draft.Game, item, tex =>
         {
             if (_draft != null && _draft[slot] == item) tile.SetIcon(tex);
@@ -465,8 +477,12 @@ public partial class InventoryScreen : Control
         _ => Tab.Armor,
     };
 
+    /// <summary>The character's DS3 stats fall short of the item's requirements (the games' X).</summary>
+    bool Unusable(InventoryItem item) => !Requirements.Check(Home, InventoryData.Ready?.Details(item), RequirementsView.ForChecks(_current?.Character)).Met;
+
     void OnDraftChanged(EquipSlot slot)
     {
+        DraftChanged?.Invoke();
         UpdateSlotTile(slot);
         HoverSlot(slot);
         RefreshBrowser();
@@ -541,8 +557,14 @@ public partial class InventoryScreen : Control
         foreach (var item in items)
         {
             var where = _draft!.SlotOf(item);
-            var tile = new ItemTile(68) { ButtonGroup = group, TooltipText = ItemText(item) + (where is EquipSlot w ? $"  (equipped: {w.Label})" : "") };
+            bool unusable = Unusable(item);
+            var tile = new ItemTile(68)
+            {
+                ButtonGroup = group,
+                TooltipText = ItemText(item) + (where is EquipSlot w ? $"  (equipped: {w.Label})" : "") + (unusable ? "\nRequirements not met" : ""),
+            };
             tile.SetItem(item.Upgrade > 0 ? $"+{item.Upgrade}" : item.Quantity > 1 && item.Category != ItemCategory.Weapon ? item.Quantity.ToString() : "", where != null);
+            tile.SetUnusable(unusable);
             var it = item;
             tile.FocusEntered += () => Highlight(it);
             tile.MouseEntered += () => Highlight(it);
@@ -660,6 +682,8 @@ public partial class InventoryScreen : Control
             return;
         }
 
+        // Requirements first, where a shortfall is seen without scrolling.
+        RequirementsView.Add(_detail, Home, d, _current?.Character);
         AddEquipPreview(item);
 
         foreach (var group in d.Stats.GroupBy(s => s.Group))
@@ -683,25 +707,6 @@ public partial class InventoryScreen : Control
             _detail.AddChild(grid);
         }
 
-        if (d.Scaling.Count > 0 || d.Requirements.Count > 0)
-        {
-            _detail.AddChild(Ui.Margin(Ui.Label("SCALING  ·  REQUIRES", "Caption"), 0, 8, 0, 0));
-            var stats = _current?.Character.Stats.ToDictionary(kv => kv.Key.ToUpperInvariant(), kv => kv.Value) ?? [];
-            var row = Ui.HBox(18);
-            foreach (var stat in new[] { "STR", "DEX", "INT", "FTH", "LCK" })
-            {
-                string grade = d.Scaling.FirstOrDefault(s => s.Stat == stat).Grade ?? "–";
-                int need = d.Requirements.FirstOrDefault(r => r.Stat == stat).Needed;
-                var cell = Ui.VBox(0);
-                cell.AddChild(Ui.Label(stat, "Caption", HorizontalAlignment.Center));
-                cell.AddChild(Ui.Label(grade, "ValueLabel", HorizontalAlignment.Center));
-                var req = Ui.Label(need > 0 ? need.ToString() : "–", "BodyLabel", HorizontalAlignment.Center);
-                if (need > 0 && stats.TryGetValue(stat, out int have) && have < need) req.AddThemeColorOverride("font_color", LauncherTheme.Danger);
-                cell.AddChild(req);
-                row.AddChild(cell);
-            }
-            _detail.AddChild(row);
-        }
 
         if (d.Effect is { Length: > 0 } effect)
         {

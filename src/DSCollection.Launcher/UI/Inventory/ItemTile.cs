@@ -11,6 +11,7 @@ public partial class ItemTile : Button
     readonly TextureRect _icon;
     readonly Label _corner, _empty;
     readonly TextureRect _mark;
+    readonly UnusableMark _x;
 
     public ItemTile(float size, string emptyText = "")
     {
@@ -35,6 +36,8 @@ public partial class ItemTile : Button
         AddChild(_corner);
         _mark = new TextureRect { Texture = LauncherTheme.Diamond(9, LauncherTheme.Accent), Position = new Vector2(5, 5), Visible = false, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_mark);
+        _x = new UnusableMark { AnchorTop = 1, AnchorBottom = 1, OffsetLeft = 4, OffsetTop = -24, OffsetRight = 24, OffsetBottom = -4, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_x);
     }
 
     public ItemTile() : this(72) { }
@@ -46,6 +49,7 @@ public partial class ItemTile : Button
         _corner.Text = "";
         _empty.Visible = true;
         _mark.Visible = false;
+        _x.Visible = false;
     }
 
     public void SetItem(string corner, bool equipped)
@@ -55,9 +59,30 @@ public partial class ItemTile : Button
         _mark.Visible = equipped;
     }
 
+    /// <summary>The games' crimson X: the character's stats fall short of the item's requirements.</summary>
+    public void SetUnusable(bool unusable) => _x.Visible = unusable;
+
     public void SetIcon(Texture2D? texture)
     {
         _icon.Texture = texture;
         if (texture != null) _empty.Visible = false;
+    }
+}
+
+/// <summary>A crimson X with a dark edge, drawn in the tile's bottom-left corner like the games' "cannot use" mark.</summary>
+public partial class UnusableMark : Control
+{
+    public static readonly Color Crimson = new("c8202a");
+
+    public override void _Draw()
+    {
+        var s = Size;
+        float pad = 3;
+        Vector2 a = new(pad, pad), b = new(s.X - pad, s.Y - pad), c = new(s.X - pad, pad), d = new(pad, s.Y - pad);
+        foreach (var (w, color) in new[] { (6.5f, new Color(0, 0, 0, 0.85f)), (3.5f, Crimson) })
+        {
+            DrawLine(a, b, color, w, antialiased: true);
+            DrawLine(c, d, color, w, antialiased: true);
+        }
     }
 }

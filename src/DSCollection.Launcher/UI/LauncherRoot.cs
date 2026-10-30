@@ -189,9 +189,9 @@ public partial class LauncherRoot : Control
         // Build planner (Character > Planner): stats and gear against all three games' requirements.
         AddPage(new DSCollection.Launcher.UI.Planner.PlannerPage(_roster));
 
-        // Character > Inventory: everything carried in all three worlds; Equip opens the Equipment tab on the item.
+        // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
-        carried.EquipRequested += item => { GoToPage("Character"); _inventory.OpenFor(item); };
+        carried.Loadout = _inventory;
         AddPage(carried);
 
         var bonfires = new BonfiresPage(_roster, _settings);
