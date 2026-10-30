@@ -212,13 +212,13 @@ tool.darksign	Darksign	tool	same	ds3	117	Darksign	goods	both	1	1			high
 tool.binoculars	Binoculars	tool	same	ds1	371	Binoculars	goods	both	1	1			high	
 tool.binoculars	Binoculars	tool	same	ds3	371	Binoculars	goods	both	1	1			high	
 tool.torch	Torch	tool	native	ds2	60420000	Torch	goods	both	1	1		DS3 torch is a weapon (weapon map)	high	
-tool.dragon-head-stone	Dragon Head Stone	tool	same	ds1	377	Dragon Head Stone	goods	both	1	99			high	
-tool.dragon-head-stone	Dragon Head Stone	tool	same	ds2	60405000	Dragon Head Stone	goods	both	1	1			high	
-tool.dragon-head-stone	Dragon Head Stone	tool	same	ds2	60405010	Dragon Head Stone	goods	in	1	1			high	
+covenant.ds1.dragon-head-stone	Dragon Head Stone	covenant	world	ds1	377	Dragon Head Stone	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.dragon-head-stone	Dragon Head Stone	covenant	world	ds2	60405000	Dragon Head Stone	goods	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.dragon-head-stone	Dragon Head Stone	covenant	world	ds2	60405010	Dragon Head Stone	goods	in	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 tool.dragon-head-stone	Dragon Head Stone	tool	same	ds3	377	Dragon Head Stone	goods	both	1	1			high	
-tool.dragon-torso-stone	Dragon Torso Stone	tool	same	ds1	378	Dragon Torso Stone	goods	both	1	99			high	
-tool.dragon-torso-stone	Dragon Torso Stone	tool	same	ds2	60406000	Dragon Torso Stone	goods	both	1	1			high	
-tool.dragon-torso-stone	Dragon Torso Stone	tool	same	ds2	60406010	Dragon Torso Stone	goods	in	1	1			high	
+covenant.ds1.dragon-torso-stone	Dragon Torso Stone	covenant	world	ds1	378	Dragon Torso Stone	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.dragon-torso-stone	Dragon Torso Stone	covenant	world	ds2	60406000	Dragon Torso Stone	goods	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.dragon-torso-stone	Dragon Torso Stone	covenant	world	ds2	60406010	Dragon Torso Stone	goods	in	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 tool.dragon-torso-stone	Dragon Torso Stone	tool	same	ds3	378	Dragon Torso Stone	goods	both	1	1			high	
 tool.twinkling-dragon-head	Twinkling Dragon Head Stone	tool	native	ds3	387	Twinkling Dragon Head Stone	goods	both	1	1			high	
 tool.twinkling-dragon-torso	Twinkling Dragon Torso Stone	tool	native	ds3	388	Twinkling Dragon Torso Stone	goods	both	1	1			high	
@@ -249,15 +249,15 @@ mp.small-white-soapstone	Small White Sign Soapstone	multiplayer	native	ds2	62040
 mp.red-soapstone	Red Sign Soapstone	multiplayer	same	ds1	101	Red Sign Soapstone	goods	both	1	1			high	
 mp.red-soapstone	Red Sign Soapstone	multiplayer	same	ds2	62045000	Red Sign Soapstone	goods	both	1	1			high	
 mp.red-soapstone	Red Sign Soapstone	multiplayer	same	ds3	101	Red Sign Soapstone	goods	both	1	1			high	
-mp.red-eye-orb	Red Eye Orb	multiplayer	same	ds1	102	Red Eye Orb	goods	both	1	1			high	
+covenant.ds1.red-eye-orb	Red Eye Orb	covenant	world	ds1	102	Red Eye Orb	goods	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 mp.red-eye-orb	Red Eye Orb	multiplayer	same	ds3	102	Red Eye Orb	goods	both	1	1			high	
 mp.cracked-red-eye-orb	Cracked Red Eye Orb	multiplayer	same	ds1	111	Cracked Red Eye Orb	goods	both	1	99			high	
 mp.cracked-red-eye-orb	Cracked Red Eye Orb	multiplayer	same	ds2	62060000	Cracked Red Eye Orb	goods	both	1	99			high	
 mp.cracked-red-eye-orb	Cracked Red Eye Orb	multiplayer	same	ds3	111	Cracked Red Eye Orb	goods	both	1	99			high	
-mp.blue-eye-orb	Blue Eye Orb	multiplayer	merge	ds1	113	Blue Eye Orb	goods	both	1	1		Invade sinners as a blue	medium	
+covenant.ds1.blue-eye-orb	Blue Eye Orb	covenant	world	ds1	113	Blue Eye Orb	goods	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	
 mp.blue-eye-orb	Blue Eye Orb	multiplayer	merge	ds2	62050000	Cracked Blue Eye Orb	goods	both	1	99		Invade sinners as a blue	medium	
-mp.dragon-eye	Dragon Eye	multiplayer	same	ds1	114	Dragon Eye	goods	both	1	1			high	
-mp.dragon-eye	Dragon Eye	multiplayer	same	ds2	62070000	Dragon Eye	goods	both	1	1			high	
+covenant.ds1.dragon-eye	Dragon Eye	covenant	world	ds1	114	Dragon Eye	goods	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.dragon-eye	Dragon Eye	covenant	world	ds2	62070000	Dragon Eye	goods	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 mp.black-separation	Black Separation Crystal	multiplayer	same	ds1	103	Black Separation Crystal	goods	both	1	1			high	
 mp.black-separation	Black Separation Crystal	multiplayer	same	ds2	62160000	Black Separation Crystal	goods	both	1	1			high	
 mp.black-separation	Black Separation Crystal	multiplayer	same	ds3	103	Black Separation Crystal	goods	both	1	1			high	
@@ -281,24 +281,24 @@ mp.concord-well-kept	Proof of a Concord Well Kept	multiplayer	native	ds3	369	Pro
 mp.orange-soapstone	Orange Guidance Soapstone	multiplayer	native	ds1	106	Orange Guidance Soapstone	goods	both	1	1			high	
 mp.purple-coward	Purple Coward's Crystal	multiplayer	native	ds1	118	Purple Coward's Crystal	goods	both	1	1			high	
 mp.crushed-eye-orb	Crushed Eye Orb	multiplayer	world	ds2	51000000	Crushed Eye Orb	goods	both	1	1			high	
-token.sunlight	Sunlight Medal	covenant	same	ds1	375	Sunlight Medal	goods	both	1	99			high	
-token.sunlight	Sunlight Medal	covenant	same	ds2	62120000	Sunlight Medal	goods	both	1	99			high	
-token.sunlight	Sunlight Medal	covenant	same	ds3	375	Sunlight Medal	goods	both	1	99			high	
-token.protector	Proof of a Concord Kept	covenant	merge	ds1	374	Souvenir of Reprisal	goods	both	1	99		Token for punishing invaders/sinners (Darkmoon, Blue Sentinels). Echoes already maps Souvenir -> Token of Fidelity	high	
-token.protector	Proof of a Concord Kept	covenant	merge	ds2	62100000	Token of Fidelity	goods	both	1	99		Token for punishing invaders/sinners (Darkmoon, Blue Sentinels). Echoes already maps Souvenir -> Token of Fidelity	high	
-token.protector	Proof of a Concord Kept	covenant	merge	ds3	372	Proof of a Concord Kept	goods	both	1	99		Token for punishing invaders/sinners (Darkmoon, Blue Sentinels). Echoes already maps Souvenir -> Token of Fidelity	high	
-token.invader	Pale Tongue	covenant	merge	ds2	62110000	Token of Spite	goods	both	1	99		Token for successful invasions	medium	
-token.invader	Pale Tongue	covenant	merge	ds3	373	Pale Tongue	goods	both	1	99		Token for successful invasions	medium	
-token.gravelord	Eye of Death	covenant	same	ds1	109	Eye of Death	goods	both	1	99			high	
-token.dragon-remnant	Dragon Scale (DS2)	covenant	native	ds2	62130000	Dragon Scale	goods	both	1	99		Not DS1's Dragon Scale: DS1's is an upgrade material (see upgrade.boss)	medium	
-token.rat-tail	Rat Tail	covenant	native	ds2	62140000	Rat Tail	goods	both	1	99			high	
-token.awestone	Awestone	covenant	native	ds2	62150000	Awestone	goods	both	1	99			high	
+covenant.ds1.sunlight-medal	Sunlight Medal	covenant	world	ds1	375	Sunlight Medal	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.sunlight-medal	Sunlight Medal	covenant	world	ds2	62120000	Sunlight Medal	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds3.sunlight-medal	Sunlight Medal	covenant	world	ds3	375	Sunlight Medal	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds1.souvenir-of-reprisal	Souvenir of Reprisal	covenant	world	ds1	374	Souvenir of Reprisal	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.token-of-fidelity	Token of Fidelity	covenant	world	ds2	62100000	Token of Fidelity	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds3.proof-of-a-concord-kept	Proof of a Concord Kept	covenant	world	ds3	372	Proof of a Concord Kept	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.token-of-spite	Token of Spite	covenant	world	ds2	62110000	Token of Spite	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	
+covenant.ds3.pale-tongue	Pale Tongue	covenant	world	ds3	373	Pale Tongue	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	
+covenant.ds1.eye-of-death	Eye of Death	covenant	world	ds1	109	Eye of Death	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.dragon-scale	Dragon Scale	covenant	world	ds2	62130000	Dragon Scale	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	
+covenant.ds2.rat-tail	Rat Tail	covenant	world	ds2	62140000	Rat Tail	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds2.awestone	Awestone	covenant	world	ds2	62150000	Awestone	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 token.bone-of-order	Bone of Order	covenant	native	ds2	62020000	Bone of Order	goods	both	1	1			high	
 token.champions-tablet	Champion's Tablet	covenant	world	ds2	50940000	Champion's Tablet	goods	both	1	1			high	
-token.wolfs-blood	Wolf's Blood Swordgrass	covenant	native	ds3	366	Wolf's Blood Swordgrass	goods	both	1	99			high	
-token.human-dregs	Human Dregs	covenant	native	ds3	367	Human Dregs	goods	both	1	99			high	
-token.vertebra	Vertebra Shackle	covenant	native	ds3	374	Vertebra Shackle	goods	both	1	99			high	
-token.filianore	Filianore's Spear Ornament	covenant	native	ds3	379	Filianore's Spear Ornament	goods	both	1	99			high	
+covenant.ds3.wolfs-blood-swordgrass	Wolf's Blood Swordgrass	covenant	world	ds3	366	Wolf's Blood Swordgrass	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds3.human-dregs	Human Dregs	covenant	world	ds3	367	Human Dregs	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds3.vertebra-shackle	Vertebra Shackle	covenant	world	ds3	374	Vertebra Shackle	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
+covenant.ds3.filianores-spear-ornament	Filianore's Spear Ornament	covenant	world	ds3	379	Filianore's Spear Ornament	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 upgrade.t1	Titanite Shard	upgrade	same	ds1	1000	Titanite Shard	goods	both	1	99			high	
 upgrade.t1	Titanite Shard	upgrade	same	ds2	60970000	Titanite Shard	goods	both	1	99			high	
 upgrade.t1	Titanite Shard	upgrade	same	ds3	1000	Titanite Shard	goods	both	1	99			high	
@@ -530,7 +530,7 @@ ring.attune.1	Saint's Ring	ring	owned	ds2	40350001	Southern Ritual Band+1	ring	t
 ring.attune.1	Saint's Ring	ring	owned	ds2	40350002	Southern Ritual Band+2	ring	tier	1	1		+1 slot (DS2 band adds more per tier)	high	spells-thread
 ring.attune.1	Saint's Ring	ring	owned	ds3	20310	Saint's Ring	ring	both	1	1		+1 slot (DS2 band adds more per tier)	high	spells-thread
 ring.attune.1	Saint's Ring	ring	owned	ds3	20320	Deep Ring	ring	in	1	1		+1 slot (DS2 band adds more per tier)	high	spells-thread
-ring.attune.2	Darkmoon Ring	ring	owned	ds3	20330	Darkmoon Ring	ring	both	1	1		+2 slots	high	spells-thread
+covenant.ds3.darkmoon-ring	Darkmoon Ring	covenant	world	ds3	20330	Darkmoon Ring	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	spells-thread
 ring.northern-ritual	Northern Ritual Band	ring	owned	ds2	40340000	Northern Ritual Band	ring	both	1	1			medium	spells-thread
 ring.northern-ritual	Northern Ritual Band	ring	owned	ds2	40340001	Northern Ritual Band+1	ring	tier	1	1			medium	spells-thread
 ring.northern-ritual	Northern Ritual Band	ring	owned	ds2	40340002	Northern Ritual Band+2	ring	tier	1	1			medium	spells-thread
@@ -560,7 +560,7 @@ ring.covetous-silver	Covetous Silver Serpent Ring	ring	same	ds3	20401	Covetous S
 ring.covetous-silver	Covetous Silver Serpent Ring	ring	same	ds3	20402	Covetous Silver Serpent Ring+2	ring	tier	1	1	DS1 x1.2 souls vs DS3 x1.1		high	
 ring.covetous-silver	Covetous Silver Serpent Ring	ring	same	ds3	20403	Covetous Silver Serpent Ring+3	ring	tier	1	1	DS1 x1.2 souls vs DS3 x1.1		high	
 ring.slumbering	Slumbering Dragoncrest Ring	ring	same	ds1	123	Slumbering Dragoncrest Ring	ring	both	1	1			high	
-ring.slumbering	Slumbering Dragoncrest Ring	ring	same	ds2	40460000	Slumbering Dragoncrest Ring	ring	both	1	1			high	
+covenant.ds2.slumbering-dragoncrest-ring	Slumbering Dragoncrest Ring	covenant	world	ds2	40460000	Slumbering Dragoncrest Ring	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 ring.slumbering	Slumbering Dragoncrest Ring	ring	same	ds3	20290	Slumbering Dragoncrest Ring	ring	both	1	1			high	
 ring.lingering	Lingering Dragoncrest Ring	ring	same	ds1	141	Lingering Dragoncrest Ring<	ring	both	1	1			high	
 ring.lingering	Lingering Dragoncrest Ring	ring	same	ds2	40320000	Lingering Dragoncrest Ring	ring	both	1	1			high	
@@ -600,7 +600,7 @@ ring.sun-firstborn	Ring of the Sun's First Born	ring	same	ds1	148	Ring of the Su
 ring.sun-firstborn	Ring of the Sun's First Born	ring	same	ds3	20251	Ring of the Sun's First Born	ring	both	1	1			high	
 ring.calamity	Calamity Ring	ring	same	ds1	150	Calamity Ring	ring	both	1	1			high	
 ring.calamity	Calamity Ring	ring	same	ds3	20600	Calamity Ring	ring	both	1	1			high	
-ring.hp-regen	Sun Princess Ring	ring	merge	ds1	130	Ring of the Sun Princess	ring	both	1	1		Name trap: DS1's ring boosts healing miracles, DS3's regenerates HP; grouped by name, DS2 joins by function	low	
+covenant.ds1.ring-of-the-sun-princess	Ring of the Sun Princess	covenant	world	ds1	130	Ring of the Sun Princess	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	low	
 ring.hp-regen	Sun Princess Ring	ring	merge	ds2	40400000	Ring of Restoration	ring	both	1	1		Name trap: DS1's ring boosts healing miracles, DS3's regenerates HP; grouped by name, DS2 joins by function	low	
 ring.hp-regen	Sun Princess Ring	ring	merge	ds3	20410	Sun Princess Ring	ring	both	1	1		Name trap: DS1's ring boosts healing miracles, DS3's regenerates HP; grouped by name, DS2 joins by function	low	
 ring.silvercat	Silvercat Ring	ring	same	ds2	40420000	Silvercat Ring	ring	both	1	1			high	
@@ -616,7 +616,7 @@ ring.clutch.fire	Fire Clutch Ring	ring	same	ds3	20510	Fire Clutch Ring	ring	both
 ring.clutch.dark	Dark Clutch Ring	ring	same	ds2	41070000	Dark Clutch Ring	ring	both	1	1			high	
 ring.clutch.dark	Dark Clutch Ring	ring	same	ds3	20520	Dark Clutch Ring	ring	both	1	1			high	
 ring.stealth	Obscuring Ring	ring	merge	ds1	124	Ring of Fog	ring	both	1	1			low	
-ring.stealth	Obscuring Ring	ring	merge	ds3	20580	Obscuring Ring	ring	both	1	1			low	
+covenant.ds3.obscuring-ring	Obscuring Ring	covenant	world	ds3	20580	Obscuring Ring	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	low	
 covenant.ds2.sun-seal	Sun Seal	covenant	world	ds2	40770000	Sun Seal	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
 covenant.ds3.warrior-of-sunlight	Warrior of Sunlight	covenant	world	ds3	10040	Warrior of Sunlight	covenant	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
 covenant.ds2.guardians-seal	Guardian's Seal	covenant	world	ds2	40720000	Guardian's Seal	ring	both	1	1		Covenant item: game-bound, never linked to another game (each save keeps its own covenant)	medium	multiplayer-thread
@@ -640,7 +640,7 @@ ring.stealth	Obscuring Ring	ring	merge	ds2	43124000	Ring of Fog (Echoes)	ring	bo
 ring.sacrifice	Ring of Sacrifice	ring	merge	ds2	43126000	Ring of Sacrifice (Echoes)	ring	in	1	1		Breaks on death, keeps souls	high	
 ring.sacrifice-rare	Rare Ring of Sacrifice	ring	merge	ds2	43127000	Rare Ring of Sacrifice (Echoes)	ring	in	1	1		Stronger sacrifice ring (DS2 one is repairable); DS3 has none	medium	
 ring.dark-wood-grain	Dark Wood Grain Ring	ring	same	ds2	43128000	Dark Wood Grain Ring (Echoes)	ring	both	1	1			high	
-ring.hp-regen	Sun Princess Ring	ring	merge	ds2	43130000	Ring of the Sun Princess (Echoes)	ring	in	1	1		Name trap: DS1's ring boosts healing miracles, DS3's regenerates HP; grouped by name, DS2 joins by function	low	
+covenant.ds2.ring-of-the-sun-princess-echoes	Ring of the Sun Princess (Echoes)	covenant	world	ds2	43130000	Ring of the Sun Princess (Echoes)	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	low	
 ring.favor	Ring of Favor	ring	merge	ds2	43143000	Ring of Favor and Protection (Echoes)	ring	both	1	1	DS1 +20%/20%/20% vs DS3 +3% HP/+5% load/+9% stamina; recommend DSR patch to DS3's value		high	
 ring.leo	Leo Ring	ring	merge	ds2	43144000	Leo Ring (Echoes)	ring	in	1	1			high	
 ring.durability	Wood Grain Ring	ring	merge	ds2	43145000	East Wood Grain Ring (Echoes)	ring	in	1	1		Weapon durability	high	
@@ -648,7 +648,7 @@ ring.wolf	Wolf Ring	ring	same	ds2	43146000	Wolf Ring (Echoes)	ring	both	1	1			hi
 ring.sun-firstborn	Ring of the Sun's First Born	ring	same	ds2	43148000	Ring of the Sun's Firstborn (Echoes)	ring	both	1	1			high	
 ring.attune.1	Saint's Ring	ring	owned	ds2	43149000	Darkmoon Seance Ring (Echoes)	ring	in	1	1		+1 slot (DS2 band adds more per tier)	high	spells-thread
 ring.calamity	Calamity Ring	ring	same	ds2	43150000	Calamity Ring (Echoes)	ring	both	1	1			high	
-token.gravelord	Eye of Death	covenant	same	ds2	52109000	Eye of Death (Echoes)	goods	both	1	99			high	
+covenant.ds2.eye-of-death-echoes	Eye of Death (Echoes)	covenant	world	ds2	52109000	Eye of Death (Echoes)	goods	both	1	99		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 tool.silver-pendant	Silver Pendant	tool	same	ds2	52220000	Silver Pendant (Echoes)	goods	both	1	1			high	
 cure.bleed	Bloodred Moss Clump	cure	same	ds2	52270000	Bloodred Moss Clump (Echoes)	goods	both	1	99			high	
 cure.poison	Purple Moss Clump	cure	merge	ds2	52271000	Purple Moss Clump (Echoes)	goods	in	1	99			high	
@@ -896,7 +896,7 @@ boss-soul.ds2.soul-of-the-ivory-king	Soul of the Ivory King	boss-soul	native	ds2
 boss-soul.ds2.soul-of-zallen-the-king-s-pet	Soul of Zallen, the King's Pet	boss-soul	native	ds2	64590000	Soul of Zallen, the King's Pet	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
 boss-soul.ds2.loyce-soul	Loyce Soul	boss-soul	native	ds2	64600000	Loyce Soul	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
 boss-soul.ds2.soul-of-lud-the-king-s-pet	Soul of Lud, the King's Pet	boss-soul	native	ds2	64610000	Soul of Lud, the King's Pet	goods	both	1	99	Kept for its own game's boss-weapon trades; the launcher may offer 'consume for souls' at its soul value elsewhere		high	
-ring.ds2.first-dragon-ring	First Dragon Ring	ring	native	ds2	40040000	First Dragon Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
+covenant.ds2.first-dragon-ring	First Dragon Ring	covenant	world	ds2	40040000	First Dragon Ring	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	high	
 ring.ds2.second-dragon-ring	Second Dragon Ring	ring	native	ds2	40040001	Second Dragon Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.third-dragon-ring	Third Dragon Ring	ring	native	ds2	40040002	Third Dragon Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.ash-knuckle-ring	Ash Knuckle Ring	ring	native	ds2	40135000	Ash Knuckle Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
@@ -924,12 +924,12 @@ ring.ds2.delicate-string	Delicate String	ring	native	ds2	40540000	Delicate Strin
 ring.ds2.white-ring	White Ring	ring	native	ds2	40550000	White Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.ring-of-whispers	Ring of Whispers	ring	native	ds2	40610000	Ring of Whispers	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.illusory-ring-of-the-exalted	Illusory Ring of the Exalted	ring	native	ds2	40620000	Illusory Ring of the Exalted	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
-covenant.ds2.crest-of-the-rat	Crest of the Rat	covenant	native	ds2	40700000	Crest of the Rat	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds2.bell-keeper-s-seal	Bell Keeper's Seal	covenant	native	ds2	40710000	Bell Keeper's Seal	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds2.crest-of-blood	Crest of Blood	covenant	native	ds2	40730000	Crest of Blood	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds2.abyss-seal	Abyss Seal	covenant	native	ds2	40750000	Abyss Seal	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds2.vanquisher-s-seal	Vanquisher's Seal	covenant	native	ds2	40760000	Vanquisher's Seal	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds2.ancient-dragon-seal	Ancient Dragon Seal	covenant	native	ds2	40780000	Ancient Dragon Seal	ring	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
+covenant.ds2.crest-of-the-rat	Crest of the Rat	covenant	world	ds2	40700000	Crest of the Rat	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds2.bell-keeper-s-seal	Bell Keeper's Seal	covenant	world	ds2	40710000	Bell Keeper's Seal	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds2.crest-of-blood	Crest of Blood	covenant	world	ds2	40730000	Crest of Blood	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds2.abyss-seal	Abyss Seal	covenant	world	ds2	40750000	Abyss Seal	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds2.vanquisher-s-seal	Vanquisher's Seal	covenant	world	ds2	40760000	Vanquisher's Seal	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds2.ancient-dragon-seal	Ancient Dragon Seal	covenant	world	ds2	40780000	Ancient Dragon Seal	ring	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
 ring.ds2.simpleton-s-ring	Simpleton's Ring	ring	native	ds2	41000000	Simpleton's Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.ivory-warrior-ring	Ivory Warrior Ring	ring	native	ds2	41030000	Ivory Warrior Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 ring.ds2.baneful-bird-ring	Baneful Bird Ring	ring	native	ds2	41090000	Baneful Bird Ring	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
@@ -942,11 +942,11 @@ ring.ds1.rusted-iron-ring	Rusted Iron Ring	ring	same	ds2	43125000	Rusted Iron Ri
 ring.ds1.old-witch-s-ring	Old Witch's Ring	ring	same	ds2	43137000	Old Witch's Ring (Echoes)	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
 world.ds2.covenant-of-artorias-echoes	Covenant of Artorias (Echoes)	key	world	ds2	43138000	Covenant of Artorias (Echoes)	ring	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 ring.ds1.orange-charred-ring	Orange Charred Ring	ring	same	ds2	43139000	Orange Charred Ring (Echoes)	ring	both	1	1		No counterpart in the other games: held in the launcher stash while playing them	high	
-covenant.ds3.watchdogs-of-farron	Watchdogs of Farron	covenant	native	ds3	10020	Watchdogs of Farron	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds3.aldrich-faithful	Aldrich Faithful	covenant	native	ds3	10030	Aldrich Faithful	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds3.mound-makers	Mound-makers	covenant	native	ds3	10050	Mound-makers	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds3.rosaria-s-fingers	Rosaria's Fingers	covenant	native	ds3	10080	Rosaria's Fingers	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
-covenant.ds3.spears-of-the-church	Spears of the Church	covenant	native	ds3	10090	Spears of the Church	covenant	both	1	1		Covenant membership item: see the covenant section of the doc	medium	multiplayer-thread
+covenant.ds3.watchdogs-of-farron	Watchdogs of Farron	covenant	world	ds3	10020	Watchdogs of Farron	covenant	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds3.aldrich-faithful	Aldrich Faithful	covenant	world	ds3	10030	Aldrich Faithful	covenant	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds3.mound-makers	Mound-makers	covenant	world	ds3	10050	Mound-makers	covenant	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds3.rosaria-s-fingers	Rosaria's Fingers	covenant	world	ds3	10080	Rosaria's Fingers	covenant	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
+covenant.ds3.spears-of-the-church	Spears of the Church	covenant	world	ds3	10090	Spears of the Church	covenant	both	1	1		Covenant offering or covenant-only item: game-bound, never linked to another game	medium	multiplayer-thread
 world.ds3.roster-of-knights	Roster of Knights	key	world	ds3	108	Roster of Knights	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds3.black-eye-orb	Black Eye Orb	key	world	ds3	115	Black Eye Orb	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	
 world.ds3.fire-keeper-soul	Fire Keeper Soul	key	world	ds3	390	Fire Keeper Soul	goods	both	1	1		Key/progress item: stays in this game's save, shown read-only in the launcher	high	

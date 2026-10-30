@@ -308,6 +308,7 @@ dsr	ds2	dragon-arms	armor	Dragon Arms	1002000
 dsr	ds2	dragon-legs	armor	Dragon Legs	1003000	
 dsr	ds2	egg	armor	Egg	1010000	
 dsr	ds2	egg-final-stage	armor	Egg - Final Stage	1020000	
+dsr	ds2	ring.slumbering	ring	Slumbering Dragoncrest Ring	123	standard same: waits in the stash
 dsr	ds2	magic-shield-spell	spell	Magic Shield	3300	
 dsr	ds2	hidden-body	spell	Hidden Body	3410	
 dsr	ds2	aural-decoy	spell	Aural Decoy	3520	
@@ -328,7 +329,6 @@ dsr	ds2	karmic-justice	spell	Karmic Justice	5700
 dsr	ds2	tranquil-walk-of-peace	spell	Tranquil Walk of Peace	5800	
 dsr	ds2	vow-of-silence	spell	Vow of Silence	5810	
 dsr	ds2	darkmoon-blade	spell	Darkmoon Blade	5910	
-dsr	ds2	mp.red-eye-orb	goods	Red Eye Orb	102	standard same: waits in the stash
 dsr	ds2	mp.orange-soapstone	goods	Orange Guidance Soapstone	106	standard native: waits in the stash
 dsr	ds2	mp.purple-coward	goods	Purple Coward's Crystal	118	standard native: waits in the stash
 dsr	ds3	ghost-blade	weapon	Ghost Blade	102000	
@@ -548,6 +548,7 @@ dsr	ds3	egg	armor	Egg	1010000
 dsr	ds3	egg-final-stage	armor	Egg - Final Stage	1020000	
 dsr	ds3	ring.dark-wood-grain	ring	Dark Wood Grain Ring	128	standard same: waits in the stash
 dsr	ds3	ring.sacrifice-rare	ring	Rare Ring of Sacrifice	127	standard merge: waits in the stash
+dsr	ds3	ring.stealth	ring	Obscuring Ring	124	standard merge: waits in the stash
 dsr	ds3	ring.ds1.rusted-iron-ring	ring	Rusted Iron Ring	125	standard same: waits in the stash
 dsr	ds3	ring.ds1.old-witch-s-ring	ring	Old Witch's Ring	137	standard same: waits in the stash
 dsr	ds3	ring.ds1.orange-charred-ring	ring	Orange Charred Ring	139	standard same: waits in the stash
@@ -577,11 +578,8 @@ dsr	ds3	heal.elizabeth-mushroom	goods	Elizabeth's Mushroom	230	standard same: wa
 dsr	ds3	cure.egg	goods	Egg Vermifuge	275	standard same: waits in the stash
 dsr	ds3	buff.transient-curse	goods	Transient Curse	312	standard same: waits in the stash
 dsr	ds3	tool.silver-pendant	goods	Silver Pendant	220	standard same: waits in the stash
-dsr	ds3	mp.blue-eye-orb	goods	Blue Eye Orb	113	standard merge: waits in the stash
-dsr	ds3	mp.dragon-eye	goods	Dragon Eye	114	standard same: waits in the stash
 dsr	ds3	mp.orange-soapstone	goods	Orange Guidance Soapstone	106	standard native: waits in the stash
 dsr	ds3	mp.purple-coward	goods	Purple Coward's Crystal	118	standard native: waits in the stash
-dsr	ds3	token.gravelord	goods	Eye of Death	109	standard same: waits in the stash
 dsr	ds3	goods.ds1.copper-coin	goods	Copper Coin	381	standard same: waits in the stash
 dsr	ds3	goods.ds1.silver-coin	goods	Silver Coin	382	standard same: waits in the stash
 dsr	ds3	goods.ds1.gold-coin	goods	Gold Coin	383	standard same: waits in the stash
@@ -1233,13 +1231,13 @@ ds2	dsr	ring.stat.str	ring	Knight's Ring	41010000	standard merge: waits in the s
 ds2	dsr	ring.stat.dex	ring	Hunter's Ring	41020000	standard merge: waits in the stash
 ds2	dsr	ring.cast-speed	ring	Sage Ring	40330000	standard merge: waits in the stash
 ds2	dsr	ring.northern-ritual	ring	Northern Ritual Band	40340000	standard owned: waits in the stash
+ds2	dsr	ring.hp-regen	ring	Sun Princess Ring	40400000	standard merge: waits in the stash
 ds2	dsr	ring.silvercat	ring	Silvercat Ring	40420000	standard same: waits in the stash
 ds2	dsr	ring.flynn	ring	Flynn's Ring	41100000	standard same: waits in the stash
 ds2	dsr	ring.clutch.magic	ring	Magic Clutch Ring	41040000	standard merge: waits in the stash
 ds2	dsr	ring.clutch.lightning	ring	Lightning Clutch Ring	41050000	standard same: waits in the stash
 ds2	dsr	ring.clutch.fire	ring	Fire Clutch Ring	41060000	standard same: waits in the stash
 ds2	dsr	ring.clutch.dark	ring	Dark Clutch Ring	41070000	standard same: waits in the stash
-ds2	dsr	ring.ds2.first-dragon-ring	ring	First Dragon Ring	40040000	standard native: waits in the stash
 ds2	dsr	ring.ds2.second-dragon-ring	ring	Second Dragon Ring	40040001	standard native: waits in the stash
 ds2	dsr	ring.ds2.third-dragon-ring	ring	Third Dragon Ring	40040002	standard native: waits in the stash
 ds2	dsr	ring.ds2.ash-knuckle-ring	ring	Ash Knuckle Ring	40135000	standard native: waits in the stash
@@ -1259,12 +1257,6 @@ ds2	dsr	ring.ds2.delicate-string	ring	Delicate String	40540000	standard native: 
 ds2	dsr	ring.ds2.white-ring	ring	White Ring	40550000	standard native: waits in the stash
 ds2	dsr	ring.ds2.ring-of-whispers	ring	Ring of Whispers	40610000	standard native: waits in the stash
 ds2	dsr	ring.ds2.illusory-ring-of-the-exalted	ring	Illusory Ring of the Exalted	40620000	standard native: waits in the stash
-ds2	dsr	covenant.ds2.crest-of-the-rat	ring	Crest of the Rat	40700000	standard native: waits in the stash
-ds2	dsr	covenant.ds2.bell-keeper-s-seal	ring	Bell Keeper's Seal	40710000	standard native: waits in the stash
-ds2	dsr	covenant.ds2.crest-of-blood	ring	Crest of Blood	40730000	standard native: waits in the stash
-ds2	dsr	covenant.ds2.abyss-seal	ring	Abyss Seal	40750000	standard native: waits in the stash
-ds2	dsr	covenant.ds2.vanquisher-s-seal	ring	Vanquisher's Seal	40760000	standard native: waits in the stash
-ds2	dsr	covenant.ds2.ancient-dragon-seal	ring	Ancient Dragon Seal	40780000	standard native: waits in the stash
 ds2	dsr	ring.ds2.simpleton-s-ring	ring	Simpleton's Ring	41000000	standard native: waits in the stash
 ds2	dsr	ring.ds2.ivory-warrior-ring	ring	Ivory Warrior Ring	41030000	standard native: waits in the stash
 ds2	dsr	ring.ds2.baneful-bird-ring	ring	Baneful Bird Ring	41090000	standard native: waits in the stash
@@ -1378,10 +1370,7 @@ ds2	dsr	tool.pharros-lockstone	goods	Pharros' Lockstone	60536000	standard native
 ds2	dsr	tool.smooth-silky	goods	Smooth & Silky Stone	50880000	standard native: waits in the stash
 ds2	dsr	tool.small-smooth-silky	goods	Small Smooth & Silky Stone	50885000	standard native: waits in the stash
 ds2	dsr	mp.small-white-soapstone	goods	Small White Sign Soapstone	62040000	standard native: waits in the stash
-ds2	dsr	token.invader	goods	Pale Tongue	62110000	standard merge: waits in the stash
-ds2	dsr	token.dragon-remnant	goods	Dragon Scale (DS2)	62130000	standard native: waits in the stash
-ds2	dsr	token.rat-tail	goods	Rat Tail	62140000	standard native: waits in the stash
-ds2	dsr	token.awestone	goods	Awestone	62150000	standard native: waits in the stash
+ds2	dsr	mp.blue-eye-orb	goods	Blue Eye Orb	62050000	standard merge: waits in the stash
 ds2	dsr	token.bone-of-order	goods	Bone of Order	62020000	standard native: waits in the stash
 ds2	dsr	upgrade.fire-seed	goods	Fire Seed	60538000	standard native: waits in the stash
 ds2	dsr	infuse.magic	goods	Crystal Gem	61060000	standard merge: waits in the stash
@@ -1445,7 +1434,6 @@ ds2	ds3	binoculars-weapon	weapon	Binoculars	6100000
 ds2	ds3	ring.res.ds2-resistance	ring	Ring of Resistance	40150000	standard native: waits in the stash
 ds2	ds3	ring.northern-ritual	ring	Northern Ritual Band	40340000	standard owned: waits in the stash
 ds2	ds3	ring.sacrifice-rare	ring	Rare Ring of Sacrifice	40310000	standard merge: waits in the stash
-ds2	ds3	ring.ds2.first-dragon-ring	ring	First Dragon Ring	40040000	standard native: waits in the stash
 ds2	ds3	ring.ds2.second-dragon-ring	ring	Second Dragon Ring	40040001	standard native: waits in the stash
 ds2	ds3	ring.ds2.third-dragon-ring	ring	Third Dragon Ring	40040002	standard native: waits in the stash
 ds2	ds3	ring.ds2.ash-knuckle-ring	ring	Ash Knuckle Ring	40135000	standard native: waits in the stash
@@ -1465,12 +1453,6 @@ ds2	ds3	ring.ds2.delicate-string	ring	Delicate String	40540000	standard native: 
 ds2	ds3	ring.ds2.white-ring	ring	White Ring	40550000	standard native: waits in the stash
 ds2	ds3	ring.ds2.ring-of-whispers	ring	Ring of Whispers	40610000	standard native: waits in the stash
 ds2	ds3	ring.ds2.illusory-ring-of-the-exalted	ring	Illusory Ring of the Exalted	40620000	standard native: waits in the stash
-ds2	ds3	covenant.ds2.crest-of-the-rat	ring	Crest of the Rat	40700000	standard native: waits in the stash
-ds2	ds3	covenant.ds2.bell-keeper-s-seal	ring	Bell Keeper's Seal	40710000	standard native: waits in the stash
-ds2	ds3	covenant.ds2.crest-of-blood	ring	Crest of Blood	40730000	standard native: waits in the stash
-ds2	ds3	covenant.ds2.abyss-seal	ring	Abyss Seal	40750000	standard native: waits in the stash
-ds2	ds3	covenant.ds2.vanquisher-s-seal	ring	Vanquisher's Seal	40760000	standard native: waits in the stash
-ds2	ds3	covenant.ds2.ancient-dragon-seal	ring	Ancient Dragon Seal	40780000	standard native: waits in the stash
 ds2	ds3	ring.ds2.simpleton-s-ring	ring	Simpleton's Ring	41000000	standard native: waits in the stash
 ds2	ds3	ring.ds2.ivory-warrior-ring	ring	Ivory Warrior Ring	41030000	standard native: waits in the stash
 ds2	ds3	ring.ds2.baneful-bird-ring	ring	Baneful Bird Ring	41090000	standard native: waits in the stash
@@ -1577,10 +1559,6 @@ ds2	ds3	tool.smooth-silky	goods	Smooth & Silky Stone	50880000	standard native: w
 ds2	ds3	tool.small-smooth-silky	goods	Small Smooth & Silky Stone	50885000	standard native: waits in the stash
 ds2	ds3	mp.small-white-soapstone	goods	Small White Sign Soapstone	62040000	standard native: waits in the stash
 ds2	ds3	mp.blue-eye-orb	goods	Blue Eye Orb	62050000	standard merge: waits in the stash
-ds2	ds3	mp.dragon-eye	goods	Dragon Eye	62070000	standard same: waits in the stash
-ds2	ds3	token.dragon-remnant	goods	Dragon Scale (DS2)	62130000	standard native: waits in the stash
-ds2	ds3	token.rat-tail	goods	Rat Tail	62140000	standard native: waits in the stash
-ds2	ds3	token.awestone	goods	Awestone	62150000	standard native: waits in the stash
 ds2	ds3	token.bone-of-order	goods	Bone of Order	62020000	standard native: waits in the stash
 ds2	ds3	upgrade.fire-seed	goods	Fire Seed	60538000	standard native: waits in the stash
 ds2	ds3	infuse.enchanted	goods	Magic Stone	61140000	standard native: waits in the stash
@@ -2098,18 +2076,13 @@ ds3	dsr	ring.stat.fth	ring	Priestess Ring	20160	standard merge: waits in the sta
 ds3	dsr	ring.stat.str	ring	Knight's Ring	20460	standard merge: waits in the stash
 ds3	dsr	ring.stat.dex	ring	Hunter's Ring	20470	standard merge: waits in the stash
 ds3	dsr	ring.cast-speed	ring	Sage Ring	20280	standard merge: waits in the stash
-ds3	dsr	ring.attune.2	ring	Darkmoon Ring	20330	standard owned: waits in the stash
+ds3	dsr	ring.hp-regen	ring	Sun Princess Ring	20410	standard merge: waits in the stash
 ds3	dsr	ring.silvercat	ring	Silvercat Ring	20420	standard same: waits in the stash
 ds3	dsr	ring.flynn	ring	Flynn's Ring	20540	standard same: waits in the stash
 ds3	dsr	ring.clutch.magic	ring	Magic Clutch Ring	20490	standard merge: waits in the stash
 ds3	dsr	ring.clutch.lightning	ring	Lightning Clutch Ring	20500	standard same: waits in the stash
 ds3	dsr	ring.clutch.fire	ring	Fire Clutch Ring	20510	standard same: waits in the stash
 ds3	dsr	ring.clutch.dark	ring	Dark Clutch Ring	20520	standard same: waits in the stash
-ds3	dsr	covenant.ds3.watchdogs-of-farron	ring	Watchdogs of Farron	10020	standard native: waits in the stash
-ds3	dsr	covenant.ds3.aldrich-faithful	ring	Aldrich Faithful	10030	standard native: waits in the stash
-ds3	dsr	covenant.ds3.mound-makers	ring	Mound-makers	10050	standard native: waits in the stash
-ds3	dsr	covenant.ds3.rosaria-s-fingers	ring	Rosaria's Fingers	10080	standard native: waits in the stash
-ds3	dsr	covenant.ds3.spears-of-the-church	ring	Spears of the Church	10090	standard native: waits in the stash
 ds3	dsr	ring.ds3.young-dragon-ring	ring	Young Dragon Ring	20230	standard native: waits in the stash
 ds3	dsr	ring.ds3.great-swamp-ring	ring	Great Swamp Ring	20240	standard native: waits in the stash
 ds3	dsr	ring.ds3.witch-s-ring	ring	Witch's Ring	20241	standard native: waits in the stash
@@ -2217,17 +2190,15 @@ ds3	dsr	throw.stalk-dung-pie	goods	Stalk Dung Pie	303	standard native: waits in 
 ds3	dsr	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
 ds3	dsr	throw.church-shiv	goods	Church Guardian Shiv	315	standard native: waits in the stash
 ds3	dsr	tool.return-unlimited	goods	Coiled Sword Fragment	351	standard merge: waits in the stash
+ds3	dsr	tool.dragon-head-stone	goods	Dragon Head Stone	377	standard same: waits in the stash
+ds3	dsr	tool.dragon-torso-stone	goods	Dragon Torso Stone	378	standard same: waits in the stash
 ds3	dsr	tool.twinkling-dragon-head	goods	Twinkling Dragon Head Stone	387	standard native: waits in the stash
 ds3	dsr	tool.twinkling-dragon-torso	goods	Twinkling Dragon Torso Stone	388	standard native: waits in the stash
 ds3	dsr	tool.seed-giant-tree	goods	Seed of a Giant Tree	440	standard merge: waits in the stash
+ds3	dsr	mp.red-eye-orb	goods	Red Eye Orb	102	standard same: waits in the stash
 ds3	dsr	mp.way-of-white-circlet	goods	Way of White Circlet	119	standard native: waits in the stash
 ds3	dsr	mp.forked-pale-tongue	goods	Forked Pale Tongue	368	standard native: waits in the stash
 ds3	dsr	mp.concord-well-kept	goods	Proof of a Concord Well Kept	369	standard native: waits in the stash
-ds3	dsr	token.invader	goods	Pale Tongue	373	standard merge: waits in the stash
-ds3	dsr	token.wolfs-blood	goods	Wolf's Blood Swordgrass	366	standard native: waits in the stash
-ds3	dsr	token.human-dregs	goods	Human Dregs	367	standard native: waits in the stash
-ds3	dsr	token.vertebra	goods	Vertebra Shackle	374	standard native: waits in the stash
-ds3	dsr	token.filianore	goods	Filianore's Spear Ornament	379	standard native: waits in the stash
 ds3	dsr	infuse.magic	goods	Crystal Gem	1130	standard merge: waits in the stash
 ds3	dsr	infuse.lightning	goods	Lightning Gem	1170	standard merge: waits in the stash
 ds3	dsr	infuse.fire	goods	Fire Gem	1150	standard merge: waits in the stash
@@ -2773,12 +2744,7 @@ ds3	ds2	ring.estus	ring	Estus Ring	20700	standard native: waits in the stash
 ds3	ds2	ring.ashen-estus	ring	Ashen Estus Ring	20710	standard owned: waits in the stash
 ds3	ds2	ring.res.frost	ring	Chillbite Ring	21000	standard native: waits in the stash
 ds3	ds2	ring.res.all	ring	Fleshbite Ring	20130	standard native: waits in the stash
-ds3	ds2	ring.attune.2	ring	Darkmoon Ring	20330	standard owned: waits in the stash
-ds3	ds2	covenant.ds3.watchdogs-of-farron	ring	Watchdogs of Farron	10020	standard native: waits in the stash
-ds3	ds2	covenant.ds3.aldrich-faithful	ring	Aldrich Faithful	10030	standard native: waits in the stash
-ds3	ds2	covenant.ds3.mound-makers	ring	Mound-makers	10050	standard native: waits in the stash
-ds3	ds2	covenant.ds3.rosaria-s-fingers	ring	Rosaria's Fingers	10080	standard native: waits in the stash
-ds3	ds2	covenant.ds3.spears-of-the-church	ring	Spears of the Church	10090	standard native: waits in the stash
+ds3	ds2	ring.slumbering	ring	Slumbering Dragoncrest Ring	20290	standard same: waits in the stash
 ds3	ds2	ring.ds3.young-dragon-ring	ring	Young Dragon Ring	20230	standard native: waits in the stash
 ds3	ds2	ring.ds3.great-swamp-ring	ring	Great Swamp Ring	20240	standard native: waits in the stash
 ds3	ds2	ring.ds3.witch-s-ring	ring	Witch's Ring	20241	standard native: waits in the stash
@@ -2876,16 +2842,14 @@ ds3	ds2	throw.rope-black-firebomb	goods	Rope Black Firebomb	302	standard native:
 ds3	ds2	throw.stalk-dung-pie	goods	Stalk Dung Pie	303	standard native: waits in the stash
 ds3	ds2	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
 ds3	ds2	throw.church-shiv	goods	Church Guardian Shiv	315	standard native: waits in the stash
+ds3	ds2	tool.dragon-head-stone	goods	Dragon Head Stone	377	standard same: waits in the stash
+ds3	ds2	tool.dragon-torso-stone	goods	Dragon Torso Stone	378	standard same: waits in the stash
 ds3	ds2	tool.twinkling-dragon-head	goods	Twinkling Dragon Head Stone	387	standard native: waits in the stash
 ds3	ds2	tool.twinkling-dragon-torso	goods	Twinkling Dragon Torso Stone	388	standard native: waits in the stash
 ds3	ds2	mp.red-eye-orb	goods	Red Eye Orb	102	standard same: waits in the stash
 ds3	ds2	mp.way-of-white-circlet	goods	Way of White Circlet	119	standard native: waits in the stash
 ds3	ds2	mp.forked-pale-tongue	goods	Forked Pale Tongue	368	standard native: waits in the stash
 ds3	ds2	mp.concord-well-kept	goods	Proof of a Concord Well Kept	369	standard native: waits in the stash
-ds3	ds2	token.wolfs-blood	goods	Wolf's Blood Swordgrass	366	standard native: waits in the stash
-ds3	ds2	token.human-dregs	goods	Human Dregs	367	standard native: waits in the stash
-ds3	ds2	token.vertebra	goods	Vertebra Shackle	374	standard native: waits in the stash
-ds3	ds2	token.filianore	goods	Filianore's Spear Ornament	379	standard native: waits in the stash
 ds3	ds2	infuse.heavy	goods	Heavy Gem	1100	standard native: waits in the stash
 ds3	ds2	infuse.sharp	goods	Sharp Gem	1110	standard native: waits in the stash
 ds3	ds2	infuse.refined	goods	Refined Gem	1120	standard native: waits in the stash

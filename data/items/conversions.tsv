@@ -4,6 +4,7 @@
 from_game	from_key	to_game	to_key	source	why
 dsr	estus.flask	ds2	estus.shard	ds1-to-ds2-item-map system-map	'Estus Flask' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
 dsr	estus.flask	ds2	estus.shard	ds1-to-ds2-item-map system-map	'Estus Flask - Drained' -> 'Estus Flask Shard' (Michael's Echoes system mapping)
+dsr	covenant.ds1.souvenir-of-reprisal	ds2	covenant.ds2.token-of-fidelity	ds1-to-ds2-item-map system-map	'Souvenir of Reprisal' -> 'Token of Fidelity' (Michael's Echoes system mapping)
 dsr	world.ds1.large-ember	ds2	upgrade.t3	ds1-to-ds2-item-map system-map	'Large Ember' -> 'Titanite Chunk' (Michael's Echoes system mapping)
 dsr	world.ds1.very-large-ember	ds2	upgrade.t4	ds1-to-ds2-item-map system-map	'Very Large Ember' -> 'Titanite Slab' (Michael's Echoes system mapping)
 dsr	world.ds1.large-magic-ember	ds2	infuse.magic	ds1-to-ds2-item-map system-map	'Large Magic Ember' -> 'Faintstone' (Michael's Echoes system mapping)
@@ -84,11 +85,11 @@ ds2	ring.ds2.stone-ring	ds3	ring.wolf	ds2-item-map	poise damage
 ds2	ring.res.ds2-resistance	ds3	ring.steel-protection	ds2-item-map	defence
 ds2	ring.sacrifice-rare	ds3	ring.sacrifice	ds2-item-map	keep souls
 ds2	ring.ds2.ring-of-binding	ds3	ring.sacrifice	ds2-item-map	death penalty
-ds2	ring.attune.1	ds3	ring.attune.2	ds2-item-map	spell slots
+ds2	ring.attune.1	ds3	covenant.ds3.darkmoon-ring	ds2-item-map	spell slots
 ds2	ring.northern-ritual	ds3	ring.bellowing	ds2-item-map	spell power
 ds2	ring.ds2.agape-ring	ds3	ring.covetous-silver	ds2-item-map	souls
 ds2	ring.ds2.simpleton-s-ring	ds3	ring.chloranthy	ds2-item-map	stamina
-ds2	ring.ds2.first-dragon-ring	ds3	ring.favor	ds2-item-map	stats
+ds2	covenant.ds2.first-dragon-ring	ds3	ring.favor	ds2-item-map	stats
 ds2	ring.ds2.second-dragon-ring	ds3	ring.favor	ds2-item-map	stats
 ds2	ring.ds2.third-dragon-ring	ds3	ring.favor	ds2-item-map	stats
 ds2	ring.durability	ds3	ring.lingering	ds2-item-map	durability -> duration

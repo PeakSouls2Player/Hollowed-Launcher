@@ -39,13 +39,15 @@ hawk-ring	ring.hawk	Hawk Ring
 ring-of-steel-protection	ring.steel-protection	Ring of Steel Protection	
 covetous-gold-serpent-ring	ring.covetous-gold	Covetous Gold Serpent Ring	
 covetous-silver-serpent-ring	ring.covetous-silver	Covetous Silver Serpent Ring	
-slumbering-dragoncrest-ring	ring.slumbering	Slumbering Dragoncrest Ring	
+slumbering-dragoncrest-ring@dsr	ring.slumbering	Slumbering Dragoncrest Ring	
+slumbering-dragoncrest-ring@ds2	covenant.ds2.slumbering-dragoncrest-ring	Slumbering Dragoncrest Ring	
+slumbering-dragoncrest-ring@ds3	ring.slumbering	Slumbering Dragoncrest Ring	
 ring-of-fog	ring.stealth	Ring of Fog	
 rusted-iron-ring	ring.ds1.rusted-iron-ring	Rusted Iron Ring	
 ring-of-sacrifice	ring.sacrifice	Ring of Sacrifice	
 rare-ring-of-sacrifice	ring.sacrifice-rare	Rare Ring of Sacrifice	
 dark-wood-grain-ring	ring.dark-wood-grain	Dark Wood Grain Ring	
-ring-of-the-sun-princess	ring.hp-regen	Ring of the Sun Princess	
+ring-of-the-sun-princess	covenant.ds1.ring-of-the-sun-princess	Ring of the Sun Princess	
 old-witchs-ring	ring.ds1.old-witch-s-ring	Old Witch's Ring	
 covenant-of-artorias	world.ds1.covenant-of-artorias	Covenant of Artorias	
 orange-charred-ring	ring.ds1.orange-charred-ring	Orange Charred Ring	
@@ -61,15 +63,16 @@ darkmoon-seance-ring	ring.attune.1	Darkmoon Seance Ring
 calamity-ring	ring.calamity	Calamity Ring	
 white-sign-soapstone	mp.white-soapstone	White Sign Soapstone	
 red-sign-soapstone	mp.red-soapstone	Red Sign Soapstone	
-red-eye-orb-goods	mp.red-eye-orb	Red Eye Orb	
+red-eye-orb-goods	covenant.ds1.red-eye-orb	Red Eye Orb	
 black-separation-crystal-goods	mp.black-separation	Black Separation Crystal	
 orange-guidance-soapstone	mp.orange-soapstone	Orange Guidance Soapstone	
 book-of-the-guilty	world.ds1.book-of-the-guilty	Book of the Guilty	
-eye-of-death	token.gravelord	Eye of Death	
+eye-of-death	covenant.ds1.eye-of-death	Eye of Death	
 cracked-red-eye-orb	mp.cracked-red-eye-orb	Cracked Red Eye Orb	
 servant-roster	world.ds1.servant-roster	Servant Roster	
-blue-eye-orb	mp.blue-eye-orb	Blue Eye Orb	
-dragon-eye	mp.dragon-eye	Dragon Eye	
+blue-eye-orb	covenant.ds1.blue-eye-orb	Blue Eye Orb	
+dragon-eye@dsr	covenant.ds1.dragon-eye	Dragon Eye	
+dragon-eye@ds2	covenant.ds2.dragon-eye	Dragon Eye	
 black-eye-orb-goods@dsr	world.ds1.black-eye-orb	Black Eye Orb -	
 black-eye-orb-goods@ds2	world.ds2.black-eye-orb-echoes	Black Eye Orb -	
 darksign-goods	tool.darksign	Darksign	
@@ -115,11 +118,17 @@ homeward-bone	tool.homeward-bone	Homeward Bone
 prism-stone	throw.prism-stone	Prism Stone	
 binoculars-goods	tool.binoculars	Binoculars	
 indictment	world.ds1.indictment	Indictment	
-souvenir-of-reprisal	token.protector	Souvenir of Reprisal	
-sunlight-medal	token.sunlight	Sunlight Medal	
+souvenir-of-reprisal	covenant.ds1.souvenir-of-reprisal	Souvenir of Reprisal	
+sunlight-medal@dsr	covenant.ds1.sunlight-medal	Sunlight Medal	
+sunlight-medal@ds2	covenant.ds2.sunlight-medal	Sunlight Medal	
+sunlight-medal@ds3	covenant.ds3.sunlight-medal	Sunlight Medal	
 pendant	tool.pendant	Pendant	
-dragon-head-stone	tool.dragon-head-stone	Dragon Head Stone	
-dragon-torso-stone	tool.dragon-torso-stone	Dragon Torso Stone	
+dragon-head-stone@dsr	covenant.ds1.dragon-head-stone	Dragon Head Stone	
+dragon-head-stone@ds2	covenant.ds2.dragon-head-stone	Dragon Head Stone	
+dragon-head-stone@ds3	tool.dragon-head-stone	Dragon Head Stone	
+dragon-torso-stone@dsr	covenant.ds1.dragon-torso-stone	Dragon Torso Stone	
+dragon-torso-stone@ds2	covenant.ds2.dragon-torso-stone	Dragon Torso Stone	
+dragon-torso-stone@ds3	tool.dragon-torso-stone	Dragon Torso Stone	
 rubbish	tool.rubbish	Rubbish	
 copper-coin	goods.ds1.copper-coin	Copper Coin	
 silver-coin	goods.ds1.silver-coin	Silver Coin	
@@ -183,7 +192,7 @@ blue-titanite-slab	upgrade.t4	Blue Titanite Slab
 white-titanite-slab	upgrade.t4	White Titanite Slab	
 red-titanite-slab	upgrade.t4	Red Titanite Slab	
 dragon-scale@dsr	upgrade.boss	Dragon Scale	
-dragon-scale@ds2	token.dragon-remnant	Dragon Scale	
+dragon-scale@ds2	covenant.ds2.dragon-scale	Dragon Scale	
 demon-titanite	upgrade.boss	Demon Titanite	
 twinkling-titanite@dsr	upgrade.unique	Twinkling Titanite	
 twinkling-titanite@ds2	upgrade.unique	Twinkling Titanite	
@@ -267,7 +276,7 @@ chloranthy-ring-plus-2	ring.chloranthy	Chloranthy Ring+2
 royal-soldiers-ring	ring.equip-load	Royal Soldier's Ring	
 royal-soldiers-ring-plus-1	ring.equip-load	Royal Soldier's Ring+1	
 royal-soldiers-ring-plus-2	ring.equip-load	Royal Soldier's Ring+2	
-first-dragon-ring	ring.ds2.first-dragon-ring	First Dragon Ring	
+first-dragon-ring	covenant.ds2.first-dragon-ring	First Dragon Ring	
 second-dragon-ring	ring.ds2.second-dragon-ring	Second Dragon Ring	
 third-dragon-ring	ring.ds2.third-dragon-ring	Third Dragon Ring	
 ring-of-steel-protection-plus-1	ring.steel-protection	Ring of Steel Protection+1	
@@ -467,10 +476,10 @@ dried-fingers	tool.dried-finger	Dried Fingers
 bone-of-order	token.bone-of-order	Bone of Order	
 small-white-sign-soapstone	mp.small-white-soapstone	Small White Sign Soapstone	
 cracked-blue-eye-orb	mp.blue-eye-orb	Cracked Blue Eye Orb	
-token-of-fidelity	token.protector	Token of Fidelity	
-token-of-spite	token.invader	Token of Spite	
-rat-tail	token.rat-tail	Rat Tail	
-awestone	token.awestone	Awestone	
+token-of-fidelity	covenant.ds2.token-of-fidelity	Token of Fidelity	
+token-of-spite	covenant.ds2.token-of-spite	Token of Spite	
+rat-tail	covenant.ds2.rat-tail	Rat Tail	
+awestone	covenant.ds2.awestone	Awestone	
 seed-of-a-giant-tree	tool.seed-giant-tree	Seed of a Giant Tree	
 petrified-egg	world.ds2.petrified-egg	Petrified Egg	
 soul-of-the-pursuer	boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	
@@ -572,7 +581,7 @@ sage-ring-plus-1	ring.cast-speed	Sage Ring+1
 sage-ring-plus-2	ring.cast-speed	Sage Ring+2	
 saints-ring	ring.attune.1	Saint's Ring	
 deep-ring	ring.attune.1	Deep Ring	
-darkmoon-ring	ring.attune.2	Darkmoon Ring	
+darkmoon-ring	covenant.ds3.darkmoon-ring	Darkmoon Ring	
 covetous-gold-serpent-ring-plus-3	ring.covetous-gold	Covetous Gold Serpent Ring+3	
 covetous-silver-serpent-ring-plus-3	ring.covetous-silver	Covetous Silver Serpent Ring+3	
 sun-princess-ring	ring.hp-regen	Sun Princess Ring	
@@ -585,7 +594,7 @@ knight-slayers-ring	ring.ds3.knight-slayer-s-ring	Knight Slayer's Ring
 magic-clutch-ring	ring.clutch.magic	Magic Clutch Ring	
 prisoners-chain	ring.ds3.prisoner-s-chain	Prisoner's Chain	
 untrue-dark-ring	ring.ds3.untrue-dark-ring	Untrue Dark Ring	
-obscuring-ring	ring.stealth	Obscuring Ring	
+obscuring-ring	covenant.ds3.obscuring-ring	Obscuring Ring	
 ring-of-the-evil-eye-plus-3	ring.evil-eye	Ring of the Evil Eye+3	
 farron-ring	ring.ds3.farron-ring	Farron Ring	
 aldrichs-ruby	ring.ds3.aldrich-s-ruby	Aldrich's Ruby	
@@ -645,14 +654,14 @@ pale-pine-resin	buff.resin.magic	Pale Pine Resin
 charcoal-pine-bundle	buff.bundle.fire	Charcoal Pine Bundle	
 gold-pine-bundle	buff.bundle.lightning	Gold Pine Bundle	
 coiled-sword-fragment	tool.return-unlimited	Coiled Sword Fragment	
-wolfs-blood-swordgrass	token.wolfs-blood	Wolf's Blood Swordgrass	
-human-dregs	token.human-dregs	Human Dregs	
+wolfs-blood-swordgrass	covenant.ds3.wolfs-blood-swordgrass	Wolf's Blood Swordgrass	
+human-dregs	covenant.ds3.human-dregs	Human Dregs	
 forked-pale-tongue	mp.forked-pale-tongue	Forked Pale Tongue	
 proof-of-a-concord-well-kept	mp.concord-well-kept	Proof of a Concord Well Kept	
-proof-of-a-concord-kept	token.protector	Proof of a Concord Kept	
-pale-tongue	token.invader	Pale Tongue	
-vertebra-shackle	token.vertebra	Vertebra Shackle	
-filianores-spear-ornament	token.filianore	Filianore's Spear Ornament	
+proof-of-a-concord-kept	covenant.ds3.proof-of-a-concord-kept	Proof of a Concord Kept	
+pale-tongue	covenant.ds3.pale-tongue	Pale Tongue	
+vertebra-shackle	covenant.ds3.vertebra-shackle	Vertebra Shackle	
+filianores-spear-ornament	covenant.ds3.filianores-spear-ornament	Filianore's Spear Ornament	
 dried-finger-goods-ds3-385	tool.dried-finger	Dried Finger	
 twinkling-dragon-head-stone	tool.twinkling-dragon-head	Twinkling Dragon Head Stone	
 twinkling-dragon-torso-stone	tool.twinkling-dragon-torso	Twinkling Dragon Torso Stone	
