@@ -10,6 +10,8 @@ public sealed record LoadedCharacter(GameCharacter Character, string SavePath, s
     /// <summary>Slot as the game's menu shows it (DS3 numbers slots from 0 internally).</summary>
     public int MenuPosition => SaveSlots.MenuPosition(Character.Game, Character.Slot);
     public string Label => $"{Character.Name} (SL {Character.SoulLevel}, slot {MenuPosition})";
+    /// <summary>Human/Hollow (DS3: Embered/Unembered) as read from the save; null when it could not be read.</summary>
+    public HumanityState? Humanity => HumanityCarry.Of(Character);
 }
 
 public sealed record LoadResult(IReadOnlyList<LoadedCharacter> Characters, IReadOnlyList<string> Errors);
@@ -34,6 +36,7 @@ public sealed class CharacterLoader
         {
             // DS3 keeps the face (parts and colours) in the slot; the 3D view draws it.
             if (save.Ds3?.Slot(c.Slot) is { } data) Models.Appearance.Remember(c, Models.Appearance.ReadDs3(data));
+            HumanityCarry.Remember(c, HumanityReader.Read(save, c));
             characters.Add(new LoadedCharacter(c, path, StartingClasses.Of(save, c.Slot).Name));
         }
         return new LoadResult(characters, errors);

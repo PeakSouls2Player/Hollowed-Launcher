@@ -71,6 +71,7 @@ public partial class InventoryScreen : Control
 
     // Widgets
     Label _name = null!, _subtitle = null!, _slotTitle = null!, _slotItem = null!;
+    Shell.HumanityBadge _humanity = null!;
     VBoxContainer _equipBox = null!;
     readonly Dictionary<EquipSlot, ItemTile> _slotTiles = new();
     CharacterView _view = null!;
@@ -222,6 +223,7 @@ public partial class InventoryScreen : Control
         col.AddChild(_name);
         _subtitle = Ui.Label("", "ItalicLabel");
         col.AddChild(_subtitle);
+        _humanity = Shell.HumanityBadge.After(_subtitle);
         col.AddChild(Ui.Margin(Ui.Rule(460), 0, 6, 0, 8));
         _equipBox = Ui.VBox(4);
         col.AddChild(_equipBox);
@@ -487,12 +489,14 @@ public partial class InventoryScreen : Control
         {
             _name.Text = "No character";
             _subtitle.Text = "";
+            _humanity.Show(null);
         }
         else
         {
             var ch = c.Character;
             _name.Text = ch.Name;
             _subtitle.Text = $"{c.StartingClass ?? "Class unknown"}  ·  Soul Level {ch.SoulLevel}" + (ch.NewGamePlus is int ng and > 0 ? $"  ·  NG+{ng}" : "");
+            _humanity.Show(c.Humanity);
         }
         BuildEquipment(c);
         DraftChanged?.Invoke();

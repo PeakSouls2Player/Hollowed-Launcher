@@ -309,7 +309,11 @@ public partial class CharacterView : SubViewportContainer
         try { built = await CharacterAssets.AssembleAsync(draft, Pose, Presentation); }
         catch (Exception ex) { error = ex.Message; }
         if (generation != _generation || !IsInsideTree()) return;
-        if (built != null) ShowCharacter(built);
+        if (built != null)
+        {
+            ShowCharacter(built);
+            Hollowing.Apply(_stage, Presentation, Hollowing.Of(draft.Character));
+        }
         else ShowMannequin(error ?? CharacterAssets.Problem ?? "3D preview unavailable.");
     }
 

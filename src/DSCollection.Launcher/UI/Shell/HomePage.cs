@@ -41,6 +41,7 @@ public partial class HomePage : Control
     Button _travel = null!;
     Control _statsRule = null!, _foot = null!;
     Label _cardCaption = null!, _name = null!, _line = null!, _souls = null!, _time = null!, _problem = null!;
+    HumanityBadge _humanity = null!;
     GridContainer _stats = null!;
     Control _card = null!;
     CharacterView _view = null!;
@@ -312,6 +313,7 @@ public partial class HomePage : Control
         col.AddChild(_name);
         _line = Ui.Label("", "ItalicLabel");
         col.AddChild(_line);
+        _humanity = HumanityBadge.After(_line);
         col.AddChild(Ui.Margin(Ui.Rule(390), 0, 8, 0, 8));
         _stats = new GridContainer { Columns = 4 };
         _stats.AddThemeConstantOverride("h_separation", 18);
@@ -416,6 +418,7 @@ public partial class HomePage : Control
                 _view.ShowCharacter(own);
             }
             _name.Text = own?.Character.Name ?? (_roster.Loaded ? "No character yet" : "…");
+            _humanity.Show(own?.Humanity);
             _line.Text = own != null
                 ? $"Soul Level {own.Character.SoulLevel}  ·  {ModeStyle.Short(game)} as it ships"
                 : $"{ModeStyle.Short(game)} as it ships";
@@ -443,6 +446,7 @@ public partial class HomePage : Control
         if (c == null)
         {
             _name.Text = _roster.Loaded ? "No character" : "…";
+            _humanity.Show(null);
             _line.Text = "";
             _souls.Text = _time.Text = "";
             _problem.Text = _roster.ProblemOf(DSCollection.Core.Model.Game.Ds3) ?? "";
@@ -457,6 +461,7 @@ public partial class HomePage : Control
             bits.Add($"Soul Level {ch.SoulLevel}");
             if (ch.NewGamePlus is int ng and > 0) bits.Add($"NG+{ng}");
             _line.Text = string.Join("  ·  ", bits);
+            _humanity.Show(c.Humanity);
             foreach (var (stat, value) in ch.Stats)
             {
                 _stats.AddChild(Ui.Label(stat.ToUpperInvariant(), "Caption"));
