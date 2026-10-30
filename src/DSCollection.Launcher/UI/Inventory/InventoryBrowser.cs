@@ -1,0 +1,531 @@
+using DSCollection.Core.Migration;
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Inventory;
+using DSCollection.Launcher.UI.Render;
+using DSCollection.Launcher.UI.Shell;
+using DSCollection.Launcher.UI.Shell.Pad;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Inventory;
+
+/// <summary>
+/// Character &gt; Inventory: everything the character carries in all three worlds, not only what fits a slot. The DS3
+/// save holds the one character; DS2's and DSR's saves hold its synced copies, each with its own inventory. Left: the
+/// categories with counts. Top: search, which world's inventory, sort. Middle: the items as tiles (icon, +N or count,
+/// the world the item comes from, a diamond when equipped). Right: the selected item, with Equip handing a DS3 item to
+/// the Equipment tab. Read-only, like every page that reads the saves.
+/// Pad: the tiles take focus and the d-pad walks the grid; X steps the category, Y equips, A selects.
+/// </summary>
+public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadActions
+{
+    const float TileSize = 84, TileGap = 10;
+    static readonly Game[] Worlds = [Game.Dsr, Game.Ds2, Game.Ds3];
+
+    readonly Roster _roster;
+    readonly LauncherSettings _settings;
+    readonly EquipmentRules _rules = new();
+    ItemCatalog? _catalog;
+    string? _catalogProblem;
+
+    // State
+    readonly Dictionary<Game, GameInventory> _byGame = new();
+    OwnedCategory? _category;
+    Game? _world;
+    OwnedSort _sort = OwnedSort.Name;
+    OwnedItem? _selected;
+    readonly List<(OwnedItem Item, ItemTile Tile)> _tiles = [];
+    int _listVersion;
+
+    // Widgets
+    Label _who = null!, _note = null!;
+    VBoxContainer _rail = null!;
+    readonly Dictionary<string, Button> _railButtons = new();
+    readonly Dictionary<string, Control> _railRows = new();
+    LineEdit _search = null!;
+    readonly Dictionary<string, Button> _chips = new();
+    OptionButton _sortPicker = null!;
+    ScrollContainer _scroll = null!;
+    GridContainer _grid = null!;
+    Label _empty = null!;
+    VBoxContainer _detail = null!;
+    Button _equip = null!;
+
+    /// <summary>Equip on a DS3 item: the root opens the Equipment tab on it.</summary>
+    public event Action<InventoryItem>? EquipRequested;
+
+    public InventoryBrowser(Roster roster, LauncherSettings settings)
+    {
+        _roster = roster;
+        _settings = settings;
+    }
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        InventoryData.Configure(_settings);
+        BuildLayout();
+        _roster.Changed += Reload;
+        InventoryData.Loaded += OnDataLoaded;
+        // The master catalog and the item standard (categories, where a ported item comes from): read once, off the main thread.
+        Task.Run(() =>
+        {
+            try { return (ItemCatalog.Default, (string?)null); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return ((ItemCatalog?)null, ex.Message); }
+        }).ContinueWith(t => Callable.From(() =>
+        {
+            (_catalog, _catalogProblem) = t.IsCompletedSuccessfully ? t.Result : (null, t.Exception?.GetBaseException().Message);
+            if (_catalog == null) _catalogProblem ??= "The item catalog (data/items/master-items.tsv) was not found";
+            Reload();
+        }).CallDeferred());
+        Reload();
+    }
+
+    public override void _ExitTree()
+    {
+        _roster.Changed -= Reload;
+        InventoryData.Loaded -= OnDataLoaded;
+    }
+
+    void OnDataLoaded()
+    {
+        RefreshGrid();
+    }
+
+    // ================================================================ layout
+
+    void BuildLayout()
+    {
+        var row = Ui.HBox(24);
+        var margin = Ui.Margin(row, 48, 28, 28, 20);
+        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(margin);
+        row.AddChild(BuildRail());
+        row.AddChild(BuildCenter());
+        row.AddChild(BuildDetail());
+    }
+
+    Control BuildRail()
+    {
+        var col = Ui.VBox(4);
+        col.CustomMinimumSize = new Vector2(250, 0);
+        var title = Ui.Label("Inventory", "TitleLabel");
+        title.AddThemeFontSizeOverride("font_size", 38);
+        col.AddChild(title);
+        _who = Ui.Label("", "ItalicLabel");
+        _who.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(_who);
+        col.AddChild(Ui.Margin(Ui.Rule(230), 0, 6, 0, 8));
+        _rail = Ui.VBox(2);
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _rail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(_rail);
+        col.AddChild(scroll);
+
+        var group = new ButtonGroup();
+        AddRailButton(group, null);
+        foreach (var c in OwnedItems.Rail) AddRailButton(group, c);
+        _railButtons[RailKey(null)].SetPressedNoSignal(true);
+        return col;
+    }
+
+    static string RailKey(OwnedCategory? c) => c?.ToString() ?? "All";
+
+    void AddRailButton(ButtonGroup group, OwnedCategory? category)
+    {
+        var b = new Button
+        {
+            ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, Alignment = HorizontalAlignment.Left,
+            FocusMode = FocusModeEnum.All, MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        b.AddThemeFontSizeOverride("font_size", 14);
+        // Armor pieces sit indented under one heading, as the games group them.
+        if (category is OwnedCategory c && OwnedItems.IsArmor(c) && c == OwnedCategory.Head)
+            _rail.AddChild(Ui.Margin(Ui.Label("ARMOR", "Caption"), 0, 6, 0, 0));
+        b.Pressed += () => SetCategory(category);
+        _railButtons[RailKey(category)] = b;
+        Control row = category is OwnedCategory a && OwnedItems.IsArmor(a) ? Ui.Margin(b, 14, 0, 0, 0) : b;
+        _railRows[RailKey(category)] = row;
+        _rail.AddChild(row);
+    }
+
+    Control BuildCenter()
+    {
+        var col = Ui.VBox(10);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+        var top = Ui.HBox(14);
+        _search = new LineEdit { PlaceholderText = "Search items", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(260, 0) };
+        _search.TextChanged += _ => RefreshGrid();
+        top.AddChild(_search);
+
+        var chips = Ui.HBox(16);
+        var group = new ButtonGroup();
+        AddChip(chips, group, null, "ALL", "Every world's inventory");
+        foreach (var g in Worlds)
+        {
+            var style = WorldStyle.For(g);
+            AddChip(chips, group, g, ChipLabel(g), $"What your character carries in {style.Realm} ({style.Title})");
+        }
+        _chips["All"].SetPressedNoSignal(true);
+        top.AddChild(chips);
+        top.AddChild(Ui.Spacer());
+
+        _sortPicker = new OptionButton { TooltipText = "Sort" };
+        foreach (var s in new[] { "By name", "By type", "By game", "By quantity", "Last picked up" }) _sortPicker.AddItem(s);
+        _sortPicker.ItemSelected += i => { _sort = (OwnedSort)(int)i; RefreshGrid(); };
+        top.AddChild(_sortPicker);
+        col.AddChild(top);
+
+        _note = Ui.Label("", "DimLabel");
+        _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(_note);
+
+        _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var inner = Ui.VBox(0);
+        inner.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _grid = new GridContainer { Columns = 8 };
+        _grid.AddThemeConstantOverride("h_separation", (int)TileGap);
+        _grid.AddThemeConstantOverride("v_separation", (int)TileGap);
+        inner.AddChild(_grid);
+        _empty = Ui.Label("", "ItalicLabel");
+        _empty.Visible = false;
+        inner.AddChild(Ui.Margin(_empty, 4, 12, 0, 0));
+        _scroll.AddChild(inner);
+        _scroll.Resized += FitColumns;
+        col.AddChild(_scroll);
+        return col;
+    }
+
+    void AddChip(HBoxContainer row, ButtonGroup group, Game? game, string text, string tip)
+    {
+        var b = new Button
+        {
+            Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, TooltipText = tip,
+            FocusMode = FocusModeEnum.All, MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        b.AddThemeFontSizeOverride("font_size", 14);
+        if (game is Game g)
+        {
+            var glow = WorldStyle.For(g).Glow;
+            b.AddThemeColorOverride("font_pressed_color", glow);
+            b.AddThemeColorOverride("font_hover_pressed_color", glow);
+        }
+        b.Pressed += () => { _world = game; RefreshGrid(); };
+        _chips[game?.ToString() ?? "All"] = b;
+        row.AddChild(b);
+    }
+
+    Control BuildDetail()
+    {
+        var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(440, 0) };
+        var col = Ui.VBox(10);
+        card.AddChild(col);
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _detail = Ui.VBox(6);
+        _detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(_detail);
+        col.AddChild(scroll);
+        _equip = new Button { Text = "EQUIP", ThemeTypeVariation = "PrimaryButton", Disabled = true, TooltipText = "Open the Equipment tab on this item" };
+        _equip.AddThemeFontSizeOverride("font_size", 15);
+        _equip.Pressed += EquipSelected;
+        col.AddChild(_equip);
+        return card;
+    }
+
+    void FitColumns()
+    {
+        int columns = Math.Max(1, (int)((_scroll.Size.X - 12 + TileGap) / (TileSize + TileGap)));
+        if (_grid.Columns != columns) _grid.Columns = columns;
+    }
+
+    // ================================================================ data
+
+    void Reload()
+    {
+        _byGame.Clear();
+        foreach (var g in Worlds)
+            _byGame[g] = OwnedItems.From(g, _roster.Of(g)?.Character, _roster.ProblemOf(g), _catalog, _rules);
+        var home = _roster.Home?.Character;
+        _who.Text = home == null
+            ? _roster.Loaded ? "No DS3 character found." : "Reading the saves…"
+            : $"{home.Name}  ·  Soul Level {home.SoulLevel}";
+        RefreshGrid();
+    }
+
+    IEnumerable<OwnedItem> InWorld() =>
+        _byGame.Values.SelectMany(g => g.Items).Where(i => _world == null || i.HeldIn == _world);
+
+    void RefreshGrid()
+    {
+        if (_grid == null) return;
+        // Counts follow the world and the search, not the category.
+        var matching = OwnedItems.Filter(InWorld(), null, null, _search.Text).ToList();
+        var counts = OwnedItems.Counts(matching);
+        foreach (var (key, button) in _railButtons)
+        {
+            OwnedCategory? c = key == "All" ? null : Enum.Parse<OwnedCategory>(key);
+            int n = c is OwnedCategory cat ? counts.GetValueOrDefault(cat) : matching.Count;
+            button.Text = $"{(c is OwnedCategory l ? OwnedItems.Label(l) : "All")}   {n}";
+            // Categories the saves never fill (Other) hide when empty.
+            _railRows[key].Visible = c != OwnedCategory.Other || n > 0 || _category == OwnedCategory.Other;
+        }
+        UpdateNote();
+
+        var focused = GetViewport()?.GuiGetFocusOwner();
+        bool hadGridFocus = focused != null && _grid.IsAncestorOf(focused);
+        _grid.QueueFreeChildren();
+        _tiles.Clear();
+        int version = ++_listVersion;
+        var items = OwnedItems.Sort(matching.Where(i => _category == null || i.Category == _category), _sort).ToList();
+        var group = new ButtonGroup();
+        foreach (var item in items)
+        {
+            var tile = MakeTile(item, group, version);
+            _grid.AddChild(tile);
+            _tiles.Add((item, tile));
+        }
+        _empty.Visible = items.Count == 0;
+        _empty.Text = EmptyText();
+        FitColumns();
+
+        var keep = _tiles.FirstOrDefault(t => t.Item == _selected);
+        if (keep.Tile == null) keep = _tiles.FirstOrDefault();
+        Select(keep.Item);
+        keep.Tile?.SetPressedNoSignal(true);
+        if (hadGridFocus) Callable.From(() => keep.Tile?.GrabFocus()).CallDeferred();
+    }
+
+    string EmptyText()
+    {
+        if (_world is Game g && _byGame.GetValueOrDefault(g)?.Unavailable is { } why) return $"No items: {why}.";
+        string where = _world is Game w ? $" in {WorldStyle.For(w).Realm}" : "";
+        string what = _category is OwnedCategory c ? OwnedItems.Label(c).ToLowerInvariant() : "items";
+        return _search.Text.Trim().Length > 0 ? $"No {what}{where} match \"{_search.Text.Trim()}\"." : $"No {what}{where}.";
+    }
+
+    /// <summary>A quiet line for the worlds whose inventory could not be read, and for a missing catalog.</summary>
+    void UpdateNote()
+    {
+        var lines = new List<string>();
+        foreach (var g in Worlds)
+            if ((_world == null || _world == g) && _byGame.GetValueOrDefault(g)?.Unavailable is { } why)
+                lines.Add($"{GameInfo.Of(g).Short}: {why}");
+        if (_catalogProblem != null) lines.Add($"Categories from the save readers only ({_catalogProblem}).");
+        _note.Text = string.Join("   ·   ", lines);
+        _note.Visible = lines.Count > 0;
+    }
+
+    ItemTile MakeTile(OwnedItem item, ButtonGroup group, int version)
+    {
+        var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) };
+        tile.SetItem(OwnedItems.Corner(item), item.Equipped);
+        // Until an icon arrives (or for items no icon is found for), the name.
+        var name = new Label
+        {
+            Text = OwnedItems.DisplayName(item), ThemeTypeVariation = "Caption", AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 4, OffsetRight = -4, OffsetTop = 14, OffsetBottom = -14,
+            ClipText = true, MouseFilter = MouseFilterEnum.Ignore,
+        };
+        name.AddThemeFontSizeOverride("font_size", 10);
+        tile.AddChild(name);
+        tile.AddChild(Badge(item.Origin, item.Ported));
+        var it = item;
+        tile.FocusEntered += () => { tile.SetPressedNoSignal(true); Select(it); };
+        tile.Pressed += () => Select(it);
+        InventoryData.Icon(item.HeldIn, item.Item, tex =>
+        {
+            if (version != _listVersion || !IsInstanceValid(tile)) return;
+            tile.SetIcon(tex);
+            name.Visible = false;
+        });
+        return tile;
+    }
+
+    static string Numeral(Game g) => g switch { Game.Dsr => "I", Game.Ds2 => "II", _ => "III" };
+
+    static string ChipLabel(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };
+
+    /// <summary>The small mark in a tile's top right: I, II or III in that world's glow; brighter when the item came from another world.</summary>
+    static Label Badge(Game origin, bool ported)
+    {
+        var b = new Label
+        {
+            Text = Numeral(origin), HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = MouseFilterEnum.Ignore,
+            AnchorLeft = 1, AnchorRight = 1, OffsetLeft = -36, OffsetRight = -5, OffsetTop = 2, OffsetBottom = 20,
+        };
+        b.AddThemeFontOverride("font", LauncherTheme.Display);
+        b.AddThemeFontSizeOverride("font_size", 12);
+        b.AddThemeColorOverride("font_color", ported ? WorldStyle.For(origin).Glow : new Color(WorldStyle.For(origin).Glow, 0.6f));
+        b.AddThemeColorOverride("font_outline_color", Colors.Black);
+        b.AddThemeConstantOverride("outline_size", 4);
+        return b;
+    }
+
+    static string Tooltip(OwnedItem i)
+    {
+        string text = OwnedItems.DisplayName(i);
+        if (i.Ported) text += $"\nFrom {WorldStyle.For(i.Origin).Title}, carried in {WorldStyle.For(i.HeldIn).Realm}";
+        else text += $"\n{WorldStyle.For(i.HeldIn).Title}";
+        if (i.Equipped) text += "  ·  equipped";
+        if (i.Item.InStorage) text += "  ·  in storage";
+        return text;
+    }
+
+    // ================================================================ selection and detail
+
+    void SetCategory(OwnedCategory? category)
+    {
+        _category = category;
+        _railButtons[RailKey(category)].SetPressedNoSignal(true);
+        RefreshGrid();
+    }
+
+    void StepCategory(int dir)
+    {
+        var order = new List<OwnedCategory?> { null };
+        order.AddRange(OwnedItems.Rail.Where(c => _railRows[RailKey(c)].Visible).Cast<OwnedCategory?>());
+        int i = order.IndexOf(_category);
+        SetCategory(order[((i + dir) % order.Count + order.Count) % order.Count]);
+    }
+
+    void Select(OwnedItem? item)
+    {
+        _selected = item;
+        _equip.Disabled = item == null || !OwnedItems.Equippable(item);
+        _equip.Visible = item == null || OwnedItems.Equippable(item);
+        ShowDetail(item);
+    }
+
+    void EquipSelected()
+    {
+        if (_selected is { } s && OwnedItems.Equippable(s)) EquipRequested?.Invoke(s.Item);
+    }
+
+    void ShowDetail(OwnedItem? item)
+    {
+        _detail.QueueFreeChildren();
+        if (item == null)
+        {
+            _detail.AddChild(Ui.Label("Nothing selected.", "DimLabel"));
+            return;
+        }
+        var icon = new TextureRect { CustomMinimumSize = new Vector2(150, 150), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+        InventoryData.Icon(item.HeldIn, item.Item, tex => { if (_selected == item && IsInstanceValid(icon)) icon.Texture = tex; });
+        _detail.AddChild(icon);
+
+        var name = Ui.Label(OwnedItems.DisplayName(item), "HeaderMedium");
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _detail.AddChild(name);
+        var d = item.HeldIn == Game.Ds3 ? InventoryData.Ready?.Details(item.Item) : null;
+        _detail.AddChild(Ui.Label(d?.Kind ?? OwnedItems.Label(item.Category), "ItalicLabel"));
+
+        var origin = Ui.Label(item.Ported
+            ? $"From {WorldStyle.For(item.Origin).Title}  ·  carried in {WorldStyle.For(item.HeldIn).Realm}"
+            : $"{WorldStyle.For(item.HeldIn).Title}  ·  {WorldStyle.For(item.HeldIn).Realm}", "Caption");
+        origin.AddThemeColorOverride("font_color", WorldStyle.For(item.Origin).Glow);
+        _detail.AddChild(origin);
+
+        var facts = new List<string>();
+        if (item.Stackable || item.Item.Quantity > 1) facts.Add($"Held {item.Item.Quantity}");
+        if (item.Item.Upgrade > 0) facts.Add($"Reinforced +{item.Item.Upgrade}");
+        if (item.Item.Infusion is { Length: > 0 } inf) facts.Add(inf);
+        if (item.Item.InStorage) facts.Add("In the bottomless box");
+        if (d != null && d.Weight > 0) facts.Add($"Weight {d.Weight:0.0}");
+        if (facts.Count > 0) _detail.AddChild(Ui.Label(string.Join("  ·  ", facts), "BodyLabel"));
+        if (item.Equipped) _detail.AddChild(Ui.Label("EQUIPPED", "Caption"));
+
+        // Where else the item exists (the catalog), so a player knows what travels.
+        if (item.Catalog is { } c)
+        {
+            var worlds = Worlds.Where(c.InGame).Select(g => GameInfo.Of(g).Short).ToList();
+            if (worlds.Count > 0) _detail.AddChild(Ui.Label($"Exists in {string.Join(" · ", worlds)}" + (c.Scope == ItemScope.GameBound ? "  ·  stays in its world" : ""), "DimLabel"));
+            if (c.For(item.HeldIn).MaxUpgrade is int max and > 0) _detail.AddChild(Ui.Label($"Reinforces to +{max}", "DimLabel"));
+        }
+
+        if (item.HeldIn != Game.Ds3)
+        {
+            var l = Ui.Label("Numbers and descriptions are read from DS3's data, so they show for items carried in DS3.", "DimLabel");
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _detail.AddChild(Ui.Margin(l, 0, 8, 0, 0));
+            return;
+        }
+        if (d == null)
+        {
+            _detail.AddChild(Ui.Label(InventoryData.Ready == null ? InventoryData.Problem ?? "Reading item data…" : "No DS3 data for this item.", "DimLabel"));
+            return;
+        }
+
+        foreach (var group in d.Stats.GroupBy(s => s.Group))
+        {
+            _detail.AddChild(Ui.Margin(Ui.Label(group.Key.ToUpperInvariant(), "Caption"), 0, 8, 0, 0));
+            var grid = new GridContainer { Columns = 4 };
+            grid.AddThemeConstantOverride("h_separation", 14);
+            foreach (var stat in group)
+            {
+                var n = Ui.Label(stat.Name, "BodyLabel");
+                n.CustomMinimumSize = new Vector2(110, 0);
+                grid.AddChild(n);
+                var v = Ui.Label(stat.Text, "ValueLabel", HorizontalAlignment.Right);
+                v.CustomMinimumSize = new Vector2(50, 0);
+                grid.AddChild(v);
+            }
+            _detail.AddChild(grid);
+        }
+
+        if (d.Scaling.Count > 0 || d.Requirements.Count > 0)
+        {
+            _detail.AddChild(Ui.Margin(Ui.Label("SCALING  ·  REQUIRES", "Caption"), 0, 8, 0, 0));
+            var have = _roster.Home?.Character.Stats.ToDictionary(kv => kv.Key.ToUpperInvariant(), kv => kv.Value) ?? [];
+            var row = Ui.HBox(18);
+            foreach (var stat in new[] { "STR", "DEX", "INT", "FTH", "LCK" })
+            {
+                string grade = d.Scaling.FirstOrDefault(s => s.Stat == stat).Grade ?? "–";
+                int need = d.Requirements.FirstOrDefault(r => r.Stat == stat).Needed;
+                var cell = Ui.VBox(0);
+                cell.AddChild(Ui.Label(stat, "Caption", HorizontalAlignment.Center));
+                cell.AddChild(Ui.Label(grade, "ValueLabel", HorizontalAlignment.Center));
+                var req = Ui.Label(need > 0 ? need.ToString() : "–", "BodyLabel", HorizontalAlignment.Center);
+                if (need > 0 && have.TryGetValue(stat, out int value) && value < need) req.AddThemeColorOverride("font_color", LauncherTheme.Danger);
+                cell.AddChild(req);
+                row.AddChild(cell);
+            }
+            _detail.AddChild(row);
+        }
+
+        foreach (var (text, variation) in new[] { (d.Effect, "BodyLabel"), (d.Lore, "ItalicLabel") })
+        {
+            if (text is not { Length: > 0 }) continue;
+            var l = Ui.Label(text, variation);
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _detail.AddChild(Ui.Margin(l, 0, 8, 0, 0));
+        }
+    }
+
+    // ================================================================ pad
+
+    public Control? PadFocus => _tiles.Count > 0 ? _tiles[0].Tile : _railButtons[RailKey(_category)];
+
+    public void AddPadHints(PadHints hints, Control? focus)
+    {
+        if (focus is ItemTile && _grid.IsAncestorOf(focus) && _selected is { } s && OwnedItems.Equippable(s)) hints.Add(PadButton.Y, "Equip");
+        hints.Add(PadButton.X, "Category");
+    }
+
+    public bool PadAction(PadButton button)
+    {
+        if (button == PadButton.X)
+        {
+            StepCategory(1);
+            Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();
+            return true;
+        }
+        if (button == PadButton.Y && _selected is { } s && OwnedItems.Equippable(s))
+        {
+            EquipSelected();
+            return true;
+        }
+        return false;
+    }
+}

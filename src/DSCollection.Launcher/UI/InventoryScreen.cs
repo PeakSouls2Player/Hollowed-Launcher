@@ -583,6 +583,28 @@ public partial class InventoryScreen : Control
         if (_slotTiles.TryGetValue(slot, out var tile)) tile.GrabFocus();
     }
 
+    /// <summary>
+    /// The Inventory tab's Equip: the browser opens on the slot <paramref name="item"/> is in (else the first it fits),
+    /// with the item highlighted, so A (or EQUIP) puts it on.
+    /// </summary>
+    public void OpenFor(InventoryItem item)
+    {
+        if (_draft == null || _draft.Held.FirstOrDefault(i => i == item) is not { } held) return;
+        var slot = _draft.SlotOf(held) ?? _draft.Slots.Cast<EquipSlot?>().FirstOrDefault(s => _rules.Fits(_draft.Game, s!.Value, held));
+        if (slot is not EquipSlot s) return;
+        if (_slotTiles.TryGetValue(s, out var slotTile)) slotTile.SetPressedNoSignal(true);
+        _selectedSlot = s;
+        ShowTab(TabFor(s), s);
+        Highlight(held);
+        int index = _listed.IndexOf(held);
+        var tiles = _itemGrid.GetChildren().OfType<ItemTile>().Where(t => !t.IsQueuedForDeletion()).ToList();
+        if (index >= 0 && index < tiles.Count)
+        {
+            tiles[index].SetPressedNoSignal(true);
+            Callable.From(() => { if (IsInstanceValid(tiles[index])) tiles[index].GrabFocus(); }).CallDeferred();
+        }
+    }
+
     void InspectHighlighted()
     {
         if (_highlighted is { } item) _view.ShowItem(Home, item, ItemText(item));
