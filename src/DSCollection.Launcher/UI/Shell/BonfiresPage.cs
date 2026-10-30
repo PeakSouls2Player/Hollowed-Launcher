@@ -66,7 +66,7 @@ public partial class BonfiresPage : Control
         tierBox.AddChild(Ui.Label("YOUR TIER", "Caption", HorizontalAlignment.Right));
         _tierNumeral = Ui.Label("—", "TitleLabel", HorizontalAlignment.Right);
         tierBox.AddChild(_tierNumeral);
-        _tierWhy = Ui.Label("", "DimLabel", HorizontalAlignment.Right);
+        _tierWhy = Ui.Label("", "ItalicLabel", HorizontalAlignment.Right);
         tierBox.AddChild(_tierWhy);
         head.AddChild(tierBox);
         col.AddChild(head);
@@ -86,13 +86,15 @@ public partial class BonfiresPage : Control
             filters.AddChild(chip);
         }
         filters.AddChild(Ui.Spacer());
+        var worlds = Ui.HBox(24);
+        filters.AddChild(worlds);
         var group = new ButtonGroup();
         foreach (var (label, game) in new (string, Game?)[] { ("All worlds", null), ("Lordran", Game.Dsr), ("Drangleic", Game.Ds2), ("Lothric", Game.Ds3) })
         {
             var b = new Button { Text = label, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = game == null, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.Pressed += () => { _game = game; Rebuild(); if (game is Game g) WorldFocused?.Invoke(g); };
             _worldTabs[game ?? AllWorlds] = b;
-            filters.AddChild(b);
+            worlds.AddChild(b);
         }
         var lit = new CheckBox { Text = "Lit only", MouseDefaultCursorShape = CursorShape.PointingHand };
         lit.Toggled += on => { _litOnly = on; Rebuild(); };
@@ -131,7 +133,7 @@ public partial class BonfiresPage : Control
         _tierNumeral.Text = TierStyle.Numeral(info.Tier);
         _tierNumeral.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(info.Tier)));
         _tierNumeral.AddThemeFontOverride("font", LauncherTheme.Display);
-        _tierWhy.Text = $"{(info.Level is int l ? $"Level {l}" : "Level unknown")}  ·  best weapon {info.BestUpgradeShare:P0} upgraded";
+        _tierWhy.Text = $"{(info.Level is int l ? $"Level {l}" : "Level unknown")}  ·  best weapon {info.BestUpgradeShare * 100:0}% upgraded";
         _who.Text = $"{_roster?.Home?.Character.Name ?? "Your character"}  ·  difficulty {Preset(_settings.Difficulty)}";
 
         // Until the player picks tiers, show their own tier and one either side.
@@ -179,10 +181,11 @@ public partial class BonfiresPage : Control
     static Control Card(AreaRow row)
     {
         var colour = new Color(TierStyle.Colour(row.EffectiveTier));
+        var edgeColour = row.EffectiveTier == 1 ? new Color(colour, 0.6f) : colour; // tier I's near-white would outshine the gold
         var card = new PanelContainer { ThemeTypeVariation = row.LitCount > 0 ? "Card" : "CardDim", CustomMinimumSize = new Vector2(420, 96), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var edge = Ui.HBox(10);
         card.AddChild(edge);
-        edge.AddChild(new ColorRect { Color = colour, CustomMinimumSize = new Vector2(2, 0), SizeFlagsVertical = SizeFlags.ExpandFill });
+        edge.AddChild(new ColorRect { Color = edgeColour, CustomMinimumSize = new Vector2(2, 0), SizeFlagsVertical = SizeFlags.ExpandFill });
         var col = Ui.VBox(3);
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         edge.AddChild(col);
@@ -216,10 +219,10 @@ public partial class BonfiresPage : Control
         {
             var line = Ui.HBox(8);
             line.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, colour), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-            var bn = Ui.Label(b.Bonfire.Name, "DimLabel");
+            var bn = Ui.Label(b.Bonfire.Name, "ItalicLabel");
             bn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             line.AddChild(bn);
-            line.AddChild(new Button { Text = "Travel", Disabled = true, TooltipText = "Travel straight to this bonfire arrives with the boot DLL's bonfire start", ThemeTypeVariation = "NavButton" });
+            line.AddChild(new Button { Text = "Travel", Disabled = true, TooltipText = "Arrives with bonfire boot", ThemeTypeVariation = "NavButton", Modulate = new Color(1, 1, 1, 0.4f) });
             col.AddChild(line);
         }
         return card;
