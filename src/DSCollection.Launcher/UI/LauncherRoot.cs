@@ -222,9 +222,10 @@ public partial class LauncherRoot : Control
 
     void UpdateCharacterChip()
     {
-        var c = _roster.Of(_world) ?? _roster.Home;
+        // One character across the Collection: the home game's.
+        var c = _roster.Home;
         if (c == null) _nav.SetCharacter("", _roster.Loaded ? "no character found" : "");
-        else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}  ·  {WorldStyle.For(c.Game).Realm}");
+        else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}");
     }
 
     void ApplyUi()

@@ -93,7 +93,7 @@ public partial class BossesPage : Control
         var felled = c?.BossesDefeated.ToHashSet() ?? [];
         int main = bosses.Count(b => !b.Optional && !b.Dlc), mainFelled = bosses.Count(b => !b.Optional && !b.Dlc && felled.Contains(b.Id));
         _tally.Text = $"{bosses.Count(b => felled.Contains(b.Id))} / {bosses.Count}";
-        _who.Text = c == null ? (_roster.ProblemOf(_game) ?? "No character") : $"{c.Name}  ·  {mainFelled} of {main} required lords  ·  {WorldStyle.For(_game).Realm}";
+        _who.Text = $"{_roster.Home?.Character.Name ?? "Your character"} in {WorldStyle.For(_game).Realm}  ·  {mainFelled} of {main} required lords";
         _deaths.Text = c?.Deaths?.ToString("N0") ?? "—";
 
         if (bosses.Count == 0)

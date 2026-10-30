@@ -6,8 +6,8 @@ using Godot;
 namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
-/// Home: the three worlds as a title-screen menu on the left, the character as it stands in the chosen world on the
-/// right, the middle left open for the 3D character over the bonfire. Hovering or focusing a world turns the
+/// Home: one character (the Collection's, kept in DS3, the home game) in the middle and on the card, and the three
+/// worlds as a title-screen menu on the left, each with how far that world has got. Hovering or focusing a world turns the
 /// backdrop, music and light to it; Travel (or Enter) starts it.
 /// </summary>
 public partial class HomePage : Control
@@ -178,11 +178,12 @@ public partial class HomePage : Control
     {
         foreach (var style in WorldStyle.All)
         {
+            // The world's own progress; the character itself is the one on the card.
             var c = _roster.Of(style.Game);
             int total = BossList.For(style.Game).Count;
             _progress[style.Game].Text = c == null
-                ? (_roster.Loaded ? _roster.ProblemOf(style.Game) ?? "No character yet" : "Reading save…")
-                : $"{c.Character.Name}, soul level {c.Character.SoulLevel}  ·  {c.Character.BossesDefeated.Count} of {total} lords  ·  {Deaths(c.Character)}";
+                ? (_roster.Loaded ? "Not yet visited" : "Reading save…")
+                : $"{c.Character.BossesDefeated.Count} of {total} lords felled  ·  {Deaths(c.Character)}";
         }
         ShowCard(_world, animate: false);
     }
@@ -192,8 +193,8 @@ public partial class HomePage : Control
     void ShowCard(Game game, bool animate)
     {
         if (_name == null) return;
-        var c = _roster.Of(game);
-        _cardCaption.Text = $"YOUR CHARACTER IN {WorldStyle.For(game).Realm.ToUpperInvariant()}";
+        var c = _roster.Home;
+        _cardCaption.Text = "YOUR CHARACTER";
         _stats.QueueFreeChildren();
         if (c != null && c != _shown)
         {
@@ -205,7 +206,7 @@ public partial class HomePage : Control
             _name.Text = _roster.Loaded ? "No character" : "…";
             _line.Text = "";
             _souls.Text = _time.Text = "";
-            _problem.Text = _roster.ProblemOf(game) ?? "";
+            _problem.Text = _roster.ProblemOf(DSCollection.Core.Model.Game.Ds3) ?? "";
             _problem.Visible = _problem.Text.Length > 0;
         }
         else

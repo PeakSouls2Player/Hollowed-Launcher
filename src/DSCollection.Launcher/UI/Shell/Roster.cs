@@ -24,8 +24,8 @@ public sealed class Roster
 
     public bool Loaded { get; private set; }
 
-    /// <summary>The Collection's character: the home game's (DS3), else whichever game has one.</summary>
-    public LoadedCharacter? Home => Of(Game.Ds3) ?? Of(Game.Ds2) ?? Of(Game.Dsr);
+    /// <summary>The Collection's one character: DS3's (the home game). The other saves only supply each world's progress.</summary>
+    public LoadedCharacter? Home => Of(Game.Ds3);
 
     /// <summary>Reads all three games in the background; <see cref="Changed"/> fires on the caller's thread via <paramref name="post"/>.</summary>
     public async Task RefreshAsync(Action<Action> post)
