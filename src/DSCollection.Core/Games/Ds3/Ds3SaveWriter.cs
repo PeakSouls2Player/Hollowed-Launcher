@@ -264,6 +264,9 @@ public sealed class Ds3SaveWriter : ISaveWriter
             problems.Add($"SoulLevel {onlySl} without Stats: DS3 soul level is always sum - 89 (currently {curStats.Sum() - 89}); pass the stats");
 
         if (plan.Souls is long souls && souls is < 0 or > MaxSouls) problems.Add($"Souls {souls} is outside 0-{MaxSouls}");
+        if (plan.Humanity is { } hum && hum.Game != Game.Ds3) problems.Add($"Humanity: a {hum.Game} state, not DS3 (carry it with HumanityCarry.Carry first)");
+        else if (plan.Humanity is { HollowLevel: > 0 } deep)
+            warnings.Add($"Humanity: hollowing {deep.HollowLevel} is not written (DS3 keeps it outside the located save fields); only Embered/Unembered is");
 
         // ------------------------- items and equipment -------------------------
         bool allowMod = _opt.AllowModIds ?? !string.Equals(Path.GetFileName(inFull), "DS30000.sl2", StringComparison.OrdinalIgnoreCase);
@@ -326,6 +329,9 @@ public sealed class Ds3SaveWriter : ISaveWriter
             }
         }
         if (plan.Souls is long s2) ed.WriteU32(G + Ds3SlotLayout.RelSouls, (uint)s2);
+        // Embered flag (docs/hollowing.md): written only when it differs, so an unchanged state leaves the slot untouched.
+        if (plan.Humanity is { } emb && ed.Data[G + Saves.HumanityReader.Ds3EmberedRel] != (emb.IsHuman ? 1 : 0))
+            ed.WriteBytes(G + Saves.HumanityReader.Ds3EmberedRel, [emb.IsHuman ? (byte)1 : (byte)0]);
         if (newAttuned != null) WriteAttunement(ed, NL, newAttuned);
 
         bool slotChanged = ed.Changed;
@@ -1286,6 +1292,11 @@ public sealed class Ds3SaveWriter : ISaveWriter
             if (ch.SoulLevel != newSl) c.Problems.Add($"re-read soul level {ch.SoulLevel} != {newSl}");
         }
         if (plan.Souls is long s) { fieldsChecked++; if (ch.Souls != s) c.Problems.Add($"re-read souls {ch.Souls} != {s}"); }
+        if (plan.Humanity is { } wantH && ch != null)
+        {
+            fieldsChecked++;
+            if (Saves.HumanityReader.ReadDs3(output, ch)?.IsHuman != wantH.IsHuman) c.Problems.Add($"re-read: Embered is not {wantH.IsHuman}");
+        }
         if (plan.Attuned != null)
         {
             fieldsChecked++;

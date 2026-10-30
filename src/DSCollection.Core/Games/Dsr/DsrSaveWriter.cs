@@ -137,6 +137,8 @@ public sealed class DsrSaveWriter : ISaveWriter
         { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
         if (plan.Game != Game.Dsr) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Dsr}");
         if (plan.Attuned != null) problems.Add("Attuned: the DSR writer has no attunement records (not located in DSR saves)");
+        if (plan.Humanity != null && !Saves.HumanityReader.DsrHumanityWriteConfirmed)
+            problems.Add($"Humanity: the DSR human flag (+0x{Saves.HumanityReader.DsrHumanFlag:X}) is inferred, not confirmed in game, so it is not written (docs/hollowing.md)");
         if (plan.Slot is < 1 or > L.SlotCount) problems.Add($"slot {plan.Slot} is outside 1-{L.SlotCount} (DSR slots are numbered like the reader and the load menu)");
         if (problems.Count > 0) return Refuse();
 

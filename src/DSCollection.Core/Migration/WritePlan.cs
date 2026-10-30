@@ -39,6 +39,10 @@ public sealed record WritePlan
     public IReadOnlyList<int>? Attuned { get; init; }
     /// <summary>When true, the writer marks <see cref="Slot"/> as the last-played slot so the game's own "Continue" loads it (needed by the auto-boot in Core/Launch).</summary>
     public bool MakeLastPlayed { get; init; }
+    /// <summary>When set, the slot's living/hollow state (docs/hollowing.md), in the target game's terms
+    /// (HumanityCarry.Carry). DS2 writes the hollowing counter, DS3 the Embered flag (its hollow level is not located and
+    /// stays as it is). DSR refuses it until <see cref="Saves.HumanityReader.DsrHumanityWriteConfirmed"/>.</summary>
+    public Saves.HumanityState? Humanity { get; init; }
 }
 
 /// <summary>Outcome of a write: what changed, and the self-checks that ran.</summary>

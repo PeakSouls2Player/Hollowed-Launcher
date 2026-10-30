@@ -56,6 +56,9 @@ public static class HumanityReader
     public const int DsrHumanFlag = 0x128;
     /// <summary>Load-menu record (USER_DATA010, record of the slot) u8, 1 = hollow. Cross-check for <see cref="DsrHumanFlag"/>.</summary>
     public const int DsrMenuHollowFlag = 0x32;
+    /// <summary>Whether the DSR human flag may be written. False until <see cref="DsrHumanFlag"/> is seen to change in game
+    /// (docs/hollowing.md): the DSR writer refuses a plan with Humanity, and the Travel sync leaves DSR's state alone.</summary>
+    public const bool DsrHumanityWriteConfirmed = false;
 
     // ---- DS2 (character entry) ----
     /// <summary>u8 hollowing counter: DS2S-META's PlayerParam HollowLevel (0x1AC) sits right before CurrentCovenant (0x1AD),

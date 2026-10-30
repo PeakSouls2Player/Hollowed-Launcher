@@ -484,6 +484,8 @@ public sealed class SaveWriteStep : IPreLaunchStep
         rep.Lossy.AddRange(report.Lossy.Select(l => l.ToString()));
         rep.NeedsInGameCheck.AddRange(report.NeedsInGameCheck);
         if (!report.Ok || report.Committed == null) return Abort(rep, $"plan for {gs} slot {Menu(game, slot.Value)} refused: {string.Join("; ", report.Problems)}");
+        // Human/Hollow (Embered in DS3) carried from the game played last, written with the rest (docs/hollowing.md).
+        plan = HumanityTravel.Apply(plan, sourcePath, current, _store.Directory, caughtUp, UtcNow(), notes);
         cancel.ThrowIfCancellationRequested();
 
         // ---- 4. back up, write a temp file, check it

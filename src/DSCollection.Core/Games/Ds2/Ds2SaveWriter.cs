@@ -202,6 +202,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
         // ---- plan-level checks that need no file
         if (plan.Game != Game.Ds2) ctx.Fail($"plan is for {plan.Game}, this writer writes Dark Souls II SotFS");
         if (plan.Attuned != null) ctx.Fail("Attuned: the DS2 writer does not write attunement (its array length is unverified)");
+        if (plan.Humanity is { } hum && (hum.Game != Game.Ds2 || hum.HollowLevel is not (>= 0 and <= 255) || hum.IsHuman != (hum.HollowLevel == 0)))
+            ctx.Fail($"Humanity: {hum.Game} state \"{hum.Label}\" is not a DS2 hollowing level 0-255 (carry it with HumanityCarry.Carry first)");
         if (plan.Slot is < 1 or > L.SlotCount) ctx.Fail($"slot {plan.Slot} is outside 1-{L.SlotCount} (the Data List slot, as Ds2SaveReader numbers it)");
         string inFull = Path.GetFullPath(inputPath), outFull = Path.GetFullPath(outputPath);
         if (string.Equals(inFull, outFull, StringComparison.OrdinalIgnoreCase)) ctx.Fail("output path is the input path; the input is never written");
@@ -256,6 +258,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
         if (plan.Name != null && plan.Name != ReadName(chr0, L.Name)) ApplyName(plan.Name, chr, summaries, ctx);
         if (plan.Stats != null || plan.SoulLevel != null) ApplyStats(plan, chr, summaries, before, ctx);
         if (plan.Souls != null) ApplySouls(plan.Souls.Value, chr, ctx);
+        // Hollowing counter (docs/hollowing.md): 0 = Human, as a Human Effigy leaves it.
+        if (plan.Humanity is { HollowLevel: int hollowing }) chr[Saves.HumanityReader.Ds2HollowLevel] = (byte)hollowing;
 
         // ---- inventory and equipment
         List<PItem>? planned = null;
@@ -721,6 +725,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         if (plan.Stats != null) { a.Add((L.Stats, L.Stats + 18, "attributes")); a.Add((L.SoulLevel, L.SoulLevel + 4, "soul level")); }
         if (plan.Souls != null) a.Add((L.Souls, L.SoulMemory2 + 4, "souls + soul memory"));
         if (plan.Name != null) a.Add((L.Name, L.Name + 2 * 17, "name"));
+        if (plan.Humanity != null) a.Add((Saves.HumanityReader.Ds2HollowLevel, Saves.HumanityReader.Ds2HollowLevel + 1, "hollowing"));
         if (plan.Items != null)
         {
             a.Add((L.EquipIdsStart, L.EquipIdsStart + L.EquipIdsLength, "equip ids"));
@@ -823,6 +828,12 @@ public sealed class Ds2SaveWriter : ISaveWriter
             if (g.SoulMemory < before.SoulMemory) ctx.Fail("re-read: soul memory went down");
         }
         if (items != null) VerifyItems(outFile, g, plan, items, newMain!, newKey!, ctx);
+        if (plan.Humanity is { HollowLevel: int wantHollow })
+        {
+            var h = Saves.HumanityReader.ReadDs2(outFile, plan.Slot);
+            if (h?.HollowLevel != wantHollow) ctx.Fail($"re-read: hollowing {h?.HollowLevel}, planned {wantHollow}");
+            else ctx.Checks.Add($"re-read: hollowing {wantHollow} ({h.Label})");
+        }
         if (plan.MakeLastPlayed)
         {
             uint v0 = BitConverter.ToUInt32(outFile.Header!, L.SummaryBlock + L.SummaryBlockLastSlot);

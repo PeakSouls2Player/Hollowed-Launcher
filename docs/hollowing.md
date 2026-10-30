@@ -55,13 +55,29 @@ The shared character carries its state with it: the canonical state is the one r
 - DS1's humanity count is never carried; it stays with DS1 (`targetNow.Humanity` is kept).
 - A DS3 hollow level above 0 needs the Dark Sigil in the slot for the game to keep it; the writer must give it.
 
-The rule is pure and not yet wired into the save writer (OneCharacter owns the sync).
+### In Travel
+
+`SaveWriteStep` (after the plan, before the backup and the write) calls `HumanityTravel.Apply`: the canonical state is
+read from the linked game with the newest read-back after play (`SaveSyncRecord.LastReadUtc`; a catch-up read-back
+during this launch counts as now), carried into the target, and put on `WritePlan.Humanity` when it differs from the
+slot. The game's writer writes it inside the same backed-up, verified write (no other path writes it):
+
+- DS2 (`Ds2SaveWriter`): the hollowing byte, an allowed byte range of its own, re-read and compared.
+- DS3 (`Ds3SaveWriter`): the Embered byte (a recorded write), re-read and compared. A carried hollowing level is not
+  written (not located); the writer says so in a warning.
+- DSR (`DsrSaveWriter`): refuses `Humanity` while `HumanityReader.DsrHumanityWriteConfirmed` is false, and Travel never
+  puts it on a DSR plan. It stays false until +0x128 is seen to change in game (it cannot be confirmed without running
+  DSR).
+
+Tests: `HumanityWriteTests` (round trips on copies: only the one byte changes in the decrypted slot, every other entry
+identical), `HumanityTravelTests`.
 
 ## The 3D look
 
 `Hollowing.Apply` restyles, per instance, every material PartMeshes tags `skin` (face and body skin; never eyes or
-hair): albedo multiplied toward a per-presentation hollow tone, rougher, less back-light (no blood under the skin),
-less rim. 0 hollowing leaves the character unchanged. `DSC_FORCE_HOLLOW=0..1` forces the amount for screenshots.
+hair) with a small skin shader: the same textures and normal map drained of colour (luminance times a per-game tone, a
+little darker in the texture's shadows), mixed in by the hollowing; rougher, less back-light (no blood under the skin),
+less rim. A plain colour multiply made warm DSR skin look tanned, not hollow. 0 hollowing leaves the character unchanged. `DSC_FORCE_HOLLOW=0..1` forces the amount for screenshots.
 
 **Approximate.** No game ships its hollow face as a part this build path can load:
 
