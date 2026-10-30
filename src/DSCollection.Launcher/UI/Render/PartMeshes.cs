@@ -62,9 +62,14 @@ public sealed class PartMeshes
             mat.AlbedoColor = skin ? Skin : hair ? new Color("2b2420") : new Color("6b6457");
             if (skin)
             {
-                mat.SubsurfScatterEnabled = true;
-                mat.SubsurfScatterStrength = 0.35f;
-                mat.Roughness = 0.75f;
+                // Subsurface scattering is off in transparent viewports (the stage is one), so fake the soft glow of
+                // skin with a warm back-light term and a little rim.
+                mat.Roughness = 0.7f;
+                mat.BacklightEnabled = true;
+                mat.Backlight = new Color("5a2a1e");
+                mat.RimEnabled = true;
+                mat.Rim = 0.25f;
+                mat.RimTint = 0.6f;
             }
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
