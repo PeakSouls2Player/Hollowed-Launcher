@@ -18,6 +18,7 @@
 #include "log.h"
 #include "memory.h"
 #include "cloak.h"
+#include "casts.h"
 #include "overlay.h"
 
 namespace autoboot {
@@ -222,6 +223,11 @@ static DWORD WINAPI Run(LPVOID) {
     if (overlay::Enabled()) {
         HANDLE o = CreateThread(nullptr, 0, overlay::Run, nullptr, 0, nullptr);
         if (o) CloseHandle(o);
+    }
+    // DS3 casts per spell ([casts] enabled = 1): its own thread for the whole session.
+    if (game == GameId::Ds3 && casts::Enabled()) {
+        HANDLE k = CreateThread(nullptr, 0, casts::Run, nullptr, 0, nullptr);
+        if (k) CloseHandle(k);
     }
     Config c = LoadConfig(game);
     Log("start game=%s skip_logos=%d autoload=%d input=%s buttons=%zu keys=%zu", GameName(game), c.skipLogos,

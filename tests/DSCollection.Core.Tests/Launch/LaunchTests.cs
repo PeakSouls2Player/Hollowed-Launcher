@@ -27,6 +27,14 @@ public sealed class AutoBootSettingsTests
     }
 
     [Fact]
+    public void ToIni_TurnsOnDs3CastsOnlyForDs3()
+    {
+        Assert.Contains("[casts]\r\nenabled = 1\r\n", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());
+        Assert.DoesNotContain("[casts]", AutoBootSettings.DefaultFor(Game.Ds2).ToIni());
+        Assert.DoesNotContain("[casts]", AutoBootSettings.DefaultFor(Game.Dsr).ToIni());
+    }
+
+    [Fact]
     public void ToIni_RejectsLineBreaks()
     {
         var settings = new AutoBootSettings { Input = "auto\r\nenabled = 0" };

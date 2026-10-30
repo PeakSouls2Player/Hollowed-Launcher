@@ -83,6 +83,9 @@ public sealed class GameBooter
     }
 
     /// <summary>Copies the DLL under a content-hashed name (a running game keeps the old file locked) and writes the ini next to it.</summary>
+    /// <summary>dscboot.dll reads it next to itself (casts.cpp); GearPort ds3-spells writes it.</summary>
+    public const string CastsTable = "dscboot-casts.tsv";
+
     private string Stage(AutoBootSettings settings)
     {
         Directory.CreateDirectory(_workDir);
@@ -91,6 +94,9 @@ public sealed class GameBooter
         var dll = Path.Combine(_workDir, $"dscboot-{hash}.dll");
         if (!File.Exists(dll)) File.WriteAllBytes(dll, bytes);
         File.WriteAllText(Path.Combine(_workDir, "dscboot.ini"), settings.ToIni());
+        // DS3 casts per spell: the table ships next to the DLL (native/AutoBoot/prebuilt/dscboot-casts.tsv)
+        var casts = Path.Combine(Path.GetDirectoryName(_dllSource) ?? ".", CastsTable);
+        if (settings.Ds3Casts && File.Exists(casts)) File.Copy(casts, Path.Combine(_workDir, CastsTable), overwrite: true);
         return dll;
     }
 

@@ -53,6 +53,12 @@ public sealed record AutoBootSettings
     public int StartDelayMs { get; init; }
     public int TimeoutMs { get; init; } = 120_000;
 
+    /// <summary>
+    /// DS3 casts per spell ([casts] section): dscboot.dll turns the FP bar into the selected spell's casts, from the
+    /// dscboot-casts.tsv GearPort's ds3-spells writes (shipped next to the DLL). Spell standard: /mnt/project-files/spells.
+    /// </summary>
+    public bool Ds3Casts { get; init; }
+
     /// <summary>The in-game overlay (its own [overlay] section); null leaves it off.</summary>
     public OverlaySettings? Overlay { get; init; }
 
@@ -64,6 +70,7 @@ public sealed record AutoBootSettings
     public static AutoBootSettings DefaultFor(Game game) => game switch
     {
         Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"] },
+        Game.Ds3 => new AutoBootSettings { Ds3Casts = true },
         _ => new AutoBootSettings(),
     };
 
@@ -84,6 +91,11 @@ public sealed record AutoBootSettings
         Line(sb, "timeout_ms", TimeoutMs);
         Line(sb, "hide", Hide);
         Line(sb, "mute", Mute ? "1" : "0");
+        if (Ds3Casts)
+        {
+            sb.Append("[casts]\r\n");
+            Line(sb, "enabled", "1");
+        }
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
         return sb.ToString();
     }

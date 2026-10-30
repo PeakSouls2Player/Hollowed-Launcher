@@ -42,9 +42,18 @@ Press Esc or any pad button to take over at any time.
 The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the
 link protocol and the evidence ledger are in [`docs/research/overlay.md`](../../docs/research/overlay.md).
 
+The `[casts]` section (DS3 only, `src/casts.cpp`) gives DS3 casts per spell like DSR and DS2: the FP bar holds the
+selected spell's casts left × its FP cost, every FP drop counts as casts used, and a bonfire rest or respawn refills every
+spell. It needs `dscboot-casts.tsv` next to the DLL (GearPort `ds3-spells` writes it, the launcher copies it from
+`prebuilt/`). Keys: `enabled` (0), `dry_run` (0: 1 = log only, never write FP), `log_casts` (0: 1 = a line per cast).
+Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../docs/research/ds3-casts.md).
+
 ## Smoke tests
 
 `test/fakegame.cpp` is a fake `DarkSoulsIII.exe`: it plants the DS3 patterns, polls XInput like a game, and walks title → menu → loading → world. Build it next to the DLL and run it under Wine or Windows. Exit code 0 means the DLL drove it into the world and patched the logo site.
+
+`test/fakeds3_casts.cpp` is a fake `DarkSoulsIII.exe` for `[casts]`: player data, PlayerGameData and an attunement
+block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all 9 checks pass.
 
 The overlay has two more:
 

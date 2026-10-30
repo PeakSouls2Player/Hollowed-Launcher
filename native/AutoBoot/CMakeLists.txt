@@ -29,6 +29,7 @@ target_include_directories(imgui PUBLIC vendor/imgui vendor/imgui/backends)
 target_compile_definitions(imgui PUBLIC IMGUI_IMPL_WIN32_DISABLE_GAMEPAD IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 
 add_library(dscboot SHARED
+  src/casts.cpp
   src/cloak.cpp
   src/d3d_runtime.cpp
   src/dllmain.cpp
