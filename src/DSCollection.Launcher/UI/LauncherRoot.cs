@@ -3,9 +3,11 @@ using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Online;
 using DSCollection.Launcher.Model;
+using DSCollection.Launcher.Model.Journey;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.Multiplayer;
+using DSCollection.Launcher.UI.Journey;
 using DSCollection.Launcher.UI.Render;
 using DSCollection.Launcher.UI.Shell;
 using Godot;
@@ -14,7 +16,7 @@ namespace DSCollection.Launcher.UI;
 
 /// <summary>
 /// The main scene and the shell around every page: the world backdrop and its music, the title screen, the top
-/// navigation (Home, Character, Bonfires, Map, Bosses, Multiplayer, Settings) with page transitions, and the travel curtain.
+/// navigation (Home, Character, Bonfires, Map, Bosses, Journey, Multiplayer, Settings) with page transitions, and the travel curtain.
 /// Wires the launch to the pre-launch steps, the Multiplayer tab's online modes and the skip-title boot DLL.
 /// See docs/launcher-ux.md for the design.
 /// </summary>
@@ -22,9 +24,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.1.0-dev";
 
-    static readonly string[] Pages = ["Home", "Character", "Bonfires", "Map", "Bosses", "Multiplayer", "Settings"];
+    static readonly string[] Pages = ["Home", "Character", "Bonfires", "Map", "Bosses", "Journey", "Multiplayer", "Settings"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.35f, 0.4f, 0.45f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.35f, 0.4f, 0.45f, 0.45f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -33,6 +35,7 @@ public partial class LauncherRoot : Control
     ReadBackStep _readBack = null!;
     ProfileSwitch _profiles = null!;
     Roster _roster = null!;
+    JourneyBook _journey = null!;
     Backdrop _backdrop = null!;
     AudioDirector _audio = null!;
     NavBar _nav = null!;
@@ -72,6 +75,9 @@ public partial class LauncherRoot : Control
         _launcher.AddStep(new SaveWriteStep(_characters));
         _readBack = new ReadBackStep(_characters);
         _roster = new Roster(_settings);
+        // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
+        _journey = new JourneyBook();
+        _launcher.AddStep(new JourneyBaselineStep(_journey, g => JourneySource.Read(g, _settings, _characters.Directory)));
 
         _audio = new AudioDirector();
         AddChild(_audio);
@@ -114,6 +120,8 @@ public partial class LauncherRoot : Control
         _bosses.WorldFocused += SetWorld;
         AddPage(_bosses);
 
+        AddPage(new JourneyPage(_roster, _journey));
+
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
         multiplayer.Initialize(MultiplayerOptions(_settings));
         AddPage(multiplayer);
@@ -128,6 +136,7 @@ public partial class LauncherRoot : Control
         _curtain.Closed += () => { _launching = false; _audio.Restore(); };
 
         _roster.Changed += UpdateCharacterChip;
+        _roster.Changed += RecordJourney;
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
 
         // A game set to co-op or private server in the Multiplayer tab starts its way; Offline uses the normal starter.
@@ -253,6 +262,19 @@ public partial class LauncherRoot : Control
         if (c == null) _nav.SetCharacter("", _roster.Loaded ? "no character found" : "");
         else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}");
     }
+
+    /// <summary>After every read of the saves: what changed since the last read goes into the journey (off the main thread).</summary>
+    void RecordJourney() =>
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                foreach (var g in GameInfo.All)
+                    if (JourneySource.Read(g.Game, _settings, _characters.Directory) is { } c) _journey.Observe(c);
+                _journey.Save();
+            }
+            catch (Exception ex) { GD.PushWarning($"journey: {ex.Message}"); }
+        });
 
     void ApplyUi()
     {
