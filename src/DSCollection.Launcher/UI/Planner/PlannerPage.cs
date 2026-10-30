@@ -223,8 +223,8 @@ public partial class PlannerPage : Control
             foreach (var slot in slots)
             {
                 var s = slot;
-                var b = new Button { ThemeTypeVariation = "SlotButton", Alignment = HorizontalAlignment.Left, ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 38) };
-                b.AddThemeConstantOverride("icon_max_width", 30);
+                var b = new Button { ThemeTypeVariation = "SlotButton", Alignment = HorizontalAlignment.Left, ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 46) };
+                b.AddThemeConstantOverride("icon_max_width", 38);
                 b.Pressed += () => OpenPicker(s, false);
                 _slotButtons[s] = b;
                 v.AddChild(b);
@@ -274,7 +274,7 @@ public partial class PlannerPage : Control
         _infusion.ItemSelected += _ => ApplyWeaponOptions();
         _weaponOptions.AddChild(_infusion);
         v.AddChild(_weaponOptions);
-        _results = new ItemList { SizeFlagsVertical = SizeFlags.ExpandFill, FixedIconSize = new Vector2I(30, 30) };
+        _results = new ItemList { SizeFlagsVertical = SizeFlags.ExpandFill, FixedIconSize = new Vector2I(36, 36) };
         _results.ItemActivated += i => Pick((int)i);
         _results.ItemSelected += i => Pick((int)i);
         v.AddChild(_results);
@@ -495,7 +495,7 @@ public partial class PlannerPage : Control
         foreach (int id in _plan.Spells.ToList())
         {
             var row = Ui.HBox(6);
-            var icon = new TextureRect { CustomMinimumSize = new Vector2(26, 26), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+            var icon = new TextureRect { CustomMinimumSize = new Vector2(34, 34), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
             row.AddChild(icon);
             if (_planner?.Data.Item(id) is { } spell) IconFor(spell, tex => { if (IsInstanceValid(icon)) icon.Texture = tex; });
             row.AddChild(Ui.Label(_planner?.Data.Item(id)?.Name ?? id.ToString(), "BodyLabel"));
