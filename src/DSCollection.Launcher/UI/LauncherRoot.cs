@@ -104,6 +104,9 @@ public partial class LauncherRoot : Control
         GetTree().AutoAcceptQuit = false;
         _profiles = new ProfileSwitch();
         foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
+        // Before anything reads or writes a save: every world's saves that changed since their last backup are backed up
+        // (Cross Mode and Classic), so the Saves page can roll any Travel back.
+        _launcher.AddStep(TravelBackupStep.For(_settings, _profiles));
         _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings)), _mods));
         _launcher.AddStep(new PendingLoadoutStep());
         // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
@@ -227,7 +230,9 @@ public partial class LauncherRoot : Control
         AddPage(settingsPage);
 
         // Restore points: browse the save backups and rewind the character to one.
-        var saves = new SavesPage(new RestorePoints(_characters) { FallbackSavePath = g => _settings.For(g).SavePath, ClassicInPlace = _profiles.NeedsSwitchBack });
+        var saves = new SavesPage(new RestorePoints(_characters) { FallbackSavePath = g => _settings.For(g).SavePath, ClassicInPlace = _profiles.NeedsSwitchBack,
+            ClassicSavePath = g => TravelBackupStep.ClassicSaveOf(g, _settings, _profiles) })
+        { BackUpNow = () => TravelBackupStep.For(_settings, _profiles).BackUp("Backed up by hand") };
         saves.Restored += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
         AddPage(saves);
 

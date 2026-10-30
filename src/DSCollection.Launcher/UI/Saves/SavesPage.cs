@@ -7,8 +7,9 @@ using Godot;
 namespace DSCollection.Launcher.UI.Saves;
 
 /// <summary>
-/// Restore points: the save backups the launcher makes each time it writes the character into a game (last 20 per game),
-/// newest first, filtered by world. Choosing one shows what a restore would put back (<see cref="RestorePoints.Plan"/>);
+/// Restore points: the save backups the launcher makes before every Travel (every world's save that changed, Cross Mode and
+/// Classic, <see cref="TravelBackupStep"/>) and each time it writes the character into a game (last 20 per folder), newest
+/// first, filtered by world. "Back up now" makes one by hand. Choosing one shows what a restore would put back (<see cref="RestorePoints.Plan"/>);
 /// Restore asks once more inline, then rewinds (<see cref="RestorePoints.Restore"/>). The state before it is kept as a new
 /// restore point, so every restore can be undone from this same list.
 /// </summary>
@@ -29,6 +30,9 @@ public partial class SavesPage : Control
     /// <summary>A restore changed saves or the character: the shell re-reads the characters.</summary>
     public event Action? Restored;
 
+    /// <summary>Backs up every world's saves now (<see cref="TravelBackupStep.BackUp"/>); null hides the button.</summary>
+    public Func<BackupRun>? BackUpNow { get; set; }
+
     public SavesPage(RestorePoints points) => _points = points;
 
     public SavesPage() : this(new RestorePoints()) { }
@@ -46,12 +50,18 @@ public partial class SavesPage : Control
         titles.AddChild(Ui.Label("RESTORE POINTS", "Caption"));
         _count = Ui.Label("", "TitleLabel");
         titles.AddChild(_count);
-        var about = Ui.Label("Each time the launcher writes your character into a game, it backs that save up first. Restoring one rewinds your character in every world to that moment, and what you have now is kept as a restore point of its own.", "ItalicLabel");
+        var about = Ui.Label("Before every Travel the launcher backs up each world's save that changed, Classic saves included. Restoring one rewinds your character in every world to that moment, and what you have now is kept as a restore point of its own.", "ItalicLabel");
         about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         about.CustomMinimumSize = new Vector2(760, 0);
         titles.AddChild(about);
         head.AddChild(titles);
         head.AddChild(Ui.Spacer());
+        if (BackUpNow != null)
+        {
+            var now = new Button { Text = "Back up now", SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseDefaultCursorShape = CursorShape.PointingHand };
+            now.Pressed += RunBackUpNow;
+            head.AddChild(now);
+        }
         var folder = new Button { Text = "Open backups folder", SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseDefaultCursorShape = CursorShape.PointingHand };
         folder.Pressed += () =>
         {
@@ -173,15 +183,16 @@ public partial class SavesPage : Control
         var realm = Ui.Label(WorldStyle.For(p.Game).Realm.ToUpperInvariant(), "Caption");
         realm.AddThemeFontSizeOverride("font_size", 10);
         text.AddChild(realm);
-        text.AddChild(Ui.Label(p.Reason ?? $"{GameInfo.Of(p.Game).Name} save", "BodyLabel"));
+        text.AddChild(Ui.Label(Title(p), "BodyLabel"));
         var who = Ui.Label(SummaryLine(p), "DimLabel");
         who.ClipText = true;
         text.AddChild(who);
         row.AddChild(text);
 
-        var badge = Ui.Label(p.HasState ? "FULL" : "SAVE ONLY", "Caption", HorizontalAlignment.Right);
+        var badge = Ui.Label(p.Classic ? "CLASSIC" : p.HasState ? "FULL" : "SAVE ONLY", "Caption", HorizontalAlignment.Right);
         if (!p.HasState) badge.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
-        badge.TooltipText = p.HasState ? "Rewinds your character in every world" : "From before restore points: only this save file is put back";
+        badge.TooltipText = p.Classic ? "This world's Classic characters: only this save file is put back"
+            : p.HasState ? "Rewinds your character in every world" : "From before restore points: only this save file is put back";
         badge.MouseFilter = MouseFilterEnum.Pass;
         row.AddChild(badge);
         foreach (var c in new Control[] { time, realm, who }) c.MouseFilter = MouseFilterEnum.Ignore;
@@ -189,6 +200,9 @@ public partial class SavesPage : Control
         if (!_summaries.ContainsKey(p.BackupPath)) Summarize(p, who);
         return card;
     }
+
+    static string Title(RestorePoint p) =>
+        p.Classic ? $"{GameInfo.Of(p.Game).Name} Classic save" : p.Reason ?? $"{GameInfo.Of(p.Game).Name} save";
 
     string SummaryLine(RestorePoint p)
     {
@@ -230,7 +244,7 @@ public partial class SavesPage : Control
         var local = p.Utc.ToLocalTime();
         _detail.AddChild(Ui.Label("RESTORE TO", "Caption"));
         _detail.AddChild(Ui.Label(local.ToString("dddd, MMMM d  ·  HH:mm"), "HeaderMedium"));
-        _detail.AddChild(Ui.Label(p.Reason ?? $"{GameInfo.Of(p.Game).Name} save", "ItalicLabel"));
+        _detail.AddChild(Ui.Label(Title(p), "ItalicLabel"));
         _detail.AddChild(Ui.Rule(200));
         _detail.AddChild(Ui.Label(SummaryLine(p), "BodyLabel"));
 
@@ -256,7 +270,7 @@ public partial class SavesPage : Control
         }
         _detail.AddChild(Ui.Margin(Ui.Label("WHAT IS PUT BACK", "Caption"), 0, 6, 0, 0));
         foreach (var s in plan.Saves)
-            Wrapped(_detail, $"{WorldStyle.For(s.Game).Title}: {Path.GetFileName(s.SavePath)} as it was then", "BodyLabel");
+            Wrapped(_detail, $"{WorldStyle.For(s.Game).Title}: {Path.GetFileName(s.SavePath)}{(s.Classic ? " (Classic)" : "")} as it was then", "BodyLabel");
         if (p.HasState)
             Wrapped(_detail, plan.RemovesCharacter
                 ? "Your character: removed (this is from before the Collection character existed; the next launch imports one again)"
@@ -290,6 +304,25 @@ public partial class SavesPage : Control
         l.CustomMinimumSize = new Vector2(280, 0);
         if (color is Color c) l.AddThemeColorOverride("font_color", c);
         box.AddChild(l);
+    }
+
+    void RunBackUpNow()
+    {
+        if (_busy || BackUpNow is not { } backUp) return;
+        _busy = true;
+        _status.Text = "Backing up…";
+        _status.RemoveThemeColorOverride("font_color");
+        Task.Run(backUp).ContinueWith(t => Callable.From(() =>
+        {
+            _busy = false;
+            bool ok = t.IsCompletedSuccessfully && t.Result.Warnings.Count == 0;
+            _status.Text = !t.IsCompletedSuccessfully ? $"Backup failed: {t.Exception?.GetBaseException().Message}"
+                : t.Result.Created.Count == 0 && ok ? "Nothing changed since the last backups."
+                : char.ToUpperInvariant(t.Result.Summary[0]) + t.Result.Summary[1..] + ".";
+            _status.AddThemeColorOverride("font_color", ok ? LauncherTheme.Accent : LauncherTheme.Danger);
+            _selected = null;
+            Rebuild();
+        }).CallDeferred());
     }
 
     void RunRestore(RestorePoint p)

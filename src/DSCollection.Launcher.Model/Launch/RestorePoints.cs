@@ -25,6 +25,9 @@ public sealed record RestorePoint
     public bool HasState { get; init; }
     /// <summary>Why the backup was made ("Before launching Dark Souls III", "Before restoring ..."), when known.</summary>
     public string? Reason { get; init; }
+    /// <summary>A backup of the game's Classic save (backups\classic\&lt;game&gt;\, <see cref="TravelBackupStep"/>): a restore
+    /// puts back only that file, and never touches the Collection character.</summary>
+    public bool Classic { get; init; }
 
     public string StateDirectory => SaveBackups.StateDirectoryOf(BackupPath);
 }
@@ -85,6 +88,10 @@ public sealed class RestorePoints
     /// <summary>Where a game's save is when no sync record names it (the launcher's Settings), or null.</summary>
     public Func<Game, string?>? FallbackSavePath { get; init; }
 
+    /// <summary>Where a game's Classic save is (<see cref="TravelBackupStep.ClassicSaveOf"/>), or null: Classic restore
+    /// points are listed only when it is set.</summary>
+    public Func<Game, string?>? ClassicSavePath { get; init; }
+
     /// <summary>All restore points, newest first.</summary>
     public IReadOnlyList<RestorePoint> List()
     {
@@ -102,6 +109,10 @@ public sealed class RestorePoints
             var p = Point(game, f);
             if (p != null) list.Add(p);
         }
+        if (ClassicSavePath != null)
+            foreach (var f in SaveBackups.List(TravelBackupStep.ClassicDirectoryFor(_store.Directory, game)))
+                if (Point(game, f) is { } p) list.Add(p with { Classic = true });
+        list.Sort((a, b) => a.Utc.CompareTo(b.Utc));
         list.Reverse();
         return list;
     }
@@ -156,6 +167,16 @@ public sealed class RestorePoints
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { plan.Problems.Add($"the backup cannot be read ({ex.Message})"); return plan; }
         try { MigrationSaves.Read(point.Game, point.BackupPath); }
         catch (Exception ex) when (SaveSyncIo.IsReadFailure(ex)) { plan.Problems.Add($"the backup is not a readable {gs} save ({ex.Message})"); return plan; }
+
+        if (point.Classic)
+        {
+            string? classic = ClassicSavePath?.Invoke(point.Game);
+            if (classic == null || !string.Equals(Path.GetFileName(classic), point.SaveFileName, StringComparison.OrdinalIgnoreCase))
+            { plan.Problems.Add($"the {gs} Classic save is not where the launcher keeps it now, so this backup cannot be put back: open the backups folder to copy it by hand"); return plan; }
+            plan.Saves.Add(new SaveRestore(point.Game, classic, bytes, point.BackupPath, Classic: true));
+            plan.Warnings.Add($"Classic save: only {gs}'s own Classic characters go back to that moment. Your Collection character is not touched.");
+            return plan;
+        }
 
         SaveSyncRecord? keptRecord = point.HasState ? SaveSyncRecord.Load(point.StateDirectory, point.Game) : null;
         string? target = SaveTarget(point.Game, point.SaveFileName, keptRecord);
@@ -262,9 +283,11 @@ public sealed class RestorePoints
             return;
         }
 
-        if (plan.Saves.FirstOrDefault(s => ClassicInPlace(s.Game)) is { } classic)
+        if (plan.Saves.FirstOrDefault(s => ClassicInPlace(s.Game) && !(s.Classic && s.Game == Game.Ds3)) is { } classic)
         {
-            result.Message = $"nothing was restored: {GameInfo.Of(classic.Game).Name} still has its Classic save in place; start and quit it in Collection mode first";
+            result.Message = classic.Classic
+                ? $"nothing was restored: {GameInfo.Of(classic.Game).Name}'s switch between Classic and Cross Mode has not finished; restart the launcher first"
+                : $"nothing was restored: {GameInfo.Of(classic.Game).Name} still has its Classic save in place; start and quit it in Collection mode first";
             return;
         }
 
@@ -297,7 +320,12 @@ public sealed class RestorePoints
         foreach (var (s, bytes) in current)
         {
             if (bytes == null) continue;
-            try { result.SafetyBackups.Add(SaveBackups.Create(SaveBackups.DirectoryFor(_store.Directory, s.Game), s.SavePath, bytes, now, KeepSaveBackups, _store.Directory, reason)); }
+            try
+            {
+                result.SafetyBackups.Add(s.Classic
+                    ? SaveBackups.Create(TravelBackupStep.ClassicDirectoryFor(_store.Directory, s.Game), s.SavePath, bytes, now, KeepSaveBackups)
+                    : SaveBackups.Create(SaveBackups.DirectoryFor(_store.Directory, s.Game), s.SavePath, bytes, now, KeepSaveBackups, _store.Directory, reason));
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 result.Message = $"nothing was restored: the current {GameInfo.Of(s.Game).Short} save could not be backed up first ({ex.Message})";
@@ -362,7 +390,9 @@ public sealed class RestorePoints
         result.Ok = true;
         string what = GameInfo.Of(point.Game).Name;
         string others = string.Join(" and ", plan.Saves.Where(s => s.Game != point.Game).Select(s => GameInfo.Of(s.Game).Short));
-        result.Message = !point.HasState
+        result.Message = point.Classic
+            ? $"{what}'s Classic save is back to {point.Utc.ToLocalTime():MMM d, HH:mm}"
+            : !point.HasState
             ? $"{what}'s save is back to {point.Utc.ToLocalTime():MMM d, HH:mm}"
             : plan.RemovesCharacter
                 ? $"Back to {point.Utc.ToLocalTime():MMM d, HH:mm}, before the Collection character existed"
@@ -390,7 +420,7 @@ public sealed class RestorePoints
 }
 
 /// <summary>One save file a restore puts back.</summary>
-public sealed record SaveRestore(Game Game, string SavePath, byte[] Bytes, string From);
+public sealed record SaveRestore(Game Game, string SavePath, byte[] Bytes, string From, bool Classic = false);
 
 /// <summary>What a restore would do (see <see cref="RestorePoints.Plan"/>).</summary>
 public sealed class RestorePlan
