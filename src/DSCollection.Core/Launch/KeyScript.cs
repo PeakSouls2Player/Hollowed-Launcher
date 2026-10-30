@@ -124,17 +124,18 @@ public static class KeyScript
     [SupportedOSPlatform("windows")]
     private static async Task TapAsync(ushort vk, CancellationToken ct)
     {
-        // Scan codes, because the games read the keyboard through DirectInput.
+        // Virtual key plus scan code: Michael's keys.ps1 found that DS3 ignores scan-code-only input.
         var scan = (ushort)MapVirtualKeyW(vk, 0 /* MAPVK_VK_TO_VSC */);
-        Send(scan, 0x0008 /* KEYEVENTF_SCANCODE */);
+        var extended = vk is >= 0x25 and <= 0x28 ? 0x0001u /* EXTENDEDKEY */ : 0;
+        Send(vk, scan, extended);
         await Task.Delay(90, ct).ConfigureAwait(false);
-        Send(scan, 0x0008 | 0x0002 /* KEYUP */);
+        Send(vk, scan, extended | 0x0002 /* KEYUP */);
     }
 
     [SupportedOSPlatform("windows")]
-    private static void Send(ushort scan, uint flags)
+    private static void Send(ushort vk, ushort scan, uint flags)
     {
-        var input = new INPUT { type = 1 /* KEYBOARD */, ki = new KEYBDINPUT { wScan = scan, dwFlags = flags } };
+        var input = new INPUT { type = 1 /* KEYBOARD */, ki = new KEYBDINPUT { wVk = vk, wScan = scan, dwFlags = flags } };
         SendInput(1, [input], Marshal.SizeOf<INPUT>());
     }
 

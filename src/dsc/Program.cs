@@ -9,11 +9,13 @@ namespace DSCollection.Cli;
 public static class Program
 {
     static readonly string Usage = $"""
-        dsc - DSCollection save inspector and migrator
+        dsc - DSCollection save inspector, migrator and boot tester
 
         Usage:
           dsc show <save.sl2> [--slot N] [--json] [--game dsr|ds2|ds3] [--max-items N] [--no-warnings]
         {MigrateCommands.Usage}
+
+        {BootCommand.Usage}
 
         dsc show (read-only):
 
@@ -34,6 +36,15 @@ public static class Program
         {
             Console.WriteLine(Usage);
             return args.Length == 0 ? 1 : 0;
+        }
+        if (args[0] == "boot")
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Console.Error.WriteLine("dsc boot runs on Windows only.");
+                return 1;
+            }
+            return BootCommand.Run(args);
         }
         if (args[0] is "import" or "write" or "migrate")
             return MigrateCommands.Run(args, Console.Out, Console.Error);

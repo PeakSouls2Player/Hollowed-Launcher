@@ -24,7 +24,7 @@ WORD ParseButton(const std::string& name);  // "A", "START", ... ; 0 when unknow
 
 namespace keyboard {
 
-// Sends a key press with SendInput (scan codes, which DirectInput games read), only while
+// Sends a key press with SendInput (virtual key plus scan code), only while
 // one of this process's windows is in the foreground. Returns false when it did not send.
 bool Tap(WORD virtualKey, DWORD holdMs);
 WORD ParseKey(const std::string& name);  // "RETURN", "E", "SPACE", ... ; 0 when unknown
