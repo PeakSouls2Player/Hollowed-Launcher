@@ -532,7 +532,7 @@ public static class HubMaps
     /// An area's split texture archives (m40_0000.tpfbhd/.tpfbdt ...): one TPF per texture inside. Opens each archive's
     /// header once and reads only the textures asked for.
     /// </summary>
-    sealed class TextureArchive : IDisposable
+    internal sealed class TextureArchive : IDisposable
     {
         readonly List<(BinderReader Reader, Dictionary<string, BinderFileHeader> Files)> _archives = new();
         readonly Dictionary<string, byte[]?> _cache = new(StringComparer.OrdinalIgnoreCase);
@@ -545,8 +545,10 @@ public static class HubMaps
                 string ext = Path.GetExtension(bhd);
                 string bdt = Path.ChangeExtension(bhd, ext[..^2] + "dt");
                 if (!File.Exists(bdt)) continue;
-                // BHF3 (DSR) or BHF4 (DS2, DS3) headers.
-                BinderReader reader = BXF3.IsHeader(bhd) ? new BXF3Reader(bhd, bdt) : new BXF4Reader(bhd, bdt);
+                // BHF3 (DSR) or BHF4 (DS2, DS3) headers. DS2's *_low banks are not BXF4 at all; those are skipped.
+                BinderReader reader;
+                try { reader = BXF3.IsHeader(bhd) ? new BXF3Reader(bhd, bdt) : new BXF4Reader(bhd, bdt); }
+                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { continue; }
                 var files = new Dictionary<string, BinderFileHeader>(StringComparer.OrdinalIgnoreCase);
                 foreach (var f in reader.Files)
                     files.TryAdd(Path.GetFileName(f.Name.Replace('\\', '/')).Split('.')[0], f);

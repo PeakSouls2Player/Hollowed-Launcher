@@ -46,7 +46,7 @@ public sealed class BossModels
     public BossModel? Load(Game game, string bossId)
     {
         if (Entry(game, bossId) is not { } entry) return null;
-        var parts = entry.Models.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Posed(game, Shown(game, p!))).ToList();
+        var parts = entry.Models.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Posed(game, Textured(Shown(game, p!)))).ToList();
         if (parts.Count == 0) return null;
         var merged = SideBySide($"{game}_{bossId}", parts);
         var (min, max) = Bounds(merged);
@@ -155,6 +155,17 @@ public sealed class BossModels
         return new PartModel { Name = p.Name, Meshes = meshes, Materials = p.Materials, Textures = p.Textures, NodeNames = p.NodeNames, NodeParents = p.NodeParents };
     }
 
+    /// <summary>
+    /// Drops meshes whose albedo is in none of the game's files while the rest of the model has its own: effect layers
+    /// the game's shaders draw (the Ancient Wyvern's spirit body, c3140_jarei_*), which would otherwise draw flat grey.
+    /// </summary>
+    static PartModel Textured(PartModel p)
+    {
+        bool Bare(PartMesh m) => m.Material >= p.Materials.Count || p.Materials[m.Material].Albedo == null;
+        if (!p.Meshes.Any(Bare) || p.Meshes.All(Bare)) return p;
+        return new PartModel { Name = p.Name, Meshes = p.Meshes.Where(m => !Bare(m)).ToList(), Materials = p.Materials, Textures = p.Textures, NodeNames = p.NodeNames, NodeParents = p.NodeParents };
+    }
+
     /// <summary>The binder holding a chr's model: DSR and DS3 .chrbnd.dcx, DS2 .bnd.</summary>
     IBinder? ReadChrbnd(Game game, string chr) => game switch
     {
@@ -204,8 +215,49 @@ public sealed class BossModels
             .Where(m => m.Success).Select(m => m.Groups[1].Value.ToLowerInvariant()).Where(c => c != chr).Distinct();
         foreach (var other in others)
             foreach (var (k, v) in ReadTextures(game, other)) textures.TryAdd(k, v);
+        // A few skins live in no chr at all. DS2's NPC faces (Vendrick's FG_2001_A_Z2) are in the shared
+        // parts\common.commonbnd.dcx; DS3's Ancient Wyvern (c3141) wears the dead wyvern object's (o302595_c3140_*,
+        // in map\m33\m33_0003.tpfbhd). Whatever the chr files lack is looked up there.
+        var missing = flver.Materials.SelectMany(m => m.Textures)
+            .Where(t => SurfaceParams.Any(p => t.ParamName.Contains(p, StringComparison.OrdinalIgnoreCase)))
+            .Select(t => Path.GetFileNameWithoutExtension((t.Path ?? "").Replace('\\', '/')).ToLowerInvariant())
+            .Where(k => k.Length > 0 && !k.StartsWith("systex_") && !k.StartsWith("dummy") && !textures.ContainsKey(k)).Distinct().ToList();
+        if (missing.Count > 0 && Beside(game, Path.Combine("parts", "common.commonbnd.dcx")).Where(File.Exists).FirstOrDefault() is { } common)
+        {
+            try
+            {
+                var shared = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+                AddTpfs(BND4.Read(common), shared);
+                foreach (var k in missing) if (shared.TryGetValue(k, out var v)) textures.TryAdd(k, v);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IOException) { }
+            missing.RemoveAll(textures.ContainsKey);
+        }
+        if (missing.Count > 0 && MapTextureBanks(game) is { Count: > 0 } banks)
+        {
+            try
+            {
+                using var archive = new Hubs.HubMaps.TextureArchive(banks);
+                foreach (var (k, v) in archive.Get(missing)) textures.TryAdd(k.ToLowerInvariant(), v);
+            }
+            // A bank that will not read costs only its textures, never the model.
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IOException) { }
+        }
         return PartModel.FromFlver(chr, flver, textures);
     }
+
+    static readonly string[] SurfaceParams = ["Diffuse", "Albedo", "Bumpmap", "Normal", "Specular", "Reflectance"];
+
+    /// <summary>A path beside each chr folder (in its parent), per chr folder of the game.</summary>
+    IEnumerable<string> Beside(Game game, string relative) => _chrDirs.TryGetValue(game, out var dirs)
+        ? dirs.Select(d => Path.Combine(Path.GetDirectoryName(d.TrimEnd('\\', '/')) ?? d, relative))
+        : [];
+
+    /// <summary>The map texture archives beside each chr folder (…\map\mNN\*.tpfbhd), baked-light ones left out.</summary>
+    IReadOnlyList<string> MapTextureBanks(Game game) => Beside(game, "map").Where(Directory.Exists)
+        .SelectMany(m => Directory.GetFiles(m, "*.tpfbhd", SearchOption.AllDirectories))
+        .Where(f => !Path.GetFileName(f).StartsWith("gi_", StringComparison.OrdinalIgnoreCase))
+        .GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
 
     static void AddTpfs(IBinder bnd, Dictionary<string, byte[]> textures)
     {
