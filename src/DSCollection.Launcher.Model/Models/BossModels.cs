@@ -23,14 +23,17 @@ public sealed class BossModels
     readonly ConcurrentDictionary<(Game, string), PartModel?> _chrCache = new();
     readonly ConcurrentDictionary<(Game, string), IReadOnlyDictionary<string, byte[]>> _texCache = new();
     readonly Func<Game, NpcDisplayMasks?> _masks;
+    readonly string? _poseDir;
 
     /// <param name="chrDirs">Per game, folders that hold the chr files directly (…\chr), searched in order.</param>
     /// <param name="tablePath">data/bosses/models.tsv.</param>
     /// <param name="masks">Each game's NpcParam display masks (which #NN# meshes a boss shows), when known.</param>
-    public BossModels(IReadOnlyDictionary<Game, IReadOnlyList<string>> chrDirs, string? tablePath, Func<Game, NpcDisplayMasks?>? masks = null)
+    /// <param name="poseDir">data/ref/poses/bosses: mid-attack poses per chr; null draws the bind pose.</param>
+    public BossModels(IReadOnlyDictionary<Game, IReadOnlyList<string>> chrDirs, string? tablePath, Func<Game, NpcDisplayMasks?>? masks = null, string? poseDir = null)
     {
         _chrDirs = chrDirs;
         _masks = masks ?? (_ => null);
+        _poseDir = poseDir;
         _table = tablePath != null && File.Exists(tablePath) ? ReadTable(tablePath) : new();
     }
 
@@ -43,7 +46,7 @@ public sealed class BossModels
     public BossModel? Load(Game game, string bossId)
     {
         if (Entry(game, bossId) is not { } entry) return null;
-        var parts = entry.Models.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Shown(game, p!)).ToList();
+        var parts = entry.Models.Select(m => LoadChr(game, m)).Where(p => p != null).Select(p => Posed(game, Shown(game, p!))).ToList();
         if (parts.Count == 0) return null;
         var merged = SideBySide($"{game}_{bossId}", parts);
         var (min, max) = Bounds(merged);
@@ -67,6 +70,71 @@ public sealed class BossModels
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException
                                        or IndexOutOfRangeException or ArgumentOutOfRangeException or IOException) { return null; }
     }
+
+    /// <summary>
+    /// The boss caught mid-attack: data/ref/poses/bosses/&lt;game&gt;-&lt;chr&gt;.tsv (tools/BossPoses samples each boss's
+    /// own first attack clip) skins the bind-pose vertices. Without a table the model stays in its bind pose.
+    /// </summary>
+    PartModel Posed(Game game, PartModel p)
+    {
+        var pose = PoseTable(game, p.Name);
+        if (pose == null) return p;
+        // The table is in FromSoftware space; the meshes are mirrored on X (PartMesh), so mirror the matrices too.
+        var mirror = Matrix4x4.CreateScale(-1, 1, 1);
+        var byNode = p.NodeNames.Select(n => pose.TryGetValue(n.Trim(), out var m) ? mirror * m * mirror : (Matrix4x4?)null).ToArray();
+        var meshes = p.Meshes.Select(m =>
+        {
+            var pos = new float[m.Positions.Length];
+            var nrm = new float[m.Normals.Length];
+            var tan = (float[])m.Tangents.Clone();
+            for (int i = 0; i < m.VertexCount; i++)
+            {
+                var v = new Vector3(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+                var n = new Vector3(m.Normals[i * 3], m.Normals[i * 3 + 1], m.Normals[i * 3 + 2]);
+                var t = new Vector3(m.Tangents[i * 4], m.Tangents[i * 4 + 1], m.Tangents[i * 4 + 2]);
+                Vector3 pv = Vector3.Zero, pn = Vector3.Zero, pt = Vector3.Zero;
+                float used = 0;
+                for (int k = 0; k < 4; k++)
+                {
+                    int b = m.Bones[i * 4 + k];
+                    float w = m.Weights[i * 4 + k];
+                    if (w <= 0 || b < 0 || b >= byNode.Length || byNode[b] is not { } mat) continue;
+                    pv += w * Vector3.Transform(v, mat);
+                    pn += w * Vector3.TransformNormal(n, mat);
+                    pt += w * Vector3.TransformNormal(t, mat);
+                    used += w;
+                }
+                // Bones the table does not know keep their share of the bind position.
+                if (used < 1) { pv += (1 - used) * v; pn += (1 - used) * n; pt += (1 - used) * t; }
+                pos[i * 3] = pv.X; pos[i * 3 + 1] = pv.Y; pos[i * 3 + 2] = pv.Z;
+                var nn = pn.LengthSquared() > 1e-12f ? Vector3.Normalize(pn) : n;
+                nrm[i * 3] = nn.X; nrm[i * 3 + 1] = nn.Y; nrm[i * 3 + 2] = nn.Z;
+                if (pt.LengthSquared() > 1e-12f) { var tt = Vector3.Normalize(pt); tan[i * 4] = tt.X; tan[i * 4 + 1] = tt.Y; tan[i * 4 + 2] = tt.Z; }
+            }
+            return m with { Positions = pos, Normals = nrm, Tangents = tan };
+        }).ToList();
+        return new PartModel { Name = p.Name, Meshes = meshes, Materials = p.Materials, Textures = p.Textures, NodeNames = p.NodeNames, NodeParents = p.NodeParents };
+    }
+
+    readonly ConcurrentDictionary<(Game, string), Dictionary<string, Matrix4x4>?> _poses = new();
+
+    Dictionary<string, Matrix4x4>? PoseTable(Game game, string chr) => _poses.GetOrAdd((game, chr), _ =>
+    {
+        string file = $"{(game == Game.Dsr ? "dsr" : game == Game.Ds2 ? "ds2" : "ds3")}-{chr}.tsv";
+        string? path = _poseDir != null ? Path.Combine(_poseDir, file) : null;
+        if (path == null || !File.Exists(path)) return null;
+        var table = new Dictionary<string, Matrix4x4>(StringComparer.Ordinal);
+        foreach (var line in File.ReadLines(path))
+        {
+            if (line.StartsWith('#') || line.Length == 0) continue;
+            var f = line.Split('\t');
+            if (f.Length < 2) continue;
+            var v = f[1].Split(' ').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            if (v.Length < 12) continue;
+            table[f[0]] = new Matrix4x4(v[0], v[1], v[2], 0, v[3], v[4], v[5], 0, v[6], v[7], v[8], 0, v[9], v[10], v[11], 1);
+        }
+        return table;
+    });
 
     /// <summary>
     /// Drops the #NN# meshes the boss does not show: alternate weapons and phase pieces (Soul of Cinder's five weapon
@@ -177,6 +245,13 @@ public sealed class BossModels
                 if (b < 0 || b >= world.Length) continue;
                 var t = world[b];
                 v.Position = Vector3.Transform(v.Position, t);
+                // Now skinned to that bone, so a pose moves it with the bone.
+                if (mesh.BoneIndices.Count > 0)
+                {
+                    var w = v.BoneWeights;
+                    w[0] = 1; w[1] = 0; w[2] = 0; w[3] = 0;
+                    v.BoneWeights = w;
+                }
                 v.Normal = Vector3.Normalize(Vector3.TransformNormal(v.Normal, t));
                 for (int k = 0; k < v.Tangents.Count; k++)
                 {

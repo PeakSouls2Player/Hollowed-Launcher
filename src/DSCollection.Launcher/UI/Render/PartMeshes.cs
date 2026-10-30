@@ -104,6 +104,22 @@ public sealed class PartMeshes
             mat.Metallic = 0.85f;
             mat.Roughness = 0.45f;
         }
+        // Glow: the material's emissive map (fire, embers, crystal). DS1's fire materials have none (the game's
+        // shader burns them), so they glow faintly from their own albedo.
+        if (info?.Emissive is string em && Texture(model, em, normalMap: false) is { } glow)
+        {
+            mat.EmissionEnabled = true;
+            mat.EmissionTexture = glow;
+            mat.Emission = Colors.White;
+            mat.EmissionEnergyMultiplier = 2.2f;
+        }
+        else if (albedo != null && mtd.Contains("Fire", StringComparison.OrdinalIgnoreCase))
+        {
+            mat.EmissionEnabled = true;
+            mat.EmissionTexture = albedo;
+            mat.Emission = new Color(1f, 0.45f, 0.15f);
+            mat.EmissionEnergyMultiplier = 0.9f;
+        }
         if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
         {
             mat.NormalEnabled = true;

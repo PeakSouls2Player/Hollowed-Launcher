@@ -20,6 +20,7 @@
   <!-- Reference data the readers and the preview look up at run time, copied next to the assembly like dsc does. -->
   <ItemGroup>
     <None Include="..\..\data\bosses\*.tsv" LinkBase="data\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\ref\poses\bosses\*.tsv" LinkBase="data\ref\poses\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\npcs\*.tsv" LinkBase="data\npcs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\*.tsv" LinkBase="data\ref" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

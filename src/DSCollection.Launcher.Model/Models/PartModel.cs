@@ -19,7 +19,8 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 }
 
 /// <summary>Texture names (keys of <see cref="PartModel.Textures"/>) a material uses.</summary>
-public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null);
+/// <remarks><see cref="Emissive"/>: glow (DS3 _em, DS2 _e: the Smelter Demon's fire, Soul of Cinder's embers).</remarks>
+public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null);
 
 /// <summary>A FLVER part (armor piece, weapon, face) converted to plain arrays plus its DDS textures. No Godot types.</summary>
 public sealed class PartModel
@@ -67,7 +68,8 @@ public sealed class PartModel
             Path.GetFileName(m.MTD ?? ""),
             FindTexture(m, textures, "AlbedoMap", "g_Diffuse", "_a"),
             FindTexture(m, textures, "NormalMap", "g_Bumpmap", "_n"),
-            FindTexture(m, textures, "ReflectanceMap", "g_Specular", "_r"))).ToList();
+            FindTexture(m, textures, "ReflectanceMap", "g_Specular", "_r"),
+            FindTexture(m, textures, "EmissiveMap", "g_Emissive", "_em"))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)

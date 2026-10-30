@@ -70,7 +70,7 @@ def main():
         with open(os.path.join(game, arc + '.bdt'), 'rb') as bdt:
             for h, size, off, aes, unpadded in entries(bhd):
                 name = wanted.get(h)
-                if not name or name.endswith(('.anibnd.dcx', '.behbnd.dcx')):
+                if not name or name.endswith('.behbnd.dcx'):
                     continue
                 bdt.seek(off)
                 data = bytearray(bdt.read(size))

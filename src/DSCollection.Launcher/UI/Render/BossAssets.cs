@@ -39,7 +39,8 @@ public static class BossAssets
             && DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs", "DS3")) is { } defs
             ? Try(() => NpcDisplayMasks.FromDs3Regulation(reg, defs)) : null);
         return new BossModels(dirs, DataFiles.FindUp(Path.Combine("data", "bosses", "models.tsv")),
-            g => g == Game.Dsr ? dsrMasks.Value : g == Game.Ds3 ? ds3Masks.Value : null);
+            g => g == Game.Dsr ? dsrMasks.Value : g == Game.Ds3 ? ds3Masks.Value : null,
+            DataFiles.FindUp(Path.Combine("data", "ref", "poses", "bosses")));
     }
 
     static NpcDisplayMasks? Try(Func<NpcDisplayMasks?> load)
@@ -64,7 +65,13 @@ public static class BossAssets
 /// <param name="Stats">Infobox rows worth a glance (HP, souls, weaknesses, resistances, drops, location), BBCode.</param>
 /// <param name="Soul">The boss soul's own description from the game's text, when one matched.</param>
 /// <param name="Credit">The wiki credit line (BBCode) whenever wiki text is shown; the license requires it.</param>
-public sealed record BossInfo(string Summary, IReadOnlyList<(string Label, string Value)> Stats, DSCollection.Core.Lore.LoreEntry? Soul, string Credit);
+/// <param name="Article">The whole wiki article (BBCode), for the boss's own page.</param>
+/// <param name="AllStats">Every infobox row, for the boss's own page.</param>
+public sealed record BossInfo(string Summary, IReadOnlyList<(string Label, string Value)> Stats, DSCollection.Core.Lore.LoreEntry? Soul, string Credit,
+    string Article = "", IReadOnlyList<(string Label, string Value)>? AllStats = null)
+{
+    public IReadOnlyList<(string Label, string Value)> AllStats { get; init; } = AllStats ?? Stats;
+}
 
 /// <summary>
 /// Descriptions and stats for the Bosses page: the Codex's imported wikis (CC BY-SA, credited) and each boss soul's
@@ -93,6 +100,6 @@ public static class BossInfoAssets
         var doc = wiki.Render(page);
         var stats = doc.Infobox.Where(r => Wanted.Any(w => r.Label.Contains(w, StringComparison.OrdinalIgnoreCase))).Take(10).ToList();
         if (stats.Count == 0) stats = doc.Infobox.Take(6).ToList();
-        return new BossInfo(doc.Summary, stats, soul, wiki.CreditOf(page));
+        return new BossInfo(doc.Summary, stats, soul, wiki.CreditOf(page), doc.Bbcode, doc.Infobox);
     });
 }

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Samples one mid-action frame of each boss's own animation (DSR 2015 tagfiles, DS3 2014 packfiles) and writes it as
+    a pose table (data/ref/poses/bosses/<game>-<chr>.tsv) the launcher's Bosses page applies to the bind-pose model.
+    Reuses GearPort's Havok decoders (C:\Modding\GearPort\src\Lordran, vendored from Echoes of Lordran).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS0168;CS0219</NoWarn>
+    <GearPortSrc Condition="'$(GearPortSrc)' == ''">$(MSBuildThisFileDirectory)..\..\..\GearPort\src</GearPortSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\vendor\SoulsFormatsNEXT\SoulsFormats\SoulsFormats.csproj" />
+    <Compile Include="$(GearPortSrc)\Lordran\**\*.cs" LinkBase="GearPort\Lordran" />
+    <Compile Include="$(GearPortSrc)\Movesets\Ds3AnimSource.cs" LinkBase="GearPort\Movesets" />
+  </ItemGroup>
+
+</Project>
