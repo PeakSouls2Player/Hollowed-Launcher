@@ -46,9 +46,12 @@ the project files under `difficulty/`.
 `Core/Difficulty/AreaScaling.cs` (`DifficultyWriter`), run by `Launch/DifficultyStep.cs` before every Collection launch
 of DSR or DS3 (never Classic).
 
-- Files: DSR `param\GameParam\GameParam.parambnd.dcx` and `msg\ENGLISH\item.msgbnd.dcx` (in place); DS3 the regulation
-  and `msg\engus\item_dlc2.msgbnd.dcx` in Mod Engine's override folder (`modOverrideDirectory`, Bonfire's `\bonfire`).
-  The stock DS3 `Game\Data0.bdt` is never edited.
+- Files: the mod's SOURCE files, edited before the session mount (docs/research/mod-mount.md): DSR GearPort's
+  `out\dsr\param\GameParam\GameParam.parambnd.dcx` and `msg\ENGLISH\item.msgbnd.dcx` (hard-linked into the install for the
+  session), DS3 the last me3 package holding `Data0.bdt` / `msg\engus\item_dlc2.msgbnd.dcx` (Bonfire's ds3-build).
+  `DifficultyStep.FilesFrom(ModSources, game)`; the step runs before the mount step. The vanilla game folder is never
+  edited (it is the resting state, and online/Classic play it). Files are overwritten in place so a live hard link
+  follows.
 - Enemy scaling: only the area SpEffect rows (DSR 7001-7015, DS3 7000-7170 as listed in `AreaScalingRules`; Smithbox names them "Area Scaling - <area>" / "Level Scaling - <area>"; the Black Phantom rows 7100/7300 and DS3's NG+ rows 7400+ are left alone), fields
   maxHpRate, the four (DS3: five) AttackPowerRate and DiffenceRate fields and staminaAttackRate. A row of tier r raised
   to tier t is multiplied per field by K^((t-r)/7), K = that field's value in the Kiln row (DSR 7015, DS3 7140), so the
@@ -59,7 +62,7 @@ of DSR or DS3 (never Classic).
 - Presets: Off puts everything back. Tiered = banner only. Scaled/Hard = scaling and banner. An online launch keeps the
   banner at each area's own tier and puts the rows back.
 - Layering: other tools rewrite the same DSR files (GearPort, item standard, spells). The ledger
-  `%LocalAppData%\DSCollection\difficulty\<game>.json` keeps each touched value's original and what was written; a value
+  `<launcher data>\difficulty\<game>.json` (AppDataPaths.Difficulty) keeps each touched value's original and what was written; a value
   that is no longer what was written was changed by someone else and becomes the new original. No whole-file restore
   ever. The first write of a file copies it once to `<file>.before-difficulty`.
 - DS3 DLC tiers measured from their named rows (Ariandel 7150 = 4.466 -> 8, Dreg Heap 7160 = 5.25 -> 9, Ringed City

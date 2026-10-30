@@ -88,6 +88,13 @@ public partial class LauncherRoot : Control
         foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
         _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings))));
         _launcher.AddStep(new PendingLoadoutStep());
+        // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
+        // names, written into the mod's source files (GearPort's DSR out, Bonfire's ds3-build) before the mods are mounted;
+        // Off and online put the shipped values back. Never the vanilla game folder.
+        _launcher.AddStep(new DifficultyStep(_settings,
+            () => _roster?.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
+            g => (_hub?.ModeFor(g) ?? OnlineMode.Offline) != OnlineMode.Offline,
+            files: g => DifficultyStep.FilesFrom(new ModSources(_settings.ModSourceRoots(), LauncherSettings.DefaultDirectory), g)));
         // The one character (DS3's) is written into the game's save before launch and read back after it exits, through
         // the one-character flow (LauncherWiring: offline guard, online guard, a save write that never writes the character
         // over a slot it did not come from). Its guard also decides how the game starts (StarterOverride).
@@ -222,12 +229,6 @@ public partial class LauncherRoot : Control
         _roster.Changed += UpdateCharacterChip;
         _roster.Changed += RecordJourney;
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
-
-        // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
-        // names, written into the game files before launch; Off and online put the shipped values back.
-        _launcher.AddStep(new DifficultyStep(_settings,
-            () => _roster.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
-            g => multiplayer.Hub.ModeFor(g) != OnlineMode.Offline));
 
         // A game set to co-op or private server in the Multiplayer tab starts its way, through the offline guard (above).
 
