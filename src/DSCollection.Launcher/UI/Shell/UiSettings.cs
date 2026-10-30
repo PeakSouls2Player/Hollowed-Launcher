@@ -1,0 +1,57 @@
+using System.Text.Json;
+using DSCollection.Launcher.Model;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Shell;
+
+/// <summary>
+/// The shell's own preferences (look, sound, intro), in %LocalAppData%\DSCollection\ui.json beside launcher.json.
+/// Kept apart from <see cref="LauncherSettings"/> so the look can change without touching game settings.
+/// </summary>
+public sealed class UiSettings
+{
+    public bool Fullscreen { get; set; }
+    public bool SkipIntro { get; set; }
+    /// <summary>Plain crossfades instead of dissolves, slides and drifting fog.</summary>
+    public bool ReduceMotion { get; set; }
+    /// <summary>Skip logos and the title screen when a game starts (the boot DLL). Off = start the game normally.</summary>
+    public bool AutoBoot { get; set; } = true;
+    /// <summary>The crackle of the bonfire under the music.</summary>
+    public bool BonfireAmbience { get; set; } = true;
+    public float MasterVolume { get; set; } = 0.8f;
+    public float MusicVolume { get; set; } = 0.7f;
+    public float EffectsVolume { get; set; } = 0.6f;
+    /// <summary>The world last chosen on Home; the backdrop and music open on it.</summary>
+    public DSCollection.Core.Model.Game World { get; set; } = DSCollection.Core.Model.Game.Ds3;
+
+    public static string DefaultPath => Path.Combine(LauncherSettings.DefaultDirectory, "ui.json");
+
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+
+    public static UiSettings Load()
+    {
+        try
+        {
+            if (File.Exists(DefaultPath))
+                return JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(DefaultPath), Json) ?? new UiSettings();
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"ui.json unreadable, using defaults: {ex.Message}");
+        }
+        return new UiSettings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(LauncherSettings.DefaultDirectory);
+            File.WriteAllText(DefaultPath, JsonSerializer.Serialize(this, Json));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Could not save ui.json: {ex.Message}");
+        }
+    }
+}

@@ -49,7 +49,6 @@ public partial class InventoryScreen : Control
     GridContainer _launcherStats = null!, _nativeStats = null!;
     Label _statNote = null!;
     Label _vitals = null!;
-    readonly Dictionary<Game, Button> _gameButtons = new();
     Label _status = null!;
 
     /// <summary>Set by the root before the screen enters the tree.</summary>
@@ -86,7 +85,7 @@ public partial class InventoryScreen : Control
         body.AddChild(BuildCenter());
         body.AddChild(BuildRightPanel());
 
-        root.AddChild(BuildGameBar());
+        root.AddChild(BuildStatusStrip());
     }
 
     Control BuildTopBar()
@@ -146,7 +145,7 @@ public partial class InventoryScreen : Control
         margin.AddThemeConstantOverride("margin_top", 12);
         margin.AddChild(header);
         _name = new Label { ThemeTypeVariation = "HeaderLarge", Text = "—" };
-        _subtitle = new Label { ThemeTypeVariation = "DimLabel" };
+        _subtitle = new Label { ThemeTypeVariation = "Caption" };
         header.AddChild(_name);
         header.AddChild(_subtitle);
         center.AddChild(margin);
@@ -186,7 +185,7 @@ public partial class InventoryScreen : Control
         buttons.AddChild(_equip);
         buttons.AddChild(_unequip);
         col.AddChild(buttons);
-        _itemDetail = new Label { ThemeTypeVariation = "DimLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0, 36) };
+        _itemDetail = new Label { ThemeTypeVariation = "ItalicLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0, 36) };
         col.AddChild(_itemDetail);
 
         col.AddChild(new HSeparator());
@@ -197,39 +196,23 @@ public partial class InventoryScreen : Control
         _nativeStats = new GridContainer { Columns = 4 };
         _nativeStats.AddThemeConstantOverride("h_separation", 14);
         col.AddChild(_nativeStats);
-        _statNote = new Label { ThemeTypeVariation = "DimLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _statNote = new Label { ThemeTypeVariation = "Caption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         col.AddChild(_statNote);
-        _vitals = new Label { ThemeTypeVariation = "DimLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _vitals = new Label { ThemeTypeVariation = "BodyLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         col.AddChild(_vitals);
         return panel;
     }
 
-    Control BuildGameBar()
+    /// <summary>A slim strip for notes (loading problems, unmatched items). Launching lives on the shell's Home page.</summary>
+    Control BuildStatusStrip()
     {
-        var bar = new PanelContainer { ThemeTypeVariation = "BarPanel" };
-        var col = new VBoxContainer();
-        bar.AddChild(col);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-        col.AddChild(row);
-        foreach (var g in GameInfo.All)
-        {
-            var b = new Button
-            {
-                ThemeTypeVariation = "GameButton",
-                Text = g.Game switch { Game.Ds3 => "DARK SOULS III", Game.Ds2 => "DARK SOULS II", _ => "DARK SOULS" },
-                TooltipText = $"Start {g.Name}" + (g.Game == Game.Ds3 ? " (home game)" : ""),
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                CustomMinimumSize = new Vector2(0, 64),
-            };
-            var game = g.Game;
-            b.Pressed += () => _ = LaunchAsync(game);
-            _gameButtons[game] = b;
-            row.AddChild(b);
-        }
-        _status = new Label { ThemeTypeVariation = "DimLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        col.AddChild(_status);
-        return bar;
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 16);
+        margin.AddThemeConstantOverride("margin_right", 16);
+        margin.AddThemeConstantOverride("margin_bottom", 6);
+        _status = new Label { ThemeTypeVariation = "Caption", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        margin.AddChild(_status);
+        return margin;
     }
 
     // ================================================================ loading
@@ -240,8 +223,6 @@ public partial class InventoryScreen : Control
         _settings.ShownGame = game;
         SaveSettings();
         _sourceButtons[game].SetPressedNoSignal(true);
-        foreach (var (g, b) in _gameButtons)
-            b.Text = (g switch { Game.Ds3 => "DARK SOULS III", Game.Ds2 => "DARK SOULS II", _ => "DARK SOULS" }) + (g == game ? "  ◆" : "");
 
         var found = SaveLocator.Find(game);
         var save = SaveLocator.Pick(game, _settings.For(game).SavePath, found);
@@ -376,7 +357,7 @@ public partial class InventoryScreen : Control
         Section("Armor", _draft.Slots.Where(s => s.IsArmor), 2);
         Section("Rings", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 2);
         Section("Spells", _draft.Slots.Where(s => s.Kind == SlotKind.Spell), 2);
-        _slotsBox.AddChild(new Label { Text = "Right-click a slot to empty it.", ThemeTypeVariation = "DimLabel" });
+        _slotsBox.AddChild(new Label { Text = "Right-click a slot to empty it.", ThemeTypeVariation = "Caption" });
     }
 
     void UpdateSlotButton(EquipSlot slot)
@@ -485,7 +466,7 @@ public partial class InventoryScreen : Control
         {
             foreach (var stat in Enum.GetValues<LauncherStat>())
             {
-                _launcherStats.AddChild(new Label { Text = LauncherPoints.NameOf(stat), ThemeTypeVariation = "DimLabel" });
+                _launcherStats.AddChild(new Label { Text = LauncherPoints.NameOf(stat), ThemeTypeVariation = "Caption" });
                 _launcherStats.AddChild(new Label { Text = p[stat].ToString(), ThemeTypeVariation = "ValueLabel" });
             }
         }
@@ -527,27 +508,29 @@ public partial class InventoryScreen : Control
 
     // ================================================================ launch
 
-    async Task LaunchAsync(Game game)
+    /// <summary>
+    /// What to launch <paramref name="game"/> with: the shown character and its edited loadout when it is that game's,
+    /// otherwise that game's configured save and slot with no loadout change.
+    /// </summary>
+    public LaunchRequest RequestFor(Game game)
+    {
+        if (_current != null && _current.Game == game)
+            return new LaunchRequest(game, _current.SavePath, _current.Character.Slot, _draft?.ToLoadout());
+        return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, null);
+    }
+
+    /// <summary>Launches through the shared launcher and reports in the status strip. The shell's Travel uses RequestFor directly.</summary>
+    public async Task LaunchAsync(Game game)
     {
         if (_launching) return;
         _launching = true;
-        foreach (var b in _gameButtons.Values) b.Disabled = true;
         try
         {
-            bool same = _current != null && _current.Game == game;
-            var request = new LaunchRequest(game, same ? _current!.SavePath : _settings.For(game).SavePath,
-                same ? _current!.Character.Slot : _settings.For(game).Slot, same ? _draft?.ToLoadout() : null);
             SetStatus($"Preparing {GameInfo.Of(game).Name}…");
-            var outcome = await _launcher.LaunchAsync(request);
-            var lines = outcome.Log.ToList();
-            if (!same && _current != null) lines.Insert(0, $"Loadout edits apply to {GameInfo.Of(_current.Game).Short}; carrying them into {GameInfo.Of(game).Short} waits for the save sync.");
-            SetStatus(string.Join("  ·  ", lines));
+            var outcome = await _launcher.LaunchAsync(RequestFor(game));
+            SetStatus(string.Join("  ·  ", outcome.Log));
         }
-        finally
-        {
-            _launching = false;
-            foreach (var b in _gameButtons.Values) b.Disabled = false;
-        }
+        finally { _launching = false; }
     }
 
     // ================================================================ helpers

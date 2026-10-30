@@ -10,7 +10,7 @@ namespace DSCollection.Launcher.UI;
 /// <summary>
 /// The 3D stage in the middle of the inventory screen: the character (or one item) in its own world, lit like the
 /// games' equipment screens, drawn over the shell's backdrop (the viewport is transparent, with no sky or background).
-/// Drag to turn, scroll to zoom, double-click to reset. Without DS3 data it shows a plain mannequin and says why.
+/// Drag (or the right stick) to turn, scroll (or the triggers) to zoom, double-click to reset. Without DS3 data it shows a plain mannequin and says why.
 /// </summary>
 public partial class CharacterView : SubViewportContainer
 {
@@ -43,9 +43,10 @@ public partial class CharacterView : SubViewportContainer
             OwnWorld3D = true,
             TransparentBg = true,
             Msaa3D = Viewport.Msaa.Msaa4X,
-            ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa,
+            ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled,
             HandleInputLocally = false,
-            RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+            Size = new Vector2I(2, 2),
         };
         AddChild(_viewport);
 
@@ -57,7 +58,7 @@ public partial class CharacterView : SubViewportContainer
             AmbientLightColor = new Color("8a8170"),
             AmbientLightEnergy = 0.45f,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            SsaoEnabled = true,
+            SsaoEnabled = false,
             SsaoRadius = 0.6f,
             SsaoIntensity = 1.4f,
         };
@@ -203,9 +204,29 @@ public partial class CharacterView : SubViewportContainer
 
     public override void _Process(double delta)
     {
+        // A hidden or collapsed page gives the viewport a size near zero, and Godot's SSAO and screen-space AA fail
+        // on that every frame. Stop rendering while tiny; turn the effects on only once the stage is a real size.
+        var size = Size;
+        bool tiny = size.X < 8 || size.Y < 8;
+        _viewport.RenderTargetUpdateMode = tiny ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+        bool big = size.X >= 64 && size.Y >= 64;
+        if (_env.SsaoEnabled != big) _env.SsaoEnabled = big;
+        var aa = big ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        if (_viewport.ScreenSpaceAA != aa) _viewport.ScreenSpaceAA = aa;
+        if (tiny) return;
+
         // Ease the camera instead of snapping, so turning and zooming feel weighted.
         float k = 1f - Mathf.Exp(-10f * (float)delta);
         if (_idleSpin && !_dragging) _targetYaw += 0.35f * (float)delta;
+        // Controller: right stick turns and tilts the view, triggers zoom (only while this view is on screen).
+        if (IsVisibleInTree() && Input.GetConnectedJoypads().Count > 0)
+        {
+            float rx = Input.GetJoyAxis(0, JoyAxis.RightX), ry = Input.GetJoyAxis(0, JoyAxis.RightY);
+            float zoom = Input.GetJoyAxis(0, JoyAxis.TriggerRight) - Input.GetJoyAxis(0, JoyAxis.TriggerLeft);
+            if (Mathf.Abs(rx) > 0.15f) _targetYaw += rx * 2.6f * (float)delta;
+            if (Mathf.Abs(ry) > 0.15f) _height = Mathf.Clamp(_height + ry * 0.9f * (float)delta, 0.3f, 1.8f);
+            if (Mathf.Abs(zoom) > 0.1f) _targetDistance = Mathf.Clamp(_targetDistance * (1f - zoom * 0.9f * (float)delta), MinDistance, MaxDistance);
+        }
         _yaw = Mathf.Lerp(_yaw, _targetYaw, k);
         _distance = Mathf.Lerp(_distance, _targetDistance, k);
         UpdateCamera();

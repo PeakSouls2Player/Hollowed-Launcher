@@ -1,0 +1,200 @@
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model;
+using Godot;
+
+namespace DSCollection.Launcher.UI.Shell;
+
+/// <summary>
+/// Settings in three columns: Display and Sound (ui.json), Games (install folders and saves, launcher.json) and
+/// Themes. Every change applies at once and is saved.
+/// </summary>
+public partial class SettingsPage : Control
+{
+    readonly UiSettings _ui;
+    readonly LauncherSettings _settings;
+
+    /// <summary>Raised after any change, so the shell can apply volume, fullscreen and motion.</summary>
+    public event Action? Changed;
+    /// <summary>A game's install or save changed: re-read characters.</summary>
+    public event Action? GamesChanged;
+
+    public SettingsPage(UiSettings ui, LauncherSettings settings)
+    {
+        _ui = ui;
+        _settings = settings;
+    }
+
+    public SettingsPage() : this(new UiSettings(), new LauncherSettings()) { }
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(scroll);
+        var cols = Ui.HBox(28);
+        cols.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var m = Ui.Margin(cols, 96, 36, 96, 36);
+        m.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(m);
+
+        var left = Column(cols);
+        var display = Section(left, "Display");
+        Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
+        Toggle(display, "Skip the title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
+        Toggle(display, "Reduce motion", _ui.ReduceMotion, v => _ui.ReduceMotion = v, "Plain fades instead of dissolves, still fog, no embers.");
+
+        var sound = Section(left, "Sound");
+        Slider(sound, "Master", _ui.MasterVolume, v => _ui.MasterVolume = v);
+        Slider(sound, "Music", _ui.MusicVolume, v => _ui.MusicVolume = v);
+        Slider(sound, "Effects", _ui.EffectsVolume, v => _ui.EffectsVolume = v);
+        Toggle(sound, "Bonfire crackle", _ui.BonfireAmbience, v => _ui.BonfireAmbience = v);
+
+        var launch = Section(left, "Travel");
+        Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
+            "Loads your character straight into the world (needs dscboot.dll). Off: the game starts normally.");
+
+        var middle = Column(cols);
+        var games = Section(middle, "Games");
+        foreach (var info in GameInfo.All)
+        {
+            var g = info.Game;
+            games.AddChild(Ui.Margin(Ui.Label(WorldStyle.For(g).Title, "HeaderSmall"), 0, 8, 0, 0));
+            PathRow(games, "Install folder", () => _settings.InstallDirOf(g), path =>
+            {
+                _settings.For(g).InstallDir = path;
+                SaveGames();
+            }, folder: true);
+            PathRow(games, "Save", () => _settings.For(g).SavePath ?? "Newest save found automatically", path =>
+            {
+                _settings.For(g).SavePath = path;
+                _settings.For(g).Slot = null;
+                SaveGames();
+            }, folder: false);
+        }
+
+        var right = Column(cols);
+        var themes = Section(right, "Worlds");
+        var about = Ui.Label("Each world can have its own backdrop and music. Put background.ogv (Theora video) or a still (png, jpg), and music.ogg, mp3 or wav, into its folder.", "DimLabel");
+        about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        themes.AddChild(about);
+        var open = new Button { Text = "Open themes folder", ThemeTypeVariation = "PrimaryButton" };
+        open.AddThemeFontSizeOverride("font_size", 15);
+        open.Pressed += () =>
+        {
+            ThemeAssets.EnsureFolders();
+            OS.ShellOpen(ThemeAssets.Root);
+        };
+        themes.AddChild(open);
+        foreach (var style in WorldStyle.All)
+        {
+            bool art = ThemeAssets.VideoPath(style.Game) != null || ThemeAssets.Image(style.Game) != null;
+            bool music = ThemeAssets.Music(style.Game) != null;
+            themes.AddChild(Ui.Label($"{style.Realm}:  {(art ? "backdrop" : "built-in backdrop")}  ·  {(music ? "music" : "no music")}", "ItalicLabel"));
+        }
+
+        var aboutBox = Section(right, "About");
+        var text = Ui.Label($"DSCollection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}", "DimLabel");
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        aboutBox.AddChild(text);
+    }
+
+    void SaveGames()
+    {
+        try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
+        GamesChanged?.Invoke();
+    }
+
+    void Commit()
+    {
+        _ui.Save();
+        Changed?.Invoke();
+    }
+
+    static VBoxContainer Column(HBoxContainer cols)
+    {
+        var c = Ui.VBox(24);
+        c.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        cols.AddChild(c);
+        return c;
+    }
+
+    static VBoxContainer Section(VBoxContainer column, string title)
+    {
+        var card = new PanelContainer { ThemeTypeVariation = "Card" };
+        var box = Ui.VBox(10);
+        card.AddChild(box);
+        box.AddChild(Ui.Label(title.ToUpperInvariant(), "Caption"));
+        box.AddChild(Ui.Rule(200));
+        column.AddChild(card);
+        return box;
+    }
+
+    void Toggle(VBoxContainer box, string label, bool value, Action<bool> set, string? note = null)
+    {
+        var t = new CheckButton { Text = label, ButtonPressed = value, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        t.Toggled += v => { set(v); Commit(); };
+        box.AddChild(t);
+        if (note != null)
+        {
+            var n = Ui.Label(note, "DimLabel");
+            n.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            box.AddChild(Ui.Margin(n, 4, -6, 0, 4));
+        }
+    }
+
+    void Slider(VBoxContainer box, string label, float value, Action<float> set)
+    {
+        var row = Ui.HBox(16);
+        var name = Ui.Label(label, "BodyLabel");
+        name.CustomMinimumSize = new Vector2(90, 0);
+        row.AddChild(name);
+        var s = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = value, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var pct = Ui.Label($"{value * 100:0}", "ValueLabel", HorizontalAlignment.Right);
+        pct.CustomMinimumSize = new Vector2(40, 0);
+        s.ValueChanged += v => { set((float)v); pct.Text = $"{v * 100:0}"; Changed?.Invoke(); };
+        s.DragEnded += _ => _ui.Save();
+        row.AddChild(s);
+        row.AddChild(pct);
+        box.AddChild(row);
+    }
+
+    void PathRow(VBoxContainer box, string label, Func<string> current, Action<string> set, bool folder)
+    {
+        var row = Ui.HBox(10);
+        var name = Ui.Label(label, "DimLabel");
+        name.CustomMinimumSize = new Vector2(100, 0);
+        row.AddChild(name);
+        var value = Ui.Label(current(), "DimLabel");
+        value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        value.ClipText = true;
+        value.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        value.TooltipText = value.Text;
+        value.MouseFilter = MouseFilterEnum.Pass;
+        row.AddChild(value);
+        var browse = new Button { Text = "Change…" };
+        browse.Pressed += () =>
+        {
+            var dialog = new FileDialog
+            {
+                FileMode = folder ? FileDialog.FileModeEnum.OpenDir : FileDialog.FileModeEnum.OpenFile,
+                Access = FileDialog.AccessEnum.Filesystem,
+                UseNativeDialog = true,
+                Title = label,
+            };
+            if (!folder) dialog.Filters = ["*.sl2 ; Dark Souls saves", "*.dscol ; Seamless Co-op saves"];
+            void Picked(string path)
+            {
+                set(path);
+                value.Text = value.TooltipText = current();
+                dialog.QueueFree();
+            }
+            if (folder) dialog.DirSelected += Picked; else dialog.FileSelected += Picked;
+            dialog.Canceled += dialog.QueueFree;
+            AddChild(dialog);
+            dialog.PopupCentered(new Vector2I(900, 600));
+        };
+        row.AddChild(browse);
+        box.AddChild(row);
+    }
+}
