@@ -134,7 +134,7 @@ public partial class InventoryScreen : Control
         _gameRow.SetAccent(ModeStyle.Of(_mode));
         _otherSave.Visible = !classic;
         _presentationRow.Visible = !classic;
-        _characterPicker.TooltipText = classic ? $"Character in {ModeStyle.Short(_classicGame)}'s own save" : "Character slot in your DS3 save";
+        _characterPicker.TooltipText = classic ? $"{ModeStyle.Short(_classicGame)}'s default character in Classic Mode (every page shows it; also in Settings)" : "Character slot in your DS3 save";
         _equip.Visible = _unequip.Visible = !classic;
         if (_loadouts.GetParent() is Control loadouts) loadouts.Visible = !classic;
         // Back in Cross Mode the shared character is drawn on the body last chosen below the stage.
@@ -151,6 +151,12 @@ public partial class InventoryScreen : Control
             var c = Roster?.Of(style.Game)?.Character;
             _gameRow.SetCharacter(style.Game, c?.Name, c?.SoulLevel, Roster?.Loaded ?? false);
         }
+    }
+
+    /// <summary>Settings changed <paramref name="game"/>'s default character: show it if that game is the one on screen.</summary>
+    public void ClassicDefaultChanged(Game game)
+    {
+        if (_mode == PlayMode.Classic && game == _classicGame) LoadCharacters();
     }
 
     void ChooseClassicGame(Game game)

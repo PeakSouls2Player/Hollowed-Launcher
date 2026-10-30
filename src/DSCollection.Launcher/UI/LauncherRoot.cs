@@ -207,12 +207,7 @@ public partial class LauncherRoot : Control
         _inventory.ClassicSaveOf = ClassicSaveOf;
         _inventory.ClassicSlotOf = ClassicSlotOf;
         _inventory.SetMode(_settings.PlayMode, _ui.ClassicGame);
-        _inventory.ClassicSlotChosen += (g, slot) =>
-        {
-            _ui.ClassicSlots[g] = slot;
-            _ui.Save();
-            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
-        };
+        _inventory.ClassicSlotChosen += SetClassicDefault;
         _inventory.ClassicGameChosen += g => { _ui.ClassicGame = g; _ui.Save(); };
         AddPage(_inventory);
 
@@ -273,6 +268,10 @@ public partial class LauncherRoot : Control
         AddPage(multiplayer);
 
         var settingsPage = new SettingsPage(_ui, _settings);
+        // Settings > Classic Mode characters: each game's default character (the same choice as Equipment's picker).
+        var classicDefaults = new ClassicDefaults(ClassicSaveOf, ClassicSlotOf);
+        classicDefaults.Chosen += (g, slot) => { SetClassicDefault(g, slot); _inventory.ClassicDefaultChanged(g); };
+        settingsPage.ClassicCharacters = classicDefaults;
         settingsPage.Changed += ApplyUi;
         settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
         settingsPage.GamesChanged += () => _home.ShowPlayMode(_settings.PlayMode);
@@ -611,6 +610,17 @@ public partial class LauncherRoot : Control
     string? ClassicSaveOf(Game game) => ClassicSaves.PathOf(game, _settings, _profiles);
 
     int? ClassicSlotOf(Game game) => _ui.ClassicSlots.TryGetValue(game, out int slot) ? slot : null;
+
+    /// <summary>
+    /// Classic Mode's default character for <paramref name="game"/> (Settings or Equipment's picker): every page that
+    /// reads the roster (Home, Inventory, Covenants, Journey, the planner, the top bar) follows it.
+    /// </summary>
+    void SetClassicDefault(Game game, int slot)
+    {
+        _ui.ClassicSlots[game] = slot;
+        _ui.Save();
+        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+    }
 
     /// <summary>Travel, asking "How will you play?" first until a mode has been picked once.</summary>
     void RequestTravel(Game g)

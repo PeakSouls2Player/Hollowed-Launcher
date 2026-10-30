@@ -19,6 +19,8 @@ public partial class SettingsPage : Control
     public event Action? GamesChanged;
     /// <summary>The play mode was changed here: the shell repaints every page for it.</summary>
     public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChanged;
+    /// <summary>Classic Mode's default character per game, its own section above Games. Set by the root before the page is added.</summary>
+    public ClassicDefaults? ClassicCharacters { get; set; }
 
     public SettingsPage(UiSettings ui, LauncherSettings settings)
     {
@@ -109,6 +111,18 @@ public partial class SettingsPage : Control
         difficulty.AddChild(presetNote);
 
         var middle = Column(cols);
+
+        // Classic Mode: which character in each game's own save counts as that game's character.
+        if (ClassicCharacters is { } defaults)
+        {
+            var classic = Section(middle, "Classic Mode characters");
+            var note = Ui.Label("Each game's default character in Classic Mode. Home, Equipment, Inventory, Covenants, Journey and the planner all show it.", "DimLabel");
+            note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            classic.AddChild(note);
+            classic.AddChild(defaults);
+            defaults.Refresh();
+            VisibilityChanged += () => { if (IsVisibleInTree()) defaults.Refresh(); };
+        }
         var games = Section(middle, "Games");
         foreach (var info in GameInfo.All)
         {
