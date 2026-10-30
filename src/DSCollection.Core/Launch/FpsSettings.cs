@@ -54,7 +54,7 @@ public sealed record FpsSettings
     {
         string c = cap.ToString(CultureInfo.InvariantCulture);
         string Set(string text, string key, string value) =>
-            Regex.Replace(text, $@"^{key}\s*=[^\r\n]*$", $"{key} = {value}", RegexOptions.Multiline);
+            Regex.Replace(text, $@"^{key}\s*=[^\r\n]*(?=\r?$)", $"{key} = {value}", RegexOptions.Multiline);
         var text = Set(template, "FPSUnlock", "true");
         return game switch
         {
