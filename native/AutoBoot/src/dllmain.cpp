@@ -260,8 +260,10 @@ static DWORD WINAPI Run(LPVOID) {
             continue;
         }
         loadedSince = 0;
-        // A loading screen ignores presses; holding off keeps them from landing in the world.
-        if (player == Tri::No && loading != Tri::Yes && now >= nextPress) {
+        // Press whenever no player exists, even while the loading flag is up: DS3 raises it under
+        // its own notices too ("Quit Game might not have been selected", checking save data),
+        // which need a confirm. A real loading screen ignores the presses.
+        if (player == Tri::No && now >= nextPress) {
             Press(c, useXInput, pressIndex++);
             nextPress = GetTickCount64() + c.intervalMs;
         }
