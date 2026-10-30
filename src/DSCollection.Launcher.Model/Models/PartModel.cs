@@ -31,6 +31,8 @@ public sealed class PartModel
     public required IReadOnlyDictionary<string, byte[]> Textures { get; init; }
     /// <summary>The FLVER's node names; vertex bone indices point here. Matched to the skeleton by name.</summary>
     public IReadOnlyList<string> NodeNames { get; init; } = [];
+    /// <summary>Parent of each node in <see cref="NodeNames"/> (-1 for roots), from the part's own FLVER.</summary>
+    public IReadOnlyList<int> NodeParents { get; init; } = [];
 
     static readonly Regex MaskTag = new(@"#(\d\d)#", RegexOptions.Compiled);
 
@@ -129,6 +131,7 @@ public sealed class PartModel
         {
             Name = name, Meshes = meshes, Materials = materials, Textures = textures,
             NodeNames = flver.Nodes.Select(nd => nd.Name).ToList(),
+            NodeParents = flver.Nodes.Select(nd => (int)nd.ParentIndex).ToList(),
         };
     }
 

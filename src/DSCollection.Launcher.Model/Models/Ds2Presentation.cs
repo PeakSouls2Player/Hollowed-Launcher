@@ -80,10 +80,13 @@ public sealed class Ds2CharacterAssembler
     /// <summary>The NPC head drawn for the character (face, eyes, brows, beard and hair in one DS2 part).</summary>
     public string Face { get; set; } = "FC_8100_M";
 
+    /// <summary>The pose used when <see cref="Assemble"/> is given none.</summary>
+    public Pose RestPose { get; set; } = Pose.Ds2Rest;
+
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
         Appearance? look = null)
     {
-        pose ??= Pose.Ds2Rest;
+        pose ??= RestPose;
         var skeleton = _skeleton.Value;
         var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
@@ -95,7 +98,7 @@ public sealed class Ds2CharacterAssembler
             {
                 var m = model.Meshes[i];
                 if (!skin || deltas.Count == 0) return m;
-                var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas);
+                var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas, model.NodeParents);
                 return m with { Positions = p, Normals = n, Tangents = t };
             }).ToList();
             parts.Add(new PlacedPart(role, model, transform, visible, meshes));
@@ -131,6 +134,7 @@ public sealed class Ds2CharacterAssembler
         }
         else notes.Add($"{Face}.bnd not found");
 
+        if (pose.HidesWeapons) rightWeapon = leftWeapon = null;
         foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
         {
             if (id is not int wid) continue;

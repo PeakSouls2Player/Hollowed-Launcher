@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Inventory;
@@ -53,7 +54,7 @@ public static class CharacterAssets
         {
             var ds2Dirs = settings.ResolveDs2ModelDirs();
             if (ds2Dirs.Count == 0) return null;
-            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())); }
+            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())) { RestPose = On(Game.Ds2, Pose.Ds3Idle) }; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         });
         _dsr = new(() =>
@@ -71,7 +72,7 @@ public static class CharacterAssets
                     DrawModelZero = true,
                     // DSR's player face is FaceGen-made at run time; FC_M_9000 is its stock full head.
                     BodyParts = ["FC_M_9000", "HR_M_0001"],
-                    RestPose = Pose.DsrRest,
+                    RestPose = On(Game.Dsr, Pose.Ds3Idle),
                 };
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
@@ -85,6 +86,23 @@ public static class CharacterAssets
                 Problem = $"Could not read {Path.GetFileName(regulation)}: {ex.Message}";
                 return null;
             }
+        });
+    }
+
+    static readonly ConcurrentDictionary<(Game, string), Pose> _poses = new();
+
+    /// <summary>
+    /// A pose sampled on DS3's skeleton (the idle, the bonfire sit) carried over to DS2's or DSR's body. Hand-made
+    /// poses and the DS3 body take the pose as it is; without DS3's skeleton the game's own rest pose stands in.
+    /// </summary>
+    static Pose On(Game body, Pose pose)
+    {
+        if (body == Game.Ds3 || pose.Placed.Count == 0) return pose;
+        return _poses.GetOrAdd((body, pose.Name), _ =>
+        {
+            var skeleton = _assembler.Result?.Skeleton;
+            if (skeleton == null) return body == Game.Ds2 ? Pose.Ds2Rest : Pose.DsrRest;
+            return Pose.Retarget($"{pose.Name}On{body}", pose, skeleton, body == Game.Ds2 ? Pose.Ds2Helpers : Pose.DsrHelpers);
         });
     }
 
@@ -107,9 +125,11 @@ public static class CharacterAssets
         // The face is the save's own when the loader read one (DS3); otherwise the default look.
         var look = Appearance.Of(draft.Character) ?? Appearance.Default;
         if (body == Game.Ds2 && _ds2.Value is { } ds2)
-            return await Task.Run(() => ds2.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, null, look)).ConfigureAwait(false);
+            return await Task.Run(() => ds2.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose == null ? null : On(Game.Ds2, pose), look))
+                .ConfigureAwait(false);
         if (body == Game.Dsr && _dsr.Value is { } dsr)
-            return await Task.Run(() => dsr.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left)).ConfigureAwait(false);
+            return await Task.Run(() => dsr.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose == null ? null : On(Game.Dsr, pose)))
+                .ConfigureAwait(false);
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
     }
 

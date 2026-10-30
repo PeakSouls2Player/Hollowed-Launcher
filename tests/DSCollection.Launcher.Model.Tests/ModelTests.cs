@@ -96,12 +96,35 @@ public class Ds3AssemblyTests
     {
         if (Files() is not var (data, reg)) return;
         // Long Sword in the right hand: its blade is the weapon's -Y, and the character faces -Z.
-        var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, 2010000, null);
+        var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, 2010000, null, Pose.Rest);
         if (c.Parts.SingleOrDefault(p => p.Role == "RightWeapon") is not { } sword) return;
         var blade = -new System.Numerics.Vector3(sword.Transform.M21, sword.Transform.M22, sword.Transform.M23);
         Assert.True(blade.Y < -0.3f, $"blade {blade}");
         Assert.True(blade.Z < -0.3f, $"blade {blade}");
         Assert.InRange(sword.Transform.Translation.X, 0.15f, 0.45f);
+    }
+
+    [Fact]
+    public void Bonfire_sit_puts_the_hips_near_the_floor_and_the_weapons_down()
+    {
+        var sit = Pose.BonfireSit;
+        Assert.True(sit.HidesWeapons);
+        var hips = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(0, 0.97f, 0), sit.Placed["Pelvis"]);
+        Assert.InRange(hips.Y, 0.03f, 0.2f);
+    }
+
+    [Fact]
+    public void Idle_pose_comes_from_DS3s_own_clip()
+    {
+        var idle = Pose.Ds3Idle;
+        Assert.True(idle.Placed.Count > 100, $"{idle.Placed.Count} bones");
+        // The clip's whole-body turn is taken out: the root stays put.
+        Assert.Equal(System.Numerics.Matrix4x4.Identity, idle.Placed["Master"]);
+        // Arms come down from the bind pose's A: the right hand (Godot +X) drops and moves in.
+        var hand = new System.Numerics.Vector3(0.534f, 1.029f, 0.016f);
+        var posed = System.Numerics.Vector3.Transform(hand, idle.Placed["R_Hand"]);
+        Assert.InRange(posed.Y, 0.8f, 0.95f);
+        Assert.InRange(posed.X, 0.25f, 0.45f);
     }
 
     [Fact]

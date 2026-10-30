@@ -146,7 +146,7 @@ public partial class CharacterView : SubViewportContainer
         SetStatus("Loading model…");
         AssembledCharacter? built = null;
         string? error = null;
-        try { built = await CharacterAssets.AssembleAsync(draft, body: Presentation); }
+        try { built = await CharacterAssets.AssembleAsync(draft, Pose, Presentation); }
         catch (Exception ex) { error = ex.Message; }
         if (generation != _generation || !IsInsideTree()) return;
         if (built != null) ShowCharacter(built);
@@ -178,6 +178,8 @@ public partial class CharacterView : SubViewportContainer
         _stage.Rotation = new Vector3(0, BonfireScene.SeatYaw, 0);
         _keyScale = 0.35f;
         _status.Visible = false;
+        // Resting at the fire: DS3's own bonfire sit, weapons put down.
+        Pose = Pose.BonfireSit;
         ApplyMood(LauncherMood.Current, 0.01f);
         ResetCamera();
         _distance = _targetDistance;
@@ -192,6 +194,22 @@ public partial class CharacterView : SubViewportContainer
     public DSCollection.Core.Model.Game Presentation { get; private set; } = DSCollection.Core.Model.Game.Ds3;
 
     LoadoutDraft? _shownDraft;
+    Pose? _pose;
+
+    /// <summary>
+    /// The pose the character is drawn in; null is the game's standing idle. Poses sampled on DS3's skeleton
+    /// (<see cref="Pose.BonfireSit"/>) are carried over to the DS2 and DSR bodies. Setting it redraws the shown loadout.
+    /// </summary>
+    public Pose? Pose
+    {
+        get => _pose;
+        set
+        {
+            if (ReferenceEquals(_pose, value)) return;
+            _pose = value;
+            if (_shownDraft != null) ShowLoadout(_shownDraft);
+        }
+    }
 
     /// <summary>Switches the body the character is drawn on, redrawing the shown loadout if there is one.</summary>
     public void SetPresentation(DSCollection.Core.Model.Game game)

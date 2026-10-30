@@ -127,7 +127,10 @@ public sealed class Ds3CharacterAssembler
     public bool DrawModelZero { get; set; }
 
     /// <summary>The rest pose used when Assemble is given none.</summary>
-    public Pose RestPose { get; set; } = Pose.Rest;
+    public Pose RestPose { get; set; } = Pose.Ds3Idle;
+
+    /// <summary>The player skeleton (bind pose), or null when chr\ has none.</summary>
+    public Skeleton? Skeleton => _skeleton.Value;
 
     /// <summary>
     /// Body and head parts under the armor, in DS3's facegen split: FC_M_0000 is the whole bare body (in mask groups),
@@ -166,7 +169,7 @@ public sealed class Ds3CharacterAssembler
             {
                 var m = model.Meshes[i];
                 if (!skin || deltas.Count == 0) return m;
-                var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas);
+                var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas, model.NodeParents);
                 return m with { Positions = p, Normals = n, Tangents = t };
             }).ToList();
             parts.Add(new PlacedPart(role, model, transform, visible, meshes));
@@ -178,12 +181,19 @@ public sealed class Ds3CharacterAssembler
         {
             if (a.ModelId == 0 && !DrawModelZero) continue;
             string prefix = a.Slot switch { SlotKind.Head => "HD", SlotKind.Chest => "BD", SlotKind.Hands => "AM", _ => "LG" };
-            var model = LoadPart($"{prefix}_M_{a.ModelId:D4}") ?? LoadPart($"{prefix}_A_{a.ModelId:D4}") ?? LoadPart($"{prefix}_F_{a.ModelId:D4}");
-            if (model == null) notes.Add($"{a.Slot}: no parts file for model {prefix}_*_{a.ModelId:D4}");
+            PartModel? Load(int id) => LoadPart($"{prefix}_M_{id:D4}") ?? LoadPart($"{prefix}_A_{id:D4}") ?? LoadPart($"{prefix}_F_{id:D4}");
+            var model = Load(a.ModelId);
+            if (model == null)
+            {
+                notes.Add($"{a.Slot}: no parts file for model {prefix}_*_{a.ModelId:D4}");
+                // Show the bare body there rather than a hole.
+                if (a.ModelId != 0 && DrawModelZero && _table.Bare(a.Slot) is { } bare && bare.ModelId != a.ModelId) model = Load(bare.ModelId);
+            }
             Add(a.Slot.ToString(), model, Matrix4x4.Identity);
         }
 
         if (skeleton == null && (rightWeapon ?? leftWeapon) != null) notes.Add("chr\\c0000.chrbnd.dcx not found: weapons are placed at the origin");
+        if (pose.HidesWeapons) rightWeapon = leftWeapon = null;
         foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
         {
             if (id is not int wid) continue;

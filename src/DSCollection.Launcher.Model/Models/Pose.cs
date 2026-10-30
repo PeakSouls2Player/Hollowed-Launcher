@@ -6,6 +6,16 @@ namespace DSCollection.Launcher.Model.Models;
 public sealed record BoneTurn(string Bone, Vector3 Axis, float Degrees);
 
 /// <summary>
+/// One bone swung about its joint so that the line to <paramref name="Toward"/> (any bone further along the limb)
+/// points along <paramref name="Direction"/>, in character space. When <paramref name="Side"/> is set, the bone is also
+/// rolled so that the line from <paramref name="Toward"/> to <paramref name="Side"/> leans toward <paramref name="SideDirection"/>.
+/// </summary>
+public sealed record BoneAim(string Bone, string Toward, Vector3 Direction, string? Side = null, Vector3 SideDirection = default);
+
+/// <summary>A helper bone (twist, shoulder, knee) that takes <paramref name="Weight"/> of the turn its sibling <paramref name="Leader"/> makes.</summary>
+public sealed record BoneFollow(string Bone, string Leader, float Weight = 1f);
+
+/// <summary>
 /// A still pose: bones turned away from DS3's bind pose (arms out in an A). Each turn carries every child bone
 /// with it, so turning an upper arm moves the forearm, hand and weapon too. <see cref="Solve"/> gives, per bone,
 /// the matrix that takes a bind-pose point to its posed place (row vectors: posed = bind * M).
@@ -22,11 +32,118 @@ public sealed class Pose
     /// </summary>
     public IReadOnlyDictionary<string, Matrix4x4> Grips { get; }
 
-    public Pose(string name, IReadOnlyList<BoneTurn> turns, IReadOnlyDictionary<string, Matrix4x4>? grips = null)
+    /// <summary>
+    /// Bones placed outright (bind-pose space to posed space, Godot axes), as sampled from a game animation. Bones
+    /// not listed follow their parent; <see cref="Turns"/> are applied on top.
+    /// </summary>
+    public IReadOnlyDictionary<string, Matrix4x4> Placed { get; }
+
+    /// <summary>Bones turned to a set orientation in character space (a rotation from their bind pose), after their parent.</summary>
+    public IReadOnlyDictionary<string, Quaternion> Oriented { get; }
+
+    public IReadOnlyList<BoneAim> Aims { get; }
+    public IReadOnlyList<BoneFollow> Follows { get; }
+
+    /// <summary>How far the whole skeleton is moved (character space), e.g. down to the floor for sitting.</summary>
+    public Vector3 Shift { get; init; }
+
+    /// <summary>Weapons are left out (the character has put them down, as at a bonfire).</summary>
+    public bool HidesWeapons { get; init; }
+
+    public Pose(string name, IReadOnlyList<BoneTurn> turns, IReadOnlyDictionary<string, Matrix4x4>? grips = null,
+        IReadOnlyDictionary<string, Matrix4x4>? placed = null, IReadOnlyDictionary<string, Quaternion>? oriented = null,
+        IReadOnlyList<BoneAim>? aims = null, IReadOnlyList<BoneFollow>? follows = null)
     {
         Name = name;
         Turns = turns;
         Grips = grips ?? new Dictionary<string, Matrix4x4>();
+        Placed = placed ?? new Dictionary<string, Matrix4x4>();
+        Oriented = oriented ?? new Dictionary<string, Quaternion>();
+        Aims = aims ?? [];
+        Follows = follows ?? [];
+    }
+
+    /// <summary>
+    /// <paramref name="source"/> (posed on skeleton <paramref name="from"/>) carried over to another game's skeleton,
+    /// whose bind pose may differ (DS2's A, DSR's T): the torso and head take the same orientation, the limbs point
+    /// the same way, and the weapons are held at the same angle. Bone names are FromSoftware's shared ones.
+    /// </summary>
+    public static Pose Retarget(string name, Pose source, Skeleton from, IReadOnlyList<BoneFollow>? follows = null)
+    {
+        var d = source.Solve(from);
+        Vector3 At(string b) => Vector3.Transform(from.World[b].Translation, d[b]);
+        bool Has(string b) => from.World.ContainsKey(b) && d.ContainsKey(b);
+        static Quaternion Turn(Matrix4x4 m)
+        {
+            m.Translation = Vector3.Zero;
+            return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
+        }
+
+        var oriented = new Dictionary<string, Quaternion>();
+        // Bones not named the same everywhere: DS3's chest is Spine2, DS1's and DS2's is Spine1.
+        foreach (var (bone, src) in new[] { ("Pelvis", "Pelvis"), ("Spine", "Spine"), ("Spine1", Has("Spine2") ? "Spine2" : "Spine1"), ("Neck", "Neck"), ("Head", "Head") })
+            if (Has(src)) oriented[bone] = Turn(d[src]);
+
+        var aims = new List<BoneAim>();
+        void Aim(string bone, string toward, string? side = null)
+        {
+            if (!Has(bone) || !Has(toward)) return;
+            var dir = Vector3.Normalize(At(toward) - At(bone));
+            aims.Add(side != null && Has(side) ? new BoneAim(bone, toward, dir, side, At(side) - At(toward)) : new BoneAim(bone, toward, dir));
+        }
+        foreach (var s in new[] { "L_", "R_" })
+        {
+            Aim(s + "Clavicle", s + "UpperArm");
+            Aim(s + "UpperArm", s + "Forearm");
+            Aim(s + "Forearm", s + "Hand");
+            // The hand points at the middle finger and turns its palm the same way (index finger beside it).
+            Aim(s + "Hand", s + "Finger2", s + "Finger1");
+            Aim(s + "Thigh", s + "Calf");
+            Aim(s + "Calf", s + "Foot");
+            Aim(s + "Foot", s + "Toe0");
+        }
+
+        var grips = new Dictionary<string, Matrix4x4>();
+        foreach (var w in new[] { "R_Weapon", "L_Weapon" })
+            if (Has(w))
+            {
+                var g = from.World[w] * d[w];
+                g.Translation = Vector3.Zero;
+                grips[w] = g;
+            }
+        return new Pose(name, [], grips, oriented: oriented, aims: aims, follows: follows)         {
+            HidesWeapons = source.HidesWeapons,
+            // The hips go where the source's do (sitting brings them to the floor); the limbs follow by aim.
+            Shift = Has("Pelvis") ? At("Pelvis") - from.World["Pelvis"].Translation : Vector3.Zero,
+        };
+    }
+
+    /// <summary>
+    /// A pose from a table in data/ref/poses (embedded): one line per bone, its name and the 12 numbers of the matrix
+    /// taking a bind-pose point to its posed place in FromSoftware space. Written by sampling a game's own clip.
+    /// </summary>
+    public static Pose FromTable(string name, TextReader table, IReadOnlyDictionary<string, Matrix4x4>? grips = null)
+    {
+        var mirror = Matrix4x4.CreateScale(-1, 1, 1);
+        var placed = new Dictionary<string, Matrix4x4>();
+        for (string? line; (line = table.ReadLine()) != null;)
+        {
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            var cells = line.Split('\t');
+            var f = cells[1].Split(' ').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var m = new Matrix4x4(f[0], f[1], f[2], 0, f[3], f[4], f[5], 0, f[6], f[7], f[8], 0, f[9], f[10], f[11], 1);
+            placed[cells[0]] = mirror * m * mirror;
+        }
+        return new Pose(name, [], grips, placed);
+    }
+
+    static Pose Embedded(string name, string table, bool hidesWeapons = false)
+    {
+        using var s = typeof(Pose).Assembly.GetManifestResourceStream($"poses.{table}.tsv")
+                      ?? throw new InvalidOperationException($"pose table {table} is not embedded");
+        using var r = new StreamReader(s);
+        var pose = FromTable(name, r);
+        return new Pose(pose.Name, [], placed: pose.Placed) { HidesWeapons = hidesWeapons };
     }
 
     /// <summary>
@@ -70,6 +187,21 @@ public sealed class Pose
     });
 
     /// <summary>
+    /// DS3's own standing idle (c0000 a000_000000, first frame): weight on one leg, arms loose, weapons held the
+    /// way the game holds them. The clip's turn of the whole body is taken out so the character faces the camera.
+    /// </summary>
+    public static Pose Ds3Idle => _ds3Idle.Value;
+    static readonly Lazy<Pose> _ds3Idle = new(() => Embedded("Ds3Idle", "ds3-idle"));
+
+    /// <summary>
+    /// Resting at a bonfire, from DS3's own sitting loop (c0000 a000_068011, first frame): on the ground, knees up, one
+    /// arm over a knee. The hips sit about 0.1 m above the character's origin, which stays on the floor; it faces -Z.
+    /// Weapons are put down.
+    /// </summary>
+    public static Pose BonfireSit => _bonfireSit.Value;
+    static readonly Lazy<Pose> _bonfireSit = new(() => Embedded("BonfireSit", "ds3-bonfire-sit", hidesWeapons: true));
+
+    /// <summary>
     /// <see cref="Rest"/> on DS2's skeleton, whose bind pose already has the arms half lowered (an A rather than a T).
     /// The weapon grips are the same, since they are given in character space.
     /// </summary>
@@ -93,43 +225,130 @@ public sealed class Pose
         new("R_Forearm", Vector3.UnitX, 18f), new("R_ForeTwist", Vector3.UnitX, 18f),
     ], Rest.Grips);
 
+    /// <summary>DS2's helper bones: siblings of the arm and leg bones that skin the shoulder, elbow and knee.</summary>
+    public static IReadOnlyList<BoneFollow> Ds2Helpers { get; } =
+    [
+        .. new[] { "L", "R" }.SelectMany(s => new BoneFollow[]
+        {
+            new($"{s}_Shoulder", $"{s}_UpperArm"), new($"{s}UpArmTwist", $"{s}_UpperArm"),
+            new($"{s}_ForeTwist", $"{s}_Forearm"), new($"{s}_Elbow", $"{s}_Forearm", 0.5f),
+            new($"{s}CalfTwist", $"{s}_Calf"), new($"{s}_Knee", $"{s}_Calf", 0.5f),
+        }),
+    ];
+
+    /// <summary>DSR's helper bones (upper-arm, forearm and calf twists), siblings of the limb bones.</summary>
+    public static IReadOnlyList<BoneFollow> DsrHelpers { get; } =
+    [
+        .. new[] { "L", "R" }.SelectMany(s => new BoneFollow[]
+        {
+            new($"{s}UpArmTwist", $"{s}_UpperArm"), new($"{s}_ForeTwist", $"{s}_Forearm"), new($"{s}CalfTwist", $"{s}_Calf"),
+        }),
+    ];
+
     public IReadOnlyDictionary<string, Matrix4x4> Solve(Skeleton skeleton)
     {
         var turns = Turns.GroupBy(t => t.Bone).ToDictionary(g => g.Key, g => g.ToList());
+        var aims = Aims.GroupBy(a => a.Bone).ToDictionary(g => g.Key, g => g.Last());
+        var follows = Follows.GroupBy(f => f.Bone).ToDictionary(g => g.Key, g => g.Last());
         var delta = new Dictionary<string, Matrix4x4>();
-        foreach (var bone in skeleton.Order)
+        // The turn each bone makes on top of its parent, for the helper bones that follow it.
+        var own = new Dictionary<string, Quaternion>();
+
+        static Matrix4x4 About(Vector3 pivot, Quaternion q) =>
+            Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateFromQuaternion(q) * Matrix4x4.CreateTranslation(pivot);
+
+        // A follower can come before its leader in the order, so bones are solved on demand.
+        Matrix4x4 Of(string bone)
         {
-            var d = skeleton.Parent.TryGetValue(bone, out var p) && p != null && delta.TryGetValue(p, out var pd) ? pd : Matrix4x4.Identity;
+            if (delta.TryGetValue(bone, out var done)) return done;
+            var d = Placed.TryGetValue(bone, out var placed) ? placed
+                : skeleton.Parent.TryGetValue(bone, out var p) && p != null && skeleton.World.ContainsKey(p) ? Of(p) : Matrix4x4.CreateTranslation(Shift);
+            var pivot = Vector3.Transform(skeleton.World[bone].Translation, d);
+            var q = Quaternion.Identity;
+            if (Oriented.TryGetValue(bone, out var target))
+            {
+                var now = d;
+                now.Translation = Vector3.Zero;
+                // Row vectors: the bone's rotation is now * extra, which should equal target.
+                q = Quaternion.Normalize(Quaternion.Concatenate(Quaternion.Inverse(Quaternion.CreateFromRotationMatrix(now)), target));
+            }
+            if (aims.TryGetValue(bone, out var aim) && skeleton.World.TryGetValue(aim.Toward, out var toward))
+            {
+                var line = Vector3.TransformNormal(toward.Translation - skeleton.World[bone].Translation, d);
+                var swing = FromTo(line, aim.Direction);
+                q = swing;
+                if (aim.Side != null && skeleton.World.TryGetValue(aim.Side, out var side) && aim.SideDirection.LengthSquared() > 0)
+                {
+                    // Roll about the aimed line so the side bone lies toward the wanted side.
+                    var axis = Vector3.Normalize(aim.Direction);
+                    var have = Vector3.Transform(Vector3.TransformNormal(side.Translation - toward.Translation, d), swing);
+                    var a = have - Vector3.Dot(have, axis) * axis;
+                    var b = aim.SideDirection - Vector3.Dot(aim.SideDirection, axis) * axis;
+                    if (a.LengthSquared() > 1e-10f && b.LengthSquared() > 1e-10f)
+                        q = Quaternion.Normalize(Quaternion.Concatenate(swing, FromTo(a, b)));
+                }
+            }
+            if (follows.TryGetValue(bone, out var f) && skeleton.World.ContainsKey(f.Leader))
+            {
+                Of(f.Leader);
+                if (own.TryGetValue(f.Leader, out var lq)) q = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, lq, f.Weight));
+            }
+            if (q != Quaternion.Identity) d *= About(pivot, q);
+            own[bone] = q;
             if (turns.TryGetValue(bone, out var list))
             {
                 // Turn about the joint where the parent's turns have already moved it.
-                var pivot = Vector3.Transform(skeleton.World[bone].Translation, d);
                 foreach (var t in list)
                 {
                     var axis = Vector3.TransformNormal(Vector3.Normalize(t.Axis), d);
-                    var r = Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), t.Degrees * MathF.PI / 180f)
-                            * Matrix4x4.CreateTranslation(pivot);
-                    d *= r;
+                    d *= About(pivot, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), t.Degrees * MathF.PI / 180f));
                 }
             }
-            delta[bone] = d;
+            return delta[bone] = d;
         }
+
+        foreach (var bone in skeleton.Order) Of(bone);
         return delta;
+    }
+
+    /// <summary>The shortest turn taking direction <paramref name="a"/> to <paramref name="b"/>.</summary>
+    static Quaternion FromTo(Vector3 a, Vector3 b)
+    {
+        a = Vector3.Normalize(a);
+        b = Vector3.Normalize(b);
+        float dot = Math.Clamp(Vector3.Dot(a, b), -1f, 1f);
+        if (dot > 0.99999f) return Quaternion.Identity;
+        var axis = Vector3.Cross(a, b);
+        if (axis.LengthSquared() < 1e-12f)
+        {
+            axis = Vector3.Cross(a, Vector3.UnitX);
+            if (axis.LengthSquared() < 1e-6f) axis = Vector3.Cross(a, Vector3.UnitY);
+        }
+        return Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Acos(dot));
     }
 
     /// <summary>
     /// Moves a mesh from bind pose to this pose (linear blend skinning on the CPU). Bones the skeleton does not
-    /// know stay where they are. Returns new position and normal arrays.
+    /// know (cloth and armor bones of the part itself) move with their nearest known ancestor in
+    /// <paramref name="nodeParents"/>; without one they stay where they are. Returns new position and normal arrays.
     /// </summary>
     public static (float[] Positions, float[] Normals, float[] Tangents) Skin(PartMesh mesh, IReadOnlyList<string> nodeNames,
-        IReadOnlyDictionary<string, Matrix4x4> deltas)
+        IReadOnlyDictionary<string, Matrix4x4> deltas, IReadOnlyList<int>? nodeParents = null)
     {
         int n = mesh.VertexCount;
         var pos = new float[n * 3];
         var nrm = new float[n * 3];
         var tan = (float[])mesh.Tangents.Clone();
         var byNode = new Matrix4x4?[nodeNames.Count];
-        for (int i = 0; i < nodeNames.Count; i++) byNode[i] = deltas.TryGetValue(nodeNames[i], out var m) ? m : null;
+        for (int i = 0; i < nodeNames.Count; i++)
+        {
+            int k = i;
+            for (int depth = 0; k >= 0 && k < nodeNames.Count && depth < 64; depth++)
+            {
+                if (deltas.TryGetValue(nodeNames[k], out var m)) { byNode[i] = m; break; }
+                k = nodeParents != null && k < nodeParents.Count ? nodeParents[k] : -1;
+            }
+        }
         for (int v = 0; v < n; v++)
         {
             var p = new Vector3(mesh.Positions[v * 3], mesh.Positions[v * 3 + 1], mesh.Positions[v * 3 + 2]);
