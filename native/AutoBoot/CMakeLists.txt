@@ -33,6 +33,7 @@ add_library(dscboot SHARED
   src/d3d_runtime.cpp
   src/dllmain.cpp
   src/gamecalls.cpp
+  src/gamegate.cpp
   src/games.cpp
   src/input.cpp
   src/memory.cpp

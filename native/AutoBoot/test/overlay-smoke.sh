@@ -9,7 +9,7 @@ DS2_XY=${DS2_XY:-"510 427"}; DS2_FIRST_XY=${DS2_FIRST_XY:-"410 474"}; CONFIRM_XY
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 mkdir -p "$OUT"
-x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -o "$WORK/DarkSoulsIII.exe" "$HERE/fakeds3_overlay.cpp" -ld3d11 || exit 2
+x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -o "$WORK/DarkSoulsIII.exe" "$HERE/fakeds3_overlay.cpp" -ld3d11 -ldinput8 -ldxguid || exit 2
 cp "$DLL" "$WORK/dscboot.dll"
 printf '[autoboot]\r\nenabled = 0\r\n[overlay]\r\nenabled = 1\r\n' > "$WORK/dscboot.ini"
 # Optional: the launcher's fonts (FONT_DIR = a Linux path holding EBGaramond.ttf and Cinzel.ttf).
@@ -33,6 +33,7 @@ if [ -n "${LEARN:-}" ]; then
     grep -q "learned animation" "$WORK/dscboot.log" 2>/dev/null && break
   done
 fi
+xdotool keydown space; sleep 0.25; xdotool keyup space; sleep 0.3  # with the panel closed the game does see it
 sleep 2;  import -window root "$OUT/1-toast.png"
 # F1 until the log says the panel opened (focus on a virtual display can take a moment).
 for i in 1 2 3 4 5; do
@@ -40,6 +41,8 @@ for i in 1 2 3 4 5; do
   grep -q "overlay: opened" "$WORK/dscboot.log" 2>/dev/null && break
 done
 sleep 0.5; import -window root "$OUT/2-panel.png"
+# The game must not see keys while the panel is open (DirectInput is blocked).
+xdotool keydown space; sleep 0.25; xdotool keyup space; sleep 0.3
 # "Open the Travel menu" (the window sits at 4,30 on the virtual screen)
 xdotool mousemove $TRAVEL_XY click 1
 sleep 2; import -window root "$OUT/3-after-travel-menu.png"
