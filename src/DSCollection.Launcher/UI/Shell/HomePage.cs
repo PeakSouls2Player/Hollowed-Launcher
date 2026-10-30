@@ -34,7 +34,6 @@ public partial class HomePage : Control
     Game _world;
     readonly Dictionary<Game, Button> _worldButtons = new();
     readonly Dictionary<Game, Control> _markers = new();
-    readonly Dictionary<Game, TextureRect> _emblems = new();
     readonly Dictionary<Game, Label> _progress = new();
     readonly Dictionary<Game, Label> _realm = new();
     Control _online = null!;
@@ -180,10 +179,6 @@ public partial class HomePage : Control
             var marker = new TextureRect { Texture = LauncherTheme.Diamond(12, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(16, 0), Modulate = new Color(1, 1, 1, 0) };
             _markers[game] = marker;
             titleRow.AddChild(marker);
-            var emblem = GameEmblem.Rect(game, 44);
-            emblem.Modulate = new Color(1, 1, 1, 0.45f);
-            _emblems[game] = emblem;
-            titleRow.AddChild(emblem);
             var b = new Button { Text = style.Title, ThemeTypeVariation = "WorldButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.AddThemeFontOverride("font", LauncherTheme.Display);
             b.MouseEntered += () => ShowCase(game);
@@ -202,7 +197,7 @@ public partial class HomePage : Control
             var subs = Ui.VBox(0);
             subs.AddChild(sub);
             subs.AddChild(progress);
-            entry.AddChild(Ui.Margin(subs, 88, 2, 0, 0));
+            entry.AddChild(Ui.Margin(subs, 30, 2, 0, 0));
             col.AddChild(Ui.Margin(entry, 0, 0, 0, 22));
         }
 
@@ -341,9 +336,7 @@ public partial class HomePage : Control
             marker.CreateTween().TweenProperty(marker, "modulate:a", g == game ? 1f : 0f, 0.25f);
             var b = _worldButtons[g];
             b.AddThemeColorOverride("font_color", g == game ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.45f));
-            _emblems[g].Modulate = new Color(1, 1, 1, g == game ? 1f : 0.45f);
         }
-        GameEmblem.OnButton(_travel, game, 22);
         _travel.Text = $"TRAVEL TO {WorldStyle.For(game).Realm.ToUpperInvariant()}";
         ShowCard(game, animate: changed);
         ShowHub(game);
