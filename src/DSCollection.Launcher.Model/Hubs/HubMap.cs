@@ -64,8 +64,26 @@ public static class HubMaps
         if (bonfire == null) return null;
         var notes = new List<string>();
         string area = spec.MapId[..3];  // m40
+        // The area's textures, then its baked light (gi_env_m40: the DOL maps the pieces' g_DOLTexture1/2 name).
         using var textures = new TextureArchive(dirs.Select(d => Path.Combine(d, "map", area)).Where(Directory.Exists)
-            .SelectMany(d => Directory.GetFiles(d, $"{area}_*.tpfbhd")).GroupBy(Path.GetFileName).Select(g => g.First()));
+            .SelectMany(d => Directory.GetFiles(d, $"{area}_*.tpfbhd").Concat(Directory.GetFiles(d, $"gi_env_{area}.tpfbhd")))
+            .GroupBy(Path.GetFileName).Select(g => g.First()));
+        // Pieces placed many times share light atlases; the map's .btab files say where each placement's light lies.
+        var atlas = new Dictionary<string, List<BTAB.Entry>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var btab in dirs.Select(d => Path.Combine(d, "map", spec.MapId)).Where(Directory.Exists)
+                     .SelectMany(d => Directory.GetFiles(d, "*.btab.dcx")).GroupBy(Path.GetFileName).Select(g => g.First()))
+        {
+            try
+            {
+                foreach (var e in BTAB.Read(btab).Entries)
+                {
+                    if (!atlas.TryGetValue(e.PartName, out var list)) atlas[e.PartName] = list = new();
+                    list.Add(e);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or EndOfStreamException) { notes.Add($"{Path.GetFileName(btab)}: {ex.Message}"); }
+        }
+        string lightPrefix = spec.MapId[1..].Replace("_", "");  // m40_00_00_00 → 40000000
 
         // Everything is placed relative to the bonfire, then mirrored into Godot's space.
         var origin = Matrix4x4.CreateTranslation(-bonfire.Position);
@@ -110,6 +128,7 @@ public static class HubMaps
             if (model == null || model.Meshes.Count == 0) continue;
             var world = Placement(part) * origin;
             if (!Near(model, world, spec.Radius)) continue;
+            if (!isObject && atlas.TryGetValue(part.Name, out var spots)) model = WithDolAtlas(model, lightPrefix, part.ModelName, spots, textures);
             var placed = new HubPiece(model, Mirror(world));
             // The same model in the same place twice (a scene's two states sharing a draw group) is drawn once.
             if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
@@ -333,6 +352,34 @@ public static class HubMaps
             string key = e == null ? "" : $"{modelName}_gi_00_atlas{e.AtlasID:000}".ToLowerInvariant();
             return e == null || m.Lightmap == null || !found.ContainsKey(key) ? m
                 : m with { Lightmap = key, LightmapRect = [e.UVScale.X, e.UVScale.Y, e.UVOffset.X, e.UVOffset.Y] };
+        }).ToList();
+        return new PartModel
+        {
+            Name = model.Name, Meshes = model.Meshes, Materials = materials, Textures = merged,
+            NodeNames = model.NodeNames, NodeParents = model.NodeParents,
+        };
+    }
+
+    /// <summary>
+    /// DS3's version of <see cref="WithAtlasLight"/>: one placement's two DOL maps in its atlas
+    /// ({map}_{model}_gi_0000_00_dol_00_atlasNNN and _dol_01_atlasNNN) and where in them its light lies.
+    /// </summary>
+    static PartModel WithDolAtlas(PartModel model, string prefix, string modelName, List<BTAB.Entry> spots, TextureArchive textures)
+    {
+        string Key(BTAB.Entry e, int map) => $"{prefix}_{modelName}_gi_0000_00_dol_{map:00}_atlas{e.AtlasID:000}".ToLowerInvariant();
+        var found = textures.Get(spots.SelectMany(e => new[] { Key(e, 0), Key(e, 1) }).Distinct());
+        if (found.Count == 0) return model;
+        var merged = new Dictionary<string, byte[]>(model.Textures, StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in found) merged[k] = v;
+        var materials = model.Materials.Select(m =>
+        {
+            var e = spots.FirstOrDefault(s => s.MaterialName == m.Name) ?? (spots.Count == 1 ? spots[0] : null);
+            return e == null || !found.ContainsKey(Key(e, 0)) ? m
+                : m with
+                {
+                    Lightmap = Key(e, 0), Lightmap2 = found.ContainsKey(Key(e, 1)) ? Key(e, 1) : null,
+                    LightmapRect = [e.UVScale.X, e.UVScale.Y, e.UVOffset.X, e.UVOffset.Y],
+                };
         }).ToList();
         return new PartModel
         {

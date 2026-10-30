@@ -4,7 +4,7 @@ using Godot;
 namespace DSCollection.Launcher.UI.Render;
 
 /// <summary>
-/// Map pieces as the games draw them: the baked light (DS2's GI lightmaps) on the second UV set instead of our
+/// Map pieces as the games draw them: the baked light (DS2's GI lightmaps, DS3's DOL maps) on the second UV set instead of our
 /// lamps, the two ground layers blended by their mask or the vertex alpha, and the sky dome, sea and painted
 /// distant views unlit and out of the fog.
 /// </summary>
@@ -12,6 +12,17 @@ public sealed partial class PartMeshes
 {
     // How bright the baked light is drawn. DS2 stores it as RGBM: colour × alpha × 8.
     public const float LightmapRange = 8f;
+
+    // DS3's two DOL maps: the first is the sun's light reaching each spot (grey), the second's green channel the light
+    // bouncing in from around it. Drawn as sun × x + bounce × y, over the scene's own lamps at z.
+    // DSC_DOL="x,y,z" overrides them for tuning against the game.
+    static readonly Vector3 DolWeights = ParseDol(System.Environment.GetEnvironmentVariable("DSC_DOL")) ?? new Vector3(1.0f, 2.0f, 0.35f);
+
+    static Vector3? ParseDol(string? s)
+    {
+        var f = (s ?? "").Split(',').Select(x => float.TryParse(x, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : float.NaN).ToArray();
+        return f.Length == 3 && f.All(float.IsFinite) ? new Vector3(f[0], f[1], f[2]) : null;
+    }
 
     static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader, _seaShader;
 
@@ -73,6 +84,9 @@ public sealed partial class PartMeshes
         uniform sampler2D mask_tex : filter_linear_mipmap, repeat_enable;
         uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
         uniform sampler2D light_tex : filter_linear_mipmap, repeat_disable;
+        uniform sampler2D light2_tex : filter_linear_mipmap, repeat_disable;
+        uniform bool has_dol = false;
+        uniform vec3 dol_weights = vec3(1.0, 2.0, 0.35);
         uniform bool has_albedo2 = false;
         uniform bool has_layer_uv = false;
         uniform bool has_mask = false;
@@ -110,7 +124,13 @@ public sealed partial class PartMeshes
                 if (has_normal) NORMAL_MAP = texture(normal_tex, UV).rgb;
                 ROUGHNESS = 0.85;
                 SPECULAR = 0.25;
-                if (has_light) {
+                if (has_dol) {
+                    vec2 luv = UV2 * light_rect.xy + light_rect.zw;
+                    vec3 sun = texture(light_tex, luv).rgb;
+                    float bounce = texture(light2_tex, luv).g;
+                    ALBEDO = col * dol_weights.z;
+                    EMISSION = col * (sun * dol_weights.x + bounce * dol_weights.y) * light_gain;
+                } else if (has_light) {
                     vec4 g = texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
                     EMISSION = col * g.rgb * g.a * light_range * light_gain;
                 } else {
@@ -228,7 +248,17 @@ public sealed partial class PartMeshes
         }
         // Pieces placed many times (rocks, plants) name a tiny white stand-in; their placements' light comes from the
         // shared atlases (LightmapRect). One with neither is lit by the scene like an object.
-        if (m.LightUvs != null && info?.Lightmap is string l && Texture(model, l, normalMap: false) is { } light && light.GetWidth() > 32)
+        // DS3's DOL atlases are small (64×32 for a rock), so any size counts when the second map is there too.
+        if (m.LightUvs != null && info?.Lightmap2 is string l2 && Texture(model, info.Lightmap!, normalMap: false) is { } sun
+            && Texture(model, l2, normalMap: false) is { } bounce)
+        {
+            mat.SetShaderParameter("light_tex", sun);
+            mat.SetShaderParameter("light2_tex", bounce);
+            mat.SetShaderParameter("has_dol", true);
+            mat.SetShaderParameter("dol_weights", DolWeights);
+            if (info.LightmapRect is { Length: 4 } r) mat.SetShaderParameter("light_rect", new Vector4(r[0], r[1], r[2], r[3]));
+        }
+        else if (m.LightUvs != null && info?.Lightmap is string l && Texture(model, l, normalMap: false) is { } light && light.GetWidth() > 32)
         {
             mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light", true);

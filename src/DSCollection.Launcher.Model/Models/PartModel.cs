@@ -22,9 +22,10 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 /// <remarks><see cref="Emissive"/>: glow (DS3 _em, DS2 _e: the Smelter Demon's fire, Soul of Cinder's embers).
 /// <see cref="Albedo2"/>, <see cref="BlendMask"/> and <see cref="Lightmap"/> are map pieces' second ground layer, the mask
 /// between the two and the baked light (DS2 g_GITexture, DS1/DS3 g_Lightmap, on the last UV set). <see cref="LightmapRect"/>
-/// (scale x, y, offset x, y) places the light UVs in a shared atlas, for pieces placed many times.</remarks>
+/// (scale x, y, offset x, y) places the light UVs in a shared atlas, for pieces placed many times. DS3 bakes its light in
+/// two maps (g_DOLTexture1, g_DOLTexture2): <see cref="Lightmap"/> holds the first, <see cref="Lightmap2"/> the second.</remarks>
 public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
-    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null)
+    string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null, string? Lightmap2 = null)
 {
     /// <summary>The material definition's file name ("Water[DSB][M].mtd"): DS2 names its MTDs by full path.</summary>
     public string MtdFile => Mtd[(Mtd.LastIndexOfAny(['\\', '/']) + 1)..];
@@ -89,9 +90,10 @@ public sealed class PartModel
             FindTexture(m, textures, "NormalMap", "g_Bumpmap", "_n"),
             FindTexture(m, textures, "ReflectanceMap", "g_Specular", "_r"),
             FindTexture(m, textures, "EmissiveMap", "g_Emissive", "_em"),
-            ExactTexture(m, textures, "g_DiffuseTexture2", "g_Diffuse_2"),
-            ExactTexture(m, textures, "g_BlendMaskTexture", "g_BlendMask"),
-            ExactTexture(m, textures, "g_GITexture", "g_Lightmap", "g_LightmapTexture"))).ToList();
+            ExactTexture(m, textures, "g_DiffuseTexture2", "g_Diffuse_2") ?? SuffixTexture(m, textures, "_GSBlendMap_AlbedoMap_1"),
+            ExactTexture(m, textures, "g_BlendMaskTexture", "g_BlendMask") ?? SuffixTexture(m, textures, "_GSBlendMap_BlendEdgeTexture"),
+            ExactTexture(m, textures, "g_GITexture", "g_Lightmap", "g_LightmapTexture", "g_DOLTexture1"),
+            Lightmap2: ExactTexture(m, textures, "g_DOLTexture2"))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)
@@ -110,8 +112,10 @@ public sealed class PartModel
             // Map pieces: the baked light's UV set (the last one), the second ground layer's (the middle one, when there
             // are three) and the vertex colours (alpha: the blend between the two layers).
             int uvSets = mesh.Vertices[0].UVs.Count;
-            var lightUv = uvSets > 1 ? new float[n * 2] : null;
-            var layerUv = uvSets > 2 ? new float[n * 2] : null;
+            int texSets = TextureUvSets(flver, mesh, uvSets);
+            float[] uvScale = UvScales(flver, mesh, texSets);
+            var lightUv = texSets > 1 ? new float[n * 2] : null;
+            var layerUv = texSets > 2 ? new float[n * 2] : null;
             var col = mesh.Vertices[0].Colors.Count > 0 ? new float[n * 4] : null;
             for (int i = 0; i < n; i++)
             {
@@ -131,9 +135,13 @@ public sealed class PartModel
                 }
                 pos[i * 3] = -p.X; pos[i * 3 + 1] = p.Y; pos[i * 3 + 2] = p.Z;
                 nrm[i * 3] = -no.X; nrm[i * 3 + 1] = no.Y; nrm[i * 3 + 2] = no.Z;
-                if (v.UVs.Count > 0) { uv[i * 2] = v.UVs[0].X; uv[i * 2 + 1] = v.UVs[0].Y; }
-                if (lightUv != null && v.UVs.Count == uvSets) { lightUv[i * 2] = v.UVs[^1].X; lightUv[i * 2 + 1] = v.UVs[^1].Y; }
-                if (layerUv != null && v.UVs.Count == uvSets) { layerUv[i * 2] = v.UVs[1].X; layerUv[i * 2 + 1] = v.UVs[1].Y; }
+                if (v.UVs.Count > 0) { uv[i * 2] = v.UVs[0].X * uvScale[0]; uv[i * 2 + 1] = v.UVs[0].Y * uvScale[0]; }
+                if (lightUv != null && v.UVs.Count == uvSets)
+                {
+                    int s = texSets - 1;
+                    lightUv[i * 2] = v.UVs[s].X * uvScale[s]; lightUv[i * 2 + 1] = v.UVs[s].Y * uvScale[s];
+                }
+                if (layerUv != null && v.UVs.Count == uvSets) { layerUv[i * 2] = v.UVs[1].X * uvScale[1]; layerUv[i * 2 + 1] = v.UVs[1].Y * uvScale[1]; }
                 if (col != null && v.Colors.Count > 0) { var c = v.Colors[0]; col[i * 4] = c.R; col[i * 4 + 1] = c.G; col[i * 4 + 2] = c.B; col[i * 4 + 3] = c.A; }
                 if (v.Tangents.Count > 0)
                 {
@@ -190,6 +198,59 @@ public sealed class PartModel
             if (textures.ContainsKey(key)) return key;
         }
         return null;
+    }
+
+    /// <summary>A texture whose parameter name ends as given (DS3 MultiBlend2 layers: "..._GSBlendMap_AlbedoMap_1").</summary>
+    static string? SuffixTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, string suffix)
+    {
+        foreach (var t in m.Textures)
+        {
+            if (string.IsNullOrEmpty(t.Path) || !t.ParamName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+            string key = Path.GetFileNameWithoutExtension(t.Path.Replace('\\', '/')).ToLowerInvariant();
+            if (textures.ContainsKey(key)) return key;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// How many of a vertex's UV sets are texture coordinates. DS3's MultiBlend pieces end with a UByte4Norm member that
+    /// SoulsFormats reads as two more "UV" sets: packed blend data, not coordinates, so they are not counted.
+    /// </summary>
+    static int TextureUvSets(FLVER2 flver, FLVER2.Mesh mesh, int uvSets)
+    {
+        if (flver.Header.Version < 0x20013) return uvSets;
+        int count = 0;
+        foreach (var vb in mesh.VertexBuffers)
+        {
+            if (vb.LayoutIndex < 0 || vb.LayoutIndex >= flver.BufferLayouts.Count) return uvSets;
+            foreach (var member in flver.BufferLayouts[vb.LayoutIndex])
+            {
+                if (member.Semantic != FLVER.LayoutSemantic.UV) continue;
+                if (member.Type == FLVER.LayoutType.UByte4Norm) return Math.Min(count, uvSets);
+                count += member.Type is FLVER.LayoutType.Float4 or FLVER.LayoutType.Short4 or FLVER.LayoutType.Half4 ? 2 : 1;
+            }
+        }
+        return uvSets;
+    }
+
+    /// <summary>
+    /// Scale for each UV set. Float UVs normally hold coordinates as they are, but some DS3 MultiBlend pieces (Firelink's
+    /// stone steps) store them in the short UVs' fixed-point units (1/2048); read as they are, a whole step samples one
+    /// texel and renders flat. A set reaching past ±64 is taken to be in those units and scaled back.
+    /// </summary>
+    static float[] UvScales(FLVER2 flver, FLVER2.Mesh mesh, int sets)
+    {
+        var scale = new float[Math.Max(sets, 1)];
+        Array.Fill(scale, 1f);
+        if (flver.Header.Version < 0x20013) return scale;  // DS3 only; DS1 and DS2 pieces are read as they always were
+        for (int s = 0; s < scale.Length; s++)
+        {
+            float max = 0;
+            foreach (var v in mesh.Vertices)
+                if (s < v.UVs.Count) max = MathF.Max(max, MathF.Max(MathF.Abs(v.UVs[s].X), MathF.Abs(v.UVs[s].Y)));
+            if (max > 64f) scale[s] = 1f / 2048f;
+        }
+        return scale;
     }
 
     static string? FindTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, string paramA, string paramB, string suffix)
