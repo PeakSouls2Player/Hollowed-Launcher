@@ -16,6 +16,7 @@
 #include "input.h"
 #include "log.h"
 #include "memory.h"
+#include "cloak.h"
 #include "overlay.h"
 
 namespace autoboot {
@@ -58,6 +59,8 @@ struct Config {
     DWORD settleMs = 1500;       // player must stay loaded this long before we stop
     DWORD noStateMs = 20000;     // give up when the game's state cannot be read by then
     DWORD logoWindowMs = 20000;  // only patch logos this early in the boot
+    std::string hide = "cloak";  // cloak | alpha | off: keep the game's window out of sight until in the world
+    bool mute = true;            // mute the game's audio for the same time
 };
 
 static std::string IniString(const wchar_t* key, const char* fallback) {
@@ -108,6 +111,8 @@ static Config LoadConfig(GameId game) {
     c.holdMs = IniInt(L"hold_ms", c.holdMs);
     c.startDelayMs = IniInt(L"start_delay_ms", c.startDelayMs);
     c.timeoutMs = IniInt(L"timeout_ms", c.timeoutMs);
+    c.hide = IniString(L"hide", c.hide.c_str());
+    c.mute = IniInt(L"mute", 1) != 0;
     c.settleMs = IniInt(L"settle_ms", c.settleMs);
     c.noStateMs = IniInt(L"no_state_ms", c.noStateMs);
     c.logoWindowMs = IniInt(L"logo_window_ms", c.logoWindowMs);
@@ -183,6 +188,9 @@ static DWORD WINAPI Run(LPVOID) {
         Log("RESULT disabled");
         return 0;
     }
+
+    // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden.
+    if (c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
 
     GameState state(game);
     const ULONGLONG start = GetTickCount64();
@@ -279,6 +287,7 @@ static DWORD WINAPI Run(LPVOID) {
     }
 
     xinput::SetFakeButtons(0);
+    cloak::End();
     // The overlay reads the pad and blocks game input through the same hooks, so they stay.
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);

@@ -26,6 +26,16 @@ public sealed record AutoBootSettings
     /// <summary>Press through the title screen and "Continue" until the character is in the world.</summary>
     public bool Autoload { get; init; } = true;
 
+    /// <summary>
+    /// Keep the game's window out of sight while the boot presses through the logos, title and menus, so the player
+    /// only sees the launcher's own loading screen: "cloak" (DWM cloaking, default), "alpha" (fully transparent) or
+    /// "off". Neither works in exclusive fullscreen.
+    /// </summary>
+    public string Hide { get; init; } = "cloak";
+
+    /// <summary>Mute the game's audio for the same time.</summary>
+    public bool Mute { get; init; } = true;
+
     /// <summary>"auto" (a fake pad when the game has XInput loaded, else keys), "xinput" or "keyboard".</summary>
     public string Input { get; init; } = "auto";
 
@@ -69,6 +79,8 @@ public sealed record AutoBootSettings
         Line(sb, "hold_ms", HoldMs);
         Line(sb, "start_delay_ms", StartDelayMs);
         Line(sb, "timeout_ms", TimeoutMs);
+        Line(sb, "hide", Hide);
+        Line(sb, "mute", Mute ? "1" : "0");
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
         return sb.ToString();
     }

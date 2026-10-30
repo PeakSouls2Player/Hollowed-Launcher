@@ -1,0 +1,153 @@
+#include "cloak.h"
+#include "log.h"
+
+#include <windows.h>
+#include <audiopolicy.h>
+#include <dwmapi.h>
+#include <mmdeviceapi.h>
+
+#include <atomic>
+#include <cstring>
+#include <mutex>
+#include <vector>
+
+namespace autoboot::cloak {
+
+namespace {
+
+constexpr DWORD kCloakAttribute = 13;  // DWMWA_CLOAK
+
+std::mutex g_mutex;
+std::atomic<bool> g_active{false};
+Mode g_mode = Mode::Off;
+HANDLE g_thread = nullptr;
+
+struct Hidden {
+    HWND hwnd;
+    LONG_PTR exStyle;  // original extended style, for Alpha
+};
+std::vector<Hidden> g_hidden;
+
+ISimpleAudioVolume* g_volume = nullptr;
+BOOL g_wasMuted = FALSE;
+
+bool AlreadyHidden(HWND hwnd) {
+    for (auto& h : g_hidden)
+        if (h.hwnd == hwnd) return true;
+    return false;
+}
+
+void HideWindow(HWND hwnd) {
+    Hidden h{hwnd, GetWindowLongPtrW(hwnd, GWL_EXSTYLE)};
+    if (g_mode == Mode::Cloak) {
+        BOOL on = TRUE;
+        if (FAILED(DwmSetWindowAttribute(hwnd, kCloakAttribute, &on, sizeof(on)))) {
+            Log("cloak: DWM cloak refused for hwnd %p", hwnd);
+            return;
+        }
+    } else {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, h.exStyle | WS_EX_LAYERED);
+        SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+    }
+    g_hidden.push_back(h);
+    Log("cloak: hid window %p", hwnd);
+}
+
+BOOL CALLBACK HideEach(HWND hwnd, LPARAM) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != GetCurrentProcessId() || GetWindow(hwnd, GW_OWNER) != nullptr) return TRUE;
+    wchar_t cls[16] = {};
+    GetClassNameW(hwnd, cls, 16);
+    if (wcscmp(cls, L"#32770") == 0) return TRUE;  // never hide a dialog box
+    if (!AlreadyHidden(hwnd)) HideWindow(hwnd);
+    return TRUE;
+}
+
+// The game creates its window a moment after start, so poll fast until boot ends.
+DWORD WINAPI Watch(LPVOID) {
+    while (g_active.load()) {
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (g_active.load()) EnumWindows(HideEach, 0);
+        }
+        Sleep(5);
+    }
+    return 0;
+}
+
+void Mute() {
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
+    IMMDeviceEnumerator* devices = nullptr;
+    IMMDevice* device = nullptr;
+    IAudioSessionManager* sessions = nullptr;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                                   reinterpret_cast<void**>(&devices))) &&
+        SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &device)) &&
+        SUCCEEDED(device->Activate(__uuidof(IAudioSessionManager), CLSCTX_ALL, nullptr,
+                                   reinterpret_cast<void**>(&sessions))) &&
+        SUCCEEDED(sessions->GetSimpleAudioVolume(nullptr, FALSE, &g_volume))) {
+        // The process's default session, which the game's streams join when they open.
+        g_volume->GetMute(&g_wasMuted);
+        g_volume->SetMute(TRUE, nullptr);
+        Log("cloak: audio muted");
+    } else {
+        Log("cloak: could not mute audio");
+    }
+    if (sessions) sessions->Release();
+    if (device) device->Release();
+    if (devices) devices->Release();
+}
+
+void Unmute() {
+    if (!g_volume) return;
+    g_volume->SetMute(g_wasMuted, nullptr);
+    g_volume->Release();
+    g_volume = nullptr;
+    Log("cloak: audio restored");
+}
+
+}  // namespace
+
+Mode ParseMode(const char* text) {
+    if (_stricmp(text, "off") == 0 || strcmp(text, "0") == 0) return Mode::Off;
+    if (_stricmp(text, "alpha") == 0) return Mode::Alpha;
+    return Mode::Cloak;
+}
+
+void Begin(Mode mode, bool mute) {
+    if (mute) Mute();
+    if (mode == Mode::Off || g_active.load()) return;
+    g_mode = mode;
+    g_active = true;
+    g_thread = CreateThread(nullptr, 0, Watch, nullptr, 0, nullptr);
+}
+
+void End() {
+    if (g_active.exchange(false)) {
+        if (g_thread) {
+            WaitForSingleObject(g_thread, 2000);
+            CloseHandle(g_thread);
+            g_thread = nullptr;
+        }
+        std::lock_guard<std::mutex> lock(g_mutex);
+        HWND front = nullptr;
+        for (auto& h : g_hidden) {
+            if (!IsWindow(h.hwnd)) continue;
+            if (g_mode == Mode::Cloak) {
+                BOOL off = FALSE;
+                DwmSetWindowAttribute(h.hwnd, kCloakAttribute, &off, sizeof(off));
+            } else {
+                SetLayeredWindowAttributes(h.hwnd, 0, 255, LWA_ALPHA);
+                SetWindowLongPtrW(h.hwnd, GWL_EXSTYLE, h.exStyle);
+            }
+            if (!front && IsWindowVisible(h.hwnd)) front = h.hwnd;
+        }
+        if (!g_hidden.empty()) Log("cloak: showed %zu window(s)", g_hidden.size());
+        g_hidden.clear();
+        if (front) SetForegroundWindow(front);
+    }
+    Unmute();
+}
+
+}  // namespace autoboot::cloak

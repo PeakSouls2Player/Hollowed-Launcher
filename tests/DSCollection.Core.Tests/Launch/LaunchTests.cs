@@ -14,7 +14,7 @@ public sealed class AutoBootSettingsTests
         Assert.Contains("[autoboot]\r\n", ini);
         Assert.Contains("buttons = START,A\r\n", ini);
         Assert.Contains("keys = RETURN\r\n", ini);
-        foreach (var key in new[] { "enabled", "skip_logos", "autoload", "input", "interval_ms", "hold_ms", "start_delay_ms", "timeout_ms" })
+        foreach (var key in new[] { "enabled", "skip_logos", "autoload", "input", "interval_ms", "hold_ms", "start_delay_ms", "timeout_ms", "hide", "mute" })
             Assert.Contains($"\r\n{key} = ", ini);
     }
 

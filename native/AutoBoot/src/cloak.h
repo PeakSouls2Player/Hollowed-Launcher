@@ -1,0 +1,19 @@
+#pragma once
+
+namespace autoboot::cloak {
+
+enum class Mode { Off, Cloak, Alpha };
+
+// Hides the game's windows while the boot drives the title screen and Continue, so the player
+// sees the launcher's own loading screen instead. Cloak uses DWM cloaking (the window keeps
+// rendering and keeps focus, it just is not composed); Alpha makes it fully transparent. Neither
+// works in exclusive fullscreen, where the game bypasses DWM. Optionally mutes the game's audio
+// session for the same time. Safe to call from the boot thread only.
+void Begin(Mode mode, bool mute);
+
+// Shows the windows again, unmutes, and brings the game to the front. Idempotent.
+void End();
+
+Mode ParseMode(const char* text);
+
+}  // namespace autoboot::cloak

@@ -41,6 +41,16 @@ int main() {
     HMODULE xi = LoadLibraryW(L"xinput1_3.dll");
     auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
     if (!getState) { printf("FAKEGAME no xinput\n"); return 2; }
+    // A game window, so the boot's hide-until-loaded can be checked (hide = alpha under Wine).
+    HWND wnd = CreateWindowExW(0, L"STATIC", L"fake game", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 320, 200,
+                               nullptr, nullptr, nullptr, nullptr);
+    auto alphaOf = [&]() -> int {
+        if (!(GetWindowLongPtrW(wnd, GWL_EXSTYLE) & WS_EX_LAYERED)) return 255;
+        BYTE a = 255; DWORD flags = 0;
+        GetLayeredWindowAttributes(wnd, nullptr, &a, &flags);
+        return (flags & LWA_ALPHA) ? a : 255;
+    };
+    int alphaInMenu = -1;
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEGAME LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
 
     enum { Title, Menu, Loading, World } phase = Title;
@@ -48,6 +58,8 @@ int main() {
     bool wasDown = false;
     ULONGLONG start = GetTickCount64(), loadStart = 0;
     while (GetTickCount64() - start < 30000) {
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         State s{};
         bool down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
         bool edge = down && !wasDown;
@@ -60,10 +72,12 @@ int main() {
             memcpy(g_worldChrManObj + 0x80, &g_playerIns, sizeof(g_playerIns));
         }
         if (phase != before) printf("FAKEGAME t=%llu %s\n", GetTickCount64() - start, names[phase]);
+        if (phase == Menu && alphaInMenu < 0) alphaInMenu = alphaOf();
         if (phase == World && GetTickCount64() - loadStart > 6000) break;
         Sleep(16);
     }
     bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0;
-    printf("FAKEGAME end phase=%s logo_patched=%d\n", names[phase], patched);
+    printf("FAKEGAME end phase=%s logo_patched=%d alpha_in_menu=%d alpha_at_end=%d\n", names[phase], patched,
+           alphaInMenu, alphaOf());
     return phase == World && patched ? 0 : 1;
 }
