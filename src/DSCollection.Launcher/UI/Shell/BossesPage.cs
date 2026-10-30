@@ -39,7 +39,7 @@ public partial class BossesPage : Control
     int _previewGeneration;
 
     // Boss page (over everything, on click).
-    Control _detail = null!;
+    Control _detail = null!, _main = null!;
     CharacterView _detailStage = null!;
     VBoxContainer _detailText = null!;
     Label _detailArea = null!, _detailName = null!, _detailStatus = null!;
@@ -63,6 +63,7 @@ public partial class BossesPage : Control
         var margin = Ui.Margin(body, 96, 30, 72, 24);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
+        _main = margin;
 
         body.AddChild(BuildLedger());
         body.AddChild(BuildShowcase());
@@ -76,8 +77,11 @@ public partial class BossesPage : Control
         _roster.Changed += Rebuild;
         Show(_game);
         // DSC_BOSS=<boss id> opens that lord's page at start (screenshots, like DSC_PAGE).
-        if (System.Environment.GetEnvironmentVariable("DSC_BOSS") is { Length: > 0 } open && Bosses.FirstOrDefault(b => b.Id == open) is { } start)
-            Callable.From(() => OpenDetail(start)).CallDeferred();
+        // The world from ui.json may be applied after _Ready, so the lord is looked up in every game and its world shown.
+        if (System.Environment.GetEnvironmentVariable("DSC_BOSS") is { Length: > 0 } open
+            && new[] { Game.Ds3, Game.Ds2, Game.Dsr }.SelectMany(g => BossList.For(g).Select(b => (Game: g, Boss: b)))
+                .FirstOrDefault(x => x.Boss.Id == open) is { Boss: not null } start)
+            Callable.From(() => { Show(start.Game); OpenDetail(start.Boss); }).CallDeferred();
     }
 
     public override void _ExitTree() => _roster.Changed -= Rebuild;
@@ -446,7 +450,7 @@ public partial class BossesPage : Control
     {
         _detail = new Control { Visible = false, MouseFilter = MouseFilterEnum.Stop };
         _detail.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var shade = new ColorRect { Color = new Color(0.03f, 0.025f, 0.02f, 0.9f), MouseFilter = MouseFilterEnum.Ignore };
+        var shade = new ColorRect { Color = new Color(0.03f, 0.025f, 0.02f, 0.97f), MouseFilter = MouseFilterEnum.Ignore };
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _detail.AddChild(shade);
 
@@ -512,7 +516,10 @@ public partial class BossesPage : Control
         {
             _detail.Visible = true;
             _detail.Modulate = new Color(1, 1, 1, 0);
-            CreateTween().TweenProperty(_detail, "modulate:a", 1f, 0.25f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            // Once faded in, the list is hidden: nothing of it shows through, and its stage stops drawing.
+            var t = CreateTween();
+            t.TweenProperty(_detail, "modulate:a", 1f, 0.25f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            t.TweenCallback(Callable.From(() => { if (_detail.Visible) _main.Visible = false; }));
         }
         var game = _game;
         LoadInfo(game, boss, generation, () => _detailGeneration, FillDetail);
@@ -523,6 +530,7 @@ public partial class BossesPage : Control
     {
         if (_detail == null || !_detail.Visible) return;
         _detailGeneration++;
+        _main.Visible = true;
         var t = CreateTween();
         t.TweenProperty(_detail, "modulate:a", 0f, 0.18f);
         t.TweenCallback(Callable.From(() => _detail.Visible = false));

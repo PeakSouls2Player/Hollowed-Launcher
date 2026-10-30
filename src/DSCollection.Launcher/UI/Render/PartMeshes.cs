@@ -106,19 +106,19 @@ public sealed class PartMeshes
         }
         // Glow: the material's emissive map (fire, embers, crystal). DS1's fire materials have none (the game's
         // shader burns them), so they glow faintly from their own albedo.
-        if (info?.Emissive is string em && Texture(model, em, normalMap: false) is { } glow)
+        if (info?.Emissive is string em && GlowTexture(model, em) is { } glow)
         {
             mat.EmissionEnabled = true;
             mat.EmissionTexture = glow;
             mat.Emission = Colors.White;
-            mat.EmissionEnergyMultiplier = 2.2f;
+            mat.EmissionEnergyMultiplier = 1.6f;
         }
         else if (albedo != null && mtd.Contains("Fire", StringComparison.OrdinalIgnoreCase))
         {
             mat.EmissionEnabled = true;
             mat.EmissionTexture = albedo;
             mat.Emission = new Color(1f, 0.45f, 0.15f);
-            mat.EmissionEnergyMultiplier = 0.9f;
+            mat.EmissionEnergyMultiplier = 0.6f;
         }
         if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
         {
@@ -139,7 +139,7 @@ public sealed class PartMeshes
         if (model.Textures.TryGetValue(name, out var dds))
         {
             var image = new Image();
-            if (image.LoadDdsFromBuffer(dds) == Error.Ok)
+            if (image.LoadDdsFromBuffer(FitMips(dds)) == Error.Ok)
             {
                 if (normalMap) image = ToGodotNormal(image);
                 else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
@@ -148,6 +148,94 @@ public sealed class PartMeshes
         }
         _textures[key] = tex;
         return tex;
+    }
+
+    readonly Dictionary<string, Texture2D?> _glows = new();
+
+    /// <summary>
+    /// A material's emissive map as a glow: only its hot spots, in their own colour. The game's shaders scale these
+    /// maps by effect parameters the launcher doesn't have, so lit as-is they wash whole parts out to white (the
+    /// Smelter Demon's lava body, the Abyss Watchers). The map's average is taken off, so cracks and embers glow
+    /// while the rest stays the albedo; maps bright all over (they need the game's burn parameters) give none.
+    /// </summary>
+    Texture2D? GlowTexture(PartModel model, string name)
+    {
+        string key = model.Name + "/" + name;
+        if (_glows.TryGetValue(key, out var known)) return known;
+        Texture2D? tex = null;
+        if (model.Textures.TryGetValue(name, out var dds))
+        {
+            var image = new Image();
+            if (image.LoadDdsFromBuffer(FitMips(dds)) == Error.Ok)
+            {
+                if (image.IsCompressed()) image.Decompress();
+                image.ClearMipmaps();
+                image.Convert(Image.Format.Rgba8);
+                int w = Math.Min(image.GetWidth(), 256), h = Math.Min(image.GetHeight(), 256);
+                image.Resize(w, h, Image.Interpolation.Bilinear);
+                float mean = 0;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                        mean += image.GetPixel(x, y).Luminance;
+                mean /= w * h;
+                if (mean < 0.3f)
+                {
+                    float floor = mean * 0.9f, gain = 1f / Math.Max(0.05f, 1f - floor);
+                    for (int y = 0; y < h; y++)
+                        for (int x = 0; x < w; x++)
+                        {
+                            var c = image.GetPixel(x, y);
+                            float l = c.Luminance, k = l <= floor ? 0 : (l - floor) * gain / Math.Max(l, 1e-4f);
+                            image.SetPixel(x, y, new Color(c.R * k, c.G * k, c.B * k));
+                        }
+                    image.GenerateMipmaps();
+                    tex = ImageTexture.CreateFromImage(image);
+                }
+            }
+        }
+        return _glows[key] = tex;
+    }
+
+    /// <summary>
+    /// DSR's (and some DS3) block-compressed textures that are not square stop their mip chain once the short side
+    /// reaches 1 pixel; Godot wants it down to 1x1 and rejects the file ("Expected Image data size ... got ... bytes"),
+    /// which left those bosses grey. The missing tiny levels are filled with the last level's final block.
+    /// </summary>
+    internal static byte[] FitMips(byte[] dds)
+    {
+        if (dds.Length < 128 || BitConverter.ToUInt32(dds, 0) != 0x20534444) return dds;
+        int height = BitConverter.ToInt32(dds, 12), width = BitConverter.ToInt32(dds, 16), mips = BitConverter.ToInt32(dds, 28);
+        if (width == height || width <= 0 || height <= 0 || mips <= 1 || (BitConverter.ToUInt32(dds, 80) & 4) == 0) return dds;
+        string fourCc = System.Text.Encoding.ASCII.GetString(dds, 84, 4);
+        int offset = 128, block;
+        if (fourCc == "DX10")
+        {
+            if (dds.Length < 148 || BitConverter.ToInt32(dds, 140) > 1) return dds;
+            uint dxgi = BitConverter.ToUInt32(dds, 128);
+            if (dxgi < 70 || dxgi > 99) return dds;
+            block = dxgi is >= 70 and <= 72 or >= 79 and <= 81 ? 8 : 16;
+            offset = 148;
+        }
+        else if (fourCc is "DXT1" or "ATI1" or "BC4U") block = 8;
+        else if (fourCc is "DXT3" or "DXT5" or "ATI2" or "BC5U") block = 16;
+        else return dds;
+        long have = 0, want = 0;
+        int full = 0;
+        for (int w = width, h = height; ; w = Math.Max(1, w / 2), h = Math.Max(1, h / 2))
+        {
+            long level = (long)Math.Max(1, (w + 3) / 4) * Math.Max(1, (h + 3) / 4) * block;
+            if (full < mips) have += level;
+            want += level;
+            full++;
+            if (w == 1 && h == 1) break;
+        }
+        if (mips >= full || offset + have > dds.Length) return dds;
+        var fitted = new byte[offset + want];
+        Array.Copy(dds, fitted, offset + have);
+        for (long at = offset + have; at < fitted.Length; at += block)
+            Array.Copy(dds, offset + have - block, fitted, at, block);
+        BitConverter.GetBytes(full).CopyTo(fitted, 28);
+        return fitted;
     }
 
     /// <summary>

@@ -4,10 +4,10 @@ using GearPort.Movesets;
 using Lordran.Tools.Formats.Havok;
 using Lordran.Tools.Formats.Morpheme;
 using SoulsFormats;
-using Lordran.Tools.Build.Chr
-;
+using Lordran.Tools.Build.Chr;
 
-// BossPoses <models.tsv> <out dir> <game: dsr|ds3> <chr dir>[;<chr dir>...] [boss ids...]
+// BossPoses <models.tsv> <out dir> <game: dsr|ds2|ds3> <chr dir>[;<chr dir>...] [boss ids...]
+// DS2: the chr dirs hold both model\chr\cXXXX.bnd and morpheme4\chr\cXXXX.anibnd(.dcx) (give the data dir's two folders).
 // For each boss's chr: its first attack clip (DSR a00_3000.hkx, DS3 a000_003000.hkx, else the lowest 3xxx), the frame
 // that moves furthest from the clip's first frame within its middle (20%..75%), written as per-bone bind -> posed
 // matrices in FromSoftware space (posed = bind * M, row vectors; the format of data/ref/poses/*.tsv).
@@ -28,7 +28,7 @@ foreach (var chr in chrs)
 {
     try
     {
-        var (clipName, frame, pose) = game == "dsr" ? Dsr(chr) : Ds3(chr);
+        var (clipName, frame, pose) = game == "dsr" ? Dsr(chr) : game == "ds2" ? Ds2(chr) : Ds3(chr);
         string path = Path.Combine(outDir, $"{game}-{chr}.tsv");
         using var w = new StreamWriter(path);
         w.WriteLine($"# {game.ToUpperInvariant()} {chr} {clipName} frame {frame:0.#}: per bone, the matrix taking a bind-pose point to its posed place");
@@ -152,11 +152,175 @@ static (string, float, List<(string, Matrix4x4)>) Pose(string clip, HkSplineAnim
     }
     var bind = Enumerable.Range(0, count).Select(i => World(bindLocal, i)).ToArray();
     var posed = Enumerable.Range(0, count).Select(i => World(posedLocal, i)).ToArray();
+    return (clip, best, Finish(flver, bind, posed));
+}
+
+/// <summary>Bind -> posed matrices per FLVER node, with the body turned back to face the way it does at rest.</summary>
+static List<(string, Matrix4x4)> Finish(FLVER2 flver, Matrix4x4[] bind, Matrix4x4[] posed)
+{
+    int count = flver.Nodes.Count;
+    // Keep the body facing the way it does at rest: spinning attacks (Sif's) would show the lord's back. The turn of
+    // the pelvis (or the bone carrying the most of the body) about the vertical is taken back out around that bone.
+    int hips = Enumerable.Range(0, count).FirstOrDefault(i => flver.Nodes[i].Name.Contains("Pelvis", StringComparison.OrdinalIgnoreCase), -1);
+    if (hips < 0)
+    {
+        var below = new int[count];
+        for (int i = 0; i < count; i++)
+            for (int j = flver.Nodes[i].ParentIndex, d = 0; j >= 0 && j < count && d < 256; j = flver.Nodes[j].ParentIndex, d++) below[j]++;
+        hips = Enumerable.Range(0, count).Where(i => flver.Nodes[i].ParentIndex >= 0).OrderByDescending(i => below[i]).FirstOrDefault(-1);
+    }
+    if (hips >= 0 && Environment.GetEnvironmentVariable("BOSSPOSE_REF") != "1")
+    {
+        var b = bind[hips]; var p = posed[hips];
+        int axis = Enumerable.Range(0, 3).OrderBy(a => MathF.Abs(Vector3.Normalize(a == 0 ? new Vector3(b.M11, b.M12, b.M13) : a == 1 ? new Vector3(b.M21, b.M22, b.M23) : new Vector3(b.M31, b.M32, b.M33)).Y)).First();
+        Vector3 Axis(Matrix4x4 m) => axis == 0 ? new(m.M11, m.M12, m.M13) : axis == 1 ? new(m.M21, m.M22, m.M23) : new(m.M31, m.M32, m.M33);
+        var ab = Axis(b); var ap = Axis(p);
+        float turn = MathF.Atan2(ap.X, ap.Z) - MathF.Atan2(ab.X, ab.Z);
+        if (MathF.Abs(MathF.Sin(turn)) > 0.26f || MathF.Cos(turn) < 0)
+        {
+            var pivot = new Vector3(p.M41, 0, p.M43);
+            var undo = Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(pivot);
+            for (int i = 0; i < count; i++) posed[i] *= undo;
+        }
+    }
     var result = new List<(string, Matrix4x4)>();
     for (int i = 0; i < flver.Nodes.Count; i++)
     {
         if (!Matrix4x4.Invert(bind[i], out var inv)) continue;
         result.Add((flver.Nodes[i].Name.Trim(), inv * posed[i]));
     }
-    return (clip, best, result);
+    return result;
+}
+
+(string, float, List<(string, Matrix4x4)>) Ds2(string chr)
+{
+    var bnd = BND4.Read(Find(chr + ".bnd"));
+    var flver = FLVER2.Read(bnd.Files.First(f => f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes);
+    var anibndPath = dirs.Select(d => Path.Combine(d, chr + ".anibnd.dcx")).Concat(dirs.Select(d => Path.Combine(d, chr + ".anibnd"))).FirstOrDefault(File.Exists)
+                     ?? throw new FileNotFoundException(chr + ".anibnd");
+    var ani = BND4.Read(anibndPath);
+    var nmbFile = ani.Files.First(f => f.Name.EndsWith(".nmb", StringComparison.OrdinalIgnoreCase));
+    var nmb = NmbFile.Read(nmbFile.Bytes);
+    var rig = NmbRig.Read(nmb.Bundles[nmb.IndexOf(1)].Data);
+    var maps = nmb.Bundles.Where(x => x.Type == 2).Select(x => NmbChannelMap.Read(x.Data)).ToList();
+    List<string> sourceNames = [];
+    try { if (nmb.IndexOf(13) is int ni and >= 0) sourceNames = NmbFileNamesFull.Read(nmb.Bundles[ni].Data).Files; } catch (Exception) { }
+    // Clip ids: the source animation's name (a3000...), else the binder name.
+    int IdOf(BinderFile f)
+    {
+        string name = f.ID >= 0 && f.ID < sourceNames.Count ? sourceNames[f.ID] : f.Name;
+        var m = System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(name.Replace('\\', '/').Split('/').Last()), @"a?(\d{3,6})");
+        return m.Success ? int.Parse(m.Groups[1].Value) % 10000 : -1;
+    }
+    var nsas = ani.Files.Where(f => f.Name.EndsWith(".nsa", StringComparison.OrdinalIgnoreCase) && f.Bytes.Length > 0).ToList();
+    if (Environment.GetEnvironmentVariable("BOSSPOSE_LIST") == "1")
+        foreach (var f in nsas) Console.WriteLine($"  {f.ID}\t{f.Name}\t{(f.ID >= 0 && f.ID < sourceNames.Count ? sourceNames[f.ID] : "")}\t{IdOf(f)}");
+    var pick = nsas.Where(f => IdOf(f) is >= 3000 and < 4000).OrderBy(IdOf).FirstOrDefault()
+               ?? nsas.Where(f => IdOf(f) > 0).OrderBy(IdOf).FirstOrDefault() ?? throw new InvalidDataException("no clip");
+    var anim = NsaCodec.Decode(NsaFile.Parse(pick.Bytes));
+    var map = maps.FirstOrDefault(m => m.AnimToRig.Count == anim.ChannelCount) ?? maps.First();
+    var mp = MorphemePose.From(rig, map);
+
+    // Most changed middle frame, as for the Havok games.
+    int n = anim.Frames;
+    int best = n / 2; double bestScore = -1;
+    for (int f = (int)(n * 0.2f); f <= (int)(n * 0.75f); f++)
+    {
+        double score = 0;
+        for (int c = 0; c < anim.ChannelCount; c++)
+        {
+            var a = anim.Rot[c][0]; var q = anim.Rot[c][f];
+            score += 1 - Math.Abs(a.W * q.W + a.X * q.X + a.Y * q.Y + a.Z * q.Z);
+        }
+        if (score > bestScore) { bestScore = score; best = f; }
+    }
+    var (bp, bq) = Fk(mp, null, 0);
+    var (pp, pq) = Fk(mp, anim, best);
+
+    // Morpheme space (Z up) to FLVER space: the linear map that best takes the rig's bind joint positions onto the
+    // FLVER's (least squares over the bones both have), so no axis convention has to be assumed.
+    int count = flver.Nodes.Count;
+    var bindLocal = flver.Nodes.Select(x => x.ComputeLocalTransform()).ToArray();
+    Matrix4x4 W(int i) { var m = Matrix4x4.Identity; for (int j = i, d = 0; j >= 0 && d < 256; j = flver.Nodes[j].ParentIndex, d++) m *= bindLocal[j]; return m; }
+    var bind = Enumerable.Range(0, count).Select(W).ToArray();
+    var rigOf = Enumerable.Range(0, count).Select(i => mp.Index(flver.Nodes[i].Name.Trim())).ToArray();
+    var c3 = FitLinear(Enumerable.Range(0, count).Where(i => rigOf[i] >= 0).Select(i => (Vec(bp[rigOf[i]]), bind[i].Translation)).ToList());
+    Matrix4x4.Invert(c3, out var c3Inv);
+    var delta = new Matrix4x4[count];
+    for (int i = 0; i < count; i++)
+    {
+        int ri = rigOf[i];
+        if (ri < 0 || flver.Nodes[i].ParentIndex < 0) { delta[i] = flver.Nodes[i].ParentIndex >= 0 ? delta[flver.Nodes[i].ParentIndex] : Matrix4x4.Identity; continue; }
+        var wb = Rt(bp[ri], bq[ri]); var wp = Rt(pp[ri], pq[ri]);
+        Matrix4x4.Invert(wb, out var wbInv);
+        delta[i] = c3Inv * wbInv * wp * c3;
+    }
+    var posed = Enumerable.Range(0, count).Select(i => bind[i] * delta[i]).ToArray();
+    string clipName = pick.ID >= 0 && pick.ID < sourceNames.Count ? sourceNames[pick.ID] : pick.Name;
+    return (Path.GetFileName(clipName.Replace('\\', '/')), best, Finish(flver, bind, posed));
+}
+
+static Vector3 Vec(V3 v) => new((float)v.X, (float)v.Y, (float)v.Z);
+
+/// <summary>Row-vector rigid transform: rotate by q, then translate by p.</summary>
+static Matrix4x4 Rt(V3 p, Q4 q) =>
+    Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion((float)q.X, (float)q.Y, (float)q.Z, (float)q.W))) * Matrix4x4.CreateTranslation(Vec(p));
+
+/// <summary>Forward kinematics of the rig without root motion; a null clip gives the bind pose.</summary>
+static (V3[] Pos, Q4[] Rot) Fk(MorphemePose mp, NsaAnim? anim, int frame)
+{
+    if (anim != null) return mp.World(anim, frame, trajectory: false);
+    var empty = new NsaAnim { ChannelCount = 0 };
+    return mp.World(empty, 0, trajectory: false);
+}
+
+/// <summary>Least-squares affine map (row vectors) taking points a onto points b; its 3x3 part is made a pure rotation
+/// (plus uniform scale and possible mirror) so bone rotations stay rigid.</summary>
+static Matrix4x4 FitLinear(List<(Vector3 A, Vector3 B)> pairs)
+{
+    if (pairs.Count < 4) throw new InvalidDataException("too few shared bones to fit Morpheme -> FLVER space");
+    // Normal equations for the 4x3 map [x y z 1] * M = b, solved per output column.
+    var ata = new double[4, 4]; var atb = new double[4, 3];
+    foreach (var (a, b) in pairs)
+    {
+        double[] r = [a.X, a.Y, a.Z, 1]; double[] t = [b.X, b.Y, b.Z];
+        for (int i = 0; i < 4; i++) { for (int j = 0; j < 4; j++) ata[i, j] += r[i] * r[j]; for (int k = 0; k < 3; k++) atb[i, k] += r[i] * t[k]; }
+    }
+    var m = Solve(ata, atb);
+    // Snap the 3x3 to the nearest signed axis permutation (the two spaces differ by a swap of axes and signs) times scale.
+    var rot = new float[3, 3];
+    var used = new bool[3];
+    for (int row = 0; row < 3; row++)
+    {
+        int bestCol = -1; double bestVal = 0;
+        for (int col = 0; col < 3; col++) if (!used[col] && Math.Abs(m[row, col]) > Math.Abs(bestVal)) { bestVal = m[row, col]; bestCol = col; }
+        used[bestCol] = true; rot[row, bestCol] = Math.Sign(bestVal);
+    }
+    return new Matrix4x4(
+        rot[0, 0], rot[0, 1], rot[0, 2], 0,
+        rot[1, 0], rot[1, 1], rot[1, 2], 0,
+        rot[2, 0], rot[2, 1], rot[2, 2], 0,
+        (float)m[3, 0], (float)m[3, 1], (float)m[3, 2], 1);
+}
+
+static double[,] Solve(double[,] a, double[,] b)
+{
+    int n = 4, k = b.GetLength(1);
+    var m = (double[,])a.Clone(); var x = (double[,])b.Clone();
+    for (int c = 0; c < n; c++)
+    {
+        int piv = Enumerable.Range(c, n - c).OrderByDescending(r => Math.Abs(m[r, c])).First();
+        for (int j = 0; j < n; j++) (m[c, j], m[piv, j]) = (m[piv, j], m[c, j]);
+        for (int j = 0; j < k; j++) (x[c, j], x[piv, j]) = (x[piv, j], x[c, j]);
+        double d = m[c, c]; if (Math.Abs(d) < 1e-12) continue;
+        for (int r = 0; r < n; r++)
+        {
+            if (r == c) continue;
+            double f = m[r, c] / d;
+            for (int j = 0; j < n; j++) m[r, j] -= f * m[c, j];
+            for (int j = 0; j < k; j++) x[r, j] -= f * x[c, j];
+        }
+    }
+    for (int c = 0; c < n; c++) for (int j = 0; j < k; j++) x[c, j] /= m[c, c];
+    return x;
 }
