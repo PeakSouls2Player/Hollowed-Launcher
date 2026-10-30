@@ -124,6 +124,44 @@ public sealed class SteamOnlineStateTests
     }
 
     [Fact]
+    public void A_missed_pid_lookup_whose_pid_the_by_name_list_shows_is_offline()
+    {
+        // Michael's PC 2026-10-30: Steam ran offline the whole time, the registry pid named it, yet the launcher's
+        // lookup said "not running". The by-name process list showing that very pid as this session's steam.exe is enough.
+        var s = SteamOnlineState.Evaluate(Running(Vdf("1")) with { SteamProcessRunning = false, RecordedPidProcess = "(not running)", RecordedPidListed = true });
+        Assert.Equal(SteamMode.Offline, s.Mode);
+        Assert.Contains(s.Signals, x => x.Observed.Contains("the pid lookup missed the recorded pid"));
+        // A lookup that could not open the process (null) is decided the same way.
+        Assert.Equal(SteamMode.Offline, SteamOnlineState.Evaluate(Running(Vdf("1")) with { SteamProcessRunning = null, RecordedPidListed = true }).Mode);
+        Assert.Equal(SteamMode.Online, SteamOnlineState.Evaluate(Running(Vdf("0")) with { SteamProcessRunning = false, RecordedPidListed = true }).Mode);
+    }
+
+    [Fact]
+    public void A_stale_record_is_never_vouched_for_by_some_other_steam_exe()
+    {
+        // After a crash the record (pid and ActiveUser) is stale while a new client starts: the recorded pid is not
+        // listed, so it stays "not running" whatever other steam.exe runs.
+        var stale = Running(Vdf("1")) with { SteamProcessRunning = false, RecordedPidListed = false };
+        var s = SteamOnlineState.Evaluate(stale);
+        Assert.Equal(SteamMode.Unknown, s.Mode);
+        Assert.Contains("Steam is not running", s.Summary);
+        Assert.Equal(SteamMode.Unknown, SteamOnlineState.Evaluate(stale with { RecordedPidListed = null }).Mode);
+        Assert.Equal(SteamMode.Unknown, SteamOnlineState.Evaluate(stale with { SteamProcessRunning = null }).Mode);
+        Assert.Equal(SteamMode.Unknown, SteamOnlineState.Evaluate(stale with { RecordedPidListed = true, ActiveProcessPid = 0 }).Mode);
+        Assert.Equal(SteamMode.Unknown, SteamOnlineState.Evaluate(stale with { RecordedPidListed = true, ActiveUser = 0 }).Mode);
+        Assert.Equal(SteamMode.Unknown, SteamOnlineState.Evaluate(stale with { RecordedPidListed = true, ActiveUser = 999 }).Mode);
+    }
+
+    [Fact]
+    public void The_recorded_pid_name_and_the_first_look_are_in_the_signals()
+    {
+        var s = SteamOnlineState.Evaluate(Running(Vdf("1")) with { SteamProcessRunning = false, RecordedPidProcess = "chrome", RecordedPidListed = false, FirstLook = "pid 4242: steam.exe not running" });
+        Assert.Equal(SteamMode.Unknown, s.Mode);
+        Assert.Contains(s.Signals, x => x.Observed.Contains("the recorded pid is chrome"));
+        Assert.Contains(s.Signals, x => x.Source == "first look" && x.Observed.Contains("4242"));
+    }
+
+    [Fact]
     public void A_steam_exe_this_user_has_no_pid_for_does_not_vouch_for_a_stale_ActiveUser()
     {
         // Verify pass: e.g. another Windows user's Steam runs; this user's ActiveProcess holds pid 0 and an old ActiveUser.
@@ -196,6 +234,8 @@ public sealed class SteamOnlineStateTests
             }
             var s = SteamOnlineState.Probe(dir);
             if (!OperatingSystem.IsWindows()) Assert.Equal(SteamMode.Unknown, s.Mode);
+            // Every real probe is logged with what it saw (here into the test host's DSC_DATA_DIR temp folder).
+            Assert.Contains(s.Summary, File.ReadAllText(SteamOnlineState.LogPath));
             if (!OperatingSystem.IsWindows()) Assert.Equal(SteamMode.Unknown, SteamOnlineState.Probe(Path.Combine(dir, "nope")).Mode);
         }
         finally { Directory.Delete(dir, true); }

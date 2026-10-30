@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
+using DSCollection.Core.Common;
 
 namespace DSCollection.Launcher.Model.Launch;
 
@@ -48,6 +49,18 @@ public sealed record SteamProbeInputs
 
     /// <summary>Whether a Steam client process is running (the registry pid is alive and is steam.exe, or one is found by name). Null = not checked.</summary>
     public bool? SteamProcessRunning { get; init; }
+
+    /// <summary>What the recorded pid named when it was looked up ("steam", another program, "(not running)"); for the log.</summary>
+    public string? RecordedPidProcess { get; init; }
+
+    /// <summary>
+    /// Whether the recorded pid is listed as a steam.exe of this process's Windows session in the process list read by
+    /// name (a different Windows call than the pid lookup behind <see cref="SteamProcessRunning"/>). Null = not checked.
+    /// </summary>
+    public bool? RecordedPidListed { get; init; }
+
+    /// <summary>The first look's result when the probe looked twice (it waits and looks again when Steam seemed not to run); for the log.</summary>
+    public string? FirstLook { get; init; }
 
     /// <summary>Why the registry or the process list could not be read.</summary>
     public string? RegistryError { get; init; }
@@ -99,8 +112,33 @@ public sealed record SteamOnlineState(SteamMode Mode, string Summary, IReadOnlyL
     /// <summary>Reads the real signals (registry, loginusers.vdf, process list) and evaluates them. Never throws.</summary>
     public static SteamOnlineState Probe(string? steamRootSetting = null, SteamProbeOptions? options = null)
     {
-        try { return Evaluate(SteamSources.Read(steamRootSetting), options); }
-        catch (Exception ex) { return Failed($"{ex.GetType().Name}: {ex.Message}"); }
+        SteamOnlineState state;
+        try { state = Evaluate(SteamSources.Read(steamRootSetting), options); }
+        catch (Exception ex) { state = Failed($"{ex.GetType().Name}: {ex.Message}"); }
+        Log(state);
+        return state;
+    }
+
+    /// <summary>logs\steam-check.log in the launcher folder: every real probe with what it saw, so a wrong answer can be traced.</summary>
+    public static string LogPath => AppDataPaths.Combine("logs", "steam-check.log");
+
+    const long LogLimit = 256 * 1024;
+
+    static void Log(SteamOnlineState state)
+    {
+        try
+        {
+            string path = LogPath;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var info = new FileInfo(path);
+            if (info.Exists && info.Length > LogLimit) File.Move(path, path + ".old", overwrite: true);
+            var sb = new StringBuilder();
+            sb.Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture))
+              .Append(" pid ").Append(Environment.ProcessId).Append(' ').Append(state.Mode).Append(": ").AppendLine(state.Summary);
+            foreach (var x in state.Signals) sb.Append("    ").Append(x.Source).Append(" = ").Append(x.Observed).Append(" (").Append(x.Meaning).AppendLine(")");
+            File.AppendAllText(path, sb.ToString());
+        }
+        catch (Exception) { } // the log never stops a launch (in a test host it goes to the DSC_DATA_DIR temp folder, or AppDataPaths throws)
     }
 
     /// <summary>The decision from already read inputs. Pure: tests call it with fake files and registry values.</summary>
@@ -124,9 +162,14 @@ public sealed record SteamOnlineState(SteamMode Mode, string Summary, IReadOnlyL
         else
             signals.Add(new SteamSignal(@"HKCU\Software\Valve\Steam", inputs.RegistryError ?? "not readable", "the running client and its user cannot be checked"));
         if (inputs.SteamProcessRunning is bool running)
-            signals.Add(new SteamSignal("process list", running ? "steam.exe running" : "steam.exe not running", running ? "the client is up" : "Steam is not running"));
+            signals.Add(new SteamSignal("process list", (running ? "steam.exe running" : "steam.exe not running") + (inputs.RecordedPidProcess is { } named ? $" (the recorded pid is {named})" : ""),
+                running ? "the client is up" : "Steam is not running"));
         else
             signals.Add(new SteamSignal("process list", "not checked", "unknown whether Steam runs"));
+        if (inputs.RecordedPidListed is bool listed)
+            signals.Add(new SteamSignal("process list by name, this Windows session", listed ? "the recorded pid is a steam.exe" : "the recorded pid is not a steam.exe", "a second look at the recorded pid"));
+        if (inputs.FirstLook is { } first)
+            signals.Add(new SteamSignal("first look", first, "looked again after a short wait"));
 
         // ---- loginusers.vdf
         if (inputs.LoginUsersError is { } readError)
@@ -153,6 +196,18 @@ public sealed record SteamOnlineState(SteamMode Mode, string Summary, IReadOnlyL
         // A steam.exe with no pid in this Windows user's ActiveProcess key is not this user's client (or the record is
         // stale), so its ActiveUser says nothing: not counted as up.
         bool clientUp = inputs.SteamProcessRunning == true && (!inputs.RegistryAvailable || inputs.ActiveProcessPid is > 0);
+        // The pid lookup said the recorded pid is not a live steam.exe, but the process list read by name shows exactly
+        // that pid as a steam.exe of this Windows session: the lookup missed it (Michael's PC 2026-10-30: Steam ran offline
+        // the whole time, the registry pid named it, and the launcher still said "not running"). Only the recorded pid
+        // itself counts, never just any steam.exe: after a crash the record is stale (its ActiveUser too) while a new
+        // client starts up. A pid that names another program is a stale record, so it never gets here.
+        if (!clientUp && inputs.RegistryAvailable && inputs.SteamProcessRunning != true && inputs.ActiveProcessPid is > 0
+            && inputs.ActiveUser is > 0 && inputs.RecordedPidListed == true)
+        {
+            clientUp = true;
+            signals.Add(new SteamSignal("process list", "the pid lookup missed the recorded pid, but the process list by name shows it as a steam.exe of this Windows session",
+                "counted as this user's running client"));
+        }
         LoginUser? user;
         if (clientUp && inputs.RegistryAvailable)
         {
@@ -309,12 +364,31 @@ public static class SteamSources
         var inputs = OperatingSystem.IsWindows() ? ReadRegistry() : new SteamProbeInputs { RegistryError = "not Windows" };
         // Registry SteamPath is the folder Steam really runs from (it writes it with '/' separators).
         string? root = inputs.SteamRoot is { Length: > 0 } r ? Path.GetFullPath(r.Replace('/', Path.DirectorySeparatorChar)) : steamRootSetting;
-        inputs = inputs with { SteamRoot = root, SteamProcessRunning = IsSteamRunning(inputs.ActiveProcessPid) };
+        inputs = WithProcesses(inputs);
+        if (inputs.SteamProcessRunning != true && OperatingSystem.IsWindows())
+        {
+            // Steam rewrites ActiveProcess while it reconnects or restarts: look once more before saying it is not running.
+            string first = $"pid {inputs.ActiveProcessPid?.ToString(CultureInfo.InvariantCulture) ?? "(missing)"}: "
+                + (inputs.SteamProcessRunning switch { true => "steam.exe running", false => "steam.exe not running", null => "not checked" })
+                + (inputs.RecordedPidProcess is { } named ? $" (the recorded pid is {named})" : "")
+                + (inputs.RecordedPidListed is bool listed ? listed ? ", listed by name" : ", not listed by name" : "");
+            Thread.Sleep(RetryDelay);
+            inputs = WithProcesses(ReadRegistry()) with { FirstLook = first };
+        }
+        inputs = inputs with { SteamRoot = root };
         if (string.IsNullOrEmpty(root)) return inputs;
         string vdf = Path.Combine(root, "config", "loginusers.vdf");
         try { return inputs with { LoginUsersVdf = File.Exists(vdf) ? File.ReadAllText(vdf) : null }; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         { return inputs with { LoginUsersError = ex.Message }; }
+    }
+
+    static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(400);
+
+    static SteamProbeInputs WithProcesses(SteamProbeInputs inputs)
+    {
+        var (running, named) = IsSteamRunning(inputs.ActiveProcessPid);
+        return inputs with { SteamProcessRunning = running, RecordedPidProcess = named, RecordedPidListed = ListedAsSteamInThisSession(inputs.ActiveProcessPid) };
     }
 
     [SupportedOSPlatform("windows")]
@@ -339,28 +413,55 @@ public static class SteamSources
     }
 
     /// <summary>
+    /// The pid lookup, with the name it found (for the log). <see cref="SteamOnlineState.Evaluate"/> may still count the
+    /// client as up when this misses a pid that <see cref="ListedAsSteamInThisSession"/> finds.
     /// With a pid recorded: true only when it is a live steam.exe. A recorded pid that is dead or another program is a stale
     /// record (Steam crashed), and its ActiveUser is stale too, so this is false even when some other steam.exe runs (e.g.
     /// another Windows user's, whose account is not the one in this user's registry). With no pid recorded: whether any
     /// steam.exe runs (only reported; the guard needs the registry anyway). Null when it cannot be told.
     /// </summary>
-    static bool? IsSteamRunning(int? pid)
+    static (bool? Running, string? Named) IsSteamRunning(int? pid)
     {
         try
         {
             if (pid is > 0)
             {
-                try
+                Process p;
+                try { p = Process.GetProcessById(pid.Value); }
+                catch (ArgumentException) { return (false, "(not running)"); } // a stale pid after a crash
+                using (p)
                 {
-                    using var p = Process.GetProcessById(pid.Value);
-                    return !p.HasExited && p.ProcessName.Equals("steam", StringComparison.OrdinalIgnoreCase);
+                    string name;
+                    try { name = p.ProcessName; }
+                    catch (InvalidOperationException) { return (false, "(exited)"); }
+                    if (!name.Equals("steam", StringComparison.OrdinalIgnoreCase)) return (false, name);
+                    // HasExited needs to open the process; a steam.exe it cannot open still runs (it is in the process list).
+                    try { return (!p.HasExited, name); }
+                    catch (System.ComponentModel.Win32Exception) { return (null, name + " (could not be opened)"); } // the by-name list decides
                 }
-                catch (ArgumentException) { return false; } // not running: a stale pid after a crash
             }
             var all = Process.GetProcessesByName("steam");
             bool any = all.Length > 0;
-            foreach (var p in all) p.Dispose();
-            return any;
+            foreach (var x in all) x.Dispose();
+            return (any, null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException) { return (null, null); }
+    }
+
+    /// <summary>
+    /// Whether the recorded pid is a steam.exe of this process's Windows session in the process list read by name (no
+    /// handle to the process is needed). Null when there is no pid or it cannot be told.
+    /// </summary>
+    static bool? ListedAsSteamInThisSession(int? pid)
+    {
+        if (pid is not > 0) return null;
+        try
+        {
+            using var self = Process.GetCurrentProcess();
+            int session = self.SessionId;
+            var all = Process.GetProcessesByName("steam");
+            try { return all.Any(x => { try { return x.Id == pid.Value && x.SessionId == session; } catch (InvalidOperationException) { return false; } }); }
+            finally { foreach (var x in all) x.Dispose(); }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException) { return null; }
     }
