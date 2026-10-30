@@ -124,6 +124,10 @@ public partial class LauncherRoot : Control
             mods: _mods,
             frameGen: _frameGen);
         foreach (var line in _wiring.Recovered) GD.Print($"Mods: {line}");
+        // A private-server DS3 that outlived the last launcher left its steam_appid.txt in the game folder: remove it.
+        if (RunningGame() != Game.Ds3)
+            try { new Ds3osLauncher(Ds3osInjectorPath).CleanUpLeftovers(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Private server: leftover steam_appid.txt not removed ({ex.Message})"); }
         _ = _wiring.FrameGenRecovery!.ContinueWith(t => GD.Print($"Frame gen: {t.Result}"));
         // DS3 starts through me3 only for an Offline start without a launch program; only then are me3's prerequisites checked.
         _mods.Me3Required = g => g == Game.Ds3 && (_hub?.ModeFor(g) ?? OnlineMode.Offline) == OnlineMode.Offline
@@ -732,6 +736,9 @@ public partial class LauncherRoot : Control
         return candidates.FirstOrDefault(p => p.Length > 0 && File.Exists(p));
     }
 
+    /// <summary>ds3os Injector.dll for the private-server start (its folder also holds the steam_appid.txt marker).</summary>
+    static string Ds3osInjectorPath => Path.Combine(LauncherSettings.DefaultDirectory, "ds3os", "Injector.dll");
+
     static MultiplayerHubOptions MultiplayerOptions(LauncherSettings settings)
     {
         string tokenFile = Path.Combine(LauncherSettings.DefaultDirectory, "multiplayer.token");
@@ -739,7 +746,7 @@ public partial class LauncherRoot : Control
             : Directory.Exists(LauncherSettings.DefaultModRoot) ? LauncherSettings.DefaultModRoot
             : AppDataPaths.Combine("mod");
         Directory.CreateDirectory(modRoot);
-        string injector = Path.Combine(LauncherSettings.DefaultDirectory, "ds3os", "Injector.dll");
+        string injector = Ds3osInjectorPath;
         return new MultiplayerHubOptions
         {
             ServerUrl = new Uri(System.Environment.GetEnvironmentVariable("DSC_SERVER") ?? "http://localhost:5080/"),
