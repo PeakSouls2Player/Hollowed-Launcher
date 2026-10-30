@@ -38,6 +38,10 @@ struct Config {
     bool logAnims = true;
     std::wstring pipeName = L"\\\\.\\pipe\\DSCollection.Overlay";
     std::wstring fontDir;  // the launcher's Assets\Fonts
+    // "auto": F1 shows the launcher itself over the game when it can, else the built-in panel.
+    // "panel": always the built-in panel.
+    std::string mode = "auto";
+    bool borderless = true;  // turn a windowed game into a borderless one so the launcher can sit on top
 };
 
 static std::string IniString(const wchar_t* key, const char* fallback) {
@@ -80,6 +84,8 @@ static Config LoadConfig() {
     wchar_t dir[MAX_PATH] = {};
     GetPrivateProfileStringW(L"overlay", L"font_dir", L"", dir, MAX_PATH, SiblingPath(L"dscboot.ini").c_str());
     c.fontDir = dir;
+    c.mode = IniString(L"mode", "auto");
+    c.borderless = IniInt(L"borderless", 1) != 0;
     return c;
 }
 
@@ -103,6 +109,10 @@ static std::atomic<bool> g_pendingTravelMenu{false};
 static std::atomic<bool> g_travelling{false};      // cross-game travel requested
 static std::atomic<bool> g_waitingForTitle{false};  // quit to title issued
 static std::string g_travelTarget;                  // shown on the "Travelling" screen
+static std::atomic<bool> g_launcherShown{false};   // open, and the launcher window is the overlay
+static std::atomic<bool> g_launcherTookFocus{false};
+static ULONGLONG g_launcherShownAt = 0;
+static std::atomic<int> g_windowed{-1};             // swap chain windowed: 1, exclusive fullscreen: 0
 static std::string g_toastText;  // under g_modelMutex
 static ULONGLONG g_toastUntil = 0;
 
@@ -308,10 +318,42 @@ static void FeedPad(ImGuiIO& io, const xinput::Pad& pad) {
     axis(ImGuiKey_GamepadLStickRight, pad.lx / 32767.0f, dead);
 }
 
+// The launcher can be the overlay when it said so, is linked, and the game is not in exclusive
+// fullscreen (nothing can be drawn over that but the game itself).
+static bool UseLauncher(unsigned long* pid) {
+    if (g_config.mode == "panel" || !pipe::Connected() || g_windowed != 1 || !g_hwnd) return false;
+    std::lock_guard<std::mutex> lock(g_modelMutex);
+    if (!g_model || !g_model->LauncherOverlay()) return false;
+    *pid = g_model->LauncherPid();
+    return true;
+}
+
 static void SetOpen(bool open) {
     if (g_open.exchange(open) == open) return;
     xinput::SetBlockGame(open);
     gamegate::SetClosed(open);
+    unsigned long launcherPid = 0;
+    if (open && UseLauncher(&launcherPid)) {
+        // The launcher raises its own window over ours: let it take the foreground.
+        AllowSetForegroundWindow(launcherPid);
+        RECT r{};
+        GetWindowRect(g_hwnd, &r);
+        g_launcherTookFocus = false;
+        g_launcherShownAt = GetTickCount64();
+        g_launcherShown = true;
+        pipe::Send({"overlay", "open", "launcher", std::to_string(r.left), std::to_string(r.top),
+                    std::to_string(r.right - r.left), std::to_string(r.bottom - r.top),
+                    std::to_string(reinterpret_cast<uintptr_t>(g_hwnd))});
+        Log("overlay: opened (launcher window over the game, %ldx%ld at %ld,%ld)", r.right - r.left,
+            r.bottom - r.top, r.left, r.top);
+        return;
+    }
+    if (!open && g_launcherShown.exchange(false)) {
+        pipe::Send({"overlay", "closed"});
+        if (g_hwnd) SetForegroundWindow(g_hwnd);  // the launcher allowed this before it let go
+        Log("overlay: closed (back to the game from the launcher)");
+        return;
+    }
     if (open && g_hwnd) {
         // Start the free cursor in the middle of the panel.
         RECT rc{};
@@ -551,19 +593,48 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             bool ok = calls::OpenTravelMenu();
             Log("overlay: Travel menu %s", ok ? "opened" : "not available");
         }
-        HandleToggles();
+        static unsigned frame = 0;
+        if (frame++ % 120 == 0) {
+            BOOL fullscreen = FALSE;
+            if (SUCCEEDED(chain->GetFullscreenState(&fullscreen, nullptr))) {
+                int windowed = fullscreen ? 0 : 1;
+                if (g_windowed.exchange(windowed) != windowed)
+                    Log("overlay: game is %s", windowed ? "windowed" : "in exclusive fullscreen (built-in panel only)");
+            }
+        }
+        if (g_launcherShown) {
+            // The launcher has the foreground while it is the overlay. Coming back to the game
+            // (alt-tab, a click past the launcher) closes it; so does a launcher that never shows.
+            HWND fg = GetForegroundWindow();
+            if (fg && fg != g_hwnd) g_launcherTookFocus = true;
+            else if (g_launcherTookFocus) SetOpen(false);
+            else if (GetTickCount64() - g_launcherShownAt > 3000) {
+                Log("overlay: the launcher did not come up; using the built-in panel");
+                g_launcherShown = false;
+                pipe::Send({"overlay", "closed"});
+                {
+                    std::lock_guard<std::mutex> lock(g_modelMutex);
+                    if (g_model) g_model->ForgetLauncher();
+                }
+                g_open = false;
+                SetOpen(true);
+            }
+        } else {
+            HandleToggles();
+        }
         bool toast = g_config.toast && g_resting && !g_open;
-        if (g_open || toast || g_travelling) {
+        bool panel = g_open && !g_launcherShown;
+        if (panel || toast || g_travelling) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
-            io.MouseDrawCursor = g_open;
-            FeedPad(io, g_open ? xinput::LastRealPad() : xinput::Pad{});
+            io.MouseDrawCursor = panel;
+            FeedPad(io, panel ? xinput::LastRealPad() : xinput::Pad{});
             ImGui_ImplDX11_NewFrame();
             ImGui_ImplWin32_NewFrame();
             ImGui::NewFrame();
             {
                 std::lock_guard<std::mutex> lock(g_modelMutex);
-                if (g_open || g_travelling) DrawPanel(*g_model);
+                if (panel || g_travelling) DrawPanel(*g_model);
                 else DrawToast(*g_model);
             }
             ImGui::Render();
@@ -648,6 +719,31 @@ static bool InstallD3DHooks() {
     return ok;
 }
 
+// A windowed game becomes a borderless window covering its monitor, so the launcher can be
+// shown on top of it and the game keeps running behind (exclusive fullscreen would minimise).
+// Runs on the overlay thread: SetWindowPos waits for the game's window thread, never the
+// render thread.
+static void MakeBorderless(HWND hwnd) {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    const RECT& m = mi.rcMonitor;
+    RECT w{};
+    GetWindowRect(hwnd, &w);
+    const LONG_PTR frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+    if (!(style & frame) && w.left == m.left && w.top == m.top && w.right == m.right && w.bottom == m.bottom) {
+        Log("overlay: game window is already borderless");
+        return;
+    }
+    SetWindowLongPtrW(hwnd, GWL_STYLE, (style & ~frame) | WS_POPUP);
+    SetWindowPos(hwnd, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top,
+                 SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+    Log("overlay: game window made borderless (%ldx%ld)", m.right - m.left, m.bottom - m.top);
+}
+
 static BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
@@ -671,8 +767,8 @@ DWORD WINAPI Run(LPVOID) {
     }
     static Model model(GameName(g_game));
     g_model = &model;
-    Log("overlay: start game=%s hotkey=0x%x pad=0x%x rest_anims=%s", GameName(g_game), g_config.hotkey,
-        g_config.padButton, g_config.restAnims.c_str());
+    Log("overlay: start game=%s hotkey=0x%x pad=0x%x rest_anims=%s mode=%s borderless=%d", GameName(g_game),
+        g_config.hotkey, g_config.padButton, g_config.restAnims.c_str(), g_config.mode.c_str(), g_config.borderless);
 
     GameState state(g_game);
     ULONGLONG start = GetTickCount64();
@@ -727,6 +823,8 @@ DWORD WINAPI Run(LPVOID) {
             lastHookTry = now;
         }
 
+        if (g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
+
         int anim = calls::CurrentAnimation();
 
         if (g_learnRequest.exchange(false)) {
@@ -762,6 +860,15 @@ DWORD WINAPI Run(LPVOID) {
             std::lock_guard<std::mutex> lock(g_modelMutex);
             model.Apply(msg);
         }
+        bool linked = pipe::Connected();
+        bool closeRequest;
+        {
+            std::lock_guard<std::mutex> lock(g_modelMutex);
+            if (!linked) model.ForgetLauncher();
+            closeRequest = model.TakeCloseRequest();
+        }
+        // "Back to game" in the launcher, or the launcher went away while it was the overlay.
+        if ((closeRequest || !linked) && g_launcherShown) SetOpen(false);
         bool quit;
         std::string toast;
         {
@@ -784,6 +891,12 @@ DWORD WINAPI Run(LPVOID) {
         if (g_waitingForTitle && state.PlayerLoaded() == Tri::No) {
             g_waitingForTitle = false;
             g_travelling = false;
+            // On a trip started from the launcher the launcher keeps the screen: no focus back.
+            if (g_launcherShown.exchange(false)) {
+                g_open = false;
+                xinput::SetBlockGame(false);
+                gamegate::SetClosed(false);
+            }
             SetOpen(false);
             Log("overlay: at the title screen");
             pipe::Send({"at_title"});

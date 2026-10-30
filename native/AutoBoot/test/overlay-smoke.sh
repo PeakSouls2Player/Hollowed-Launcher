@@ -9,9 +9,11 @@ DS2_XY=${DS2_XY:-"510 427"}; DS2_FIRST_XY=${DS2_FIRST_XY:-"410 474"}; CONFIRM_XY
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 mkdir -p "$OUT"
-x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -o "$WORK/DarkSoulsIII.exe" "$HERE/fakeds3_overlay.cpp" -ld3d11 -ldinput8 -ldxguid || exit 2
+x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -o "$WORK/DarkSoulsIII.exe" "$HERE/fakeds3_overlay.cpp" -ld3d11 -ldinput8 -ldxguid -lgdi32 || exit 2
 cp "$DLL" "$WORK/dscboot.dll"
 printf '[autoboot]\r\nenabled = 0\r\n[overlay]\r\nenabled = 1\r\n' > "$WORK/dscboot.ini"
+# The panel run's click targets assume the framed window; launcher mode tests borderless too.
+[ -z "${LAUNCHER:-}" ] && printf 'borderless = 0\r\n' >> "$WORK/dscboot.ini"
 # Optional: the launcher's fonts (FONT_DIR = a Linux path holding EBGaramond.ttf and Cinzel.ttf).
 if [ -n "${FONT_DIR:-}" ]; then
   mkdir -p "$WORK/fonts" && cp "$FONT_DIR"/*.ttf "$WORK/fonts/"
@@ -23,6 +25,7 @@ export DISPLAY=:97 WINEDEBUG=-all WINEPREFIX=${WINEPREFIX:-$HOME/.wine-overlay}
 Xvfb :97 -screen 0 1280x720x24 >/dev/null 2>&1 & XVFB=$!
 sleep 1
 wineboot -i >/dev/null 2>&1
+[ -n "${LAUNCHER:-}" ] && export FAKE_LAUNCHER_OVERLAY=1
 (cd "$WORK" && wine DarkSoulsIII.exe > "$OUT/fakeds3.out" 2>&1; echo "exit $?" >> "$OUT/fakeds3.out") & GAME=$!
 sleep 5
 WIN=$(xdotool search --name "DARK SOULS III" | head -1)
@@ -36,6 +39,26 @@ fi
 xdotool keydown space; sleep 0.25; xdotool keyup space; sleep 0.3  # with the panel closed the game does see it
 xdotool mousemove_relative 40 20; sleep 0.2; xdotool mousemove_relative -- -40 -20; sleep 0.3  # and the mouse
 sleep 2;  import -window root "$OUT/1-toast.png"
+if [ -n "${LAUNCHER:-}" ]; then
+  # Launcher mode: F1 brings the (fake) launcher window over the game; it sends "Back to game"
+  # after 4 s; the second F1 ends in a cross-game trip that quits to the title.
+  for n in 1 2; do
+    for i in 1 2 3 4 5; do
+      xdotool key F1; sleep 1
+      [ "$(grep -c "launcher window over the game" "$WORK/dscboot.log")" -ge $n ] && break
+    done
+    sleep 0.5; import -window root "$OUT/L$n-launcher-over-game.png"
+    for i in 1 2 3; do xdotool mousemove_relative 60 25; sleep 0.15; done
+    xdotool keydown space; sleep 0.25; xdotool keyup space
+    sleep 5; import -window root "$OUT/L$n-after.png"
+    WIN=$(xdotool search --name "DARK SOULS III" | head -1)
+  done
+  wait $GAME
+  cp "$WORK/dscboot.log" "$OUT/dscboot.log" 2>/dev/null
+  kill $XVFB 2>/dev/null
+  tail -3 "$OUT/fakeds3.out"
+  exit 0
+fi
 # F1 until the log says the panel opened (focus on a virtual display can take a moment).
 for i in 1 2 3 4 5; do
   xdotool key F1; sleep 1
