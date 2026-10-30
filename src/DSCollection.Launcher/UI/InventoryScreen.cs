@@ -67,6 +67,7 @@ public partial class InventoryScreen : Control
     Button _equip = null!, _unequip = null!, _inspect = null!;
     VBoxContainer _statusBody = null!;
     Label _status = null!;
+    LoadoutsPanel _loadouts = null!;
 
     /// <summary>Set by the root before the screen enters the tree.</summary>
     public void Initialize(LauncherSettings settings, GameLauncher launcher)
@@ -123,6 +124,8 @@ public partial class InventoryScreen : Control
         col.AddChild(Ui.Margin(Ui.Rule(460), 0, 6, 0, 8));
         _equipBox = Ui.VBox(4);
         col.AddChild(_equipBox);
+        _loadouts = new LoadoutsPanel(_rules);
+        col.AddChild(Ui.Margin(_loadouts, 0, 14, 0, 0));
         col.AddChild(Ui.Spacer(horizontal: false));
         _slotTitle = Ui.Label("", "Caption");
         col.AddChild(_slotTitle);
@@ -329,6 +332,7 @@ public partial class InventoryScreen : Control
         // DSC_BARE_HEAD=1 takes the helmet off (for screenshots of the head and neck).
         if (_draft != null && System.Environment.GetEnvironmentVariable("DSC_BARE_HEAD") == "1") _draft.Unequip(new EquipSlot(SlotKind.Head, 0));
         if (_draft != null) _draft.Changed += OnDraftChanged;
+        _loadouts.Bind(_draft);
         _selectedSlot = null;
         _highlighted = null;
         if (c == null)
