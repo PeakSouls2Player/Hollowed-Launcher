@@ -84,6 +84,13 @@ public sealed class Ds3SlotLayout
 
     // --- after the held inventory ---
     public const int AttunementSlots = 14;
+    /// <summary>Quick item records (u32 handle, u32 index position) after the 14 attunement records and the s32 selected record.</summary>
+    public const int QuickSlots = 10;
+    /// <summary>Six more (handle, index) records after the quick items and one u32 (Darksign, Black Separation Crystal and
+    /// White Circlet on new characters). Purpose unknown (er-save-manager: "unknown item slots").</summary>
+    public const int ExtraItemSlots = 6;
+    /// <summary>Records in the second item-id copy that follows table1: 22 equip slots, 10 quick items, 6 extra item slots.</summary>
+    public const int IdCopyCount = EquipSlotCount + QuickSlots + ExtraItemSlots;
     public const int Table1FromInventoryEnd = 0x118;
     public const int StorageFromTable1End = 0x18C;
     public const int GestureCount = 41;
@@ -108,6 +115,14 @@ public sealed class Ds3SlotLayout
     public int Face { get; }
     public int Storage { get; }
     public int Gestures { get; }
+    /// <summary>First quick-item record (10 x [u32 handle][u32 index position]).</summary>
+    public int QuickItems => Attunement + AttunementSlots * 8 + 4;
+    /// <summary>First of the six extra (handle, index) records (after the quick items and one u32).</summary>
+    public int ExtraItems => QuickItems + QuickSlots * 8 + 4;
+    /// <summary>Second copy of the item ids with type nibble (22 equip, 10 quick, 6 extra), right after table1.</summary>
+    public int IdCopy => Table1 + 4 + Table1Count * 8;
+    /// <summary>End of the last directory section; the bytes after it up to the size field's end are stale buffer content.</summary>
+    public int UsedEnd { get { var (o, sz) = Dir(Data, DirectoryFields[^1]); return o + sz; } }
     public int NgPlusField { get; }
     /// <summary>The u16 right after directory section 0x30: where alfizari and sl2-analyzer read NG+.</summary>
     public int NgPlusAltField { get; }

@@ -8,11 +8,14 @@ namespace DSCollection.Cli;
 
 public static class Program
 {
-    const string Usage = """
-        dsc - DSCollection save inspector (read-only; never writes a save)
+    static readonly string Usage = $"""
+        dsc - DSCollection save inspector and migrator
 
         Usage:
           dsc show <save.sl2> [--slot N] [--json] [--game dsr|ds2|ds3] [--max-items N] [--no-warnings]
+        {MigrateCommands.Usage}
+
+        dsc show (read-only):
 
           --slot N        only the character in slot N (the slot number dsc prints; DS3 slots are 0-9, DSR/DS2 1-10)
           --json          machine-readable output (always the full inventory)
@@ -32,6 +35,8 @@ public static class Program
             Console.WriteLine(Usage);
             return args.Length == 0 ? 1 : 0;
         }
+        if (args[0] is "import" or "write" or "migrate")
+            return MigrateCommands.Run(args, Console.Out, Console.Error);
         if (args[0] != "show")
         {
             Console.Error.WriteLine($"unknown command '{args[0]}'\n");

@@ -9,6 +9,8 @@ Date: 2026-10-29. Tool: `dsc show <save.sl2> --max-items 5` (build from this com
 | `DS30000.sl2` | DS3 | Michael's | `0eb0694d8d04ec06` |
 | `BonfireCollection.sl2` | DS3 (his DS2-in-DS3 mod) | Michael's | `87828fcda7f2fd77` |
 
+Milestone 2 (writing saves, the `dsc import` / `write` / `migrate` commands and what needs an in-game check) is in [`milestone2-results.md`](milestone2-results.md). `dsc show`, used for everything below, is still read-only.
+
 **This was the first time the DSR reader read Michael's DSR save.** The DSR review checked the reader on a third-party save instead (DSRSave's sample, one SL 4 Warrior). Michael's save has 5 characters, up to SL 25 and 6 hours of play. Its findings are in "DSR on Michael's save" below.
 
 ## Status per game

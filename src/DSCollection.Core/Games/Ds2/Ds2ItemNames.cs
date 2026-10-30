@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 
 namespace DSCollection.Core.Games.Ds2;
@@ -12,25 +13,31 @@ namespace DSCollection.Core.Games.Ds2;
 public sealed class Ds2ItemNames
 {
     public const string RelativeDir = "data/ref/rownames/DS2S/Param Row Names/English";
-    readonly Dictionary<int, string> _names = [];
+    readonly Dictionary<int, string> _names;
 
     /// <summary>Where the names were loaded from, or null if the directory was not found.</summary>
     public string? SourceDirectory { get; }
 
+    // ItemParam first: it is the inventory's own param. The others only fill gaps.
+    static readonly (string File, int IdOffset)[] Files =
+        [("ItemParam.json", 0), ("RingParam.json", 0), ("SpellParam.json", 0), ("ArmorParam.json", Ds2SaveLayout.ArmorParamToItemParam)];
+
     public Ds2ItemNames(string? rowNamesDirectory = null)
     {
         SourceDirectory = rowNamesDirectory ?? FindDefaultDirectory();
-        if (SourceDirectory == null || !Directory.Exists(SourceDirectory)) { SourceDirectory = null; return; }
-        // ItemParam first: it is the inventory's own param. The others only fill gaps.
-        Load("ItemParam.json", 0);
-        Load("RingParam.json", 0);
-        Load("SpellParam.json", 0);
-        Load("ArmorParam.json", Ds2SaveLayout.ArmorParamToItemParam);
+        if (SourceDirectory == null || !Directory.Exists(SourceDirectory)) { SourceDirectory = null; _names = RowNameCache.Empty<string>(); return; }
+        string dir = SourceDirectory;
+        // Loaded once per process for this folder (RowNameCache); the merge order is the one above.
+        _names = RowNameCache.Get(nameof(Ds2ItemNames), Files.Select(f => Path.Combine(dir, f.File)), () =>
+        {
+            var names = new Dictionary<int, string>();
+            foreach (var (file, offset) in Files) Load(Path.Combine(dir, file), offset, names);
+            return names;
+        });
     }
 
-    void Load(string file, int idOffset)
+    static void Load(string path, int idOffset, Dictionary<int, string> into)
     {
-        string path = Path.Combine(SourceDirectory!, file);
         if (!File.Exists(path)) return;
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
         foreach (var row in doc.RootElement.GetProperty("Entries").EnumerateArray())
@@ -41,7 +48,7 @@ public sealed class Ds2ItemNames
             string? name = entries[0].GetString();
             if (string.IsNullOrWhiteSpace(name) || name is "UNKNOWN" or "Empty") continue;
             if (name.Contains(" -- ")) continue; // untranslated developer rows ("1001 [Body] - Head -- ...")
-            _names.TryAdd(id + idOffset, name);
+            into.TryAdd(id + idOffset, name);
         }
     }
 
@@ -68,16 +75,5 @@ public sealed class Ds2ItemNames
         _ => ItemCategory.Other,
     };
 
-    static string? FindDefaultDirectory()
-    {
-        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
-        {
-            for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
-            {
-                string candidate = Path.Combine(dir.FullName, RelativeDir);
-                if (Directory.Exists(candidate)) return candidate;
-            }
-        }
-        return null;
-    }
+    static string? FindDefaultDirectory() => RepoPaths.FindUp(RelativeDir, RepoPaths.Kind.Directory);
 }

@@ -23,6 +23,11 @@ public sealed class Ds3Summary
     public const int EntryStride = 0x22A;
     public const int EntName = 0x00, EntLevel = 0x22, EntPlayTimeSeconds = 0x26, EntSoulMemory = 0x2A;
     public const int EntBodyType = 0x21E, EntClass = 0x21F;
+    /// <summary>22 x u32 equipped item ids, a copy of the slot's id block (verified: equal in all 6 of Michael's slots).</summary>
+    public const int EntEquipIds = 0x1AA;
+    /// <summary>22 x u32 typed equip ids: handle type nibble | (id &amp; 0x7FFFFF), 0 when empty (er-save-manager
+    /// character_ops.py DIR_TYPED_IDS_OFFSET; the formula reproduces the stored values in all 6 of Michael's slots).</summary>
+    public const int EntTypedEquipIds = 0x152;
 
     public static readonly IReadOnlyList<string> ClassNames =
         ["Knight", "Mercenary", "Warrior", "Herald", "Thief", "Assassin", "Sorcerer", "Pyromancer", "Cleric", "Deprived"];

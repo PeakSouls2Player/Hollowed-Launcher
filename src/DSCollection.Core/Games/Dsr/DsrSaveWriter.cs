@@ -1,0 +1,1042 @@
+using System.Buffers.Binary;
+using System.Text;
+using DSCollection.Core.Common;
+using DSCollection.Core.Migration;
+using DSCollection.Core.Model;
+using L = DSCollection.Core.Games.Dsr.DsrSaveLayout;
+
+namespace DSCollection.Core.Games.Dsr;
+
+/// <summary>Options for <see cref="DsrSaveWriter"/>. The defaults are what the launcher should use.</summary>
+public sealed record DsrWriterOptions
+{
+    /// <summary>Optional inventory sort keys (the param sortId the game stores in the high 20 bits of a record's order
+    /// field), keyed by <c>typeNibble &lt;&lt; 28 | row id</c>. Used for a new record when no record of the same row in the
+    /// input file gives one. Without either, the writer stores 0, as DSRSave's editor does for every item it adds.</summary>
+    public IReadOnlyDictionary<uint, int>? SortKeys { get; init; }
+
+    /// <summary>When a written file fails verification it is renamed to outputPath + ".rejected" (true) or deleted (false).</summary>
+    public bool KeepRejectedOutput { get; init; } = true;
+
+    /// <summary>
+    /// MakeLastPlayed writes USER_DATA010 +0x49 even when the input cannot tell "+0x49 = the slot saved last" apart from
+    /// "+0x49 = the highest occupied slot" or "= number of characters - 1" (on Michael's file and on the DSRSave sample all
+    /// three give the same value; docs/research/write-dsr.md, "Last-played slot"). Default false: such a plan is refused.
+    /// Set it only for the in-game check that settles the reading, on a copy.
+    /// </summary>
+    public bool AllowUnconfirmedLastPlayed { get; init; }
+}
+
+/// <summary>
+/// Writes a <see cref="WritePlan"/> into one character slot (1-10, the reader's numbering) of a Dark Souls Remastered
+/// DRAKS0005.sl2, as a NEW file. The input is opened read-only and never written.
+///
+/// What is written where, the checks, the refusals and what needs an in-game check: docs/research/write-dsr.md. In short:
+///  - only USER_DATA00(slot-1) and USER_DATA010 (load menu) can change. Each is re-encrypted with its ORIGINAL IV and a new
+///    MD5, so its size and offset stay the same; every other byte of the file is copied unchanged;
+///  - every field the writer touches has a fixed size and position (no byte moves: the world block, which moves between
+///    characters, is never written); every changed byte is proved to lie inside a recorded write;
+///  - the output is re-read with <see cref="DsrSaveReader"/> and every planned field is compared.
+/// Anything the writer cannot do on observed or sourced layout facts is refused (Ok = false, Problems) before anything is
+/// written.
+/// </summary>
+public sealed class DsrSaveWriter : ISaveWriter
+{
+    const int MaxStat = 99;
+    const long MaxSouls = 999_999_999; // souls_givifier: "the max supported by the game" (source)
+    const uint Empty = 0xFFFFFFFF;
+    /// <summary>FILETIME ticks of one second.</summary>
+    const long OneSecond = 10_000_000;
+
+    static readonly int[] StatOffsets = [L.Vitality, L.Attunement, L.Endurance, L.Strength, L.Dexterity, L.Resistance, L.Intelligence, L.Faith];
+    static readonly int[] ArmorSlots = [L.SlotHead, L.SlotChest, L.SlotHands, L.SlotLegs];
+
+    readonly DsrItemNames _names;
+    readonly DsrWriterOptions _opt;
+    readonly DsrSaveReader _reader;
+
+    public DsrSaveWriter(DsrItemNames? names = null, DsrWriterOptions? options = null)
+    {
+        _names = names ?? new DsrItemNames();
+        _opt = options ?? new DsrWriterOptions();
+        _reader = new DsrSaveReader(_names);
+    }
+
+    public Game Game => Game.Dsr;
+
+    // ------------------------------------------------------------------ model
+
+    /// <summary>One 28-byte inventory record (fields as in save-dsr.md).</summary>
+    struct Rec
+    {
+        public uint Type, Id, Qty, Order, Exists, Dur, Last;
+        public readonly bool Used => Exists != 0;
+        public readonly int Nibble => (int)(Type >> 28);
+        public readonly bool IsFists => Used && Type == L.TypeWeapon && Id == L.FistsId;
+        public readonly bool IsNaked => Used && Type == L.TypeArmor && Id is >= L.NakedArmorFirst and <= L.NakedArmorLast && Id % 1000 == 0;
+        public readonly bool IsPlaceholder => IsFists || IsNaked;
+        public static Rec Read(byte[] c, int i)
+        {
+            int o = L.InventoryBase + i * L.RecordSize;
+            uint U(int k) => BinaryPrimitives.ReadUInt32LittleEndian(c.AsSpan(o + k));
+            return new Rec { Type = U(0), Id = U(4), Qty = U(8), Order = U(12), Exists = U(16), Dur = U(20), Last = U(24) };
+        }
+        public readonly bool SameAs(Rec r) => Type == r.Type && Id == r.Id && Qty == r.Qty && Order == r.Order && Exists == r.Exists && Dur == r.Dur && Last == r.Last;
+    }
+
+    /// <summary>A plan item resolved to what the record will hold.</summary>
+    sealed record Resolved(int PlanIndex, ItemCategory Category, int Nibble, int Row, int Level, int Stored, int Quantity,
+        bool Key, int Durability, int ArmorPiece, string Label)
+    {
+        public uint Type => (uint)Nibble << 28;
+        public bool Stackable => Category is ItemCategory.Goods or ItemCategory.Spell or ItemCategory.Ammo;
+    }
+
+    sealed class Ctx
+    {
+        public required List<string> Problems, Warnings, Checks;
+        readonly Dictionary<string, List<string>> _grouped = [];
+        public void Group(string what, string item)
+        {
+            if (!_grouped.TryGetValue(what, out var l)) _grouped[what] = l = [];
+            l.Add(item);
+        }
+        public void FlushGroups()
+        {
+            foreach (var (what, items) in _grouped)
+                Warnings.Add($"{what} ({items.Count}): {string.Join(", ", items.Take(12))}{(items.Count > 12 ? $", ... {items.Count - 12} more" : "")}");
+            _grouped.Clear();
+        }
+    }
+
+    // ------------------------------------------------------------------ entry point
+
+    public WriteResult Write(string inputPath, string outputPath, WritePlan plan)
+    {
+        try { return WriteCore(inputPath, outputPath, plan); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Raised before the output was moved into place (verification failures are handled inside WriteCore).
+            return new WriteResult(false, outputPath, [], [], [$"internal check failed, nothing written: {ex.GetType().Name}: {ex.Message}"], []);
+        }
+    }
+
+    WriteResult WriteCore(string inputPath, string outputPath, WritePlan plan)
+    {
+        var problems = new List<string>();
+        var warnings = new List<string>();
+        var checks = new List<string>();
+        var changed = new List<string>();
+        WriteResult Refuse() => new(false, outputPath, [], checks, problems, warnings);
+        var ctx = new Ctx { Problems = problems, Warnings = warnings, Checks = checks };
+
+        if (plan == null) { problems.Add("plan is null"); return Refuse(); }
+        if (string.IsNullOrWhiteSpace(inputPath) || string.IsNullOrWhiteSpace(outputPath)) { problems.Add("input and output paths are required"); return Refuse(); }
+        string inFull = Path.GetFullPath(inputPath), outFull = Path.GetFullPath(outputPath);
+        if (string.Equals(inFull, outFull, StringComparison.OrdinalIgnoreCase) || (File.Exists(outFull) && SameFile(inFull, outFull)))
+        { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
+        if (plan.Game != Game.Dsr) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Dsr}");
+        if (plan.Slot is < 1 or > L.SlotCount) problems.Add($"slot {plan.Slot} is outside 1-{L.SlotCount} (DSR slots are numbered like the reader and the load menu)");
+        if (problems.Count > 0) return Refuse();
+
+        // ---------------- input ----------------
+        byte[] raw;
+        try { raw = Sl2Io.ReadAllShared(inFull); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problems.Add($"cannot open input: {ex.Message}"); return Refuse(); }
+
+        DsrSaveFile file;
+        DsrSaveContainer box;
+        try
+        {
+            file = DsrSaveFile.Parse(raw, inFull);
+            box = DsrSaveContainer.Parse(raw);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException or EndOfStreamException)
+        { problems.Add($"input is not a DSR save that validates: {ex.Message}"); return Refuse(); }
+        foreach (var p in file.Problems) problems.Add($"input container does not validate: {p}");
+        if (raw.Length != L.FileSize) problems.Add($"input is {raw.Length} bytes; a DSR save is 0x{L.FileSize:X}");
+        if (problems.Count > 0) return Refuse();
+        checks.Add($"input container: {box.Entries.Count} entries, every MD5 and length prefix valid; BND4 entry table matches SoulsFormats' reading byte for byte");
+
+        string slotName = L.CharacterEntry(plan.Slot);
+        byte[]? c0 = file.Character(plan.Slot);
+        byte[]? m0 = file.Menu;
+        var slotEntry = box.Find(slotName);
+        var menuEntry = box.Find(L.MenuEntry);
+        if (c0 == null || slotEntry == null) { problems.Add($"{slotName} is missing"); return Refuse(); }
+        if (m0 == null || menuEntry == null) { problems.Add("USER_DATA010 (load menu) is missing; the load screen could not be kept in sync"); return Refuse(); }
+        if (!DsrSaveReader.IsSlotOccupied(file, plan.Slot))
+        { problems.Add($"slot {plan.Slot} is free (menu occupancy byte 0); creating a new character is not supported"); return Refuse(); }
+
+        // The writer uses the fixed character-block offsets only (they hold on every character read so far).
+        if (DsrSaveReader.FindAnchor(c0) != L.Anchor)
+        { problems.Add($"slot {plan.Slot}: the character block anchor is not at +0x{L.Anchor:X} (shifted or missing); the writer only writes the fixed, checked layout"); return Refuse(); }
+        if (DsrSaveReader.FindInventoryBase(c0, out bool invFallback) != L.InventoryBase || invFallback)
+        { problems.Add($"slot {plan.Slot}: the inventory array is not at +0x{L.InventoryBase:X} with Fists at index {L.FistsIndex}; refused"); return Refuse(); }
+        var before = _reader.ReadSlot(file, plan.Slot)!;
+
+        int cls = c0[L.Class];
+        var start = DsrSaveReader.ClassStartOf(cls);
+        if (start == null) { problems.Add($"slot {plan.Slot}: class byte +0x{L.Class:X} reads {cls}, not a class id 0-9; the soul level cannot be checked"); return Refuse(); }
+
+        string name0 = DsrSaveReader.ReadName(c0, L.Name), copy0 = DsrSaveReader.ReadName(c0, L.NameCopy);
+        int rec = L.MenuRecordBase + L.MenuRecordStride * (plan.Slot - 1);
+        uint sl0 = U32(c0, L.SoulLevel), earned0 = U32(c0, L.SoulsEarned);
+        if (name0 != copy0) problems.Add($"slot {plan.Slot}: the two name copies differ (\"{name0}\" / \"{copy0}\"); the layout does not validate here");
+        if (DsrSaveReader.ReadName(m0, rec + L.MenuName) != name0 || U32(m0, rec + L.MenuSoulLevel) != sl0 || U32(m0, rec + L.MenuSoulsEarned) != earned0)
+            problems.Add($"slot {plan.Slot}: the load-menu record at USER_DATA010 +0x{rec:X} does not hold this character's name, SL and souls earned; the menu record does not validate, so it could not be kept in sync");
+        if (problems.Count > 0) return Refuse();
+        checks.Add($"slot {plan.Slot} \"{name0}\": character block at the fixed offsets (anchor +0x{L.Anchor:X}), inventory at +0x{L.InventoryBase:X}, name copies agree, menu record +0x{rec:X} agrees (name, SL {sl0}, souls earned {earned0})");
+
+        var ed = new DsrByteEditor(c0);
+        var med = new DsrByteEditor(m0);
+
+        // ---------------- scalar fields ----------------
+        ApplyName(plan, ed, med, rec, ctx);
+        ApplyStats(plan, ed, med, rec, start.Value, ctx);
+        ApplySouls(plan, ed, med, rec, ctx);
+
+        // ---------------- inventory and equipment ----------------
+        List<Resolved>? resolved = null;
+        int[]? planToRecord = null;
+        if (plan.Equipped != null && plan.Items == null)
+            problems.Add("Equipped indexes into Items, so Equipped without Items is refused");
+        else if (plan.Items != null)
+            (resolved, planToRecord) = ApplyInventory(plan, file, ed, ctx);
+
+        // ---------------- last-played slot ----------------
+        if (plan.MakeLastPlayed) ApplyLastPlayed(plan, file, ed, med, ctx);
+
+        ctx.FlushGroups();
+        if (problems.Count > 0) return Refuse();
+
+        // ---------------- prove the edits ----------------
+        var (cChanged, cUnexplained, cFirst) = ed.Diff();
+        var (mChanged, mUnexplained, mFirst) = med.Diff();
+        if (cUnexplained > 0 || mUnexplained > 0)
+        {
+            problems.Add($"internal: {cUnexplained + mUnexplained} changed bytes lie outside every recorded write (first at slot +0x{cFirst:X} / menu +0x{mFirst:X}); nothing written");
+            return Refuse();
+        }
+        foreach (var (at, len, what) in med.Writes)
+        {
+            bool inRecord = at >= rec && at + len <= rec + L.MenuRecordStride;
+            bool lastSlot = at == L.MenuLastSlot && len == 1 && plan.MakeLastPlayed;
+            if (!inRecord && !lastSlot) { problems.Add($"internal: menu write '{what}' at +0x{at:X} is outside slot {plan.Slot}'s record"); return Refuse(); }
+        }
+        checks.Add($"edit log: {cChanged} bytes changed in {slotName} ({string.Join(", ", ed.EffectiveFields())}), {mChanged} in USER_DATA010 ({string.Join(", ", med.EffectiveFields())}); every changed byte lies inside a recorded write; no byte moved");
+
+        // ---------------- build the output ----------------
+        byte[] outRaw = (byte[])raw.Clone();
+        var built = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (entry, plain) in new[] { (slotEntry, ed.Data), (menuEntry, med.Data) })
+        {
+            byte[] orig = entry == slotEntry ? c0 : m0;
+            if (plain.AsSpan().SequenceEqual(orig)) continue;
+            byte[] enc = DsrSaveContainer.Encrypt(plain, box.Iv(entry));
+            if (enc.Length != entry.Size) { problems.Add($"internal: {entry.Name} re-encrypts to {enc.Length} bytes, not {entry.Size}"); return Refuse(); }
+            enc.CopyTo(outRaw, entry.Offset);
+            built[entry.Name] = plain;
+            changed.Add(entry.Name);
+        }
+
+        string? dir = Path.GetDirectoryName(outFull);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        string tmp = outFull + $".tmp-{Guid.NewGuid():N}";
+        File.WriteAllBytes(tmp, outRaw);
+        File.Move(tmp, outFull, overwrite: true);
+
+        // ---------------- verify the file on disk ----------------
+        var fails = new List<string>();
+        try { Verify(outFull, raw, file, box, built, plan, before, resolved, planToRecord, ctx, fails); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        { fails.Add($"verification threw {ex.GetType().Name}: {ex.Message}"); }
+
+        if (fails.Count > 0)
+        {
+            problems.AddRange(fails.Select(f => "verification failed: " + f));
+            string where;
+            if (_opt.KeepRejectedOutput) { File.Move(outFull, outFull + ".rejected", overwrite: true); where = $"moved to {outFull}.rejected"; }
+            else { File.Delete(outFull); where = "deleted"; }
+            problems.Add($"the written file did not verify and was {where}");
+            return new WriteResult(false, outputPath, changed, checks, problems, warnings);
+        }
+        if (changed.Count == 0) checks.Add("no field differs from the input: the output is byte-identical to the input");
+        return new WriteResult(true, outputPath, changed, checks, problems, warnings);
+    }
+
+    // ------------------------------------------------------------------ scalars
+
+    void ApplyName(WritePlan plan, DsrByteEditor ed, DsrByteEditor med, int rec, Ctx ctx)
+    {
+        if (plan.Name == null) return;
+        string n = plan.Name;
+        if (n.Length == 0) { ctx.Problems.Add("Name is empty"); return; }
+        if (n.Length > L.NameMaxChars) { ctx.Problems.Add($"Name '{n}' has {n.Length} UTF-16 units; DSR holds at most {L.NameMaxChars} (SL2Bonfire MaxCharacterNameLength, souls_givifier, menu record of 28 bytes)"); return; }
+        if (n.Any(ch => ch == '\0' || char.IsControl(ch) || char.IsSurrogate(ch))) { ctx.Problems.Add("Name contains a NUL, control or surrogate character"); return; }
+        if (n.Trim() != n) ctx.Warnings.Add("Name has leading or trailing spaces; the game's name entry may not allow that");
+        if (n == DsrSaveReader.ReadName(ed.Data, L.Name)) return;
+        // The game writes the characters and a terminator and leaves the rest of the buffer as it was (observed: bytes after
+        // the terminator are leftovers, e.g. "Achilles\0" followed by "s\0"); the writer does the same.
+        byte[] b = Encoding.Unicode.GetBytes(n + "\0");
+        ed.Bytes(L.Name, b, "name");
+        ed.Bytes(L.NameCopy, b, "name copy");
+        // The menu record's 28-byte name field is zero after the terminator on every record observed: zero-fill it.
+        var mb = new byte[L.MenuNameBytes];
+        b.CopyTo(mb, 0);
+        med.Bytes(rec + L.MenuName, mb, "menu name");
+    }
+
+    void ApplyStats(WritePlan plan, DsrByteEditor ed, DsrByteEditor med, int rec, (int Sl, int Sum) start, Ctx ctx)
+    {
+        int[] cur = StatOffsets.Select(o => (int)ed.ReadU32(o)).ToArray();
+        int[] stats = cur;
+        if (plan.Stats != null)
+        {
+            if (plan.Stats.Count != StatOffsets.Length)
+            { ctx.Problems.Add($"Stats has {plan.Stats.Count} values; DSR has {StatOffsets.Length} ({string.Join(" ", DsrSaveReader.StatNames)})"); return; }
+            stats = plan.Stats.ToArray();
+            bool bad = false;
+            for (int i = 0; i < stats.Length; i++)
+                if (stats[i] is < 1 or > MaxStat) { ctx.Problems.Add($"{DsrSaveReader.StatNames[i]} = {stats[i]} is outside 1-{MaxStat}"); bad = true; }
+            if (bad) return;
+        }
+        int expect = start.Sl + stats.Sum() - start.Sum;
+        if (plan.SoulLevel is int want && want != expect)
+        {
+            ctx.Problems.Add(plan.Stats != null
+                ? $"SoulLevel {want} does not fit the stats: class start SL {start.Sl} + (attribute sum {stats.Sum()} - class start sum {start.Sum}) = {expect}"
+                : $"SoulLevel {want} without Stats must equal the slot's current class start SL {start.Sl} + (sum {stats.Sum()} - {start.Sum}) = {expect}");
+            return;
+        }
+        if (expect < 1) { ctx.Problems.Add($"the stats give soul level {expect}; DSR levels start at 1"); return; }
+        if (plan.Stats == null && plan.SoulLevel == null) return;
+        if (plan.Stats != null)
+        {
+            for (int i = 0; i < stats.Length; i++) ed.U32(StatOffsets[i], (uint)stats[i], "stats");
+            ApplyDerived(cur[0], stats[0], L.HpCurrent, L.HpMax, L.HpBase, VitToHp, "HP", ed, ctx);
+            ApplyDerived(cur[2], stats[2], L.StaminaCurrent, L.StaminaMax, L.StaminaBase, EndToStamina, "stamina", ed, ctx);
+            if (!stats.SequenceEqual(cur))
+            {
+                ctx.Warnings.Add("stats changed; base max HP/stamina follow VIT/END (DSRSave tables), the game is expected to recompute effects on load (needs in-game check)");
+                var low = Enumerable.Range(0, stats.Length).Where(i => stats[i] < cur[i]).Select(i => DsrSaveReader.StatNames[i]).ToList();
+                if (low.Count > 0) ctx.Warnings.Add($"stats lowered ({string.Join(", ", low)}): DSR has no respec, so the game never does this itself");
+            }
+        }
+        if (ed.ReadU32(L.SoulLevel) != expect || plan.SoulLevel != null || plan.Stats != null)
+        {
+            ed.U32(L.SoulLevel, (uint)expect, "soul level");
+            med.U32(rec + L.MenuSoulLevel, (uint)expect, "menu soul level");
+        }
+    }
+
+    // DSRSave constants.ts VIT_TO_HP and END_TO_STAMINA (Piroshkiv/DSRSave @ 69f926a, Apache-2.0), index = attribute 1-99.
+    // Observed: base max HP (+0x6C) = VitToHp[VIT] and base max stamina (+0x88) = EndToStamina[END] on all 6 characters
+    // (Michael's 5 + the DSRSave sample; VIT 11/16/17/21, END 10/12/13).
+    static readonly int[] VitToHp = [0, 400, 415, 433, 451, 471, 490, 511, 531, 552, 573, 594, 616, 638, 659, 682, 698, 719, 742, 767, 793,
+        821, 849, 878, 908, 938, 970, 1001, 1034, 1066, 1100, 1123, 1147, 1170, 1193, 1216, 1239, 1261, 1283, 1304, 1325, 1346, 1366, 1386,
+        1405, 1424, 1442, 1458, 1474, 1489, 1500, 1508, 1517, 1526, 1535, 1544, 1553, 1562, 1571, 1580, 1588, 1597, 1606, 1615, 1623, 1632,
+        1641, 1649, 1658, 1666, 1675, 1683, 1692, 1700, 1709, 1717, 1725, 1734, 1742, 1750, 1758, 1767, 1775, 1783, 1791, 1799, 1807, 1814,
+        1822, 1830, 1837, 1845, 1852, 1860, 1867, 1874, 1881, 1888, 1894, 1900];
+    static readonly int[] EndToStamina = [0, 80, 81, 82, 83, 84, 86, 87, 88, 90, 91, 93, 95, 97, 98, 100, 102, 104, 106, 108, 110, 112, 115,
+        117, 119, 121, 124, 126, 129, 131, 133, 136, 139, 141, 144, 146, 149, 152, 154, 157, .. Enumerable.Repeat(160, 60)];
+
+    /// <summary>
+    /// Keeps HP or stamina consistent with a changed VIT or END, as the game's own level-up leaves it and as DSRSave's
+    /// "safe mode" does (Character.setStat(autoUpdateDerived), source): base max (+0x6C / +0x88) = the table value. The max
+    /// (+0x68 / +0x84) follows when it equalled the base in the input (no effect active; observed on 5 of 6 characters; MIKEBTC's
+    /// max HP 903 = base 821 + 10% is left for the game). The current value stays full when it was full and never exceeds
+    /// the max. Only when the input's base equals the table value for the old attribute (else nothing is written, with a warning).
+    /// </summary>
+    static void ApplyDerived(int oldVal, int newVal, int curOff, int maxOff, int baseOff, int[] table, string what, DsrByteEditor ed, Ctx ctx)
+    {
+        if (oldVal == newVal) return;
+        uint b0 = ed.ReadU32(baseOff), m0 = ed.ReadU32(maxOff), c0 = ed.ReadU32(curOff);
+        if (oldVal is < 1 or > 99 || b0 != table[oldVal])
+        {
+            ctx.Warnings.Add($"base max {what} +0x{baseOff:X} reads {b0}, not the table value for the old attribute; {what} fields left for the game to recompute (needs in-game check)");
+            return;
+        }
+        uint b1 = (uint)table[newVal], m1 = m0;
+        ed.U32(baseOff, b1, $"base max {what}");
+        if (m0 == b0) { m1 = b1; ed.U32(maxOff, m1, $"max {what}"); }
+        else ctx.Warnings.Add($"max {what} +0x{maxOff:X} ({m0}) includes an effect over the base ({b0}); it is left for the game to recompute (needs in-game check)");
+        uint c1 = c0 == m0 ? m1 : Math.Min(c0, m1);
+        if (c1 != c0) ed.U32(curOff, c1, $"current {what}");
+    }
+
+    void ApplySouls(WritePlan plan, DsrByteEditor ed, DsrByteEditor med, int rec, Ctx ctx)
+    {
+        if (plan.Souls is not long souls) return;
+        if (souls is < 0 or > MaxSouls) { ctx.Problems.Add($"Souls {souls} is outside 0-{MaxSouls:N0}"); return; }
+        long old = ed.ReadU32(L.Souls), earned = ed.ReadU32(L.SoulsEarned);
+        if (souls == old) return;
+        ed.U32(L.Souls, (uint)souls, "souls");
+        // "Souls earned" (+0xE8): souls_givifier raises it with the souls (source); observed it never sits below the souls held.
+        if (souls > old)
+        {
+            long e2 = Math.Min(uint.MaxValue, earned + (souls - old));
+            ed.U32(L.SoulsEarned, (uint)e2, "souls earned");
+            med.U32(rec + L.MenuSoulsEarned, (uint)e2, "menu souls earned");
+        }
+    }
+
+    // ------------------------------------------------------------------ inventory
+
+    (List<Resolved>?, int[]?) ApplyInventory(WritePlan plan, DsrSaveFile file, DsrByteEditor ed, Ctx ctx)
+    {
+        byte[] c = ed.Data;
+        var recs = new Rec[L.InventoryCapacity];
+        for (int i = 0; i < recs.Length; i++) recs[i] = Rec.Read(c, i);
+        var orig = (Rec[])recs.Clone();
+
+        // ---- the input must validate ----
+        int maxUsed = -1, keyUsed = 0, nonKeyUsed = 0;
+        for (int i = 0; i < recs.Length; i++)
+        {
+            if (!recs[i].Used) continue;
+            maxUsed = i;
+            if (i < L.FistsIndex) keyUsed++; else nonKeyUsed++;
+            var r = recs[i];
+            if (r.Type is not (L.TypeWeapon or L.TypeArmor or L.TypeRing or L.TypeGoods))
+            { ctx.Problems.Add($"inventory record {i} has type 0x{r.Type:X8}; the array does not validate"); continue; }
+            var t = TableRowOf(r);
+            bool key = t?.Key == true;
+            if (i < L.FistsIndex && !key) ctx.Problems.Add($"inventory record {i} (key area 0-63) holds {Label(r)}, which is not a key item; the key-area rule does not validate here");
+            if (i >= L.FistsIndex && key) ctx.Problems.Add($"inventory record {i} holds key item {Label(r)} outside the key area 0-63; the key-area rule does not validate here");
+            if ((r.Order & 0xFFF) != i) ctx.Problems.Add($"inventory record {i}: order field 0x{r.Order:X} does not end in its index; the record layout does not validate here");
+        }
+        uint nonKeyField = ed.ReadU32(L.NonKeyCount), keyField = ed.ReadU32(L.KeyCount), capField = ed.ReadU32(L.CapacityField);
+        uint highWater = ed.ReadU32(L.InventoryHighWater);
+        if (nonKeyField != nonKeyUsed || keyField != keyUsed)
+            ctx.Problems.Add($"inventory counts +0x{L.NonKeyCount:X}/+0x{L.KeyCount:X} read {nonKeyField}/{keyField} but {nonKeyUsed}/{keyUsed} records are in use (non-key/key); the counters do not validate here (an editor may have changed this save)");
+        if (capField != L.InventoryCapacity) ctx.Problems.Add($"+0x{L.CapacityField:X} reads {capField}, expected {L.InventoryCapacity}");
+        if (highWater < maxUsed || highWater >= L.InventoryCapacity)
+            ctx.Problems.Add($"inventory high-water mark +0x{L.InventoryHighWater:X} reads {highWater} but record {maxUsed} is in use; it does not validate here");
+
+        int[] eIdx = new int[L.EquipSlotCount], eId = new int[L.EquipSlotCount];
+        for (int k = 0; k < L.EquipSlotCount; k++) { eIdx[k] = ed.ReadI32(L.EquipIndex + 4 * k); eId[k] = ed.ReadI32(L.EquipIds + 4 * k); }
+        for (int k = 0; k < L.EquipSlotCount; k++)
+        {
+            if (k == L.SlotHair) continue;
+            if (eIdx[k] < 0) { if (eId[k] != -1 || k is < L.SlotArrow1 or (> L.SlotBolt2 and < L.SlotRing1)) ctx.Problems.Add($"equipment slot {k}: no inventory index but id {eId[k]}; the equipment arrays do not validate here"); continue; }
+            if (eIdx[k] >= L.InventoryCapacity || !recs[eIdx[k]].Used || recs[eIdx[k]].Id != (uint)eId[k])
+                ctx.Problems.Add($"equipment slot {k}: index {eIdx[k]} does not point at a record holding id {eId[k]}; the equipment arrays do not validate here");
+        }
+        int[] qCopy = new int[L.QuickSlots + 1];
+        for (int i = 0; i <= L.QuickSlots; i++) qCopy[i] = ed.ReadI32(L.QuickIndexCopy + 4 * i);
+        for (int i = 0; i < L.QuickSlots; i++)
+            if (qCopy[i] != eIdx[L.SlotQuick1 + i]) ctx.Problems.Add($"quick-item index copy +0x{L.QuickIndexCopy + 4 * i:X} reads {qCopy[i]} but quick slot {i + 1} holds index {eIdx[L.SlotQuick1 + i]}; the copy does not validate here");
+        if (qCopy[L.QuickSlots] != -1 && !Enumerable.Range(0, L.QuickSlots).Any(i => eIdx[L.SlotQuick1 + i] == qCopy[L.QuickSlots]))
+            ctx.Problems.Add($"selected quick item +0x{L.QuickIndexCopy + 4 * L.QuickSlots:X} reads {qCopy[L.QuickSlots]}, not one of the quick slots; it does not validate here");
+        int attuned = 0;
+        for (int i = 0; i < L.AttunementCandidateCount; i++)
+            if (ed.ReadU32(L.AttunementCandidate + 8 * i) != Empty) attuned++;
+        if (ctx.Problems.Count > 0) return (null, null);
+        ctx.Checks.Add($"inventory validates: {keyUsed} key + {nonKeyUsed} other records match the counters, high-water {highWater} >= {maxUsed}, every key item in 0-63 and none above, every order field ends in its index, all {L.EquipSlotCount - 1} equipment slots point at matching records, the quick-item index copy agrees; {attuned} of {L.AttunementCandidateCount} attunement-candidate entries in use");
+
+        // ---- resolve the plan ----
+        var res = new List<Resolved>();
+        for (int i = 0; i < plan.Items!.Count; i++)
+            if (Resolve(plan.Items[i], i, ctx) is { } r) res.Add(r);
+        foreach (var g in res.Where(r => r.Stackable).GroupBy(r => (r.Nibble, r.Stored)).Where(g => g.Count() > 1))
+            ctx.Problems.Add($"{g.First().Label} is listed {g.Count()} times; a stackable item is one record (give one quantity)");
+        if (ctx.Problems.Count > 0) return (null, null);
+
+        // ---- match the plan with the held records (kept records keep their index, so nothing that points at them moves) ----
+        var held = Enumerable.Range(0, recs.Length).Where(i => recs[i].Used && !recs[i].IsPlaceholder).ToList();
+        var taken = new HashSet<int>();
+        var at = new int[res.Count];
+        Array.Fill(at, -1);
+        for (int j = 0; j < res.Count; j++)            // 1. exact stored id
+        {
+            int hit = held.FirstOrDefault(i => !taken.Contains(i) && recs[i].Type == res[j].Type && recs[i].Id == (uint)res[j].Stored, -1);
+            if (hit >= 0) { at[j] = hit; taken.Add(hit); }
+        }
+        var retargeted = new List<string>();
+        for (int j = 0; j < res.Count; j++)            // 2. same row, other level (reinforcement): keep the record, new id
+        {
+            if (at[j] >= 0 || res[j].Category is not (ItemCategory.Weapon or ItemCategory.Armor)) continue;
+            int hit = held.FirstOrDefault(i => !taken.Contains(i) && recs[i].Type == res[j].Type &&
+                _names.Decode(recs[i].Type, (int)recs[i].Id).RowId == res[j].Row, -1);
+            if (hit < 0) continue;
+            at[j] = hit; taken.Add(hit);
+            retargeted.Add($"{res[j].Label} (record {hit}, was id {recs[hit].Id})");
+            recs[hit].Id = (uint)res[j].Stored;
+        }
+        foreach (var j in Enumerable.Range(0, res.Count).Where(j => at[j] >= 0 && res[j].Stackable))
+            recs[at[j]].Qty = (uint)res[j].Quantity;
+
+        var removed = held.Where(i => !taken.Contains(i)).ToList();
+        foreach (int i in removed)
+        {
+            var d = _names.Decode(recs[i].Type, (int)recs[i].Id);
+            if (d.Category == ItemCategory.Spell)
+            { ctx.Problems.Add($"removing spell {Label(recs[i])} is refused: the attunement slots are not verified (an attuned spell that disappears is unknown territory)"); continue; }
+            if (i < L.FistsIndex) ctx.Group("key items removed (the plan does not list them)", Label(recs[i]));
+            else ctx.Group("items removed", Label(recs[i]));
+            // Hole pattern the game itself leaves (observed: Achilles/HAVAL records 74-78): no type/id, quantity 0,
+            // order = index, not in use, durability 0.
+            recs[i] = new Rec { Type = Empty, Id = Empty, Qty = 0, Order = (uint)i, Exists = 0, Dur = 0, Last = 0 };
+        }
+        if (ctx.Problems.Count > 0) return (null, null);
+        var freedNow = new HashSet<int>(removed);
+
+        // ---- place the new records ----
+        var sortKeys = SortKeysFromFile(file);
+        int Alloc(bool key)
+        {
+            int lo = key ? 0 : L.FistsIndex, hi = key ? L.FistsIndex : L.InventoryCapacity;
+            for (int i = lo; i < hi; i++) if (!recs[i].Used && !freedNow.Contains(i)) return i;   // free in the input first
+            for (int i = lo; i < hi; i++) if (!recs[i].Used) return i;                             // then just-freed records
+            return -1;
+        }
+        int added = 0;
+        for (int j = 0; j < res.Count; j++)
+        {
+            if (at[j] >= 0) continue;
+            var r = res[j];
+            int i = Alloc(r.Key);
+            if (i < 0) { ctx.Problems.Add(r.Key ? $"the key-item area (64 records) is full; {r.Label} does not fit" : $"the inventory array ({L.InventoryCapacity} records) is full; {r.Label} does not fit"); return (null, null); }
+            int sort = SortKeyFor(r, sortKeys, ctx);
+            recs[i] = new Rec { Type = r.Type, Id = (uint)r.Stored, Qty = (uint)r.Quantity, Order = ((uint)sort << 12) | (uint)i, Exists = 1, Dur = (uint)r.Durability, Last = 0 };
+            at[j] = i;
+            added++;
+        }
+        int addedPlan = added;
+
+        // ---- equipment ----
+        int[] nIdx = (int[])eIdx.Clone(), nId = (int[])eId.Clone();
+        var notes = new List<string>();
+        for (int k = 0; k < L.EquipSlotCount; k++)
+        {
+            if (k == L.SlotHair || nIdx[k] < 0) continue;
+            int i = nIdx[k];
+            if (removed.Contains(i))
+            {
+                bool planSetsIt = plan.Equipped != null && k is L.SlotL1 or L.SlotR1 or L.SlotL2 or L.SlotR2 or L.SlotHead or L.SlotChest or L.SlotHands or L.SlotLegs or L.SlotRing1 or L.SlotRing2;
+                if (!planSetsIt) notes.Add($"{SlotName(k)} held removed {Label(orig[i])}");
+                nIdx[k] = -1; nId[k] = -1; // hands and armour get a placeholder below
+            }
+            else nId[k] = (int)recs[i].Id; // a reinforced record carries its new id
+        }
+        if (plan.Equipped is { } eq)
+        {
+            var used = new HashSet<int>();
+            int? Check(int? p, string slot, Func<Resolved, bool> fits, string kind)
+            {
+                if (p is not int pi) return null;
+                if (pi < 0 || pi >= plan.Items!.Count) { ctx.Problems.Add($"Equipped {slot}: index {pi} is outside Items (0-{plan.Items.Count - 1})"); return null; }
+                var r = res.FirstOrDefault(x => x.PlanIndex == pi);
+                if (r == null) return null;
+                if (!fits(r)) { ctx.Problems.Add($"Equipped {slot}: {r.Label} is not {kind}"); return null; }
+                if (!used.Add(pi)) { ctx.Problems.Add($"Equipped: {r.Label} (Items[{pi}]) is in two slots"); return null; }
+                return pi;
+            }
+            if (eq.RightHand.Length > 2 || eq.LeftHand.Length > 2) ctx.Problems.Add($"Equipped: DSR has 2 weapon slots per hand, the plan gives {eq.RightHand.Length} right / {eq.LeftHand.Length} left");
+            if (eq.Rings.Length > 2) ctx.Problems.Add($"Equipped: DSR has 2 ring slots, the plan gives {eq.Rings.Length}");
+            if (ctx.Problems.Count > 0) return (null, null);
+            bool IsHand(Resolved r) => r.Category == ItemCategory.Weapon;
+            var want = new Dictionary<int, int?>
+            {
+                [L.SlotR1] = Check(eq.RightHand.ElementAtOrDefault(0), "R1", IsHand, "a weapon, shield or catalyst"),
+                [L.SlotR2] = Check(eq.RightHand.ElementAtOrDefault(1), "R2", IsHand, "a weapon, shield or catalyst"),
+                [L.SlotL1] = Check(eq.LeftHand.ElementAtOrDefault(0), "L1", IsHand, "a weapon, shield or catalyst"),
+                [L.SlotL2] = Check(eq.LeftHand.ElementAtOrDefault(1), "L2", IsHand, "a weapon, shield or catalyst"),
+                [L.SlotHead] = Check(eq.Head, "head", r => r.Category == ItemCategory.Armor && r.ArmorPiece == 0, "a head piece"),
+                [L.SlotChest] = Check(eq.Chest, "chest", r => r.Category == ItemCategory.Armor && r.ArmorPiece == 1, "a chest piece"),
+                [L.SlotHands] = Check(eq.Hands, "hands", r => r.Category == ItemCategory.Armor && r.ArmorPiece == 2, "a hands piece"),
+                [L.SlotLegs] = Check(eq.Legs, "legs", r => r.Category == ItemCategory.Armor && r.ArmorPiece == 3, "a legs piece"),
+                [L.SlotRing1] = Check(eq.Rings.ElementAtOrDefault(0), "ring 1", r => r.Category == ItemCategory.Ring, "a ring"),
+                [L.SlotRing2] = Check(eq.Rings.ElementAtOrDefault(1), "ring 2", r => r.Category == ItemCategory.Ring, "a ring"),
+            };
+            if (want[L.SlotRing1] is int a && want[L.SlotRing2] is int b && res.First(x => x.PlanIndex == a).Stored == res.First(x => x.PlanIndex == b).Stored)
+                ctx.Problems.Add("Equipped: the same ring twice; the game does not allow it");
+            if (ctx.Problems.Count > 0) return (null, null);
+            int Rec_(int pi) => at[res.FindIndex(x => x.PlanIndex == pi)];
+            foreach (var (k, pi) in want)
+            {
+                if (pi is int p) { nIdx[k] = Rec_(p); nId[k] = (int)recs[nIdx[k]].Id; }
+                else { nIdx[k] = -1; nId[k] = -1; }
+            }
+        }
+        if (notes.Count > 0) ctx.Warnings.Add($"equipped items removed by the plan, their slots emptied (hands get Fists, armour the bare piece): {string.Join("; ", notes)}");
+
+        // Empty hands point at their own Fists record and empty armour slots at the bare-piece record (observed on every
+        // character: L2 -> Fists 66, R2 -> Fists 64 ...; bare head 900000 at record 85 on MIKEBTC). Reuse the slot's own
+        // placeholder, then any unclaimed one, else add one.
+        var claimed = new HashSet<int>();
+        int[] hands = [L.SlotL1, L.SlotR1, L.SlotL2, L.SlotR2];
+        // First every empty hand that already pointed at a Fists record keeps it (so emptying R1 does not move R2's Fists),
+        // then the others take an unclaimed Fists record or a new one.
+        foreach (int k in hands)
+        {
+            int prev = eIdx[k];
+            if (nIdx[k] >= 0 || prev < 0 || !recs[prev].IsFists || claimed.Contains(prev) || IsHandTarget(nIdx, prev)) continue;
+            claimed.Add(prev);
+            nIdx[k] = prev; nId[k] = L.FistsId;
+        }
+        foreach (int k in hands)
+        {
+            if (nIdx[k] >= 0) continue;
+            int f = Enumerable.Range(L.FistsIndex, L.InventoryCapacity - L.FistsIndex).FirstOrDefault(i => recs[i].IsFists && !claimed.Contains(i) && !IsHandTarget(nIdx, i), -1);
+            if (f < 0)
+            {
+                f = Alloc(false);
+                if (f < 0) { ctx.Problems.Add("the inventory array is full; no record left for a Fists placeholder"); return (null, null); }
+                var tpl = recs.FirstOrDefault(r => r.IsFists);
+                uint sortHi = tpl.Used ? tpl.Order & 0xFFFFF000 : (uint)L.FistsSortKey << 12;
+                recs[f] = new Rec { Type = L.TypeWeapon, Id = L.FistsId, Qty = 1, Order = sortHi | (uint)f, Exists = 1, Dur = tpl.Used ? tpl.Dur : 5, Last = 0 };
+                added++;
+                ctx.Warnings.Add($"added a Fists placeholder (record {f}) for the empty {SlotName(k)}");
+            }
+            claimed.Add(f);
+            nIdx[k] = f; nId[k] = L.FistsId;
+        }
+        for (int piece = 0; piece < 4; piece++)
+        {
+            int k = ArmorSlots[piece];
+            if (nIdx[k] >= 0) continue;
+            uint nakedId = (uint)(L.NakedArmorFirst + 1000 * piece);
+            int f = Enumerable.Range(L.FistsIndex, L.InventoryCapacity - L.FistsIndex).FirstOrDefault(i => recs[i].Used && recs[i].Type == L.TypeArmor && recs[i].Id == nakedId, -1);
+            if (f < 0)
+            {
+                f = Alloc(false);
+                if (f < 0) { ctx.Problems.Add("the inventory array is full; no record left for a bare-armour placeholder"); return (null, null); }
+                recs[f] = new Rec { Type = L.TypeArmor, Id = nakedId, Qty = 1, Order = (uint)f, Exists = 1, Dur = 0, Last = 0 }; // observed: sort key 0, durability 0
+                added++;
+                ctx.Warnings.Add($"added the bare {SlotName(k)} placeholder {nakedId} (record {f})");
+            }
+            nIdx[k] = f; nId[k] = (int)nakedId;
+        }
+
+        // ---- write records ----
+        for (int i = 0; i < recs.Length; i++)
+        {
+            if (recs[i].SameAs(orig[i])) continue;
+            int o = L.InventoryBase + i * L.RecordSize;
+            var r = recs[i];
+            ed.U32(o + L.RecType, r.Type, "inventory");
+            ed.U32(o + L.RecId, r.Id, "inventory");
+            ed.U32(o + L.RecQuantity, r.Qty, "inventory");
+            ed.U32(o + L.RecOrder, r.Order, "inventory");
+            ed.U32(o + L.RecExists, r.Exists, "inventory");
+            ed.U32(o + L.RecDurability, r.Dur, "inventory");
+            ed.U32(o + 24, r.Last, "inventory");
+        }
+        for (int k = 0; k < L.EquipSlotCount; k++)
+        {
+            if (nIdx[k] != eIdx[k]) ed.I32(L.EquipIndex + 4 * k, nIdx[k], "equipment");
+            if (nId[k] != eId[k]) ed.I32(L.EquipIds + 4 * k, nId[k], "equipment");
+        }
+        // Quick-item index copy (+ selected item) follows the quick slots.
+        for (int i = 0; i < L.QuickSlots; i++)
+            if (nIdx[L.SlotQuick1 + i] != qCopy[i]) ed.I32(L.QuickIndexCopy + 4 * i, nIdx[L.SlotQuick1 + i], "quick-item copy");
+        int sel = qCopy[L.QuickSlots];
+        if (sel >= 0 && removed.Contains(sel))
+        {
+            int first = Enumerable.Range(0, L.QuickSlots).Select(i => nIdx[L.SlotQuick1 + i]).FirstOrDefault(x => x >= 0, -1);
+            ed.I32(L.QuickIndexCopy + 4 * L.QuickSlots, first, "quick-item copy");
+            ctx.Warnings.Add($"the selected quick item was removed; selection set to {(first < 0 ? "none" : $"record {first}")} (inferred field, needs in-game check)");
+        }
+
+        // ---- counters ----
+        int nk = 0, ky = 0, mx = -1;
+        for (int i = 0; i < recs.Length; i++) if (recs[i].Used) { mx = i; if (i < L.FistsIndex) ky++; else nk++; }
+        if (nk != nonKeyField) ed.U32(L.NonKeyCount, (uint)nk, "inventory counts");
+        if (ky != keyField) ed.U32(L.KeyCount, (uint)ky, "inventory counts");
+        if (mx > highWater) ed.U32(L.InventoryHighWater, (uint)mx, "inventory high-water");
+
+        // ---- weapon level (DSRSave: anti-cheat flags a weapon above it; only raised, never lowered) ----
+        int wl = 0;
+        string? wlItem = null;
+        for (int i = 0; i < recs.Length; i++)
+        {
+            if (!recs[i].Used || recs[i].Type != L.TypeWeapon || recs[i].IsFists) continue;
+            int w = WeaponLevelOf((int)recs[i].Id);
+            if (w > wl) { wl = w; wlItem = Label(recs[i]); }
+        }
+        int wl0 = c[L.WeaponLevel];
+        if (wl > wl0)
+        {
+            ed.U8(L.WeaponLevel, (byte)wl, "weapon level");
+            ctx.Warnings.Add($"weapon level byte +0x{L.WeaponLevel:X} raised {wl0} -> {wl} for {wlItem} (DSRSave rule; matchmaking only)");
+        }
+
+        if (retargeted.Count > 0) ctx.Warnings.Add($"reinforcement changed on held records: {string.Join(", ", retargeted)}");
+        ctx.Checks.Add($"inventory plan: {res.Count} items -> {res.Count - addedPlan} kept on their record ({retargeted.Count} reinforced), {addedPlan} new, {added - addedPlan} new placeholders, {removed.Count} removed; counters {ky} key / {nk} other, high-water {Math.Max(mx, (int)highWater)}");
+        var planToRecord = new int[plan.Items!.Count];
+        Array.Fill(planToRecord, -1);
+        for (int j = 0; j < res.Count; j++) planToRecord[res[j].PlanIndex] = at[j];
+        return (res, planToRecord);
+    }
+
+    static bool IsHandTarget(int[] nIdx, int rec) =>
+        nIdx[L.SlotL1] == rec || nIdx[L.SlotR1] == rec || nIdx[L.SlotL2] == rec || nIdx[L.SlotR2] == rec;
+
+    static string SlotName(int k) => k switch
+    {
+        L.SlotL1 => "L1", L.SlotR1 => "R1", L.SlotL2 => "L2", L.SlotR2 => "R2",
+        L.SlotArrow1 => "arrow 1", L.SlotBolt1 => "bolt 1", L.SlotArrow2 => "arrow 2", L.SlotBolt2 => "bolt 2",
+        L.SlotHead => "head", L.SlotChest => "chest", L.SlotHands => "hands", L.SlotLegs => "legs",
+        L.SlotRing1 => "ring 1", L.SlotRing2 => "ring 2",
+        >= L.SlotQuick1 and < L.SlotQuick1 + L.QuickSlots => $"quick item {k - L.SlotQuick1 + 1}",
+        _ => $"slot {k}",
+    };
+
+    DsrItemTable.Row? TableRowOf(Rec r)
+    {
+        int id = (int)r.Id;
+        return r.Nibble switch
+        {
+            0 when id is >= 2_000_000 and < 2_200_000 => DsrItemTable.Find(0, id),
+            0 => DsrItemNames.FlameFamily(id) is int f ? DsrItemTable.Find(0, f) : DsrItemTable.FindWeaponFamily(id),
+            1 => DsrItemTable.Find(1, id - id % 1000),
+            _ => DsrItemTable.Find(r.Nibble, id),
+        };
+    }
+
+    string Label(Rec r)
+    {
+        var d = _names.Decode(r.Type, (int)r.Id);
+        return $"{d.Name ?? "?"} [{r.Nibble:X}:{r.Id}]{(d.Level > 0 ? $" +{d.Level}" : "")}{(r.Qty > 1 ? $" x{r.Qty}" : "")}";
+    }
+
+    /// <summary>DSRSave Inventory.getWeaponLevel (source); observed to reproduce the +0x169 byte on all 6 characters.</summary>
+    int WeaponLevelOf(int stored)
+    {
+        if (stored is >= 2_000_000 and < 2_200_000) return 0;
+        if (DsrItemNames.FlameFamily(stored) is int f) return f == DsrItemNames.AscendedPyromancyFlame ? 15 : (stored - f) / 100;
+        var t = DsrItemTable.FindWeaponFamily(stored);
+        if (t == null || t.Value.MaxUpgrade <= 0) return 0;
+        int level = stored % 100;
+        int path = DsrItemNames.IsVariantRow(stored - stored % 100) ? 0 : stored % 1000 / 100;
+        if (t.Value.MaxUpgrade == 5) return 5 + level * 2;
+        return PathMax(t.Value.MaxUpgrade, path) switch { 15 => level, 5 => 10 + level, 10 => 5 + level, _ => level };
+    }
+
+    /// <summary>DSRSave Inventory.getMaxUpgradeForInfusion (source).</summary>
+    static int PathMax(int baseMax, int path) => path switch
+    {
+        0 => baseMax,
+        1 or 2 or 3 or 5 or 7 or 9 => Math.Min(5, baseMax),
+        4 or 6 or 8 => Math.Min(10, baseMax),
+        _ => baseMax,
+    };
+
+    Resolved? Resolve(PlannedItem it, int i, Ctx ctx)
+    {
+        string label = $"Items[{i}] {it.Category} {it.Id}{(it.Upgrade != 0 ? $" +{it.Upgrade}" : "")}";
+        void No(string why) => ctx.Problems.Add($"{label}: {why}");
+        if (it.Quantity < 1) { No($"quantity {it.Quantity} < 1"); return null; }
+        bool noInfusion = string.IsNullOrEmpty(it.Infusion) || it.Infusion == "Normal";
+        switch (it.Category)
+        {
+            case ItemCategory.Ammo:
+            {
+                if (it.Id is < 2_000_000 or >= 2_200_000 || !_names.HasRow(ItemCategory.Ammo, it.Id)) { No("not a DSR ammunition row"); return null; }
+                var t = DsrItemTable.Find(0, it.Id);
+                if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
+                if (it.Upgrade != 0 || !noInfusion) { No("ammunition takes no upgrade or infusion"); return null; }
+                if (it.Quantity > Math.Max(1, t.Value.MaxStack)) { No($"quantity {it.Quantity} is above the stack cap {t.Value.MaxStack}"); return null; }
+                return new(i, it.Category, 0, it.Id, 0, it.Id, it.Quantity, false, 0, -1, Named(0, it.Id, label));
+            }
+            case ItemCategory.Weapon:
+            {
+                if (it.Id is >= 2_000_000 and < 2_200_000) { No("an ammunition id with category Weapon (use Ammo)"); return null; }
+                if (it.Id == L.FistsId) { No("Fists is a placeholder the writer manages; do not list it"); return null; }
+                if (!_names.HasRow(ItemCategory.Weapon, it.Id)) { No("not a DSR weapon row (DS1R row names)"); return null; }
+                int? flame = DsrItemNames.FlameFamily(it.Id);
+                if (flame != null && flame != it.Id) { No($"a Pyromancy Flame level row; pass the base row {flame} with Upgrade {(it.Id - flame) / 100}"); return null; }
+                int baseId = flame ?? it.Id - it.Id % 1000;
+                var t = flame != null ? DsrItemTable.Find(0, baseId) : DsrItemTable.FindWeaponFamily(it.Id);
+                if (t == null) { No($"base row {baseId} is not in the DSR item table (DSRSave items.json)"); return null; }
+                // Boss/unique weapon variant rows (cursed Artorias, "Lifehunt Scythe [Whip]" ...): the hundreds digit is not an infusion.
+                bool variant = DsrItemNames.IsVariantRow(it.Id);
+                int path = flame != null || variant ? 0 : it.Id % 1000 / 100;
+                if (it.Id % 100 != 0) { No("weapon rows end in 00; the level goes in Upgrade"); return null; }
+                string? inf = DsrItemNames.InfusionOf(it.Id);
+                if (noInfusion ? inf != null : !string.Equals(inf, it.Infusion, StringComparison.OrdinalIgnoreCase))
+                { No($"Infusion '{it.Infusion ?? "none"}' does not match the row (its infusion path is {inf ?? "none"}); the infusion is part of the DSR row id"); return null; }
+                if (path > 0 && !t.Value.Infusable) { No("this weapon cannot be infused"); return null; }
+                int max = flame == DsrItemNames.PyromancyFlame ? 15 : flame == DsrItemNames.AscendedPyromancyFlame ? 5 : PathMax(Math.Max(0, t.Value.MaxUpgrade), path);
+                if (it.Upgrade < 0 || it.Upgrade > max) { No($"upgrade +{it.Upgrade} is outside 0-{max} for this row"); return null; }
+                if (it.Quantity != 1) { No("a weapon record holds 1 (list copies separately)"); return null; }
+                int stored = DsrItemNames.EncodeWeapon(it.Id, it.Upgrade);
+                int dur = Math.Max(0, t.Value.Durability);
+                if (path == 1) dur /= 10; // Crystal: a tenth of the durability (DSRSave addItem; source)
+                return new(i, it.Category, 0, it.Id, it.Upgrade, stored, 1, false, dur, -1, Named(0, stored, label));
+            }
+            case ItemCategory.Armor:
+            {
+                if (it.Id is >= L.NakedArmorFirst and <= L.NakedArmorLast) { No("bare-armour placeholders are managed by the writer; do not list them"); return null; }
+                if (!_names.HasRow(ItemCategory.Armor, it.Id) || it.Id % 100 != 0) { No("not a DSR armour row (DS1R row names)"); return null; }
+                var t = DsrItemTable.Find(1, it.Id - it.Id % 1000);
+                if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
+                if (!noInfusion) { No("armour takes no infusion"); return null; }
+                int max = Math.Max(0, t.Value.MaxUpgrade);
+                if (it.Upgrade < 0 || it.Upgrade > max) { No($"upgrade +{it.Upgrade} is outside 0-{max} for this armour"); return null; }
+                int piece = it.Id % 10000 / 1000;
+                if (piece > 3) { No($"armour piece digit {piece} is not head/chest/hands/legs (0-3)"); return null; }
+                if (it.Quantity != 1) { No("an armour record holds 1 (list copies separately)"); return null; }
+                return new(i, it.Category, 1, it.Id, it.Upgrade, it.Id + it.Upgrade, 1, false, Math.Max(0, t.Value.Durability), piece, Named(1, it.Id + it.Upgrade, label));
+            }
+            case ItemCategory.Ring:
+            {
+                if (!_names.HasRow(ItemCategory.Ring, it.Id)) { No("not a DSR ring row"); return null; }
+                var t = DsrItemTable.Find(2, it.Id);
+                if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
+                if (it.Upgrade != 0 || !noInfusion) { No("rings take no upgrade or infusion"); return null; }
+                if (it.Quantity != 1) { No("a ring record holds 1 (list copies separately)"); return null; }
+                return new(i, it.Category, 2, it.Id, 0, it.Id, 1, t.Value.Key, 0, -1, Named(2, it.Id, label));
+            }
+            case ItemCategory.Goods:
+            case ItemCategory.Spell:
+            {
+                bool spell = it.Category == ItemCategory.Spell;
+                if (!_names.HasRow(it.Category, it.Id)) { No(spell ? "not a DSR spell (Magic row)" : "not a DSR goods row (or it is a spell: use Spell)"); return null; }
+                var t = DsrItemTable.Find(4, it.Id);
+                if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
+                if (t.Value.Spell != spell) { No($"the DSR item table files it as {(t.Value.Spell ? "a spell" : "goods")}"); return null; }
+                if (it.Upgrade != 0 || !noInfusion) { No("goods and spells take no upgrade or infusion"); return null; }
+                int cap = Math.Max(1, t.Value.MaxStack);
+                if (it.Quantity > cap) { No($"quantity {it.Quantity} is above the stack cap {cap}"); return null; }
+                return new(i, it.Category, 4, it.Id, 0, it.Id, it.Quantity, t.Value.Key, 0, -1, Named(4, it.Id, label));
+            }
+            default:
+                No("category not supported");
+                return null;
+        }
+    }
+
+    string Named(int nibble, int stored, string fallback)
+    {
+        var d = _names.Decode((uint)nibble << 28, stored);
+        return d.Name == null ? fallback : $"{d.Name}{(d.Level > 0 ? $" +{d.Level}" : "")} [{nibble:X}:{stored}]";
+    }
+
+    /// <summary>Sort keys (order field high 20 bits) of every used record in every character entry of the input file, by
+    /// (type, stored id) and by (type, row). Observed: one key per row on all 6 characters (113 distinct ids), unchanged by
+    /// reinforcement (Battle Axe +0 and +3 both 101100).</summary>
+    Dictionary<(int, int), int> SortKeysFromFile(DsrSaveFile file)
+    {
+        var map = new Dictionary<(int, int), int>();
+        for (int s = 1; s <= L.SlotCount; s++)
+        {
+            var c = file.Character(s);
+            if (c == null || !DsrSaveReader.IsSlotOccupied(file, s)) continue;
+            for (int i = 0; i < L.InventoryCapacity; i++)
+            {
+                var r = Rec.Read(c, i);
+                if (!r.Used || r.Type is not (L.TypeWeapon or L.TypeArmor or L.TypeRing or L.TypeGoods)) continue;
+                int key = (int)(r.Order >> 12);
+                map.TryAdd((r.Nibble, (int)r.Id), key);
+                map.TryAdd((r.Nibble + 16, _names.Decode(r.Type, (int)r.Id).RowId), key);
+            }
+        }
+        return map;
+    }
+
+    int SortKeyFor(Resolved r, Dictionary<(int, int), int> fromFile, Ctx ctx)
+    {
+        if (fromFile.TryGetValue((r.Nibble, r.Stored), out int k)) return k;
+        if (fromFile.TryGetValue((r.Nibble + 16, r.Row), out k)) return k;
+        if (_opt.SortKeys != null && _opt.SortKeys.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
+        ctx.Group("sort key unknown, written as 0 like DSRSave's editor (menu order only; needs in-game check)", r.Label);
+        return 0;
+    }
+
+    // ------------------------------------------------------------------ last-played slot
+
+    void ApplyLastPlayed(WritePlan plan, DsrSaveFile file, DsrByteEditor ed, DsrByteEditor med, Ctx ctx)
+    {
+        // Two facts were found (docs/research/write-dsr.md): each character entry holds the FILETIME of its last save at
+        // +0x1A0 (followed by the version text "1.03.1"), and USER_DATA010 +0x49 holds the index of the slot with the
+        // newest one (4 = slot 5 on Michael's file; 0 = the only character of the DSRSave sample). No tool documents
+        // either, so the writer first checks that THIS file agrees with that reading, then makes the plan's slot the newest
+        // in both places, which is what the game itself leaves after saving that slot.
+        var times = new Dictionary<int, long>();
+        for (int s = 1; s <= L.SlotCount; s++)
+        {
+            if (!DsrSaveReader.IsSlotOccupied(file, s)) continue;
+            var c = s == plan.Slot ? ed.Data : file.Character(s)!;
+            long ft = BinaryPrimitives.ReadInt64LittleEndian(c.AsSpan(L.SaveTimestamp));
+            bool version = c[L.SaveVersionText] == (byte)'1' && c[L.SaveVersionText + 1] == (byte)'.';
+            DateTime t;
+            try { t = DateTime.FromFileTimeUtc(ft); } catch (ArgumentOutOfRangeException) { t = DateTime.MinValue; }
+            if (!version || t.Year is < 2018 or > 2100)
+            { ctx.Problems.Add($"MakeLastPlayed: slot {s} has no save timestamp at +0x{L.SaveTimestamp:X} (reads 0x{ft:X}, version text {(version ? "present" : "missing")}); the last-played layout does not validate here, so it is not written"); return; }
+            times[s] = ft;
+        }
+        int cur = med.Data[L.MenuLastSlot];
+        long newest = times.Values.Max();
+        int newestSlot = times.Where(kv => kv.Value == newest).Select(kv => kv.Key).First();
+        if (cur + 1 != newestSlot || times.Count(kv => kv.Value == newest) > 1)
+        {
+            ctx.Problems.Add($"MakeLastPlayed: USER_DATA010 +0x{L.MenuLastSlot:X} reads {cur}, but the slot saved last is slot {newestSlot} ({DateTime.FromFileTimeUtc(newest):yyyy-MM-dd HH:mm:ss}); the last-played field does not validate on this file, so it is not written");
+            return;
+        }
+        long mine = times[plan.Slot];
+        bool stampNeeded = times.Any(kv => kv.Key != plan.Slot && kv.Value >= mine);
+        if (cur == plan.Slot - 1 && !stampNeeded)
+        {
+            ctx.Checks.Add($"last-played: slot {plan.Slot} already has the newest save timestamp and USER_DATA010 +0x{L.MenuLastSlot:X} = {cur}; nothing to write");
+            return;
+        }
+        // The reading "+0x49 = slot saved last" is only confirmed by a file on which it differs from the other readings that
+        // fit the two files seen so far: "highest occupied slot" and "number of characters - 1". On Michael's file the newest
+        // stamp is HAVAL's, the character in the highest slot (5 of 5), so all three give 4.
+        int highest = times.Keys.Max(), count = times.Count;
+        bool discriminates = newestSlot != highest && newestSlot != count;
+        if (!discriminates && !_opt.AllowUnconfirmedLastPlayed)
+        {
+            ctx.Problems.Add($"MakeLastPlayed: USER_DATA010 +0x{L.MenuLastSlot:X} = {cur} fits \"slot saved last\" (slot {newestSlot}) but equally \"highest occupied slot\" (slot {highest}) and \"characters - 1\" ({count} characters); no file seen so far tells these apart and no tool documents the byte, so writing it could break the load menu. Refused; it needs the in-game check (write-dsr.md), or DsrWriterOptions.AllowUnconfirmedLastPlayed on a test copy");
+            return;
+        }
+        ctx.Checks.Add($"last-played layout validates: USER_DATA010 +0x{L.MenuLastSlot:X} = {cur} names slot {newestSlot}, whose save timestamp is the newest of {times.Count}{(discriminates ? "; this file tells the reading apart from 'highest slot' and 'characters - 1'" : "; NOT told apart from 'highest slot' / 'characters - 1' (AllowUnconfirmedLastPlayed)")}");
+        if (cur != plan.Slot - 1) med.U8(L.MenuLastSlot, (byte)(plan.Slot - 1), "last-played slot");
+        if (stampNeeded)
+            ed.U64(L.SaveTimestamp, (ulong)(times.Where(kv => kv.Key != plan.Slot).Max(kv => kv.Value) + OneSecond), "save timestamp");
+        ctx.Warnings.Add($"MakeLastPlayed: USER_DATA010 +0x49 and the slot's save timestamp are inferred from two saves, no tool documents them{(discriminates ? "" : ", and this file does not tell +0x49 apart from 'highest occupied slot'")}; that Continue loads this slot needs an in-game check");
+    }
+
+    // ------------------------------------------------------------------ verification
+
+    void Verify(string outFull, byte[] inRaw, DsrSaveFile inFile, DsrSaveContainer inBox, Dictionary<string, byte[]> built, WritePlan plan,
+        GameCharacter before, List<Resolved>? res, int[]? planToRecord, Ctx ctx, List<string> fails)
+    {
+        byte[] outRaw = File.ReadAllBytes(outFull);
+        if (outRaw.Length != inRaw.Length) { fails.Add($"output is {outRaw.Length} bytes, input {inRaw.Length}"); return; }
+        var outBox = DsrSaveContainer.Parse(outRaw);
+        var changedRanges = inBox.Entries.Where(e => built.ContainsKey(e.Name)).ToList();
+        // Bytes that differ outside every re-encrypted entry (its IV + ciphertext, and its MD5).
+        int diffOutside = ByteDiff.CountOutside(inRaw, outRaw,
+            changedRanges.SelectMany(e => new[] { ((long)e.Offset + 16, (long)e.Offset + e.Size), ((long)e.Offset, (long)e.Offset + 16) }));
+        foreach (var e in changedRanges)
+        {
+            var oe = outBox.Find(e.Name)!;
+            if (oe.Offset != e.Offset || oe.Size != e.Size) fails.Add($"{e.Name} moved or changed size");
+            if (!inRaw.AsSpan(e.Offset + 16, 16).SequenceEqual(outRaw.AsSpan(oe.Offset + 16, 16))) fails.Add($"{e.Name}: IV changed");
+        }
+        if (diffOutside > 0) fails.Add($"{diffOutside} raw bytes outside the re-encrypted entries changed");
+        else ctx.Checks.Add($"raw file: same length; every byte outside {(changedRanges.Count == 0 ? "(no entry)" : string.Join(" + ", changedRanges.Select(e => e.Name)))} identical; changed entries keep offset, size and IV");
+
+        // inFile is the input as parsed before the edit (the writer never edits its arrays: every edit goes to a clone in
+        // DsrByteEditor); the output is parsed from the bytes just re-read from disk instead of reading the file a second time.
+        var outFile = DsrSaveFile.Parse(outRaw, outFull);
+        if (outFile.Problems.Count > 0) fails.AddRange(outFile.Problems.Select(p => "output container: " + p));
+        int same = 0;
+        foreach (var n in inFile.EntryNames)
+        {
+            var a = inFile.Entry(n)!; var b = outFile.Entry(n);
+            if (b == null) { fails.Add($"{n} missing in the output"); continue; }
+            if (built.TryGetValue(n, out var want)) { if (!b.AsSpan().SequenceEqual(want)) fails.Add($"{n} does not decrypt to the plaintext the writer built"); }
+            else if (!a.AsSpan().SequenceEqual(b)) fails.Add($"{n} was not edited but decrypts differently");
+            else same++;
+        }
+        if (fails.Count == 0) ctx.Checks.Add($"output container: every MD5 and length prefix valid; {same} untouched entries decrypt byte-identical to the input; {built.Count} edited entr{(built.Count == 1 ? "y decrypts" : "ies decrypt")} to exactly the built plaintext");
+
+        // Re-read with the reader and compare every planned field.
+        var after = _reader.ReadSlot(outFile, plan.Slot);
+        if (after == null) { fails.Add($"slot {plan.Slot} no longer reads"); return; }
+        var cmp = new List<string>();
+        void Eq<T>(string what, T want, T got) { if (!EqualityComparer<T>.Default.Equals(want, got)) fails.Add($"{what}: planned {want}, read back {got}"); else cmp.Add(what); }
+        Eq("name", plan.Name ?? before.Name, after.Name);
+        if (plan.Stats != null) Eq("stats", string.Join(" ", plan.Stats), string.Join(" ", after.Stats.Select(s => s.Value)));
+        else Eq("stats (unchanged)", string.Join(" ", before.Stats.Select(s => s.Value)), string.Join(" ", after.Stats.Select(s => s.Value)));
+        if (plan.SoulLevel is int sl) Eq("soul level", sl, after.SoulLevel);
+        Eq("souls", plan.Souls ?? before.Souls, after.Souls);
+        Eq("play time", before.PlayTimeSeconds, after.PlayTimeSeconds);
+        Eq("deaths", before.Deaths, after.Deaths);
+        Eq("bosses", string.Join(",", before.BossesDefeated), string.Join(",", after.BossesDefeated));
+        var newWarn = after.Warnings.Except(before.Warnings).ToList();
+        if (newWarn.Count > 0) fails.Add($"the reader warns about the output where it did not about the input: {string.Join(" | ", newWarn)}");
+        if (res != null)
+        {
+            string Sig(ItemCategory cat, int id, int q, int up, string? inf) => $"{cat}:{id}:{q}:{up}:{(string.IsNullOrEmpty(inf) || inf == "Normal" ? "" : inf)}";
+            var want = plan.Items!.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+            var got = after.Inventory.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+            if (!want.SequenceEqual(got))
+                fails.Add($"inventory read back differs from the plan: missing [{string.Join(", ", want.Except(got).Take(8))}], extra [{string.Join(", ", got.Except(want).Take(8))}]");
+            else cmp.Add($"inventory ({got.Count} items)");
+            var c = outFile.Character(plan.Slot)!;
+            for (int j = 0; j < res.Count; j++)
+            {
+                int at = planToRecord![res[j].PlanIndex];
+                var r = Rec.Read(c, at);
+                if (!r.Used || r.Type != res[j].Type || r.Id != (uint)res[j].Stored || r.Qty != (uint)res[j].Quantity || (r.Order & 0xFFF) != at)
+                    fails.Add($"record {at} does not hold {res[j].Label}");
+            }
+            if (plan.Equipped is { } eq)
+            {
+                int? RowOf(int? pi) => pi is int p ? plan.Items![p].Id : null;
+                var lo = after.Equipped!;
+                Eq("R1/R2", $"{RowOf(eq.RightHand.ElementAtOrDefault(0))}/{RowOf(eq.RightHand.ElementAtOrDefault(1))}", $"{lo.RightHand[0]}/{lo.RightHand[1]}");
+                Eq("L1/L2", $"{RowOf(eq.LeftHand.ElementAtOrDefault(0))}/{RowOf(eq.LeftHand.ElementAtOrDefault(1))}", $"{lo.LeftHand[0]}/{lo.LeftHand[1]}");
+                Eq("armour", $"{RowOf(eq.Head)}/{RowOf(eq.Chest)}/{RowOf(eq.Hands)}/{RowOf(eq.Legs)}", $"{lo.Head}/{lo.Chest}/{lo.Hands}/{lo.Legs}");
+                Eq("rings", $"{RowOf(eq.Rings.ElementAtOrDefault(0))}/{RowOf(eq.Rings.ElementAtOrDefault(1))}", $"{lo.Rings[0]}/{lo.Rings[1]}");
+                void Slot(int k, int? pi)
+                {
+                    if (pi is not int p) return;
+                    int at = planToRecord![p];
+                    if (BinaryPrimitives.ReadInt32LittleEndian(c.AsSpan(L.EquipIndex + 4 * k)) != at) fails.Add($"equip slot {SlotName(k)} does not point at record {at}");
+                }
+                Slot(L.SlotR1, eq.RightHand.ElementAtOrDefault(0)); Slot(L.SlotR2, eq.RightHand.ElementAtOrDefault(1));
+                Slot(L.SlotL1, eq.LeftHand.ElementAtOrDefault(0)); Slot(L.SlotL2, eq.LeftHand.ElementAtOrDefault(1));
+                Slot(L.SlotHead, eq.Head); Slot(L.SlotChest, eq.Chest); Slot(L.SlotHands, eq.Hands); Slot(L.SlotLegs, eq.Legs);
+                Slot(L.SlotRing1, eq.Rings.ElementAtOrDefault(0)); Slot(L.SlotRing2, eq.Rings.ElementAtOrDefault(1));
+            }
+            // Structural invariants of the written slot (same rules the input had to pass).
+            int nk = 0, ky = 0, mx = -1;
+            for (int i = 0; i < L.InventoryCapacity; i++) { var r = Rec.Read(c, i); if (r.Used) { mx = i; if (i < L.FistsIndex) ky++; else nk++; } }
+            if (U32(c, L.NonKeyCount) != nk || U32(c, L.KeyCount) != ky) fails.Add("inventory counters do not match the records");
+            if (U32(c, L.InventoryHighWater) < mx) fails.Add("high-water mark below the highest used record");
+            for (int k = 0; k < L.EquipSlotCount; k++)
+            {
+                if (k == L.SlotHair) continue;
+                int idx = BinaryPrimitives.ReadInt32LittleEndian(c.AsSpan(L.EquipIndex + 4 * k)), id = BinaryPrimitives.ReadInt32LittleEndian(c.AsSpan(L.EquipIds + 4 * k));
+                if (idx < 0) { if (id != -1) fails.Add($"equip slot {SlotName(k)}: no index but id {id}"); continue; }
+                var r = Rec.Read(c, idx);
+                if (!r.Used || r.Id != (uint)id) fails.Add($"equip slot {SlotName(k)}: index {idx} does not hold id {id}");
+            }
+            foreach (int k in new[] { L.SlotL1, L.SlotR1, L.SlotL2, L.SlotR2, L.SlotHead, L.SlotChest, L.SlotHands, L.SlotLegs })
+                if (BinaryPrimitives.ReadInt32LittleEndian(c.AsSpan(L.EquipIndex + 4 * k)) < 0) fails.Add($"{SlotName(k)} points at nothing (hands need Fists, armour a bare piece)");
+            var handRecs = new[] { L.SlotL1, L.SlotR1, L.SlotL2, L.SlotR2 }.Select(k => BinaryPrimitives.ReadInt32LittleEndian(c.AsSpan(L.EquipIndex + 4 * k))).ToList();
+            if (handRecs.Distinct().Count() != handRecs.Count) fails.Add("two hand slots point at the same record");
+            for (int i = 0; i < L.QuickSlots; i++)
+                if (BinaryPrimitives.ReadInt32LittleEndian(c.AsSpan(L.QuickIndexCopy + 4 * i)) != BinaryPrimitives.ReadInt32LittleEndian(c.AsSpan(L.EquipIndex + 4 * (L.SlotQuick1 + i))))
+                    fails.Add($"quick-item copy {i + 1} disagrees with the quick slot");
+            cmp.Add("record placement, counters, high-water, equipment pointers, quick-item copy");
+        }
+        var m = outFile.Menu!;
+        int rec = L.MenuRecordBase + L.MenuRecordStride * (plan.Slot - 1);
+        var oc = outFile.Character(plan.Slot)!;
+        Eq("menu record name", after.Name, DsrSaveReader.ReadName(m, rec + L.MenuName));
+        Eq("menu record SL", (uint)after.SoulLevel, U32(m, rec + L.MenuSoulLevel));
+        Eq("menu record souls earned", U32(oc, L.SoulsEarned), U32(m, rec + L.MenuSoulsEarned));
+        if (plan.MakeLastPlayed) Eq("last-played slot", plan.Slot - 1, (int)m[L.MenuLastSlot]);
+        else Eq("last-played byte (unchanged)", inFile.Menu![L.MenuLastSlot], m[L.MenuLastSlot]);
+        // Other characters: their entries are byte-identical (checked above); the reader must still list the same slots.
+        var others0 = _reader.Read(inFile).Where(x => x.Slot != plan.Slot).Select(x => $"{x.Slot}:{x.Name}:{x.SoulLevel}:{x.PlayTimeSeconds}").ToList();
+        var others1 = _reader.Read(outFile).Where(x => x.Slot != plan.Slot).Select(x => $"{x.Slot}:{x.Name}:{x.SoulLevel}:{x.PlayTimeSeconds}").ToList();
+        Eq("other characters (slot:name:SL:play time)", string.Join(" ", others0), string.Join(" ", others1));
+        if (fails.Count == 0) ctx.Checks.Add($"re-read with DsrSaveReader: {string.Join(", ", cmp)} as planned; no new reader warning; menu record in sync");
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    static uint U32(byte[] b, int at) => BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(at));
+
+    static bool SameFile(string a, string b)
+    {
+        try
+        {
+            var fa = new FileInfo(a); var fb = new FileInfo(b);
+            if (!fa.Exists || !fb.Exists) return false;
+            if (fa.Length != fb.Length || fa.LastWriteTimeUtc != fb.LastWriteTimeUtc) return false;
+            return string.Equals(Path.GetFullPath(fa.FullName), Path.GetFullPath(fb.FullName), StringComparison.OrdinalIgnoreCase) ||
+                   (fa.ResolveLinkTarget(true)?.FullName ?? fa.FullName) == (fb.ResolveLinkTarget(true)?.FullName ?? fb.FullName);
+        }
+        catch (IOException) { return false; }
+    }
+}

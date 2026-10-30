@@ -128,4 +128,44 @@ public static class DsrSaveLayout
     public const int Pattern1ToNgPlus = -0xBC0;             // DSRSave web NG_PLUS_RELATIVE_OFFSET; disagrees with alfizari's fixed spot on some saves
     public const int EventFlagRegionSanitySpan = 23156;     // sl2-analyzer DS1_FLAG_SPAN
     public const double EventFlagRegionMaxDensity = 0.05;
+
+    // ---- Used by DsrSaveWriter only (docs/research/write-dsr.md). Same frame: decrypted entry incl. the length prefix. ----
+    // Observed = seen on Michael's DRAKS0005.sl2 (5 characters) and the DSRSave sample; source = named tool.
+    /// <summary>u8 "weapon level": the highest weapon level ever held (DSRSave web Inventory.weaponLevel 0x179, -0x10 frame).
+    /// Observed: equals DSRSave's weapon-level formula over the held weapons on all 6 characters.</summary>
+    public const int WeaponLevel = 0x169;
+    /// <summary>u64 FILETIME of the slot's last save, followed by the ASCII game version "1.03.1" (observed on all 6
+    /// characters; the newest one, 2026-10-29 15:55, is 12 minutes before Michael copied the file). No source.</summary>
+    public const int SaveTimestamp = 0x1A0;
+    public const int SaveVersionText = 0x1A8;
+    /// <summary>i32 equipment arrays: inventory index at <see cref="EquipIndex"/> + 4k, stored id at <see cref="EquipIds"/> + 4k.</summary>
+    public const int EquipIndex = EquipIds - EquipIndexToIds; // 0x298
+    /// <summary>Equipment slot numbers k (DSRSave EQUIPMENT_SLOTS for 0-3; the rest observed on Michael's saves).</summary>
+    public const int SlotL1 = 0, SlotR1 = 1, SlotL2 = 2, SlotR2 = 3, SlotArrow1 = 4, SlotBolt1 = 5, SlotArrow2 = 6, SlotBolt2 = 7,
+        SlotHead = 8, SlotChest = 9, SlotHands = 10, SlotLegs = 11, SlotHair = 12, SlotRing1 = 13, SlotRing2 = 14, SlotQuick1 = 15;
+    public const int QuickSlots = 5, EquipSlotCount = 20;
+    /// <summary>u32 counts of used inventory records: non-key (64+) and key (0-63); then u32 2048 (capacity). Observed exact on
+    /// all 5 of Michael's characters (the DSRSave sample, edited by that editor, does not match).</summary>
+    public const int NonKeyCount = P + 0x350, KeyCount = P + 0x354, CapacityField = P + 0x358;
+    /// <summary>u32 after the inventory array: highest record index in use (DSRSave web updateItemsNumber at 0xE370, -0x10 frame).
+    /// Observed: equals the highest used index on long-played characters; 76 on two fresh Warriors whose highest is 73/74.</summary>
+    public const int InventoryHighWater = InventoryBase + InventoryCapacity * RecordSize; // 0xE360
+    /// <summary>12 x (u32 id, u32) after the high-water mark, all (-1, 0) on every character here. 12 = DS1's attunement slot
+    /// maximum, so probably the attuned spells (inferred; unverified: no character here has a spell).</summary>
+    public const int AttunementCandidate = InventoryHighWater + 4, AttunementCandidateCount = 12;
+    /// <summary>i32 after the attunement candidate, -1 on every character here (perhaps the selected spell; unknown, not written).</summary>
+    public const int AfterAttunement = AttunementCandidate + AttunementCandidateCount * 8; // 0xE3C4
+    /// <summary>6 x i32: copies of the 5 quick-item inventory indices, then the selected one (observed on all 5 characters).</summary>
+    public const int QuickIndexCopy = AfterAttunement + 4; // 0xE3C8
+    /// <summary>Menu entry: u8 index (0-9) of the slot the game saved last (inferred; see write-dsr.md, "Last-played slot").</summary>
+    public const int MenuLastSlot = P + 0x45;
+    /// <summary>Menu record: u32 copy of the character's souls-earned field (+0xE8). Observed equal on all 6 characters.</summary>
+    public const int MenuSoulsEarned = 44;
+    public const int MenuNameBytes = 28; // 13 UTF-16 units + terminator; record +28 is another field (4 on the DSRSave sample)
+    public const int FistsSortKey = 175000; // observed: Fists record order 0x2AB98xxx on every character
+    /// <summary>u32 current / max / base max HP and stamina. Observed on all 6 characters: base = DSRSave VIT_TO_HP[VIT] and
+    /// END_TO_STAMINA[END]; max = base unless an effect applies (MIKEBTC 903 vs 821); current at most max. DSRSave writes
+    /// +0x6C/+0x68 (its 0x7C/0x78) and +0x88 (its 0x98) from those tables. +0x70..+0x78 follow ATN (8 per point, observed,
+    /// no source) and are never written.</summary>
+    public const int HpCurrent = 0x64, HpMax = 0x68, HpBase = 0x6C, StaminaCurrent = 0x80, StaminaMax = 0x84, StaminaBase = 0x88;
 }

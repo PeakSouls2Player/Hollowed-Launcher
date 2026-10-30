@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Timing harness for docs/performance.md, without BenchmarkDotNet: Stopwatch, warmup, 20 measured runs, allocations from
+    GC.GetAllocatedBytesForCurrentThread. Reads COPIES of data/saves (copied to a temp folder first); writes only to that
+    temp folder. Run in Release with dotnet run, configuration Release, project tools/DSCollection.Perf.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DSCollection.Core\DSCollection.Core.csproj" />
+  </ItemGroup>
+
+</Project>

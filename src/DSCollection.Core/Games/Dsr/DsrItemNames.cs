@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 
 namespace DSCollection.Core.Games.Dsr;
@@ -17,26 +18,35 @@ public sealed class DsrItemNames
     public static IReadOnlyList<string> InfusionNames { get; } =
         ["Normal", "Crystal", "Lightning", "Raw", "Magic", "Enchanted", "Divine", "Occult", "Fire", "Chaos"];
 
-    readonly Dictionary<int, string> _weapons = [], _armor = [], _rings = [], _goods = [], _spells = [];
+    readonly Dictionary<int, string> _weapons, _armor, _rings, _goods, _spells;
 
     public string? SourceDirectory { get; }
     public bool Loaded => _weapons.Count > 0;
 
+    static readonly string[] Files = ["EquipParamWeapon.json", "EquipParamProtector.json", "EquipParamAccessory.json", "EquipParamGoods.json", "Magic.json"];
+
+    /// <summary>The five name tables of one row-name folder, loaded once per process (<see cref="RowNameCache"/>).</summary>
+    sealed record Tables(Dictionary<int, string>[] ByFile);
+
     public DsrItemNames(string? rowNamesDirectory = null)
     {
         SourceDirectory = rowNamesDirectory ?? FindDefaultDirectory();
-        if (SourceDirectory == null || !Directory.Exists(SourceDirectory)) { SourceDirectory = null; return; }
-        Load("EquipParamWeapon.json", _weapons);
-        Load("EquipParamProtector.json", _armor);
-        Load("EquipParamAccessory.json", _rings);
-        Load("EquipParamGoods.json", _goods);
-        Load("Magic.json", _spells);
+        if (SourceDirectory == null || !Directory.Exists(SourceDirectory))
+        {
+            SourceDirectory = null;
+            _weapons = _armor = _rings = _goods = _spells = RowNameCache.Empty<string>();
+            return;
+        }
+        string dir = SourceDirectory;
+        var t = RowNameCache.Get(nameof(DsrItemNames), Files.Select(f => Path.Combine(dir, f)),
+            () => new Tables(Files.Select(f => Load(Path.Combine(dir, f))).ToArray()));
+        (_weapons, _armor, _rings, _goods, _spells) = (t.ByFile[0], t.ByFile[1], t.ByFile[2], t.ByFile[3], t.ByFile[4]);
     }
 
-    void Load(string file, Dictionary<int, string> into)
+    static Dictionary<int, string> Load(string path)
     {
-        string path = Path.Combine(SourceDirectory!, file);
-        if (!File.Exists(path)) return;
+        var into = new Dictionary<int, string>();
+        if (!File.Exists(path)) return into;
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
         foreach (var row in doc.RootElement.GetProperty("Entries").EnumerateArray())
         {
@@ -46,6 +56,7 @@ public sealed class DsrItemNames
             if (string.IsNullOrWhiteSpace(name) || name is "UNKNOWN" or "Empty") continue;
             into.TryAdd(row.GetProperty("ID").GetInt32(), name);
         }
+        return into;
     }
 
     /// <summary>A decoded inventory/equipment id.</summary>
@@ -60,6 +71,10 @@ public sealed class DsrItemNames
             case DsrSaveLayout.TypeWeapon:
             {
                 var cat = storedId is >= 2_000_000 and < 2_200_000 ? ItemCategory.Ammo : ItemCategory.Weapon;
+                // Pyromancy Flames keep the level in the hundreds digit (row 1330000 + level*100, "Pyromancy Flame +3" is
+                // row 1330300; DSRSave InventoryItem.upgradeLevel). Report them as base row + level, never as an infusion.
+                if (FlameFamily(storedId) is int flame)
+                    return new(cat, flame, (storedId - flame) / 100, null, _weapons.GetValueOrDefault(flame));
                 if (_weapons.TryGetValue(storedId, out var n) || !Loaded)
                     return new(cat, storedId, 0, InfusionOf(storedId), n);
                 int row = storedId - storedId % 100;
@@ -89,11 +104,59 @@ public sealed class DsrItemNames
     public string? ArmorName(int id) => _armor.GetValueOrDefault(id);
     public string? RingName(int id) => _rings.GetValueOrDefault(id);
 
-    static string? InfusionOf(int weaponRowId)
+    /// <summary>Infusion name of a weapon row (hundreds digit), or null. The Pyromancy Flames and the variant rows of the
+    /// boss/unique weapons (<see cref="IsVariantRow"/>) use the hundreds digit for something else and carry no infusion.</summary>
+    public static string? InfusionOf(int weaponRowId)
     {
+        if (FlameFamily(weaponRowId) != null || IsVariantRow(weaponRowId)) return null;
         int path = weaponRowId % 1000 / 100;
         return path == 0 ? null : InfusionNames[path];
     }
+
+    /// <summary>
+    /// True for a row base + 100..900 of a boss/unique weapon family, where the hundreds digit names a variant row, not an
+    /// infusion: the base (row ending in 000) is not infusable and reinforces to +5 or not at all in DSRSave items.json
+    /// (DsrItemTable, source), and the Smithbox row names call those rows "&lt;weapon&gt; [&lt;other weapon&gt;]" with no infusion
+    /// ("Lifehunt Scythe [Whip]" 1151600, "Golem Axe [Battle Axe]" 704100; observed in data/ref: 19 families, including the
+    /// cursed Greatsword of Artorias 311000-312799). DSRSave items.json lists nine such rows as player items (1151600, 704100,
+    /// 314200 ...). DS1 boss weapons cannot be infused, so reading that digit as an infusion was wrong (it made the writer
+    /// refuse every Items plan for a slot holding one). The Straight Sword Hilt (not infusable but +15, rows named
+    /// "[Crystal]" ...) is not a variant family and keeps the infusion reading.
+    /// </summary>
+    public static bool IsVariantRow(int weaponRowId)
+    {
+        if (weaponRowId is >= ArtoriasCursedFirst and <= ArtoriasCursedLast) return true;
+        if (weaponRowId % 1000 / 100 == 0 || FlameFamily(weaponRowId) != null) return false;
+        return DsrItemTable.FindWeaponFamily(weaponRowId) is { Infusable: false, MaxUpgrade: <= 5 };
+    }
+
+    /// <summary>Greatsword of Artorias (cursed) rows 311000..312700 ("Greatsword of Artorias [Dagger]" ...): not infusions
+    /// (DSRSave isArtoriasCursedRange; one case of <see cref="IsVariantRow"/>).</summary>
+    public const int ArtoriasCursedFirst = 311000, ArtoriasCursedLast = 312799;
+    /// <summary>Pyromancy Flame 1330000 (+0..+15 as rows 1330000 + 100*level) and Ascended 1332000 (+0..+5).</summary>
+    public const int PyromancyFlame = 1330000, AscendedPyromancyFlame = 1332000;
+
+    /// <summary>The flame base row when <paramref name="storedId"/> is a Pyromancy Flame level row, else null.</summary>
+    public static int? FlameFamily(int storedId) => storedId switch
+    {
+        >= PyromancyFlame and <= PyromancyFlame + 1500 when storedId % 100 == 0 => PyromancyFlame,
+        >= AscendedPyromancyFlame and <= AscendedPyromancyFlame + 500 when storedId % 100 == 0 => AscendedPyromancyFlame,
+        _ => null,
+    };
+
+    /// <summary>The stored id of weapon row <paramref name="rowId"/> at <paramref name="level"/> (inverse of <see cref="Decode"/>).</summary>
+    public static int EncodeWeapon(int rowId, int level) => FlameFamily(rowId) is int f && f == rowId ? rowId + 100 * level : rowId + level;
+
+    /// <summary>True when the row-name files list weapon/armor/ring/goods/spell row <paramref name="id"/>.</summary>
+    public bool HasRow(ItemCategory category, int id) => category switch
+    {
+        ItemCategory.Weapon or ItemCategory.Ammo => _weapons.ContainsKey(id),
+        ItemCategory.Armor => _armor.ContainsKey(id),
+        ItemCategory.Ring => _rings.ContainsKey(id),
+        ItemCategory.Spell => _spells.ContainsKey(id),
+        ItemCategory.Goods => _goods.ContainsKey(id) && !_spells.ContainsKey(id),
+        _ => false,
+    };
 
     static string? FindDefaultDirectory() => DsrPaths.FindUp(RelativeDir);
 }
@@ -101,14 +164,5 @@ public sealed class DsrItemNames
 internal static class DsrPaths
 {
     /// <summary>Walks up from the app and current directories to find a repo-relative path.</summary>
-    public static string? FindUp(string relative)
-    {
-        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
-            for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
-            {
-                string candidate = Path.Combine(dir.FullName, relative);
-                if (Directory.Exists(candidate) || File.Exists(candidate)) return candidate;
-            }
-        return null;
-    }
+    public static string? FindUp(string relative) => RepoPaths.FindUp(relative);
 }

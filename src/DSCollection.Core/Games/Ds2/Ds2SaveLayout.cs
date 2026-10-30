@@ -67,4 +67,25 @@ public static class Ds2SaveLayout
     public const int FlagSection = 0x26D34, FlagCategoryStride = 0x4E4, FlagCategoryBytes = 1250;
     /// <summary>u16 bonfireIds[256] (sorted, 0-terminated), then u8 levels[256] at +0x200.</summary>
     public const int BonfireTable = 0x282CC, BonfireLevels = 0x284CC, BonfireCapacity = 256;
+
+    // ---- writer-side layout (docs/research/write-ds2.md; observed on Michael's 4 slots and the alfizari sample's 6)
+    /// <summary>Block header of the inventory block in the character entry: u32 type 0x0A, u32 version 0x6C, u32 size 0x100BC.</summary>
+    public const int InventoryBlockHeader = 0x1E10;
+    /// <summary>Records the writer may use: 3839 in the main list (0x1E30-0x10E20, as sl2-analyzer/alfizari) and 252 in the key list.</summary>
+    public const int InventoryCapacity = (InventoryEnd - InventoryStart) / RecordSize, KeyInventoryCapacity = (KeyInventoryEnd - KeyInventoryStart) / RecordSize;
+    /// <summary>Global record index of key-list record 0 in the equip index table (0x0F00 + k).</summary>
+    public const int KeyIndexBase = 0xF00;
+    /// <summary>
+    /// u16 global record index per equip slot (0xFFFF = empty), 42 entries in this order: R1 L1 R2 L2 R3 L3, head chest hands
+    /// legs, ring 1-4, arrow 1-2, bolt 1-2, quick item 1-10, spell 1-14. Then 8 u16 gesture-shortcut indexes (0x0F00 + key index).
+    /// </summary>
+    public const int EquipIndexTable = 0x11E34, EquipIndexCount = 42, GestureIndexTable = 0x11E88, GestureIndexCount = 8;
+    /// <summary>USER_DATA022's summary record mirrors character bytes 0x190-0x240 (equip ids) at record base - 0xB0.</summary>
+    public const int SummaryEquipMirror = -0xB0, EquipIdsStart = 0x190, EquipIdsLength = 0xB0;
+    /// <summary>Data List block header (u32 type 4, u32 version, u32 size 0x1370) in USER_DATA000 / USER_DATA022.</summary>
+    public const int SummaryBlock = 0x350, Summary2Block = 0x4;
+    /// <summary>u32 at summary block + 0x20: the last-played slot as a 0-based index (inferred from two saves, no source).</summary>
+    public const int SummaryBlockLastSlot = 0x20;
+    public const int NameMaxChars = 13;
+    public const long SoulsMax = 999_999_999;
 }

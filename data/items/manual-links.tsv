@@ -1,0 +1,5 @@
+# Hand links and blocked name matches for ItemCatalogBuilder (read before name matching; each line needs a reason).
+# action: link (game_a id_a and game_b id_b are the same item) | block (never link these two by name).
+# Ids follow the save readers (dsr/ds2/ds3 base ids). After editing: DSC_REGEN_CATALOG=1 dotnet test --filter CatalogFilesAreUpToDate
+# No entries yet: Michael's tables plus the automatic rules (docs/migration.md, "Name matching") cover every case reviewed so far.
+action	game_a	id_a	game_b	id_b	reason

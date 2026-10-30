@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+using DSCollection.Core.Common;
 using SoulsFormats;
 using SoulsFormats.Cryptography;
 
@@ -11,6 +11,7 @@ namespace DSCollection.Core.Games.Ds2;
 /// </summary>
 public sealed class Ds2SaveFile
 {
+    static readonly byte[] Key = SL2Decryptor.GetScholarSaveKey();
     readonly Dictionary<string, byte[]> _entries;
 
     /// <summary>Entries whose stored MD5 did not match MD5(IV + ciphertext), or whose length prefix is impossible.</summary>
@@ -41,31 +42,26 @@ public sealed class Ds2SaveFile
     /// <summary>Opens and decrypts a DS2 SotFS save. Read-only (the file is opened with FileAccess.Read).</summary>
     public static Ds2SaveFile Open(string path)
     {
-        byte[] raw;
-        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        {
-            raw = new byte[fs.Length];
-            fs.ReadExactly(raw);
-        }
-        return Parse(raw, path);
+        return Parse(Sl2Io.ReadAllShared(path), path);
     }
 
     /// <summary>Decrypts an in-memory copy of a DS2 SotFS save.</summary>
     public static Ds2SaveFile Parse(byte[] raw, string path = "")
     {
-        if (raw.Length < 4 || raw[0] != 'B' || raw[1] != 'N' || raw[2] != 'D' || raw[3] != '4')
-            throw new InvalidDataException($"{path}: not a BND4 .sl2 container");
-        var bnd = BND4.Read(raw);
-        var key = SL2Decryptor.GetScholarSaveKey();
+        Sl2Io.RequireBnd4(raw, path);
+        var files = Bnd4Entries.Read(raw);
         var entries = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var problems = new List<string>();
-        foreach (var f in bnd.Files)
+        // MD5 and AES of every entry at once (in parallel); the loop below reports in file order, as before.
+        var decrypted = Sl2Crypto.HashAndDecryptAll(files.Select(f => f.Bytes).ToList(), Key);
+        for (int i = 0; i < files.Count; i++)
         {
-            byte[] enc = f.Bytes;
+            var f = files[i];
+            var enc = f.Bytes.Span;
             if (enc.Length < 48 || (enc.Length - 32) % 16 != 0) { problems.Add($"{f.Name}: {enc.Length} bytes is not hash+IV+AES blocks"); continue; }
-            if (!MD5.HashData(enc.AsSpan(16)).AsSpan().SequenceEqual(enc.AsSpan(0, 16)))
+            if (!decrypted[i].HashOk)
                 problems.Add($"{f.Name}: stored MD5 does not match MD5(IV + ciphertext)");
-            byte[] plain = SL2Decryptor.DecryptSL2File(enc, key);
+            byte[] plain = decrypted[i].Plain!;
             uint len = BitConverter.ToUInt32(plain, 0);
             if (len == 0 || len > plain.Length - 4)
                 problems.Add($"{f.Name}: length prefix {len} does not fit {plain.Length} bytes (wrong key or not a SotFS save?)");

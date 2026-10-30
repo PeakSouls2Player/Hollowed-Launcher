@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DSCollection.Core\DSCollection.Core.csproj" />
+    <!-- The dsc CLI (dsc import / write / migrate tests in Cli/). -->
+    <ProjectReference Include="..\..\src\dsc\dsc.csproj" />
     <!-- Aliased: the server compiles its own copy of the shared contracts. -->
     <ProjectReference Include="..\..\src\DSCollection.Server\DSCollection.Server.csproj" Aliases="server" />
   </ItemGroup>

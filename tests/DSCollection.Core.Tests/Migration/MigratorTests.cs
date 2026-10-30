@@ -1,0 +1,360 @@
+using DSCollection.Core.Migration;
+using DSCollection.Core.Model;
+using DSCollection.Core.Stats;
+using static DSCollection.Core.Tests.Migration.TestData;
+
+namespace DSCollection.Core.Tests.Migration;
+
+/// <summary>Migrator rules on synthetic characters (no saves needed). Ids are the readers' conventions.</summary>
+public class MigratorTests
+{
+    // ---- a DS3 Knight: Long Sword +3 (R1), Lothric Knight Sword (DS3 only), Life Ring, Havel's Ring+2, Knight Helm,
+    //      Titanite Shard x150, Feather Arrow x30, and game-bound items: Estus x3, Ashen Estus, Darksign, a covenant.
+    static readonly InventoryItem LongSword = new(ItemCategory.Weapon, 2010003, 1, 3, null, "Long Sword");
+    static readonly InventoryItem LothricSword = new(ItemCategory.Weapon, 2060000, 1, 0, null, "Lothric Knight Sword");
+    static readonly InventoryItem LifeRing = new(ItemCategory.Ring, 20000, 1);
+    static readonly InventoryItem HavelsPlus2 = new(ItemCategory.Ring, 20022, 1);
+    static readonly InventoryItem KnightHelm = new(ItemCategory.Armor, 19500000, 1);
+    static readonly InventoryItem Shards = new(ItemCategory.Goods, 1000, 150);
+    static readonly InventoryItem Arrows = new(ItemCategory.Ammo, 400400, 30);
+    static readonly InventoryItem Estus = new(ItemCategory.Goods, 151, 3);
+    static readonly InventoryItem Ashen = new(ItemCategory.Goods, 191, 1);
+    static readonly InventoryItem Darksign = new(ItemCategory.Goods, 117, 1);
+    static readonly InventoryItem Covenant = new(ItemCategory.Other, 10060, 1);
+
+    static GameCharacter Ds3Knight() => Character(Game.Ds3, 0, "Knight",
+        [LongSword, LothricSword, LifeRing, HavelsPlus2, KnightHelm, Shards, Arrows, Estus, Ashen, Darksign, Covenant],
+        new Loadout([2010003, null, null], [null, null, null], 19500000, null, null, null, [20000, 20022, 10060, null], []));
+
+    // ---- a DSR Warrior slot to write into: its keys, Estus and Darksign must survive; its Shortsword is another character's.
+    static readonly InventoryItem MasterKey = new(ItemCategory.Goods, 2100, 1);
+    static readonly InventoryItem DsrEstus = new(ItemCategory.Goods, 201, 5);
+    static readonly InventoryItem DsrDarksign = new(ItemCategory.Goods, 117, 1);
+    static readonly InventoryItem DsrShortsword = new(ItemCategory.Weapon, 200000, 1);
+
+    static GameCharacter DsrWarrior() => Character(Game.Dsr, 2, "Warrior", [MasterKey, DsrEstus, DsrDarksign, DsrShortsword],
+        new Loadout([200000, null], [null, null], null, null, null, null, [null, null], []));
+
+    static LauncherCharacter Imported() => M.Import(Ds3Knight(), Game.Ds3, "Knight");
+
+    [Fact]
+    public void ImportSplitsSharedItemsFromGameBoundOnes()
+    {
+        var ch = Imported();
+        Assert.Equal(0, ch.LauncherPoints.Total);                     // the Knight class row itself
+        Assert.Equal(1000, ch.Souls);
+        Assert.Equal(["long-sword", "lothric-knight-sword", "life-ring", "havels-ring-plus-2", "knight-helm", "titanite-shard", "feather-arrow"],
+            ch.Inventory.Select(i => i.Key).ToArray());
+        var native = ch.Vault(Game.Ds3).NativeOnly.Select(n => n.Id).ToHashSet();
+        Assert.True(native.SetEquals([151, 191, 117, 10060]));
+        var sword = ch.Inventory[0];
+        Assert.Equal((Game.Ds3, 2010003, 3), (sword.Native.Game, sword.Native.Id, sword.Native.Level));
+        Assert.Equal(sword.Uid, ch.Loadout.RightHand[0]);
+        Assert.Null(ch.Loadout.Rings[2]);                              // the covenant is game-bound: remembered on the link
+        Assert.Equal(10060, ch.Links[Game.Ds3].NativeEquipped["Ring 3"]);
+    }
+
+    [Fact]
+    public void PlanBackIntoTheSameSlotChangesNothing()
+    {
+        var ch = Imported();
+        var existing = Ds3Knight();
+        var (plan, report) = M.Plan(ch, Game.Ds3, 0, existing);
+        Assert.True(report.Ok, string.Join("; ", report.Problems));
+        Assert.Empty(report.Lossy);
+        Assert.Equal(StatTranslator.StatsOf(existing), plan.Stats);
+        Assert.Equal(existing.SoulLevel, plan.SoulLevel);
+        static string Sig(IEnumerable<(ItemCategory C, int Id, int Q, int U, string? I)> xs) => string.Join(",", xs.OrderBy(x => (x.C, x.Id)).Select(x => $"{x.C}:{x.Id}x{x.Q}+{x.U}{x.I}"));
+        Assert.Equal(Sig(existing.Inventory.Select(i => (i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion))),
+            Sig(plan.Items!.Select(i => (i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion))));
+        var after = AfterWrite(plan, existing);
+        Assert.Equal(existing.Equipped!.RightHand, after.Equipped!.RightHand);
+        Assert.Equal(existing.Equipped.Rings, after.Equipped.Rings);   // covenant re-equipped
+        Assert.Equal(existing.Equipped.Head, after.Equipped.Head);
+    }
+
+    [Fact]
+    public void PlanIntoAnotherGameKeepsItsKeysAndEstusAndReportsEveryLoss()
+    {
+        var ch = Imported();
+        var existing = DsrWarrior();
+        var (plan, report) = M.Plan(ch, Game.Dsr, 2, existing, new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(report.Ok, string.Join("; ", report.Problems));
+        var items = plan.Items!;
+        // Kept exactly: Master Key, Estus x5, Darksign.
+        foreach (var k in new[] { MasterKey, DsrEstus, DsrDarksign })
+            Assert.Contains(items, p => p.Category == k.Category && p.Id == k.Id && p.Quantity == k.Quantity);
+        Assert.Equal(3, report.Kept.Count);
+        // The Warrior's own Shortsword leaves the slot but is kept on the master (Displaced), never lost.
+        Assert.DoesNotContain(items, p => p.Id == 200000);
+        Assert.Contains(report.Committed!.Vault(Game.Dsr).Displaced, d => d.Id == 200000);
+        // DS3 Long Sword +3/10 -> DSR 201000 +5/15 (4.5 rounds up), id keeps the normal path.
+        var sword = items.Single(p => p.CanonicalKey == "long-sword");
+        Assert.Equal((201000, 5, (string?)null), (sword.Id, sword.Upgrade, sword.Infusion));
+        Assert.Contains(report.Lossy, l => l.Kind == "upgrade" && l.Key == "long-sword");
+        // DS3-only items go to the DSR vault with a reason; nothing silently disappears.
+        Assert.Contains(report.Vaulted, v => v.Key == "lothric-knight-sword");
+        Assert.Contains(report.Vaulted, v => v.Key == "life-ring");
+        // Havel's Ring+2 has no DSR row: written as Havel's Ring (lossy), the master keeps the +2.
+        Assert.Contains(items, p => p.Category == ItemCategory.Ring && p.Id == 100);
+        Assert.Contains(report.Lossy, l => l.Kind == "ring tier");
+        // Equipment: R1 Long Sword; Life Ring vaulted -> ring 1 empty; the DS3 covenant is not carried.
+        Assert.Equal(sword, items[plan.Equipped!.RightHand[0]!.Value]);
+        Assert.Null(plan.Equipped.Rings[0]);
+        Assert.Equal(100, items[plan.Equipped.Rings[1]!.Value].Id);
+        Assert.Equal(2, plan.Equipped.RightHand.Length);
+        // Every canonical entry is either written or vaulted.
+        Assert.Equal(ch.Inventory.Count, report.Written.Count + report.Vaulted.Count);
+        // Stats are built on the Warrior row of the target slot.
+        Assert.Equal(StatClassTables.Baseline(Game.Dsr, "Warrior").Stats, plan.Stats);
+    }
+
+    [Fact]
+    public void PlanRefusesAnUnlinkedSlotWithoutItsClassAndPlansNoItemsWithoutTheSlot()
+    {
+        var ch = Imported();
+        var (_, r1) = M.Plan(ch, Game.Dsr, 2, DsrWarrior());
+        Assert.False(r1.Ok);
+        Assert.Contains(r1.Problems, p => p.Contains("TargetClass"));
+        Assert.Null(r1.Committed);
+
+        var (p2, r2) = M.Plan(ch, Game.Dsr, 2, null, new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(r2.Ok);
+        Assert.Null(p2.Items);
+        Assert.Null(p2.Equipped);
+        Assert.NotNull(p2.Stats);
+        Assert.False(r2.Committed!.Links[Game.Dsr].ItemsTracked);
+    }
+
+    [Fact]
+    public void ReadBackFoldsInGameChangesIntoTheMaster()
+    {
+        var ch = Imported();
+        var existing = DsrWarrior();
+        var (plan, report) = M.Plan(ch, Game.Dsr, 2, existing, new MigrationOptions { TargetClass = "Warrior" });
+        var master = report.Committed!;
+        var written = AfterWrite(plan, existing);
+
+        // Play: Long Sword +5 -> +7, 10 shards used, a Claymore found, one STR level, Havel's Ring (stand-in) untouched.
+        var inv = written.Inventory.ToList();
+        int s = inv.FindIndex(i => i.Id == 201000);
+        inv[s] = inv[s] with { Upgrade = 7 };
+        int sh = inv.FindIndex(i => i.Id == 1000);
+        inv[sh] = inv[sh] with { Quantity = inv[sh].Quantity - 10 };
+        inv.Add(new InventoryItem(ItemCategory.Weapon, 301000, 1));
+        var stats = StatTranslator.StatsOf(written);
+        stats[StatTranslator.IndexOf(Game.Dsr, "STR")]++;
+        var played = written with
+        {
+            Inventory = inv,
+            Stats = StatTranslator.StatNames(Game.Dsr).Select((n, i) => new KeyValuePair<string, int>(n, stats[i])).ToArray(),
+            SoulLevel = written.SoulLevel + 1,
+        };
+
+        var rb = M.ReadBackDetailed(master, Game.Dsr, played);
+        Assert.Empty(rb.Problems);
+        Assert.Equal(SyncKind.LevelUp, rb.Stats);
+        var m = rb.Character;
+        Assert.Equal(1, m.LauncherPoints[LauncherStat.Str]);
+        var sword = m.Inventory.Single(i => i.Key == "long-sword");
+        Assert.Equal((Game.Dsr, 201000, 7), (sword.Native.Game, sword.Native.Id, sword.Native.Level));
+        Assert.Equal(140, m.Inventory.Single(i => i.Key == "titanite-shard").Quantity);   // 99 written - 10 used + 51 held back
+        Assert.Contains(m.Inventory, i => i.Key == "claymore" && i.Native.Game == Game.Dsr);
+        // Untouched stand-in: the master still holds Havel's Ring+2 as DS3 stored it.
+        var ring = m.Inventory.Single(i => i.Key == "havels-ring-plus-2");
+        Assert.Equal((Game.Ds3, 20022), (ring.Native.Game, ring.Native.Id));
+        // Vaulted for DSR: still on the master.
+        Assert.Contains(m.Inventory, i => i.Key == "lothric-knight-sword");
+        Assert.True(m.Revision > master.Revision);
+
+        // DS3 was written before the master changed: reading it back now is refused (it would resurrect used items).
+        var stale = M.ReadBackDetailed(m, Game.Ds3, Ds3Knight());
+        Assert.NotEmpty(stale.Problems);
+        Assert.Same(m, stale.Character);
+
+        // Back to DS3: Long Sword +7/15 (DSR) -> +5/10, Lothric Knight Sword comes back exactly, ring is +2 again.
+        var (p3, r3) = M.Plan(m, Game.Ds3, 0, Ds3Knight(), new MigrationOptions { DiscardUnsyncedTargetChanges = true });
+        Assert.True(r3.Ok, string.Join("; ", r3.Problems));
+        Assert.Contains(p3.Items!, p => p.Id == 2010005 && p.Upgrade == 5);
+        Assert.Contains(p3.Items!, p => p.Id == 2060000);
+        Assert.Contains(p3.Items!, p => p.Id == 20022);
+        Assert.Contains(p3.Items!, p => p.Id == 6020000);   // Claymore found in DSR
+        Assert.Contains(p3.Items!, p => p.Id == 151 && p.Quantity == 3);   // DS3 Estus kept from the slot
+    }
+
+    [Fact]
+    public void RoundTripThroughAnotherGameAndBackLosesNothing()
+    {
+        // A -> B -> A without DiscardUnsyncedTargetChanges: DS3 Knight -> DSR (Lothric Knight Sword and Life Ring vaulted,
+        // Havel's Ring+2 as Havel's Ring, 150 shards cut to 99), read back unchanged, then planned into the DS3 slot again.
+        var ch = Imported();
+        var dsr = DsrWarrior();
+        var (p1, r1) = M.Plan(ch, Game.Dsr, 2, dsr, new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(r1.Ok, string.Join("; ", r1.Problems));
+        var rb = M.ReadBackDetailed(r1.Committed!, Game.Dsr, AfterWrite(p1, dsr));
+        Assert.Empty(rb.Problems);
+        Assert.False(rb.Changed, string.Join("; ", rb.Notes));
+        Assert.Equal(150, rb.Character.Inventory.Single(i => i.Key == "titanite-shard").Quantity);
+
+        var original = Ds3Knight();
+        var (p2, r2) = M.Plan(rb.Character, Game.Ds3, 0, original);
+        Assert.True(r2.Ok, string.Join("; ", r2.Problems));
+        Assert.Empty(r2.Vaulted);
+        Assert.Empty(r2.Lossy);
+        static string Sig(IEnumerable<(ItemCategory C, int Id, int Q, int U, string? I)> xs) => string.Join(",", xs.Select(x => $"{x.C}:{x.Id}x{x.Q}+{x.U}{x.I}").Order());
+        Assert.Equal(Sig(original.Inventory.Select(i => (i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion))),
+            Sig(p2.Items!.Select(i => (i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion))));
+        var after = AfterWrite(p2, original);
+        Assert.Equal(original.Equipped!.RightHand, after.Equipped!.RightHand);
+        Assert.Equal(original.Equipped.Rings, after.Equipped.Rings);
+        Assert.Equal(original.Equipped.Head, after.Equipped.Head);
+        // The DSR slot's Shortsword (another character's) stays on the master in the DSR vault.
+        Assert.Contains(r2.Committed!.Vault(Game.Dsr).Displaced, d => d.Id == 200000);
+    }
+
+    [Fact]
+    public void ProgressionRingsStayInTheirSlot()
+    {
+        // DSR Covenant of Artorias (the Abyss) and DS2 King's Ring (King's Gates) are kept in the target slot, never displaced.
+        var ch = Imported();
+        var coa = new InventoryItem(ItemCategory.Ring, 138, 1);
+        var dsr = Character(Game.Dsr, 2, "Warrior", [MasterKey, coa, DsrShortsword]);
+        var (p, r) = M.Plan(ch, Game.Dsr, 2, dsr, new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(r.Ok);
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Ring && i.Id == 138);
+        Assert.DoesNotContain(r.Committed!.Vault(Game.Dsr).Displaced, d => d.Id == 138);
+        var kings = new InventoryItem(ItemCategory.Ring, 40510000, 1);
+        var (p2, r2) = M.Plan(ch, Game.Ds2, 1, Character(Game.Ds2, 1, "Warrior", [kings]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(r2.Ok);
+        Assert.Contains(p2.Items!, i => i.Id == 40510000);
+    }
+
+    [Fact]
+    public void Ds1BossWeaponsAreCatalogItemsAndTheirVariantDigitIsNoInfusion()
+    {
+        // Smough's Hammer 856000 and its variant 856400 (DSRSave items.json; the reader names path 4 "Magic") are one item.
+        var hammer = Catalog.Find(Game.Dsr, ItemCategory.Weapon, 856400);
+        Assert.Equal("smoughs-hammer", hammer?.Item.Key);
+        // DS1 Dragonslayer Spear variant 1051300 ("Raw" by its digit) -> DS3 has no vanilla twin linked: vaulted, not lost.
+        var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 1051300, 1, 3, "Raw"), new InventoryItem(ItemCategory.Weapon, 856400, 1, 2, "Magic")]);
+        var ch = M.Import(dsr, Game.Dsr, "Warrior");
+        Assert.Equal(["dragonslayer-spear-dsr", "smoughs-hammer"], ch.Inventory.Select(i => i.Key).Order().ToArray());
+        var (p, r) = M.Plan(ch, Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
+        Assert.True(r.Ok);
+        Assert.Equal(2, r.Vaulted.Count);
+        Assert.DoesNotContain(r.Lossy, l => l.Kind == "infusion");
+        // Back home they are written exactly as read (origin rule).
+        var (p2, _) = M.Plan(ch, Game.Dsr, 1, dsr);
+        Assert.Contains(p2.Items!, i => i.Id == 856400 && i.Upgrade == 2 && i.Infusion == "Magic");
+    }
+
+    [Fact]
+    public void SpellsThatDs3CannotHoldAreVaulted()
+    {
+        // DS3 has Magic rows for Dark Orb and Combustion but no goods rows (cut): the DSR spells go to the DS3 vault.
+        Assert.Null(Catalog["dark-orb"]!.Ds3.Id);
+        Assert.Null(Catalog["combustion"]!.Ds3.Id);
+        var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Spell, 3710, 1), new InventoryItem(ItemCategory.Spell, 4000, 1)]);
+        var (p, r) = M.Plan(M.Import(dsr, Game.Dsr, "Warrior"), Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
+        Assert.Contains(r.Vaulted, v => v.Key == "dark-orb");
+        Assert.Contains(p.Items!, i => i.Id == 2400000);   // Fireball exists in DS3
+        Assert.DoesNotContain(p.Items!, i => i.Id == 2600000);
+    }
+
+    [Fact]
+    public void PlanRefusesASlotThatChangedSinceTheLastSync()
+    {
+        var ch = Imported();
+        var changed = Ds3Knight() with { Inventory = [.. Ds3Knight().Inventory, new InventoryItem(ItemCategory.Weapon, 6020000, 1)] };
+        var (_, r) = M.Plan(ch, Game.Ds3, 0, changed);
+        Assert.False(r.Ok);
+        Assert.Contains(r.Problems, p => p.Contains("changed since"));
+        var (p2, r2) = M.Plan(ch, Game.Ds3, 0, changed, new MigrationOptions { DiscardUnsyncedTargetChanges = true });
+        Assert.True(r2.Ok);
+        // The Claymore picked up in the slot leaves it but is kept in the DS3 vault, never lost.
+        Assert.DoesNotContain(p2.Items!, i => i.Id == 6020000);
+        Assert.Single(r2.Committed!.Vault(Game.Ds3).Displaced, d => d.Id == 6020000);
+    }
+
+    [Fact]
+    public void ModItemsFollowTheOptions()
+    {
+        // A DS2 Heide Knight Sword has no vanilla DS3 twin, only a Bonfire Collection row.
+        var ds2 = Character(Game.Ds2, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 1320000, 1, 4)]);
+        var ch = M.Import(ds2, Game.Ds2, "Warrior");
+        var target = Character(Game.Ds3, 0, "Knight", [Estus]);
+        var (p, r) = M.Plan(ch, Game.Ds3, 0, target, new MigrationOptions { TargetClass = "Knight" });
+        Assert.True(r.Ok);
+        Assert.Contains(p.Items!, i => i.Id == 40220000 && i.Upgrade == 0);       // level not written: mod encoding unverified
+        Assert.Contains(r.NeedsInGameCheck, c => c.Contains("Bonfire Collection"));
+        Assert.Contains(r.Lossy, l => l.Key == "heide-knight-sword" && l.Kind == "upgrade");
+        var (p2, r2) = M.Plan(ch, Game.Ds3, 0, target, new MigrationOptions { TargetClass = "Knight", AllowModItems = false });
+        Assert.DoesNotContain(p2.Items!, i => i.Id == 40220000);
+        Assert.Contains(r2.Vaulted, v => v.Key == "heide-knight-sword");
+
+        // A DSR Drake Sword exists in DS2 only as an inferred Echoes id: vaulted unless asked for.
+        var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 211000, 1)]);
+        var ch2 = M.Import(dsr, Game.Dsr, "Warrior");
+        var t2 = Character(Game.Ds2, 1, "Warrior", []);
+        var (_, r3) = M.Plan(ch2, Game.Ds2, 1, t2, new MigrationOptions { TargetClass = "Warrior" });
+        Assert.Contains(r3.Vaulted, v => v.Key == "drake-sword" && v.Reason.Contains("inferred"));
+        var (p4, _) = M.Plan(ch2, Game.Ds2, 1, t2, new MigrationOptions { TargetClass = "Warrior", WriteInferredModIds = true });
+        Assert.Contains(p4.Items!, i => i.Id == 7211000);
+    }
+
+    [Fact]
+    public void InfusionsMapThroughTheTable()
+    {
+        // DSR Lightning Battle Axe +3 (path max 5) -> DS3 Lightning (index 8) +6/10.
+        var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 701200, 1, 3, "Lightning")]);
+        var ch = M.Import(dsr, Game.Dsr, "Warrior");
+        var (p, r) = M.Plan(ch, Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
+        var axe = p.Items!.Single(i => i.CanonicalKey == "battle-axe");
+        Assert.Equal((7010806, 6, "Lightning"), (axe.Id, axe.Upgrade, axe.Infusion));
+        // DSR Crystal has no DS3 equivalent (DS3 Crystal is INT magic): dropped, reported.
+        var dsr2 = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 701100, 1, 2, "Crystal")]);
+        var (p2, r2) = M.Plan(M.Import(dsr2, Game.Dsr, "Warrior"), Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
+        Assert.Equal(7010004, p2.Items!.Single(i => i.CanonicalKey == "battle-axe").Id);   // 2/5 of the path -> +4/10, no infusion
+        Assert.Contains(r2.Lossy, l => l.Kind == "infusion");
+    }
+
+    [Fact]
+    public void JsonRoundTripsAndIsVersioned()
+    {
+        var ch = Imported();
+        string json = ch.ToJson();
+        Assert.Contains("\"format\": \"dscollection-launcher-character\"", json);
+        Assert.Contains("\"formatVersion\": 1", json);
+        var back = LauncherCharacter.FromJson(json);
+        Assert.Equal(json, back.ToJson());
+        Assert.Equal(ch.Inventory.Count, back.Inventory.Count);
+        Assert.True(back.Links.ContainsKey(Game.Ds3));
+
+        Assert.Throws<InvalidDataException>(() => LauncherCharacter.FromJson(json.Replace("\"formatVersion\": 1", "\"formatVersion\": 99")));
+        Assert.Throws<InvalidDataException>(() => LauncherCharacter.FromJson(json.Replace("dscollection-launcher-character", "something-else")));
+        var broken = LauncherCharacter.FromJson(json);
+        broken.Inventory.Add(new LauncherItem { Uid = broken.Inventory[0].Uid, Key = "x" });
+        Assert.Throws<InvalidDataException>(() => LauncherCharacter.FromJson(broken.ToJson()));
+
+        string path = Path.Combine(Path.GetTempPath(), $"dsc-launcher-{Guid.NewGuid():N}.json");
+        try { ch.Save(path); Assert.Equal(json, LauncherCharacter.Load(path).ToJson()); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ImportRefusesStatsThatDoNotAddUp()
+    {
+        var bad = Ds3Knight() with { SoulLevel = 50 };
+        Assert.Throws<MigrationRefusedException>(() => M.Import(bad, Game.Ds3, "Knight"));
+    }
+
+    [Fact]
+    public void PlanNeverChangesTheMasterItWasGiven()
+    {
+        var ch = Imported();
+        string before = ch.ToJson();
+        M.Plan(ch, Game.Dsr, 2, DsrWarrior(), new MigrationOptions { TargetClass = "Warrior" });
+        M.ReadBack(ch, Game.Ds3, Ds3Knight());
+        Assert.Equal(before, ch.ToJson());
+    }
+}

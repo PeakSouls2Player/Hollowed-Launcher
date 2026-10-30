@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using DSCollection.Core.Common;
 using SoulsFormats;
 
 namespace DSCollection.Core.Games.Dsr;
@@ -37,32 +38,25 @@ public sealed class DsrSaveFile
     /// <summary>Opens and decrypts a DSR save. Read-only.</summary>
     public static DsrSaveFile Open(string path)
     {
-        byte[] raw;
-        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        {
-            raw = new byte[fs.Length];
-            fs.ReadExactly(raw);
-        }
-        return Parse(raw, path);
+        return Parse(Sl2Io.ReadAllShared(path), path);
     }
 
     /// <summary>Decrypts an in-memory copy of a DSR save.</summary>
     public static DsrSaveFile Parse(byte[] raw, string path = "")
     {
-        if (raw.Length < 4 || raw[0] != 'B' || raw[1] != 'N' || raw[2] != 'D' || raw[3] != '4')
-            throw new InvalidDataException($"{path}: not a BND4 .sl2 container");
+        Sl2Io.RequireBnd4(raw, path);
         var problems = new List<string>();
-        List<(string Name, byte[] Bytes)> files;
+        List<(string Name, ReadOnlyMemory<byte> Bytes)> files;
         try
         {
-            files = [.. BND4.Read(raw).Files.Select(f => (f.Name, f.Bytes))];
+            files = [.. Bnd4Entries.Read(raw).Select(f => (f.Name, f.Bytes))];
         }
         catch (Exception ex) when (raw.Length == DsrSaveLayout.FileSize)
         {
             problems.Add($"SoulsFormats could not read the BND4 header ({ex.Message}); used the fixed DSR geometry 0x2C0 + i*0x60030 instead");
             files = [];
             for (int i = 0; i < DsrSaveLayout.EntryCount; i++)
-                files.Add((DsrSaveLayout.EntryName(i), raw.AsSpan(DsrSaveLayout.FirstEntryDataOffset + i * DsrSaveLayout.EntryStride, DsrSaveLayout.EntryStride).ToArray()));
+                files.Add((DsrSaveLayout.EntryName(i), raw.AsMemory(DsrSaveLayout.FirstEntryDataOffset + i * DsrSaveLayout.EntryStride, DsrSaveLayout.EntryStride)));
         }
 
         if (files.Count != DsrSaveLayout.EntryCount)
@@ -71,13 +65,17 @@ public sealed class DsrSaveFile
             problems.Add("BND4 version field is not all zero (sl2-analyzer tells DSR from PtDE by an all-zero version)");
 
         var entries = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, enc) in files)
+        // MD5 and AES of every entry at once (in parallel); the loop below reports in file order, as before.
+        var decrypted = Sl2Crypto.HashAndDecryptAll(files.Select(f => f.Bytes).ToList(), DsrSaveCrypto.KeySpan);
+        for (int i = 0; i < files.Count; i++)
         {
+            var (name, encMem) = files[i];
+            var enc = encMem.Span;
             string n = System.IO.Path.GetFileName(name);
             if (enc.Length < 48 || (enc.Length - 32) % 16 != 0) { problems.Add($"{n}: {enc.Length} bytes is not MD5 + IV + AES blocks"); continue; }
             if (enc.Length != DsrSaveLayout.EntryStride) problems.Add($"{n}: entry is {enc.Length:X} bytes, expected 0x{DsrSaveLayout.EntryStride:X}");
-            if (!DsrSaveCrypto.HashMatches(enc)) problems.Add($"{n}: stored MD5 does not match MD5(IV + ciphertext)");
-            byte[] plain = DsrSaveCrypto.DecryptEntry(enc);
+            if (!decrypted[i].HashOk) problems.Add($"{n}: stored MD5 does not match MD5(IV + ciphertext)");
+            byte[] plain = decrypted[i].Plain!;
             int len = DsrSaveCrypto.DataLength(plain);
             if (len <= 0 || len > plain.Length - 4)
                 problems.Add($"{n}: length prefix {len} does not fit {plain.Length} bytes (wrong key, or not a DSR save?)");

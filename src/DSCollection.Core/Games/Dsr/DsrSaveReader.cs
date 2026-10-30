@@ -41,6 +41,9 @@ public sealed class DsrSaveReader : ISaveReader
     /// <summary>(starting SL, sum of the 8 starting attributes) per class, from docs/research/stats-dsr.md (2 wikis agree).</summary>
     static readonly (int Sl, int Sum)[] ClassStart = [(4, 86), (5, 86), (3, 86), (5, 86), (4, 86), (4, 86), (3, 82), (1, 84), (2, 84), (6, 88)];
 
+    /// <summary>(starting SL, sum of the 8 starting attributes) of class id 0-9, or null for another id.</summary>
+    public static (int Sl, int Sum)? ClassStartOf(int classId) => classId >= 0 && classId < ClassStart.Length ? ClassStart[classId] : null;
+
     /// <summary>One warning per layout field group, added to every character until the layout is checked on one of Michael's saves.</summary>
     public static IReadOnlyList<string> UnverifiedLayoutWarnings { get; } =
     [
@@ -378,7 +381,7 @@ public sealed class DsrSaveReader : ISaveReader
 
     static int Byte(byte[] b, int at) => at >= 0 && at < b.Length ? b[at] : -1;
 
-    static string ReadName(byte[] b, int at)
+    internal static string ReadName(byte[] b, int at)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < L.NameMaxChars + 1 && at + 2 * i + 2 <= b.Length && at >= 0; i++)

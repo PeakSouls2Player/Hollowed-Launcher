@@ -1,4 +1,5 @@
 using DSCollection.Core.Model;
+using DSCollection.Core.Common;
 
 namespace DSCollection.Core.Games.Ds3;
 
@@ -275,14 +276,5 @@ public sealed class Ds3SaveReader : ISaveReader
         return rows;
     }
 
-    static string? FindUp(string relative)
-    {
-        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
-            for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
-            {
-                string candidate = Path.Combine(dir.FullName, relative);
-                if (File.Exists(candidate)) return candidate;
-            }
-        return null;
-    }
+    static string? FindUp(string relative) => RepoPaths.FindUp(relative, RepoPaths.Kind.File);
 }

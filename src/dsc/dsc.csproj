@@ -14,7 +14,7 @@
   </PropertyGroup>
 
   <!--
-    Reference data the readers look up at run time (boss tables, Smithbox row names, Michael's DS2->DS3 row tables).
+    Reference data the readers, writers and migrator look up at run time (boss tables, Smithbox row names, Michael's DS2->DS3 row tables, the item catalog).
     Copied next to dsc.exe under the same repo-relative paths (data/...), so the tool runs from any directory.
     Save files (data/saves) are never copied.
   -->
@@ -22,6 +22,8 @@
     <None Include="..\..\data\bosses\*.tsv" LinkBase="data\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\*.tsv" LinkBase="data\ref" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The item catalog dsc import / write / migrate use (Migrator, ItemCatalog.RelativePath). -->
+    <None Include="..\..\data\items\master-items.tsv;..\..\data\items\conversions.tsv" LinkBase="data\items" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

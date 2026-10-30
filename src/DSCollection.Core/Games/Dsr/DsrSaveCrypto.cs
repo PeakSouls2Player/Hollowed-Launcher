@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
+using DSCollection.Core.Common;
 using SoulsFormats.Cryptography;
 
 namespace DSCollection.Core.Games.Dsr;
@@ -22,16 +22,18 @@ public static class DsrSaveCrypto
     public static byte[] GetKey() => (byte[])Key.Clone();
 
     /// <summary>True if the entry's first 16 bytes equal MD5 of the rest (IV + ciphertext).</summary>
-    public static bool HashMatches(byte[] entry) =>
-        entry.Length >= 32 && MD5.HashData(entry.AsSpan(16)).AsSpan().SequenceEqual(entry.AsSpan(0, 16));
+    public static bool HashMatches(byte[] entry) => Sl2Crypto.HashMatches(entry);
 
     /// <summary>Decrypts one entry. The result keeps the 4-byte length prefix (offsets in <see cref="DsrSaveLayout"/> assume it).</summary>
     public static byte[] DecryptEntry(byte[] entry)
     {
         if (entry.Length < 48 || (entry.Length - 32) % 16 != 0)
             throw new InvalidDataException($"{entry.Length} bytes is not MD5 + IV + whole AES blocks");
-        return SL2Decryptor.DecryptSL2File(entry, Key);
+        return Sl2Crypto.Decrypt(entry, Key);
     }
+
+    /// <summary>The DSR key without a copy, for the shared <see cref="Sl2Crypto"/> helpers.</summary>
+    internal static ReadOnlySpan<byte> KeySpan => Key;
 
     /// <summary>The length prefix of a decrypted entry.</summary>
     public static int DataLength(byte[] plain) => plain.Length >= 4 ? BinaryPrimitives.ReadInt32LittleEndian(plain) : -1;
