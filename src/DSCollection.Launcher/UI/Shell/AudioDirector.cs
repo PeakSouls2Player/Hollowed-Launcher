@@ -17,6 +17,9 @@ public partial class AudioDirector : Node
     AudioStreamPlayer _ambience = null!, _ui = null!;
     AudioStream _move = null!, _confirm = null!, _travel = null!;
     Game? _world;
+    // The track that is playing: the world's own, or the locked one.
+    Game? _track;
+    Game? _lock;
     bool _ambienceOn = true;
 
     public override void _Ready()
@@ -51,6 +54,11 @@ public partial class AudioDirector : Node
         SetBus("Music", ui.MusicVolume);
         SetBus("Effects", ui.EffectsVolume);
         _ambienceOn = ui.BonfireAmbience;
+        if (_lock != ui.MusicLock)
+        {
+            _lock = ui.MusicLock;
+            if (_world is Game w) Crossfade(_lock ?? w);
+        }
         if (_ambienceOn && !_ambience.Playing) _ambience.Play();
         if (!_ambienceOn) _ambience.Stop();
     }
@@ -63,12 +71,18 @@ public partial class AudioDirector : Node
         AudioServer.SetBusMute(i, linear <= 0.001f);
     }
 
-    /// <summary>Crossfades to the world's music. Same world: nothing.</summary>
+    /// <summary>Crossfades to the world's music (or keeps the locked track). Same track: nothing.</summary>
     public void PlayWorld(Game game)
     {
-        if (_world == game) return;
         _world = game;
-        var stream = ThemeAssets.Music(game);
+        Crossfade(_lock ?? game);
+    }
+
+    void Crossfade(Game track)
+    {
+        if (_track == track) return;
+        _track = track;
+        var stream = ThemeAssets.Music(track);
         var (incoming, outgoing) = _a.Playing && _a.VolumeDb > SilentDb + 1 ? (_b, _a) : (_a, _b);
         var tween = CreateTween().SetParallel();
         if (outgoing.Playing)
@@ -93,10 +107,9 @@ public partial class AudioDirector : Node
 
     public void Restore()
     {
-        var w = _world;
-        _world = null;
+        _track = null;
         _ambience.VolumeDb = -14;
-        if (w is Game g) PlayWorld(g);
+        if (_world is Game g) PlayWorld(g);
     }
 
     public void Move() => Play(_move, -8);

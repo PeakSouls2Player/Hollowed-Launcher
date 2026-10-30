@@ -35,6 +35,8 @@ public sealed class UiSettings
     public float MasterVolume { get; set; } = 0.8f;
     public float MusicVolume { get; set; } = 0.7f;
     public float EffectsVolume { get; set; } = 0.6f;
+    /// <summary>One world's music everywhere (Settings, Sound); null: each world plays its own, crossfaded as you switch.</summary>
+    public DSCollection.Core.Model.Game? MusicLock { get; set; }
     /// <summary>The world last chosen on Home; the backdrop and music open on it.</summary>
     public DSCollection.Core.Model.Game World { get; set; } = DSCollection.Core.Model.Game.Ds3;
     /// <summary>The player has picked Cross Mode or Classic once; until then the first Travel asks (PlayModeChooser).</summary>

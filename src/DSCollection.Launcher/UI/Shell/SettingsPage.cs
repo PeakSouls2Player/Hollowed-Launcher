@@ -62,6 +62,7 @@ public partial class SettingsPage : Control
         Slider(sound, "Music", _ui.MusicVolume, v => _ui.MusicVolume = v);
         Slider(sound, "Effects", _ui.EffectsVolume, v => _ui.EffectsVolume = v);
         Toggle(sound, "Bonfire crackle", _ui.BonfireAmbience, v => _ui.BonfireAmbience = v);
+        MusicLock(sound);
 
         var launch = Section(left, "Travel");
         Toggle(launch, "Skip logos and title screen in game", _ui.AutoBoot, v => _ui.AutoBoot = v,
@@ -151,6 +152,22 @@ public partial class SettingsPage : Control
         mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
             ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync. How it works on Home shows what this moves on this PC."
             : "Your one character travels between the worlds: its save is written before each game starts and read back after. How it works on Home compares it with Classic.";
+
+    /// <summary>Music: each world's own (crossfaded on a switch), or one world's track kept everywhere.</summary>
+    void MusicLock(VBoxContainer box)
+    {
+        var worlds = new DSCollection.Core.Model.Game?[] { null, DSCollection.Core.Model.Game.Dsr, DSCollection.Core.Model.Game.Ds2, DSCollection.Core.Model.Game.Ds3 };
+        var row = Ui.HBox(16);
+        var name = Ui.Label("Music", "BodyLabel");
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(name);
+        var pick = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
+        foreach (var w in worlds) pick.AddItem(w is { } g ? $"Always {WorldStyle.For(g).Realm}" : "Each world's own");
+        pick.Selected = Array.IndexOf(worlds, _ui.MusicLock);
+        pick.ItemSelected += i => { _ui.MusicLock = worlds[(int)i]; Commit(); };
+        row.AddChild(pick);
+        box.AddChild(row);
+    }
 
     /// <summary>The frame rate cap for all three games (dscboot [fps], docs/research/fps-unlock.md).</summary>
     void FrameRateCap(VBoxContainer box)
