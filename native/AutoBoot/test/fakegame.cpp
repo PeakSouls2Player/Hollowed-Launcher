@@ -30,6 +30,10 @@ static uint8_t g_code[256] = {
     // Look-alike site (as on 1.15.2) that must stay untouched: same 20 bytes, then [rsp+20h]
     0xe8, 5, 6, 7, 8, 0x90, 0x4d, 0x8b, 0xc7, 0x49, 0x8b, 0xd4, 0x48, 0x8b, 0xc8, 0xe8, 5, 6, 7, 8,
     0xc7, 0x44, 0x24, 0x20, 0x01, 0x00, 0x00, 0x00,
+    0xcc, 0xcc, 0xcc, 0xcc,
+    // DSR WorldChrManImp (offset 120): 48 8b 0d rel32 0f 28 f1 48 85 c9 74 xx 48 89 7c; PlayerIns at +0x68.
+    // Copy the exe to DarkSoulsRemastered.exe to test the DSR flow (no loading flag, no logo patch).
+    0x48, 0x8b, 0x0d, 0, 0, 0, 0, 0x0f, 0x28, 0xf1, 0x48, 0x85, 0xc9, 0x74, 0x05, 0x48, 0x89, 0x7c,
 };
 
 static void SetRel(int at, int instrLen, const void* target) {
@@ -41,6 +45,7 @@ int main() {
     g_worldChrMan = (uintptr_t)g_worldChrManObj;
     SetRel(0, 7, &g_worldChrMan);
     SetRel(40, 7, (uint8_t*)g_loadingFlag + 1);
+    SetRel(120, 7, &g_worldChrMan);
 
     HMODULE xi = LoadLibraryW(L"xinput1_3.dll");
     auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
@@ -74,6 +79,7 @@ int main() {
         else if (phase == Loading && GetTickCount64() - loadStart > 2000) {
             phase = World; g_loadingFlag[0] = 0;
             memcpy(g_worldChrManObj + 0x80, &g_playerIns, sizeof(g_playerIns));
+            memcpy(g_worldChrManObj + 0x68, &g_playerIns, sizeof(g_playerIns));  // DSR
         }
         if (phase != before) printf("FAKEGAME t=%llu %s\n", GetTickCount64() - start, names[phase]);
         if (phase == Menu && alphaInMenu < 0) alphaInMenu = alphaOf();
