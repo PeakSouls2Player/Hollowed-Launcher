@@ -43,9 +43,10 @@ public partial class CharacterView : SubViewportContainer
             OwnWorld3D = true,
             TransparentBg = true,
             Msaa3D = Viewport.Msaa.Msaa4X,
-            ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa,
+            ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled,
             HandleInputLocally = false,
-            RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+            Size = new Vector2I(2, 2),
         };
         AddChild(_viewport);
 
@@ -57,7 +58,7 @@ public partial class CharacterView : SubViewportContainer
             AmbientLightColor = new Color("8a8170"),
             AmbientLightEnergy = 0.45f,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
-            SsaoEnabled = true,
+            SsaoEnabled = false,
             SsaoRadius = 0.6f,
             SsaoIntensity = 1.4f,
         };
@@ -203,6 +204,17 @@ public partial class CharacterView : SubViewportContainer
 
     public override void _Process(double delta)
     {
+        // A hidden or collapsed page gives the viewport a size near zero, and Godot's SSAO and screen-space AA fail
+        // on that every frame. Stop rendering while tiny; turn the effects on only once the stage is a real size.
+        var size = Size;
+        bool tiny = size.X < 8 || size.Y < 8;
+        _viewport.RenderTargetUpdateMode = tiny ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+        bool big = size.X >= 64 && size.Y >= 64;
+        if (_env.SsaoEnabled != big) _env.SsaoEnabled = big;
+        var aa = big ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        if (_viewport.ScreenSpaceAA != aa) _viewport.ScreenSpaceAA = aa;
+        if (tiny) return;
+
         // Ease the camera instead of snapping, so turning and zooming feel weighted.
         float k = 1f - Mathf.Exp(-10f * (float)delta);
         if (_idleSpin && !_dragging) _targetYaw += 0.35f * (float)delta;
