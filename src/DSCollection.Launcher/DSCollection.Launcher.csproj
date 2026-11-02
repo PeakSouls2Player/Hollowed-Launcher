@@ -10,6 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>DSCollection.Launcher</RootNamespace>
+    <Version>0.9.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,17 +18,18 @@
     <ProjectReference Include="..\DSCollection.Launcher.Model\DSCollection.Launcher.Model.csproj" />
   </ItemGroup>
 
-  <!-- Reference data the readers and the preview look up at run time, copied next to the assembly like dsc does. -->
+  <!--
+    Reference data the readers, the UI and the preview look up at run time (DataFiles.FindUp / RepoPaths.FindUp walk up
+    from the assembly), copied next to the assembly like dsc does: every tracked data/* folder except the gitignored test
+    saves and the dev-only notes and generator tools.
+  -->
   <ItemGroup>
-    <None Include="..\..\data\bosses\*.tsv" LinkBase="data\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\data\ref\poses\bosses\*.tsv" LinkBase="data\ref\poses\bosses" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\data\npcs\*.tsv" LinkBase="data\npcs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\data\ref\*.tsv" LinkBase="data\ref" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\data\ref\rownames\**\*.json" LinkBase="data\ref\rownames" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\data\planner\*.tsv" LinkBase="data\planner" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\data\ref\paramdefs\**\*.xml" LinkBase="data\ref\paramdefs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\**\*" Exclude="..\..\data\saves\**;..\..\data\ref\michael-code\**;..\..\data\items\standard\tools\**;..\..\data\**\*.md" LinkBase="data" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The skip-logos/title boot DLL (native/AutoBoot), found next to the assembly by LauncherRoot.FindBootDll. -->
     <None Include="..\..\native\AutoBoot\prebuilt\dscboot.dll" Link="dscboot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Shipped next to dscboot.dll: GameBooter reads the DS3 casts table and stages the DSR/DS2 frame rate unlocks + INI templates from there. -->
+    <None Include="..\..\native\AutoBoot\prebuilt\dscboot-casts.tsv;..\..\native\AutoBoot\prebuilt\dsc-fps-*.dll;..\..\native\AutoBoot\prebuilt\*-FPS-Unlock.ini" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
