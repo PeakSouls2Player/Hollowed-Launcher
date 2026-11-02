@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
+using DSCollection.Launcher.UI.Shell;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
@@ -181,10 +182,15 @@ public partial class LauncherRoot
         // An overlay coming up: a short drop and a fade, no curtain.
         _chrome.Position = new Vector2(_chrome.Position.X, _ui.ReduceMotion ? 0 : -36);
         _chrome.Modulate = new Color(1, 1, 1, 0);
-        var tween = CreateTween().SetParallel();
+        _chromeTween?.Kill();
+        var tween = _chromeTween = CreateTween().SetParallel();
         tween.TweenProperty(_chrome, "position:y", 0f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         tween.TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
     }
+
+    // The pages sliding in or away over the game: one at a time, so opening and closing in quick turns never leaves a
+    // slide-away finishing (and handing the screen to the game) after the launcher came up again.
+    Tween? _chromeTween;
 
     /// <summary>Back to game inside the launcher: pages slide away, the game fills the screen again.</summary>
     void BackToEmbeddedGame(bool tellGame = true)
@@ -192,7 +198,8 @@ public partial class LauncherRoot
         if (!_inGame) return;
         _inGame = false;
         SetInGameLook(false);
-        var tween = CreateTween();
+        _chromeTween?.Kill();
+        var tween = _chromeTween = CreateTween();
         tween.Parallel().TweenProperty(_chrome, "position:y", _ui.ReduceMotion ? 0f : -36f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
         tween.Parallel().TweenProperty(_chrome, "modulate:a", 0f, OverGameFade);
         tween.TweenCallback(Callable.From(() =>
@@ -230,14 +237,22 @@ public partial class LauncherRoot
         }
         // Travelling on: the old game closes before the next one's boot is watched; stay fullscreen under the curtain
         // for the whole trip.
-        if (!_embedWatching && !_launching && _embedSavedModeKept)
-        {
-            _embedSavedModeKept = false;
-            var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : _embedSavedMode;
-            if (DisplayServer.WindowGetMode() != mode) DisplayServer.WindowSetMode(mode);
-        }
+        if (!_embedWatching && !_launching) RestoreEmbedWindowMode();
         DisplayServer.WindowMoveToForeground();
         GetWindow().GrabFocus();
+    }
+
+    /// <summary>
+    /// The launcher goes back to the window mode it had before the game (a windowed launcher was fullscreen only for the
+    /// game): when the game closes, or when a trip stops before any game came up (LaunchCurtain.Halted).
+    /// </summary>
+    void RestoreEmbedWindowMode()
+    {
+        if (!_embedSavedModeKept) return;
+        _embedSavedModeKept = false;
+        var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : _embedSavedMode;
+        if (DisplayServer.WindowGetMode() != mode) DisplayServer.WindowSetMode(mode);
+        GD.Print($"Embed: window back to {mode}");
     }
 
     /// <summary>A game is running, booting, or about to be adopted: the launcher's music stays out.</summary>
@@ -246,18 +261,22 @@ public partial class LauncherRoot
     bool _previewGame;
 
     /// <summary>
-    /// Back from a game: the curtain covers at once (the launcher has not drawn since the game came on screen), then
-    /// lifts off Home as the music fades back in.
+    /// Back from a game: the curtain covers at once (the launcher has not drawn since the game came on screen) and reads
+    /// "Returning to the Hub"; once those words are up the music starts its 2 s fade back in, and the curtain lifts off
+    /// Home so that both end together (words up 0.45 s, held 0.7 s, lift 1.3 s).
     /// </summary>
     void ReturnFromGame()
     {
-        _curtain.Cover();
-        GetTree().CreateTimer(0.35).Timeout += () =>
+        _curtain.Cover(_embedGame);
+        GD.Print($"Curtain: returning to the hub from {_embedGame?.ToString() ?? "a game"}");
+        GetTree().CreateTimer(LaunchCurtain.ReturnWordsSeconds).Timeout += () =>
         {
-            // A new trip started meanwhile: its own curtain goes on.
-            if (_launching) return;
-            _curtain.Uncover();
-            _audio.SetGameActive(false);
+            // A new trip started meanwhile: its own curtain goes on, the music stays out.
+            if (!_launching) _audio.SetGameActive(false, 2f);
+        };
+        GetTree().CreateTimer(LaunchCurtain.ReturnWordsSeconds + 0.7).Timeout += () =>
+        {
+            if (!_launching) _curtain.Uncover();
         };
     }
 

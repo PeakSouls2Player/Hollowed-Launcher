@@ -327,6 +327,15 @@ public partial class LauncherRoot : Control
         _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
         // The music stays out while a game is on (it came up, or is still coming up); a trip that went nowhere brings it back.
         _curtain.Closed += () => { _launching = false; if (!GameSessionActive) _audio.SetGameActive(false); };
+        // A halted trip with no game left: the music comes back with the reason (not only once it is dismissed), and a
+        // launcher that was a window goes back to one behind the black. Deferred: the failed launch ends its embedding
+        // right after the curtain shows why.
+        _curtain.Halted += () => Callable.From(() =>
+        {
+            if (GameSessionActive) return;
+            _audio.SetGameActive(false);
+            RestoreEmbedWindowMode();
+        }).CallDeferred();
 
         _roster.Changed += UpdateCharacterChip;
         _roster.Changed += RecordJourney;
@@ -415,6 +424,9 @@ public partial class LauncherRoot : Control
         // game "closing" at 24 s (the return curtain, the music fading in). The music level is logged every 0.25 s.
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "1")
             PreviewGameSession();
+        // DSC_PREVIEW_GAMEACTIVE=handoff: the whole hand-off without a game (LauncherRoot.HandoffPreview.cs).
+        else if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "handoff")
+            PreviewHandoff();
 
         // DSC_PREVIEW_MODE_GUIDE=1 opens Home's Cross / Classic guide (for screenshots); DSC_MODE_GUIDE_SCROLL=pixels scrolls it.
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE_GUIDE") == "1")
@@ -804,26 +816,63 @@ public partial class LauncherRoot : Control
 
     /// <summary>
     /// Where the journey ends: the bonfire the character last rested at and its warp-menu picture, when the save and
-    /// the game's bonfire table know it (DS3 for now). Null name = the realm.
+    /// the game's bonfire table know it. Null name = the realm.
     /// </summary>
     (string? Name, Texture2D? Picture) TravelPlace(Game game)
     {
-        if (WarpPlace(game) is { } warp) return warp;
-        if (_settings.PlayMode == PlayMode.Classic || game != Game.Ds3 || _roster.Of(game)?.Character.LastBonfire is not int saved) return (null, null);
-        var images = BonfiresPage.Images(_settings);
-        if (!images.IsCompletedSuccessfully || images.Result is not { } table || table.RowOfLastBonfire(saved) is not int row) return (null, null);
-        string? name = DSCollection.Launcher.Model.Journey.JourneyAtlas.Default.BonfireName(game, row);
-        return (name, table.ImageOf(row) is int image ? BonfiresPage.Picture(table, image) : null);
+        var (name, _, picture) = TravelDestination(game);
+        return (name, picture);
+    }
+
+    /// <summary>
+    /// The bonfire a trip ends at (picked on the Bonfires page, or where the save last rested), the area it is in, and its
+    /// warp-menu picture. DS3 keeps a BonfireWarpParam row through the game's bonfire table; DS2 a MapObjectBonfireParam
+    /// id and DSR the bonfire's entity id, both named by data/difficulty/bonfires.tsv (DSR: its 21 warp bonfires).
+    /// </summary>
+    (string? Name, string? Area, Texture2D? Picture) TravelDestination(Game game)
+    {
+        var atlas = DSCollection.Launcher.Model.Journey.JourneyAtlas.Default;
+        if (_warp is { } pick && WarpPlace(game) is { } warp) return (warp.Name, atlas.AreaOfBonfire(game, pick.Bonfire.Id), warp.Picture);
+        if (_settings.PlayMode == PlayMode.Classic || _roster.Of(game)?.Character.LastBonfire is not int saved) return (null, null, null);
+        if (game == Game.Ds3)
+        {
+            var images = BonfiresPage.Images(_settings);
+            if (!images.IsCompletedSuccessfully || images.Result is not { } table || table.RowOfLastBonfire(saved) is not int row) return (null, null, null);
+            return (atlas.BonfireName(game, row), atlas.AreaOfBonfire(game, row), table.ImageOf(row) is int image ? BonfiresPage.Picture(table, image) : null);
+        }
+        if (atlas.BonfireName(game, saved) is not { } name) return (AreaNear(game, saved), null, null);
+        return (name, atlas.AreaOfBonfire(game, saved), game == Game.Ds2 ? BonfiresPage.PictureOfBonfire(_settings, game, saved) : null);
+    }
+
+    static IReadOnlyList<DSCollection.Core.Difficulty.BonfireTier>? _bonfireTable;
+
+    /// <summary>
+    /// The area of a bonfire the table does not list (DSR's bonfires outside the warp menu, e.g. 1302962 in the
+    /// Catacombs): the nearest listed bonfire in the same map block (same thousand, within 20), as the Map page places it.
+    /// </summary>
+    static string? AreaNear(Game game, int id)
+    {
+        try { _bonfireTable ??= DSCollection.Core.Difficulty.TierTable.Load().Bonfires; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException) { _bonfireTable = []; }
+        return _bonfireTable.Where(b => b.Game == game && b.Id / 1000 == id / 1000 && Math.Abs(b.Id - id) <= 20)
+            .MinBy(b => Math.Abs(b.Id - id)) is { } near ? DSCollection.Launcher.Model.Journey.JourneyAtlas.Area(near.Area) : null;
     }
 
     void BeginTravel(Game game)
     {
-        var (place, picture) = TravelPlace(game);
+        var (place, area, picture) = TravelDestination(game);
+        // Under the bonfire's name: its area (when the bonfire is not named after it) and the realm.
+        string realm = WorldStyle.For(game).Realm;
+        string? detail = place == null ? null
+            : area is { Length: > 0 } && !string.Equals(area, place, StringComparison.OrdinalIgnoreCase) ? $"{area}  ·  {realm}" : realm;
         // Classic: the curtain names the edition, not a bonfire (the game opens at its own title screen).
-        if (_settings.PlayMode == PlayMode.Classic) place = $"{ModeStyle.Short(game)}  ·  Classic Mode";
-        // The card shows the destination's own items: DS3's from its catalog, DS2's and DS1's from their games' text.
-        var items = game == Game.Ds3 ? LaunchCurtain.Ds3Items(_roster.Home?.Character.Inventory) : _codex.LoadingItems(game);
-        _curtain.Begin(game, place, items, picture);
+        if (_settings.PlayMode == PlayMode.Classic) (place, detail) = ($"{ModeStyle.Short(game)}  ·  Classic Mode", null);
+        // The card shows the destination's own items: DS3's the character holds, from its catalog; DS2's and DS1's (and
+        // DS3's while its catalog is still being read) from their games' own text.
+        var items = game == Game.Ds3 ? LaunchCurtain.Ds3Items(_roster.Home?.Character.Inventory).ToList() : [];
+        if (items.Count == 0) items = _codex.LoadingItems(game);
+        GD.Print($"Curtain: travelling to {place ?? realm} ({detail ?? "-"}; saved bonfire {_roster.Of(game)?.Character.LastBonfire?.ToString() ?? "none"}), {items.Count} items");
+        _curtain.Begin(game, place, items, picture, detail);
     }
 
     static void RegisterInput()

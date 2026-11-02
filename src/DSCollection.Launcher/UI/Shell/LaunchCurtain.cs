@@ -64,8 +64,9 @@ public partial class LaunchCurtain : Control
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }
     TextureRect _placeEmblem = null!;
-    Label _place = null!, _status = null!, _itemName = null!, _itemKind = null!, _itemLore = null!, _failTitle = null!, _failText = null!;
+    Label _caption = null!, _place = null!, _placeDetail = null!, _status = null!, _itemName = null!, _itemKind = null!, _itemLore = null!, _failTitle = null!, _failText = null!;
     TextureRect _icon = null!;
+    PanelContainer _iconFrame = null!;
     readonly ColorRect[] _embers = new ColorRect[4];
     Button _back = null!;
 
@@ -74,8 +75,23 @@ public partial class LaunchCurtain : Control
     double _itemClock;
     string _placeName = "";
     bool _halted;
+    // The curtain's own fade (in, lift, cover): a new one stops the last, so a quick fail-and-return never fights it.
+    Tween? _fade;
+    // The item each world's last loading screen opened with: the next trip there opens with another.
+    static readonly Dictionary<Game, string> LastFirst = new();
+
+    /// <summary>
+    /// How long the curtain takes to come up: as long as the music's fade-out (AudioDirector.SetGameActive(true, 2)),
+    /// black first (1.1 s, so it is up before the launch's 1.2 s mark), then the words.
+    /// </summary>
+    public const float BlackSeconds = 1.1f, ContentSeconds = 0.9f;
+
+    /// <summary>The words of the way back come up this fast over the black.</summary>
+    public const float ReturnWordsSeconds = 0.45f;
 
     public event Action? Closed;
+    /// <summary>The trip stopped and the curtain shows why (the launcher may bring its music back).</summary>
+    public event Action? Halted;
 
     public override void _Ready()
     {
@@ -100,9 +116,9 @@ public partial class LaunchCurtain : Control
         var top = Ui.VBox(4);
         top.AnchorLeft = 0.07f; top.AnchorTop = 0.08f; top.AnchorRight = 0.93f;
         _content.AddChild(top);
-        var travelling = Ui.Label("TRAVELLING TO", "Caption");
-        travelling.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
-        top.AddChild(travelling);
+        _caption = Ui.Label("TRAVELLING TO", "Caption");
+        _caption.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
+        top.AddChild(_caption);
         _place = new Label();
         _place.AddThemeFontOverride("font", LauncherTheme.Display);
         _place.AddThemeFontSizeOverride("font_size", 38);
@@ -113,6 +129,12 @@ public partial class LaunchCurtain : Control
         placeRow.AddChild(_placeEmblem);
         placeRow.AddChild(_place);
         top.AddChild(placeRow);
+        // The area the bonfire is in and the realm ("Undead Parish  ·  Lordran"), or where the way back comes from.
+        _placeDetail = new Label();
+        _placeDetail.AddThemeFontOverride("font", LauncherTheme.SerifItalic);
+        _placeDetail.AddThemeFontSizeOverride("font_size", 19);
+        _placeDetail.AddThemeColorOverride("font_color", LauncherTheme.AccentDim);
+        top.AddChild(_placeDetail);
         top.AddChild(Ui.Rule(300));
 
         // Middle: an item and its lore, as the games' loading screens show one.
@@ -122,7 +144,7 @@ public partial class LaunchCurtain : Control
         card.Alignment = BoxContainer.AlignmentMode.Center;
         middle.AddChild(card);
         _card = card;
-        var iconFrame = new PanelContainer { CustomMinimumSize = new Vector2(232, 232), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var iconFrame = _iconFrame = new PanelContainer { CustomMinimumSize = new Vector2(232, 232), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         iconFrame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = new Color(0.05f, 0.045f, 0.04f, 0.9f), BorderColor = LauncherTheme.Border,
@@ -135,6 +157,8 @@ public partial class LaunchCurtain : Control
             CustomMinimumSize = new Vector2(216, 216),
         };
         iconFrame.AddChild(_icon);
+        // An item whose picture is not there shows its words alone, not an empty frame.
+        _icon.VisibilityChanged += () => _iconFrame.Visible = _icon.Visible;
         card.AddChild(iconFrame);
         var words = Ui.VBox(8);
         words.CustomMinimumSize = new Vector2(620, 0);
@@ -253,8 +277,11 @@ public partial class LaunchCurtain : Control
     /// Starts the journey to <paramref name="game"/>: <paramref name="place"/> names where (a bonfire or the realm),
     /// <paramref name="items"/> are that world's items shown while it loads.
     /// </summary>
-    public void Begin(Game game, string? place = null, IEnumerable<CurtainItem>? items = null, Texture2D? picture = null)
+    public void Begin(Game game, string? place = null, IEnumerable<CurtainItem>? items = null, Texture2D? picture = null, string? detail = null)
     {
+        _fade?.Kill();
+        _lifting = false;
+        _caption.Text = "TRAVELLING TO";
         _backdrop.Texture = picture;
         var style = WorldStyle.For(game);
         var mat = (ShaderMaterial)_flame.Material;
@@ -263,6 +290,9 @@ public partial class LaunchCurtain : Control
         _placeName = string.IsNullOrWhiteSpace(place) ? style.Realm : place;
         _place.Text = _placeName.ToUpperInvariant();
         _placeEmblem.Texture = GameEmblem.For(game);
+        _placeEmblem.Visible = true;
+        _placeDetail.Text = detail ?? "";
+        _placeDetail.Visible = !string.IsNullOrEmpty(detail);
         _halted = false;
         _failBox.Visible = false;
         SetStatus("Preparing your character", 0);
@@ -272,16 +302,23 @@ public partial class LaunchCurtain : Control
         // A different item each journey, like the games' loading screens.
         var rng = new Random();
         for (int i = _items.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (_items[i], _items[j]) = (_items[j], _items[i]); }
+        // Not the one the last trip there opened with.
+        if (_items.Count > 1 && LastFirst.TryGetValue(game, out var last) && _items[0].Name == last)
+            (_items[0], _items[^1]) = (_items[^1], _items[0]);
+        if (_items.Count > 0) LastFirst[game] = _items[0].Name;
         _itemIndex = 0;
         _itemClock = 0;
         _card.Visible = _items.Count > 0;
+        _card.Modulate = Colors.White;
         if (_items.Count > 0) ShowItem(_items[0]);
 
+        // Already black (a trip on over the way back still showing): only the words come up, no flash of clear.
+        bool black = Visible && _black.Color.A > 0.99f;
         Visible = true;
         _content.Modulate = new Color(1, 1, 1, 0);
-        var t = CreateTween();
-        t.TweenProperty(_black, "color:a", 1f, 0.9f).SetTrans(Tween.TransitionType.Sine);
-        t.TweenProperty(_content, "modulate:a", 1f, 0.8f).SetTrans(Tween.TransitionType.Sine);
+        _fade = CreateTween();
+        if (!black) _fade.TweenProperty(_black, "color:a", 1f, BlackSeconds).SetTrans(Tween.TransitionType.Sine);
+        _fade.TweenProperty(_content, "modulate:a", 1f, ContentSeconds).SetTrans(Tween.TransitionType.Sine);
     }
 
     /// <summary>A launch log line (save sync, starting the game). Shown in words a player reads, not the raw line.</summary>
@@ -327,25 +364,39 @@ public partial class LaunchCurtain : Control
     /// The game closed: plain black at once, in the very frame the launcher draws again (no stale or half-drawn frame),
     /// lifted by <see cref="Uncover"/>. Over a curtain that is already up (a trip under way) it does nothing.
     /// </summary>
-    public void Cover()
+    public void Cover(Game? from = null)
     {
         if (Visible) return;
+        _fade?.Kill();
         _halted = true;
         _card.Visible = false;
         _failBox.Visible = false;
+        // The way back reads like the way there: "Returning to the Hub", from the world just left, the bonfire still lit.
+        _caption.Text = "RETURNING TO";
+        _place.Text = "THE HUB";
+        _placeEmblem.Visible = false;
+        _placeDetail.Text = from is Game g ? $"from {WorldStyle.For(g).Realm}" : "";
+        _placeDetail.Visible = from != null;
+        _backdrop.Texture = null;
+        ((ShaderMaterial)_flame.Material).SetShaderParameter("flare", 0f);
+        SetStatus("", 0);
         _content.Modulate = new Color(1, 1, 1, 0);
         _black.Color = new Color(_black.Color, 1f);
         Visible = true;
+        _fade = CreateTween();
+        _fade.TweenProperty(_content, "modulate:a", 1f, ReturnWordsSeconds).SetTrans(Tween.TransitionType.Sine);
     }
 
-    /// <summary>Fades a <see cref="Cover"/> away; <see cref="Closed"/> follows.</summary>
+    /// <summary>Fades a <see cref="Cover"/> away (the words, then the black); <see cref="Closed"/> follows.</summary>
     public void Uncover()
     {
-        if (!Visible || _failBox.Visible) return;
-        // Only the black: there is no content to fade first.
-        var t = CreateTween();
-        t.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
-        t.TweenCallback(Callable.From(() => { Visible = false; Closed?.Invoke(); }));
+        if (!Visible || _failBox.Visible || _lifting) return;
+        _lifting = true;
+        _fade?.Kill();
+        _fade = CreateTween();
+        _fade.TweenProperty(_content, "modulate:a", 0f, 0.4f);
+        _fade.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
+        _fade.TweenCallback(Callable.From(() => { _lifting = false; Visible = false; Closed?.Invoke(); }));
     }
 
     void Halt(string message)
@@ -355,7 +406,26 @@ public partial class LaunchCurtain : Control
         _failBox.Visible = true;
         _failText.Text = message;
         SetStatus("", 0);
+        // A halt before the curtain finished coming up: the reason shows at once, over full black.
+        if (_content.Modulate.A < 1f || _black.Color.A < 1f)
+        {
+            _fade?.Kill();
+            _fade = CreateTween().SetParallel();
+            _fade.TweenProperty(_black, "color:a", 1f, 0.3f);
+            _fade.TweenProperty(_content, "modulate:a", 1f, 0.3f);
+        }
         _back.GrabFocus();
+        Halted?.Invoke();
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        // B / Esc on a halted journey: the same as Return to the bonfire (A presses the focused button).
+        if (Visible && _failBox.Visible && e.IsActionPressed("ui_cancel"))
+        {
+            AcceptEvent();
+            Lift();
+        }
     }
 
     void SetStatus(string text, int lit)
@@ -409,12 +479,19 @@ public partial class LaunchCurtain : Control
         t.TweenProperty(_card, "modulate:a", 1f, 0.8f);
     }
 
+    bool _lifting;
+
     void Lift()
     {
-        var t = CreateTween();
-        t.TweenProperty(_content, "modulate:a", 0f, 0.4f);
-        t.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
-        t.TweenCallback(Callable.From(() => { Visible = false; Closed?.Invoke(); }));
+        // Twice (a click and B, or a double press): one lift, one Closed.
+        if (_lifting) return;
+        _lifting = true;
+        _fade?.Kill();
+        _back.ReleaseFocus();
+        _fade = CreateTween();
+        _fade.TweenProperty(_content, "modulate:a", 0f, 0.4f);
+        _fade.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
+        _fade.TweenCallback(Callable.From(() => { _lifting = false; _failBox.Visible = false; Visible = false; Closed?.Invoke(); }));
     }
 
     const string BackdropCode = """
