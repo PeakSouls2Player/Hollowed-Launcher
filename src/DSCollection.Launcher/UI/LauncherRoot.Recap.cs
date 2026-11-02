@@ -36,7 +36,7 @@ public partial class LauncherRoot
         _roster.Changed += () => Callable.From(ShowRecapIfBack).CallDeferred();
 
         // DSC_PREVIEW_RECAP=1 (one trip) or =2 (a trip chain) shows sample trips without touching recap.json (screenshots).
-        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_RECAP") is { Length: > 0 } preview)
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_RECAP") is { Length: > 0 } preview)
         {
             GetTree().CreateTimer(1.5).Timeout += () => _recapCard.Open(PreviewTrips(preview == "2"));
             return;

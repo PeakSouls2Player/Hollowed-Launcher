@@ -239,7 +239,7 @@ public partial class CodexPage : Control
             if (IsInstanceValid(target)) TryLoadPicture(title, game, target);
         _pendingPictures.Clear();
         // Screenshots without a person at the screen: DSC_CODEX=wiki:<search> | lore[:<name>] | npc picks what shows.
-        if (System.Environment.GetEnvironmentVariable("DSC_CODEX") is { Length: > 0 } shot)
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_CODEX") is { Length: > 0 } shot)
         {
             // A named page or entry is looked up in all three worlds, whichever one Home last showed.
             if (shot.StartsWith("wiki:") || shot.StartsWith("lore:"))
@@ -253,13 +253,13 @@ public partial class CodexPage : Control
         }
         // DSC_CODEX_PAGE=<title> opens that wiki page (any world); DSC_CODEX_SHEET=<folder> shoots a sample of the
         // pages with 3D models and quits. Both with DSC_PAGE=Codex.
-        if (System.Environment.GetEnvironmentVariable("DSC_CODEX_PAGE") is { Length: > 0 } openTitle)
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_CODEX_PAGE") is { Length: > 0 } openTitle)
         {
             _game = null;
             SelectWorldButton();
             OpenWikiPage(openTitle, null);
         }
-        if (System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET") is { Length: > 0 } sheet) SheetRun(sheet);
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET") is { Length: > 0 } sheet) SheetRun(sheet);
     }
 
     /// <summary>

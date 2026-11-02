@@ -97,10 +97,17 @@ public partial class PlannerPage : Control
         if (BuildPlan.LoadDraft() is { } draft) _plan = draft;
         else if (_current != null) _plan.Points = _current;
         // DSC_PLAN=<plan.json> opens a plan at start (for screenshots) and leaves the draft alone.
-        if (System.Environment.GetEnvironmentVariable("DSC_PLAN") is { Length: > 0 } planFile && File.Exists(planFile))
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PLAN") is { Length: > 0 } planFile && File.Exists(planFile))
         {
-            _plan = BuildPlan.FromJson(File.ReadAllText(planFile));
-            _keepDraft = false;
+            try
+            {
+                _plan = BuildPlan.FromJson(File.ReadAllText(planFile));
+                _keepDraft = false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+            {
+                GD.PushWarning($"DSC_PLAN: could not read {planFile}: {ex.Message}");
+            }
         }
         _name.Text = _plan.Name;
         _twoHand.SetPressedNoSignal(_plan.TwoHand);

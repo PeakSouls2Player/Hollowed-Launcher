@@ -13,7 +13,7 @@ namespace DSCollection.Launcher.UI.Inventory;
 /// </summary>
 public static class RequirementsView
 {
-    static readonly Dictionary<string, int>? PreviewStats = ParsePreview(System.Environment.GetEnvironmentVariable("DSC_PREVIEW_STATS"));
+    static readonly Dictionary<string, int>? PreviewStats = DevHooks.Enabled ? ParsePreview(System.Environment.GetEnvironmentVariable("DSC_PREVIEW_STATS")) : null;
 
     /// <summary>
     /// The character whose stats the X and the YOU row use. DSC_PREVIEW_STATS="STR=6,DEX=8" sets those stats for one run

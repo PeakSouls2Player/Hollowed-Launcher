@@ -105,7 +105,7 @@ public partial class LauncherRoot
         }
 
         // DSC_OVERLAY_PREVIEW=1 shows the in-game state without a game (for screenshots): over the current window.
-        if (System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW") == "1")
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW") == "1")
         {
             _overlayPreview = true;
             GetTree().CreateTimer(1.5).Timeout += () =>

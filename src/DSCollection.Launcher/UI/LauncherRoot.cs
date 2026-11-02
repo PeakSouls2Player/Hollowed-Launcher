@@ -308,7 +308,7 @@ public partial class LauncherRoot : Control
             }).CallDeferred();
         };
         // DSC_PREVIEW_JOURNEY_TOAST=1 shows the card without earning anything (for screenshots).
-        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
             GetTree().CreateTimer(1.0).Timeout += () => toast.Announce(preview.Title, preview.Description);
         AddRecapCard();
         // First run: choose which of DS3's Collection characters becomes the shared one (LauncherRoot.Bind.cs).
@@ -409,11 +409,11 @@ public partial class LauncherRoot : Control
         }
 
         // DSC_PREVIEW_PLAYMODE=1 opens "How will you play?" as the first Travel would (for screenshots).
-        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_PLAYMODE") == "1")
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_PLAYMODE") == "1")
             GetTree().CreateTimer(0.5).Timeout += () => OpenPlayModeChooser(_world);
 
         // DSC_PREVIEW_CURTAIN=1 shows the travel curtain without launching anything (for screenshots).
-        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CURTAIN") == "1")
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CURTAIN") == "1")
             GetTree().CreateTimer(6).Timeout += () =>
             {
                 BeginTravel(_world);
@@ -423,14 +423,14 @@ public partial class LauncherRoot : Control
         // DSC_PREVIEW_GAMEACTIVE=1 plays a game session without a game (for checking the fades): a trip's curtain and the
         // music fading out at 6 s, the curtain lifting at 12 s, the in-game launcher up at 16 s and back at 20 s, then the
         // game "closing" at 24 s (the return curtain, the music fading in). The music level is logged every 0.25 s.
-        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "1")
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "1")
             PreviewGameSession();
         // DSC_PREVIEW_GAMEACTIVE=handoff: the whole hand-off without a game (LauncherRoot.HandoffPreview.cs).
         else if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "handoff")
             PreviewHandoff();
 
         // DSC_PREVIEW_MODE_GUIDE=1 opens Home's Cross / Classic guide (for screenshots); DSC_MODE_GUIDE_SCROLL=pixels scrolls it.
-        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE_GUIDE") == "1")
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE_GUIDE") == "1")
             GetTree().CreateTimer(5).Timeout += () =>
             {
                 _home.OpenGuide();
