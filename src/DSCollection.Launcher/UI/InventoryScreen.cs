@@ -138,7 +138,7 @@ public partial class InventoryScreen : Control
         _equip.Visible = _unequip.Visible = !classic;
         if (_loadouts.GetParent() is Control loadouts) loadouts.Visible = !classic;
         // Back in Cross Mode the shared character is drawn on the body last chosen below the stage.
-        if (!classic && _presentation.First(kv => kv.Value.ButtonPressed).Key is var shown && shown != _view.Presentation) SetPresentation(shown);
+        if (!classic && _presentation.FirstOrDefault(kv => kv.Value.ButtonPressed) is { Value: not null, Key: var shown } && shown != _view.Presentation) SetPresentation(shown);
         UpdateGameButtons();
     }
 

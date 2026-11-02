@@ -92,7 +92,7 @@ public partial class LoadoutsPanel : VBoxContainer, IPadHints, IPadActions
             case "save": SaveNew(); break;
             case "row": FocusChip(first); break;
             case "menu" when first != null:
-                var chip = _byChip.First(kv => ReferenceEquals(kv.Value, first)).Key;
+                if (_byChip.FirstOrDefault(kv => ReferenceEquals(kv.Value, first)).Key is not { } chip) break;
                 chip.GrabFocus();
                 PadAction(PadButton.Y);
                 break;
