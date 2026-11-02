@@ -1,0 +1,105 @@
+# Builds the Windows beta: dotnet build, Godot export ("Windows Desktop" in src\DSCollection.Launcher\export_presets.cfg),
+# then data\, the native DLLs, the notices and a README into out\beta\DSCollection-<version>\, zipped next to it.
+#
+#   powershell -ExecutionPolicy Bypass -File tools\package-beta.ps1 [-Godot <path to Godot .NET exe>] [-Dotnet <dotnet.exe>]
+#
+# Needs the Godot 4.7.2 .NET export templates installed (Editor > Manage Export Templates).
+[CmdletBinding()]
+param(
+    [string]$Godot,
+    [string]$Dotnet
+)
+$ErrorActionPreference = 'Stop'
+
+$Root = Split-Path -Parent $PSScriptRoot
+$Project = Join-Path $Root 'src\DSCollection.Launcher'
+
+# Version from LauncherRoot.CollectionVersion, so the folder name matches what the launcher shows.
+$match = Select-String -Path (Join-Path $Project 'UI\LauncherRoot.cs') -Pattern 'CollectionVersion\s*=\s*"([^"]+)"' | Select-Object -First 1
+if (-not $match) { throw 'CollectionVersion not found in UI\LauncherRoot.cs' }
+$Version = $match.Matches[0].Groups[1].Value
+
+# dotnet: -Dotnet, PATH, then Michael's SDK. Godot finds it through PATH and DOTNET_ROOT.
+if (-not $Dotnet) {
+    $cmd = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($cmd) { $Dotnet = $cmd.Source } else { $Dotnet = 'C:\Modding\EchoesOfLordran\workspace\tools\dotnet\dotnet.exe' }
+}
+if (-not (Test-Path $Dotnet)) { throw "dotnet not found ($Dotnet). Pass -Dotnet." }
+$env:DOTNET_ROOT = Split-Path -Parent $Dotnet
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+
+# Godot: -Godot, else the .NET editor under C:\Modding\tools\godot-4.7.2-mono (the _console exe waits and shows the log).
+if (-not $Godot) {
+    $exes = Get-ChildItem 'C:\Modding\tools\godot-4.7.2-mono' -Recurse -Filter 'Godot*mono*.exe' -ErrorAction SilentlyContinue
+    $pick = $exes | Where-Object { $_.Name -like '*_console.exe' } | Select-Object -First 1
+    if (-not $pick) { $pick = $exes | Select-Object -First 1 }
+    if ($pick) { $Godot = $pick.FullName }
+}
+if (-not $Godot -or -not (Test-Path $Godot)) { throw 'Godot .NET editor not found under C:\Modding\tools\godot-4.7.2-mono. Pass -Godot.' }
+
+$OutRoot = Join-Path $Root 'out\beta'
+$Stage = Join-Path $OutRoot "DSCollection-$Version"
+$Zip = "$Stage.zip"
+if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force }
+if (Test-Path $Zip) { Remove-Item $Zip -Force }
+New-Item -ItemType Directory -Path $Stage | Out-Null
+
+Write-Host "== Building $Version with $Dotnet"
+& $Dotnet build (Join-Path $Project 'DSCollection.Launcher.csproj') -c ExportRelease
+if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)" }
+
+Write-Host "== Exporting with $Godot"
+$exe = Join-Path $Stage 'DSCollection.exe'
+$p = Start-Process -FilePath $Godot -ArgumentList @('--headless', '--path', "`"$Project`"", '--export-release', '"Windows Desktop"', "`"$exe`"") -NoNewWindow -Wait -PassThru
+if ($p.ExitCode -ne 0) { throw "Godot export failed ($($p.ExitCode))" }
+# Godot exits 0 even when the C# part of the export fails, so check the assemblies are there.
+$dataDir = Get-ChildItem $Stage -Directory -Filter 'data_DSCollection.Launcher_*' | Select-Object -First 1
+if (-not (Test-Path $exe) -or -not $dataDir -or -not (Test-Path (Join-Path $dataDir.FullName 'DSCollection.Launcher.dll'))) {
+    throw 'Export incomplete: DSCollection.exe or data_DSCollection.Launcher_*\DSCollection.Launcher.dll missing (see the Godot log above).'
+}
+
+Write-Host '== Copying data, native DLLs and notices'
+# The export already puts these next to DSCollection.Launcher.dll (csproj CopyToPublishDirectory); a copy next to the
+# exe as well means the launcher finds them whichever folder it starts looking from.
+Copy-Item (Join-Path $Root 'data') (Join-Path $Stage 'data') -Recurse
+foreach ($dev in @('saves', 'ref\michael-code', 'items\standard\tools')) {
+    $d = Join-Path $Stage "data\$dev"
+    if (Test-Path $d) { Remove-Item $d -Recurse -Force }
+}
+Get-ChildItem (Join-Path $Stage 'data') -Recurse -Filter '*.md' | Remove-Item -Force
+$prebuilt = Join-Path $Root 'native\AutoBoot\prebuilt'
+foreach ($f in @('dscboot.dll', 'dscboot-casts.tsv', 'dsc-fps-dsr.dll', 'dsc-fps-ds2.dll', 'DSR-FPS-Unlock.ini', 'DS2-FPS-Unlock.ini')) {
+    Copy-Item (Join-Path $prebuilt $f) $Stage
+}
+Copy-Item (Join-Path $Root 'THIRD-PARTY-NOTICES.txt') $Stage
+
+@"
+Dark Souls Hollowed Collection $Version (beta)
+==============================================
+
+One character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.
+
+Requirements
+- Windows 10 or 11, 64-bit.
+- Your own Steam copies of the games. No game files ship with this launcher.
+
+Run
+- Unzip the whole folder anywhere (keep every file together) and start DSCollection.exe.
+- Settings live in %LocalAppData%\DSCollection.
+
+Beta notes
+- Back up your saves before playing:
+    DSR: Documents\NBGI\DARK SOULS REMASTERED
+    DS2: %AppData%\DarkSoulsII
+    DS3: %AppData%\DarkSoulsIII
+- Windows may warn about an unrecognised app (the build is unsigned): More info > Run anyway.
+- Report problems with what you clicked, which game, and a screenshot.
+
+Licenses: see THIRD-PARTY-NOTICES.txt. Dark Souls is a trademark of FromSoftware / Bandai Namco; this is an
+unofficial fan project.
+"@ | Set-Content -Path (Join-Path $Stage 'README-BETA.txt') -Encoding UTF8
+
+Write-Host "== Zipping $Zip"
+Compress-Archive -Path $Stage -DestinationPath $Zip
+$mb = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
+Write-Host "Done: $Zip ($mb MB)"
