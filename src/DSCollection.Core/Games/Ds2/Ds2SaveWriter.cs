@@ -71,6 +71,10 @@ public sealed class Ds2SaveWriter : ISaveWriter
         ItemCategory.Goods => id is >= 52_000_000 and < 60_000_000 or >= 66_000_000 and < 67_000_000,
         // DS1 rings: 43M + 1000 * DSR id (item standard, read from the Echoes regulation).
         ItemCategory.Ring => id is >= 43_000_000 and < 44_000_000,
+        // DS1 spells: school base (31M sorcery, 32M miracle, 33M pyromancy, 34M hex) + 500,000 + 5,000 x (DS1 id % 1000 / 10)
+        // (Echoes SpellPorter.Id; the 20 in data/items/spell-ports.tsv checked in the wall12 pack on 2026-11-02).
+        ItemCategory.Spell => id is >= 31_500_000 and < 32_000_000 or >= 32_500_000 and < 33_000_000
+                                 or >= 33_500_000 and < 34_000_000 or >= 34_500_000 and < 35_000_000,
         _ => false,
     };
 
