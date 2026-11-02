@@ -311,6 +311,8 @@ public partial class LauncherRoot : Control
         if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_JOURNEY_TOAST") == "1" && _journey.AchievementList.All.FirstOrDefault() is { } preview)
             GetTree().CreateTimer(1.0).Timeout += () => toast.Announce(preview.Title, preview.Description);
         AddRecapCard();
+        // First run: choose which of DS3's Collection characters becomes the shared one (LauncherRoot.Bind.cs).
+        AddBindCard();
 
         // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
         _chooser = new PlayModeChooser();

@@ -449,7 +449,8 @@ public partial class HomePage : Control
             _humanity.Show(null);
             _line.Text = "";
             _souls.Text = _time.Text = "";
-            _problem.Text = _roster.ProblemOf(DSCollection.Core.Model.Game.Ds3) ?? "";
+            // First run: the character is made in Lothric on the first Travel, then chosen here when the player is back.
+            _problem.Text = !_roster.Loaded ? "" : _roster.ProblemOf(DSCollection.Core.Model.Game.Ds3) is { } why && !why.StartsWith("No ", StringComparison.Ordinal) ? why : "Your journey begins in Lothric. Travel there and create your character; when you return, choose them here and they carry over to Drangleic and Lordran.";
             _problem.Visible = _problem.Text.Length > 0;
         }
         else
