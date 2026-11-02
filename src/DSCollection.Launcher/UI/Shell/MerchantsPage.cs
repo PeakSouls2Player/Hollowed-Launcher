@@ -307,6 +307,7 @@ public partial class MerchantsPage : Control
         public Button Button = null!;
         public Label Name = null!, Count = null!;
         public TextureRect Dot = null!;
+        public ColorRect Rule = null!;
 
         public void Paint()
         {
@@ -338,11 +339,12 @@ public partial class MerchantsPage : Control
         chip.Name.AddThemeFontSizeOverride("font_size", 12);
         chip.Name.VerticalAlignment = VerticalAlignment.Center;
         chip.Count = Ui.Label("", "Caption");
-        chip.Count.AddThemeFontOverride("font", LauncherTheme.Serif);
-        chip.Count.AddThemeFontSizeOverride("font_size", 14);
+        // The name's face, so the figures stand on the caps' baseline (the serif's old-style figures sank below it).
+        chip.Count.AddThemeFontOverride("font", LauncherTheme.Display);
+        chip.Count.AddThemeFontSizeOverride("font_size", 12);
         chip.Count.VerticalAlignment = VerticalAlignment.Center;
         // A hairline between the name and its count, so "RINGS 4" never reads as one word.
-        var rule = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.3f), CustomMinimumSize = new Vector2(1, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var rule = chip.Rule = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.3f), CustomMinimumSize = new Vector2(1, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         foreach (var c in new Control[] { chip.Dot, chip.Name, rule, chip.Count }) { c.MouseFilter = MouseFilterEnum.Ignore; line.AddChild(c); }
         button.AddChild(line);
         // The button is no container: it takes its width from the line inside it.
@@ -353,6 +355,9 @@ public partial class MerchantsPage : Control
         chip.Paint();
         return chip;
     }
+
+    /// <summary>"1 SERVICE", "4 SERVICES": a caption count with its noun.</summary>
+    static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "S")}";
 
     static Label GroupCaption(string text)
     {
@@ -406,6 +411,7 @@ public partial class MerchantsPage : Control
         _filterSummary.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         foot.AddChild(_filterSummary);
         _lockedChip = MakeChip("Include locked stock", _includeLocked, on => { _includeLocked = on; ApplyFilter(); });
+        _lockedChip.Rule.Visible = false;  // a toggle, not a filter: no count, so it ends at its name
         _lockedChip.Button.TooltipText = "Count wares and services still waiting on a lord this character has not felled (Y on a pad).";
         foot.AddChild(_lockedChip.Button);
         _clear = new Button { Text = "CLEAR", MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All, TooltipText = "Clear every filter (X on a pad)" };
@@ -727,7 +733,7 @@ public partial class MerchantsPage : Control
         _badges[merchant.Id] = badges;
         line.AddChild(badges);
 
-        var count = Ui.Label(merchant.Stock.Count > 0 ? $"{merchant.Stock.Count} WARES" : $"{merchant.Services.Count} SERVICES", "Caption");
+        var count = Ui.Label(merchant.Stock.Count > 0 ? Count(merchant.Stock.Count, "WARE") : Count(merchant.Services.Count, "SERVICE"), "Caption");
         count.VerticalAlignment = VerticalAlignment.Center;
         count.HorizontalAlignment = HorizontalAlignment.Right;
         count.CustomMinimumSize = new Vector2(74, 0);
@@ -841,7 +847,7 @@ public partial class MerchantsPage : Control
         bool waits = merchant.Stock.Any(l => l.Bosses.Count > 0);
         _showStatus.Text = merchant.Stock.Count == 0 ? string.Join("  ·  ", merchant.Services.Select(s => s.Name.ToUpperInvariant()))
             : !waits ? "EVERY WARE ON THE SHELF FROM THE START OR BY THEIR OWN TERMS"
-            : locked == 0 ? "ALL LORD-BOUND WARES UNLOCKED" : $"{locked} WARES WAIT ON A LORD";
+            : locked == 0 ? "ALL LORD-BOUND WARES UNLOCKED" : locked == 1 ? "1 WARE WAITS ON A LORD" : $"{locked} WARES WAIT ON A LORD";
         _showStatus.AddThemeColorOverride("font_color", waits && locked == 0 ? LauncherTheme.Accent : LauncherTheme.TextDim);
     }
 
@@ -935,7 +941,8 @@ public partial class MerchantsPage : Control
             case BossModel creature:
                 float span = Math.Max(creature.Size.X, creature.Size.Z);
                 string size = creature.Size.Y >= span * 0.5f ? $"{creature.Size.Y:0.#} m tall" : $"{span:0.#} m long";
-                stage.ShowItem(creature.Part, size, CodexModelAssets.ViewYaw(row));
+                // A showcase pulls in to fill the stage; framed a size up, a raised hand or a kneeling skirt stays inside it.
+                stage.ShowItem(creature.Part, size, CodexModelAssets.ViewYaw(row), Largest(creature.Part) * 1.14f);
                 break;
             case AssembledCharacter { Parts.Count: > 0 } figure:
                 stage.ShowFigures(figure, $"{merchant.Name}, in their own gear");
@@ -944,6 +951,16 @@ public partial class MerchantsPage : Control
                 stage.ShowMannequin($"{merchant.Name}'s model was not found in this game's files.");
                 break;
         }
+    }
+
+    /// <summary>The longest side of a part as loaded (in the stage's units: a creature comes scaled to fit a person's stage).</summary>
+    static float Largest(PartModel part)
+    {
+        Span<float> lo = [float.MaxValue, float.MaxValue, float.MaxValue], hi = [float.MinValue, float.MinValue, float.MinValue];
+        foreach (var m in part.Meshes)
+            for (int i = 0; i + 2 < m.Positions.Length; i += 3)
+                for (int k = 0; k < 3; k++) { lo[k] = Math.Min(lo[k], m.Positions[i + k]); hi[k] = Math.Max(hi[k], m.Positions[i + k]); }
+        return lo[0] > hi[0] ? 0 : Math.Max(hi[0] - lo[0], Math.Max(hi[1] - lo[1], hi[2] - lo[2]));
     }
 
     // ---- Merchant page ------------------------------------------------------------------------------------------
@@ -1021,9 +1038,9 @@ public partial class MerchantsPage : Control
         int locked = merchant.Stock.Count(l => !Open(l, felled));
         _detailStatus.Text = string.Join("  ·  ", new[]
         {
-            merchant.Stock.Count > 0 ? $"{merchant.Stock.Count} WARES" : "",
-            merchant.Services.Count > 0 ? $"{merchant.Services.Count} SERVICES" : "",
-            merchant.Stock.Any(l => l.Trade) ? $"{merchant.Stock.Count(l => l.Trade)} SOUL TRADES" : "",
+            merchant.Stock.Count > 0 ? Count(merchant.Stock.Count, "WARE") : "",
+            merchant.Services.Count > 0 ? Count(merchant.Services.Count, "SERVICE") : "",
+            merchant.Stock.Any(l => l.Trade) ? Count(merchant.Stock.Count(l => l.Trade), "SOUL TRADE") : "",
             locked > 0 ? $"{locked} WAIT ON A LORD" : "",
         }.Where(s => s.Length > 0));
         _detailStatus.AddThemeColorOverride("font_color", LauncherTheme.TextDim);

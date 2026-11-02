@@ -30,7 +30,7 @@ dsr	quelana	infuse	Ascend Pyromancy Flame	+5	A +15 flame becomes the Ascended Py
 dsr	eingyi	reinforce	Reinforce Pyromancy Flame	+15	Strengthens the flame itself; he cannot ascend it	Souls only
 dsr	ingward	cleanse	Lift a curse		Ends the curse that halves your health	One Humanity
 dsr	oswald	cleanse	Absolve sin		Forgives sin, so wronged NPCs stand down	Souls, more at a higher level
-dsr	anastacia	estus	Reinforce Estus		Each Fire Keeper Soul makes the flask heal more, up to +7	A Fire Keeper Soul			390 391 392 393 394 395 396
+dsr	anastacia	estus	Reinforce Estus	+7	Each Fire Keeper Soul makes the flask heal more, up to +7	A Fire Keeper Soul			390 391 392 393 394 395 396
 ds2	lenigrast	reinforce	Reinforce weapons	+10	Regular weapons to +10; unique and boss weapons to +5	Titanite shards to slab, twinkling titanite or petrified dragon bone; souls	Open his shop with Lenigrast's Key
 ds2	lenigrast	armor	Reinforce armor	+10	Regular armor to +10; unique armor to +5	Titanite and souls	Open his shop with Lenigrast's Key
 ds2	lenigrast	repair	Repair		Weapons and armor	Souls	Open his shop with Lenigrast's Key
