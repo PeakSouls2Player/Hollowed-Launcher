@@ -156,7 +156,8 @@ BOOL CALLBACK LargestWindow(HWND hwnd, LPARAM param) {
 }
 
 bool OwnsForeground() {
-    HWND fg = GetForegroundWindow();
+    // The real foreground: the boot's focus hold (embed.h) makes the hooked call answer "ours".
+    HWND fg = embed::RealForegroundWindow();
     DWORD pid = 0;
     if (fg) GetWindowThreadProcessId(fg, &pid);
     return pid == GetCurrentProcessId();

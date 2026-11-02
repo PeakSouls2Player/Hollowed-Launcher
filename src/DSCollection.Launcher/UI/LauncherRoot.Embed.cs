@@ -356,6 +356,9 @@ public partial class LauncherRoot
             if ((_poll += delta) < 0.05) return;
             _poll = 0;
             if (host == null) return;
+            // Found and not adopted yet: the launcher holds the foreground, so let the booting game take it (its boot
+            // presses need it; Windows refuses a background process otherwise, real DS2 run 2026-11-02).
+            if (Root._pendingPid != 0) AllowSetForegroundWindow(Root._pendingPid);
 
             if (Root._embedWatching && Root._embedGame is { } game)
             {

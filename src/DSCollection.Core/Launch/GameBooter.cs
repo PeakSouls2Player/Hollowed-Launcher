@@ -260,7 +260,10 @@ public sealed class GameBooter
                 Report($"FromSoftware server block in place in pid {process.Id} ({settings.ServerBlock})");
             }
 
+            using var granting = new CancellationTokenSource();
+            _ = GrantForegroundAsync(process.Id, granting.Token);
             var result = await WaitForResultAsync(process, TimeSpan.FromMilliseconds(settings.TimeoutMs + 15_000), ct).ConfigureAwait(false);
+            granting.Cancel();
             if (ReadLog() is { } log) note(t => t with { Stages = BootLog.StageTimes(log, process.Id) });
             if (result is null && HasExited(process))
             {
@@ -275,6 +278,28 @@ public sealed class GameBooter
         }
         return new BootResult(BootOutcome.NoResult, "The game kept exiting before it finished starting.");
     }
+
+    /// <summary>
+    /// While the DLL drives the boot: lets the game take the foreground, which its boot presses need (a game reads the pad
+    /// only as the foreground app, real DS2 run 2026-11-02). Windows grants that only from the foreground process, so it
+    /// works when the launcher (or a console that is in front) runs the boot, and does nothing otherwise.
+    /// </summary>
+    private static async Task GrantForegroundAsync(int pid, CancellationToken ct)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                AllowSetForegroundWindow(pid);
+                await Task.Delay(500, ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
 
     /// <summary>The pid whose server block the last boot proved (null: none was proven).</summary>
     public int? ServerBlockConfirmedPid { get; private set; }
