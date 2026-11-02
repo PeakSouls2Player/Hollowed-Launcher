@@ -169,6 +169,24 @@ public sealed class HealthCheckTests : IDisposable
     }
 
     [Fact]
+    public void Ds2_regulation_limit_follows_the_packs_regulation_heap()
+    {
+        var (o, s) = Healthy();
+        string pack = s.Ds2Pack!;
+        string reg = Path.Combine(pack, "title", "enc_regulation.bnd.dcx");
+        string ini = Path.Combine(pack, "loader.ini");
+        Assert.Equal(Ds2RegulationSize.Limit, Ds2RegulationSize.LimitFor(pack));
+        File.WriteAllText(ini, "[loader]\r\n; regulation_heap_mb=20\r\nregulation_heap_mb = 14\r\n");
+        Assert.Equal(0xDFFFE0, Ds2RegulationSize.LimitFor(pack));
+        File.WriteAllBytes(reg, FakeRegulation(10_927_160)); // GearPort's full merge (2026-10-30)
+        Assert.Equal(HealthStatus.Ok, HealthCheck.Run(o).Items.Single(i => i.Title == "DS2 regulation size").Status);
+        File.WriteAllText(ini, "[loader]\r\nregulation_heap_mb=10\r\n");
+        Assert.Equal(HealthStatus.Fail, HealthCheck.Run(o).Items.Single(i => i.Title == "DS2 regulation size").Status);
+        File.WriteAllText(ini, "[loader]\r\nregulation_heap_mb=99\r\n");
+        Assert.Equal(0x1FFFFE0, Ds2RegulationSize.LimitFor(pack));
+    }
+
+    [Fact]
     public void Cross_mode_refuses_classics_ds3_save_and_a_stray_ds3_loader()
     {
         var (o, s) = Healthy();

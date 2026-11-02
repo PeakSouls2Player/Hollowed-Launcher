@@ -199,11 +199,12 @@ public static class HealthCheck
             return new("", null, "", HealthStatus.Fail, $"{reg} could not be read: {ex.Message}.",
                 "Rebuild the Echoes pack (build-pack, then GearPort merge-ds2).", Path.GetDirectoryName(reg));
         }
-        long left = Ds2RegulationSize.Limit - size;
-        string sizes = $"{size:N0} bytes of {Ds2RegulationSize.Limit:N0} (0x{Ds2RegulationSize.Limit:X})";
+        long limit = Ds2RegulationSize.LimitFor(pack);
+        long left = limit - size;
+        string sizes = $"{size:N0} bytes of {limit:N0} (0x{limit:X})";
         if (left <= 0)
             return new("", null, "", HealthStatus.Fail, $"DS2's regulation is too big: {sizes}. DS2 crashes on load with it.",
-                "Merge fewer GearPort rows into the pack (GearPort merge-ds2), or restore the pack's own regulation from wall12\\gearport-backup.",
+                "Set regulation_heap_mb=14 in the pack's loader.ini (Echoes loader v2.12+), merge fewer GearPort rows, or restore the pack's own regulation from wall12\\gearport-backup.",
                 Path.GetDirectoryName(reg));
         if (left < Ds2RegulationMargin)
             return new("", null, "", HealthStatus.Warn, $"DS2's regulation fits, only just: {sizes}, {left:N0} bytes left.",

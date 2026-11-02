@@ -4,15 +4,39 @@ namespace DSCollection.Launcher.Model.Health;
 
 /// <summary>
 /// The decompressed size of DS2 SotFS's enc_regulation.bnd.dcx, read from the DCX header without decrypting the rest.
-/// DS2 loads the regulation into a fixed buffer: 0x9FFFE0 bytes free (the 2026-10-30 crash dump, GearPort MergeDs2's
-/// Ds2RegulationLimit). A bigger one crashes the game on load.
+/// DS2 loads the regulation into a fixed 10 MiB "Regulation" heap: 0x9FFFE0 bytes free (the 2026-10-30 crash dump). A bigger
+/// one crashes the game on load. The Echoes loader v2.12 (regheap.c) grows that heap before WinMain to the pack's loader.ini
+/// [loader] regulation_heap_mb MiB (2026-11-02), see <see cref="LimitFor"/>.
 /// The file is 16 bytes of IV, a 16-byte tag, then AES-128 in counter mode (CWC; counter block 0x80, IV[0..11], 32-bit
 /// big-endian counter from 1) over a DCX. The DCX header's DCS block holds the size: big-endian at 0x1C.
 /// Key and layout: GearPort src/Formats/Ds2RegulationCipher.cs.
 /// </summary>
 public static class Ds2RegulationSize
 {
+    /// <summary>Vanilla DS2 (10 MiB Regulation heap).</summary>
     public const long Limit = 0x9FFFE0;
+
+    /// <summary>The limit for an Echoes pack: its loader.ini regulation_heap_mb (11..32 MiB, Echoes loader v2.12+) minus the
+    /// heap's 0x20-byte header, else <see cref="Limit"/>.</summary>
+    public static long LimitFor(string pack)
+    {
+        string ini = Path.Combine(pack, "loader.ini");
+        if (!File.Exists(ini)) return Limit;
+        int mb = 0;
+        try
+        {
+            foreach (string raw in File.ReadLines(ini))
+            {
+                string line = raw.Trim();
+                int eq = line.IndexOf('=');
+                if (line.StartsWith(';') || eq < 0 || !line[..eq].Trim().Equals("regulation_heap_mb", StringComparison.OrdinalIgnoreCase)) continue;
+                if (int.TryParse(line[(eq + 1)..].Trim(), out int v)) mb = v;
+            }
+        }
+        catch (IOException) { return Limit; }
+        catch (UnauthorizedAccessException) { return Limit; }
+        return mb <= 10 ? Limit : ((long)Math.Min(mb, 32) << 20) - 0x20;
+    }
 
     static readonly byte[] Key = Convert.FromHexString("40178130DF0A94543309E171ECBF254C");
     const int HeaderSize = 32;
