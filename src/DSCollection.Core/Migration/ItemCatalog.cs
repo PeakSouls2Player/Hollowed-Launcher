@@ -41,6 +41,8 @@ public enum MappingSource
     Manual,
     /// <summary>A row of the cross-game item standard (data/items/standard/item-standard.tsv): goods, rings, ammo, covenants.</summary>
     Standard,
+    /// <summary>A spell GearPort ported into the game (data/items/spell-ports.tsv); exists only with the Collection's mods.</summary>
+    ModGearPort,
 }
 
 /// <summary>One game's view of a catalog row (its vanilla id, or one of its mod ids).</summary>
@@ -52,7 +54,7 @@ public sealed record GameMapping(int? Id, MappingSource Source, IReadOnlyList<in
 {
     public static GameMapping Empty { get; } = new(null, MappingSource.None, [], null, "");
     public bool Present => Id is not null;
-    public bool IsMod => Source is MappingSource.ModBonfire or MappingSource.ModEchoes or MappingSource.ModEchoesInferred;
+    public bool IsMod => Source is MappingSource.ModBonfire or MappingSource.ModEchoes or MappingSource.ModEchoesInferred or MappingSource.ModGearPort;
     /// <summary>The id was derived from a pattern, not given by a table: never written unless the caller opts in.</summary>
     public bool IsInferred => Source == MappingSource.ModEchoesInferred;
     /// <summary>The row names list infused variants of this weapon (DSR [Crystal].. rows, DS3 Heavy.. rows).</summary>
@@ -75,6 +77,8 @@ public sealed record CatalogItem
     public GameMapping Ds2Mod { get; init; } = GameMapping.Empty;
     /// <summary>DS3 row that exists only with Bonfire Collection.</summary>
     public GameMapping Ds3Mod { get; init; } = GameMapping.Empty;
+    /// <summary>DSR row that exists only with the Collection's DSR param patch (GearPort spell ports).</summary>
+    public GameMapping DsrMod { get; init; } = GameMapping.Empty;
     public string Notes { get; init; } = "";
     /// <summary>Set for goods, rings, ammo and covenant items: the row comes from the item standard
     /// (data/items/standard/item-standard.tsv), whose rule the migrator follows. Null for master-items.tsv rows.</summary>
@@ -89,9 +93,10 @@ public sealed record CatalogItem
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };
 
-    /// <summary>The mod-only id in <paramref name="game"/> (DSR has none).</summary>
+    /// <summary>The mod-only id in <paramref name="game"/> (DSR: GearPort spell ports only).</summary>
     public GameMapping ModFor(Game game) => game switch
     {
+        Game.Dsr => DsrMod,
         Game.Ds2 => Ds2Mod,
         Game.Ds3 => Ds3Mod,
         _ => GameMapping.Empty,
@@ -368,6 +373,9 @@ public sealed class ItemCatalog
         var aliases = ParseAliases(aliasLines);
         var std = AttachInferred(standard.ToCatalogItems(ItemStandard.VanillaFromRowNames()), ParseInferred(aliasLines));
         var (items, notes) = Merge(master, std);
+        // GearPort's spell ports (spell-ports.tsv) are hand data next to the generated catalog, attached as mod ids.
+        string portsPath = Path.Combine(dir, "spell-ports.tsv");
+        if (File.Exists(portsPath)) items = SpellPorts.Attach(items, SpellPorts.Parse(File.ReadLines(portsPath)), notes);
         return new ItemCatalog(items, conversions, path, standard, aliases, notes);
     }
 
@@ -647,6 +655,7 @@ public sealed class ItemCatalog
         foreach (var c in headerComments ?? []) sb.Append("# ").Append(c).Append('\n');
         sb.Append(string.Join('\t', Columns)).Append('\n');
         static string N(int? v) => v?.ToString(CultureInfo.InvariantCulture) ?? "";
+        static GameMapping Tsv(GameMapping m) => m.Source == MappingSource.ModGearPort ? GameMapping.Empty : m;
         foreach (var it in items)
         {
             static string Ids(IReadOnlyList<int> ids) => string.Join(';', ids);
@@ -662,7 +671,8 @@ public sealed class ItemCatalog
                 it.Key, CategoryToken(it.Category), it.Subtype, it.Scope == ItemScope.GameBound ? "game-bound" : "shared", Clean(it.Name),
                 N(it.Dsr.Id), N(it.Ds2.Id), N(it.Ds3.Id),
                 SourceToken(it.Dsr.Source), SourceToken(it.Ds2.Source), SourceToken(it.Ds3.Source),
-                N(it.Ds2Mod.Id), SourceToken(it.Ds2Mod.Source), N(it.Ds3Mod.Id), SourceToken(it.Ds3Mod.Source),
+                // GearPort spell ports live in spell-ports.tsv, not in this file: written as no mod id.
+                N(Tsv(it.Ds2Mod).Id), SourceToken(Tsv(it.Ds2Mod).Source), N(Tsv(it.Ds3Mod).Id), SourceToken(Tsv(it.Ds3Mod).Source),
                 Ids(it.Dsr.AltIds), Ids(it.Ds2.AltIds), Ids(it.Ds3.AltIds),
                 N(it.Dsr.MaxUpgrade), N(it.Ds2.MaxUpgrade), N(it.Ds3.MaxUpgrade),
                 Basis(), Clean(it.Notes),

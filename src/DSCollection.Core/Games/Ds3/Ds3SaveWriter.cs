@@ -1115,6 +1115,13 @@ public sealed class Ds3SaveWriter : ISaveWriter
             {
                 if (p.Upgrade != 0 || hasInf) { c.Problems.Add($"{where}: goods have no upgrade or infusion"); return null; }
                 if (p.Id == Ds3ItemNames.HiddenDummyGoods) { c.Problems.Add($"{where}: goods 94 is a hidden placeholder the writer manages; leave it out"); return null; }
+                if (!_names.IsGoodsRow(p.Id) && Migration.SpellPorts.Get(Game.Ds3, p.Id) is { } port)
+                {
+                    // A GearPort port (DS1/DS2 spell): a Magic + goods row of the Bonfire Collection build only.
+                    if (!allowMod) { c.Problems.Add($"{where}: {port.Name} is a GearPort spell port, which exists only in the Bonfire Collection build; this file is the vanilla DS30000.sl2 (pass AllowModIds to override)"); return null; }
+                    if (p.Quantity != 1) { c.Problems.Add($"{where}: a spell is held once"); return null; }
+                    return new Resolved(i, ItemCategory.Spell, 4, p.Id, p.Id, 0, 0, 1, false, false, null);
+                }
                 if (!_names.IsGoodsRow(p.Id)) { c.Problems.Add($"{where}: not a DS3 goods/spell row"); return null; }
                 if (p.Category == ItemCategory.Spell && !_names.IsMagicRow(p.Id)) { c.Problems.Add($"{where}: category Spell but {p.Id} is not a Magic row"); return null; }
                 if (p.Quantity > MaxHeldStack) { c.Problems.Add($"{where}: quantity {p.Quantity} is above {MaxHeldStack}, the most DS3 lets a character hold of any item; cap it and send the rest to the vault"); return null; }

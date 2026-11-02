@@ -15,6 +15,10 @@ public sealed record DsrWriterOptions
     /// input file gives one. Without either, the writer stores 0, as DSRSave's editor does for every item it adds.</summary>
     public IReadOnlyDictionary<uint, int>? SortKeys { get; init; }
 
+    /// <summary>Allow the Collection's DSR spell ports (GearPort rows, data/items/spell-ports.tsv): they exist only while the
+    /// Collection mounts its DSR param patch. Off by default (a vanilla DSR install has none).</summary>
+    public bool AllowModIds { get; init; }
+
     /// <summary>When a written file fails verification it is renamed to outputPath + ".rejected" (true) or deleted (false).</summary>
     public bool KeepRejectedOutput { get; init; } = true;
 
@@ -797,6 +801,15 @@ public sealed class DsrSaveWriter : ISaveWriter
             case ItemCategory.Spell:
             {
                 bool spell = it.Category == ItemCategory.Spell;
+                if (Migration.SpellPorts.Get(Game.Dsr, it.Id) is { } port && !_names.HasRow(ItemCategory.Goods, it.Id) && !_names.HasRow(ItemCategory.Spell, it.Id))
+                {
+                    // A GearPort port: a Magic + goods row only the Collection's DSR param patch has (no DSRSave table row).
+                    if (!_opt.AllowModIds) { No($"{port.Name} ({it.Id}) is a GearPort spell port, which exists only with the Collection's DSR param patch (pass AllowModIds)"); return null; }
+                    if (!spell) { No($"{it.Id} is a GearPort spell port: use Spell"); return null; }
+                    if (it.Upgrade != 0 || !noInfusion) { No("goods and spells take no upgrade or infusion"); return null; }
+                    if (it.Quantity != 1) { No("a spell record holds 1"); return null; }
+                    return new(i, it.Category, 4, it.Id, 0, it.Id, 1, false, 0, -1, Named(4, it.Id, port.Name));
+                }
                 if (!_names.HasRow(it.Category, it.Id)) { No(spell ? "not a DSR spell (Magic row)" : "not a DSR goods row (or it is a spell: use Spell)"); return null; }
                 var t = DsrItemTable.Find(4, it.Id);
                 if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }

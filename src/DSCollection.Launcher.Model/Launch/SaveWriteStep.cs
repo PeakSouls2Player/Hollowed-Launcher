@@ -675,7 +675,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
 
     public static ISaveWriter DefaultWriter(Game game, bool allowMods) => game switch
     {
-        Game.Dsr => new DsrSaveWriter(),
+        Game.Dsr => new DsrSaveWriter(options: new DsrWriterOptions { AllowModIds = allowMods }),
         Game.Ds2 => new Ds2SaveWriter(options: new Ds2WriterOptions { AllowModIds = allowMods }),
         _ => new Ds3SaveWriter(new Ds3ItemNames(refDirectory: Ds3ModTablesDirectory()), new Ds3WriterOptions { AllowModIds = allowMods }),
     };

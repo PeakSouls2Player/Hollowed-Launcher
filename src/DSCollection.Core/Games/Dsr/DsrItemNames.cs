@@ -93,6 +93,9 @@ public sealed class DsrItemNames
             case DsrSaveLayout.TypeGoods:
                 // DS1 files spells as goods; the Magic param tells them apart (sl2-analyzer does the same).
                 if (_spells.TryGetValue(storedId, out var s)) return new(ItemCategory.Spell, storedId, 0, null, s);
+                // A GearPort spell port (the Collection's DSR param patch only) reads as the spell it is.
+                if (!_goods.ContainsKey(storedId) && Migration.SpellPorts.Get(Game.Dsr, storedId) is { } port)
+                    return new(ItemCategory.Spell, storedId, 0, null, port.Name);
                 return new(ItemCategory.Goods, storedId, 0, null, _goods.GetValueOrDefault(storedId));
             default:
                 return new(ItemCategory.Other, storedId, 0, null, null);

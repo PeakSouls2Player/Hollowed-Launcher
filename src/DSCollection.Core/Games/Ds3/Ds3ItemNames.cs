@@ -172,8 +172,10 @@ public sealed class Ds3ItemNames
                     id < 20000 ? "covenant" : null);
             case 4:
             {
-                bool spell = _magic.ContainsKey(id);
-                string? name = _goods.GetValueOrDefault(id) ?? _magic.GetValueOrDefault(id);
+                // A GearPort spell port (Bonfire Collection build only) reads as the spell it is.
+                var port = _goods.ContainsKey(id) || _magic.ContainsKey(id) ? null : Migration.SpellPorts.Get(Game.Ds3, id);
+                bool spell = _magic.ContainsKey(id) || port != null;
+                string? name = _goods.GetValueOrDefault(id) ?? _magic.GetValueOrDefault(id) ?? port?.Name;
                 return new(spell ? ItemCategory.Spell : ItemCategory.Goods, id, id, 0, null, name, false, null);
             }
             default:

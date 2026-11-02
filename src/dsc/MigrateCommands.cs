@@ -241,7 +241,7 @@ public static class MigrateCommands
         // ---- write
         ISaveWriter writer = tgt.Game switch
         {
-            Game.Dsr => new DsrSaveWriter(),
+            Game.Dsr => new DsrSaveWriter(options: new DsrWriterOptions { AllowModIds = allowMods }),
             Game.Ds2 => new Ds2SaveWriter(options: new Ds2WriterOptions { AllowModIds = allowMods }),
             _ => new Ds3SaveWriter(options: new Ds3WriterOptions { AllowModIds = allowMods }),
         };

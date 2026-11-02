@@ -691,6 +691,7 @@ public sealed class Migrator
         MappingSource.ModBonfire => "Bonfire Collection",
         MappingSource.ModEchoes => "Echoes of Lordran",
         MappingSource.ModEchoesInferred => "Echoes of Lordran (inferred id)",
+        MappingSource.ModGearPort => "GearPort spell port",
         _ => "mod",
     };
 
