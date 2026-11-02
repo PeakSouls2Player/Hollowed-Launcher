@@ -48,7 +48,7 @@ public sealed class PackagedMigrationReport
     /// <summary>launcher.json settings left behind, with the reason.</summary>
     public List<string> SettingsLeft { get; set; } = [];
     public List<PackagedSkip> Skipped { get; set; } = [];
-    /// <summary>Lines for Michael (an archived save, a save a test run wrote).</summary>
+    /// <summary>Lines for the player (an archived save, a save a test run wrote).</summary>
     public List<string> Notices { get; set; } = [];
     /// <summary>Things that failed; the run is retried at the next start when there are any.</summary>
     public List<string> Warnings { get; set; } = [];
@@ -79,7 +79,7 @@ public sealed class PackagedMigrationReport
 /// <see cref="AppDataPaths"/>) into the real launcher folder. Rules (docs/research/packaged-appdata.md and
 /// mod-mount-wiring.md section 3.3):
 /// <list type="bullet">
-/// <item>Runs only in an unpackaged process (the launcher Michael starts himself), and once per change of the source:
+/// <item>Runs only in an unpackaged process (the launcher the player starts themselves), and once per change of the source:
 /// migrated-from-packaged.json in the real folder keeps a fingerprint per source.</item>
 /// <item>An allowlist. Caches (wiki\, maps\, icons\, themes\, hubs\bounds.tsv) are copied only when the real file is
 /// missing or older and different; a newer real file is never replaced. A wiki is taken as a whole source only when its
@@ -169,7 +169,7 @@ public sealed class PackagedDataMigration
 
     static readonly (Regex Pattern, string Reason)[] NeverRules =
     [
-        (R(@"^(character\.json|one-character\.json|characters/)"), "the master character: Michael makes the one character in DS3 himself (round 4); a test run's character must not become his"),
+        (R(@"^(character\.json|one-character\.json|characters/)"), "the master character: the player makes the one character in DS3 themselves; a test run's character must not become theirs"),
         (R(@"^sync-[^/]+\.json$"), "save-sync record of a save a test run wrote; the next read-back would pull that slot into the master"),
         (R(@"^pending-loadout-[^/]+\.json$"), "a test run's pending loadout; SaveWriteStep would apply it at the next launch"),
         (R(@"^journey\.json$"), "journey built from test characters; the real journey starts at the first real read"),
@@ -177,7 +177,7 @@ public sealed class PackagedDataMigration
         (R(@"^profiles/"), "Classic profiles: only the launcher that parked those files may put them back"),
         (R(@"^difficulty/"), "difficulty ledger of written values; it belongs with the files it edited (hand it to the difficulty thread)"),
         (R(@"^autoboot/"), "boot DLL copies, logs, dumps and test switches; rewritten before each start"),
-        (R(@"^ui\.json"), "UI choices made by screenshot runs; Michael makes these choices himself"),
+        (R(@"^ui\.json"), "UI choices made by screenshot runs; the player makes these choices themselves"),
         (R(@"^(planner-draft\.json|plans/)"), "planner state from test runs"),
         (R(@"^npc-quests\.json$"), "quest marks from a test run"),
         (R(@"^multiplayer\.token$"), "a multiplayer sign-in token of the run that got it"),
@@ -445,18 +445,18 @@ public sealed class PackagedDataMigration
     /// <summary>Values that are not paths (no exists check). None are carried today.</summary>
     static readonly string[] NotPaths = [];
 
-    const string LaunchChoice = "decides how a game starts or what goes into it (in Classic too); a test run's choice must not reach a real launch, so Michael sets it himself";
+    const string LaunchChoice = "decides how a game starts or what goes into it (in Classic too); a test run's choice must not reach a real launch, so the player sets it themselves";
 
     static readonly Dictionary<string, string> PlayerSettings = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Slot"] = "names a slot a test run picked",
         ["SavePath"] = "names a save; the launcher finds the newest save itself",
         ["ShownGame"] = "a test run's pick",
-        ["PlayMode"] = "Michael chooses Classic or Collection himself",
-        ["Difficulty"] = "Michael chooses the difficulty himself",
+        ["PlayMode"] = "the player chooses Classic or Collection themselves",
+        ["Difficulty"] = "the player chooses the difficulty themselves",
         ["Ds3Savefile"] = "names a save",
         // Settings that change what a launch does to a game. A test run may point them at scratch builds, a fake launcher
-        // or a test package; carried over, Michael's next launch (Classic included) would use them.
+        // or a test package; carried over, the next real launch (Classic included) would use them.
         ["LaunchProgram"] = LaunchChoice,
         ["LaunchArguments"] = LaunchChoice,
         ["ClassicExtraFiles"] = "files every Classic launch moves out of the game folder; " + LaunchChoice,
