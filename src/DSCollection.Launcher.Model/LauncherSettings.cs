@@ -198,7 +198,12 @@ public sealed class LauncherSettings
 
     // ---------------------------------------------------------------- defaults for Michael's layout
 
-    public static string[] DefaultDs3DataDirs => Core.Launch.BundledMods.Ds3DataDir is { } shipped ? [shipped, .. DevDs3DataDirs] : DevDs3DataDirs;
+    public static string[] DefaultDs3DataDirs =>
+    [
+        .. Core.Launch.BundledMods.Ds3DataDir is { } shipped ? [shipped] : Array.Empty<string>(),
+        .. (IEnumerable<string>?)Core.Launch.BundledMods.Ds3Packages?.Reverse() ?? [],
+        .. DevDs3DataDirs,
+    ];
     static readonly string[] DevDs3DataDirs = [@"C:\Modding\BonfireCollection\data\ds3-build", @"C:\Modding\BonfireCollection\data\ds3"];
     public static readonly string[] DefaultDs3Regulations = [@"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt"];
 
