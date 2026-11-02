@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cstring>
 #include <cwchar>
+#include <cwctype>
 #include <string>
 
 #include "log.h"
@@ -102,14 +103,83 @@ static void Note(const char* what, const char* target) {
     if (shown <= 40 || shown % 500 == 0) Log("serverblock: refused %s %s (%ld so far, self-tests included)", what, target, n);
 }
 
-static bool RefusedName(const char* api, const char* name) {
+// ---- Steam's own traffic
+//
+// Steam must stay reachable: it proves ownership, and Steam's networking (its relay pings, P2P)
+// runs inside the game from Valve's DLLs (observed 2026-11-02: DSR's steamclient sent WSASendMsg
+// to Valve relays 155.133.x, 162.254.x, 103.10.x, 185.25.x on ports 27015-27117). Calls made
+// directly by those DLLs, loaded from the Steam folder or the game's own folder, pass the address
+// checks of "all" and its non-FromSoftware lookups. FromSoftware's names are refused for every
+// caller, and the game's own code still reaches nothing.
+static const wchar_t* const kValveModules[] = {
+    L"steamclient64.dll", L"steamclient.dll", L"steam_api64.dll", L"steamnetworkingsockets.dll",
+    L"gameoverlayrenderer64.dll", L"tier0_s64.dll", L"vstdlib_s64.dll", L"steamwebrtc64.dll",
+};
+
+static std::wstring Lower(std::wstring s) {
+    for (auto& c : s) c = static_cast<wchar_t>(towlower(c));
+    return s;
+}
+
+static std::wstring DirOf(const std::wstring& path) {
+    size_t at = path.find_last_of(L"\\/");
+    return at == std::wstring::npos ? L"" : path.substr(0, at);
+}
+
+static std::wstring SteamDir() {
+    wchar_t buf[MAX_PATH] = {};
+    DWORD size = sizeof(buf), type = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", L"SteamPath", RRF_RT_REG_SZ, &type, buf, &size) != ERROR_SUCCESS)
+        return L"";
+    std::wstring dir = Lower(buf);
+    for (auto& c : dir) if (c == L'/') c = L'\\';
+    while (!dir.empty() && dir.back() == L'\\') dir.pop_back();
+    return dir;
+}
+
+static bool UnderDir(const std::wstring& dirOfFile, const std::wstring& root) {
+    return !root.empty() && dirOfFile.size() >= root.size() && dirOfFile.compare(0, root.size(), root) == 0 &&
+           (dirOfFile.size() == root.size() || dirOfFile[root.size()] == L'\\');
+}
+
+// Whether the code at this address belongs to one of Valve's DLLs, loaded from Steam's folder or
+// the game exe's folder. The answer per module is cached (a few slots; modules do not move).
+static bool FromValve(void* caller) {
+    HMODULE m = nullptr;
+    if (!caller || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                       static_cast<LPCWSTR>(caller), &m) || !m)
+        return false;
+    static std::atomic<HMODULE> yes[8], no[16];
+    for (auto& s : yes) if (s.load() == m) return true;
+    for (auto& s : no) if (s.load() == m) return false;
+    wchar_t path[MAX_PATH] = {}, exe[MAX_PATH] = {};
+    GetModuleFileNameW(m, path, MAX_PATH);
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring file = Lower(path), dir = DirOf(file), name = file.substr(dir.size() + (dir.empty() ? 0 : 1));
+    bool valveName = false;
+    for (auto v : kValveModules) valveName = valveName || name == v;
+    static const std::wstring steam = SteamDir();
+    bool ok = valveName && (UnderDir(dir, steam) || dir == DirOf(Lower(exe)));
+    std::atomic<HMODULE>* slots = ok ? yes : no;
+    size_t count = ok ? sizeof(yes) / sizeof(yes[0]) : sizeof(no) / sizeof(no[0]);
+    for (size_t i = 0; i < count; i++) {
+        HMODULE empty = nullptr;
+        if (slots[i].compare_exchange_strong(empty, m)) break;
+    }
+    if (ok) Log("serverblock: letting Steam's own traffic through from %ls", path);
+    return ok;
+}
+
+static bool RefusedName(const char* api, void* caller, const char* name) {
     if (!RefuseName(name)) return false;
+    if (!IsFromSoftwareName(name) && FromValve(caller)) return false;
     Note(api, name);
     return true;
 }
 
-static bool RefusedAddress(const char* api, const sockaddr* to, int len) {
+static bool RefusedAddress(const char* api, void* caller, const sockaddr* to, int len) {
     if (!RefuseAddress(to, len)) return false;
+    if (FromValve(caller)) return false;
     char text[64];
     Describe(to, text, sizeof(text));
     Note(api, text);
@@ -141,7 +211,7 @@ static WSAConnectByNameA_t o_WSAConnectByNameA = nullptr;
 static WSAConnectByNameW_t o_WSAConnectByNameW = nullptr;
 
 static INT WSAAPI h_getaddrinfo(PCSTR node, PCSTR service, const ADDRINFOA* hints, PADDRINFOA* result) {
-    if (RefusedName("getaddrinfo", node)) {
+    if (RefusedName("getaddrinfo", __builtin_return_address(0), node)) {
         if (result) *result = nullptr;
         WSASetLastError(WSAHOST_NOT_FOUND);
         return WSAHOST_NOT_FOUND;
@@ -150,7 +220,7 @@ static INT WSAAPI h_getaddrinfo(PCSTR node, PCSTR service, const ADDRINFOA* hint
 }
 
 static INT WSAAPI h_GetAddrInfoW(PCWSTR node, PCWSTR service, const ADDRINFOW* hints, PADDRINFOW* result) {
-    if (node && RefusedName("GetAddrInfoW", Narrow(node).c_str())) {
+    if (node && RefusedName("GetAddrInfoW", __builtin_return_address(0), Narrow(node).c_str())) {
         if (result) *result = nullptr;
         WSASetLastError(WSAHOST_NOT_FOUND);
         return WSAHOST_NOT_FOUND;
@@ -161,7 +231,7 @@ static INT WSAAPI h_GetAddrInfoW(PCWSTR node, PCWSTR service, const ADDRINFOW* h
 static INT WSAAPI h_GetAddrInfoExA(PCSTR node, PCSTR service, DWORD ns, LPGUID id, const ADDRINFOEXA* hints,
                                    PADDRINFOEXA* result, timeval* timeout, LPOVERLAPPED ov,
                                    LPLOOKUPSERVICE_COMPLETION_ROUTINE done, LPHANDLE handle) {
-    if (RefusedName("GetAddrInfoExA", node)) {
+    if (RefusedName("GetAddrInfoExA", __builtin_return_address(0), node)) {
         if (result) *result = nullptr;
         WSASetLastError(WSAHOST_NOT_FOUND);
         return WSAHOST_NOT_FOUND;
@@ -172,7 +242,7 @@ static INT WSAAPI h_GetAddrInfoExA(PCSTR node, PCSTR service, DWORD ns, LPGUID i
 static INT WSAAPI h_GetAddrInfoExW(PCWSTR node, PCWSTR service, DWORD ns, LPGUID id, const ADDRINFOEXW* hints,
                                    PADDRINFOEXW* result, timeval* timeout, LPOVERLAPPED ov,
                                    LPLOOKUPSERVICE_COMPLETION_ROUTINE done, LPHANDLE handle) {
-    if (node && RefusedName("GetAddrInfoExW", Narrow(node).c_str())) {
+    if (node && RefusedName("GetAddrInfoExW", __builtin_return_address(0), Narrow(node).c_str())) {
         if (result) *result = nullptr;
         WSASetLastError(WSAHOST_NOT_FOUND);
         return WSAHOST_NOT_FOUND;
@@ -181,7 +251,7 @@ static INT WSAAPI h_GetAddrInfoExW(PCWSTR node, PCWSTR service, DWORD ns, LPGUID
 }
 
 static hostent* WSAAPI h_gethostbyname(const char* name) {
-    if (RefusedName("gethostbyname", name)) {
+    if (RefusedName("gethostbyname", __builtin_return_address(0), name)) {
         WSASetLastError(WSAHOST_NOT_FOUND);
         return nullptr;
     }
@@ -189,7 +259,7 @@ static hostent* WSAAPI h_gethostbyname(const char* name) {
 }
 
 static HANDLE WSAAPI h_WSAAsyncGetHostByName(HWND wnd, u_int msg, const char* name, char* buf, int len) {
-    if (RefusedName("WSAAsyncGetHostByName", name)) {
+    if (RefusedName("WSAAsyncGetHostByName", __builtin_return_address(0), name)) {
         WSASetLastError(WSAHOST_NOT_FOUND);
         return nullptr;
     }
@@ -198,7 +268,7 @@ static HANDLE WSAAPI h_WSAAsyncGetHostByName(HWND wnd, u_int msg, const char* na
 
 static BOOL WSAAPI h_WSAConnectByNameA(SOCKET s, LPCSTR name, LPCSTR svc, LPDWORD ll, LPSOCKADDR la, LPDWORD rl,
                                        LPSOCKADDR ra, const timeval* t, LPWSAOVERLAPPED ov) {
-    if (RefusedName("WSAConnectByNameA", name)) {
+    if (RefusedName("WSAConnectByNameA", __builtin_return_address(0), name)) {
         WSASetLastError(WSAHOST_NOT_FOUND);
         return FALSE;
     }
@@ -207,7 +277,7 @@ static BOOL WSAAPI h_WSAConnectByNameA(SOCKET s, LPCSTR name, LPCSTR svc, LPDWOR
 
 static BOOL WSAAPI h_WSAConnectByNameW(SOCKET s, LPWSTR name, LPWSTR svc, LPDWORD ll, LPSOCKADDR la, LPDWORD rl,
                                        LPSOCKADDR ra, const timeval* t, LPWSAOVERLAPPED ov) {
-    if (name && RefusedName("WSAConnectByNameW", Narrow(name).c_str())) {
+    if (name && RefusedName("WSAConnectByNameW", __builtin_return_address(0), Narrow(name).c_str())) {
         WSASetLastError(WSAHOST_NOT_FOUND);
         return FALSE;
     }
@@ -234,7 +304,7 @@ static WSAIoctl_t o_WSAIoctl = nullptr;
 static std::atomic<LPFN_CONNECTEX> o_ConnectEx{nullptr};
 
 static int WSAAPI h_connect(SOCKET s, const sockaddr* to, int len) {
-    if (RefusedAddress("connect", to, len)) {
+    if (RefusedAddress("connect", __builtin_return_address(0), to, len)) {
         WSASetLastError(WSAEACCES);
         return SOCKET_ERROR;
     }
@@ -242,7 +312,7 @@ static int WSAAPI h_connect(SOCKET s, const sockaddr* to, int len) {
 }
 
 static int WSAAPI h_WSAConnect(SOCKET s, const sockaddr* to, int len, LPWSABUF out, LPWSABUF in, LPQOS q1, LPQOS q2) {
-    if (RefusedAddress("WSAConnect", to, len)) {
+    if (RefusedAddress("WSAConnect", __builtin_return_address(0), to, len)) {
         WSASetLastError(WSAEACCES);
         return SOCKET_ERROR;
     }
@@ -250,7 +320,7 @@ static int WSAAPI h_WSAConnect(SOCKET s, const sockaddr* to, int len, LPWSABUF o
 }
 
 static int WSAAPI h_sendto(SOCKET s, const char* buf, int n, int flags, const sockaddr* to, int len) {
-    if (RefusedAddress("sendto", to, len)) {
+    if (RefusedAddress("sendto", __builtin_return_address(0), to, len)) {
         WSASetLastError(WSAEACCES);
         return SOCKET_ERROR;
     }
@@ -259,7 +329,7 @@ static int WSAAPI h_sendto(SOCKET s, const char* buf, int n, int flags, const so
 
 static int WSAAPI h_WSASendTo(SOCKET s, LPWSABUF bufs, DWORD count, LPDWORD sent, DWORD flags, const sockaddr* to,
                               int len, LPWSAOVERLAPPED ov, LPWSAOVERLAPPED_COMPLETION_ROUTINE done) {
-    if (RefusedAddress("WSASendTo", to, len)) {
+    if (RefusedAddress("WSASendTo", __builtin_return_address(0), to, len)) {
         WSASetLastError(WSAEACCES);
         return SOCKET_ERROR;
     }
@@ -268,7 +338,7 @@ static int WSAAPI h_WSASendTo(SOCKET s, LPWSABUF bufs, DWORD count, LPDWORD sent
 
 static int WSAAPI h_WSASendMsg(SOCKET s, LPWSAMSG msg, DWORD flags, LPDWORD sent, LPWSAOVERLAPPED ov,
                                LPWSAOVERLAPPED_COMPLETION_ROUTINE done) {
-    if (msg && msg->name && RefusedAddress("WSASendMsg", msg->name, msg->namelen)) {
+    if (msg && msg->name && RefusedAddress("WSASendMsg", __builtin_return_address(0), msg->name, msg->namelen)) {
         WSASetLastError(WSAEACCES);
         return SOCKET_ERROR;
     }
@@ -277,7 +347,7 @@ static int WSAAPI h_WSASendMsg(SOCKET s, LPWSAMSG msg, DWORD flags, LPDWORD sent
 
 static BOOL PASCAL h_ConnectEx(SOCKET s, const sockaddr* to, int len, PVOID buf, DWORD n, LPDWORD sent,
                                LPOVERLAPPED ov) {
-    if (RefusedAddress("ConnectEx", to, len)) {
+    if (RefusedAddress("ConnectEx", __builtin_return_address(0), to, len)) {
         WSASetLastError(WSAEACCES);
         return FALSE;
     }
@@ -321,23 +391,23 @@ static DnsQuery_W_t o_DnsQuery_W = nullptr;
 static DnsQueryEx_t o_DnsQueryEx = nullptr;
 
 static LONG WINAPI h_DnsQuery_A(PCSTR name, WORD type, DWORD opt, PVOID extra, PVOID* rec, PVOID* res) {
-    if (RefusedName("DnsQuery_A", name)) return kDnsNameError;
+    if (RefusedName("DnsQuery_A", __builtin_return_address(0), name)) return kDnsNameError;
     return o_DnsQuery_A(name, type, opt, extra, rec, res);
 }
 
 static LONG WINAPI h_DnsQuery_UTF8(PCSTR name, WORD type, DWORD opt, PVOID extra, PVOID* rec, PVOID* res) {
-    if (RefusedName("DnsQuery_UTF8", name)) return kDnsNameError;
+    if (RefusedName("DnsQuery_UTF8", __builtin_return_address(0), name)) return kDnsNameError;
     return o_DnsQuery_UTF8(name, type, opt, extra, rec, res);
 }
 
 static LONG WINAPI h_DnsQuery_W(PCWSTR name, WORD type, DWORD opt, PVOID extra, PVOID* rec, PVOID* res) {
-    if (name && RefusedName("DnsQuery_W", Narrow(name).c_str())) return kDnsNameError;
+    if (name && RefusedName("DnsQuery_W", __builtin_return_address(0), Narrow(name).c_str())) return kDnsNameError;
     return o_DnsQuery_W(name, type, opt, extra, rec, res);
 }
 
 static LONG WINAPI h_DnsQueryEx(PVOID request, PVOID result, PVOID cancel) {
     auto head = static_cast<const DnsQueryRequestHead*>(request);
-    if (head && head->queryName && RefusedName("DnsQueryEx", Narrow(head->queryName).c_str())) return kDnsNameError;
+    if (head && head->queryName && RefusedName("DnsQueryEx", __builtin_return_address(0), Narrow(head->queryName).c_str())) return kDnsNameError;
     return o_DnsQueryEx(request, result, cancel);
 }
 

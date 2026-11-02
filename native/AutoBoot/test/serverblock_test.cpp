@@ -3,6 +3,8 @@
 // It writes dscboot.ini next to the DLL (so use a copy of the DLL in its own folder). Exit 0 = pass.
 //
 // Build (llvm-mingw): x86_64-w64-mingw32-g++ -O2 -o serverblock_test.exe serverblock_test.cpp -lws2_32 -ldnsapi
+// and the Valve stand-in next to it, under both names:
+//   x86_64-w64-mingw32-g++ -O2 -shared -o steamclient64.dll serverblock_valve_stub.cpp -lws2_32 (copy as notvalve.dll)
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windns.h>
@@ -90,6 +92,23 @@ int main(int argc, char** argv) {
         int sent = sendto(s, "x", 1, 0, reinterpret_cast<sockaddr*>(&to), sizeof(to));
         Check(sent == SOCKET_ERROR && WSAGetLastError() == WSAEACCES, "all: sendto a public address is refused");
         closesocket(s);
+        // Steam's own traffic: the same connect from a DLL named like Valve's, next to this exe, passes;
+        // from any other DLL it is refused. (serverblock_valve_stub.cpp, copied as both names.)
+        char exeDir[MAX_PATH];
+        GetModuleFileNameA(nullptr, exeDir, MAX_PATH);
+        *strrchr(exeDir, '\\') = 0;
+        for (const char* name : {"steamclient64.dll", "notvalve.dll"}) {
+            HMODULE stub = LoadLibraryA((std::string(exeDir) + "\\" + name).c_str());
+            auto tryConnect = stub ? reinterpret_cast<int (*)()>(GetProcAddress(stub, "TryConnect")) : nullptr;
+            if (!tryConnect) {
+                Check(false, (std::string("stub ") + name + " loads").c_str());
+                continue;
+            }
+            int e = tryConnect();
+            bool valve = strcmp(name, "steamclient64.dll") == 0;
+            Check(valve ? e != WSAEACCES : e == WSAEACCES,
+                  valve ? "all: Steam's own DLL still reaches its servers" : "all: any other DLL is refused");
+        }
     } else {
         Check(Resolves("example.com"), "fromsoftware: other names still resolve");
         Check(pub || err != WSAEACCES, "fromsoftware: connects are not refused");
