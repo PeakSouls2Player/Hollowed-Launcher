@@ -398,7 +398,7 @@ public partial class MultiplayerTab : Control
         return new MultiplayerHubOptions
         {
             ServerUrl = new Uri(System.Environment.GetEnvironmentVariable("DSC_SERVER") ?? "http://localhost:5080/"),
-            CollectionVersion = "dev",
+            CollectionVersion = DSCollection.Launcher.UI.LauncherRoot.CollectionVersion,
             ModRoot = modRoot,
             GameDirectories = new Dictionary<Game, string>(),
             LoadToken = () => File.Exists(tokenFile) ? File.ReadAllText(tokenFile) : null,
