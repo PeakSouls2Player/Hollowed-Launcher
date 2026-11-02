@@ -327,14 +327,13 @@ public partial class LauncherRoot : Control
         _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
         // The music stays out while a game is on (it came up, or is still coming up); a trip that went nowhere brings it back.
         _curtain.Closed += () => { _launching = false; if (!GameSessionActive) _audio.SetGameActive(false); };
-        // A halted trip with no game left: the music comes back with the reason (not only once it is dismissed), and a
-        // launcher that was a window goes back to one behind the black. Deferred: the failed launch ends its embedding
-        // right after the curtain shows why.
+        // A halted trip: with no game left the music comes back with the reason (not only once it is dismissed); with no
+        // game inside the launcher, a launcher that was a window goes back to one behind the black, even while some other
+        // game runs outside it. Deferred: the failed launch ends its embedding right after the curtain shows why.
         _curtain.Halted += () => Callable.From(() =>
         {
-            if (GameSessionActive) return;
-            _audio.SetGameActive(false);
-            RestoreEmbedWindowMode();
+            if (!GameSessionActive) _audio.SetGameActive(false);
+            if (!Embedded && !_embedWatching && _pendingPid == 0 && !_inGame) RestoreEmbedWindowMode();
         }).CallDeferred();
 
         _roster.Changed += UpdateCharacterChip;
