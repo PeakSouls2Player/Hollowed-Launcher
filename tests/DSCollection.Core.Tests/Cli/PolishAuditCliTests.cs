@@ -143,7 +143,8 @@ public sealed class PolishAuditCliTests : IDisposable
     [Fact]
     public void Boot_usage_lists_and_explains_every_option()
     {
-        string u = BootCommand.Usage;
+        // A CRLF checkout turns the raw string's line breaks into \r\n: compare on \n.
+        string u = BootCommand.Usage.ReplaceLineEndings("\n");
         string synopsis = u[..u.IndexOf("\n\n", StringComparison.Ordinal)];
         Assert.Contains("[--classic|--no-mods|--skip-mods]", synopsis, StringComparison.Ordinal);
         foreach (var opt in new[] { "--no-autoload", "--input", "--buttons", "--keys", "--hide", "--reveal-delay", "--classic", "--no-mods", "--skip-mods", "--early-inject" })
