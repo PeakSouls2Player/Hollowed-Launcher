@@ -7,7 +7,11 @@
 [CmdletBinding()]
 param(
     [string]$Godot,
-    [string]$Dotnet
+    [string]$Dotnet,
+    # Copy the Collection mods from the dev folders into mods\ beside the exe (BundledMods' layout). Big.
+    [switch]$IncludeMods,
+    # Also the Echoes DS2 content pack (about 9 GB). Without it DS2 Cross Mode needs Settings > mods pointing at one.
+    [switch]$IncludeDs2Pack
 )
 $ErrorActionPreference = 'Stop'
 
@@ -98,6 +102,26 @@ Beta notes
 Licenses: see THIRD-PARTY-NOTICES.txt. Dark Souls is a trademark of FromSoftware / Bandai Namco; this is an
 unofficial fan project.
 "@ | Set-Content -Path (Join-Path $Stage 'README-BETA.txt') -Encoding UTF8
+
+if ($IncludeMods) {
+    Write-Host '== Copying the Collection mods into mods\'
+    $Mods = Join-Path $Stage 'mods'
+    function Copy-Tree([string]$from, [string]$to, [string[]]$excludeDirs = @()) {
+        if (-not (Test-Path $from)) { Write-Warning "missing: $from (skipped)"; return }
+        $rcArgs = @($from, $to, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:1', '/W:1')
+        if ($excludeDirs.Count -gt 0) { $rcArgs += "/XD"; $rcArgs += $excludeDirs }
+        & robocopy @rcArgs | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE): $from" }
+        $mb = [math]::Round(((Get-ChildItem $to -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 0)
+        Write-Host "   $to  ($mb MB)"
+    }
+    Copy-Tree 'C:\Modding\GearPort\out\dsr' (Join-Path $Mods 'dsr') @('.building')
+    Copy-Tree 'C:\Modding\EchoesOfLordran\game-folder-files\DS2-Game' (Join-Path $Mods 'ds2\loader')
+    if ($IncludeDs2Pack) { Copy-Tree 'C:\Modding\EchoesOfLordran\workspace\data\sandbox\wall12\pack' (Join-Path $Mods 'ds2\pack') }
+    Copy-Tree 'C:\Modding\BonfireCollection\data\ds3-build\package\bonfire' (Join-Path $Mods 'ds3\1-bonfire')
+    Copy-Tree 'C:\Modding\BonfireCollection\data\ds3-build' (Join-Path $Mods 'ds3\2-build') @('package')
+    Copy-Tree 'C:\Modding\BonfireCollection\tools\me3\v0.13.0' (Join-Path $Mods 'me3')
+}
 
 Write-Host "== Zipping $Zip"
 Compress-Archive -Path $Stage -DestinationPath $Zip

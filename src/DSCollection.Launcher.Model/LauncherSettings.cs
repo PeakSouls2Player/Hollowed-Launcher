@@ -76,7 +76,9 @@ public sealed class LauncherSettings
     /// </summary>
     public string? ModRoot { get; set; }
 
-    public static readonly string DefaultModRoot = @"C:\Modding\BonfireCollection\data\ds3-build\package";
+    /// <summary>The shipped mods\ds3 when there is one (<see cref="Core.Launch.BundledMods"/>), else Bonfire Collection's package on the dev PC.</summary>
+    public static string DefaultModRoot => Core.Launch.BundledMods.ModRoot ?? DevModRoot;
+    const string DevModRoot = @"C:\Modding\BonfireCollection\data\ds3-build\package";
 
     /// <summary>dscboot.dll (skip logos and title screen). Default: next to the launcher, then %LocalAppData%\DSCollection.</summary>
     public string? BootDll { get; set; }
@@ -108,17 +110,17 @@ public sealed class LauncherSettings
     /// <summary>The mount engine's source roots from these settings (each unset value is the default).</summary>
     public Core.Launch.ModSourceRoots ModSourceRoots() => new()
     {
-        DsrSource = ModSources?.GetValueOrDefault(Game.Dsr) is { Length: > 0 } dsr ? dsr : Core.Launch.ModSourceRoots.DefaultDsrSource,
-        Ds2LoaderDir = ModSources?.GetValueOrDefault(Game.Ds2) is { Length: > 0 } ds2 ? ds2 : Core.Launch.ModSourceRoots.DefaultDs2LoaderDir,
-        Ds2Pack = Ds2Pack is { Length: > 0 } pack ? pack : Core.Launch.ModSourceRoots.DefaultDs2Pack,
+        DsrSource = ModSources?.GetValueOrDefault(Game.Dsr) is { Length: > 0 } dsr ? dsr : Core.Launch.BundledMods.DsrSource ?? Core.Launch.ModSourceRoots.DefaultDsrSource,
+        Ds2LoaderDir = ModSources?.GetValueOrDefault(Game.Ds2) is { Length: > 0 } ds2 ? ds2 : Core.Launch.BundledMods.Ds2LoaderDir ?? Core.Launch.ModSourceRoots.DefaultDs2LoaderDir,
+        Ds2Pack = Ds2Pack is { Length: > 0 } pack ? pack : Core.Launch.BundledMods.Ds2Pack ?? Core.Launch.ModSourceRoots.DefaultDs2Pack,
         Ds2LordranDir = Ds2LordranDir is { Length: > 0 } lr ? lr : null,
-        Ds3Packages = Ds3Packages is { Count: > 0 } p ? p : Core.Launch.ModSourceRoots.DefaultDs3Packages,
+        Ds3Packages = Ds3Packages is { Count: > 0 } p ? p : Core.Launch.BundledMods.Ds3Packages ?? Core.Launch.ModSourceRoots.DefaultDs3Packages,
     };
 
     /// <summary>The me3 start's options from these settings: me3.exe, the save name, and the DS3 exe the launcher checks.</summary>
     public Core.Launch.Me3Options Me3Options() => new()
     {
-        Me3Exe = Me3Exe is { Length: > 0 } m ? m : Core.Launch.Me3Options.DefaultMe3Exe,
+        Me3Exe = Me3Exe is { Length: > 0 } m ? m : Core.Launch.BundledMods.Me3Exe ?? Core.Launch.Me3Options.DefaultMe3Exe,
         Savefile = Ds3Savefile is { Length: > 0 } s ? s : Core.Launch.Me3Options.DefaultSavefile,
         GameExe = ExePathOf(Game.Ds3),
     };
@@ -196,7 +198,8 @@ public sealed class LauncherSettings
 
     // ---------------------------------------------------------------- defaults for Michael's layout
 
-    public static readonly string[] DefaultDs3DataDirs = [@"C:\Modding\BonfireCollection\data\ds3-build", @"C:\Modding\BonfireCollection\data\ds3"];
+    public static string[] DefaultDs3DataDirs => Core.Launch.BundledMods.Ds3DataDir is { } shipped ? [shipped, .. DevDs3DataDirs] : DevDs3DataDirs;
+    static readonly string[] DevDs3DataDirs = [@"C:\Modding\BonfireCollection\data\ds3-build", @"C:\Modding\BonfireCollection\data\ds3"];
     public static readonly string[] DefaultDs3Regulations = [@"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt"];
 
     /// <summary>
