@@ -1,4 +1,5 @@
 #include "input.h"
+#include "embed.h"
 
 #include <MinHook.h>
 #include <atomic>
@@ -238,11 +239,12 @@ WORD ParseButton(const std::string& name) {
 namespace keyboard {
 
 bool GameHasFocus() {
-    HWND fg = GetForegroundWindow();
+    // The real foreground, not what the hooks tell the game (embed.h): a key typed now must reach us.
+    HWND fg = embed::RealForegroundWindow();
     if (!fg) return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(fg, &pid);
-    return pid == GetCurrentProcessId();
+    return pid == GetCurrentProcessId() || embed::FocusInGame();
 }
 
 bool Tap(WORD vk, DWORD holdMs) {

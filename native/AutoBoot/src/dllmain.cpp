@@ -324,6 +324,8 @@ static DWORD WINAPI Run(LPVOID) {
     // (cloak::Begin above).
     Stage(1, "boot");
     if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
+    // The boot presses reach the game whatever has the real foreground (embed.h).
+    if (c.autoload) embed::HoldFocusForBoot(true);
 
     GameState state(game);
     const ULONGLONG start = GetTickCount64();
@@ -453,6 +455,7 @@ static DWORD WINAPI Run(LPVOID) {
 
     xinput::SetFakeButtons(0);
     xinput::SetPresent(false);
+    embed::HoldFocusForBoot(false);
     if (strcmp(result, "ok") == 0 && c.autoload) {
         if (c.warpBonfire) WarpToBonfire(c, state);
         if (c.revealDelayMs) Sleep(c.revealDelayMs);

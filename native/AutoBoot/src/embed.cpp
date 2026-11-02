@@ -67,13 +67,45 @@ HWND AsGame(HWND real) {
     return game && FocusInside(real, game) ? game : real;
 }
 
-HWND WINAPI ForegroundHook() { return AsGame(g_getForeground()); }
+// The boot's hold (HoldFocusForBoot): the game's main window, the largest top-level window of ours.
+std::atomic<bool> g_bootHold{false};
+std::atomic<HWND> g_bootWindow{nullptr};
+
+BOOL CALLBACK LargestOurs(HWND hwnd, LPARAM param) {
+    if (!Ours(hwnd) || GetWindow(hwnd, GW_OWNER)) return TRUE;
+    RECT r{};
+    GetWindowRect(hwnd, &r);
+    auto* best = reinterpret_cast<std::pair<HWND, long long>*>(param);
+    long long area = static_cast<long long>(r.right - r.left) * (r.bottom - r.top);
+    if (area > best->second) *best = {hwnd, area};
+    return TRUE;
+}
+
+HWND BootWindow() {
+    HWND cached = g_bootWindow.load();
+    if (cached && IsWindow(cached)) return cached;
+    std::pair<HWND, long long> best{nullptr, 0};
+    EnumWindows(LargestOurs, reinterpret_cast<LPARAM>(&best));
+    g_bootWindow = best.first;
+    return best.first;
+}
+
+HWND WINAPI ForegroundHook() {
+    HWND real = g_getForeground();
+    if (g_bootHold && !Ours(real))
+        if (HWND game = BootWindow()) return game;
+    return Enabled() ? AsGame(real) : real;
+}
 
 HWND WINAPI ActiveHook() {
     HWND active = g_getActive();
-    if (!active || Ours(active)) return active;
+    if (g_bootHold && (!active || !Ours(active)))
+        if (HWND game = BootWindow()) return game;
+    if (!Enabled() || !active || Ours(active)) return active;
     return GetAncestor(active, GA_ROOT) == RealForeground() ? AsGame(active) : active;
 }
+
+bool g_hooked = false;
 
 bool Hook(LPCSTR name, LPVOID detour, LPVOID* original) {
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
@@ -89,10 +121,10 @@ bool Enabled() {
     return enabled == 1;
 }
 
-void Start() {
-    static bool started = false;
-    if (!Enabled() || started) return;
-    started = true;
+// The GetForegroundWindow / GetActiveWindow hooks, once: for Play inside the launcher and for the boot's hold.
+static void InstallFocusHooks(const char* why) {
+    if (g_hooked) return;
+    g_hooked = true;
     MH_STATUS st = MH_Initialize();
     if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) {
         Log("embed: MH_Initialize failed (%d); focus hooks off", st);
@@ -100,8 +132,19 @@ void Start() {
     }
     bool fg = Hook("GetForegroundWindow", reinterpret_cast<LPVOID>(ForegroundHook), reinterpret_cast<LPVOID*>(&g_getForeground));
     bool active = Hook("GetActiveWindow", reinterpret_cast<LPVOID>(ActiveHook), reinterpret_cast<LPVOID*>(&g_getActive));
-    Log("embed: on (GetForegroundWindow hook %s, GetActiveWindow hook %s)", fg ? "ok" : "failed", active ? "ok" : "failed");
+    Log("embed: %s (GetForegroundWindow hook %s, GetActiveWindow hook %s)", why, fg ? "ok" : "failed", active ? "ok" : "failed");
 }
+
+void Start() {
+    if (Enabled()) InstallFocusHooks("on");
+}
+
+void HoldFocusForBoot(bool on) {
+    if (on) InstallFocusHooks("focus hooks for the boot");
+    if (g_bootHold.exchange(on) != on) Log("embed: boot focus hold %s", on ? "on (the game sees itself in front)" : "off");
+}
+
+HWND RealForegroundWindow() { return RealForeground(); }
 
 HWND Embedded() {
     if (!Enabled()) return nullptr;

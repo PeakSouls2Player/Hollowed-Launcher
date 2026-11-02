@@ -21,6 +21,15 @@ bool Enabled();
 // Installs the focus hooks. Safe to call once from the boot thread; does nothing when off.
 void Start();
 
+// The boot's hold (any boot, embed or not): while on, GetForegroundWindow and GetActiveWindow answer
+// with the game's main window whenever the real one is not ours, so the game reads the boot's pad
+// presses without the real foreground (real DS3 run 2026-11-02: the launcher or another app kept
+// it, "could not take the foreground" for 2 minutes, the boot timed out). Off at the boot's end.
+void HoldFocusForBoot(bool on);
+
+// The real foreground window, past the hooks: whether keys typed now would reach us.
+HWND RealForegroundWindow();
+
 // The game's window when the launcher has adopted it (its parent belongs to another process),
 // else null. IsEmbedded(hwnd): that window is one of ours and adopted.
 HWND Embedded();
