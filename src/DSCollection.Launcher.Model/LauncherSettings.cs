@@ -68,7 +68,7 @@ public sealed class LauncherSettings
     /// <summary>GearPort's output folder, holding ds3-to-ds2-armor.tsv and ds3-to-ds2-weapons.tsv. Default: C:\Modding\GearPort\out.</summary>
     public string? GearPortOut { get; set; }
 
-    public string SteamRoot { get; set; } = @"C:\Program Files (x86)\Steam";
+    public string SteamRoot { get; set; } = DefaultSteamRoot;
 
     /// <summary>
     /// The installed mod files whose hash goes into the private co-op password (Multiplayer tab).
@@ -199,8 +199,27 @@ public sealed class LauncherSettings
     public static readonly string[] DefaultDs3DataDirs = [@"C:\Modding\BonfireCollection\data\ds3-build", @"C:\Modding\BonfireCollection\data\ds3"];
     public static readonly string[] DefaultDs3Regulations = [@"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt"];
 
+    /// <summary>
+    /// The game's folder: its InstallDir when set, else the first Steam library holding it (<see cref="SteamRoot"/>, Steam's
+    /// registered folder when SteamRoot is the default, and every library in their libraryfolders.vdf), else the default
+    /// place under SteamRoot.
+    /// </summary>
     public string InstallDirOf(Game game) =>
-        For(game).InstallDir is { Length: > 0 } d ? d : Path.Combine(SteamRoot, "steamapps", "common", GameInfo.Of(game).SteamFolder);
+        For(game).InstallDir is { Length: > 0 } d ? d
+        : Launch.SteamLibraries.FindGame(SteamLibraryFolders(), GameInfo.Of(game).SteamFolder)
+          ?? Path.Combine(SteamRoot, "steamapps", "common", GameInfo.Of(game).SteamFolder);
+
+    const string DefaultSteamRoot = @"C:\Program Files (x86)\Steam";
+    (string Root, IReadOnlyList<string> Libraries)? _steamLibraries;
+
+    /// <summary>The Steam libraries to look for games in, read once per <see cref="SteamRoot"/>.</summary>
+    IReadOnlyList<string> SteamLibraryFolders()
+    {
+        if (_steamLibraries is { } cached && cached.Root == SteamRoot) return cached.Libraries;
+        var libraries = Launch.SteamLibraries.Find(SteamRoot, useRegistry: SteamRoot == DefaultSteamRoot || string.IsNullOrWhiteSpace(SteamRoot));
+        _steamLibraries = (SteamRoot, libraries);
+        return libraries;
+    }
 
     public IReadOnlyList<string> ResolveDs3DataDirs()
     {
