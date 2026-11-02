@@ -109,6 +109,7 @@ public sealed class Ds3CharacterAssembler
     readonly ConcurrentDictionary<string, PartModel?> _cache = new(StringComparer.OrdinalIgnoreCase);
     readonly Lazy<Skeleton?> _skeleton;
     readonly Lazy<IReadOnlyDictionary<string, byte[]>> _commonBody;
+    readonly Lazy<IReadOnlyDictionary<string, byte[]>> _sysTex;
 
     /// <param name="dataDirs">Unpacked DS3 folders holding parts\ and chr\, searched in order (mod build first).</param>
     /// <param name="skeletonFile">The player's chr binder in chr\ (DS3 and DSR both use c0000.chrbnd.dcx).</param>
@@ -119,6 +120,7 @@ public sealed class Ds3CharacterAssembler
         _skeletonFile = skeletonFile;
         _skeleton = new(() => Find("chr", _skeletonFile) is { } p ? Skeleton.ReadChrbnd(p) : null);
         _commonBody = new(ReadCommonBody);
+        _sysTex = new(() => ReadTpfs("other", "systex.tpf.dcx"));
     }
 
     public IPartTable Table => _table;
@@ -283,16 +285,22 @@ public sealed class Ds3CharacterAssembler
         // Skin, underwear and body-hair textures of the bare body and face live in parts\common_body.tpf (DS3) or
         // parts\Common_Body.tpf (DSR).
         foreach (var (k, v) in _commonBody.Value) extra.TryAdd(k, v);
+        // Chainmail layers and visor holes (Hawkwood's helm, Lion Knight Albert's chest) use DS3's shared other\systex.tpf.
+        foreach (var (k, v) in _sysTex.Value) extra.TryAdd(k, v);
         try { return PartModel.ReadPartsbnd(path, extra); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
 
-    IReadOnlyDictionary<string, byte[]> ReadCommonBody()
+    IReadOnlyDictionary<string, byte[]> ReadCommonBody() =>
+        ReadTpfs("parts", "common_body.tpf.dcx", "common_body_m.tpf.dcx", "Common_Body.tpf", "Common_Body_M.tpf");
+
+    /// <summary>The textures of every one of these .tpf files found in <paramref name="folder"/>.</summary>
+    IReadOnlyDictionary<string, byte[]> ReadTpfs(string folder, params string[] files)
     {
         var textures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in new[] { "common_body.tpf.dcx", "common_body_m.tpf.dcx", "Common_Body.tpf", "Common_Body_M.tpf" })
+        foreach (var file in files)
         {
-            if (Find("parts", file) is not { } path) continue;
+            if (Find(folder, file) is not { } path) continue;
             try
             {
                 foreach (var t in TPF.Read(path).Textures) textures.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
