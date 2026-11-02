@@ -75,7 +75,7 @@ public sealed class Me3Launch
     public string? Problem()
     {
         if (string.IsNullOrWhiteSpace(Options.Me3Exe) || !File.Exists(Options.Me3Exe))
-            return $"me3 (Mod Engine 3) is not at {Options.Me3Exe}. DS3's Collection mods start through it: set Me3Exe in launcher.json.";
+            return $"me3 (Mod Engine 3) is not at {Options.Me3Exe}. DS3's Collection mods start through it: reinstall the launcher to restore it.";
         if (_sources.Problem(Game.Ds3) is { } p) return p;
         foreach (var extra in Options.ExtraPackages)
             if (!Directory.Exists(extra)) return $"The DS3 me3 package {extra} does not exist.";

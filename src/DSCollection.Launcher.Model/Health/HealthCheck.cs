@@ -102,7 +102,7 @@ public static class HealthCheck
                 return File.Exists(me3)
                     ? Ok($"Found at {me3}.")
                     : new HealthItem("", null, "", HealthStatus.Fail, $"me3.exe is not at {me3}. DS3's Collection boot goes through it.",
-                        "Install me3 v0.13.0 there, or set Me3Exe in launcher.json to where it is.", Path.GetDirectoryName(me3));
+                        "Reinstall the launcher to restore Mod Engine 3 (me3 v0.13.0).", Path.GetDirectoryName(me3));
             });
             Guard(Add, "Mods", Game.Ds2, "DS2 regulation size", () => Ds2Regulation(s.ModSourceRoots().Ds2Pack));
         }
@@ -182,9 +182,9 @@ public static class HealthCheck
 
     static string ModFix(Game game) => game switch
     {
-        Game.Dsr => "Rebuild GearPort's DSR output (C:\\Modding\\GearPort, out\\dsr), or set the DSR mod source in launcher.json (ModSources).",
-        Game.Ds2 => "Check the Echoes of Lordran loader (game-folder-files\\DS2-Game) and pack folders, or set them in launcher.json (ModSources, Ds2Pack).",
-        _ => "Rebuild Bonfire Collection's ds3-build, or set Ds3Packages in launcher.json.",
+        Game.Dsr => "The DSR mod files are missing from this install. Reinstall the launcher to restore them.",
+        Game.Ds2 => "The Echoes of Lordran mod files are missing from this install. Reinstall the launcher to restore them.",
+        _ => "The Bonfire Collection mod files are missing from this install. Reinstall the launcher to restore them.",
     };
 
     static HealthItem Ds2Regulation(string pack)

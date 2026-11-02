@@ -46,7 +46,7 @@ public static class ClassicFiles
         if (!dll && !dir) return null;
         string what = dll && dir ? "dinput8.dll and the lordran folder" : dll ? "dinput8.dll" : "the lordran folder";
         return $"Classic plays Dark Souls II as it ships, but Echoes of Lordran is installed by hand in {exeDir} ({what}), so DS2 would still load the mod. " +
-            $"Move {(dll && dir ? "both" : "it")} out of that folder (for example into C:\\Modding\\EchoesOfLordran\\game-folder-files\\DS2-Game), " +
+            $"Move {(dll && dir ? "both" : "it")} out of that folder (for example into a folder outside the game directory), " +
             "or play DS2 in Cross Mode, which loads the mod for its sessions only. Nothing was moved.";
     }
 

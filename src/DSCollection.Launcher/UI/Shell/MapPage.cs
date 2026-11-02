@@ -151,7 +151,7 @@ public partial class MapPage : Control
         if (!_map.HasData)
         {
             _view = null;
-            _summary.Text = "No map or tier table found (data/map/world-map.tsv, data/difficulty/area-tiers.tsv).";
+            _summary.Text = "Map data is missing from this install. Reinstall the launcher to restore it.";
             _canvas.QueueRedraw();
             ShowDetail(null);
             return;
@@ -547,7 +547,7 @@ public partial class MapPage : Control
         string? tsv = DataFiles.FindUp(Path.Combine("data", "map", $"{name}-maps.tsv"));
         if (dataDir == null || tsv == null)
         {
-            _atlasStatus.Text = tsv == null ? $"data/map/{name}-maps.tsv not found."
+            _atlasStatus.Text = tsv == null ? "This world's map data is missing from this install. Reinstall the launcher to restore it."
                 : game == Game.Dsr ? $"No map folder in {_settings.ExeDirOf(game)}. Check the game folder in Settings."
                 : $"{WorldStyle.For(game).Realm}'s level files are packed in the game's archives; unpack them once with UXM to draw the map.";
             return;

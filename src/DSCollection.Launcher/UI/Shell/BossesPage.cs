@@ -240,7 +240,7 @@ public partial class BossesPage : Control
 
         if (bosses.Count == 0)
         {
-            _ledger.AddChild(Ui.Label("No boss list found (data/bosses).", "DimLabel"));
+            _ledger.AddChild(Ui.Label("Boss data is missing from this install. Reinstall the launcher to restore it.", "DimLabel"));
             return;
         }
         var shown = bosses.Select((b, i) => (Boss: b, Number: i + 1)).Where(x => _filter switch
@@ -483,7 +483,7 @@ public partial class BossesPage : Control
         if (entry == null || entry.Models.Count == 0)
         {
             if (mannequin)
-                stage.ShowMannequin(entry == null ? "No model listed for this lord (data/bosses/models.tsv)." : "An armoured human: no creature model of their own.");
+                stage.ShowMannequin(entry == null ? "No model is available for this lord." : "An armoured human: no creature model of their own.");
             return false;
         }
         stage.ShowPending();

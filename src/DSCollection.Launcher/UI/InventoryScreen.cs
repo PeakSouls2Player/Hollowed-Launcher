@@ -1069,6 +1069,6 @@ public partial class InventoryScreen : Control
     void SaveSettings()
     {
         try { _settings.Save(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus($"Could not save launcher.json: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus($"Could not save your settings: {ex.Message}"); }
     }
 }

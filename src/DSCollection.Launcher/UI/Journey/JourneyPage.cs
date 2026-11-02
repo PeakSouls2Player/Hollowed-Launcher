@@ -618,7 +618,7 @@ public partial class JourneyPage : Control
     {
         if (all.Count == 0)
         {
-            _body.AddChild(Ui.Label("No achievement list found (data/journey/achievements.tsv).", "DimLabel"));
+            _body.AddChild(Ui.Label("Achievement data is missing from this install. Reinstall the launcher to restore it.", "DimLabel"));
             return;
         }
         foreach (var (group, title) in Groups)

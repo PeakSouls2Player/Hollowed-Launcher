@@ -127,7 +127,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         }).ContinueWith(t => Callable.From(() =>
         {
             (_catalog, _catalogProblem) = t.IsCompletedSuccessfully ? t.Result : (null, t.Exception?.GetBaseException().Message);
-            if (_catalog == null) _catalogProblem ??= "The item catalog (data/items/master-items.tsv) was not found";
+            if (_catalog == null) _catalogProblem ??= "Item data is missing from this install. Reinstall the launcher to restore it";
             Reload();
         }).CallDeferred());
         Reload();

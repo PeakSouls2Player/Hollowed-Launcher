@@ -211,7 +211,7 @@ public partial class BonfiresPage : Control
         _entries.Clear();
         if (!_browser.HasData)
         {
-            _ledger.AddChild(Ui.Label("No tier table found (data/difficulty/area-tiers.tsv).", "DimLabel"));
+            _ledger.AddChild(Ui.Label("Bonfire data is missing from this install. Reinstall the launcher to restore it.", "DimLabel"));
             return;
         }
 

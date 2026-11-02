@@ -625,7 +625,7 @@ public partial class PlannerPage : Control
         // The short line for players; where each number comes from stays one hover away.
         var l = Wrap("Requirements, weights and attack ratings come from each game's installed files. Attack rating is an estimate until checked against the in-game menus.", "DimLabel");
         l.TooltipText = "Params: DS3 with Bonfire Collection, DS2 with Echoes of Lordran, DSR, plus GearPort's ports for items a game lacks.\n" +
-                        "Load, roll, slot and soul curves: the Fextralife, Fandom, wikidot and wiki.gg wikis (docs/research/stats-*.md).";
+                        "Load, roll, slot and soul curves: the Fextralife, Fandom, wikidot and wiki.gg wikis.";
         l.MouseFilter = MouseFilterEnum.Pass;
         return l;
     }
