@@ -227,6 +227,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
         if (_master == null)
         {
             _who.Text = "";
+            _apply.Disabled = _reset.Disabled = true;
             return;
         }
         int pool = _from.Total - _to.Total;

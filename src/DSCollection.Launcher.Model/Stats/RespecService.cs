@@ -22,7 +22,7 @@ public sealed class RespecService(CharacterStore store, Func<Game, bool> isGameR
         try { master = store.Load(); }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
         { return new(null, $"The character file cannot be read ({ex.Message}). Restore it on the Saves page.", null); }
-        if (master == null) return new(null, "No shared character yet. Travel to a world in Cross Mode once, and its character becomes the one you respec here.", null);
+        if (master == null) return new(null, "No shared character yet. Travel to Lothric, create your character and choose them on Home; then their points can be moved here.", null);
         return new(master, null, Blocked(master));
     }
 

@@ -577,21 +577,15 @@ public partial class CharacterView : SubViewportContainer
         foreach (var child in _stage.GetChildren()) child.QueueFree();
     }
 
-    /// <summary>A plain stand-in figure, for when no DS3 data is available.</summary>
+    /// <summary>
+    /// No model to show (no game data, no character): the stage stays empty and the caption says why. An empty stage reads
+    /// as intended; the grey stand-in figure it replaced looked unfinished.
+    /// </summary>
     public void ShowMannequin(string why)
     {
         _generation++;
         Clear();
         _idleSpin = false;
-        var mat = new StandardMaterial3D { AlbedoColor = new Color("4a443b"), Roughness = 0.8f };
-        void Piece(Mesh mesh, Vector3 at, Vector3? rot = null) =>
-            _stage.AddChild(new MeshInstance3D { Mesh = mesh, Position = at, RotationDegrees = rot ?? Vector3.Zero, MaterialOverride = mat });
-        Piece(new SphereMesh { Radius = 0.11f, Height = 0.24f }, new Vector3(0, 1.62f, 0));
-        Piece(new CapsuleMesh { Radius = 0.19f, Height = 0.66f }, new Vector3(0, 1.22f, 0));
-        Piece(new CapsuleMesh { Radius = 0.07f, Height = 0.62f }, new Vector3(0.27f, 1.12f, 0), new Vector3(0, 0, 12));
-        Piece(new CapsuleMesh { Radius = 0.07f, Height = 0.62f }, new Vector3(-0.27f, 1.12f, 0), new Vector3(0, 0, -12));
-        Piece(new CapsuleMesh { Radius = 0.09f, Height = 0.9f }, new Vector3(0.11f, 0.46f, 0));
-        Piece(new CapsuleMesh { Radius = 0.09f, Height = 0.9f }, new Vector3(-0.11f, 0.46f, 0));
         HidePending();
         SetStatus(why);
     }
