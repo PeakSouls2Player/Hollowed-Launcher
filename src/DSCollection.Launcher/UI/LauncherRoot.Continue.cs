@@ -28,7 +28,7 @@ public partial class LauncherRoot
     {
         var point = ContinuePoint.Latest(_journey.Journal);
         // DSC_PREVIEW_CONTINUE=ds3|ds2|dsr offers that world as if played an hour ago (for screenshots).
-        if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CONTINUE") is { Length: > 0 } preview)
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CONTINUE") is { Length: > 0 } preview)
             point = new ContinuePoint(preview.ToLowerInvariant() switch { "ds2" => Game.Ds2, "dsr" or "ds1" => Game.Dsr, _ => Game.Ds3 }, DateTimeOffset.Now.AddHours(-1));
         if (point == null) return null;
         // Classic plays the game's own characters: the Collection save's bonfire says nothing about where they are.
