@@ -586,6 +586,7 @@ public partial class CharacterView : SubViewportContainer
         _generation++;
         Clear();
         _idleSpin = false;
+        if (_hint != null) _hint.Visible = false;   // nothing to turn
         HidePending();
         SetStatus(why);
     }
@@ -703,6 +704,7 @@ public partial class CharacterView : SubViewportContainer
 
     void FadeIn()
     {
+        if (_hint != null && !_hintSeen) { _hint.Visible = true; _hint.Modulate = new Color(1, 1, 1, 0.55f); }
         HidePending();
         _fade?.Kill();
         if (!_showcase)
