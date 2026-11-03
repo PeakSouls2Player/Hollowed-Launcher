@@ -80,6 +80,26 @@ public sealed class Ds2SaveWriter : ISaveWriter
         _ => false,
     };
 
+    static Dictionary<int, int>? _weaponMax;
+
+    /// <summary>The weapon's maximum reinforcement from data/ref/ds2-weapon-max.tsv (WeaponReinforceParam.maxLevel), or null
+    /// when the table or the row is missing.</summary>
+    static int? WeaponMax(int id)
+    {
+        if (_weaponMax == null)
+        {
+            var t = new Dictionary<int, int>();
+            if (Common.RepoPaths.FindUp(Path.Combine("data", "ref", "ds2-weapon-max.tsv"), Common.RepoPaths.Kind.File) is { } path)
+                foreach (var line in File.ReadLines(path))
+                {
+                    var f = line.Split('\t');
+                    if (f.Length == 2 && int.TryParse(f[0], out int k) && int.TryParse(f[1], out int v)) t[k] = v;
+                }
+            _weaponMax = t;
+        }
+        return _weaponMax.TryGetValue(id, out int m) ? m : null;
+    }
+
     static bool IsGesture(int id) => id is >= 63_000_000 and < 64_000_000;
     static bool Stackable(ItemCategory c) => c is ItemCategory.Goods or ItemCategory.Ammo or ItemCategory.Other;
     const int MaxStack = 99, MaxUpgrade = 10;
@@ -509,6 +529,9 @@ public sealed class Ds2SaveWriter : ISaveWriter
             if (cat is ItemCategory.Weapon or ItemCategory.Armor)
             {
                 if (p.Upgrade is < 0 or > MaxUpgrade) ctx.Fail($"{what}: upgrade +{p.Upgrade} outside 0-{MaxUpgrade}");
+                // Above the weapon's WeaponReinforceParam maximum the game crashes on load (MASTER's DS2 slot, 2026-11-03).
+                else if (cat == ItemCategory.Weapon && WeaponMax(p.Id) is int wmax && p.Upgrade > wmax)
+                    ctx.Fail($"{what}: upgrade +{p.Upgrade} is above this weapon's maximum +{wmax} (data/ref/ds2-weapon-max.tsv)");
             }
             else if (p.Upgrade != 0) ctx.Fail($"{what}: a {cat} has no upgrade byte (rings carry their +N in the id)");
             if (!ParseInfusion(p.Infusion, out byte inf)) ctx.Fail($"{what}: unknown infusion \"{p.Infusion}\" (DS2: {string.Join(", ", Ds2SaveReader.InfusionNames)})");
@@ -518,7 +541,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
             it.Infusion = inf;
             if (cat == ItemCategory.Armor && p.Id % 100 > 3) ctx.Fail($"{what}: armor id must end in 00-03 (head/chest/hands/legs)");
         }
-        var high = items.Where(x => x.Cat == ItemCategory.Weapon && x.Upgrade > 5).Select(x => x.Id).Distinct().ToList();
+        var high = items.Where(x => x.Cat == ItemCategory.Weapon && x.Upgrade > 5 && WeaponMax(x.Id) == null).Select(x => x.Id).Distinct().ToList();
         if (high.Count > 0)
             ctx.Warnings.Add($"weapons above +5 ({string.Join(", ", high)}): the writer does not know each weapon's maximum (boss-soul and other special weapons stop at +5); check they are regular weapons");
         foreach (var dup in items.Where(x => Stackable(x.Cat)).GroupBy(x => x.Id).Where(g => g.Count() > 1))

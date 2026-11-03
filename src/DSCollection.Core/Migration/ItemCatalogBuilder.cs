@@ -621,6 +621,24 @@ public sealed class ItemCatalogBuilder
         slot.Id = id; slot.Src = how; slot.Name = name;
     }
 
+    Dictionary<int, int>? _ds2WeaponMax;
+
+    /// <summary>data/ref/ds2-weapon-max.tsv: DS2 weapon item id -> maximum reinforcement (empty when the file is missing).</summary>
+    Dictionary<int, int> Ds2WeaponMax()
+    {
+        if (_ds2WeaponMax != null) return _ds2WeaponMax;
+        _ds2WeaponMax = new();
+        string path = Path.Combine(_root, "data", "ref", "ds2-weapon-max.tsv");
+        if (!File.Exists(path)) return _ds2WeaponMax;
+        foreach (var line in File.ReadLines(path))
+        {
+            if (line.StartsWith('#') || line.StartsWith("ds2_id", StringComparison.Ordinal) || line.Length == 0) continue;
+            var f = line.Split('\t');
+            _ds2WeaponMax[int.Parse(f[0], CultureInfo.InvariantCulture)] = int.Parse(f[1], CultureInfo.InvariantCulture);
+        }
+        return _ds2WeaponMax;
+    }
+
     Src? SrcOf(Game g, Family f, int id) => _src.GetValueOrDefault((g, f, id));
 
     static bool Compatible(CatalogCategory a, string subA, CatalogCategory b, string subB)
@@ -1003,9 +1021,11 @@ public sealed class ItemCatalogBuilder
             }
             if (row.Has(Game.Ds2))
             {
-                // DS2: no reinforcement data in the repo. +5 when the DS1 or DS3 twin is special, +10 otherwise (inferred).
+                // DS2: WeaponReinforceParam.maxLevel (data/ref/ds2-weapon-max.tsv) when the row is listed; else +5 when the DS1
+                // or DS3 twin is special, +10 otherwise (inferred). A +10 write on a +5 weapon crashed DS2 on load (MASTER, 2026-11-03).
                 var s = row.S(Game.Ds2);
-                if (row.Has(Game.Dsr) || row.Has(Game.Ds3)) { s.Max = dsrSpecial || ds3Special ? 5 : 10; s.Basis = "inferred"; }
+                if (s.Id is int d2 && Ds2WeaponMax().TryGetValue(d2, out int pm)) { s.Max = pm; s.Basis = "param"; }
+                else if (row.Has(Game.Dsr) || row.Has(Game.Ds3)) { s.Max = dsrSpecial || ds3Special ? 5 : 10; s.Basis = "inferred"; }
                 else { s.Max = null; s.Basis = "unknown"; }
             }
         }

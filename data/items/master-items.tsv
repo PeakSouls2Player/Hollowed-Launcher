@@ -8,15 +8,15 @@
 # which ItemCatalog.Load reads beside this file. Only gestures (no standard row) stay here as goods.
 # Rules, labels and coverage: docs/migration.md.
 canonical_key	category	subtype	scope	display_name	dsr_id	ds2_id	ds3_id	dsr_source	ds2_source	ds3_source	ds2_mod_id	ds2_mod_source	ds3_mod_id	ds3_mod_source	dsr_alt_ids	ds2_alt_ids	ds3_alt_ids	dsr_max	ds2_max	ds3_max	max_basis	notes
-dagger	weapon		shared	Dagger	100000	1000000	1000000	native	vanilla-same-item	name-match			40000000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-parrying-dagger	weapon		shared	Parrying Dagger	101000	1100000	1020000	native	vanilla-same-item	name-match			40060000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+dagger	weapon		shared	Dagger	100000	1000000	1000000	native	vanilla-same-item	name-match			40000000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+parrying-dagger	weapon		shared	Parrying Dagger	101000	1100000	1020000	native	vanilla-same-item	name-match			40060000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 ghost-blade	weapon		shared	Ghost Blade	102000			native			7102000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-bandits-knife	weapon		shared	Bandit's Knife	103000	1010000	1010000	native	vanilla-same-item	name-match			40010000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+bandits-knife	weapon		shared	Bandit's Knife	103000	1010000	1010000	native	vanilla-same-item	name-match			40010000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 priscillas-dagger	weapon		shared	Priscilla's Dagger	104000			native			7104000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-shortsword	weapon		shared	Shortsword	200000	1210000	2000000	native	vanilla-same-item	name-match			40130000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-long-sword	weapon		shared	Long Sword	201000	1220000	2010000	native	vanilla-same-item	name-match			40140000	mod-bonfire		5600000		15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-broadsword	weapon		shared	Broadsword	202000	1230000	2020000	native	vanilla-same-item	name-match			40150000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-broken-straight-sword	weapon		shared	Broken Straight Sword	203000	1200000	2030000	native	vanilla-same-item	name-match			40120000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+shortsword	weapon		shared	Shortsword	200000	1210000	2000000	native	vanilla-same-item	name-match			40130000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+long-sword	weapon		shared	Long Sword	201000	1220000	2010000	native	vanilla-same-item	name-match			40140000	mod-bonfire		5600000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+broadsword	weapon		shared	Broadsword	202000	1230000	2020000	native	vanilla-same-item	name-match			40150000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+broken-straight-sword	weapon		shared	Broken Straight Sword	203000	1200000	2030000	native	vanilla-same-item	name-match			40120000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 balder-side-sword	weapon		shared	Balder Side Sword	204000			native			7204000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 crystal-straight-sword	weapon		shared	Crystal Straight Sword	205000			native			7205000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 sunlight-straight-sword	weapon		shared	Sunlight Straight Sword	206000		2110000	native		name-match	7206000	mod-echoes-inferred						15		5	dsr:infusable ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
@@ -26,96 +26,96 @@ astoras-straight-sword	weapon		shared	Astora's Straight Sword	209000			native			
 dark-sword	weapon		shared	Dark Sword	210000		6240000	native		name-match	7210000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 drake-sword	weapon		shared	Drake Sword	211000			native			7211000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 straight-sword-hilt	weapon		shared	Straight Sword Hilt	212000			native			7212000	mod-echoes-inferred						15			dsr:dsrsave	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-bastard-sword	weapon		shared	Bastard Sword	300000	1800000	6000000	native	vanilla-same-item	name-match			40560000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-claymore	weapon		shared	Claymore	301000	1820000	6020000	native	vanilla-same-item	name-match			40580000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+bastard-sword	weapon		shared	Bastard Sword	300000	1800000	6000000	native	vanilla-same-item	name-match			40560000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+claymore	weapon		shared	Claymore	301000	1820000	6020000	native	vanilla-same-item	name-match			40580000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 man-serpent-greatsword	weapon		shared	Man-serpent Greatsword	302000			native			7302000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-flamberge	weapon		shared	Flamberge	303000	1810000	6140000	native	vanilla-same-item	name-match			40570000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+flamberge	weapon		shared	Flamberge	303000	1810000	6140000	native	vanilla-same-item	name-match			40570000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 crystal-greatsword	weapon		shared	Crystal Greatsword	304000			native			7304000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 stone-greatsword	weapon		shared	Stone Greatsword	306000			native			7306000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 greatsword-of-artorias	weapon		shared	Greatsword of Artorias	307000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-moonlight-greatsword	weapon		shared	Moonlight Greatsword	309000	1871000	6320000	native	vanilla-same-item	name-match			40640000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:inferred ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
+moonlight-greatsword	weapon		shared	Moonlight Greatsword	309000	1871000	6320000	native	vanilla-same-item	name-match			40640000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
 black-knight-sword	weapon		shared	Black Knight Sword	310000		6250000	native		name-match	7310000	mod-echoes-inferred						5		5	dsr:no-infusion-rows ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 greatsword-of-artorias-cursed	weapon		shared	Greatsword of Artorias (cursed)	311000			native							312000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
 great-lord-greatsword	weapon		shared	Great Lord Greatsword	314000			native							315000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-zweihander	weapon		shared	Zweihander	350000	5200000	6040000	native	vanilla-same-item	name-match			42300000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-greatsword	weapon		shared	Greatsword	351000	5210000	6050000	native	vanilla-same-item	name-match			42310000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+zweihander	weapon		shared	Zweihander	350000	5200000	6040000	native	vanilla-same-item	name-match			42300000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+greatsword	weapon		shared	Greatsword	351000	5210000	6050000	native	vanilla-same-item	name-match			42310000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 demon-great-machete	weapon		shared	Demon Great Machete	352000			native			7352000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 dragon-greatsword	weapon		shared	Dragon Greatsword	354000			native			7354000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-black-knight-greatsword	weapon		shared	Black Knight Greatsword	355000	1930000	6130000	native	vanilla-same-item	name-match			40700000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:inferred ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
-scimitar	weapon		shared	Scimitar	400000	1650000	4030000	native	vanilla-same-item	name-match			40430000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-falchion	weapon		shared	Falchion	401000	1600000	4040000	native	vanilla-same-item	name-match			40380000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-shotel	weapon		shared	Shotel	402000	1610000	4010000	native	vanilla-same-item	name-match			40390000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+black-knight-greatsword	weapon		shared	Black Knight Greatsword	355000	1930000	6130000	native	vanilla-same-item	name-match			40700000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
+scimitar	weapon		shared	Scimitar	400000	1650000	4030000	native	vanilla-same-item	name-match			40430000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+falchion	weapon		shared	Falchion	401000	1600000	4040000	native	vanilla-same-item	name-match			40380000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+shotel	weapon		shared	Shotel	402000	1610000	4010000	native	vanilla-same-item	name-match			40390000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 jagged-ghost-blade	weapon		shared	Jagged Ghost Blade	403000			native			7403000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 painting-guardian-sword	weapon		shared	Painting Guardian Sword	405000			native			7405000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 quelaags-furysword	weapon		shared	Quelaag's Furysword	406000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
 server	weapon		shared	Server	450000			native			7450000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-murakumo	weapon		shared	Murakumo	451000	5000000	6080000	native	vanilla-same-item	name-match			42260000	mod-bonfire		5610000		15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+murakumo	weapon		shared	Murakumo	451000	5000000	6080000	native	vanilla-same-item	name-match			42260000	mod-bonfire		5610000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 gravelord-sword	weapon		shared	Gravelord Sword	453000			native			7453000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-uchigatana	weapon		shared	Uchigatana	500000	1700000	5000000	native	vanilla-same-item	name-match			40480000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-washing-pole	weapon		shared	Washing Pole	501000	1710000	5010000	native	vanilla-same-item	name-match			40490000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+uchigatana	weapon		shared	Uchigatana	500000	1700000	5000000	native	vanilla-same-item	name-match			40480000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+washing-pole	weapon		shared	Washing Pole	501000	1710000	5010000	native	vanilla-same-item	name-match			40490000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 iaito	weapon		shared	Iaito	502000			native			7502000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 chaos-blade-dsr	weapon		shared	Chaos Blade	503000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-mail-breaker	weapon		shared	Mail Breaker	600000	1410000	3010000	native	vanilla-same-item	name-match			40300000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-rapier	weapon		shared	Rapier	601000	1500000	3020000	native	vanilla-same-item	name-match			40340000	mod-bonfire		5630000		15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-estoc	weapon		shared	Estoc	602000	1400000	3000000	native	vanilla-same-item	name-match			40290000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+mail-breaker	weapon		shared	Mail Breaker	600000	1410000	3010000	native	vanilla-same-item	name-match			40300000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+rapier	weapon		shared	Rapier	601000	1500000	3020000	native	vanilla-same-item	name-match			40340000	mod-bonfire		5630000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+estoc	weapon		shared	Estoc	602000	1400000	3000000	native	vanilla-same-item	name-match			40290000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 velkas-rapier	weapon		shared	Velka's Rapier	603000			native			7603000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-ricards-rapier	weapon		shared	Ricard's Rapier	604000	1530000	3030000	native	vanilla-same-item	name-match			40360000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-hand-axe	weapon		shared	Hand Axe	700000	2000000	7000000	native	vanilla-same-item	name-match			40800000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-battle-axe	weapon		shared	Battle Axe	701000	2010000	7010000	native	vanilla-same-item	name-match			40810000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-crescent-axe	weapon		shared	Crescent Axe	702000	2200000	7040000	native	vanilla-same-item	name-match			40880000	mod-bonfire				5	5	10	dsr:no-infusion-rows ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+ricards-rapier	weapon		shared	Ricard's Rapier	604000	1530000	3030000	native	vanilla-same-item	name-match			40360000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+hand-axe	weapon		shared	Hand Axe	700000	2000000	7000000	native	vanilla-same-item	name-match			40800000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+battle-axe	weapon		shared	Battle Axe	701000	2010000	7010000	native	vanilla-same-item	name-match			40810000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+crescent-axe	weapon		shared	Crescent Axe	702000	2200000	7040000	native	vanilla-same-item	name-match			40880000	mod-bonfire				5	5	10	dsr:no-infusion-rows ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 butcher-knife	weapon		shared	Butcher Knife	703000		7070000	native		name-match	7703000	mod-echoes-inferred						15		5	dsr:infusable ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 golem-axe	weapon		shared	Golem Axe	704000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
 gargoyle-tail-axe	weapon		shared	Gargoyle Tail Axe	705000			native			7705000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-greataxe	weapon		shared	Greataxe	750000	2210000	7050000	native	vanilla-same-item	name-match			40890000	mod-bonfire		5640000		15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+greataxe	weapon		shared	Greataxe	750000	2210000	7050000	native	vanilla-same-item	name-match			40890000	mod-bonfire		5640000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 demons-greataxe	weapon		shared	Demon's Greataxe	751000		7120000	native		name-match	7751000	mod-echoes-inferred						15		5	dsr:infusable ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 dragon-king-greataxe	weapon		shared	Dragon King Greataxe	752000			native			7752000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-black-knight-greataxe	weapon		shared	Black Knight Greataxe	753000	2300000	10050000	native	vanilla-same-item	name-match			40950000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:inferred ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
-club	weapon		shared	Club	800000	2400000	8000000	native	vanilla-same-item	name-match			40970000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-mace	weapon		shared	Mace	801000	2410000	8010000	native	vanilla-same-item	name-match			40980000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-morning-star	weapon		shared	Morning Star	802000	2420000	8020000	native	vanilla-same-item	name-match			40990000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+black-knight-greataxe	weapon		shared	Black Knight Greataxe	753000	2300000	10050000	native	vanilla-same-item	name-match			40950000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
+club	weapon		shared	Club	800000	2400000	8000000	native	vanilla-same-item	name-match			40970000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+mace	weapon		shared	Mace	801000	2410000	8010000	native	vanilla-same-item	name-match			40980000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+morning-star	weapon		shared	Morning Star	802000	2420000	8020000	native	vanilla-same-item	name-match			40990000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 warpick	weapon		shared	Warpick	803000		8240000	native		name-match	7803000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-pickaxe	weapon		shared	Pickaxe	804000	2610000	8250000	native	vanilla-same-item	name-match			41090000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-reinforced-club	weapon		shared	Reinforced Club	809000	2430000	8030000	native	vanilla-same-item	name-match			41000000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+pickaxe	weapon		shared	Pickaxe	804000	2610000	8250000	native	vanilla-same-item	name-match			41090000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+reinforced-club	weapon		shared	Reinforced Club	809000	2430000	8030000	native	vanilla-same-item	name-match			41000000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 blacksmith-hammer	weapon		shared	Blacksmith Hammer	810000		8280000	native		name-match	7810000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 blacksmith-giant-hammer	weapon		shared	Blacksmith Giant Hammer	811000			native			7811000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 hammer-of-vamos	weapon		shared	Hammer of Vamos	812000			native			7812000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-great-club	weapon		shared	Great Club	850000	2620000	8080000	native	vanilla-same-item	name-match			41100000	mod-bonfire		5650000		15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+great-club	weapon		shared	Great Club	850000	2620000	8080000	native	vanilla-same-item	name-match			41100000	mod-bonfire		5650000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 grant	weapon		shared	Grant	851000			native			7851000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-demons-great-hammer	weapon		shared	Demon's Great Hammer	852000	2710000		native	vanilla-same-item				41170000	mod-bonfire				15	10		dsr:infusable ds2:inferred	
-dragon-tooth	weapon		shared	Dragon Tooth	854000	2680000	8260000	native	vanilla-same-item	name-match			41140000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:inferred ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
-large-club	weapon		shared	Large Club	855000	2600000	8060000	native	vanilla-same-item	name-match			41080000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+demons-great-hammer	weapon		shared	Demon's Great Hammer	852000	2710000		native	vanilla-same-item				41170000	mod-bonfire				15	5		dsr:infusable ds2:param	
+dragon-tooth	weapon		shared	Dragon Tooth	854000	2680000	8260000	native	vanilla-same-item	name-match			41140000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
+large-club	weapon		shared	Large Club	855000	2600000	8060000	native	vanilla-same-item	name-match			41080000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 smoughs-hammer	weapon		shared	Smough's Hammer	856000			native							857000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-caestus	weapon		shared	Caestus	901000	3500000	11010000	native	vanilla-same-item	name-match			41760000	mod-bonfire		5660000		15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+caestus	weapon		shared	Caestus	901000	3500000	11010000	native	vanilla-same-item	name-match			41760000	mod-bonfire		5660000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 claw	weapon		shared	Claw	902000		11000000	native		name-match	7902000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 dragon-bone-fist	weapon		shared	Dragon Bone Fist	903000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
 dark-hand	weapon		shared	Dark Hand	904000		11040000	native		name-match	7904000	mod-echoes-inferred						5		5	dsr:no-infusion-rows ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-spear	weapon		shared	Spear	1000000	2800000	9000000	native	vanilla-same-item	name-match			41230000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-winged-spear	weapon		shared	Winged Spear	1001000	2810000	9010000	native	vanilla-same-item	name-match			41240000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-partizan	weapon		shared	Partizan	1002000	2830000	9030000	native	vanilla-same-item	name-match			41260000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+spear	weapon		shared	Spear	1000000	2800000	9000000	native	vanilla-same-item	name-match			41230000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+winged-spear	weapon		shared	Winged Spear	1001000	2810000	9010000	native	vanilla-same-item	name-match			41240000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+partizan	weapon		shared	Partizan	1002000	2830000	9030000	native	vanilla-same-item	name-match			41260000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 demons-spear	weapon		shared	Demon's Spear	1003000			native			8003000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-channelers-trident	weapon		shared	Channeler's Trident	1004000	2890000		native	vanilla-same-item				41330000	mod-bonfire				5	5		dsr:no-infusion-rows ds2:inferred	
+channelers-trident	weapon		shared	Channeler's Trident	1004000	2890000		native	vanilla-same-item				41330000	mod-bonfire				5	10		dsr:no-infusion-rows ds2:param	
 silver-knight-spear	weapon		shared	Silver Knight Spear	1006000			native			8006000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-pike	weapon		shared	Pike	1050000	2820000	9200000	native	vanilla-same-item	name-match			41250000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+pike	weapon		shared	Pike	1050000	2820000	9200000	native	vanilla-same-item	name-match			41250000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 dragonslayer-spear-dsr	weapon		shared	Dragonslayer Spear	1051000			native							1054000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
 moonlight-butterfly-horn	weapon		shared	Moonlight Butterfly Horn	1052000			native							1053000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-halberd	weapon		shared	Halberd	1100000	3220000	10030000	native	vanilla-same-item	name-match			41520000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+halberd	weapon		shared	Halberd	1100000	3220000	10030000	native	vanilla-same-item	name-match			41520000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 giants-halberd	weapon		shared	Giant's Halberd	1101000			native			8101000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 titanite-catch-pole	weapon		shared	Titanite Catch Pole	1102000			native			8102000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 gargoyles-halberd	weapon		shared	Gargoyle's Halberd	1103000			native			8103000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-black-knight-halberd	weapon		shared	Black Knight Halberd	1105000	3300000		native	vanilla-same-item				41590000	mod-bonfire				5	5		dsr:no-infusion-rows ds2:inferred	
-lucerne	weapon		shared	Lucerne	1106000	3200000	10010000	native	vanilla-same-item	name-match			41500000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-scythe	weapon		shared	Scythe	1107000	3210000		native	vanilla-same-item				41510000	mod-bonfire				15	10		dsr:infusable ds2:inferred	
-great-scythe	weapon		shared	Great Scythe	1150000	3000000	10000000	native	vanilla-same-item	name-match			41420000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+black-knight-halberd	weapon		shared	Black Knight Halberd	1105000	3300000		native	vanilla-same-item				41590000	mod-bonfire				5	5		dsr:no-infusion-rows ds2:param	
+lucerne	weapon		shared	Lucerne	1106000	3200000	10010000	native	vanilla-same-item	name-match			41500000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+scythe	weapon		shared	Scythe	1107000	3210000		native	vanilla-same-item				41510000	mod-bonfire				15	10		dsr:infusable ds2:param	
+great-scythe	weapon		shared	Great Scythe	1150000	3000000	10000000	native	vanilla-same-item	name-match			41420000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 lifehunt-scythe-dsr	weapon		shared	Lifehunt Scythe	1151000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-short-bow	weapon	bow	shared	Short Bow	1200000	4200000	14010000	native	vanilla-same-item	name-match			42080000	mod-bonfire				15	10	5	dsr:infusable ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
-longbow	weapon	bow	shared	Longbow	1201000	4210000	14060000	native	vanilla-same-item	name-match			42090000	mod-bonfire				15	10	5	dsr:infusable ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
+short-bow	weapon	bow	shared	Short Bow	1200000	4200000	14010000	native	vanilla-same-item	name-match			42080000	mod-bonfire				15	10	5	dsr:infusable ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
+longbow	weapon	bow	shared	Longbow	1201000	4210000	14060000	native	vanilla-same-item	name-match			42090000	mod-bonfire				15	10	5	dsr:infusable ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
 black-bow-of-pharis	weapon	bow	shared	Black Bow of Pharis	1202000		14150000	native		name-match	8202000	mod-echoes-inferred						15		5	dsr:infusable ds3:inferred	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-dragonslayer-greatbow	weapon	bow	shared	Dragonslayer Greatbow	1203000	4420000	13600000	native	vanilla-same-item	name-match			42170000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
-composite-bow	weapon	bow	shared	Composite Bow	1204000	4220000	14020000	native	vanilla-same-item	name-match			42100000	mod-bonfire				15	10	5	dsr:infusable ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
+dragonslayer-greatbow	weapon	bow	shared	Dragonslayer Greatbow	1203000	4420000	13600000	native	vanilla-same-item	name-match			42170000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
+composite-bow	weapon	bow	shared	Composite Bow	1204000	4220000	14020000	native	vanilla-same-item	name-match			42100000	mod-bonfire				15	10	5	dsr:infusable ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
 darkmoon-bow	weapon	bow	shared	Darkmoon Bow	1205000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-light-crossbow	weapon	bow	shared	Light Crossbow	1250000	4600000	14040000	native	vanilla-same-item	name-match			42200000	mod-bonfire				15	10	5	dsr:infusable ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
-heavy-crossbow	weapon	bow	shared	Heavy Crossbow	1251000	4610000	14110000	native	vanilla-same-item	name-match			42210000	mod-bonfire				15	10	5	dsr:infusable ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
-avelyn	weapon	bow	shared	Avelyn	1252000	4660000	14090000	native	vanilla-same-item	name-match			42230000	mod-bonfire				15	10	5	dsr:infusable ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
+light-crossbow	weapon	bow	shared	Light Crossbow	1250000	4600000	14040000	native	vanilla-same-item	name-match			42200000	mod-bonfire				15	10	5	dsr:infusable ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
+heavy-crossbow	weapon	bow	shared	Heavy Crossbow	1251000	4610000	14110000	native	vanilla-same-item	name-match			42210000	mod-bonfire				15	10	5	dsr:infusable ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
+avelyn	weapon	bow	shared	Avelyn	1252000	4660000	14090000	native	vanilla-same-item	name-match			42230000	mod-bonfire				15	10	5	dsr:infusable ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
 sniper-crossbow	weapon	bow	shared	Sniper Crossbow	1253000		14170000	native		name-match	8253000	mod-echoes-inferred						15		5	dsr:infusable ds3:inferred	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 sorcerers-catalyst	catalyst		shared	Sorcerer's Catalyst	1300000			native			8300000	mod-echoes-inferred						0			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 beatrices-catalyst	catalyst		shared	Beatrice's Catalyst	1301000			native			8301000	mod-echoes-inferred						0			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
@@ -126,7 +126,7 @@ oolacile-ivory-catalyst	catalyst		shared	Oolacile Ivory Catalyst	1305000			nativ
 tin-crystallization-ctlyst	catalyst		shared	Tin Crystallization Ctlyst.	1306000			native			8306000	mod-echoes-inferred						0			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 demons-catalyst	catalyst		shared	Demon's Catalyst	1307000			native			8307000	mod-echoes-inferred						0			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 izalith-catalyst	catalyst		shared	Izalith Catalyst	1308000			native			8308000	mod-echoes-inferred						0			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-pyromancy-flame	catalyst		shared	Pyromancy Flame	1330000	5400000	13400000	native	vanilla-same-item	name-match			42500000	mod-bonfire				15	10	5	dsr:rule ds2:inferred ds3:inferred	DS1 -> DS3 chained through DS2
+pyromancy-flame	catalyst		shared	Pyromancy Flame	1330000	5400000	13400000	native	vanilla-same-item	name-match			42500000	mod-bonfire				15	10	5	dsr:rule ds2:param ds3:inferred	DS1 -> DS3 chained through DS2
 ascended-pyromancy-flame	catalyst		shared	Ascended Pyromancy Flame	1332000			native			8332000	mod-echoes-inferred						5			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 talisman	catalyst		shared	Talisman	1360000		13050000	native		name-match	8360000	mod-echoes-inferred						0		5	dsr:rule ds3:inferred	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 canvas-talisman	catalyst		shared	Canvas Talisman	1361000		13270000	native		name-match	8361000	mod-echoes-inferred						0		5	dsr:rule ds3:inferred	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
@@ -137,11 +137,11 @@ darkmoon-talisman	catalyst		shared	Darkmoon Talisman	1366000			native			8366000	
 velkas-talisman	catalyst		shared	Velka's Talisman	1367000			native			8367000	mod-echoes-inferred						0			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 skull-lantern	catalyst		shared	Skull Lantern	1396000			native			8396000	mod-echoes-inferred						0			dsr:rule	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 east-west-shield	shield		shared	East-West Shield	1400000		21150000	native		name-match	18400000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-wooden-shield	shield		shared	Wooden Shield	1401000	11400000	20110000	native	vanilla-same-item	name-match			56380000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-large-leather-shield	shield		shared	Large Leather Shield	1402000	11200000	20040000	native	vanilla-same-item	name-match			56170000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-small-leather-shield	shield		shared	Small Leather Shield	1403000	11010000	20010000	native	vanilla-same-item	name-match			56020000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-target-shield	shield		shared	Target Shield	1404000	11040000	20160000	native	vanilla-same-item	name-match			56050000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-buckler	shield		shared	Buckler	1405000	11000000	20000000	native	vanilla-same-item	name-match			56000000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+wooden-shield	shield		shared	Wooden Shield	1401000	11400000	20110000	native	vanilla-same-item	name-match			56380000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+large-leather-shield	shield		shared	Large Leather Shield	1402000	11200000	20040000	native	vanilla-same-item	name-match			56170000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+small-leather-shield	shield		shared	Small Leather Shield	1403000	11010000	20010000	native	vanilla-same-item	name-match			56020000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+target-shield	shield		shared	Target Shield	1404000	11040000	20160000	native	vanilla-same-item	name-match			56050000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+buckler	shield		shared	Buckler	1405000	11000000	20000000	native	vanilla-same-item	name-match			56000000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 cracked-round-shield	shield		shared	Cracked Round Shield	1406000			native			18406000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 leather-shield	shield		shared	Leather Shield	1408000		20220000	native		name-match	18408000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 plank-shield	shield		shared	Plank Shield	1409000		20210000	native		name-match	18409000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
@@ -151,7 +151,7 @@ heater-shield	shield		shared	Heater Shield	1450000			native			18450000	mod-echoe
 knight-shield	shield		shared	Knight Shield	1451000		21040000	native		name-match	18451000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 tower-kite-shield	shield		shared	Tower Kite Shield	1452000			native			18452000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 grass-crest-shield	shield		shared	Grass Crest Shield	1453000		21200000	native		name-match	18453000	mod-echoes-inferred						15		5	dsr:infusable ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-hollow-soldier-shield	shield		shared	Hollow Soldier Shield	1454000	11420000		native	vanilla-same-item				56390000	mod-bonfire				15	10		dsr:infusable ds2:inferred	
+hollow-soldier-shield	shield		shared	Hollow Soldier Shield	1454000	11420000		native	vanilla-same-item				56390000	mod-bonfire				15	10		dsr:infusable ds2:param	
 balder-shield	shield		shared	Balder Shield	1455000			native			18455000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 crest-shield	shield		shared	Crest Shield	1456000		21170000	native		name-match	18456000	mod-echoes-inferred						5		5	dsr:no-infusion-rows ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 dragon-crest-shield	shield		shared	Dragon Crest Shield	1457000		21180000	native		name-match	18457000	mod-echoes-inferred						5		5	dsr:no-infusion-rows ds3:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
@@ -168,14 +168,14 @@ red-and-white-round-shield	shield		shared	Red and White Round Shield	1476000		20
 caduceus-kite-shield	shield		shared	Caduceus Kite Shield	1477000			native			18477000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 gargoyles-shield	shield		shared	Gargoyle's Shield	1478000			native			18478000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 eagle-shield	shield		shared	Eagle Shield	1500000			native			18500000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-tower-shield	shield		shared	Tower Shield	1501000	11510000		native	vanilla-same-item				56500000	mod-bonfire				15	10		dsr:infusable ds2:inferred	
+tower-shield	shield		shared	Tower Shield	1501000	11510000		native	vanilla-same-item				56500000	mod-bonfire				15	10		dsr:infusable ds2:param	
 giant-shield	shield		shared	Giant Shield	1502000			native			18502000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 stone-greatshield	shield		shared	Stone Greatshield	1503000		22140000	native		name-match	18503000	mod-echoes-inferred						5		10	dsr:no-infusion-rows ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-havels-greatshield	shield		shared	Havel's Greatshield	1505000	11590000	20150000	native	vanilla-same-item	name-match			56560000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:inferred ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
+havels-greatshield	shield		shared	Havel's Greatshield	1505000	11590000	20150000	native	vanilla-same-item	name-match			56560000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:no-infusion-rows	DS1 -> DS3 chained through DS2
 bonewheel-shield	shield		shared	Bonewheel Shield	1506000		22130000	native		name-match	18506000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 greatshield-of-artorias	shield		shared	Greatshield of Artorias	1507000			native							1508000;1509000;1510000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
-whip	weapon		shared	Whip	1600000	3600000	12000000	native	vanilla-same-item	name-match			41780000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
-notched-whip	weapon		shared	Notched Whip	1601000	3610000	12050000	native	vanilla-same-item	name-match			41790000	mod-bonfire				15	10	10	dsr:infusable ds2:inferred ds3:infusable	DS1 -> DS3 chained through DS2
+whip	weapon		shared	Whip	1600000	3600000	12000000	native	vanilla-same-item	name-match			41780000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
+notched-whip	weapon		shared	Notched Whip	1601000	3610000	12050000	native	vanilla-same-item	name-match			41790000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 effigy-shield	shield		shared	Effigy Shield	9000000			native										15			dsr:infusable	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sanctus	weapon		shared	Sanctus	9001000			native										15			dsr:infusable	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 bloodshield	shield		shared	Bloodshield	9002000			native										15			dsr:infusable	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -527,263 +527,263 @@ well-what-is-it	goods	gesture	game-bound	Well! What is it!	9011			native								
 prostration-goods	goods	gesture	game-bound	Prostration	9012			native										0				
 proper-bow-goods	goods	gesture	game-bound	Proper bow	9013			native										0				
 prayer-goods	goods	gesture	game-bound	Prayer	9014			native										0				
-mythas-bent-blade	weapon		shared	Mytha's Bent Blade		1040000			native				40020000	mod-bonfire							ds2:unknown	
-shadow-dagger	weapon		shared	Shadow Dagger		1050000			native				40030000	mod-bonfire							ds2:unknown	
-thief-dagger	weapon		shared	Thief Dagger		1060000			native				40040000	mod-bonfire							ds2:unknown	
-broken-thief-sword	weapon		shared	Broken Thief Sword		1070000			native				40050000	mod-bonfire							ds2:unknown	
-manikin-knife	weapon		shared	Manikin Knife		1110000			native				40070000	mod-bonfire							ds2:unknown	
-royal-dirk	weapon		shared	Royal Dirk		1130000			native				40080000	mod-bonfire							ds2:unknown	
-blue-dagger	weapon		shared	Blue Dagger		1140000			native				40090000	mod-bonfire							ds2:unknown	
-umbral-dagger	weapon		shared	Umbral Dagger		1150000			native				40100000	mod-bonfire							ds2:unknown	
-retainers-short-sword	weapon		shared	Retainer's Short Sword		1160000			native				40110000	mod-bonfire							ds2:unknown	
-foot-soldier-sword	weapon		shared	Foot Soldier Sword		1240000			native				40160000	mod-bonfire							ds2:unknown	
-puzzling-stone-sword	weapon		shared	Puzzling Stone Sword		1250000			native				40170000	mod-bonfire							ds2:unknown	
-possessed-armor-sword	weapon		shared	Possessed Armor Sword		1260000			native				40180000	mod-bonfire							ds2:unknown	
-varangian-sword	weapon		shared	Varangian Sword		1270000			native				40190000	mod-bonfire							ds2:unknown	
-blue-flame	weapon		shared	Blue Flame		1280000			native				40200000	mod-bonfire							ds2:unknown	
-fume-sword	weapon		shared	Fume Sword		1290000			native				40210000	mod-bonfire							ds2:unknown	
-heide-knight-sword	weapon		shared	Heide Knight Sword		1320000			native				40220000	mod-bonfire							ds2:unknown	
-red-rust-sword	weapon		shared	Red Rust Sword		1330000			native				40230000	mod-bonfire							ds2:unknown	
-black-dragon-sword	weapon		shared	Black Dragon Sword		1350000			native				40240000	mod-bonfire							ds2:unknown	
-sun-sword	weapon		shared	Sun Sword		1360000			native				40250000	mod-bonfire							ds2:unknown	
-drakekeepers-sword	weapon		shared	Drakekeeper's Sword		1370000			native				40260000	mod-bonfire							ds2:unknown	
-ashen-warrior-sword	weapon		shared	Ashen Warrior Sword		1380000			native				40270000	mod-bonfire							ds2:unknown	
-ivory-straight-sword	weapon		shared	Ivory Straight Sword		1390000			native				40280000	mod-bonfire							ds2:unknown	
-chaos-rapier	weapon		shared	Chaos Rapier		1420000			native				40310000	mod-bonfire							ds2:unknown	
-spiders-silk	weapon		shared	Spider's Silk		1430000			native				40320000	mod-bonfire							ds2:unknown	
-espada-ropera	weapon		shared	Espada Ropera		1440000			native				40330000	mod-bonfire							ds2:unknown	
-black-scorpion-stinger	weapon		shared	Black Scorpion Stinger		1520000			native				40350000	mod-bonfire							ds2:unknown	
-ice-rapier	weapon		shared	Ice Rapier		1580000			native				40370000	mod-bonfire							ds2:unknown	
-warped-sword	weapon		shared	Warped Sword		1620000			native				40400000	mod-bonfire							ds2:unknown	
-eleum-loyce	weapon		shared	Eleum Loyce		1630000			native				40410000	mod-bonfire							ds2:unknown	
-manikin-sabre	weapon		shared	Manikin Sabre		1640000			native				40420000	mod-bonfire							ds2:unknown	
-red-rust-scimitar	weapon		shared	Red Rust Scimitar		1660000			native				40440000	mod-bonfire							ds2:unknown	
-spider-fang	weapon		shared	Spider Fang		1670000			native				40450000	mod-bonfire							ds2:unknown	
-melu-scimitar	weapon		shared	Melu Scimitar		1680000			native				40460000	mod-bonfire							ds2:unknown	
-monastery-scimitar	weapon		shared	Monastery Scimitar		1690000			native				40470000	mod-bonfire							ds2:unknown	
-chaos-blade	weapon		shared	Chaos Blade		1720000	5020000		native	name-match			40500000	mod-bonfire					5	5	ds2:inferred ds3:no-infusion-rows	
-blacksteel-katana	weapon		shared	Blacksteel Katana		1730000			native				40510000	mod-bonfire		5620000					ds2:unknown	
-manslayer	weapon		shared	Manslayer		1740000			native				40520000	mod-bonfire							ds2:unknown	
-darkdrift	weapon		shared	Darkdrift		1760000	5050000		native	name-match			40530000	mod-bonfire					5	5	ds2:inferred ds3:no-infusion-rows	
-berserker-blade	weapon		shared	Berserker Blade		1770000			native				40540000	mod-bonfire							ds2:unknown	
-bewitched-alonne-sword	weapon		shared	Bewitched Alonne Sword		1790000			native				40550000	mod-bonfire							ds2:unknown	
-majestic-greatsword	weapon		shared	Majestic Greatsword		1830000			native				40590000	mod-bonfire		1831000					ds2:unknown	
-drangleic-sword	weapon		shared	Drangleic Sword		1850000			native				40610000	mod-bonfire							ds2:unknown	
-thorned-greatsword	weapon		shared	Thorned Greatsword		1860000			native				40620000	mod-bonfire							ds2:unknown	
-bluemoon-greatsword	weapon		shared	Bluemoon Greatsword		1870000			native				40630000	mod-bonfire							ds2:unknown	
-mastodon-greatsword	weapon		shared	Mastodon Greatsword		1880000			native				40650000	mod-bonfire							ds2:unknown	
-rulers-sword	weapon		shared	Ruler's Sword		1900000			native				40660000	mod-bonfire							ds2:unknown	
-mirrah-greatsword	weapon		shared	Mirrah Greatsword		1910000			native				40670000	mod-bonfire							ds2:unknown	
-old-mirrah-greatsword	weapon		shared	Old Mirrah Greatsword		1911000			native				40680000	mod-bonfire							ds2:unknown	
-black-dragon-greatsword	weapon		shared	Black Dragon Greatsword		1920000			native				40690000	mod-bonfire							ds2:unknown	
-royal-greatsword	weapon		shared	Royal Greatsword		1940000			native				40710000	mod-bonfire							ds2:unknown	
-old-knight-greatsword	weapon		shared	Old Knight Greatsword		1950000			native				40720000	mod-bonfire							ds2:unknown	
-defender-greatsword	weapon		shared	Defender Greatsword		1960000			native				40730000	mod-bonfire							ds2:unknown	
-watcher-greatsword	weapon		shared	Watcher Greatsword		1970000			native				40740000	mod-bonfire							ds2:unknown	
-key-to-the-embedded	weapon		shared	Key to the Embedded		1980000			native				40750000	mod-bonfire							ds2:unknown	
-drakeblood-greatsword	weapon		shared	Drakeblood Greatsword		1990000	6330000		native	name-match			40760000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-loyce-greatsword	weapon		shared	Loyce Greatsword		1995000			native				40770000	mod-bonfire							ds2:unknown	
-charred-loyce-greatsword	weapon		shared	Charred Loyce Greatsword		1996000			native				40780000	mod-bonfire							ds2:unknown	
-greatsword-of-the-forlorn	weapon		shared	Greatsword of the Forlorn		1997000			native				40790000	mod-bonfire							ds2:unknown	
-bandit-axe	weapon		shared	Bandit Axe		2020000			native				40820000	mod-bonfire							ds2:unknown	
-infantry-axe	weapon		shared	Infantry Axe		2030000			native				40830000	mod-bonfire							ds2:unknown	
-gyrm-axe	weapon		shared	Gyrm Axe		2070000			native				40840000	mod-bonfire							ds2:unknown	
-dragonslayers-crescent-axe	weapon		shared	Dragonslayer's Crescent Axe		2080000			native				40850000	mod-bonfire							ds2:unknown	
-butchers-knife	weapon		shared	Butcher's Knife		2090000			native				40860000	mod-bonfire							ds2:unknown	
-silverblack-sickle	weapon		shared	Silverblack Sickle		2100000			native				40870000	mod-bonfire							ds2:unknown	
-bandit-greataxe	weapon		shared	Bandit Greataxe		2220000			native				40900000	mod-bonfire							ds2:unknown	
-lion-greataxe	weapon		shared	Lion Greataxe		2240000			native				40910000	mod-bonfire							ds2:unknown	
-giant-stone-axe	weapon		shared	Giant Stone Axe		2250000			native				40920000	mod-bonfire							ds2:unknown	
-gyrm-greataxe	weapon		shared	Gyrm Greataxe		2260000			native				40930000	mod-bonfire							ds2:unknown	
-black-dragon-greataxe	weapon		shared	Black Dragon Greataxe		2290000			native				40940000	mod-bonfire							ds2:unknown	
-drakekeepers-greataxe	weapon		shared	Drakekeeper's Greataxe		2310000			native				40960000	mod-bonfire							ds2:unknown	
-craftsmans-hammer	weapon		shared	Craftsman's Hammer		2440000			native				41010000	mod-bonfire							ds2:unknown	
-mace-of-the-insolent	weapon		shared	Mace of the Insolent		2470000			native				41020000	mod-bonfire							ds2:unknown	
-handmaids-ladle	weapon		shared	Handmaid's Ladle		2500000			native				41030000	mod-bonfire							ds2:unknown	
-blacksmiths-hammer	weapon		shared	Blacksmith's Hammer		2520000			native				41040000	mod-bonfire							ds2:unknown	
-black-dragon-warpick	weapon		shared	Black Dragon Warpick		2530000			native				41050000	mod-bonfire							ds2:unknown	
-aldia-hammer	weapon		shared	Aldia Hammer		2540000			native				41060000	mod-bonfire							ds2:unknown	
-barbed-club	weapon		shared	Barbed Club		2560000			native				41070000	mod-bonfire							ds2:unknown	
-gyrm-great-hammer	weapon		shared	Gyrm Great Hammer		2630000			native				41110000	mod-bonfire							ds2:unknown	
-iron-king-hammer	weapon		shared	Iron King Hammer		2660000			native				41120000	mod-bonfire							ds2:unknown	
-malformed-skull	weapon		shared	Malformed Skull		2670000			native				41130000	mod-bonfire							ds2:unknown	
-giant-warrior-club	weapon		shared	Giant Warrior Club		2690000			native				41150000	mod-bonfire							ds2:unknown	
-malformed-shell	weapon		shared	Malformed Shell		2700000			native				41160000	mod-bonfire							ds2:unknown	
-archdrake-mace	weapon		shared	Archdrake Mace		2720000			native				41180000	mod-bonfire							ds2:unknown	
-old-knight-hammer	weapon		shared	Old Knight Hammer		2730000			native				41190000	mod-bonfire							ds2:unknown	
-drakekeepers-great-hammer	weapon		shared	Drakekeeper's Great Hammer		2740000			native				41200000	mod-bonfire							ds2:unknown	
-sacred-chime-hammer	catalyst		shared	Sacred Chime Hammer		2750000			native				41210000	mod-bonfire							ds2:unknown	
-sanctum-mace	weapon		shared	Sanctum Mace		2760000			native				41220000	mod-bonfire							ds2:unknown	
-stone-soldier-spear	weapon		shared	Stone Soldier Spear		2840000			native				41270000	mod-bonfire							ds2:unknown	
-spitfire-spear	weapon		shared	Spitfire Spear		2850000			native				41280000	mod-bonfire							ds2:unknown	
-yorghs-spear	weapon		shared	Yorgh's Spear		2855000			native				41290000	mod-bonfire							ds2:unknown	
-silverblack-spear	weapon		shared	Silverblack Spear		2860000			native				41300000	mod-bonfire							ds2:unknown	
-heide-spear	weapon		shared	Heide Spear		2870000			native				41310000	mod-bonfire							ds2:unknown	
-pates-spear	weapon		shared	Pate's Spear		2880000			native				41320000	mod-bonfire							ds2:unknown	
-gargoyle-bident	weapon		shared	Gargoyle Bident		2895000			native				41340000	mod-bonfire							ds2:unknown	
-dragonslayer-spear	weapon		shared	Dragonslayer Spear		2896000	9220000		native	name-match			41350000	mod-bonfire					5	5	ds2:inferred ds3:no-infusion-rows	
-heide-lance	weapon		shared	Heide Lance		2900000			native				41360000	mod-bonfire							ds2:unknown	
-heide-greatlance	weapon		shared	Heide Greatlance		2920000			native				41370000	mod-bonfire							ds2:unknown	
-grand-lance	weapon		shared	Grand Lance		2930000			native				41380000	mod-bonfire							ds2:unknown	
-chariot-lance	weapon		shared	Chariot Lance		2940000			native				41390000	mod-bonfire							ds2:unknown	
-rampart-golem-lance	weapon		shared	Rampart Golem Lance		2950000			native				41400000	mod-bonfire							ds2:unknown	
-smelter-hammer	weapon		shared	Smelter Hammer		2960000			native				41410000	mod-bonfire							ds2:unknown	
-great-machete	weapon		shared	Great Machete		3010000	16050000		native	name-match			41430000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-full-moon-sickle	weapon		shared	Full Moon Sickle		3020000			native				41440000	mod-bonfire							ds2:unknown	
-crescent-sickle	weapon		shared	Crescent Sickle		3040000			native				41450000	mod-bonfire							ds2:unknown	
-scythe-of-nahr-alma	weapon		shared	Scythe of Nahr Alma		3050000			native				41460000	mod-bonfire							ds2:unknown	
-bone-scythe	weapon		shared	Bone Scythe		3060000			native				41470000	mod-bonfire							ds2:unknown	
-scythe-of-want	weapon		shared	Scythe of Want		3070000			native				41480000	mod-bonfire							ds2:unknown	
-scythe-of-the-forlorn	weapon		shared	Scythe of the Forlorn		3080000			native				41490000	mod-bonfire							ds2:unknown	
-helix-halberd	weapon		shared	Helix Halberd		3240000			native				41530000	mod-bonfire							ds2:unknown	
-santiers-spear	weapon		shared	Santier's Spear		3250000			native				41540000	mod-bonfire		3251000					ds2:unknown	
-mastodon-halberd	weapon		shared	Mastodon Halberd		3270000			native				41560000	mod-bonfire							ds2:unknown	
-blue-knights-halberd	weapon		shared	Blue Knight's Halberd		3280000			native				41570000	mod-bonfire							ds2:unknown	
-dragonriders-halberd	weapon		shared	Dragonrider's Halberd		3290000			native				41580000	mod-bonfire							ds2:unknown	
-syans-halberd	weapon		shared	Syan's Halberd		3310000			native				41600000	mod-bonfire							ds2:unknown	
-roaring-halberd	weapon		shared	Roaring Halberd		3320000			native				41610000	mod-bonfire							ds2:unknown	
-old-knight-halberd	weapon		shared	Old Knight Halberd		3330000			native				41620000	mod-bonfire							ds2:unknown	
-old-knight-pike	weapon		shared	Old Knight Pike		3340000			native				41630000	mod-bonfire							ds2:unknown	
-drakekeepers-warpick	weapon		shared	Drakekeeper's Warpick		3350000			native				41640000	mod-bonfire							ds2:unknown	
-wrathful-axe	weapon		shared	Wrathful Axe		3370000			native				41650000	mod-bonfire							ds2:unknown	
-claws	weapon		shared	Claws		3410000			native				41720000	mod-bonfire							ds2:unknown	
-malformed-claws	weapon		shared	Malformed Claws		3420000			native				41730000	mod-bonfire							ds2:unknown	
-manikin-claws	weapon		shared	Manikin Claws		3430000	11020000		native	name-match			41740000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-work-hook	weapon		shared	Work Hook		3440000			native				41750000	mod-bonfire							ds2:unknown	
-bone-fist	weapon		shared	Bone Fist		3530000			native				41770000	mod-bonfire							ds2:unknown	
-bloodied-whip	weapon		shared	Bloodied Whip		3620000			native				41800000	mod-bonfire							ds2:unknown	
-spotted-whip	weapon		shared	Spotted Whip		3630000	12060000		native	name-match			41810000	mod-bonfire					5	5	ds2:inferred ds3:no-infusion-rows	
-old-whip	weapon		shared	Old Whip		3660000			native				41820000	mod-bonfire							ds2:unknown	
-sorcerers-staff	catalyst		shared	Sorcerer's Staff		3800000	13060000		native	name-match			41830000	mod-bonfire					10	5	ds2:inferred ds3:inferred	
-staff-of-amana	catalyst		shared	Staff of Amana		3810000			native				41840000	mod-bonfire							ds2:unknown	
-witchtree-branch	catalyst		shared	Witchtree Branch		3820000	13190000		native	name-match			41850000	mod-bonfire					10	5	ds2:inferred ds3:inferred	
-lizard-staff	catalyst		shared	Lizard Staff		3830000			native				41860000	mod-bonfire							ds2:unknown	
-olenfords-staff	catalyst		shared	Olenford's Staff		3850000			native				41870000	mod-bonfire							ds2:unknown	
-archdrake-staff	catalyst		shared	Archdrake Staff		3860000			native				41880000	mod-bonfire							ds2:unknown	
-bat-staff	catalyst		shared	Bat Staff		3870000			native				41890000	mod-bonfire							ds2:unknown	
-bone-staff	catalyst		shared	Bone Staff		3880000			native				41900000	mod-bonfire							ds2:unknown	
-staff-of-wisdom	catalyst		shared	Staff of Wisdom		3890000			native				41910000	mod-bonfire							ds2:unknown	
-sunset-staff	catalyst		shared	Sunset Staff		3900000			native				41920000	mod-bonfire							ds2:unknown	
-pilgrims-spontoon	weapon		shared	Pilgrim's Spontoon		3910000			native				41930000	mod-bonfire							ds2:unknown	
-azals-staff	catalyst		shared	Azal's Staff		3930000			native				41940000	mod-bonfire							ds2:unknown	
-retainer-staff	catalyst		shared	Retainer Staff		3940000			native				41950000	mod-bonfire							ds2:unknown	
-clerics-sacred-chime	catalyst		shared	Cleric's Sacred Chime		4010000	13210000		native	name-match			41960000	mod-bonfire					10	5	ds2:inferred ds3:inferred	
-witchtree-bellvine	weapon		shared	Witchtree Bellvine		4020000			native				41970000	mod-bonfire							ds2:unknown	
-priests-chime	catalyst		shared	Priest's Chime		4030000	13220000		native	name-match			41980000	mod-bonfire					10	5	ds2:inferred ds3:inferred	
-dragon-chime	catalyst		shared	Dragon Chime		4040000			native				41990000	mod-bonfire							ds2:unknown	
-chime-of-want	catalyst		shared	Chime of Want		4050000			native				42000000	mod-bonfire							ds2:unknown	
-archdrake-chime	catalyst		shared	Archdrake Chime		4060000			native				42010000	mod-bonfire							ds2:unknown	
-idols-chime	catalyst		shared	Idol's Chime		4080000			native				42020000	mod-bonfire							ds2:unknown	
-caithas-chime	catalyst		shared	Caitha's Chime		4090000	13240000		native	name-match			42030000	mod-bonfire					10	5	ds2:inferred ds3:inferred	
-protective-chime	catalyst		shared	Protective Chime		4100000			native				42040000	mod-bonfire							ds2:unknown	
-disc-chime	catalyst		shared	Disc Chime		4110000			native				42050000	mod-bonfire							ds2:unknown	
-chime-of-screams	catalyst		shared	Chime of Screams		4120000			native				42060000	mod-bonfire							ds2:unknown	
-black-witchs-staff	catalyst		shared	Black Witch's Staff		4150000			native				42070000	mod-bonfire							ds2:unknown	
-sea-bow	weapon	bow	shared	Sea Bow		4230000			native				42110000	mod-bonfire							ds2:unknown	
-dragonrider-bow	weapon	bow	shared	Dragonrider Bow		4240000	14070000		native	name-match			42120000	mod-bonfire					10	5	ds2:inferred ds3:inferred	
-bell-keeper-bow	weapon	bow	shared	Bell Keeper Bow		4270000			native				42130000	mod-bonfire							ds2:unknown	
-bow-of-want	weapon		shared	Bow of Want		4280000			native				42140000	mod-bonfire							ds2:unknown	
-hunters-blackbow	weapon	bow	shared	Hunter's Blackbow		4290000			native				42150000	mod-bonfire							ds2:unknown	
-alonne-greatbow	weapon	bow	shared	Alonne Greatbow		4400000			native				42160000	mod-bonfire							ds2:unknown	
-possessed-armor-greatbow	weapon	bow	shared	Possessed Armor Greatbow		4430000			native				42180000	mod-bonfire							ds2:unknown	
-twin-headed-greatbow	weapon	bow	shared	Twin-headed Greatbow		4440000			native				42190000	mod-bonfire							ds2:unknown	
-shield-crossbow	weapon	bow	shared	Shield Crossbow		4630000			native				42220000	mod-bonfire							ds2:unknown	
-sanctum-crossbow	weapon	bow	shared	Sanctum Crossbow		4670000			native				42240000	mod-bonfire							ds2:unknown	
-sanctum-repeating-crossbow	weapon	bow	shared	Sanctum Repeating Crossbow		4680000			native				42250000	mod-bonfire							ds2:unknown	
-arced-sword	weapon		shared	Arced Sword		5010000			native				42270000	mod-bonfire							ds2:unknown	
-curved-dragon-greatsword	weapon		shared	Curved Dragon Greatsword		5040000			native				42280000	mod-bonfire							ds2:unknown	
-curved-nil-greatsword	weapon		shared	Curved Nil Greatsword		5050000			native				42290000	mod-bonfire							ds2:unknown	
-smelter-sword	weapon		shared	Smelter Sword		5220000			native				42320000	mod-bonfire							ds2:unknown	
-aged-smelter-sword	weapon		shared	Aged Smelter Sword		5225000			native				42330000	mod-bonfire							ds2:unknown	
-drakewing-ultra-greatsword	weapon		shared	Drakewing Ultra Greatsword		5230000			native				42340000	mod-bonfire							ds2:unknown	
-kings-ultra-greatsword	weapon		shared	King's Ultra Greatsword		5240000			native				42350000	mod-bonfire							ds2:unknown	
-fume-ultra-greatsword	weapon		shared	Fume Ultra Greatsword		5250000	6350000		native	name-match			42360000	mod-bonfire					5	5	ds2:inferred ds3:no-infusion-rows	
-ivory-king-ultra-greatsword	weapon		shared	Ivory King Ultra Greatsword		5255000			native				42370000	mod-bonfire							ds2:unknown	
-pursuers-ultra-greatsword	weapon		shared	Pursuer's Ultra Greatsword		5270000			native				42380000	mod-bonfire							ds2:unknown	
-drakekeepers-ultra-greatsword	weapon		shared	Drakekeeper's Ultra Greatsword		5275000			native				42390000	mod-bonfire							ds2:unknown	
-crypt-blacksword	weapon		shared	Crypt Blacksword		5280000			native				42400000	mod-bonfire							ds2:unknown	
-old-knight-ultra-greatsword	weapon		shared	Old Knight Ultra Greatsword		5285000			native				42410000	mod-bonfire							ds2:unknown	
-black-knight-ultra-greatsword	weapon		shared	Black Knight Ultra Greatsword		5290000			native				42420000	mod-bonfire							ds2:unknown	
-lost-sinners-sword	weapon		shared	Lost Sinner's Sword		5295000			native				42430000	mod-bonfire							ds2:unknown	
-stone-twinblade	weapon		shared	Stone Twinblade		5310000			native				42440000	mod-bonfire							ds2:unknown	
-dragonrider-twinblade	weapon		shared	Dragonrider Twinblade		5330000			native				42450000	mod-bonfire							ds2:unknown	
-twinblade	weapon		shared	Twinblade		5340000			native				42460000	mod-bonfire							ds2:unknown	
-red-iron-twinblade	weapon		shared	Red Iron Twinblade		5350000			native				42470000	mod-bonfire							ds2:unknown	
-curved-twinblade	weapon		shared	Curved Twinblade		5360000			native				42480000	mod-bonfire							ds2:unknown	
-sorcerers-twinblade	weapon		shared	Sorcerer's Twinblade		5370000			native				42490000	mod-bonfire							ds2:unknown	
-dark-pyromancy-flame	catalyst		shared	Dark Pyromancy Flame		5410000			native				42510000	mod-bonfire							ds2:unknown	
-black-flamestone-dagger	weapon		shared	Black Flamestone Dagger		5500000			native				42520000	mod-bonfire							ds2:unknown	
-yellow-quartz-longsword	weapon		shared	Yellow Quartz Longsword		5510000			native				42530000	mod-bonfire							ds2:unknown	
-bound-hand-axe	weapon		shared	Bound Hand Axe		5520000			native				42540000	mod-bonfire							ds2:unknown	
-homunculus-mace	weapon		shared	Homunculus Mace		5530000			native				42550000	mod-bonfire							ds2:unknown	
-transgressors-staff	catalyst		shared	Transgressor's Staff		5540000			native				42560000	mod-bonfire							ds2:unknown	
-binoculars-weapon	weapon		shared	Binoculars		6100000			native												ds2:unknown	
-benharts-parma	shield		shared	Benhart's Parma		11005000			native				56010000	mod-bonfire							ds2:unknown	
-iron-parma	shield		shared	Iron Parma		11020000			native				56030000	mod-bonfire							ds2:unknown	
-foot-soldier-shield	shield		shared	Foot Soldier Shield		11030000			native				56040000	mod-bonfire							ds2:unknown	
-golden-falcon-shield	shield		shared	Golden Falcon Shield		11050000	20270000		native	name-match			56060000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-manikin-shield	shield		shared	Manikin Shield		11070000			native				56070000	mod-bonfire							ds2:unknown	
-llewellyn-shield	shield		shared	Llewellyn Shield		11080000	20250000		native	name-match			56080000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-crimson-parma	shield		shared	Crimson Parma		11091000	20230000		native	name-match			56090000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-clerics-parma	shield		shared	Cleric's Parma		11110000			native				56100000	mod-bonfire							ds2:unknown	
-clerics-small-shield	shield		shared	Cleric's Small Shield		11120000			native				56110000	mod-bonfire							ds2:unknown	
-magic-shield-shield	shield		shared	Magic Shield		11130000			native				56120000	mod-bonfire							ds2:unknown	
-cursed-bone-shield	shield		shared	Cursed Bone Shield		11140000			native				56130000	mod-bonfire							ds2:unknown	
-sanctum-shield	shield		shared	Sanctum Shield		11150000			native				56140000	mod-bonfire							ds2:unknown	
-varangian-shield	shield		shared	Varangian Shield		11160000			native				56150000	mod-bonfire							ds2:unknown	
-watchers-shield	shield		shared	Watcher's Shield		11185000			native				56160000	mod-bonfire							ds2:unknown	
-blue-wooden-shield	shield		shared	Blue Wooden Shield		11210000	21230000		native	name-match			56180000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-silver-eagle-kite-shield	shield		shared	Silver Eagle Kite Shield		11220000	21240000		native	name-match			56190000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-drangleic-shield	shield		shared	Drangleic Shield		11230000			native				56200000	mod-bonfire							ds2:unknown	
-lion-clan-shield	shield		shared	Lion Clan Shield		11240000			native				56210000	mod-bonfire							ds2:unknown	
-archdrake-shield	shield		shared	Archdrake Shield		11250000			native				56220000	mod-bonfire							ds2:unknown	
-kings-shield	shield		shared	King's Shield		11260000			native				56230000	mod-bonfire							ds2:unknown	
-mirrah-shield	shield		shared	Mirrah Shield		11270000			native				56240000	mod-bonfire							ds2:unknown	
-old-knights-shield	shield		shared	Old Knight's Shield		11280000			native				56250000	mod-bonfire							ds2:unknown	
-loyce-shield	shield		shared	Loyce Shield		11290000			native				56260000	mod-bonfire							ds2:unknown	
-charred-loyce-shield	shield		shared	Charred Loyce Shield		11295000			native				56270000	mod-bonfire							ds2:unknown	
-spirit-tree-shield	shield		shared	Spirit Tree Shield		11300000			native				56280000	mod-bonfire							ds2:unknown	
-golden-wing-shield	shield		shared	Golden Wing Shield		11310000			native				56290000	mod-bonfire							ds2:unknown	
-vessel-shield	shield		shared	Vessel Shield		11320000			native				56300000	mod-bonfire							ds2:unknown	
-shield-of-the-insolent	shield		shared	Shield of the Insolent		11330000			native				56310000	mod-bonfire							ds2:unknown	
-silverblack-shield	shield		shared	Silverblack Shield		11350000			native				56320000	mod-bonfire							ds2:unknown	
-stone-parma	shield		shared	Stone Parma		11360000	21250000		native	name-match			56330000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-grand-spirit-tree-shield	shield		shared	Grand Spirit Tree Shield		11370000			native				56340000	mod-bonfire							ds2:unknown	
-moon-butterfly-shield	shield		shared	Moon Butterfly Shield		11380000			native				56350000	mod-bonfire							ds2:unknown	
-slumbering-dragon-shield	shield		shared	Slumbering Dragon Shield		11390000			native				56360000	mod-bonfire							ds2:unknown	
-chaos-shield	shield		shared	Chaos Shield		11395000			native				56370000	mod-bonfire							ds2:unknown	
-royal-kite-shield	shield		shared	Royal Kite Shield		11430000			native				56400000	mod-bonfire							ds2:unknown	
-red-rust-shield	shield		shared	Red Rust Shield		11450000			native				56410000	mod-bonfire							ds2:unknown	
-rampart-golem-shield	shield		shared	Rampart Golem Shield		11455000			native				56420000	mod-bonfire							ds2:unknown	
-bell-keeper-shield	shield		shared	Bell Keeper Shield		11470000			native				56430000	mod-bonfire							ds2:unknown	
-defenders-shield	shield		shared	Defender's Shield		11475000			native				56440000	mod-bonfire							ds2:unknown	
-black-dragon-shield	shield		shared	Black Dragon Shield		11480000			native				56450000	mod-bonfire							ds2:unknown	
-drakekeepers-shield	shield		shared	Drakekeeper's Shield		11485000			native				56460000	mod-bonfire							ds2:unknown	
-porcine-shield	shield		shared	Porcine Shield		11490000	21270000		native	name-match			56470000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-bone-shield	shield		shared	Bone Shield		11495000			native				56480000	mod-bonfire							ds2:unknown	
-twin-dragon-greatshield	shield		shared	Twin Dragon Greatshield		11500000	22100000		native	name-match			56490000	mod-bonfire					10	10	ds2:inferred ds3:infusable	
-ormas-greatshield	shield		shared	Orma's Greatshield		11530000			native				56510000	mod-bonfire							ds2:unknown	
-reeves-greatshield	shield		shared	Reeve's Greatshield		11540000			native				56520000	mod-bonfire							ds2:unknown	
-kings-mirror	shield		shared	King's Mirror		11550000			native				56530000	mod-bonfire							ds2:unknown	
-dragonrider-greatshield	shield		shared	Dragonrider Greatshield		11560000			native				56540000	mod-bonfire							ds2:unknown	
-mastodon-greatshield	shield		shared	Mastodon Greatshield		11570000			native				56550000	mod-bonfire							ds2:unknown	
-gyrm-greatshield	shield		shared	Gyrm Greatshield		11600000			native				56570000	mod-bonfire							ds2:unknown	
-pursuers-greatshield	shield		shared	Pursuer's Greatshield		11610000			native				56580000	mod-bonfire							ds2:unknown	
-pates-shield	shield		shared	Pate's Shield		11620000			native				56590000	mod-bonfire							ds2:unknown	
-old-knight-greatshield	shield		shared	Old Knight Greatshield		11630000			native				56600000	mod-bonfire							ds2:unknown	
-drakekeepers-greatshield	shield		shared	Drakekeeper's Greatshield		11640000			native				56610000	mod-bonfire							ds2:unknown	
-greatshield-of-glory	shield		shared	Greatshield of Glory		11650000	22110000		native	name-match			56620000	mod-bonfire					5	5	ds2:inferred ds3:no-infusion-rows	
-phoenix-parma	shield		shared	Phoenix Parma		11700000			native				56630000	mod-bonfire							ds2:unknown	
-sunlight-parma	shield		shared	Sunlight Parma		11710000			native				56640000	mod-bonfire							ds2:unknown	
-watchdragon-parma	shield		shared	Watchdragon Parma		11720000			native				56650000	mod-bonfire							ds2:unknown	
-blossom-kite-shield	shield		shared	Blossom Kite Shield		11730000			native				56660000	mod-bonfire							ds2:unknown	
-rebels-greatshield	shield		shared	Rebel's Greatshield		11740000			native				56670000	mod-bonfire							ds2:unknown	
-wicked-eye-greatshield	shield		shared	Wicked Eye Greatshield		11750000			native				56680000	mod-bonfire							ds2:unknown	
-black-flamestone-parma	shield		shared	Black Flamestone Parma		11800000			native				56690000	mod-bonfire							ds2:unknown	
-yellow-quartz-shield	shield		shared	Yellow Quartz Shield		11810000			native				56700000	mod-bonfire							ds2:unknown	
-bound-wooden-shield	shield		shared	Bound Wooden Shield		11820000			native				56710000	mod-bonfire							ds2:unknown	
-homunculus-wooden-shield	shield		shared	Homunculus Wooden Shield		11830000			native				56720000	mod-bonfire							ds2:unknown	
-transgressors-leather-shield	shield		shared	Transgressor's Leather Shield		11840000			native				56730000	mod-bonfire							ds2:unknown	
+mythas-bent-blade	weapon		shared	Mytha's Bent Blade		1040000			native				40020000	mod-bonfire					5		ds2:param	
+shadow-dagger	weapon		shared	Shadow Dagger		1050000			native				40030000	mod-bonfire					10		ds2:param	
+thief-dagger	weapon		shared	Thief Dagger		1060000			native				40040000	mod-bonfire					10		ds2:param	
+broken-thief-sword	weapon		shared	Broken Thief Sword		1070000			native				40050000	mod-bonfire					10		ds2:param	
+manikin-knife	weapon		shared	Manikin Knife		1110000			native				40070000	mod-bonfire					10		ds2:param	
+royal-dirk	weapon		shared	Royal Dirk		1130000			native				40080000	mod-bonfire					5		ds2:param	
+blue-dagger	weapon		shared	Blue Dagger		1140000			native				40090000	mod-bonfire					5		ds2:param	
+umbral-dagger	weapon		shared	Umbral Dagger		1150000			native				40100000	mod-bonfire					5		ds2:param	
+retainers-short-sword	weapon		shared	Retainer's Short Sword		1160000			native				40110000	mod-bonfire					10		ds2:param	
+foot-soldier-sword	weapon		shared	Foot Soldier Sword		1240000			native				40160000	mod-bonfire					10		ds2:param	
+puzzling-stone-sword	weapon		shared	Puzzling Stone Sword		1250000			native				40170000	mod-bonfire					5		ds2:param	
+possessed-armor-sword	weapon		shared	Possessed Armor Sword		1260000			native				40180000	mod-bonfire					10		ds2:param	
+varangian-sword	weapon		shared	Varangian Sword		1270000			native				40190000	mod-bonfire					10		ds2:param	
+blue-flame	weapon		shared	Blue Flame		1280000			native				40200000	mod-bonfire					5		ds2:param	
+fume-sword	weapon		shared	Fume Sword		1290000			native				40210000	mod-bonfire					5		ds2:param	
+heide-knight-sword	weapon		shared	Heide Knight Sword		1320000			native				40220000	mod-bonfire					10		ds2:param	
+red-rust-sword	weapon		shared	Red Rust Sword		1330000			native				40230000	mod-bonfire					5		ds2:param	
+black-dragon-sword	weapon		shared	Black Dragon Sword		1350000			native				40240000	mod-bonfire					5		ds2:param	
+sun-sword	weapon		shared	Sun Sword		1360000			native				40250000	mod-bonfire					10		ds2:param	
+drakekeepers-sword	weapon		shared	Drakekeeper's Sword		1370000			native				40260000	mod-bonfire					10		ds2:param	
+ashen-warrior-sword	weapon		shared	Ashen Warrior Sword		1380000			native				40270000	mod-bonfire					10		ds2:param	
+ivory-straight-sword	weapon		shared	Ivory Straight Sword		1390000			native				40280000	mod-bonfire					5		ds2:param	
+chaos-rapier	weapon		shared	Chaos Rapier		1420000			native				40310000	mod-bonfire					5		ds2:param	
+spiders-silk	weapon		shared	Spider's Silk		1430000			native				40320000	mod-bonfire					5		ds2:param	
+espada-ropera	weapon		shared	Espada Ropera		1440000			native				40330000	mod-bonfire					10		ds2:param	
+black-scorpion-stinger	weapon		shared	Black Scorpion Stinger		1520000			native				40350000	mod-bonfire					5		ds2:param	
+ice-rapier	weapon		shared	Ice Rapier		1580000			native				40370000	mod-bonfire					5		ds2:param	
+warped-sword	weapon		shared	Warped Sword		1620000			native				40400000	mod-bonfire					5		ds2:param	
+eleum-loyce	weapon		shared	Eleum Loyce		1630000			native				40410000	mod-bonfire					5		ds2:param	
+manikin-sabre	weapon		shared	Manikin Sabre		1640000			native				40420000	mod-bonfire					10		ds2:param	
+red-rust-scimitar	weapon		shared	Red Rust Scimitar		1660000			native				40440000	mod-bonfire					5		ds2:param	
+spider-fang	weapon		shared	Spider Fang		1670000			native				40450000	mod-bonfire					5		ds2:param	
+melu-scimitar	weapon		shared	Melu Scimitar		1680000			native				40460000	mod-bonfire					10		ds2:param	
+monastery-scimitar	weapon		shared	Monastery Scimitar		1690000			native				40470000	mod-bonfire					10		ds2:param	
+chaos-blade	weapon		shared	Chaos Blade		1720000	5020000		native	name-match			40500000	mod-bonfire					5	5	ds2:param ds3:no-infusion-rows	
+blacksteel-katana	weapon		shared	Blacksteel Katana		1730000			native				40510000	mod-bonfire		5620000			10		ds2:param	
+manslayer	weapon		shared	Manslayer		1740000			native				40520000	mod-bonfire					5		ds2:param	
+darkdrift	weapon		shared	Darkdrift		1760000	5050000		native	name-match			40530000	mod-bonfire					10	5	ds2:param ds3:no-infusion-rows	
+berserker-blade	weapon		shared	Berserker Blade		1770000			native				40540000	mod-bonfire					5		ds2:param	
+bewitched-alonne-sword	weapon		shared	Bewitched Alonne Sword		1790000			native				40550000	mod-bonfire					5		ds2:param	
+majestic-greatsword	weapon		shared	Majestic Greatsword		1830000			native				40590000	mod-bonfire		1831000			5		ds2:param	
+drangleic-sword	weapon		shared	Drangleic Sword		1850000			native				40610000	mod-bonfire					5		ds2:param	
+thorned-greatsword	weapon		shared	Thorned Greatsword		1860000			native				40620000	mod-bonfire					5		ds2:param	
+bluemoon-greatsword	weapon		shared	Bluemoon Greatsword		1870000			native				40630000	mod-bonfire					10		ds2:param	
+mastodon-greatsword	weapon		shared	Mastodon Greatsword		1880000			native				40650000	mod-bonfire					10		ds2:param	
+rulers-sword	weapon		shared	Ruler's Sword		1900000			native				40660000	mod-bonfire					5		ds2:param	
+mirrah-greatsword	weapon		shared	Mirrah Greatsword		1910000			native				40670000	mod-bonfire					10		ds2:param	
+old-mirrah-greatsword	weapon		shared	Old Mirrah Greatsword		1911000			native				40680000	mod-bonfire					10		ds2:param	
+black-dragon-greatsword	weapon		shared	Black Dragon Greatsword		1920000			native				40690000	mod-bonfire					5		ds2:param	
+royal-greatsword	weapon		shared	Royal Greatsword		1940000			native				40710000	mod-bonfire					10		ds2:param	
+old-knight-greatsword	weapon		shared	Old Knight Greatsword		1950000			native				40720000	mod-bonfire					10		ds2:param	
+defender-greatsword	weapon		shared	Defender Greatsword		1960000			native				40730000	mod-bonfire					5		ds2:param	
+watcher-greatsword	weapon		shared	Watcher Greatsword		1970000			native				40740000	mod-bonfire					5		ds2:param	
+key-to-the-embedded	weapon		shared	Key to the Embedded		1980000			native				40750000	mod-bonfire					10		ds2:param	
+drakeblood-greatsword	weapon		shared	Drakeblood Greatsword		1990000	6330000		native	name-match			40760000	mod-bonfire					5	10	ds2:param ds3:infusable	
+loyce-greatsword	weapon		shared	Loyce Greatsword		1995000			native				40770000	mod-bonfire					5		ds2:param	
+charred-loyce-greatsword	weapon		shared	Charred Loyce Greatsword		1996000			native				40780000	mod-bonfire					5		ds2:param	
+greatsword-of-the-forlorn	weapon		shared	Greatsword of the Forlorn		1997000			native				40790000	mod-bonfire					5		ds2:param	
+bandit-axe	weapon		shared	Bandit Axe		2020000			native				40820000	mod-bonfire					10		ds2:param	
+infantry-axe	weapon		shared	Infantry Axe		2030000			native				40830000	mod-bonfire					10		ds2:param	
+gyrm-axe	weapon		shared	Gyrm Axe		2070000			native				40840000	mod-bonfire					10		ds2:param	
+dragonslayers-crescent-axe	weapon		shared	Dragonslayer's Crescent Axe		2080000			native				40850000	mod-bonfire					5		ds2:param	
+butchers-knife	weapon		shared	Butcher's Knife		2090000			native				40860000	mod-bonfire					5		ds2:param	
+silverblack-sickle	weapon		shared	Silverblack Sickle		2100000			native				40870000	mod-bonfire					10		ds2:param	
+bandit-greataxe	weapon		shared	Bandit Greataxe		2220000			native				40900000	mod-bonfire					10		ds2:param	
+lion-greataxe	weapon		shared	Lion Greataxe		2240000			native				40910000	mod-bonfire					10		ds2:param	
+giant-stone-axe	weapon		shared	Giant Stone Axe		2250000			native				40920000	mod-bonfire					5		ds2:param	
+gyrm-greataxe	weapon		shared	Gyrm Greataxe		2260000			native				40930000	mod-bonfire					10		ds2:param	
+black-dragon-greataxe	weapon		shared	Black Dragon Greataxe		2290000			native				40940000	mod-bonfire					5		ds2:param	
+drakekeepers-greataxe	weapon		shared	Drakekeeper's Greataxe		2310000			native				40960000	mod-bonfire					10		ds2:param	
+craftsmans-hammer	weapon		shared	Craftsman's Hammer		2440000			native				41010000	mod-bonfire					5		ds2:param	
+mace-of-the-insolent	weapon		shared	Mace of the Insolent		2470000			native				41020000	mod-bonfire					10		ds2:param	
+handmaids-ladle	weapon		shared	Handmaid's Ladle		2500000			native				41030000	mod-bonfire					10		ds2:param	
+blacksmiths-hammer	weapon		shared	Blacksmith's Hammer		2520000			native				41040000	mod-bonfire					10		ds2:param	
+black-dragon-warpick	weapon		shared	Black Dragon Warpick		2530000			native				41050000	mod-bonfire					5		ds2:param	
+aldia-hammer	weapon		shared	Aldia Hammer		2540000			native				41060000	mod-bonfire					10		ds2:param	
+barbed-club	weapon		shared	Barbed Club		2560000			native				41070000	mod-bonfire					5		ds2:param	
+gyrm-great-hammer	weapon		shared	Gyrm Great Hammer		2630000			native				41110000	mod-bonfire					10		ds2:param	
+iron-king-hammer	weapon		shared	Iron King Hammer		2660000			native				41120000	mod-bonfire					5		ds2:param	
+malformed-skull	weapon		shared	Malformed Skull		2670000			native				41130000	mod-bonfire					10		ds2:param	
+giant-warrior-club	weapon		shared	Giant Warrior Club		2690000			native				41150000	mod-bonfire					10		ds2:param	
+malformed-shell	weapon		shared	Malformed Shell		2700000			native				41160000	mod-bonfire					5		ds2:param	
+archdrake-mace	weapon		shared	Archdrake Mace		2720000			native				41180000	mod-bonfire					10		ds2:param	
+old-knight-hammer	weapon		shared	Old Knight Hammer		2730000			native				41190000	mod-bonfire					10		ds2:param	
+drakekeepers-great-hammer	weapon		shared	Drakekeeper's Great Hammer		2740000			native				41200000	mod-bonfire					10		ds2:param	
+sacred-chime-hammer	catalyst		shared	Sacred Chime Hammer		2750000			native				41210000	mod-bonfire					5		ds2:param	
+sanctum-mace	weapon		shared	Sanctum Mace		2760000			native				41220000	mod-bonfire					10		ds2:param	
+stone-soldier-spear	weapon		shared	Stone Soldier Spear		2840000			native				41270000	mod-bonfire					10		ds2:param	
+spitfire-spear	weapon		shared	Spitfire Spear		2850000			native				41280000	mod-bonfire					5		ds2:param	
+yorghs-spear	weapon		shared	Yorgh's Spear		2855000			native				41290000	mod-bonfire					5		ds2:param	
+silverblack-spear	weapon		shared	Silverblack Spear		2860000			native				41300000	mod-bonfire					10		ds2:param	
+heide-spear	weapon		shared	Heide Spear		2870000			native				41310000	mod-bonfire					10		ds2:param	
+pates-spear	weapon		shared	Pate's Spear		2880000			native				41320000	mod-bonfire					5		ds2:param	
+gargoyle-bident	weapon		shared	Gargoyle Bident		2895000			native				41340000	mod-bonfire					5		ds2:param	
+dragonslayer-spear	weapon		shared	Dragonslayer Spear		2896000	9220000		native	name-match			41350000	mod-bonfire					5	5	ds2:param ds3:no-infusion-rows	
+heide-lance	weapon		shared	Heide Lance		2900000			native				41360000	mod-bonfire					5		ds2:param	
+heide-greatlance	weapon		shared	Heide Greatlance		2920000			native				41370000	mod-bonfire					10		ds2:param	
+grand-lance	weapon		shared	Grand Lance		2930000			native				41380000	mod-bonfire					10		ds2:param	
+chariot-lance	weapon		shared	Chariot Lance		2940000			native				41390000	mod-bonfire					5		ds2:param	
+rampart-golem-lance	weapon		shared	Rampart Golem Lance		2950000			native				41400000	mod-bonfire					10		ds2:param	
+smelter-hammer	weapon		shared	Smelter Hammer		2960000			native				41410000	mod-bonfire					10		ds2:param	
+great-machete	weapon		shared	Great Machete		3010000	16050000		native	name-match			41430000	mod-bonfire					10	10	ds2:param ds3:infusable	
+full-moon-sickle	weapon		shared	Full Moon Sickle		3020000			native				41440000	mod-bonfire					10		ds2:param	
+crescent-sickle	weapon		shared	Crescent Sickle		3040000			native				41450000	mod-bonfire					10		ds2:param	
+scythe-of-nahr-alma	weapon		shared	Scythe of Nahr Alma		3050000			native				41460000	mod-bonfire					5		ds2:param	
+bone-scythe	weapon		shared	Bone Scythe		3060000			native				41470000	mod-bonfire					5		ds2:param	
+scythe-of-want	weapon		shared	Scythe of Want		3070000			native				41480000	mod-bonfire					5		ds2:param	
+scythe-of-the-forlorn	weapon		shared	Scythe of the Forlorn		3080000			native				41490000	mod-bonfire					5		ds2:param	
+helix-halberd	weapon		shared	Helix Halberd		3240000			native				41530000	mod-bonfire					5		ds2:param	
+santiers-spear	weapon		shared	Santier's Spear		3250000			native				41540000	mod-bonfire		3251000			5		ds2:param	
+mastodon-halberd	weapon		shared	Mastodon Halberd		3270000			native				41560000	mod-bonfire					10		ds2:param	
+blue-knights-halberd	weapon		shared	Blue Knight's Halberd		3280000			native				41570000	mod-bonfire					5		ds2:param	
+dragonriders-halberd	weapon		shared	Dragonrider's Halberd		3290000			native				41580000	mod-bonfire					5		ds2:param	
+syans-halberd	weapon		shared	Syan's Halberd		3310000			native				41600000	mod-bonfire					10		ds2:param	
+roaring-halberd	weapon		shared	Roaring Halberd		3320000			native				41610000	mod-bonfire					5		ds2:param	
+old-knight-halberd	weapon		shared	Old Knight Halberd		3330000			native				41620000	mod-bonfire					10		ds2:param	
+old-knight-pike	weapon		shared	Old Knight Pike		3340000			native				41630000	mod-bonfire					10		ds2:param	
+drakekeepers-warpick	weapon		shared	Drakekeeper's Warpick		3350000			native				41640000	mod-bonfire					10		ds2:param	
+wrathful-axe	weapon		shared	Wrathful Axe		3370000			native				41650000	mod-bonfire					5		ds2:param	
+claws	weapon		shared	Claws		3410000			native				41720000	mod-bonfire					10		ds2:param	
+malformed-claws	weapon		shared	Malformed Claws		3420000			native				41730000	mod-bonfire					10		ds2:param	
+manikin-claws	weapon		shared	Manikin Claws		3430000	11020000		native	name-match			41740000	mod-bonfire					10	10	ds2:param ds3:infusable	
+work-hook	weapon		shared	Work Hook		3440000			native				41750000	mod-bonfire					10		ds2:param	
+bone-fist	weapon		shared	Bone Fist		3530000			native				41770000	mod-bonfire					5		ds2:param	
+bloodied-whip	weapon		shared	Bloodied Whip		3620000			native				41800000	mod-bonfire					10		ds2:param	
+spotted-whip	weapon		shared	Spotted Whip		3630000	12060000		native	name-match			41810000	mod-bonfire					5	5	ds2:param ds3:no-infusion-rows	
+old-whip	weapon		shared	Old Whip		3660000			native				41820000	mod-bonfire					5		ds2:param	
+sorcerers-staff	catalyst		shared	Sorcerer's Staff		3800000	13060000		native	name-match			41830000	mod-bonfire					10	5	ds2:param ds3:inferred	
+staff-of-amana	catalyst		shared	Staff of Amana		3810000			native				41840000	mod-bonfire					10		ds2:param	
+witchtree-branch	catalyst		shared	Witchtree Branch		3820000	13190000		native	name-match			41850000	mod-bonfire					10	5	ds2:param ds3:inferred	
+lizard-staff	catalyst		shared	Lizard Staff		3830000			native				41860000	mod-bonfire					10		ds2:param	
+olenfords-staff	catalyst		shared	Olenford's Staff		3850000			native				41870000	mod-bonfire					5		ds2:param	
+archdrake-staff	catalyst		shared	Archdrake Staff		3860000			native				41880000	mod-bonfire					10		ds2:param	
+bat-staff	catalyst		shared	Bat Staff		3870000			native				41890000	mod-bonfire					10		ds2:param	
+bone-staff	catalyst		shared	Bone Staff		3880000			native				41900000	mod-bonfire					10		ds2:param	
+staff-of-wisdom	catalyst		shared	Staff of Wisdom		3890000			native				41910000	mod-bonfire					5		ds2:param	
+sunset-staff	catalyst		shared	Sunset Staff		3900000			native				41920000	mod-bonfire					5		ds2:param	
+pilgrims-spontoon	weapon		shared	Pilgrim's Spontoon		3910000			native				41930000	mod-bonfire					10		ds2:param	
+azals-staff	catalyst		shared	Azal's Staff		3930000			native				41940000	mod-bonfire					5		ds2:param	
+retainer-staff	catalyst		shared	Retainer Staff		3940000			native				41950000	mod-bonfire					10		ds2:param	
+clerics-sacred-chime	catalyst		shared	Cleric's Sacred Chime		4010000	13210000		native	name-match			41960000	mod-bonfire					10	5	ds2:param ds3:inferred	
+witchtree-bellvine	weapon		shared	Witchtree Bellvine		4020000			native				41970000	mod-bonfire					10		ds2:param	
+priests-chime	catalyst		shared	Priest's Chime		4030000	13220000		native	name-match			41980000	mod-bonfire					10	5	ds2:param ds3:inferred	
+dragon-chime	catalyst		shared	Dragon Chime		4040000			native				41990000	mod-bonfire					5		ds2:param	
+chime-of-want	catalyst		shared	Chime of Want		4050000			native				42000000	mod-bonfire					5		ds2:param	
+archdrake-chime	catalyst		shared	Archdrake Chime		4060000			native				42010000	mod-bonfire					10		ds2:param	
+idols-chime	catalyst		shared	Idol's Chime		4080000			native				42020000	mod-bonfire					5		ds2:param	
+caithas-chime	catalyst		shared	Caitha's Chime		4090000	13240000		native	name-match			42030000	mod-bonfire					10	5	ds2:param ds3:inferred	
+protective-chime	catalyst		shared	Protective Chime		4100000			native				42040000	mod-bonfire					10		ds2:param	
+disc-chime	catalyst		shared	Disc Chime		4110000			native				42050000	mod-bonfire					10		ds2:param	
+chime-of-screams	catalyst		shared	Chime of Screams		4120000			native				42060000	mod-bonfire					5		ds2:param	
+black-witchs-staff	catalyst		shared	Black Witch's Staff		4150000			native				42070000	mod-bonfire					10		ds2:param	
+sea-bow	weapon	bow	shared	Sea Bow		4230000			native				42110000	mod-bonfire					10		ds2:param	
+dragonrider-bow	weapon	bow	shared	Dragonrider Bow		4240000	14070000		native	name-match			42120000	mod-bonfire					5	5	ds2:param ds3:inferred	
+bell-keeper-bow	weapon	bow	shared	Bell Keeper Bow		4270000			native				42130000	mod-bonfire					10		ds2:param	
+bow-of-want	weapon		shared	Bow of Want		4280000			native				42140000	mod-bonfire					5		ds2:param	
+hunters-blackbow	weapon	bow	shared	Hunter's Blackbow		4290000			native				42150000	mod-bonfire					10		ds2:param	
+alonne-greatbow	weapon	bow	shared	Alonne Greatbow		4400000			native				42160000	mod-bonfire					10		ds2:param	
+possessed-armor-greatbow	weapon	bow	shared	Possessed Armor Greatbow		4430000			native				42180000	mod-bonfire					10		ds2:param	
+twin-headed-greatbow	weapon	bow	shared	Twin-headed Greatbow		4440000			native				42190000	mod-bonfire					5		ds2:param	
+shield-crossbow	weapon	bow	shared	Shield Crossbow		4630000			native				42220000	mod-bonfire					5		ds2:param	
+sanctum-crossbow	weapon	bow	shared	Sanctum Crossbow		4670000			native				42240000	mod-bonfire					10		ds2:param	
+sanctum-repeating-crossbow	weapon	bow	shared	Sanctum Repeating Crossbow		4680000			native				42250000	mod-bonfire					10		ds2:param	
+arced-sword	weapon		shared	Arced Sword		5010000			native				42270000	mod-bonfire					5		ds2:param	
+curved-dragon-greatsword	weapon		shared	Curved Dragon Greatsword		5040000			native				42280000	mod-bonfire					5		ds2:param	
+curved-nil-greatsword	weapon		shared	Curved Nil Greatsword		5050000			native				42290000	mod-bonfire					5		ds2:param	
+smelter-sword	weapon		shared	Smelter Sword		5220000			native				42320000	mod-bonfire					5		ds2:param	
+aged-smelter-sword	weapon		shared	Aged Smelter Sword		5225000			native				42330000	mod-bonfire					5		ds2:param	
+drakewing-ultra-greatsword	weapon		shared	Drakewing Ultra Greatsword		5230000			native				42340000	mod-bonfire					5		ds2:param	
+kings-ultra-greatsword	weapon		shared	King's Ultra Greatsword		5240000			native				42350000	mod-bonfire					5		ds2:param	
+fume-ultra-greatsword	weapon		shared	Fume Ultra Greatsword		5250000	6350000		native	name-match			42360000	mod-bonfire					5	5	ds2:param ds3:no-infusion-rows	
+ivory-king-ultra-greatsword	weapon		shared	Ivory King Ultra Greatsword		5255000			native				42370000	mod-bonfire					5		ds2:param	
+pursuers-ultra-greatsword	weapon		shared	Pursuer's Ultra Greatsword		5270000			native				42380000	mod-bonfire					5		ds2:param	
+drakekeepers-ultra-greatsword	weapon		shared	Drakekeeper's Ultra Greatsword		5275000			native				42390000	mod-bonfire					10		ds2:param	
+crypt-blacksword	weapon		shared	Crypt Blacksword		5280000			native				42400000	mod-bonfire					5		ds2:param	
+old-knight-ultra-greatsword	weapon		shared	Old Knight Ultra Greatsword		5285000			native				42410000	mod-bonfire					10		ds2:param	
+black-knight-ultra-greatsword	weapon		shared	Black Knight Ultra Greatsword		5290000			native				42420000	mod-bonfire					5		ds2:param	
+lost-sinners-sword	weapon		shared	Lost Sinner's Sword		5295000			native				42430000	mod-bonfire					5		ds2:param	
+stone-twinblade	weapon		shared	Stone Twinblade		5310000			native				42440000	mod-bonfire					10		ds2:param	
+dragonrider-twinblade	weapon		shared	Dragonrider Twinblade		5330000			native				42450000	mod-bonfire					5		ds2:param	
+twinblade	weapon		shared	Twinblade		5340000			native				42460000	mod-bonfire					10		ds2:param	
+red-iron-twinblade	weapon		shared	Red Iron Twinblade		5350000			native				42470000	mod-bonfire					10		ds2:param	
+curved-twinblade	weapon		shared	Curved Twinblade		5360000			native				42480000	mod-bonfire					5		ds2:param	
+sorcerers-twinblade	weapon		shared	Sorcerer's Twinblade		5370000			native				42490000	mod-bonfire					10		ds2:param	
+dark-pyromancy-flame	catalyst		shared	Dark Pyromancy Flame		5410000			native				42510000	mod-bonfire					10		ds2:param	
+black-flamestone-dagger	weapon		shared	Black Flamestone Dagger		5500000			native				42520000	mod-bonfire					10		ds2:param	
+yellow-quartz-longsword	weapon		shared	Yellow Quartz Longsword		5510000			native				42530000	mod-bonfire					10		ds2:param	
+bound-hand-axe	weapon		shared	Bound Hand Axe		5520000			native				42540000	mod-bonfire					10		ds2:param	
+homunculus-mace	weapon		shared	Homunculus Mace		5530000			native				42550000	mod-bonfire					10		ds2:param	
+transgressors-staff	catalyst		shared	Transgressor's Staff		5540000			native				42560000	mod-bonfire					10		ds2:param	
+binoculars-weapon	weapon		shared	Binoculars		6100000			native										10		ds2:param	
+benharts-parma	shield		shared	Benhart's Parma		11005000			native				56010000	mod-bonfire					10		ds2:param	
+iron-parma	shield		shared	Iron Parma		11020000			native				56030000	mod-bonfire					10		ds2:param	
+foot-soldier-shield	shield		shared	Foot Soldier Shield		11030000			native				56040000	mod-bonfire					10		ds2:param	
+golden-falcon-shield	shield		shared	Golden Falcon Shield		11050000	20270000		native	name-match			56060000	mod-bonfire					10	10	ds2:param ds3:infusable	
+manikin-shield	shield		shared	Manikin Shield		11070000			native				56070000	mod-bonfire					10		ds2:param	
+llewellyn-shield	shield		shared	Llewellyn Shield		11080000	20250000		native	name-match			56080000	mod-bonfire					5	10	ds2:param ds3:infusable	
+crimson-parma	shield		shared	Crimson Parma		11091000	20230000		native	name-match			56090000	mod-bonfire					10	10	ds2:param ds3:infusable	
+clerics-parma	shield		shared	Cleric's Parma		11110000			native				56100000	mod-bonfire					10		ds2:param	
+clerics-small-shield	shield		shared	Cleric's Small Shield		11120000			native				56110000	mod-bonfire					10		ds2:param	
+magic-shield-shield	shield		shared	Magic Shield		11130000			native				56120000	mod-bonfire					10		ds2:param	
+cursed-bone-shield	shield		shared	Cursed Bone Shield		11140000			native				56130000	mod-bonfire					5		ds2:param	
+sanctum-shield	shield		shared	Sanctum Shield		11150000			native				56140000	mod-bonfire					10		ds2:param	
+varangian-shield	shield		shared	Varangian Shield		11160000			native				56150000	mod-bonfire					10		ds2:param	
+watchers-shield	shield		shared	Watcher's Shield		11185000			native				56160000	mod-bonfire					5		ds2:param	
+blue-wooden-shield	shield		shared	Blue Wooden Shield		11210000	21230000		native	name-match			56180000	mod-bonfire					10	10	ds2:param ds3:infusable	
+silver-eagle-kite-shield	shield		shared	Silver Eagle Kite Shield		11220000	21240000		native	name-match			56190000	mod-bonfire					10	10	ds2:param ds3:infusable	
+drangleic-shield	shield		shared	Drangleic Shield		11230000			native				56200000	mod-bonfire					5		ds2:param	
+lion-clan-shield	shield		shared	Lion Clan Shield		11240000			native				56210000	mod-bonfire					10		ds2:param	
+archdrake-shield	shield		shared	Archdrake Shield		11250000			native				56220000	mod-bonfire					10		ds2:param	
+kings-shield	shield		shared	King's Shield		11260000			native				56230000	mod-bonfire					5		ds2:param	
+mirrah-shield	shield		shared	Mirrah Shield		11270000			native				56240000	mod-bonfire					10		ds2:param	
+old-knights-shield	shield		shared	Old Knight's Shield		11280000			native				56250000	mod-bonfire					10		ds2:param	
+loyce-shield	shield		shared	Loyce Shield		11290000			native				56260000	mod-bonfire					5		ds2:param	
+charred-loyce-shield	shield		shared	Charred Loyce Shield		11295000			native				56270000	mod-bonfire					5		ds2:param	
+spirit-tree-shield	shield		shared	Spirit Tree Shield		11300000			native				56280000	mod-bonfire					10		ds2:param	
+golden-wing-shield	shield		shared	Golden Wing Shield		11310000			native				56290000	mod-bonfire					10		ds2:param	
+vessel-shield	shield		shared	Vessel Shield		11320000			native				56300000	mod-bonfire					10		ds2:param	
+shield-of-the-insolent	shield		shared	Shield of the Insolent		11330000			native				56310000	mod-bonfire					10		ds2:param	
+silverblack-shield	shield		shared	Silverblack Shield		11350000			native				56320000	mod-bonfire					10		ds2:param	
+stone-parma	shield		shared	Stone Parma		11360000	21250000		native	name-match			56330000	mod-bonfire					10	10	ds2:param ds3:infusable	
+grand-spirit-tree-shield	shield		shared	Grand Spirit Tree Shield		11370000			native				56340000	mod-bonfire					5		ds2:param	
+moon-butterfly-shield	shield		shared	Moon Butterfly Shield		11380000			native				56350000	mod-bonfire					10		ds2:param	
+slumbering-dragon-shield	shield		shared	Slumbering Dragon Shield		11390000			native				56360000	mod-bonfire					10		ds2:param	
+chaos-shield	shield		shared	Chaos Shield		11395000			native				56370000	mod-bonfire					5		ds2:param	
+royal-kite-shield	shield		shared	Royal Kite Shield		11430000			native				56400000	mod-bonfire					10		ds2:param	
+red-rust-shield	shield		shared	Red Rust Shield		11450000			native				56410000	mod-bonfire					5		ds2:param	
+rampart-golem-shield	shield		shared	Rampart Golem Shield		11455000			native				56420000	mod-bonfire					10		ds2:param	
+bell-keeper-shield	shield		shared	Bell Keeper Shield		11470000			native				56430000	mod-bonfire					10		ds2:param	
+defenders-shield	shield		shared	Defender's Shield		11475000			native				56440000	mod-bonfire					5		ds2:param	
+black-dragon-shield	shield		shared	Black Dragon Shield		11480000			native				56450000	mod-bonfire					5		ds2:param	
+drakekeepers-shield	shield		shared	Drakekeeper's Shield		11485000			native				56460000	mod-bonfire					10		ds2:param	
+porcine-shield	shield		shared	Porcine Shield		11490000	21270000		native	name-match			56470000	mod-bonfire					10	10	ds2:param ds3:infusable	
+bone-shield	shield		shared	Bone Shield		11495000			native				56480000	mod-bonfire					10		ds2:param	
+twin-dragon-greatshield	shield		shared	Twin Dragon Greatshield		11500000	22100000		native	name-match			56490000	mod-bonfire					10	10	ds2:param ds3:infusable	
+ormas-greatshield	shield		shared	Orma's Greatshield		11530000			native				56510000	mod-bonfire					5		ds2:param	
+reeves-greatshield	shield		shared	Reeve's Greatshield		11540000			native				56520000	mod-bonfire					5		ds2:param	
+kings-mirror	shield		shared	King's Mirror		11550000			native				56530000	mod-bonfire					5		ds2:param	
+dragonrider-greatshield	shield		shared	Dragonrider Greatshield		11560000			native				56540000	mod-bonfire					5		ds2:param	
+mastodon-greatshield	shield		shared	Mastodon Greatshield		11570000			native				56550000	mod-bonfire					10		ds2:param	
+gyrm-greatshield	shield		shared	Gyrm Greatshield		11600000			native				56570000	mod-bonfire					10		ds2:param	
+pursuers-greatshield	shield		shared	Pursuer's Greatshield		11610000			native				56580000	mod-bonfire					5		ds2:param	
+pates-shield	shield		shared	Pate's Shield		11620000			native				56590000	mod-bonfire					10		ds2:param	
+old-knight-greatshield	shield		shared	Old Knight Greatshield		11630000			native				56600000	mod-bonfire					10		ds2:param	
+drakekeepers-greatshield	shield		shared	Drakekeeper's Greatshield		11640000			native				56610000	mod-bonfire					10		ds2:param	
+greatshield-of-glory	shield		shared	Greatshield of Glory		11650000	22110000		native	name-match			56620000	mod-bonfire					10	5	ds2:param ds3:no-infusion-rows	
+phoenix-parma	shield		shared	Phoenix Parma		11700000			native				56630000	mod-bonfire					10		ds2:param	
+sunlight-parma	shield		shared	Sunlight Parma		11710000			native				56640000	mod-bonfire					10		ds2:param	
+watchdragon-parma	shield		shared	Watchdragon Parma		11720000			native				56650000	mod-bonfire					10		ds2:param	
+blossom-kite-shield	shield		shared	Blossom Kite Shield		11730000			native				56660000	mod-bonfire					10		ds2:param	
+rebels-greatshield	shield		shared	Rebel's Greatshield		11740000			native				56670000	mod-bonfire					10		ds2:param	
+wicked-eye-greatshield	shield		shared	Wicked Eye Greatshield		11750000			native				56680000	mod-bonfire					10		ds2:param	
+black-flamestone-parma	shield		shared	Black Flamestone Parma		11800000			native				56690000	mod-bonfire					10		ds2:param	
+yellow-quartz-shield	shield		shared	Yellow Quartz Shield		11810000			native				56700000	mod-bonfire					10		ds2:param	
+bound-wooden-shield	shield		shared	Bound Wooden Shield		11820000			native				56710000	mod-bonfire					10		ds2:param	
+homunculus-wooden-shield	shield		shared	Homunculus Wooden Shield		11830000			native				56720000	mod-bonfire					10		ds2:param	
+transgressors-leather-shield	shield		shared	Transgressor's Leather Shield		11840000			native				56730000	mod-bonfire					10		ds2:param	
 pates-helm	armor	head	shared	Pate's Helm		21010100			native				120005000	mod-bonfire					10		ds2:inferred	
 pates-armor	armor	chest	shared	Pate's Armor		21010101			native				120006000	mod-bonfire					10		ds2:inferred	
 pates-gloves	armor	hands	shared	Pate's Gloves		21010102			native				120007000	mod-bonfire					10		ds2:inferred	

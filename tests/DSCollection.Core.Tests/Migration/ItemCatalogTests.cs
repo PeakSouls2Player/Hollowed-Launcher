@@ -117,8 +117,10 @@ public class ItemCatalogTests
         Assert.Equal(ItemScope.GameBound, key.Scope);
         Assert.False(key.Standard!.Native(Game.Ds2, 54014000)!.Inferred);
         Assert.Null(key.Standard!.Native(Game.Dsr, 2014));
-        // Master rows: every DS2 mod id is inferred. Standard rows: the Echoes arrows are observed rows of the Echoes params.
-        Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard == null), i => Assert.Equal(MappingSource.ModEchoesInferred, i.Ds2Mod.Source));
+        // Master rows: every DS2 mod id is inferred, except GearPort's spell ports (spell-ports.tsv, observed in the merged
+        // pack). Standard rows: the Echoes arrows are observed rows of the Echoes params.
+        Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard == null && i.Ds2Mod.Source != MappingSource.ModGearPort),
+            i => Assert.Equal(MappingSource.ModEchoesInferred, i.Ds2Mod.Source));
         Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard != null), i => Assert.Equal(MappingSource.ModEchoes, i.Ds2Mod.Source));
         // An inferred id never shadows a vanilla DS2 row.
         Assert.DoesNotContain(C.Items, i => i.Ds2Mod.Present && C.Find(Game.Ds2, i.Standard == null ? i.ModelCategory : DSCollection.Core.Games.Ds2.Ds2ItemNames.Categorize(i.Ds2Mod.Id!.Value), i.Ds2Mod.Id!.Value)!.Item.Key != i.Key);
