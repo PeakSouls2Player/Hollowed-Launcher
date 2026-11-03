@@ -122,7 +122,8 @@ public partial class LauncherRoot : Control
         _launcher.AddStep(new PendingLoadoutStep());
         // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
         // names, written into the mod's source files (GearPort's DSR out, Bonfire's ds3-build) before the mods are mounted;
-        // Off and online put the shipped values back. Never the vanilla game folder.
+        // Off and online put the shipped values back. DS2: enemy HP in the pack's regulation, put back byte for byte after
+        // the game exits (DifficultyRestoreStep) or at the next start. Never the vanilla game folder.
         _launcher.AddStep(new DifficultyStep(_settings,
             () => _roster?.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
             g => (_hub?.ModeFor(g) ?? OnlineMode.Offline) != OnlineMode.Offline,
@@ -145,6 +146,9 @@ public partial class LauncherRoot : Control
             try { new Ds3osLauncher(Ds3osInjectorPath).CleanUpLeftovers(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Private server: leftover steam_appid.txt not removed ({ex.Message})"); }
         _ = _wiring.FrameGenRecovery!.ContinueWith(t => GD.Print($"Frame gen: {t.Result}"));
+        // A DS2 session the last launcher never saw end left the pack's regulation scaled: put its own bytes back.
+        if (RunningGame() != Game.Ds2)
+            _ = Task.Run(() => DifficultyStep.RestoreDs2()).ContinueWith(t => { if (t.Result is { } line) GD.Print($"Difficulty: {line}"); });
         // DS3 starts through me3 only for an Offline start without a launch program; only then are me3's prerequisites checked.
         _mods.Me3Required = g => g == Game.Ds3 && (_hub?.ModeFor(g) ?? OnlineMode.Offline) == OnlineMode.Offline
             && string.IsNullOrWhiteSpace(_settings.For(g).LaunchProgram);
@@ -743,7 +747,8 @@ public partial class LauncherRoot : Control
             // (Steam may still be bringing the game up). Recovering now could unmount under that game; the post-exit wait
             // finds it (or gives up after 3 minutes) and then unmounts.
             if (_lastRequest is { } failed && failed.Request.Game == game)
-                _ = _wiring.RunAfterExitAsync(failed.Request, new LaunchOutcome(true, [], null), failed.LaunchedUtc);
+                _ = _wiring.RunAfterExitAsync(failed.Request, new LaunchOutcome(true, [], null), failed.LaunchedUtc,
+                    failed.Request.Mode == PlayMode.Classic ? null : [new DifficultyRestoreStep()]);
         }
         // A finished game changes saves: read them again when the launcher gets focus back.
         _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
@@ -780,7 +785,7 @@ public partial class LauncherRoot : Control
             if (_inGame) LeaveGame(minimise: true);
             // Collection: the unmount, the frame-gen restore, the read-back; the mount and frame gen are recovered in every case.
             _ = _wiring.RunAfterExitAsync(request, outcome, launchedUtc,
-                request.Mode == PlayMode.Classic ? [new SwitchBackStep(_profiles)] : null).ContinueWith(t =>
+                request.Mode == PlayMode.Classic ? [new SwitchBackStep(_profiles)] : [new DifficultyRestoreStep()]).ContinueWith(t =>
                 Callable.From(() =>
                 {
                     GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");

@@ -73,8 +73,31 @@ of DSR or DS3 (never Classic).
   tier 10 raises every row, re-apply writes nothing, a reinstall is not scaled twice, online and Off give the param back
   byte for byte and the names as shipped.
 
+## DS2 enemy HP (built 2026-11-03)
+
+`Core/Difficulty/Ds2Scaling.cs`. DS2 has no area SpEffect rows, so Scaled/Hard raise enemy HP in the pack's regulation
+(`<Ds2Pack>\title\enc_regulation.bnd.dcx`, the file the boot DLL serves; never the game folder).
+
+- `data/difficulty/ds2-enemies.tsv`: each EnemyParam row (759) with the highest tier of the areas that spawn it
+  (bonfire -> area from bonfires.tsv, map fallback). Observed: spawn table from the map params. Inferred: an enemy
+  shared by a low and a high area keeps the high tier, so it is never raised where it is already hard.
+- Fields: `hitPoint` and `hitPoint02..08` (one per NG cycle), x 2.7^((t-r)/7), DSR's Kiln HP curve, so a tier means
+  the same HP jump as in DSR. Damage is not scaled yet: `damageAdjustRatePlayer` is inferred to be damage dealt to the
+  player, unverified in game. No banner (DS2's area names are not wired yet).
+- Crypto: `Ds2Regulation` = IV(16) + CWC tag(16) + AES-128-CTR of a DCX BND4; the tag is the port of
+  Ds2Collection\ds2cipher.py and matches the pack's own file. Only the raised rows' bytes are spliced.
+- Pack owner's conditions (DS2 pack thread): the pack must hold its own bytes whenever DS2 is not running, and a rebuild
+  is detected by hash. Before writing, the file is copied to `<launcher data>\difficulty\ds2-enc_regulation.original`
+  with `ds2.json` {File, OriginalSha, WrittenSha}. `Restore()` copies it back byte for byte only when the live file
+  still hashes to WrittenSha; a rebuilt file is left alone and the copy dropped. Restore runs after the game exits
+  (`DifficultyRestoreStep`, Collection launches and the failed-launch path), at launcher start when DS2 is not running,
+  before every DS2 apply, and via `dsc difficulty ds2 off`.
+- Tests: `Ds2ScalingTests` on a copy of the pack regulation (data/saves/gamefiles/ds2, gitignored): tag matches,
+  round-trip, Hard raises every lower-tier row and nothing else, re-apply is not scaled twice, restore is byte exact,
+  a rebuild is left alone, Off/online never write.
+
 ## Next
 
 - See the colour tags and the banner in game once (DSR and DS3), then turn colour on.
-- DS2 needs the DLL (or, as a stopgap, the per-bonfire Ascetic level in the save).
+- DS2: see the HP in game once; damage scaling once damageAdjustRatePlayer is verified; banner via DS2's area names.
 - DSR bonfire flags, Travel (owned by the auto-boot work).

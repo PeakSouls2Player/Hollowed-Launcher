@@ -7,8 +7,9 @@ namespace DSCollection.Launcher.Model.Launch;
 /// <summary>
 /// Before a Collection launch of DSR or DS3: writes the difficulty preset into the mod's source files (enemy scaling
 /// in the area SpEffect rows, the "DIFFICULTY LEVEL N ZONE" line under area names), or puts them back for Off and for an
-/// online launch's scaling. See <see cref="DifficultyWriter"/>. DS2 has no area rows, so it is skipped (it needs the
-/// boot DLL). Classic launches never run it: their files are the stock ones.
+/// online launch's scaling. See <see cref="DifficultyWriter"/>. DS2 has no area rows: its enemies' HP is raised in the
+/// pack's regulation instead (<see cref="Ds2DifficultyWriter"/>), and <see cref="DifficultyRestoreStep"/> puts the pack's
+/// own file back after the game exits. Classic launches never run it: their files are the stock ones.
 /// <para>With the session mount (docs/research/mod-mount.md), pass <paramref name="files"/> =
 /// <c>g =&gt; DifficultyStep.FilesFrom(mods.Sources(), g)</c> so the writer edits the mod's SOURCE files (GearPort's DSR out
 /// folder, the DS3 me3 package that serves the file) and never the vanilla install, and register the step before the mount
@@ -19,7 +20,8 @@ public sealed class DifficultyStep(
     Func<int?> characterTier,
     Func<Game, bool> online,
     DifficultyWriter? writer = null,
-    Func<Game, DifficultyFiles>? files = null) : IPreLaunchStep
+    Func<Game, DifficultyFiles>? files = null,
+    Ds2DifficultyWriter? ds2 = null) : IPreLaunchStep
 {
     public string Name => "Difficulty";
 
@@ -28,13 +30,24 @@ public sealed class DifficultyStep(
     public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel) =>
         Task.Run(() =>
         {
-            if (AreaScalingRules.For(request.Game) == null)
-                return StepResult.Done($"{GameInfo.Of(request.Game).Short} has no area rows to scale yet; enemies as shipped");
-            var w = writer ?? Default();
-            if (w == null) return StepResult.Done("difficulty data not found (reinstall the launcher); game files left as they are");
+            var paths = files?.Invoke(request.Game) ?? FilesFrom(new ModSources(settings.ModSourceRoots(), LauncherSettings.DefaultDirectory), request.Game);
             bool isOnline = online(request.Game);
             var req = new DifficultyRequest(settings.Difficulty, characterTier(), isOnline);
-            var log = w.Apply(request.Game, files?.Invoke(request.Game) ?? FilesFrom(new ModSources(settings.ModSourceRoots(), LauncherSettings.DefaultDirectory), request.Game), req);
+            IEnumerable<string> log;
+            if (request.Game == Game.Ds2)
+            {
+                var w2 = ds2 ?? Ds2Default();
+                if (w2 == null || paths.GameParam == null) return StepResult.Done("DS2 difficulty data not found (reinstall the launcher); enemies as shipped");
+                log = [w2.Apply(paths.GameParam, req)];
+            }
+            else
+            {
+                if (AreaScalingRules.For(request.Game) == null)
+                    return StepResult.Done($"{GameInfo.Of(request.Game).Short} has no area rows to scale yet; enemies as shipped");
+                var w = writer ?? Default();
+                if (w == null) return StepResult.Done("difficulty data not found (reinstall the launcher); game files left as they are");
+                log = w.Apply(request.Game, paths, req);
+            }
             string head = settings.Difficulty == DifficultyPreset.Off ? "Off"
                 : $"{settings.Difficulty}, character tier {req.CharacterTier?.ToString() ?? "unknown"}{(isOnline ? ", online: areas at their own tier" : "")}";
             return StepResult.Done($"{head}: {string.Join("; ", log)}");
@@ -47,16 +60,35 @@ public sealed class DifficultyStep(
         return tiers.Areas.Count == 0 || defs == null ? null : new DifficultyWriter(LedgerDirectory, tiers, defs);
     }
 
+    /// <summary>The DS2 writer over the launcher's ledger, data/difficulty/ds2-enemies.tsv and the DS2S paramdef; null when
+    /// the data is missing.</summary>
+    public static Ds2DifficultyWriter? Ds2Default()
+    {
+        var tiers = Ds2EnemyTiers.Load();
+        string? defs = DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs"));
+        return tiers.Count == 0 || defs == null || !File.Exists(Path.Combine(defs, "DS2S", "CHR_PARAM.xml"))
+            ? null : new Ds2DifficultyWriter(LedgerDirectory, tiers, defs);
+    }
+
+    /// <summary>Puts DS2's pack regulation back if a scaled copy was left in place (launcher start, dsc). Never throws.</summary>
+    public static string? RestoreDs2(Ds2DifficultyWriter? ds2 = null)
+    {
+        try { return (ds2 ?? Ds2Default())?.Restore(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        { return $"DS2 regulation not put back: {ex.Message}"; }
+    }
+
     public const string DsrGameParam = @"param\GameParam\GameParam.parambnd.dcx";
     public const string DsrItemMsg = @"msg\ENGLISH\item.msgbnd.dcx";
     public const string Ds3Regulation = "Data0.bdt";
     public const string Ds3ItemMsg = @"msg\engus\item_dlc2.msgbnd.dcx";
+    public const string Ds2Regulation = @"title\enc_regulation.bnd.dcx";
 
     /// <summary>
     /// The mod source files behind what a Collection session serves (<see cref="ModSources.SourceOf"/>): DSR's GameParam and
     /// item texts in GearPort's out folder (hard-linked into the install for the session), DS3's regulation and item texts in
-    /// the last me3 package that has them. A file that is missing gives its expected path, so the log says "no ..., skipped".
-    /// DS2 and anything else: none. The vanilla install is never named here.
+    /// the last me3 package that has them, DS2's regulation in the pack the boot DLL serves (GameParam; no texts). A file that
+    /// is missing gives its expected path, so the log says "no ..., skipped". The vanilla install is never named here.
     /// </summary>
     public static DifficultyFiles FilesFrom(ModSources sources, Game game)
     {
@@ -68,9 +100,20 @@ public sealed class DifficultyStep(
         {
             Game.Dsr => new DifficultyFiles(Of(DsrGameParam), Of(DsrItemMsg)),
             Game.Ds3 when sources.Roots.Ds3Packages.Count > 0 => new DifficultyFiles(Of(Ds3Regulation), Of(Ds3ItemMsg)),
+            Game.Ds2 => new DifficultyFiles(Path.Combine(sources.Roots.Ds2Pack, Native(Ds2Regulation)), null),
             _ => new DifficultyFiles(null, null),
         };
     }
 
     static string Native(string rel) => rel.Replace('\\', Path.DirectorySeparatorChar);
+}
+
+/// <summary>After a Collection DS2 session: the pack's own regulation goes back byte for byte (the pack's builder reads the
+/// live file whenever DS2 is not running). Other games: nothing to do.</summary>
+public sealed class DifficultyRestoreStep(Ds2DifficultyWriter? ds2 = null) : IPostExitStep
+{
+    public string Name => "Difficulty restore";
+
+    public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel) =>
+        Task.Run(() => StepResult.Done(request.Game == Game.Ds2 ? DifficultyStep.RestoreDs2(ds2) ?? "nothing to put back" : "nothing to put back"), cancel);
 }

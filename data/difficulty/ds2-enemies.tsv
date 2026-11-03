@@ -1,0 +1,761 @@
+# DS2 EnemyParam rows and the areas whose generators spawn them (vanilla map generator params, via each spawn's bonfireId and data/difficulty/bonfires.tsv; a spawn whose bonfire is not listed takes its map's most common area). tier = the highest area tier: a shared row is only raised once the character has outgrown every area it appears in.
+enemy	tier	areas
+100000	5	Shaded Woods
+100008	5	Shaded Woods
+100009	1	Things Betwixt
+100010	5	Shaded Woods
+100020	5	Shaded Woods
+101000	1	Things Betwixt
+101001	7	Shaded Woods; Aldia's Keep
+102000	2	Forest of Fallen Giants
+102010	2	Forest of Fallen Giants
+102011	2	Forest of Fallen Giants
+102020	2	Forest of Fallen Giants
+102030	2	Forest of Fallen Giants
+102040	2	Forest of Fallen Giants
+102100	2	Forest of Fallen Giants
+102110	2	Forest of Fallen Giants
+102140	2	Forest of Fallen Giants
+103000	2	Forest of Fallen Giants; Heide's Tower of Flame
+103010	2	Forest of Fallen Giants
+103020	2	Forest of Fallen Giants
+103022	3	Heide's Tower of Flame; No-man's Wharf
+103030	2	Forest of Fallen Giants
+103032	3	Heide's Tower of Flame; No-man's Wharf
+103040	2	Forest of Fallen Giants
+103051	3	Heide's Tower of Flame; No-man's Wharf
+103111	2	Forest of Fallen Giants
+103121	2	Forest of Fallen Giants
+103131	2	Forest of Fallen Giants
+105000	6	Shrine of Amana
+105010	6	Shrine of Amana
+106001	5	Brightstone Cove Tseldora
+106009	5	Brightstone Cove Tseldora
+106200	7	Dragon Aerie
+107000	5	Brightstone Cove Tseldora
+107001	5	Brightstone Cove Tseldora
+108000	3	Huntsman's Copse
+108010	3	Huntsman's Copse
+108020	3	Huntsman's Copse
+113000	3	Heide's Tower of Flame; No-man's Wharf; The Lost Bastille
+113010	3	Heide's Tower of Flame; No-man's Wharf; The Lost Bastille
+113020	3	Heide's Tower of Flame; No-man's Wharf
+115000	7	Heide's Tower of Flame; The Lost Bastille; Black Gulch; Shrine of Amana; Aldia's Keep; Dragon Aerie
+115006	1	Things Betwixt
+115015	1	Things Betwixt
+115016	1	Things Betwixt
+117000	6	Drangleic Castle
+117010	6	Drangleic Castle
+118000	3	Huntsman's Copse
+118001	3	Huntsman's Copse
+118201	5	Brightstone Cove Tseldora
+121000	2	Forest of Fallen Giants
+121001	2	Forest of Fallen Giants
+121010	2	Forest of Fallen Giants
+121020	2	Forest of Fallen Giants
+121030	2	Forest of Fallen Giants
+123002	3	No-man's Wharf
+123004	3	The Lost Bastille
+123005	4	Earthen Peak
+123022	3	No-man's Wharf
+124000	4	Earthen Peak; Harvest Valley
+124010	4	Earthen Peak; Harvest Valley
+124020	4	Earthen Peak
+124030	4	Earthen Peak
+124040	4	Earthen Peak
+124041	6	Drangleic Castle
+124070	4	Earthen Peak
+125004	4	Grave of Saints
+125009	4	Sinners' Rise
+125010	3	The Lost Bastille
+125011	3	The Lost Bastille
+125012	4	Sinners' Rise
+125013	4	The Gutter
+125014	7	Dragon Aerie
+125015	3	The Lost Bastille
+125016	4	The Gutter
+127000	3	Huntsman's Copse
+127001	6	Undead Crypt
+127002	5	Brightstone Cove Tseldora
+127003	4	Earthen Peak; Harvest Valley
+127006	3	Huntsman's Copse
+127011	6	No-man's Wharf; Undead Crypt
+127030	4	Harvest Valley
+127101	9	Frozen Eleum Loyce
+127110	9	Frozen Eleum Loyce
+129000	6	Drangleic Castle
+129010	6	Drangleic Castle
+129200	9	Frozen Eleum Loyce
+131000	6	Shrine of Amana
+132003	4	Harvest Valley
+132005	1	Majula
+132006	2	Forest of Fallen Giants
+132007	6	Undead Crypt
+132013	1	Majula
+132016	4	Harvest Valley
+132025	1	Majula
+132026	4	Harvest Valley
+132090	3	Huntsman's Copse
+133001	3	Huntsman's Copse
+133002	1	Majula
+134000	5	Doors of Pharros; Shaded Woods
+135000	5	Doors of Pharros
+135010	5	Doors of Pharros
+135030	5	Doors of Pharros
+135040	5	Doors of Pharros
+137010	7	Aldia's Keep
+137021	5	Brightstone Cove Tseldora
+138000	3	Huntsman's Copse
+138001	3	Huntsman's Copse
+138010	3	Huntsman's Copse
+138011	3	Huntsman's Copse
+139000	3	Huntsman's Copse
+139001	4	Harvest Valley
+139008	3	Huntsman's Copse
+139009	4	Harvest Valley
+141000	7	Aldia's Keep
+141002	4	Sinners' Rise
+146010	5	Brightstone Cove Tseldora
+147001	6	Shrine of Amana
+147004	5	Brightstone Cove Tseldora
+147005	4	Earthen Peak; Harvest Valley
+148000	5	Brightstone Cove Tseldora
+148010	5	Brightstone Cove Tseldora
+148020	5	Brightstone Cove Tseldora
+148030	5	Brightstone Cove Tseldora
+148040	5	Brightstone Cove Tseldora
+148041	5	Brightstone Cove Tseldora
+149010	4	Harvest Valley
+149011	4	Earthen Peak; Harvest Valley
+150000	6	Drangleic Castle
+151000	5	Iron Keep
+151001	2	Forest of Fallen Giants
+151200	2	Forest of Fallen Giants
+151202	2	Forest of Fallen Giants
+151209	2	Forest of Fallen Giants
+152000	6	Drangleic Castle
+152001	6	Drangleic Castle
+152002	4	Forest of Fallen Giants; The Lost Bastille; Sinners' Rise
+152010	6	Drangleic Castle
+152011	4	The Lost Bastille; Sinners' Rise
+153000	6	Shaded Woods; Drangleic Castle
+153002	6	Shrine of Amana
+153003	6	Undead Crypt
+153005	3	Heide's Tower of Flame; Huntsman's Copse
+153010	6	Forest of Fallen Giants; Shaded Woods; Drangleic Castle
+153013	6	Undead Crypt
+153015	7	Aldia's Keep
+153016	4	Grave of Saints
+154000	3	Huntsman's Copse
+154010	3	Huntsman's Copse
+154020	3	Huntsman's Copse
+155000	6	Shrine of Amana
+157001	3	Huntsman's Copse
+157004	3	Huntsman's Copse
+157005	3	Huntsman's Copse
+157006	3	Huntsman's Copse
+157007	1	Majula
+157008	3	Huntsman's Copse
+157010	3	Huntsman's Copse
+157013	3	Huntsman's Copse
+157014	3	Huntsman's Copse
+157015	3	Huntsman's Copse
+157016	1	Majula
+157020	3	Huntsman's Copse
+157021	3	Huntsman's Copse
+157022	3	Huntsman's Copse
+157023	3	Huntsman's Copse
+157024	3	Huntsman's Copse
+157025	3	Huntsman's Copse
+157030	3	Huntsman's Copse
+157032	3	Huntsman's Copse
+157033	3	Huntsman's Copse
+201100	5	Brightstone Cove Tseldora
+201101	1	Majula
+202100	5	Brightstone Cove Tseldora
+202102	1	Majula
+203000	5	Brightstone Cove Tseldora
+203001	5	Brightstone Cove Tseldora
+203002	5	Brightstone Cove Tseldora
+203009	5	Brightstone Cove Tseldora
+204000	6	Huntsman's Copse; The Lost Bastille; Earthen Peak; The Gutter; Brightstone Cove Tseldora; Shaded Woods; Undead Crypt
+204002	7	Shrine of Amana; Aldia's Keep
+205000	4	Earthen Peak; Harvest Valley
+205001	4	The Gutter
+205102	6	Shrine of Amana
+206000	5	Black Gulch
+206001	7	Shulva, Sanctum City
+209000	7	Aldia's Keep
+209002	4	The Gutter
+210000	5	Things Betwixt; Shaded Woods
+210002	7	Aldia's Keep
+210004	2	Heide's Tower of Flame
+210005	6	Shrine of Amana
+210010	5	Brightstone Cove Tseldora
+212000	7	Aldia's Keep
+212001	7	Dragon Aerie
+212002	7	Dragon Aerie
+212003	7	Dragon Aerie
+212004	2	Heide's Tower of Flame
+213000	3	Forest of Fallen Giants; Huntsman's Copse
+213002	3	No-man's Wharf
+213005	5	Iron Keep
+213006	5	Doors of Pharros
+213007	6	Drangleic Castle
+213008	5	Brightstone Cove Tseldora
+213009	7	Dragon Aerie
+213010	4	Harvest Valley
+213011	5	Shaded Woods
+213012	4	Grave of Saints
+213013	8	Dragon's Sanctum
+213014	8	Brume Tower
+213100	7	Brightstone Cove Tseldora; Aldia's Keep
+214001	5	Brightstone Cove Tseldora
+214003	1	Majula
+216000	6	Undead Crypt
+216005	6	Drangleic Castle
+217000	3	No-man's Wharf
+217001	6	Drangleic Castle
+220001	7	Aldia's Keep
+220002	6	Shrine of Amana
+222000	7	Aldia's Keep
+222002	3	Huntsman's Copse
+223000	5	Doors of Pharros
+224000	5	The Gutter; Black Gulch
+226000	4	Grave of Saints
+226001	4	Grave of Saints
+226100	4	Grave of Saints
+226200	5	Doors of Pharros
+226201	5	Grave of Saints; Doors of Pharros
+226202	4	Grave of Saints
+227000	3	Belfry Luna; The Lost Bastille
+227001	3	No-man's Wharf
+227002	3	Huntsman's Copse
+227009	3	Belfry Luna; The Lost Bastille
+227100	9	Frozen Eleum Loyce
+300000	2	Things Betwixt; Forest of Fallen Giants
+300001	6	Shrine of Amana
+300002	7	Shaded Woods; Aldia's Keep
+301005	2	Heide's Tower of Flame
+301010	4	Sinners' Rise
+301013	2	Heide's Tower of Flame
+301014	4	The Gutter
+302000	3	No-man's Wharf; The Lost Bastille
+302009	4	The Lost Bastille; Sinners' Rise
+303300	3	No-man's Wharf
+303302	9	Frozen Eleum Loyce
+303303	4	Sinners' Rise
+304010	6	Shrine of Amana
+305000	5	Iron Keep
+305200	10	Iron Passage
+306000	5	Iron Keep
+306006	8	Brume Tower
+306007	8	Brume Tower
+306008	5	Iron Keep
+306009	5	Iron Keep
+306010	5	Iron Keep
+306011	6	Drangleic Castle
+306019	8	Brume Tower
+307001	5	Shaded Woods
+307101	5	Shaded Woods
+307107	9	Frozen Eleum Loyce
+307108	7	Dragon Shrine
+307109	6	Drangleic Castle
+307110	5	Shaded Woods
+308000	5	Shaded Woods
+308100	5	Shaded Woods
+309000	2	Forest of Fallen Giants
+309001	5	Black Gulch
+309600	2	Forest of Fallen Giants
+309700	2	Forest of Fallen Giants
+311000	4	Harvest Valley
+312001	6	Undead Crypt
+312011	4	Earthen Peak
+312021	6	Undead Crypt
+312031	4	Earthen Peak
+312032	6	Undead Crypt
+313002	5	Brightstone Cove Tseldora
+313003	5	Shaded Woods
+313012	5	Brightstone Cove Tseldora
+313013	5	Shaded Woods
+313021	1	Things Betwixt
+313031	1	Things Betwixt
+313032	5	Brightstone Cove Tseldora
+313033	5	Shaded Woods
+314000	5	Doors of Pharros
+314002	2	Heide's Tower of Flame
+315000	6	Drangleic Castle
+316000	6	Drangleic Castle
+316001	4	Earthen Peak; Harvest Valley
+317000	7	Aldia's Keep
+318000	6	Drangleic Castle
+318010	2	Forest of Fallen Giants
+318011	2	Forest of Fallen Giants
+318020	5	Iron Keep
+318030	3	The Lost Bastille
+318040	1	Things Betwixt
+319000	5	Iron Keep
+319008	8	Brume Tower
+319009	5	Iron Keep
+319010	5	Iron Keep
+319011	8	Brume Tower
+321000	7	Aldia's Keep
+321003	4	Earthen Peak
+321004	4	The Gutter
+321005	6	Drangleic Castle
+321010	7	Shaded Woods; Aldia's Keep
+321011	5	Iron Keep
+321014	9	Frozen Eleum Loyce
+321015	9	Frozen Eleum Loyce
+321016	1	Majula
+321017	5	Brightstone Cove Tseldora
+324000	3	Belfry Luna; The Lost Bastille
+324010	6	Drangleic Castle
+324011	7	Aldia's Keep
+325000	3	The Lost Bastille
+325010	6	Drangleic Castle
+326000	5	Black Gulch
+327000	7	Aldia's Keep
+330000	2	Heide's Tower of Flame
+330001	2	Heide's Tower of Flame
+330010	2	Heide's Tower of Flame
+330012	6	Drangleic Castle
+330019	2	Heide's Tower of Flame
+330040	2	Heide's Tower of Flame
+330043	6	Drangleic Castle
+330044	6	Shrine of Amana
+330049	2	Heide's Tower of Flame
+331002	7	Dragon Shrine
+331011	7	Dragon Shrine
+331031	7	Dragon Shrine
+331041	7	Dragon Shrine
+332000	6	Drangleic Castle
+333000	6	Undead Crypt
+334000	6	Drangleic Castle
+337000	3	Huntsman's Copse
+337002	4	The Gutter
+337003	4	Grave of Saints
+337010	3	Huntsman's Copse
+337011	4	The Gutter
+337020	3	Huntsman's Copse
+337022	4	The Gutter
+500000	4	Harvest Valley
+500100	9	Frozen Eleum Loyce
+501000	4	Earthen Peak
+502000	5	Shaded Woods
+502001	5	Shaded Woods
+502009	5	Shaded Woods
+503000	5	Shaded Woods
+504000	6	Drangleic Castle
+506100	6	Drangleic Castle
+506101	6	Drangleic Castle
+506200	6	Drangleic Castle
+506500	6	Undead Crypt
+506501	6	Undead Crypt
+506509	6	Undead Crypt
+509000	6	Undead Crypt
+511000	6	Undead Crypt
+512000	6	Undead Crypt
+514600	6	Undead Crypt
+600000	7	Dragon Shrine
+601000	2	Forest of Fallen Giants
+601001	8	Brume Tower
+602000	6	Shrine of Amana
+603000	5	Brightstone Cove Tseldora
+603100	5	Brightstone Cove Tseldora
+607000	5	Iron Keep
+608000	4	The Gutter
+611010	6	Drangleic Castle
+611500	6	Drangleic Castle
+611510	2	Heide's Tower of Flame
+611520	6	Undead Crypt
+611530	6	Shrine of Amana
+619110	3	Huntsman's Copse
+619111	6	Drangleic Castle
+625000	2	Heide's Tower of Flame
+626000	4	Sinners' Rise
+627000	6	Drangleic Castle
+628000	5	Doors of Pharros
+650000	8	Brume Tower Upper Floor
+650001	8	Brume Tower
+650003	8	Brume Tower
+650011	8	Brume Tower
+650012	10	Iron Passage
+650013	10	Brume Tower; Iron Passage
+651000	8	Brume Tower Upper Floor
+651001	8	Brume Tower; Brume Tower Upper Floor
+651002	10	Iron Passage
+653000	8	Brume Tower; Brume Tower Upper Floor
+653002	8	Brume Tower
+653003	10	Iron Passage
+653004	8	Brume Tower
+653006	8	Brume Tower
+653010	8	Brume Tower; Brume Tower Upper Floor
+653011	8	Brume Tower
+653012	10	Iron Passage
+653020	8	Brume Tower; Brume Tower Upper Floor
+653021	8	Brume Tower
+653022	10	Iron Passage
+653029	8	Brume Tower
+653030	8	Brume Tower Upper Floor
+653031	8	Brume Tower
+654000	8	Brume Tower Upper Floor
+656000	8	Brume Tower Upper Floor
+656001	8	Brume Tower
+656003	8	Brume Tower; Brume Tower Upper Floor
+656004	8	Brume Tower
+656005	10	Iron Passage
+656006	10	Brume Tower; Brume Tower Upper Floor; Iron Passage
+657000	8	Brume Tower; Brume Tower Upper Floor
+657001	8	Brume Tower
+658000	9	Grand Cathedral
+659000	9	Frozen Eleum Loyce
+659001	9	Frozen Eleum Loyce
+659002	9	Frozen Eleum Loyce
+659003	9	Frozen Eleum Loyce
+659005	9	Frozen Eleum Loyce
+660000	9	Frozen Eleum Loyce
+660002	9	Frozen Eleum Loyce
+661000	9	Frozen Eleum Loyce
+661001	9	Frozen Eleum Loyce
+662000	9	Frozen Eleum Loyce
+662001	9	Frozen Eleum Loyce
+663000	9	Frozen Eleum Loyce
+663001	9	Frozen Eleum Loyce
+663004	9	Frozen Eleum Loyce
+663010	9	Frozen Eleum Loyce
+663011	9	Frozen Eleum Loyce
+665000	8	Shulva, Sanctum City; Dragon's Sanctum
+665010	8	Dragon's Sanctum
+666000	7	Shulva, Sanctum City
+666001	7	Shulva, Sanctum City
+666002	7	Shulva, Sanctum City
+666010	7	Shulva, Sanctum City
+666011	7	Shulva, Sanctum City
+666020	7	Shulva, Sanctum City
+666021	7	Shulva, Sanctum City
+666040	7	Shulva, Sanctum City
+666041	7	Shulva, Sanctum City
+666050	7	Shulva, Sanctum City
+666080	7	Shulva, Sanctum City
+670000	8	Shulva, Sanctum City; Dragon's Sanctum
+671000	7	Shulva, Sanctum City
+671001	5	Black Gulch
+671100	7	Shulva, Sanctum City
+672000	7	Shulva, Sanctum City
+672001	7	Shulva, Sanctum City
+672002	4	The Gutter
+674000	7	Shulva, Sanctum City
+675000	8	Brume Tower
+677000	9	Frozen Eleum Loyce
+677010	9	Frozen Eleum Loyce
+678000	9	Frozen Eleum Loyce
+678001	9	Frozen Eleum Loyce
+678010	9	Frozen Eleum Loyce
+679000	9	Frozen Eleum Loyce
+679002	9	Frozen Eleum Loyce
+679100	9	Frozen Eleum Loyce
+680000	8	Brume Tower
+681000	8	Shulva, Sanctum City; Dragon's Rest
+682000	8	Dragon's Sanctum
+683000	8	Dragon's Sanctum
+684000	6	Undead Crypt
+685000	8	Dragon's Sanctum
+686000	8	Dragon's Sanctum
+687000	8	Dragon's Sanctum
+688000	9	Grand Cathedral
+688010	9	Frozen Eleum Loyce; Grand Cathedral
+688020	9	Frozen Eleum Loyce; Grand Cathedral
+688030	9	Frozen Eleum Loyce; Grand Cathedral
+689000	9	Grand Cathedral
+689010	9	Grand Cathedral
+689020	9	Grand Cathedral
+689030	9	Grand Cathedral
+690000	9	Grand Cathedral
+692000	6	Drangleic Castle
+693000	7	Sinners' Rise; Black Gulch; Brightstone Cove Tseldora; Iron Keep; Drangleic Castle; Undead Crypt; Dragon Shrine
+694000	2	Forest of Fallen Giants
+694001	3	No-man's Wharf
+694002	3	The Lost Bastille
+694003	3	Huntsman's Copse
+694004	4	Harvest Valley
+694005	5	Iron Keep
+694006	4	The Gutter
+694007	5	Shaded Woods
+694008	5	Brightstone Cove Tseldora
+694009	7	Aldia's Keep
+695001	6	Drangleic Castle
+695002	6	Shrine of Amana
+695003	6	Undead Crypt
+695004	7	Aldia's Keep
+695005	7	Dragon Aerie
+695006	7	Shulva, Sanctum City
+695007	8	Brume Tower
+695008	9	Frozen Eleum Loyce
+696000	7	Forest of Fallen Giants; Huntsman's Copse; No-man's Wharf; The Lost Bastille; Sinners' Rise; The Gutter; Doors of Pharros; Drangleic Castle; Shrine of Amana; Undead Crypt; Aldia's Keep
+700500	1	Majula
+700501	1	Majula
+700502	6	Drangleic Castle
+700503	6	Undead Crypt
+700504	7	Aldia's Keep; Dragon Aerie
+703600	6	Drangleic Castle
+704500	4	Majula; Earthen Peak
+704501	4	Majula; Earthen Peak
+704510	4	Majula; Earthen Peak
+705000	1	Things Betwixt
+705100	1	Things Betwixt
+705300	1	Things Betwixt
+705500	1	Things Betwixt
+705501	1	Things Betwixt
+705600	1	Things Betwixt
+705601	1	Things Betwixt
+705800	1	Things Betwixt
+705801	1	Things Betwixt
+721100	6	Drangleic Castle
+723000	1	Things Betwixt
+723001	1	Things Betwixt
+723010	1	Things Betwixt
+724000	2	Forest of Fallen Giants
+724001	2	Forest of Fallen Giants
+724002	2	Forest of Fallen Giants
+725000	5	Shaded Woods
+725001	6	Black Gulch; Shaded Woods; Drangleic Castle
+725002	5	Black Gulch
+725003	6	Drangleic Castle
+726001	5	No-man's Wharf; Harvest Valley; Doors of Pharros
+726002	4	Harvest Valley
+726003	3	No-man's Wharf
+726004	5	Doors of Pharros
+730000	6	Drangleic Castle
+730001	7	Aldia's Keep
+731010	6	Drangleic Castle
+731011	7	Aldia's Keep
+732000	4	Sinners' Rise
+733000	4	Sinners' Rise
+741000	1	Majula
+741001	1	Majula
+742000	5	Brightstone Cove Tseldora
+742001	5	Huntsman's Copse; Brightstone Cove Tseldora; Shaded Woods
+742002	5	Shaded Woods
+742003	3	Huntsman's Copse
+742009	3	Huntsman's Copse
+743000	2	Forest of Fallen Giants
+743001	6	Forest of Fallen Giants; Shaded Woods; Drangleic Castle
+743002	5	Majula; Shaded Woods
+743003	6	Drangleic Castle
+743004	2	Forest of Fallen Giants
+743006	6	Drangleic Castle
+743007	6	Drangleic Castle
+743008	2	Forest of Fallen Giants
+743009	5	Brightstone Cove Tseldora
+743010	8	Dragon's Sanctum
+744000	2	Forest of Fallen Giants
+744001	5	Forest of Fallen Giants; Earthen Peak; Brightstone Cove Tseldora
+744002	5	Brightstone Cove Tseldora
+744003	4	Earthen Peak
+744009	2	Forest of Fallen Giants
+751000	2	Majula; Forest of Fallen Giants
+751001	2	Majula; Forest of Fallen Giants
+752000	7	Aldia's Keep
+752001	7	Heide's Tower of Flame; No-man's Wharf; The Lost Bastille; Earthen Peak; Black Gulch; Aldia's Keep
+752002	3	The Lost Bastille
+752003	4	Earthen Peak
+752004	3	Heide's Tower of Flame; No-man's Wharf
+752005	5	Black Gulch
+752006	5	Black Gulch
+752007	5	Iron Keep
+752008	3	Heide's Tower of Flame; No-man's Wharf
+752009	4	Sinners' Rise
+752010	9	Grand Cathedral
+753000	3	Belfry Luna
+753001	5	Belfry Luna; Belfry Sol
+753002	5	Belfry Sol
+753003	3	Belfry Luna
+753004	5	Belfry Sol
+753008	5	Belfry Sol
+753009	3	Belfry Luna
+754000	2	Majula; Forest of Fallen Giants
+754001	2	Majula; Forest of Fallen Giants
+760000	6	Shrine of Amana
+760001	6	Shrine of Amana
+760100	6	Shrine of Amana
+760101	6	Shrine of Amana
+760200	6	Drangleic Castle
+760201	6	Drangleic Castle
+761000	1	Majula
+761001	1	Majula
+762000	4	Harvest Valley
+762001	4	Majula; Harvest Valley
+762002	1	Majula
+763000	5	Majula; Shaded Woods
+763001	5	Majula; Shaded Woods
+764000	1	Majula
+764001	1	Majula
+764300	3	The Lost Bastille
+764309	3	The Lost Bastille
+766000	3	Majula; No-man's Wharf
+766001	3	Majula; No-man's Wharf
+768000	3	The Lost Bastille
+768001	3	The Lost Bastille
+769000	2	Majula; Heide's Tower of Flame
+769001	2	Majula; Heide's Tower of Flame
+770000	3	Huntsman's Copse
+770001	3	Huntsman's Copse
+771000	7	Aldia's Keep
+771001	7	Aldia's Keep
+771004	6	Drangleic Castle
+771005	4	The Gutter
+771007	7	Aldia's Keep; Dragon Aerie
+771009	5	Brightstone Cove Tseldora
+771010	2	Forest of Fallen Giants
+772000	5	Iron Keep
+772001	5	Iron Keep
+776000	5	Brightstone Cove Tseldora
+776001	5	Brightstone Cove Tseldora; Shaded Woods
+776002	5	Shaded Woods
+777000	1	Majula
+783000	3	Huntsman's Copse
+783001	3	Huntsman's Copse
+784000	5	Brightstone Cove Tseldora
+784001	5	Brightstone Cove Tseldora
+785000	2	Heide's Tower of Flame
+785001	2	Heide's Tower of Flame
+786000	1	Things Betwixt
+805000	1	Things Betwixt
+810003	2	Heide's Tower of Flame
+810005	9	Frozen Eleum Loyce
+810006	3	The Lost Bastille
+811000	5	Black Gulch
+811001	6	Shrine of Amana
+812000	3	The Lost Bastille
+812002	6	Drangleic Castle
+813000	6	Shrine of Amana
+813001	4	Sinners' Rise
+814000	7	Dragon Shrine
+814009	4	The Gutter
+820000	3	Belfry Luna
+821000	3	Huntsman's Copse
+822003	6	Shrine of Amana
+823000	7	Dragon Shrine
+824000	7	Aldia's Keep
+831000	4	Grave of Saints
+831100	4	Grave of Saints
+832000	6	Drangleic Castle
+832100	6	Drangleic Castle
+832200	6	Drangleic Castle
+832300	6	Drangleic Castle
+832400	6	Drangleic Castle
+832500	6	Drangleic Castle
+832600	6	Drangleic Castle
+832700	6	Drangleic Castle
+833000	6	Shrine of Amana
+835000	7	Dragon Shrine
+835100	7	Dragon Shrine
+835200	7	Dragon Shrine
+835300	7	Dragon Shrine
+836000	5	Belfry Sol
+836100	5	Belfry Sol
+836200	5	Belfry Sol
+836300	5	Belfry Sol
+836400	5	Iron Keep
+837000	1	Majula; Things Betwixt
+837100	1	Majula; Things Betwixt
+837200	1	Majula; Things Betwixt
+837201	1	Things Betwixt
+837400	1	Things Betwixt
+838200	5	Shaded Woods
+838201	5	Shaded Woods
+838300	5	Shaded Woods
+838301	5	Shaded Woods
+840000	5	Majula; Brightstone Cove Tseldora
+841000	9	Harvest Valley; Brume Tower; Frozen Eleum Loyce
+842000	2	Forest of Fallen Giants
+843000	2	Forest of Fallen Giants
+844000	2	Forest of Fallen Giants
+846000	5	Brightstone Cove Tseldora
+847000	2	Heide's Tower of Flame
+847100	2	Heide's Tower of Flame
+848000	5	Brightstone Cove Tseldora
+849000	6	Drangleic Castle
+849001	6	Undead Crypt
+849100	4	Earthen Peak
+849200	4	Grave of Saints
+850000	7	Aldia's Keep
+852000	3	Huntsman's Copse
+853000	5	Brightstone Cove Tseldora; Doors of Pharros
+853100	5	Brightstone Cove Tseldora
+853101	6	Drangleic Castle
+853200	6	Drangleic Castle
+853500	6	Drangleic Castle
+854000	3	No-man's Wharf
+855000	5	Brightstone Cove Tseldora
+860000	7	Shulva, Sanctum City
+861000	8	Dragon's Sanctum
+862000	7	Shulva, Sanctum City
+863000	7	Shulva, Sanctum City
+864000	7	Shulva, Sanctum City
+865000	8	Dragon's Rest
+865002	9	Frozen Eleum Loyce
+866000	7	Shulva, Sanctum City
+866001	2	Forest of Fallen Giants
+867000	8	Dragon's Sanctum
+867001	8	Brume Tower
+867100	9	Frozen Eleum Loyce
+868000	8	Dragon's Rest
+868100	7	Dragon Shrine
+869000	7	Shulva, Sanctum City
+870000	8	Brume Tower
+871000	8	Brume Tower
+871100	9	Frozen Eleum Loyce
+872000	10	Iron Passage
+872009	10	Iron Passage
+873000	8	Brume Tower; Brume Tower Upper Floor
+874000	8	Brume Tower
+875000	10	Iron Passage
+875001	8	Brume Tower
+876000	10	Brume Tower; Iron Passage
+876002	5	Belfry Sol
+877000	9	Frozen Eleum Loyce
+878000	9	Frozen Eleum Loyce
+879000	9	Frozen Eleum Loyce
+880000	8	Dragon's Sanctum
+881000	8	Brume Tower
+882000	8	Brume Tower
+883000	9	Frozen Eleum Loyce
+883100	9	Frozen Eleum Loyce
+883200	9	Frozen Eleum Loyce
+884001	9	Grand Cathedral
+885000	9	Frozen Eleum Loyce
+885001	9	Frozen Eleum Loyce
+885100	9	Frozen Eleum Loyce
+885101	9	Frozen Eleum Loyce
+886000	6	Undead Crypt
+887000	4	The Gutter
+888000	6	Shrine of Amana
+891000	2	Forest of Fallen Giants
+891001	3	The Lost Bastille
+891002	6	Drangleic Castle
+891003	7	Aldia's Keep
+891004	9	Frozen Eleum Loyce
+891500	4	Earthen Peak
+891501	6	Undead Crypt
+891502	2	Heide's Tower of Flame
+892000	5	Iron Keep
+892001	5	Brightstone Cove Tseldora
+892002	9	Frozen Eleum Loyce
+892500	3	Huntsman's Copse
+892501	4	Earthen Peak
+892502	5	Black Gulch
+892503	5	Brightstone Cove Tseldora
+892504	6	Drangleic Castle
+892505	7	Dragon Shrine
+893000	3	No-man's Wharf
+893001	5	Shaded Woods
+893002	6	Drangleic Castle
+896000	5	Black Gulch
+896500	5	Black Gulch
+897000	5	Iron Keep
+897001	7	Dragon Aerie
+897500	2	Forest of Fallen Giants
+897501	5	Iron Keep
+898000	5	Iron Keep

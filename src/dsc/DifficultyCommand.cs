@@ -10,20 +10,21 @@ namespace DSCollection.Cli;
 public static class DifficultyCommand
 {
     public const string Usage = """
-          dsc difficulty <dsr|ds3> <off|tiered|scaled|hard> [--tier N] [--online] [--colour]
+          dsc difficulty <dsr|ds2|ds3> <off|tiered|scaled|hard> [--tier N] [--online] [--colour]
 
           --tier          the character's tier (1-10) for scaled and hard
           --online        as for an online launch: areas at their own tier, rows as shipped
           --colour        wrap the banner line in a <font color> tag (unverified in game)
           Edits the mod's source files the launcher mounts for a Collection session (DSR: GearPort's out\dsr,
-          DS3: the last me3 package with the file, Bonfire's ds3-build), never the game folder.
-          off puts every value the launcher wrote back. Ledger: the launcher's data folder, difficulty\
+          DS3: the last me3 package with the file, Bonfire's ds3-build; DS2: the pack's title\enc_regulation.bnd.dcx),
+          never the game folder. off puts every value the launcher wrote back. DS2 keeps the pack's own file and the
+          launcher puts it back after the game exits: run off when done with a DS2 check. Ledger: the launcher's data folder, difficulty\
         """;
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
         if (args.Length < 3) { error.WriteLine(Usage); return 1; }
-        Game? game = args[1].ToLowerInvariant() switch { "dsr" => Game.Dsr, "ds3" => Game.Ds3, _ => null };
+        Game? game = args[1].ToLowerInvariant() switch { "dsr" => Game.Dsr, "ds2" => Game.Ds2, "ds3" => Game.Ds3, _ => null };
         DifficultyPreset? preset = args[2].ToLowerInvariant() switch
         {
             "off" => DifficultyPreset.Off, "tiered" => DifficultyPreset.Tiered, "scaled" => DifficultyPreset.Scaled, "hard" => DifficultyPreset.Hard, _ => null,
@@ -47,11 +48,19 @@ public static class DifficultyCommand
             }
         }
         string? defs = FindUp(Path.Combine("data", "ref", "paramdefs"));
-        var tiers = TierTable.Load();
-        if (defs == null || tiers.Areas.Count == 0) { error.WriteLine("data/ref/paramdefs or data/difficulty not found next to dsc"); return 1; }
         var settings = DSCollection.Launcher.Model.LauncherSettings.Load();
         var files = DSCollection.Launcher.Model.Launch.DifficultyStep.FilesFrom(
             new DSCollection.Core.Launch.ModSources(settings.ModSourceRoots(), DSCollection.Launcher.Model.LauncherSettings.DefaultDirectory), g);
+        if (g == Game.Ds2)
+        {
+            var enemies = Ds2EnemyTiers.Load();
+            if (defs == null || enemies.Count == 0) { error.WriteLine("data/ref/paramdefs or data/difficulty/ds2-enemies.tsv not found next to dsc"); return 1; }
+            output.WriteLine($"file: {files.GameParam}");
+            output.WriteLine(new Ds2DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, enemies, defs).Apply(files.GameParam!, new DifficultyRequest(p, tier, online)));
+            return 0;
+        }
+        var tiers = TierTable.Load();
+        if (defs == null || tiers.Areas.Count == 0) { error.WriteLine("data/ref/paramdefs or data/difficulty not found next to dsc"); return 1; }
         if (files.GameParam == null) { error.WriteLine($"no mod source files for {g} (see the launcher's mod sources)"); return 1; }
         output.WriteLine($"files: {files.GameParam}; {files.Msgbnd}");
         var writer = new DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, tiers, defs) { ColourTags = colour };
