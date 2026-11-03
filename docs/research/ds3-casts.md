@@ -149,3 +149,32 @@ then with the keyboard Right arrow (extended), twice; the report names each try 
 unverified). It also saves `casts-<id>-fly.png` 0.7 s after each cast press (a projectile in flight). Fake: `inputs`
 polls XInput like DS3, `padonly` ignores the keyboard Right, `nopad` never polls XInput (the keyboard fallback must
 switch). Built, not run yet.
+
+## fx-test1 (2026-11-03 06:58–07:05, prebuilt 89fe829)
+
+Fake first (Windows): plain 13/13, twocopies 9/9, selftest 17/17, selftest twocopies 10/10, stuck 8/8, inputs padonly
+13/13, inputs nopad 13/13; **inputs 12/13 and inputs overwrite 12/13**: both fail the "Soul Arrow cast with the staff in
+the right hand" check (not investigated yet). Then DS3 with `GearPort\_transfer\fx-test1` (own me3 package with the DSR → DS3
+converted Soul Arrow effects, savefile DSC-fx1.sl2 = test-v2-fx.sl2, 8 spells attuned, ATN 30; no Collection Play;
+DS30000.sl2 never loaded). The world gate held (start after "loading flag off, hp 728 unchanged for 5 s").
+
+| Spell (slot) | Selected by | Try that worked | Casts | FP (max 72) | Result |
+|---|---|---|---|---|---|
+| Soul Arrow (0) | already selected | right hand (LMB) | 30 → 29 | 71 → 70 | CAST |
+| Soul Arrow (DS1 FX) 4020000 (1, test port) | writing the selected record | right hand (LMB) | 30 → 29 | 71 → 70 | CAST |
+| Heal (2) | writing the selected record | left hand (RMB, Talisman) | 5 → 4 | 71 → 58 | CAST |
+| Fireball (3) | writing the selected record | none of 6 | 8 → 8 | 71 → 71 | NO CAST |
+| Pursuers (4, DS1 port) | writing the selected record | right hand (LMB) | 3 → 2 | 71 → 67 | CAST |
+| Soul Flash (5, DS2 port) | writing the selected record | right hand (LMB) | 4 → 3 | 71 → 54 | CAST |
+| Resonant Soul (6, DS2 port) | writing the selected record | left hand (RMB, Talisman) | 20 → 19 | 71 → 68 | CAST |
+| Fire Snake (7, DS2 port) | writing the selected record | none of 6 | 3 → 3 | 71 → 71 | NO CAST |
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Left-hand casting with the Talisman works (RMB) | **OBSERVED** | Heal and Resonant Soul counted (FP 71 → 58 = round(72 × 4/5), 71 → 68 = round(72 × 19/20)) |
+| The fake-pad D-pad Right does not switch DS3's right-hand weapon either | **OBSERVED** | Two pad switches and two key switches before Fireball and Fire Snake: no cast after any; the right-hand slot shows the Staff in every screenshot. So neither the XInput hook's fake buttons nor injected keys reach DS3's weapon switch here |
+| Why | **UNKNOWN** | Suspects: the fake pad's buttons are only read while the boot driver's pad is "present" in the launcher-entry phase, or DS3 reads the pad through a path the hook does not cover in game. Next: write the active right-hand slot in memory (unverified offsets), or give the test character a Pyromancy Flame in the left hand |
+| The converted DS1 FX spell loads and casts | **OBSERVED** | 4020000 cast and counted like Soul Arrow; no crash at boot (commoneffects override) or on cast. Visual comparison: GearPort docs/fx-port-study.md, "fx-test1" |
+
+Hashes: DS30000.sl2 D5042397…3264 before and after; test-v2-fx.sl2 7B32C843…379A; after-game.sl2 B6336167…AF2F.
+Results: `GearPort\_transfer\fx-test1\results\`.
