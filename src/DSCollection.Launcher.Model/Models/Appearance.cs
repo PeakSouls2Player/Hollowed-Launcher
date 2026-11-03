@@ -40,8 +40,11 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     {
         int Id(string field) => row[field] is { } c ? Convert.ToInt32(c.Value) : 0;
         Rgb Colour(string prefix) => new((byte)Id(prefix + "_R"), (byte)Id(prefix + "_G"), (byte)Id(prefix + "_B"));
+        // A beard or brow colour of 0, 0, 0 is unset: it follows the hair (Cornyx's pale hair, 195 165 145, and beard 0).
+        var hair = Colour("hairColor");
+        Rgb OrHair(Rgb c) => c is { R: 0, G: 0, B: 0 } ? hair : c;
         return new Appearance(Id("facePartsId"), Id("hairPartsId"), Id("eyeLPartsId"), Id("eyeRPartsId"), Id("eyeBrowPartsId"), Id("beardPartsId"),
-            Colour("skinColor"), Colour("hairColor"), Colour("eyeLColor"), Colour("eyeRColor"), Colour("eyeBrowColor"), Colour("beardColor")) { Female = female };
+            Colour("skinColor"), hair, Colour("eyeLColor"), Colour("eyeRColor"), OrHair(Colour("eyeBrowColor")), OrHair(Colour("beardColor"))) { Female = female };
     }
 
     /// <summary>The head parts to draw over the bare body (<see cref="Body"/>), in this look.</summary>

@@ -52,6 +52,53 @@ public sealed partial class PartMeshes
         return new Color(linear.R, linear.G, linear.B).LinearToSrgb();
     }
 
+    /// <summary>
+    /// Dark hair colours keep their brightness but lose most of their hue, as the game shows them: Karla's 0, 0, 60
+    /// is near-black hair with a hint of blue, not navy. Light colours (Irina's 255, 238, 171) keep theirs.
+    /// </summary>
+    static Rgb DarkHairNeutral(Rgb c)
+    {
+        float max = Math.Max(c.R, Math.Max(c.G, c.B)) / 255f;
+        float grey = (c.R + c.G + c.B) / 3f;
+        byte Mix(byte v) => (byte)Math.Round(grey + (v - grey) * max);
+        return new Rgb(Mix(c.R), Mix(c.G), Mix(c.B));
+    }
+
+    readonly Dictionary<string, float?> _meanGrey = new();
+
+    /// <summary>
+    /// A texture's mean luminance in linear light (its opaque texels, sampled on a 32 x 32 grid), between 0.03 and 0.6;
+    /// null when it cannot be read.
+    /// </summary>
+    float? MeanGrey(PartModel model, string name)
+    {
+        string key = model.Name + "/" + name;
+        if (_meanGrey.TryGetValue(key, out var known)) return known;
+        float? mean = null;
+        if (Texture(model, name, normalMap: false, keepAlpha: true)?.GetImage() is { } image && image.GetWidth() > 0)
+        {
+            var copy = (Image)image.Duplicate();
+            // Down to a small mip first: decompressing a 2048 x 2048 BC7 face on the main thread held a figure back seconds.
+            while (copy.GetWidth() > 64 && copy.HasMipmaps()) copy.ShrinkX2();
+            if (copy.IsCompressed()) copy.Decompress();
+            copy.ClearMipmaps();
+            copy.Resize(32, 32, Image.Interpolation.Bilinear);
+            double sum = 0;
+            int n = 0;
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 32; x++)
+                {
+                    var c = copy.GetPixel(x, y);
+                    if (c.A < 0.5f) continue;
+                    var l = c.SrgbToLinear();
+                    sum += 0.2126 * l.R + 0.7152 * l.G + 0.0722 * l.B;
+                    n++;
+                }
+            if (n > 0) mean = Math.Clamp((float)(sum / n), 0.03f, 0.6f);
+        }
+        return _meanGrey[key] = mean;
+    }
+
     Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
     {
         var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
@@ -72,8 +119,12 @@ public sealed partial class PartMeshes
                     || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase);
         bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
         bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
-        var tint = !custom ? Colors.White : skin ? Calibrated(skinColor, SkinGrey)
-            : hair && ownColor is { } hc ? Calibrated(hc, HairGrey) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
+        // Calibrated against the albedo's own mean grey where it can be measured: women's skin and many hair cards are
+        // far lighter than the 90/255 the constants assume, and an 8.5x lift turned Karla's and Irina's skin chalk
+        // white and Karla's near-black (0, 0, 60) hair a vivid blue.
+        float Grey(float fallback) => custom && info?.Albedo is string g ? MeanGrey(model, g) ?? fallback : fallback;
+        var tint = !custom ? Colors.White : skin ? Calibrated(skinColor, Grey(SkinGrey))
+            : hair && ownColor is { } hc ? Calibrated(DarkHairNeutral(hc), Grey(HairGrey)) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
         // DS3's eyes (ChrCustom_Eye): the albedo's alpha is the iris mask (about 5% of the texture), not a cut-out.
         // Cut at 0.5 it removed nearly the whole eyeball, so characters showed empty sockets.
         if (eye && custom && info?.Albedo is string eyeAlbedo && Texture(model, eyeAlbedo, normalMap: false, keepAlpha: true) is { } eyeTex)
