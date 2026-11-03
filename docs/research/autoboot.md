@@ -41,8 +41,14 @@ Files: `%LOCALAPPDATA%\DSCollection\autoboot\` holds `dscboot-<hash>.dll` (hashe
 | 19 | DS2 SotFS [[GameManagerImp]+0xD0] is null in menus and set in the world; LoadState +0x11C reads 1 while loading | **Observed** 2026-10-30 | DS2 run: loading=yes at 22.8 s, player=yes at 23.5 s, world frames after |
 | 20 | DSR [[WorldChrManImp]+0x68] is null in menus and set in the world; pressing A gets from the logos to the world | **Observed** 2026-10-30 | `dsc boot dsr --offline`: RESULT ok in 17.2 s, 28 presses, hidden throughout (frames show only Steam's popup, then the Asylum cell) |
 | 13 | The DLL logic works end to end | **Observed (simulated)** | `native/AutoBoot/test/fakegame.cpp` under Wine: logo patch applied, title → menu → loading → world, `RESULT ok after 4025ms, 2 presses`. A host with no known patterns gives `RESULT no-state` and 0 presses |
+| 21 | DS3 1.15.2 Lua_Warp caller exe+0x475F00(mgr=[exe+0x4751B08], id-1000, id-1000, -1) warps the loaded player to a bonfire | **Observed** 2026-10-30 | `dsc boot ds3 --bonfire 14000000`: `WARP ok: bonfire 4002950 after 8406ms`, first visible frame at the Firelink Shrine bonfire, 28.6 s in all, hidden throughout, save hash unchanged |
+| 22 | DS2 SetWarpTarget + WarpFunc (DS2S META patterns) warp to a bonfire by its id | **Observed** 2026-11-03 | `dsc boot ds2 --bonfire 4650` on the clean Collection pack: `WARP ok: bonfire 4650 after 7000ms`, first frame at the Far Fire with the rest prompt, 30.5 s in all |
+| 23 | DSR NetBonfireDb ([[FrpgNetManImp]+0xB68], state >= 10 = lit) answers the lit check | **Observed (negative)** 2026-11-03 | An Asylum-cell character: `WARP not-lit: bonfire 1021960 ... reads 0`, stayed in the cell. A positive DSR warp (BonfireWarp fn) is still untested: needs a save past the Asylum |
+| 24 | DS3 needs about 1.5 s more hidden after the player check (`reveal_delay_ms`), or its loading card shows | **Observed** 2026-10-30 | Loading-speed thread's frames; with 1500 the first visible DS3 frame is the world |
+| 25 | Early injection (`--early-inject on`) speeds up a DSR direct start | **Observed false** 2026-11-03 | One run each, --skip-mods: on 18.6 s, off 17.0 s to done. Keep it off |
+| 26 | A raw spawn entity (warp_raw, DS3: passed to Lua_Warp as is) warps without a bonfire | **Unknown** | Added for the PvP arena (14ec7df); not tried in game |
 
-What is still unknown is listed in order of risk: 2, 5, 9, 7. A single boot of each game with the log open answers all four.
+Still open (2026-11-03): a positive DSR bonfire warp (23, needs a DSR save past the Asylum), the raw arena warp (26), and dscboot beside ds3os (14). Rows 2, 5, 9 and 20 were settled by real boots.
 
 ## Online safety
 
