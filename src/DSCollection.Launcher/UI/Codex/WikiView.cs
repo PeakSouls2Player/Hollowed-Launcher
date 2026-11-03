@@ -409,6 +409,12 @@ public partial class WikiView : HBoxContainer
 
         AddModelStage(page);
 
+        // What an enemy drops and how often (the games' own params), with each item's icon, under its model.
+        if (page.Game is { } dropGame && page.Kind is not (WikiKind.Weapon or WikiKind.Armor or WikiKind.Ring or WikiKind.Item
+                or WikiKind.Spell or WikiKind.Location or WikiKind.Covenant or WikiKind.Mechanic or WikiKind.Lore))
+            EnemyDropsView.Add(_content, dropGame, WikiClassifier.BaseTitle(page.Title), _page.Data?.GameText ?? [],
+                name => _page.FollowLink("page:" + name, dropGame));
+
         // Contents: the page's sections, one click away.
         if (doc.Sections.Count >= 3)
         {

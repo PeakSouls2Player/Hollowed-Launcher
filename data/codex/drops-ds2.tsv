@@ -1,0 +1,1058 @@
+title	category	item	count	chance	chance_max	carriers	areas	once
+# What each DARK SOULS II: Scholar of the First Sin enemy drops and the vanilla chance (no item discovery), from the game's own params, written by
+# tools/EnemyDrops (build.py). title: a data/codex/models.tsv title or Smithbox's character name. category: weapon,
+# armor, ring, goods (DS2: empty, the id says). chance..chance_max: percent per kill (a range when placements differ).
+# carriers: placed enemies that can drop it / all placed. areas: only when not every area's do (Smithbox map names).
+# once: a one-time drop. Item names are NOT here: the launcher reads them from the player's own game text.
+A Chip Off the Ol? Rock		60527000	1	20	20	1/1		
+Abyss Ironclad		60527000	1	20	20	2/2		
+Acid Horn Beetle		60010000	1	8	8	9/9		
+Acid Horn Beetle		60610000	1	1	1	9/9		
+Alonne Knight		23061100	1	3	3	39/39		
+Alonne Knight		23061101	1	3	3	39/39		
+Alonne Knight		23061102	1	3	3	39/39		
+Alonne Knight		23061103	1	3	3	39/39		
+Alonne Knight		1730000	1	1.5	1.5	39/39		
+Alonne Knight		60850000	3	10	10	6/39		
+Alonne Knight Captain		23061102	1	2	3	56/56		
+Alonne Knight Captain		23061103	1	2	3	56/56		
+Alonne Knight Captain		23061100	1	3	3	39/56	Iron Keep & Belfry Sol, Brume Tower	
+Alonne Knight Captain		23061101	1	3	3	39/56	Iron Keep & Belfry Sol, Brume Tower	
+Alonne Knight Captain		1730000	1	1.5	1.5	39/56	Iron Keep & Belfry Sol, Brume Tower	
+Alonne Knight Captain		23060100	1	2	2	17/56		
+Alonne Knight Captain		23060101	1	2	2	17/56		
+Alonne Knight Captain		60090000	1	2	2	16/56	Iron Keep & Belfry Sol, Brume Tower	
+Alonne Knight Captain		4400000	1	1	5	10/56		
+Alonne Knight Captain		60900000	3	5	5	9/56	Iron Keep & Belfry Sol, Brume Tower	
+Alonne Knight Captain		60850000	3	10	10	6/56	Iron Keep & Belfry Sol, Brume Tower	
+Amana Aberration		60151000	1	5	5	52/52		
+Amana Aberration		50880000	1	1	1	52/52		
+Amana Aberration		60210000	1	1	1	52/52		
+Amana Aberration		60290000	1	1	1	52/52		
+Amana Aberration		61110000	1	1	1	52/52		
+Amana Shrine Healer		61000000	1	5	5	21/21		
+Amana Shrine Healer		60020000	1	3	3	21/21		
+Amana Shrine Healer		60100000	1	3	3	21/21		
+Amana Shrine Healer		60120000	1	3	3	21/21		
+Amana Shrine Healer		60620000	1	1	1	21/21		
+Amana Shrine Healer		3810000	1	2	2	18/21		
+Amana Shrine Maiden		61000000	1	5	5	21/21		
+Amana Shrine Maiden		60020000	1	3	3	21/21		
+Amana Shrine Maiden		60100000	1	3	3	21/21		
+Amana Shrine Maiden		60120000	1	3	3	21/21		
+Amana Shrine Maiden		60620000	1	1	1	21/21		
+Amana Shrine Maiden		3810000	1	2	2	18/21		
+Archdrake Warrior		22310100	1	3	3	3/3		
+Archdrake Warrior		60050000	1	2.5	2.5	3/3		
+Armorer Dennis		40330002	1	1	1	2/2		
+Artificial Undead		3020000	1	1.5	2	11/11		
+Artificial Undead		60280000	1	3	3	7/11	Harvest Valley & Earthen Peak	
+Artificial Undead		60270000	1	2	2	7/11	Harvest Valley & Earthen Peak	
+Artificial Undead		60010000	1	5	5	4/11	Huntsman's Copse & Undead Purgatory	
+Artificial Undead		60650000	1	5	5	4/11	Huntsman's Copse & Undead Purgatory	
+Ashen Crawler		60595000	1	3	3	20/20		
+Ashen Crawler		60060000	1	2.5	2.5	20/20		
+Ashen Crawler		60527000	1	0.5	0.5	20/20		
+Ashen Warrior		60260000	1	3	3	70/70		
+Ashen Warrior		60180000	1	2	2	70/70		
+Ashen Warrior		2010000	1	1	1	36/70		
+Ashen Warrior		1380000	1	1.5	1.5	21/70		
+Ashen Warrior		3220000	1	1	1	13/70		
+Aslatiel of Mirrah		1911000	1	3	3	1/1		
+Astrologist		4090000	1	3	3	4/4		
+Astrologist		21230101	1	3	3	4/4		
+Astrologist		21230102	1	3	3	4/4		
+Astrologist		21230103	1	3	3	4/4		
+Astrologist		22180100	1	3	3	4/4		
+Aurous Knight Phantom		5310000	1	10	10	1/1		
+Aurous Knight Phantom		11280000	1	10	10	1/1		
+Aurous Knight Phantom		21361100	1	10	10	1/1		
+Aurous Knight Phantom		21361101	1	10	10	1/1		
+Aurous Knight Phantom		21361102	1	10	10	1/1		
+Aurous Knight Phantom		21361103	1	10	10	1/1		
+Basilisk		61060000	1	1	14.3	23/23		
+Basilisk		61070000	1	1	14.3	23/23		
+Basilisk		61080000	1	1	14.3	23/23		
+Basilisk		61090000	1	1	14.3	23/23		
+Basilisk		61100000	1	1	14.3	23/23		
+Basilisk		61110000	1	1	14.3	23/23		
+Basilisk		61130000	1	5	14.3	23/23		
+Bastard Sword Dark Spirit		60511000	1	100	100	1/1		
+Belfry Gargoyles		61000000	1	15	15	2/12	Aldia's Keep, Drangleic Castle & Throne of Want	
+Bell Keeper		60320000	1	8	100	16/18		
+Bell Keeper		4270000	1	5	5	14/18		
+Bell Keeper		11470000	1	5	5	14/18		
+Bell Keeper		33100000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper		33150000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper (Dark Spirit)		60320000	1	8	100	16/18		
+Bell Keeper (Dark Spirit)		4270000	1	5	5	14/18		
+Bell Keeper (Dark Spirit)		11470000	1	5	5	14/18		
+Bell Keeper (Dark Spirit)		33100000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper (Dark Spirit)		33150000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper (enemy)		60320000	1	8	100	16/18		
+Bell Keeper (enemy)		4270000	1	5	5	14/18		
+Bell Keeper (enemy)		11470000	1	5	5	14/18		
+Bell Keeper (enemy)		33100000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper (enemy)		33150000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper Invader		60320000	1	8	100	16/18		
+Bell Keeper Invader		4270000	1	5	5	14/18		
+Bell Keeper Invader		11470000	1	5	5	14/18		
+Bell Keeper Invader		33100000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper Invader		33150000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper of Alken		60320000	1	8	100	16/18		
+Bell Keeper of Alken		4270000	1	5	5	14/18		
+Bell Keeper of Alken		11470000	1	5	5	14/18		
+Bell Keeper of Alken		33100000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Bell Keeper of Alken		33150000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Benhart of Jugo		1870000	1	100	100	5/14	Majula, Forest of Fallen Giants, Majula to Shaded Woods, Memory of Vammar, Orro, and Jeigh, Drangleic Castle & Throne of Want	
+Black Dragon Knight		62130000	1	1	1	10/10		
+Black Dragon Knight		2290000	1	0.5	0.5	10/10		
+Black Hollow Mage		60040000	1	5	5	4/4		
+Black Hollow Mage		3830000	1	1	1	4/4		
+Black Hollow Mage		22180100	1	1	1	4/4		
+Black Hollow Mage		22180101	1	1	1	4/4		
+Blacksmith Lenigrast		2520000	1	100	100	2/3		
+Blue Sentinel Targray		3280000	1	100	100	1/2		
+Body of Vengarl		23070101	1	100	100	1/1		
+Body of Vengarl		23070102	1	100	100	1/1		
+Body of Vengarl		23070103	1	100	100	1/1		
+Bonewheel Skeleton		60151000	1	100	100	2/4	Majula	
+Bowman Guthry		22520100	1	10	10	3/3		
+Bowman Guthry		22520101	1	10	10	3/3		
+Bowman Guthry		22520102	1	10	10	3/3		
+Bowman Guthry		22520103	1	10	10	3/3		
+Bowman Guthry		4660000	1	5	5	3/3		
+Cale the Cartographer		27510100	1	100	100	2/4		
+Captain Drummond		27240100	1	100	100	1/3		
+Captive Undead		22270102	1	1	1	62/64		
+Captive Undead		22270103	1	1	1	62/64		
+Captive Undead		22271100	1	1	1	62/64		
+Captive Undead		22271101	1	1	1	62/64		
+Captive Undead		60590000	1	15	15	44/64	The Gutter & Black Gulch	
+Captive Undead		1200000	1	1	1	23/64	Huntsman's Copse & Undead Purgatory, The Gutter & Black Gulch	
+Captive Undead		60010000	1	6	40	17/64	Huntsman's Copse & Undead Purgatory	
+Captive Undead		60420000	1	30	40	14/64	Huntsman's Copse & Undead Purgatory, The Gutter & Black Gulch	
+Captive Undead		60160000	1	3	3	11/64	Huntsman's Copse & Undead Purgatory	
+Captive Undead		60170000	1	3	3	11/64	Huntsman's Copse & Undead Purgatory	
+Captive Undead		60180000	1	3	3	11/64	Huntsman's Copse & Undead Purgatory	
+Captive Undead		60350000	1	5	5	3/64	Grave of Saints	
+Captive Undead		51010000	1	1	1	3/64	Grave of Saints	
+Captive Undead		60040000	1	20	20	2/64	Huntsman's Copse & Undead Purgatory	
+Captive Undead		60410000	1	20	20	2/64	Huntsman's Copse & Undead Purgatory	
+Captive Undead		50880000	1	10	10	2/64	Huntsman's Copse & Undead Purgatory	
+Captive Undead		62060000	1	10	10	2/64	Huntsman's Copse & Undead Purgatory	
+Carhillion of the Fold		40340001	1	100	100	2/4		
+Cask Runner		60575000	1	5	5	29/29		
+Cask Runner		60151000	1	2	2	29/29		
+Catarina Knight Phantom		1230000	1	3	3	1/1		
+Catarina Knight Phantom		4610000	1	3	3	1/1		
+Catarina Knight Phantom		21480100	1	3	3	1/1		
+Catarina Knight Phantom		21480101	1	3	3	1/1		
+Catarina Knight Phantom		21480102	1	3	3	1/1		
+Catarina Knight Phantom		21480103	1	3	3	1/1		
+Charred Loyce Knight		64600000	1	7.5	7.5	12/12		
+Charred Loyce Knight		26890100	1	2	2	12/12		
+Charred Loyce Knight		26890101	1	2	2	12/12		
+Charred Loyce Knight		26890102	1	2	2	12/12		
+Charred Loyce Knight		26890103	1	2	2	12/12		
+Charred Loyce Knight		1996000	1	1.5	1.5	12/12		
+Charred Loyce Knight		11295000	1	1.5	1.5	12/12		
+Corpse Rat		60070000	1	5	5	18/30		
+Corpse Rat		60410000	1	2	2	18/30		
+Corpse Rat		33200000	1	1	1	18/30		
+Corpse Rat		60030000	1	1	1	18/30		
+Corpse Rat		62140000	1	1	1	18/30		
+Corrosive Ant		60238000	1	5	5	26/26		
+Corrosive Ant		60237000	1	3	3	26/26		
+Corrosive Ant Queen		60070000	1	100	100	1/1		
+Corrosive Egg Insect		60238000	1	5	5	26/26		
+Corrosive Egg Insect		60237000	1	3	3	26/26		
+Covetous Demon		41030000	1	100	100	1/1		
+Creighton the Wanderer		27420100	1	100	100	4/9		
+Crestfallen Saulden		40050000	1	100	100	1/2		
+Cromwell the Pardoner		40150000	1	100	100	1/2		
+Crystal Lizard		60975000	1	100	100	10/29	Harvest Valley & Earthen Peak, No-man's Wharf, Iron Keep & Belfry Sol, Huntsman's Copse & Undead Purgatory, Dragon Aerie & Dragon Shrine, Grave of Saints	
+Crystal Lizard		60980000	1	100	100	8/29	Brightstone Cove Tseldora, Iron Keep & Belfry Sol, Huntsman's Copse & Undead Purgatory, Dragon Aerie & Dragon Shrine, Shaded Woods & Shrine of Winter	
+Crystal Lizard		60970000	2	100	100	6/29	Forest of Fallen Giants, No-man's Wharf, Dragon Aerie & Dragon Shrine, Shaded Woods & Shrine of Winter, Grave of Saints	
+Crystal Lizard		61000000	1	100	100	6/29	Brightstone Cove Tseldora, Dragon Aerie & Dragon Shrine	
+Crystal Lizard		60970000	1	100	100	5/29	Harvest Valley & Earthen Peak, Huntsman's Copse & Undead Purgatory, Dragon Aerie & Dragon Shrine	
+Crystal Lizard		60990000	1	100	100	5/29	Dragon Aerie & Dragon Shrine, Drangleic Castle & Throne of Want, Shulva, Sanctum City, Brume Tower	
+Crystal Lizard		61030000	1	100	100	5/29	Brightstone Cove Tseldora, Dragon Aerie & Dragon Shrine	
+Crystal Lizard		61160000	1	100	100	5/29	Harvest Valley & Earthen Peak, Dragon Aerie & Dragon Shrine	
+Crystal Lizard		60975000	2	100	100	4/29	Brightstone Cove Tseldora, Dragon Aerie & Dragon Shrine	
+Crystal Lizard		60980000	3	100	100	3/29	Drangleic Castle & Throne of Want, Shulva, Sanctum City, Brume Tower	
+Crystal Lizard		61000000	2	100	100	2/29	Shulva, Sanctum City	
+Crystal Lizard		61070000	1	100	100	2/29	Dragon Aerie & Dragon Shrine, Shaded Woods & Shrine of Winter	
+Crystal Lizard		61090000	1	100	100	2/29	Dragon Aerie & Dragon Shrine, Grave of Saints	
+Crystal Lizard		61130000	1	100	100	2/29	Dragon Aerie & Dragon Shrine, Doors of Pharros	
+Crystal Lizard		60970000	3	100	100	1/29	Dragon Aerie & Dragon Shrine	
+Crystal Lizard		60975000	3	100	100	1/29	Doors of Pharros	
+Crystal Lizard		61000000	3	100	100	1/29	Brume Tower	
+Crystal Lizard		61030000	2	100	100	1/29	Shulva, Sanctum City	
+Crystal Lizard		61060000	1	100	100	1/29	Dragon Aerie & Dragon Shrine	
+Crystal Lizard		61060000	2	100	100	1/29	Shulva, Sanctum City	
+Crystal Lizard		61080000	1	100	100	1/29	Iron Keep & Belfry Sol	
+Crystal Lizard		61080000	2	100	100	1/29	Shulva, Sanctum City	
+Crystal Lizard		61130000	2	100	100	1/29	Shulva, Sanctum City	
+Crystal Lizard		61140000	1	100	100	1/29	Dragon Aerie & Dragon Shrine	
+Crystal Lizard		61150000	1	100	100	1/29	Dragon Aerie & Dragon Shrine	
+Crystal Lizard		61150000	2	100	100	1/29	Shulva, Sanctum City	
+Dark Spirit Aurous Knight		5310000	1	10	10	1/1		
+Dark Spirit Aurous Knight		11280000	1	10	10	1/1		
+Dark Spirit Aurous Knight		21361100	1	10	10	1/1		
+Dark Spirit Aurous Knight		21361101	1	10	10	1/1		
+Dark Spirit Aurous Knight		21361102	1	10	10	1/1		
+Dark Spirit Aurous Knight		21361103	1	10	10	1/1		
+Dark Spirit Blue Sentinel		62050000	3	100	100	3/3		
+Dark Spirit Blue Sentinel		62100000	1	100	100	3/3		
+Dark Spirit Catarina Knight		1230000	1	3	3	1/1		
+Dark Spirit Catarina Knight		4610000	1	3	3	1/1		
+Dark Spirit Catarina Knight		21480100	1	3	3	1/1		
+Dark Spirit Catarina Knight		21480101	1	3	3	1/1		
+Dark Spirit Catarina Knight		21480102	1	3	3	1/1		
+Dark Spirit Catarina Knight		21480103	1	3	3	1/1		
+Dark Spirit Executioner		62060000	1	100	100	1/1		
+Dark Spirit Executioner		62110000	1	100	100	1/1		
+Dark Spirit Heide Sword Knight		1000000	1	3	3	2/2		
+Dark Spirit Heide Sword Knight		1320000	1	3	3	2/2		
+Dark Spirit Heide Sword Knight		21050100	1	3	3	2/2		
+Dark Spirit Heide Sword Knight		21050101	1	3	3	2/2		
+Dark Spirit Heide Sword Knight		21050102	1	3	3	2/2		
+Dark Spirit Heide Sword Knight		21050103	1	3	3	2/2		
+Dark Spirit Syan Knight		1880000	1	3	3	1/1		
+Dark Spirit Syan Knight		11570000	1	3	3	1/1		
+Dark Spirit Syan Knight		22530100	1	3	3	1/1		
+Dark Spirit Syan Knight		22530101	1	3	3	1/1		
+Dark Spirit Syan Knight		22530102	1	3	3	1/1		
+Dark Spirit Syan Knight		22530103	1	3	3	1/1		
+Dark Spirit Tattered Butcher		21070100	1	3	3	1/1		
+Dark Spirit Tattered Butcher		21070101	1	3	3	1/1		
+Dark Spirit Tattered Butcher		21070102	1	3	3	1/1		
+Dark Spirit Tattered Butcher		21070103	1	3	3	1/1		
+Dark Stalker		60020000	1	10	10	12/12		
+Dark Stalker		1220000	1	5	5	12/12		
+Dark Stalker		1230000	1	3	3	12/12		
+Dark Stalker		21070100	1	3	3	11/12	No-man's Wharf	
+Dark Stalker		21070101	1	3	3	11/12	No-man's Wharf	
+Dark Stalker		21070102	1	3	3	11/12	No-man's Wharf	
+Dark Stalker		21070103	1	3	3	11/12	No-man's Wharf	
+Dark Stalker		21350100	1	3	3	1/12	Drangleic Castle & Throne of Want	
+Dark Stalker		21350101	1	3	3	1/12	Drangleic Castle & Throne of Want	
+Dark Stalker		21350102	1	3	3	1/12	Drangleic Castle & Throne of Want	
+Dark Stalker		21350103	1	3	3	1/12	Drangleic Castle & Throne of Want	
+Darkdiver Grandahl		4040000	1	100	100	3/6		
+Darksucker		60975000	1	10	10	11/11		
+Darksucker		60980000	1	5	5	11/11		
+Desert Sorceress		60060000	1	7	7	10/10		
+Desert Sorceress		60100000	1	7	7	10/10		
+Desert Sorceress		23160100	1	0.5	4	10/10		
+Desert Sorceress		23160101	1	0.5	4	10/10		
+Desert Sorceress		23160102	1	0.5	4	10/10		
+Desert Sorceress		23160103	1	0.5	4	10/10		
+Desert Sorceress		61140000	1	2	2	10/10		
+Desert Sorceress		40320001	1	1	1	10/10		
+Dingy Cleric Phantom		21390100	1	100	100	1/1		
+Dingy Cleric Phantom		21390101	1	100	100	1/1		
+Dingy Cleric Phantom		21390102	1	100	100	1/1		
+Dingy Cleric Phantom		21390103	1	100	100	1/1		
+Dog Rat		60536000	1	8	8	8/8		
+Dog Rat		60030000	1	2	2	8/8		
+Dog Rat		62140000	1	1	1	8/8		
+Dragon Acolyte		61030000	1	10	10	7/7		
+Dragon Acolyte		2540000	1	4	4	7/7		
+Dragon Acolyte		11495000	1	4	4	7/7		
+Dragon Acolyte		23170101	1	4	4	7/7		
+Dragon Acolyte		23170102	1	4	4	7/7		
+Dragon Acolyte		23170103	1	4	4	7/7		
+Dragon Acolyte		60035000	1	1	1	7/7		
+Dragon Knight		11480000	1	3	3	8/8		
+Dragon Knight		62130000	1	1	1	8/8		
+Dragon Knight		1350000	1	0.5	0.5	8/8		
+Dragonfang Villard		62130000	1	10	10	1/1		
+Dragonrider		60990000	1	10	10	2/4	Shrine of Amana, Undead Crypt	
+Dragonrider		61030000	1	5	5	2/4	Shrine of Amana, Undead Crypt	
+Drakekeeper		60100000	1	15	15	4/4		
+Drakekeeper		23310100	1	2	2	4/4		
+Drakekeeper		23310101	1	2	2	4/4		
+Drakekeeper		23310102	1	2	2	4/4		
+Drakekeeper		23310103	1	2	2	4/4		
+Drakekeeper		1370000	1	2	2	1/4		
+Drakekeeper		2740000	1	2	2	1/4		
+Drakekeeper		3350000	1	2	2	1/4		
+Drakekeeper		5275000	1	2	2	1/4		
+Drakekeeper		11485000	1	2	2	1/4		
+Drakekeeper		11650000	1	2	2	1/4		
+Drakekeeper Knight Phantom		3350000	1	3	3	1/1		
+Drakekeeper Knight Phantom		23310100	1	3	3	1/1		
+Drakekeeper Knight Phantom		23310101	1	3	3	1/1		
+Drakekeeper Knight Phantom		23310102	1	3	3	1/1		
+Drakekeeper Knight Phantom		23310103	1	3	3	1/1		
+Dual Avelyn Bell Keeper Phantom		21502100	1	3	3	2/2		
+Dual Wielding Swordsman Phantom		1280000	1	5	5	1/1		
+Dual Wielding Swordsman Phantom		25110103	1	3	3	1/1		
+Dual Wielding Swordsman Phantom		25120100	1	3	3	1/1		
+Dual Wielding Swordsman Phantom		25120101	1	3	3	1/1		
+Dual Wielding Swordsman Phantom		25120102	1	3	3	1/1		
+Duke Tseldora		40090001	1	100	100	1/1		
+Duke Tseldora		50830000	1	100	100	1/1		
+Duke Tseldora		60537000	1	100	100	1/1		
+Emerald Herald		60355000	1	100	100	10/11		
+Enslaved Pig		62060000	1	5	5	4/7	Majula, Brightstone Cove Tseldora	
+Executioner Phantom		62060000	1	100	100	1/1		
+Executioner Phantom		62110000	1	100	100	1/1		
+Executioner's Chariot		40440000	1	100	100	1/2	Drangleic Castle & Throne of Want	
+Exiled Brave		21320100	1	3	3	2/2		
+Exiled Brave		21320101	1	3	3	2/2		
+Exiled Brave		21320102	1	3	3	2/2		
+Exiled Brave		21320103	1	3	3	2/2		
+Exiled Brave		60020000	1	2.5	2.5	2/2		
+Facsimile Giant		60151000	1	5	5	11/11		
+Facsimile Giant		61000000	1	5	5	11/11		
+Falconer		23130100	1	1	1	16/16		
+Falconer		23130101	1	1	1	16/16		
+Falconer		23130102	1	1	1	16/16		
+Falconer		23130103	1	1	1	16/16		
+Falconer		62120000	1	1	1	16/16		
+Falconer		11050000	1	1	1	13/16		
+Faraam Knight Phantom		60720000	1	100	100	1/1		
+Faraam Warrior		21320100	1	3	3	2/2		
+Faraam Warrior		21320101	1	3	3	2/2		
+Faraam Warrior		21320102	1	3	3	2/2		
+Faraam Warrior		21320103	1	3	3	2/2		
+Faraam Warrior		60020000	1	2.5	2.5	2/2		
+Felkin the Outcast		3900000	1	100	100	1/2		
+Fencer Sharron		26700100	1	5	5	2/2		
+Flame Salamander		62060000	1	20	20	8/8		
+Flame Salamander		33010000	1	1	1	8/8		
+Flame Salamander		33020000	1	1	1	8/8		
+Flame Salamander		33030000	1	0.5	0.5	8/8		
+Flexile Sentry		60980000	1	5	5	1/4	The Lost Bastille & Belfry Luna	
+Flexile Sentry		61000000	1	2	2	1/4	The Lost Bastille & Belfry Luna	
+Foreign Wanderer Phantom		1210000	1	3	3	2/2		
+Foreign Wanderer Phantom		4610000	1	3	3	2/2		
+Foreign Wanderer Phantom		21100100	1	3	3	2/2		
+Foreign Wanderer Phantom		21100101	1	3	3	2/2		
+Foreign Wanderer Phantom		21100102	1	3	3	2/2		
+Foreign Wanderer Phantom		21100103	1	3	3	2/2		
+Forest Grotesque		60010000	1	5	5	21/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		1220000	1	2	2	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		1230000	1	1	1	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		1500000	1	1	1	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		1600000	1	1	1	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		1400000	1	0.5	0.5	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		2800000	1	1	1	9/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		2010000	1	0.5	0.5	9/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		3500000	1	0.5	0.5	9/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Forest Grotesque		60760000	3	2	2	2/23	Shaded Woods & Shrine of Winter	
+Forest Grotesque		2410000	1	1	1	2/23	Shaded Woods & Shrine of Winter	
+Forest Grotesque		2400000	1	0.5	0.5	2/23	Shaded Woods & Shrine of Winter	
+Forest Spirit		60527000	1	20	20	4/7	Dark Chasm of Old	
+Forest Spirit		3820000	1	1	1	3/7	Frozen Eleum Loyce	
+Frost Hound		60630000	1	5	5	16/16		
+Frost Hound		60151000	1	3	3	16/16		
+Frost Hound		60650000	1	2	2	16/16		
+Frozen Golem		60151000	1	5	5	11/11		
+Frozen Golem		61000000	1	5	5	11/11		
+Frozen Reindeer		61030000	1	5	5	9/9		
+Frozen Reindeer		60030000	1	2.5	2.5	9/9		
+Fume Sorcerer		1140000	1	1	1	9/9		
+Fume Sorcerer		1150000	1	1	1	9/9		
+Fume Sorcerer		26510100	1	1	1	9/9		
+Fume Sorcerer		26510101	1	1	1	9/9		
+Fume Sorcerer		26510102	1	1	1	9/9		
+Fume Sorcerer		26510103	1	1	1	9/9		
+Giant Acid Horn Beetle		60610000	1	10	100	2/2		
+Giant Basilisk		60975000	3	100	100	1/2	Huntsman's Copse & Undead Purgatory	
+Giant Basilisk		23171100	1	10	10	1/2	Aldia's Keep	
+Giant Basilisk		61140000	1	10	10	1/2	Aldia's Keep	
+Giant Undead Boar		60105000	1	100	100	2/3	Brightstone Cove Tseldora	
+Giant Undead Boar		62060000	3	100	100	1/3	Majula	
+Goblin		60010000	1	5	5	21/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		1220000	1	2	2	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		1230000	1	1	1	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		1500000	1	1	1	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		1600000	1	1	1	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		1400000	1	0.5	0.5	10/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		2800000	1	1	1	9/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		2010000	1	0.5	0.5	9/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		3500000	1	0.5	0.5	9/23	Majula to Shaded Woods, Shaded Woods & Shrine of Winter	
+Goblin		60760000	3	2	2	2/23	Shaded Woods & Shrine of Winter	
+Goblin		2410000	1	1	1	2/23	Shaded Woods & Shrine of Winter	
+Goblin		2400000	1	0.5	0.5	2/23	Shaded Woods & Shrine of Winter	
+Golden Lion Clan Warrior		60230000	1	5	5	6/8		
+Golden Lion Clan Warrior		2240000	1	2	3	6/8		
+Golden Lion Clan Warrior		11240000	1	2	3	6/8		
+Golden Lion Clan Warrior		23080101	1	2	3	6/8		
+Golden Lion Clan Warrior		23080102	1	2	3	6/8		
+Golden Lion Clan Warrior		23080103	1	2	3	6/8		
+Golden Lion Clan Warrior		22370100	1	100	100	1/8		
+Grand Tusk		60105000	1	100	100	2/3	Brightstone Cove Tseldora	
+Grand Tusk		62060000	3	100	100	1/3	Majula	
+Grave Warden		23120100	1	1	5	10/10		
+Grave Warden		23120101	1	1	5	10/10		
+Grave Warden		23120102	1	1	5	10/10		
+Grave Warden		23120103	1	1	5	10/10		
+Grave Warden		2860000	1	1	5	8/10		
+Grave Warden		11350000	1	1	5	8/10		
+Grave Warden		2100000	1	5	5	2/10	Undead Crypt	
+Grave Warden		60410000	1	5	5	2/10	Undead Crypt	
+Grave Warden Agdayne		25060103	1	100	100	1/3		
+Great Moth		60020000	1	35	35	17/23		
+Great Moth		60050000	1	35	35	17/23		
+Great Moth		60030000	1	15	15	17/23		
+Great Moth		60060000	1	15	15	17/23		
+Great Moth		60070000	1	100	100	6/23	Huntsman's Copse & Undead Purgatory	
+Greatsword Bell Keeper Phantom		11530000	1	3	3	2/2		
+Greatsword Foreigner Phantom		60511000	1	100	100	1/1		
+Greatsword Phantom		5210000	1	1	1	2/2		
+Greatsword Phantom		11530000	1	1	1	2/2		
+Guardian Dragon		61030000	1	100	100	2/5	Dragon Aerie & Dragon Shrine, Heide's Tower of Flame	
+Guardian Dragon		11720000	1	100	100	1/5	Heide's Tower of Flame	
+Guardian Dragon		33060000	1	100	100	1/5	Dragon Aerie & Dragon Shrine	
+Guardian Dragon		40070002	1	100	100	1/5	Dragon Aerie & Dragon Shrine	
+Guardian Dragon		60511000	1	100	100	1/5	Dragon Aerie & Dragon Shrine	
+Guardian Dragon		61000000	1	100	100	1/5	Dragon Aerie & Dragon Shrine	
+Gutter Denizen		21500100	1	100	100	1/1		
+Gutter Denizen		21500101	1	100	100	1/1		
+Gutter Denizen		21500102	1	100	100	1/1		
+Gutter Denizen		21500103	1	100	100	1/1		
+Gyrm		60975000	1	20	20	8/8		
+Gyrm		22340100	1	5	5	8/8		
+Gyrm		22340101	1	5	5	8/8		
+Gyrm		22340102	1	5	5	8/8		
+Gyrm		22340103	1	5	5	8/8		
+Gyrm Warrior		61150000	1	2	5	9/15	Doors of Pharros	
+Gyrm Warrior		22350101	1	3	3	9/15	Doors of Pharros	
+Gyrm Warrior		22350102	1	3	3	9/15	Doors of Pharros	
+Gyrm Warrior		22350103	1	3	3	9/15	Doors of Pharros	
+Gyrm Warrior		60980000	1	2	3	9/15	Doors of Pharros	
+Gyrm Warrior		61140000	1	1	1	9/15	Doors of Pharros	
+Gyrm Warrior		2630000	1	3	3	7/15	Doors of Pharros	
+Gyrm Warrior		11600000	1	3	3	7/15	Doors of Pharros	
+Gyrm Warrior		2260000	1	3	100	5/15		
+Gyrm Warrior		22351100	1	3	3	5/15	Doors of Pharros	
+Gyrm Warrior		22350100	1	3	3	4/15	Doors of Pharros	
+Heavy Crossbow Dark Spirit		1210000	1	3	3	2/2		
+Heavy Crossbow Dark Spirit		4610000	1	3	3	2/2		
+Heavy Crossbow Dark Spirit		21100100	1	3	3	2/2		
+Heavy Crossbow Dark Spirit		21100101	1	3	3	2/2		
+Heavy Crossbow Dark Spirit		21100102	1	3	3	2/2		
+Heavy Crossbow Dark Spirit		21100103	1	3	3	2/2		
+Heide Knight		23010100	1	1	1	6/8	Heide's Tower of Flame	
+Heide Knight		23010101	1	1	1	6/8	Heide's Tower of Flame	
+Heide Knight		23010102	1	1	1	6/8	Heide's Tower of Flame	
+Heide Knight		23010103	1	1	1	6/8	Heide's Tower of Flame	
+Heide Knight		1320000	1	3	3	5/8	Heide's Tower of Flame	
+Heide Knight		2870000	1	3	100	2/8	The Lost Bastille & Belfry Luna, Heide's Tower of Flame	
+Heide Knight		2900000	1	100	100	1/8	The Gutter & Black Gulch	
+Heide Knight		23011100	1	100	100	1/8	The Gutter & Black Gulch	
+Hollow Crawler		61100000	1	10	10	11/14	Harvest Valley & Earthen Peak, Shrine of Amana	
+Hollow Crawler		61110000	1	10	10	11/14	Harvest Valley & Earthen Peak, Shrine of Amana	
+Hollow Infantry		22030100	1	1.5	1.5	72/72		
+Hollow Infantry		22030101	1	1.5	1.5	72/72		
+Hollow Infantry		22030102	1	1.5	1.5	72/72		
+Hollow Infantry		22030103	1	1.5	1.5	72/72		
+Hollow Infantry		60540000	1	5	5	69/72		
+Hollow Infantry		60010000	1	7	7	32/72	Forest of Fallen Giants	
+Hollow Infantry		1240000	1	1.5	1.5	21/72		
+Hollow Infantry		11030000	1	1.5	1.5	21/72		
+Hollow Infantry		1010000	1	1.5	1.5	20/72		
+Hollow Infantry		2030000	1	1.5	1.5	18/72		
+Hollow Infantry		4200000	1	1.5	1.5	8/72		
+Hollow Infantry		60800000	3	5	5	2/72	No-man's Wharf, Heide's Tower to No-man's Wharf	
+Hollow Infantry		60760000	3	5	5	1/72	Forest of Fallen Giants	
+Hollow Mage		60110000	1	5	5	5/9	Brightstone Cove Tseldora	
+Hollow Mage		60190000	1	5	5	5/9	Brightstone Cove Tseldora	
+Hollow Mage		51020000	1	2	2	5/9	Brightstone Cove Tseldora	
+Hollow Mage		3870000	1	1	1	5/9	Brightstone Cove Tseldora	
+Hollow Mage		22182100	1	1	1	5/9	Brightstone Cove Tseldora	
+Hollow Mage		22182101	1	1	1	5/9	Brightstone Cove Tseldora	
+Hollow Mage		60040000	1	5	5	4/9	Huntsman's Copse & Undead Purgatory	
+Hollow Mage		3830000	1	1	1	4/9	Huntsman's Copse & Undead Purgatory	
+Hollow Mage		22180100	1	1	1	4/9	Huntsman's Copse & Undead Purgatory	
+Hollow Mage		22180101	1	1	1	4/9	Huntsman's Copse & Undead Purgatory	
+Hollow Priest		60151000	1	10	10	1/3		
+Hollow Priest		60050000	1	3	3	1/3		
+Hollow Priestess		60370000	1	10	10	1/1		
+Hollow Priestess		11110000	1	3	3	1/1		
+Hollow Priestess		22062100	1	3	3	1/1		
+Hollow Priestess		22062101	1	3	3	1/1		
+Hollow Priestess		22062102	1	3	3	1/1		
+Hollow Priestess		22062103	1	3	3	1/1		
+Hollow Pyromancer		60527000	1	2	2	3/3		
+Hollow Rogue		60430000	1	4	4	22/22		
+Hollow Rogue		22080100	1	1	1	22/22		
+Hollow Rogue		22080101	1	1	1	22/22		
+Hollow Rogue		22080102	1	1	1	22/22		
+Hollow Rogue		22080103	1	1	1	22/22		
+Hollow Rogue		60540000	3	4	4	17/22		
+Hollow Rogue		1060000	1	1	1	16/22		
+Hollow Rogue		1070000	1	1	1	16/22		
+Hollow Rogue		2400000	1	1	1	6/22		
+Hollow Rogue		60820000	3	4	4	5/22		
+Hollow Rogue		4200000	1	1	1	5/22		
+Hollow Soldier		22020100	1	1	1.5	45/46		
+Hollow Soldier		22020101	1	1	1.5	45/46		
+Hollow Soldier		22020102	1	1	1.5	45/46		
+Hollow Soldier		22020103	1	1	1.5	45/46		
+Hollow Soldier		60570000	1	1	5	25/46		
+Hollow Soldier		1800000	1	1	1	24/46		
+Hollow Soldier		60010000	1	4	7	19/46		
+Hollow Soldier		60020000	1	1	1	18/46		
+Hollow Soldier		11420000	1	1	1	14/46		
+Hollow Soldier		2810000	1	1	20	11/46		
+Hollow Soldier		3220000	1	1	1	7/46		
+Hollow Soldier		1400000	1	1	1	3/46		
+Hollow Soldier		60760000	3	5	5	2/46		
+Hollow Soldier		4210000	1	1	1	2/46		
+Hollow Soldier		60540000	1	5	5	1/46		
+Hollow Soldier		1010000	1	1.5	1.5	1/46		
+Hollow Soldier		4200000	1	1.5	1.5	1/46		
+Hollow Soldier		22030100	1	1.5	1.5	1/46		
+Hollow Soldier		22030101	1	1.5	1.5	1/46		
+Hollow Soldier		22030102	1	1.5	1.5	1/46		
+Hollow Soldier		22030103	1	1.5	1.5	1/46		
+Housekeeper Milibeth		60151000	3	100	100	1/3		
+Hunting Dog		60240000	1	10	10	5/5		
+Ice Golem		60030000	1	2.5	2.5	14/14		
+Ice Golem		60060000	1	2.5	2.5	14/14		
+Ice Rat		60151000	1	2	2	21/21		
+Ice Stallion		61030000	1	5	5	9/9		
+Ice Stallion		60030000	1	2.5	2.5	9/9		
+Imperious Knight		11530000	1	5	5	4/4		
+Imperious Knight		11540000	1	5	5	4/4		
+Imperious Knight		25110100	1	5	5	4/4		
+Imperious Knight		25110101	1	5	5	4/4		
+Imperious Knight		25110102	1	5	5	4/4		
+Imperious Knight		25110103	1	5	5	4/4		
+Insolent		51010000	1	20	20	10/12		
+Insolent		51020000	1	20	20	10/12		
+Insolent		61000000	1	20	20	10/12		
+Insolent		11330000	1	10	10	10/12		
+Insolent		60527000	1	10	10	10/12		
+Insolent		25100100	1	5	5	10/12		
+Insolent		25100101	1	5	5	10/12		
+Insolent		25100102	1	5	5	10/12		
+Insolent		25100103	1	5	5	10/12		
+Insolent		60537000	1	100	100	1/12		
+Insolent Knight		51010000	1	20	20	10/12		
+Insolent Knight		51020000	1	20	20	10/12		
+Insolent Knight		61000000	1	20	20	10/12		
+Insolent Knight		11330000	1	10	10	10/12		
+Insolent Knight		60527000	1	10	10	10/12		
+Insolent Knight		25100100	1	5	5	10/12		
+Insolent Knight		25100101	1	5	5	10/12		
+Insolent Knight		25100102	1	5	5	10/12		
+Insolent Knight		25100103	1	5	5	10/12		
+Insolent Knight		60537000	1	100	100	1/12		
+Invisible Hollow		50880000	1	80	80	33/33		
+Invisible Hollow		50885000	1	10	10	33/33		
+Invisible Hollow		60511000	1	10	10	33/33		
+Iron Warrior		2960000	1	3	3	13/13		
+Iron Warrior		61080000	1	3	3	13/13		
+Iron Warrior		60990000	1	2	2	13/13		
+Iron Warrior		21700100	1	1	1	13/13		
+Ironclad Soldier		60975000	1	15	15	14/14		
+Ironclad Soldier		22510100	1	3	3	14/14		
+Ironclad Soldier		22510101	1	3	3	14/14		
+Ironclad Soldier		22510102	1	3	3	14/14		
+Ironclad Soldier		22510103	1	3	3	14/14		
+Ironclad Soldier		61080000	1	3	3	14/14		
+Ironclad Warrior Phantom		2740000	1	3	3	1/1		
+Ironclad Warrior Phantom		22510100	1	3	3	1/1		
+Ironclad Warrior Phantom		22510101	1	3	3	1/1		
+Knight Phantom		1000000	1	3	3	2/2		
+Knight Phantom		1320000	1	3	3	2/2		
+Knight Phantom		21050100	1	3	3	2/2		
+Knight Phantom		21050101	1	3	3	2/2		
+Knight Phantom		21050102	1	3	3	2/2		
+Knight Phantom		21050103	1	3	3	2/2		
+Kobold		34040000	1	2	2	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Kobold		1610000	1	0.5	0.5	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Kobold		1930000	1	0.5	0.5	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Kobold		2200000	1	0.5	0.5	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Kobold		2300000	1	0.5	0.5	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Kobold		2310000	1	0.5	0.5	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Kobold		3300000	1	0.5	0.5	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Kobold		5290000	1	0.5	0.5	8/14	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Laddersmith Gilligan		1680000	1	100	100	2/6		
+Laddersmith Gilligan		50950000	1	100	100	2/6		
+Leydia Black Witch		61140000	1	3	3	3/3		
+Leydia Black Witch		4150000	1	2	2	3/3		
+Leydia Black Witch		25090100	1	2	2	3/3		
+Leydia Black Witch		25090101	1	2	2	3/3		
+Leydia Black Witch		40090002	1	2	2	3/3		
+Leydia Black Witch		51010000	1	1	1	3/3		
+Leydia Black Witch		51020000	1	1	1	3/3		
+Leydia Pyromancer		1280000	1	5	5	14/14		
+Leydia Pyromancer		11130000	1	5	5	14/14		
+Leydia Pyromancer		25120100	1	5	5	14/14		
+Leydia Pyromancer		25120101	1	5	5	14/14		
+Leydia Pyromancer		25120102	1	5	5	14/14		
+Leydia Pyromancer		61060000	1	2	2	14/14		
+Leydia Pyromancer		61090000	1	2	2	14/14		
+Leydia Witch		61140000	1	3	3	3/3		
+Leydia Witch		4150000	1	2	2	3/3		
+Leydia Witch		25090100	1	2	2	3/3		
+Leydia Witch		25090101	1	2	2	3/3		
+Leydia Witch		40090002	1	2	2	3/3		
+Leydia Witch		51010000	1	1	1	3/3		
+Leydia Witch		51020000	1	1	1	3/3		
+Licia of Lindeldt		4080000	1	100	100	2/5		
+Licia of Lindeldt		50890000	1	100	100	2/5		
+Lindelt Cleric		60030000	1	5	5	16/16		
+Lindelt Cleric		61000000	1	5	5	16/16		
+Lindelt Cleric		2720000	1	2	2	16/16		
+Lindelt Cleric		11390000	1	2	2	16/16		
+Lindelt Cleric		22310100	1	2	2	16/16		
+Lindelt Cleric		22310101	1	2	2	16/16		
+Lindelt Cleric		22310102	1	2	2	16/16		
+Lindelt Cleric		22310103	1	2	2	16/16		
+Lion Clan Warrior		60230000	1	5	5	7/9		
+Lion Clan Warrior		2240000	1	2	4	7/9		
+Lion Clan Warrior		23080102	1	2	4	7/9		
+Lion Clan Warrior		23080103	1	2	4	7/9		
+Lion Clan Warrior		11240000	1	2	3	6/9		
+Lion Clan Warrior		23080101	1	2	3	6/9		
+Lion Clan Warrior		22370100	1	100	100	1/9		
+Lion Clan Warrior		23081100	1	4	4	1/9		
+Lion Clan Warrior		23081101	1	4	4	1/9		
+Lucatiel of Mirrah		27520100	1	100	100	6/18	Aldia's Keep, The Lost Bastille & Belfry Luna, Harvest Valley & Earthen Peak, No-man's Wharf, The Gutter & Black Gulch, Heide's Tower to No-man's Wharf	
+Mad Warrior		1770000	1	3	3	1/1		
+Mad Warrior		27550100	1	3	3	1/1		
+Mad Warrior		27550101	1	3	3	1/1		
+Mad Warrior		27550102	1	3	3	1/1		
+Mad Warrior		27550103	1	3	3	1/1		
+Mad Warrior Phantom		1770000	1	3	3	1/1		
+Mad Warrior Phantom		27550100	1	3	3	1/1		
+Mad Warrior Phantom		27550101	1	3	3	1/1		
+Mad Warrior Phantom		27550102	1	3	3	1/1		
+Mad Warrior Phantom		27550103	1	3	3	1/1		
+Mage Bell Keeper Phantom		60320000	1	8	100	16/18		
+Mage Bell Keeper Phantom		4270000	1	5	5	14/18		
+Mage Bell Keeper Phantom		11470000	1	5	5	14/18		
+Mage Bell Keeper Phantom		33100000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Mage Bell Keeper Phantom		33150000	1	0.5	0.5	6/18	Iron Keep & Belfry Sol	
+Magerold of Lanafir		40360001	1	100	100	1/2		
+Manikin		22240101	1	1.5	1.5	24/24		
+Manikin		22240102	1	1.5	1.5	24/24		
+Manikin		22240103	1	1.5	1.5	24/24		
+Manikin		60590000	3	2	2	21/24		
+Manikin		3430000	1	1.5	1.5	12/24		
+Manikin		11070000	1	1.5	1.5	12/24	Harvest Valley & Earthen Peak	
+Manikin		1110000	1	1.5	1.5	9/24	Harvest Valley & Earthen Peak	
+Manikin		60770000	3	3	3	3/24	Harvest Valley & Earthen Peak	
+Manikin		60820000	3	2	2	3/24	Harvest Valley & Earthen Peak	
+Manikin		1640000	1	1.5	1.5	3/24	Harvest Valley & Earthen Peak	
+Manscorpion Tark		40040001	1	100	100	1/3		
+Masked Manikin		22240101	1	1.5	1.5	24/24		
+Masked Manikin		22240102	1	1.5	1.5	24/24		
+Masked Manikin		22240103	1	1.5	1.5	24/24		
+Masked Manikin		60590000	3	2	2	21/24		
+Masked Manikin		3430000	1	1.5	1.5	12/24		
+Masked Manikin		11070000	1	1.5	1.5	12/24	Harvest Valley & Earthen Peak	
+Masked Manikin		1110000	1	1.5	1.5	9/24	Harvest Valley & Earthen Peak	
+Masked Manikin		60770000	3	3	3	3/24	Harvest Valley & Earthen Peak	
+Masked Manikin		60820000	3	2	2	3/24	Harvest Valley & Earthen Peak	
+Masked Manikin		1640000	1	1.5	1.5	3/24	Harvest Valley & Earthen Peak	
+Mastodon		3270000	1	4	4	2/2		
+Mastodon		11570000	1	4	4	2/2		
+Mastodon		23150100	1	4	4	2/2		
+Mastodon		23150101	1	4	4	2/2		
+Mastodon		23150102	1	4	4	2/2		
+Mastodon		23150103	1	4	4	2/2		
+Mastodon		61150000	1	2	2	2/2		
+Maughlin the Armorer		22460100	1	100	100	3/4		
+Maughlin the Armorer		22460101	1	100	100	3/4		
+Maughlin the Armorer		22460102	1	100	100	3/4		
+Maughlin the Armorer		22460103	1	100	100	3/4		
+Melinda the Butcher		2210000	1	3	3	1/2	The Gutter & Black Gulch	
+Merchant Hag Melentia		40370001	1	100	100	2/4		
+Merciless Roenna		22062101	1	10	10	1/1		
+Merciless Roenna		22062102	1	10	10	1/1		
+Merciless Roenna		22062103	1	10	10	1/1		
+Merciless Roenna		11140000	1	3	3	1/1		
+Merciless Roenna		22370100	1	3	3	1/1		
+Mild-Mannered Pate		2880000	1	100	100	3/7		
+Mild-Mannered Pate		40530000	1	100	100	3/7		
+Milfanito		40520000	1	100	100	1/2		
+Milibeth the Housekeeper		60151000	3	100	100	1/3		
+Mimic		1710000	1	100	100	1/15	Drangleic Castle & Throne of Want	
+Mimic		2670000	1	100	100	1/15	Aldia's Keep	
+Mimic		2810000	1	100	100	1/15	The Gutter & Black Gulch	
+Mimic		3440000	1	100	100	1/15	Harvest Valley & Earthen Peak	
+Mimic		3890000	1	100	100	1/15	Brightstone Cove Tseldora	
+Mimic		4150000	1	100	100	1/15	Aldia's Keep	
+Mimic		21480101	1	100	100	1/15	Frozen Eleum Loyce	
+Mimic		21710100	1	100	100	1/15	Frozen Eleum Loyce	
+Mimic		22360100	1	100	100	1/15	Aldia's Keep	
+Mimic		22360101	1	100	100	1/15	The Gutter & Black Gulch	
+Mimic		22360102	1	100	100	1/15	Harvest Valley & Earthen Peak	
+Mimic		22360103	1	100	100	1/15	Brightstone Cove Tseldora	
+Mimic		40080001	1	100	100	1/15	Iron Keep & Belfry Sol	
+Mimic		60060000	3	100	100	1/15	Aldia's Keep	
+Mimic		60320000	1	100	100	1/15	Majula	
+Mimic		60527000	1	100	100	1/15	Aldia's Keep	
+Mimic		60537000	1	100	100	1/15	Aldia's Keep	
+Mimic		61030000	1	100	100	1/15	Drangleic Castle & Throne of Want	
+Mimic		62060000	2	100	100	1/15	Aldia's Keep	
+Mongrel Rat		60536000	1	8	8	8/8		
+Mongrel Rat		60030000	1	2	2	8/8		
+Mongrel Rat		62140000	1	1	1	8/8		
+Mounted Overseer		50880000	1	5	5	4/4		
+Mounted Overseer		62120000	1	1	1	4/4		
+Necromancer		60040000	1	5	5	4/4		
+Necromancer		3830000	1	1	1	4/4		
+Necromancer		22180100	1	1	1	4/4		
+Necromancer		22180101	1	1	1	4/4		
+Notched Whip Phantom		3610000	1	3	3	4/4		
+Notched Whip Phantom		11091000	1	3	3	4/4		
+Notched Whip Phantom		21030103	1	3	3	4/4		
+Notched Whip Phantom		22080102	1	3	3	4/4		
+Notched Whip Phantom		21030100	1	2	2	4/4		
+Notched Whip Phantom		22080101	1	2	2	4/4		
+Ogre		60030000	1	15	15	5/12	Aldia's Keep, Shaded Woods & Shrine of Winter	
+Ogre		60200000	1	15	15	2/12	Shrine of Amana	
+Ogre		60690000	1	10	10	2/12	Shrine of Amana	
+Ogre		23170100	1	100	100	1/12	Aldia's Keep	
+Ogre		40230000	1	100	100	1/12	Things Betwixt	
+Ogre		60670000	1	20	20	1/12	Forest of Fallen Giants	
+Ogre		60970000	1	15	15	1/12	Forest of Fallen Giants	
+Old Ironclad Soldier		22512100	1	2	2	11/11		
+Old Ironclad Soldier		22512101	1	2	2	11/11		
+Old Ironclad Soldier		22512102	1	2	2	11/11		
+Old Ironclad Soldier		22512103	1	2	2	11/11		
+Old Ironclad Soldier		60151000	1	1	1	11/11		
+Old Knight		23300100	1	1	1	16/16		
+Old Knight		23300101	1	1	1	16/16		
+Old Knight		23300102	1	1	1	16/16		
+Old Knight		23300103	1	1	1	16/16		
+Old Knight		62050000	1	20	20	11/16	Heide's Tower of Flame	
+Old Knight		61160000	1	5	5	11/16	Heide's Tower of Flame	
+Old Knight		2730000	1	1	1	6/16	Heide's Tower of Flame, Shrine of Amana, Drangleic Castle & Throne of Want	
+Old Knight		60040000	1	3	3	5/16	Heide's Tower to No-man's Wharf, Shrine of Amana, Drangleic Castle & Throne of Want	
+Old Knight		60310000	1	3	3	5/16	Heide's Tower to No-man's Wharf, Shrine of Amana, Drangleic Castle & Throne of Want	
+Old Knight		60151000	1	2	2	5/16	Heide's Tower to No-man's Wharf, Shrine of Amana, Drangleic Castle & Throne of Want	
+Old Knight		1950000	1	1	1	5/16	Heide's Tower of Flame	
+Old Knight		5285000	1	1	1	5/16	Heide's Tower to No-man's Wharf, Heide's Tower of Flame, Drangleic Castle & Throne of Want	
+Old Knight		11280000	1	1	1	5/16	Heide's Tower of Flame	
+Old Ladies		60151000	6	100	100	1/2		
+Oliver the Collector		21700100	1	5	5	1/1		
+Pagan Tree		60036000	3	100	100	1/1		
+Painting Guardian Phantom		1690000	1	20	20	1/1		
+Painting Guardian Phantom		21370100	1	20	20	1/1		
+Painting Guardian Phantom		21370101	1	20	20	1/1		
+Painting Guardian Phantom		21370102	1	20	20	1/1		
+Painting Guardian Phantom		21370103	1	20	20	1/1		
+Parasite Spider		1100000	1	0.2	0.2	87/99		
+Parasite Spider		1410000	1	0.2	0.2	87/99		
+Parasite Spider		1880000	1	0.2	0.2	87/99		
+Parasite Spider		2020000	1	0.2	0.2	87/99		
+Parasite Spider		3000000	1	0.2	0.2	87/99		
+Parasite Spider		5200000	1	0.2	0.2	87/99		
+Parasitized Undead		60975000	1	10	10	6/6		
+Parasitized Undead		60151000	1	5	5	6/6		
+Parasitized Undead		60450000	1	5	5	6/6		
+Parasitized Undead		22460100	1	1	1	6/6		
+Parasitized Undead		22460101	1	1	1	6/6		
+Parasitized Undead		22460102	1	1	1	6/6		
+Parasitized Undead		22460103	1	1	1	6/6		
+Peculiar Kindalur		11110000	1	10	10	1/1		
+Peculiar Kindalur		22062102	1	10	10	1/1		
+Peculiar Kindalur		22062103	1	10	10	1/1		
+Peculiar Kindalur		4150000	1	3	3	1/1		
+Peculiar Kindalur		25090100	1	3	3	1/1		
+Peculiar Kindalur		25090101	1	3	3	1/1		
+Petrifying Statue Cluster		60151000	1	5	5	8/8		
+Petrifying Statue Cluster		61000000	1	5	5	8/8		
+Petrifying Statue Cluster		60230000	1	3	3	8/8		
+Petrifying Statue Cluster		35300000	1	0.1	0.1	8/8		
+Petrifying Statue Cluster		41050000	1	0.1	0.1	8/8		
+Poison Horn Beetle		60010000	1	10	10	12/15	Harvest Valley & Earthen Peak	
+Poison Horn Beetle		60310000	1	10	10	12/15	Harvest Valley & Earthen Peak	
+Poison Horn Beetle		60070000	1	50	50	3/15	The Gutter & Black Gulch	
+Poison Horn Beetle		33050000	1	0.5	0.5	3/15	The Gutter & Black Gulch	
+Poison Moth		60020000	1	35	35	17/23		
+Poison Moth		60050000	1	35	35	17/23		
+Poison Moth		60030000	1	15	15	17/23		
+Poison Moth		60060000	1	15	15	17/23		
+Poison Moth		60070000	1	100	100	6/23	Huntsman's Copse & Undead Purgatory	
+Poison Statue Cluster		60151000	1	5	5	6/6		
+Poison Statue Cluster		61000000	1	5	5	6/6		
+Poison Statue Cluster		60200000	1	3	3	6/6		
+Porcine Peasant		22480100	1	3	3	1/1		
+Porcine Peasant		22480101	1	3	3	1/1		
+Porcine Peasant		22480102	1	3	3	1/1		
+Porcine Peasant		22480103	1	3	3	1/1		
+Porcine Peasant Phantom		22480100	1	3	3	1/1		
+Porcine Peasant Phantom		22480101	1	3	3	1/1		
+Porcine Peasant Phantom		22480102	1	3	3	1/1		
+Porcine Peasant Phantom		22480103	1	3	3	1/1		
+Possessed Armor		60980000	1	3	3	19/19		
+Possessed Armor		1260000	1	2	2	19/19		
+Possessed Armor		4430000	1	2	2	19/19		
+Pretender to the Xanthous Throne		60527000	1	20	20	1/1		
+Primal Knight		3270000	1	3	6	7/7		
+Primal Knight		11570000	1	3	6	7/7		
+Primal Knight		23140100	1	3	6	5/7	Heide's Tower to No-man's Wharf, Doors of Pharros	
+Primal Knight		23140101	1	3	6	5/7	Heide's Tower to No-man's Wharf, Doors of Pharros	
+Primal Knight		23140102	1	3	6	5/7	Heide's Tower to No-man's Wharf, Doors of Pharros	
+Primal Knight		23140103	1	3	6	5/7	Heide's Tower to No-man's Wharf, Doors of Pharros	
+Primal Knight		23150100	1	4	4	2/7	Drangleic Castle & Throne of Want	
+Primal Knight		23150101	1	4	4	2/7	Drangleic Castle & Throne of Want	
+Primal Knight		23150102	1	4	4	2/7	Drangleic Castle & Throne of Want	
+Primal Knight		23150103	1	4	4	2/7	Drangleic Castle & Throne of Want	
+Primal Knight		61150000	1	2	2	2/7	Drangleic Castle & Throne of Want	
+Prowlers		1770000	1	5	5	1/1		
+Prowlers		27550100	1	5	5	1/1		
+Prowlers		27550101	1	5	5	1/1		
+Prowlers		27550102	1	5	5	1/1		
+Prowlers		27550103	1	5	5	1/1		
+Prowling Magus		60060000	1	10	10	1/2	Aldia's Keep	
+Prowling Magus		11140000	1	2	2	1/2	Aldia's Keep	
+Prowling Magus		22370100	1	2	2	1/2	Aldia's Keep	
+Rampart Golem		2950000	1	2	2	14/14		
+Rampart Golem		11455000	1	2	2	14/14		
+Rampart Golem		26590100	1	2	2	14/14		
+Rampart Golem		26590101	1	2	2	14/14		
+Rampart Golem		26590102	1	2	2	14/14		
+Rampart Golem		26590103	1	2	2	14/14		
+Rampart Hedgehog		60151000	1	2	2	21/21		
+Rampart Spearman		60020000	1	2.5	2.5	42/42		
+Rampart Spearman		1580000	1	2	2	42/42		
+Rampart Spearman		60040000	1	1.5	1.5	42/42		
+Razorback Nightcrawler		61100000	1	10	10	2/3	The Gutter & Black Gulch	
+Razorback Nightcrawler		34050000	1	5	5	2/3	The Gutter & Black Gulch	
+Razorback Nightcrawler		61000000	1	10	10	1/3	Shulva, Sanctum City	
+Razorback Nightcrawler		1250000	1	0.1	0.1	1/3	Shulva, Sanctum City	
+Retainer		26770101	1	2	2	29/29		
+Retainer		1160000	1	2	2	24/29		
+Retainer		3940000	1	0.2	0.2	5/29		
+Rhoy the Explorer		1610000	1	3	3	2/2		
+Rhoy the Explorer		4610000	1	3	3	2/2		
+Rhoy the Explorer		21360100	1	3	3	2/2		
+Rhoy the Explorer		21360101	1	3	3	2/2		
+Rhoy the Explorer		21360102	1	3	3	2/2		
+Rhoy the Explorer		21360103	1	3	3	2/2		
+Rogue		60430000	1	4	4	22/22		
+Rogue		22080100	1	1	1	22/22		
+Rogue		22080101	1	1	1	22/22		
+Rogue		22080102	1	1	1	22/22		
+Rogue		22080103	1	1	1	22/22		
+Rogue		60540000	3	4	4	17/22		
+Rogue		1060000	1	1	1	16/22		
+Rogue		1070000	1	1	1	16/22		
+Rogue		2400000	1	1	1	6/22		
+Rogue		60820000	3	4	4	5/22		
+Rogue		4200000	1	1	1	5/22		
+Rosabeth of Melfia		60538000	1	100	100	3/5		
+Royal Sorcerer Navlaan		27710100	1	100	100	1/8	Aldia's Keep	
+Royal Swordsman		1940000	1	1	2	49/49		
+Royal Swordsman		22520100	1	1	2	49/49		
+Royal Swordsman		22520101	1	1	2	49/49		
+Royal Swordsman		22520102	1	1	2	49/49		
+Royal Swordsman		22520103	1	1	2	49/49		
+Royal Swordsman		60010000	1	8	8	31/49	Forest of Fallen Giants, The Lost Bastille & Belfry Luna	
+Royal Swordsman		60200000	1	3	3	31/49	Forest of Fallen Giants, The Lost Bastille & Belfry Luna	
+Royal Swordsman		4610000	1	1	2	19/49	The Lost Bastille & Belfry Luna, Drangleic Castle & Throne of Want	
+Ruin Sentinels		23250100	1	2	2	5/8	Drangleic Castle & Throne of Want	
+Ruin Sentinels		23250101	1	2	2	5/8	Drangleic Castle & Throne of Want	
+Ruin Sentinels		23250102	1	2	2	5/8	Drangleic Castle & Throne of Want	
+Ruin Sentinels		23250103	1	2	2	5/8	Drangleic Castle & Throne of Want	
+Rupturing Hollow		60530000	1	5	5	33/70	The Lost Bastille & Belfry Luna	
+Rupturing Hollow		60250000	1	5	5	25/70	Dragon Aerie & Dragon Shrine	
+Rupturing Hollow		60270000	1	5	5	25/70	Dragon Aerie & Dragon Shrine	
+Rupturing Hollow		60280000	1	10	10	8/70	The Gutter & Black Gulch	
+Rupturing Hollow		60260000	1	5	5	3/70	Grave of Saints	
+Rupturing Hollow		60430000	1	5	5	3/70	Grave of Saints	
+Rusted Mastodon		3270000	1	3	6	5/5		
+Rusted Mastodon		11570000	1	3	6	5/5		
+Rusted Mastodon		23140100	1	3	6	5/5		
+Rusted Mastodon		23140101	1	3	6	5/5		
+Rusted Mastodon		23140102	1	3	6	5/5		
+Rusted Mastodon		23140103	1	3	6	5/5		
+Sanctum Knight		60410000	1	5	5	10/10		
+Sanctum Knight		26650100	1	2	2	10/10		
+Sanctum Knight		26650101	1	2	2	10/10		
+Sanctum Knight		26650102	1	2	2	10/10		
+Sanctum Knight		26650103	1	2	2	10/10		
+Sanctum Knight		4670000	1	5	5	6/10		
+Sanctum Knight		4680000	1	4	4	6/10		
+Sanctum Priestess		60100000	1	3	3	5/5		
+Sanctum Priestess		60120000	1	3	3	5/5		
+Sanctum Priestess		26700100	1	2	2	5/5		
+Sanctum Soldier		26660102	1	1	1	46/46		
+Sanctum Soldier		60070000	1	5	5	37/46		
+Sanctum Soldier		60235000	1	3	3	21/46		
+Sanctum Soldier		2760000	1	2	2	21/46		
+Sanctum Soldier		61100000	1	0.5	1	21/46		
+Sanctum Soldier		60100000	1	5	5	9/46		
+Sanctum Soldier		60236000	1	3	3	4/46		
+Sand Basilisk		61060000	1	1	14.3	23/23		
+Sand Basilisk		61070000	1	1	14.3	23/23		
+Sand Basilisk		61080000	1	1	14.3	23/23		
+Sand Basilisk		61090000	1	1	14.3	23/23		
+Sand Basilisk		61100000	1	1	14.3	23/23		
+Sand Basilisk		61110000	1	1	14.3	23/23		
+Sand Basilisk		61130000	1	5	14.3	23/23		
+Saulden, the Crestfallen Warrior		40050000	1	100	100	1/2		
+Sentinel Phantom		62050000	3	100	100	3/3		
+Sentinel Phantom		62100000	1	100	100	3/3		
+Shadowveil Assassin		60527000	1	20	20	1/1		
+Skeleton		60151000	1	2	100	62/63		
+Skeleton		60530000	1	3	3	49/63	Forest of Fallen Giants, Harvest Valley & Earthen Peak, Huntsman's Copse & Undead Purgatory, Shulva, Sanctum City	
+Skeleton		11030000	1	1	1	36/63	Harvest Valley & Earthen Peak, Huntsman's Copse & Undead Purgatory, Shulva, Sanctum City	
+Skeleton		1600000	1	1	1	35/63	Forest of Fallen Giants, Harvest Valley & Earthen Peak, Huntsman's Copse & Undead Purgatory, Undead Crypt, Shulva, Sanctum City	
+Skeleton		1410000	1	1	1	21/63	Harvest Valley & Earthen Peak, Huntsman's Copse & Undead Purgatory	
+Skeleton		60970000	1	20	20	7/63	Harvest Valley & Earthen Peak, Undead Crypt	
+Skeleton		60760000	3	5	5	3/63	Huntsman's Copse & Undead Purgatory	
+Skeleton		4210000	1	1	1	3/63	Huntsman's Copse & Undead Purgatory	
+Spellsword		60020000	1	2.5	2.5	42/42		
+Spellsword		1580000	1	2	2	42/42		
+Spellsword		60040000	1	1.5	1.5	42/42		
+Steady Hand McDuff		60990000	1	100	100	2/3		
+Stone Knight		60990000	1	5	5	4/4		
+Stone Knight		5310000	1	3	3	4/4		
+Stone Knight		11360000	1	3	3	4/4		
+Stone Soldier		2840000	1	3	3	10/10		
+Stone Soldier		60990000	1	3	3	10/10		
+Stone Soldier		11080000	1	2	2	10/10		
+Stone Trader Chloanne		61160000	1	100	100	2/4		
+Straid of Olaphis		27680100	1	100	100	2/3		
+Stray Dog		60630000	1	2	5	30/30		
+Stray Dog		60650000	1	2	5	30/30		
+Stray Dog		60151000	1	2	3	30/30		
+Stray Hound		60630000	1	2	5	30/30		
+Stray Hound		60650000	1	2	5	30/30		
+Stray Hound		60151000	1	2	3	30/30		
+Strowen		60151000	6	100	100	1/2		
+Suspicious Shadow		1050000	1	1	1.5	6/6		
+Suspicious Shadow		3420000	1	1	1.5	6/6		
+Suspicious Shadow		22230100	1	1	1.5	6/6		
+Suspicious Shadow		22230101	1	1	1.5	6/6		
+Suspicious Shadow		22230102	1	1	1.5	6/6		
+Suspicious Shadow		22230103	1	1	1.5	6/6		
+Syan Knight Phantom		1880000	1	3	3	1/1		
+Syan Knight Phantom		11570000	1	3	3	1/1		
+Syan Knight Phantom		22530100	1	3	3	1/1		
+Syan Knight Phantom		22530101	1	3	3	1/1		
+Syan Knight Phantom		22530102	1	3	3	1/1		
+Syan Knight Phantom		22530103	1	3	3	1/1		
+Syan Soldier		60310000	1	3	3	24/24		
+Syan Soldier		22530100	1	1	2	24/24		
+Syan Soldier		22530101	1	1	2	24/24		
+Syan Soldier		22530102	1	1	2	24/24		
+Syan Soldier		22530103	1	1	2	24/24		
+Syan Soldier		60090000	1	2	2	24/24		
+Syan Soldier		5210000	1	1	2	14/24	Forest of Fallen Giants, Aldia's Keep, Shaded Woods & Shrine of Winter, Grave of Saints, Drangleic Castle & Throne of Want, Undead Crypt	
+Syan Soldier		3310000	1	2	2	10/24	Huntsman's Copse & Undead Purgatory, Heide's Tower to No-man's Wharf, Shaded Woods & Shrine of Winter, Shrine of Amana, Drangleic Castle & Throne of Want, Undead Crypt	
+Syan Soldier		11510000	1	1	1	1/24	Forest of Fallen Giants	
+Tattered Butcher Phantom		21070100	1	3	3	1/1		
+Tattered Butcher Phantom		21070101	1	3	3	1/1		
+Tattered Butcher Phantom		21070102	1	3	3	1/1		
+Tattered Butcher Phantom		21070103	1	3	3	1/1		
+Tenebrous Rogue		60527000	1	20	20	2/2		
+The Ghost of Princes Past		60527000	1	20	20	1/1		
+The Imperfect		61030000	1	25	25	5/5		
+The Imperfect		60990000	1	5	5	5/5		
+The Imperfect		62130000	1	3	3	5/5		
+The Painting Protector		1690000	1	20	20	1/1		
+The Painting Protector		21370100	1	20	20	1/1		
+The Painting Protector		21370101	1	20	20	1/1		
+The Painting Protector		21370102	1	20	20	1/1		
+The Painting Protector		21370103	1	20	20	1/1		
+The Pursuer		61000000	1	100	100	4/10	The Lost Bastille & Belfry Luna	
+The Pursuer		40160001	1	100	100	1/10	Iron Keep & Belfry Sol	
+Titchy Gren		27830100	1	100	100	1/2		
+Torturer		62060000	1	20	20	11/11		
+Torturer		3620000	1	1	1	5/11		
+Undead Aberration		2670000	1	5	5	2/3	The Lost Bastille & Belfry Luna	
+Undead Aberration		61000000	1	5	5	2/3	The Lost Bastille & Belfry Luna	
+Undead Aberration		61000000	3	100	100	1/3	Aldia's Keep	
+Undead Boar		50880000	1	20	20	3/5	Brightstone Cove Tseldora	
+Undead Boar		60310000	1	5	5	3/5	Brightstone Cove Tseldora	
+Undead Boar		62060000	1	10	10	2/5	Majula	
+Undead Citizen		60530000	1	5	5	33/70	The Lost Bastille & Belfry Luna	
+Undead Citizen		60250000	1	5	5	25/70	Dragon Aerie & Dragon Shrine	
+Undead Citizen		60270000	1	5	5	25/70	Dragon Aerie & Dragon Shrine	
+Undead Citizen		60280000	1	10	10	8/70	The Gutter & Black Gulch	
+Undead Citizen		60260000	1	5	5	3/70	Grave of Saints	
+Undead Citizen		60430000	1	5	5	3/70	Grave of Saints	
+Undead Jailer		60050000	1	5	5	8/8		
+Undead Jailer		3010000	1	1	1	8/8		
+Undead Jailer		33140000	1	1	1	8/8		
+Undead Laborer		22270100	1	1	1	55/66	Harvest Valley & Earthen Peak, No-man's Wharf, Huntsman's Copse & Undead Purgatory, Undead Crypt, Frozen Eleum Loyce	
+Undead Laborer		22270101	1	1	1	55/66	Harvest Valley & Earthen Peak, No-man's Wharf, Huntsman's Copse & Undead Purgatory, Undead Crypt, Frozen Eleum Loyce	
+Undead Laborer		22270102	1	1	1	55/66	Harvest Valley & Earthen Peak, No-man's Wharf, Huntsman's Copse & Undead Purgatory, Undead Crypt, Frozen Eleum Loyce	
+Undead Laborer		22270103	1	1	1	55/66	Harvest Valley & Earthen Peak, No-man's Wharf, Huntsman's Copse & Undead Purgatory, Undead Crypt, Frozen Eleum Loyce	
+Undead Laborer		60230000	1	5	5	20/66	No-man's Wharf, Undead Crypt	
+Undead Laborer		60010000	1	6	6	19/66	Huntsman's Copse & Undead Purgatory, Frozen Eleum Loyce	
+Undead Laborer		60160000	1	3	3	19/66	Huntsman's Copse & Undead Purgatory, Frozen Eleum Loyce	
+Undead Laborer		60170000	1	3	3	19/66	Huntsman's Copse & Undead Purgatory, Frozen Eleum Loyce	
+Undead Laborer		60180000	1	3	3	19/66	Huntsman's Copse & Undead Purgatory, Frozen Eleum Loyce	
+Undead Laborer		60210000	1	5	5	16/66	Harvest Valley & Earthen Peak	
+Undead Laborer		60420000	1	30	100	3/66	No-man's Wharf, Undead Crypt, Frozen Eleum Loyce	
+Undead Peasant		22480101	1	1	3	19/19		
+Undead Peasant		22480100	1	1	1	19/19		
+Undead Peasant		22480102	1	1	1	19/19		
+Undead Peasant		22480103	1	1	1	19/19		
+Undead Peasant		50885000	1	5	5	10/19		
+Undead Peasant		60430000	1	5	5	10/19		
+Undead Peasant		60970000	1	5	5	9/19		
+Undead Peasant		60975000	1	3	3	9/19		
+Undead Peasant		60980000	1	3	3	9/19		
+Undead Peasant		60420000	1	30	30	5/19		
+Undead Prisoner		22270102	1	1	1	62/64		
+Undead Prisoner		22270103	1	1	1	62/64		
+Undead Prisoner		22271100	1	1	1	62/64		
+Undead Prisoner		22271101	1	1	1	62/64		
+Undead Prisoner		60590000	1	15	15	44/64	The Gutter & Black Gulch	
+Undead Prisoner		1200000	1	1	1	23/64	Huntsman's Copse & Undead Purgatory, The Gutter & Black Gulch	
+Undead Prisoner		60010000	1	6	40	17/64	Huntsman's Copse & Undead Purgatory	
+Undead Prisoner		60420000	1	30	40	14/64	Huntsman's Copse & Undead Purgatory, The Gutter & Black Gulch	
+Undead Prisoner		60160000	1	3	3	11/64	Huntsman's Copse & Undead Purgatory	
+Undead Prisoner		60170000	1	3	3	11/64	Huntsman's Copse & Undead Purgatory	
+Undead Prisoner		60180000	1	3	3	11/64	Huntsman's Copse & Undead Purgatory	
+Undead Prisoner		60350000	1	5	5	3/64	Grave of Saints	
+Undead Prisoner		51010000	1	1	1	3/64	Grave of Saints	
+Undead Prisoner		60040000	1	20	20	2/64	Huntsman's Copse & Undead Purgatory	
+Undead Prisoner		60410000	1	20	20	2/64	Huntsman's Copse & Undead Purgatory	
+Undead Prisoner		50880000	1	10	10	2/64	Huntsman's Copse & Undead Purgatory	
+Undead Prisoner		62060000	1	10	10	2/64	Huntsman's Copse & Undead Purgatory	
+Undead Steelworker		60970000	1	20	20	6/6		
+Undead Steelworker		50885000	1	3	3	6/6		
+Undead Steelworker		61150000	1	1	1	6/6		
+Undead Supplicant		61100000	1	10	10	11/14	Harvest Valley & Earthen Peak, Shrine of Amana	
+Undead Supplicant		61110000	1	10	10	11/14	Harvest Valley & Earthen Peak, Shrine of Amana	
+Undead Traveler		60035000	2	100	100	1/16	Aldia's Keep	
+Undead Traveler		60060000	2	100	100	1/16	Aldia's Keep	
+Undead Traveler		60527000	2	100	100	1/16	Aldia's Keep	
+Underworld Deadeye		60527000	1	20	20	1/1		
+Varangian Sailor		60770000	3	5	5	36/36		
+Varangian Sailor		22130100	1	2	2	36/36		
+Varangian Sailor		22130101	1	2	2	36/36		
+Varangian Sailor		22130102	1	2	2	36/36		
+Varangian Sailor		22130103	1	2	2	36/36		
+Varangian Sailor		1270000	1	2	2	18/36		
+Varangian Sailor		1650000	1	2	2	18/36		
+Varangian Sailor		11160000	1	2	2	18/36		
+Varangian Sailor		4230000	1	2	2	7/36	No-man's Wharf, Heide's Tower to No-man's Wharf	
+Vengarl of Forossa		23070100	1	100	100	1/5	Shaded Woods & Shrine of Winter	
+Vorgel the Sinner		2810000	1	3	3	1/1		
+Wall Watchman		60105000	1	4	4	1/1		
+Wall Watchman		21050100	1	3	3	1/1		
+Wall Watchman		21050101	1	3	3	1/1		
+Wall Watchman		21050102	1	3	3	1/1		
+Wall Watchman		21050103	1	3	3	1/1		
+Washing Pole Phantom		11510000	1	3	3	1/1		
+Washing Pole Phantom		22530100	1	3	3	1/1		
+Washing Pole Phantom		22530101	1	3	3	1/1		
+Washing Pole Phantom		22530102	1	3	3	1/1		
+Washing Pole Phantom		22530103	1	3	3	1/1		
+White Covetous Demon		41030000	1	100	100	1/1		
+White Hollow Mage		60040000	1	5	5	4/4		
+White Hollow Mage		3830000	1	1	1	4/4		
+White Hollow Mage		22180100	1	1	1	4/4		
+White Hollow Mage		22180101	1	1	1	4/4		
+Woodland Child Gully		11530000	1	10	10	1/1		
+Woodland Child Victor		11530000	1	10	10	1/1		

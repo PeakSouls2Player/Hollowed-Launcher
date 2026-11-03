@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Dumps the params and map placements behind data/codex/drops-<game>.tsv (DSR GameParam + MSBs, DS2 enc_regulation +
+    per-map generator params, DS3 Data0.bdt + MSBs incl. the DLC maps read straight from DLC1/DLC2.bdt). Read-only:
+    never writes to an install. build.py turns the dumps into the tables; see README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS8632;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\vendor\SoulsFormatsNEXT\SoulsFormats\SoulsFormats.csproj" />
+  </ItemGroup>
+
+</Project>
