@@ -1,3 +1,4 @@
+using System.Text;
 using DSCollection.Core.Common;
 using DSCollection.Core.Model;
 
@@ -72,5 +73,71 @@ public static class SpellPorts
             };
         }
         return items;
+    }
+}
+
+/// <summary>
+/// Builds data/items/spell-ports.tsv from GearPort's outputs (the regen path of ItemCatalogTests.CatalogFilesAreUpToDate when
+/// GearPort's out folder sits next to the repo): every spell GearPort ported, one line per (game, id), keyed to the catalog
+/// row of its source spell. Lines whose source is not GearPort (the Collection's own DS1 ports in DS2) are kept as they are.
+/// Every ported id is listed, so the writers accept all of them with mod ids allowed; the catalog still attaches one id per
+/// row and game (the first line wins, SpellPorts.Attach).
+/// </summary>
+public static class SpellPortsFromGearPort
+{
+    /// <summary>GearPort output file (under out\), the target game, and how to read a line: (source id, target id, name) or null.</summary>
+    static readonly (string File, Game Target, Game Source, Func<string[], (int Src, int Dst, string Name)?> Read)[] Sources =
+    [
+        ("ds3/ds1-to-ds3-spells.tsv", Game.Ds3, Game.Dsr, c => c.Length > 4 && c[3] == "new" ? (int.Parse(c[0]), int.Parse(c[4]), c[1]) : null),
+        ("ds3/ds2-spells.tsv", Game.Ds3, Game.Ds2, c => c.Length > 3 && c[3] == "ok" ? (int.Parse(c[0]), int.Parse(c[2]), c[1]) : null),
+        ("dsr/spells.tsv", Game.Dsr, Game.Ds3, c => c.Length > 3 && c[2] == "ok" ? (int.Parse(c[0]), int.Parse(c[3]), c[1]) : null),
+        ("dsr/ds2-spells.tsv", Game.Dsr, Game.Ds2, c => c.Length > 3 && c[2] == "ok" ? (int.Parse(c[0]), int.Parse(c[3]), c[1]) : null),
+        ("ds2/spells.tsv", Game.Ds2, Game.Ds3, c => c.Length > 3 && c[2] == "ok" ? (int.Parse(c[0]), int.Parse(c[3]), c[1]) : null),
+    ];
+
+    public const string Header =
+        "# Spells ported between games: every spell GearPort ported (C:/Modding/GearPort, rows cloned from the target game's closest\n" +
+        "# spell), GENERATED from GearPort's out/ files by ItemCatalogTests.CatalogFilesAreUpToDate (DSC_REGEN_CATALOG=1, GearPort's out\n" +
+        "# folder next to the repo), plus the Collection's own DS1 ports in DS2 (kept as they are). One line per ported spell: the target\n" +
+        "# game, its Magic/goods id there, and the catalog row of the source spell (\"-\" when the catalog has no row for it). Read by\n" +
+        "# ItemCatalog.Load (the row's mod id in that game, source mod-gearport; one per row and game, the first line wins) and by the\n" +
+        "# DS3, DSR and DS2 save writers (ids they accept when mod ids are allowed: every line counts).\n" +
+        "# DS2: the Collection's DS2 pack (C:/Modding/Ds2Collection/pack) holds GearPort's DS3->DS2 ports and the 20 DS1-only spells (the first lines,\n" +
+        "# which win a catalog row over a GearPort port), the Collection's own ports since 2026-11-03 (Echoes' SpellPorter output copied by Ds2Collection/ds1spells/merge_ds1_spells.py).\n" +
+        "game\tid\tcanonical_key\tsource_game\tsource_id\tname\tsource\n";
+
+    /// <summary>The ports GearPort's out folder lists, in file order.</summary>
+    public static List<SpellPort> Read(string gearPortOut, ItemCatalog catalog)
+    {
+        var list = new List<SpellPort>();
+        foreach (var (file, target, source, read) in Sources)
+        {
+            string path = Path.Combine(gearPortOut, file);
+            if (!File.Exists(path)) throw new FileNotFoundException($"GearPort output {path} not found");
+            foreach (var line in File.ReadLines(path).Skip(1))
+            {
+                if (read(line.Split('\t')) is not { } r) continue;
+                var row = catalog.Items.FirstOrDefault(i => i.ModelCategory == ItemCategory.Spell && i.For(source).Id == r.Src)
+                          ?? catalog.Items.FirstOrDefault(i => i.For(source).Id == r.Src);
+                list.Add(new SpellPort(target, r.Dst, row?.Key ?? "-", source, r.Src, r.Name, $"GearPort out/{file}"));
+            }
+        }
+        return list;
+    }
+
+    /// <summary>The whole spell-ports.tsv: the header, GearPort's ports, the kept lines of <paramref name="current"/> whose source is not GearPort,
+    /// then GearPort's ports.</summary>
+    public static string Render(IEnumerable<SpellPort> gearPort, IEnumerable<SpellPort> current)
+    {
+        var sb = new StringBuilder(Header);
+        var seen = new HashSet<(Game, int)>();
+        // The Collection's own ports first: they win a catalog row over a GearPort port of the same spell (Magic Shield in DS2:
+        // the DS1 port 31650000, not GearPort's DS3 port 31350000), as before the GearPort lines were generated.
+        foreach (var p in current.Where(c => !c.Source.StartsWith("GearPort", StringComparison.Ordinal)).Concat(gearPort))
+            if (seen.Add((p.Game, p.Id)))
+                sb.Append(ItemCatalog.GameToken(p.Game)).Append('\t').Append(p.Id).Append('\t').Append(p.Key).Append('\t')
+                  .Append(ItemCatalog.GameToken(p.SourceGame)).Append('\t').Append(p.SourceId).Append('\t').Append(p.Name).Append('\t')
+                  .Append(p.Source).Append('\n');
+        return sb.ToString();
     }
 }

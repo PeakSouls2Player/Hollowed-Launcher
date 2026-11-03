@@ -1305,6 +1305,39 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
     }
 }
 
+public sealed class Ds2PortAttuneTests : IClassFixture<Ds2WriterFixture>
+{
+    readonly Ds2WriterFixture _fx;
+    public Ds2PortAttuneTests(Ds2WriterFixture fx) => _fx = fx;
+
+    /// <summary>Farron Dart: GearPort's DS3 -> DS2 port 31330000 (data/items/spell-ports.tsv, a row of the Collection's DS2
+    /// pack). Attuned with mod ids allowed (the default); refused without them, and an id that is no port is refused.</summary>
+    [Ds2InputsFact]
+    public void L_Attuned_A_Ds3_Port_With_Mod_Ids_Only()
+    {
+        int written = 0;
+        foreach (var (label, path) in _fx.Inputs)
+        {
+            var d = Ds2Indep.Load(path);
+            int slot = Enumerable.Range(1, 10).First(d.Occupied);
+            var cur = Ds2SaveWriter.CurrentPlan(path, slot);
+            var plan = cur with { Items = [.. cur.Items!, new PlannedItem(ItemCategory.Spell, 31330000, 1)], Attuned = [31330000] };
+            string outp = Path.Combine(_fx.Work, "out", $"port-{label}-{Guid.NewGuid():N}.sl2");
+            var res = new Ds2SaveWriter().Write(path, outp, plan);
+            Assert.True(res.Ok, $"{label} s{slot}: {string.Join(" | ", res.Problems)}");
+            var g = new Ds2SaveReader().ReadSlot(Ds2SaveFile.Open(outp), slot)!;
+            Assert.Equal([31330000], g.Equipped!.Spells.Where(s => s != null).Select(s => s!.Value).ToArray());
+            Assert.Contains(g.Inventory, i => i.Id == 31330000);
+            written++;
+            Assert.False(new Ds2SaveWriter(null, new Ds2WriterOptions { AllowModIds = false }).Write(path, outp + ".nomods", plan).Ok, "a port was written without mod ids");
+            var bogus = cur with { Items = [.. cur.Items!, new PlannedItem(ItemCategory.Spell, 39990000, 1)], Attuned = [39990000] };
+            Assert.False(new Ds2SaveWriter().Write(path, outp + ".bogus", bogus).Ok, "an id that is no port was written");
+        }
+        Assert.True(written > 0);
+        _fx.AssertOriginalsUnchanged();
+    }
+}
+
 /// <summary>Runs when any DS2 input is present: the real save or a DS2W_EXTRA_SAVES copy.</summary>
 public sealed class Ds2InputsFactAttribute : FactAttribute
 {

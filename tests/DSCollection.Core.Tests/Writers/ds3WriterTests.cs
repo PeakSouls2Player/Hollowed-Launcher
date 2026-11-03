@@ -1205,6 +1205,33 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
         AssertAll(fails, runs);
     }
 
+    [Ds3SavesFact]
+    public void Attuned_A_Ds2_Port_With_Mod_Ids_Only()
+    {
+        // Soul Flash: GearPort's DS2 -> DS3 port 8005000 (data/items/spell-ports.tsv), a row of the Bonfire Collection build.
+        var fails = new List<string>();
+        int runs = 0;
+        foreach (var (save, path, slot) in Slots().Take(2))
+        {
+            var cur = Current(Read(path, slot));
+            var items = cur.Append(new PlannedItem(ItemCategory.Spell, 1300000, 1)).Append(new PlannedItem(ItemCategory.Spell, 8005000, 1)).ToList();
+            var plan = new WritePlan { Game = Game.Ds3, Slot = slot, Items = items, Attuned = [8005000, 1300000] };
+            var mods = new Ds3WriterOptions { AllowModIds = true };
+            var (r, f) = Run(path, plan, "attune-port", mods);
+            runs++;
+            fails.AddRange(f.Select(x => $"{save} s{slot} port: {x}"));
+            if (r.Ok && !Read(r.OutputPath, slot).Equipped!.Spells.SequenceEqual(new int?[] { 8005000, 1300000 }))
+                fails.Add($"{save} s{slot}: loadout spells {string.Join(",", Read(r.OutputPath, slot).Equipped!.Spells)}");
+            // without mod ids: refused; an id no port lists (8999000): refused even with mod ids
+            if (new Ds3SaveWriter(fx.Names, new Ds3WriterOptions { AllowModIds = false }).Write(path, Out("noport"), plan).Ok)
+                fails.Add($"{save} s{slot}: a port was written without mod ids");
+            var bogus = plan with { Items = items.Append(new PlannedItem(ItemCategory.Spell, 8999000, 1)).ToList(), Attuned = [8999000] };
+            if (new Ds3SaveWriter(fx.Names, mods).Write(path, Out("bogus"), bogus).Ok)
+                fails.Add($"{save} s{slot}: an id that is no listed port was written");
+        }
+        AssertAll(fails, runs);
+    }
+
     [Fact]
     public void Attuned_Is_Refused_By_The_Dsr_Writer_And_A_Ds3_Id_By_The_Ds2_Writer()
     {

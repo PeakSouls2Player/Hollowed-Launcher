@@ -44,6 +44,29 @@ public class AttunementMigrationTests
         Assert.DoesNotContain(report.Lossy, l => l.Kind == "attunement");
     }
 
+    /// <summary>A DS3 attuned list of a native spell, a DS1 port and a DS2 port (data/items/spell-ports.tsv) goes to DS2 and
+    /// back unchanged: Soul Arrow 1300000 -> 31010000, Pursuers 4007000 -> 34870000 (the Collection's DS1 port in DS2),
+    /// Soul Flash 8005000 -> 31300000 (DS2's own) -> 1300000, 4007000, 8005000.</summary>
+    [Fact]
+    public void Ds3PortsGoToDs2AndBack()
+    {
+        int[] ds3 = [SoulArrow, 4007000, 8005000];
+        var original = Ds3Sorcerer(ds3);
+        var ch = M.Import(original, Game.Ds3, "Sorcerer");
+        var (p1, r1) = M.Plan(ch, Game.Ds2, 1, Ds2Slot(), new MigrationOptions { TargetClass = "Sorcerer" });
+        Assert.True(r1.Ok, string.Join("; ", r1.Problems));
+        Assert.Equal([31010000, 34870000, 31300000], p1.Attuned);
+        Assert.DoesNotContain(r1.Lossy, l => l.Kind == "attunement");
+        // what the DS2 slot reads after the write: the planned items and these spells attuned
+        var after = AfterWrite(p1, Ds2Slot());
+        after = after with { Equipped = (after.Equipped ?? Empty(Game.Ds2)) with { Spells = [.. p1.Attuned!.Select(x => (int?)x)] } };
+        var rb = M.ReadBackDetailed(r1.Committed!, Game.Ds2, after);
+        Assert.Empty(rb.Problems);
+        var (p2, r2) = M.Plan(rb.Character, Game.Ds3, 0, original);
+        Assert.True(r2.Ok, string.Join("; ", r2.Problems));
+        Assert.Equal(ds3, p2.Attuned);
+    }
+
     [Fact]
     public void BackIntoDs3KeepsTheDs3Ids()
     {

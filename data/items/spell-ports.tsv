@@ -1,33 +1,52 @@
-# Spells ported between games by GearPort (C:\Modding\GearPort, rows cloned from the target game's closest spell). One line per
-# ported spell: the target game, its Magic/goods id there, and the catalog row it is a copy of. Read by ItemCatalog.Load (as the
-# row's mod id in that game: Ds3Mod / DsrMod, source mod-gearport) and by the DS3 and DSR save writers (mod rows they accept when
-# mod ids are allowed). Every id was checked against the installed params on 2026-11-02 (DS3: BonfireCollection
-# data\ds3-build\Data0.bdt, EquipParamGoods + Magic; DSR: GearPort out\dsr\param\GameParam, EquipParamGoods + Magic).
-# DS2: GearPort's DS3->DS2 ports (GearPort out/ds2/spells.tsv), in the Collection's DS2 pack (C:\Modding\Ds2Collection\pack:
-# vanilla DS2 + GearPort + the 20 DS1-only spells below). The 20 DS1 spells are the Collection's own ports since 2026-11-03: rows,
-# SpEffectSpell events, text and icons of Echoes' SpellPorter output (DSR data) copied into the pack by
-# Ds2Collection\ds1spells\merge_ds1_spells.py, each spell's 5,000-id block only; no other Echoes content.
+# Spells ported between games: every spell GearPort ported (C:/Modding/GearPort, rows cloned from the target game's closest
+# spell), GENERATED from GearPort's out/ files by ItemCatalogTests.CatalogFilesAreUpToDate (DSC_REGEN_CATALOG=1, GearPort's out
+# folder next to the repo), plus the Collection's own DS1 ports in DS2 (kept as they are). One line per ported spell: the target
+# game, its Magic/goods id there, and the catalog row of the source spell ("-" when the catalog has no row for it). Read by
+# ItemCatalog.Load (the row's mod id in that game, source mod-gearport; one per row and game, the first line wins) and by the
+# DS3, DSR and DS2 save writers (ids they accept when mod ids are allowed: every line counts).
+# DS2: the Collection's DS2 pack (C:/Modding/Ds2Collection/pack) holds GearPort's DS3->DS2 ports and the 20 DS1-only spells (the first lines,
+# which win a catalog row over a GearPort port), the Collection's own ports since 2026-11-03 (Echoes' SpellPorter output copied by Ds2Collection/ds1spells/merge_ds1_spells.py).
 game	id	canonical_key	source_game	source_id	name	source
-ds3	4000000	strong-magic-shield	dsr	3310	Strong Magic Shield	GearPort out/ds3/spells.tsv
-ds3	4001000	hush	dsr	3510	Hush	GearPort out/ds3/spells.tsv
-ds3	4002000	fall-control	dsr	3540	Fall Control	GearPort out/ds3/spells.tsv
-ds3	4003000	resist-curse	dsr	3600	Resist Curse	GearPort out/ds3/spells.tsv
-ds3	4004000	remedy	dsr	3610	Remedy	GearPort out/ds3/spells.tsv
-ds3	4005000	dark-bead	dsr	3720	Dark Bead	GearPort out/ds3/spells.tsv
-ds3	4006000	dark-fog	dsr	3730	Dark Fog	GearPort out/ds3/spells.tsv
-ds3	4007000	pursuers	dsr	3740	Pursuers	GearPort out/ds3/spells.tsv
-ds3	4008000	great-fireball	dsr	4020	Great Fireball	GearPort out/ds3/spells.tsv
-ds3	4009000	fire-tempest	dsr	4040	Fire Tempest	GearPort out/ds3/spells.tsv
-ds3	4010000	undead-rapport	dsr	4360	Undead Rapport	GearPort out/ds3/spells.tsv
-ds3	4011000	great-chaos-fireball	dsr	4500	Great Chaos Fireball	GearPort out/ds3/spells.tsv
-ds3	4012000	chaos-fire-whip	dsr	4520	Chaos Fire Whip	GearPort out/ds3/spells.tsv
-ds3	4013000	great-heal-excerpt	dsr	5020	Great Heal Excerpt	GearPort out/ds3/spells.tsv
-ds3	4014000	gravelord-sword-dance	dsr	5100	Gravelord Sword Dance	GearPort out/ds3/spells.tsv
-ds3	4015000	gravelord-greatsword-dance	dsr	5110	Gravelord Greatsword Dance	GearPort out/ds3/spells.tsv
-ds3	4016000	escape-death	dsr	5200	Escape Death	GearPort out/ds3/spells.tsv
-ds3	4017000	karmic-justice	dsr	5700	Karmic Justice	GearPort out/ds3/spells.tsv
-ds3	4018000	tranquil-walk-of-peace	dsr	5800	Tranquil Walk of Peace	GearPort out/ds3/spells.tsv
-ds3	4019000	sunlight-blade	dsr	5900	Sunlight Blade	GearPort out/ds3/spells.tsv
+ds2	31650000	magic-shield-spell	dsr	3300	Magic Shield	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31705000	hidden-body	dsr	3410	Hidden Body	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31760000	aural-decoy	dsr	3520	Aural Decoy	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31800000	resist-curse	dsr	3600	Resist Curse	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31805000	remedy	dsr	3610	Remedy	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31850000	white-dragon-breath	dsr	3700	White Dragon Breath	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	34860000	dark-bead	dsr	3720	Dark Bead	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	34870000	pursuers	dsr	3740	Pursuers	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33525000	fire-surge	dsr	4050	Fire Surge	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33680000	undead-rapport	dsr	4360	Undead Rapport	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33700000	power-within	dsr	4400	Power Within	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33760000	chaos-fire-whip	dsr	4520	Chaos Fire Whip	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33765000	black-flame	dsr	4530	Black Flame	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32550000	gravelord-sword-dance	dsr	5100	Gravelord Sword Dance	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32555000	gravelord-greatsword-dance	dsr	5110	Gravelord Greatsword Dance	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32600000	escape-death	dsr	5200	Escape Death	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32850000	karmic-justice	dsr	5700	Karmic Justice	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32900000	tranquil-walk-of-peace	dsr	5800	Tranquil Walk of Peace	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32905000	vow-of-silence	dsr	5810	Vow of Silence	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32955000	darkmoon-blade	dsr	5910	Darkmoon Blade	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds3	4000000	strong-magic-shield	dsr	3310	Strong Magic Shield	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4001000	hush	dsr	3510	Hush	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4002000	fall-control	dsr	3540	Fall Control	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4003000	resist-curse	dsr	3600	Resist Curse	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4004000	remedy	dsr	3610	Remedy	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4005000	dark-bead	dsr	3720	Dark Bead	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4006000	dark-fog	dsr	3730	Dark Fog	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4007000	pursuers	dsr	3740	Pursuers	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4008000	great-fireball	dsr	4020	Great Fireball	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4009000	fire-tempest	dsr	4040	Fire Tempest	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4010000	undead-rapport	dsr	4360	Undead Rapport	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4011000	great-chaos-fireball	dsr	4500	Great Chaos Fireball	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4012000	chaos-fire-whip	dsr	4520	Chaos Fire Whip	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4013000	great-heal-excerpt	dsr	5020	Great Heal Excerpt	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4014000	gravelord-sword-dance	dsr	5100	Gravelord Sword Dance	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4015000	gravelord-greatsword-dance	dsr	5110	Gravelord Greatsword Dance	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4016000	escape-death	dsr	5200	Escape Death	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4017000	karmic-justice	dsr	5700	Karmic Justice	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4018000	tranquil-walk-of-peace	dsr	5800	Tranquil Walk of Peace	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4019000	sunlight-blade	dsr	5900	Sunlight Blade	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	8000000	focus-souls	ds2	31310000	Focus Souls	GearPort out/ds3/ds2-spells.tsv
 ds3	8001000	heavy-homing-soul-arrow	ds2	31060000	Heavy Homing Soul Arrow	GearPort out/ds3/ds2-spells.tsv
 ds3	8002000	homing-soul-arrow	ds2	31050000	Homing Soul Arrow	GearPort out/ds3/ds2-spells.tsv
@@ -89,36 +108,8 @@ dsr	3200	farron-flashsword	ds3	1375000	Farron Flashsword	GearPort out/dsr/spells
 dsr	3210	affinity	ds3	1603000	Affinity	GearPort out/dsr/spells.tsv
 dsr	3220	dark-edge	ds3	1613000	Dark Edge	GearPort out/dsr/spells.tsv
 dsr	3230	soul-stream	ds3	1620000	Soul Stream	GearPort out/dsr/spells.tsv
+dsr	5060	twisted-wall-of-light	ds3	1651000	Twisted Wall of Light	GearPort out/dsr/spells.tsv
 dsr	3240	pestilent-mist	ds3	1740000	Pestilent Mist	GearPort out/dsr/spells.tsv
-dsr	3250	homing-soul-arrow	ds2	31050000	Homing Soul Arrow	GearPort out/dsr/ds2-spells.tsv
-dsr	3260	heavy-homing-soul-arrow	ds2	31060000	Heavy Homing Soul Arrow	GearPort out/dsr/ds2-spells.tsv
-dsr	3270	shockwave	ds2	31110000	Shockwave	GearPort out/dsr/ds2-spells.tsv
-dsr	3280	soul-spear-barrage	ds2	31120000	Soul Spear Barrage	GearPort out/dsr/ds2-spells.tsv
-dsr	3290	soul-shower	ds2	31130000	Soul Shower	GearPort out/dsr/ds2-spells.tsv
-dsr	3320	soul-vortex	ds2	31150000	Soul Vortex	GearPort out/dsr/ds2-spells.tsv
-dsr	3330	soul-bolt	ds2	31160000	Soul Bolt	GearPort out/dsr/ds2-spells.tsv
-dsr	3340	soul-geyser	ds2	31170000	Soul Geyser	GearPort out/dsr/ds2-spells.tsv
-dsr	3350	yearn	ds2	31220000	Yearn	GearPort out/dsr/ds2-spells.tsv
-dsr	3360	unleash-magic	ds2	31290000	Unleash Magic	GearPort out/dsr/ds2-spells.tsv
-dsr	3370	soul-flash	ds2	31300000	Soul Flash	GearPort out/dsr/ds2-spells.tsv
-dsr	3380	focus-souls	ds2	31310000	Focus Souls	GearPort out/dsr/ds2-spells.tsv
-dsr	3390	dark-hail	ds2	34020000	Dark Hail	GearPort out/dsr/ds2-spells.tsv
-dsr	3420	whisper-of-despair	ds2	34070000	Whisper of Despair	GearPort out/dsr/ds2-spells.tsv
-dsr	3430	repel	ds2	34080000	Repel	GearPort out/dsr/ds2-spells.tsv
-dsr	3440	numbness	ds2	34100000	Numbness	GearPort out/dsr/ds2-spells.tsv
-dsr	3450	dark-greatsword	ds2	34300000	Dark Greatsword	GearPort out/dsr/ds2-spells.tsv
-dsr	3460	recollection	ds2	34310000	Recollection	GearPort out/dsr/ds2-spells.tsv
-dsr	3470	scraps-of-life	ds2	35010000	Scraps of Life	GearPort out/dsr/ds2-spells.tsv
-dsr	3480	darkstorm	ds2	35020000	Darkstorm	GearPort out/dsr/ds2-spells.tsv
-dsr	3490	resonant-soul	ds2	35030000	Resonant Soul	GearPort out/dsr/ds2-spells.tsv
-dsr	3560	great-resonant-soul	ds2	35040000	Great Resonant Soul	GearPort out/dsr/ds2-spells.tsv
-dsr	3570	climax	ds2	35050000	Climax	GearPort out/dsr/ds2-spells.tsv
-dsr	3580	lifedrain-patch	ds2	35080000	Lifedrain Patch	GearPort out/dsr/ds2-spells.tsv
-dsr	3590	dark-dance	ds2	35310000	Dark Dance	GearPort out/dsr/ds2-spells.tsv
-dsr	3960	snap-freeze	ds3	1741000	Snap Freeze	GearPort out/dsr/spells.tsv
-dsr	3970	great-soul-dregs	ds3	1604000	Great Soul Dregs	GearPort out/dsr/spells.tsv
-dsr	3980	old-moonlight	ds3	1376000	Old Moonlight	GearPort out/dsr/spells.tsv
-dsr	3990	frozen-weapon	ds3	1313000	Frozen Weapon	GearPort out/dsr/spells.tsv
 dsr	4070	black-serpent	ds3	2407000	Black Serpent	GearPort out/dsr/spells.tsv
 dsr	4080	carthus-flame-arc	ds3	2435000	Carthus Flame Arc	GearPort out/dsr/spells.tsv
 dsr	4090	rapport	ds3	2436000	Rapport	GearPort out/dsr/spells.tsv
@@ -132,22 +123,11 @@ dsr	4180	bursting-fireball	ds3	2620000	Bursting Fireball	GearPort out/dsr/spells
 dsr	4190	boulder-heave	ds3	2630000	Boulder Heave	GearPort out/dsr/spells.tsv
 dsr	4230	sacred-flame	ds3	2640000	Sacred Flame	GearPort out/dsr/spells.tsv
 dsr	4240	carthus-beacon	ds3	2650000	Carthus Beacon	GearPort out/dsr/spells.tsv
-dsr	4250	lingering-flame	ds2	33140000	Lingering Flame	GearPort out/dsr/ds2-spells.tsv
-dsr	4260	flame-swathe	ds2	33150000	Flame Swathe	GearPort out/dsr/ds2-spells.tsv
-dsr	4270	forbidden-sun	ds2	33160000	Forbidden Sun	GearPort out/dsr/ds2-spells.tsv
-dsr	4280	flame-weapon	ds2	33170000	Flame Weapon	GearPort out/dsr/ds2-spells.tsv
-dsr	4290	immolation	ds2	33210000	Immolation	GearPort out/dsr/ds2-spells.tsv
-dsr	4320	fire-snake	ds2	33300000	Fire Snake	GearPort out/dsr/ds2-spells.tsv
-dsr	4330	dance-of-fire	ds2	33310000	Dance of Fire	GearPort out/dsr/ds2-spells.tsv
-dsr	4340	outcry	ds2	33320000	Outcry	GearPort out/dsr/ds2-spells.tsv
-dsr	4970	seething-chaos	ds3	2660000	Seething Chaos	GearPort out/dsr/spells.tsv
-dsr	4980	flame-fan	ds3	2458000	Flame Fan	GearPort out/dsr/spells.tsv
-dsr	4990	floating-chaos	ds3	2457000	Floating Chaos	GearPort out/dsr/spells.tsv
-dsr	5060	twisted-wall-of-light	ds3	1651000	Twisted Wall of Light	GearPort out/dsr/spells.tsv
 dsr	5070	heal-aid	ds3	3490000	Heal Aid	GearPort out/dsr/spells.tsv
 dsr	5080	med-heal	ds3	3501000	Med Heal	GearPort out/dsr/spells.tsv
 dsr	5090	bountiful-light	ds3	3507000	Bountiful Light	GearPort out/dsr/spells.tsv
 dsr	5120	caressing-tears	ds3	3508000	Caressing Tears	GearPort out/dsr/spells.tsv
+dsr	5130	-	ds3	3513000	Morbid Temptation	GearPort out/dsr/spells.tsv
 dsr	5140	tears-of-denial	ds3	3520000	Tears of Denial	GearPort out/dsr/spells.tsv
 dsr	5150	lightning-storm	ds3	3553000	Lightning Storm	GearPort out/dsr/spells.tsv
 dsr	5160	gnaw	ds3	3554000	Gnaw	GearPort out/dsr/spells.tsv
@@ -159,33 +139,79 @@ dsr	5230	dead-again	ds3	3700000	Dead Again	GearPort out/dsr/spells.tsv
 dsr	5240	lightning-stake	ds3	3710000	Lightning Stake	GearPort out/dsr/spells.tsv
 dsr	5250	divine-pillars-of-light	ds3	3720000	Divine Pillars of Light	GearPort out/dsr/spells.tsv
 dsr	5260	lifehunt-scythe	ds3	3730000	Lifehunt Scythe	GearPort out/dsr/spells.tsv
+dsr	5270	-	ds3	3750000	Dorris Swarm	GearPort out/dsr/spells.tsv
 dsr	5280	blessed-weapon	ds3	3760000	Blessed Weapon	GearPort out/dsr/spells.tsv
 dsr	5290	deep-protection	ds3	3770000	Deep Protection	GearPort out/dsr/spells.tsv
 dsr	5330	atonement	ds3	3780000	Atonement	GearPort out/dsr/spells.tsv
+dsr	3990	frozen-weapon	ds3	1313000	Frozen Weapon	GearPort out/dsr/spells.tsv
+dsr	3980	old-moonlight	ds3	1376000	Old Moonlight	GearPort out/dsr/spells.tsv
+dsr	3970	great-soul-dregs	ds3	1604000	Great Soul Dregs	GearPort out/dsr/spells.tsv
+dsr	3960	snap-freeze	ds3	1741000	Snap Freeze	GearPort out/dsr/spells.tsv
+dsr	4990	floating-chaos	ds3	2457000	Floating Chaos	GearPort out/dsr/spells.tsv
+dsr	4980	flame-fan	ds3	2458000	Flame Fan	GearPort out/dsr/spells.tsv
+dsr	4970	seething-chaos	ds3	2660000	Seething Chaos	GearPort out/dsr/spells.tsv
+dsr	5990	lightning-arrow-spell	ds3	3509000	Lightning Arrow	GearPort out/dsr/spells.tsv
+dsr	5980	way-of-white-corona	ds3	3556000	Way of White Corona	GearPort out/dsr/spells.tsv
+dsr	5970	projected-heal	ds3	3557000	Projected Heal	GearPort out/dsr/spells.tsv
+dsr	3250	homing-soul-arrow	ds2	31050000	Homing Soul Arrow	GearPort out/dsr/ds2-spells.tsv
+dsr	3260	heavy-homing-soul-arrow	ds2	31060000	Heavy Homing Soul Arrow	GearPort out/dsr/ds2-spells.tsv
+dsr	3270	shockwave	ds2	31110000	Shockwave	GearPort out/dsr/ds2-spells.tsv
+dsr	3280	soul-spear-barrage	ds2	31120000	Soul Spear Barrage	GearPort out/dsr/ds2-spells.tsv
+dsr	3290	soul-shower	ds2	31130000	Soul Shower	GearPort out/dsr/ds2-spells.tsv
+dsr	3320	soul-vortex	ds2	31150000	Soul Vortex	GearPort out/dsr/ds2-spells.tsv
+dsr	3330	soul-bolt	ds2	31160000	Soul Bolt	GearPort out/dsr/ds2-spells.tsv
+dsr	3340	soul-geyser	ds2	31170000	Soul Geyser	GearPort out/dsr/ds2-spells.tsv
+dsr	3350	yearn	ds2	31220000	Yearn	GearPort out/dsr/ds2-spells.tsv
+dsr	3360	unleash-magic	ds2	31290000	Unleash Magic	GearPort out/dsr/ds2-spells.tsv
+dsr	3370	soul-flash	ds2	31300000	Soul Flash	GearPort out/dsr/ds2-spells.tsv
+dsr	3380	focus-souls	ds2	31310000	Focus Souls	GearPort out/dsr/ds2-spells.tsv
 dsr	5340	resplendent-life	ds2	32070000	Resplendent Life	GearPort out/dsr/ds2-spells.tsv
 dsr	5350	caressing-prayer	ds2	32090000	Caressing Prayer	GearPort out/dsr/ds2-spells.tsv
 dsr	5360	heavenly-thunder	ds2	32130000	Heavenly Thunder	GearPort out/dsr/ds2-spells.tsv
 dsr	5370	soul-appease	ds2	32170000	Soul Appease	GearPort out/dsr/ds2-spells.tsv
 dsr	5380	blinding-bolt	ds2	32180000	Blinding Bolt	GearPort out/dsr/ds2-spells.tsv
+dsr	5390	seek-guidance	ds2	32220000	Guidance	GearPort out/dsr/ds2-spells.tsv
 dsr	5410	unveil	ds2	32240000	Unveil	GearPort out/dsr/ds2-spells.tsv
 dsr	5420	perseverance	ds2	32250000	Perseverance	GearPort out/dsr/ds2-spells.tsv
 dsr	5430	denial	ds2	32300000	Denial	GearPort out/dsr/ds2-spells.tsv
 dsr	5440	splintering-lightning-spear	ds2	32310000	Splintering Lightning Spear	GearPort out/dsr/ds2-spells.tsv
+dsr	4250	lingering-flame	ds2	33140000	Lingering Flame	GearPort out/dsr/ds2-spells.tsv
+dsr	4260	flame-swathe	ds2	33150000	Flame Swathe	GearPort out/dsr/ds2-spells.tsv
+dsr	4270	forbidden-sun	ds2	33160000	Forbidden Sun	GearPort out/dsr/ds2-spells.tsv
+dsr	4280	flame-weapon	ds2	33170000	Flame Weapon	GearPort out/dsr/ds2-spells.tsv
+dsr	4290	immolation	ds2	33210000	Immolation	GearPort out/dsr/ds2-spells.tsv
+dsr	4320	fire-snake	ds2	33300000	Fire Snake	GearPort out/dsr/ds2-spells.tsv
+dsr	4330	dance-of-fire	ds2	33310000	Dance of Fire	GearPort out/dsr/ds2-spells.tsv
+dsr	4340	outcry	ds2	33320000	Outcry	GearPort out/dsr/ds2-spells.tsv
+dsr	3390	dark-hail	ds2	34020000	Dark Hail	GearPort out/dsr/ds2-spells.tsv
 dsr	5450	dark-weapon	ds2	34060000	Dark Weapon	GearPort out/dsr/ds2-spells.tsv
+dsr	3420	whisper-of-despair	ds2	34070000	Whisper of Despair	GearPort out/dsr/ds2-spells.tsv
+dsr	3430	repel	ds2	34080000	Repel	GearPort out/dsr/ds2-spells.tsv
 dsr	5460	twisted-barricade	ds2	34090000	Twisted Barricade	GearPort out/dsr/ds2-spells.tsv
+dsr	3440	numbness	ds2	34100000	Numbness	GearPort out/dsr/ds2-spells.tsv
+dsr	3450	dark-greatsword	ds2	34300000	Dark Greatsword	GearPort out/dsr/ds2-spells.tsv
+dsr	3460	recollection	ds2	34310000	Recollection	GearPort out/dsr/ds2-spells.tsv
+dsr	3470	scraps-of-life	ds2	35010000	Scraps of Life	GearPort out/dsr/ds2-spells.tsv
+dsr	3480	darkstorm	ds2	35020000	Darkstorm	GearPort out/dsr/ds2-spells.tsv
+dsr	3490	resonant-soul	ds2	35030000	Resonant Soul	GearPort out/dsr/ds2-spells.tsv
+dsr	3560	great-resonant-soul	ds2	35040000	Great Resonant Soul	GearPort out/dsr/ds2-spells.tsv
+dsr	3570	climax	ds2	35050000	Climax	GearPort out/dsr/ds2-spells.tsv
 dsr	5470	resonant-flesh	ds2	35060000	Resonant Flesh	GearPort out/dsr/ds2-spells.tsv
 dsr	5480	resonant-weapon	ds2	35070000	Resonant Weapon	GearPort out/dsr/ds2-spells.tsv
+dsr	3580	lifedrain-patch	ds2	35080000	Lifedrain Patch	GearPort out/dsr/ds2-spells.tsv
 dsr	5490	profound-still	ds2	35090000	Profound Still	GearPort out/dsr/ds2-spells.tsv
 dsr	5530	promised-walk-of-peace	ds2	35300000	Promised Walk of Peace	GearPort out/dsr/ds2-spells.tsv
-dsr	5970	projected-heal	ds3	3557000	Projected Heal	GearPort out/dsr/spells.tsv
-dsr	5980	way-of-white-corona	ds3	3556000	Way of White Corona	GearPort out/dsr/spells.tsv
-dsr	5990	lightning-arrow-spell	ds3	3509000	Lightning Arrow	GearPort out/dsr/spells.tsv
+dsr	3590	dark-dance	ds2	35310000	Dark Dance	GearPort out/dsr/ds2-spells.tsv
 ds2	31330000	farron-dart	ds3	1200000	Farron Dart	GearPort out/ds2/spells.tsv
 ds2	31335000	great-farron-dart	ds3	1210000	Great Farron Dart	GearPort out/ds2/spells.tsv
 ds2	31340000	deep-soul	ds3	1308000	Deep Soul	GearPort out/ds2/spells.tsv
 ds2	31345000	great-deep-soul	ds3	1309000	Great Deep Soul	GearPort out/ds2/spells.tsv
+ds2	31350000	magic-shield-spell	ds3	1330000	Magic Shield	GearPort out/ds2/spells.tsv
 ds2	31355000	great-magic-shield	ds3	1331000	Great Magic Shield	GearPort out/ds2/spells.tsv
+ds2	31360000	hidden-body	ds3	1341000	Hidden Body	GearPort out/ds2/spells.tsv
 ds2	31365000	spook	ds3	1354000	Spook	GearPort out/ds2/spells.tsv
+ds2	31370000	aural-decoy	ds3	1356000	Aural Decoy	GearPort out/ds2/spells.tsv
+ds2	31375000	white-dragon-breath	ds3	1370000	White Dragon Breath	GearPort out/ds2/spells.tsv
 ds2	31380000	farron-hail	ds3	1372000	Farron Hail	GearPort out/ds2/spells.tsv
 ds2	31385000	crystal-hail	ds3	1373000	Crystal Hail	GearPort out/ds2/spells.tsv
 ds2	31390000	farron-flashsword	ds3	1375000	Farron Flashsword	GearPort out/ds2/spells.tsv
@@ -193,10 +219,13 @@ ds2	31395000	dark-edge	ds3	1613000	Dark Edge	GearPort out/ds2/spells.tsv
 ds2	31400000	soul-stream	ds3	1620000	Soul Stream	GearPort out/ds2/spells.tsv
 ds2	31405000	twisted-wall-of-light	ds3	1651000	Twisted Wall of Light	GearPort out/ds2/spells.tsv
 ds2	31410000	pestilent-mist	ds3	1740000	Pestilent Mist	GearPort out/ds2/spells.tsv
+ds2	33330000	fire-surge	ds3	2405000	Fire Surge	GearPort out/ds2/spells.tsv
 ds2	33335000	black-serpent	ds3	2407000	Black Serpent	GearPort out/ds2/spells.tsv
 ds2	33340000	carthus-flame-arc	ds3	2435000	Carthus Flame Arc	GearPort out/ds2/spells.tsv
 ds2	33345000	rapport	ds3	2436000	Rapport	GearPort out/ds2/spells.tsv
+ds2	33350000	power-within	ds3	2440000	Power Within	GearPort out/ds2/spells.tsv
 ds2	33355000	great-chaos-fire-orb	ds3	2450000	Great Chaos Fire Orb	GearPort out/ds2/spells.tsv
+ds2	33360000	black-flame	ds3	2453000	Black Flame	GearPort out/ds2/spells.tsv
 ds2	33365000	profaned-flame	ds3	2455000	Profaned Flame	GearPort out/ds2/spells.tsv
 ds2	33370000	chaos-bed-vestiges	ds3	2456000	Chaos Bed Vestiges	GearPort out/ds2/spells.tsv
 ds2	33375000	profuse-sweat	ds3	2562000	Profuse Sweat	GearPort out/ds2/spells.tsv
@@ -208,15 +237,19 @@ ds2	33400000	carthus-beacon	ds3	2650000	Carthus Beacon	GearPort out/ds2/spells.t
 ds2	32330000	heal-aid	ds3	3490000	Heal Aid	GearPort out/ds2/spells.tsv
 ds2	32335000	bountiful-light	ds3	3507000	Bountiful Light	GearPort out/ds2/spells.tsv
 ds2	32340000	caressing-tears	ds3	3508000	Caressing Tears	GearPort out/ds2/spells.tsv
+ds2	32345000	-	ds3	3513000	Morbid Temptation	GearPort out/ds2/spells.tsv
 ds2	32350000	tears-of-denial	ds3	3520000	Tears of Denial	GearPort out/ds2/spells.tsv
 ds2	32355000	lightning-storm	ds3	3553000	Lightning Storm	GearPort out/ds2/spells.tsv
 ds2	32360000	gnaw	ds3	3554000	Gnaw	GearPort out/ds2/spells.tsv
 ds2	32365000	dorhys-gnawing	ds3	3555000	Dorhys' Gnawing	GearPort out/ds2/spells.tsv
+ds2	32370000	vow-of-silence	ds3	3581000	Vow of Silence	GearPort out/ds2/spells.tsv
 ds2	32375000	lightning-blade	ds3	3590000	Lightning Blade	GearPort out/ds2/spells.tsv
+ds2	32380000	darkmoon-blade	ds3	3591000	Darkmoon Blade	GearPort out/ds2/spells.tsv
 ds2	32385000	dark-blade	ds3	3640000	Dark Blade	GearPort out/ds2/spells.tsv
 ds2	32390000	lightning-stake	ds3	3710000	Lightning Stake	GearPort out/ds2/spells.tsv
 ds2	32395000	divine-pillars-of-light	ds3	3720000	Divine Pillars of Light	GearPort out/ds2/spells.tsv
 ds2	32400000	lifehunt-scythe	ds3	3730000	Lifehunt Scythe	GearPort out/ds2/spells.tsv
+ds2	32405000	-	ds3	3750000	Dorris Swarm	GearPort out/ds2/spells.tsv
 ds2	32410000	blessed-weapon	ds3	3760000	Blessed Weapon	GearPort out/ds2/spells.tsv
 ds2	32415000	deep-protection	ds3	3770000	Deep Protection	GearPort out/ds2/spells.tsv
 ds2	32420000	atonement	ds3	3780000	Atonement	GearPort out/ds2/spells.tsv
@@ -230,23 +263,3 @@ ds2	33415000	seething-chaos	ds3	2660000	Seething Chaos	GearPort out/ds2/spells.t
 ds2	32425000	lightning-arrow-spell	ds3	3509000	Lightning Arrow	GearPort out/ds2/spells.tsv
 ds2	32430000	way-of-white-corona	ds3	3556000	Way of White Corona	GearPort out/ds2/spells.tsv
 ds2	32435000	projected-heal	ds3	3557000	Projected Heal	GearPort out/ds2/spells.tsv
-ds2	31650000	magic-shield-spell	dsr	3300	Magic Shield	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	31705000	hidden-body	dsr	3410	Hidden Body	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	31760000	aural-decoy	dsr	3520	Aural Decoy	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	31800000	resist-curse	dsr	3600	Resist Curse	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	31805000	remedy	dsr	3610	Remedy	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	31850000	white-dragon-breath	dsr	3700	White Dragon Breath	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	34860000	dark-bead	dsr	3720	Dark Bead	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	34870000	pursuers	dsr	3740	Pursuers	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	33525000	fire-surge	dsr	4050	Fire Surge	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	33680000	undead-rapport	dsr	4360	Undead Rapport	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	33700000	power-within	dsr	4400	Power Within	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	33760000	chaos-fire-whip	dsr	4520	Chaos Fire Whip	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	33765000	black-flame	dsr	4530	Black Flame	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	32550000	gravelord-sword-dance	dsr	5100	Gravelord Sword Dance	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	32555000	gravelord-greatsword-dance	dsr	5110	Gravelord Greatsword Dance	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	32600000	escape-death	dsr	5200	Escape Death	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	32850000	karmic-justice	dsr	5700	Karmic Justice	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	32900000	tranquil-walk-of-peace	dsr	5800	Tranquil Walk of Peace	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	32905000	vow-of-silence	dsr	5810	Vow of Silence	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
-ds2	32955000	darkmoon-blade	dsr	5910	Darkmoon Blade	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)

@@ -416,7 +416,10 @@ public sealed class Ds3SaveWriter : ISaveWriter
         foreach (int id in spells)
         {
             if (id is <= 0 or > 0x0FFFFFFF) { c.Problems.Add($"Attuned: {id} is not a goods id"); continue; }
-            if (!_names.IsMagicRow(id) && !allowMod) c.Problems.Add($"Attuned: {id} is not a Magic row of the vanilla regulation (allow mod ids to write a modded spell)");
+            // A non-vanilla spell only when it is a listed port (data/items/spell-ports.tsv) and mod ids are allowed: no arbitrary ids.
+            if (!_names.IsMagicRow(id) && !(allowMod && Migration.SpellPorts.Contains(Game.Ds3, id)))
+                c.Problems.Add(allowMod ? $"Attuned: {id} is neither a Magic row of the vanilla regulation nor a listed spell port (data/items/spell-ports.tsv)"
+                                        : $"Attuned: {id} is not a Magic row of the vanilla regulation (allow mod ids to write a modded spell)");
             if (!held.Contains(GoodsTyped | (uint)id)) c.Problems.Add($"Attuned: spell {Describe(GoodsTyped | (uint)id)} is not held after the write; a spell must be in the inventory to be attuned");
         }
         if (c.Problems.Count > before) return null;
