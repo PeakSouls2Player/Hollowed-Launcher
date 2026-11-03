@@ -192,7 +192,18 @@ public sealed partial class PartMeshes
         }
         // Glow: the material's emissive map (fire, embers, crystal). DS1's fire materials have none (the game's
         // shader burns them), so they glow faintly from their own albedo.
-        if (info?.Emissive is string em && GlowTexture(model, em) is { } glow)
+        // Crystal and glow materials (DS3's crystal lizards C[Crystal], C[ARSN]_em_Glow) glow all over: GlowTexture's
+        // lava handling (dropping the map's average) left the Ravenous Crystal Lizard's spikes dull grey. Drawn as
+        // they are, the crystals shine.
+        if (info?.Emissive is string allOver && (mtd.Contains("Crystal", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Glow", StringComparison.OrdinalIgnoreCase))
+            && Texture(model, allOver, normalMap: false) is { } whole)
+        {
+            mat.EmissionEnabled = true;
+            mat.EmissionTexture = whole;
+            mat.Emission = Colors.Black;
+            mat.EmissionEnergyMultiplier = 1.4f;
+        }
+        else if (info?.Emissive is string em && GlowTexture(model, em) is { } glow)
         {
             mat.EmissionEnabled = true;
             mat.EmissionTexture = glow;
