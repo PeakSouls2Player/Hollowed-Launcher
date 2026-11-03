@@ -242,6 +242,21 @@ public sealed class Migrator
                     slotOwnItems.Add(ni);
                     continue;
                 }
+                // A record that is not an item of the Collection's DS2 (an Echoes of Lordran id written before 2026-11-03, or
+                // any id outside its pack) leaves the slot and waits on the master in the vault, never kept or written back.
+                // In a linked slot the records the launcher wrote last time are the master's own entries (they stay on the
+                // master and go to the vault through the plan below); only the rest is displaced.
+                if (!InGame(target, it.Id))
+                {
+                    bool st = hit?.Item.Stackable ?? it.Category is ItemCategory.Goods or ItemCategory.Ammo;
+                    string k = Sig(it.Category, it.Id, it.Upgrade, it.Infusion, st);
+                    int have = sameSlot && oldLink!.ItemsTracked ? known.GetValueOrDefault(k) : 0, q = st ? it.Quantity : 1;
+                    known[k] = Math.Max(0, have - q);
+                    if (q > have)
+                        displaced.Add(NativeItem.From(it with { Quantity = st ? q - have : it.Quantity }, hit?.Item.Key,
+                            $"in {target} slot {targetSlot}, not an item of the Collection's {target} (Echoes of Lordran, or not in its pack): left the slot"));
+                    continue;
+                }
                 if (hit == null || hit.Item.Scope == ItemScope.GameBound)
                 {
                     keptIndexOfInventory[it] = items.Count;
@@ -492,6 +507,10 @@ public sealed class Migrator
 
     static bool Collides(CatalogItem item) => item.Notes.Contains("never written", StringComparison.Ordinal);
 
+    /// <summary>Whether <paramref name="id"/> is an item of <paramref name="game"/> as the Collection ships it. DS2: not an Echoes
+    /// of Lordran id (<see cref="ItemCatalog.ExcludedDs2Ids"/>) and in the pack's ItemParam (<see cref="Ds2ItemTypes"/>, when present).</summary>
+    bool InGame(Game game, int id) => game != Game.Ds2 || (!_catalog.ExcludedDs2Ids.Contains(id) && Ds2ItemTypes.InGame(id));
+
     /// <summary>A multiplayer item of <paramref name="game"/> only (standard rule native): kept in a slot written over the first time.</summary>
     static bool IsSlotOwnKind(CatalogItem item, Game game) =>
         item.Standard is { Rule: StandardRule.Native, Category: "multiplayer" } s && s.Natives.All(n => n.Game == game);
@@ -527,7 +546,7 @@ public sealed class Migrator
     {
         var std = item.Standard!;
         var n = e.Native;
-        if (n.Game == target)
+        if (n.Game == target && InGame(target, n.Id))
         {
             var row = std.Native(target, n.Id);
             return (n.Id, 0, null, row?.ReaderCategory ?? item.ModelCategory, row?.Units ?? 1);
@@ -586,8 +605,9 @@ public sealed class Migrator
     (int Id, int Level, string? Infusion)? Resolve(LauncherItem e, CatalogItem item, Game target, MigrationOptions o, List<LossyStep> lossy, List<string> check)
     {
         var n = e.Native;
-        // Origin rule: back in the game it was read from, an item is written exactly as that game stored it.
-        if (n.Game == target) return (n.Id, n.Level, n.Infusion);
+        // Origin rule: back in the game it was read from, an item is written exactly as that game stored it (unless that id is
+        // no longer an item of the game: an Echoes of Lordran id read from DS2 before 2026-11-03 is mapped like any other item).
+        if (n.Game == target && InGame(target, n.Id)) return (n.Id, n.Level, n.Infusion);
 
         var v = item.For(target);
         var mod = item.ModFor(target);

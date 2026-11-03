@@ -168,6 +168,9 @@ public sealed class ItemCatalog
     public IReadOnlyDictionary<string, string> Aliases => _aliases;
     /// <summary>What loading noticed (master rows the standard replaced, ...).</summary>
     public IReadOnlyList<string> LoadNotes { get; }
+    /// <summary>DS2 ids <see cref="Load"/> dropped because their mod is not in the Collection's DS2 (<see cref="Ds2ModAllowed"/>):
+    /// the Echoes of Lordran ids. A DS2 slot record with one of them is not the game's item: the migrator moves it to the vault.</summary>
+    public IReadOnlySet<int> ExcludedDs2Ids { get; init; } = new HashSet<int>();
 
     public ItemCatalog(IEnumerable<CatalogItem> items, IEnumerable<ItemConversion>? conversions = null, string? sourcePath = null,
         ItemStandard? standard = null, IReadOnlyDictionary<string, string>? aliases = null, IReadOnlyList<string>? loadNotes = null)
@@ -345,6 +348,15 @@ public sealed class ItemCatalog
 
     // ------------------------------------------------------------------ loading
 
+    /// <summary>False: the Collection's DS2 pack (C:\Modding\Ds2Collection\pack) is vanilla DS2 plus GearPort, so Echoes-only
+    /// DS2 ids (ModEchoes / ModEchoesInferred) are not attached when the catalog loads.</summary>
+    public const bool EchoesContentInDs2 = false;
+
+    /// <summary>The one switch for mod ids in DS2: GearPort's rows (spell ports) are Collection content; Echoes of Lordran's
+    /// (master-items.tsv mod-echoes / mod-echoes-inferred, the item standard's DS2 mod rows) only with <see cref="EchoesContentInDs2"/>.</summary>
+    public static bool Ds2ModAllowed(MappingSource source) =>
+        source == MappingSource.ModGearPort || (EchoesContentInDs2 && source is MappingSource.ModEchoes or MappingSource.ModEchoesInferred);
+
     /// <summary>
     /// Loads master-items.tsv (weapons, shields, catalysts, armor, spells, and the few goods the standard leaves out:
     /// gestures) and the item standard (goods, rings, ammo, covenants), plus conversions.tsv, standard-overrides.tsv and
@@ -352,10 +364,6 @@ public sealed class ItemCatalog
     /// (standard/item-standard.tsv, standard-overrides.tsv, key-aliases.tsv), then above the app folder. A master row of
     /// the goods/ring/ammo families that shares an id with the standard is dropped (the standard is the source of truth).
     /// </summary>
-    /// <summary>False: the Collection's DS2 pack (C:\Modding\Ds2Collection\pack) is vanilla DS2 plus GearPort, so Echoes-only
-    /// DS2 ids (ModEchoes / ModEchoesInferred) are not attached when the catalog loads.</summary>
-    public const bool EchoesContentInDs2 = false;
-
     public static ItemCatalog Load(string? path = null, string? standardPath = null)
     {
         path ??= FindUp(RelativePath) ?? throw new FileNotFoundException($"{RelativePath} not found above {AppContext.BaseDirectory}");
@@ -379,15 +387,38 @@ public sealed class ItemCatalog
         var (items, notes) = Merge(master, std);
         // The Collection's DS2 pack carries no Echoes of Lordran content (Michael 2026-11-03: Echoes was a source of code and
         // tooling only), so DS2 mod ids that exist only with Echoes are dropped: the launcher never writes them into a DS2 save.
-        if (!EchoesContentInDs2)
-            items = items.Select(i => i.Ds2Mod.Source is MappingSource.ModEchoes or MappingSource.ModEchoesInferred ? i with { Ds2Mod = GameMapping.Empty } : i)
-                         // a row that only existed as an Echoes item (e.g. its DS2 copies of DS1 keys and covenant rings) goes too
-                         .Where(i => i.Dsr.Present || i.Ds2.Present || i.Ds3.Present || i.DsrMod.Present || i.Ds2Mod.Present || i.Ds3Mod.Present)
-                         .ToList();
+        var excluded = new HashSet<int>();
+        items = items.Select(i => WithoutDisallowedDs2Mods(i, excluded))
+                     // a row that only existed as an Echoes item (e.g. its DS2 copies of DS1 keys and covenant rings) goes too
+                     .Where(i => i.Dsr.Present || i.Ds2.Present || i.Ds3.Present || i.DsrMod.Present || i.Ds2Mod.Present || i.Ds3Mod.Present)
+                     .ToList();
         // GearPort's spell ports (spell-ports.tsv) are hand data next to the generated catalog, attached as mod ids.
         string portsPath = Path.Combine(dir, "spell-ports.tsv");
         if (File.Exists(portsPath)) items = SpellPorts.Attach(items, SpellPorts.Parse(File.ReadLines(portsPath)), notes);
-        return new ItemCatalog(items, conversions, path, standard, aliases, notes);
+        excluded.ExceptWith(items.SelectMany(i => IdsOf(i, Game.Ds2)));
+        return new ItemCatalog(items, conversions, path, standard, aliases, notes) { ExcludedDs2Ids = excluded };
+    }
+
+    /// <summary>
+    /// <paramref name="item"/> without the DS2 ids of a mod <see cref="Ds2ModAllowed"/> refuses: its master mod id, and its item
+    /// standard DS2 mod rows (an Echoes ring 43M, goods 52M+, arrow 66M, or an id inferred from the Echoes pattern). Before
+    /// 2026-11-03 only the mod id went, so the standard rows were still found and written (Echoes ids back in DS2 slot 4).
+    /// </summary>
+    static CatalogItem WithoutDisallowedDs2Mods(CatalogItem item, HashSet<int> excluded)
+    {
+        if (item.Ds2Mod.Present && !Ds2ModAllowed(item.Ds2Mod.Source))
+        {
+            excluded.UnionWith(IdsOf(item with { Ds2 = GameMapping.Empty }, Game.Ds2));
+            item = item with { Ds2Mod = GameMapping.Empty };
+        }
+        // Every DS2 mod row of the standard is an Echoes row (ItemStandard.ToCatalogItems: source mod-echoes).
+        if (item.Standard is { } std && !Ds2ModAllowed(MappingSource.ModEchoes)
+            && std.Natives.Where(n => n.Game == Game.Ds2 && (n.IsMod || n.Inferred)).ToList() is { Count: > 0 } echoes)
+        {
+            excluded.UnionWith(echoes.Where(n => n.Id != null).Select(n => n.Id!.Value));
+            item = item with { Standard = std with { Natives = std.Natives.Except(echoes).ToList() } };
+        }
+        return item;
     }
 
     static string? Beside(string dir, string name, string relative)

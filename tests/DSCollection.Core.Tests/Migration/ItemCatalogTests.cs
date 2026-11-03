@@ -115,6 +115,20 @@ public class ItemCatalogTests
         Assert.Null(C.Find(Game.Ds2, ItemCategory.Goods, 54014000));
         Assert.DoesNotContain(C.Items, i => i.Ds2Mod.Source is MappingSource.ModEchoes or MappingSource.ModEchoesInferred);
         Assert.All(C.Items.Where(i => i.Ds2Mod.Present), i => Assert.Equal(MappingSource.ModGearPort, i.Ds2Mod.Source));
+        // The item standard's Echoes DS2 rows (rings 43M, goods 52M+, arrows 66M) go too: before, they were still found and
+        // written (the 11-03 boot put Silver Pendant 52220000, Binoculars 52371000 and DS1 rings back into DS2 slot 4).
+        Assert.DoesNotContain(C.Items, i => i.Standard?.In(Game.Ds2).Any(n => n.IsMod || n.Inferred) == true);
+        foreach (var (cat, id) in new[] { (ItemCategory.Goods, 52220000), (ItemCategory.Goods, 52371000), (ItemCategory.Goods, 66010000), (ItemCategory.Ammo, 66010000) })
+            Assert.Null(C.Find(Game.Ds2, cat, id));
+        Assert.Contains(52220000, C.ExcludedDs2Ids);
+        // Echoes-era spell ids the final Collection pack does not have (DS2 pack owner, 2026-11-03).
+        foreach (int id in new[] { 31650000, 32550000, 33525000, 34860000 })
+        {
+            Assert.Null(C.Find(Game.Ds2, ItemCategory.Spell, id));
+            Assert.False(DSCollection.Core.Games.Ds2.Ds2ItemTypes.InGame(id));
+        }
+        // ...while every GearPort spell port of DS2 is in the pack.
+        Assert.All(C.Items.Where(i => i.Ds2Mod.Present), i => Assert.True(DSCollection.Core.Games.Ds2.Ds2ItemTypes.InGame(i.Ds2Mod.Id!.Value), i.Key));
     }
 
     [Fact]

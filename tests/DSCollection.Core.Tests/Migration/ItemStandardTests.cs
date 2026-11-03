@@ -203,22 +203,42 @@ public class ItemStandardTests
     }
 
     [Fact]
-    public void EchoesOnlyArrowsAreModRowsAndOverflowStaysInTheStash()
+    public void EchoesOnlyArrowsStayInTheDs2Stash()
     {
-        // DSR Large Arrow x150 -> DS2: only Echoes of Lordran has it (66010000, no vanilla row name; read as Goods).
+        // DSR Large Arrow x150 -> DS2: only Echoes of Lordran had it (66010000). The Collection's DS2 ships no Echoes content
+        // (2026-11-03), so the item standard's Echoes row is not a target: the arrows wait in the DS2 stash, whole.
         var dsr = Character(Game.Dsr, 1, "Warrior", [new(ItemCategory.Ammo, 2001000, 150)]);
         var ch = M.Import(dsr, Game.Dsr, "Warrior");
         var t = Character(Game.Ds2, 1, "Warrior", []);
-        var (p, r) = M.Plan(ch, Game.Ds2, 1, t, To("Warrior"));
-        var arrows = p.Items!.Single(i => i.CanonicalKey == "ammo.arrow.large");
-        Assert.Equal((ItemCategory.Goods, 66010000, 99), (arrows.Category, arrows.Id, arrows.Quantity));   // hold cap 99, 51 stay on the master
-        Assert.Contains(r.NeedsInGameCheck, c => c.Contains("Echoes of Lordran"));
-        Assert.Contains(r.Lossy, l => l.Kind == "stack");
-        var rb = M.ReadBackDetailed(r.Committed!, Game.Ds2, AfterWrite(p, t));
-        Assert.False(rb.Changed, string.Join("; ", rb.Notes));
-        Assert.Equal(150, rb.Character.Inventory.Single(i => i.Key == "ammo.arrow.large").Quantity);
-        var (_, r2) = M.Plan(ch, Game.Ds2, 1, t, new MigrationOptions { TargetClass = "Warrior", AllowModItems = false });
-        Assert.Contains(r2.Vaulted, v => v.Key == "ammo.arrow.large" && v.Reason.Contains("mod"));
+        foreach (var opt in new[] { To("Warrior"), new MigrationOptions { TargetClass = "Warrior", WriteInferredModIds = true } })
+        {
+            var (p, r) = M.Plan(ch, Game.Ds2, 1, t, opt);
+            Assert.DoesNotContain(p.Items!, i => i.CanonicalKey == "ammo.arrow.large" || i.Id == 66010000);
+            Assert.Contains(r.Vaulted, v => v.Key == "ammo.arrow.large");
+            Assert.DoesNotContain(r.NeedsInGameCheck, c => c.Contains("Echoes of Lordran"));
+            var rb = M.ReadBackDetailed(r.Committed!, Game.Ds2, AfterWrite(p, t));
+            Assert.False(rb.Changed, string.Join("; ", rb.Notes));
+            Assert.Equal(150, rb.Character.Inventory.Single(i => i.Key == "ammo.arrow.large").Quantity);
+        }
+        Assert.Contains(C.ExcludedDs2Ids, id => id == 66010000);
+    }
+
+    [Fact]
+    public void EchoesRecordsInADs2SlotLeaveItForTheVault()
+    {
+        // DS2 slot 4 after the 11-03 boot: Silver Pendant 52220000, Binoculars 52371000 and a DS1 ring 43100000 (Echoes ids)
+        // next to a vanilla Estus Flask. None is an item of the Collection's DS2: they leave the slot for the DS2 vault
+        // (Displaced), the Estus stays.
+        var dsr = Character(Game.Dsr, 1, "Warrior", [new(ItemCategory.Goods, 1000, 3)]);
+        var ch = M.Import(dsr, Game.Dsr, "Warrior");
+        var t = Character(Game.Ds2, 4, "Warrior", [new(ItemCategory.Goods, 52220000, 1), new(ItemCategory.Goods, 52371000, 1),
+            new(ItemCategory.Ring, 43100000, 1), new(ItemCategory.Goods, 60155000, 1)]);
+        var (p, r) = M.Plan(ch, Game.Ds2, 4, t, To("Warrior"));
+        Assert.True(r.Ok, string.Join("; ", r.Problems));
+        Assert.DoesNotContain(p.Items!, i => i.Id is 52220000 or 52371000 or 43100000);
+        Assert.Contains(p.Items!, i => i.Id == 60155000);
+        var displaced = r.Committed!.Vault(Game.Ds2).Displaced.Select(d => d.Id).ToList();
+        Assert.Equal([43100000, 52220000, 52371000], displaced.Order());
     }
 
     [Fact]
