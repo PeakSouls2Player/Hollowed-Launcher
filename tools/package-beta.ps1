@@ -10,8 +10,11 @@ param(
     [string]$Dotnet,
     # Copy the Collection mods from the dev folders into mods\ beside the exe (BundledMods' layout). Big.
     [switch]$IncludeMods,
-    # Also the Echoes DS2 content pack (about 9 GB). Without it DS2 Cross Mode needs Settings > mods pointing at one.
-    [switch]$IncludeDs2Pack
+    # The Collection's DS2 content pack (clean, no Echoes content) and the loader set it runs with.
+    [string]$Ds2Pack = 'C:\Modding\Ds2Collection\pack',
+    [string]$Ds2Loader = 'C:\Modding\EchoesOfLordran\game-folder-files\DS2-Game',
+    # Leave the DS2 pack out (it is about 3.4 GB).
+    [switch]$SkipDs2Pack
 )
 $ErrorActionPreference = 'Stop'
 
@@ -116,8 +119,8 @@ if ($IncludeMods) {
         Write-Host "   $to  ($mb MB)"
     }
     Copy-Tree 'C:\Modding\GearPort\out\dsr' (Join-Path $Mods 'dsr') @('.building')
-    Copy-Tree 'C:\Modding\EchoesOfLordran\game-folder-files\DS2-Game' (Join-Path $Mods 'ds2\loader')
-    if ($IncludeDs2Pack) { Copy-Tree 'C:\Modding\EchoesOfLordran\workspace\data\sandbox\wall12\pack' (Join-Path $Mods 'ds2\pack') }
+    Copy-Tree $Ds2Loader (Join-Path $Mods 'ds2\loader')
+    if (-not $SkipDs2Pack) { Copy-Tree $Ds2Pack (Join-Path $Mods 'ds2\pack') }
     Copy-Tree 'C:\Modding\BonfireCollection\data\ds3-build\package\bonfire' (Join-Path $Mods 'ds3\1-bonfire')
     Copy-Tree 'C:\Modding\BonfireCollection\data\ds3-build' (Join-Path $Mods 'ds3\2-build') @('package')
     Copy-Tree 'C:\Modding\BonfireCollection\tools\me3\v0.13.0' (Join-Path $Mods 'me3')
