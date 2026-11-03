@@ -1,4 +1,5 @@
 #include "games.h"
+#include "log.h"
 #include "memory.h"
 
 #include <windows.h>
@@ -30,6 +31,13 @@ GameId DetectGame() {
     if (_wcsicmp(name, L"DarkSoulsRemastered.exe") == 0) return GameId::Dsr;
     if (_wcsicmp(name, L"DarkSoulsII.exe") == 0) return GameId::Ds2;
     if (_wcsicmp(name, L"DarkSoulsIII.exe") == 0) return GameId::Ds3;
+    // Test hosts only (test/fakeds3_overlay.cpp built under a name that is no game's, so it never trips a
+    // one-game check): [selftest] fake_game = ds3 in dscboot.ini says which game the host stands in for.
+    wchar_t fake[16] = {};
+    GetPrivateProfileStringW(L"selftest", L"fake_game", L"", fake, 16, SiblingPath(L"dscboot.ini").c_str());
+    if (_wcsicmp(fake, L"ds3") == 0) return GameId::Ds3;
+    if (_wcsicmp(fake, L"dsr") == 0) return GameId::Dsr;
+    if (_wcsicmp(fake, L"ds2") == 0) return GameId::Ds2;
     return GameId::Unknown;
 }
 

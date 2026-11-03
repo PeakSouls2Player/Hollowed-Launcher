@@ -55,5 +55,10 @@ bool IsOpen();
 // once in the world (overlay.cpp, LauncherEntrySelfTest). Test-only, off by default.
 bool SelfTestWanted();
 
+// Test hosts only ([selftest] fake_menu = 1 in dscboot.ini, test/fakeds3_overlay.cpp): there is no game menu to
+// watch, so the start menu signal is whatever the self-test sets here.
+bool FakeMenu();
+void SetFakeMenu(bool open);
+
 }  // namespace entry
 }  // namespace autoboot

@@ -1206,6 +1206,10 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
     t.Report("start (%s, game window %p, launcher %s)", GameName(g_game), g_hwnd, embed::Adopted(g_hwnd) ? "adopted it" : "a window over it");
 
     auto openMenu = [&]() {
+        if (entry::FakeMenu()) {
+            entry::SetFakeMenu(true);
+            WaitUntil([] { return entry::IsOpen(); }, 1500);
+        }
         for (int i = 0; i < 3 && !entry::IsOpen(); i++) {
             GamePadPress(0x0010);  // START
             WaitUntil([] { return entry::IsOpen(); }, 2500);
@@ -1213,6 +1217,10 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         return entry::IsOpen();
     };
     auto closeMenu = [&]() {
+        if (entry::FakeMenu()) {
+            entry::SetFakeMenu(false);
+            WaitUntil([] { return !entry::IsOpen(); }, 1500);
+        }
         for (int i = 0; i < 4 && entry::IsOpen(); i++) {
             GamePadPress(0x2000);  // B backs out of the start menu
             WaitUntil([] { return !entry::IsOpen(); }, 1500);

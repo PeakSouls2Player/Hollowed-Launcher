@@ -223,8 +223,13 @@ int main() {
     g_start = GetTickCount64();
     if (!PlantStatics()) return 2;
     g_launcherMode = getenv("FAKE_LAUNCHER_OVERLAY") != nullptr;
-    HANDLE lt = CreateThread(nullptr, 0, Launcher, nullptr, 0, nullptr);
-    if (lt) CloseHandle(lt);
+    // FAKE_NO_LAUNCHER=1: a real launcher serves the overlay (the launcher entry self-test, with its own pipe).
+    if (!getenv("FAKE_NO_LAUNCHER")) {
+        HANDLE lt = CreateThread(nullptr, 0, Launcher, nullptr, 0, nullptr);
+        if (lt) CloseHandle(lt);
+    }
+    // FAKE_RUN_SECONDS: how long the fake game runs (45 s by default).
+    const ULONGLONG runMs = getenv("FAKE_RUN_SECONDS") ? strtoull(getenv("FAKE_RUN_SECONDS"), nullptr, 10) * 1000 : 45000;
 
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = DefWindowProcW;
@@ -234,6 +239,10 @@ int main() {
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"DARK SOULS III", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 1280,
                                 720, nullptr, nullptr, wc.hInstance, nullptr);
     g_gameHwnd = hwnd;
+    // Started from a minimized console (explorer, cmd) the first show would inherit that: a 0x0 client area, nothing
+    // for the overlay to draw on. A game window is restored.
+    ShowWindow(hwnd, SW_RESTORE);
+    SetForegroundWindow(hwnd);
     RECT rc;
     GetClientRect(hwnd, &rc);
     DXGI_SWAP_CHAIN_DESC sd{};
@@ -288,7 +297,7 @@ int main() {
 
     bool quitSeen = false;
     ULONGLONG quitAt = 0;
-    while (GetTickCount64() - g_start < 45000) {
+    while (GetTickCount64() - g_start < runMs) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_INPUT) {

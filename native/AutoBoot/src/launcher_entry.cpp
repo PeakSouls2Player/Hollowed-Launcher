@@ -109,6 +109,8 @@ uint64_t g_lastTotal = 0;
 ULONGLONG g_lastActive = 0, g_activeSince = 0;
 bool g_silentSeen = false, g_saidStuck = false;
 std::atomic<bool> g_wasOpen{false};  // read by the self-test thread
+// Test hosts ([selftest] fake_menu = 1): no game menu to watch; the self-test opens and closes this one.
+std::atomic<bool> g_fakeOpen{false};
 ULONGLONG g_installedAt = 0;
 
 struct Region {
@@ -260,9 +262,20 @@ const Config& Settings(GameId game) {
     return c;
 }
 
+bool FakeMenu() {
+    static const bool fake = GetPrivateProfileIntW(L"selftest", L"fake_menu", 0, SiblingPath(L"dscboot.ini").c_str()) == 1;
+    return fake;
+}
+
 void Install(GameId game) {
     const Config& c = Settings(game);
     if (!c.enabled || g_installed.exchange(true)) return;
+    if (FakeMenu()) {
+        g_installedAt = GetTickCount64();
+        g_ready = true;
+        Log("launcher_entry: test host: the start menu signal is set by the self-test ([selftest] fake_menu)");
+        return;
+    }
     for (const auto& s : Split(c.ignoreSlots)) g_ignore.insert(atoi(s.c_str()));
     auto image = MainModule();
     if (!image.base) return;
@@ -296,6 +309,11 @@ void Install(GameId game) {
 
 bool MenuOpen(ULONGLONG now) {
     if (!g_ready) return false;
+    if (FakeMenu()) {
+        bool fake = g_fakeOpen.load();
+        if (fake != g_wasOpen.exchange(fake)) Log("launcher_entry: start menu %s (test host)", fake ? "open" : "closed");
+        return fake;
+    }
     uint64_t total = 0;
     bool any = false;
     for (auto* w : g_watched) {
@@ -332,6 +350,8 @@ bool MenuOpen(ULONGLONG now) {
 }
 
 bool IsOpen() { return g_wasOpen.load(); }
+
+void SetFakeMenu(bool open) { g_fakeOpen = open; }
 
 bool SelfTestWanted() {
     // [selftest] launcher_entry = 1, in dscboot-local.ini (kept across launches) or dscboot.ini.
