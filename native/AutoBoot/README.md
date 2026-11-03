@@ -67,6 +67,8 @@ and save `casts-<id>-before.png`, `casts-<id>-early.png` (0.4 s after the press)
 `casts-<id>-fly.png` (1.0 s),
 `casts-<id>-mid.png` (2 s after
 the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
+`self_test_wait_after` = `ID:ms,ID:ms` (empty: off): after one of these spells is cast, wait that long (at most 120 s) before
+the next spell, so its lingering effect (a silence, a long heal) has ended; nothing is called to clear it.
 Screenshots need the overlay thread (`[overlay]` or `[minimap]` enabled); nothing is pressed unless the game window is
 in the foreground (checked before every press). With no spell attuned the attunement block can't be found, so nothing is tested. When two places look like the block, none is trusted until one's selected record changes (the self-test presses spell switch once to make it); see ds3-casts.md.
 Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../docs/research/ds3-casts.md).
