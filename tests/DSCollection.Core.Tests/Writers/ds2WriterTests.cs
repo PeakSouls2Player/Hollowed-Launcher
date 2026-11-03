@@ -1019,6 +1019,8 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
         List<PlannedItem> With(params PlannedItem[] extra) => items.Concat(extra).ToList();
         PlannedLoadout Empty() => new([null, null, null], [null, null, null], null, null, null, null, [null, null, null, null]);
         int empty = Enumerable.Range(1, 10).First(s => !d.Occupied(s));
+        // The writer's own id checks; with the item-type table an id outside the pack never reaches them (it is dropped).
+        var NoTypes = new Ds2WriterOptions { ItemTypes = null };
 
         var cases = new List<(string Tag, WritePlan Plan, string Expect, Ds2WriterOptions? Opt)>
         {
@@ -1042,13 +1044,13 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             ("souls-neg", P(p => p with { Souls = -1 }), "outside", null),
             ("souls-1e9", P(p => p with { Souls = 1_000_000_000 }), "outside", null),
             ("equipped-without-items", P(p => p with { Equipped = Empty() }), "needs Items", null),
-            ("unknown-weapon", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, 1_234_567, 1)) }), "unknown id", null),
-            ("unknown-goods", P(p => p with { Items = With(new PlannedItem(ItemCategory.Goods, 61_234_000, 1)) }), "unknown id", null),
-            ("no-range", P(p => p with { Items = With(new PlannedItem(ItemCategory.Other, 123, 1)) }), "no DS2 item range", null),
-            ("negative-id", P(p => p with { Items = With(new PlannedItem(ItemCategory.Other, -5, 1)) }), "no DS2 item range", null),
-            ("bare-hand", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, 3_400_000, 1)) }), "unknown id", null),
-            ("naked-armor", P(p => p with { Items = With(new PlannedItem(ItemCategory.Armor, 21_001_101, 1)) }), "unknown id", null),
-            ("mod-disallowed", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, 7_100_000, 1)) }), "mod ids not allowed", new Ds2WriterOptions { AllowModIds = false }),
+            ("unknown-weapon", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, 1_234_567, 1)) }), "unknown id", NoTypes),
+            ("unknown-goods", P(p => p with { Items = With(new PlannedItem(ItemCategory.Goods, 61_234_000, 1)) }), "unknown id", NoTypes),
+            ("no-range", P(p => p with { Items = With(new PlannedItem(ItemCategory.Other, 123, 1)) }), "no DS2 item range", NoTypes),
+            ("negative-id", P(p => p with { Items = With(new PlannedItem(ItemCategory.Other, -5, 1)) }), "no DS2 item range", NoTypes),
+            ("bare-hand", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, 3_400_000, 1)) }), "unknown id", NoTypes),
+            ("naked-armor", P(p => p with { Items = With(new PlannedItem(ItemCategory.Armor, 21_001_101, 1)) }), "unknown id", NoTypes),
+            ("mod-disallowed", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, 9_004_000, 1)) }), "mod ids not allowed", new Ds2WriterOptions { AllowModIds = false }),
             ("no-durability", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, _pools.Weapons.First(w => !FileHolds(d, w)), 1)) }), "durability", new Ds2WriterOptions { NewItemDurability = null }),
             ("wrong-category", P(p => p with { Items = With(new PlannedItem(ItemCategory.Armor, 1_000_000, 1)) }), "not Armor", null),
             ("weapon-x2", P(p => p with { Items = With(new PlannedItem(ItemCategory.Weapon, 1_000_000, 2)) }), "one record per piece", null),

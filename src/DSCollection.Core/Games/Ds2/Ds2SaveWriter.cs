@@ -12,11 +12,19 @@ namespace DSCollection.Core.Games.Ds2;
 public sealed record Ds2WriterOptions
 {
     /// <summary>
-    /// Accept ids that the DS2S row names do not name when they lie in a range of Michael's Echoes of Lordran mod (weapons
-    /// 7,000,000-9,999,999, shields 17,000,000-19,999,999, goods 52,000,000-59,999,999 and 66,000,000-66,999,999). Such items
-    /// exist in game only with the mod. Default true (Michael: his mods are required).
+    /// Accept ids that the DS2S row names do not name when they are rows of the Collection's DS2 pack: GearPort's ports
+    /// (<see cref="Ds2SaveWriter.IsModRange"/>). Such items exist in game only with the pack. Default true (Michael: his mods
+    /// are required). Echoes of Lordran's ranges are not accepted since 2026-11-03 (the Collection's DS2 ships none of it).
     /// </summary>
     public bool AllowModIds { get; init; } = true;
+
+    /// <summary>
+    /// The item types of the Collection's DS2 pack (id -> ItemTypeParam.itemCateType, <see cref="Ds2ItemTypes"/>). When set,
+    /// no record whose id it does not list is written (a new one is not added, one the slot held leaves it: both are reported
+    /// in the warnings and listed in <see cref="WriteResult"/> warnings as "not in this game"), every kept record goes to the
+    /// list its type says, and the written slot is checked against it. Default: data/ref/ds2-item-types.tsv; null = no guard.
+    /// </summary>
+    public IReadOnlyDictionary<int, byte>? ItemTypes { get; init; } = Ds2ItemTypes.Table;
 
     /// <summary>
     /// Durability (f32 at record +8) for a NEW weapon, armor piece or ring whose id no occupied slot of the input file holds
@@ -54,7 +62,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     /// Ids that go to the key-item list (character +0x10E34) when added: the union of sl2-analyzer <c>db_ds2/key.json</c> and
     /// alfizari <c>Resources/Json/key.json</c>, minus the ones the sample save's game-played character keeps in the main list
     /// (spices, Smooth &amp; Silky Stones, Soul Vessel, Eye of the Priestess). Gestures (63M) are key-list too but are never added.
-    /// Only a fallback when data/ref/ds2-key-items.tsv (the regulation's item types) is missing: see <see cref="GoesToKeyList"/>.
+    /// Only a fallback when data/ref/ds2-item-types.tsv and data/ref/ds2-key-items.tsv are missing: see <see cref="GoesToKeyList"/>.
     /// </summary>
     public static IReadOnlySet<int> KeyListIds { get; } = new HashSet<int>
     {
@@ -64,18 +72,16 @@ public sealed class Ds2SaveWriter : ISaveWriter
         52_650_000,
     };
 
-    /// <summary>True for an id in one of the Echoes of Lordran mod ranges (see <see cref="Ds2WriterOptions.AllowModIds"/>).</summary>
-    public static bool IsModRange(ItemCategory category, int id) => category switch
-    {
-        ItemCategory.Weapon => id is >= 7_000_000 and < 10_000_000 or >= 17_000_000 and < 20_000_000,
-        ItemCategory.Goods => id is >= 52_000_000 and < 60_000_000 or >= 66_000_000 and < 67_000_000,
-        // DS1 rings: 43M + 1000 * DSR id (item standard, read from the Echoes regulation).
-        ItemCategory.Ring => id is >= 43_000_000 and < 44_000_000,
-        // Spells: only GearPort's DS3->DS2 ports, listed one by one in data/items/spell-ports.tsv (the Echoes DS1 spell block
-        // 31.5M+ left with the rest of Echoes' content on 2026-11-03).
-        ItemCategory.Spell => SpellPorts.Contains(Game.Ds2, id),
-        _ => false,
-    };
+    /// <summary>
+    /// True for a mod id of the Collection's DS2 (see <see cref="Ds2WriterOptions.AllowModIds"/>): a row of its pack
+    /// (data/ref/ds2-item-types.tsv: GearPort's DS3 weapons, armour and spells), or without that table one of GearPort's spell
+    /// ports listed in data/items/spell-ports.tsv. Echoes of Lordran's ranges (weapons 7-10M, shields 17-20M, goods 52-60M and
+    /// 66M, rings 43M, DS1 spells 31.5M+) left with the rest of Echoes' content on 2026-11-03.
+    /// </summary>
+    public static bool IsModRange(ItemCategory category, int id) => IsModRange(category, id, Ds2ItemTypes.Table);
+
+    static bool IsModRange(ItemCategory category, int id, IReadOnlyDictionary<int, byte>? types) =>
+        types != null ? types.ContainsKey(id) : category == ItemCategory.Spell && SpellPorts.Contains(Game.Ds2, id);
 
     static Dictionary<int, int>? _weaponMax;
 
@@ -99,12 +105,14 @@ public sealed class Ds2SaveWriter : ISaveWriter
 
     static HashSet<int>? _keyItems;
 
-    /// <summary>The ids the game treats as key items (ItemTypeParam.itemCateType 1) from data/ref/ds2-key-items.tsv, or null when
-    /// the table is missing.</summary>
+    /// <summary>The ids the game treats as key items (ItemTypeParam.itemCateType 1): from data/ref/ds2-item-types.tsv, else the
+    /// older data/ref/ds2-key-items.tsv (read from the Echoes wall12 pack), or null when both are missing.</summary>
     public static IReadOnlySet<int>? KeyItemIds
     {
         get
         {
+            if (_keyItems == null && Ds2ItemTypes.Table is { } types)
+                _keyItems = types.Where(x => x.Value == Ds2ItemTypes.KeyCate).Select(x => x.Key).ToHashSet();
             if (_keyItems == null && Common.RepoPaths.FindUp(Path.Combine("data", "ref", "ds2-key-items.tsv"), Common.RepoPaths.Kind.File) is { } path)
                 _keyItems = File.ReadLines(path).Where(l => l.Length > 0 && l[0] != '#').Select(l => int.Parse(l.Split('\t')[0])).ToHashSet();
             return _keyItems;
@@ -136,12 +144,13 @@ public sealed class Ds2SaveWriter : ISaveWriter
 
     sealed class Rec
     {
-        public bool Key;
+        public bool Key;              // the list the record is written to
+        public bool OldKey;           // the list the slot held it in
         public int OldPos = -1;       // -1 = new record
         public byte[] B = new byte[L.RecordSize];
         public int NewPos = -1;
         public int Id => BitConverter.ToInt32(B, 0);
-        public int OldGlobal => Ds2EquipTable.GlobalIndex(Key, OldPos);
+        public int OldGlobal => Ds2EquipTable.GlobalIndex(OldKey, OldPos);
         public int NewGlobal => Ds2EquipTable.GlobalIndex(Key, NewPos);
     }
 
@@ -310,6 +319,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         // ---- inventory and equipment
         List<PItem>? planned = null;
         List<Rec>? newMain = null, newKey = null;
+        if (plan.Items != null && _opt.ItemTypes is { } types) plan = WithoutForeignItems(plan, types, chr0, ctx);
         if (plan.Items != null || plan.Equipped != null)
             (planned, newMain, newKey) = ApplyItems(plan, file, chr0, chr, ctx);
 
@@ -460,6 +470,43 @@ public sealed class Ds2SaveWriter : ISaveWriter
     // =====================================================================================================================
     // inventory
 
+    /// <summary>
+    /// The plan without the items that are not in the Collection's DS2 (ids <paramref name="types"/> does not list: Echoes of
+    /// Lordran ids, or anything else outside the pack): none of them reaches the save. One the slot held leaves it (displaced:
+    /// the launcher keeps it in the DS2 vault); a new one is not added (lossy: it stays on the launcher character). A loadout
+    /// slot that pointed at one is left empty. The 11-03 boot wrote Echoes ids back into DS2 slot 4 through kept records.
+    /// </summary>
+    static WritePlan WithoutForeignItems(WritePlan plan, IReadOnlyDictionary<int, byte> types, byte[] chr0, Ctx ctx)
+    {
+        var held = ReadList(chr0, false, null).Concat(ReadList(chr0, true, null)).Select(r => r.Id).ToHashSet();
+        var keep = new List<PlannedItem>();
+        var index = new int?[plan.Items!.Count];
+        for (int i = 0; i < plan.Items.Count; i++)
+        {
+            var p = plan.Items[i];
+            if (types.ContainsKey(p.Id)) { index[i] = keep.Count; keep.Add(p); continue; }
+            ctx.Warnings.Add(held.Contains(p.Id)
+                ? $"displaced: Items[{i}] ({p.Category} {p.Id}{(p.CanonicalKey != null ? " " + p.CanonicalKey : "")}) is not an item of the Collection's DS2 (not in {Ds2ItemTypes.RelativePath}); the slot's record leaves it, the launcher keeps it in the DS2 vault"
+                : $"lossy: Items[{i}] ({p.Category} {p.Id}{(p.CanonicalKey != null ? " " + p.CanonicalKey : "")}) is not an item of the Collection's DS2 (not in {Ds2ItemTypes.RelativePath}); not written, it stays in the launcher's DS2 vault");
+        }
+        if (keep.Count == plan.Items.Count) return plan;
+        int?[] Map(int?[] slots) => slots.Select(s => s is int x && x >= 0 && x < index.Length ? index[x] : s).ToArray();
+        int? One(int? s) => s is int x && x >= 0 && x < index.Length ? index[x] : s;
+        var e = plan.Equipped;
+        var lost = e == null ? [] : e.RightHand.Concat(e.LeftHand).Concat(e.Rings).Append(e.Head).Append(e.Chest).Append(e.Hands).Append(e.Legs)
+            .Where(s => s is int x && x >= 0 && x < index.Length && index[x] == null).ToList();
+        if (lost.Count > 0) ctx.Warnings.Add($"{lost.Count} loadout slot(s) held an item that is not in the Collection's DS2; left empty");
+        return plan with
+        {
+            Items = keep,
+            Equipped = e == null ? null : e with
+            {
+                RightHand = Map(e.RightHand), LeftHand = Map(e.LeftHand), Rings = Map(e.Rings),
+                Head = One(e.Head), Chest = One(e.Chest), Hands = One(e.Hands), Legs = One(e.Legs),
+            },
+        };
+    }
+
     static List<Rec> ReadList(byte[] c, bool key, Ctx? ctx)
     {
         int start = key ? L.KeyInventoryStart : L.InventoryStart, cap = key ? L.KeyInventoryCapacity : L.InventoryCapacity;
@@ -473,7 +520,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
             if (id is 0 or -1) { ctx?.Fail($"{(key ? "key" : "main")} inventory record {p} has id {id} but other bytes set; layout unknown"); continue; }
             if (p != last + 1) holes++;
             last = p;
-            list.Add(new Rec { Key = key, OldPos = p, B = span.ToArray() });
+            list.Add(new Rec { Key = key, OldKey = key, OldPos = p, B = span.ToArray() });
         }
         if (holes > 0) ctx?.Warnings.Add($"the {(key ? "key" : "main")} inventory list had {holes} gap(s) of empty records (the game itself writes the lists without gaps); the rewrite closes them");
         return list;
@@ -535,8 +582,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
             bool named = _names.Get(p.Id) != null;
             if (!named && !heldHere.Contains(p.Id))
             {
-                if (_opt.AllowModIds && IsModRange(cat, p.Id)) modIds.Add(p.Id);
-                else { ctx.Fail($"{what}: unknown id (not in the DS2S row names, not held by this slot{(IsModRange(cat, p.Id) ? ", mod ids not allowed by the options" : ", not in an Echoes of Lordran mod range")})"); continue; }
+                if (_opt.AllowModIds && IsModRange(cat, p.Id, _opt.ItemTypes)) modIds.Add(p.Id);
+                else { ctx.Fail($"{what}: unknown id (not in the DS2S row names, not held by this slot{(IsModRange(cat, p.Id, _opt.ItemTypes) ? ", mod ids not allowed by the options" : ", not a row of the Collection's DS2 pack")})"); continue; }
             }
             if (IsGesture(p.Id) && !heldHere.Contains(p.Id)) { ctx.Fail($"{what}: gestures are learned in game, not added by the writer"); continue; }
             if (Stackable(cat))
@@ -567,7 +614,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         foreach (var dup in items.Where(x => Stackable(x.Cat)).GroupBy(x => x.Id).Where(g => g.Count() > 1))
             ctx.Fail($"goods id {dup.Key} is listed {dup.Count()} times; DS2 keeps one stack per id (merge the quantities)");
         if (modIds.Count > 0)
-            ctx.Warnings.Add($"ids not in the DS2S row names, accepted as Echoes of Lordran mod ids (they exist in game only with the mod): {string.Join(", ", modIds)}");
+            ctx.Warnings.Add($"ids not in the DS2S row names, accepted as rows of the Collection's DS2 pack (GearPort; they exist in game only with the pack): {string.Join(", ", modIds)}");
 
         // ---- planned loadout
         var plannedSlots = new List<(Ds2EquipSlot Slot, int Item)>();
@@ -626,6 +673,11 @@ public sealed class Ds2SaveWriter : ISaveWriter
             if (r != null) Claim(it, r);
         }
         var autoKept = keys.Where(r => IsGesture(r.Id) && !claimed.Contains(r)).ToList();
+        if (_opt.ItemTypes is { } types && autoKept.Where(r => !types.ContainsKey(r.Id)).ToList() is { Count: > 0 } foreign)
+        {
+            autoKept.RemoveAll(foreign.Contains);
+            ctx.Warnings.Add($"displaced: {foreign.Count} gesture record(s) not in the Collection's DS2 ({string.Join(", ", foreign.Select(r => r.Id))}) leave the slot");
+        }
         if (autoKept.Count > 0) ctx.Warnings.Add($"{autoKept.Count} gesture(s) not in the plan were kept (gestures are learned, not carried): {string.Join(", ", autoKept.Select(r => r.Id))}");
         var removed = all.Where(r => !claimed.Contains(r) && !autoKept.Contains(r)).ToList();
 
@@ -673,15 +725,23 @@ public sealed class Ds2SaveWriter : ISaveWriter
             if (it.Cat is ItemCategory.Weapon or ItemCategory.Armor) n.B[L.RecUpgrade] = (byte)it.Upgrade;
             if (it.Cat == ItemCategory.Weapon) n.B[L.RecInfusion] = it.Infusion;
             var where = same.FirstOrDefault();
-            n.Key = GoesToKeyList(it.Id, where?.Key);
+            n.Key = KeyByType(it.Id) ?? GoesToKeyList(it.Id, where?.Key);
             it.Rec = n;
         }
         if (ctx.Problems.Count > problemsBefore) return (null, null, null);
 
         // ---- new lists: kept records in their old order, then new ones in plan order
         var keep = claimed.Concat(autoKept).ToHashSet();
-        var newMain = main.Where(keep.Contains).Concat(items.Select(x => x.Rec!).Where(r => r.OldPos < 0 && !r.Key)).ToList();
-        var newKey = keys.Where(keep.Contains).Concat(items.Select(x => x.Rec!).Where(r => r.OldPos < 0 && r.Key)).ToList();
+        // A kept record goes to the list its item type says: the game files it by type on load, so one in the other list
+        // (written before the type table, or by another editor) corrupts the inventory.
+        foreach (var r in all.Where(keep.Contains))
+            if (KeyByType(r.Id) is bool k && k != r.Key)
+            {
+                r.Key = k;
+                ctx.Warnings.Add($"moved: record {r.Id} was in the {(k ? "main" : "key")} list; its item type ({Ds2ItemTypes.RelativePath}) files it in the {(k ? "key" : "main")} list");
+            }
+        var newMain = all.Where(r => keep.Contains(r) && !r.Key).Concat(items.Select(x => x.Rec!).Where(r => r.OldPos < 0 && !r.Key)).ToList();
+        var newKey = keys.Concat(main).Where(r => keep.Contains(r) && r.Key).Concat(items.Select(x => x.Rec!).Where(r => r.OldPos < 0 && r.Key)).ToList();
         if (newMain.Count > L.InventoryCapacity) ctx.Fail($"{newMain.Count} items for the main inventory list, which holds {L.InventoryCapacity}");
         if (newKey.Count > L.KeyInventoryCapacity) ctx.Fail($"{newKey.Count} items for the key list, which holds {L.KeyInventoryCapacity}");
         if (ctx.Problems.Count > problemsBefore) return (null, null, null);
@@ -730,6 +790,10 @@ public sealed class Ds2SaveWriter : ISaveWriter
         ctx.Checks.Add($"inventory rebuilt: {newMain.Count} main + {newKey.Count} key records ({claimed.Count} kept from the slot, {added} new, {removed.Count} removed, {autoKept.Count} gestures kept)");
         return (items, newMain, newKey);
     }
+
+    /// <summary>The list <paramref name="id"/>'s item type files it in (true = key list), from <see cref="Ds2WriterOptions.ItemTypes"/>;
+    /// null when there is no table or it does not list the id.</summary>
+    bool? KeyByType(int id) => _opt.ItemTypes is { } t && t.TryGetValue(id, out byte c) ? c == Ds2ItemTypes.KeyCate : null;
 
     static bool Same(PlannedItem cur, PItem it) =>
         cur.Upgrade == it.Upgrade && (ParseInfusion(cur.Infusion, out byte b) ? b : (byte)255) == it.Infusion;
@@ -923,6 +987,23 @@ public sealed class Ds2SaveWriter : ISaveWriter
         if (mainCount != newMain.Count || keyCount != newKey.Count) ctx.Fail("re-read: record counts differ from the rebuilt lists");
         for (int i = 0; i < newMain.Count; i++) if (!c.AsSpan(L.InventoryStart + 16 * i, 16).SequenceEqual(newMain[i].B)) ctx.Fail($"re-read: main record {i} differs");
         for (int i = 0; i < newKey.Count; i++) if (!c.AsSpan(L.KeyInventoryStart + 16 * i, 16).SequenceEqual(newKey[i].B)) ctx.Fail($"re-read: key record {i} differs");
+
+        // every record of the written slot is an item of the Collection's DS2, in the list its type says
+        if (_opt.ItemTypes is { } types)
+        {
+            var bad = new List<string>();
+            foreach (var (key, start, cap) in new[] { (false, L.InventoryStart, L.InventoryCapacity), (true, L.KeyInventoryStart, L.KeyInventoryCapacity) })
+                for (int p = 0; p < cap; p++)
+                {
+                    var span = c.AsSpan(start + L.RecordSize * p, L.RecordSize);
+                    if (!span.ContainsAnyExcept((byte)0)) continue;
+                    int id = BitConverter.ToInt32(span);
+                    if (!types.TryGetValue(id, out byte cate)) bad.Add($"{id} (not in the table)");
+                    else if ((cate == Ds2ItemTypes.KeyCate) != key) bad.Add($"{id} (type {cate} in the {(key ? "key" : "main")} list)");
+                }
+            if (bad.Count > 0) ctx.Fail($"re-read: {bad.Count} record(s) are not items of the Collection's DS2 or sit in the wrong list: {string.Join(", ", bad.Take(8))}");
+            else ctx.Checks.Add($"re-read: every record is an item of the Collection's DS2 pack, in the list its type says ({Ds2ItemTypes.RelativePath})");
+        }
 
         // the equip table must validate again, and planned slots must hold exactly the planned records
         foreach (var s in Ds2EquipTable.Slots)

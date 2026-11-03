@@ -3,21 +3,37 @@ using DSCollection.Core.Games.Ds2;
 namespace DSCollection.Core.Tests.Writers;
 
 /// <summary>DS2 files each inventory record by its item type on load, so the writer's key-list choice must follow the
-/// regulation's ItemTypeParam (data/ref/ds2-key-items.tsv). MASTER crashed when two Echoes key items sat in the main list.</summary>
+/// regulation's ItemTypeParam (data/ref/ds2-item-types.tsv, the Collection's DS2 pack). MASTER crashed when two Echoes key
+/// items sat in the main list.</summary>
 public class Ds2KeyListTests
 {
     [Fact]
-    public void KeyItemTableIsPresent() => Assert.NotNull(Ds2SaveWriter.KeyItemIds);
+    public void KeyItemTableIsPresent()
+    {
+        Assert.NotNull(Ds2ItemTypes.Table);
+        Assert.NotNull(Ds2SaveWriter.KeyItemIds);
+        Assert.Equal(Ds2ItemTypes.Table!.Count(x => x.Value == Ds2ItemTypes.KeyCate), Ds2SaveWriter.KeyItemIds!.Count);
+    }
 
     [Theory]
-    [InlineData(52_371_000, true)]  // Binoculars (Echoes): key-typed, not in the old key.json list
-    [InlineData(52_220_000, true)]  // Silver Pendant (Echoes)
     [InlineData(50_600_000, true)]  // a vanilla key
+    [InlineData(63_000_000, true)]  // a gesture: key pool
     [InlineData(51_020_000, false)] // spice: main list
     [InlineData(51_000_000, false)] // in the old key.json list, but typed as a consumable
     public void RegulationTypeDecidesTheList(int id, bool key)
     {
         Assert.Equal(key, Ds2SaveWriter.GoesToKeyList(id, null));
         Assert.Equal(key, Ds2SaveWriter.GoesToKeyList(id, !key)); // a save that holds it elsewhere does not override the type
+    }
+
+    [Theory]
+    [InlineData(52_371_000)] // Binoculars (Echoes)
+    [InlineData(52_220_000)] // Silver Pendant (Echoes)
+    [InlineData(43_100_000)] // an Echoes DS1 ring
+    public void EchoesKeyItemsAreNotInTheCollectionsDs2(int id)
+    {
+        Assert.False(Ds2ItemTypes.InGame(id));
+        Assert.Null(Ds2ItemTypes.IsKey(id));
+        Assert.False(Ds2SaveWriter.IsModRange(Model.ItemCategory.Goods, id));
     }
 }
