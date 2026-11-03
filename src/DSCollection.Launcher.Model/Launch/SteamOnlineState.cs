@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
 using DSCollection.Core.Common;
+using DSCollection.Core.Launch;
 
 namespace DSCollection.Launcher.Model.Launch;
 
@@ -61,6 +62,12 @@ public sealed record SteamProbeInputs
 
     /// <summary>The first look's result when the probe looked twice (it waits and looks again when Steam seemed not to run); for the log.</summary>
     public string? FirstLook { get; init; }
+
+    /// <summary>
+    /// What the probe changed when the record named no running steam.exe while one ran ("pid 30444 -> 1832"; see
+    /// <see cref="DSCollection.Core.Launch.SteamRecord"/>); for the log. Null when it changed nothing.
+    /// </summary>
+    public string? HealedRecord { get; init; }
 
     /// <summary>Why the registry or the process list could not be read.</summary>
     public string? RegistryError { get; init; }
@@ -170,6 +177,8 @@ public sealed record SteamOnlineState(SteamMode Mode, string Summary, IReadOnlyL
             signals.Add(new SteamSignal("process list by name, this Windows session", listed ? "the recorded pid is a steam.exe" : "the recorded pid is not a steam.exe", "a second look at the recorded pid"));
         if (inputs.FirstLook is { } first)
             signals.Add(new SteamSignal("first look", first, "looked again after a short wait"));
+        if (inputs.HealedRecord is { } healed)
+            signals.Add(new SteamSignal(@"HKCU\Software\Valve\Steam\ActiveProcess pid", healed, "the record named no running steam.exe; pointed it at the running one"));
 
         // ---- loginusers.vdf
         if (inputs.LoginUsersError is { } readError)
@@ -374,6 +383,14 @@ public static class SteamSources
                 + (inputs.RecordedPidListed is bool listed ? listed ? ", listed by name" : ", not listed by name" : "");
             Thread.Sleep(RetryDelay);
             inputs = WithProcesses(ReadRegistry()) with { FirstLook = first };
+            // Still no live client in the record while a steam.exe runs: the record is stale (inside the Claude app, a private
+            // copy that never follows Steam). Point it at the running client and look again.
+            if (inputs.RegistryAvailable && inputs.SteamProcessRunning != true
+                && SteamRecord.PidToHeal(inputs.ActiveProcessPid, SteamRecord.LiveSteamPids()) is int live && SteamRecord.TryWritePid(live))
+            {
+                string healed = $"pid {inputs.ActiveProcessPid?.ToString(CultureInfo.InvariantCulture) ?? "(missing)"} -> {live}";
+                inputs = WithProcesses(ReadRegistry()) with { FirstLook = first, HealedRecord = healed };
+            }
         }
         inputs = inputs with { SteamRoot = root };
         if (string.IsNullOrEmpty(root)) return inputs;

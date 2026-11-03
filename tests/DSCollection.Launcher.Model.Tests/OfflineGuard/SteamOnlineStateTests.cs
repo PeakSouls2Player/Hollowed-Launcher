@@ -58,6 +58,16 @@ public sealed class SteamOnlineStateTests
     }
 
     [Fact]
+    public void A_healed_record_counts_the_client_as_up_and_is_logged()
+    {
+        // The probe pointed a stale record (Claude app's private copy) at the live steam.exe and read it again.
+        var s = SteamOnlineState.Evaluate(Running(Vdf("1")) with { ActiveProcessPid = 1832, HealedRecord = "pid 30444 -> 1832" });
+        Assert.Equal(SteamMode.Offline, s.Mode);
+        Assert.Contains("runs", s.Summary);
+        Assert.Contains(s.Signals, x => x.Observed == "pid 30444 -> 1832");
+    }
+
+    [Fact]
     public void Offline_mode_off_is_online()
     {
         var s = SteamOnlineState.Evaluate(Running(Vdf("0")));

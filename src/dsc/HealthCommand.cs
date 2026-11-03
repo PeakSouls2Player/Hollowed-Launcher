@@ -11,7 +11,8 @@ public static class HealthCommand
 
           The pre-travel health check, the same as Settings > Health check in the launcher: each game's files, the
           Collection mods (DS2's regulation under 0x9FFFE0 included), dscboot.dll's FromSoftware server block, Steam's
-          offline mode and the saves, each failing line with its fix. Reads only: nothing is written, mounted or started.
+          offline mode and the saves, each failing line with its fix. Reads only: nothing is mounted or started, and the only
+          write is pointing a stale Steam ActiveProcess record at the running steam.exe (see SteamRecord).
           --data DIR      the launcher folder (default %LocalAppData%\DSCollection, or DSC_DATA_DIR when it is set)
           --settings FILE launcher.json to check (default <data>\launcher.json)
           --boot-dll FILE the dscboot.dll to check (default: where the launcher looks, then the repo's prebuilt copy)

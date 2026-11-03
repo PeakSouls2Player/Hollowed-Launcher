@@ -8,10 +8,12 @@ namespace DSCollection.Core.Launch;
 /// Makes sure the Steam client runs before a Collection start, so the player never has to (Michael, 2026-10-30: Steam only
 /// proves ownership). The games call SteamAPI_Init, and me3 reads Steam's own record of its running client
 /// (HKCU\Software\Valve\Steam\ActiveProcess pid); after a Steam crash or restart that record can name a dead pid, and me3
-/// then says "Steam is required". When the record does not name a live steam.exe, this starts
-/// <c>steam.exe -silent</c> (no window; it signs in, or comes up offline, as the player left it) and waits until Steam has
-/// written a fresh record. Whether Steam is online or offline does not matter: the in-game server block keeps FromSoftware's
-/// servers out of reach (docs/research/offline-guard.md section 0).
+/// then says "Steam is required". When the record does not name a live steam.exe but one runs, the record is pointed at it
+/// (<see cref="SteamRecord"/>: inside the Claude desktop app the record is a stale private copy). When none runs, this starts
+/// <c>steam.exe -silent</c> (no window; it signs in, or comes up offline, as the player left it) through explorer.exe, so
+/// Steam never runs inside our own process tree (or the Claude package with it), and waits until Steam has written a fresh
+/// record. Whether Steam is online or offline does not matter: the in-game server block keeps FromSoftware's servers out of
+/// reach (docs/research/offline-guard.md section 0).
 /// </summary>
 public sealed class SteamClient
 {
@@ -32,6 +34,10 @@ public sealed class SteamClient
 
     /// <summary>Whether any steam.exe runs in this session (also one that has not signed in yet). Test seam.</summary>
     public Func<bool> AnySteamRunning { get; init; } = DirectStart.SteamClientRunning;
+    /// <summary>The steam.exe pids of this Windows session. Test seam.</summary>
+    public Func<IReadOnlyList<int>> LiveSteamPids { get; init; } = SteamRecord.LiveSteamPids;
+    /// <summary>Writes a pid into Steam's record; false when it cannot. Test seam.</summary>
+    public Func<int, bool> WritePid { get; init; } = SteamRecord.TryWritePid;
 
     /// <summary>
     /// The message for a Steam that runs but has not signed in (kept for callers that word it themselves; the start no longer
@@ -62,6 +68,10 @@ public sealed class SteamClient
     public async Task<string?> EnsureRunningAsync(CancellationToken ct = default)
     {
         if (IsUp()) return null;
+        int? stale = RecordedPid();
+        // A steam.exe runs but the record names another pid: point the record at it (a stale copy inside the Claude app).
+        if (SteamRecord.PidToHeal(stale, LiveSteamPids()) is int live && WritePid(live) && IsUp())
+            return $"Steam's record named pid {stale?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "(missing)"}, which is not a running steam.exe; pointed it at the running steam.exe {live}";
         var clock = Stopwatch.StartNew();
         if (AnySteamRunning())
         {
@@ -80,18 +90,34 @@ public sealed class SteamClient
         string exe = SteamExe() is { Length: > 0 } e && File.Exists(e)
             ? e
             : throw new InvalidOperationException("Steam is not installed (no steam.exe in HKCU\\Software\\Valve\\Steam). The games need the Steam app to prove you own them.");
-        int? stale = RecordedPid();
-        StartProcess(exe, "-silent");
+        var (shell, args) = OutsideStart(exe);
+        StartProcess(shell, args);
         clock.Restart();
         while (clock.Elapsed < Timeout)
         {
             await Task.Delay(Poll, ct).ConfigureAwait(false);
             if (IsUp())
                 return $"Steam was not running{(stale is > 0 ? $" (its record named pid {stale}, which is gone)" : "")}; started it in the background ({clock.Elapsed.TotalSeconds:0.0} s)";
+            // Inside the Claude app the fresh record lands in the real key, not our copy: heal the copy from the live client.
+            if (SteamRecord.PidToHeal(RecordedPid(), LiveSteamPids()) is int up && WritePid(up) && IsUp())
+                return $"Steam was not running; started it in the background and pointed its record at steam.exe {up} ({clock.Elapsed.TotalSeconds:0.0} s)";
         }
         if (AnySteamRunning()) return OfflineNote;
         throw new InvalidOperationException($"Steam did not come up within {Timeout.TotalSeconds:0} seconds after the launcher started it ({exe} -silent). " +
             "Open Steam once and sign in with \"Remember me\", then travel again.");
+    }
+
+    /// <summary>
+    /// The process to start for <c>steam.exe -silent</c> outside our process tree: explorer.exe opening a one-line .cmd in
+    /// %TEMP% (explorer cannot pass arguments itself). Started from explorer, Steam is not our child, and inside the Claude
+    /// desktop app it does not run in the package context, whose registry writes the games outside it never see.
+    /// </summary>
+    public static (string Exe, string Args) OutsideStart(string steamExe)
+    {
+        string cmd = Path.Combine(Path.GetTempPath(), "dsc-start-steam.cmd");
+        File.WriteAllText(cmd, $"@start \"\" \"{steamExe}\" -silent\r\n");
+        string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows) is { Length: > 0 } w ? w : @"C:\Windows", "explorer.exe");
+        return (explorer, $"\"{cmd}\"");
     }
 
     static int? ReadRecordedPid()
