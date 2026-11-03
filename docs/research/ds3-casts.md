@@ -232,3 +232,37 @@ to 07:53 (2 min over: the last three fake modes). Results: `GearPort\_transfer\f
 | The school comes from the casts table's new 5th column = Magic `ezStateBehaviorType` of GearPort's regulation (178 rows: 66 sorcery, 67 miracle, 45 pyromancy); older DLLs read only the first four columns | OBSERVED (GearPort `ds3-casts-table`, read-only) | `native/AutoBoot/prebuilt/dscboot-casts.tsv`, same first four columns as before |
 | `selftest\casts-progress.txt`: one line per finished spell, appended as the run goes, so a crash shows the last spell done | design | casts.cpp |
 | Batches: the 20 DS1 and 48 DS2 ports in 5 saves of 14, 14, 14, 14, 12, ATN / INT / FTH 99 (SL 291), test-v3's hands; about 4-5 min of game per batch | design | `GearPort\_transfer\batch\` (RECIPE.md, batches.tsv) |
+
+## fx-test3 and batches 01-05 (2026-11-03 08:15-08:44, prebuilt ff13c8e, `self_test_by_school=1`)
+
+Fakes (ff13c8e): plain 13/13, twocopies 9/9, selftest 17/17, selftest twocopies 10/10, twocopies selftest stuck 8/8,
+inputs 13/13, inputs byschool 12/12, inputs overwrite 13/13, inputs padonly 13/13, inputs nopad 13/13, inputs weaponwrite 12/12: all 11 pass.
+
+fx-test3 attempt 1 tested nothing: its regulation (ds3-build + Fire Snake fx=ds2) has no Magic row 4020000, which
+test-v3 attunes; DS3 then showed **no attunement block in memory** (0 candidates, FP 12/72) although the save still lists the
+8 spells. **OBSERVED**: one attuned id that is no Magic row of the loaded regulation empties the in-memory attunement.
+Attempt 2 (test-v3 without 4020000): 7/7 cast in 64 s by school (Fire Snake and Fireball with the Flame after setting the
+left slot, Heal / Resonant Soul with the Talisman).
+
+Batches (GearPort `_transfer\batch\results.tsv`, every spell): no crash; each batch about 2 min from boot to report.
+
+| Batch | Spells | CAST | NO CAST |
+|---|---|---|---|
+| b01 (DS1 ports) | 14 | 12 | Great Magic Shield, Great Heal Excerpt |
+| b02 (DS1 + DS2) | 14 | 10 | Escape Death, Sunlight Blade, Focus Souls, Soul Geyser |
+| b03 (DS2) | 14 | 11 | Unleash Magic, Dark Weapon, Profound Still |
+| b04 (DS2) | 14 | 10 | Recollection, Repel, Resonant Weapon, Whisper of Despair |
+| b05 (DS2) | 12 | 10 | Fire Snake, Flame Weapon |
+| total | 68 | **53** | 15 |
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Max FP stays 72 although the saves have ATN 99: DS3 keeps the saved max FP (the writer does not recompute it), so 7 spells whose FP cost is above 72 cannot be cast (Great Heal Excerpt 195, Escape Death 120, Focus Souls 75, Soul Geyser 150, Unleash Magic 150, Profound Still 120, Whisper of Despair 75) | **OBSERVED** (max 72 in every line; dscboot logs "costs N FP, more than DS3's max FP 72") / the cause INFERRED | results.tsv |
+| Weapon buffs (Sunlight Blade, Dark Weapon, Resonant Weapon, Flame Weapon) do not cast with a Staff / Flame / Talisman in hand | **OBSERVED** no cast animation / cause INFERRED (no buffable weapon) | screenshots |
+| Great Magic Shield, Recollection (sorcery on Power Within, a pyromancy template), Repel (sorcery on Twisted Wall of Light, a miracle template): no cast animation with either hand | **OBSERVED** / cause UNKNOWN (shield buff needs a shield; template catalyst mismatch) | screenshots |
+| Fire Snake in b05: FP 0 because Dance of Fire (the slot before) drained all 6 casts and all FP from one press | **OBSERVED** | b05 progress line, fire pillars in the before shot |
+| Several spells drain more than one cast per press (Fire Tempest 13, Chaos Fire Whip 20, Dark Bead 4, Soul Bolt 4, Dark Hail 4, Dance of Fire 6): continuous or multi-shot FP use is counted as casts | **OBSERVED** | results.tsv |
+| No crash in 68 ported spells, 5 runs | **OBSERVED** | each batch's report came in 99-115 s; DS3 closed by its window in 3 s |
+
+Hashes: DS30000.sl2 D5042397…3264 before and after every run. Results: `GearPort\_transfer\batch\results\bNN\`,
+`fx-test3\results\` (attempt 1: `results-attempt1\`).
