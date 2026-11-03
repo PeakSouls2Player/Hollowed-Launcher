@@ -74,7 +74,9 @@ public sealed class Ds2SaveWriter : ISaveWriter
         // DS1 spells: school base (31M sorcery, 32M miracle, 33M pyromancy, 34M hex) + 500,000 + 5,000 x (DS1 id % 1000 / 10)
         // (Echoes SpellPorter.Id; the 20 in data/items/spell-ports.tsv checked in the wall12 pack on 2026-11-02).
         ItemCategory.Spell => id is >= 31_500_000 and < 32_000_000 or >= 32_500_000 and < 33_000_000
-                                 or >= 33_500_000 and < 34_000_000 or >= 34_500_000 and < 35_000_000,
+                                 or >= 33_500_000 and < 34_000_000 or >= 34_500_000 and < 35_000_000
+                              // GearPort's DS3->DS2 ports (31.33M+, below the Echoes block) are listed one by one in spell-ports.tsv.
+                              || SpellPorts.Contains(Game.Ds2, id),
         _ => false,
     };
 
