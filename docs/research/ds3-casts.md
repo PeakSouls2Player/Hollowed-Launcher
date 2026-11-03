@@ -345,3 +345,12 @@ Runs: GearPort `_transfer\batch2\README.md`, "Follow-up runs b2e / b2f / b2g".
 | 900002 shows nothing on the ground with the template's texture (b2h) or ours (b2i): the converted slots, not the textures | **OBSERVED** / slots INFERRED | b2h, b2i mid shots |
 | 16 ports take a DS3 hand effect of their cast school and source colour (`cast=` in GearPort's rule files; list in `_transfer\batch2\README.md`) | INFERRED (choice) | ds3-build Data0.bdt 9131b26b…; every batch2 attuned id is a Magic + goods row |
 | Check runs b2j (7 DS1 ports) and b2k (9 DS2 ports incl. Fire Snake), side shots, lingering spells last | prepared | `_transfer\batch2` |
+
+### b2j / b2k (2026-11-03 19:31-19:35Z) and b2l prepared
+
+| Claim | Label | Evidence |
+|---|---|---|
+| b2j 7/7 and b2k 8/9 cast; Perseverance failed right after Promised Walk of Peace (Vow of Silence clone), whose circle surrounds the caster in its shot | **OBSERVED** / silencing INFERRED | b2k report and shots |
+| Most new hand effects show by 1.0 s; Recollection and Unleash Magic read orange (now Dark Orb / Magic Weapon); Dark Fog and the Gravelord dances show none | **OBSERVED** | results\b2j, b2k sheets |
+| The self-test turns the camera back right after the side shot (ed07610), so the 1.0 s shot frames the character | design | casts.cpp |
+| b2l: one batch for the rest (silencer last, Fire Snake variant E on Black Serpent's emitter slots, new DLL after the fakes) | prepared | GearPort `_transfer\batch2\README.md` |
