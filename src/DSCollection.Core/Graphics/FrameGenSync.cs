@@ -9,8 +9,9 @@ namespace DSCollection.Core.Graphics;
 /// <summary>What the launcher asks the elevated FrameGen task for, in %LocalAppData%\DSCollection\framegen-request.json.</summary>
 public sealed record FrameGenRequest(string? Game, string? Action, string? Nonce);
 
-/// <summary>The task's answer in framegen-result.json: the request's nonce, and the profile's values read back afterwards.</summary>
-public sealed record FrameGenResult(string Nonce, bool Ok, string Message, string? Profile = null, uint? Enable = null, uint? Apis = null);
+/// <summary>The task's answer in framegen-result.json: the request's nonce, and the profile's values read back afterwards
+/// (<see cref="EnableId"/> is the first of <see cref="FrameGen.Candidates"/> the profile has a value for).</summary>
+public sealed record FrameGenResult(string Nonce, bool Ok, string Message, string? Profile = null, uint? Enable = null, uint? Apis = null, uint? EnableId = null);
 
 [JsonSerializable(typeof(List<FrameGen.Entry>), TypeInfoPropertyName = "ListEntry")]
 [JsonSerializable(typeof(FrameGenRequest))]
@@ -81,9 +82,10 @@ public static class FrameGenSync
         }
         using var drs = open();
         string? profile = drs?.FindAppProfile(FrameGen.ExeOf(game));
-        var result = new FrameGenResult(nonce, ok, message, profile,
-            profile == null ? null : drs!.Get(profile, FrameGen.SmoothMotionEnable)?.Value,
-            profile == null ? null : drs!.Get(profile, FrameGen.SmoothMotionApis)?.Value);
+        var enable = profile == null ? default : FrameGen.Candidates
+            .Select(c => (Id: c.EnableId, drs!.Get(profile, c.EnableId)?.Value)).FirstOrDefault(v => v.Value != null);
+        var result = new FrameGenResult(nonce, ok, message, profile, enable.Value,
+            profile == null ? null : drs!.Get(profile, FrameGen.SmoothMotionApis)?.Value, enable.Value == null ? null : enable.Id);
         return Write(directory, result);
     }
 

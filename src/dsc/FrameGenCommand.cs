@@ -19,8 +19,9 @@ public static class FrameGenCommand
           dsc framegen probe <dsr|ds2|ds3> <hex-id> <dword> | probe-delete <dsr|ds2|ds3> <hex-id>
           dsc framegen <sync|install-task|uninstall-task>
 
-          status          the GPU, the task, and each game's driver profile and Smooth Motion values (all games when none is given)
-          on              Smooth Motion on with DX11 allowed, the previous values kept in %LOCALAPPDATA%\DSCollection\framegen-restore.json
+          status          the GPU, the task, and each game's driver profile: Smooth Motion On/Off/Unknown as the saved driver
+                          database has it (read-only; NVIDIA App's 0x5F543 included) and each candidate setting's value
+          on              Smooth Motion on with the first candidate the driver takes (0x5F543=2, then legacy 0xB0D384C0=1), the previous values kept in %LOCALAPPDATA%\DSCollection\framegen-restore.json
           off             the kept values back (a setting the profile did not have is deleted again); on and off need an elevated prompt
           request         the same through the FrameGen task, as the launcher does it (waits up to 5 s)
           dump            read-only: every setting the game's profile reads, and the driver's settings named like Smooth Motion
@@ -84,7 +85,7 @@ public static class FrameGenCommand
 
     static string Describe(FrameGenResult r) =>
         $"{(r.Ok ? "ok" : "failed")}: {r.Message}; profile {(r.Profile == null ? "none" : $"\"{r.Profile}\"")}; " +
-        $"Enable {(r.Enable is uint e ? $"0x{e:X}" : "unset")}; APIs {(r.Apis is uint a ? $"0x{a:X}" : "unset")}";
+        $"Enable {(r.Enable is uint e ? $"0x{r.EnableId:X}=0x{e:X}" : "unset")}; APIs {(r.Apis is uint a ? $"0x{a:X}" : "unset")}";
 
     /// <summary>Finds the published helper (next to dsc, or out\dsc-framegen in the repo) and runs its elevated install.</summary>
     static int InstallTask(TextWriter output, TextWriter error)
@@ -129,11 +130,12 @@ public static class FrameGenCommand
         string? profile = drs.FindAppProfile(exe);
         if (profile == null)
         {
-            output.WriteLine($"  {exe}: no driver profile");
+            output.WriteLine($"  {exe}: no driver profile; Smooth Motion Off");
             return true;
         }
-        output.WriteLine($"  {exe}: profile \"{profile}\"; Enable {Show(drs.Get(profile, FrameGen.SmoothMotionEnable))}; " +
-            $"APIs {Show(drs.Get(profile, FrameGen.SmoothMotionApis))}");
+        var state = FrameGen.StateOf(profile, DrsDatabase.ReadCurrent());
+        output.WriteLine($"  {exe}: profile \"{profile}\"; Smooth Motion {state.Label} ({state.Detail}); " +
+            string.Join("; ", FrameGen.Candidates.SelectMany(c => c.Writes).Select(w => $"0x{w.Id:X} {Show(drs.Get(profile, w.Id))}")));
         return true;
     }
 
@@ -222,38 +224,22 @@ public static class FrameGenCommand
         return 0;
     }
 
-    /// <summary>Every 16-byte setting record for <paramref name="id"/> in the current driver database (nvdrssel.bin picks
-    /// nvdrsdb0 or 1): A4 00 10 00 | id | flags (0x1000 driver, 0x1002 user) | dword value. The profile is the name the
-    /// pointer just before the record list points at.</summary>
+    /// <summary>Every dword record for <paramref name="id"/> in the current driver database (<see cref="DrsDatabase"/>).</summary>
     static IEnumerable<string> RawRecords(uint id)
     {
-        int sel = File.ReadAllBytes(Path.Combine(DrsFolder, "nvdrssel.bin")) is [var s, ..] ? s : 0;
-        string file = Path.Combine(DrsFolder, $"nvdrsdb{sel}.bin");
-        byte[] db = File.ReadAllBytes(file);
-        uint U(int at) => BitConverter.ToUInt32(db, at);
+        string file = DrsDatabase.CurrentFile();
+        var db = DrsDatabase.ReadCurrent();
+        if (db == null) { yield return $"raw {Path.GetFileName(file)}: not readable"; yield break; }
         int found = 0;
-        for (int at = 0; at + 16 <= db.Length; at += 4)
+        foreach (var r in DrsDatabase.Records(db, id))
         {
-            if (U(at) != 0x001000A4 || U(at + 4) != id) continue;
             found++;
-            int first = at;
-            while (first >= 16 && U(first - 16) == 0x001000A4) first -= 16;
-            uint namePtr = first >= 4 ? U(first - 4) : 0;
-            string name = namePtr > 0 && namePtr < db.Length ? ReadUtf16(db, (int)namePtr) : "?";
-            yield return $"raw {Path.GetFileName(file)} @0x{at:X}: id 0x{id:X8} flags 0x{U(at + 8):X} value 0x{U(at + 12):X} profile \"{name}\"";
+            yield return $"raw {Path.GetFileName(file)} @0x{r.Offset:X}: id 0x{id:X8} flags 0x{r.Flags:X} value 0x{r.Value:X} profile \"{r.Profile}\"";
         }
         if (found == 0) yield return $"raw {Path.GetFileName(file)}: no record for 0x{id:X8}";
     }
 
     static uint Number(string s) => s.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToUInt32(s[2..], 16) : uint.Parse(s);
-
-    static string ReadUtf16(byte[] db, int at)
-    {
-        int end = at;
-        while (end + 1 < db.Length && (db[end] | db[end + 1]) != 0 && end - at < 512) end += 2;
-        string s = System.Text.Encoding.Unicode.GetString(db, at, end - at);
-        return s.Any(c => c > '˿' || char.IsControl(c)) ? "?" : s; // the pointer guess missed (another header layout)
-    }
 
     static string Show(DrsValue? v) => v == null ? "unset" : $"0x{v.Value:X}{(v.UserSet ? "" : " (driver default)")}";
 }

@@ -61,9 +61,10 @@ public sealed class NvDrs : IDrsSession
     static readonly object Gate = new();
 
     readonly IntPtr _session;
+    readonly bool _live;
     bool _disposed;
 
-    NvDrs(IntPtr session) => _session = session;
+    NvDrs(IntPtr session, bool live) => (_session, _live) = (session, live);
 
     /// <summary>A loaded DRS session, or null when there is no NVIDIA driver (or NVAPI refuses).</summary>
     public static NvDrs? Open()
@@ -77,7 +78,7 @@ public sealed class NvDrs : IDrsSession
             Fn<HandleFn>(0xDAD9CFF8)?.Invoke(session);
             return null;
         }
-        return new NvDrs(session);
+        return new NvDrs(session, true);
     }
 
     /// <summary>The names of the NVIDIA GPUs in the PC ("NVIDIA GeForce RTX 4070 Ti SUPER"); empty without a driver.</summary>
@@ -198,7 +199,10 @@ public sealed class NvDrs : IDrsSession
         if (h == IntPtr.Zero || get == null) return null;
         using var s = new Buffer(SettingSize);
         s.U32(0, Version(SettingSize, 1));
-        if (get(_session, h, settingId, s.Ptr) != Ok) return null;
+        if (get(_session, h, settingId, s.Ptr) != Ok)
+            // Some ids (Smooth Motion 0x5F543 on driver 617) are hidden from GetSetting but stored like any other: read the
+            // saved database instead. It shows what was last saved, not this session's unsaved changes.
+            return _live && DrsDatabase.ReadCurrent() is { } db && DrsDatabase.Find(db, profile, settingId) is { } r ? new DrsValue(r.Value, r.UserSet) : null;
         // settingLocation 0 = this profile; isCurrentPredefined = the driver's own value for this profile.
         bool userSet = s.U32(LocationAt) == 0 && s.U32(IsPredefinedAt) == 0;
         return new DrsValue(s.U32(CurrentValueAt), userSet);
@@ -251,7 +255,7 @@ public sealed class NvDrs : IDrsSession
             Fn<HandleFn>(0xDAD9CFF8)?.Invoke(session);
             return null;
         }
-        return new NvDrs(session);
+        return new NvDrs(session, false);
     }
 
     /// <summary>Every profile in the store with the settings it reads (NvAPI_DRS_EnumProfiles + EnumSettings). Read-only.</summary>

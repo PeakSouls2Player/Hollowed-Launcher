@@ -16,6 +16,8 @@ public sealed class FrameGenTests : IDisposable
     {
         public readonly Dictionary<string, string> Apps = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<(string, uint), uint> Values = [];
+        /// <summary>Ids SetSetting refuses, as driver 617 refuses 0xB0D384C0 (-160) and a normal process every Smooth Motion id (-137).</summary>
+        public readonly HashSet<uint> Refused = [];
         public bool Saved;
 
         public string? FindAppProfile(string exe) => Apps.TryGetValue(exe, out var p) ? p : null;
@@ -27,7 +29,12 @@ public sealed class FrameGenTests : IDisposable
             return true;
         }
         public DrsValue? Get(string profile, uint id) => Values.TryGetValue((profile, id), out var v) ? new DrsValue(v, true) : null;
-        public bool Set(string profile, uint id, uint value) { Values[(profile, id)] = value; return true; }
+        public bool Set(string profile, uint id, uint value)
+        {
+            if (Refused.Contains(id)) return false;
+            Values[(profile, id)] = value;
+            return true;
+        }
         public bool Delete(string profile, uint id) { Values.Remove((profile, id)); return true; }
         public bool Save() => Saved = true;
         public void Dispose() { }
@@ -41,14 +48,67 @@ public sealed class FrameGenTests : IDisposable
         drs.Values[("Dark Souls III", FrameGen.SmoothMotionApis)] = 0x1;
 
         var token = FrameGen.ApplyForBoot(Game.Ds3, true, () => drs, RestorePath);
-        Assert.True(token.Applied);
-        Assert.Equal(1u, drs.Values[("Dark Souls III", FrameGen.SmoothMotionEnable)]);
-        Assert.Equal(0x3u, drs.Values[("Dark Souls III", FrameGen.SmoothMotionApis)]);
-        Assert.True(File.Exists(RestorePath));
+        Assert.True(token.Applied, token.Message);
+        Assert.Equal(2u, drs.Values[("Dark Souls III", FrameGen.SmoothMotion)]);
+        Assert.False(drs.Values.ContainsKey(("Dark Souls III", FrameGen.SmoothMotionEnable)));
+        Assert.Contains("[{\"id\":390467", File.ReadAllText(RestorePath).Replace(" ", "").Replace("\n", "").Replace("\r", ""));
 
         token.Restore();
-        Assert.False(drs.Values.ContainsKey(("Dark Souls III", FrameGen.SmoothMotionEnable)));
+        Assert.False(drs.Values.ContainsKey(("Dark Souls III", FrameGen.SmoothMotion)));
         Assert.Equal(0x1u, drs.Values[("Dark Souls III", FrameGen.SmoothMotionApis)]);
+        Assert.False(File.Exists(RestorePath));
+    }
+
+    [Fact]
+    public void A_value_nvidia_app_set_before_the_boot_is_put_back_not_deleted()
+    {
+        var drs = new FakeDrs();
+        drs.Apps["DarkSoulsIII.exe"] = "Dark Souls III";
+        drs.Values[("Dark Souls III", FrameGen.SmoothMotion)] = 1;
+        FrameGen.ApplyForBoot(Game.Ds3, true, () => drs, RestorePath).Restore();
+        Assert.Equal(1u, drs.Values[("Dark Souls III", FrameGen.SmoothMotion)]);
+    }
+
+    [Fact]
+    public void A_refused_candidate_is_undone_and_the_next_one_is_kept_and_restored()
+    {
+        var drs = new FakeDrs();
+        drs.Apps["DarkSoulsII.exe"] = "Dark Souls II";
+        drs.Values[("Dark Souls II", FrameGen.SmoothMotionApis)] = 0x1;
+        drs.Refused.Add(FrameGen.SmoothMotion);
+
+        var token = FrameGen.ApplyForBoot(Game.Ds2, true, () => drs, RestorePath);
+        Assert.True(token.Applied, token.Message);
+        Assert.False(drs.Values.ContainsKey(("Dark Souls II", FrameGen.SmoothMotion)));
+        Assert.Equal(1u, drs.Values[("Dark Souls II", FrameGen.SmoothMotionEnable)]);
+        Assert.Equal(0x3u, drs.Values[("Dark Souls II", FrameGen.SmoothMotionApis)]);
+        Assert.Equal([Game.Ds2], FrameGen.PendingRestores(RestorePath));
+
+        token.Restore();
+        Assert.Equal([(("Dark Souls II", FrameGen.SmoothMotionApis), 0x1u)], drs.Values.Select(kv => (kv.Key, kv.Value)));
+        Assert.False(File.Exists(RestorePath));
+    }
+
+    [Fact]
+    public void When_every_candidate_is_refused_the_profile_is_untouched_and_the_answer_is_unavailable()
+    {
+        var drs = new FakeDrs();
+        drs.Apps["DarkSoulsIII.exe"] = "Dark Souls III";
+        drs.Values[("Dark Souls III", FrameGen.SmoothMotionApis)] = 0x1;
+        drs.Refused.UnionWith([FrameGen.SmoothMotion, FrameGen.SmoothMotionApis]); // the enable goes in, its APIs do not
+
+        var token = FrameGen.ApplyForBoot(Game.Ds3, true, () => drs, RestorePath);
+        Assert.False(token.Applied);
+        Assert.True(FrameGen.IsUnavailable(token.Message), token.Message);
+        Assert.StartsWith("unavailable: turn on Smooth Motion for this game in NVIDIA App", token.Message);
+        Assert.Equal([(("Dark Souls III", FrameGen.SmoothMotionApis), 0x1u)], drs.Values.Select(kv => (kv.Key, kv.Value)));
+        Assert.False(File.Exists(RestorePath));
+
+        // A profile made for the boot goes again too.
+        var none = new FakeDrs();
+        none.Refused.UnionWith([FrameGen.SmoothMotion, FrameGen.SmoothMotionEnable]);
+        Assert.False(FrameGen.ApplyForBoot(Game.Dsr, true, () => none, RestorePath).Applied);
+        Assert.Empty(none.Apps);
         Assert.False(File.Exists(RestorePath));
     }
 
@@ -58,7 +118,7 @@ public sealed class FrameGenTests : IDisposable
         var drs = new FakeDrs();
         var token = FrameGen.ApplyForBoot(Game.Dsr, true, () => drs, RestorePath);
         Assert.Equal(FrameGen.OwnProfileName(Game.Dsr), drs.FindAppProfile("DarkSoulsRemastered.exe"));
-        Assert.Equal(FrameGen.AllApis, drs.Values[(FrameGen.OwnProfileName(Game.Dsr), FrameGen.SmoothMotionApis)]);
+        Assert.Equal(2u, drs.Values[(FrameGen.OwnProfileName(Game.Dsr), FrameGen.SmoothMotion)]);
 
         token.Restore();
         Assert.Empty(drs.Apps);
@@ -119,7 +179,7 @@ public sealed class FrameGenTests : IDisposable
 
         var r = FrameGenSync.Run(_dir, () => drs);
         Assert.True(r.Ok, r.Message);
-        Assert.Equal(new FrameGenResult("nonce-0001", true, r.Message, "Dark Souls III", 1, FrameGen.AllApis), FrameGenSync.ReadResult(_dir));
+        Assert.Equal(new FrameGenResult("nonce-0001", true, r.Message, "Dark Souls III", 2, null, FrameGen.SmoothMotion), FrameGenSync.ReadResult(_dir));
         Assert.False(File.Exists(Path.Combine(_dir, FrameGenSync.RequestFile)));
 
         File.WriteAllText(Path.Combine(_dir, FrameGenSync.RequestFile), FrameGenSync.RequestJson(Game.Ds3, false, "nonce-0002"));
@@ -131,7 +191,8 @@ public sealed class FrameGenTests : IDisposable
     public void A_tampered_restore_file_never_reaches_other_profiles_or_settings()
     {
         // 2966652096 = Smooth Motion Enable, 2966161525 = Enabled APIs. One wrong thing per entry: another exe, a profile
-        // that is not the exe's own, another setting id, a value out of range.
+        // that is not the exe's own, another setting id, a value out of range; 390467 = 0x5F543 out of range, mixed with
+        // the legacy APIs, and twice.
         var drs = new FakeDrs();
         drs.Apps["DarkSoulsIII.exe"] = "Dark Souls III";
         drs.Apps["explorer.exe"] = "Windows Explorer";
@@ -140,7 +201,10 @@ public sealed class FrameGenTests : IDisposable
               {"exe":"explorer.exe","profile":"Windows Explorer","createdProfile":false,"values":[{"id":2966652096,"value":1},{"id":2966161525,"value":7}]},
               {"exe":"DarkSoulsIII.exe","profile":"Windows Explorer","createdProfile":true,"values":[{"id":2966652096,"value":1},{"id":2966161525,"value":7}]},
               {"exe":"DarkSoulsIII.exe","profile":"Dark Souls III","createdProfile":false,"values":[{"id":11037647,"value":1},{"id":2966161525,"value":7}]},
-              {"exe":"DarkSoulsIII.exe","profile":"Dark Souls III","createdProfile":false,"values":[{"id":2966652096,"value":4096},{"id":2966161525,"value":7}]}
+              {"exe":"DarkSoulsIII.exe","profile":"Dark Souls III","createdProfile":false,"values":[{"id":2966652096,"value":4096},{"id":2966161525,"value":7}]},
+              {"exe":"DarkSoulsIII.exe","profile":"Dark Souls III","createdProfile":false,"values":[{"id":390467,"value":16}]},
+              {"exe":"DarkSoulsIII.exe","profile":"Dark Souls III","createdProfile":false,"values":[{"id":390467,"value":2},{"id":2966161525,"value":7}]},
+              {"exe":"DarkSoulsIII.exe","profile":"Dark Souls III","createdProfile":false,"values":[{"id":390467,"value":2},{"id":390467,"value":2}]}
             ]
             """);
         FrameGen.RestoreLeftovers(() => drs, RestorePath);
@@ -167,7 +231,7 @@ public sealed class FrameGenTests : IDisposable
     {
         var drs = new FakeDrs();
         var r = FrameGenTask.Request(Game.Ds2, true, TimeSpan.FromSeconds(5), () => { FrameGenSync.Run(_dir, () => drs); return true; }, _dir);
-        Assert.True(r is { Ok: true, Enable: 1u });
+        Assert.True(r is { Ok: true, Enable: 2u, EnableId: FrameGen.SmoothMotion });
         Assert.Equal(FrameGen.OwnProfileName(Game.Ds2), r!.Profile);
     }
 

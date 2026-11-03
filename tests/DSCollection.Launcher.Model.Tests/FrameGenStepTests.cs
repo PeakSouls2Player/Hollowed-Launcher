@@ -56,6 +56,42 @@ public sealed class FrameGenStepTests
     }
 
     [Fact]
+    public async Task Already_on_in_nvidia_app_boots_without_asking_and_restores_nothing()
+    {
+        int asked = 0;
+        var step = new FrameGenStep(On, () => null, (_, _) => { asked++; return null; },
+            _ => new FrameGenState(SmoothMotionState.On, "Dark Souls III", FrameGen.SmoothMotion, 2, "0x5F543 = 2"));
+        Assert.Equal("Smooth Motion already on in NVIDIA App (0x5F543 = 2)", (await ((IPreLaunchStep)step).RunAsync(Ds3, default)).Message);
+        Assert.Equal("Smooth Motion: nothing to restore", (await ((IPostExitStep)step).RunAsync(Ds3, default)).Message);
+        Assert.Equal(0, asked);
+    }
+
+    [Fact]
+    public async Task A_driver_that_refuses_every_candidate_makes_the_toggle_read_only_until_one_works()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"framegen-unavailable-{Guid.NewGuid():N}.json");
+        try
+        {
+            var answer = new FrameGenResult("n", false, $"{FrameGen.Unavailable} (the driver refused 0x5F543=2; legacy 0xB0D384C0=1)");
+            var step = new FrameGenStep(On, () => null, (_, _) => answer, _ => null, path);
+            var r = await ((IPreLaunchStep)step).RunAsync(Ds3, default);
+            Assert.True(r.Ok);
+            Assert.StartsWith("Smooth Motion not applied: unavailable: turn on Smooth Motion for this game in NVIDIA App", r.Message);
+
+            static FrameGenState Off(Game _) => new(SmoothMotionState.Off, "Dark Souls III", FrameGen.SmoothMotion, null, "not set");
+            Assert.Equal(new FrameGenToggle(false, "Off", "turn on Smooth Motion for this game in NVIDIA App"),
+                FrameGenStep.ToggleFor(Game.Ds3, Off, () => null, path));
+            Assert.Equal(new FrameGenToggle(true, "Off", null), FrameGenStep.ToggleFor(Game.Ds2, Off, () => null, path));
+            Assert.Equal(new FrameGenToggle(false, "Off", "needs one-time setup"), FrameGenStep.ToggleFor(Game.Ds2, Off, () => "needs one-time setup", path));
+
+            answer = new FrameGenResult("n", true, "on in profile \"Dark Souls III\" (0x5F543=2)");
+            await ((IPreLaunchStep)step).RunAsync(Ds3, default);
+            Assert.True(FrameGenStep.ToggleFor(Game.Ds3, Off, () => null, path).Editable);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void Settings_round_trip_with_dsr_ds2_ds3_keys()
     {
         string path = Path.Combine(Path.GetTempPath(), $"framegen-{Guid.NewGuid():N}.json");

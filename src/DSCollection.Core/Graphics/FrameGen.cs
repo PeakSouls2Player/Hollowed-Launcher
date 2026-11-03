@@ -4,23 +4,62 @@ using DSCollection.Core.Model;
 
 namespace DSCollection.Core.Graphics;
 
+/// <summary>Smooth Motion in a game's driver profile, as <see cref="FrameGen.ReadState"/> reads it from the saved database.</summary>
+public enum SmoothMotionState { Unknown, Off, On }
+
+/// <summary><see cref="FrameGen.ReadState"/>'s answer: the state, and the profile, setting and value it came from.</summary>
+public sealed record FrameGenState(SmoothMotionState State, string? Profile, uint? SettingId, uint? Value, string Detail)
+{
+    /// <summary>For the Settings page: "On in NVIDIA App", "Off" or "Unknown".</summary>
+    public string Label => State switch
+    {
+        SmoothMotionState.On => "On in NVIDIA App",
+        SmoothMotionState.Off => "Off",
+        _ => "Unknown",
+    };
+}
+
 /// <summary>
 /// NVIDIA Smooth Motion (driver frame generation, RTX 40/50) for one Collection boot. The game's driver profile gets
-/// Smooth Motion on with DX11 allowed just before the game starts, and its previous values back after it exits. The
-/// previous values are kept in %LocalAppData%\DSCollection\framegen-restore.json until then, so a launcher that died
-/// mid-session puts them back on its next start (<see cref="RestoreLeftovers"/>). Nothing is written to the game folders.
-/// Setting ids from Profile Inspector's CustomSettingNames.xml. The driver takes these two settings from an elevated
-/// process only (NVAPI -137 otherwise), so the launcher goes through <see cref="FrameGenTask"/> (docs/framegen.md).
+/// Smooth Motion on just before the game starts, and its previous values back after it exits. The previous values are
+/// kept in %LocalAppData%\DSCollection\framegen-restore.json until then, so a launcher that died mid-session puts them
+/// back on its next start (<see cref="RestoreLeftovers"/>). Nothing is written to the game folders. Which setting turns
+/// it on depends on the driver, so <see cref="Candidates"/> are tried in order and the first the driver takes is kept.
+/// The driver takes these settings from an elevated process only (NVAPI -137 otherwise), so the launcher goes through
+/// <see cref="FrameGenTask"/> (docs/framegen.md).
 /// </summary>
 public static class FrameGen
 {
+    /// <summary>Smooth Motion enable on driver 617: NVIDIA App writes 2 (user-set) when it turns it on. Hidden from NVAPI's
+    /// EnumSettings and GetSetting; <see cref="DrsDatabase"/> reads it.</summary>
+    public const uint SmoothMotion = 0x0005F543;
+    /// <summary>Profile Inspector's "Smooth Motion - Enable" (CustomSettingNames.xml). Gone on driver 617 (SetSetting -160).</summary>
     public const uint SmoothMotionEnable = 0xB0D384C0;
-    /// <summary>Bit mask: 0x1 DX12, 0x2 DX11, 0x4 Vulkan. The driver's default is 0x7 (all).</summary>
+    /// <summary>Bit mask: 0x1 DX12, 0x2 DX11, 0x4 Vulkan. The driver's default is 0x7 (all). Goes with <see cref="SmoothMotionEnable"/>.</summary>
     public const uint SmoothMotionApis = 0xB0CC0875;
     public const uint AllowDx11 = 0x2, AllApis = 0x7;
 
-    /// <summary>The only settings this ever writes, and the most each may hold.</summary>
-    static readonly Dictionary<uint, uint> Touched = new() { [SmoothMotionEnable] = 1, [SmoothMotionApis] = AllApis };
+    /// <summary>What every failed apply says, and what the Settings page shows when the launcher can't turn it on.</summary>
+    public const string UnavailableHint = "turn on Smooth Motion for this game in NVIDIA App";
+    public const string Unavailable = "unavailable: " + UnavailableHint;
+
+    /// <summary>One setting a candidate writes: <see cref="Value"/>, or with <see cref="Merge"/> the profile's value
+    /// (<see cref="Max"/> when it has none) with <see cref="Value"/>'s bits added. <see cref="Max"/> also bounds what a
+    /// restore may write back.</summary>
+    public sealed record SettingWrite(uint Id, uint Value, uint Max, bool Merge = false);
+
+    /// <summary>One way to turn Smooth Motion on: its writes, the first of them being the enable itself.</summary>
+    public sealed record EnableCandidate(string Name, SettingWrite[] Writes)
+    {
+        public uint EnableId => Writes[0].Id;
+    }
+
+    /// <summary>Tried in order on apply; the first one the driver takes is used and recorded for the restore.</summary>
+    public static readonly EnableCandidate[] Candidates =
+    [
+        new("0x5F543=2", [new(SmoothMotion, 2, 0xF)]),
+        new("legacy 0xB0D384C0=1", [new(SmoothMotionEnable, 1, 1), new(SmoothMotionApis, AllowDx11, AllApis, Merge: true)]),
+    ];
 
     public static string DefaultDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DSCollection");
@@ -49,6 +88,44 @@ public static class FrameGen
     /// <summary>Whether the one-time setup (the elevated scheduled task) is in place; without it the launcher boots without frame gen.</summary>
     public static bool IsTaskInstalled() => FrameGenTask.IsInstalled();
 
+    /// <summary>Whether an apply message says no candidate worked (the player has to use NVIDIA App).</summary>
+    public static bool IsUnavailable(string? message) => message?.StartsWith(Unavailable, StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// Read-only: whether Smooth Motion is on in <paramref name="game"/>'s driver profile, from the saved driver database
+    /// (NVAPI does not show 0x5F543). Needs no elevation. Unknown without an NVIDIA driver or a readable database.
+    /// </summary>
+    public static FrameGenState ReadState(Game game, Func<IDrsSession?>? open = null, Func<byte[]?>? readDb = null)
+    {
+        string exe = ExeOf(game);
+        string? profile;
+        using (var drs = (open ?? NvDrs.Open)())
+        {
+            if (drs == null) return new FrameGenState(SmoothMotionState.Unknown, null, null, null, "no NVIDIA driver");
+            profile = drs.FindAppProfile(exe);
+        }
+        if (profile == null) return new FrameGenState(SmoothMotionState.Off, null, null, null, $"{exe} has no driver profile");
+        return StateOf(profile, (readDb ?? (() => DrsDatabase.ReadCurrent()))());
+    }
+
+    /// <summary>
+    /// The state of <paramref name="profile"/> in a database: the first candidate the database knows at all decides, so a
+    /// stale legacy value never counts on a driver that has 0x5F543.
+    /// </summary>
+    public static FrameGenState StateOf(string profile, byte[]? db)
+    {
+        if (db == null) return new FrameGenState(SmoothMotionState.Unknown, profile, null, null, "the driver database could not be read");
+        foreach (var c in Candidates)
+        {
+            if (DrsDatabase.Find(db, profile, c.EnableId) is { } r)
+                return new FrameGenState(r.Value != 0 ? SmoothMotionState.On : SmoothMotionState.Off, profile, r.Id, r.Value,
+                    $"0x{r.Id:X} = {r.Value}{(r.UserSet ? "" : " (driver default)")}");
+            if (DrsDatabase.Records(db, c.EnableId).Any())
+                return new FrameGenState(SmoothMotionState.Off, profile, c.EnableId, null, $"0x{c.EnableId:X} not set");
+        }
+        return new FrameGenState(SmoothMotionState.Off, profile, null, null, "no Smooth Motion setting in the database");
+    }
+
     /// <summary>One value as it was before the boot: null when the profile had none of its own (restore deletes it).</summary>
     public sealed record SavedValue(uint Id, uint? Value);
 
@@ -76,7 +153,9 @@ public static class FrameGen
     /// <summary>
     /// Turns Smooth Motion on in <paramref name="game"/>'s driver profile when <paramref name="enabled"/>; off leaves the
     /// profile alone. Leftovers from an earlier boot of the same exe are put back first, so the recorded values are the
-    /// player's own.
+    /// player's own. Each of <see cref="Candidates"/> is recorded, written and saved in turn; one the driver refuses is
+    /// undone before the next is tried. When none is taken the profile is as it was and the message is
+    /// <see cref="Unavailable"/>.
     /// </summary>
     public static Token ApplyForBoot(Game game, bool enabled, Func<IDrsSession?>? open = null, string? restorePath = null)
     {
@@ -96,19 +175,30 @@ public static class FrameGen
             if (!drs.CreateAppProfile(profile, exe)) return new Token(null, $"could not create a driver profile for {exe}; left off", open, restorePath);
             created = true;
         }
-        var saved = Touched.Keys.Select(id => new SavedValue(id, drs.Get(profile, id) is { UserSet: true } v ? v.Value : null)).ToList();
-        // Recorded before anything changes, so a crash between here and Save never loses the player's values.
-        var entries = Load(restorePath);
-        entries.Add(new Entry(exe, profile, created, saved));
-        Store(restorePath, entries);
-
-        uint apis = ((saved[1].Value ?? AllApis) | AllowDx11) & AllApis;
-        if (!drs.Set(profile, SmoothMotionEnable, 1) || !drs.Set(profile, SmoothMotionApis, apis) || !drs.Save())
+        var refused = new List<string>();
+        foreach (var c in Candidates)
         {
-            RestoreEntries(drs, restorePath, e => e.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase));
-            return new Token(null, $"the driver refused the Smooth Motion settings for {exe}{Why(drs)}; left off", open, restorePath);
+            var saved = c.Writes.Select(w => new SavedValue(w.Id, drs.Get(profile, w.Id) is { UserSet: true } v ? v.Value : null)).ToList();
+            // Recorded before anything changes, so a crash between here and Save never loses the player's values.
+            var entry = new Entry(exe, profile, created, saved);
+            var entries = Load(restorePath);
+            entries.Add(entry);
+            Store(restorePath, entries);
+
+            var values = c.Writes.Zip(saved, (w, s) => (w.Id, Value: w.Merge ? ((s.Value ?? w.Max) | w.Value) & w.Max : w.Value)).ToList();
+            if (values.All(v => drs.Set(profile, v.Id, v.Value)) && drs.Save())
+                return new Token(exe, $"on in profile \"{profile}\" ({string.Join(", ", values.Select(v => $"0x{v.Id:X}={v.Value}"))})", open, restorePath);
+
+            refused.Add($"{c.Name}{Why(drs)}");
+            // Undo just what this candidate wrote; the profile stays for the next one.
+            foreach (var s in saved) _ = s.Value is uint old ? drs.Set(profile, s.Id, old) : drs.Delete(profile, s.Id);
+            entries = Load(restorePath);
+            entries.RemoveAll(e => e.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase) && e.Values.Select(v => v.Id).SequenceEqual(saved.Select(v => v.Id)));
+            Store(restorePath, entries);
         }
-        return new Token(exe, $"on in profile \"{profile}\" (APIs 0x{apis:X})", open, restorePath);
+        if (created) drs.DeleteProfile(profile);
+        drs.Save();
+        return new Token(null, $"{Unavailable} (the driver refused {string.Join("; ", refused)})", open, restorePath);
     }
 
     /// <summary>For launcher startup: puts back every boot's values that were never restored.</summary>
@@ -126,13 +216,15 @@ public static class FrameGen
 
     /// <summary>
     /// Whether a restore entry is one <see cref="ApplyForBoot"/> could have written. The file is user-writable and the
-    /// restore may run elevated, so nothing outside the three exes' own profiles and the two settings is ever touched.
+    /// restore may run elevated, so nothing outside the three exes' own profiles and exactly one candidate's settings,
+    /// each within its range, is ever touched.
     /// </summary>
     static bool IsValid(Entry e, IDrsSession drs)
     {
-        if (GameOfExe(e.Exe) is not Game game || e.Values == null || e.Values.Count != Touched.Count) return false;
-        if (!e.Values.All(v => Touched.TryGetValue(v.Id, out uint max) && (v.Value ?? 0) <= max)) return false;
-        if (e.Values.Select(v => v.Id).Distinct().Count() != Touched.Count) return false;
+        if (GameOfExe(e.Exe) is not Game game || e.Values == null) return false;
+        var writes = Candidates.FirstOrDefault(c => c.Writes.Length == e.Values.Count
+            && c.Writes.All(w => e.Values.Count(v => v.Id == w.Id) == 1))?.Writes;
+        if (writes == null || !e.Values.All(v => (v.Value ?? 0) <= writes.First(w => w.Id == v.Id).Max)) return false;
         return e.CreatedProfile ? e.Profile == OwnProfileName(game) : e.Profile == drs.FindAppProfile(e.Exe);
     }
 
@@ -165,6 +257,7 @@ public static class FrameGen
     static string Why(IDrsSession drs) => drs switch
     {
         NvDrs { LastError: -137 } => " (NVAPI_INVALID_USER_PRIVILEGE: Smooth Motion settings need administrator rights)",
+        NvDrs { LastError: -160 } => " (NVAPI_SETTING_NOT_FOUND)",
         NvDrs { LastError: not 0 } n => $" (NVAPI status {n.LastError})",
         _ => "",
     };

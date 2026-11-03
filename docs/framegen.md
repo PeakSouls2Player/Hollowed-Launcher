@@ -7,13 +7,38 @@ launches never use it.
 
 Nothing goes into the game folders. Only the game exe's NVIDIA driver profile changes, and only for the boot:
 
-1. Before the game starts, the Frame generation step records the profile's current values in
-   `%LocalAppData%\DSCollection\framegen-restore.json`. It then sets Smooth Motion - Enable (`0xB0D384C0`) to 1 and
-   adds DX11 (`0x2`) to Smooth Motion - Enabled APIs (`0xB0CC0875`). The setting ids come from Profile Inspector's
-   `CustomSettingNames.xml`.
-2. After the game exits, the step puts the recorded values back. A setting the profile did not have before is deleted
+1. Before the game starts, the Frame generation step reads the profile's Smooth Motion state (see Detection). When
+   NVIDIA App already has it on for the game, the step does nothing more and nothing is restored afterwards.
+2. Otherwise it tries each entry of `FrameGen.Candidates` in order, keeping the first one the driver takes:
+   - `0x0005F543` = 2: what NVIDIA App writes on driver 617.42 (user-set, flags 0x1002 in the raw database). NVAPI's
+     EnumSettings and GetSetting don't show this id.
+   - legacy: Smooth Motion - Enable (`0xB0D384C0`) = 1 with DX11 (`0x2`) added to Smooth Motion - Enabled APIs
+     (`0xB0CC0875`), the ids in Profile Inspector's `CustomSettingNames.xml`. Driver 617 refuses `0xB0D384C0` (`-160`,
+     NVAPI_SETTING_NOT_FOUND).
+
+   Before writing a candidate, the step records the profile's current values for exactly that candidate's settings in
+   `%LocalAppData%\DSCollection\framegen-restore.json`. If the driver refuses a write or the save, that candidate's
+   values are put back and its entry is dropped before the next one is tried. If every candidate is refused, the profile
+   is left as it was, the step's message starts with `unavailable: turn on Smooth Motion for this game in NVIDIA App`,
+   and the game boots without it. The game is then listed in `framegen-unavailable.json` and Settings shows read-only
+   status, until an apply works again.
+3. After the game exits, the step puts the recorded values back. A setting the profile did not have before is deleted
    again. A profile the step had to create (`DSCollection - <exe>`, when the driver has none for the exe) is removed.
-3. If the launcher died mid-session, `FrameGenStep.RecoverAtStartup()` puts the values back on its next start.
+4. If the launcher died mid-session, `FrameGenStep.RecoverAtStartup()` puts the values back on its next start.
+
+## Detection
+
+`FrameGen.ReadState(game)` is read-only and needs no elevation. It finds the exe's profile through NVAPI, then reads
+the saved driver database (`C:\ProgramData\NVIDIA Corporation\Drs\nvdrsdb0.bin` or `nvdrsdb1.bin`; `nvdrssel.bin`
+says which) with `DrsDatabase`. On 617.42 a profile there is a header `53 00 | u16 | u32 | record count | name
+offset`, then its records (`A4 00 10 00 | id | flags | value` for a dword, `A5 00 | size | ...` for a string), then the
+name in UTF-16. The first candidate the database knows at all decides: with a nonzero value the state is On (shown as
+"On in NVIDIA App"), with zero or no record in the profile it is Off. No driver or no readable database means Unknown.
+A stale legacy value is ignored on a driver that has `0x5F543`. `NvDrs.Get` falls back to the same reader for ids that
+GetSetting hides, so the restore file records NVIDIA App's own value and puts it back instead of deleting it.
+
+For the Settings page, `FrameGenStep.ToggleFor(game)` returns `FrameGenToggle(Editable, State, Hint)`: read-only with
+`FrameGenStep.Unavailable()`'s reason, or with the NVIDIA App hint once the driver refused every candidate.
 
 Smooth Motion adds input latency on top of a 60 fps base, and these games have no Reflex, so it stays a per-game choice.
 Don't combine it with fps-unlock mods.
@@ -47,8 +72,8 @@ The request and restore files are user-writable, so the elevated side trusts not
 
 - A request only picks one of the three games and apply or restore. Paths, profiles and setting ids never come from it.
 - A restore entry is used only if it names one of the three exes and that exe's own driver profile (or the
-  `DSCollection - <exe>` profile it created). It must hold exactly the two Smooth Motion settings, each within range
-  (Enable 0-1, APIs 0-7). Any other entry is dropped unread.
+  `DSCollection - <exe>` profile it created). It must hold exactly one candidate's settings, each within range
+  (`0x5F543` 0-15; legacy Enable 0-1, APIs 0-7). Any other entry is dropped unread.
 - Results and the restore file are written under a new random name and renamed into place, so a link left in their
   place is replaced, never written through. Nothing is read or written when the DSCollection folder or the request file
   is a link.
@@ -75,7 +100,7 @@ src\dsc\bin\Debug\net10.0\dsc.exe framegen install-task
 ## Checking it
 
 ```
-dsc framegen status [dsr|ds2|ds3]               GPU, task, and each profile's Smooth Motion values
+dsc framegen status [dsr|ds2|ds3]               GPU, task, each profile's state (On/Off/Unknown) and candidate values
 dsc framegen request apply|restore <game>       through the task, as the launcher does it
 dsc framegen on|off <game>                      directly; works from an elevated prompt only
 ```
