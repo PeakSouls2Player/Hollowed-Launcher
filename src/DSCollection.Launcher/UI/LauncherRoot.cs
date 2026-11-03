@@ -31,7 +31,7 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.9.0-beta";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Appearance", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
     static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f, 0.5f];
 
@@ -258,6 +258,11 @@ public partial class LauncherRoot : Control
             () => SetPlayMode(PlayMode.Collection));
         respec.AddChild(_respecCover);
         _respecCover.Visible = _settings.PlayMode == PlayMode.Classic;
+
+        // Character > Appearance: each world's own look (face, hair, colours, body), written into that world's save only.
+        var appearance = new DSCollection.Launcher.UI.Looks.AppearancePage(_roster, _settings) { ReduceMotion = _ui.ReduceMotion };
+        appearance.Saved += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        AddPage(appearance);
 
         // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);

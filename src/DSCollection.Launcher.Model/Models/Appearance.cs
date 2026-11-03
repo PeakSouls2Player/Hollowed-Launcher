@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using DSCollection.Core.Games.Ds3;
 using DSCollection.Core.Model;
+using Ds3LookPart = DSCollection.Core.Games.Looks.Ds3Look.Part;
 
 namespace DSCollection.Launcher.Model.Models;
 
@@ -84,12 +85,40 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     }
 
     /// <summary>
+    /// Shows <paramref name="character"/> with <paramref name="look"/> from now on (the Appearance page's live preview and
+    /// the look it saved). Null puts back <paramref name="saved"/>, the look read with the save.
+    /// </summary>
+    public static void Preview(GameCharacter character, Appearance? look, Appearance? saved = null)
+    {
+        if ((look ?? saved) is { } a) Known.AddOrUpdate(character, a);
+        else Known.Remove(character);
+    }
+
+    /// <summary>
+    /// The look of a DS3 save's FACE block and body type (<see cref="Ds3Look"/>): part ids, colours, and Type B drawn as the
+    /// female body. Null when a part id is outside the creator's range.
+    /// </summary>
+    public static Appearance? FromDs3Look(DSCollection.Core.Games.Looks.Ds3Look l)
+    {
+        int[] ids = [l[Ds3LookPart.Face], l[Ds3LookPart.Hair], l[Ds3LookPart.EyeL], l[Ds3LookPart.EyeR], l[Ds3LookPart.Brow], l[Ds3LookPart.Beard]];
+        if (ids.Any(v => v is < 0 or > 199)) return null;
+        Rgb C(Ds3LookPart p) { var c = l.ColorOf(p); return new Rgb(c.R, c.G, c.B); }
+        return new Appearance(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5],
+            C(Ds3LookPart.Face), C(Ds3LookPart.Hair), C(Ds3LookPart.EyeL), C(Ds3LookPart.EyeR), C(Ds3LookPart.Brow), C(Ds3LookPart.Beard))
+        { Female = l.BodyType == DSCollection.Core.Games.Looks.Ds3Look.TypeB };
+    }
+
+    /// <summary>
     /// Reads the FACE block of a DS3 slot. Layout (after "FACE", version, size, padding): nine u32 part ids (face,
     /// hair, left eye, right eye, eyebrows, beard, accessory, decal, eyelashes), then nine RGBA colours in the same
     /// order except the first is skin; then FaceParam's shape bytes. Checked against FaceParam rows and two saves.
     /// </summary>
     public static Appearance? ReadDs3(byte[] slotData)
     {
+        // The FACE block and the body type together (a Type B character is drawn on the female body).
+        try { return FromDs3Look(DSCollection.Core.Games.Looks.Ds3Look.Read(slotData)); }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException) { }
+
         Ds3SlotLayout layout;
         try { layout = Ds3SlotLayout.Parse(slotData); }
         catch (InvalidDataException) { return null; }
