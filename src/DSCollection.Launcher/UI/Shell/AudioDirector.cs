@@ -55,7 +55,7 @@ public partial class AudioDirector : Node
     public void ApplyVolumes(UiSettings ui)
     {
         SetBus("Master", ui.MasterVolume);
-        _musicLinear = ui.MusicVolume;
+        _musicLinear = ui.MusicOn ? ui.MusicVolume : 0;
         ApplyDuck(_duck);
         SetBus("Effects", ui.EffectsVolume);
         _ambienceOn = ui.BonfireAmbience;

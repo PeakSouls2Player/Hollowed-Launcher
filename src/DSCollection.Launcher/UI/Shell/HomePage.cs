@@ -20,6 +20,12 @@ public partial class HomePage : Control
     /// <summary>The play mode chip under Travel was pressed: open "How will you play?".</summary>
     public event Action? PlayModeChooserRequested;
 
+    /// <summary>The music switch or slider moved (already saved to <see cref="Sound"/>).</summary>
+    public event Action? SoundChanged;
+
+    /// <summary>The shell's preferences, for the music switch and slider at the top right. Set by LauncherRoot.</summary>
+    public UiSettings Sound { get; set; } = new();
+
     /// <summary>The launcher is up over a running game (the in-game overlay, F1). Set by LauncherRoot.Overlay.</summary>
     public bool InGame { get; set; }
 
@@ -78,6 +84,15 @@ public partial class HomePage : Control
         CharacterSlot = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         row.AddChild(CharacterSlot);
         row.AddChild(BuildCard());
+
+        // Music on or off (a lyre, top right); its volume slider shows while the pointer is on it.
+        var music = new MusicToggle(Sound);
+        music.Changed += () => SoundChanged?.Invoke();
+        AddChild(music);
+        music.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        music.GrowHorizontal = GrowDirection.Begin;
+        music.OffsetRight = -40;
+        music.OffsetTop = 20;
 
         // Over everything else on the page.
         _guide = new PlayModeGuidePanel(g => GuideFor(g));

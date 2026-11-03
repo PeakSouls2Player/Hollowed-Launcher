@@ -214,6 +214,8 @@ public partial class LauncherRoot : Control
         _home.EquipmentRequested += () => GoTo(1);
         _home.GuideFor = PlayModeGuideOf;
         WireContinue();
+        _home.Sound = _ui;
+        _home.SoundChanged += ApplyUi;
         _home.ShowPlayMode(_settings.PlayMode);
         _home.PlayModeChosen += mode =>
         {

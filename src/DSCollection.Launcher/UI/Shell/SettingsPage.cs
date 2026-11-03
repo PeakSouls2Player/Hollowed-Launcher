@@ -65,7 +65,9 @@ public partial class SettingsPage : Control
 
         var sound = Section(left, "Sound");
         Slider(sound, "Master", _ui.MasterVolume, v => _ui.MasterVolume = v);
-        Slider(sound, "Music", _ui.MusicVolume, v => _ui.MusicVolume = v);
+        var musicSlider = Slider(sound, "Music", _ui.MusicVolume, v => _ui.MusicVolume = v);
+        // Home's music slider moves the same value.
+        VisibilityChanged += () => { if (IsVisibleInTree()) musicSlider.Value = _ui.MusicVolume; };
         Slider(sound, "Effects", _ui.EffectsVolume, v => _ui.EffectsVolume = v);
         Toggle(sound, "Bonfire crackle", _ui.BonfireAmbience, v => _ui.BonfireAmbience = v);
         MusicLock(sound);
@@ -310,7 +312,7 @@ public partial class SettingsPage : Control
         }
     }
 
-    void Slider(VBoxContainer box, string label, float value, Action<float> set)
+    HSlider Slider(VBoxContainer box, string label, float value, Action<float> set)
     {
         var row = Ui.HBox(16);
         var name = Ui.Label(label, "BodyLabel");
@@ -324,6 +326,7 @@ public partial class SettingsPage : Control
         row.AddChild(s);
         row.AddChild(pct);
         box.AddChild(row);
+        return s;
     }
 
     void PathRow(VBoxContainer box, string label, Func<string> current, Action<string> set, bool folder)

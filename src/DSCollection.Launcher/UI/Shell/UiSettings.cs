@@ -48,6 +48,8 @@ public sealed class UiSettings
     public Dictionary<Pad.PadButton, Key> KeyMap { get; set; } = new();
     public float MasterVolume { get; set; } = 0.8f;
     public float MusicVolume { get; set; } = 0.7f;
+    /// <summary>Home's music switch; off silences the music and keeps its volume for when it comes back on.</summary>
+    public bool MusicOn { get; set; } = true;
     public float EffectsVolume { get; set; } = 0.6f;
     /// <summary>One world's music everywhere (Settings, Sound); null: each world plays its own, crossfaded as you switch.</summary>
     public DSCollection.Core.Model.Game? MusicLock { get; set; }
