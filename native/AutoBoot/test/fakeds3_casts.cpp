@@ -1,15 +1,23 @@
-// Offline test for dscboot's DS3 casts per spell, built as DarkSoulsIII.exe and run under Wine.
-// It plants the WorldChrMan and GameDataMan patterns, a player data module (HP/FP), a
+// Offline test for dscboot's DS3 casts per spell, built as DarkSoulsIII.exe and run under Wine or Windows.
+// It plants the WorldChrMan, GameDataMan and Loading patterns, a player data module (HP/FP), a
 // PlayerGameData with attributes and an attunement block, then plays a script: cast until the
 // spell is out, switch spells, rest, die. Exit code 0 = every check passed.
+// Arguments (any order):
+//   selftest   also turn on [casts] self_test; the fake starts on its loading card (loading flag on) and the
+//              self-test must wait for it (casts-test4, 2026-11-03), then report without sending input (no window).
+//   twocopies  a stale second copy of the block (identical, never changes) sits next to the live one: FP is left
+//              alone until the live copy's selected record changes, then only the live copy counts.
+//   stuck      with twocopies + selftest: nothing ever changes, so the self-test reports "block not resolved".
 #include <windows.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string_view>
 
 static uintptr_t g_worldChrMan = 0, g_gameDataMan = 0;
 static uint8_t g_wcm[0x100], g_playerIns[0x2000], g_bag[0x40], g_data[0x200];
 static uint8_t g_gdm[0x40], g_pgd[0x3000];
+static uint8_t g_loading[16];  // int32 loading flag: dscboot reads it one byte before the address the pattern resolves to
 
 static uint8_t g_code[] = {
     // WorldChrMan: 48 8b 0d rel32 | 45 33 c0 48 8d 55 e7 e8 rel32 0f 2f 73 70 72 0d f3 x8 0f 11 43 70
@@ -18,11 +26,14 @@ static uint8_t g_code[] = {
     0xcc, 0xcc,
     // GameDataMan (offset 40): 48 8b 05 rel32 48 85 c0 xx xx 48 8b 40 xx c3
     0x48, 0x8b, 0x05, 0, 0, 0, 0, 0x48, 0x85, 0xc0, 0x74, 0x05, 0x48, 0x8b, 0x40, 0x10, 0xc3,
+    // Loading (offset 57): c6 05 rel32 imm8 | e8 rel32 84 c0 0f 94 c0 e9
+    0xc6, 0x05, 0, 0, 0, 0, 0x00, 0xe8, 1, 2, 3, 4, 0x84, 0xc0, 0x0f, 0x94, 0xc0, 0xe9, 0xcc,
 };
 
-static void SetRel(int at, const void* target) {
-    int32_t rel = (int32_t)((intptr_t)target - (intptr_t)(g_code + at + 7));
-    memcpy(g_code + at + 3, &rel, 4);
+// A rip-relative operand: rel32 at code[at + relAt], relative to the end of the instruction (at + len).
+static void SetRel(int at, const void* target, int relAt = 3, int len = 7) {
+    int32_t rel = (int32_t)((intptr_t)target - (intptr_t)(g_code + at + len));
+    memcpy(g_code + at + relAt, &rel, 4);
 }
 
 template <class T> static void Put(uint8_t* base, int off, T v) { memcpy(base + off, &v, sizeof(v)); }
@@ -46,9 +57,25 @@ static void Check(bool ok, const char* what) {
     if (!ok) g_failed++;
 }
 
+static bool HasArg(int argc, char** argv, const char* a) {
+    for (int i = 1; i < argc; i++)
+        if (strcmp(argv[i], a) == 0) return true;
+    return false;
+}
+
+// The self-test report (written once the self-test finishes), or "" before.
+static std::string_view ReadReport(char* buf, size_t size) {
+    buf[0] = 0;
+    if (FILE* r = fopen("selftest\\casts-report.txt", "rb")) {
+        size_t n = fread(buf, 1, size - 1, r);
+        buf[n] = 0;
+        fclose(r);
+    }
+    return buf;
+}
+
 int main(int argc, char** argv) {
-    // "selftest": also turn on [casts] self_test. The fake has no window, so it must report and send no input.
-    const bool selftest = argc > 1 && strcmp(argv[1], "selftest") == 0;
+    const bool selftest = HasArg(argc, argv, "selftest"), two = HasArg(argc, argv, "twocopies"), stuck = HasArg(argc, argv, "stuck");
     // pointer chain [[[WorldChrMan]+0x80]+0x1F90]+0x18 -> data; [[GameDataMan]+0x10] -> PlayerGameData
     g_worldChrMan = (uintptr_t)g_wcm;
     Put<uintptr_t>(g_wcm, 0x80, (uintptr_t)g_playerIns);
@@ -58,17 +85,20 @@ int main(int argc, char** argv) {
     Put<uintptr_t>(g_gdm, 0x10, (uintptr_t)g_pgd);
     SetRel(0, &g_worldChrMan);
     SetRel(40, &g_gameDataMan);
+    SetRel(57, g_loading + 1, 2, 7);
+    Put<int32_t>(g_loading, 0, selftest ? 1 : 0);  // the self-test runs start on DS3's loading card
     memset(g_pgd, 0, sizeof(g_pgd));
     // HP 500/500, FP 93/93 (ATN 10), attributes VGR 10, ATN 10
     Put<int32_t>(g_data, 0xD8, 500); Put<int32_t>(g_data, 0xDC, 500);
     Put<int32_t>(g_data, 0xE4, 93); Put<int32_t>(g_data, 0xE8, 93); Put<int32_t>(g_data, 0xEC, 93);
     Put<int32_t>(g_pgd, 0x44, 10); Put<int32_t>(g_pgd, 0x48, 30);
     // attunement block at PlayerGameData+0x1240: Soul Arrow, Heal, 12 empty; selected 0
-    const int B = 0x1240;
+    const int B = 0x1240, S = 0x2400;  // S: the stale copy (twocopies)
     for (int k = 0; k < 14; k++) { Put<uint32_t>(g_pgd, B + 8 * k, 0xFFFFFFFF); Put<uint32_t>(g_pgd, B + 8 * k + 4, 0); }
     Put<uint32_t>(g_pgd, B, 1300000);
     Put<uint32_t>(g_pgd, B + 8, 3500000);
     Put<int32_t>(g_pgd, B + 14 * 8, 0);
+    if (two) memcpy(g_pgd + S, g_pgd + B, 14 * 8 + 4);
 
     FILE* t = fopen("dscboot-casts.tsv", "wb");
     fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n");
@@ -77,60 +107,84 @@ int main(int argc, char** argv) {
     fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\n%s", selftest ? "self_test=1\n" : "");
     fclose(ini);
     DeleteFileW(L"selftest\\casts-report.txt");
+    ULONGLONG start = GetTickCount64();
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKE LoadLibrary failed %lu\n", GetLastError()); return 2; }
 
     auto settle = [] { Sleep(60); };
     Sleep(1500);  // scans
-    // ATN 30: Soul Arrow 30 casts x 7 FP = 210, max 211
-    Check(Fp() == 210 && MaxFp() == 211, "Soul Arrow: FP = 30 casts x 7, max one above");
-    int casts = 0;
-    while (casts < 40 && Cast(7)) { casts++; settle(); }
-    Check(casts == 30, "Soul Arrow casts exactly 30 times");
-    // switch to Heal: its own 5 casts
-    Put<int32_t>(g_pgd, B + 14 * 8, 1);
-    settle(); settle();
-    Check(Fp() == 225 && MaxFp() == 226, "Heal: FP = 5 casts x 45");
-    int heals = 0;
-    while (heals < 10 && Cast(45)) { heals++; settle(); }
-    Check(heals == 5, "Heal casts exactly 5 times");
-    // back to Soul Arrow: still empty
-    Put<int32_t>(g_pgd, B + 14 * 8, 0);
-    settle(); settle();
-    Check(Fp() == 0 && !Cast(7), "Soul Arrow stays empty after switching back");
-    // rest: the game refills HP and FP to the real max
-    Put<int32_t>(g_data, 0xE8, 200); SetFp(200);
-    settle(); settle();
-    Check(Fp() == 210, "rest refills Soul Arrow");
-    Put<int32_t>(g_pgd, B + 14 * 8, 1);
-    settle(); settle();
-    Check(Fp() == 225, "rest refilled Heal too");
-    // death: the player goes away, comes back with full HP and FP
-    Cast(45); settle();
-    Put<uintptr_t>(g_wcm, 0x80, 0); Sleep(200);
-    Put<int32_t>(g_data, 0xE8, 200); SetFp(200);
-    Put<uintptr_t>(g_wcm, 0x80, (uintptr_t)g_playerIns);
-    settle(); settle();
-    Check(Fp() == 225, "respawn refills");
-    // ATN 50: Soul Arrow max = 30 x 1.25 = 38 (rounded); casts gained, not refilled
-    Put<int32_t>(g_pgd, B + 14 * 8, 0);
-    settle();
-    Cast(7); settle();  // 29 left
-    Put<int32_t>(g_pgd, 0x48, 50);
-    settle(); settle();
-    Check(Fp() == (29 + 8) * 7, "ATN 50: max 38 casts, the 8 gained are added");
-    if (selftest) {
-        // 8 s after the player is there, the report: it must find the block and press nothing
-        char report[4096] = {};
-        for (int i = 0; i < 40 && !report[0]; i++) {
-            Sleep(500);
-            if (FILE* r = fopen("selftest\\casts-report.txt", "rb")) {
-                fread(report, 1, sizeof(report) - 1, r);
-                fclose(r);
-            }
+    if (two) {
+        Check(Fp() == 93 && MaxFp() == 93, "two copies: FP left alone while both look like the block");
+        if (!selftest) {
+            Put<int32_t>(g_pgd, B + 14 * 8, 1);  // the player switches: only the live copy changes
+            settle(); settle(); settle();
+            Check(Fp() == 225 && MaxFp() == 226, "two copies: the copy whose selected record changed is adopted (Heal)");
+            Put<int32_t>(g_pgd, B + 14 * 8, 0);
+            settle(); settle();
+            Check(Fp() == 210, "two copies: back to Soul Arrow on the live copy");
+            Put<int32_t>(g_pgd, S + 14 * 8, 1);  // the stale copy changing later is not followed
+            settle(); settle();
+            Check(Fp() == 210, "two copies: a later change of the stale copy is ignored");
         }
+    } else {
+        // ATN 30: Soul Arrow 30 casts x 7 FP = 210, max 211
+        Check(Fp() == 210 && MaxFp() == 211, "Soul Arrow: FP = 30 casts x 7, max one above");
+        int casts = 0;
+        while (casts < 40 && Cast(7)) { casts++; settle(); }
+        Check(casts == 30, "Soul Arrow casts exactly 30 times");
+        // switch to Heal: its own 5 casts
+        Put<int32_t>(g_pgd, B + 14 * 8, 1);
+        settle(); settle();
+        Check(Fp() == 225 && MaxFp() == 226, "Heal: FP = 5 casts x 45");
+        int heals = 0;
+        while (heals < 10 && Cast(45)) { heals++; settle(); }
+        Check(heals == 5, "Heal casts exactly 5 times");
+        // back to Soul Arrow: still empty
+        Put<int32_t>(g_pgd, B + 14 * 8, 0);
+        settle(); settle();
+        Check(Fp() == 0 && !Cast(7), "Soul Arrow stays empty after switching back");
+        // rest: the game refills HP and FP to the real max
+        Put<int32_t>(g_data, 0xE8, 200); SetFp(200);
+        settle(); settle();
+        Check(Fp() == 210, "rest refills Soul Arrow");
+        Put<int32_t>(g_pgd, B + 14 * 8, 1);
+        settle(); settle();
+        Check(Fp() == 225, "rest refilled Heal too");
+        // death: the player goes away, comes back with full HP and FP
+        Cast(45); settle();
+        Put<uintptr_t>(g_wcm, 0x80, 0); Sleep(200);
+        Put<int32_t>(g_data, 0xE8, 200); SetFp(200);
+        Put<uintptr_t>(g_wcm, 0x80, (uintptr_t)g_playerIns);
+        settle(); settle();
+        Check(Fp() == 225, "respawn refills");
+        // ATN 50: Soul Arrow max = 30 x 1.25 = 38 (rounded); casts gained, not refilled
+        Put<int32_t>(g_pgd, B + 14 * 8, 0);
+        settle();
+        Cast(7); settle();  // 29 left
+        Put<int32_t>(g_pgd, 0x48, 50);
+        settle(); settle();
+        Check(Fp() == (29 + 8) * 7, "ATN 50: max 38 casts, the 8 gained are added");
+    }
+    if (selftest) {
+        char report[4096];
+        // still on the loading card 14 s in (the old self-test started 8 s after the player check): no report yet
+        while (GetTickCount64() - start < 14000) Sleep(250);
+        Check(ReadReport(report, sizeof(report)).empty(), "self_test waits while the loading flag is on");
+        Put<int32_t>(g_loading, 0, 0);
+        if (two && !stuck) {
+            Sleep(7000);  // world ready after 5 s of steady HP/FP; the self-test now waits for one copy to change
+            Put<int32_t>(g_pgd, B + 14 * 8, 1);
+        }
+        for (int i = 0; i < (stuck ? 180 : 80) && ReadReport(report, sizeof(report)).empty(); i++) Sleep(500);
         printf("%s", report);
-        Check(strstr(report, "attunement block found: 2 attuned spells") != nullptr, "self_test finds the 2 attuned spells");
-        Check(strstr(report, "no inputs sent") != nullptr, "self_test sends no input without the game in the foreground");
+        Check(strstr(report, "world ready: loading flag off") != nullptr, "self_test starts once the loading flag is off and HP/FP are steady");
+        if (stuck) {
+            Check(strstr(report, "NOTHING TESTED: block not resolved (2 candidate(s)") != nullptr, "self_test gives up when neither copy changes");
+        } else {
+            if (two) Check(strstr(report, "2 places look like the attunement block") != nullptr, "self_test reports the two copies");
+            Check(strstr(report, "attunement block found: 2 attuned spells") != nullptr,
+                  "self_test finds the 2 attuned spells");
+            Check(strstr(report, "no inputs sent") != nullptr, "self_test sends no input without the game in the foreground");
+        }
     }
     printf("FAKE done, %d failed\n", g_failed);
     return g_failed ? 1 : 0;

@@ -27,9 +27,26 @@ Estus across DSR, DS2 and DS3"), GearPort `Rules/spell-standard.tsv`.
 | HP +0xD8, max HP +0xDC, SP +0xF0/+0xF4 at `[[[WorldChrMan]+0x80]+0x1F90]+0x18` | observed by others | SoulsGym |
 | FP +0xE4, max FP +0xE8 | **inferred** from that layout (HP, max, base max, FP, max, base max, SP); checked at run time (FP ≤ max ≤ 5000) | — |
 | Attributes at `[GameDataMan]+0x10` +0x44 (VGR, ATN at +0x48) | observed by others | SoulsGym |
-| Attunement block: 14 × (u32 spell id, u32), then s32 selected | the save's layout (Ds3SlotLayout); its place in memory is **found by scan** (PlayerGameData +0..0x3000, and 0x200 into each object its first 0x1000 bytes point to); must match exactly once; empty = 0xFFFFFFFF | — |
+| Attunement block: 14 × (u32 spell id, u32), then s32 selected | the save's layout (Ds3SlotLayout); its place in memory is **found by scan** (PlayerGameData +0..0x3000, and 0x200 into each object its first 0x1000 bytes point to); one match is used; with several, the one whose selected record changes (below); empty = 0xFFFFFFFF | casts-test4 |
 | Rest refills FP to max with full HP | **inferred** | — |
 | Max FP stays as written between frames | **unknown**; the fallback mode covers it | — |
 
 Offline: `test/fakeds3_casts.cpp` under Wine, 9/9 checks. Not run in the real game yet. The first real session's
 `dscboot.log` lines starting `casts:` settle the unknowns (block offset, ready line, uses, rests).
+
+## Two copies of the attunement block, and the self-test's start (2026-11-03)
+
+casts-test4 (`GearPort\_transfer\casts-test4`, DS3 1.15.2, test.sl2 with 7 spells attuned, ATN 30):
+
+| Claim | Label | Evidence |
+|---|---|---|
+| With spells attuned the scan finds **two** places that look like the block | **OBSERVED** | dscboot.log every 2 s from 00:53: "casts: 2 places look like the attunement block; not trusting any". The old build did not log where they are |
+| What the two are | **UNKNOWN** (which offsets) / **INFERRED** (what) | Both hold the same 7 ids and selected 0 right after the load. Likely one is the live equip-magic data the game reads when it switches and casts, the other a copy made from the save on load (the Attune Spell menu's working list, or the last-saved snapshot). The new log line names both places (`PlayerGameData+0x...` or `[PlayerGameData+0x...]+0x...`) and which one changed, so the next run makes this OBSERVED |
+| Rule: the live block is the one whose selected record changes while every other candidate keeps its own | **INFERRED** rule, **OBSERVED** on the fake only | A spell switch writes the live selected record; a stale copy has no reason to follow at the same moment. `casts.cpp` (`Ambiguity`): with two or more candidates nothing is trusted and FP stays DS3's (as before); each frame it compares every candidate's selected record with the last seen value and adopts a candidate when it is the only one that changed. Several changing at once: still not trusted. A later change of the other copy is ignored. `test/fakeds3_casts.cpp twocopies`: FP left alone with two identical copies, the live one adopted on its switch, the stale one's change ignored |
+| Pointer path from PlayerGameData to the live block | **UNKNOWN** | Not identifiable offline; the logged offsets of the adopted block give it after one run |
+| The self-test started on the loading card | **OBSERVED** | self_test began 00:50:02 ("8 s after the player is in the world"), STAGE world 00:50:03; both screenshots show the loading tip; it pressed cast on "slot -1 spell 0" |
+| Self-test start rule now: DS3's loading flag off (games.cpp `Loading`, SoulMemory's flag; unknown counts as off), the player's HP and FP readable and unchanged for 5 s, then the block resolved within 60 s | design | With several candidates and the game in front, the self-test presses spell switch once so the live copy changes; no block after 60 s: "NOTHING TESTED: block not resolved". With nothing attuned it no longer tests "the selected slot" (there is none to read) |
+
+Offline (fake DS3 on Windows, prebuilt from HEAD + these files, llvm-mingw UCRT): the 9 old checks pass, `twocopies` 4/4,
+`selftest` 13/13 (waits while the loading flag is on), `selftest twocopies` 6/6, `selftest twocopies stuck` 4/4,
+overlay_model_test passes.

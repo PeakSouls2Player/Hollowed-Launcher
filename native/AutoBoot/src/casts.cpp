@@ -1,5 +1,6 @@
 #include "casts.h"
 #include "embed.h"
+#include "games.h"
 #include "log.h"
 #include "memory.h"
 #include "overlay.h"
@@ -111,28 +112,80 @@ std::vector<uint8_t> ReadRegion(uintptr_t base, size_t size) {
     return buf;
 }
 
-// The block inside PlayerGameData, or inside an object it points to. 0 = none, or more than one
-// distinct place (then nothing is trusted).
-uintptr_t FindBlock(uintptr_t pgd, int& candidates) {
-    candidates = 0;
-    uintptr_t found = 0;
-    auto scan = [&](uintptr_t base, size_t size) {
+// A place that looks like the attunement block: inside PlayerGameData (via = -1), or inside the
+// object its pointer at PlayerGameData+via points to.
+struct Candidate {
+    uintptr_t at = 0;
+    int via = -1;
+    int off = 0;  // offset from PlayerGameData (via -1) or from the pointed-to object
+};
+
+std::string Describe(const Candidate& c) {
+    char text[64];
+    if (c.via < 0) snprintf(text, sizeof(text), "PlayerGameData+0x%X", c.off);
+    else snprintf(text, sizeof(text), "[PlayerGameData+0x%X]+0x%X", c.via, c.off);
+    return text;
+}
+
+// Every place inside PlayerGameData, or inside an object it points to, that looks like the block.
+// casts-test4 (2026-11-03, docs/research/ds3-casts.md) found two with 7 spells attuned.
+std::vector<Candidate> FindCandidates(uintptr_t pgd) {
+    std::vector<Candidate> out;
+    auto scan = [&](uintptr_t base, size_t size, int via) {
         auto buf = ReadRegion(base, size);
         for (size_t o = 0; o + kBlockSize <= buf.size(); o += 4)
             if (BlockAt(buf, o)) {
-                candidates++;
-                if (!found) found = base + o;
+                bool dup = false;
+                for (auto& c : out) dup = dup || c.at == base + o;
+                if (!dup) out.push_back({base + o, via, static_cast<int>(o)});
             }
     };
-    scan(pgd, 0x3000);
+    scan(pgd, 0x3000, -1);
     auto head = ReadRegion(pgd, 0x1000);
     for (size_t o = 0; o + 8 <= head.size(); o += 8) {
         uint64_t p;
         memcpy(&p, &head[o], 8);
-        if (p > 0x10000 && p < 0x7FFFFFFFFFFF && (p & 7) == 0 && p != pgd) scan(static_cast<uintptr_t>(p), 0x200);
+        if (p > 0x10000 && p < 0x7FFFFFFFFFFF && (p & 7) == 0 && p != pgd) scan(static_cast<uintptr_t>(p), 0x200, static_cast<int>(o));
     }
-    return candidates == 1 ? found : 0;
+    return out;
 }
+
+int32_t SelectedAt(uintptr_t block) {
+    int32_t sel = -2;
+    return ReadI32(block + kSlots * 8, sel) ? sel : -2;
+}
+
+// Two or more candidates: the live block is the one whose selected record changes (a spell switch)
+// while every other candidate keeps its own. Nothing is trusted until that happens.
+struct Ambiguity {
+    std::vector<Candidate> cands;
+    std::vector<int32_t> sel;  // selected record of each candidate when it was last seen
+
+    void Reset(std::vector<Candidate> c) {
+        cands = std::move(c);
+        sel.clear();
+        for (auto& x : cands) sel.push_back(SelectedAt(x.at));
+    }
+    bool Same(const std::vector<Candidate>& c) const {
+        if (c.size() != cands.size()) return false;
+        for (size_t i = 0; i < c.size(); i++)
+            if (c[i].at != cands[i].at) return false;
+        return true;
+    }
+    // The index of the one candidate whose selected record changed, -1 = none or several.
+    int Changed() {
+        int which = -1, changed = 0;
+        for (size_t i = 0; i < cands.size(); i++) {
+            int32_t now = SelectedAt(cands[i].at);
+            if (now != sel[i]) {
+                changed++;
+                which = static_cast<int>(i);
+                sel[i] = now;
+            }
+        }
+        return changed == 1 ? which : -1;
+    }
+};
 
 struct Live {
     uintptr_t data = 0;  // player data module
@@ -153,8 +206,9 @@ bool Plausible(const Live& l) {
 // What the FP loop last saw, for the self-test thread.
 struct Status {
     bool player = false;
-    int32_t fp = 0, maxFp = 0;
+    int32_t hp = 0, fp = 0, maxFp = 0;
     uintptr_t block = 0;
+    int candidates = 0;  // places that look like the block (more than one: not trusted until one changes)
     int32_t sel = -1;
     uint32_t spell = 0;
     int left = -1, max = -1;  // -1 = the selected spell is not managed
@@ -173,7 +227,7 @@ Status Current() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Self-test ([casts] self_test=1): 8 s after the player is in the world, with the overlay panel
+// Self-test ([casts] self_test=1): once the world is loaded (WaitForWorld) and the block resolved, with the overlay panel
 // closed, select every attuned spell in turn with the spell-switch key, cast it with real input
 // and report casts left and FP before and after. Screenshots come from the overlay's Present
 // hook, so they need the overlay thread ([overlay] enabled=1 or [minimap] enabled=1).
@@ -216,13 +270,40 @@ void Do(const Press& p) {
     }
 }
 
+// The world is really there: DS3's loading flag is off (or unknown) and the player's HP and FP have
+// been readable and unchanged for kStableMs. casts-test4 (2026-11-03): the player check passes while
+// DS3 still shows its loading card, and the old fixed 8 s start pressed cast on that card.
+constexpr ULONGLONG kStableMs = 5000;
+
+std::string WaitForWorld(GameState& gs) {
+    while (!overlay::InWorld() && !Current().player) Sleep(500);
+    ULONGLONG since = 0;
+    int32_t hp = -1, fp = -1;
+    Tri loading = Tri::Unknown;
+    for (;;) {
+        gs.Resolve();
+        loading = gs.Loading();
+        Status s = Current();
+        ULONGLONG now = GetTickCount64();
+        bool ok = s.player && loading != Tri::Yes && s.hp == hp && s.fp == fp;
+        hp = s.player ? s.hp : -1;
+        fp = s.player ? s.fp : -1;
+        if (!ok) since = now;
+        else if (now - since >= kStableMs) break;
+        Sleep(250);
+    }
+    char text[96];
+    snprintf(text, sizeof(text), "world ready: loading flag %s, hp %d and fp %d unchanged for %llu s",
+             loading == Tri::No ? "off" : "unknown", hp, fp, kStableMs / 1000);
+    return text;
+}
+
 DWORD WINAPI SelfTest(LPVOID) {
     const bool shots = overlay::Enabled();
-    // In the world: the overlay's g_inWorld, or the player data this module reads (the overlay
-    // thread may be off, or still without its Present hook).
-    while (!overlay::InWorld() && !Current().player) Sleep(500);
-    Sleep(8000);
+    GameState gs(GameId::Ds3);
+    std::string ready = WaitForWorld(gs);
     selftest::Session t("casts: self_test", L"casts-report.txt");
+    t.Report("%s", ready.c_str());
     const Press cast = ParsePress(IniText(L"self_test_cast", "rmb"), 0);
     const Press next = ParsePress(IniText(L"self_test_switch", "0x26"), VK_UP);
     if (!shots) t.Report("the overlay thread is off ([overlay] or [minimap] enabled=0): no screenshots");
@@ -244,21 +325,37 @@ DWORD WINAPI SelfTest(LPVOID) {
     for (uint32_t id : kTestSpells) known += g_table.count(id) ? 1 : 0;
     t.Report("test spells in the casts table: %d/%zu", known, sizeof(kTestSpells) / sizeof(kTestSpells[0]));
 
-    // The slots to test: every attuned table spell, or only the selected slot without a block.
-    // The block is only found when it holds at least one table spell (FindBlock), so an empty
-    // attunement can't be located and test spells can't be written into it.
-    Status st = Current();
-    std::vector<int> slots;
-    if (st.block) {
-        for (int k = 0; k < kSlots; k++) {
-            uint32_t id = 0;
-            if (SafeRead(reinterpret_cast<void*>(st.block + 8 * k), &id, 4) && g_table.count(id)) slots.push_back(k);
+    // The block must be resolved first (60 s). With two or more look-alikes the FP loop trusts the
+    // one whose selected record changes: press spell switch (game in front only) to make it change.
+    // An empty attunement can't be located (FindCandidates needs a table spell), so nothing is tested.
+    ULONGLONG waitFrom = GetTickCount64();
+    bool pressed = false;
+    int seen = 0;
+    while (!Current().block && GetTickCount64() - waitFrom < 60000) {
+        Status s = Current();
+        if (s.candidates > 1 && seen != s.candidates) {
+            t.Report("%d places look like the attunement block: waiting for one to change its selected record", s.candidates);
+            seen = s.candidates;
         }
-        t.Report("attunement block found: %zu attuned spells in the table", slots.size());
-    } else {
-        t.Report("self_test: attunement block not found; testing the selected slot only");
-        slots.push_back(st.sel);
+        if (s.candidates > 1 && focused && !pressed && GetTickCount64() - waitFrom > 2000) {
+            Do(next);
+            pressed = true;
+            t.Report("pressed spell switch once to tell the live block from the stale one");
+        }
+        Sleep(250);
     }
+    Status st = Current();
+    if (!st.block) {
+        t.Report("summary: NOTHING TESTED: block not resolved (%d candidate(s) after 60 s)", st.candidates);
+        t.Finish();
+        return 0;
+    }
+    std::vector<int> slots;
+    for (int k = 0; k < kSlots; k++) {
+        uint32_t id = 0;
+        if (SafeRead(reinterpret_cast<void*>(st.block + 8 * k), &id, 4) && g_table.count(id)) slots.push_back(k);
+    }
+    t.Report("attunement block found: %zu attuned spells in the table", slots.size());
     if (!focused) {  // SendInput goes to whatever window is in front
         t.Report("summary: the game is not in the foreground, no inputs sent -> NOTHING TESTED");
         t.Finish();
@@ -344,7 +441,7 @@ DWORD WINAPI Run(LPVOID) {
     if (IniInt(L"self_test", 0) != 0) {
         HANDLE t = CreateThread(nullptr, 0, SelfTest, nullptr, 0, nullptr);
         if (t) CloseHandle(t);
-        Log("casts: self_test on: it starts 8 s after the player is in the world");
+        Log("casts: self_test on: it starts once the world is loaded (loading flag off, HP and FP unchanged for 5 s)");
     }
 
     std::map<uint32_t, int> left;   // casts left per spell id
@@ -355,7 +452,9 @@ DWORD WINAPI Run(LPVOID) {
     int32_t written = -1;   // FP we last wrote, -1 = none (next frame only writes)
     int32_t wroteMax = -1;  // max FP we last wrote
     bool maxWritable = true, loggedReady = false, lost = false, loggedPlayer = false;
-    ULONGLONG lastNoBlock = 0, lastNoSpell = 0;
+    ULONGLONG lastNoBlock = 0, lastNoSpell = 0, lastAmbiguousLog = 0;
+    std::string lastAmbiguous;
+    Ambiguity amb;
     int maxMisses = 0;
 
     for (;;) {
@@ -376,6 +475,7 @@ DWORD WINAPI Run(LPVOID) {
         }
         Publish([&](Status& st) {
             st.player = true;
+            st.hp = l.hp;
             st.fp = l.fp;
             st.maxFp = l.maxFp;
         });
@@ -387,15 +487,41 @@ DWORD WINAPI Run(LPVOID) {
         }
 
         ULONGLONG now = GetTickCount64();
+        // Several look-alikes: adopt the one whose selected record changed while the others kept theirs.
+        if (!block && amb.cands.size() > 1 && pgd == blockPgd) {
+            int i = amb.Changed();
+            if (i >= 0) {
+                block = amb.cands[i].at;
+                std::string stale;
+                for (size_t j = 0; j < amb.cands.size(); j++)
+                    if (static_cast<int>(j) != i) stale += (stale.empty() ? "" : ", ") + Describe(amb.cands[j]);
+                Log("casts: attunement block at %s (its selected record changed to %d; unchanged: %s)", Describe(amb.cands[i]).c_str(),
+                    amb.sel[i], stale.c_str());
+                Publish([&](Status& st) { st.block = block; });
+                written = -1;
+            }
+        }
         if (pgd != blockPgd || (!block && now - lastFind > 2000)) {
-            int n = 0;
-            block = FindBlock(pgd, n);
+            auto cands = FindCandidates(pgd);
+            if (pgd != blockPgd || !amb.Same(cands)) amb.Reset(cands);
+            block = cands.size() == 1 ? cands[0].at : 0;
             blockPgd = pgd;
             lastFind = now;
-            Publish([&](Status& st) { st.block = block; });
-            if (block) Log("casts: attunement block at PlayerGameData%+lld", (long long)(block - pgd));
-            else if (n > 1) Log("casts: %d places look like the attunement block; not trusting any", n);
-            else if (now - lastNoBlock > 60000) {
+            Publish([&](Status& st) {
+                st.block = block;
+                st.candidates = static_cast<int>(cands.size());
+            });
+            if (block) Log("casts: attunement block at %s", Describe(cands[0]).c_str());
+            else if (cands.size() > 1) {
+                std::string where;
+                for (auto& c : cands) where += (where.empty() ? "" : ", ") + Describe(c) + " sel " + std::to_string(SelectedAt(c.at));
+                if (where != lastAmbiguous || now - lastAmbiguousLog > 60000) {
+                    Log("casts: %zu places look like the attunement block (%s); not trusting any until one's selected record changes",
+                        cands.size(), where.c_str());
+                    lastAmbiguous = where;
+                    lastAmbiguousLog = now;
+                }
+            } else if (now - lastNoBlock > 60000) {
                 Log("casts: no attunement block yet (no spell attuned?)");
                 lastNoBlock = now;
             }
