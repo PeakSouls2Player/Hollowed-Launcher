@@ -207,6 +207,7 @@ public partial class AtlasView : Control
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree()) return;
+        UpdateCrosshair();
         if (!_fitted && Size.X > 10) { if (Minimap && Player is { } p) CenterOn(p, MinimapFill); else FitPlayer(); }
         _time += (float)delta;
         if (!Mathf.IsEqualApprox(_zoom, _targetZoom))
@@ -216,6 +217,7 @@ public partial class AtlasView : Control
 
     public override void _GuiInput(InputEvent e)
     {
+        if (PinInput(e)) { AcceptEvent(); return; }
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel:
@@ -231,7 +233,7 @@ public partial class AtlasView : Control
                 }
                 else
                 {
-                    if (_dragFrom is { } from && from.DistanceTo(b.Position) < 4 && Pick(b.Position) is { } m) MapClicked?.Invoke(m);
+                    if (_dragFrom is { } from && from.DistanceTo(b.Position) < 4 && !ClickPin(b.Position) && Pick(b.Position) is { } m) MapClicked?.Invoke(m);
                     _dragFrom = null;
                 }
                 AcceptEvent();
@@ -358,6 +360,8 @@ public partial class AtlasView : Control
                 DrawString(font, c + new Vector2(-sz.X / 2, 0), text, fontSize: size, modulate: new Color(LauncherTheme.Bone, 0.9f));
             }
         }
+
+        DrawPins();
 
         // You are here.
         if (Player is { } me)

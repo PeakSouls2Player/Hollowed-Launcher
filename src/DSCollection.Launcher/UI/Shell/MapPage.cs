@@ -60,6 +60,7 @@ public partial class MapPage : Control
     public void Show(Game game)
     {
         _game = ScreenshotWorld ?? game;
+        _editing = null; // a pin being written belongs to the world that was shown
         if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
         Rebuild();
     }
@@ -193,7 +194,11 @@ public partial class MapPage : Control
         if (area == null) { ShowDetail(null); return; }
         _selected[_game] = area;
         if (focus && _checklist) SetChecklist(false); // picking an area opens its own panel
-        if (_checklist) ShowChecklist();
+        if (focus) _editing = null;
+        if (focus && _pinList) SetPinList(false);
+        if (_editing != null && !focus) { _canvas.QueueRedraw(); return; } // a pin being written keeps the panel
+        if (_pinList) ShowPinList();
+        else if (_checklist) ShowChecklist();
         else ShowDetail(_view?.Node(area));
         if (focus && _atlasView is { Visible: true, Minimap: false } av && av.Atlas.Maps.FirstOrDefault(m => m.Areas.Contains(area)) is { } map)
             av.Focus(map);
@@ -249,6 +254,7 @@ public partial class MapPage : Control
             foreach (var boss in node.Bosses)
                 _detail.AddChild(Line(boss.Name + BossTag(boss), boss.Felled, boss.Felled ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.5f)));
         }
+        AddAreaPins(node);
 
         _detail.AddChild(Ui.Spacer(horizontal: false));
         var travel = new Button
@@ -443,6 +449,7 @@ public partial class MapPage : Control
         _checklistButton = new Button { Text = "Checklist", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonPressed = _checklist, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The lords and bonfires left in each area" };
         _checklistButton.Toggled += SetChecklist;
         row.AddChild(_checklistButton);
+        AddPinsToolbar(row);
         _floorDown = new Button { Text = "▼", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level down (Page Down)" };
         _floorDown.Pressed += () => _atlasView?.StepFloor(-1);
         _floorUp = new Button { Text = "▲", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level up (Page Up)" };
@@ -479,9 +486,11 @@ public partial class MapPage : Control
                 {
                     if (_view?.Nodes.FirstOrDefault(n => m.Areas.Contains(n.Area)) is { } node) Select(node.Area);
                 };
+                WireAtlasPins(_atlasView);
                 _mapHost.AddChild(_atlasView);
             }
         }
+        UpdateAtlasPins();
         bool real = _atlasView != null && !_schematic;
         if (_atlasView != null)
         {
@@ -745,6 +754,7 @@ public partial class MapPage : Control
                     if (n.Bosses[i].Felled) Diamond(c, 4, LauncherTheme.Accent);
                     else DiamondOutline(c, 4, new Color(LauncherTheme.TextDim, 0.7f));
                 }
+                _page.DrawAreaPins(this, n, p, Radius);
 
                 var nameColour = selected || hovered ? LauncherTheme.Bone : n.Reached ? LauncherTheme.Text : new Color(LauncherTheme.TextDim, 0.85f);
                 DrawString(font, p + new Vector2(Radius + 8, 5), n.Area, fontSize: 16, modulate: nameColour);

@@ -32,6 +32,9 @@ public partial class NavBar : Control
     StyleBoxFlat _barStyle = null!;
     DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
 
+    /// <summary>The magnifier was clicked: open Search.</summary>
+    public event Action? SearchPressed;
+
     /// <summary>The mode badge was clicked: open "How will you play?".</summary>
     public event Action? ModePressed;
     int _current = -1;
@@ -121,6 +124,16 @@ public partial class NavBar : Control
         bar.AddChild(row);
         bar.AddChild(Ui.Margin(Shoulder(Pad.PadButton.RB), 22, 0, 0, 0));
         bar.AddChild(Ui.Spacer());
+
+        // Search, beside the character: a drawn magnifier (UI/Search/SearchPanel.cs).
+        var search = new Button { Flat = true, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(40, 40), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "Search everything (Ctrl+K)" };
+        var glass = new DSCollection.Launcher.UI.Search.SearchPanel.Magnifier { Colour = new Color(LauncherTheme.Bone, 0.7f) };
+        glass.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        search.AddChild(glass);
+        search.MouseEntered += () => { glass.Colour = LauncherTheme.Accent; glass.QueueRedraw(); };
+        search.MouseExited += () => { glass.Colour = new Color(LauncherTheme.Bone, 0.7f); glass.QueueRedraw(); };
+        search.Pressed += () => SearchPressed?.Invoke();
+        bar.AddChild(search);
 
         var who = Ui.VBox(-2);
         who.Alignment = BoxContainer.AlignmentMode.Center;

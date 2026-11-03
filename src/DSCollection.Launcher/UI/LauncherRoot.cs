@@ -437,6 +437,8 @@ public partial class LauncherRoot : Control
         SetUpEmbed();
         // Controller first: sections on the bumpers, tabs on the triggers, prompts and the focus frame (LauncherRoot.Pad.cs).
         SetUpPad();
+        // Search over every page: Ctrl+K, "/", View on a pad (LauncherRoot.Search.cs).
+        SetUpSearch();
 
         ApplyUi();
         int startPage = Math.Max(0, Array.FindIndex(Pages, p => p.Equals(System.Environment.GetEnvironmentVariable("DSC_PAGE"), StringComparison.OrdinalIgnoreCase)));
