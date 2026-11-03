@@ -659,7 +659,7 @@ public partial class MerchantsPage : Control
 
         if (list.Count == 0)
         {
-            _ledger.AddChild(Ui.Label("No merchants listed (data/npcs).", "DimLabel"));
+            _ledger.AddChild(Ui.Label("No merchants listed. Reinstall the launcher to restore them.", "DimLabel"));
             return;
         }
         for (int i = 0; i < list.Count; i++)
@@ -816,6 +816,7 @@ public partial class MerchantsPage : Control
         open.AddThemeFontSizeOverride("font_size", 15);
         open.Pressed += () => { if (_shown != null) OpenDetail(_shown); };
         foot.AddChild(open);
+        foot.Resized += () => _stage.StatusLift = foot.Size.Y + 8;   // the stage's caption sits above the shelves and button
         root.AddChild(foot);
         return root;
     }
@@ -948,7 +949,7 @@ public partial class MerchantsPage : Control
                 stage.ShowFigures(figure, $"{merchant.Name}, in their own gear");
                 break;
             default:
-                stage.ShowMannequin($"{merchant.Name}'s model was not found in this game's files.");
+                stage.ShowMannequin("No model in this game's files.");
                 break;
         }
     }

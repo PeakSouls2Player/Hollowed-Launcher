@@ -726,14 +726,14 @@ public static class CollectionSave
         if (want == null) return null;
         string gs = GameInfo.Of(game).Short;
         if (game == Game.Ds3 && Me3Launch.SavefileNameProblem(want) is { } badName)
-            return $"the DS3 Collection save name is refused ({badName.TrimEnd('.')}); fix Ds3Savefile in launcher.json. No DS3 save is read or written until then";
+            return $"the DS3 Collection save name is refused ({badName.TrimEnd('.')}); reinstall the launcher to restore the default name. No DS3 save is read or written until then";
         string name = Path.GetFileName(savePath);
         if (string.Equals(name, want, StringComparison.OrdinalIgnoreCase)) return null;
         string? dir = Path.GetDirectoryName(savePath);
         string right = dir != null ? Path.Combine(dir, want) : want;
         string there = dir == null ? "" : File.Exists(right) ? " (it is there)" : $" (it is not there yet. {HowToMake(game, dir, want)})";
         string what = $"{name} is {WhatItIs(game, savePath)}";
-        string plays = game == Game.Ds3 ? $"DS3 Cross Mode plays {want} (the me3 savefile, Ds3Savefile in launcher.json)" : $"the {gs} Collection plays {want}";
+        string plays = game == Game.Ds3 ? $"DS3 Cross Mode plays {want} (the save me3 plays)" : $"the {gs} Collection plays {want}";
         return $"{plays}; {what} ({savePath}). Choose {right} as the {gs} save instead{there}";
     }
 

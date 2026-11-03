@@ -93,7 +93,7 @@ public sealed class DirectStart
         if (!Supports(Game))
             return $"{Short(Game)} is not started directly (only DSR and DS2 are): DS3's Collection start is me3.";
         if (string.IsNullOrWhiteSpace(ExePath) || !File.Exists(ExePath))
-            return $"The {Short(Game)} exe is not at {ExePath}: set the game's InstallDir in launcher.json.";
+            return $"The {Short(Game)} exe is not at {ExePath}: choose the game's Install folder in Settings > Games.";
         if (AppIdFileId() is { } other && other != SteamAppIdOf(Game))
             return $"{Path.Combine(WorkingDirectory, AppIdFile)} names app {other}, not {Short(Game)}'s {SteamAppIdOf(Game)}; " +
                 "Steam would start the game as that app. Remove or fix that file (the launcher never writes into the game folder).";

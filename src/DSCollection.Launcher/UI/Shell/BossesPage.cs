@@ -390,6 +390,7 @@ public partial class BossesPage : Control
         _readLore.OffsetLeft = 8;
         _readLore.OffsetBottom = -8;
         _readLore.Pressed += () => { if (_shown != null) OpenDetail(_shown); };
+        _readLore.Resized += () => _stage.StatusLift = _readLore.Size.Y + 8;   // the stage's caption sits above the button
         root.AddChild(_readLore);
         return root;
     }
@@ -491,7 +492,7 @@ public partial class BossesPage : Control
         if (!current() || !stage.IsInsideTree()) return false;
         if (model == null)
         {
-            if (mannequin) stage.ShowMannequin($"{boss.Name}'s model was not found in this game's files.");
+            if (mannequin) stage.ShowMannequin("No model in this game's files.");
             return false;
         }
         // Height, unless the boss is mostly length (dragons, wolves): outstretched swords don't make a knight "long".

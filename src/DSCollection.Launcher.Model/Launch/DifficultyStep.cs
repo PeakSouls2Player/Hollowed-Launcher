@@ -31,7 +31,7 @@ public sealed class DifficultyStep(
             if (AreaScalingRules.For(request.Game) == null)
                 return StepResult.Done($"{GameInfo.Of(request.Game).Short} has no area rows to scale yet; enemies as shipped");
             var w = writer ?? Default();
-            if (w == null) return StepResult.Done("data/difficulty or data/ref/paramdefs not found; game files left as they are");
+            if (w == null) return StepResult.Done("difficulty data not found (reinstall the launcher); game files left as they are");
             bool isOnline = online(request.Game);
             var req = new DifficultyRequest(settings.Difficulty, characterTier(), isOnline);
             var log = w.Apply(request.Game, files?.Invoke(request.Game) ?? FilesFrom(new ModSources(settings.ModSourceRoots(), LauncherSettings.DefaultDirectory), request.Game), req);

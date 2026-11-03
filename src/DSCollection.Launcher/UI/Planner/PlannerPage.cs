@@ -68,7 +68,7 @@ public partial class PlannerPage : Control
         try { _planner = new BuildPlanner(PlannerData.Load()); }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            _problem = $"Planner data not found ({e.Message}). It ships in data/planner next to the launcher.";
+            _problem = $"Planner data not found ({e.Message}). Reinstall the launcher to restore it.";
         }
 
         var col = Ui.VBox(14);
@@ -707,7 +707,7 @@ public partial class PlannerPage : Control
         {
             var homes = StatTranslator.StatNames(g).Where(n => StatTranslator.HomeOf(g, n) == s).ToList();
             bool guest = StatTranslator.GuestStats(g).Contains(s);
-            parts.Add($"{GameName(g)}: " + (homes.Count > 0 ? string.Join("/", homes) : guest ? "split between two stats (docs/stat-equivalence.md)" : "—"));
+            parts.Add($"{GameName(g)}: " + (homes.Count > 0 ? string.Join("/", homes) : guest ? "split between two stats" : "—"));
         }
         return string.Join("\n", parts);
     }

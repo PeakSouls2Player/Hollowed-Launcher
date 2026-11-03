@@ -217,7 +217,7 @@ public static class HealthCheck
         const string rebuild = "Rebuild dscboot.dll from native\\AutoBoot (or update native\\AutoBoot\\prebuilt\\dscboot.dll) with the server block, then check again.";
         if (dll == null || !File.Exists(dll))
             return new("", null, "", HealthStatus.Fail, "No dscboot.dll was found, so modded boots cannot be kept off FromSoftware's servers.",
-                "Copy native\\AutoBoot\\prebuilt\\dscboot.dll into the launcher folder, or set BootDll in launcher.json.", data);
+                "Reinstall the launcher to restore dscboot.dll.", data);
         if (!DllInjector.HasExport(dll, ServerBlockExport))
             return new("", null, "", HealthStatus.Fail,
                 $"{dll} has no {ServerBlockExport} (or is not a readable DLL): this build cannot block FromSoftware's servers, so Travel is refused.",

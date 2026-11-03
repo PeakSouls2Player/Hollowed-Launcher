@@ -142,6 +142,7 @@ public partial class CharacterView : SubViewportContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(_status);
+        PlaceStatus();
 
         SetUpShowcase();
         ApplyMood(LauncherMood.Current, 0.01f);
@@ -389,6 +390,27 @@ public partial class CharacterView : SubViewportContainer
     }
 
     public void SetStatus(string text) => _status.Text = text;
+
+    /// <summary>
+    /// Pixels the bottom caption is raised by, so it sits above controls a page lays over the stage's bottom edge (the
+    /// showcase pages' "READ THE LORE" / "BROWSE THE SHOP") instead of under them.
+    /// </summary>
+    public float StatusLift
+    {
+        get => _statusLift;
+        set
+        {
+            _statusLift = value;
+            if (_status != null) PlaceStatus();
+        }
+    }
+    float _statusLift;
+
+    void PlaceStatus()
+    {
+        _status.OffsetTop = -54 - _statusLift;
+        _status.OffsetBottom = -12 - _statusLift;
+    }
 
     /// <summary>
     /// The game whose body, face and skeleton the one (DS3) character is drawn on; the gear and stats stay the same.
