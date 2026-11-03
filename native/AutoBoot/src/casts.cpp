@@ -1,10 +1,13 @@
 #include "casts.h"
 #include "embed.h"
 #include "games.h"
+#include "input.h"
 #include "log.h"
 #include "memory.h"
 #include "overlay.h"
 #include "selftest.h"
+
+#include <xinput.h>
 
 #include <cmath>
 #include <cstdio>
@@ -279,6 +282,22 @@ bool DoIf(HWND hwnd, const Press& p) {
     return true;
 }
 
+// One D-pad press through the fake pad the boot driver uses (hooked XInputGetState: pad 0 reads as connected while
+// present). False when no XInput DLL could be hooked.
+bool PadTap(WORD button) {
+    std::string log;
+    if (xinput::InstallHooks(log) == 0) return false;
+    embed::HoldFocusForBoot(true);
+    xinput::SetPresent(true);
+    xinput::SetFakeButtons(button);
+    Sleep(160);
+    xinput::SetFakeButtons(0);
+    Sleep(160);
+    xinput::SetPresent(false);
+    embed::HoldFocusForBoot(false);
+    return true;
+}
+
 // Selects attunement slot `slot` in the live block. First by writing the selected record (the s32 after the 14
 // records) and checking it holds for a second; if the game puts its own value back, by the spell-switch key (an
 // extended key since casts-test6), then by the same key as a raw E0 scan code. The method used, or nullptr.
@@ -422,19 +441,35 @@ DWORD WINAPI SelfTest(LPVOID) {
         if (shots) t.TakeShot(shot);
         // Which hand holds the right catalyst is not read from memory (no verified offset): try the right hand,
         // then switch the right-hand weapon (Sorcerer's Staff / Pyromancy Flame / Talisman) up to twice, then the left.
-        struct Step { const char* what; const Press* press; bool switchFirst; };
-        const Step steps[] = {{"right hand", &castRight, false}, {"right hand after a weapon switch", &castRight, true},
-                              {"right hand after a second weapon switch", &castRight, true}, {"left hand", &castLeft, false}};
+        // Weapon switch (casts-test7: the keyboard Right arrow never reached DS3): first the fake pad's D-pad Right, the
+        // boot driver's XInput path; then the keyboard Right arrow as a fallback. Confirmed only by the next cast.
+        enum Switch { None, Pad, Key };
+        struct Step { const char* what; const Press* press; Switch sw; };
+        const Step steps[] = {{"right hand", &castRight, None}, {"right hand after a pad weapon switch", &castRight, Pad},
+                              {"right hand after a second pad weapon switch", &castRight, Pad},
+                              {"right hand after a key weapon switch", &castRight, Key},
+                              {"right hand after a second key weapon switch", &castRight, Key}, {"left hand", &castLeft, None}};
         bool used = false;
         Status start = before, after = before;
         for (const Step& s : steps) {
-            if (s.switchFirst) {
-                if (!DoIf(hwnd, weapon)) break;
+            if (s.sw == Pad) {
+                if (GetForegroundWindow() != hwnd || !PadTap(XINPUT_GAMEPAD_DPAD_RIGHT)) {
+                    t.Report("slot %d: no fake pad (XInput not hooked); skipping the pad switch", slot);
+                    continue;
+                }
                 Sleep(1500);  // the weapon swap animation
+            } else if (s.sw == Key) {
+                if (!DoIf(hwnd, weapon)) break;
+                Sleep(1500);
             }
             Status b = Current();
             if (!DoIf(hwnd, *s.press)) break;
-            Sleep(2000);
+            ULONGLONG pressedAt = GetTickCount64();
+            Sleep(700);  // a projectile in flight
+            snprintf(shot, sizeof(shot), "casts-%u-fly", before.spell);
+            if (shots) t.TakeShot(shot);
+            ULONGLONG since = GetTickCount64() - pressedAt;
+            if (since < 2000) Sleep(static_cast<DWORD>(2000 - since));
             snprintf(shot, sizeof(shot), "casts-%u-mid", before.spell);
             if (shots) t.TakeShot(shot);
             Sleep(1500);  // the cast's FP drop is counted on the next frames

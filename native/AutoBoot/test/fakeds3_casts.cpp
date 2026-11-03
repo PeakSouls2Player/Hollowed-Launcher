@@ -9,6 +9,7 @@
 //              alone until the live copy's selected record changes, then only the live copy counts.
 //   stuck      with twocopies + selftest: nothing ever changes, so the self-test reports "block not resolved".
 #include <windows.h>
+#include <xinput.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -99,7 +100,19 @@ static volatile LONG g_sel = 0, g_weapon = 0, g_upExt = 0, g_upPlain = 0, g_righ
 static const uint32_t kSpells[3] = {1300000, 3500000, 2400000};
 static const int kCost[3] = {7, 45, 10}, kSchool[3] = {0, 1, 2};  // spell school: 0 sorcery, 1 miracle, 2 pyromancy
 static const int kWeaponSchool[3] = {0, 2, 1};                    // Staff, Flame, Talisman
-static bool g_overwrite = false;
+static bool g_overwrite = false, g_padOnly = false, g_noPad = false;
+static volatile LONG g_padRight = 0;
+// The fake polls XInput pad 0 like DS3 (unless "nopad"): dscboot's fake pad (hooked XInputGetState) reaches it.
+typedef DWORD(WINAPI* XGetStateFn)(DWORD, XINPUT_STATE*);
+static XGetStateFn g_xget = nullptr;
+static WORD g_lastPad = 0;
+static void PollPad() {
+    XINPUT_STATE s{};
+    if (!g_xget || g_xget(0, &s) != ERROR_SUCCESS) return;
+    WORD b = s.Gamepad.wButtons;
+    if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) && !(g_lastPad & XINPUT_GAMEPAD_DPAD_RIGHT)) { InterlockedIncrement(&g_padRight); g_weapon = (g_weapon + 1) % 3; }
+    g_lastPad = b;
+}
 
 static LRESULT CALLBACK FakeWnd(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_KEYDOWN) {
@@ -107,7 +120,7 @@ static LRESULT CALLBACK FakeWnd(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (w == VK_UP) {
             if (ext) { InterlockedIncrement(&g_upExt); g_sel = (g_sel + 1) % 3; Put<int32_t>(g_pgd, kB + 14 * 8, g_sel); }
             else InterlockedIncrement(&g_upPlain);
-        } else if (w == VK_RIGHT && ext) {
+        } else if (w == VK_RIGHT && ext && !g_padOnly) {
             InterlockedIncrement(&g_rightExt);
             g_weapon = (g_weapon + 1) % 3;
         } else if (w == 'J') {
@@ -143,12 +156,15 @@ static int RunInputs() {
     HWND w = CreateWindowExW(0, wc.lpszClassName, L"FAKE DARK SOULS III", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 320, 200,
                              nullptr, nullptr, wc.hInstance, nullptr);
     if (g_overwrite) CloseHandle(CreateThread(nullptr, 0, KeepSelection, nullptr, 0, nullptr));
+    if (!g_noPad)  // loaded before dscboot, so its self-test can hook it
+        if (HMODULE x = LoadLibraryW(L"xinput1_4.dll")) g_xget = reinterpret_cast<XGetStateFn>(GetProcAddress(x, "XInputGetState"));
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKE LoadLibrary failed %lu\n", GetLastError()); return 2; }
     char report[8192];
     ULONGLONG start = GetTickCount64();
     MSG msg;
     while (GetTickCount64() - start < 150000 && ReadReport(report, sizeof(report)).empty()) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+        PollPad();
         Sleep(10);
     }
     printf("%s", report);
@@ -162,9 +178,14 @@ static int RunInputs() {
         Check(g_upPlain == 0, "inputs: no plain (non-extended) Up arrow was sent");
         Check(!g_overwrite || g_upExt > 0, "inputs: the spell switch was an extended Up arrow");
         Check(strstr(report, "Soul Arrow): casts 30 -> 29") != nullptr, "inputs: Soul Arrow cast with the staff in the right hand");
-        Check(strstr(report, "slot 1: right hand after a second weapon switch -> cast") != nullptr, "inputs: Heal needed two right-hand switches (Staff -> Flame -> Talisman)");
-        Check(strstr(report, "slot 2: right hand after a second weapon switch -> cast") != nullptr, "inputs: Fireball after Talisman -> Staff -> Flame");
-        Check(g_rightExt == 4 && g_castsDone == 3, "inputs: 4 extended Right arrows, 3 casts in the game");
+        const char* second = g_noPad ? "after a second key weapon switch -> cast" : "after a second pad weapon switch -> cast";
+        char want[96];
+        snprintf(want, sizeof(want), "slot 1: right hand %s", second);
+        Check(strstr(report, want) != nullptr, g_noPad ? "inputs: Heal after two keyboard switches (no pad)" : "inputs: Heal needed two pad switches (Staff -> Flame -> Talisman)");
+        snprintf(want, sizeof(want), "slot 2: right hand %s", second);
+        Check(strstr(report, want) != nullptr, "inputs: Fireball after two more switches (Talisman -> Staff -> Flame)");
+        Check(g_noPad ? g_rightExt == 4 && g_padRight == 0 : g_padRight == 4 && g_rightExt == 0, g_noPad ? "inputs: 4 extended Right arrows (the fallback), no pad" : "inputs: 4 pad D-pad Right presses, no keyboard switch needed");
+        Check(g_castsDone == 3, "inputs: 3 casts in the game");
         Check(strstr(report, "summary: 3 slots tested, 3 cast and counted -> PASS") != nullptr, "inputs: summary PASS");
     }
     Check(g_overMax == 0, "FP never above the game's max FP");
@@ -176,6 +197,8 @@ int main(int argc, char** argv) {
     const bool selftest = HasArg(argc, argv, "selftest"), two = HasArg(argc, argv, "twocopies"), stuck = HasArg(argc, argv, "stuck");
     const bool inputs = HasArg(argc, argv, "inputs");
     g_overwrite = HasArg(argc, argv, "overwrite");
+    g_padOnly = HasArg(argc, argv, "padonly");
+    g_noPad = HasArg(argc, argv, "nopad");
     // the self-test's key records (header-only helpers): arrows carry the extended flag, letters and F-keys do not
     Check((autoboot::selftest::KeyInput(VK_UP, true).ki.dwFlags & KEYEVENTF_EXTENDEDKEY) != 0 &&
               (autoboot::selftest::KeyInput(VK_RIGHT, false).ki.dwFlags & (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)) == (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP),

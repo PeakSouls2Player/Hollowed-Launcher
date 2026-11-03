@@ -139,3 +139,13 @@ DSC-casts7.sl2 = test.sl2, 7 spells attuned, ATN 30; DS30000.sl2 never loaded).
 | Why the key failed | **UNKNOWN** | The extended flag is set (fake: 12/12). Suspects: DS3's DirectInput keyboard ignores injected keys in this setup, or the overlay's dinput8 gate drops them. Next: switch weapons through dscboot's fake pad (XInput D-pad Right, the hook the boot driver already uses), or write the active right-hand slot (TGA cheat table offsets, unverified) |
 
 Hashes: DS30000.sl2 D5042397…3264 before and after; test.sl2 5FE37DFE…C3E4; after-game.sl2 9F479A86…0703.
+
+## Weapon switch through the fake pad (2026-11-03, after casts-test7; not yet run in game)
+
+The self-test now switches the right-hand weapon with a D-pad Right on dscboot's fake pad first (the boot driver's
+XInput hook: `xinput::SetPresent` + `SetFakeButtons`, as the overlay's launcher-entry self-test presses buttons), twice,
+then with the keyboard Right arrow (extended), twice; the report names each try ("right hand after a pad weapon switch",
+"... key weapon switch"). The switch is still confirmed only by the next cast's FP drop (the in-memory weapon slots are
+unverified). It also saves `casts-<id>-fly.png` 0.7 s after each cast press (a projectile in flight). Fake: `inputs`
+polls XInput like DS3, `padonly` ignores the keyboard Right, `nopad` never polls XInput (the keyboard fallback must
+switch). Built, not run yet.

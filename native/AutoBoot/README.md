@@ -51,9 +51,9 @@ spell. It needs `dscboot-casts.tsv` next to the DLL (GearPort `ds3-spells` write
 `self_test` (0): 1 = once DS3's loading flag is off and HP has been steady for 5 s, and the attunement block is resolved (60 s, else "NOTHING TESTED: block not resolved"), close the overlay panel, select each attuned table spell in
 turn (by writing the live block's selected record; if the game puts it back, `self_test_switch` (`0x26`, Up arrow, sent as
 an extended key), then the same key as an E0 scan code; the report says which), cast it with `self_test_cast` (`lmb`, the
-right-hand attack), then after `self_test_weapon` (`0x27`, Right arrow: the next right-hand weapon) up to twice so the
+right-hand attack), then after a D-pad Right on dscboot's fake pad (the boot driver's XInput hook) up to twice, then after `self_test_weapon` (`0x27`, Right arrow: the next right-hand weapon) up to twice so the
 right catalyst (Staff, Flame, Talisman) is in hand, then with `self_test_cast_left` (`rmb`); each try is in the report,
-and save `casts-<id>-before.png`, `casts-<id>-mid.png` (2 s after
+and save `casts-<id>-before.png`, `casts-<id>-fly.png` (0.7 s after the press), `casts-<id>-mid.png` (2 s after
 the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
 Screenshots need the overlay thread (`[overlay]` or `[minimap]` enabled); nothing is pressed unless the game window is
 in the foreground (checked before every press). With no spell attuned the attunement block can't be found, so nothing is tested. When two places look like the block, none is trusted until one's selected record changes (the self-test presses spell switch once to make it); see ds3-casts.md.
