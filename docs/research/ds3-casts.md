@@ -317,3 +317,11 @@ error, DS30000.sl2 D5042397…3264 unchanged.
 | It is the blend: A/B wrote DS2's 2 (normal in DS3) where the template's fire slots and the DSR conversions are additive | INFERRED | prepared: b2f, variant C (`--ds2-blend template`) |
 
 Runs: GearPort `_transfer\batch2\README.md`, "Follow-up runs b2e / b2f / b2g".
+
+### b2e / b2f / b2g (2026-11-03 19:04-19:08Z, prebuilt 60c5501)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Escape Death and Whisper of Despair cast (b2e: 5 of 5 with the vanilla templates and Soul Arrow; b2g with the templates' FP cost and requirements too) | **OBSERVED** | b2e / b2g casts-report.txt |
+| Their batch2 NO CASTs came from the spell before them in the run (Great Heal Excerpt, Profound Still), not from their rows | INFERRED | order is the only difference; Profound Still's circle is in Whisper's b2a shots |
+| Fire Snake's black hand flame is Black Serpent's cast effect: Magic 8041000 keeps the template's CastSfx 524070/524071; the additive blend (variant C) changes nothing there; the converted ground bullet 900002 shows nothing at 2 s | **OBSERVED** | b2f shots, me3 log (modroot-c sfx loaded), GearPort row-diff |
