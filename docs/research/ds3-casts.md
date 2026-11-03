@@ -223,3 +223,12 @@ Summary: 8 of 8 cast and counted (PASS). The pad and key switches still did noth
 Hashes: DS30000.sl2 D5042397…3264 before and after; test-v3.sl2 80D0B773…; after-game.sl2 46310518…ED0D. The lock ran
 to 07:53 (2 min over: the last three fake modes). Results: `GearPort\_transfer\fx-test2\results\` (report, 32 shots,
 `zoom\` side-by-sides and contact sheets, casts lines, fakes\).
+
+## Batch test of every port: by-school self-test (2026-11-03, after fx-test2; not yet run)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| `self_test_by_school=1` gives each spell one try by its school: sorcery the right hand (Staff in R1), miracle / pyromancy the left hand after setting the left slot (`+0x2BC`) to `self_test_left_talisman` / `self_test_left_flame`, then one try with the other hand | design; the slot write is OBSERVED (fx-test2) | casts.cpp; fake `inputs byschool` (9 checks, not run yet) |
+| The school comes from the casts table's new 5th column = Magic `ezStateBehaviorType` of GearPort's regulation (178 rows: 66 sorcery, 67 miracle, 45 pyromancy); older DLLs read only the first four columns | OBSERVED (GearPort `ds3-casts-table`, read-only) | `native/AutoBoot/prebuilt/dscboot-casts.tsv`, same first four columns as before |
+| `selftest\casts-progress.txt`: one line per finished spell, appended as the run goes, so a crash shows the last spell done | design | casts.cpp |
+| Batches: the 20 DS1 and 48 DS2 ports in 5 saves of 14, 14, 14, 14, 12, ATN / INT / FTH 99 (SL 291), test-v3's hands; about 4-5 min of game per batch | design | `GearPort\_transfer\batch\` (RECIPE.md, batches.tsv) |

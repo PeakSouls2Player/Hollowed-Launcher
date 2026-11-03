@@ -55,7 +55,11 @@ right-hand attack), then after a D-pad Right on dscboot's fake pad (the boot dri
 right catalyst (Staff, Flame, Talisman) is in hand, then with `self_test_cast_left` (`rmb`); with
 `self_test_weapon_write` (0, experimental) = 1 it then writes the active left weapon slot (PlayerGameData+0x2BC, The Grand
 Archives table) to the next of three and casts left, twice, then the right slot (+0x2C0) and casts right, twice (each
-write is confirmed only by the cast's FP drop); each try is in the report,
+write is confirmed only by the cast's FP drop); with `self_test_by_school` (0) = 1 (batch runs) each spell gets one
+try by its school from the casts table's 5th column (Magic ezStateBehaviorType): sorcery the right hand, miracle / pyromancy
+the left hand after setting the left slot to `self_test_left_talisman` (1) / `self_test_left_flame` (0), then one try with
+the other hand; `selfteststs-progress.txt` gets one line per finished spell as it goes (after a crash it shows how far
+the run got); each try is in the report,
 and save `casts-<id>-before.png`, `casts-<id>-early.png` (0.4 s after the press), `casts-<id>-fly.png` (1.0 s),
 `casts-<id>-mid.png` (2 s after
 the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
@@ -69,7 +73,7 @@ Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../doc
 
 `test/fakeds3_casts.cpp` is a fake `DarkSoulsIII.exe` for `[casts]`: player data, PlayerGameData and an attunement
 block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all checks pass (the script's 10, plus 3 on the key records: arrows extended, W/F3 not, the E0 scan record). Arguments: `twocopies` adds a stale identical copy of the block (FP untouched until the live copy switches, then only it counts); `selftest` also turns on `self_test`, starts on a loading card (loading flag on) and checks the report
-(4 more checks: it waits while the loading flag is on, starts once HP is steady, finds the block, and sends no input while the fake has no window); `stuck` with `twocopies selftest`: neither copy changes, so it must report "block not resolved". `inputs` (needs a desktop session: the fake opens a window that must get the foreground) plays DS3's keyboard rules on a real window: only an extended Up arrow switches spell, an extended Right arrow cycles Staff / Flame / Talisman, J casts when the weapon fits the school; the self-test must cast Soul Arrow, Heal and Fireball (8 checks); `inputs overwrite`: the game puts its selected record back, so selection must go through the extended key; `inputs padonly` / `inputs nopad`: only the fake pad / only the keyboard switches weapons; `inputs weaponwrite`: no switch reaches the fake (as in fx-test1), the left hand holds Shield / Flame / Talisman by the active slot at PlayerGameData+0x2BC, and `self_test_weapon_write=1` must cast Heal and Fireball with the left hand after writing it (8 checks).
+(4 more checks: it waits while the loading flag is on, starts once HP is steady, finds the block, and sends no input while the fake has no window); `stuck` with `twocopies selftest`: neither copy changes, so it must report "block not resolved". `inputs` (needs a desktop session: the fake opens a window that must get the foreground) plays DS3's keyboard rules on a real window: only an extended Up arrow switches spell, an extended Right arrow cycles Staff / Flame / Talisman, J casts when the weapon fits the school; the self-test must cast Soul Arrow, Heal and Fireball (8 checks); `inputs overwrite`: the game puts its selected record back, so selection must go through the extended key; `inputs padonly` / `inputs nopad`: only the fake pad / only the keyboard switches weapons; `inputs weaponwrite`: no switch reaches the fake (as in fx-test1), the left hand holds Shield / Flame / Talisman by the active slot at PlayerGameData+0x2BC, and `self_test_weapon_write=1` must cast Heal and Fireball with the left hand after writing it (8 checks). `inputs byschool`: the same game with schools in the table; one try each, the left slot set to the Talisman / the Flame, casts-progress.txt (9 checks).
 
 The overlay has two more:
 

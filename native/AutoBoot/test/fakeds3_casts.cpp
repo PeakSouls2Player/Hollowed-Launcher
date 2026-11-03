@@ -103,7 +103,7 @@ static volatile LONG g_sel = 0, g_weapon = 0, g_upExt = 0, g_upPlain = 0, g_righ
 static const uint32_t kSpells[3] = {1300000, 3500000, 2400000};
 static const int kCost[3] = {7, 45, 10}, kSchool[3] = {0, 1, 2};  // spell school: 0 sorcery, 1 miracle, 2 pyromancy
 static const int kWeaponSchool[3] = {0, 2, 1};                    // Staff, Flame, Talisman
-static bool g_overwrite = false, g_padOnly = false, g_noPad = false, g_weaponWrite = false;
+static bool g_overwrite = false, g_padOnly = false, g_noPad = false, g_weaponWrite = false, g_bySchool = false;
 static const int kLeftSchool[3] = {-1, 2, 1};  // "weaponwrite": Shield, Flame, Talisman in the left hand
 static const int kRightWepSlot = 0x2C0, kLeftWepSlot = 0x2BC;  // PlayerGameData ChrAsm active slots (TGA table)
 // The right-hand weapon in hand: the fake's own switch state, or (weaponwrite) PlayerGameData's active slot.
@@ -155,11 +155,15 @@ static int RunInputs() {
     for (int k = 0; k < 3; k++) Put<uint32_t>(g_pgd, kB + 8 * k, kSpells[k]);
     Put<int32_t>(g_pgd, kB + 14 * 8, 0);
     FILE* t = fopen("dscboot-casts.tsv", "wb");
-    fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n2400000\t8\t10\tFireball\n");
+    if (g_bySchool)  // the 5th column: Magic ezStateBehaviorType
+        fprintf(t, "# id\tcasts\tfp\tname\tschool\n1300000\t30\t7\tSoul Arrow\t0\n3500000\t5\t45\tHeal\t1\n2400000\t8\t10\tFireball\t2\n");
+    else fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n2400000\t8\t10\tFireball\n");
     fclose(t);
     FILE* ini = fopen("dscboot.ini", "wb");
-    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\nself_test=1\nself_test_cast=j\nself_test_cast_left=k\n%s",
-            g_weaponWrite ? "self_test_weapon_write=1\n" : "");
+    // byschool: the fake's left hand is Shield / Flame / Talisman (slots 0-2)
+    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\nself_test=1\nself_test_cast=j\nself_test_cast_left=k\n%s%s",
+            g_weaponWrite && !g_bySchool ? "self_test_weapon_write=1\n" : "",
+            g_bySchool ? "self_test_by_school=1\nself_test_left_talisman=2\nself_test_left_flame=1\n" : "");
     fclose(ini);
     Put<int32_t>(g_pgd, kRightWepSlot, 0);
     Put<int32_t>(g_pgd, kLeftWepSlot, 0);
@@ -187,6 +191,21 @@ static int RunInputs() {
     if (strstr(report, "foreground no")) {
         printf("FAKE the window did not get the foreground (run from a desktop session); the input checks need it\n");
         Check(strstr(report, "NOTHING TESTED") != nullptr, "inputs: no window in front -> nothing pressed");
+    } else if (g_bySchool) {
+        char prog[2048] = "";
+        if (FILE* p = fopen("selftest\\casts-progress.txt", "rb")) { prog[fread(prog, 1, sizeof(prog) - 1, p)] = 0; fclose(p); }
+        int lines = 0;
+        for (const char* c = prog; *c; c++) lines += *c == '\n';
+        Check(strstr(report, "self_test_by_school on: sorcery right hand, miracle left slot 2, pyromancy left slot 1") != nullptr, "byschool: the option and the slots are reported");
+        Check(strstr(report, "slot 0: right hand (sorcery, staff) -> cast") != nullptr, "byschool: Soul Arrow (school 0) cast with the right hand, first try");
+        Check(strstr(report, "slot 1: left weapon slot 0 -> 2, holds yes") != nullptr && strstr(report, "slot 1: left hand after setting the left slot to the Talisman -> cast") != nullptr,
+              "byschool: Heal (school 1): left slot set to the Talisman (2), cast first try");
+        Check(strstr(report, "slot 2: left weapon slot 2 -> 1, holds yes") != nullptr && strstr(report, "slot 2: left hand after setting the left slot to the Flame -> cast") != nullptr,
+              "byschool: Fireball (school 2): left slot set to the Flame (1), cast first try");
+        Check(g_padRight == 0 && g_rightExt == 0 && strstr(report, "fallback") == nullptr, "byschool: no pad or key switch, no fallback needed");
+        Check(g_castsDone == 3, "byschool: 3 casts in the game");
+        Check(lines == 3 && strstr(prog, "| 2400000 | Fireball | school 2 | CAST |") != nullptr, "byschool: casts-progress.txt has one line per spell");
+        Check(strstr(report, "summary: 3 slots tested, 3 cast and counted -> PASS") != nullptr, "byschool: summary PASS");
     } else if (g_weaponWrite) {
         Check(strstr(report, "self_test_weapon_write on") != nullptr, "weaponwrite: the option is reported");
         Check(strstr(report, "Soul Arrow): casts 30 -> 29") != nullptr, "weaponwrite: Soul Arrow cast with the staff in the right hand");
@@ -226,6 +245,8 @@ int main(int argc, char** argv) {
     g_padOnly = HasArg(argc, argv, "padonly");
     g_noPad = HasArg(argc, argv, "nopad");
     g_weaponWrite = HasArg(argc, argv, "weaponwrite");
+    g_bySchool = HasArg(argc, argv, "byschool");
+    if (g_bySchool) g_weaponWrite = true;  // the same game: no switch reaches it, the left hand follows +0x2BC
     // the self-test's key records (header-only helpers): arrows carry the extended flag, letters and F-keys do not
     Check((autoboot::selftest::KeyInput(VK_UP, true).ki.dwFlags & KEYEVENTF_EXTENDEDKEY) != 0 &&
               (autoboot::selftest::KeyInput(VK_RIGHT, false).ki.dwFlags & (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)) == (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP),

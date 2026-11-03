@@ -44,6 +44,7 @@ struct Spell {
     int casts = 0;   // the standard's casts (ATN 30)
     int fpCost = 0;  // DS3 Magic refIdFpCost1 of the regulation in use
     std::string name;
+    int school = -1;  // Magic ezStateBehaviorType (0 sorcery, 1 miracle, 2 pyromancy), the table's 5th column; -1 = not given
 };
 
 std::map<uint32_t, Spell> g_table;
@@ -67,15 +68,17 @@ bool LoadTable() {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty() || line[0] == '#' || !isdigit(static_cast<unsigned char>(line[0]))) continue;
         std::istringstream cols(line);
-        std::string id, casts, fp, name;
+        std::string id, casts, fp, name, school;
         std::getline(cols, id, '\t');
         std::getline(cols, casts, '\t');
         std::getline(cols, fp, '\t');
         std::getline(cols, name, '\t');
+        std::getline(cols, school, '\t');
         Spell s;
         s.casts = atoi(casts.c_str());
         s.fpCost = atoi(fp.c_str());
         s.name = name;
+        if (!school.empty() && isdigit(static_cast<unsigned char>(school[0]))) s.school = atoi(school.c_str());
         if (s.casts > 0 && s.fpCost > 0) g_table[static_cast<uint32_t>(strtoul(id.c_str(), nullptr, 10))] = s;
     }
     return !g_table.empty();
@@ -306,14 +309,18 @@ bool PadTap(WORD button) {
 // self_test_weapon_write=1: moves the active weapon slot of one hand to the next of its three (0 -> 1 -> 2 -> 0) by
 // writing PlayerGameData's ChrAsm index, the way Select writes the selected spell. `what` gets "slot a -> b, holds
 // yes/no" (read back after the swap time); the switch itself is confirmed only by the next cast's FP drop.
-bool WriteWeaponSlot(bool right, std::string& what) {
+bool WriteWeaponSlot(bool right, std::string& what, int to = -1) {
     uintptr_t pgd = Current().pgd;
     int32_t cur = -1;
     if (!pgd || !ReadI32(pgd + (right ? kRightWepSlot : kLeftWepSlot), cur) || cur < 0 || cur > 2) {
         what = "weapon slot not readable (" + std::to_string(cur) + ")";
         return false;
     }
-    int32_t want = (cur + 1) % 3, now = -1;
+    int32_t want = to >= 0 ? to : (cur + 1) % 3, now = -1;
+    if (want == cur) {
+        what = "weapon slot already " + std::to_string(cur);
+        return true;
+    }
     if (!WriteI32(pgd + (right ? kRightWepSlot : kLeftWepSlot), want)) {
         what = "weapon slot write failed";
         return false;
@@ -398,6 +405,18 @@ DWORD WINAPI SelfTest(LPVOID) {
     const Press weapon = ParsePress(IniText(L"self_test_weapon", "0x27"), VK_RIGHT);
     const bool weaponWrite = IniInt(L"self_test_weapon_write", 0) != 0;  // experimental, off by default
     if (weaponWrite) t.Report("self_test_weapon_write on: the active weapon slot is written when no input switch works");
+    // self_test_by_school=1 (batch runs): one try per spell by its school (the table's 5th column): sorcery = right hand (staff in
+    // R1), miracle / pyromancy = left hand after writing the left slot to the Talisman / the Flame (their L slots: ini), then
+    // one fallback with the other hand. Spells without a school get the full list above.
+    const bool bySchool = IniInt(L"self_test_by_school", 0) != 0;
+    const int leftTalisman = IniInt(L"self_test_left_talisman", 1), leftFlame = IniInt(L"self_test_left_flame", 0);
+    if (bySchool) t.Report("self_test_by_school on: sorcery right hand, miracle left slot %d, pyromancy left slot %d", leftTalisman, leftFlame);
+    // One line per finished spell, written as it goes: after a crash the last line shows how far the run got.
+    const std::wstring progress = selftest::Dir() + L"\\casts-progress.txt";
+    DeleteFileW(progress.c_str());
+    auto Progress = [&](const char* line) {
+        if (FILE* f = _wfopen(progress.c_str(), L"ab")) { fprintf(f, "%s\r\n", line); fclose(f); }
+    };
     if (!shots) t.Report("the overlay thread is off ([overlay] or [minimap] enabled=0): no screenshots");
     if (shots) overlay::ClosePanel();
     HWND hwnd = overlay::GameWindow();
@@ -475,13 +494,20 @@ DWORD WINAPI SelfTest(LPVOID) {
         // boot driver's XInput path; then the keyboard Right arrow as a fallback. Confirmed only by the next cast.
         // fx-test1 (casts-test8): neither switch reached DS3; with self_test_weapon_write=1 the left hand's slot is then
         // written twice (L1 -> L2 -> L3) and last the right hand's (it may land on an empty slot: bare fists).
-        enum Switch { None, Pad, Key, WriteLeft, WriteRight };
-        struct Step { const char* what; const Press* press; Switch sw; };
-        std::vector<Step> steps = {{"right hand", &castRight, None}, {"right hand after a pad weapon switch", &castRight, Pad},
+        enum Switch { None, Pad, Key, WriteLeft, WriteRight, SetLeft };
+        struct Step { const char* what; const Press* press; Switch sw; int to = -1; };
+        const int school = it != g_table.end() ? it->second.school : -1;
+        std::vector<Step> steps;
+        if (bySchool && school == 0) steps = {{"right hand (sorcery, staff)", &castRight, None}, {"left hand (fallback)", &castLeft, None}};
+        else if (bySchool && (school == 1 || school == 2))
+            steps = {{school == 1 ? "left hand after setting the left slot to the Talisman" : "left hand after setting the left slot to the Flame", &castLeft,
+                      SetLeft, school == 1 ? leftTalisman : leftFlame},
+                     {"right hand (fallback)", &castRight, None}};
+        else steps = {{"right hand", &castRight, None}, {"right hand after a pad weapon switch", &castRight, Pad},
                                    {"right hand after a second pad weapon switch", &castRight, Pad},
                                    {"right hand after a key weapon switch", &castRight, Key},
                                    {"right hand after a second key weapon switch", &castRight, Key}, {"left hand", &castLeft, None}};
-        if (weaponWrite)
+        if (weaponWrite && steps.size() > 2)
             steps.insert(steps.end(), {{"left hand after writing the left weapon slot", &castLeft, WriteLeft},
                                        {"left hand after writing the left weapon slot again", &castLeft, WriteLeft},
                                        {"right hand after writing the right weapon slot", &castRight, WriteRight},
@@ -489,9 +515,9 @@ DWORD WINAPI SelfTest(LPVOID) {
         bool used = false;
         Status start = before, after = before;
         for (const Step& s : steps) {
-            if (s.sw == WriteLeft || s.sw == WriteRight) {
+            if (s.sw == WriteLeft || s.sw == WriteRight || s.sw == SetLeft) {
                 std::string what;
-                bool ok = WriteWeaponSlot(s.sw == WriteRight, what);
+                bool ok = WriteWeaponSlot(s.sw == WriteRight, what, s.to);
                 t.Report("slot %d: %s %s", slot, s.sw == WriteRight ? "right" : "left", what.c_str());
                 if (!ok) continue;
             } else if (s.sw == Pad) {
@@ -528,6 +554,10 @@ DWORD WINAPI SelfTest(LPVOID) {
         }
         t.Report("slot %d spell %u (%s): casts %d -> %d of %d, FP %d -> %d (max %d) -> %s", slot, start.spell, name, start.left, after.left,
                  start.max, start.fp, after.fp, after.maxFp, used ? "CAST" : "NO CAST");
+        char line[256];
+        snprintf(line, sizeof(line), "slot %d | %u | %s | school %d | %s | casts %d -> %d of %d | FP %d -> %d (max %d)", slot, start.spell, name, school,
+                 used ? "CAST" : "NO CAST", start.left, after.left, start.max, start.fp, after.fp, after.maxFp);
+        Progress(line);
         tested++;
         if (used) spent++;
     }
