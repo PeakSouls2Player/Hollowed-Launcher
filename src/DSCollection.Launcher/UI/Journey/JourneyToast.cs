@@ -4,7 +4,7 @@ using Godot;
 namespace DSCollection.Launcher.UI.Journey;
 
 /// <summary>
-/// "Achievement earned" card that rises in the bottom-right corner when a read of the saves earns one, holds for a few
+/// "Achievement" line that drops in at the top centre when a read of the saves earns one, holds for a few
 /// seconds and fades. Several in a row queue up. Clicking it opens the Journey page.
 /// </summary>
 public partial class JourneyToast : Control
@@ -39,39 +39,42 @@ public partial class JourneyToast : Control
             item = ($"{rest.Count} achievements", string.Join("  ·  ", rest.Take(3)) + (rest.Count > 3 ? $"  ·  and {rest.Count - 3} more" : ""));
         }
 
-        var card = new PanelContainer { ThemeTypeVariation = "CardFelled", CustomMinimumSize = new Vector2(380, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
-        var row = Ui.HBox(14);
+        // One slim line, top centre under the top bar: the strip pages leave free, so no button is ever covered.
+        var card = new PanelContainer { ThemeTypeVariation = "CardFelled", MouseDefaultCursorShape = CursorShape.PointingHand };
+        var row = Ui.HBox(12);
         card.AddChild(row);
-        row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(18, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        var col = Ui.VBox(2);
-        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        col.AddChild(Ui.Label("ACHIEVEMENT EARNED", "Caption"));
+        row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(14, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+        var caption = Ui.Label("ACHIEVEMENT", "Caption");
+        caption.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(caption);
         var title = Ui.Label(item.Title, "HeaderMedium");
         title.AddThemeColorOverride("font_color", LauncherTheme.Bone);
-        col.AddChild(title);
-        var desc = Ui.Label(item.Description, "DimLabel");
-        desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        desc.CustomMinimumSize = new Vector2(300, 0);
-        col.AddChild(desc);
-        row.AddChild(col);
+        row.AddChild(title);
+        if (item.Description.Length > 0)
+        {
+            string text = item.Description.Length > 64 ? item.Description[..61].TrimEnd() + "…" : item.Description;
+            var desc = Ui.Label(text, "DimLabel");
+            desc.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(desc);
+        }
         card.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { Activated?.Invoke(); Dismiss(card); }
         };
         AddChild(card);
 
-        // Placed once its size is known: bottom-right, rising 24 px as it fades in.
+        // Placed once its size is known: centred, dropping 16 px into place as it fades in.
         card.Modulate = new Color(1, 1, 1, 0);
         Callable.From(() =>
         {
             var size = card.GetCombinedMinimumSize();
             card.Size = size;
-            var rest = new Vector2(Size.X - size.X - 32, Size.Y - size.Y - 64);
-            card.Position = rest + new Vector2(0, Accessibility.Distance(24));
+            var rest = new Vector2((Size.X - size.X) / 2, 112);
+            card.Position = rest - new Vector2(0, Accessibility.Distance(16));
             var t = card.CreateTween().SetParallel();
-            t.TweenProperty(card, "modulate:a", 1f, Accessibility.Seconds(0.45f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            t.TweenProperty(card, "position:y", rest.Y, Accessibility.Seconds(0.55f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            GetTree().CreateTimer(5.5).Timeout += () => Dismiss(card);
+            t.TweenProperty(card, "modulate:a", 1f, Accessibility.Seconds(0.4f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            t.TweenProperty(card, "position:y", rest.Y, Accessibility.Seconds(0.5f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            GetTree().CreateTimer(5.0).Timeout += () => Dismiss(card);
         }).CallDeferred();
     }
 
