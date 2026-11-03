@@ -192,3 +192,34 @@ Fake: new mode `inputs weaponwrite` (no pad or key switch reaches the fake; the 
 the slot at `+0x2BC`): Heal must cast after two left writes, Fireball after two more, the right slot is never written.
 Test saves for the next run (`GearPort\_transfer\fx-test2`, built with the scratch dsc, checked with `dsc show`): test-v3.sl2
 R1 Staff, L1 Pyromancy Flame, L2 Talisman; test-v3b.sl2 R1 Staff, L1 Talisman, L2 Flame; same 8 attuned spells as test-v2-fx.
+
+## fx-test2 (2026-11-03 07:36–07:53, prebuilt 86af35f)
+
+Fake (Windows, fx-test2's exe and DLL): plain 13/13, twocopies 9/9, selftest 17/17, selftest twocopies 10/10, twocopies
+selftest stuck 8/8, inputs 13/13 (the race fix holds), inputs weaponwrite 12/12, inputs overwrite 13/13, inputs padonly 13/13,
+inputs nopad 13/13. Then DS3 pass A (`GearPort\_transfer\fx-test2`: test-v3.sl2 as DSC-fx2.sl2, R1 Staff, L1 Pyromancy
+Flame, L2 Talisman, `self_test_weapon_write=1`, own me3 package with the round-2 effects; no Collection Play; DS30000.sl2
+never loaded). The report came 3.5 min after the start; pass B was not needed.
+
+| Spell (slot) | Try that worked | Casts | FP (max 72) | Result |
+|---|---|---|---|---|
+| Soul Arrow (0) | right hand | 30 → 29 | 71 → 70 | CAST |
+| Soul Arrow (DS1 effect) 4020000 (1) | right hand | 30 → 29 | 71 → 70 | CAST |
+| Heal (2) | left hand after writing the left weapon slot (0 → 1: Flame → Talisman) | 5 → 4 | 71 → 58 | CAST |
+| Fireball (3) | left hand after writing the left slot twice (1 → 2 empty, 2 → 0 Flame) | 8 → 7 | 71 → 63 | CAST |
+| Pursuers (4, DS1 port) | right hand | 3 → 2 | 71 → 67 | CAST |
+| Soul Flash (5, DS2 port) | right hand | 4 → 3 | 71 → 54 | CAST |
+| Resonant Soul (6, DS2 port) | left hand after writing the left slot (0 → 1: Talisman) | 20 → 19 | 71 → 68 | CAST |
+| Fire Snake (7, DS2 port) | left hand after writing the left slot twice (1 → 2, 2 → 0 Flame) | 3 → 2 | 71 → 48 | CAST |
+
+Summary: 8 of 8 cast and counted (PASS). The pad and key switches still did nothing (5 tries each spell).
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Writing PlayerGameData `+0x2BC` switches DS3's left-hand weapon: the HUD's left slot and the weapon in hand change, and the next left-hand cast uses it | **OBSERVED** | Every write "holds yes"; the HUD's left icon changes between the Pyromancy Flame and the Talisman in `casts-3500000/2400000/8026000/8041000-*.png`; Heal and Resonant Soul cast right after a write to the Talisman, Fireball and Fire Snake right after a write back to the Flame. The empty slot 2 gave no cast. No crash |
+| `+0x2C0` (right hand) | **UNKNOWN** | Never needed (the right-hand writes come last) |
+| The "left hand" try with L1 Flame missed Fireball | **OBSERVED**, explained | Heal had left the left slot on 1 (Talisman); the slot write is sticky, so each spell starts from where the last left it |
+
+Hashes: DS30000.sl2 D5042397…3264 before and after; test-v3.sl2 80D0B773…; after-game.sl2 46310518…ED0D. The lock ran
+to 07:53 (2 min over: the last three fake modes). Results: `GearPort\_transfer\fx-test2\results\` (report, 32 shots,
+`zoom\` side-by-sides and contact sheets, casts lines, fakes\).
