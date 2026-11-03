@@ -35,6 +35,10 @@ namespace {
 
 constexpr int kSlots = 14;
 constexpr int kBlockSize = kSlots * 8 + 4;
+// PlayerGameData's ChrAsm: the active left / right weapon slot (s32 0..2), from The Grand Archives' DS3 table
+// ("CurrentWepSlotOffset < LEFT/RIGHT >", [GameDataMan+0x10]+0x2BC/+0x2C0, read-only there). Written only by the
+// self-test's self_test_weapon_write=1; whether DS3 follows a write is UNKNOWN (docs/research/ds3-casts.md).
+constexpr int kLeftWepSlot = 0x2BC, kRightWepSlot = 0x2C0;
 
 struct Spell {
     int casts = 0;   // the standard's casts (ATN 30)
@@ -211,6 +215,7 @@ bool Plausible(const Live& l) {
 // What the FP loop last saw, for the self-test thread.
 struct Status {
     bool player = false;
+    uintptr_t pgd = 0;  // PlayerGameData
     int32_t hp = 0, fp = 0, maxFp = 0;
     uintptr_t block = 0;
     int candidates = 0;  // places that look like the block (more than one: not trusted until one changes)
@@ -298,6 +303,29 @@ bool PadTap(WORD button) {
     return true;
 }
 
+// self_test_weapon_write=1: moves the active weapon slot of one hand to the next of its three (0 -> 1 -> 2 -> 0) by
+// writing PlayerGameData's ChrAsm index, the way Select writes the selected spell. `what` gets "slot a -> b, holds
+// yes/no" (read back after the swap time); the switch itself is confirmed only by the next cast's FP drop.
+bool WriteWeaponSlot(bool right, std::string& what) {
+    uintptr_t pgd = Current().pgd;
+    int32_t cur = -1;
+    if (!pgd || !ReadI32(pgd + (right ? kRightWepSlot : kLeftWepSlot), cur) || cur < 0 || cur > 2) {
+        what = "weapon slot not readable (" + std::to_string(cur) + ")";
+        return false;
+    }
+    int32_t want = (cur + 1) % 3, now = -1;
+    if (!WriteI32(pgd + (right ? kRightWepSlot : kLeftWepSlot), want)) {
+        what = "weapon slot write failed";
+        return false;
+    }
+    Sleep(1500);
+    bool read = ReadI32(Current().pgd + (right ? kRightWepSlot : kLeftWepSlot), now);
+    char text[96];
+    snprintf(text, sizeof(text), "weapon slot %d -> %d, holds %s", cur, want, read && now == want ? "yes" : "no");
+    what = text;
+    return true;
+}
+
 // Selects attunement slot `slot` in the live block. First by writing the selected record (the s32 after the 14
 // records) and checking it holds for a second; if the game puts its own value back, by the spell-switch key (an
 // extended key since casts-test6), then by the same key as a raw E0 scan code. The method used, or nullptr.
@@ -368,6 +396,8 @@ DWORD WINAPI SelfTest(LPVOID) {
     const Press castLeft = ParsePress(IniText(L"self_test_cast_left", "rmb"), 0);
     const Press next = ParsePress(IniText(L"self_test_switch", "0x26"), VK_UP);
     const Press weapon = ParsePress(IniText(L"self_test_weapon", "0x27"), VK_RIGHT);
+    const bool weaponWrite = IniInt(L"self_test_weapon_write", 0) != 0;  // experimental, off by default
+    if (weaponWrite) t.Report("self_test_weapon_write on: the active weapon slot is written when no input switch works");
     if (!shots) t.Report("the overlay thread is off ([overlay] or [minimap] enabled=0): no screenshots");
     if (shots) overlay::ClosePanel();
     HWND hwnd = overlay::GameWindow();
@@ -443,16 +473,28 @@ DWORD WINAPI SelfTest(LPVOID) {
         // then switch the right-hand weapon (Sorcerer's Staff / Pyromancy Flame / Talisman) up to twice, then the left.
         // Weapon switch (casts-test7: the keyboard Right arrow never reached DS3): first the fake pad's D-pad Right, the
         // boot driver's XInput path; then the keyboard Right arrow as a fallback. Confirmed only by the next cast.
-        enum Switch { None, Pad, Key };
+        // fx-test1 (casts-test8): neither switch reached DS3; with self_test_weapon_write=1 the left hand's slot is then
+        // written twice (L1 -> L2 -> L3) and last the right hand's (it may land on an empty slot: bare fists).
+        enum Switch { None, Pad, Key, WriteLeft, WriteRight };
         struct Step { const char* what; const Press* press; Switch sw; };
-        const Step steps[] = {{"right hand", &castRight, None}, {"right hand after a pad weapon switch", &castRight, Pad},
-                              {"right hand after a second pad weapon switch", &castRight, Pad},
-                              {"right hand after a key weapon switch", &castRight, Key},
-                              {"right hand after a second key weapon switch", &castRight, Key}, {"left hand", &castLeft, None}};
+        std::vector<Step> steps = {{"right hand", &castRight, None}, {"right hand after a pad weapon switch", &castRight, Pad},
+                                   {"right hand after a second pad weapon switch", &castRight, Pad},
+                                   {"right hand after a key weapon switch", &castRight, Key},
+                                   {"right hand after a second key weapon switch", &castRight, Key}, {"left hand", &castLeft, None}};
+        if (weaponWrite)
+            steps.insert(steps.end(), {{"left hand after writing the left weapon slot", &castLeft, WriteLeft},
+                                       {"left hand after writing the left weapon slot again", &castLeft, WriteLeft},
+                                       {"right hand after writing the right weapon slot", &castRight, WriteRight},
+                                       {"right hand after writing the right weapon slot again", &castRight, WriteRight}});
         bool used = false;
         Status start = before, after = before;
         for (const Step& s : steps) {
-            if (s.sw == Pad) {
+            if (s.sw == WriteLeft || s.sw == WriteRight) {
+                std::string what;
+                bool ok = WriteWeaponSlot(s.sw == WriteRight, what);
+                t.Report("slot %d: %s %s", slot, s.sw == WriteRight ? "right" : "left", what.c_str());
+                if (!ok) continue;
+            } else if (s.sw == Pad) {
                 if (GetForegroundWindow() != hwnd || !PadTap(XINPUT_GAMEPAD_DPAD_RIGHT)) {
                     t.Report("slot %d: no fake pad (XInput not hooked); skipping the pad switch", slot);
                     continue;
@@ -465,9 +507,15 @@ DWORD WINAPI SelfTest(LPVOID) {
             Status b = Current();
             if (!DoIf(hwnd, *s.press)) break;
             ULONGLONG pressedAt = GetTickCount64();
-            Sleep(700);  // a projectile in flight
-            snprintf(shot, sizeof(shot), "casts-%u-fly", before.spell);
-            if (shots) t.TakeShot(shot);
+            // fx-test1: at 0.7 s the bullet had not left the staff yet; "early" at 0.4 s, "fly" at 1.0 s
+            auto shotAt = [&](const char* tag, ULONGLONG ms) {
+                ULONGLONG since = GetTickCount64() - pressedAt;
+                if (since < ms) Sleep(static_cast<DWORD>(ms - since));
+                snprintf(shot, sizeof(shot), "casts-%u-%s", before.spell, tag);
+                if (shots) t.TakeShot(shot);
+            };
+            shotAt("early", 400);
+            shotAt("fly", 1000);
             ULONGLONG since = GetTickCount64() - pressedAt;
             if (since < 2000) Sleep(static_cast<DWORD>(2000 - since));
             snprintf(shot, sizeof(shot), "casts-%u-mid", before.spell);
@@ -565,6 +613,7 @@ DWORD WINAPI Run(LPVOID) {
         }
         Publish([&](Status& st) {
             st.player = true;
+            st.pgd = pgd;
             st.hp = l.hp;
             st.fp = l.fp;
             st.maxFp = l.maxFp;
@@ -627,13 +676,15 @@ DWORD WINAPI Run(LPVOID) {
             written = -1;
             continue;
         }
-        Publish([&](Status& st) {
-            st.sel = sel;
-            st.spell = spell;
-            st.left = st.max = -1;
-        });
+        // sel, spell and its casts are published together (below), never apart: the self-test read a half-published
+        // status (casts -1, fake "inputs" under 89fe829) when -1 went out first and the casts a moment later.
         auto it = g_table.find(spell);
         if (it == g_table.end()) {  // empty slot or a block that moved: look again
+            Publish([&](Status& st) {
+                st.sel = sel;
+                st.spell = spell;
+                st.left = st.max = -1;
+            });
             if (spell != 0 && spell != 0xFFFFFFFF) block = 0;
             if (now - lastNoSpell > 60000) {
                 Log("casts: selected slot %d holds %08x, not in the table; FP stays DS3's", sel, spell);
@@ -689,6 +740,8 @@ DWORD WINAPI Run(LPVOID) {
         written = dryRun ? l.fp : want;
         lastSpell = spell;
         Publish([&](Status& st) {
+            st.sel = sel;
+            st.spell = spell;
             st.left = left[spell];
             st.max = maxOf[spell];
         });

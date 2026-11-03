@@ -178,3 +178,17 @@ DS30000.sl2 never loaded). The world gate held (start after "loading flag off, h
 
 Hashes: DS30000.sl2 D5042397…3264 before and after; test-v2-fx.sl2 7B32C843…379A; after-game.sl2 B6336167…AF2F.
 Results: `GearPort\_transfer\fx-test1\results\`.
+
+## After fx-test1: fake fix, weapon-slot write, shot times (2026-11-03, not yet run in game or the fake)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| The fake `inputs` / `inputs overwrite` failure under 89fe829 ("Soul Arrow cast with the staff in the right hand", 12/13) was a race in `casts.cpp`, not in the fake or the game logic | **OBSERVED** (the cause), fix not yet run | The failing run's report read `casts -1 -> 29 of -1`: the FP loop published `left = max = -1` for the selected spell and its real casts a moment later, and the self-test's `Current()` landed in between. The cast itself was counted (FP fallback). Now selected slot, spell and casts go out in one `Publish` |
+| DS3 keeps the active weapon slot of each hand in PlayerGameData's ChrAsm: left `+0x2BC`, right `+0x2C0` (s32 0/1/2 = primary/secondary/tertiary), arm style `+0x2B8` (byte) | **INFERRED** (third-party) | The Grand Archives DS3 table, ChrAsm group: "CurrentWepSlotOffset < LEFT >" / "< RIGHT >" at `[GameDataMan]+0x10` → `+0x2BC` / `+0x2C0`, "ArmStyle" `+0x2B8`; PlayerGameData is the same `[GameDataMan+0x10]` the casts loop reads ATN from (`+0x48`). The table lists them read-only |
+| Writing that index makes DS3 switch the weapon in hand | **UNKNOWN** | Not tried. The model, the moveset and the HUD may not follow a bare index write. `self_test_weapon_write=1` (off by default) tries it after every input switch has failed: left slot to the next of three and cast left, twice, then the right slot and cast right, twice (last: R2/R3 may be empty, bare fists). The report gives "left weapon slot a -> b, holds yes/no" (read back 1.5 s later) and the cast's FP drop is the only confirmation |
+| Screenshots | design | `casts-<id>-early.png` 0.4 s, `-fly.png` 1.0 s (was 0.7 s: the bullet had not left the staff in fx-test1), `-mid.png` 2 s after the press |
+
+Fake: new mode `inputs weaponwrite` (no pad or key switch reaches the fake; the left hand holds Shield / Flame / Talisman by
+the slot at `+0x2BC`): Heal must cast after two left writes, Fireball after two more, the right slot is never written.
+Test saves for the next run (`GearPort\_transfer\fx-test2`, built with the scratch dsc, checked with `dsc show`): test-v3.sl2
+R1 Staff, L1 Pyromancy Flame, L2 Talisman; test-v3b.sl2 R1 Staff, L1 Talisman, L2 Flame; same 8 attuned spells as test-v2-fx.

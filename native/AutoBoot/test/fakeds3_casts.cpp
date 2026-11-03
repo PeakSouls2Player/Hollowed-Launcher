@@ -8,6 +8,9 @@
 //   twocopies  a stale second copy of the block (identical, never changes) sits next to the live one: FP is left
 //              alone until the live copy's selected record changes, then only the live copy counts.
 //   stuck      with twocopies + selftest: nothing ever changes, so the self-test reports "block not resolved".
+//   inputs     the self-test's real presses against a fake game window; with "overwrite", "padonly", "nopad" or
+//              "weaponwrite" (switches never reach the game, as in fx-test1; self_test_weapon_write=1 writes the
+//              active left slot in PlayerGameData+0x2BC, the left hand holds Shield / Flame / Talisman).
 #include <windows.h>
 #include <xinput.h>
 #include <cstdint>
@@ -100,7 +103,11 @@ static volatile LONG g_sel = 0, g_weapon = 0, g_upExt = 0, g_upPlain = 0, g_righ
 static const uint32_t kSpells[3] = {1300000, 3500000, 2400000};
 static const int kCost[3] = {7, 45, 10}, kSchool[3] = {0, 1, 2};  // spell school: 0 sorcery, 1 miracle, 2 pyromancy
 static const int kWeaponSchool[3] = {0, 2, 1};                    // Staff, Flame, Talisman
-static bool g_overwrite = false, g_padOnly = false, g_noPad = false;
+static bool g_overwrite = false, g_padOnly = false, g_noPad = false, g_weaponWrite = false;
+static const int kLeftSchool[3] = {-1, 2, 1};  // "weaponwrite": Shield, Flame, Talisman in the left hand
+static const int kRightWepSlot = 0x2C0, kLeftWepSlot = 0x2BC;  // PlayerGameData ChrAsm active slots (TGA table)
+// The right-hand weapon in hand: the fake's own switch state, or (weaponwrite) PlayerGameData's active slot.
+static int RightWeapon() { return g_weaponWrite ? Get<int32_t>(g_pgd, kRightWepSlot) % 3 : g_weapon; }
 static volatile LONG g_padRight = 0;
 // The fake polls XInput pad 0 like DS3 (unless "nopad"): dscboot's fake pad (hooked XInputGetState) reaches it.
 typedef DWORD(WINAPI* XGetStateFn)(DWORD, XINPUT_STATE*);
@@ -110,7 +117,10 @@ static void PollPad() {
     XINPUT_STATE s{};
     if (!g_xget || g_xget(0, &s) != ERROR_SUCCESS) return;
     WORD b = s.Gamepad.wButtons;
-    if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) && !(g_lastPad & XINPUT_GAMEPAD_DPAD_RIGHT)) { InterlockedIncrement(&g_padRight); g_weapon = (g_weapon + 1) % 3; }
+    if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) && !(g_lastPad & XINPUT_GAMEPAD_DPAD_RIGHT)) {
+        InterlockedIncrement(&g_padRight);
+        if (!g_weaponWrite) g_weapon = (g_weapon + 1) % 3;
+    }
     g_lastPad = b;
 }
 
@@ -122,10 +132,13 @@ static LRESULT CALLBACK FakeWnd(HWND h, UINT m, WPARAM w, LPARAM l) {
             else InterlockedIncrement(&g_upPlain);
         } else if (w == VK_RIGHT && ext && !g_padOnly) {
             InterlockedIncrement(&g_rightExt);
-            g_weapon = (g_weapon + 1) % 3;
+            if (!g_weaponWrite) g_weapon = (g_weapon + 1) % 3;
         } else if (w == 'J') {
             int s = Get<int32_t>(g_pgd, kB + 14 * 8);
-            if (s >= 0 && s < 3 && kWeaponSchool[g_weapon] == kSchool[s] && Cast(kCost[s])) InterlockedIncrement(&g_castsDone);
+            if (s >= 0 && s < 3 && kWeaponSchool[RightWeapon()] == kSchool[s] && Cast(kCost[s])) InterlockedIncrement(&g_castsDone);
+        } else if (w == 'K' && g_weaponWrite) {
+            int s = Get<int32_t>(g_pgd, kB + 14 * 8), l = Get<int32_t>(g_pgd, kLeftWepSlot) % 3;
+            if (s >= 0 && s < 3 && kLeftSchool[l] == kSchool[s] && Cast(kCost[s])) InterlockedIncrement(&g_castsDone);
         }
         return 0;
     }
@@ -145,8 +158,11 @@ static int RunInputs() {
     fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n2400000\t8\t10\tFireball\n");
     fclose(t);
     FILE* ini = fopen("dscboot.ini", "wb");
-    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\nself_test=1\nself_test_cast=j\nself_test_cast_left=k\n");
+    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\nself_test=1\nself_test_cast=j\nself_test_cast_left=k\n%s",
+            g_weaponWrite ? "self_test_weapon_write=1\n" : "");
     fclose(ini);
+    Put<int32_t>(g_pgd, kRightWepSlot, 0);
+    Put<int32_t>(g_pgd, kLeftWepSlot, 0);
     DeleteFileW(L"selftest\\casts-report.txt");
     WNDCLASSW wc{};
     wc.lpfnWndProc = FakeWnd;
@@ -162,7 +178,7 @@ static int RunInputs() {
     char report[8192];
     ULONGLONG start = GetTickCount64();
     MSG msg;
-    while (GetTickCount64() - start < 150000 && ReadReport(report, sizeof(report)).empty()) {
+    while (GetTickCount64() - start < 300000 && ReadReport(report, sizeof(report)).empty()) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
         PollPad();
         Sleep(10);
@@ -171,6 +187,16 @@ static int RunInputs() {
     if (strstr(report, "foreground no")) {
         printf("FAKE the window did not get the foreground (run from a desktop session); the input checks need it\n");
         Check(strstr(report, "NOTHING TESTED") != nullptr, "inputs: no window in front -> nothing pressed");
+    } else if (g_weaponWrite) {
+        Check(strstr(report, "self_test_weapon_write on") != nullptr, "weaponwrite: the option is reported");
+        Check(strstr(report, "Soul Arrow): casts 30 -> 29") != nullptr, "weaponwrite: Soul Arrow cast with the staff in the right hand");
+        Check(strstr(report, "slot 1: left weapon slot 0 -> 1, holds yes") != nullptr && strstr(report, "slot 1: left weapon slot 1 -> 2, holds yes") != nullptr,
+              "weaponwrite: Heal: the left slot written twice (Shield -> Flame -> Talisman)");
+        Check(strstr(report, "slot 1: left hand after writing the left weapon slot again -> cast") != nullptr, "weaponwrite: Heal cast with the Talisman");
+        Check(strstr(report, "slot 2: left hand after writing the left weapon slot again -> cast") != nullptr, "weaponwrite: Fireball cast with the Flame (Talisman -> Shield -> Flame)");
+        Check(strstr(report, "right weapon slot") == nullptr && Get<int32_t>(g_pgd, kRightWepSlot) == 0, "weaponwrite: the right slot is never written");
+        Check(g_castsDone == 3, "weaponwrite: 3 casts in the game");
+        Check(strstr(report, "summary: 3 slots tested, 3 cast and counted -> PASS") != nullptr, "weaponwrite: summary PASS");
     } else {
         Check(strstr(report, g_overwrite ? "selected by the spell-switch key" : "selected by writing the selected record") != nullptr,
               g_overwrite ? "inputs: the game puts the selected record back, so the (extended) spell-switch key selects"
@@ -199,6 +225,7 @@ int main(int argc, char** argv) {
     g_overwrite = HasArg(argc, argv, "overwrite");
     g_padOnly = HasArg(argc, argv, "padonly");
     g_noPad = HasArg(argc, argv, "nopad");
+    g_weaponWrite = HasArg(argc, argv, "weaponwrite");
     // the self-test's key records (header-only helpers): arrows carry the extended flag, letters and F-keys do not
     Check((autoboot::selftest::KeyInput(VK_UP, true).ki.dwFlags & KEYEVENTF_EXTENDEDKEY) != 0 &&
               (autoboot::selftest::KeyInput(VK_RIGHT, false).ki.dwFlags & (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)) == (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP),
