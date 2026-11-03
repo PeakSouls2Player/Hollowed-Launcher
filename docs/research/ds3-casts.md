@@ -325,3 +325,14 @@ Runs: GearPort `_transfer\batch2\README.md`, "Follow-up runs b2e / b2f / b2g".
 | Escape Death and Whisper of Despair cast (b2e: 5 of 5 with the vanilla templates and Soul Arrow; b2g with the templates' FP cost and requirements too) | **OBSERVED** | b2e / b2g casts-report.txt |
 | Their batch2 NO CASTs came from the spell before them in the run (Great Heal Excerpt, Profound Still), not from their rows | INFERRED | order is the only difference; Profound Still's circle is in Whisper's b2a shots |
 | Fire Snake's black hand flame is Black Serpent's cast effect: Magic 8041000 keeps the template's CastSfx 524070/524071; the additive blend (variant C) changes nothing there; the converted ground bullet 900002 shows nothing at 2 s | **OBSERVED** | b2f shots, me3 log (modroot-c sfx loaded), GearPort row-diff |
+
+### Fire Snake round 4 and lingering effects (2026-11-03 ~19:15Z, offline)
+
+- Fire Snake's hand effect: Magic 8041000 CastSfx -> Fireball's 524000/-1 (GearPort rule `cast=2400000`; test regulation
+  `_transfer\batch2\package\variant-d`).
+- 900002 on the ground: the bullet link, binder override, texture headers (format 102 as vanilla and the DSR conversion) and
+  reference lists check out; prepared b2h (our slots on the template's texture) and b2i (our textures) to split textures
+  from slots. Cause UNKNOWN until they run.
+- 13 more ports keep a template hand effect that doesn't fit their own look (list: GearPort `_transfer\batch2\README.md`).
+- dscboot `self_test_wait_after = ID:ms,...` (38fd13a): waits out a listed spell's lingering effect before the next spell.
+  Source only; the prebuilt is rebuilt after the fakes.
