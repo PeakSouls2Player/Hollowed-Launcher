@@ -298,16 +298,38 @@ public static class CodexModelAssets
     {
         // NPC pages only: an enemy page of the same chr (DSR's Giant, the Giant Blacksmith's c2860) stands as before.
         if (row.Pose != CodexPose.Idle || row.Chr is not { } chr || Seats.ForChr(row.Game, chr) is not { } seat) return null;
+        return SeatModel(seat) is { } placed ? BossAssets.SeatedChrs.Value.LoadSeated(row.Game, $"{row.Game}_{chr}_seated", chr, placed) : null;
+    }
+
+    /// <summary>The seat's model from the player's own game data, placed in the NPC's root space; null when missing.</summary>
+    static PartModel? SeatModel(CodexSeat seat)
+    {
         var settings = LauncherSettings.Load();
-        var dirs = row.Game switch
+        var dirs = seat.Game switch
         {
             Game.Ds3 => settings.ResolveDs3DataDirs(),
             Game.Dsr => settings.ResolveDsrDataDirs(),
             _ => settings.ResolveDs2DataDirs(),
         };
-        return CodexSeats.LoadModel(seat, dirs) is { } model
-            ? BossAssets.SeatedChrs.Value.LoadSeated(row.Game, $"{row.Game}_{chr}_seated", chr, model, seat.Placement)
-            : null;
+        return CodexSeats.LoadModel(seat, dirs) is { } model ? seat.Place(model) : null;
+    }
+
+    /// <summary>
+    /// A seated armoured human (DS3): their sitting pose (data/ref/poses/seats, sampled on DS3's own body) with the
+    /// clip's weapons put down, and the seat as one more part. Null when the human has no seat or its files are missing.
+    /// </summary>
+    static async Task<AssembledCharacter?> SeatedHumanAsync(CodexModelEntry row, HumanFigure figure)
+    {
+        if (row.Game != Game.Ds3 || row.CharaInit is not int init || Seats.ForHuman(row.Game, init) is not { } seat) return null;
+        if (DataFiles.FindUp(Path.Combine("data", "ref", "poses", "seats", seat.PoseFile)) is not { } table) return null;
+        var placed = await Task.Run(() => SeatModel(seat)).ConfigureAwait(false);
+        if (placed == null) return null;
+        using var reader = File.OpenText(table);
+        var sampled = Pose.FromTable(seat.PoseFile, reader);
+        var pose = new Pose(seat.PoseFile, [], Pose.Rest.Grips, sampled.Placed) { HidesWeapons = true, HandsFollowGrips = true };
+        if (await CharacterAssets.AssembleFiguresAsync(Game.Ds3, [figure], pose).ConfigureAwait(false) is not { Parts.Count: > 0 } body) return null;
+        var seatPart = new PlacedPart("Seat", placed, System.Numerics.Matrix4x4.Identity, Enumerable.Range(0, placed.Meshes.Count).ToList(), placed.Meshes);
+        return body with { Parts = [.. body.Parts, seatPart] };
     }
 
     static readonly ConcurrentDictionary<Game, CharaInitGear?> Gear = new();
@@ -339,7 +361,8 @@ public static class CodexModelAssets
             return Ds2Npcs.Value.TryGetValue(init, out var npc)
                 ? await CharacterAssets.AssembleFiguresAsync(Game.Ds2, [npc with { Name = name }]).ConfigureAwait(false) : null;
         var figure = await Task.Run(() => GearOf(row.Game)?.Figure(init, name)).ConfigureAwait(false);
-        return figure == null ? null : await AssembleAsync(row.Game, figure).ConfigureAwait(false);
+        if (figure == null) return null;
+        return await SeatedHumanAsync(row, figure).ConfigureAwait(false) ?? await AssembleAsync(row.Game, figure).ConfigureAwait(false);
     }
 
     /// <summary>

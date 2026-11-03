@@ -17,6 +17,9 @@ static class Games
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { continue; }
             var objs = msb.Parts.Objects.Select(o => new MapObject(o.ModelName, o.Position, o.Rotation, o.Scale,
                 Path.Combine(install, "obj", o.ModelName + ".objbnd.dcx"), $"obj\\{o.ModelName}.objbnd.dcx")).ToList();
+            // Map pieces too: a bench or a throne may be built into the map (mXXXXBXA10.flver.dcx).
+            objs.AddRange(msb.Parts.MapPieces.Select(o => new MapObject(o.ModelName, o.Position, o.Rotation, o.Scale,
+                Path.Combine(install, "map", map, $"{o.ModelName}A{map.Substring(1, 2)}.flver.dcx"), $"map\\{map}\\{o.ModelName}A{map.Substring(1, 2)}.flver.dcx", Piece: true)));
             foreach (var e in msb.Parts.Enemies.Where(e => e.TalkID > 0))
                 npcs.Add(new Npc(map, e.Name, e.ModelName, e.EntityID, e.CharaInitID, e.Position, e.Rotation,
                     e.InitAnimID >= 0 ? [e.InitAnimID] : [], objs));
@@ -46,6 +49,9 @@ static class Games
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { continue; }
             var objs = msb.Parts.Objects.Select(o => new MapObject(o.ModelName, o.Position, o.Rotation, o.Scale,
                 Path.Combine(data, "obj", o.ModelName + ".objbnd.dcx"), $"obj\\{o.ModelName}.objbnd.dcx")).ToList();
+            // Map pieces too: Firelink's thrones are built into the map (map\m40_00_00_00\m40_00_00_00_XXXXXX.mapbnd.dcx).
+            objs.AddRange(msb.Parts.MapPieces.Select(o => new MapObject(o.ModelName, o.Position, o.Rotation, o.Scale,
+                Path.Combine(data, "map", map, $"{map}_{o.ModelName[1..]}.mapbnd.dcx"), $"map\\{map}\\{map}_{o.ModelName[1..]}.mapbnd.dcx", Piece: true)));
             foreach (var e in msb.Parts.Enemies.Where(e => e.TalkID > 0))
                 npcs.Add(new Npc(map, e.Name, e.ModelName, e.EntityID, e.CharaInitID, e.Position, e.Rotation,
                     anims.TryGetValue(e.EntityID, out var a) ? a.Order().ToList() : [], objs));

@@ -11,9 +11,63 @@ namespace DSCollection.Launcher.Model.Models;
 /// placement relative to the NPC's root (FromSoftware space), and the sitting clip whose first frame
 /// data/ref/poses/seats holds.
 /// </summary>
+/// <param name="Crop">A seat built into a map piece (a throne): only the piece's triangles within <c>Radius</c> m (X/Z) of the
+/// NPC's root and between <c>Low</c> and <c>High</c> m over it are drawn. Null for an object, drawn whole.</param>
 public sealed record CodexSeat(Game Game, string Chr, int? CharaInit, string Map, string Model, string File, Vector3 Translation,
-    Vector3 RotationDegrees, float Scale, string Clip)
+    Vector3 RotationDegrees, float Scale, string Clip, (float Radius, float Low, float High)? Crop = null)
 {
+    /// <summary>The sitting pose's table in data/ref/poses/seats: per chr, or per clip for armoured humans (all c0000).</summary>
+    public string PoseFile => $"{Game.ToString().ToLowerInvariant()}-{Chr}{(Chr == "c0000" ? "-" + new string(Clip.Split('_').Last().TakeWhile(char.IsDigit).ToArray()).TrimStart('0') : "")}.tsv";
+
+    /// <summary>
+    /// The seat's model placed in the NPC's root space (Godot axes), cut down to <see cref="Crop"/> for a map piece, and
+    /// hanging from no bone (it stays put however the body is skinned).
+    /// </summary>
+    public PartModel Place(PartModel seat)
+    {
+        var placement = Placement;
+        var meshes = new List<PartMesh>();
+        foreach (var m in seat.Meshes)
+        {
+            var pos = (float[])m.Positions.Clone();
+            var nrm = (float[])m.Normals.Clone();
+            var tan = (float[])m.Tangents.Clone();
+            for (int i = 0; i < m.VertexCount; i++)
+            {
+                var p = Vector3.Transform(new Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), placement);
+                pos[i * 3] = p.X; pos[i * 3 + 1] = p.Y; pos[i * 3 + 2] = p.Z;
+                if (i * 3 + 2 < nrm.Length)
+                {
+                    var n = Vector3.TransformNormal(new Vector3(nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]), placement);
+                    if (n.LengthSquared() > 1e-12f) n = Vector3.Normalize(n);
+                    nrm[i * 3] = n.X; nrm[i * 3 + 1] = n.Y; nrm[i * 3 + 2] = n.Z;
+                }
+                if (i * 4 + 3 < tan.Length)
+                {
+                    var t = Vector3.TransformNormal(new Vector3(tan[i * 4], tan[i * 4 + 1], tan[i * 4 + 2]), placement);
+                    if (t.LengthSquared() > 1e-12f) t = Vector3.Normalize(t);
+                    tan[i * 4] = t.X; tan[i * 4 + 1] = t.Y; tan[i * 4 + 2] = t.Z;
+                }
+            }
+            var indices = m.Indices;
+            if (Crop is var (r, low, high))
+            {
+                bool Inside(int v) => pos[v * 3] * pos[v * 3] + pos[v * 3 + 2] * pos[v * 3 + 2] <= r * r && pos[v * 3 + 1] >= low && pos[v * 3 + 1] <= high;
+                var kept = new List<int>();
+                for (int t = 0; t + 2 < indices.Length; t += 3)
+                    if (Inside(indices[t]) && Inside(indices[t + 1]) && Inside(indices[t + 2])) kept.AddRange(indices.AsSpan(t, 3).ToArray());
+                if (kept.Count == 0) continue;
+                indices = kept.ToArray();
+            }
+            meshes.Add(m with
+            {
+                Positions = pos, Normals = nrm, Tangents = tan, Indices = indices,
+                Bones = Enumerable.Repeat(-1, m.VertexCount * 4).ToArray(), Weights = new float[m.VertexCount * 4],
+            });
+        }
+        return new PartModel { Name = seat.Name, Meshes = meshes, Materials = seat.Materials, Textures = seat.Textures };
+    }
+
     /// <summary>The seat's placement in the NPC's root space, Godot's axes (X mirrored, as <see cref="PartMesh"/> is).</summary>
     public Matrix4x4 Placement
     {
@@ -47,7 +101,8 @@ public sealed class CodexSeats
             if (game == null) continue;
             static float F(string s) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
             var seat = new CodexSeat(game.Value, f[1].Trim(), int.TryParse(f[2], out int init) ? init : null, f[4].Trim(), f[5].Trim(), f[6].Trim(),
-                new Vector3(F(f[7]), F(f[8]), F(f[9])), new Vector3(F(f[10]), F(f[11]), F(f[12])), f[13].Trim() is { Length: > 0 } s ? F(s) : 1, f[14].Trim());
+                new Vector3(F(f[7]), F(f[8]), F(f[9])), new Vector3(F(f[10]), F(f[11]), F(f[12])), f[13].Trim() is { Length: > 0 } s ? F(s) : 1, f[14].Trim(),
+                f.Length > 15 && f[15].Split(' ') is { Length: 3 } c ? (F(c[0]), F(c[1]), F(c[2])) : null);
             if (seat.CharaInit is int i) _byInit.TryAdd((seat.Game, i), seat);
             else _byChr.TryAdd((seat.Game, seat.Chr), seat);
         }
@@ -60,8 +115,13 @@ public sealed class CodexSeats
     /// <summary>The seat of a creature NPC (its chr), or null.</summary>
     public CodexSeat? ForChr(Game game, string chr) => _byChr.TryGetValue((game, chr), out var s) ? s : null;
 
-    /// <summary>The seat of an armoured human (their CharaInitParam row), or null.</summary>
-    public CodexSeat? ForHuman(Game game, int charaInit) => _byInit.TryGetValue((game, charaInit), out var s) ? s : null;
+    /// <summary>
+    /// The seat of an armoured human (their CharaInitParam row), or null. An NPC's later looks are the rows after their
+    /// first (DS3's Siegward: 26200 on his Codex page, 26201 where he sits), so a row of the same ten counts too.
+    /// </summary>
+    public CodexSeat? ForHuman(Game game, int charaInit) =>
+        _byInit.TryGetValue((game, charaInit), out var s) ? s
+        : _byInit.Where(kv => kv.Key.Item1 == game && kv.Key.Item2 / 10 == charaInit / 10).OrderBy(kv => kv.Key.Item2).Select(kv => kv.Value).FirstOrDefault();
 
     /// <summary>
     /// The seat object's model, textured as the map draws it: DS3's object binders carry their textures; DSR's and DS2's
@@ -86,10 +146,12 @@ public sealed class CodexSeats
                 _ => dirs.Select(d => Path.Combine(d, "model", "map", "t" + seat.Map[1..] + ".tpfbhd")).Where(File.Exists),
             };
             using var textures = new HubMaps.TextureArchive(headers.GroupBy(Path.GetFileName).Select(g => g.First()));
-            var flv = PartModel.FlverOf(PartModel.ReadBinder(file)) ?? throw new InvalidDataException("no .flver");
-            var wanted = FLVER2.Read(flv.Bytes).Materials.SelectMany(m => m.Textures)
+            // DSR's map pieces are loose .flver.dcx files; everything else is a binder.
+            bool loose = file.EndsWith(".flver.dcx", StringComparison.OrdinalIgnoreCase);
+            var flver = loose ? FLVER2.Read(file) : FLVER2.Read((PartModel.FlverOf(PartModel.ReadBinder(file)) ?? throw new InvalidDataException("no .flver")).Bytes);
+            var wanted = flver.Materials.SelectMany(m => m.Textures)
                 .Select(t => Path.GetFileNameWithoutExtension((t.Path ?? "").Replace('\\', '/')).ToLowerInvariant()).Where(n => n.Length > 0);
-            return PartModel.ReadPartsbnd(file, textures.Get(wanted), rigidInModelSpace: true);
+            return loose ? PartModel.FromFlver(seat.Model, flver, textures.Get(wanted)) : PartModel.ReadPartsbnd(file, textures.Get(wanted), rigidInModelSpace: true);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or EndOfStreamException or UnauthorizedAccessException or IndexOutOfRangeException)
         {

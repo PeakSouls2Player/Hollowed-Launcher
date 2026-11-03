@@ -18,9 +18,12 @@ public class CodexSeatsTests
         string poses = DataFiles.FindUp(Path.Combine("data", "ref", "poses", "seats"))!;
         foreach (var seat in seats.All)
         {
-            string game = seat.Game.ToString().ToLowerInvariant();
-            Assert.True(File.Exists(Path.Combine(poses, $"{game}-{seat.Chr}.tsv")), $"{game} {seat.Chr}: no pose table");
-            Assert.Contains(models.All, m => m.Game == seat.Game && m.Chr == seat.Chr && m.Pose == CodexPose.Idle);
+            Assert.True(File.Exists(Path.Combine(poses, seat.PoseFile)), $"{seat.Game} {seat.Chr}: no pose table {seat.PoseFile}");
+            if (seat.CharaInit is int init)
+                // A human's seat is found from their Codex row's CharaInit (or a later look of theirs, the same ten).
+                Assert.Contains(models.All, m => m.Game == seat.Game && m.CharaInit is int c && seats.ForHuman(m.Game, c) == seat);
+            else
+                Assert.Contains(models.All, m => m.Game == seat.Game && m.Chr == seat.Chr && m.Pose == CodexPose.Idle);
         }
     }
 
