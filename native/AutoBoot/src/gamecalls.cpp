@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdio>
 
+#include "log.h"
 #include "memory.h"
 
 // Addresses below are facts about the game builds, taken from veeenu's DS3 practice tool
@@ -101,7 +102,12 @@ bool OpenTravelMenu() {
     return true;
 }
 
+namespace ds2 {
+static bool QuitToTitle();
+}
+
 bool QuitToTitle() {
+    if (g_game == GameId::Ds2) return ds2::QuitToTitle();
     if (!g_build) return false;
     uintptr_t menuMan = 0;
     if (!ReadPtr(Exe(g_build->menuMan), menuMan) || !menuMan) return false;
@@ -226,7 +232,48 @@ static bool Warp(int id, std::string& why) {
     return true;
 }
 
+// Quit to title (facts from DS2S META, Nordgaren, MIT: Utils/Offsets/DS2REData.cs "GameState" and "ForceQuit",
+// HookGroupObjects/CoreGameState.cs FastQuit; its BaseA is our [GameManagerImp], the player at +0xD0 in both).
+// [GameManagerImp] + 0x24AC = the game state (0x1E in the world, 0x0A main menu); writing 6 to + 0x24B1 quits to
+// the title the way the game's own Quit does. No code copied.
+constexpr intptr_t kGameState = 0x24AC, kForceQuit = 0x24B1;
+constexpr int32_t kInWorld = 0x1E;
+constexpr uint8_t kQuit = 6;
+
+// The quit is offered only when the anchor checks out: the game state reads "in the world" while a player is in it.
+static bool QuitAnchored() {
+    uintptr_t gm = 0;
+    int32_t state = 0;
+    if (!g_ds2GameManager || !ReadPtr(g_ds2GameManager, gm) || !gm) return false;
+    if (!ReadI32(gm + kGameState, state)) return false;
+    static int logged = -1;
+    if (logged != state) {
+        logged = state;
+        Log("gamecalls: ds2 quit probe: [GameManagerImp]+0x24AC = 0x%x (0x1e in the world); quit %s", state,
+            state == kInWorld ? "offered" : "not offered");
+    }
+    return state == kInWorld;
+}
+
+static bool QuitToTitle() {
+    if (!QuitAnchored()) return false;
+    uintptr_t gm = 0;
+    if (!ReadPtr(g_ds2GameManager, gm) || !gm) return false;
+    auto flag = reinterpret_cast<volatile uint8_t*>(gm + kForceQuit);
+    uint8_t before = 0;
+    if (!SafeRead(const_cast<uint8_t*>(flag), &before, 1)) return false;
+    *flag = kQuit;
+    Log("gamecalls: ds2 quit to title: wrote %u at [GameManagerImp]+0x24B1 (was %u)", kQuit, before);
+    return true;
+}
+
 }  // namespace ds2
+
+std::string OfferedCalls() {
+    if (g_build) return "travel,quit";
+    if (g_game == GameId::Ds2 && ds2::QuitAnchored()) return "quit";
+    return "";
+}
 
 int BonfireLit(int id, uint32_t flag) {
     if (g_game == GameId::Dsr) {

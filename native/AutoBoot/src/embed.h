@@ -30,6 +30,12 @@ void HoldFocusForBoot(bool on);
 // The real foreground window, past the hooks: whether keys typed now would reach us.
 HWND RealForegroundWindow();
 
+// The boot, while the real foreground is another program's: tells the game's own main window it is the active app
+// (WM_ACTIVATEAPP, WM_ACTIVATE), which is what DS3 reads the pad by (real run 2026-11-03: the focus hold alone left
+// 116 presses unread for 51 s until Windows let the window come to the front). Nothing is sent to other programs
+// and the real foreground does not change.
+void NudgeActiveForBoot();
+
 // The game's window when the launcher has adopted it (its parent belongs to another process),
 // else null. IsEmbedded(hwnd): that window is one of ours and adopted.
 HWND Embedded();

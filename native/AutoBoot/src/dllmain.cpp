@@ -333,6 +333,7 @@ static DWORD WINAPI Run(LPVOID) {
     bool logosDone = !c.skipLogos || state.LogoPatches().empty();
     bool seenNotLoaded = false, describedState = false, progressSeen = false;
     ULONGLONG hiddenSince = start, focusLostSince = 0, lastRefocus = 0;
+    ULONGLONG lastNudge = 0;
     int refocusTries = 0;
     int xinputHooks = 0;
     size_t pressIndex = 0;
@@ -400,6 +401,11 @@ static DWORD WINAPI Run(LPVOID) {
         // after 3 s, at most every 3 s, until the character is in the world.
         if (player != Tri::Yes && !keyboard::GameHasFocus()) {
             if (!focusLostSince) focusLostSince = now;
+            // First the game's own activation (embed.h), at most once a second; taking the real foreground stays the fallback.
+            if (now - lastNudge >= 1000) {
+                lastNudge = now;
+                embed::NudgeActiveForBoot();
+            }
             if (now - focusLostSince >= 3000 && now - lastRefocus >= 3000 && refocusTries < 20) {
                 lastRefocus = now;
                 refocusTries++;

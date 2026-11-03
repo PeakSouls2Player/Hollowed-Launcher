@@ -31,8 +31,12 @@ uintptr_t WorldChrManObject();
 // calls it from its Present hook, as practice tools do).
 bool OpenTravelMenu();
 
-// Quit to the title screen the way the system menu does: the game saves first.
+// Quit to the title screen the way the system menu does: the game saves first. DS3 (known build) and DS2 SotFS.
 bool QuitToTitle();
+
+// The calls this game offers the launcher on the overlay link ("travel,quit", "quit" or none): DS3 with a known
+// build; DS2 only while its game state reads "in the world" (the quit flag's anchor checks out).
+std::string OfferedCalls();
 
 // An event flag's value: 1 set, 0 clear, -1 when this build has no reader.
 int EventFlag(uint32_t flag);

@@ -147,7 +147,7 @@ static ULONGLONG g_toastUntil = 0;
 
 static void SendHello() {
     pipe::Send({"hello", GameName(g_game), std::to_string(GetCurrentProcessId()),
-                calls::Ready() ? "travel,quit" : ""});
+                calls::OfferedCalls()});
     pipe::Send({"rest", g_resting ? "1" : "0"});
 }
 

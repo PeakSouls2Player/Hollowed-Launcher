@@ -88,8 +88,9 @@ static bool PlantStatics() {
     SetRel(0, 3, 7, Exe(kWorldChrMan));
     SetRel(40, 2, 7, (uint8_t*)g_loadingFlag + 1);
     // DS2 (fake_game = ds2 in dscboot.ini): GameManagerImp -> object with the player at +0xD0; LoadState -> +0x11C = 0.
-    uint8_t* ds2Game = (uint8_t*)Alloc(0x1000);
+    uint8_t* ds2Game = (uint8_t*)Alloc(0x3000);
     *(uint8_t**)(ds2Game + 0xD0) = g_playerIns;
+    *(int32_t*)(ds2Game + 0x24AC) = 0x1E;  // game state: in the world (0x0A: main menu); + 0x24B1 = 6 quits
     g_ds2GameMan = (uintptr_t)ds2Game;
     g_ds2LoadState = (uintptr_t)Alloc(0x1000);
     SetRel(64, 3, 7, &g_ds2GameMan);

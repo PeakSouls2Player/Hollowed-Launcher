@@ -3,6 +3,7 @@
 // title -> main menu -> loading -> in world flow when it sees the A button go down.
 #include <windows.h>
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 
@@ -41,6 +42,19 @@ static void SetRel(int at, int instrLen, const void* target) {
     memcpy(g_code + at + (at == 40 ? 2 : 3), &rel, 4);
 }
 
+// FAKE_ACTIVE_GATE=1: like DS3 (real run 2026-11-03), the pad counts only while the window was told it is the active
+// app (WM_ACTIVATEAPP), not merely while GetForegroundWindow says so.
+static bool g_activeGate = false;
+static volatile bool g_active = false;
+static WNDPROC g_staticProc = nullptr;
+static LRESULT CALLBACK GateProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_ACTIVATEAPP) {
+        g_active = wp != 0;
+        printf("FAKEGAME WM_ACTIVATEAPP %d\n", (int)g_active);
+    }
+    return CallWindowProcW(g_staticProc, h, msg, wp, lp);
+}
+
 int main() {
     g_worldChrMan = (uintptr_t)g_worldChrManObj;
     SetRel(0, 7, &g_worldChrMan);
@@ -51,8 +65,15 @@ int main() {
     auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
     if (!getState) { printf("FAKEGAME no xinput\n"); return 2; }
     // A game window, so the boot's hide-until-loaded can be checked (hide = alpha under Wine).
-    HWND wnd = CreateWindowExW(0, L"STATIC", L"fake game", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 320, 200,
+    // FAKE_NO_ACTIVATE=1: shown without being activated, as a game started while another app keeps the foreground.
+    const bool noActivate = getenv("FAKE_NO_ACTIVATE") != nullptr;
+    HWND wnd = CreateWindowExW(0, L"STATIC", L"fake game", WS_OVERLAPPEDWINDOW | (noActivate ? 0 : WS_VISIBLE), 0, 0, 320, 200,
                                nullptr, nullptr, nullptr, nullptr);
+    if (noActivate) ShowWindow(wnd, SW_SHOWNOACTIVATE);
+    g_activeGate = getenv("FAKE_ACTIVE_GATE") != nullptr;
+    g_active = GetForegroundWindow() == wnd;
+    g_staticProc = (WNDPROC)SetWindowLongPtrW(wnd, GWLP_WNDPROC, (LONG_PTR)GateProc);
+    int ignoredPresses = 0;
     auto alphaOf = [&]() -> int {
         if (!(GetWindowLongPtrW(wnd, GWL_EXSTYLE) & WS_EX_LAYERED)) return 255;
         BYTE a = 255; DWORD flags = 0;
@@ -71,6 +92,13 @@ int main() {
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         State s{};
         bool down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
+        if (down && g_activeGate && !g_active) {
+            if (!wasDown) ignoredPresses++;
+            wasDown = true;
+            down = false;
+            Sleep(16);
+            continue;
+        }
         bool edge = down && !wasDown;
         wasDown = down;
         auto before = phase;
@@ -90,5 +118,6 @@ int main() {
     bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0 && g_code[88] == 0xe8;
     printf("FAKEGAME end phase=%s logo_patched=%d alpha_in_menu=%d alpha_at_end=%d\n", names[phase], patched,
            alphaInMenu, alphaOf());
+    if (g_activeGate) printf("FAKEGAME presses ignored while not active: %d\n", ignoredPresses);
     return phase == World && patched ? 0 : 1;
 }

@@ -80,7 +80,9 @@ public partial class LauncherRoot
     /// <summary>Shows the unseen trips when nothing else holds the screen: no game running, no travel, no curtain or chooser.</summary>
     void ShowRecapIfBack()
     {
-        if (!IsInstanceValid(this) || _recapCard.Visible || _launching || _inGame || _curtain.Visible || _chooser.Visible) return;
+        // Not while a game is still running or adopted: "returned from" over a live game (the launcher up over it) is wrong,
+        // and its Esc was taken by the card instead of going back to the game (embedded DS2 fake run 2026-11-03).
+        if (!IsInstanceValid(this) || _recapCard.Visible || _launching || _inGame || GameSessionActive || _curtain.Visible || _chooser.Visible) return;
         if (RunningGame() is not null) return;
         var unseen = _recaps.Unseen();
         if (unseen.Count == 0) return;
