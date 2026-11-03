@@ -286,7 +286,11 @@ public sealed class Ds3CharacterAssembler
         // parts\Common_Body.tpf (DSR).
         foreach (var (k, v) in _commonBody.Value) extra.TryAdd(k, v);
         // Chainmail layers and visor holes (Hawkwood's helm, Lion Knight Albert's chest) use DS3's shared other\systex.tpf.
-        foreach (var (k, v) in _sysTex.Value) extra.TryAdd(k, v);
+        // Only those: its SYSTEX_Dummy* maps are placeholders the game swaps at run time (SYSTEX_DummyBurn_em, in nearly
+        // every armor's emissive slot, is the burning effect and drew orange streaks on Creighton's cloak).
+        foreach (var (k, v) in _sysTex.Value)
+            if (k.StartsWith("chainmail", StringComparison.OrdinalIgnoreCase) || k.StartsWith("holeblack", StringComparison.OrdinalIgnoreCase))
+                extra.TryAdd(k, v);
         try { return PartModel.ReadPartsbnd(path, extra); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
