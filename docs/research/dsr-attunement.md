@@ -1,0 +1,55 @@
+# DSR attunement slots in the save (evidence ledger)
+
+Question: where a Dark Souls Remastered character entry (`USER_DATA00(slot-1)`, decrypted, offsets include the 4-byte
+length prefix like the rest of DSCollection) keeps the attuned spells, and how a record is encoded, so `dsc write` can
+attune spells (`WritePlan.Attuned`) and a DS3-attuned list can be carried into DSR.
+
+Answer, 2026-11-03: the **location is inferred** (the empty block right after the inventory, one source names it) and the
+**attuned-record format is unknown**: no DSR save on this PC has an attuned spell, and the one source never read a
+game-written one. So the DSR writer still refuses `Attuned`, and the Migrator does not carry attunement into DSR (a lossy
+step says so). One in-game save settles it (below).
+
+## Evidence
+
+| # | Claim | Label | Evidence |
+|---|---|---|---|
+| E1 | A block of 12 records `(u32, u32)` at `+0xE364` (right after the inventory high-water mark `+0xE360`), then an s32 at `+0xE3C4`, then the quick-item index copy `+0xE3C8` | **OBSERVED** (shape and empty value) | All 64 occupied slots of 13 distinct DSR files on this PC (list below) read exactly 12 × `(0xFFFFFFFF, 0)` then `-1`; the 6 u32 after it are the quick-item index copy the writer already validates (write-dsr.md) |
+| E2 | The block is the attunement list: record = `(spell id, u32 uses)`, packed from the first; the s32 is the selected record, `-1` with none, set to 0 on the first attunement | **SOURCE, UNVERIFIED** | er-save-manager `DSR/save.py`: `OFF_ATTUNED = OFF_ITEMS_COUNT + 4` = `0xE374` in its `+0x10` frame (its ATN is `0xA8`, ours `0x98`) = our `+0xE364`; `ATTUNE_SLOTS = 12`; "u32 spell id, u32 uses ... empty (0xFFFFFFFF, 0); then the s32 index of the selected record, -1 with none. The game sets it to 0 on the first attunement". Its only test (`tests/test_dsr_inventory.py::test_attune_writes_records_uses_and_selection`) writes and reads back its own records |
+| E3 | Spell id = the Magic / goods row id as the inventory stores it (Soul Arrow 3000, no type nibble) | **INFERRED** | The equipment id arrays at `+0x300` hold bare row ids (save-dsr.md); er-save-manager writes the bare id. Not seen in a record |
+| E4 | Second u32 = remaining casts; er-save-manager writes `3 × Magic.maxQuantity` (`CASTS_PER_USE = 3`) | **UNKNOWN** | DS1 restores casts per attunement slot at a bonfire, so a casts field is plausible, but the factor 3 has no second source and no save shows it. Writing a wrong value here is the risk that keeps the writer off |
+| E5 | 12 = 10 slots from ATN (50) + White Seance Ring + Darkmoon Seance Ring | **INFERRED** | GameRules.DsrSlots (10 at ATN 50); er-save-manager `attunement.py` (`slot_items` rings 114 and 149 add one each). Matches the 12 records of E1 |
+| E6 | No other place in the character entry holds a held spell's id | **OBSERVED** (bounded) | The launcher-written MASTER slot holds 175 spells (`3000`-`5990`); a scan of every aligned u32 of its character entry outside the inventory array finds none of their ids. So nothing else (a hidden list, a copy) records spells there |
+| E7 | No DSR save on this PC has an attuned spell | **OBSERVED** (bounded search) | Searched `OneDrive\Documents\NBGI`, `%LOCALAPPDATA%\DSCollection\backups`, `C:\Modding` for `*.sl2` (13 distinct DSR files after de-duplication by SHA-256: the live `DRAKS0005.sl2`, handoff / crashfix / warp / speed / embed backups, master-char saves, EchoesOfLordran's 2026-07-20 backup, DSCollection-ingame-test's `ds3-1-to-dsr.sl2`). Michael's played characters (Plato, Achilles, HAVAL, MIKEBTC, MWP) hold no spell at all; only MASTER does, and it was never attuned in game |
+
+Probe: a read-only console app over `DsrSaveFile` that prints, per occupied slot, the held spells (goods records with ids
+3000-5999), the 12 records, the s32 and the 6 quick-item index copies, then scans the entry for each held spell id. All
+files were copied into a scratch folder first; the originals were never opened for writing.
+
+## Sources
+
+| Source | What it gave |
+|---|---|
+| Hapfel1/er-save-manager @ `9084231c4582c96d35929acf634d1c826347094b`, `src/er_save_manager/games/DSR/save.py` (`OFF_ATTUNED`, `ATTUNE_SLOTS`, `CASTS_PER_USE`, `attune()`), `DSR/attunement.py`, `tests/test_dsr_inventory.py` — https://github.com/Hapfel1/er-save-manager | E2, E4, E5 (single source; self-tested only) |
+| Piroshkiv/DSRSave @ `049208fda12b9333f1cb97ab91dc0647d2e35c60` — https://github.com/Piroshkiv/DSRSave | Checked: no attunement field (only the ATN stat) |
+| darthdemono/sl2-analyzer @ `8b77baf59647252e92487f6752bb797e94c084b1` — https://github.com/darthdemono/sl2-analyzer | Checked: no attunement field |
+| Michael's DSR saves (above) | E1, E6, E7 |
+
+## Status in the code
+
+- `DsrSaveWriter` refuses `WritePlan.Attuned` and points here; it still refuses removing a held spell (write-dsr.md).
+- `DsrSaveLayout.AttunementCandidate` / `AfterAttunement` keep their "inferred" comments; the reader's `Equipped.Spells` is
+  still always empty.
+- `Migrator` leaves `Attuned` null for a DSR target and adds a lossy "attunement" step when the master has attuned spells.
+
+## What one in-game save would prove
+
+On any DSR character (a copy of the live save, or Michael's): buy or carry two spells (e.g. Soul Arrow 3000 and Heal 5000),
+attune both at a bonfire (Soul Arrow first), cast Soul Arrow once, select Heal, rest is not needed; quit to the menu and copy
+`DRAKS0005.sl2`. Reading `+0xE364..+0xE3C8` of that slot then gives:
+
+1. the record order and the id form (E2, E3): expect `(3000, x) (5000, y)` then 10 × `(-1, 0)`;
+2. the second u32 (E4): compare x after one cast with y; if x = y - 1 per cast (or `3 × ...`), it is casts left;
+3. the selected s32: 1 with Heal selected.
+
+With that, the DSR writer can follow the DS2 one: the same refusals, the records written from the observed format, casts
+taken from the observed rule, and a re-read.

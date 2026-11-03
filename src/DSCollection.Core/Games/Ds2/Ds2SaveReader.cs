@@ -123,7 +123,7 @@ public sealed class Ds2SaveReader : ISaveReader
 
         warn.Add("Item storage (Bottomless Box) is not located in the save; InStorage is never set.");
         if (equipped.Spells.Any(s => s != null))
-            warn.Add("Attuned spells: the array at +0x208 is read as 14 entries; its true length is unverified (slots seen used: 1 on Michael's save, 4 on a sample save).");
+            warn.Add("Attuned spells: the 14-entry array at +0x208 (its length matches the 14 spell entries of the equip index table; slots seen used: 1 on Michael's save, 4 on a sample save).");
 
         return new GameCharacter
         {

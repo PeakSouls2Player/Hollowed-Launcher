@@ -78,7 +78,7 @@ The 10th summary record overlaps other data from +0x90 onward, so the reader onl
 | +0x1C0 | u32 × 4 | Equipped arrows 1-2 and bolts 1-2 | sample (Lightning / Magic Arrow). Not in the model, so the reader does not output them. |
 | +0x1D0 | u32 × 4 | **Equipped rings** (the +N is part of the id, e.g. 40020002 = Chloranthy Ring+2) | real save (MIKE's Life Ring + Ring of Steel Protection; `stats-ds2.md` matched the Life Ring to the HP value) |
 | +0x1E0 | u32 × 10 | Quick items (belt) | real save (Lifegem) + sample. Not output. |
-| +0x208 | u32 × 14 (?) | **Attuned spells** (empty = −1) | real save: the fresh Sorcerer's Soul Arrow. Sample: Sunlight Blade ×2, Dark Weapon, Sacred Oath. **The length is unverified.** The reader reads 14 entries, up to the table that starts at +0x240, and warns. |
+| +0x208 | u32 × 14 | **Attuned spells** (empty = −1) | real save: the fresh Sorcerer's Soul Arrow. Sample: Sunlight Blade ×2, Dark Weapon, Sacred Oath. 14 entries, matching the 14 spell entries of the equip index table (write-ds2.md); layout and writer: ds2-attunement.md. |
 | +0x3C4 | UTF-16, up to 16 characters | Name | Michael, real save, sl2-analyzer, alfizari |
 | +0x404 | u8 | Starting class (9 Swordsman, 7 Sorcerer, 2 Knight, 1 Warrior, 10 Deprived …) | real save (MIKE 9, test 7) + sl2-analyzer. Not output. |
 | +0x408 | u16 | **Playthrough number: 1 = NG, 2 = NG+1 …**. The reader sets `NewGamePlus = value − 1`. | alfizari (`ng_distance`) + sl2-analyzer. The real save only has 1 (all its characters are on their first playthrough). The sample has 3 on an SL 370 character with 9M soul memory. A warning is emitted when the value is > 1. |
@@ -176,7 +176,7 @@ Map-local flags (7-digit ids such as `1010xxx` for m10_10, set per bonfire in Mi
 3. **Bottomless Box (storage).**
    - I found no second item list in the character entry, the world entry, `USER_DATA000`/`021`/`022`, and no storage bit in the record (bytes +4 and +14..15 are always 0).
    - Test: deposit one item and diff.
-4. **Attuned-spell array length** (10 or 14) and the meaning of a spell record's +8 (casts?).
+4. ~~Attuned-spell array length~~: 14 (write-ds2.md, ds2-attunement.md). A spell record's +8 is probably its casts left (ds2-attunement.md E4).
 5. **NG+.** The counter at +0x408 has only been seen at 1 on Michael's saves.
 6. **Unnamed ids on Michael's save:** 60357000, 60358000 (slots 2-4), 7204000 (slot 2), 8103000 and 54014000 (slot 4).
    - The Smithbox `ItemParam.json` has only 1275 named rows. Compared with sl2-analyzer's `db_ds2` item lists, it is missing about 100 ids. They are mostly cut items (Gold / Fake Dead / Illusory Talisman 60380000-60400000, Yellow Sea Troches, Pungent Ooze, Rhoy's Stone, Shadow Claws 3510000, Weapon/Armor Smithbox 50640000/50650000, Wooden/Magic/Dark Greatarrow), the "Proper bow" gesture 63002000, a second Estus Flask row 60156000, and editor junk ids (892001xxx, 900008xxx). The sample's editor-spawned characters hold many of them.

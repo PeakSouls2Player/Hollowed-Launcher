@@ -79,6 +79,9 @@ public sealed class Migrator
     /// <summary>Hand slots and ring slots per game (DSR 2/2: DsrSaveReader; DS2 and DS3 3/4: Ds2SaveReader, Ds3SaveReader).</summary>
     public static (int Hands, int Rings) SlotCounts(Game game) => game == Game.Dsr ? (2, 2) : (3, 4);
 
+    /// <summary>Attunement records the DS3 and DS2 writers fill (Ds3SlotLayout.AttunementSlots, Ds2SaveLayout.EquipSpellCount).</summary>
+    const int AttunementRecords = 14;
+
     /// <summary>
     /// Stack limit of the held inventory for target id <paramref name="id"/>: the item standard's max_num of that row
     /// (observed in the params), never above the target writer's stack cap (<see cref="ItemCatalog.HoldCapOf"/>). The rest of
@@ -413,18 +416,32 @@ public sealed class Migrator
 
             // 3. Equipment.
             equipped = PlanLoadout(ch, target, existingTarget, items, written, keptIndexOfInventory, lossy, nativeEquipped);
-            // Attunement: only the DS3 writer writes it, and only for spells attuned in DS3 itself and written there (in
-            // loadout order). With none, the slot keeps its own. Spells attuned in another game (or vaulted here) are not
-            // carried over yet.
-            var foreign = ch.Loadout.Spells.Where(u => u is int x && (!written.ContainsKey(x) || ch.Item(x)?.Native.Game != target)).ToList();
-            if (target == Game.Ds3)
+            // Attunement: the DS3 and DS2 writers write it (DSR's format is unverified, docs/research/dsr-attunement.md). The
+            // master's attuned spells, in loadout order, become the ids they were written as in the target: the same spell,
+            // or its GearPort port (the catalog's mod id, from GearPort's spells.tsv via data/items/spell-ports.tsv). A spell
+            // with no counterpart there is vaulted and skipped. With none, the slot keeps its own.
+            var attunedUids = ch.Loadout.Spells.Where(u => u != null).Select(u => u!.Value).ToList();
+            if (target == Game.Dsr)
             {
-                var own = ch.Loadout.Spells.Where(u => u is int x && !foreign.Contains(x)).Select(u => items[written[u!.Value]])
-                    .Where(p => p.Category == ItemCategory.Spell).Select(p => p.Id).Distinct().ToList();
-                if (own.Count > 0) attuned = own;
+                if (attunedUids.Count > 0)
+                    lossy.Add(new("attunement", null, $"{attunedUids.Count} attuned spell(s) are not attuned in DSR (its attunement format is unverified); attune them in game"));
             }
-            if (foreign.Count > 0)
-                lossy.Add(new("attunement", null, $"{foreign.Count} attuned spell(s) are not attuned in {target} (only spells attuned in {target} itself are written); attune them in game"));
+            else if (attunedUids.Count > 0)
+            {
+                var ids = new List<int>();
+                foreach (int u in attunedUids)
+                {
+                    string name = ch.Item(u) is { } li ? _catalog[li.Key]?.Name ?? li.Key : $"uid {u}";
+                    if (!written.TryGetValue(u, out int pi) || items[pi].Category != ItemCategory.Spell)
+                        lossy.Add(new("attunement", ch.Item(u)?.Key, $"{name}: no counterpart written to {target}, not attuned there"));
+                    else if (ids.Contains(items[pi].Id))
+                        lossy.Add(new("attunement", ch.Item(u)?.Key, $"{name}: attuned twice; {target} gets it once"));
+                    else if (ids.Count == AttunementRecords)
+                        lossy.Add(new("attunement", ch.Item(u)?.Key, $"{name}: {target} has {AttunementRecords} attunement records; not attuned there"));
+                    else ids.Add(items[pi].Id);
+                }
+                if (ids.Count > 0) attuned = ids;
+            }
         }
         else
             notes.Add("no existing target character given: items and equipment are not planned (the slot keeps its own); read-back will not reconcile items for this slot");

@@ -266,7 +266,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     {
         // ---- plan-level checks that need no file
         if (plan.Game != Game.Ds2) ctx.Fail($"plan is for {plan.Game}, this writer writes Dark Souls II SotFS");
-        if (plan.Attuned != null) ctx.Fail("Attuned: the DS2 writer does not write attunement (its array length is unverified)");
+        if (plan.Attuned != null) CheckAttunedIds(plan.Attuned, ctx);
         if (plan.Humanity is { } hum && (hum.Game != Game.Ds2 || hum.HollowLevel is not (>= 0 and <= 255) || hum.IsHuman != (hum.HollowLevel == 0)))
             ctx.Fail($"Humanity: {hum.Game} state \"{hum.Label}\" is not a DS2 hollowing level 0-255 (carry it with HumanityCarry.Carry first)");
         if (plan.Slot is < 1 or > L.SlotCount) ctx.Fail($"slot {plan.Slot} is outside 1-{L.SlotCount} (the Data List slot, as Ds2SaveReader numbers it)");
@@ -332,6 +332,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         if (plan.Items != null && _opt.ItemTypes is { } types) plan = WithoutForeignItems(plan, types, chr0, ctx);
         if (plan.Items != null || plan.Equipped != null)
             (planned, newMain, newKey) = ApplyItems(plan, file, chr0, chr, ctx);
+        if (plan.Attuned != null && ctx.Problems.Count == 0) ApplyAttunement(plan.Attuned, chr, ctx);
 
         // equip-id mirror in the summaries (USER_DATA022 copies character 0x190-0x240 at record - 0xB0; USER_DATA000 holds a
         // bare/naked pattern instead on every slot seen, and is left alone unless it mirrors too)
@@ -842,6 +843,92 @@ public sealed class Ds2SaveWriter : ISaveWriter
     }
 
     // =====================================================================================================================
+    // attunement (docs/research/ds2-attunement.md)
+
+    // Spell k is the u32 id at +0x208 + 4k and the u16 global record index at index-table position 28 + k, packed from the
+    // first; empty = (-1, 0xFFFF). Observed game-written: Michael's Sorcerer (Soul Arrow) and the alfizari sample (4 spells,
+    // Sunlight Blade twice from two records). The selected-spell byte is set to 0 when it does not point at an attuned spell.
+    static readonly Ds2EquipSlot[] SpellSlots = [.. Ds2EquipTable.Slots.Where(s => s.Kind == Ds2EquipKind.Spell)];
+
+    void CheckAttunedIds(IReadOnlyList<int> spells, Ctx ctx)
+    {
+        if (spells.Count > L.EquipSpellCount) ctx.Fail($"Attuned lists {spells.Count} spells; DS2 has {L.EquipSpellCount} attunement records");
+        foreach (var g in spells.GroupBy(x => x).Where(g => g.Count() > 1))
+            ctx.Fail($"Attuned lists spell {g.Key} {g.Count()} times (the game can attune two records of one spell; WritePlan lists ids, so once)");
+        foreach (int id in spells.Distinct())
+        {
+            if (Ds2ItemNames.Categorize(id) != ItemCategory.Spell) ctx.Fail($"Attuned: {id} is not a DS2 spell id (31M-39.99M)");
+            else if (_names.Get(id) == null && !(_opt.AllowModIds && IsModRange(ItemCategory.Spell, id, _opt.ItemTypes)))
+                ctx.Fail($"Attuned: {id} is not a spell of the DS2S row names{(_opt.AllowModIds ? " nor of the Collection's DS2 pack" : " (mod ids not allowed by the options)")}");
+        }
+    }
+
+    /// <summary>Rewrites the 14 spell slots of <paramref name="chr"/> (inventory already final) to <paramref name="spells"/>.</summary>
+    void ApplyAttunement(IReadOnlyList<int> spells, byte[] chr, Ctx ctx)
+    {
+        int before = ctx.Problems.Count;
+        var held = new Dictionary<int, int>();   // main-list position -> id, after the write (spells are main-list items)
+        for (int p = 0; p < L.InventoryCapacity; p++)
+        {
+            int id = BitConverter.ToInt32(chr, L.InventoryStart + L.RecordSize * p);
+            if (id is not (0 or -1)) held[p] = id;
+        }
+        var current = SpellSlots.Select(s => (int)U16(chr, L.EquipIndexTable + 2 * s.TablePos)).ToList();
+        foreach (var s in SpellSlots)
+        {
+            int idx = current[s.Piece];
+            uint eq = U32(chr, s.IdOffset);
+            if (idx == 0xFFFF ? !s.IsEmptyId(eq) : !held.TryGetValue(idx, out int hid) || hid != (int)eq)
+                ctx.Fail($"Attuned: {s.Name} holds id {(int)eq} and index 0x{idx:X}, which do not match; layout unknown");
+        }
+        if (ctx.Problems.Count > before) return;
+
+        // each spell takes the record its id already has in a spell slot, else the first held record of that id
+        var chosen = new List<int>();
+        foreach (int id in spells)
+        {
+            int pos = current.FirstOrDefault(i => i != 0xFFFF && held.GetValueOrDefault(i) == id && !chosen.Contains(i), -1);
+            if (pos < 0) pos = held.Where(x => x.Value == id && !chosen.Contains(x.Key)).Select(x => x.Key).DefaultIfEmpty(-1).Min();
+            if (pos < 0) { ctx.Fail($"Attuned: spell {id} ({_names.Get(id) ?? "unnamed"}) is not held after the write; a spell must be in the inventory to be attuned"); continue; }
+            chosen.Add(pos);
+        }
+        if (ctx.Problems.Count > before) return;
+
+        for (int k = 0; k < SpellSlots.Length; k++)
+        {
+            var s = SpellSlots[k];
+            BitConverter.TryWriteBytes(chr.AsSpan(L.EquipIndexTable + 2 * s.TablePos), k < chosen.Count ? (ushort)chosen[k] : (ushort)0xFFFF);
+            BitConverter.TryWriteBytes(chr.AsSpan(s.IdOffset), k < chosen.Count ? (uint)spells[k] : s.EmptyId);
+        }
+        // An empty list keeps the byte (0 stays 0, as on characters that unattuned everything; 0xFF stays 0xFF).
+        if (spells.Count > 0 && chr[L.SelectedSpell] >= spells.Count) chr[L.SelectedSpell] = 0;
+
+        int atn = U16(chr, L.Attunement), slots = Planner.GameRules.AttunementSlots(Game.Ds2, atn);
+        if (spells.Count > slots)
+            ctx.Warnings.Add($"Attuned: {spells.Count} spells at ATN {atn}, which gives {slots} slot(s) without the Southern Ritual Band or Black Witch Hat, and some spells take more than one; how the game treats too many is unknown (in-game check)");
+        ctx.Checks.Add($"attunement: {spells.Count} spell(s) packed into the 14 spell slots, each pointing at a held record of its id; selected spell {chr[L.SelectedSpell]}");
+    }
+
+    void VerifyAttunement(byte[] c, GameCharacter g, IReadOnlyList<int> spells, Ctx ctx)
+    {
+        int before = ctx.Problems.Count;
+        for (int k = 0; k < SpellSlots.Length; k++)
+        {
+            var s = SpellSlots[k];
+            ushort idx = U16(c, L.EquipIndexTable + 2 * s.TablePos);
+            uint eq = U32(c, s.IdOffset);
+            if (k >= spells.Count) { if (idx != 0xFFFF || eq != s.EmptyId) ctx.Fail($"re-read: {s.Name} should be empty, holds ({(int)eq}, 0x{idx:X})"); continue; }
+            int off = Ds2EquipTable.RecordOffset(idx);
+            if (eq != (uint)spells[k] || idx >= L.InventoryCapacity || BitConverter.ToInt32(c, off) != spells[k])
+                ctx.Fail($"re-read: {s.Name} holds ({(int)eq}, 0x{idx:X}), planned spell {spells[k]}");
+        }
+        var got = (g.Equipped?.Spells ?? []).Where(x => x != null).Select(x => x!.Value).ToList();
+        if (!got.SequenceEqual(spells)) ctx.Fail($"re-read: the reader's attuned spells {string.Join(",", got)} != Attuned {string.Join(",", spells)}");
+        if (spells.Count > 0 && c[L.SelectedSpell] >= spells.Count) ctx.Fail($"re-read: selected spell {c[L.SelectedSpell]} is outside the {spells.Count} attuned");
+        if (ctx.Problems.Count == before) ctx.Checks.Add($"re-read attunement: {spells.Count} spell(s) in order, each on a held record of its id, the rest empty");
+    }
+
+    // =====================================================================================================================
     // allowed byte ranges
 
     static List<(int Start, int End, string What)> CharacterAllowed(WritePlan plan)
@@ -857,6 +944,13 @@ public sealed class Ds2SaveWriter : ISaveWriter
             a.Add((L.InventoryStart, L.InventoryEnd, "main inventory"));
             a.Add((L.KeyInventoryStart, L.KeyInventoryEnd, "key inventory"));
             a.Add((L.EquipIndexTable, L.GestureIndexTable + 2 * L.GestureIndexCount, "equip index table"));
+        }
+        if (plan.Attuned != null)
+        {
+            var first = SpellSlots[0];
+            a.Add((L.EquipSpells, L.EquipSpells + 4 * L.EquipSpellCount, "attuned spell ids"));
+            a.Add((L.EquipIndexTable + 2 * first.TablePos, L.EquipIndexTable + 2 * (first.TablePos + L.EquipSpellCount), "spell index entries"));
+            a.Add((L.SelectedSpell, L.SelectedSpell + 1, "selected spell"));
         }
         return a;
     }
@@ -953,6 +1047,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
             if (g.SoulMemory < before.SoulMemory) ctx.Fail("re-read: soul memory went down");
         }
         if (items != null) VerifyItems(outFile, g, plan, items, newMain!, newKey!, ctx);
+        if (plan.Attuned != null) VerifyAttunement(outFile.Character(plan.Slot)!, g, plan.Attuned, ctx);
         if (plan.Humanity is { HollowLevel: int wantHollow })
         {
             var h = Saves.HumanityReader.ReadDs2(outFile, plan.Slot);

@@ -398,6 +398,15 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             sumOk22.Add((r22 - 0xB0, r22));
         }
         if (plan.MakeLastPlayed) { sumOk0.Add((0x370, 0x374)); sumOk22.Add((0x24, 0x28)); }
+        // attunement (docs/research/ds2-attunement.md): 14 u32 ids at +0x208, index-table positions 28-41, the selected byte
+        var attOk = new List<(int, int)> { (0x208, 0x240), (0x11E34 + 2 * 28, 0x11E34 + 2 * 42), (0x10E31, 0x10E32) };
+        if (plan.Attuned != null)
+        {
+            chrOk.AddRange(attOk);
+            sumOk22.Add((r22 - 0xB0, r22));
+            // the writer updates USER_DATA000's copy too when it mirrored the character (seen on a launcher-written MASTER slot)
+            if (a.H0.AsSpan(r0 - 0xB0, 0xB0).SequenceEqual(ca.AsSpan(0x190, 0xB0))) sumOk0.Add((r0 - 0xB0, r0));
+        }
         AssertOnlyIn(ca, cb, chrOk, $"{tag} {chrName}");
         AssertOnlyIn(a.H0, b.H0, sumOk0, $"{tag} USER_DATA000");
         AssertOnlyIn(a.H22, b.H22, sumOk22, $"{tag} USER_DATA022");
@@ -451,19 +460,21 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             if (plan.Name == null || plan.Name == oldName || tailZero)
             {
                 if (plan.Name != null && plan.Name != oldName) refChr.AsSpan(0x3C4 + 32, 2).Clear(); // SaveDev also clears a 16-char name's terminator slot
-                AssertSameExcept(refChr, cb, [(0x44, 0x4C)], $"{tag}: character entry vs alfizari reference");
+                AssertSameExcept(refChr, cb, [(0x44, 0x4C), .. (plan.Attuned != null ? attOk : [])], $"{tag}: character entry vs alfizari reference");
             }
-            AssertSameExcept(ref0, b.H0, [(0x370, 0x374)], $"{tag}: USER_DATA000 vs SaveDev reference");
-            AssertSameExcept(ref22, b.H22, [(0x24, 0x28)], $"{tag}: USER_DATA022 vs SaveDev reference");
+            AssertSameExcept(ref0, b.H0, [(0x370, 0x374), .. (plan.Attuned != null ? [(r0 - 0xB0, r0)] : Array.Empty<(int, int)>())], $"{tag}: USER_DATA000 vs SaveDev reference");
+            AssertSameExcept(ref22, b.H22, [(0x24, 0x28), .. (plan.Attuned != null ? [(r22 - 0xB0, r22)] : Array.Empty<(int, int)>())], $"{tag}: USER_DATA022 vs SaveDev reference");
         }
 
         // ---- inventory and equipment (own model)
         if (plan.Items != null) CheckInventory(a, b, plan, opt, tag);
+        else if (plan.Attuned != null) AssertOnlyIn(ca.AsSpan(0, 0x11E98).ToArray(), cb.AsSpan(0, 0x11E98).ToArray(), [.. chrOk.Where(r => r.Item1 >= 0x190)], $"{tag}: equipment and inventory");
         else
         {
             Assert.True(ca.AsSpan(0x190, 0xB0).SequenceEqual(cb.AsSpan(0x190, 0xB0)));
             Assert.True(ca.AsSpan(0x1E30, 0x11E98 - 0x1E30).SequenceEqual(cb.AsSpan(0x1E30, 0x11E98 - 0x1E30)));
         }
+        if (plan.Attuned != null) CheckAttuned(a, b, plan, tag);
 
         // ---- the repo's reader agrees with the independent decode
         CrossCheckReader(output, slot, b, tag);
@@ -542,7 +553,8 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
         // contiguous lists
         Assert.True(outMain.Select((r, i) => r.Pos == i).All(x => x), $"{tag}: main list has gaps");
         Assert.True(outKey.Select((r, i) => r.Pos == i).All(x => x), $"{tag}: key list has gaps");
-        Assert.True(cb.AsSpan(0x10E20, 0x14).SequenceEqual(ca.AsSpan(0x10E20, 0x14)), $"{tag}: bytes between the lists changed");
+        for (int i = 0x10E20; i < 0x10E34; i++)
+            Assert.True(ca[i] == cb[i] || plan.Attuned != null && i == 0x10E31, $"{tag}: byte +0x{i:X} between the lists changed");
 
         // multiset = plan + kept gestures
         var want = plan.Items!.Select(p => Ds2Indep.NormKey(p.Id, Ds2Indep.Stackable(p.Id) ? p.Quantity : 1,
@@ -641,6 +653,7 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             Check(6, e.Head); Check(7, e.Chest); Check(8, e.Hands); Check(9, e.Legs);
             for (int k = 0; k < 4; k++) Check(10 + k, e.Rings[k]);
         }
+        if (plan.Attuned != null) for (int t = 28; t < 42; t++) plannedPos.Add(t); // CheckAttuned
         // unplanned slots: same id or emptied; emptied only when copies of that id were removed
         var inCount = inAll.GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.Count());
         var outCount = outAll.GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.Count());
@@ -660,7 +673,35 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
         if (a.H22.AsSpan(r22 - 0xB0, 0xB0).SequenceEqual(ca.AsSpan(0x190, 0xB0)))
             Assert.True(b.H22.AsSpan(r22 - 0xB0, 0xB0).SequenceEqual(cb.AsSpan(0x190, 0xB0)), $"{tag}: USER_DATA022 equip copy no longer mirrors");
         else Assert.True(a.H22.AsSpan(r22 - 0xB0, 0xB0).SequenceEqual(b.H22.AsSpan(r22 - 0xB0, 0xB0)));
-        Assert.True(a.H0.AsSpan(r0 - 0xB0, 0xB0).SequenceEqual(b.H0.AsSpan(r0 - 0xB0, 0xB0)));
+        if (a.H0.AsSpan(r0 - 0xB0, 0xB0).SequenceEqual(ca.AsSpan(0x190, 0xB0)) && plan.Attuned != null)
+            Assert.True(b.H0.AsSpan(r0 - 0xB0, 0xB0).SequenceEqual(cb.AsSpan(0x190, 0xB0)), $"{tag}: USER_DATA000 equip copy no longer mirrors");
+        else Assert.True(a.H0.AsSpan(r0 - 0xB0, 0xB0).SequenceEqual(b.H0.AsSpan(r0 - 0xB0, 0xB0)));
+    }
+
+    /// <summary>Own model of the attunement write: spells packed from slot 1, each id at +0x208 + 4k and its index-table entry
+    /// (position 28 + k) on a main-list record of that id, no record twice, the rest (-1, 0xFFFF); a spell attuned before the
+    /// write keeps its record when the inventory is not rewritten; the selected byte stays when in range, else 0.</summary>
+    static void CheckAttuned(Ds2Indep a, Ds2Indep b, WritePlan plan, string tag)
+    {
+        var ca = a.Chr(plan.Slot); var cb = b.Chr(plan.Slot);
+        var want = plan.Attuned!;
+        var recs = new HashSet<int>();
+        for (int k = 0; k < 14; k++)
+        {
+            uint id = Ds2Indep.U32(cb, 0x208 + 4 * k);
+            int idx = Ds2Indep.U16(cb, 0x11E34 + 2 * (28 + k));
+            if (k >= want.Count) { Assert.True(id == 0xFFFFFFFF && idx == 0xFFFF, $"{tag}: spell slot {k} should be empty, holds ({(int)id}, 0x{idx:X})"); continue; }
+            Assert.True(id == (uint)want[k], $"{tag}: spell slot {k} id {(int)id}, planned {want[k]}");
+            var r = Ds2Indep.AtGlobal(cb, idx);
+            Assert.True(idx < 0xF00 && r != null && r.Id == want[k], $"{tag}: spell slot {k} index 0x{idx:X} is not a main-list record of {want[k]}");
+            Assert.True(recs.Add(idx), $"{tag}: record 0x{idx:X} attuned twice");
+            if (plan.Items == null)
+                for (int j = 0; j < 14; j++)
+                    if (Ds2Indep.U32(ca, 0x208 + 4 * j) == (uint)want[k])
+                    { Assert.True(Ds2Indep.U16(ca, 0x11E34 + 2 * (28 + j)) == idx, $"{tag}: spell {want[k]} moved to another record"); break; }
+        }
+        byte sel0 = ca[0x10E31], sel1 = cb[0x10E31];
+        Assert.True(want.Count == 0 ? sel1 == sel0 : sel1 == (sel0 < want.Count ? sel0 : 0), $"{tag}: selected spell byte {sel0:X2} -> {sel1:X2} for {want.Count} spell(s)");
     }
 
     static int Inf(string? s)
@@ -710,6 +751,7 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
         for (int k = 0; k < 3; k++) { Assert.Equal(Id(2 * k), lo.RightHand[k]); Assert.Equal(Id(2 * k + 1), lo.LeftHand[k]); }
         Assert.Equal(Id(6), lo.Head); Assert.Equal(Id(7), lo.Chest); Assert.Equal(Id(8), lo.Hands); Assert.Equal(Id(9), lo.Legs);
         for (int k = 0; k < 4; k++) Assert.Equal(Id(10 + k), lo.Rings[k]);
+        for (int k = 0; k < 14; k++) Assert.Equal(Id(28 + k), lo.Spells[k]);
     }
 
     void Refused(string input, WritePlan plan, string tag, string? expect = null, Ds2WriterOptions? opt = null)
@@ -1203,5 +1245,71 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             Assert.True(res.Ok, $"CurrentPlan of {label} slot {slot} is refused: {string.Join(" | ", res.Problems)}");
             Assert.True(File.ReadAllBytes(path).AsSpan().SequenceEqual(File.ReadAllBytes(outp)));
         }
+    }
+
+    // =====================================================================================================================
+    // (k) attunement (WritePlan.Attuned, docs/research/ds2-attunement.md)
+
+    [Ds2InputsFact]
+    public void K_Attuned_Writes_Reads_Back_And_Refuses_Bad_Lists()
+    {
+        int attunedSlots = 0, addedSlots = 0;
+        foreach (var (label, path, slot) in AllSlots())
+        {
+            var a = Ds2Indep.Load(path);
+            var ca = a.Chr(slot);
+            string tag = $"attune-{label}-{slot}";
+            var held = Ds2Indep.List(ca, false).Where(r => Ds2Indep.Category(r.Id) == ItemCategory.Spell).Select(r => r.Id).Distinct().ToList();
+            var fileSpell = Enumerable.Range(1, 10).Where(a.Occupied).SelectMany(s => Ds2Indep.List(a.Chr(s), false))
+                .Select(r => r.Id).FirstOrDefault(id => Ds2Indep.Category(id) == ItemCategory.Spell);
+
+            // 1. Attuned alone: the held spells in reverse order, then cleared
+            if (held.Count > 0)
+            {
+                var order = Enumerable.Reverse(held).Take(14).ToList();
+                var r1 = WriteOk(path, new WritePlan { Game = Game.Ds2, Slot = slot, Attuned = order }, tag);
+                WriteOk(r1.OutputPath!, new WritePlan { Game = Game.Ds2, Slot = slot, Attuned = [] }, tag + "-clear");
+                attunedSlots++;
+            }
+
+            // 2. Items + Attuned: the slot's own items plus a spell another record of the file holds (its +8 is copied)
+            var a2 = Ds2Indep.Load(path);
+            bool mirrors = new[] { (a2.H0, Ds2Indep.Sum0), (a2.H22, Ds2Indep.Sum22) }.All(x =>
+                x.Item1.AsSpan(x.Item2 + Ds2Indep.SumStride * (slot - 1) + 0x20, 18).SequenceEqual(ca.AsSpan(0x24, 18)));
+            if (fileSpell != 0 && mirrors)
+            {
+                var cur = Ds2SaveWriter.CurrentPlan(path, slot);
+                var items = cur.Items!.ToList();
+                if (!held.Contains(fileSpell)) items.Add(new PlannedItem(ItemCategory.Spell, fileSpell, 1, 0, null));
+                // no pack-type guard: it would displace the slot's unnamed ids (7204000 ...), which CheckInventory counts as lost
+                WriteOk(path, cur with { Items = items, Attuned = [fileSpell] }, tag + "-items", new Ds2WriterOptions { ItemTypes = null }, idempotence: false);
+                addedSlots++;
+
+                // 3. a spell the plan removes cannot stay attuned
+                var without = cur.Items!.Where(p => p.Id != fileSpell).ToList();
+                if (without.Count < cur.Items!.Count)
+                    Refused(path, cur with { Items = without, Equipped = null, Attuned = [fileSpell] }, tag + "-removed", "not held after the write");
+                else Refused(path, new WritePlan { Game = Game.Ds2, Slot = slot, Attuned = [fileSpell] }, tag + "-notheld", "not held after the write");
+            }
+
+            // 4. bad lists, refused before anything is written
+            int s0 = fileSpell != 0 ? fileSpell : 31_010_000;
+            Refused(path, new WritePlan { Game = Game.Ds2, Slot = slot, Attuned = [1_300_000] }, tag + "-weapon", "not a DS2 spell id");
+            Refused(path, new WritePlan { Game = Game.Ds2, Slot = slot, Attuned = [s0, s0] }, tag + "-dup", "2 times");
+            Refused(path, new WritePlan { Game = Game.Ds2, Slot = slot, Attuned = [.. Enumerable.Range(0, 15).Select(i => 31_010_000 + 10_000 * i)] }, tag + "-15", "14 attunement records");
+            Refused(path, new WritePlan { Game = Game.Ds2, Slot = slot, Attuned = [39_990_000] }, tag + "-unknown", "not a spell of the DS2S row names",
+                new Ds2WriterOptions { AllowModIds = false });
+        }
+        Assert.True(attunedSlots + addedSlots > 0, "no slot of the inputs holds a spell, and no file has one to add: nothing was attuned");
+        _fx.AssertOriginalsUnchanged();
+    }
+}
+
+/// <summary>Runs when any DS2 input is present: the real save or a DS2W_EXTRA_SAVES copy.</summary>
+public sealed class Ds2InputsFactAttribute : FactAttribute
+{
+    public Ds2InputsFactAttribute()
+    {
+        if (Ds2V.Inputs.Count == 0) Skip = "no DS2 save: data/saves/DS2SOFS0000.sl2 is absent and DS2W_EXTRA_SAVES lists none";
     }
 }

@@ -51,8 +51,13 @@ public static class Ds2SaveLayout
     public const int EquipRings = 0x1D0;
     /// <summary>Ten u32 quick-item (belt) ids.</summary>
     public const int EquipQuickItems = 0x1E0;
-    /// <summary>u32 attuned spell ids; 14 entries up to 0x23C (length unverified).</summary>
+    /// <summary>u32 attuned spell ids, 14 entries up to 0x23C, packed from the first, -1 = empty (0 on never-saved characters).
+    /// Each has its record in the equip index table (spell 1-14). docs/research/ds2-attunement.md.</summary>
     public const int EquipSpells = 0x208, EquipSpellCount = 14;
+    /// <summary>u8 index of the selected attuned spell; 0xFF on a character that never attuned one, 0 once one is
+    /// (observed on 3 game-written attuned characters; er-save-manager). Inside the inventory block, between the two lists.</summary>
+    public const int SelectedSpell = 0x10E31;
+    public const byte NoSelectedSpell = 0xFF;
 
     public const int BareHandId = 3_400_000;
     public const int ArmorParamToItemParam = 10_000_000;

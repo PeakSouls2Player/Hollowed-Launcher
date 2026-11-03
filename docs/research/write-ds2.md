@@ -224,7 +224,7 @@ emptied: the index becomes `0xFFFF` and the id becomes the game's empty value. A
 - Two rings with the same base (id / 10) give a warning (whether the game allows it is unknown).
 - Stat requirements, two-handing and equip load are not checked (warning).
 - Ammo, quick items and spells are not in `PlannedLoadout`. They stay as they are, remapped to the kept record, or are
-  emptied when their item is removed. `WritePlan` has no spell slots, so the writer never attunes a spell.
+  emptied when their item is removed. Spells stay as they are unless `WritePlan.Attuned` is set, which rewrites all 14 spell slots (ds2-attunement.md).
 
 For every planned slot the writer writes both places: the id array (ItemParam id; ArmorParam id = ItemParam − 10,000,000
 for armor) and the index table (the record's new global index). After that comes `USER_DATA022`'s summary copy, as above.
