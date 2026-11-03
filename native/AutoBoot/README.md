@@ -45,7 +45,8 @@ The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). I
 link protocol and the evidence ledger are in [`docs/research/overlay.md`](../../docs/research/overlay.md).
 
 The `[casts]` section (DS3 only, `src/casts.cpp`) gives DS3 casts per spell like DSR and DS2: the FP bar holds the
-selected spell's casts left × its FP cost, every FP drop counts as casts used, and a bonfire rest or respawn refills every
+selected spell's casts left × its FP cost, an FP drop counts as one cast (drops less than 0.5 s after the previous one are
+the same cast still draining: held and multi-hit spells), and a bonfire rest or respawn refills every
 spell. It needs `dscboot-casts.tsv` next to the DLL (GearPort `ds3-spells` writes it, the launcher copies it from
 `prebuilt/`). Keys: `enabled` (0), `dry_run` (0: 1 = log only, never write FP), `log_casts` (0: 1 = a line per cast).
 `self_test` (0): 1 = once DS3's loading flag is off and HP has been steady for 5 s, and the attunement block is resolved (60 s, else "NOTHING TESTED: block not resolved"), close the overlay panel, select each attuned table spell in
@@ -58,9 +59,12 @@ Archives table) to the next of three and casts left, twice, then the right slot 
 write is confirmed only by the cast's FP drop); with `self_test_by_school` (0) = 1 (batch runs) each spell gets one
 try by its school from the casts table's 5th column (Magic ezStateBehaviorType): sorcery the right hand, miracle / pyromancy
 the left hand after setting the left slot to `self_test_left_talisman` (1) / `self_test_left_flame` (0), then one try with
-the other hand; `selfteststs-progress.txt` gets one line per finished spell as it goes (after a crash it shows how far
-the run got); each try is in the report,
-and save `casts-<id>-before.png`, `casts-<id>-early.png` (0.4 s after the press), `casts-<id>-fly.png` (1.0 s),
+the other hand; `selftest\casts-progress.txt` gets one line per finished spell as it goes (after a crash it shows how far
+the run got; in this mode the self-test waits for a held spell to stop draining and refills every spell's casts before the
+next one); each try is in the report,
+and save `casts-<id>-before.png`, `casts-<id>-early.png` (0.4 s after the press), `casts-<id>-side.png` (0.6 s; with
+`self_test_side_turn` = N the camera turns N mouse counts right after the early shot and back after the mid shot),
+`casts-<id>-fly.png` (1.0 s),
 `casts-<id>-mid.png` (2 s after
 the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
 Screenshots need the overlay thread (`[overlay]` or `[minimap]` enabled); nothing is pressed unless the game window is

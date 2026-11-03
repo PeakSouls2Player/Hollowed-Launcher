@@ -314,14 +314,16 @@ int main(int argc, char** argv) {
         // ATN 30: Soul Arrow 30/30 shows one below the game's max
         Check(Fp() == 92 && MaxFp() == 93, "Soul Arrow: full casts show one below DS3's own max FP, which stays");
         int casts = 0;
-        while (casts < 40 && Cast(7)) { casts++; settle(); }
+        // one cast per press: presses at least kCastGapMs (500 ms) apart, as cast animations are
+        auto press = [] { Sleep(560); };
+        while (casts < 40 && Cast(7)) { casts++; press(); }
         Check(casts == 30, "Soul Arrow casts exactly 30 times");
         // switch to Heal: its own 5 casts
         Put<int32_t>(g_pgd, B + 14 * 8, 1);
         settle(); settle();
         Check(Fp() == 92 && MaxFp() == 93, "Heal: 5/5 shows full");
         int heals = 0;
-        while (heals < 10 && Cast(45)) { heals++; settle(); }
+        while (heals < 10 && Cast(45)) { heals++; press(); }
         Check(heals == 5, "Heal casts exactly 5 times");
         // back to Soul Arrow: still empty
         Put<int32_t>(g_pgd, B + 14 * 8, 0);
@@ -348,6 +350,13 @@ int main(int argc, char** argv) {
         Put<int32_t>(g_pgd, 0x48, 50);
         settle(); settle();
         Check(Fp() == 91, "ATN 50: max 38 casts, the 8 gained are added (37/38)");
+        // a held or multi-hit spell drains FP several times from one press (Chaos Fire Whip, Dance of Fire): 6 drops 50 ms
+        // apart count one cast (36/38 of 93 = 88), and a press 0.6 s later is a second cast (35/38 = 86)
+        for (int k = 0; k < 6; k++) { Cast(3); Sleep(50); }
+        Sleep(600);
+        Check(Fp() == 88, "a held drain (6 FP drops 50 ms apart) counts one cast");
+        Cast(7); Sleep(600);
+        Check(Fp() == 86, "the next press, 0.6 s later, counts one more");
     }
     Check(g_overMax == 0, "FP never above the game's max FP");
     if (selftest) {

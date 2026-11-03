@@ -140,7 +140,7 @@ id	casts	fp	name	school
 8007000	5	30	Soul Shower	0
 8008000	3	50	Soul Spear Barrage	0
 8009000	4	38	Soul Vortex	0
-8010000	1	150	Unleash Magic	0
+8010000	1	82	Unleash Magic	2
 8011000	4	38	Yearn	0
 8012000	3	40	Climax	1
 8013000	3	40	Dark Dance	1
@@ -153,7 +153,7 @@ id	casts	fp	name	school
 8020000	3	50	Numbness	0
 8021000	1	120	Profound Still	1
 8022000	2	60	Promised Walk of Peace	1
-8023000	6	25	Recollection	0
+8023000	6	14	Recollection	2
 8024000	15	10	Repel	0
 8025000	2	60	Resonant Flesh	1
 8026000	20	6	Resonant Soul	1

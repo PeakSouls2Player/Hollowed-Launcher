@@ -397,7 +397,7 @@ static class Ds3Indep
         // everything from the gaitem end to the end of the last section, compared at the same G-relative offset
         bool items = plan.Items != null;
         var allowed = new List<(int From, int To, string What)>();
-        if (plan.Stats != null) { allowed.Add((O.G + 0x34, O.G + 0x54, "stats")); allowed.Add((O.G + 0x5C, O.G + 0x64, "VIT/SL")); }
+        if (plan.Stats != null) { allowed.Add((O.G + 0x34, O.G + 0x54, "stats")); allowed.Add((O.G + 0x5C, O.G + 0x64, "VIT/SL")); allowed.Add((O.G + 0x14, O.G + 0x20, "FP (current, max, base max) for a new ATN")); }
         if (plan.Souls != null) allowed.Add((O.G + 0x64, O.G + 0x68, "souls"));
         if (plan.Name != null) allowed.Add((O.G + 0x78, O.G + 0x9A, "name"));
         if (items)
@@ -569,6 +569,11 @@ static class Ds3Indep
         int[] rel = [0x34, 0x38, 0x3C, 0x5C, 0x40, 0x44, 0x48, 0x4C, 0x50]; // VGR ATN END VIT STR DEX INT FTH LCK
         var stats = rel.Select(O.P).ToArray();
         if (plan.Stats != null && !stats.SequenceEqual(plan.Stats)) Fail($"stats {string.Join(" ", stats)} != plan");
+        // FP: set from Ds3Fp when ATN changed (DS3 keeps the saved max FP), else untouched
+        int atnIn = I.P(0x38), atnOut = stats[1];
+        int[] fpOut = [O.P(0x14), O.P(0x18), O.P(0x1C)], fpIn = [I.P(0x14), I.P(0x18), I.P(0x1C)];
+        if (atnOut != atnIn && fpOut.Any(v => v != DSCollection.Core.Games.Ds3.Ds3Fp.MaxFp(atnOut))) Fail($"FP {string.Join("/", fpOut)} != Ds3Fp({atnOut}) {DSCollection.Core.Games.Ds3.Ds3Fp.MaxFp(atnOut)}");
+        if (atnOut == atnIn && !fpOut.SequenceEqual(fpIn)) Fail("FP changed without an ATN change");
         if (O.P(0x60) != stats.Sum() - 89) Fail($"SL {O.P(0x60)} != sum - 89");
         if (plan.SoulLevel is int sl && O.P(0x60) != sl) Fail("SL != plan");
         if (plan.Souls is long s && (uint)O.P(0x64) != s) Fail("souls != plan");

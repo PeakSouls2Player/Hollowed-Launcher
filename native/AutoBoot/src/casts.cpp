@@ -9,6 +9,7 @@
 
 #include <xinput.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -226,6 +227,12 @@ struct Status {
     uint32_t spell = 0;
     int left = -1, max = -1;  // -1 = the selected spell is not managed
 };
+// One cast per press: FP drops closer than this to the previous one belong to the same cast (a held or multi-hit
+// spell drains several times); a new press of any spell takes longer than this (cast animations).
+constexpr ULONGLONG kCastGapMs = 500;
+std::atomic<ULONGLONG> g_lastDrop{0};  // the FP loop's last drop, for the self-test (waits until a drain has stopped)
+std::atomic<bool> g_refill{false};     // self-test: refill every spell's casts (as a rest) before the next spell
+
 std::mutex g_statusMutex;
 Status g_status;
 
@@ -410,6 +417,9 @@ DWORD WINAPI SelfTest(LPVOID) {
     // one fallback with the other hand. Spells without a school get the full list above.
     const bool bySchool = IniInt(L"self_test_by_school", 0) != 0;
     const int leftTalisman = IniInt(L"self_test_left_talisman", 1), leftFlame = IniInt(L"self_test_left_flame", 0);
+    // self_test_side_turn (mouse counts, 0 = off): turn the camera that far right 0.4 s after the press, shoot "side" at 0.6 s
+    // (the projectile seen from the side; the character keeps casting where it faced), turn back after the mid shot.
+    const int sideTurn = IniInt(L"self_test_side_turn", 0);
     if (bySchool) t.Report("self_test_by_school on: sorcery right hand, miracle left slot %d, pyromancy left slot %d", leftTalisman, leftFlame);
     // One line per finished spell, written as it goes: after a crash the last line shows how far the run got.
     const std::wstring progress = selftest::Dir() + L"\\casts-progress.txt";
@@ -475,6 +485,13 @@ DWORD WINAPI SelfTest(LPVOID) {
 
     int tested = 0, spent = 0;
     for (int slot : slots) {
+        if (bySchool) {
+            // batch runs: let a held or multi-hit spell finish draining (no FP drop for 1 s, at most 6 s), then refill every
+            // spell's casts so each spell starts full (b05 2026-11-03: Dance of Fire drained Fire Snake's FP to 0)
+            for (ULONGLONG w0 = GetTickCount64(); GetTickCount64() - g_lastDrop.load() < 1000 && GetTickCount64() - w0 < 6000;) Sleep(100);
+            g_refill = true;
+            Sleep(300);
+        }
         const char* how = Select(slot, st.block, next, hwnd);
         Sleep(500);
         Status before = Current();
@@ -541,11 +558,14 @@ DWORD WINAPI SelfTest(LPVOID) {
                 if (shots) t.TakeShot(shot);
             };
             shotAt("early", 400);
+            if (sideTurn != 0) selftest::Mouse(sideTurn, 0);
+            shotAt("side", 600);
             shotAt("fly", 1000);
             ULONGLONG since = GetTickCount64() - pressedAt;
             if (since < 2000) Sleep(static_cast<DWORD>(2000 - since));
             snprintf(shot, sizeof(shot), "casts-%u-mid", before.spell);
             if (shots) t.TakeShot(shot);
+            if (sideTurn != 0) selftest::Mouse(-sideTurn, 0);
             Sleep(1500);  // the cast's FP drop is counted on the next frames
             after = Current();
             used = b.left >= 0 && after.left >= 0 ? after.left < b.left : after.fp < b.fp;
@@ -618,6 +638,7 @@ DWORD WINAPI Run(LPVOID) {
     ULONGLONG lastFind = 0, lastBad = 0;
     uint32_t lastSpell = 0;
     int32_t written = -1;   // FP we last wrote, -1 = none (next frame only writes)
+    ULONGLONG lastDrop = 0;  // the last FP drop (one cast per press: see kCastGapMs)
     int32_t lastMax = -1;   // max FP DS3 showed last frame
     bool loggedReady = false, lost = false, loggedPlayer = false, loggedTooDear = false;
     ULONGLONG lastNoBlock = 0, lastNoSpell = 0, lastAmbiguousLog = 0;
@@ -736,6 +757,12 @@ DWORD WINAPI Run(LPVOID) {
             maxOf[id] = m;
         }
 
+        if (g_refill.exchange(false)) {
+            for (auto& e : left) e.second = maxOf[e.first];
+            written = -1;
+            if (logCasts) Log("casts: self_test refill, every spell refilled");
+        }
+
         // count what happened since our last write. A frame where DS3 changed max FP itself (level up,
         // a ring, a SpEffect) is not counted: FP may have been clamped to the new max.
         bool maxChanged = lastMax >= 0 && l.maxFp != lastMax;
@@ -745,9 +772,15 @@ DWORD WINAPI Run(LPVOID) {
                 for (auto& e : left) e.second = maxOf[e.first];  // rest
                 Log("casts: rest, every spell refilled");
             } else if (l.fp < written && !maxChanged) {
-                int used = std::max(1, static_cast<int>(std::lround(double(written - l.fp) / s.fpCost)));
-                left[spell] = std::max(0, left[spell] - used);
-                if (left[spell] == 0 || logCasts) Log("casts: %s used %d, %d/%d left", s.name.c_str(), used, left[spell], maxOf[spell]);
+                // One cast per press (batch test 2026-11-03: Fire Tempest counted 13, Chaos Fire Whip 20, Dance of Fire all
+                // 6 from one press): FP drops closer than kCastGapMs to the previous drop are the same cast still draining,
+                // whatever spell is selected now (a held drain went on after the switch to the next spell).
+                if (now - lastDrop >= kCastGapMs) {
+                    left[spell] = std::max(0, left[spell] - 1);
+                    if (left[spell] == 0 || logCasts) Log("casts: %s used 1, %d/%d left", s.name.c_str(), left[spell], maxOf[spell]);
+                }
+                lastDrop = now;
+                g_lastDrop = now;
             }
         } else if (lost && l.fp == l.maxFp && l.hp == l.maxHp) {
             for (auto& e : left) e.second = maxOf[e.first];  // back after a death or a warp: respawns refill

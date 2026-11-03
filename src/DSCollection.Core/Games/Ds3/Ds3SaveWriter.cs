@@ -324,7 +324,15 @@ public sealed class Ds3SaveWriter : ISaveWriter
             ed.WriteU32(G + Ds3SlotLayout.RelSoulLevel, (uint)newSl!.Value);
             if (!newStats.SequenceEqual(curStats))
             {
-                warnings.Add("HP/FP/stamina current and max fields were not recomputed for the new stats; the game is expected to recompute them from the attributes on load (inferred; needs in-game check)");
+                // FP: DS3 keeps the saved max FP (batch test 2026-11-03: ATN 99 written, max FP stayed the old 72), so the
+                // current, max and base max FP are set for the new Attunement (Ds3Fp). HP and stamina are left as they are.
+                if (newStats[1] != curStats[1])
+                {
+                    int fp = Ds3Fp.MaxFp(newStats[1]);
+                    foreach (int rel in new[] { Ds3SlotLayout.RelFp, Ds3SlotLayout.RelMaxFp, Ds3SlotLayout.RelBaseMaxFp }) ed.WriteU32(G + rel, (uint)fp);
+                    warnings.Add($"FP set to {fp} (current, max and base max) for ATN {newStats[1]}: DS3 keeps the saved max FP (observed); values from Fextralife's Attunement table, interpolated (docs/research/ds3-casts.md)");
+                }
+                warnings.Add("HP/stamina current and max fields were not recomputed for the new stats; DS3 keeps saved max values (observed for FP), so they stay as before until a level-up (needs in-game check)");
                 if (newSl > curSl) warnings.Add($"soul memory ({(uint)L.Player(Ds3SlotLayout.RelSoulMemory)}) was not raised for the higher soul level; it only affects matchmaking");
             }
         }

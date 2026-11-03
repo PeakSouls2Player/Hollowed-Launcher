@@ -266,3 +266,20 @@ Batches (GearPort `_transfer\batch\results.tsv`, every spell): no crash; each ba
 
 Hashes: DS30000.sl2 D5042397…3264 before and after every run. Results: `GearPort\_transfer\batch\results\bNN\`,
 `fx-test3\results\` (attempt 1: `results-attempt1\`).
+
+## Fixes for the 15 batch misses (2026-11-03, offline; not yet run in game or the fake)
+
+| Fix | Label | Evidence |
+|---|---|---|
+| DS3 keeps the max FP stored in the save: the save DS3 itself wrote after batch b01 has ATN 99 and max / base max FP 72, the value of the original Warrior at ATN 6 | **OBSERVED** | tests Ds3FpTests.The_Game_Kept_The_Saved_Max_Fp (reads `GearPort\_transfer\batch\results\b01\after-game.sl2`) |
+| The DS3 writer now sets current, max and base max FP (player block +0x14 / +0x18 / +0x1C) for the written Attunement when ATN changes (Ds3Fp: Fextralife's table, ATN 6 = 72 observed, linear between points); ATN 99 = 450, so every port's cost fits (the dearest, Great Heal Excerpt, 195) | values INFERRED (third-party table) | Ds3SaveWriter, Ds3Fp, the independent checker verifies the three fields on every random stats write |
+| Weapon buffs need a buffable weapon, the shield buff a shield | INFERRED (to test) | batch2b: R1 Battle Axe, L1 Staff / L2 Talisman / L3 Flame; batch2c: R1 Staff, L1 Silver Eagle Kite Shield |
+| Recollection and Unleash Magic were cast as sorceries on Power Within (a pyromancy: refType 6, sfxVariationId 21 kept); now school 2 like the template (GearPort Rules/ds2-ds3-spell-templates.tsv); Repel matches its template (Twisted Wall of Light, sorcery) row for row: cause UNKNOWN, retested with a staff in the left hand | INFERRED | GearPort `ds3-rows Magic` of both rows |
+| One cast per press: FP drops less than 0.5 s after the previous drop are the same cast still draining (held / multi-hit spells, and a drain that goes on after the switch to the next spell) | design | casts.cpp kCastGapMs; fake `plain` 2 new checks (6 drops 50 ms apart = 1 cast; a press 0.6 s later = 1 more), not yet run |
+| By-school runs wait until no FP drop for 1 s (at most 6 s) and refill every spell's casts before each spell | design | casts.cpp g_refill |
+| `casts-<id>-side.png` at 0.6 s; `self_test_side_turn` = N turns the camera N mouse counts right after the early shot and back after the mid shot | design | casts.cpp |
+
+The ds3-build regulation (`BonfireCollection\data\ds3-build\Data0.bdt`) was rebuilt from GearPort with the two school
+fixes (b65c2e8e…, before c0b0474d… kept in `GearPort\_old\ds3-build-before-spells2`); `package\bonfire\Data0.bdt` there
+is an older, separately built file without the ports and was not touched. Casts table: Unleash Magic and Recollection
+now school 2 (FP 82 / 14). Rerun: `GearPort\_transfer\batch2\README.md`.
