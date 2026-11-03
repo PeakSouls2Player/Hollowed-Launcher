@@ -54,7 +54,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     /// Ids that go to the key-item list (character +0x10E34) when added: the union of sl2-analyzer <c>db_ds2/key.json</c> and
     /// alfizari <c>Resources/Json/key.json</c>, minus the ones the sample save's game-played character keeps in the main list
     /// (spices, Smooth &amp; Silky Stones, Soul Vessel, Eye of the Priestess). Gestures (63M) are key-list too but are never added.
-    /// An id that some occupied slot of the input already holds goes to the same list as there (observed beats this table).
+    /// Only a fallback when data/ref/ds2-key-items.tsv (the regulation's item types) is missing: see <see cref="GoesToKeyList"/>.
     /// </summary>
     public static IReadOnlySet<int> KeyListIds { get; } = new HashSet<int>
     {
@@ -99,6 +99,29 @@ public sealed class Ds2SaveWriter : ISaveWriter
         }
         return _weaponMax.TryGetValue(id, out int m) ? m : null;
     }
+
+    static HashSet<int>? _keyItems;
+
+    /// <summary>The ids the game treats as key items (ItemTypeParam.itemCateType 1) from data/ref/ds2-key-items.tsv, or null when
+    /// the table is missing.</summary>
+    public static IReadOnlySet<int>? KeyItemIds
+    {
+        get
+        {
+            if (_keyItems == null && Common.RepoPaths.FindUp(Path.Combine("data", "ref", "ds2-key-items.tsv"), Common.RepoPaths.Kind.File) is { } path)
+                _keyItems = File.ReadLines(path).Where(l => l.Length > 0 && l[0] != '#').Select(l => int.Parse(l.Split('\t')[0])).ToHashSet();
+            return _keyItems;
+        }
+    }
+
+    /// <summary>
+    /// Whether a new record of <paramref name="id"/> goes to the key-item list. On load DS2 files every record by its item type
+    /// (ItemTypeParam.itemCateType 1 = key pool, with no range check), not by the list the save holds it in, so a key-typed item
+    /// in the main list corrupts the inventory and crashes the load. The regulation's type table decides; without it, a list
+    /// some slot of the file already holds the id in (<paramref name="observedKey"/>), then <see cref="KeyListIds"/>.
+    /// </summary>
+    public static bool GoesToKeyList(int id, bool? observedKey) =>
+        KeyItemIds is { } k ? k.Contains(id) : observedKey ?? KeyListIds.Contains(id);
 
     static bool IsGesture(int id) => id is >= 63_000_000 and < 64_000_000;
     static bool Stackable(ItemCategory c) => c is ItemCategory.Goods or ItemCategory.Ammo or ItemCategory.Other;
@@ -653,7 +676,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
             if (it.Cat is ItemCategory.Weapon or ItemCategory.Armor) n.B[L.RecUpgrade] = (byte)it.Upgrade;
             if (it.Cat == ItemCategory.Weapon) n.B[L.RecInfusion] = it.Infusion;
             var where = same.FirstOrDefault();
-            n.Key = where != null ? where.Key : KeyListIds.Contains(it.Id);
+            n.Key = GoesToKeyList(it.Id, where?.Key);
             it.Rec = n;
         }
         if (ctx.Problems.Count > problemsBefore) return (null, null, null);

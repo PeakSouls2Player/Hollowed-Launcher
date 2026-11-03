@@ -129,7 +129,7 @@ public sealed class Ds2Pools
                 case ItemCategory.Ring: Rings.Add(id); break;
                 case ItemCategory.Ammo: Ammo.Add(id); break;
                 case ItemCategory.Goods when id is >= 60_155_000 and < 60_155_100 or 60_156_000: break; // Estus: never added
-                case ItemCategory.Goods when Ds2SaveWriter.KeyListIds.Contains(id): Keys.Add(id); break;
+                case ItemCategory.Goods when Ds2SaveWriter.GoesToKeyList(id, null): Keys.Add(id); break;
                 case ItemCategory.Goods: Goods.Add(id); break;
             }
         }
@@ -573,7 +573,7 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
                 inNew = true; // kept records come first in their old order, then new ones
                 Assert.True(Ds2Indep.U32(r.B, 4) == 0 && r.B[14] == 0 && r.B[15] == 0, $"{tag}: new record {r.Id} has +4/+14 set");
                 var same = fileRecs.Where(x => x.Id == r.Id).ToList();
-                bool expectKey = same.Count > 0 ? same[0].Key : Ds2SaveWriter.KeyListIds.Contains(r.Id);
+                bool expectKey = Ds2SaveWriter.GoesToKeyList(r.Id, same.Count > 0 ? same[0].Key : null);
                 Assert.True(expectKey == key, $"{tag}: new record {r.Id} in the {(key ? "key" : "main")} list");
                 switch (Ds2Indep.Category(r.Id))
                 {
