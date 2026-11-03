@@ -11,6 +11,10 @@ run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.png"
 config/windows_native_icon="res://icon.ico"
+boot_splash/bg_color=Color(0.043, 0.039, 0.035, 1)
+boot_splash/image="res://Assets/boot_splash.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 
 [display]
 
