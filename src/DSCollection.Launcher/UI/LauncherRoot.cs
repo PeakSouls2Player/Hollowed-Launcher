@@ -87,12 +87,15 @@ public partial class LauncherRoot : Control
         try
         {
             if (_launcher.DefaultStarter(game) is not Me3Starter me3 || !File.Exists(me3.Launch().LogPath)) return null;
+            // me3 writes coloured terminal output (ANSI colours, a window-title sequence); its ERROR lines say why
+            // (real run 2026-11-03: "require_steam: me3_launcher::steam: error=Steam is required to run this game").
             var lines = File.ReadAllLines(me3.Launch().LogPath)
-                .Select(l => l.Trim())
+                .Select(l => System.Text.RegularExpressions.Regex.Replace(l, @"\x1B(\[[0-9;]*[A-Za-z]|\][^\x07]*\x07?)", "").Trim())
                 .Where(l => l.Length > 0 && !l.StartsWith('['))
-                .TakeLast(3)
                 .ToList();
-            return lines.Count == 0 ? null : $"me3 refused to start it: {string.Join(" ", lines)}";
+            var errors = lines.Where(l => l.StartsWith("ERROR", StringComparison.Ordinal)).ToList();
+            var shown = (errors.Count > 0 ? errors : lines).TakeLast(errors.Count > 0 ? 2 : 3).ToList();
+            return shown.Count == 0 ? null : $"me3 refused to start it: {string.Join(" ", shown)}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
     }
