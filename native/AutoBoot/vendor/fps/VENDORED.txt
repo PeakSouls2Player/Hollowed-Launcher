@@ -8,7 +8,9 @@ ds3/  Method only, no code copied: 0dm/DS3DebugFPS @ f0320728564da4445e79022eaa8
       (SprjFlipper +0x354 debug fps, +0x358 use flag, the sprint stuck-check constants). Re-implemented
       in src/fps.cpp; its license is kept here as LICENSE-DS3DebugFPS.txt.
 
-Sources are unchanged. Upstream builds with MSVC; here they build with llvm-mingw (clang 21) via
+Sources are unchanged except ds2/src: settings.h/.cpp, dllmain.cpp, patches.cpp add DxgiHooks
+(default true; false skips the DXGI factory/swap chain hooks and keeps the early limiter), tried
+against a stack overflow in the NVIDIA driver at DS2 world load (2026-11-03). Upstream builds with MSVC; here they build with llvm-mingw (clang 21) via
 build-fps.sh, with seh_compat.h force-included: MinGW clang accepts __try/__except but drops the
 handler, so seh_compat turns them into a per-thread setjmp + first vectored handler (tested: a fault
 inside a guarded read returns through the __except branch, 100k times in a row).

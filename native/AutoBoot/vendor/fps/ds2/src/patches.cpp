@@ -1046,7 +1046,13 @@ bool patches_apply(const Settings& settings) {
     }
     ok &= hook_named(g_update_hook, "hk_KatanaMainApp_UpdateDT", kUpdateDt, sizeof(kUpdateDt), 5,
                      reinterpret_cast<void*>(&hk_update), nullptr, kUpdateDtRva);
-    ok &= dxgi_apply(settings.vsync, settings.fps_limit);
+    // DSCollection: DxgiHooks = false keeps only the limiter (see settings.h).
+    if (settings.dxgi_hooks) {
+        ok &= dxgi_apply(settings.vsync, settings.fps_limit);
+    } else {
+        limiter_start(settings.fps_limit);
+        LOG_INFO("DxgiHooks false: no DXGI hooks; FPSLimit waits before the frame step only");
+    }
     ok &= settings.ground_snap_fix ? patch_snap() : patch_jump();
     if (jump_trace_enabled()) {
         ok &= patch_jump_trace();

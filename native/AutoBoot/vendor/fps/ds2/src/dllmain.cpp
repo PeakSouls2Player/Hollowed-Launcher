@@ -116,6 +116,7 @@ void startup(HMODULE self) {
     LOG_INFO(" - ClothFix: %s", settings.cloth_fix ? "true" : "false");
     LOG_INFO(" - DurabilityFix: %s", settings.durability_fix ? "true" : "false");
     LOG_INFO(" - FixAspect: %s", settings.fix_aspect ? "true" : "false");
+    LOG_INFO(" - DxgiHooks: %s", settings.dxgi_hooks ? "true" : "false");
     LOG_INFO(" - FullscreenRefreshRate: %d%s", settings.fullscreen_refresh,
              settings.fullscreen_refresh > 0 ? "" : " (the desktop's)");
     LOG_INFO(" - ChainDll: %s", settings.chain_dll.empty() ? "(none)" : settings.chain_dll.c_str());
