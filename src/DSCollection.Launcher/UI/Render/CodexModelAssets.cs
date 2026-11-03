@@ -113,7 +113,7 @@ public static class CodexModelAssets
     {
         CodexModelSource.Item item => Loaded.GetOrAdd($"item|{item.Game}|{item.Entry.Category}|{item.Entry.Id}",
             async () => await ItemModelAsync(item.Game, new InventoryItem(item.Entry.Category, item.Entry.Id, 1)).ConfigureAwait(false)),
-        CodexModelSource.Creature c => Loaded.GetOrAdd($"chr|{c.Game}|{c.Entry.Chr}", async () => await CreatureAsync(c.Entry).ConfigureAwait(false)),
+        CodexModelSource.Creature c => Loaded.GetOrAdd($"chr|{c.Game}|{c.Entry.Chr}|{c.Entry.Pose}", async () => await CreatureAsync(c.Entry).ConfigureAwait(false)),
         CodexModelSource.Human h => Loaded.GetOrAdd($"human|{h.Game}|{h.Entry.CharaInit}|{h.Name}", async () => await HumanAsync(h.Entry, h.Name).ConfigureAwait(false)),
         CodexModelSource.ArmorSet s => Loaded.GetOrAdd($"set|{s.Game}|{s.Name}", async () => await ArmorSetAsync(s).ConfigureAwait(false)),
         _ => Task.FromResult<object?>(null),
@@ -296,7 +296,8 @@ public static class CodexModelAssets
     /// </summary>
     static BossModel? Seated(CodexModelEntry row)
     {
-        if (row.Chr is not { } chr || Seats.ForChr(row.Game, chr) is not { } seat) return null;
+        // NPC pages only: an enemy page of the same chr (DSR's Giant, the Giant Blacksmith's c2860) stands as before.
+        if (row.Pose != CodexPose.Idle || row.Chr is not { } chr || Seats.ForChr(row.Game, chr) is not { } seat) return null;
         var settings = LauncherSettings.Load();
         var dirs = row.Game switch
         {
