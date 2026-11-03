@@ -121,11 +121,12 @@ public class ItemCatalogTests
         foreach (var (cat, id) in new[] { (ItemCategory.Goods, 52220000), (ItemCategory.Goods, 52371000), (ItemCategory.Goods, 66010000), (ItemCategory.Ammo, 66010000) })
             Assert.Null(C.Find(Game.Ds2, cat, id));
         Assert.Contains(52220000, C.ExcludedDs2Ids);
-        // Echoes-era spell ids the final Collection pack does not have (DS2 pack owner, 2026-11-03).
+        // The 20 DS1-only spells are the Collection's own DS2 ports (SpellPorter output on DSR data, merged into the pack by
+        // Ds2Collection\ds1spells, 2026-11-03): in the catalog as GearPort-style mod ids and in the pack's item types.
         foreach (int id in new[] { 31650000, 32550000, 33525000, 34860000 })
         {
-            Assert.Null(C.Find(Game.Ds2, ItemCategory.Spell, id));
-            Assert.False(DSCollection.Core.Games.Ds2.Ds2ItemTypes.InGame(id));
+            Assert.NotNull(C.Find(Game.Ds2, ItemCategory.Spell, id));
+            Assert.True(DSCollection.Core.Games.Ds2.Ds2ItemTypes.InGame(id));
         }
         // ...while every GearPort spell port of DS2 is in the pack.
         Assert.All(C.Items.Where(i => i.Ds2Mod.Present), i => Assert.True(DSCollection.Core.Games.Ds2.Ds2ItemTypes.InGame(i.Ds2Mod.Id!.Value), i.Key));

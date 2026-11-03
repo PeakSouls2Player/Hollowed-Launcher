@@ -4,7 +4,9 @@
 # mod ids are allowed). Every id was checked against the installed params on 2026-11-02 (DS3: BonfireCollection
 # data\ds3-build\Data0.bdt, EquipParamGoods + Magic; DSR: GearPort out\dsr\param\GameParam, EquipParamGoods + Magic).
 # DS2: GearPort's DS3->DS2 ports (GearPort out/ds2/spells.tsv), in the Collection's DS2 pack (C:\Modding\Ds2Collection\pack:
-# vanilla DS2 + GearPort only). The 20 DS1 spells Echoes of Lordran ported left with Echoes' content on 2026-11-03.
+# vanilla DS2 + GearPort + the 20 DS1-only spells below). The 20 DS1 spells are the Collection's own ports since 2026-11-03: rows,
+# SpEffectSpell events, text and icons of Echoes' SpellPorter output (DSR data) copied into the pack by
+# Ds2Collection\ds1spells\merge_ds1_spells.py, each spell's 5,000-id block only; no other Echoes content.
 game	id	canonical_key	source_game	source_id	name	source
 ds3	4000000	strong-magic-shield	dsr	3310	Strong Magic Shield	GearPort out/ds3/spells.tsv
 ds3	4001000	hush	dsr	3510	Hush	GearPort out/ds3/spells.tsv
@@ -228,3 +230,23 @@ ds2	33415000	seething-chaos	ds3	2660000	Seething Chaos	GearPort out/ds2/spells.t
 ds2	32425000	lightning-arrow-spell	ds3	3509000	Lightning Arrow	GearPort out/ds2/spells.tsv
 ds2	32430000	way-of-white-corona	ds3	3556000	Way of White Corona	GearPort out/ds2/spells.tsv
 ds2	32435000	projected-heal	ds3	3557000	Projected Heal	GearPort out/ds2/spells.tsv
+ds2	31650000	magic-shield-spell	dsr	3300	Magic Shield	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31705000	hidden-body	dsr	3410	Hidden Body	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31760000	aural-decoy	dsr	3520	Aural Decoy	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31800000	resist-curse	dsr	3600	Resist Curse	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31805000	remedy	dsr	3610	Remedy	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	31850000	white-dragon-breath	dsr	3700	White Dragon Breath	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	34860000	dark-bead	dsr	3720	Dark Bead	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	34870000	pursuers	dsr	3740	Pursuers	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33525000	fire-surge	dsr	4050	Fire Surge	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33680000	undead-rapport	dsr	4360	Undead Rapport	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33700000	power-within	dsr	4400	Power Within	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33760000	chaos-fire-whip	dsr	4520	Chaos Fire Whip	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	33765000	black-flame	dsr	4530	Black Flame	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32550000	gravelord-sword-dance	dsr	5100	Gravelord Sword Dance	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32555000	gravelord-greatsword-dance	dsr	5110	Gravelord Greatsword Dance	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32600000	escape-death	dsr	5200	Escape Death	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32850000	karmic-justice	dsr	5700	Karmic Justice	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32900000	tranquil-walk-of-peace	dsr	5800	Tranquil Walk of Peace	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32905000	vow-of-silence	dsr	5810	Vow of Silence	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
+ds2	32955000	darkmoon-blade	dsr	5910	Darkmoon Blade	Collection DS1 port: Echoes SpellPorter code on DSR data (Ds2Collection\ds1spells)
