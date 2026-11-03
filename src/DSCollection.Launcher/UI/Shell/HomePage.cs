@@ -386,6 +386,10 @@ public partial class HomePage : Control
         // The cached scene (or, the first time, the map) is read off the main thread before the view fades.
         await BonfireScene.Prepare(game);
         if (_hubWanted != game || !IsInsideTree()) return;
+        // The first start builds the hub (half a minute or more); the drawn bonfire and the character stay on the
+        // stage meanwhile, and the swap waits until the hub is whole.
+        await scene.ReadyHubAsync(game);
+        if (_hubWanted != game || !IsInsideTree()) return;
         var fade = _view.CreateTween();
         fade.TweenProperty(_view, "modulate:a", 0f, Accessibility.Seconds(0.25f)).SetTrans(Tween.TransitionType.Sine);
         await ToSignal(fade, Tween.SignalName.Finished);

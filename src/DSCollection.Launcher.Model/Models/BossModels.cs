@@ -105,6 +105,16 @@ public sealed partial class BossModels
         // The table is in FromSoftware space; the meshes are mirrored on X (PartMesh), so mirror the matrices too.
         var mirror = Matrix4x4.CreateScale(-1, 1, 1);
         var byNode = p.NodeNames.Select(n => pose.TryGetValue(n.Trim(), out var m) ? mirror * m * mirror : (Matrix4x4?)null).ToArray();
+        // A bone the clip's skeleton does not have (cloth, hood and armour-plate bones the model adds) moves with its
+        // nearest posed ancestor; left at its bind place, a crouching boss's hood or pauldrons floated above it.
+        var own = (Matrix4x4?[])byNode.Clone();
+        for (int i = 0; i < byNode.Length; i++)
+        {
+            if (own[i] != null) continue;
+            int j = i < p.NodeParents.Count ? p.NodeParents[i] : -1;
+            for (int d = 0; j >= 0 && j < own.Length && d < 256; j = j < p.NodeParents.Count ? p.NodeParents[j] : -1, d++)
+                if (own[j] is { } up) { byNode[i] = up; break; }
+        }
         var meshes = p.Meshes.Select(m =>
         {
             var pos = new float[m.Positions.Length];

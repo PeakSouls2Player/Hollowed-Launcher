@@ -241,6 +241,13 @@ public partial class BonfireScene : Node3D
     }
 
     readonly Dictionary<Game, Task> _hubBuilds = new();
+    readonly Dictionary<Game, Task> _hubSaves = new();
+
+    /// <summary>
+    /// Gets a world's hub ready round the fire while it stays hidden, so the drawn bonfire and the character keep the
+    /// stage until the swap. Done at once for a world without a hub or game data.
+    /// </summary>
+    public Task ReadyHubAsync(Game game) => SpecFor(game) == null ? Task.CompletedTask : EnsureHub(game);
 
     /// <summary>
     /// Puts a world's hub (hidden) round the fire: from its cache when there is one, else read and built, then cached.
@@ -269,7 +276,8 @@ public partial class BonfireScene : Node3D
         await BuildHub(content, map);
         if (!IsInsideTree()) return;
         GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
-        await SaveCacheAsync(game, content);
+        // Saved after the hub is shown, not before: the first start shows Firelink as soon as it is built.
+        _hubSaves[game] = SaveCacheAsync(game, content);
     }
 
     void AddHub(Game game, Node3D content)
@@ -291,6 +299,8 @@ public partial class BonfireScene : Node3D
         foreach (var game in new[] { Game.Ds3, Game.Ds2, Game.Dsr })
         {
             if (game == shown || SpecFor(game) == null) continue;
+            // One hub at a time: the shown world's cache is written before the next build starts.
+            foreach (var save in _hubSaves.Values.ToList()) await save;
             if (!await Prepare(game) || !IsInsideTree()) continue;
             await EnsureHub(game);
             if (!IsInsideTree()) return;

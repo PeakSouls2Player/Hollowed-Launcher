@@ -68,10 +68,11 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         split.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(split);
 
-        // Left: the stage, the character turning under the world's light.
+        // Left: the stage, the character turning under a neutral studio light.
         var stageHost = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
         stageHost.SizeFlagsStretchRatio = 1.1f;
-        _stage = new CharacterView { Showcase = true };
+        // Studio light: skin, hair and eye colours are being chosen here, so they must read true, not under the fire's orange.
+        _stage = new CharacterView { Showcase = true, Studio = true };
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stageHost.AddChild(_stage);
         split.AddChild(stageHost);
@@ -173,7 +174,8 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         var ch = _roster?.Of(_world);
         _character = ch;
         _stage.SetPresentation(_world);
-        _stage.ApplyMood(WorldStyle.For(_world).Glow, WorldStyle.For(_world).Glow, new Color(0.06f, 0.05f, 0.04f), 1f, 0.6f);
+        // The world's own stage light (as on the Character page), not its glow colour: that washed the whole figure orange.
+        _stage.ApplyMood(Mood.For(_world), 0.6f);
         if (ch == null)
         {
             _saved = _edit = null;
