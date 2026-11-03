@@ -352,6 +352,7 @@ int main(int argc, char** argv) {
         Check(Fp() == 91, "ATN 50: max 38 casts, the 8 gained are added (37/38)");
         // a held or multi-hit spell drains FP several times from one press (Chaos Fire Whip, Dance of Fire): 6 drops 50 ms
         // apart count one cast (36/38 of 93 = 88), and a press 0.6 s later is a second cast (35/38 = 86)
+        press();  // a new press: the Soul Arrow cast above was 0.18 s ago
         for (int k = 0; k < 6; k++) { Cast(3); Sleep(50); }
         Sleep(600);
         Check(Fp() == 88, "a held drain (6 FP drops 50 ms apart) counts one cast");

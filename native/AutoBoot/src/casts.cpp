@@ -770,6 +770,7 @@ DWORD WINAPI Run(LPVOID) {
         if (written >= 0 && spell == lastSpell) {
             if (l.fp > written && l.fp == l.maxFp && l.hp == l.maxHp) {
                 for (auto& e : left) e.second = maxOf[e.first];  // rest
+                lastDrop = 0;  // a new life for the casts: the next drop is a new cast (fake: Soul Arrow 0.44 s after a respawn)
                 Log("casts: rest, every spell refilled");
             } else if (l.fp < written && !maxChanged) {
                 // One cast per press (batch test 2026-11-03: Fire Tempest counted 13, Chaos Fire Whip 20, Dance of Fire all
@@ -784,6 +785,7 @@ DWORD WINAPI Run(LPVOID) {
             }
         } else if (lost && l.fp == l.maxFp && l.hp == l.maxHp) {
             for (auto& e : left) e.second = maxOf[e.first];  // back after a death or a warp: respawns refill
+            lastDrop = 0;
             Log("casts: player back with full HP and FP, every spell refilled");
         }
         lost = false;
