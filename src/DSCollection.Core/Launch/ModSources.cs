@@ -106,6 +106,7 @@ public sealed class ModSources
     /// </summary>
     public static readonly IReadOnlyList<string> KnownLordranLoaders =
     [
+        "f8d10a0430d1abc3ecdfe26e9637f11ffe333cad99fda63318370aa9f7f7ea14", // v2.15 (Collection pack)
         "fd02b4ae3800d3031ce7ac661fdadf0333a0b1fb5e3093ed29377e3eeada07b8", // v2.11-seam13 (current install set)
         "edf5d54af06869ca91f4e002da677e67e6fc72cab8feb22241902c617e5106d1", // v2.12-bot12
         "4496f593f2f1117dcdcde8ef141749f93cca693d9b65f62552b678074389f144", // base40 / v2.9-tae12
