@@ -130,7 +130,7 @@ static class Games
     /// objects are the MSB's (map\mXX\mXX.msb, model\obj\oXX_XXXX_XXXX.bnd). A generator's EnemyParam id gives its chr
     /// (its first four digits). DS2 has no starting clip in its data that this reads: the chr's idle is sampled.
     /// </summary>
-    public static GameData Ds2(string data, Dictionary<string, string> names, HashSet<string>? only)
+    public static GameData Ds2(string data, Dictionary<string, string> names, HashSet<string>? only, string? work = null)
     {
         var npcs = new List<Npc>();
         string paramDir = Path.Combine(data, "param");
@@ -145,7 +145,11 @@ static class Games
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { continue; }
             var objs = msb.Parts.Objects.Select(o => new MapObject(o.ModelName, o.Position, o.Rotation, o.Scale,
                 Path.Combine(data, "model", "obj", o.ModelName + ".bnd"), $"model\\obj\\{o.ModelName}.bnd")).ToList();
-            foreach (var g in Ds2Params.Generators(loc, reg, Path.Combine(paramDir, $"generatorparam_{map}.param")).Where(g => only == null || only.Contains(g.Chr)))
+            var here = Ds2Params.Generators(loc, reg, Path.Combine(paramDir, $"generatorparam_{map}.param")).Where(g => only == null || only.Contains(g.Chr)).ToList();
+            // Map pieces too, from the map's split archive (model\map\mXX.mapbhd/.mapbdt): copied out once into the work
+            // folder, where the seat test reads them like any file. The table names the piece inside the archive.
+            if (here.Count > 0 && work != null) objs.AddRange(Ds2Pieces(data, map, msb, work));
+            foreach (var g in here)
                 npcs.Add(new Npc(map, g.Name, g.Chr, g.Id, g.EnemyId, g.Pos, g.Rot, [], objs));
         }
         string model = Path.Combine(data, "model", "chr"), morpheme = Path.Combine(data, "morpheme4", "chr");
@@ -155,5 +159,31 @@ static class Games
             ClipName = _ => "idle",
         };
     }
+    /// <summary>
+    /// A DS2 map's pieces: each piece's FLVER copied out of model\map\mXX.mapbhd/.mapbdt to
+    /// &lt;work&gt;\ds2\pieces\&lt;map&gt;\&lt;model&gt;.flver(.dcx), with its source named "model\map\mXX.mapbhd|&lt;model&gt;".
+    /// </summary>
+    static IEnumerable<MapObject> Ds2Pieces(string data, string map, MSB2 msb, string work)
+    {
+        string bhd = Path.Combine(data, "model", "map", map + ".mapbhd"), bdt = Path.ChangeExtension(bhd, ".mapbdt");
+        if (!File.Exists(bhd) || !File.Exists(bdt)) yield break;
+        string dir = Path.Combine(work, "ds2", "pieces", map);
+        Directory.CreateDirectory(dir);
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        using (var reader = new BXF4Reader(bhd, bdt))
+            foreach (var f in reader.Files.Where(f => f.Name.Contains(".flv", StringComparison.OrdinalIgnoreCase)))
+            {
+                string model = Path.GetFileName(f.Name.Replace('\\', '/')).Split('.')[0];
+                string dcx = Path.Combine(dir, model + ".flver.dcx"), plain = Path.Combine(dir, model + ".flver");
+                if (!File.Exists(dcx) && !File.Exists(plain))
+                {
+                    var bytes = reader.ReadFile(f);
+                    File.WriteAllBytes(DCX.Is(bytes) ? dcx : plain, bytes.ToArray());
+                }
+                files[model] = File.Exists(dcx) ? dcx : plain;
+            }
+        foreach (var p in msb.Parts.MapPieces)
+            if (files.TryGetValue(p.ModelName, out var file))
+                yield return new MapObject(p.ModelName, p.Position, p.Rotation, p.Scale, file, $"model\\map\\{map}.mapbhd|{p.ModelName}", Piece: true);
+    }
 }
-

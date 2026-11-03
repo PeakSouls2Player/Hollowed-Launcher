@@ -14,6 +14,7 @@ static class Ray
         {
             byte[]? bytes = null;
             if (file.EndsWith(".flver.dcx", StringComparison.OrdinalIgnoreCase)) bytes = DCX.Decompress(file).ToArray();
+            else if (file.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)) bytes = File.ReadAllBytes(file);
             else
             {
                 IBinder bnd = BND4.Is(file) ? BND4.Read(file) : BND3.Read(file);

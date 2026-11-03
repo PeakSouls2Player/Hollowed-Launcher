@@ -317,19 +317,24 @@ public static class CodexModelAssets
     }
 
     /// <summary>
-    /// A seated armoured human (DS3): their sitting pose (data/ref/poses/seats, sampled on DS3's own body) with the
+    /// A seated armoured human (DS3, DSR): their sitting pose (data/ref/poses/seats, sampled on their own game's body) with the
     /// clip's weapons put down, and the seat as one more part. Null when the human has no seat or its files are missing.
     /// </summary>
     static async Task<AssembledCharacter?> SeatedHumanAsync(CodexModelEntry row, HumanFigure figure)
     {
-        if (row.Game != Game.Ds3 || row.CharaInit is not int init || Seats.ForHuman(row.Game, init) is not { } seat) return null;
+        if (row.Game == Game.Ds2 || row.CharaInit is not int init || Seats.ForHuman(row.Game, init) is not { } seat) return null;
         if (DataFiles.FindUp(Path.Combine("data", "ref", "poses", "seats", seat.PoseFile)) is not { } table) return null;
         var placed = seat.OnGround ? null : await Task.Run(() => SeatModel(seat)).ConfigureAwait(false);
         if (placed == null && !seat.OnGround) return null;
         using var reader = File.OpenText(table);
         var sampled = Pose.FromTable(seat.PoseFile, reader);
-        var pose = new Pose(seat.PoseFile, [], Pose.Rest.Grips, sampled.Placed) { HidesWeapons = true, HandsFollowGrips = true };
-        if (await CharacterAssets.AssembleFiguresAsync(Game.Ds3, [figure], pose).ConfigureAwait(false) is not { Parts.Count: > 0 } body) return null;
+        // DSR's clips are sampled on DSR's own skeleton: they pose DSR's own body as they are (DS3's are carried over by the
+        // assembler). Weapons are put down either way.
+        var pose = new Pose(seat.PoseFile, [], Pose.Rest.Grips, sampled.Placed) { HidesWeapons = true, HandsFollowGrips = row.Game == Game.Ds3 };
+        var body = row.Game == Game.Dsr
+            ? await CharacterAssets.AssembleDsrFigureAsync(figure, pose).ConfigureAwait(false)
+            : await CharacterAssets.AssembleFiguresAsync(Game.Ds3, [figure], pose).ConfigureAwait(false);
+        if (body is not { Parts.Count: > 0 }) return null;
         if (placed == null) return body;
         var seatPart = new PlacedPart("Seat", placed, System.Numerics.Matrix4x4.Identity, Enumerable.Range(0, placed.Meshes.Count).ToList(), placed.Meshes);
         return body with { Parts = [.. body.Parts, seatPart] };

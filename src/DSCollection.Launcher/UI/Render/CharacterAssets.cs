@@ -243,8 +243,9 @@ public static class CharacterAssets
     /// A DSR NPC in their own gear (DSR's own rows and parts, DSR's body), standing at rest. Off the main thread; null
     /// without DSR's data.
     /// </summary>
-    public static Task<AssembledCharacter?> AssembleDsrFigureAsync(HumanFigure f) => Task.Run(() =>
-        _dsrOwn.Value is { } dsr ? dsr.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, look: f.Look) : null);
+    /// <param name="pose">A pose sampled on DSR's own skeleton (a seated NPC's); null stands them at rest.</param>
+    public static Task<AssembledCharacter?> AssembleDsrFigureAsync(HumanFigure f, Pose? pose = null) => Task.Run(() =>
+        _dsrOwn.Value is { } dsr ? dsr.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, pose, look: f.Look) : null);
 
     /// <summary>One item's part (DS3 model), off the main thread.</summary>
     public static async Task<PartModel?> ItemPartAsync(Game game, InventoryItem item)

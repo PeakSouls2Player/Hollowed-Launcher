@@ -41,7 +41,7 @@ if (opts.TryGetValue("dsr", out var dsr)) Scan(Games.Dsr(dsr, Alias("DS1R")));
 var ds2Npcs = opts.TryGetValue("models", out var models)
     ? File.ReadLines(models).Select(l => l.Split('\t')).Where(f => f.Length > 3 && f[0] == "ds2" && f[3] == "idle").Select(f => f[2].Split('[')[0]).ToHashSet()
     : null;
-if (opts.TryGetValue("ds2", out var ds2)) Scan(Games.Ds2(ds2, Alias("DS2S"), ds2Npcs));
+if (opts.TryGetValue("ds2", out var ds2)) Scan(Games.Ds2(ds2, Alias("DS2S"), ds2Npcs, work));
 if (opts.TryGetValue("ds3", out var ds3)) Scan(Games.Ds3(ds3, Alias("DS3")));
 
 File.WriteAllLines(outTsv, new[]
