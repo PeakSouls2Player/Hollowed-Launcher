@@ -925,8 +925,10 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             int main = Ds2Indep.List(ca, false).Count;
             var full = cur.Concat(Enumerable.Repeat(new PlannedItem(ItemCategory.Weapon, dagger, 1), 3839 - main)).ToList();
             var plan = new WritePlan { Game = Game.Ds2, Slot = slot, Items = full };
-            WriteOk(path, plan, $"full-{label}-{slot}", idempotence: slot == 1);
-            Refused(path, plan with { Items = full.Append(new PlannedItem(ItemCategory.Weapon, dagger, 1)).ToList() }, $"overfull-{label}-{slot}", "holds 3839");
+            // The layout's own limit (the bag caps: Ds2WriterRefusalTests), so this writer may fill the whole list.
+            var layout = new Ds2WriterOptions { MainListCapacity = Ds2SaveLayout.InventoryCapacity };
+            WriteOk(path, plan, $"full-{label}-{slot}", layout, idempotence: slot == 1);
+            Refused(path, plan with { Items = full.Append(new PlannedItem(ItemCategory.Weapon, dagger, 1)).ToList() }, $"overfull-{label}-{slot}", "holds 3839", layout);
             // every key item the tables know, on top of what the slot has
             var keys = cur.Concat(_pools.Keys.Where(k => !cur.Any(c => c.Id == k)).Select(k => new PlannedItem(ItemCategory.Goods, k, 1))).ToList();
             WriteOk(path, new WritePlan { Game = Game.Ds2, Slot = slot, Items = keys }, $"keys-{label}-{slot}", idempotence: false);

@@ -205,7 +205,10 @@ Byte +12 is the upgrade and +13 the infusion.
 
 **Rebuilding.** Each list becomes the kept records in their old order, followed by the new records in plan order. It is
 written contiguously from record 0, and the rest of the list is zeroed (observed: the game's lists have no gaps).
-Capacity is 3839 main + 252 key records; a plan that does not fit is refused (self-test: 3840 weapons). The index table
+The layout has room for 3839 main + 252 key records, but the game's bag holds fewer main-list items: 1,788 in vanilla
+DS2, 3,836 with the Collection's invcap loader, and a save over that makes every pickup fail. So the writer caps the main
+list at `Ds2WriterOptions.MainListCapacity` (default 1,788; Collection writes, i.e. SaveWriteStep and `dsc write` with mod
+ids allowed, pass 3,836) and refuses a plan that does not fit (self-test: 3840 weapons). The index table
 and the gesture shortcuts are rewritten with each kept record's new index. An equip slot whose record was removed is
 emptied: the index becomes `0xFFFF` and the id becomes the game's empty value. A warning lists these slots.
 

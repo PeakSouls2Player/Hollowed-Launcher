@@ -52,7 +52,13 @@ public sealed record WriteResult(
     IReadOnlyList<string> ChangedEntries,
     IReadOnlyList<string> Checks,
     IReadOnlyList<string> Problems,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    /// <summary>Indexes into the plan's <see cref="WritePlan.Items"/> that the writer left out of the save although the plan
+    /// had them (the DS2 writer's item-type guard: an id that is not in the Collection's DS2). The caller keeps them on the
+    /// launcher character, in the target game's vault (<see cref="Migrator.VaultNotWritten"/>), not as written.</summary>
+    public IReadOnlyList<int> NotWritten { get; init; } = [];
+}
 
 public interface ISaveWriter
 {

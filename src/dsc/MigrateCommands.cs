@@ -242,7 +242,12 @@ public static class MigrateCommands
         ISaveWriter writer = tgt.Game switch
         {
             Game.Dsr => new DsrSaveWriter(options: new DsrWriterOptions { AllowModIds = allowMods }),
-            Game.Ds2 => new Ds2SaveWriter(options: new Ds2WriterOptions { AllowModIds = allowMods }),
+            // Mod ids allowed = a Collection save, whose bag (invcap loader) holds the Collection's main-list cap.
+            Game.Ds2 => new Ds2SaveWriter(options: new Ds2WriterOptions
+            {
+                AllowModIds = allowMods,
+                MainListCapacity = allowMods ? Ds2WriterOptions.CollectionMainListCapacity : Ds2WriterOptions.VanillaMainListCapacity,
+            }),
             _ => new Ds3SaveWriter(options: new Ds3WriterOptions { AllowModIds = allowMods }),
         };
         var before = MigrationSaves.Read(tgt.Game, target);
@@ -272,6 +277,14 @@ public static class MigrateCommands
             o.WriteLine();
             PrintChecks(o, InputChecks(hashes));
             return ExitCodes.Refused;
+        }
+
+        // Items the writer left out (DS2: not in the Collection's DS2) stay on the master, in this game's vault.
+        if (Migrator.VaultNotWritten(rep, wr) is { Count: > 0 } refused)
+        {
+            o.WriteLine();
+            o.WriteLine($"Refused by the writer ({refused.Count}; kept on the master character, in its {Label(tgt.Game)} vault):");
+            foreach (var v in refused) o.WriteLine($"  {v.Key}: {v.Reason}");
         }
 
         // ---- dsc's own checks

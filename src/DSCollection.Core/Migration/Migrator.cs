@@ -496,6 +496,29 @@ public sealed class Migrator
         return (plan, report);
     }
 
+    /// <summary>
+    /// After a write that left planned items out (<see cref="WriteResult.NotWritten"/>): the master entries planned at those
+    /// indexes are not in the slot, so they leave the link's written snapshot (a read-back would otherwise take them as used
+    /// up or dropped) and wait in the target's vault like any item the plan could not write. Changes
+    /// <see cref="MigrationReport.Committed"/>; returns the master entries moved.
+    /// </summary>
+    public static IReadOnlyList<VaultEntry> VaultNotWritten(MigrationReport report, WriteResult result)
+    {
+        if (result.NotWritten.Count == 0 || report.Committed is not { } ch || !ch.Links.TryGetValue(report.Target, out var link)) return [];
+        var refused = result.NotWritten.ToHashSet();
+        var uids = report.Written.Where(w => refused.Contains(w.Value)).Select(w => w.Key).ToHashSet();
+        var vault = ch.Vault(report.Target);
+        var moved = new List<VaultEntry>();
+        foreach (var w in link.WrittenItems.Where(w => uids.Contains(w.Uid)).ToList())
+        {
+            link.WrittenItems.Remove(w);
+            if (vault.Held.Any(v => v.Uid == w.Uid) || moved.Any(v => v.Uid == w.Uid)) continue;
+            moved.Add(new VaultEntry { Uid = w.Uid, Key = w.Key, Reason = $"the {report.Target} writer refused {w.Category} {w.Id}: not an item of the Collection's {report.Target}" });
+        }
+        vault.Held.AddRange(moved);
+        return moved;
+    }
+
     string VaultReason(CatalogItem item, Game target, MigrationOptions o)
     {
         var mod = item.ModFor(target);

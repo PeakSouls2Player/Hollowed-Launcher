@@ -34,6 +34,14 @@ public sealed record Ds2WriterOptions
     /// </summary>
     public float? NewItemDurability { get; init; } = 30f;
 
+    /// <summary>Main-list items DS2's bag holds: 1,788 in the vanilla game, 3,836 with the Collection's invcap loader. A save over
+    /// the limit makes every pickup fail. Less than the layout's room (<see cref="Ds2SaveLayout.InventoryCapacity"/>).</summary>
+    public const int VanillaMainListCapacity = 1788, CollectionMainListCapacity = 3836;
+
+    /// <summary>The most main-list records a write may leave; more are refused. Default the vanilla bag
+    /// (<see cref="VanillaMainListCapacity"/>); Collection writes pass <see cref="CollectionMainListCapacity"/>.</summary>
+    public int MainListCapacity { get; init; } = VanillaMainListCapacity;
+
     /// <summary>When a written file fails a check, keep it as &lt;output&gt;.rejected for inspection (never at the output path).</summary>
     public bool KeepRejectedOutput { get; init; } = true;
 }
@@ -167,6 +175,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
     sealed class Ctx
     {
         public readonly List<string> Problems = [], Warnings = [], Checks = [], Changed = [];
+        /// <summary>Indexes of the caller's plan items the type guard left out (<see cref="WriteResult.NotWritten"/>).</summary>
+        public readonly List<int> NotWritten = [];
         public bool Fail(string p) { Problems.Add(p); return false; }
     }
 
@@ -250,7 +260,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     }
 
     static WriteResult Result(Ctx ctx, string outputPath) =>
-        new(ctx.Problems.Count == 0, outputPath, ctx.Changed, ctx.Checks, ctx.Problems, ctx.Warnings);
+        new(ctx.Problems.Count == 0, outputPath, ctx.Changed, ctx.Checks, ctx.Problems, ctx.Warnings) { NotWritten = ctx.NotWritten };
 
     WriteResult WriteCore(string inputPath, string outputPath, WritePlan plan, Ctx ctx)
     {
@@ -485,6 +495,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         {
             var p = plan.Items[i];
             if (types.ContainsKey(p.Id)) { index[i] = keep.Count; keep.Add(p); continue; }
+            ctx.NotWritten.Add(i);
             ctx.Warnings.Add(held.Contains(p.Id)
                 ? $"displaced: Items[{i}] ({p.Category} {p.Id}{(p.CanonicalKey != null ? " " + p.CanonicalKey : "")}) is not an item of the Collection's DS2 (not in {Ds2ItemTypes.RelativePath}); the slot's record leaves it, the launcher keeps it in the DS2 vault"
                 : $"lossy: Items[{i}] ({p.Category} {p.Id}{(p.CanonicalKey != null ? " " + p.CanonicalKey : "")}) is not an item of the Collection's DS2 (not in {Ds2ItemTypes.RelativePath}); not written, it stays in the launcher's DS2 vault");
@@ -742,7 +753,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
             }
         var newMain = all.Where(r => keep.Contains(r) && !r.Key).Concat(items.Select(x => x.Rec!).Where(r => r.OldPos < 0 && !r.Key)).ToList();
         var newKey = keys.Concat(main).Where(r => keep.Contains(r) && r.Key).Concat(items.Select(x => x.Rec!).Where(r => r.OldPos < 0 && r.Key)).ToList();
-        if (newMain.Count > L.InventoryCapacity) ctx.Fail($"{newMain.Count} items for the main inventory list, which holds {L.InventoryCapacity}");
+        int mainCap = Math.Min(_opt.MainListCapacity, L.InventoryCapacity);
+        if (newMain.Count > mainCap) ctx.Fail($"{newMain.Count} items for the main inventory list, which holds {mainCap}");
         if (newKey.Count > L.KeyInventoryCapacity) ctx.Fail($"{newKey.Count} items for the key list, which holds {L.KeyInventoryCapacity}");
         if (ctx.Problems.Count > problemsBefore) return (null, null, null);
         for (int i = 0; i < newMain.Count; i++) newMain[i].NewPos = i;

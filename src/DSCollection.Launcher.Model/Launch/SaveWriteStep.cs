@@ -514,6 +514,12 @@ public sealed class SaveWriteStep : IPreLaunchStep
             }
             if (!wr.Ok)
                 return Abort(rep, $"the {gs} writer refused: {string.Join("; ", wr.Problems.Take(4))}{(wr.Problems.Count > 4 ? $"; {wr.Problems.Count - 4} more" : "")}");
+            // Items the writer left out (DS2: not in the Collection's DS2) stay on the master, in this game's vault.
+            if (Migrator.VaultNotWritten(report, wr) is { Count: > 0 } refused)
+            {
+                rep.Lossy.AddRange(refused.Select(v => $"vault [{v.Key}]: {v.Reason}; kept on the master"));
+                notes.Add($"{refused.Count} item(s) the {gs} writer refused wait in the {gs} vault");
+            }
             if (plan.MakeLastPlayed)
             {
                 rep.LastPlayed = game == Game.Ds3 ? LastPlayedStatus.Set : LastPlayedStatus.SetUnconfirmed;
@@ -676,7 +682,12 @@ public sealed class SaveWriteStep : IPreLaunchStep
     public static ISaveWriter DefaultWriter(Game game, bool allowMods) => game switch
     {
         Game.Dsr => new DsrSaveWriter(options: new DsrWriterOptions { AllowModIds = allowMods }),
-        Game.Ds2 => new Ds2SaveWriter(options: new Ds2WriterOptions { AllowModIds = allowMods }),
+        // A Collection boot loads the invcap loader: its bag holds the Collection's main-list cap.
+        Game.Ds2 => new Ds2SaveWriter(options: new Ds2WriterOptions
+        {
+            AllowModIds = allowMods,
+            MainListCapacity = allowMods ? Ds2WriterOptions.CollectionMainListCapacity : Ds2WriterOptions.VanillaMainListCapacity,
+        }),
         _ => new Ds3SaveWriter(new Ds3ItemNames(refDirectory: Ds3ModTablesDirectory()), new Ds3WriterOptions { AllowModIds = allowMods }),
     };
 

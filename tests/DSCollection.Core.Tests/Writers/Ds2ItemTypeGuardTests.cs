@@ -128,3 +128,136 @@ public sealed class Ds2ItemTypeGuardTests : IDisposable
         Assert.DoesNotContain(new Ds2SaveReader().ReadSlot(Ds2SaveFile.Open(output), Slot)!.Equipped!.RightHand, id => id == weapon);
     }
 }
+
+/// <summary>
+/// What the DS2 writer refuses goes back to the master: <see cref="WriteResult.NotWritten"/> names the plan items left out and
+/// <see cref="Migrator.VaultNotWritten"/> moves their master entries from the link's written snapshot to the DS2 vault (a
+/// read-back would otherwise take them as used up). And the main-list cap: the bag, not the layout (Ds2WriterOptions.MainListCapacity).
+/// </summary>
+public sealed class Ds2WriterRefusalTests : IDisposable
+{
+    const int Slot = 1;
+    readonly string _dir = Directory.CreateTempSubdirectory("dsc-ds2-refused-").FullName;
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    string Input()
+    {
+        string to = Path.Combine(_dir, "in.sl2");
+        if (!File.Exists(to)) File.Copy(Path.Combine(HumanityTests.Backup, "ds2s", "DS2SOFS0000.sl2"), to);
+        return to;
+    }
+
+    /// <summary>The real table plus every id the slot holds, in the list it sits in.</summary>
+    static Dictionary<int, byte> TypesFor(WritePlan cur, string path, int slot)
+    {
+        var t = new Dictionary<int, byte>(Ds2ItemTypes.Table!);
+        byte[] c = Ds2SaveFile.Open(path).Character(slot)!;
+        foreach (var (key, start, cap) in new[] { (false, L.InventoryStart, L.InventoryCapacity), (true, L.KeyInventoryStart, L.KeyInventoryCapacity) })
+            for (int p = 0; p < cap; p++)
+            {
+                var span = c.AsSpan(start + L.RecordSize * p, L.RecordSize);
+                if (!span.ContainsAnyExcept((byte)0)) continue;
+                int id = BitConverter.ToInt32(span);
+                if (!t.TryGetValue(id, out byte k) || (k == Ds2ItemTypes.KeyCate) != key) t[id] = key ? Ds2ItemTypes.KeyCate : (byte)8;
+            }
+        return t;
+    }
+
+    [TestSavesFact]
+    public void NotWrittenNamesThePlanItemsTheTypeGuardLeftOut()
+    {
+        string input = Input();
+        var cur = Ds2SaveWriter.CurrentPlan(input, Slot);
+        const int Foreign = 31_330_000;
+        var plan = cur with { Items = [.. cur.Items!, new PlannedItem(ItemCategory.Spell, Foreign, 1)] };
+        var types = TypesFor(cur, input, Slot);
+
+        var ok = new Ds2SaveWriter(options: new Ds2WriterOptions { ItemTypes = types }).Write(input, Path.Combine(_dir, "a.sl2"), plan);
+        Assert.True(ok.Ok, string.Join("; ", ok.Problems));
+        Assert.Empty(ok.NotWritten);
+
+        types.Remove(Foreign);
+        var r = new Ds2SaveWriter(options: new Ds2WriterOptions { ItemTypes = types }).Write(input, Path.Combine(_dir, "b.sl2"), plan);
+        Assert.True(r.Ok, string.Join("; ", r.Problems));
+        Assert.Equal([plan.Items!.Count - 1], r.NotWritten);
+    }
+
+    [Fact]
+    public void VaultNotWrittenMovesTheRefusedEntriesFromTheSnapshotToTheVault()
+    {
+        var ch = new LauncherCharacter { Name = "T" };
+        ch.Inventory.Add(new LauncherItem { Uid = 1, Key = "spell:soul-arrow", Quantity = 1 });
+        ch.Inventory.Add(new LauncherItem { Uid = 2, Key = "spell:echo", Quantity = 1 });
+        ch.Links[Game.Ds2] = new GameLink
+        {
+            Slot = 4,
+            WrittenItems =
+            [
+                new WrittenItem { Uid = 1, Key = "spell:soul-arrow", Category = ItemCategory.Spell, Id = 31_010_000, Quantity = 1 },
+                new WrittenItem { Uid = 2, Key = "spell:echo", Category = ItemCategory.Spell, Id = 39_999_000, Quantity = 1 },
+            ],
+        };
+        var report = new MigrationReport
+        {
+            Ok = true, Target = Game.Ds2, Slot = 4, Committed = ch,
+            Written = new Dictionary<int, int> { [1] = 0, [2] = 1 },
+        };
+        var wr = new WriteResult(true, "out.sl2", [], [], [], []) { NotWritten = [1] };
+
+        var moved = Migrator.VaultNotWritten(report, wr);
+
+        Assert.Equal(2, Assert.Single(moved).Uid);
+        Assert.Equal([1], ch.Links[Game.Ds2].WrittenItems.Select(w => w.Uid));
+        var held = Assert.Single(ch.Vault(Game.Ds2).Held);
+        Assert.Equal((2, "spell:echo"), (held.Uid, held.Key));
+        Assert.Contains("39999000", held.Reason);
+        Assert.Equal(2, ch.Inventory.Count); // nothing leaves the master
+        Assert.Empty(Migrator.VaultNotWritten(report, new WriteResult(true, "out.sl2", [], [], [], [])));
+    }
+
+    /// <summary>The slot's plan with copies of one of its weapons appended until the main list holds <paramref name="main"/> records.</summary>
+    static WritePlan Padded(WritePlan cur, IReadOnlyDictionary<int, byte> types, int main)
+    {
+        var weapon = cur.Items!.First(i => i.Category == ItemCategory.Weapon);
+        int have = cur.Items!.Count(i => types[i.Id] != Ds2ItemTypes.KeyCate);
+        return cur with { Items = [.. cur.Items!, .. Enumerable.Repeat(weapon with { Upgrade = 0, Infusion = null }, main - have)] };
+    }
+
+    [TestSavesFact]
+    public void TheDefaultMainListCapIsTheVanillaBag()
+    {
+        string input = Input();
+        var cur = Ds2SaveWriter.CurrentPlan(input, Slot);
+        var types = TypesFor(cur, input, Slot);
+        var opt = new Ds2WriterOptions { ItemTypes = types };
+        Assert.Equal(Ds2WriterOptions.VanillaMainListCapacity, opt.MainListCapacity);
+
+        var at = new Ds2SaveWriter(options: opt).Write(input, Path.Combine(_dir, "at.sl2"), Padded(cur, opt.ItemTypes!, Ds2WriterOptions.VanillaMainListCapacity));
+        Assert.True(at.Ok, string.Join("; ", at.Problems));
+        var over = new Ds2SaveWriter(options: opt).Write(input, Path.Combine(_dir, "over.sl2"), Padded(cur, opt.ItemTypes!, Ds2WriterOptions.VanillaMainListCapacity + 1));
+        Assert.False(over.Ok);
+        Assert.Contains(over.Problems, p => p == $"{Ds2WriterOptions.VanillaMainListCapacity + 1} items for the main inventory list, which holds {Ds2WriterOptions.VanillaMainListCapacity}");
+        Assert.False(File.Exists(Path.Combine(_dir, "over.sl2")));
+    }
+
+    [TestSavesFact]
+    public void TheCollectionMainListCapIsTheInvcapBag()
+    {
+        string input = Input();
+        var cur = Ds2SaveWriter.CurrentPlan(input, Slot);
+        var opt = new Ds2WriterOptions { ItemTypes = TypesFor(cur, input, Slot), MainListCapacity = Ds2WriterOptions.CollectionMainListCapacity };
+        Assert.True(Ds2WriterOptions.CollectionMainListCapacity < L.InventoryCapacity);
+
+        var vanillaOver = new Ds2SaveWriter(options: opt).Write(input, Path.Combine(_dir, "v.sl2"), Padded(cur, opt.ItemTypes!, Ds2WriterOptions.VanillaMainListCapacity + 1));
+        Assert.True(vanillaOver.Ok, string.Join("; ", vanillaOver.Problems));
+        var at = new Ds2SaveWriter(options: opt).Write(input, Path.Combine(_dir, "at.sl2"), Padded(cur, opt.ItemTypes!, Ds2WriterOptions.CollectionMainListCapacity));
+        Assert.True(at.Ok, string.Join("; ", at.Problems));
+        var over = new Ds2SaveWriter(options: opt).Write(input, Path.Combine(_dir, "over.sl2"), Padded(cur, opt.ItemTypes!, Ds2WriterOptions.CollectionMainListCapacity + 1));
+        Assert.False(over.Ok);
+        Assert.Contains(over.Problems, p => p == $"{Ds2WriterOptions.CollectionMainListCapacity + 1} items for the main inventory list, which holds {Ds2WriterOptions.CollectionMainListCapacity}");
+    }
+}

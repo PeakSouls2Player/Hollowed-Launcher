@@ -75,7 +75,9 @@ public static class Ds2SaveLayout
     // ---- writer-side layout (docs/research/write-ds2.md; observed on Michael's 4 slots and the alfizari sample's 6)
     /// <summary>Block header of the inventory block in the character entry: u32 type 0x0A, u32 version 0x6C, u32 size 0x100BC.</summary>
     public const int InventoryBlockHeader = 0x1E10;
-    /// <summary>Records the writer may use: 3839 in the main list (0x1E30-0x10E20, as sl2-analyzer/alfizari) and 252 in the key list.</summary>
+    /// <summary>Records the layout has room for: 3839 in the main list (0x1E30-0x10E20, as sl2-analyzer/alfizari) and 252 in the key
+    /// list. The game's bag holds fewer main-list items than the layout has room for (1,788 vanilla, 3,836 with the Collection's
+    /// invcap loader; past that every pickup fails), so the writer caps the list at <see cref="Ds2WriterOptions.MainListCapacity"/>.</summary>
     public const int InventoryCapacity = (InventoryEnd - InventoryStart) / RecordSize, KeyInventoryCapacity = (KeyInventoryEnd - KeyInventoryStart) / RecordSize;
     /// <summary>Global record index of key-list record 0 in the equip index table (0x0F00 + k).</summary>
     public const int KeyIndexBase = 0xF00;
