@@ -277,9 +277,37 @@ public static class CodexModelAssets
     /// <summary>A creature scaled to the stage's size, with its real size; null when its files are missing.</summary>
     public static Task<BossModel?> CreatureAsync(CodexModelEntry row) => Task.Run(() =>
     {
-        try { return BossAssets.CodexChrs.Value.LoadModels(row.Game, $"{row.Game}_{row.Chr}", [row.Chr!])?.ScaledTo(BossAssets.StageSize); }
+        try
+        {
+            return (Seated(row) ?? BossAssets.CodexChrs.Value.LoadModels(row.Game, $"{row.Game}_{row.Chr}", [row.Chr!]))?.ScaledTo(BossAssets.StageSize);
+        }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     });
+
+    static readonly Lazy<CodexSeats> SeatTable = new(() => new CodexSeats(DataFiles.FindUp(Path.Combine("data", "codex", "seats.tsv"))),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>data/codex/seats.tsv: the NPCs the game seats on a chair, a throne or a stool (tools/NpcSeats).</summary>
+    public static CodexSeats Seats => SeatTable.Value;
+
+    /// <summary>
+    /// An NPC the game seats (data/codex/seats.tsv) in their sitting pose on the seat's own model, placed as the map
+    /// places it; null when the NPC has no seat or the seat's files are missing (the NPC then stands as before).
+    /// </summary>
+    static BossModel? Seated(CodexModelEntry row)
+    {
+        if (row.Chr is not { } chr || Seats.ForChr(row.Game, chr) is not { } seat) return null;
+        var settings = LauncherSettings.Load();
+        var dirs = row.Game switch
+        {
+            Game.Ds3 => settings.ResolveDs3DataDirs(),
+            Game.Dsr => settings.ResolveDsrDataDirs(),
+            _ => settings.ResolveDs2DataDirs(),
+        };
+        return CodexSeats.LoadModel(seat, dirs) is { } model
+            ? BossAssets.SeatedChrs.Value.LoadSeated(row.Game, $"{row.Game}_{chr}_seated", chr, model, seat.Placement)
+            : null;
+    }
 
     static readonly ConcurrentDictionary<Game, CharaInitGear?> Gear = new();
 

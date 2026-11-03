@@ -16,7 +16,7 @@ namespace DSCollection.Launcher.Model.Models;
 /// unpacked chr\cXXXX.chrbnd.dcx with cXXXX.texbnd.dcx (DLC bosses come from DLC1/DLC2, unpacked to data\ds3-dlc).
 /// Models are drawn in their bind pose.
 /// </remarks>
-public sealed class BossModels
+public sealed partial class BossModels
 {
     readonly IReadOnlyDictionary<Game, IReadOnlyList<string>> _chrDirs;
     readonly Dictionary<(Game, string), BossModelEntry> _table;

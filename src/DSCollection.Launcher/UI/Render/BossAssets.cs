@@ -23,6 +23,10 @@ public static class BossAssets
     internal static readonly Lazy<BossModels> CodexChrs = new(() => Create(null, DataFiles.FindUp(Path.Combine("data", "ref", "poses", "codex")),
         DataFiles.FindUp(Path.Combine("data", "ref", "poses", "bosses"))), LazyThreadSafetyMode.ExecutionAndPublication);
 
+    /// <summary>The Codex's seated NPCs (data/codex/seats.tsv): their sitting poses (data/ref/poses/seats) first.</summary>
+    internal static readonly Lazy<BossModels> SeatedChrs = new(() => Create(null, DataFiles.FindUp(Path.Combine("data", "ref", "poses", "seats")),
+        DataFiles.FindUp(Path.Combine("data", "ref", "poses", "codex"))), LazyThreadSafetyMode.ExecutionAndPublication);
+
     static BossModels Create(string? table, string? poseDir, string? fallbackPoseDir = null)
     {
         var settings = LauncherSettings.Load();
