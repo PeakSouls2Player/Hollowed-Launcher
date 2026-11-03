@@ -228,10 +228,13 @@ public sealed class Me3Launch
             try { line?.Invoke(healed); } catch (Exception) { }
         }
         var process = new Process { StartInfo = StartInfo(), EnableRaisingEvents = true };
+        var said = new List<string>();
+        var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Line(string? s)
         {
             if (s is null) return;
             lock (log) { try { log.WriteLine(s); } catch (ObjectDisposedException) { } }
+            lock (said) said.Add(s);
             try { line?.Invoke(s); } catch (Exception) { }
         }
         process.OutputDataReceived += (_, e) => Line(e.Data);
@@ -244,6 +247,7 @@ public sealed class Me3Launch
             lock (log) { try { log.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] me3 exited ({code}; me3 exits 0 even when it failed)"); } catch (ObjectDisposedException) { } log.Dispose(); }
             lock (Running) Running.Remove(process);
             process.Dispose();
+            drained.TrySetResult();
         };
         try
         {
@@ -259,7 +263,30 @@ public sealed class Me3Launch
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         try { return Process.GetProcessById(process.Id); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return null; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            // me3 is already gone (a refusal such as "require_steam" takes milliseconds): with no handle the boot would wait
+            // its 90 s for the game, so its ERROR lines end the start here instead.
+            drained.Task.Wait(TimeSpan.FromSeconds(2));
+            string? why;
+            lock (said) why = Refusal(said);
+            if (why != null) throw new InvalidOperationException(why);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Why me3 refused, from its output: its last ERROR lines (at most 2) without the terminal colours, e.g. "me3 refused to
+    /// start DS3: ERROR run:require_steam: me3_launcher::steam: error=Steam is required to run this game". Null without one.
+    /// </summary>
+    public static string? Refusal(IEnumerable<string> output)
+    {
+        var errors = output
+            .Select(l => System.Text.RegularExpressions.Regex.Replace(l, @"\x1B(\[[0-9;]*[A-Za-z]|\][^\x07]*\x07?)", "").Trim())
+            .Where(l => l.StartsWith("ERROR", StringComparison.Ordinal))
+            .TakeLast(2)
+            .ToList();
+        return errors.Count == 0 ? null : $"me3 refused to start DS3: {string.Join(" ", errors)}";
     }
 
     static bool DefaultSteamRunning()

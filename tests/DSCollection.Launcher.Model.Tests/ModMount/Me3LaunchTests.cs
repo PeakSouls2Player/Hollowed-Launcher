@@ -141,4 +141,20 @@ public sealed class Me3LaunchTests : IDisposable
         Assert.Contains("me3 exited", log);
         Assert.True(File.Exists(me3.ProfilePath));
     }
+
+    [Fact]
+    public void Refusal_is_me3s_last_error_lines_without_terminal_colours()
+    {
+        // As me3 v0.13.0 printed it on the PC (2026-11-03), colours and the window-title sequence included.
+        string[] output =
+        [
+            "\x1B[32m INFO\x1B[0m \x1B[1mrun\x1B[0m\x1B[2m:\x1B[0m \x1B[2mme3_launcher\x1B[0m\x1B[2m:\x1B[0m Launcher started",
+            "\x1B[31mERROR\x1B[0m \x1B[1mrun\x1B[0m\x1B[2m:\x1B[0m\x1B[1mrequire_steam\x1B[0m\x1B[2m:\x1B[0m \x1B[2mme3_launcher::steam\x1B[0m\x1B[2m:\x1B[0m \x1B[3merror\x1B[0m\x1B[2m=\x1B[0mSteam is required to run this game",
+            "\x1B]0;me3 - collection-ds3\x07",
+        ];
+        Assert.Equal("me3 refused to start DS3: ERROR run:require_steam: me3_launcher::steam: error=Steam is required to run this game",
+            Me3Launch.Refusal(output));
+        Assert.Null(Me3Launch.Refusal(["\x1B[32m INFO\x1B[0m me3: version=\"0.13.0\""]));
+        Assert.Null(Me3Launch.Refusal([]));
+    }
 }
