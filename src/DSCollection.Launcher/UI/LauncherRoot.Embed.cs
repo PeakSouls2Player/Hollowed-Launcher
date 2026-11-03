@@ -391,6 +391,14 @@ public partial class LauncherRoot
                 Root._attachLog = null;
                 Root.RevealEmbedded();
             }
+            // The game ended before its window was adopted (real DS2 run 2026-11-03: a crash while loading): nothing would
+            // ever end the session, so the music stayed out and the launcher fullscreen. End it as if the window went.
+            else if (Root._pendingPid != 0 && host.Game == 0 && !Alive(Root._pendingPid))
+            {
+                GD.Print($"Embed: the {Root._embedGame} process (pid {Root._pendingPid}) ended before its window was adopted");
+                Root._pendingPid = 0;
+                Root.EndEmbedding();
+            }
             else if (host.Game == 0 && (host.Shown || Root._gameStage.Visible || Root._liveGame.Visible))
             {
                 GD.Print("Embed: the game window is gone");
@@ -421,6 +429,16 @@ public partial class LauncherRoot
                 return text.Contains("STAGE world") || text.Contains("RESULT ") || text.Contains("embed: waiting for the launcher");
             }
             catch (IOException) { return false; }
+        }
+
+        static bool Alive(int pid)
+        {
+            try
+            {
+                using var p = Process.GetProcessById(pid);
+                return !p.HasExited;
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; }
         }
 
         static bool StartedSince(Process p, DateTime since)

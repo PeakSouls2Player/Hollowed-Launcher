@@ -39,6 +39,24 @@ public sealed class LauncherTravelSteps(
                 }
             }
         }
+        // A process that was just ended can stay listed for a moment while others still hold it (me3, the launcher), and
+        // the target's save write refuses while any process of this game is listed (real DS3 -> DS2 trip, 2026-11-03:
+        // "Dark Souls III is running; quit it first" right after "the game was ended at its title screen").
+        var listed = Stopwatch.StartNew();
+        while (IsListed(game))
+        {
+            if (listed.Elapsed > ExitTimeout)
+                throw new InvalidOperationException($"{GameInfo.Of(game).Name} is still running; quit it from its menu, then travel again");
+            await Task.Delay(200, ct).ConfigureAwait(false);
+        }
+        if (listed.ElapsedMilliseconds >= 200) Status?.Invoke($"{GameInfo.Of(game).Short}: process gone after {listed.ElapsedMilliseconds} ms");
+    }
+
+    static bool IsListed(Game game)
+    {
+        var found = Process.GetProcessesByName(GameProcesses.ProcessName(game));
+        foreach (var p in found) p.Dispose();
+        return found.Length > 0;
     }
 
     public async Task SyncFromAsync(Game game, CancellationToken ct)

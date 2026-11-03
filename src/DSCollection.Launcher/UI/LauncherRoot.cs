@@ -335,7 +335,12 @@ public partial class LauncherRoot : Control
         _curtain.Closed += () =>
         {
             _launching = false;
-            if (!GameSessionActive) _audio.SetGameActive(false);
+            if (!GameSessionActive)
+            {
+                _audio.SetGameActive(false);
+                // The game ended while the curtain was still up (crashed in its boot): the window goes back too.
+                if (!Embedded && !_inGame) RestoreEmbedWindowMode();
+            }
             // Back on the launcher by pad or keys: the focus lands on the page again (Home's Travel / Continue), as the
             // curtain took it away when it came up.
             if (!_inGame && !Embedded && PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
