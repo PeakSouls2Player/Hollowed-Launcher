@@ -24,15 +24,21 @@ static const uintptr_t kWorldChrMan = 0x477fdb8, kMenuMan = 0x4763258, kTravelMe
 // One big zeroed block in the image, so those addresses land inside our own module.
 static uint8_t g_image[0x4800000];
 
-static uint8_t g_code[64] = {
+static uint8_t g_code[128] = {
     // WorldChrMan: 48 8b 0d rel32 | 45 33 c0 48 8d 55 e7 e8 rel32 0f 2f 73 70 72 0d f3 x8 0f 11 43 70
     0x48, 0x8b, 0x0d, 0, 0, 0, 0, 0x45, 0x33, 0xc0, 0x48, 0x8d, 0x55, 0xe7, 0xe8, 1, 2, 3, 4,
     0x0f, 0x2f, 0x73, 0x70, 0x72, 0x0d, 0xf3, 9, 9, 9, 9, 9, 9, 9, 9, 0x0f, 0x11, 0x43, 0x70,
     0xcc, 0xcc,
     // Loading (offset 40): c6 05 rel32 imm8 | e8 rel32 84 c0 0f 94 c0 e9
     0xc6, 0x05, 0, 0, 0, 0, 0x01, 0xe8, 1, 2, 3, 4, 0x84, 0xc0, 0x0f, 0x94, 0xc0, 0xe9,
+    0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
+    // DS2 GameManagerImp (offset 64, fake_game = ds2): 48 8b 35 rel32 48 8b e9 48 85 f6; the player at +0xD0.
+    0x48, 0x8b, 0x35, 0, 0, 0, 0, 0x48, 0x8b, 0xe9, 0x48, 0x85, 0xf6, 0xcc, 0xcc, 0xcc,
+    // DS2 LoadState (offset 80): 48 89 05 rel32 b0 01 48 83 c4 28; +0x11C = 1 while loading.
+    0x48, 0x89, 0x05, 0, 0, 0, 0, 0xb0, 0x01, 0x48, 0x83, 0xc4, 0x28,
 };
 static int32_t g_loadingFlag[2] = {0, 0};
+static uintptr_t g_ds2GameMan = 0, g_ds2LoadState = 0;  // DS2 statics: -> objects
 static volatile uint8_t g_travelOpened = 0;
 
 static uint8_t* Exe(uintptr_t rva) { return reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)) + rva; }
@@ -81,6 +87,13 @@ static bool PlantStatics() {
 
     SetRel(0, 3, 7, Exe(kWorldChrMan));
     SetRel(40, 2, 7, (uint8_t*)g_loadingFlag + 1);
+    // DS2 (fake_game = ds2 in dscboot.ini): GameManagerImp -> object with the player at +0xD0; LoadState -> +0x11C = 0.
+    uint8_t* ds2Game = (uint8_t*)Alloc(0x1000);
+    *(uint8_t**)(ds2Game + 0xD0) = g_playerIns;
+    g_ds2GameMan = (uintptr_t)ds2Game;
+    g_ds2LoadState = (uintptr_t)Alloc(0x1000);
+    SetRel(64, 3, 7, &g_ds2GameMan);
+    SetRel(80, 3, 7, &g_ds2LoadState);
 
     // Travel menu opener: mov byte [rip + rel32], 1 ; ret
     uint8_t* fn = Exe(kTravelMenu);

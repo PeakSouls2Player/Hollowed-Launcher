@@ -125,6 +125,7 @@ public partial class LauncherRoot
                 GD.Print($"Overlay: {hello.Game} connected (pid {hello.ProcessId}, calls {string.Join(",", hello.Calls)})");
                 break;
             case OverlayEvent.LauncherOverlayRequested request:
+                GD.Print($"Overlay: the game asks for the launcher ({request.Width}x{request.Height}, embedded: {Embedded}, in game: {_inGame})");
                 ShowOverGame(request);
                 break;
             case OverlayEvent.PanelChanged { Open: false }:

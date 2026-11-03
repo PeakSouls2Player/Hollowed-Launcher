@@ -100,6 +100,9 @@ struct Watched {
     int slots = 0;
     std::atomic<uint64_t>* counters = nullptr;  // one per slot, bumped by the thunks
     std::vector<uint64_t> lastLogged;
+    std::atomic<uintptr_t>* lastThis = nullptr;  // per slot: the object (rcx) of the latest call
+    uintptr_t snapObject = 0;                    // the probe's last field snapshot, and of which object
+    std::vector<uint8_t> snap;
 };
 
 std::vector<Watched*> g_watched;
@@ -188,14 +191,15 @@ uintptr_t FindVtable(const std::vector<Region>& regions, uintptr_t base, const s
     return 0;
 }
 
-// mov rax, &counter; lock inc qword [rax]; mov rax, original; jmp rax. Only rax and the flags
-// change, both free at a function's entry in the x64 calling convention.
-constexpr size_t kThunkSize = 32;
+// mov rax, &lastThis; mov [rax], rcx; mov rax, &counter; lock inc qword [rax]; mov rax, original; jmp rax.
+// Only rax and the flags change, both free at a function's entry in the x64 calling convention; rcx (the
+// object, for a method) is only read, for the probe's field diffs.
+constexpr size_t kThunkSize = 48;
 
 uint8_t* g_thunks = nullptr;
 size_t g_thunkUsed = 0, g_thunkCap = 0;
 
-void* MakeThunk(std::atomic<uint64_t>* counter, uintptr_t original) {
+void* MakeThunk(std::atomic<uint64_t>* counter, std::atomic<uintptr_t>* lastThis, uintptr_t original) {
     if (!g_thunks) {
         g_thunkCap = 64 * 1024;
         g_thunks = static_cast<uint8_t*>(VirtualAlloc(nullptr, g_thunkCap, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
@@ -204,12 +208,14 @@ void* MakeThunk(std::atomic<uint64_t>* counter, uintptr_t original) {
     if (g_thunkUsed + kThunkSize > g_thunkCap) return nullptr;
     uint8_t* t = g_thunks + g_thunkUsed;
     g_thunkUsed += kThunkSize;
-    uint64_t c = reinterpret_cast<uint64_t>(counter);
-    t[0] = 0x48; t[1] = 0xB8; memcpy(t + 2, &c, 8);   // mov rax, imm64
-    t[10] = 0xF0; t[11] = 0x48; t[12] = 0xFF; t[13] = 0x00;  // lock inc qword [rax]
-    t[14] = 0x48; t[15] = 0xB8; memcpy(t + 16, &original, 8);
-    t[24] = 0xFF; t[25] = 0xE0;  // jmp rax
-    for (size_t i = 26; i < kThunkSize; i++) t[i] = 0xCC;
+    uint64_t c = reinterpret_cast<uint64_t>(counter), self = reinterpret_cast<uint64_t>(lastThis);
+    t[0] = 0x48; t[1] = 0xB8; memcpy(t + 2, &self, 8);  // mov rax, imm64
+    t[10] = 0x48; t[11] = 0x89; t[12] = 0x08;           // mov [rax], rcx
+    t[13] = 0x48; t[14] = 0xB8; memcpy(t + 15, &c, 8);  // mov rax, imm64
+    t[23] = 0xF0; t[24] = 0x48; t[25] = 0xFF; t[26] = 0x00;  // lock inc qword [rax]
+    t[27] = 0x48; t[28] = 0xB8; memcpy(t + 29, &original, 8);
+    t[37] = 0xFF; t[38] = 0xE0;  // jmp rax
+    for (size_t i = 39; i < kThunkSize; i++) t[i] = 0xCC;
     FlushInstructionCache(GetCurrentProcess(), t, kThunkSize);
     return t;
 }
@@ -225,10 +231,12 @@ bool Wrap(Watched& w, const std::vector<Region>& regions) {
     w.slots = static_cast<int>(originals.size());
     w.counters = new std::atomic<uint64_t>[w.slots];
     for (int i = 0; i < w.slots; i++) w.counters[i] = 0;
+    w.lastThis = new std::atomic<uintptr_t>[w.slots];
+    for (int i = 0; i < w.slots; i++) w.lastThis[i] = 0;
     w.lastLogged.assign(w.slots, 0);
     std::vector<void*> thunks;
     for (int i = 0; i < w.slots; i++) {
-        void* t = MakeThunk(&w.counters[i], originals[i]);
+        void* t = MakeThunk(&w.counters[i], &w.lastThis[i], originals[i]);
         if (!t) return false;
         thunks.push_back(t);
     }
@@ -260,8 +268,11 @@ const Config& Settings(GameId game) {
     c.ignoreSlots = IniString(L"ignore_slots", "0");
     c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
-    c.x = static_cast<float>(atof(IniString(L"x", "0.04").c_str()));
-    c.y = static_cast<float>(atof(IniString(L"y", "0.30").c_str()));
+    // Where each game's start menu is (real 2560x1440 frames, 2026-11-03): DS3's sits left of centre, so the plate
+    // goes at the left, above it; DSR's is at the top right, so the plate goes right under it, left-aligned with it.
+    const bool dsr = game == GameId::Dsr;
+    c.x = static_cast<float>(atof(IniString(L"x", dsr ? "0.655" : "0.04").c_str()));
+    c.y = static_cast<float>(atof(IniString(L"y", dsr ? "0.245" : "0.30").c_str()));
     return c;
 }
 
@@ -373,6 +384,42 @@ bool SelfTestWanted() {
     return false;
 }
 
+// The probe's field diff: the object the class's methods were last called on, its first kSnapBytes compared with
+// the previous second's, changed dwords logged (old -> new). A start menu "visible" flag shows up as a field that
+// flips exactly when the menu opens and closes, which the call counts cannot show for a scene that is updated
+// every frame (DS2's FeSceneInGameMenu).
+constexpr size_t kSnapBytes = 0x300;
+
+void ProbeFields(Watched& w) {
+    uintptr_t object = 0;
+    for (int i = 1; i < w.slots && !object; i++) object = w.lastThis[i].load(std::memory_order_relaxed);
+    if (!object) return;
+    std::vector<uint8_t> now(kSnapBytes);
+    if (!SafeRead(reinterpret_cast<void*>(object), now.data(), now.size())) return;
+    if (object != w.snapObject || w.snap.size() != now.size()) {
+        Log("launcher_entry: probe %s object %p (first snapshot)", w.name.c_str(), reinterpret_cast<void*>(object));
+        w.snapObject = object;
+        w.snap = now;
+        return;
+    }
+    std::string line;
+    int shown = 0, changed = 0;
+    for (size_t at = 0; at + 4 <= now.size(); at += 4) {
+        uint32_t a, b;
+        memcpy(&a, &w.snap[at], 4);
+        memcpy(&b, &now[at], 4);
+        if (a == b) continue;
+        changed++;
+        if (shown++ < 24) {
+            char part[48];
+            snprintf(part, sizeof(part), " +0x%zx %x->%x", at, a, b);
+            line += part;
+        }
+    }
+    w.snap = now;
+    if (changed) Log("launcher_entry: probe %s fields:%s%s", w.name.c_str(), line.c_str(), changed > 24 ? " ..." : "");
+}
+
 void ProbeTick(ULONGLONG now) {
     static ULONGLONG last = 0;
     if (!g_config.probe || !g_ready || now - last < 1000) return;
@@ -389,6 +436,7 @@ void ProbeTick(ULONGLONG now) {
             }
         }
         if (!line.empty()) Log("launcher_entry: probe %s%s", w->name.c_str(), line.c_str());
+        ProbeFields(*w);
     }
 }
 

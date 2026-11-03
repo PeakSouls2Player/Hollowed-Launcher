@@ -874,7 +874,12 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             // (alt-tab, a click past the launcher) closes it; so does a launcher that never shows.
             HWND fg = GetForegroundWindow();
             if (fg && fg != g_hwnd) g_launcherTookFocus = true;
-            else if (g_launcherTookFocus) SetOpen(false);
+            else if (g_launcherTookFocus) {
+                HWND real = embed::RealForegroundWindow();
+                Log("overlay: the game has the foreground again (real foreground %p%s); closing the launcher", real,
+                    embed::FocusInGame() ? ", keyboard in the adopted game" : "");
+                SetOpen(false);
+            }
             else if (GetTickCount64() - g_launcherShownAt > 3000) {
                 Log("overlay: the launcher did not come up; %s", g_launcherOnly ? "closed" : "using the built-in panel");
                 g_launcherShown = false;
@@ -1205,6 +1210,20 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
     };
     t.Report("start (%s, game window %p, launcher %s)", GameName(g_game), g_hwnd, embed::Adopted(g_hwnd) ? "adopted it" : "a window over it");
 
+    // No start menu signal for this game (DS2 for now): with the probe on, open and close the start menu twice so the
+    // probe's field diffs (launcher_entry: probe ... fields) show which field follows it. Times go in the report.
+    if (!entry::HasSignal() && entry::Settings(g_game).probe) {
+        for (int i = 1; i <= 2; i++) {
+            t.Report("probe round %d: START (open the start menu)", i);
+            GamePadPress(0x0010);
+            Sleep(3000);
+            t.Report("probe round %d: B (close it)", i);
+            GamePadPress(0x2000);
+            Sleep(3000);
+        }
+        t.Report("probe rounds done: compare the probe field lines at these times");
+    }
+
     auto openMenu = [&]() {
         if (entry::FakeMenu()) {
             entry::SetFakeMenu(true);
@@ -1469,7 +1488,10 @@ DWORD WINAPI Run(LPVOID) {
             closeRequest = model.TakeCloseRequest();
         }
         // "Back to game" in the launcher, or the launcher went away while it was the overlay.
-        if ((closeRequest || !linked) && g_launcherShown) SetOpen(false);
+        if ((closeRequest || !linked) && g_launcherShown) {
+            Log("overlay: %s", closeRequest ? "the launcher asked to go back to the game" : "the launcher link dropped");
+            SetOpen(false);
+        }
         bool quit;
         std::string toast;
         {

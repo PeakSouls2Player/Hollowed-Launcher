@@ -21,7 +21,7 @@ namespace autoboot {
 //   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1
 //   ignore_slots = 0      vtable slots that do not count (0: the destructor)
 //   hold_ms = 250         the menu counts as open this long after the last call
-//   x = 0.04, y = 0.30    where the entry sits, as fractions of the game's screen
+//   x, y                  where the entry sits, as fractions of the game's screen (DSR 0.655, 0.245; else 0.04, 0.30)
 // Evidence and what is still to confirm: docs/research/launcher-entry.md.
 namespace entry {
 

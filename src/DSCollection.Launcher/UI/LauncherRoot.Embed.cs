@@ -84,7 +84,9 @@ public partial class LauncherRoot
         if (System.Environment.GetEnvironmentVariable("DSC_EMBED_ATTACH") is { Length: > 0 } attach &&
             Enum.TryParse<Game>(attach, ignoreCase: true, out var attachGame) && PlayInLauncher)
         {
-            _attachLog = Path.Combine(GameBooter.DefaultWorkDir, "dscboot.log");
+            _attachLog = DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_EMBED_ATTACH_LOG") is { Length: > 0 } attachLog
+                ? attachLog
+                : Path.Combine(GameBooter.DefaultWorkDir, "dscboot.log");
             _attachLogFrom = File.Exists(_attachLog) ? new FileInfo(_attachLog).Length : 0;
             GetTree().CreateTimer(1.0).Timeout += () => StartEmbedding(attachGame);
         }
@@ -167,6 +169,7 @@ public partial class LauncherRoot
     void ShowLauncherOverEmbedded()
     {
         if (!OperatingSystem.IsWindows() || _gameHost == null) return;
+        GD.Print($"Embed: launcher up over the game (was in game: {_inGame})");
         RenderingServer.RenderLoopEnabled = true;
         AudioServer.SetBusMute(0, _ui.MasterVolume <= 0.001f);
         // dscboot cloaked the game when it asked for the launcher; the launcher takes the keyboard.
@@ -196,6 +199,7 @@ public partial class LauncherRoot
     void BackToEmbeddedGame(bool tellGame = true)
     {
         if (!_inGame) return;
+        GD.Print($"Embed: back to the game ({(tellGame ? "closed in the launcher" : "the game closed it")})");
         _inGame = false;
         SetInGameLook(false);
         _chromeTween?.Kill();
@@ -263,6 +267,15 @@ public partial class LauncherRoot
     /// Like every developer hook, inert in a release build outside a screenshot run (DevHooks).
     /// </summary>
     static readonly bool IgnoreRealGames = DevHooks.Enabled && DSCollection.Launcher.Model.Launch.PreviewSwitches.IgnoreRealGames(System.Environment.GetEnvironmentVariable);
+
+    /// <summary>
+    /// The process the embed watcher looks for. Test hosts (DevHooks): DSC_EMBED_ATTACH_PROCESS names another exe, e.g. the
+    /// fake D3D11 game (native/AutoBoot/test/fakeds3_overlay.cpp built as dsc-fakegame.exe) standing in for a game.
+    /// </summary>
+    static string AttachProcessName(Game game) =>
+        DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_EMBED_ATTACH_PROCESS") is { Length: > 0 } name
+            ? name
+            : GameProcesses.ProcessName(game);
 
     /// <summary>A game is running, booting, or about to be adopted: the launcher's music stays out.</summary>
     bool GameSessionActive => _previewGame || Embedded || _embedWatching || _pendingPid != 0 || RunningGame() != null;
@@ -373,7 +386,7 @@ public partial class LauncherRoot
             {
                 // The next game's process (a travel: the previous one may still be closing).
                 int previous = host.GameProcessId;
-                foreach (var p in IgnoreRealGames ? [] : Process.GetProcessesByName(GameProcesses.ProcessName(game)))
+                foreach (var p in IgnoreRealGames ? [] : Process.GetProcessesByName(AttachProcessName(game)))
                 {
                     using (p)
                     {
