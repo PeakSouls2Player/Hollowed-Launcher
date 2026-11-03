@@ -50,3 +50,18 @@ casts-test4 (`GearPort\_transfer\casts-test4`, DS3 1.15.2, test.sl2 with 7 spell
 Offline (fake DS3 on Windows, prebuilt from HEAD + these files, llvm-mingw UCRT): the 9 old checks pass, `twocopies` 4/4,
 `selftest` 13/13 (waits while the loading flag is on), `selftest twocopies` 6/6, `selftest twocopies stuck` 4/4,
 overlay_model_test passes.
+
+## casts-test5 (2026-11-03 01:08–01:15, prebuilt a6431b1)
+
+Same recipe as casts-test4 (`GearPort\_transfer\casts-test5`: me3 savefile DSC-casts5.sl2 = test.sl2, 7 spells attuned,
+ATN 30; `[casts] self_test/log_casts = 1`; DS30000.sl2 never loaded).
+
+| Claim | Label | Evidence |
+|---|---|---|
+| The live attunement block is at `[PlayerGameData+0x470]+0x18` | **OBSERVED** (one run) | 01:08:45 "casts: attunement block at [PlayerGameData+0x470]+0x18": a single candidate at load, so it was used at once; the managed spell was the selected slot's Soul Arrow ("managing FP (atn 30, Soul Arrow 30/30)"). The second place casts-test4 saw only appeared ~4 min after its load; it did not appear in this run's 6 minutes, so what it is stays UNKNOWN |
+| Max FP written by `[casts]` does not stay: DS3 puts it back | **OBSERVED** | casts wrote FP 210 / max 211 (Soul Arrow 30 × 7); from 01:10:22 the data read "hp 728/728 fp 210/72": max FP back at 72 with our FP above it. `Plausible` then rejects every frame ("not writing"), so the fallback for a max FP the game keeps resetting (`maxMisses`) is never reached, and FP stays at 210 over 72 |
+| The self-test never started | **OBSERVED** | It needs HP and FP unchanged for 5 s; FP moved while casts and DS3 fought over max FP, then the status stopped updating (no published player). No `self_test` line, no screenshots, no report in 6 min |
+
+Next fix (not done here): count a frame with FP above max FP as "the game reset max FP" before `Plausible` rejects it,
+so the fallback (casts shown as a full or empty bar under DS3's own max) takes over; or write max FP where DS3 keeps it
+(unknown).
