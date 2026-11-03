@@ -336,3 +336,12 @@ Runs: GearPort `_transfer\batch2\README.md`, "Follow-up runs b2e / b2f / b2g".
 - 13 more ports keep a template hand effect that doesn't fit their own look (list: GearPort `_transfer\batch2\README.md`).
 - dscboot `self_test_wait_after = ID:ms,...` (38fd13a): waits out a listed spell's lingering effect before the next spell.
   Source only; the prebuilt is rebuilt after the fakes.
+
+### b2h / b2i and the cast-effect fixes (2026-11-03 19:18-19:30Z)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| With Fireball's CastSfx, Fire Snake's hand flame is orange; Black Serpent's black flame is gone | **OBSERVED** | b2h, b2i fly shots |
+| 900002 shows nothing on the ground with the template's texture (b2h) or ours (b2i): the converted slots, not the textures | **OBSERVED** / slots INFERRED | b2h, b2i mid shots |
+| 16 ports take a DS3 hand effect of their cast school and source colour (`cast=` in GearPort's rule files; list in `_transfer\batch2\README.md`) | INFERRED (choice) | ds3-build Data0.bdt 9131b26b…; every batch2 attuned id is a Magic + goods row |
+| Check runs b2j (7 DS1 ports) and b2k (9 DS2 ports incl. Fire Snake), side shots, lingering spells last | prepared | `_transfer\batch2` |
