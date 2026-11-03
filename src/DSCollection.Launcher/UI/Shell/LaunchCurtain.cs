@@ -89,6 +89,15 @@ public partial class LaunchCurtain : Control
     /// <summary>The words of the way back come up this fast over the black.</summary>
     public const float ReturnWordsSeconds = 0.45f;
 
+    /// <summary>The longest lore the card shows whole at the smallest window (1600 x 900): about eleven lines.</summary>
+    const int MaxLore = 640;
+
+    /// <summary>
+    /// Nothing under the curtain keeps the focus: Enter or A on a button behind it (Home's Travel) does nothing.
+    /// The launcher gives the page its focus back when the curtain is gone.
+    /// </summary>
+    void TakeFocus() => GetViewport()?.GuiReleaseFocus();
+
     public event Action? Closed;
     /// <summary>The trip stopped and the curtain shows why (the launcher may bring its music back).</summary>
     public event Action? Halted;
@@ -178,6 +187,9 @@ public partial class LaunchCurtain : Control
         _itemLore.AddThemeFontSizeOverride("font_size", 20);
         _itemLore.AddThemeColorOverride("font_color", LauncherTheme.Text with { A = 0.86f });
         _itemLore.AddThemeConstantOverride("line_spacing", 4);
+        // Never past the card: the rare longer text ends in an ellipsis.
+        _itemLore.MaxLinesVisible = 12;
+        _itemLore.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis;
         words.AddChild(_itemLore);
 
         // Failure: replaces the item with what went wrong and a way back.
@@ -281,6 +293,7 @@ public partial class LaunchCurtain : Control
     {
         _fade?.Kill();
         _lifting = false;
+        TakeFocus();
         _caption.Text = "TRAVELLING TO";
         _backdrop.Texture = picture;
         var style = WorldStyle.For(game);
@@ -299,6 +312,8 @@ public partial class LaunchCurtain : Control
 
         _items.Clear();
         if (items != null) _items.AddRange(items);
+        // Lore that would run past the card at 900 px high (the smallest launcher) only when nothing shorter is there.
+        if (_items.Any(i => i.Lore.Length <= MaxLore)) _items.RemoveAll(i => i.Lore.Length > MaxLore);
         // A different item each journey, like the games' loading screens.
         var rng = new Random();
         for (int i = _items.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (_items[i], _items[j]) = (_items[j], _items[i]); }
@@ -368,6 +383,7 @@ public partial class LaunchCurtain : Control
     {
         if (Visible) return;
         _fade?.Kill();
+        TakeFocus();
         _halted = true;
         _card.Visible = false;
         _failBox.Visible = false;

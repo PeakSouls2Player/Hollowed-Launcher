@@ -1,5 +1,6 @@
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Launch;
+using DSCollection.Launcher.UI.Shell;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
@@ -27,12 +28,18 @@ public partial class LauncherRoot
         {
             if (shots is { Length: > 0 }) GetViewport().GetTexture().GetImage().SavePng(Path.Combine(shots, name + ".png"));
         });
-        void Press(string action) => Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true });
+        // A pad button as a pad sends it (the launcher then counts the pad as the device in hand).
+        void Pad(JoyButton button)
+        {
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = false });
+        }
         var log = new Godot.Timer { WaitTime = 0.25, Autostart = true };
         log.Timeout += () => GD.Print($"Handoff state t={(Time.GetTicksMsec() - start) / 1000.0:0.00} music={_audio.MusicLevel:0.000} " +
             $"curtain={_curtain.Visible} launching={_launching} inGame={_inGame} veil={_gameVeil.Visible}/{_gameVeil.Color.A:0.00} " +
             $"chrome={_chrome.Modulate.A:0.00}@{_chrome.Position.Y:0} mode={DisplayServer.WindowGetMode()} " +
-            $"session={GameSessionActive}({_previewGame}/{Embedded}/{_embedWatching}/{_pendingPid}/{RunningGame()?.ToString() ?? "-"})");
+            $"session={GameSessionActive}({_previewGame}/{Embedded}/{_embedWatching}/{_pendingPid}/{RunningGame()?.ToString() ?? "-"}) " +
+            $"focus={GetViewport().GuiGetFocusOwner() switch { Button b => $"button '{b.Text}'", { } c => c.GetType().Name, null => "none" }}");
         AddChild(log);
 
         // A trip as TravelAsync starts one, without the launch: under the curtain, the music out.
@@ -84,6 +91,8 @@ public partial class LauncherRoot
 
         // The game closes: Returning to the Hub, the music back over 2 s.
         At(27, "DS2 closes", () => { _previewGame = false; _embedGame = Game.Ds2; EndEmbedding(); });
+        // Travel pressed while the way back is still up (A on a button under it): ignored, says the log.
+        At(27.4, "Travel during the way back", () => _ = TravelAsync(Game.Ds3));
         Shot(27.03, "06-return-first-frame");
         Shot(27.7, "07-return-words");
         Shot(28.6, "08-return-lifting");
@@ -105,10 +114,10 @@ public partial class LauncherRoot
             EmbedLaunchFinished(false);
         });
         Shot(36.2, "11-dsr-failed");
-        At(38.5, "B on the failure", () => Press("ui_cancel"));
+        At(38.5, "B on the failure", () => Pad(JoyButton.B));
         At(38.55, "B again, and a Travel at once (must be ignored while lifting)", () =>
         {
-            Press("ui_cancel");
+            Pad(JoyButton.B);
             GD.Print($"Handoff: a Travel now would be {(_launching ? "ignored (launching)" : "taken")}");
         });
         Shot(40.5, "12-home-after-fail");
@@ -123,6 +132,19 @@ public partial class LauncherRoot
         At(44.5, "DSR is on", Arrive);
         At(51, "DSR closes", () => { _previewGame = false; _embedGame = Game.Dsr; EndEmbedding(); });
         Shot(51.7, "14-return-from-dsr");
-        At(55, "done", () => GetTree().Quit());
+        // The worst a card has to hold at this window size: the longest bonfire name of any world, and the longest lore
+        // the curtain shows whole (DS2's game text, the wordiest).
+        At(54, "longest name and lore", () =>
+        {
+            var table = DSCollection.Core.Difficulty.TierTable.Load().Bonfires;
+            var name = table.MaxBy(b => b.Name.Length);
+            var items = _codex.LoadingItems(Game.Ds2).OrderByDescending(i => i.Lore.Length).ToList();
+            GD.Print($"Handoff: longest bonfire '{name?.Name}' ({name?.Name.Length}); longest DS2 lore {items.FirstOrDefault()?.Lore.Length}");
+            _launching = true;
+            // The longest the card keeps (LaunchCurtain.MaxLore, 640 characters).
+            _curtain.Begin(name?.Game ?? Game.Ds2, name?.Name, items.Where(i => i.Lore.Length <= 640).Take(1), null, $"{name?.Area}  ·  {WorldStyle.For(name?.Game ?? Game.Ds2).Realm}");
+        });
+        Shot(57, "15-longest-name-and-lore");
+        At(58, "done", () => GetTree().Quit());
     }
 }

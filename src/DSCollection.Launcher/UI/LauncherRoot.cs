@@ -328,7 +328,14 @@ public partial class LauncherRoot : Control
         AddChild(_curtain);
         _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
         // The music stays out while a game is on (it came up, or is still coming up); a trip that went nowhere brings it back.
-        _curtain.Closed += () => { _launching = false; if (!GameSessionActive) _audio.SetGameActive(false); };
+        _curtain.Closed += () =>
+        {
+            _launching = false;
+            if (!GameSessionActive) _audio.SetGameActive(false);
+            // Back on the launcher by pad or keys: the focus lands on the page again (Home's Travel / Continue), as the
+            // curtain took it away when it came up.
+            if (!_inGame && !Embedded && PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
+        };
         // A halted trip: with no game left the music comes back with the reason (not only once it is dismissed); with no
         // game inside the launcher, a launcher that was a window goes back to one behind the black, even while some other
         // game runs outside it. Deferred: the failed launch ends its embedding right after the curtain shows why.
@@ -426,7 +433,7 @@ public partial class LauncherRoot : Control
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "1")
             PreviewGameSession();
         // DSC_PREVIEW_GAMEACTIVE=handoff: the whole hand-off without a game (LauncherRoot.HandoffPreview.cs).
-        else if (System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "handoff")
+        else if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_GAMEACTIVE") == "handoff")
             PreviewHandoff();
 
         // DSC_PREVIEW_MODE_GUIDE=1 opens Home's Cross / Classic guide (for screenshots); DSC_MODE_GUIDE_SCROLL=pixels scrolls it.
@@ -659,6 +666,13 @@ public partial class LauncherRoot : Control
     async Task TravelAsync(Game game)
     {
         if (_launching) return;
+        // A curtain is up (a trip's, or the way back from a game still lifting): a key or pad press that reaches a
+        // button under it never starts another trip.
+        if (_curtain.Visible)
+        {
+            GD.Print($"Travel to {game} ignored: the curtain is up.");
+            return;
+        }
         if (AutomatedRun)
         {
             GD.Print($"Travel to {game} skipped: automated run (no save is written, no game starts).");
@@ -806,6 +820,8 @@ public partial class LauncherRoot : Control
     /// <summary>The Collection game that is running now, if any.</summary>
     static Game? RunningGame()
     {
+        // The hand-off simulation with DSC_PREVIEW_IGNORE_REAL_GAMES=1: another player's game on this PC is not ours.
+        if (IgnoreRealGames) return null;
         foreach (var g in GameInfo.All.Select(i => i.Game))
         {
             var found = Process.GetProcessesByName(GameProcesses.ProcessName(g));

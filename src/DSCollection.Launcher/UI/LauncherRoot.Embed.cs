@@ -250,10 +250,19 @@ public partial class LauncherRoot
     {
         if (!_embedSavedModeKept) return;
         _embedSavedModeKept = false;
-        var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : _embedSavedMode;
+        // A trip that started while the launcher was minimised (the overlay's Travel, another window's click) comes back
+        // to a window the player can see, not to the taskbar.
+        var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen
+            : _embedSavedMode == DisplayServer.WindowMode.Minimized ? DisplayServer.WindowMode.Windowed : _embedSavedMode;
         if (DisplayServer.WindowGetMode() != mode) DisplayServer.WindowSetMode(mode);
         GD.Print($"Embed: window back to {mode}");
     }
+
+    /// <summary>
+    /// DSC_PREVIEW_IGNORE_REAL_GAMES=1 in the hand-off simulation (PreviewSwitches): real game processes are not watched.
+    /// Like every developer hook, inert in a release build outside a screenshot run (DevHooks).
+    /// </summary>
+    static readonly bool IgnoreRealGames = DevHooks.Enabled && DSCollection.Launcher.Model.Launch.PreviewSwitches.IgnoreRealGames(System.Environment.GetEnvironmentVariable);
 
     /// <summary>A game is running, booting, or about to be adopted: the launcher's music stays out.</summary>
     bool GameSessionActive => _previewGame || Embedded || _embedWatching || _pendingPid != 0 || RunningGame() != null;
@@ -364,7 +373,7 @@ public partial class LauncherRoot
             {
                 // The next game's process (a travel: the previous one may still be closing).
                 int previous = host.GameProcessId;
-                foreach (var p in Process.GetProcessesByName(GameProcesses.ProcessName(game)))
+                foreach (var p in IgnoreRealGames ? [] : Process.GetProcessesByName(GameProcesses.ProcessName(game)))
                 {
                     using (p)
                     {
