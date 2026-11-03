@@ -19,7 +19,7 @@ public class ItemCatalogTests
         if (Environment.GetEnvironmentVariable("DSC_REGEN_CATALOG") == "1")
             foreach (var (name, text) in files) File.WriteAllText(Path.Combine(dir, name), text);
         foreach (var (name, text) in files)
-            Assert.True(File.ReadAllText(Path.Combine(dir, name)) == text, $"data/items/{name} is out of date; regenerate it (see the test)");
+            Assert.True(ReadLf(Path.Combine(dir, name)) == text, $"data/items/{name} is out of date; regenerate it (see the test)");
 
         // spell-ports.tsv: every spell GearPort ported, from GearPort's out folder next to the repo (skipped without it)
         string gearPortOut = Path.GetFullPath(Path.Combine(TestData.RepoRoot, "..", "GearPort", "out"));
@@ -28,8 +28,11 @@ public class ItemCatalogTests
         var current = SpellPorts.Parse(File.ReadLines(portsPath));
         string ports = SpellPortsFromGearPort.Render(SpellPortsFromGearPort.Read(gearPortOut, ItemCatalog.Load(Path.Combine(dir, "master-items.tsv"))), current);
         if (Environment.GetEnvironmentVariable("DSC_REGEN_CATALOG") == "1") File.WriteAllText(portsPath, ports);
-        Assert.True(File.ReadAllText(portsPath) == ports, "data/items/spell-ports.tsv is out of date with GearPort's out folder; regenerate it (see the test)");
+        Assert.True(ReadLf(portsPath) == ports, "data/items/spell-ports.tsv is out of date with GearPort's out folder; regenerate it (see the test)");
     }
+
+    // A checkout with core.autocrlf has the generated LF files as CRLF: only the content counts.
+    static string ReadLf(string path) => File.ReadAllText(path).Replace("\r\n", "\n");
 
     [Fact]
     public void KeysAreUniqueKebabCaseAndEveryRowHasAnId()
