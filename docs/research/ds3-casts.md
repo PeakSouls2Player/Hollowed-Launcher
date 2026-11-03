@@ -85,3 +85,19 @@ watcher counts any moment with FP above max (must be 0). The old script's checks
 
 Offline (prebuilt from HEAD + these files, llvm-mingw UCRT, fake on Windows): plain 10/10, `twocopies` 6/6, `selftest` 14/14,
 `selftest twocopies` 7/7, `selftest twocopies stuck` 5/5; every mode includes "FP never above the game's max FP". Not run in game yet.
+
+## casts-test6 (2026-11-03 01:21–01:24, prebuilt aaac3d6)
+
+Same recipe (`GearPort\_transfer\casts-test6`: me3 savefile DSC-casts6.sl2 = test.sl2, 7 spells attuned, ATN 30).
+
+| Claim | Label | Evidence |
+|---|---|---|
+| The live block is at `[PlayerGameData+0x470]+0x18` | **OBSERVED** (2 runs) | 01:22:00 "attunement block at [PlayerGameData+0x470]+0x18", single candidate, as in casts-test5 |
+| The display-only bar works: FP = 71 of DS3's max 72 for Soul Arrow 30/30, and stays under max | **OBSERVED** | report "FP 71 -> 71 (max 72)"; screenshot `casts-1300000-before.png`: blue bar almost full, HUD shows Soul Arrow selected |
+| The self-test now starts in the world | **OBSERVED** | "world ready: loading flag off, hp 728 unchanged for 5 s" at 01:22:08, 7.8 s after the player data appeared; both screenshots show the character in Lothric (m34_01), not a loading card |
+| No spell was cast: the default cast press is the right mouse button = left-hand action, and this character holds the staff in the **right** hand and a shield in the left | **OBSERVED** | screenshots: shield in the left slot, staff in the right; "Soul Arrow: casts 30 -> 30 of 30, FP 71 -> 71 -> NO CAST" |
+| The spell-switch press (Up arrow) never registered | **OBSERVED** | slots 1-6: "could not select it (selected slot stays 0)" over 72 s |
+| Why the Up arrow failed | **INFERRED** | `selftest::Key` sends the scan code of VK_UP without `KEYEVENTF_EXTENDEDKEY`; DS3 reads the keyboard through DirectInput, which then sees numpad 8 (DIK_NUMPAD8), not DIK_UP. The overlay's dinput8 input gate (hooked at 01:22:01) is a second suspect (UNKNOWN whether it passes injected keys while the panel is closed) |
+
+Next (not done here): send arrows (and other extended keys) with `KEYEVENTF_EXTENDEDKEY`; pick the cast button from the
+hand that holds the catalyst (`self_test_cast = lmb` for a right-hand staff), or read the equipped hands.
