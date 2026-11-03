@@ -42,13 +42,13 @@ public partial class LauncherRoot
         var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(_ui.FrameRateCap) } };
         // Play inside the launcher (LauncherRoot.Embed.cs): the DLL keeps the adopted game seeing itself as the foreground app.
         settings = settings with { Embed = PlayInLauncher };
-        // DS2 crashed with a stack overflow (0xC00000FD) about a second into its first load each time both the FPS unlock
-        // (its own IDXGISwapChain::Present hook) and the overlay (which hooks Present at that moment) were in it: real
-        // runs 2026-11-03, pids 11316 and 12156. DS2 boots with only one of them reached the world (8308: overlay, 29500:
-        // neither). Until the two hooks chain safely, DS2 keeps 60 FPS (no unlock DLL) while the overlay is on.
-        if (game == Game.Ds2 && OverlayEnabled && settings.Fps.Unlocked)
+        // DS2 with the FPS unlock crashes with a stack overflow (0xC00000FD in nvwgf2umx.dll, NVIDIA 32.0.16.1742) about
+        // 20 s in, while loading: from the launcher with the overlay (2026-11-03 00:23 and 00:26, pids 0x2C34 and 0x2F7C)
+        // and also started through steam:// with no dscboot and no overlay (01:44 and 01:51, pids 0x50B0 and 0x5B94).
+        // DS2 boots without the unlock reached the world. Until the unlock is fixed, DS2 keeps 60 FPS (no unlock DLL).
+        if (game == Game.Ds2 && settings.Fps.Unlocked)
         {
-            GD.Print($"Boot: DS2 keeps 60 FPS while the in-game overlay is on (cap {settings.Fps.Cap} not applied: the FPS unlock and the overlay's Present hook crash DS2 together)");
+            GD.Print($"Boot: DS2 keeps 60 FPS (cap {settings.Fps.Cap} not applied: DS2's FPS unlock crashes it while loading on this PC's NVIDIA driver)");
             settings = settings with { Fps = new FpsSettings { Cap = FpsSettings.Native } };
         }
         if (!OverlayEnabled) return settings;

@@ -74,8 +74,28 @@ public partial class LauncherRoot : Control
     Task _curtainUp = Task.CompletedTask;
     // The last lines of a launch that did not start, for the travel curtain.
     string? _launchFailure;
-    // The boot's crash report for the launch under way (the boot function runs off the main thread); null: no crash.
+    // Why the launch under way never reached the world although it started (the game crashed in its boot, or me3 refused
+    // to start it), as the curtain says it; set off the main thread by the boot function. Null: no such failure.
     volatile string? _bootCrash;
+
+    /// <summary>
+    /// me3's own last output lines for a DS3 start it refused (me3 exits 0 then, e.g. "require_steam"), from its
+    /// last-launch.log; null for other games or when there is nothing to show.
+    /// </summary>
+    string? StarterOutput(Game game)
+    {
+        try
+        {
+            if (_launcher.DefaultStarter(game) is not Me3Starter me3 || !File.Exists(me3.Launch().LogPath)) return null;
+            var lines = File.ReadAllLines(me3.Launch().LogPath)
+                .Select(l => l.Trim())
+                .Where(l => l.Length > 0 && !l.StartsWith('['))
+                .TakeLast(3)
+                .ToList();
+            return lines.Count == 0 ? null : $"me3 refused to start it: {string.Join(" ", lines)}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+    }
 
     public override void _Ready()
     {
@@ -391,7 +411,13 @@ public partial class LauncherRoot : Control
                 }), ct);
                 if (result.Outcome == BootOutcome.ServerBlockFailed) throw new InvalidOperationException(result.Detail);
                 // The game crashed before it reached the world: the trip failed, whatever the launch's "started" says.
-                if (result.CrashCode != null) _bootCrash = result.Detail;
+                if (result.CrashCode != null) _bootCrash = $"{GameInfo.Of(game).Name} closed before it reached the world. {result.Detail}";
+                // The program in front of the game (me3) exited without starting it: its own last words say why.
+                else if (result.StarterExited)
+                    _bootCrash = $"{GameInfo.Of(game).Name} was not started: {StarterOutput(game) ?? result.Detail}";
+                // Either way the game is not coming: no 30 s look for it (GameLauncher.GameAppearTimeout). The launch still
+                // counts as started, so the post-exit steps recover whatever it mounted.
+                if (_bootCrash != null) throw new InvalidOperationException(result.Detail);
                 return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
             }, blocksServers: true);
         }
@@ -792,8 +818,8 @@ public partial class LauncherRoot : Control
         bool crashed = outcome.Started && _bootCrash != null;
         if (crashed)
         {
-            _launchFailure = $"{GameInfo.Of(game).Name} closed before it reached the world. {_bootCrash}";
-            GD.Print($"Launch: the boot crashed: {_bootCrash}");
+            _launchFailure = _bootCrash;
+            GD.Print($"Launch: the boot failed: {_bootCrash}");
         }
         // A launch that did not start shows its refusal (or the slot question), not the undo lines after it.
         if (outcome.Started && !crashed) _curtain.Finish(outcome);

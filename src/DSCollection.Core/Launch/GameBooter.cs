@@ -123,9 +123,67 @@ public sealed class GameBooter
         {
             using (started) return await BootAsync(begun, started, created, ct).ConfigureAwait(false);
         }
-        started?.Dispose();
         Report($"Waiting for {GameProcesses.ProcessName(game)}.exe");
-        return await RunAsync(begun, null, null, ct).ConfigureAwait(false);
+        if (started == null) return await RunAsync(begun, null, null, ct).ConfigureAwait(false);
+        // A program in front of the game (me3) that exits with no game come up refused to start it, and me3 exits 0 even
+        // then (e.g. "require_steam"): the boot fails at once instead of waiting 90 s. One that hands off and exits while
+        // the game comes up (or lives as long as the game) changes nothing.
+        using (started)
+        using (var gone = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            string? why = null;
+            var watch = Task.Run(async () =>
+            {
+                try
+                {
+                    await started.WaitForExitAsync(gone.Token).ConfigureAwait(false);
+                    await Task.Delay(StarterExitGrace, gone.Token).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is OperationCanceledException or InvalidOperationException) { return; }
+                if (GameStartedSince(game, begun.Requested)) return;
+                string name = "the game's launcher";
+                int? code = null;
+                try { name = started.ProcessName + ".exe"; } catch (Exception e) when (e is InvalidOperationException or NotSupportedException) { }
+                try { code = started.ExitCode; } catch (Exception e) when (e is InvalidOperationException or NotSupportedException) { }
+                why = $"{name} (pid {SafeId(started)}) exited{(code is int c ? $" with code {c}" : "")} and {GameProcesses.ProcessName(game)}.exe did not start.";
+                Report(why);
+                try { gone.Cancel(); } catch (ObjectDisposedException) { }
+            });
+            try { return await RunAsync(begun, null, null, gone.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && why != null)
+            {
+                return new BootResult(BootOutcome.NoResult, why, StarterExited: true);
+            }
+            finally
+            {
+                try { gone.Cancel(); } catch (ObjectDisposedException) { }
+                await watch.ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>How long after the game's launcher (me3) exits the game still has to come up before the boot gives up.</summary>
+    public TimeSpan StarterExitGrace { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>Whether a process of the game started at or after the given (local) time.</summary>
+    internal Func<Game, DateTime, bool> GameStartedSince { get; init; } = (game, since) =>
+    {
+        var found = Process.GetProcessesByName(GameProcesses.ProcessName(game));
+        try
+        {
+            return found.Any(p =>
+            {
+                try { return p.StartTime >= since.AddSeconds(-2); }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { return true; }
+            });
+        }
+        finally { foreach (var p in found) p.Dispose(); }
+    };
+
+    static int SafeId(Process p)
+    {
+        try { return p.Id; }
+        catch (InvalidOperationException) { return -1; }
     }
 
     /// <summary>

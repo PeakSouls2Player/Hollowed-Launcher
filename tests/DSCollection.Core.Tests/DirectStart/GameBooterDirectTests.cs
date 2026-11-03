@@ -61,9 +61,12 @@ public sealed class GameBooterDirectTests : IDisposable
     GameBooter Booter(List<Injected> injected, Action<Process>? onInject = null, Func<Process, Game, bool>? isGame = null,
         Func<Game, DateTime, TimeSpan, IReadOnlySet<int>, CancellationToken, Task<Process?>>? find = null,
         bool early = false, List<string>? gateCalls = null, Func<Process, int?>? exitCode = null,
-        Func<Process, string, uint>? confirm = null, List<int>? killed = null, List<Game>? sweeps = null) =>
+        Func<Process, string, uint>? confirm = null, List<int>? killed = null, List<Game>? sweeps = null,
+        Func<Game, DateTime, bool>? gameStartedSince = null) =>
         new(Dll(), WorkDir)
         {
+            GameStartedSince = gameStartedSince ?? ((_, _) => false),
+            StarterExitGrace = TimeSpan.FromMilliseconds(300),
             ExitCodeOf = exitCode ?? (_ => 0),
             FallbackScript = _ => null,
             EarlyInjection = early,
@@ -280,6 +283,48 @@ public sealed class GameBooterDirectTests : IDisposable
         Assert.Equal([game.Id], injected.Select(i => i.Pid));
         Assert.Equal(1, searched);
         Assert.False(launcher.HasExited); // disposed, never killed (me3.exe lives as long as the game)
+    }
+
+    /// <summary>A launcher that exits at once (me3 exits 0 even when it refused, e.g. "require_steam"), as a short-lived process.</summary>
+    Process SpawnQuickExit()
+    {
+        var p = Process.Start(new ProcessStartInfo(OperatingSystem.IsWindows() ? "cmd" : "true", OperatingSystem.IsWindows() ? "/c exit 0" : "")
+        { UseShellExecute = false, CreateNoWindow = true })!;
+        _spawned.Add(p.Id);
+        return p;
+    }
+
+    [Fact]
+    public async Task A_launcher_that_exits_with_no_game_come_up_fails_the_boot_at_once()
+    {
+        var injected = new List<Injected>();
+        var booter = Booter(injected, isGame: (_, _) => false,
+            find: async (_, _, timeout, _, ct) => { await Task.Delay(timeout, ct); return null; });
+        var clock = Stopwatch.StartNew();
+        var result = await booter.BootAsync(Game.Ds3, SpawnQuickExit, Quick);
+
+        Assert.True(result.StarterExited);
+        Assert.Equal(BootOutcome.NoResult, result.Outcome);
+        Assert.Contains("did not start", result.Detail);
+        Assert.Contains("exited", result.Detail);
+        Assert.Empty(injected);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15), $"took {clock.Elapsed}"); // not the 90 s search
+    }
+
+    [Fact]
+    public async Task A_launcher_that_exits_while_the_game_comes_up_does_not_fail_the_boot()
+    {
+        var injected = new List<Injected>();
+        var game = Spawn();
+        var booter = Booter(injected, onInject: p => Log(p.Id, "RESULT ok"), isGame: (_, _) => false,
+            // The game is found a little after the launcher handed off and exited.
+            find: async (_, _, _, _, ct) => { await Task.Delay(TimeSpan.FromSeconds(1), ct); return Process.GetProcessById(game.Id); },
+            gameStartedSince: (_, _) => true);
+        var result = await booter.BootAsync(Game.Ds3, SpawnQuickExit, Quick);
+
+        Assert.False(result.StarterExited);
+        Assert.Equal(BootOutcome.Ok, result.Outcome);
+        Assert.Equal([game.Id], injected.Select(i => i.Pid));
     }
 
     /// <summary>

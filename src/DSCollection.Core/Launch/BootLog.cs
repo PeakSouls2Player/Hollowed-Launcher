@@ -21,7 +21,9 @@ public enum BootOutcome
 
 /// <param name="CrashCode">The Windows error status the game exited with when it crashed during the boot (0xC0000005 and
 /// the like); null when it did not crash. A crashed boot never reached the world: the launcher treats it as a failed trip.</param>
-public sealed record BootResult(BootOutcome Outcome, string Detail, uint? CrashCode = null);
+/// <param name="StarterExited">The program that starts the game (me3) exited and the game never came up: it refused
+/// (me3 exits 0 even then, e.g. "require_steam"). A failed trip; its own output says why.</param>
+public sealed record BootResult(BootOutcome Outcome, string Detail, uint? CrashCode = null, bool StarterExited = false);
 
 /// <summary>Reads dscboot.log, which every process the DLL was loaded into appends to.</summary>
 public static class BootLog
