@@ -726,7 +726,7 @@ public static class CollectionSave
         if (want == null) return null;
         string gs = GameInfo.Of(game).Short;
         if (game == Game.Ds3 && Me3Launch.SavefileNameProblem(want) is { } badName)
-            return $"the DS3 Collection save name is refused ({badName.TrimEnd('.')}); reinstall the launcher to restore the default name. No DS3 save is read or written until then";
+            return $"the DS3 Collection save name is refused ({badName.TrimEnd('.')}); set Ds3Savefile back to BonfireCollection.sl2 (or remove it) in the launcher's settings file. No DS3 save is read or written until then";
         string name = Path.GetFileName(savePath);
         if (string.Equals(name, want, StringComparison.OrdinalIgnoreCase)) return null;
         string? dir = Path.GetDirectoryName(savePath);
