@@ -140,6 +140,16 @@ public sealed class LauncherSettings
     /// _settings.DirectStartEarlyInjection }</c> (the booter does the injection; GameLauncher does not own it).</summary>
     public bool DirectStartEarlyInjection { get; set; }
 
+    /// <summary>Where updates come from: an https:// base URL or a folder (a local test feed). Empty: the built-in feed
+    /// (<see cref="Update.UpdateService.DefaultFeed"/>, none until hosting is decided). DSC_UPDATE_FEED overrides both.</summary>
+    public string? UpdateFeed { get; set; }
+
+    /// <summary>The update channel (beta until release).</summary>
+    public string UpdateChannel { get; set; } = "beta";
+
+    /// <summary>Check for launcher and mods updates when the launcher starts (it only asks; nothing installs without a click).</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     /// <summary>The direct start's options from these settings (<see cref="DirectStart"/>; early injection is the booter's).</summary>
     public Core.Launch.DirectStartOptions DirectStartSettings() => new() { Enabled = DirectStart };
 

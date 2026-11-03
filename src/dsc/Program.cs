@@ -30,6 +30,7 @@ public static class Program
         {FrameGenCommand.Usage}
         {HealthCommand.Usage}
         {SetupCommand.Usage}
+        {UpdateCommand.Usage}
 
         dsc show (read-only):
 
@@ -74,6 +75,8 @@ public static class Program
             return ModsCommand.Run(args, Console.Out, Console.Error);
         if (args[0] == "difficulty")
             return DifficultyCommand.Run(args, Console.Out, Console.Error);
+        if (args[0] == "update")
+            return UpdateCommand.Run(args, Console.Out, Console.Error);
         if (args[0] == "health")
             return HealthCommand.Run(args, Console.Out, Console.Error);
         if (args[0] == "setup")
