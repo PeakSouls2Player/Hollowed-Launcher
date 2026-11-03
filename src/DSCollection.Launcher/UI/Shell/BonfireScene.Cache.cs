@@ -99,7 +99,10 @@ public partial class BonfireScene
         // Read back on the main thread (the Compatibility renderer only reads textures there).
         var images = slots.Select(x => x.Texture).Distinct().ToDictionary(t => t, t => t.GetImage());
         var normal = slots.Where(x => x.Normal).Select(x => x.Texture).ToHashSet();
-        var work = images.Where(p => p.Value is { } i && !i.IsCompressed() && i.GetFormat() == Image.Format.Rgba8 && i.GetWidth() >= 64 && i.GetHeight() >= 64).ToList();
+        // Only the editor build carries the S3TC compressor; an exported launcher has none (each call would log an
+        // error), so there the textures stay uncompressed and are only de-duplicated.
+        bool canCompress = OS.HasFeature("editor");
+        var work = images.Where(p => canCompress && p.Value is { } i && !i.IsCompressed() && i.GetFormat() == Image.Format.Rgba8 && i.GetWidth() >= 64 && i.GetHeight() >= 64).ToList();
         var (compressed, owner) = await Task.Run(() =>
         {
             var done = work.Where(p => p.Value.Compress(Image.CompressMode.S3Tc,
