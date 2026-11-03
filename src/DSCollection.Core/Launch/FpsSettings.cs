@@ -34,11 +34,8 @@ public sealed record FpsSettings
     public static string? VendoredDll(Game game) => game switch
     {
         Game.Dsr => "dsc-fps-dsr.dll",
-        // DS2 stays at 60 for now: with the unlock loaded, DS2 crashed with a stack overflow in the NVIDIA driver
-        // as the world loaded (2026-11-03, 0xc00000fd in nvwgf2umx.dll), right after the overlay made its probe
-        // swap chain. The DLL now ships with DxgiHooks = false (no swap chain or factory hooks); set DSC_FPS_DS2=1
-        // to load it for a `dsc boot ds2 --fps 120` retest. Put "dsc-fps-ds2.dll" back once that passes.
-        Game.Ds2 => Environment.GetEnvironmentVariable("DSC_FPS_DS2") == "1" ? "dsc-fps-ds2.dll" : null,
+        // DS2 ships with DxgiHooks = false: its swap chain hooks overflowed the stack in the NVIDIA driver (0xC00000FD, 2026-11-03); passed at 120 without them.
+        Game.Ds2 => "dsc-fps-ds2.dll",
         _ => null,
     };
 
