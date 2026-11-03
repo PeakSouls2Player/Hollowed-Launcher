@@ -51,7 +51,7 @@ public partial class LauncherRoot
     void ShowBindIfNeeded()
     {
         // Not over the title screen: its Continued asks again once Home is up.
-        if (AutomatedRun || !IsInstanceValid(this) || _titleShowing || _bindCard.Visible || _recapCard.Visible) return;
+        if (AutomatedRun || !IsInstanceValid(this) || _titleShowing || SetupShowing || _bindCard.Visible || _recapCard.Visible) return;
         if (_launching || _inGame || _curtain.Visible || _chooser.Visible || RunningGame() is not null) return;
         if (IsClassic(Game.Ds3)) return;
         var one = _wiring.OneCharacter;
@@ -67,7 +67,7 @@ public partial class LauncherRoot
             {
                 _bindSave = save;
                 if (_bindDismissedFor != null && _bindDismissedFor == BindKey()) return;
-                if (_titleShowing || _bindCard.Visible || _recapCard.Visible || _launching || _inGame || _curtain.Visible || _chooser.Visible) return;
+                if (_titleShowing || SetupShowing || _bindCard.Visible || _recapCard.Visible || _launching || _inGame || _curtain.Visible || _chooser.Visible) return;
                 _bindDismissedFor = null;
                 _bindCard.ReduceMotion = _ui.ReduceMotion;
                 _bindCard.Open(list);

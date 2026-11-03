@@ -34,6 +34,7 @@ public partial class SettingsPage
         box.AddChild(_healthSummary);
         _healthRows = Ui.VBox(8);
         box.AddChild(_healthRows);
+        SetupButton(box);
         VisibilityChanged += () => { if (IsVisibleInTree() && !_healthRan) RunHealthCheck(); };
     }
 

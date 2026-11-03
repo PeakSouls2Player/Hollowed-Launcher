@@ -344,6 +344,8 @@ public partial class LauncherRoot : Control
         AddRecapCard();
         // First run: choose which of DS3's Collection characters becomes the shared one (LauncherRoot.Bind.cs).
         AddBindCard();
+        // First run: the setup wizard (games, Steam, mods, play mode, character), after the title (LauncherRoot.Setup.cs).
+        AddSetupWizard();
 
         // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
         _chooser = new PlayModeChooser();
