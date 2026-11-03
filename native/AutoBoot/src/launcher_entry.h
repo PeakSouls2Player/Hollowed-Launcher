@@ -48,5 +48,12 @@ bool MenuOpen(ULONGLONG now);
 // Overlay thread: the probe's once-a-second log (only with probe = 1).
 void ProbeTick(ULONGLONG now);
 
+// The start menu counted as open on the last frame (any thread).
+bool IsOpen();
+
+// [selftest] launcher_entry = 1 (dscboot-local.ini or dscboot.ini): the overlay runs its launcher entry self-test
+// once in the world (overlay.cpp, LauncherEntrySelfTest). Test-only, off by default.
+bool SelfTestWanted();
+
 }  // namespace entry
 }  // namespace autoboot

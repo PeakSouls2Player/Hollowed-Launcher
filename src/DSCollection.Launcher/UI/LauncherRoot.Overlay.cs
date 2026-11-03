@@ -131,6 +131,9 @@ public partial class LauncherRoot
                 // The DLL closed it (Back to game answered, or the player alt-tabbed into the game).
                 LeaveGame(minimise: true);
                 break;
+            case OverlayEvent.SelfTestInput press when System.Environment.GetEnvironmentVariable("DSC_SELFTEST") == "1":
+                SelfTestPress(press);
+                break;
             case OverlayEvent.OpenCodex codex:
                 OpenCodex(codex.Query);
                 break;
@@ -147,6 +150,53 @@ public partial class LauncherRoot
                     _ = TravelAsync(travel.Game);
                 break;
         }
+    }
+
+    /// <summary>
+    /// dscboot's launcher self-test (DSC_SELFTEST=1): the press goes through Godot's input as a real one would, so the same
+    /// handlers close the launcher (OverlayKeys for F1 / Esc / View, the Home pad handler for B, the Back to game button).
+    /// </summary>
+    void SelfTestPress(OverlayEvent.SelfTestInput press)
+    {
+        GD.Print($"Overlay: self-test press {press.Kind} {press.Value}");
+        InputEvent? down = press.Kind switch
+        {
+            "key" when Enum.TryParse<Key>(press.Value, ignoreCase: true, out var key) => new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true },
+            "pad" when press.Value.Equals("B", StringComparison.OrdinalIgnoreCase) => new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true },
+            "pad" when press.Value.Equals("Back", StringComparison.OrdinalIgnoreCase) => new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true },
+            _ => null,
+        };
+        if (press is { Kind: "action", Value: "back_to_game" })
+        {
+            _backToGame.EmitSignal(BaseButton.SignalName.Pressed);
+            return;
+        }
+        if (down == null) return;
+        Input.ParseInputEvent(down);
+        var up = (InputEvent)down.Duplicate();
+        switch (up)
+        {
+            case InputEventKey k: k.Pressed = false; break;
+            case InputEventJoypadButton b: b.Pressed = false; break;
+        }
+        GetTree().CreateTimer(0.08).Timeout += () => Input.ParseInputEvent(up);
+    }
+
+    int _selfTestShots;
+
+    /// <summary>DSC_SELFTEST_SHOTS=&lt;dir&gt;: the launcher as it looks over the game, 0.3 s after it came up.</summary>
+    void SelfTestShot()
+    {
+        if (System.Environment.GetEnvironmentVariable("DSC_SELFTEST_SHOTS") is not { Length: > 0 } dir) return;
+        int n = ++_selfTestShots;
+        GetTree().CreateTimer(0.3).Timeout += () =>
+        {
+            if (!_inGame) return;
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, $"overlay-{n:00}.png");
+            var error = GetViewport().GetTexture().GetImage().SavePng(path);
+            GD.Print($"Overlay: self-test shot {path} ({error})");
+        };
     }
 
     /// <summary>Runs <paramref name="work"/> on the main thread (travel steps run on the thread pool) and gives its result.</summary>
@@ -293,6 +343,7 @@ public partial class LauncherRoot
         else if (!Embedded)
             foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = true;
         LauncherTheme.SetOverlayLook(Theme, on);
+        if (on) SelfTestShot();
         _gameVeil.Visible = true;
         var tween = CreateTween();
         tween.TweenProperty(_gameVeil, "color:a", on ? OverGameTint : 0f, OverGameFade);

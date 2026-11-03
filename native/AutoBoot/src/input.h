@@ -35,6 +35,11 @@ Pad LastRealPad();
 // While true, the game is handed a connected pad with nothing pressed (the overlay has the
 // pad). Real buttons are still recorded for LastRealPad.
 void SetBlockGame(bool block);
+bool GameBlocked();
+
+// Self-test only (the launcher entry self-test): LastRealPad reports these buttons held on a connected pad, as
+// if the player pressed them. The game never sees them. 0 ends it.
+void SetTestRealButtons(WORD buttons);
 
 }  // namespace xinput
 

@@ -41,6 +41,12 @@ public abstract record OverlayEvent
     /// map or play region id. Either is -1 when the overlay does not know it.
     /// </summary>
     public sealed record Where(Game Game, int LastBonfire, int MapId) : OverlayEvent;
+    /// <summary>
+    /// Self-test only (dscboot [selftest] launcher_entry = 1): press <paramref name="Value"/> in the launcher as the player
+    /// would. Kind "key" (a Godot key name: Escape, F1), "pad" (B, Back) or "action" (back_to_game). The launcher acts on it
+    /// only with DSC_SELFTEST=1.
+    /// </summary>
+    public sealed record SelfTestInput(string Kind, string Value) : OverlayEvent;
 }
 
 /// <summary>
@@ -96,6 +102,8 @@ public static class OverlayProtocol
                 return new OverlayEvent.AtTitle();
             case "quit_failed":
                 return new OverlayEvent.QuitFailed();
+            case "selftest" when At(1).Length > 0 && At(2).Trim().Length > 0:
+                return new OverlayEvent.SelfTestInput(At(1), At(2).Trim());
             case "where" when ParseGame(At(1)) is { } where:
                 return new OverlayEvent.Where(where, int.TryParse(At(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var b) ? b : -1,
                     int.TryParse(At(3), NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) ? m : -1);

@@ -832,6 +832,9 @@ static void CaptureLive(IDXGISwapChain* chain) {
     back->Release();
 }
 
+// Frames the game presented: the launcher entry self-test checks the game keeps running under the launcher.
+static std::atomic<unsigned long long> g_frames{0};
+
 static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, UINT flags) {
     if (!g_imguiReady && !g_imguiFailed) {
         g_imguiReady = InitImGui(chain);
@@ -841,6 +844,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
         }
     }
     if (g_imguiReady && chain == g_swapChain) {
+        g_frames++;
         if (g_pendingTravelMenu.exchange(false)) {
             bool ok = calls::OpenTravelMenu();
             Log("overlay: Travel menu %s", ok ? "opened" : "not available");
@@ -1160,6 +1164,136 @@ static DWORD WINAPI SelfTest(LPVOID) {
     return 0;
 }
 
+// Launcher entry self-test ([selftest] launcher_entry = 1, launcher_entry.h). Once in the world, with the launcher
+// linked, it drives the "Open launcher" entry through the game's own paths and checks each step:
+//  - the game's start menu opens from a fake pad START (the boot's input path) and the start menu signal sees it;
+//  - the plate is drawn (screenshot), and a click (the same flag the window procedure sets), L3 (LastRealPad, as a
+//    real pad reports it) or F1 brings the launcher up;
+//  - the game keeps presenting frames under the launcher (never paused);
+//  - the launcher closes on Esc, F1, pad B and its Back to game button, pressed inside the launcher (pipe "selftest");
+//  - after each close the game has its input back and the launcher does not come back by itself within 500 ms.
+// The report goes to selftest\launcher-entry.txt next to the DLL; the launcher's own pictures to DSC_SELFTEST_SHOTS.
+
+template <class F>
+static bool WaitUntil(F done, DWORD ms) {
+    ULONGLONG end = GetTickCount64() + ms;
+    while (GetTickCount64() < end) {
+        if (done()) return true;
+        Sleep(20);
+    }
+    return done();
+}
+
+// One pad press the game reads (fake XInput), whatever has the real foreground.
+static void GamePadPress(WORD buttons) {
+    embed::HoldFocusForBoot(true);
+    xinput::SetPresent(true);
+    xinput::SetFakeButtons(buttons);
+    Sleep(160);
+    xinput::SetFakeButtons(0);
+    Sleep(160);
+    embed::HoldFocusForBoot(false);
+}
+
+static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
+    selftest::Session t("launcher_entry: selftest", L"launcher-entry.txt");
+    int pass = 0, fail = 0;
+    auto check = [&](bool ok, const char* what) {
+        (ok ? pass : fail)++;
+        t.Report("%s: %s", ok ? "PASS" : "FAIL", what);
+        return ok;
+    };
+    t.Report("start (%s, game window %p, launcher %s)", GameName(g_game), g_hwnd, embed::Adopted(g_hwnd) ? "adopted it" : "a window over it");
+
+    auto openMenu = [&]() {
+        for (int i = 0; i < 3 && !entry::IsOpen(); i++) {
+            GamePadPress(0x0010);  // START
+            WaitUntil([] { return entry::IsOpen(); }, 2500);
+        }
+        return entry::IsOpen();
+    };
+    auto closeMenu = [&]() {
+        for (int i = 0; i < 4 && entry::IsOpen(); i++) {
+            GamePadPress(0x2000);  // B backs out of the start menu
+            WaitUntil([] { return !entry::IsOpen(); }, 1500);
+        }
+        return !entry::IsOpen();
+    };
+
+    struct Way {
+        const char* open;    // "click", "l3" or "f1"
+        const char* kind;    // what closes it, pressed in the launcher
+        const char* value;
+        const char* name;
+    };
+    const Way ways[] = {
+        {"click", "key", "Escape", "Esc"},
+        {"l3", "key", "F1", "F1"},
+        {"f1", "pad", "B", "pad B"},
+        {"click", "action", "back_to_game", "the Back to game button"},
+    };
+    int n = 0;
+    for (const Way& w : ways) {
+        n++;
+        char what[160];
+        bool viaMenu = strcmp(w.open, "f1") != 0;
+        if (viaMenu) {
+            snprintf(what, sizeof(what), "round %d: the start menu opens (START) and the signal sees it", n);
+            if (!check(openMenu(), what)) continue;
+            snprintf(what, sizeof(what), "round %d: the Open launcher plate is drawn", n);
+            check(WaitUntil([] { return g_entryShown.load(); }, 1500), what);
+            char shot[48];
+            snprintf(shot, sizeof(shot), "entry-%02d-plate", n);
+            t.TakeShot(shot);
+        } else {
+            closeMenu();
+        }
+
+        if (strcmp(w.open, "click") == 0) {
+            g_entryClicked = true;  // what WndProc sets for a click on the plate
+        } else if (strcmp(w.open, "l3") == 0) {
+            xinput::SetTestRealButtons(0x0040);
+            Sleep(200);
+            xinput::SetTestRealButtons(0);
+        } else if (keyboard::GameHasFocus()) {
+            selftest::Tap(VK_F1);
+        } else {
+            t.Report("note: the game has no keyboard focus; F1's toggle is called directly");
+            SetOpen(true);
+        }
+        snprintf(what, sizeof(what), "round %d: %s brings the launcher up", n,
+                 strcmp(w.open, "click") == 0 ? "a click on the plate" : strcmp(w.open, "l3") == 0 ? "L3" : "F1");
+        if (!check(WaitUntil([] { return g_launcherShown.load(); }, 3000), what)) {
+            closeMenu();
+            continue;
+        }
+        unsigned long long frames = g_frames.load();
+        Sleep(1500);
+        unsigned long long ran = g_frames.load() - frames;
+        snprintf(what, sizeof(what), "round %d: the launcher stays up (it came up over the game)", n);
+        check(g_launcherShown.load(), what);
+        snprintf(what, sizeof(what), "round %d: the game keeps running under it (%llu frames in 1.5 s)", n, ran);
+        check(ran >= 20, what);
+
+        pipe::Send({"selftest", w.kind, w.value});
+        snprintf(what, sizeof(what), "round %d: %s closes the launcher", n, w.name);
+        check(WaitUntil([] { return !g_launcherShown.load(); }, 3000), what);
+        snprintf(what, sizeof(what), "round %d: the game has its input back (gate open, pad not blocked)", n);
+        check(WaitUntil([] { return !g_open && !g_gateUntilReleased && !xinput::GameBlocked() && !gamegate::Closed(); }, 2500), what);
+        Sleep(500);
+        snprintf(what, sizeof(what), "round %d: the launcher did not come back by itself within 500 ms", n);
+        check(!g_launcherShown.load() && !g_open, what);
+        closeMenu();
+    }
+
+    Sleep(2000);
+    check(!entry::IsOpen() && !g_entryShown.load(), "back in the world: no start menu signal, no plate");
+    xinput::SetPresent(false);
+    t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
+    t.Finish();
+    return 0;
+}
+
 static BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
@@ -1255,6 +1389,14 @@ DWORD WINAPI Run(LPVOID) {
         static ULONGLONG worldAt = 0;
         static bool selftestStarted = false;
         if (g_inWorld && !worldAt) worldAt = now;
+        static bool entryTestStarted = false;
+        static const bool entryTestWanted = entry::SelfTestWanted();
+        if (entryTestWanted && g_config.enabled && worldAt && !entryTestStarted && now - worldAt > 8000 &&
+            pipe::Connected() && !g_open) {
+            entryTestStarted = true;
+            HANDLE t = CreateThread(nullptr, 0, LauncherEntrySelfTest, nullptr, 0, nullptr);
+            if (t) CloseHandle(t);
+        }
         if (g_config.selftest && g_config.enabled && worldAt && !selftestStarted && now - worldAt > 6000) {
             selftestStarted = true;
             HANDLE t = CreateThread(nullptr, 0, SelfTest, nullptr, 0, nullptr);

@@ -18,6 +18,9 @@ public sealed class OverlayProtocolTests
 
         Assert.Equal(new OverlayEvent.Rest(true, 68010), OverlayProtocol.Parse("rest\t1\t68010"));
         Assert.Equal(new OverlayEvent.Rest(false, -1), OverlayProtocol.Parse("rest\t0"));
+        Assert.Equal(new OverlayEvent.SelfTestInput("key", "Escape"), OverlayProtocol.Parse("selftest\tkey\tEscape\n"));
+        Assert.Equal(new OverlayEvent.SelfTestInput("action", "back_to_game"), OverlayProtocol.Parse("selftest\taction\tback_to_game"));
+        Assert.Null(OverlayProtocol.Parse("selftest\tkey"));
         Assert.Equal(new OverlayEvent.PanelChanged(true), OverlayProtocol.Parse("overlay\topen"));
         Assert.Equal(new OverlayEvent.TravelRequested(Game.Ds2, 10670000), OverlayProtocol.Parse("travel\tds2\t10670000\r"));
         Assert.IsType<OverlayEvent.OpenLauncher>(OverlayProtocol.Parse("open_launcher"));

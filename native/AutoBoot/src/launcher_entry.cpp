@@ -107,7 +107,8 @@ std::atomic<bool> g_ready{false};      // g_watched is complete: the render thre
 // Render thread state.
 uint64_t g_lastTotal = 0;
 ULONGLONG g_lastActive = 0, g_activeSince = 0;
-bool g_silentSeen = false, g_wasOpen = false, g_saidStuck = false;
+bool g_silentSeen = false, g_saidStuck = false;
+std::atomic<bool> g_wasOpen{false};  // read by the self-test thread
 ULONGLONG g_installedAt = 0;
 
 struct Region {
@@ -328,6 +329,17 @@ bool MenuOpen(ULONGLONG now) {
         Log("launcher_entry: start menu %s", open ? "open" : "closed");
     }
     return open;
+}
+
+bool IsOpen() { return g_wasOpen.load(); }
+
+bool SelfTestWanted() {
+    // [selftest] launcher_entry = 1, in dscboot-local.ini (kept across launches) or dscboot.ini.
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"}) {
+        int v = static_cast<int>(GetPrivateProfileIntW(L"selftest", L"launcher_entry", -1, SiblingPath(file).c_str()));
+        if (v >= 0) return v == 1;
+    }
+    return false;
 }
 
 void ProbeTick(ULONGLONG now) {

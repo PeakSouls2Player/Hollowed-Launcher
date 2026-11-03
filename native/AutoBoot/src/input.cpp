@@ -215,12 +215,23 @@ bool RealButtonsSeen() { return g_realSeen.load(); }
 
 void SetPresent(bool present) { g_present = present; }
 
+static std::atomic<WORD> g_testReal{0};
+
 Pad LastRealPad() {
     std::lock_guard<std::mutex> lock(g_padMutex);
-    return g_lastPad;
+    Pad pad = g_lastPad;
+    if (WORD test = g_testReal.load()) {
+        pad.connected = true;
+        pad.buttons |= test;
+    }
+    return pad;
 }
 
+void SetTestRealButtons(WORD buttons) { g_testReal = buttons; }
+
 void SetBlockGame(bool block) { g_block = block; }
+
+bool GameBlocked() { return g_block.load(); }
 
 WORD ParseButton(const std::string& name) {
     struct { const char* name; WORD bit; } table[] = {
