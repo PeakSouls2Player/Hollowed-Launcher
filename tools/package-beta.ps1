@@ -122,11 +122,29 @@ if ($IncludeMods) {
     Copy-Tree $Ds2Loader (Join-Path $Mods 'ds2\loader')
     if (-not $SkipDs2Pack) { Copy-Tree $Ds2Pack (Join-Path $Mods 'ds2\pack') }
     Copy-Tree 'C:\Modding\BonfireCollection\data\ds3-build\package\bonfire' (Join-Path $Mods 'ds3\1-bonfire')
-    Copy-Tree 'C:\Modding\BonfireCollection\data\ds3-build' (Join-Path $Mods 'ds3\2-build') @('package')
+    Copy-Tree 'C:\Modding\BonfireCollection\data\ds3-build' (Join-Path $Mods 'ds3\2-build') @('package', 'bisect')
+    # me3 loads 1-bonfire then 2-build (later wins), so a 2-build file identical to 1-bonfire's at the same path adds
+    # nothing: drop it (about 6 GB), along with the patch tools' *.before-* backups.
+    $b1 = Join-Path $Mods 'ds3\1-bonfire'; $b2 = Join-Path $Mods 'ds3\2-build'
+    $saved = 0
+    Get-ChildItem $b2 -Recurse -File | ForEach-Object {
+        if ($_.Name -like '*.before-*') { $saved += $_.Length; Remove-Item $_.FullName -Force; return }
+        $rel = $_.FullName.Substring($b2.Length + 1)
+        $twin = Join-Path $b1 $rel
+        if ((Test-Path $twin) -and (Get-Item $twin).Length -eq $_.Length -and
+            (Get-FileHash $twin -Algorithm MD5).Hash -eq (Get-FileHash $_.FullName -Algorithm MD5).Hash) {
+            $saved += $_.Length; Remove-Item $_.FullName -Force
+        }
+    }
+    Get-ChildItem $b2 -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending |
+        Where-Object { -not (Get-ChildItem $_.FullName -Force) } | Remove-Item -Force
+    Write-Host ("   ds3\2-build: {0:N0} MB of duplicates and backups dropped" -f ($saved / 1MB))
     Copy-Tree 'C:\Modding\BonfireCollection\tools\me3\v0.13.0' (Join-Path $Mods 'me3')
 }
 
 Write-Host "== Zipping $Zip"
-Compress-Archive -Path $Stage -DestinationPath $Zip
+$sevenZip = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($sevenZip) { & $sevenZip a -tzip -mx=5 -mmt=on $Zip $Stage | Out-Null; if ($LASTEXITCODE -ne 0) { throw "7-Zip failed ($LASTEXITCODE)" } }
+else { Compress-Archive -Path $Stage -DestinationPath $Zip }   # slow for the mods; install 7-Zip for big builds
 $mb = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
 Write-Host "Done: $Zip ($mb MB)"
