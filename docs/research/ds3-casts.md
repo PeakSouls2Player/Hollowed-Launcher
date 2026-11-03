@@ -306,3 +306,14 @@ error, DS30000.sl2 D5042397…3264 unchanged.
 | One cast per press: Fire Tempest 30 -> 29, Chaos Fire Whip 99 -> 98, Dance of Fire 6 -> 5 | **OBSERVED** | b2a report, one "used 1" log line each |
 | Refill between by-school spells: Fire Snake starts 5/5 after Dance of Fire | **OBSERVED** | b2a report |
 | Fire Snake on its DS2 effect (BC7 variant A and B): visible, but drawn as black/grey smoke, not fire; B slightly fuller | **OBSERVED** / cause INFERRED (colour or blend of the converted effect) | `casts-8041000-side.png`, `-fly.png` in b2a / b2d |
+
+### After batch2: Escape Death, Whisper of Despair, Fire Snake (2026-11-03, offline; not yet run)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Escape Death and Whisper of Despair match their templates (Deep Protection 3770000, Deep Soul 1308000) in Magic, EquipParamGoods, SpEffectParam 14016000 and Bullet 15030000 in every field but id, FP cost, stat requirements and refId1 | **OBSERVED** | GearPort `row-diff` on the batch2 regulation |
+| Their cause is not visible in params | UNKNOWN | prepared: b2e (ports beside the vanilla templates + Soul Arrow), b2g (ports with the templates' FP cost and requirements, GearPort `ds3-set`) |
+| Fire Snake's black smoke is not the textures (Pfim's independent BC7 decode matches the DXT5 source within 0-4 / 255; the textures are bright where opaque) and not color2 (the template's is white) | **OBSERVED** | GearPort `out\ds3\sfx-ds2-bc7c\report.txt` |
+| It is the blend: A/B wrote DS2's 2 (normal in DS3) where the template's fire slots and the DSR conversions are additive | INFERRED | prepared: b2f, variant C (`--ds2-blend template`) |
+
+Runs: GearPort `_transfer\batch2\README.md`, "Follow-up runs b2e / b2f / b2g".
