@@ -54,8 +54,11 @@ public sealed class LauncherWiring
     /// <summary>What the start-up recovery of leftover mounts did (one line per game that had something to undo).</summary>
     public IReadOnlyList<string> Recovered { get; }
 
+    GameLauncher? _launcher;
+
     /// <summary>The post-exit steps of a launch: Collection = the unmount (when mods are wired), the frame-gen restore (when
-    /// frame gen is wired), then the read-back. Classic: none.</summary>
+    /// frame gen is wired), the read-back, then (when the launcher has a <see cref="TravelBackupStep"/>) the "After playing"
+    /// backup (<see cref="AfterPlayBackupStep"/>). Classic: none.</summary>
     public IReadOnlyList<IPostExitStep> PostExitSteps(LaunchRequest request)
     {
         if (request.Mode == Launch.Classic.PlayMode.Classic) return [];
@@ -63,6 +66,8 @@ public sealed class LauncherWiring
         if (Mods is { } m) steps.Add(m.UnmountStep);
         if (FrameGen is { } f) steps.Add(f);
         steps.Add(ReadBack);
+        // The launcher's own pre-launch backups (TravelBackupStep) also make the "After playing" restore point.
+        if (_launcher?.Steps.OfType<TravelBackupStep>().FirstOrDefault() is { } backups) steps.Add(new AfterPlayBackupStep(backups));
         return steps;
     }
 
@@ -151,7 +156,7 @@ public sealed class LauncherWiring
         launcher.AddStep(guard);
         var write = oneCharacter.AddLaunchSteps(launcher, route: g => RouteOf(guard.LastResult(g)), offlineConfirmed: guard.OfflineConfirmedFor);
         launcher.StarterOverride = guard.StarterOverride;
-        return new LauncherWiring(guard, oneCharacter, write, oneCharacter.ReadStep(), mods, recovered, fg, frameGenRecovery);
+        return new LauncherWiring(guard, oneCharacter, write, oneCharacter.ReadStep(), mods, recovered, fg, frameGenRecovery) { _launcher = launcher };
     }
 
     /// <summary>

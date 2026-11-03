@@ -1024,8 +1024,9 @@ public sealed record PendingSaveWrite
 /// <summary>
 /// Timestamped save backups: %LocalAppData%\DSCollection\backups\&lt;game&gt;\&lt;utc stamp&gt;_&lt;file name&gt;, each with the
 /// launcher's state at that moment in &lt;backup&gt;.state\ (character.json, sync-&lt;game&gt;.json, reason.txt) so that
-/// <see cref="RestorePoints"/> can rewind the character with the save. The oldest backup of each game is kept for good (the
-/// save before the launcher's first write); the newest <c>keep</c> are kept besides it.
+/// <see cref="RestorePoints"/> can rewind the character with the save. Which backups are kept is the rolling history of
+/// <see cref="BackupRetention"/>: the oldest (the save before the launcher's first write) and pinned ones for good, the
+/// newest <c>keep</c>, and the newest of each recent day and week.
 /// </summary>
 public static class SaveBackups
 {
@@ -1049,16 +1050,40 @@ public static class SaveBackups
         File.Move(target + ".tmp", target);
         if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(original)) throw new IOException($"backup {target} does not read back as written");
         if (stateFrom != null) KeepState(stateFrom, StateDirectoryOf(target), reason);
-        // The oldest backup is never deleted: it is the save as it was before the launcher first wrote it (the only way back
-        // to a save the launcher never touched). The newest `keep` are kept besides it.
-        var all = List(dir);
-        for (int i = 1; i < all.Count - keep; i++)
-        {
-            File.Delete(all[i]);
-            if (Directory.Exists(StateDirectoryOf(all[i]))) Directory.Delete(StateDirectoryOf(all[i]), recursive: true);
-        }
+        // The rolling history (BackupRetention): the oldest backup is never deleted (the save as it was before the launcher
+        // first wrote it, the only way back to a save the launcher never touched), nor a pinned one; besides them the newest
+        // `keep`, then the newest of each day and of each week for a while.
+        foreach (var old in BackupRetention.ToDelete(List(dir), keep, utc)) Delete(old);
         return target;
     }
+
+    /// <summary>Deletes a backup with its state and pin.</summary>
+    public static void Delete(string backup)
+    {
+        File.Delete(backup);
+        if (Directory.Exists(StateDirectoryOf(backup))) Directory.Delete(StateDirectoryOf(backup), recursive: true);
+        if (File.Exists(PinFileOf(backup))) File.Delete(PinFileOf(backup));
+    }
+
+    /// <summary>The marker that keeps a backup for good ("Keep forever" on the Saves page).</summary>
+    public static string PinFileOf(string backup) => backup + PinSuffix;
+
+    const string PinSuffix = ".keep";
+
+    public static bool IsPinned(string backup) => File.Exists(PinFileOf(backup));
+
+    /// <summary>Pins a backup (it is then never pruned) or unpins it (it is pruned by the next backup if the history no
+    /// longer keeps it).</summary>
+    public static void SetPinned(string backup, bool pinned)
+    {
+        if (!File.Exists(backup)) throw new FileNotFoundException("no such backup", backup);
+        if (pinned) File.WriteAllText(PinFileOf(backup), "Kept by the player: never pruned.");
+        else if (File.Exists(PinFileOf(backup))) File.Delete(PinFileOf(backup));
+    }
+
+    /// <summary>The shared character's own files kept with every restore point besides character.json and the sync
+    /// records: which character is the Collection's (one-character.json).</summary>
+    public static readonly string[] SharedStateFiles = ["one-character.json"];
 
     /// <summary>Copies character.json and every sync record into <paramref name="stateDir"/> (written as .partial and renamed,
     /// so a state folder that exists is complete).</summary>
@@ -1069,6 +1094,8 @@ public static class SaveBackups
         Directory.CreateDirectory(partial);
         string character = Path.Combine(launcherDirectory, "character.json");
         if (File.Exists(character)) File.Copy(character, Path.Combine(partial, "character.json"));
+        foreach (var f in SharedStateFiles)
+            if (File.Exists(Path.Combine(launcherDirectory, f))) File.Copy(Path.Combine(launcherDirectory, f), Path.Combine(partial, f));
         foreach (var g in GameInfo.All)
         {
             string rec = SaveSyncRecord.PathFor(launcherDirectory, g.Game);
@@ -1084,7 +1111,8 @@ public static class SaveBackups
             ? Directory.GetFiles(dir).Where(f => IsBackupName(Path.GetFileName(f))).Order(StringComparer.Ordinal).ToList()
             : [];
 
-    static bool IsBackupName(string n) => n.Length > 24 && n[8] == '-' && n[15] == '-' && n[23] == '_' && char.IsDigit(n[0]) && !n.EndsWith(".tmp", StringComparison.Ordinal);
+    static bool IsBackupName(string n) => n.Length > 24 && n[8] == '-' && n[15] == '-' && n[23] == '_' && char.IsDigit(n[0])
+        && !n.EndsWith(".tmp", StringComparison.Ordinal) && !n.EndsWith(PinSuffix, StringComparison.Ordinal);
 
     /// <summary>Moves a file a writer or a check rejected to backups\..\rejected\&lt;game&gt;\ for inspection.</summary>
     internal static string KeepRejected(string launcherDirectory, Game game, string path, DateTime utc)

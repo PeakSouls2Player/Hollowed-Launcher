@@ -2,14 +2,17 @@ using DSCollection.Core.Model;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.UI.Shell;
+using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Saves;
 
 /// <summary>
-/// Restore points: the save backups the launcher makes before every Travel (every world's save that changed, Cross Mode and
-/// Classic, <see cref="TravelBackupStep"/>) and each time it writes the character into a game (last 20 per folder), newest
-/// first, filtered by world. "Back up now" makes one by hand. Choosing one shows what a restore would put back (<see cref="RestorePoints.Plan"/>);
+/// Restore points: the save backups the launcher makes before every Travel and game-to-game hand-off (every world's save
+/// that changed, Cross Mode and Classic, <see cref="TravelBackupStep"/>), after every session (<see cref="AfterPlayBackupStep"/>)
+/// and each time it writes the character into a game, kept as a rolling history (<see cref="BackupRetention"/>), newest
+/// first, filtered by world. "Keep forever" pins one. The pad: d-pad walks the list (the detail follows), A goes to Restore,
+/// X keeps forever, Y backs up now, LT/RT step the worlds (SavesPage.Pad.cs). "Back up now" makes one by hand. Choosing one shows what a restore would put back (<see cref="RestorePoints.Plan"/>);
 /// Restore asks once more inline, then rewinds (<see cref="RestorePoints.Restore"/>). The state before it is kept as a new
 /// restore point, so every restore can be undone from this same list.
 /// </summary>
@@ -26,6 +29,8 @@ public partial class SavesPage : Control
 
     Label _count = null!, _status = null!;
     VBoxContainer _list = null!, _detail = null!;
+    Button? _backUpButton, _restoreButton, _pinButton;
+    readonly Dictionary<string, Button> _rows = new();
 
     /// <summary>A restore changed saves or the character: the shell re-reads the characters.</summary>
     public event Action? Restored;
@@ -50,7 +55,7 @@ public partial class SavesPage : Control
         titles.AddChild(Ui.Label("RESTORE POINTS", "Caption"));
         _count = Ui.Label("", "TitleLabel");
         titles.AddChild(_count);
-        var about = Ui.Label("Before every Travel the launcher backs up each world's save that changed, Classic saves included. Restoring one rewinds your character in every world to that moment, and what you have now is kept as a restore point of its own.", "ItalicLabel");
+        var about = Ui.Label("Before every Travel and after every session the launcher backs up each world's save that changed, Classic saves included. The newest are kept, then one a day for two weeks and one a week for two months. Restoring one rewinds your character in every world to that moment, and what you have now is kept as a restore point of its own.", "ItalicLabel");
         about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         about.CustomMinimumSize = new Vector2(760, 0);
         titles.AddChild(about);
@@ -61,6 +66,7 @@ public partial class SavesPage : Control
             var now = new Button { Text = "Back up now", SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseDefaultCursorShape = CursorShape.PointingHand };
             now.Pressed += RunBackUpNow;
             head.AddChild(now);
+            _backUpButton = now;
         }
         var folder = new Button { Text = "Open backups folder", SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseDefaultCursorShape = CursorShape.PointingHand };
         folder.Pressed += () =>
@@ -114,10 +120,18 @@ public partial class SavesPage : Control
     {
         if (_list == null) return;
         _list.QueueFreeChildren();
+        _rows.Clear();
         _plans.Clear();
         var all = _points.List();
         var shown = _filter is Game g ? all.Where(p => p.Game == g).ToList() : all.ToList();
         _count.Text = all.Count == 1 ? "1 kept" : $"{all.Count} kept";
+        int pinned = all.Count(p => p.Pinned);
+        if (pinned > 0) _count.Text += $"  ·  {pinned} forever";
+        Task.Run(_points.StorageBytes).ContinueWith(t => Callable.From(() =>
+        {
+            if (t.IsCompletedSuccessfully && t.Result > 0 && IsInstanceValid(_count) && !_count.Text.Contains(" MB") && !_count.Text.Contains(" GB"))
+                _count.Text += $"  ·  {Size(t.Result)}";
+        }).CallDeferred());
         if (_selected != null && !shown.Any(p => p.BackupPath == _selected.BackupPath)) _selected = null;
         _selected ??= shown.FirstOrDefault();
         _confirming = false;
@@ -147,6 +161,8 @@ public partial class SavesPage : Control
         Ui.EnterPage(_list, reduceMotion: true);
     }
 
+    static string Size(long bytes) => bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{Math.Max(1, bytes >> 20)} MB";
+
     static string DayName(DateTime local)
     {
         var today = DateTime.Now.Date;
@@ -161,11 +177,13 @@ public partial class SavesPage : Control
         var card = new Button { ThemeTypeVariation = "SlotButton", ToggleMode = true, ButtonPressed = selected, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 76), MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All };
         card.Pressed += () =>
         {
-            _selected = p;
-            _confirming = false;
-            foreach (var other in _list.GetChildren().OfType<Button>()) other.SetPressedNoSignal(other == card);
-            ShowDetail();
+            Select(p);
+            // The pad's A (or a click) on the row already showing goes on to Restore.
+            if (card.HasFocus() && Steering && _restoreButton is { } r && IsInstanceValid(r)) Callable.From(() => r.GrabFocus()).CallDeferred();
         };
+        // The detail follows the pad as it walks the list.
+        card.FocusEntered += () => { if (Steering && _selected?.BackupPath != p.BackupPath) Select(p); };
+        _rows[p.BackupPath] = card;
         var row = Ui.HBox(18);
         row.MouseFilter = MouseFilterEnum.Ignore;
         var inner = Ui.Margin(row, 18, 10, 18, 10);
@@ -189,16 +207,35 @@ public partial class SavesPage : Control
         text.AddChild(who);
         row.AddChild(text);
 
+        var badges = Ui.VBox(2);
+        badges.MouseFilter = MouseFilterEnum.Ignore;
         var badge = Ui.Label(p.Classic ? "CLASSIC" : p.HasState ? "FULL" : "SAVE ONLY", "Caption", HorizontalAlignment.Right);
         if (!p.HasState) badge.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
+        badges.AddChild(badge);
+        if (p.Pinned)
+        {
+            var forever = Ui.Label("◆ KEPT FOREVER", "Caption", HorizontalAlignment.Right);
+            forever.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+            forever.AddThemeFontSizeOverride("font_size", 10);
+            forever.MouseFilter = MouseFilterEnum.Ignore;
+            badges.AddChild(forever);
+        }
         badge.TooltipText = p.Classic ? "This world's Classic characters: only this save file is put back"
             : p.HasState ? "Rewinds your character in every world" : "From before restore points: only this save file is put back";
         badge.MouseFilter = MouseFilterEnum.Pass;
-        row.AddChild(badge);
+        row.AddChild(badges);
         foreach (var c in new Control[] { time, realm, who }) c.MouseFilter = MouseFilterEnum.Ignore;
 
         if (!_summaries.ContainsKey(p.BackupPath)) Summarize(p, who);
         return card;
+    }
+
+    void Select(RestorePoint p)
+    {
+        _selected = p;
+        _confirming = false;
+        foreach (var (path, row) in _rows) if (IsInstanceValid(row)) row.SetPressedNoSignal(path == p.BackupPath);
+        ShowDetail();
     }
 
     static string Title(RestorePoint p) =>
@@ -232,6 +269,10 @@ public partial class SavesPage : Control
 
     void ShowDetail()
     {
+        // A rebuild of the detail keeps the pad on the button it was on.
+        bool restoreFocused = _restoreButton is { } rb && IsInstanceValid(rb) && rb.HasFocus();
+        bool pinFocused = _pinButton is { } pb && IsInstanceValid(pb) && pb.HasFocus();
+        _restoreButton = _pinButton = null;
         _detail.QueueFreeChildren();
         var p = _selected;
         if (p == null)
@@ -245,6 +286,14 @@ public partial class SavesPage : Control
         _detail.AddChild(Ui.Label("RESTORE TO", "Caption"));
         _detail.AddChild(Ui.Label(local.ToString("dddd, MMMM d  ·  HH:mm"), "HeaderMedium"));
         _detail.AddChild(Ui.Label(Title(p), "ItalicLabel"));
+        // Keep forever works whatever the plan says (even a backup that cannot be restored here can be kept).
+        var pin = new Button { Text = p.Pinned ? "◆ Kept forever" : "◇ Keep forever", ToggleMode = true, ButtonPressed = p.Pinned, Disabled = _busy,
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin, MouseDefaultCursorShape = CursorShape.PointingHand,
+            TooltipText = p.Pinned ? "Let the rolling history prune this one again" : "Never prune this restore point" };
+        pin.Toggled += on => TogglePin(p, on);
+        _pinButton = pin;
+        _detail.AddChild(pin);
+        if (pinFocused) Callable.From(() => { if (IsInstanceValid(pin)) pin.GrabFocus(); }).CallDeferred();
         _detail.AddChild(Ui.Rule(200));
         _detail.AddChild(Ui.Label(SummaryLine(p), "BodyLabel"));
 
@@ -287,6 +336,9 @@ public partial class SavesPage : Control
             RunRestore(p);
         };
         buttons.AddChild(restore);
+        _restoreButton = restore;
+        restore.GuiInput += e => BackToList(e, restore);
+        if (restoreFocused) Callable.From(() => { if (IsInstanceValid(restore)) restore.GrabFocus(); }).CallDeferred();
         if (_confirming)
         {
             var cancel = new Button { Text = "Cancel", MouseDefaultCursorShape = CursorShape.PointingHand };
@@ -295,6 +347,26 @@ public partial class SavesPage : Control
             buttons.AddChild(Ui.Label("Your saves will change.", "ItalicLabel"));
         }
         _detail.AddChild(Ui.Margin(buttons, 0, 8, 0, 0));
+    }
+
+    void TogglePin(RestorePoint p, bool on)
+    {
+        // The pad stays where it was: on the Keep forever button, or on the row (X from the list).
+        bool fromButton = _pinButton is { } pb && IsInstanceValid(pb) && pb.HasFocus();
+        try
+        {
+            var now = _points.SetPinned(p, on);
+            _status.Text = on ? "Kept forever: the rolling history will never remove it." : "No longer kept forever.";
+            _status.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+            _selected = now;
+            Rebuild();
+            if (Steering) Callable.From(() => { if ((fromButton ? _pinButton : PadFocus) is { } b && IsInstanceValid(b)) b.GrabFocus(); }).CallDeferred();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _status.Text = $"Could not change it: {ex.Message}";
+            _status.AddThemeColorOverride("font_color", LauncherTheme.Danger);
+        }
     }
 
     static void Wrapped(VBoxContainer box, string text, string variation, Color? color = null)

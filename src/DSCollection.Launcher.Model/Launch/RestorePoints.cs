@@ -28,6 +28,8 @@ public sealed record RestorePoint
     /// <summary>A backup of the game's Classic save (backups\classic\&lt;game&gt;\, <see cref="TravelBackupStep"/>): a restore
     /// puts back only that file, and never touches the Collection character.</summary>
     public bool Classic { get; init; }
+    /// <summary>The player chose "Keep forever": the rolling history never prunes it (<see cref="SaveBackups.SetPinned"/>).</summary>
+    public bool Pinned { get; init; }
 
     public string StateDirectory => SaveBackups.StateDirectoryOf(BackupPath);
 }
@@ -129,7 +131,26 @@ public sealed class RestorePoints
             try { reason = File.ReadAllText(Path.Combine(state, SaveBackups.ReasonFile)).Trim(); } catch (IOException) { }
         long bytes = 0;
         try { bytes = new FileInfo(path).Length; } catch (IOException) { }
-        return new RestorePoint { Game = game, Utc = utc, BackupPath = path, SaveFileName = n[24..], Bytes = bytes, HasState = hasState, Reason = reason };
+        return new RestorePoint { Game = game, Utc = utc, BackupPath = path, SaveFileName = n[24..], Bytes = bytes, HasState = hasState, Reason = reason,
+            Pinned = SaveBackups.IsPinned(path) };
+    }
+
+    /// <summary>Keeps a restore point for good, or lets the rolling history prune it again. Returns the point as it is now.</summary>
+    public RestorePoint SetPinned(RestorePoint point, bool pinned)
+    {
+        SaveBackups.SetPinned(point.BackupPath, pinned);
+        return point with { Pinned = pinned };
+    }
+
+    /// <summary>Disk space the restore points take (backups, their kept state and the Classic backups).</summary>
+    public long StorageBytes()
+    {
+        string dir = Path.Combine(_store.Directory, "backups");
+        if (!Directory.Exists(dir)) return 0;
+        long total = 0;
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            try { total += new FileInfo(f).Length; } catch (IOException) { }
+        return total;
     }
 
     /// <summary>Reads the character the point is about: the slot the kept character was linked to, else the sync record's
@@ -206,6 +227,11 @@ public sealed class RestorePoints
         }
         else plan.RemovesCharacter = true;
         foreach (var g in ItemCatalog.AllGames) plan.Records[g] = SaveSyncRecord.Load(point.StateDirectory, g);
+        foreach (var f in SaveBackups.SharedStateFiles)
+        {
+            string kept = Path.Combine(point.StateDirectory, f);
+            if (File.Exists(kept)) plan.SharedFiles[f] = File.ReadAllText(kept);
+        }
 
         // ---- the other games, as they were then
         foreach (var g in ItemCatalog.AllGames.Where(g => g != point.Game))
@@ -316,6 +342,7 @@ public sealed class RestorePoints
         }
         string? characterNow = _store.Exists ? File.ReadAllText(_store.Path) : null;
         var recordsNow = ItemCatalog.AllGames.ToDictionary(g => g, g => File.Exists(SaveSyncRecord.PathFor(_store.Directory, g)) ? File.ReadAllText(SaveSyncRecord.PathFor(_store.Directory, g)) : null);
+        var sharedNow = plan.SharedFiles.Keys.ToDictionary(f => f, f => File.Exists(Path.Combine(_store.Directory, f)) ? File.ReadAllText(Path.Combine(_store.Directory, f)) : null);
 
         foreach (var (s, bytes) in current)
         {
@@ -366,6 +393,8 @@ public sealed class RestorePoints
                     if (rec != null) WriteText(p, File.ReadAllText(SaveSyncRecord.PathFor(point.StateDirectory, g)));
                     else if (File.Exists(p)) File.Delete(p);
                 }
+                // Points kept before the shared files were kept leave them as they are.
+                foreach (var (f, text) in plan.SharedFiles) WriteText(Path.Combine(_store.Directory, f), text);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -376,6 +405,11 @@ public sealed class RestorePoints
                     foreach (var (g, text) in recordsNow)
                     {
                         string p = SaveSyncRecord.PathFor(_store.Directory, g);
+                        if (text != null) WriteText(p, text); else if (File.Exists(p)) File.Delete(p);
+                    }
+                    foreach (var (f, text) in sharedNow)
+                    {
+                        string p = Path.Combine(_store.Directory, f);
                         if (text != null) WriteText(p, text); else if (File.Exists(p)) File.Delete(p);
                     }
                 }
@@ -433,6 +467,8 @@ public sealed class RestorePlan
     /// <summary>The point is from before the Collection character existed: the restore removes character.json.</summary>
     public bool RemovesCharacter { get; set; }
     public Dictionary<Game, SaveSyncRecord?> Records { get; } = [];
+    /// <summary>The shared character's other files as kept with the point (<see cref="SaveBackups.SharedStateFiles"/>).</summary>
+    public Dictionary<string, string> SharedFiles { get; } = [];
     public List<string> Warnings { get; } = [];
     public List<string> Problems { get; } = [];
     public bool Ok => Problems.Count == 0;

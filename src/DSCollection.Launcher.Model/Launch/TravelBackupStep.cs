@@ -77,12 +77,13 @@ public sealed class TravelBackupStep : IPreLaunchStep
     }
 
     /// <summary>Backs up every save that changed since its newest backup (the Saves page's "Back up now" too).</summary>
-    public BackupRun BackUp(string reason, Game? skipCollection = null)
+    public BackupRun BackUp(string reason, Game? skipCollection = null, Game? only = null)
     {
         var run = new BackupRun();
         var now = UtcNow();
         foreach (var g in GameInfo.All.Select(i => i.Game))
         {
+            if (only is Game o && g != o) continue;
             string gs = GameInfo.Of(g).Short;
             if (IsGameRunning(g)) { run.Warnings.Add($"{gs} is running, so its saves were not backed up"); continue; }
             string? collection = _collectionSave(g);
@@ -137,4 +138,21 @@ public sealed class BackupRun
         (Created.Count == 0 ? "no save changed since its last backup" : $"{Created.Count} save(s) backed up")
         + (Unchanged.Count > 0 ? $", {Unchanged.Count} unchanged" : "")
         + (Warnings.Count > 0 ? "; " + string.Join("; ", Warnings) : "");
+}
+
+/// <summary>
+/// Last post-exit step of a Cross Mode session (after the read-back folded the session into the character): backs up the
+/// game's Collection save with the launcher's state as "After playing ...", so the progress just made is a restore point
+/// right away, before anything else can touch it. A game-to-game hand-off then finds it unchanged and does not copy it
+/// again. Never fails the session.
+/// </summary>
+public sealed class AfterPlayBackupStep(TravelBackupStep backups) : IPostExitStep
+{
+    public string Name => "Save backup after playing";
+
+    public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel) => Task.Run(() =>
+    {
+        try { return StepResult.Done(backups.BackUp($"After playing {GameInfo.Of(request.Game).Name}", only: request.Game).Summary); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return StepResult.Done($"not backed up ({ex.Message})"); }
+    }, cancel);
 }
