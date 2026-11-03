@@ -206,7 +206,8 @@ public partial class MerchantsPage : Control
         }
         else if (_drawerOpen && e.IsActionPressed("ui_cancel")) CloseDrawer();
         else if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F }) ToggleDrawer();
-        else if (prev || next) StepArea(next ? 1 : -1);
+        // LB / RB stay the top bar's sections (a pad must never be stuck on a page); PgUp / PgDn jump areas.
+        else if (e.IsActionPressed("ui_page_down") || e.IsActionPressed("ui_page_up")) StepArea(e.IsActionPressed("ui_page_down") ? 1 : -1);
         else return;
         GetViewport().SetInputAsHandled();
     }

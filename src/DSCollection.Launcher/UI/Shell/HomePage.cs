@@ -285,7 +285,7 @@ public partial class HomePage : Control
             : $"{c.Online} online now").ToUpperInvariant();
         if (row.Visible) return;
         _online.Visible = row.Visible = true;
-        row.CreateTween().TweenProperty(row, "modulate:a", 1f, 0.6f).SetTrans(Tween.TransitionType.Sine);
+        row.CreateTween().TweenProperty(row, "modulate:a", 1f, Accessibility.Seconds(0.6f)).SetTrans(Tween.TransitionType.Sine);
     }
 
     /// <summary>Shows which way the worlds will be played; Classic swaps the card for the games' own characters.</summary>
@@ -360,7 +360,7 @@ public partial class HomePage : Control
         _world = game;
         foreach (var (g, marker) in _markers)
         {
-            marker.CreateTween().TweenProperty(marker, "modulate:a", g == game ? 1f : 0f, 0.25f);
+            marker.CreateTween().TweenProperty(marker, "modulate:a", g == game ? 1f : 0f, Accessibility.Seconds(0.25f));
             var b = _worldButtons[g];
             b.AddThemeColorOverride("font_color", g == game ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.45f));
         }
@@ -387,11 +387,11 @@ public partial class HomePage : Control
         await BonfireScene.Prepare(game);
         if (_hubWanted != game || !IsInsideTree()) return;
         var fade = _view.CreateTween();
-        fade.TweenProperty(_view, "modulate:a", 0f, 0.25f).SetTrans(Tween.TransitionType.Sine);
+        fade.TweenProperty(_view, "modulate:a", 0f, Accessibility.Seconds(0.25f)).SetTrans(Tween.TransitionType.Sine);
         await ToSignal(fade, Tween.SignalName.Finished);
         await scene.ShowHubAsync(game);
         if (_hubWanted != game || !IsInsideTree()) return;
-        _view.CreateTween().TweenProperty(_view, "modulate:a", 1f, 0.5f).SetTrans(Tween.TransitionType.Sine);
+        _view.CreateTween().TweenProperty(_view, "modulate:a", 1f, Accessibility.Seconds(0.5f)).SetTrans(Tween.TransitionType.Sine);
         // Then the other worlds, so a switch shows them at once.
         if (!_othersStarted) { _othersStarted = true; _ = scene.PrepareOtherHubsAsync(game); }
     }
@@ -448,7 +448,7 @@ public partial class HomePage : Control
             if (animate)
             {
                 _card.Modulate = new Color(1, 1, 1, 0.3f);
-                _card.CreateTween().TweenProperty(_card, "modulate:a", 1f, 0.35f).SetTrans(Tween.TransitionType.Sine);
+                _card.CreateTween().TweenProperty(_card, "modulate:a", 1f, Accessibility.Seconds(0.35f)).SetTrans(Tween.TransitionType.Sine);
             }
             return;
         }
@@ -494,7 +494,7 @@ public partial class HomePage : Control
         if (animate)
         {
             _card.Modulate = new Color(1, 1, 1, 0.3f);
-            _card.CreateTween().TweenProperty(_card, "modulate:a", 1f, 0.35f).SetTrans(Tween.TransitionType.Sine);
+            _card.CreateTween().TweenProperty(_card, "modulate:a", 1f, Accessibility.Seconds(0.35f)).SetTrans(Tween.TransitionType.Sine);
         }
     }
 

@@ -388,15 +388,17 @@ public partial class InventoryScreen : Control
         var save = SaveLocator.Pick(Home, _settings.For(Home).SavePath, SaveLocator.Find(Home));
         _characters = [];
         _characterPicker.Clear();
+        _characterPicker.Visible = false;
         if (save == null)
         {
-            SetStatus("No DS3 save found. Use \"Other save…\" to pick one.");
+            SetStatus("No DS3 save yet.  \"Other save…\" opens one by hand.");
             ShowCharacter(null);
             return;
         }
         var result = _loader.Load(Home, save.Path);
         _characters = result.Characters;
         foreach (var c in _characters) _characterPicker.AddItem(c.Label);
+        _characterPicker.Visible = _characters.Count > 0;
         if (result.Errors.Count > 0) SetStatus(string.Join("  ·  ", result.Errors.Take(2)));
         if (_characters.Count == 0)
         {
@@ -431,6 +433,7 @@ public partial class InventoryScreen : Control
         var game = _classicGame;
         _characters = [];
         _characterPicker.Clear();
+        _characterPicker.Visible = false;
         SetStatus("");
         string? path = null;
         try { path = ClassicSaveOf(game); }
@@ -444,6 +447,7 @@ public partial class InventoryScreen : Control
         var result = _loader.Load(game, path);
         _characters = result.Characters;
         foreach (var c in _characters) _characterPicker.AddItem(c.Label);
+        _characterPicker.Visible = _characters.Count > 0;
         if (result.Errors.Count > 0) SetStatus(string.Join("  ·  ", result.Errors.Take(2)));
         if (_characters.Count == 0)
         {
@@ -494,7 +498,7 @@ public partial class InventoryScreen : Control
         if (c == null)
         {
             _name.Text = "No character";
-            _subtitle.Text = "";
+            _subtitle.Text = _mode == PlayMode.Classic ? "" : "Made on your first journey to Lothric";
             _humanity.Show(null);
         }
         else
@@ -505,6 +509,8 @@ public partial class InventoryScreen : Control
             _humanity.Show(c.Humanity);
         }
         BuildEquipment(c);
+        // Whose body the character is drawn on means nothing without a character.
+        if (_presentationRow != null) _presentationRow.Visible = c != null && _mode != PlayMode.Classic;
         DraftChanged?.Invoke();
         ShowTab(Tab.Status, null);
         RefreshStatus();
@@ -943,7 +949,14 @@ public partial class InventoryScreen : Control
     {
         if (_statusBody == null) return;
         _statusBody.QueueFreeChildren();
-        if (_current == null) return;
+        if (_current == null)
+        {
+            // A quiet line, not an empty panel: what this sheet will hold once there is a character.
+            var none = Ui.Label("Attributes, defences and what your character carries in each world appear here.", "ItalicLabel");
+            none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _statusBody.AddChild(Ui.Margin(none, 0, 12, 0, 0));
+            return;
+        }
         var sheet = StatSheet.From(_current);
         var ch = _current.Character;
 
@@ -1021,7 +1034,7 @@ public partial class InventoryScreen : Control
 
     void RefreshPreview()
     {
-        if (_draft == null || _current == null) _view.ShowMannequin("No character loaded.");
+        if (_draft == null || _current == null) _view.ShowMannequin(_mode == PlayMode.Classic ? "No character in this save yet." : "Your character stands here after the first journey to Lothric.");
         else _view.ShowLoadout(_draft);
     }
 

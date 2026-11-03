@@ -78,7 +78,7 @@ public partial class GameCaseShowcase : SubViewportContainer
         _open = true;
         _tween?.Kill();
         _tween = CreateTween().SetParallel();
-        _tween.TweenProperty(this, "modulate:a", 1f, 0.35f);
+        _tween.TweenProperty(this, "modulate:a", 1f, Accessibility.Seconds(0.35f));
         if (_shown == game) return;
         bool first = _shown == null || Modulate.A < 0.05f;
         _shown = game;
@@ -86,14 +86,14 @@ public partial class GameCaseShowcase : SubViewportContainer
         {
             _front.AlbedoTexture = art;
             _baseYaw = -1.2f;
-            _tween.TweenProperty(this, "_baseYaw", 0f, 0.7f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            _tween.TweenProperty(this, "_baseYaw", 0f, Accessibility.Seconds(0.7f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             return;
         }
         // A half turn to the edge, the sleeve swaps out of sight, and back round.
         var swap = CreateTween();
-        swap.TweenProperty(this, "_baseYaw", 1.5f, 0.18f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
+        swap.TweenProperty(this, "_baseYaw", 1.5f, Accessibility.Seconds(0.18f)).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
         swap.TweenCallback(Callable.From(() => { _front.AlbedoTexture = art; _baseYaw = -1.5f; }));
-        swap.TweenProperty(this, "_baseYaw", 0f, 0.45f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        swap.TweenProperty(this, "_baseYaw", 0f, Accessibility.Seconds(0.45f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
     }
 
     public new void Hide()
@@ -102,7 +102,7 @@ public partial class GameCaseShowcase : SubViewportContainer
         _open = false;
         _tween?.Kill();
         _tween = CreateTween();
-        _tween.TweenProperty(this, "modulate:a", 0f, 0.4f);
+        _tween.TweenProperty(this, "modulate:a", 0f, Accessibility.Seconds(0.4f));
     }
 
     public override void _Process(double delta)

@@ -658,7 +658,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _detail.QueueFreeChildren();
         if (item == null)
         {
-            _detail.AddChild(Ui.Label("Nothing selected.", "DimLabel"));
+            _detail.AddChild(Ui.Label(_tiles.Count == 0 ? "Nothing carried here yet." : "Pick an item to read its lore, scaling and where it is found.", "ItalicLabel"));
             return;
         }
         // Collapsed until an icon arrives, so an item without one does not open on an empty square.

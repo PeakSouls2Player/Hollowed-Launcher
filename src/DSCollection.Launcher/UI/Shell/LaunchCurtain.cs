@@ -332,8 +332,8 @@ public partial class LaunchCurtain : Control
         Visible = true;
         _content.Modulate = new Color(1, 1, 1, 0);
         _fade = CreateTween();
-        if (!black) _fade.TweenProperty(_black, "color:a", 1f, BlackSeconds).SetTrans(Tween.TransitionType.Sine);
-        _fade.TweenProperty(_content, "modulate:a", 1f, ContentSeconds).SetTrans(Tween.TransitionType.Sine);
+        if (!black) _fade.TweenProperty(_black, "color:a", 1f, Accessibility.Seconds(BlackSeconds)).SetTrans(Tween.TransitionType.Sine);
+        _fade.TweenProperty(_content, "modulate:a", 1f, Accessibility.Seconds(ContentSeconds)).SetTrans(Tween.TransitionType.Sine);
     }
 
     /// <summary>A launch log line (save sync, starting the game). Shown in words a player reads, not the raw line.</summary>
@@ -400,7 +400,7 @@ public partial class LaunchCurtain : Control
         _black.Color = new Color(_black.Color, 1f);
         Visible = true;
         _fade = CreateTween();
-        _fade.TweenProperty(_content, "modulate:a", 1f, ReturnWordsSeconds).SetTrans(Tween.TransitionType.Sine);
+        _fade.TweenProperty(_content, "modulate:a", 1f, Accessibility.Seconds(ReturnWordsSeconds)).SetTrans(Tween.TransitionType.Sine);
     }
 
     /// <summary>Fades a <see cref="Cover"/> away (the words, then the black); <see cref="Closed"/> follows.</summary>
@@ -410,8 +410,8 @@ public partial class LaunchCurtain : Control
         _lifting = true;
         _fade?.Kill();
         _fade = CreateTween();
-        _fade.TweenProperty(_content, "modulate:a", 0f, 0.4f);
-        _fade.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
+        _fade.TweenProperty(_content, "modulate:a", 0f, Accessibility.Seconds(0.4f));
+        _fade.TweenProperty(_black, "color:a", 0f, Accessibility.Seconds(0.9f)).SetTrans(Tween.TransitionType.Sine);
         _fade.TweenCallback(Callable.From(() => { _lifting = false; Visible = false; Closed?.Invoke(); }));
     }
 
@@ -427,8 +427,8 @@ public partial class LaunchCurtain : Control
         {
             _fade?.Kill();
             _fade = CreateTween().SetParallel();
-            _fade.TweenProperty(_black, "color:a", 1f, 0.3f);
-            _fade.TweenProperty(_content, "modulate:a", 1f, 0.3f);
+            _fade.TweenProperty(_black, "color:a", 1f, Accessibility.Seconds(0.3f));
+            _fade.TweenProperty(_content, "modulate:a", 1f, Accessibility.Seconds(0.3f));
         }
         _back.GrabFocus();
         Halted?.Invoke();
@@ -450,7 +450,7 @@ public partial class LaunchCurtain : Control
         for (int i = 0; i < _embers.Length; i++)
         {
             var target = i < lit ? LauncherTheme.Accent : LauncherTheme.AccentDim with { A = 0.35f };
-            if (_embers[i].Color != target) CreateTween().TweenProperty(_embers[i], "color", target, 0.5f);
+            if (_embers[i].Color != target) CreateTween().TweenProperty(_embers[i], "color", target, Accessibility.Seconds(0.5f));
         }
     }
 
@@ -486,13 +486,13 @@ public partial class LaunchCurtain : Control
         if (_itemClock < ItemSeconds) return;
         _itemClock = 0;
         var t = CreateTween();
-        t.TweenProperty(_card, "modulate:a", 0f, 0.6f);
+        t.TweenProperty(_card, "modulate:a", 0f, Accessibility.Seconds(0.6f));
         t.TweenCallback(Callable.From(() =>
         {
             _itemIndex = (_itemIndex + 1) % _items.Count;
             ShowItem(_items[_itemIndex]);
         }));
-        t.TweenProperty(_card, "modulate:a", 1f, 0.8f);
+        t.TweenProperty(_card, "modulate:a", 1f, Accessibility.Seconds(0.8f));
     }
 
     bool _lifting;
@@ -505,8 +505,8 @@ public partial class LaunchCurtain : Control
         _fade?.Kill();
         _back.ReleaseFocus();
         _fade = CreateTween();
-        _fade.TweenProperty(_content, "modulate:a", 0f, 0.4f);
-        _fade.TweenProperty(_black, "color:a", 0f, 0.9f).SetTrans(Tween.TransitionType.Sine);
+        _fade.TweenProperty(_content, "modulate:a", 0f, Accessibility.Seconds(0.4f));
+        _fade.TweenProperty(_black, "color:a", 0f, Accessibility.Seconds(0.9f)).SetTrans(Tween.TransitionType.Sine);
         _fade.TweenCallback(Callable.From(() => { _lifting = false; _failBox.Visible = false; Visible = false; Closed?.Invoke(); }));
     }
 

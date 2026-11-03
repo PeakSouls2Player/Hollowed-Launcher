@@ -6,7 +6,7 @@ namespace DSCollection.Launcher.UI.Shell;
 /// <summary>
 /// The pad lands on the merchant the stage shows (in the open drawer on its first filter, in a merchant's page on its
 /// first service or ware). In the list A opens a merchant, Y opens the filter drawer, X clears the filter, LT/RT step
-/// the worlds and LB/RB jump between areas; in the drawer A turns a filter on or off and B or Y close it; in a
+/// the worlds (LB/RB stay the top bar's sections); in the drawer A turns a filter on or off and B or Y close it; in a
 /// merchant's page LB/RB step to the previous and next merchant the filter leaves.
 /// </summary>
 public partial class MerchantsPage : IPadPage, IPadHints, IPadActions, IPadOwnTabs
@@ -43,7 +43,6 @@ public partial class MerchantsPage : IPadPage, IPadHints, IPadActions, IPadOwnTa
             hints.Add(PadButton.Y, "Filter");
             if (FiltersActive) hints.Add(PadButton.X, "Clear");
         }
-        hints.Add(PadButton.LB, "Area").Add(PadButton.RB, "Area");
         hints.Add(PadButton.LT, "Game").Add(PadButton.RT, "Game");
     }
 

@@ -206,12 +206,13 @@ public partial class NavBar : Control
         return glyph;
     }
 
-    /// <summary>Merchants keeps LB / RB (its areas) and LT / RT (its worlds) for itself (MerchantsPage, IPadOwnTabs): the bar's glyphs fade there.</summary>
+    /// <summary>Merchants keeps LT / RT (its worlds) for itself (MerchantsPage, IPadOwnTabs): the bar's trigger glyphs fade there.</summary>
     void FadeShoulders()
     {
         bool own = _current >= 0 && _pages[_current] == "Merchants";
         _shoulderGlyphs.RemoveAll(g => !IsInstanceValid(g) || g.IsQueuedForDeletion());
-        foreach (var g in _shoulderGlyphs) g.Modulate = new Color(1, 1, 1, own ? 0.2f : 1);
+        // Only the triggers: LB / RB always step the sections, Merchants included.
+        foreach (var g in _shoulderGlyphs) g.Modulate = new Color(1, 1, 1, own && g is Pad.PadGlyph { Button: Pad.PadButton.LT or Pad.PadButton.RT } ? 0.2f : 1);
     }
 
     /// <summary>The page LB / RB go to: the next group, on the page last shown in it.</summary>
@@ -256,8 +257,8 @@ public partial class NavBar : Control
                 }
             if (open) _subRow.AddChild(Shoulder(Pad.PadButton.RT));
             var t = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            t.TweenProperty(this, "custom_minimum_size:y", open ? BarHeight + SubHeight : BarHeight, 0.3f);
-            t.TweenProperty(_sub, "modulate:a", open ? 1f : 0f, 0.3f);
+            t.TweenProperty(this, "custom_minimum_size:y", open ? BarHeight + SubHeight : BarHeight, Accessibility.Seconds(0.3f));
+            t.TweenProperty(_sub, "modulate:a", open ? 1f : 0f, Accessibility.Seconds(0.3f));
         }
         foreach (var b in _subButtons)
         {
@@ -283,7 +284,7 @@ public partial class NavBar : Control
             return;
         }
         var t = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        t.TweenProperty(_thread, "position", pos, 0.35f);
-        t.TweenProperty(_thread, "size", size, 0.35f);
+        t.TweenProperty(_thread, "position", pos, Accessibility.Seconds(0.35f));
+        t.TweenProperty(_thread, "size", size, Accessibility.Seconds(0.35f));
     }
 }

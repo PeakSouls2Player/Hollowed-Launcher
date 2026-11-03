@@ -125,7 +125,7 @@ public partial class PlayModeChooser : Control
             : $"Now: {Title(current)}. Change it any time; it applies from the next journey.";
         Visible = true;
         Modulate = new Color(1, 1, 1, 0);
-        CreateTween().TweenProperty(this, "modulate:a", 1f, 0.3f).SetTrans(Tween.TransitionType.Sine);
+        CreateTween().TweenProperty(this, "modulate:a", 1f, Accessibility.Seconds(0.3f)).SetTrans(Tween.TransitionType.Sine);
         _buttons[current].CallDeferred(Control.MethodName.GrabFocus);
     }
 
@@ -139,7 +139,7 @@ public partial class PlayModeChooser : Control
     void FadeOut(Action then)
     {
         var t = CreateTween();
-        t.TweenProperty(this, "modulate:a", 0f, 0.2f);
+        t.TweenProperty(this, "modulate:a", 0f, Accessibility.Seconds(0.2f));
         t.TweenCallback(Callable.From(() => { Visible = false; then(); }));
     }
 

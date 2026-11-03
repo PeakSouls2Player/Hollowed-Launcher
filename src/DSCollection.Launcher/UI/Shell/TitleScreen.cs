@@ -66,7 +66,7 @@ public partial class TitleScreen : Control
         _logo.Modulate = new Color(1, 1, 1, 0);
         var t = CreateTween();
         t.TweenInterval(0.9);
-        t.TweenProperty(_logo, "modulate:a", 1f, 1.8f).SetTrans(Tween.TransitionType.Sine);
+        t.TweenProperty(_logo, "modulate:a", 1f, Accessibility.Seconds(1.8f)).SetTrans(Tween.TransitionType.Sine);
         t.TweenCallback(Callable.From(() =>
         {
             _ready = true;
@@ -108,8 +108,8 @@ public partial class TitleScreen : Control
         _done = true;
         Continued?.Invoke();
         var t = CreateTween().SetParallel();
-        t.TweenProperty(this, "modulate:a", 0f, 0.7f).SetTrans(Tween.TransitionType.Sine);
-        t.TweenProperty(_logo, "scale", new Vector2(1.04f, 1.04f), 0.7f);
+        t.TweenProperty(this, "modulate:a", 0f, Accessibility.Seconds(0.7f)).SetTrans(Tween.TransitionType.Sine);
+        t.TweenProperty(_logo, "scale", new Vector2(1.04f, Accessibility.Seconds(1.04f)), 0.7f);
         _logo.PivotOffset = _logo.Size / 2;
         t.Chain().TweenCallback(Callable.From(QueueFree));
     }

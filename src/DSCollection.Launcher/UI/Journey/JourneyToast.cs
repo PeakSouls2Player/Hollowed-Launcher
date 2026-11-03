@@ -67,10 +67,10 @@ public partial class JourneyToast : Control
             var size = card.GetCombinedMinimumSize();
             card.Size = size;
             var rest = new Vector2(Size.X - size.X - 32, Size.Y - size.Y - 64);
-            card.Position = rest + new Vector2(0, 24);
+            card.Position = rest + new Vector2(0, Accessibility.Distance(24));
             var t = card.CreateTween().SetParallel();
-            t.TweenProperty(card, "modulate:a", 1f, 0.45f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            t.TweenProperty(card, "position:y", rest.Y, 0.55f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            t.TweenProperty(card, "modulate:a", 1f, Accessibility.Seconds(0.45f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            t.TweenProperty(card, "position:y", rest.Y, Accessibility.Seconds(0.55f)).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             GetTree().CreateTimer(5.5).Timeout += () => Dismiss(card);
         }).CallDeferred();
     }
@@ -80,7 +80,7 @@ public partial class JourneyToast : Control
         if (!IsInstanceValid(card) || card.IsQueuedForDeletion() || card.HasMeta("leaving")) return;
         card.SetMeta("leaving", true);
         var t = card.CreateTween();
-        t.TweenProperty(card, "modulate:a", 0f, 0.35f);
+        t.TweenProperty(card, "modulate:a", 0f, Accessibility.Seconds(0.35f));
         t.TweenCallback(Callable.From(() => { card.QueueFree(); Next(); }));
     }
 }

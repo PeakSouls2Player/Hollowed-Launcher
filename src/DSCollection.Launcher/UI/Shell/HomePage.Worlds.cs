@@ -34,7 +34,7 @@ public partial class HomePage
             }
             var t = button.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             t.TweenMethod(Callable.From<float>(v => SetTitleSize(game, button, v)), from, to, 0.35f);
-            foreach (var s in subs) if (s != null) t.TweenProperty(s, "modulate:a", lines, 0.35f);
+            foreach (var s in subs) if (s != null) t.TweenProperty(s, "modulate:a", lines, Accessibility.Seconds(0.35f));
             _worldTweens[game] = t;
         }
     }
