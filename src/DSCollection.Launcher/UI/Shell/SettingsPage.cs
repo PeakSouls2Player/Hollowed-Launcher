@@ -218,16 +218,29 @@ public partial class SettingsPage : Control
     void FrameGeneration(VBoxContainer box)
     {
         var settings = DSCollection.Launcher.Model.Launch.FrameGenSettings.Load();
-        string? why = DSCollection.Launcher.Model.Launch.FrameGenStep.Unavailable();
         box.AddChild(Ui.Margin(Ui.Label("Frame generation (NVIDIA Smooth Motion)", "BodyLabel"), 0, 8, 0, 0));
+        bool anyEditable = false;
         foreach (var info in GameInfo.All)
         {
             var g = info.Game;
+            // Editable, State (as the driver has it now) and why not, per game (FrameGenStep.ToggleFor).
+            var toggle = DSCollection.Launcher.Model.Launch.FrameGenStep.ToggleFor(g);
+            if (!toggle.Editable)
+            {
+                box.AddChild(Ui.Label($"{WorldStyle.For(g).Title}: {toggle.State}", "BodyLabel"));
+                if (toggle.Hint is { } hint)
+                {
+                    var why = Ui.Label(char.ToUpperInvariant(hint[0]) + hint[1..] + ".", "DimLabel");
+                    why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    box.AddChild(Ui.Margin(why, 4, -6, 0, 4));
+                }
+                continue;
+            }
+            anyEditable = true;
             var t = new CheckButton
             {
                 Text = WorldStyle.For(g).Title,
                 ButtonPressed = settings.IsOn(g),
-                Disabled = why != null,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
             };
             t.Toggled += v =>
@@ -237,9 +250,9 @@ public partial class SettingsPage : Control
             };
             box.AddChild(t);
         }
-        var note = Ui.Label(why != null
-                ? $"Not available yet: {why}. With it, a 120 FPS cap shows 240 on screen."
-                : "The driver doubles the frames each game shows, only while it runs from here. Pair it with the 120 FPS cap: 240 on screen.",
+        var note = Ui.Label(anyEditable
+                ? "The driver doubles the frames each game shows, only while it runs from here. Pair it with the 120 FPS cap: 240 on screen."
+                : "With Smooth Motion, a 120 FPS cap shows 240 on screen.",
             "DimLabel");
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
