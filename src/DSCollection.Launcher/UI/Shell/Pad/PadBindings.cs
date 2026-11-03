@@ -78,7 +78,7 @@ public static class PadBindings
             if (KeyOf(logical) is Key key) InputMap.ActionAddEvent(action, new InputEventKey { Keycode = key });
         }
         PadInput.SetStyleOverride(ui.ButtonPrompts);
-        root.ContentScaleFactor = Mathf.Clamp(ui.UiScale, Scales[0], Scales[^1]);
+        FitScale.Apply(root, Mathf.Clamp(ui.UiScale, Scales[0], Scales[^1]));
         Revision++;
         PadInput.NotifyChanged();
     }

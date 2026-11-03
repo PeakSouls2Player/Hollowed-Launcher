@@ -462,8 +462,10 @@ public partial class HomePage : Control
         {
             _name.Text = _roster.Loaded ? "No character" : "…";
             _humanity.Show(null);
-            _line.Text = "";
+            _line.Text = _roster.Loaded ? "Made on your first journey to Lothric" : "";
             _souls.Text = _time.Text = "";
+            // No stats yet: one rule under the title, not an empty block between two.
+            _stats.Visible = _statsRule.Visible = _foot.Visible = false;
             // First run: the character is made in Lothric on the first Travel, then chosen here when the player is back.
             _problem.Text = !_roster.Loaded ? "" : _roster.ProblemOf(DSCollection.Core.Model.Game.Ds3) is { } why && !why.StartsWith("No ", StringComparison.Ordinal) ? why : "Your journey begins in Lothric. Travel there and create your character; when you return, choose them here and they carry over to Drangleic and Lordran.";
             _problem.Visible = _problem.Text.Length > 0;

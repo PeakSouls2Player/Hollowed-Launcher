@@ -295,6 +295,7 @@ public static class LauncherTheme
         t.SetStylebox("panel", "TooltipPanel", Box(PanelRaised, AccentDim, 1, 2, 8));
         t.SetColor("separator", "HSeparator", Border);
         t.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = Border, Thickness = 1 });
+        Shell.ThemePolish.Apply(t);
         return t;
     }
 

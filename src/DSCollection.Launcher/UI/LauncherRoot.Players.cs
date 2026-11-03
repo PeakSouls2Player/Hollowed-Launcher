@@ -31,7 +31,7 @@ public partial class LauncherRoot
         var mine = _players;
         _players.Updated += count => Callable.From(() =>
         {
-            if (_players == mine && IsInsideTree()) _home.ShowPlayerCount(count);
+            if (IsInstanceValid(this) && _players == mine && IsInsideTree()) _home.ShowPlayerCount(count);
         }).CallDeferred();
         _players.Start();
     }

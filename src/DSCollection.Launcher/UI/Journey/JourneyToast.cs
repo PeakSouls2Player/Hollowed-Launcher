@@ -31,8 +31,15 @@ public partial class JourneyToast : Control
     {
         if (!_queue.TryDequeue(out var item)) { _showing = false; return; }
         _showing = true;
+        // A first read of a long-played save can earn a dozen at once: one card for the lot, not a minute of cards.
+        if (_queue.Count >= 2)
+        {
+            var rest = new List<string> { item.Title };
+            while (_queue.TryDequeue(out var more)) rest.Add(more.Title);
+            item = ($"{rest.Count} achievements", string.Join("  ·  ", rest.Take(3)) + (rest.Count > 3 ? $"  ·  and {rest.Count - 3} more" : ""));
+        }
 
-        var card = new PanelContainer { ThemeTypeVariation = "CardFelled", CustomMinimumSize = new Vector2(420, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
+        var card = new PanelContainer { ThemeTypeVariation = "CardFelled", CustomMinimumSize = new Vector2(380, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
         var row = Ui.HBox(14);
         card.AddChild(row);
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(18, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
@@ -44,7 +51,7 @@ public partial class JourneyToast : Control
         col.AddChild(title);
         var desc = Ui.Label(item.Description, "DimLabel");
         desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        desc.CustomMinimumSize = new Vector2(340, 0);
+        desc.CustomMinimumSize = new Vector2(300, 0);
         col.AddChild(desc);
         row.AddChild(col);
         card.GuiInput += e =>
@@ -59,7 +66,7 @@ public partial class JourneyToast : Control
         {
             var size = card.GetCombinedMinimumSize();
             card.Size = size;
-            var rest = new Vector2(Size.X - size.X - 36, Size.Y - size.Y - 36);
+            var rest = new Vector2(Size.X - size.X - 32, Size.Y - size.Y - 64);
             card.Position = rest + new Vector2(0, 24);
             var t = card.CreateTween().SetParallel();
             t.TweenProperty(card, "modulate:a", 1f, 0.45f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);

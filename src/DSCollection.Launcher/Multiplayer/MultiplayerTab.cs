@@ -47,6 +47,14 @@ public partial class MultiplayerTab : Control
     {
         _hub ??= new MultiplayerHub(LocalTestOptions());
         SetAnchorsPreset(LayoutPreset.FullRect);
+        // No Collection server set up yet (multiplayer is paused for launch): a finished page that says so, not the
+        // sign-in and party controls pointing at a test server on this PC. The hub still runs so travel stays offline.
+        if (!ServerConfigured)
+        {
+            BuildComingSoon();
+            _ = _hub.StartAsync();
+            return;
+        }
         BuildLayout();
         _hub.Changed += QueueRefresh;
         Refresh();
@@ -114,6 +122,43 @@ public partial class MultiplayerTab : Control
 
         _joinCode = new LineEdit { PlaceholderText = "Party code", MaxLength = 7, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _joinCode.TextSubmitted += _ => JoinParty();
+    }
+
+    /// <summary>True when a Collection server is configured (DSC_SERVER); the default is a test server on this PC.</summary>
+    private static bool ServerConfigured => System.Environment.GetEnvironmentVariable("DSC_SERVER") is { Length: > 0 };
+
+    private void BuildComingSoon()
+    {
+        var margin = new MarginContainer();
+        margin.SetAnchorsPreset(LayoutPreset.FullRect);
+        foreach (var side in new[] { "left", "right", "top", "bottom" })
+            margin.AddThemeConstantOverride($"margin_{side}", side is "left" or "right" ? 96 : side == "top" ? 36 : 28);
+        AddChild(margin);
+        var root = new VBoxContainer();
+        root.AddThemeConstantOverride("separation", 0);
+        margin.AddChild(root);
+        root.AddChild(new Label { Text = "PLAY TOGETHER", ThemeTypeVariation = "Caption" });
+        root.AddChild(new Label { Text = "Online", ThemeTypeVariation = "TitleLabel" });
+        root.AddChild(new Label { Text = "Co-op and invasions, only ever with other Collection players.", ThemeTypeVariation = "ItalicLabel" });
+
+        var center = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        root.AddChild(center);
+        var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(620, 0) };
+        center.AddChild(card);
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 10);
+        card.AddChild(col);
+        col.AddChild(new Label { Text = "THE COLLECTION'S OWN SERVERS", ThemeTypeVariation = "Caption" });
+        col.AddChild(new Label { Text = "Not yet open", ThemeTypeVariation = "HeaderLarge" });
+        foreach (var text in new[]
+        {
+            "Online play will run on servers of the Collection's own, never FromSoftware's, so a shared character can never touch the official network.",
+            "Until they open, every world plays offline. Nothing about your character changes when they do: the same save travels online.",
+        })
+            col.AddChild(new Label { Text = text, ThemeTypeVariation = "BodyLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(560, 0) });
+        var rule = new ColorRect { Color = new Color(0.79f, 0.65f, 0.36f, 0.25f), CustomMinimumSize = new Vector2(0, 1) };
+        col.AddChild(rule);
+        col.AddChild(new Label { Text = "Co-op  ·  Party codes  ·  Friends  ·  Private invasions", ThemeTypeVariation = "ItalicLabel" });
     }
 
     private static VBoxContainer Column(Container parent)
