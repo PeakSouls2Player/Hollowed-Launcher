@@ -41,6 +41,16 @@ public sealed class GameCloserTests : IDisposable
         Assert.False(await SaveQuiet.WaitAsync(Path.Combine(_dir, "none.sl2"), TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(1)));
     }
 
+    [WindowsFact]
+    public void RequestClose_asks_no_window_of_a_windowless_or_exited_process_and_never_throws()
+    {
+        using var p = StartSleeper()!;
+        Assert.Equal(0, GameWindows.RequestClose(p));
+        p.Kill();
+        p.WaitForExit();
+        Assert.Equal(0, GameWindows.RequestClose(p));
+    }
+
     private static Process? StartSleeper()
     {
         var info = OperatingSystem.IsWindows()

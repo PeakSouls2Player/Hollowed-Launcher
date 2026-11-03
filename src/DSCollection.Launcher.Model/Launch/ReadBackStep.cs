@@ -192,9 +192,7 @@ public static class PostExit
             {
                 DateTime exitedLocal = DateTime.Now;
                 TimeSpan lived = Lifetime(p);
-                // A caller's own findTimeout bounds both waits (tests pass short ones).
-                TimeSpan wait = lived < HandOffLifetime ? findTimeout ?? RelaunchAfterHandOff
-                    : findTimeout is { } f && f < RelaunchSettle ? f : RelaunchSettle;
+                TimeSpan wait = RelaunchWait(lived, ExitCodeOf(p), findTimeout);
                 var next = await GameProcesses.WaitForNewAsync(game, exitedLocal.AddSeconds(-1), wait, new HashSet<int> { SafeId(p) }, cancel).ConfigureAwait(false);
                 if (next == null) break;
                 log.Add($"{GameInfo.Of(game).Name} started again (pid {next.Id}) {(lived < HandOffLifetime ? $"after a {lived.TotalSeconds:0} s hand-off" : "after it exited")}: waiting for that one");
@@ -214,6 +212,26 @@ public static class PostExit
             log.Add($"{step.Name}: {r.Message}");
         }
         return log;
+    }
+
+    /// <summary>
+    /// How long a new start of the game is looked for after a process of it exited. A short life with a clean exit may be
+    /// a hand-off to Steam (the real game comes after Steam's sign-in): long. A process that died (a Windows error status
+    /// such as 0xC00000FD, or ended by force, -1) is not handed off; nothing starts it again: the short settle, so its
+    /// mods are not kept mounted for minutes (real DSR run 2026-11-03: 10 minutes after a kill). A caller's own
+    /// findTimeout bounds both waits (tests pass short ones).
+    /// </summary>
+    public static TimeSpan RelaunchWait(TimeSpan lived, int? exitCode, TimeSpan? findTimeout)
+    {
+        bool died = exitCode is int code && (code == -1 || (unchecked((uint)code) & 0xF0000000u) == 0xC0000000u);
+        if (lived < HandOffLifetime && !died) return findTimeout ?? RelaunchAfterHandOff;
+        return findTimeout is { } f && f < RelaunchSettle ? f : RelaunchSettle;
+    }
+
+    static int? ExitCodeOf(Process p)
+    {
+        try { return p.ExitCode; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { return null; }
     }
 
     /// <summary>A game process that exits within this of its start is taken for a hand-off to Steam (default 60 s).</summary>

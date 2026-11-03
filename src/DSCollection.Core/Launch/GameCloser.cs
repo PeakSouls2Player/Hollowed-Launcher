@@ -41,8 +41,7 @@ public static class GameCloser
         if (HasExited(game)) return new(CloseOutcome.NotRunning, clock.Elapsed, "the game was not running");
 
         bool quiet = savePath != null && await SaveQuiet.WaitAsync(savePath, QuietFor, SaveTimeout, ct).ConfigureAwait(false);
-        try { game.CloseMainWindow(); }
-        catch (InvalidOperationException) { /* exited meanwhile */ }
+        GameWindows.RequestClose(game);
         if (await WaitExitAsync(game, Grace, ct).ConfigureAwait(false))
             return new(CloseOutcome.Exited, clock.Elapsed, quiet ? "save written; the game exited" : "the game exited");
         if (!quiet)
@@ -69,6 +68,43 @@ public static class GameCloser
         try { return p.HasExited; }
         catch (InvalidOperationException) { return true; }
     }
+}
+
+/// <summary>Asks a game to close as Alt+F4 does: WM_CLOSE to its windows.</summary>
+public static class GameWindows
+{
+    const uint WmClose = 0x0010;
+
+    /// <summary>
+    /// WM_CLOSE to the game's main window, or, when it has none, to each of its visible top-level windows. A game shown
+    /// inside the launcher has no main window: its window is owned by the launcher's (still top-level, so EnumWindows
+    /// lists it), and Process.CloseMainWindow did nothing, so a trip on always ended the game by force after the grace
+    /// period (real run 2026-11-03). Returns how many windows were asked.
+    /// </summary>
+    public static int RequestClose(Process game)
+    {
+        try
+        {
+            game.Refresh();
+            if (game.MainWindowHandle != 0) return game.CloseMainWindow() ? 1 : 0;
+            if (!OperatingSystem.IsWindows()) return 0;
+            int pid = game.Id, asked = 0;
+            EnumWindows((hwnd, _) =>
+            {
+                GetWindowThreadProcessId(hwnd, out uint owner);
+                if (owner == pid && IsWindowVisible(hwnd) && PostMessageW(hwnd, WmClose, 0, 0)) asked++;
+                return true;
+            }, 0);
+            return asked;
+        }
+        catch (InvalidOperationException) { return 0; } // exited meanwhile
+    }
+
+    delegate bool EnumWindowsProc(nint hwnd, nint lParam);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc proc, nint lParam);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(nint hwnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessageW(nint hwnd, uint msg, nint w, nint l);
 }
 
 /// <summary>Waits for a file to stop changing: same size and write time for a while, and openable without write sharing.</summary>

@@ -194,6 +194,8 @@ public sealed class GameBooterDirectTests : IDisposable
 
         Assert.Equal(BootOutcome.NoResult, result.Outcome);
         Assert.Contains("crashed with 0xc0000005", result.Detail);
+        // The launcher reads the code, not the text: a crashed boot is a failed trip, never "You have arrived".
+        Assert.Equal(0xC0000005u, result.CrashCode);
         Assert.Contains($"pid {first.Id}", result.Detail);
         Assert.Empty(searches);
         Assert.True(DateTime.Now - started < TimeSpan.FromSeconds(10));

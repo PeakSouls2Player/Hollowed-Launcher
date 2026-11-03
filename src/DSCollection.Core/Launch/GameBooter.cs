@@ -324,7 +324,7 @@ public sealed class GameBooter
         if (ExitCodeOf(process) is not int code || (unchecked((uint)code) & 0xF0000000u) != 0xC0000000u) return null;
         var detail = $"{GameProcesses.ProcessName(game)}.exe (pid {process.Id}) crashed with 0x{unchecked((uint)code):x8} before it reached the world.";
         Report(detail);
-        return new BootResult(BootOutcome.NoResult, detail);
+        return new BootResult(BootOutcome.NoResult, detail, unchecked((uint)code));
     }
 
     private static int? ReadExitCode(Process p)

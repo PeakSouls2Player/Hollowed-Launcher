@@ -74,6 +74,8 @@ public partial class LauncherRoot : Control
     Task _curtainUp = Task.CompletedTask;
     // The last lines of a launch that did not start, for the travel curtain.
     string? _launchFailure;
+    // The boot's crash report for the launch under way (the boot function runs off the main thread); null: no crash.
+    volatile string? _bootCrash;
 
     public override void _Ready()
     {
@@ -388,6 +390,8 @@ public partial class LauncherRoot : Control
                     RequireServerBlock = boot.RequireServerBlock,
                 }), ct);
                 if (result.Outcome == BootOutcome.ServerBlockFailed) throw new InvalidOperationException(result.Detail);
+                // The game crashed before it reached the world: the trip failed, whatever the launch's "started" says.
+                if (result.CrashCode != null) _bootCrash = result.Detail;
                 return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
             }, blocksServers: true);
         }
@@ -767,6 +771,7 @@ public partial class LauncherRoot : Control
         var request = _inventory.RequestFor(game) with { Mode = _settings.PlayMode };
         var launchedUtc = DateTime.UtcNow;
         _lastRequest = (request, launchedUtc);
+        _bootCrash = null;
         // Off the main thread, so a step's file work never stutters the curtain coming up.
         var curtainUp = _curtainUp;
         StartEmbedding(game);
@@ -780,10 +785,18 @@ public partial class LauncherRoot : Control
         // The save write needs a slot for the character first (free one, or start the game once): say what to do.
         if (!outcome.Started && outcome.RefusedBy == _wiring.SaveWrite.Name && _wiring.SaveWrite.LastReport?.ProvisionQuestion is { } question)
             _launchFailure = question.Text;
+        // Started, but the game crashed in its boot (real DS2 run 2026-11-03, 0xC00000FD while loading): no "You have
+        // arrived". The curtain says what happened and offers the way back; the music returns with it (Halted).
+        bool crashed = outcome.Started && _bootCrash != null;
+        if (crashed)
+        {
+            _launchFailure = $"{GameInfo.Of(game).Name} closed before it reached the world. {_bootCrash}";
+            GD.Print($"Launch: the boot crashed: {_bootCrash}");
+        }
         // A launch that did not start shows its refusal (or the slot question), not the undo lines after it.
-        if (outcome.Started) _curtain.Finish(outcome);
+        if (outcome.Started && !crashed) _curtain.Finish(outcome);
         else _curtain.Fail(_launchFailure ?? "The launch did not start.");
-        EmbedLaunchFinished(outcome.Started);
+        EmbedLaunchFinished(outcome.Started && !crashed);
         if (outcome.Started)
         {
             // Arrived from over another game: the launcher stops being the layer on top of it.
@@ -800,7 +813,7 @@ public partial class LauncherRoot : Control
                     _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
                 }).CallDeferred());
         }
-        return outcome.Started;
+        return outcome.Started && !crashed;
     }
 
     bool _quitting;
