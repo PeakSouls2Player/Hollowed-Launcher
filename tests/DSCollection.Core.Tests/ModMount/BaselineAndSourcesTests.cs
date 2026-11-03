@@ -115,7 +115,7 @@ public sealed class ModSourcesTests : IDisposable
         var r = new ModSourceRoots();
         Assert.Equal(@"C:\Modding\GearPort\out\dsr", r.DsrSource);
         Assert.Equal(@"C:\Modding\EchoesOfLordran\game-folder-files\DS2-Game", r.Ds2LoaderDir);
-        Assert.Equal(@"C:\Modding\EchoesOfLordran\workspace\data\sandbox\wall12\pack", r.Ds2Pack);
+        Assert.Equal(@"C:\Modding\Ds2Collection\pack", r.Ds2Pack);
         Assert.Equal(@"C:\Modding\BonfireCollection\data\ds3-build", r.Ds3Packages[^1]);
         Assert.Equal(Path.Combine("D", "mods", "ds2", "lordran"), new ModSources(r, "D").Ds2LordranDir);
     }

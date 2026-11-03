@@ -92,7 +92,7 @@ public sealed class LauncherSettings
     /// </summary>
     public Dictionary<Game, string>? ModSources { get; set; }
 
-    /// <summary>The Echoes of Lordran content pack DS2's lordran.ini points at. Default: the wall12 pack.</summary>
+    /// <summary>The pack DS2's lordran.ini points at. Default: the Collection's DS2 pack (vanilla DS2 + GearPort, no Echoes content).</summary>
     public string? Ds2Pack { get; set; }
 
     /// <summary>The launcher-owned folder DS2's lordran\ junction points at. Default: &lt;launcher data&gt;\mods\ds2\lordran.</summary>

@@ -45,10 +45,11 @@ public sealed record ModSourceRoots
 {
     /// <summary>GearPort's DSR output, laid out like the DSR install folder.</summary>
     public const string DefaultDsrSource = @"C:\Modding\GearPort\out\dsr";
-    /// <summary>Echoes of Lordran's install set (dinput8.dll, the v2.11-seam13 loader).</summary>
+    /// <summary>Echoes of Lordran's loader install set (dinput8.dll; v2.15 since 2026-11-03: engine fixes only, used with the Collection pack).</summary>
     public const string DefaultDs2LoaderDir = @"C:\Modding\EchoesOfLordran\game-folder-files\DS2-Game";
-    /// <summary>The Echoes content pack lordran.ini points at (absolute path; the 9.1 GB pack is never mounted).</summary>
-    public const string DefaultDs2Pack = @"C:\Modding\EchoesOfLordran\workspace\data\sandbox\wall12\pack";
+    /// <summary>The pack lordran.ini points at (absolute path; never mounted): the Collection's DS2 pack, vanilla DS2 plus GearPort's
+    /// DS3 weapons, armour and spells, with no Echoes of Lordran content (Michael 2026-11-03). Built by C:\Modding\Ds2Collection.</summary>
+    public const string DefaultDs2Pack = @"C:\Modding\Ds2Collection\pack";
     /// <summary>me3 packages in load order (the later one wins a conflicting file): Bonfire's full package, then the live build.</summary>
     public static readonly IReadOnlyList<string> DefaultDs3Packages =
     [
