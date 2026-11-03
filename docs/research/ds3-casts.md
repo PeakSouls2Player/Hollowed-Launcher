@@ -113,3 +113,29 @@ hand that holds the catalyst (`self_test_cast = lmb` for a right-hand staff), or
 Fake (`test/fakeds3_casts.cpp inputs` / `inputs overwrite`): a window that applies DS3's keyboard rules as DirectInput
 sees them (only an extended Up switches spell, an extended Right cycles the three catalysts, a cast needs the school's
 catalyst). Built; **not run yet** (waiting for the game lock to be free).
+
+## casts-test7 (2026-11-03 01:36–01:40, prebuilt f943935)
+
+Fake first (all on Windows, 01:35): plain 13/13, twocopies 9/9, selftest 17/17, selftest twocopies 10/10, stuck 8/8,
+inputs 12/12, inputs overwrite 12/12. Then DS3 with the same recipe (`GearPort\_transfer\casts-test7`: me3 savefile
+DSC-casts7.sl2 = test.sl2, 7 spells attuned, ATN 30; DS30000.sl2 never loaded).
+
+| Spell (slot) | Selected by | Try that worked | Casts | FP (max 72) | Result |
+|---|---|---|---|---|---|
+| Soul Arrow (0) | already selected | right hand (LMB) | 30 → 29 | 71 → 70 | CAST |
+| Heal (1) | writing the selected record | none of 4 | 5 → 5 | 71 → 71 | NO CAST |
+| Fireball (2) | writing the selected record | none of 4 | 8 → 8 | 71 → 71 | NO CAST |
+| Pursuers (3, DS1 port) | writing the selected record | right hand (LMB) | 3 → 2 | 71 → 67 | CAST |
+| Soul Flash (4, DS2 port) | writing the selected record | right hand (LMB) | 4 → 3 | 71 → 54 | CAST |
+| Resonant Soul (5, DS2 port) | writing the selected record | none of 4 | 20 → 20 | 71 → 71 | NO CAST |
+| Fire Snake (6, DS2 port) | writing the selected record | none of 4 | 3 → 3 | 71 → 71 | NO CAST |
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Writing the live block's selected record changes the game's selected spell | **OBSERVED** | The HUD's spell name in `casts-<id>-before/mid.png` follows each write (Pursuers, Soul Flash, Resonant Soul, Fire Snake), and the spells cast after a write were the written ones (casts counted on Pursuers and Soul Flash) |
+| The display-only FP bar shows casts left under DS3's own max | **OBSERVED** | Soul Flash 4 → 3 casts: FP 71 → 54 = round(72 × 3 / 4); never above 72 |
+| Pursuers and Soul Flash (ports) cast with the staff | **OBSERVED** | `casts-4007000-mid.png`: five homing soul masses around the character; they are still up in the later shots. `casts-8005000-mid.png` shows the same masses; Soul Flash's own burst is not visible in the frame taken 2 s after the press |
+| The right-hand weapon switch (extended Right arrow) did nothing | **OBSERVED** | Every screenshot, including those after two switches, shows the Sorcerer's Staff in the right-hand slot; so Heal (Talisman), Fireball and Fire Snake (Pyromancy Flame) and Resonant Soul (cast as a miracle) never had their catalyst. LMB (mouse) reached the game, the keyboard Right arrow did not |
+| Why the key failed | **UNKNOWN** | The extended flag is set (fake: 12/12). Suspects: DS3's DirectInput keyboard ignores injected keys in this setup, or the overlay's dinput8 gate drops them. Next: switch weapons through dscboot's fake pad (XInput D-pad Right, the hook the boot driver already uses), or write the active right-hand slot (TGA cheat table offsets, unverified) |
+
+Hashes: DS30000.sl2 D5042397…3264 before and after; test.sl2 5FE37DFE…C3E4; after-game.sl2 9F479A86…0703.
