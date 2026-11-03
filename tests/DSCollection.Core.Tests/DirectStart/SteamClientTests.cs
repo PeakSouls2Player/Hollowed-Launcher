@@ -66,16 +66,19 @@ public sealed class SteamClientTests
     }
 
     [Fact]
-    public async Task Steam_open_but_signed_out_is_refused_without_starting_it_again()
+    public async Task Steam_open_without_a_sign_in_record_goes_ahead_without_starting_it_again()
     {
-        var started = new List<string>();
-        var c = new SteamClient
+        // Offline mode: steam.exe runs, the real ActiveProcess record says pid 0.
+        foreach (int? pid in new int?[] { 0, null, 11232 })
         {
-            RecordedPid = () => 11232, IsSteamPid = _ => false, AnySteamRunning = () => true, SteamExe = () => _exe,
-            StartProcess = (_, a) => started.Add(a), SignInWait = TimeSpan.FromMilliseconds(30), Poll = TimeSpan.FromMilliseconds(5),
-        };
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => c.EnsureRunningAsync());
-        Assert.Equal(SteamClient.SignedOut, e.Message);
-        Assert.Empty(started);
+            var started = new List<string>();
+            var c = new SteamClient
+            {
+                RecordedPid = () => pid, IsSteamPid = _ => false, AnySteamRunning = () => true, SteamExe = () => _exe,
+                StartProcess = (_, a) => started.Add(a), SignInWait = TimeSpan.FromMilliseconds(30), Poll = TimeSpan.FromMilliseconds(5),
+            };
+            Assert.Equal(SteamClient.OfflineNote, await c.EnsureRunningAsync());
+            Assert.Empty(started);
+        }
     }
 }

@@ -34,13 +34,18 @@ public sealed class SteamClient
     public Func<bool> AnySteamRunning { get; init; } = DirectStart.SteamClientRunning;
 
     /// <summary>
-    /// The refusal when Steam runs but has not signed in. Steam writes its ActiveProcess record only once an account is
+    /// The message for a Steam that runs but has not signed in (kept for callers that word it themselves; the start no longer
+    /// refuses on it, see <see cref="OfflineNote"/>). Steam writes its ActiveProcess record only once an account is
     /// signed in (online or offline mode); observed 2026-10-30: with Steam at "Logged Off", DSR started directly showed a
     /// dialog and exited within 0.2 s, so a signed-out client cannot start the games.
     /// </summary>
     public const string SignedOut = "Steam is open but not signed in, and the games need a signed-in Steam to prove you own them. " +
         "Sign in to Steam once with \"Remember me\" ticked (online or offline mode both work), then travel again. " +
         "Nothing was started.";
+
+    /// <summary>The launch-log line when steam.exe runs without a sign-in record (offline mode, or still signing in).</summary>
+    public const string OfflineNote = "Steam is running without an online sign-in record (offline mode or still signing in); " +
+        "starting anyway. If Steam asks whether to play offline, the player confirms it.";
 
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(45);
     /// <summary>How long a steam.exe that is already open gets to sign in before the start is refused.</summary>
@@ -60,13 +65,17 @@ public sealed class SteamClient
         var clock = Stopwatch.StartNew();
         if (AnySteamRunning())
         {
-            // Open but not (yet) signed in: starting it again only hands the request to that window.
+            // Open but its record names no live steam.exe. Starting it again would only hand the request to that window.
+            // Steam in offline mode leaves pid 0 in the real HKCU record (observed 2026-11-03 on Michael's PC: steam.exe
+            // 30444 running offline, ActiveProcess pid 0), and the games still start there once the player clicks through
+            // Steam's "play offline" prompt (Michael). So a running steam.exe is enough: give a signing-in client a few
+            // seconds to write its record, then go ahead either way.
             while (clock.Elapsed < SignInWait)
             {
                 await Task.Delay(Poll, ct).ConfigureAwait(false);
                 if (IsUp()) return $"Steam signed in after {clock.Elapsed.TotalSeconds:0.0} s";
             }
-            throw new InvalidOperationException(SignedOut);
+            return OfflineNote;
         }
         string exe = SteamExe() is { Length: > 0 } e && File.Exists(e)
             ? e
@@ -80,7 +89,7 @@ public sealed class SteamClient
             if (IsUp())
                 return $"Steam was not running{(stale is > 0 ? $" (its record named pid {stale}, which is gone)" : "")}; started it in the background ({clock.Elapsed.TotalSeconds:0.0} s)";
         }
-        if (AnySteamRunning()) throw new InvalidOperationException(SignedOut);
+        if (AnySteamRunning()) return OfflineNote;
         throw new InvalidOperationException($"Steam did not come up within {Timeout.TotalSeconds:0} seconds after the launcher started it ({exe} -silent). " +
             "Open Steam once and sign in with \"Remember me\", then travel again.");
     }
