@@ -420,6 +420,23 @@ DWORD WINAPI SelfTest(LPVOID) {
     // self_test_side_turn (mouse counts, 0 = off): turn the camera that far right 0.4 s after the press, shoot "side" at 0.6 s
     // (the projectile seen from the side; the character keeps casting where it faced), turn back after the mid shot.
     const int sideTurn = IniInt(L"self_test_side_turn", 0);
+    // self_test_wait_after = ID:ms,ID:ms (empty = off): after the listed spell is cast, wait this long before the next one, so a
+    // lingering effect has ended (batch2 2026-11-03: Whisper of Despair failed right after Profound Still's silence and Escape
+    // Death right after Great Heal Excerpt; both cast on their own in b2e). There is no rest or SpEffect clear to call yet.
+    std::map<uint32_t, int> waitAfter;
+    {
+        wchar_t buf[512] = {};
+        GetPrivateProfileStringW(L"casts", L"self_test_wait_after", L"", buf, 512, IniPath().c_str());
+        for (wchar_t* p = buf; *p;) {
+            wchar_t* end = nullptr;
+            unsigned long id = wcstoul(p, &end, 10);
+            if (end == p || *end != L':') break;
+            long ms = wcstol(end + 1, &end, 10);
+            if (id > 0 && ms > 0) waitAfter[static_cast<uint32_t>(id)] = static_cast<int>(std::min(ms, 120000L));
+            p = *end == L',' ? end + 1 : end;
+        }
+    }
+    if (!waitAfter.empty()) t.Report("self_test_wait_after: %zu spell(s) wait before the next one", waitAfter.size());
     if (bySchool) t.Report("self_test_by_school on: sorcery right hand, miracle left slot %d, pyromancy left slot %d", leftTalisman, leftFlame);
     // One line per finished spell, written as it goes: after a crash the last line shows how far the run got.
     const std::wstring progress = selftest::Dir() + L"\\casts-progress.txt";
@@ -585,6 +602,10 @@ DWORD WINAPI SelfTest(LPVOID) {
         Progress(line);
         tested++;
         if (used) spent++;
+        if (auto w = waitAfter.find(start.spell); w != waitAfter.end() && used) {
+            t.Report("slot %d: waiting %d ms for %s's effect to end (self_test_wait_after)", slot, w->second, name);
+            Sleep(static_cast<DWORD>(w->second));
+        }
     }
     t.Report("summary: %d slots tested, %d cast and counted%s", tested, spent,
              tested && spent == tested ? " -> PASS" : tested ? " -> CHECK" : " -> NOTHING TESTED");
