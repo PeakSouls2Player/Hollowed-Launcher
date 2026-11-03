@@ -26,7 +26,8 @@ public class CodexSeatsTests
         var models = new CodexModels(DataFiles.FindUp(Path.Combine("data", "codex", "models.tsv")));
         foreach (var title in new[] { "Ludleth of Courland", "Emma, High Priestess of Lothric Castle", "Shrine Handmaid", "Company Captain Yorshka" })
             Assert.False(seats.ForChr(Game.Ds3, models.Find(title, Game.Ds3)!.Chr!)!.OnGround, title);
-        Assert.Equal("o5965", seats.ForChr(Game.Dsr, models.Find("Giant Blacksmith", Game.Dsr)!.Chr!)!.Model);
+        // The Giant Blacksmith's stool clip reads as a crouch over a boulder: he stands as before (seen on screen).
+        Assert.Null(seats.ForChr(Game.Dsr, models.Find("Giant Blacksmith", Game.Dsr)!.Chr!));
         // Siegward's page shows his first look (26200); he sits in a later one (26201), on a block of the map.
         var siegward = seats.ForHuman(Game.Ds3, models.Find("Siegward of Catarina", Game.Ds3)!.CharaInit!.Value);
         Assert.NotNull(siegward);

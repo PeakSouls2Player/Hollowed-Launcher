@@ -134,9 +134,10 @@ static class Seats
 
     /// <summary>
     /// Objects that pass the seat test but are not seats, where Smithbox has no name to rule them out: DS3's o401252,
-    /// Andre's anvil (his hammering crouch puts his hips at its top).
+    /// Andre's anvil (his hammering crouch puts his hips at its top). DSR's o5965 ("Stool B"), the Giant Blacksmith's: his
+    /// clip there (a00_9002) is a hunched crouch over it that read as a giant hugging a boulder on the Codex stage.
     /// </summary>
-    static readonly HashSet<string> NotSeatModels = new(StringComparer.OrdinalIgnoreCase) { "o401252" };
+    static readonly HashSet<string> NotSeatModels = new(StringComparer.OrdinalIgnoreCase) { "o401252", "o5965" };
 
     /// <param name="Crop">A map piece's seat, cut out of it: "r y0 y1", the triangles within r metres (X/Z) of the hips and
     /// between y0 and y1, in the NPC's root space; "-" for an object, drawn whole.</param>

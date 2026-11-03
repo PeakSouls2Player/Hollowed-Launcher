@@ -60,7 +60,22 @@ public sealed record CodexSeat(Game Game, string Chr, int? CharaInit, string Map
                 for (int t = 0; t + 2 < indices.Length; t += 3)
                     if (Inside(indices[t]) && Inside(indices[t + 1]) && Inside(indices[t + 2])) kept.AddRange(indices.AsSpan(t, 3).ToArray());
                 if (kept.Count == 0) continue;
-                indices = kept.ToArray();
+                // Only the vertices the kept triangles use: the rest of the piece would still count in the mesh's bounds,
+                // and the stage would frame the whole map piece around a speck of an NPC.
+                var used = kept.Distinct().Order().ToArray();
+                var remap = new Dictionary<int, int>();
+                for (int i = 0; i < used.Length; i++) remap[used[i]] = i;
+                float[] Take(float[] a, int width) => a.Length < m.VertexCount * width ? a
+                    : used.SelectMany(v => a.AsSpan(v * width, width).ToArray()).ToArray();
+                meshes.Add(m with
+                {
+                    Positions = Take(pos, 3), Normals = Take(nrm, 3), Tangents = Take(tan, 4), Uvs = Take(m.Uvs, 2),
+                    LightUvs = m.LightUvs == null ? null : Take(m.LightUvs, 2), LayerUvs = m.LayerUvs == null ? null : Take(m.LayerUvs, 2),
+                    Colors = m.Colors == null ? null : Take(m.Colors, 4),
+                    Indices = kept.Select(v => remap[v]).ToArray(),
+                    Bones = Enumerable.Repeat(-1, used.Length * 4).ToArray(), Weights = new float[used.Length * 4],
+                });
+                continue;
             }
             meshes.Add(m with
             {

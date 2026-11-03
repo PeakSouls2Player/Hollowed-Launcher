@@ -6,7 +6,6 @@ game	chr	chara_init	entity	map	seat	seat_file	tx	ty	tz	rx	ry	rz	scale	clip	crop	
 # in degrees, applied X, Z, then Y). clip: the sitting clip; its first frame is data/ref/poses/seats/<game>-<chr>[-<id>].tsv.
 # crop: for a seat that is part of a map piece (a throne built into the map), "r y0 y1": only its triangles within r m
 # (X/Z) of the hips and between y0 and y1 m (NPC root space) are drawn; "-" draws the object whole.
-dsr	c2860	-	6210	m15_01_00_00	o5965	obj\o5965.objbnd.dcx	0	2.528	0	-0	0	0	1	a00_9002.hkx	-	c2860_0000; Stool B, 0.9x0.7x0.6 m, seat 0.68 m over the feet, hips 0.41 m over it; hips 1.10/3.10 thighs 0.50 knees 0.11
 dsr	c0000	6260	6260	m10_00_00_00	-	-	0	0	0	0	0	0	1	a00_7835.hkx	-	c0000_0004; on the ground; hips 0.11/0.86 thighs 0.95 knees 0.09
 dsr	c0000	6300	6300	m10_01_00_00	-	-	0	0	0	0	0	0	1	a00_7825.hkx	-	c0000_0006; on the ground; hips 0.10/0.86 thighs 0.64 knees 0.26
 dsr	c2510	-	6230	m10_01_00_00	-	-	0	0	0	0	0	0	1	a00_9000.hkx	-	c2510_0000; on the ground; hips 0.21/0.85 thighs 0.82 knees 0.11
