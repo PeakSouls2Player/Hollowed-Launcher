@@ -203,7 +203,8 @@ public static class CharacterAssets
     /// Armoured humans in their own gear, side by side (the Bosses page's human lords): DS3 figures on DS3's body,
     /// DS2 figures on DS2's body with DS2's own part models. Off the main thread; null when there is no 3D data.
     /// </summary>
-    public static async Task<AssembledCharacter?> AssembleFiguresAsync(Game game, IReadOnlyList<HumanFigure> figures)
+    /// <param name="pose">Their pose, sampled on DS3's skeleton (a seated NPC's sitting pose); null stands them in DS3's idle.</param>
+    public static async Task<AssembledCharacter?> AssembleFiguresAsync(Game game, IReadOnlyList<HumanFigure> figures, Pose? pose = null)
     {
         var assembler = await _assembler.ConfigureAwait(false);
         if (assembler == null || figures.Count == 0) return null;
@@ -217,8 +218,8 @@ public static class CharacterAssets
             {
                 var f = figures[i];
                 AssembledCharacter one = game == Game.Ds2 && _ds2.Value is { } ds2
-                    ? ds2.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, On(Game.Ds2, Pose.Ds3Idle), Appearance.Default, modelNumbers: true, female: f.Female, faceId: f.Face)
-                    : assembler.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, Pose.Ds3Idle, f.Look ?? (f.Female ? Appearance.Default with { Female = true, Beard = 0 } : Appearance.Default));
+                    ? ds2.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, On(Game.Ds2, pose ?? Pose.Ds3Idle), Appearance.Default, modelNumbers: true, female: f.Female, faceId: f.Face)
+                    : assembler.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, pose ?? Pose.Ds3Idle, f.Look ?? (f.Female ? Appearance.Default with { Female = true, Beard = 0 } : Appearance.Default));
                 var shift = System.Numerics.Matrix4x4.CreateTranslation((i - (figures.Count - 1) / 2f) * Gap, 0, 0);
                 parts.AddRange(one.Parts.Select(p => p with { Transform = p.Transform * shift }));
                 notes.AddRange(one.Notes);
@@ -242,8 +243,9 @@ public static class CharacterAssets
     /// A DSR NPC in their own gear (DSR's own rows and parts, DSR's body), standing at rest. Off the main thread; null
     /// without DSR's data.
     /// </summary>
-    public static Task<AssembledCharacter?> AssembleDsrFigureAsync(HumanFigure f) => Task.Run(() =>
-        _dsrOwn.Value is { } dsr ? dsr.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, look: f.Look) : null);
+    /// <param name="pose">A pose sampled on DSR's own skeleton (a seated NPC's); null stands them at rest.</param>
+    public static Task<AssembledCharacter?> AssembleDsrFigureAsync(HumanFigure f, Pose? pose = null) => Task.Run(() =>
+        _dsrOwn.Value is { } dsr ? dsr.Assemble(f.Head, f.Chest, f.Hands, f.Legs, f.Right, f.Left, pose, look: f.Look) : null);
 
     /// <summary>One item's part (DS3 model), off the main thread.</summary>
     public static async Task<PartModel?> ItemPartAsync(Game game, InventoryItem item)

@@ -113,7 +113,7 @@ public static class CodexModelAssets
     {
         CodexModelSource.Item item => Loaded.GetOrAdd($"item|{item.Game}|{item.Entry.Category}|{item.Entry.Id}",
             async () => await ItemModelAsync(item.Game, new InventoryItem(item.Entry.Category, item.Entry.Id, 1)).ConfigureAwait(false)),
-        CodexModelSource.Creature c => Loaded.GetOrAdd($"chr|{c.Game}|{c.Entry.Chr}", async () => await CreatureAsync(c.Entry).ConfigureAwait(false)),
+        CodexModelSource.Creature c => Loaded.GetOrAdd($"chr|{c.Game}|{c.Entry.Chr}|{c.Entry.Pose}", async () => await CreatureAsync(c.Entry).ConfigureAwait(false)),
         CodexModelSource.Human h => Loaded.GetOrAdd($"human|{h.Game}|{h.Entry.CharaInit}|{h.Name}", async () => await HumanAsync(h.Entry, h.Name).ConfigureAwait(false)),
         CodexModelSource.ArmorSet s => Loaded.GetOrAdd($"set|{s.Game}|{s.Name}", async () => await ArmorSetAsync(s).ConfigureAwait(false)),
         _ => Task.FromResult<object?>(null),
@@ -277,9 +277,68 @@ public static class CodexModelAssets
     /// <summary>A creature scaled to the stage's size, with its real size; null when its files are missing.</summary>
     public static Task<BossModel?> CreatureAsync(CodexModelEntry row) => Task.Run(() =>
     {
-        try { return BossAssets.CodexChrs.Value.LoadModels(row.Game, $"{row.Game}_{row.Chr}", [row.Chr!])?.ScaledTo(BossAssets.StageSize); }
+        try
+        {
+            return (Seated(row) ?? BossAssets.CodexChrs.Value.LoadModels(row.Game, $"{row.Game}_{row.Chr}", [row.Chr!]))?.ScaledTo(BossAssets.StageSize);
+        }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     });
+
+    static readonly Lazy<CodexSeats> SeatTable = new(() => new CodexSeats(DataFiles.FindUp(Path.Combine("data", "codex", "seats.tsv"))),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>data/codex/seats.tsv: the NPCs the game seats on a chair, a throne or a stool (tools/NpcSeats).</summary>
+    public static CodexSeats Seats => SeatTable.Value;
+
+    /// <summary>
+    /// An NPC the game seats (data/codex/seats.tsv) in their sitting pose on the seat's own model, placed as the map
+    /// places it; null when the NPC has no seat or the seat's files are missing (the NPC then stands as before).
+    /// </summary>
+    static BossModel? Seated(CodexModelEntry row)
+    {
+        // NPC pages only: an enemy page of the same chr (DSR's Giant, the Giant Blacksmith's c2860) stands as before.
+        if (row.Pose != CodexPose.Idle || row.Chr is not { } chr || Seats.ForChr(row.Game, chr) is not { } seat) return null;
+        // Sitting on the ground (no seat): the sitting pose alone, the body on the floor.
+        if (seat.OnGround) return BossAssets.SeatedChrs.Value.LoadModels(row.Game, $"{row.Game}_{chr}_sitting", [chr]);
+        return SeatModel(seat) is { } placed ? BossAssets.SeatedChrs.Value.LoadSeated(row.Game, $"{row.Game}_{chr}_seated", chr, placed) : null;
+    }
+
+    /// <summary>The seat's model from the player's own game data, placed in the NPC's root space; null when missing.</summary>
+    static PartModel? SeatModel(CodexSeat seat)
+    {
+        var settings = LauncherSettings.Load();
+        var dirs = seat.Game switch
+        {
+            Game.Ds3 => settings.ResolveDs3DataDirs(),
+            Game.Dsr => settings.ResolveDsrDataDirs(),
+            _ => settings.ResolveDs2DataDirs(),
+        };
+        return CodexSeats.LoadModel(seat, dirs) is { } model ? seat.Place(model) : null;
+    }
+
+    /// <summary>
+    /// A seated armoured human (DS3, DSR): their sitting pose (data/ref/poses/seats, sampled on their own game's body) with the
+    /// clip's weapons put down, and the seat as one more part. Null when the human has no seat or its files are missing.
+    /// </summary>
+    static async Task<AssembledCharacter?> SeatedHumanAsync(CodexModelEntry row, HumanFigure figure)
+    {
+        if (row.Game == Game.Ds2 || row.CharaInit is not int init || Seats.ForHuman(row.Game, init) is not { } seat) return null;
+        if (DataFiles.FindUp(Path.Combine("data", "ref", "poses", "seats", seat.PoseFile)) is not { } table) return null;
+        var placed = seat.OnGround ? null : await Task.Run(() => SeatModel(seat)).ConfigureAwait(false);
+        if (placed == null && !seat.OnGround) return null;
+        using var reader = File.OpenText(table);
+        var sampled = Pose.FromTable(seat.PoseFile, reader);
+        // DSR's clips are sampled on DSR's own skeleton: they pose DSR's own body as they are (DS3's are carried over by the
+        // assembler). Weapons are put down either way.
+        var pose = new Pose(seat.PoseFile, [], Pose.Rest.Grips, sampled.Placed) { HidesWeapons = true, HandsFollowGrips = row.Game == Game.Ds3 };
+        var body = row.Game == Game.Dsr
+            ? await CharacterAssets.AssembleDsrFigureAsync(figure, pose).ConfigureAwait(false)
+            : await CharacterAssets.AssembleFiguresAsync(Game.Ds3, [figure], pose).ConfigureAwait(false);
+        if (body is not { Parts.Count: > 0 }) return null;
+        if (placed == null) return body;
+        var seatPart = new PlacedPart("Seat", placed, System.Numerics.Matrix4x4.Identity, Enumerable.Range(0, placed.Meshes.Count).ToList(), placed.Meshes);
+        return body with { Parts = [.. body.Parts, seatPart] };
+    }
 
     static readonly ConcurrentDictionary<Game, CharaInitGear?> Gear = new();
 
@@ -310,7 +369,8 @@ public static class CodexModelAssets
             return Ds2Npcs.Value.TryGetValue(init, out var npc)
                 ? await CharacterAssets.AssembleFiguresAsync(Game.Ds2, [npc with { Name = name }]).ConfigureAwait(false) : null;
         var figure = await Task.Run(() => GearOf(row.Game)?.Figure(init, name)).ConfigureAwait(false);
-        return figure == null ? null : await AssembleAsync(row.Game, figure).ConfigureAwait(false);
+        if (figure == null) return null;
+        return await SeatedHumanAsync(row, figure).ConfigureAwait(false) ?? await AssembleAsync(row.Game, figure).ConfigureAwait(false);
     }
 
     /// <summary>
