@@ -538,17 +538,22 @@ DWORD WINAPI SelfTest(LPVOID) {
                 t.Report("slot %d: %s %s", slot, s.sw == WriteRight ? "right" : "left", what.c_str());
                 if (!ok) continue;
             } else if (s.sw == Pad) {
-                if (GetForegroundWindow() != hwnd || !PadTap(XINPUT_GAMEPAD_DPAD_RIGHT)) {
+                // batch2 fakes 2026-11-03: a lost foreground read as "XInput not hooked"; it is reported apart now
+                if (GetForegroundWindow() != hwnd) {
+                    t.Report("slot %d: the game window is not in front; stopped (nothing pressed)", slot);
+                    break;
+                }
+                if (!PadTap(XINPUT_GAMEPAD_DPAD_RIGHT)) {
                     t.Report("slot %d: no fake pad (XInput not hooked); skipping the pad switch", slot);
                     continue;
                 }
                 Sleep(1500);  // the weapon swap animation
             } else if (s.sw == Key) {
-                if (!DoIf(hwnd, weapon)) break;
+                if (!DoIf(hwnd, weapon)) { t.Report("slot %d: the game window is not in front; stopped (nothing pressed)", slot); break; }
                 Sleep(1500);
             }
             Status b = Current();
-            if (!DoIf(hwnd, *s.press)) break;
+            if (!DoIf(hwnd, *s.press)) { t.Report("slot %d: the game window is not in front; stopped (nothing pressed)", slot); break; }
             ULONGLONG pressedAt = GetTickCount64();
             // fx-test1: at 0.7 s the bullet had not left the staff yet; "early" at 0.4 s, "fly" at 1.0 s
             auto shotAt = [&](const char* tag, ULONGLONG ms) {

@@ -2,6 +2,8 @@
 // It plants the WorldChrMan, GameDataMan and Loading patterns, a player data module (HP/FP), a
 // PlayerGameData with attributes and an attunement block, then plays a script: cast until the
 // spell is out, switch spells, rest, die. Exit code 0 = every check passed.
+// Built under any name (e.g. fakeds3_casts.exe): its dscboot.ini says [selftest] fake_game = ds3, so it never shows up as a
+// running DarkSoulsIII.exe to the other threads' one-game checks.
 // Arguments (any order):
 //   selftest   also turn on [casts] self_test; the fake starts on its loading card (loading flag on) and the
 //              self-test must wait for it (casts-test4, 2026-11-03), then report without sending input (no window).
@@ -161,7 +163,7 @@ static int RunInputs() {
     fclose(t);
     FILE* ini = fopen("dscboot.ini", "wb");
     // byschool: the fake's left hand is Shield / Flame / Talisman (slots 0-2)
-    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\nself_test=1\nself_test_cast=j\nself_test_cast_left=k\n%s%s",
+    fprintf(ini, "[selftest]\nfake_game=ds3\n[autoboot]\nenabled=0\n[casts]\nenabled=1\nself_test=1\nself_test_cast=j\nself_test_cast_left=k\n%s%s",
             g_weaponWrite && !g_bySchool ? "self_test_weapon_write=1\n" : "",
             g_bySchool ? "self_test_by_school=1\nself_test_left_talisman=2\nself_test_left_flame=1\n" : "");
     fclose(ini);
@@ -284,7 +286,7 @@ int main(int argc, char** argv) {
     fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n");
     fclose(t);
     FILE* ini = fopen("dscboot.ini", "wb");
-    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\n%s", selftest ? "self_test=1\n" : "");
+    fprintf(ini, "[selftest]\nfake_game=ds3\n[autoboot]\nenabled=0\n[casts]\nenabled=1\n%s", selftest ? "self_test=1\n" : "");
     fclose(ini);
     DeleteFileW(L"selftest\\casts-report.txt");
     CloseHandle(CreateThread(nullptr, 0, GameMaxFp, nullptr, 0, nullptr));
