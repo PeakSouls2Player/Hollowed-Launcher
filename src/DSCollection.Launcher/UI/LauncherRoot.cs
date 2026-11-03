@@ -449,6 +449,8 @@ public partial class LauncherRoot : Control
                 CreateTween().TweenProperty(_chrome, "modulate:a", 1f, 0.8f).SetDelay(0.3f);
                 // "Choose your character" waits for the title to go (it would otherwise sit under the title's logo).
                 Callable.From(ShowBindIfNeeded).CallDeferred();
+                // The title held focus and is going away: keys and the pad land on Home at once (the first Enter travels).
+                if (PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
             };
             AddChild(title);
             MoveChild(_curtain, -1);
