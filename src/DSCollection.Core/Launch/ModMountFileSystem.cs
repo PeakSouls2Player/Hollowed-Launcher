@@ -141,7 +141,10 @@ public class ModMountFileSystem
             fs.Write(Encoding.UTF8.GetBytes(text));
             fs.Flush(flushToDisk: true);
         }
-        File.Move(tmp, path, overwrite: true);
+        // Over an existing file, Replace (ReplaceFile): on Windows MoveFileEx REPLACE_EXISTING is refused while a reader has the
+        // target open, even one sharing Delete (observed 2026-11-03, Windows 11 26200); ReplaceFile is not.
+        if (File.Exists(path)) File.Replace(tmp, path, null, ignoreMetadataErrors: true);
+        else File.Move(tmp, path, overwrite: true);
     }
 
     // ---- natives -------------------------------------------------------------------------------------------------
