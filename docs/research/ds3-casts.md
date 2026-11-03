@@ -354,3 +354,10 @@ Runs: GearPort `_transfer\batch2\README.md`, "Follow-up runs b2e / b2f / b2g".
 | Most new hand effects show by 1.0 s; Recollection and Unleash Magic read orange (now Dark Orb / Magic Weapon); Dark Fog and the Gravelord dances show none | **OBSERVED** | results\b2j, b2k sheets |
 | The self-test turns the camera back right after the side shot (ed07610), so the 1.0 s shot frames the character | design | casts.cpp |
 | b2l: one batch for the rest (silencer last, Fire Snake variant E on Black Serpent's emitter slots, new DLL after the fakes) | prepared | GearPort `_transfer\batch2\README.md` |
+
+### Cast effects in the DSR and DS2 directions (2026-11-03, offline)
+
+GearPort's DS3 -> DSR, DS2 -> DSR and DS3 -> DS2 spell ports kept their template's (or body's) cast effect; 26 that do not
+fit the source spell's colour now take another same-school spell's (DSR: Magic sfxVariationId via a `cast` rule column; DS2:
+SpellParam sfx0/sfx1 via `cast=DS2ID`). INFERRED choices, not yet seen in game; ids unchanged. The Collection DS2 pack needs a
+re-merge by its owner. List: GearPort `_transfer\batch2\README.md`, "Cast-effect audit of the other directions".
