@@ -9,14 +9,16 @@ Estus across DSR, DS2 and DS3"), GearPort `Rules/spell-standard.tsv`.
 - GearPort `ds3-spells` (run after the other ds3-from-ds1 steps) sets weapon arts to 0 FP (`SwordArtsParam
   useMagicPoint_L1/L2/R1/R2`, 700 values) and the standard's slot sizes in `Magic`, and writes `out/ds3/dscboot-casts.tsv`:
   Magic id, casts at ATN 30, FP cost (`refIdFpCost1` of that regulation), name.
-- `casts.cpp` polls every 4 ms. For the selected spell it holds FP = casts left × FP cost and max FP = max casts × cost + 1.
-  The game's own check stops a spell with no casts left (FP 0 < cost). A drop of FP is counted as round(drop ÷ cost)
+- `casts.cpp` polls every 4 ms. Max FP stays DS3's own (since 2026-11-03, casts-test5: DS3 puts back any max we write). For
+  the selected spell FP shows its casts left as a share of that max: FP = round(max × left / max casts), one below max, at
+  least the spell's FP cost while a cast is left, 0 with none, never above max. The game's own check stops a spell with
+  no casts left (FP 0 < cost); a spell that costs more than max FP − 1 can't be cast at that ATN (logged). A drop of FP is counted as round(drop ÷ cost)
   casts (at least 1), so a per-tick spell like Fire Surge spends one cast per tick.
 - Max casts = casts × the ATN factor (×0.6 at ATN 10, ×1.0 at 30, ×1.25 at 50, ×1.5 at 99, linear between). When ATN
   rises, a spell gains the casts its max gained.
 - Refill: FP is held one below max, so when the game itself puts FP at max with full HP (bonfire rest), every spell is
   refilled. After the player was gone (death, warp, load) and comes back with full HP and FP, likewise.
-- If the game keeps resetting max FP (50 frames in a row), the bar switches to full = casts left, empty = none.
+- A frame where DS3 changes max FP itself (level up, ring, SpEffect) counts no cast (FP may have been clamped).
 
 ## Evidence
 
@@ -65,3 +67,21 @@ ATN 30; `[casts] self_test/log_casts = 1`; DS30000.sl2 never loaded).
 Next fix (not done here): count a frame with FP above max FP as "the game reset max FP" before `Plausible` rejects it,
 so the fallback (casts shown as a full or empty bar under DS3's own max) takes over; or write max FP where DS3 keeps it
 (unknown).
+
+## Max FP: display-only bar (2026-11-03, after casts-test5)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| A max FP written to `data+0xE8` does not stay | **OBSERVED** | casts-test5: written 211 at 01:08:45; at 01:10:22 the module read max 72 again (and FP 210 above it) |
+| DS3 recomputes max FP from stats, equipment and SpEffects, not every frame | **INFERRED** | The written max held ~97 s, then went back to 72 (ATN 30's value) without any input from us; the trigger (a periodic recalc, an equipment/SpEffect event) is **UNKNOWN** |
+| Where DS3 keeps the source of max FP (base max at `data+0xEC`, a PlayerGameData copy, a `maxMpRate`-style SpEffect field) | **UNKNOWN** | Not found offline. Candidates for later: a GearPort SpEffect row whose max-FP rate sizes the bar (a), hooking the recalc (b) |
+| Choice: (c) display only. Max FP stays DS3's; FP = round(max × casts left ÷ max casts), at least one cast's cost while a cast is left, one below max, never above | design | Works with any max DS3 picks and needs no game code. Costs: the bar's length is DS3's max, not "max casts × cost"; a spell whose cost is above max − 1 can't be cast at that ATN (logged once) |
+| FP above max is not a reason to stop | design | `Plausible` no longer rejects FP > max FP: the next write brings it under max (casts-test5's FP 210 / 72 stopped every write before) |
+| Self-test start | design | Loading flag off and HP unchanged for 5 s (FP is ours to move); then the block within 60 s |
+
+Fake DS3 (`test/fakeds3_casts.cpp`): the fake now puts its own max FP (93) back every millisecond, as DS3 does, and a
+watcher counts any moment with FP above max (must be 0). The old script's checks are kept with the display-only values
+(e.g. Soul Arrow 30/30 shows 92 of 93; 30 casts, Heal 5 casts, rest and respawn refill, ATN 50 adds the casts gained).
+
+Offline (prebuilt from HEAD + these files, llvm-mingw UCRT, fake on Windows): plain 10/10, `twocopies` 6/6, `selftest` 14/14,
+`selftest twocopies` 7/7, `selftest twocopies stuck` 5/5; every mode includes "FP never above the game's max FP". Not run in game yet.

@@ -48,7 +48,7 @@ The `[casts]` section (DS3 only, `src/casts.cpp`) gives DS3 casts per spell like
 selected spell's casts left × its FP cost, every FP drop counts as casts used, and a bonfire rest or respawn refills every
 spell. It needs `dscboot-casts.tsv` next to the DLL (GearPort `ds3-spells` writes it, the launcher copies it from
 `prebuilt/`). Keys: `enabled` (0), `dry_run` (0: 1 = log only, never write FP), `log_casts` (0: 1 = a line per cast).
-`self_test` (0): 1 = once DS3's loading flag is off and HP/FP have been steady for 5 s, and the attunement block is resolved (60 s, else "NOTHING TESTED: block not resolved"), close the overlay panel, select each attuned table spell in
+`self_test` (0): 1 = once DS3's loading flag is off and HP has been steady for 5 s, and the attunement block is resolved (60 s, else "NOTHING TESTED: block not resolved"), close the overlay panel, select each attuned table spell in
 turn with `self_test_switch` (`0x26`, up arrow), cast it with `self_test_cast` (`rmb`, the left-hand attack; `lmb` for a
 catalyst in the right hand, or a letter or VK code), and save `casts-<id>-before.png`, `casts-<id>-mid.png` (2 s after
 the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
@@ -62,7 +62,7 @@ Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../doc
 
 `test/fakeds3_casts.cpp` is a fake `DarkSoulsIII.exe` for `[casts]`: player data, PlayerGameData and an attunement
 block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all 9 checks pass. Arguments: `twocopies` adds a stale identical copy of the block (FP untouched until the live copy switches, then only it counts); `selftest` also turns on `self_test`, starts on a loading card (loading flag on) and checks the report
-(4 more checks: it waits while the loading flag is on, starts once HP/FP are steady, finds the block, and sends no input while the fake has no window); `stuck` with `twocopies selftest`: neither copy changes, so it must report "block not resolved".
+(4 more checks: it waits while the loading flag is on, starts once HP is steady, finds the block, and sends no input while the fake has no window); `stuck` with `twocopies selftest`: neither copy changes, so it must report "block not resolved".
 
 The overlay has two more:
 

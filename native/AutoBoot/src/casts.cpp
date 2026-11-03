@@ -198,9 +198,11 @@ bool ReadLive(uintptr_t worldChrMan, Live& l) {
            ReadI32(l.data + 0xE8, l.maxFp);
 }
 
+// FP above max FP is not rejected: an older build (or another tool) may have left it there, and the next write
+// brings it back under DS3's max (casts-test5: FP 210 over max 72 stopped every write).
 bool Plausible(const Live& l) {
-    return l.maxHp > 0 && l.maxHp <= 10000 && l.hp >= 0 && l.hp <= l.maxHp && l.maxFp >= 0 && l.maxFp <= 5000 && l.fp >= 0 &&
-           l.fp <= l.maxFp;
+    return l.maxHp > 0 && l.maxHp <= 10000 && l.hp >= 0 && l.hp <= l.maxHp && l.maxFp > 0 && l.maxFp <= 5000 && l.fp >= 0 &&
+           l.fp <= 100000;
 }
 
 // What the FP loop last saw, for the self-test thread.
@@ -270,31 +272,30 @@ void Do(const Press& p) {
     }
 }
 
-// The world is really there: DS3's loading flag is off (or unknown) and the player's HP and FP have
-// been readable and unchanged for kStableMs. casts-test4 (2026-11-03): the player check passes while
+// The world is really there: DS3's loading flag is off (or unknown) and the player's HP has been readable
+// and unchanged for kStableMs (FP is ours to move: casts-test5 never got 5 s of steady FP). casts-test4 (2026-11-03): the player check passes while
 // DS3 still shows its loading card, and the old fixed 8 s start pressed cast on that card.
 constexpr ULONGLONG kStableMs = 5000;
 
 std::string WaitForWorld(GameState& gs) {
     while (!overlay::InWorld() && !Current().player) Sleep(500);
     ULONGLONG since = 0;
-    int32_t hp = -1, fp = -1;
+    int32_t hp = -1;
     Tri loading = Tri::Unknown;
     for (;;) {
         gs.Resolve();
         loading = gs.Loading();
         Status s = Current();
         ULONGLONG now = GetTickCount64();
-        bool ok = s.player && loading != Tri::Yes && s.hp == hp && s.fp == fp;
+        bool ok = s.player && loading != Tri::Yes && s.hp == hp;
         hp = s.player ? s.hp : -1;
-        fp = s.player ? s.fp : -1;
         if (!ok) since = now;
         else if (now - since >= kStableMs) break;
         Sleep(250);
     }
     char text[96];
-    snprintf(text, sizeof(text), "world ready: loading flag %s, hp %d and fp %d unchanged for %llu s",
-             loading == Tri::No ? "off" : "unknown", hp, fp, kStableMs / 1000);
+    snprintf(text, sizeof(text), "world ready: loading flag %s, hp %d unchanged for %llu s",
+             loading == Tri::No ? "off" : "unknown", hp, kStableMs / 1000);
     return text;
 }
 
@@ -441,7 +442,7 @@ DWORD WINAPI Run(LPVOID) {
     if (IniInt(L"self_test", 0) != 0) {
         HANDLE t = CreateThread(nullptr, 0, SelfTest, nullptr, 0, nullptr);
         if (t) CloseHandle(t);
-        Log("casts: self_test on: it starts once the world is loaded (loading flag off, HP and FP unchanged for 5 s)");
+        Log("casts: self_test on: it starts once the world is loaded (loading flag off, HP unchanged for 5 s)");
     }
 
     std::map<uint32_t, int> left;   // casts left per spell id
@@ -450,12 +451,12 @@ DWORD WINAPI Run(LPVOID) {
     ULONGLONG lastFind = 0, lastBad = 0;
     uint32_t lastSpell = 0;
     int32_t written = -1;   // FP we last wrote, -1 = none (next frame only writes)
-    int32_t wroteMax = -1;  // max FP we last wrote
-    bool maxWritable = true, loggedReady = false, lost = false, loggedPlayer = false;
+    int32_t lastMax = -1;   // max FP DS3 showed last frame
+    bool loggedReady = false, lost = false, loggedPlayer = false, loggedTooDear = false;
     ULONGLONG lastNoBlock = 0, lastNoSpell = 0, lastAmbiguousLog = 0;
     std::string lastAmbiguous;
     Ambiguity amb;
-    int maxMisses = 0;
+
 
     for (;;) {
         Sleep(4);
@@ -565,14 +566,15 @@ DWORD WINAPI Run(LPVOID) {
             maxOf[id] = m;
         }
 
-        // count what happened since our last write. A frame where the game changed max FP itself
-        // (rest, level up, or a game that recomputes it) is not counted: FP may have been clamped.
-        bool maxMoved = maxWritable && wroteMax >= 0 && l.maxFp != wroteMax;
+        // count what happened since our last write. A frame where DS3 changed max FP itself (level up,
+        // a ring, a SpEffect) is not counted: FP may have been clamped to the new max.
+        bool maxChanged = lastMax >= 0 && l.maxFp != lastMax;
+        lastMax = l.maxFp;
         if (written >= 0 && spell == lastSpell) {
             if (l.fp > written && l.fp == l.maxFp && l.hp == l.maxHp) {
                 for (auto& e : left) e.second = maxOf[e.first];  // rest
                 Log("casts: rest, every spell refilled");
-            } else if (l.fp < written && !maxMoved) {
+            } else if (l.fp < written && !maxChanged) {
                 int used = std::max(1, static_cast<int>(std::lround(double(written - l.fp) / s.fpCost)));
                 left[spell] = std::max(0, left[spell] - used);
                 if (left[spell] == 0 || logCasts) Log("casts: %s used %d, %d/%d left", s.name.c_str(), used, left[spell], maxOf[spell]);
@@ -582,23 +584,18 @@ DWORD WINAPI Run(LPVOID) {
             Log("casts: player back with full HP and FP, every spell refilled");
         }
         lost = false;
-        if (maxMoved) maxMisses++; else maxMisses = 0;
-        if (maxWritable && maxMisses > 50) {
-            maxWritable = false;
-            Log("casts: the game keeps resetting max FP; casts show as a full or empty bar");
-        }
 
-        // write: FP = casts left x cost, one below max FP
-        int want = left[spell] * s.fpCost;
-        if (maxWritable) {
-            int wantMax = maxOf[spell] * s.fpCost + 1;
-            if (l.maxFp != wantMax && !dryRun) WriteI32(l.data + 0xE8, wantMax);
-            l.maxFp = wantMax;
-            wroteMax = dryRun ? -1 : wantMax;
-        }
-        if (!maxWritable) want = left[spell] > 0 ? std::max(s.fpCost, l.maxFp - 1) : 0;
+        // write (display only, casts-test5): max FP stays DS3's own (it puts back any max we write); FP shows
+        // the selected spell's casts left as a share of it, one below max (so a rest is seen), at least one
+        // cast's cost while a cast is left (the game needs FP >= cost to cast), and never above max.
+        int want = maxOf[spell] > 0 ? static_cast<int>(std::lround(double(l.maxFp) * left[spell] / maxOf[spell])) : 0;
+        if (left[spell] > 0) want = std::max(want, s.fpCost);
         if (want >= l.maxFp) want = l.maxFp - 1;
         if (want < 0) want = 0;
+        if (left[spell] > 0 && want < s.fpCost && !loggedTooDear) {
+            Log("casts: %s costs %d FP, more than DS3's max FP %d allows; it can't be cast at this ATN", s.name.c_str(), s.fpCost, l.maxFp);
+            loggedTooDear = true;
+        }
         if (!dryRun && l.fp != want) WriteI32(l.data + 0xE4, want);
         written = dryRun ? l.fp : want;
         lastSpell = spell;

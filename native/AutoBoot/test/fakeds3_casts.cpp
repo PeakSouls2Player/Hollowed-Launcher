@@ -18,6 +18,8 @@ static uintptr_t g_worldChrMan = 0, g_gameDataMan = 0;
 static uint8_t g_wcm[0x100], g_playerIns[0x2000], g_bag[0x40], g_data[0x200];
 static uint8_t g_gdm[0x40], g_pgd[0x3000];
 static uint8_t g_loading[16];  // int32 loading flag: dscboot reads it one byte before the address the pattern resolves to
+static volatile int32_t g_realMax = 93;  // DS3 keeps its own max FP and puts it back (casts-test5); the fake does so every ms
+static volatile LONG g_overMax = 0;      // moments seen with FP above max FP (must stay 0)
 
 static uint8_t g_code[] = {
     // WorldChrMan: 48 8b 0d rel32 | 45 33 c0 48 8d 55 e7 e8 rel32 0f 2f 73 70 72 0d f3 x8 0f 11 43 70
@@ -49,6 +51,15 @@ static bool Cast(int cost) {
     if (fp < cost) return false;
     SetFp(fp - cost);
     return true;
+}
+
+// DS3 recomputes max FP from its own data: any max written by dscboot is put back. A second watcher counts FP above max.
+static DWORD WINAPI GameMaxFp(LPVOID) {
+    for (;;) {
+        Put<int32_t>(g_data, 0xE8, g_realMax);
+        if (Fp() > MaxFp()) InterlockedIncrement(&g_overMax);
+        Sleep(1);
+    }
 }
 
 static int g_failed = 0;
@@ -99,6 +110,7 @@ int main(int argc, char** argv) {
     Put<uint32_t>(g_pgd, B + 8, 3500000);
     Put<int32_t>(g_pgd, B + 14 * 8, 0);
     if (two) memcpy(g_pgd + S, g_pgd + B, 14 * 8 + 4);
+    if (two) SetFp(60);  // the game's own FP, left alone while the block is ambiguous
 
     FILE* t = fopen("dscboot-casts.tsv", "wb");
     fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n");
@@ -107,34 +119,39 @@ int main(int argc, char** argv) {
     fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\n%s", selftest ? "self_test=1\n" : "");
     fclose(ini);
     DeleteFileW(L"selftest\\casts-report.txt");
+    CloseHandle(CreateThread(nullptr, 0, GameMaxFp, nullptr, 0, nullptr));
     ULONGLONG start = GetTickCount64();
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKE LoadLibrary failed %lu\n", GetLastError()); return 2; }
 
     auto settle = [] { Sleep(60); };
     Sleep(1500);  // scans
+    // Display-only bar (casts-test5): max FP stays the game's 93; FP = round(93 x left / max casts), one below max,
+    // at least one cast's cost while a cast is left.
     if (two) {
-        Check(Fp() == 93 && MaxFp() == 93, "two copies: FP left alone while both look like the block");
+        Check(Fp() == 60 && MaxFp() == 93, "two copies: FP left alone while both look like the block");
         if (!selftest) {
             Put<int32_t>(g_pgd, B + 14 * 8, 1);  // the player switches: only the live copy changes
             settle(); settle(); settle();
-            Check(Fp() == 225 && MaxFp() == 226, "two copies: the copy whose selected record changed is adopted (Heal)");
+            Check(Fp() == 92 && MaxFp() == 93, "two copies: the copy whose selected record changed is adopted (Heal 5/5)");
+            Cast(45); settle(); settle();
+            Check(Fp() == 74, "two copies: a Heal cast is counted on the live copy (4/5)");
             Put<int32_t>(g_pgd, B + 14 * 8, 0);
             settle(); settle();
-            Check(Fp() == 210, "two copies: back to Soul Arrow on the live copy");
+            Check(Fp() == 92, "two copies: back to Soul Arrow on the live copy");
             Put<int32_t>(g_pgd, S + 14 * 8, 1);  // the stale copy changing later is not followed
             settle(); settle();
-            Check(Fp() == 210, "two copies: a later change of the stale copy is ignored");
+            Check(Fp() == 92, "two copies: a later change of the stale copy is ignored");
         }
     } else {
-        // ATN 30: Soul Arrow 30 casts x 7 FP = 210, max 211
-        Check(Fp() == 210 && MaxFp() == 211, "Soul Arrow: FP = 30 casts x 7, max one above");
+        // ATN 30: Soul Arrow 30/30 shows one below the game's max
+        Check(Fp() == 92 && MaxFp() == 93, "Soul Arrow: full casts show one below DS3's own max FP, which stays");
         int casts = 0;
         while (casts < 40 && Cast(7)) { casts++; settle(); }
         Check(casts == 30, "Soul Arrow casts exactly 30 times");
         // switch to Heal: its own 5 casts
         Put<int32_t>(g_pgd, B + 14 * 8, 1);
         settle(); settle();
-        Check(Fp() == 225 && MaxFp() == 226, "Heal: FP = 5 casts x 45");
+        Check(Fp() == 92 && MaxFp() == 93, "Heal: 5/5 shows full");
         int heals = 0;
         while (heals < 10 && Cast(45)) { heals++; settle(); }
         Check(heals == 5, "Heal casts exactly 5 times");
@@ -142,28 +159,29 @@ int main(int argc, char** argv) {
         Put<int32_t>(g_pgd, B + 14 * 8, 0);
         settle(); settle();
         Check(Fp() == 0 && !Cast(7), "Soul Arrow stays empty after switching back");
-        // rest: the game refills HP and FP to the real max
-        Put<int32_t>(g_data, 0xE8, 200); SetFp(200);
+        // rest: the game refills HP and FP to its max
+        SetFp(g_realMax);
         settle(); settle();
-        Check(Fp() == 210, "rest refills Soul Arrow");
+        Check(Fp() == 92, "rest refills Soul Arrow");
         Put<int32_t>(g_pgd, B + 14 * 8, 1);
         settle(); settle();
-        Check(Fp() == 225, "rest refilled Heal too");
+        Check(Fp() == 92, "rest refilled Heal too");
         // death: the player goes away, comes back with full HP and FP
         Cast(45); settle();
         Put<uintptr_t>(g_wcm, 0x80, 0); Sleep(200);
-        Put<int32_t>(g_data, 0xE8, 200); SetFp(200);
+        SetFp(g_realMax);
         Put<uintptr_t>(g_wcm, 0x80, (uintptr_t)g_playerIns);
         settle(); settle();
-        Check(Fp() == 225, "respawn refills");
-        // ATN 50: Soul Arrow max = 30 x 1.25 = 38 (rounded); casts gained, not refilled
+        Check(Fp() == 92, "respawn refills");
+        // ATN 50: Soul Arrow max = 30 x 1.25 = 38 (rounded); casts gained, not refilled: 37/38 of 93
         Put<int32_t>(g_pgd, B + 14 * 8, 0);
         settle();
         Cast(7); settle();  // 29 left
         Put<int32_t>(g_pgd, 0x48, 50);
         settle(); settle();
-        Check(Fp() == (29 + 8) * 7, "ATN 50: max 38 casts, the 8 gained are added");
+        Check(Fp() == 91, "ATN 50: max 38 casts, the 8 gained are added (37/38)");
     }
+    Check(g_overMax == 0, "FP never above the game's max FP");
     if (selftest) {
         char report[4096];
         // still on the loading card 14 s in (the old self-test started 8 s after the player check): no report yet
@@ -171,7 +189,7 @@ int main(int argc, char** argv) {
         Check(ReadReport(report, sizeof(report)).empty(), "self_test waits while the loading flag is on");
         Put<int32_t>(g_loading, 0, 0);
         if (two && !stuck) {
-            Sleep(7000);  // world ready after 5 s of steady HP/FP; the self-test now waits for one copy to change
+            Sleep(7000);  // world ready after 5 s of steady HP; the self-test now waits for one copy to change
             Put<int32_t>(g_pgd, B + 14 * 8, 1);
         }
         for (int i = 0; i < (stuck ? 180 : 80) && ReadReport(report, sizeof(report)).empty(); i++) Sleep(500);
