@@ -604,6 +604,9 @@ public partial class WikiView : HBoxContainer
                 }
             }
             if (!current()) return;
+            if (ok && source is Render.CodexModelSource.Creature or Render.CodexModelSource.Human
+                && Render.CodexModelAssets.Phantoms.Find(source.Name, source.Game) is { } phantom)
+                AddPhantomToggle(stage, frame, phantom);
             if (ok) shown();
             else Fold(frame);
         }
@@ -616,6 +619,31 @@ public partial class WikiView : HBoxContainer
         {
             if (current()) ModelLoading = false;
         }
+    }
+
+    /// <summary>
+    /// A character met in game as a phantom (data/codex/phantoms.tsv) glows as one, with a "Phantom glow" button on the
+    /// stage (mouse or pad) to see the plain model; the choice is kept for every page (CodexViewPrefs).
+    /// </summary>
+    static void AddPhantomToggle(CharacterView stage, Control frame, DSCollection.Launcher.Model.Models.CodexPhantom phantom)
+    {
+        static Color Of(DSCollection.Launcher.Model.Models.Rgb c) => new(c.R / 255f, c.G / 255f, c.B / 255f);
+        void Apply() => stage.SetPhantomGlow(Of(phantom.Rim), Of(phantom.Tint), CodexViewPrefs.PhantomGlow);
+        Apply();
+        var layer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var button = new Button
+        {
+            ToggleMode = true,
+            ButtonPressed = CodexViewPrefs.PhantomGlow,
+            Text = $"Phantom glow ({phantom.Kind})",
+            TooltipText = "Draw this character as the phantom they are in game, or as the plain model",
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+            FocusMode = Control.FocusModeEnum.All,
+            Position = new Vector2(14, 12),
+        };
+        button.Toggled += on => { CodexViewPrefs.PhantomGlow = on; Apply(); };
+        layer.AddChild(button);
+        frame.AddChild(layer);
     }
 
     /// <summary>The page shown is still loading its model (the screenshot sheets wait for it before shooting).</summary>

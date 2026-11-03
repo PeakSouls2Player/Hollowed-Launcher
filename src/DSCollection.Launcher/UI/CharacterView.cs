@@ -671,6 +671,39 @@ public partial class CharacterView : SubViewportContainer
 
     static readonly bool FaceShot = DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_STAGE_FACE") == "1";
 
+    static Shader? _phantomShader;
+    ShaderMaterial? _phantom;
+
+    /// <summary>
+    /// Draws what the stage shows as the phantom it is in game (an invader, a summon, a mad spirit): an added pass over
+    /// every mesh with a rim in the phantom's edge colour, a faint body light and a slow shimmer, so face and gear still
+    /// read. Off restores the plain model. Call after the model is shown.
+    /// </summary>
+    public void SetPhantomGlow(Color rim, Color tint, bool on)
+    {
+        _phantomShader ??= new Shader
+        {
+            Code = """
+                shader_type spatial;
+                render_mode blend_add, unshaded, depth_draw_never, cull_back;
+                uniform vec3 rim_color : source_color = vec3(1.0, 0.0, 0.0);
+                uniform vec3 tint_color : source_color = vec3(1.0, 0.0, 0.0);
+                void fragment() {
+                    float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+                    float rim = pow(1.0 - facing, 2.2);
+                    // A slow shimmer running up the body, as the game's phantoms flicker.
+                    float shimmer = 0.85 + 0.15 * sin(TIME * 1.7 + (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y * 5.0);
+                    ALBEDO = (rim_color * rim * 1.3 + tint_color * 0.12) * shimmer;
+                }
+                """,
+        };
+        _phantom ??= new ShaderMaterial { Shader = _phantomShader };
+        _phantom.SetShaderParameter("rim_color", rim);
+        _phantom.SetShaderParameter("tint_color", tint);
+        foreach (var mesh in _stage.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false).OfType<MeshInstance3D>())
+            if (!mesh.IsQueuedForDeletion()) mesh.MaterialOverlay = on ? _phantom : null;
+    }
+
     /// <summary>Shows one item on its own, slowly turning, framed to its size (the item inspect view).</summary>
     /// <param name="startYaw">Where the turn starts, in radians (a boss's view_yaw); null carries on from the last.</param>
     /// <param name="frameAs">Frames the model as if its longest side were this many metres (at least its own), so a

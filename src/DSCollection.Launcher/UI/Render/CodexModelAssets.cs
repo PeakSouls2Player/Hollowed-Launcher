@@ -31,6 +31,12 @@ public static class CodexModelAssets
 
     public static CodexModels Models => Table.Value;
 
+    static readonly Lazy<CodexPhantoms> PhantomTable = new(() => new CodexPhantoms(DataFiles.FindUp(Path.Combine("data", "codex", "phantoms.tsv"))),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>data/codex/phantoms.tsv: the characters met in game as phantoms, with their glow colours.</summary>
+    public static CodexPhantoms Phantoms => PhantomTable.Value;
+
     /// <summary>
     /// The model a page shows, or null: a lord's page (the Bosses page's model, pose and effects; needs
     /// <paramref name="wiki"/> to match the page to the lord), an item page whose title is one of the game's weapons or

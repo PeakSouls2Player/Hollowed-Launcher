@@ -1,0 +1,78 @@
+# Codex pages whose character is a phantom in game, drawn with its glow (a toggle on the stage). rim = the edge colour, tint = the body light, RGB 0-255.
+# From each game's own params: DS3 NpcParam.PhantomParamId -> PhantomParam (80 white, 81 red invader, 88 mad phantom) edgeColor; DS2 ChrPhantomParam (8 red, 12 dragon spirit, 13 abyss) edge and light colours;
+# DSR sets its NPC phantoms from events, not NpcParam (drawType 0): its red invader colour as DS3's red. Only characters met mainly as phantoms.
+game	title	kind	rim	tint	source
+ds3	Creighton the Wanderer	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Longfinger Kirk	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Alva, Seeker of the Spurned	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Moaning Knight	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Silver Knight Ledo	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Daughter of Crystal Kriemhild	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Yellowfinger Heysel	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Londor Pale Shade	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Knight Slayer Tsorig	red	255,0,0	255,0,0	NpcParam PhantomParamId 81
+ds3	Black Hand Gotthard	white	255,255,255	255,255,255	NpcParam PhantomParamId 80
+ds3	Lion Knight Albert	white	255,255,255	255,255,255	NpcParam PhantomParamId 80
+ds3	Livid Pyromancer Dunnel	mad	220,0,180	220,0,180	NpcParam PhantomParamId 88 (mad phantom)
+ds3	Holy Knight Hodrick	mad	220,0,180	220,0,180	NpcParam PhantomParamId 88 (mad phantom)
+ds2	Greatsword Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Aurous Knight Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Catarina Knight Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dingy Cleric Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Drakekeeper Knight Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dual Avelyn Bell Keeper Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dual Wielding Swordsman Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Executioner Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Faraam Knight Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Foreign Wanderer Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Greatsword Bell Keeper Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Ironclad Warrior Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Knight Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Mad Warrior Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Painting Guardian Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Porcine Peasant Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Syan Knight Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Washing Pole Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Mage Bell Keeper Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Bell Keeper Invader	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Bell Keeper (Dark Spirit)	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Bell Keeper (enemy)	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Tattered Butcher Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dark Spirit Tattered Butcher	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Sentinel Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dark Spirit Blue Sentinel	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Elite Knight Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Greatbow Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Blue-eyed Durgo	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Greatsword Foreigner Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Bastard Sword Dark Spirit	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Heavy Crossbow Dark Spirit	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Notched Whip Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Crescent Sickle Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Full Moon Sickle Phantom	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dark Spirit Heide Sword Knight	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dark Spirit Aurous Knight	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dark Spirit Catarina Knight	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dark Spirit Executioner	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Dark Spirit Syan Knight	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Mad Warrior	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Insolent	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Insolent Knight	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Porcine Peasant	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	The Painting Protector	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Forlorn	red	160,64,32	255,0,0	ChrPhantomParam 8 (red phantom)
+ds2	Shadowveil Assassin	abyss	32,16,64	225,200,255	ChrPhantomParam 13 (abyss phantom), Dark Chasm of Old
+ds2	Underworld Deadeye	abyss	32,16,64	225,200,255	ChrPhantomParam 13 (abyss phantom), Dark Chasm of Old
+ds2	Abyss Ironclad	abyss	32,16,64	225,200,255	ChrPhantomParam 13 (abyss phantom), Dark Chasm of Old
+ds2	Pretender to the Xanthous Throne	abyss	32,16,64	225,200,255	ChrPhantomParam 13 (abyss phantom), Dark Chasm of Old
+ds2	Tenebrous Rogue	abyss	32,16,64	225,200,255	ChrPhantomParam 13 (abyss phantom), Dark Chasm of Old
+ds2	The Ghost of Princes Past	abyss	32,16,64	225,200,255	ChrPhantomParam 13 (abyss phantom), Dark Chasm of Old
+ds2	A Chip Off the Ol? Rock	abyss	32,16,64	225,200,255	ChrPhantomParam 13 (abyss phantom), Dark Chasm of Old
+ds2	Dragonfang Villard	dragon	128,110,100	210,200,160	ChrPhantomParam 12 (dragon spirit)
+ds2	Aslatiel of Mirrah	dragon	128,110,100	210,200,160	ChrPhantomParam 12 (dragon spirit)
+dsr	Kirk, Knight of Thorns	red	255,40,20	200,30,20	invader (DSR sets it from events)
+dsr	Paladin Leeroy	red	255,40,20	200,30,20	invader (DSR sets it from events)
+dsr	Xanthous King, Jeremiah	red	255,40,20	200,30,20	invader (DSR sets it from events)
+dsr	Lautrec's Comrade, Warrior	red	255,40,20	200,30,20	invader (DSR sets it from events)
+dsr	Lautrec's Comrade, Sorcerer	red	255,40,20	200,30,20	invader (DSR sets it from events)
+dsr	Maneater Mildred	red	255,40,20	200,30,20	invader (DSR sets it from events)
