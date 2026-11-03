@@ -73,31 +73,44 @@ of DSR or DS3 (never Classic).
   tier 10 raises every row, re-apply writes nothing, a reinstall is not scaled twice, online and Off give the param back
   byte for byte and the names as shipped.
 
-## DS2 enemy HP (built 2026-11-03)
+## DS2 enemy HP, damage and banner (built 2026-11-03)
 
 `Core/Difficulty/Ds2Scaling.cs`. DS2 has no area SpEffect rows, so Scaled/Hard raise enemy HP in the pack's regulation
-(`<Ds2Pack>\title\enc_regulation.bnd.dcx`, the file the boot DLL serves; never the game folder).
+(`<Ds2Pack>\title\enc_regulation.bnd.dcx`, the file the boot DLL serves; never the game folder), and every preset but
+Off adds the banner through a `<Ds2Pack>\gamedata\menu\text\english\mapname.fmg` (the loader's vfs serves pack files
+under gamedata\ in place of the archive's, as it already does for itemname.fmg).
 
 - `data/difficulty/ds2-enemies.tsv`: each EnemyParam row (759) with the highest tier of the areas that spawn it
   (bonfire -> area from bonfires.tsv, map fallback). Observed: spawn table from the map params. Inferred: an enemy
   shared by a low and a high area keeps the high tier, so it is never raised where it is already hard.
-- Fields: `hitPoint` and `hitPoint02..08` (one per NG cycle), x 2.7^((t-r)/7), DSR's Kiln HP curve, so a tier means
-  the same HP jump as in DSR. Damage is not scaled yet: `damageAdjustRatePlayer` is inferred to be damage dealt to the
-  player, unverified in game. No banner (DS2's area names are not wired yet).
+- HP: `hitPoint` and `hitPoint02..08` (one per NG cycle), x 2.7^((t-r)/7), DSR's Kiln HP curve, so a tier means
+  the same HP jump as in DSR.
+- Damage: `damageAdjustRate` x 2.5^((t-r)/7), DSR's Kiln attack curve. Evidence (observed in the pack's EnemyParam):
+  median 1.0 at tiers 1-6, 1.04-1.13 at tiers 7-10 (DS2 raises its own late areas with it); 0.001 on 37 HP-10, 0-soul
+  prop rows; the sibling `damageAdjustRateEnemy` is 0.01-0.5 on rows whose friendly fire is muted, so the family is
+  "damage this character deals" (overall / vs player / vs enemy / vs neutral). Inferred: raising `damageAdjustRate`
+  raises the enemy's damage to the player. Rows at 0.01 or below are left alone. Unverified in game.
+- Banner: `data/difficulty/ds2-mapname.tsv` is the shipped English mapname.fmg (56 names; `Ds2Fmg` writes it back byte
+  for byte, the layout of the pack's fmg1.py plus the shipped 16-byte padding). Names are matched to area-tiers.tsv with
+  aliases for sub-areas (Lord's Private Chamber, Cathedral of Blue, Shrine of Winter, King's Passage, Undead Purgatory,
+  Memory of the Old Iron King, Sunken Throne, The Old Chaos). If the pack ships its own mapname.fmg, that is the base.
+  Inferred: this is the text DS2 shows on entering an area; unverified in game. No colour tags for DS2.
 - Crypto: `Ds2Regulation` = IV(16) + CWC tag(16) + AES-128-CTR of a DCX BND4; the tag is the port of
   Ds2Collection\ds2cipher.py and matches the pack's own file. Only the raised rows' bytes are spliced.
 - Pack owner's conditions (DS2 pack thread): the pack must hold its own bytes whenever DS2 is not running, and a rebuild
-  is detected by hash. Before writing, the file is copied to `<launcher data>\difficulty\ds2-enc_regulation.original`
-  with `ds2.json` {File, OriginalSha, WrittenSha}. `Restore()` copies it back byte for byte only when the live file
-  still hashes to WrittenSha; a rebuilt file is left alone and the copy dropped. Restore runs after the game exits
+  is detected by hash. Before writing, each file is copied to `<launcher data>\difficulty\ds2-*.original` (or noted as
+  absent) with `ds2.json` {Files: [File, OriginalSha, WrittenSha, Copy]}, saved before any write. `Restore()` puts each
+  back byte for byte (or deletes a mapname.fmg the pack never had) only when the live file still hashes to WrittenSha;
+  a rebuilt file is left alone and the copy dropped. Restore runs after the game exits
   (`DifficultyRestoreStep`, Collection launches and the failed-launch path), at launcher start when DS2 is not running,
   before every DS2 apply, and via `dsc difficulty ds2 off`.
 - Tests: `Ds2ScalingTests` on a copy of the pack regulation (data/saves/gamefiles/ds2, gitignored): tag matches,
-  round-trip, Hard raises every lower-tier row and nothing else, re-apply is not scaled twice, restore is byte exact,
-  a rebuild is left alone, Off/online never write.
+  round-trip, Hard raises HP and damage of every lower-tier row and nothing else, the banner reads "Majula\nDIFFICULTY
+  LEVEL X ZONE", Tiered gives own-tier banners and untouched enemies, re-apply is not scaled twice, restore is byte exact
+  and removes the added mapname.fmg, a pack-shipped mapname.fmg comes back, a rebuild is left alone, Off never writes.
 
 ## Next
 
 - See the colour tags and the banner in game once (DSR and DS3), then turn colour on.
-- DS2: see the HP in game once; damage scaling once damageAdjustRatePlayer is verified; banner via DS2's area names.
+- DS2: see HP, damage and the banner in game once (one slot).
 - DSR bonfire flags, Travel (owned by the auto-boot work).

@@ -25,7 +25,7 @@ public class DifficultyStepTests
             Assert.Equal(Path.Combine(pkgB, "Data0.bdt"), DifficultyStep.FilesFrom(sources, Game.Ds3).GameParam); // the package that serves it
             Assert.Equal(Path.Combine(DSCollection.Core.Launch.ModSourceRoots.DefaultDs2Pack, "title", "enc_regulation.bnd.dcx"),
                 DifficultyStep.FilesFrom(sources, Game.Ds2).GameParam); // the pack the boot DLL serves
-            Assert.Null(DifficultyStep.FilesFrom(sources, Game.Ds2).Msgbnd);
+            Assert.EndsWith("mapname.fmg", DifficultyStep.FilesFrom(sources, Game.Ds2).Msgbnd);
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -41,7 +41,7 @@ public class DifficultyStepTests
                 files: _ => new DifficultyFiles(Path.Combine(dir, "enc_regulation.bnd.dcx"), null), ds2: ds2);
             var r = await step.RunAsync(new LaunchRequest(Game.Ds2, null, null, null), default);
             Assert.True(r.Ok);
-            Assert.Contains("scaling skipped", r.Message);
+            Assert.Contains("scaling skipped", r.Message); // no regulation; no area table given, so no banner either
             Assert.False(((IPreLaunchStep)step).RunsIn(PlayMode.Classic));
             var restore = await new DifficultyRestoreStep(ds2).RunAsync(new LaunchRequest(Game.Ds2, null, null, null), default);
             Assert.Equal("nothing to put back", restore.Message);

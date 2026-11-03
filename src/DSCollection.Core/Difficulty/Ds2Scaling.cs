@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using DSCollection.Core.Model;
 using SoulsFormats;
 
 namespace DSCollection.Core.Difficulty;
@@ -121,74 +122,172 @@ public static class Ds2EnemyTiers
     }
 }
 
+/// <summary>data/difficulty/ds2-mapname.tsv: DS2's shipped English mapname.fmg (the names shown on entering an area).</summary>
+public static class Ds2MapNames
+{
+    public const string RelativePath = "data/difficulty/ds2-mapname.tsv";
+
+    public static SortedDictionary<int, string?> Load(string? path = null)
+    {
+        path ??= Common.RepoPaths.FindUp(RelativePath, Common.RepoPaths.Kind.File);
+        var d = new SortedDictionary<int, string?>();
+        if (path == null || !File.Exists(path)) return d;
+        bool header = true;
+        foreach (var line in File.ReadLines(path))
+        {
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            if (header) { header = false; continue; }
+            int tab = line.IndexOf('\t');
+            string text = line[(tab + 1)..];
+            d[int.Parse(line[..tab], CultureInfo.InvariantCulture)] = text == "(null)" ? null : Unescape(text);
+        }
+        return d;
+    }
+
+    static string Unescape(string s)
+    {
+        var b = new System.Text.StringBuilder(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] != '\\' || i + 1 == s.Length) { b.Append(s[i]); continue; }
+            char c = s[++i];
+            b.Append(c switch { 'n' => '\n', 't' => '\t', _ => c });
+        }
+        return b.ToString();
+    }
+}
+
 /// <summary>
 /// DS2's half of the difficulty writer. DS2 has no area SpEffect rows: each area spawns its own EnemyParam rows, so a row's
-/// tier is the highest tier among the areas that spawn it (data/difficulty/ds2-enemies.tsv) and Scaled/Hard raise its HP
-/// (every NG cycle's hitPoint) along DSR's HP curve (×2.7 over seven tiers), so a tier means the same as in DSR.
+/// tier is the highest tier among the areas that spawn it (data/difficulty/ds2-enemies.tsv), and Scaled/Hard raise its HP
+/// (every NG cycle's hitPoint) along DSR's Kiln HP curve (x2.7 over seven tiers) and its damage (damageAdjustRate, the
+/// enemy's own outgoing multiplier, which DS2 itself raises in its late areas) along DSR's Kiln attack curve (x2.5), so a
+/// tier means the same as in DSR. Any preset but Off adds the "DIFFICULTY LEVEL N ZONE" line under the area names DS2
+/// shows on entering an area: a mapname.fmg in the pack (gamedata\menu\text\english), which the boot DLL serves in place
+/// of the archive's.
 /// <para>
-/// The DS2 pack's owner rebuilds the regulation from the live file and ships it, so the pack must hold its own bytes
-/// whenever DS2 is not running: before writing, the file is copied to the ledger folder; <see cref="Restore"/> (after the
-/// game exits, at the next launch, Off) copies it back byte for byte when the file is still exactly what was written. A
-/// file that changed since (a rebuild) is left alone and the copy dropped.
+/// The DS2 pack's owner rebuilds the pack from its live files, so the pack must hold its own bytes whenever DS2 is not
+/// running: before writing, each file is copied to the ledger folder (or noted as absent); <see cref="Restore"/> (after
+/// the game exits, at the next launch, Off) puts each back byte for byte (or removes a file the writer added) when it is
+/// still exactly what was written. A file that changed since (a rebuild) is left alone and its copy dropped.
 /// </para>
 /// </summary>
 public sealed class Ds2DifficultyWriter
 {
     /// <summary>DSR's Kiln maxHpRate: seven tiers multiply HP by this.</summary>
     public const double HpCurve = 2.7;
+    /// <summary>DSR's Kiln physicsAttackPowerRate (and the other attack rates): seven tiers multiply damage by this.</summary>
+    public const double DamageCurve = 2.5;
+    /// <summary>The pack-relative path of the area-name text the banner goes into.</summary>
+    public const string MapNameRelative = @"gamedata\menu\text\english\mapname.fmg";
 
     static readonly string[] HpFields = ["hitPoint", "hitPoint02", "hitPoint03", "hitPoint04", "hitPoint05", "hitPoint06", "hitPoint07", "hitPoint08"];
+    const string DamageField = "damageAdjustRate";
 
     readonly string _dir;
     readonly IReadOnlyDictionary<int, int> _tiers;
     readonly string _paramdef;
+    readonly TierTable? _areas;
+    readonly IReadOnlyDictionary<int, string?> _mapNames;
 
     /// <param name="ledgerDir">AppDataPaths.Difficulty.</param>
     /// <param name="enemyTiers">From <see cref="Ds2EnemyTiers.Load"/>.</param>
     /// <param name="paramdefDir">data/ref/paramdefs (DS2S/CHR_PARAM.xml).</param>
-    public Ds2DifficultyWriter(string ledgerDir, IReadOnlyDictionary<int, int> enemyTiers, string paramdefDir)
+    /// <param name="areas">Area tiers for the banner (null: no banner).</param>
+    /// <param name="mapNames">The shipped mapname.fmg table (<see cref="Ds2MapNames.Load"/>), used when the pack has none.</param>
+    public Ds2DifficultyWriter(string ledgerDir, IReadOnlyDictionary<int, int> enemyTiers, string paramdefDir,
+        TierTable? areas = null, IReadOnlyDictionary<int, string?>? mapNames = null)
     {
         _dir = ledgerDir;
         _tiers = enemyTiers;
         _paramdef = Path.Combine(paramdefDir, "DS2S", "CHR_PARAM.xml");
+        _areas = areas;
+        _mapNames = mapNames ?? new SortedDictionary<int, string?>();
     }
 
     string StatePath => Path.Combine(_dir, "ds2.json");
-    string CopyPath => Path.Combine(_dir, "ds2-enc_regulation.original");
 
-    sealed record State(string File, string OriginalSha, string WrittenSha);
+    sealed record Entry(string File, string? OriginalSha, string WrittenSha, string? Copy);
+    sealed record State(List<Entry> Files);
 
     static string Sha(byte[] b) => Convert.ToHexString(SHA256.HashData(b));
 
-    /// <summary>Puts the pack's own regulation back if the launcher's scaled copy is still in place. Returns a log line, or null when there was nothing to do.</summary>
+    /// <summary>Puts the pack's own files back (and removes a banner file the writer added) if the launcher's copies are
+    /// still in place. Returns a log line, or null when there was nothing to do.</summary>
     public string? Restore()
     {
         if (!File.Exists(StatePath)) return null;
-        var s = JsonSerializer.Deserialize<State>(File.ReadAllText(StatePath))!;
-        string line;
-        if (!File.Exists(s.File)) line = $"{s.File} is gone; nothing to put back";
-        else if (Sha(File.ReadAllBytes(s.File)) != s.WrittenSha) line = "the regulation was rebuilt since; left as it is";
-        else
+        var s = JsonSerializer.Deserialize<State>(File.ReadAllText(StatePath));
+        var lines = new List<string>();
+        foreach (var e in s?.Files ?? [])
         {
-            var original = File.ReadAllBytes(CopyPath);
-            if (Sha(original) != s.OriginalSha) throw new InvalidDataException($"{CopyPath} does not match its recorded hash; {s.File} left scaled");
-            Overwrite(s.File, original);
-            line = "pack regulation put back byte for byte";
+            string name = Path.GetFileName(e.File);
+            if (!File.Exists(e.File)) lines.Add(e.OriginalSha == null ? $"{name} already gone" : $"{name} is gone; nothing to put back");
+            else if (Sha(File.ReadAllBytes(e.File)) != e.WrittenSha) lines.Add($"{name} was rebuilt since; left as it is");
+            else if (e.OriginalSha == null) { File.Delete(e.File); lines.Add($"{name} removed (the pack has none of its own)"); }
+            else
+            {
+                var original = File.ReadAllBytes(e.Copy!);
+                if (Sha(original) != e.OriginalSha) throw new InvalidDataException($"{e.Copy} does not match its recorded hash; {e.File} left as written");
+                Overwrite(e.File, original);
+                lines.Add($"pack {name} put back byte for byte");
+            }
         }
         File.Delete(StatePath);
-        if (File.Exists(CopyPath)) File.Delete(CopyPath);
-        return line;
+        foreach (var e in s?.Files ?? []) if (e.Copy != null && File.Exists(e.Copy)) File.Delete(e.Copy);
+        return lines.Count == 0 ? null : string.Join("; ", lines);
     }
 
-    /// <summary>Restores first, then writes the scaled regulation for <paramref name="request"/> (nothing for Off or online).</summary>
-    public string Apply(string regulation, DifficultyRequest request)
+    /// <summary>Restores first, then writes the scaled regulation and the banner for <paramref name="request"/>.
+    /// <paramref name="files"/>: GameParam = the pack's title\enc_regulation.bnd.dcx, Msgbnd = the pack's mapname.fmg path.</summary>
+    public string Apply(DifficultyFiles files, DifficultyRequest request)
     {
         string? restored = Restore();
-        string prefix = restored == null ? "" : restored + "; ";
-        if (!File.Exists(regulation)) return prefix + $"no {Path.GetFileName(regulation)}, scaling skipped";
-        if (request.IsVanilla || request.Online || request.CharacterTier == null) return prefix + "enemies as shipped";
+        var log = new List<string>();
+        if (restored != null) log.Add(restored);
+        if (request.IsVanilla) { log.Add("enemies and area names as shipped"); return string.Join("; ", log); }
 
-        byte[] file = File.ReadAllBytes(regulation);
+        var state = new State([]);
+        byte[]? regulationBytes = null, bannerBytes = null;
+        if (files.GameParam is not { } regulation || !File.Exists(regulation))
+            log.Add($"no {Path.GetFileName(files.GameParam ?? "enc_regulation.bnd.dcx")}, scaling skipped");
+        else if (request.Online || request.CharacterTier == null) log.Add("enemies as shipped");
+        else
+        {
+            var (bytes, line) = Scale(File.ReadAllBytes(regulation), request);
+            regulationBytes = bytes;
+            log.Add(line);
+        }
+        if (files.Msgbnd is { } mapName && _areas != null)
+        {
+            var (bytes, line) = Banner(mapName, request);
+            bannerBytes = bytes;
+            log.Add(line);
+        }
+
+        Directory.CreateDirectory(_dir);
+        if (regulationBytes != null) state.Files.Add(Snapshot(files.GameParam!, regulationBytes, "ds2-enc_regulation.original"));
+        if (bannerBytes != null) state.Files.Add(Snapshot(files.Msgbnd!, bannerBytes, "ds2-mapname.original"));
+        if (state.Files.Count == 0) return string.Join("; ", log);
+        // The state is saved before any file is written, so a crash in between still restores.
+        File.WriteAllText(StatePath, JsonSerializer.Serialize(state));
+        if (regulationBytes != null) Overwrite(files.GameParam!, regulationBytes);
+        if (bannerBytes != null) { Directory.CreateDirectory(Path.GetDirectoryName(files.Msgbnd!)!); Overwrite(files.Msgbnd!, bannerBytes); }
+        log.Add("the pack's own files go back after the game exits");
+        return string.Join("; ", log);
+    }
+
+    Entry Snapshot(string file, byte[] written, string copyName)
+    {
+        if (!File.Exists(file)) return new Entry(file, null, Sha(written), null);
+        byte[] original = File.ReadAllBytes(file);
+        string copy = Path.Combine(_dir, copyName);
+        File.WriteAllBytes(copy, original);
+        return new Entry(file, Sha(original), Sha(written), copy);
+    }
+
+    (byte[]? Bytes, string Line) Scale(byte[] file, DifficultyRequest request)
+    {
         var bnd = Ds2Regulation.Read(file, out var iv);
         var entry = bnd.Files.FirstOrDefault(f => DifficultyWriter.EntryName(f.Name).Equals("EnemyParam.param", StringComparison.OrdinalIgnoreCase))
                     ?? throw new InvalidDataException("the DS2 regulation has no EnemyParam");
@@ -200,27 +299,101 @@ public sealed class Ds2DifficultyWriter
             if (!_tiers.TryGetValue(row.ID, out int r)) continue;
             int t = Math.Max(r, request.Effective(r));
             if (t <= r) continue;
-            double factor = AreaScalingRules.Factor(HpCurve, r, t);
+            double hp = AreaScalingRules.Factor(HpCurve, r, t), dmg = AreaScalingRules.Factor(DamageCurve, r, t);
             foreach (var f in HpFields)
                 if (row[f] is { } cell && Convert.ToInt32(cell.Value) > 1)
-                    cell.Value = (int)Math.Round(Convert.ToInt32(cell.Value) * factor);
+                    cell.Value = (int)Math.Min(int.MaxValue, Math.Round(Convert.ToInt32(cell.Value) * hp));
+            // 0.001 marks props that must stay harmless (HP 10, no souls).
+            if (row[DamageField] is { } d && Convert.ToSingle(d.Value) > 0.01f)
+                d.Value = (float)(Convert.ToSingle(d.Value) * dmg);
             raised.Add(row.ID);
         }
-        if (raised.Count == 0) return prefix + "no area below the effective tier; enemies as shipped";
-
+        if (raised.Count == 0) return (null, "no area below the effective tier; enemies as shipped");
         entry.Bytes = ParamRows.Splice(entry.Bytes, param.Write(), raised, param.DetectedSize);
-        byte[] written = Ds2Regulation.Write(bnd, iv);
-        Directory.CreateDirectory(_dir);
-        File.WriteAllBytes(CopyPath, file);
-        File.WriteAllText(StatePath, JsonSerializer.Serialize(new State(regulation, Sha(file), Sha(written))));
-        Overwrite(regulation, written);
-        return prefix + $"{raised.Count} enemy rows raised (HP); the pack's own file goes back after the game exits";
+        return (Ds2Regulation.Write(bnd, iv), $"{raised.Count} enemy rows raised (HP and damage)");
+    }
+
+    (byte[]? Bytes, string Line) Banner(string path, DifficultyRequest request)
+    {
+        var names = File.Exists(path) ? Ds2Fmg.Read(File.ReadAllBytes(path)) : new SortedDictionary<int, string?>(_mapNames.ToDictionary());
+        if (names.Count == 0) return (null, "no DS2 area names, banner skipped");
+        int lines = 0;
+        foreach (int id in names.Keys.ToList())
+        {
+            if (names[id] is not { Length: > 0 } text) continue;
+            string orig = DifficultyWriter.StripBanner(text);
+            if (DifficultyWriter.AreaTier(_areas!, Game.Ds2, orig) is not int areaTier) continue;
+            names[id] = orig + "\n" + TierStyle.BannerLine(request.Effective(areaTier));
+            lines++;
+        }
+        return lines == 0 ? (null, "no DS2 area name matched a tier") : (Ds2Fmg.Write(names), $"{lines} area names with a tier line");
     }
 
     static void Overwrite(string path, byte[] bytes)
     {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
+        using var fs = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
         fs.SetLength(0);
         fs.Write(bytes);
+    }
+}
+
+/// <summary>
+/// DS2's menu FMGs (version 1, little endian, UTF-16) in the exact layout of the DS2 pack thread's fmg1.py, which the game
+/// is known to load from the pack: header 0x1c, id groups, one offset per id (0 = no text), strings in id order, no
+/// sharing, zero padding to 16 bytes as the shipped files have. Writing the table read from the shipped mapname.fmg gives that file back byte for byte.
+/// </summary>
+public static class Ds2Fmg
+{
+    public static SortedDictionary<int, string?> Read(byte[] b)
+    {
+        if (b.Length < 0x1c || b[1] != 0 || b[2] != 1) throw new InvalidDataException("not a DS2 FMG");
+        int gc = BitConverter.ToInt32(b, 0xc), so = BitConverter.ToInt32(b, 0x14);
+        var d = new SortedDictionary<int, string?>();
+        for (int g = 0; g < gc; g++)
+        {
+            int oi = BitConverter.ToInt32(b, 0x1c + g * 12), first = BitConverter.ToInt32(b, 0x20 + g * 12), last = BitConverter.ToInt32(b, 0x24 + g * 12);
+            for (int k = 0; k <= last - first; k++)
+            {
+                int o = BitConverter.ToInt32(b, so + 4 * (oi + k));
+                if (o == 0) { d[first + k] = null; continue; }
+                int e = o;
+                while (b[e] != 0 || b[e + 1] != 0) e += 2;
+                d[first + k] = System.Text.Encoding.Unicode.GetString(b, o, e - o);
+            }
+        }
+        return d;
+    }
+
+    public static byte[] Write(IReadOnlyDictionary<int, string?> entries)
+    {
+        var ids = entries.Keys.OrderBy(i => i).ToList();
+        var groups = new List<int[]>();
+        foreach (int i in ids)
+            if (groups.Count > 0 && groups[^1][2] == i - 1) groups[^1][2] = i;
+            else groups.Add([0, i, i]);
+        int n = 0;
+        foreach (var g in groups) { g[0] = n; n += g[2] - g[1] + 1; }
+        int so = 0x1c + 12 * groups.Count, strBase = so + 4 * n;
+        var strs = new MemoryStream();
+        var offs = new List<int>();
+        foreach (var g in groups)
+            for (int i = g[1]; i <= g[2]; i++)
+            {
+                if (!entries.TryGetValue(i, out var s) || s == null) { offs.Add(0); continue; }
+                offs.Add(strBase + (int)strs.Length);
+                strs.Write(System.Text.Encoding.Unicode.GetBytes(s));
+                strs.Write([0, 0]);
+            }
+        var o = new MemoryStream();
+        var w = new BinaryWriter(o);
+        w.Write(0x00010000); w.Write(0); w.Write(1); w.Write(groups.Count); w.Write(n); w.Write(so); w.Write(0);
+        foreach (var g in groups) { w.Write(g[0]); w.Write(g[1]); w.Write(g[2]); }
+        foreach (int off in offs) w.Write(off);
+        w.Write(strs.ToArray());
+        while (o.Length % 16 != 0) w.Write((byte)0); // the shipped files are padded to 16
+        w.Flush();
+        var bytes = o.ToArray();
+        BitConverter.TryWriteBytes(bytes.AsSpan(4), bytes.Length);
+        return bytes;
     }
 }

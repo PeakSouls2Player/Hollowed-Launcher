@@ -32,12 +32,12 @@ public sealed class Round5IntegrationTests : IDisposable
         Assert.Equal(Path.Combine(_f.Ds3Build, "Data0.bdt"), ds3.GameParam);
         Assert.Equal(Path.Combine(_f.Ds3Build, "msg", "engus", "item_dlc2.msgbnd.dcx"), ds3.Msgbnd);
 
-        // DS2: the regulation in the pack the boot DLL serves; no texts.
+        // DS2: the regulation and the area-name text in the pack the boot DLL serves.
         var ds2 = DifficultyStep.FilesFrom(sources, Game.Ds2);
         Assert.Equal(Path.Combine(sources.Roots.Ds2Pack, "title", "enc_regulation.bnd.dcx"), ds2.GameParam);
-        Assert.Null(ds2.Msgbnd);
+        Assert.Equal(Path.Combine(sources.Roots.Ds2Pack, "gamedata", "menu", "text", "english", "mapname.fmg"), ds2.Msgbnd);
 
-        foreach (var f in new[] { dsr.GameParam, dsr.Msgbnd, ds3.GameParam, ds3.Msgbnd, ds2.GameParam })
+        foreach (var f in new[] { dsr.GameParam, dsr.Msgbnd, ds3.GameParam, ds3.Msgbnd, ds2.GameParam, ds2.Msgbnd })
             foreach (var g in Enum.GetValues<Game>())
                 Assert.False(f!.StartsWith(_f.Settings.InstallDirOf(g), StringComparison.Ordinal), $"{f} is inside the {g} install");
     }

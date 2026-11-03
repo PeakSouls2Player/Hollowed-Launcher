@@ -16,7 +16,8 @@ public static class DifficultyCommand
           --online        as for an online launch: areas at their own tier, rows as shipped
           --colour        wrap the banner line in a <font color> tag (unverified in game)
           Edits the mod's source files the launcher mounts for a Collection session (DSR: GearPort's out\dsr,
-          DS3: the last me3 package with the file, Bonfire's ds3-build; DS2: the pack's title\enc_regulation.bnd.dcx),
+          DS3: the last me3 package with the file, Bonfire's ds3-build; DS2: the pack's title\enc_regulation.bnd.dcx and a
+          gamedata\menu\text\english\mapname.fmg for the banner),
           never the game folder. off puts every value the launcher wrote back. DS2 keeps the pack's own file and the
           launcher puts it back after the game exits: run off when done with a DS2 check. Ledger: the launcher's data folder, difficulty\
         """;
@@ -55,8 +56,9 @@ public static class DifficultyCommand
         {
             var enemies = Ds2EnemyTiers.Load();
             if (defs == null || enemies.Count == 0) { error.WriteLine("data/ref/paramdefs or data/difficulty/ds2-enemies.tsv not found next to dsc"); return 1; }
-            output.WriteLine($"file: {files.GameParam}");
-            output.WriteLine(new Ds2DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, enemies, defs).Apply(files.GameParam!, new DifficultyRequest(p, tier, online)));
+            output.WriteLine($"files: {files.GameParam}; {files.Msgbnd}");
+            output.WriteLine(new Ds2DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, enemies, defs, TierTable.Load(), Ds2MapNames.Load())
+                .Apply(files, new DifficultyRequest(p, tier, online)));
             return 0;
         }
         var tiers = TierTable.Load();

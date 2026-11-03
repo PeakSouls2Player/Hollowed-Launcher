@@ -220,18 +220,31 @@ public sealed class DifficultyWriter
         return i < 0 ? text : text[..i];
     }
 
-    int? AreaOf(Game game, string placeName)
+    int? AreaOf(Game game, string placeName) => AreaTier(_tiers, game, placeName);
+
+    /// <summary>The tier of the area a place name (as the game shows it) belongs to, or null.</summary>
+    public static int? AreaTier(TierTable tiers, Game game, string placeName)
     {
         string n = Normalize(placeName);
         if (n.Length == 0) return null;
         if (Aliases.TryGetValue(n, out var alias)) n = alias;
-        return _tiers.Areas.FirstOrDefault(a => a.Game == game && Normalize(a.Area) == n)?.Tier;
+        return tiers.Areas.FirstOrDefault(a => a.Game == game && Normalize(a.Area) == n)?.Tier;
     }
 
     static readonly Dictionary<string, string> Aliases = new()
     {
         ["northern undead asylum"] = "undead asylum",
         ["kiln of flame"] = "painted world of ariandel", // the DLC1 arena (Sister Friede's last phase)
+        // DS2 sub-areas and arenas (mapname.fmg) that belong to an area of area-tiers.tsv.
+        ["lords private chamber"] = "brightstone cove tseldora",
+        ["cathedral of blue"] = "heides tower of flame",
+        ["shrine of winter"] = "shaded woods",
+        ["kings passage"] = "drangleic castle",
+        ["undead purgatory"] = "huntsmans copse",
+        ["memory of the old iron king"] = "brume tower",
+        ["sunken throne"] = "dragons sanctum",
+        ["the old chaos"] = "frozen eleum loyce",
+        ["old chaos"] = "frozen eleum loyce",
     };
 
     /// <summary>Lower case, no leading "the", letters, digits and spaces only ("The Duke's Archives" = "Duke's Archives").</summary>
