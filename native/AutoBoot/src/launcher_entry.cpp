@@ -35,7 +35,10 @@ const char* DefaultClasses(GameId game) {
     switch (game) {
         case GameId::Ds3: return "NewIngameTopMenuWindow@AppMenu";
         case GameId::Dsr: return "FrpgMenuDlgStartTab@NS_FRPG";
-        case GameId::Ds2: return "FeSceneInGameMenu";
+        // DS2: none yet. FeSceneInGameMenu is made on the first menu open and then updated every frame, open or
+        // closed (real run 2026-11-03: slots 4 and 11 at 60/s for minutes after the menu closed), so its calls do
+        // not say "open"; it stays a probe class until a field that does is found. DS2 keeps F1.
+        case GameId::Ds2: return "";
         default: return "";
     }
 }
@@ -44,7 +47,7 @@ const char* DefaultProbe(GameId game) {
     switch (game) {
         case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu";
         case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG";
-        case GameId::Ds2: return "FeSceneInGameMenuBg,FeGroupInGameMenuEquipTop";
+        case GameId::Ds2: return "FeSceneInGameMenu,FeGroupInGameMenuEquipTop";
         default: return "";
     }
 }
@@ -350,6 +353,14 @@ bool MenuOpen(ULONGLONG now) {
 }
 
 bool IsOpen() { return g_wasOpen.load(); }
+
+bool HasSignal() {
+    if (FakeMenu()) return true;
+    if (!g_ready) return false;
+    for (auto* w : g_watched)
+        if (w->counts) return true;
+    return false;
+}
 
 void SetFakeMenu(bool open) { g_fakeOpen = open; }
 

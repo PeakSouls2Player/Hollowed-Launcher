@@ -1245,6 +1245,10 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         n++;
         char what[160];
         bool viaMenu = strcmp(w.open, "f1") != 0;
+        if (viaMenu && !entry::HasSignal()) {
+            t.Report("round %d: skipped (no start menu signal for %s: the plate and L3 are off, F1 only)", n, GameName(g_game));
+            continue;
+        }
         if (viaMenu) {
             snprintf(what, sizeof(what), "round %d: the start menu opens (START) and the signal sees it", n);
             if (!check(openMenu(), what)) continue;

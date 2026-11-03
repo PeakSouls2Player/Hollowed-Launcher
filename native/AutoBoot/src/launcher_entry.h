@@ -51,6 +51,9 @@ void ProbeTick(ULONGLONG now);
 // The start menu counted as open on the last frame (any thread).
 bool IsOpen();
 
+// A start menu class is watched for this game (none: no plate, the pad entry is off; F1 still opens the launcher).
+bool HasSignal();
+
 // [selftest] launcher_entry = 1 (dscboot-local.ini or dscboot.ini): the overlay runs its launcher entry self-test
 // once in the world (overlay.cpp, LauncherEntrySelfTest). Test-only, off by default.
 bool SelfTestWanted();
