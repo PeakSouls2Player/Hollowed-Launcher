@@ -33,7 +33,7 @@ public partial class LauncherRoot : Control
 
     static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Appearance", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
