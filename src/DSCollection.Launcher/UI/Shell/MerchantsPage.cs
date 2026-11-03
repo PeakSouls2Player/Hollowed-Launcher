@@ -5,60 +5,72 @@ using DSCollection.Launcher.Model.Npcs;
 using DSCollection.Launcher.UI.Codex;
 using DSCollection.Launcher.UI.Inventory;
 using DSCollection.Launcher.UI.Render;
+using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
-/// The merchants of each world and everything they sell, built like the Bosses page: a ledger on the left (one row
-/// per merchant: name over where you meet them, how many wares), a showcase on the right where the merchant under the
-/// pointer (or the focused row) stands idle in 3D with a glimpse of the stock, and on click the merchant's own page: a
-/// large figure and the full shop, tier by tier (from the start, boss soul trades, then each unlock), with prices,
-/// stock and what is still locked for this character (lords not yet felled), over the NPC's services (reinforcing,
-/// infusing, levelling: data/npcs/services.tsv). Above the ledger, filter chips narrow it to who sells a kind of ware or
-/// offers a service; any chip may match, and each row shows why it matched. Stock, prices and unlocks come from
-/// <see cref="Merchants"/> (the games' ShopLineupParam); item names and icons from the player's own games.
+/// The merchants of each world and everything they sell, in three calm zones: the world tabs over a list of merchants
+/// grouped by the area you first meet them in (game order), a filter drawer that slides open on the left of it, and a
+/// showcase on the right where the focused merchant stands idle in 3D over a short preview of their wares. A click (A)
+/// opens the merchant's own page: a large figure and the full shop, tier by tier (from the start, boss soul trades,
+/// then each unlock), with prices, stock and what is still locked for this character (lords not yet felled), over the
+/// NPC's services (reinforcing, infusing, levelling: data/npcs/services.tsv). The filter's wares and services may each
+/// match (any of them); a matching row shows why. Every button on the page wears one focus look (a gold bar, a raised
+/// ground, a slight lift), and hovering focuses, so mouse, keys and pad see the same. Stock, prices and unlocks come
+/// from <see cref="Merchants"/> (the games' ShopLineupParam); item names and icons from the player's own games.
 /// </summary>
 public partial class MerchantsPage : Control
 {
-    const float RowHeight = 58;
+    const float RowHeight = 64, HeaderHeight = 46, DrawerWidth = 290, FocusTime = 0.12f;
 
-    /// <summary>The service chips (soul trades share the goods chip "Boss soul trades").</summary>
-    static readonly ServiceKind[] ServiceChips =
+    /// <summary>The service filters (soul trades share the wares filter "Boss soul trades").</summary>
+    static readonly ServiceKind[] ServiceFilters =
         [ServiceKind.Reinforce, ServiceKind.Infuse, ServiceKind.Armor, ServiceKind.Repair, ServiceKind.Level, ServiceKind.Estus, ServiceKind.Cleanse];
 
     readonly Roster _roster;
     readonly LauncherSettings _settings;
     Game _game;
     readonly Dictionary<Game, Button> _tabs = new();
-    Label _tally = null!, _wares = null!, _who = null!;
+    Label _summary = null!;
     VBoxContainer _ledger = null!;
     readonly Dictionary<string, Button> _rows = new();
     readonly Dictionary<string, HBoxContainer> _badges = new();
-    readonly Dictionary<Button, Tween> _rowTweens = new();
+    readonly Dictionary<string, Label> _counts = new();
+    readonly List<(Control Header, List<Merchant> Merchants)> _areas = [];
+    readonly Dictionary<Control, Tween> _rowTweens = new();
 
-    // Filters: goods and service chips (any may match), locked stock in or out.
+    // Filters: wares and services (any may match), locked stock in or out; all in the drawer.
     readonly HashSet<GoodsGroup> _goods = [];
     readonly HashSet<ServiceKind> _services = [];
     bool _includeLocked = true;
-    readonly Dictionary<GoodsGroup, FilterChip> _goodsChips = new();
-    readonly Dictionary<ServiceKind, FilterChip> _serviceChips = new();
-    FilterChip _lockedChip = null!;
-    Button _clear = null!;
-    Label _filterSummary = null!, _goodsCaption = null!, _servicesCaption = null!;
+    readonly Dictionary<GoodsGroup, FilterRow> _goodsRows = new();
+    readonly Dictionary<ServiceKind, FilterRow> _serviceRows = new();
+    FilterRow _lockedRow = null!;
+    Button _filterButton = null!, _clear = null!, _clearAll = null!;
+    Label _filterText = null!, _shownCount = null!;
+    Control _drawer = null!;
+    PanelContainer _drawerPanel = null!;
+    ScrollContainer _drawerScroll = null!;
+    GroupHead _goodsHead = null!, _servicesHead = null!;
+    bool _drawerOpen;
+    Tween? _drawerTween;
     Control _empty = null!;
     Tween? _emptyFade;
     bool _reduceMotion;
 
-    // Showcase (right half).
+    // Showcase (right).
     CharacterView _stage = null!;
-    Label _showWhere = null!, _showName = null!, _showStatus = null!, _showNote = null!;
+    Control _showInfo = null!;
+    Label _showWhere = null!, _showName = null!, _showPlace = null!, _showKinds = null!, _showStatus = null!, _showNote = null!;
     HBoxContainer _quickStats = null!, _glimpse = null!;
     Label _glimpseTitle = null!;
     Button _openShop = null!;
     Merchant? _shown;
     Merchant? _pendingPreview;
     int _previewGeneration;
+    Tween? _showFade;
 
     // Merchant page (over everything, on click).
     Control _detail = null!, _main = null!;
@@ -92,37 +104,43 @@ public partial class MerchantsPage : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         try { _reduceMotion = UiSettings.Load().ReduceMotion; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        var body = Ui.HBox(40);
-        var margin = Ui.Margin(body, 96, 30, 72, 24);
+        var page = Ui.VBox(18);
+        var margin = Ui.Margin(page, 64, 26, 56, 20);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
         _main = margin;
 
+        page.AddChild(BuildHeader());
+        var body = Ui.HBox(32);
+        body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        body.AddChild(BuildDrawer());
         body.AddChild(BuildLedger());
         body.AddChild(BuildShowcase());
+        page.AddChild(body);
         AddChild(BuildDetail());
 
         VisibilityChanged += () =>
         {
             if (IsVisibleInTree() && _pendingPreview is { } pending) { _pendingPreview = null; Preview(pending); }
+            if (!IsVisibleInTree()) CloseDrawer(refocus: false, animate: false);
         };
         _roster.Changed += Rebuild;
         InventoryData.Configure(_settings);
         InventoryData.Loaded += OnItemDataLoaded;
         LoadNames();
-        // DSC_NPC_FILTER=rings,spells,reinforce[,locked=0] starts with those chips on (screenshots).
+        // DSC_NPC_FILTER=rings,spells,reinforce[,locked=0] starts with those filters on; DSC_NPC_DRAWER=1 opens the
+        // filter drawer (screenshots).
         if (System.Environment.GetEnvironmentVariable("DSC_NPC_FILTER") is { Length: > 0 } preset)
         {
             var f = MerchantFilter.Parse(preset);
             _goods.UnionWith(f.Goods);
             _services.UnionWith(f.Services);
             _includeLocked = f.IncludeLocked;
-            _lockedChip.Button.SetPressedNoSignal(_includeLocked);
-            _lockedChip.Paint();
-            foreach (var (g, chip) in _goodsChips) { chip.Button.SetPressedNoSignal(_goods.Contains(g)); chip.Paint(); }
-            foreach (var (k, chip) in _serviceChips) { chip.Button.SetPressedNoSignal(_services.Contains(k)); chip.Paint(); }
         }
+        PaintFilterRows();
         Show(_game);
+        if (System.Environment.GetEnvironmentVariable("DSC_NPC_DRAWER") == "1")
+            GetTree().CreateTimer(1.5).Timeout += () => OpenDrawer();
         // DSC_NPC=<merchant id> opens that merchant's page at start (screenshots, with DSC_PAGE=Merchants). The world
         // from ui.json may be applied after _Ready, so the merchant is looked up in every game and its world shown.
         if (System.Environment.GetEnvironmentVariable("DSC_NPC") is { Length: > 0 } open
@@ -170,12 +188,27 @@ public partial class MerchantsPage : Control
         InventoryData.Loaded -= OnItemDataLoaded;
     }
 
+    /// <summary>
+    /// Keys and pad buttons the page keeps for itself: B/Esc close the drawer or the merchant's page; F opens the
+    /// drawer; LB/RB (Q/E) jump between areas in the list, or step merchants in a merchant's page.
+    /// </summary>
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!_detail.Visible || !IsVisibleInTree()) return;
-        if (e.IsActionPressed("ui_cancel")) { CloseDetail(); GetViewport().SetInputAsHandled(); }
-        else if (e.IsActionPressed("ui_page_down") || e is InputEventKey { Pressed: true, Keycode: Key.Right }) { StepDetail(1); GetViewport().SetInputAsHandled(); }
-        else if (e.IsActionPressed("ui_page_up") || e is InputEventKey { Pressed: true, Keycode: Key.Left }) { StepDetail(-1); GetViewport().SetInputAsHandled(); }
+        if (!IsVisibleInTree()) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        bool prev = e.IsActionPressed("nav_prev"), next = e.IsActionPressed("nav_next");
+        if (_detail.Visible)
+        {
+            if (e.IsActionPressed("ui_cancel")) CloseDetail();
+            else if (next || e.IsActionPressed("ui_page_down") || e is InputEventKey { Pressed: true, Keycode: Key.Right }) StepDetail(1);
+            else if (prev || e.IsActionPressed("ui_page_up") || e is InputEventKey { Pressed: true, Keycode: Key.Left }) StepDetail(-1);
+            else return;
+        }
+        else if (_drawerOpen && e.IsActionPressed("ui_cancel")) CloseDrawer();
+        else if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F }) ToggleDrawer();
+        else if (prev || next) StepArea(next ? 1 : -1);
+        else return;
+        GetViewport().SetInputAsHandled();
     }
 
     /// <summary>Item kinds and icons arrive with the inventory's catalogs: refresh what is on screen.</summary>
@@ -224,203 +257,163 @@ public partial class MerchantsPage : Control
         _ => "Item",
     };
 
-    // ---- Ledger -------------------------------------------------------------------------------------------------
+    // ---- The focus look -----------------------------------------------------------------------------------------
 
-    Control BuildLedger()
+    /// <summary>
+    /// The page's one focus look, for list rows, filter rows, tabs and buttons alike: a gold bar on the left over a
+    /// raised ground, and (with <paramref name="lift"/>) a slight lift, eased in 120 ms. Hovering focuses, so the mouse
+    /// shows the same; the launcher's pad frame stays off these (meta own_focus).
+    /// </summary>
+    static void Focusable(Button b, bool lift = true, int margin = 0)
     {
-        var col = Ui.VBox(14);
-        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        col.SizeFlagsStretchRatio = 0.82f;
+        b.FocusMode = FocusModeEnum.All;
+        b.SetMeta("own_focus", true);
+        var clear = new StyleBoxEmpty();
+        clear.SetContentMarginAll(margin);
+        foreach (var state in new[] { "normal", "pressed", "disabled" }) b.AddThemeStyleboxOverride(state, clear);
+        var on = FocusBox(margin);
+        foreach (var state in new[] { "hover", "hover_pressed", "focus" }) b.AddThemeStyleboxOverride(state, on);
+        b.MouseEntered += () => { if (b.FocusMode != FocusModeEnum.None && b.IsVisibleInTree() && !b.Disabled && !b.HasFocus()) b.GrabFocus(); };
+        if (!lift) return;
+        Tween? tween = null;
+        void To(float s)
+        {
+            tween?.Kill();
+            b.PivotOffset = new Vector2(0, b.Size.Y / 2);
+            tween = b.CreateTween();
+            tween.TweenProperty(b, "scale", new Vector2(s, s), FocusTime).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        }
+        b.FocusEntered += () => To(1.012f);
+        b.FocusExited += () => To(1f);
+    }
 
-        var tabs = Ui.HBox(28);
+    static StyleBoxFlat FocusBox(int margin = 0)
+    {
+        var box = LauncherTheme.Box(new Color(0.22f, 0.165f, 0.09f, 0.62f), LauncherTheme.Accent, 0, 2, margin);
+        box.BorderWidthLeft = 3;
+        return box;
+    }
+
+    /// <summary>The shown merchant's row while focus is elsewhere (the drawer, the tabs): the bar alone, quieter.</summary>
+    static StyleBoxFlat ShownBox()
+    {
+        var box = LauncherTheme.Box(new Color(1, 1, 1, 0.025f), new Color(LauncherTheme.Accent, 0.55f), 0, 2, 0);
+        box.BorderWidthLeft = 3;
+        return box;
+    }
+
+    static Label Text(string text, int size, Color color, bool italic = false)
+    {
+        var label = Ui.Label(text, italic ? "ItalicLabel" : "ValueLabel");
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", color);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        return label;
+    }
+
+    static Label Clipped(Label label)
+    {
+        label.ClipText = true;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        return label;
+    }
+
+    static PadGlyph Glyph(PadButton button) => new(button) { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+
+    // ---- Header -------------------------------------------------------------------------------------------------
+
+    /// <summary>The world tabs between their LT / RT glyphs, and a quiet one-line count on the right.</summary>
+    Control BuildHeader()
+    {
+        var row = Ui.HBox(14);
+        row.AddChild(Glyph(PadButton.LT));
         var group = new ButtonGroup();
         foreach (var style in WorldStyle.All)
         {
             var g = style.Game;
             var b = new Button { Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
+            Focusable(b, lift: false, margin: 10);
+            b.AddThemeColorOverride("font_focus_color", LauncherTheme.Bone);
             b.Pressed += () => { Show(g); WorldFocused?.Invoke(g); };
             _tabs[g] = b;
-            tabs.AddChild(b);
+            row.AddChild(b);
         }
-        col.AddChild(tabs);
+        row.AddChild(Glyph(PadButton.RT));
+        _summary = Clipped(Text("", 16, LauncherTheme.TextDim, italic: true));
+        _summary.HorizontalAlignment = HorizontalAlignment.Right;
+        _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(_summary);
+        return row;
+    }
 
-        var head = Ui.HBox(24);
-        var titles = Ui.VBox(0);
-        titles.AddChild(Ui.Label("MERCHANTS", "Caption"));
-        _tally = Ui.Label("", "TitleLabel");
-        titles.AddChild(_tally);
-        head.AddChild(titles);
-        head.AddChild(Ui.Spacer());
-        var waresBox = Ui.VBox(0);
-        waresBox.AddChild(Ui.Label("WARES", "Caption", HorizontalAlignment.Right));
-        _wares = Ui.Label("", "TitleLabel", HorizontalAlignment.Right);
-        waresBox.AddChild(_wares);
-        head.AddChild(waresBox);
-        col.AddChild(head);
+    // ---- Ledger -------------------------------------------------------------------------------------------------
 
-        var line = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.55f), CustomMinimumSize = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore };
-        col.AddChild(line);
-        _who = Ui.Label("", "ItalicLabel");
-        col.AddChild(_who);
+    Control BuildLedger()
+    {
+        var col = Ui.VBox(10);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.CustomMinimumSize = new Vector2(340, 0);
+        col.AddChild(BuildFilterBar());
+        col.AddChild(new ColorRect { Color = new Color(LauncherTheme.Accent, 0.28f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
 
-        col.AddChild(BuildFilters());
-
-        // The ledger, with its empty state laid over it when the chips leave no one.
+        // The list, with its empty state laid over it when the filter leaves no one.
         var area = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _ledger = Ui.VBox(2);
         _ledger.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(_ledger);
+        scroll.AddChild(Ui.Margin(_ledger, 0, 0, 12, 12));
+        _ledger.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
         area.AddChild(scroll);
         area.AddChild(BuildEmpty());
         col.AddChild(area);
         return col;
     }
 
-    static void Chip(Button chip)
-    {
-        chip.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        chip.AddThemeFontSizeOverride("font_size", 11);
-        chip.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
-        chip.AddThemeColorOverride("font_hover_color", LauncherTheme.Text);
-        chip.AddThemeColorOverride("font_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeColorOverride("font_hover_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeColorOverride("font_focus_color", LauncherTheme.Bone);
-        chip.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.Border, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.04f), LauncherTheme.AccentDim, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("pressed", LauncherTheme.Box(new Color(0.2f, 0.15f, 0.08f, 0.85f), LauncherTheme.Accent, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover_pressed", LauncherTheme.Box(new Color(0.24f, 0.17f, 0.09f, 0.9f), LauncherTheme.Accent, 1, 10, 7));
-        var focus = LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.Bone, 1, 10, 7);
-        focus.ExpandMarginLeft = focus.ExpandMarginRight = focus.ExpandMarginTop = focus.ExpandMarginBottom = 2;
-        chip.AddThemeStyleboxOverride("focus", focus);
-    }
-
-    // ---- Filters ------------------------------------------------------------------------------------------------
-
     /// <summary>
-    /// One filter chip: a lit diamond, its name and how many in this world it would show. A toggle button, so mouse,
-    /// keys (Enter, Space) and the pad's A all flip it.
+    /// The one filter control over the list: [Y] Filter and what it holds ("All merchants", "Rings · Reinforce"),
+    /// a clear button while anything is on ([X] Clear), and how many merchants it leaves.
     /// </summary>
-    sealed class FilterChip
+    Control BuildFilterBar()
     {
-        public Button Button = null!;
-        public Label Name = null!, Count = null!;
-        public TextureRect Dot = null!;
-        public ColorRect Rule = null!;
-
-        public void Paint()
-        {
-            bool on = Button.ButtonPressed;
-            Name.AddThemeColorOverride("font_color", on ? LauncherTheme.Bone : LauncherTheme.Text with { A = 0.78f });
-            Count.AddThemeColorOverride("font_color", on ? LauncherTheme.Accent : LauncherTheme.TextDim with { A = 0.8f });
-            Dot.Texture = LauncherTheme.Diamond(7, on ? LauncherTheme.Accent : LauncherTheme.TextDim with { A = 0.45f });
-        }
-    }
-
-    static FilterChip MakeChip(string name, bool on, Action<bool> toggled)
-    {
-        var chip = new FilterChip();
-        var button = chip.Button = new Button
-        {
-            ToggleMode = true, ButtonPressed = on, FocusMode = FocusModeEnum.All, MouseDefaultCursorShape = CursorShape.PointingHand,
-            CustomMinimumSize = new Vector2(0, 30),
-        };
-        Chip(button);
-        var line = Ui.HBox(7);
+        var bar = Ui.HBox(8);
+        var button = _filterButton = new Button { MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44), TooltipText = "Filter by wares and services (Y on a pad, F on keys)" };
+        Focusable(button, lift: false);
+        var line = Ui.HBox(10);
         line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        line.OffsetLeft = 11;
-        line.OffsetRight = -11;
-        line.Alignment = BoxContainer.AlignmentMode.Center;
+        line.OffsetLeft = 12;
+        line.OffsetRight = -8;
         line.MouseFilter = MouseFilterEnum.Ignore;
-        chip.Dot = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(8, 0), MouseFilter = MouseFilterEnum.Ignore };
-        chip.Name = Ui.Label(name.ToUpperInvariant(), "Caption");
-        chip.Name.AddThemeFontOverride("font", LauncherTheme.Display);
-        chip.Name.AddThemeFontSizeOverride("font_size", 12);
-        chip.Name.VerticalAlignment = VerticalAlignment.Center;
-        chip.Count = Ui.Label("", "Caption");
-        // The name's face, so the figures stand on the caps' baseline (the serif's old-style figures sank below it).
-        chip.Count.AddThemeFontOverride("font", LauncherTheme.Display);
-        chip.Count.AddThemeFontSizeOverride("font_size", 12);
-        chip.Count.VerticalAlignment = VerticalAlignment.Center;
-        // A hairline between the name and its count, so "RINGS 4" never reads as one word.
-        var rule = chip.Rule = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.3f), CustomMinimumSize = new Vector2(1, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        foreach (var c in new Control[] { chip.Dot, chip.Name, rule, chip.Count }) { c.MouseFilter = MouseFilterEnum.Ignore; line.AddChild(c); }
+        line.AddChild(Glyph(PadButton.Y));
+        var title = Text("Filter", 17, LauncherTheme.Bone);
+        title.AddThemeFontOverride("font", LauncherTheme.Display);
+        line.AddChild(title);
+        line.AddChild(new ColorRect { Color = new Color(LauncherTheme.Accent, 0.35f), CustomMinimumSize = new Vector2(1, 16), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+        _filterText = Clipped(Text("All merchants", 17, LauncherTheme.TextDim));
+        _filterText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        line.AddChild(_filterText);
         button.AddChild(line);
-        // The button is no container: it takes its width from the line inside it.
-        void Fit() => button.CustomMinimumSize = new Vector2(line.GetCombinedMinimumSize().X + 22, 30);
-        line.MinimumSizeChanged += Fit;
-        button.Ready += Fit;
-        button.Toggled += pressed => { chip.Paint(); toggled(pressed); };
-        chip.Paint();
-        return chip;
-    }
+        button.Pressed += ToggleDrawer;
+        bar.AddChild(button);
 
-    /// <summary>"1 SERVICE", "4 SERVICES": a caption count with its noun.</summary>
-    static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "S")}";
+        var clear = _clear = new Button { MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(92, 44), TooltipText = "Clear the filter (X on a pad)" };
+        Focusable(clear, lift: false);
+        var cl = Ui.HBox(8);
+        cl.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        cl.OffsetLeft = 12;
+        cl.MouseFilter = MouseFilterEnum.Ignore;
+        cl.AddChild(Glyph(PadButton.X));
+        cl.AddChild(Text("Clear", 16, LauncherTheme.Text));
+        clear.AddChild(cl);
+        clear.Pressed += ClearFilters;
+        bar.AddChild(clear);
 
-    static Label GroupCaption(string text)
-    {
-        var label = Ui.Label(text, "Caption");
-        label.AddThemeFontSizeOverride("font_size", 10);
-        label.AddThemeColorOverride("font_color", new Color(LauncherTheme.Accent, 0.75f));
-        label.VerticalAlignment = VerticalAlignment.Center;
-        label.CustomMinimumSize = new Vector2(0, 30);
-        return label;
-    }
-
-    Control BuildFilters()
-    {
-        var box = Ui.VBox(6);
-        // Two rows of chips, each under its own caption in a fixed column: what they sell, what they do.
-        HFlowContainer Group(string caption, out Label label)
-        {
-            var row = Ui.HBox(10);
-            label = GroupCaption(caption);
-            label.CustomMinimumSize = new Vector2(64, 30);
-            label.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-            row.AddChild(label);
-            var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            flow.AddThemeConstantOverride("h_separation", 6);
-            flow.AddThemeConstantOverride("v_separation", 6);
-            row.AddChild(flow);
-            box.AddChild(row);
-            return flow;
-        }
-        var flow = Group("SELLS", out _goodsCaption);
-        foreach (var g in Enum.GetValues<GoodsGroup>())
-        {
-            var chip = MakeChip(MerchantFilter.Title(g), _goods.Contains(g), on => { if (on) _goods.Add(g); else _goods.Remove(g); ApplyFilter(); });
-            _goodsChips[g] = chip;
-            flow.AddChild(chip.Button);
-        }
-        var serves = Group("SERVES", out _servicesCaption);
-        foreach (var s in ServiceChips)
-        {
-            var chip = MakeChip(MerchantFilter.Title(s), _services.Contains(s), on => { if (on) _services.Add(s); else _services.Remove(s); ApplyFilter(); });
-            _serviceChips[s] = chip;
-            serves.AddChild(chip.Button);
-        }
-
-        var foot = Ui.HBox(10);
-        _filterSummary = Ui.Label("", "Caption");
-        _filterSummary.AddThemeFontSizeOverride("font_size", 10);
-        _filterSummary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _filterSummary.VerticalAlignment = VerticalAlignment.Center;
-        _filterSummary.ClipText = true;
-        _filterSummary.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        foot.AddChild(_filterSummary);
-        _lockedChip = MakeChip("Include locked stock", _includeLocked, on => { _includeLocked = on; ApplyFilter(); });
-        _lockedChip.Rule.Visible = false;  // a toggle, not a filter: no count, so it ends at its name
-        _lockedChip.Button.TooltipText = "Count wares and services still waiting on a lord this character has not felled (Y on a pad).";
-        foot.AddChild(_lockedChip.Button);
-        _clear = new Button { Text = "CLEAR", MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All, TooltipText = "Clear every filter (X on a pad)" };
-        Chip(_clear);
-        _clear.CustomMinimumSize = new Vector2(0, 30);
-        _clear.Pressed += ClearFilters;
-        foot.AddChild(_clear);
-        box.AddChild(foot);
-        return box;
+        _shownCount = Text("", 15, LauncherTheme.TextDim);
+        _shownCount.HorizontalAlignment = HorizontalAlignment.Right;
+        _shownCount.CustomMinimumSize = new Vector2(0, 0);
+        bar.AddChild(_shownCount);
+        return bar;
     }
 
     Control BuildEmpty()
@@ -437,34 +430,251 @@ public partial class MerchantsPage : Control
         title.AddThemeFontSizeOverride("font_size", 22);
         title.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         box.AddChild(title);
-        box.AddChild(Ui.Label("Try another chip, or clear the filters.", "Caption", HorizontalAlignment.Center));
+        var hint = Text("Change the filter, or clear it.", 16, LauncherTheme.TextDim);
+        hint.HorizontalAlignment = HorizontalAlignment.Center;
+        box.AddChild(hint);
         box.Visible = false;
         _empty = box;
         return box;
     }
 
+    // ---- Filter drawer ------------------------------------------------------------------------------------------
+
+    /// <summary>One filter in the drawer: a lit diamond, its name, how many merchants here it would show, a check.</summary>
+    sealed class FilterRow
+    {
+        public Button Button = null!;
+        public Label Name = null!, Count = null!, Check = null!;
+        public TextureRect Dot = null!;
+
+        public void Paint(bool on)
+        {
+            Button.SetPressedNoSignal(on);
+            Name.AddThemeColorOverride("font_color", on ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.85f));
+            Count.AddThemeColorOverride("font_color", on ? LauncherTheme.Accent : LauncherTheme.TextDim);
+            Dot.Texture = LauncherTheme.Diamond(8, on ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.45f));
+            Check.Text = on ? "✓" : "";
+        }
+    }
+
+    static FilterRow MakeFilterRow(string name, Action pressed)
+    {
+        var row = new FilterRow();
+        var button = row.Button = new Button { ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(0, 38), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Focusable(button);
+        var line = Ui.HBox(10);
+        line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        line.OffsetLeft = 14;
+        line.OffsetRight = -10;
+        line.MouseFilter = MouseFilterEnum.Ignore;
+        row.Dot = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(10, 0), MouseFilter = MouseFilterEnum.Ignore };
+        line.AddChild(row.Dot);
+        row.Name = Clipped(Text(name, 16, LauncherTheme.Text));
+        row.Name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        line.AddChild(row.Name);
+        row.Count = Text("", 15, LauncherTheme.TextDim);
+        row.Count.HorizontalAlignment = HorizontalAlignment.Right;
+        line.AddChild(row.Count);
+        row.Check = Text("", 16, LauncherTheme.Accent);
+        row.Check.CustomMinimumSize = new Vector2(16, 0);
+        row.Check.HorizontalAlignment = HorizontalAlignment.Center;
+        line.AddChild(row.Check);
+        button.AddChild(line);
+        button.Pressed += pressed;
+        return row;
+    }
+
+    /// <summary>A collapsible group's heading in the drawer: "▾ Wares", and how many of it are on.</summary>
+    sealed class GroupHead
+    {
+        public Button Button = null!;
+        public Label Chevron = null!, On = null!;
+        public VBoxContainer List = null!;
+        public bool Open = true;
+
+        public void Paint() => Chevron.Text = Open ? "▾" : "▸";
+    }
+
+    static GroupHead MakeGroup(string title, VBoxContainer into)
+    {
+        var head = new GroupHead();
+        var button = head.Button = new Button { MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(0, 36), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Focusable(button, lift: false);
+        var line = Ui.HBox(8);
+        line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        line.OffsetLeft = 12;
+        line.OffsetRight = -10;
+        line.MouseFilter = MouseFilterEnum.Ignore;
+        head.Chevron = Text("▾", 14, LauncherTheme.Accent);
+        head.Chevron.CustomMinimumSize = new Vector2(12, 0);
+        line.AddChild(head.Chevron);
+        var name = Text(title, 16, LauncherTheme.Accent);
+        name.AddThemeFontOverride("font", LauncherTheme.Display);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        line.AddChild(name);
+        head.On = Text("", 14, LauncherTheme.Accent, italic: true);
+        line.AddChild(head.On);
+        button.AddChild(line);
+        into.AddChild(button);
+        head.List = Ui.VBox(1);
+        into.AddChild(head.List);
+        button.Pressed += () =>
+        {
+            head.Open = !head.Open;
+            head.List.Visible = head.Open;
+            head.Paint();
+        };
+        return head;
+    }
+
+    /// <summary>
+    /// The filter drawer, left of the list: two collapsible groups (Wares, Services) of toggle rows, then locked
+    /// stock in or out and Clear all. Closed it takes no room; it slides open to <see cref="DrawerWidth"/>.
+    /// </summary>
+    Control BuildDrawer()
+    {
+        _drawer = new Control { Visible = false, ClipContents = true, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Stop };
+        var panel = _drawerPanel = new PanelContainer();
+        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
+        panel.OffsetRight = DrawerWidth;
+        var bg = LauncherTheme.Box(new Color(0.085f, 0.075f, 0.06f, 0.94f), new Color(LauncherTheme.Accent, 0.3f), 0, 3, 0);
+        bg.BorderWidthRight = 1;
+        panel.AddThemeStyleboxOverride("panel", bg);
+        _drawer.AddChild(panel);
+
+        var scroll = _drawerScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        panel.AddChild(scroll);
+        var col = Ui.VBox(2);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(Ui.Margin(col, 10, 16, 14, 16));
+        col.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+        var title = Text("Filter", 22, LauncherTheme.Bone);
+        title.AddThemeFontOverride("font", LauncherTheme.Display);
+        col.AddChild(Ui.Margin(title, 12, 0, 0, 0));
+        var hint = Text("Shows merchants offering any of these", 15, LauncherTheme.TextDim, italic: true);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(Ui.Margin(hint, 12, 0, 0, 10));
+
+        _goodsHead = MakeGroup("Wares", col);
+        foreach (var g in Enum.GetValues<GoodsGroup>())
+        {
+            var row = MakeFilterRow(MerchantFilter.Title(g), () => { if (!_goods.Remove(g)) _goods.Add(g); FilterChanged(); });
+            _goodsRows[g] = row;
+            _goodsHead.List.AddChild(row.Button);
+        }
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
+        _servicesHead = MakeGroup("Services", col);
+        foreach (var s in ServiceFilters)
+        {
+            var row = MakeFilterRow(MerchantFilter.Title(s), () => { if (!_services.Remove(s)) _services.Add(s); FilterChanged(); });
+            _serviceRows[s] = row;
+            _servicesHead.List.AddChild(row.Button);
+        }
+
+        col.AddChild(Ui.Margin(new ColorRect { Color = new Color(LauncherTheme.Accent, 0.22f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore }, 12, 12, 0, 8));
+        _lockedRow = MakeFilterRow("Include locked stock", () => { _includeLocked = !_includeLocked; FilterChanged(); });
+        _lockedRow.Button.TooltipText = "Count wares and services still waiting on a lord this character has not felled.";
+        col.AddChild(_lockedRow.Button);
+        var clearAll = _clearAll = new Button { MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(0, 38), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Focusable(clearAll);
+        var cl = Ui.HBox(10);
+        cl.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        cl.OffsetLeft = 14;
+        cl.MouseFilter = MouseFilterEnum.Ignore;
+        cl.AddChild(Glyph(PadButton.X));
+        cl.AddChild(Text("Clear all", 16, LauncherTheme.Text));
+        clearAll.AddChild(cl);
+        clearAll.Pressed += ClearFilters;
+        col.AddChild(clearAll);
+        return _drawer;
+    }
+
+    void PaintFilterRows()
+    {
+        foreach (var (g, row) in _goodsRows) row.Paint(_goods.Contains(g));
+        foreach (var (s, row) in _serviceRows) row.Paint(_services.Contains(s));
+        _lockedRow.Paint(_includeLocked);
+        _goodsHead.On.Text = _goods.Count > 0 ? $"{_goods.Count} on" : "";
+        _servicesHead.On.Text = _services.Count > 0 ? $"{_services.Count} on" : "";
+    }
+
+    void FilterChanged()
+    {
+        PaintFilterRows();
+        ApplyFilter();
+    }
+
+    void ToggleDrawer()
+    {
+        if (_drawerOpen) CloseDrawer();
+        else OpenDrawer();
+    }
+
+    void OpenDrawer()
+    {
+        if (_drawerOpen || _detail.Visible || !IsVisibleInTree()) return;
+        _drawerOpen = true;
+        _clear.Visible = false;
+        _drawerTween?.Kill();
+        _drawer.Visible = true;
+        if (_reduceMotion) _drawer.CustomMinimumSize = new Vector2(DrawerWidth, 0);
+        else
+        {
+            _drawerTween = CreateTween().SetParallel();
+            _drawerTween.TweenProperty(_drawer, "custom_minimum_size:x", DrawerWidth, 0.2f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            _drawerPanel.Modulate = new Color(1, 1, 1, 0);
+            _drawerTween.TweenProperty(_drawerPanel, "modulate:a", 1f, 0.2f);
+        }
+        // Focus lands once the drawer has its size, so the scroll box opens at its top, not wherever a zero-height layout put it.
+        _drawerScroll.ScrollVertical = 0;
+        GetTree().CreateTimer(0.05).Timeout += () => { if (!_drawerOpen) return; _drawerScroll.ScrollVertical = 0; FirstDrawerRow()?.GrabFocus(); };
+    }
+
+    void CloseDrawer(bool refocus = true, bool animate = true)
+    {
+        if (!_drawerOpen) return;
+        _drawerOpen = false;
+        _clear.Visible = FiltersActive;
+        _drawerTween?.Kill();
+        bool focusInside = GetViewport()?.GuiGetFocusOwner() is { } f && _drawer.IsAncestorOf(f);
+        if (!animate || _reduceMotion)
+        {
+            _drawer.CustomMinimumSize = Vector2.Zero;
+            _drawer.Visible = false;
+        }
+        else
+        {
+            _drawerTween = CreateTween();
+            _drawerTween.TweenProperty(_drawer, "custom_minimum_size:x", 0f, 0.16f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+            _drawerTween.TweenCallback(Callable.From(() => _drawer.Visible = false));
+        }
+        if (refocus && focusInside) ListFocus()?.GrabFocus();
+    }
+
+    Control? FirstDrawerRow() =>
+        _goodsRows.Values.Concat(_serviceRows.Values).Select(r => r.Button).FirstOrDefault(b => b.Visible && b.IsVisibleInTree()) ?? _goodsHead.Button;
+
+    /// <summary>The row of the merchant on the stage, or the filter button when the list is empty.</summary>
+    Control? ListFocus() =>
+        _shown != null && _rows.TryGetValue(_shown.Id, out var row) && row.Visible && row.GetMeta("on", true).AsBool() ? row : _filterButton;
+
+    // ---- Filtering ----------------------------------------------------------------------------------------------
+
     MerchantFilter CurrentFilter => new(_goods.ToHashSet(), _services.ToHashSet(), _includeLocked);
 
     void ClearFilters()
     {
+        if (_goods.Count == 0 && _services.Count == 0 && _includeLocked) return;
         _goods.Clear();
         _services.Clear();
-        foreach (var chip in _goodsChips.Values.Concat(_serviceChips.Values))
-        {
-            chip.Button.SetPressedNoSignal(false);
-            chip.Paint();
-        }
-        ApplyFilter();
+        _includeLocked = true;
+        FilterChanged();
     }
 
-    void ToggleLocked()
-    {
-        _lockedChip.Button.ButtonPressed = !_lockedChip.Button.ButtonPressed;  // Toggled paints it and applies
-    }
+    bool FiltersActive => _goods.Count > 0 || _services.Count > 0 || !_includeLocked;
 
-    bool FiltersActive => _goods.Count > 0 || _services.Count > 0;
-
-    /// <summary>The merchants the chips leave, in ledger order.</summary>
+    /// <summary>The merchants the filter leaves, in list order.</summary>
     List<Merchant> Shown()
     {
         var filter = CurrentFilter;
@@ -473,9 +683,9 @@ public partial class MerchantsPage : Control
     }
 
     /// <summary>
-    /// Narrows (or widens) the ledger to what the chips ask for: rows fold away or open up rather than jump, each
-    /// surviving row shows why it matched, the chips their counts, and the stage moves to the first match if the
-    /// merchant it showed is gone.
+    /// Narrows (or widens) the list to what the filter asks for: rows and empty areas fold away or open up rather than
+    /// jump, each surviving row shows why it matched, the drawer its counts, and the stage moves to the first match if
+    /// the merchant it showed is gone.
     /// </summary>
     void ApplyFilter(bool animate = true)
     {
@@ -487,77 +697,77 @@ public partial class MerchantsPage : Control
         var matches = new List<Merchant>();
         bool motion = animate && !_reduceMotion;
         int appear = 0;
-        foreach (var m in list)
+        foreach (var (header, merchants) in _areas)
         {
-            if (!_rows.TryGetValue(m.Id, out var row)) continue;
-            bool match = filter.Matches(m, open);
-            FillBadges(m, filter, open);
-            if (match) matches.Add(m);
-            bool was = row.Visible && row.GetMeta("on", true).AsBool();
-            SetRowShown(row, match, motion, match && !was ? appear++ : 0);
+            bool any = false;
+            foreach (var m in merchants)
+            {
+                if (!_rows.TryGetValue(m.Id, out var row)) continue;
+                bool match = filter.Matches(m, open);
+                FillBadges(m, filter, open);
+                if (match) { matches.Add(m); any = true; }
+                bool was = row.Visible && row.GetMeta("on", true).AsBool();
+                SetShown(row, RowHeight, match, motion, match && !was ? appear++ : 0);
+            }
+            SetShown(header, HeaderHeight, any, motion, 0);
         }
 
-        // Chips: how many merchants each would show here; none at all hides it.
-        foreach (var (g, chip) in _goodsChips)
+        // Drawer rows: how many merchants each would show here; none at all hides it (unless it is on).
+        foreach (var (g, row) in _goodsRows)
         {
             int n = list.Count(m => MerchantFilter.Offers(m, g, open, _includeLocked));
-            chip.Count.Text = n.ToString();
-            chip.Button.Visible = n > 0 || chip.Button.ButtonPressed;
-            chip.Button.TooltipText = g == GoodsGroup.Spells
+            row.Count.Text = n.ToString();
+            row.Button.Visible = n > 0 || _goods.Contains(g);
+            row.Button.TooltipText = g == GoodsGroup.Spells
                 ? string.Join("  ·  ", MerchantFilter.Schools(list, open, _includeLocked).Select(x => $"{MerchantFilter.Title(x.School)} {x.Count}")) + $"\n{n} merchants teach spells here"
                 : $"{n} merchants here sell {MerchantFilter.Title(g).ToLowerInvariant()}";
         }
-        foreach (var (s, chip) in _serviceChips)
+        foreach (var (s, row) in _serviceRows)
         {
             int n = list.Count(m => MerchantFilter.Offers(m, s, open, _includeLocked));
-            chip.Count.Text = n.ToString();
-            chip.Button.Visible = n > 0 || chip.Button.ButtonPressed;
-            chip.Button.TooltipText = string.Join("\n", list.SelectMany(m => m.Services.Where(x => x.Kind == s)
+            row.Count.Text = n.ToString();
+            row.Button.Visible = n > 0 || _services.Contains(s);
+            row.Button.TooltipText = string.Join("\n", list.SelectMany(m => m.Services.Where(x => x.Kind == s)
                 .Select(x => $"{m.Name}: {x.Name}{(x.Max.Length > 0 ? $" ({x.Max})" : "")}")));
         }
-        _servicesCaption.GetParent<Control>().Visible = _serviceChips.Values.Any(c => c.Button.Visible);
-        _clear.Disabled = !filter.Active;
-        _clear.Modulate = new Color(1, 1, 1, filter.Active ? 1 : 0.35f);
-        _clear.FocusMode = filter.Active ? FocusModeEnum.All : FocusModeEnum.None;
+        _servicesHead.Button.Visible = _serviceRows.Values.Any(r => r.Button.Visible);
+        _servicesHead.List.Visible = _servicesHead.Button.Visible && _servicesHead.Open;
+        _clearAll.Disabled = !FiltersActive;
+        _clearAll.Modulate = new Color(1, 1, 1, FiltersActive ? 1 : 0.4f);
 
-        // The line under the chips: what is shown, and the spell schools when spells are asked for.
-        if (!filter.Active) _filterSummary.Text = "CHOOSE WHAT YOU ARE LOOKING FOR  ·  ANY CHIP MAY MATCH";
-        else
-        {
-            var asked = filter.Goods.Order().Select(MerchantFilter.Title).Concat(filter.Services.Order().Select(MerchantFilter.Title));
-            string text = $"{matches.Count} OF {list.Count}  ·  {string.Join(" OR ", asked).ToUpperInvariant()}";
-            if (filter.Goods.Contains(GoodsGroup.Spells))
-                text += "  ·  " + string.Join("  ", MerchantFilter.Schools(matches, open, _includeLocked).Select(x => $"{MerchantFilter.Title(x.School).ToUpperInvariant()} {x.Count}"));
-            _filterSummary.Text = text;
-        }
-        _filterSummary.AddThemeColorOverride("font_color", filter.Active ? LauncherTheme.Accent : LauncherTheme.TextDim);
+        // The filter button: what it holds; spells by school when spells are asked for.
+        string text = filter.Summary;
+        if (filter.Goods.Contains(GoodsGroup.Spells))
+            text += "  (" + string.Join(", ", MerchantFilter.Schools(matches, open, _includeLocked).Select(x => $"{MerchantFilter.Title(x.School)} {x.Count}")) + ")";
+        _filterText.Text = text;
+        _filterText.AddThemeColorOverride("font_color", FiltersActive ? LauncherTheme.Accent : LauncherTheme.TextDim);
+        _clear.Visible = FiltersActive && !_drawerOpen;  // the open drawer has its own Clear all
+        _shownCount.Text = FiltersActive ? $"{matches.Count} of {list.Count}" : "";
 
         ShowEmpty(matches.Count == 0 && list.Count > 0, motion);
         if (matches.Count > 0 && (_shown == null || _shown.Game != _game || matches.All(m => m.Id != _shown.Id))) Preview(matches[0]);
         Highlight();
-        // Focus on a row that folded away moves to the first match (or to the chips when nothing matches).
+        // Focus on a row that folded away moves to the first match (or to the filter button when nothing matches).
         if (GetViewport()?.GuiGetFocusOwner() is Button focused && _rows.ContainsValue(focused) && !focused.GetMeta("on", true).AsBool())
         {
             if (matches.Count > 0 && _rows.TryGetValue(matches[0].Id, out var first)) first.GrabFocus();
-            else FirstChip()?.GrabFocus();
+            else _filterButton.GrabFocus();
         }
     }
 
-    Control? FirstChip() => _goodsChips.Values.Concat(_serviceChips.Values).Select(c => c.Button).FirstOrDefault(b => b.Visible);
-
-    void SetRowShown(Button row, bool on, bool animate, int order)
+    void SetShown(Control row, float height, bool on, bool animate, int order)
     {
         if (_rowTweens.Remove(row, out var old) && old.IsValid()) old.Kill();
         row.SetMeta("on", on);
-        row.FocusMode = on ? FocusModeEnum.All : FocusModeEnum.None;
+        if (row is Button b) b.FocusMode = on ? FocusModeEnum.All : FocusModeEnum.None;
         if (!animate)
         {
             row.Visible = on;
-            row.CustomMinimumSize = new Vector2(0, on ? RowHeight : 0);
+            row.CustomMinimumSize = new Vector2(0, on ? height : 0);
             row.Modulate = Colors.White;
             return;
         }
-        if (on && row.Visible && row.CustomMinimumSize.Y >= RowHeight && row.Modulate.A >= 1) return;
+        if (on && row.Visible && row.CustomMinimumSize.Y >= height && row.Modulate.A >= 1) return;
         if (!on && !row.Visible) return;
         if (on && !row.Visible)
         {
@@ -567,9 +777,9 @@ public partial class MerchantsPage : Control
         }
         var t = row.CreateTween().SetParallel();
         double delay = on ? Math.Min(order, 10) * 0.025 : 0;
-        t.TweenProperty(row, "custom_minimum_size:y", on ? RowHeight : 0f, on ? 0.26f : 0.22f)
+        t.TweenProperty(row, "custom_minimum_size:y", on ? height : 0f, on ? 0.24f : 0.2f)
             .SetTrans(Tween.TransitionType.Cubic).SetEase(on ? Tween.EaseType.Out : Tween.EaseType.InOut).SetDelay(delay);
-        t.TweenProperty(row, "modulate:a", on ? 1f : 0f, on ? 0.3f : 0.14f).SetDelay(on ? delay + 0.06 : 0);
+        t.TweenProperty(row, "modulate:a", on ? 1f : 0f, on ? 0.28f : 0.14f).SetDelay(on ? delay + 0.06 : 0);
         if (!on) t.Chain().TweenCallback(Callable.From(() => row.Visible = false));
         _rowTweens[row] = t;
     }
@@ -594,7 +804,10 @@ public partial class MerchantsPage : Control
         }
     }
 
-    /// <summary>Small pills on a row saying why it matched: "RINGS 3", "SPELLS 12", "REINFORCE +15".</summary>
+    /// <summary>
+    /// The right side of a row: with a filter on, why it matched ("Rings 2", "Reinforce +10"); otherwise how many
+    /// wares (or services) they have.
+    /// </summary>
     void FillBadges(Merchant merchant, MerchantFilter filter, Func<ShopLine, bool> open)
     {
         if (!_badges.TryGetValue(merchant.Id, out var box)) return;
@@ -604,22 +817,18 @@ public partial class MerchantsPage : Control
             box.AddChild(Badge(count > 0 ? $"{label} {count}" : label));
         if (reasons.Count > 3) box.AddChild(Badge($"+{reasons.Count - 3}"));
         box.Visible = reasons.Count > 0;
+        if (_counts.TryGetValue(merchant.Id, out var total)) total.Visible = reasons.Count == 0;
     }
 
     static Control Badge(string text)
     {
         var pill = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        var box = LauncherTheme.Box(new Color(LauncherTheme.Accent, 0.1f), new Color(LauncherTheme.Accent, 0.45f), 1, 9, 0);
-        box.ContentMarginLeft = box.ContentMarginRight = 8;
-        box.ContentMarginTop = 2;
-        box.ContentMarginBottom = 1;
+        var box = LauncherTheme.Box(new Color(LauncherTheme.Accent, 0.12f), new Color(LauncherTheme.Accent, 0.4f), 1, 10, 0);
+        box.ContentMarginLeft = box.ContentMarginRight = 9;
+        box.ContentMarginTop = 1;
+        box.ContentMarginBottom = 2;
         pill.AddThemeStyleboxOverride("panel", box);
-        var label = Ui.Label(text.ToUpperInvariant(), "Caption");
-        label.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        label.AddThemeFontSizeOverride("font_size", 9);
-        label.AddThemeColorOverride("font_color", LauncherTheme.Accent);
-        label.MouseFilter = MouseFilterEnum.Ignore;
-        pill.AddChild(label);
+        pill.AddChild(Text(text, 14, LauncherTheme.Accent));
         return pill;
     }
 
@@ -629,12 +838,39 @@ public partial class MerchantsPage : Control
         if (_startMerchant is { } start) game = start.Game;
         if (_game != game) CloseDetail();
         _game = game;
-        if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
+        foreach (var (g, tab) in _tabs) tab.SetPressedNoSignal(g == game);  // no signal, so the group does not unpress the others itself
         Rebuild();
         if (_startMerchant is { } again && !_detail.Visible) Callable.From(() => OpenDetail(again)).CallDeferred();
     }
 
-    IReadOnlyList<Merchant> List => Merchants.For(_game);
+    /// <summary>LT / RT: the next or previous world, as its tab would.</summary>
+    void StepWorld(int dir)
+    {
+        var games = WorldStyle.All.Select(s => s.Game).ToList();
+        int i = games.IndexOf(_game);
+        var next = games[((i < 0 ? 0 : i) + dir + games.Count) % games.Count];
+        CloseDrawer(refocus: false, animate: false);
+        Show(next);
+        WorldFocused?.Invoke(next);
+    }
+
+    /// <summary>LB / RB: the first merchant of the next or previous area the filter leaves.</summary>
+    void StepArea(int dir)
+    {
+        var shown = Shown();
+        if (shown.Count == 0) return;
+        var current = GetViewport().GuiGetFocusOwner() is Button b && _rows.FirstOrDefault(r => r.Value == b).Key is { } id
+            ? shown.FirstOrDefault(m => m.Id == id) : _shown;
+        var areas = shown.Select(m => Merchants.PlaceOf(m).Area).Distinct().ToList();
+        int i = current == null ? -1 : areas.IndexOf(Merchants.PlaceOf(current).Area);
+        string area = areas[i < 0 ? 0 : (i + dir + areas.Count) % areas.Count];
+        var target = shown.First(m => Merchants.PlaceOf(m).Area == area);
+        CloseDrawer(refocus: false);
+        if (_rows.TryGetValue(target.Id, out var row)) row.GrabFocus();
+    }
+
+    /// <summary>This world's merchants, area by area in the order of play (and in the file's order within an area).</summary>
+    IReadOnlyList<Merchant> List => Merchants.For(_game).OrderBy(m => Merchants.PlaceOf(m).Order).ToList();
     HashSet<string> Felled => _roster.Of(_game)?.Character.BossesDefeated.ToHashSet() ?? [];
 
     /// <summary>A line is on sale for this character: no lord stands in its way (other conditions the save can't tell).</summary>
@@ -648,25 +884,31 @@ public partial class MerchantsPage : Control
         _ledger.QueueFreeChildren();
         _rows.Clear();
         _badges.Clear();
+        _counts.Clear();
+        _areas.Clear();
         var list = List;
         var felled = Felled;
         int wares = list.Sum(m => m.Stock.Count);
         int locked = list.Sum(m => m.Stock.Count(l => !Open(l, felled)));
-        _tally.Text = list.Count.ToString();
-        _wares.Text = wares.ToString("N0");
-        _who.Text = $"{_roster.Home?.Character.Name ?? "Your character"} in {WorldStyle.For(_game).Realm}  ·  "
-                    + (locked == 0 ? "every lord-bound ware unlocked" : $"{locked} wares still wait on a lord");
+        _summary.Text = $"{list.Count} merchants  ·  {wares:N0} wares  ·  "
+                        + (locked == 0 ? "none locked" : $"{locked} locked");
 
         if (list.Count == 0)
         {
             _ledger.AddChild(Ui.Label("No merchants listed. Reinstall the launcher to restore them.", "DimLabel"));
             return;
         }
-        for (int i = 0; i < list.Count; i++)
+        foreach (var area in list.GroupBy(m => Merchants.PlaceOf(m).Area))
         {
-            var row = Row(list[i], i + 1);
-            _rows[list[i].Id] = row;
-            _ledger.AddChild(row);
+            var header = AreaHeader(area.Key);
+            _ledger.AddChild(header);
+            _areas.Add((header, area.ToList()));
+            foreach (var m in area)
+            {
+                var row = Row(m);
+                _rows[m.Id] = row;
+                _ledger.AddChild(row);
+            }
         }
         Ui.EnterPage(_ledger, reduceMotion: true);
         ApplyFilter(animate: false);
@@ -674,95 +916,89 @@ public partial class MerchantsPage : Control
         else if (Shown() is { Count: > 0 } shown) Preview(shown[0]);
     }
 
-    /// <summary>One ledger line: number, sigil, name over where you meet them, why it matched, the count of wares. A button, for mouse, keys and pad.</summary>
-    Button Row(Merchant merchant, int number)
+    /// <summary>An area's heading in the list: its name in the display face, and a hairline to the edge.</summary>
+    static Control AreaHeader(string area)
+    {
+        var box = new Control { CustomMinimumSize = new Vector2(0, HeaderHeight), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        var line = Ui.HBox(12);
+        line.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        line.OffsetTop = -30;
+        line.OffsetBottom = -4;
+        line.OffsetLeft = 14;
+        line.MouseFilter = MouseFilterEnum.Ignore;
+        var name = Text(area, 16, LauncherTheme.Accent);
+        name.AddThemeFontOverride("font", LauncherTheme.Display);
+        line.AddChild(name);
+        var rule = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.18f), CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        line.AddChild(rule);
+        box.AddChild(line);
+        return box;
+    }
+
+    /// <summary>
+    /// One list row: the name, one short line (the rest of the place and where they move on to, or their note), and on
+    /// the right why it matched the filter, or how many wares they have. A button, for mouse, keys and pad.
+    /// </summary>
+    Button Row(Merchant merchant)
     {
         var row = new Button
         {
             CustomMinimumSize = new Vector2(0, RowHeight), SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true,
-            MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All, TooltipText = "",
+            MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "",
         };
-        var clear = new StyleBoxEmpty();
-        row.AddThemeStyleboxOverride("normal", clear);
-        row.AddThemeStyleboxOverride("pressed", clear);
-        row.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.035f), null, 0, 1, 0));
-        row.AddThemeStyleboxOverride("focus", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.AccentDim, 1, 1, 0));
+        Focusable(row);
+        // Keep left / right in the list: A opens the shop, so the showcase's button is for the mouse.
+        row.FocusNeighborRight = row.FocusNeighborLeft = new NodePath(".");
 
-        var line = Ui.HBox(16);
+        var line = Ui.HBox(14);
         line.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
-        line.OffsetLeft = 14;
+        line.OffsetLeft = 18;
         line.OffsetRight = -14;
         line.OffsetBottom = RowHeight;  // laid out at full height; a folding row clips it
         line.MouseFilter = MouseFilterEnum.Ignore;
         row.AddChild(line);
 
-        var num = Ui.Label(number.ToString("00"), "Caption");
-        num.CustomMinimumSize = new Vector2(26, 0);
-        num.VerticalAlignment = VerticalAlignment.Center;
-        num.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
-        line.AddChild(num);
-
-        bool trades = merchant.Stock.Any(l => l.Trade);
-        var sigil = new TextureRect
-        {
-            Texture = LauncherTheme.Diamond(10, trades ? LauncherTheme.Accent
-                : merchant.Stock.Count == 0 ? new Color(LauncherTheme.Accent, 0.5f) : new Color(LauncherTheme.Bone, 0.45f)),
-            StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(12, 0),
-        };
-        line.AddChild(sigil);
-
         var text = Ui.VBox(0);
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.Alignment = BoxContainer.AlignmentMode.Center;
-        var name = Ui.Label(merchant.Name, "ValueLabel");
-        name.AddThemeFontSizeOverride("font_size", 20);
-        name.AddThemeColorOverride("font_color", LauncherTheme.Bone);
-        name.ClipText = true;
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        text.AddChild(name);
-        var where = Ui.Label(merchant.Where.ToUpperInvariant(), "Caption");
-        where.AddThemeFontSizeOverride("font_size", 10);
-        where.ClipText = true;
-        where.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        text.AddChild(where);
+        text.AddChild(Clipped(Text(merchant.Name, 20, LauncherTheme.Bone)));
+        var place = Merchants.PlaceOf(merchant);
+        string second = string.Join("  ·  ", new[] { place.Detail, place.MovesTo.Length > 0 ? $"moves to {place.MovesTo}" : "" }.Where(s => s.Length > 0));
+        if (second.Length > 0) second = char.ToUpperInvariant(second[0]) + second[1..];
+        else second = merchant.Note;
+        if (second.Length > 0) text.AddChild(Clipped(Text(second, 15, LauncherTheme.TextDim, italic: true)));
         line.AddChild(text);
 
-        var badges = Ui.HBox(4);
+        var badges = Ui.HBox(6);
         badges.Visible = false;
         badges.Alignment = BoxContainer.AlignmentMode.End;
         _badges[merchant.Id] = badges;
         line.AddChild(badges);
 
-        var count = Ui.Label(merchant.Stock.Count > 0 ? Count(merchant.Stock.Count, "WARE") : Count(merchant.Services.Count, "SERVICE"), "Caption");
-        count.VerticalAlignment = VerticalAlignment.Center;
+        var count = Text(merchant.Stock.Count > 0 ? Plural(merchant.Stock.Count, "ware") : Plural(merchant.Services.Count, "service"), 15,
+            merchant.Stock.Count > 0 ? LauncherTheme.TextDim : new Color(LauncherTheme.Accent, 0.8f));
         count.HorizontalAlignment = HorizontalAlignment.Right;
-        count.CustomMinimumSize = new Vector2(74, 0);
-        count.AddThemeFontSizeOverride("font_size", 10);
-        count.AddThemeColorOverride("font_color", new Color(merchant.Stock.Count > 0 ? LauncherTheme.TextDim : LauncherTheme.Accent, 0.75f));
+        count.CustomMinimumSize = new Vector2(80, 0);
+        _counts[merchant.Id] = count;
         line.AddChild(count);
         foreach (var child in line.GetChildren().OfType<Control>()) child.MouseFilter = MouseFilterEnum.Ignore;
 
-        row.MouseEntered += () => Preview(merchant);
         row.FocusEntered += () => Preview(merchant);
         row.Pressed += () => OpenDetail(merchant);
         return row;
     }
 
+    /// <summary>"1 ware", "67 wares".</summary>
+    static string Plural(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
+
+    /// <summary>"1 SERVICE", "4 SERVICES": a caption count with its noun.</summary>
+    static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "S")}";
+
+    /// <summary>The shown merchant's row keeps a quiet bar while focus is elsewhere.</summary>
     void Highlight()
     {
         foreach (var (id, row) in _rows)
-        {
-            bool on = _shown?.Id == id;
-            row.AddThemeStyleboxOverride("normal", on ? EdgeBox(new Color(0.2f, 0.15f, 0.08f, 0.55f)) : new StyleBoxEmpty());
-            row.AddThemeStyleboxOverride("hover", on ? EdgeBox(new Color(0.24f, 0.17f, 0.09f, 0.65f)) : LauncherTheme.Box(new Color(1, 1, 1, 0.035f), null, 0, 1, 0));
-        }
-    }
-
-    static StyleBoxFlat EdgeBox(Color bg)
-    {
-        var box = LauncherTheme.Box(bg, LauncherTheme.Accent, 0, 1, 0);
-        box.BorderWidthLeft = 2;
-        return box;
+            row.AddThemeStyleboxOverride("normal", _shown?.Id == id ? ShownBox() : new StyleBoxEmpty());
     }
 
     // ---- Showcase -----------------------------------------------------------------------------------------------
@@ -770,33 +1006,45 @@ public partial class MerchantsPage : Control
     Control BuildShowcase()
     {
         var root = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+        root.SizeFlagsStretchRatio = 1.05f;
         _stage = new CharacterView { Showcase = true };
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         root.AddChild(_stage);
 
+        // Top left: who, where, what they sell; it crossfades as focus moves.
         var title = Ui.VBox(4);
         title.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         title.OffsetLeft = 8;
         title.OffsetTop = 34;  // under the stage's "drag to turn" hint
         title.MouseFilter = MouseFilterEnum.Ignore;
+        _showInfo = title;
         _showWhere = Ui.Label("", "Caption");
         title.AddChild(_showWhere);
         _showName = Ui.Label("", "HeaderLarge");
-        _showName.AddThemeFontSizeOverride("font_size", 44);
+        _showName.AddThemeFontSizeOverride("font_size", 40);
         _showName.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         _showName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.AddChild(_showName);
-        _showStatus = Ui.Label("", "Caption");
+        _showPlace = Text("", 17, LauncherTheme.TextDim, italic: true);
+        _showPlace.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        title.AddChild(_showPlace);
+        _showKinds = Text("", 17, LauncherTheme.Text);
+        _showKinds.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        title.AddChild(Ui.Margin(_showKinds, 0, 8, 0, 0));
+        _showStatus = Text("", 15, LauncherTheme.TextDim);
         title.AddChild(_showStatus);
         _quickStats = Ui.HBox(28);
         _quickStats.MouseFilter = MouseFilterEnum.Ignore;
-        title.AddChild(_quickStats);
+        var stats = Ui.Margin(_quickStats, 0, 6, 0, 0);
+        title.AddChild(stats);
         _showNote = Ui.Label("", "ItalicLabel");
         _showNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _showNote.CustomMinimumSize = new Vector2(460, 0);
+        _showNote.CustomMinimumSize = new Vector2(300, 0);
         _showNote.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        _showNote.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.8f));
-        title.AddChild(Ui.Margin(_showNote, 0, 4, 0, 0));
+        _showNote.AddThemeFontSizeOverride("font_size", 16);
+        _showNote.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.75f));
+        var note = Ui.Margin(_showNote, 0, 6, 0, 0);
+        title.AddChild(note);
         root.AddChild(title);
 
         // Bottom left: a glimpse of the stock (its first icons), over the button that opens the shop.
@@ -808,16 +1056,36 @@ public partial class MerchantsPage : Control
         foot.MouseFilter = MouseFilterEnum.Ignore;
         var glimpseTitle = _glimpseTitle = Ui.Label("FROM THE SHELVES", "Caption");
         glimpseTitle.AddThemeFontSizeOverride("font_size", 10);
-        foot.AddChild(glimpseTitle);
+        var shelves = Ui.VBox(10);
+        shelves.MouseFilter = MouseFilterEnum.Ignore;
+        shelves.AddChild(glimpseTitle);
         _glimpse = Ui.HBox(6);
         _glimpse.MouseFilter = MouseFilterEnum.Ignore;
-        foot.AddChild(_glimpse);
+        shelves.AddChild(_glimpse);
+        foot.AddChild(shelves);
         var open = _openShop = new Button { Text = "BROWSE THE SHOP", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         open.AddThemeFontSizeOverride("font_size", 15);
         open.Pressed += () => { if (_shown != null) OpenDetail(_shown); };
         foot.AddChild(open);
-        foot.Resized += () => _stage.StatusLift = foot.Size.Y + 8;   // the stage's caption sits above the shelves and button
         root.AddChild(foot);
+
+        // Wide, the words stand beside the figure; narrow (a small window), the figure stands under a shorter preview
+        // (no stats, note or shelves), above the button.
+        void Fit()
+        {
+            bool narrow = root.Size.X < 640;
+            title.AnchorRight = narrow ? 1 : 0.5f;
+            stats.Visible = note.Visible = shelves.Visible = !narrow;
+            _showName.AddThemeFontSizeOverride("font_size", narrow ? 32 : 40);
+            title.OffsetRight = 0;
+            title.OffsetTop = narrow ? 0 : 34;  // wide, under the stage's "drag to turn" hint
+            _stage.OffsetTop = narrow ? title.Size.Y + 6 : 0;
+            _stage.OffsetBottom = narrow ? -(foot.Size.Y + 8) : 0;
+            _stage.StatusLift = narrow ? 0 : foot.Size.Y + 8;   // the stage's caption sits above the shelves and button
+        }
+        root.Resized += Fit;
+        title.Resized += Fit;
+        foot.Resized += Fit;
         return root;
     }
 
@@ -826,19 +1094,45 @@ public partial class MerchantsPage : Control
     {
         if (_shown?.Id == merchant.Id && _shown.Game == merchant.Game && _pendingPreview == null) return;
         if (!IsVisibleInTree()) { _pendingPreview = merchant; return; }
+        bool swap = _shown != null;
         _shown = merchant;
         Highlight();
         int generation = ++_previewGeneration;
-        _showWhere.Text = merchant.Where.ToUpperInvariant();
+        var place = Merchants.PlaceOf(merchant);
+        _showWhere.Text = place.Area.ToUpperInvariant();
         _showName.Text = merchant.Name;
+        string where = string.Join("  ·  ", new[] { place.Detail, place.MovesTo.Length > 0 ? $"moves to {place.MovesTo}" : "" }.Where(s => s.Length > 0));
+        _showPlace.Text = where.Length > 0 ? char.ToUpperInvariant(where[0]) + where[1..] : "";
+        _showPlace.Visible = where.Length > 0;
         _showNote.Text = merchant.Note;
         _showNote.Visible = merchant.Note.Length > 0;
+        FillKinds(merchant);
         ShowStatus(merchant);
         FillQuickStats(merchant);
         FillGlimpse(merchant);
+        // A short crossfade, so moving down the list reads as one merchant giving way to the next.
+        if (swap && !_reduceMotion)
+        {
+            _showFade?.Kill();
+            _showInfo.Modulate = new Color(1, 1, 1, 0.15f);
+            _showFade = CreateTween();
+            _showFade.TweenProperty(_showInfo, "modulate:a", 1f, 0.18f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+        }
         await ToSignal(GetTree().CreateTimer(0.12), SceneTreeTimer.SignalName.Timeout);
         if (generation != _previewGeneration || !IsInsideTree()) return;
         await ShowFigure(_stage, merchant, () => generation == _previewGeneration);
+    }
+
+    /// <summary>What they deal in, biggest first: "Armor 30 · Weapons 12 · Rings 2", then their services ("Reinforce +15").</summary>
+    void FillKinds(Merchant merchant)
+    {
+        var parts = merchant.Stock.SelectMany(MerchantFilter.GroupsOf).GroupBy(g => g).OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+            .Take(4).Select(g => $"{MerchantFilter.Title(g.Key)} {g.Count()}").ToList();
+        // Soul trades already read as the wares "Boss soul trades".
+        parts.AddRange(merchant.Services.Where(s => s.Kind != ServiceKind.Souls || !merchant.Stock.Any(l => l.Trade)).DistinctBy(s => s.Kind).Take(3)
+            .Select(s => s.Max.StartsWith('+') ? $"{MerchantFilter.Title(s.Kind)} {s.Max}" : MerchantFilter.Title(s.Kind)));
+        _showKinds.Text = string.Join("  ·  ", parts);
+        _showKinds.Visible = parts.Count > 0;
     }
 
     void ShowStatus(Merchant merchant)
@@ -846,9 +1140,10 @@ public partial class MerchantsPage : Control
         var felled = Felled;
         int locked = merchant.Stock.Count(l => !Open(l, felled));
         bool waits = merchant.Stock.Any(l => l.Bosses.Count > 0);
-        _showStatus.Text = merchant.Stock.Count == 0 ? string.Join("  ·  ", merchant.Services.Select(s => s.Name.ToUpperInvariant()))
-            : !waits ? "EVERY WARE ON THE SHELF FROM THE START OR BY THEIR OWN TERMS"
-            : locked == 0 ? "ALL LORD-BOUND WARES UNLOCKED" : locked == 1 ? "1 WARE WAITS ON A LORD" : $"{locked} WARES WAIT ON A LORD";
+        _showStatus.Text = merchant.Stock.Count == 0 ? ""
+            : !waits ? "Nothing here waits on a lord"
+            : locked == 0 ? "Every lord-bound ware unlocked" : locked == 1 ? "1 ware waits on a lord" : $"{locked} wares wait on a lord";
+        _showStatus.Visible = _showStatus.Text.Length > 0;
         _showStatus.AddThemeColorOverride("font_color", waits && locked == 0 ? LauncherTheme.Accent : LauncherTheme.TextDim);
     }
 
@@ -858,12 +1153,8 @@ public partial class MerchantsPage : Control
         var tiers = merchant.Tiers().ToList();
         var stats = new List<(string, string)>();
         if (merchant.Stock.Count > 0) stats.Add(("WARES", merchant.Stock.Count.ToString()));
-        if (merchant.Services.FirstOrDefault(s => s.Kind == ServiceKind.Reinforce && s.Max.StartsWith('+')) is { } smith) stats.Add(("REINFORCES TO", smith.Max));
-        if (merchant.Services.Count > 0) stats.Add(("SERVICES", merchant.Services.Count.ToString()));
         int unlocks = tiers.Count(t => t.Title.Length > 0 && !t.Lines.Any(l => l.Trade));
         if (unlocks > 0) stats.Add(("UNLOCKS", unlocks.ToString()));
-        int trades = merchant.Stock.Count(l => l.Trade);
-        if (trades > 0) stats.Add(("SOUL TRADES", trades.ToString()));
         var prices = merchant.Stock.Where(l => !l.Trade && l.Price > 0).Select(l => l.Price).ToList();
         if (prices.Count > 0) stats.Add(("PRICES", prices.Min() == prices.Max() ? $"{prices.Min():N0}" : $"{prices.Min():N0} – {prices.Max():N0}"));
         foreach (var (label, value) in stats)
@@ -986,14 +1277,17 @@ public partial class MerchantsPage : Control
         var nav = Ui.HBox(14);
         var back = new Button { Text = "‹  ALL MERCHANTS", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         back.Pressed += CloseDetail;
+        nav.AddChild(Glyph(PadButton.B));
         nav.AddChild(back);
         nav.AddChild(Ui.Spacer());
         var prev = new Button { Text = "‹ PREVIOUS", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         prev.Pressed += () => StepDetail(-1);
         var next = new Button { Text = "NEXT ›", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         next.Pressed += () => StepDetail(1);
+        nav.AddChild(Glyph(PadButton.LB));
         nav.AddChild(prev);
         nav.AddChild(next);
+        nav.AddChild(Glyph(PadButton.RB));
         left.AddChild(nav);
         _detailStage = new CharacterView { SizeFlagsVertical = SizeFlags.ExpandFill, Showcase = true };
         left.AddChild(_detailStage);
@@ -1015,7 +1309,9 @@ public partial class MerchantsPage : Control
         _detailNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detailNote.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.82f));
         right.AddChild(_detailNote);
-        right.AddChild(Ui.Rule(560, jewel: true));
+        var rule = Ui.Rule(0, jewel: true);
+        rule.SizeFlagsHorizontal = SizeFlags.ExpandFill;  // as wide as the column, so a small window does not push the prices off screen
+        right.AddChild(rule);
         _shopScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         _shop = Ui.VBox(4);
         _shop.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -1088,7 +1384,7 @@ public partial class MerchantsPage : Control
     void StepDetail(int delta)
     {
         if (_detailMerchant == null) return;
-        // Through the merchants the chips leave, as the ledger shows them.
+        // Through the merchants the filter leaves, as the list shows them.
         var list = Shown();
         if (list.All(m => m.Id != _detailMerchant.Id)) list = List.ToList();
         int i = list.FindIndex(m => m.Id == _detailMerchant.Id);
@@ -1175,11 +1471,7 @@ public partial class MerchantsPage : Control
     Control ServiceRow(Merchant merchant, NpcService service, HashSet<string> felled, HashSet<int> bag, Dictionary<string, string> bossNames)
     {
         var row = new Button { SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.All, MouseDefaultCursorShape = CursorShape.Arrow };
-        var clear = new StyleBoxEmpty();
-        row.AddThemeStyleboxOverride("normal", clear);
-        row.AddThemeStyleboxOverride("pressed", clear);
-        row.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.03f), null, 0, 1, 0));
-        row.AddThemeStyleboxOverride("focus", EdgeBox(new Color(0.2f, 0.15f, 0.08f, 0.45f)));
+        Focusable(row);
 
         var hbox = Ui.HBox(14);
         hbox.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -1265,11 +1557,7 @@ public partial class MerchantsPage : Control
             CustomMinimumSize = new Vector2(0, 62), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.All,
             MouseDefaultCursorShape = CursorShape.Arrow,
         };
-        var clear = new StyleBoxEmpty();
-        row.AddThemeStyleboxOverride("normal", clear);
-        row.AddThemeStyleboxOverride("pressed", clear);
-        row.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.03f), null, 0, 1, 0));
-        row.AddThemeStyleboxOverride("focus", EdgeBox(new Color(0.2f, 0.15f, 0.08f, 0.45f)));
+        Focusable(row);
 
         var hbox = Ui.HBox(14);
         hbox.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

@@ -44,6 +44,12 @@ public sealed record Merchant(Game Game, string Id, string Name, string Model, s
     string TradeTitle => Id == "ludleth" ? "Soul transposition" : "Boss soul trades";
 }
 
+/// <summary>Where a merchant is first met, split for the page's list: the area header, the rest of the place, where they go next.</summary>
+/// <param name="Order">The area's place in the game's order of play (data/npcs/areas.tsv); unlisted areas sort last.</param>
+/// <param name="Detail">The rest of the place ("Below the church"), capitalised; empty when there is none.</param>
+/// <param name="MovesTo">Where they move on to ("Firelink Shrine"); empty when they stay.</param>
+public sealed record MerchantPlace(string Area, int Order, string Detail, string MovesTo);
+
 /// <summary>
 /// The merchants of each world and what they sell: data/npcs/merchants.tsv for who and where, shops-&lt;game&gt;.tsv for
 /// their stock (the game's ShopLineupParam: item ids, prices, stock, trades) with unlock lines in our own words. Item
@@ -64,6 +70,58 @@ public static class Merchants
                 DataFiles.FindUp(Path.Combine("data", "npcs", "ware-kinds.tsv")),
                 DataFiles.FindUp(Path.Combine("data", "npcs", "services.tsv")));
         }
+    }
+
+    static readonly Dictionary<Game, IReadOnlyList<string>> AreaCache = new();
+
+    /// <summary>The game's areas in order of play (data/npcs/areas.tsv).</summary>
+    public static IReadOnlyList<string> Areas(Game game)
+    {
+        lock (Gate)
+        {
+            if (AreaCache.TryGetValue(game, out var list)) return list;
+            var path = DataFiles.FindUp(Path.Combine("data", "npcs", "areas.tsv"));
+            return AreaCache[game] = path == null ? [] : Rows(path, "game").Where(f => f.Length >= 2 && f[0] == Key(game)).Select(f => f[1].Trim()).ToList();
+        }
+    }
+
+    public static MerchantPlace PlaceOf(Merchant m) => Place(m.Where, Areas(m.Game));
+
+    /// <summary>
+    /// Splits a merchants.tsv "where" ("Lower Undead Burg, then Firelink Shrine") into its area (the longest listed one
+    /// it starts with, a leading "The" ignored), the rest of the place and where they move on to.
+    /// </summary>
+    public static MerchantPlace Place(string where, IReadOnlyList<string> areas)
+    {
+        static string Bare(string s) => s.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? s[4..] : s;
+        string w = Bare(where.Trim());
+        string area = "", rest;
+        int order = int.MaxValue;
+        for (int i = 0; i < areas.Count; i++)
+        {
+            string a = Bare(areas[i]);
+            if (a.Length <= Bare(area).Length || !w.StartsWith(a, StringComparison.OrdinalIgnoreCase)) continue;
+            if (w.Length > a.Length && w[a.Length] is not (',' or ' ')) continue;
+            area = areas[i];
+            order = i;
+        }
+        if (area.Length > 0) rest = w[Bare(area).Length..];
+        else
+        {
+            int comma = where.IndexOf(',');
+            area = comma < 0 ? where.Trim() : where[..comma].Trim();
+            rest = comma < 0 ? "" : where[comma..];
+        }
+        rest = rest.TrimStart(',', ' ').Trim();
+        string moves = "";
+        int then = rest.StartsWith("then ", StringComparison.OrdinalIgnoreCase) ? 0 : rest.IndexOf(", then ", StringComparison.OrdinalIgnoreCase);
+        if (then >= 0)
+        {
+            moves = rest[(then == 0 ? 5 : then + 7)..].Trim();
+            rest = then == 0 ? "" : rest[..then].Trim();
+        }
+        if (rest.Length > 0) rest = char.ToUpperInvariant(rest[0]) + rest[1..];
+        return new MerchantPlace(area, order, rest, moves);
     }
 
     public static string Key(Game game) => game switch { Game.Dsr => "dsr", Game.Ds2 => "ds2", _ => "ds3" };

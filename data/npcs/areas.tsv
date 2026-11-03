@@ -1,0 +1,45 @@
+game	area
+# The areas the Merchants page groups its list under, in each game's usual order of play. A merchant falls under the
+# longest area their merchants.tsv "where" starts with (a leading "The" ignored); the rest of "where" is the row's
+# second line ("then X" reads "moves to X"). Written for DSCollection; an area not listed here sorts last.
+dsr	Firelink Shrine
+dsr	Undead Burg
+dsr	Undead Parish
+dsr	Darkroot Garden
+dsr	Darkroot Basin
+dsr	Lower Undead Burg
+dsr	The Depths
+dsr	Blighttown
+dsr	Quelaag's Domain
+dsr	Sen's Fortress
+dsr	Anor Londo
+dsr	Catacombs
+dsr	Tomb of the Giants
+dsr	New Londo Ruins
+dsr	The Abyss
+dsr	Sanctuary Garden
+dsr	Royal Wood
+dsr	Oolacile Township
+ds2	Majula
+ds2	Forest of Fallen Giants
+ds2	Heide's Tower of Flame
+ds2	Cathedral of Blue
+ds2	No-man's Wharf
+ds2	The Lost Bastille
+ds2	Huntsman's Copse
+ds2	Harvest Valley
+ds2	Earthen Peak
+ds2	Grave of Saints
+ds2	Doors of Pharros
+ds2	Black Gulch
+ds2	Brightstone Cove Tseldora
+ds2	Drangleic Castle
+ds2	Undead Crypt
+ds2	Brume Tower
+ds3	Firelink Shrine
+ds3	High Wall of Lothric
+ds3	Undead Settlement
+ds3	Road of Sacrifices
+ds3	Cathedral of the Deep
+ds3	Irithyll Dungeon
+ds3	The Dreg Heap

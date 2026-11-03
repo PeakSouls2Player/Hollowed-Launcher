@@ -29,6 +29,18 @@ public sealed record MerchantFilter(IReadOnlySet<GoodsGroup> Goods, IReadOnlySet
 
     public bool Active => Goods.Count > 0 || Services.Count > 0;
 
+    /// <summary>The page's filter button: "All merchants", or what is asked for ("Rings · Reinforce"), and "unlocked only" when locked stock is left out.</summary>
+    public string Summary
+    {
+        get
+        {
+            var parts = Goods.Order().Select(Title).Concat(Services.Order().Select(Title)).ToList();
+            if (parts.Count == 0) parts.Add("All merchants");
+            if (!IncludeLocked) parts.Add("unlocked only");
+            return string.Join(" · ", parts);
+        }
+    }
+
     /// <summary>The groups a ware falls in: its kind's group, and Trades as well when it is bought with a boss soul.</summary>
     public static IEnumerable<GoodsGroup> GroupsOf(ShopLine line)
     {

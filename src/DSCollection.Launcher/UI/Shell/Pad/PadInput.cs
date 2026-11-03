@@ -337,6 +337,12 @@ public interface IPadTabs
     void StepTab(int dir);
 }
 
+/// <summary>A page whose own tabs LT/RT step before the section's other pages (Merchants: the three worlds), while <see cref="OwnsTabs"/>.</summary>
+public interface IPadOwnTabs : IPadTabs
+{
+    bool OwnsTabs { get; }
+}
+
 /// <summary>A control that uses the right stick itself while it has focus (the map zooms), instead of scrolling.</summary>
 public interface IPadStick
 {

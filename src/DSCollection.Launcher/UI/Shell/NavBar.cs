@@ -21,6 +21,7 @@ public partial class NavBar : Control
     readonly Dictionary<string, int> _lastInGroup = new();
     readonly string[] _pages;
     readonly List<Button> _subButtons = [];
+    readonly List<Control> _shoulderGlyphs = [];
     ColorRect _thread = null!;
     Control _row = null!;
     HBoxContainer _subRow = null!;
@@ -103,7 +104,7 @@ public partial class NavBar : Control
         bar.AddChild(mark);
 
         bar.AddChild(Ui.Spacer());
-        bar.AddChild(Ui.Margin(new Pad.PadGlyph(Pad.PadButton.LB), 0, 0, 22, 0));
+        bar.AddChild(Ui.Margin(Shoulder(Pad.PadButton.LB), 0, 0, 22, 0));
 
         var row = Ui.HBox(36);
         row.Alignment = BoxContainer.AlignmentMode.Center;
@@ -118,7 +119,7 @@ public partial class NavBar : Control
             row.AddChild(b);
         }
         bar.AddChild(row);
-        bar.AddChild(Ui.Margin(new Pad.PadGlyph(Pad.PadButton.RB), 22, 0, 0, 0));
+        bar.AddChild(Ui.Margin(Shoulder(Pad.PadButton.RB), 22, 0, 0, 0));
         bar.AddChild(Ui.Spacer());
 
         var who = Ui.VBox(-2);
@@ -180,7 +181,24 @@ public partial class NavBar : Control
             _buttons[i].SetPressedNoSignal(i == g);
         }
         ShowSubRow(group);
+        FadeShoulders();
         CallDeferred(MethodName.PlaceThread, true);
+    }
+
+    /// <summary>A bumper or trigger glyph of the bar, faded on a page that keeps those buttons for itself.</summary>
+    Pad.PadGlyph Shoulder(Pad.PadButton button)
+    {
+        var glyph = new Pad.PadGlyph(button);
+        _shoulderGlyphs.Add(glyph);
+        return glyph;
+    }
+
+    /// <summary>Merchants keeps LB / RB (its areas) and LT / RT (its worlds) for itself (MerchantsPage, IPadOwnTabs): the bar's glyphs fade there.</summary>
+    void FadeShoulders()
+    {
+        bool own = _current >= 0 && _pages[_current] == "Merchants";
+        _shoulderGlyphs.RemoveAll(g => !IsInstanceValid(g) || g.IsQueuedForDeletion());
+        foreach (var g in _shoulderGlyphs) g.Modulate = new Color(1, 1, 1, own ? 0.2f : 1);
     }
 
     /// <summary>The page LB / RB go to: the next group, on the page last shown in it.</summary>
@@ -211,7 +229,7 @@ public partial class NavBar : Control
             _shownGroup = group;
             _subRow.QueueFreeChildren();
             _subButtons.Clear();
-            if (open) _subRow.AddChild(new Pad.PadGlyph(Pad.PadButton.LT));
+            if (open) _subRow.AddChild(Shoulder(Pad.PadButton.LT));
             if (open)
                 foreach (int i in pages)
                 {
@@ -223,7 +241,7 @@ public partial class NavBar : Control
                     _subButtons.Add(b);
                     _subRow.AddChild(b);
                 }
-            if (open) _subRow.AddChild(new Pad.PadGlyph(Pad.PadButton.RT));
+            if (open) _subRow.AddChild(Shoulder(Pad.PadButton.RT));
             var t = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             t.TweenProperty(this, "custom_minimum_size:y", open ? BarHeight + SubHeight : BarHeight, 0.3f);
             t.TweenProperty(_sub, "modulate:a", open ? 1f : 0f, 0.3f);

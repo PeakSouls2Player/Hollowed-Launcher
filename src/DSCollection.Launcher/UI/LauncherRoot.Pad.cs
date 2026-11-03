@@ -29,7 +29,8 @@ public partial class LauncherRoot
         _pad.TabStep += dir =>
         {
             if (_chooser.Visible) return;
-            if (_nav.StepInGroup(dir) is int page and >= 0) GoTo(page);
+            // A page whose own tabs come first (Merchants' worlds) keeps the triggers.
+            if (_pages[_page] is not IPadOwnTabs { OwnsTabs: true } && _nav.StepInGroup(dir) is int page and >= 0) GoTo(page);
             else if (_pages[_page] is IPadTabs tabs)
             {
                 tabs.StepTab(dir);

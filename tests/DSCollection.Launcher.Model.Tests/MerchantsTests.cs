@@ -60,4 +60,35 @@ public class MerchantsTests
         var domhnall = Merchants.For(Game.Dsr).Single(m => m.Id == "domhnall");
         Assert.Contains(domhnall.Stock, l => l.Bosses.Contains("ornstein-and-smough") && l.Unlock.Contains("Ornstein"));
     }
+
+    [Theory]
+    [InlineData(Game.Dsr)]
+    [InlineData(Game.Ds2)]
+    [InlineData(Game.Ds3)]
+    public void Every_merchant_stands_in_a_listed_area(Game game)
+    {
+        var areas = Merchants.Areas(game);
+        Assert.NotEmpty(areas);
+        Assert.All(Merchants.For(game), m => Assert.True(Merchants.PlaceOf(m).Order < areas.Count, $"{m.Id}: {m.Where}"));
+    }
+
+    [Fact]
+    public void Place_splits_area_detail_and_where_they_move()
+    {
+        string[] areas = ["Firelink Shrine", "Undead Burg", "Undead Parish", "Lower Undead Burg", "The Lost Bastille", "The Abyss"];
+        Assert.Equal(new MerchantPlace("Lower Undead Burg", 3, "", "Firelink Shrine"), Merchants.Place("Lower Undead Burg, then Firelink Shrine", areas));
+        Assert.Equal(new MerchantPlace("Undead Burg", 1, "Past the first bonfire", ""), Merchants.Place("Undead Burg, past the first bonfire", areas));
+        Assert.Equal(new MerchantPlace("Undead Parish", 2, "Belfry", ""), Merchants.Place("Undead Parish belfry", areas));
+        Assert.Equal(new MerchantPlace("The Lost Bastille", 4, "Servants' Quarters", ""), Merchants.Place("Lost Bastille, Servants' Quarters", areas));
+        Assert.Equal(new MerchantPlace("The Abyss", 5, "Below New Londo", ""), Merchants.Place("The Abyss, below New Londo", areas));
+        Assert.Equal(new MerchantPlace("Nowhere Known", int.MaxValue, "Up a tree", ""), Merchants.Place("Nowhere Known, up a tree", areas));
+    }
+
+    [Fact]
+    public void Filter_summary_names_the_active_filters()
+    {
+        Assert.Equal("All merchants", MerchantFilter.None.Summary);
+        Assert.Equal("Rings · Reinforce", MerchantFilter.Parse("reinforce,rings").Summary);
+        Assert.Equal("Rings · unlocked only", MerchantFilter.Parse("rings,locked=0").Summary);
+    }
 }

@@ -39,8 +39,8 @@ public partial class FocusFrame : Control
     }
 
     // Text boxes show their own caret and border; Home's worlds light up like a title-screen menu, and corners there
-    // would sit on the realm line under the name.
-    static bool Wants(Control c) => c is not (TextEdit or LineEdit) && c.ThemeTypeVariation != "WorldButton";
+    // would sit on the realm line under the name. Controls with meta own_focus draw their own (Merchants' gold bar).
+    static bool Wants(Control c) => c is not (TextEdit or LineEdit) && c.ThemeTypeVariation != "WorldButton" && !c.HasMeta("own_focus");
 
     /// <summary>A map or a long list: framed by a quiet edge inside it rather than the glowing corners.</summary>
     static bool Big(Control c)
