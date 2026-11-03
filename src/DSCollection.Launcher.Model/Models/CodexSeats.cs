@@ -16,6 +16,9 @@ namespace DSCollection.Launcher.Model.Models;
 public sealed record CodexSeat(Game Game, string Chr, int? CharaInit, string Map, string Model, string File, Vector3 Translation,
     Vector3 RotationDegrees, float Scale, string Clip, (float Radius, float Low, float High)? Crop = null)
 {
+    /// <summary>Sitting on the ground, no seat ("-"): the sitting pose alone, so the body rests on the floor instead of standing.</summary>
+    public bool OnGround => Model == "-";
+
     /// <summary>The sitting pose's table in data/ref/poses/seats: per chr, or per clip for armoured humans (all c0000).</summary>
     public string PoseFile => $"{Game.ToString().ToLowerInvariant()}-{Chr}{(Chr == "c0000" ? "-" + new string(Clip.Split('_').Last().TakeWhile(char.IsDigit).ToArray()).TrimStart('0') : "")}.tsv";
 
@@ -131,6 +134,7 @@ public sealed class CodexSeats
     /// </summary>
     public static PartModel? LoadModel(CodexSeat seat, IEnumerable<string> dataDirs)
     {
+        if (seat.OnGround) return null;
         var dirs = dataDirs.ToList();
         string? file = dirs.Select(d => Path.Combine(d, seat.File.Replace('\\', Path.DirectorySeparatorChar))).FirstOrDefault(File.Exists);
         if (file == null) return null;

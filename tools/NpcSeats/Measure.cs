@@ -14,6 +14,8 @@ static class Measure
     {
         /// <summary>Not standing: the hips lowered by a tenth or more with the thighs off vertical, or the thighs near level.</summary>
         public bool Bent => (Hips < BindHips * 0.9f && ThighLevel > 0.4f) || ThighLevel > 0.7f;
+        /// <summary>Sitting on the floor: the hips down near the feet, the thighs off vertical (not kneeling upright).</summary>
+        public bool OnGround => Hips < BindHips * 0.35f && ThighLevel > 0.5f;
         public override string ToString() => FormattableString.Invariant($"hips {Hips:0.00}/{BindHips:0.00} thighs {ThighLevel:0.00} knees {KneeOverFeet:0.00}");
     }
 

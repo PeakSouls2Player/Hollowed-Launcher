@@ -20,6 +20,7 @@ using SoulsFormats;
 // (degrees, applied X, Z, then Y as the map editors do).
 if (args.Length > 0 && args[0] == "probe") { if (args[1] == "dsr") Probe.Dsr(args[2], args[3]); else Probe.Ds3(args[2], args[3]); return 0; }
 if (args.Length > 0 && args[0] == "ray") { RayProbe.Run(args[1], float.Parse(args[2], CultureInfo.InvariantCulture), float.Parse(args[3], CultureInfo.InvariantCulture)); return 0; }
+if (args.Length > 0 && args[0] == "emevd") { EmevdProbe.Run(args[1], args.Skip(2).Select(int.Parse).ToArray()); return 0; }
 if (args.Length > 0 && args[0] == "ls") { BndList.Run(args[1]); return 0; }
 if (args.Length > 0 && args[0] == "evdump") { EmevdDump.Run(args[1], args.Skip(2).Select(long.Parse).ToArray()); return 0; }
 if (args.Length > 0 && args[0] == "measure") { Console.WriteLine(Measure.Of(Measure.Flver(args[1], args[2]), Measure.ReadPose(args[3]))?.ToString() ?? "no pelvis"); return 0; }
@@ -64,25 +65,29 @@ Dictionary<string, string> Alias(string game) =>
 void Scan(GameData game)
 {
     var done = new HashSet<string>();
+    // NPCs who sit on the ground (no seat): written after the scan, unless another placement of theirs has a seat.
+    var ground = new Dictionary<string, (Npc Npc, Sampler.Result Sample)>();
+    string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+    string PoseName(Npc npc, Sampler.Result sample) => npc.Chr == "c0000" ? $"{game.Name}-{npc.Chr}-{sample.Id}.tsv" : $"{game.Name}-{npc.Chr}.tsv";
     foreach (var npc in game.Npcs)
     {
         var near = Seats.Candidates(npc, game.Names);
-        if (near.Count == 0) continue;
         string key = $"{npc.Chr}|{npc.CharaInit}";
         bool seated = false;
-        foreach (var anim in npc.Anims.Append(-1).Distinct())
+        // Each clip's first frame, then its last (a clip that sits down starts standing).
+        foreach (var (anim, frame) in npc.Anims.Append(-1).Distinct().SelectMany(a => new[] { (a, 0), (a, 9999) }))
         {
-            var sample = Sampler.Sample(game, npc.Chr, anim, work, bossPoses);
-            var seat = sample?.Sitting is { Bent: true } sitting ? Seats.Under(npc, sitting, near, game.Names) : null;
+            var sample = Sampler.Sample(game, npc.Chr, anim, work, bossPoses, frame);
+            if (sample == null && frame > 0) continue;
+            var seat = sample?.Sitting is { Bent: true } sitting && near.Count > 0 ? Seats.Under(npc, sitting, near, game.Names) : null;
             report.Add($"{game.Name}\t{npc.Map}\t{npc.Part}\t{npc.Chr}\tinit {npc.CharaInit}\tent {npc.Entity}\tnear {string.Join(",", near.Select(o => o.Model).Distinct())}\t" +
-                       $"clip {sample?.Clip ?? $"{anim} missing"}\t{sample?.Sitting?.ToString() ?? "-"}\t{(seat != null ? $"SEATED on {seat.Obj.Model} ({seat.Note})" : "")}");
+                       $"clip {sample?.Clip ?? $"{anim} missing"} f{frame}\t{sample?.Sitting?.ToString() ?? "-"}\t{(seat != null ? $"SEATED on {seat.Obj.Model} ({seat.Note})" : sample?.Sitting is { OnGround: true } ? "ON THE GROUND" : "")}");
+            if (sample?.Sitting is { OnGround: true } && !ground.ContainsKey(key)) ground[key] = (npc, sample);
             if (seat == null || sample == null) continue;
             seated = true;
             if (!done.Add(key)) break;
-            string poseName = npc.Chr == "c0000" ? $"{game.Name}-{npc.Chr}-{sample.Id}.tsv" : $"{game.Name}-{npc.Chr}.tsv";
-            File.Copy(sample.PoseFile, Path.Combine(poseDir, poseName), overwrite: true);
+            File.Copy(sample.PoseFile, Path.Combine(poseDir, PoseName(npc, sample)), overwrite: true);
             var rel = seat.Relative;
-            string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
             rows.Add(string.Join('\t', game.Name, npc.Chr, npc.CharaInit > 0 ? npc.CharaInit.ToString(CultureInfo.InvariantCulture) : "-",
                 npc.Entity.ToString(CultureInfo.InvariantCulture), npc.Map, seat.Obj.Model, seat.Obj.Source,
                 F(rel.T.X), F(rel.T.Y), F(rel.T.Z), F(rel.R.X), F(rel.R.Y), F(rel.R.Z), F(seat.Obj.Scale.Y),
@@ -90,6 +95,14 @@ void Scan(GameData game)
             break;
         }
         if (!seated) report.Add($"{game.Name}\t{npc.Part}\t{npc.Chr}: near {near.Count} objects, not seated on one");
+    }
+    foreach (var (key, (npc, sample)) in ground)
+    {
+        if (!done.Add(key)) continue;
+        File.Copy(sample.PoseFile, Path.Combine(poseDir, PoseName(npc, sample)), overwrite: true);
+        rows.Add(string.Join('\t', game.Name, npc.Chr, npc.CharaInit > 0 ? npc.CharaInit.ToString(CultureInfo.InvariantCulture) : "-",
+            npc.Entity.ToString(CultureInfo.InvariantCulture), npc.Map, "-", "-", "0", "0", "0", "0", "0", "0", "1",
+            sample.Clip, "-", $"{npc.Part}; on the ground; {sample.Sitting}"));
     }
 }
 
@@ -230,17 +243,17 @@ static class Sampler
 
     static readonly Dictionary<string, Result?> Cache = new();
 
-    public static Result? Sample(GameData game, string chr, int anim, string work, string bossPoses)
+    public static Result? Sample(GameData game, string chr, int anim, string work, string bossPoses, int frame = 0)
     {
-        string key = $"{game.Name}|{chr}|{anim}";
+        string key = $"{game.Name}|{chr}|{anim}|{frame}";
         if (Cache.TryGetValue(key, out var known)) return known;
         Result? result = null;
-        try { result = Run(game, chr, anim, work, bossPoses); }
+        try { result = Run(game, chr, anim, work, bossPoses, frame); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException) { Console.Error.WriteLine($"{key}: {ex.Message}"); }
         return Cache[key] = result;
     }
 
-    static Result? Run(GameData game, string chr, int anim, string work, string bossPoses)
+    static Result? Run(GameData game, string chr, int anim, string work, string bossPoses, int frame)
     {
         string clip = game.ClipName(anim);
         var dirs = new List<string>();
@@ -267,14 +280,14 @@ static class Sampler
             dirs.Add(own);
         }
         dirs.AddRange(game.ChrDirs);
-        string outDir = Path.Combine(work, game.Name, "poses", $"{chr}-{anim}");
+        string outDir = Path.Combine(work, game.Name, "poses", $"{chr}-{anim}-{frame}");
         Directory.CreateDirectory(outDir);
         string table = Path.Combine(outDir, "t.tsv");
         File.WriteAllText(table, $"game\ttitle\tchr\n{game.Name}\tx\t{chr}\n");
         var psi = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var a in new[] { bossPoses, table, outDir, game.Name, string.Join(';', dirs) }) psi.ArgumentList.Add(a);
         psi.Environment["BOSSPOSE_CLIP"] = clip;
-        psi.Environment["BOSSPOSE_FRAME"] = "0";
+        psi.Environment["BOSSPOSE_FRAME"] = frame.ToString(CultureInfo.InvariantCulture);
         using var p = Process.Start(psi)!;
         string stdout = p.StandardOutput.ReadToEnd();
         p.StandardError.ReadToEnd();

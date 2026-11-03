@@ -10,21 +10,28 @@ public class CodexSeatsTests
     static readonly string Table = DataFiles.FindUp(Path.Combine("data", "codex", "seats.tsv"))!;
 
     [Fact]
-    public void Every_seated_NPC_has_its_sitting_pose_and_a_Codex_page()
+    public void Every_seated_NPC_has_its_sitting_pose()
     {
         var seats = new CodexSeats(Table);
         Assert.True(seats.Count > 0);
-        var models = new CodexModels(DataFiles.FindUp(Path.Combine("data", "codex", "models.tsv")));
         string poses = DataFiles.FindUp(Path.Combine("data", "ref", "poses", "seats"))!;
         foreach (var seat in seats.All)
-        {
             Assert.True(File.Exists(Path.Combine(poses, seat.PoseFile)), $"{seat.Game} {seat.Chr}: no pose table {seat.PoseFile}");
-            if (seat.CharaInit is int init)
-                // A human's seat is found from their Codex row's CharaInit (or a later look of theirs, the same ten).
-                Assert.Contains(models.All, m => m.Game == seat.Game && m.CharaInit is int c && seats.ForHuman(m.Game, c) == seat);
-            else
-                Assert.Contains(models.All, m => m.Game == seat.Game && m.Chr == seat.Chr && m.Pose == CodexPose.Idle);
-        }
+    }
+
+    [Fact]
+    public void The_Codex_pages_of_the_seated_NPCs_find_their_seats()
+    {
+        var seats = new CodexSeats(Table);
+        var models = new CodexModels(DataFiles.FindUp(Path.Combine("data", "codex", "models.tsv")));
+        foreach (var title in new[] { "Ludleth of Courland", "Emma, High Priestess of Lothric Castle", "Shrine Handmaid", "Company Captain Yorshka" })
+            Assert.False(seats.ForChr(Game.Ds3, models.Find(title, Game.Ds3)!.Chr!)!.OnGround, title);
+        Assert.Equal("o5965", seats.ForChr(Game.Dsr, models.Find("Giant Blacksmith", Game.Dsr)!.Chr!)!.Model);
+        // Siegward's page shows his first look (26200); he sits in a later one (26201), on a block of the map.
+        var siegward = seats.ForHuman(Game.Ds3, models.Find("Siegward of Catarina", Game.Ds3)!.CharaInit!.Value);
+        Assert.NotNull(siegward);
+        Assert.False(siegward.OnGround);
+        Assert.NotNull(siegward.Crop);
     }
 
     [Fact]

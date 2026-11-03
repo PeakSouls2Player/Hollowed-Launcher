@@ -76,7 +76,8 @@ static class Games
         var commonEvents = File.Exists(common) ? EMEVD.Read(common).Events.GroupBy(e => e.ID).ToDictionary(g => g.Key, g => g.First()) : [];
         void Note(byte[] arg)
         {
-            if (arg.Length < 12 || arg[8] == 0) return;  // loop flag
+            // Looping or not: a sitting idle may be held by the behaviour rather than the loop flag (Hawkwood's 90960).
+            if (arg.Length < 12) return;
             int entity = BitConverter.ToInt32(arg, 0), anim = BitConverter.ToInt32(arg, 4);
             if (entity <= 0 || anim < 0) return;
             if (!result.TryGetValue(entity, out var set)) result[entity] = set = [];

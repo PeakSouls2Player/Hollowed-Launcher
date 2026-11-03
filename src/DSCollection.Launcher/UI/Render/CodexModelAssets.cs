@@ -298,6 +298,8 @@ public static class CodexModelAssets
     {
         // NPC pages only: an enemy page of the same chr (DSR's Giant, the Giant Blacksmith's c2860) stands as before.
         if (row.Pose != CodexPose.Idle || row.Chr is not { } chr || Seats.ForChr(row.Game, chr) is not { } seat) return null;
+        // Sitting on the ground (no seat): the sitting pose alone, the body on the floor.
+        if (seat.OnGround) return BossAssets.SeatedChrs.Value.LoadModels(row.Game, $"{row.Game}_{chr}_sitting", [chr]);
         return SeatModel(seat) is { } placed ? BossAssets.SeatedChrs.Value.LoadSeated(row.Game, $"{row.Game}_{chr}_seated", chr, placed) : null;
     }
 
@@ -322,12 +324,13 @@ public static class CodexModelAssets
     {
         if (row.Game != Game.Ds3 || row.CharaInit is not int init || Seats.ForHuman(row.Game, init) is not { } seat) return null;
         if (DataFiles.FindUp(Path.Combine("data", "ref", "poses", "seats", seat.PoseFile)) is not { } table) return null;
-        var placed = await Task.Run(() => SeatModel(seat)).ConfigureAwait(false);
-        if (placed == null) return null;
+        var placed = seat.OnGround ? null : await Task.Run(() => SeatModel(seat)).ConfigureAwait(false);
+        if (placed == null && !seat.OnGround) return null;
         using var reader = File.OpenText(table);
         var sampled = Pose.FromTable(seat.PoseFile, reader);
         var pose = new Pose(seat.PoseFile, [], Pose.Rest.Grips, sampled.Placed) { HidesWeapons = true, HandsFollowGrips = true };
         if (await CharacterAssets.AssembleFiguresAsync(Game.Ds3, [figure], pose).ConfigureAwait(false) is not { Parts.Count: > 0 } body) return null;
+        if (placed == null) return body;
         var seatPart = new PlacedPart("Seat", placed, System.Numerics.Matrix4x4.Identity, Enumerable.Range(0, placed.Meshes.Count).ToList(), placed.Meshes);
         return body with { Parts = [.. body.Parts, seatPart] };
     }
