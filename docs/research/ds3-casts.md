@@ -283,3 +283,26 @@ The ds3-build regulation (`BonfireCollection\data\ds3-build\Data0.bdt`) was rebu
 fixes (b65c2e8e…, before c0b0474d… kept in `GearPort\_old\ds3-build-before-spells2`); `package\bonfire\Data0.bdt` there
 is an older, separately built file without the ports and was not touched. Casts table: Unleash Magic and Recollection
 now school 2 (FP 82 / 14). Rerun: `GearPort\_transfer\batch2\README.md`.
+
+## batch2: rerun of the misses (2026-11-03 17:49-18:19Z, prebuilt 60c5501, dsc built from ee39dae)
+
+Fakes (renamed `fakeds3_casts.exe`, `[selftest] fake_game = ds3`): with e22ffe2 / cdac644 `plain` failed 3 checks. A respawn
+0.44 s after a Heal cast fell inside the 0.5 s one-cast gap and the next Soul Arrow was not counted, and the fake's held
+drain began 0.18 s after a cast. Fixed in cc25ee7 (a rest or respawn clears the last drop; the fake presses first). The
+input modes failed at a different step on each run, always where the fake window had lost the foreground, which the report
+called "XInput not hooked". 5553f77 now reports it as "the game window is not in front". 11/11 passed at 17:53Z with
+5553f77's code and 10/11 with 60c5501 (`inputs nopad` lost the foreground).
+
+Game (GearPort `_transfer\batch2\results.tsv`): **19 of 21 cast, 13 of the 15 batch-1 misses fixed**, no crash, no Steam
+error, DS30000.sl2 D5042397…3264 unchanged.
+
+| Claim | Label | Evidence |
+|---|---|---|
+| The writer's FP for ATN 99 holds in game: max FP 450 in every report line | **OBSERVED** | b2a-b2d casts-report.txt |
+| Escape Death and Whisper of Despair still do not cast with FP 449 (cost 120 / 75), with either hand; Escape Death shows no cast animation | **OBSERVED** / cause UNKNOWN | b2a report, `casts-4016000-early.png` |
+| Weapon buffs cast with a buffable R1 (Battle Axe): Sunlight Blade, Resonant Weapon, Flame Weapon first try; Dark Weapon from the left staff | **OBSERVED** | b2b report |
+| Repel casts from the left-hand staff (not from the right hand holding the Battle Axe) | **OBSERVED** | b2b report |
+| Great Magic Shield casts with a shield in the left hand | **OBSERVED** | b2c report |
+| One cast per press: Fire Tempest 30 -> 29, Chaos Fire Whip 99 -> 98, Dance of Fire 6 -> 5 | **OBSERVED** | b2a report, one "used 1" log line each |
+| Refill between by-school spells: Fire Snake starts 5/5 after Dance of Fire | **OBSERVED** | b2a report |
+| Fire Snake on its DS2 effect (BC7 variant A and B): visible, but drawn as black/grey smoke, not fire; B slightly fuller | **OBSERVED** / cause INFERRED (colour or blend of the converted effect) | `casts-8041000-side.png`, `-fly.png` in b2a / b2d |
