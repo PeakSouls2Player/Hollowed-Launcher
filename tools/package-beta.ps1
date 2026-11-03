@@ -94,6 +94,10 @@ Run
 - Unzip the whole folder anywhere (keep every file together) and start DSCollection.exe.
 - Settings live in %LocalAppData%\DSCollection.
 
+Mods
+- Download DSCollection-$Version-mods.zip too and extract it INTO this folder, so a mods folder sits next to
+  DSCollection.exe. Without it the launcher still opens, but Cross Mode cannot start.
+
 Beta notes
 - Back up your saves before playing:
     DSR: Documents\NBGI\DARK SOULS REMASTERED
