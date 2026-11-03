@@ -655,12 +655,21 @@ public partial class CharacterView : SubViewportContainer
         float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
         _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z), _camera.Fov, aspect, size * 2.4f),
             MinDistance, MaxDistance * 2f);
+        // DSC_STAGE_FACE=1 (screenshot runs checking NPC faces): close on the head of a single figure instead.
+        if (FaceShot && aabb.Size.Y < 2.6f)
+        {
+            _lookY = aabb.End.Y - 0.17f;
+            _height = _lookY;
+            _targetDistance = MinDistance;
+        }
         if (!_showcase) _distance = _targetDistance;
         _maxZoom = Mathf.Max(MaxDistance, _targetDistance);
         SetHome();
         SetContact(Mathf.Max(0.8f, Mathf.Max(aabb.Size.X, aabb.Size.Z) * 1.3f));
         SetStatus(caption);
     }
+
+    static readonly bool FaceShot = DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_STAGE_FACE") == "1";
 
     /// <summary>Shows one item on its own, slowly turning, framed to its size (the item inspect view).</summary>
     /// <param name="startYaw">Where the turn starts, in radians (a boss's view_yaw); null carries on from the last.</param>

@@ -23,4 +23,13 @@ public class PreviewSwitchesTests
         Assert.True(PreviewSwitches.IgnoreRealGames(Env(("DSC_PREVIEW_GAMEACTIVE", "handoff"), ("DSC_PREVIEW_IGNORE_REAL_GAMES", "1"))));
         Assert.True(PreviewSwitches.IgnoreRealGames(Env(("DSC_PREVIEW_GAMEACTIVE", "1"), ("DSC_PREVIEW_IGNORE_REAL_GAMES", "1"))));
     }
+
+    [Fact]
+    public void A_screenshot_sheet_run_ignores_real_games()
+    {
+        Assert.True(PreviewSwitches.IgnoreRealGames(Env(("DSC_SCREENSHOT", "1"), ("DSC_CODEX_SHEET", @"C:\shots"))));
+        Assert.True(PreviewSwitches.IgnoreRealGames(Env(("DSC_SCREENSHOT", "1"), ("DSC_NPC_SHEET", @"C:\shots"))));
+        Assert.False(PreviewSwitches.IgnoreRealGames(Env(("DSC_SCREENSHOT", "1"))));
+        Assert.False(PreviewSwitches.IgnoreRealGames(Env(("DSC_CODEX_SHEET", @"C:\shots"))));
+    }
 }

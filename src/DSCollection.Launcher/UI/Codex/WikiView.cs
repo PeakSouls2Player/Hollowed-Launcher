@@ -284,11 +284,14 @@ public partial class WikiView : HBoxContainer
             if (_thumbs.TryGetValue(path, out var tex)) { if (tex != null) _list.SetItemIcon(i, tex); }
             else todo.Add((i, path));
         if (todo.Count == 0) return;
-        Task.Run(() => todo.Select(t => (t.Index, t.Path, Image: Thumb(t.Path))).ToList()).ContinueWith(t => Callable.From(() =>
+        // Files are read off the main thread, the pictures decoded on it: Godot Images created on pool threads could
+        // crash the launcher natively.
+        Task.Run(() => todo.Select(t => (t.Index, t.Path, Bytes: ReadOrNull(t.Path))).ToList()).ContinueWith(t => Callable.From(() =>
         {
             if (!t.IsCompletedSuccessfully) return;
-            foreach (var (i, path, img) in t.Result)
+            foreach (var (i, path, bytes) in t.Result)
             {
+                var img = bytes == null ? null : Thumb(bytes);
                 var tex = img == null ? null : ImageTexture.CreateFromImage(img);
                 _thumbs[path] = tex;
                 if (run == _searchRun && tex != null && i < _list.ItemCount) _list.SetItemIcon(i, tex);
@@ -296,22 +299,24 @@ public partial class WikiView : HBoxContainer
         }).CallDeferred());
     }
 
-    static Image? Thumb(string path)
+    static byte[]? ReadOrNull(string path)
     {
-        try
-        {
-            var bytes = File.ReadAllBytes(path);
-            var img = CodexUi.Decode(bytes);
-            if (img == null) return null;
-            // Fit inside a square and centre it, so tall and wide pictures sit alike.
-            float scale = (float)ThumbSize / Math.Max(img.GetWidth(), img.GetHeight());
-            img.Resize(Math.Max(1, (int)(img.GetWidth() * scale)), Math.Max(1, (int)(img.GetHeight() * scale)), Image.Interpolation.Bilinear);
-            img.Convert(Image.Format.Rgba8);
-            var square = Image.CreateEmpty(ThumbSize, ThumbSize, false, Image.Format.Rgba8);
-            square.BlitRect(img, new Rect2I(0, 0, img.GetWidth(), img.GetHeight()), new Vector2I((ThumbSize - img.GetWidth()) / 2, (ThumbSize - img.GetHeight()) / 2));
-            return square;
-        }
+        try { return File.ReadAllBytes(path); }
         catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    static Image? Thumb(byte[] bytes)
+    {
+        var img = CodexUi.Decode(bytes);
+        if (img == null) return null;
+        // Fit inside a square and centre it, so tall and wide pictures sit alike.
+        float scale = (float)ThumbSize / Math.Max(img.GetWidth(), img.GetHeight());
+        img.Resize(Math.Max(1, (int)(img.GetWidth() * scale)), Math.Max(1, (int)(img.GetHeight() * scale)), Image.Interpolation.Bilinear);
+        img.Convert(Image.Format.Rgba8);
+        var square = Image.CreateEmpty(ThumbSize, ThumbSize, false, Image.Format.Rgba8);
+        square.BlitRect(img, new Rect2I(0, 0, img.GetWidth(), img.GetHeight()), new Vector2I((ThumbSize - img.GetWidth()) / 2, (ThumbSize - img.GetHeight()) / 2));
+        return square;
     }
 
     static string KindName(WikiKind k) => k switch
@@ -514,7 +519,9 @@ public partial class WikiView : HBoxContainer
     {
         int run = ++_modelRun;
         _hero = null;
+        ModelLoading = false;
         if (_page.Data is not { } data || Render.CodexModelAssets.Of(page, data.GameText, data.Wiki) is not { } source) return;
+        ModelLoading = true;
         _heroShare = source is Render.CodexModelSource.Item ? 0.42f : 0.56f;
         var frame = new PanelContainer { ThemeTypeVariation = "RaisedPanel", ClipContents = true };
         frame.AddChild(Render.StageBackdrop.Create());
@@ -573,7 +580,11 @@ public partial class WikiView : HBoxContainer
                     // As on the Bosses page: height, unless the body is mostly length (a dog, a drake).
                     float span = Math.Max(model.Size.X, model.Size.Z);
                     string size = model.Size.Y >= span * 0.5f ? $"{model.Size.Y:0.#} m tall" : $"{span:0.#} m long";
-                    stage.ShowItem(model.Part, size, Render.CodexModelAssets.ViewYaw(creature.Entry));
+                    // A body much deeper than wide (a rat, a leech, a lying cat) starts in a 3/4 view, its length across
+                    // the stage, unless its pose names a view of its own.
+                    float yaw = Render.CodexModelAssets.ViewYaw(creature.Entry);
+                    if (yaw == 0 && model.Size.Z > model.Size.X * 1.5f) yaw = 55f * MathF.PI / 180f;
+                    stage.ShowItem(model.Part, size, yaw);
                     ok = true;
                     break;
                 }
@@ -581,6 +592,13 @@ public partial class WikiView : HBoxContainer
                 {
                     if (await Render.CodexModelAssets.LoadAsync(human) is not DSCollection.Launcher.Model.Models.AssembledCharacter { Parts.Count: > 0 } figure || !current()) break;
                     stage.ShowFigures(figure, $"{human.Name}, in their own gear");
+                    ok = true;
+                    break;
+                }
+                case Render.CodexModelSource.ArmorSet set:
+                {
+                    if (await Render.CodexModelAssets.LoadAsync(set) is not DSCollection.Launcher.Model.Models.AssembledCharacter { Parts.Count: > 0 } worn || !current()) break;
+                    stage.ShowFigures(worn, $"{set.Name}, worn ({string.Join(", ", set.Pieces.Select(p => p.Name))})");
                     ok = true;
                     break;
                 }
@@ -594,7 +612,14 @@ public partial class WikiView : HBoxContainer
             GD.PushWarning($"Codex model for {source.Name}: {ex.Message}");
             if (current()) Fold(frame);
         }
+        finally
+        {
+            if (current()) ModelLoading = false;
+        }
     }
+
+    /// <summary>The page shown is still loading its model (the screenshot sheets wait for it before shooting).</summary>
+    internal bool ModelLoading { get; private set; }
 
     /// <summary>Folds away the band of a page whose model the game data lacks, instead of leaving an empty stage.</summary>
     void Fold(Control frame)

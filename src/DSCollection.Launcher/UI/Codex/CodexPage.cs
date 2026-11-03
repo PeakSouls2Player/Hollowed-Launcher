@@ -285,26 +285,40 @@ public partial class CodexPage : Control
             pages.AddRange(Render.CodexModelAssets.Models.All.Where(r => r.Game == g)
                 .GroupBy(r => (r.Chr == null, r.Pose)).SelectMany(x => x.Take(3)).Select(r => (r.Title, g)));
         }
+        // DSC_CODEX_SHEET_ONLY=<file>: only the pages it lists, one "<game>-<title>" shot name per line (a reshoot after fixes).
+        if (System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET_ONLY") is { Length: > 0 } onlyFile && File.Exists(onlyFile))
+        {
+            var only = File.ReadAllLines(onlyFile).Select(l => l.Trim().Replace(".png", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            pages = pages.Where(p => only.Contains($"{p.Game.ToString().ToLowerInvariant()}-{SheetName(p.Title)}")).ToList();
+        }
         foreach (var (title, game) in pages)
         {
             OpenWikiPage(title, game);
             await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+            // Big models (DS3's lords) can take longer than the wait: shoot once the page's model is in (at most 30 s
+            // more), after its fade-in.
+            for (int i = 0; i < 300 && _wiki.ModelLoading; i++)
+                await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree().CreateTimer(0.8), SceneTreeTimer.SignalName.Timeout);
             var image = GetViewport().GetTexture().GetImage();
             image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Bilinear);
-            string safe = string.Concat(title.Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '-'));
-            string name = $"{game.ToString().ToLowerInvariant()}-{safe}.png";
+            string name = $"{game.ToString().ToLowerInvariant()}-{SheetName(title)}.png";
             image.SavePng(Path.Combine(dir, name));
             GD.Print($"codex sheet: {name}");
         }
         GetTree().Quit();
     }
 
+    /// <summary>A sheet shot's file name for a page title: lower case letters and digits, anything else a dash.</summary>
+    static string SheetName(string title) => string.Concat(title.Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '-'));
+
     /// <summary>
     /// The model audit (DSC_CODEX_SHEET_ALL=1 with DSC_CODEX_SHEET): every enemy, NPC and boss page of each game and
     /// every weapon and armor page. Writes &lt;dir&gt;/coverage.tsv (per game and kind: pages, with a model, without),
-    /// missing.tsv (the enemy, NPC and boss pages with none), textures.tsv (loaded models with meshes whose base colour
-    /// texture is missing from every bank searched) and kinds.tsv (each shot's kind, for the contact sheets). Returns
-    /// the enemy, NPC and boss pages that have a model, to be shot.
+    /// missing.tsv (the enemy, NPC and boss pages with none), missing-items.tsv (the weapon and armor pages with none),
+    /// textures.tsv (loaded models with meshes whose base colour texture is missing from every bank searched) and
+    /// kinds.tsv (each shot's kind, for the contact sheets). Returns the enemy, NPC and boss pages that have a model
+    /// (DSC_CODEX_SHEET_KINDS picks other kinds), to be shot.
     /// </summary>
     async Task<List<(string Title, Game Game)>> AuditRun(string dir)
     {
@@ -314,7 +328,12 @@ public partial class CodexPage : Control
         var missing = new List<string> { "game\tkind\ttitle" };
         var textures = new List<string> { "game\tkind\ttitle\tpart\tmeshes_without_albedo\tmeshes" };
         var kinds = new List<string> { "file\tkind" };
-        WikiKind[] shown = [WikiKind.Enemy, WikiKind.Npc, WikiKind.Boss];
+        var missingItems = new List<string> { "game\tkind\ttitle" };
+        WikiKind[] listed = [WikiKind.Enemy, WikiKind.Npc, WikiKind.Boss];
+        // DSC_CODEX_SHEET_KINDS=Weapon,Armor: shoot those kinds' pages instead (default Enemy,Npc,Boss).
+        WikiKind[] shown = System.Environment.GetEnvironmentVariable("DSC_CODEX_SHEET_KINDS") is { Length: > 0 } only
+            ? only.Split(',').Select(k => Enum.Parse<WikiKind>(k.Trim(), ignoreCase: true)).ToArray()
+            : listed;
         foreach (var g in new[] { Game.Dsr, Game.Ds2, Game.Ds3 })
             foreach (var kind in new[] { WikiKind.Enemy, WikiKind.Npc, WikiKind.Boss, WikiKind.Weapon, WikiKind.Armor })
             {
@@ -325,14 +344,13 @@ public partial class CodexPage : Control
                     var source = Render.CodexModelAssets.Of(page, _data.GameText, wiki);
                     if (source == null)
                     {
-                        if (shown.Contains(kind)) missing.Add($"{g}\t{kind}\t{page.Title}");
+                        (listed.Contains(kind) ? missing : missingItems).Add($"{g}\t{kind}\t{page.Title}");
                         continue;
                     }
                     with++;
                     if (!shown.Contains(kind)) continue;
                     shots.Add((page.Title, g));
-                    string safe = string.Concat(page.Title.Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '-'));
-                    kinds.Add($"{g.ToString().ToLowerInvariant()}-{safe}.png\t{kind}");
+                    kinds.Add($"{g.ToString().ToLowerInvariant()}-{SheetName(page.Title)}.png\t{kind}");
                     object? model = null;
                     try { model = source is Render.CodexModelSource.Boss ? null : await Render.CodexModelAssets.LoadAsync(source); }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
@@ -340,6 +358,7 @@ public partial class CodexPage : Control
                     {
                         DSCollection.Launcher.Model.Models.BossModel b => [(b.Part, Enumerable.Range(0, b.Part.Meshes.Count))],
                         DSCollection.Launcher.Model.Models.AssembledCharacter c => c.Parts.Select(p => (p.Model, (IEnumerable<int>)p.VisibleMeshes)),
+                        Render.CodexModelAssets.ItemModel item => [(item.Part, Enumerable.Range(0, item.Part.Meshes.Count))],
                         _ => [],
                     };
                     foreach (var (part, meshes) in parts)
@@ -354,6 +373,7 @@ public partial class CodexPage : Control
             }
         File.WriteAllLines(Path.Combine(dir, "coverage.tsv"), coverage);
         File.WriteAllLines(Path.Combine(dir, "missing.tsv"), missing);
+        File.WriteAllLines(Path.Combine(dir, "missing-items.tsv"), missingItems);
         File.WriteAllLines(Path.Combine(dir, "textures.tsv"), textures);
         File.WriteAllLines(Path.Combine(dir, "kinds.tsv"), kinds);
         GD.Print($"codex audit: {shots.Count} model pages to shoot");
@@ -463,12 +483,14 @@ public partial class CodexPage : Control
         if (cache == null || source == null) { done(null); return; }
         _http ??= DSCollection.Core.Wiki.MediaWikiClient.CreateHttp();
         var http = _http;
+        // Only the download and the file read run off the main thread: Godot Images created on pool threads crashed
+        // the launcher natively (0xC0000005 tying the new object to its managed side), so they are decoded here.
         Task.Run(async () =>
         {
             var path = cache.Cached(file) ?? await cache.GetAsync(new DSCollection.Core.Wiki.MediaWikiClient(http, source, TimeSpan.Zero), file);
-            return path == null ? null : CodexUi.Decode(await File.ReadAllBytesAsync(path));
+            return path == null ? null : await File.ReadAllBytesAsync(path);
         }).ContinueWith(t => Callable.From(() =>
-            done(t.IsCompletedSuccessfully && t.Result is { } img ? ImageTexture.CreateFromImage(img) : null)).CallDeferred());
+            done(t.IsCompletedSuccessfully && t.Result is { } bytes && CodexUi.Decode(bytes) is { } img ? ImageTexture.CreateFromImage(img) : null)).CallDeferred());
     }
 
     /// <summary>

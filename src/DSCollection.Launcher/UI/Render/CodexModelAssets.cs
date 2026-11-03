@@ -15,6 +15,8 @@ public abstract record CodexModelSource(Game Game, string Name)
     public sealed record Item(Game Game, string Name, LoreEntry Entry) : CodexModelSource(Game, Name);
     public sealed record Creature(Game Game, string Name, CodexModelEntry Entry) : CodexModelSource(Game, Name);
     public sealed record Human(Game Game, string Name, CodexModelEntry Entry) : CodexModelSource(Game, Name);
+    /// <summary>An armor set's page: a figure wearing its pieces (head, chest, hands, legs; at least two of them).</summary>
+    public sealed record ArmorSet(Game Game, string Name, IReadOnlyList<LoreEntry> Pieces) : CodexModelSource(Game, Name);
 }
 
 /// <summary>
@@ -46,8 +48,41 @@ public static class CodexModelAssets
         string key = CodexModels.Key(title);
         var hits = gameText.Where(e => e.Category is ItemCategory.Weapon or ItemCategory.Armor && CodexModels.Key(e.Name) == key).ToList();
         var hit = hits.FirstOrDefault(e => e.Game == page.Game) ?? (page.Game == null ? hits.OrderBy(e => e.Game == Game.Ds3 ? 0 : 1).FirstOrDefault() : null);
-        return hit == null ? null : new CodexModelSource.Item(hit.Game, title, hit);
+        if (hit != null) return new CodexModelSource.Item(hit.Game, title, hit);
+        return page.Kind is WikiKind.Armor or WikiKind.Other && page.Game is { } game && SetPieces(page, game, gameText) is { Count: >= 2 } pieces
+            ? new CodexModelSource.ArmorSet(game, title, pieces) : null;
     }
+
+    static readonly System.Text.RegularExpressions.Regex PieceName = new(
+        @"\[\[([^\]|#]+)|Armor Piece\d+\s*=\s*([^\n|}]+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// An armor set page's pieces, one per slot: the armor its text names (the fandom wiki's links, the DS2 wiki's
+    /// "Armor Piece0 = …" table), else the game's armor named after the set ("Havel's Set": Havel's Helm…; "Set of
+    /// Artorias": Helm of Artorias…). Empty for pages that are not about one set (lists, comparisons).
+    /// </summary>
+    static List<LoreEntry> SetPieces(WikiPage page, Game game, IReadOnlyList<LoreEntry> gameText)
+    {
+        string title = WikiClassifier.BaseTitle(page.Title);
+        bool setOf = title.StartsWith("Set of ", StringComparison.OrdinalIgnoreCase);
+        if (!setOf && !title.EndsWith(" Set", StringComparison.OrdinalIgnoreCase)) return [];
+        var armor = gameText.Where(e => e.Game == game && e.Category == ItemCategory.Armor).ToList();
+        var named = new List<LoreEntry>();
+        foreach (System.Text.RegularExpressions.Match m in PieceName.Matches(page.Wikitext))
+        {
+            string name = (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Trim();
+            string key = CodexModels.Key(System.Text.RegularExpressions.Regex.Replace(name, @"\s*\(.*?\)", ""));
+            named.AddRange(armor.Where(e => CodexModels.Key(e.Name) == key));
+        }
+        string stem = CodexModels.Key(setOf ? title[7..] : title[..^4]);
+        if (stem.Length >= 4)
+            named.AddRange(armor.Where(e => CodexModels.Key(e.Name) is var k && (setOf ? k.EndsWith(" of " + stem) : k.StartsWith(stem + " "))));
+        // One piece per slot, in the order the page names them.
+        return named.GroupBy(e => ArmorSlot(game, e.Id)).Where(g => g.Key != null).Select(g => g.First()).ToList();
+    }
+
+    /// <summary>An armor item's slot: 0 head, 1 chest, 2 hands, 3 legs (DS2: the id's last digit; DSR, DS3: its thousands).</summary>
+    static int? ArmorSlot(Game game, int id) => (game == Game.Ds2 ? id % 10 : id / 1000 % 10) is var s and >= 0 and <= 3 ? s : null;
 
     /// <summary>The lord whose wiki page this is (as the Bosses page finds it), when the Bosses page has a model for them.</summary>
     static (Game Game, BossEntry Boss)? BossOf(WikiPage page, WikiLibrary wiki)
@@ -74,6 +109,7 @@ public static class CodexModelAssets
             async () => await ItemModelAsync(item.Game, new InventoryItem(item.Entry.Category, item.Entry.Id, 1)).ConfigureAwait(false)),
         CodexModelSource.Creature c => Loaded.GetOrAdd($"chr|{c.Game}|{c.Entry.Chr}", async () => await CreatureAsync(c.Entry).ConfigureAwait(false)),
         CodexModelSource.Human h => Loaded.GetOrAdd($"human|{h.Game}|{h.Entry.CharaInit}|{h.Name}", async () => await HumanAsync(h.Entry, h.Name).ConfigureAwait(false)),
+        CodexModelSource.ArmorSet s => Loaded.GetOrAdd($"set|{s.Game}|{s.Name}", async () => await ArmorSetAsync(s).ConfigureAwait(false)),
         _ => Task.FromResult<object?>(null),
     };
 
@@ -268,9 +304,31 @@ public static class CodexModelAssets
             return Ds2Npcs.Value.TryGetValue(init, out var npc)
                 ? await CharacterAssets.AssembleFiguresAsync(Game.Ds2, [npc with { Name = name }]).ConfigureAwait(false) : null;
         var figure = await Task.Run(() => GearOf(row.Game)?.Figure(init, name)).ConfigureAwait(false);
-        if (figure == null) return null;
-        if (row.Game == Game.Dsr && await CharacterAssets.AssembleDsrFigureAsync(figure).ConfigureAwait(false) is { Parts.Count: > 0 } own) return own;
-        if (row.Game == Game.Dsr)
+        return figure == null ? null : await AssembleAsync(row.Game, figure).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A figure in an armor set's pieces (no weapons), its own game's parts: DS2's through data/codex/ds2-item-models.tsv,
+    /// DSR's and DS3's item ids as they are. Null when no piece has a part.
+    /// </summary>
+    public static async Task<AssembledCharacter?> ArmorSetAsync(CodexModelSource.ArmorSet set)
+    {
+        int? Piece(int slot)
+        {
+            var e = set.Pieces.FirstOrDefault(p => ArmorSlot(set.Game, p.Id) == slot);
+            if (e == null) return null;
+            return set.Game == Game.Ds2 ? (Ds2Items.Value.TryGetValue(e.Id, out var m) && m.Model > 0 ? m.Model : null) : e.Id;
+        }
+        var figure = new HumanFigure(set.Name, Piece(0), Piece(1), Piece(2), Piece(3), null, null);
+        if (set.Game == Game.Ds2) return await CharacterAssets.AssembleFiguresAsync(Game.Ds2, [figure]).ConfigureAwait(false);
+        return await AssembleAsync(set.Game, figure).ConfigureAwait(false);
+    }
+
+    /// <summary>A DSR or DS3 figure (item ids of its own game) on its own game's body and parts; DSR's falls back to DS3's counterparts.</summary>
+    static async Task<AssembledCharacter?> AssembleAsync(Game game, HumanFigure figure)
+    {
+        if (game == Game.Dsr && await CharacterAssets.AssembleDsrFigureAsync(figure).ConfigureAwait(false) is { Parts.Count: > 0 } own) return own;
+        if (game == Game.Dsr)
         {
             int? Ds3(ItemCategory c, int? id) => id is int i
                 ? CharacterAssets.PreviewMap.ToDs3(Game.Dsr, c, i, null) ?? CharacterAssets.PreviewMap.ToDs3(Game.Dsr, c, i - i % 1000, null) : null;

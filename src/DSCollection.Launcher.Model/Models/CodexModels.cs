@@ -51,11 +51,15 @@ public sealed class CodexModels
         return null;
     }
 
-    /// <summary>Lower case, letters, digits and single spaces: "Lautrec's Comrade, Warrior" = "lautrecs comrade warrior".</summary>
+    /// <summary>
+    /// Lower case, letters, digits and single spaces: "Lautrec's Comrade, Warrior" = "lautrecs comrade warrior". "&amp;"
+    /// reads "and" and DSR's shortened "Ctlyst." "catalyst", so the wiki's "Red &amp; White Round Shield" and "Tin
+    /// Crystallization Catalyst" meet the game's own names.
+    /// </summary>
     public static string Key(string title)
     {
-        var chars = title.ToLowerInvariant().Where(c => char.IsLetterOrDigit(c) || c == ' ').ToArray();
-        return string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var chars = title.ToLowerInvariant().Replace("&", " and ").Where(c => char.IsLetterOrDigit(c) || c == ' ').ToArray();
+        return string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w == "ctlyst" ? "catalyst" : w));
     }
 }
 

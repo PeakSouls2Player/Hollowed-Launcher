@@ -335,8 +335,9 @@ public sealed partial class PartMeshes
     {
         string key = model.Name + "/" + name + (normalMap ? "#n" : "") + (keepAlpha ? "#c" : "");
         if (_textures.TryGetValue(key, out var cached)) return cached;
-        // Browsing many armor sets would keep every texture on the GPU; start over past a few hundred.
-        if (_textures.Count > 500) _textures.Clear();
+        // Browsing many armor sets would keep every texture on the GPU; start over past two hundred (at five hundred, a run
+        // through hundreds of Codex pages grew the launcher past 6 GB and Godot crashed allocating a DDS).
+        if (_textures.Count > 200) _textures.Clear();
         Texture2D? tex = null;
         if (model.Textures.TryGetValue(name, out var dds))
         {

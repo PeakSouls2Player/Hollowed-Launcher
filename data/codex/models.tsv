@@ -39,7 +39,7 @@ ds2	Drakekeeper	c3310	action	-	Smithbox: Drakekeeper
 ds2	Duke Tseldora	c1460	action	-	Smithbox: Duke Tseldora
 ds2	Elite Giant	c3090	action	-	Smithbox: Elite Giant
 ds2	Enslaved Pig	c2011	action	-	Smithbox: Enslaved Pig
-ds2	Falconer	c3130	action	-	Smithbox: Falconer
+ds2	Falconer	c3130	idle	-	Smithbox: Falconer; stands idle: its attack frame flings a bone metres out (audit 2 Nov)
 ds2	Felkin the Outcast	c7700	idle	-	Smithbox: Felkin the Outcast
 ds2	Flame Salamander	c6010	action	-	Smithbox: Flame Salamander
 ds2	Frost Hound	c2271	action	-	Smithbox: Frost Hound
@@ -133,8 +133,8 @@ ds2	Weaponsmith Ornifex	c1400	idle	-	Smithbox: Weaponsmith Ornifex
 ds3	Basilisk	c2140	action	-	Smithbox: Basilisk
 ds3	Black Knight	c1300	action	-	Smithbox: Black Knight
 ds3	Cage Spider	c3090	action	-	Smithbox: Cage Spider
-ds3	Cathedral Knight	c1190	action	-	Smithbox: Cathedral Knight
-ds3	Corvian	c2210	action	-	Smithbox: Corvian
+ds3	Cathedral Knight	c1190	idle	-	Smithbox: Cathedral Knight; stands idle: its attack frame flings a bone metres out (audit 2 Nov)
+ds3	Corvian	c2210	idle	-	Smithbox: Corvian; shown at rest: every clip flings bones tens of metres out (audit 2 Nov)
 ds3	Corvian Knight	c6070	action	-	Smithbox: Corvian Knight
 ds3	Crystal Lizard	c2150	action	-	Smithbox: Crystal Lizard
 ds3	Darkwraith	c3170	action	-	Smithbox: Darkwraith
@@ -514,9 +514,9 @@ ds2	Amana Shrine Healer	c1050	action	-	EnemyParam c1050 Amana Shrine Maiden (Hea
 ds2	Undead Prisoner	c3370	action	-	Captive Undead (the wiki's image) (audit 2 Nov)
 ds2	Wall Warrior	c2160	action	-	EnemyParam c2160 Wall Ghost - Undead Crypt (audit 2 Nov)
 ds2	Coal Tar	c1400	action	-	c1400 (no name in Smithbox): a tar worm with two long arms, checked by its shape (audit 2 Nov)
-ds3	Birch Woman	c6060	action	-	Smithbox: Tree Woman (audit 2 Nov)
+ds3	Birch Woman	c6060	idle	-	Smithbox: Tree Woman (audit 2 Nov); stands idle: its attack frame flings a bone metres out (audit 2 Nov)
 ds3	Corpse Grub	c2180	action	-	Smithbox: Corpse-grub (audit 2 Nov)
-ds3	Corvian Storyteller	c2210	action	-	Smithbox: Corvian (audit 2 Nov)
+ds3	Corvian Storyteller	c2210	idle	-	Smithbox: Corvian (audit 2 Nov); shown at rest: every clip flings bones tens of metres out (audit 2 Nov)
 ds3	Demon Statue	c3230	action	-	Smithbox: Demonic Statue (audit 2 Nov)
 ds3	Devout of the Deep	c1440	action	-	NpcParam: Devout of the Deep (audit 2 Nov)
 ds3	Devout Bomber	c1440	action	-	a Devout of the Deep with firebombs (audit 2 Nov)
@@ -528,7 +528,7 @@ ds3	Forlorn Corvian Settler (character)	c6081	action	-	NpcParam: Corvian Village
 ds3	Ghru	c1210	action	-	Smithbox: Ghru Grunt (audit 2 Nov)
 ds3	Giant Hound Rat	c2280	action	-	Smithbox: Large Hound Rat (audit 2 Nov)
 ds3	Man Serpent	c1390	action	-	Smithbox: Serpent-Man (audit 2 Nov)
-ds3	Giant Man Serpent	c1391	action	-	Smithbox: Large Serpent-Man (audit 2 Nov)
+ds3	Giant Man Serpent	c1391[1]	action	-	Smithbox: Large Serpent-Man (audit 2 Nov); mesh group 1: group 0 is the chain sickle swung 17 m out
 ds3	Man Serpent Summoner	c1380	action	-	Smithbox: Serpent-Man Summoner (audit 2 Nov)
 ds3	Gravetender Hollow	c1430	action	-	Smithbox: Cemetery Hollow (Cemetery of Ash) (audit 2 Nov)
 ds3	Great Crab	c2270	action	-	Smithbox: Greater Crab (audit 2 Nov)
@@ -548,7 +548,7 @@ ds3	Giant Archer of the Undead Settlement	c3020	idle	-	NpcParam 302020 Tower Gia
 ds3	Judicator Argo	c6280	idle	-	Smithbox: Judicator (audit 2 Nov)
 ds3	Lothric, Younger Prince	c5251	idle	-	NpcParam: Lothric, Younger Prince (audit 2 Nov)
 ds3	Rosaria, Mother of Rebirth	c5210	idle	-	Smithbox: Rosaria (audit 2 Nov)
-ds3	The Painter	c6120	idle	-	Smithbox: Ariandel Painting Child (audit 2 Nov)
+ds3	The Painter	c6120[1]	idle	-	Smithbox: Ariandel Painting Child (audit 2 Nov); shown at rest (her idle frame drew a thin streak); group 1 only: groups 1 and 11 are two copies of her coat
 ds3	White-faced Locust	c6330	action	-	Smithbox: Locust Preacher (audit 2 Nov)
 dsr	Guardian	c4120	action	-	Smithbox: Stone Guardian (Royal Wood; Stone Greataxe) (audit 2 Nov)
 ds2	Great Moth	c2040	action	-	Poison Moth (Huntsman's Copse; drops Poison Moss) (audit 2 Nov)
@@ -559,5 +559,6 @@ ds2	Cale the Cartographer	c7510	idle	-	EnemyParam c7510 Cartographer Cale (audit
 ds2	Rat King (character)	c2262	idle	-	EnemyParam c2262 Rat King - Doors of Pharros (audit 2 Nov)
 ds2	Maughlin the Armorer	human	idle	7610	NpcPlayerStatus 7610 Maughlin the Armourer (audit 2 Nov)
 ds2	Saulden, the Crestfallen Warrior	human	idle	7410	NpcPlayerStatus 7410 Crestfallen Saulden (audit 2 Nov)
-ds3	Consumed King's Knight	c1190	action	-	Smithbox: Cathedral Knight (drops the Cathedral Knight set) (audit 2 Nov)
+ds3	Consumed King's Knight	c1190	idle	-	Smithbox: Cathedral Knight (drops the Cathedral Knight set) (audit 2 Nov); stands idle: its attack frame flings a bone metres out (audit 2 Nov)
 ds3	Gertrude's Knight	c1290	action	-	Smithbox: Winged Knight (drops Winged Knight weapons) (audit 2 Nov)
+ds2	Vengarl of Forossa	c3071	idle	-	EnemyParam c3071 Head of Vengarl (NPC); the page Body of Vengarl redirects to (audit 2 Nov)

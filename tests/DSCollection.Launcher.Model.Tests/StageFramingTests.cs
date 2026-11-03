@@ -28,6 +28,18 @@ public class StageFramingTests
     }
 
     [Fact]
+    public void A_long_low_body_stays_clear_of_the_lens()
+    {
+        // DSR's Giant Leech (1.0 x 0.9 x 3.6 m) scaled to 2.4 m, on the Codex's wide stage.
+        var size = new Vector3(1.0f, 0.9f, 3.6f) * (2.4f / 3.6f);
+        float d = StageFraming.Distance(size, Fov, 3.16f, Old);
+        float radius = 0.5f * MathF.Sqrt(size.X * size.X + size.Z * size.Z);
+        Assert.True(d >= radius * 1.6f - 0.001f, $"distance {d}, radius {radius}");
+        // Framed no closer than on a 2:1 stage.
+        Assert.Equal(StageFraming.Distance(size, Fov, 2f, Old), d);
+    }
+
+    [Fact]
     public void Never_further_than_before()
     {
         Assert.Equal(Old, StageFraming.Distance(new Vector3(2.4f, 2.4f, 2.4f), Fov, 0.5f, Old));
