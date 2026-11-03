@@ -49,11 +49,14 @@ selected spell's casts left × its FP cost, every FP drop counts as casts used, 
 spell. It needs `dscboot-casts.tsv` next to the DLL (GearPort `ds3-spells` writes it, the launcher copies it from
 `prebuilt/`). Keys: `enabled` (0), `dry_run` (0: 1 = log only, never write FP), `log_casts` (0: 1 = a line per cast).
 `self_test` (0): 1 = once DS3's loading flag is off and HP has been steady for 5 s, and the attunement block is resolved (60 s, else "NOTHING TESTED: block not resolved"), close the overlay panel, select each attuned table spell in
-turn with `self_test_switch` (`0x26`, up arrow), cast it with `self_test_cast` (`rmb`, the left-hand attack; `lmb` for a
-catalyst in the right hand, or a letter or VK code), and save `casts-<id>-before.png`, `casts-<id>-mid.png` (2 s after
+turn (by writing the live block's selected record; if the game puts it back, `self_test_switch` (`0x26`, Up arrow, sent as
+an extended key), then the same key as an E0 scan code; the report says which), cast it with `self_test_cast` (`lmb`, the
+right-hand attack), then after `self_test_weapon` (`0x27`, Right arrow: the next right-hand weapon) up to twice so the
+right catalyst (Staff, Flame, Talisman) is in hand, then with `self_test_cast_left` (`rmb`); each try is in the report,
+and save `casts-<id>-before.png`, `casts-<id>-mid.png` (2 s after
 the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
 Screenshots need the overlay thread (`[overlay]` or `[minimap]` enabled); nothing is pressed unless the game window is
-in the foreground. With no spell attuned the attunement block can't be found, so nothing is tested. When two places look like the block, none is trusted until one's selected record changes (the self-test presses spell switch once to make it); see ds3-casts.md.
+in the foreground (checked before every press). With no spell attuned the attunement block can't be found, so nothing is tested. When two places look like the block, none is trusted until one's selected record changes (the self-test presses spell switch once to make it); see ds3-casts.md.
 Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../docs/research/ds3-casts.md).
 
 ## Smoke tests
@@ -61,8 +64,8 @@ Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../doc
 `test/fakegame.cpp` is a fake `DarkSoulsIII.exe`: it plants the DS3 patterns, polls XInput like a game, and walks title → menu → loading → world. Build it next to the DLL and run it under Wine or Windows. Exit code 0 means the DLL drove it into the world and patched the logo site.
 
 `test/fakeds3_casts.cpp` is a fake `DarkSoulsIII.exe` for `[casts]`: player data, PlayerGameData and an attunement
-block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all 9 checks pass. Arguments: `twocopies` adds a stale identical copy of the block (FP untouched until the live copy switches, then only it counts); `selftest` also turns on `self_test`, starts on a loading card (loading flag on) and checks the report
-(4 more checks: it waits while the loading flag is on, starts once HP is steady, finds the block, and sends no input while the fake has no window); `stuck` with `twocopies selftest`: neither copy changes, so it must report "block not resolved".
+block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all checks pass (the script's 10, plus 3 on the key records: arrows extended, W/F3 not, the E0 scan record). Arguments: `twocopies` adds a stale identical copy of the block (FP untouched until the live copy switches, then only it counts); `selftest` also turns on `self_test`, starts on a loading card (loading flag on) and checks the report
+(4 more checks: it waits while the loading flag is on, starts once HP is steady, finds the block, and sends no input while the fake has no window); `stuck` with `twocopies selftest`: neither copy changes, so it must report "block not resolved". `inputs` (needs a desktop session: the fake opens a window that must get the foreground) plays DS3's keyboard rules on a real window: only an extended Up arrow switches spell, an extended Right arrow cycles Staff / Flame / Talisman, J casts when the weapon fits the school; the self-test must cast Soul Arrow, Heal and Fireball (8 checks); `inputs overwrite`: the game puts its selected record back, so selection must go through the extended key.
 
 The overlay has two more:
 

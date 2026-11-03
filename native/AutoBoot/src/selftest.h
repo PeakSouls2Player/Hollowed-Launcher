@@ -26,8 +26,40 @@ bool SavePng(const std::wstring& path, int w, int h, const std::vector<uint8_t>&
 
 void Mouse(int dx, int dy, DWORD flags = MOUSEEVENTF_MOVE);
 void Sweep(int dx, int dy, int ms);
+// Keys DirectInput reads with the E0 prefix (arrows, Insert/Delete/Home/End/Page Up/Down, right Ctrl/Alt,
+// numpad Divide): without KEYEVENTF_EXTENDEDKEY an injected Up arrow reads as numpad 8 (casts-test6, 2026-11-03).
+inline bool IsExtendedVk(WORD vk) {
+    switch (vk) {
+        case VK_UP: case VK_DOWN: case VK_LEFT: case VK_RIGHT: case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
+        case VK_PRIOR: case VK_NEXT: case VK_RCONTROL: case VK_RMENU: case VK_DIVIDE: case VK_NUMLOCK:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// The SendInput record for a key press or release (virtual key and its scan code, extended when the key is).
+inline INPUT KeyInput(WORD vk, bool down) {
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = vk;
+    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    in.ki.dwFlags = (down ? 0 : KEYEVENTF_KEYUP) | (IsExtendedVk(vk) ? KEYEVENTF_EXTENDEDKEY : 0);
+    return in;
+}
+
+// The same press as a scan code only (KEYEVENTF_SCANCODE; extended = the E0 prefix).
+inline INPUT ScanInput(WORD scan, bool extended, bool down) {
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wScan = scan;
+    in.ki.dwFlags = KEYEVENTF_SCANCODE | (down ? 0 : KEYEVENTF_KEYUP) | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
+    return in;
+}
+
 void Key(WORD vk, bool down);
 void Tap(WORD vk, int holdMs = 120);
+void TapScan(WORD scan, bool extended, int holdMs = 120);
 // Brings the game window to the front; true when it is the foreground window afterwards.
 bool Foreground(HWND hwnd, int waitMs = 1500);
 

@@ -272,6 +272,44 @@ void Do(const Press& p) {
     }
 }
 
+// A press only while the game window is still in front: SendInput goes to whatever window is.
+bool DoIf(HWND hwnd, const Press& p) {
+    if (GetForegroundWindow() != hwnd) return false;
+    Do(p);
+    return true;
+}
+
+// Selects attunement slot `slot` in the live block. First by writing the selected record (the s32 after the 14
+// records) and checking it holds for a second; if the game puts its own value back, by the spell-switch key (an
+// extended key since casts-test6), then by the same key as a raw E0 scan code. The method used, or nullptr.
+const char* Select(int slot, uintptr_t block, const Press& next, HWND hwnd) {
+    if (Current().sel == slot) return "already selected";
+    if (WriteI32(block + kSlots * 8, slot)) {
+        bool held = false;
+        for (int i = 0; i < 5; i++) {
+            Sleep(250);
+            held = SelectedAt(block) == slot && Current().sel == slot;
+            if (!held) break;
+        }
+        if (held) return "writing the selected record";
+    }
+    for (int tries = 0; tries < kSlots && Current().sel != slot; tries++) {
+        if (!DoIf(hwnd, next)) return nullptr;
+        Sleep(700);
+    }
+    if (Current().sel == slot) return "the spell-switch key";
+    if (!next.down && selftest::IsExtendedVk(next.vk)) {
+        WORD scan = static_cast<WORD>(MapVirtualKeyW(next.vk, MAPVK_VK_TO_VSC));
+        for (int tries = 0; tries < kSlots && Current().sel != slot; tries++) {
+            if (GetForegroundWindow() != hwnd) return nullptr;
+            selftest::TapScan(scan, true);
+            Sleep(700);
+        }
+        if (Current().sel == slot) return "the spell-switch key as an E0 scan code";
+    }
+    return nullptr;
+}
+
 // The world is really there: DS3's loading flag is off (or unknown) and the player's HP has been readable
 // and unchanged for kStableMs (FP is ours to move: casts-test5 never got 5 s of steady FP). casts-test4 (2026-11-03): the player check passes while
 // DS3 still shows its loading card, and the old fixed 8 s start pressed cast on that card.
@@ -305,8 +343,12 @@ DWORD WINAPI SelfTest(LPVOID) {
     std::string ready = WaitForWorld(gs);
     selftest::Session t("casts: self_test", L"casts-report.txt");
     t.Report("%s", ready.c_str());
-    const Press cast = ParsePress(IniText(L"self_test_cast", "rmb"), 0);
+    // DS3's keyboard layout: right-hand attack = left mouse button, left-hand = right mouse button, spell switch = Up
+    // arrow, right-hand weapon switch = Right arrow (both extended keys under DirectInput, casts-test6).
+    const Press castRight = ParsePress(IniText(L"self_test_cast", "lmb"), 0);
+    const Press castLeft = ParsePress(IniText(L"self_test_cast_left", "rmb"), 0);
     const Press next = ParsePress(IniText(L"self_test_switch", "0x26"), VK_UP);
+    const Press weapon = ParsePress(IniText(L"self_test_weapon", "0x27"), VK_RIGHT);
     if (!shots) t.Report("the overlay thread is off ([overlay] or [minimap] enabled=0): no screenshots");
     if (shots) overlay::ClosePanel();
     HWND hwnd = overlay::GameWindow();
@@ -339,7 +381,7 @@ DWORD WINAPI SelfTest(LPVOID) {
             seen = s.candidates;
         }
         if (s.candidates > 1 && focused && !pressed && GetTickCount64() - waitFrom > 2000) {
-            Do(next);
+            DoIf(hwnd, next);
             pressed = true;
             t.Report("pressed spell switch once to tell the live block from the stale one");
         }
@@ -365,32 +407,44 @@ DWORD WINAPI SelfTest(LPVOID) {
 
     int tested = 0, spent = 0;
     for (int slot : slots) {
-        if (st.block) {
-            for (int tries = 0; tries < kSlots && Current().sel != slot; tries++) {
-                Do(next);
-                Sleep(700);
-            }
-        }
+        const char* how = Select(slot, st.block, next, hwnd);
         Sleep(500);
         Status before = Current();
-        if (st.block && before.sel != slot) {
+        if (!how || before.sel != slot) {
             t.Report("slot %d: could not select it (selected slot stays %d)", slot, before.sel);
             continue;
         }
-        char name[64];
-        snprintf(name, sizeof(name), "casts-%u-before", before.spell);
-        t.TakeShot(name);
-        Do(cast);
-        Sleep(2000);
-        snprintf(name, sizeof(name), "casts-%u-mid", before.spell);
-        t.TakeShot(name);
-        Sleep(1500);  // the cast's FP drop is counted on the next frames
-        Status after = Current();
         auto it = g_table.find(before.spell);
-        bool used = before.left >= 0 && after.left >= 0 ? after.left < before.left : after.fp < before.fp;
-        t.Report("slot %d spell %u (%s): casts %d -> %d of %d, FP %d -> %d (max %d) -> %s", slot, before.spell,
-                 it != g_table.end() ? it->second.name.c_str() : "not in the table", before.left, after.left, before.max, before.fp,
-                 after.fp, after.maxFp, used ? "CAST" : "NO CAST");
+        const char* name = it != g_table.end() ? it->second.name.c_str() : "not in the table";
+        t.Report("slot %d spell %u (%s): selected by %s", slot, before.spell, name, how);
+        char shot[64];
+        snprintf(shot, sizeof(shot), "casts-%u-before", before.spell);
+        if (shots) t.TakeShot(shot);
+        // Which hand holds the right catalyst is not read from memory (no verified offset): try the right hand,
+        // then switch the right-hand weapon (Sorcerer's Staff / Pyromancy Flame / Talisman) up to twice, then the left.
+        struct Step { const char* what; const Press* press; bool switchFirst; };
+        const Step steps[] = {{"right hand", &castRight, false}, {"right hand after a weapon switch", &castRight, true},
+                              {"right hand after a second weapon switch", &castRight, true}, {"left hand", &castLeft, false}};
+        bool used = false;
+        Status start = before, after = before;
+        for (const Step& s : steps) {
+            if (s.switchFirst) {
+                if (!DoIf(hwnd, weapon)) break;
+                Sleep(1500);  // the weapon swap animation
+            }
+            Status b = Current();
+            if (!DoIf(hwnd, *s.press)) break;
+            Sleep(2000);
+            snprintf(shot, sizeof(shot), "casts-%u-mid", before.spell);
+            if (shots) t.TakeShot(shot);
+            Sleep(1500);  // the cast's FP drop is counted on the next frames
+            after = Current();
+            used = b.left >= 0 && after.left >= 0 ? after.left < b.left : after.fp < b.fp;
+            t.Report("slot %d: %s -> %s (casts %d -> %d, FP %d -> %d)", slot, s.what, used ? "cast" : "no cast", b.left, after.left, b.fp, after.fp);
+            if (used) break;
+        }
+        t.Report("slot %d spell %u (%s): casts %d -> %d of %d, FP %d -> %d (max %d) -> %s", slot, start.spell, name, start.left, after.left,
+                 start.max, start.fp, after.fp, after.maxFp, used ? "CAST" : "NO CAST");
         tested++;
         if (used) spent++;
     }

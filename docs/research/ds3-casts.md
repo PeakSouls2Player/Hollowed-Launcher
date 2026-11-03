@@ -101,3 +101,15 @@ Same recipe (`GearPort\_transfer\casts-test6`: me3 savefile DSC-casts6.sl2 = tes
 
 Next (not done here): send arrows (and other extended keys) with `KEYEVENTF_EXTENDEDKEY`; pick the cast button from the
 hand that holds the catalyst (`self_test_cast = lmb` for a right-hand staff), or read the equipped hands.
+
+## Self-test input fixes (2026-11-03, after casts-test6; not yet run in game)
+
+| Claim | Label | Evidence / design |
+|---|---|---|
+| Arrow keys must be sent with `KEYEVENTF_EXTENDEDKEY` | **INFERRED** (casts-test6: the plain Up arrow never switched spell) | `selftest::KeyInput` now marks arrows, Insert/Delete/Home/End/Page Up/Down, right Ctrl/Alt, numpad Divide and Num Lock extended; the overlay's own keys (W, D, Space, F3) are not extended, so its self-test sends exactly what it did |
+| Selecting a slot by writing the live block's selected record | design, **UNKNOWN** in game | Written to `[PlayerGameData+0x470]+0x18 + 0x70` (the s32 after the 14 records), accepted when it still reads back after 1.25 s. Whether DS3 then casts that spell (or keeps a cached selection) is unknown; the HUD in `casts-<id>-before.png` and the casts counted show it. Fallbacks, logged: the extended Up arrow, then the Up arrow as a raw E0 scan code |
+| Which hand / weapon holds the right catalyst | **UNKNOWN** in memory | The in-memory weapon slots (TGA cheat table: Left Hand 1 `+0x32C`, Right Hand 1 `+0x330` of PlayerGameData) and the active right-hand slot are not verified here, so the self-test does not read them. It tries: right-hand attack (LMB); after one, then two right-hand weapon switches (extended Right arrow: test.sl2 holds Sorcerer's Staff, Pyromancy Flame and Talisman in R1-R3); then the left-hand attack (RMB). The first try whose FP drop is counted wins; every try is in the report |
+
+Fake (`test/fakeds3_casts.cpp inputs` / `inputs overwrite`): a window that applies DS3's keyboard rules as DirectInput
+sees them (only an extended Up switches spell, an extended Right cycles the three catalysts, a cast needs the school's
+catalyst). Built; **not run yet** (waiting for the game lock to be free).

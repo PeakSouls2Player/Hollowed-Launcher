@@ -76,11 +76,15 @@ void Sweep(int dx, int dy, int ms) {
 }
 
 void Key(WORD vk, bool down) {
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-    in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+    INPUT in = KeyInput(vk, down);
+    SendInput(1, &in, sizeof(in));
+}
+
+void TapScan(WORD scan, bool extended, int holdMs) {
+    INPUT in = ScanInput(scan, extended, true);
+    SendInput(1, &in, sizeof(in));
+    Sleep(holdMs);
+    in = ScanInput(scan, extended, false);
     SendInput(1, &in, sizeof(in));
 }
 

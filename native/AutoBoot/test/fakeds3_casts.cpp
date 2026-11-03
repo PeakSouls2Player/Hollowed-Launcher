@@ -14,6 +14,8 @@
 #include <cstring>
 #include <string_view>
 
+#include "selftest.h"  // header-only key records (build with -I src)
+
 static uintptr_t g_worldChrMan = 0, g_gameDataMan = 0;
 static uint8_t g_wcm[0x100], g_playerIns[0x2000], g_bag[0x40], g_data[0x200];
 static uint8_t g_gdm[0x40], g_pgd[0x3000];
@@ -85,8 +87,102 @@ static std::string_view ReadReport(char* buf, size_t size) {
     return buf;
 }
 
+
+// ---- "inputs": the self-test's real presses against a fake game window (casts-test6) --------------------------
+// Attuned: Soul Arrow (sorcery), Heal (miracle), Fireball (pyromancy). Right-hand weapons: Sorcerer's Staff, Pyromancy
+// Flame, Talisman (staff in hand). The window plays DS3's keyboard rules as DirectInput sees them: only an EXTENDED Up
+// arrow switches spell (a plain one is numpad 8), an extended Right arrow switches the right-hand weapon, J (the
+// right-hand attack in this fake) casts when the weapon fits the spell's school and FP >= cost, K (left hand: a
+// shield) does nothing. "overwrite": the game keeps its own selected record and puts it back over any write.
+static const int kB = 0x1240;
+static volatile LONG g_sel = 0, g_weapon = 0, g_upExt = 0, g_upPlain = 0, g_rightExt = 0, g_castsDone = 0;
+static const uint32_t kSpells[3] = {1300000, 3500000, 2400000};
+static const int kCost[3] = {7, 45, 10}, kSchool[3] = {0, 1, 2};  // spell school: 0 sorcery, 1 miracle, 2 pyromancy
+static const int kWeaponSchool[3] = {0, 2, 1};                    // Staff, Flame, Talisman
+static bool g_overwrite = false;
+
+static LRESULT CALLBACK FakeWnd(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_KEYDOWN) {
+        bool ext = (l & (1 << 24)) != 0;
+        if (w == VK_UP) {
+            if (ext) { InterlockedIncrement(&g_upExt); g_sel = (g_sel + 1) % 3; Put<int32_t>(g_pgd, kB + 14 * 8, g_sel); }
+            else InterlockedIncrement(&g_upPlain);
+        } else if (w == VK_RIGHT && ext) {
+            InterlockedIncrement(&g_rightExt);
+            g_weapon = (g_weapon + 1) % 3;
+        } else if (w == 'J') {
+            int s = Get<int32_t>(g_pgd, kB + 14 * 8);
+            if (s >= 0 && s < 3 && kWeaponSchool[g_weapon] == kSchool[s] && Cast(kCost[s])) InterlockedIncrement(&g_castsDone);
+        }
+        return 0;
+    }
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    return DefWindowProcW(h, m, w, l);
+}
+
+static DWORD WINAPI KeepSelection(LPVOID) {  // "overwrite": the game's own selected record wins over any write
+    for (;;) { Put<int32_t>(g_pgd, kB + 14 * 8, g_sel); Sleep(1); }
+}
+
+static int RunInputs() {
+    for (int k = 0; k < 14; k++) { Put<uint32_t>(g_pgd, kB + 8 * k, 0xFFFFFFFF); Put<uint32_t>(g_pgd, kB + 8 * k + 4, 0); }
+    for (int k = 0; k < 3; k++) Put<uint32_t>(g_pgd, kB + 8 * k, kSpells[k]);
+    Put<int32_t>(g_pgd, kB + 14 * 8, 0);
+    FILE* t = fopen("dscboot-casts.tsv", "wb");
+    fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n2400000\t8\t10\tFireball\n");
+    fclose(t);
+    FILE* ini = fopen("dscboot.ini", "wb");
+    fprintf(ini, "[autoboot]\nenabled=0\n[casts]\nenabled=1\nself_test=1\nself_test_cast=j\nself_test_cast_left=k\n");
+    fclose(ini);
+    DeleteFileW(L"selftest\\casts-report.txt");
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = FakeWnd;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"FakeDs3Casts";
+    RegisterClassW(&wc);
+    HWND w = CreateWindowExW(0, wc.lpszClassName, L"FAKE DARK SOULS III", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 320, 200,
+                             nullptr, nullptr, wc.hInstance, nullptr);
+    if (g_overwrite) CloseHandle(CreateThread(nullptr, 0, KeepSelection, nullptr, 0, nullptr));
+    if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKE LoadLibrary failed %lu\n", GetLastError()); return 2; }
+    char report[8192];
+    ULONGLONG start = GetTickCount64();
+    MSG msg;
+    while (GetTickCount64() - start < 150000 && ReadReport(report, sizeof(report)).empty()) {
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+        Sleep(10);
+    }
+    printf("%s", report);
+    if (strstr(report, "foreground no")) {
+        printf("FAKE the window did not get the foreground (run from a desktop session); the input checks need it\n");
+        Check(strstr(report, "NOTHING TESTED") != nullptr, "inputs: no window in front -> nothing pressed");
+    } else {
+        Check(strstr(report, g_overwrite ? "selected by the spell-switch key" : "selected by writing the selected record") != nullptr,
+              g_overwrite ? "inputs: the game puts the selected record back, so the (extended) spell-switch key selects"
+                          : "inputs: a slot is selected by writing the selected record");
+        Check(g_upPlain == 0, "inputs: no plain (non-extended) Up arrow was sent");
+        Check(!g_overwrite || g_upExt > 0, "inputs: the spell switch was an extended Up arrow");
+        Check(strstr(report, "Soul Arrow): casts 30 -> 29") != nullptr, "inputs: Soul Arrow cast with the staff in the right hand");
+        Check(strstr(report, "slot 1: right hand after a second weapon switch -> cast") != nullptr, "inputs: Heal needed two right-hand switches (Staff -> Flame -> Talisman)");
+        Check(strstr(report, "slot 2: right hand after a second weapon switch -> cast") != nullptr, "inputs: Fireball after Talisman -> Staff -> Flame");
+        Check(g_rightExt == 4 && g_castsDone == 3, "inputs: 4 extended Right arrows, 3 casts in the game");
+        Check(strstr(report, "summary: 3 slots tested, 3 cast and counted -> PASS") != nullptr, "inputs: summary PASS");
+    }
+    Check(g_overMax == 0, "FP never above the game's max FP");
+    printf("FAKE done, %d failed\n", g_failed);
+    return g_failed ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
     const bool selftest = HasArg(argc, argv, "selftest"), two = HasArg(argc, argv, "twocopies"), stuck = HasArg(argc, argv, "stuck");
+    const bool inputs = HasArg(argc, argv, "inputs");
+    g_overwrite = HasArg(argc, argv, "overwrite");
+    // the self-test's key records (header-only helpers): arrows carry the extended flag, letters and F-keys do not
+    Check((autoboot::selftest::KeyInput(VK_UP, true).ki.dwFlags & KEYEVENTF_EXTENDEDKEY) != 0 &&
+              (autoboot::selftest::KeyInput(VK_RIGHT, false).ki.dwFlags & (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)) == (KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP),
+          "keys: Up and Right arrows are sent extended");
+    Check((autoboot::selftest::KeyInput('W', true).ki.dwFlags & KEYEVENTF_EXTENDEDKEY) == 0 && (autoboot::selftest::KeyInput(VK_F3, true).ki.dwFlags & KEYEVENTF_EXTENDEDKEY) == 0,
+          "keys: W and F3 (the overlay's) are not");
+    Check(autoboot::selftest::ScanInput(0x48, true, true).ki.dwFlags == (KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY), "keys: E0 scan-code record");
     // pointer chain [[[WorldChrMan]+0x80]+0x1F90]+0x18 -> data; [[GameDataMan]+0x10] -> PlayerGameData
     g_worldChrMan = (uintptr_t)g_wcm;
     Put<uintptr_t>(g_wcm, 0x80, (uintptr_t)g_playerIns);
@@ -111,6 +207,7 @@ int main(int argc, char** argv) {
     Put<int32_t>(g_pgd, B + 14 * 8, 0);
     if (two) memcpy(g_pgd + S, g_pgd + B, 14 * 8 + 4);
     if (two) SetFp(60);  // the game's own FP, left alone while the block is ambiguous
+    if (inputs) { CloseHandle(CreateThread(nullptr, 0, GameMaxFp, nullptr, 0, nullptr)); return RunInputs(); }
 
     FILE* t = fopen("dscboot-casts.tsv", "wb");
     fprintf(t, "# id\tcasts\tfp\tname\n1300000\t30\t7\tSoul Arrow\n3500000\t5\t45\tHeal\n");
