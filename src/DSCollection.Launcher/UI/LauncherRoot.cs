@@ -125,6 +125,7 @@ public partial class LauncherRoot : Control
         ThemeAssets.EnsureFolders();
         RegisterInput();
         PadBindings.Apply(_ui, GetTree().Root);
+        Accessibility.Apply(this, _ui);
 
         _launcher = new GameLauncher(_settings);
         // Steam only proves ownership: the launcher brings its client up itself (in the background) before a Collection start.
@@ -145,6 +146,7 @@ public partial class LauncherRoot : Control
         _launcher.AddStep(TravelBackupStep.For(_settings, _profiles));
         _launcher.AddStep(new PlayModeStep(_profiles, g => ClassicFiles.For(g, _settings, ClassicFiles.CollectionSaveOf(g, _settings)), _mods));
         _launcher.AddStep(new PendingLoadoutStep());
+        InstallGraphicsStep();
         // Difficulty (Settings): Scaled/Hard raise DSR/DS3 areas to the character's tier and add the tier line under area
         // names, written into the mod's source files (GearPort's DSR out, Bonfire's ds3-build) before the mods are mounted;
         // Off and online put the shipped values back. DS2: enemy HP in the pack's regulation, put back byte for byte after
@@ -639,6 +641,7 @@ public partial class LauncherRoot : Control
         _audio.ApplyVolumes(_ui);
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
         _map.ReduceMotion = _ui.ReduceMotion;
+        Accessibility.Apply(this, _ui);
         ApplyPlayerCount();
         var mode = _ui.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
         if (DisplayServer.WindowGetMode() != mode && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Maximized | _ui.Fullscreen)
@@ -838,6 +841,7 @@ public partial class LauncherRoot : Control
         {
             // Arrived from over another game: the launcher stops being the layer on top of it.
             if (_inGame) LeaveGame(minimise: true);
+            AfterLaunchGraphics(request, launchedUtc);
             // Collection: the unmount, the frame-gen restore, the read-back; the mount and frame gen are recovered in every case.
             _ = _wiring.RunAfterExitAsync(request, outcome, launchedUtc,
                 request.Mode == PlayMode.Classic ? [new SwitchBackStep(_profiles)] : [new DifficultyRestoreStep()]).ContinueWith(t =>

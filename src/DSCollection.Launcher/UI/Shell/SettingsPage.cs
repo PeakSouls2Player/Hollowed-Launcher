@@ -47,7 +47,9 @@ public partial class SettingsPage : Control
         var cols = Ui.HBox(28);
         cols.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         page.AddChild(cols);
-        var m = Ui.Margin(page, 96, 36, 96, 36);
+        // Narrower sides at large text sizes, so the three columns still fit.
+        int side = Accessibility.TextScale > 1.2f ? 56 : 96;
+        var m = Ui.Margin(page, side, 36, side, 36);
         m.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(m);
 
@@ -55,13 +57,14 @@ public partial class SettingsPage : Control
         var display = Section(left, "Display");
         Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
         Toggle(display, "Skip the launcher's title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
-        Toggle(display, "Reduce motion", _ui.ReduceMotion, v => _ui.ReduceMotion = v, "Plain fades instead of dissolves, still fog, no embers.");
         Toggle(display, "Live player count", _ui.LivePlayerCount, v => _ui.LivePlayerCount = v,
             "Home shows how many are playing and in which world. Counts you too, anonymously: only which game is running.");
 
+        AccessibilitySection(left);
+
+        // Frame generation (FrameGeneration below) is cut from launch: not offered.
         var graphics = Section(left, "Graphics");
-        FrameRateCap(graphics);
-        FrameGeneration(graphics);
+        GraphicsSection(graphics);
 
         var sound = Section(left, "Sound");
         Slider(sound, "Master", _ui.MasterVolume, v => _ui.MasterVolume = v);
@@ -170,6 +173,7 @@ public partial class SettingsPage : Control
         var text = Ui.Label($"Dark Souls Hollowed Collection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}{(DSCollection.Core.Common.AppDataPaths.Warning is { } w ? $"\n{w}" : "")}", "DimLabel");
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         aboutBox.AddChild(text);
+        ClipLongChoices(this);
     }
 
     public static string PlayModeNote(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode) =>

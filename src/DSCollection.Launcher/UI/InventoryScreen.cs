@@ -912,7 +912,7 @@ public partial class InventoryScreen : Control
             grid.AddChild(was);
             bool better = b == null || (a.LowerIsBetter ? a.Value < b.Value : a.Value > b.Value);
             var arrow = Ui.Label(better ? "▲" : "▼", "BodyLabel", HorizontalAlignment.Center);
-            var color = better ? new Color("8fc27a") : LauncherTheme.Danger;
+            var color = better ? LauncherTheme.Good : LauncherTheme.Danger;
             arrow.AddThemeColorOverride("font_color", color);
             grid.AddChild(arrow);
             var now = Ui.Label(a.Text, "ValueLabel", HorizontalAlignment.Right);
@@ -934,7 +934,7 @@ public partial class InventoryScreen : Control
     {
         if (other is not double o || Math.Abs(value - o) < 0.05) return;
         bool better = lowerIsBetter ? value < o : value > o;
-        label.AddThemeColorOverride("font_color", better ? new Color("8fc27a") : LauncherTheme.Danger);
+        label.AddThemeColorOverride("font_color", better ? LauncherTheme.Good : LauncherTheme.Danger);
     }
 
     // ================================================================ status

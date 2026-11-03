@@ -39,7 +39,7 @@ public partial class LauncherRoot
     /// </summary>
     AutoBootSettings BootSettingsFor(Game game)
     {
-        var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(_ui.FrameRateCap) } };
+        var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(FrameRateCapFor(game)) } };
         // Play inside the launcher (LauncherRoot.Embed.cs): the DLL keeps the adopted game seeing itself as the foreground app.
         settings = settings with { Embed = PlayInLauncher };
         if (!OverlayEnabled) return settings;

@@ -19,7 +19,18 @@ public static class LauncherTheme
     public static readonly Color TextDim = new("8f8676");
     public static readonly Color Accent = new("c9a55c");
     public static readonly Color AccentDim = new("6e5a33");
-    public static readonly Color Danger = new("d07a5c");
+    /// <summary>Bad, worse, unmet, warnings. Follows Settings, Accessibility, Colour vision (<see cref="SetColorVision"/>).</summary>
+    public static Color Danger { get; private set; } = new("d07a5c");
+    /// <summary>Good, better, met. Follows Settings, Accessibility, Colour vision.</summary>
+    public static Color Good { get; private set; } = new("8fc27a");
+
+    /// <summary>The good / bad pair for a kind of colour vision: green and red as designed, or pairs that stay apart.</summary>
+    public static void SetColorVision(Shell.ColorVision vision) => (Good, Danger) = vision switch
+    {
+        Shell.ColorVision.RedGreen => (new Color("5aaee6"), new Color("e8892f")),
+        Shell.ColorVision.BlueYellow => (new Color("4ec6cc"), new Color("e0607e")),
+        _ => (new Color("8fc27a"), new Color("d07a5c")),
+    };
 
     /// <summary>EB Garamond (headings, values), falling back to the system's Garamond.</summary>
     public static Font Serif { get; } = Bundled("EBGaramond.ttf", 500, 0) ?? new SystemFont

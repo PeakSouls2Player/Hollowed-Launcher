@@ -12,8 +12,14 @@ public sealed class UiSettings
 {
     public bool Fullscreen { get; set; }
     public bool SkipIntro { get; set; }
-    /// <summary>Plain crossfades instead of dissolves, slides and drifting fog.</summary>
-    public bool ReduceMotion { get; set; }
+    /// <summary>Plain crossfades instead of dissolves, slides and drifting fog. Starts as Windows' own animation setting.</summary>
+    public bool ReduceMotion { get; set; } = Accessibility.SystemPrefersReducedMotion();
+    /// <summary>Text size (Settings, Accessibility): 1 = as designed. One of Accessibility.TextSizes.</summary>
+    public float TextSize { get; set; } = 1f;
+    /// <summary>The colours that mark good and bad (Settings, Accessibility).</summary>
+    public ColorVision ColorVision { get; set; } = ColorVision.Standard;
+    /// <summary>Brighter secondary text (notes, captions, idle tabs) for reading over the backdrops.</summary>
+    public bool StrongContrast { get; set; }
     /// <summary>Skip logos and the title screen when a game starts (the boot DLL). Off = start the game normally.</summary>
     public bool AutoBoot { get; set; } = true;
     /// <summary>

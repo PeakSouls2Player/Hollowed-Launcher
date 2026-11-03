@@ -55,6 +55,8 @@ public partial class ClassicDefaults : VBoxContainer
         row.AddChild(picker);
         AddChild(row);
         var note = Ui.Label("", "DimLabel");
+        // Wraps, so a long note never widens the Settings column past the screen (large text sizes).
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         note.Visible = false;
         AddChild(Ui.Margin(note, 82, -6, 0, 0));
         _rows[game] = (picker, note);

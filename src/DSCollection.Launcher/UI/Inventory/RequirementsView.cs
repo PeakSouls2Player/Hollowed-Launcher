@@ -89,7 +89,7 @@ public static class RequirementsView
             {
                 var l = Ui.Label(have.TryGetValue(stat, out int v) ? v.ToString() : "–", "ValueLabel", HorizontalAlignment.Center);
                 if (Short(stat)) l.AddThemeColorOverride("font_color", LauncherTheme.Danger);
-                else if (d.Requirements.Any(r => r.Stat == stat)) l.AddThemeColorOverride("font_color", new Color("8fc27a"));
+                else if (d.Requirements.Any(r => r.Stat == stat)) l.AddThemeColorOverride("font_color", LauncherTheme.Good);
                 grid.AddChild(l);
             }
         }
