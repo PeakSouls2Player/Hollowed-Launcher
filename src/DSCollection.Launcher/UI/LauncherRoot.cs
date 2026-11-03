@@ -421,6 +421,8 @@ public partial class LauncherRoot : Control
                 _audio.Confirm();
                 _titleShowing = false;
                 CreateTween().TweenProperty(_chrome, "modulate:a", 1f, 0.8f).SetDelay(0.3f);
+                // "Choose your character" waits for the title to go (it would otherwise sit under the title's logo).
+                Callable.From(ShowBindIfNeeded).CallDeferred();
             };
             AddChild(title);
             MoveChild(_curtain, -1);

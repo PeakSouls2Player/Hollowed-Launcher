@@ -2,6 +2,7 @@ using DSCollection.Core.Model;
 using DSCollection.Core.Saves;
 using DSCollection.Launcher.Model.OneCharacter;
 using DSCollection.Launcher.UI.Shell;
+using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
@@ -25,7 +26,12 @@ public partial class LauncherRoot
         _bindCard = new ChooseCharacterCard { ReduceMotion = _ui.ReduceMotion };
         AddChild(_bindCard);
         _bindCard.Chosen += c => _ = BindAsync(c);
-        _bindCard.Closed += () => _bindDismissedFor ??= BindKey();
+        _bindCard.Closed += () =>
+        {
+            _bindDismissedFor ??= BindKey();
+            // The card took focus; give it back to the page so the keys and the pad move Home's worlds again.
+            if (!_inGame && PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
+        };
         _roster.Changed += () => Callable.From(ShowBindIfNeeded).CallDeferred();
         _recapCard.Closed += () => Callable.From(ShowBindIfNeeded).CallDeferred();
 
@@ -44,7 +50,8 @@ public partial class LauncherRoot
 
     void ShowBindIfNeeded()
     {
-        if (AutomatedRun || !IsInstanceValid(this) || _bindCard.Visible || _recapCard.Visible) return;
+        // Not over the title screen: its Continued asks again once Home is up.
+        if (AutomatedRun || !IsInstanceValid(this) || _titleShowing || _bindCard.Visible || _recapCard.Visible) return;
         if (_launching || _inGame || _curtain.Visible || _chooser.Visible || RunningGame() is not null) return;
         if (IsClassic(Game.Ds3)) return;
         var one = _wiring.OneCharacter;
@@ -60,7 +67,7 @@ public partial class LauncherRoot
             {
                 _bindSave = save;
                 if (_bindDismissedFor != null && _bindDismissedFor == BindKey()) return;
-                if (_bindCard.Visible || _recapCard.Visible || _launching || _inGame || _curtain.Visible || _chooser.Visible) return;
+                if (_titleShowing || _bindCard.Visible || _recapCard.Visible || _launching || _inGame || _curtain.Visible || _chooser.Visible) return;
                 _bindDismissedFor = null;
                 _bindCard.ReduceMotion = _ui.ReduceMotion;
                 _bindCard.Open(list);
