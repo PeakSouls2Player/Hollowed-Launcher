@@ -6,6 +6,7 @@
 #include <audiopolicy.h>
 #include <dwmapi.h>
 #include <mmdeviceapi.h>
+#include <shobjidl.h>
 
 #include <atomic>
 #include <cstring>
@@ -32,6 +33,23 @@ std::vector<Hidden> g_hidden;
 
 ISimpleAudioVolume* g_volume = nullptr;
 BOOL g_wasMuted = FALSE;
+
+// The taskbar button of a hidden top-level window: DWM cloaking hides the window but not its
+// button, so the player saw "DARK SOULS III" on the taskbar during a hidden boot (2026-10-30).
+// Removed while hidden, put back when shown. A window the launcher adopted has no button.
+void Taskbar(HWND hwnd, bool show) {
+    if (!IsWindow(hwnd) || embed::IsEmbedded(hwnd) || (GetWindowLongW(hwnd, GWL_STYLE) & WS_CHILD)) return;
+    HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    ITaskbarList* list = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_ITaskbarList,
+                                   reinterpret_cast<void**>(&list))) &&
+        SUCCEEDED(list->HrInit())) {
+        if (show) list->AddTab(hwnd);
+        else list->DeleteTab(hwnd);
+    }
+    if (list) list->Release();
+    if (SUCCEEDED(init)) CoUninitialize();
+}
 
 bool AlreadyHidden(HWND hwnd) {
     for (auto& h : g_hidden)
@@ -70,6 +88,7 @@ void Undo(const Hidden& h, Mode mode) {
 void HideWindow(HWND hwnd) {
     Hidden h{hwnd, GetWindowLongPtrW(hwnd, GWL_EXSTYLE)};
     if (!Apply(h, g_mode)) return;
+    Taskbar(hwnd, false);
     g_hidden.push_back(h);
     Log("cloak: hid window %p", hwnd);
 }
@@ -89,10 +108,14 @@ BOOL CALLBACK HideEach(HWND hwnd, LPARAM) {
 
 // The game creates its window a moment after start, so poll fast until boot ends.
 DWORD WINAPI Watch(LPVOID) {
+    unsigned tick = 0;
     while (g_active.load()) {
         {
             std::lock_guard<std::mutex> lock(g_mutex);
             if (g_active.load()) EnumWindows(HideEach, 0);
+            // The shell adds a button again when the game re-shows its window (mode changes).
+            if (g_active.load() && ++tick % 100 == 0)
+                for (auto& h : g_hidden) Taskbar(h.hwnd, false);
         }
         Sleep(5);
     }
@@ -222,6 +245,7 @@ void End() {
         for (auto& h : g_hidden) {
             if (!IsWindow(h.hwnd)) continue;
             Undo(h, g_mode);
+            Taskbar(h.hwnd, true);
         }
         if (!g_hidden.empty()) Log("cloak: showed %zu window(s)", g_hidden.size());
         g_hidden.clear();
