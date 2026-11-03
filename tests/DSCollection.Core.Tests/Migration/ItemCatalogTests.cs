@@ -105,25 +105,16 @@ public class ItemCatalogTests
     }
 
     [Fact]
-    public void EchoesIdsAreInferredAndMatchTheIdsSeenInMichaelsDs2Save()
+    public void Ds2CarriesNoEchoesOfLordranIds()
     {
-        // Observed in DS2SOFS0000.sl2 (unnamed ids): 7204000, 8103000, 54014000.
-        Assert.Equal("balder-side-sword", C.Find(Game.Ds2, ItemCategory.Weapon, 7204000)!.Item.Key);
-        Assert.Equal("gargoyles-halberd", C.Find(Game.Ds2, ItemCategory.Weapon, 8103000)!.Item.Key);
-        // Echoes' copy of the DS1 Key to Depths is its own DS2 world row (item standard 2026-10-30, from the decrypted Echoes
-        // regulation): game-bound, observed, never linked to the DS1 key.
-        var key = C.Find(Game.Ds2, ItemCategory.Goods, 54014000)!.Item;
-        Assert.Equal("world.ds2.key-to-depths-echoes", key.Key);
-        Assert.Equal(ItemScope.GameBound, key.Scope);
-        Assert.False(key.Standard!.Native(Game.Ds2, 54014000)!.Inferred);
-        Assert.Null(key.Standard!.Native(Game.Dsr, 2014));
-        // Master rows: every DS2 mod id is inferred, except GearPort's spell ports (spell-ports.tsv, observed in the merged
-        // pack). Standard rows: the Echoes arrows are observed rows of the Echoes params.
-        Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard == null && i.Ds2Mod.Source != MappingSource.ModGearPort),
-            i => Assert.Equal(MappingSource.ModEchoesInferred, i.Ds2Mod.Source));
-        Assert.All(C.Items.Where(i => i.Ds2Mod.Present && i.Standard != null), i => Assert.Equal(MappingSource.ModEchoes, i.Ds2Mod.Source));
-        // An inferred id never shadows a vanilla DS2 row.
-        Assert.DoesNotContain(C.Items, i => i.Ds2Mod.Present && C.Find(Game.Ds2, i.Standard == null ? i.ModelCategory : DSCollection.Core.Games.Ds2.Ds2ItemNames.Categorize(i.Ds2Mod.Id!.Value), i.Ds2Mod.Id!.Value)!.Item.Key != i.Key);
+        // The Collection's DS2 pack is vanilla DS2 + GearPort (2026-11-03): ids that existed only with Echoes of Lordran
+        // (seen in Michael's DS2 save: 7204000, 8103000, 54014000) are not in the catalog, and no row keeps an Echoes source.
+        Assert.False(ItemCatalog.EchoesContentInDs2);
+        Assert.Null(C.Find(Game.Ds2, ItemCategory.Weapon, 7204000));
+        Assert.Null(C.Find(Game.Ds2, ItemCategory.Weapon, 8103000));
+        Assert.Null(C.Find(Game.Ds2, ItemCategory.Goods, 54014000));
+        Assert.DoesNotContain(C.Items, i => i.Ds2Mod.Source is MappingSource.ModEchoes or MappingSource.ModEchoesInferred);
+        Assert.All(C.Items.Where(i => i.Ds2Mod.Present), i => Assert.Equal(MappingSource.ModGearPort, i.Ds2Mod.Source));
     }
 
     [Fact]

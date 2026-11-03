@@ -352,6 +352,10 @@ public sealed class ItemCatalog
     /// (standard/item-standard.tsv, standard-overrides.tsv, key-aliases.tsv), then above the app folder. A master row of
     /// the goods/ring/ammo families that shares an id with the standard is dropped (the standard is the source of truth).
     /// </summary>
+    /// <summary>False: the Collection's DS2 pack (C:\Modding\Ds2Collection\pack) is vanilla DS2 plus GearPort, so Echoes-only
+    /// DS2 ids (ModEchoes / ModEchoesInferred) are not attached when the catalog loads.</summary>
+    public const bool EchoesContentInDs2 = false;
+
     public static ItemCatalog Load(string? path = null, string? standardPath = null)
     {
         path ??= FindUp(RelativePath) ?? throw new FileNotFoundException($"{RelativePath} not found above {AppContext.BaseDirectory}");
@@ -373,6 +377,13 @@ public sealed class ItemCatalog
         var aliases = ParseAliases(aliasLines);
         var std = AttachInferred(standard.ToCatalogItems(ItemStandard.VanillaFromRowNames()), ParseInferred(aliasLines));
         var (items, notes) = Merge(master, std);
+        // The Collection's DS2 pack carries no Echoes of Lordran content (Michael 2026-11-03: Echoes was a source of code and
+        // tooling only), so DS2 mod ids that exist only with Echoes are dropped: the launcher never writes them into a DS2 save.
+        if (!EchoesContentInDs2)
+            items = items.Select(i => i.Ds2Mod.Source is MappingSource.ModEchoes or MappingSource.ModEchoesInferred ? i with { Ds2Mod = GameMapping.Empty } : i)
+                         // a row that only existed as an Echoes item (e.g. its DS2 copies of DS1 keys and covenant rings) goes too
+                         .Where(i => i.Dsr.Present || i.Ds2.Present || i.Ds3.Present || i.DsrMod.Present || i.Ds2Mod.Present || i.Ds3Mod.Present)
+                         .ToList();
         // GearPort's spell ports (spell-ports.tsv) are hand data next to the generated catalog, attached as mod ids.
         string portsPath = Path.Combine(dir, "spell-ports.tsv");
         if (File.Exists(portsPath)) items = SpellPorts.Attach(items, SpellPorts.Parse(File.ReadLines(portsPath)), notes);

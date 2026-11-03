@@ -300,14 +300,14 @@ public class MigratorTests
         Assert.DoesNotContain(p2.Items!, i => i.Id == 40220000);
         Assert.Contains(r2.Vaulted, v => v.Key == "heide-knight-sword");
 
-        // A DSR Drake Sword exists in DS2 only as an inferred Echoes id: vaulted unless asked for.
+        // A DSR Drake Sword existed in DS2 only as an inferred Echoes of Lordran id; the Collection's DS2 carries no Echoes
+        // content (2026-11-03), so it is vaulted even when inferred mod ids are allowed.
         var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 211000, 1)]);
         var ch2 = M.Import(dsr, Game.Dsr, "Warrior");
         var t2 = Character(Game.Ds2, 1, "Warrior", []);
-        var (_, r3) = M.Plan(ch2, Game.Ds2, 1, t2, new MigrationOptions { TargetClass = "Warrior" });
-        Assert.Contains(r3.Vaulted, v => v.Key == "drake-sword" && v.Reason.Contains("inferred"));
-        var (p4, _) = M.Plan(ch2, Game.Ds2, 1, t2, new MigrationOptions { TargetClass = "Warrior", WriteInferredModIds = true });
-        Assert.Contains(p4.Items!, i => i.Id == 7211000);
+        var (p3, r3) = M.Plan(ch2, Game.Ds2, 1, t2, new MigrationOptions { TargetClass = "Warrior", WriteInferredModIds = true });
+        Assert.Contains(r3.Vaulted, v => v.Key == "drake-sword");
+        Assert.DoesNotContain(p3.Items!, i => i.Id == 7211000);
     }
 
     [Fact]
