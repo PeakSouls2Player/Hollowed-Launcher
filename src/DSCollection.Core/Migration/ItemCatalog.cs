@@ -640,6 +640,7 @@ public sealed class ItemCatalog
         MappingSource.NameMatch => "name-match",
         MappingSource.Manual => "manual",
         MappingSource.Standard => "standard",
+        MappingSource.ModGearPort => "mod-gearport",
         _ => throw new ArgumentOutOfRangeException(nameof(s)),
     };
 
@@ -654,6 +655,7 @@ public sealed class ItemCatalog
         "name-match" => MappingSource.NameMatch,
         "manual" => MappingSource.Manual,
         "standard" => MappingSource.Standard,
+        "mod-gearport" => MappingSource.ModGearPort,
         _ => throw new FormatException($"unknown mapping source '{s}'"),
     };
 
