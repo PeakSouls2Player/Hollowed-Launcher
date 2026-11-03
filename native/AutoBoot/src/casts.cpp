@@ -418,7 +418,7 @@ DWORD WINAPI SelfTest(LPVOID) {
     const bool bySchool = IniInt(L"self_test_by_school", 0) != 0;
     const int leftTalisman = IniInt(L"self_test_left_talisman", 1), leftFlame = IniInt(L"self_test_left_flame", 0);
     // self_test_side_turn (mouse counts, 0 = off): turn the camera that far right 0.4 s after the press, shoot "side" at 0.6 s
-    // (the projectile seen from the side; the character keeps casting where it faced), turn back after the mid shot.
+    // (the projectile seen from the side; the character keeps casting where it faced), turn back right after the side shot.
     const int sideTurn = IniInt(L"self_test_side_turn", 0);
     // self_test_wait_after = ID:ms,ID:ms (empty = off): after the listed spell is cast, wait this long before the next one, so a
     // lingering effect has ended (batch2 2026-11-03: Whisper of Despair failed right after Profound Still's silence and Escape
@@ -582,12 +582,14 @@ DWORD WINAPI SelfTest(LPVOID) {
             shotAt("early", 400);
             if (sideTurn != 0) selftest::Mouse(sideTurn, 0);
             shotAt("side", 600);
+            // turn back at once: the 1.0 s shot frames the character again (b2j / b2k 2026-11-03: with the camera still turned,
+            // the hand effects of slow casts, at about 1 s, were cut off at the frame's edge)
+            if (sideTurn != 0) selftest::Mouse(-sideTurn, 0);
             shotAt("fly", 1000);
             ULONGLONG since = GetTickCount64() - pressedAt;
             if (since < 2000) Sleep(static_cast<DWORD>(2000 - since));
             snprintf(shot, sizeof(shot), "casts-%u-mid", before.spell);
             if (shots) t.TakeShot(shot);
-            if (sideTurn != 0) selftest::Mouse(-sideTurn, 0);
             Sleep(1500);  // the cast's FP drop is counted on the next frames
             after = Current();
             used = b.left >= 0 && after.left >= 0 ? after.left < b.left : after.fp < b.fp;

@@ -63,7 +63,7 @@ the other hand; `selftest\casts-progress.txt` gets one line per finished spell a
 the run got; in this mode the self-test waits for a held spell to stop draining and refills every spell's casts before the
 next one); each try is in the report,
 and save `casts-<id>-before.png`, `casts-<id>-early.png` (0.4 s after the press), `casts-<id>-side.png` (0.6 s; with
-`self_test_side_turn` = N the camera turns N mouse counts right after the early shot and back after the mid shot),
+`self_test_side_turn` = N the camera turns N mouse counts right after the early shot and back right after the side shot),
 `casts-<id>-fly.png` (1.0 s),
 `casts-<id>-mid.png` (2 s after
 the press) and `casts-report.txt` (casts left and FP before and after, then a summary) in `selftest\` next to the DLL.
