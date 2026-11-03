@@ -221,6 +221,12 @@ public sealed class Me3Launch
         Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
         var log = new StreamWriter(LogPath, append: false, new UTF8Encoding(false)) { AutoFlush = true };
         log.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {Options.Me3Exe} {string.Join(' ', StartInfo().ArgumentList.Select(a => a.Contains(' ') ? $"\"{a}\"" : a))}");
+        // me3's require_steam reads Steam's record: a stale one (inside the Claude app) makes it refuse with Steam open.
+        if (SteamRecord.HealBeforeStart() is { } healed)
+        {
+            log.WriteLine(healed);
+            try { line?.Invoke(healed); } catch (Exception) { }
+        }
         var process = new Process { StartInfo = StartInfo(), EnableRaisingEvents = true };
         void Line(string? s)
         {

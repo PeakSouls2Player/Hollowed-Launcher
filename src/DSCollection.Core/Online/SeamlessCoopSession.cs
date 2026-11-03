@@ -65,6 +65,7 @@ public sealed class SeamlessCoopSession
             throw new FileNotFoundException("Seamless Co-op is no longer installed.", Install.LauncherPath);
 
         DSCollection.Core.Launch.LaunchGuard.Check(Install.LauncherPath);
+        DSCollection.Core.Launch.SteamRecord.HealBeforeStart();
         var process = Process.Start(new ProcessStartInfo(Install.LauncherPath)
         {
             WorkingDirectory = Install.GameDirectory,

@@ -47,6 +47,18 @@ public sealed class SteamClientTests
     }
 
     [Fact]
+    public void Steam_urls_open_through_explorer_and_the_guard_still_refuses_them()
+    {
+        var si = SteamRecord.UrlStartInfo("steam://rungameid/374320");
+        Assert.Equal("explorer.exe", Path.GetFileName(si.FileName), ignoreCase: true);
+        Assert.Equal("\"steam://rungameid/374320\"", si.Arguments);
+        // The test host runs with DSC_NO_LAUNCH=1: no URL opens, and the heal never touches the PC's registry.
+        Assert.True(LaunchGuard.Active);
+        Assert.Throws<InvalidOperationException>(() => SteamRecord.StartUrl("steam://rungameid/374320"));
+        Assert.Null(SteamRecord.HealBeforeStart());
+    }
+
+    [Fact]
     public async Task A_stale_record_starts_steam_silently_through_explorer_and_waits_for_a_fresh_one()
     {
         File.WriteAllText(_exe, "");

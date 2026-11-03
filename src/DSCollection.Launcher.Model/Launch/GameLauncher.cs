@@ -420,7 +420,9 @@ public sealed class SettingsStarter(LauncherSettings settings, DirectStartOption
     {
         if (Route(game) == StartRoute.Direct) return Direct(game).Start();
         var si = StartInfo(game);
+        if (si.FileName.StartsWith("steam://", StringComparison.OrdinalIgnoreCase)) return SteamRecord.StartUrl(si.FileName);
         LaunchGuard.Check(si.FileName);
+        SteamRecord.HealBeforeStart();
         return Process.Start(si);
     }
 }
@@ -432,12 +434,7 @@ public sealed class SteamStarter : IGameStarter
 
     public string Describe(Game game) => StartInfo(game).FileName;
 
-    public Process? Start(Game game)
-    {
-        var si = StartInfo(game);
-        LaunchGuard.Check(si.FileName);
-        return Process.Start(si);
-    }
+    public Process? Start(Game game) => SteamRecord.StartUrl(StartInfo(game).FileName);
 }
 
 /// <summary>

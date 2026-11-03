@@ -50,6 +50,53 @@ public static class SteamRecord
         try { return p.SessionId; } catch (InvalidOperationException) { return -1; }
     }
 
+    /// <summary>
+    /// Run right before every game, me3 or co-op launcher start: points a stale record at the running steam.exe so the game's
+    /// SteamAPI_Init (and me3's require_steam check) find Steam. Returns a line for the log when it changed the record, else
+    /// null. Does nothing under <see cref="LaunchGuard"/> (tests never touch the PC's registry).
+    /// </summary>
+    public static string? HealBeforeStart()
+    {
+        if (LaunchGuard.Active || !OperatingSystem.IsWindows()) return null;
+        int? recorded = ReadPid();
+        if (PidToHeal(recorded, LiveSteamPids()) is not int live) return null;
+        return TryWritePid(live)
+            ? $"Steam's record named pid {recorded?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "(missing)"}, not a running steam.exe; pointed it at steam.exe {live}"
+            : $"Steam's record names pid {recorded?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "(missing)"}, not the running steam.exe {live}, and could not be fixed";
+    }
+
+    /// <summary>explorer.exe in the Windows folder.</summary>
+    public static string Explorer =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows) is { Length: > 0 } w ? w : @"C:\Windows", "explorer.exe");
+
+    /// <summary>
+    /// A steam:// URL (e.g. steam://rungameid/374320) opened through explorer.exe. Opened from our own process, Windows runs
+    /// a steam.exe in our process tree to hand the URL over; inside the Claude desktop app that steam.exe reads the stale
+    /// record and can come up as a second client inside the package. Through explorer it runs outside.
+    /// </summary>
+    public static ProcessStartInfo UrlStartInfo(string url) => new(Explorer, $"\"{url}\"") { UseShellExecute = false };
+
+    /// <summary>Opens a steam:// URL through explorer.exe (<see cref="UrlStartInfo"/>). Returns null: the game is Steam's child.</summary>
+    public static Process? StartUrl(string url)
+    {
+        LaunchGuard.Check(url);
+        using var _ = Process.Start(UrlStartInfo(url));
+        return null;
+    }
+
+    static int? ReadPid() => OperatingSystem.IsWindows() ? ReadPidWindows() : null;
+
+    [SupportedOSPlatform("windows")]
+    static int? ReadPidWindows()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ActiveProcessKey);
+            return key?.GetValue("pid") is int pid ? pid : null;
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
+    }
+
     /// <summary>Writes the pid into the record (DWORD). False when it cannot (not Windows, access denied).</summary>
     public static bool TryWritePid(int pid) => OperatingSystem.IsWindows() && WritePidWindows(pid);
 

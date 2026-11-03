@@ -123,6 +123,7 @@ public sealed class DirectStart
     {
         if (Problem() is { } problem) throw new InvalidOperationException(problem);
         LaunchGuard.Check(Path.GetFullPath(ExePath));
+        if (SteamRecord.HealBeforeStart() is { } healed) Trace.WriteLine(healed);
         return Process.Start(StartInfo()) ?? throw new InvalidOperationException($"{ExePath} did not start.");
     }
 

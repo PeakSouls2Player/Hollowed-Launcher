@@ -116,8 +116,7 @@ public sealed class SteamClient
     {
         string cmd = Path.Combine(Path.GetTempPath(), "dsc-start-steam.cmd");
         File.WriteAllText(cmd, $"@start \"\" \"{steamExe}\" -silent\r\n");
-        string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows) is { Length: > 0 } w ? w : @"C:\Windows", "explorer.exe");
-        return (explorer, $"\"{cmd}\"");
+        return (SteamRecord.Explorer, $"\"{cmd}\"");
     }
 
     static int? ReadRecordedPid()

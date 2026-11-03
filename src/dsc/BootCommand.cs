@@ -233,7 +233,7 @@ public static class BootCommand
             : start == "direct"
             ? () => new DirectStart(game, launcherSettings.ExePathOf(game)).Start()
             : start == "steam"
-            ? () => Process.Start(new ProcessStartInfo($"steam://rungameid/{SteamAppIds[game]}") { UseShellExecute = true })
+            ? () => SteamRecord.StartUrl($"steam://rungameid/{SteamAppIds[game]}")
             : () => Process.Start(new ProcessStartInfo(Path.GetFullPath(start))
             {
                 WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(start))!,
