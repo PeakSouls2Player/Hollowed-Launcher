@@ -36,6 +36,21 @@ Look LookFor(GameId game) {
     }
 }
 
+// The ground and frame of a plate or panel.
+void Ground(ImDrawList* dl, const Look& look, ImVec2 p0, ImVec2 p1, float rounding, float scale) {
+    if (look.kind == Look::Dsr) {
+        dl->AddRectFilled(ImVec2(p0.x - 1, p0.y - 1), ImVec2(p1.x + 1, p1.y + 1), Rgba(22, 18, 12, 0.35f));  // soft edge
+        dl->AddRectFilled(p0, p1, look.fill);
+        return;
+    }
+    dl->AddRectFilled(p0, p1, look.fill, rounding);
+    float t = look.kind == Look::Ds2 ? 2.0f * scale : 1.0f;
+    dl->AddRect(p0, p1, look.frameOuter, rounding, 0, t);
+    float in = 3.0f * scale;
+    dl->AddRect(ImVec2(p0.x + in, p0.y + in), ImVec2(p1.x - in, p1.y - in), look.frameInner, rounding > 0 ? rounding - in : 0.0f,
+                0, 1.0f);
+}
+
 }  // namespace
 
 Anchor DefaultAnchor(GameId game) {
@@ -43,6 +58,22 @@ Anchor DefaultAnchor(GameId game) {
         case GameId::Dsr: return {0.654f, 0.245f, 0.0f, 0.0f};
         case GameId::Ds2: return {0.074f, 0.192f, 0.0f, 0.0f};
         default: return {0.159f, 0.428f, 0.0f, 1.0f};
+    }
+}
+
+void Panel(ImDrawList* dl, GameId game, ImVec2 p0, ImVec2 p1, float scale) {
+    const Look look = LookFor(game);
+    Ground(dl, look, p0, p1, look.kind == Look::Ds2 ? 8.0f * scale : 0.0f, scale);
+}
+
+ImU32 TextColor(GameId game) { return LookFor(game).text; }
+ImU32 DimColor(GameId game) { return LookFor(game).glyphRim; }
+
+ImU32 AccentColor(GameId game) {
+    switch (game) {
+        case GameId::Dsr: return Rgba(214, 196, 150);  // DSR's pale gold selection
+        case GameId::Ds2: return Rgba(226, 168, 78);   // DS2's lit medallion amber
+        default: return Rgba(200, 100, 42);            // DS3's ember
     }
 }
 
@@ -78,18 +109,7 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
     const float cy = p0.y + h * 0.5f;
     const float rounding = capsule ? h * 0.5f : look.rounding;
 
-    // The ground and frame.
-    if (look.kind == Look::Dsr) {
-        dl->AddRectFilled(ImVec2(p0.x - 1, p0.y - 1), ImVec2(p1.x + 1, p1.y + 1), Rgba(22, 18, 12, 0.35f));  // soft edge
-        dl->AddRectFilled(p0, p1, look.fill);
-    } else {
-        dl->AddRectFilled(p0, p1, look.fill, rounding);
-        float t = look.kind == Look::Ds2 ? 2.0f * scale : 1.0f;
-        dl->AddRect(p0, p1, look.frameOuter, rounding, 0, t);
-        float in = 3.0f * scale;
-        dl->AddRect(ImVec2(p0.x + in, p0.y + in), ImVec2(p1.x - in, p1.y - in), look.frameInner,
-                    rounding > 0 ? rounding - in : 0.0f, 0, 1.0f);
-    }
+    Ground(dl, look, p0, p1, rounding, scale);
     if (look.kind == Look::Ds3) {
         // The ember line DS3 draws under its selected entry, fading to the right.
         float y = p1.y - 4.0f * scale;

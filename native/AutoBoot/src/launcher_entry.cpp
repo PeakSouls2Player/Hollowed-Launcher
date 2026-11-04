@@ -43,15 +43,25 @@ const char* DefaultClasses(GameId game) {
     }
 }
 
+const char* DefaultTravel(GameId game) {
+    switch (game) {
+        case GameId::Ds3: return "WarpSelectDialog@AppMenu";
+        case GameId::Dsr: return "FrpgMenuDlgWarp@NS_FRPG";
+        default: return "";  // DS2: in ds2_probe until a slot run picks a class (docs/research/cross-travel-tabs.md)
+    }
+}
+
 const char* DefaultProbe(GameId game) {
     switch (game) {
-        case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu";
-        case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG";
+        case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu,FrpgMenuDlgWarp@NS_SPRJ,FrpgMenuDlgWarpPlate@NS_SPRJ";
+        case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgWarpPlate@NS_FRPG";
         // DS2: the in-game menu's scenes and groups (RTTI, DarkSoulsII.exe 2026-11-04). FeGroupInGameTopSelect is the
         // start menu's top list; the Bg scenes draw behind it; the cursor scene follows the selection.
         case GameId::Ds2:
             return "FeSceneInGameMenu,FeGroupInGameMenuEquipTop,FeGroupInGameTopSelect,FeSceneInGameMenuBg,"
-                   "FeGroupInGameMenuOnBg,FeSceneCommonCursor,FeSceneInGameMenuBase,FeSceneInGame";
+                   "FeGroupInGameMenuOnBg,FeSceneCommonCursor,FeSceneInGameMenuBase,FeSceneInGame,"
+                   // The bonfire menu and its travel list, for the cross-game travel pages.
+                   "FeGroupTestBonfireTransitionList,FeGroupTestBonfireTransitionTop,FeSceneTestBonfire,FeGroupTestBonfireTop";
         default: return "";
     }
 }
@@ -100,6 +110,7 @@ constexpr int kMaxSlots = 96;
 struct Watched {
     std::string name;
     bool counts = false;  // a start menu class (false: logged by the probe only)
+    bool travel = false;  // a travel menu class (TravelMenuOpen)
     uintptr_t vtable = 0;
     int slots = 0;
     std::atomic<uint64_t>* counters = nullptr;  // one per slot, bumped by the thunks
@@ -284,6 +295,7 @@ const Config& Settings(GameId game) {
     std::wstring key = GameKey(game);
     c.classes = IniString((key + L"_classes").c_str(), DefaultClasses(game));
     c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
+    c.travelClasses = IniString((key + L"_travel_classes").c_str(), DefaultTravel(game));
     c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
     c.onlySlots = IniString((key + L"_slots").c_str(), "");
@@ -316,10 +328,15 @@ void Install(GameId game) {
     if (!image.base) return;
     auto regions = ImageRegions(image);
     auto base = reinterpret_cast<uintptr_t>(image.base);
-    auto add = [&](const std::string& name, bool counts) {
+    // role: 0 probe only, 1 start menu, 2 travel menu. A class is wrapped once (a second thunk would count twice).
+    auto add = [&](const std::string& name, int role) {
+        for (auto* seen : g_watched)
+            if (seen->name == name) return;
+        bool counts = role == 1;
         auto* w = new Watched;
         w->name = name;
         w->counts = counts;
+        w->travel = role == 2;
         w->vtable = FindVtable(regions, base, name);
         if (!w->vtable) {
             Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
@@ -329,20 +346,21 @@ void Install(GameId game) {
         bool ok = Wrap(*w, regions);
         Log("launcher_entry: %s: vtable exe+0x%llx, %d slots, %s%s", name.c_str(),
             (unsigned long long)(w->vtable - base), w->slots, ok ? "watched" : "NOT wrapped",
-            counts ? " (start menu)" : " (probe only)");
+            counts ? " (start menu)" : role == 2 ? " (travel menu)" : " (probe only)");
         if (ok) g_watched.push_back(w);
     };
     ULONGLONG t0 = GetTickCount64();
-    for (const auto& n : Split(c.classes)) add(n, true);
+    for (const auto& n : Split(c.classes)) add(n, 1);
+    for (const auto& n : Split(c.travelClasses)) add(n, 2);
     if (c.probe)
-        for (const auto& n : Split(c.probeClasses)) add(n, false);
+        for (const auto& n : Split(c.probeClasses)) add(n, 0);
     // DS2: the menu scene is watched for its object (the child groups' active bytes, FieldTick) whenever the probe or
     // a field signal ([launcher_entry] ds2_field) wants it, even when it is not a probe class this run.
     g_game = game;
     if (game == GameId::Ds2 && (c.probe || !c.field.empty())) {
         bool have = false;
         for (auto* w : g_watched) have = have || w->name == kDs2Scene;
-        if (!have) add(kDs2Scene, false);
+        if (!have) add(kDs2Scene, 0);
     }
     if (!c.field.empty()) {
         unsigned long mask = 0;
@@ -451,6 +469,41 @@ bool MenuOpen(ULONGLONG now) {
 }
 
 bool IsOpen() { return g_wasOpen.load(); }
+
+// The travel menu: the same activity rule as the start menu's counters (MenuOpen), with its own state.
+std::atomic<bool> g_travelOpen{false};
+
+void TravelTick(ULONGLONG now) {
+    if (!g_ready) return;
+    static uint64_t lastTotal = 0;
+    static ULONGLONG lastActive = 0, activeSince = 0;
+    static bool quietSeen = false, any = false, checked = false;
+    if (!checked) {
+        checked = true;
+        for (auto* w : g_watched) any = any || w->travel;
+    }
+    if (!any) return;
+    uint64_t total = 0;
+    for (auto* w : g_watched)
+        if (w->travel)
+            for (int i = 0; i < w->slots; i++)
+                if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+    if (total != lastTotal) {
+        if (now - lastActive >= g_config.holdMs) activeSince = now;
+        lastTotal = total;
+        lastActive = now;
+    }
+    bool active = lastActive && now - lastActive < g_config.holdMs;
+    if (!quietSeen && now - (lastActive ? lastActive : g_installedAt) >= 1500) {
+        quietSeen = true;
+        Log("launcher_entry: travel menu signal quiet in the world; trusted");
+    }
+    bool stuck = active && now - activeSince > 600000;
+    bool open = quietSeen && active && !stuck;
+    if (open != g_travelOpen.exchange(open)) Log("launcher_entry: travel menu %s", open ? "open" : "closed");
+}
+
+bool TravelMenuOpen() { return g_travelOpen.load(); }
 
 bool HasSignal() {
     if (FakeMenu()) return true;

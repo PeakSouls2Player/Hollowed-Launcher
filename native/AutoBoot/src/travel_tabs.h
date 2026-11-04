@@ -1,0 +1,42 @@
+#pragma once
+// The DS1 / DS2 / DS3 pages over a game's own bonfire travel menu, in the overlay's frame: the gate, the input and the
+// drawing around travel_tabs_model.h (the tested model). Cross-game travel: docs/research/cross-travel-tabs.md.
+//
+// The tab strip sits on the top edge of the game's travel list; another game's page covers the list area and takes the
+// menu input (LB/RB or Q/E: pages; up/down; A or Enter: travel; B or Esc: back to the game's own page). The game is
+// never paused: while another game's page shows, its pad and keyboard reads see nothing (xinput / gamegate).
+#include <windows.h>
+
+#include "entry_plate.h"
+#include "games.h"
+#include "overlay_model.h"
+
+namespace autoboot {
+namespace travel_tabs {
+
+// Overlay thread, once: [overlay] cross_mode / shared_slot (written by the launcher for Collection play) and
+// [travel] list = x0,y0,x1,y1 (the game's travel list area as fractions of the screen; each game has a default).
+void Configure(GameId game);
+
+// Render thread, every frame in the world: the gate
+// (travel_tabs_model.h ShouldShow), the input, and the travel message. True when the tabs are to be drawn.
+// overlayBusy: the panel or the launcher is up and owns the game's input; no tabs then.
+bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool overlayBusy);
+
+// Render thread, after Update returned true, inside the ImGui frame.
+void Draw(const overlay::Model& model, const plate::Fonts& fonts, float scale, ImVec2 display);
+
+// The tabs are up (the gate passed this frame). Any thread.
+bool Showing();
+
+// The save slot the game has loaded (0-based, the load screen's place), -1 when it cannot be read. Sources:
+//   DS3: [GameMan] + 0xA60, byte ("Save Slot (Profile Index)", The Grand Archives' DS3 table; GameMan by its AOB
+//        48 8B ?? ?? ?? ?? 04 89 48 28 C3).
+//   DSR: [GameMan] + 0xAA0, int32 (SoulSplitter Remastered.cs, current versions; 0xA90 on 1.01; GameMan by
+//        48 8b 05 ?? ?? ?? ?? c6 40 18 00).
+//   DS2 SotFS: [[[GameManagerImp] + 0xA8] + 0xC0] + 0x18A8, int32 (DS2S META's PlayerBaseMisc.SaveSlot).
+// None is confirmed in game yet; a value outside 0..9 reads as -1.
+int LoadedSlot(GameId game);
+
+}  // namespace travel_tabs
+}  // namespace autoboot

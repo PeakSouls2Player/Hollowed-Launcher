@@ -78,7 +78,8 @@ void Model::Apply(const std::vector<std::string>& m) {
         d.name = at(3);
         d.area = at(4);
         d.tier = ToInt(at(5));
-        if (!d.game.empty() && d.id) incoming_.push_back(d);
+        // Id 0 is a real bonfire (DS3 BonfireWarpParam row 0: Firelink Shrine); only a missing id is dropped.
+        if (!d.game.empty() && !at(2).empty() && d.id >= 0) incoming_.push_back(d);
     } else if (verb == "dest_end" && receiving_) {
         destinations_.swap(incoming_);
         incoming_.clear();

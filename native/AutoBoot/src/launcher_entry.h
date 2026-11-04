@@ -18,6 +18,9 @@ namespace autoboot {
 //   probe = 0             1: log each watched class's per-slot call counts once a second while they move
 //   pad_button = LS       a button the start menus do not use (LS = L3, the left stick click)
 //   ds3_classes / dsr_classes / ds2_classes   the start menu's RTTI names (comma separated)
+//   ds3_travel_classes / dsr_travel_classes / ds2_travel_classes   the game's own bonfire travel menu, watched the same
+//                         way (DS3 WarpSelectDialog@AppMenu, DSR FrpgMenuDlgWarp@NS_FRPG; DS2 none yet: its
+//                         FeGroupTestBonfireTransition* classes are in ds2_probe until a slot run picks one)
 //   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1 (DS2: the in-game menu's Fe*
 //                         scenes and groups, for the slot that runs only while the menu is up: scratch pickslot.ps1)
 //   ds2_field = ctx       DS2 only, off by default: the start menu is open while [FeSceneInGameMenu + 0x18] + 0x1C is 0
@@ -42,6 +45,7 @@ struct Config {
     WORD padButton = 0x0040;  // XINPUT_GAMEPAD_LEFT_THUMB
     std::string classes;
     std::string probeClasses;
+    std::string travelClasses;  // <game>_travel_classes: the game's own bonfire travel menu (TravelMenuOpen)
     std::string field;  // <game>_field: "mask:<hex>", a field signal instead of call counts (DS2; off by default)
     std::string ignoreSlots = "0";
     std::string onlySlots;  // <game>_slots: only these vtable slots count (empty: all but ignore_slots)
@@ -64,6 +68,14 @@ void ProbeTick(ULONGLONG now);
 
 // The start menu counted as open on the last frame (any thread).
 bool IsOpen();
+
+// The game's own bonfire travel (warp) menu is up, read by its classes' calls like the start menu ([launcher_entry]
+// <game>_travel_classes). Any thread; the overlay's frame updates it (TravelTick). The cross-game travel pages
+// (travel_tabs.h) and the Codex thread's resting plate read it. False until the classes are found and their calls
+// have paused once (a class that ran all the time would otherwise read open in the world).
+bool TravelMenuOpen();
+// Render thread, every frame in the world.
+void TravelTick(ULONGLONG now);
 
 // A start menu class is watched for this game (none: no plate, the pad entry is off; F1 still opens the launcher).
 bool HasSignal();

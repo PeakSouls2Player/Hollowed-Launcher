@@ -40,6 +40,8 @@ add_library(dscboot SHARED
   src/games.cpp
   src/input.cpp
   src/entry_plate.cpp
+  src/travel_tabs.cpp
+  src/travel_tabs_model.cpp
   src/launcher_entry.cpp
   src/memory.cpp
   src/overlay.cpp

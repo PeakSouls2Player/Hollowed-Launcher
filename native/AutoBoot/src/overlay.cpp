@@ -31,6 +31,7 @@
 #include "pipe.h"
 #include "selftest.h"
 #include "shutdown.h"
+#include "travel_tabs.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -904,12 +905,19 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             HandleToggles();
         }
         if (g_launcherShown || g_open) g_entryShown = false;
+        // The cross-game travel pages over the game's own travel menu (travel_tabs.h); off while the panel or the launcher
+        // is up, which own the game's input then.
+        bool travelTabs = false;
+        if (g_config.enabled && g_inWorld && g_model) {
+            std::lock_guard<std::mutex> lock(g_modelMutex);
+            travelTabs = travel_tabs::Update(GetTickCount64(), *g_model, pipe::Connected(), g_open || g_launcherShown);
+        }
         minimap::HandleHotkey(keyboard::GameHasFocus());
         bool toast = g_config.toast && g_resting && !g_open;
         bool panel = g_open && !g_launcherShown;
         bool hud = minimap::Visible() && !g_open && !g_travelling;
         bool entryPlate = g_entryShown;
-        if (panel || toast || g_travelling || hud || entryPlate) {
+        if (panel || toast || g_travelling || hud || entryPlate || travelTabs) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -923,6 +931,12 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 else if (toast) DrawToast(*g_model);
             }
             if (entryPlate && !panel) DrawEntry();
+            if (travelTabs && !panel) {
+                plate::Fonts fonts;
+                fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
+                std::lock_guard<std::mutex> lock(g_modelMutex);
+                travel_tabs::Draw(*g_model, fonts, g_uiScale, ImGui::GetIO().DisplaySize);
+            }
             if (hud) {
                 ImGui::PushFont(g_bodyFont ? g_bodyFont : ImGui::GetFont());
                 minimap::Draw(g_device);
@@ -1442,6 +1456,7 @@ DWORD WINAPI Run(LPVOID) {
                 gamegate::Install(gateLog);
                 Log("overlay: input gate: %s", gateLog.c_str());
                 entry::Install(g_game);
+                travel_tabs::Configure(g_game);
             }
         }
         entry::ProbeTick(now);

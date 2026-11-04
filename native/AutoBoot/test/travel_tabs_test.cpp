@@ -95,9 +95,8 @@ int main() {
     auto dsrModel = Sample("dsr");
     inDsr.Move(+1, dsrModel);
     auto toDs3 = inDsr.Pick(dsrModel);
-    // DS3's Firelink is BonfireWarpParam row 0, which overlay::Model (and the launcher's protocol) drop as "no id"
-    // today, so DS1's view of DS3 starts at Cemetery of Ash. Flip this when id 0 is let through.
-    CHECK(toDs3.size() == 3 && toDs3[1] == "ds3" && toDs3[2] == "2");
+    // DS3's Firelink is BonfireWarpParam row 0; overlay::Model keeps it, so DS1's view of DS3 starts there.
+    CHECK(toDs3.size() == 3 && toDs3[1] == "ds3" && toDs3[2] == "0");
 
     // A page with nothing lit: no rows, nothing to pick.
     overlay::Model empty("ds2");

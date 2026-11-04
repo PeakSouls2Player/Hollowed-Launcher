@@ -31,6 +31,13 @@ Anchor DefaultAnchor(GameId game);
 ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, WORD padButton, const Fonts& fonts,
             ImTextureID sun);
 
+// A panel in the game's look (the plate's ground and frame), for larger pages over the game's menus (travel_tabs.h).
+void Panel(ImDrawList* dl, GameId game, ImVec2 p0, ImVec2 p1, float scale);
+// The game look's colours: body text, dimmed text (headers, hints), and the selection accent.
+ImU32 TextColor(GameId game);
+ImU32 DimColor(GameId game);
+ImU32 AccentColor(GameId game);
+
 // The sun as straight-alpha RGBA (kSunSize x kSunSize), for the caller to make a texture of.
 const uint32_t* SunPixels(int& size);
 

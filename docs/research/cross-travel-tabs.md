@@ -29,7 +29,7 @@ the player arrives in Majula", and "in game the bonfire travel menus need to hav
 | Same-game trip from the Bonfires page | `OverlayTravel.TravelAsync(allowSameGame)` | done, tested |
 | Gate, launcher side: `[overlay] cross_mode = 1`, `shared_slot = N` | `OverlaySettings`, `CrossGameDestinations.Session` | done, tested |
 | Tab model: pages, LB/RB, area-grouped rows, selection, the travel line, the gate | `native/AutoBoot/src/travel_tabs_model.{h,cpp}` | done, tested (`test/travel_tabs_test.cpp`) |
-| Drawing the pages, detecting the native menu, reading the loaded slot | dscboot overlay | needs the owner and an in-game probe |
+| Drawing the pages, detecting the native menu, reading the loaded slot | `native/AutoBoot/src/travel_tabs.{h,cpp}`, `launcher_entry` (`TravelMenuOpen`) | built; DS3/DSR menu classes and all three slot reads unconfirmed in game; DS2 class pending a probe slot |
 
 Build the native tests (offline, no game):
 `clang++ -std=c++17 -static -Isrc test/travel_tabs_test.cpp src/travel_tabs_model.cpp src/overlay_model.cpp -o tt && ./tt`
@@ -66,6 +66,11 @@ be confirmed on the installs. Until the cache exists, each page draws in a clean
 EB Garamond / Cinzel) with a dark panel and each game's accent colour.
 
 ## Touch points for the dscboot owner
+
+Status (launcher-open thread, 2026-11-04): 1 (the dscboot half), 2, 3 (DS3 `WarpSelectDialog@AppMenu`, DSR `FrpgMenuDlgWarp@NS_FRPG`;
+DS2's `FeGroupTestBonfireTransition*` in the probe), 4 (sources in `travel_tabs.h`), 5 and 6 are in. "Travel menu open"
+for other code: `entry::TravelMenuOpen()` (`launcher_entry.h`, any thread); `travel_tabs::Showing()` says the pages are up.
+The native list area per game is an estimate until a slot screenshot (`[travel] list = x0,y0,x1,y1` overrides).
 
 1. `overlay_model.cpp:81` drops `dest` lines with id 0 (`d.id` → `d.id >= 0`), and `OverlayProtocol.cs:95` refuses
    `travel` with id 0. DS3's Firelink Shrine is BonfireWarpParam row 0, so it can't be picked today (pinned in

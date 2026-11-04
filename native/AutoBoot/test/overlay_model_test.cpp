@@ -37,7 +37,7 @@ int main() {
     m.Apply({"dest", "ds3", "14000000", "Firelink Shrine", "Firelink Shrine", "1"});
     m.Apply({"dest", "ds2", "10670000", "The Far Fire", "Majula", "1"});
     m.Apply({"dest", "ds3", "13000009", "High Wall of Lothric", "High Wall of Lothric", "2"});
-    m.Apply({"dest", "dsr", "0", "no id", "x", "1"});  // dropped: no id
+    m.Apply({"dest", "dsr", "", "no id", "x", "1"});  // dropped: no id (id 0 is a real bonfire: DS3 Firelink)
     CHECK(m.Destinations().empty());
     m.Apply({"dest_end"});
     CHECK(m.Destinations().size() == 3);
