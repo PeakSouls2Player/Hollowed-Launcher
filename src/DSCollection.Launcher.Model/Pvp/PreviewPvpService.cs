@@ -319,7 +319,8 @@ public sealed class PreviewPvpService : IPvpService
             else
             {
                 lobby = lobby with { Phase = LobbyPhase.Loading, Countdown = 0 };
-                var arena = lobby.Settings.Arena ?? (ArenaCatalog.All.Count > 0 ? ArenaCatalog.All[_rng.Next(ArenaCatalog.All.Count)] : null);
+                var suits = ArenaCatalog.All.Where(a => a.Suits(lobby.Settings.Mode)).ToList();
+                var arena = lobby.Settings.Arena ?? (suits.Count > 0 ? suits[_rng.Next(suits.Count)] : null);
                 Load = new MatchLoad(lobby, arena, MatchLoadStep.Mounting);
                 Stage = PvpStage.Loading;
                 _stepAt = _tick + 3;

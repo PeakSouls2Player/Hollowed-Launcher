@@ -111,5 +111,5 @@ public sealed record Playlist(string Id, string Name, string Blurb, string[] Mod
         : string.Join(" · ", Modes.Select(m => m.Short));
 
     /// <summary>The arenas this playlist rotates through: those that suit its largest match.</summary>
-    public IEnumerable<Arena> Arenas => ArenaCatalog.All.Where(a => a.SuggestedMax >= Modes.Max(m => m.Players));
+    public IEnumerable<Arena> Arenas => ArenaCatalog.All.Where(a => a.Suits(Modes.First()) && a.SuggestedMax >= Modes.Max(m => m.Players));
 }

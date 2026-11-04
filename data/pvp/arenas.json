@@ -294,5 +294,79 @@
     },
     "outOfBoundsEvent": 13205990,
     "note": "draft; round stone terraces by the Ancient Wyvern"
+  },
+  {
+    "id": "boss-ds3-kiln",
+    "name": "Kiln of the First Flame",
+    "map": "m41_00_00_00",
+    "kind": "trim",
+    "package": "boss-ds3-kiln",
+    "spawnA": {
+      "entity": 4101990,
+      "x": -121,
+      "y": 1585.8,
+      "z": 52,
+      "yaw": -180
+    },
+    "spawnB": {
+      "entity": 4101991,
+      "x": -121,
+      "y": 1582.9,
+      "z": 138,
+      "yaw": 0
+    },
+    "spawnPoint": 4102990,
+    "bounds": {
+      "entity": 4101995,
+      "min": [
+        -172,
+        1560,
+        30
+      ],
+      "max": [
+        -70,
+        1650,
+        160
+      ]
+    },
+    "outOfBoundsEvent": 14105990,
+    "note": "draft; Soul of Cinder's ash basin, ~100 m across (floor 1578-1586)"
+  },
+  {
+    "id": "boss-ds3-summit",
+    "name": "Archdragon Summit",
+    "map": "m32_00_00_00",
+    "kind": "trim",
+    "package": "boss-ds3-summit",
+    "spawnA": {
+      "entity": 3201990,
+      "x": -0.5,
+      "y": 68.1,
+      "z": 215,
+      "yaw": -148.62
+    },
+    "spawnB": {
+      "entity": 3201991,
+      "x": 30,
+      "y": 68,
+      "z": 265,
+      "yaw": 31.38
+    },
+    "spawnPoint": 3202990,
+    "bounds": {
+      "entity": 3201995,
+      "min": [
+        -40,
+        50,
+        190
+      ],
+      "max": [
+        60,
+        110,
+        300
+      ]
+    },
+    "outOfBoundsEvent": 13205990,
+    "note": "draft; the long summit strip, wider box than the PvP arena"
   }
 ]

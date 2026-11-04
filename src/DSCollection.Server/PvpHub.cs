@@ -46,6 +46,19 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
     static readonly string[] Arenas =
         ["um-round-plaza", "um-dragon-ruins", "um-kiln-of-flame", "um-grand-roof", "ds3-pontiff", "ds3-high-wall", "ds3-archdragon-summit", "ds3-archdragon-terraces"];
 
+    /// <summary>Boss Mode's own big, contained arenas ("boss-&lt;game&gt;-..."): boss modes play only these, in the bosses' game.</summary>
+    static readonly string[] BossArenas = ["boss-ds3-kiln", "boss-ds3-summit"];
+
+    /// <summary>The arena a starting room plays: its chosen one, or a random one that suits its mode (and its bosses' game).</summary>
+    static string PickArena(LobbyRoom r)
+    {
+        if (r.Rules.Arena != "random") return r.Rules.Arena;
+        if (!PvpModeSizes.IsBossMode(r.Rules.Mode)) return Arenas[RandomNumberGenerator.GetInt32(Arenas.Length)];
+        string game = r.Seats.Select(s => s.Loadout.BossId?.Split(':')[0]).FirstOrDefault(g => g != null) ?? "ds3";
+        var pool = BossArenas.Where(a => a.StartsWith($"boss-{game}-", StringComparison.Ordinal)).ToArray();
+        return pool.Length > 0 ? pool[RandomNumberGenerator.GetInt32(pool.Length)] : BossArenas[0];
+    }
+
     public int Online => _players.Count;
 
     // ---- connection ----------------------------------------------------------------------------------------------
@@ -208,7 +221,7 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
     static PvpRules Clean(PvpRules r) => r with
     {
         Mode = PvpModeSizes.Teams.ContainsKey(r.Mode) ? r.Mode : "duel",
-        Arena = r.Arena == "random" || Arenas.Contains(r.Arena) ? r.Arena : "random",
+        Arena = r.Arena == "random" || Arenas.Contains(r.Arena) || BossArenas.Contains(r.Arena) ? r.Arena : "random",
         RoundsToWin = Math.Clamp(r.RoundsToWin, 1, 3),
         Lives = Math.Clamp(r.Lives, 0, 9),
         RoundSeconds = Math.Clamp(r.RoundSeconds, 0, 1800),
@@ -263,9 +276,13 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
         {
             if (seated.Any(s => string.IsNullOrEmpty(s.Loadout.BossId))) return "Everyone needs to pick a boss.";
             // The game is the mode: bosses fight inside their own game, so one match runs one game.
-            if (seated.Select(s => s.Loadout.BossId!.Split(':')[0]).Distinct().Count() > 1) return "Every boss must come from the same game.";
+            var games = seated.Select(s => s.Loadout.BossId!.Split(':')[0]).Distinct().ToList();
+            if (games.Count > 1) return "Every boss must come from the same game.";
+            if (r.Rules.Arena != "random" && !r.Rules.Arena.StartsWith($"boss-{games.FirstOrDefault() ?? "ds3"}-", StringComparison.Ordinal))
+                return "Pick a boss arena from the bosses' own game.";
             return null;
         }
+        if (BossArenas.Contains(r.Rules.Arena)) return "Boss arenas are for Boss Mode only.";
         if (seated.Any(s => !string.IsNullOrEmpty(s.Loadout.BossId))) return "Bosses fight only in Boss Mode.";
         if (r.Rules.Loadouts == "OwnOnly" && r.Seats.Any(s => s.Team >= 0 && s.Loadout.PresetId != null)) return "This lobby is for own characters only.";
         if (r.Rules.Loadouts == "PresetsOnly" && r.Seats.Any(s => s.Team >= 0 && s.Loadout.PresetId == null)) return "This lobby is for preset classes only.";
@@ -345,7 +362,7 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
                 if (now >= r.CountdownEnds)
                 {
                     r.Phase = PvpPhase.Started;
-                    r.Arena = r.Rules.Arena != "random" ? r.Rules.Arena : Arenas[RandomNumberGenerator.GetInt32(Arenas.Length)];
+                    r.Arena = PickArena(r);
                     var host = r.Seats.First(s => s.Host).SteamId;
                     starts.Add((r, new PvpMatchStart(Guid.NewGuid().ToString("N")[..12], StateOf(r), r.Arena, host)));
                 }

@@ -139,7 +139,7 @@ public partial class PvpPage
         grid.AddThemeConstantOverride("v_separation", 12);
         body.AddChild(grid);
         Button? first = null;
-        foreach (var arena in ArenaCatalog.All.Prepend(null))
+        foreach (var arena in ArenaCatalog.All.Where(a => a.Suits(lobby.Settings.Mode)).Prepend(null))
         {
             var v = Ui.VBox(6);
             v.AddChild(PreviewRect(arena, new Vector2(340, 150)));

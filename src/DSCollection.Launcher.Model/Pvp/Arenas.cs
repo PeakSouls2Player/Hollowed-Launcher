@@ -14,10 +14,19 @@ public sealed record Arena(
     string Id, string Title, string Place, string Origin, char Size, string Blurb,
     string Map, string Package, IReadOnlyList<ArenaSpawn> Spawns, string? PreviewPath)
 {
-    public string SizeName => Size switch { 'S' => "Small", 'L' => "Large", _ => "Medium" };
+    public string SizeName => Size switch { 'S' => "Small", 'L' => "Large", 'B' => "Boss", _ => "Medium" };
+
+    /// <summary>Boss Mode's own arenas (size B): the biggest open places, only for boss modes, and only for boss modes.</summary>
+    public bool ForBosses => Size == 'B';
+
+    /// <summary>Whether a lobby in <paramref name="mode"/> may play here: boss modes in boss arenas, the rest everywhere else.</summary>
+    public bool Suits(MatchMode mode) => ForBosses == mode.Bosses;
 
     /// <summary>Most players the arena suits; small rings are for duels.</summary>
     public int SuggestedMax => Size switch { 'S' => 2, 'M' => 6, _ => 8 };
+
+    /// <summary>For a boss arena, the game whose bosses fight here ("boss-ds3-kiln" -> "ds3"); null otherwise.</summary>
+    public string? BossGame => ForBosses && Id.Split('-') is { Length: > 2 } p ? p[1] : null;
 
     /// <summary>The spawn for team <paramref name="team"/> of <paramref name="teams"/>: teams take turns on the spawns the arena has.</summary>
     public ArenaSpawn SpawnFor(int team) => Spawns[team % Spawns.Count];

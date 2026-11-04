@@ -114,3 +114,28 @@ public class BossModeLobbyTests
         Assert.Throws<InvalidOperationException>(() => character.PrepareAsync(plan with { Rules = new LobbySettings() }, CancellationToken.None).GetAwaiter().GetResult());
     }
 }
+
+public class BossArenaTests
+{
+    [Fact]
+    public void Boss_modes_rotate_only_boss_arenas_and_the_rest_never_do()
+    {
+        var boss = MatchModes.Playlists.Single(p => p.Id == "bosses");
+        Assert.NotEmpty(boss.Arenas);
+        Assert.All(boss.Arenas, a => Assert.True(a.ForBosses));
+        Assert.All(MatchModes.Playlists.Where(p => p.Id != "bosses"), p => Assert.All(p.Arenas, a => Assert.False(a.ForBosses)));
+        Assert.All(ArenaCatalog.All.Where(a => a.ForBosses), a => Assert.Equal("ds3", a.BossGame));
+    }
+
+    [Fact]
+    public void A_boss_arena_blocks_a_normal_lobby_and_the_other_way_round()
+    {
+        var gundyr = new Loadout(null, "ds3:iudex-gundyr");
+        LobbyPlayer P(string id, int team, Loadout l, bool host = false) => new(id, id, team, l, true, host, 5, 120, 30);
+        var bossLobby = new Lobby("A", new LobbySettings { ModeId = "boss-duel", ArenaId = "um-round-plaza" }, [P("a", 0, gundyr, true), P("b", 1, gundyr)], LobbyPhase.Gathering, "a");
+        Assert.Equal("Boss Mode plays in the boss arenas.", bossLobby.StartBlocker());
+        Assert.Null((bossLobby with { Settings = bossLobby.Settings with { ArenaId = "boss-ds3-kiln" } }).StartBlocker());
+        var duel = new Lobby("B", new LobbySettings { ArenaId = "boss-ds3-kiln" }, [P("a", 0, Loadout.Own, true), P("b", 1, Loadout.Own)], LobbyPhase.Gathering, "a");
+        Assert.Equal("Boss arenas are for Boss Mode only.", duel.StartBlocker());
+    }
+}

@@ -4,11 +4,11 @@
 # CONTAINED (Michael 2026-11-04 18:38): an arena loads with NO enemies, NPCs, items or map events; only the fighters, kept inside a
 # bounds box (outside -> warped back). DS3: BonfireArena build does this already (trimmed MSB + bounds event); DSR/DS2 need the same.
 game	id	title	place	map	why	status
-ds3	ds3-kiln	Kiln of the First Flame	Soul of Cinder's ash field	m41_00	Wide flat ring of ash, no walls inside, room for a Yhorm	candidate
-ds3	ds3-peak	Archdragon Summit	Nameless King's plateau	m32_00	Huge open cliff-top plateau above the clouds	candidate
-ds3	ds3-profaned	Profaned Capital	Yhorm's throne hall	m39_00	A giant's hall: tall, long, open floor	candidate
-ds3	ds3-demon-ruins	Smouldering Lake	Old Demon King's cavern	m38_00	Big cave floor, lava light	candidate
-ds3	ds3-ashen-plain	Ashen Plain	Slave Knight Gael's field (DLC)	m51_01	The biggest flat arena in the game (Ringed City DLC, optional)	candidate
+ds3	ds3-kiln	Kiln of the First Flame	Soul of Cinder's ash field	m41_00	Wide flat ring of ash, no walls inside, room for a Yhorm	built boss-ds3-kiln (bounds 102x130 m, 72 enemies removed)
+ds3	ds3-peak	Archdragon Summit	Nameless King's plateau	m32_00	Huge open cliff-top plateau above the clouds	built boss-ds3-summit (summit strip, 100x110 m box; the King himself fights on the dragon off the strip)
+ds3	ds3-profaned	Profaned Capital	Yhorm's throne hall	m39_00	A giant's hall: tall, long, open floor	built but held back: top-down render unclear (roof planes), needs an in-game look
+ds3	ds3-demon-ruins	Smouldering Lake	Old Demon King's cavern	m38_00	Big cave floor, lava light	survey failed: floor missing from the render
+ds3	ds3-ashen-plain	Ashen Plain	Slave Knight Gael's field (DLC)	m51_01	The biggest flat arena in the game (Ringed City DLC, optional)	candidate: DLC map not unpacked yet
 dsr	dsr-royal-wood	Royal Wood	Black Dragon Kalameet's clearing	m12_01	Open meadow made for a dragon fight	candidate
 dsr	dsr-kiln	Kiln of the First Flame	Gwyn's ash field	m18_01	Wide, flat, dark and open	candidate
 dsr	dsr-cathedral	Anor Londo Cathedral	Ornstein and Smough's hall	m15_01	Tall pillared hall, long open floor	candidate
