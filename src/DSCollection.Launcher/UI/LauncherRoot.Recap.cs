@@ -78,6 +78,18 @@ public partial class LauncherRoot
     }
 
     /// <summary>Shows the unseen trips when nothing else holds the screen: no game running, no travel, no curtain or chooser.</summary>
+    /// <summary>
+    /// The launcher comes up over a running game: a card from an earlier trip, still up from before the game started, goes
+    /// away unseen (it comes back once the session is over), so Esc and B reach Back to game (DS2 slot 2026-11-04: the
+    /// card took the B press).
+    /// </summary>
+    void PutRecapAside()
+    {
+        if (!_recapCard.Visible) return;
+        _recapCard.Visible = false;
+        GD.Print("Recap: put aside while the launcher is over a game");
+    }
+
     void ShowRecapIfBack()
     {
         // Not while a game is still running or adopted: "returned from" over a live game (the launcher up over it) is wrong,

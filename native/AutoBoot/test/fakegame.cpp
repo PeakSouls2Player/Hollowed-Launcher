@@ -35,22 +35,31 @@ static uint8_t g_code[256] = {
     // DSR WorldChrManImp (offset 120): 48 8b 0d rel32 0f 28 f1 48 85 c9 74 xx 48 89 7c; PlayerIns at +0x68.
     // Copy the exe to DarkSoulsRemastered.exe to test the DSR flow (no loading flag, no logo patch).
     0x48, 0x8b, 0x0d, 0, 0, 0, 0, 0x0f, 0x28, 0xf1, 0x48, 0x85, 0xc9, 0x74, 0x05, 0x48, 0x89, 0x7c,
+    0xcc, 0xcc,
+    // DS2 GameManagerImp (offset 140, [selftest] fake_game = ds2): 48 8b 35 rel32 48 8b e9 48 85 f6; the player at +0xD0.
+    0x48, 0x8b, 0x35, 0, 0, 0, 0, 0x48, 0x8b, 0xe9, 0x48, 0x85, 0xf6, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
+    // DS2 LoadState (offset 160): 48 89 05 rel32 b0 01 48 83 c4 28; + 0x11C = 1 while loading.
+    0x48, 0x89, 0x05, 0, 0, 0, 0, 0xb0, 0x01, 0x48, 0x83, 0xc4, 0x28,
 };
+static uint8_t g_ds2GameObj[0x100];   // + 0xD0 = the player
+static uint8_t g_ds2LoadObj[0x200];   // + 0x11C = 1 while loading
+static uintptr_t g_ds2GameMan = 0, g_ds2LoadState = 0;
 
 static void SetRel(int at, int instrLen, const void* target) {
     int32_t rel = (int32_t)((intptr_t)target - (intptr_t)(g_code + at + instrLen));
     memcpy(g_code + at + (at == 40 ? 2 : 3), &rel, 4);
 }
 
-// FAKE_ACTIVE_GATE=1: like DS3 (real run 2026-11-03), the pad counts only while the window was told it is the active
-// app (WM_ACTIVATEAPP), not merely while GetForegroundWindow says so.
-static bool g_activeGate = false;
+// FAKE_ACTIVE_GATE: the pad counts only while the window was told it is active, not merely while GetForegroundWindow
+// says so: "app" (or 1) by WM_ACTIVATEAPP, as DS3 (real run 2026-11-03); "activate" by WM_ACTIVATE's LOWORD(wParam),
+// as DS2 (DarkSoulsII.exe 0x140F05F44: msg 6 -> its active byte at + 0x16D, which its input checks).
+static bool g_activeGate = false, g_gateActivate = false;
 static volatile bool g_active = false;
 static WNDPROC g_staticProc = nullptr;
 static LRESULT CALLBACK GateProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_ACTIVATEAPP) {
-        g_active = wp != 0;
-        printf("FAKEGAME WM_ACTIVATEAPP %d\n", (int)g_active);
+    if (msg == (g_gateActivate ? WM_ACTIVATE : WM_ACTIVATEAPP)) {
+        g_active = g_gateActivate ? LOWORD(wp) != WA_INACTIVE : wp != 0;
+        printf("FAKEGAME %s %d\n", g_gateActivate ? "WM_ACTIVATE" : "WM_ACTIVATEAPP", (int)g_active);
     }
     return CallWindowProcW(g_staticProc, h, msg, wp, lp);
 }
@@ -60,6 +69,10 @@ int main() {
     SetRel(0, 7, &g_worldChrMan);
     SetRel(40, 7, (uint8_t*)g_loadingFlag + 1);
     SetRel(120, 7, &g_worldChrMan);
+    g_ds2GameMan = (uintptr_t)g_ds2GameObj;
+    g_ds2LoadState = (uintptr_t)g_ds2LoadObj;
+    SetRel(140, 7, &g_ds2GameMan);
+    SetRel(160, 7, &g_ds2LoadState);
 
     HMODULE xi = LoadLibraryW(L"xinput1_3.dll");
     auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
@@ -71,6 +84,7 @@ int main() {
                                nullptr, nullptr, nullptr, nullptr);
     if (noActivate) ShowWindow(wnd, SW_SHOWNOACTIVATE);
     g_activeGate = getenv("FAKE_ACTIVE_GATE") != nullptr;
+    g_gateActivate = g_activeGate && strcmp(getenv("FAKE_ACTIVE_GATE"), "activate") == 0;
     g_active = GetForegroundWindow() == wnd;
     g_staticProc = (WNDPROC)SetWindowLongPtrW(wnd, GWLP_WNDPROC, (LONG_PTR)GateProc);
     int ignoredPresses = 0;
@@ -103,11 +117,13 @@ int main() {
         wasDown = down;
         auto before = phase;
         if (phase == Title && edge) phase = Menu;
-        else if (phase == Menu && edge) { phase = Loading; loadStart = GetTickCount64(); g_loadingFlag[0] = 0x100; }
+        else if (phase == Menu && edge) { phase = Loading; loadStart = GetTickCount64(); g_loadingFlag[0] = 0x100; *(int32_t*)(g_ds2LoadObj + 0x11C) = 1; }
         else if (phase == Loading && GetTickCount64() - loadStart > 2000) {
             phase = World; g_loadingFlag[0] = 0;
             memcpy(g_worldChrManObj + 0x80, &g_playerIns, sizeof(g_playerIns));
             memcpy(g_worldChrManObj + 0x68, &g_playerIns, sizeof(g_playerIns));  // DSR
+            memcpy(g_ds2GameObj + 0xD0, &g_playerIns, sizeof(g_playerIns));      // DS2
+            *(int32_t*)(g_ds2LoadObj + 0x11C) = 0;
         }
         if (phase != before) printf("FAKEGAME t=%llu %s\n", GetTickCount64() - start, names[phase]);
         if (phase == Menu && alphaInMenu < 0) alphaInMenu = alphaOf();

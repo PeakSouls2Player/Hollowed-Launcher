@@ -877,7 +877,9 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             // (alt-tab, a click past the launcher) closes it; so does a launcher that never shows.
             HWND fg = GetForegroundWindow();
             if (fg && fg != g_hwnd) g_launcherTookFocus = true;
-            else if (g_launcherTookFocus) {
+            // Only the game window itself counts: a NULL foreground (nothing active, mid-switch) is not the game coming back
+            // (DS2 slot 2026-11-04: closed with "real foreground 0000000000000000").
+            else if (fg == g_hwnd && g_launcherTookFocus) {
                 HWND real = embed::RealForegroundWindow();
                 Log("overlay: the game has the foreground again (real foreground %p%s); closing the launcher", real,
                     embed::FocusInGame() ? ", keyboard in the adopted game" : "");

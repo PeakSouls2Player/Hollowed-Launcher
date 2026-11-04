@@ -344,6 +344,7 @@ public partial class LauncherRoot
         // Inside the launcher the hub comes back once the pages have slid away (BackToEmbeddedGame).
         else if (!Embedded)
             foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = true;
+        if (on) PutRecapAside();
         LauncherTheme.SetOverlayLook(Theme, on);
         if (on) SelfTestShot();
         _gameVeil.Visible = true;
