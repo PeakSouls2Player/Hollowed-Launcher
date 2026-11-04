@@ -18,6 +18,8 @@ public static class BorderlessWindow
     /// <summary>Waits up to <paramref name="timeout"/> for the game's main window, then makes it borderless. Returns a log line.</summary>
     public static async Task<string> ApplyWhenReadyAsync(Game game, DateTime startedAfter, TimeSpan timeout, CancellationToken ct = default)
     {
+        // Process start times are local; the launcher hands over UtcNow.
+        if (startedAfter.Kind == DateTimeKind.Utc) startedAfter = startedAfter.ToLocalTime();
         using var process = await GameProcesses.WaitForNewAsync(game, startedAfter, timeout, ct: ct).ConfigureAwait(false);
         if (process == null) return "borderless: the game did not start";
         var deadline = DateTime.UtcNow + timeout;
