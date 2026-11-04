@@ -1364,6 +1364,64 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
     return 0;
 }
 
+// The cross-game travel pages over DS3's own Travel menu ([selftest] travel = 1, travel_tabs.h): open the menu with the
+// overlay's same-game opener, check that it reads open and that the tabs show, page through DS1 / DS2 / DS3 with RB (the
+// pad as only dscboot reads it, so the game sees nothing) with a screenshot of each page, and close it with B. Never picks
+// a bonfire: no trip is made.
+static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
+    selftest::Session t("travel_tabs: selftest", L"travel-tabs.txt");
+    int pass = 0, fail = 0;
+    auto check = [&](bool ok, const char* what) {
+        (ok ? pass : fail)++;
+        t.Report("%s: %s", ok ? "PASS" : "FAIL", what);
+        return ok;
+    };
+    t.Report("start (%s, game window %p)", GameName(g_game), g_hwnd);
+    if (g_game != GameId::Ds3) {
+        t.Report("skipped: the Travel menu opener is DS3's (DSR follows with a scripted warp and input)");
+        t.Finish();
+        return 0;
+    }
+    travel_tabs::ForceCrossModeForTest();
+    g_pendingTravelMenu = true;
+    if (!check(WaitUntil([] { return entry::TravelMenuOpen(); }, 6000), "the Travel menu opens and reads open (TravelMenuOpen)")) {
+        t.Report("RESULT FAIL: %d passed, %d failed", pass, fail + 1);
+        t.Finish();
+        return 0;
+    }
+    check(WaitUntil([] { return travel_tabs::Showing(); }, 3000), "the DS1 / DS2 / DS3 tabs show over it");
+    check(travel_tabs::PageGame() == "ds3", "it opens on DS3's own page");
+    t.TakeShot("travel-01-ds3");
+    const char* expect[3] = {"dsr", "ds2", "ds3"};
+    for (int i = 0; i < 3; i++) {
+        xinput::SetTestRealButtons(0x0200);  // RB
+        Sleep(200);
+        xinput::SetTestRealButtons(0);
+        Sleep(400);
+        char what[96];
+        snprintf(what, sizeof(what), "RB pages to %s", expect[i]);
+        check(travel_tabs::PageGame() == expect[i], what);
+        char shot[32];
+        snprintf(shot, sizeof(shot), "travel-%02d-%s", i + 2, expect[i]);
+        if (i < 2) t.TakeShot(shot);
+        if (i < 2) {
+            snprintf(what, sizeof(what), "on the %s page the game's own input is held back", expect[i]);
+            check(xinput::GameBlocked() && gamegate::Closed(), what);
+        }
+    }
+    check(WaitUntil([] { return !xinput::GameBlocked() && !gamegate::Closed(); }, 1500), "back on DS3's own page the game has its input");
+    // B on the game's own page closes its menu (the game reads it; a press or two, as the game wants).
+    for (int i = 0; i < 3 && entry::TravelMenuOpen(); i++) {
+        GamePadPress(0x2000);
+        WaitUntil([] { return !entry::TravelMenuOpen(); }, 2500);
+    }
+    check(!entry::TravelMenuOpen(), "B closes the Travel menu");
+    check(WaitUntil([] { return !travel_tabs::Showing(); }, 1500), "the tabs go with it");
+    t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
+    t.Finish();
+    return 0;
+}
+
 static BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM param) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
@@ -1469,6 +1527,15 @@ DWORD WINAPI Run(LPVOID) {
             pipe::Connected() && !g_open) {
             entryTestStarted = true;
             HANDLE t = CreateThread(nullptr, 0, LauncherEntrySelfTest, nullptr, 0, nullptr);
+            if (t) CloseHandle(t);
+        }
+        static bool travelTestStarted = false;
+        static const bool travelTestWanted = travel_tabs::SelfTestWanted();
+        // After the launcher entry test when both are asked for (they share the pad's test path).
+        if (travelTestWanted && g_config.enabled && worldAt && !travelTestStarted && now - worldAt > 10000 && pipe::Connected() &&
+            !g_open && !g_launcherShown && (!entryTestWanted || entryTestStarted)) {
+            travelTestStarted = true;
+            HANDLE t = CreateThread(nullptr, 0, TravelTabsSelfTest, nullptr, 0, nullptr);
             if (t) CloseHandle(t);
         }
         if (g_config.selftest && g_config.enabled && worldAt && !selftestStarted && now - worldAt > 6000) {

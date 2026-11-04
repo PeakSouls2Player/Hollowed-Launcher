@@ -106,6 +106,27 @@ int LoadedSlot(GameId game) {
 
 bool Showing() { return g_showing.load(); }
 
+std::string PageGame() {
+    static std::string page;
+    // The render thread steps the tabs; a copy of the name is enough for the self-test's checks.
+    if (g_tabs) page = g_tabs->PageGame();
+    return page;
+}
+
+bool SelfTestWanted() {
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"}) {
+        int v = static_cast<int>(GetPrivateProfileIntW(L"selftest", L"travel", -1, SiblingPath(file).c_str()));
+        if (v >= 0) return v == 1;
+    }
+    return false;
+}
+
+void ForceCrossModeForTest() {
+    if (g_session.crossMode) return;
+    g_session.crossMode = true;
+    Log("travel_tabs: Cross Mode forced for the self-test (shared_slot %d)", g_session.sharedSlot);
+}
+
 bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool overlayBusy) {
     entry::TravelTick(now);
     if (!g_tabs) return false;

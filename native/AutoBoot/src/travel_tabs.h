@@ -28,6 +28,13 @@ void Draw(const overlay::Model& model, const plate::Fonts& fonts, float scale, I
 
 // The tabs are up (the gate passed this frame). Any thread.
 bool Showing();
+// The page shown ("dsr", "ds2", "ds3"). Any thread (for the self-test).
+std::string PageGame();
+
+// The travel self-test ([selftest] travel = 1 in dscboot-local.ini or dscboot.ini; overlay.cpp TravelTabsSelfTest).
+bool SelfTestWanted();
+// Test only: a Cross Mode session for this run, when the launcher did not write one (a test boot is not Collection play).
+void ForceCrossModeForTest();
 
 // The save slot the game has loaded (0-based, the load screen's place), -1 when it cannot be read. Sources:
 //   DS3: [GameMan] + 0xA60, byte ("Save Slot (Profile Index)", The Grand Archives' DS3 table; GameMan by its AOB
