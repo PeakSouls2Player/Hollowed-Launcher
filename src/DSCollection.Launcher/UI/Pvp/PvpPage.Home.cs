@@ -62,7 +62,7 @@ public partial class PvpPage
         go.AddChild(_findButton);
         var hint = Ui.VBox(0);
         hint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        hint.AddChild(Text($"{_playlist.Name} · bringing {(_loadout.IsOwn ? "your own character" : "the " + _loadout.Preset!.Name + " preset")}", "BodyLabel", null, 17));
+        hint.AddChild(Text($"{_playlist.Name} · bringing {LoadoutPhrase()}", "BodyLabel", null, 17));
         hint.AddChild(Text("Matched by region and difficulty tier. Arenas rotate every round.", "DimLabel"));
         go.AddChild(hint);
         left.AddChild(go);
@@ -130,6 +130,7 @@ public partial class PvpPage
     /// <summary>The right column: what you bring. Your own character, or one of the preset classes.</summary>
     Control BuildLoadoutPanel()
     {
+        if (BossModeActive) return BuildBossPanel();
         var card = new PanelContainer { ThemeTypeVariation = "Card", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         var v = Ui.VBox(10);
         card.AddChild(v);
@@ -175,6 +176,10 @@ public partial class PvpPage
             v.AddChild(Text("Your character comes as they are: level, gear and spells from the shared save. Nothing they earn in the arena is kept, and nothing is lost.", "BodyLabel", LauncherTheme.TextDim, 16, wrap: true));
         return card;
     }
+
+    /// <summary>"your own character", "the Knight preset", "Iudex Gundyr".</summary>
+    string LoadoutPhrase() => BossRoster.ById(_loadout.BossId) is { } boss ? boss.Name
+        : _loadout.Preset is { } preset ? $"the {preset.Name} preset" : "your own character";
 
     /// <summary>The loadout changed: the lobby hears it, the front pages redraw.</summary>
     void SyncLoadout()

@@ -15,12 +15,16 @@ public static class PvpModeSizes
         ["2v2v2"] = [2, 2, 2], ["3v3v3"] = [3, 3, 3], ["2v2v2v2"] = [2, 2, 2, 2],
         ["ffa4"] = [1, 1, 1, 1], ["ffa5"] = [1, 1, 1, 1, 1], ["ffa6"] = [1, 1, 1, 1, 1, 1],
         ["ffa7"] = [1, 1, 1, 1, 1, 1, 1], ["ffa8"] = [1, 1, 1, 1, 1, 1, 1, 1],
+        ["boss-duel"] = [1, 1], ["boss-2v2"] = [2, 2],
     };
 
     /// <summary>DS3 keeps at most six players in a world; bigger modes cannot start yet.</summary>
     public const int EngineLimit = 6;
 
     public static bool IsFreeForAll(string mode) => mode.StartsWith("ffa", StringComparison.Ordinal);
+
+    /// <summary>Boss Mode: every seat brings a boss (BossId "ds3:iudex-gundyr"), all from the same game.</summary>
+    public static bool IsBossMode(string mode) => mode.StartsWith("boss-", StringComparison.Ordinal);
     public static int Players(string mode) => Teams.TryGetValue(mode, out var t) ? t.Sum() : 0;
 }
 

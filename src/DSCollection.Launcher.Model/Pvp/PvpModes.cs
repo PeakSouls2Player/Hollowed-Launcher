@@ -47,7 +47,8 @@ public static class PhantomAuras
 /// One way to play a match: a duel, teams of equal size, or a free-for-all. <see cref="TeamSizes"/> holds one entry per
 /// team; a free-for-all has every player on a team of one (and everyone sees everyone else as a red phantom).
 /// </summary>
-public sealed record MatchMode(string Id, string Name, string Blurb, int[] TeamSizes, bool FreeForAll = false)
+/// <param name="Bosses">Boss Mode: every player fights as a boss (data/pvp/boss-roster.tsv) inside that boss's own game.</param>
+public sealed record MatchMode(string Id, string Name, string Blurb, int[] TeamSizes, bool FreeForAll = false, bool Bosses = false)
 {
     /// <summary>DS3 keeps at most six players in one world (host, three summons, two invaders).</summary>
     public const int EngineLimit = 6;
@@ -80,6 +81,8 @@ public static class MatchModes
         new("3v3v3", "Three Armies", "Three teams of three.", [3, 3, 3]),
         new("2v2v2v2", "Four Banners", "Four teams of two.", [2, 2, 2, 2]),
         Ffa(4), Ffa(5), Ffa(6), Ffa(7), Ffa(8),
+        new("boss-duel", "Boss Duel", "Boss against boss, one on one. Every boss evened out.", [1, 1], Bosses: true),
+        new("boss-2v2", "Boss Brawl", "Two bosses a side.", [2, 2], Bosses: true),
     ];
 
     static MatchMode Ffa(int n) => new($"ffa{n}", "Free-for-all", $"{n} players, every one for themselves.", Enumerable.Repeat(1, n).ToArray(), FreeForAll: true);
@@ -93,6 +96,7 @@ public static class MatchModes
         new("teams", "Team Fights", "2v2 and 3v3, teams in phantom colours.", ["2v2", "3v3"]),
         new("multi", "Multi-team", "2v2v2: three teams, one arena.", ["2v2v2"]),
         new("ffa", "Free-for-all", "Up to six, last one standing.", ["ffa4", "ffa5", "ffa6"]),
+        new("bosses", "Boss Mode", "Fight as a boss from its own game, evened out.", ["boss-duel", "boss-2v2"]),
     ];
 }
 

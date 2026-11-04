@@ -54,7 +54,7 @@ public sealed record LobbySettings
     public static string VoiceText(VoiceChannel v) => v switch { VoiceChannel.Off => "Voice off", VoiceChannel.Team => "Team voice", _ => "Everyone" };
 
     /// <summary>Whether <paramref name="loadout"/> is allowed here.</summary>
-    public bool Allows(Loadout loadout) => Loadouts switch
+    public bool Allows(Loadout loadout) => Mode.Bosses ? BossRoster.ById(loadout.BossId) != null : !loadout.IsBoss && Loadouts switch
     {
         LoadoutRule.OwnOnly => loadout.IsOwn,
         LoadoutRule.PresetsOnly => !loadout.IsOwn,
@@ -97,6 +97,8 @@ public sealed record Lobby(string Code, LobbySettings Settings, IReadOnlyList<Lo
                 if (OnTeam(t).Count() != mode.TeamSizes[t]) return "Teams are not full yet.";
         if (mode.FreeForAll && Players.Count < Capacity) return $"Waiting for players ({Players.Count}/{Capacity}).";
         if (Players.FirstOrDefault(p => !Settings.Allows(p.Loadout)) is { } bad) return $"{bad.Name}'s loadout is not allowed in this lobby.";
+        if (mode.Bosses && Players.Select(p => BossRoster.ById(p.Loadout.BossId)?.Game).Distinct().Count() > 1)
+            return "Every boss must come from the same game.";
         if (Players.FirstOrDefault(p => !p.Ready && !p.Host) is { } waiting) return $"Waiting for {waiting.Name} to ready up.";
         return null;
     }

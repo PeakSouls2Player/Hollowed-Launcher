@@ -70,7 +70,8 @@ public sealed class PreviewPvpService : IPvpService
     LobbyPlayer StandIn(int team, LobbySettings rules)
     {
         string name = Names[_nextName++ % Names.Length];
-        var loadout = rules.Loadouts == LoadoutRule.OwnOnly || (rules.Loadouts == LoadoutRule.Any && _rng.Next(2) == 0)
+        var loadout = rules.Mode.Bosses ? RandomBoss()
+            : rules.Loadouts == LoadoutRule.OwnOnly || (rules.Loadouts == LoadoutRule.Any && _rng.Next(2) == 0)
             ? Loadout.Own : new Loadout(PresetClasses.All[_rng.Next(PresetClasses.All.Count)].Id);
         // A stand-in's "own character" wears a random preset's gear, so the stage has someone to draw.
         var wears = loadout.Preset ?? PresetClasses.All[_rng.Next(PresetClasses.All.Count)];
@@ -329,7 +330,14 @@ public sealed class PreviewPvpService : IPvpService
         return changed;
     }
 
-    Loadout Fit(LobbySettings rules) => rules.Loadouts == LoadoutRule.OwnOnly ? Loadout.Own : new Loadout(PresetClasses.All[_rng.Next(PresetClasses.All.Count)].Id);
+    /// <summary>A stand-in's boss: one from the first game with bosses (a match runs one game).</summary>
+    Loadout RandomBoss()
+    {
+        var pool = BossRoster.PlayableGames.Select(g => BossRoster.Of(g).ToList()).FirstOrDefault() ?? [];
+        return pool.Count == 0 ? Loadout.Own : new Loadout(null, pool[_rng.Next(pool.Count)].Id);
+    }
+
+    Loadout Fit(LobbySettings rules) => rules.Mode.Bosses ? RandomBoss() : rules.Loadouts == LoadoutRule.OwnOnly ? Loadout.Own : new Loadout(PresetClasses.All[_rng.Next(PresetClasses.All.Count)].Id);
 
     bool TickLoad()
     {

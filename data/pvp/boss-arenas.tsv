@@ -1,0 +1,20 @@
+# Boss Mode arenas (Michael 2026-11-04: big open areas only, the largest in each game; used by Boss Mode only).
+# Each game's bosses fight in that game, so each game lists its own. map = the game's map id; status: candidate until
+# surveyed (BonfireArena survey/topdown for floor size) and seen in game. The boss that lives there is removed for the match.
+# CONTAINED (Michael 2026-11-04 18:38): an arena loads with NO enemies, NPCs, items or map events; only the fighters, kept inside a
+# bounds box (outside -> warped back). DS3: BonfireArena build does this already (trimmed MSB + bounds event); DSR/DS2 need the same.
+game	id	title	place	map	why	status
+ds3	ds3-kiln	Kiln of the First Flame	Soul of Cinder's ash field	m41_00	Wide flat ring of ash, no walls inside, room for a Yhorm	candidate
+ds3	ds3-peak	Archdragon Summit	Nameless King's plateau	m32_00	Huge open cliff-top plateau above the clouds	candidate
+ds3	ds3-profaned	Profaned Capital	Yhorm's throne hall	m39_00	A giant's hall: tall, long, open floor	candidate
+ds3	ds3-demon-ruins	Smouldering Lake	Old Demon King's cavern	m38_00	Big cave floor, lava light	candidate
+ds3	ds3-ashen-plain	Ashen Plain	Slave Knight Gael's field (DLC)	m51_01	The biggest flat arena in the game (Ringed City DLC, optional)	candidate
+dsr	dsr-royal-wood	Royal Wood	Black Dragon Kalameet's clearing	m12_01	Open meadow made for a dragon fight	candidate
+dsr	dsr-kiln	Kiln of the First Flame	Gwyn's ash field	m18_01	Wide, flat, dark and open	candidate
+dsr	dsr-cathedral	Anor Londo Cathedral	Ornstein and Smough's hall	m15_01	Tall pillared hall, long open floor	candidate
+dsr	dsr-ash-lake	Ash Lake	Ash Lake shore	m13_02	Vast open sand flat under the archtrees	candidate
+ds2	ds2-dragon-aerie	Dragon Shrine summit	Ancient Dragon's plaza	verify	The giant dragon's arena: enormous open stone plaza	candidate
+ds2	ds2-throne	Throne of Want	Throne Watcher and Defender's hall	verify	Wide open throne room	candidate
+ds2	ds2-aava	Frozen Eleum Loyce	Aava's snow arena (DLC)	verify	Big round snowfield (Crown of the Ivory King)	candidate
+ds2	ds2-sinh	Dragon's Sanctum	Sinh's lair (DLC)	verify	Huge cave made for the Slumbering Dragon	candidate
+ds2	ds2-giant-memory	Memory of the King	Giant Lord's battlefield	verify	Open battlefield inside the giants' memory	candidate

@@ -218,6 +218,7 @@ public partial class PvpPage : Control
         _tabs.Visible = _pvp.Stage == PvpStage.Idle;
         foreach (var (tab, b) in _tabButtons) b.SetPressedNoSignal(tab == _tab);
 
+        if (_pvp.Stage == PvpStage.Idle) SyncBossLoadout();
         string key = _pvp.Stage switch
         {
             PvpStage.Idle => $"idle:{_tab}:{_playlist.Id}:{_loadout}:{_draft}",

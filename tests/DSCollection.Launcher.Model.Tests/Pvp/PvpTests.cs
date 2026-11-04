@@ -8,7 +8,7 @@ public sealed class PvpTests
     [Fact]
     public void Modes_cover_teams_and_free_for_all_and_flag_the_engine_limit()
     {
-        Assert.Equal(["duel", "2v2", "3v3", "4v4", "2v2v2", "3v3v3", "2v2v2v2", "ffa4", "ffa5", "ffa6", "ffa7", "ffa8"], MatchModes.All.Select(m => m.Id));
+        Assert.Equal(["duel", "2v2", "3v3", "4v4", "2v2v2", "3v3v3", "2v2v2v2", "ffa4", "ffa5", "ffa6", "ffa7", "ffa8", "boss-duel", "boss-2v2"], MatchModes.All.Select(m => m.Id));
         Assert.Equal(["4v4", "3v3v3", "2v2v2v2", "ffa7", "ffa8"], MatchModes.All.Where(m => m.NeedsEnginePatch).Select(m => m.Id));
         Assert.Equal("2v2v2", MatchModes.ById("2v2v2").Short);
         Assert.Equal("FFA · 6", MatchModes.ById("ffa6").Short);

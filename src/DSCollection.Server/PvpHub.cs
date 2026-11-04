@@ -258,6 +258,15 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
         for (int t = 0; t < sizes.Length; t++)
             if (r.Seats.Count(s => s.Team == t) != sizes[t]) return "Teams are not full yet.";
         if (r.Seats.Any(s => s.Team >= 0 && !s.Ready)) return "Not everyone is ready.";
+        var seated = r.Seats.Where(s => s.Team >= 0).ToList();
+        if (PvpModeSizes.IsBossMode(r.Rules.Mode))
+        {
+            if (seated.Any(s => string.IsNullOrEmpty(s.Loadout.BossId))) return "Everyone needs to pick a boss.";
+            // The game is the mode: bosses fight inside their own game, so one match runs one game.
+            if (seated.Select(s => s.Loadout.BossId!.Split(':')[0]).Distinct().Count() > 1) return "Every boss must come from the same game.";
+            return null;
+        }
+        if (seated.Any(s => !string.IsNullOrEmpty(s.Loadout.BossId))) return "Bosses fight only in Boss Mode.";
         if (r.Rules.Loadouts == "OwnOnly" && r.Seats.Any(s => s.Team >= 0 && s.Loadout.PresetId != null)) return "This lobby is for own characters only.";
         if (r.Rules.Loadouts == "PresetsOnly" && r.Seats.Any(s => s.Team >= 0 && s.Loadout.PresetId == null)) return "This lobby is for preset classes only.";
         return null;

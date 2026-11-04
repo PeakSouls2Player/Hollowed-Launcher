@@ -1,0 +1,17 @@
+# Boss Mode roster (data/pvp): one solo boss per row, fought only in the PvP Arena inside its own game.
+# Normalized from tools/ArenaSheet (/mnt/project-files/boss-mode/arena-sheet.tsv): every boss has the same arena HP;
+# damage_scale brings its median damage per second of commitment to the same value. boss_id = data/bosses/<game>.tsv id.
+game	boss_id	name	npc_id	chr	role	damage_scale	poise	turn_speed	attacks	vanilla_hp	blurb
+ds3	iudex-gundyr	Iudex Gundyr	511000	c5110	Bruiser	1.091	185	70	37	1037	The halberd at the first gate. Long reach, honest swings, a good first boss to learn.
+ds3	vordt-of-the-boreal-valley	Vordt of the Boreal Valley	224000	c2240	Charger	0.637	200	25	22	1328	A frost-breathing beast on all fours. Body slams and rushes that cover the whole ring.
+ds3	crystal-sage	Crystal Sage	132000	c1320	Caster	0.757	0	90	13	2723	Teleports, splits into copies and rains crystal. Fragile up close, deadly at range.
+ds3	old-demon-king	Old Demon King	305000	c3050	Brawler	0.499	170	60	13	5302	Slow hammer blows and fire eruptions. Every hit shakes the floor.
+ds3	pontiff-sulyvahn	Pontiff Sulyvahn	514000	c5140	Duelist	0.544	150	60	48	5106	Two greatswords, fire and magic, and a leaping strike. Fast and relentless.
+ds3	aldrich-devourer-of-gods	Aldrich, Devourer of Gods	515000	c5150	Caster	0.623	200	25	21	4727	Soul arrows, a homing barrage and a sweeping greatbow. Controls space from afar.
+ds3	yhorm-the-giant	Yhorm the Giant	526000	c5260	Juggernaut	0.438	350	60	46	27823	A machete the size of a bridge. Huge poise, slow, crushing.
+ds3	dancer-of-the-boreal-valley	Dancer of the Boreal Valley	527000	c5270	Duelist	0.529	170	60	55	5112	Flowing, delayed sword combos and fire. Hard to read, easy to mistime.
+ds3	dragonslayer-armour	Dragonslayer Armour	316000	c3160	Juggernaut	0.300	300	120	31	4582	Greataxe and greatshield in one fighter. Blocks, bashes and lightning rushes.
+ds3	oceiros-the-consumed-king	Oceiros, the Consumed King	209000	c2090	Charger	0.243	120	60	21	8088	Wild charges, a sceptre and a breath of crystal. Erratic and hard hitting.
+ds3	champion-gundyr	Champion Gundyr	511100	c5110	Bruiser	0.488	185	70	37	4957	Gundyr in his prime. Quick halberd strings and a shoulder charge.
+ds3	nameless-king	Nameless King	501000	c5030	Duelist	0.683	215	90	19	7101	The King on foot: swordspear, lightning bolts and long thrusts.
+ds3	soul-of-cinder	Soul of Cinder	528000	c5280	Shapeshifter	0.447	170	120	63	6557	Every Lord of Cinder in one: straight sword, staff, chime and the final greatsword.
