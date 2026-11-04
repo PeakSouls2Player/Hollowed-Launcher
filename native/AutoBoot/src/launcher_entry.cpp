@@ -117,6 +117,15 @@ bool g_silentSeen = false, g_saidStuck = false;
 std::atomic<bool> g_wasOpen{false};  // read by the self-test thread
 // Test hosts ([selftest] fake_menu = 1): no game menu to watch; the self-test opens and closes this one.
 std::atomic<bool> g_fakeOpen{false};
+
+// DS2 field signal ([launcher_entry] ds2_field = mask:<hex>): FeSceneInGameMenu's update (vtable slot 4, DarkSoulsII.exe
+// rva 0x9B940) walks 27 child groups at [[scene + 0x18] + 0x7270 + 8 * i] and runs a child only while its byte at
+// + 0x1E is set. The bits of those bytes, read by FieldTick on the overlay thread, are the candidate "menu showing".
+const char* const kDs2Scene = "FeSceneInGameMenu";
+GameId g_game = GameId::Unknown;
+uint32_t g_fieldMask = 0;                 // the children that mean "start menu open" (0: no field signal)
+std::atomic<uint32_t> g_fieldBits{0};    // the children active at the last read
+std::atomic<bool> g_fieldRead{false};    // a read has succeeded at least once
 ULONGLONG g_installedAt = 0;
 
 struct Region {
@@ -265,6 +274,7 @@ const Config& Settings(GameId game) {
     std::wstring key = GameKey(game);
     c.classes = IniString((key + L"_classes").c_str(), DefaultClasses(game));
     c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
+    c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
     c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
@@ -315,6 +325,19 @@ void Install(GameId game) {
     for (const auto& n : Split(c.classes)) add(n, true);
     if (c.probe)
         for (const auto& n : Split(c.probeClasses)) add(n, false);
+    // DS2: the menu scene is watched for its object (the child groups' active bytes, FieldTick) whenever the probe or
+    // a field signal ([launcher_entry] ds2_field) wants it, even when it is not a probe class this run.
+    g_game = game;
+    if (game == GameId::Ds2 && (c.probe || !c.field.empty())) {
+        bool have = false;
+        for (auto* w : g_watched) have = have || w->name == kDs2Scene;
+        if (!have) add(kDs2Scene, false);
+    }
+    if (!c.field.empty()) {
+        unsigned long mask = 0;
+        if (sscanf(c.field.c_str(), "mask:%lx", &mask) == 1 && mask) g_fieldMask = static_cast<uint32_t>(mask);
+        Log("launcher_entry: field signal %s", g_fieldMask ? c.field.c_str() : "not understood (want mask:<hex>); off");
+    }
     g_installedAt = GetTickCount64();
     g_ready = true;
     Log("launcher_entry: ready in %llums (pad 0x%04x, probe %d, hold %lums)", g_installedAt - t0, c.padButton,
@@ -327,6 +350,11 @@ bool MenuOpen(ULONGLONG now) {
         bool fake = g_fakeOpen.load();
         if (fake != g_wasOpen.exchange(fake)) Log("launcher_entry: start menu %s (test host)", fake ? "open" : "closed");
         return fake;
+    }
+    if (g_fieldMask) {
+        bool open = g_fieldRead.load() && (g_fieldBits.load() & g_fieldMask) != 0;
+        if (open != g_wasOpen.exchange(open)) Log("launcher_entry: start menu %s (ds2 field)", open ? "open" : "closed");
+        return open;
     }
     uint64_t total = 0;
     bool any = false;
@@ -367,6 +395,7 @@ bool IsOpen() { return g_wasOpen.load(); }
 
 bool HasSignal() {
     if (FakeMenu()) return true;
+    if (g_fieldMask) return true;
     if (!g_ready) return false;
     for (auto* w : g_watched)
         if (w->counts) return true;
@@ -420,8 +449,38 @@ void ProbeFields(Watched& w) {
     if (changed) Log("launcher_entry: probe %s fields:%s%s", w.name.c_str(), line.c_str(), changed > 24 ? " ..." : "");
 }
 
+// DS2: reads the menu scene's child groups (see kDs2Scene), every overlay tick; with the probe on, logs each change.
+void FieldTick() {
+    if (!g_ready) return;
+    if (g_game != GameId::Ds2 || (!g_config.probe && !g_fieldMask)) return;
+    Watched* scene = nullptr;
+    for (auto* w : g_watched)
+        if (w->name == kDs2Scene) scene = w;
+    if (!scene || scene->slots <= 4) return;
+    uintptr_t self = scene->lastThis[4].load(std::memory_order_relaxed), ctx = 0;
+    if (!self || !ReadPtr(self + 0x18, ctx) || !ctx) return;
+    uint32_t bits = 0;
+    for (int i = 0; i < 27; i++) {
+        uintptr_t child = 0;
+        uint8_t active = 0;
+        if (ReadPtr(ctx + 0x7270 + 8 * i, child) && child && SafeRead(reinterpret_cast<void*>(child + 0x1E), &active, 1) && active)
+            bits |= 1u << i;
+    }
+    uint8_t flag20 = 0;
+    SafeRead(reinterpret_cast<void*>(self + 0x20), &flag20, 1);
+    static uint32_t lastBits = 0xFFFFFFFF;
+    static int lastFlag = -1;
+    g_fieldBits = bits;
+    g_fieldRead = true;
+    if (g_config.probe && (bits != lastBits || flag20 != lastFlag))
+        Log("launcher_entry: probe ds2 groups 0x%07x (was 0x%07x), scene+0x20 = %u", bits, lastBits == 0xFFFFFFFF ? 0 : lastBits, flag20);
+    lastBits = bits;
+    lastFlag = flag20;
+}
+
 void ProbeTick(ULONGLONG now) {
     static ULONGLONG last = 0;
+    FieldTick();
     if (!g_config.probe || !g_ready || now - last < 1000) return;
     last = now;
     for (auto* w : g_watched) {

@@ -19,6 +19,8 @@ namespace autoboot {
 //   pad_button = LS       a button the start menus do not use (LS = L3, the left stick click)
 //   ds3_classes / dsr_classes / ds2_classes   the start menu's RTTI names (comma separated)
 //   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1
+//   ds2_field = mask:<hex> DS2 only, off by default: the start menu is open while any of those child groups of
+//                         FeSceneInGameMenu is active (bit i = group i's byte at +0x1E); probe = 1 logs the bits
 //   ignore_slots = 0      vtable slots that do not count (0: the destructor)
 //   hold_ms = 250         the menu counts as open this long after the last call
 //   x, y                  where the entry sits, as fractions of the game's screen (DSR 0.655, 0.245; else 0.04, 0.30)
@@ -31,6 +33,7 @@ struct Config {
     WORD padButton = 0x0040;  // XINPUT_GAMEPAD_LEFT_THUMB
     std::string classes;
     std::string probeClasses;
+    std::string field;  // <game>_field: "mask:<hex>", a field signal instead of call counts (DS2; off by default)
     std::string ignoreSlots = "0";
     DWORD holdMs = 250;
     float x = 0.04f, y = 0.30f;
