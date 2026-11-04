@@ -175,7 +175,8 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         _character = ch;
         // Every world is drawn with DS3's parts here: they are the only faces the launcher can build and recolour.
         _stage.SetPresentation(Game.Ds3);
-        _stage.Caption = _world == Game.Ds3 ? "Shown live" : "Close match in Dark Souls III's parts · the game draws its own face";
+        // No caption over the figure (it sat on the legs): the footnote under the lines says what the stage shows.
+        _stage.Caption = "";
         // The world's own stage light (as on the Character page), not its glow colour: that washed the whole figure orange.
         _stage.ApplyMood(Mood.For(_world), 0.6f);
         if (ch == null)
@@ -360,7 +361,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         ColorLine("Hair color", l.HairTint, LookCatalog.Hair, c => l.HairTint = c);
         Section("EYES");
         ColorLine("Eye color", l.EyeTint, LookCatalog.Eyes, c => l.EyeTint = c);
-        _noteText = "Dark Souls builds faces with FaceGen, which only the game can draw: the face type shows in game, the rest is previewed here.";
+        _noteText = "The preview is a close match in Dark Souls III's parts. Dark Souls builds faces with FaceGen, which only the game draws: the face type shows in game.";
     }
 
     void Ds2Lines(Ds2Look l)
@@ -383,7 +384,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         if (l.IsMale) ListLine("Beard", LookCatalog.Ds2Beards, v => v == Ds2Look.NoBeard ? "None" : $"Style {v + 1}", l.Beard, v => l.Beard = v);
         Section("EYES");
         ColorLine("Eye color", l.EyeTint, LookCatalog.Eyes, c => l.EyeTint = c);
-        _noteText = "Dark Souls II builds faces with FaceGen, which only the game can draw: your face's sculpt is kept and shows in game.";
+        _noteText = "The preview is a close match in Dark Souls III's parts. Dark Souls II builds faces with FaceGen, which only the game draws: your face's sculpt is kept and shows in game.";
     }
 
     // ---------------------------------------------------------------------------------------------------- editing
