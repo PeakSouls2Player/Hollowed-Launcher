@@ -28,6 +28,15 @@ public sealed record OverlaySettings
     /// <summary>The launcher's Assets\Fonts (EB Garamond, Cinzel), so the overlay matches it; null = Segoe UI.</summary>
     public string? FontDirectory { get; init; }
 
+    /// <summary>
+    /// A Collection (Cross Mode) boot of the shared character: the game's own Travel menu gets DS1 / DS2 / DS3 pages for
+    /// the other games' bonfires (native/AutoBoot/src/travel_tabs_model.h). Classic boots leave it off.
+    /// </summary>
+    public bool CrossMode { get; init; }
+
+    /// <summary>The shared character's place on the load screen, 0-based (DS3 slot 0 = 0, DSR/DS2 slot 1 = 0); null = not known.</summary>
+    public int? SharedSlot { get; init; }
+
     public string ToIniSection()
     {
         var sb = new StringBuilder("[overlay]\r\n");
@@ -37,6 +46,11 @@ public sealed record OverlaySettings
         Line(sb, "rest_anims", RestAnimations);
         Line(sb, "log_anims", LogAnimations ? "1" : "0");
         if (FontDirectory is not null) Line(sb, "font_dir", FontDirectory);
+        if (CrossMode)
+        {
+            Line(sb, "cross_mode", "1");
+            if (SharedSlot is int slot) Line(sb, "shared_slot", slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
         // DSC_OVERLAY_PIPE (tests beside another launcher): the game talks to this process's pipe.
         if (OverlayProtocol.ActivePipeName != OverlayProtocol.PipeName) Line(sb, "pipe", @"\\.\pipe\" + OverlayProtocol.ActivePipeName);
         return sb.ToString();

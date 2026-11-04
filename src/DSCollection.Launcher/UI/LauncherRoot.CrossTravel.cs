@@ -2,6 +2,7 @@ using DSCollection.Core.Difficulty;
 using DSCollection.Core.Model;
 using DSCollection.Core.Overlay;
 using DSCollection.Launcher.Model.Difficulty;
+using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
 using Godot;
 
@@ -76,6 +77,13 @@ public partial class LauncherRoot
         }
         _ = TravelAsync(travel.Game);
     }
+
+    /// <summary>
+    /// Tells the boot this is the shared character (Collection play) and where it sits on the load screen, so the game's
+    /// own Travel menu shows the DS1 / DS2 / DS3 pages only for it (dscboot.ini [overlay] cross_mode / shared_slot).
+    /// </summary>
+    OverlaySettings WithCrossSession(Game game, OverlaySettings overlay) =>
+        CrossGameDestinations.Session(overlay, _settings.PlayMode, game, SaveSyncRecord.Load(_characters.Directory, game)?.Slot);
 
     /// <summary>A bonfire of the running game is picked (Bonfires page) and the trip route can reach it: its overlay is linked.</summary>
     bool SameGameWarpPossible(Game game) =>

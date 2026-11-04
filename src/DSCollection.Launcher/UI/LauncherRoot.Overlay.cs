@@ -44,7 +44,7 @@ public partial class LauncherRoot
         settings = settings with { Embed = PlayInLauncher };
         if (!OverlayEnabled) return settings;
         string fonts = ProjectSettings.GlobalizePath("res://Assets/Fonts");
-        return settings with { Overlay = new OverlaySettings { Enabled = true, FontDirectory = Directory.Exists(fonts) ? fonts : null } };
+        return settings with { Overlay = WithCrossSession(game, new OverlaySettings { Enabled = true, FontDirectory = Directory.Exists(fonts) ? fonts : null }) };
     }
 
     /// <summary>Called once from _Ready, after the pages and the curtain exist.</summary>

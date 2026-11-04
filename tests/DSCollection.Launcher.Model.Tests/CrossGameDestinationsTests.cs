@@ -1,7 +1,9 @@
 using DSCollection.Core.Difficulty;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
+using DSCollection.Core.Overlay;
 using DSCollection.Launcher.Model.Difficulty;
+using DSCollection.Launcher.Model.Launch.Classic;
 
 namespace DSCollection.Launcher.Model.Tests;
 
@@ -63,5 +65,28 @@ public class CrossGameDestinationsTests
         var none = CrossGameDestinations.Resolve(Table, Game.Ds2, 0, [4650]);
         Assert.Null(none.Bonfire);
         Assert.Null(none.Fallback);
+    }
+
+    [Fact]
+    public void Only_a_Collection_boot_tells_the_game_it_holds_the_shared_character()
+    {
+        var overlay = new OverlaySettings { Enabled = true };
+
+        // DS3 slot 0 and DSR slot 6 (the sync records' numbering) are load-screen places 0 and 5.
+        var ds3 = CrossGameDestinations.Session(overlay, PlayMode.Collection, Game.Ds3, 0);
+        Assert.Contains("cross_mode = 1\r\nshared_slot = 0\r\n", ds3.ToIniSection());
+        var dsr = CrossGameDestinations.Session(overlay, PlayMode.Collection, Game.Dsr, 6);
+        Assert.Equal(5, dsr.SharedSlot);
+
+        // No sync record yet (or a slot the game does not have): the flag alone, the game relies on it.
+        var unknown = CrossGameDestinations.Session(overlay, PlayMode.Collection, Game.Ds2, 0);
+        Assert.True(unknown.CrossMode);
+        Assert.Null(unknown.SharedSlot);
+        Assert.DoesNotContain("shared_slot", unknown.ToIniSection());
+
+        // Classic plays the games' own characters: no pages.
+        var classic = CrossGameDestinations.Session(overlay, PlayMode.Classic, Game.Ds3, 0);
+        Assert.DoesNotContain("cross_mode", classic.ToIniSection());
+        Assert.DoesNotContain("cross_mode", overlay.ToIniSection());
     }
 }
