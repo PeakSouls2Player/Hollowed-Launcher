@@ -275,13 +275,16 @@ public partial class PvpPage
         }
         Action<int>? H(Func<int, LobbySettings> change) => host ? d => _pvp.ChangeSettings(change(d)) : null;
         var modes = MatchModes.All;
-        Rule("Mode", $"{s.Mode.Name} {s.Mode.Short}{(s.Mode.NeedsEnginePatch ? " (soon)" : "")}", H(d => s with { ModeId = Cycle(modes, s.Mode, d).Id }));
+        Rule("Mode", $"{s.Mode.Name} {s.Mode.Short}{(s.Mode.NeedsEnginePatch ? " (soon)" : "")}", H(d => Cycle(modes, s.Mode, d) is var m && m.Bosses != s.Mode.Bosses
+            ? s with { ModeId = m.Id, ArenaId = ArenaCatalog.Random }  // into or out of Boss Mode: the arena list changes
+            : s with { ModeId = m.Id }));
         Rule("Rounds", LobbySettings.RoundsText(s.RoundsToWin), H(d => s with { RoundsToWin = Cycle(LobbySettings.RoundChoices, s.RoundsToWin, d) }));
         Rule("Lives", LobbySettings.LivesText(s.Lives), H(d => s with { Lives = Cycle(LobbySettings.LivesChoices, s.Lives, d) }));
         Rule("Round time", LobbySettings.TimeText(s.RoundSeconds), H(d => s with { RoundSeconds = Cycle(LobbySettings.TimeChoices, s.RoundSeconds, d) }));
-        Rule("Estus", LobbySettings.EstusText(s.Estus), H(d => s with { Estus = Cycle(LobbySettings.EstusChoices, s.Estus, d) }));
-        Rule("Loadouts", LobbySettings.LoadoutText(s.Loadouts), H(d => s with { Loadouts = Cycle(Enum.GetValues<LoadoutRule>(), s.Loadouts, d) }));
-        Rule("Bracket", LobbySettings.BracketText(s.TierBracket), H(d => s with { TierBracket = Cycle(LobbySettings.BracketChoices, s.TierBracket, d) }));
+        // Boss Mode: bosses carry no estus, no character loadout and no tier (every boss is evened out).
+        if (!s.Mode.Bosses) Rule("Estus", LobbySettings.EstusText(s.Estus), H(d => s with { Estus = Cycle(LobbySettings.EstusChoices, s.Estus, d) }));
+        if (!s.Mode.Bosses) Rule("Loadouts", LobbySettings.LoadoutText(s.Loadouts), H(d => s with { Loadouts = Cycle(Enum.GetValues<LoadoutRule>(), s.Loadouts, d) }));
+        if (!s.Mode.Bosses) Rule("Bracket", LobbySettings.BracketText(s.TierBracket), H(d => s with { TierBracket = Cycle(LobbySettings.BracketChoices, s.TierBracket, d) }));
         if (!s.Mode.FreeForAll) Rule("Friendly fire", s.FriendlyFire ? "On" : "Off", H(_ => s with { FriendlyFire = !s.FriendlyFire }));
         Rule("Voice", LobbySettings.VoiceText(s.Voice), H(d => s with { Voice = Cycle(Enum.GetValues<VoiceChannel>(), s.Voice, d) }));
         Rule("Lobby", s.Private ? "Private (code only)" : "Public", H(_ => s with { Private = !s.Private }));

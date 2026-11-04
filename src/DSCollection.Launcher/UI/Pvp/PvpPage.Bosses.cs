@@ -18,7 +18,8 @@ public partial class PvpPage
     int _bossShowSerial;
 
     /// <summary>Whether the page is set up for Boss Mode: the Quick Match playlist or the custom draft is a boss mode.</summary>
-    bool BossModeActive => _tab == Tab.Quick ? _playlist.Modes.All(m => m.Bosses) : _draft.Mode.Bosses;
+    bool BossModeActive => _pvp.Lobby is { } lobby && _pvp.Stage == PvpStage.InLobby ? lobby.Settings.Mode.Bosses
+        : _tab == Tab.Quick ? _playlist.Modes.All(m => m.Bosses) : _draft.Mode.Bosses;
 
     /// <summary>The boss the loadout names, or the first boss of the shown game when it names none.</summary>
     BossFighter? ChosenBoss => BossRoster.ById(_loadout.BossId) ?? BossRoster.Of(_bossGame).FirstOrDefault();
@@ -26,8 +27,11 @@ public partial class PvpPage
     /// <summary>Entering Boss Mode with a character or preset loadout: bring the first boss instead (and back again).</summary>
     void SyncBossLoadout()
     {
+        var before = _loadout;
         if (BossModeActive && !_loadout.IsBoss && ChosenBoss is { } first) _loadout = new Loadout(null, first.Id);
         else if (!BossModeActive && _loadout.IsBoss) _loadout = Loadout.Own;
+        // In a lobby whose host switched into or out of Boss Mode: tell the lobby what you now bring.
+        if (_loadout != before && _pvp.Stage == PvpStage.InLobby) _pvp.SetLoadout(_loadout);
     }
 
     Control BuildBossPanel()
