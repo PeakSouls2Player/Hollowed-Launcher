@@ -12,8 +12,9 @@ public class StatsLabelTests
     [Fact]
     public void Label_text_and_strip_round_trip()
     {
-        Assert.Equal("Level (Tier VIII)", StatsLabel.Text("Level", 8));
-        Assert.Equal("Level", StatsLabel.Strip("Level (Tier VIII)"));
+        Assert.Equal("Level (Tier 8)", StatsLabel.Text("Level", 8));
+        Assert.Equal("Level", StatsLabel.Strip("Level (Tier 8)"));
+        Assert.Equal("Level", StatsLabel.Strip("Level (Tier VIII)")); // written before numbers replaced numerals
         Assert.Equal("Level", StatsLabel.Strip("Level"));
     }
 
@@ -28,7 +29,7 @@ public class StatsLabelTests
         Assert.Equal(["Level"], Labels(bnd, Game.Ds3));
         Assert.Equal(1, StatsLabel.Apply(bnd, Game.Ds3, 4, (_, t) => StatsLabel.Strip(t)));
         var back = BND4.Read(bnd.Write());
-        Assert.Equal(["Level (Tier IV)"], Labels(back, Game.Ds3));
+        Assert.Equal(["Level (Tier 4)"], Labels(back, Game.Ds3));
         Assert.Equal(1, StatsLabel.Apply(back, Game.Ds3, null, (_, t) => StatsLabel.Strip(t)));
         Assert.Equal(["Level"], Labels(back, Game.Ds3));
     }
@@ -43,12 +44,12 @@ public class StatsLabelTests
         try
         {
             var w = new DsrStatsLabelWriter(ledger);
-            Assert.StartsWith("status screen: Level (Tier VI)", w.Apply(install, mod, new DifficultyRequest(DifficultyPreset.Tiered, 6, false)));
-            Assert.All(Labels(BND3.Read(target), Game.Dsr), l => Assert.Equal("Level (Tier VI)", l));
+            Assert.StartsWith("status screen: Level (Tier 6)", w.Apply(install, mod, new DifficultyRequest(DifficultyPreset.Tiered, 6, false)));
+            Assert.All(Labels(BND3.Read(target), Game.Dsr), l => Assert.Equal("Level (Tier 6)", l));
             Assert.Contains("already in place", w.Apply(install, mod, new DifficultyRequest(DifficultyPreset.Tiered, 6, false)));
             // A new tier rewrites from the stock text, not from the written one.
             w.Apply(install, mod, new DifficultyRequest(DifficultyPreset.Hard, 9, false));
-            Assert.All(Labels(BND3.Read(target), Game.Dsr), l => Assert.Equal("Level (Tier IX)", l));
+            Assert.All(Labels(BND3.Read(target), Game.Dsr), l => Assert.Equal("Level (Tier 9)", l));
 
             Assert.Contains("taken out", w.Apply(install, mod, DifficultyRequest.Vanilla));
             Assert.False(File.Exists(target));

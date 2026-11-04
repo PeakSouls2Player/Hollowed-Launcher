@@ -8,7 +8,7 @@ namespace DSCollection.Core.Difficulty;
 
 /// <summary>
 /// The character's cross-game tier on each game's status screen (Michael 2026-11-04): the "Level" label becomes
-/// "Level (Tier III)". Only that one menu text entry changes; the number next to it is still the game's own level.
+/// "Level (Tier 3)". Only that one menu text entry changes; the number next to it is still the game's own level.
 /// DSR: Menu_general_text 101013 in msg\ENGLISH\menu.msgbnd (both copies of the FMG). DS3: FDP_メニューテキスト 10200
 /// in menu_dlc2.msgbnd. DS2: see <see cref="Ds2LabelIds"/>.
 /// </summary>
@@ -17,7 +17,7 @@ public static partial class StatsLabel
     /// <summary>What the label shows: the game's own word for Level plus the tier.</summary>
     public static string Text(string original, int tier) => $"{original} (Tier {TierStyle.Numeral(tier)})";
 
-    [GeneratedRegex(@" \(Tier [IVX]+\)$")]
+    [GeneratedRegex(@" \(Tier (?:[IVX]+|[0-9]+)\)$")]
     private static partial Regex Suffix();
 
     /// <summary>The label without a tier this added (also when the ledger was lost).</summary>

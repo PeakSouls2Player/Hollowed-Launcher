@@ -21,15 +21,16 @@ public static class TierStyle
 {
     public const int Min = 1, Max = 10;
 
-    static readonly string[] Numerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
     static readonly string[] Colours = ["#D9D4C7", "#9CCB7A", "#5FBFAE", "#5E9BD6", "#8A7FE0", "#C276D4", "#E07AA0", "#E8A04F", "#E0603E", "#D4AF37"];
 
-    public static string Numeral(int tier) => Numerals[Math.Clamp(tier, Min, Max) - 1];
+    /// <summary>The tier as shown everywhere (banners, status screen, launcher): a plain number, "7". Michael 2026-11-04:
+    /// numbers instead of Roman numerals.</summary>
+    public static string Numeral(int tier) => Math.Clamp(tier, Min, Max).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>"#RRGGBB".</summary>
     public static string Colour(int tier) => Colours[Math.Clamp(tier, Min, Max) - 1];
 
-    /// <summary>The second line under an area's name banner, e.g. "DIFFICULTY LEVEL III ZONE".</summary>
+    /// <summary>The second line under an area's name banner, e.g. "DIFFICULTY LEVEL 3 ZONE".</summary>
     public static string BannerLine(int tier) => $"DIFFICULTY LEVEL {Numeral(tier)} ZONE";
 }
 

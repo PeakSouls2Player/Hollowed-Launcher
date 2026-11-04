@@ -110,14 +110,14 @@ public class Ds2ScalingTests
             }
             Assert.True(raised > 100);
             var shown = Ds2Fmg.Read(File.ReadAllBytes(names));
-            Assert.Equal("Majula\nDIFFICULTY LEVEL X ZONE", shown[10040000]);
-            Assert.Equal("Shulva, Sanctum City\nDIFFICULTY LEVEL X ZONE", shown[50350000]);
+            Assert.Equal("Majula\nDIFFICULTY LEVEL 10 ZONE", shown[10040000]);
+            Assert.Equal("Shulva, Sanctum City\nDIFFICULTY LEVEL 10 ZONE", shown[50350000]);
 
             // The one-line form, and it strips back to the name.
             w.Restore();
             var inline = new Ds2DifficultyWriter(Path.Combine(dir, "ledger"), Ds2EnemyTiers.Load(), DataDir("data/ref/paramdefs"), TierTable.Load(), Ds2MapNames.Load()) { InlineBanner = true };
             inline.Apply(files, hard);
-            Assert.Equal("Majula  ·  DIFFICULTY LEVEL X ZONE", Ds2Fmg.Read(File.ReadAllBytes(names))[10040000]);
+            Assert.Equal("Majula  ·  DIFFICULTY LEVEL 10 ZONE", Ds2Fmg.Read(File.ReadAllBytes(names))[10040000]);
             Assert.Equal("Majula", DifficultyWriter.StripBanner("Majula  ·  DIFFICULTY LEVEL X ZONE"));
             inline.Restore();
             w.Apply(files, hard);
@@ -135,7 +135,7 @@ public class Ds2ScalingTests
             // Tiered: banner at the areas' own tiers, enemies as shipped.
             w.Apply(files, new DifficultyRequest(DifficultyPreset.Tiered, 10, Online: false));
             Assert.Equal(original, File.ReadAllBytes(reg));
-            Assert.Equal("Majula\nDIFFICULTY LEVEL I ZONE", Ds2Fmg.Read(File.ReadAllBytes(names))[10040000]);
+            Assert.Equal("Majula\nDIFFICULTY LEVEL 1 ZONE", Ds2Fmg.Read(File.ReadAllBytes(names))[10040000]);
             w.Restore();
 
             // A pack that ships its own mapname.fmg gets it back byte for byte.

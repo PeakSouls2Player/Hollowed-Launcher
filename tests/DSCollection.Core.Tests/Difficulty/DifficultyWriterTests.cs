@@ -115,7 +115,7 @@ public class DifficultyWriterTests
         foreach (var f in beforeBnd.Files.Where(f => DifficultyWriter.EntryName(f.Name) != "SpEffectParam.param"))
             Assert.Equal(f.Bytes, hardBnd.Files.First(h => h.Name == f.Name).Bytes);
         var namesHard = PlaceNames(game, mb);
-        Assert.Contains(namesHard.Values, t => t == $"{area}\nDIFFICULTY LEVEL X ZONE");
+        Assert.Contains(namesHard.Values, t => t == $"{area}\nDIFFICULTY LEVEL 10 ZONE");
         Assert.True(File.Exists(gp + DifficultyWriter.BackupSuffix));
 
         // Again: nothing to write, and nothing is scaled twice.
@@ -130,7 +130,7 @@ public class DifficultyWriterTests
         // Online uses the areas' own tiers: no row raised, banners show each area's own tier.
         writer.Apply(game, files, new DifficultyRequest(DifficultyPreset.Hard, 10, Online: true));
         Assert.Equal(beforeBytes, SpEffect(game, gp).Bytes);
-        Assert.DoesNotContain(PlaceNames(game, mb).Values, t => t == $"{area}\nDIFFICULTY LEVEL X ZONE");
+        Assert.DoesNotContain(PlaceNames(game, mb).Values, t => t == $"{area}\nDIFFICULTY LEVEL 10 ZONE");
 
         // Off: the param is byte for byte what it was, the names as shipped, and the ledger empty.
         writer.Apply(game, files, DifficultyRequest.Vanilla);

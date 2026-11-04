@@ -11,7 +11,7 @@ Decision doc (Claude Doc): https://claude.ai/artifact/YVM7FMz98HdX3h9qEE3SyX
   Online play always uses the area's own tier. **Tiered** tunes areas so a tier means the same in all three games.
 - Character tier = the higher of the level tier (launcher level bands) and the gear tier (best weapon upgrade share);
   it doubles as the future PvP bracket.
-- In game, the area-name banner gets a second line "DIFFICULTY LEVEL III ZONE" in the tier's colour
+- In game, the area-name banner gets a second line "DIFFICULTY LEVEL 3 ZONE" in the tier's colour
   (`TierStyle`, colours shared with the launcher).
 
 ## How the tiers were measured
@@ -160,3 +160,6 @@ for any preset but Off, with the character's tier (the number beside it is still
 - DS2: the label's FMG is still to be found (ingamemenu.fmg is the likely one); `dsc difficulty ds2-extract <dir>`
   copies the candidate FMGs and the 54 English map_name_*.tpf popup pictures out of GameDataEbl (read only).
 - Unverified in game: whether a longer label fits the status page column.
+
+Numbers, not Roman numerals (Michael 2026-11-04): TierStyle.Numeral gives "7" for every surface (banners, the DSR popup
+strips, the status label, the launcher). Labels and banner lines written earlier with numerals are still recognised.

@@ -288,7 +288,7 @@ public sealed class DsrBannerWriter(string ledgerDir, TierTable tiers, IReadOnly
         if (sprites.Count == 0 || strips.Count == 0) return "area popups as shipped (banner data missing)";
 
         var t = Tiers(request);
-        string key = string.Join(",", t.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")) + ";v2";
+        string key = string.Join(",", t.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")) + ";v3";
         string drbOut = Path.Combine(outDir, Native(DrbRelative)), tpfOut = Path.Combine(outDir, Native(TpfRelative));
         if (state is { } s0 && s0.Key == key && Ours(drbOut, s0) == true && Ours(tpfOut, s0) == true)
             return $"area popups: {t.Count} with a tier line (already in place)";

@@ -42,9 +42,9 @@ public class TierTests
     [Fact]
     public void Banner_line_and_colours()
     {
-        Assert.Equal("DIFFICULTY LEVEL III ZONE", TierStyle.BannerLine(3));
+        Assert.Equal("DIFFICULTY LEVEL 3 ZONE", TierStyle.BannerLine(3));
         Assert.Equal("#D4AF37", TierStyle.Colour(10));
-        Assert.Equal("I", TierStyle.Numeral(0)); // clamped
+        Assert.Equal("1", TierStyle.Numeral(0)); // clamped
     }
 
     [Fact]

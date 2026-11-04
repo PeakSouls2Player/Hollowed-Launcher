@@ -1,4 +1,4 @@
-"""Renders the DSR area-popup tier lines ("DIFFICULTY LEVEL VII ZONE") into data/difficulty/dsr-banner-strips.bin.
+"""Renders the DSR area-popup tier lines ("DIFFICULTY LEVEL 7 ZONE") into data/difficulty/dsr-banner-strips.bin.
 
 The launcher draws one of these under each area-name sprite (DsrMapNameBanner). Two 8-bit channels per pixel: the
 text's coverage and a soft shadow's; the launcher colours the text per tier (TierStyle.Colour), so the colours live in
@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FONT = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf"
 SIZE, TRACK, HEIGHT, TOP = 40, 6, 38, 4
-NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+NUMERALS = [str(t) for t in range(1, 11)]  # numbers, not Roman numerals (Michael 2026-11-04)
 
 font = ImageFont.truetype(FONT, SIZE)
 out = bytearray(struct.pack("<i", len(NUMERALS)))
