@@ -1,6 +1,7 @@
 #include "travel_tabs_draw.h"
 
 #include <cfloat>
+#include <utility>
 
 #include "menu_style.h"
 #include "overlay_model.h"
@@ -55,22 +56,43 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
     const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
     const ImU32 headerCol = st && st->header ? st->header : text;
     const ImVec2 l0 = v.list0, l1 = v.list1;
-    plate::Panel(dl, g, l0, l1, scale);
     const float k = scale;
+    // An opaque ground first: the host's own menu must not show through the page's translucent art (the style's
+    // backdrop colour, made opaque, else black).
+    dl->AddRectFilled(l0, l1, st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(0, 0, 0, 255));
+    plate::Panel(dl, g, l0, l1, scale);
+    // DSR's bronze rails down both sides of its page (the right one mirrored).
+    if (const menu_style::Sprite* rail = st ? st->Find("rail") : nullptr) {
+        float rw = rail->width * k * 0.5f, inset = 6 * k;
+        menu_style::Sprite right = *rail;
+        std::swap(right.uv[0], right.uv[2]);
+        menu_style::Draw(dl, *rail, ImVec2(l0.x + inset, l0.y + inset), ImVec2(l0.x + inset + rw, l1.y - inset), k * 0.5f);
+        menu_style::Draw(dl, right, ImVec2(l1.x - inset - rw, l0.y + inset), ImVec2(l1.x - inset, l1.y - inset), k * 0.5f);
+    }
     // Inside the frame art's border (its 9-slice margins), at least the style's padding.
     const menu_style::Sprite* panelArt = st ? st->Find("panel") : nullptr;
     float pad = (st && st->paddingPx ? st->paddingPx : 28) * k;
     if (panelArt && panelArt->slice[0] * k + 8 * k > pad) pad = panelArt->slice[0] * k + 8 * k;
+    if (const menu_style::Sprite* rail = st ? st->Find("rail") : nullptr)  // and clear of the rails
+        if (rail->width * k * 0.5f + 14 * k > pad) pad = rail->width * k * 0.5f + 14 * k;
     const float rowFs = (st && st->fontPx ? st->fontPx : 26) * k, titleFs = (st && st->headerFontPx ? st->headerFontPx : 30) * k;
     const float rowH = (st && st->rowPx ? st->rowPx : 40) * k, areaH = (st && st->areaRowPx ? st->areaRowPx : 34) * k;
     const float smallFs = rowFs * 0.8f;
     float y = l0.y + pad;
+    // DS2's frame carries a header band across its top margin: the title goes under it.
+    if (g == GameId::Ds2 && panelArt && panelArt->slice[1] * k > y - l0.y) y = l0.y + panelArt->slice[1] * k;
 
     // A middle dot, not a dash: the font atlas holds Latin-1 only.
     std::string title = std::string("Travel \xC2\xB7 ") + overlay::GameShortTitle(v.page);
     if (const menu_style::Sprite* header = st ? st->Find("header") : nullptr)
         menu_style::Draw(dl, *header, ImVec2(l0.x + pad * 0.5f, y - titleFs * 0.25f), ImVec2(l1.x - pad * 0.5f, y + titleFs * 1.35f), k);
     dl->AddText(font, titleFs, ImVec2(l0.x + pad, y), headerCol, title.c_str());
+    // DSR's bronze bar under the title.
+    if (const menu_style::Sprite* bar = st ? st->Find("bar") : nullptr) {
+        float by = y + titleFs * 1.3f, bh = bar->height * k * 0.5f;
+        menu_style::Draw(dl, *bar, ImVec2(l0.x + pad * 0.6f, by), ImVec2(l1.x - pad * 0.6f, by + bh), k * 0.5f);
+        y += bh;
+    }
     y += titleFs * 1.8f;
 
     const float footH = smallFs * 2.2f;
