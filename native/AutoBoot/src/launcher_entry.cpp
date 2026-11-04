@@ -47,7 +47,11 @@ const char* DefaultProbe(GameId game) {
     switch (game) {
         case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu";
         case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG";
-        case GameId::Ds2: return "FeSceneInGameMenu,FeGroupInGameMenuEquipTop";
+        // DS2: the in-game menu's scenes and groups (RTTI, DarkSoulsII.exe 2026-11-04). FeGroupInGameTopSelect is the
+        // start menu's top list; the Bg scenes draw behind it; the cursor scene follows the selection.
+        case GameId::Ds2:
+            return "FeSceneInGameMenu,FeGroupInGameMenuEquipTop,FeGroupInGameTopSelect,FeSceneInGameMenuBg,"
+                   "FeGroupInGameMenuOnBg,FeSceneCommonCursor,FeSceneInGameMenuBase,FeSceneInGame";
         default: return "";
     }
 }
@@ -107,6 +111,7 @@ struct Watched {
 
 std::vector<Watched*> g_watched;
 std::set<int> g_ignore;
+std::set<int> g_only;  // <game>_slots (empty: every slot but g_ignore)
 std::atomic<bool> g_installed{false};  // Install ran (guard)
 std::atomic<bool> g_ready{false};      // g_watched is complete: the render thread may read it
 
@@ -281,6 +286,8 @@ const Config& Settings(GameId game) {
     c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
     c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
+    c.onlySlots = IniString((key + L"_slots").c_str(), "");
+    c.latch = IniString((key + L"_latch").c_str(), "0") == "1";
     c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
     // Where each game's start menu is (real 2560x1440 frames, 2026-11-03): DS3's sits left of centre, so the plate
@@ -306,6 +313,7 @@ void Install(GameId game) {
         return;
     }
     for (const auto& s : Split(c.ignoreSlots)) g_ignore.insert(atoi(s.c_str()));
+    for (const auto& s : Split(c.onlySlots)) g_only.insert(atoi(s.c_str()));
     auto image = MainModule();
     if (!image.base) return;
     auto regions = ImageRegions(image);
@@ -350,6 +358,34 @@ void Install(GameId game) {
         c.probe, c.holdMs);
 }
 
+// <game>_latch = 1: the signal counts only from a START (or Esc) our hooks saw while it was closed, until the next one
+// or until the signal itself closes. The menu opens a moment after the press, so a press arms the latch for 3 s.
+bool Latched(bool raw, ULONGLONG now) {
+    if (!g_config.latch) return raw;
+    static WORD lastPad = 0;
+    static bool lastEsc = false, open = false;
+    static ULONGLONG armedAt = 0;
+    xinput::Pad pad = xinput::LastRealPad();
+    WORD held = (pad.connected ? pad.buttons : 0) | xinput::FakeButtons();
+    bool esc = keyboard::GameHasFocus() && (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
+    bool press = ((held & ~lastPad) & 0x0010) || (esc && !lastEsc);
+    lastPad = held;
+    lastEsc = esc;
+    if (open && (press || !raw)) {
+        open = false;
+        Log("launcher_entry: latch closed (%s)", press ? "START / Esc" : "the signal closed");
+    } else if (!open && press) {
+        armedAt = now;
+    }
+    if (!open && raw && armedAt && now - armedAt < 3000) {
+        open = true;
+        armedAt = 0;
+        Log("launcher_entry: latch open (the signal followed a START / Esc)");
+    }
+    if (armedAt && now - armedAt >= 3000) armedAt = 0;
+    return open;
+}
+
 bool MenuOpen(ULONGLONG now) {
     if (!g_ready) return false;
     if (FakeMenu()) {
@@ -376,7 +412,7 @@ bool MenuOpen(ULONGLONG now) {
         return open;
     }
     if (g_fieldMask) {
-        bool open = g_fieldRead.load() && (g_fieldBits.load() & g_fieldMask) != 0;
+        bool open = Latched(g_fieldRead.load() && (g_fieldBits.load() & g_fieldMask) != 0, now);
         if (open != g_wasOpen.exchange(open)) Log("launcher_entry: start menu %s (ds2 field)", open ? "open" : "closed");
         return open;
     }
@@ -386,7 +422,8 @@ bool MenuOpen(ULONGLONG now) {
         if (!w->counts) continue;
         any = true;
         for (int i = 0; i < w->slots; i++)
-            if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+            if (g_only.empty() ? !g_ignore.count(i) : g_only.count(i) != 0)
+                total += w->counters[i].load(std::memory_order_relaxed);
     }
     if (!any) return false;
     if (total != g_lastTotal) {
@@ -407,7 +444,7 @@ bool MenuOpen(ULONGLONG now) {
         Log("launcher_entry: the start menu signal has not paused for ten minutes; ignored until it does");
     }
     if (!active) g_saidStuck = false;
-    bool open = g_silentSeen && active && !stuck;
+    bool open = Latched(g_silentSeen && active && !stuck, now);
     if (open != g_wasOpen) {
         g_wasOpen = open;
         Log("launcher_entry: start menu %s", open ? "open" : "closed");

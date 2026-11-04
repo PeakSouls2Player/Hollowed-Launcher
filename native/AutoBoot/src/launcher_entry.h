@@ -18,13 +18,18 @@ namespace autoboot {
 //   probe = 0             1: log each watched class's per-slot call counts once a second while they move
 //   pad_button = LS       a button the start menus do not use (LS = L3, the left stick click)
 //   ds3_classes / dsr_classes / ds2_classes   the start menu's RTTI names (comma separated)
-//   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1
+//   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1 (DS2: the in-game menu's Fe*
+//                         scenes and groups, for the slot that runs only while the menu is up: scratch pickslot.ps1)
 //   ds2_field = ctx       DS2 only, off by default: the start menu is open while [FeSceneInGameMenu + 0x18] + 0x1C is 0
 //                         and + 0x20 is set; off at once on the menu's own close input (pad B / START, Esc), and
 //                         while the launcher is up, until the field reads closed (it lags a close by ~3.5 s)
 //   ds2_field = mask:<hex> DS2 only, off by default: the start menu is open while any of those child groups of
 //                         FeSceneInGameMenu is active (bit i = group i's byte at +0x1E); probe = 1 logs the bits
 //   ignore_slots = 0      vtable slots that do not count (0: the destructor)
+//   ds3_slots / dsr_slots / ds2_slots  only these slots of the start menu classes count (a Draw slot, say)
+//   ds3_latch / dsr_latch / ds2_latch = 0  1: the signal opens only after a START or Esc seen by our hooks while it was
+//                         closed (within 3 s), and closes on the next START / Esc or when the signal itself does.
+//                         A class or field that also runs in the world then cannot show the plate by itself.
 //   hold_ms = 250         the menu counts as open this long after the last call
 //   x, y                  where the entry sits, as fractions of the game's screen (DSR 0.655, 0.245; else 0.04, 0.30)
 // Evidence and what is still to confirm: docs/research/launcher-entry.md.
@@ -38,6 +43,8 @@ struct Config {
     std::string probeClasses;
     std::string field;  // <game>_field: "mask:<hex>", a field signal instead of call counts (DS2; off by default)
     std::string ignoreSlots = "0";
+    std::string onlySlots;  // <game>_slots: only these vtable slots count (empty: all but ignore_slots)
+    bool latch = false;     // <game>_latch = 1: open only after a START (or Esc) our hooks saw (MenuOpen)
     DWORD holdMs = 250;
     float x = 0.04f, y = 0.30f;
 };

@@ -12,7 +12,12 @@ std::wstring SiblingPath(const wchar_t* name) { return name; }
 ModuleImage MainModule() { return {}; }
 bool SafeRead(const void* a, void* out, size_t n) { memcpy(out, a, n); return true; }
 bool ReadPtr(uintptr_t a, uintptr_t& out) { out = *reinterpret_cast<uintptr_t*>(a); return true; }
-namespace xinput { WORD ParseButton(const std::string&) { return 0; } }
+namespace xinput {
+WORD ParseButton(const std::string&) { return 0; }
+Pad LastRealPad() { return {}; }
+WORD FakeButtons() { return 0; }
+}  // namespace xinput
+namespace keyboard { bool GameHasFocus() { return false; } }
 }  // namespace autoboot
 
 struct Obj { int base; };

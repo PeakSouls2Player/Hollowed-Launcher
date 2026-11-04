@@ -132,6 +132,48 @@ int main() {
     autoboot::g_pad = 0;
     g_fieldCtx = false;
 
+    // The input latch (ds2_latch = 1) over the group mask: a group that is on in the world does not open it by itself.
+    g_config.latch = true;
+    g_fieldMask = 0x8;
+    children[3][0x1E] = 1;
+    FieldTick();
+    ULONGLONG t0 = GetTickCount64();
+    Check(!MenuOpen(t0), "latch: the signal on with no START: closed");
+    autoboot::g_pad = 0x0010;
+    Check(MenuOpen(t0 + 10), "latch: START while the signal is on: open");
+    autoboot::g_pad = 0;
+    Check(MenuOpen(t0 + 20), "latch: START released: still open");
+    autoboot::g_pad = 0x0010;
+    Check(!MenuOpen(t0 + 30), "latch: the next START: closed");
+    autoboot::g_pad = 0;
+    MenuOpen(t0 + 40);
+    children[3][0x1E] = 0;
+    FieldTick();
+    autoboot::g_pad = 0x0010;
+    Check(!MenuOpen(t0 + 50), "latch: START with the signal off: armed, still closed");
+    autoboot::g_pad = 0;
+    children[3][0x1E] = 1;
+    FieldTick();
+    Check(MenuOpen(t0 + 600), "latch: the signal follows within 3 s: open");
+    children[3][0x1E] = 0;
+    FieldTick();
+    Check(!MenuOpen(t0 + 700), "latch: the signal closes: closed");
+    children[3][0x1E] = 1;
+    FieldTick();
+    Check(!MenuOpen(t0 + 800), "latch: the signal back on with no new START: closed");
+    autoboot::g_pad = 0x0010;
+    MenuOpen(t0 + 900);
+    autoboot::g_pad = 0;
+    children[3][0x1E] = 0;
+    FieldTick();
+    MenuOpen(t0 + 1000);
+    children[3][0x1E] = 1;
+    FieldTick();
+    Check(!MenuOpen(t0 + 5000), "latch: an armed START expires after 3 s");
+    g_config.latch = false;
+    g_fieldMask = 0;
+    children[3][0x1E] = 0;
+
     *reinterpret_cast<uintptr_t*>(scene + 0x18) = 0;
     g_log.clear();
     FieldTick();
