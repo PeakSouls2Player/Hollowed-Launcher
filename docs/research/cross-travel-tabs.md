@@ -116,3 +116,13 @@ The native list area per game is an estimate until a slot screenshot (`[travel] 
 | 6 | Launcher closed mid-session | No pages, the native menu untouched |
 
 dscboot.log and the launcher's `Cross travel:` / `Travel:` lines go into `scratch\handoff\report.md` for each row.
+
+Every real run plays copied saves: the launcher's data is a copy whose save paths name copies of the games' saves, each
+boot gets dscboot's `[save] redirect` to its copy with `required = 1`, and a watchdog kills the game when the redirect
+is not seen in time or a live save changes (scratch run scripts `prep-copies.ps1`, `LauncherRoot.RunSaves.cs`).
+
+First run, 2026-11-04 15:11 (dll a95e801): stopped at row 1, on purpose. DS3's redirect was on (to the copy), but the
+rule then in force wanted a rewritten save open before `STAGE menus`. With the logos patched out that stage comes about
+1 s after the DLL loads, before DS3 reads its save at the title, so the watchdog closed DS3. Michael's live saves were
+unchanged. The DS3 deadline needs to move to `STAGE loading` (with the live-file guard), or dscboot needs to log every
+`.sl2` open, rewritten or not, so the watchdog can act on a missed one.
