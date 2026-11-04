@@ -59,11 +59,31 @@ destination list) while seated at a bonfire, with the same tabs, and leaves the 
 
 ## Art
 
-Each page should use its own game's style (fonts, frames, colours, layout), taken at run time from Michael's installs
-into a launcher-built cache (for example `%LocalAppData%\DSCollection\cache\menu-art\<game>\`) that dscboot reads. No
-game asset is ever committed. Which archives hold the menu textures (DS3 menu tpf, DS2 `ic_list`, DSR menu tpf) is to
-be confirmed on the installs. Until the cache exists, each page draws in a clean fallback: the launcher's fonts (`font_dir`,
-EB Garamond / Cinzel) with a dark panel and each game's accent colour.
+Each page uses its own game's menu art, cut from Michael's installs at run time into
+`%LocalAppData%\DSCollection\cache\menu-style\<dsr|ds2|ds3>\` (`MenuStyleCache`, Launcher.Model). The launcher builds it
+in the background when the overlay starts, rebuilds it when a source file changes, and names the root in the boot ini
+(`[overlay] menu_style_dir`, Collection play only). Nothing of the games is committed: the repository holds only where
+each piece sits in which texture (`GameStyle.For`).
+
+| Game | Source (menu folder) | Pieces |
+| --- | --- | --- |
+| DSR | install `menu\menu_0.tpf.dcx`, `Menu01` (DXT5 2048x1024) | `panel` (black leather), `rail` (bronze side rail), `bar` (bronze rule) |
+| DS2 | unpacked `menu\03.febnd.dcx` > `BonFire_01.tpf` (DXT5 1024x1024) | `panel` (the bonfire menu's frame, left part, `mirror_x`), `select` (glowing bar), `trim` |
+| DS3 | unpacked `menu\01_common.tpf.dcx` (BC7) | `panel` (`MENU_SortList_Base`), `header` (`MENU_L_Title`), `select` (the ember line in `MENU_Top`) |
+
+Pieces are cut from the top mip on whole 4x4 blocks without decoding, so they stay DXT5/BC7 DDS that D3D11 samples as
+they are. Each game folder holds the `.dds` pieces, `style.json` (launcher and tools) and `style.ini` (dscboot:
+`[style] sprites`, `[sprite.<name>] file, width, height, uv, slice, mirror_x`, `[colors]`, `[metrics]` at 1080 lines).
+`uv` is the piece's exact place inside its block-aligned cut; `slice` holds the 9-slice margins (l, t, r, b) in the piece's
+pixels. A piece whose texture is missing or not the expected size is left out, and dscboot draws that piece in its plain
+plate look. Fonts stay the launcher's OFL EB Garamond / Cinzel, since the games' fonts are bitmap fonts inside their archives.
+
+Mockups drawn only from the cache: `scratch\handoff\xwarp\mockups\<host>-host_<page>-page.png` (scratch tool
+`scratch\handoff\xwarp\mockup.py`; the backdrop is a stand-in, not a game frame).
+
+Touch point 7 (dscboot owner): read `menu_style_dir` and each game's `style.ini`, make D3D11 textures from the `.dds`
+pieces (DDS header, plus the DX10 header for BC7; one mip), and draw the page's panel, header and select with them in
+`travel_tabs.cpp`, keeping the plate look for any piece that is missing.
 
 ## Touch points for the dscboot owner
 

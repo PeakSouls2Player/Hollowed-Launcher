@@ -4,6 +4,7 @@ using DSCollection.Core.Overlay;
 using DSCollection.Launcher.Model.Difficulty;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
+using DSCollection.Launcher.Model.MenuStyle;
 using Godot;
 
 namespace DSCollection.Launcher.UI;
@@ -42,6 +43,7 @@ public partial class LauncherRoot
         if (_overlay == null) return;
         _overlay.DestinationProvider = () => _destinations;
         UpdateDestinations();
+        BuildMenuStyles();
         _roster.Changed += () => Callable.From(UpdateDestinations).CallDeferred();
     }
 
@@ -83,7 +85,23 @@ public partial class LauncherRoot
     /// own Travel menu shows the DS1 / DS2 / DS3 pages only for it (dscboot.ini [overlay] cross_mode / shared_slot).
     /// </summary>
     OverlaySettings WithCrossSession(Game game, OverlaySettings overlay) =>
-        CrossGameDestinations.Session(overlay, _settings.PlayMode, game, SaveSyncRecord.Load(_characters.Directory, game)?.Slot);
+        CrossGameDestinations.Session(overlay, _settings.PlayMode, game, SaveSyncRecord.Load(_characters.Directory, game)?.Slot,
+            MenuStyleCache.DefaultRoot);
+
+    /// <summary>
+    /// The games' own menu looks for the travel pages, cut from the installs into the cache once and again after a game
+    /// update (MenuStyleCache). Off the main thread; a game boots fine before it is done (dscboot then draws plain).
+    /// </summary>
+    void BuildMenuStyles()
+    {
+        var settings = _settings;
+        Task.Run(() =>
+        {
+            var notes = new List<string>();
+            MenuStyleCache.BuildAll(settings, MenuStyleCache.DefaultRoot, notes);
+            foreach (var note in notes) GD.Print($"Menu style: {note}");
+        });
+    }
 
     /// <summary>A bonfire of the running game is picked (Bonfires page) and the trip route can reach it: its overlay is linked.</summary>
     bool SameGameWarpPossible(Game game) =>

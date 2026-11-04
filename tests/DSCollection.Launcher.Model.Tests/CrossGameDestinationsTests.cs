@@ -84,9 +84,22 @@ public class CrossGameDestinationsTests
         Assert.Null(unknown.SharedSlot);
         Assert.DoesNotContain("shared_slot", unknown.ToIniSection());
 
+        // The games' menu looks for the pages.
+        var styled = CrossGameDestinations.Session(overlay, PlayMode.Collection, Game.Ds3, 0, @"C:\cache\menu-style");
+        Assert.Contains("menu_style_dir = C:\\cache\\menu-style\r\n", styled.ToIniSection());
+
+        // A trip's boot (warp to the picked bonfire) keeps them: the pages show again on arrival.
+        var warpBoot = BonfireBoot.Ds2(AutoBootSettings.DefaultFor(Game.Ds2) with
+        {
+            Overlay = CrossGameDestinations.Session(overlay, PlayMode.Collection, Game.Ds2, 5),
+        }, 4650).ToIni();
+        Assert.Contains("warp_bonfire = 4650", warpBoot);
+        Assert.Contains("cross_mode = 1\r\nshared_slot = 4\r\n", warpBoot);
+
         // Classic plays the games' own characters: no pages.
-        var classic = CrossGameDestinations.Session(overlay, PlayMode.Classic, Game.Ds3, 0);
+        var classic = CrossGameDestinations.Session(overlay, PlayMode.Classic, Game.Ds3, 0, @"C:\cache\menu-style");
         Assert.DoesNotContain("cross_mode", classic.ToIniSection());
+        Assert.DoesNotContain("menu_style_dir", classic.ToIniSection());
         Assert.DoesNotContain("cross_mode", overlay.ToIniSection());
     }
 }

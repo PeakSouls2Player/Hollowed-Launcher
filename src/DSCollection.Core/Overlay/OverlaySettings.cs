@@ -37,6 +37,12 @@ public sealed record OverlaySettings
     /// <summary>The shared character's place on the load screen, 0-based (DS3 slot 0 = 0, DSR/DS2 slot 1 = 0); null = not known.</summary>
     public int? SharedSlot { get; init; }
 
+    /// <summary>
+    /// The launcher's cache of the games' own menu looks (dsr\, ds2\, ds3\ with style.json), for the travel pages; null
+    /// = none, dscboot draws them plain.
+    /// </summary>
+    public string? MenuStyleDirectory { get; init; }
+
     public string ToIniSection()
     {
         var sb = new StringBuilder("[overlay]\r\n");
@@ -50,6 +56,7 @@ public sealed record OverlaySettings
         {
             Line(sb, "cross_mode", "1");
             if (SharedSlot is int slot) Line(sb, "shared_slot", slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (MenuStyleDirectory is not null) Line(sb, "menu_style_dir", MenuStyleDirectory);
         }
         // DSC_OVERLAY_PIPE (tests beside another launcher): the game talks to this process's pipe.
         if (OverlayProtocol.ActivePipeName != OverlayProtocol.PipeName) Line(sb, "pipe", @"\\.\pipe\" + OverlayProtocol.ActivePipeName);

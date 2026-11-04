@@ -30,19 +30,21 @@ public static class CrossGameDestinations
         return list;
     }
 
-    /// <summary>The verdict on a picked bonfire: the bonfire to warp to, or why the trip lands at the last bonfire instead.</summary>
     /// <summary>
     /// The boot's [overlay] for a game: Collection play marks the shared character's session, with its slot (the sync
-    /// record's, as a 0-based load-screen place) when known. Classic play stays a plain overlay.
+    /// record's, as a 0-based load-screen place) when known, and the games' menu looks for the travel pages. Classic play
+    /// stays a plain overlay.
     /// </summary>
-    public static OverlaySettings Session(OverlaySettings overlay, PlayMode mode, Game game, int? syncSlot) =>
-        mode == PlayMode.Classic ? overlay with { CrossMode = false, SharedSlot = null }
+    public static OverlaySettings Session(OverlaySettings overlay, PlayMode mode, Game game, int? syncSlot, string? menuStyleDir = null) =>
+        mode == PlayMode.Classic ? overlay with { CrossMode = false, SharedSlot = null, MenuStyleDirectory = null }
             : overlay with
             {
                 CrossMode = true,
                 SharedSlot = syncSlot is int s && SaveSlots.IsValid(game, s) ? SaveSlots.MenuPosition(game, s) - 1 : null,
+                MenuStyleDirectory = menuStyleDir,
             };
 
+    /// <summary>The verdict on a picked bonfire: the bonfire to warp to, or why the trip lands at the last bonfire instead.</summary>
     public sealed record Pick(BonfireTier? Bonfire, string? Fallback);
 
     /// <summary>
