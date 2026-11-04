@@ -480,6 +480,45 @@ void FieldTick() {
     SafeRead(reinterpret_cast<void*>(self + 0x20), &flag20, 1);
     static uint32_t lastBits = 0xFFFFFFFF;
     static int lastFlag = -1;
+    // The context's own fields, with the probe: every 500 ms the dwords of [scene + 0x18] (0x7400 bytes, the group
+    // table included) that changed. A dword that changes on most samples (a timer, a counter) is dropped from the log
+    // after a while, so what is left lines up with the self-test's START and B times (DS2 slot 2026-11-04: the groups'
+    // +0x1E bytes and the scene's own fields did not move with the menu).
+    if (g_config.probe) {
+        static std::vector<uint8_t> was;
+        static std::vector<uint16_t> changes;
+        static int samples = 0;
+        static ULONGLONG lastSnap = 0;
+        ULONGLONG t = GetTickCount64();
+        std::vector<uint8_t> now(0x7400);
+        if (t - lastSnap >= 500 && SafeRead(reinterpret_cast<void*>(ctx), now.data(), now.size())) {
+            lastSnap = t;
+            if (was.size() == now.size()) {
+                samples++;
+                std::string line;
+                int shown = 0;
+                for (size_t at = 0; at + 4 <= now.size(); at += 4) {
+                    uint32_t a, b;
+                    memcpy(&a, &was[at], 4);
+                    memcpy(&b, &now[at], 4);
+                    if (a == b) continue;
+                    uint16_t& n = changes[at / 4];
+                    if (n < 0xFFFF) n++;
+                    if (samples >= 10 && n * 2 > samples) continue;  // changes most of the time: not a menu flag
+                    if (shown++ < 24) {
+                        char part[48];
+                        snprintf(part, sizeof(part), " +0x%zx %x->%x", at, a, b);
+                        line += part;
+                    }
+                }
+                if (!line.empty()) Log("launcher_entry: probe ds2 context:%s%s", line.c_str(), shown > 24 ? " ..." : "");
+            } else {
+                changes.assign(now.size() / 4, 0);
+                Log("launcher_entry: probe ds2 context %p (first snapshot)", reinterpret_cast<void*>(ctx));
+            }
+            was = now;
+        }
+    }
     g_fieldBits = bits;
     g_fieldRead = true;
     if (g_config.probe && (bits != lastBits || flag20 != lastFlag))
