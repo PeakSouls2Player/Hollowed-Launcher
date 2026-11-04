@@ -295,20 +295,24 @@ static void Press(const Config& c, bool useXInput, size_t index) {
 // DS2 reads the pad only while its input object's active byte (+0x16D) is on, as long as
 // Ext.UserInput.CooperativeLevel.SetForeGround.Pad (+0x16E) is: the pad read at 0x140F05574. Only its WM_ACTIVATE
 // listener (0x140F05F44) sets the byte, and the object's setup (0x140EF6640) clears it when GetActiveWindow is not the
-// game. The object is the static at exe+0x1875278 with the game window at +0x80, checked before any write, so another
-// build of the game is left alone. Boot only: the presses must reach a game that does not have the foreground.
+// game. The object is the static at exe+0x1875278 with the game's window at +0x80: a top-level
+// window of this process, checked before any write, so another build of the game is left alone. (Not "the largest
+// window": a test host's largest was DirectInput's hidden one, 2026-11-04.) Boot only: the presses must reach a game that does not have the foreground.
 static uintptr_t Ds2InputObject() {
     auto image = MainModule();
     uintptr_t obj = 0, hwnd = 0, holder = 0;
-    HWND game = embed::GameWindow();
     // Test hosts (test/fakegame.cpp, FAKE_ACTIVE_GATE=ds2) export where their pointer lives.
     if (auto fake = GetProcAddress(GetModuleHandleW(nullptr), "dsc_fake_ds2_input"))
         holder = reinterpret_cast<uintptr_t>(fake);
     else if (image.base && image.size > 0x1875280)
         holder = reinterpret_cast<uintptr_t>(image.base) + 0x1875278;
-    if (!holder || !game) return 0;
+    if (!holder) return 0;
     if (!ReadPtr(holder, obj) || !obj) return 0;
-    if (!ReadPtr(obj + 0x80, hwnd) || hwnd != reinterpret_cast<uintptr_t>(game)) return 0;
+    if (!ReadPtr(obj + 0x80, hwnd) || !hwnd) return 0;
+    HWND window = reinterpret_cast<HWND>(hwnd);
+    DWORD pid = 0;
+    if (!IsWindow(window) || GetAncestor(window, GA_ROOT) != window || (GetWindowThreadProcessId(window, &pid), pid) != GetCurrentProcessId())
+        return 0;
     return obj;
 }
 
@@ -496,8 +500,7 @@ static DWORD WINAPI Run(LPVOID) {
             // First the game's own activation (embed.h), at most once a second; taking the real foreground stays the fallback.
             if (now - lastNudge >= 1000) {
                 lastNudge = now;
-                // DS2 reads WM_ACTIVATE into its active byte, held directly below once its input object is found.
-                embed::NudgeActiveForBoot(game != GameId::Ds2 || !ReadDs2Gates().known);
+                embed::NudgeActiveForBoot();
             }
             // DS2: the pad is read only while its active byte is on; keep it on (Ds2InputObject above).
             if (game == GameId::Ds2) {
