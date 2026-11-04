@@ -22,6 +22,8 @@ public partial class PartyLineup : VBoxContainer
     public sealed record Seat(string Id, string Name, string Sub, PlayerLook? Look, bool Local, Color? Glow, bool Ready, bool Muted = false)
     {
         public Action? Mute { get; init; }
+        /// <summary>Boss Mode: the boss this player fights as (BossRoster id); the stage shows the boss instead of a character.</summary>
+        public string? BossId { get; init; }
     }
 
     /// <summary>A team: its seats (null = open), a title and colour over it, and a "Join" action when you may switch to it.</summary>
@@ -184,7 +186,7 @@ public partial class PartyLineup : VBoxContainer
     /// <summary>The player's stage, reused while their look is the same; a new one starts building otherwise.</summary>
     CharacterView ViewFor(Seat seat)
     {
-        string key = (seat.Local && seat.Look == null ? "own:" + _roster?.Home?.Character.GetHashCode() : seat.Look?.Key ?? "none") + "|" + seat.Glow?.ToHtml();
+        string key = seat.BossId is { } bossId ? "boss:" + bossId : (seat.Local && seat.Look == null ? "own:" + _roster?.Home?.Character.GetHashCode() : seat.Look?.Key ?? "none") + "|" + seat.Glow?.ToHtml();
         if (_views.TryGetValue(seat.Id, out var have) && have.Key == key) return have.View;
         if (have.View != null) have.View.QueueFree();
         _shown.Remove(seat.Id);
@@ -202,6 +204,19 @@ public partial class PartyLineup : VBoxContainer
 
     async Task Build(CharacterView view, Seat seat)
     {
+        if (DSCollection.Launcher.Model.Pvp.BossRoster.ById(seat.BossId) is { } boss
+            && BossList.For(boss.Game).FirstOrDefault(e => e.Id == boss.BossId) is { } entry)
+        {
+            // Boss Mode: the boss itself, in the Bosses page's pose; no aura (a creature has no phantom shader).
+            bool ok = false;
+            try { ok = await BossesPage.ShowModel(view, boss.Game, entry, () => IsInstanceValid(view)); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { GD.PushWarning($"Lobby stage: {boss.Name}: {ex.Message}"); }
+            if (!IsInstanceValid(view)) return;
+            if (!ok) { view.ShowMannequin(""); return; }
+            _shown.Add(seat.Id);
+            if (_shades.TryGetValue(seat.Id, out var bossShade) && IsInstanceValid(bossShade)) bossShade.Visible = false;
+            return;
+        }
         view.ShowPending();
         AssembledCharacter? built = null;
         try

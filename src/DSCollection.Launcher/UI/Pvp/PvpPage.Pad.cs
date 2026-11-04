@@ -103,6 +103,16 @@ public partial class PvpPage : IPadPage, IPadHints, IPadActions, IPadOwnTabs
                 _pvp.CreateLobby(new LobbySettings { ModeId = "ffa6", ArenaId = "um-grand-roof", Lives = 3, Private = false }, new Loadout("pyromancer"));
                 for (int i = 0; i < 30; i++) preview?.Tick();
                 break;
+            // Boss Mode: the Quick Match page with the boss column, a boss duel lobby, and the boss arena picker.
+            case "bosses":
+                _playlist = MatchModes.Playlists.First(p => p.Modes.All(m => m.Bosses));
+                _loadout = new Loadout(null, "ds3:pontiff-sulyvahn");
+                break;
+            case "bosslobby" or "bossarenas":
+                _pvp.CreateLobby(new LobbySettings { ModeId = "boss-2v2", ArenaId = "boss-ds3-kiln" }, new Loadout(null, "ds3:soul-of-cinder"));
+                for (int i = 0; i < 24; i++) preview?.Tick();
+                if (view == "bossarenas") Callable.From(OpenArenaPicker).CallDeferred();
+                break;
             case "load":
                 _pvp.CreateLobby(new LobbySettings { ModeId = "2v2", ArenaId = "ds3-high-wall" }, Loadout.Own);
                 for (int i = 0; i < 40 && _pvp.Lobby!.StartBlocker() != null; i++) preview?.Tick();

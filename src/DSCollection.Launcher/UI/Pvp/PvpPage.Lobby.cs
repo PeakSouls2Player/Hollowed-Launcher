@@ -201,7 +201,7 @@ public partial class PvpPage
             bool allowed = lobby.Settings.Allows(p.Loadout);
             return new PartyLineup.Seat(p.Id, p.Name, $"{tags}{p.Loadout}{(allowed ? "" : " (not allowed)")} · SL {p.Level} · {p.PingMs} ms",
                 p.Id == lobby.LocalId && p.Loadout.IsOwn ? null : p.Look, p.Id == lobby.LocalId, Aura(aura), p.Ready, p.Muted)
-            { Mute = p.Id == lobby.LocalId ? null : () => _pvp.SetMuted(p.Id, !p.Muted) };
+            { Mute = p.Id == lobby.LocalId ? null : () => _pvp.SetMuted(p.Id, !p.Muted), BossId = p.Loadout.BossId };
         }
         var groups = new List<PartyLineup.Group>();
         if (mode.FreeForAll)
