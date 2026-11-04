@@ -4,6 +4,7 @@
 #include <MinHook.h>
 #include <atomic>
 #include <cstring>
+#include <mutex>
 
 namespace autoboot {
 namespace gamegate {
@@ -26,9 +27,30 @@ using GetDeviceDataFn = HRESULT(STDMETHODCALLTYPE*)(void*, DWORD, void*, DWORD*,
 static GetDeviceStateFn g_getStateA = nullptr, g_getStateW = nullptr;
 static GetDeviceDataFn g_getDataA = nullptr, g_getDataW = nullptr;
 
+// The boot (dllmain.cpp, SetBootKeys): the game's keyboard reads succeed and see the boot's key whatever has the
+// foreground. DS2 sets its keyboard to DISCL_FOREGROUND and drops the device on any read error (0x140F06DD0), so
+// without the foreground it never sees a key.
+static std::atomic<bool> g_bootKeys{false};
+static std::atomic<BYTE> g_bootDik{0};
+static std::atomic<unsigned long> g_bootReads{0}, g_bootFailed{0}, g_bootKeyed{0};
+using AcquireFn = HRESULT(STDMETHODCALLTYPE*)(void*);
+static AcquireFn g_acquireA = nullptr, g_acquireW = nullptr;
+
 static HRESULT FilterState(GetDeviceStateFn original, void* self, DWORD size, void* data) {
     HRESULT hr = original(self, size, data);
     if (g_closed && SUCCEEDED(hr) && data) memset(data, 0, size);  // nothing held, no mouse motion
+    if (g_bootKeys && !g_closed && size == 256 && data) {  // a keyboard's 256 key bytes
+        g_bootReads++;
+        if (FAILED(hr)) {
+            g_bootFailed++;
+            memset(data, 0, size);
+            hr = S_OK;  // DI_OK
+        }
+        if (BYTE dik = g_bootDik.load()) {
+            static_cast<BYTE*>(data)[dik] = 0x80;
+            g_bootKeyed++;
+        }
+    }
     return hr;
 }
 
@@ -42,6 +64,15 @@ static HRESULT STDMETHODCALLTYPE GetStateA(void* s, DWORD n, void* d) { return F
 static HRESULT STDMETHODCALLTYPE GetStateW(void* s, DWORD n, void* d) { return FilterState(g_getStateW, s, n, d); }
 static HRESULT STDMETHODCALLTYPE GetDataA(void* s, DWORD n, void* i, DWORD* c, DWORD f) { return FilterData(g_getDataA, s, n, i, c, f); }
 static HRESULT STDMETHODCALLTYPE GetDataW(void* s, DWORD n, void* i, DWORD* c, DWORD f) { return FilterData(g_getDataW, s, n, i, c, f); }
+
+// Without the foreground a DISCL_FOREGROUND device cannot be acquired; during the boot the game is told it was (its
+// reads then succeed through FilterState).
+static HRESULT FilterAcquire(AcquireFn original, void* self) {
+    HRESULT hr = original(self);
+    return g_bootKeys && FAILED(hr) ? S_OK : hr;
+}
+static HRESULT STDMETHODCALLTYPE AcquireA(void* s) { return FilterAcquire(g_acquireA, s); }
+static HRESULT STDMETHODCALLTYPE AcquireW(void* s) { return FilterAcquire(g_acquireW, s); }
 
 // ---- user32: the game must not re-centre or clip the cursor, nor see keys it polls itself.
 
@@ -145,12 +176,18 @@ static void HookDirectInput(std::string& log) {
     // IDirectInput8::CreateDevice is vtable slot 3; Release is 2.
     using CreateDeviceFn = HRESULT(STDMETHODCALLTYPE*)(void*, REFGUID, void**, void*);
     using ReleaseFn = ULONG(STDMETHODCALLTYPE*)(void*);
-    struct Variant { const GUID* iid; void* stateDetour; void** stateOrig; void* dataDetour; void** dataOrig; const char* name; };
-    Variant variants[] = {
-        {&kDirectInput8W, (void*)GetStateW, (void**)&g_getStateW, (void*)GetDataW, (void**)&g_getDataW, "W"},
-        {&kDirectInput8A, (void*)GetStateA, (void**)&g_getStateA, (void*)GetDataA, (void**)&g_getDataA, "A"},
+    struct Variant {
+        const GUID* iid;
+        void* stateDetour; void** stateOrig;
+        void* dataDetour; void** dataOrig;
+        void* acquireDetour; void** acquireOrig;
+        const char* name;
     };
-    void* hooked[4] = {};
+    Variant variants[] = {
+        {&kDirectInput8W, (void*)GetStateW, (void**)&g_getStateW, (void*)GetDataW, (void**)&g_getDataW, (void*)AcquireW, (void**)&g_acquireW, "W"},
+        {&kDirectInput8A, (void*)GetStateA, (void**)&g_getStateA, (void*)GetDataA, (void**)&g_getDataA, (void*)AcquireA, (void**)&g_acquireA, "A"},
+    };
+    void* hooked[6] = {};
     int n = 0;
     for (auto& v : variants) {
         void* di = nullptr;
@@ -168,6 +205,8 @@ static void HookDirectInput(std::string& log) {
                 if (Hook(state, v.stateDetour, v.stateOrig, name.c_str(), log)) hooked[n++] = state;
                 name = std::string("dinput8 GetDeviceData") + v.name;
                 if (Hook(data, v.dataDetour, v.dataOrig, name.c_str(), log)) hooked[n++] = data;
+                name = std::string("dinput8 Acquire") + v.name;  // IDirectInputDevice8::Acquire, slot 7
+                if (Hook(vtbl[7], v.acquireDetour, v.acquireOrig, name.c_str(), log)) hooked[n++] = vtbl[7];
             }
             reinterpret_cast<ReleaseFn>((*reinterpret_cast<void***>(device))[2])(device);
         }
@@ -176,6 +215,8 @@ static void HookDirectInput(std::string& log) {
 }
 
 bool Install(std::string& log) {
+    static std::mutex once;  // the overlay and the boot may both install
+    std::lock_guard<std::mutex> lock(once);
     if (g_installed) return true;
     MH_STATUS st = MH_Initialize();
     if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) {
@@ -213,6 +254,24 @@ void SetClosed(bool closed) {
 }
 
 bool Closed() { return g_closed.load(); }
+
+void SetBootKeys(bool on) { g_bootKeys = on; if (!on) g_bootDik = 0; }
+
+void SetBootKey(WORD vk) {
+    BYTE dik = 0;
+    if (vk) {
+        // DirectInput key codes are scan codes; the extended keys (arrows) carry 0x80.
+        dik = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+        if (vk == VK_UP || vk == VK_DOWN || vk == VK_LEFT || vk == VK_RIGHT) dik |= 0x80;
+    }
+    g_bootDik = dik;
+}
+
+void BootStats(unsigned long& reads, unsigned long& failed, unsigned long& keyed) {
+    reads = g_bootReads.load();
+    failed = g_bootFailed.load();
+    keyed = g_bootKeyed.load();
+}
 
 }  // namespace gamegate
 }  // namespace autoboot

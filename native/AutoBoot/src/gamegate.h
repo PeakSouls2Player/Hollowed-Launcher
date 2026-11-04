@@ -1,4 +1,5 @@
 #pragma once
+#include <windows.h>
 #include <string>
 
 namespace autoboot {
@@ -17,6 +18,14 @@ bool Install(std::string& log);
 // frozen GetCursorPos), and cannot move or clip the cursor.
 void SetClosed(bool closed);
 bool Closed();
+
+// The boot only (dllmain.cpp), while the game may not have the foreground: its DirectInput keyboard is acquired and
+// read successfully whatever has the foreground, and sees the key set by SetBootKey held (0: none). DS2 sets its
+// keyboard to DISCL_FOREGROUND and drops the device on any read error, so without this it sees no key at all.
+void SetBootKeys(bool on);
+void SetBootKey(WORD vk);
+// The game's keyboard reads during the boot: how many, how many DirectInput failed, how many carried the boot's key.
+void BootStats(unsigned long& reads, unsigned long& failed, unsigned long& keyed);
 
 }  // namespace gamegate
 }  // namespace autoboot

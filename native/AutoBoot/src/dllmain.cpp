@@ -22,6 +22,7 @@
 #include "embed.h"
 #include "casts.h"
 #include "gamecalls.h"
+#include "gamegate.h"
 #include "overlay.h"
 #include "fps.h"
 #include "saveredirect.h"
@@ -76,6 +77,7 @@ struct Config {
     DWORD warpFlag = 0;          // the bonfire's lit flag; warp only when it is set (0: do not check)
     DWORD warpTimeoutMs = 60000; // give up waiting for the warp's load after this
     bool warpRaw = false;        // warp_bonfire is a raw spawn entity: no lit check (DS3: passed to Lua_Warp as is)
+    bool refocus = true;         // take the real foreground as a last resort when presses go unread (refocus = 0: never)
 };
 
 static std::string IniString(const wchar_t* key, const char* fallback) {
@@ -137,6 +139,7 @@ static Config LoadConfig(GameId game) {
     c.warpFlag = IniInt(L"warp_flag", 0);
     c.warpTimeoutMs = IniInt(L"warp_timeout_ms", c.warpTimeoutMs);
     c.warpRaw = IniInt(L"warp_raw", 0) != 0;
+    c.refocus = IniInt(L"refocus", 1) != 0;
     return c;
 }
 
@@ -276,9 +279,60 @@ static void WarpToBonfire(const Config& c, GameState& state) {
 static void Press(const Config& c, bool useXInput, size_t index) {
     bool both = c.input == "auto";
     if (useXInput && !c.buttons.empty()) xinput::SetFakeButtons(c.buttons[index % c.buttons.size()]);
-    if ((both || !useXInput) && !c.keys.empty()) keyboard::Tap(c.keys[index % c.keys.size()], c.holdMs);
-    else Sleep(c.holdMs);
+    WORD key = (both || !useXInput) && !c.keys.empty() ? c.keys[index % c.keys.size()] : 0;
+    if (key && !keyboard::Tap(key, c.holdMs)) {
+        // Another program has the foreground: no real key (it would go there), the game's own keyboard reads see it
+        // instead (gamegate.h).
+        gamegate::SetBootKey(key);
+        Sleep(c.holdMs);
+        gamegate::SetBootKey(0);
+    } else if (!key) {
+        Sleep(c.holdMs);
+    }
     if (useXInput) xinput::SetFakeButtons(0);
+}
+
+// DS2 reads the pad only while its input object's active byte (+0x16D) is on, as long as
+// Ext.UserInput.CooperativeLevel.SetForeGround.Pad (+0x16E) is: the pad read at 0x140F05574. Only its WM_ACTIVATE
+// listener (0x140F05F44) sets the byte, and the object's setup (0x140EF6640) clears it when GetActiveWindow is not the
+// game. The object is the static at exe+0x1875278 with the game window at +0x80, checked before any write, so another
+// build of the game is left alone. Boot only: the presses must reach a game that does not have the foreground.
+static uintptr_t Ds2InputObject() {
+    auto image = MainModule();
+    uintptr_t obj = 0, hwnd = 0, holder = 0;
+    HWND game = embed::GameWindow();
+    // Test hosts (test/fakegame.cpp, FAKE_ACTIVE_GATE=ds2) export where their pointer lives.
+    if (auto fake = GetProcAddress(GetModuleHandleW(nullptr), "dsc_fake_ds2_input"))
+        holder = reinterpret_cast<uintptr_t>(fake);
+    else if (image.base && image.size > 0x1875280)
+        holder = reinterpret_cast<uintptr_t>(image.base) + 0x1875278;
+    if (!holder || !game) return 0;
+    if (!ReadPtr(holder, obj) || !obj) return 0;
+    if (!ReadPtr(obj + 0x80, hwnd) || hwnd != reinterpret_cast<uintptr_t>(game)) return 0;
+    return obj;
+}
+
+struct Ds2Gates { bool known = false; uint8_t active = 0, padForeground = 0, keyboardForeground = 0; };
+
+static Ds2Gates ReadDs2Gates() {
+    Ds2Gates g;
+    uintptr_t obj = Ds2InputObject();
+    uint8_t b[3] = {};
+    if (obj && SafeRead(reinterpret_cast<void*>(obj + 0x16D), b, 3)) {
+        g.known = true;
+        g.active = b[0];
+        g.padForeground = b[1];
+        g.keyboardForeground = b[2];
+    }
+    return g;
+}
+
+static bool SetDs2Active(bool active) {
+    uintptr_t obj = Ds2InputObject();
+    uint8_t value = active ? 1 : 0, now = 0;
+    if (!obj || !SafeRead(reinterpret_cast<void*>(obj + 0x16D), &now, 1)) return false;
+    if (now == value) return true;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(obj + 0x16D), &value, 1, nullptr) != 0;
 }
 
 static DWORD WINAPI Run(LPVOID) {
@@ -337,6 +391,13 @@ static DWORD WINAPI Run(LPVOID) {
     if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
     // The boot presses reach the game whatever has the real foreground (embed.h).
     if (c.autoload) embed::HoldFocusForBoot(true);
+    // ... and its DirectInput keyboard, which DS2 only reads in the foreground (gamegate.h).
+    if (c.autoload && c.input != "xinput") {
+        std::string gateLog;
+        gamegate::Install(gateLog);
+        gamegate::SetBootKeys(true);
+    }
+    unsigned long ds2ActiveWrites = 0;
 
     GameState state(game);
     const ULONGLONG start = GetTickCount64();
@@ -404,8 +465,23 @@ static DWORD WINAPI Run(LPVOID) {
         Tri player = state.PlayerLoaded();
         Tri loading = state.Loading();
         if (player != lastPlayer || loading != lastLoading || now - lastTrace >= 5000) {
-            Log("t=%llums player=%s loading=%s presses=%zu focus=%d", elapsed, TriName(player), TriName(loading),
-                pressIndex, keyboard::GameHasFocus() ? 1 : 0);
+            // What the game's input reads saw (pad 0 through the XInput hooks, the keyboard through DirectInput) and, on DS2,
+            // its input gates: why presses would not land without the foreground (handoff run 7, 2026-11-04).
+            unsigned long padReads = 0, padFake = 0, kbReads = 0, kbFailed = 0, kbKeyed = 0;
+            xinput::ReadStats(padReads, padFake);
+            gamegate::BootStats(kbReads, kbFailed, kbKeyed);
+            char gates[96] = "";
+            if (game == GameId::Ds2) {
+                Ds2Gates g = ReadDs2Gates();
+                if (g.known)
+                    snprintf(gates, sizeof(gates), " ds2 active=%d pad_fg=%d kb_fg=%d (held %lu)", g.active,
+                             g.padForeground, g.keyboardForeground, ds2ActiveWrites);
+                else
+                    snprintf(gates, sizeof(gates), " ds2 input object not found");
+            }
+            Log("t=%llums player=%s loading=%s presses=%zu focus=%d pad=%lu/%lu kb=%lu/%lu/%lu%s", elapsed,
+                TriName(player), TriName(loading), pressIndex, keyboard::GameHasFocus() ? 1 : 0, padFake, padReads, kbKeyed,
+                kbFailed, kbReads, gates);
             lastPlayer = player;
             lastLoading = loading;
             lastTrace = now;
@@ -420,9 +496,16 @@ static DWORD WINAPI Run(LPVOID) {
             // First the game's own activation (embed.h), at most once a second; taking the real foreground stays the fallback.
             if (now - lastNudge >= 1000) {
                 lastNudge = now;
-                embed::NudgeActiveForBoot();
+                // DS2 reads WM_ACTIVATE into its active byte, held directly below once its input object is found.
+                embed::NudgeActiveForBoot(game != GameId::Ds2 || !ReadDs2Gates().known);
             }
-            if (now - focusLostSince >= 3000 && now - lastRefocus >= 3000 && refocusTries < 20) {
+            // DS2: the pad is read only while its active byte is on; keep it on (Ds2InputObject above).
+            if (game == GameId::Ds2) {
+                Ds2Gates g = ReadDs2Gates();
+                if (g.known && !g.active && SetDs2Active(true) && ds2ActiveWrites++ == 0)
+                    Log("ds2: the input object read inactive (another program has the foreground); held active for the boot");
+            }
+            if (c.refocus && now - focusLostSince >= 3000 && now - lastRefocus >= 3000 && refocusTries < 20) {
                 lastRefocus = now;
                 refocusTries++;
                 if (cloak::BringToFront()) focusLostSince = 0;
@@ -478,6 +561,12 @@ static DWORD WINAPI Run(LPVOID) {
     xinput::SetFakeButtons(0);
     xinput::SetPresent(false);
     embed::HoldFocusForBoot(false);
+    gamegate::SetBootKeys(false);
+    if (ds2ActiveWrites && !keyboard::GameHasFocus()) {
+        // Hand the byte back as the game would have it: not in front, no pad input.
+        SetDs2Active(false);
+        Log("ds2: the boot held the input object active %lu time(s); inactive again (not in front)", ds2ActiveWrites);
+    }
     if (strcmp(result, "ok") == 0 && c.autoload) {
         if (c.warpBonfire) WarpToBonfire(c, state);
         if (c.revealDelayMs) Sleep(c.revealDelayMs);

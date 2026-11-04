@@ -51,10 +51,14 @@ static Hooked g_hooks[] = {
 static std::mutex g_mutex;
 static bool g_mhReady = false;
 
+static std::atomic<unsigned long> g_reads{0}, g_fakeReads{0};
+
 static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     DWORD result = original(index, state);
     if (index != 0 || !state) return result;
     WORD fake = g_fake.load();
+    g_reads++;
+    if (fake && !g_block.load()) g_fakeReads++;
     if (result == ERROR_SUCCESS) {
         if ((state->Gamepad.wButtons & ~fake) != 0) g_realSeen = true;
     }
@@ -232,6 +236,11 @@ void SetTestRealButtons(WORD buttons) { g_testReal = buttons; }
 void SetBlockGame(bool block) { g_block = block; }
 
 WORD FakeButtons() { return g_fake.load(); }
+
+void ReadStats(unsigned long& reads, unsigned long& fakeReads) {
+    reads = g_reads.load();
+    fakeReads = g_fakeReads.load();
+}
 
 bool GameBlocked() { return g_block.load(); }
 

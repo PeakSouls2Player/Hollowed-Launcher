@@ -115,6 +115,8 @@ bool Hook(LPCSTR name, LPVOID detour, LPVOID* original) {
 
 }  // namespace
 
+HWND GameWindow() { return BootWindow(); }
+
 bool Enabled() {
     static int enabled = -1;
     if (enabled < 0) enabled = GetPrivateProfileIntW(L"embed", L"enabled", 0, SiblingPath(L"dscboot.ini").c_str()) != 0;
@@ -146,17 +148,18 @@ void HoldFocusForBoot(bool on) {
 
 HWND RealForegroundWindow() { return RealForeground(); }
 
-void NudgeActiveForBoot() {
+void NudgeActiveForBoot(bool activate) {
     HWND game = BootWindow();
     if (!game) return;
     DWORD_PTR ignored = 0;
     // Only our own window, with a timeout: a game busy loading is not waited on.
     SendMessageTimeoutW(game, WM_ACTIVATEAPP, TRUE, 0, SMTO_ABORTIFHUNG, 200, &ignored);
-    SendMessageTimeoutW(game, WM_ACTIVATE, WA_ACTIVE, 0, SMTO_ABORTIFHUNG, 200, &ignored);
+    if (activate) SendMessageTimeoutW(game, WM_ACTIVATE, WA_ACTIVE, 0, SMTO_ABORTIFHUNG, 200, &ignored);
     static bool said = false;
     if (!said) {
         said = true;
-        Log("embed: boot: told the game window %p it is the active app (the real foreground is elsewhere)", game);
+        Log("embed: boot: told the game window %p it is the active app (%s; the real foreground is elsewhere)", game,
+            activate ? "WM_ACTIVATEAPP, WM_ACTIVATE" : "WM_ACTIVATEAPP");
     }
 }
 

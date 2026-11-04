@@ -32,9 +32,13 @@ HWND RealForegroundWindow();
 
 // The boot, while the real foreground is another program's: tells the game's own main window it is the active app
 // (WM_ACTIVATEAPP, WM_ACTIVATE), which is what DS3 reads the pad by (real run 2026-11-03: the focus hold alone left
-// 116 presses unread for 51 s until Windows let the window come to the front). Nothing is sent to other programs
-// and the real foreground does not change.
-void NudgeActiveForBoot();
+// 116 presses unread for 51 s until Windows let the window come to the front). Nothing is sent to other programs.
+// activate = false: WM_ACTIVATEAPP only. A WM_ACTIVATE the game passes to DefWindowProc sets the keyboard focus, and a
+// process allowed to may take the real foreground that way (2026-11-04: a test host took it from Chrome); DS2, the one
+// game that reads WM_ACTIVATE, has its active byte held directly instead (dllmain.cpp).
+void NudgeActiveForBoot(bool activate);
+// The game's main window as the boot sees it: the largest top-level window of this process.
+HWND GameWindow();
 
 // The game's window when the launcher has adopted it (its parent belongs to another process),
 // else null. IsEmbedded(hwnd): that window is one of ours and adopted.

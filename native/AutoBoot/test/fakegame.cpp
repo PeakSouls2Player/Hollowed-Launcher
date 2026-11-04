@@ -2,6 +2,8 @@
 // It plants the DS3 patterns dscboot scans for, polls XInput like a game, and walks a tiny
 // title -> main menu -> loading -> in world flow when it sees the A button go down.
 #include <windows.h>
+#define DIRECTINPUT_VERSION 0x0800
+#include <dinput.h>
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
@@ -53,18 +55,38 @@ static void SetRel(int at, int instrLen, const void* target) {
 // FAKE_ACTIVE_GATE: the pad counts only while the window was told it is active, not merely while GetForegroundWindow
 // says so: "app" (or 1) by WM_ACTIVATEAPP, as DS3 (real run 2026-11-03); "activate" by WM_ACTIVATE's LOWORD(wParam),
 // as DS2 (DarkSoulsII.exe 0x140F05F44: msg 6 -> its active byte at + 0x16D, which its input checks).
+// "ds2": as DarkSoulsII.exe. The pad is read only while the input object's active byte (+0x16D) is on, as long as its
+// "pad in the foreground" byte (+0x16E) is; WM_ACTIVATE sets the byte (FAKE_DS2_NO_LISTENER=1: it does not, as in handoff
+// run 7 where the nudge left the pad unread) and the setup clears it when GetActiveWindow is not the game. The keyboard
+// is DirectInput with DISCL_FOREGROUND, dropped and made again on any read error. The object's pointer is exported for
+// dscboot (dsc_fake_ds2_input), with the game window at +0x80.
+extern "C" __declspec(dllexport) uintptr_t dsc_fake_ds2_input = 0;
+static uint8_t g_ds2Input[0x200];
+static bool g_gateDs2 = false, g_ds2Listener = true;
 static bool g_activeGate = false, g_gateActivate = false;
 static volatile bool g_active = false;
 static WNDPROC g_staticProc = nullptr;
 static LRESULT CALLBACK GateProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == (g_gateActivate ? WM_ACTIVATE : WM_ACTIVATEAPP)) {
+    if (g_gateDs2 && msg == WM_ACTIVATE && g_ds2Listener) {
+        g_ds2Input[0x16D] = LOWORD(wp) != WA_INACTIVE;
+        printf("FAKEGAME ds2 WM_ACTIVATE %d\n", (int)g_ds2Input[0x16D]);
+    }
+    if (!g_gateDs2 && msg == (g_gateActivate ? WM_ACTIVATE : WM_ACTIVATEAPP)) {
         g_active = g_gateActivate ? LOWORD(wp) != WA_INACTIVE : wp != 0;
         printf("FAKEGAME %s %d\n", g_gateActivate ? "WM_ACTIVATE" : "WM_ACTIVATEAPP", (int)g_active);
     }
+    // FAKE_HIDDEN: a WM_ACTIVATE that reaches DefWindowProc sets the keyboard focus, and a test host the shell started
+    // may take the real foreground that way (2026-11-04: from Chrome, with the window never shown). Not passed on.
+    if (getenv("FAKE_HIDDEN") && (msg == WM_ACTIVATE || msg == WM_ACTIVATEAPP)) return 0;
     return CallWindowProcW(g_staticProc, h, msg, wp, lp);
 }
 
 int main() {
+    // FAKE_OUT: the report goes to this file (started with no console at all).
+    if (const char* out = getenv("FAKE_OUT")) {
+        freopen(out, "w", stdout);
+        setvbuf(stdout, nullptr, _IONBF, 0);
+    }
     g_worldChrMan = (uintptr_t)g_worldChrManObj;
     SetRel(0, 7, &g_worldChrMan);
     SetRel(40, 7, (uint8_t*)g_loadingFlag + 1);
@@ -80,11 +102,30 @@ int main() {
     // A game window, so the boot's hide-until-loaded can be checked (hide = alpha under Wine).
     // FAKE_NO_ACTIVATE=1: shown without being activated, as a game started while another app keeps the foreground.
     const bool noActivate = getenv("FAKE_NO_ACTIVATE") != nullptr;
-    HWND wnd = CreateWindowExW(0, L"STATIC", L"fake game", WS_OVERLAPPEDWINDOW | (noActivate ? 0 : WS_VISIBLE), 0, 0, 320, 200,
+    // FAKE_HIDDEN=1: never shown at all (a test that must not put anything on the screen).
+    const bool hidden = getenv("FAKE_HIDDEN") != nullptr;
+    HWND wnd = CreateWindowExW(0, L"STATIC", L"fake game", WS_OVERLAPPEDWINDOW | (noActivate || hidden ? 0 : WS_VISIBLE), 0, 0, 320, 200,
                                nullptr, nullptr, nullptr, nullptr);
-    if (noActivate) ShowWindow(wnd, SW_SHOWNOACTIVATE);
+    if (noActivate && !hidden) ShowWindow(wnd, SW_SHOWNOACTIVATE);
     g_activeGate = getenv("FAKE_ACTIVE_GATE") != nullptr;
     g_gateActivate = g_activeGate && strcmp(getenv("FAKE_ACTIVE_GATE"), "activate") == 0;
+    g_gateDs2 = g_activeGate && strcmp(getenv("FAKE_ACTIVE_GATE"), "ds2") == 0;
+    g_ds2Listener = !getenv("FAKE_DS2_NO_LISTENER");
+    // FAKE_DS2_ACCEPT: what advances the menus, "pad", "kb" or both (default).
+    const char* accept = getenv("FAKE_DS2_ACCEPT") ? getenv("FAKE_DS2_ACCEPT") : "both";
+    const bool acceptPad = strcmp(accept, "kb") != 0, acceptKb = strcmp(accept, "pad") != 0;
+    IDirectInput8W* di = nullptr;
+    IDirectInputDevice8W* kb = nullptr;
+    int kbRecreated = 0, kbFailed = 0, padSkipped = 0;
+    if (g_gateDs2) {
+        *(HWND*)(g_ds2Input + 0x80) = wnd;
+        g_ds2Input[0x16D] = GetActiveWindow() == wnd;  // the setup (0x140EF6640)
+        g_ds2Input[0x16E] = 1;                          // SetForeGround.Pad
+        g_ds2Input[0x16F] = 1;                          // SetForeGround.Keyboard
+        dsc_fake_ds2_input = (uintptr_t)g_ds2Input;
+        DirectInput8Create(GetModuleHandleW(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8W, (void**)&di, nullptr);
+        printf("FAKEGAME ds2 gates: active %d, accept %s\n", g_ds2Input[0x16D], accept);
+    }
     g_active = GetForegroundWindow() == wnd;
     g_staticProc = (WNDPROC)SetWindowLongPtrW(wnd, GWLP_WNDPROC, (LONG_PTR)GateProc);
     int ignoredPresses = 0;
@@ -105,8 +146,27 @@ int main() {
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         State s{};
-        bool down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
-        if (down && g_activeGate && !g_active) {
+        bool down = false;
+        if (g_gateDs2) {
+            // The pad (0x140F05574): skipped while the window is not active.
+            if (g_ds2Input[0x16E] && !g_ds2Input[0x16D]) padSkipped++;
+            else if (acceptPad) down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1010);
+            // The keyboard (0x140F06DD0): made, set to the foreground, acquired; any error drops it.
+            if (acceptKb && di) {
+                if (!kb && SUCCEEDED(di->CreateDevice(GUID_SysKeyboard, &kb, nullptr))) {
+                    kb->SetDataFormat(&c_dfDIKeyboard);
+                    kb->SetCooperativeLevel(wnd, DISCL_FOREGROUND | DISCL_NONEXCLUSIVE);
+                    if (FAILED(kb->Acquire())) { kb->Release(); kb = nullptr; }
+                    kbRecreated++;
+                }
+                BYTE keys[256] = {};
+                if (kb && FAILED(kb->GetDeviceState(sizeof(keys), keys))) { kbFailed++; kb->Release(); kb = nullptr; }
+                else if (kb && (keys[DIK_RETURN] & 0x80)) down = true;
+            }
+        } else {
+            down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
+        }
+        if (down && g_activeGate && !g_gateDs2 && !g_active) {
             if (!wasDown) ignoredPresses++;
             wasDown = true;
             down = false;
@@ -135,5 +195,8 @@ int main() {
     printf("FAKEGAME end phase=%s logo_patched=%d alpha_in_menu=%d alpha_at_end=%d\n", names[phase], patched,
            alphaInMenu, alphaOf());
     if (g_activeGate) printf("FAKEGAME presses ignored while not active: %d\n", ignoredPresses);
+    if (g_gateDs2)
+        printf("FAKEGAME ds2 pad reads skipped (inactive) %d, keyboard made %d times, reads failed %d, active at end %d\n",
+               padSkipped, kbRecreated, kbFailed, g_ds2Input[0x16D]);
     return phase == World && patched ? 0 : 1;
 }
