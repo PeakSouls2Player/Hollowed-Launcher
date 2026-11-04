@@ -23,6 +23,7 @@ public partial class LauncherRoot
         AddChild(_search);
         MoveChild(_search, _curtain.GetIndex()); // over the pages and the nav, under the travel curtain
         _search.Chosen += GoToResult;
+        _search.FocusLost += () => _pad.FocusDefault();
         _search.WikiRequested += q => { GoToPage("Codex"); _codex.Open(q); };
         _nav.SearchPressed += () => OpenSearch();
 

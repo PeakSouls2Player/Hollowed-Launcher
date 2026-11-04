@@ -157,6 +157,7 @@ public partial class SearchPanel : Control
     {
         if (IsOpen) { _box.GrabFocus(); return; }
         _closing = false;
+        _returnTo = GetViewport().GuiGetFocusOwner();
         Visible = true;
         EnsureIndex();
         _box.Text = text ?? "";
@@ -185,8 +186,26 @@ public partial class SearchPanel : Control
         _box.ReleaseFocus();
         var t = CreateTween();
         t.TweenProperty(this, "modulate:a", 0f, ReduceMotion ? 0.08f : 0.14f);
-        t.TweenCallback(Callable.From(() => { Visible = false; _closing = false; }));
+        t.TweenCallback(Callable.From(() => { Visible = false; _closing = false; ReturnFocus(); }));
     }
+
+    Control? _returnTo;
+
+    /// <summary>
+    /// Closed without going anywhere: the pad's focus goes back where it was (else the page's own default), so the
+    /// next press still lands on something. A result that opened a page leaves that page's focus alone.
+    /// </summary>
+    void ReturnFocus()
+    {
+        var back = _returnTo;
+        _returnTo = null;
+        if (PadInput.Device == InputDevice.Mouse || GetViewport().GuiGetFocusOwner() != null) return;
+        if (back != null && IsInstanceValid(back) && back.IsVisibleInTree()) back.GrabFocus();
+        else FocusLost?.Invoke();
+    }
+
+    /// <summary>Closed with nothing to give the focus back to: the shell puts it on the page's default.</summary>
+    public event Action? FocusLost;
 
     // ---- The index
 
