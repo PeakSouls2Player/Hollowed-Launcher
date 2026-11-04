@@ -81,6 +81,9 @@ public sealed class ModSources
         @"msg\ENGLISH\item.msgbnd.dcx",
         @"chr\c0000.anibnd.dcx",
         @"chr\c0000_dlc.anibnd.dcx",
+        // The difficulty banner's redrawn area popups (DsrBannerWriter); only there while a preset other than Off is set.
+        @"menu\menu.drb.dcx",
+        @"menu\ENGLISH\menu_local.tpf.dcx",
     ];
 
     /// <summary>The DSR files the patch tools edited in place, and their stock backups, oldest first (ClassicFiles.DsrInPlace's order).</summary>

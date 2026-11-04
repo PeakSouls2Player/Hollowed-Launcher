@@ -47,6 +47,8 @@ public sealed class DifficultyStep(
                 var w = writer ?? Default();
                 if (w == null) return StepResult.Done("difficulty data not found (reinstall the launcher); game files left as they are");
                 log = w.Apply(request.Game, paths, req);
+                if (request.Game == Game.Dsr)
+                    log = [.. log, DsrBanner(settings.ExeDirOf(Game.Dsr), new ModSources(settings.ModSourceRoots(), LauncherSettings.DefaultDirectory).Roots.DsrSource, req)];
             }
             string head = settings.Difficulty == DifficultyPreset.Off ? "Off"
                 : $"{settings.Difficulty}, character tier {req.CharacterTier?.ToString() ?? "unknown"}{(isOnline ? ", online: areas at their own tier" : "")}";
@@ -68,6 +70,21 @@ public sealed class DifficultyStep(
         string? defs = DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs"));
         return tiers.Count == 0 || defs == null || !File.Exists(Path.Combine(defs, "DS2S", "CHR_PARAM.xml"))
             ? null : new Ds2DifficultyWriter(LedgerDirectory, tiers, defs, TierTable.Load(), Ds2MapNames.Load());
+    }
+
+    /// <summary>
+    /// DSR's area-entry popups with the tier line drawn in (<see cref="DsrBannerWriter"/>): the redrawn menu files go into
+    /// <paramref name="dsrSource"/> (GearPort's out\dsr), Off takes them out. One line for the log; never throws.
+    /// </summary>
+    public static string DsrBanner(string? dsrInstall, string dsrSource, DifficultyRequest request)
+    {
+        try
+        {
+            var w = new DsrBannerWriter(LedgerDirectory, TierTable.Load(), DsrMapNameBanner.LoadSprites(), DsrMapNameBanner.LoadStrips());
+            return w.Apply(dsrInstall, dsrSource, request);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        { return $"area popups as shipped ({ex.Message})"; }
     }
 
     /// <summary>Puts DS2's pack regulation back if a scaled copy was left in place (launcher start, dsc). Never throws.</summary>

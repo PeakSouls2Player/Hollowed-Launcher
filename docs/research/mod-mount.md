@@ -20,7 +20,7 @@ The research behind it is in [`mod-mount-ds2.md`](mod-mount-ds2.md), [`mod-mount
 
 | Game | Game folder (`gameFolder`) | Entry | Kind | Source (default) | Already there |
 |---|---|---|---|---|---|
-| DSR | install folder (`ExeDirOf(Dsr)`) | `param\GameParam\GameParam.parambnd.dcx`, `msg\ENGLISH\item.msgbnd.dcx`, `chr\c0000.anibnd.dcx`, `chr\c0000_dlc.anibnd.dcx` | hard link | `C:\Modding\GearPort\out\dsr\<same path>` | stock file: **parked** |
+| DSR | install folder (`ExeDirOf(Dsr)`) | `param\GameParam\GameParam.parambnd.dcx`, `msg\ENGLISH\item.msgbnd.dcx`, `chr\c0000.anibnd.dcx`, `chr\c0000_dlc.anibnd.dcx`, and, only while the difficulty banner is on, `menu\menu.drb.dcx` and `menu\ENGLISH\menu_local.tpf.dcx` | hard link | `C:\Modding\GearPort\out\dsr\<same path>` | stock file: **parked** |
 | DSR | | `parts\*.partsbnd.dcx` (top level of `parts\` only; 2174 files today, observed in the wiring research) | hard link | same | parked (none expected) |
 | DS2 | `Game\` (`ExeDirOf(Ds2)`) | `dinput8.dll` | copy (SHA-256 checked) | `C:\Modding\EchoesOfLordran\game-folder-files\DS2-Game\dinput8.dll` | known Lordran build: parked. **Anything else: refused, never touched** |
 | DS2 | | `lordran\` | directory junction | `<launcher data>\mods\ds2\lordran\` (launcher-owned; `lordran.ini` = `pack=<Ds2Pack>`) | a real folder (a manual-install leftover): parked whole. A link the journal does not know: refused |

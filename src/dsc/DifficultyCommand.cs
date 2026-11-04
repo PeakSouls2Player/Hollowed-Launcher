@@ -16,7 +16,8 @@ public static class DifficultyCommand
           --online        as for an online launch: areas at their own tier, rows as shipped
           --colour        wrap the banner line in a <font color> tag (unverified in game)
           --inline        DS2: the tier on the same line as the area name (its popup draws one line)
-          Edits the mod's source files the launcher mounts for a Collection session (DSR: GearPort's out\dsr,
+          Edits the mod's source files the launcher mounts for a Collection session (DSR: GearPort's out\dsr, where the
+          area-entry popups are redrawn with the tier line into menu\menu.drb.dcx and menu\ENGLISH\menu_local.tpf.dcx,
           DS3: the last me3 package with the file, Bonfire's ds3-build; DS2: the pack's title\enc_regulation.bnd.dcx and a
           gamedata\menu\text\english\mapname.fmg for the banner),
           never the game folder. off puts every value the launcher wrote back. DS2 keeps the pack's own file and the
@@ -68,7 +69,11 @@ public static class DifficultyCommand
         if (files.GameParam == null) { error.WriteLine($"no mod source files for {g} (see the launcher's mod sources)"); return 1; }
         output.WriteLine($"files: {files.GameParam}; {files.Msgbnd}");
         var writer = new DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, tiers, defs) { ColourTags = colour };
-        foreach (var line in writer.Apply(g, files, new DifficultyRequest(p, tier, online))) output.WriteLine(line);
+        var request = new DifficultyRequest(p, tier, online);
+        foreach (var line in writer.Apply(g, files, request)) output.WriteLine(line);
+        if (g == Game.Dsr)
+            output.WriteLine(DSCollection.Launcher.Model.Launch.DifficultyStep.DsrBanner(settings.ExeDirOf(Game.Dsr),
+                new DSCollection.Core.Launch.ModSources(settings.ModSourceRoots(), DSCollection.Launcher.Model.LauncherSettings.DefaultDirectory).Roots.DsrSource, request));
         return 0;
     }
 

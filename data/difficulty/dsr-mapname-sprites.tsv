@@ -1,0 +1,34 @@
+# DSR area-entry popup sprites (menu\menu.drb, dialog F23_MapName) and the area of data/difficulty/area-tiers.tsv whose tier each shows. Names read off the sprites in menu_local.tpf (Menu20/21/30), 2026-11-04. Sprites whose name is not an area of the table take a neighbour's tier (inferred): Valley of Drakes the map it is on (New Londo Ruins, m16_00), Firelink Altar the hub rule (Firelink Shrine), Oolacile Sanctuary and the Battle of Stoicism arenas the DLC (Sanctuary Garden, Oolacile Township).
+sprite	area	shows
+mapname_10_00_0	Depths	Depths
+mapname_10_01_0	Undead Burg	Undead Burg
+mapname_10_01_1	Undead Parish	Undead Parish
+mapname_10_02_0	Firelink Shrine	Firelink Shrine
+mapname_11_00_0	Painted World of Ariamis	Painted World of Ariamis
+mapname_12_00_0	Darkroot Garden	Darkroot Garden
+mapname_12_00_1	Darkroot Basin	Darkroot Basin
+mapname_13_00_0	The Catacombs	The Catacombs
+mapname_13_01_0	Tomb of the Giants	Tomb of the Giants
+mapname_13_02_0	The Great Hollow	The Great Hollow
+mapname_13_02_1	Ash Lake	Ash Lake
+mapname_14_00_0	Blighttown	Blighttown
+mapname_14_00_1	Quelaag's Domain	Quelaag's Domain
+mapname_14_01_0	Demon Ruins	Demon Ruins
+mapname_14_01_1	Lost Izalith	Lost Izalith
+mapname_15_00_0	Sen's Fortress	Sen's Fortress
+mapname_15_01_0	Anor Londo	Anor Londo
+mapname_16_00_0	New Londo Ruins	New Londo Ruins
+mapname_16_00_1	The Abyss	The Abyss
+mapname_16_00_2	New Londo Ruins	Valley of Drakes
+mapname_17_00_0	Duke's Archives	The Duke's Archives
+mapname_17_00_1	Crystal Cave	Crystal Cave
+mapname_18_00_0	Kiln of the First Flame	Kiln of the First Flame
+mapname_18_00_1	Firelink Shrine	Firelink Altar
+mapname_18_01_0	Undead Asylum	Northern Undead Asylum
+mapname_12_01_0	Sanctuary Garden	Sanctuary Garden
+mapname_12_01_1	Sanctuary Garden	Oolacile Sanctuary
+mapname_12_01_2	Royal Wood	Royal Wood
+mapname_12_01_3	Oolacile Township	Oolacile Township
+mapname_12_01_4	Chasm of the Abyss	Chasm of the Abyss
+mapname_12_01_5	Oolacile Township	Battle of Stoicism
+mapname_12_01_6	Oolacile Township	Battle of Stoicism Gazebo
