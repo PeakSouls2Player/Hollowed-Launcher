@@ -19,6 +19,9 @@ namespace autoboot {
 //   pad_button = LS       a button the start menus do not use (LS = L3, the left stick click)
 //   ds3_classes / dsr_classes / ds2_classes   the start menu's RTTI names (comma separated)
 //   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1
+//   ds2_field = ctx       DS2 only, off by default: the start menu is open while [FeSceneInGameMenu + 0x18] + 0x1C is 0
+//                         and + 0x20 is set; off at once on the menu's own close input (pad B / START, Esc), and
+//                         while the launcher is up, until the field reads closed (it lags a close by ~3.5 s)
 //   ds2_field = mask:<hex> DS2 only, off by default: the start menu is open while any of those child groups of
 //                         FeSceneInGameMenu is active (bit i = group i's byte at +0x1E); probe = 1 logs the bits
 //   ignore_slots = 0      vtable slots that do not count (0: the destructor)
@@ -65,6 +68,17 @@ bool SelfTestWanted();
 // watch, so the start menu signal is whatever the self-test sets here.
 bool FakeMenu();
 void SetFakeMenu(bool open);
+// Test hosts only ([selftest] fake_scene = 1): the DS2 menu scene comes from the host's export dsc_fake_ds2_scene.
+bool FakeScene();
+
+// Render thread, every frame: the launcher is over the game. A field signal (ds2_field = ctx) is off while it is, and
+// stays off after it until the menu reads closed, then needs a fresh open (DS2 slot 2026-11-04: the context read "open"
+// again under the launcher, in an F1 round with the menu closed).
+void SetLauncherShown(bool shown);
+
+// What the game's menu reads now, latch or not (the self-test closes the real menu with this; ds2_field = ctx lags the
+// close by about 3.5 s). Any other signal: IsOpen().
+bool MenuReadsOpen();
 
 }  // namespace entry
 }  // namespace autoboot

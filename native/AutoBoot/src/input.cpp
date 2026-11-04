@@ -231,6 +231,8 @@ void SetTestRealButtons(WORD buttons) { g_testReal = buttons; }
 
 void SetBlockGame(bool block) { g_block = block; }
 
+WORD FakeButtons() { return g_fake.load(); }
+
 bool GameBlocked() { return g_block.load(); }
 
 WORD ParseButton(const std::string& name) {

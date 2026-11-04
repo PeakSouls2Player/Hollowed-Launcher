@@ -126,6 +126,10 @@ GameId g_game = GameId::Unknown;
 uint32_t g_fieldMask = 0;                 // the children that mean "start menu open" (0: no field signal)
 std::atomic<uint32_t> g_fieldBits{0};    // the children active at the last read
 std::atomic<bool> g_fieldRead{false};    // a read has succeeded at least once
+bool g_fieldCtx = false;                  // ds2_field = ctx: the context's +0x1C / +0x20 (FieldTick)
+std::atomic<bool> g_ctxOpen{false};       // the ctx candidate reads open
+std::atomic<bool> g_latched{false};       // a close (input, the launcher) seen: off until the field reads closed
+std::atomic<bool> g_launcherUp{false};    // the launcher is over the game (SetLauncherShown)
 ULONGLONG g_installedAt = 0;
 
 struct Region {
@@ -335,8 +339,9 @@ void Install(GameId game) {
     }
     if (!c.field.empty()) {
         unsigned long mask = 0;
-        if (sscanf(c.field.c_str(), "mask:%lx", &mask) == 1 && mask) g_fieldMask = static_cast<uint32_t>(mask);
-        Log("launcher_entry: field signal %s", g_fieldMask ? c.field.c_str() : "not understood (want mask:<hex>); off");
+        if (c.field == "ctx") g_fieldCtx = true;
+        else if (sscanf(c.field.c_str(), "mask:%lx", &mask) == 1 && mask) g_fieldMask = static_cast<uint32_t>(mask);
+        Log("launcher_entry: field signal %s", g_fieldCtx || g_fieldMask ? c.field.c_str() : "not understood (want ctx or mask:<hex>); off");
     }
     g_installedAt = GetTickCount64();
     g_ready = true;
@@ -350,6 +355,24 @@ bool MenuOpen(ULONGLONG now) {
         bool fake = g_fakeOpen.load();
         if (fake != g_wasOpen.exchange(fake)) Log("launcher_entry: start menu %s (test host)", fake ? "open" : "closed");
         return fake;
+    }
+    if (g_fieldCtx) {
+        // The game's own close input ends the signal at once (the field lags a close by ~3.5 s): pad B or START, real or
+        // the boot's fake pad, or Esc while the game has the keyboard. It stays off until the field reads closed.
+        static WORD lastPad = 0;
+        xinput::Pad pad = xinput::LastRealPad();
+        WORD held = (pad.connected ? pad.buttons : 0) | xinput::FakeButtons();
+        WORD pressed = held & ~lastPad;
+        lastPad = held;
+        bool esc = keyboard::GameHasFocus() && (GetAsyncKeyState(VK_ESCAPE) & 0x8000);
+        bool open = g_fieldRead.load() && g_ctxOpen.load() && !g_latched.load() && !g_launcherUp.load();
+        if (open && ((pressed & 0x2010) || esc)) {
+            g_latched = true;
+            open = false;
+            Log("launcher_entry: the start menu's close input (%s): signal off until the menu reads closed", esc ? "Esc" : "pad");
+        }
+        if (open != g_wasOpen.exchange(open)) Log("launcher_entry: start menu %s (ds2 ctx)", open ? "open" : "closed");
+        return open;
     }
     if (g_fieldMask) {
         bool open = g_fieldRead.load() && (g_fieldBits.load() & g_fieldMask) != 0;
@@ -395,7 +418,7 @@ bool IsOpen() { return g_wasOpen.load(); }
 
 bool HasSignal() {
     if (FakeMenu()) return true;
-    if (g_fieldMask) return true;
+    if (g_fieldMask || g_fieldCtx) return true;
     if (!g_ready) return false;
     for (auto* w : g_watched)
         if (w->counts) return true;
@@ -403,6 +426,19 @@ bool HasSignal() {
 }
 
 void SetFakeMenu(bool open) { g_fakeOpen = open; }
+
+bool MenuReadsOpen() { return g_fieldCtx ? g_fieldRead.load() && g_ctxOpen.load() : IsOpen(); }
+
+bool FakeScene() {
+    static const bool fake = GetPrivateProfileIntW(L"selftest", L"fake_scene", 0, SiblingPath(L"dscboot.ini").c_str()) == 1;
+    return fake;
+}
+
+void SetLauncherShown(bool shown) {
+    if (g_launcherUp.exchange(shown) == shown || !shown || !g_fieldCtx) return;
+    if (!g_latched.exchange(true))
+        Log("launcher_entry: start menu signal off while the launcher is up; on again after the menu reads closed");
+}
 
 bool SelfTestWanted() {
     // [selftest] launcher_entry = 1, in dscboot-local.ini (kept across launches) or dscboot.ini.
@@ -452,7 +488,7 @@ void ProbeFields(Watched& w) {
 // DS2: reads the menu scene's child groups (see kDs2Scene), every overlay tick; with the probe on, logs each change.
 void FieldTick() {
     if (!g_ready) return;
-    if (g_game != GameId::Ds2 || (!g_config.probe && !g_fieldMask)) return;
+    if (g_game != GameId::Ds2 || (!g_config.probe && !g_fieldMask && !g_fieldCtx)) return;
     Watched* scene = nullptr;
     for (auto* w : g_watched)
         if (w->name == kDs2Scene) scene = w;
@@ -462,13 +498,32 @@ void FieldTick() {
         if (reason != lastWhy && g_config.probe) Log("launcher_entry: probe ds2 groups not read: %s", reason);
         lastWhy = reason;
     };
-    if (!scene) return why("FeSceneInGameMenu is not watched (no vtable found)");
-    if (scene->slots <= 4) return why("FeSceneInGameMenu has no slot 4 (update)");
-    uintptr_t self = scene->lastThis[4].load(std::memory_order_relaxed), ctx = 0;
+    uintptr_t self = 0, ctx = 0;
+    if (FakeScene()) {
+        // Test hosts ([selftest] fake_scene = 1, test/fakeds3_overlay.cpp): the scene comes from the host's export.
+        auto* exported = reinterpret_cast<uintptr_t*>(GetProcAddress(GetModuleHandleW(nullptr), "dsc_fake_ds2_scene"));
+        if (!exported || !*exported) return why("test host: no dsc_fake_ds2_scene");
+        self = *exported;
+    } else {
+        if (!scene) return why("FeSceneInGameMenu is not watched (no vtable found)");
+        if (scene->slots <= 4) return why("FeSceneInGameMenu has no slot 4 (update)");
+        self = scene->lastThis[4].load(std::memory_order_relaxed);
+    }
     if (!self) return why("no scene object yet (slot 4 not called: the start menu not opened since the game started)");
     if (!ReadPtr(self + 0x18, ctx)) return why("scene + 0x18 unreadable");
     if (!ctx) return why("scene + 0x18 is null");
     lastWhy = nullptr;
+    // The ctx candidate (ds2_field = ctx; DS2 slot 2026-11-04): open while [scene + 0x18] + 0x1C == 0 and + 0x20 is set
+    // (+0x1C read 0x1000 at boot and 0x20000 after a close; +0x20..+0x2C hold 1282.0 / 720.0 while open). A closed read
+    // also ends the latch (MenuOpen), so the signal can come on again only through a fresh open.
+    uint32_t ctxFlag = 0, ctxSize = 0;
+    if (SafeRead(reinterpret_cast<void*>(ctx + 0x1C), &ctxFlag, 4) && SafeRead(reinterpret_cast<void*>(ctx + 0x20), &ctxSize, 4)) {
+        bool open = ctxFlag == 0 && ctxSize != 0;
+        if (open != g_ctxOpen.exchange(open) && g_config.probe)
+            Log("launcher_entry: probe ds2 ctx %s (+0x1C 0x%x, +0x20 0x%x)", open ? "open" : "closed", ctxFlag, ctxSize);
+        if (!open && !g_launcherUp.load()) g_latched = false;  // reads under the launcher do not count
+        g_fieldRead = true;
+    }
     uint32_t bits = 0;
     for (int i = 0; i < 27; i++) {
         uintptr_t child = 0;

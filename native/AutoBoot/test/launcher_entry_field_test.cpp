@@ -22,7 +22,13 @@ std::wstring SiblingPath(const wchar_t* name) { return name; }
 ModuleImage MainModule() { return {}; }
 bool SafeRead(const void* a, void* out, size_t n) { memcpy(out, a, n); return true; }
 bool ReadPtr(uintptr_t a, uintptr_t& out) { out = *reinterpret_cast<uintptr_t*>(a); return true; }
-namespace xinput { WORD ParseButton(const std::string&) { return 0; } }
+WORD g_pad = 0;  // the pad's buttons as dscboot's hooks see them
+namespace xinput {
+WORD ParseButton(const std::string&) { return 0; }
+Pad LastRealPad() { Pad p; p.connected = true; p.buttons = g_pad; return p; }
+WORD FakeButtons() { return 0; }
+}  // namespace xinput
+namespace keyboard { bool GameHasFocus() { return false; } }
 }  // namespace autoboot
 
 using namespace autoboot::entry;
@@ -71,6 +77,48 @@ int main() {
     FieldTick();
     Check(!MenuOpen(GetTickCount64()), "group 3 off: start menu closed");
     Check(HasSignal(), "a field signal counts as the game's start menu signal");
+
+    // ds2_field = ctx: open while +0x1C is 0 and +0x20 is set (the DS2 slot of 2026-11-04).
+    g_fieldMask = 0;
+    g_fieldCtx = true;
+    children[0][0x1E] = children[5][0x1E] = 0;
+    auto setCtx = [&](uint32_t flag, uint32_t size) {
+        *reinterpret_cast<uint32_t*>(ctx + 0x1C) = flag;
+        *reinterpret_cast<uint32_t*>(ctx + 0x20) = size;
+        FieldTick();
+    };
+    auto open = [] { return MenuOpen(GetTickCount64()); };
+    setCtx(0x1000, 0);
+    Check(!open(), "ctx at boot (+0x1C 0x1000): closed");
+    setCtx(0, 0x44A04000);
+    Check(open(), "ctx +0x1C 0, +0x20 1282.0: open");
+    autoboot::g_pad = 0x2000;  // B: the game's close input
+    Check(!open(), "B while open: the signal goes off at once");
+    autoboot::g_pad = 0;
+    FieldTick();
+    Check(!open(), "the field still reads open after the B: the signal stays off");
+    autoboot::g_pad = 0x0040;  // L3 now is the game's: the overlay acts on it only with the signal on
+    Check(!open(), "L3 after the B: still off");
+    autoboot::g_pad = 0;
+    setCtx(0x20000, 0);
+    Check(!open(), "ctx +0x1C 0x20000: closed");
+    setCtx(0, 0x44A04000);
+    Check(open(), "a fresh open after the close: on again");
+    SetLauncherShown(true);
+    Check(!open(), "the launcher is up: off");
+    setCtx(0x20000, 0);
+    setCtx(0, 0x44A04000);
+    Check(!open(), "closed and open again under the launcher: still off");
+    SetLauncherShown(false);
+    FieldTick();
+    Check(!open(), "the launcher gone, the field still reads open: off until it reads closed");
+    setCtx(0x20000, 0);
+    setCtx(0, 0x44A04000);
+    Check(open(), "closed, then a fresh open after the launcher: on");
+    autoboot::g_pad = 0x0010;  // START closes it too
+    Check(!open(), "START while open: off at once");
+    autoboot::g_pad = 0;
+    g_fieldCtx = false;
 
     *reinterpret_cast<uintptr_t*>(scene + 0x18) = 0;
     g_log.clear();

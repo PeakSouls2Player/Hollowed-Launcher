@@ -41,6 +41,18 @@ static int32_t g_loadingFlag[2] = {0, 0};
 static uintptr_t g_ds2GameMan = 0, g_ds2LoadState = 0;  // DS2 statics: -> objects
 static uint8_t* g_ds2Obj = nullptr;  // the DS2 game manager object (fake_game = ds2)
 static volatile uint8_t g_travelOpened = 0;
+// [selftest] fake_scene = 1 (dscboot reads it with ds2_field = ctx): the DS2 start menu scene, [scene + 0x18] -> a
+// context whose +0x1C is 0 and +0x20..+0x2C hold the screen size while the menu is open. As the real game read in the
+// DS2 slot of 2026-11-04: open about 0.5 s after START, closed about 3.5 s after B (or START) while open.
+extern "C" __declspec(dllexport) uintptr_t dsc_fake_ds2_scene = 0;
+static uint8_t* g_ds2Ctx = nullptr;
+
+static void SetFakeMenuCtx(bool open) {
+    *(uint32_t*)(g_ds2Ctx + 0x1C) = open ? 0 : 0x20000;
+    const uint32_t size[4] = {0x44A04000, 0x44340000, 0x44A04000, 0x44340000};  // 1282.0, 720.0
+    for (int i = 0; i < 4; i++) *(uint32_t*)(g_ds2Ctx + 0x20 + 4 * i) = open ? size[i] : 0;
+    printf("FAKEDS3 ds2 start menu %s\n", open ? "open" : "closed");
+}
 
 static uint8_t* Exe(uintptr_t rva) { return reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)) + rva; }
 
@@ -320,12 +332,39 @@ int main() {
     bool wasOpen = false;
     SetPlayer(true);
     *g_anim = 0;
+    // The pad, polled every frame as the games do (dscboot hooks it: the self-test's START / B reach the fake menu).
+    struct PadState { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
+    typedef DWORD(WINAPI * GetStateFn)(DWORD, PadState*);
+    HMODULE xi = LoadLibraryW(L"xinput1_4.dll");
+    if (!xi) xi = LoadLibraryW(L"xinput1_3.dll");
+    auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
+    WORD lastPad = 0;
+    ULONGLONG menuOpenAt = 0, menuCloseAt = 0;
+    bool menuOpen = false;
+    {
+        uint8_t* scene = (uint8_t*)Alloc(0x100);
+        g_ds2Ctx = (uint8_t*)Alloc(0x7400);
+        *(uint8_t**)(scene + 0x18) = g_ds2Ctx;
+        *(uint32_t*)(g_ds2Ctx + 0x1C) = 0x1000;  // as at boot
+        dsc_fake_ds2_scene = (uintptr_t)scene;
+    }
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEDS3 LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
     printf("FAKEDS3 in world\n");
 
     bool quitSeen = false;
     ULONGLONG quitAt = 0;
     while (GetTickCount64() - g_start < runMs) {
+        if (getState) {
+            PadState ps{};
+            WORD held = getState(0, &ps) == 0 ? ps.buttons : 0;
+            WORD pressed = held & ~lastPad;
+            lastPad = held;
+            ULONGLONG now = GetTickCount64();
+            if (!menuOpen && !menuOpenAt && (pressed & 0x0010)) menuOpenAt = now + 500;
+            if (menuOpen && !menuCloseAt && (pressed & 0x2010)) menuCloseAt = now + 3500;
+            if (menuOpenAt && now >= menuOpenAt) { menuOpenAt = 0; menuOpen = true; SetFakeMenuCtx(true); }
+            if (menuCloseAt && now >= menuCloseAt) { menuCloseAt = 0; menuOpen = false; SetFakeMenuCtx(false); }
+        }
         if (g_ds2Obj) {
             static bool inWorld = false;
             if (!inWorld && *(int32_t*)(g_ds2Obj + 0x24AC) == 0x13 && GetTickCount64() - g_start > 6000) {

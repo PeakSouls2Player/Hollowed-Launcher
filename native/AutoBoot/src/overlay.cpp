@@ -866,6 +866,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             xinput::SetBlockGame(false);
             gamegate::SetClosed(false);
         }
+        entry::SetLauncherShown(g_launcherShown.load());
         if (g_launcherShown) {
             // Keys and buttons held while the launcher is up are not new presses once it closes: the F1 that closed
             // it reopened it 18 ms later (real DS3 run 2026-10-30), its edge seen against a state from before.
@@ -1245,12 +1246,15 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
             entry::SetFakeMenu(false);
             WaitUntil([] { return !entry::IsOpen(); }, 1500);
         }
-        for (int i = 0; i < 4 && entry::IsOpen(); i++) {
+        // The game's menu itself, not the signal (ds2_field = ctx latches off under the launcher while the menu is
+        // still up, and reads closed about 3.5 s after the B).
+        for (int i = 0; i < 4 && entry::MenuReadsOpen(); i++) {
             GamePadPress(0x2000);  // B backs out of the start menu
-            WaitUntil([] { return !entry::IsOpen(); }, 1500);
+            WaitUntil([] { return !entry::MenuReadsOpen(); }, 5000);
         }
-        return !entry::IsOpen();
+        return !entry::MenuReadsOpen();
     };
+    const bool ctxField = entry::Settings(g_game).field == "ctx";
 
     struct Way {
         const char* open;    // "click", "l3" or "f1"
@@ -1319,7 +1323,31 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         Sleep(500);
         snprintf(what, sizeof(what), "round %d: the launcher did not come back by itself within 500 ms", n);
         check(!g_launcherShown.load() && !g_open, what);
+        if (ctxField && viaMenu) {
+            // The menu is still up under where the launcher was, but its state is stale: no plate until it reads
+            // closed and opens afresh.
+            snprintf(what, sizeof(what), "round %d: no plate after the launcher (ctx signal latched off, menu %s)", n,
+                     entry::MenuReadsOpen() ? "still reads open" : "reads closed");
+            check(!entry::IsOpen() && !g_entryShown.load(), what);
+        }
         closeMenu();
+    }
+
+    if (ctxField) {
+        // The game's own close input turns the signal off at once (the field lags it by about 3.5 s), and L3 is the
+        // game's again: it must not bring the launcher up.
+        check(openMenu() && WaitUntil([] { return g_entryShown.load(); }, 1500), "ctx: the start menu opens, the plate is drawn");
+        GamePadPress(0x2000);  // B, 320 ms with its release
+        bool fieldStill = entry::MenuReadsOpen();
+        check(!entry::IsOpen() && !g_entryShown.load(),
+              fieldStill ? "ctx: B turns the signal off at once (the field still reads open)" : "ctx: B turns the signal off (the field already reads closed)");
+        xinput::SetTestRealButtons(0x0040);
+        Sleep(200);
+        xinput::SetTestRealButtons(0);
+        Sleep(800);
+        check(!g_launcherShown.load() && !g_open, "ctx: L3 right after the B does not bring the launcher up");
+        check(WaitUntil([] { return !entry::MenuReadsOpen(); }, 6000), "ctx: the field reads closed after the B");
+        check(!entry::IsOpen() && !g_entryShown.load(), "ctx: still no signal once the field reads closed");
     }
 
     Sleep(2000);

@@ -15,6 +15,8 @@ int InstallHooks(std::string& log);
 void RemoveHooks();
 
 void SetFakeButtons(WORD buttons);  // 0 releases everything
+// The fake buttons held now (the boot's and the self-test's presses).
+WORD FakeButtons();
 // While true, pad 0 reads as a connected, idle gamepad (state and capabilities) even with no
 // real pad plugged in, so the game takes the faked presses. The boot sets it until its result.
 void SetPresent(bool present);
