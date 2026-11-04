@@ -26,6 +26,7 @@
 #include "fps.h"
 #include "saveredirect.h"
 #include "serverblock.h"
+#include "shutdown.h"
 
 namespace autoboot {
 
@@ -246,7 +247,7 @@ static void WarpToBonfire(const Config& c, GameState& state) {
     // The warp first unloads the player (or raises the loading flag), then loads the new map.
     bool left = false;
     ULONGLONG loadedSince = 0;
-    while (GetTickCount64() - start < c.warpTimeoutMs) {
+    while (GetTickCount64() - start < c.warpTimeoutMs && !ShuttingDown()) {
         ULONGLONG now = GetTickCount64();
         Tri player = state.PlayerLoaded();
         Tri loading = state.Loading();
@@ -286,6 +287,8 @@ static DWORD WINAPI Run(LPVOID) {
         Log("RESULT unsupported: host is not DarkSoulsRemastered.exe, DarkSoulsII.exe or DarkSoulsIII.exe");
         return 0;
     }
+    // Stops every thread touching the game once it starts closing (shutdown.h).
+    shutdown::Start();
     // The server block first: the launcher also calls DscServerBlock right after the load and
     // closes the game when it fails, but the game must not run unblocked even if it never does.
     if (!serverblock::Install() && serverblock::Required()) {
@@ -351,6 +354,11 @@ static DWORD WINAPI Run(LPVOID) {
     while (GetTickCount64() - start < c.timeoutMs) {
         ULONGLONG now = GetTickCount64();
         ULONGLONG elapsed = now - start;
+        if (ShuttingDown()) {
+            // Closed during the boot: leave its windows and pad alone, the game is going.
+            Log("RESULT shutdown: the game closed during the boot after %llums, %zu presses", elapsed, pressIndex);
+            return 0;
+        }
 
         if (!logosDone) {
             if (TryLogoPatches(state) || elapsed > c.logoWindowMs) {
@@ -486,7 +494,7 @@ static DWORD WINAPI Run(LPVOID) {
 
 }  // namespace autoboot
 
-BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         autoboot::g_self = module;
         DisableThreadLibraryCalls(module);
@@ -497,6 +505,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         // Never do real work under the loader lock.
         HANDLE t = CreateThread(nullptr, 0, autoboot::Run, nullptr, 0, nullptr);
         if (t) CloseHandle(t);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        // A non-null reserved pointer means the process is ending: only the flag (shutdown.h).
+        autoboot::shutdown::OnDetach(reserved != nullptr);
     }
     return TRUE;
 }

@@ -12,6 +12,7 @@
 
 #include "log.h"
 #include "memory.h"
+#include "shutdown.h"
 
 namespace autoboot {
 namespace fps {
@@ -86,6 +87,7 @@ void LoadVendored(GameId game) {
 // ---- DS3 ----
 
 uintptr_t g_flipper = 0;
+uintptr_t g_flipperSlot = 0;  // the game's static that points at the flipper: read again on every tick
 float g_cap = 120.0f;
 float* g_factors = nullptr;  // [0] stuck-check scale, [1] slowdown rate, [2] recovery rate; near the exe
 void* g_moveOriginal = nullptr;
@@ -101,8 +103,10 @@ uintptr_t FindFlipper(const ModuleImage& image) {
             if (hit[i] != 0x48 || hit[i + 1] != 0x89 || hit[i + 2] != 0x05) continue;
             uintptr_t slot = reinterpret_cast<uintptr_t>(ResolveRelative(hit + i, 3, 7));
             uintptr_t object = 0, vtable = 0;
-            if (ReadPtr(slot, object) && object && !(object & 7) && ReadPtr(object, vtable) && InModule(vtable, image))
+            if (ReadPtr(slot, object) && object && !(object & 7) && ReadPtr(object, vtable) && InModule(vtable, image)) {
+                g_flipperSlot = slot;
                 return object;
+            }
             break;
         }
     }
@@ -201,7 +205,7 @@ DWORD WINAPI RunDs3(LPVOID) {
     g_cap = cap > 0 ? static_cast<float>(cap) : 1000.0f;
     auto image = MainModule();
     // DS3's code is decrypted at start-up and the flipper made a little later.
-    for (int i = 0; i < 240 && !g_flipper; i++) {
+    for (int i = 0; i < 240 && !g_flipper && !ShuttingDown(); i++) {
         g_flipper = FindFlipper(image);
         if (!g_flipper) Sleep(250);
     }
@@ -213,12 +217,25 @@ DWORD WINAPI RunDs3(LPVOID) {
     if (IniInt(L"ds3_sprint_fix", 1)) FixSprint(image);
     // Write the cap and keep it: the game may reset its debug fields (e.g. on a quit to title).
     for (;;) {
+        // Never into a flipper the game freed while it closes (heap corruption at exit, shutdown.h).
+        if (ShuttingDown()) return 0;
+        // Only the flipper the game's static points at now; none (or not a flipper): skip this tick.
+        uintptr_t current = 0, vtable = 0;
+        if (!ReadPtr(g_flipperSlot, current) || !current || !ReadPtr(current, vtable) || !InModule(vtable, image)) {
+            Sleep(2000);
+            continue;
+        }
+        if (current != g_flipper) {
+            Log("fps: ds3 SprjFlipper is now at %p", reinterpret_cast<void*>(current));
+            g_flipper = current;
+        }
         float now = 0;
         uint8_t use = 0;
         SafeRead(reinterpret_cast<void*>(g_flipper + 0x354), &now, sizeof(now));
         SafeRead(reinterpret_cast<void*>(g_flipper + 0x358), &use, sizeof(use));
         if (now != g_cap || use != 1) {
             const uint8_t on = 1;
+            if (ShuttingDown()) return 0;
             // WriteProcessMemory on ourselves fails instead of faulting if the object went away.
             if (!WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(g_flipper + 0x354), &g_cap, sizeof(g_cap), nullptr) ||
                 !WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(g_flipper + 0x358), &on, 1, nullptr)) {

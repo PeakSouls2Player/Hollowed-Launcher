@@ -29,6 +29,7 @@
 #include "overlay_model.h"
 #include "pipe.h"
 #include "selftest.h"
+#include "shutdown.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -836,6 +837,8 @@ static void CaptureLive(IDXGISwapChain* chain) {
 static std::atomic<unsigned long long> g_frames{0};
 
 static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, UINT flags) {
+    // A last frame while the game closes: nothing drawn, nothing of the game read.
+    if (ShuttingDown()) return g_present(chain, sync, flags);
     if (!g_imguiReady && !g_imguiFailed) {
         g_imguiReady = InitImGui(chain);
         if (!g_imguiReady) {
@@ -1363,7 +1366,7 @@ DWORD WINAPI Run(LPVOID) {
     GameState state(g_game);
     ULONGLONG start = GetTickCount64();
     // Arxan unpacks the code a few seconds in; keep scanning until the anchor is there.
-    while (!state.Resolved() && GetTickCount64() - start < 120000) {
+    while (!state.Resolved() && GetTickCount64() - start < 120000 && !ShuttingDown()) {
         state.Resolve();
         if (!state.Resolved()) Sleep(1000);
     }
@@ -1371,13 +1374,14 @@ DWORD WINAPI Run(LPVOID) {
     Log("overlay: game calls: %s", calls::Describe().c_str());
 
     HWND window = nullptr;
-    while (!window) {
+    while (!window && !ShuttingDown()) {
         EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&window));
         if (!window) Sleep(500);
     }
     // Nothing D3D happens during boot: a probe device made while the game is still starting
     // its own is one more risk at the title screen, and the overlay is only for the world.
-    while (state.PlayerLoaded() != Tri::Yes) Sleep(250);
+    while (!ShuttingDown() && state.PlayerLoaded() != Tri::Yes) Sleep(250);
+    if (ShuttingDown()) return 0;
     if (!InstallD3DHooks()) {
         Log("overlay: RESULT off (no Present hook)");
         return 0;
@@ -1405,6 +1409,8 @@ DWORD WINAPI Run(LPVOID) {
     ULONGLONG lastAnimLog = 0, lastHookTry = 0;
     int hooks = 0;
     while (true) {
+        // The game is closing: no more reads, game calls or launcher commands (shutdown.h).
+        if (ShuttingDown()) return 0;
         ULONGLONG now = GetTickCount64();
         if (!g_inWorld && state.PlayerLoaded() == Tri::Yes) {
             g_inWorld = true;

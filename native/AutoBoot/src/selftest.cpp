@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "log.h"
+#include "shutdown.h"
 
 namespace autoboot {
 namespace selftest {
@@ -94,7 +95,9 @@ void Tap(WORD vk, int holdMs) {
     Key(vk, false);
 }
 
+// Asked before every self-test press: a closing game gets no more.
 bool Foreground(HWND hwnd, int waitMs) {
+    if (ShuttingDown()) return false;
     SetForegroundWindow(hwnd);
     Sleep(waitMs);
     return GetForegroundWindow() == hwnd;

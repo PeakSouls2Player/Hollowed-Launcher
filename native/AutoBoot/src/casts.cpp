@@ -6,6 +6,7 @@
 #include "memory.h"
 #include "overlay.h"
 #include "selftest.h"
+#include "shutdown.h"
 
 #include <xinput.h>
 
@@ -85,9 +86,10 @@ bool LoadTable() {
     return !g_table.empty();
 }
 
+// Every casts write (FP, slots, the self-test's) comes through here: none once the game is closing.
 bool WriteI32(uintptr_t address, int32_t value) {
     SIZE_T written = 0;
-    return address && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(address), &value, sizeof(value), &written) &&
+    return address && !ShuttingDown() && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(address), &value, sizeof(value), &written) &&
            written == sizeof(value);
 }
 
@@ -377,11 +379,12 @@ const char* Select(int slot, uintptr_t block, const Press& next, HWND hwnd) {
 constexpr ULONGLONG kStableMs = 5000;
 
 std::string WaitForWorld(GameState& gs) {
-    while (!overlay::InWorld() && !Current().player) Sleep(500);
+    while (!overlay::InWorld() && !Current().player && !ShuttingDown()) Sleep(500);
     ULONGLONG since = 0;
     int32_t hp = -1;
     Tri loading = Tri::Unknown;
     for (;;) {
+        if (ShuttingDown()) return "the game is closing";
         gs.Resolve();
         loading = gs.Loading();
         Status s = Current();
@@ -402,6 +405,7 @@ DWORD WINAPI SelfTest(LPVOID) {
     const bool shots = overlay::Enabled();
     GameState gs(GameId::Ds3);
     std::string ready = WaitForWorld(gs);
+    if (ShuttingDown()) return 0;
     selftest::Session t("casts: self_test", L"casts-report.txt");
     t.Report("%s", ready.c_str());
     // DS3's keyboard layout: right-hand attack = left mouse button, left-hand = right mouse button, spell switch = Up
@@ -643,7 +647,7 @@ DWORD WINAPI Run(LPVOID) {
     const bool dryRun = IniInt(L"dry_run", 0) != 0;      // log only, never write
     const bool logCasts = IniInt(L"log_casts", 0) != 0;  // a log line per cast, not only when a spell runs out
     uintptr_t worldChrMan = 0, gameDataMan = 0;
-    for (int tries = 0; tries < 600 && !(worldChrMan && gameDataMan); tries++) {
+    for (int tries = 0; tries < 600 && !(worldChrMan && gameDataMan) && !ShuttingDown(); tries++) {
         if (!worldChrMan)
             worldChrMan = FindStatic("48 8b 0d ? ? ? ? 45 33 c0 48 8d 55 e7 e8 ? ? ? ? 0f 2f 73 70 72 0d f3 ? ? ? ? ? ? ? ? 0f 11 43 70", 3, 7);
         if (!gameDataMan) gameDataMan = FindStatic("48 8b 05 ? ? ? ? 48 85 c0 ? ? 48 8b 40 ? c3", 3, 7);
@@ -676,6 +680,7 @@ DWORD WINAPI Run(LPVOID) {
 
     for (;;) {
         Sleep(4);
+        if (ShuttingDown()) return 0;  // the player data is freed as the game closes
         Live l;
         uintptr_t pgd = 0;
         if (!ReadLive(worldChrMan, l) || !FollowChain(gameDataMan, {0x10}, pgd) || !ReadPtr(pgd, pgd) || !pgd) {

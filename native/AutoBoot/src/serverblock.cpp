@@ -12,6 +12,7 @@
 #include <string>
 
 #include "log.h"
+#include "shutdown.h"
 
 namespace autoboot::serverblock {
 
@@ -555,6 +556,8 @@ static DWORD WINAPI Watchdog(LPVOID) {
     int failed = 0;
     for (;;) {
         Sleep(2000);
+        // The game is closing: its sockets go with it; the hooks stay, the checks (and their close) stop.
+        if (ShuttingDown()) return 0;
         std::string why;
         if (SelfTest(why)) {
             failed = 0;

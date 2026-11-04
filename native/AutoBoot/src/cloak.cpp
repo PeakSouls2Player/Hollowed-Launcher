@@ -1,6 +1,7 @@
 #include "cloak.h"
 #include "embed.h"
 #include "log.h"
+#include "shutdown.h"
 
 #include <windows.h>
 #include <audiopolicy.h>
@@ -109,7 +110,7 @@ BOOL CALLBACK HideEach(HWND hwnd, LPARAM) {
 // The game creates its window a moment after start, so poll fast until boot ends.
 DWORD WINAPI Watch(LPVOID) {
     unsigned tick = 0;
-    while (g_active.load()) {
+    while (g_active.load() && !ShuttingDown()) {
         {
             std::lock_guard<std::mutex> lock(g_mutex);
             if (g_active.load()) EnumWindows(HideEach, 0);

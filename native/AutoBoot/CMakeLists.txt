@@ -48,7 +48,8 @@ add_library(dscboot SHARED
   src/pipe.cpp
   src/saveredirect.cpp
   src/selftest.cpp
-  src/serverblock.cpp)
+  src/serverblock.cpp
+  src/shutdown.cpp)
 # No D3D import libraries: d3d11.dll and d3dcompiler_47.dll are loaded at run time by the
 # overlay (overlay.cpp, d3d_runtime.cpp), so a plain boot does not depend on them.
 target_link_libraries(dscboot PRIVATE minhook imgui dwmapi ole32 uuid ws2_32)
