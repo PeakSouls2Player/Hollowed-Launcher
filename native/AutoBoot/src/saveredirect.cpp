@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <atomic>
+#include <mutex>
+#include <set>
 #include <string>
 
 #include "MinHook.h"
@@ -22,13 +24,42 @@ std::wstring Lower(std::wstring s) {
     return s;
 }
 
+// A .sl2 the game touches that is NOT the redirected save: logged once per path and access, so a watchdog can stop
+// the game at the first save open that would reach a real file ("saveredirect: open (not redirected): ..."). Cheap:
+// the suffix is checked on the raw path before anything is formatted.
+std::mutex g_seenMutex;
+std::set<std::wstring> g_seen;
+
+bool IsSl2(const wchar_t* path) {
+    size_t n = wcslen(path);
+    return n >= 4 && path[n - 4] == L'.' && towlower(path[n - 3]) == L's' && towlower(path[n - 2]) == L'l' && path[n - 1] == L'2';
+}
+
+void LogNotRedirected(const wchar_t* path, const char* api, char access) {
+    std::wstring key = std::wstring(1, static_cast<wchar_t>(access)) + L"|" + path;
+    {
+        std::lock_guard<std::mutex> lock(g_seenMutex);
+        if (g_seen.size() >= 256 || !g_seen.insert(key).second) return;
+    }
+    Log("saveredirect: open (not redirected): %ls access=%c (%s)", path, access, api);
+}
+
+// 'w' when the call can change the file (write, delete), else 'r'.
+char AccessOf(DWORD desired) {
+    const DWORD writes = GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA | DELETE;
+    return (desired & writes) ? 'w' : 'r';
+}
+
 // The rewritten path, or empty when the path is not the save (or a file named after it).
-std::wstring Rewrite(const wchar_t* path, const char* api) {
+std::wstring Rewrite(const wchar_t* path, const char* api, char access = 'r') {
     if (!g_active.load() || !path) return {};
     std::wstring p(path);
     size_t slash = p.find_last_of(L"\\/");
     std::wstring name = Lower(slash == std::wstring::npos ? p : p.substr(slash + 1));
-    if (name.compare(0, g_match.size(), g_match) != 0) return {};
+    if (name.compare(0, g_match.size(), g_match) != 0) {
+        if (IsSl2(path)) LogNotRedirected(path, api, access);
+        return {};
+    }
     std::wstring out = g_target + p.substr(p.size() - (name.size() - g_match.size()));
     long n = ++g_rewrites;
     if (n <= 200 || n % 100 == 0) Log("saveredirect: %s #%ld: %ls -> %ls", api, n, path, out.c_str());
@@ -70,22 +101,22 @@ ReplaceFileW_t o_ReplaceFileW = nullptr;
 CopyFileExW_t o_CopyFileExW = nullptr;
 
 // a path argument: the rewritten one when it is the save, else the original
-#define PATH(var, api) std::wstring var##_r = Rewrite(var, api); LPCWSTR var##_p = var##_r.empty() ? var : var##_r.c_str()
+#define PATH(var, api, access) std::wstring var##_r = Rewrite(var, api, access); LPCWSTR var##_p = var##_r.empty() ? var : var##_r.c_str()
 
 HANDLE WINAPI h_CreateFileW(LPCWSTR f, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD fl, HANDLE t) {
-    PATH(f, "CreateFileW");
+    PATH(f, "CreateFileW", AccessOf(a));
     return o_CreateFileW(f_p, a, s, sa, c, fl, t);
 }
 HANDLE WINAPI h_CreateFileA(LPCSTR f, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD fl, HANDLE t) {
-    std::wstring w = Widen(f), r = Rewrite(w.c_str(), "CreateFileA");
+    std::wstring w = Widen(f), r = Rewrite(w.c_str(), "CreateFileA", AccessOf(a));
     return r.empty() ? o_CreateFileA(f, a, s, sa, c, fl, t) : o_CreateFileW(r.c_str(), a, s, sa, c, fl, t);
 }
 HANDLE WINAPI h_CreateFile2(LPCWSTR f, DWORD a, DWORD s, DWORD c, void* x) {
-    PATH(f, "CreateFile2");
+    PATH(f, "CreateFile2", AccessOf(a));
     return o_CreateFile2(f_p, a, s, c, x);
 }
 DWORD WINAPI h_GetFileAttributesW(LPCWSTR f) {
-    PATH(f, "GetFileAttributesW");
+    PATH(f, "GetFileAttributesW", 'r');
     return o_GetFileAttributesW(f_p);
 }
 DWORD WINAPI h_GetFileAttributesA(LPCSTR f) {
@@ -93,35 +124,35 @@ DWORD WINAPI h_GetFileAttributesA(LPCSTR f) {
     return r.empty() ? o_GetFileAttributesA(f) : o_GetFileAttributesW(r.c_str());
 }
 BOOL WINAPI h_GetFileAttributesExW(LPCWSTR f, GET_FILEEX_INFO_LEVELS l, LPVOID i) {
-    PATH(f, "GetFileAttributesExW");
+    PATH(f, "GetFileAttributesExW", 'r');
     return o_GetFileAttributesExW(f_p, l, i);
 }
 HANDLE WINAPI h_FindFirstFileExW(LPCWSTR f, FINDEX_INFO_LEVELS l, LPVOID d, FINDEX_SEARCH_OPS o, LPVOID sf, DWORD fl) {
-    PATH(f, "FindFirstFileExW");
+    PATH(f, "FindFirstFileExW", 'r');
     return o_FindFirstFileExW(f_p, l, d, o, sf, fl);
 }
 HANDLE WINAPI h_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW d) {
-    PATH(f, "FindFirstFileW");
+    PATH(f, "FindFirstFileW", 'r');
     return o_FindFirstFileW(f_p, d);
 }
 BOOL WINAPI h_DeleteFileW(LPCWSTR f) {
-    PATH(f, "DeleteFileW");
+    PATH(f, "DeleteFileW", 'w');
     return o_DeleteFileW(f_p);
 }
 BOOL WINAPI h_MoveFileExW(LPCWSTR f, LPCWSTR t, DWORD fl) {
-    PATH(f, "MoveFileExW");
-    PATH(t, "MoveFileExW");
+    PATH(f, "MoveFileExW", 'w');
+    PATH(t, "MoveFileExW", 'w');
     return o_MoveFileExW(f_p, t_p, fl);
 }
 BOOL WINAPI h_ReplaceFileW(LPCWSTR f, LPCWSTR t, LPCWSTR b, DWORD fl, LPVOID e, LPVOID r) {
-    PATH(f, "ReplaceFileW");
-    PATH(t, "ReplaceFileW");
-    PATH(b, "ReplaceFileW");
+    PATH(f, "ReplaceFileW", 'w');
+    PATH(t, "ReplaceFileW", 'w');
+    PATH(b, "ReplaceFileW", 'w');
     return o_ReplaceFileW(f_p, t_p, b_p, fl, e, r);
 }
 BOOL WINAPI h_CopyFileExW(LPCWSTR f, LPCWSTR t, LPPROGRESS_ROUTINE p, LPVOID d, LPBOOL c, DWORD fl) {
-    PATH(f, "CopyFileExW");
-    PATH(t, "CopyFileExW");
+    PATH(f, "CopyFileExW", 'r');
+    PATH(t, "CopyFileExW", 'w');
     return o_CopyFileExW(f_p, t_p, p, d, c, fl);
 }
 
