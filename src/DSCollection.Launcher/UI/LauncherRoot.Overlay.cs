@@ -232,6 +232,7 @@ public partial class LauncherRoot
 
         public event Action<OverlayEvent>? Received;
         public Game? ConnectedGame => _host.ConnectedGame;
+        public bool CanQuitToTitle => _host.CanQuitToTitle;
         public Task SendAsync(string text, CancellationToken ct = default) => _host.SendAsync(text, ct);
     }
 

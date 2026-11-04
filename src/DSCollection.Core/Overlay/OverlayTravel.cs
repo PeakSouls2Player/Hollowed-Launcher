@@ -96,27 +96,34 @@ public sealed class OverlayTravel : IDisposable
         if (!_isLit(to, bonfireId))
             return await RejectAsync("That bonfire is not lit for this character", ct).ConfigureAwait(false);
 
-        Report($"Travelling from {from} to {to}, bonfire {bonfireId}: quitting to the title screen");
-        var answer = new TaskCompletionSource<OverlayEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _quitAnswer = answer;
-        await _link.SendAsync(OverlayProtocol.Quitout(), ct).ConfigureAwait(false);
-        var done = await Task.WhenAny(answer.Task, Task.Delay(TitleTimeout, ct)).ConfigureAwait(false);
-        _quitAnswer = null;
-        if (done != answer.Task)
+        if (_link.CanQuitToTitle)
         {
-            await _link.SendAsync(OverlayProtocol.Toast("Travel stopped: the game did not reach the title screen"), ct).ConfigureAwait(false);
-            return Result(TravelOutcome.TitleTimeout, "The game did not reach its title screen in time; nothing was changed.");
+            Report($"Travelling from {from} to {to}, bonfire {bonfireId}: quitting to the title screen");
+            var answer = new TaskCompletionSource<OverlayEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _quitAnswer = answer;
+            await _link.SendAsync(OverlayProtocol.Quitout(), ct).ConfigureAwait(false);
+            var done = await Task.WhenAny(answer.Task, Task.Delay(TitleTimeout, ct)).ConfigureAwait(false);
+            _quitAnswer = null;
+            if (done != answer.Task)
+            {
+                await _link.SendAsync(OverlayProtocol.Toast("Travel stopped: the game did not reach the title screen"), ct).ConfigureAwait(false);
+                return Result(TravelOutcome.TitleTimeout, "The game did not reach its title screen in time; nothing was changed.");
+            }
+            if (answer.Task.Result is OverlayEvent.QuitFailed)
+            {
+                await _link.SendAsync(OverlayProtocol.Toast("Travel stopped: this game build cannot quit from the overlay"), ct).ConfigureAwait(false);
+                return Result(TravelOutcome.QuitFailed, "The game could not quit to its title; the player is still in the world.");
+            }
         }
-        if (answer.Task.Result is OverlayEvent.QuitFailed)
-        {
-            await _link.SendAsync(OverlayProtocol.Toast("Travel stopped: this game build cannot quit from the overlay"), ct).ConfigureAwait(false);
-            return Result(TravelOutcome.QuitFailed, "The game could not quit to its title; the player is still in the world.");
-        }
+        // A game whose overlay has no quit call (DS2, DSR with game calls off: real run 2026-11-03, "calls" empty) never
+        // answers a quitout, and the trip sat under the curtain for TitleTimeout before failing. It is closed in the world
+        // instead: the close waits for its save to be quiet, then asks its window to close (Alt+F4), as GameCloser does.
+        else Report($"Travelling from {from} to {to}, bonfire {bonfireId}: {from} cannot quit to its title from the overlay; closing it in the world once its save is quiet");
 
         var step = "closing the game";
         try
         {
-            Report($"{from} saved; {step}");
+            Report($"{from}{(_link.CanQuitToTitle ? " saved" : "")}; {step}");
             await _steps.CloseGameAsync(from, ct).ConfigureAwait(false);
             step = $"reading the {from} save";
             Report(step);

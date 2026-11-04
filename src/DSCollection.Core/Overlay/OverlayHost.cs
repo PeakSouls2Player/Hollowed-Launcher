@@ -15,6 +15,12 @@ public interface IOverlayLink
 
     /// <summary>Sends text made by <see cref="OverlayProtocol"/>. Dropped while nothing is connected.</summary>
     Task SendAsync(string text, CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether the connected game can quit to its title on a quitout (its hello lists the "quit" call). DS2 and DSR builds
+    /// whose game calls are off do not: a quitout there is never answered.
+    /// </summary>
+    bool CanQuitToTitle => true;
 }
 
 /// <summary>
@@ -32,6 +38,7 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     private NamedPipeServerStream? _current;
     private Game? _game;
     private int? _gamePid;
+    private IReadOnlySet<string>? _calls;
 
     public OverlayHost(string? pipeName = null) => _pipeName = pipeName ?? OverlayProtocol.ActivePipeName;
 
@@ -41,6 +48,9 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
 
     /// <summary>The connected game's process id from its hello; null while nothing is connected.</summary>
     public int? GameProcessId => _gamePid;
+
+    /// <summary>Whether the connected game's hello listed the "quit" call (a quitout to its title).</summary>
+    public bool CanQuitToTitle => _calls?.Contains("quit") == true;
 
     /// <summary>
     /// Answer every hello with the launcher line advertising "overlay", so F1 brings the launcher up over the game
@@ -91,6 +101,7 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
                 _current = null;
                 _game = null;
                 _gamePid = null;
+                _calls = null;
                 await server.DisposeAsync().ConfigureAwait(false);
             }
         }
@@ -108,6 +119,7 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
             {
                 _game = hello.Game;
                 _gamePid = hello.ProcessId;
+                _calls = hello.Calls;
                 if (AdvertiseLauncherOverlay)
                     await SendAsync(OverlayProtocol.Launcher(LauncherProcessId, "travel", "overlay"), ct).ConfigureAwait(false);
                 await SendStateAsync(ct).ConfigureAwait(false);

@@ -236,6 +236,7 @@ public sealed class OverlayTravelTests
     {
         public event Action<OverlayEvent>? Received;
         public Game? ConnectedGame { get; set; } = Game.Ds3;
+        public bool CanQuitToTitle { get; set; } = true;
         public List<string> Sent { get; } = [];
         public Action<string>? OnSend { get; set; }
 
@@ -282,6 +283,24 @@ public sealed class OverlayTravelTests
 
         Assert.Equal(TravelOutcome.Arrived, result.Outcome);
         Assert.Equal(["close Ds3", "sync Ds3", "write Ds2", "boot Ds2 10670000"], steps.Calls);
+    }
+
+    [Fact]
+    public async Task AGameWithNoQuitCallIsClosedInTheWorld_WithoutWaitingForATitleThatNeverComes()
+    {
+        // DS2's overlay hello lists no calls (real run 2026-11-03): a quitout is never answered.
+        var link = new FakeLink { ConnectedGame = Game.Ds2, CanQuitToTitle = false };
+        var steps = new FakeSteps();
+        using var travel = new OverlayTravel(link, steps, (_, _) => true) { TitleTimeout = TimeSpan.FromSeconds(30) };
+        var status = new List<string>();
+        travel.Status += status.Add;
+
+        var result = await travel.TravelAsync(Game.Ds2, Game.Ds3, 0).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(TravelOutcome.Arrived, result.Outcome);
+        Assert.DoesNotContain(OverlayProtocol.Quitout(), link.Sent);
+        Assert.Equal(["close Ds2", "sync Ds2", "write Ds3", "boot Ds3 0"], steps.Calls);
+        Assert.Contains(status, s => s.Contains("cannot quit to its title"));
     }
 
     [Fact]
