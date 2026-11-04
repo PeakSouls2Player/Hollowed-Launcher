@@ -73,7 +73,8 @@ public partial class SetupWizard : Control
         center.AddChild(row);
 
         // ---- the rail: logotype and the seven steps
-        var railPanel = new PanelContainer { CustomMinimumSize = new Vector2(290, 700) };
+        // Wide enough for the longest step in its bold "current" look, so the dialog never shifts between steps.
+        var railPanel = new PanelContainer { CustomMinimumSize = new Vector2(320, 700) };
         railPanel.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.045f, 0.04f, 0.032f, 0.98f), LauncherTheme.Border, 1, 2, 0));
         row.AddChild(railPanel);
         var railCol = Ui.VBox(6);
