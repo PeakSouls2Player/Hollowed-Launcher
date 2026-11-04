@@ -371,3 +371,12 @@ re-merge by its owner. List: GearPort `_transfer\batch2\README.md`, "Cast-effect
 | The 1.0 s shot frames the character after the turn-back (ed07610); Unleash Magic / Recollection now read blue / dark | **OBSERVED** | b2l fly shots |
 | Dark Fog and Gravelord Sword Dance still show no hand effect | **OBSERVED** | b2l fly shots |
 | DSR / DS2 kits not run: the permission check refused swapping a kit over Michael's live save | — | GearPort `_transfer\kit-swap.ps1` |
+
+### Production install (2026-11-04 02:37Z, offline)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Fire Snake's own DS2 ground flame (variant E) is production: BonfireCollection ds3-build Data0 ce973dd9… points its 14 chain bullets at 900002, and ds3-build\sfx holds the effect override | design (the effect OBSERVED in b2l; the production serve not yet seen) | GearPort `_transfer\STATUS.md`, fx-port-study.md |
+| Dark Fog takes Pestilent Mist's animation and hand effect; the Gravelord dances take Dorhys' Gnawing's hand effect | INFERRED (b2l: Darkstorm shows Dorhys' on the same animation) | GearPort rules `anim=` / `cast=` |
+| Every id attuned by the batch saves (72) is a Magic and goods row of the new regulation; spell refs OK (68) | **OBSERVED** (offline) | GearPort ds3-rows, verify-ds3-from-ds1 |
+| DSR / DS2 kits not run: the permission check refused the kit launch as an auto-mode bypass after the refused save swap; Michael is asked to approve | — | coordinator thread |
