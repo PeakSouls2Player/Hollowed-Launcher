@@ -361,3 +361,13 @@ GearPort's DS3 -> DSR, DS2 -> DSR and DS3 -> DS2 spell ports kept their template
 fit the source spell's colour now take another same-school spell's (DSR: Magic sfxVariationId via a `cast` rule column; DS2:
 SpellParam sfx0/sfx1 via `cast=DS2ID`). INFERRED choices, not yet seen in game; ids unchanged. The Collection DS2 pack needs a
 re-merge by its owner. List: GearPort `_transfer\batch2\README.md`, "Cast-effect audit of the other directions".
+
+### b2l (2026-11-04 02:13-02:14Z, dscboot ed07610 build)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| 9 of 9 cast; Promised Walk of Peace last, so nothing after it was silenced | **OBSERVED** | b2l report |
+| Fire Snake's converted DS2 effect draws on the ground once its billboards sit in Black Serpent's emitter slots (variant E) | **OBSERVED** / cause INFERRED | b2l mid shot; A-D drew nothing there |
+| The 1.0 s shot frames the character after the turn-back (ed07610); Unleash Magic / Recollection now read blue / dark | **OBSERVED** | b2l fly shots |
+| Dark Fog and Gravelord Sword Dance still show no hand effect | **OBSERVED** | b2l fly shots |
+| DSR / DS2 kits not run: the permission check refused swapping a kit over Michael's live save | — | GearPort `_transfer\kit-swap.ps1` |
