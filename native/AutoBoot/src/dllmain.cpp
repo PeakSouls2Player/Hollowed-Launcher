@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,7 @@
 #include "saveredirect.h"
 #include "serverblock.h"
 #include "shutdown.h"
+#include "selftest.h"
 
 namespace autoboot {
 
@@ -114,38 +116,83 @@ static std::vector<WORD> ParseList(const std::string& text, Parse parse, const c
 }
 
 // dscboot.ini [test], for in-world smoke tests (off unless after_world names a button): after RESULT ok, wait
-// after_world_delay_ms (3000), then press the after_world XInput buttons (e.g. RB; a comma list is pressed in turn)
-// after_world_repeat times (1), after_world_gap_ms (2500) apart, each through casts::PadTap (the boot's fake pad, present
-// only for the press). Logs "test: tap RB #n" per press and "test: done".
+// after_world_delay_ms (3000), then press the after_world XInput buttons in turn (e.g. RB, or LB,UP:600,LB: a button may
+// carry its own wait after it, BUTTON:ms) after_world_repeat times (1), each through casts::PadTap (the boot's fake pad,
+// present only for the press). The next press comes after_world_gap_ms (2500) after the previous one started, or its own
+// :ms. With after_world_shot_ms > 0 (and the overlay thread running), a screenshot of the game is taken that long after
+// each press of a button listed in after_world_shot (default: every button), as selftest\after-world-NN-BUTTON.png next to
+// the DLL. Logs "test: tap RB #n", "test: shot ..." and "test: done".
 static void AfterWorldTaps() {
     std::wstring ini = SiblingPath(L"dscboot.ini");
-    wchar_t buf[256] = {};
-    GetPrivateProfileStringW(L"test", L"after_world", L"", buf, 256, ini.c_str());
-    std::vector<std::pair<std::string, WORD>> taps;
-    std::string list;
-    for (wchar_t* p = buf; *p; p++) list.push_back(static_cast<char>(*p));
-    for (const auto& b : ParseList(list, xinput::ParseButton, "after_world button")) {
-        const char* name = nullptr;
-        for (const char* n : {"A", "B", "X", "Y", "LB", "RB", "START", "BACK", "LS", "RS", "UP", "DOWN", "LEFT", "RIGHT"})
-            if (xinput::ParseButton(n) == b) { name = n; break; }
-        taps.emplace_back(name ? name : "?", b);
+    auto Str = [&](const wchar_t* key) {
+        wchar_t buf[2048] = {};
+        GetPrivateProfileStringW(L"test", key, L"", buf, 2048, ini.c_str());
+        std::string s;
+        for (wchar_t* p = buf; *p; p++) s.push_back(static_cast<char>(*p));
+        return s;
+    };
+    struct Tap { std::string name; WORD button; int waitMs; };  // waitMs -1 = after_world_gap_ms
+    std::vector<Tap> taps;
+    std::string list = Str(L"after_world");
+    for (size_t start = 0; start <= list.size();) {
+        size_t end = list.find(',', start);
+        if (end == std::string::npos) end = list.size();
+        std::string item = list.substr(start, end - start);
+        start = end + 1;
+        item.erase(0, item.find_first_not_of(' '));
+        item.erase(item.find_last_not_of(' ') + 1);
+        if (item.empty()) continue;
+        int waitMs = -1;
+        if (size_t colon = item.find(':'); colon != std::string::npos) {
+            waitMs = atoi(item.c_str() + colon + 1);
+            item.resize(colon);
+        }
+        WORD b = xinput::ParseButton(item);
+        if (!b) { Log("ignoring unknown after_world button '%s'", item.c_str()); continue; }
+        std::transform(item.begin(), item.end(), item.begin(), [](char ch) { return static_cast<char>(toupper(ch)); });
+        taps.push_back({item, b, waitMs});
     }
     if (taps.empty()) return;
     DWORD delay = GetPrivateProfileIntW(L"test", L"after_world_delay_ms", 3000, ini.c_str());
     DWORD repeat = GetPrivateProfileIntW(L"test", L"after_world_repeat", 1, ini.c_str());
     DWORD gap = GetPrivateProfileIntW(L"test", L"after_world_gap_ms", 2500, ini.c_str());
-    Log("test: after_world %s x%lu after %lums, %lums apart", list.c_str(), repeat, delay, gap);
+    DWORD shotMs = GetPrivateProfileIntW(L"test", L"after_world_shot_ms", 0, ini.c_str());
+    std::string shotList = "," + Str(L"after_world_shot") + ",";
+    std::transform(shotList.begin(), shotList.end(), shotList.begin(), [](char ch) { return static_cast<char>(toupper(ch)); });
+    shotList.erase(std::remove(shotList.begin(), shotList.end(), ' '), shotList.end());
+    auto ShotFor = [&](const std::string& name) { return shotMs && (shotList == ",," || shotList.find("," + name + ",") != std::string::npos); };
+    if (shotMs && !overlay::Enabled()) {
+        Log("test: after_world_shot_ms set, but the overlay thread is off ([overlay] / [minimap] enabled=0): no screenshots");
+        shotMs = 0;
+    }
+    Log("test: after_world %s x%lu after %lums, %lums apart%s", list.c_str(), repeat, delay, gap,
+        shotMs ? ", screenshots after presses" : "");
+    std::unique_ptr<selftest::Session> shots;
+    if (shotMs) shots = std::make_unique<selftest::Session>("test", L"after-world.txt");
     Sleep(delay);
     int n = 0;
+    ULONGLONG next = GetTickCount64();
     for (DWORD r = 0; r < repeat; r++) {
-        for (const auto& [name, button] : taps) {
-            if (n && gap) Sleep(gap);
+        for (const auto& t : taps) {
+            ULONGLONG now = GetTickCount64();
+            if (now < next) Sleep(static_cast<DWORD>(next - now));
             if (ShuttingDown()) { Log("test: the game is closing; stopped after %d tap(s)", n); return; }
             n++;
-            if (casts::PadTap(button)) Log("test: tap %s #%d", name.c_str(), n);
-            else Log("test: tap %s #%d FAILED (no XInput DLL hooked)", name.c_str(), n);
+            ULONGLONG pressed = GetTickCount64();
+            next = pressed + (t.waitMs >= 0 ? static_cast<DWORD>(t.waitMs) : gap);
+            if (casts::PadTap(t.button)) Log("test: tap %s #%d", t.name.c_str(), n);
+            else Log("test: tap %s #%d FAILED (no XInput DLL hooked)", t.name.c_str(), n);
+            if (shots && ShotFor(t.name)) {
+                ULONGLONG at = pressed + shotMs;
+                if (ULONGLONG now2 = GetTickCount64(); now2 < at) Sleep(static_cast<DWORD>(at - now2));
+                char name[64];
+                snprintf(name, sizeof(name), "after-world-%02d-%s", n, t.name.c_str());
+                selftest::Shot s = shots->TakeShot(name);
+                Log("test: shot %s.png %s (%dx%d)", name, s.bgra.empty() ? "NOT taken" : "taken", s.w, s.h);
+            }
         }
     }
+    if (shots) shots->Finish();
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("test: done");
 }

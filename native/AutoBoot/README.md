@@ -43,6 +43,8 @@ The launcher writes this file next to the DLL (`AutoBootSettings.ToIni`). You ca
 
 `[test]` (`src/dllmain.cpp`, in-world smoke tests): `after_world` = XInput buttons (`RB`; a comma list is pressed in turn), off when absent or empty: after `RESULT ok` the DLL waits `after_world_delay_ms` (3000), then presses the list `after_world_repeat` (1) times, `after_world_gap_ms` (2500) apart, each a 160 ms press through the boot driver's fake pad (`casts::PadTap`); it logs `test: tap RB #n` per press and `test: done`.
 
+After-world extras: a button may carry its own wait (`LB,UP:600,LB`: the next press comes 600 ms after UP instead of `after_world_gap_ms`); `after_world_shot_ms` (0 = off) takes a screenshot that long after each press of a button in `after_world_shot` (default every button), through the overlay's Present hook, as `selftestfter-world-NN-BUTTON.png` next to the DLL (report `selftestfter-world.txt`; needs the overlay thread, `[overlay]` or `[minimap]` on).
+
 Press Esc or any pad button to take over at any time.
 
 The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the
