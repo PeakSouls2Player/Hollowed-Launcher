@@ -58,6 +58,8 @@ public interface IPvpService : IDisposable
     void SetReady(bool ready);
     void SetTeam(int team);
     void SetMuted(string playerId, bool muted);
+    /// <summary>Your character's look for everyone else's lobby stage (sent with your seat; a preset's comes from the preset).</summary>
+    void SetLocalLook(PlayerLook? look);
     /// <summary>Host only: starts the countdown when <see cref="Pvp.Lobby.StartBlocker"/> is null.</summary>
     void Start();
     /// <summary>Back out of a match that is loading (the game is closed and the lobby kept).</summary>

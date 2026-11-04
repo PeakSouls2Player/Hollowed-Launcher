@@ -46,6 +46,7 @@ public partial class PvpPage : Control
         // Screenshot views (DSC_PVP) hold still: the preview only moves when the view's set-up ticks it.
         _pvp = new PreviewPvpService(name, tier, level, autoTick: string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("DSC_PVP")));
         _pvp.Changed += QueueRefresh;
+        _pvp.SetLocalLook(LocalLook());
         if (_roster != null) _roster.Changed += OnRosterChanged;
         AddChild(_voice);
 
@@ -98,6 +99,7 @@ public partial class PvpPage : Control
     {
         var (name, tier, level) = LocalIdentity();
         if (_pvp is PreviewPvpService preview) preview.SetLocal(name, tier, level);
+        _pvp.SetLocalLook(LocalLook());
         QueueRefresh();
     }
 
@@ -112,6 +114,20 @@ public partial class PvpPage : Control
         }
         catch (Exception ex) { GD.PushWarning($"PvP: no character tier ({ex.Message})"); }
         return (home?.Name is { Length: > 0 } n ? n : "Ashen One", Math.Clamp(tier, 1, 10), home?.SoulLevel ?? 1);
+    }
+
+    /// <summary>Your shared character's gear as DS3 rows and face: what everyone else's lobby stage draws for you.</summary>
+    PlayerLook? LocalLook()
+    {
+        if (_roster?.Home is not { } home) return null;
+        var draft = new DSCollection.Launcher.Model.Inventory.LoadoutDraft(home.Character, DSCollection.Launcher.UI.Render.CharacterAssets.Rules);
+        int? Row(DSCollection.Launcher.Model.Inventory.SlotKind kind) =>
+            DSCollection.Launcher.UI.Render.CharacterAssets.Ds3Row(draft.Game, draft[new DSCollection.Launcher.Model.Inventory.EquipSlot(kind, 0)]);
+        var face = DSCollection.Launcher.Model.Models.Appearance.Of(home.Character);
+        return new PlayerLook(Row(DSCollection.Launcher.Model.Inventory.SlotKind.Head), Row(DSCollection.Launcher.Model.Inventory.SlotKind.Chest),
+            Row(DSCollection.Launcher.Model.Inventory.SlotKind.Hands), Row(DSCollection.Launcher.Model.Inventory.SlotKind.Legs),
+            Row(DSCollection.Launcher.Model.Inventory.SlotKind.RightHand), Row(DSCollection.Launcher.Model.Inventory.SlotKind.LeftHand),
+            face?.Female ?? false) { Face = face };
     }
 
     void QueueRefresh()

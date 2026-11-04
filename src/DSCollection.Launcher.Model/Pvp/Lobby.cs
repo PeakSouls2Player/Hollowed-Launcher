@@ -67,6 +67,8 @@ public sealed record LobbyPlayer(string Id, string Name, int Team, Loadout Loado
 {
     public bool Talking { get; init; }
     public bool Muted { get; init; }
+    /// <summary>What the lobby stage draws for this player (their gear rows and face); null until their client sends it.</summary>
+    public PlayerLook? Look { get; init; }
 }
 
 public enum LobbyPhase { Gathering, Countdown, Loading, InMatch, Results }

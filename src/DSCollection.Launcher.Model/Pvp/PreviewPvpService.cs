@@ -48,15 +48,30 @@ public sealed class PreviewPvpService : IPvpService
 
     const string LocalId = "local";
 
-    LobbyPlayer LocalPlayer(int team, Loadout loadout, bool host) => new(LocalId, _localName, team, loadout, host, host, _localTier, _localLevel, 0);
+    LobbyPlayer LocalPlayer(int team, Loadout loadout, bool host) =>
+        new(LocalId, _localName, team, loadout, host, host, _localTier, _localLevel, 0) { Look = loadout.Preset is { } p ? LookOf(p) : _localLook };
+
+    PlayerLook? _localLook;
+
+    static PlayerLook? LookOf(PresetClass preset) =>
+        DSCollection.Core.Migration.ItemCatalog.Default is { } catalog ? PlayerLook.OfPreset(preset, catalog) : null;
+
+    public void SetLocalLook(PlayerLook? look)
+    {
+        lock (_gate) _localLook = look;
+        UpdateLocal(p => p.Loadout.IsOwn ? p with { Look = look } : p);
+    }
 
     LobbyPlayer StandIn(int team, LobbySettings rules)
     {
         string name = Names[_nextName++ % Names.Length];
         var loadout = rules.Loadouts == LoadoutRule.OwnOnly || (rules.Loadouts == LoadoutRule.Any && _rng.Next(2) == 0)
             ? Loadout.Own : new Loadout(PresetClasses.All[_rng.Next(PresetClasses.All.Count)].Id);
+        // A stand-in's "own character" wears a random preset's gear, so the stage has someone to draw.
+        var wears = loadout.Preset ?? PresetClasses.All[_rng.Next(PresetClasses.All.Count)];
         return new LobbyPlayer("p" + _nextName, name, team, loadout, false, false, Math.Clamp(_localTier + _rng.Next(-1, 2), 1, 10),
-            loadout.IsOwn ? 80 + _rng.Next(70) : 120, 18 + _rng.Next(70));
+            loadout.IsOwn ? 80 + _rng.Next(70) : 120, 18 + _rng.Next(70))
+        { Look = LookOf(wears) };
     }
 
     static string NewCode(Random rng)
@@ -143,7 +158,7 @@ public sealed class PreviewPvpService : IPvpService
         Changed?.Invoke();
     }
 
-    public void SetLoadout(Loadout loadout) => UpdateLocal(p => p with { Loadout = loadout, Ready = p.Host });
+    public void SetLoadout(Loadout loadout) => UpdateLocal(p => p with { Loadout = loadout, Ready = p.Host, Look = loadout.Preset is { } pr ? LookOf(pr) : _localLook });
     public void SetReady(bool ready) => UpdateLocal(p => p with { Ready = ready || p.Host });
 
     public void SetTeam(int team)

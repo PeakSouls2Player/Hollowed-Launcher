@@ -9,9 +9,8 @@ public partial class PvpPage
 {
     Label? _searchTime, _searchFound;
     HBoxContainer? _searchPips;
-    Button? _cancelSearch, _readyButton, _firstSeat, _arenaButton;
+    Button? _cancelSearch, _readyButton, _arenaButton;
     Label? _countdown, _blocker;
-    readonly Dictionary<string, (AuraDot Light, Label Name)> _talkLights = new();
 
     // ---- searching ----------------------------------------------------------------------------------------------
 
@@ -94,8 +93,6 @@ public partial class PvpPage
 
     Control BuildLobby(Lobby lobby)
     {
-        _talkLights.Clear();
-        _firstSeat = null;
         var mode = lobby.Settings.Mode;
         var root = Ui.VBox(14);
 
@@ -123,30 +120,18 @@ public partial class PvpPage
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         root.AddChild(row);
 
-        // Teams.
-        var teamsScroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        teamsScroll.SizeFlagsStretchRatio = 1.9f;
-        var teamsBox = Ui.VBox(12);
-        teamsBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        teamsScroll.AddChild(teamsBox);
-        row.AddChild(teamsScroll);
-        if (mode.FreeForAll)
-            teamsBox.AddChild(TeamBlock(lobby, -1, "EVERYONE FOR THEMSELVES", Aura(PhantomAura.Red), lobby.Players.Where(p => p.Team >= 0).ToList(), mode.Players));
-        else
-        {
-            var grid = new GridContainer { Columns = mode.Teams <= 2 ? 2 : 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            grid.AddThemeConstantOverride("h_separation", 12);
-            grid.AddThemeConstantOverride("v_separation", 12);
-            for (int t = 0; t < mode.Teams; t++)
-            {
-                var aura = mode.AuraOf(t);
-                grid.AddChild(TeamBlock(lobby, t, $"{PhantomAuras.TeamName(aura).ToUpperInvariant()} TEAM", Aura(aura), lobby.OnTeam(t).ToList(), mode.TeamSizes[t]));
-            }
-            teamsBox.AddChild(grid);
-        }
+        // The stage: everyone's character standing in their team's aura, teams apart (a free-for-all is one line).
+        if (_lineup == null || !IsInstanceValid(_lineup)) _lineup = new PartyLineup(_roster);
+        _lineup.GetParent()?.RemoveChild(_lineup);
+        _lineup.SizeFlagsStretchRatio = 1.9f;
+        _lineup.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _lineup.StageHeight = mode.Players > 4 ? 280 : 330;
+        _lineup.AvailableWidth = 860;
+        _lineup.Show(LineupGroups(lobby));
+        row.AddChild(_lineup);
         var bench = lobby.Players.Where(p => p.Team < 0).ToList();
         if (bench.Count > 0)
-            teamsBox.AddChild(Text("Waiting for a seat: " + string.Join(", ", bench.Select(p => p.Name)), "DimLabel"));
+            root.AddChild(Text("Waiting for a seat: " + string.Join(", ", bench.Select(p => p.Name)), "DimLabel"));
 
         // Arena and rules, scrolling on their own when the window is short.
         var rulesScroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(440, 0) };
@@ -201,83 +186,42 @@ public partial class PvpPage
         return stack;
     }
 
-    Control TeamBlock(Lobby lobby, int team, string title, Color aura, List<LobbyPlayer> players, int seats)
-    {
-        var panel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var sb = LauncherTheme.Box(new Color(aura.R * 0.08f, aura.G * 0.08f, aura.B * 0.08f, 0.82f), new Color(aura, 0.45f), 1, 2, 14);
-        sb.BorderWidthLeft = 3;
-        sb.ShadowColor = new Color(aura, 0.12f);
-        sb.ShadowSize = 14;
-        panel.AddThemeStyleboxOverride("panel", sb);
-        var v = Ui.VBox(6);
-        panel.AddChild(v);
-        var head = Ui.HBox(10);
-        head.AddChild(new AuraDot { Color = aura, CustomMinimumSize = new Vector2(18, 18), SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        head.AddChild(Text(title, "Caption", aura.Lightened(0.2f), 13));
-        head.AddChild(Ui.Spacer());
-        head.AddChild(Text($"{players.Count}/{seats}", "DimLabel"));
-        // Switch to this team (not in free-for-all, not when full, not your own).
-        if (team >= 0 && lobby.Phase == LobbyPhase.Gathering && lobby.Local is { } me && me.Team != team && players.Count < seats)
-        {
-            var sw = new Button { Text = "Join team", ThemeTypeVariation = "NavButton" };
-            sw.Pressed += () => _pvp.SetTeam(team);
-            head.AddChild(sw);
-        }
-        v.AddChild(head);
-        foreach (var p in players) v.AddChild(PlayerRow(lobby, p, aura));
-        for (int i = players.Count; i < seats; i++)
-        {
-            var empty = Ui.HBox(10);
-            empty.CustomMinimumSize = new Vector2(0, 46);
-            empty.AddChild(new AuraDot { Color = new Color(aura, 0.5f), Hollow = true, CustomMinimumSize = new Vector2(22, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter });
-            empty.AddChild(Text("Open seat", "ItalicLabel", LauncherTheme.TextDim, 16));
-            v.AddChild(empty);
-        }
-        return panel;
-    }
+    PartyLineup? _lineup;
 
-    Control PlayerRow(Lobby lobby, LobbyPlayer p, Color aura)
+    /// <summary>The lobby's teams as stage groups: each player's look, their aura as everyone else sees it, ready and mute.</summary>
+    List<PartyLineup.Group> LineupGroups(Lobby lobby)
     {
-        var row = Ui.HBox(10);
-        row.CustomMinimumSize = new Vector2(0, 46);
-        // In a free-for-all you see yourself as a white phantom and everyone else as red.
-        if (lobby.Settings.Mode.FreeForAll && p.Id == lobby.LocalId) aura = Aura(PhantomAura.White);
-        var light = new AuraDot { Color = aura, CustomMinimumSize = new Vector2(22, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        row.AddChild(light);
-        var names = Ui.VBox(-2);
-        names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var nameRow = Ui.HBox(8);
-        var name = Display(p.Name, 19, p.Id == lobby.LocalId ? new Color("f4e2b8") : LauncherTheme.Bone);
-        // Long names trim so four teams still fit beside the rules.
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        name.CustomMinimumSize = new Vector2(110, 0);
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        nameRow.AddChild(name);
-        names.AddChild(nameRow);
-        bool allowed = lobby.Settings.Allows(p.Loadout);
-        string tags = (p.Host ? "Host · " : "") + (p.Id == lobby.LocalId ? "You · " : "");
-        var sub = Text($"{tags}{p.Loadout} · SL {p.Level} · tier {p.Tier} · {p.PingMs} ms", "DimLabel", allowed ? null : LauncherTheme.Danger);
-        sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        sub.CustomMinimumSize = new Vector2(110, 0);
-        names.AddChild(sub);
-        row.AddChild(names);
-        if (p.Id != lobby.LocalId)
+        var mode = lobby.Settings.Mode;
+        int localTeam = lobby.Local?.Team ?? -1;
+        PartyLineup.Seat SeatOf(LobbyPlayer p)
         {
-            var mute = new Button { Text = p.Muted ? "Unmute" : "Mute", ThemeTypeVariation = "NavButton", SizeFlagsVertical = SizeFlags.ShrinkCenter };
-            mute.AddThemeFontSizeOverride("font_size", 12);
-            mute.TooltipText = p.Muted ? $"Hear {p.Name} again" : $"Stop hearing {p.Name}";
-            mute.Pressed += () => _pvp.SetMuted(p.Id, !p.Muted);
-            _firstSeat ??= mute;
-            row.AddChild(mute);
+            // Free-for-all: you are a white phantom to yourself and everyone else is red. Teams: the team's aura.
+            var aura = mode.FreeForAll ? (p.Id == lobby.LocalId ? PhantomAura.White : PhantomAura.Red) : mode.AuraOf(p.Team);
+            string tags = (p.Host ? "Host · " : "") + (p.Id == lobby.LocalId ? "You · " : "");
+            bool allowed = lobby.Settings.Allows(p.Loadout);
+            return new PartyLineup.Seat(p.Id, p.Name, $"{tags}{p.Loadout}{(allowed ? "" : " (not allowed)")} · SL {p.Level} · {p.PingMs} ms",
+                p.Id == lobby.LocalId && p.Loadout.IsOwn ? null : p.Look, p.Id == lobby.LocalId, Aura(aura), p.Ready, p.Muted)
+            { Mute = p.Id == lobby.LocalId ? null : () => _pvp.SetMuted(p.Id, !p.Muted) };
         }
-        // Ready: a lit check; not ready: a dim ring.
-        var ready = Display(p.Ready ? "✓" : "○", 20, p.Ready ? LauncherTheme.Good : LauncherTheme.TextDim, HorizontalAlignment.Center);
-        ready.CustomMinimumSize = new Vector2(26, 0);
-        ready.TooltipText = p.Ready ? "Ready" : "Not ready";
-        ready.MouseFilter = MouseFilterEnum.Pass;
-        row.AddChild(ready);
-        _talkLights[p.Id] = (light, name);
-        return row;
+        var groups = new List<PartyLineup.Group>();
+        if (mode.FreeForAll)
+        {
+            var seats = lobby.Players.Where(p => p.Team >= 0).Select(SeatOf).Cast<PartyLineup.Seat?>().ToList();
+            while (seats.Count < mode.Players) seats.Add(null);
+            groups.Add(new PartyLineup.Group("EVERYONE FOR THEMSELVES", Aura(PhantomAura.Red), seats));
+            return groups;
+        }
+        for (int t = 0; t < mode.Teams; t++)
+        {
+            int team = t;
+            var aura = mode.AuraOf(t);
+            var seats = lobby.OnTeam(t).Select(SeatOf).Cast<PartyLineup.Seat?>().ToList();
+            while (seats.Count < mode.TeamSizes[t]) seats.Add(null);
+            bool canJoin = lobby.Phase == LobbyPhase.Gathering && localTeam != t && lobby.OnTeam(t).Count() < mode.TeamSizes[t];
+            groups.Add(new PartyLineup.Group($"{PhantomAuras.TeamName(aura).ToUpperInvariant()} TEAM", Aura(aura), seats)
+            { Join = canJoin ? () => _pvp.SetTeam(team) : null });
+        }
+        return groups;
     }
 
     /// <summary>The right column: the arena card and every rule; the host can change each, everyone else reads them.</summary>
@@ -357,13 +301,7 @@ public partial class PvpPage
     {
         if (_pvp.Lobby is not { } lobby || _pvp.Stage != PvpStage.InLobby) return;
         foreach (var p in lobby.Players)
-            if (_talkLights.TryGetValue(p.Id, out var t) && IsInstanceValid(t.Light))
-            {
-                bool talking = p.Talking && !p.Muted && lobby.Settings.Voice != VoiceChannel.Off || p.Id == lobby.LocalId && _voice.Transmitting;
-                t.Light.Scale = Vector2.One * (talking ? 1.25f : 1f);
-                t.Light.PivotOffset = t.Light.Size / 2;
-                t.Light.Modulate = p.Muted ? new Color(1, 1, 1, 0.35f) : Colors.White;
-            }
+            _lineup?.SetTalking(p.Id, p.Talking && !p.Muted && lobby.Settings.Voice != VoiceChannel.Off || p.Id == lobby.LocalId && _voice.Transmitting);
         if (_countdown != null && IsInstanceValid(_countdown)) _countdown.Text = lobby.Countdown.ToString();
         if (_readyButton != null && IsInstanceValid(_readyButton))
         {

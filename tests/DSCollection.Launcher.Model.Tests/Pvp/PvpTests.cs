@@ -121,3 +121,39 @@ public sealed class PvpTests
         Assert.Equal(0, pvp.Lobby.Local!.Team);
     }
 }
+
+/// <summary>The lobby stage's looks: presets resolve to DS3 rows, stand-ins carry one.</summary>
+public sealed class PlayerLookTests
+{
+    [Fact]
+    public void Every_preset_resolves_its_gear_to_ds3_rows()
+    {
+        var catalog = DSCollection.Core.Migration.ItemCatalog.Default!;
+        foreach (var preset in PresetClasses.All)
+        {
+            var look = PlayerLook.OfPreset(preset, catalog);
+            Assert.NotNull(look.Chest);
+            Assert.NotNull(look.Right);
+            Assert.NotNull(look.Left);
+            Assert.Equal(preset.ArmorPieces[0].Length > 0, look.Head is not null);
+        }
+        Assert.Equal(new PlayerLook(75000000, 75001000, 75002000, 75003000, 6040000, 21130000), PlayerLook.OfPreset(PresetClasses.ById("brute")!, catalog));
+    }
+
+    [Fact]
+    public void Slug_matches_catalog_keys() => Assert.Equal("court-sorcerers-staff", PlayerLook.Slug("Court Sorcerer's Staff"));
+
+    [Fact]
+    public void Preview_players_carry_a_look_and_presets_change_yours()
+    {
+        using var pvp = new PreviewPvpService("Me", 5, 120, autoTick: false);
+        pvp.CreateLobby(new LobbySettings { ModeId = "2v2" }, Loadout.Own);
+        Assert.Null(pvp.Lobby!.Local!.Look);
+        pvp.SetLocalLook(new PlayerLook(1, 2, 3, 4, 5, 6));
+        Assert.Equal(1, pvp.Lobby!.Local!.Look!.Head);
+        pvp.SetLoadout(new Loadout("brute"));
+        Assert.Equal(75000000, pvp.Lobby!.Local!.Look!.Head);
+        for (int i = 0; i < 20; i++) pvp.Tick();
+        Assert.All(pvp.Lobby!.Players.Where(p => p.Id != "local"), p => Assert.NotNull(p.Look));
+    }
+}

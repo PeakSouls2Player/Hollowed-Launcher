@@ -18,7 +18,7 @@ public partial class PvpPage : IPadPage, IPadHints, IPadActions, IPadOwnTabs
             return _pvp?.Stage switch
             {
                 PvpStage.Searching => Live(_cancelSearch),
-                PvpStage.InLobby => Live(_readyButton) is { Disabled: false } r ? r : Live(_firstSeat) ?? Live(_readyButton),
+                PvpStage.InLobby => Live(_readyButton) is { Disabled: false } r ? r : Live(_arenaButton) ?? Live(_readyButton),
                 PvpStage.Loading => Live(_cancelLoad),
                 _ => _tab == Tab.Quick ? Live(_firstPlaylist) : Live(_createButton),
             };

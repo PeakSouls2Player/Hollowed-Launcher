@@ -308,6 +308,7 @@ public partial class LauncherRoot : Control
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
         multiplayer.Initialize(MultiplayerOptions(_settings));
+        multiplayer.Lineup = new DSCollection.Launcher.UI.Pvp.PartyLineup(_roster);
         _hub = multiplayer.Hub;
         AddPage(multiplayer);
 

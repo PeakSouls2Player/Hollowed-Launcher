@@ -43,6 +43,34 @@ public partial class MultiplayerTab : Control
 
     public void Initialize(MultiplayerHubOptions options) => _hub = new MultiplayerHub(options);
 
+    /// <summary>
+    /// The party stage (set before the tab enters the tree): you and your co-op partners standing in your own gear, the
+    /// others as white phantoms, with open seats up to Seamless Co-op's six. Party members join it once the Collection
+    /// server reports them; until then it is you and five open seats.
+    /// </summary>
+    public DSCollection.Launcher.UI.Pvp.PartyLineup? Lineup { get; set; }
+
+    /// <summary>Seamless Co-op's world holds six players.</summary>
+    private const int CoopSeats = 6;
+
+    private Control PartyStage(float height)
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 6);
+        box.AddChild(new Label { Text = "YOUR PARTY", ThemeTypeVariation = "Caption" });
+        if (Lineup is { } lineup)
+        {
+            lineup.GetParent()?.RemoveChild(lineup);
+            lineup.StageHeight = height;
+            lineup.AvailableWidth = 1100;
+            var seats = new List<DSCollection.Launcher.UI.Pvp.PartyLineup.Seat?> { lineup.You(_hub?.PartyCode is { } code ? $"Host · party {code}" : "Host") };
+            while (seats.Count < CoopSeats) seats.Add(null);
+            lineup.Show([new DSCollection.Launcher.UI.Pvp.PartyLineup.Group(null, new Color(0.86f, 0.88f, 0.92f), seats)]);
+            box.AddChild(lineup);
+        }
+        return box;
+    }
+
     public override void _Ready()
     {
         _hub ??= new MultiplayerHub(LocalTestOptions());
@@ -98,6 +126,7 @@ public partial class MultiplayerTab : Control
 
         _error = new Label { Modulate = new Color(1f, 0.55f, 0.45f), AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
         root.AddChild(_error);
+        root.AddChild(PartyStage(220));
 
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 24);
@@ -140,6 +169,8 @@ public partial class MultiplayerTab : Control
         root.AddChild(new Label { Text = "PLAY TOGETHER", ThemeTypeVariation = "Caption" });
         root.AddChild(new Label { Text = "Online", ThemeTypeVariation = "TitleLabel" });
         root.AddChild(new Label { Text = "Co-op and invasions, only ever with other Collection players.", ThemeTypeVariation = "ItalicLabel" });
+        root.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        root.AddChild(PartyStage(250));
 
         var center = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         root.AddChild(center);
