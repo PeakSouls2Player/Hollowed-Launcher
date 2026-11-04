@@ -112,7 +112,8 @@ public partial class SetupWizard : Control
         _hints = Ui.HBox(18);
         _hints.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foot.AddChild(_hints);
-        _back = new Button { Text = "BACK", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
+        _back = new Button { Text = "BACK", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand,
+            CustomMinimumSize = new Vector2(120, 46) };  // the pad focus frame needs room round the word
         _back.Pressed += Back;
         foot.AddChild(_back);
         _next = new Button { Text = "BEGIN", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(200, 46) };

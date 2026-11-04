@@ -610,6 +610,18 @@ public partial class CharacterView : SubViewportContainer
         _idleSpin = false;
         if (_hint != null) _hint.Visible = false;   // nothing to turn
         HidePending();
+        // A showcase says why in the middle of its empty stage, quietly, where the model would stand; a caption
+        // under nothing read as a leftover.
+        if (_showcase && _pending != null && why.Length > 0)
+        {
+            SetStatus("");
+            _pending.Text = why;
+            _pending.Visible = true;
+            _pending.Modulate = new Color(1, 1, 1, 0);
+            _pendingTween = CreateTween();
+            _pendingTween.TweenProperty(_pending, "modulate:a", 0.5f, Accessibility.Seconds(0.5f));
+            return;
+        }
         SetStatus(why);
     }
 
