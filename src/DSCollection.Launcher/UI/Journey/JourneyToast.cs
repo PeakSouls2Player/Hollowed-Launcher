@@ -5,11 +5,12 @@ namespace DSCollection.Launcher.UI.Journey;
 
 /// <summary>
 /// "Achievement" line that drops in at the top centre when a read of the saves earns one, holds for a few
-/// seconds and fades. Several in a row queue up. Clicking it opens the Journey page.
+/// seconds and fades. Several in a row queue up. Clicking it opens the Journey page. Other notices (an update found)
+/// use the same line with their own caption and click.
 /// </summary>
 public partial class JourneyToast : Control
 {
-    readonly Queue<(string Title, string Description)> _queue = new();
+    readonly Queue<(string Title, string Description, string Caption, Action? Open)> _queue = new();
     bool _showing;
 
     /// <summary>The player clicked the card.</summary>
@@ -21,9 +22,12 @@ public partial class JourneyToast : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public void Announce(string title, string description)
+    public void Announce(string title, string description) => Announce(title, description, "ACHIEVEMENT", null);
+
+    /// <summary>A notice of another kind: its caption, and what a click opens (null: the Journey page).</summary>
+    public void Announce(string title, string description, string caption, Action? open)
     {
-        _queue.Enqueue((title, description));
+        _queue.Enqueue((title, description, caption, open));
         if (!_showing) Next();
     }
 
@@ -32,11 +36,14 @@ public partial class JourneyToast : Control
         if (!_queue.TryDequeue(out var item)) { _showing = false; return; }
         _showing = true;
         // A first read of a long-played save can earn a dozen at once: one card for the lot, not a minute of cards.
-        if (_queue.Count >= 2)
+        if (item.Open == null && _queue.Count(q => q.Open == null) >= 2)
         {
             var rest = new List<string> { item.Title };
-            while (_queue.TryDequeue(out var more)) rest.Add(more.Title);
-            item = ($"{rest.Count} achievements", string.Join("  ·  ", rest.Take(3)) + (rest.Count > 3 ? $"  ·  and {rest.Count - 3} more" : ""));
+            var others = new List<(string, string, string, Action?)>();
+            while (_queue.TryDequeue(out var more))
+                if (more.Open == null) rest.Add(more.Title); else others.Add(more);
+            foreach (var o in others) _queue.Enqueue(o);
+            item = ($"{rest.Count} achievements", string.Join("  ·  ", rest.Take(3)) + (rest.Count > 3 ? $"  ·  and {rest.Count - 3} more" : ""), item.Caption, null);
         }
 
         // One slim line, top centre under the top bar: the strip pages leave free, so no button is ever covered.
@@ -44,7 +51,7 @@ public partial class JourneyToast : Control
         var row = Ui.HBox(12);
         card.AddChild(row);
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(14, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        var caption = Ui.Label("ACHIEVEMENT", "Caption");
+        var caption = Ui.Label(item.Caption, "Caption");
         caption.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(caption);
         var title = Ui.Label(item.Title, "HeaderMedium");
@@ -59,7 +66,7 @@ public partial class JourneyToast : Control
         }
         card.GuiInput += e =>
         {
-            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { Activated?.Invoke(); Dismiss(card); }
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { if (item.Open != null) item.Open(); else Activated?.Invoke(); Dismiss(card); }
         };
         AddChild(card);
 

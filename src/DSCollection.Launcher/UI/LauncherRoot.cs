@@ -334,6 +334,9 @@ public partial class LauncherRoot : Control
         var toast = new JourneyToast();
         AddChild(toast);
         toast.Activated += () => GoTo(Array.IndexOf(Pages, "Journey"));
+        // An update found by the check at start (Settings > Updates) shows on the same line; a click opens Settings.
+        settingsPage.UpdateFound += line => Callable.From(() => toast.Announce("Update available",
+            line.StartsWith("Update available: ") ? line["Update available: ".Length..] : line, "UPDATE", () => GoTo(Array.IndexOf(Pages, "Settings")))).CallDeferred();
         _journey.Recorded += events =>
         {
             var earned = events.Where(e => e.Kind == JourneyEventKind.Achievement && e.Ref != null).ToList();
