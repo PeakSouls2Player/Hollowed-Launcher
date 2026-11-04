@@ -39,6 +39,7 @@ static uint8_t g_code[128] = {
 };
 static int32_t g_loadingFlag[2] = {0, 0};
 static uintptr_t g_ds2GameMan = 0, g_ds2LoadState = 0;  // DS2 statics: -> objects
+static uint8_t* g_ds2Obj = nullptr;  // the DS2 game manager object (fake_game = ds2)
 static volatile uint8_t g_travelOpened = 0;
 
 static uint8_t* Exe(uintptr_t rva) { return reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)) + rva; }
@@ -89,8 +90,11 @@ static bool PlantStatics() {
     SetRel(40, 2, 7, (uint8_t*)g_loadingFlag + 1);
     // DS2 (fake_game = ds2 in dscboot.ini): GameManagerImp -> object with the player at +0xD0; LoadState -> +0x11C = 0.
     uint8_t* ds2Game = (uint8_t*)Alloc(0x3000);
+    g_ds2Obj = ds2Game;
     *(uint8_t**)(ds2Game + 0xD0) = g_playerIns;
     *(int32_t*)(ds2Game + 0x24AC) = 0x1E;  // game state: in the world (0x0A: main menu); + 0x24B1 = 6 quits
+    // FAKE_DS2_STATE_SEQ=1: a loading state first (0x13, as read at pipe connect in a real run), the world 6 s in.
+    if (getenv("FAKE_DS2_STATE_SEQ")) *(int32_t*)(ds2Game + 0x24AC) = 0x13;
     g_ds2GameMan = (uintptr_t)ds2Game;
     g_ds2LoadState = (uintptr_t)Alloc(0x1000);
     SetRel(64, 3, 7, &g_ds2GameMan);
@@ -129,7 +133,10 @@ static void Send(HANDLE pipe, const std::string& line) {
 }
 
 static DWORD WINAPI Launcher(LPVOID) {
-    HANDLE pipe = CreateNamedPipeW(L"\\\\.\\pipe\\DSCollection.Overlay", PIPE_ACCESS_DUPLEX,
+    // FAKE_PIPE: its own pipe name (the real launcher may hold DSCollection.Overlay).
+    wchar_t pipeName[128] = L"\\\\.\\pipe\\DSCollection.Overlay";
+    if (const char* p = getenv("FAKE_PIPE")) swprintf(pipeName, 128, L"\\\\.\\pipe\\%hs", p);
+    HANDLE pipe = CreateNamedPipeW(pipeName, PIPE_ACCESS_DUPLEX,
                                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
     if (pipe == INVALID_HANDLE_VALUE) { printf("FAKEDS3 pipe create failed\n"); return 1; }
     if (!ConnectNamedPipe(pipe, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) { printf("FAKEDS3 connect failed\n"); return 1; }
@@ -222,6 +229,13 @@ static DWORD WINAPI Launcher(LPVOID) {
             printf("FAKEDS3 launcher hidden; game has the foreground: %s\n", GetForegroundWindow() == g_gameHwnd ? "yes" : "no");
             closedAt = 0;
         }
+        // FAKE_EARLY_QUIT_MS: one quitout that early too (DS2: before the game state reaches the world, so quit_failed).
+        static bool earlySent = false;
+        if (!earlySent && getenv("FAKE_EARLY_QUIT_MS") && GetTickCount64() - g_start > strtoull(getenv("FAKE_EARLY_QUIT_MS"), nullptr, 10)) {
+            Send(pipe, "quitout");
+            earlySent = true;
+            printf("FAKEDS3 launcher -> quitout (early)\n");
+        }
         if (!g_quitSent && GetTickCount64() - g_start > 32000) {
             Send(pipe, "quitout");
             g_quitSent = true;
@@ -312,6 +326,20 @@ int main() {
     bool quitSeen = false;
     ULONGLONG quitAt = 0;
     while (GetTickCount64() - g_start < runMs) {
+        if (g_ds2Obj) {
+            static bool inWorld = false;
+            if (!inWorld && *(int32_t*)(g_ds2Obj + 0x24AC) == 0x13 && GetTickCount64() - g_start > 6000) {
+                *(int32_t*)(g_ds2Obj + 0x24AC) = 0x1E;
+                inWorld = true;
+                printf("FAKEDS3 ds2 game state 0x1e (in the world)\n");
+            }
+            if (g_ds2Obj[0x24B1] == 6) {  // the quit: to the title, as the game does
+                g_ds2Obj[0x24B1] = 0;
+                *(uint8_t**)(g_ds2Obj + 0xD0) = nullptr;
+                *(int32_t*)(g_ds2Obj + 0x24AC) = 0x0A;
+                printf("FAKEDS3 ds2 quit to title\n");
+            }
+        }
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_INPUT) {

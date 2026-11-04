@@ -235,7 +235,10 @@ static bool Warp(int id, std::string& why) {
 // Quit to title (facts from DS2S META, Nordgaren, MIT: Utils/Offsets/DS2REData.cs "GameState" and "ForceQuit",
 // HookGroupObjects/CoreGameState.cs FastQuit; its BaseA is our [GameManagerImp], the player at +0xD0 in both).
 // [GameManagerImp] + 0x24AC = the game state (0x1E in the world, 0x0A main menu); writing 6 to + 0x24B1 quits to
-// the title the way the game's own Quit does. No code copied.
+// the title the way the game's own Quit does. No code copied. The game's own code (DarkSoulsII.exe .text,
+// read on disk) writes about 32 values to + 0x24AC (a state machine) and tests "cmp 0x1E" before the quit bit of
+// + 0x24B1; 0x13 is a value it passes through on the way into the world (read at pipe connect, 1 s before the boot's
+// STAGE world, 2026-11-04). Only 0x1E counts as in the world.
 constexpr intptr_t kGameState = 0x24AC, kForceQuit = 0x24B1;
 constexpr int32_t kInWorld = 0x1E;
 constexpr uint8_t kQuit = 6;

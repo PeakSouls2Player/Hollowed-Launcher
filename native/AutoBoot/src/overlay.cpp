@@ -1482,6 +1482,17 @@ DWORD WINAPI Run(LPVOID) {
             pipe::Send({"rest", g_resting ? "1" : "0", std::to_string(anim)});
         }
 
+        // The hello again once the world is up and whenever the offered calls change: the one at connect comes before
+        // the world, when DS2's quit cannot be offered yet (its game state reads a loading value then, 0x13).
+        static std::string offeredCalls = "\x01";
+        if (g_inWorld && pipe::Connected()) {
+            std::string offered = calls::OfferedCalls();
+            if (offered != offeredCalls) {
+                offeredCalls = offered;
+                Log("overlay: calls offered now: \"%s\"; hello again", offered.c_str());
+                SendHello();
+            }
+        }
         for (auto& msg : pipe::Receive()) {
             std::lock_guard<std::mutex> lock(g_modelMutex);
             model.Apply(msg);
@@ -1512,10 +1523,20 @@ DWORD WINAPI Run(LPVOID) {
         // The launcher says why a cross-game trip stopped; the player stays where they are.
         if (!toast.empty() && g_travelling && !g_waitingForTitle) g_travelling = false;
         if (quit) {
-            bool ok = calls::QuitToTitle();
-            Log("overlay: quit to title %s", ok ? "requested" : "not available");
-            if (ok) g_waitingForTitle = true;
-            else pipe::Send({"quit_failed"});
+            // Only in the world, with no load and no quit already under way; otherwise an answer at once, never silence
+            // (the launcher falls back to closing the game in the world). No save-in-progress signal is known yet.
+            Log("quit: requested");
+            const char* busy = state.PlayerLoaded() != Tri::Yes ? "not in the world"
+                               : state.Loading() == Tri::Yes    ? "loading"
+                               : g_waitingForTitle             ? "a quit is already under way"
+                                                               : nullptr;
+            bool ok = !busy && calls::QuitToTitle();
+            if (ok) {
+                g_waitingForTitle = true;
+            } else {
+                Log("quit: unresolved (%s)", busy ? busy : "no quit call for this game build, or its anchor did not check out");
+                pipe::Send({"quit_failed"});
+            }
         }
         if (g_waitingForTitle && state.PlayerLoaded() == Tri::No) {
             g_waitingForTitle = false;
@@ -1527,7 +1548,7 @@ DWORD WINAPI Run(LPVOID) {
                 gamegate::SetClosed(false);
             }
             SetOpen(false);
-            Log("overlay: at the title screen");
+            Log("quit: ok (at title)");
             pipe::Send({"at_title"});
         }
         Sleep(100);

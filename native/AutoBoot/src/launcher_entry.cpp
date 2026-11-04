@@ -456,9 +456,19 @@ void FieldTick() {
     Watched* scene = nullptr;
     for (auto* w : g_watched)
         if (w->name == kDs2Scene) scene = w;
-    if (!scene || scene->slots <= 4) return;
+    // Why a read could not be made, logged once per reason (the 2026-11-04 slot logged nothing at all).
+    static const char* lastWhy = nullptr;
+    auto why = [&](const char* reason) {
+        if (reason != lastWhy && g_config.probe) Log("launcher_entry: probe ds2 groups not read: %s", reason);
+        lastWhy = reason;
+    };
+    if (!scene) return why("FeSceneInGameMenu is not watched (no vtable found)");
+    if (scene->slots <= 4) return why("FeSceneInGameMenu has no slot 4 (update)");
     uintptr_t self = scene->lastThis[4].load(std::memory_order_relaxed), ctx = 0;
-    if (!self || !ReadPtr(self + 0x18, ctx) || !ctx) return;
+    if (!self) return why("no scene object yet (slot 4 not called: the start menu not opened since the game started)");
+    if (!ReadPtr(self + 0x18, ctx)) return why("scene + 0x18 unreadable");
+    if (!ctx) return why("scene + 0x18 is null");
+    lastWhy = nullptr;
     uint32_t bits = 0;
     for (int i = 0; i < 27; i++) {
         uintptr_t child = 0;
