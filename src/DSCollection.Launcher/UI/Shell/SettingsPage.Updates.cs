@@ -123,8 +123,16 @@ public partial class SettingsPage
         _updateGet!.Text = "Install";
     }
 
+    /// <summary>The launcher is up over a running game: an install that restarts the launcher waits (it would take the overlay away).</summary>
+    public bool InGame { get; set; }
+
     void Install(UpdateStatus st)
     {
+        if (InGame && st.LauncherPlan is { IsEmpty: false })
+        {
+            _updateText!.Text = "Ready to install. It restarts the launcher, so it waits until you are back from the game.";
+            return;
+        }
         try
         {
             if (st.ModsPlan is { IsEmpty: false })

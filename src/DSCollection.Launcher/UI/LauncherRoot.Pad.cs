@@ -38,7 +38,8 @@ public partial class LauncherRoot
                 if (PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
             }
         };
-        _pad.MenuPressed += () => { if (!_chooser.Visible) GoToPage(_pages[_page] is SettingsPage ? "Home" : "Settings"); };
+        // Menu: Settings and back (over a game, back to the last page outside Settings, as there is no Home).
+        _pad.MenuPressed += () => { if (!_chooser.Visible) GoToPage(_pages[_page] is SettingsPage ? (_inGame ? _inGameMain : "Home") : "Settings"); };
         AddChild(_pad);
 
         _prompts = new PromptBar { Source = PadPrompts };
@@ -106,12 +107,12 @@ public partial class LauncherRoot
         }
     }
 
-    /// <summary>B with nothing else using it: back to Home; on Home over a game, back to the game.</summary>
+    /// <summary>B with nothing else using it: back to Home; over a game (no Home there), back to the game from any page.</summary>
     bool PadBack(InputEvent e)
     {
         if (!e.IsActionPressed("ui_cancel") || e is InputEventKey { Keycode: Key.Escape } && _inGame) return false;
-        if (_pages[_page] != _home) GoTo(0);
-        else if (_inGame) BackToGame();
+        if (_inGame) BackToGame();
+        else if (_pages[_page] != _home) GoTo(0);
         else return false;
         return true;
     }
@@ -153,10 +154,9 @@ public partial class LauncherRoot
                 case BaseButton or ItemList or ItemTile: hints.Add(PadButton.A, "Select"); break;
             }
         }
-        if (page == _home && _inGame) hints.Add(PadButton.B, "Back to game");
+        if (_inGame) hints.Add(PadButton.B, "Back to game");
         else if (page != _home) hints.Add(PadButton.B, "Back");
         hints.Add(PadButton.LB, "Sections").Add(PadButton.RB, "Sections");
         if (_nav.StepInGroup(1) >= 0 || page is IPadTabs) hints.Add(PadButton.LT, "Tabs").Add(PadButton.RT, "Tabs");
-        if (_inGame && page != _home) hints.Add(PadButton.View, "Back to game");
     }
 }

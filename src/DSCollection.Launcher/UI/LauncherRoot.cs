@@ -535,6 +535,9 @@ public partial class LauncherRoot : Control
     void GoTo(int index, bool instant = false)
     {
         index = (index % _pages.Count + _pages.Count) % _pages.Count;
+        // Over a game Home and Online have no place (LauncherRoot.Overlay.cs).
+        index = InGameRedirect(index);
+        NoteInGamePage(index);
         if (index == _page) return;
         var old = _page >= 0 ? _pages[_page] : null;
         bool forward = index > _page;
@@ -580,6 +583,8 @@ public partial class LauncherRoot : Control
     /// </summary>
     public void OpenCodex(string? query)
     {
+        // Over a game (or about to come up over it: the game may ask for the launcher just after this) it opens on the Codex.
+        _inGamePage = _inGameMain = "Codex";
         if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized)
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
         DisplayServer.WindowMoveToForeground();
@@ -665,6 +670,8 @@ public partial class LauncherRoot : Control
     /// <summary>Opens "How will you play?". With <paramref name="travelTo"/>, the journey goes on once a mode is picked.</summary>
     public void OpenPlayModeChooser(Game? travelTo = null)
     {
+        // The edition is chosen between games, never over a running one.
+        if (_inGame) return;
         _travelAfterChoice = travelTo;
         _audio.Move();
         _chooser.Open(_settings.PlayMode, forTravel: travelTo != null);
@@ -675,6 +682,12 @@ public partial class LauncherRoot : Control
 
     public void SetPlayMode(PlayMode mode)
     {
+        // Over a running game the mode stays as the game was started (Settings shows it back as it is).
+        if (_inGame && mode != _settings.PlayMode)
+        {
+            PlayModeChanged?.Invoke(_settings.PlayMode);
+            return;
+        }
         _settings.PlayMode = mode;
         try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
         _ui.PlayModeChosen = true;

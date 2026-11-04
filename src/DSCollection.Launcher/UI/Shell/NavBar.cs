@@ -11,8 +11,22 @@ public partial class NavBar : Control
 {
     public event Action<int>? PageChosen;
 
-    /// <summary>The launcher is up over a running game (the in-game overlay, F1). Set by LauncherRoot.Overlay.</summary>
-    public bool InGame { get; set; }
+    /// <summary>The launcher is up over a running game (the in-game overlay, F1). Set by LauncherRoot.Overlay through <see cref="SetInGame"/>.</summary>
+    public bool InGame { get; private set; }
+
+    /// <summary>
+    /// Pages that make no sense over a running game: Home (the hub you Travel from) and Online (co-op, private servers,
+    /// PvP arenas and matchmaking). Their sections leave the bar while the launcher is up over a game.
+    /// </summary>
+    public static readonly HashSet<string> HiddenInGame = ["Home", "Multiplayer"];
+
+    // The in-game look of the mark: a live ember and the running game's name, where the edition is on the launcher.
+    Control _markLauncher = null!, _markGame = null!;
+    Label _gameName = null!;
+    LiveDot _liveDot = null!;
+    Control _mark = null!;
+    // The Back to game chip (LauncherRoot.Overlay hands its button over), right of the character.
+    HBoxContainer _backSlot = null!;
 
     const float BarHeight = 64, SubHeight = 38;
 
@@ -65,7 +79,12 @@ public partial class NavBar : Control
         _ => page,
     };
 
-    int[] PagesIn(string group) => Enumerable.Range(0, _pages.Length).Where(i => GroupOf(_pages[i]) == group).ToArray();
+    int[] PagesIn(string group) => Enumerable.Range(0, _pages.Length).Where(i => GroupOf(_pages[i]) == group && Shown(i)).ToArray();
+
+    /// <summary>The page has a place in the bar now: all of them on the launcher, all but <see cref="HiddenInGame"/> over a game.</summary>
+    public bool Shown(int page) => page >= 0 && page < _pages.Length && !(InGame && HiddenInGame.Contains(_pages[page]));
+
+    bool GroupShown(string group) => PagesIn(group).Length > 0;
 
     public NavBar() : this([]) { }
 
@@ -86,25 +105,54 @@ public partial class NavBar : Control
         var bar = Ui.HBox(0);
         panel.AddChild(Ui.Margin(bar, 32, 0, 32, 0));
 
-        var mark = Ui.VBox(-4);
-        mark.Alignment = BoxContainer.AlignmentMode.Center;
-        mark.CustomMinimumSize = new Vector2(260, 0);
+        var mark = new Control { CustomMinimumSize = new Vector2(260, 0) };
+        _mark = mark;
+        var launcherMark = Ui.VBox(-4);
+        launcherMark.Alignment = BoxContainer.AlignmentMode.Center;
+        launcherMark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        launcherMark.MouseFilter = MouseFilterEnum.Ignore;
+        _markLauncher = launcherMark;
         var m1 = Ui.Label("DARK SOULS", "Caption");
         m1.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         m1.AddThemeFontSizeOverride("font_size", 15);
-        mark.AddChild(m1);
+        launcherMark.AddChild(m1);
         // The edition being played is the mark itself: "Hollowed Collection" (Cross Mode, one character) or "Classic
         // Trilogy" (each game as it shipped), in the mode's colour; the tooltip says what it means. Click to change.
         _edition = Ui.Label("", "Caption");
-        mark.AddChild(_edition);
+        launcherMark.AddChild(_edition);
+        mark.AddChild(launcherMark);
+
+        // Over a game: "NOW PLAYING" with a slow ember pulse (the game is live behind, never paused) and its name.
+        var gameMark = Ui.VBox(2);
+        gameMark.Alignment = BoxContainer.AlignmentMode.Center;
+        gameMark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        gameMark.MouseFilter = MouseFilterEnum.Ignore;
+        gameMark.Visible = false;
+        _markGame = gameMark;
+        var live = Ui.HBox(8);
+        _liveDot = new LiveDot { CustomMinimumSize = new Vector2(8, 8), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        live.AddChild(_liveDot);
+        var now = Ui.Label("NOW PLAYING  ·  LIVE", "Caption");
+        now.AddThemeFontSizeOverride("font_size", 11);
+        now.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.6f));
+        live.AddChild(now);
+        gameMark.AddChild(live);
+        _gameName = Ui.Label("", "Caption");
+        _gameName.AddThemeFontSizeOverride("font_size", 16);
+        _gameName.ClipText = true;
+        _gameName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        gameMark.AddChild(_gameName);
+        mark.AddChild(gameMark);
+
         mark.MouseFilter = MouseFilterEnum.Stop;
         mark.MouseDefaultCursorShape = CursorShape.PointingHand;
-        mark.TooltipText = "The version of the trilogy you are playing. Hollowed Collection (Cross Mode): one character across all three games. Classic Trilogy: each game with its own characters. Click to change it.";
+        mark.TooltipText = MarkTip;
         mark.GuiInput += e =>
         {
-            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) ModePressed?.Invoke();
+            // The edition is chosen between games: over a running one the mark only names it.
+            if (!InGame && e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) ModePressed?.Invoke();
         };
-        mark.MouseEntered += () => mark.Modulate = new Color(1.15f, 1.15f, 1.15f);
+        mark.MouseEntered += () => mark.Modulate = InGame ? Colors.White : new Color(1.15f, 1.15f, 1.15f);
         mark.MouseExited += () => mark.Modulate = Colors.White;
         bar.AddChild(mark);
 
@@ -119,7 +167,7 @@ public partial class NavBar : Control
             _groups.Add(group);
             var b = new Button { Text = group.ToUpperInvariant(), ThemeTypeVariation = "NavButton", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
             // A group opens on the page last shown in it.
-            b.Pressed += () => PageChosen?.Invoke(_lastInGroup.TryGetValue(group, out int last) ? last : PagesIn(group)[0]);
+            b.Pressed += () => PageChosen?.Invoke(_lastInGroup.TryGetValue(group, out int last) && Shown(last) ? last : PagesIn(group)[0]);
             _buttons.Add(b);
             row.AddChild(b);
         }
@@ -146,6 +194,9 @@ public partial class NavBar : Control
         who.AddChild(_who);
         who.AddChild(_whoSub);
         bar.AddChild(who);
+        _backSlot = Ui.HBox(0);
+        _backSlot.Visible = false;
+        bar.AddChild(Ui.Margin(_backSlot, 18, 0, 0, 0));
 
         // The group's own tabs, in a thin band under the bar; it slides open when the group has more than one page.
         var subBg = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.22f), BorderColor = new Color(LauncherTheme.Border, 0.6f) };
@@ -179,13 +230,83 @@ public partial class NavBar : Control
         if (_edition == null || !IsInstanceValid(_edition)) return;
         _edition.Text = ModeStyle.Edition(mode).ToUpperInvariant();
         _edition.AddThemeColorOverride("font_color", ModeStyle.Of(mode));
-        _barStyle.BorderColor = new Color(ModeStyle.Of(mode), 0.55f);
+        if (!InGame) _barStyle.BorderColor = new Color(ModeStyle.Of(mode), 0.55f);
         _thread.Color = ModeStyle.Of(mode);
+    }
+
+    const string MarkTip = "The version of the trilogy you are playing. Hollowed Collection (Cross Mode): one character across all three games. Classic Trilogy: each game with its own characters. Click to change it.";
+
+    /// <summary>
+    /// The bar over a running game: the mark names the game with a live ember, Home and Online leave the bar, the Back to
+    /// game chip shows right of the character, and the bar darkens and takes the game's own colour on its edge.
+    /// </summary>
+    public void SetInGame(bool on, string gameName, Color gameColour)
+    {
+        InGame = on;
+        if (_mark == null || !IsInstanceValid(_mark)) return;
+        _markLauncher.Visible = !on;
+        _markGame.Visible = on;
+        _gameName.Text = gameName.ToUpperInvariant();
+        _gameName.AddThemeColorOverride("font_color", gameColour.Lerp(LauncherTheme.Bone, 0.35f));
+        _liveDot.Colour = gameColour;
+        _liveDot.Pulse(on);
+        _mark.MouseDefaultCursorShape = on ? CursorShape.Arrow : CursorShape.PointingHand;
+        _mark.TooltipText = on ? $"{gameName} is running behind this, live: it is never paused. F1, Esc or B goes back to it." : MarkTip;
+        _backSlot.Visible = on && _backSlot.GetChildCount() > 0;
+        _barStyle.BgColor = new Color(0, 0, 0, on ? 0.5f : 0.35f);
+        _barStyle.BorderColor = on ? new Color(gameColour, 0.6f) : new Color(ModeStyle.Of(_mode), 0.55f);
+        for (int i = 0; i < _buttons.Count; i++) _buttons[i].Visible = GroupShown(_groups[i]);
+        // The second row is rebuilt without the hidden pages (Saves stays; only Home and Multiplayer go).
+        _shownGroup = null;
+        if (_current >= 0)
+        {
+            if (Shown(_current)) SelectNow(_current);
+            else ShowSubRow(GroupOf(_pages[_current]));
+        }
+        CallDeferred(MethodName.PlaceThread, false);
+    }
+
+    /// <summary>LauncherRoot.Overlay's Back to game button, shown in the bar over a game.</summary>
+    public void AttachBackToGame(Control chip)
+    {
+        chip.GetParent()?.RemoveChild(chip);
+        _backSlot.AddChild(chip);
+        _backSlot.Visible = InGame;
+    }
+
+    /// <summary>A small ember that breathes while the game runs behind the launcher.</summary>
+    sealed partial class LiveDot : Control
+    {
+        public Color Colour = LauncherTheme.Accent;
+        Tween? _pulse;
+
+        public void Pulse(bool on)
+        {
+            _pulse?.Kill();
+            Modulate = Colors.White;
+            QueueRedraw();
+            if (!on || Accessibility.ReduceMotion) return;
+            _pulse = CreateTween().SetLoops().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            _pulse.TweenProperty(this, "modulate:a", 0.35f, 1.1f);
+            _pulse.TweenProperty(this, "modulate:a", 1f, 1.1f);
+        }
+
+        public override void _Draw()
+        {
+            var c = Size / 2;
+            DrawCircle(c, 7, new Color(Colour, 0.18f));
+            DrawCircle(c, 4, Colour);
+        }
     }
 
     public void Select(int index)
     {
         if (index == _current || index < 0 || index >= _pages.Length) return;
+        SelectNow(index);
+    }
+
+    void SelectNow(int index)
+    {
         _current = index;
         string group = GroupOf(_pages[index]);
         _lastInGroup[group] = index;
@@ -222,8 +343,14 @@ public partial class NavBar : Control
     {
         if (_current < 0) return 0;
         int g = _groups.IndexOf(GroupOf(_pages[_current]));
-        string next = _groups[((g + dir) % _groups.Count + _groups.Count) % _groups.Count];
-        return _lastInGroup.TryGetValue(next, out int last) ? last : PagesIn(next)[0];
+        // Over a game the hidden sections (Home, Online) are stepped over.
+        string next = _groups[g];
+        for (int n = 0; n < _groups.Count; n++)
+        {
+            g = ((g + dir) % _groups.Count + _groups.Count) % _groups.Count;
+            if (GroupShown(_groups[g])) { next = _groups[g]; break; }
+        }
+        return _lastInGroup.TryGetValue(next, out int last) && Shown(last) ? last : PagesIn(next).FirstOrDefault(_current);
     }
 
     /// <summary>The page LT / RT go to inside the current group, or -1 when the group has one page.</summary>

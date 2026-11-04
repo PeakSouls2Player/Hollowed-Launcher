@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Core.Overlay;
+using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.UI.Shell;
 using DSCollection.Launcher.UI.Shell.Pad;
@@ -27,6 +28,12 @@ public partial class LauncherRoot
     bool _savedBorderless, _savedOnTop;
     ColorRect _gameVeil = null!;
     Button _backToGame = null!;
+    // Over a game the launcher opens where the player left it last time (Character > Equipment the first time), never
+    // on Home; Start on Settings goes back to the last page outside Settings.
+    string _inGamePage = "Character", _inGameMain = "Character";
+    // Pages whose work waits for the launcher (they write the saves a running game holds): covered while over a game.
+    readonly List<Control> _inGameCovers = [];
+    SettingsPage? _settingsPage;
 
     /// <summary>True while the launcher is up over a running game.</summary>
     public bool InGame => _inGame;
@@ -53,32 +60,56 @@ public partial class LauncherRoot
     void SetUpOverlay()
     {
         // Darkens the world backdrop while the game is behind: above the backdrop, under the pages.
-        _gameVeil = new ColorRect { Color = new Color(0, 0, 0, 0), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        // The heavy tint (72 %) with a soft vignette: the edges and the band under the top bar sit a little darker, so the
+        // pages read as lifted off the live game rather than pasted on it. The centre keeps the plain tint.
+        _gameVeil = new ColorRect
+        {
+            Color = new Color(0, 0, 0, 0),
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+            Material = new ShaderMaterial { Shader = new Shader { Code = VeilShader } },
+        };
         _gameVeil.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_gameVeil);
         MoveChild(_gameVeil, _backdrop.GetIndex() + 1);
 
         _backToGame = new Button
         {
-            Text = "‹  Back to game    F1 · B",
+            Text = "BACK TO GAME",
             ThemeTypeVariation = "GameButton",
             Visible = false,
+            FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
-            TooltipText = "F1 or Esc on the keyboard, B or View on a pad",
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            TooltipText = "F1 or Esc on the keyboard, B or View on a pad. The game never stops while this is up.",
         };
-        // Top-right corner of the top bar, over the character's name there (pages below keep their whole width):
-        // solid, so the name does not show through.
-        _backToGame.SetAnchorsPreset(LayoutPreset.TopRight);
-        _backToGame.GrowHorizontal = GrowDirection.Begin;
-        _backToGame.OffsetLeft = _backToGame.OffsetRight = -24;
-        _backToGame.OffsetTop = _backToGame.OffsetBottom = 10;
-        _backToGame.CustomMinimumSize = new Vector2(0, 44);
-        _backToGame.AddThemeFontSizeOverride("font_size", 15);
-        _backToGame.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color("100e0b"), LauncherTheme.AccentDim, 1, 1, 14));
-        _backToGame.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color("1c160e"), LauncherTheme.Accent, 1, 1, 14));
+        _backToGame.CustomMinimumSize = new Vector2(0, 38);
+        _backToGame.AddThemeFontOverride("font", LauncherTheme.Display);
+        _backToGame.AddThemeFontSizeOverride("font_size", 13);
+        _backToGame.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        _backToGame.AddThemeColorOverride("font_hover_color", LauncherTheme.Bone);
+        var chipNormal = LauncherTheme.Box(new Color(0.06f, 0.05f, 0.04f, 0.85f), LauncherTheme.AccentDim, 1, 19, 0);
+        chipNormal.ContentMarginLeft = 16; chipNormal.ContentMarginRight = 18;
+        var chipHover = LauncherTheme.Box(new Color(0.13f, 0.1f, 0.06f, 0.92f), LauncherTheme.Accent, 1, 19, 0);
+        chipHover.ContentMarginLeft = 16; chipHover.ContentMarginRight = 18;
+        _backToGame.AddThemeStyleboxOverride("normal", chipNormal);
+        _backToGame.AddThemeStyleboxOverride("hover", chipHover);
+        _backToGame.AddThemeStyleboxOverride("pressed", chipHover);
         _backToGame.Pressed += BackToGame;
-        AddChild(_backToGame);
-        MoveChild(_backToGame, _curtain.GetIndex());
+        // In the top bar, right of the character: the button's glyph (B on a pad, Esc on keys) beside it, as in the prompt bar.
+        var chip = Ui.HBox(8);
+        chip.AddChild(new PadGlyph(PadButton.B));
+        chip.AddChild(_backToGame);
+        _nav.AttachBackToGame(chip);
+
+        // Respec, Appearance and restore points write the saves the running game holds: they wait for the launcher.
+        InGameCover("Respec", "Respec waits for the launcher",
+            "Points move between games, while no world holds your character. Close the game or Travel, and Respec opens here again.");
+        InGameCover("Appearance", "Appearance waits for the launcher",
+            "A world's look is written into its save, and the running game keeps its own copy until it closes. Change it from the launcher between games.");
+        InGameCover("Saves", "Restore points wait for the launcher",
+            "Rewinding the character replaces the save the running game is using. Close the game or Travel, then pick a restore point here.");
+        _settingsPage = _pages.OfType<SettingsPage>().FirstOrDefault();
 
         var keys = new OverlayKeys { Root = this };
         AddChild(keys);
@@ -114,6 +145,10 @@ public partial class LauncherRoot
             _overlayPreview = true;
             GetTree().CreateTimer(1.5).Timeout += () =>
             {
+                // DSC_OVERLAY_PREVIEW_FRAME=<png>: a game screenshot stands in for the live game picture.
+                if (System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW_FRAME") is { Length: > 0 } frame
+                    && Image.LoadFromFile(frame) is { } picture)
+                    _liveGame.Texture = ImageTexture.CreateFromImage(picture);
                 var pos = DisplayServer.WindowGetPosition();
                 var size = DisplayServer.WindowGetSize();
                 ShowOverGame(new OverlayEvent.LauncherOverlayRequested(pos.X, pos.Y, size.X, size.Y, 0));
@@ -266,8 +301,13 @@ public partial class LauncherRoot
         GetWindow().GrabFocus();
 
         SetInGameLook(true);
+        // As inside the launcher (ShowLauncherOverEmbedded): a short drop and a fade, an overlay rather than a curtain.
+        _chrome.Position = new Vector2(_chrome.Position.X, _ui.ReduceMotion ? 0 : -24);
         _chrome.Modulate = new Color(1, 1, 1, 0);
-        CreateTween().TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
+        _chromeTween?.Kill();
+        var tween = _chromeTween = CreateTween().SetParallel();
+        tween.TweenProperty(_chrome, "position:y", 0f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tween.TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
     }
 
     /// <summary>Back to game: let the game take the foreground, tell the DLL, put the window back and get out of the way.</summary>
@@ -327,9 +367,20 @@ public partial class LauncherRoot
 
     void SetInGameLook(bool on)
     {
-        _nav.InGame = on;
+        // The pages show the world being played: Codex, Bosses, Map and the rest open on it.
+        var game = on ? OverlayGame() : null;
+        if (game is Game g && g != _world)
+        {
+            SetWorld(g);
+            // The page already up (opened before the game asked) follows the world too.
+            if (_page >= 0) ShowWorldOn(_pages[_page]);
+        }
+        var shown = game ?? _world;
+        _nav.SetInGame(on, BarName(shown), WorldStyle.For(shown).Glow);
         _home.InGame = on;
         _backToGame.Visible = on;
+        foreach (var cover in _inGameCovers) cover.Visible = on;
+        if (_settingsPage != null) _settingsPage.InGame = on;
         // An overlay over the running game (Steam / Discord style): the live game picture is the only background, sharp
         // under a heavy plain tint. No world backdrop (art, video, embers), no Home hub render, translucent panels.
         // The launcher's music is already out for the whole game (AudioDirector.SetGameActive): opening or closing
@@ -350,9 +401,104 @@ public partial class LauncherRoot
         var tween = CreateTween();
         tween.TweenProperty(_gameVeil, "color:a", on ? OverGameTint : 0f, OverGameFade);
         if (!on) tween.TweenCallback(Callable.From(() => _gameVeil.Visible = _inGame));
-        // Home is the hub over the game (TRAVEL, BACK TO GAME); a preview stays on DSC_PAGE for screenshots.
-        if (on && !(_overlayPreview && System.Environment.GetEnvironmentVariable("DSC_PAGE") is { Length: > 0 })) GoToPage("Home");
+        // Over the game there is no Home: the launcher opens where the player left it (a preview stays on DSC_PAGE for
+        // screenshots). Back on the launcher it rests on Home again, as before the game.
+        if (on && !(_overlayPreview && System.Environment.GetEnvironmentVariable("DSC_PAGE") is { Length: > 0 })) GoToPage(_inGamePage);
+        if (!on && _page > 0) GoTo(0, instant: true);
     }
+
+    /// <summary>The running game's name as the top bar has room for it.</summary>
+    static string BarName(Game game) => game switch
+    {
+        Game.Ds2 => "Dark Souls II",
+        Game.Dsr => "Dark Souls",
+        _ => "Dark Souls III",
+    };
+
+    void ShowWorldOn(Control page)
+    {
+        if (page == _bosses) _bosses.Show(_world);
+        if (page == _bonfires) _bonfires.Show(_world);
+        if (page == _merchants) _merchants.Show(_world);
+        if (page == _map) _map.Show(_world);
+        if (page == _codex) _codex.Show(_world);
+        if (page == _journeyPage) _journeyPage.Show(_world);
+    }
+
+    /// <summary>The game behind the launcher: the one on the pipe, the one inside the launcher, or one running.</summary>
+    Game? OverlayGame()
+    {
+        if (_overlay?.ConnectedGame is Game connected) return connected;
+        if (_embedGame is Game embedded) return embedded;
+        // DSC_OVERLAY_GAME=ds3|ds2|dsr names the game of a preview (screenshots without a game).
+        if (_overlayPreview && Enum.TryParse<Game>(System.Environment.GetEnvironmentVariable("DSC_OVERLAY_GAME"), true, out var preview)) return preview;
+        return _overlayPreview ? null : RunningGame();
+    }
+
+    /// <summary>Over a game, a page that has no place there (Home, Online) is the page the overlay opens on instead.</summary>
+    int InGameRedirect(int index)
+    {
+        if (!_inGame || !NavBar.HiddenInGame.Contains(Pages[index])) return index;
+        int to = Array.IndexOf(Pages, _inGamePage);
+        return to >= 0 && !NavBar.HiddenInGame.Contains(_inGamePage) ? to : Array.IndexOf(Pages, "Character");
+    }
+
+    /// <summary>Remembers the page shown over the game, for the next time F1 brings the launcher up.</summary>
+    void NoteInGamePage(int index)
+    {
+        if (!_inGame) return;
+        _inGamePage = Pages[index];
+        if (NavBar.GroupOf(Pages[index]) != "Settings") _inGameMain = Pages[index];
+    }
+
+    /// <summary>A card over a page whose work waits for the launcher, shown only while the launcher is over a game.</summary>
+    void InGameCover(string pageName, string title, string body)
+    {
+        int index = Array.IndexOf(Pages, pageName);
+        if (index < 0 || index >= _pages.Count) return;
+        var cover = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, Visible = false };
+        cover.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        cover.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.01f, 0.01f, 0.01f, 0.55f) });
+        var center = new CenterContainer();
+        cover.AddChild(center);
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(600, 0) };
+        var box = LauncherTheme.Box(new Color(0.06f, 0.05f, 0.04f, 0.9f), LauncherTheme.Border, 1, 6, 0);
+        box.SetContentMarginAll(32);
+        box.BorderWidthLeft = 3;
+        box.BorderColor = LauncherTheme.AccentDim;
+        card.AddThemeStyleboxOverride("panel", box);
+        center.AddChild(card);
+        var col = Ui.VBox(14);
+        card.AddChild(col);
+        var kicker = Ui.Label("WHILE YOU PLAY", "Caption");
+        kicker.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+        col.AddChild(kicker);
+        var head = Ui.Label(title, "TitleLabel");
+        head.AddThemeFontSizeOverride("font_size", 28);
+        col.AddChild(head);
+        var text = Ui.Label(body, "BodyLabel");
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(text);
+        var row = Ui.HBox(10);
+        row.AddChild(new PadGlyph(PadButton.B));
+        var back = new Button { Text = "BACK TO GAME", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
+        back.Pressed += BackToGame;
+        row.AddChild(back);
+        col.AddChild(row);
+        _pages[index].AddChild(cover);
+        _inGameCovers.Add(cover);
+    }
+
+    const string VeilShader = """
+        shader_type canvas_item;
+        void fragment() {
+            vec2 d = (UV - vec2(0.5)) * vec2(1.0, 1.2);
+            float edge = smoothstep(0.3, 0.8, length(d));
+            float top = 1.0 - smoothstep(0.0, 0.14, UV.y);
+            float a = COLOR.a * (1.0 + 0.2 * edge + 0.12 * top);
+            COLOR = vec4(0.012, 0.010, 0.008, clamp(a, 0.0, 0.93));
+        }
+        """;
 
     [DllImport("user32.dll")]
     static extern bool AllowSetForegroundWindow(int processId);
