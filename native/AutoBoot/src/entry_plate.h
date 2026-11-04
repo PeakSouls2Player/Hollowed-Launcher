@@ -9,6 +9,8 @@ namespace autoboot {
 // The start menu's "Open Launcher" entry, drawn in the look of each game's own menu (launcher_entry.h decides
 // when). Shared by the overlay and test/plate_render.cpp, which draws it over saved frames of the real menus.
 // Every plate carries the launcher's sun, the pad button's glyph and the F1 key cap.
+// With the launcher's menu art cache (menu_style.h) the plate is the game's own menu frame, rule and colours; without it,
+// a drawn look per game.
 namespace plate {
 
 struct Fonts {

@@ -1,0 +1,118 @@
+#include "travel_tabs_draw.h"
+
+#include <cfloat>
+
+#include "menu_style.h"
+#include "overlay_model.h"
+
+namespace autoboot {
+namespace travel_tabs {
+
+namespace {
+
+GameId IdOf(const std::string& game) {
+    return game == "dsr" ? GameId::Dsr : game == "ds2" ? GameId::Ds2 : GameId::Ds3;
+}
+
+void Centred(ImDrawList* dl, ImFont* font, float size, float x0, float x1, float cy, ImU32 col, const char* t) {
+    ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, t);
+    dl->AddText(font, size, ImVec2((x0 + x1 - ts.x) * 0.5f, cy - ts.y * 0.5f), col, t);
+}
+
+}  // namespace
+
+void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
+    const float base = font->FontSize;  // the plate font: 30 px at 1080 lines
+
+    // The strip, in the host game's look: its header piece if the cache has one, else its panel.
+    {
+        const GameId g = v.host;
+        const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
+        const float fs = base * 0.85f, small = base * 0.6f;
+        const float stripH = fs * 1.8f, hintW = fs * 2.4f;
+        const ImVec2 s0(v.list0.x, v.list0.y - stripH - 6 * scale), s1(v.list1.x, v.list0.y - 6 * scale);
+        const menu_style::Style* st = menu_style::Get(v.host == GameId::Dsr ? "dsr" : v.host == GameId::Ds2 ? "ds2" : "ds3");
+        const menu_style::Sprite* header = st ? st->Find("header") : nullptr;
+        if (header) menu_style::Draw(dl, *header, s0, s1, scale);
+        else plate::Panel(dl, g, s0, s1, scale);
+        const float cy = (s0.y + s1.y) * 0.5f;
+        Centred(dl, font, small, s0.x, s0.x + hintW, cy, dim, "LB / Q");
+        Centred(dl, font, small, s1.x - hintW, s1.x, cy, dim, "RB / E");
+        const char* games[3] = {"dsr", "ds2", "ds3"};
+        const float tabW = (s1.x - s0.x - hintW * 2) / 3;
+        for (int i = 0; i < 3; i++) {
+            float x0 = s0.x + hintW + tabW * i, x1 = x0 + tabW;
+            bool on = v.page == games[i];
+            if (on) dl->AddRectFilled(ImVec2(x0 + tabW * 0.25f, s1.y - 7 * scale), ImVec2(x1 - tabW * 0.25f, s1.y - 5 * scale), accent);
+            Centred(dl, font, fs, x0, x1, cy, on ? text : dim, TabCaption(games[i]));
+        }
+    }
+    if (v.native) return;  // the game's own list shows under the strip
+
+    // Another game's page, in that game's look over the list area: title, areas, its lit bonfires, the hints.
+    const GameId g = IdOf(v.page);
+    const menu_style::Style* st = menu_style::Get(v.page);
+    const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
+    const ImU32 headerCol = st && st->header ? st->header : text;
+    const ImVec2 l0 = v.list0, l1 = v.list1;
+    plate::Panel(dl, g, l0, l1, scale);
+    const float k = scale;
+    // Inside the frame art's border (its 9-slice margins), at least the style's padding.
+    const menu_style::Sprite* panelArt = st ? st->Find("panel") : nullptr;
+    float pad = (st && st->paddingPx ? st->paddingPx : 28) * k;
+    if (panelArt && panelArt->slice[0] * k + 8 * k > pad) pad = panelArt->slice[0] * k + 8 * k;
+    const float rowFs = (st && st->fontPx ? st->fontPx : 26) * k, titleFs = (st && st->headerFontPx ? st->headerFontPx : 30) * k;
+    const float rowH = (st && st->rowPx ? st->rowPx : 40) * k, areaH = (st && st->areaRowPx ? st->areaRowPx : 34) * k;
+    const float smallFs = rowFs * 0.8f;
+    float y = l0.y + pad;
+
+    // A middle dot, not a dash: the font atlas holds Latin-1 only.
+    std::string title = std::string("Travel \xC2\xB7 ") + overlay::GameShortTitle(v.page);
+    if (const menu_style::Sprite* header = st ? st->Find("header") : nullptr)
+        menu_style::Draw(dl, *header, ImVec2(l0.x + pad * 0.5f, y - titleFs * 0.25f), ImVec2(l1.x - pad * 0.5f, y + titleFs * 1.35f), k);
+    dl->AddText(font, titleFs, ImVec2(l0.x + pad, y), headerCol, title.c_str());
+    y += titleFs * 1.8f;
+
+    const float footH = smallFs * 2.2f;
+    if (v.rows.empty()) {
+        std::string none = std::string("No lit bonfires in ") + overlay::GameShortTitle(v.page) + " yet.";
+        dl->AddText(font, rowFs, ImVec2(l0.x + pad, y), dim, none.c_str());
+    } else {
+        // Keep the selected bonfire in view.
+        int sel = -1;
+        for (size_t i = 0; i < v.rows.size(); i++)
+            if (!v.rows[i].header && v.rows[i].id == v.selected) sel = static_cast<int>(i);
+        const float bottom = l1.y - pad - footH;
+        int first = 0;
+        auto fits = [&](int from, int to) {
+            float h = 0;
+            for (int i = from; i <= to; i++) h += v.rows[i].header ? areaH : rowH;
+            return y + h <= bottom;
+        };
+        while (sel >= 0 && first < sel && !fits(first, sel)) first++;
+        const menu_style::Sprite* select = st ? st->Find("select") : nullptr;
+        for (int i = first; i < static_cast<int>(v.rows.size()); i++) {
+            const Row& r = v.rows[i];
+            float h = r.header ? areaH : rowH;
+            if (y + h > bottom) break;
+            if (i == sel) {
+                ImVec2 a(l0.x + pad * 0.6f, y), b(l1.x - pad * 0.6f, y + h);
+                if (select && select->height > 30) {
+                    menu_style::Draw(dl, *select, a, b, k);  // DS2's glowing bar behind the row
+                } else {
+                    dl->AddRectFilled(a, b, IM_COL32(255, 255, 255, 24));
+                    if (select) menu_style::Draw(dl, *select, ImVec2(a.x, b.y - 5 * k), ImVec2(b.x, b.y), k * 0.5f);  // DS3's ember line
+                    else dl->AddRectFilled(ImVec2(a.x, b.y - 2 * k), ImVec2(b.x, b.y), accent);
+                }
+            }
+            float size = r.header ? smallFs : rowFs;
+            float x = l0.x + pad + (r.header ? 0 : pad * 1.2f);
+            dl->AddText(font, size, ImVec2(x, y + (h - size) * 0.5f), r.header ? dim : text, r.text.c_str());
+            y += h;
+        }
+    }
+    dl->AddText(font, smallFs, ImVec2(l0.x + pad, l1.y - pad - smallFs * 1.2f), dim, "A / Enter  Travel      B / Esc  Back      LB / RB  Game");
+}
+
+}  // namespace travel_tabs
+}  // namespace autoboot

@@ -33,6 +33,7 @@
 #include "selftest.h"
 #include "shutdown.h"
 #include "travel_tabs.h"
+#include "menu_style.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -344,6 +345,12 @@ static bool InitImGui(IDXGISwapChain* chain) {
 
     if (!ImGui_ImplWin32_Init(g_hwnd) || !ImGui_ImplDX11_Init(g_device, g_context)) return false;
     g_wndProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(WndProc)));
+    {
+        // Each game's own menu art (menu_style.h): [overlay] menu_style_dir, written by the launcher for Collection play.
+        wchar_t dir[MAX_PATH] = {};
+        GetPrivateProfileStringW(L"overlay", L"menu_style_dir", L"", dir, MAX_PATH, SiblingPath(L"dscboot.ini").c_str());
+        menu_style::Init(dir, g_device);
+    }
     {
         // The launcher's sun for the start menu entry (entry_plate.h).
         int size = 0;

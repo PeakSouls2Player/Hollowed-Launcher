@@ -12,6 +12,7 @@
 #include "log.h"
 #include "memory.h"
 #include "pipe.h"
+#include "travel_tabs_draw.h"
 #include "travel_tabs_model.h"
 
 namespace autoboot {
@@ -191,61 +192,15 @@ bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool
 
 void Draw(const overlay::Model& model, const plate::Fonts& fonts, float scale, ImVec2 display) {
     if (!g_tabs) return;
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
-    ImFont* font = fonts.body ? fonts.body : ImGui::GetFont();
-    const float fs = font->FontSize * 0.8f, small = font->FontSize * 0.6f;
-    const ImVec2 l0(g_list[0] * display.x, g_list[1] * display.y), l1(g_list[2] * display.x, g_list[3] * display.y);
-    const ImU32 text = plate::TextColor(g_game), dim = plate::DimColor(g_game), accent = plate::AccentColor(g_game);
-
-    // The tab strip on the list's top edge: DS1 | DS2 | DS3, the shown page marked, with the paging buttons.
-    const char* games[3] = {"dsr", "ds2", "ds3"};
-    const float stripH = fs * 1.6f, hintW = fs * 2.2f;
-    const ImVec2 s0(l0.x, l0.y - stripH - 4 * scale), s1(l1.x, l0.y - 4 * scale);
-    plate::Panel(dl, g_game, s0, s1, scale);
-    auto centred = [&](float size, float x0, float x1, float cy, ImU32 col, const char* t) {
-        ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, t);
-        dl->AddText(font, size, ImVec2((x0 + x1 - ts.x) * 0.5f, cy - ts.y * 0.5f), col, t);
-    };
-    const float cy = (s0.y + s1.y) * 0.5f;
-    centred(small, s0.x, s0.x + hintW, cy, dim, "LB / Q");
-    centred(small, s1.x - hintW, s1.x, cy, dim, "RB / E");
-    const float tabW = (s1.x - s0.x - hintW * 2) / 3;
-    for (int i = 0; i < 3; i++) {
-        float x0 = s0.x + hintW + tabW * i, x1 = x0 + tabW;
-        bool on = g_tabs->PageGame() == games[i];
-        if (on) dl->AddRectFilled(ImVec2(x0 + 6 * scale, s1.y - 4 * scale), ImVec2(x1 - 6 * scale, s1.y - 2 * scale), accent);
-        centred(fs, x0, x1, cy, on ? text : dim, TabCaption(games[i]));
-    }
-    if (g_tabs->NativePage()) return;  // the game's own list shows under the strip
-
-    // Another game's page: its lit bonfires by area over the list area.
-    plate::Panel(dl, g_game, l0, l1, scale);
-    const float pad = 16 * scale, rowH = fs * 1.35f, footH = small * 2.0f;
-    std::vector<Row> rows = g_tabs->Rows(model);
-    std::string game = g_tabs->PageGame();
-    if (rows.empty()) {
-        std::string none = std::string("No lit bonfires in ") + overlay::GameShortTitle(game) + " yet.";
-        dl->AddText(font, fs, ImVec2(l0.x + pad, l0.y + pad), dim, none.c_str());
-    } else {
-        int visible = static_cast<int>((l1.y - l0.y - pad * 2 - footH) / rowH);
-        int sel = -1;
-        for (size_t i = 0; i < rows.size(); i++)
-            if (!rows[i].header && rows[i].id == g_tabs->Selected()) sel = static_cast<int>(i);
-        int first = 0;
-        if (sel >= visible) first = sel - visible + 1;
-        for (int i = first; i < static_cast<int>(rows.size()) && i < first + visible; i++) {
-            float y = l0.y + pad + (i - first) * rowH;
-            const Row& r = rows[i];
-            if (i == sel) {
-                dl->AddRectFilled(ImVec2(l0.x + pad * 0.5f, y), ImVec2(l1.x - pad * 0.5f, y + rowH), (accent & 0x00FFFFFF) | 0x50000000);
-                dl->AddRectFilled(ImVec2(l0.x + pad * 0.5f, y), ImVec2(l0.x + pad * 0.5f + 3 * scale, y + rowH), accent);
-            }
-            float size = r.header ? small : fs;
-            float x = l0.x + pad + (r.header ? 0 : pad);
-            dl->AddText(font, size, ImVec2(x, y + (rowH - size) * 0.5f), r.header ? dim : text, r.text.c_str());
-        }
-    }
-    dl->AddText(font, small, ImVec2(l0.x + pad, l1.y - footH), dim, "A / Enter: travel      B / Esc: back");
+    PageView v;
+    v.host = g_game;
+    v.page = g_tabs->PageGame();
+    v.native = g_tabs->NativePage();
+    if (!v.native) v.rows = g_tabs->Rows(model);
+    v.selected = g_tabs->Selected();
+    v.list0 = ImVec2(g_list[0] * display.x, g_list[1] * display.y);
+    v.list1 = ImVec2(g_list[2] * display.x, g_list[3] * display.y);
+    DrawTabs(ImGui::GetForegroundDrawList(), v, fonts.body ? fonts.body : ImGui::GetFont(), scale);
 }
 
 }  // namespace travel_tabs

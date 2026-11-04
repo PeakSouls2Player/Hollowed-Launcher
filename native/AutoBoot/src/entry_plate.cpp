@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "entry_sun.h"
+#include "menu_style.h"
 
 namespace autoboot {
 namespace plate {
@@ -51,6 +52,34 @@ void Ground(ImDrawList* dl, const Look& look, ImVec2 p0, ImVec2 p1, float roundi
                 0, 1.0f);
 }
 
+const char* Key(GameId game) { return game == GameId::Dsr ? "dsr" : game == GameId::Ds2 ? "ds2" : "ds3"; }
+
+// The game's own menu art for a plate or panel, when the cache has it: the frame over p0..p1, and the game's rule along
+// the bottom (DS3 the ember line under its selection, DSR its bronze rule, DS2 its small trim). False: no frame art.
+bool ArtGround(ImDrawList* dl, GameId game, ImVec2 p0, ImVec2 p1, float scale, bool rule) {
+    const menu_style::Style* st = menu_style::Get(Key(game));
+    const menu_style::Sprite* panel = st ? st->Find("panel") : nullptr;
+    if (!panel) return false;
+    menu_style::Draw(dl, *panel, p0, p1, scale);
+    if (!rule) return true;
+    float w = p1.x - p0.x;
+    if (game == GameId::Ds2) {
+        if (const auto* trim = st->Find("trim")) {
+            float tw = trim->width * scale * 0.8f, th = trim->height * scale * 0.8f, cx = (p0.x + p1.x) * 0.5f;
+            menu_style::Draw(dl, *trim, ImVec2(cx - tw * 0.5f, p1.y - th * 0.55f), ImVec2(cx + tw * 0.5f, p1.y + th * 0.45f), scale);
+        }
+    } else if (const auto* line = st->Find(game == GameId::Dsr ? "bar" : "select")) {
+        float th = (game == GameId::Dsr ? 5.0f : 4.0f) * scale;
+        menu_style::Draw(dl, *line, ImVec2(p0.x + w * 0.04f, p1.y - th - 2 * scale), ImVec2(p1.x - w * 0.04f, p1.y - 2 * scale), scale * 0.5f);
+    }
+    return true;
+}
+
+ImU32 ArtText(GameId game, ImU32 fallback) {
+    const menu_style::Style* st = menu_style::Get(Key(game));
+    return st && st->text ? st->text : fallback;
+}
+
 }  // namespace
 
 Anchor DefaultAnchor(GameId game) {
@@ -62,14 +91,20 @@ Anchor DefaultAnchor(GameId game) {
 }
 
 void Panel(ImDrawList* dl, GameId game, ImVec2 p0, ImVec2 p1, float scale) {
+    if (ArtGround(dl, game, p0, p1, scale, false)) return;
     const Look look = LookFor(game);
     Ground(dl, look, p0, p1, look.kind == Look::Ds2 ? 8.0f * scale : 0.0f, scale);
 }
 
-ImU32 TextColor(GameId game) { return LookFor(game).text; }
-ImU32 DimColor(GameId game) { return LookFor(game).glyphRim; }
+ImU32 TextColor(GameId game) { return ArtText(game, LookFor(game).text); }
+ImU32 DimColor(GameId game) {
+    const menu_style::Style* st = menu_style::Get(Key(game));
+    return st && st->textDim ? st->textDim : LookFor(game).glyphRim;
+}
 
 ImU32 AccentColor(GameId game) {
+    if (const menu_style::Style* st = menu_style::Get(Key(game)))
+        if (st->accent) return st->accent;
     switch (game) {
         case GameId::Dsr: return Rgba(214, 196, 150);  // DSR's pale gold selection
         case GameId::Ds2: return Rgba(226, 168, 78);   // DS2's lit medallion amber
@@ -93,7 +128,10 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
     const char* key = "F1";
 
     // Layout, left to right: [sun] label  (L)  [F1]
-    const float padX = 12.0f * scale, padY = 6.0f * scale, gap = 9.0f * scale;
+    // The game's own frame (menu_style.h) has a border of its own: a little more room inside it.
+    const menu_style::Style* artStyle = menu_style::Get(Key(game));
+    const bool artFrame = artStyle && artStyle->Find("panel");
+    const float padX = (artFrame ? 18.0f : 12.0f) * scale, padY = (artFrame ? 8.0f : 6.0f) * scale, gap = 9.0f * scale;
     const float sunSize = fs * 1.35f;
     const ImVec2 labelSize = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, label);
     const float glyphR = fs * 0.40f;
@@ -109,8 +147,10 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
     const float cy = p0.y + h * 0.5f;
     const float rounding = capsule ? h * 0.5f : look.rounding;
 
-    Ground(dl, look, p0, p1, rounding, scale);
-    if (look.kind == Look::Ds3) {
+    const bool art = ArtGround(dl, game, p0, p1, scale, true);
+    if (!art) Ground(dl, look, p0, p1, rounding, scale);
+    const ImU32 textCol = ArtText(game, look.text);
+    if (!art && look.kind == Look::Ds3) {
         // The ember line DS3 draws under its selected entry, fading to the right.
         float y = p1.y - 4.0f * scale;
         dl->AddRectFilledMultiColor(ImVec2(p0.x + 4 * scale, y), ImVec2(p0.x + w * 0.75f, y + 1.5f * scale),
@@ -137,7 +177,7 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
     // The label, in the game's serif.
     ImVec2 lp(x, cy - labelSize.y * 0.5f);
     if (look.kind == Look::Ds2) dl->AddText(font, fs, ImVec2(lp.x + 1.5f * scale, lp.y + 1.5f * scale), Rgba(0, 0, 0, 0.8f), label);
-    dl->AddText(font, fs, lp, look.text, label);
+    dl->AddText(font, fs, lp, textCol, label);
     x += labelSize.x + gap * 1.6f;
 
     // The pad button: a ring with its letter, as the games draw their button prompts.
@@ -151,7 +191,7 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
     // The keyboard hint: a small key cap.
     ImVec2 k0(x, cy - keyH * 0.5f), k1(x + keyW, cy + keyH * 0.5f);
     dl->AddRect(k0, k1, look.keyRim, 2.0f * scale, 0, 1.0f);
-    dl->AddText(font, small, ImVec2(k0.x + (keyW - keyText.x) * 0.5f, k0.y + (keyH - keyText.y) * 0.5f), look.text, key);
+    dl->AddText(font, small, ImVec2(k0.x + (keyW - keyText.x) * 0.5f, k0.y + (keyH - keyText.y) * 0.5f), textCol, key);
     return ImVec4(p0.x, p0.y, p1.x, p1.y);
 }
 
