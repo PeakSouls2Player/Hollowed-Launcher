@@ -23,6 +23,8 @@ public sealed class OverlayProtocolTests
         Assert.Null(OverlayProtocol.Parse("selftest\tkey"));
         Assert.Equal(new OverlayEvent.PanelChanged(true), OverlayProtocol.Parse("overlay\topen"));
         Assert.Equal(new OverlayEvent.TravelRequested(Game.Ds2, 10670000), OverlayProtocol.Parse("travel\tds2\t10670000\r"));
+        // DS3's Firelink Shrine is bonfire 0.
+        Assert.Equal(new OverlayEvent.TravelRequested(Game.Ds3, 0), OverlayProtocol.Parse("travel\tds3\t0"));
         Assert.IsType<OverlayEvent.OpenLauncher>(OverlayProtocol.Parse("open_launcher"));
         Assert.Equal(new OverlayEvent.OpenCodex(""), OverlayProtocol.Parse("open_codex"));
         Assert.Equal(new OverlayEvent.OpenCodex("Siegward of Catarina"), OverlayProtocol.Parse("open_codex\tSiegward of Catarina\r"));
@@ -45,6 +47,7 @@ public sealed class OverlayProtocolTests
     [InlineData("hello\tds4\t1")]
     [InlineData("travel\tds2\tabc")]
     [InlineData("travel\tds2")]
+    [InlineData("travel\tds2\t-1")]
     [InlineData("something_new\t1")]
     public void Parse_IgnoresWhatItDoesNotKnow(string line) => Assert.Null(OverlayProtocol.Parse(line));
 

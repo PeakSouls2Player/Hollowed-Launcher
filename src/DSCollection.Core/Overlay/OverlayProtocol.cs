@@ -92,8 +92,10 @@ public static class OverlayProtocol
                     long.TryParse(At(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out var hwnd) ? hwnd : 0);
             case "overlay":
                 return new OverlayEvent.PanelChanged(At(1) == "open");
-            case "travel" when ParseGame(At(1)) is { } target && Int(2) != 0:
-                return new OverlayEvent.TravelRequested(target, Int(2));
+            // 0 is a real bonfire (DS3's Firelink Shrine is BonfireWarpParam row 0); only a missing or negative id is refused.
+            case "travel" when ParseGame(At(1)) is { } target
+                               && int.TryParse(At(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var bonfire) && bonfire >= 0:
+                return new OverlayEvent.TravelRequested(target, bonfire);
             case "open_launcher":
                 return new OverlayEvent.OpenLauncher();
             case "open_codex":
