@@ -299,8 +299,11 @@ bool DoIf(HWND hwnd, const Press& p) {
     return true;
 }
 
-// One D-pad press through the fake pad the boot driver uses (hooked XInputGetState: pad 0 reads as connected while
-// present). False when no XInput DLL could be hooked.
+}  // namespace
+
+// One press (a D-pad button here; any XInput button for dscboot.ini [test] after_world, dllmain.cpp) through the fake
+// pad the boot driver uses (hooked XInputGetState: pad 0 reads as connected while present). False when no XInput DLL
+// could be hooked.
 bool PadTap(WORD button) {
     std::string log;
     if (xinput::InstallHooks(log) == 0) return false;
@@ -314,6 +317,8 @@ bool PadTap(WORD button) {
     embed::HoldFocusForBoot(false);
     return true;
 }
+
+namespace {
 
 // self_test_weapon_write=1: moves the active weapon slot of one hand to the next of its three (0 -> 1 -> 2 -> 0) by
 // writing PlayerGameData's ChrAsm index, the way Select writes the selected spell. `what` gets "slot a -> b, holds

@@ -41,6 +41,8 @@ The launcher writes this file next to the DLL (`AutoBootSettings.ToIni`). You ca
 
 `[save]` (`src/saveredirect.h`, test kits): `redirect` = a file: the game's own save (DSR `DRAKS0005.sl2`, DS2 `DS2SOFS0000.sl2`, or `match` = a file name) is opened, probed, listed, moved, copied and deleted at that file instead (kernelbase `CreateFileW/A`, `CreateFile2`, `GetFileAttributes(Ex)W/A`, `FindFirstFile(Ex)W`, `DeleteFileW`, `MoveFileExW`, `ReplaceFileW`, `CopyFileExW` hooked); a path whose file name starts with the save's name (`DRAKS0005.sl2.bak`) maps to the file plus the same suffix. Every rewrite is logged (`saveredirect:`). Off when the key is absent. Asked for and not in place = the DLL closes the game, so the real save is not played. Test: `test/fakesave.cpp` (stands in for DSR; `off` checks nothing is redirected without the key). Not yet seen in a real DSR or DS2 run: check dscboot.log for `saveredirect: CreateFileW` lines at the title before loading a character.
 
+`[test]` (`src/dllmain.cpp`, in-world smoke tests): `after_world` = XInput buttons (`RB`; a comma list is pressed in turn), off when absent or empty: after `RESULT ok` the DLL waits `after_world_delay_ms` (3000), then presses the list `after_world_repeat` (1) times, `after_world_gap_ms` (2500) apart, each a 160 ms press through the boot driver's fake pad (`casts::PadTap`); it logs `test: tap RB #n` per press and `test: done`.
+
 Press Esc or any pad button to take over at any time.
 
 The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the

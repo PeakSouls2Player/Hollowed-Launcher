@@ -113,6 +113,43 @@ static std::vector<WORD> ParseList(const std::string& text, Parse parse, const c
     return out;
 }
 
+// dscboot.ini [test], for in-world smoke tests (off unless after_world names a button): after RESULT ok, wait
+// after_world_delay_ms (3000), then press the after_world XInput buttons (e.g. RB; a comma list is pressed in turn)
+// after_world_repeat times (1), after_world_gap_ms (2500) apart, each through casts::PadTap (the boot's fake pad, present
+// only for the press). Logs "test: tap RB #n" per press and "test: done".
+static void AfterWorldTaps() {
+    std::wstring ini = SiblingPath(L"dscboot.ini");
+    wchar_t buf[256] = {};
+    GetPrivateProfileStringW(L"test", L"after_world", L"", buf, 256, ini.c_str());
+    std::vector<std::pair<std::string, WORD>> taps;
+    std::string list;
+    for (wchar_t* p = buf; *p; p++) list.push_back(static_cast<char>(*p));
+    for (const auto& b : ParseList(list, xinput::ParseButton, "after_world button")) {
+        const char* name = nullptr;
+        for (const char* n : {"A", "B", "X", "Y", "LB", "RB", "START", "BACK", "LS", "RS", "UP", "DOWN", "LEFT", "RIGHT"})
+            if (xinput::ParseButton(n) == b) { name = n; break; }
+        taps.emplace_back(name ? name : "?", b);
+    }
+    if (taps.empty()) return;
+    DWORD delay = GetPrivateProfileIntW(L"test", L"after_world_delay_ms", 3000, ini.c_str());
+    DWORD repeat = GetPrivateProfileIntW(L"test", L"after_world_repeat", 1, ini.c_str());
+    DWORD gap = GetPrivateProfileIntW(L"test", L"after_world_gap_ms", 2500, ini.c_str());
+    Log("test: after_world %s x%lu after %lums, %lums apart", list.c_str(), repeat, delay, gap);
+    Sleep(delay);
+    int n = 0;
+    for (DWORD r = 0; r < repeat; r++) {
+        for (const auto& [name, button] : taps) {
+            if (n && gap) Sleep(gap);
+            if (ShuttingDown()) { Log("test: the game is closing; stopped after %d tap(s)", n); return; }
+            n++;
+            if (casts::PadTap(button)) Log("test: tap %s #%d", name.c_str(), n);
+            else Log("test: tap %s #%d FAILED (no XInput DLL hooked)", name.c_str(), n);
+        }
+    }
+    if (!overlay::Enabled()) xinput::RemoveHooks();
+    Log("test: done");
+}
+
 // Defaults per game, used when the ini does not say. DS2 says "Press Start" on its title.
 static Config LoadConfig(GameId game) {
     Config c;
@@ -581,6 +618,7 @@ static DWORD WINAPI Run(LPVOID) {
     // The overlay reads the pad and blocks game input through the same hooks, so they stay.
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);
+    if (strcmp(result, "ok") == 0 && c.autoload) AfterWorldTaps();  // [test] after_world: off unless set
     return 0;
 }
 

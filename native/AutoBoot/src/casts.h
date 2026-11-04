@@ -22,6 +22,10 @@ namespace casts {
 bool Enabled();
 DWORD WINAPI Run(LPVOID);
 
+// One XInput button press (160 ms) through the boot driver's fake pad, wherever the real foreground is; false when no
+// XInput DLL could be hooked. Also used by dscboot.ini [test] after_world (dllmain.cpp).
+bool PadTap(WORD button);
+
 // Pure logic, shared with the offline test.
 double AttunementFactor(int attunement);
 int MaxCasts(int standardCasts, int attunement);
