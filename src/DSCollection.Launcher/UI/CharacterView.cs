@@ -643,8 +643,11 @@ public partial class CharacterView : SubViewportContainer
         if (_bonfire != null) _stage.Position = BonfireScene.SeatPosition with { Y = -LowestPoint() };
         FadeIn();
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.
-        SetStatus(character.Notes.Count > 0 ? string.Join("\n", character.Notes.Take(3)) : _hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset");
+        SetStatus(Caption ?? (character.Notes.Count > 0 ? string.Join("\n", character.Notes.Take(3)) : _hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset"));
     }
+
+    /// <summary>A fixed caption for every character shown (the Appearance page's), in place of the stage's own notes.</summary>
+    public string? Caption { get; set; }
 
     /// <summary>
     /// Shows assembled figures (a fight of armoured humans, a Codex NPC) centred and framed full length to fit them

@@ -7,6 +7,7 @@ using DSCollection.Launcher.UI.Shell;
 using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 using Look = DSCollection.Launcher.Model.Models.Appearance;
+using Rgb = DSCollection.Launcher.Model.Models.Rgb;
 using Part = DSCollection.Core.Games.Looks.Ds3Look.Part;
 
 namespace DSCollection.Launcher.UI.Looks;
@@ -16,7 +17,8 @@ namespace DSCollection.Launcher.UI.Looks;
 /// not. Each world keeps its own face, hair, colours and body in its own save (the save writers never touch them), so
 /// this page edits one world at a time and writes only that world's look, after a backup, while the game is closed.
 /// DS3 is previewed live on the stage (its face is built from parts the launcher draws). DS1 and DS2 make faces with
-/// FaceGen, which the launcher does not draw: their choices are the games' own creator presets, seen in game.
+/// FaceGen, which the launcher does not draw: their choices are the games' own creator presets, seen in game, and the
+/// stage shows the nearest look in DS3's parts (sex, hair, colours, beard), so it still answers every change.
 /// Pad: up/down move, left/right change, A steps forward, X undoes, Y changes world, the Save button seals the look.
 /// </summary>
 public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
@@ -37,7 +39,8 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
 
     CharacterView _stage = null!;
     VBoxContainer _rows = null!;
-    Label _who = null!, _title = null!, _note = null!, _status = null!;
+    Label _who = null!, _title = null!, _status = null!;
+    string _noteText = "";
     Button _save = null!, _undo = null!;
     readonly Dictionary<Game, Button> _tabs = new();
     readonly List<LookStepper> _steppers = [];
@@ -112,9 +115,6 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         scroll.AddChild(_rows);
         right.AddChild(scroll);
 
-        _note = Wrap("", "DimLabel");
-        right.AddChild(_note);
-
         var actions = Ui.HBox(10);
         actions.Alignment = BoxContainer.AlignmentMode.End;
         _status = Wrap("", "BodyLabel");
@@ -173,7 +173,9 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         int gen = ++_generation;
         var ch = _roster?.Of(_world);
         _character = ch;
-        _stage.SetPresentation(_world);
+        // Every world is drawn with DS3's parts here: they are the only faces the launcher can build and recolour.
+        _stage.SetPresentation(Game.Ds3);
+        _stage.Caption = _world == Game.Ds3 ? "Shown live" : "Close match in Dark Souls III's parts · the game draws its own face";
         // The world's own stage light (as on the Character page), not its glow colour: that washed the whole figure orange.
         _stage.ApplyMood(Mood.For(_world), 0.6f);
         if (ch == null)
@@ -217,7 +219,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         if (_rows == null) return;
         _rows.QueueFreeChildren();
         _steppers.Clear();
-        _note.Text = "";
+        _noteText = "";
         if (_edit == null)
         {
             if (_character != null) _rows.AddChild(Wrap($"This {WorldStyle.For(_world).Title} save's look could not be read as the launcher knows it, so it is left alone here. Change it in the game.", "ItalicLabel"));
@@ -229,6 +231,8 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         else if (_edit.Ds2 is { } d2) Ds2Lines(d2);
         var accent = LauncherTheme.Accent.Lerp(WorldStyle.For(_world).Glow, 0.35f);
         foreach (var s in _steppers) s.Accent = accent;
+        // The footnote follows the last line (not pinned to the bottom), so it never crowds a row or floats in a gap.
+        if (_noteText.Length > 0) _rows.AddChild(Ui.Margin(Wrap(_noteText, "DimLabel"), 2, 16, 0, 4));
         PaintActions();
     }
 
@@ -257,16 +261,24 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     {
         var list = swatches.ToList();
         int at = list.FindIndex(s => s.Color == current);
-        if (at < 0) { list.Insert(0, new LookSwatch("Your own", current)); at = 0; }
+        if (at < 0)
+        {
+            // The save's own shade (the game's creator mixes freely): named after the nearest swatch.
+            var near = swatches.Count == 0 ? null : swatches.MinBy(s => Distance(s.Color, current));
+            list.Insert(0, new LookSwatch(near == null ? "As saved" : $"{near.Name} (as saved)", current));
+            at = 0;
+        }
         Line(name, list.Select(s => new LookStepper.Choice(s.Name, ToColor(s.Color))).ToList(), at, i => set(list[i].Color), hint);
     }
 
-    /// <summary>A list line: "Your own" first when the save holds a value the list lacks (kept as it is).</summary>
+    static int Distance(LookColor a, LookColor b) => (a.R - b.R) * (a.R - b.R) + (a.G - b.G) * (a.G - b.G) + (a.B - b.B) * (a.B - b.B);
+
+    /// <summary>A list line: "As saved" first when the save holds a value the list lacks (kept as it is).</summary>
     void ListLine(string name, IReadOnlyList<int> values, Func<int, string> label, int current, Action<int> set, string? hint = null)
     {
         var list = values.ToList();
         if (!list.Contains(current)) list.Insert(0, current);
-        Line(name, list.Select(v => C(values.Contains(v) ? label(v) : "Your own")).ToList(), list.IndexOf(current), i => set(list[i]), hint);
+        Line(name, list.Select(v => C(values.Contains(v) ? label(v) : "As saved")).ToList(), list.IndexOf(current), i => set(list[i]), hint);
     }
 
     void Ds3Lines(Ds3Look l)
@@ -291,7 +303,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
                 int pick = t < 0 ? i - 1 : i;
                 if (pick >= 0) l.ApplyTemplate(templates[pick]);
                 Callable.From(Rebuild).CallDeferred();
-            }, "The creator's origins; your own sculpt stays until you pick one");
+            }, "Origins from the creator");
         }
         ColorLine("Skin", l.ColorOf(Part.Face), LookCatalog.Skin, c => l.SetColor(Part.Face, c));
 
@@ -311,7 +323,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
 
         Section("EYES");
         ColorLine("Eye color", l.ColorOf(Part.EyeL), LookCatalog.Eyes, c => { l.SetColor(Part.EyeL, c); l.SetColor(Part.EyeR, c); });
-        _note.Text = "Shown live. Fine sculpting (nose, jaw, cheeks) stays as you made it in the game.";
+        _noteText = "Fine sculpting (nose, jaw, cheeks) stays as you made it in the game.";
     }
 
     void DsrLines(DsrLook l)
@@ -336,16 +348,19 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
                 int pick = t < 0 ? i - 1 : i;
                 if (pick >= 0) l.ApplyTemplate(templates[pick]);
                 Callable.From(Rebuild).CallDeferred();
-            }, "Dark Souls' face types, with their skin");
+            }, "Face types, with their skin");
         }
         Section("HAIR");
         var hairNames = l.IsMale ? LookCatalog.DsrMaleHair : LookCatalog.DsrFemaleHair;
         int hi = DsrLook.HairIndex(l.Sex, l.Hair);
-        Line("Hairstyle", hairNames.Select(C).ToList(), hi < 0 ? 0 : hi, i => l.Hair = DsrLook.HairFor(l.Sex, i));
+        var hairChoices = hairNames.Select(C).ToList();
+        if (hi < 0) hairChoices.Insert(0, C("As saved"));
+        int savedHair = l.Hair;
+        Line("Hairstyle", hairChoices, hi < 0 ? 0 : hi, i => l.Hair = hi < 0 ? (i == 0 ? savedHair : DsrLook.HairFor(l.Sex, i - 1)) : DsrLook.HairFor(l.Sex, i));
         ColorLine("Hair color", l.HairTint, LookCatalog.Hair, c => l.HairTint = c);
         Section("EYES");
         ColorLine("Eye color", l.EyeTint, LookCatalog.Eyes, c => l.EyeTint = c);
-        _note.Text = "Dark Souls draws its faces with FaceGen, which the launcher can't show: you'll see this look in the game.";
+        _noteText = "Dark Souls builds faces with FaceGen, which only the game can draw: the face type shows in game, the rest is previewed here.";
     }
 
     void Ds2Lines(Ds2Look l)
@@ -368,7 +383,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         if (l.IsMale) ListLine("Beard", LookCatalog.Ds2Beards, v => v == Ds2Look.NoBeard ? "None" : $"Style {v + 1}", l.Beard, v => l.Beard = v);
         Section("EYES");
         ColorLine("Eye color", l.EyeTint, LookCatalog.Eyes, c => l.EyeTint = c);
-        _note.Text = "Dark Souls II draws its faces with FaceGen, which the launcher can't show: you'll see this look in the game. Your face's sculpt is kept.";
+        _noteText = "Dark Souls II builds faces with FaceGen, which only the game can draw: your face's sculpt is kept and shows in game.";
     }
 
     // ---------------------------------------------------------------------------------------------------- editing
@@ -379,7 +394,6 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     {
         _status.Text = "";
         PaintActions();
-        if (_world != Game.Ds3) return;
         // Coalesce quick steps into one rebuild of the model.
         _previewTimer = GetTree().CreateTimer(0.18);
         var mine = _previewTimer;
@@ -394,18 +408,55 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         _save.Text = _busy ? "Saving…" : "Save appearance";
     }
 
-    /// <summary>Shows the edited look on the stage (DS3's parts), or the saved character as it is (DS1, DS2).</summary>
+    /// <summary>Shows the edited look on the stage in DS3's parts: exactly for DS3, the nearest match for DS1 and DS2.</summary>
     void Preview()
     {
         if (_character == null || !IsVisibleInTree()) return;
-        if (_edit?.Ds3 is { } d3) Look.Preview(_character.Character, Look.FromDs3Look(d3), _savedRender);
+        var look = _edit switch
+        {
+            { Ds3: { } d3 } => Look.FromDs3Look(d3),
+            { Dsr: { } d1 } => Nearest(d1),
+            { Ds2: { } d2 } => Nearest(d2),
+            _ => null,
+        };
+        if (look != null) Look.Preview(_character.Character, look, _savedRender);
         _stage.ShowCharacter(_character);
+    }
+
+    static Rgb ToRgb(LookColor c) => new(c.R, c.G, c.B);
+
+    /// <summary>A DS3 hair for the n-th style of another game's list (0 = shaved): DS3's base styles in order.</summary>
+    static int Ds3HairFor(int n, bool shavedFirst) => shavedFirst && n == 0 ? 0 : LookCatalog.Ds3Hair[2 + (shavedFirst ? n - 1 : n) % 11];
+
+    /// <summary>DSR's look in DS3's parts: sex, hairstyle by its place in the list, hair and eye colours, no beard.</summary>
+    static Look Nearest(DsrLook l)
+    {
+        var hair = ToRgb(l.HairTint);
+        int i = Math.Max(0, DsrLook.HairIndex(l.Sex, l.Hair));
+        return Look.Default with
+        {
+            Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: true), Beard = 0,
+            HairColor = hair, BrowColor = hair, BeardColor = hair, EyeLColor = ToRgb(l.EyeTint), EyeRColor = ToRgb(l.EyeTint),
+        };
+    }
+
+    /// <summary>DS2's look in DS3's parts: sex, hairstyle and brows by their place, beard or none, the colours.</summary>
+    static Look Nearest(Ds2Look l)
+    {
+        int i = Math.Max(0, Array.IndexOf(Ds2Look.HairsFor(l.IsMale), l.Hair));
+        return Look.Default with
+        {
+            Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: false),
+            Brow = Math.Clamp(l.Brow + 1, 1, 16), Beard = !l.IsMale || l.Beard == Ds2Look.NoBeard ? 0 : 1 + l.Beard % 11,
+            HairColor = ToRgb(l.HairTint), BrowColor = ToRgb(l.BrowTint), BeardColor = ToRgb(l.BeardTint),
+            EyeLColor = ToRgb(l.EyeTint), EyeRColor = ToRgb(l.EyeTint),
+        };
     }
 
     /// <summary>Puts the saved look back on the character, so other pages never show an unsaved one.</summary>
     void DropPreview()
     {
-        if (_character != null && _world == Game.Ds3) Look.Preview(_character.Character, null, _savedRender);
+        if (_character != null) Look.Preview(_character.Character, null, _savedRender);
     }
 
     void Undo()

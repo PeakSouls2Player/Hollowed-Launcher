@@ -47,6 +47,10 @@ public partial class LookStepper : Button
         _hint = Ui.Label(hint ?? "", "DimLabel");
         _hint.AddThemeFontSizeOverride("font_size", 13);
         _hint.Visible = hint != null;
+        // A long hint trims rather than pushing the chevrons along.
+        _hint.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _hint.CustomMinimumSize = new Vector2(1, 0);
+        _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
         names.AddChild(_hint);
         row.AddChild(names);
