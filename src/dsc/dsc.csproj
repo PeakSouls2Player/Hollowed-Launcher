@@ -29,7 +29,7 @@
     <None Include="..\..\data\items\*.tsv" LinkBase="data\items" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\items\standard\item-standard.tsv" LinkBase="data\items\standard" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- dsc difficulty: area tiers and the SpEffect paramdefs the writer reads. -->
-    <None Include="..\..\data\difficulty\*.tsv;..\..\data\difficulty\*.bin" LinkBase="data\difficulty" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\data\difficulty\*.tsv;..\..\data\difficulty\*.bin;..\..\data\difficulty\*.txt" LinkBase="data\difficulty" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\paramdefs\DS1R\SpEffect.xml" LinkBase="data\ref\paramdefs\DS1R" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\paramdefs\DS3\SpEffectParam.xml" LinkBase="data\ref\paramdefs\DS3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\data\ref\paramdefs\DS2S\CHR_PARAM.xml" LinkBase="data\ref\paramdefs\DS2S" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

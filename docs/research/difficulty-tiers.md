@@ -146,3 +146,17 @@ entries carried one. The popup does not draw text.
 - See the colour tags and the banner in game once (DSR and DS3), then turn colour on.
 - DS2: see HP, damage and the banner in game once (one slot).
 - DSR bonfire flags, Travel (owned by the auto-boot work).
+
+## Status screen tier (2026-11-04)
+
+Michael asked for the cross-game tier on each game's player stats screen. The "Level" label becomes "Level (Tier N)"
+for any preset but Off, with the character's tier (the number beside it is still the game's own level):
+
+- DSR: Menu_general_text 101013 in msg\ENGLISH\menu.msgbnd.dcx (both copies of the FMG). GearPort's out\dsr has no
+  menu.msgbnd, so DsrStatsLabelWriter writes one there from the install's stock file and takes it out for Off; it is
+  listed in ModSources.DsrReplacesStock so the session mount links it.
+- DS3: FDP_メニューテキスト 10200 in msg\engus\menu_dlc2.msgbnd.dcx of the last me3 package (Bonfire's ds3-build),
+  through DifficultyWriter's ledger like the area names.
+- DS2: the label's FMG is still to be found (ingamemenu.fmg is the likely one); `dsc difficulty ds2-extract <dir>`
+  copies the candidate FMGs and the 54 English map_name_*.tpf popup pictures out of GameDataEbl (read only).
+- Unverified in game: whether a longer label fits the status page column.

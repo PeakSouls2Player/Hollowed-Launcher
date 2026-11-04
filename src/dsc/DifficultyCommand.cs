@@ -11,6 +11,7 @@ public static class DifficultyCommand
 {
     public const string Usage = """
           dsc difficulty <dsr|ds2|ds3> <off|tiered|scaled|hard> [--tier N] [--online] [--colour]
+          dsc difficulty ds2-extract <outDir> [list.txt]   copy files out of DS2's GameDataEbl (read only)
 
           --tier          the character's tier (1-10) for scaled and hard
           --online        as for an online launch: areas at their own tier, rows as shipped
@@ -26,6 +27,7 @@ public static class DifficultyCommand
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
+        if (args.Length >= 2 && args[1] == "ds2-extract") return Ds2ExtractCommand.Run(args, output, error);
         if (args.Length < 3) { error.WriteLine(Usage); return 1; }
         Game? game = args[1].ToLowerInvariant() switch { "dsr" => Game.Dsr, "ds2" => Game.Ds2, "ds3" => Game.Ds3, _ => null };
         DifficultyPreset? preset = args[2].ToLowerInvariant() switch
@@ -67,7 +69,7 @@ public static class DifficultyCommand
         var tiers = TierTable.Load();
         if (defs == null || tiers.Areas.Count == 0) { error.WriteLine("data/ref/paramdefs or data/difficulty not found next to dsc"); return 1; }
         if (files.GameParam == null) { error.WriteLine($"no mod source files for {g} (see the launcher's mod sources)"); return 1; }
-        output.WriteLine($"files: {files.GameParam}; {files.Msgbnd}");
+        output.WriteLine($"files: {files.GameParam}; {files.Msgbnd}{(files.MenuMsgbnd is { } m ? "; " + m : "")}");
         var writer = new DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, tiers, defs) { ColourTags = colour };
         var request = new DifficultyRequest(p, tier, online);
         foreach (var line in writer.Apply(g, files, request)) output.WriteLine(line);

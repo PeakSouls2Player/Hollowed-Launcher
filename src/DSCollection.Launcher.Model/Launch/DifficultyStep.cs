@@ -81,10 +81,18 @@ public sealed class DifficultyStep(
         try
         {
             var w = new DsrBannerWriter(LedgerDirectory, TierTable.Load(), DsrMapNameBanner.LoadSprites(), DsrMapNameBanner.LoadStrips());
-            return w.Apply(dsrInstall, dsrSource, request);
+            return w.Apply(dsrInstall, dsrSource, request) + "; " + DsrStatsLabel(dsrInstall, dsrSource, request);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
-        { return $"area popups as shipped ({ex.Message})"; }
+        { return $"area popups as shipped ({ex.Message}); " + DsrStatsLabel(dsrInstall, dsrSource, request); }
+    }
+
+    /// <summary>DSR's status-screen "Level (Tier N)" (<see cref="DsrStatsLabelWriter"/>). Never throws.</summary>
+    static string DsrStatsLabel(string? dsrInstall, string dsrSource, DifficultyRequest request)
+    {
+        try { return new DsrStatsLabelWriter(LedgerDirectory).Apply(dsrInstall, dsrSource, request); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        { return $"status screen as shipped ({ex.Message})"; }
     }
 
     /// <summary>Puts DS2's pack regulation back if a scaled copy was left in place (launcher start, dsc). Never throws.</summary>
@@ -99,6 +107,7 @@ public sealed class DifficultyStep(
     public const string DsrItemMsg = @"msg\ENGLISH\item.msgbnd.dcx";
     public const string Ds3Regulation = "Data0.bdt";
     public const string Ds3ItemMsg = @"msg\engus\item_dlc2.msgbnd.dcx";
+    public const string Ds3MenuMsg = @"msg\engus\menu_dlc2.msgbnd.dcx";
     public const string Ds2Regulation = @"title\enc_regulation.bnd.dcx";
 
     /// <summary>
@@ -116,7 +125,7 @@ public sealed class DifficultyStep(
         return game switch
         {
             Game.Dsr => new DifficultyFiles(Of(DsrGameParam), Of(DsrItemMsg)),
-            Game.Ds3 when sources.Roots.Ds3Packages.Count > 0 => new DifficultyFiles(Of(Ds3Regulation), Of(Ds3ItemMsg)),
+            Game.Ds3 when sources.Roots.Ds3Packages.Count > 0 => new DifficultyFiles(Of(Ds3Regulation), Of(Ds3ItemMsg), Of(Ds3MenuMsg)),
             Game.Ds2 => new DifficultyFiles(Path.Combine(sources.Roots.Ds2Pack, Native(Ds2Regulation)),
                 Path.Combine(sources.Roots.Ds2Pack, Native(Ds2DifficultyWriter.MapNameRelative))),
             _ => new DifficultyFiles(null, null),

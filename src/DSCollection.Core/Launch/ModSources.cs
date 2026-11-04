@@ -84,6 +84,8 @@ public sealed class ModSources
         // The difficulty banner's redrawn area popups (DsrBannerWriter); only there while a preset other than Off is set.
         @"menu\menu.drb.dcx",
         @"menu\ENGLISH\menu_local.tpf.dcx",
+        // The status screen's "Level (Tier N)" (DsrStatsLabelWriter); likewise only there while a preset other than Off is set.
+        @"msg\ENGLISH\menu.msgbnd.dcx",
     ];
 
     /// <summary>The DSR files the patch tools edited in place, and their stock backups, oldest first (ClassicFiles.DsrInPlace's order).</summary>

@@ -64,7 +64,8 @@ public sealed record DifficultyRequest(DifficultyPreset Preset, int? CharacterTi
 /// The files one game's difficulty writer edits: the mod's SOURCE files, never the vanilla install (the launcher mounts the
 /// mod for the session only; Launcher.Model DifficultyStep.FilesFrom). A null or missing file is skipped.
 /// </summary>
-public sealed record DifficultyFiles(string? GameParam, string? Msgbnd);
+/// <param name="MenuMsgbnd">DS3: the menu text binder with the status screen's Level label (<see cref="StatsLabel"/>).</param>
+public sealed record DifficultyFiles(string? GameParam, string? Msgbnd, string? MenuMsgbnd = null);
 
 /// <summary>
 /// Writes Scaled/Hard enemy scaling and the "DIFFICULTY LEVEL N ZONE" banner line into DSR's and DS3's installed game
@@ -117,6 +118,8 @@ public sealed class DifficultyWriter
             log.Add(File.Exists(gp) ? ApplyParams(game, rules, gp, request, ledger) : $"no {Path.GetFileName(gp)}, scaling skipped");
         if (files.Msgbnd is { } mb)
             log.Add(File.Exists(mb) ? ApplyBanners(game, mb, request, ledger) : $"no {Path.GetFileName(mb)}, banner skipped");
+        if (files.MenuMsgbnd is { } menu && game == Game.Ds3)
+            log.Add(File.Exists(menu) ? ApplyStatsLabel(game, menu, request, ledger) : $"no {Path.GetFileName(menu)}, status screen skipped");
         ledger.Save(LedgerPath(game));
         return log;
     }
@@ -209,6 +212,20 @@ public sealed class DifficultyWriter
         if (changed == 0) return $"{Path.GetFileName(path)}: {what} (already in place)";
         Save(path, bnd, game, regulation: false);
         return $"{Path.GetFileName(path)}: {what} ({changed} entries written)";
+    }
+
+    // ---------------------------------------------------------------- status screen
+
+    string ApplyStatsLabel(Game game, string path, DifficultyRequest request, Ledger ledger)
+    {
+        var bnd = BND4.Read(path);
+        int? tier = request.IsVanilla || request.CharacterTier is not int c ? null : Math.Clamp(c, TierStyle.Min, TierStyle.Max);
+        int changed = StatsLabel.Apply(bnd, game, tier, (key, text) => ledger.OriginalText(key, text, StatsLabel.Strip),
+            (key, orig, want) => ledger.Record(key, orig, want, want != orig));
+        string what = tier is int t ? $"status screen Level (Tier {TierStyle.Numeral(t)})" : "status screen as shipped";
+        if (changed == 0) return $"{Path.GetFileName(path)}: {what} (already in place)";
+        Save(path, bnd, game, regulation: false);
+        return $"{Path.GetFileName(path)}: {what}";
     }
 
     /// <summary>The text without a tier line this writer added (also when the ledger was lost).</summary>
