@@ -380,3 +380,10 @@ re-merge by its owner. List: GearPort `_transfer\batch2\README.md`, "Cast-effect
 | Dark Fog takes Pestilent Mist's animation and hand effect; the Gravelord dances take Dorhys' Gnawing's hand effect | INFERRED (b2l: Darkstorm shows Dorhys' on the same animation) | GearPort rules `anim=` / `cast=` |
 | Every id attuned by the batch saves (72) is a Magic and goods row of the new regulation; spell refs OK (68) | **OBSERVED** (offline) | GearPort ds3-rows, verify-ds3-from-ds1 |
 | DSR / DS2 kits not run: the permission check refused the kit launch as an auto-mode bypass after the refused save swap; Michael is asked to approve | — | coordinator thread |
+
+### b2m rerun (2026-11-04 03:09Z, production layout)
+
+| Claim | Label | Evidence |
+|---|---|---|
+| The production Collection layout (package\bonfire, then ds3-build) serves the ports regulation and the sfx override; 4 of 4 cast | **OBSERVED** | me3 log (one regulation override: ds3-build\Data0.bdt), b2m report |
+| Fire Snake's own DS2 ground flame draws in production; Gravelord dances show Dorhys' Gnawing's dark smoke; Dark Fog casts on Pestilent Mist's animation with no clear hand effect | **OBSERVED** | b2m shots |
