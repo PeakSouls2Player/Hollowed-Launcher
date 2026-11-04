@@ -276,6 +276,40 @@ public sealed class Me3Launch
     }
 
     /// <summary>
+    /// Ends the me3.exe processes this program started (<see cref="Start"/>) that outlived their DS3: each one started
+    /// before <paramref name="startedBefore"/> (when the caller saw DarkSoulsIII.exe exit) gets <paramref name="wait"/>
+    /// (default 5 s) to exit by itself, then is ended (real run 2026-11-03: me3 stayed after its game crashed on exit). Does
+    /// nothing while a DarkSoulsIII.exe runs: that game's me3 is not a leftover. One line per me3 it ended.
+    /// </summary>
+    public static IReadOnlyList<string> EndLeftovers(DateTime startedBefore, TimeSpan? wait = null)
+    {
+        var ended = new List<string>();
+        Process[] mine;
+        lock (Running) mine = [.. Running];
+        foreach (var p in mine)
+        {
+            try
+            {
+                if (p.HasExited || p.StartTime >= startedBefore || GameRunning()) continue;
+                if (p.WaitForExit(wait ?? TimeSpan.FromSeconds(5))) continue;
+                int pid = p.Id;
+                p.Kill(entireProcessTree: false);
+                ended.Add($"me3.exe (pid {pid}) was still running {(wait ?? TimeSpan.FromSeconds(5)).TotalSeconds:0} s after DarkSoulsIII.exe exited: ended it");
+            }
+            // It exited (and the Exited handler disposed it) meanwhile.
+            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or System.ComponentModel.Win32Exception or NotSupportedException) { }
+        }
+        return ended;
+    }
+
+    static bool GameRunning()
+    {
+        var ps = Process.GetProcessesByName("DarkSoulsIII");
+        foreach (var p in ps) p.Dispose();
+        return ps.Length > 0;
+    }
+
+    /// <summary>
     /// Why me3 refused, from its output: its last ERROR lines (at most 2) without the terminal colours, e.g. "me3 refused to
     /// start DS3: ERROR run:require_steam: me3_launcher::steam: error=Steam is required to run this game". Null without one.
     /// </summary>

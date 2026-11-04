@@ -277,6 +277,8 @@ public static class BootCommand
                     ? "Overlay test: rest at a bonfire, press F1 (or View while seated). Waiting for the game to exit."
                     : $"Waiting for {Program.GameLabel(game)} to exit, then its mod is unmounted (Ctrl+C leaves it mounted until 'dsc mods recover').");
                 while (IsRunning(game)) Thread.Sleep(1000);
+                if (viaMe3)
+                    foreach (var line in Me3Launch.EndLeftovers(DateTime.Now)) Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {line}");
             }
         }
         finally

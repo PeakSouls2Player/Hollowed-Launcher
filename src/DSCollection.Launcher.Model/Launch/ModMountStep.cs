@@ -310,6 +310,12 @@ public sealed class ModMountWiring
         try { log.AddRange(await PostExit.RunAfterExitAsync(request, outcome, list, launchedUtc, cancel, findTimeout).ConfigureAwait(false)); }
         finally
         {
+            // The me3.exe that started this DS3 must not outlive it.
+            if (request.Game == Game.Ds3)
+            {
+                var exited = DateTime.Now;
+                log.AddRange(await Task.Run(() => Me3Launch.EndLeftovers(exited), CancellationToken.None).ConfigureAwait(false));
+            }
             // A newer launch of the game started meanwhile (this one's game was never seen): its mount is its own.
             if (SessionToken(request.Game) is { } now && now != session)
                 log.Add("Mod mount recovery: skipped, a newer launch of the game has its own session.");

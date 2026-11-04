@@ -143,6 +143,23 @@ public sealed class Me3LaunchTests : IDisposable
     }
 
     [Fact]
+    public async Task EndLeftovers_ends_only_an_me3_started_before_the_game_exited()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        File.WriteAllText(_f.Me3Exe, "#!/bin/sh\nsleep 30\n");
+        File.SetUnixFileMode(_f.Me3Exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        using var p = Launch().Start();
+        Assert.NotNull(p);
+        // Started after the given time: a newer launch's me3, left alone.
+        Assert.Empty(Me3Launch.EndLeftovers(DateTime.Now.AddMinutes(-1), TimeSpan.FromMilliseconds(100)));
+        Assert.False(p.HasExited);
+        var ended = Me3Launch.EndLeftovers(DateTime.Now.AddSeconds(1), TimeSpan.FromMilliseconds(100));
+        Assert.Contains($"pid {p.Id}", Assert.Single(ended));
+        await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(p.HasExited);
+    }
+
+    [Fact]
     public void Refusal_is_me3s_last_error_lines_without_terminal_colours()
     {
         // As me3 v0.13.0 printed it on the PC (2026-11-03), colours and the window-title sequence included.
