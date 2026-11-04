@@ -97,8 +97,14 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     return result;
 }
 
+// Inside one of our import-table detours (below) on this thread: the function hooks pass the call through untouched, so a
+// read is faked and counted once, by the outermost layer.
+static thread_local int t_iatDepth = 0;
+
 #define DETOUR(n) \
-    static DWORD WINAPI Detour##n(DWORD i, State* s) { return Filter(g_hooks[n].original, i, s); }
+    static DWORD WINAPI Detour##n(DWORD i, State* s) { \
+        return t_iatDepth > 0 ? g_hooks[n].original(i, s) : Filter(g_hooks[n].original, i, s); \
+    }
 DETOUR(0) DETOUR(1) DETOUR(2) DETOUR(3) DETOUR(4) DETOUR(5) DETOUR(6)
 static void* const g_detours[] = {(void*)Detour0, (void*)Detour1, (void*)Detour2, (void*)Detour3,
                                   (void*)Detour4, (void*)Detour5, (void*)Detour6};
@@ -135,9 +141,40 @@ static DWORD FilterCaps(GetCapsFn original, DWORD index, DWORD flags, Capabiliti
 }
 
 #define CAPS_DETOUR(n) \
-    static DWORD WINAPI CapsDetour##n(DWORD i, DWORD f, Capabilities* c) { return FilterCaps(g_caps[n].original, i, f, c); }
+    static DWORD WINAPI CapsDetour##n(DWORD i, DWORD f, Capabilities* c) { \
+        return t_iatDepth > 0 ? g_caps[n].original(i, f, c) : FilterCaps(g_caps[n].original, i, f, c); \
+    }
 CAPS_DETOUR(0) CAPS_DETOUR(1) CAPS_DETOUR(2)
 static void* const g_capsDetours[] = {(void*)CapsDetour0, (void*)CapsDetour1, (void*)CapsDetour2};
+
+// The first bytes of a function, for the log when it cannot be hooked (DSR 2026-11-04: xinput1_3 failed during the
+// boot; a jmp there is another program's hook).
+static std::string FirstBytes(const void* p) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    const BYTE* b = static_cast<const BYTE*>(p);
+    if (!VirtualQuery(b, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+        b + 12 > static_cast<const BYTE*>(mbi.BaseAddress) + mbi.RegionSize)
+        return "(unreadable)";
+    std::string out;
+    for (int i = 0; i < 12; i++) {
+        char hex[4];
+        snprintf(hex, sizeof(hex), i ? " %02x" : "%02x", b[i]);
+        out += hex;
+    }
+    return out;
+}
+
+// MH_CreateHook then MH_EnableHook; on failure the status of each and the target's first bytes go to log.
+static bool CreateAndEnable(void* target, void* detour, void** original, const wchar_t* dll, const char* what, std::string& log) {
+    MH_STATUS created = MH_CreateHook(target, detour, original);
+    MH_STATUS enabled = created == MH_OK || created == MH_ERROR_ALREADY_CREATED ? MH_EnableHook(target) : created;
+    if ((created == MH_OK || created == MH_ERROR_ALREADY_CREATED) && (enabled == MH_OK || enabled == MH_ERROR_ENABLED)) return true;
+    char line[256];
+    snprintf(line, sizeof(line), "hook failed on %ls!%s: create %s, enable %s, bytes %s; ", dll, what, MH_StatusToString(created),
+             MH_StatusToString(enabled), FirstBytes(target).c_str());
+    log += line;
+    return false;
+}
 
 static void InstallCapsHooks(std::string& log) {
     for (size_t i = 0; i < sizeof(g_caps) / sizeof(g_caps[0]); i++) {
@@ -147,8 +184,7 @@ static void InstallCapsHooks(std::string& log) {
         if (!mod) continue;
         void* target = reinterpret_cast<void*>(GetProcAddress(mod, "XInputGetCapabilities"));
         if (!target) continue;
-        if (MH_CreateHook(target, g_capsDetours[i], reinterpret_cast<void**>(&h.original)) != MH_OK ||
-            MH_EnableHook(target) != MH_OK)
+        if (!CreateAndEnable(target, g_capsDetours[i], reinterpret_cast<void**>(&h.original), h.dll, "XInputGetCapabilities", log))
             continue;
         h.target = target;
         char line[96];
@@ -179,6 +215,122 @@ static std::string LoadedXInputModules() {
         out += line;
     }
     return out.empty() ? "none" : out;
+}
+
+// The game's own import table (IAT): the slots of the game exe that hold XInputGetState (ordinal 2), XInputGetStateEx
+// (ordinal 100) and XInputGetCapabilities (ordinal 4). DSR 2026-11-04: the game read the hooked XInputGetState 10-22
+// times per tap and acted on none; another layer between the game and the function (Steam's, INFERRED) put its own pad
+// state over ours. A detour in the game's slot runs before any such layer and after it returns, so ours is the state the
+// game sees. Each InstallHooks puts our detour back if something replaced it (and calls what it found there first).
+struct IatHook {
+    const char* name;
+    WORD ordinal;
+    void* detour;
+    void** slot = nullptr;
+    std::atomic<void*> prev{nullptr};  // what the slot held before ours (another layer, or the function)
+    void* real = nullptr;              // the function itself, for a layer that calls back into ours
+};
+static DWORD WINAPI IatGetState(DWORD i, State* s);
+static DWORD WINAPI IatGetStateEx(DWORD i, State* s);
+static DWORD WINAPI IatGetCaps(DWORD i, DWORD f, Capabilities* c);
+static IatHook g_iat[] = {
+    {"XInputGetState", 2, (void*)IatGetState},
+    {nullptr, 100, (void*)IatGetStateEx},
+    {"XInputGetCapabilities", 4, (void*)IatGetCaps},
+};
+
+// Re-entered (a layer we wrapped calls the slot again): go to the function itself, or it would never end.
+static DWORD IatState(IatHook& h, DWORD i, State* s) {
+    if (t_iatDepth > 0) return reinterpret_cast<GetStateFn>(h.real)(i, s);
+    t_iatDepth++;
+    DWORD r = Filter(reinterpret_cast<GetStateFn>(h.prev.load()), i, s);
+    t_iatDepth--;
+    return r;
+}
+static DWORD WINAPI IatGetState(DWORD i, State* s) { return IatState(g_iat[0], i, s); }
+static DWORD WINAPI IatGetStateEx(DWORD i, State* s) { return IatState(g_iat[1], i, s); }
+static DWORD WINAPI IatGetCaps(DWORD i, DWORD f, Capabilities* c) {
+    IatHook& h = g_iat[2];
+    if (t_iatDepth > 0) return reinterpret_cast<GetCapsFn>(h.real)(i, f, c);
+    t_iatDepth++;
+    DWORD r = FilterCaps(reinterpret_cast<GetCapsFn>(h.prev.load()), i, f, c);
+    t_iatDepth--;
+    return r;
+}
+
+// Where a pointer goes, for the log: the module that holds it.
+static std::string OwnerOf(const void* p) {
+    HMODULE mod = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCWSTR>(p), &mod) || !GetModuleFileNameW(mod, path, MAX_PATH))
+        return "no module";
+    const wchar_t* name = wcsrchr(path, L'\\');
+    char out[MAX_PATH];
+    snprintf(out, sizeof(out), "%ls", name ? name + 1 : path);
+    return out;
+}
+
+// Returns the number of the game's XInput slots that hold our detour.
+static int InstallIatHooks(std::string& log) {
+    auto* base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (!base || dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress) return 0;
+    int ours = 0;
+    for (auto* d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); d->Name; d++) {
+        const char* dll = reinterpret_cast<const char*>(base + d->Name);
+        if (_strnicmp(dll, "xinput", 6) != 0) continue;
+        HMODULE mod = GetModuleHandleA(dll);
+        if (!mod) continue;
+        auto* lookup = d->OriginalFirstThunk ? reinterpret_cast<IMAGE_THUNK_DATA*>(base + d->OriginalFirstThunk) : nullptr;
+        auto* iat = reinterpret_cast<IMAGE_THUNK_DATA*>(base + d->FirstThunk);
+        for (size_t k = 0; iat[k].u1.Function; k++) {
+            for (auto& h : g_iat) {
+                void* real = reinterpret_cast<void*>(
+                    GetProcAddress(mod, h.name ? h.name : MAKEINTRESOURCEA(h.ordinal)));
+                if (!real) continue;
+                bool match;
+                if (lookup) {
+                    if (IMAGE_SNAP_BY_ORDINAL(lookup[k].u1.Ordinal))
+                        match = IMAGE_ORDINAL(lookup[k].u1.Ordinal) == h.ordinal;
+                    else
+                        match = h.name && strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + lookup[k].u1.AddressOfData)->Name, h.name) == 0;
+                } else {
+                    // No lookup table (a packed or bound exe): only a slot that still holds the function itself.
+                    match = reinterpret_cast<void*>(iat[k].u1.Function) == real || reinterpret_cast<void*>(iat[k].u1.Function) == h.detour;
+                }
+                if (!match) continue;
+                auto** slot = reinterpret_cast<void**>(&iat[k].u1.Function);
+                void* cur = *slot;
+                if (cur == h.detour) { ours++; break; }
+                h.real = real;
+                h.prev = cur;  // before the slot points at us
+                DWORD old = 0;
+                if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) {
+                    char line[160];
+                    snprintf(line, sizeof(line), "iat: %s!%s slot not writable (%lu); ", dll, h.name ? h.name : "#100", GetLastError());
+                    log += line;
+                    break;
+                }
+                InterlockedExchangePointer(slot, h.detour);
+                VirtualProtect(slot, sizeof(void*), old, &old);
+                bool again = h.slot != nullptr;
+                h.slot = slot;
+                ours++;
+                char line[256];
+                snprintf(line, sizeof(line), "iat: %s!%s %s (it held %s, in %s); ", dll, h.name ? h.name : "#100",
+                         again ? "taken back" : "now ours", cur == real ? "the function" : "another layer", OwnerOf(cur).c_str());
+                log += line;
+                // Rare and the point of this: another layer took the slot after us. Said even when the caller drops log.
+                if (again) Log("xinput: %s", line);
+                break;
+            }
+        }
+    }
+    return ours;
 }
 
 int InstallHooks(std::string& log) {
@@ -216,20 +368,15 @@ int InstallHooks(std::string& log) {
         for (auto& other : g_hooks)
             if (&other != &h && other.target == target) duplicate = true;
         if (duplicate) continue;
-        if (MH_CreateHook(target, g_detours[i], reinterpret_cast<void**>(&h.original)) != MH_OK ||
-            MH_EnableHook(target) != MH_OK) {
-            char line[96];
-            snprintf(line, sizeof(line), "hook failed on %ls; ", h.dll);
-            log += line;
-            continue;
-        }
+        const char* what = IS_INTRESOURCE(h.proc) ? "#100" : h.proc;
+        if (!CreateAndEnable(target, g_detours[i], reinterpret_cast<void**>(&h.original), h.dll, what, log)) continue;
         h.target = target;
         hooked++;
         char line[96];
-        snprintf(line, sizeof(line), "hooked %ls!%s; ", h.dll,
-                 IS_INTRESOURCE(h.proc) ? "#100" : h.proc);
+        snprintf(line, sizeof(line), "hooked %ls!%s; ", h.dll, what);
         log += line;
     }
+    hooked += InstallIatHooks(log);
     if (hooked == 0) log += "no XInput DLL hooked; xinput modules loaded: " + LoadedXInputModules() + "; ";
     return hooked;
 }

@@ -13,6 +13,64 @@ struct Gamepad { WORD wButtons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
 struct State { DWORD packet; Gamepad pad; };
 using GetStateFn = DWORD(WINAPI*)(DWORD, State*);
 
+#ifdef FAKE_STATIC_XINPUT
+// Built with -DFAKE_STATIC_XINPUT -lxinput1_3: XInputGetState is imported, as DarkSoulsRemastered.exe imports it
+// (XINPUT1_3 ordinal 2), and every read goes through this exe's import table slot (__imp_XInputGetState).
+extern "C" void* __imp_XInputGetState;  // the import slot itself (libxinput1_3.a)
+static DWORD WINAPI ImportedGetState(DWORD i, State* s) { return reinterpret_cast<GetStateFn>(__imp_XInputGetState)(i, s); }
+
+// FAKE_FOREIGN=ms: that long after dscboot loads, another layer takes this exe's slot, as Steam's did on DSR
+// (INFERRED, 2026-11-04): it calls what the slot held and hands the game a pad with no buttons. Taps then reach the hooked
+// function and are read, but the game sees none, unless dscboot's own slot detour is outside this layer again.
+static GetStateFn g_foreignPrev = nullptr;
+static volatile LONG g_foreignCalls = 0;
+static DWORD WINAPI ForeignGetState(DWORD i, State* s) {
+    InterlockedIncrement(&g_foreignCalls);
+    DWORD r = g_foreignPrev(i, s);
+    if (r == ERROR_SUCCESS && s) s->pad.wButtons = 0;
+    return r;
+}
+static DWORD WINAPI ForeignThread(LPVOID ms) {
+    Sleep(static_cast<DWORD>(reinterpret_cast<uintptr_t>(ms)));
+    void** slot = reinterpret_cast<void**>(&__imp_XInputGetState);
+    DWORD old = 0;
+    VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old);
+    g_foreignPrev = reinterpret_cast<GetStateFn>(*slot);
+    *slot = reinterpret_cast<void*>(ForeignGetState);
+    VirtualProtect(slot, sizeof(void*), old, &old);
+    printf("FAKEGAME foreign layer took the XInputGetState slot\n");
+    return 0;
+}
+#endif
+
+// FAKE_PREPATCH=1: before dscboot loads, XInputGetState's prologue already jumps elsewhere (another program's hook: a
+// 14-byte absolute jmp to a detour that runs the first 21 bytes, as copied, and jumps back). Only for xinput1_3 builds
+// whose prologue is 48 89 54 24 10 89 4c 24 08 48 83 ec 58 c7 44 24 34 00 00 00 00 (DSR's copy, June 2010).
+static GetStateFn g_prepatchTramp = nullptr;
+static volatile LONG g_prepatchCalls = 0;
+static DWORD WINAPI PrepatchDetour(DWORD i, State* s) { InterlockedIncrement(&g_prepatchCalls); return g_prepatchTramp(i, s); }
+static bool Prepatch(void* target) {
+    static const BYTE expect[21] = {0x48, 0x89, 0x54, 0x24, 0x10, 0x89, 0x4c, 0x24, 0x08, 0x48, 0x83,
+                                    0xec, 0x58, 0xc7, 0x44, 0x24, 0x34, 0x00, 0x00, 0x00, 0x00};
+    if (memcmp(target, expect, sizeof(expect)) != 0) return false;
+    auto* tramp = static_cast<BYTE*>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    memcpy(tramp, target, 21);
+    BYTE back[14] = {0xFF, 0x25, 0, 0, 0, 0};
+    uintptr_t to = reinterpret_cast<uintptr_t>(target) + 21;
+    memcpy(back + 6, &to, 8);
+    memcpy(tramp + 21, back, 14);
+    g_prepatchTramp = reinterpret_cast<GetStateFn>(tramp);
+    BYTE jmp[14] = {0xFF, 0x25, 0, 0, 0, 0};
+    uintptr_t det = reinterpret_cast<uintptr_t>(PrepatchDetour);
+    memcpy(jmp + 6, &det, 8);
+    DWORD old = 0;
+    VirtualProtect(target, 14, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(target, jmp, 14);
+    VirtualProtect(target, 14, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), target, 14);
+    return true;
+}
+
 // The fake engine statics.
 static uintptr_t g_worldChrMan = 0;        // -> WorldChrMan object
 static uint8_t g_worldChrManObj[0x100];    // +0x80 = PlayerIns
@@ -109,6 +167,11 @@ int main() {
         return getState != nullptr;
     };
     if (!xinputLate && !loadXInput()) { printf("FAKEGAME no xinput\n"); return 2; }
+    if (getenv("FAKE_PREPATCH") && getState)
+        printf("FAKEGAME prologue pre-patched: %d\n", Prepatch(reinterpret_cast<void*>(getState)) ? 1 : 0);
+#ifdef FAKE_STATIC_XINPUT
+    getState = ImportedGetState;  // every read through this exe's import slot
+#endif
     // A game window, so the boot's hide-until-loaded can be checked (hide = alpha under Wine).
     // FAKE_NO_ACTIVATE=1: shown without being activated, as a game started while another app keeps the foreground.
     const bool noActivate = getenv("FAKE_NO_ACTIVATE") != nullptr;
@@ -147,6 +210,10 @@ int main() {
     };
     int alphaInMenu = -1;
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEGAME LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
+#ifdef FAKE_STATIC_XINPUT
+    if (const char* ms = getenv("FAKE_FOREIGN"))
+        CloseHandle(CreateThread(nullptr, 0, ForeignThread, reinterpret_cast<LPVOID>(static_cast<uintptr_t>(strtoul(ms, nullptr, 10))), 0, nullptr));
+#endif
     if (xinputLate) {
         DWORD lateMs = strtoul(getenv("FAKE_XINPUT_LATE"), nullptr, 10);
         Sleep(lateMs > 1 ? lateMs : 1500);
@@ -211,6 +278,10 @@ int main() {
     // Only the real site is patched; the look-alike at 88 keeps its call.
     bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0 && g_code[88] == 0xe8;
     printf("FAKEGAME world pad reads %d, A presses seen in the world %d\n", worldReads, worldA);
+    if (getenv("FAKE_PREPATCH")) printf("FAKEGAME calls through the pre-patched prologue %ld\n", g_prepatchCalls);
+#ifdef FAKE_STATIC_XINPUT
+    if (getenv("FAKE_FOREIGN")) printf("FAKEGAME calls through the foreign layer %ld\n", g_foreignCalls);
+#endif
     printf("FAKEGAME end phase=%s logo_patched=%d alpha_in_menu=%d alpha_at_end=%d\n", names[phase], patched,
            alphaInMenu, alphaOf());
     if (g_activeGate) printf("FAKEGAME presses ignored while not active: %d\n", ignoredPresses);
