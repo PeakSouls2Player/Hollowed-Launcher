@@ -242,7 +242,7 @@ public partial class InventoryScreen : Control
         _slotItem.ClipText = true;
         _slotItem.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         col.AddChild(_slotItem);
-        _status = Ui.Label("", "Caption");
+        _status = Ui.Label("", "DimLabel");  // a sentence, not a heading: no capitals and tracking
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = new Vector2(460, 0);
         col.AddChild(Ui.Margin(_status, 0, 6, 0, 0));
