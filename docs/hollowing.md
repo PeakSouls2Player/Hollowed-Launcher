@@ -9,8 +9,8 @@ draws the 3D character hollowed to match. Code: `Core/Saves/Humanity.cs` (reader
 
 | | DS1 (DSR) | DS2 (SotFS) | DS3 |
 |---|---|---|---|
-| `IsHuman` (living form) | Human (not used while the form is unknown) | hollowing 0 | Embered |
-| `HollowLevel` | 0 human, 1 hollow; null while unknown | hollowing counter (deaths since the last Human Effigy) | hollow level; 0 without the Dark Sigil; null with it (not located) |
+| `IsHuman` (living form) | Human (form +0xF4 = 0) | hollowing 0 | Embered |
+| `HollowLevel` | 0 human, 1 hollow; null when +0xF4 is neither 0 nor 8 | hollowing counter (deaths since the last Human Effigy) | hollow level; 0 without the Dark Sigil; null with it (not located) |
 | `Humanity` | humanity count | null | null |
 | `Hollowing` (0..1, the look) | 0 or 1; 0 while unknown | level / 10 | 0 when Embered, else level / 15 (0.5 when unknown) |
 | `Label` | Human · Humanity N / Hollow · Humanity N; "Humanity N" while unknown | Human / Hollow · Hollowing N | Embered / Unembered (+ " · Hollowing N" when the Dark Sigil's level is not 0) |
@@ -23,37 +23,32 @@ Each game keeps its own words: DS3 is never "Human", DS1 and DS2 are never "Embe
 Offsets are in the readers' frames (DSR and DS2: the decrypted entry including its 4-byte length prefix; DS3: relative to
 the gaitem end, like `Ds3SlotLayout`).
 
-- **DSR: Human/Hollow not confirmed; the reader reports the form unknown.** `HumanityState.FormKnown` is false for
-  DSR. The launcher shows the humanity count alone ("HUMANITY 3", or nothing without one), with no ember or Darksign
-  glyph. The 3D character is not hollowed, and `HumanityCarry.Canonical` skips the state, so it never leads a carry.
-  `Carry` refuses an unknown source. Humanity count: `DsrSaveLayout.Humanity`.
-  - **Refuted: +0x128 (u8) and the load-menu byte (USER_DATA010 record +0x32).** Both were inferred because MIKEBTC
-    was the only character reading 1 / 0. A boot on 2026-11-04 (scratch\appearance\RESULTS.md, "DSR human check")
-    loaded a copy of MASTER with +0x128 = 1 and the menu byte = 0 (`looktest\run\DRAKS0005-looktest-human.sl2`). The
-    load list showed a changed thumbnail, but MASTER was hollow in game. The game then saved the copy with the menu
-    byte back at 1 and +0x128 still 1, so neither one is the form. The menu record's +0x32/+0x33 is the **map id** of
-    the slot's location (block, area). It mirrors the character entry's +0x0A/+0x0B: MP went 1/18 -> 2/10 (m18_01 Undead
-    Asylum -> m10_02 Firelink Shrine) between two backups, and MIKEBTC is the only character in a block-0 map (0/13,
-    m13_00 Catacombs). That is why it tracked MIKEBTC, and why it moved only the thumbnail.
-  - **Candidate: +0xF4 (`P + 0xF0`, u32, 0 = human, 8 = hollow), `HumanityReader.DsrHumanState`.** tarvitz/dsfp's PTDE
-    010 template (`templates/includes/character.bt`, `CharStats.state`, enum `HUMAN = 0, HOLLOW = 8`;
-    `docs/datasheet.rst` "Soul statement" at 0xFC) puts it as the u32 right before the name. Our name is at
-    `P + 0xF4`, 8 bytes before dsfp's 0x100, and gender and class sit at the same -8. The values match DS1 EMEVD's
-    CharacterType (Alive 0, GrayGhost 8). On every DSR copy on this PC (16 distinct files: DSCollection backups and
-    profiles, EchoesOfLordran saves-backup, scratch handoff/beta/master-char/appearance), every character reads 8:
-    Plato x2, Achilles, MIKEBTC, HAVAL, MP and MASTER. That includes the two game-written MASTER copies after the boots
-    (seen hollow both times) and MIKEBTC (humanity 0, 55 deaths). It agrees with every known state, but no copy holds a
-    human, so 0 = human is unseen. Exhaustive diffs could not isolate a field on their own: the known-hollow characters
-    are all 0-death Asylum starts, so they differ from MIKEBTC in hundreds of bytes. The reader puts the candidate's
-    value in a note and keeps the form unknown while `DsrHumanStateOffsetConfirmed` is false.
-  - **To confirm (one boot, nothing else):** copy `looktest\run\DRAKS0005-looktest-human.sl2` (MASTER, slot 5, reads 8)
-    to a new test file and set slot 5's +0xF4 u32 to 0 (re-encrypt with the DSR writer's container code). Boot it
-    offline with the save redirect, as in RESULTS.md (`dsc boot dsr --offline --no-fallback --no-autoload`, DSC_EXTRA_INI
-    `[save] redirect=`), never the live save. Check two things: (1) MASTER is human in game (not rotted purple, and the
-    status screen shows human form), and (2) after a save-and-quit, re-read the copy. +0xF4 should still be 0. If MASTER
-    then uses a Humanity at a bonfire or dies, it should read 0 / 8 to match. Pass: set `DsrHumanStateOffsetConfirmed`
-    to true. Still hollow: the candidate is refuted too. Screenshots: launcher only, plus the game window.
-    `DsrHumanityWriteConfirmed` stays false until a write is wanted.
+- **DSR, character entry +0xF4 (`P + 0xF0`, u32, 0 = human, 8 = hollow), `HumanityReader.DsrHumanState`. Confirmed
+  in game on 2026-11-04.** The source is tarvitz/dsfp's PTDE 010 template (`templates/includes/character.bt`,
+  `CharStats.state`, enum `HUMAN = 0, HOLLOW = 8`; `docs/datasheet.rst` "Soul statement" at 0xFC). It is the u32 right
+  before the name. Our name is at `P + 0xF4`, 8 bytes before dsfp's 0x100, and gender and class sit at the same -8. The
+  values match DS1 EMEVD's CharacterType (Alive 0, GrayGhost 8).
+  - **Boot test (scratch\appearance\rc4, shots\rc4-dsr-*.png).** I copied `looktest\run\DRAKS0005-looktest-human.sl2`
+    to `DRAKS0005-looktest-f4.sl2` and changed exactly one plaintext byte: MASTER (slot 5) +0xF4 from 8 to 0,
+    re-encrypted with the original IV and with the MD5 checked. I booted it offline with the dscboot save redirect
+    (`dsc boot dsr --offline --no-fallback --no-autoload`). The dscboot.log showed every CreateFileW of
+    DRAKS0005.sl2 redirected to the copy.
+    - **Result:** MASTER loaded **human** in the same Asylum cell where the rc3 boot (+0xF4 = 8) showed her rotted
+      purple. She has pink living skin, a living face with red hair tied back, and a bright humanity counter
+      (`rc4-dsr-ingame.png` against `rc3-dsr-hollow.png`, plus `rc4-dsr-face.png`).
+    - **Round trip:** the game saved the copy during play, and MASTER's +0xF4 still read 0 afterwards. So the game
+      keeps a written value, and the writer writes it (`DsrHumanityWriteConfirmed`).
+  - On every DSR copy on this PC, every character reads 8: Plato x2, Achilles, MIKEBTC, HAVAL, MP, and MASTER before
+    the test. All of them are hollow; MIKEBTC has 0 humanity after 55 deaths. The reader reports any value other than
+    0 or 8 as an unknown form (`FormKnown = false`): the badge shows only the count, and the state is neither hollowed
+    nor carried.
+  - **Refuted earlier: +0x128 (u8) and the load-menu byte (USER_DATA010 record +0x32).** Both were inferred because
+    MIKEBTC was the only character reading 1 / 0. The rc3 boot loaded MASTER with +0x128 = 1 and the menu byte = 0, and
+    she was still hollow. The game then saved the menu byte back at 1. The menu record's +0x32/+0x33 is the slot's
+    **map id** (block, area), which mirrors the character entry's +0x0A/+0x0B. MP went 1/18 -> 2/10 between two
+    backups (m18_01 Undead Asylum -> m10_02 Firelink Shrine), and MIKEBTC is the only character in a block-0 map
+    (0/13, m13_00 Catacombs). That is why the byte tracked MIKEBTC. +0x128 is unknown; nothing reads it.
+  - The humanity count is the existing `DsrSaveLayout.Humanity`.
 - **DS2, character entry +0xC0 (u8).** DS2S-META's `PlayerParam` puts `HollowLevel` (0x1AC) directly before
   `CurrentCovenant` (0x1AD), and sl2-analyzer puts the covenant at save +0xC1. On 15 backups of Michael's DS2 save
   (EchoesOfLordran saves-backup, Oct 2-30) the MP test character's +0xC0 follows its death count exactly (1, 3, 5 at
@@ -90,9 +85,10 @@ slot. The game's writer writes it inside the same backed-up, verified write (no 
 - DS2 (`Ds2SaveWriter`): the hollowing byte, an allowed byte range of its own, re-read and compared.
 - DS3 (`Ds3SaveWriter`): the Embered byte (a recorded write), re-read and compared. A carried hollowing level is not
   written (not located); the writer says so in a warning.
-- DSR (`DsrSaveWriter`): refuses `Humanity` while `HumanityReader.DsrHumanityWriteConfirmed` is false, and Travel never
-  puts it on a DSR plan. It stays false until the DSR form is confirmed in game (it cannot be confirmed without running
-  DSR).
+- DSR (`DsrSaveWriter`): the form u32 at +0xF4 (0 human, 8 hollow), a recorded write, re-read and compared. The
+  humanity count is not written; it stays with DSR. It refuses another game's state, a state with no known form, and
+  a slot whose +0xF4 is neither 0 nor 8. `DsrHumanityWriteConfirmed` is true: the game kept a written 0 through a
+  save. Travel skips a target slot whose form cannot be read.
 
 Tests: `HumanityWriteTests` (round trips on copies: only the one byte changes in the decrypted slot, every other entry
 identical), `HumanityTravelTests`.

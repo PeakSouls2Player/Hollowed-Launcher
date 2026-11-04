@@ -73,13 +73,37 @@ public sealed class HumanityWriteTests : IDisposable
     }
 
     [TestSavesFact]
-    public void Dsr_refuses_until_the_flag_is_confirmed()
+    public void Dsr_form_round_trips_and_changes_one_byte()
     {
-        Assert.False(HumanityReader.DsrHumanityWriteConfirmed);
+        Assert.True(HumanityReader.DsrHumanityWriteConfirmed);
+        string input = Copy(@"dsr\DRAKS0005.sl2"), human = Path.Combine(_dir, "human.sl2"), hollow = Path.Combine(_dir, "hollow.sl2");
+        var w = new DsrSaveWriter();
+        var r1 = w.Write(input, human, new WritePlan { Game = Game.Dsr, Slot = 1, Humanity = State(Game.Dsr, true, 0) });
+        Assert.True(r1.Ok, string.Join("; ", r1.Problems));
+        var h = HumanityReader.ReadDsr(DsrSaveFile.Open(human), 1)!;
+        Assert.True(h.FormKnown && h.IsHuman);
+        Assert.Equal("Human · Humanity 0", h.Label);
+        // 8 -> 0 in the u32's low byte only; every other entry (the load menu included) is untouched.
+        AssertOnlyDiff(DsrSaveFile.Open(input).Character(1)!, DsrSaveFile.Open(human).Character(1)!, HumanityReader.DsrHumanState);
+        for (int s = 2; s <= 10; s++) Assert.Equal(DsrSaveFile.Open(input).Character(s), DsrSaveFile.Open(human).Character(s));
+        Assert.Equal(DsrSaveFile.Open(input).Menu, DsrSaveFile.Open(human).Menu);
+
+        var r2 = w.Write(human, hollow, new WritePlan { Game = Game.Dsr, Slot = 1, Humanity = State(Game.Dsr, false, 1) });
+        Assert.True(r2.Ok, string.Join("; ", r2.Problems));
+        Assert.Equal(DsrSaveFile.Open(input).Character(1), DsrSaveFile.Open(hollow).Character(1));
+    }
+
+    [TestSavesFact]
+    public void Dsr_refuses_another_games_state_or_an_unknown_form()
+    {
         string input = Copy(@"dsr\DRAKS0005.sl2");
-        var r = new DsrSaveWriter().Write(input, Path.Combine(_dir, "out.sl2"), new WritePlan { Game = Game.Dsr, Slot = 1, Humanity = State(Game.Dsr, true, 0) });
-        Assert.False(r.Ok);
-        Assert.Contains(r.Problems, p => p.StartsWith("Humanity"));
+        var w = new DsrSaveWriter();
+        var r1 = w.Write(input, Path.Combine(_dir, "a.sl2"), new WritePlan { Game = Game.Dsr, Slot = 1, Humanity = State(Game.Ds3, true, 0) });
+        Assert.False(r1.Ok);
+        Assert.Contains(r1.Problems, p => p.StartsWith("Humanity"));
+        var r2 = w.Write(input, Path.Combine(_dir, "b.sl2"), new WritePlan { Game = Game.Dsr, Slot = 1, Humanity = new(Game.Dsr, false, null, 0, [], FormKnown: false) });
+        Assert.False(r2.Ok);
+        Assert.Contains(r2.Problems, p => p.StartsWith("Humanity"));
     }
 
     static List<int> Diff(byte[] a, byte[] b)

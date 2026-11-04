@@ -141,6 +141,8 @@ public sealed class DsrSaveWriter : ISaveWriter
         { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
         if (plan.Game != Game.Dsr) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Dsr}");
         if (plan.Attuned != null) problems.Add("Attuned: the DSR writer does not write attunement: the block after the inventory (+0xE364) is inferred, and no game-written attuned record has been seen to fix its format (docs/research/dsr-attunement.md)");
+        if (plan.Humanity is { } hum && hum.Game != Game.Dsr) problems.Add($"Humanity: a {hum.Game} state, not DSR (carry it with HumanityCarry.Carry first)");
+        else if (plan.Humanity is { FormKnown: false }) problems.Add("Humanity: the planned state has no known form; nothing to write");
         if (plan.Humanity != null && !Saves.HumanityReader.DsrHumanityWriteConfirmed)
             problems.Add("Humanity: DSR's Human/Hollow form is not confirmed in game, so it is not written (docs/hollowing.md)");
         if (plan.Slot is < 1 or > L.SlotCount) problems.Add($"slot {plan.Slot} is outside 1-{L.SlotCount} (DSR slots are numbered like the reader and the load menu)");
@@ -202,6 +204,7 @@ public sealed class DsrSaveWriter : ISaveWriter
         ApplyName(plan, ed, med, rec, ctx);
         ApplyStats(plan, ed, med, rec, start.Value, ctx);
         ApplySouls(plan, ed, med, rec, ctx);
+        ApplyHumanity(plan, ed, ctx);
 
         // ---------------- inventory and equipment ----------------
         List<Resolved>? resolved = null;
@@ -370,6 +373,20 @@ public sealed class DsrSaveWriter : ISaveWriter
         else ctx.Warnings.Add($"max {what} +0x{maxOff:X} ({m0}) includes an effect over the base ({b0}); it is left for the game to recompute (needs in-game check)");
         uint c1 = c0 == m0 ? m1 : Math.Min(c0, m1);
         if (c1 != c0) ed.U32(curOff, c1, $"current {what}");
+    }
+
+    /// <summary>The Human/Hollow form (HumanityReader.DsrHumanState, u32 0 human / 8 hollow; confirmed in game,
+    /// docs/hollowing.md). Only the form: the humanity count is DSR's own and is not written. The block is at the fixed
+    /// offsets here (the anchor was checked), so the reader's offset is the writer's.</summary>
+    void ApplyHumanity(WritePlan plan, DsrByteEditor ed, Ctx ctx)
+    {
+        if (plan.Humanity is not { } hum) return;
+        const int at = Saves.HumanityReader.DsrHumanState;
+        uint cur = ed.ReadU32(at);
+        if (cur is not (Saves.HumanityReader.DsrStateHuman or Saves.HumanityReader.DsrStateHollow))
+        { ctx.Problems.Add($"Humanity: slot {plan.Slot}'s form +0x{at:X} reads {cur}, not 0 (human) or 8 (hollow); refused rather than overwrite an unknown state"); return; }
+        uint want = hum.IsHuman ? Saves.HumanityReader.DsrStateHuman : Saves.HumanityReader.DsrStateHollow;
+        if (cur != want) ed.U32(at, want, "human/hollow form");
     }
 
     void ApplySouls(WritePlan plan, DsrByteEditor ed, DsrByteEditor med, int rec, Ctx ctx)
@@ -965,6 +982,12 @@ public sealed class DsrSaveWriter : ISaveWriter
         Eq("play time", before.PlayTimeSeconds, after.PlayTimeSeconds);
         Eq("deaths", before.Deaths, after.Deaths);
         Eq("bosses", string.Join(",", before.BossesDefeated), string.Join(",", after.BossesDefeated));
+        if (plan.Humanity is { } wantH)
+        {
+            var h = Saves.HumanityReader.ReadDsr(outFile, plan.Slot);
+            if (h is not { FormKnown: true } || h.IsHuman != wantH.IsHuman) fails.Add($"re-read: form {h?.Label ?? "unreadable"}, planned {(wantH.IsHuman ? "Human" : "Hollow")}");
+            else cmp.Add($"human/hollow form ({h.Label})");
+        }
         var newWarn = after.Warnings.Except(before.Warnings).ToList();
         if (newWarn.Count > 0) fails.Add($"the reader warns about the output where it did not about the input: {string.Join(" | ", newWarn)}");
         if (res != null)

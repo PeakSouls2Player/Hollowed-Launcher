@@ -10,7 +10,7 @@ namespace DSCollection.Core.Saves;
 /// <see cref="IsHuman"/>: DS1 Human, DS2 hollowing 0, DS3 Embered. <see cref="HollowLevel"/>: DS1 0 (human) or 1
 /// (hollow), DS2 the hollowing counter, DS3 the Dark Sigil's hollow level, null when the save holds a level that is not
 /// located (DS3 with the Dark Sigil). <see cref="Humanity"/>: DS1's humanity count, null in the other games.
-/// <see cref="FormKnown"/> false: the save's living/hollow form is not located (DSR today); <see cref="IsHuman"/> and
+/// <see cref="FormKnown"/> false: the save's living/hollow form cannot be read (a DSR form value other than 0 or 8); <see cref="IsHuman"/> and
 /// <see cref="HollowLevel"/> then mean nothing, the look is not hollowed and the state is never carried.
 /// </summary>
 public sealed record HumanityState(Game Game, bool IsHuman, int? HollowLevel, int? Humanity, IReadOnlyList<string> Notes, bool FormKnown = true)
@@ -63,17 +63,17 @@ public static class HumanityReader
     /// slot's location (+0x33 the area; they mirror the character entry's +0x0A/+0x0B, m18_01 Asylum = 1/18), which is why
     /// it moved the load-list thumbnail and not the character.</summary>
     public const int DsrMenuHollowFlag = 0x32;
-    /// <summary>Candidate u32 form, 0 = human, 8 = hollow: dsfp's PTDE template (CharStats.state, right before the name;
-    /// the same values as EMEVD's CharacterType Alive/GrayGhost). Reads 8 on every character of every DSR copy here,
-    /// MASTER included (seen hollow in game). No human save seen, so not trusted until
-    /// <see cref="DsrHumanStateOffsetConfirmed"/>.</summary>
+    /// <summary>u32 form, 0 = human, 8 = hollow: dsfp's PTDE template (CharStats.state, right before the name; the same
+    /// values as EMEVD's CharacterType Alive/GrayGhost). Confirmed in game 2026-11-04: a copy of hollow MASTER with only
+    /// this set to 0 loaded human, and the game saved it back as 0 (docs/hollowing.md).</summary>
     public const int DsrHumanState = DsrSaveLayout.P + 0xF0;
-    /// <summary>Whether <see cref="DsrHumanState"/> is confirmed in game. False: <see cref="ReadDsr"/> reports the form
-    /// unknown (humanity count only, the candidate in a note), the look is not hollowed and the state is never carried.</summary>
-    public const bool DsrHumanStateOffsetConfirmed = false;
-    /// <summary>Whether the DSR form may be written. False until its offset is confirmed in game (docs/hollowing.md): the
-    /// DSR writer refuses a plan with Humanity, and the Travel sync leaves DSR's state alone.</summary>
-    public const bool DsrHumanityWriteConfirmed = false;
+    public const uint DsrStateHuman = 0, DsrStateHollow = 8;
+    /// <summary>Whether <see cref="DsrHumanState"/> is confirmed in game (it is). False would make <see cref="ReadDsr"/>
+    /// report the form unknown: humanity count only, no hollowing, never carried.</summary>
+    public const bool DsrHumanStateOffsetConfirmed = true;
+    /// <summary>Whether the DSR form may be written: the game kept a written 0 through a save (docs/hollowing.md). The DSR
+    /// writer writes <see cref="DsrHumanState"/> and nothing else for a plan's Humanity.</summary>
+    public const bool DsrHumanityWriteConfirmed = true;
 
     // ---- DS2 (character entry) ----
     /// <summary>u8 hollowing counter: DS2S-META's PlayerParam HollowLevel (0x1AC) sits right before CurrentCovenant (0x1AD),
@@ -118,11 +118,13 @@ public static class HumanityReader
         int humanity = (int)DsrSaveFile.U32(c, at);
         int st = DsrHumanState + shift;
         uint? state = st >= 0 && st + 4 <= c.Length ? DsrSaveFile.U32(c, st) : null;
-        bool known = DsrHumanStateOffsetConfirmed && state is 0 or 8;
-        if (known) return new HumanityState(Game.Dsr, state == 0, state == 0 ? 0 : 1, humanity, [$"form +0x{DsrHumanState:X} (docs/hollowing.md)"]);
-        // +0x128 and the menu byte +0x32 were refuted; the dsfp candidate is not confirmed in game yet (docs/hollowing.md).
+        bool known = DsrHumanStateOffsetConfirmed && state is DsrStateHuman or DsrStateHollow;
+        if (known)
+            return new HumanityState(Game.Dsr, state == DsrStateHuman, state == DsrStateHuman ? 0 : 1, humanity,
+                [$"form +0x{DsrHumanState:X} = {state} (0 human, 8 hollow), confirmed in game (docs/hollowing.md)"]);
+        // A value other than 0/8 (another ChrType, e.g. a phantom) is not a form we can show.
         return new HumanityState(Game.Dsr, false, null, humanity,
-            [$"Human or Hollow: not confirmed in DSR saves yet; candidate +0x{DsrHumanState:X} reads {state?.ToString() ?? "nothing"} (0 human, 8 hollow) (docs/hollowing.md)"],
+            [$"Human or Hollow: form +0x{DsrHumanState:X} reads {state?.ToString() ?? "nothing"}, not 0 (human) or 8 (hollow) (docs/hollowing.md)"],
             FormKnown: false);
     }
 

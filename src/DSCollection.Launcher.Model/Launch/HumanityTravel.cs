@@ -10,7 +10,8 @@ namespace DSCollection.Launcher.Model.Launch;
 /// master into a game's slot, the state read from the game played last (the newest read-back after play,
 /// <see cref="SaveSyncRecord.LastReadUtc"/>) is carried into that game (<see cref="HumanityCarry.Carry"/>) and put on the
 /// plan, so the writer writes it inside the same backed-up, checked write. Read-only itself.
-/// DSR is left alone while <see cref="HumanityReader.DsrHumanityWriteConfirmed"/> is false (its flag is inferred).
+/// DSR is left alone while <see cref="HumanityReader.DsrHumanityWriteConfirmed"/> is false, and any game whose slot's form
+/// cannot be read (<see cref="HumanityState.FormKnown"/>) is too.
 /// </summary>
 public static class HumanityTravel
 {
@@ -27,7 +28,7 @@ public static class HumanityTravel
         var game = plan.Game;
         if (game == Game.Dsr && !HumanityReader.DsrHumanityWriteConfirmed) return plan;
         var targetNow = Read(sourcePath, current);
-        if (targetNow == null) return plan;
+        if (targetNow is not { FormKnown: true }) return plan;
 
         var fresh = fresher.ToDictionary(r => r.Game);
         var read = new List<(HumanityState, DateTime)>();

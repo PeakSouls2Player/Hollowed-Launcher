@@ -26,19 +26,20 @@ public sealed class HumanityTests
     }
 
     [TestSavesFact]
-    public void Dsr_form_is_unknown_and_only_the_humanity_count_shows()
+    public void Dsr_every_backup_character_reads_hollow()
     {
+        // +0xF4 = 8 on all five; MIKEBTC's old "human" came from the menu record's map byte (docs/hollowing.md).
         var all = Read(@"dsr\DRAKS0005.sl2", Game.Dsr);
         Assert.NotEmpty(all);
         foreach (var (_, h) in all)
         {
             Assert.NotNull(h);
-            Assert.False(h!.FormKnown);
-            Assert.Null(h.HollowLevel);
+            Assert.True(h!.FormKnown);
+            Assert.False(h.IsHuman);
+            Assert.Equal(1, h.HollowLevel);
             Assert.Equal(0, h.Humanity);
-            Assert.Equal("Humanity 0", h.Label);
-            Assert.Equal(0, h.Hollowing);
-            Assert.Contains(h.Notes, n => n.Contains($"candidate +0x{HumanityReader.DsrHumanState:X} reads 8"));
+            Assert.Equal("Hollow · Humanity 0", h.Label);
+            Assert.Equal(1, h.Hollowing);
         }
     }
 
@@ -49,7 +50,7 @@ public sealed class HumanityTests
         var none = new HumanityState(Game.Dsr, false, null, null, [], FormKnown: false);
         Assert.Equal("", none.Label);
         Assert.Equal(0, none.Hollowing);
-        Assert.False(HumanityReader.DsrHumanStateOffsetConfirmed);
+        Assert.True(HumanityReader.DsrHumanStateOffsetConfirmed);
     }
 
     [TestSavesFact]

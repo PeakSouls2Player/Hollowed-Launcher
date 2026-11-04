@@ -30,7 +30,7 @@ public sealed class HumanityTravelTests : IDisposable
     }
 
     [Fact]
-    public void Unembered_DS3_played_last_makes_a_human_DS2_slot_hollow_and_DSR_is_left_alone()
+    public void The_game_played_last_carries_its_form_into_DS2_and_DSR()
     {
         if (!Directory.Exists(Backup)) return; // the test saves are only on Michael's PC
         string ds2 = Copy(@"ds2s\DS2SOFS0000.sl2"), ds3 = Copy(@"ds3\DS30000.sl2"), dsr = Copy(@"dsr\DRAKS0005.sl2");
@@ -51,8 +51,18 @@ public sealed class HumanityTravelTests : IDisposable
         new SaveSyncRecord { Game = Game.Ds2, SavePath = ds2, Slot = 1, LastReadUtc = t.AddHours(3) }.Save(_dir);
         Assert.Null(HumanityTravel.Apply(new WritePlan { Game = Game.Ds2, Slot = 1 }, ds2, mike, _dir, [], t.AddHours(4), notes).Humanity);
 
-        // DSR's flag is not confirmed: never put on a DSR plan.
+        // DS2 (MIKE, Human) played last: DSR's Hollow Plato arrives Human; only the form is carried, the count stays.
         var plato = Read(dsr, Game.Dsr, 1);
-        Assert.Null(HumanityTravel.Apply(new WritePlan { Game = Game.Dsr, Slot = 1 }, dsr, plato, _dir, [], t.AddHours(4), notes).Humanity);
+        var toDsr = HumanityTravel.Apply(new WritePlan { Game = Game.Dsr, Slot = 1 }, dsr, plato, _dir, [], t.AddHours(4), notes).Humanity;
+        Assert.NotNull(toDsr);
+        Assert.True(toDsr!.IsHuman);
+        Assert.Equal(0, toDsr.Humanity);
+
+        // DSR (Hollow) played last leads now: Human MIKE arrives Hollow, hollowing 1.
+        new SaveSyncRecord { Game = Game.Dsr, SavePath = dsr, Slot = 1, LastReadUtc = t.AddHours(5) }.Save(_dir);
+        var fromDsr = HumanityTravel.Apply(new WritePlan { Game = Game.Ds2, Slot = 1 }, ds2, mike, _dir, [], t.AddHours(6), notes).Humanity;
+        Assert.NotNull(fromDsr);
+        Assert.False(fromDsr!.IsHuman);
+        Assert.Equal(1, fromDsr.HollowLevel);
     }
 }

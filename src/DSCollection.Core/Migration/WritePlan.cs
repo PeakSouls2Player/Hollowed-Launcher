@@ -41,7 +41,8 @@ public sealed record WritePlan
     public bool MakeLastPlayed { get; init; }
     /// <summary>When set, the slot's living/hollow state (docs/hollowing.md), in the target game's terms
     /// (HumanityCarry.Carry). DS2 writes the hollowing counter, DS3 the Embered flag (its hollow level is not located and
-    /// stays as it is). DSR refuses it until <see cref="Saves.HumanityReader.DsrHumanityWriteConfirmed"/>.</summary>
+    /// stays as it is), DSR the Human/Hollow form (+0xF4; its humanity count stays). DSR writes it only while
+    /// <see cref="Saves.HumanityReader.DsrHumanityWriteConfirmed"/>.</summary>
     public Saves.HumanityState? Humanity { get; init; }
 }
 
