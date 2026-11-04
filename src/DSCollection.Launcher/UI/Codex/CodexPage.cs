@@ -168,7 +168,7 @@ public partial class CodexPage : Control
         }
         ShowTab(0);
         if (_data == null) _pendingQuery = query;
-        else if (!string.IsNullOrWhiteSpace(query)) _wiki.Search(query);
+        else if (!string.IsNullOrWhiteSpace(query)) OpenQuery(query);
         EnsureLoaded();
     }
 
@@ -268,7 +268,7 @@ public partial class CodexPage : Control
         _loadingLabel.Visible = false;
         OnRosterChanged();
         ShowTab(_tab);
-        if (!string.IsNullOrWhiteSpace(_pendingQuery)) _wiki.Search(_pendingQuery!);
+        if (!string.IsNullOrWhiteSpace(_pendingQuery)) OpenQuery(_pendingQuery!);
         _pendingQuery = null;
         foreach (var (title, game, target) in _pendingPictures)
             if (IsInstanceValid(target)) TryLoadPicture(title, game, target);

@@ -19,6 +19,9 @@ bool Enabled();  // reads the ini once
 // The player's position as last read by Tick (false when unreadable).
 bool LastPosition(float out[3]);
 
+// The map block the player is in as last read by Tick (m30_00_00_00), or "" when unknown.
+std::string CurrentMapId();
+
 // Overlay thread, about 10 times a second: reads the position and map block, loads the
 // block's images when it changes (decoding happens here, off the render thread). player is
 // the game's character object (GameState::PlayerPtr), world the object holding it.
