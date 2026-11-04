@@ -315,7 +315,8 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
                 foreach (var mode in first.Modes.OrderByDescending(PvpModeSizes.Players))
                 {
                     int need = PvpModeSizes.Players(mode);
-                    var group = _queue.Where(w => w.Modes.Contains(mode) && InReach(first, w, now)).OrderBy(w => w.Since).Take(need).ToList();
+                    var group = _queue.Where(w => w.Modes.Contains(mode) && InReach(first, w, now) && SameBossGame(mode, first, w))
+                        .OrderBy(w => w.Since).Take(need).ToList();
                     if (!group.Contains(first) || group.Count < need) continue;
                     var room = new LobbyRoom(NewCode()) { Rules = new PvpRules(Mode: mode, Private: false), Phase = PvpPhase.Countdown, CountdownEnds = now.AddSeconds(settings.PvpCountdownSeconds) };
                     var sizes = PvpModeSizes.Teams[mode];
@@ -358,6 +359,12 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
             foreach (var s in r.Seats)
                 if (_players.TryGetValue(s.SteamId, out var p)) await SendAsync(p, new PvpEvent(PvpEventKind.MatchStart, Lobby: start.Lobby, Match: start), ct);
     }
+
+    /// <summary>Boss Mode runs one game per match: every boss in a group comes from the first waiter's game ("ds3:...").</summary>
+    static bool SameBossGame(string mode, Waiting first, Waiting other) =>
+        !PvpModeSizes.IsBossMode(mode) || BossGame(first.Loadout) is { } g && g == BossGame(other.Loadout);
+
+    static string? BossGame(PvpLoadout l) => l.BossId is { Length: > 0 } id ? id.Split(':')[0] : null;
 
     /// <summary>Within a few tiers of the longest waiter: 2 at first, one more every 30 s waited, open after 2 minutes.</summary>
     static bool InReach(Waiting first, Waiting other, DateTimeOffset now)

@@ -171,6 +171,22 @@ public sealed class PvpServerTests : IDisposable
     }
 
     [Fact]
+    public async Task QuickMatch_BossDuelsPairOnlyBossesOfOneGame()
+    {
+        var a = await Connect(A);
+        var b = await Connect(B);
+        var c = await Connect(C);
+        PvpLoadout Boss(string id) => new(null, 3, 1, null, id);
+        await a.Send(new PvpCommand(PvpCommandKind.QuickMatch, Modes: ["boss-duel"], Loadout: Boss("ds3:iudex-gundyr")));
+        await b.Send(new PvpCommand(PvpCommandKind.QuickMatch, Modes: ["boss-duel"], Loadout: Boss("dsr:artorias")));
+        Assert.Null(await a.Next(i => i.Event is { Kind: PvpEventKind.MatchStart }, ms: 1500));
+        await c.Send(new PvpCommand(PvpCommandKind.QuickMatch, Modes: ["boss-duel"], Loadout: Boss("ds3:vordt")));
+        var start = (await a.Next(i => i.Event is { Kind: PvpEventKind.MatchStart }))?.Event!.Match;
+        Assert.NotNull(start);
+        Assert.Equal([A, C], start.Lobby.Seats.Select(s => s.SteamId).Order());
+    }
+
+    [Fact]
     public async Task QuickMatch_RefusesModesTheEngineCannotHoldYet()
     {
         var a = await Connect(A);
