@@ -822,6 +822,8 @@ public partial class LauncherRoot : Control
         var launchedUtc = DateTime.UtcNow;
         _lastRequest = (request, launchedUtc);
         _bootCrash = null;
+        // The auto-boot presses Continue: the shared character's slot must be the one it loads, or the trip stops.
+        _wiring.SaveWrite.RequireLastPlayed = _ui.AutoBoot;
         // Off the main thread, so a step's file work never stutters the curtain coming up.
         var curtainUp = _curtainUp;
         StartEmbedding(game);

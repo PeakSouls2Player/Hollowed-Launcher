@@ -59,6 +59,14 @@ public sealed class SaveWriteStep : IPreLaunchStep
     /// <summary>Ask the writer to make the slot the one the title screen's Continue loads (the auto-boot relies on it).</summary>
     public bool MakeLastPlayed { get; init; } = true;
 
+    /// <summary>
+    /// Refuse the launch when the writer cannot make the shared character's slot the one Continue loads. The auto-boot
+    /// presses Continue on the title screen, so without that mark it could load another character from the same save
+    /// (DSR's ACHILLES in slot 2, DS2's 'test'). Off (default): written without the mark, as before. The launcher turns
+    /// it on while the auto-boot is on.
+    /// </summary>
+    public bool RequireLastPlayed { get; set; }
+
     /// <summary>The writer for a game (allowMods = false for the vanilla DS3 save DS30000.sl2). Tests replace it.</summary>
     public Func<Game, bool, ISaveWriter> WriterFactory { get; init; } = DefaultWriter;
 
@@ -508,6 +516,10 @@ public sealed class SaveWriteStep : IPreLaunchStep
             {
                 rep.LastPlayed = LastPlayedStatus.Refused;
                 rep.LastPlayedDetail = wr.Problems.First(p => p.StartsWith("MakeLastPlayed", StringComparison.Ordinal));
+                if (RequireLastPlayed)
+                    return Abort(rep, $"{GameInfo.Of(game).Name}'s title screen could not be set to continue the shared character (slot {Menu(game, slot.Value)}): " +
+                        $"{rep.LastPlayedDetail}. The auto-boot presses Continue, which could load another character, so the trip stopped and {Path.GetFileName(savePath)} was not changed. " +
+                        "Turn off Settings > Skip logos and title screen in game to choose the character yourself.");
                 notes.Add($"the {gs} writer refused to mark slot {Menu(game, slot.Value)} as last played; written without it (the title screen's Continue may load another slot)");
                 plan = plan with { MakeLastPlayed = false };
                 wr = WriteTemp(writer, sourcePath, tmp, plan, rep);

@@ -166,6 +166,27 @@ public sealed class SaveSyncTests(ITestOutputHelper output) : IDisposable
     }
 
     [SavesFact]
+    public async Task With_the_auto_boot_a_slot_Continue_would_not_load_stops_the_trip_and_leaves_the_save()
+    {
+        // DSR refuses MakeLastPlayed for slot 4 (write-dsr.md). The auto-boot presses Continue, which would then load
+        // another character of the save, so the launcher (RequireLastPlayed while the auto-boot is on) stops the trip.
+        var write = _f.WriteStep();
+        write.RequireLastPlayed = true;
+        var mike = _f.Slot(Game.Dsr, _f.Dsr, 4);
+        string sha0 = SaveSyncFixture.Sha(_f.Dsr);
+
+        var r = await write.RunAsync(new LaunchRequest(Game.Dsr, _f.Dsr, 4, mike.Equipped), default);
+        Log("launch DSR, Continue required", r, write.LastReport);
+
+        Assert.False(r.Ok);
+        Assert.Contains("could not be set to continue the shared character", r.Message);
+        Assert.Contains("Skip logos and title screen", r.Message);
+        Assert.Equal(LastPlayedStatus.Refused, write.LastReport!.LastPlayed);
+        Assert.Equal(sha0, SaveSyncFixture.Sha(_f.Dsr));
+        Assert.Empty(SaveSyncFixture.Strays(_f.Dsr));
+    }
+
+    [SavesFact]
     public async Task Whole_cycle_dsr_to_ds3_play_read_back_to_ds2_and_home_loses_nothing()
     {
         var write = _f.WriteStep();
