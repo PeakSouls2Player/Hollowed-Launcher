@@ -109,6 +109,12 @@ public class MenuStyleCacheTests : IDisposable
         Assert.Equal(first.Stamp, MenuStyleCache.Build(style, [_dir], outDir).Stamp);
         Assert.True(File.Exists(Path.Combine(outDir, "stale.dds")));  // reused as is
 
+        // A cache without dscboot's style.ini (made before it existed) is built again, so every game gets one.
+        File.Delete(Path.Combine(outDir, "style.ini"));
+        MenuStyleCache.Build(style, [_dir], outDir);
+        Assert.True(File.Exists(Path.Combine(outDir, "style.ini")));
+        Assert.False(File.Exists(Path.Combine(outDir, "stale.dds")));
+
         // The game updated its menu texture (another size): rebuilt, the piece left out, old files gone.
         WriteTpf("menu_0.tpf", "Menu01", Dxt5(32, 8));
         File.SetLastWriteTimeUtc(Path.Combine(_dir, "menu_0.tpf"), DateTime.UtcNow.AddMinutes(1));

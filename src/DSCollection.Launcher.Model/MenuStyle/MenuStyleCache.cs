@@ -62,7 +62,8 @@ public static class MenuStyleCache
             .ToList();
         string stamp = Stamp(style, sources.Select(s => s.Path));
         string jsonPath = Path.Combine(outDir, "style.json");
-        if (Load(outDir) is { } existing && existing.Stamp == stamp) return existing;
+        // Reused only when complete: dscboot reads style.ini, so a cache from before it had one is built again.
+        if (Load(outDir) is { } existing && existing.Stamp == stamp && System.IO.File.Exists(Path.Combine(outDir, "style.ini"))) return existing;
 
         Directory.CreateDirectory(outDir);
         var sprites = new Dictionary<string, MenuSprite>();
