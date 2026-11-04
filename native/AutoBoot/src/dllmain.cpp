@@ -121,7 +121,9 @@ static std::vector<WORD> ParseList(const std::string& text, Parse parse, const c
 // present only for the press). The next press comes after_world_gap_ms (2500) after the previous one started, or its own
 // :ms. With after_world_shot_ms > 0 (and the overlay thread running), a screenshot of the game is taken that long after
 // each press of a button listed in after_world_shot (default: every button), as selftest\after-world-NN-BUTTON.png next to
-// the DLL. Logs "test: tap RB #n", "test: shot ..." and "test: done".
+// the DLL. The pad stays connected for the whole series and the first press waits (after_world_pad_wait_ms, 30000) until
+// the game reads the pad. after_world_file = <path>: more lines of taps, read while in the world (see below). Logs
+// "test: tap RB #n (read k time(s) by the game)" (or NOT READ / FAILED), "test: shot ..." and "test: done".
 static void AfterWorldTaps() {
     std::wstring ini = SiblingPath(L"dscboot.ini");
     auto Str = [&](const wchar_t* key) {
@@ -132,27 +134,40 @@ static void AfterWorldTaps() {
         return s;
     };
     struct Tap { std::string name; WORD button; int waitMs; };  // waitMs -1 = after_world_gap_ms
-    std::vector<Tap> taps;
-    std::string list = Str(L"after_world");
-    for (size_t start = 0; start <= list.size();) {
-        size_t end = list.find(',', start);
-        if (end == std::string::npos) end = list.size();
-        std::string item = list.substr(start, end - start);
-        start = end + 1;
-        item.erase(0, item.find_first_not_of(' '));
-        item.erase(item.find_last_not_of(' ') + 1);
-        if (item.empty()) continue;
-        int waitMs = -1;
-        if (size_t colon = item.find(':'); colon != std::string::npos) {
-            waitMs = atoi(item.c_str() + colon + 1);
-            item.resize(colon);
+    auto Parse = [](const std::string& list) {
+        std::vector<Tap> taps;
+        for (size_t start = 0; start <= list.size();) {
+            size_t end = list.find(',', start);
+            if (end == std::string::npos) end = list.size();
+            std::string item = list.substr(start, end - start);
+            start = end + 1;
+            item.erase(0, item.find_first_not_of(" \t\r\n"));
+            item.erase(item.find_last_not_of(" \t\r\n") + 1);
+            if (item.empty()) continue;
+            int waitMs = -1;
+            if (size_t colon = item.find(':'); colon != std::string::npos) {
+                waitMs = atoi(item.c_str() + colon + 1);
+                item.resize(colon);
+            }
+            WORD b = xinput::ParseButton(item);
+            if (!b) { Log("ignoring unknown after_world button '%s'", item.c_str()); continue; }
+            std::transform(item.begin(), item.end(), item.begin(), [](char ch) { return static_cast<char>(toupper(ch)); });
+            taps.push_back({item, b, waitMs});
         }
-        WORD b = xinput::ParseButton(item);
-        if (!b) { Log("ignoring unknown after_world button '%s'", item.c_str()); continue; }
-        std::transform(item.begin(), item.end(), item.begin(), [](char ch) { return static_cast<char>(toupper(ch)); });
-        taps.push_back({item, b, waitMs});
+        return taps;
+    };
+    std::string list = Str(L"after_world");
+    std::vector<Tap> taps = Parse(list);
+    // after_world_file: a file of more tap lines (same syntax), read while in the world, so a test can go on step by step
+    // from the screenshots without the real foreground (no SendInput). Each new line runs once, in order; a line "end"
+    // stops reading. Lines already in the file when the world is reached run too.
+    std::wstring tapFile;
+    {
+        wchar_t buf[MAX_PATH] = {};
+        GetPrivateProfileStringW(L"test", L"after_world_file", L"", buf, MAX_PATH, ini.c_str());
+        tapFile = buf;
     }
-    if (taps.empty()) return;
+    if (taps.empty() && tapFile.empty()) return;
     DWORD delay = GetPrivateProfileIntW(L"test", L"after_world_delay_ms", 3000, ini.c_str());
     DWORD repeat = GetPrivateProfileIntW(L"test", L"after_world_repeat", 1, ini.c_str());
     DWORD gap = GetPrivateProfileIntW(L"test", L"after_world_gap_ms", 2500, ini.c_str());
@@ -165,23 +180,48 @@ static void AfterWorldTaps() {
         Log("test: after_world_shot_ms set, but the overlay thread is off ([overlay] / [minimap] enabled=0): no screenshots");
         shotMs = 0;
     }
-    Log("test: after_world %s x%lu after %lums, %lums apart%s", list.c_str(), repeat, delay, gap,
-        shotMs ? ", screenshots after presses" : "");
+    Log("test: after_world %s x%lu after %lums, %lums apart%s%s%ls", list.c_str(), repeat, delay, gap,
+        shotMs ? ", screenshots after presses" : "", tapFile.empty() ? "" : ", then the lines of ", tapFile.c_str());
     std::unique_ptr<selftest::Session> shots;
     if (shotMs) shots = std::make_unique<selftest::Session>("test", L"after-world.txt");
     Sleep(delay);
+    // The pad is connected (present) for the whole series, and the first tap waits until the game reads it: up to
+    // after_world_pad_wait_ms (30000). DSR 2026-11-04: XInput hooked late and every tap logged ok while the game read
+    // nothing (pad=0/0); each tap now says how many of the game's reads carried it.
+    DWORD padWait = GetPrivateProfileIntW(L"test", L"after_world_pad_wait_ms", 30000, ini.c_str());
+    {
+        std::string hookLog;
+        int hooks = xinput::InstallHooks(hookLog);
+        xinput::SetPresent(true);
+        unsigned long reads0 = 0, fake0 = 0, reads = 0, fake = 0;
+        xinput::ReadStats(reads0, fake0);
+        ULONGLONG waitStart = GetTickCount64();
+        for (reads = reads0; GetTickCount64() - waitStart < padWait && !ShuttingDown(); Sleep(100)) {
+            if (hooks == 0) hooks = xinput::InstallHooks(hookLog = "");
+            xinput::ReadStats(reads, fake);
+            if (reads > reads0 + 5) break;
+        }
+        if (reads > reads0 + 5)
+            Log("test: the game reads the pad (%lu reads in %llums; %d hook(s))", reads - reads0, GetTickCount64() - waitStart, hooks);
+        else
+            Log("test: the game did not read the pad in %lums (%d hook(s): %s); tapping anyway", padWait, hooks, hookLog.c_str());
+    }
     int n = 0;
     ULONGLONG next = GetTickCount64();
-    for (DWORD r = 0; r < repeat; r++) {
-        for (const auto& t : taps) {
+    // false when the game is closing
+    auto Run = [&](const std::vector<Tap>& series) {
+        for (const auto& t : series) {
             ULONGLONG now = GetTickCount64();
             if (now < next) Sleep(static_cast<DWORD>(next - now));
-            if (ShuttingDown()) { Log("test: the game is closing; stopped after %d tap(s)", n); return; }
+            if (ShuttingDown()) { Log("test: the game is closing; stopped after %d tap(s)", n); return false; }
             n++;
             ULONGLONG pressed = GetTickCount64();
             next = pressed + (t.waitMs >= 0 ? static_cast<DWORD>(t.waitMs) : gap);
-            if (casts::PadTap(t.button)) Log("test: tap %s #%d", t.name.c_str(), n);
-            else Log("test: tap %s #%d FAILED (no XInput DLL hooked)", t.name.c_str(), n);
+            std::string why;
+            int seen = casts::PadTapReads(t.button, &why, true);
+            if (seen > 0) Log("test: tap %s #%d (read %d time(s) by the game)", t.name.c_str(), n, seen);
+            else if (seen == 0) Log("test: tap %s #%d NOT READ (hooked, but the game did not read the pad during the press)", t.name.c_str(), n);
+            else Log("test: tap %s #%d FAILED (%s)", t.name.c_str(), n, why.c_str());
             if (shots && ShotFor(t.name)) {
                 ULONGLONG at = pressed + shotMs;
                 if (ULONGLONG now2 = GetTickCount64(); now2 < at) Sleep(static_cast<DWORD>(at - now2));
@@ -191,8 +231,37 @@ static void AfterWorldTaps() {
                 Log("test: shot %s.png %s (%dx%d)", name, s.bgra.empty() ? "NOT taken" : "taken", s.w, s.h);
             }
         }
+        return true;
+    };
+    for (DWORD r = 0; r < repeat; r++)
+        if (!Run(taps)) return;
+    if (!tapFile.empty()) {
+        Log("test: reading tap lines from %ls (a line \"end\" stops)", tapFile.c_str());
+        size_t done = 0;
+        for (bool end = false; !end;) {
+            if (ShuttingDown()) { Log("test: the game is closing; stopped after %d tap(s)", n); return; }
+            std::vector<std::string> lines;
+            if (FILE* f = _wfopen(tapFile.c_str(), L"rb")) {
+                char line[4096];
+                while (fgets(line, sizeof(line), f)) lines.push_back(line);
+                fclose(f);
+            }
+            // only whole lines: one still being written has no newline yet
+            if (!lines.empty() && lines.back().find('\n') == std::string::npos) lines.pop_back();
+            for (; done < lines.size() && !end; done++) {
+                std::string l = lines[done];
+                l.erase(0, l.find_first_not_of(" \t\r\n"));
+                l.erase(l.find_last_not_of(" \t\r\n") + 1);
+                if (l.empty() || l[0] == '#') continue;
+                if (_stricmp(l.c_str(), "end") == 0) { end = true; break; }
+                Log("test: file line %zu: %s", done + 1, l.c_str());
+                if (!Run(Parse(l))) return;
+            }
+            if (!end) Sleep(250);
+        }
     }
     if (shots) shots->Finish();
+    xinput::SetPresent(false);
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("test: done");
 }
@@ -476,6 +545,7 @@ static DWORD WINAPI Run(LPVOID) {
     // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden
     // (cloak::Begin above).
     Stage(1, "boot");
+    if (c.input != "keyboard") xinput::HookOnLoad();
     if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
     // The boot presses reach the game whatever has the real foreground (embed.h).
     if (c.autoload) embed::HoldFocusForBoot(true);
@@ -496,6 +566,7 @@ static DWORD WINAPI Run(LPVOID) {
     ULONGLONG lastNudge = 0;
     int refocusTries = 0;
     int xinputHooks = 0;
+    bool noHookLogged = false;
     size_t pressIndex = 0;
     Tri lastPlayer = Tri::Unknown, lastLoading = Tri::Unknown;
     const char* result = "timeout";
@@ -533,7 +604,9 @@ static DWORD WINAPI Run(LPVOID) {
         if (c.input != "keyboard" && now - lastHook >= 1000) {
             std::string hookLog;
             int n = xinput::InstallHooks(hookLog);
-            if (n != xinputHooks) Log("xinput: %s", hookLog.c_str());
+            if (n != xinputHooks && !hookLog.empty()) Log("xinput: %s", hookLog.c_str());
+            // Silent before 2026-11-04 when nothing could be hooked (a whole DSR boot on keys with no word why).
+            else if (n == 0 && !noHookLogged && elapsed >= 5000) { Log("xinput: %s", hookLog.c_str()); noHookLogged = true; }
             xinputHooks = n;
             lastHook = now;
         }

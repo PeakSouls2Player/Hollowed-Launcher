@@ -304,18 +304,26 @@ bool DoIf(HWND hwnd, const Press& p) {
 // One press (a D-pad button here; any XInput button for dscboot.ini [test] after_world, dllmain.cpp) through the fake
 // pad the boot driver uses (hooked XInputGetState: pad 0 reads as connected while present). False when no XInput DLL
 // could be hooked.
-bool PadTap(WORD button) {
+bool PadTap(WORD button) { return PadTapReads(button) >= 0; }
+
+int PadTapReads(WORD button, std::string* why, bool keepPresent) {
     std::string log;
-    if (xinput::InstallHooks(log) == 0) return false;
+    if (xinput::InstallHooks(log) == 0) {
+        if (why) *why = log;
+        return -1;
+    }
+    unsigned long reads0 = 0, fake0 = 0, reads1 = 0, fake1 = 0;
+    xinput::ReadStats(reads0, fake0);
     embed::HoldFocusForBoot(true);
     xinput::SetPresent(true);
     xinput::SetFakeButtons(button);
     Sleep(160);
+    xinput::ReadStats(reads1, fake1);
     xinput::SetFakeButtons(0);
     Sleep(160);
-    xinput::SetPresent(false);
+    if (!keepPresent) xinput::SetPresent(false);
     embed::HoldFocusForBoot(false);
-    return true;
+    return static_cast<int>(fake1 - fake0);
 }
 
 namespace {

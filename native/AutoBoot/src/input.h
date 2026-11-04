@@ -12,7 +12,10 @@ namespace xinput {
 // Hooks XInputGetState (and the undocumented ordinal 100 XInputGetStateEx) in every XInput
 // DLL the game has loaded. Safe to call repeatedly; returns the number of DLLs hooked so far.
 int InstallHooks(std::string& log);
+// RemoveHooks disables the hooks; the next InstallHooks enables them again.
 void RemoveHooks();
+// Hooks kernelbase LoadLibraryExW so an XInput DLL the game loads later is hooked the moment it loads. Once.
+void HookOnLoad();
 
 void SetFakeButtons(WORD buttons);  // 0 releases everything
 // The fake buttons held now (the boot's and the self-test's presses).

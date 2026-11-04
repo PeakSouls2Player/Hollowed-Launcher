@@ -96,9 +96,19 @@ int main() {
     SetRel(140, 7, &g_ds2GameMan);
     SetRel(160, 7, &g_ds2LoadState);
 
-    HMODULE xi = LoadLibraryW(L"xinput1_3.dll");
-    auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
-    if (!getState) { printf("FAKEGAME no xinput\n"); return 2; }
+    // FAKE_XINPUT_LATE=ms: XInput is loaded only after dscboot, that long later (1 = 1500), so only dscboot's load hook (or
+    // a later poll) can hook it. FAKE_WORLD_NO_POLL=1: the pad is not read any more once in the world (taps must say NOT READ).
+    // FAKE_WORLD_MS: how long to stay in the world (6000).
+    const bool xinputLate = getenv("FAKE_XINPUT_LATE") != nullptr;
+    const bool worldNoPoll = getenv("FAKE_WORLD_NO_POLL") != nullptr;
+    const ULONGLONG worldMs = getenv("FAKE_WORLD_MS") ? strtoull(getenv("FAKE_WORLD_MS"), nullptr, 10) : 6000;
+    GetStateFn getState = nullptr;
+    auto loadXInput = [&]() {
+        HMODULE xi = LoadLibraryW(L"xinput1_3.dll");
+        getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
+        return getState != nullptr;
+    };
+    if (!xinputLate && !loadXInput()) { printf("FAKEGAME no xinput\n"); return 2; }
     // A game window, so the boot's hide-until-loaded can be checked (hide = alpha under Wine).
     // FAKE_NO_ACTIVATE=1: shown without being activated, as a game started while another app keeps the foreground.
     const bool noActivate = getenv("FAKE_NO_ACTIVATE") != nullptr;
@@ -137,12 +147,19 @@ int main() {
     };
     int alphaInMenu = -1;
     if (!LoadLibraryW(L"dscboot.dll")) { printf("FAKEGAME LoadLibrary(dscboot) failed %lu\n", GetLastError()); return 2; }
+    if (xinputLate) {
+        DWORD lateMs = strtoul(getenv("FAKE_XINPUT_LATE"), nullptr, 10);
+        Sleep(lateMs > 1 ? lateMs : 1500);
+        if (!loadXInput()) { printf("FAKEGAME no xinput\n"); return 2; }
+        printf("FAKEGAME xinput loaded late\n");
+    }
+    int worldReads = 0, worldA = 0;
 
     enum { Title, Menu, Loading, World } phase = Title;
     const char* names[] = {"title", "menu", "loading", "world"};
     bool wasDown = false;
     ULONGLONG start = GetTickCount64(), loadStart = 0;
-    while (GetTickCount64() - start < 30000) {
+    while (GetTickCount64() - start < 30000 + worldMs) {
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         State s{};
@@ -164,7 +181,8 @@ int main() {
                 else if (kb && (keys[DIK_RETURN] & 0x80)) down = true;
             }
         } else {
-            down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
+            if (phase != World || !worldNoPoll) down = getState(0, &s) == ERROR_SUCCESS && (s.pad.wButtons & 0x1000);
+            if (phase == World && !worldNoPoll) { worldReads++; if (down && !wasDown) worldA++; }
         }
         if (down && g_activeGate && !g_gateDs2 && !g_active) {
             if (!wasDown) ignoredPresses++;
@@ -187,11 +205,12 @@ int main() {
         }
         if (phase != before) printf("FAKEGAME t=%llu %s\n", GetTickCount64() - start, names[phase]);
         if (phase == Menu && alphaInMenu < 0) alphaInMenu = alphaOf();
-        if (phase == World && GetTickCount64() - loadStart > 6000) break;
+        if (phase == World && GetTickCount64() - loadStart > worldMs) break;
         Sleep(16);
     }
     // Only the real site is patched; the look-alike at 88 keeps its call.
     bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0 && g_code[88] == 0xe8;
+    printf("FAKEGAME world pad reads %d, A presses seen in the world %d\n", worldReads, worldA);
     printf("FAKEGAME end phase=%s logo_patched=%d alpha_in_menu=%d alpha_at_end=%d\n", names[phase], patched,
            alphaInMenu, alphaOf());
     if (g_activeGate) printf("FAKEGAME presses ignored while not active: %d\n", ignoredPresses);

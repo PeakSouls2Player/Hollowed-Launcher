@@ -1,7 +1,9 @@
 #include "input.h"
 #include "embed.h"
+#include "log.h"
 
 #include <MinHook.h>
+#include <psapi.h>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -155,6 +157,30 @@ static void InstallCapsHooks(std::string& log) {
     }
 }
 
+// RemoveHooks only disables (MinHook keeps the trampolines); the next InstallHooks enables them again. Before
+// 2026-11-04 it counted a disabled hook as hooked, so a tap after RemoveHooks reported success and reached nothing.
+static bool g_disabled = false;
+
+// The XInput modules loaded in this process, for the log when none could be hooked (DSR 2026-11-04: no hook for the
+// whole boot, and nothing said why).
+static std::string LoadedXInputModules() {
+    HMODULE mods[1024];
+    DWORD bytes = 0;
+    if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &bytes)) return "module list failed";
+    std::string out;
+    for (DWORD i = 0; i < bytes / sizeof(HMODULE) && i < 1024; i++) {
+        wchar_t path[MAX_PATH] = {};
+        if (!GetModuleFileNameW(mods[i], path, MAX_PATH)) continue;
+        const wchar_t* name = wcsrchr(path, L'\\');
+        name = name ? name + 1 : path;
+        if (_wcsnicmp(name, L"xinput", 6) != 0) continue;
+        char line[MAX_PATH + 8];
+        snprintf(line, sizeof(line), "%s%ls", out.empty() ? "" : ", ", path);
+        out += line;
+    }
+    return out.empty() ? "none" : out;
+}
+
 int InstallHooks(std::string& log) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_mhReady) {
@@ -164,6 +190,14 @@ int InstallHooks(std::string& log) {
             return 0;
         }
         g_mhReady = true;
+    }
+    if (g_disabled) {
+        for (auto& h : g_hooks)
+            if (h.target) MH_EnableHook(h.target);
+        for (auto& h : g_caps)
+            if (h.target) MH_EnableHook(h.target);
+        g_disabled = false;
+        log += "enabled again; ";
     }
     InstallCapsHooks(log);
     int hooked = 0;
@@ -196,6 +230,7 @@ int InstallHooks(std::string& log) {
                  IS_INTRESOURCE(h.proc) ? "#100" : h.proc);
         log += line;
     }
+    if (hooked == 0) log += "no XInput DLL hooked; xinput modules loaded: " + LoadedXInputModules() + "; ";
     return hooked;
 }
 
@@ -209,6 +244,41 @@ void RemoveHooks() {
     for (auto& h : g_caps) {
         if (h.target) MH_DisableHook(h.target);
     }
+    g_disabled = true;
+}
+
+// Hooks an XInput DLL the moment the game loads it (kernelbase LoadLibraryExW, which LoadLibraryA/W/ExA end in), not
+// at the next one-second poll of the boot or the next tap: a game can load XInput late, after the boot has its result.
+using LoadLibraryExWFn = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
+static LoadLibraryExWFn g_loadLibraryExW = nullptr;
+
+static HMODULE WINAPI LoadLibraryExWDetour(LPCWSTR name, HANDLE file, DWORD flags) {
+    HMODULE mod = g_loadLibraryExW(name, file, flags);
+    if (mod && name && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE))) {
+        const wchar_t* base = wcsrchr(name, L'\\');
+        base = base ? base + 1 : name;
+        if (_wcsnicmp(base, L"xinput", 6) == 0) {
+            std::string log;
+            int n = InstallHooks(log);
+            Log("xinput: %ls loaded; %d hook(s): %s", name, n, log.c_str());
+        }
+    }
+    return mod;
+}
+
+void HookOnLoad() {
+    static std::atomic<bool> done{false};
+    if (done.exchange(true)) return;
+    MH_STATUS st = MH_Initialize();
+    if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) { Log("xinput: MH_Initialize failed (%d); no load hook", st); return; }
+    HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
+    void* target = kb ? reinterpret_cast<void*>(GetProcAddress(kb, "LoadLibraryExW")) : nullptr;
+    if (!target || MH_CreateHook(target, reinterpret_cast<void*>(LoadLibraryExWDetour), reinterpret_cast<void**>(&g_loadLibraryExW)) != MH_OK ||
+        MH_EnableHook(target) != MH_OK) {
+        Log("xinput: LoadLibraryExW hook failed; XInput loaded later is hooked at the next poll or tap");
+        return;
+    }
+    Log("xinput: load hook on (an XInput DLL loaded later is hooked at once)");
 }
 
 void SetFakeButtons(WORD buttons) {
