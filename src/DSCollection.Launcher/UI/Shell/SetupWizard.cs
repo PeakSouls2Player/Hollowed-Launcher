@@ -35,6 +35,10 @@ public partial class SetupWizard : Control
     public bool ReduceMotion { get; set; }
     public PlayMode Mode { get; set; } = PlayMode.Collection;
     public bool ModeChosen { get; set; }
+    /// <summary>Whether the launcher's desktop shortcut is already there (Ready shows it as done); null hides the row.</summary>
+    public Func<bool>? ShortcutPresent { get; set; }
+    /// <summary>Ready's "Desktop shortcut" row: on by default; read by the owner when <see cref="Finished"/> fires.</summary>
+    public bool WantsDesktopShortcut { get; private set; } = true;
 
     static readonly SetupStep[] Steps = [SetupStep.Welcome, SetupStep.Games, SetupStep.Steam, SetupStep.Mods, SetupStep.PlayMode, SetupStep.Character, SetupStep.Ready];
     static readonly Color Ok = new("8fae6b");
@@ -56,6 +60,7 @@ public partial class SetupWizard : Control
     Button _back = null!, _next = null!;
     Label _stepCaption = null!;
     readonly Dictionary<Button, Action> _xActions = [];
+    Button? _shortcutRow;
 
     public override void _Ready()
     {
@@ -643,6 +648,22 @@ public partial class SetupWizard : Control
             list.AddChild(line);
         }
         body.AddChild(list);
+        if (ok && ShortcutPresent is { } present)
+        {
+            bool there = present();
+            var row = there
+                ? Row("Desktop shortcut", "The sun on your desktop opens the launcher.", HealthStatus.Ok, "ON YOUR DESKTOP", null, compact: true)
+                : Row("Desktop shortcut", WantsDesktopShortcut ? "Put the sun on your desktop, so the launcher is one click away." : "No shortcut. Press to put one on your desktop.",
+                    HealthStatus.Ok, WantsDesktopShortcut ? "ADD" : "SKIP", () =>
+                    {
+                        WantsDesktopShortcut = !WantsDesktopShortcut;
+                        Go(SetupStep.Ready, 0);
+                        // After Go's own deferred FocusDefault: the rebuilt row keeps the focus.
+                        Callable.From(() => { if (_shortcutRow is { } r && IsInstanceValid(r)) r.GrabFocus(); }).CallDeferred();
+                    }, compact: true, neutral: true);
+            _shortcutRow = row;
+            body.AddChild(Ui.Margin(row, 0, 10, 0, 0));
+        }
         if (_fixed.Count > 0)
         {
             body.AddChild(Ui.Margin(Ui.Label($"FIXED FOR YOU  ·  {_fixed.Count}", "Caption"), 0, 10, 0, 0));

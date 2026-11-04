@@ -43,11 +43,15 @@ public partial class LauncherRoot
             _ui.Save();
         };
         _setup.CharacterChosen += (save, c) => _ = SetupBindAsync(save, c);
+        if (OperatingSystem.IsWindows()) _setup.ShortcutPresent = () => DesktopShortcut.Exists();
         _setup.Finished += lothric =>
         {
             if (!AutomatedRun)
+            {
                 try { FirstRunSetup.MarkDone(LauncherSettings.DefaultDirectory, "finished"); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"setup: {ex.Message}"); }
+                if (OperatingSystem.IsWindows() && _setup.WantsDesktopShortcut) AddDesktopShortcut();
+            }
             _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
             _home.ShowPlayMode(_settings.PlayMode);
             // No character yet: Lothric is where it begins, with Travel under the player's thumb (never started for them).
@@ -67,6 +71,19 @@ public partial class LauncherRoot
                 title.Continued += () => Callable.From(OpenSetupIfNeeded).CallDeferred();
             else OpenSetupIfNeeded();
         }).CallDeferred();
+    }
+
+    /// <summary>
+    /// The launcher's desktop shortcut (the sun), unless one is there already. An exported build points at its own exe;
+    /// a development run at the Godot binary with --path to this project, like scratch\open-launcher.cmd.
+    /// </summary>
+    void AddDesktopShortcut()
+    {
+        string exe = OS.GetExecutablePath().Replace('/', '\\');
+        var spec = OS.HasFeature("template")
+            ? DesktopShortcut.ForExe(exe)
+            : DesktopShortcut.ForProject(exe, ProjectSettings.GlobalizePath("res://").Replace('/', '\\'));
+        GD.Print(DesktopShortcut.Ensure(spec));
     }
 
     void OpenSetupIfNeeded()
