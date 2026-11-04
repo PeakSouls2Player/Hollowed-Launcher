@@ -126,6 +126,10 @@ public sealed record AutoBootSettings
     /// </summary>
     public bool Embed { get; init; }
 
+    /// <summary>Extra dscboot.ini text appended after every generated section (<c>dsc boot --ini-extra</c>: a test kit's
+    /// [save] redirect or [test] taps). Null or blank adds nothing.</summary>
+    public string? ExtraIni { get; init; }
+
     /// <summary>
     /// Starting values per game. The menu flows are written down from memory of the games and are
     /// not verified yet (docs/research/autoboot.md); the boot log is how they get confirmed.
@@ -178,6 +182,12 @@ public sealed record AutoBootSettings
         {
             sb.Append("[embed]\r\n");
             Line(sb, "enabled", "1");
+        }
+        if (!string.IsNullOrWhiteSpace(ExtraIni))
+        {
+            string extra = ExtraIni.Replace("\r\n", "\n").Replace("\n", "\r\n");
+            sb.Append(extra);
+            if (!extra.EndsWith("\r\n", StringComparison.Ordinal)) sb.Append("\r\n");
         }
         return sb.ToString();
     }

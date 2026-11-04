@@ -35,6 +35,14 @@ public sealed class AutoBootSettingsTests
     }
 
     [Fact]
+    public void ExtraIni_is_appended_last_with_crlf_and_absent_by_default()
+    {
+        Assert.Equal(new AutoBootSettings().ToIni(), new AutoBootSettings { ExtraIni = " \n" }.ToIni());
+        var ini = new AutoBootSettings { ExtraIni = "[save]\nredirect = C:\\kit.sl2\n[test]\r\nafter_world = RB" }.ToIni();
+        Assert.EndsWith("[serverblock]\r\nmode = all\r\nrequired = 1\r\n[save]\r\nredirect = C:\\kit.sl2\r\n[test]\r\nafter_world = RB\r\n", ini);
+    }
+
+    [Fact]
     public void ToIni_TurnsOnDs3CastsOnlyForDs3()
     {
         Assert.Contains("[casts]\r\nenabled = 1\r\n", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());

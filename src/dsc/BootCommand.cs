@@ -18,7 +18,7 @@ public static class BootCommand
                    [--no-autoload] [--input auto|xinput|keyboard] [--buttons A,START] [--keys E] [--hide cloak|alpha|off]
                    [--no-fallback] [--offline] [--overlay] [--embed] [--rest-anims 68000-68999] [--interval ms] [--hold ms]
                    [--settle ms] [--close-after <save file>] [--bonfire <DS3 lit flag | DSR/DS2 bonfire id>] [--warp-entity id] [--reveal-delay ms]
-                   [--fps 60|120|144|165|240] [--early-inject on|off]
+                   [--fps 60|120|144|165|240] [--early-inject on|off] [--ini-extra <file>]
 
           --start         steam (default: steam://rungameid), direct (DSR and DS2 only: the game's exe with its Steam app
                           id in the environment; Steam must run), or an exe that starts the game, such as
@@ -70,6 +70,8 @@ public static class BootCommand
           --warp-entity   like --bonfire with no lit check (arenas). DS3: a spawn entity for Lua_Warp as is
                           (Firelink's is 4001950). DSR/DS2: a bonfire id. Not with --bonfire
           --fps           frame rate cap (dscboot [fps], as the launcher's Settings > Frame rate cap); 60 = as shipped.
+          --ini-extra     a file whose text is appended to the dscboot.ini this boot writes, after every generated section
+                          (test kits: [save] redirect = <kit.sl2>, [test] after_world = RB; see native/AutoBoot/README.md)
           --early-inject  with --start direct: on loads the boot DLL as soon as the game's loader is done (at most 2 s
                           after the start), off one name-poll interval (100 ms) after it, as through Steam. Default:
                           launcher.json DirectStartEarlyInjection (off unless set)
@@ -153,6 +155,7 @@ public static class BootCommand
                     case "--warp-entity": warpEntity = int.Parse(Next()); break;
                     case "--reveal-delay": settings = settings with { RevealDelayMs = int.Parse(Next()) }; break;
                     case "--fps": settings = settings with { Fps = new FpsSettings { Cap = int.Parse(Next()) } }; break;
+                    case "--ini-extra": settings = settings with { ExtraIni = File.ReadAllText(Next()) }; break;
                     case "--close-after":
                         closeAfter = Next();
                         settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } };
