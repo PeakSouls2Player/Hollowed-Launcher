@@ -53,3 +53,13 @@ attune both at a bonfire (Soul Arrow first), cast Soul Arrow once, select Heal, 
 
 With that, the DSR writer can follow the DS2 one: the same refusals, the records written from the observed format, casts
 taken from the observed rule, and a re-read.
+
+## 2026-11-04: wider search, still no attuned DSR character
+
+| # | Claim | Label | Evidence |
+|---|---|---|---|
+| E8 | No readable DSR save holds an attuned spell | **OBSERVED** (bounded) | Every `*.sl2` over 1 MB under `C:\Users\player`, `C:\Modding` and `Z:\` (490 files, 170 distinct by SHA-256; 18 DSR files by size, 93 occupied slots): all 12 records `(0xFFFFFFFF, 0)` and the s32 `-1`. Only the launcher-made MASTER slots hold spells (71 / 175), never attuned in game. Read-only probe over `DsrSaveFile` (scratch) |
+| E9 | No second public source for the record | **OBSERVED** (one web search) | Only original-DS1 offset tables (dsfp) turned up, which their author calls unreliable for DSR |
+
+So the writer keeps refusing `Attuned`. GearPort `_transfer\dsr-kit` holds a DSR save written with ten held spells for
+attuning by hand in one Collection DSR boot; that session's save decodes the record.
