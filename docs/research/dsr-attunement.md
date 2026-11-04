@@ -63,3 +63,7 @@ taken from the observed rule, and a re-read.
 
 So the writer keeps refusing `Attuned`. GearPort `_transfer\dsr-kit` holds a DSR save written with ten held spells for
 attuning by hand in one Collection DSR boot; that session's save decodes the record.
+
+Live kits (2026-11-04): DSR and DS2 have one fixed save each and `dsc boot` plays it in place, so GearPort
+`_transfer\kit-swap.ps1` swaps a kit save in and out (hash-verified backup; the original restored byte-identical and
+checked; refuses while a game, me3 or dsc runs, or when a swap is open / missing). Tested on scratch copies.
