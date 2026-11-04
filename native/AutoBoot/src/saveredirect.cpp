@@ -146,7 +146,18 @@ bool Install(GameId game) {
     wchar_t target[MAX_PATH] = {}, match[64] = {};
     std::wstring ini = SiblingPath(L"dscboot.ini");
     GetPrivateProfileStringW(L"save", L"redirect", L"", target, MAX_PATH, ini.c_str());
-    if (!target[0]) return true;  // off
+    if (!target[0]) {
+        // [save] required = 1 (dscboot-local.ini, which test runs write, or dscboot.ini): this boot must not play the
+        // real save, so no redirect means no game (2026-11-04: two test boots without one wrote Michael's DS2 save).
+        bool required = false;
+        for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
+            required = required || GetPrivateProfileIntW(L"save", L"required", 0, SiblingPath(file).c_str()) == 1;
+        if (required) {
+            Log("saveredirect: [save] required = 1 but no [save] redirect is set; the real save must not be played");
+            return false;
+        }
+        return true;  // off
+    }
     const wchar_t* fallback = game == GameId::Dsr ? L"DRAKS0005.sl2" : game == GameId::Ds2 ? L"DS2SOFS0000.sl2" : L"";
     GetPrivateProfileStringW(L"save", L"match", fallback, match, 64, ini.c_str());
     if (!match[0]) { Log("saveredirect: [save] redirect is set but no save name is known for this game ([save] match); not installed"); return false; }
