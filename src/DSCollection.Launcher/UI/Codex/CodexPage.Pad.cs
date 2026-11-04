@@ -4,14 +4,14 @@ using Godot;
 namespace DSCollection.Launcher.UI.Codex;
 
 /// <summary>
-/// LT / RT step Wiki, Lore and NPC quests; the pad lands in the open tab's list. X and Y belong to the open tab
+/// LT / RT step Wiki, Lore, NPC quests and Builds; the pad lands in the open tab's list (the planner: its first gear slot). X and Y belong to the open tab
 /// (its own *.Pad.cs), also while the focus is outside it.
 /// </summary>
 public partial class CodexPage : IPadTabs, IPadPage, IPadHints, IPadActions
 {
     public void StepTab(int dir) => ShowTab(((_tab + dir) % Tabs.Length + Tabs.Length) % Tabs.Length);
 
-    public Control? PadFocus => OpenView is { } view ? PadInput.FirstIn(view) : null;
+    public Control? PadFocus => OpenView is IPadPage page ? page.PadFocus : OpenView is { } view ? PadInput.FirstIn(view) : null;
 
     Control? OpenView => _tab < _views.Count && _views[_tab].Visible ? _views[_tab] : null;
 

@@ -177,7 +177,7 @@ public partial class LoreView : HBoxContainer
         _content.AddChild(row);
         Picture(e, icon);
         var counterparts = codex.Counterparts(e).ToList();
-        Links(e.Name, e.Game, counterparts);
+        Links(e.Name, e.Game, counterparts, e);
         if (_page.Data is { } data)
         {
             var items = counterparts.Select(o => (o.Name, o.Game)).Prepend((e.Name, e.Game)).ToList();
@@ -212,7 +212,7 @@ public partial class LoreView : HBoxContainer
         Links(b.Boss.Name, b.Boss.Game, []);
     }
 
-    void Links(string name, Game game, List<LoreEntry> counterparts)
+    void Links(string name, Game game, List<LoreEntry> counterparts, LoreEntry? item = null)
     {
         var row = Ui.HBox(10);
         if (counterparts.Count > 0)
@@ -222,6 +222,9 @@ public partial class LoreView : HBoxContainer
                 row.AddChild(CodexUi.SmallButton(WorldStyle.For(other.Game).Title, () => ShowEntry(other)));
         }
         row.AddChild(Ui.Spacer());
+        // Gear and spells the planner knows: straight into the plan on the Builds tab.
+        if (item != null && _page.Builds.ItemFor(item.Game, item.Category, item.Id) is { } gear)
+            row.AddChild(CodexUi.SmallButton("Plan a build with it", () => _page.PlanWith(gear)));
         row.AddChild(CodexUi.SmallButton("Read on the wiki", () => _page.OpenWikiPage(name, game)));
         _content.AddChild(row);
     }

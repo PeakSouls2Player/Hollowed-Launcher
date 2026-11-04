@@ -33,6 +33,9 @@ public sealed class CodexData
         return task;
     }
 
+    /// <summary>The shared copy when it has finished loading (pages without settings at hand, e.g. Character &gt; Planner), else null.</summary>
+    public static CodexData? Ready => _shared is { IsCompletedSuccessfully: true } t ? t.Result : null;
+
     public static CodexData Load(LauncherSettings settings)
     {
         var data = new CodexData();
