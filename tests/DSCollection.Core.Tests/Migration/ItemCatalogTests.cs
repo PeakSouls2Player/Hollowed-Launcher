@@ -175,7 +175,8 @@ public class ItemCatalogTests
     {
         var text = ItemCatalog.ToTsv(C.Items);
         var again = ItemCatalog.ParseTsv(text.Split('\n'));
-        Assert.Equal(C.Items.Count, again.Count);
+        // the rows of ports of cut spells come from spell-ports.tsv, not from master-items.tsv
+        Assert.Equal(C.Items.Count(i => !SpellPorts.IsPortOnly(i)), again.Count);
         Assert.Equal(text, ItemCatalog.ToTsv(again));
     }
 

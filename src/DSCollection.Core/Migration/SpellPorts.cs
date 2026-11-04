@@ -53,6 +53,10 @@ public static class SpellPorts
         return list;
     }
 
+    /// <summary>A row <see cref="Attach"/> made for the ports of a cut spell: no vanilla id anywhere, only port mod ids.</summary>
+    public static bool IsPortOnly(CatalogItem it) =>
+        it.Notes.StartsWith("port of ", StringComparison.Ordinal) && !it.Dsr.Present && !it.Ds2.Present && !it.Ds3.Present;
+
     /// <summary>The catalog items with each port attached as the row's mod id in the port's game (a row that already has a
     /// mod id there keeps it, and the port is reported in <paramref name="notes"/>).</summary>
     public static List<CatalogItem> Attach(List<CatalogItem> items, IEnumerable<SpellPort> ports, List<string> notes)
@@ -61,7 +65,20 @@ public static class SpellPorts
         for (int i = 0; i < items.Count; i++) index[items[i].Key] = i;
         foreach (var p in ports)
         {
-            if (!index.TryGetValue(p.Key, out int i)) { notes.Add($"spell port {p.Game} {p.Id} '{p.Name}': no catalog row '{p.Key}'"); continue; }
+            if (!index.TryGetValue(p.Key, out int i))
+            {
+                // A port of a spell the catalog has no row for (a cut source spell, e.g. DS3 3513000 Morbid Temptation and 3750000
+                // Dorris Swarm: Magic rows without a goods row, so no DS3 save holds them): the port is its own row, holding only
+                // the ports' mod ids. "-" (an old file) stays unattached.
+                if (p.Key == "-") { notes.Add($"spell port {p.Game} {p.Id} '{p.Name}': no catalog row"); continue; }
+                items.Add(new CatalogItem
+                {
+                    Key = p.Key, Category = CatalogCategory.Spell, Scope = ItemScope.Shared, Name = p.Name,
+                    Notes = $"port of {p.SourceGame} {p.SourceId}, a spell with no catalog row there (cut: no goods row); exists only as its ports",
+                });
+                i = items.Count - 1;
+                index[p.Key] = i;
+            }
             var it = items[i];
             if (it.For(p.Game).Present || it.ModFor(p.Game).Present) { notes.Add($"spell port {p.Game} {p.Id} '{p.Name}': {p.Key} already has an id there"); continue; }
             var m = new GameMapping(p.Id, MappingSource.ModGearPort, [], 0, "");
@@ -99,12 +116,17 @@ public static class SpellPortsFromGearPort
         "# Spells ported between games: every spell GearPort ported (C:/Modding/GearPort, rows cloned from the target game's closest\n" +
         "# spell), GENERATED from GearPort's out/ files by ItemCatalogTests.CatalogFilesAreUpToDate (DSC_REGEN_CATALOG=1, GearPort's out\n" +
         "# folder next to the repo), plus the Collection's own DS1 ports in DS2 (kept as they are). One line per ported spell: the target\n" +
-        "# game, its Magic/goods id there, and the catalog row of the source spell (\"-\" when the catalog has no row for it). Read by\n" +
+        "# game, its Magic/goods id there, and the catalog row of the source spell (a key from the port's name when the catalog has no\n" +
+        "# row for it, i.e. a cut source spell: the catalog then gets a row of its own holding only the ports). Read by\n" +
         "# ItemCatalog.Load (the row's mod id in that game, source mod-gearport; one per row and game, the first line wins) and by the\n" +
         "# DS3, DSR and DS2 save writers (ids they accept when mod ids are allowed: every line counts).\n" +
         "# DS2: the Collection's DS2 pack (C:/Modding/Ds2Collection/pack) holds GearPort's DS3->DS2 ports and the 20 DS1-only spells (the first lines,\n" +
         "# which win a catalog row over a GearPort port), the Collection's own ports since 2026-11-03 (Echoes' SpellPorter output copied by Ds2Collection/ds1spells/merge_ds1_spells.py).\n" +
         "game\tid\tcanonical_key\tsource_game\tsource_id\tname\tsource\n";
+
+    /// <summary>A catalog key from a spell name, as the master catalog spells them (dorhys-gnawing): lower case, letters and digits, '-' between words.</summary>
+    public static string PortKey(string name) =>
+        string.Join('-', new string(name.ToLowerInvariant().Replace("'", "").Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>The ports GearPort's out folder lists, in file order.</summary>
     public static List<SpellPort> Read(string gearPortOut, ItemCatalog catalog)
@@ -119,7 +141,8 @@ public static class SpellPortsFromGearPort
                 if (read(line.Split('\t')) is not { } r) continue;
                 var row = catalog.Items.FirstOrDefault(i => i.ModelCategory == ItemCategory.Spell && i.For(source).Id == r.Src)
                           ?? catalog.Items.FirstOrDefault(i => i.For(source).Id == r.Src);
-                list.Add(new SpellPort(target, r.Dst, row?.Key ?? "-", source, r.Src, r.Name, $"GearPort out/{file}"));
+                // no catalog row for the source spell (a cut spell): the port's own key, from its name (SpellPorts.Attach makes the row)
+                list.Add(new SpellPort(target, r.Dst, row?.Key ?? PortKey(r.Name), source, r.Src, r.Name, $"GearPort out/{file}"));
             }
         }
         return list;

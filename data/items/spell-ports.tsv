@@ -1,7 +1,8 @@
 # Spells ported between games: every spell GearPort ported (C:/Modding/GearPort, rows cloned from the target game's closest
 # spell), GENERATED from GearPort's out/ files by ItemCatalogTests.CatalogFilesAreUpToDate (DSC_REGEN_CATALOG=1, GearPort's out
 # folder next to the repo), plus the Collection's own DS1 ports in DS2 (kept as they are). One line per ported spell: the target
-# game, its Magic/goods id there, and the catalog row of the source spell ("-" when the catalog has no row for it). Read by
+# game, its Magic/goods id there, and the catalog row of the source spell (a key from the port's name when the catalog has no
+# row for it, i.e. a cut source spell: the catalog then gets a row of its own holding only the ports). Read by
 # ItemCatalog.Load (the row's mod id in that game, source mod-gearport; one per row and game, the first line wins) and by the
 # DS3, DSR and DS2 save writers (ids they accept when mod ids are allowed: every line counts).
 # DS2: the Collection's DS2 pack (C:/Modding/Ds2Collection/pack) holds GearPort's DS3->DS2 ports and the 20 DS1-only spells (the first lines,
@@ -127,7 +128,7 @@ dsr	5070	heal-aid	ds3	3490000	Heal Aid	GearPort out/dsr/spells.tsv
 dsr	5080	med-heal	ds3	3501000	Med Heal	GearPort out/dsr/spells.tsv
 dsr	5090	bountiful-light	ds3	3507000	Bountiful Light	GearPort out/dsr/spells.tsv
 dsr	5120	caressing-tears	ds3	3508000	Caressing Tears	GearPort out/dsr/spells.tsv
-dsr	5130	-	ds3	3513000	Morbid Temptation	GearPort out/dsr/spells.tsv
+dsr	5130	morbid-temptation	ds3	3513000	Morbid Temptation	GearPort out/dsr/spells.tsv
 dsr	5140	tears-of-denial	ds3	3520000	Tears of Denial	GearPort out/dsr/spells.tsv
 dsr	5150	lightning-storm	ds3	3553000	Lightning Storm	GearPort out/dsr/spells.tsv
 dsr	5160	gnaw	ds3	3554000	Gnaw	GearPort out/dsr/spells.tsv
@@ -139,7 +140,7 @@ dsr	5230	dead-again	ds3	3700000	Dead Again	GearPort out/dsr/spells.tsv
 dsr	5240	lightning-stake	ds3	3710000	Lightning Stake	GearPort out/dsr/spells.tsv
 dsr	5250	divine-pillars-of-light	ds3	3720000	Divine Pillars of Light	GearPort out/dsr/spells.tsv
 dsr	5260	lifehunt-scythe	ds3	3730000	Lifehunt Scythe	GearPort out/dsr/spells.tsv
-dsr	5270	-	ds3	3750000	Dorris Swarm	GearPort out/dsr/spells.tsv
+dsr	5270	dorris-swarm	ds3	3750000	Dorris Swarm	GearPort out/dsr/spells.tsv
 dsr	5280	blessed-weapon	ds3	3760000	Blessed Weapon	GearPort out/dsr/spells.tsv
 dsr	5290	deep-protection	ds3	3770000	Deep Protection	GearPort out/dsr/spells.tsv
 dsr	5330	atonement	ds3	3780000	Atonement	GearPort out/dsr/spells.tsv
@@ -237,7 +238,7 @@ ds2	33400000	carthus-beacon	ds3	2650000	Carthus Beacon	GearPort out/ds2/spells.t
 ds2	32330000	heal-aid	ds3	3490000	Heal Aid	GearPort out/ds2/spells.tsv
 ds2	32335000	bountiful-light	ds3	3507000	Bountiful Light	GearPort out/ds2/spells.tsv
 ds2	32340000	caressing-tears	ds3	3508000	Caressing Tears	GearPort out/ds2/spells.tsv
-ds2	32345000	-	ds3	3513000	Morbid Temptation	GearPort out/ds2/spells.tsv
+ds2	32345000	morbid-temptation	ds3	3513000	Morbid Temptation	GearPort out/ds2/spells.tsv
 ds2	32350000	tears-of-denial	ds3	3520000	Tears of Denial	GearPort out/ds2/spells.tsv
 ds2	32355000	lightning-storm	ds3	3553000	Lightning Storm	GearPort out/ds2/spells.tsv
 ds2	32360000	gnaw	ds3	3554000	Gnaw	GearPort out/ds2/spells.tsv
@@ -249,7 +250,7 @@ ds2	32385000	dark-blade	ds3	3640000	Dark Blade	GearPort out/ds2/spells.tsv
 ds2	32390000	lightning-stake	ds3	3710000	Lightning Stake	GearPort out/ds2/spells.tsv
 ds2	32395000	divine-pillars-of-light	ds3	3720000	Divine Pillars of Light	GearPort out/ds2/spells.tsv
 ds2	32400000	lifehunt-scythe	ds3	3730000	Lifehunt Scythe	GearPort out/ds2/spells.tsv
-ds2	32405000	-	ds3	3750000	Dorris Swarm	GearPort out/ds2/spells.tsv
+ds2	32405000	dorris-swarm	ds3	3750000	Dorris Swarm	GearPort out/ds2/spells.tsv
 ds2	32410000	blessed-weapon	ds3	3760000	Blessed Weapon	GearPort out/ds2/spells.tsv
 ds2	32415000	deep-protection	ds3	3770000	Deep Protection	GearPort out/ds2/spells.tsv
 ds2	32420000	atonement	ds3	3780000	Atonement	GearPort out/ds2/spells.tsv

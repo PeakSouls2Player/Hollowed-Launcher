@@ -700,7 +700,8 @@ public sealed class ItemCatalog
         sb.Append(string.Join('\t', Columns)).Append('\n');
         static string N(int? v) => v?.ToString(CultureInfo.InvariantCulture) ?? "";
         static GameMapping Tsv(GameMapping m) => m.Source == MappingSource.ModGearPort ? GameMapping.Empty : m;
-        foreach (var it in items)
+        // rows SpellPorts.Attach made for ports of cut spells come from spell-ports.tsv, not from master-items.tsv
+        foreach (var it in items.Where(i => !SpellPorts.IsPortOnly(i)))
         {
             static string Ids(IReadOnlyList<int> ids) => string.Join(';', ids);
             string Basis()
