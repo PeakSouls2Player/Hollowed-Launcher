@@ -67,3 +67,9 @@ attuning by hand in one Collection DSR boot; that session's save decodes the rec
 Live kits (2026-11-04): DSR and DS2 have one fixed save each and `dsc boot` plays it in place, so GearPort
 `_transfer\kit-swap.ps1` swaps a kit save in and out (hash-verified backup; the original restored byte-identical and
 checked; refuses while a game, me3 or dsc runs, or when a swap is open / missing). Tested on scratch copies.
+
+### 2026-11-04: DSR spell ports verified statically (GearPort verify-dsr-spells)
+
+105 OK, 2 warnings, 0 failures of 107 after a fix: 29 DS3 -> DSR ports had Magic refId 32767 (s16 field, clamped cloned bullet
+id), i.e. no bullet. Now the first bullet sits at a free id after the spell id. Coverage per direction and the DS2 pack check
+(81/81): GearPort `_transfer\STATUS.md`.
