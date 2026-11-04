@@ -23,7 +23,7 @@ namespace DSCollection.Launcher.UI;
 
 /// <summary>
 /// The main scene and the shell around every page: the world backdrop and its music, the title screen, the top
-/// navigation (Home, Character, Bonfires, Map, Bosses, Journey, Codex, Multiplayer, Settings) with page transitions, and the travel curtain.
+/// navigation (Home, Character, Bonfires, Map, Bosses, Journey, Codex, Multiplayer, PvP, Settings) with page transitions, and the travel curtain.
 /// Wires the launch to the pre-launch steps, the Multiplayer tab's online modes and the skip-title boot DLL.
 /// See docs/launcher-ux.md for the design.
 /// </summary>
@@ -31,9 +31,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.9.0-beta";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Appearance", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Codex", "Multiplayer", "Settings", "Saves"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Appearance", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Codex", "Multiplayer", "PvP", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.55f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -310,6 +310,9 @@ public partial class LauncherRoot : Control
         multiplayer.Initialize(MultiplayerOptions(_settings));
         _hub = multiplayer.Hub;
         AddPage(multiplayer);
+
+        // Online > PvP: arena matchmaking (Quick Match and custom lobbies) in DS3's engine.
+        AddPage(new DSCollection.Launcher.UI.Pvp.PvpPage(_roster) { ReduceMotion = _ui.ReduceMotion });
 
         var settingsPage = new SettingsPage(_ui, _settings);
         // Settings > Classic Mode characters: each game's default character (the same choice as Equipment's picker).

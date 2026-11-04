@@ -51,7 +51,7 @@ public partial class NavBar : Control
         "Bonfires" or "Map" or "Bosses" or "Merchants" => "World",
         "Planner" or "Respec" or "Appearance" or "Inventory" or "Covenants" => "Character",
         "Saves" => "Settings",
-        "Multiplayer" => "Online",
+        "Multiplayer" or "PvP" => "Online",
         _ => page,
     };
 
@@ -60,6 +60,8 @@ public partial class NavBar : Control
     {
         "Character" => "Equipment",
         "Settings" => "Options",
+        "Multiplayer" => "Co-op",
+        "PvP" => "PvP Arena",
         _ => page,
     };
 

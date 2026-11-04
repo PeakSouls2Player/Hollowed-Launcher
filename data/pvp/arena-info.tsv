@@ -1,0 +1,9 @@
+# Launcher text for each built arena (data/pvp/arenas.json comes from BonfireArena). id, title, place, origin, size (S/M/L), blurb
+um-round-plaza	Round Plaza	Undead Match	Dark Souls III	S	A ring of old stone with nowhere to hide. Made for duels.
+um-dragon-ruins	Dragon Ruins	Undead Match	Dark Souls III	M	Broken stone and fallen pillars to fight around.
+um-kiln-of-flame	Kiln of Flame	Undead Match	Dark Souls III	M	Ash under a dying fire. Open ground, long sightlines.
+um-grand-roof	Grand Roof	Undead Match	Dark Souls III	L	A wide, high rooftop. Watch the edges.
+ds3-pontiff	Pontiff's Courtyard	Irithyll of the Boreal Valley	Dark Souls III	L	The frozen garden beside Pontiff's church. Hedges, stairs and a fountain rotunda.
+ds3-high-wall	High Wall Courtyard	High Wall of Lothric	Dark Souls III	M	The square north of Vordt's gate, walled on every side.
+ds3-archdragon-summit	Archdragon Summit	Archdragon Peak	Dark Souls III	L	The long summit strip above the clouds.
+ds3-archdragon-terraces	Archdragon Terraces	Archdragon Peak	Dark Souls III	M	Round stone terraces where the wyvern sleeps.

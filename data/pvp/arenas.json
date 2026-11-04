@@ -1,0 +1,298 @@
+[
+  {
+    "id": "um-round-plaza",
+    "name": "Round Plaza",
+    "map": "m54_00_00_00",
+    "kind": "um",
+    "package": "um-round-plaza",
+    "spawnA": {
+      "entity": 5401990,
+      "x": 1.32,
+      "y": 0.03,
+      "z": -13.36,
+      "yaw": 173.5
+    },
+    "spawnB": {
+      "entity": 5401991,
+      "x": -1.67,
+      "y": 0.03,
+      "z": 12.87,
+      "yaw": -6.5
+    },
+    "spawnPoint": 5402990,
+    "bounds": {
+      "entity": 5401995,
+      "min": [
+        -20,
+        -12,
+        -20
+      ],
+      "max": [
+        20,
+        20,
+        20
+      ]
+    },
+    "outOfBoundsEvent": 15405990,
+    "note": "FromSoftware duel points 5402600/5402610"
+  },
+  {
+    "id": "um-dragon-ruins",
+    "name": "Dragon Ruins",
+    "map": "m53_00_00_00",
+    "kind": "um",
+    "package": "um-dragon-ruins",
+    "spawnA": {
+      "entity": 5301990,
+      "x": 0.06,
+      "y": 3.35,
+      "z": -16.26,
+      "yaw": -179.91
+    },
+    "spawnB": {
+      "entity": 5301991,
+      "x": 0.11,
+      "y": 3.44,
+      "z": 15.36,
+      "yaw": 0.09
+    },
+    "spawnPoint": 5302990,
+    "bounds": {
+      "entity": 5301995,
+      "min": [
+        -37,
+        -10,
+        -28
+      ],
+      "max": [
+        27,
+        25,
+        36
+      ]
+    },
+    "outOfBoundsEvent": 15305990,
+    "note": "duel points 5302520/5302600"
+  },
+  {
+    "id": "um-kiln-of-flame",
+    "name": "Kiln of Flame",
+    "map": "m47_00_00_00",
+    "kind": "um",
+    "package": "um-kiln-of-flame",
+    "spawnA": {
+      "entity": 4701990,
+      "x": -118.29,
+      "y": 81.59,
+      "z": 98.33,
+      "yaw": 28.54
+    },
+    "spawnB": {
+      "entity": 4701991,
+      "x": -127.65,
+      "y": 82.78,
+      "z": 81.12,
+      "yaw": -151.46
+    },
+    "spawnPoint": 4702990,
+    "bounds": {
+      "entity": 4701995,
+      "min": [
+        -150,
+        65,
+        60
+      ],
+      "max": [
+        -88,
+        110,
+        128
+      ]
+    },
+    "outOfBoundsEvent": 14705990,
+    "note": "duel points 4702660/4702670"
+  },
+  {
+    "id": "um-grand-roof",
+    "name": "Grand Roof",
+    "map": "m46_00_00_00",
+    "kind": "um",
+    "package": "um-grand-roof",
+    "spawnA": {
+      "entity": 4601990,
+      "x": -207.43,
+      "y": 146.55,
+      "z": 191.81,
+      "yaw": -87.29
+    },
+    "spawnB": {
+      "entity": 4601991,
+      "x": -173.65,
+      "y": 147.29,
+      "z": 190.21,
+      "yaw": 92.71
+    },
+    "spawnPoint": 4602990,
+    "bounds": {
+      "entity": 4601995,
+      "min": [
+        -233,
+        130,
+        154
+      ],
+      "max": [
+        -145,
+        175,
+        241
+      ]
+    },
+    "outOfBoundsEvent": 14605990,
+    "note": "no tagged duel points; 4602400/4602540 face each other"
+  },
+  {
+    "id": "ds3-pontiff",
+    "name": "Pontiff courtyard",
+    "map": "m37_00_00_00",
+    "kind": "trim",
+    "package": "ds3-pontiff",
+    "spawnA": {
+      "entity": 3701990,
+      "x": 470,
+      "y": -219.4,
+      "z": -1192,
+      "yaw": -90
+    },
+    "spawnB": {
+      "entity": 3701991,
+      "x": 540,
+      "y": -216.9,
+      "z": -1192,
+      "yaw": 90
+    },
+    "spawnPoint": 3702990,
+    "bounds": {
+      "entity": 3701995,
+      "min": [
+        452,
+        -240,
+        -1232
+      ],
+      "max": [
+        560,
+        -180,
+        -1142
+      ]
+    },
+    "outOfBoundsEvent": 13705990,
+    "note": "draft; garden courtyard east of Pontiff\u0027s church (floor -221..-211), bonfire hall below is out of bounds"
+  },
+  {
+    "id": "ds3-high-wall",
+    "name": "High Wall courtyard",
+    "map": "m30_00_00_00",
+    "kind": "trim",
+    "package": "ds3-high-wall",
+    "spawnA": {
+      "entity": 3001990,
+      "x": 29,
+      "y": -9.1,
+      "z": 110,
+      "yaw": -0
+    },
+    "spawnB": {
+      "entity": 3001991,
+      "x": 29,
+      "y": -11.8,
+      "z": 87,
+      "yaw": -180
+    },
+    "spawnPoint": 3002990,
+    "bounds": {
+      "entity": 3001995,
+      "min": [
+        8,
+        -30,
+        55
+      ],
+      "max": [
+        50,
+        15,
+        128
+      ]
+    },
+    "outOfBoundsEvent": 13005990,
+    "note": "draft; courtyard north of Vordt\u0027s arena"
+  },
+  {
+    "id": "ds3-archdragon-summit",
+    "name": "Archdragon summit",
+    "map": "m32_00_00_00",
+    "kind": "trim",
+    "package": "ds3-archdragon-summit",
+    "spawnA": {
+      "entity": 3201990,
+      "x": -0.5,
+      "y": 68.1,
+      "z": 220,
+      "yaw": -147.31
+    },
+    "spawnB": {
+      "entity": 3201991,
+      "x": 18.75,
+      "y": 68,
+      "z": 250,
+      "yaw": 32.69
+    },
+    "spawnPoint": 3202990,
+    "bounds": {
+      "entity": 3201995,
+      "min": [
+        -22,
+        55,
+        198
+      ],
+      "max": [
+        42,
+        100,
+        272
+      ]
+    },
+    "outOfBoundsEvent": 13205990,
+    "note": "draft; long summit strip (floor 67.7)"
+  },
+  {
+    "id": "ds3-archdragon-terraces",
+    "name": "Archdragon round terraces",
+    "map": "m32_00_00_00",
+    "kind": "trim",
+    "package": "ds3-archdragon-terraces",
+    "spawnA": {
+      "entity": 3201990,
+      "x": -110,
+      "y": 61.2,
+      "z": 260,
+      "yaw": -66.57
+    },
+    "spawnB": {
+      "entity": 3201991,
+      "x": -80,
+      "y": 69.1,
+      "z": 247,
+      "yaw": 113.43
+    },
+    "spawnPoint": 3202990,
+    "bounds": {
+      "entity": 3201995,
+      "min": [
+        -134,
+        50,
+        224
+      ],
+      "max": [
+        -58,
+        92,
+        286
+      ]
+    },
+    "outOfBoundsEvent": 13205990,
+    "note": "draft; round stone terraces by the Ancient Wyvern"
+  }
+]
