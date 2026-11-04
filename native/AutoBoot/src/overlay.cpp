@@ -16,6 +16,7 @@
 #include <string>
 
 #include "embed.h"
+#include "entry_plate.h"
 #include "gamecalls.h"
 #include "gamegate.h"
 #include "minimap.h"
@@ -223,6 +224,9 @@ static unsigned EmberFor(const std::string& game) {
 
 static ImFont* g_bodyFont = nullptr;
 static ImFont* g_titleFont = nullptr;  // Cinzel: titles, tabs, game names
+static ImFont* g_plateFont = nullptr;  // EB Garamond at the start menu entry's size (entry_plate.h)
+static ID3D11ShaderResourceView* g_sunTexture = nullptr;  // the launcher's sun, on the start menu entry
+static float g_uiScale = 1.0f;  // the screen height / 1080, as the fonts were loaded
 
 static void ApplyStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
@@ -294,6 +298,7 @@ static void LoadFonts(ImGuiIO& io, float scale) {
     if (!dir.empty()) {
         g_bodyFont = add(dir + L"\\EBGaramond.ttf", 23.0f);
         g_titleFont = add(dir + L"\\Cinzel.ttf", 19.0f);
+        g_plateFont = add(dir + L"\\EBGaramond.ttf", 30.0f);
     }
     if (!g_bodyFont) {
         wchar_t win[MAX_PATH];
@@ -330,12 +335,31 @@ static bool InitImGui(IDXGISwapChain* chain) {
     GetClientRect(g_hwnd, &rc);
     float scale = rc.bottom > 0 ? rc.bottom / 1080.0f : 1.0f;
     if (scale < 0.8f) scale = 0.8f;
+    g_uiScale = scale;
     LoadFonts(io, scale);
     ApplyStyle();
     ImGui::GetStyle().ScaleAllSizes(scale);
 
     if (!ImGui_ImplWin32_Init(g_hwnd) || !ImGui_ImplDX11_Init(g_device, g_context)) return false;
     g_wndProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(WndProc)));
+    {
+        // The launcher's sun for the start menu entry (entry_plate.h).
+        int size = 0;
+        const uint32_t* pixels = plate::SunPixels(size);
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = d.Height = static_cast<UINT>(size);
+        d.MipLevels = d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_IMMUTABLE;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA data{pixels, static_cast<UINT>(size * 4), 0};
+        ID3D11Texture2D* tex = nullptr;
+        if (SUCCEEDED(g_device->CreateTexture2D(&d, &data, &tex)) && tex) {
+            g_device->CreateShaderResourceView(tex, nullptr, &g_sunTexture);
+            tex->Release();
+        }
+    }
     CreateTarget(chain);
     Log("overlay: drawing on hwnd=%p (%ldx%ld), font scale %.2f", g_hwnd, rc.right, rc.bottom, scale);
     return true;
@@ -673,57 +697,25 @@ static bool EntryWanted(ULONGLONG now) {
 static void DrawEntry() {
     ImGuiIO& io = ImGui::GetIO();
     const auto& cfg = entry::Settings(g_game);
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * cfg.x, io.DisplaySize.y * cfg.y), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.88f);
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
-                             ImGuiWindowFlags_NoSavedSettings;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 8));
-    ImGui::PushStyleColor(ImGuiCol_Border, Hex(kGold, 0.45f));
-    if (ImGui::Begin("##collection-entry", nullptr, flags)) {
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        float h = ImGui::GetTextLineHeight();
-        // The pad glyph, as the launcher draws a stick (PadGlyph.cs): a ring with its letter.
-        ImVec2 p = ImGui::GetCursorScreenPos();
-        float r = h * 0.62f;
-        ImVec2 c(p.x + r, p.y + h * 0.5f);
-        ImU32 gold = ImGui::ColorConvertFloat4ToU32(Hex(kGold));
-        dl->AddCircleFilled(c, r, ImGui::ColorConvertFloat4ToU32(Hex(0x0B0A09, 0.9f)), 24);
-        dl->AddCircle(c, r, gold, 24, 1.6f);
-        dl->AddCircle(c, r * 0.62f, ImGui::ColorConvertFloat4ToU32(Hex(kGold, 0.35f)), 20, 1.0f);
-        const char* letter = cfg.padButton == 0x0080 ? "R" : "L";
-        ImVec2 ls = ImGui::CalcTextSize(letter);
-        dl->AddText(ImVec2(c.x - ls.x * 0.5f, c.y - ls.y * 0.5f), ImGui::ColorConvertFloat4ToU32(Hex(kBone)), letter);
-        ImGui::Dummy(ImVec2(r * 2, h));
-        ImGui::SameLine(0, 10);
-        PushTitleFont();
-        ImGui::TextColored(Hex(kGold), "OPEN LAUNCHER");
-        ImGui::PopFont();
-        ImGui::SameLine(0, 12);
-        // The keyboard hint, a small key cap.
-        const char* key = "F1";
-        ImVec2 ks = ImGui::CalcTextSize(key);
-        ImVec2 kp = ImGui::GetCursorScreenPos();
-        float pad = 5;
-        dl->AddRect(ImVec2(kp.x, kp.y), ImVec2(kp.x + ks.x + pad * 2, kp.y + h), ImGui::ColorConvertFloat4ToU32(Hex(kDim)), 2.0f);
-        dl->AddText(ImVec2(kp.x + pad, kp.y), ImGui::ColorConvertFloat4ToU32(Hex(kText)), key);
-        ImGui::Dummy(ImVec2(ks.x + pad * 2, h));
-        ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
-        // Display size is the back buffer; the window's client area is what clicks are measured in.
-        RECT rc{};
-        float sx = 1, sy = 1;
-        if (g_hwnd && GetClientRect(g_hwnd, &rc) && io.DisplaySize.x > 0 && io.DisplaySize.y > 0) {
-            sx = rc.right / io.DisplaySize.x;
-            sy = rc.bottom / io.DisplaySize.y;
-        }
-        g_entryLeft = static_cast<int>(wp.x * sx);
-        g_entryTop = static_cast<int>(wp.y * sy);
-        g_entryRight = static_cast<int>((wp.x + ws.x) * sx);
-        g_entryBottom = static_cast<int>((wp.y + ws.y) * sy);
+    // In the game's own menu style, at its own place next to the menu unless [launcher_entry] x / y say otherwise.
+    plate::Anchor a = plate::DefaultAnchor(g_game);
+    float x = cfg.x >= 0 ? cfg.x : a.x, y = cfg.y >= 0 ? cfg.y : a.y;
+    plate::Fonts fonts;
+    fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
+    ImVec4 r = plate::Draw(ImGui::GetForegroundDrawList(), g_game, ImVec2(io.DisplaySize.x * x, io.DisplaySize.y * y),
+                           ImVec2(a.pivotX, a.pivotY), g_uiScale, cfg.padButton, fonts,
+                           reinterpret_cast<ImTextureID>(g_sunTexture));
+    // Display size is the back buffer; the window's client area is what clicks are measured in.
+    RECT rc{};
+    float sx = 1, sy = 1;
+    if (g_hwnd && GetClientRect(g_hwnd, &rc) && io.DisplaySize.x > 0 && io.DisplaySize.y > 0) {
+        sx = rc.right / io.DisplaySize.x;
+        sy = rc.bottom / io.DisplaySize.y;
     }
-    ImGui::End();
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar();
+    g_entryLeft = static_cast<int>(r.x * sx);
+    g_entryTop = static_cast<int>(r.y * sy);
+    g_entryRight = static_cast<int>(r.z * sx);
+    g_entryBottom = static_cast<int>(r.w * sy);
 }
 
 // ---------------------------------------------------------------------------------------------

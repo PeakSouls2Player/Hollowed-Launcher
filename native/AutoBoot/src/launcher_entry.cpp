@@ -290,11 +290,9 @@ const Config& Settings(GameId game) {
     c.latch = IniString((key + L"_latch").c_str(), "0") == "1";
     c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
-    // Where each game's start menu is (real 2560x1440 frames, 2026-11-03): DS3's sits left of centre, so the plate
-    // goes at the left, above it; DSR's is at the top right, so the plate goes right under it, left-aligned with it.
-    const bool dsr = game == GameId::Dsr;
-    c.x = static_cast<float>(atof(IniString(L"x", dsr ? "0.655" : "0.04").c_str()));
-    c.y = static_cast<float>(atof(IniString(L"y", dsr ? "0.245" : "0.30").c_str()));
+    // Where the plate goes: each game's own place next to its menu (entry_plate.h) unless x / y say otherwise.
+    c.x = static_cast<float>(atof(IniString(L"x", "-1").c_str()));
+    c.y = static_cast<float>(atof(IniString(L"y", "-1").c_str()));
     return c;
 }
 

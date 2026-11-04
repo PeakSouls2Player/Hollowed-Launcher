@@ -39,6 +39,7 @@ add_library(dscboot SHARED
   src/gamegate.cpp
   src/games.cpp
   src/input.cpp
+  src/entry_plate.cpp
   src/launcher_entry.cpp
   src/memory.cpp
   src/overlay.cpp

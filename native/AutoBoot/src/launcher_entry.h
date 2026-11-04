@@ -31,7 +31,8 @@ namespace autoboot {
 //                         closed (within 3 s), and closes on the next START / Esc or when the signal itself does.
 //                         A class or field that also runs in the world then cannot show the plate by itself.
 //   hold_ms = 250         the menu counts as open this long after the last call
-//   x, y                  where the entry sits, as fractions of the game's screen (DSR 0.655, 0.245; else 0.04, 0.30)
+//   x, y                  where the entry sits, as fractions of the game's screen (default: next to each game's menu,
+//                         entry_plate.h)
 // Evidence and what is still to confirm: docs/research/launcher-entry.md.
 namespace entry {
 
@@ -46,7 +47,7 @@ struct Config {
     std::string onlySlots;  // <game>_slots: only these vtable slots count (empty: all but ignore_slots)
     bool latch = false;     // <game>_latch = 1: open only after a START (or Esc) our hooks saw (MenuOpen)
     DWORD holdMs = 250;
-    float x = 0.04f, y = 0.30f;
+    float x = -1, y = -1;  // < 0: the game's own place (plate::DefaultAnchor)
 };
 
 const Config& Settings(GameId game);
