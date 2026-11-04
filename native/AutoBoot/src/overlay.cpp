@@ -20,6 +20,7 @@
 #include "gamecalls.h"
 #include "gamegate.h"
 #include "minimap.h"
+#include "perfhud.h"
 #include "games.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -106,11 +107,11 @@ static Config LoadConfig() {
 static Config g_config;
 static std::atomic<bool> g_configLoaded{false};
 
-// The overlay thread also runs for the minimap alone ([minimap] enabled=1, [overlay] off):
-// then F1 and the panel stay off.
+// The overlay thread also runs for the minimap or the performance HUD alone ([minimap] / [perf]
+// enabled=1, [overlay] off): then F1 and the panel stay off.
 bool Enabled() {
     if (!g_configLoaded.exchange(true)) g_config = LoadConfig();
-    return g_config.enabled || minimap::Enabled();
+    return g_config.enabled || minimap::Enabled() || perfhud::Enabled();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -462,7 +463,7 @@ static void SetOpen(bool open) {
 
 static void DrawToast(const Model& model) {
     ImGuiIO& io = ImGui::GetIO();
-    float top = minimap::BottomEdge(io.DisplaySize.y);
+    float top = (std::max)(minimap::BottomEdge(io.DisplaySize.y), perfhud::BottomEdge(io.DisplaySize.y));
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 24, top > 0 ? top + 8 : 24), ImGuiCond_Always, ImVec2(1, 0));
     ImGui::SetNextWindowBgAlpha(0.85f);
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
@@ -841,6 +842,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
     }
     if (g_imguiReady && chain == g_swapChain) {
         g_frames++;
+        perfhud::OnPresent();
         if (g_pendingTravelMenu.exchange(false)) {
             bool ok = calls::OpenTravelMenu();
             Log("overlay: Travel menu %s", ok ? "opened" : "not available");
@@ -913,9 +915,10 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             travelTabs = travel_tabs::Update(GetTickCount64(), *g_model, pipe::Connected(), g_open || g_launcherShown);
         }
         minimap::HandleHotkey(keyboard::GameHasFocus());
+        perfhud::HandleHotkey(keyboard::GameHasFocus());
         bool toast = g_config.toast && g_resting && !g_open;
         bool panel = g_open && !g_launcherShown;
-        bool hud = minimap::Visible() && !g_open && !g_travelling;
+        bool hud = (minimap::Visible() || perfhud::Visible()) && !g_open && !g_travelling;
         bool entryPlate = g_entryShown;
         if (panel || toast || g_travelling || hud || entryPlate || travelTabs) {
             if (!g_rtv) CreateTarget(chain);
@@ -939,6 +942,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             }
             if (hud) {
                 ImGui::PushFont(g_bodyFont ? g_bodyFont : ImGui::GetFont());
+                perfhud::Draw(g_device);
                 minimap::Draw(g_device);
                 ImGui::PopFont();
             }
@@ -1441,7 +1445,7 @@ DWORD WINAPI Run(LPVOID) {
     if (g_game != GameId::Ds3) {
         // The panel's game calls (travel, quitout) are DS3-only so far (docs/research/overlay.md,
         // plan step 4); DSR and DS2 get the minimap HUD and the launcher over the game.
-        if ((!minimap::Enabled() && !g_config.enabled) || (g_game != GameId::Dsr && g_game != GameId::Ds2)) {
+        if ((!minimap::Enabled() && !perfhud::Enabled() && !g_config.enabled) || (g_game != GameId::Dsr && g_game != GameId::Ds2)) {
             Log("overlay: not available for %s yet", GameName(g_game));
             return 0;
         }
@@ -1508,7 +1512,7 @@ DWORD WINAPI Run(LPVOID) {
         ULONGLONG now = GetTickCount64();
         if (!g_inWorld && state.PlayerLoaded() == Tri::Yes) {
             g_inWorld = true;
-            Log("overlay: player in the world; %s", g_config.enabled ? "panel ready" : "minimap only");
+            Log("overlay: player in the world; %s", g_config.enabled ? "panel ready" : "HUD only (minimap / performance)");
             if (g_config.enabled) {
                 std::string gateLog;
                 gamegate::Install(gateLog);

@@ -38,6 +38,11 @@ public sealed class UiSettings
     /// <summary>The in-game minimap's look in all three games (Settings, Minimap; dscboot [minimap]).</summary>
     public DSCollection.Core.Overlay.MinimapSettings Minimap { get => _minimap; set => _minimap = (value ?? new()).Normalized(); }
     DSCollection.Core.Overlay.MinimapSettings _minimap = new();
+    /// <summary>Settings, Performance: a small frame rate readout over the game, top right above the minimap (dscboot [perf]).
+    /// Off by default (Michael 2026-11-04).</summary>
+    public bool PerformanceHud { get; set; }
+    /// <summary>How much the performance readout shows.</summary>
+    public DSCollection.Core.Launch.PerfHudDetail PerformanceDetail { get; set; } = DSCollection.Core.Launch.PerfHudDetail.Standard;
     /// <summary>The crackle of the bonfire under the music.</summary>
     public bool BonfireAmbience { get; set; } = true;
     /// <summary>The Cross / Classic guide has been shown once; it opens by itself the first time the play mode is switched.</summary>

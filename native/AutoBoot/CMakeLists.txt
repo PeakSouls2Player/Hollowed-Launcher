@@ -48,6 +48,8 @@ add_library(dscboot SHARED
   src/minimap.cpp
   src/minimap_data.cpp
   src/overlay_model.cpp
+  src/perfhud.cpp
+  src/perfhud_stats.cpp
   src/pipe.cpp
   src/saveredirect.cpp
   src/selftest.cpp

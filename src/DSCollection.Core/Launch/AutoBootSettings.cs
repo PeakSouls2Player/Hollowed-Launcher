@@ -117,6 +117,9 @@ public sealed record AutoBootSettings
     /// <summary>The frame rate cap (its own [fps] section); null or 60 leaves the game's frame rate as shipped.</summary>
     public FpsSettings? Fps { get; init; }
 
+    /// <summary>The in-game performance HUD (its own [perf] section); null leaves it off.</summary>
+    public PerfHudSettings? PerfHud { get; init; }
+
     /// <summary>The in-game overlay (its own [overlay] section); null leaves it off.</summary>
     public OverlaySettings? Overlay { get; init; }
 
@@ -182,6 +185,7 @@ public sealed record AutoBootSettings
         if (Fps is not null) sb.Append(Fps.ToIniSection());
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
         if (Minimap is not null) sb.Append(Minimap.ToIniSection());
+        if (PerfHud is not null) sb.Append(PerfHud.ToIniSection());
         if (Embed)
         {
             sb.Append("[embed]\r\n");

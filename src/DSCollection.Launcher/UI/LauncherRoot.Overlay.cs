@@ -46,7 +46,11 @@ public partial class LauncherRoot
     /// </summary>
     AutoBootSettings BootSettingsFor(Game game)
     {
-        var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(FrameRateCapFor(game)) } };
+        int cap = FpsSettings.Normalize(FrameRateCapFor(game));
+        var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = cap } };
+        // Settings, Performance: the frame rate readout over the game (dscboot [perf]); off unless turned on.
+        if (_ui.PerformanceHud)
+            settings = settings with { PerfHud = new PerfHudSettings { Enabled = true, Detail = _ui.PerformanceDetail, Target = cap } };
         // Play inside the launcher (LauncherRoot.Embed.cs): the DLL keeps the adopted game seeing itself as the foreground app.
         settings = settings with { Embed = PlayInLauncher };
         // The minimap's look (Settings, Minimap), the same in every game.

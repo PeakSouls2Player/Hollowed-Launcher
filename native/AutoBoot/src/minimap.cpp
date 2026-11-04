@@ -16,6 +16,7 @@
 #include "log.h"
 #include "memory.h"
 #include "minimap_data.h"
+#include "perfhud.h"
 
 namespace autoboot {
 namespace minimap {
@@ -424,8 +425,8 @@ static void Upload(ID3D11Device* device) {
 }
 
 // How much further from the screen edge the minimap sits on its corner's side, past the margin:
-// the room the performance HUD takes against the edge in the same corner (0 until it does).
-static float EdgeOffset(float /*displayHeight*/) { return 0; }
+// the room the performance HUD takes against the edge in the same corner (it follows this corner).
+static float EdgeOffset(float displayHeight) { return perfhud::StackHeight(displayHeight); }
 
 // Where the minimap goes this frame: its top-left corner and side, in screen pixels.
 struct Placement {
