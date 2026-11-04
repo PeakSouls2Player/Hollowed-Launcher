@@ -1,7 +1,10 @@
 #include "minimap_data.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <sstream>
 
 namespace autoboot {
@@ -83,6 +86,135 @@ std::string MapIdFromPacked(uint32_t id) {
     char buf[16];
     snprintf(buf, sizeof(buf), "m%02u_%02u_%02u_%02u", id >> 24, (id >> 16) & 0xFF, (id >> 8) & 0xFF, id & 0xFF);
     return buf;
+}
+
+static std::string Trimmed(const std::string& text) {
+    size_t a = text.find_first_not_of(" \t"), b = text.find_last_not_of(" \t");
+    std::string s = a == std::string::npos ? std::string() : text.substr(a, b - a + 1);
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// A whole number or decimal; false for empty text or trailing junk.
+static bool ParseNumber(const std::string& text, double& out) {
+    std::string t = Trimmed(text);
+    if (t.empty()) return false;
+    char* end = nullptr;
+    out = strtod(t.c_str(), &end);
+    return end && *end == 0 && std::isfinite(out);
+}
+
+bool ParseHexColor(const std::string& text, uint32_t& out) {
+    std::string t = Trimmed(text);
+    if (!t.empty() && t[0] == '#') t.erase(0, 1);
+    if (t.size() != 6) return false;
+    for (char c : t)
+        if (!std::isxdigit(static_cast<unsigned char>(c))) return false;
+    out = static_cast<uint32_t>(strtoul(t.c_str(), nullptr, 16));
+    return true;
+}
+
+Style ParseStyle(const std::map<std::string, std::string>& keys) {
+    Style s;
+    auto get = [&](const char* key, std::string& out) {
+        auto it = keys.find(key);
+        if (it == keys.end()) return false;
+        out = Trimmed(it->second);
+        return !out.empty();
+    };
+    auto flag = [&](const char* key, bool& out) {
+        std::string v;
+        if (!get(key, v)) return;
+        if (v == "1" || v == "true" || v == "yes" || v == "on") out = true;
+        else if (v == "0" || v == "false" || v == "no" || v == "off") out = false;
+    };
+    std::string v;
+    double n = 0;
+    uint32_t c = 0;
+    if (get("shape", v)) s.shape = v == "circle" ? Shape::Circle : Shape::Square;
+    if (get("size", v)) {
+        if (v == "small") s.size = 180;
+        else if (v == "medium") s.size = 240;
+        else if (v == "large") s.size = 320;
+        else if (v == "xlarge") s.size = 420;
+        else if (ParseNumber(v, n) && n >= 80 && n <= 600) s.size = static_cast<int>(n);  // pixels, the older form
+    }
+    if (get("size_pct", v) && ParseNumber(v, n) && n > 0)
+        s.size = static_cast<int>(std::lround(240 * std::min(200.0, std::max(50.0, n)) / 100));
+    if (get("opacity", v) && ParseNumber(v, n)) s.opacity = static_cast<int>(std::min(100.0, std::max(20.0, n)));
+    if (get("frame_color", v) && ParseHexColor(v, c)) s.frameColor = c;
+    if (get("arrow_color", v) && ParseHexColor(v, c)) s.arrowColor = c;
+    if (get("background_color", v) && ParseHexColor(v, c)) s.backgroundColor = c;
+    if (get("corner", v)) {
+        if (v == "top_left") s.corner = Corner::TopLeft;
+        else if (v == "bottom_right") s.corner = Corner::BottomRight;
+        else if (v == "bottom_left") s.corner = Corner::BottomLeft;
+        else s.corner = Corner::TopRight;
+    }
+    if (get("margin_px", v) && ParseNumber(v, n)) s.margin = static_cast<int>(std::min(200.0, std::max(0.0, n)));
+    if (get("zoom", v) && ParseNumber(v, n) && n > 0) s.zoom = static_cast<float>(std::min(3.0, std::max(0.5, n)));
+    if (get("rotate", v)) s.rotateWithPlayer = v == "player";
+    flag("show_label", s.showLabel);
+    flag("show_frame", s.showFrame);
+    flag("show_compass_n", s.showCompass);
+    return s;
+}
+
+std::vector<float> ShapeOutline(Shape shape, float cx, float cy, float half, float round) {
+    const float pi = 3.14159265f;
+    std::vector<float> out;
+    if (shape == Shape::Circle) {
+        const int n = 64;
+        for (int i = 0; i < n; i++) {
+            float a = -pi / 2 + 2 * pi * i / n;
+            out.push_back(cx + std::cos(a) * half);
+            out.push_back(cy + std::sin(a) * half);
+        }
+        return out;
+    }
+    float r = std::max(0.0f, std::min(round, half));
+    // Corner centres clockwise from the top right, each arc a quarter turn.
+    const float corners[4][2] = {{cx + half - r, cy - half + r}, {cx + half - r, cy + half - r},
+                                 {cx - half + r, cy + half - r}, {cx - half + r, cy - half + r}};
+    const int steps = r > 0 ? 6 : 0;
+    for (int k = 0; k < 4; k++) {
+        float start = -pi / 2 + k * pi / 2;
+        for (int i = 0; i <= steps; i++) {
+            float a = start + (steps ? pi / 2 * i / steps : 0);
+            out.push_back(corners[k][0] + std::cos(a) * r);
+            out.push_back(corners[k][1] + std::sin(a) * r);
+        }
+    }
+    return out;
+}
+
+std::vector<float> ClipToRect(const std::vector<float>& poly, float x0, float y0, float x1, float y1) {
+    std::vector<float> cur = poly;
+    // Sutherland-Hodgman, one rectangle edge at a time: left, right, top, bottom.
+    for (int edge = 0; edge < 4 && !cur.empty(); edge++) {
+        auto inside = [&](float x, float y) {
+            return edge == 0 ? x >= x0 : edge == 1 ? x <= x1 : edge == 2 ? y >= y0 : y <= y1;
+        };
+        std::vector<float> next;
+        size_t n = cur.size() / 2;
+        for (size_t i = 0; i < n; i++) {
+            float ax = cur[2 * i], ay = cur[2 * i + 1];
+            float bx = cur[2 * ((i + 1) % n)], by = cur[2 * ((i + 1) % n) + 1];
+            bool ain = inside(ax, ay), bin = inside(bx, by);
+            if (ain) next.push_back(ax), next.push_back(ay);
+            if (ain != bin) {
+                float t = edge == 0   ? (x0 - ax) / (bx - ax)
+                          : edge == 1 ? (x1 - ax) / (bx - ax)
+                          : edge == 2 ? (y0 - ay) / (by - ay)
+                                      : (y1 - ay) / (by - ay);
+                next.push_back(ax + (bx - ax) * t);
+                next.push_back(ay + (by - ay) * t);
+            }
+        }
+        cur.swap(next);
+    }
+    if (cur.size() < 6) cur.clear();
+    return cur;
 }
 
 }  // namespace minimap

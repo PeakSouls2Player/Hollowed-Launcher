@@ -7,9 +7,10 @@ struct ID3D11Device;
 namespace autoboot {
 namespace minimap {
 
-// An always-on minimap in the top-right corner of the game, drawn by the overlay's ImGui
-// layer. On by default, as a permanent HUD ([minimap] enabled=0 in dscboot.ini turns it off);
-// the hotkey (F3) hides and shows it. It draws only while a player and position are readable. Maps come from the launcher's map export (minimap_data.h); the player's live
+// An always-on minimap in a corner of the game (top right unless [minimap] corner says
+// otherwise), drawn by the overlay's ImGui layer. On by default, as a permanent HUD ([minimap]
+// enabled=0 in dscboot.ini turns it off); the hotkey (F3) hides and shows it. Its look (shape,
+// size, opacity, colours, corner, zoom, turning with the player) is minimap_data.h's Style. It draws only while a player and position are readable. Maps come from the launcher's map export (minimap_data.h); the player's live
 // position and map block are read from game memory with chains set in the ini, because no
 // offsets are verified yet (docs/research/overlay.md). With probe=1 the log lists candidates.
 
@@ -27,9 +28,11 @@ void Tick(const std::string& game, uintptr_t player, uintptr_t world);
 void HandleHotkey(bool gameHasFocus);
 bool Visible();
 void Draw(ID3D11Device* device);
-// How far down the top-right corner the minimap reaches (0 when hidden), so other corner
-// notices sit below it.
+// How far down the top-right corner the minimap reaches (0 when hidden or in another corner),
+// so other corner notices sit below it.
 float BottomEdge(float displayHeight);
+// The minimap's square on screen as drawn this frame (false when it was not drawn).
+bool MinimapGetRect(float* x, float* y, float* w, float* h);
 
 }  // namespace minimap
 }  // namespace autoboot

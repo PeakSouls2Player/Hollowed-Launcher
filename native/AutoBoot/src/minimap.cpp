@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <mutex>
 #include <sstream>
 #include <vector>
@@ -25,8 +26,7 @@ namespace minimap {
 struct Config {
     bool enabled = true;
     UINT hotkey = VK_F3;
-    int size = 240;        // at 1080p; scaled with the window height
-    float zoom = 1.0f;     // screen pixels per map pixel
+    Style style;           // shape, size (at 1080p, scaled with the window height), colours, corner, zoom
     std::wstring dir;      // %LocalAppData%\DSCollection\maps
     // Offsets from the player object: every one but the last is followed as a pointer, the
     // last is added. Empty = the game's default (DefaultPosChain); probe=1 logs what each
@@ -79,9 +79,13 @@ static Config LoadConfig() {
         int n = _wtoi(hk.c_str() + 1);
         if (n >= 1 && n <= 12) c.hotkey = VK_F1 + n - 1;
     }
-    c.size = GetPrivateProfileIntW(L"minimap", L"size", c.size, ini.c_str());
-    c.zoom = static_cast<float>(_wtof(IniW(L"zoom", L"1.0").c_str()));
-    if (c.zoom <= 0.05f) c.zoom = 1.0f;
+    std::map<std::string, std::string> look;
+    for (const char* key : {"shape", "size", "size_pct", "opacity", "frame_color", "arrow_color", "background_color", "corner",
+                            "margin_px", "zoom", "rotate", "show_label", "show_frame", "show_compass_n"}) {
+        std::wstring v = IniW(std::wstring(key, key + strlen(key)).c_str(), L"");
+        if (!v.empty()) look[key] = Narrow(v);
+    }
+    c.style = ParseStyle(look);
     c.dir = IniW(L"dir", L"");
     if (c.dir.empty()) {
         wchar_t* local = nullptr;
@@ -123,8 +127,10 @@ bool Enabled() {
     if (!g_configLoaded.exchange(true)) {
         g_config = LoadConfig();
         if (g_config.enabled)
-            Log("minimap: on (hotkey 0x%x, size %d, zoom %.2f, pos_chain %s, map_chain %s, maps in %s)", g_config.hotkey,
-                g_config.size, g_config.zoom, g_config.posChain.empty() ? "game default" : ChainText(g_config.posChain).c_str(),
+            Log("minimap: on (hotkey 0x%x, %s, size %d, opacity %d, corner %d, zoom %.2f, %s, pos_chain %s, map_chain %s, maps in %s)",
+                g_config.hotkey, g_config.style.shape == Shape::Circle ? "circle" : "square", g_config.style.size,
+                g_config.style.opacity, static_cast<int>(g_config.style.corner), g_config.style.zoom,
+                g_config.style.rotateWithPlayer ? "turns with the player" : "north up", g_config.posChain.empty() ? "game default" : ChainText(g_config.posChain).c_str(),
                 ChainText(g_config.mapChain).c_str(), Narrow(g_config.dir).c_str());
     }
     return g_config.enabled;
@@ -417,11 +423,58 @@ static void Upload(ID3D11Device* device) {
     g_images.clear();  // on the GPU now
 }
 
-float BottomEdge(float displayHeight) {
-    if (!Visible() || !g_havePos) return 0;
-    float scale = displayHeight / 1080.0f;
-    return 24 * scale + g_config.size * (scale < 0.6f ? 0.6f : scale) + 28 * scale;  // frame + block label
+// How much further from the screen edge the minimap sits on its corner's side, past the margin:
+// the room the performance HUD takes against the edge in the same corner (0 until it does).
+static float EdgeOffset(float /*displayHeight*/) { return 0; }
+
+// Where the minimap goes this frame: its top-left corner and side, in screen pixels.
+struct Placement {
+    float x = 0, y = 0, side = 0, scale = 1;
+};
+
+static Placement Place(float displayWidth, float displayHeight) {
+    const Style& st = g_config.style;
+    Placement p;
+    p.scale = displayHeight / 1080.0f;
+    p.side = st.size * (p.scale < 0.6f ? 0.6f : p.scale);
+    float margin = st.margin * p.scale, edge = EdgeOffset(displayHeight);
+    p.x = st.Right() ? displayWidth - margin - p.side : margin;
+    p.y = st.Top() ? margin + edge : displayHeight - margin - edge - p.side;
+    return p;
 }
+
+float BottomEdge(float displayHeight) {
+    // Only the top-right corner is shared (the bonfire toast sits below the minimap there).
+    if (!Visible() || !g_havePos || g_config.style.corner != Corner::TopRight) return 0;
+    Placement p = Place(0, displayHeight);
+    return p.y + p.side + (g_config.style.showLabel ? 28 : 6) * p.scale;  // frame + block label
+}
+
+static Placement g_drawn;
+static int g_drawnFrame = -1;
+
+bool MinimapGetRect(float* x, float* y, float* w, float* h) {
+    if (!Visible() || g_drawnFrame < 0 || g_drawnFrame != ImGui::GetFrameCount()) return false;
+    if (x) *x = g_drawn.x;
+    if (y) *y = g_drawn.y;
+    if (w) *w = g_drawn.side;
+    if (h) *h = g_drawn.side;
+    return true;
+}
+
+static ImU32 Rgb(uint32_t rgb, float alpha) {
+    int a = static_cast<int>(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha);
+    return IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, a);
+}
+
+static ImVec2 Turn(float x, float y, float angle) {
+    float c = std::cos(angle), s = std::sin(angle);
+    return ImVec2(x * c - y * s, x * s + y * c);
+}
+
+// The map's turn on screen (rotate = player): the way the player last moved points up. Eased
+// so a change of direction swings the map round instead of snapping it.
+static float g_turn = 0;
 
 void Draw(ID3D11Device* device) {
     if (!Visible()) return;
@@ -432,15 +485,31 @@ void Draw(ID3D11Device* device) {
     }
     if (!g_havePos) return;  // no player (loading, title screen) or no readable position
 
+    const float pi = 3.14159265f;
+    const Style& st = g_config.style;
     ImGuiIO& io = ImGui::GetIO();
-    float scale = io.DisplaySize.y / 1080.0f;
-    float s = g_config.size * (scale < 0.6f ? 0.6f : scale);
-    float margin = 24 * scale;
-    ImVec2 a(io.DisplaySize.x - margin - s, margin), b(io.DisplaySize.x - margin, margin + s);
+    Placement place = Place(io.DisplaySize.x, io.DisplaySize.y);
+    g_drawn = place;
+    g_drawnFrame = ImGui::GetFrameCount();
+    float scale = place.scale, s = place.side, half = s / 2;
+    ImVec2 a(place.x, place.y), b(place.x + s, place.y + s);
     ImVec2 c((a.x + b.x) / 2, (a.y + b.y) / 2);
     ImDrawList* dl = ImGui::GetForegroundDrawList();
-    float round = 10 * scale;
-    dl->AddRectFilled(a, b, IM_COL32(12, 10, 8, 200), round);
+    float op = st.opacity / 100.0f, strong = op < 0.6f ? 0.6f : op;  // frame and arrow stay readable
+
+    if (st.rotateWithPlayer) {
+        float target = -pi / 2 - std::atan2(g_heading[1], g_heading[0]);
+        float d = std::remainder(target - g_turn, 2 * pi);
+        float dt = io.DeltaTime > 0 && io.DeltaTime < 1 ? io.DeltaTime : 1.0f / 60;
+        g_turn = std::remainder(g_turn + d * (1 - std::exp(-dt * 10)), 2 * pi);
+    } else {
+        g_turn = 0;
+    }
+
+    std::vector<float> outline = ShapeOutline(st.shape, c.x, c.y, half, st.shape == Shape::Circle ? half : 10 * scale);
+    std::vector<ImVec2> pts;
+    for (size_t i = 0; i + 1 < outline.size(); i += 2) pts.emplace_back(outline[i], outline[i + 1]);
+    dl->AddConvexPolyFilled(pts.data(), static_cast<int>(pts.size()), Rgb(st.backgroundColor, 200 * op));
 
     int floor = g_map.Valid() ? g_map.PickFloor(g_pos[1]) : -1;
     ID3D11ShaderResourceView* tex =
@@ -448,35 +517,62 @@ void Draw(ID3D11Device* device) {
     if (tex) {
         float px, py;
         g_map.ToPixel(g_pos[0], g_pos[2], px, py);
-        // The square of map pixels around the player, clipped to the image.
-        float half = s / 2 / g_config.zoom;
-        float u0 = px - half, v0 = py - half, u1 = px + half, v1 = py + half;
-        float cu0 = u0 < 0 ? 0 : u0, cv0 = v0 < 0 ? 0 : v0;
-        float cu1 = u1 > g_map.width ? g_map.width : u1, cv1 = v1 > g_map.height ? g_map.height : v1;
-        if (cu1 > cu0 && cv1 > cv0) {
-            ImVec2 p0(a.x + (cu0 - u0) * g_config.zoom, a.y + (cv0 - v0) * g_config.zoom);
-            ImVec2 p1(a.x + (cu1 - u0) * g_config.zoom, a.y + (cv1 - v0) * g_config.zoom);
-            dl->PushClipRect(a, b, true);
-            dl->AddImageRounded(reinterpret_cast<ImTextureID>(tex), p0, p1, ImVec2(cu0 / g_map.width, cv0 / g_map.height),
-                                ImVec2(cu1 / g_map.width, cv1 / g_map.height), IM_COL32(255, 255, 255, 235), round);
-            dl->PopClipRect();
+        // The outline in map pixels around the player (turned back by the map's turn), clipped
+        // to the image, then drawn as one textured fan.
+        std::vector<float> uv;
+        for (const ImVec2& p : pts) {
+            ImVec2 m = Turn((p.x - c.x) / st.zoom, (p.y - c.y) / st.zoom, -g_turn);
+            uv.push_back(px + m.x);
+            uv.push_back(py + m.y);
+        }
+        uv = ClipToRect(uv, 0, 0, static_cast<float>(g_map.width), static_cast<float>(g_map.height));
+        int n = static_cast<int>(uv.size() / 2);
+        if (n >= 3) {
+            ImU32 tint = IM_COL32(255, 255, 255, static_cast<int>(235 * op));
+            dl->PushTextureID(reinterpret_cast<ImTextureID>(tex));
+            dl->PrimReserve((n - 2) * 3, n);
+            ImDrawIdx base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+            for (int i = 0; i < n; i++) {
+                ImVec2 sp = Turn((uv[2 * i] - px) * st.zoom, (uv[2 * i + 1] - py) * st.zoom, g_turn);
+                dl->PrimWriteVtx(ImVec2(c.x + sp.x, c.y + sp.y), ImVec2(uv[2 * i] / g_map.width, uv[2 * i + 1] / g_map.height), tint);
+            }
+            for (int i = 1; i + 1 < n; i++) {
+                dl->PrimWriteIdx(base);
+                dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + i));
+                dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + i + 1));
+            }
+            dl->PopTextureID();
         }
     } else {
         const char* text = g_mapId.empty() ? "Map unavailable" : "No map for this area yet";
         ImVec2 ts = ImGui::CalcTextSize(text);
-        dl->AddText(ImVec2(c.x - ts.x / 2, c.y + 14 * scale), IM_COL32(143, 134, 118, 255), text);
+        dl->AddText(ImVec2(c.x - ts.x / 2, c.y + 14 * scale), IM_COL32(143, 134, 118, static_cast<int>(255 * strong)), text);
     }
-    // You are here: an ember-gold arrow pointing where the player last moved.
-    float hx = g_heading[0], hy = g_heading[1], r = 9 * scale;
+    // You are here: an arrow pointing where the player last moved (straight up when the map turns).
+    ImVec2 h = Turn(g_heading[0], g_heading[1], g_turn);
+    float hx = h.x, hy = h.y, r = 9 * scale;
     ImVec2 tip(c.x + hx * r * 1.4f, c.y + hy * r * 1.4f);
     ImVec2 l(c.x - hx * r * 0.8f - hy * r * 0.8f, c.y - hy * r * 0.8f + hx * r * 0.8f);
     ImVec2 rr(c.x - hx * r * 0.8f + hy * r * 0.8f, c.y - hy * r * 0.8f - hx * r * 0.8f);
-    dl->AddTriangleFilled(tip, l, rr, IM_COL32(232, 190, 110, 255));
-    dl->AddTriangle(tip, l, rr, IM_COL32(20, 14, 8, 255), 1.5f * scale);
-    dl->AddRect(a, b, IM_COL32(201, 165, 92, 200), round, 0, 1.5f * scale);
-    if (!g_mapId.empty()) {
+    dl->AddTriangleFilled(tip, l, rr, Rgb(st.arrowColor, 255 * strong));
+    dl->AddTriangle(tip, l, rr, IM_COL32(20, 14, 8, static_cast<int>(255 * strong)), 1.5f * scale);
+    if (st.showFrame)
+        dl->AddPolyline(pts.data(), static_cast<int>(pts.size()), Rgb(st.frameColor, 200 * strong), ImDrawFlags_Closed, 1.5f * scale);
+    if (st.showCompass) {
+        // N on the rim, where north is on screen.
+        ImVec2 north = Turn(0, -1, g_turn);
+        float inset = half - 13 * scale;
+        ImVec2 at(c.x + north.x * inset, c.y + north.y * inset);
+        ImVec2 ts = ImGui::CalcTextSize("N");
+        dl->AddCircleFilled(at, 9 * scale, IM_COL32(12, 10, 8, static_cast<int>(200 * strong)));
+        dl->AddText(ImVec2(at.x - ts.x / 2, at.y - ts.y / 2), Rgb(st.frameColor, 255 * strong), "N");
+    }
+    if (st.showLabel && !g_mapId.empty()) {
+        // Under the map in a top corner, above it in a bottom one; lined up on the screen edge's side.
         ImVec2 ts = ImGui::CalcTextSize(g_mapId.c_str());
-        dl->AddText(ImVec2(b.x - ts.x - 6 * scale, b.y + 4 * scale), IM_COL32(143, 134, 118, 220), g_mapId.c_str());
+        float x = st.Right() ? b.x - ts.x - 6 * scale : a.x + 6 * scale;
+        float y = st.Top() ? b.y + 4 * scale : a.y - 4 * scale - ts.y;
+        dl->AddText(ImVec2(x, y), IM_COL32(143, 134, 118, static_cast<int>(220 * strong)), g_mapId.c_str());
     }
 }
 

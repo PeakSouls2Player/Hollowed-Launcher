@@ -42,6 +42,8 @@ public partial class LauncherRoot
         var settings = AutoBootSettings.DefaultFor(game) with { Fps = new FpsSettings { Cap = FpsSettings.Normalize(FrameRateCapFor(game)) } };
         // Play inside the launcher (LauncherRoot.Embed.cs): the DLL keeps the adopted game seeing itself as the foreground app.
         settings = settings with { Embed = PlayInLauncher };
+        // The minimap's look (Settings, Minimap), the same in every game.
+        settings = settings with { Minimap = _ui.Minimap };
         if (!OverlayEnabled) return settings;
         string fonts = ProjectSettings.GlobalizePath("res://Assets/Fonts");
         return settings with { Overlay = WithCrossSession(game, new OverlaySettings { Enabled = true, FontDirectory = Directory.Exists(fonts) ? fonts : null }) };

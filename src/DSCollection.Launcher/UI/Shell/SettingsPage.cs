@@ -66,6 +66,8 @@ public partial class SettingsPage : Control
         var graphics = Section(left, "Graphics");
         GraphicsSection(graphics);
 
+        MinimapSection(left);
+
         var sound = Section(left, "Sound");
         Slider(sound, "Master", _ui.MasterVolume, v => _ui.MasterVolume = v);
         var musicSlider = Slider(sound, "Music", _ui.MusicVolume, v => _ui.MusicVolume = v);

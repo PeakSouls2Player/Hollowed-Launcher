@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,49 @@ int PickBlock(const std::vector<BlockMap>& maps, float x, float y, float z);
 std::string MapIdFromDecimal(int id);
 // A map id packed as bytes 0xAABBCCDD (DS2's own form, and DSR's in PlayerIns) -> "mAA_BB_CC_DD".
 std::string MapIdFromPacked(uint32_t id);
+
+// ---------------------------------------------------------------------------------------------
+// The minimap's look, from the [minimap] keys the launcher writes (Settings, Minimap; Core's
+// MinimapSettings). Defaults are the look it had before these keys existed; a missing or bad
+// value falls back to its default, numbers are clamped.
+//   shape = square | circle            size = small | medium | large | xlarge, or pixels at 1080p
+//   size_pct = 50..200 (of medium)     opacity = 20..100 (map and background; frame and arrow >= 60)
+//   frame_color / arrow_color / background_color = RRGGBB
+//   corner = top_right | top_left | bottom_right | bottom_left   margin_px = 0..200 at 1080p
+//   zoom = 0.5..3.0 (screen pixels per map pixel)   rotate = north_up | player
+//   show_label, show_frame, show_compass_n = 0 | 1
+enum class Shape { Square, Circle };
+enum class Corner { TopRight, TopLeft, BottomRight, BottomLeft };
+
+struct Style {
+    Shape shape = Shape::Square;
+    int size = 240;  // pixels at 1080p (medium)
+    int opacity = 100;
+    uint32_t frameColor = 0xC9A55C;  // RRGGBB, the launcher's gold
+    uint32_t arrowColor = 0xE8BE6E;
+    uint32_t backgroundColor = 0x0C0A08;
+    Corner corner = Corner::TopRight;
+    int margin = 24;  // pixels at 1080p
+    float zoom = 1.0f;
+    bool rotateWithPlayer = false;
+    bool showLabel = true;
+    bool showFrame = true;
+    bool showCompass = false;
+
+    bool Top() const { return corner == Corner::TopRight || corner == Corner::TopLeft; }
+    bool Right() const { return corner == Corner::TopRight || corner == Corner::BottomRight; }
+};
+
+// keys: [minimap] key -> value as written in the ini (missing keys are simply absent).
+Style ParseStyle(const std::map<std::string, std::string>& keys);
+// "c9a55c" or "#C9A55C" -> 0xC9A55C; false for anything else.
+bool ParseHexColor(const std::string& text, uint32_t& out);
+
+// The minimap's outline on screen, clockwise from the top: a square with rounded corners
+// (radius round) or a circle, as a convex polygon of x,y pairs around (cx, cy), half-size half.
+std::vector<float> ShapeOutline(Shape shape, float cx, float cy, float half, float round);
+// Clips a convex polygon (x,y pairs) to the rectangle [x0,x1] x [y0,y1]; empty when nothing is left.
+std::vector<float> ClipToRect(const std::vector<float>& poly, float x0, float y0, float x1, float y1);
 
 }  // namespace minimap
 }  // namespace autoboot

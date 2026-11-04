@@ -120,6 +120,9 @@ public sealed record AutoBootSettings
     /// <summary>The in-game overlay (its own [overlay] section); null leaves it off.</summary>
     public OverlaySettings? Overlay { get; init; }
 
+    /// <summary>The in-game minimap's look (its own [minimap] section); null leaves the DLL's defaults.</summary>
+    public MinimapSettings? Minimap { get; init; }
+
     /// <summary>
     /// "Play inside the launcher" ([embed] section): the launcher adopts the game's window into its own
     /// (<see cref="GameWindowHost"/>), and the DLL keeps the game seeing itself as the foreground app.
@@ -178,6 +181,7 @@ public sealed record AutoBootSettings
         }
         if (Fps is not null) sb.Append(Fps.ToIniSection());
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
+        if (Minimap is not null) sb.Append(Minimap.ToIniSection());
         if (Embed)
         {
             sb.Append("[embed]\r\n");

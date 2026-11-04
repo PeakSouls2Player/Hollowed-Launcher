@@ -35,6 +35,9 @@ public sealed class UiSettings
     public bool PlayInLauncher { get; set; } = true;
     /// <summary>Frame rate cap for all three games (dscboot [fps]); 60 = as shipped. One of FpsSettings.Choices.</summary>
     public int FrameRateCap { get; set; } = 120;
+    /// <summary>The in-game minimap's look in all three games (Settings, Minimap; dscboot [minimap]).</summary>
+    public DSCollection.Core.Overlay.MinimapSettings Minimap { get => _minimap; set => _minimap = (value ?? new()).Normalized(); }
+    DSCollection.Core.Overlay.MinimapSettings _minimap = new();
     /// <summary>The crackle of the bonfire under the music.</summary>
     public bool BonfireAmbience { get; set; } = true;
     /// <summary>The Cross / Classic guide has been shown once; it opens by itself the first time the play mode is switched.</summary>
