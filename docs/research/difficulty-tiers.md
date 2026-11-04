@@ -119,13 +119,17 @@ entries carried one. The popup does not draw text.
   from `Menu20`, `Menu21` and `Menu30` in `menu\ENGLISH\menu_local.tpf.dcx` (DXT5, 2048x2048, 2048x512 and 2048x2048,
   with 12 mips). Each name cell is 1018x160 texels (2044 or 2048 wide for the long names), drawn at half size at
   `scr(384,1,893,81)`.
-- **Built:** `DsrMapNameBanner` redraws them. Each sprite with a tier gets a new cell packed below its sheet's own
-  rows. The cell holds the name as shipped, with "DIFFICULTY LEVEL N ZONE" under it in the tier's colour
-  (`TierStyle.Colour`), 64 texels tall with a soft shadow. The sheet grows to the next power of two (Menu20 2048x8192,
-  Menu21 2048x2048, Menu30 2048x4096). The stock mip bytes are kept for the stock rows; the new rows are box-filtered
-  and encoded by `Bc3`. The sprite's texture rectangle points at the new cell, and its screen rectangle grows by 32 at
-  the same scale. Nothing else in either file changes. The DRB round-trips byte for byte through SoulsFormats; the TPF
-  rewrite differs only in layout.
+- **First build (62ba687), failed in game 2026-11-04:** each sprite was moved to a new, taller cell packed below its
+  sheet, which grew to the next power of two (Menu20 2048x8192). The TPF went from 26 to 53 MB uncompressed and was
+  rewritten by SoulsFormats. DSR exited about a second into start-up with no window (run3, observed). The cause is
+  not known: it could be the size, the dimensions, or the rewrite.
+- **Built (v2):** `DsrMapNameBanner` redraws each named cell in place, at its stock size. The name is scaled to 75% at
+  the top of the cell, and "DIFFICULTY LEVEL N ZONE" goes along its bottom 38 rows in the tier's colour
+  (`TierStyle.Colour`) with a soft shadow. `line_white` moves up 15 (1280x720 units) so it sits under the smaller name.
+  Only the DXT5 blocks a cell touches are re-encoded, at every mip level; all other blocks keep their stock bytes. The
+  new texture bytes are copied over the old ones inside the stock TPF (`PatchTexture`), so the TPF keeps its size and
+  layout. The sprite rectangles do not change. The DRB round-trips byte for byte through SoulsFormats, and its only
+  change is the rule's position.
 - The lines are rendered offline from Liberation Serif (OFL) into `data/difficulty/dsr-banner-strips.bin` by
   `tools/difficulty/make-dsr-banner-strips.py`. Sprite to area mapping: `data/difficulty/dsr-mapname-sprites.tsv`.
   Valley of Drakes, Firelink Altar, Oolacile Sanctuary and the Battle of Stoicism arenas take a neighbour's tier
@@ -135,8 +139,7 @@ entries carried one. The popup does not draw text.
   against their SHA-256 (DSR 1.03.1, English), and kept in `difficulty\dsr-banner-stock\`. Off removes the two
   files, and only when they are still what the writer wrote. A file in the out folder that is not the launcher's is
   never touched. `dsc difficulty dsr ...` does the same.
-- **Unknown until the in-game check:** whether DSR scales sprite UVs by the loaded texture's size. All the evidence
-  points that way (the DRB holds pixel coordinates and no sizes), but it is not yet confirmed in game.
+- **Unknown until the in-game check:** whether v2 starts. It changes no sizes, so it should.
 
 ## Next
 

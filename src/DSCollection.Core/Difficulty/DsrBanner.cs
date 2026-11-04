@@ -9,16 +9,23 @@ namespace DSCollection.Core.Difficulty;
 /// <summary>
 /// DSR's area-entry popup is a picture, not text: menu\menu.drb's F23_MapName dialog shows one sprite per area name
 /// (mapname_AA_BB_N), cut from Menu20, Menu21 and Menu30 in menu\ENGLISH\menu_local.tpf (observed 2026-11-04). The tier
-/// line therefore goes into the pictures: each named sprite gets a new cell, its name as shipped with
-/// "DIFFICULTY LEVEL N ZONE" in the tier's colour under it, packed below the sheet's own contents (the sheet grows to the
-/// next power of two), and the sprite's texture rectangle and screen rectangle are pointed at it. Everything else in
-/// both files is left as read. See docs/research/difficulty-tiers.md.
+/// line therefore goes into the pictures, in place: each named cell is redrawn at its stock size with the name scaled
+/// to <see cref="NameScale"/> at the top and "DIFFICULTY LEVEL N ZONE" in the tier's colour along the bottom, and the
+/// dialog's white rule moves up to sit under the smaller name. No texture changes size and no sprite rectangle moves:
+/// a first build that grew the sheets (Menu20 to 2048x8192, the TPF from 26 to 53 MB) made DSR exit at start-up
+/// (observed 2026-11-04), so the texture bytes are patched into the stock TPF where they were, and the TPF is not
+/// rewritten. See docs/research/difficulty-tiers.md.
 /// </summary>
 public static class DsrMapNameBanner
 {
-    /// <summary>The cell under the name (texels; the sprite is drawn at half size, so 32 px at 720p).</summary>
-    public const int StripHeight = 64;
-    const int Gap = 4;
+    /// <summary>The tier line's rows at the bottom of each cell (texels; the sprite is drawn at half size, so 19 px at 720p).</summary>
+    public const int StripHeight = 38;
+
+    /// <summary>The name's size in its redrawn cell. The stock baseline sits at texel row 120 of 160.</summary>
+    public const double NameScale = 0.75;
+
+    /// <summary>How far line_white moves up (screen units, 1280x720): the baseline moves from 120 to 90 texels at half size.</summary>
+    public const int LineShift = 15;
 
     /// <summary>The sprite names and the area (area-tiers.tsv spelling) whose tier each shows, from data/difficulty/dsr-mapname-sprites.tsv.</summary>
     public static IReadOnlyDictionary<string, string> LoadSprites(string? path = null)
@@ -65,122 +72,171 @@ public static class DsrMapNameBanner
 
     /// <summary>
     /// Redraws the popup sprites of <paramref name="tiers"/> (sprite name to tier). <paramref name="drbDcx"/> and
-    /// <paramref name="tpfDcx"/> are the stock files' bytes, as stored (DCX). Sprites not named keep their stock picture.
+    /// <paramref name="tpfDcx"/> are the stock files' bytes, as stored (DCX). Sprites not named keep their stock picture,
+    /// but the rule moves for all of them, so the writer names every sprite.
     /// </summary>
     public static (byte[] Drb, byte[] Tpf, int Sprites) Build(byte[] drbDcx, byte[] tpfDcx, IReadOnlyDictionary<string, int> tiers,
         IReadOnlyDictionary<int, Strip> strips)
     {
         var drbRaw = DCX.Decompress(drbDcx, out var drbCompression);
         var drb = DRB.Read(drbRaw, DRB.DRBVersion.DarkSoulsRemastered);
-        var tpf = TPF.Read(tpfDcx);
+        var tpfRaw = DCX.Decompress(tpfDcx, out var tpfCompression);
+        var tpf = TPF.Read(tpfRaw);
         var dialog = drb.Dlgs.FirstOrDefault(d => d.Name == "F23_MapName") ?? throw new InvalidDataException("menu.drb has no F23_MapName");
 
-        var bySheet = new Dictionary<string, List<DRB.Shape.SpriteBase>>(StringComparer.Ordinal);
-        var tierOf = new Dictionary<DRB.Shape.SpriteBase, int>();
+        var bySheet = new Dictionary<string, List<(DRB.Shape.SpriteBase S, int Tier)>>(StringComparer.Ordinal);
         foreach (var o in dialog.Dlgos)
         {
             if (o.Shape is not DRB.Shape.SpriteBase s || !tiers.TryGetValue(o.Name, out int t) || !strips.ContainsKey(t)) continue;
             if (s.TextureIndex < 0 || s.TextureIndex >= drb.Textures.Count) continue;
             string sheet = drb.Textures[s.TextureIndex].Name;
-            (bySheet.TryGetValue(sheet, out var l) ? l : bySheet[sheet] = []).Add(s);
-            tierOf[s] = t;
+            (bySheet.TryGetValue(sheet, out var l) ? l : bySheet[sheet] = []).Add((s, t));
         }
 
         int drawn = 0;
         foreach (var (sheet, sprites) in bySheet)
         {
             var tex = tpf.Textures.FirstOrDefault(x => x.Name == sheet) ?? throw new InvalidDataException($"menu_local.tpf has no {sheet}");
-            drawn += Redraw(tex, sprites, tierOf, strips);
+            var dds = Redraw(tex.Name, tex.Bytes, sprites, strips);
+            PatchTexture(tpfRaw, sheet, dds);
+            drawn += sprites.Count;
         }
-        byte[] drbOut = drb.Write(drbCompression);
-        return (drbOut, tpf.Write(), drawn);
+        if (drawn > 0 && dialog.Dlgos.FirstOrDefault(o => o.Name == "line_white")?.Shape is { } line)
+        {
+            line.TopEdge -= LineShift;
+            line.BottomEdge -= LineShift;
+        }
+        return (drb.Write(drbCompression), DCX.Compress(tpfRaw, tpfCompression), drawn);
     }
 
-    static int Redraw(TPF.Texture tex, List<DRB.Shape.SpriteBase> sprites, Dictionary<DRB.Shape.SpriteBase, int> tierOf, IReadOnlyDictionary<int, Strip> strips)
+    /// <summary>
+    /// Copies <paramref name="dds"/> over the named texture's bytes in an uncompressed PC TPF, which must hold the same
+    /// number of bytes there (header: "TPF\0", data size, count, platform, flag, encoding; 20-byte entries of data
+    /// offset, size, format, type, mips, flags, name offset, unknown).
+    /// </summary>
+    public static void PatchTexture(byte[] tpf, string name, byte[] dds)
     {
-        var dds = tex.Bytes;
-        if (dds.Length < 128 || Encoding.ASCII.GetString(dds, 0, 4) != "DDS " || Encoding.ASCII.GetString(dds, 84, 4) != "DXT5")
-            throw new InvalidDataException($"{tex.Name} is not a DXT5 DDS");
-        int h0 = BitConverter.ToInt32(dds, 12), w = BitConverter.ToInt32(dds, 16), mips0 = Math.Max(1, BitConverter.ToInt32(dds, 28));
-        var full = Bc3.Decode(dds.AsSpan(128, Bc3.Size(w, h0)), w, h0);
-
-        // Shelf packing below the sheet's own rows: cells keep their texel size, the strip adds StripHeight rows.
-        var placed = new List<(DRB.Shape.SpriteBase S, int X, int Y, int W, int H)>();
-        int x = 0, y = h0 + Gap, rowH = 0;
-        foreach (var s in sprites.OrderByDescending(s => s.TexRightEdge - s.TexLeftEdge))
+        if (tpf.Length < 16 || Encoding.ASCII.GetString(tpf, 0, 4) != "TPF\0" || tpf[12] != 0)
+            throw new InvalidDataException("not a PC TPF");
+        int count = BitConverter.ToInt32(tpf, 8);
+        bool utf16 = tpf[14] == 1;
+        for (int i = 0; i < count; i++)
         {
-            int cw = s.TexRightEdge - s.TexLeftEdge, ch = s.TexBottomEdge - s.TexTopEdge + StripHeight;
-            if (x + cw > w) { x = 0; y += rowH + Gap; rowH = 0; }
-            placed.Add((s, x, y, cw, ch));
-            x = (x + cw + Gap + 3) / 4 * 4;
-            rowH = Math.Max(rowH, ch);
+            int e = 16 + i * 20;
+            int offset = BitConverter.ToInt32(tpf, e), size = BitConverter.ToInt32(tpf, e + 4), nameAt = BitConverter.ToInt32(tpf, e + 12);
+            string n;
+            if (utf16) { int end = nameAt; while (tpf[end] != 0 || tpf[end + 1] != 0) end += 2; n = Encoding.Unicode.GetString(tpf, nameAt, end - nameAt); }
+            else { int end = Array.IndexOf(tpf, (byte)0, nameAt); n = Encoding.ASCII.GetString(tpf, nameAt, end - nameAt); }
+            if (n != name) continue;
+            if (size != dds.Length) throw new InvalidDataException($"{name}: {dds.Length} bytes do not fit its {size}");
+            dds.CopyTo(tpf, offset);
+            return;
         }
-        int need = y + rowH + Gap, h = h0;
-        while (h < need) h *= 2;
+        throw new InvalidDataException($"the TPF has no {name}");
+    }
 
-        var img = new byte[w * h * 4];
-        full.CopyTo(img, 0);
-        foreach (var (s, px, py, cw, ch) in placed)
+    /// <summary>The texture with the named cells redrawn, the same size as <paramref name="dds"/>. Blocks that no cell touches keep their stock bytes, at every mip level.</summary>
+    static byte[] Redraw(string name, byte[] dds, List<(DRB.Shape.SpriteBase S, int Tier)> sprites, IReadOnlyDictionary<int, Strip> strips)
+    {
+        if (dds.Length < 128 || Encoding.ASCII.GetString(dds, 0, 4) != "DDS " || Encoding.ASCII.GetString(dds, 84, 4) != "DXT5")
+            throw new InvalidDataException($"{name} is not a DXT5 DDS");
+        int h = BitConverter.ToInt32(dds, 12), w = BitConverter.ToInt32(dds, 16), mips = Math.Max(1, BitConverter.ToInt32(dds, 28));
+        var img = Bc3.Decode(dds.AsSpan(128, Bc3.Size(w, h)), w, h);
+        var dirty = new List<(int L, int T, int R, int B)>();
+
+        foreach (var (s, tier) in sprites)
         {
-            int nameH = s.TexBottomEdge - s.TexTopEdge;
-            for (int r = 0; r < nameH; r++)
-                Array.Copy(full, ((s.TexTopEdge + r) * w + s.TexLeftEdge) * 4, img, ((py + r) * w + px) * 4, cw * 4);
-            var strip = strips[tierOf[s]];
-            var colour = Hex(TierStyle.Colour(tierOf[s]));
-            int sx = px + (cw - strip.Width) / 2, sy = py + nameH;
+            int l = s.TexLeftEdge, t = s.TexTopEdge, cw = s.TexRightEdge - l, ch = s.TexBottomEdge - t;
+            var cell = new byte[cw * ch * 4];
+            for (int r = 0; r < ch; r++) Array.Copy(img, ((t + r) * w + l) * 4, cell, r * cw * 4, cw * 4);
+            int nw = (int)Math.Round(cw * NameScale), nh = (int)Math.Round(ch * NameScale);
+            var small = Shrink(cell, cw, ch, nw, nh);
+            var redrawn = new byte[cw * ch * 4];
+            int ox = (cw - nw) / 2;
+            for (int r = 0; r < nh; r++) Array.Copy(small, r * nw * 4, redrawn, (r * cw + ox) * 4, nw * 4);
+
+            var strip = strips[tier];
+            var colour = Hex(TierStyle.Colour(tier));
+            int sx = (cw - strip.Width) / 2, sy = ch - strip.Height;
             for (int r = 0; r < strip.Height; r++)
             for (int c = 0; c < strip.Width; c++)
             {
-                int tx = sx + c;
-                if (tx < px || tx >= px + cw) continue;
-                int i = r * strip.Width + c, o = ((sy + r) * w + tx) * 4;
+                int tx = sx + c, ty = sy + r;
+                if (tx < 0 || tx >= cw || ty < 0) continue;
+                int i = r * strip.Width + c, o = (ty * cw + tx) * 4;
                 float ta = strip.Text[i] / 255f, sa = strip.Shadow[i] / 255f * 0.75f;
-                // Text over its shadow (black), straight alpha.
-                float a = ta + sa * (1 - ta);
+                float ua = redrawn[o + 3] / 255f;
+                // Text over its shadow (black) over whatever of the name is there (descenders), straight alpha.
+                float a1 = sa + ua * (1 - sa);
+                float r1 = a1 > 0 ? redrawn[o] * ua * (1 - sa) / a1 : 0, g1 = a1 > 0 ? redrawn[o + 1] * ua * (1 - sa) / a1 : 0, b1 = a1 > 0 ? redrawn[o + 2] * ua * (1 - sa) / a1 : 0;
+                float a = ta + a1 * (1 - ta);
                 if (a <= 0) continue;
-                img[o] = (byte)Math.Round(colour.R * ta / a);
-                img[o + 1] = (byte)Math.Round(colour.G * ta / a);
-                img[o + 2] = (byte)Math.Round(colour.B * ta / a);
-                img[o + 3] = (byte)Math.Round(a * 255);
+                redrawn[o] = (byte)Math.Round((colour.R * ta + r1 * a1 * (1 - ta)) / a);
+                redrawn[o + 1] = (byte)Math.Round((colour.G * ta + g1 * a1 * (1 - ta)) / a);
+                redrawn[o + 2] = (byte)Math.Round((colour.B * ta + b1 * a1 * (1 - ta)) / a);
+                redrawn[o + 3] = (byte)Math.Round(a * 255);
             }
-            s.TexLeftEdge = (short)px; s.TexTopEdge = (short)py;
-            s.TexRightEdge = (short)(px + cw); s.TexBottomEdge = (short)(py + ch);
-            // Same scale as the stock sprite (screen units per texel), taller by the strip.
-            double scale = (double)(s.BottomEdge - s.TopEdge) / nameH;
-            s.BottomEdge = (short)(s.TopEdge + (int)Math.Round(ch * scale));
+            for (int r = 0; r < ch; r++) Array.Copy(redrawn, r * cw * 4, img, ((t + r) * w + l) * 4, cw * 4);
+            dirty.Add((l, t, l + cw, t + ch));
         }
 
-        // Mips: the stock sheet's own levels are kept for its rows; new rows are encoded from a box-filtered chain.
-        int levels = 1;
-        for (int m = Math.Max(w, h); m > 1; m /= 2) levels++;
-        using var ms = new MemoryStream();
-        var header = (byte[])dds[..128].Clone();
-        BitConverter.GetBytes(h).CopyTo(header, 12);
-        BitConverter.GetBytes(Bc3.Size(w, h)).CopyTo(header, 20);
-        BitConverter.GetBytes(levels).CopyTo(header, 28);
-        ms.Write(header);
-        int stockOffset = 128, lw = w, lh = h, sh = h0, sw = w;
+        // Re-encode only the blocks a cell touches, at each mip level, from a box-filtered chain of the redrawn sheet.
+        var output = (byte[])dds.Clone();
+        int offset = 128, lw = w, lh = h, scale = 1;
         byte[] level = img;
-        for (int m = 0; m < levels; m++)
+        for (int m = 0; m < mips; m++)
         {
-            byte[] encoded;
-            bool stockLevel = m < mips0 && sh % 4 == 0 && sw == lw && sh >= 4;
-            if (stockLevel)
+            int bw = Math.Max(1, (lw + 3) / 4), bh = Math.Max(1, (lh + 3) / 4);
+            var blocks = new HashSet<(int X, int Y)>();
+            foreach (var (l, t, r, b) in dirty)
+                for (int by = t / scale / 4; by <= Math.Min(bh - 1, (b - 1) / scale / 4); by++)
+                for (int bx = l / scale / 4; bx <= Math.Min(bw - 1, (r - 1) / scale / 4); bx++)
+                    blocks.Add((bx, by));
+            Span<byte> px = stackalloc byte[64];
+            foreach (var (bx, by) in blocks)
             {
-                int stockSize = Bc3.Size(sw, sh);
-                int rest = lh - sh;
-                var below = Bc3.Encode(level.AsSpan(sh * lw * 4), lw, rest);
-                encoded = [.. dds.AsSpan(stockOffset, stockSize), .. below];
+                var one = new byte[16 * 4];
+                for (int i = 0; i < 16; i++)
+                {
+                    int x = Math.Min(bx * 4 + (i & 3), lw - 1), y = Math.Min(by * 4 + (i >> 2), lh - 1);
+                    Array.Copy(level, (y * lw + x) * 4, one, i * 4, 4);
+                }
+                Bc3.Encode(one, 4, 4).CopyTo(output, offset + (by * bw + bx) * 16);
             }
-            else encoded = Bc3.Encode(level, lw, lh);
-            ms.Write(encoded);
-            if (m < mips0) stockOffset += Bc3.Size(sw, sh);
-            if (m + 1 < levels) (level, lw, lh) = Bc3.Half(level, lw, lh);
-            sw = Math.Max(1, sw / 2); sh = Math.Max(1, sh / 2);
+            offset += Bc3.Size(lw, lh);
+            if (m + 1 < mips) { (level, lw, lh) = Bc3.Half(level, lw, lh); scale *= 2; }
         }
-        tex.Bytes = ms.ToArray();
-        if (tex.Mipmaps != 0) tex.Mipmaps = (byte)levels; // the stock header says 0 (the DDS carries the count)
-        return placed.Count;
+        return output;
+    }
+
+    /// <summary>Area-weighted downscale with premultiplied alpha.</summary>
+    static byte[] Shrink(byte[] src, int sw, int sh, int dw, int dh)
+    {
+        var dst = new byte[dw * dh * 4];
+        double fx = (double)sw / dw, fy = (double)sh / dh;
+        for (int y = 0; y < dh; y++)
+        {
+            double y0 = y * fy, y1 = y0 + fy;
+            for (int x = 0; x < dw; x++)
+            {
+                double x0 = x * fx, x1 = x0 + fx, r = 0, g = 0, b = 0, a = 0, area = 0;
+                for (int sy = (int)y0; sy < Math.Min(sh, (int)Math.Ceiling(y1)); sy++)
+                {
+                    double wy = Math.Min(y1, sy + 1) - Math.Max(y0, sy);
+                    for (int sx = (int)x0; sx < Math.Min(sw, (int)Math.Ceiling(x1)); sx++)
+                    {
+                        double wgt = wy * (Math.Min(x1, sx + 1) - Math.Max(x0, sx));
+                        int o = (sy * sw + sx) * 4;
+                        double al = src[o + 3] * wgt;
+                        r += src[o] * al; g += src[o + 1] * al; b += src[o + 2] * al; a += al; area += wgt;
+                    }
+                }
+                int d = (y * dw + x) * 4;
+                if (a > 0) { dst[d] = (byte)Math.Round(r / a); dst[d + 1] = (byte)Math.Round(g / a); dst[d + 2] = (byte)Math.Round(b / a); }
+                dst[d + 3] = (byte)Math.Round(a / area);
+            }
+        }
+        return dst;
     }
 
     static (int R, int G, int B) Hex(string c) =>
@@ -232,7 +288,7 @@ public sealed class DsrBannerWriter(string ledgerDir, TierTable tiers, IReadOnly
         if (sprites.Count == 0 || strips.Count == 0) return "area popups as shipped (banner data missing)";
 
         var t = Tiers(request);
-        string key = string.Join(",", t.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")) + ";v1";
+        string key = string.Join(",", t.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")) + ";v2";
         string drbOut = Path.Combine(outDir, Native(DrbRelative)), tpfOut = Path.Combine(outDir, Native(TpfRelative));
         if (state is { } s0 && s0.Key == key && Ours(drbOut, s0) == true && Ours(tpfOut, s0) == true)
             return $"area popups: {t.Count} with a tier line (already in place)";

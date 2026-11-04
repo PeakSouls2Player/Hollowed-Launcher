@@ -56,7 +56,7 @@ public class DsrBannerTests
     }
 
     [RealSaveFact(Drb)]
-    public void Redraw_moves_each_sprite_to_a_taller_cell_and_keeps_the_rest()
+    public void Redraw_keeps_every_size_and_rectangle_and_only_moves_the_rule()
     {
         byte[] drb = File.ReadAllBytes(RealSaveFactAttribute.PathOf(Drb)!), tpf = File.ReadAllBytes(RealSaveFactAttribute.PathOf(Tpf)!);
         var tiers = new Dictionary<string, int> { ["mapname_10_02_0"] = 7, ["mapname_11_00_0"] = 3, ["mapname_12_01_6"] = 10 };
@@ -69,47 +69,44 @@ public class DsrBannerTests
         var a = after.Dlgs.Single(d => d.Name == "F23_MapName").Dlgos.ToDictionary(o => o.Name, o => o.Shape);
         foreach (var name in b.Keys)
         {
-            if (b[name] is not DRB.Shape.SpriteBase sb || a[name] is not DRB.Shape.SpriteBase sa) continue;
-            if (tiers.ContainsKey(name))
-            {
-                Assert.Equal(sb.TexRightEdge - sb.TexLeftEdge, sa.TexRightEdge - sa.TexLeftEdge);
-                Assert.Equal(sb.TexBottomEdge - sb.TexTopEdge + DsrMapNameBanner.StripHeight, sa.TexBottomEdge - sa.TexTopEdge);
-                Assert.Equal(sb.TopEdge, sa.TopEdge);
-                Assert.Equal(sb.BottomEdge + DsrMapNameBanner.StripHeight / 2, sa.BottomEdge);
-                Assert.Equal(sb.TextureIndex, sa.TextureIndex);
-            }
-            else
-                Assert.Equal((sb.TexLeftEdge, sb.TexTopEdge, sb.TexRightEdge, sb.TexBottomEdge, sb.BottomEdge),
-                    (sa.TexLeftEdge, sa.TexTopEdge, sa.TexRightEdge, sa.TexBottomEdge, sa.BottomEdge));
+            int shift = name == "line_white" ? DsrMapNameBanner.LineShift : 0;
+            Assert.Equal((b[name].LeftEdge, b[name].TopEdge - shift, b[name].RightEdge, b[name].BottomEdge - shift),
+                (a[name].LeftEdge, a[name].TopEdge, a[name].RightEdge, a[name].BottomEdge));
+            if (b[name] is DRB.Shape.SpriteBase sb && a[name] is DRB.Shape.SpriteBase sa)
+                Assert.Equal((sb.TexLeftEdge, sb.TexTopEdge, sb.TexRightEdge, sb.TexBottomEdge, sb.TextureIndex),
+                    (sa.TexLeftEdge, sa.TexTopEdge, sa.TexRightEdge, sa.TexBottomEdge, sa.TextureIndex));
         }
 
-        // The sheet keeps its stock texels (stock mip 0 bytes are carried over) and grows below them.
-        var t0 = TPF.Read(tpf).Textures.ToDictionary(t => t.Name);
-        var t1 = TPF.Read(newTpf).Textures.ToDictionary(t => t.Name);
-        Assert.Equal(t0.Keys.Order(), t1.Keys.Order());
+        // The TPF is the stock one with three textures' bytes replaced in place: same length, same layout.
+        var raw0 = DCX.Decompress(tpf);
+        var raw1 = DCX.Decompress(newTpf);
+        Assert.Equal(raw0.Length, raw1.Length);
+        Assert.True(raw0.AsSpan(0, 0x200).SequenceEqual(raw1.AsSpan(0, 0x200)));
+        var t0 = TPF.Read(raw0).Textures.ToDictionary(t => t.Name);
+        var t1 = TPF.Read(raw1).Textures.ToDictionary(t => t.Name);
         foreach (var name in t0.Keys)
         {
+            Assert.Equal(t0[name].Bytes.Length, t1[name].Bytes.Length);
             bool redrawn = name is "Menu20" or "Menu21" or "Menu30";
-            if (!redrawn) { Assert.Equal(t0[name].Bytes, t1[name].Bytes); continue; }
-            int h0 = BitConverter.ToInt32(t0[name].Bytes, 12), h1 = BitConverter.ToInt32(t1[name].Bytes, 12);
-            Assert.True(h1 > h0);
-            int stock = Bc3.Size(2048, h0);
-            Assert.True(t0[name].Bytes.AsSpan(128, stock).SequenceEqual(t1[name].Bytes.AsSpan(128, stock)));
+            Assert.Equal(!redrawn, t0[name].Bytes.AsSpan().SequenceEqual(t1[name].Bytes));
         }
 
-        // The Firelink cell: its name as shipped on top, a coloured line under it.
+        // The Firelink cell: a coloured line along its bottom rows; a cell not asked for keeps its stock blocks.
         var m20 = t1["Menu20"].Bytes;
         var s = (DRB.Shape.SpriteBase)a["mapname_10_02_0"];
-        int w = 2048, h = BitConverter.ToInt32(m20, 12);
-        var img = Bc3.Decode(m20.AsSpan(128, Bc3.Size(w, h)), w, h);
-        int nameRows = s.TexBottomEdge - s.TexTopEdge - DsrMapNameBanner.StripHeight, coloured = 0;
-        for (int y = s.TexTopEdge + nameRows; y < s.TexBottomEdge; y++)
+        var img = Bc3.Decode(m20.AsSpan(128, Bc3.Size(2048, 2048)), 2048, 2048);
+        int coloured = 0;
+        for (int y = s.TexBottomEdge - DsrMapNameBanner.StripHeight; y < s.TexBottomEdge; y++)
             for (int x = s.TexLeftEdge; x < s.TexRightEdge; x++)
             {
-                int o = (y * w + x) * 4;
+                int o = (y * 2048 + x) * 4;
                 if (img[o + 3] > 200 && img[o] > 180 && img[o + 1] < 160) coloured++; // tier 7 #E07AA0
             }
-        Assert.True(coloured > 500, $"{coloured} texels of the tier colour");
+        Assert.True(coloured > 300, $"{coloured} texels of the tier colour");
+        var depths = (DRB.Shape.SpriteBase)a["mapname_10_00_0"];
+        int row = (depths.TexTopEdge + 40) / 4, bw = 2048 / 4;
+        Assert.True(t0["Menu20"].Bytes.AsSpan(128 + (row * bw + depths.TexLeftEdge / 4 + 10) * 16, 64)
+            .SequenceEqual(m20.AsSpan(128 + (row * bw + depths.TexLeftEdge / 4 + 10) * 16, 64)));
     }
 
     [RealSaveFact(Drb)]

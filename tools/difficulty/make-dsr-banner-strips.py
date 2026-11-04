@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FONT = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf"
-SIZE, TRACK, HEIGHT, TOP = 50, 7, 64, 8
+SIZE, TRACK, HEIGHT, TOP = 40, 6, 38, 4
 NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
 font = ImageFont.truetype(FONT, SIZE)
