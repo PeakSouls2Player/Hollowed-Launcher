@@ -26,18 +26,30 @@ public sealed class HumanityTests
     }
 
     [TestSavesFact]
-    public void Dsr_only_MIKEBTC_is_human_and_the_menu_agrees()
+    public void Dsr_form_is_unknown_and_only_the_humanity_count_shows()
     {
         var all = Read(@"dsr\DRAKS0005.sl2", Game.Dsr);
         Assert.NotEmpty(all);
-        foreach (var (c, h) in all)
+        foreach (var (_, h) in all)
         {
             Assert.NotNull(h);
-            Assert.Equal(c.Name == "MIKEBTC", h!.IsHuman);
+            Assert.False(h!.FormKnown);
+            Assert.Null(h.HollowLevel);
             Assert.Equal(0, h.Humanity);
-            Assert.DoesNotContain(h.Notes, n => n.StartsWith("load-menu record says"));
-            Assert.Equal(h.IsHuman ? "Human · Humanity 0" : "Hollow · Humanity 0", h.Label);
+            Assert.Equal("Humanity 0", h.Label);
+            Assert.Equal(0, h.Hollowing);
+            Assert.Contains(h.Notes, n => n.Contains($"candidate +0x{HumanityReader.DsrHumanState:X} reads 8"));
         }
+    }
+
+    [Fact]
+    public void Unknown_form_shows_the_count_or_nothing_and_is_not_hollowed()
+    {
+        Assert.Equal("Humanity 7", new HumanityState(Game.Dsr, false, null, 7, [], FormKnown: false).Label);
+        var none = new HumanityState(Game.Dsr, false, null, null, [], FormKnown: false);
+        Assert.Equal("", none.Label);
+        Assert.Equal(0, none.Hollowing);
+        Assert.False(HumanityReader.DsrHumanStateOffsetConfirmed);
     }
 
     [TestSavesFact]

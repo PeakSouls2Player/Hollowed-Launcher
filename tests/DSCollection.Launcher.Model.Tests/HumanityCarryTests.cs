@@ -53,4 +53,15 @@ public sealed class HumanityCarryTests
         Assert.Equal(Game.Ds3, c!.Game);
         Assert.Null(HumanityCarry.Canonical([]));
     }
+
+    [Fact]
+    public void An_unknown_Dsr_form_never_leads_or_carries()
+    {
+        var t = new DateTime(2026, 11, 4, 0, 0, 0, DateTimeKind.Utc);
+        var dsr = new HumanityState(Game.Dsr, false, null, 3, [], FormKnown: false);
+        var c = HumanityCarry.Canonical([(S(Game.Ds2, false, 4), t), (dsr, t.AddHours(1))]);
+        Assert.Equal(Game.Ds2, c!.Game);
+        Assert.Null(HumanityCarry.Canonical([(dsr, t)]));
+        Assert.Throws<ArgumentException>(() => HumanityCarry.Carry(dsr, Game.Ds3));
+    }
 }

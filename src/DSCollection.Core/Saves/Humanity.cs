@@ -10,8 +10,10 @@ namespace DSCollection.Core.Saves;
 /// <see cref="IsHuman"/>: DS1 Human, DS2 hollowing 0, DS3 Embered. <see cref="HollowLevel"/>: DS1 0 (human) or 1
 /// (hollow), DS2 the hollowing counter, DS3 the Dark Sigil's hollow level, null when the save holds a level that is not
 /// located (DS3 with the Dark Sigil). <see cref="Humanity"/>: DS1's humanity count, null in the other games.
+/// <see cref="FormKnown"/> false: the save's living/hollow form is not located (DSR today); <see cref="IsHuman"/> and
+/// <see cref="HollowLevel"/> then mean nothing, the look is not hollowed and the state is never carried.
 /// </summary>
-public sealed record HumanityState(Game Game, bool IsHuman, int? HollowLevel, int? Humanity, IReadOnlyList<string> Notes)
+public sealed record HumanityState(Game Game, bool IsHuman, int? HollowLevel, int? Humanity, IReadOnlyList<string> Notes, bool FormKnown = true)
 {
     /// <summary>DS2 hollowing level at which the face stops changing (approximate; docs/hollowing.md).</summary>
     public const int Ds2FullHollowing = 10;
@@ -27,6 +29,7 @@ public sealed record HumanityState(Game Game, bool IsHuman, int? HollowLevel, in
     /// </summary>
     public double Hollowing => Game switch
     {
+        _ when !FormKnown => 0,
         Game.Dsr => IsHuman ? 0 : 1,
         Game.Ds2 => Math.Clamp((HollowLevel ?? 0) / (double)Ds2FullHollowing, 0, 1),
         _ => IsHuman ? 0 : HollowLevel is int l ? Math.Clamp(l / (double)Ds3FullHollowing, 0, 1) : 0.5,
@@ -35,9 +38,11 @@ public sealed record HumanityState(Game Game, bool IsHuman, int? HollowLevel, in
     /// <summary>
     /// What the launcher shows, in each game's own terms: DS1 "Human · Humanity 5" / "Hollow · Humanity 0"; DS2 "Human" /
     /// "Hollow · Hollowing 3"; DS3 "Embered" / "Unembered", with "· Hollowing 7" only when the Dark Sigil's level is not 0.
+    /// Form not known: just "Humanity 5", or "" when there is no count either.
     /// </summary>
     public string Label => Game switch
     {
+        _ when !FormKnown => Humanity is int n ? $"Humanity {n}" : "",
         Game.Dsr => (IsHuman ? "Human" : "Hollow") + (Humanity is int h ? $" · Humanity {h}" : ""),
         Game.Ds2 => IsHuman ? "Human" : $"Hollow · Hollowing {HollowLevel}",
         _ => (IsHuman ? "Embered" : "Unembered") + HollowLevel switch { 0 => "", int l => $" · Hollowing {l}", null => " · Hollowing ?" },
@@ -51,13 +56,23 @@ public sealed record HumanityState(Game Game, bool IsHuman, int? HollowLevel, in
 public static class HumanityReader
 {
     // ---- DSR (character entry, length prefix included, relative to the anchor-located block) ----
-    /// <summary>u8, 1 = human form. Inferred: 1 only on the one character of five that is not at a hollow start, and the
-    /// exact inverse of the load-menu byte below on all five of Michael's characters. No toggle observed.</summary>
+    /// <summary>Refuted (2026-11-04 boot): a copy of MASTER with this byte set to 1 still loaded hollow. Nothing reads it;
+    /// kept so the refuted offset stays on record (docs/hollowing.md).</summary>
     public const int DsrHumanFlag = 0x128;
-    /// <summary>Load-menu record (USER_DATA010, record of the slot) u8, 1 = hollow. Cross-check for <see cref="DsrHumanFlag"/>.</summary>
+    /// <summary>Load-menu record (USER_DATA010, record of the slot) u8. Not a hollow flag: it is the map block of the
+    /// slot's location (+0x33 the area; they mirror the character entry's +0x0A/+0x0B, m18_01 Asylum = 1/18), which is why
+    /// it moved the load-list thumbnail and not the character.</summary>
     public const int DsrMenuHollowFlag = 0x32;
-    /// <summary>Whether the DSR human flag may be written. False until <see cref="DsrHumanFlag"/> is seen to change in game
-    /// (docs/hollowing.md): the DSR writer refuses a plan with Humanity, and the Travel sync leaves DSR's state alone.</summary>
+    /// <summary>Candidate u32 form, 0 = human, 8 = hollow: dsfp's PTDE template (CharStats.state, right before the name;
+    /// the same values as EMEVD's CharacterType Alive/GrayGhost). Reads 8 on every character of every DSR copy here,
+    /// MASTER included (seen hollow in game). No human save seen, so not trusted until
+    /// <see cref="DsrHumanStateOffsetConfirmed"/>.</summary>
+    public const int DsrHumanState = DsrSaveLayout.P + 0xF0;
+    /// <summary>Whether <see cref="DsrHumanState"/> is confirmed in game. False: <see cref="ReadDsr"/> reports the form
+    /// unknown (humanity count only, the candidate in a note), the look is not hollowed and the state is never carried.</summary>
+    public const bool DsrHumanStateOffsetConfirmed = false;
+    /// <summary>Whether the DSR form may be written. False until its offset is confirmed in game (docs/hollowing.md): the
+    /// DSR writer refuses a plan with Humanity, and the Travel sync leaves DSR's state alone.</summary>
     public const bool DsrHumanityWriteConfirmed = false;
 
     // ---- DS2 (character entry) ----
@@ -98,16 +113,17 @@ public static class HumanityReader
         if (!DsrSaveReader.IsSlotOccupied(file, slot)) return null;
         var c = file.Character(slot)!;
         int shift = (DsrSaveReader.FindAnchor(c) ?? DsrSaveLayout.Anchor) - DsrSaveLayout.Anchor;
-        int at = DsrHumanFlag + shift;
-        if (at < 0 || at >= c.Length) return null;
-        bool human = c[at] == 1;
-        int humanity = (int)DsrSaveFile.U32(c, DsrSaveLayout.Humanity + shift);
-        var notes = new List<string> { $"human flag +0x{DsrHumanFlag:X} is inferred from Michael's saves (docs/hollowing.md); never seen change" };
-        if (c[at] > 1) notes.Add($"human flag reads {c[at]} (expected 0 or 1)");
-        int rec = DsrSaveLayout.MenuRecordBase + DsrSaveLayout.MenuRecordStride * (slot - 1) + DsrMenuHollowFlag;
-        if (file.Menu is { } m && rec < m.Length && (m[rec] == 1) == human)
-            notes.Add($"load-menu record says {(m[rec] == 1 ? "hollow" : "human")}, the character block says {(human ? "human" : "hollow")}");
-        return new HumanityState(Game.Dsr, human, human ? 0 : 1, humanity, notes);
+        int at = DsrSaveLayout.Humanity + shift;
+        if (at < 0 || at + 4 > c.Length) return null;
+        int humanity = (int)DsrSaveFile.U32(c, at);
+        int st = DsrHumanState + shift;
+        uint? state = st >= 0 && st + 4 <= c.Length ? DsrSaveFile.U32(c, st) : null;
+        bool known = DsrHumanStateOffsetConfirmed && state is 0 or 8;
+        if (known) return new HumanityState(Game.Dsr, state == 0, state == 0 ? 0 : 1, humanity, [$"form +0x{DsrHumanState:X} (docs/hollowing.md)"]);
+        // +0x128 and the menu byte +0x32 were refuted; the dsfp candidate is not confirmed in game yet (docs/hollowing.md).
+        return new HumanityState(Game.Dsr, false, null, humanity,
+            [$"Human or Hollow: not confirmed in DSR saves yet; candidate +0x{DsrHumanState:X} reads {state?.ToString() ?? "nothing"} (0 human, 8 hollow) (docs/hollowing.md)"],
+            FormKnown: false);
     }
 
     public static HumanityState? ReadDs2(Ds2SaveFile file, int slot)

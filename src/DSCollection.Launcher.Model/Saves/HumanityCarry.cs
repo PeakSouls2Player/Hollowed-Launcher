@@ -15,9 +15,10 @@ namespace DSCollection.Launcher.Model.Saves;
 /// </summary>
 public static class HumanityCarry
 {
-    /// <summary>The state read from the game played last: the newest <c>PlayedUtc</c>; null when none is known.</summary>
+    /// <summary>The state read from the game played last: the newest <c>PlayedUtc</c> among the states whose form is known
+    /// (DSR's is not located, so it never leads); null when none is.</summary>
     public static HumanityState? Canonical(IEnumerable<(HumanityState State, DateTime PlayedUtc)> read) =>
-        read.OrderByDescending(r => r.PlayedUtc).Select(r => r.State).FirstOrDefault();
+        read.Where(r => r.State.FormKnown).OrderByDescending(r => r.PlayedUtc).Select(r => r.State).FirstOrDefault();
 
     /// <summary>
     /// <paramref name="source"/> as <paramref name="to"/>'s state. <paramref name="targetNow"/> is the target slot's current
@@ -26,6 +27,7 @@ public static class HumanityCarry
     /// </summary>
     public static HumanityState Carry(HumanityState source, Game to, HumanityState? targetNow = null)
     {
+        if (!source.FormKnown) throw new ArgumentException($"{source.Game}'s form is not known, so it cannot be carried", nameof(source));
         int? humanity = to == Game.Dsr ? targetNow?.Humanity : null;
         if (source.Game == to) return source with { Humanity = humanity ?? source.Humanity };
         if (source.IsHuman) return new HumanityState(to, true, 0, humanity, [$"living form carried from {source.Game}"]);

@@ -5,7 +5,8 @@ namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
 /// The living/hollow state under a character's name in its game's own terms (HumanityState.Label), with a small glyph: a warm ember for a living form,
-/// a cracked grey ring for a hollow one. Hidden when the state was not read.
+/// a cracked grey ring for a hollow one; the label alone (DSR: "HUMANITY 3") when the form is not known. Hidden when the
+/// state was not read or has nothing to show.
 /// </summary>
 public sealed partial class HumanityBadge : HBoxContainer
 {
@@ -31,10 +32,12 @@ public sealed partial class HumanityBadge : HBoxContainer
 
     public void Show(HumanityState? state)
     {
-        Visible = state != null;
-        if (state == null) return;
-        _text.Text = state.Label.ToUpperInvariant();
-        _text.AddThemeColorOverride("font_color", state.IsHuman ? LauncherTheme.Accent : LauncherTheme.TextDim);
+        Visible = state != null && state.Label != "";
+        if (!Visible) return;
+        _text.Text = state!.Label.ToUpperInvariant();
+        // Form not known (DSR): the count alone, no living/hollow colour or glyph.
+        _text.AddThemeColorOverride("font_color", state.FormKnown && state.IsHuman ? LauncherTheme.Accent : LauncherTheme.TextDim);
+        _glyph.Visible = state.FormKnown;
         _glyph.Living = state.IsHuman;
         _glyph.QueueRedraw();
         TooltipText = string.Join("\n", state.Notes);
