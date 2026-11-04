@@ -1,0 +1,52 @@
+using DSCollection.Core.Difficulty;
+using DSCollection.Core.Model;
+using DSCollection.Core.Overlay;
+
+namespace DSCollection.Launcher.Model.Difficulty;
+
+/// <summary>
+/// The bonfires a player can travel to from inside a game: the lit ones of all three games, as the overlay's
+/// <c>dest</c> lines carry them, and the way back from a picked <c>(game, id)</c> to the bonfire the boot warps to.
+/// Ids are the ones bonfire boot uses (data/difficulty/bonfires.tsv): DS3 the BonfireWarpParam row, DS2 the
+/// MapObjectBonfireParam id (Far Fire 4650), DSR the bonfire's entity id (Firelink Shrine 1022960).
+/// </summary>
+public static class CrossGameDestinations
+{
+    static readonly Game[] PlayOrder = [Game.Dsr, Game.Ds2, Game.Ds3];
+
+    /// <summary>Every lit bonfire of the three games, in each game's table order (area by area).</summary>
+    public static IReadOnlyList<OverlayDestination> From(TierTable table, Func<Game, IReadOnlyCollection<int>?> lit)
+    {
+        var list = new List<OverlayDestination>();
+        foreach (var game in PlayOrder)
+        {
+            if (lit(game) is not { Count: > 0 } ids) continue;
+            var set = ids as IReadOnlySet<int> ?? ids.ToHashSet();
+            foreach (var b in table.Bonfires.Where(b => b.Game == game && set.Contains(b.Id)))
+                list.Add(new OverlayDestination(game, b.Id, b.Name, b.Area, b.Tier));
+        }
+        return list;
+    }
+
+    /// <summary>The verdict on a picked bonfire: the bonfire to warp to, or why the trip lands at the last bonfire instead.</summary>
+    public sealed record Pick(BonfireTier? Bonfire, string? Fallback);
+
+    /// <summary>
+    /// The bonfire a <c>travel &lt;game&gt; &lt;id&gt;</c> asks for. It is warped to only when the table knows it, the save
+    /// has it lit and the boot can warp there (DS3 needs its lit flag); otherwise the game continues at the last bonfire
+    /// and <see cref="Pick.Fallback"/> says why, for the player.
+    /// </summary>
+    public static Pick Resolve(TierTable table, Game game, int id, IReadOnlyCollection<int>? lit)
+    {
+        string realm = GameInfo.Of(game).Short;
+        // No bonfire picked: the last bonfire, as any Travel. (DS3's row 0 is Firelink Shrine, so 0 is a bonfire there.)
+        if (id < 0 || id == 0 && game != Game.Ds3) return new Pick(null, null);
+        if (table.Bonfires.FirstOrDefault(b => b.Game == game && b.Id == id) is not { } bonfire)
+            return new Pick(null, $"bonfire {id} is not one the Collection knows in {realm}; you continue at your last bonfire");
+        if (lit != null && !lit.Contains(id))
+            return new Pick(null, $"{bonfire.Name} is not lit for this character; you continue at your last bonfire");
+        if (game == Game.Ds3 && bonfire.LitFlag == null)
+            return new Pick(null, $"{bonfire.Name} cannot be warped to by the boot; you continue at your last bonfire");
+        return new Pick(bonfire, null);
+    }
+}

@@ -89,6 +89,8 @@ public partial class LauncherRoot
             // waits and takes it over when that one exits.
             _overlay = new OverlayHost { AdvertiseLauncherOverlay = true };
             _overlay.Received += e => Callable.From(() => OnOverlayEvent(e)).CallDeferred();
+            // The lit bonfires of all three games for the game's own travel list (LauncherRoot.CrossTravel.cs).
+            WireDestinations();
             _overlay.Start();
             GD.Print("Overlay: serving the in-game overlay pipe");
 
@@ -142,13 +144,8 @@ public partial class LauncherRoot
                 RaiseLauncher();
                 break;
             case OverlayEvent.TravelRequested travel:
-                // The same trip as Travel on Home while over the game: quit to title, close fast, read back, launch.
-                // (Bonfire warps are not in the boot yet: the target continues at its last bonfire.)
-                GD.Print($"Overlay: travel to {travel.Game} bonfire {travel.BonfireId} asked");
-                if (travel.Game == _overlay?.ConnectedGame)
-                    _ = _overlay?.SendAsync(OverlayProtocol.Toast("Use the game's own Travel menu for this game"));
-                else
-                    _ = TravelAsync(travel.Game);
+                // The same trip as Travel on Home while over the game, to the picked bonfire (LauncherRoot.CrossTravel.cs).
+                OnTravelRequested(travel);
                 break;
         }
     }

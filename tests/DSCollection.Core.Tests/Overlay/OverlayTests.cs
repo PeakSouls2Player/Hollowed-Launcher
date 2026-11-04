@@ -304,6 +304,25 @@ public sealed class OverlayTravelTests
     }
 
     [Fact]
+    public async Task ASameGameTripRunsOnlyWhenTheLauncherAsksForIt()
+    {
+        // The game's own overlay: same-game picks go to the game's own Travel menu. The launcher's Bonfires page over the
+        // game: the trip route with the boot's warp (quit, read back, write, boot).
+        var link = new FakeLink { ConnectedGame = Game.Ds2 };
+        var steps = new FakeSteps();
+        link.OnSend = text => { if (text == OverlayProtocol.Quitout()) Task.Run(() => link.Raise(new OverlayEvent.AtTitle())); };
+        using var travel = new OverlayTravel(link, steps, (_, _) => true);
+
+        var refused = await travel.TravelAsync(Game.Ds2, Game.Ds2, 4650).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.NotEqual(TravelOutcome.Arrived, refused.Outcome);
+        Assert.Empty(steps.Calls);
+
+        var trip = await travel.TravelAsync(Game.Ds2, Game.Ds2, 4650, default, allowSameGame: true).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(TravelOutcome.Arrived, trip.Outcome);
+        Assert.Equal(["close Ds2", "sync Ds2", "write Ds2", "boot Ds2 4650"], steps.Calls);
+    }
+
+    [Fact]
     public async Task AnUnlitBonfireIsRefused_AndNothingIsTouched()
     {
         var link = new FakeLink();

@@ -750,7 +750,10 @@ public partial class LauncherRoot : Control
         }
         // One Dark Souls game at a time. Over the game it is already in, Travel just goes back to it.
         var running = RunningGame();
-        if (running == game && _inGame)
+        // A bonfire of the same game picked on the Bonfires page over it (LauncherRoot.CrossTravel.cs): the trip route
+        // with the boot's warp, since the launcher cannot drive that game's own warp. Any other Travel goes back to it.
+        bool sameGameWarp = running == game && _inGame && SameGameWarpPossible(game);
+        if (running == game && _inGame && !sameGameWarp)
         {
             BackToGame();
             return;
@@ -778,14 +781,14 @@ public partial class LauncherRoot : Control
                 // From one game to another: the running game quits to its title (it saves), closes fast, its save is
                 // read back, then the target launches. The curtain covers all of it. Needs the in-game overlay, which
                 // is what asks the game to quit; without it the player quits first.
-                if (from == game || _travel == null || _overlay?.ConnectedGame != from)
+                if (from == game && !sameGameWarp || _travel == null || _overlay?.ConnectedGame != from)
                 {
                     _curtain.Fail(from == game
                         ? $"{GameInfo.Of(from).Name} is already running."
                         : $"{GameInfo.Of(from).Name} is still running. Quit it from its menu first, then travel.");
                     return;
                 }
-                var trip = await _travel.TravelAsync(from, game, 0);
+                var trip = await _travel.TravelAsync(from, game, 0, default, allowSameGame: sameGameWarp);
                 GD.Print($"Travel: {trip.Message}");
                 if (trip.Outcome != TravelOutcome.Arrived)
                 {

@@ -1,0 +1,83 @@
+using DSCollection.Core.Difficulty;
+using DSCollection.Core.Model;
+using DSCollection.Core.Overlay;
+using DSCollection.Launcher.Model.Difficulty;
+using DSCollection.Launcher.Model.Launch.Classic;
+using Godot;
+
+namespace DSCollection.Launcher.UI;
+
+/// <summary>
+/// Travel to any lit bonfire of the three games from inside a game (Michael, 2026-11-04: "I'm in DS1, I want to teleport
+/// to Majula: the game saves and exits, our load screen, DS2 boots, the player arrives in Majula").
+/// - The game's overlay gets the lit bonfires of all three games (the <c>dest</c> lines), at connect and when a save changes.
+/// - A <c>travel &lt;game&gt; &lt;id&gt;</c> from the game sets the boot's warp to that bonfire (<see cref="WithBonfireWarp"/>),
+///   then runs the trip: quit to title or a quiet-save close, the curtain, read back, write, boot, reveal at the bonfire.
+///   A bonfire the save has not lit, or one the boot cannot warp to, lands at the last bonfire and the game says why.
+/// - A bonfire of the same game picked on the launcher's Bonfires page over it takes the same route (the launcher cannot
+///   drive that game's own warp); the game's own Travel menu stays the way for same-game warps from inside it.
+/// Collection play only: Classic plays the games' own characters.
+/// </summary>
+public partial class LauncherRoot
+{
+    static TierTable? _tierTable;
+    static TierTable Tiers => _tierTable ??= LoadTiers();
+
+    static TierTable LoadTiers()
+    {
+        try { return TierTable.Load(); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException)
+        {
+            GD.PushWarning($"Cross travel: the bonfire table could not be read ({ex.Message})");
+            return TierTable.Load("", "");
+        }
+    }
+
+    // Built on the main thread when the saves change, read by the pipe's thread when the game says hello.
+    volatile IReadOnlyList<OverlayDestination> _destinations = [];
+
+    void WireDestinations()
+    {
+        if (_overlay == null) return;
+        _overlay.DestinationProvider = () => _destinations;
+        UpdateDestinations();
+        _roster.Changed += () => Callable.From(UpdateDestinations).CallDeferred();
+    }
+
+    void UpdateDestinations()
+    {
+        _destinations = _settings.PlayMode == PlayMode.Classic ? []
+            : CrossGameDestinations.From(Tiers, g => _roster.Of(g)?.Character.BonfiresLit);
+        if (_overlay?.ConnectedGame != null) _ = _overlay.SendStateAsync();
+    }
+
+    void OnTravelRequested(OverlayEvent.TravelRequested travel)
+    {
+        GD.Print($"Overlay: travel to {travel.Game} bonfire {travel.BonfireId} asked");
+        if (travel.Game == _overlay?.ConnectedGame)
+        {
+            _ = _overlay?.SendAsync(OverlayProtocol.Toast("Use the game's own Travel menu for this game"));
+            return;
+        }
+        _warp = null;
+        if (_settings.PlayMode != PlayMode.Classic)
+        {
+            var pick = CrossGameDestinations.Resolve(Tiers, travel.Game, travel.BonfireId, _roster.Of(travel.Game)?.Character.BonfiresLit);
+            if (pick.Bonfire is { } bonfire)
+            {
+                _warp = (travel.Game, bonfire);
+                GD.Print($"Cross travel: {travel.Game} {bonfire.Name} ({bonfire.Area}), id {bonfire.Id}: the boot warps there");
+            }
+            else if (pick.Fallback is { } why)
+            {
+                GD.Print($"Cross travel: {why}");
+                _ = _overlay?.SendAsync(OverlayProtocol.Toast(char.ToUpperInvariant(why[0]) + why[1..]));
+            }
+        }
+        _ = TravelAsync(travel.Game);
+    }
+
+    /// <summary>A bonfire of the running game is picked (Bonfires page) and the trip route can reach it: its overlay is linked.</summary>
+    bool SameGameWarpPossible(Game game) =>
+        _warp is { } w && w.Game == game && _settings.PlayMode != PlayMode.Classic && _travel != null && _overlay?.ConnectedGame == game;
+}

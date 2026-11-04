@@ -89,9 +89,12 @@ public sealed class OverlayTravel : IDisposable
         }
     }
 
-    public async Task<TravelResult> TravelAsync(Game from, Game to, int bonfireId, CancellationToken ct = default)
+    /// <param name="allowSameGame">A trip to another bonfire of the game being played, by the same route (quit, read back,
+    /// write, boot with the warp): for the launcher's Bonfires page over the game. Picks from the game's own overlay
+    /// stay refused, since that game's own Travel menu warps without a reboot.</param>
+    public async Task<TravelResult> TravelAsync(Game from, Game to, int bonfireId, CancellationToken ct = default, bool allowSameGame = false)
     {
-        if (to == from)
+        if (to == from && !allowSameGame)
             return await RejectAsync("Use the game's own Travel menu for this game", ct).ConfigureAwait(false);
         if (!_isLit(to, bonfireId))
             return await RejectAsync("That bonfire is not lit for this character", ct).ConfigureAwait(false);
