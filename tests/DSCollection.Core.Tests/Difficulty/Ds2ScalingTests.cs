@@ -113,6 +113,15 @@ public class Ds2ScalingTests
             Assert.Equal("Majula\nDIFFICULTY LEVEL X ZONE", shown[10040000]);
             Assert.Equal("Shulva, Sanctum City\nDIFFICULTY LEVEL X ZONE", shown[50350000]);
 
+            // The one-line form, and it strips back to the name.
+            w.Restore();
+            var inline = new Ds2DifficultyWriter(Path.Combine(dir, "ledger"), Ds2EnemyTiers.Load(), DataDir("data/ref/paramdefs"), TierTable.Load(), Ds2MapNames.Load()) { InlineBanner = true };
+            inline.Apply(files, hard);
+            Assert.Equal("Majula  ·  DIFFICULTY LEVEL X ZONE", Ds2Fmg.Read(File.ReadAllBytes(names))[10040000]);
+            Assert.Equal("Majula", DifficultyWriter.StripBanner("Majula  ·  DIFFICULTY LEVEL X ZONE"));
+            inline.Restore();
+            w.Apply(files, hard);
+
             // Re-apply restores first, so nothing is scaled twice.
             w.Apply(files, hard);
             Assert.Equal(scaled, File.ReadAllBytes(reg));

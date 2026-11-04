@@ -15,6 +15,7 @@ public static class DifficultyCommand
           --tier          the character's tier (1-10) for scaled and hard
           --online        as for an online launch: areas at their own tier, rows as shipped
           --colour        wrap the banner line in a <font color> tag (unverified in game)
+          --inline        DS2: the tier on the same line as the area name (its popup draws one line)
           Edits the mod's source files the launcher mounts for a Collection session (DSR: GearPort's out\dsr,
           DS3: the last me3 package with the file, Bonfire's ds3-build; DS2: the pack's title\enc_regulation.bnd.dcx and a
           gamedata\menu\text\english\mapname.fmg for the banner),
@@ -32,7 +33,7 @@ public static class DifficultyCommand
         };
         if (game is not Game g || preset is not DifficultyPreset p) { error.WriteLine(Usage); return 1; }
         int? tier = null;
-        bool online = false, colour = false;
+        bool online = false, colour = false, inline = false;
         for (int i = 3; i < args.Length; i++)
         {
             switch (args[i])
@@ -45,6 +46,7 @@ public static class DifficultyCommand
                     break;
                 case "--online": online = true; break;
                 case "--colour" or "--color": colour = true; break;
+                case "--inline": inline = true; break;
                 default: error.WriteLine($"unknown option {args[i]}\n{Usage}"); return 1;
             }
         }
@@ -57,7 +59,7 @@ public static class DifficultyCommand
             var enemies = Ds2EnemyTiers.Load();
             if (defs == null || enemies.Count == 0) { error.WriteLine("data/ref/paramdefs or data/difficulty/ds2-enemies.tsv not found next to dsc"); return 1; }
             output.WriteLine($"files: {files.GameParam}; {files.Msgbnd}");
-            output.WriteLine(new Ds2DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, enemies, defs, TierTable.Load(), Ds2MapNames.Load())
+            output.WriteLine(new Ds2DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, enemies, defs, TierTable.Load(), Ds2MapNames.Load()) { InlineBanner = inline }
                 .Apply(files, new DifficultyRequest(p, tier, online)));
             return 0;
         }

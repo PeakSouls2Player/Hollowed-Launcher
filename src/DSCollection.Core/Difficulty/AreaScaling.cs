@@ -214,6 +214,8 @@ public sealed class DifficultyWriter
     /// <summary>The text without a tier line this writer added (also when the ledger was lost).</summary>
     public static string StripBanner(string text)
     {
+        int inline = text.IndexOf(Ds2DifficultyWriter.InlineSeparator + "DIFFICULTY LEVEL ", StringComparison.Ordinal);
+        if (inline >= 0) text = text[..inline];
         int i = text.IndexOf(BannerMarker, StringComparison.Ordinal);
         int tagged = text.IndexOf(TaggedMarker, StringComparison.Ordinal);
         if (tagged >= 0 && (i < 0 || tagged < i)) i = tagged;

@@ -184,6 +184,14 @@ public sealed class Ds2DifficultyWriter
     static readonly string[] HpFields = ["hitPoint", "hitPoint02", "hitPoint03", "hitPoint04", "hitPoint05", "hitPoint06", "hitPoint07", "hitPoint08"];
     const string DamageField = "damageAdjustRate";
 
+    /// <summary>
+    /// The tier line on the same line as the area name ("Majula · DIFFICULTY LEVEL I ZONE"). Seen in game 2026-11-03: DS2's
+    /// area popup reads mapname.fmg but showed only "Majula" for "Majula\nDIFFICULTY LEVEL X ZONE" (inferred: it draws the
+    /// first line only). The one-line form is under test.
+    /// </summary>
+    public bool InlineBanner { get; init; }
+    public const string InlineSeparator = "  ·  ";
+
     readonly string _dir;
     readonly IReadOnlyDictionary<int, int> _tiers;
     readonly string _paramdef;
@@ -323,7 +331,7 @@ public sealed class Ds2DifficultyWriter
             if (names[id] is not { Length: > 0 } text) continue;
             string orig = DifficultyWriter.StripBanner(text);
             if (DifficultyWriter.AreaTier(_areas!, Game.Ds2, orig) is not int areaTier) continue;
-            names[id] = orig + "\n" + TierStyle.BannerLine(request.Effective(areaTier));
+            names[id] = orig + (InlineBanner ? InlineSeparator : "\n") + TierStyle.BannerLine(request.Effective(areaTier));
             lines++;
         }
         return lines == 0 ? (null, "no DS2 area name matched a tier") : (Ds2Fmg.Write(names), $"{lines} area names with a tier line");
