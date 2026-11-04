@@ -24,6 +24,7 @@
 #include "gamecalls.h"
 #include "overlay.h"
 #include "fps.h"
+#include "saveredirect.h"
 #include "serverblock.h"
 
 namespace autoboot {
@@ -290,6 +291,13 @@ static DWORD WINAPI Run(LPVOID) {
     if (!serverblock::Install() && serverblock::Required()) {
         Log("RESULT blocked: the FromSoftware server block could not be put in place; closing the game");
         TerminateProcess(GetCurrentProcess(), 0xDC5B0002);
+        return 0;
+    }
+    // [save] redirect (test kits): before the title screen reads the save. Asked for and not in place = the game would
+    // play the real save, so it is closed instead.
+    if (!saveredirect::Install(game)) {
+        Log("RESULT blocked: [save] redirect could not be put in place; closing the game so the real save is not used");
+        TerminateProcess(GetCurrentProcess(), 0xDC5B0003);
         return 0;
     }
     Config c = LoadConfig(game);

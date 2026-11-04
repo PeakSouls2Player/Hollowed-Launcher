@@ -39,6 +39,8 @@ The launcher writes this file next to the DLL (`AutoBootSettings.ToIni`). You ca
 
 `[serverblock]` (`src/serverblock.h`): `mode` = `all` (default: no name but localhost resolves, no address but loopback is reached) or `fromsoftware` (only FromSoftware's names are refused; Seamless Co-op and the private server); `required` = 1 (default: the DLL closes the game when the block cannot be put in place). The launcher calls the export `DscServerBlock` right after the load and closes the game unless it returns `0x53420001`. Test: `test/serverblock_test.cpp` (build line at its top).
 
+`[save]` (`src/saveredirect.h`, test kits): `redirect` = a file: the game's own save (DSR `DRAKS0005.sl2`, DS2 `DS2SOFS0000.sl2`, or `match` = a file name) is opened, probed, listed, moved, copied and deleted at that file instead (kernelbase `CreateFileW/A`, `CreateFile2`, `GetFileAttributes(Ex)W/A`, `FindFirstFile(Ex)W`, `DeleteFileW`, `MoveFileExW`, `ReplaceFileW`, `CopyFileExW` hooked); a path whose file name starts with the save's name (`DRAKS0005.sl2.bak`) maps to the file plus the same suffix. Every rewrite is logged (`saveredirect:`). Off when the key is absent. Asked for and not in place = the DLL closes the game, so the real save is not played. Test: `test/fakesave.cpp` (stands in for DSR; `off` checks nothing is redirected without the key). Not yet seen in a real DSR or DS2 run: check dscboot.log for `saveredirect: CreateFileW` lines at the title before loading a character.
+
 Press Esc or any pad button to take over at any time.
 
 The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the

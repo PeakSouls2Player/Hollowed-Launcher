@@ -46,6 +46,7 @@ add_library(dscboot SHARED
   src/minimap_data.cpp
   src/overlay_model.cpp
   src/pipe.cpp
+  src/saveredirect.cpp
   src/selftest.cpp
   src/serverblock.cpp)
 # No D3D import libraries: d3d11.dll and d3dcompiler_47.dll are loaded at run time by the
