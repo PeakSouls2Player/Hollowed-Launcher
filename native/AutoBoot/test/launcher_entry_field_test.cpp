@@ -115,6 +115,18 @@ int main() {
     setCtx(0x20000, 0);
     setCtx(0, 0x44A04000);
     Check(open(), "closed, then a fresh open after the launcher: on");
+    // The real close passes through +0x1C 0x200 with the size still set, then 0 again (DS2 slot 00:32).
+    autoboot::g_pad = 0x2000;
+    Check(!open(), "B: off");
+    autoboot::g_pad = 0;
+    setCtx(0x200, 0x44A04000);
+    Check(!open() && MenuReadsOpen(), "mid-close (+0x1C 0x200, size set): off, the menu still up");
+    setCtx(0, 0x44A04000);
+    Check(!open(), "back to 0 mid-close: the latch holds, still off");
+    setCtx(0x20000, 0);
+    Check(!open() && !MenuReadsOpen(), "the close lands (size 0): closed");
+    setCtx(0, 0x44A04000);
+    Check(open(), "a fresh open after that: on");
     autoboot::g_pad = 0x0010;  // START closes it too
     Check(!open(), "START while open: off at once");
     autoboot::g_pad = 0;

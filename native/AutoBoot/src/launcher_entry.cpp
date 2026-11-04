@@ -128,6 +128,7 @@ std::atomic<uint32_t> g_fieldBits{0};    // the children active at the last read
 std::atomic<bool> g_fieldRead{false};    // a read has succeeded at least once
 bool g_fieldCtx = false;                  // ds2_field = ctx: the context's +0x1C / +0x20 (FieldTick)
 std::atomic<bool> g_ctxOpen{false};       // the ctx candidate reads open
+std::atomic<bool> g_ctxClosed{true};      // the ctx candidate reads closed (+0x20 cleared; not mid-close)
 std::atomic<bool> g_latched{false};       // a close (input, the launcher) seen: off until the field reads closed
 std::atomic<bool> g_launcherUp{false};    // the launcher is over the game (SetLauncherShown)
 ULONGLONG g_installedAt = 0;
@@ -427,7 +428,7 @@ bool HasSignal() {
 
 void SetFakeMenu(bool open) { g_fakeOpen = open; }
 
-bool MenuReadsOpen() { return g_fieldCtx ? g_fieldRead.load() && g_ctxOpen.load() : IsOpen(); }
+bool MenuReadsOpen() { return g_fieldCtx ? g_fieldRead.load() && !g_ctxClosed.load() : IsOpen(); }
 
 bool FakeScene() {
     static const bool fake = GetPrivateProfileIntW(L"selftest", L"fake_scene", 0, SiblingPath(L"dscboot.ini").c_str()) == 1;
@@ -518,10 +519,15 @@ void FieldTick() {
     // also ends the latch (MenuOpen), so the signal can come on again only through a fresh open.
     uint32_t ctxFlag = 0, ctxSize = 0;
     if (SafeRead(reinterpret_cast<void*>(ctx + 0x1C), &ctxFlag, 4) && SafeRead(reinterpret_cast<void*>(ctx + 0x20), &ctxSize, 4)) {
+        // Only a cleared +0x20 is closed: right after B the real menu passes through +0x1C 0x200 with +0x20 still set and
+        // then back to 0 for ~200 ms (DS2 slot 2026-11-04 00:32), which must neither count as open nor end the latch.
         bool open = ctxFlag == 0 && ctxSize != 0;
+        bool closed = ctxSize == 0;
+        g_ctxClosed = closed;
         if (open != g_ctxOpen.exchange(open) && g_config.probe)
-            Log("launcher_entry: probe ds2 ctx %s (+0x1C 0x%x, +0x20 0x%x)", open ? "open" : "closed", ctxFlag, ctxSize);
-        if (!open && !g_launcherUp.load()) g_latched = false;  // reads under the launcher do not count
+            Log("launcher_entry: probe ds2 ctx %s (+0x1C 0x%x, +0x20 0x%x)", open ? "open" : closed ? "closed" : "closing",
+                ctxFlag, ctxSize);
+        if (closed && !g_launcherUp.load()) g_latched = false;  // reads under the launcher do not count
         g_fieldRead = true;
     }
     uint32_t bits = 0;

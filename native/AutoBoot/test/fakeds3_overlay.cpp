@@ -339,7 +339,7 @@ int main() {
     if (!xi) xi = LoadLibraryW(L"xinput1_3.dll");
     auto getState = xi ? (GetStateFn)GetProcAddress(xi, "XInputGetState") : nullptr;
     WORD lastPad = 0;
-    ULONGLONG menuOpenAt = 0, menuCloseAt = 0;
+    ULONGLONG menuOpenAt = 0, menuCloseAt = 0, bounceAt = 0;
     bool menuOpen = false;
     {
         uint8_t* scene = (uint8_t*)Alloc(0x100);
@@ -361,7 +361,14 @@ int main() {
             lastPad = held;
             ULONGLONG now = GetTickCount64();
             if (!menuOpen && !menuOpenAt && (pressed & 0x0010)) menuOpenAt = now + 500;
-            if (menuOpen && !menuCloseAt && (pressed & 0x2010)) menuCloseAt = now + 3500;
+            if (menuOpen && !menuCloseAt && (pressed & 0x2010)) {
+                menuCloseAt = now + 3500;
+                // The real menu's close (DS2 slot 2026-11-04 00:32): +0x1C 0x200 for ~60 ms with the size still set,
+                // then back to 0 until the close lands.
+                *(uint32_t*)(g_ds2Ctx + 0x1C) = 0x200;
+                bounceAt = now + 60;
+            }
+            if (bounceAt && now >= bounceAt) { bounceAt = 0; *(uint32_t*)(g_ds2Ctx + 0x1C) = 0; }
             if (menuOpenAt && now >= menuOpenAt) { menuOpenAt = 0; menuOpen = true; SetFakeMenuCtx(true); }
             if (menuCloseAt && now >= menuCloseAt) { menuCloseAt = 0; menuOpen = false; SetFakeMenuCtx(false); }
         }
