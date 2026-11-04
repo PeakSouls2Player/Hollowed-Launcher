@@ -196,11 +196,14 @@ public partial class SetupWizard : Control
         });
     }
 
+    /// <summary>Cross Mode with no hero and none to choose: the journey starts with character creation in DS3.</summary>
+    bool NeedsLothric => Mode == PlayMode.Collection && _character is not { HasCharacter: true } and not { CanChoose: true };
+
     void Finish()
     {
         if (_closing) return;
         _closing = true;
-        bool lothric = Mode == PlayMode.Collection && _character is not { HasCharacter: true };
+        bool lothric = NeedsLothric;
         var t = CreateTween();
         t.TweenProperty(this, "modulate:a", 0f, ReduceMotion ? 0.15f : 0.6f).SetTrans(Tween.TransitionType.Sine);
         t.TweenCallback(Callable.From(() =>
@@ -278,7 +281,7 @@ public partial class SetupWizard : Control
         _next.Text = step switch
         {
             SetupStep.Welcome => "BEGIN",
-            SetupStep.Ready => Mode == PlayMode.Collection && _character is not { HasCharacter: true } ? "BEGIN IN LOTHRIC" : "ENTER THE COLLECTION",
+            SetupStep.Ready => NeedsLothric ? "BEGIN IN LOTHRIC" : "ENTER THE COLLECTION",
             SetupStep.PlayMode => ModeChosen ? "CONTINUE" : $"PLAY {PlayModeChooser.Title(Mode).ToUpperInvariant()}",
             _ => "CONTINUE",
         };
@@ -662,6 +665,7 @@ public partial class SetupWizard : Control
             SetupStep.PlayMode => PlayModeChooser.Title(Mode) + ": " + PlayModeChooser.Tagline(Mode) + ".",
             SetupStep.Character => Mode == PlayMode.Classic ? "Each game keeps its own characters."
                 : _character is { HasCharacter: true } c ? $"{c.Name} travels between all three worlds."
+                : _character is { CanChoose: true } ch ? $"Not chosen yet: {ch.Candidates.Count(x => x.Problem == null)} in your Collection save; choose on the Your character step."
                 : "Created on your first trip to Lothric.",
             _ => "",
         };
