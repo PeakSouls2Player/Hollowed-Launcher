@@ -29,6 +29,11 @@ public sealed class PreviewPvpService : IPvpService
     public MatchLoad? Load { get; private set; }
     public bool Online => false;
     public int PlayersOnline { get; private set; } = 42;
+    public string? Notice => null;
+
+    /// <summary>Stand-ins have no voice: only their talking light flickers.</summary>
+    public event Action<string, byte[]>? VoiceReceived { add { } remove { } }
+    public void SendVoice(byte[] opus, bool teamOnly) { }
 
     public PreviewPvpService(string localName, int localTier, int localLevel, bool autoTick = true, int seed = 7)
     {

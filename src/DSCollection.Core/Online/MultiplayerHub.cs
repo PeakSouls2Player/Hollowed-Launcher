@@ -336,6 +336,12 @@ public sealed class MultiplayerHub : IAsyncDisposable
         RaiseChanged();
     }
 
+    // ---- PvP ------------------------------------------------------------------------------
+
+    /// <summary>Opens the PvP socket (Arena matchmaking and voice) as the signed-in player.</summary>
+    public Task<PvpSocket> ConnectPvpAsync(CancellationToken ct = default) =>
+        SignInState == SignInState.SignedIn ? _client.ConnectPvpAsync(ct) : throw new InvalidOperationException("Sign in first.");
+
     // ---- Friends -------------------------------------------------------------------------
 
     public Task SetDisplayNameAsync(string name, CancellationToken ct = default) =>

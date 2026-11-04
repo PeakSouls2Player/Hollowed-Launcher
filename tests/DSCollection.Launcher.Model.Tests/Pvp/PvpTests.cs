@@ -16,6 +16,18 @@ public sealed class PvpTests
     }
 
     [Fact]
+    public void Server_mode_table_matches_the_launcher_modes()
+    {
+        Assert.Equal(MatchModes.All.Select(m => m.Id).Order(), DSCollection.Core.Online.PvpModeSizes.Teams.Keys.Order());
+        Assert.All(MatchModes.All, m =>
+        {
+            Assert.Equal(m.TeamSizes, DSCollection.Core.Online.PvpModeSizes.Teams[m.Id]);
+            Assert.Equal(m.FreeForAll, DSCollection.Core.Online.PvpModeSizes.IsFreeForAll(m.Id));
+        });
+        Assert.Equal(MatchMode.EngineLimit, DSCollection.Core.Online.PvpModeSizes.EngineLimit);
+    }
+
+    [Fact]
     public void Teams_get_phantom_colours_and_free_for_all_sees_everyone_red()
     {
         var mode = MatchModes.ById("2v2v2v2");

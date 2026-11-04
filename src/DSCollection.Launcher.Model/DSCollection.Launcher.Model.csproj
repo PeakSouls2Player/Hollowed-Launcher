@@ -25,5 +25,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\data\ref\poses\*.tsv" LogicalName="poses.%(Filename).tsv" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Concentus" Version="2.2.2" />
+  </ItemGroup>
 
 </Project>

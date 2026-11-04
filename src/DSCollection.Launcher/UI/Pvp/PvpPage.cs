@@ -1,3 +1,4 @@
+using DSCollection.Core.Online;
 using DSCollection.Launcher.Model.Pvp;
 using DSCollection.Launcher.UI.Shell;
 using DSCollection.Launcher.UI.Shell.Pad;
@@ -9,16 +10,20 @@ namespace DSCollection.Launcher.UI.Pvp;
 /// Online &gt; PvP: arena matchmaking. Two ways in, like a shooter's multiplayer menu: Quick Match (pick a playlist, the
 /// server finds the players) and Custom Games (a lobby with a code, where the host picks the mode, arena and rules).
 /// Every match runs in Dark Souls III's engine on the arenas BonfireArena built; players bring their own shared character
-/// or a preset class. Teams wear the games' phantom colours. The page draws whatever <see cref="IPvpService"/> says;
-/// until a Collection server is hosted that is <see cref="PreviewPvpService"/>, and the header says so.
+/// or a preset class. Teams wear the games' phantom colours. The page draws whatever <see cref="IPvpService"/> says:
+/// <see cref="ServerPvpService"/> once a Collection server is configured (DSC_SERVER) and you are signed in under
+/// Co-op, otherwise <see cref="PreviewPvpService"/> with stand-in players, and the header says which.
 /// </summary>
 public partial class PvpPage : Control
 {
     enum Tab { Quick, Custom }
 
     readonly Roster _roster;
+    readonly MultiplayerHub? _hub;
     IPvpService _pvp = null!;
     readonly VoiceChat _voice = new();
+    readonly VoicePlayback _voices = new();
+    VoiceEncoder? _encoder;
 
     Tab _tab = Tab.Quick;
     Loadout _loadout = Loadout.Own;
@@ -36,19 +41,74 @@ public partial class PvpPage : Control
     /// <summary>Reduced motion (Settings): no slides or pulses.</summary>
     public bool ReduceMotion { get; set; }
 
-    public PvpPage(Roster roster) => _roster = roster;
+    public PvpPage(Roster roster, MultiplayerHub? hub = null)
+    {
+        _roster = roster;
+        _hub = hub;
+    }
+
     public PvpPage() : this(null!) { }
+
+    /// <summary>Screenshot views (DSC_PVP) always use the preview, so they show the same thing every run.</summary>
+    static bool ScreenshotView => !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("DSC_PVP"));
+    static bool ServerConfigured => System.Environment.GetEnvironmentVariable("DSC_SERVER") is { Length: > 0 };
+
+    /// <summary>Live when a server is configured and you are signed in; the preview otherwise.</summary>
+    bool WantLive => !ScreenshotView && ServerConfigured && _hub is { SignInState: SignInState.SignedIn, Me: not null };
+
+    IPvpService MakeService()
+    {
+        var (name, tier, level) = LocalIdentity();
+        if (WantLive && _hub?.Me is { } me)
+            return new ServerPvpService(_hub.ConnectPvpAsync, me.SteamId, me.DisplayName is { Length: > 0 } d ? d : name, tier, level);
+        // Screenshot views hold still: the preview only moves when the view's set-up ticks it.
+        return new PreviewPvpService(name, tier, level, autoTick: !ScreenshotView);
+    }
+
+    void UseService(IPvpService service)
+    {
+        if (_pvp != null)
+        {
+            _pvp.Changed -= QueueRefresh;
+            _pvp.VoiceReceived -= _voices.Enqueue;
+            _pvp.Dispose();
+        }
+        _voices.Clear();
+        _pvp = service;
+        _pvp.Changed += QueueRefresh;
+        _pvp.VoiceReceived += _voices.Enqueue;
+        _pvp.SetLocalLook(LocalLook());
+    }
+
+    /// <summary>Signing in or out under Co-op switches between the live service and the preview (not mid-lobby).</summary>
+    void OnHubChanged() => Callable.From(() =>
+    {
+        if (!IsInstanceValid(this) || _pvp == null) return;
+        bool live = _pvp is ServerPvpService;
+        if (live == WantLive) return;
+        if (live && _pvp.Stage != PvpStage.Idle && _hub?.SignInState == SignInState.SignedIn) return;
+        UseService(MakeService());
+        _shownKey = "";
+        Refresh();
+    }).CallDeferred();
+
+    void OnMicFrame(float[] mono)
+    {
+        if (_pvp.Lobby is null) return;
+        _encoder ??= new VoiceEncoder((int)AudioServer.GetMixRate());
+        foreach (var packet in _encoder.Encode(mono)) _pvp.SendVoice(packet, teamOnly: false);
+    }
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var (name, tier, level) = LocalIdentity();
-        // Screenshot views (DSC_PVP) hold still: the preview only moves when the view's set-up ticks it.
-        _pvp = new PreviewPvpService(name, tier, level, autoTick: string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("DSC_PVP")));
-        _pvp.Changed += QueueRefresh;
-        _pvp.SetLocalLook(LocalLook());
+        UseService(MakeService());
         if (_roster != null) _roster.Changed += OnRosterChanged;
+        if (_hub != null) _hub.Changed += OnHubChanged;
         AddChild(_voice);
+        AddChild(_voices);
+        _voice.FrameCaptured += OnMicFrame;
+        _voice.TransmitEnded += () => _encoder?.Reset();
 
         var col = Ui.VBox(14);
         var margin = Ui.Margin(col, 96, 30, 96, 24);
@@ -91,7 +151,9 @@ public partial class PvpPage : Control
     public override void _ExitTree()
     {
         _pvp.Changed -= QueueRefresh;
+        _pvp.VoiceReceived -= _voices.Enqueue;
         if (_roster != null) _roster.Changed -= OnRosterChanged;
+        if (_hub != null) _hub.Changed -= OnHubChanged;
         _pvp.Dispose();
     }
 
@@ -99,6 +161,7 @@ public partial class PvpPage : Control
     {
         var (name, tier, level) = LocalIdentity();
         if (_pvp is PreviewPvpService preview) preview.SetLocal(name, tier, level);
+        if (_pvp is ServerPvpService live) live.SetLocal(name, tier, level);
         _pvp.SetLocalLook(LocalLook());
         QueueRefresh();
     }
@@ -147,7 +210,11 @@ public partial class PvpPage : Control
     /// <summary>Rebuilds the view for the service's stage. A view with the same key is updated in place (timers, talking lights).</summary>
     void Refresh()
     {
-        _status.Text = _pvp.Online ? $"{_pvp.PlayersOnline} PLAYERS ONLINE" : $"PREVIEW · NO COLLECTION SERVER YET · {_pvp.PlayersOnline} STAND-INS";
+        _status.Text = _pvp.Notice is { } notice ? notice.ToUpperInvariant()
+            : _pvp.Online ? $"{_pvp.PlayersOnline} PLAYERS ONLINE"
+            : _pvp is ServerPvpService ? "CONNECTING TO THE COLLECTION SERVER…"
+            : ServerConfigured && !ScreenshotView ? $"PREVIEW · SIGN IN UNDER CO-OP TO PLAY ONLINE · {_pvp.PlayersOnline} STAND-INS"
+            : $"PREVIEW · NO COLLECTION SERVER YET · {_pvp.PlayersOnline} STAND-INS";
         _tabs.Visible = _pvp.Stage == PvpStage.Idle;
         foreach (var (tab, b) in _tabButtons) b.SetPressedNoSignal(tab == _tab);
 

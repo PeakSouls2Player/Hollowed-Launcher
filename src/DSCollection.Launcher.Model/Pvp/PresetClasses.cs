@@ -53,10 +53,12 @@ public static class PresetClasses
 }
 
 /// <summary>What a player brings into the arena: their own shared character, or a preset.</summary>
-public readonly record struct Loadout(string? PresetId)
+/// <summary>What a player brings: their own character, a preset class, or (Boss Mode) a boss to control by its roster id.</summary>
+public readonly record struct Loadout(string? PresetId, string? BossId = null)
 {
     public static readonly Loadout Own = new(null);
-    public bool IsOwn => PresetId is null;
+    public bool IsOwn => PresetId is null && BossId is null;
+    public bool IsBoss => BossId is not null;
     public PresetClass? Preset => PresetClasses.ById(PresetId);
-    public override string ToString() => Preset?.Name ?? "Own character";
+    public override string ToString() => IsBoss ? "Boss" : Preset?.Name ?? "Own character";
 }

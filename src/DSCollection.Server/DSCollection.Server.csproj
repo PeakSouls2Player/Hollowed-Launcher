@@ -11,6 +11,7 @@
     <Compile Include="..\DSCollection.Core\Online\ServerContracts.cs" Link="Contracts\ServerContracts.cs" />
     <Compile Include="..\DSCollection.Core\Online\Ds3osContracts.cs" Link="Contracts\Ds3osContracts.cs" />
     <Compile Include="..\DSCollection.Core\Online\PlayerCountContracts.cs" Link="Contracts\PlayerCountContracts.cs" />
+    <Compile Include="..\DSCollection.Core\Online\PvpContracts.cs" Link="Contracts\PvpContracts.cs" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
   </ItemGroup>
 

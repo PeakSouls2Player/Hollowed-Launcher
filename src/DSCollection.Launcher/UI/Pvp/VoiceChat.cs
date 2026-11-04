@@ -26,6 +26,8 @@ public partial class VoiceChat : Node
 
     /// <summary>Mono frames while transmitting (sample rate = AudioServer.GetMixRate()).</summary>
     public event Action<float[]>? FrameCaptured;
+    /// <summary>Transmission stopped (key released, gate closed, mic closed): the encoder drops its part-frame.</summary>
+    public event Action? TransmitEnded;
 
     public MicMode Mode { get; set; } = MicMode.PushToTalk;
     /// <summary>Open-mic gate, 0..1 RMS.</summary>
@@ -88,6 +90,7 @@ public partial class VoiceChat : Node
         _loopPlayback = null;
         _capture?.ClearBuffer();
         Level = 0;
+        if (Transmitting) TransmitEnded?.Invoke();
         Transmitting = false;
     }
 
@@ -111,12 +114,14 @@ public partial class VoiceChat : Node
         bool ptt = Input.IsPhysicalKeyPressed(PushToTalkKey) && DisplayServer.WindowIsFocused();
         if (Mode == MicMode.Open && rms > Gate) _hold = 0.35f;   // the gate holds a moment after you stop
         else _hold = Math.Max(0, _hold - (float)delta);
+        bool was = Transmitting;
         Transmitting = Mode switch
         {
             MicMode.PushToTalk => ptt,
             MicMode.Open => _hold > 0,
             _ => false,
         };
+        if (was && !Transmitting) TransmitEnded?.Invoke();
         if (Transmitting) FrameCaptured?.Invoke(mono);
         if (HearSelf && _loopPlayback != null)
         {

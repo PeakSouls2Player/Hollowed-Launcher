@@ -11,6 +11,8 @@ builder.Services.AddSingleton<LiveHub>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<PlayerCounter>();
 builder.Services.AddSingleton<PendingSignIns>();
+builder.Services.AddSingleton<PvpHub>();
+builder.Services.AddHostedService<PvpTicker>();
 builder.Services.AddHttpClient<ISteamOpenIdVerifier, SteamOpenIdVerifier>();
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
@@ -177,6 +179,16 @@ api.Map("/live", async (HttpContext http, LiveHub hub) =>
     return Results.Empty;
 });
 
+// PvP matchmaking and voice relay: one socket per player, see PvpHub.
+api.Map("/pvp", async (HttpContext http, PvpHub hub) =>
+{
+    if (!http.WebSockets.IsWebSocketRequest)
+        return Results.BadRequest("WebSocket required.");
+    using var socket = await http.WebSockets.AcceptWebSocketAsync();
+    await hub.RunAsync(Caller.Of(http), socket, http.RequestAborted);
+    return Results.Empty;
+});
+
 Ds3osEndpoints.Map(app, api);
 
 app.Run();
@@ -193,6 +205,8 @@ public sealed class ServerSettings
     public bool DevSignIn { get; set; }
     /// <summary>Private ds3os game servers; see Ds3osEndpoints.</summary>
     public Ds3osSettings Ds3os { get; set; } = new();
+    /// <summary>Seconds between a PvP lobby's start (or a Quick Match forming) and the match loading.</summary>
+    public int PvpCountdownSeconds { get; set; } = 5;
 }
 
 public sealed record DevSignInRequest(string SteamId);

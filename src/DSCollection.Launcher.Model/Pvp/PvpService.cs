@@ -45,6 +45,13 @@ public interface IPvpService : IDisposable
     bool Online { get; }
     /// <summary>Players in queue / in matches right now, for the Quick Match cards.</summary>
     int PlayersOnline { get; }
+    /// <summary>The server's last refusal or a connection problem, to show the player; null when all is well.</summary>
+    string? Notice { get; }
+
+    /// <summary>A voice packet (Opus) from another player in your lobby: their id and the packet. Muted players' never arrive.</summary>
+    event Action<string, byte[]>? VoiceReceived;
+    /// <summary>One Opus packet of your voice to your lobby: everyone, or only your team.</summary>
+    void SendVoice(byte[] opus, bool teamOnly);
 
     void QuickMatch(Playlist playlist, Loadout loadout);
     void CancelSearch();

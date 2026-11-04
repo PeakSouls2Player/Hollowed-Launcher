@@ -47,6 +47,7 @@ public partial class PvpPage
     {
         bool want = _pvp?.Stage is PvpStage.InLobby or PvpStage.Loading && _pvp.Lobby?.Settings.Voice != VoiceChannel.Off;
         _voice.Active = want;
+        if (!want) _voices.Clear();
         if (_micMeter == null || !IsInstanceValid(_micMeter)) return;
         _micMeter.Value = _voice.Level;
         var fill = _voice.Transmitting ? LauncherTheme.Good : LauncherTheme.AccentDim;
