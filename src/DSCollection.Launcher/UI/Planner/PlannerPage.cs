@@ -605,7 +605,7 @@ public partial class PlannerPage : Control
         head.AddChild(sl);
         v.AddChild(head);
 
-        v.AddChild(Wrap(string.Join("   ", r.Build.Named.Select(kv => $"{kv.Key} {kv.Value}")), "BodyLabel"));
+        v.AddChild(Wrap(string.Join("   ", r.Build.Named.Select(kv => $"{kv.Key}\u00A0{kv.Value}")), "BodyLabel"));
 
         string load = $"Load {r.Weight:0.#} / {r.MaxLoad:0.#} ({r.LoadRatio:P0}), {RollText(r.Game, r.Roll)}";
         if (r.Ds2Agility is { } agility) load += $". Agility {agility.Agility} ({agility.RollFrames} i-frame roll)";
