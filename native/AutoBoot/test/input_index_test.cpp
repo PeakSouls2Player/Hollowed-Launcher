@@ -99,6 +99,32 @@ int main() {
                "pad 3: 1 read(s), 0 found a pad, 0 with the press",
           "per-index counts since a point");
 
+    // Pad 0's packet number with no real pad (the call below says not connected): presented neutral, then START, then
+    // neutral again. Each change gets a new, higher number; repeated reads of the same state keep it.
+    g_connected[0] = g_connected[1] = false;
+    g_held[0] = g_held[1] = 0;
+    SetPresent(true);
+    State s0{}, s1{}, s2{}, s3{}, s4{};
+    Filter(Real, 0, &s0);
+    Filter(Real, 0, &s1);
+    SetFakeButtons(0x0010);
+    Filter(Real, 0, &s2);
+    Filter(Real, 0, &s3);
+    SetFakeButtons(0);
+    Filter(Real, 0, &s4);
+    printf("  packets %lu %lu %lu %lu %lu\n", s0.dwPacketNumber, s1.dwPacketNumber, s2.dwPacketNumber, s3.dwPacketNumber, s4.dwPacketNumber);
+    Check(s0.dwPacketNumber != 0 && s1.dwPacketNumber == s0.dwPacketNumber, "no pad, neutral twice: one non-zero packet number");
+    Check(s2.Gamepad.wButtons == 0x0010 && s2.dwPacketNumber > s1.dwPacketNumber && s3.dwPacketNumber == s2.dwPacketNumber,
+          "no pad, START: a higher packet number, kept while held");
+    Check(s4.Gamepad.wButtons == 0 && s4.dwPacketNumber > s3.dwPacketNumber, "no pad, released: higher again");
+    Check(LastPacket() == s4.dwPacketNumber, "LastPacket is what the game last got");
+    // A real pad at 0 whose own packet moves: ours moves too, and never goes back.
+    g_connected[0] = true;
+    State s5{};
+    Filter(Real, 0, &s5);
+    Check(s5.dwPacketNumber > s4.dwPacketNumber, "real pad appears: the packet number still goes up");
+    SetPresent(false);
+
     // JumpChain: e9 to a buffer, then nothing.
     BYTE* code = static_cast<BYTE*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     code[0] = 0xE9;

@@ -32,6 +32,10 @@ struct IndexCounts {
 void IndexStats(IndexCounts& out);
 // "pad 0: 42 read(s), 0 found a pad, 20 with the press; pad 1: ..." since `before`; indexes not read are left out.
 std::string IndexStatsSince(const IndexCounts& before);
+// The packet number pad 0's last faked or presented read handed the game (it goes up with every change).
+DWORD LastPacket();
+// The game's GetRawInputDeviceList / GetRawInputDeviceInfoA calls so far (logged from its import slots, not changed).
+void RawInputCalls(unsigned long& listCalls, unsigned long& infoCalls);
 // While true, pad 0 reads as a connected, idle gamepad (state and capabilities) even with no
 // real pad plugged in, so the game takes the faked presses. The boot sets it until its result.
 void SetPresent(bool present);

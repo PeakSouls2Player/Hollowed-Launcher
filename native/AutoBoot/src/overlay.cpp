@@ -1277,23 +1277,72 @@ static void GamePadPress(WORD buttons) {
     Sleep(60);
     for (xinput::ReadStats(r, f); r < reads0 + 3 && GetTickCount64() - t0 < 300; xinput::ReadStats(r, f)) Sleep(10);
     unsigned long neutral = r - reads0;
+    DWORD packetNeutral = xinput::LastPacket();
     xinput::SetFakeButtons(buttons);
     t0 = GetTickCount64();
     Sleep(250);
     for (xinput::ReadStats(r, f); f < fake0 + 6 && GetTickCount64() - t0 < 600; xinput::ReadStats(r, f)) Sleep(10);
     ULONGLONG held = GetTickCount64() - t0;
+    DWORD packetPressed = xinput::LastPacket();
     xinput::SetFakeButtons(0);
     Sleep(160);
+    DWORD packetAfter = xinput::LastPacket();
     xinput::ReadStats(reads1, fake1);
     xinput::ReadPaths(iat1, fn1);
     gamegate::JoystickStats(joy1, joyFake1);
+    unsigned long rawList = 0, rawInfo = 0;
+    xinput::RawInputCalls(rawList, rawInfo);
     embed::HoldFocusForBoot(false);
     // Whether the game read the press at all: its pad reads during the press, and how many carried it, by hook, by pad
-    // index and through DirectInput.
+    // index and through DirectInput; the packet numbers it got (neutral, pressed, released) and its raw input list calls.
     Log("overlay: selftest pad 0x%04x: %lu game pad read(s) (%lu through the import slot, %lu through the function), %lu "
-        "with the press, %lu neutral before it, held %llu ms (focus %d); %s; DirectInput joystick: %lu read(s), %lu with the press",
+        "with the press, %lu neutral before it, held %llu ms (focus %d); %s; DirectInput joystick: %lu read(s), %lu with the press; "
+        "packets %lu/%lu/%lu; raw input list/info calls so far %lu/%lu",
         buttons, reads1 - reads0, iat1 - iat0, fn1 - fn0, fake1 - fake0, neutral, held, keyboard::GameHasFocus() ? 1 : 0,
-        xinput::IndexStatsSince(index0).c_str(), joy1 - joy0, joyFake1 - joyFake0);
+        xinput::IndexStatsSince(index0).c_str(), joy1 - joy0, joyFake1 - joyFake0, packetNeutral, packetPressed, packetAfter,
+        rawList, rawInfo);
+}
+
+// One key press the game reads through its own DirectInput keyboard (gamegate.h, the boot's key path), whatever has the
+// real foreground: no SendInput, nothing reaches another program. The self-test's way into DSR's start menu when the
+// fake pad's START does not open it (DSR 2026-11-05, Steam's overlay in the process: START read 30 times a press, no
+// menu), so the plate, the click, L3 and the way back are still tested in the game's real menu.
+static void GameKeyPress(WORD vk) {
+    embed::HoldFocusForBoot(true);
+    if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
+    unsigned long reads0 = 0, failed0 = 0, keyed0 = 0, reads1 = 0, failed1 = 0, keyed1 = 0;
+    gamegate::BootStats(reads0, failed0, keyed0);
+    gamegate::SetBootKey(0);
+    gamegate::SetBootKeys(true);
+    Sleep(100);
+    gamegate::SetBootKey(vk);
+    ULONGLONG t0 = GetTickCount64();
+    Sleep(150);
+    for (gamegate::BootStats(reads1, failed1, keyed1); keyed1 < keyed0 + 6 && GetTickCount64() - t0 < 600;
+         gamegate::BootStats(reads1, failed1, keyed1))
+        Sleep(10);
+    gamegate::SetBootKey(0);
+    Sleep(160);
+    gamegate::SetBootKeys(false);
+    gamegate::BootStats(reads1, failed1, keyed1);
+    embed::HoldFocusForBoot(false);
+    Log("overlay: selftest key vk 0x%02x: %lu game keyboard read(s), %lu failed (made good), %lu with the key", vk,
+        reads1 - reads0, failed1 - failed0, keyed1 - keyed0);
+}
+
+// The key that opens and closes DSR's start menu on the keyboard: [selftest] dsr_menu_key (a key name, input.h
+// ParseKey), Escape by default (DSR's default binding for the menu). Only for DSR; 0 elsewhere.
+static WORD SelfTestMenuKey() {
+    if (g_game != GameId::Dsr) return 0;
+    wchar_t buf[32] = {};
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"}) {
+        GetPrivateProfileStringW(L"selftest", L"dsr_menu_key", L"", buf, 32, SiblingPath(file).c_str());
+        if (buf[0]) break;
+    }
+    std::string name;
+    for (const wchar_t* p = buf; *p; p++) name += static_cast<char>(*p);
+    WORD vk = name.empty() ? 0 : keyboard::ParseKey(name);
+    return vk ? vk : VK_ESCAPE;
 }
 
 static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
@@ -1331,6 +1380,17 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         }
         return entry::IsOpen();
     };
+    // DSR only, when START did not open it: the menu key on the game's own keyboard (GameKeyPress), so the rest of
+    // the round still runs in the game's real start menu. Its own check line, apart from START's.
+    const WORD menuKey = SelfTestMenuKey();
+    auto openMenuByKey = [&]() {
+        for (int i = 0; i < 2 && !entry::IsOpen(); i++) {
+            GameKeyPress(menuKey);
+            WaitUntil([] { return entry::IsOpen(); }, 2500);
+        }
+        return entry::IsOpen();
+    };
+    bool keyOpened = false;  // the menu of this round was opened by the key: the key closes it too
     auto closeMenu = [&]() {
         if (entry::FakeMenu()) {
             entry::SetFakeMenu(false);
@@ -1339,9 +1399,12 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         // The game's menu itself, not the signal (ds2_field = ctx latches off under the launcher while the menu is
         // still up, and reads closed about 3.5 s after the B).
         for (int i = 0; i < 4 && entry::MenuReadsOpen(); i++) {
-            GamePadPress(0x2000);  // B backs out of the start menu
+            // B backs out of the start menu; a menu the key opened is closed with the key (the fake pad may not reach it).
+            if (keyOpened) GameKeyPress(menuKey);
+            else GamePadPress(0x2000);
             WaitUntil([] { return !entry::MenuReadsOpen(); }, 5000);
         }
+        keyOpened = false;
         return !entry::MenuReadsOpen();
     };
     const bool ctxField = entry::Settings(g_game).field == "ctx";
@@ -1369,7 +1432,12 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         }
         if (viaMenu) {
             snprintf(what, sizeof(what), "round %d: the start menu opens (START) and the signal sees it", n);
-            if (!check(openMenu(), what)) continue;
+            if (!check(openMenu(), what)) {
+                if (!menuKey) continue;
+                snprintf(what, sizeof(what), "round %d (key): the start menu opens (keyboard vk 0x%02x) and the signal sees it", n, menuKey);
+                if (!check(openMenuByKey(), what)) continue;
+                keyOpened = true;
+            }
             snprintf(what, sizeof(what), "round %d: the Open launcher plate is drawn", n);
             check(WaitUntil([] { return g_entryShown.load(); }, 1500), what);
             char shot[48];
