@@ -51,6 +51,29 @@ public class CrossGameDestinationsTests
         Assert.Equal(4002950, BonfireBoot.Ds3EntityFromLitFlag((uint)ds3.Bonfire.LitFlag!.Value));
     }
 
+    [Theory]
+    [InlineData(Game.Ds2, null, true)]   // the default: DS2's in-game lit read is wrong, the save decides
+    [InlineData(Game.Dsr, null, false)]  // DSR and DS3 keep the game's own check, which works
+    [InlineData(Game.Ds3, null, false)]
+    [InlineData(Game.Ds2, "0", false)]   // DSC_XTRAVEL_RAW=0: the game's check everywhere
+    [InlineData(Game.Ds2, "1", true)]    // DSC_XTRAVEL_RAW=1: no in-game check for DS2 and DSR
+    [InlineData(Game.Dsr, "1", true)]
+    [InlineData(Game.Ds3, "1", false)]   // DS3 warps by its lit flag and always checks it
+    [InlineData(Game.Ds2, "yes", true)]  // anything else is the default
+    public void A_pick_lit_in_the_save_skips_the_games_lit_check_for_ds2_by_default(Game game, string? env, bool raw) =>
+        Assert.Equal(raw, CrossGameDestinations.BootsWithoutLitCheck(game, env));
+
+    [Fact]
+    public void Ds2_far_fire_lit_in_the_save_boots_raw_and_unlit_never_gets_a_warp()
+    {
+        var lit = CrossGameDestinations.Resolve(Table, Game.Ds2, 4650, [4650]);
+        Assert.True(CrossGameDestinations.BootsWithoutLitCheck(Game.Ds2, null));
+        Assert.Contains("warp_bonfire = 4650\r\nwarp_raw = 1\r\n",
+            BonfireBoot.LitFromSave(AutoBootSettings.DefaultFor(Game.Ds2), Game.Ds2, lit.Bonfire!.Id).ToIni());
+        // Unlit: Resolve gives no bonfire (the launcher toasts and goes to the last bonfire), so no raw warp is built.
+        Assert.Null(CrossGameDestinations.Resolve(Table, Game.Ds2, 4650, [2650]).Bonfire);
+    }
+
     [Fact]
     public void An_unlit_or_unknown_bonfire_lands_at_the_last_bonfire_and_says_why()
     {

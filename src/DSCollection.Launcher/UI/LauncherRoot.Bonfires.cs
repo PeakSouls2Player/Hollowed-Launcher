@@ -1,6 +1,7 @@
 using DSCollection.Core.Difficulty;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
+using DSCollection.Launcher.Model.Difficulty;
 using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.UI.Shell;
 using Godot;
@@ -19,11 +20,6 @@ public partial class LauncherRoot
     /// <summary>The pending warp when a cross-travel pick set it: Resolve found it lit in the character's save.</summary>
     (Game Game, BonfireTier Bonfire)? _warpLitFromSave;
 
-    /// <summary>
-    /// DSC_XTRAVEL_RAW=1: a DS2 or DSR cross-travel pick boots with no lit check in the game (<see cref="BonfireBoot.LitFromSave"/>),
-    /// trusting the save. A fallback for when the game's own lit read refuses a bonfire the save has lit; off by default.
-    /// </summary>
-    static bool CrossTravelRaw => System.Environment.GetEnvironmentVariable("DSC_XTRAVEL_RAW") == "1";
 
     void WireBonfires(BonfiresPage page)
     {
@@ -48,9 +44,12 @@ public partial class LauncherRoot
         if (warp.Game != game || _settings.PlayMode == PlayMode.Classic) return settings;
         try
         {
-            if (litFromSave && CrossTravelRaw && game is Game.Ds2 or Game.Dsr)
+            // A cross-travel pick the save has lit: DS2 boots with no lit check in the game, whose read is wrong there
+            // (CrossGameDestinations.BootsWithoutLitCheck; DSC_XTRAVEL_RAW overrides). Unlit picks never get here: Resolve
+            // turned them into the last bonfire with a toast.
+            if (litFromSave && CrossGameDestinations.BootsWithoutLitCheck(game, System.Environment.GetEnvironmentVariable("DSC_XTRAVEL_RAW")))
             {
-                GD.Print($"Cross travel: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}) boots with no lit check (DSC_XTRAVEL_RAW=1, lit in the save)");
+                GD.Print($"Cross travel: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}) boots with no lit check in the game (lit in the save)");
                 return BonfireBoot.LitFromSave(settings, game, warp.Bonfire.Id);
             }
             return game switch
