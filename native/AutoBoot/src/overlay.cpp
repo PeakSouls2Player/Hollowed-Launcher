@@ -1606,6 +1606,22 @@ static bool OpenDsrWarpMenu(selftest::Session& t) {
     return false;
 }
 
+// DS2: A at the bonfire until its menu's scene (FeSceneTestBonfire) runs. The first A of a boot can go unanswered with
+// "Rest at bonfire" on screen (travel run 2026-11-05 02:42: the game read it 15 times, sat down only on the next A), so
+// up to three, 5 s apart. Then 1.5 s for the menu to settle.
+static bool SitDs2(selftest::Session& t) {
+    for (int i = 0; i < 3 && !ShuttingDown(); i++) {
+        GamePadPress(0x1000);
+        if (WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 5000)) {
+            if (i) t.Report("ds2: sat down on A number %d", i + 1);
+            Sleep(1500);
+            return true;
+        }
+    }
+    t.Report("ds2: no bonfire menu after three A (FeSceneTestBonfire quiet)");
+    return false;
+}
+
 // DS2's bonfire menu: A sits down, its first item is Travel, A opens the list of areas, A an area's bonfires.
 // [selftest] travel_probe = 1: no travel class is watched yet, so this boot finds one. It walks world, bonfire menu,
 // area list, bonfire list, area list (B), bonfire menu (B), area list (A) for 4 s each, keeps the class slots that ran
@@ -1621,11 +1637,12 @@ static bool ProbeDs2TravelSignal(selftest::Session& t) {
                    {"area list (B)", true}, {"bonfire menu (B)", false}, {"area list (A)", true}};
     const WORD before[7] = {0, 0x1000, 0x1000, 0x1000, 0x2000, 0x2000, 0x1000};
     for (int i = 0; i < 7 && !ShuttingDown(); i++) {
-        if (before[i]) {
+        // Sitting down: until the bonfire menu's scene runs (the 02:10 run's fixed 3.5 s missed an unanswered first A,
+        // so every later window was one step behind its name).
+        if (i == 1) {
+            SitDs2(t);
+        } else if (before[i]) {
             GamePadPress(before[i]);
-            // Sitting down takes longer: until the bonfire menu's scene runs (the 02:10 run's fixed 3.5 s was short, so
-            // every later window was one step behind its name).
-            if (i == 1) WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 10000);
             Sleep(1500);
         }
         w[i].start = entry::Counters();
@@ -1710,10 +1727,7 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         if (TravelProbeWanted()) {
             if (!ProbeDs2TravelSignal(t)) t.Report("ds2: the probe picked no travel signal");
         } else {
-            GamePadPress(0x1000);  // A: rest at the bonfire
-            if (!WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 10000))
-                t.Report("ds2: no bonfire menu 10 s after A (FeSceneTestBonfire quiet)");
-            Sleep(1500);
+            SitDs2(t);
         }
         t.TakeShot("travel-ds2-bonfire-menu");
         GamePadPress(0x1000);  // A: Travel
