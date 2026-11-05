@@ -10,7 +10,7 @@ namespace DSCollection.Core.Difficulty;
 /// The character's cross-game tier on each game's status screen (Michael 2026-11-04): the "Level" label becomes
 /// "Level (Tier 3)". Only that one menu text entry changes; the number next to it is still the game's own level.
 /// DSR: Menu_general_text 101013 in msg\ENGLISH\menu.msgbnd (both copies of the FMG). DS3: FDP_メニューテキスト 10200
-/// in menu_dlc2.msgbnd. DS2: see <see cref="Ds2LabelIds"/>.
+/// in menu_dlc2.msgbnd. DS2 (icons, no words): the Level help title in iconhelp.fmg, see <see cref="Ds2DifficultyWriter.LevelHelp"/>.
 /// </summary>
 public static partial class StatsLabel
 {

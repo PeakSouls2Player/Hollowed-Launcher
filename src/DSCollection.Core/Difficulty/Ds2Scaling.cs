@@ -199,6 +199,31 @@ public sealed class Ds2DifficultyWriter
     public Func<string, byte[]?>? StockPicture { get; set; }
     public IReadOnlyDictionary<int, DsrMapNameBanner.Strip>? Strips { get; set; }
     public string? PictureDir { get; set; }
+    /// <summary>
+    /// The status screen (Michael 2026-11-04, "mark in the player stats ui on all games"). DS2's status screen shows icons,
+    /// not words; the words are the help box of the highlighted row, iconhelp.fmg (gamedata\menu\text\english), whose
+    /// "Level" entry (<see cref="LevelHelpId"/>) gets "Level (Tier N)" as its title line. The pack has no iconhelp.fmg of
+    /// its own, so the stock one (<see cref="StockIconHelp"/>, GameDataEbl /menu/text/english/iconhelp.fmg) is written to
+    /// <see cref="IconHelpPath"/> and taken out again with the rest.
+    /// </summary>
+    public const string IconHelpRelative = @"gamedata\menu\text\english\iconhelp.fmg";
+    public const string IconHelpArchivePath = "/menu/text/english/iconhelp.fmg";
+    public const int LevelHelpId = 909000;
+    public string? IconHelpPath { get; set; }
+    public Func<byte[]?>? StockIconHelp { get; set; }
+
+    /// <summary>iconhelp.fmg with the Level entry's title line as "Level (Tier <paramref name="tier"/>)"; null when the
+    /// file has no Level entry.</summary>
+    public static byte[]? LevelHelp(byte[] iconHelp, int tier)
+    {
+        var d = Ds2Fmg.Read(iconHelp);
+        if (!d.TryGetValue(LevelHelpId, out var text) || text is not { Length: > 0 }) return null;
+        int nl = text.IndexOf('\n');
+        string title = nl < 0 ? text : text[..nl], rest = nl < 0 ? "" : text[nl..];
+        d[LevelHelpId] = StatsLabel.Text(StatsLabel.Strip(title), tier) + rest;
+        return Ds2Fmg.Write(d);
+    }
+
     bool Pictures => PictureNames.Count > 0 && StockPicture != null && Strips is { Count: > 0 } && PictureDir != null && _areas != null;
 
     readonly string _dir;
@@ -295,16 +320,26 @@ public sealed class Ds2DifficultyWriter
             log.Add(line);
         }
 
+        byte[]? helpBytes = null;
+        if (IconHelpPath != null && request.CharacterTier is int tier)
+        {
+            byte[]? source = File.Exists(IconHelpPath) ? File.ReadAllBytes(IconHelpPath) : StockIconHelp?.Invoke();
+            helpBytes = source == null ? null : LevelHelp(source, tier);
+            log.Add(helpBytes == null ? "status screen as shipped (no iconhelp.fmg)" : $"status screen: Level (Tier {TierStyle.Numeral(tier)})");
+        }
+
         Directory.CreateDirectory(_dir);
         if (regulationBytes != null) state.Files.Add(Snapshot(files.GameParam!, regulationBytes, "ds2-enc_regulation.original"));
         if (bannerBytes != null) state.Files.Add(Snapshot(files.Msgbnd!, bannerBytes, "ds2-mapname.original"));
         foreach (var (path, bytes) in pictures) state.Files.Add(Snapshot(path, bytes, "ds2-" + Path.GetFileNameWithoutExtension(path) + ".original"));
+        if (helpBytes != null) state.Files.Add(Snapshot(IconHelpPath!, helpBytes, "ds2-iconhelp.original"));
         if (state.Files.Count == 0) return string.Join("; ", log);
         // The state is saved before any file is written, so a crash in between still restores.
         File.WriteAllText(StatePath, JsonSerializer.Serialize(state));
         if (regulationBytes != null) Overwrite(files.GameParam!, regulationBytes);
         if (bannerBytes != null) { Directory.CreateDirectory(Path.GetDirectoryName(files.Msgbnd!)!); Overwrite(files.Msgbnd!, bannerBytes); }
         foreach (var (path, bytes) in pictures) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); Overwrite(path, bytes); }
+        if (helpBytes != null) { Directory.CreateDirectory(Path.GetDirectoryName(IconHelpPath!)!); Overwrite(IconHelpPath!, helpBytes); }
         log.Add("the pack's own files go back after the game exits");
         return string.Join("; ", log);
     }

@@ -67,4 +67,42 @@ public class Ds2BannerTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    const string IconHelp = "gamefiles/ds2/iconhelp.fmg";
+
+    [RealSaveFact(IconHelp)]
+    public void Status_help_level_title_carries_the_tier_and_nothing_else_changes()
+    {
+        byte[] stock = File.ReadAllBytes(RealSaveFactAttribute.PathOf(IconHelp)!);
+        Assert.Equal(Ds2Fmg.Read(stock), Ds2Fmg.Read(Ds2Fmg.Write(Ds2Fmg.Read(stock)))); // same text after a round trip
+        var before = Ds2Fmg.Read(stock);
+        var after = Ds2Fmg.Read(Ds2DifficultyWriter.LevelHelp(stock, 4)!);
+        Assert.StartsWith("Level (Tier 4)\nOverall attribute strength.", after[Ds2DifficultyWriter.LevelHelpId]);
+        Assert.Equal(before.Keys, after.Keys);
+        Assert.Equal(before.Count - 1, before.Count(kv => after[kv.Key] == kv.Value));
+        // Rewriting with another tier replaces the suffix instead of stacking it.
+        var again = Ds2Fmg.Read(Ds2DifficultyWriter.LevelHelp(Ds2Fmg.Write(after), 9)!);
+        Assert.StartsWith("Level (Tier 9)\n", again[Ds2DifficultyWriter.LevelHelpId]);
+    }
+
+    [RealSaveFact(IconHelp)]
+    public void Writer_adds_iconhelp_to_the_pack_and_takes_it_out_again()
+    {
+        string dir = Directory.CreateTempSubdirectory("ds2help").FullName;
+        try
+        {
+            byte[] stock = File.ReadAllBytes(RealSaveFactAttribute.PathOf(IconHelp)!);
+            var w = new Ds2DifficultyWriter(Path.Combine(dir, "ledger"), new Dictionary<int, int>(), dir)
+            {
+                IconHelpPath = Path.Combine(dir, "pack", "iconhelp.fmg"),
+                StockIconHelp = () => stock,
+            };
+            string log = w.Apply(new DifficultyFiles(null, null), new DifficultyRequest(DifficultyPreset.Scaled, 6, false));
+            Assert.Contains("status screen: Level (Tier 6)", log);
+            Assert.StartsWith("Level (Tier 6)", Ds2Fmg.Read(File.ReadAllBytes(w.IconHelpPath))[Ds2DifficultyWriter.LevelHelpId]);
+            Assert.Contains("iconhelp.fmg removed", w.Restore());
+            Assert.False(File.Exists(w.IconHelpPath));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

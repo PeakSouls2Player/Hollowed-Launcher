@@ -71,17 +71,25 @@ public static partial class Ds2MapNameBanner
     /// <paramref name="gameDir"/> (read only) and kept in the cache. Null for a picture neither has.</summary>
     public static Func<string, byte[]?> StockFrom(string cacheDir, string? gameDir)
     {
+        var files = ArchiveFiles(cacheDir, gameDir);
+        return name => files(ArchiveDir + name);
+    }
+
+    /// <summary>Stock files by archive path (/menu/...): from <paramref name="cacheDir"/> (by file name), else read from
+    /// DS2's GameDataEbl in <paramref name="gameDir"/> (read only, opened once) and kept in the cache.</summary>
+    public static Func<string, byte[]?> ArchiveFiles(string cacheDir, string? gameDir)
+    {
         Ds2GameArchive? archive = null;
         bool opened = false;
-        return name =>
+        return archivePath =>
         {
-            string cached = Path.Combine(cacheDir, name);
+            string cached = Path.Combine(cacheDir, archivePath[(archivePath.LastIndexOf('/') + 1)..]);
             if (File.Exists(cached)) return File.ReadAllBytes(cached);
             byte[]? bytes;
             try
             {
                 if (!opened) { opened = true; archive = gameDir == null ? null : Ds2GameArchive.OpenGameData(gameDir); }
-                bytes = archive?.Read(ArchiveDir + name);
+                bytes = archive?.Read(archivePath);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidCastException
                                            or Org.BouncyCastle.Crypto.CryptoException)

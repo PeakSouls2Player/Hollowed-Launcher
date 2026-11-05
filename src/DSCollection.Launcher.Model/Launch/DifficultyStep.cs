@@ -71,7 +71,10 @@ public sealed class DifficultyStep(
         settings ??= LauncherSettings.Load();
         var pack = new ModSources(settings.ModSourceRoots(), LauncherSettings.DefaultDirectory).Roots.Ds2Pack;
         w.PictureNames = Ds2MapNameBanner.LoadNames();
-        w.StockPicture = Ds2MapNameBanner.StockFrom(Path.Combine(LedgerDirectory, "ds2-mapname-stock"), settings.ExeDirOf(Game.Ds2));
+        var stock = Ds2MapNameBanner.ArchiveFiles(Path.Combine(LedgerDirectory, "ds2-mapname-stock"), settings.ExeDirOf(Game.Ds2));
+        w.StockPicture = name => stock(Ds2MapNameBanner.ArchiveDir + name);
+        w.StockIconHelp = () => stock(Ds2DifficultyWriter.IconHelpArchivePath);
+        w.IconHelpPath = Path.Combine(pack, Ds2DifficultyWriter.IconHelpRelative.Replace('\\', Path.DirectorySeparatorChar));
         w.Strips = DsrMapNameBanner.LoadStrips();
         w.PictureDir = Path.Combine(pack, Ds2MapNameBanner.PackDir.Replace('\\', Path.DirectorySeparatorChar));
         return w;

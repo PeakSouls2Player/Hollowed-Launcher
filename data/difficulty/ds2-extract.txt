@@ -59,3 +59,4 @@
 /menu/text/english/ingamesystem.fmg
 /menu/text/english/mapname.fmg
 /menu/text/english/npcmenu.fmg
+/menu/text/english/iconhelp.fmg

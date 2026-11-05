@@ -157,9 +157,13 @@ for any preset but Off, with the character's tier (the number beside it is still
   listed in ModSources.DsrReplacesStock so the session mount links it.
 - DS3: FDP_メニューテキスト 10200 in msg\engus\menu_dlc2.msgbnd.dcx of the last me3 package (Bonfire's ds3-build),
   through DifficultyWriter's ledger like the area names.
-- DS2: the label's FMG is still to be found (ingamemenu.fmg is the likely one); `dsc difficulty ds2-extract <dir>`
-  copies the candidate FMGs and the 54 English map_name_*.tpf popup pictures out of GameDataEbl (read only).
-- Unverified in game: whether a longer label fits the status page column.
+- DS2: the status screen shows icons, not words (its title pictures are english.fetexbnd and the 03/05/06 febnd hold
+  bonfire, shop and blacksmith pages). The words are the help box of the highlighted row, iconhelp.fmg 909000
+  "Level\nOverall attribute strength...", whose title line becomes "Level (Tier N)" (Ds2DifficultyWriter.LevelHelp).
+  The pack has no iconhelp.fmg, so the stock one (GameDataEbl /menu/text/english/iconhelp.fmg, through the
+  ds2-mapname-stock cache) is written to the pack's gamedata\menu\text\english with the same snapshot/restore as
+  the regulation. Ds2Fmg's rewrite reads back the same text but is 16 bytes shorter than the shipped file.
+- Seen in game 2026-11-05 (run 6): DS3 "Level (Tier 10)" fits the status column. DSR and DS2 not yet seen.
 
 Numbers, not Roman numerals (Michael 2026-11-04): TierStyle.Numeral gives "7" for every surface (banners, the DSR popup
 strips, the status label, the launcher). Labels and banner lines written earlier with numerals are still recognised.
