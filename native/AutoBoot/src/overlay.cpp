@@ -1623,7 +1623,10 @@ static bool ProbeDs2TravelSignal(selftest::Session& t) {
     for (int i = 0; i < 7 && !ShuttingDown(); i++) {
         if (before[i]) {
             GamePadPress(before[i]);
-            Sleep(i == 1 ? 3500 : 1500);  // sitting down takes longer
+            // Sitting down takes longer: until the bonfire menu's scene runs (the 02:10 run's fixed 3.5 s was short, so
+            // every later window was one step behind its name).
+            if (i == 1) WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 10000);
+            Sleep(1500);
         }
         w[i].start = entry::Counters();
         Sleep(4000);
@@ -1708,7 +1711,9 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
             if (!ProbeDs2TravelSignal(t)) t.Report("ds2: the probe picked no travel signal");
         } else {
             GamePadPress(0x1000);  // A: rest at the bonfire
-            Sleep(3500);
+            if (!WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 10000))
+                t.Report("ds2: no bonfire menu 10 s after A (FeSceneTestBonfire quiet)");
+            Sleep(1500);
         }
         t.TakeShot("travel-ds2-bonfire-menu");
         GamePadPress(0x1000);  // A: Travel
