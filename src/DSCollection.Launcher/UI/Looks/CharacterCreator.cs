@@ -66,7 +66,7 @@ public partial class CharacterCreator : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        AddChild(new ColorRect { Color = new Color(0.012f, 0.01f, 0.008f, 0.96f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(new ColorRect { Color = new Color(0.012f, 0.01f, 0.008f, 1f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
 
         var split = Ui.HBox(0);
         split.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -314,7 +314,7 @@ public partial class CharacterCreator : Control
             b.Pressed += () => { _classId = cls.Id; Next(); };
             _body.AddChild(b);
         }
-        _body.AddChild(new Control { Name = "Stats", CustomMinimumSize = new Vector2(0, 8) });
+        _body.AddChild(new VBoxContainer { Name = "Stats", SizeFlagsHorizontal = SizeFlags.ExpandFill });
         StatsPanel();
     }
 
@@ -337,7 +337,7 @@ public partial class CharacterCreator : Control
         if (_body.GetNodeOrNull<Control>("Stats") is not { } host) return;
         foreach (var ch in host.GetChildren()) ch.QueueFree();
         var c = Class;
-        var grid = new GridContainer { Columns = 5 };
+        var grid = new GridContainer { Columns = 3 };
         grid.AddThemeConstantOverride("h_separation", 26);
         grid.AddThemeConstantOverride("v_separation", 2);
         string[] full = ["Vigor", "Attunement", "Endurance", "Vitality", "Strength", "Dexterity", "Intelligence", "Faith", "Luck"];
@@ -356,7 +356,6 @@ public partial class CharacterCreator : Control
         hv.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         hp.AddChild(hv);
         grid.AddChild(hp);
-        host.CustomMinimumSize = new Vector2(0, 0);
         host.AddChild(Ui.Margin(grid, 4, 14, 0, 0));
         if (host is not Container)
         {
@@ -436,7 +435,9 @@ public partial class CharacterCreator : Control
         if (_previewChar != null) Look.Preview(_previewChar, null);
         _previewChar = new GameCharacter
         {
-            Game = Game.Ds3, Slot = 0, Name = _name, SoulLevel = c.SoulLevel, Stats = stats, Inventory = c.Items, Equipped = c.Equipped,
+            Game = Game.Ds3, Slot = 0, Name = _name, SoulLevel = c.SoulLevel, Stats = stats, Inventory = c.Items,
+            // On the Appearance step the hood comes off so face and hair can be seen.
+            Equipped = _step == Step.Look && c.Equipped is { } eq ? eq with { Head = null } : c.Equipped,
         };
         if (_look != null) Look.Preview(_previewChar, Look.FromDs3Look(_look));
         _stage.ShowCharacter(new LoadedCharacter(_previewChar, "", c.Name));

@@ -57,7 +57,8 @@ public partial class LookStepper : Button
 
         _left = Chevron("‹");
         row.AddChild(_left);
-        _chip = new ColorRect { CustomMinimumSize = new Vector2(22, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _chip = new ColorRect { CustomMinimumSize = new Vector2(22, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        // Always takes its room, clear when the line has no colour, so chevrons line up.
         row.AddChild(_chip);
         _value = Ui.Label("", "HeaderMedium", HorizontalAlignment.Center);
         _value.AddThemeFontSizeOverride("font_size", 19);
@@ -138,8 +139,7 @@ public partial class LookStepper : Button
         bool lit = HasFocus() || IsHovered();
         var choice = _choices.Count > 0 ? _choices[_index] : null;
         _value.Text = choice?.Label ?? "—";
-        _chip.Visible = choice?.Chip != null;
-        if (choice?.Chip is { } c) _chip.Color = c;
+        _chip.Color = choice?.Chip ?? new Color(0, 0, 0, 0);
         bool many = _choices.Count > 1;
         _left.Modulate = _right.Modulate = new Color(1, 1, 1, many ? (lit ? 1f : 0.35f) : 0f);
         _left.AddThemeColorOverride("font_color", lit ? _accent : LauncherTheme.TextDim);
