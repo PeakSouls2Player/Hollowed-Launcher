@@ -152,6 +152,117 @@ void DsrTick(GameId game, ULONGLONG now) {
     codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 300);
 }
 
+
+// ---- DS2 (codex_item.h): the highlighted cell of the Inventory grid.
+
+// FeGroupInGameMenuInventory2 (launcher_entry watches it). From codex-links run 13d's dumps (cursor moved over items
+// 0, 2, 3, 4) and the exe: the cursor is int [inv+0x20d8] (its FeItemSelectMenu base sits at +0x20a8); the list
+// adapter InventoryItemList (vtable exe+0x10b1b08) is [inv+0x21f8]: count u64 [list+0x4038], entries of 8 bytes from
+// list+0x30 rounded up to 4, a u16 bag slot first (exe+0x721f0, its GetItem).
+constexpr const char* kDs2Inventory = "FeGroupInGameMenuInventory2";
+constexpr uintptr_t kDs2Cursor = 0x20d8, kDs2List = 0x21f8, kDs2ListCount = 0x4038, kDs2ListEntries = 0x30;
+// The bag: [[[[GameManagerImp]+0xa8]+0x10]+0x10]+0x10 (exe+0x3c2d0 -> 0x1abfb0 -> 0x1a6ca0), a slot <= 0xEFF is in it
+// (exe+0x1b87b0), its entry is bag + (slot + 1) * 0x28 (ItemInventory2BagList, exe+0x1b2290), the item id at +0x14 and
+// the upgrade at +0x24 (exe+0x36320). GameManagerImp by pattern (24 matches, one static: exe+0x16148f0).
+constexpr const char* kDs2GameManagerPattern = "48 8B 05 ?? ?? ?? ?? 48 8B 90 A8 00 00 00";
+constexpr uintptr_t kDs2BagEntry = 0x28, kDs2EntryId = 0x14;
+constexpr uint16_t kDs2BagLast = 0xEFF;
+
+uintptr_t g_ds2GameManager = 0;  // the address of the GameManagerImp pointer
+
+bool Ds2Statics(ULONGLONG now) {
+    static int tries = 0;
+    static ULONGLONG lastTry = 0;
+    static bool failed = false;
+    if (g_ds2GameManager || failed || (lastTry && now - lastTry < 5000)) return g_ds2GameManager != 0;
+    lastTry = now;
+    auto image = MainModule();
+    auto m = FindAll(image, ParsePattern(kDs2GameManagerPattern), 64);
+    uintptr_t at = 0;
+    for (auto* p : m) {
+        uintptr_t r = reinterpret_cast<uintptr_t>(ResolveRelative(p, 3, 7));
+        at = !at || at == r ? r : ~uintptr_t(0);
+    }
+    if (m.empty() || at == ~uintptr_t(0)) {
+        if (++tries >= 6) {
+            failed = true;
+            Log("codex link: item (ds2): GameManagerImp not found (%zu matches); no item plate", m.size());
+        }
+        return false;
+    }
+    g_ds2GameManager = at;
+    Log("codex link: item (ds2): GameManagerImp at exe+0x%llx (%zu matches)",
+        (unsigned long long)(at - reinterpret_cast<uintptr_t>(image.base)), m.size());
+    return true;
+}
+
+// The highlighted cell's item id, or why there is none. entry is the bag entry (for the log).
+const char* Ds2Highlighted(uintptr_t inv, int& cursor, int& slot, uintptr_t& entry, uint32_t& id) {
+    uintptr_t list = 0, gm = 0, a = 0, b = 0, inv0 = 0, bag = 0;
+    uint64_t count = 0;
+    uint16_t s = 0xFFFF;
+    slot = -1;
+    entry = 0;
+    if (!ReadI32(inv + kDs2Cursor, cursor)) return "cursor unreadable";
+    if (!ReadPtr(inv + kDs2List, list) || !list || !SafeRead(reinterpret_cast<void*>(list + kDs2ListCount), &count, 8))
+        return "no list";
+    if (count == 0) return "empty list";
+    if (count > 4096 || cursor < 0 || static_cast<uint64_t>(cursor) >= count) return "cursor outside the list";
+    uintptr_t entries = (list + kDs2ListEntries + 3) & ~uintptr_t(3);
+    if (!SafeRead(reinterpret_cast<void*>(entries + static_cast<uintptr_t>(cursor) * 8), &s, 2)) return "entry unreadable";
+    slot = s;
+    if (s > kDs2BagLast) return "not in the bag";
+    if (!ReadPtr(g_ds2GameManager, gm) || !gm || !ReadPtr(gm + 0xa8, a) || !a || !ReadPtr(a + 0x10, b) || !b ||
+        !ReadPtr(b + 0x10, inv0) || !inv0 || !ReadPtr(inv0 + 0x10, bag) || !bag)
+        return "no bag";
+    entry = bag + (static_cast<uintptr_t>(s) + 1) * kDs2BagEntry;
+    if (!SafeRead(reinterpret_cast<void*>(entry + kDs2EntryId), &id, 4)) return "bag entry unreadable";
+    return nullptr;
+}
+
+// While Inventory is up: the highlighted item. Logs each change (with the bag entry's words, to check the id's place)
+// and why an open grid offers nothing.
+void Ds2Tick(GameId game, ULONGLONG now) {
+    static uintptr_t lastMenu = 0, lastFailMenu = 0;
+    static const char* lastFail = nullptr;
+    static uint32_t lastId = 0xFFFFFFFF;
+    static int lastCursor = -2;
+    if (!Ds2Statics(now)) return;
+    uintptr_t menu = entry::ActiveObject(kDs2Inventory, now);
+    if (menu != lastMenu) {
+        if (menu) Log("codex link: item menu %s at %p", kDs2Inventory, reinterpret_cast<void*>(menu));
+        else Log("codex link: item menu closed");
+        lastMenu = menu;
+        lastId = 0xFFFFFFFF;
+        lastCursor = -2;
+    }
+    if (!menu) return;
+    int cursor = -1, slot = -1;
+    uintptr_t bagEntry = 0;
+    uint32_t id = 0xFFFFFFFF;
+    const char* fail = Ds2Highlighted(menu, cursor, slot, bagEntry, id);
+    if (fail) {
+        if (menu != lastFailMenu || fail != lastFail)
+            Log("codex link: item menu %s: %s (cursor %d, slot %d)", kDs2Inventory, fail, cursor, slot);
+        lastFailMenu = menu;
+        lastFail = fail;
+        lastCursor = -2;
+        return;
+    }
+    lastFailMenu = 0;
+    lastFail = nullptr;
+    if (cursor != lastCursor || id != lastId) {
+        uint32_t w[10] = {};
+        SafeRead(reinterpret_cast<void*>(bagEntry), w, sizeof(w));
+        Log("codex link: item cursor=%d slot=%d id=%u (entry %08X %08X %08X %08X %08X %08X %08X %08X %08X %08X)", cursor,
+            slot, id, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9]);
+    }
+    lastCursor = cursor;
+    lastId = id;
+    if (id == 0 || id == 0xFFFFFFFF) return;
+    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 300);
+}
+
 }  // namespace
 
 void Tick(GameId game, ULONGLONG now) {
@@ -159,6 +270,10 @@ void Tick(GameId game, ULONGLONG now) {
     static uint32_t lastId = 0;
     static uintptr_t lastMenu = 0, lastFailMenu = 0;
     static const char* lastFail = nullptr;
+    if (game == GameId::Ds2 && codexlink::Enabled()) {
+        Ds2Tick(game, now);
+        return;
+    }
     if (game == GameId::Dsr && codexlink::Enabled()) {
         DsrTick(game, now);
         return;

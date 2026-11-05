@@ -807,13 +807,42 @@ void DsrTick(GameId game, ULONGLONG now) {
     if (t && speaker && !resting) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, speaker), 300);
 }
 
+
+// ---- DS2 (codex_npc.h): resting, by the bonfire's own menu. Render thread only.
+
+// FeGroupTestBonfireTop (vtable exe+0x10ba4b8, 42 slots) is the menu a lit bonfire opens; launcher_entry watches it
+// as an object class, so it is "live" only while its methods run. Not yet confirmed in a run that they run only then
+// (codex-links run 13d's dumps found an instance while not resting, which says nothing about calls).
+constexpr const char* kDs2BonfireMenu = "FeGroupTestBonfireTop";
+constexpr ULONGLONG kDs2RestHoldMs = 400;
+std::atomic<bool> g_ds2Resting{false};
+
+void Ds2Tick(ULONGLONG now) {
+    static ULONGLONG restUntil = 0;
+    static bool resting = false;
+    uintptr_t menu = entry::ActiveObject(kDs2BonfireMenu, now);
+    if (menu) restUntil = now + kDs2RestHoldMs;
+    bool r = menu || now < restUntil;
+    if (r != resting) {
+        resting = r;
+        Log("codex link: npc (ds2): %s", r ? "resting at a bonfire (its menu)" : "no bonfire menu");
+    }
+    g_ds2Resting.store(resting, std::memory_order_relaxed);
+}
+
 }  // namespace
 
-bool MenuResting() { return g_dsrResting.load(std::memory_order_relaxed); }
+bool MenuResting() {
+    return g_dsrResting.load(std::memory_order_relaxed) || g_ds2Resting.load(std::memory_order_relaxed);
+}
 
 void Tick(GameId game, ULONGLONG now, bool resting) {
     static int32_t lastId = -1;
     static std::string name;
+    if (game == GameId::Ds2 && codexlink::Enabled()) {
+        Ds2Tick(now);
+        return;
+    }
     if (game == GameId::Dsr && codexlink::Enabled()) {
         DsrTick(game, now);
         return;

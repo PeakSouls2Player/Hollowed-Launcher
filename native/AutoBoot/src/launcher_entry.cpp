@@ -91,6 +91,8 @@ const char* DefaultObjects(GameId game) {
         case GameId::Dsr:
             return "FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgTalkMsgbox@NS_FRPG,FrpgMenuDlgEquipList@NS_FRPG,"
                    "FrpgMenuDlgEquipListCommon@NS_FRPG";
+        // DS2 (codex_item.h, codex_npc.h): the Inventory grid and the bonfire's own menu.
+        case GameId::Ds2: return "FeGroupInGameMenuInventory2,FeGroupTestBonfireTop";
         default: return "";
     }
 }
