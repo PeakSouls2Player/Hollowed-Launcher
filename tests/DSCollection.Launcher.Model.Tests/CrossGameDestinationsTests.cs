@@ -42,7 +42,8 @@ public class CrossGameDestinationsTests
         Assert.Contains("warp_bonfire = 4650", BonfireBoot.Ds2(AutoBootSettings.DefaultFor(Game.Ds2), ds2.Bonfire.Id).ToIni());
 
         var dsr = CrossGameDestinations.Resolve(Table, Game.Dsr, 1022960, [1022960]);
-        Assert.Contains("warp_bonfire = 1022960", BonfireBoot.Dsr(AutoBootSettings.DefaultFor(Game.Dsr), dsr.Bonfire!.Id).ToIni());
+        // DSR lists the save's id (entity + 1000); the boot warps to the entity.
+        Assert.Contains("warp_bonfire = 1021960\r\n", BonfireBoot.DsrFromSaveId(AutoBootSettings.DefaultFor(Game.Dsr), dsr.Bonfire!.Id).ToIni());
 
         // DS3 warps by the bonfire's lit flag (the boot turns it into the entity id).
         var ds3 = CrossGameDestinations.Resolve(Table, Game.Ds3, 0, [0]);
@@ -101,5 +102,28 @@ public class CrossGameDestinationsTests
         Assert.DoesNotContain("cross_mode", classic.ToIniSection());
         Assert.DoesNotContain("menu_style_dir", classic.ToIniSection());
         Assert.DoesNotContain("cross_mode", overlay.ToIniSection());
+    }
+
+    /// <summary>
+    /// The travel table and bonfire boot agree on every DSR and DS2 bonfire: each table id turns into a warp the boot
+    /// accepts. DSR's table id is the save's (entity + 1000): Firelink Shrine 1022960 warps to entity 1021960, the id
+    /// <c>dsc boot</c>, BonfireBoot and HubMap name. Sending the table id as is (1022960) was the 2026-11-04 bug.
+    /// </summary>
+    [Fact]
+    public void Every_dsr_and_ds2_table_id_turns_into_a_warp_the_boot_accepts()
+    {
+        var dsr = Table.Bonfires.Where(b => b.Game == Game.Dsr).ToList();
+        var ds2 = Table.Bonfires.Where(b => b.Game == Game.Ds2).ToList();
+        Assert.NotEmpty(dsr);
+        Assert.NotEmpty(ds2);
+        foreach (var b in dsr)
+        {
+            var ini = BonfireBoot.DsrFromSaveId(AutoBootSettings.DefaultFor(Game.Dsr), b.Id).ToIni();
+            Assert.Contains($"warp_bonfire = {b.Id - 1000}\r\n", ini);
+            Assert.InRange((b.Id - 1000) % 10_000, 1950, 1969); // a DSR bonfire entity: m..1950 + n
+        }
+        Assert.Equal(1021960, BonfireBoot.DsrEntityFromSaveId(dsr.Single(b => b.Name == "Firelink Shrine").Id));
+        foreach (var b in ds2)
+            Assert.Contains($"warp_bonfire = {b.Id}\r\n", BonfireBoot.Ds2(AutoBootSettings.DefaultFor(Game.Ds2), b.Id).ToIni());
     }
 }

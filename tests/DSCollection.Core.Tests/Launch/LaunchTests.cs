@@ -70,12 +70,12 @@ public sealed class AutoBootSettingsTests
     }
 
     [Theory]
-    [InlineData(Game.Ds2, 4650)]    // The Far Fire, Majula
-    [InlineData(Game.Dsr, 1022960)] // Firelink Shrine
-    public void ToIni_LitFromSaveWarpsWithNoLitCheck(Game game, int bonfire)
+    [InlineData(Game.Ds2, 4650, 4650)]       // The Far Fire, Majula
+    [InlineData(Game.Dsr, 1022960, 1021960)] // Firelink Shrine: the save's id is the entity + 1000
+    public void ToIni_LitFromSaveWarpsWithNoLitCheck(Game game, int saveId, int warp)
     {
-        var ini = BonfireBoot.LitFromSave(AutoBootSettings.DefaultFor(game), game, bonfire).ToIni();
-        Assert.Contains($"warp_bonfire = {bonfire}\r\nwarp_raw = 1\r\n", ini);
+        var ini = BonfireBoot.LitFromSave(AutoBootSettings.DefaultFor(game), game, saveId).ToIni();
+        Assert.Contains($"warp_bonfire = {warp}\r\nwarp_raw = 1\r\n", ini);
         Assert.DoesNotContain("warp_flag", ini);
     }
 

@@ -36,6 +36,16 @@ public static class BonfireBoot
     }
 
     /// <summary>
+    /// DSR: the bonfire's entity id for the id its save keeps (and data/difficulty/bonfires.tsv lists), which is the
+    /// entity id + 1000 (Firelink Shrine 1022960 to 1021960; MapAtlas, OverlayEvent.Where).
+    /// </summary>
+    public static int DsrEntityFromSaveId(int saveId) => saveId - 1000;
+
+    /// <summary>DSR settings for booting to the bonfire the save (or bonfires.tsv) lists by this id.</summary>
+    public static AutoBootSettings DsrFromSaveId(AutoBootSettings settings, int saveId) =>
+        Dsr(settings, DsrEntityFromSaveId(saveId));
+
+    /// <summary>
     /// DS2 settings for booting to a bonfire by its id (MapObjectBonfireParam, as in data/difficulty/bonfires.tsv:
     /// The Far Fire 4650). The DLL checks the bonfire's level in the game's table is above 0 first.
     /// </summary>
@@ -59,12 +69,13 @@ public static class BonfireBoot
     /// <summary>
     /// DS2 or DSR: the bonfire is known lit from the character's save (a cross-travel pick the launcher resolved), so the
     /// boot warps there with no lit check of its own (<see cref="Raw"/>). For when the game's table reads 0 at world
-    /// entry though the save has it lit (real run 2026-11-04: Far Fire 4650, DSR Firelink 1022960). Off unless asked for.
+    /// entry though the save has it lit (real run 2026-11-04: Far Fire 4650). Off unless asked for.
+    /// <paramref name="saveId"/> is the save's id (bonfires.tsv): DS2 the bonfire id, DSR the entity id + 1000.
     /// </summary>
-    public static AutoBootSettings LitFromSave(AutoBootSettings settings, Game game, int bonfireId) => game switch
+    public static AutoBootSettings LitFromSave(AutoBootSettings settings, Game game, int saveId) => game switch
     {
-        Game.Ds2 => Raw(Ds2(settings, bonfireId), bonfireId),
-        Game.Dsr => Raw(Dsr(settings, bonfireId), bonfireId),
+        Game.Ds2 => Raw(Ds2(settings, saveId), saveId),
+        Game.Dsr => Raw(DsrFromSaveId(settings, saveId), DsrEntityFromSaveId(saveId)),
         _ => throw new ArgumentOutOfRangeException(nameof(game), game, "Only DS2 and DSR warp by bonfire id."),
     };
 

@@ -57,7 +57,7 @@ public partial class LauncherRoot
             {
                 Game.Ds3 when warp.Bonfire.LitFlag is int flag => BonfireBoot.Ds3(settings, (uint)flag),
                 Game.Ds2 => BonfireBoot.Ds2(settings, warp.Bonfire.Id),
-                Game.Dsr => BonfireBoot.Dsr(settings, warp.Bonfire.Id),
+                Game.Dsr => BonfireBoot.DsrFromSaveId(settings, warp.Bonfire.Id),
                 _ => settings,
             };
         }

@@ -9,8 +9,9 @@ namespace DSCollection.Launcher.Model.Difficulty;
 /// <summary>
 /// The bonfires a player can travel to from inside a game: the lit ones of all three games, as the overlay's
 /// <c>dest</c> lines carry them, and the way back from a picked <c>(game, id)</c> to the bonfire the boot warps to.
-/// Ids are the ones bonfire boot uses (data/difficulty/bonfires.tsv): DS3 the BonfireWarpParam row, DS2 the
-/// MapObjectBonfireParam id (Far Fire 4650), DSR the bonfire's entity id (Firelink Shrine 1022960).
+/// Ids are the saves' (data/difficulty/bonfires.tsv): DS3 the BonfireWarpParam row, DS2 the MapObjectBonfireParam id
+/// (Far Fire 4650), DSR the bonfire's entity id + 1000 (Firelink Shrine 1022960; the boot warps to entity 1021960,
+/// <see cref="DSCollection.Core.Launch.BonfireBoot.DsrFromSaveId"/>).
 /// </summary>
 public static class CrossGameDestinations
 {
