@@ -24,6 +24,8 @@ public static class CharacterCommands
           dsc character sync --game dsr|ds2|ds3 [--save <save.sl2>] [--write] [--dir D]
           dsc character readback --game dsr|ds2|ds3 [--save <save.sl2>] [--dir D]
           dsc character template --game dsr|ds2 [--save <save.sl2>] [--slot N] [--accept] [--dir D]
+          dsc character new --name N --class C [--body a|b] [--face 1-10] [--write] [--replace] [--dir D]
+                            [--regulation Data0.bdt] [--save <ds3.sl2> --out <out.sl2>] [--start <save.sl2>:<slot> [--any-start]]
 
           The one character (the launcher's master character), made in DS3 and kept in DSR and DS2 by the launcher.
           create          makes DS3 slot N the character (the save is only read). Without --slot it lists the DS3
@@ -40,6 +42,12 @@ public static class CharacterCommands
                           itself made in that save (it stays as it is). Without --accept it shows what is stored, or the
                           one question the launcher asks; --accept answers yes (the save is only read) and stores it in
                           <dir>\templates\. --slot picks another fresh character than the one proposed
+          new             makes a NEW character in the launcher (no DS3 creator): name, DS3 class (Knight ... Deprived),
+                          body type and face template, cloned from a just-created DS3 starting slot. Without --write it
+                          is a dry run; --write replaces the Collection save after a backup and makes it the character
+                          (--replace when one exists). --save/--out write a NEW file only (tests). --start takes the
+                          starting slot from that save and slot instead of the stored one; --any-start skips the
+                          just-created check (tests only: the starting slot's world comes along)
           --dir D         the launcher folder (default %LocalAppData%\DSCollection, or DSC_DATA_DIR when it is set)
 
           Play a written character offline, or with Seamless Co-op or the private server: never on FromSoftware's
@@ -58,6 +66,8 @@ public static class CharacterCommands
                 "status" => Status(CliArgs.Parse(args, 2, new HashSet<string> { "--dir" }, new HashSet<string>()), o),
                 "sync" => Sync(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--dir" }, new HashSet<string> { "--write" }), o),
                 "readback" => ReadBack(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--dir" }, new HashSet<string>()), o),
+                "new" => New(CliArgs.Parse(args, 2, new HashSet<string> { "--name", "--class", "--body", "--face", "--dir", "--regulation", "--save", "--out", "--start" },
+                    new HashSet<string> { "--write", "--replace", "--any-start" }), o),
                 "template" => Template(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--slot", "--dir" }, new HashSet<string> { "--accept" }), o),
                 _ => throw new CliException(ExitCodes.Usage, $"unknown subcommand '{sub}'"),
             };
@@ -79,6 +89,77 @@ public static class CharacterCommands
         var store = new CharacterStore(a.Value("--dir"));
         string? ds3 = SaveWriteStep.CollectionSaveNameFrom(LauncherSettings.Load(Path.Combine(store.Directory, "launcher.json")))(Game.Ds3);
         return new(store) { CollectionSaveName = g => g == Game.Ds3 ? ds3 : null };
+    }
+
+    static int New(CliArgs a, TextWriter o)
+    {
+        string name = a.Required("--name", "the character's name");
+        string clsName = a.Required("--class", "a DS3 class");
+        var settings = LauncherSettings.Load(Path.Combine(new CharacterStore(a.Value("--dir")).Directory, "launcher.json"));
+        string? reg = a.Value("--regulation") ?? settings.ResolveDs3Regulation();
+        string? defs = DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs", "DS3"));
+        var classes = Ds3ClassStarts.Load(reg, defs);
+        var cls = classes.FirstOrDefault(c => string.Equals(c.Name, clsName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new CliException(ExitCodes.Usage, $"unknown DS3 class '{clsName}' ({string.Join(", ", classes.Select(c => c.Name))})");
+        o.WriteLine($"Class: {cls.Name}, SL {cls.SoulLevel}, {string.Join(" ", Core.Games.Ds3.Ds3SaveReader.StatNames.Select((n, i) => $"{n} {cls.Stats[i]}"))}");
+        o.WriteLine(cls.HasGear ? $"Gear:  {string.Join(", ", cls.Items.Select(i => $"{i.Category} {i.Id}{(i.Quantity > 1 ? $" x{i.Quantity}" : "")}"))}" : "Gear:  (class rows not read: the starting slot's gear is kept)");
+
+        var one = Service(a);
+        var svc = new NewCharacterService(one);
+        Core.Games.SlotTemplate? start = null;
+        if (a.Value("--start") is { } st)
+        {
+            int colon = st.LastIndexOf(':');
+            if (colon < 0 || !int.TryParse(st[(colon + 1)..], out int ss)) throw new CliException(ExitCodes.Usage, "--start is <save.sl2>:<slot 0-9>");
+            string sp = ExistingSave(st[..colon])!;
+            var prov = new Core.Games.Ds3.Ds3SlotProvisioner();
+            try { start = a.Flag("--any-start") ? prov.Capture(sp, ss) with { Kind = Core.Games.Ds3.Ds3SlotProvisioner.KindFresh } : prov.CaptureFresh(sp, ss); }
+            catch (Core.Games.TemplateRefusedException ex) { throw new CliException(ExitCodes.Refused, ex.Message); }
+        }
+        else
+        {
+            var (t, problem) = svc.FindTemplate(store: a.Flag("--write"));
+            start = t ?? throw new CliException(ExitCodes.Refused, problem ?? "no starting slot");
+        }
+        o.WriteLine($"Start: {start.Id}");
+
+        Core.Games.Looks.Ds3Look? look = null;
+        if (a.Value("--body") != null || a.Value("--face") != null)
+        {
+            var baseLook = Core.Games.Looks.Ds3Look.Read(start.Part(Core.Games.Ds3.Ds3SlotProvisioner.PartSlot)).Clone();
+            byte body = a.Value("--body") switch { null => baseLook.BodyType, "a" or "A" => (byte)Core.Games.Looks.Ds3Look.TypeA, "b" or "B" => (byte)Core.Games.Looks.Ds3Look.TypeB, var x => throw new CliException(ExitCodes.Usage, $"--body {x}: a or b") };
+            baseLook.BodyType = body;
+            if (a.Value("--face") is { } fs)
+            {
+                if (!int.TryParse(fs, out int fi) || fi is < 1 or > 10) throw new CliException(ExitCodes.Usage, "--face is 1-10");
+                var cat = DSCollection.Launcher.Model.Looks.LookCatalog.Load(reg, defs, null);
+                var rows = cat.Ds3Templates(body);
+                if (rows.Count < fi) throw new CliException(ExitCodes.Refused, "the DS3 face templates could not be read (pass --regulation)");
+                baseLook.ApplyTemplate(rows[fi - 1]);
+            }
+            look = baseLook;
+        }
+        var spec = new NewCharacterSpec(name, cls.Id, look);
+
+        if (a.Value("--out") is { } outPath)
+        {
+            string save = ExistingSave(a.Value("--save") ?? throw new CliException(ExitCodes.Usage, "--out needs --save"))!;
+            if (File.Exists(outPath)) throw new CliException(ExitCodes.Refused, $"{outPath} exists");
+            var made = NewCharacterMaker.Make(save, outPath, start, spec, classes, new Core.Migration.Migrator(), Ds3ClassStarts.WriterOptions(reg, defs));
+            foreach (var c in made.Checks) o.WriteLine("  ok   " + c);
+            foreach (var w in made.Warnings) o.WriteLine("  warn " + w);
+            foreach (var p in made.Problems) o.WriteLine("  FAIL " + p);
+            o.WriteLine(made.Ok ? $"Written: {outPath}, slot {made.Slot}" : "Nothing written.");
+            return made.Ok ? ExitCodes.Ok : ExitCodes.Refused;
+        }
+        var ready = svc.Readiness();
+        o.WriteLine(ready.Ready ? $"Ready: {ready.Save} ({ready.StartingSlot})" : $"Not ready: {ready.Problem}");
+        if (!a.Flag("--write")) { o.WriteLine("Dry run: nothing written (add --write)."); return ready.Ready ? ExitCodes.Ok : ExitCodes.Refused; }
+        var r = svc.CreateNew(spec, classes, a.Flag("--replace"), Ds3ClassStarts.WriterOptions(reg, defs));
+        o.WriteLine(r.Message);
+        if (r.Backup != null) o.WriteLine($"Backup: {r.Backup}");
+        foreach (var p in r.Made?.Problems ?? []) o.WriteLine("  FAIL " + p);
+        return r.Ok ? ExitCodes.Ok : ExitCodes.Refused;
     }
 
     static Game GameOf(CliArgs a)

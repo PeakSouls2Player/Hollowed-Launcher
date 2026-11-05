@@ -263,6 +263,7 @@ public partial class LauncherRoot : Control
         // Character > Appearance: each world's own look (face, hair, colours, body), written into that world's save only.
         var appearance = new DSCollection.Launcher.UI.Looks.AppearancePage(_roster, _settings) { ReduceMotion = _ui.ReduceMotion };
         appearance.Saved += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        appearance.NewCharacterRequested += () => OpenCreator();
         AddPage(appearance);
 
         // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
@@ -364,6 +365,8 @@ public partial class LauncherRoot : Control
         AddBindCard();
         // First run: the setup wizard (games, Steam, mods, play mode, character), after the title (LauncherRoot.Setup.cs).
         AddSetupWizard();
+        // The launcher's own character creator, opened from the wizard, the choose card and Character > Appearance (LauncherRoot.Creator.cs).
+        AddCharacterCreator();
 
         // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
         _chooser = new PlayModeChooser();

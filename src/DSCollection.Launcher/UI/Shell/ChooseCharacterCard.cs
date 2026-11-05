@@ -14,6 +14,8 @@ public partial class ChooseCharacterCard : Control
 {
     /// <summary>The player picked a slot of the save. The owner makes it the character and calls <see cref="Done"/> or <see cref="Failed"/>.</summary>
     public event Action<CharacterSummary>? Chosen;
+    /// <summary>"Make a new one": the owner closes the card and opens the launcher's character creator.</summary>
+    public event Action? CreateRequested;
     /// <summary>The card closed without a choice (Later, B, Esc) or after one was made.</summary>
     public event Action? Closed;
 
@@ -66,6 +68,10 @@ public partial class ChooseCharacterCard : Control
         foot.Alignment = BoxContainer.AlignmentMode.Center;
         _later = new Button { Text = "LATER", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         _later.Pressed += Close;
+        var create = new Button { Text = "MAKE A NEW ONE", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand,
+            TooltipText = "Create a new hero here in the launcher instead" };
+        create.Pressed += () => { if (!_busy) { Close(); CreateRequested?.Invoke(); } };
+        foot.AddChild(create);
         foot.AddChild(_later);
         col.AddChild(Ui.Margin(foot, 0, 6, 0, 0));
     }

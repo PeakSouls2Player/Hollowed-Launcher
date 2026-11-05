@@ -21,6 +21,9 @@ public partial class SetupWizard : Control
     public event Action<PlayMode>? PlayModeChosen;
     /// <summary>A character of DS3's Collection save was chosen; the owner calls <see cref="CharacterDone"/> or <see cref="CharacterFailed"/>.</summary>
     public event Action<string, CharacterSummary>? CharacterChosen;
+    /// <summary>"Create your hero here": the owner opens the launcher's character creator over the wizard and calls
+    /// <see cref="CharacterDone"/> when it made one.</summary>
+    public event Action? CreateRequested;
     /// <summary>The wizard closed. True: no character yet in Cross Mode, so the journey begins in Lothric.</summary>
     public event Action<bool>? Finished;
 
@@ -33,6 +36,8 @@ public partial class SetupWizard : Control
     /// <summary>Apply the repairs without asking (off in screenshot runs: they would touch the PC).</summary>
     public bool AutoRepair { get; set; } = true;
     public bool ReduceMotion { get; set; }
+    /// <summary>True while a layer over the wizard (the character creator) has the input.</summary>
+    public Func<bool>? Paused { get; set; }
     public PlayMode Mode { get; set; } = PlayMode.Collection;
     public bool ModeChosen { get; set; }
     /// <summary>Whether the launcher's desktop shortcut is already there (Ready shows it as done); null hides the row.</summary>
@@ -608,13 +613,25 @@ public partial class SetupWizard : Control
                 if (s.Problem != null) row.Disabled = true;
                 body.AddChild(row);
             }
-            body.AddChild(Ui.Label("Or make a new one: Continue, and create your hero on your first trip to Lothric.", "DimLabel"));
+            body.AddChild(Row("Create a new hero here", "Name, class and look, made in the launcher.", HealthStatus.Ok, "NEW HERO", RequestCreate, compact: true, neutral: true));
             return;
         }
-        var begin = Row("Begin in Lothric", "Your first Travel opens Dark Souls III's character creation. When you return, choose your hero here, and they travel to all three worlds.",
-            HealthStatus.Ok, "NEW HERO", Next, neutral: true);
-        begin.SetMeta("setup_attention", true);
-        body.AddChild(begin);
+        var create = Row("Create your hero here", "Choose a name, a class and a look. They begin at the Cemetery of Ash and travel to all three worlds.",
+            HealthStatus.Ok, "NEW HERO", RequestCreate, neutral: true);
+        create.SetMeta("setup_attention", true);
+        body.AddChild(create);
+        body.AddChild(Row("Or begin in Lothric", "Your first Travel opens Dark Souls III's own character creation; choose your hero here when you return.",
+            HealthStatus.Ok, "IN GAME", Next, compact: true, neutral: true));
+    }
+
+    /// <summary>A layer over the wizard closed: the wizard takes the focus back on its current step.</summary>
+    public void Resume() { if (Visible && !_closing) Go(_step, 0); }
+
+    void RequestCreate()
+    {
+        if (_busy) return;
+        if (_preview) { CharacterDone("Ashen One"); return; }
+        CreateRequested?.Invoke();
     }
 
     void Choose(string save, CharacterSummary c)
@@ -858,7 +875,7 @@ public partial class SetupWizard : Control
 
     public override void _Input(InputEvent e)
     {
-        if (!Visible || _closing || e is InputEventMouse) return;
+        if (!Visible || _closing || e is InputEventMouse || Paused?.Invoke() == true) return;
         if (e.IsActionPressed("ui_cancel")) Back();
         else if (e.IsActionPressed("pad_y")) { if (_step is SetupStep.Games or SetupStep.Steam or SetupStep.Mods && !_scanning) { _note = null; Rescan(); Go(_step, 0, keepFocus: true); } }
         else if (e.IsActionPressed("pad_x")) { if (GetViewport().GuiGetFocusOwner() is Button f && _xActions.TryGetValue(f, out var x)) x(); }

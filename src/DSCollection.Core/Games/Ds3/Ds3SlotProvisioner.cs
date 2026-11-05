@@ -119,6 +119,77 @@ public sealed class Ds3SlotProvisioner : ISlotProvisioner
         return p;
     }
 
+    // ------------------------------------------------------------------ new characters (launcher-made)
+
+    /// <summary>Kind of a template that a NEW character is made from: a character the game itself just created.</summary>
+    public const string KindFresh = "fresh";
+    /// <summary>A fresh DS3 slot has been played for less than this (the game saves a few minutes into Cemetery of Ash).</summary>
+    public const int FreshMaxSeconds = 20 * 60;
+    /// <summary>Soul memory below this: nothing beyond a few hollows killed, no boss (Iudex Gundyr alone gives 3000).</summary>
+    public const long FreshMaxSoulMemory = 1000;
+
+    /// <summary>
+    /// Why a DS3 character is not a just-created one, so a launcher-made character copied from it would not start the game
+    /// from its beginning (DS3 has no separate world entry: the slot's world comes along, provision-ds3.md E4). Empty: fresh.
+    /// </summary>
+    public static List<string> FreshProblems(GameCharacter ch)
+    {
+        var p = new List<string>();
+        if (ch.PlayTimeSeconds is not int t) p.Add("play time unknown");
+        else if (t >= FreshMaxSeconds) p.Add($"played {TimeSpan.FromSeconds(t):h\\:mm\\:ss} (a starting slot is under {FreshMaxSeconds / 60} min)");
+        if (ch.Deaths is not 0) p.Add($"deaths {ch.Deaths?.ToString() ?? "unknown"} (must be 0)");
+        if (ch.NewGamePlus is not 0) p.Add($"NG+ {ch.NewGamePlus?.ToString() ?? "unknown"} (must be 0)");
+        if (ch.BossesDefeated.Count > 0) p.Add($"{string.Join(", ", ch.BossesDefeated)} defeated");
+        if (ch.SoulMemory is not long sm) p.Add("soul memory unknown");
+        else if (sm >= FreshMaxSoulMemory) p.Add($"soul memory {sm} (a starting slot has under {FreshMaxSoulMemory})");
+        return p;
+    }
+
+    /// <summary>The slots of a DS3 save judged as the starting point of a launcher-made character (copyable AND fresh).</summary>
+    public IReadOnlyList<TemplateCandidate> FindFreshTemplates(string savePath)
+    {
+        var file = Ds3SaveFile.Open(savePath);
+        var reader = Reader(savePath);
+        var list = new List<TemplateCandidate>();
+        for (int s = 0; s < Ds3SaveFile.SlotCount; s++)
+        {
+            if (!Ds3SaveReader.IsSlotOccupied(file, s)) continue;
+            try
+            {
+                var ch = reader.ReadSlot(file, s);
+                if (ch == null) continue;
+                var r = SourceProblems(file, s, ch);
+                r.AddRange(FreshProblems(ch));
+                list.Add(new TemplateCandidate(s, ch.Name, r.Count == 0, r, State(file, s, ch)));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException)
+            { list.Add(new TemplateCandidate(s, "?", false, [$"does not read: {ex.Message}"], null)); }
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Captures a just-created DS3 character as the starting point of launcher-made characters (Kind "fresh"). The launcher
+    /// keeps it in its own folder (it is the player's save data, never bundled); name, class, stats, gear and look are all
+    /// written over it when a character is made from it.
+    /// </summary>
+    public SlotTemplate CaptureFresh(string savePath, int slot)
+    {
+        if (slot is < 0 or >= Ds3SaveFile.SlotCount) throw new TemplateRefusedException($"slot {slot} is outside 0-9");
+        byte[] raw = Sl2Io.ReadAllShared(savePath);
+        var file = Ds3SaveFile.Parse(raw, savePath);
+        if (!Ds3SaveReader.IsSlotOccupied(file, slot)) throw new TemplateRefusedException($"DS3 slot {slot} holds no character");
+        var ch = Reader(savePath).ReadSlot(file, slot) ?? throw new TemplateRefusedException($"DS3 slot {slot} does not read");
+        var problems = SourceProblems(file, slot, ch);
+        problems.AddRange(FreshProblems(ch));
+        if (problems.Count > 0) throw new TemplateRefusedException($"DS3 slot {slot} '{ch.Name}' is not a just-created character: {string.Join("; ", problems)}");
+        return Capture(savePath, slot) with
+        {
+            Kind = KindFresh,
+            Notes = ["a just-created DS3 character: the starting point of characters made in the launcher. It holds the player's SteamID, so it is kept in the launcher folder and never bundled or shared"],
+        };
+    }
+
     /// <summary>Captures slot <paramref name="slot"/> (0-9) as a copy (Kind "copy"): any character, for a restore.</summary>
     public SlotTemplate Capture(string savePath, int slot)
     {

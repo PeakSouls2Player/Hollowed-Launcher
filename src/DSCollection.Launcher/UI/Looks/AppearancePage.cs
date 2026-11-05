@@ -55,6 +55,9 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
 
     public AppearancePage() : this(null!, null!) { }
 
+    /// <summary>"New character": the owner opens the launcher's character creator.</summary>
+    public event Action? NewCharacterRequested;
+
     /// <summary>Asked when the page saved a look, so the other pages read the save again.</summary>
     public event Action? Saved;
 
@@ -106,6 +109,10 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         }
         tabs.AddChild(Ui.Spacer());
         tabs.AddChild(new PadGlyph { Button = PadButton.Y, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        var fresh = new Button { Text = "New character", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
+            TooltipText = "Make a new shared hero in the launcher (the current one is archived)" };
+        fresh.Pressed += () => NewCharacterRequested?.Invoke();
+        tabs.AddChild(fresh);
         right.AddChild(tabs);
         right.AddChild(Ui.Rule(0));
 
