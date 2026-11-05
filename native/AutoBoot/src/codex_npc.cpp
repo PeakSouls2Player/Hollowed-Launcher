@@ -7,8 +7,10 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "codex_link.h"
@@ -810,46 +812,82 @@ void DsrTick(GameId game, ULONGLONG now) {
 
 // ---- DS2 (codex_npc.h): resting, by the bonfire's own menu. Render thread only.
 
-// FeGroupTestBonfireTop (vtable exe+0x10ba4b8, 42 slots) is the menu a lit bonfire opens. Its methods run only while it
-// opens (run 13: "resting" for 0.6 s, then nothing with the menu still up), and several instances live at once: run 14's
-// dumps show the menu's own ones carry 0x2a at +8 and a state at +0x58 (3 while the menu is up, 5 after it closed),
-// while the one the last call ran on was a template (+8 = 0, state 0). So every instance launcher_entry reports is kept
-// (while its vtable is still the class's), and resting lasts while one with 0x2a at +8 reads state 3.
+// FeGroupTestBonfireTop (vtable exe+0x10ba4b8, 42 slots) is the menu a lit bonfire opens. Several instances live at once:
+// the menu's own carry 0x2a at +8 and a state at +0x58 (3 while the menu is up, 5 after it closed; runs 13-14), but
+// launcher_entry only ever reports a template (+8 = 0, state 0) that the opening calls run on (runs 14-15). So a call on
+// the class (the menu opening) starts a scan of the game's private memory for the class's vtable on a worker thread
+// (about 0.5 s, as codex_probe's dump scan); the 0x2a instances it finds are kept while their vtable stays, and resting
+// lasts while one reads state 3.
 constexpr const char* kDs2BonfireMenu = "FeGroupTestBonfireTop";
 constexpr uintptr_t kDs2BonfireKind = 0x8, kDs2BonfireState = 0x58;
 constexpr uint32_t kDs2BonfireMenuKind = 0x2a;
 constexpr int32_t kDs2BonfireOpen = 3;
+constexpr ULONGLONG kDs2RescanMs = 3000;
 std::atomic<bool> g_ds2Resting{false};
+std::mutex g_ds2ScanMutex;
+std::vector<uintptr_t> g_ds2Found;  // guarded by g_ds2ScanMutex
+std::atomic<bool> g_ds2Scanning{false};
+
+// Worker thread: every object in private read-write memory whose first qword is vtable and +8 is the menu's kind.
+void Ds2Scan(uintptr_t vtable) {
+    std::vector<uintptr_t> found;
+    std::vector<uintptr_t> chunk(0x10000 / 8);
+    uint8_t* cursor = reinterpret_cast<uint8_t*>(0x10000);
+    uint8_t* const top = reinterpret_cast<uint8_t*>(0x7FFFFFFF0000);
+    while (cursor < top && found.size() < 32) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(cursor, &mbi, sizeof(mbi))) break;
+        auto start = static_cast<uint8_t*>(mbi.BaseAddress);
+        auto stop = start + mbi.RegionSize;
+        if (mbi.State == MEM_COMMIT && (mbi.Protect & 0xFF) == PAGE_READWRITE && !(mbi.Protect & PAGE_GUARD) &&
+            mbi.Type == MEM_PRIVATE) {
+            for (uint8_t* at = start; at < stop; at += 0x10000) {
+                size_t len = static_cast<size_t>(stop - at) < 0x10000 ? static_cast<size_t>(stop - at) : 0x10000;
+                if (!SafeRead(at, chunk.data(), len)) continue;
+                for (size_t i = 0; i + 1 < len / 8; i++)
+                    if (chunk[i] == vtable && static_cast<uint32_t>(chunk[i + 1]) == kDs2BonfireMenuKind)
+                        found.push_back(reinterpret_cast<uintptr_t>(at) + i * 8);
+            }
+        }
+        cursor = stop > cursor ? stop : cursor + 0x1000;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_ds2ScanMutex);
+        g_ds2Found = std::move(found);
+    }
+    g_ds2Scanning.store(false);
+}
 
 void Ds2Tick(ULONGLONG now) {
-    static std::set<uintptr_t> seen;
+    static std::set<uintptr_t> kept;
     static uintptr_t vtable = 0;
+    static ULONGLONG lastScan = 0;
     static int32_t lastState = -2;
     static bool resting = false;
-    for (uintptr_t m : entry::ActiveObjects(kDs2BonfireMenu, now)) {
-        uintptr_t vt = 0;
-        if (!ReadPtr(m, vt) || (vtable && vt != vtable)) continue;
-        vtable = vt;
-        if (seen.insert(m).second) {
-            int32_t kind = 0;
-            ReadI32(m + kDs2BonfireKind, kind);
-            Log("codex link: npc (ds2): bonfire menu object %p (+8 = 0x%x; %zu kept)", reinterpret_cast<void*>(m), kind,
-                seen.size());
-        }
+    uintptr_t called = entry::ActiveObject(kDs2BonfireMenu, now);
+    if (called && !vtable) ReadPtr(called, vtable);
+    if (called && vtable && !g_ds2Scanning.load() && now - lastScan > kDs2RescanMs) {
+        lastScan = now;
+        g_ds2Scanning.store(true);
+        std::thread(Ds2Scan, vtable).detach();
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_ds2ScanMutex);
+        for (uintptr_t m : g_ds2Found)
+            if (kept.insert(m).second)
+                Log("codex link: npc (ds2): bonfire menu instance %p (%zu kept)", reinterpret_cast<void*>(m), kept.size());
+        g_ds2Found.clear();
     }
     int32_t state = -1;
-    for (auto it = seen.begin(); it != seen.end();) {
+    for (auto it = kept.begin(); it != kept.end();) {
         uintptr_t vt = 0;
-        int32_t kind = 0;
-        int32_t s = -1;
-        if (!ReadPtr(*it, vt) || vt != vtable) {
-            it = seen.erase(it);
+        int32_t kind = 0, s = -1;
+        if (!ReadPtr(*it, vt) || vt != vtable || !ReadI32(*it + kDs2BonfireKind, kind) ||
+            static_cast<uint32_t>(kind) != kDs2BonfireMenuKind) {
+            it = kept.erase(it);
             continue;
         }
-        if (ReadI32(*it + kDs2BonfireKind, kind) && static_cast<uint32_t>(kind) == kDs2BonfireMenuKind &&
-            ReadI32(*it + kDs2BonfireState, s) &&
-            (state < 0 || s == kDs2BonfireOpen))
-            state = s;
+        if (ReadI32(*it + kDs2BonfireState, s) && (state < 0 || s == kDs2BonfireOpen)) state = s;
         ++it;
     }
     if (state != lastState) {
