@@ -5,6 +5,7 @@
 #include <cstring>
 #include <mutex>
 
+#include "games.h"
 #include "imgui.h"
 #include "input.h"
 #include "log.h"
@@ -55,7 +56,16 @@ const Config& Settings() {
             c.key = VK_F1 + atoi(key.c_str() + 1) - 1;
         else if (WORD vk = keyboard::ParseKey(key))
             c.key = vk;
-        float x = static_cast<float>(atof(IniString(L"x", "-1").c_str()));
+        // DSR (codex-links run 11): DS3's places put the NPC plate on DSR's HP bar and the item plate over the page
+        // title. Item: right of "Inventory" / "Equipment" (titles end at x 0.235). NPC: centred just above the talk's
+        // line of text, clear of the HUD slots, the bars and the soul counter.
+        if (DetectGame() == GameId::Dsr) {
+            c.itemX = 0.26f;
+            c.itemY = 0.112f;
+            c.npcX = 0.435f;
+            c.npcY = 0.855f;
+        }
+        float x =static_cast<float>(atof(IniString(L"x", "-1").c_str()));
         float y = static_cast<float>(atof(IniString(L"y", "-1").c_str()));
         if (x >= 0 && x <= 1) c.x = x;
         if (y >= 0 && y <= 1) c.y = y;

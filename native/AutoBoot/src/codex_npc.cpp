@@ -778,18 +778,21 @@ void DsrTick(GameId game, ULONGLONG now) {
     }
     int32_t line = DsrLine();
     std::vector<int32_t> list = DsrList();
-    if (line != lastLine) {
-        if (line >= 0) {
-            const char* s = DsrSpeaker(line);
-            Log("codex link: npc line %d (%s) \"%s\"", line, s ? s : "no known speaker",
-                DsrText(kDsrTalkFmg, kDsrTalkFmgAlt, line).c_str());
-            if (t && s && s != speaker) {
-                speaker = s;
-                Log("codex link: npc latch \"%s\" (line %d)", s, line);
-            }
-        }
+    // The field flickers to -1 between redraws of the same line (run 11), so only a new id counts.
+    if (line >= 0 && line != lastLine) {
+        const char* s = DsrSpeaker(line);
+        Log("codex link: npc line %d (%s) \"%s\"", line, s ? s : "no known speaker",
+            DsrText(kDsrTalkFmg, kDsrTalkFmgAlt, line).c_str());
         lastLine = line;
     }
+    if (line >= 0 && t && line == lastLine) {
+        const char* s = DsrSpeaker(line);
+        if (s && s != speaker) {
+            speaker = s;
+            Log("codex link: npc latch \"%s\" (line %d)", s, line);
+        }
+    }
+    if (!t && !talking) lastLine = -1;
     if (talking && list != lastList) {
         std::string items;
         for (int32_t id : list)
