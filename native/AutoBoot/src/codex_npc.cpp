@@ -810,31 +810,47 @@ void DsrTick(GameId game, ULONGLONG now) {
 
 // ---- DS2 (codex_npc.h): resting, by the bonfire's own menu. Render thread only.
 
-// FeGroupTestBonfireTop (vtable exe+0x10ba4b8, 42 slots) is the menu a lit bonfire opens. launcher_entry watches it as
-// an object class, but its methods run only while it opens (run 13: "resting" for 0.6 s, then nothing with the menu
-// still up). Run 13's dumps (menu open, open, closed) show the group's state at +0x58: 3 while the menu is up, 5 after
-// it closed. So the object its methods ran on is kept, and resting lasts while its +0x58 reads 3 and its vtable is
-// still the class's.
+// FeGroupTestBonfireTop (vtable exe+0x10ba4b8, 42 slots) is the menu a lit bonfire opens. Its methods run only while it
+// opens (run 13: "resting" for 0.6 s, then nothing with the menu still up), and several instances live at once: run 14's
+// dumps show the menu's own ones carry 0x2a at +8 and a state at +0x58 (3 while the menu is up, 5 after it closed),
+// while the one the last call ran on was a template (+8 = 0, state 0). So every instance launcher_entry reports is kept
+// (while its vtable is still the class's), and resting lasts while one with 0x2a at +8 reads state 3.
 constexpr const char* kDs2BonfireMenu = "FeGroupTestBonfireTop";
-constexpr uintptr_t kDs2BonfireState = 0x58;
+constexpr uintptr_t kDs2BonfireKind = 0x8, kDs2BonfireState = 0x58;
+constexpr uint32_t kDs2BonfireMenuKind = 0x2a;
 constexpr int32_t kDs2BonfireOpen = 3;
 std::atomic<bool> g_ds2Resting{false};
 
 void Ds2Tick(ULONGLONG now) {
-    static uintptr_t menu = 0, vtable = 0;
-    static int32_t lastState = -1;
+    static std::set<uintptr_t> seen;
+    static uintptr_t vtable = 0;
+    static int32_t lastState = -2;
     static bool resting = false;
-    if (uintptr_t m = entry::ActiveObject(kDs2BonfireMenu, now); m && m != menu) {
-        menu = m;
-        vtable = 0;
-        ReadPtr(m, vtable);
-        Log("codex link: npc (ds2): bonfire menu object %p", reinterpret_cast<void*>(m));
+    for (uintptr_t m : entry::ActiveObjects(kDs2BonfireMenu, now)) {
+        uintptr_t vt = 0;
+        if (!ReadPtr(m, vt) || (vtable && vt != vtable)) continue;
+        vtable = vt;
+        if (seen.insert(m).second) {
+            int32_t kind = 0;
+            ReadI32(m + kDs2BonfireKind, kind);
+            Log("codex link: npc (ds2): bonfire menu object %p (+8 = 0x%x; %zu kept)", reinterpret_cast<void*>(m), kind,
+                seen.size());
+        }
     }
     int32_t state = -1;
-    uintptr_t vt = 0;
-    if (menu && (!ReadPtr(menu, vt) || vt != vtable || !ReadI32(menu + kDs2BonfireState, state))) {
-        menu = 0;
-        state = -1;
+    for (auto it = seen.begin(); it != seen.end();) {
+        uintptr_t vt = 0;
+        int32_t kind = 0;
+        int32_t s = -1;
+        if (!ReadPtr(*it, vt) || vt != vtable) {
+            it = seen.erase(it);
+            continue;
+        }
+        if (ReadI32(*it + kDs2BonfireKind, kind) && static_cast<uint32_t>(kind) == kDs2BonfireMenuKind &&
+            ReadI32(*it + kDs2BonfireState, s) &&
+            (state < 0 || s == kDs2BonfireOpen))
+            state = s;
+        ++it;
     }
     if (state != lastState) {
         Log("codex link: npc (ds2): bonfire menu state %d", state);
