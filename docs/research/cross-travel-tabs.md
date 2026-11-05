@@ -126,3 +126,9 @@ rule then in force wanted a rewritten save open before `STAGE menus`. With the l
 1 s after the DLL loads, before DS3 reads its save at the title, so the watchdog closed DS3. Michael's live saves were
 unchanged. The DS3 deadline needs to move to `STAGE loading` (with the live-file guard), or dscboot needs to log every
 `.sl2` open, rewritten or not, so the watchdog can act on a missed one.
+
+Second run, 2026-11-04 20:12 (dll 5f1d749, which logs every `.sl2` open it does not redirect): also stopped at row 1.
+The rule had moved to "a rewritten save open before `STAGE loading`", but DS3 raises its loading flag at the title
+about 2.5 s after the first press, before it opens its save. dscboot logged no save open at all, so the watchdog
+closed DS3. Live saves were unchanged. The deadline that fits DS3 is `STAGE world`. The protection then rests on
+`required = 1`, the kill on any un-redirected write, and the live-file guard.
