@@ -90,15 +90,21 @@ void OwnSend() {
 bool Quiet(DWORD quietMs) {
     LASTINPUTINFO li{sizeof(li)};
     if (!GetLastInputInfo(&li)) return false;
-    bool silent = false, quiet = false;
+    bool silent = false, quiet = false, injected = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         quiet = g_tracker.Quiet(GetTickCount(), quietMs, li.dwTime, &silent);
+        injected = silent && g_tracker.InjectedNear(li.dwTime, 100);
     }
     static DWORD lastSaid = 0;
     if (silent && GetTickCount() - lastSaid > 5000) {
         lastSaid = GetTickCount();
-        Log("realinput: hook silent but system input seen (last input %lu ms ago, not ours); refused", GetTickCount() - li.dwTime);
+        // Both refuse. The hook heard an injected event at that time: another program's SendInput (the hook is alive);
+        // otherwise it heard nothing at all: it may have been dropped.
+        if (injected)
+            Log("realinput: injected input from another program %lu ms ago (not ours); refused", GetTickCount() - li.dwTime);
+        else
+            Log("realinput: hook silent but system input seen (last input %lu ms ago, not ours); refused", GetTickCount() - li.dwTime);
     }
     return quiet;
 }

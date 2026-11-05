@@ -59,6 +59,9 @@ int main() {
     CHECK(!d.Quiet(21000, q, 20900, &silent) && silent);  // 900 ms after ours, unseen by the hook
     CHECK(!d.Quiet(29000, q, 20900, &silent) && silent);  // still within 10 s of it
     CHECK(d.Quiet(31000, q, 20900, &silent) && !silent);  // 10 s later: quiet again
+    // The hook heard an injected event at that time (another program's SendInput): still refused; told apart for the log.
+    d.OnEvent(true, 40000);
+    CHECK(!d.Quiet(40500, q, 40000, &silent) && silent && d.InjectedNear(40000, 100) && !d.InjectedNear(39000, 100));
     // No send of ours at all, and recent system input the hook did not see: refused.
     Tracker e;
     e.SetActive(true, 0);

@@ -14,9 +14,20 @@ class Tracker {
 public:
     // A low-level event at `tick` (the hook's event time, GetTickCount's clock).
     void OnEvent(bool injected, DWORD tick) {
-        if (injected) return;
+        if (injected) {
+            lastInjected_ = tick;
+            injectedSeen_ = true;
+            return;
+        }
         lastReal_ = tick;
         seen_ = true;
+    }
+    // The hook heard an injected event (anyone's SendInput) within tolMs of `tick`: input GetLastInputInfo shows then
+    // came from a program, the hook is alive. Only for the log; Quiet refuses either way.
+    bool InjectedNear(DWORD tick, DWORD tolMs) const {
+        if (!injectedSeen_) return false;
+        int d = static_cast<int>(tick - lastInjected_);
+        return d <= static_cast<int>(tolMs) && -d <= static_cast<int>(tolMs);
     }
     // The hook started (or stopped) at `tick`: input before it is unknown, so the first quietMs after it never read quiet.
     void SetActive(bool active, DWORD tick) {
@@ -53,6 +64,8 @@ private:
     bool active_ = false;
     bool seen_ = false;
     bool ownSeen_ = false;
+    bool injectedSeen_ = false;
+    DWORD lastInjected_ = 0;
     DWORD since_ = 0;
     DWORD lastReal_ = 0;
     DWORD lastOwn_ = 0;
