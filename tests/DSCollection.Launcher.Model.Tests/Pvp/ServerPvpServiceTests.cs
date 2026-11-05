@@ -133,4 +133,41 @@ public sealed class ServerPvpServiceTests : IDisposable
         Assert.Contains("No lobby", a.Notice);
         Assert.False(a.JoinLobby("abc", Loadout.Own));
     }
+
+    sealed class FakeLoader(MatchLoadStep reach, string? problem) : IMatchLoader
+    {
+        public MatchPlan? Plan;
+        public async Task RunAsync(MatchPlan plan, IProgress<MatchLoadStep> progress, CancellationToken ct)
+        {
+            Plan = plan;
+            foreach (var step in MatchLoadSteps.Order.TakeWhile(s => s <= reach)) { progress.Report(step); await Task.Yield(); }
+            if (problem != null) throw new MatchLoadException(reach, problem);
+        }
+    }
+
+    [Fact]
+    public async Task A_started_match_runs_the_loader_and_shows_where_it_stopped()
+    {
+        var a = await Player(A, "Ann");
+        var b = await Player(B, "Bea");
+        var hostLoader = new FakeLoader(MatchLoadStep.Entering, null);
+        var guestLoader = new FakeLoader(MatchLoadStep.Joining, "Joining isn't built yet.");
+        a.Loader = hostLoader;
+        b.Loader = guestLoader;
+
+        a.CreateLobby(new LobbySettings { ModeId = "duel", ArenaId = "ds3-high-wall" }, Loadout.Own);
+        await Until(() => a.Lobby != null);
+        b.JoinLobby(a.Lobby!.Code, Loadout.Own);
+        await Until(() => a.Lobby?.Players.Count == 2);
+        b.SetReady(true);
+        await Until(() => a.Lobby?.StartBlocker() is null);
+        a.Start();
+
+        await Until(() => a.Load?.Step == MatchLoadStep.Entering && b.Load?.Problem != null);
+        Assert.Null(a.Load!.Problem);
+        Assert.True(hostLoader.Plan!.IsHost);
+        Assert.False(guestLoader.Plan!.IsHost);
+        Assert.Equal(MatchLoadStep.Joining, b.Load!.Step);
+        Assert.Equal("Joining isn't built yet.", b.Load.Problem);
+    }
 }

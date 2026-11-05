@@ -42,6 +42,10 @@ public sealed class ServerPvpService : IPvpService
     public PvpMatchStart? Match { get; private set; }
     public string LocalId { get; }
 
+    /// <summary>Takes a started match into the game; null leaves the match at its first loading step (no game here).</summary>
+    public IMatchLoader? Loader { get; set; }
+    CancellationTokenSource? _loadCts;
+
     public ServerPvpService(Func<CancellationToken, Task<PvpSocket>> connect, string localSteamId, string name, int tier, int level)
     {
         _connect = connect;
@@ -135,8 +139,9 @@ public sealed class ServerPvpService : IPvpService
                     Match = m;
                     Search = null;
                     Load = new MatchLoad(Lobby!, ArenaCatalog.ById(m.Arena), MatchLoadStep.Mounting,
-                        "The arena loader comes next: the server started the match, but no game is launched yet.");
+                        Loader is null ? "The arena loader comes next: the server started the match, but no game is launched yet." : null);
                     Stage = PvpStage.Loading;
+                    if (Loader is { } loader && MatchPlan.For(m, LocalId) is { } plan) _ = RunLoaderAsync(loader, plan, m.MatchId);
                     break;
                 case PvpEventKind.Error:
                     Notice = e.Message;
@@ -285,7 +290,41 @@ public sealed class ServerPvpService : IPvpService
     public void Start() => Send(new PvpCommand(PvpCommandKind.Start));
 
     /// <summary>Until the server has a way back from a started match, backing out leaves the lobby.</summary>
-    public void CancelLoad() => LeaveLobby();
+    public void CancelLoad()
+    {
+        Interlocked.Exchange(ref _loadCts, null)?.Cancel();
+        LeaveLobby();
+    }
+
+    async Task RunLoaderAsync(IMatchLoader loader, MatchPlan plan, string matchId)
+    {
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        Interlocked.Exchange(ref _loadCts, cts)?.Cancel();
+        // The step (and any problem) belongs to this match only: a later match or leaving the lobby wins.
+        void Set(Func<MatchLoad, MatchLoad> change)
+        {
+            lock (_gate)
+            {
+                if (Match?.MatchId != matchId || Load is not { } load) return;
+                Load = change(load);
+            }
+            Changed?.Invoke();
+        }
+        try
+        {
+            await Task.Yield();
+            await loader.RunAsync(plan, new SyncProgress(step => Set(l => l with { Step = step })), cts.Token);
+        }
+        catch (MatchLoadException e) { Set(l => l with { Step = e.Step, Problem = e.Message }); }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { Set(l => l with { Problem = "The match couldn't load: " + e.Message }); }
+    }
+
+    /// <summary>An IProgress that reports on the calling thread (Progress&lt;T&gt; posts to a context the service lacks).</summary>
+    sealed class SyncProgress(Action<MatchLoadStep> report) : IProgress<MatchLoadStep>
+    {
+        public void Report(MatchLoadStep value) => report(value);
+    }
 
     /// <summary>One Opus packet of your voice to the lobby (everyone, or your team).</summary>
     public void SendVoice(byte[] opus, bool teamOnly)
