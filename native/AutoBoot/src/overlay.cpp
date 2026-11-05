@@ -349,6 +349,9 @@ static bool InitImGui(IDXGISwapChain* chain) {
         // Each game's own menu art (menu_style.h): [overlay] menu_style_dir, written by the launcher for Collection play.
         wchar_t dir[MAX_PATH] = {};
         GetPrivateProfileStringW(L"overlay", L"menu_style_dir", L"", dir, MAX_PATH, SiblingPath(L"dscboot.ini").c_str());
+        // A test boot is not Collection play: its dscboot-local.ini may name a cache instead.
+        if (!dir[0])
+            GetPrivateProfileStringW(L"overlay", L"menu_style_dir", L"", dir, MAX_PATH, SiblingPath(L"dscboot-local.ini").c_str());
         menu_style::Init(dir, g_device);
     }
     {
