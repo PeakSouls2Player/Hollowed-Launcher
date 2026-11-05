@@ -1530,6 +1530,26 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         check(!entry::IsOpen() && !g_entryShown.load(), "ctx: still no signal once the field reads closed");
     }
 
+    // A child page over the start menu hides the plate, and B back to the top page shows it again ([launcher_entry]
+    // <game>_cover_classes; codex-links run 1: the plate stayed over DS3's Inventory). Right, then A: the second item
+    // (DS3 Inventory); any child page counts.
+    if (entry::HasCover() && !ctxField && !entry::FakeMenu()) {
+        if (check(openMenu() && WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the start menu opens, the plate is drawn")) {
+            GamePadPress(0x0008);  // right
+            Sleep(300);
+            GamePadPress(0x1000);  // A
+            check(WaitUntil([] { return entry::Covered(); }, 3000), "child page: Inventory opens over the start menu and reads as a child page");
+            check(WaitUntil([] { return !g_entryShown.load(); }, 1500) && entry::IsOpen(),
+                  "child page: the plate is hidden under it (the start menu still reads open)");
+            t.TakeShot("entry-child-page");
+            GamePadPress(0x2000);  // B: back to the top page
+            check(WaitUntil([] { return !entry::Covered(); }, 3000), "child page: B goes back to the start menu's top page");
+            check(WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the plate is drawn again on the top page");
+            t.TakeShot("entry-child-back");
+        }
+        closeMenu();
+    }
+
     Sleep(2000);
     check(!entry::IsOpen() && !g_entryShown.load(), "back in the world: no start menu signal, no plate");
     xinput::SetPresent(false);

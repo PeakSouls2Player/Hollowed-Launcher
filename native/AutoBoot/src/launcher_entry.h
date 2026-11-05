@@ -22,7 +22,11 @@ namespace autoboot {
 //   ds3_travel_classes / dsr_travel_classes / ds2_travel_classes   the game's own bonfire travel menu, watched the same
 //                         way (DS3 WarpSelectDialog@AppMenu, DSR FrpgMenuDlgWarp@NS_FRPG; DS2 none yet: its
 //                         FeGroupTestBonfireTransition* classes are in ds2_probe until a slot run picks one)
-//   ds3_travel_slots / dsr_travel_slots / ds2_travel_slots   only these slots of the travel classes count (empty:
+//   ds3_cover_classes / dsr_cover_classes / ds2_cover_classes   the start menu's child pages (Inventory, Equipment,
+//                         Status...): while one runs the top window still ticks under it, but the plate hides
+//                         (DS3 EquipTopMenuWindow, GaitemInventoryMenu, ...; DSR FrpgMenuDlgEquipment, ...; DS2
+//                         FeGroupInGameMenuEquipTop). Empty: off
+//   ds3_travel_slots / dsr_travel_slots / ds2_travel_slots  only these slots of the travel classes count (empty:
 //                         all but ignore_slots)
 //   ds3_travel_latch / dsr_travel_latch / ds2_travel_latch = 0   1: the travel signal opens only within 3 s of a
 //                         confirm (pad A, Enter or E) our hooks saw, and closes when the signal itself does
@@ -52,6 +56,7 @@ struct Config {
     std::string classes;
     std::string probeClasses;
     std::string travelClasses;  // <game>_travel_classes: the game's own bonfire travel menu (TravelMenuOpen)
+    std::string coverClasses;   // <game>_cover_classes: the start menu's child pages (Covered)
     std::string field;  // <game>_field: "mask:<hex>", a field signal instead of call counts (DS2; off by default)
     std::string ignoreSlots = "0";
     std::string onlySlots;  // <game>_slots: only these vtable slots count (empty: all but ignore_slots)
@@ -68,14 +73,19 @@ const Config& Settings(GameId game);
 void Install(GameId game);
 
 // Render thread, every frame: the start menu is open now (and the signal has been seen to go
-// quiet at least once, so a class that runs all the time never takes over the pad button).
+// quiet at least once, so a class that runs all the time never takes over the pad button), and its top page is the
+// active one (no child page: Covered).
 bool MenuOpen(ULONGLONG now);
 
 // Overlay thread: the probe's once-a-second log (only with probe = 1).
 void ProbeTick(ULONGLONG now);
 
-// The start menu counted as open on the last frame (any thread).
+// The start menu counted as open on the last frame (any thread), whatever page of it is active.
 bool IsOpen();
+// A child page (<game>_cover_classes) was up on the last frame: MenuOpen is false then (any thread).
+bool Covered();
+// A child page class is watched for this game.
+bool HasCover();
 
 // The game's own bonfire travel (warp) menu is up, read by its classes' calls like the start menu ([launcher_entry]
 // <game>_travel_classes). Any thread; the overlay's frame updates it (TravelTick). The cross-game travel pages

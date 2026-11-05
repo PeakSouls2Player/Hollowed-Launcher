@@ -51,6 +51,24 @@ const char* DefaultTravel(GameId game) {
     }
 }
 
+// The start menu's child pages: while one of them runs, the top window still ticks under it but is not the active
+// page, so the plate hides (codex-links run 1, 2026-11-05: the plate stayed over DS3's Inventory and Equipment). DS3:
+// none of them ran while only NewIngameTopMenuWindow was up (probe 2026-11-04, EquipTopMenuWindow and
+// PlayerStatusMenu). DS2: FeGroupInGameMenuEquipTop called once as the menu opened, then nothing (slot probe
+// 2026-11-04). DSR: by name only (its start menu has not opened in a test yet).
+const char* DefaultCover(GameId game) {
+    switch (game) {
+        case GameId::Ds3:
+            return "EquipTopMenuWindow@AppMenu,GaitemInventoryMenu@AppMenu,PlayerStatusMenu@AppMenu,MagicEquipMenu@AppMenu,"
+                   "GestureMenu@AppMenu,OptionSettingTopDialog@AppMenu,GaitemSelectMenu@AppMenu";
+        case GameId::Dsr:
+            return "FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgIngameStatus@NS_FRPG,"
+                   "FrpgMenuDlgGesture@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG";
+        case GameId::Ds2: return "FeGroupInGameMenuEquipTop";
+        default: return "";
+    }
+}
+
 const char* DefaultProbe(GameId game) {
     switch (game) {
         case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu,FrpgMenuDlgWarp@NS_SPRJ,FrpgMenuDlgWarpPlate@NS_SPRJ";
@@ -114,6 +132,11 @@ struct Watched {
     std::string name;
     bool counts = false;  // a start menu class (false: logged by the probe only)
     bool travel = false;  // a travel menu class (TravelMenuOpen)
+    bool cover = false;   // a start menu child page (Covered)
+    // Covered's state, render thread only.
+    uint64_t coverTotal = 0;
+    ULONGLONG coverLast = 0, coverSince = 0;
+    bool coverQuiet = false;
     uintptr_t vtable = 0;
     int slots = 0;
     std::atomic<uint64_t>* counters = nullptr;  // one per slot, bumped by the thunks
@@ -300,6 +323,7 @@ const Config& Settings(GameId game) {
     c.classes = IniString((key + L"_classes").c_str(), DefaultClasses(game));
     c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
     c.travelClasses = IniString((key + L"_travel_classes").c_str(), DefaultTravel(game));
+    c.coverClasses = IniString((key + L"_cover_classes").c_str(), DefaultCover(game));
     c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
     const bool ds2 = game == GameId::Ds2;
@@ -457,6 +481,7 @@ void Install(GameId game) {
         w->name = name;
         w->counts = counts;
         w->travel = role == 2;
+        w->cover = role == 3;
         w->vtable = FindVtable(regions, base, name);
         if (!w->vtable) {
             Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
@@ -466,12 +491,13 @@ void Install(GameId game) {
         bool ok = Wrap(*w, regions);
         Log("launcher_entry: %s: vtable exe+0x%llx, %d slots, %s%s", name.c_str(),
             (unsigned long long)(w->vtable - base), w->slots, ok ? "watched" : "NOT wrapped",
-            counts ? " (start menu)" : role == 2 ? " (travel menu)" : " (probe only)");
+            counts ? " (start menu)" : role == 2 ? " (travel menu)" : role == 3 ? " (start menu child page)" : " (probe only)");
         if (ok) g_watched.push_back(w);
     };
     ULONGLONG t0 = GetTickCount64();
     for (const auto& n : Split(c.classes)) add(n, 1);
     for (const auto& n : Split(c.travelClasses)) add(n, 2);
+    for (const auto& n : Split(c.coverClasses)) add(n, 3);  // before the probe's: a class is wrapped once
     if (c.probe)
         for (const auto& n : Split(c.probeClasses)) add(n, 0);
     // DS2: the menu scene is watched for its object (the child groups' active bytes, FieldTick) whenever the probe or
@@ -523,7 +549,52 @@ bool Latched(bool raw, ULONGLONG now) {
     return open;
 }
 
+std::atomic<bool> g_covered{false};
+
+// A child page of the start menu is up: a cover class's calls ran in the last hold_ms, for at least 150 ms in a row
+// (a single call as the start menu opens is not a page), and the class has been quiet once since install (one that
+// runs in the world is never trusted).
+bool CoverTick(ULONGLONG now) {
+    bool covered = false;
+    for (auto* w : g_watched) {
+        if (!w->cover) continue;
+        uint64_t total = 0;
+        for (int i = 0; i < w->slots; i++)
+            if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+        if (total != w->coverTotal) {
+            if (now - w->coverLast >= g_config.holdMs) w->coverSince = now;
+            w->coverTotal = total;
+            w->coverLast = now;
+        }
+        bool active = w->coverLast && now - w->coverLast < g_config.holdMs;
+        if (!w->coverQuiet && now - (w->coverLast ? w->coverLast : g_installedAt) >= 1500) w->coverQuiet = true;
+        if (w->coverQuiet && active && now - w->coverSince >= 150) covered = true;
+    }
+    if (covered != g_covered.exchange(covered))
+        Log("launcher_entry: start menu child page %s", covered ? "open (plate hidden)" : "closed");
+    return covered;
+}
+
+bool MenuSignal(ULONGLONG now);
+
+// The plate's signal: the start menu is open and it is the active page.
 bool MenuOpen(ULONGLONG now) {
+    bool open = MenuSignal(now);
+    bool covered = CoverTick(now);
+    return open && !covered;
+}
+
+bool Covered() { return g_covered.load(); }
+
+bool HasCover() {
+    if (!g_ready) return false;
+    for (auto* w : g_watched)
+        if (w->cover) return true;
+    return false;
+}
+
+// The start menu is open (IsOpen), whatever page of it is active.
+bool MenuSignal(ULONGLONG now) {
     if (!g_ready) return false;
     if (FakeMenu()) {
         bool fake = g_fakeOpen.load();
