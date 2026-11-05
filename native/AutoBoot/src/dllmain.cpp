@@ -243,6 +243,7 @@ static void AfterWorldTaps() {
     }
     int n = 0;
     ULONGLONG next = GetTickCount64();
+    const bool isDsr = DetectGame() == GameId::Dsr;
     // false when the game is closing
     auto Run = [&](const std::vector<Tap>& series) {
         for (const auto& t : series) {
@@ -252,6 +253,9 @@ static void AfterWorldTaps() {
             n++;
             ULONGLONG pressed = GetTickCount64();
             next = pressed + (t.waitMs >= 0 ? static_cast<DWORD>(t.waitMs) : gap);
+            // DSR acts on its pad and keys in the world only after WM_ACTIVATE (embed.h ActivateQuietly, 101be96); a kit run
+            // has no launcher to adopt the window, so each press is preceded by the quiet activation the self-test uses.
+            if (isDsr && overlay::GameWindow()) embed::ActivateQuietly(overlay::GameWindow(), "after_world press");
             if (t.key) {
                 unsigned long r0 = 0, f0 = 0, k0 = 0, r1 = 0, f1 = 0, k1 = 0;
                 gamegate::BootStats(r0, f0, k0);
