@@ -278,15 +278,21 @@ std::string OfferedCalls() {
     return "";
 }
 
+std::string g_litRaw;
+std::string BonfireLitRaw() { return g_litRaw; }
+
 int BonfireLit(int id, uint32_t flag) {
     if (g_game == GameId::Dsr) {
         int state = dsr::BonfireState(id);
+        g_litRaw = state == -1 ? "state -1 (not in NetBonfireDb)" : state <= -2 ? "NetBonfireDb unreadable" : "state " + std::to_string(state);
         return state <= -2 ? -1 : (state >= 10 ? 1 : 0);
     }
     if (g_game == GameId::Ds2) {
         int level = ds2::Level(id);
+        g_litRaw = "level " + std::to_string(level);
         return level < 0 ? -1 : (level > 0 ? 1 : 0);
     }
+    g_litRaw = "flag " + std::to_string(flag);
     if (flag) return EventFlag(flag);
     return -1;
 }

@@ -19,6 +19,7 @@ struct PageView {
     std::vector<Row> rows;        // another game's page: its lit bonfires by area
     int selected = -1;            // a bonfire id
     ImVec2 list0, list1;          // the game's travel list area, in pixels
+    ImVec2 display{0, 0};         // the screen: the page stays inside it (0: no clamp)
 };
 
 // The strip (DS1 | DS2 | DS3 on the list's top edge) and, off the native page, the page over the list area: the game's

@@ -34,6 +34,9 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
         const ImVec2 s0(v.list0.x, v.list0.y - stripH - 6 * scale), s1(v.list1.x, v.list0.y - 6 * scale);
         const menu_style::Style* st = menu_style::Get(v.host == GameId::Dsr ? "dsr" : v.host == GameId::Ds2 ? "ds2" : "ds3");
         const menu_style::Sprite* header = st ? st->Find("header") : nullptr;
+        // An opaque band from the strip down to the list: the game's own tab strip under ours (DS3's LB / RB row in its
+        // Travel menu, cross-travel run 3) stays covered while the tabs show.
+        dl->AddRectFilled(s0, ImVec2(s1.x, v.list0.y), st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(0, 0, 0, 255));
         if (header) menu_style::Draw(dl, *header, s0, s1, scale);
         else plate::Panel(dl, g, s0, s1, scale);
         const float cy = (s0.y + s1.y) * 0.5f;
@@ -55,8 +58,13 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
     const menu_style::Style* st = menu_style::Get(v.page);
     const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
     const ImU32 headerCol = st && st->header ? st->header : text;
-    const ImVec2 l0 = v.list0, l1 = v.list1;
     const float k = scale;
+    const ImVec2 l0 = v.list0;
+    // Inside the screen with a margin (cross-travel run 3: at 1080p the page ran off the bottom); rows that do not fit
+    // scroll with the selection.
+    ImVec2 l1 = v.list1;
+    if (v.display.y > 0 && l1.y > v.display.y - 24 * k) l1.y = v.display.y - 24 * k;
+    if (v.display.x > 0 && l1.x > v.display.x - 24 * k) l1.x = v.display.x - 24 * k;
     // An opaque ground first: the host's own menu must not show through the page's translucent art (the style's
     // backdrop colour, made opaque, else black).
     dl->AddRectFilled(l0, l1, st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(0, 0, 0, 255));
@@ -113,10 +121,13 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
         };
         while (sel >= 0 && first < sel && !fits(first, sel)) first++;
         const menu_style::Sprite* select = st ? st->Find("select") : nullptr;
+        const float rowsTop = y;
+        int last = first - 1;
         for (int i = first; i < static_cast<int>(v.rows.size()); i++) {
             const Row& r = v.rows[i];
             float h = r.header ? areaH : rowH;
             if (y + h > bottom) break;
+            last = i;
             if (i == sel) {
                 ImVec2 a(l0.x + pad * 0.6f, y), b(l1.x - pad * 0.6f, y + h);
                 if (select && select->height > 30) {
@@ -132,6 +143,12 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
             dl->AddText(font, size, ImVec2(x, y + (h - size) * 0.5f), r.header ? dim : text, r.text.c_str());
             y += h;
         }
+        // More rows above or below the ones shown: small arrows at the right edge.
+        const float ax = l1.x - pad, as = 6 * k;
+        if (first > 0)
+            dl->AddTriangleFilled(ImVec2(ax - as, rowsTop + as * 1.5f), ImVec2(ax + as, rowsTop + as * 1.5f), ImVec2(ax, rowsTop), dim);
+        if (last < static_cast<int>(v.rows.size()) - 1)
+            dl->AddTriangleFilled(ImVec2(ax - as, bottom - as * 1.5f), ImVec2(ax + as, bottom - as * 1.5f), ImVec2(ax, bottom), dim);
     }
     dl->AddText(font, smallFs, ImVec2(l0.x + pad, l1.y - pad - smallFs * 1.2f), dim, "A / Enter  Travel      B / Esc  Back      LB / RB  Game");
 }

@@ -54,6 +54,9 @@ std::string WarpFailure();  // why the last WarpToBonfire returned false
 // DSR looks the bonfire id up in NetBonfireDb (state 10 or more), DS2 in its bonfire level
 // table (level above 0); both ignore `flag`.
 int BonfireLit(int id, uint32_t flag);
+// What the last BonfireLit read underneath, for the log: DSR "state N" (-1: not in NetBonfireDb), DS2 "level N",
+// DS3 "flag N".
+std::string BonfireLitRaw();
 
 // For the difficulty work: apply a SpEffect to the player. Not implemented yet.
 bool ApplySpEffect(int id);

@@ -387,10 +387,21 @@ static void WarpToBonfire(const Config& c, GameState& state) {
     const ULONGLONG start = GetTickCount64();
     calls::Init(state);  // DS3 needs its build anchor; DSR finds its calls by pattern
     if (!c.warpRaw && (c.warpFlag || state.Game() != GameId::Ds3)) {
-        int lit = calls::BonfireLit(c.warpBonfire, c.warpFlag);
+        // The lit state can read 0 on the very tick the world comes up (cross-travel run 3: DS2 bonfire 4650 read 0 at
+        // STAGE world, with the character in Majula): read it again every 250 ms for up to 5 s before refusing.
+        int lit = 0;
+        const ULONGLONG checkStart = GetTickCount64();
+        for (;;) {
+            lit = calls::BonfireLit(c.warpBonfire, c.warpFlag);
+            ULONGLONG waited = GetTickCount64() - checkStart;
+            Log("WARP lit check: %s bonfire %d reads %d (%s) after %llums", GameName(state.Game()), c.warpBonfire, lit,
+                calls::BonfireLitRaw().c_str(), waited);
+            if (lit == 1 || waited >= 5000 || ShuttingDown()) break;
+            Sleep(250);
+        }
         if (lit != 1) {
-            Log("WARP not-lit: bonfire %d, flag %lu reads %d; staying where the save put us", c.warpBonfire,
-                static_cast<unsigned long>(c.warpFlag), lit);
+            Log("WARP not-lit: bonfire %d, flag %lu reads %d after %llums; staying where the save put us", c.warpBonfire,
+                static_cast<unsigned long>(c.warpFlag), lit, GetTickCount64() - checkStart);
             return;
         }
     }

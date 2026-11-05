@@ -199,6 +199,7 @@ int wmain(int argc, wchar_t** argv) {
         v.selected = tabs.Selected();
         v.list0 = ImVec2(l[0] * w, l[1] * h);
         v.list1 = ImVec2(l[2] * w, l[3] * h);
+        v.display = ImVec2(float(w), float(h));
         travel_tabs::DrawTabs(ImGui::GetForegroundDrawList(), v, fonts.body, scale);
         r = ImVec4(v.list0.x, v.list0.y, v.list1.x, v.list1.y);
     } else {

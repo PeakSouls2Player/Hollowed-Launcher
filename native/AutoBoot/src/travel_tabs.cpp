@@ -200,6 +200,7 @@ void Draw(const overlay::Model& model, const plate::Fonts& fonts, float scale, I
     v.selected = g_tabs->Selected();
     v.list0 = ImVec2(g_list[0] * display.x, g_list[1] * display.y);
     v.list1 = ImVec2(g_list[2] * display.x, g_list[3] * display.y);
+    v.display = display;
     DrawTabs(ImGui::GetForegroundDrawList(), v, fonts.body ? fonts.body : ImGui::GetFont(), scale);
 }
 
