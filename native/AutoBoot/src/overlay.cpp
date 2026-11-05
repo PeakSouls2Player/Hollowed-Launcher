@@ -25,6 +25,7 @@
 #include "gamecalls.h"
 #include "gamegate.h"
 #include "minimap.h"
+#include "minimap_data.h"
 #include "perfhud.h"
 #include "games.h"
 #include "imgui.h"
@@ -33,6 +34,7 @@
 #include "input.h"
 #include "launcher_entry.h"
 #include "log.h"
+#include "memory.h"
 #include "overlay_model.h"
 #include "photo.h"
 #include "pipe.h"
@@ -1978,8 +1980,16 @@ DWORD WINAPI Run(LPVOID) {
         minimap::Tick(GameName(g_game), state.PlayerPtr(), state.WorldPtr());
         // "View area in Codex" while resting at a bonfire (codex_link.h): the block the minimap reads, and the position
         // so the launcher can tell the areas of a shared block apart by the nearest bonfire.
-        if (g_config.enabled && g_resting && codexlink::Enabled()) {
+        // DSR has no animation reader, so its resting comes from the bonfire's menus (codexnpc::MenuResting); its map
+        // id, when the minimap has none (no block maps drawn yet), from PlayerIns+0x5D0 (minimap.cpp's packed id).
+        if (g_config.enabled && (g_resting || codexnpc::MenuResting()) && codexlink::Enabled()) {
             std::string mapId = minimap::CurrentMapId();
+            if (mapId.empty() && g_game == GameId::Dsr) {
+                uintptr_t player = state.PlayerPtr();
+                int32_t packed = 0;
+                if (player && ReadI32(player + 0x5D0, packed) && packed > 0)
+                    mapId = minimap::MapIdFromPacked(static_cast<uint32_t>(packed));
+            }
             float pos[3];
             bool havePos = minimap::LastPosition(pos);
             if (!mapId.empty()) codexlink::Offer(codexlink::Kind::Area, codexlink::AreaQuery(g_game, mapId, havePos ? pos : nullptr));

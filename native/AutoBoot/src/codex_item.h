@@ -15,6 +15,13 @@ namespace autoboot {
 //   id     = u32 [entry+0x3c]           category in the top nibble (0 weapon, 1 armor, 2 ring, 4 goods), 0x?FFFFFFF empty
 // Every read is fault-free and the cursor must lie inside both the count and the entries, so a menu that is closing
 // offers nothing. When an open page offers nothing, the log says which step failed.
+//
+// DSR (static analysis 2026-11-05, not yet seen live): ItemName(id) (exe+0x53b200, found by its category
+// dispatch and its "?ItemName? ID: %d" fallback) takes the inventory id itself (category nibble as above) and is
+// hooked; while FrpgMenuDlgInventory or an Equipment list (FrpgMenuDlgEquipItemList / WepList / ProList / ArrowList,
+// NS_FRPG) runs, the id it looked up last is offered (the grids show icons; the name drawn is the cursor's). Each
+// caller and id is logged once per menu; [codex_link] dsr_item_callers = <rva>,... keeps only those callers,
+// dsr_item_hook = 0 turns it off.
 namespace codexitem {
 
 // Render thread, every frame in the world: offers the highlighted item while an item menu runs.

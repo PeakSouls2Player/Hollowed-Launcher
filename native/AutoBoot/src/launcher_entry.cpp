@@ -77,9 +77,17 @@ const char* DefaultCover(GameId game) {
 // run only in the base constructor). The talk list is EventListDialog (a CommandSelectDialog; its only constructor,
 // called from exe+0xb4aec8, sets the dialog's "MenuTitle/Text_0" header): codex_npc shows the NPC plate while it lives.
 const char* DefaultObjects(GameId game) {
-    return game == GameId::Ds3 ? "EventListDialog,FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,"
-                                 "GenericListSelectDialog@AppMenu,FrpgMenuDlgTalk@NS_SPRJ"
-                               : "";
+    switch (game) {
+        case GameId::Ds3:
+            return "EventListDialog,FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,"
+                   "GenericListSelectDialog@AppMenu,FrpgMenuDlgTalk@NS_SPRJ";
+        // DSR (codex_npc.h, codex_item.h): the header tabs, the talk list and the Equipment lists. Inventory and Warp
+        // are already watched (cover and travel classes).
+        case GameId::Dsr:
+            return "FrpgMenuDlgCommonTab@NS_FRPG,FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgEquipItemList@NS_FRPG,"
+                   "FrpgMenuDlgEquipWepList@NS_FRPG,FrpgMenuDlgEquipProList@NS_FRPG,FrpgMenuDlgEquipArrowList@NS_FRPG";
+        default: return "";
+    }
 }
 
 const char* DefaultProbe(GameId game) {

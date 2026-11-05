@@ -20,10 +20,25 @@ namespace autoboot {
 //            menu that opened within 1 s of the lookup lives, never while resting at a bonfire.
 // Names are read here with fault-free reads, not by calling the game. [codex_link] npc_diag / npc_scan / npc_class /
 // npc_offset: diagnostics and an override, see codex_npc.cpp.
+//
+// DSR (the installed DarkSoulsRemastered.exe, md5 878b4603a2cc1ba2cbcd15fc6248e37e; static analysis 2026-11-05,
+// not yet seen live):
+//   msg      the NpcName getter exe+0x53db30 (id in ecx) reads fmg = [[MsgMan]+0x3c0] (MsgMan = [exe+0x1c7e3e8], by
+//            pattern); MenuOther is [[MsgMan]+0x3e0]. FMG 32-bit: groups of 12 bytes at +0x1c, i32 offsets at +[+0x14].
+//   tab      FrpgMenuDlgCommonTab@NS_FRPG draws its committed text by category (slot 16 -> exe+0x70e060): +0x210 icon,
+//            +0x214 text id, +0x218 category; 0x12 = NpcName. A live tab with category 0x12 names the NPC (talk menu,
+//            shop): that name is offered. No hook needed; with npc_diag the getter is hooked to log its callers.
+//   rest     DSR has no animation reader here, so resting is read from the menus: the bonfire's Warp page
+//            (FrpgMenuDlgWarp), or a talk list (FrpgMenuDlgTalk, a bonfire's menu is one) up 1 s with no NPC tab;
+//            [codex_link] dsr_rest_tab = <category>:<text id> makes it "a tab showing that text" instead. Used only
+//            for the area plate (MenuResting); the overlay's own resting state and the pipe are unchanged.
 namespace codexnpc {
 
 // Render thread, every frame in the world: offers the NPC whose name the talk menu shows (none while resting).
 void Tick(GameId game, ULONGLONG now, bool resting);
+
+// DSR: resting at a bonfire, as its menus show (see above); false in the other games. Any thread.
+bool MenuResting();
 
 }  // namespace codexnpc
 }  // namespace autoboot
