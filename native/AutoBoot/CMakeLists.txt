@@ -57,6 +57,8 @@ add_library(dscboot SHARED
   src/freecam.cpp
   src/gamehud.cpp
   src/pipe.cpp
+  src/attunetrace.cpp
+  src/attunetrace_model.cpp
   src/saveredirect.cpp
   src/saveredirect_model.cpp
   src/selftest.cpp
