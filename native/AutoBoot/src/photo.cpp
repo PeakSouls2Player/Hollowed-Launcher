@@ -10,6 +10,7 @@
 #include <mutex>
 #include <thread>
 
+#include "freecam.h"
 #include "gamegate.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -90,7 +91,7 @@ float3 Grade(int m, float3 c) {
     float3 g = c;
     if (m == 1) g = l.xxx;
     else if (m == 2) g = float3(dot(c, float3(0.393, 0.769, 0.189)), dot(c, float3(0.349, 0.686, 0.168)), dot(c, float3(0.272, 0.534, 0.131)));
-    else if (m == 3) { float n = saturate((pow(l, 0.75) - 0.03) / 0.65); n = n * n * (3.0 - 2.0 * n); g = n.xxx; }
+    else if (m == 3) { float n = saturate((pow(l, 0.9) - 0.03) / 0.85); n = n * n * (3.0 - 2.0 * n); g = n.xxx; }
     else if (m == 4) g = lerp(c, l.xxx, 0.35) * 0.85 + float3(0.10, 0.09, 0.08);
     else if (m == 5) g = c * float3(1.18, 1.00, 0.76) + float3(0.04, 0.015, 0.0);
     else if (m == 6) g = lerp(c, l.xxx, 0.2) * float3(0.88, 0.98, 1.12);
@@ -124,7 +125,7 @@ void GradeCpu(int m, float strength, const float in[3], float out[3]) {
             g[2] = c[0] * 0.272f + c[1] * 0.534f + c[2] * 0.131f;
             break;
         case 3: {
-            float n = Sat((std::pow(l, 0.75f) - 0.03f) / 0.65f);
+            float n = Sat((std::pow(l, 0.9f) - 0.03f) / 0.85f);
             n = n * n * (3.0f - 2.0f * n);
             g[0] = g[1] = g[2] = n;
             break;
@@ -200,7 +201,8 @@ bool Active() { return g_active; }
 static bool Held(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
 static bool InputStillHeld() {
-    for (int vk : {VK_ESCAPE, VK_SPACE, VK_RETURN, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN})
+    for (int vk : {VK_ESCAPE, VK_SPACE, VK_RETURN, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, int('W'), int('A'), int('S'), int('D'),
+                   int('Q'), int('E'), VK_RBUTTON})
         if (Held(vk)) return true;
     if (Held(static_cast<int>(g_settings.hotkey))) return true;
     auto pad = xinput::LastRealPad();
@@ -209,6 +211,7 @@ static bool InputStillHeld() {
 
 static void SetActive(bool on, const char* why) {
     if (g_active.exchange(on) == on) return;
+    if (!on) freecam::SetOn(false);  // the game's own camera again
     if (on) {
         g_releaseWhenIdle = false;
         gamegate::SetClosed(true);
@@ -216,6 +219,7 @@ static void SetActive(bool on, const char* why) {
         g_barHidden = false;
         g_shotCountdown = 0;
         g_shootNow = false;
+        freecam::Install(g_game);  // first use only: checks the build and hooks the camera update
     } else if (InputStillHeld()) {
         g_releaseWhenIdle = true;  // HandleInput opens the gate once nothing is held
     } else {
@@ -283,6 +287,47 @@ static void SelfTest(bool inWorld) {
         g_testAt = now + 1500;
         return;
     }
+    if (g_testStep == n && freecam::Available()) {
+        // The free camera: on (it starts where the game's camera is), then up 2 m, back 3 m and turned 0.6 rad, a shot.
+        float game[3] = {};
+        freecam::GamePosition(game);
+        freecam::SetOn(true);
+        Log("photo: self-test: free camera on at the game's camera %.2f %.2f %.2f", game[0], game[1], game[2]);
+        g_testStep++;
+        g_testAt = now + 700;
+        return;
+    }
+    if (g_testStep == n + 1 && freecam::On()) {
+        freecam::Move(0, 2.0f, -3.0f, 0.6f, 0);
+        g_filter = 0;
+        g_strength = 1.0f;
+        g_vignette = false;
+        g_shotCountdown = 3;
+        Log("photo: self-test: shot %d (free camera moved up 2, back 3, turned 0.6)", n + 1);
+        g_testStep++;
+        g_testAt = now + 1500;
+        return;
+    }
+    if (g_testStep == n + 2 && freecam::On()) {
+        float pos[3] = {}, game[3] = {};
+        freecam::Position(pos);
+        freecam::GamePosition(game);
+        freecam::SetOn(false);
+        Log("photo: self-test: free camera at %.2f %.2f %.2f (the game's camera %.2f %.2f %.2f, the world went on under it)",
+            pos[0], pos[1], pos[2], game[0], game[1], game[2]);
+        g_testStep++;
+        g_testAt = now + 1200;
+        return;
+    }
+    if (g_testStep == n + 3) {
+        float game[3] = {};
+        freecam::GamePosition(game);
+        Log("photo: self-test: shot %d (the game's camera again at %.2f %.2f %.2f)", n + 2, game[0], game[1], game[2]);
+        g_shotCountdown = 3;
+        g_testStep++;
+        g_testAt = now + 1500;
+        return;
+    }
     SetActive(false, "self-test");
     g_filter = 0;
     g_strength = 1.0f;
@@ -290,6 +335,49 @@ static void SelfTest(bool inWorld) {
     Log("photo: self-test: done, %llu frames presented while on (the game kept running: %s)", g_testFrames,
         g_testFrames > 60 ? "yes" : "NO");
     g_testStep = 99;
+}
+
+// The free camera (freecam.h): WASD move, Q / E down / up, the mouse with the right button held looks, Shift faster,
+// Ctrl slower; on a pad the left stick moves, the right stick looks, LT / RT down / up, L3 held faster.
+static LARGE_INTEGER g_lastTick{};
+
+static float Stick(SHORT v) {
+    float f = v / 32767.0f;
+    if (std::fabs(f) < 0.24f) return 0;
+    return f > 0 ? (f - 0.24f) / 0.76f : (f + 0.24f) / 0.76f;
+}
+
+static void FreeCamera(bool focus, const xinput::Pad& pad, bool on) {
+    LARGE_INTEGER now, freq;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&freq);
+    float dt = g_lastTick.QuadPart ? static_cast<float>(now.QuadPart - g_lastTick.QuadPart) / freq.QuadPart : 0.0f;
+    g_lastTick = now;
+    if (!on || dt <= 0) return;
+    if (dt > 0.1f) dt = 0.1f;
+    float speed = 3.0f;  // metres a second
+    float right = 0, up = 0, fwd = 0, yaw = 0, pitch = 0;
+    if (focus) {
+        if (Held(VK_SHIFT)) speed *= 4;
+        if (Held(VK_CONTROL)) speed *= 0.25f;
+        right += (Held('D') ? 1 : 0) - (Held('A') ? 1 : 0);
+        fwd += (Held('W') ? 1 : 0) - (Held('S') ? 1 : 0);
+        up += (Held('E') ? 1 : 0) - (Held('Q') ? 1 : 0);
+        if (Held(VK_RBUTTON) && ImGui::GetCurrentContext()) {
+            ImVec2 d = ImGui::GetIO().MouseDelta;
+            yaw += d.x * 0.0035f;
+            pitch += d.y * 0.0035f;
+        }
+    }
+    if (pad.connected) {
+        float s = (pad.buttons & 0x0040) ? 4.0f : 1.0f;  // L3
+        right += Stick(pad.lx) * s;
+        fwd += Stick(pad.ly) * s;
+        up += (pad.rightTrigger - pad.leftTrigger) / 255.0f * s;
+        yaw += Stick(pad.rx) * 2.0f * dt;
+        pitch -= Stick(pad.ry) * 2.0f * dt;
+    }
+    if (right || up || fwd || yaw || pitch) freecam::Move(right * speed * dt, up * speed * dt, fwd * speed * dt, yaw, pitch);
 }
 
 void HandleInput(bool focus, bool inWorld, bool blocked) {
@@ -314,7 +402,7 @@ void HandleInput(bool focus, bool inWorld, bool blocked) {
     }
     if (!g_active) {
         // Keep the edges current so a key held on the way in is not a press inside.
-        for (int vk : {VK_ESCAPE, VK_SPACE, VK_RETURN, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, int('Q'), int('E'), int('V'), int('H')})
+        for (int vk : {VK_ESCAPE, VK_SPACE, VK_RETURN, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, int('Q'), int('E'), int('V'), int('H'), int('C')})
             Pressed(vk, focus);
         if (!g_settings.enabled || !inWorld || blocked) return;
         if (request == 1) {
@@ -341,8 +429,18 @@ void HandleInput(bool focus, bool inWorld, bool blocked) {
         return;
     }
     int n = static_cast<int>(kFilters.size());
-    if (Pressed(VK_RIGHT, focus) | Pressed('E', focus) || (pressed & 0x0200)) g_filter = (g_filter + 1) % n;  // RB
-    if (Pressed(VK_LEFT, focus) | Pressed('Q', focus) || (pressed & 0x0100)) g_filter = (g_filter + n - 1) % n;  // LB
+    bool free = freecam::On();
+    if (Pressed('C', focus) || (pressed & 0x0020)) {  // View / Back
+        if (freecam::Available()) {
+            freecam::SetOn(!free);
+            Log("photo: free camera %s", free ? "off" : "on");
+        }
+        free = freecam::On();
+    }
+    FreeCamera(focus, pad, free);
+    bool q = Pressed('Q', focus), e = Pressed('E', focus);  // the camera's down / up while it is free
+    if (Pressed(VK_RIGHT, focus) | (e && !free) || (pressed & 0x0200)) g_filter = (g_filter + 1) % n;  // RB
+    if (Pressed(VK_LEFT, focus) | (q && !free) || (pressed & 0x0100)) g_filter = (g_filter + n - 1) % n;  // LB
     if (Pressed(VK_UP, focus) || (pressed & 0x0001)) g_strength = std::fmin(1.0f, g_strength + 0.1f);
     if (Pressed(VK_DOWN, focus) || (pressed & 0x0002)) g_strength = std::fmax(0.1f, g_strength - 0.1f);
     if (Pressed('V', focus) || (pressed & 0x4000)) g_vignette = !g_vignette;  // X
@@ -461,8 +559,19 @@ static void DrawBar() {
         ImGui::SameLine(0, 12 * s);
         if (ImGui::Button("Done")) SetActive(false, "Done clicked");
         bool pad = xinput::LastRealPad().connected;
+        bool free = freecam::On();
+        if (freecam::Available()) {
+            ImGui::SameLine(0, 16 * s);
+            bool want = free;
+            if (ImGui::Checkbox("Free camera", &want)) freecam::SetOn(want);
+        }
         ImGui::TextColored(Hex(kDim), pad ? "A photo   LB/RB filter   D-pad strength   X vignette   Y hide   B done"
-                                          : "Space photo   Q/E filter   Up/Down strength   V vignette   H hide   F9/Esc done");
+                                          : "Space photo   Left/Right filter   Up/Down strength   V vignette   H hide   F9/Esc done");
+        if (freecam::Available())
+            ImGui::TextColored(Hex(kDim), pad ? (free ? "Left stick move   Right stick look   LT/RT down/up   L3 faster   View: back to the game's camera"
+                                                      : "View: free camera")
+                                              : (free ? "WASD move   Q/E down/up   right mouse look   Shift faster   C: back to the game's camera"
+                                                      : "C: free camera"));
         std::lock_guard<std::mutex> lock(g_savedMutex);
         if (GetTickCount64() < g_savedUntil) ImGui::TextColored(Hex(kGold), "%s", g_savedText.c_str());
     }

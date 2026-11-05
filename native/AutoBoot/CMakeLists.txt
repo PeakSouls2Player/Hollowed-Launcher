@@ -53,6 +53,7 @@ add_library(dscboot SHARED
   src/perfhud.cpp
   src/perfhud_stats.cpp
   src/photo.cpp
+  src/freecam.cpp
   src/pipe.cpp
   src/saveredirect.cpp
   src/selftest.cpp
