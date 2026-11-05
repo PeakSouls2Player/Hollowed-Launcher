@@ -29,6 +29,7 @@
 #include "launcher_entry.h"
 #include "log.h"
 #include "overlay_model.h"
+#include "photo.h"
 #include "pipe.h"
 #include "selftest.h"
 #include "shutdown.h"
@@ -195,7 +196,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (msg == WM_LBUTTONDOWN) g_entryClicked = true;
         return 0;
     }
-    if (g_open && g_imguiReady) {
+    if ((g_open || photo::Active()) && g_imguiReady) {
         ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp);
         // The game must not see keys or the mouse while the panel has them.
         if (IsInputMessage(msg)) return msg == WM_INPUT ? DefWindowProcW(hwnd, msg, wp, lp) : 0;
@@ -372,6 +373,7 @@ static bool InitImGui(IDXGISwapChain* chain) {
             tex->Release();
         }
     }
+    photo::Init(g_device, g_context);
     CreateTarget(chain);
     Log("overlay: drawing on hwnd=%p (%ldx%ld), font scale %.2f", g_hwnd, rc.right, rc.bottom, scale);
     return true;
@@ -912,25 +914,32 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     SetOpen(true);
                 }
             }
-        } else if (g_config.enabled && g_inWorld) {
+        } else if (g_config.enabled && g_inWorld && !photo::Active()) {
             g_entryShown = EntryWanted(GetTickCount64());
             HandleToggles();
         }
-        if (g_launcherShown || g_open) g_entryShown = false;
+        // Photo mode (photo.h): F9 in the world; nothing of the Collection's own is drawn over the picture meanwhile.
+        photo::HandleInput(keyboard::GameHasFocus(), g_inWorld, g_launcherShown || g_open || g_travelling);
+        bool photoOn = photo::WantsFrame();
+        if (g_launcherShown || g_open || photoOn) g_entryShown = false;
         // The cross-game travel pages over the game's own travel menu (travel_tabs.h); off while the panel or the launcher
         // is up, which own the game's input then.
         bool travelTabs = false;
-        if (g_config.enabled && g_inWorld && g_model) {
+        if (g_config.enabled && g_inWorld && g_model && !photoOn) {
             std::lock_guard<std::mutex> lock(g_modelMutex);
             travelTabs = travel_tabs::Update(GetTickCount64(), *g_model, pipe::Connected(), g_open || g_launcherShown);
         }
-        minimap::HandleHotkey(keyboard::GameHasFocus());
-        perfhud::HandleHotkey(keyboard::GameHasFocus());
-        bool toast = g_config.toast && g_resting && !g_open;
+        if (!photoOn) {
+            minimap::HandleHotkey(keyboard::GameHasFocus());
+            perfhud::HandleHotkey(keyboard::GameHasFocus());
+        }
+        bool toast = g_config.toast && g_resting && !g_open && !photoOn;
         bool panel = g_open && !g_launcherShown;
-        bool hud = (minimap::Visible() || perfhud::Visible()) && !g_open && !g_travelling;
+        bool hud = (minimap::Visible() || perfhud::Visible()) && !g_open && !g_travelling && !photoOn;
         bool entryPlate = g_entryShown;
-        if (panel || toast || g_travelling || hud || entryPlate || travelTabs) {
+        ID3D11Texture2D* photoBack = nullptr;
+        if (photoOn) chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&photoBack));
+        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -950,6 +959,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 std::lock_guard<std::mutex> lock(g_modelMutex);
                 travel_tabs::Draw(*g_model, fonts, g_uiScale, ImGui::GetIO().DisplaySize);
             }
+            if (photoOn) photo::Draw(photoBack);
             if (hud) {
                 ImGui::PushFont(g_bodyFont ? g_bodyFont : ImGui::GetFont());
                 perfhud::Draw(g_device);
@@ -966,6 +976,10 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             if (oldRtv) oldRtv->Release();
             if (oldDsv) oldDsv->Release();
         }
+        if (photoBack) {
+            photo::AfterRender(photoBack);
+            photoBack->Release();
+        }
         CaptureIfWanted(chain);
         if (g_launcherShown) CaptureLive(chain);
     }
@@ -978,6 +992,7 @@ static HRESULT STDMETHODCALLTYPE ResizeHook(IDXGISwapChain* chain, UINT count, U
         g_rtv->Release();
         g_rtv = nullptr;
     }
+    if (chain == g_swapChain) photo::OnResize();
     return g_resize(chain, count, w, h, format, flags);
 }
 
@@ -1466,6 +1481,7 @@ DWORD WINAPI Run(LPVOID) {
     }
     static Model model(GameName(g_game));
     g_model = &model;
+    photo::LoadSettings(g_game);
     Log("overlay: start game=%s hotkey=0x%x rest_anims=%s mode=%s borderless=%d", GameName(g_game),
         g_config.hotkey, g_config.restAnims.c_str(), g_config.mode.c_str(), g_config.borderless);
     // Read once here, before the render thread draws anything that asks for it.
@@ -1612,6 +1628,11 @@ DWORD WINAPI Run(LPVOID) {
             }
         }
         for (auto& msg : pipe::Receive()) {
+            // "photo" "on" / "off": Photo mode from the launcher over the game (it closes itself first).
+            if (msg.size() >= 2 && msg[0] == "photo") {
+                photo::Request(msg[1] == "on");
+                continue;
+            }
             std::lock_guard<std::mutex> lock(g_modelMutex);
             model.Apply(msg);
         }

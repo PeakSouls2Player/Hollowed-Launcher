@@ -53,6 +53,8 @@ Import-table hooks (2026-11-04, DSR p3: the game read every tap 10-22 times and 
 
 Press Esc or any pad button to take over at any time.
 
+`[photo]` (`src/photo.h`, all three games, needs the overlay thread: `[overlay]` or `[minimap]` on): photo mode. `enabled` (1), `hotkey` (`F9`), `dir` (the gallery; default `%LOCALAPPDATA%\DSCollection\photos`, the launcher writes its own). F9 in the world, or the pipe line `photo<TAB>on` from the launcher: the Collection's overlay is hidden, the game's input is held (the world keeps running, nothing is paused), a filter (Natural, Ashen, Sepia, Noir, Faded, Ember, Frost, Bleach, Abyss; strength and vignette) is drawn over the picture by a pixel shader, and Space / Enter / A saves the frame without the bar as `<dir>\<game>\<GAME>_<yyyy-MM-dd_HH-mm-ss>_<filter>.png` (written as `.part`, then moved). Esc / F9 / B leaves. Wine smoke: a shot per filter is logged as `photo: saved ...`.
+
 The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the
 link protocol and the evidence ledger are in [`docs/research/overlay.md`](../../docs/research/overlay.md).
 

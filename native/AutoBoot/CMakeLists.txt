@@ -52,6 +52,7 @@ add_library(dscboot SHARED
   src/overlay_model.cpp
   src/perfhud.cpp
   src/perfhud_stats.cpp
+  src/photo.cpp
   src/pipe.cpp
   src/saveredirect.cpp
   src/selftest.cpp

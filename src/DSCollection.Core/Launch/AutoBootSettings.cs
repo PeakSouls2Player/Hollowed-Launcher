@@ -125,6 +125,9 @@ public sealed record AutoBootSettings
 
     /// <summary>The in-game minimap's look (its own [minimap] section); null leaves the DLL's defaults.</summary>
     public MinimapSettings? Minimap { get; init; }
+    /// <summary>Photo mode (its own [photo] section, native/AutoBoot/src/photo.h); null leaves the DLL's defaults (on, F9).
+    /// It needs the overlay thread: <see cref="Overlay"/> on, or the minimap.</summary>
+    public DSCollection.Core.Photos.PhotoSettings? Photo { get; init; }
 
     /// <summary>
     /// "Play inside the launcher" ([embed] section): the launcher adopts the game's window into its own
@@ -186,6 +189,7 @@ public sealed record AutoBootSettings
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());
         if (Minimap is not null) sb.Append(Minimap.ToIniSection());
         if (PerfHud is not null) sb.Append(PerfHud.ToIniSection());
+        if (Photo is not null) sb.Append(Photo.ToIniSection());
         if (Embed)
         {
             sb.Append("[embed]\r\n");

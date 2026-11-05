@@ -31,9 +31,9 @@ public partial class LauncherRoot : Control
 {
     public const string CollectionVersion = "0.9.0-beta";
 
-    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Appearance", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Codex", "Multiplayer", "PvP", "Settings", "Saves"];
+    static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Appearance", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Gallery", "Codex", "Multiplayer", "PvP", "Settings", "Saves"];
     // How much each page darkens the world behind it.
-    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.55f, 0.5f, 0.5f];
+    static readonly float[] PageDim = [0f, 0.3f, 0.3f, 0.3f, 0.3f, 0.45f, 0.35f, 0.4f, 0.45f, 0.45f, 0.45f, 0.45f, 0.5f, 0.5f, 0.5f, 0.55f, 0.5f, 0.5f];
 
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
@@ -299,6 +299,9 @@ public partial class LauncherRoot : Control
         _journeyPage = new JourneyPage(_roster, _journey);
         _journeyPage.WorldFocused += SetWorld;
         AddPage(_journeyPage);
+
+        // Journey > Gallery: the shots from photo mode in the games (native/AutoBoot/src/photo.h).
+        AddPage(new DSCollection.Launcher.UI.Gallery.GalleryPage());
 
         _codex = new CodexPage(_roster, _settings, _world);
         bonfires.WikiPicture = (title, game, target) => _codex.TryLoadPicture(title, game, target);

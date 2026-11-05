@@ -28,6 +28,7 @@ public partial class LauncherRoot
     bool _savedBorderless, _savedOnTop;
     ColorRect _gameVeil = null!;
     Button _backToGame = null!;
+    Button _photoMode = null!;
     // Over a game the launcher opens where the player left it last time (Character > Equipment the first time), never
     // on Home; Start on Settings goes back to the last page outside Settings.
     string _inGamePage = "Character", _inGameMain = "Character";
@@ -55,6 +56,8 @@ public partial class LauncherRoot
         settings = settings with { Embed = PlayInLauncher };
         // The minimap's look (Settings, Minimap), the same in every game.
         settings = settings with { Minimap = _ui.Minimap };
+        // Photo mode (F9 in the world): shots go to the launcher's gallery (Journey > Gallery).
+        settings = settings with { Photo = new DSCollection.Core.Photos.PhotoSettings { Directory = DSCollection.Core.Photos.PhotoGallery.DefaultRoot } };
         if (!OverlayEnabled) return settings;
         string fonts = ProjectSettings.GlobalizePath("res://Assets/Fonts");
         return settings with { Overlay = WithCrossSession(game, new OverlaySettings { Enabled = true, FontDirectory = Directory.Exists(fonts) ? fonts : null }) };
@@ -102,6 +105,27 @@ public partial class LauncherRoot
         _backToGame.Pressed += BackToGame;
         // In the top bar, right of the character: the button's glyph (B on a pad, Esc on keys) beside it, as in the prompt bar.
         var chip = Ui.HBox(8);
+        // Photo mode, beside it: the launcher steps away and the game starts photo mode (native photo.h). The way in for
+        // pad players, who have no F9.
+        _photoMode = new Button
+        {
+            Text = "PHOTO MODE",
+            ThemeTypeVariation = "GameButton",
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            TooltipText = "Back to the game in photo mode (F9 in the game): filters, no Collection overlay, shots saved to Journey > Gallery. The game keeps running.",
+            CustomMinimumSize = new Vector2(0, 38),
+        };
+        _photoMode.AddThemeFontOverride("font", LauncherTheme.Display);
+        _photoMode.AddThemeFontSizeOverride("font_size", 13);
+        _photoMode.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        _photoMode.AddThemeColorOverride("font_hover_color", LauncherTheme.Bone);
+        _photoMode.AddThemeStyleboxOverride("normal", chipNormal);
+        _photoMode.AddThemeStyleboxOverride("hover", chipHover);
+        _photoMode.AddThemeStyleboxOverride("pressed", chipHover);
+        _photoMode.Pressed += PhotoMode;
+        chip.AddChild(_photoMode);
         chip.AddChild(new PadGlyph(PadButton.B));
         chip.AddChild(_backToGame);
         _nav.AttachBackToGame(chip);
@@ -327,6 +351,14 @@ public partial class LauncherRoot
             AllowSetForegroundWindow(pid);
         _ = _overlay?.SendAsync(OverlayProtocol.OverlayClose());
         LeaveGame(minimise: !_overlayPreview);
+    }
+
+    /// <summary>Photo mode: ask the game for it, then go back to the game (the DLL starts it once the launcher has gone).</summary>
+    void PhotoMode()
+    {
+        if (!_inGame || _overlay == null) return;
+        _ = _overlay.SendAsync(DSCollection.Core.Overlay.OverlayProtocol.Photo(true));
+        BackToGame();
     }
 
     void LeaveGame(bool minimise)

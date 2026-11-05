@@ -1,0 +1,534 @@
+#include "photo.h"
+
+#include <d3dcompiler.h>
+#include <objbase.h>
+#include <shlobj.h>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <ctime>
+#include <mutex>
+#include <thread>
+
+#include "gamegate.h"
+#include "imgui.h"
+#include "imgui_impl_dx11.h"
+#include "input.h"
+#include "log.h"
+#include "selftest.h"
+
+namespace autoboot {
+namespace photo {
+
+// ---------------------------------------------------------------------------------------------
+// Settings
+
+struct Settings {
+    bool enabled = true;
+    UINT hotkey = VK_F9;
+    std::wstring dir;  // the gallery root; one folder per game under it
+};
+
+static Settings g_settings;
+static GameId g_game = GameId::Unknown;
+
+static std::wstring IniW(const wchar_t* key, const wchar_t* fallback) {
+    wchar_t buf[MAX_PATH] = {};
+    GetPrivateProfileStringW(L"photo", key, fallback, buf, MAX_PATH, SiblingPath(L"dscboot.ini").c_str());
+    return buf;
+}
+
+static UINT ParseKey(const std::wstring& name) {
+    if (name.size() >= 2 && (name[0] == L'F' || name[0] == L'f')) {
+        int n = _wtoi(name.c_str() + 1);
+        if (n >= 1 && n <= 24) return VK_F1 + n - 1;
+    }
+    std::string narrow(name.begin(), name.end());
+    WORD vk = keyboard::ParseKey(narrow);
+    return vk ? vk : VK_F9;
+}
+
+static std::wstring DefaultDir() {
+    PWSTR local = nullptr;
+    std::wstring out;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)) && local)
+        out = std::wstring(local) + L"\\DSCollection\\photos";
+    CoTaskMemFree(local);
+    return out;
+}
+
+void LoadSettings(GameId game) {
+    g_game = game;
+    std::wstring ini = SiblingPath(L"dscboot.ini");
+    g_settings.enabled = GetPrivateProfileIntW(L"photo", L"enabled", 1, ini.c_str()) != 0;
+    g_settings.hotkey = ParseKey(IniW(L"hotkey", L"F9"));
+    g_settings.dir = IniW(L"dir", L"");
+    if (g_settings.dir.empty()) g_settings.dir = DefaultDir();
+    std::string dir(g_settings.dir.begin(), g_settings.dir.end());
+    Log("photo: %s, hotkey vk 0x%X, gallery %s", g_settings.enabled ? "on" : "off", g_settings.hotkey, dir.c_str());
+}
+
+bool Enabled() { return g_settings.enabled; }
+
+// ---------------------------------------------------------------------------------------------
+// Filters. The HLSL below and GradeCpu are the same maths; keep them together.
+
+static const std::vector<std::string> kFilters = {"Natural", "Ashen", "Sepia", "Noir", "Faded",
+                                                   "Ember",   "Frost", "Bleach", "Abyss"};
+
+const std::vector<std::string>& FilterNames() { return kFilters; }
+
+static const char* kShader = R"(
+cbuffer Photo : register(b0) { int mode; float strength; float vignette; float aspect; };
+struct PS_INPUT { float4 pos : SV_POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };
+sampler sampler0;
+Texture2D texture0;
+float3 Grade(int m, float3 c) {
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    float3 g = c;
+    if (m == 1) g = l.xxx;
+    else if (m == 2) g = float3(dot(c, float3(0.393, 0.769, 0.189)), dot(c, float3(0.349, 0.686, 0.168)), dot(c, float3(0.272, 0.534, 0.131)));
+    else if (m == 3) { float n = saturate((l - 0.5) * 1.6 + 0.5); n = n * n * (3.0 - 2.0 * n); g = n.xxx; }
+    else if (m == 4) g = lerp(c, l.xxx, 0.35) * 0.85 + float3(0.10, 0.09, 0.08);
+    else if (m == 5) g = c * float3(1.10, 1.00, 0.82) + float3(0.03, 0.015, 0.0);
+    else if (m == 6) g = lerp(c, l.xxx, 0.2) * float3(0.88, 0.98, 1.12);
+    else if (m == 7) {
+        float3 o = l < 0.5 ? 2.0 * c * l : 1.0 - 2.0 * (1.0 - c) * (1.0 - l);
+        g = lerp(o, l.xxx, 0.35);
+    }
+    else if (m == 8) g = pow(saturate(c), 1.3) * float3(0.80, 0.92, 1.05) + float3(0.0, 0.01, 0.03);
+    return saturate(lerp(c, saturate(g), strength));
+}
+float4 main(PS_INPUT input) : SV_Target {
+    float3 c = Grade(mode, texture0.Sample(sampler0, input.uv).rgb);
+    float2 d = (input.uv - 0.5) * float2(aspect, 1.0) * 2.0;
+    float r = length(d) / sqrt(aspect * aspect + 1.0);
+    c *= 1.0 - vignette * smoothstep(0.35, 1.0, r);
+    return float4(c, 1.0);
+}
+)";
+
+static float Sat(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+void GradeCpu(int m, float strength, const float in[3], float out[3]) {
+    float c[3] = {in[0], in[1], in[2]}, g[3] = {c[0], c[1], c[2]};
+    float l = c[0] * 0.2126f + c[1] * 0.7152f + c[2] * 0.0722f;
+    auto mix = [](float a, float b, float t) { return a + (b - a) * t; };
+    switch (m) {
+        case 1: g[0] = g[1] = g[2] = l; break;
+        case 2:
+            g[0] = c[0] * 0.393f + c[1] * 0.769f + c[2] * 0.189f;
+            g[1] = c[0] * 0.349f + c[1] * 0.686f + c[2] * 0.168f;
+            g[2] = c[0] * 0.272f + c[1] * 0.534f + c[2] * 0.131f;
+            break;
+        case 3: {
+            float n = Sat((l - 0.5f) * 1.6f + 0.5f);
+            n = n * n * (3.0f - 2.0f * n);
+            g[0] = g[1] = g[2] = n;
+            break;
+        }
+        case 4: {
+            const float add[3] = {0.10f, 0.09f, 0.08f};
+            for (int i = 0; i < 3; i++) g[i] = mix(c[i], l, 0.35f) * 0.85f + add[i];
+            break;
+        }
+        case 5: {
+            const float mul[3] = {1.10f, 1.00f, 0.82f}, add[3] = {0.03f, 0.015f, 0.0f};
+            for (int i = 0; i < 3; i++) g[i] = c[i] * mul[i] + add[i];
+            break;
+        }
+        case 6: {
+            const float mul[3] = {0.88f, 0.98f, 1.12f};
+            for (int i = 0; i < 3; i++) g[i] = mix(c[i], l, 0.2f) * mul[i];
+            break;
+        }
+        case 7:
+            for (int i = 0; i < 3; i++) {
+                float o = l < 0.5f ? 2.0f * c[i] * l : 1.0f - 2.0f * (1.0f - c[i]) * (1.0f - l);
+                g[i] = mix(o, l, 0.35f);
+            }
+            break;
+        case 8: {
+            const float mul[3] = {0.80f, 0.92f, 1.05f}, add[3] = {0.0f, 0.01f, 0.03f};
+            for (int i = 0; i < 3; i++) g[i] = std::pow(Sat(c[i]), 1.3f) * mul[i] + add[i];
+            break;
+        }
+        default: break;
+    }
+    for (int i = 0; i < 3; i++) out[i] = Sat(mix(c[i], Sat(g[i]), strength));
+}
+
+// ---------------------------------------------------------------------------------------------
+// State. Everything below runs on the render thread (the Present hook) unless it says otherwise.
+
+static ID3D11Device* g_device = nullptr;
+static ID3D11DeviceContext* g_context = nullptr;
+static ID3D11PixelShader* g_ps = nullptr;
+static ID3D11Buffer* g_cb = nullptr;
+static ID3D11Texture2D* g_src = nullptr;  // this frame's picture, under the filter
+static ID3D11ShaderResourceView* g_srcView = nullptr;
+static bool g_shaderFailed = false;
+
+static std::atomic<bool> g_active{false};
+static std::atomic<int> g_request{0};  // 1 on, -1 off (the launcher)
+static ULONGLONG g_requestAt = 0;
+static bool g_releaseWhenIdle = false;  // left with a key or button still down: the game waits for the release
+static bool g_lastHotkey = false;
+static bool g_lastKeys[256] = {};
+static WORD g_lastPad = 0;
+
+static int g_filter = 0;
+static float g_strength = 1.0f;
+static bool g_vignette = false;
+static bool g_barHidden = false;
+static bool g_shootNow = false;      // this frame: no bar, the picture is saved after it is rendered
+static int g_shotCountdown = 0;      // frames until the shot (the bar must be gone from the picture first)
+static ULONGLONG g_flashAt = 0;
+static std::mutex g_savedMutex;
+static std::string g_savedText;     // "Saved: ..." under the bar, from the save thread
+static ULONGLONG g_savedUntil = 0;
+
+void Init(ID3D11Device* device, ID3D11DeviceContext* context) {
+    g_device = device;
+    g_context = context;
+}
+
+bool Active() { return g_active; }
+
+static bool Held(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+static bool InputStillHeld() {
+    for (int vk : {VK_ESCAPE, VK_SPACE, VK_RETURN, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN})
+        if (Held(vk)) return true;
+    if (Held(static_cast<int>(g_settings.hotkey))) return true;
+    auto pad = xinput::LastRealPad();
+    return pad.connected && pad.buttons != 0;
+}
+
+static void SetActive(bool on, const char* why) {
+    if (g_active.exchange(on) == on) return;
+    if (on) {
+        g_releaseWhenIdle = false;
+        gamegate::SetClosed(true);
+        xinput::SetBlockGame(true);
+        g_barHidden = false;
+        g_shotCountdown = 0;
+        g_shootNow = false;
+    } else if (InputStillHeld()) {
+        g_releaseWhenIdle = true;  // HandleInput opens the gate once nothing is held
+    } else {
+        gamegate::SetClosed(false);
+        xinput::SetBlockGame(false);
+    }
+    Log("photo: %s (%s)", on ? "on" : "off", why);
+}
+
+void Request(bool on) {
+    g_requestAt = GetTickCount64();
+    g_request = on ? 1 : -1;
+}
+
+void OnResize() {
+    if (g_srcView) g_srcView->Release();
+    if (g_src) g_src->Release();
+    g_srcView = nullptr;
+    g_src = nullptr;
+}
+
+// A key's press edge, polled every frame (calls from dscboot.dll see the real state through the gate).
+static bool Pressed(int vk, bool focus) {
+    bool now = focus && Held(vk);
+    bool edge = now && !g_lastKeys[vk & 0xFF];
+    g_lastKeys[vk & 0xFF] = now;
+    return edge;
+}
+
+void HandleInput(bool focus, bool inWorld, bool blocked) {
+    if (g_releaseWhenIdle && !g_active && !InputStillHeld()) {
+        g_releaseWhenIdle = false;
+        gamegate::SetClosed(false);
+        xinput::SetBlockGame(false);
+    }
+    bool hotkey = focus && Held(static_cast<int>(g_settings.hotkey));
+    bool hotkeyEdge = hotkey && !g_lastHotkey;
+    g_lastHotkey = hotkey;
+    xinput::Pad pad = xinput::LastRealPad();
+    WORD pressed = pad.connected ? pad.buttons & ~g_lastPad : 0;
+    g_lastPad = pad.connected ? pad.buttons : 0;
+
+    int request = g_request.load();
+    if (request && GetTickCount64() - g_requestAt > 5000) {
+        Log("photo: the launcher's request was dropped (the game was not free within 5 s)");
+        g_request = 0;
+        request = 0;
+    }
+    if (!g_active) {
+        // Keep the edges current so a key held on the way in is not a press inside.
+        for (int vk : {VK_ESCAPE, VK_SPACE, VK_RETURN, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, int('Q'), int('E'), int('V'), int('H')})
+            Pressed(vk, focus);
+        if (!g_settings.enabled || !inWorld || blocked) return;
+        if (request == 1) {
+            g_request = 0;
+            SetActive(true, "the launcher");
+        } else if (hotkeyEdge) {
+            SetActive(true, "hotkey");
+        }
+        return;
+    }
+    if (request == -1) {
+        g_request = 0;
+        SetActive(false, "the launcher");
+        return;
+    }
+    if (request == 1) g_request = 0;
+    if (!inWorld) {
+        SetActive(false, "left the world");
+        return;
+    }
+    bool leave = hotkeyEdge || Pressed(VK_ESCAPE, focus) || (pressed & 0x2000);  // B
+    if (leave) {
+        SetActive(false, "closed");
+        return;
+    }
+    int n = static_cast<int>(kFilters.size());
+    if (Pressed(VK_RIGHT, focus) | Pressed('E', focus) || (pressed & 0x0200)) g_filter = (g_filter + 1) % n;  // RB
+    if (Pressed(VK_LEFT, focus) | Pressed('Q', focus) || (pressed & 0x0100)) g_filter = (g_filter + n - 1) % n;  // LB
+    if (Pressed(VK_UP, focus) || (pressed & 0x0001)) g_strength = std::fmin(1.0f, g_strength + 0.1f);
+    if (Pressed(VK_DOWN, focus) || (pressed & 0x0002)) g_strength = std::fmax(0.1f, g_strength - 0.1f);
+    if (Pressed('V', focus) || (pressed & 0x4000)) g_vignette = !g_vignette;  // X
+    if (Pressed('H', focus) || (pressed & 0x8000)) g_barHidden = !g_barHidden;  // Y
+    bool shoot = Pressed(VK_SPACE, focus) | Pressed(VK_RETURN, focus) || (pressed & 0x1000);  // A
+    if (shoot && g_shotCountdown == 0 && !g_shootNow) g_shotCountdown = 2;
+}
+
+bool WantsFrame() {
+    if (!g_active) return false;
+    return true;
+}
+
+static bool EnsureShader() {
+    if (g_ps || g_shaderFailed) return g_ps != nullptr;
+    ID3DBlob* code = nullptr;
+    ID3DBlob* errors = nullptr;
+    HRESULT hr = D3DCompile(kShader, strlen(kShader), "photo", nullptr, nullptr, "main", "ps_4_0", 0, 0, &code, &errors);
+    if (FAILED(hr) || !code) {
+        Log("photo: the filter shader did not compile (0x%08lX) %s", hr,
+            errors ? static_cast<const char*>(errors->GetBufferPointer()) : "");
+        if (errors) errors->Release();
+        g_shaderFailed = true;
+        return false;
+    }
+    if (errors) errors->Release();
+    hr = g_device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g_ps);
+    code->Release();
+    D3D11_BUFFER_DESC bd{};
+    bd.ByteWidth = 16;
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    if (FAILED(hr) || FAILED(g_device->CreateBuffer(&bd, nullptr, &g_cb))) {
+        Log("photo: the filter could not be set up");
+        g_shaderFailed = true;
+        if (g_ps) g_ps->Release();
+        g_ps = nullptr;
+        return false;
+    }
+    return true;
+}
+
+static bool EnsureSource(ID3D11Texture2D* back) {
+    D3D11_TEXTURE2D_DESC d{};
+    back->GetDesc(&d);
+    if (d.SampleDesc.Count != 1) return false;
+    if (g_src) {
+        D3D11_TEXTURE2D_DESC have{};
+        g_src->GetDesc(&have);
+        if (have.Width != d.Width || have.Height != d.Height || have.Format != d.Format) OnResize();
+    }
+    if (g_src) return true;
+    D3D11_TEXTURE2D_DESC sd = d;
+    sd.Usage = D3D11_USAGE_DEFAULT;
+    sd.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    sd.CPUAccessFlags = 0;
+    sd.MiscFlags = 0;
+    sd.MipLevels = 1;
+    sd.ArraySize = 1;
+    if (FAILED(g_device->CreateTexture2D(&sd, nullptr, &g_src)) || !g_src) return false;
+    if (FAILED(g_device->CreateShaderResourceView(g_src, nullptr, &g_srcView))) {
+        OnResize();
+        return false;
+    }
+    return true;
+}
+
+// ImGui draw callbacks: the filter's pixel shader for the one full-screen image, then the game's own constant buffer
+// back in slot 0 (ImGui's state backup does not cover the pixel shader's constant buffers).
+static ID3D11Buffer* g_savedPsCb = nullptr;
+
+static void BeginFilter(const ImDrawList*, const ImDrawCmd*) {
+    g_context->PSGetConstantBuffers(0, 1, &g_savedPsCb);
+    g_context->PSSetShader(g_ps, nullptr, 0);
+    g_context->PSSetConstantBuffers(0, 1, &g_cb);
+}
+
+static void EndFilter(const ImDrawList*, const ImDrawCmd*) {
+    g_context->PSSetConstantBuffers(0, 1, &g_savedPsCb);
+    if (g_savedPsCb) g_savedPsCb->Release();
+    g_savedPsCb = nullptr;
+}
+
+static const unsigned kGold = 0xC9A55C, kText = 0xD8D0C0, kDim = 0x8F8676;
+static ImVec4 Hex(unsigned rgb, float a = 1.0f) {
+    return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, a);
+}
+
+static void DrawBar() {
+    ImGuiIO& io = ImGui::GetIO();
+    float s = io.DisplaySize.y / 1080.0f;
+    if (s < 0.8f) s = 0.8f;
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y - 36 * s), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+    ImGui::SetNextWindowBgAlpha(0.72f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(22 * s, 14 * s));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 3 * s);
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
+                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+    if (ImGui::Begin("##photo", nullptr, flags)) {
+        ImGui::TextColored(Hex(kGold), "PHOTO MODE");
+        ImGui::SameLine(0, 24 * s);
+        if (ImGui::ArrowButton("##prev", ImGuiDir_Left)) g_filter = (g_filter + static_cast<int>(kFilters.size()) - 1) % static_cast<int>(kFilters.size());
+        ImGui::SameLine();
+        ImGui::TextColored(Hex(kText), "%-8s", kFilters[g_filter].c_str());
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##next", ImGuiDir_Right)) g_filter = (g_filter + 1) % static_cast<int>(kFilters.size());
+        if (g_filter != 0) {
+            ImGui::SameLine(0, 16 * s);
+            ImGui::TextColored(Hex(kDim), "%d%%", static_cast<int>(std::lround(g_strength * 100)));
+        }
+        ImGui::SameLine(0, 16 * s);
+        ImGui::Checkbox("Vignette", &g_vignette);
+        ImGui::SameLine(0, 24 * s);
+        if (ImGui::Button("Take photo")) g_shotCountdown = 2;
+        ImGui::SameLine(0, 12 * s);
+        if (ImGui::Button("Done")) SetActive(false, "Done clicked");
+        bool pad = xinput::LastRealPad().connected;
+        ImGui::TextColored(Hex(kDim), pad ? "A photo   LB/RB filter   D-pad strength   X vignette   Y hide   B done"
+                                          : "Space photo   Q/E filter   Up/Down strength   V vignette   H hide   F9/Esc done");
+        std::lock_guard<std::mutex> lock(g_savedMutex);
+        if (GetTickCount64() < g_savedUntil) ImGui::TextColored(Hex(kGold), "%s", g_savedText.c_str());
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+}
+
+void Draw(ID3D11Texture2D* back) {
+    if (!g_active) return;
+    ImGuiIO& io = ImGui::GetIO();
+    if (g_shotCountdown > 0 && --g_shotCountdown == 0) g_shootNow = true;
+    bool filtered = g_filter != 0 || g_vignette;
+    if (filtered && back && EnsureShader() && EnsureSource(back)) {
+        g_context->CopyResource(g_src, back);
+        D3D11_MAPPED_SUBRESOURCE m{};
+        if (SUCCEEDED(g_context->Map(g_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+            struct { int mode; float strength, vignette, aspect; } c{
+                g_filter, g_filter ? g_strength : 0.0f, g_vignette ? 0.55f : 0.0f,
+                io.DisplaySize.y > 0 ? io.DisplaySize.x / io.DisplaySize.y : 1.0f};
+            memcpy(m.pData, &c, sizeof(c));
+            g_context->Unmap(g_cb, 0);
+        }
+        ImDrawList* dl = ImGui::GetBackgroundDrawList();
+        dl->AddCallback(BeginFilter, nullptr);
+        dl->AddImage(reinterpret_cast<ImTextureID>(g_srcView), ImVec2(0, 0), io.DisplaySize);
+        dl->AddCallback(EndFilter, nullptr);
+        dl->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+    }
+    io.MouseDrawCursor = !g_barHidden && !g_shootNow && g_shotCountdown == 0;
+    // A short white flash after a shot, the way a camera does it.
+    ULONGLONG since = GetTickCount64() - g_flashAt;
+    if (g_flashAt && since < 220) {
+        float a = 0.45f * (1.0f - since / 220.0f);
+        ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize, ImGui::GetColorU32(ImVec4(1, 1, 1, a)));
+    }
+    if (!g_barHidden && !g_shootNow && g_shotCountdown == 0) DrawBar();
+}
+
+static std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+
+static void SaveAsync(std::vector<uint8_t> bgra, int w, int h, std::string filter) {
+    std::wstring dir = g_settings.dir;
+    GameId game = g_game;
+    std::thread([bgra = std::move(bgra), w, h, filter, dir, game]() {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const char* name = GameName(game);
+        std::wstring folder = dir + L"\\" + Widen(name);
+        SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
+        SYSTEMTIME t{};
+        GetLocalTime(&t);
+        char stamp[64];
+        snprintf(stamp, sizeof(stamp), "%04u-%02u-%02u_%02u-%02u-%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+        std::string game3 = name;
+        for (auto& ch : game3) ch = static_cast<char>(toupper(ch));
+        std::string file = game3 + "_" + stamp + "_" + filter;
+        std::wstring path = folder + L"\\" + Widen(file) + L".png";
+        for (int i = 2; GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES && i < 100; i++)
+            path = folder + L"\\" + Widen(file) + L"-" + std::to_wstring(i) + L".png";
+        // Written beside, then moved in: the launcher's gallery never sees half a file.
+        std::wstring part = path + L".part";
+        bool ok = selftest::SavePng(part, w, h, bgra) && MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+        if (!ok) DeleteFileW(part.c_str());
+        std::string narrow(path.begin(), path.end());
+        Log("photo: %s %s (%dx%d)", ok ? "saved" : "could not save", narrow.c_str(), w, h);
+        {
+            std::lock_guard<std::mutex> lock(g_savedMutex);
+            g_savedText = ok ? "Saved to the gallery" : "The photo could not be saved";
+            g_savedUntil = GetTickCount64() + 2500;
+        }
+        CoUninitialize();
+    }).detach();
+}
+
+void AfterRender(ID3D11Texture2D* back) {
+    if (!g_shootNow) return;
+    g_shootNow = false;
+    g_flashAt = GetTickCount64();
+    if (!back) return;
+    D3D11_TEXTURE2D_DESC d{};
+    back->GetDesc(&d);
+    bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+    bool rgba = d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    if (!(bgra || rgba) || d.SampleDesc.Count != 1) {
+        Log("photo: back buffer format %d / %u samples can't be saved", d.Format, d.SampleDesc.Count);
+        return;
+    }
+    D3D11_TEXTURE2D_DESC sd = d;
+    sd.Usage = D3D11_USAGE_STAGING;
+    sd.BindFlags = 0;
+    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    sd.MiscFlags = 0;
+    sd.MipLevels = 1;
+    sd.ArraySize = 1;
+    ID3D11Texture2D* staging = nullptr;
+    if (FAILED(g_device->CreateTexture2D(&sd, nullptr, &staging)) || !staging) return;
+    g_context->CopyResource(staging, back);
+    D3D11_MAPPED_SUBRESOURCE m{};
+    std::vector<uint8_t> pixels;
+    int w = static_cast<int>(d.Width), h = static_cast<int>(d.Height);
+    if (SUCCEEDED(g_context->Map(staging, 0, D3D11_MAP_READ, 0, &m))) {
+        pixels.resize(static_cast<size_t>(w) * h * 4);
+        for (int y = 0; y < h; y++) {
+            const uint8_t* src = static_cast<const uint8_t*>(m.pData) + static_cast<size_t>(y) * m.RowPitch;
+            uint8_t* dst = &pixels[static_cast<size_t>(y) * w * 4];
+            for (int x = 0; x < w; x++, src += 4, dst += 4) {
+                dst[0] = rgba ? src[2] : src[0];
+                dst[1] = src[1];
+                dst[2] = rgba ? src[0] : src[2];
+                dst[3] = 255;
+            }
+        }
+        g_context->Unmap(staging, 0);
+    }
+    staging->Release();
+    if (!pixels.empty()) SaveAsync(std::move(pixels), w, h, kFilters[g_filter]);
+}
+
+}  // namespace photo
+}  // namespace autoboot

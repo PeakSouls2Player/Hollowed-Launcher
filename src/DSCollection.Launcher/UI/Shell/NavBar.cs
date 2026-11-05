@@ -66,6 +66,7 @@ public partial class NavBar : Control
         "Planner" or "Respec" or "Appearance" or "Inventory" or "Covenants" => "Character",
         "Saves" => "Settings",
         "Multiplayer" or "PvP" => "Online",
+        "Gallery" => "Journey",
         _ => page,
     };
 

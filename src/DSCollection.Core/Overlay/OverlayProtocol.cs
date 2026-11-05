@@ -156,6 +156,10 @@ public static class OverlayProtocol
     /// <summary>"Back to game" from the launcher overlay. Call AllowSetForegroundWindow(game pid) first; the DLL answers overlay closed.</summary>
     public static string OverlayClose() => Line("overlay_close");
 
+    /// <summary>Photo mode on or off in the game (native/AutoBoot/src/photo.h). Sent before <see cref="OverlayClose"/>: the
+    /// game waits for the launcher to go before it starts.</summary>
+    public static string Photo(bool on) => Line("photo", on ? "on" : "off");
+
     /// <summary>A short line on the overlay's toast. While a cross-game trip waits, a toast also cancels it in the overlay.</summary>
     public static string Toast(string text) => Line("toast", text);
 
