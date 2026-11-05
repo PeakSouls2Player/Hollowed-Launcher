@@ -44,7 +44,7 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
     readonly object _gate = new();
 
     static readonly string[] Arenas =
-        ["um-round-plaza", "um-dragon-ruins", "um-kiln-of-flame", "um-grand-roof", "ds3-pontiff", "ds3-high-wall", "ds3-archdragon-summit", "ds3-archdragon-terraces"];
+        ["um-round-plaza", "um-dragon-ruins", "um-kiln-of-flame", "um-grand-roof", "ds3-pontiff", "ds3-high-wall", "ds3-archdragon-summit", "ds3-archdragon-terraces", "ds1-kiln", "ds1-painted-world"];
 
     /// <summary>Boss Mode's own big, contained arenas ("boss-&lt;game&gt;-..."): boss modes play only these, in the bosses' game.</summary>
     static readonly string[] BossArenas = ["boss-ds3-kiln", "boss-ds3-summit"];

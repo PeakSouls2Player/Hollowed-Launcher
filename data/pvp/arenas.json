@@ -182,7 +182,7 @@
       ]
     },
     "outOfBoundsEvent": 13705990,
-    "note": "draft; garden courtyard east of Pontiff\u0027s church (floor -221..-211), bonfire hall below is out of bounds"
+    "note": "draft; garden courtyard east of Pontiff's church (floor -221..-211), bonfire hall below is out of bounds"
   },
   {
     "id": "ds3-high-wall",
@@ -195,7 +195,7 @@
       "x": 29,
       "y": -9.1,
       "z": 110,
-      "yaw": -0
+      "yaw": 0
     },
     "spawnB": {
       "entity": 3001991,
@@ -219,7 +219,7 @@
       ]
     },
     "outOfBoundsEvent": 13005990,
-    "note": "draft; courtyard north of Vordt\u0027s arena"
+    "note": "draft; courtyard north of Vordt's arena"
   },
   {
     "id": "ds3-archdragon-summit",
@@ -368,5 +368,51 @@
     },
     "outOfBoundsEvent": 13205990,
     "note": "draft; the long summit strip, wider box than the PvP arena"
+  },
+  {
+    "id": "ds1-kiln",
+    "name": "Kiln of the First Flame",
+    "map": "m54_00_00_00",
+    "kind": "port",
+    "package": "ds1-kiln",
+    "spawnA": {
+      "entity": 5401990,
+      "x": 387.0,
+      "y": -117.16,
+      "z": 177.2,
+      "yaw": -180.0
+    },
+    "spawnB": {
+      "entity": 5401991,
+      "x": 387.0,
+      "y": -117.14,
+      "z": 202.8,
+      "yaw": -0.0
+    },
+    "spawnPoint": 5402990,
+    "note": "DS1 (DSR) port into the Undead Match m54 slot; vanilla m54 UM event script; no bounds box/out-of-bounds event yet"
+  },
+  {
+    "id": "ds1-painted-world",
+    "name": "Painted World courtyard",
+    "map": "m54_00_00_00",
+    "kind": "port",
+    "package": "ds1-painted-world",
+    "spawnA": {
+      "entity": 5401990,
+      "x": -27.0,
+      "y": 55.09,
+      "z": 888.4,
+      "yaw": -180.0
+    },
+    "spawnB": {
+      "entity": 5401991,
+      "x": -27.0,
+      "y": 55.05,
+      "z": 907.6,
+      "yaw": -0.0
+    },
+    "spawnPoint": 5402990,
+    "note": "DS1 (DSR) port into the Undead Match m54 slot; vanilla m54 UM event script; no bounds box/out-of-bounds event yet"
   }
 ]
