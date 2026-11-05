@@ -994,7 +994,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             lastPad = pad.connected ? pad.buttons : 0;
             if (g_config.enabled && g_inWorld) {
                 codexitem::Tick(g_game, GetTickCount64());
-                codexnpc::Tick(g_game, GetTickCount64());
+                codexnpc::Tick(g_game, GetTickCount64(), g_resting);
             }
             if (g_config.enabled && g_inWorld && !g_open && !g_launcherShown && !g_travelling && !travelTabs && !photoOn &&
                 codexlink::Enabled())

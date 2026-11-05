@@ -118,6 +118,7 @@ std::atomic<uint64_t> g_lookupNext{0};
 uintptr_t g_talkReturn = 0, g_textReturn = 0;
 std::atomic<int32_t> g_talkId{-1};
 std::atomic<uint64_t> g_talkAsker{0};
+std::atomic<uint64_t> g_talkTick{0};  // GetTickCount64 at the lookup
 std::atomic<uint64_t> g_talkSeq{0};
 
 uintptr_t __fastcall NameDetour(uintptr_t repo, uintptr_t id, uintptr_t r8, uintptr_t r9) {
@@ -142,6 +143,7 @@ uintptr_t __fastcall NameDetour(uintptr_t repo, uintptr_t id, uintptr_t r8, uint
         }
         g_talkId.store(static_cast<int32_t>(id), std::memory_order_relaxed);
         g_talkAsker.store(askerRva, std::memory_order_relaxed);
+        g_talkTick.store(GetTickCount64(), std::memory_order_relaxed);
         g_talkSeq.fetch_add(1, std::memory_order_release);
     }
     return g_nameOriginal(repo, id, r8, r9);
@@ -404,15 +406,22 @@ void ScanKey(uintptr_t repo) {
 // ---- The talk latch. Render thread only.
 // A talk looks the speaker's name up once, as it starts (kTextCtorCall), and its menu (EventListDialog) opens when the
 // greeting ends; picking Talk closes the menu for the dialogue and opens a new one after. So the name is latched at
-// the lookup and offered while a talk menu lives; the latch goes on a load screen, a map change, the start menu,
-// walking away (kWalkAway m from where it was latched) or kTalkQuietMs with no talk menu.
+// the lookup and bound to the one talk menu that opens within kBindMs of it (run 8: 140 ms after); it is offered while
+// that menu lives and goes when it closes. Every EventListDialog is a "talk menu": a bonfire's menu and the Homeward
+// Bone's destination popup too, which look no name up (run 8 showed a stale latch over a bonfire's menu), so a menu
+// with no fresh lookup gets no plate, and none shows while resting at a bonfire. An unbound latch also goes on a load
+// screen, a map change, the start menu, walking away (kWalkAway m from where it was latched) or kTalkQuietMs.
 constexpr float kWalkAway = 12.0f;
 constexpr ULONGLONG kTalkQuietMs = 45000;
+constexpr ULONGLONG kBindMs = 1000;
 
 struct Talk {
     int32_t id = -1;  // -1: nothing latched
     std::string name;
     uint64_t seq = 0;          // the last g_talkSeq handled
+    ULONGLONG latchedAt = 0;   // the lookup's time
+    bool bound = false;        // the latch belongs to dialog
+    ULONGLONG openedAt = 0;    // when dialog was found
     ULONGLONG quietSince = 0;  // no talk menu since (the latch, or the last menu's close)
     float pos[3] = {};
     bool havePos = false;
@@ -483,11 +492,23 @@ void ClearTalk(const char* why) {
     if (g_talk.id >= 0) Log("codex link: npc latch cleared (%s)", why);
     g_talk.id = -1;
     g_talk.name.clear();
+    g_talk.bound = false;
     codexlink::Withdraw(codexlink::Kind::Npc);
 }
 
+// Binds the latch to the live talk menu when the two came within kBindMs of each other, whichever came first.
+void TryBind() {
+    if (g_talk.id < 0 || !g_talk.dialog || g_talk.bound) return;
+    ULONGLONG a = g_talk.latchedAt, b = g_talk.openedAt;
+    if ((a > b ? a - b : b - a) > kBindMs) return;
+    g_talk.bound = true;
+    Log("codex link: npc talk menu %p is \"%s\"'s (lookup %lld ms %s it opened)", reinterpret_cast<void*>(g_talk.dialog),
+        g_talk.name.c_str(), static_cast<long long>(a > b ? a - b : b - a), a > b ? "after" : "before");
+    FindNameIn(g_talk.dialog, g_talk.name);
+}
+
 // The latched name to offer this frame, or "".
-std::string TalkTick(uintptr_t repo, ULONGLONG now) {
+std::string TalkTick(uintptr_t repo, ULONGLONG now, bool resting) {
     uint64_t seq = g_talkSeq.load(std::memory_order_acquire);
     if (seq != g_talk.seq) {
         g_talk.seq = seq;
@@ -502,11 +523,14 @@ std::string TalkTick(uintptr_t repo, ULONGLONG now) {
             bool replaces = g_talk.id >= 0;
             g_talk.id = id;
             g_talk.name = name;
+            g_talk.latchedAt = g_talkTick.load(std::memory_order_relaxed);
+            g_talk.bound = false;
             g_talk.quietSince = now;
             g_talk.havePos = minimap::LastPosition(g_talk.pos);
             g_talk.map = minimap::CurrentMapId();
             Log("codex link: npc latch id=%d name=\"%s\" (asked by %s)%s", id, name.c_str(), from,
                 replaces ? ", replacing the last one" : "");
+            TryBind();
         }
     }
 
@@ -522,11 +546,13 @@ std::string TalkTick(uintptr_t repo, ULONGLONG now) {
             why = "its vtable changed";
         if (why) {
             Log("codex link: npc talk menu closed (%s)", why);
+            bool bound = g_talk.bound;
             g_talk.closed = g_talk.dialog;
             g_talk.closedAt = now;
             g_talk.dialog = 0;
             g_talk.quietSince = now;
             codexlink::Withdraw(codexlink::Kind::Npc);
+            if (bound) ClearTalk("its talk menu closed");
         }
     }
     g_talk.destructorCalls = destructors;
@@ -541,13 +567,12 @@ std::string TalkTick(uintptr_t repo, ULONGLONG now) {
             if (vtable != g_dialogClassVtable) continue;
             g_talk.dialog = object;
             g_talk.dialogVtable = vtable;
-            if (g_talk.id >= 0) {
-                Log("codex link: npc talk menu open (%s at %p) for \"%s\"", kTalkDialog, reinterpret_cast<void*>(object),
-                    g_talk.name.c_str());
-                FindNameIn(object, g_talk.name);
-            } else {
-                Log("codex link: npc talk menu open (%s at %p), no name latched", kTalkDialog, reinterpret_cast<void*>(object));
-            }
+            g_talk.openedAt = now;
+            Log("codex link: npc talk menu open (%s at %p)%s", kTalkDialog, reinterpret_cast<void*>(object),
+                resting ? ", resting at a bonfire" : "");
+            TryBind();
+            // A latch from before kBindMs is some earlier talk's, not this menu's (it can't bind any more).
+            if (g_talk.id >= 0 && !g_talk.bound && g_talk.latchedAt + kBindMs < now) ClearTalk("stale at a new menu");
             break;
         }
     }
@@ -555,7 +580,8 @@ std::string TalkTick(uintptr_t repo, ULONGLONG now) {
     if (g_talk.id < 0) return "";
     std::string map = minimap::CurrentMapId();
     float pos[3] = {};
-    if (LoadingNow(now)) ClearTalk("load screen");
+    if (resting) ClearTalk("resting at a bonfire");
+    else if (LoadingNow(now)) ClearTalk("load screen");
     else if (!g_talk.map.empty() && !map.empty() && map != g_talk.map) ClearTalk("map change");
     else if (entry::IsOpen()) ClearTalk("start menu");
     else if (!g_talk.dialog && g_talk.havePos && minimap::LastPosition(pos) &&
@@ -563,12 +589,12 @@ std::string TalkTick(uintptr_t repo, ULONGLONG now) {
                      (pos[2] - g_talk.pos[2]) * (pos[2] - g_talk.pos[2]) > kWalkAway * kWalkAway)
         ClearTalk("walked away");
     else if (!g_talk.dialog && now - g_talk.quietSince > kTalkQuietMs) ClearTalk("no talk menu for 45 s");
-    return g_talk.id >= 0 && g_talk.dialog ? g_talk.name : "";
+    return g_talk.id >= 0 && g_talk.bound && g_talk.dialog ? g_talk.name : "";
 }
 
 }  // namespace
 
-void Tick(GameId game, ULONGLONG now) {
+void Tick(GameId game, ULONGLONG now, bool resting) {
     static int32_t lastId = -1;
     static std::string name;
     if (game != GameId::Ds3 || !codexlink::Enabled()) return;
@@ -582,7 +608,7 @@ void Tick(GameId game, ULONGLONG now) {
     }
     if (cfg.scan) ScanKey(repo);
     if (cfg.cls.empty() || cfg.offset < 0) {
-        std::string talk = TalkTick(repo, now);
+        std::string talk = TalkTick(repo, now, resting);
         if (!talk.empty()) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, talk), 300);
         return;
     }

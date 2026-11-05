@@ -15,14 +15,15 @@ namespace autoboot {
 //            (returns to exe+0xa67359) <- name text builder exe+0xa65fa0 (the only caller with the NpcName getter).
 //            A hook on the lookup latches that id (run 7: id 2000 "Fire Keeper" at each talk's start, nothing else).
 //   menu     the talk list is EventListDialog (a CommandSelectDialog, vtable exe+0x28ef718, 19 slots; built only by
-//            exe+0xb4ae70, which sets its "MenuTitle/Text_0"); slot 1 is its deleting destructor. The plate shows
-//            while one lives and a name is latched.
+//            exe+0xb4ae70, which sets its "MenuTitle/Text_0"); slot 1 is its deleting destructor. A bonfire's menu
+//            and the Homeward Bone's destination popup are EventListDialogs too (run 8). The plate shows while the
+//            menu that opened within 1 s of the lookup lives, never while resting at a bonfire.
 // Names are read here with fault-free reads, not by calling the game. [codex_link] npc_diag / npc_scan / npc_class /
 // npc_offset: diagnostics and an override, see codex_npc.cpp.
 namespace codexnpc {
 
-// Render thread, every frame in the world: offers the NPC whose name the talk menu shows.
-void Tick(GameId game, ULONGLONG now);
+// Render thread, every frame in the world: offers the NPC whose name the talk menu shows (none while resting).
+void Tick(GameId game, ULONGLONG now, bool resting);
 
 }  // namespace codexnpc
 }  // namespace autoboot
