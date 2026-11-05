@@ -132,3 +132,13 @@ The rule had moved to "a rewritten save open before `STAGE loading`", but DS3 ra
 about 2.5 s after the first press, before it opens its save. dscboot logged no save open at all, so the watchdog
 closed DS3. Live saves were unchanged. The deadline that fits DS3 is `STAGE world`. The protection then rests on
 `required = 1`, the kill on any un-redirected write, and the live-file guard.
+
+Third run, 2026-11-04 21:52 (dll 5f1d749, deadline `STAGE world`): every row ran, every boot opened only its copy, and
+live saves were unchanged. The tabs work in a real DS3: they draw over `WarpSelectDialog@AppMenu`, each page in its
+game's art, and the self-test passed 11/11 twice. Trips DS3 → DS2 → DSR → DS3, the unlit fallback and the quit all
+went through, with the curtain and silent music. DS3's warp landed (`WARP ok 4002950`, Firelink by id 0 included).
+The DS2 and DSR warps did not: the launcher writes `warp_flag` only for DS3, and dscboot's DS2/DSR warp reads flag 0
+and refuses it as not lit ("WARP not-lit: bonfire 4650, flag 0"), so those trips arrive where the save left the
+player. Open items: the lit flag for DS2/DSR (or no lit check when `warp_flag` is 0); the page panel runs below the
+screen; DS3's own LB/RB strip shows under the tabs. An earlier try showed that `TravelAsync`'s embedded-game guard
+dropped the in-game pick; a73877b lets overlay picks through.
