@@ -65,6 +65,11 @@ const Config& Settings() {
             c.npcX = 0.435f;
             c.npcY = 0.855f;
         }
+        // DS2 (codex-links run 13): DS3's place is on the Inventory's top tab row; right of the "Inventory" title bar text.
+        if (DetectGame() == GameId::Ds2) {
+            c.itemX = 0.22f;
+            c.itemY = 0.188f;
+        }
         float x =static_cast<float>(atof(IniString(L"x", "-1").c_str()));
         float y = static_cast<float>(atof(IniString(L"y", "-1").c_str()));
         if (x >= 0 && x <= 1) c.x = x;

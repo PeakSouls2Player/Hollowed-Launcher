@@ -810,19 +810,37 @@ void DsrTick(GameId game, ULONGLONG now) {
 
 // ---- DS2 (codex_npc.h): resting, by the bonfire's own menu. Render thread only.
 
-// FeGroupTestBonfireTop (vtable exe+0x10ba4b8, 42 slots) is the menu a lit bonfire opens; launcher_entry watches it
-// as an object class, so it is "live" only while its methods run. Not yet confirmed in a run that they run only then
-// (codex-links run 13d's dumps found an instance while not resting, which says nothing about calls).
+// FeGroupTestBonfireTop (vtable exe+0x10ba4b8, 42 slots) is the menu a lit bonfire opens. launcher_entry watches it as
+// an object class, but its methods run only while it opens (run 13: "resting" for 0.6 s, then nothing with the menu
+// still up). Run 13's dumps (menu open, open, closed) show the group's state at +0x58: 3 while the menu is up, 5 after
+// it closed. So the object its methods ran on is kept, and resting lasts while its +0x58 reads 3 and its vtable is
+// still the class's.
 constexpr const char* kDs2BonfireMenu = "FeGroupTestBonfireTop";
-constexpr ULONGLONG kDs2RestHoldMs = 400;
+constexpr uintptr_t kDs2BonfireState = 0x58;
+constexpr int32_t kDs2BonfireOpen = 3;
 std::atomic<bool> g_ds2Resting{false};
 
 void Ds2Tick(ULONGLONG now) {
-    static ULONGLONG restUntil = 0;
+    static uintptr_t menu = 0, vtable = 0;
+    static int32_t lastState = -1;
     static bool resting = false;
-    uintptr_t menu = entry::ActiveObject(kDs2BonfireMenu, now);
-    if (menu) restUntil = now + kDs2RestHoldMs;
-    bool r = menu || now < restUntil;
+    if (uintptr_t m = entry::ActiveObject(kDs2BonfireMenu, now); m && m != menu) {
+        menu = m;
+        vtable = 0;
+        ReadPtr(m, vtable);
+        Log("codex link: npc (ds2): bonfire menu object %p", reinterpret_cast<void*>(m));
+    }
+    int32_t state = -1;
+    uintptr_t vt = 0;
+    if (menu && (!ReadPtr(menu, vt) || vt != vtable || !ReadI32(menu + kDs2BonfireState, state))) {
+        menu = 0;
+        state = -1;
+    }
+    if (state != lastState) {
+        Log("codex link: npc (ds2): bonfire menu state %d", state);
+        lastState = state;
+    }
+    bool r = state == kDs2BonfireOpen;
     if (r != resting) {
         resting = r;
         Log("codex link: npc (ds2): %s", r ? "resting at a bonfire (its menu)" : "no bonfire menu");
