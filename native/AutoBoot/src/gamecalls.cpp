@@ -203,18 +203,72 @@ static uintptr_t EventManager() {
     return em;
 }
 
-// Bonfire levels: [[eventManager + 0x58] + 0x20], 0x18-byte entries in bonfire id order, the
-// level byte at +2 (DS2S META: Fire Keepers' Dwelling 0x2, The Far Fire 0x1A, Cardinal Tower
-// 0x32). The id is taken to be the ushort at +0; a bonfire that is not found reads unknown.
-static int Level(int id) {
+// Bonfire levels: [[eventManager + 0x58] + 0x20], one 0x18-byte entry per bonfire, its level byte at a fixed offset per
+// bonfire (DS2S META DS2REData.cs BonfireLevelsGroup, SotFS; its ids in BonfiresHGO.cs BfNames; MapObjectBonfireParam
+// row 4650 = "Majula - Far Fire"). Level 1 or more = lit (DS2S META "unlock bonfires" sets 1). The entries come in id
+// order, so the offsets rise with the id. Cross-travel run 4 (2026-11-04): an id search over the entries (the id taken
+// to be the ushort at + 0) found 4650 and read level 0 for the full 5 s, with the character at the Far Fire in Majula;
+// that search is kept only for the log (LevelByIdScan).
+struct LevelOffset { int id; int offset; };
+static const LevelOffset kLevelOffsets[] = {
+    {2650, 0x002}, {4650, 0x01a}, {10655, 0x032}, {10660, 0x04a}, {10670, 0x062}, {10675, 0x07a}, {11650, 0x092},
+    {11655, 0x0aa}, {11660, 0x0c2}, {11670, 0x0da}, {14650, 0x0f2}, {14655, 0x10a}, {14660, 0x122}, {15650, 0x13a},
+    {15655, 0x152}, {16650, 0x16a}, {16655, 0x182}, {16660, 0x19a}, {16665, 0x1b2}, {16670, 0x1ca}, {16675, 0x1e2},
+    {16685, 0x1fa}, {17650, 0x212}, {17655, 0x22a}, {17665, 0x242}, {17670, 0x25a}, {17675, 0x272}, {18650, 0x28a},
+    {19650, 0x2a2}, {19655, 0x2ba}, {19660, 0x2d2}, {19665, 0x2ea}, {21650, 0x302}, {21655, 0x31a}, {21660, 0x332},
+    {21665, 0x34a}, {23650, 0x362}, {23655, 0x37a}, {23660, 0x392}, {23665, 0x3aa}, {24650, 0x3c2}, {24655, 0x3da},
+    {25650, 0x3f2}, {25655, 0x40a}, {25660, 0x422}, {25665, 0x43a}, {27650, 0x452}, {27655, 0x46a}, {29650, 0x482},
+    {31650, 0x49a}, {31655, 0x4b2}, {31660, 0x4ca}, {32655, 0x4e2}, {32660, 0x4fa}, {33655, 0x512}, {33660, 0x52a},
+    {34650, 0x542}, {34655, 0x55a}, {35650, 0x572}, {35655, 0x58a}, {35665, 0x5a2}, {35670, 0x5ba}, {35675, 0x5d2},
+    {35680, 0x5ea}, {35685, 0x602}, {36650, 0x61a}, {36655, 0x632}, {36660, 0x64a}, {36665, 0x662}, {36670, 0x67a},
+    {36675, 0x692}, {37650, 0x6aa}, {37660, 0x6c2}, {37665, 0x6da}, {37670, 0x6f2}, {37675, 0x70a}, {37685, 0x722},
+
+};
+
+static uintptr_t LevelTable() {
     uintptr_t em = EventManager(), table = 0;
-    if (!em || !FollowChain(em + 0x58, {0x20}, table) || !ReadPtr(table, table) || !table) return -2;
-    for (int i = 0; i < 400; i++) {
-        uint8_t entry[4] = {};
-        if (!SafeRead(reinterpret_cast<void*>(table + i * 0x18), entry, sizeof(entry))) return -2;
-        if ((entry[0] | entry[1] << 8) == id) return entry[2];
+    if (!em || !FollowChain(em + 0x58, {0x20}, table) || !ReadPtr(table, table)) return 0;
+    return table;
+}
+
+// -1: not a bonfire DS2S META knows; -2: the table cannot be read.
+static int Level(int id) {
+    for (const auto& b : kLevelOffsets) {
+        if (b.id != id) continue;
+        uintptr_t table = LevelTable();
+        uint8_t level = 0;
+        if (!table || !SafeRead(reinterpret_cast<void*>(table + b.offset), &level, 1)) return -2;
+        return level;
     }
     return -1;
+}
+
+// The earlier reading, for the log only: the entry whose ushort at + 0 is the id, and its byte at + 2.
+// Also the raw first 8 bytes of the bonfire's own entry, so a run shows the entry's layout.
+static std::string LevelByIdScan(int id) {
+    uintptr_t table = LevelTable();
+    if (!table) return "id scan: table unreadable";
+    std::string out = "id scan: not found";
+    for (int i = 0; i < 400; i++) {
+        uint8_t entry[4] = {};
+        if (!SafeRead(reinterpret_cast<void*>(table + i * 0x18), entry, sizeof(entry))) { out = "id scan: unreadable"; break; }
+        if ((entry[0] | entry[1] << 8) == id) {
+            out = "id scan: entry " + std::to_string(i) + " level " + std::to_string(entry[2]);
+            break;
+        }
+    }
+    for (const auto& b : kLevelOffsets) {
+        if (b.id != id) continue;
+        uint8_t raw[8] = {};
+        uintptr_t entryStart = table + (b.offset / 0x18) * 0x18;
+        if (SafeRead(reinterpret_cast<void*>(entryStart), raw, sizeof(raw))) {
+            char hex[48];
+            snprintf(hex, sizeof(hex), "; entry %d bytes %02x %02x %02x %02x %02x %02x %02x %02x", b.offset / 0x18, raw[0], raw[1],
+                     raw[2], raw[3], raw[4], raw[5], raw[6], raw[7]);
+            out += hex;
+        }
+    }
+    return out;
 }
 
 static bool Warp(int id, std::string& why) {
@@ -289,7 +343,7 @@ int BonfireLit(int id, uint32_t flag) {
     }
     if (g_game == GameId::Ds2) {
         int level = ds2::Level(id);
-        g_litRaw = "level " + std::to_string(level);
+        g_litRaw = "level " + std::to_string(level) + "; " + ds2::LevelByIdScan(id);
         return level < 0 ? -1 : (level > 0 ? 1 : 0);
     }
     g_litRaw = "flag " + std::to_string(flag);
