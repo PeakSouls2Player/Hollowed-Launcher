@@ -295,6 +295,37 @@ An inferred id is dropped when it collides with a vanilla DS2 row or falls in an
 
 **Inferred ids are never written by default** (`MigrationOptions.WriteInferredModIds`). They are used to *recognize* Echoes items in a DS2 save on read-back. For example, ACHILLES's 7204000 reads as the Balder Side Sword.
 
+### 1.1 The gear standard: weapons, shields, catalysts and armour (GearPort ports, 2026-11-05)
+
+Michael (2026-11-05): "Cross item game standard". Goods, rings, ammo and covenants follow the item standard (1.0) and spells
+follow `spell-ports.tsv`; weapons and armour had no standard yet, so every piece of gear without a vanilla twin went to the
+vault although GearPort had already ported it. `data/items/gear-ports.tsv` (GENERATED from GearPort's `out/` map files by
+`ItemCatalogTests.CatalogFilesAreUpToDate`, `DSC_REGEN_CATALOG=1`) lists every new row GearPort made, one line per target id:
+
+| Target | Source | GearPort file | Ids |
+|---|---|---|---|
+| DS3 (Bonfire Collection build) | DS1 | `ds3/ds1-to-ds3-weapons.tsv`, `ds3/ds1-to-ds3-armor.tsv` (`new`) | weapons 60,000,000 + 10,000k; armour 110,000,000 + 10,000*set + 1000*slot |
+| DSR (Collection DSR mount) | DS3 | `dsr/weapons.tsv`, `dsr/armor.tsv` (`ok`) | weapons 7,000,000 + 1000k; armour 8,000,000 + 10,000*set + 1000*slot |
+| DSR | DS2 | `dsr/ds2-weapons.tsv`, `dsr/ds2-armor.tsv` (`ok`) | weapons 7,500,000 + 1000k; armour 8,500,000 + ... |
+| DS2 (Collection pack) | DS3 | `ds2/weapon-rows.tsv`, `ds2/armor.tsv` | weapons 9,000,000 + 1000k; armour 23,4xx,xxx |
+
+Rules:
+- **A port is the same item as its source.** `GearPorts.Attach` gives it as the row's mod id in that game (source
+  `mod-gearport`) unless the row already has an id there (a vanilla twin, or Bonfire Collection's DS2 row in DS3: the first
+  wins, the port is noted in `ItemCatalog.LoadNotes`). The migrator writes it like any mod row: only with `AllowModItems`
+  (default on), at **+0** with the level kept on the master (lossy `upgrade` line), and named in "needs in-game check".
+- **Writers.** DSR: a port is accepted only with `AllowModIds`; its durability, maximum level and infusability are its
+  template row's (`DsrItemTable.FindWeaponFamily` / `Find(1, ..)` fall back to the `template` column); weapon ports take the
+  template's infusion paths (GearPort clones +100..+900), armour ports are +0 only (GearPort clones only the base row).
+  DS3: DS1 ports are Bonfire Collection mod rows (`Ds3ItemNames.IsModWeaponRow` / `IsModArmorRow`, piece from the thousands
+  digit). DS2: unchanged, the pack's ItemParam table (`ds2-item-types.tsv`) already lists all 410 DS2 ports (checked).
+- Coverage after the gear standard (observed, `GearPortsTests` + a one-off count over the loaded catalog; vanilla / port / vault):
+  DS3 -> DSR weapons 67/97/29, armour 98/212/56; DS3 -> DS2 weapons 63/103/27, armour 67/246/53; DS2 -> DSR weapons 58/162/3,
+  armour 58/343/28; DSR -> DS3 weapons 67/48/5, armour 98/137/14. Still vaulted: **DS1 gear in DS2** (no porter since the
+  Echoes content left the Collection's DS2, 2026-11-03: 49 weapons, 14 shields, 17 catalysts, 136 armour pieces), **DS3 DLC
+  gear in DSR/DS2** (GearPort ported base-game DS3 only), and the pieces GearPort mapped to a "same" counterpart with another
+  name (DS3 Sorcerer Hood -> DSR Sorcerer Hat): those are separate catalog rows, so they stay vaulted.
+
 ### Coverage (generated, `data/items/coverage.tsv`)
 
 "Shared items" are the shared rows with a vanilla id in the source game. "Mod row only" means no vanilla target exists but Michael's tables give one (Bonfire Collection). "Inferred only" counts items whose only target is an inferred Echoes id. These are vaulted by default and are counted in "vault".

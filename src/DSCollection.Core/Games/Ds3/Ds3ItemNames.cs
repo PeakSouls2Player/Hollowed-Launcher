@@ -79,6 +79,13 @@ public sealed class Ds3ItemNames
                 Dictionary<int, int> slots = [];
                 LoadTsv(Path.Combine(dir, TsvFiles[0]), weapons);
                 LoadTsv(Path.Combine(dir, TsvFiles[1]), armor, slots);
+                // GearPort's DS1 gear in DS3 (data/items/gear-ports.tsv, installed in the same Bonfire Collection build): mod rows too.
+                // Armour ids are 110,000,000 + 10,000*set + 1000*slot, so the thousands digit is the piece.
+                foreach (var gp in Migration.GearPorts.All.Where(g => g.Game == Game.Ds3))
+                {
+                    if (!gp.IsArmor) { weapons.TryAdd(gp.Id, gp.Name); continue; }
+                    if (armor.TryAdd(gp.Id, gp.Name)) slots.TryAdd(gp.Id, gp.Id / 1000 % 10);
+                }
                 return new ModTables(weapons, armor, slots);
             });
             (_modWeapons, _modArmor, _modArmorSlot) = (m.Weapons, m.Armor, m.ArmorSlot);

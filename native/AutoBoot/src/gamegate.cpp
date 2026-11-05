@@ -1,5 +1,6 @@
 #include "gamegate.h"
 #include "input.h"
+#include "realinput.h"
 
 #include <windows.h>
 #include <MinHook.h>
@@ -83,8 +84,15 @@ static HRESULT FilterState(GetDeviceStateFn original, void* self, DWORD size, vo
     return hr;
 }
 
+// Buffered reads (GetDeviceData), counted: calls and the events they returned. A game that takes its keys as buffered
+// events never sees a key held only in GetDeviceState's 256 bytes (the boot key path above). DSR 2026-11-05: Esc held
+// in 10 of its state reads a press and no start menu, while scan-code keybd_event keys (real events) drove every menu.
+static std::atomic<unsigned long> g_dataCalls{0}, g_dataEvents{0};
+
 static HRESULT FilterData(GetDeviceDataFn original, void* self, DWORD itemSize, void* items, DWORD* count, DWORD flags) {
     HRESULT hr = original(self, itemSize, items, count, flags);  // still drains the buffer
+    g_dataCalls++;
+    if (SUCCEEDED(hr) && count && items) g_dataEvents += *count;
     if (g_closed && SUCCEEDED(hr) && count) *count = 0;
     return hr;
 }
@@ -116,6 +124,8 @@ using GetCursorPosFn = BOOL(WINAPI*)(POINT*);
 static GetCursorPosFn g_getCursorPos = nullptr;
 
 static BOOL WINAPI SetCursorPosHook(int x, int y) {
+    // realinput's GetLastInputInfo cross-check: the game moving its own cursor is input the low-level hook does not hear.
+    if (!FromSelf(__builtin_return_address(0))) realinput::OnGameCursor();
     if (g_closed && !FromSelf(__builtin_return_address(0))) return TRUE;
     if (g_closed) g_frozenX = x, g_frozenY = y;  // the overlay placed it; the game sees it stay there
     return g_setCursorPos(x, y);
@@ -305,6 +315,11 @@ void BootStats(unsigned long& reads, unsigned long& failed, unsigned long& keyed
 void JoystickStats(unsigned long& reads, unsigned long& faked) {
     reads = g_joyReads.load();
     faked = g_joyFaked.load();
+}
+
+void BufferedStats(unsigned long& calls, unsigned long& events) {
+    calls = g_dataCalls.load();
+    events = g_dataEvents.load();
 }
 
 }  // namespace gamegate

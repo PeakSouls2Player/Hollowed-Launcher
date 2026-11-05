@@ -233,7 +233,8 @@ public sealed class Me3Launch
         void Line(string? s)
         {
             if (s is null) return;
-            lock (log) { try { log.WriteLine(s); } catch (ObjectDisposedException) { } }
+            // A log that cannot be written (disk full, 2026-11-05: an IOException here closed the launcher) loses lines only.
+            lock (log) { try { log.WriteLine(s); } catch (Exception ex) when (ex is ObjectDisposedException or IOException) { } }
             lock (said) said.Add(s);
             try { line?.Invoke(s); } catch (Exception) { }
         }
@@ -244,7 +245,7 @@ public sealed class Me3Launch
             try { process.WaitForExit(); } catch (Exception) { }
             int code = -1;
             try { code = process.ExitCode; } catch (Exception) { }
-            lock (log) { try { log.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] me3 exited ({code}; me3 exits 0 even when it failed)"); } catch (ObjectDisposedException) { } log.Dispose(); }
+            lock (log) { try { log.WriteLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] me3 exited ({code}; me3 exits 0 even when it failed)"); } catch (Exception ex) when (ex is ObjectDisposedException or IOException) { } try { log.Dispose(); } catch (IOException) { } }
             lock (Running) Running.Remove(process);
             process.Dispose();
             drained.TrySetResult();

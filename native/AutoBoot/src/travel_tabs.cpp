@@ -25,7 +25,7 @@ Session g_session;
 Tabs* g_tabs = nullptr;
 float g_list[4] = {0, 0, 0, 0};  // the game's travel list area, fractions of the screen
 std::atomic<bool> g_showing{false};
-bool g_blocking = false;  // the game's input is held back while another game's page shows
+std::atomic<bool> g_blocking{false};  // the game's input is held back while another game's page shows (read by SwallowKey)
 
 // The game's own travel list, read off its menu (estimates until a slot screenshot: [travel] list overrides).
 void DefaultList(GameId game, float* r) {
@@ -51,7 +51,8 @@ struct Edges {
     bool lastKey[6] = {};
 };
 Edges g_edges;
-const int kKeys[6] = {'Q', 'E', VK_UP, VK_DOWN, VK_RETURN, VK_ESCAPE};
+// Page back / on (set per game by Configure: [travel] <game>_page_keys), up, down, travel, back.
+int kKeys[6] = {0xDB, 0xDD, VK_UP, VK_DOWN, VK_RETURN, VK_ESCAPE};
 
 }  // namespace
 
@@ -66,10 +67,20 @@ void Configure(GameId game) {
     float r[4];
     if (buf[0] && swscanf(buf, L"%f,%f,%f,%f", &r[0], &r[1], &r[2], &r[3]) == 4)
         for (int i = 0; i < 4; i++) g_list[i] = r[i];
+    // The keyboard's page keys: a pair the game itself leaves unbound (travel_tabs_model.h PageKeys).
+    PageKeys keys = DefaultPageKeys(GameName(game));
+    std::wstring keyName = std::wstring(game == GameId::Dsr ? L"dsr" : game == GameId::Ds2 ? L"ds2" : L"ds3") + L"_page_keys";
+    char text[64] = {};
+    GetPrivateProfileStringA("travel", std::string(keyName.begin(), keyName.end()).c_str(), "", text, sizeof(text),
+                             std::string(ini.begin(), ini.end()).c_str());
+    if (text[0] && !ParsePageKeys(text, keys)) Log("travel_tabs: [travel] %ls = %s not understood; [ ] kept", keyName.c_str(), text);
+    kKeys[0] = keys.prev;
+    kKeys[1] = keys.next;
     delete g_tabs;
     g_tabs = new Tabs(GameName(game));
-    Log("travel_tabs: cross_mode %d, shared_slot %d, list %.3f,%.3f-%.3f,%.3f", g_session.crossMode ? 1 : 0,
-        g_session.sharedSlot, g_list[0], g_list[1], g_list[2], g_list[3]);
+    Log("travel_tabs: cross_mode %d, shared_slot %d, list %.3f,%.3f-%.3f,%.3f, page keys %s %s", g_session.crossMode ? 1 : 0,
+        g_session.sharedSlot, g_list[0], g_list[1], g_list[2], g_list[3], KeyCaption(kKeys[0]).c_str(),
+        KeyCaption(kKeys[1]).c_str());
 }
 
 int LoadedSlot(GameId game) {
@@ -106,6 +117,16 @@ int LoadedSlot(GameId game) {
 }
 
 bool Showing() { return g_showing.load(); }
+
+bool SwallowKey(int key) {
+    if (!g_showing.load()) return false;
+    if (key == kKeys[0] || key == kKeys[1]) return true;
+    // Another game's page: its up / down / travel / back keys are ours, not the game's.
+    if (g_blocking.load())
+        for (int i = 2; i < 6; i++)
+            if (key == kKeys[i]) return true;
+    return false;
+}
 
 std::string PageGame() {
     static std::string page;
@@ -159,8 +180,8 @@ bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool
     }
 
     if (show) {
-        if ((pressed & 0x0100) || key[0]) g_tabs->Step(-1);  // LB / Q
-        if ((pressed & 0x0200) || key[1]) g_tabs->Step(+1);  // RB / E
+        if ((pressed & 0x0100) || key[0]) g_tabs->Step(-1);  // LB / the page-back key
+        if ((pressed & 0x0200) || key[1]) g_tabs->Step(+1);  // RB / the page-on key
         if (!g_tabs->NativePage()) {
             if ((pressed & 0x0001) || key[2]) g_tabs->Move(-1, model);
             if ((pressed & 0x0002) || key[3]) g_tabs->Move(+1, model);
@@ -201,6 +222,8 @@ void Draw(const overlay::Model& model, const plate::Fonts& fonts, float scale, I
     v.list0 = ImVec2(g_list[0] * display.x, g_list[1] * display.y);
     v.list1 = ImVec2(g_list[2] * display.x, g_list[3] * display.y);
     v.display = display;
+    v.prevKey = KeyCaption(kKeys[0]);
+    v.nextKey = KeyCaption(kKeys[1]);
     DrawTabs(ImGui::GetForegroundDrawList(), v, fonts.body ? fonts.body : ImGui::GetFont(), scale);
 }
 

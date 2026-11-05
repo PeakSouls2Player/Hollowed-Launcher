@@ -769,7 +769,11 @@ public sealed class DsrSaveWriter : ISaveWriter
             {
                 if (it.Id is >= 2_000_000 and < 2_200_000) { No("an ammunition id with category Weapon (use Ammo)"); return null; }
                 if (it.Id == L.FistsId) { No("Fists is a placeholder the writer manages; do not list it"); return null; }
-                if (!_names.HasRow(ItemCategory.Weapon, it.Id)) { No("not a DSR weapon row (DS1R row names)"); return null; }
+                // A GearPort port (DS3/DS2 weapon cloned from a DSR template row, item standard data/items/gear-ports.tsv): only the
+                // Collection's DSR param patch has the row; the table facts are the template's (DsrItemTable.FindWeaponFamily).
+                var gp = _names.HasRow(ItemCategory.Weapon, it.Id) ? null : Migration.GearPorts.WeaponFamily(Game.Dsr, it.Id);
+                if (gp != null && !_opt.AllowModIds) { No($"{gp.Name} ({it.Id}) is a GearPort port, which exists only with the Collection's DSR param patch (pass AllowModIds)"); return null; }
+                if (gp == null && !_names.HasRow(ItemCategory.Weapon, it.Id)) { No("not a DSR weapon row (DS1R row names)"); return null; }
                 int? flame = DsrItemNames.FlameFamily(it.Id);
                 if (flame != null && flame != it.Id) { No($"a Pyromancy Flame level row; pass the base row {flame} with Upgrade {(it.Id - flame) / 100}"); return null; }
                 int baseId = flame ?? it.Id - it.Id % 1000;
@@ -794,7 +798,11 @@ public sealed class DsrSaveWriter : ISaveWriter
             case ItemCategory.Armor:
             {
                 if (it.Id is >= L.NakedArmorFirst and <= L.NakedArmorLast) { No("bare-armour placeholders are managed by the writer; do not list them"); return null; }
-                if (!_names.HasRow(ItemCategory.Armor, it.Id) || it.Id % 100 != 0) { No("not a DSR armour row (DS1R row names)"); return null; }
+                var ga = _names.HasRow(ItemCategory.Armor, it.Id) ? null : Migration.GearPorts.Get(Game.Dsr, it.Id - it.Id % 1000) is { IsArmor: true } a ? a : null;
+                if (ga != null && !_opt.AllowModIds) { No($"{ga.Name} ({it.Id}) is a GearPort port, which exists only with the Collection's DSR param patch (pass AllowModIds)"); return null; }
+                if ((ga == null && !_names.HasRow(ItemCategory.Armor, it.Id)) || it.Id % 100 != 0) { No("not a DSR armour row (DS1R row names)"); return null; }
+                // GearPort clones only the template's base row (GearPort DsrArmor.cs): a port has no +N rows.
+                if (ga != null && it.Upgrade != 0) { No($"{ga.Name} is a GearPort armour port: +0 only (no reinforced rows)"); return null; }
                 var t = DsrItemTable.Find(1, it.Id - it.Id % 1000);
                 if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
                 if (!noInfusion) { No("armour takes no infusion"); return null; }

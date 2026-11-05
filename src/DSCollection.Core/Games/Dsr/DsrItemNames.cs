@@ -79,6 +79,10 @@ public sealed class DsrItemNames
                     return new(cat, storedId, 0, InfusionOf(storedId), n);
                 int row = storedId - storedId % 100;
                 if (_weapons.TryGetValue(row, out n)) return new(cat, row, storedId % 100, InfusionOf(row), n);
+                // A GearPort weapon port (data/items/gear-ports.tsv; the Collection's DSR param patch only): row base + path*100,
+                // level in the last two digits, as the template it was cloned from.
+                if (Migration.GearPorts.WeaponFamily(Game.Dsr, row) is { } gp && row % 1000 / 100 is int path && path is >= 0 and <= 9)
+                    return new(cat, row, storedId % 100, InfusionOf(row), gp.Name + (path == 0 ? "" : $" [{InfusionOf(row)}]"));
                 return new(cat, storedId, 0, null, null);
             }
             case DsrSaveLayout.TypeArmor:
@@ -86,6 +90,7 @@ public sealed class DsrItemNames
                 if (_armor.TryGetValue(storedId, out var n) || !Loaded) return new(ItemCategory.Armor, storedId, 0, null, n);
                 int row = storedId - storedId % 100;
                 if (_armor.TryGetValue(row, out n)) return new(ItemCategory.Armor, row, storedId % 100, null, n);
+                if (Migration.GearPorts.Get(Game.Dsr, storedId) is { IsArmor: true } ga) return new(ItemCategory.Armor, storedId, 0, null, ga.Name);
                 return new(ItemCategory.Armor, storedId, 0, null, null);
             }
             case DsrSaveLayout.TypeRing:

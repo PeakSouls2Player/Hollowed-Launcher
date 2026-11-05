@@ -395,6 +395,9 @@ public sealed class ItemCatalog
         // GearPort's spell ports (spell-ports.tsv) are hand data next to the generated catalog, attached as mod ids.
         string portsPath = Path.Combine(dir, "spell-ports.tsv");
         if (File.Exists(portsPath)) items = SpellPorts.Attach(items, SpellPorts.Parse(File.ReadLines(portsPath)), notes);
+        // GearPort's weapon and armour ports (gear-ports.tsv): the same item as their source, attached as mod ids.
+        string gearPath = Path.Combine(dir, "gear-ports.tsv");
+        if (File.Exists(gearPath)) items = GearPorts.Attach(items, GearPorts.Parse(File.ReadLines(gearPath)), notes);
         excluded.ExceptWith(items.SelectMany(i => IdsOf(i, Game.Ds2)));
         return new ItemCatalog(items, conversions, path, standard, aliases, notes) { ExcludedDs2Ids = excluded };
     }

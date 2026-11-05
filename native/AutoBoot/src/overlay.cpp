@@ -4,6 +4,7 @@
 #include <dxgi.h>
 #include <MinHook.h>
 #include <wincodec.h>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <chrono>
@@ -15,11 +16,16 @@
 #include <vector>
 #include <string>
 
+#include "codex_item.h"
+#include "codex_link.h"
+#include "codex_npc.h"
+#include "codex_probe.h"
 #include "embed.h"
 #include "entry_plate.h"
 #include "gamecalls.h"
 #include "gamegate.h"
 #include "minimap.h"
+#include "minimap_data.h"
 #include "perfhud.h"
 #include "games.h"
 #include "imgui.h"
@@ -28,9 +34,11 @@
 #include "input.h"
 #include "launcher_entry.h"
 #include "log.h"
+#include "memory.h"
 #include "overlay_model.h"
 #include "photo.h"
 #include "pipe.h"
+#include "realinput.h"
 #include "selftest.h"
 #include "shutdown.h"
 #include "travel_tabs.h"
@@ -136,6 +144,13 @@ static std::atomic<int> g_selectTab{-1};              // the self-test picks pan
 static std::atomic<bool> g_launcherShown{false};   // open, and the launcher window is the overlay
 static std::atomic<bool> g_launcherTookFocus{false};
 static ULONGLONG g_launcherShownAt = 0;
+static ULONGLONG g_launcherGoneSince = 0;  // up as the overlay, and nothing has had the real foreground since then
+// A launcher that did not come up is tried again on a later open, not forgotten for the session (codex-links run
+// 2026-11-05: one "did not come up" sent every later F1 and View in Codex to the built-in panel). Until then: the panel.
+static std::atomic<ULONGLONG> g_launcherRetryAt{0};
+// The linked launcher's process, kept from the pipe loop: while the built-in panel is up and the launcher has the
+// foreground (it raised itself for a Codex link), F1 and Esc still close the panel.
+static std::atomic<unsigned long> g_launcherPidSeen{0};
 // DSR and DS2: no built-in panel yet (its game calls are DS3's), only the launcher over the game
 // (Play inside the launcher). Opening does nothing when the launcher cannot be the overlay.
 static bool g_launcherOnly = false;
@@ -210,7 +225,32 @@ static bool InEntry(LPARAM lp) {
     return x >= g_entryLeft && x < g_entryRight && y >= g_entryTop && y < g_entryBottom;
 }
 
+// The key of a raw keyboard input message, 0 for anything else.
+static int RawInputKey(LPARAM lp) {
+    RAWINPUT raw{};
+    UINT size = sizeof(raw);
+    if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lp), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == static_cast<UINT>(-1))
+        return 0;
+    return raw.header.dwType == RIM_TYPEKEYBOARD ? raw.data.keyboard.VKey : 0;
+}
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    // The cross-game travel pages' keys never reach the game (travel_tabs.h SwallowKey): DSR takes real key events
+    // through its window, so holding back its DirectInput reads is not enough.
+    if (travel_tabs::Showing()) {
+        if ((msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP || msg == WM_CHAR) &&
+            travel_tabs::SwallowKey(msg == WM_CHAR ? VkKeyScanW(static_cast<WCHAR>(wp)) & 0xFF : static_cast<int>(wp)))
+            return 0;
+        if (msg == WM_INPUT) {
+            int key = RawInputKey(lp);
+            if (key && travel_tabs::SwallowKey(key)) return DefWindowProcW(hwnd, msg, wp, lp);
+        }
+    }
+    if (!g_open && (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK)) {
+        // The Codex plate (codex_link.h): the game's menu must not take the click too.
+        int x = static_cast<short>(LOWORD(lp)), y = static_cast<short>(HIWORD(lp));
+        if (codexlink::Click(x, y, msg == WM_LBUTTONDOWN)) return 0;
+    }
     if (g_entryShown && !g_open && (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK) && InEntry(lp)) {
         // The game's menu must not take the click too.
         if (msg == WM_LBUTTONDOWN) g_entryClicked = true;
@@ -431,8 +471,19 @@ static bool UseLauncher(unsigned long* pid) {
     if (g_config.mode == "panel" || !pipe::Connected() || g_windowed != 1 || !g_hwnd) return false;
     std::lock_guard<std::mutex> lock(g_modelMutex);
     if (!g_model || !g_model->LauncherOverlay()) return false;
+    if (GetTickCount64() < g_launcherRetryAt.load()) return false;
     *pid = g_model->LauncherPid();
     return true;
+}
+
+// The real foreground belongs to the linked launcher.
+static bool LauncherHasForeground() {
+    unsigned long launcher = g_launcherPidSeen.load();
+    HWND fg = embed::RealForegroundWindow();
+    if (!launcher || !fg) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return pid == launcher;
 }
 
 static void SetOpen(bool open) {
@@ -463,6 +514,7 @@ static void SetOpen(bool open) {
         GetWindowRect(g_hwnd, &r);
         g_launcherTookFocus = false;
         g_launcherShownAt = GetTickCount64();
+        g_launcherGoneSince = 0;
         g_launcherShown = true;
         // The launcher shows the running game behind its pages (embed.h), adopted or as a window over it.
         embed::SetLiveFrameWanted(true);
@@ -689,7 +741,8 @@ static std::atomic<bool> g_learnRequest{false};  // set on the render thread, do
 static WORD g_lastPadButtons = 0;
 
 static void HandleToggles() {
-    bool focus = keyboard::GameHasFocus();
+    // The built-in panel up and the launcher in front (a Codex link raised it): the keys that close the panel still count.
+    bool focus = keyboard::GameHasFocus() || (g_open && LauncherHasForeground());
     bool hotkey = focus && (GetAsyncKeyState(static_cast<int>(g_config.hotkey)) & 0x8000);
     bool hotkeyEdge = hotkey && !g_lastHotkey;
     g_lastHotkey = hotkey;
@@ -901,6 +954,9 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             // The launcher has the foreground while it is the overlay. Coming back to the game
             // (alt-tab, a click past the launcher) closes it; so does a launcher that never shows.
             HWND fg = GetForegroundWindow();
+            ULONGLONG nowMs = GetTickCount64();
+            if (fg || embed::RealForegroundWindow()) g_launcherGoneSince = 0;
+            else if (!g_launcherGoneSince) g_launcherGoneSince = nowMs;
             if (fg && fg != g_hwnd) g_launcherTookFocus = true;
             // Only the game window itself counts: a NULL foreground (nothing active, mid-switch) is not the game coming back
             // (DS2 slot 2026-11-04: closed with "real foreground 0000000000000000").
@@ -910,8 +966,17 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     embed::FocusInGame() ? ", keyboard in the adopted game" : "");
                 SetOpen(false);
             }
-            else if (GetTickCount64() - g_launcherShownAt > 3000) {
-                Log("overlay: the launcher did not come up; %s", g_launcherOnly ? "closed" : "using the built-in panel");
+            // The launcher came up and then let go of the screen without a word (it hid or minimised itself; codex-links
+            // run 2026-11-05: its automated-run Travel skip). Nothing has the foreground: back to the game, as from Back to
+            // game. The launcher stays the overlay for the next F1.
+            else if (g_launcherTookFocus && g_launcherGoneSince && nowMs - g_launcherGoneSince > 3000) {
+                Log("overlay: the launcher let go of the screen without closing; back to the game");
+                SetOpen(false);
+            }
+            // Never in front at all: it did not come up. Only before it took the foreground; after that a NULL foreground
+            // is the case above, not this one.
+            else if (!g_launcherTookFocus && nowMs - g_launcherShownAt > 3000) {
+                Log("overlay: the launcher did not come up; %s", g_launcherOnly ? "closed" : "using the built-in panel, the launcher again in 20 s");
                 g_launcherShown = false;
                 embed::SetLiveFrameWanted(false);
                 if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, false);
@@ -923,10 +988,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     g_launcherTookFocus = false;
                     if (GetForegroundWindow() != g_hwnd && !embed::IsEmbedded(g_hwnd)) SetForegroundWindow(g_hwnd);
                 } else {
-                    {
-                        std::lock_guard<std::mutex> lock(g_modelMutex);
-                        if (g_model) g_model->ForgetLauncher();
-                    }
+                    g_launcherRetryAt = nowMs + 20000;
                     g_open = false;
                     SetOpen(true);
                 }
@@ -946,6 +1008,29 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             std::lock_guard<std::mutex> lock(g_modelMutex);
             travelTabs = travel_tabs::Update(GetTickCount64(), *g_model, pipe::Connected(), g_open || g_launcherShown);
         }
+        // The Codex plate (codex_link.h): over the game's own menus, never over the panel, the launcher or a photo.
+        codexlink::Current codex;
+        {
+            static WORD lastPad = 0;
+            xinput::Pad pad = xinput::LastRealPad();
+            WORD pressed = pad.connected ? pad.buttons & ~lastPad : 0;
+            lastPad = pad.connected ? pad.buttons : 0;
+            if (g_config.enabled && g_inWorld) {
+                codexitem::Tick(g_game, GetTickCount64());
+                codexnpc::Tick(g_game, GetTickCount64(), g_resting);
+            }
+            if (g_config.enabled && g_inWorld && !g_open && !g_launcherShown && !g_travelling && !travelTabs && !photoOn &&
+                codexlink::Enabled())
+                codex = codexlink::Active(GetTickCount64());
+            if (codex.kind != codexlink::Kind::None && codexlink::Pressed(pressed, keyboard::GameHasFocus())) {
+                Log("overlay: %s: %s", codexlink::Label(codex.kind), codex.query.c_str());
+                pipe::Send({"open_codex", codex.query});
+                SetOpen(true);
+                codex = {};
+            }
+        }
+        bool codexPlate = codex.kind != codexlink::Kind::None;
+        if (!codexPlate) codexlink::Hidden();
         if (!photoOn) {
             minimap::HandleHotkey(keyboard::GameHasFocus());
             perfhud::HandleHotkey(keyboard::GameHasFocus());
@@ -956,7 +1041,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
         bool entryPlate = g_entryShown;
         ID3D11Texture2D* photoBack = nullptr;
         if (photoOn) chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&photoBack));
-        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn) {
+        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn || codexPlate) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -983,6 +1068,17 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
                 std::lock_guard<std::mutex> lock(g_modelMutex);
                 travel_tabs::Draw(*g_model, fonts, ImGui::GetIO().DisplaySize.y / 1080.0f, ImGui::GetIO().DisplaySize);
+            }
+            if (codexPlate && !panel) {
+                RECT rc{};
+                float sx = 1, sy = 1;
+                if (g_hwnd && GetClientRect(g_hwnd, &rc) && io.DisplaySize.x > 0 && io.DisplaySize.y > 0) {
+                    sx = rc.right / io.DisplaySize.x;
+                    sy = rc.bottom / io.DisplaySize.y;
+                }
+                codexlink::Draw(codex, g_titleFont, sx, sy);
+            } else {
+                codexlink::Hidden();
             }
             if (photoOn) photo::Draw(photoBack);
             if (hud) {
@@ -1308,11 +1404,56 @@ static void GamePadPress(WORD buttons) {
 // real foreground: no SendInput, nothing reaches another program. The self-test's way into DSR's start menu when the
 // fake pad's START does not open it (DSR 2026-11-05, Steam's overlay in the process: START read 30 times a press, no
 // menu), so the plate, the click, L3 and the way back are still tested in the game's real menu.
+// Nobody else at the PC: no real (not injected) key, click or mouse move in the last 10 s, read by realinput's
+// low-level hooks, which tell the self-test's own SendInput keys from a person's (realinput.h). Until the hooks have run
+// 10 s, or when they could not be installed, nobody counts as away. GetLastInputInfo counted our own keys too and needed
+// a "was that ours" guess that broke (2026-11-05 07:42: our key's release read as someone at the PC).
+static bool NobodyAtThePc() {
+    if (!realinput::Start()) return false;
+    // The first call waits out the hooks' first 10 s (any real input in that time keeps it waiting, then refuses).
+    static bool warmed = false;
+    if (!warmed) {
+        warmed = true;
+        WaitUntil([] { return realinput::Quiet(10000); }, 11000);
+    }
+    return realinput::Quiet(10000);
+}
+
+// DSR: a real key event (SendInput with the virtual key and the scan code, as keyboard::Tap), only while the game's
+// own window has the real foreground and nobody else is at the PC. Codex-links run 10 (2026-11-05): keybd_event keys
+// with scan codes drove DSR's world and every menu (Esc opened the start menu); the key held in DirectInput's state
+// bytes below (10 reads a press) opened nothing in four runs. DSR most likely takes its keys as buffered events
+// (GetDeviceData), which only a real event fills. Returns false when it could not send (then the state path runs).
+static bool GameKeyEvent(WORD vk, DWORD holdMs = 100) {
+    if (g_game != GameId::Dsr) return false;
+    HWND fg = embed::RealForegroundWindow();
+    if (!fg || GetAncestor(fg, GA_ROOT) != GetAncestor(g_hwnd, GA_ROOT) || !NobodyAtThePc()) {
+        Log("overlay: selftest key vk 0x%02x: no key event (real foreground %p, game %p, nobody at the PC %d); state path", vk, fg,
+            g_hwnd, NobodyAtThePc() ? 1 : 0);
+        return false;
+    }
+    unsigned long calls0 = 0, events0 = 0, calls1 = 0, events1 = 0;
+    gamegate::BufferedStats(calls0, events0);
+    if (!keyboard::Tap(vk, holdMs)) return false;
+    realinput::OwnSend();  // GetLastInputInfo's cross-check: input up to 250 ms after this is ours
+    Sleep(200);
+    gamegate::BufferedStats(calls1, events1);
+    Log("overlay: selftest key vk 0x%02x: sent as a key event to %p; the game's buffered DirectInput reads: %lu, %lu event(s)", vk,
+        fg, calls1 - calls0, events1 - events0);
+    return true;
+}
+
 static void GameKeyPress(WORD vk) {
     embed::HoldFocusForBoot(true);
     if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
     if (g_game == GameId::Dsr) embed::ActivateQuietly(g_hwnd, "selftest key press");
+    if (GameKeyEvent(vk)) {
+        embed::HoldFocusForBoot(false);
+        return;
+    }
     unsigned long reads0 = 0, failed0 = 0, keyed0 = 0, reads1 = 0, failed1 = 0, keyed1 = 0;
+    unsigned long dcalls0 = 0, devents0 = 0, dcalls1 = 0, devents1 = 0;
+    gamegate::BufferedStats(dcalls0, devents0);
     gamegate::BootStats(reads0, failed0, keyed0);
     gamegate::SetBootKey(0);
     gamegate::SetBootKeys(true);
@@ -1327,9 +1468,10 @@ static void GameKeyPress(WORD vk) {
     Sleep(160);
     gamegate::SetBootKeys(false);
     gamegate::BootStats(reads1, failed1, keyed1);
+    gamegate::BufferedStats(dcalls1, devents1);
     embed::HoldFocusForBoot(false);
-    Log("overlay: selftest key vk 0x%02x: %lu game keyboard read(s), %lu failed (made good), %lu with the key", vk,
-        reads1 - reads0, failed1 - failed0, keyed1 - keyed0);
+    Log("overlay: selftest key vk 0x%02x: %lu game keyboard read(s), %lu failed (made good), %lu with the key; buffered reads "
+        "%lu, %lu event(s)", vk, reads1 - reads0, failed1 - failed0, keyed1 - keyed0, dcalls1 - dcalls0, devents1 - devents0);
 }
 
 // The key that opens and closes DSR's start menu on the keyboard: [selftest] dsr_menu_key (a key name, input.h
@@ -1402,7 +1544,7 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         // still up, and reads closed about 3.5 s after the B).
         for (int i = 0; i < 4 && entry::MenuReadsOpen(); i++) {
             // B backs out of the start menu; a menu the key opened is closed with the key (the fake pad may not reach it).
-            if (keyOpened) GameKeyPress(menuKey);
+            if (keyOpened || (i >= 2 && menuKey)) GameKeyPress(menuKey);  // the key also when B did not close it twice
             else GamePadPress(0x2000);
             WaitUntil([] { return !entry::MenuReadsOpen(); }, 5000);
         }
@@ -1434,7 +1576,26 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         }
         if (viaMenu) {
             snprintf(what, sizeof(what), "round %d: the start menu opens (START) and the signal sees it", n);
-            if (!check(openMenu(), what)) {
+            unsigned long creates0 = 0, refused0 = 0, creates1 = 0, refused1 = 0;
+            entry::StartTabCreates(creates0, refused0);
+            bool opened = openMenu();
+            entry::StartTabCreates(creates1, refused1);
+            if (g_game == GameId::Dsr)
+                t.Report("round %d: the game asked for its start menu %lu time(s), %lu got no dialog", n, creates1 - creates0,
+                         refused1 - refused0);
+            if (!check(opened, what) && g_game == GameId::Dsr && entry::OpenGateWanted()) {
+                // [selftest] dsr_open_gate: START failed with the gate as the game has it; from now on the gate reads 0
+                // when the game asks for its start menu, so the rest is tested in the real menu.
+                entry::SetOpenGate(true);
+                entry::StartTabCreates(creates0, refused0);
+                opened = openMenu();
+                entry::StartTabCreates(creates1, refused1);
+                t.Report("round %d (gate): the game asked for its start menu %lu time(s), %lu got no dialog", n, creates1 - creates0,
+                         refused1 - refused0);
+                snprintf(what, sizeof(what), "round %d (gate): the start menu opens (START, dsr_open_gate) and the signal sees it", n);
+                check(opened, what);
+            }
+            if (!opened) {
                 if (!menuKey) continue;
                 snprintf(what, sizeof(what), "round %d (key): the start menu opens (keyboard vk 0x%02x) and the signal sees it", n, menuKey);
                 if (!check(openMenuByKey(), what)) continue;
@@ -1510,18 +1671,230 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         check(!entry::IsOpen() && !g_entryShown.load(), "ctx: still no signal once the field reads closed");
     }
 
+    // A child page over the start menu hides the plate, and B back to the top page shows it again ([launcher_entry]
+    // <game>_cover_classes; codex-links run 1: the plate stayed over DS3's Inventory). Right, then A: the second item
+    // (DS3 Inventory); any child page counts.
+    if (entry::HasCover() && !ctxField && !entry::FakeMenu()) {
+        // DSR: when START does not open the menu, the menu key does (as in the rounds), and the page is then driven by
+        // DSR's own keys, Right / E (enter) / Q (back), not the pad (2ca3dd8 run, 2026-11-05: pad START read and not acted
+        // on, Esc as a key event opened the menu 3/3; DSR's prompts: arrows select, E enter, Q close).
+        bool opened = openMenu();
+        if (!opened && menuKey && openMenuByKey()) {
+            opened = true;
+            keyOpened = true;
+            t.Report("child page: the start menu opened by the key (vk 0x%02x); the page is driven by Right / E / Q", menuKey);
+        }
+        const bool keys = keyOpened;
+        auto press = [&](WORD pad, WORD vk) {
+            if (keys) GameKeyPress(vk);
+            else GamePadPress(pad);
+        };
+        if (check(opened && WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the start menu opens, the plate is drawn")) {
+            press(0x0008, VK_RIGHT);  // right
+            Sleep(300);
+            press(0x1000, 'E');  // A / E: enter
+            check(WaitUntil([] { return entry::Covered(); }, 3000), "child page: Inventory opens over the start menu and reads as a child page");
+            check(WaitUntil([] { return !g_entryShown.load(); }, 1500) && entry::IsOpen(),
+                  "child page: the plate is hidden under it (the start menu still reads open)");
+            t.TakeShot("entry-child-page");
+            press(0x2000, 'Q');  // B / Q: back to the top page
+            check(WaitUntil([] { return !entry::Covered(); }, 3000), "child page: B goes back to the start menu's top page");
+            check(WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the plate is drawn again on the top page");
+            t.TakeShot("entry-child-back");
+        }
+        closeMenu();
+    }
+
     Sleep(2000);
     check(!entry::IsOpen() && !g_entryShown.load(), "back in the world: no start menu signal, no plate");
     xinput::SetPresent(false);
+    entry::SetOpenGate(false);
     t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
     t.Finish();
     return 0;
 }
 
-// The cross-game travel pages over DS3's own Travel menu ([selftest] travel = 1, travel_tabs.h): open the menu with the
-// overlay's same-game opener, check that it reads open and that the tabs show, page through DS1 / DS2 / DS3 with RB (the
-// pad as only dscboot reads it, so the game sees nothing) with a screenshot of each page, and close it with B. Never picks
-// a bonfire: no trip is made.
+// The calls on the watched classes whose name starts with prefix (launcher_entry's counters, probe classes too) moved
+// within ms.
+static bool ClassBusy(const char* prefix, DWORD ms = 700) {
+    uint64_t before = entry::ClassCalls(prefix);
+    Sleep(ms);
+    return entry::ClassCalls(prefix) != before;
+}
+
+// DSR's world acts only on real key events (2ca3dd8: fake XInput and DirectInput state are read and ignored; the travel
+// runs of 2026-11-05 02:08-03:38 moved nothing with A or the stick). One key through GameKeyEvent: sent only while
+// DSR's window is the real foreground and nobody else is at the PC. When it cannot be sent, the DSR test stops there
+// (g_dsrStopped): someone is at the PC or another window is in front.
+static bool g_dsrStopped = false;
+static bool DsrKey(selftest::Session& t, WORD vk, DWORD holdMs = 100) {
+    if (g_dsrStopped) return false;
+    embed::ActivateQuietly(g_hwnd, "selftest key");
+    if (GameKeyEvent(vk, holdMs)) return true;
+    g_dsrStopped = true;
+    t.Report("dsr: STOPPED: key 0x%02x could not be sent as a real key (DSR not in front, or someone at the PC)", vk);
+    return false;
+}
+
+// DSR: E at the bonfire until its menu (FrpgMenuDlgTalk) runs. Firelink's warp spawn point is out of the bonfire's
+// reach, about 2 m away with the fire behind the character on the left (travel runs 2026-11-05: no "Rest" prompt).
+// Between tries: a step back toward the camera (S, 0.4 s; run 07:38 left the fire level with the character, 1.5 m to
+// its side), then short steps left (A, 0.12 s each; one 0.3 s step went past it). Up to six tries.
+static bool SitDsr(selftest::Session& t) {
+    const WORD steps[6][2] = {{0, 0}, {'S', 400}, {'A', 120}, {'A', 120}, {'A', 120}, {'A', 120}};
+    for (int i = 0; i < 6 && !ShuttingDown(); i++) {
+        if (steps[i][0]) {
+            if (!DsrKey(t, steps[i][0], steps[i][1])) return false;
+            Sleep(800);
+            char shot[40];
+            snprintf(shot, sizeof(shot), "travel-dsr-step-%d", i);
+            t.TakeShot(shot);
+        }
+        if (!DsrKey(t, 'E')) return false;  // rest at the bonfire
+        if (WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 4000)) {
+            t.Report("dsr: sat down at the bonfire on try %d", i + 1);
+            Sleep(800);
+            return true;
+        }
+    }
+    t.Report("dsr: no bonfire menu after six tries stepping toward the fire (FrpgMenuDlgTalk quiet)");
+    return false;
+}
+
+// DSR has no Travel menu opener of ours. The boot put the character at a bonfire ([autoboot] warp_bonfire): sit there
+// with A and try the bonfire menu's items from the top (a talk list, FrpgMenuDlgTalk; which items it has depends on the
+// character) until one opens FrpgMenuDlgWarp. An item that is not Warp is backed out of with B until the character has
+// left the bonfire, so every try sits down again on the first item.
+static bool OpenDsrWarpMenu(selftest::Session& t) {
+    for (int item = 0; item < 8 && !ShuttingDown(); item++) {
+        if (!ClassBusy("FrpgMenuDlgTalk") && !SitDsr(t)) {
+            t.TakeShot("travel-dsr-no-menu");
+            return false;
+        }
+        if (item == 0) t.TakeShot("travel-dsr-bonfire-menu");
+        for (int d = 0; d < item; d++) {
+            if (!DsrKey(t, VK_DOWN)) return false;
+            Sleep(250);
+        }
+        if (!DsrKey(t, 'E')) return false;
+        if (WaitUntil([] { return entry::TravelMenuOpen(); }, 3000)) {
+            t.Report("dsr: the bonfire menu's item %d opened the Warp menu", item + 1);
+            return true;
+        }
+        char shot[40];
+        snprintf(shot, sizeof(shot), "travel-dsr-item-%d", item + 1);
+        t.TakeShot(shot);
+        t.Report("dsr: the bonfire menu's item %d is not Warp", item + 1);
+        for (int b = 0; b < 3 && ClassBusy("FrpgMenuDlgTalk"); b++) {
+            if (!DsrKey(t, 'Q')) return false;  // back
+            Sleep(1500);
+        }
+        Sleep(2500);  // standing up
+    }
+    t.Report("dsr: no item of the bonfire menu opened the Warp menu (no Lordvessel for this character?)");
+    return false;
+}
+
+// DS2: A at the bonfire until its menu's scene (FeSceneTestBonfire) runs. The first A of a boot can go unanswered with
+// "Rest at bonfire" on screen (travel run 2026-11-05 02:42: the game read it 15 times, sat down only on the next A), so
+// up to three, 5 s apart. Then 1.5 s for the menu to settle.
+static bool SitDs2(selftest::Session& t) {
+    for (int i = 0; i < 3 && !ShuttingDown(); i++) {
+        GamePadPress(0x1000);
+        if (WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 5000)) {
+            if (i) t.Report("ds2: sat down on A number %d", i + 1);
+            Sleep(1500);
+            return true;
+        }
+    }
+    t.Report("ds2: no bonfire menu after three A (FeSceneTestBonfire quiet)");
+    return false;
+}
+
+// DS2's bonfire menu: A sits down, its first item is Travel, A opens the list of areas, A an area's bonfires.
+// [selftest] travel_probe = 1: no travel class is watched yet, so this boot finds one. It walks world, bonfire menu,
+// area list, bonfire list, area list (B), bonfire menu (B), area list (A) for 4 s each, keeps the class slots that ran
+// in every list window and in none of the others, and picks the steadiest (PickTravelSignal, behind the travel latch).
+// It leaves the menu on the bonfire menu either way.
+static bool ProbeDs2TravelSignal(selftest::Session& t) {
+    struct Window {
+        const char* what;
+        bool list;
+        std::vector<entry::ClassCounts> start, end;
+    };
+    Window w[7] = {{"world", false}, {"bonfire menu", false}, {"area list", true}, {"bonfire list", true},
+                   {"area list (B)", true}, {"bonfire menu (B)", false}, {"area list (A)", true}};
+    const WORD before[7] = {0, 0x1000, 0x1000, 0x1000, 0x2000, 0x2000, 0x1000};
+    for (int i = 0; i < 7 && !ShuttingDown(); i++) {
+        // Sitting down: until the bonfire menu's scene runs (the 02:10 run's fixed 3.5 s missed an unanswered first A,
+        // so every later window was one step behind its name).
+        if (i == 1) {
+            SitDs2(t);
+        } else if (before[i]) {
+            GamePadPress(before[i]);
+            Sleep(1500);
+        }
+        w[i].start = entry::Counters();
+        Sleep(4000);
+        w[i].end = entry::Counters();
+        char shot[40];
+        snprintf(shot, sizeof(shot), "travel-ds2-probe-%d", i);
+        t.TakeShot(shot);
+    }
+    struct Pick {
+        std::string name;
+        int slot;
+        uint64_t least;
+    };
+    std::vector<Pick> picks;
+    for (size_t c = 0; c < w[0].end.size(); c++) {
+        for (size_t s = 0; s < w[0].end[c].calls.size(); s++) {
+            if (s == 0) continue;  // the destructor
+            bool ok = true;
+            uint64_t least = UINT64_MAX;
+            std::string line;
+            for (auto& win : w) {
+                if (c >= win.end.size() || c >= win.start.size()) {
+                    ok = false;
+                    break;
+                }
+                uint64_t n = win.end[c].calls[s] - win.start[c].calls[s];
+                line += " " + std::to_string(n);
+                if (win.list ? n == 0 : n != 0) ok = false;
+                if (win.list) least = std::min(least, n);
+            }
+            if (line.find_first_not_of(" 0") != std::string::npos)
+                t.Report("ds2 probe %s slot %zu:%s", w[0].end[c].name.c_str(), s, line.c_str());
+            if (ok) picks.push_back({w[0].end[c].name, static_cast<int>(s), least});
+        }
+    }
+    t.Report("ds2 probe: %zu class slot(s) ran only while the travel list was up (windows: world, bonfire menu, area "
+             "list, bonfire list, area list, bonfire menu, area list)", picks.size());
+    // Back to the bonfire menu.
+    GamePadPress(0x2000);
+    Sleep(1500);
+    if (picks.empty()) return false;
+    std::sort(picks.begin(), picks.end(), [](const Pick& a, const Pick& b) { return a.least > b.least; });
+    for (size_t i = 0; i < picks.size() && i < 8; i++)
+        t.Report("ds2 probe candidate %s slot %d (at least %llu calls a list window)", picks[i].name.c_str(), picks[i].slot,
+                 (unsigned long long)picks[i].least);
+    t.Report("ds2 probe PICK %s slot %d", picks[0].name.c_str(), picks[0].slot);
+    return entry::PickTravelSignal(picks[0].name, picks[0].slot);
+}
+
+static bool TravelProbeWanted() {
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"}) {
+        int v = static_cast<int>(GetPrivateProfileIntW(L"selftest", L"travel_probe", -1, SiblingPath(file).c_str()));
+        if (v >= 0) return v == 1;
+    }
+    return false;
+}
+
+// The cross-game travel pages over the game's own Travel menu ([selftest] travel = 1, travel_tabs.h): open the menu
+// (DS3: the overlay's same-game opener; DSR: sit at the bonfire the boot warped to and find Warp; DS2: sit, Travel, after
+// the probe above when asked for), check that it reads open and that the tabs show, page through DS1 / DS2 / DS3 with
+// RB (the pad as only dscboot reads it, so the game sees nothing) with a screenshot of each page, and close it with B.
+// Never picks a bonfire: no trip is made.
 static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
     selftest::Session t("travel_tabs: selftest", L"travel-tabs.txt");
     int pass = 0, fail = 0;
@@ -1531,45 +1904,78 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         return ok;
     };
     t.Report("start (%s, game window %p)", GameName(g_game), g_hwnd);
-    if (g_game != GameId::Ds3) {
-        t.Report("skipped: the Travel menu opener is DS3's (DSR follows with a scripted warp and input)");
-        t.Finish();
-        return 0;
-    }
     travel_tabs::ForceCrossModeForTest();
-    g_pendingTravelMenu = true;
-    if (!check(WaitUntil([] { return entry::TravelMenuOpen(); }, 6000), "the Travel menu opens and reads open (TravelMenuOpen)")) {
-        t.Report("RESULT FAIL: %d passed, %d failed", pass, fail + 1);
+    const char* own = g_game == GameId::Dsr ? "dsr" : g_game == GameId::Ds2 ? "ds2" : "ds3";
+    bool opened = false;
+    if (g_game == GameId::Ds3) {
+        g_pendingTravelMenu = true;
+        opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 6000);
+    } else if (g_game == GameId::Dsr) {
+        // [selftest] dsr_give_item = <goods id> (2510: the Lordvessel), test boots of a throwaway save copy only: the
+        // game's own item get before sitting down, to see whether the bonfire menu then offers Warp.
+        int give = static_cast<int>(GetPrivateProfileIntW(L"selftest", L"dsr_give_item", 0, SiblingPath(L"dscboot-local.ini").c_str()));
+        if (give > 0) {
+            std::string why;
+            bool ok = calls::DsrGiveItem(0x40000000u, static_cast<uint32_t>(give), 1, why);
+            t.Report("dsr: item get goods %d: %s", give, ok ? "called" : why.c_str());
+            Sleep(3000);  // the "item received" box, then let it go
+            if (ok) {
+                t.TakeShot("travel-dsr-item");
+                DsrKey(t, 'E');
+                Sleep(1000);
+            }
+        }
+        opened = !g_dsrStopped && OpenDsrWarpMenu(t);
+    } else if (g_game == GameId::Ds2) {
+        if (TravelProbeWanted()) {
+            if (!ProbeDs2TravelSignal(t)) t.Report("ds2: the probe picked no travel signal");
+        } else {
+            SitDs2(t);
+        }
+        t.TakeShot("travel-ds2-bonfire-menu");
+        GamePadPress(0x1000);  // A: Travel
+        opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 4000);
+    }
+    if (!check(opened, "the Travel menu opens and reads open (TravelMenuOpen)")) {
+        t.Report("RESULT FAIL: %d passed, %d failed", pass, fail);
         t.Finish();
         return 0;
     }
     check(WaitUntil([] { return travel_tabs::Showing(); }, 3000), "the DS1 / DS2 / DS3 tabs show over it");
-    check(travel_tabs::PageGame() == "ds3", "it opens on DS3's own page");
-    t.TakeShot("travel-01-ds3");
-    const char* expect[3] = {"dsr", "ds2", "ds3"};
+    char what[96];
+    snprintf(what, sizeof(what), "it opens on %s's own page", own);
+    check(travel_tabs::PageGame() == own, what);
+    char shot[32];
+    snprintf(shot, sizeof(shot), "travel-01-%s", own);
+    t.TakeShot(shot);
+    // RB walks the pages in their order (DS1, DS2, DS3, wrapping) from the game's own, back to it on the third.
+    const char* pages[3] = {"dsr", "ds2", "ds3"};
+    int home = g_game == GameId::Dsr ? 0 : g_game == GameId::Ds2 ? 1 : 2;
     for (int i = 0; i < 3; i++) {
+        const char* expect = pages[(home + 1 + i) % 3];
         xinput::SetTestRealButtons(0x0200);  // RB
         Sleep(200);
         xinput::SetTestRealButtons(0);
         Sleep(400);
-        char what[96];
-        snprintf(what, sizeof(what), "RB pages to %s", expect[i]);
-        check(travel_tabs::PageGame() == expect[i], what);
-        char shot[32];
-        snprintf(shot, sizeof(shot), "travel-%02d-%s", i + 2, expect[i]);
+        snprintf(what, sizeof(what), "RB pages to %s", expect);
+        check(travel_tabs::PageGame() == expect, what);
+        snprintf(shot, sizeof(shot), "travel-%02d-%s", i + 2, expect);
         if (i < 2) t.TakeShot(shot);
         if (i < 2) {
-            snprintf(what, sizeof(what), "on the %s page the game's own input is held back", expect[i]);
+            snprintf(what, sizeof(what), "on the %s page the game's own input is held back", expect);
             check(xinput::GameBlocked() && gamegate::Closed(), what);
         }
     }
-    check(WaitUntil([] { return !xinput::GameBlocked() && !gamegate::Closed(); }, 1500), "back on DS3's own page the game has its input");
+    snprintf(what, sizeof(what), "back on %s's own page the game has its input", own);
+    check(WaitUntil([] { return !xinput::GameBlocked() && !gamegate::Closed(); }, 1500), what);
     // B on the game's own page closes its menu (the game reads it; a press or two, as the game wants).
+    // DSR: Q, its back key, as a real key event (its world ignores the fake pad).
     for (int i = 0; i < 3 && entry::TravelMenuOpen(); i++) {
-        GamePadPress(0x2000);
+        if (g_game == GameId::Dsr) DsrKey(t, 'Q');
+        else GamePadPress(0x2000);
         WaitUntil([] { return !entry::TravelMenuOpen(); }, 2500);
     }
-    check(!entry::TravelMenuOpen(), "B closes the Travel menu");
+    check(!entry::TravelMenuOpen(), g_game == GameId::Dsr ? "Q (DSR's back key) closes the Warp menu" : "B closes the Travel menu");
     check(WaitUntil([] { return !travel_tabs::Showing(); }, 1500), "the tabs go with it");
     t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
     t.Finish();
@@ -1669,10 +2075,12 @@ DWORD WINAPI Run(LPVOID) {
                 gamegate::Install(gateLog);
                 Log("overlay: input gate: %s", gateLog.c_str());
                 entry::Install(g_game);
+                codexprobe::Install(g_game);
                 travel_tabs::Configure(g_game);
             }
         }
         entry::ProbeTick(now);
+        codexprobe::Tick();
         static ULONGLONG worldAt = 0;
         static bool selftestStarted = false;
         if (g_inWorld && !worldAt) worldAt = now;
@@ -1720,6 +2128,22 @@ DWORD WINAPI Run(LPVOID) {
         if (g_inWorld && g_config.enabled && g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
         minimap::Tick(GameName(g_game), state.PlayerPtr(), state.WorldPtr());
+        // "View area in Codex" while resting at a bonfire (codex_link.h): the block the minimap reads, and the position
+        // so the launcher can tell the areas of a shared block apart by the nearest bonfire.
+        // DSR has no animation reader, so its resting comes from the bonfire's menus (codexnpc::MenuResting); its map
+        // id, when the minimap has none (no block maps drawn yet), from PlayerIns+0x5D0 (minimap.cpp's packed id).
+        if (g_config.enabled && (g_resting || codexnpc::MenuResting()) && codexlink::Enabled()) {
+            std::string mapId = minimap::CurrentMapId();
+            if (mapId.empty() && g_game == GameId::Dsr) {
+                uintptr_t player = state.PlayerPtr();
+                int32_t packed = 0;
+                if (player && ReadI32(player + 0x5D0, packed) && packed > 0)
+                    mapId = minimap::MapIdFromPacked(static_cast<uint32_t>(packed));
+            }
+            float pos[3];
+            bool havePos = minimap::LastPosition(pos);
+            if (!mapId.empty()) codexlink::Offer(codexlink::Kind::Area, codexlink::AreaQuery(g_game, mapId, havePos ? pos : nullptr));
+        }
         int anim = calls::CurrentAnimation();
 
         if (g_learnRequest.exchange(false)) {
@@ -1776,6 +2200,7 @@ DWORD WINAPI Run(LPVOID) {
         {
             std::lock_guard<std::mutex> lock(g_modelMutex);
             if (!linked) model.ForgetLauncher();
+            g_launcherPidSeen = model.LauncherPid();
             closeRequest = model.TakeCloseRequest();
         }
         // "Back to game" in the launcher, or the launcher went away while it was the overlay.

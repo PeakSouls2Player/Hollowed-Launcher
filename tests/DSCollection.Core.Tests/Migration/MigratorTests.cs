@@ -96,8 +96,11 @@ public class MigratorTests
         var sword = items.Single(p => p.CanonicalKey == "long-sword");
         Assert.Equal((201000, 5, (string?)null), (sword.Id, sword.Upgrade, sword.Infusion));
         Assert.Contains(report.Lossy, l => l.Kind == "upgrade" && l.Key == "long-sword");
-        // DS3-only items go to the DSR vault with a reason; nothing silently disappears.
-        Assert.Contains(report.Vaulted, v => v.Key == "lothric-knight-sword");
+        // DS3 gear with no DSR twin is written as its GearPort port (gear standard, data/items/gear-ports.tsv): Lothric Knight
+        // Sword -> DSR 7006000, +0 (a port's levels are not carried yet), and named for an in-game check.
+        Assert.Contains(items, p => p.CanonicalKey == "lothric-knight-sword" && p.Id == 7006000 && p.Upgrade == 0);
+        Assert.Contains(report.NeedsInGameCheck, c => c.Contains("Lothric Knight Sword"));
+        Assert.DoesNotContain(report.Vaulted, v => v.Key == "lothric-knight-sword");
         // The standard merges DS3 Life Ring with DSR Tiny Being's Ring: written as 111 (it was vaulted before the standard).
         Assert.Contains(items, p => p.Category == ItemCategory.Ring && p.Id == 111 && p.CanonicalKey == "ring.life");
         // The DS3 covenant never goes to DSR: covenants are each game's own (not even vaulted there).
@@ -193,7 +196,7 @@ public class MigratorTests
     [Fact]
     public void RoundTripThroughAnotherGameAndBackLosesNothing()
     {
-        // A -> B -> A without DiscardUnsyncedTargetChanges: DS3 Knight -> DSR (Lothric Knight Sword and Life Ring vaulted,
+        // A -> B -> A without DiscardUnsyncedTargetChanges: DS3 Knight -> DSR (Lothric Knight Sword as its GearPort port,
         // Havel's Ring+2 as Havel's Ring, 150 shards cut to 99), read back unchanged, then planned into the DS3 slot again.
         var ch = Imported();
         var dsr = DsrWarrior();

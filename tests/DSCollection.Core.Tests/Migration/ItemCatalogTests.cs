@@ -29,6 +29,12 @@ public class ItemCatalogTests
         string ports = SpellPortsFromGearPort.Render(SpellPortsFromGearPort.Read(gearPortOut, ItemCatalog.Load(Path.Combine(dir, "master-items.tsv"))), current);
         if (Environment.GetEnvironmentVariable("DSC_REGEN_CATALOG") == "1") File.WriteAllText(portsPath, ports);
         Assert.True(ReadLf(portsPath) == ports, "data/items/spell-ports.tsv is out of date with GearPort's out folder; regenerate it (see the test)");
+
+        // gear-ports.tsv: every weapon/armour row GearPort ported (the cross-game gear standard)
+        string gearPath = Path.Combine(dir, GearPorts.RelativePath["data/items/".Length..]);
+        string gear = GearPortsFromGearPort.Render(GearPortsFromGearPort.Read(gearPortOut, ItemCatalog.Load(Path.Combine(dir, "master-items.tsv"))));
+        if (Environment.GetEnvironmentVariable("DSC_REGEN_CATALOG") == "1") File.WriteAllText(gearPath, gear);
+        Assert.True(File.Exists(gearPath) && ReadLf(gearPath) == gear, "data/items/gear-ports.tsv is out of date with GearPort's out folder; regenerate it (see the test)");
     }
 
     // A checkout with core.autocrlf has the generated LF files as CRLF: only the content counts.

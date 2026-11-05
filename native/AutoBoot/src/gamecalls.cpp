@@ -189,6 +189,21 @@ static bool Warp(int id, std::string& why) {
     return true;
 }
 
+// The game's own item get (DSR-Gadget's ItemGet: DSROffsets.ItemGetAOB, Resources/Assembly/GetItem.txt; facts only):
+// ItemGet([[ChrClassBase] + 0x10] + 0x280, category, id, quantity, ...). The four stack arguments are set as that
+// shim intends them (1, 1, 0, 1). Test boots only (overlay.cpp's travel self-test, [selftest] dsr_give_item).
+static bool GiveItem(uint32_t category, uint32_t id, uint32_t quantity, std::string& why) {
+    uintptr_t chrClass = Static("48 8b 05 ? ? ? ? 48 85 c0 ? ? f3 0f 58 80 ac 00 00 00");
+    uintptr_t fn = Function("48 89 5c 24 18 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8d 6c 24 f9");
+    if (!chrClass) { why = "ChrClassBase not found"; return false; }
+    if (!fn) { why = "ItemGet not found"; return false; }
+    uintptr_t base = 0, data = 0;
+    if (!ReadPtr(chrClass, base) || !base || !ReadPtr(base + 0x10, data) || !data) { why = "no character data yet"; return false; }
+    using ItemGetFn = void (*)(uintptr_t, uint32_t, uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t);
+    reinterpret_cast<ItemGetFn>(fn)(data + 0x280, category, id, quantity, 1, 1, 0, 1);
+    return true;
+}
+
 }  // namespace dsr
 
 // DS2 SotFS: also found by pattern at call time. Facts from DS2S META (Nordgaren, MIT;
@@ -353,6 +368,11 @@ int BonfireLit(int id, uint32_t flag) {
 
 std::string g_warpWhy;
 std::string WarpFailure() { return g_warpWhy; }
+
+bool DsrGiveItem(uint32_t category, uint32_t id, uint32_t quantity, std::string& why) {
+    if (g_game != GameId::Dsr) { why = "not DSR"; return false; }
+    return dsr::GiveItem(category, id, quantity, why);
+}
 
 bool WarpToBonfire(int id, bool raw) {
     g_warpWhy.clear();

@@ -95,7 +95,7 @@ public sealed class TierTable
     public IReadOnlyList<AreaTier> Areas { get; }
     public IReadOnlyList<BonfireTier> Bonfires { get; }
 
-    TierTable(IReadOnlyList<AreaTier> areas, IReadOnlyList<BonfireTier> bonfires) { Areas = areas; Bonfires = bonfires; }
+    public TierTable(IReadOnlyList<AreaTier> areas, IReadOnlyList<BonfireTier> bonfires) { Areas = areas; Bonfires = bonfires; }
 
     /// <summary>Loads both tables, found by walking up from the app folder (like data/bosses). Missing files give empty lists.</summary>
     public static TierTable Load(string? areasPath = null, string? bonfiresPath = null)

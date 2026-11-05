@@ -76,20 +76,26 @@ public class CrossGameDestinationsTests
     }
 
     [Fact]
-    public void An_unlit_or_unknown_bonfire_lands_at_the_last_bonfire_and_says_why()
+    public void An_unlit_or_unknown_bonfire_is_refused_and_the_player_stays_put()
     {
         var unlit = CrossGameDestinations.Resolve(Table, Game.Ds2, 4650, []);
         Assert.Null(unlit.Bonfire);
+        Assert.True(unlit.Refused);
         Assert.Contains("Far Fire is not lit", unlit.Fallback);
+        Assert.Contains("you stay where you are", unlit.Fallback);
 
         var unknown = CrossGameDestinations.Resolve(Table, Game.Dsr, 1234567, [1234567]);
-        Assert.Null(unknown.Bonfire);
+        Assert.True(unknown.Refused);
         Assert.Contains("not one the Collection knows", unknown.Fallback);
 
-        // No bonfire picked (id 0 outside DS3's table is "the realm"): the last bonfire, nothing to say.
+        // A lit, known bonfire is no refusal.
+        Assert.False(CrossGameDestinations.Resolve(Table, Game.Ds2, 4650, [4650]).Refused);
+
+        // No bonfire picked (id 0 outside DS3's table is "the realm"): not refused, the trip goes to the last bonfire.
         var none = CrossGameDestinations.Resolve(Table, Game.Ds2, 0, [4650]);
         Assert.Null(none.Bonfire);
         Assert.Null(none.Fallback);
+        Assert.False(none.Refused);
     }
 
     [Fact]

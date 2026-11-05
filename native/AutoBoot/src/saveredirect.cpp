@@ -9,31 +9,20 @@
 
 #include "MinHook.h"
 #include "log.h"
+#include "saveredirect_model.h"
 
 namespace autoboot {
 namespace saveredirect {
 namespace {
 
-std::wstring g_match;   // the save's file name, lower case (e.g. draks0005.sl2)
-std::wstring g_target;  // the file the game gets instead
+Rule g_rule;  // set once in Install, before any hook is enabled
 std::atomic<bool> g_active{false};
 std::atomic<long> g_rewrites{0};
 
-std::wstring Lower(std::wstring s) {
-    for (auto& c : s) c = static_cast<wchar_t>(towlower(c));
-    return s;
-}
-
-// A .sl2 the game touches that is NOT the redirected save: logged once per path and access, so a watchdog can stop
-// the game at the first save open that would reach a real file ("saveredirect: open (not redirected): ..."). Cheap:
-// the suffix is checked on the raw path before anything is formatted.
+// A save file the game touches that is NOT the redirected one, without required: logged once per path and access
+// ("saveredirect: open (not redirected): ..."), so a watchdog can stop the game.
 std::mutex g_seenMutex;
 std::set<std::wstring> g_seen;
-
-bool IsSl2(const wchar_t* path) {
-    size_t n = wcslen(path);
-    return n >= 4 && path[n - 4] == L'.' && towlower(path[n - 3]) == L's' && towlower(path[n - 2]) == L'l' && path[n - 1] == L'2';
-}
 
 void LogNotRedirected(const wchar_t* path, const char* api, char access) {
     std::wstring key = std::wstring(1, static_cast<wchar_t>(access)) + L"|" + path;
@@ -50,20 +39,33 @@ char AccessOf(DWORD desired) {
     return (desired & writes) ? 'w' : 'r';
 }
 
-// The rewritten path, or empty when the path is not the save (or a file named after it).
-std::wstring Rewrite(const wchar_t* path, const char* api, char access = 'r') {
-    if (!g_active.load() || !path) return {};
-    std::wstring p(path);
-    size_t slash = p.find_last_of(L"\\/");
-    std::wstring name = Lower(slash == std::wstring::npos ? p : p.substr(slash + 1));
-    if (name.compare(0, g_match.size(), g_match) != 0) {
-        if (IsSl2(path)) LogNotRedirected(path, api, access);
-        return {};
+// One path the game hands a file API. Returns false when the call must fail: a save file the test did not choose, with
+// [save] required = 1. That is logged and the game closed (2026-11-05: a DS3 test boot whose match named
+// BonfireCollection.sl2 read Michael's real BonfireCollection-master.sl2, the name me3's savefile gave it). Otherwise
+// `out` is the path to use: the rewritten one, or empty for the original.
+bool Guard(const wchar_t* path, const char* api, char access, std::wstring& out) {
+    out.clear();
+    if (!g_active.load() || !path) return true;
+    Decision d = Decide(g_rule, path);
+    switch (d.verdict) {
+        case Verdict::Rewrite: {
+            out = d.path;
+            long n = ++g_rewrites;
+            if (n <= 200 || n % 100 == 0) Log("saveredirect: %s #%ld: %ls -> %ls", api, n, path, out.c_str());
+            return true;
+        }
+        case Verdict::PassLogged:
+            LogNotRedirected(path, api, access);
+            return true;
+        case Verdict::Refuse:
+            Log("SAVE refused unmatched open: %ls access=%c (%s); closing the game", path, access, api);
+            Log("RESULT blocked: [save] required = 1 and the game reached a save file it was not given");
+            TerminateProcess(GetCurrentProcess(), 0xDC5B0004);
+            SetLastError(ERROR_ACCESS_DENIED);
+            return false;
+        default:
+            return true;
     }
-    std::wstring out = g_target + p.substr(p.size() - (name.size() - g_match.size()));
-    long n = ++g_rewrites;
-    if (n <= 200 || n % 100 == 0) Log("saveredirect: %s #%ld: %ls -> %ls", api, n, path, out.c_str());
-    return out;
 }
 
 std::wstring Widen(const char* s) {
@@ -100,59 +102,65 @@ MoveFileExW_t o_MoveFileExW = nullptr;
 ReplaceFileW_t o_ReplaceFileW = nullptr;
 CopyFileExW_t o_CopyFileExW = nullptr;
 
-// a path argument: the rewritten one when it is the save, else the original
-#define PATH(var, api, access) std::wstring var##_r = Rewrite(var, api, access); LPCWSTR var##_p = var##_r.empty() ? var : var##_r.c_str()
+// a path argument: the rewritten one when it is the save, else the original; a refused one makes the hook fail with
+// `fail` (ERROR_ACCESS_DENIED is set)
+#define PATH(var, api, access, fail)                            \
+    std::wstring var##_r;                                       \
+    if (!Guard(var, api, access, var##_r)) return fail;         \
+    LPCWSTR var##_p = var##_r.empty() ? var : var##_r.c_str()
 
 HANDLE WINAPI h_CreateFileW(LPCWSTR f, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD fl, HANDLE t) {
-    PATH(f, "CreateFileW", AccessOf(a));
+    PATH(f, "CreateFileW", AccessOf(a), INVALID_HANDLE_VALUE);
     return o_CreateFileW(f_p, a, s, sa, c, fl, t);
 }
 HANDLE WINAPI h_CreateFileA(LPCSTR f, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD fl, HANDLE t) {
-    std::wstring w = Widen(f), r = Rewrite(w.c_str(), "CreateFileA", AccessOf(a));
+    std::wstring w = Widen(f), r;
+    if (!Guard(w.c_str(), "CreateFileA", AccessOf(a), r)) return INVALID_HANDLE_VALUE;
     return r.empty() ? o_CreateFileA(f, a, s, sa, c, fl, t) : o_CreateFileW(r.c_str(), a, s, sa, c, fl, t);
 }
 HANDLE WINAPI h_CreateFile2(LPCWSTR f, DWORD a, DWORD s, DWORD c, void* x) {
-    PATH(f, "CreateFile2", AccessOf(a));
+    PATH(f, "CreateFile2", AccessOf(a), INVALID_HANDLE_VALUE);
     return o_CreateFile2(f_p, a, s, c, x);
 }
 DWORD WINAPI h_GetFileAttributesW(LPCWSTR f) {
-    PATH(f, "GetFileAttributesW", 'r');
+    PATH(f, "GetFileAttributesW", 'r', INVALID_FILE_ATTRIBUTES);
     return o_GetFileAttributesW(f_p);
 }
 DWORD WINAPI h_GetFileAttributesA(LPCSTR f) {
-    std::wstring w = Widen(f), r = Rewrite(w.c_str(), "GetFileAttributesA");
+    std::wstring w = Widen(f), r;
+    if (!Guard(w.c_str(), "GetFileAttributesA", 'r', r)) return INVALID_FILE_ATTRIBUTES;
     return r.empty() ? o_GetFileAttributesA(f) : o_GetFileAttributesW(r.c_str());
 }
 BOOL WINAPI h_GetFileAttributesExW(LPCWSTR f, GET_FILEEX_INFO_LEVELS l, LPVOID i) {
-    PATH(f, "GetFileAttributesExW", 'r');
+    PATH(f, "GetFileAttributesExW", 'r', FALSE);
     return o_GetFileAttributesExW(f_p, l, i);
 }
 HANDLE WINAPI h_FindFirstFileExW(LPCWSTR f, FINDEX_INFO_LEVELS l, LPVOID d, FINDEX_SEARCH_OPS o, LPVOID sf, DWORD fl) {
-    PATH(f, "FindFirstFileExW", 'r');
+    PATH(f, "FindFirstFileExW", 'r', INVALID_HANDLE_VALUE);
     return o_FindFirstFileExW(f_p, l, d, o, sf, fl);
 }
 HANDLE WINAPI h_FindFirstFileW(LPCWSTR f, LPWIN32_FIND_DATAW d) {
-    PATH(f, "FindFirstFileW", 'r');
+    PATH(f, "FindFirstFileW", 'r', INVALID_HANDLE_VALUE);
     return o_FindFirstFileW(f_p, d);
 }
 BOOL WINAPI h_DeleteFileW(LPCWSTR f) {
-    PATH(f, "DeleteFileW", 'w');
+    PATH(f, "DeleteFileW", 'w', FALSE);
     return o_DeleteFileW(f_p);
 }
 BOOL WINAPI h_MoveFileExW(LPCWSTR f, LPCWSTR t, DWORD fl) {
-    PATH(f, "MoveFileExW", 'w');
-    PATH(t, "MoveFileExW", 'w');
+    PATH(f, "MoveFileExW", 'w', FALSE);
+    PATH(t, "MoveFileExW", 'w', FALSE);
     return o_MoveFileExW(f_p, t_p, fl);
 }
 BOOL WINAPI h_ReplaceFileW(LPCWSTR f, LPCWSTR t, LPCWSTR b, DWORD fl, LPVOID e, LPVOID r) {
-    PATH(f, "ReplaceFileW", 'w');
-    PATH(t, "ReplaceFileW", 'w');
-    PATH(b, "ReplaceFileW", 'w');
+    PATH(f, "ReplaceFileW", 'w', FALSE);
+    PATH(t, "ReplaceFileW", 'w', FALSE);
+    PATH(b, "ReplaceFileW", 'w', FALSE);
     return o_ReplaceFileW(f_p, t_p, b_p, fl, e, r);
 }
 BOOL WINAPI h_CopyFileExW(LPCWSTR f, LPCWSTR t, LPPROGRESS_ROUTINE p, LPVOID d, LPBOOL c, DWORD fl) {
-    PATH(f, "CopyFileExW", 'r');
-    PATH(t, "CopyFileExW", 'w');
+    PATH(f, "CopyFileExW", 'r', FALSE);
+    PATH(t, "CopyFileExW", 'w', FALSE);
     return o_CopyFileExW(f_p, t_p, p, d, c, fl);
 }
 
@@ -169,20 +177,27 @@ bool Hook(const char* name, T detour, T* original) {
     return *original != nullptr;
 }
 
+std::wstring IniString(const wchar_t* key, const wchar_t* fallback, const std::wstring& ini) {
+    std::wstring buf(2048, L'\0');
+    DWORD n = GetPrivateProfileStringW(L"save", key, fallback, buf.data(), static_cast<DWORD>(buf.size()), ini.c_str());
+    buf.resize(n);
+    return buf;
+}
+
 }  // namespace
 
 bool Active() { return g_active.load(); }
 
 bool Install(GameId game) {
-    wchar_t target[MAX_PATH] = {}, match[64] = {};
     std::wstring ini = SiblingPath(L"dscboot.ini");
-    GetPrivateProfileStringW(L"save", L"redirect", L"", target, MAX_PATH, ini.c_str());
-    if (!target[0]) {
-        // [save] required = 1 (dscboot-local.ini, which test runs write, or dscboot.ini): this boot must not play the
-        // real save, so no redirect means no game (2026-11-04: two test boots without one wrote Michael's DS2 save).
-        bool required = false;
-        for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
-            required = required || GetPrivateProfileIntW(L"save", L"required", 0, SiblingPath(file).c_str()) == 1;
+    std::wstring target = IniString(L"redirect", L"", ini);
+    // [save] required = 1 (dscboot-local.ini, which test runs write, or dscboot.ini): this boot must not play the real
+    // save. No redirect means no game (2026-11-04: two test boots without one wrote Michael's DS2 save); with one, any
+    // other save file the game reaches is refused and the game closed (2026-11-05, see Guard).
+    bool required = false;
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
+        required = required || GetPrivateProfileIntW(L"save", L"required", 0, SiblingPath(file).c_str()) == 1;
+    if (target.empty()) {
         if (required) {
             Log("saveredirect: [save] required = 1 but no [save] redirect is set; the real save must not be played");
             return false;
@@ -190,12 +205,18 @@ bool Install(GameId game) {
         return true;  // off
     }
     const wchar_t* fallback = game == GameId::Dsr ? L"DRAKS0005.sl2" : game == GameId::Ds2 ? L"DS2SOFS0000.sl2" : L"";
-    GetPrivateProfileStringW(L"save", L"match", fallback, match, 64, ini.c_str());
-    if (!match[0]) { Log("saveredirect: [save] redirect is set but no save name is known for this game ([save] match); not installed"); return false; }
-    g_target = target;
-    g_match = Lower(match);
+    std::wstring match = IniString(L"match", fallback, ini);
+    g_rule.matches = SplitList(match);
+    if (g_rule.matches.empty()) { Log("saveredirect: [save] redirect is set but no save name is known for this game ([save] match); not installed"); return false; }
+    g_rule.target = target;
+    std::wstring normalizedTarget = Normalize(target);
+    size_t slash = normalizedTarget.find_last_of(L'\\');
+    if (slash != std::wstring::npos) g_rule.allow.push_back(normalizedTarget.substr(0, slash));
+    for (auto& dir : SplitList(IniString(L"allow", L"", ini))) g_rule.allow.push_back(dir);
+    g_rule.required = required;
     MH_STATUS st = MH_Initialize();
     if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) { Log("saveredirect: MH_Initialize failed (%d)", st); return false; }
+    g_active = true;  // before the hooks go live, so no call slips past the rule
     bool ok = Hook("CreateFileW", &h_CreateFileW, &o_CreateFileW) && Hook("CreateFileA", &h_CreateFileA, &o_CreateFileA) &&
               Hook("CreateFile2", &h_CreateFile2, &o_CreateFile2) && Hook("GetFileAttributesW", &h_GetFileAttributesW, &o_GetFileAttributesW) &&
               Hook("GetFileAttributesA", &h_GetFileAttributesA, &o_GetFileAttributesA) &&
@@ -203,9 +224,12 @@ bool Install(GameId game) {
               Hook("FindFirstFileExW", &h_FindFirstFileExW, &o_FindFirstFileExW) && Hook("FindFirstFileW", &h_FindFirstFileW, &o_FindFirstFileW) &&
               Hook("DeleteFileW", &h_DeleteFileW, &o_DeleteFileW) && Hook("MoveFileExW", &h_MoveFileExW, &o_MoveFileExW) &&
               Hook("ReplaceFileW", &h_ReplaceFileW, &o_ReplaceFileW) && Hook("CopyFileExW", &h_CopyFileExW, &o_CopyFileExW);
-    if (!ok) { Log("saveredirect: not every file API could be hooked; the redirect is NOT in place"); return false; }
-    g_active = true;
-    Log("saveredirect: on: %ls (any path named %ls*) -> %ls", match, match, target);
+    if (!ok) { g_active = false; Log("saveredirect: not every file API could be hooked; the redirect is NOT in place"); return false; }
+    std::wstring allowed;
+    for (auto& dir : g_rule.allow) allowed += (allowed.empty() ? L"" : L"; ") + dir;
+    Log("saveredirect: on: %ls (any path named one of these*) -> %ls; allowed as is: %ls; required = %d%ls", match.c_str(),
+        target.c_str(), allowed.c_str(), required ? 1 : 0,
+        required ? L" (every other save file is refused and the game closed)" : L"");
     return true;
 }
 

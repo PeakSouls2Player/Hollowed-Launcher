@@ -28,6 +28,8 @@ void SetBootKey(WORD vk);
 void BootStats(unsigned long& reads, unsigned long& failed, unsigned long& keyed);
 // The game's DirectInput joystick reads (DIJOYSTATE / DIJOYSTATE2) and how many carried a fake pad press (input.h).
 void JoystickStats(unsigned long& reads, unsigned long& faked);
+// The game's buffered DirectInput reads (GetDeviceData, any device): calls, and the events they returned.
+void BufferedStats(unsigned long& calls, unsigned long& events);
 
 }  // namespace gamegate
 }  // namespace autoboot

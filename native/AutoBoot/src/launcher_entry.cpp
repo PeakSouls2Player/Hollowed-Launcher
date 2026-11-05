@@ -47,21 +47,70 @@ const char* DefaultTravel(GameId game) {
     switch (game) {
         case GameId::Ds3: return "WarpSelectDialog@AppMenu";
         case GameId::Dsr: return "FrpgMenuDlgWarp@NS_FRPG";
-        default: return "";  // DS2: in ds2_probe until a slot run picks a class (docs/research/cross-travel-tabs.md)
+        // DS2: the Travel list of areas. Its calls ran only while that list was up (travel probe 2026-11-05 02:10, seven
+        // 4 s windows: 236 a window on slot 2, 944 on 33 and 34, none in the world or the bonfire menu).
+        // FeGroupTestBonfireTransitionList (an area's bonfires) by name: not reached in that run.
+        case GameId::Ds2: return "FeGroupTestBonfireTransitionTop,FeGroupTestBonfireTransitionList";
+        default: return "";
+    }
+}
+
+// The start menu's child pages: while one of them runs, the top window still ticks under it but is not the active
+// page, so the plate hides (codex-links run 1, 2026-11-05: the plate stayed over DS3's Inventory and Equipment). DS3:
+// none of them ran while only NewIngameTopMenuWindow was up (probe 2026-11-04, EquipTopMenuWindow and
+// PlayerStatusMenu). DS2: FeGroupInGameMenuEquipTop called once as the menu opened, then nothing (slot probe
+// 2026-11-04). DSR: by name only (its start menu has not opened in a test yet).
+const char* DefaultCover(GameId game) {
+    switch (game) {
+        case GameId::Ds3:
+            return "EquipTopMenuWindow@AppMenu,GaitemInventoryMenu@AppMenu,PlayerStatusMenu@AppMenu,MagicEquipMenu@AppMenu,"
+                   "GestureMenu@AppMenu,OptionSettingTopDialog@AppMenu,GaitemSelectMenu@AppMenu,"
+                   "GaitemBaseChangeDstSelectMenu@AppMenu";
+        case GameId::Dsr:
+            return "FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgIngameStatus@NS_FRPG,"
+                   "FrpgMenuDlgGesture@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG";
+        case GameId::Ds2: return "FeGroupInGameMenuEquipTop";
+        default: return "";
+    }
+}
+
+// Classes watched only for their live objects (ActiveObjects; no menu signal). DS3: the candidates for the talk menu's
+// name header (codex_npc.cpp). FrpgMenuDlgCommonTab was the first guess, but statically its request (exe+0x7649b0,
+// [[exe+0x4763258]+0x1d1c]) is only ever posted by exe+0x75df30 with category 0x4d (menu texts), and codex-links run 6
+// saw no NpcName in it during a talk. Run 7 saw no live object of the talk menu's base dialogs either (their vtables
+// run only in the base constructor). The talk list is EventListDialog (a CommandSelectDialog; its only constructor,
+// called from exe+0xb4aec8, sets the dialog's "MenuTitle/Text_0" header): codex_npc shows the NPC plate while it lives.
+const char* DefaultObjects(GameId game) {
+    switch (game) {
+        case GameId::Ds3:
+            return "EventListDialog,FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,"
+                   "GenericListSelectDialog@AppMenu,FrpgMenuDlgTalk@NS_SPRJ";
+        // DSR (codex_npc.h, codex_item.h): the talk line box, the talk list and the Equipment lists (FrpgMenuDlgEquipList
+        // and its EquipListCommon; run 10 saw no live CommonTab at a talk or a bonfire, and EquipItemList is not a list
+        // of that kind). Inventory and Warp are already watched (cover and travel classes).
+        case GameId::Dsr:
+            return "FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgTalkMsgbox@NS_FRPG,FrpgMenuDlgEquipList@NS_FRPG,"
+                   "FrpgMenuDlgEquipListCommon@NS_FRPG";
+        // DS2 (codex_item.h, codex_npc.h): the Inventory grid and the bonfire's own menu.
+        case GameId::Ds2: return "FeGroupInGameMenuInventory2,FeGroupTestBonfireTop";
+        default: return "";
     }
 }
 
 const char* DefaultProbe(GameId game) {
     switch (game) {
         case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu,FrpgMenuDlgWarp@NS_SPRJ,FrpgMenuDlgWarpPlate@NS_SPRJ";
-        case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgWarpPlate@NS_FRPG";
+        case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgWarpPlate@NS_FRPG,"
+                                   // The bonfire menu is a talk list (the travel self-test sits down and finds Warp).
+                                   "FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgYesNoMsgbox@NS_FRPG";
         // DS2: the in-game menu's scenes and groups (RTTI, DarkSoulsII.exe 2026-11-04). FeGroupInGameTopSelect is the
         // start menu's top list; the Bg scenes draw behind it; the cursor scene follows the selection.
         case GameId::Ds2:
             return "FeSceneInGameMenu,FeGroupInGameMenuEquipTop,FeGroupInGameTopSelect,FeSceneInGameMenuBg,"
                    "FeGroupInGameMenuOnBg,FeSceneCommonCursor,FeSceneInGameMenuBase,FeSceneInGame,"
                    // The bonfire menu and its travel list, for the cross-game travel pages.
-                   "FeGroupTestBonfireTransitionList,FeGroupTestBonfireTransitionTop,FeSceneTestBonfire,FeGroupTestBonfireTop";
+                   "FeGroupTestBonfireTransitionList,FeGroupTestBonfireTransitionTop,FeSceneTestBonfire,FeGroupTestBonfireTop,"
+                   "FeGroupTestBonfireTransitionBase,FeOperatorTestBonfire";
         default: return "";
     }
 }
@@ -111,6 +160,11 @@ struct Watched {
     std::string name;
     bool counts = false;  // a start menu class (false: logged by the probe only)
     bool travel = false;  // a travel menu class (TravelMenuOpen)
+    bool cover = false;   // a start menu child page (Covered)
+    // Covered's state, render thread only.
+    uint64_t coverTotal = 0;
+    ULONGLONG coverLast = 0, coverSince = 0;
+    bool coverQuiet = false;
     uintptr_t vtable = 0;
     int slots = 0;
     std::atomic<uint64_t>* counters = nullptr;  // one per slot, bumped by the thunks
@@ -118,11 +172,23 @@ struct Watched {
     std::atomic<uintptr_t>* lastThis = nullptr;  // per slot: the object (rcx) of the latest call
     uintptr_t snapObject = 0;                    // the probe's last field snapshot, and of which object
     std::vector<uint8_t> snap;
+    // ActiveObject's state, render thread only.
+    uint64_t activeTotal = 0;
+    ULONGLONG activeLast = 0;
+    std::vector<uint64_t> activeSeen;  // per slot: the counter at the last ActiveObject
+    uintptr_t activeObject = 0;        // the object it returned last
+    std::vector<uintptr_t> activeFresh;  // the objects called since the last look
+    // Object classes only: the objects (rcx) of the last kRing calls on any slot, filled by MakeRingThunk.
+    bool objects = false;
+    std::atomic<uint64_t>* ringNext = nullptr;
+    std::atomic<uintptr_t>* ring = nullptr;
 };
+constexpr uint64_t kRing = 64;
 
 std::vector<Watched*> g_watched;
 std::set<int> g_ignore;
 std::set<int> g_only;  // <game>_slots (empty: every slot but g_ignore)
+std::set<int> g_travelOnly;  // <game>_travel_slots (empty: every slot but g_ignore)
 std::atomic<bool> g_installed{false};  // Install ran (guard)
 std::atomic<bool> g_ready{false};      // g_watched is complete: the render thread may read it
 
@@ -250,6 +316,31 @@ void* MakeThunk(std::atomic<uint64_t>* counter, std::atomic<uintptr_t>* lastThis
     return t;
 }
 
+// Put in front of a counter thunk for the object classes: stores the object (rcx) in a ring of kRing entries, then
+// jumps on. mov r10, &next; mov r11d, 1; lock xadd [r10], r11; and r11d, kRing - 1; mov r10, ring;
+// mov [r10 + r11 * 8], rcx; mov rax, next thunk; jmp rax. Only r10, r11, rax and the flags change (free at a call).
+constexpr size_t kRingThunkSize = 64;
+
+void* MakeRingThunk(std::atomic<uint64_t>* next, std::atomic<uintptr_t>* ring, void* then) {
+    if (!g_thunks || g_thunkUsed + kRingThunkSize > g_thunkCap) return nullptr;
+    uint8_t* t = g_thunks + g_thunkUsed;
+    g_thunkUsed += kRingThunkSize;
+    size_t i = 0;
+    auto b = [&](std::initializer_list<int> bytes) { for (int x : bytes) t[i++] = static_cast<uint8_t>(x); };
+    auto q = [&](uint64_t v) { memcpy(t + i, &v, 8); i += 8; };
+    b({0x49, 0xBA}); q(reinterpret_cast<uint64_t>(next));        // mov r10, &next
+    b({0x41, 0xBB, 0x01, 0x00, 0x00, 0x00});                     // mov r11d, 1
+    b({0xF0, 0x4D, 0x0F, 0xC1, 0x1A});                           // lock xadd [r10], r11
+    b({0x41, 0x83, 0xE3, static_cast<int>(kRing - 1)});          // and r11d, kRing - 1
+    b({0x49, 0xBA}); q(reinterpret_cast<uint64_t>(ring));        // mov r10, ring
+    b({0x4B, 0x89, 0x0C, 0xDA});                                 // mov [r10 + r11 * 8], rcx
+    b({0x48, 0xB8}); q(reinterpret_cast<uint64_t>(then));        // mov rax, then
+    b({0xFF, 0xE0});                                             // jmp rax
+    while (i < kRingThunkSize) t[i++] = 0xCC;
+    FlushInstructionCache(GetCurrentProcess(), t, kRingThunkSize);
+    return t;
+}
+
 bool Wrap(Watched& w, const std::vector<Region>& regions) {
     std::vector<uintptr_t> originals;
     for (int i = 0; i < kMaxSlots; i++) {
@@ -267,6 +358,14 @@ bool Wrap(Watched& w, const std::vector<Region>& regions) {
     std::vector<void*> thunks;
     for (int i = 0; i < w.slots; i++) {
         void* t = MakeThunk(&w.counters[i], &w.lastThis[i], originals[i]);
+        if (t && w.objects) {
+            if (!w.ring) {
+                w.ringNext = new std::atomic<uint64_t>(0);
+                w.ring = new std::atomic<uintptr_t>[kRing];
+                for (uint64_t k = 0; k < kRing; k++) w.ring[k] = 0;
+            }
+            t = MakeRingThunk(w.ringNext, w.ring, t);
+        }
         if (!t) return false;
         thunks.push_back(t);
     }
@@ -296,11 +395,15 @@ const Config& Settings(GameId game) {
     c.classes = IniString((key + L"_classes").c_str(), DefaultClasses(game));
     c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
     c.travelClasses = IniString((key + L"_travel_classes").c_str(), DefaultTravel(game));
+    c.coverClasses = IniString((key + L"_cover_classes").c_str(), DefaultCover(game));
+    c.objectClasses = IniString((key + L"_object_classes").c_str(), DefaultObjects(game));
     c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
     const bool ds2 = game == GameId::Ds2;
     c.onlySlots = IniString((key + L"_slots").c_str(), ds2 ? "34" : "");
     c.latch = IniString((key + L"_latch").c_str(), ds2 ? "1" : "0") == "1";
+    c.travelSlots = IniString((key + L"_travel_slots").c_str(), "");
+    c.travelLatch = IniString((key + L"_travel_latch").c_str(), "0") == "1";
     c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
     // Where the plate goes: each game's own place next to its menu (entry_plate.h) unless x / y say otherwise.
@@ -314,6 +417,118 @@ bool FakeMenu() {
     return fake;
 }
 
+// DSR: where the game makes its start menu. FrpgMenuDlgStartTab is built only through
+// DLConcreteConstructor<FrpgMenuDlgStartTab> (vtable exe+0x13adc90): its slot 0 (exe+0x66e110) returns no dialog when
+// its owner's byte +0x458 is set, before the factory (exe+0x66fb50, 0x268 bytes, constructor exe+0x66e5f0) runs. DSR
+// 2026-11-05 (4 runs, incl. the 11-03 build and the 11-03 save): START and Esc read 30 and 10 times a press in the
+// world, real foreground, and no start menu; whether the game even asked for one, or this gate refused it, was unseen.
+// Logged here for every call (the first 40): the owner, its +0x458 gate, +0x460 and +0x468 (the factory's), and the
+// dialog it got. [selftest] dsr_open_gate = 1 (self-test boots only): the gate reads 0 for that one call (put back
+// right after), so the self-test can run its plate, click, L3 and way back in the real menu if the gate is what stops
+// it. This build only: slot 0 must point at exe+0x66e110, else nothing is touched.
+using StartTabCreateFn = void*(*)(void*, void*, void*, void*, uint64_t);
+static StartTabCreateFn g_startTabCreate = nullptr;
+static std::atomic<unsigned long> g_startTabCreates{0}, g_startTabRefused{0};
+static std::atomic<bool> g_openGate{false};  // on: the gate reads 0 for each call (SetOpenGate)
+static bool g_openGateWanted = false;         // [selftest] dsr_open_gate = 1 with the self-test on
+static uintptr_t g_dsrBase = 0;
+static std::atomic<uintptr_t> g_gateOwner{0};  // the owner of the first call, read twice a second (GateTick)
+
+// The class of an object of the game, from its vtable's RTTI (MSVC x64: [vtable - 8] -> COL, COL + 0xC -> type descriptor
+// RVA, name at + 0x10). "?" when any read fails.
+static std::string ClassOf(uintptr_t object) {
+    uintptr_t vt = 0, col = 0;
+    uint32_t td = 0;
+    char name[96] = {};
+    if (!g_dsrBase || !ReadPtr(object, vt) || vt < 8 || !ReadPtr(vt - 8, col) || !col || !SafeRead(reinterpret_cast<void*>(col + 12), &td, 4) ||
+        !SafeRead(reinterpret_cast<void*>(g_dsrBase + td + 16), name, sizeof(name) - 1))
+        return "?";
+    char out[160];
+    snprintf(out, sizeof(out), "%s (vtable exe+0x%llx)", name, (unsigned long long)(vt - g_dsrBase));
+    return out;
+}
+
+static void* StartTabCreateHook(void* self, void* out, void* owner, void* r9, uint64_t stack5) {
+    unsigned long n = ++g_startTabCreates;
+    auto o = reinterpret_cast<uintptr_t>(owner);
+    uintptr_t none = 0;
+    if (o && g_gateOwner.compare_exchange_strong(none, o)) Log("launcher_entry: dsr start menu owner %p is %s", owner, ClassOf(o).c_str());
+    uint8_t gate = 0xFF, b468 = 0xFF;
+    uintptr_t p460 = 0;
+    bool readable = o && SafeRead(reinterpret_cast<void*>(o + 0x458), &gate, 1);
+    if (o) {
+        SafeRead(reinterpret_cast<void*>(o + 0x468), &b468, 1);
+        ReadPtr(o + 0x460, p460);
+    }
+    bool cleared = false;
+    if (g_openGate && readable && gate) {
+        *reinterpret_cast<volatile uint8_t*>(o + 0x458) = 0;
+        cleared = true;
+    }
+    void* r = g_startTabCreate(self, out, owner, r9, stack5);
+    if (cleared) *reinterpret_cast<volatile uint8_t*>(o + 0x458) = gate;
+    uintptr_t dialog = 0;
+    if (out) ReadPtr(reinterpret_cast<uintptr_t>(out) + 8, dialog);
+    if (!dialog) g_startTabRefused++;
+    if (n <= 40)
+        Log("launcher_entry: dsr start menu create #%lu: owner %p, gate +0x458 = %d%s, +0x460 %p, +0x468 = %d -> dialog %p", n,
+            owner, readable ? gate : -1, cleared ? " (read as 0 for this call: [selftest] dsr_open_gate)" : "",
+            reinterpret_cast<void*>(p460), b468 == 0xFF ? -1 : b468, reinterpret_cast<void*>(dialog));
+    return r;
+}
+
+static void WatchDsrStartTabCreate(uintptr_t base) {
+    auto** slot = reinterpret_cast<void**>(base + 0x13adc90);
+    uintptr_t current = 0;
+    if (!ReadPtr(reinterpret_cast<uintptr_t>(slot), current) || current != base + 0x66e110) {
+        Log("launcher_entry: dsr start menu constructor not at exe+0x13adc90 -> exe+0x66e110 (another build?); not watched");
+        return;
+    }
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
+        g_openGateWanted = g_openGateWanted || GetPrivateProfileIntW(L"selftest", L"dsr_open_gate", 0, SiblingPath(file).c_str()) == 1;
+    g_openGateWanted = g_openGateWanted && SelfTestWanted();
+    DWORD old = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) {
+        Log("launcher_entry: dsr start menu constructor slot not writable (%lu); not watched", GetLastError());
+        return;
+    }
+    g_dsrBase = base;
+    g_startTabCreate = reinterpret_cast<StartTabCreateFn>(current);
+    InterlockedExchangePointer(slot, reinterpret_cast<void*>(StartTabCreateHook));
+    VirtualProtect(slot, sizeof(void*), old, &old);
+    Log("launcher_entry: dsr start menu constructor watched (DLConcreteConstructor<FrpgMenuDlgStartTab> slot 0)%s",
+        g_openGateWanted ? "; [selftest] dsr_open_gate: the self-test may let its +0x458 gate read 0" : "");
+}
+
+bool OpenGateWanted() { return g_openGateWanted; }
+
+void SetOpenGate(bool on) {
+    if (!g_openGateWanted || g_openGate.exchange(on) == on) return;
+    Log("launcher_entry: dsr start menu gate %s ([selftest] dsr_open_gate)", on ? "reads 0 from now on" : "as the game has it again");
+}
+
+// The owner's +0x458 twice a second once the game has asked for its start menu: each change logged (the first 30), to
+// see when it flips, without touching it.
+static void GateTick(ULONGLONG now) {
+    static ULONGLONG last = 0;
+    static int lastValue = -2, logged = 0;
+    uintptr_t o = g_gateOwner.load();
+    if (!o || now - last < 500) return;
+    last = now;
+    uint8_t v = 0;
+    int value = SafeRead(reinterpret_cast<void*>(o + 0x458), &v, 1) ? v : -1;
+    if (value != lastValue && logged < 30) {
+        logged++;
+        Log("launcher_entry: dsr start menu gate +0x458 = %d (was %d)", value, lastValue);
+    }
+    lastValue = value;
+}
+
+void StartTabCreates(unsigned long& calls, unsigned long& refused) {
+    calls = g_startTabCreates.load();
+    refused = g_startTabRefused.load();
+}
+
 void Install(GameId game) {
     const Config& c = Settings(game);
     if (!c.enabled || g_installed.exchange(true)) return;
@@ -325,11 +540,13 @@ void Install(GameId game) {
     }
     for (const auto& s : Split(c.ignoreSlots)) g_ignore.insert(atoi(s.c_str()));
     for (const auto& s : Split(c.onlySlots)) g_only.insert(atoi(s.c_str()));
+    for (const auto& s : Split(c.travelSlots)) g_travelOnly.insert(atoi(s.c_str()));
     auto image = MainModule();
     if (!image.base) return;
     auto regions = ImageRegions(image);
     auto base = reinterpret_cast<uintptr_t>(image.base);
-    // role: 0 probe only, 1 start menu, 2 travel menu. A class is wrapped once (a second thunk would count twice).
+    // role: 0 probe only, 1 start menu, 2 travel menu, 3 start menu child page, 4 objects only (ActiveObjects). A class
+    // is wrapped once (a second thunk would count twice).
     auto add = [&](const std::string& name, int role) {
         for (auto* seen : g_watched)
             if (seen->name == name) return;
@@ -338,21 +555,29 @@ void Install(GameId game) {
         w->name = name;
         w->counts = counts;
         w->travel = role == 2;
+        w->cover = role == 3;
+        w->objects = role == 4;
         w->vtable = FindVtable(regions, base, name);
         if (!w->vtable) {
-            Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
+            // Child pages and object classes are optional extras (DS3's GaitemBaseChangeDstSelectMenu is not found in
+            // the running 1.15.2): said only with the probe on.
+            if ((role != 3 && role != 4) || c.probe)
+                Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
             delete w;
             return;
         }
         bool ok = Wrap(*w, regions);
         Log("launcher_entry: %s: vtable exe+0x%llx, %d slots, %s%s", name.c_str(),
             (unsigned long long)(w->vtable - base), w->slots, ok ? "watched" : "NOT wrapped",
-            counts ? " (start menu)" : role == 2 ? " (travel menu)" : " (probe only)");
+            counts ? " (start menu)" : role == 2 ? " (travel menu)" : role == 3 ? " (start menu child page)"
+                   : role == 4 ? " (objects)" : " (probe only)");
         if (ok) g_watched.push_back(w);
     };
     ULONGLONG t0 = GetTickCount64();
     for (const auto& n : Split(c.classes)) add(n, 1);
     for (const auto& n : Split(c.travelClasses)) add(n, 2);
+    for (const auto& n : Split(c.coverClasses)) add(n, 3);  // before the probe's: a class is wrapped once
+    for (const auto& n : Split(c.objectClasses)) add(n, 4);
     if (c.probe)
         for (const auto& n : Split(c.probeClasses)) add(n, 0);
     // DS2: the menu scene is watched for its object (the child groups' active bytes, FieldTick) whenever the probe or
@@ -369,6 +594,7 @@ void Install(GameId game) {
         else if (sscanf(c.field.c_str(), "mask:%lx", &mask) == 1 && mask) g_fieldMask = static_cast<uint32_t>(mask);
         Log("launcher_entry: field signal %s", g_fieldCtx || g_fieldMask ? c.field.c_str() : "not understood (want ctx or mask:<hex>); off");
     }
+    if (game == GameId::Dsr) WatchDsrStartTabCreate(base);
     g_installedAt = GetTickCount64();
     g_ready = true;
     Log("launcher_entry: ready in %llums (pad 0x%04x, probe %d, hold %lums)", g_installedAt - t0, c.padButton,
@@ -403,7 +629,52 @@ bool Latched(bool raw, ULONGLONG now) {
     return open;
 }
 
+std::atomic<bool> g_covered{false};
+
+// A child page of the start menu is up: a cover class's calls ran in the last hold_ms, for at least 150 ms in a row
+// (a single call as the start menu opens is not a page), and the class has been quiet once since install (one that
+// runs in the world is never trusted).
+bool CoverTick(ULONGLONG now) {
+    bool covered = false;
+    for (auto* w : g_watched) {
+        if (!w->cover) continue;
+        uint64_t total = 0;
+        for (int i = 0; i < w->slots; i++)
+            if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+        if (total != w->coverTotal) {
+            if (now - w->coverLast >= g_config.holdMs) w->coverSince = now;
+            w->coverTotal = total;
+            w->coverLast = now;
+        }
+        bool active = w->coverLast && now - w->coverLast < g_config.holdMs;
+        if (!w->coverQuiet && now - (w->coverLast ? w->coverLast : g_installedAt) >= 1500) w->coverQuiet = true;
+        if (w->coverQuiet && active && now - w->coverSince >= 150) covered = true;
+    }
+    if (covered != g_covered.exchange(covered))
+        Log("launcher_entry: start menu child page %s", covered ? "open (plate hidden)" : "closed");
+    return covered;
+}
+
+bool MenuSignal(ULONGLONG now);
+
+// The plate's signal: the start menu is open and it is the active page.
 bool MenuOpen(ULONGLONG now) {
+    bool open = MenuSignal(now);
+    bool covered = CoverTick(now);
+    return open && !covered;
+}
+
+bool Covered() { return g_covered.load(); }
+
+bool HasCover() {
+    if (!g_ready) return false;
+    for (auto* w : g_watched)
+        if (w->cover) return true;
+    return false;
+}
+
+// The start menu is open (IsOpen), whatever page of it is active.
+bool MenuSignal(ULONGLONG now) {
     if (!g_ready) return false;
     if (FakeMenu()) {
         bool fake = g_fakeOpen.load();
@@ -473,6 +744,37 @@ bool IsOpen() { return g_wasOpen.load(); }
 
 // The travel menu: the same activity rule as the start menu's counters (MenuOpen), with its own state.
 std::atomic<bool> g_travelOpen{false};
+// PickTravelSignal: one slot of one class, set by the self-test thread, read by the render thread.
+std::atomic<Watched*> g_travelPick{nullptr};
+std::atomic<int> g_travelPickSlot{-1};
+
+// <game>_travel_latch = 1: the travel signal counts only from a confirm (pad A, Enter or E) our hooks saw while it was
+// closed, within 3 s (the game's list opens a moment after the press that chose Travel), until the signal closes.
+bool TravelLatched(bool raw, ULONGLONG now) {
+    if (!g_config.travelLatch && !g_travelPick.load()) return raw;
+    static WORD lastPad = 0;
+    static bool lastKey = false, open = false;
+    static ULONGLONG armedAt = 0;
+    xinput::Pad pad = xinput::LastRealPad();
+    WORD held = (pad.connected ? pad.buttons : 0) | xinput::FakeButtons();
+    bool key = keyboard::GameHasFocus() && ((GetAsyncKeyState(VK_RETURN) & 0x8000) || (GetAsyncKeyState('E') & 0x8000));
+    bool press = ((held & ~lastPad) & 0x1000) || (key && !lastKey);
+    lastPad = held;
+    lastKey = key;
+    if (open && !raw) {
+        open = false;
+        Log("launcher_entry: travel latch closed (the signal closed)");
+    } else if (!open && press) {
+        armedAt = now;
+    }
+    if (!open && raw && armedAt && now - armedAt < 3000) {
+        open = true;
+        armedAt = 0;
+        Log("launcher_entry: travel latch open (the signal followed a confirm)");
+    }
+    if (armedAt && now - armedAt >= 3000) armedAt = 0;
+    return open;
+}
 
 void TravelTick(ULONGLONG now) {
     if (!g_ready) return;
@@ -483,12 +785,19 @@ void TravelTick(ULONGLONG now) {
         checked = true;
         for (auto* w : g_watched) any = any || w->travel;
     }
-    if (!any) return;
+    Watched* pick = g_travelPick.load();
+    if (!any && !pick) return;
     uint64_t total = 0;
-    for (auto* w : g_watched)
-        if (w->travel)
-            for (int i = 0; i < w->slots; i++)
-                if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+    if (pick) {
+        int slot = g_travelPickSlot.load();
+        if (slot >= 0 && slot < pick->slots) total = pick->counters[slot].load(std::memory_order_relaxed);
+    } else {
+        for (auto* w : g_watched)
+            if (w->travel)
+                for (int i = 0; i < w->slots; i++)
+                    if (g_travelOnly.empty() ? !g_ignore.count(i) : g_travelOnly.count(i) != 0)
+                        total += w->counters[i].load(std::memory_order_relaxed);
+    }
     if (total != lastTotal) {
         if (now - lastActive >= g_config.holdMs) activeSince = now;
         lastTotal = total;
@@ -500,11 +809,151 @@ void TravelTick(ULONGLONG now) {
         Log("launcher_entry: travel menu signal quiet in the world; trusted");
     }
     bool stuck = active && now - activeSince > 600000;
-    bool open = quietSeen && active && !stuck;
+    bool open = TravelLatched(quietSeen && active && !stuck, now);
     if (open != g_travelOpen.exchange(open)) Log("launcher_entry: travel menu %s", open ? "open" : "closed");
 }
 
 bool TravelMenuOpen() { return g_travelOpen.load(); }
+
+// The watched class's state for ActiveObject(s): null when it is not watched or its calls stopped hold_ms ago.
+static Watched* Look(const std::string& name, ULONGLONG now) {
+    if (!g_ready) return nullptr;
+    for (auto* w : g_watched) {
+        if (w->name != name) continue;
+        uint64_t total = 0;
+        for (int i = 0; i < w->slots; i++)
+            if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+        if (total != w->activeTotal) {
+            w->activeTotal = total;
+            w->activeLast = now;
+        }
+        // The objects of calls since the last look: a class can have several instances over time, and a slot the
+        // newest one never calls still holds an old one (the suspected reason DS3's armor lists offered nothing in
+        // codex-links run 4, after a weapon list had opened first).
+        w->activeSeen.resize(w->slots, 0);
+        w->activeFresh.clear();
+        uintptr_t vtable = 0;
+        for (int i = 1; i < w->slots; i++) {
+            uint64_t c = w->counters[i].load(std::memory_order_relaxed);
+            if (c == w->activeSeen[i]) continue;
+            w->activeSeen[i] = c;
+            uintptr_t object = w->lastThis[i].load(std::memory_order_relaxed);
+            bool known = false;
+            for (uintptr_t o : w->activeFresh) known = known || o == object;
+            if (!known && object && ReadPtr(object, vtable) && vtable == w->vtable) w->activeFresh.push_back(object);
+        }
+        if (!w->activeFresh.empty()) w->activeObject = w->activeFresh.front();
+        if (!w->activeLast || now - w->activeLast >= g_config.holdMs) return nullptr;
+        return w;
+    }
+    return nullptr;
+}
+
+uintptr_t ActiveObject(const std::string& name, ULONGLONG now) {
+    Watched* w = Look(name, now);
+    uintptr_t object = w ? w->activeObject : 0, vtable = 0;
+    return object && ReadPtr(object, vtable) && vtable == w->vtable ? object : 0;
+}
+
+std::vector<uintptr_t> ActiveObjects(const std::string& name, ULONGLONG now) {
+    std::vector<uintptr_t> out;
+    Watched* w = Look(name, now);
+    if (!w) return out;
+    uintptr_t vtable = 0;
+    if (w->activeFresh.empty() && w->activeObject && ReadPtr(w->activeObject, vtable) && vtable == w->vtable)
+        out.push_back(w->activeObject);
+    else
+        out = w->activeFresh;
+    return out;
+}
+
+std::vector<std::string> ObjectClasses() {
+    std::vector<std::string> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched)
+        if (w->objects) out.push_back(w->name);
+    return out;
+}
+
+std::vector<SeenObject> RecentObjects(const std::string& name) {
+    std::vector<SeenObject> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched) {
+        if (w->name != name || !w->objects || !w->ring) continue;
+        auto add = [&](uintptr_t object) {
+            uintptr_t vtable = 0;
+            if (!object) return;
+            for (const auto& s : out)
+                if (s.object == object) return;
+            SeenObject s;
+            s.object = object;
+            s.vtable = ReadPtr(object, vtable) ? vtable : 0;
+            s.own = s.vtable && s.vtable == w->vtable;
+            for (int i = 0; i < w->slots && s.slot < 0; i++)
+                if (w->lastThis[i].load(std::memory_order_relaxed) == object) s.slot = i;
+            out.push_back(s);
+        };
+        for (int i = 0; i < w->slots; i++) add(w->lastThis[i].load(std::memory_order_relaxed));
+        for (uint64_t i = 0; i < kRing; i++) add(w->ring[i].load(std::memory_order_relaxed));
+    }
+    return out;
+}
+
+uintptr_t LastObject(const std::string& name, int slot) {
+    if (!g_ready) return 0;
+    for (auto* w : g_watched)
+        if (w->name == name && slot >= 0 && slot < w->slots) return w->lastThis[slot].load(std::memory_order_relaxed);
+    return 0;
+}
+
+std::string ClassNameOf(uintptr_t vtable) {
+    static const ModuleImage image = MainModule();
+    uintptr_t base = reinterpret_cast<uintptr_t>(image.base), col = 0;
+    uint32_t locator[6] = {};
+    if (!vtable || !ReadPtr(vtable - 8, col) || col < base || col >= base + image.size) return "";
+    if (!SafeRead(reinterpret_cast<void*>(col), locator, sizeof(locator)) || locator[0] != 1 ||
+        locator[5] != static_cast<uint32_t>(col - base))
+        return "";
+    char name[128] = {};
+    if (!SafeRead(reinterpret_cast<void*>(base + locator[3] + 0x10), name, sizeof(name) - 1)) return "";
+    std::string out(name);
+    // ".?AVEventListDialog@@" -> "EventListDialog"
+    if (out.rfind(".?AV", 0) == 0 || out.rfind(".?AU", 0) == 0) out = out.substr(4);
+    if (out.size() > 2 && out.compare(out.size() - 2, 2, "@@") == 0) out.resize(out.size() - 2);
+    return out;
+}
+
+std::vector<ClassCounts> Counters() {
+    std::vector<ClassCounts> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched) {
+        ClassCounts c;
+        c.name = w->name;
+        for (int i = 0; i < w->slots; i++) c.calls.push_back(w->counters[i].load(std::memory_order_relaxed));
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+bool PickTravelSignal(const std::string& name, int slot) {
+    if (!g_ready) return false;
+    for (auto* w : g_watched) {
+        if (w->name != name || slot < 0 || slot >= w->slots) continue;
+        g_travelPickSlot = slot;
+        g_travelPick = w;
+        Log("launcher_entry: travel menu signal picked: %s slot %d, behind the travel latch", name.c_str(), slot);
+        return true;
+    }
+    return false;
+}
+
+uint64_t ClassCalls(const std::string& prefix) {
+    uint64_t total = 0;
+    for (const auto& c : Counters())
+        if (c.name.compare(0, prefix.size(), prefix) == 0)
+            for (auto n : c.calls) total += n;
+    return total;
+}
 
 bool HasSignal() {
     if (FakeMenu()) return true;
@@ -680,6 +1129,7 @@ void FieldTick() {
 void ProbeTick(ULONGLONG now) {
     static ULONGLONG last = 0;
     FieldTick();
+    GateTick(now);
     if (!g_config.probe || !g_ready || now - last < 1000) return;
     last = now;
     for (auto* w : g_watched) {

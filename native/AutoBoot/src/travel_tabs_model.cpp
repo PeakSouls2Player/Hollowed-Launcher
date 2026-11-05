@@ -1,6 +1,7 @@
 #include "travel_tabs_model.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace autoboot {
 namespace travel_tabs {
@@ -17,6 +18,116 @@ const char* TabCaption(const std::string& game) {
     if (game == "ds2") return "DS2";
     if (game == "ds3") return "DS3";
     return "?";
+}
+
+// Virtual-key codes (WinUser.h), spelled out so this file stays free of Windows.
+namespace vk {
+constexpr int Back = 0x08, Tab = 0x09, Return = 0x0D, Shift = 0x10, Control = 0x11, Alt = 0x12, Escape = 0x1B,
+              Space = 0x20, PageUp = 0x21, PageDown = 0x22, End = 0x23, Home = 0x24, Left = 0x25, Up = 0x26,
+              Right = 0x27, Down = 0x28, Insert = 0x2D, Delete = 0x2E, F1 = 0x70, Semicolon = 0xBA, Equals = 0xBB,
+              Comma = 0xBC, Minus = 0xBD, Period = 0xBE, Slash = 0xBF, Backtick = 0xC0, OpenBracket = 0xDB,
+              CloseBracket = 0xDD, Quote = 0xDE;
+}
+
+PageKeys DefaultPageKeys(const std::string&) { return {vk::OpenBracket, vk::CloseBracket}; }
+
+int KeyByName(const std::string& raw) {
+    std::string n;
+    for (char c : raw) n += static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+    if (n.size() == 1) {
+        char c = n[0];
+        if (c >= 'a' && c <= 'z') return 'A' + (c - 'a');
+        if (c >= '0' && c <= '9') return c;
+        switch (c) {
+            case '[': return vk::OpenBracket;
+            case ']': return vk::CloseBracket;
+            case ';': return vk::Semicolon;
+            case '\'': return vk::Quote;
+            case ',': return vk::Comma;
+            case '.': return vk::Period;
+            case '/': return vk::Slash;
+            case '-': return vk::Minus;
+            case '=': return vk::Equals;
+            case '`': return vk::Backtick;
+        }
+        return 0;
+    }
+    if (n == "pageup" || n == "pgup") return vk::PageUp;
+    if (n == "pagedown" || n == "pgdn") return vk::PageDown;
+    if (n == "home") return vk::Home;
+    if (n == "end") return vk::End;
+    if (n == "insert") return vk::Insert;
+    if (n == "delete") return vk::Delete;
+    if (n.size() >= 2 && n[0] == 'f') {
+        int f = atoi(n.c_str() + 1);
+        if (f >= 1 && f <= 12) return vk::F1 + f - 1;
+    }
+    return 0;
+}
+
+bool ParsePageKeys(const std::string& text, PageKeys& out) {
+    std::vector<std::string> parts;
+    std::string cur;
+    for (char c : text) {
+        if (c == ' ' || c == ',' || c == '\t') {
+            if (!cur.empty()) parts.push_back(cur);
+            cur.clear();
+        } else {
+            cur += c;
+        }
+    }
+    if (!cur.empty()) parts.push_back(cur);
+    if (parts.size() != 2) return false;
+    PageKeys k{KeyByName(parts[0]), KeyByName(parts[1])};
+    if (!k.prev || !k.next || k.prev == k.next) return false;
+    out = k;
+    return true;
+}
+
+std::string KeyCaption(int key) {
+    if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9')) return std::string(1, static_cast<char>(key));
+    switch (key) {
+        case vk::OpenBracket: return "[";
+        case vk::CloseBracket: return "]";
+        case vk::Semicolon: return ";";
+        case vk::Quote: return "'";
+        case vk::Comma: return ",";
+        case vk::Period: return ".";
+        case vk::Slash: return "/";
+        case vk::Minus: return "-";
+        case vk::Equals: return "=";
+        case vk::Backtick: return "`";
+        case vk::PageUp: return "PgUp";
+        case vk::PageDown: return "PgDn";
+        case vk::Home: return "Home";
+        case vk::End: return "End";
+        case vk::Insert: return "Ins";
+        case vk::Delete: return "Del";
+    }
+    if (key >= vk::F1 && key < vk::F1 + 12) return "F" + std::to_string(key - vk::F1 + 1);
+    return "?";
+}
+
+const std::vector<int>& DefaultGameKeys(const std::string& game) {
+    // Each game's default PC keyboard layout as its key config screen lists it, a superset kept on the safe side:
+    // movement and camera keys, the action keys (attack, guard, roll / dash, jump, interact, item, two-hand, lock-on),
+    // the menu keys (confirm, back, the menu, page and tab keys, arrows for item and spell switching), digits and the
+    // gesture / quick keys. DSR's were seen in play on 2026-11-05 (E interact / confirm, Q back, Esc the start menu,
+    // arrows select, W move: codex-links run 10). Also the Collection's own overlay keys in every game: F1 launcher,
+    // F4 codex plate, F7 dump, F9 photo mode.
+    static const std::vector<int> common = {
+        'W', 'A', 'S', 'D', 'Q', 'E', 'R', 'F', 'G', 'H', 'Z', 'X', 'C', 'V', 'T', 'Y', 'U', 'I', 'O', 'P', 'J',
+        'K', 'L', 'M', 'B', 'N', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', vk::Tab, vk::Space, vk::Shift,
+        vk::Control, vk::Alt, vk::Escape, vk::Return, vk::Back, vk::Left, vk::Up, vk::Right, vk::Down,
+        vk::F1, vk::F1 + 3, vk::F1 + 6, vk::F1 + 8};
+    static const std::vector<int> ds2 = [] {
+        auto k = common;
+        // DS2's PC layout also uses the numpad-style and page keys for its menu tabs in some versions: kept out.
+        k.insert(k.end(), {vk::PageUp, vk::PageDown, vk::Home, vk::End, vk::Insert, vk::Delete});
+        return k;
+    }();
+    if (game == "ds2") return ds2;
+    return common;
 }
 
 Tabs::Tabs(std::string currentGame) : current_(std::move(currentGame)) { Reset(); }

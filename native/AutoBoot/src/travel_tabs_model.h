@@ -28,6 +28,27 @@ bool ShouldShow(const Session& session, bool pipeConnected, bool travelMenuOpen,
 // "dsr" -> "DS1"... for the tab captions.
 const char* TabCaption(const std::string& game);
 
+// The keyboard keys that page the tabs (the pad's LB / RB), Windows virtual-key codes. They must never also be a game
+// action: Q / E were (2026-11-05: in DSR's menus E confirms and Q goes back, so E on DSR's own Warp page would both page
+// and pick). Each game's default is a pair its default keyboard layout leaves unbound ([ and ]); [travel]
+// <game>_page_keys overrides it ("[ ]", "pageup pagedown", "z x"...). While the tabs show, the overlay swallows them.
+struct PageKeys {
+    int prev = 0;  // LB
+    int next = 0;  // RB
+};
+PageKeys DefaultPageKeys(const std::string& game);
+// "a b" (two key names, KeyByName) -> keys; false when either is unknown or both are the same.
+bool ParsePageKeys(const std::string& text, PageKeys& out);
+// A key name (letters, digits, "[" "]" ";" "'" "," "." "/" "-" "=" "`", pageup, pagedown, home, end, insert, delete,
+// f1-f12) -> virtual-key code; 0 when unknown.
+int KeyByName(const std::string& name);
+// The key's caption for the strip's hint ("[", "PgUp", "F5"...).
+std::string KeyCaption(int vk);
+// The keys each game's default keyboard layout uses in the world and its menus (move, camera, attack, interact,
+// confirm / back, menu, item and spell switching, gestures...). Paging keys must avoid all of them
+// (test/travel_tabs_test.cpp).
+const std::vector<int>& DefaultGameKeys(const std::string& game);
+
 struct Row {
     bool header = false;  // an area name
     std::string text;

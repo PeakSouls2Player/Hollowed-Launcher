@@ -16,9 +16,9 @@ public partial class NavBar : Control
 
     /// <summary>
     /// Pages that make no sense over a running game: Home (the hub you Travel from) and Online (co-op, private servers,
-    /// PvP arenas and matchmaking). Their sections leave the bar while the launcher is up over a game.
+    /// PvP arenas and matchmaking, the PvP page). Their sections leave the bar while the launcher is up over a game.
     /// </summary>
-    public static readonly HashSet<string> HiddenInGame = ["Home", "Multiplayer"];
+    public static readonly HashSet<string> HiddenInGame = ["Home", "Multiplayer", "PvP"];
 
     // The in-game look of the mark: a live ember and the running game's name, where the edition is on the launcher.
     Control _markLauncher = null!, _markGame = null!;
