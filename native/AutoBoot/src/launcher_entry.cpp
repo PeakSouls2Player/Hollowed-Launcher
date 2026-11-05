@@ -70,9 +70,15 @@ const char* DefaultCover(GameId game) {
     }
 }
 
-// Classes watched only for their live objects (ActiveObjects; no menu signal). DS3: the header tab that shows the
-// speaker's name over the talk menu (codex_npc.cpp).
-const char* DefaultObjects(GameId game) { return game == GameId::Ds3 ? "FrpgMenuDlgCommonTab@NS_SPRJ" : ""; }
+// Classes watched only for their live objects (ActiveObjects; no menu signal). DS3: the candidates for the talk menu's
+// name header (codex_npc.cpp). FrpgMenuDlgCommonTab was the first guess, but statically its request (exe+0x7649b0,
+// [[exe+0x4763258]+0x1d1c]) is only ever posted by exe+0x75df30 with category 0x4d (menu texts), and codex-links run 6
+// saw no NpcName in it during a talk; the talk menu's own dialogs are watched too until the logs settle it.
+const char* DefaultObjects(GameId game) {
+    return game == GameId::Ds3 ? "FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,GenericListSelectDialog@AppMenu,"
+                                 "FrpgMenuDlgTalk@NS_SPRJ"
+                               : "";
+}
 
 const char* DefaultProbe(GameId game) {
     switch (game) {
@@ -155,7 +161,12 @@ struct Watched {
     std::vector<uint64_t> activeSeen;  // per slot: the counter at the last ActiveObject
     uintptr_t activeObject = 0;        // the object it returned last
     std::vector<uintptr_t> activeFresh;  // the objects called since the last look
+    // Object classes only: the objects (rcx) of the last kRing calls on any slot, filled by MakeRingThunk.
+    bool objects = false;
+    std::atomic<uint64_t>* ringNext = nullptr;
+    std::atomic<uintptr_t>* ring = nullptr;
 };
+constexpr uint64_t kRing = 64;
 
 std::vector<Watched*> g_watched;
 std::set<int> g_ignore;
@@ -288,6 +299,31 @@ void* MakeThunk(std::atomic<uint64_t>* counter, std::atomic<uintptr_t>* lastThis
     return t;
 }
 
+// Put in front of a counter thunk for the object classes: stores the object (rcx) in a ring of kRing entries, then
+// jumps on. mov r10, &next; mov r11d, 1; lock xadd [r10], r11; and r11d, kRing - 1; mov r10, ring;
+// mov [r10 + r11 * 8], rcx; mov rax, next thunk; jmp rax. Only r10, r11, rax and the flags change (free at a call).
+constexpr size_t kRingThunkSize = 64;
+
+void* MakeRingThunk(std::atomic<uint64_t>* next, std::atomic<uintptr_t>* ring, void* then) {
+    if (!g_thunks || g_thunkUsed + kRingThunkSize > g_thunkCap) return nullptr;
+    uint8_t* t = g_thunks + g_thunkUsed;
+    g_thunkUsed += kRingThunkSize;
+    size_t i = 0;
+    auto b = [&](std::initializer_list<int> bytes) { for (int x : bytes) t[i++] = static_cast<uint8_t>(x); };
+    auto q = [&](uint64_t v) { memcpy(t + i, &v, 8); i += 8; };
+    b({0x49, 0xBA}); q(reinterpret_cast<uint64_t>(next));        // mov r10, &next
+    b({0x41, 0xBB, 0x01, 0x00, 0x00, 0x00});                     // mov r11d, 1
+    b({0xF0, 0x4D, 0x0F, 0xC1, 0x1A});                           // lock xadd [r10], r11
+    b({0x41, 0x83, 0xE3, static_cast<int>(kRing - 1)});          // and r11d, kRing - 1
+    b({0x49, 0xBA}); q(reinterpret_cast<uint64_t>(ring));        // mov r10, ring
+    b({0x4B, 0x89, 0x0C, 0xDA});                                 // mov [r10 + r11 * 8], rcx
+    b({0x48, 0xB8}); q(reinterpret_cast<uint64_t>(then));        // mov rax, then
+    b({0xFF, 0xE0});                                             // jmp rax
+    while (i < kRingThunkSize) t[i++] = 0xCC;
+    FlushInstructionCache(GetCurrentProcess(), t, kRingThunkSize);
+    return t;
+}
+
 bool Wrap(Watched& w, const std::vector<Region>& regions) {
     std::vector<uintptr_t> originals;
     for (int i = 0; i < kMaxSlots; i++) {
@@ -305,6 +341,14 @@ bool Wrap(Watched& w, const std::vector<Region>& regions) {
     std::vector<void*> thunks;
     for (int i = 0; i < w.slots; i++) {
         void* t = MakeThunk(&w.counters[i], &w.lastThis[i], originals[i]);
+        if (t && w.objects) {
+            if (!w.ring) {
+                w.ringNext = new std::atomic<uint64_t>(0);
+                w.ring = new std::atomic<uintptr_t>[kRing];
+                for (uint64_t k = 0; k < kRing; k++) w.ring[k] = 0;
+            }
+            t = MakeRingThunk(w.ringNext, w.ring, t);
+        }
         if (!t) return false;
         thunks.push_back(t);
     }
@@ -495,9 +539,13 @@ void Install(GameId game) {
         w->counts = counts;
         w->travel = role == 2;
         w->cover = role == 3;
+        w->objects = role == 4;
         w->vtable = FindVtable(regions, base, name);
         if (!w->vtable) {
-            Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
+            // Child pages and object classes are optional extras (DS3's GaitemBaseChangeDstSelectMenu is not found in
+            // the running 1.15.2): said only with the probe on.
+            if ((role != 3 && role != 4) || c.probe)
+                Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
             delete w;
             return;
         }
@@ -799,6 +847,37 @@ std::vector<uintptr_t> ActiveObjects(const std::string& name, ULONGLONG now) {
         out.push_back(w->activeObject);
     else
         out = w->activeFresh;
+    return out;
+}
+
+std::vector<std::string> ObjectClasses() {
+    std::vector<std::string> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched)
+        if (w->objects) out.push_back(w->name);
+    return out;
+}
+
+std::vector<SeenObject> RecentObjects(const std::string& name) {
+    std::vector<SeenObject> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched) {
+        if (w->name != name || !w->objects || !w->ring) continue;
+        auto add = [&](uintptr_t object) {
+            uintptr_t vtable = 0;
+            if (!object) return;
+            for (const auto& s : out)
+                if (s.object == object) return;
+            if (!ReadPtr(object, vtable) || vtable != w->vtable) return;
+            SeenObject s;
+            s.object = object;
+            for (int i = 0; i < w->slots && s.slot < 0; i++)
+                if (w->lastThis[i].load(std::memory_order_relaxed) == object) s.slot = i;
+            out.push_back(s);
+        };
+        for (int i = 0; i < w->slots; i++) add(w->lastThis[i].load(std::memory_order_relaxed));
+        for (uint64_t i = 0; i < kRing; i++) add(w->ring[i].load(std::memory_order_relaxed));
+    }
     return out;
 }
 

@@ -239,16 +239,19 @@ uintptr_t __fastcall Detour(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) 
 }
 
 // A slot launcher_entry has already wrapped points at its thunk (outside the image): its original is the imm64 of
-// the thunk's last mov rax (bytes 27-36: 48 B8 imm64, then FF E0).
+// the thunk's last mov rax (counter thunk: bytes 27-36, 48 B8 imm64, then FF E0). An object class's slot has a ring
+// thunk first (bytes 39-50 the same, jumping to the counter thunk), so this follows up to two thunks.
 uintptr_t Unthunk(uintptr_t fn) {
     uintptr_t lo = reinterpret_cast<uintptr_t>(g_image.base), hi = lo + g_image.size;
-    if (fn >= lo && fn < hi) return fn;
-    uint8_t t[40];
-    if (!SafeRead(reinterpret_cast<void*>(fn), t, sizeof(t))) return 0;
-    if (t[27] != 0x48 || t[28] != 0xB8 || t[37] != 0xFF || t[38] != 0xE0) return 0;
-    uintptr_t original;
-    memcpy(&original, t + 29, 8);
-    return original >= lo && original < hi ? original : 0;
+    for (int hop = 0; hop < 2; hop++) {
+        if (fn >= lo && fn < hi) return fn;
+        uint8_t t[51];
+        if (!SafeRead(reinterpret_cast<void*>(fn), t, sizeof(t))) return 0;
+        if (t[27] == 0x48 && t[28] == 0xB8 && t[37] == 0xFF && t[38] == 0xE0) memcpy(&fn, t + 29, 8);
+        else if (t[39] == 0x48 && t[40] == 0xB8 && t[49] == 0xFF && t[50] == 0xE0) memcpy(&fn, t + 41, 8);
+        else return 0;
+    }
+    return fn >= lo && fn < hi ? fn : 0;
 }
 
 

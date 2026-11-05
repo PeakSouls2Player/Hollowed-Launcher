@@ -108,6 +108,16 @@ uintptr_t ActiveObject(const std::string& name, ULONGLONG now);
 // The same for a class that can show several instances at once (DS3's FrpgMenuDlgCommonTab, the header tabs): every
 // instance called since the last look, or the last one seen when none was. codex_npc.cpp reads the talk menu's tab.
 std::vector<uintptr_t> ActiveObjects(const std::string& name, ULONGLONG now);
+// The object classes (<game>_object_classes) that were found and wrapped.
+std::vector<std::string> ObjectClasses();
+// Any thread: the distinct objects among the last 64 calls on an object class (a ring the class's thunks fill, so an
+// instance whose calls always come before another's is still seen) and the last one per slot, that still carry the
+// class's vtable; slot is the first slot whose latest call was on it (-1: only in the ring). Not limited by hold_ms.
+struct SeenObject {
+    uintptr_t object = 0;
+    int slot = -1;
+};
+std::vector<SeenObject> RecentObjects(const std::string& name);
 // The calls so far on the watched classes whose RTTI name starts with prefix (0: none watched).
 uint64_t ClassCalls(const std::string& prefix);
 // The travel self-test's own probe picked the travel menu's signal ([selftest] travel_probe = 1, DS2): from now on
