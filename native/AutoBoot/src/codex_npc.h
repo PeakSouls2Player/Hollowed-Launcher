@@ -6,20 +6,19 @@
 namespace autoboot {
 
 // "View in Codex" for the NPC being talked to in DS3 (codex_link.h, Kind::Npc), by the name the talk menu shows in
-// its header tab. Found statically in 1.15.2 (codex-links run4\npc-findings.md); addresses come from patterns:
-//   tab      = a live FrpgMenuDlgCommonTab@NS_SPRJ (launcher_entry watches it for its objects); it shows
-//              icon int [tab+0x178], text id int [tab+0x17c] from FMG category int [tab+0x180] (0x12 = NpcName,
-//              committed from a request by exe+0x69b980 and drawn by exe+0x69bb00)
+// its header. Found in 1.15.2 (codex-links runs 4-7); addresses come from patterns:
 //   repo     = [exe+0x47972a0]  MsgRepositoryImp; the NpcName lookup (exe+0xe19d00) tries categories 0x77, 0x12,
 //              0xd7, 0xff of bank 0: fmg = [[[repo+8]+0]+cat*8]
 //   fmg      groups of 16 bytes at fmg+0x28 (u32 string base, first id, last id; count u32 [fmg+0xc]),
 //            string offsets (u64) at [fmg+0x18], string = fmg + offset (UTF-16)
-// The lookup is done here with fault-free reads, not by calling the game.
-// codex-links run 6 (MASTER at the Firelink bonfire): the Fire Keeper's talk menu showed its name header but no tab
-// gave category 0x12, and statically the tab's request is only posted with 0x4d (menu texts, exe+0x75df30), so the
-// talk header is likely another class. Until that is settled: [codex_link] npc_diag (instances, calls, NpcName lookups
-// with their callers), npc_scan (F7: where an NpcName id sits in the watched instances) and npc_class / npc_offset
-// (read the id there instead); see codex_npc.cpp.
+//   talk     a talk looks its speaker's name up once, as it starts: NpcName lookup <- text constructor exe+0xa672e0
+//            (returns to exe+0xa67359) <- name text builder exe+0xa65fa0 (the only caller with the NpcName getter).
+//            A hook on the lookup latches that id (run 7: id 2000 "Fire Keeper" at each talk's start, nothing else).
+//   menu     the talk list is EventListDialog (a CommandSelectDialog, vtable exe+0x28ef718, 19 slots; built only by
+//            exe+0xb4ae70, which sets its "MenuTitle/Text_0"); slot 1 is its deleting destructor. The plate shows
+//            while one lives and a name is latched.
+// Names are read here with fault-free reads, not by calling the game. [codex_link] npc_diag / npc_scan / npc_class /
+// npc_offset: diagnostics and an override, see codex_npc.cpp.
 namespace codexnpc {
 
 // Render thread, every frame in the world: offers the NPC whose name the talk menu shows.

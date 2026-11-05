@@ -73,10 +73,12 @@ const char* DefaultCover(GameId game) {
 // Classes watched only for their live objects (ActiveObjects; no menu signal). DS3: the candidates for the talk menu's
 // name header (codex_npc.cpp). FrpgMenuDlgCommonTab was the first guess, but statically its request (exe+0x7649b0,
 // [[exe+0x4763258]+0x1d1c]) is only ever posted by exe+0x75df30 with category 0x4d (menu texts), and codex-links run 6
-// saw no NpcName in it during a talk; the talk menu's own dialogs are watched too until the logs settle it.
+// saw no NpcName in it during a talk. Run 7 saw no live object of the talk menu's base dialogs either (their vtables
+// run only in the base constructor). The talk list is EventListDialog (a CommandSelectDialog; its only constructor,
+// called from exe+0xb4aec8, sets the dialog's "MenuTitle/Text_0" header): codex_npc shows the NPC plate while it lives.
 const char* DefaultObjects(GameId game) {
-    return game == GameId::Ds3 ? "FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,GenericListSelectDialog@AppMenu,"
-                                 "FrpgMenuDlgTalk@NS_SPRJ"
+    return game == GameId::Ds3 ? "EventListDialog,FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,"
+                                 "GenericListSelectDialog@AppMenu,FrpgMenuDlgTalk@NS_SPRJ"
                                : "";
 }
 
@@ -868,9 +870,10 @@ std::vector<SeenObject> RecentObjects(const std::string& name) {
             if (!object) return;
             for (const auto& s : out)
                 if (s.object == object) return;
-            if (!ReadPtr(object, vtable) || vtable != w->vtable) return;
             SeenObject s;
             s.object = object;
+            s.vtable = ReadPtr(object, vtable) ? vtable : 0;
+            s.own = s.vtable && s.vtable == w->vtable;
             for (int i = 0; i < w->slots && s.slot < 0; i++)
                 if (w->lastThis[i].load(std::memory_order_relaxed) == object) s.slot = i;
             out.push_back(s);
@@ -878,6 +881,30 @@ std::vector<SeenObject> RecentObjects(const std::string& name) {
         for (int i = 0; i < w->slots; i++) add(w->lastThis[i].load(std::memory_order_relaxed));
         for (uint64_t i = 0; i < kRing; i++) add(w->ring[i].load(std::memory_order_relaxed));
     }
+    return out;
+}
+
+uintptr_t LastObject(const std::string& name, int slot) {
+    if (!g_ready) return 0;
+    for (auto* w : g_watched)
+        if (w->name == name && slot >= 0 && slot < w->slots) return w->lastThis[slot].load(std::memory_order_relaxed);
+    return 0;
+}
+
+std::string ClassNameOf(uintptr_t vtable) {
+    static const ModuleImage image = MainModule();
+    uintptr_t base = reinterpret_cast<uintptr_t>(image.base), col = 0;
+    uint32_t locator[6] = {};
+    if (!vtable || !ReadPtr(vtable - 8, col) || col < base || col >= base + image.size) return "";
+    if (!SafeRead(reinterpret_cast<void*>(col), locator, sizeof(locator)) || locator[0] != 1 ||
+        locator[5] != static_cast<uint32_t>(col - base))
+        return "";
+    char name[128] = {};
+    if (!SafeRead(reinterpret_cast<void*>(base + locator[3] + 0x10), name, sizeof(name) - 1)) return "";
+    std::string out(name);
+    // ".?AVEventListDialog@@" -> "EventListDialog"
+    if (out.rfind(".?AV", 0) == 0 || out.rfind(".?AU", 0) == 0) out = out.substr(4);
+    if (out.size() > 2 && out.compare(out.size() - 2, 2, "@@") == 0) out.resize(out.size() - 2);
     return out;
 }
 

@@ -111,13 +111,23 @@ std::vector<uintptr_t> ActiveObjects(const std::string& name, ULONGLONG now);
 // The object classes (<game>_object_classes) that were found and wrapped.
 std::vector<std::string> ObjectClasses();
 // Any thread: the distinct objects among the last 64 calls on an object class (a ring the class's thunks fill, so an
-// instance whose calls always come before another's is still seen) and the last one per slot, that still carry the
-// class's vtable; slot is the first slot whose latest call was on it (-1: only in the ring). Not limited by hold_ms.
+// instance whose calls always come before another's is still seen) and the last one per slot; slot is the first slot
+// whose latest call was on it (-1: only in the ring). Not limited by hold_ms. own: the object still carries the class's
+// vtable. The others are listed too (vtable = what it carries now, 0: unreadable): a derived class's object calls the
+// base vtable only inside the base's constructor and destructor (codex-links run 7: CommandSelectDialog s7/s18 at the
+// talk menu's open, never found again), and a freed object carries anything.
 struct SeenObject {
     uintptr_t object = 0;
     int slot = -1;
+    uintptr_t vtable = 0;
+    bool own = false;
 };
 std::vector<SeenObject> RecentObjects(const std::string& name);
+// Any thread: the object (rcx) of the latest call into slot of the watched class name (0: none yet, not watched). With
+// Counters() it tells which object a slot ran on, e.g. EventListDialog's deleting destructor (slot 1).
+uintptr_t LastObject(const std::string& name, int slot);
+// The RTTI class name of the object locator in front of vtable ("" when it isn't one), e.g. "EventListDialog".
+std::string ClassNameOf(uintptr_t vtable);
 // The calls so far on the watched classes whose RTTI name starts with prefix (0: none watched).
 uint64_t ClassCalls(const std::string& prefix);
 // The travel self-test's own probe picked the travel menu's signal ([selftest] travel_probe = 1, DS2): from now on

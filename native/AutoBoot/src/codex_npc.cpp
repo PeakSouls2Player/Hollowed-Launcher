@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,8 @@
 #include "launcher_entry.h"
 #include "log.h"
 #include "memory.h"
+
+#include "minimap.h"
 
 #ifdef _MSC_VER
 #include <intrin.h>
@@ -36,6 +39,22 @@ constexpr uint32_t kNameCategories[] = {0x77, 0x12, 0xd7, 0xff};  // the order e
 constexpr const char* kNameFnPattern = "48 89 5C 24 08 57 48 83 EC 20 8B DA 44 8B CA 33 D2 44 8D 42 77 48 8B F9 E8";
 // Its callers: mov rcx, [MsgRepositoryImp]; mov edx, e?x; call <NpcName lookup>.
 constexpr const char* kRepoPattern = "48 8B 0D ?? ?? ?? ?? 8B ?? E8";
+// The talk menu's name (codex-links run 7: the one NpcName lookup a talk makes, as its menu opens, returns to
+// exe+0xa67359). That is the text object's constructor exe+0xa672e0 (this, getter, id, ...): mov edx, edi;
+// call [rbp] (the getter); then mov rdx, rax ... The lookup returns right after the call [rbp].
+constexpr const char* kTextCtorCall = "8B D7 FF 55 00 48 8B D0 4C 8B CE 44 8B C7 48 8B CB E8";
+constexpr size_t kTextCtorReturn = 5;
+// Its only caller with the NpcName getter: exe+0xa65fa0 (out, id, flag) = lea rax, [NpcName lookup]; mov [rsp+30], rax
+// ...; lea rdx, [rsp+30]; lea rcx, [rsp+50]; call exe+0xa672e0; nop; test bl, bl; je. The constructor's frame is 0x40
+// bytes above the lookup's return slot (push rdi, sub rsp 0x30, the call), and the builder's 0x160 above that (push
+// rbp, rsi, rdi, sub rsp 0x140, the call): the builder's own return address names who asked for the name
+// (exe+0xa645b1 / exe+0xa64671 = a character's name, exe+0x7659e0, exe+0xbff1cb).
+constexpr const char* kNameTextCall = "48 8D 54 24 30 48 8D 4C 24 50 E8 ?? ?? ?? ?? 90 84 DB 0F 84";
+constexpr size_t kNameTextReturn = 15;
+constexpr uintptr_t kCtorFrame = 0x40, kBuilderFrame = 0x160;
+// The talk menu itself: EventListDialog, its vtable slot 1 = the deleting destructor (exe+0xb4e860).
+constexpr const char* kTalkDialog = "EventListDialog";
+constexpr int kDialogDestructorSlot = 1;
 
 std::string IniString(const wchar_t* key, const char* fallback) {
     wchar_t buf[256];
@@ -94,11 +113,37 @@ constexpr uint64_t kLookups = 32;
 std::atomic<uint64_t> g_lookups[kLookups];
 std::atomic<uint64_t> g_lookupNext{0};
 
+// The talk menu's name lookup (kTextCtorCall), latched for the render thread: the id, who asked (the builder's caller,
+// rva; 0xFFFFFFFF when the stack didn't hold the expected frames) and a sequence number per lookup.
+uintptr_t g_talkReturn = 0, g_textReturn = 0;
+std::atomic<int32_t> g_talkId{-1};
+std::atomic<uint64_t> g_talkAsker{0};
+std::atomic<uint64_t> g_talkSeq{0};
+
 uintptr_t __fastcall NameDetour(uintptr_t repo, uintptr_t id, uintptr_t r8, uintptr_t r9) {
     uintptr_t from = CODEX_RETURN_ADDRESS();
     uint64_t rva = from >= g_base && from < g_imageEnd ? from - g_base : 0xFFFFFFFFull;
     uint64_t n = g_lookupNext.fetch_add(1, std::memory_order_relaxed);
     g_lookups[n % kLookups].store((rva << 32) | static_cast<uint32_t>(id), std::memory_order_relaxed);
+    if (g_talkReturn && from == g_talkReturn) {
+        // This detour's return slot: the first qword above a local of ours that holds the return address and has the
+        // builder's return kCtorFrame above it (a spilled copy of from in our own frame lacks that).
+        volatile uintptr_t marker = from;
+        uint64_t askerRva = 0xFFFFFFFFull;
+        uintptr_t at = reinterpret_cast<uintptr_t>(&marker) & ~uintptr_t(7);
+        for (uintptr_t slot = at; slot < at + 0x400; slot += 8) {
+            uintptr_t here = 0, up = 0, asker = 0;
+            if (!SafeRead(reinterpret_cast<void*>(slot), &here, 8) || here != from) continue;
+            if (!SafeRead(reinterpret_cast<void*>(slot + kCtorFrame), &up, 8) || up != g_textReturn) continue;
+            if (SafeRead(reinterpret_cast<void*>(slot + kCtorFrame + kBuilderFrame), &asker, 8) && asker >= g_base &&
+                asker < g_imageEnd)
+                askerRva = asker - g_base;
+            break;
+        }
+        g_talkId.store(static_cast<int32_t>(id), std::memory_order_relaxed);
+        g_talkAsker.store(askerRva, std::memory_order_relaxed);
+        g_talkSeq.fetch_add(1, std::memory_order_release);
+    }
     return g_nameOriginal(repo, id, r8, r9);
 }
 
@@ -108,10 +153,11 @@ void HookLookup(uintptr_t nameFn) {
         MH_CreateHook(reinterpret_cast<void*>(nameFn), reinterpret_cast<void*>(&NameDetour),
                       reinterpret_cast<void**>(&g_nameOriginal)) != MH_OK ||
         MH_EnableHook(reinterpret_cast<void*>(nameFn)) != MH_OK) {
-        Log("codex link: npc: NpcName lookup hook failed (diagnostics only)");
+        Log("codex link: npc: NpcName lookup hook failed; no NPC plate");
+        g_talkReturn = 0;
         return;
     }
-    Log("codex link: npc: NpcName lookup hooked (diagnostics)");
+    Log("codex link: npc: NpcName lookup hooked");
 }
 
 // The address of the MsgRepositoryImp global once found; the scan waits for Arxan's decrypted code and gives up
@@ -145,7 +191,17 @@ uintptr_t Repository(ULONGLONG now) {
             repo = found;
             Log("codex link: npc: msg repository exe+0x%llx, NpcName lookup exe+0x%llx", (unsigned long long)(repo - base),
                 (unsigned long long)(nameFn - base));
-            if (Settings().diag) HookLookup(nameFn);
+            auto ctor = FindAll(image, ParsePattern(kTextCtorCall), 2);
+            auto text = FindAll(image, ParsePattern(kNameTextCall), 2);
+            if (ctor.size() == 1 && text.size() == 1) {
+                g_textReturn = reinterpret_cast<uintptr_t>(text[0]) + kNameTextReturn;
+                g_talkReturn = reinterpret_cast<uintptr_t>(ctor[0]) + kTextCtorReturn;
+                Log("codex link: npc: talk name lookup returns to exe+0x%llx (name text exe+0x%llx)",
+                    (unsigned long long)(g_talkReturn - base), (unsigned long long)(g_textReturn - base));
+            } else {
+                Log("codex link: npc: talk name call not found (%zu / %zu matches); no NPC plate", ctor.size(), text.size());
+            }
+            if (g_talkReturn || Settings().diag) HookLookup(nameFn);
             return repo;
         }
     }
@@ -217,8 +273,21 @@ struct SeenTab {
 std::map<uintptr_t, SeenTab> g_seen;
 
 void LogInstances(ULONGLONG now) {
+    static std::set<std::pair<uintptr_t, uintptr_t>> foreign;  // (object, vtable) already logged as not the class's
     for (const auto& cls : entry::ObjectClasses()) {
         for (const auto& s : entry::RecentObjects(cls)) {
+            if (!s.own) {
+                // An object that called this class's vtable but carries another now: a derived class (its base's
+                // constructor or destructor ran) or freed memory. Logged once per vtable it carries.
+                if (foreign.size() < 512 && foreign.insert({s.object, s.vtable}).second) {
+                    std::string carries = entry::ClassNameOf(s.vtable);
+                    Log("codex link: npc object of %s at %p slot=%d now carries %s (vtable %s0x%llx)", cls.c_str(),
+                        reinterpret_cast<void*>(s.object), s.slot, carries.empty() ? "no RTTI class" : carries.c_str(),
+                        s.vtable >= g_base && s.vtable < g_imageEnd ? "exe+" : "",
+                        (unsigned long long)(s.vtable >= g_base && s.vtable < g_imageEnd ? s.vtable - g_base : s.vtable));
+                }
+                continue;
+            }
             SeenTab t;
             t.cls = cls;
             t.last = now;
@@ -323,10 +392,178 @@ void ScanKey(uintptr_t repo) {
     int hits = 0;
     for (const auto& cls : entry::ObjectClasses()) {
         auto objects = entry::RecentObjects(cls);
-        Log("codex link: npc scan %s: %zu instance(s)", cls.c_str(), objects.size());
-        for (const auto& s : objects) ScanBlock(repo, cls, s.object, s.object, 0x800, "", 1, hits);
+        size_t own = 0;
+        for (const auto& s : objects) own += s.own ? 1 : 0;
+        Log("codex link: npc scan %s: %zu instance(s), %zu still of the class", cls.c_str(), objects.size(), own);
+        for (const auto& s : objects)
+            if (s.vtable) ScanBlock(repo, cls, s.object, s.object, 0x800, "", 1, hits);
     }
     Log("codex link: npc scan done, %d NpcName id(s) found", hits);
+}
+
+// ---- The talk latch. Render thread only.
+// A talk looks the speaker's name up once, as it starts (kTextCtorCall), and its menu (EventListDialog) opens when the
+// greeting ends; picking Talk closes the menu for the dialogue and opens a new one after. So the name is latched at
+// the lookup and offered while a talk menu lives; the latch goes on a load screen, a map change, the start menu,
+// walking away (kWalkAway m from where it was latched) or kTalkQuietMs with no talk menu.
+constexpr float kWalkAway = 12.0f;
+constexpr ULONGLONG kTalkQuietMs = 45000;
+
+struct Talk {
+    int32_t id = -1;  // -1: nothing latched
+    std::string name;
+    uint64_t seq = 0;          // the last g_talkSeq handled
+    ULONGLONG quietSince = 0;  // no talk menu since (the latch, or the last menu's close)
+    float pos[3] = {};
+    bool havePos = false;
+    std::string map;
+    uintptr_t dialog = 0, dialogVtable = 0;  // the live talk menu
+    uintptr_t closed = 0;                    // the last one closed, and when (ActiveObjects may still name it)
+    ULONGLONG closedAt = 0;
+    uint64_t destructorCalls = 0;
+};
+Talk g_talk;
+uintptr_t g_dialogClassVtable = 0;  // EventListDialog's vtable, once an object showed it
+
+bool LoadingNow(ULONGLONG now) {
+    static GameState state(GameId::Ds3);
+    static ULONGLONG lastTry = 0;
+    static int tries = 0;
+    if (!state.Resolved() && tries < 3 && now - lastTry > 5000) {
+        lastTry = now;
+        tries++;
+        state.Resolve();
+    }
+    return state.Loading() == Tri::Yes;
+}
+
+uint64_t DestructorCalls() {
+    for (const auto& c : entry::Counters())
+        if (c.name == kTalkDialog && c.calls.size() > static_cast<size_t>(kDialogDestructorSlot))
+            return c.calls[kDialogDestructorSlot];
+    return 0;
+}
+
+// Diagnostics: where the latched name's text sits in the talk menu (the object, then one pointer deep), if anywhere.
+void FindNameIn(uintptr_t dialog, const std::string& name) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, name.c_str(), static_cast<int>(name.size()), nullptr, 0);
+    if (n <= 0) return;
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, name.c_str(), static_cast<int>(name.size()), &w[0], n);
+    const size_t bytes = w.size() * 2;
+    auto find = [&](uintptr_t at, size_t size, size_t& where) {
+        std::vector<uint8_t> b(size);
+        if (!SafeRead(reinterpret_cast<void*>(at), b.data(), size)) return false;
+        for (size_t i = 0; i + bytes <= size; i += 2)
+            if (memcmp(&b[i], w.data(), bytes) == 0) {
+                where = i;
+                return true;
+            }
+        return false;
+    };
+    size_t where = 0;
+    if (find(dialog, 0x2188, where)) {  // the dialog's allocation size (exe+0xb4aeac)
+        Log("codex link: npc latch: \"%s\" is in the talk menu at +0x%zx", name.c_str(), where);
+        return;
+    }
+    std::vector<uintptr_t> ptrs(0x2188 / 8);
+    if (!SafeRead(reinterpret_cast<void*>(dialog), ptrs.data(), ptrs.size() * 8)) return;
+    for (size_t i = 0; i < ptrs.size(); i++) {
+        uintptr_t p = ptrs[i];
+        if (p < 0x10000 || p > 0x7FFFFFFFFFFF || (p >= g_base && p < g_imageEnd) || p == dialog) continue;
+        if (find(p, 0x200, where)) {
+            Log("codex link: npc latch: \"%s\" is in the talk menu at [+0x%zx]+0x%zx", name.c_str(), i * 8, where);
+            return;
+        }
+    }
+    Log("codex link: npc latch: \"%s\" not found in the talk menu (or one pointer deep)", name.c_str());
+}
+
+void ClearTalk(const char* why) {
+    if (g_talk.id >= 0) Log("codex link: npc latch cleared (%s)", why);
+    g_talk.id = -1;
+    g_talk.name.clear();
+    codexlink::Withdraw(codexlink::Kind::Npc);
+}
+
+// The latched name to offer this frame, or "".
+std::string TalkTick(uintptr_t repo, ULONGLONG now) {
+    uint64_t seq = g_talkSeq.load(std::memory_order_acquire);
+    if (seq != g_talk.seq) {
+        g_talk.seq = seq;
+        int32_t id = g_talkId.load(std::memory_order_relaxed);
+        uint64_t asker = g_talkAsker.load(std::memory_order_relaxed);
+        char from[32] = "?";
+        if (asker != 0xFFFFFFFFull) snprintf(from, sizeof(from), "exe+0x%llx", (unsigned long long)asker);
+        std::string name = NpcName(repo, id);
+        if (name.empty()) {
+            Log("codex link: npc latch id=%d: no NpcName text, ignored (asked by %s)", id, from);
+        } else {
+            bool replaces = g_talk.id >= 0;
+            g_talk.id = id;
+            g_talk.name = name;
+            g_talk.quietSince = now;
+            g_talk.havePos = minimap::LastPosition(g_talk.pos);
+            g_talk.map = minimap::CurrentMapId();
+            Log("codex link: npc latch id=%d name=\"%s\" (asked by %s)%s", id, name.c_str(), from,
+                replaces ? ", replacing the last one" : "");
+        }
+    }
+
+    // The talk menu: found when it starts (its calls), gone when its deleting destructor runs on it or its vtable changes.
+    uint64_t destructors = DestructorCalls();
+    if (g_talk.dialog) {
+        uintptr_t vtable = 0;
+        const char* why = nullptr;
+        if (destructors != g_talk.destructorCalls &&
+            entry::LastObject(kTalkDialog, kDialogDestructorSlot) == g_talk.dialog)
+            why = "destroyed";
+        else if (!ReadPtr(g_talk.dialog, vtable) || vtable != g_talk.dialogVtable)
+            why = "its vtable changed";
+        if (why) {
+            Log("codex link: npc talk menu closed (%s)", why);
+            g_talk.closed = g_talk.dialog;
+            g_talk.closedAt = now;
+            g_talk.dialog = 0;
+            g_talk.quietSince = now;
+            codexlink::Withdraw(codexlink::Kind::Npc);
+        }
+    }
+    g_talk.destructorCalls = destructors;
+    if (!g_talk.dialog) {
+        for (uintptr_t object : entry::ActiveObjects(kTalkDialog, now)) {
+            uintptr_t vtable = 0;
+            if ((object == g_talk.closed && now - g_talk.closedAt < 1000) || !ReadPtr(object, vtable)) continue;
+            if (!g_dialogClassVtable) {
+                if (entry::ClassNameOf(vtable) != kTalkDialog) continue;
+                g_dialogClassVtable = vtable;
+            }
+            if (vtable != g_dialogClassVtable) continue;
+            g_talk.dialog = object;
+            g_talk.dialogVtable = vtable;
+            if (g_talk.id >= 0) {
+                Log("codex link: npc talk menu open (%s at %p) for \"%s\"", kTalkDialog, reinterpret_cast<void*>(object),
+                    g_talk.name.c_str());
+                FindNameIn(object, g_talk.name);
+            } else {
+                Log("codex link: npc talk menu open (%s at %p), no name latched", kTalkDialog, reinterpret_cast<void*>(object));
+            }
+            break;
+        }
+    }
+
+    if (g_talk.id < 0) return "";
+    std::string map = minimap::CurrentMapId();
+    float pos[3] = {};
+    if (LoadingNow(now)) ClearTalk("load screen");
+    else if (!g_talk.map.empty() && !map.empty() && map != g_talk.map) ClearTalk("map change");
+    else if (entry::IsOpen()) ClearTalk("start menu");
+    else if (!g_talk.dialog && g_talk.havePos && minimap::LastPosition(pos) &&
+             (pos[0] - g_talk.pos[0]) * (pos[0] - g_talk.pos[0]) + (pos[1] - g_talk.pos[1]) * (pos[1] - g_talk.pos[1]) +
+                     (pos[2] - g_talk.pos[2]) * (pos[2] - g_talk.pos[2]) > kWalkAway * kWalkAway)
+        ClearTalk("walked away");
+    else if (!g_talk.dialog && now - g_talk.quietSince > kTalkQuietMs) ClearTalk("no talk menu for 45 s");
+    return g_talk.id >= 0 && g_talk.dialog ? g_talk.name : "";
 }
 
 }  // namespace
@@ -344,30 +581,23 @@ void Tick(GameId game, ULONGLONG now) {
         LogLookups(repo, now);
     }
     if (cfg.scan) ScanKey(repo);
+    if (cfg.cls.empty() || cfg.offset < 0) {
+        std::string talk = TalkTick(repo, now);
+        if (!talk.empty()) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, talk), 300);
+        return;
+    }
+    // The place an earlier run's scan found (npc_class / npc_offset), instead of the latch.
     int32_t id = -1;
-    if (!cfg.cls.empty() && cfg.offset >= 0) {
-        // The place an earlier run's scan found (npc_class / npc_offset).
-        for (uintptr_t object : entry::ActiveObjects(cfg.cls, now)) {
-            int32_t v = -1;
-            if (ReadI32(object + static_cast<uintptr_t>(cfg.offset), v) && v >= 0 && !NpcName(repo, v).empty()) {
-                id = v;
-                break;
-            }
-        }
-    } else {
-        // The live header tab that shows an NpcName (other tabs show menu texts).
-        for (uintptr_t tab : entry::ActiveObjects(kTabClass, now)) {
-            int32_t category = -1, text = -1;
-            if (ReadI32(tab + kTabCategory, category) && category == kNpcNameCategory && ReadI32(tab + kTabTextId, text) &&
-                text >= 0) {
-                id = text;
-                break;
-            }
+    for (uintptr_t object : entry::ActiveObjects(cfg.cls, now)) {
+        int32_t v = -1;
+        if (ReadI32(object + static_cast<uintptr_t>(cfg.offset), v) && v >= 0 && !NpcName(repo, v).empty()) {
+            id = v;
+            break;
         }
     }
     if (id != lastId) {
         name = NpcName(repo, id);
-        if (id < 0) Log("codex link: npc tab closed");
+        if (id < 0) Log("codex link: npc %s+0x%lx: no name", cfg.cls.c_str(), cfg.offset);
         else Log("codex link: npc name id=%d name=\"%s\"", id, name.c_str());
         lastId = id;
     }
