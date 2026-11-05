@@ -87,14 +87,28 @@ void OwnSend() {
     g_tracker.OnOwnSend(GetTickCount());
 }
 
+void OnGameCursor() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_tracker.OnGameCursor(GetTickCount());
+}
+
 bool Quiet(DWORD quietMs) {
     LASTINPUTINFO li{sizeof(li)};
     if (!GetLastInputInfo(&li)) return false;
-    bool silent = false, quiet = false, injected = false;
+    bool silent = false, quiet = false, injected = false, byCursor = false;
+    bool hadCursor = false;
+    DWORD cursorTick = 0;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        quiet = g_tracker.Quiet(GetTickCount(), quietMs, li.dwTime, &silent);
+        quiet = g_tracker.Quiet(GetTickCount(), quietMs, li.dwTime, &silent, &byCursor);
         injected = silent && g_tracker.InjectedNear(li.dwTime, 100);
+        hadCursor = g_tracker.LastCursor(cursorTick);
+    }
+    static DWORD lastExplained = 0;
+    if (byCursor && li.dwTime != lastExplained) {
+        lastExplained = li.dwTime;
+        Log("realinput: explained by game SetCursorPos (system input %lu ms ago, the game moved its own cursor then)",
+            GetTickCount() - li.dwTime);
     }
     static DWORD lastSaid = 0;
     if (silent && GetTickCount() - lastSaid > 5000) {
@@ -104,7 +118,8 @@ bool Quiet(DWORD quietMs) {
         if (injected)
             Log("realinput: injected input from another program %lu ms ago (not ours); refused", GetTickCount() - li.dwTime);
         else
-            Log("realinput: hook silent but system input seen (last input %lu ms ago, not ours); refused", GetTickCount() - li.dwTime);
+            Log("realinput: hook silent but system input seen (last input %lu ms ago, not ours; the game's last SetCursorPos %ld ms ago); refused",
+                GetTickCount() - li.dwTime, hadCursor ? static_cast<long>(GetTickCount() - cursorTick) : -1L);
     }
     return quiet;
 }

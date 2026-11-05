@@ -44,18 +44,36 @@ public:
     // tick, which counts every input, ours too. Input there within quietMs that our own last send does not explain
     // (more than kOwnSlackMs after it), while the hook saw no real input, means the hook is not hearing: refused, with
     // *hookSilent set.
+    // For the log: when the game last moved its cursor (false: never seen).
+    bool LastCursor(DWORD& tick) const {
+        tick = lastCursor_;
+        return cursorSeen_;
+    }
+    // The game moved its own cursor (SetCursorPos, seen by gamegate's hook in the game process) at `tick`: input that
+    // GetLastInputInfo counts and the low-level hook never hears.
+    void OnGameCursor(DWORD tick) {
+        lastCursor_ = tick;
+        cursorSeen_ = true;
+    }
     static constexpr DWORD kOwnSlackMs = 250;
-    bool Quiet(DWORD now, DWORD quietMs, DWORD systemLast, bool* hookSilent = nullptr) const {
+    // *byCursor: the system input was explained only by the game's own SetCursorPos (for the log).
+    bool Quiet(DWORD now, DWORD quietMs, DWORD systemLast, bool* hookSilent = nullptr, bool* byCursor = nullptr) const {
         if (hookSilent) *hookSilent = false;
+        if (byCursor) *byCursor = false;
         if (!active_ || now - since_ < quietMs) return false;
+        // A real (not injected) event the hook heard always refuses, whatever else explains the time.
         if (seen_ && now - lastReal_ < quietMs) return false;
         if (now - systemLast < quietMs) {
             // Not newer than our last send (plus slack). Input older than it is hidden behind it here: the hook's to see.
             bool ours = ownSeen_ && static_cast<int>(systemLast - lastOwn_) <= static_cast<int>(kOwnSlackMs);
-            if (!ours) {
+            // Or the game's own cursor move at that time (within the slack either way).
+            int d = static_cast<int>(systemLast - lastCursor_);
+            bool cursor = !ours && cursorSeen_ && d <= static_cast<int>(kOwnSlackMs) && -d <= static_cast<int>(kOwnSlackMs);
+            if (!ours && !cursor) {
                 if (hookSilent) *hookSilent = true;
                 return false;
             }
+            if (cursor && byCursor) *byCursor = true;
         }
         return true;
     }
@@ -65,7 +83,9 @@ private:
     bool seen_ = false;
     bool ownSeen_ = false;
     bool injectedSeen_ = false;
+    bool cursorSeen_ = false;
     DWORD lastInjected_ = 0;
+    DWORD lastCursor_ = 0;
     DWORD since_ = 0;
     DWORD lastReal_ = 0;
     DWORD lastOwn_ = 0;
@@ -75,6 +95,8 @@ private:
 bool Start();
 // The self-test's key went out (call right after the key's release).
 void OwnSend();
+// The game called SetCursorPos (gamegate's hook, the game's own calls only).
+void OnGameCursor();
 // No real keyboard or mouse input for quietMs (the hooks, cross-checked with GetLastInputInfo), and the hooks are
 // running. Logs "realinput: hook silent but system input seen" when the cross-check refuses. Any thread.
 bool Quiet(DWORD quietMs);

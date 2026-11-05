@@ -1,5 +1,6 @@
 #include "gamegate.h"
 #include "input.h"
+#include "realinput.h"
 
 #include <windows.h>
 #include <MinHook.h>
@@ -123,6 +124,8 @@ using GetCursorPosFn = BOOL(WINAPI*)(POINT*);
 static GetCursorPosFn g_getCursorPos = nullptr;
 
 static BOOL WINAPI SetCursorPosHook(int x, int y) {
+    // realinput's GetLastInputInfo cross-check: the game moving its own cursor is input the low-level hook does not hear.
+    if (!FromSelf(__builtin_return_address(0))) realinput::OnGameCursor();
     if (g_closed && !FromSelf(__builtin_return_address(0))) return TRUE;
     if (g_closed) g_frozenX = x, g_frozenY = y;  // the overlay placed it; the game sees it stay there
     return g_setCursorPos(x, y);

@@ -67,6 +67,20 @@ int main() {
     e.SetActive(true, 0);
     CHECK(!e.Quiet(50000, q, 45000, &silent) && silent);
 
+    // The game moved its own cursor (SetCursorPos) at the unexplained time: explained, quiet, and said so.
+    Tracker c;
+    c.SetActive(true, 0);
+    c.OnOwnSend(60000);
+    c.OnGameCursor(61500);
+    bool byCursor = false;
+    CHECK(c.Quiet(62000, q, 61500, &silent, &byCursor) && !silent && byCursor);
+    CHECK(c.Quiet(62000, q, 61700, &silent, &byCursor) && byCursor);   // within the slack
+    CHECK(!c.Quiet(62500, q, 62000, &silent, &byCursor) && silent);    // 500 ms after the cursor move: not explained
+    // A real mouse move at the same time as the game's cursor move: refused, the cursor move explains nothing then.
+    c.OnGameCursor(70000);
+    c.OnEvent(false, 70000);
+    CHECK(!c.Quiet(70100, q, 70000, &silent, &byCursor) && !byCursor);
+
     // The hook stops: refused.
     t.SetActive(false, 50000);
     CHECK(!t.Quiet(90000, q, old));
