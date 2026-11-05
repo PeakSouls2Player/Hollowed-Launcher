@@ -35,10 +35,10 @@ const char* DefaultClasses(GameId game) {
     switch (game) {
         case GameId::Ds3: return "NewIngameTopMenuWindow@AppMenu";
         case GameId::Dsr: return "FrpgMenuDlgStartTab@NS_FRPG";
-        // DS2: none yet. FeSceneInGameMenu is made on the first menu open and then updated every frame, open or
-        // closed (real run 2026-11-03: slots 4 and 11 at 60/s for minutes after the menu closed), so its calls do
-        // not say "open"; it stays a probe class until a field that does is found. DS2 keeps F1.
-        case GameId::Ds2: return "";
+        // DS2: the start menu's top list. Its slot 34 runs only while the menu is up (slot probe 2026-11-05: 1071 and
+        // 1551 calls in the two open windows, none while closed), counted alone (ds2_slots) and behind the input latch
+        // (ds2_latch), since FeSceneInGameMenu and its context also run in the world.
+        case GameId::Ds2: return "FeGroupInGameTopSelect";
         default: return "";
     }
 }
@@ -298,8 +298,9 @@ const Config& Settings(GameId game) {
     c.travelClasses = IniString((key + L"_travel_classes").c_str(), DefaultTravel(game));
     c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
-    c.onlySlots = IniString((key + L"_slots").c_str(), "");
-    c.latch = IniString((key + L"_latch").c_str(), "0") == "1";
+    const bool ds2 = game == GameId::Ds2;
+    c.onlySlots = IniString((key + L"_slots").c_str(), ds2 ? "34" : "");
+    c.latch = IniString((key + L"_latch").c_str(), ds2 ? "1" : "0") == "1";
     c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
     // Where the plate goes: each game's own place next to its menu (entry_plate.h) unless x / y say otherwise.

@@ -17,7 +17,7 @@ namespace autoboot {
 //   enabled = 1           the entry and its pad button
 //   probe = 0             1: log each watched class's per-slot call counts once a second while they move
 //   pad_button = LS       a button the start menus do not use (LS = L3, the left stick click)
-//   ds3_classes / dsr_classes / ds2_classes   the start menu's RTTI names (comma separated)
+//   ds3_classes / dsr_classes / ds2_classes   the start menu's RTTI names (comma separated); DS2: FeGroupInGameTopSelect
 //   ds3_travel_classes / dsr_travel_classes / ds2_travel_classes   the game's own bonfire travel menu, watched the same
 //                         way (DS3 WarpSelectDialog@AppMenu, DSR FrpgMenuDlgWarp@NS_FRPG; DS2 none yet: its
 //                         FeGroupTestBonfireTransition* classes are in ds2_probe until a slot run picks one)
@@ -29,8 +29,9 @@ namespace autoboot {
 //   ds2_field = mask:<hex> DS2 only, off by default: the start menu is open while any of those child groups of
 //                         FeSceneInGameMenu is active (bit i = group i's byte at +0x1E); probe = 1 logs the bits
 //   ignore_slots = 0      vtable slots that do not count (0: the destructor)
-//   ds3_slots / dsr_slots / ds2_slots  only these slots of the start menu classes count (a Draw slot, say)
-//   ds3_latch / dsr_latch / ds2_latch = 0  1: the signal opens only after a START or Esc seen by our hooks while it was
+//   ds3_slots / dsr_slots / ds2_slots  only these slots of the start menu classes count (a Draw slot, say);
+//                         DS2 default 34 (real slot probe 2026-11-05)
+//   ds3_latch / dsr_latch / ds2_latch = 0 (DS2: 1)  1: the signal opens only after a START or Esc seen by our hooks while it was
 //                         closed (within 3 s), and closes on the next START / Esc or when the signal itself does.
 //                         A class or field that also runs in the world then cannot show the plate by itself.
 //   hold_ms = 250         the menu counts as open this long after the last call
