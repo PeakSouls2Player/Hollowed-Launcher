@@ -170,6 +170,16 @@ static class DsrIndep
     public const int Inv = 0x360, Rec = 28, Cap2048 = 2048, HighWater = 0xE360, Attune = 0xE364, QuickCopy = 0xE3C8;
     public const int HpCur = 0x64, HpMax = 0x68, HpBase = 0x6C, StCur = 0x80, StMax = 0x84, StBase = 0x88;
     public static readonly int[] Stats = [0x90, 0x98, 0xA0, 0xA8, 0xB0, 0xD8, 0xB8, 0xC0]; // VIT ATN END STR DEX RES INT FTH
+
+    /// <summary>The byte holding event flag 719 (bonfire "Attune Magic", bit 0x01), found without the product's code: the
+    /// struct [deaths][FFFFFFFF][u32][2048] in +0x1E000..+0x21000, region = deaths + 0x11, flag 719 = u32 at region + 88,
+    /// mask 0x80000000 >> 15 = byte +2, bit 0x01. -1 when the struct is not found.</summary>
+    public static int AttuneFlagByte(byte[] c)
+    {
+        for (int i = 0x1E000; i + 16 < Math.Min(c.Length, 0x21000); i++)
+            if (U32(c, i) == 0xFFFFFFFF && U32(c, i + 8) == 2048 && i >= 4) return i - 4 + 0x11 + 88 + 2;
+        return -1;
+    }
     // stats-dsr.md class table (2 wikis): (start SL, start sum of the 8 attributes).
     public static readonly (int Sl, int Sum)[] ClassStart = [(4, 86), (5, 86), (3, 86), (5, 86), (4, 86), (4, 86), (3, 82), (1, 84), (2, 84), (6, 88)];
     // ---- menu entry USER_DATA010 ----
@@ -701,6 +711,13 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
             allowed.Add((DsrIndep.NonKey, 8, "counters"));
             allowed.Add((DsrIndep.Inv, 2048 * 28 + 4, "records + high-water"));
             allowed.Add((DsrIndep.QuickCopy, 24, "quick copy"));
+            // a slot given spells gets event flag 719 (bonfire Attune Magic), that bit only
+            if (plan.Items.Any(p => p.Category == ItemCategory.Spell) && DsrIndep.AttuneFlagByte(c0) is int af and >= 0)
+            {
+                allowed.Add((af, 1, "event flag 719"));
+                Assert.True((c1[af] & 0x01) != 0, $"{ctx}: spells written but event flag 719 (Attune Magic) is off");
+                Assert.Equal(c0[af] | 0x01, c1[af]);
+            }
         }
         for (int i = 0; i < c0.Length; i++)
             if (c0[i] != c1[i] && !allowed.Any(r => i >= r.At && i < r.At + r.Len))
@@ -985,6 +1002,9 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
                 var refc = (byte[])c0.Clone();
                 foreach (var p in add) Assert.True(DsrRef.AddItem(refc, p, fx.Pool) >= 0);
                 DsrRef.CalibrateWeaponLevel(refc, fx.Pool);
+                // The writer also sets event flag 719 (bonfire Attune Magic) when the slot holds a spell (2026-11-05); DSRSave
+                // does not, so the reference gets the same bit.
+                if (plan.Items.Any(p => p.Category == ItemCategory.Spell) && DsrIndep.AttuneFlagByte(refc) is int af and >= 0) refc[af] |= 0x01;
                 // Deliberate differences: the writer maintains the two counters (DSRSave does not) and stores the sort key
                 // found in the file in the order field's high 20 bits (DSRSave stores 0).
                 for (int i = 0; i < got.Length; i++)

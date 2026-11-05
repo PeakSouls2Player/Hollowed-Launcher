@@ -214,6 +214,9 @@ public sealed class DsrSaveWriter : ISaveWriter
         else if (plan.Items != null)
             (resolved, planToRecord) = ApplyInventory(plan, file, ed, ctx);
 
+        // ---------------- bonfire Attune Magic ----------------
+        if (resolved != null) ApplyAttuneFlag(resolved, ed, ctx);
+
         // ---------------- last-played slot ----------------
         if (plan.MakeLastPlayed) ApplyLastPlayed(plan, file, ed, med, ctx);
 
@@ -885,6 +888,29 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (_opt.SortKeys != null && _opt.SortKeys.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
         ctx.Group("sort key unknown, written as 0 like DSRSave's editor (menu order only; needs in-game check)", r.Label);
         return 0;
+    }
+
+    // ------------------------------------------------------------------ bonfire Attune Magic
+
+    /// <summary>DSR's bonfire menu offers "Attune Magic" only with this event flag on: script\talk t100001.esd, state 4,
+    /// AddTalkListData(5, 15000130, 719) (GearPort dsr-esd, 2026-11-05). Normal play sets it; a character the writer gives
+    /// spells to may never have. OBSERVED: kit boot p8 had no Attune Magic with it off, p9 had it with it set.</summary>
+    public const int AttuneMagicFlag = 719;
+
+    /// <summary>When the written inventory holds a spell, sets <see cref="AttuneMagicFlag"/> (a no-op when it is on). The flag
+    /// region is located as the reader does (DsrEventFlags.FindWorldBlock); without it the write goes on with a warning.</summary>
+    static void ApplyAttuneFlag(List<Resolved> resolved, DsrByteEditor ed, Ctx ctx)
+    {
+        if (!resolved.Any(r => r.Category == ItemCategory.Spell)) return;
+        if (DsrEventFlags.FindWorldBlock(ed.Data) is not { } block)
+        {
+            ctx.Warnings.Add($"event flag {AttuneMagicFlag} (bonfire Attune Magic) not set: the event-flag region was not found; the spells may not be attunable at bonfires");
+            return;
+        }
+        var (at, mask) = DsrEventFlags.Locate(AttuneMagicFlag, block.EventFlags);
+        if ((ed.Data[at] & mask) != 0) { ctx.Checks.Add($"event flag {AttuneMagicFlag} (bonfire Attune Magic) already on"); return; }
+        ed.U8(at, (byte)(ed.Data[at] | mask), $"event flag {AttuneMagicFlag}");
+        ctx.Checks.Add($"event flag {AttuneMagicFlag} set (+0x{at:X} |= 0x{mask:X2}): the slot holds spells, and DSR's bonfire menu offers Attune Magic only with it");
     }
 
     // ------------------------------------------------------------------ last-played slot

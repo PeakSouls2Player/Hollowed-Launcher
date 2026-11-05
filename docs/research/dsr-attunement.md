@@ -73,3 +73,18 @@ checked; refuses while a game, me3 or dsc runs, or when a swap is open / missing
 105 OK, 2 warnings, 0 failures of 107 after a fix: 29 DS3 -> DSR ports had Magic refId 32767 (s16 field, clamped cloned bullet
 id), i.e. no bullet. Now the first bullet sits at a free id after the spell id. Coverage per direction and the DS2 pack check
 (81/81): GearPort `_transfer\STATUS.md`.
+
+## 2026-11-05: in-game kit boots p7-p9 (GearPort dsr-kit), the Attune Magic gate and the first game-written record
+
+Real key input (vk + scan code, DSR in front, real-idle gated) drives DSR's world. On a save-written character:
+
+| Finding | Evidence | Label |
+|---|---|---|
+| The bonfire menu is built by script\talk t100001.esd state 4 with AddTalkListData(slot, text, flag); "Attune Magic" (15000130) is (5, 15000130, **719**), "Level Up" (15000100) needs 11810000 | GearPort `dsr-esd` | OBSERVED (script) |
+| Flag 719 off: no Attune Magic (p8, slot 1 with Plato's progress: Leave, Level Up, Covenant, Kindle, Reverse Hollowing); flag 719 set by hand: Attune Magic shown (p9) | shots p8/p9 | OBSERVED |
+| The DSR writer now sets flag 719 when the written slot holds a spell (DsrSaveWriter.ApplyAttuneFlag; tests: every CheckOutput with a spell asserts the bit, the DSRSave reference gets it too) | DSCollection tests 718 pass | OBSERVED (offline) |
+| Attunement record: slot +0xE364, right after the 2048-record inventory and its high-water u32 (+0xE360). Slots are 8-byte pairs (u32 spell id, u32 X); empty = (-1, 0). Attuning Soul Arrow (3000) into slot 1 wrote (3000, 87); +0xE3C4 went -1 -> 0 (the selected slot, INFERRED); Soul Arrow then cast (uses 30 -> 29) | slot-diff of p9's play copy, shots | OBSERVED; X's meaning UNKNOWN (not the record index 156, not the uses) |
+| The 10 DS3 DLC ports were held (inventory: Magic / Pyromancy / Miracle with their own numbers) but not in Attune Magic's list; vanilla Soul Arrow was. Their goods rows had refId = their id (every vanilla spell goods row: -1) and the DS2 -> DSR ports' goods kept the template's magicId. GearPort fixed both and rebuilt out\dsr (verify 105 OK / 2 WARN / 0 FAIL); that this was the list's filter is INFERRED until a boot shows the ports in the list | GearPort row dsr EquipParamGoods | INFERRED |
+| Attune Magic showed one slot bar entry with ATN 52 (dsc wrote ATN on a slot whose own was 10); whether more slots were usable was not tried | p9 shot 03-attune | UNKNOWN |
+
+The DSR attunement writer stays refused until X is decoded (a second attuned spell) and a writer-made record round-trips in game.
