@@ -1726,9 +1726,24 @@ static bool ClassBusy(const char* prefix, DWORD ms = 700) {
 // runs of 2026-11-05 02:08-03:38 moved nothing with A or the stick). One key through GameKeyEvent: sent only while
 // DSR's window is the real foreground and nobody else is at the PC. When it cannot be sent, the DSR test stops there
 // (g_dsrStopped): someone is at the PC or another window is in front.
+// A console another program opens for a moment (an explorer-started .cmd: travel run 2026-11-05 13:25) takes the
+// foreground and moves the last-input time; the gate then stays shut for its full 10 s. So a key waits up to 40 s for
+// the gate to open again (DSR back in front, NobodyAtThePc), then goes out; the gate itself is unchanged.
 static bool g_dsrStopped = false;
 static bool DsrKey(selftest::Session& t, WORD vk, DWORD holdMs = 100) {
     if (g_dsrStopped) return false;
+    auto gateOpen = [] {
+        HWND fg = embed::RealForegroundWindow();
+        return fg && GetAncestor(fg, GA_ROOT) == GetAncestor(g_hwnd, GA_ROOT) && NobodyAtThePc();
+    };
+    if (!gateOpen()) {
+        t.Report("dsr: key 0x%02x waits for the gate (another window in front, or input not ours in the last 10 s)", vk);
+        if (!WaitUntil(gateOpen, 40000)) {
+            g_dsrStopped = true;
+            t.Report("dsr: STOPPED: key 0x%02x could not be sent as a real key in 40 s (DSR not in front, or someone at the PC)", vk);
+            return false;
+        }
+    }
     embed::ActivateQuietly(g_hwnd, "selftest key");
     if (GameKeyEvent(vk, holdMs)) return true;
     g_dsrStopped = true;
