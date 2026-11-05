@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "freecam.h"
+#include "gamehud.h"
 #include "gamegate.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -27,6 +28,7 @@ namespace photo {
 struct Settings {
     bool enabled = true;
     bool selfTest = false;  // [photo] self_test=1: once in the world, photo mode by itself, a shot per filter, no input sent
+    bool hideHud = true;    // [photo] hide_hud: the game's own HUD fades out while photo mode is on (gamehud.h)
     UINT hotkey = VK_F9;
     std::wstring dir;  // the gallery root; one folder per game under it
 };
@@ -66,6 +68,7 @@ void LoadSettings(GameId game) {
     g_settings.hotkey = ParseKey(IniW(L"hotkey", L"F9"));
     g_settings.dir = IniW(L"dir", L"");
     g_settings.selfTest = GetPrivateProfileIntW(L"photo", L"self_test", 0, ini.c_str()) != 0;
+    g_settings.hideHud = GetPrivateProfileIntW(L"photo", L"hide_hud", 1, ini.c_str()) != 0;
     if (g_settings.dir.empty()) g_settings.dir = DefaultDir();
     std::string dir(g_settings.dir.begin(), g_settings.dir.end());
     Log("photo: %s, hotkey vk 0x%X, gallery %s", g_settings.enabled ? "on" : "off", g_settings.hotkey, dir.c_str());
@@ -212,6 +215,7 @@ static bool InputStillHeld() {
 static void SetActive(bool on, const char* why) {
     if (g_active.exchange(on) == on) return;
     if (!on) freecam::SetOn(false);  // the game's own camera again
+    if (!on) gamehud::SetHidden(false);
     if (on) {
         g_releaseWhenIdle = false;
         gamegate::SetClosed(true);
@@ -220,6 +224,7 @@ static void SetActive(bool on, const char* why) {
         g_shotCountdown = 0;
         g_shootNow = false;
         freecam::Install(g_game);  // first use only: checks the build and hooks the camera update
+        if (g_settings.hideHud && gamehud::Install(g_game)) gamehud::SetHidden(true);
     } else if (InputStillHeld()) {
         g_releaseWhenIdle = true;  // HandleInput opens the gate once nothing is held
     } else {

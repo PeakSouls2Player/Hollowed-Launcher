@@ -3,7 +3,7 @@
 
 namespace autoboot {
 
-// Photo mode's free camera, in DSR and DS3. The world keeps running: only the picture's point of view moves.
+// Photo mode's free camera, in DSR, DS2 SotFS and DS3. The world keeps running: only the picture's point of view moves.
 //
 // Both games carry a camera manager whose per-frame update (DSR exe+0x2D1C90, DS3 1.15.2 exe+0x62DDF0; rcx = manager,
 // xmm1 = step) ends with the render camera ("RendCam", DSR [mgr+0x18], DS3 [mgr+0x10]) taking the matrix (+0x10..+0x4F)
@@ -12,9 +12,14 @@ namespace autoboot {
 // the render camera. Static reading of the shipped executables (docs/research/photo-freecam.md). The update is hooked:
 // while the free camera is on, the hook writes its own matrix and the render camera's lens into the debug camera and
 // sets the switch for that one call, then puts the switch back.
+//
+// DS2 SotFS renders from the active one of its CameraManager's operators instead: the hook switches the manager to its
+// FreeCameraOperator with the game's own SetActive (index 0, the game copies its camera there), writes the pose into
+// that operator after its own update, and switches back to the operator it came from when the free camera goes off
+// (freecam.cpp, namespace ds2; all found by AOB).
 namespace freecam {
 
-// Checks the build's bytes and hooks the camera update. Safe to call again; false (and logged) on another build or DS2.
+// Checks the build's bytes and hooks the camera update. Safe to call again; false (and logged) on another build.
 bool Install(GameId game);
 bool Available();
 
