@@ -1606,15 +1606,29 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
     // <game>_cover_classes; codex-links run 1: the plate stayed over DS3's Inventory). Right, then A: the second item
     // (DS3 Inventory); any child page counts.
     if (entry::HasCover() && !ctxField && !entry::FakeMenu()) {
-        if (check(openMenu() && WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the start menu opens, the plate is drawn")) {
-            GamePadPress(0x0008);  // right
+        // DSR: when START does not open the menu, the menu key does (as in the rounds), and the page is then driven by
+        // DSR's own keys, Right / E (enter) / Q (back), not the pad (2ca3dd8 run, 2026-11-05: pad START read and not acted
+        // on, Esc as a key event opened the menu 3/3; DSR's prompts: arrows select, E enter, Q close).
+        bool opened = openMenu();
+        if (!opened && menuKey && openMenuByKey()) {
+            opened = true;
+            keyOpened = true;
+            t.Report("child page: the start menu opened by the key (vk 0x%02x); the page is driven by Right / E / Q", menuKey);
+        }
+        const bool keys = keyOpened;
+        auto press = [&](WORD pad, WORD vk) {
+            if (keys) GameKeyPress(vk);
+            else GamePadPress(pad);
+        };
+        if (check(opened && WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the start menu opens, the plate is drawn")) {
+            press(0x0008, VK_RIGHT);  // right
             Sleep(300);
-            GamePadPress(0x1000);  // A
+            press(0x1000, 'E');  // A / E: enter
             check(WaitUntil([] { return entry::Covered(); }, 3000), "child page: Inventory opens over the start menu and reads as a child page");
             check(WaitUntil([] { return !g_entryShown.load(); }, 1500) && entry::IsOpen(),
                   "child page: the plate is hidden under it (the start menu still reads open)");
             t.TakeShot("entry-child-page");
-            GamePadPress(0x2000);  // B: back to the top page
+            press(0x2000, 'Q');  // B / Q: back to the top page
             check(WaitUntil([] { return !entry::Covered(); }, 3000), "child page: B goes back to the start menu's top page");
             check(WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the plate is drawn again on the top page");
             t.TakeShot("entry-child-back");
