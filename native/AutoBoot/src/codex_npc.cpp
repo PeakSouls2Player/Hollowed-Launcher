@@ -902,6 +902,117 @@ void Ds2Tick(ULONGLONG now) {
     g_ds2Resting.store(resting, std::memory_order_relaxed);
 }
 
+
+// ---- DS2 (codex_npc.h): the NPC being talked to, by its subtitle's text id. Render thread, except the detour.
+
+// FeTalk::Show (exe+0x50fa50; this = the FeTalk subtitle element, edx = the map's talk FMG, r8d = the text id) sets
+// [this+0x1c] = 1 while the line is up (its update clears it when the line's time runs out). Talk text ids are
+// <speaker><4 digits> (Emerald Herald 7000xxxx, the Fire Keepers 7050xxxx), mapped to the wiki's page titles
+// (kDs2Speakers: built offline from the game's talk FMGs, each speaker's lines matched against the DS2 wiki's
+// (wiki.gg) and Fandom's NPC pages, codex-links 2026-11-05; 1 (the intro) and 7590 matched no page and are left out).
+constexpr const char* kDs2ShowPattern =
+    "48 89 5C 24 20 89 54 24 10 55 57 41 56 48 83 EC 60 48 8B 59 08 F3 0F 10 84 24 A0 00 00 00";
+constexpr uintptr_t kDs2TalkShown = 0x1c;
+constexpr ULONGLONG kDs2TalkHoldMs = 1500;
+
+struct Ds2SpeakerName {
+    int32_t group;
+    const char* name;
+};
+constexpr Ds2SpeakerName kDs2Speakers[] = {
+    {3070, "Vengarl of Forossa"}, {5020, "Manscorpion Tark"}, {5060, "Grave Warden Agdayne"}, {5120, "Vendrick"},
+    {5130, "Vendrick"}, {6000, "Ancient Dragon"}, {6270, "Nashandra"}, {6920, "Aldia, Scholar of the First Sin"},
+    {7000, "Emerald Herald"}, {7020, "Nashandra"}, {7040, "Laddersmith Gilligan"}, {7050, "Strowen"},
+    {7211, "Chancellor Wellager"}, {7230, "Housekeeper Milibeth"}, {7240, "Captain Drummond"},
+    {7250, "Darkdiver Grandahl"}, {7260, "Lonesome Gavlan"}, {7410, "Saulden, the Crestfallen Warrior"},
+    {7420, "Creighton the Wanderer"}, {7430, "Benhart of Jugo"}, {7440, "Mild-Mannered Pate"},
+    {7510, "Cale the Cartographer"}, {7520, "Lucatiel of Mirrah"}, {7530, "Belfry Guard"}, {7531, "Belfry Guard"},
+    {7540, "Merchant Hag Melentia"}, {7560, "The Rat King"}, {7581, "Alsanna, Silent Oracle"}, {7600, "Milfanito"},
+    {7601, "Milfanito"}, {7610, "Maughlin the Armorer"}, {7620, "Stone Trader Chloanne"},
+    {7630, "Rosabeth of Melfia"}, {7640, "Blacksmith Lenigrast"}, {7643, "Steady Hand McDuff"},
+    {7660, "Carhillion of the Fold"}, {7680, "Straid of Olaphis"}, {7690, "Licia of Lindeldt"},
+    {7700, "Felkin the Outcast"}, {7710, "Royal Sorcerer Navlaan"}, {7720, "Magerold of Lanafir"},
+    {7750, "Weaponsmith Ornifex"}, {7770, "Sweet Shalquoir"}, {7830, "Titchy Gren"}, {7840, "Cromwell the Pardoner"},
+    {7850, "Blue Sentinel Targray"}, {7860, "Sparkling Sisters Dyna & Tillo"},
+};
+
+const char* Ds2Speaker(int32_t text) {
+    if (text < 10000000) return nullptr;
+    for (const auto& s : kDs2Speakers)
+        if (s.group == text / 10000) return s.name;
+    return nullptr;
+}
+
+using Ds2ShowFn = uintptr_t(__fastcall*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t);
+Ds2ShowFn g_ds2ShowOriginal = nullptr;
+std::atomic<uintptr_t> g_ds2TalkObject{0};
+std::atomic<int32_t> g_ds2TalkText{-1};
+std::atomic<uint64_t> g_ds2TalkCount{0};
+
+// Game thread: the line just shown, before the game shows it (the original runs unchanged).
+uintptr_t __fastcall Ds2ShowDetour(uintptr_t self, uintptr_t map, uintptr_t text, uintptr_t r9) {
+    g_ds2TalkObject.store(self, std::memory_order_relaxed);
+    g_ds2TalkText.store(static_cast<int32_t>(text), std::memory_order_relaxed);
+    g_ds2TalkCount.fetch_add(1, std::memory_order_release);
+    return g_ds2ShowOriginal(self, map, text, r9);
+}
+
+// Hooks FeTalk::Show once (a few tries, 5 s apart).
+bool Ds2TalkHooked(ULONGLONG now) {
+    static int tries = 0;
+    static ULONGLONG lastTry = 0;
+    static bool done = false, failed = false;
+    if (done || failed || (lastTry && now - lastTry < 5000)) return done;
+    lastTry = now;
+    auto image = MainModule();
+    auto m = FindAll(image, ParsePattern(kDs2ShowPattern), 2);
+    if (m.size() != 1) {
+        if (++tries >= 6) {
+            failed = true;
+            Log("codex link: npc (ds2): FeTalk::Show not found (%zu matches); no NPC plate", m.size());
+        }
+        return false;
+    }
+    MH_STATUS init = MH_Initialize();
+    if ((init != MH_OK && init != MH_ERROR_ALREADY_INITIALIZED) ||
+        MH_CreateHook(m[0], reinterpret_cast<void*>(&Ds2ShowDetour), reinterpret_cast<void**>(&g_ds2ShowOriginal)) != MH_OK ||
+        MH_EnableHook(m[0]) != MH_OK) {
+        failed = true;
+        Log("codex link: npc (ds2): FeTalk::Show hook failed; no NPC plate");
+        return false;
+    }
+    done = true;
+    Log("codex link: npc (ds2): FeTalk::Show exe+0x%llx hooked",
+        (unsigned long long)(reinterpret_cast<uintptr_t>(m[0]) - reinterpret_cast<uintptr_t>(image.base)));
+    return true;
+}
+
+// The speaker of the line on screen, latched at each new line, offered while it shows (and kDs2TalkHoldMs after,
+// between lines), never while resting.
+void Ds2TalkTick(GameId game, ULONGLONG now, bool resting) {
+    static uint64_t seen = 0;
+    static const char* speaker = nullptr;
+    static ULONGLONG shownUntil = 0;
+    if (!Ds2TalkHooked(now)) return;
+    uint64_t count = g_ds2TalkCount.load(std::memory_order_acquire);
+    if (count != seen) {
+        seen = count;
+        int32_t text = g_ds2TalkText.load(std::memory_order_relaxed);
+        const char* s = Ds2Speaker(text);
+        Log("codex link: npc (ds2): line %d (%s)", text, s ? s : "no known speaker");
+        if (s != speaker && s) Log("codex link: npc latch \"%s\" (line %d)", s, text);
+        speaker = s;
+    }
+    int32_t shown = 0;
+    uintptr_t talk = g_ds2TalkObject.load(std::memory_order_relaxed);
+    if (talk && ReadI32(talk + kDs2TalkShown, shown) && shown) shownUntil = now + kDs2TalkHoldMs;
+    if (speaker && now >= shownUntil) {
+        Log("codex link: npc talk ended; npc latch cleared");
+        speaker = nullptr;
+    }
+    if (speaker && !resting) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, speaker), 300);
+}
+
 }  // namespace
 
 bool MenuResting() {
@@ -913,6 +1024,7 @@ void Tick(GameId game, ULONGLONG now, bool resting) {
     static std::string name;
     if (game == GameId::Ds2 && codexlink::Enabled()) {
         Ds2Tick(now);
+        Ds2TalkTick(game, now, g_ds2Resting.load(std::memory_order_relaxed));
         return;
     }
     if (game == GameId::Dsr && codexlink::Enabled()) {
