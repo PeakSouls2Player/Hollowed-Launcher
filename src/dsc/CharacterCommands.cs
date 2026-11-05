@@ -25,7 +25,7 @@ public static class CharacterCommands
           dsc character readback --game dsr|ds2|ds3 [--save <save.sl2>] [--dir D]
           dsc character template --game dsr|ds2 [--save <save.sl2>] [--slot N] [--accept] [--dir D]
           dsc character new --name N --class C [--body a|b] [--face 1-10] [--write] [--replace] [--dir D]
-                            [--regulation Data0.bdt] [--save <ds3.sl2> --out <out.sl2>] [--start <save.sl2>:<slot> [--any-start]]
+                            [--regulation Data0.bdt] [--save <ds3.sl2> --out <out.sl2>] [--start <save.sl2>:<slot> [--any-start | --store-start]]
 
           The one character (the launcher's master character), made in DS3 and kept in DSR and DS2 by the launcher.
           create          makes DS3 slot N the character (the save is only read). Without --slot it lists the DS3
@@ -47,7 +47,8 @@ public static class CharacterCommands
                           is a dry run; --write replaces the Collection save after a backup and makes it the character
                           (--replace when one exists). --save/--out write a NEW file only (tests). --start takes the
                           starting slot from that save and slot instead of the stored one; --any-start skips the
-                          just-created check (tests only: the starting slot's world comes along)
+                          just-created check (tests only: the starting slot's world comes along); --store-start keeps
+                          the --start slot as the launcher's starting slot (<dir>\templates\ds3\new-character.json) and stops
           --dir D         the launcher folder (default %LocalAppData%\DSCollection, or DSC_DATA_DIR when it is set)
 
           Play a written character offline, or with Seamless Co-op or the private server: never on FromSoftware's
@@ -67,7 +68,7 @@ public static class CharacterCommands
                 "sync" => Sync(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--dir" }, new HashSet<string> { "--write" }), o),
                 "readback" => ReadBack(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--dir" }, new HashSet<string>()), o),
                 "new" => New(CliArgs.Parse(args, 2, new HashSet<string> { "--name", "--class", "--body", "--face", "--dir", "--regulation", "--save", "--out", "--start" },
-                    new HashSet<string> { "--write", "--replace", "--any-start" }), o),
+                    new HashSet<string> { "--write", "--replace", "--any-start", "--store-start" }), o),
                 "template" => Template(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--slot", "--dir" }, new HashSet<string> { "--accept" }), o),
                 _ => throw new CliException(ExitCodes.Usage, $"unknown subcommand '{sub}'"),
             };
@@ -122,6 +123,13 @@ public static class CharacterCommands
             start = t ?? throw new CliException(ExitCodes.Refused, problem ?? "no starting slot");
         }
         o.WriteLine($"Start: {start.Id}");
+        if (a.Flag("--store-start"))
+        {
+            if (start.Kind != Core.Games.Ds3.Ds3SlotProvisioner.KindFresh || a.Flag("--any-start")) throw new CliException(ExitCodes.Refused, "only a just-created starting slot is stored (no --any-start)");
+            start.Save(svc.TemplatePath, overwrite: true);
+            o.WriteLine($"Stored: {svc.TemplatePath}. The launcher's creator makes characters from it now.");
+            return ExitCodes.Ok;
+        }
 
         Core.Games.Looks.Ds3Look? look = null;
         if (a.Value("--body") != null || a.Value("--face") != null)
