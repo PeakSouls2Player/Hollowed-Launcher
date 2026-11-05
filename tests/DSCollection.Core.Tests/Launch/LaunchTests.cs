@@ -70,6 +70,23 @@ public sealed class AutoBootSettingsTests
     }
 
     [Theory]
+    [InlineData(Game.Ds2, 4650)]    // The Far Fire, Majula
+    [InlineData(Game.Dsr, 1022960)] // Firelink Shrine
+    public void ToIni_LitFromSaveWarpsWithNoLitCheck(Game game, int bonfire)
+    {
+        var ini = BonfireBoot.LitFromSave(AutoBootSettings.DefaultFor(game), game, bonfire).ToIni();
+        Assert.Contains($"warp_bonfire = {bonfire}\r\nwarp_raw = 1\r\n", ini);
+        Assert.DoesNotContain("warp_flag", ini);
+    }
+
+    [Fact]
+    public void LitFromSave_RefusesDs3AndBadIds()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => BonfireBoot.LitFromSave(AutoBootSettings.DefaultFor(Game.Ds3), Game.Ds3, 4002950));
+        Assert.Throws<ArgumentOutOfRangeException>(() => BonfireBoot.LitFromSave(AutoBootSettings.DefaultFor(Game.Dsr), Game.Dsr, 4650));
+    }
+
+    [Theory]
     [InlineData(14000000u, 4002950)] // Firelink Shrine
     [InlineData(13000005u, 3002955)] // Tower on the Wall
     [InlineData(13000009u, 3002950)] // High Wall of Lothric, the one exception

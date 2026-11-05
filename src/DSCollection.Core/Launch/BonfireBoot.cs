@@ -1,3 +1,5 @@
+using DSCollection.Core.Model;
+
 namespace DSCollection.Core.Launch;
 
 /// <summary>
@@ -53,6 +55,18 @@ public static class BonfireBoot
         if (entity <= 0) throw new ArgumentOutOfRangeException(nameof(entity), entity, "Not an entity id.");
         return settings with { WarpBonfire = entity, WarpFlag = null, WarpRaw = true };
     }
+
+    /// <summary>
+    /// DS2 or DSR: the bonfire is known lit from the character's save (a cross-travel pick the launcher resolved), so the
+    /// boot warps there with no lit check of its own (<see cref="Raw"/>). For when the game's table reads 0 at world
+    /// entry though the save has it lit (real run 2026-11-04: Far Fire 4650, DSR Firelink 1022960). Off unless asked for.
+    /// </summary>
+    public static AutoBootSettings LitFromSave(AutoBootSettings settings, Game game, int bonfireId) => game switch
+    {
+        Game.Ds2 => Raw(Ds2(settings, bonfireId), bonfireId),
+        Game.Dsr => Raw(Dsr(settings, bonfireId), bonfireId),
+        _ => throw new ArgumentOutOfRangeException(nameof(game), game, "Only DS2 and DSR warp by bonfire id."),
+    };
 
     /// <summary>DS3 settings for booting to the bonfire with this lit flag.</summary>
     public static AutoBootSettings Ds3(AutoBootSettings settings, uint litFlag) =>

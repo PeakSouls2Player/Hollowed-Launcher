@@ -16,6 +16,14 @@ public partial class LauncherRoot
 {
     BonfiresPage _bonfires = null!;
     (Game Game, BonfireTier Bonfire)? _warp;
+    /// <summary>The pending warp when a cross-travel pick set it: Resolve found it lit in the character's save.</summary>
+    (Game Game, BonfireTier Bonfire)? _warpLitFromSave;
+
+    /// <summary>
+    /// DSC_XTRAVEL_RAW=1: a DS2 or DSR cross-travel pick boots with no lit check in the game (<see cref="BonfireBoot.LitFromSave"/>),
+    /// trusting the save. A fallback for when the game's own lit read refuses a bonfire the save has lit; off by default.
+    /// </summary>
+    static bool CrossTravelRaw => System.Environment.GetEnvironmentVariable("DSC_XTRAVEL_RAW") == "1";
 
     void WireBonfires(BonfiresPage page)
     {
@@ -34,10 +42,17 @@ public partial class LauncherRoot
     AutoBootSettings WithBonfireWarp(Game game, AutoBootSettings settings)
     {
         if (_warp is not { } warp) return settings;
+        bool litFromSave = _warpLitFromSave == warp;
         _warp = null;
+        _warpLitFromSave = null;
         if (warp.Game != game || _settings.PlayMode == PlayMode.Classic) return settings;
         try
         {
+            if (litFromSave && CrossTravelRaw && game is Game.Ds2 or Game.Dsr)
+            {
+                GD.Print($"Cross travel: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}) boots with no lit check (DSC_XTRAVEL_RAW=1, lit in the save)");
+                return BonfireBoot.LitFromSave(settings, game, warp.Bonfire.Id);
+            }
             return game switch
             {
                 Game.Ds3 when warp.Bonfire.LitFlag is int flag => BonfireBoot.Ds3(settings, (uint)flag),

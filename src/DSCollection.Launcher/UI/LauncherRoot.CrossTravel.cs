@@ -62,13 +62,14 @@ public partial class LauncherRoot
             _ = _overlay?.SendAsync(OverlayProtocol.Toast("Use the game's own Travel menu for this game"));
             return;
         }
-        _warp = null;
+        _warp = _warpLitFromSave = null;
         if (_settings.PlayMode != PlayMode.Classic)
         {
             var pick = CrossGameDestinations.Resolve(Tiers, travel.Game, travel.BonfireId, _roster.Of(travel.Game)?.Character.BonfiresLit);
             if (pick.Bonfire is { } bonfire)
             {
                 _warp = (travel.Game, bonfire);
+                _warpLitFromSave = _warp;
                 GD.Print($"Cross travel: {travel.Game} {bonfire.Name} ({bonfire.Area}), id {bonfire.Id}: the boot warps there");
             }
             else if (pick.Fallback is { } why)
