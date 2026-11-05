@@ -1262,6 +1262,7 @@ static void GamePadPress(WORD buttons) {
     // does not change). DS3 reads the pad only while it thinks so, and the launcher adopting the window takes it away
     // (slot 2026-11-05: START unread until the launcher had given the game the foreground back).
     if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
+    if (g_game == GameId::Dsr) embed::ActivateQuietly(g_hwnd, "selftest pad press");
     xinput::SetPresent(true);
     unsigned long reads0 = 0, fake0 = 0, reads1 = 0, fake1 = 0, iat0 = 0, fn0 = 0, iat1 = 0, fn1 = 0, r = 0, f = 0;
     unsigned long joy0 = 0, joyFake0 = 0, joy1 = 0, joyFake1 = 0;
@@ -1310,6 +1311,7 @@ static void GamePadPress(WORD buttons) {
 static void GameKeyPress(WORD vk) {
     embed::HoldFocusForBoot(true);
     if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
+    if (g_game == GameId::Dsr) embed::ActivateQuietly(g_hwnd, "selftest key press");
     unsigned long reads0 = 0, failed0 = 0, keyed0 = 0, reads1 = 0, failed1 = 0, keyed1 = 0;
     gamegate::BootStats(reads0, failed0, keyed0);
     gamegate::SetBootKey(0);
@@ -1695,6 +1697,16 @@ DWORD WINAPI Run(LPVOID) {
             selftestStarted = true;
             HANDLE t = CreateThread(nullptr, 0, SelfTest, nullptr, 0, nullptr);
             if (t) CloseHandle(t);
+        }
+        // DSR acts on its pad and keys only once its window has had WM_ACTIVATE (embed.h ActivateQuietly): once the
+        // launcher has adopted the window, and each time the launcher goes back down over the game.
+        if (g_game == GameId::Dsr && g_inWorld && g_config.enabled && g_hwnd) {
+            static bool adoptedSeen = false, shownBefore = false;
+            bool adopted = embed::Adopted(g_hwnd), shown = g_launcherShown.load();
+            if (adopted && !adoptedSeen) embed::ActivateQuietly(g_hwnd, "adopted by the launcher");
+            else if (shownBefore && !shown) embed::ActivateQuietly(g_hwnd, "the launcher went back down");
+            adoptedSeen = adopted;
+            shownBefore = shown;
         }
         if (g_inWorld && g_config.enabled && now - lastHookTry >= 2000) {
             // Auto boot may run with input = keyboard and never hook XInput; the overlay needs it.

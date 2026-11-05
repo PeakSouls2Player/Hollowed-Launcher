@@ -161,6 +161,68 @@ void NudgeActiveForBoot() {
     }
 }
 
+// ActivateQuietly: DefWindowProcW/A pass through except for the one window, and only WM_ACTIVATE / WM_SETFOCUS, while a
+// quiet activation is being handled. SendMessageTimeout runs the game's window procedure on the game's thread, so the
+// window and not the thread marks it.
+namespace {
+using DefWindowProcFn = LRESULT(WINAPI*)(HWND, UINT, WPARAM, LPARAM);
+DefWindowProcFn g_defW = nullptr, g_defA = nullptr;
+std::atomic<HWND> g_quietWindow{nullptr};
+std::atomic<unsigned long> g_quietSkips{0};
+// Until when the window stays quiet: a message that timed out is still handled later, and must not reach DefWindowProc
+// then either.
+std::atomic<ULONGLONG> g_quietUntil{0};
+bool Quiet(HWND hwnd, UINT msg) {
+    return hwnd && hwnd == g_quietWindow.load() && (msg == WM_ACTIVATE || msg == WM_SETFOCUS) && GetTickCount64() < g_quietUntil.load();
+}
+LRESULT WINAPI DefWindowProcWHook(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (Quiet(h, m)) { g_quietSkips++; return 0; }
+    return g_defW(h, m, w, l);
+}
+LRESULT WINAPI DefWindowProcAHook(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (Quiet(h, m)) { g_quietSkips++; return 0; }
+    return g_defA(h, m, w, l);
+}
+}  // namespace
+
+static std::atomic<int> g_quietSaid{0};  // log lines so far (the first 8)
+
+// The messages themselves, for any window of ours (the test host uses a message-only window; ActivateQuietly checks).
+static bool SendQuietActivation(HWND game, const char* why) {
+    std::atomic<int>& said = g_quietSaid;
+    static std::atomic<int> hooked{-1};
+    if (hooked.load() < 0) {
+        MH_STATUS st = MH_Initialize();
+        bool ok = (st == MH_OK || st == MH_ERROR_ALREADY_INITIALIZED) &&
+                  Hook("DefWindowProcW", reinterpret_cast<LPVOID>(DefWindowProcWHook), reinterpret_cast<LPVOID*>(&g_defW)) &&
+                  Hook("DefWindowProcA", reinterpret_cast<LPVOID>(DefWindowProcAHook), reinterpret_cast<LPVOID*>(&g_defA));
+        hooked = ok ? 1 : 0;
+        Log("embed: DefWindowProc hooks for the quiet activation %s", ok ? "on" : "failed: no activation sent");
+    }
+    if (hooked.load() != 1) return false;
+    unsigned long skips0 = g_quietSkips.load();
+    g_quietUntil = GetTickCount64() + 5000;
+    g_quietWindow = game;
+    DWORD_PTR ignored = 0;
+    BOOL a = SendMessageTimeoutW(game, WM_ACTIVATE, WA_ACTIVE, 0, SMTO_ABORTIFHUNG, 300, &ignored) != 0;
+    BOOL f = SendMessageTimeoutW(game, WM_SETFOCUS, 0, 0, SMTO_ABORTIFHUNG, 300, &ignored) != 0;
+    if (a && f) g_quietWindow = nullptr;  // else it stays quiet until g_quietUntil: the late message too
+    if (said++ < 8)
+        Log("embed: quiet activation (%s): WM_ACTIVATE %s, WM_SETFOCUS %s to %p; DefWindowProc skipped %lu; real foreground %p",
+            why, a ? "handled" : "timed out", f ? "handled" : "timed out", game, g_quietSkips.load() - skips0, RealForeground());
+    return a && f;
+}
+
+bool ActivateQuietly(HWND game, const char* why) {
+    if (!game || !IsWindow(game) || !Ours(game) || !IsWindowVisible(game)) {
+        if (g_quietSaid++ < 8) Log("embed: quiet activation (%s) skipped: window %p is not a visible window of the game", why, game);
+        return false;
+    }
+    return SendQuietActivation(game, why);
+}
+
+unsigned long QuietDefWindowProcSkips() { return g_quietSkips.load(); }
+
 HWND Embedded() {
     if (!Enabled()) return nullptr;
     HWND cached = g_embedded.load();

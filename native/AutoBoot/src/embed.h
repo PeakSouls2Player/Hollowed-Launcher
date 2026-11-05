@@ -37,6 +37,16 @@ HWND RealForegroundWindow();
 // the real foreground that way (2026-11-04: test hosts took it from Chrome twice). DS2, the one game that reads
 // WM_ACTIVATE, has its active byte held directly instead (dllmain.cpp).
 void NudgeActiveForBoot();
+// DSR's way in (it reads WM_ACTIVATE, as DS2 does, and acts on no pad or key in the world until it has had one):
+// sends `game` WM_ACTIVATE (WA_ACTIVE) and WM_SETFOCUS, and while they are handled DefWindowProc returns 0 for them on
+// that window, so its focus-setting never runs and nothing can take the real foreground (the 2026-11-04 test hosts took
+// it through DefWindowProc). Only a visible window of this process; logs `why` the first few times. DSR 2026-11-05:
+// START and Esc read 30 and 10 times a press and not acted on, every time after adoption; the title screen took the
+// boot's presses. 11-03, when the boot still sent WM_ACTIVATE (before 0911324): 31/31.
+bool ActivateQuietly(HWND game, const char* why);
+// What the last quiet activation saw: messages the game's DefWindowProc got and returned 0 for (0: it handled them
+// without DefWindowProc).
+unsigned long QuietDefWindowProcSkips();
 // The game's main window as the boot sees it: the largest top-level window of this process.
 HWND GameWindow();
 
