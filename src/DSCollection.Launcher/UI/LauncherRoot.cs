@@ -38,6 +38,7 @@ public partial class LauncherRoot : Control
     LauncherSettings _settings = null!;
     UiSettings _ui = null!;
     GameLauncher _launcher = null!;
+    DSCollection.Launcher.UI.Pvp.PvpPage? _pvpPage;
     CharacterStore _characters = null!;
     ReadBackStep _readBack = null!;
     // The one-character launch flow: offline guard, online guard, the save write in one-character mode, the read-back.
@@ -316,7 +317,7 @@ public partial class LauncherRoot : Control
         AddPage(multiplayer);
 
         // Online > PvP: arena matchmaking (Quick Match and custom lobbies) in DS3's engine.
-        AddPage(new DSCollection.Launcher.UI.Pvp.PvpPage(_roster, _hub) { ReduceMotion = _ui.ReduceMotion });
+        AddPage(_pvpPage = new DSCollection.Launcher.UI.Pvp.PvpPage(_roster, _hub) { ReduceMotion = _ui.ReduceMotion });
 
         var settingsPage = new SettingsPage(_ui, _settings);
         // Settings > Classic Mode characters: each game's default character (the same choice as Equipment's picker).
@@ -444,6 +445,8 @@ public partial class LauncherRoot : Control
                 if (_bootCrash != null) throw new InvalidOperationException(result.Detail);
                 return $"Boot: {result.Outcome} ({result.Detail}). {booter.LastTimeline?.Describe()}";
             }, blocksServers: true);
+            // PvP: a started match boots DS3 on a copy of the save into the arena (LauncherRoot.Arena.cs).
+            _pvpPage?.UseLoader(ArenaLoader(booter));
         }
 
         // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).

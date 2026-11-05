@@ -56,11 +56,20 @@ public partial class PvpPage : Control
     /// <summary>Live when a server is configured and you are signed in; the preview otherwise.</summary>
     bool WantLive => !ScreenshotView && ServerConfigured && _hub is { SignInState: SignInState.SignedIn, Me: not null };
 
+    IMatchLoader? _loader;
+
+    /// <summary>The arena loader live matches load with (the launcher's DS3 boot); without one a match stops at its first step.</summary>
+    public void UseLoader(IMatchLoader? loader)
+    {
+        _loader = loader;
+        if (_pvp is ServerPvpService live) live.Loader = loader;
+    }
+
     IPvpService MakeService()
     {
         var (name, tier, level) = LocalIdentity();
         if (WantLive && _hub?.Me is { } me)
-            return new ServerPvpService(_hub.ConnectPvpAsync, me.SteamId, me.DisplayName is { Length: > 0 } d ? d : name, tier, level);
+            return new ServerPvpService(_hub.ConnectPvpAsync, me.SteamId, me.DisplayName is { Length: > 0 } d ? d : name, tier, level) { Loader = _loader };
         // Screenshot views hold still: the preview only moves when the view's set-up ticks it.
         return new PreviewPvpService(name, tier, level, autoTick: !ScreenshotView);
     }
