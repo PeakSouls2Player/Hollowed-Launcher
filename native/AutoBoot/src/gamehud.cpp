@@ -14,15 +14,36 @@ namespace gamehud {
 
 namespace {
 
+std::atomic<bool> g_hidden{false};
+bool g_ready = false;
+bool g_tried = false;
+
+bool HookAt(uint8_t* at, void* detour, void** original, const char* what) {
+    MH_STATUS st = MH_Initialize();
+    if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) {
+        Log("gamehud: MH_Initialize failed (%d)", st);
+        return false;
+    }
+    if (MH_CreateHook(at, detour, original) != MH_OK || MH_EnableHook(at) != MH_OK) {
+        Log("gamehud: could not hook the %s", what);
+        return false;
+    }
+    return true;
+}
+
+unsigned Rva(const void* p) {
+    return static_cast<unsigned>(reinterpret_cast<const uint8_t*>(p) -
+                                 reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr)));
+}
+
+namespace ds2 {
+
 // DS2 SotFS FeOperatorFrontend update (rcx = frontend, xmm1 = step).
 const char* kDs2Update =
     "48 89 5C 24 20 55 56 57 48 83 EC 50 0F 29 74 24 40 48 8B D9 0F 28 F1 E8 ?? ?? ?? ?? 33 ED 39 AB 68 04 00 00";
 
 using UpdateFn = void (*)(void*, float);
 UpdateFn g_original = nullptr;
-bool g_ready = false;
-bool g_tried = false;
-std::atomic<bool> g_hidden{false};
 int g_logged = 0;
 int g_afterShow = 0;  // frames to log the HUD state for after it is shown again
 
@@ -80,42 +101,152 @@ void Detour(void* fePtr, float step) {
     *flag = before;
 }
 
+bool Install() {
+    auto hits = FindAll(MainModule(), ParsePattern(kDs2Update), 2);
+    if (hits.size() != 1) {
+        Log("gamehud: ds2 frontend update not found (%zu matches); HUD stays", hits.size());
+        return false;
+    }
+    if (!HookAt(hits[0], reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original), "ds2 frontend update"))
+        return false;
+    Log("gamehud: ready (ds2, frontend update exe+0x%X)", Rva(hits[0]));
+    return true;
+}
+
+void OnShow() { g_afterShow = 150; }
+
+}  // namespace ds2
+
+// DSR: the player gauge dialog's update (FrpgMenuDlgPCGauge, vtable +0x80) copies the HUD option, byte +0x11 of the
+// game options ([GameDataMan]+0x58), into the dialog's visible flag every frame. While hidden the hook clears that byte
+// for the call and puts the player's value back after it, so the option itself (and the save) never changes.
+// docs/research/photo-freecam.md, H1, H2, H5.
+namespace dsr {
+
+// In the update's body: mov r14, rcx ... call <options getter>; movzx edx, byte [rax+0x11]; mov rcx, r14;
+// call <dialog SetVisible>. The function starts 0x7A before the match, with this prologue.
+const char* kGaugeBody =
+    "4C 8B F1 48 89 4C 24 68 E8 ?? ?? ?? ?? 33 FF 84 C0 0F 85 ?? ?? ?? ?? E8 ?? ?? ?? ?? 0F B6 50 11 49 8B CE E8";
+const char* kGaugePrologue = "48 8B C4 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 38 FE FF FF";
+constexpr int kBodyOffset = 0x7A;
+constexpr int kHudByte = 0x11;
+
+using UpdateFn = void (*)(void*, float);
+using OptionsFn = uint8_t* (*)();
+UpdateFn g_original = nullptr;
+OptionsFn g_options = nullptr;
+int g_logged = 0;
+
+void Detour(void* dlg, float step) {
+    uint8_t* opt = g_hidden ? g_options() : nullptr;
+    if (!opt) {
+        g_original(dlg, step);
+        return;
+    }
+    uint8_t before = opt[kHudByte];
+    if (g_logged < 1) {
+        g_logged++;
+        Log("gamehud: dsr gauge dialog %p, options %p, hud %u", dlg, opt, before);
+    }
+    opt[kHudByte] = 0;
+    g_original(dlg, step);
+    opt[kHudByte] = before;
+}
+
+bool Install() {
+    auto hits = FindAll(MainModule(), ParsePattern(kGaugeBody), 2);
+    if (hits.size() != 1) {
+        Log("gamehud: dsr gauge update not found (%zu matches); HUD stays", hits.size());
+        return false;
+    }
+    uint8_t* fn = hits[0] - kBodyOffset;
+    auto prologue = ParsePattern(kGaugePrologue);
+    for (size_t i = 0; i < prologue.size(); ++i)
+        if (fn[i] != prologue[i].value) {
+            Log("gamehud: dsr gauge update prologue differs at +%zu; HUD stays", i);
+            return false;
+        }
+    g_options = reinterpret_cast<OptionsFn>(ResolveRelative(hits[0] + 23, 1, 5));
+    if (!HookAt(fn, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original), "dsr gauge update"))
+        return false;
+    Log("gamehud: ready (dsr, gauge update exe+0x%X, options getter exe+0x%X)", Rva(fn),
+        Rva(reinterpret_cast<void*>(g_options)));
+    return true;
+}
+
+}  // namespace dsr
+
+// DS3: the HUD option is byte +0x11 of the game options ([GameDataMan]+0x58; 0 = off, 1 = on, 2 = a third mode), read by
+// the HUD layout each frame (0 clears every element's visible flag), partly from code that is still encrypted on disk. While hidden the byte is 0 and the player's value is put back when
+// photo mode closes. docs/research/photo-freecam.md, H3, H4, H6.
+namespace ds3 {
+
+// The game's options getter: mov rax, [GameDataMan]; test rax, rax; je; mov rax, [rax+0x58]; ret.
+const char* kOptionsGetter = "48 8B 05 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 40 58 C3";
+constexpr int kHudByte = 0x11;
+
+using OptionsFn = uint8_t* (*)();
+OptionsFn g_options = nullptr;
+uint8_t* g_hiddenAt = nullptr;  // the options the byte was cleared in
+uint8_t g_saved = 1;
+
+bool Install() {
+    auto hits = FindAll(MainModule(), ParsePattern(kOptionsGetter), 2);
+    if (hits.size() != 1) {
+        Log("gamehud: ds3 options getter not found (%zu matches); HUD stays", hits.size());
+        return false;
+    }
+    g_options = reinterpret_cast<OptionsFn>(hits[0]);
+    Log("gamehud: ready (ds3, options getter exe+0x%X)", Rva(hits[0]));
+    return true;
+}
+
+void Apply(bool hidden) {
+    if (hidden) {
+        uint8_t* opt = g_options();
+        if (!opt) {
+            Log("gamehud: ds3 options not there yet; HUD stays");
+            return;
+        }
+        g_hiddenAt = opt;
+        g_saved = opt[kHudByte];
+        opt[kHudByte] = 0;
+        Log("gamehud: ds3 options %p, hud %u -> 0", opt, g_saved);
+        return;
+    }
+    if (!g_hiddenAt) return;
+    // Only if these are still the game's options and nobody changed the byte meanwhile.
+    if (g_options() == g_hiddenAt && g_hiddenAt[kHudByte] == 0) g_hiddenAt[kHudByte] = g_saved;
+    Log("gamehud: ds3 hud %u", g_options() == g_hiddenAt ? g_hiddenAt[kHudByte] : 255);
+    g_hiddenAt = nullptr;
+}
+
+}  // namespace ds3
+
+GameId g_game = GameId::Unknown;
+
 }  // namespace
 
 bool Install(GameId game) {
     if (g_ready) return true;
     if (g_tried) return false;
     g_tried = true;
-    if (game != GameId::Ds2) {
-        Log("gamehud: hiding the HUD is not available in %s", GameName(game));
-        return false;
+    g_game = game;
+    switch (game) {
+        case GameId::Ds2: g_ready = ds2::Install(); break;
+        case GameId::Dsr: g_ready = dsr::Install(); break;
+        case GameId::Ds3: g_ready = ds3::Install(); break;
+        default: Log("gamehud: hiding the HUD is not available in %s", GameName(game)); break;
     }
-    auto hits = FindAll(MainModule(), ParsePattern(kDs2Update), 2);
-    if (hits.size() != 1) {
-        Log("gamehud: ds2 frontend update not found (%zu matches); HUD stays", hits.size());
-        return false;
-    }
-    MH_STATUS st = MH_Initialize();
-    if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) {
-        Log("gamehud: MH_Initialize failed (%d)", st);
-        return false;
-    }
-    if (MH_CreateHook(hits[0], reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original)) != MH_OK ||
-        MH_EnableHook(hits[0]) != MH_OK) {
-        Log("gamehud: could not hook the ds2 frontend update");
-        return false;
-    }
-    g_ready = true;
-    Log("gamehud: ready (ds2, frontend update exe+0x%X)",
-        static_cast<unsigned>(hits[0] - reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr))));
-    return true;
+    return g_ready;
 }
 
 bool Available() { return g_ready; }
 
 void SetHidden(bool hidden) {
     if (g_hidden.exchange(hidden) == hidden) return;
-    if (!hidden) g_afterShow = 150;
+    if (g_game == GameId::Ds2 && !hidden) ds2::OnShow();
+    if (g_game == GameId::Ds3 && g_ready) ds3::Apply(hidden);
     Log("gamehud: %s", hidden ? "hidden" : "shown");
 }
 
