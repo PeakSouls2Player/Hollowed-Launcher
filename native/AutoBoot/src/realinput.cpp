@@ -1,7 +1,12 @@
 #include "realinput.h"
 
+#include <tlhelp32.h>
+
 #include <atomic>
+#include <cstdio>
+#include <cstring>
 #include <mutex>
+#include <string>
 
 #include "log.h"
 
@@ -78,6 +83,58 @@ DWORD WINAPI HookThread(LPVOID) {
 DWORD g_hidTick = 0;
 wchar_t g_hidName[160] = L"";
 
+// "<hwnd> (pid N, exe, class 'C', title 'T')", or "the game" for this process's windows.
+std::string Describe(HWND w) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    char cls[64] = "", title[96] = "", exe[MAX_PATH] = "?";
+    GetClassNameA(w, cls, sizeof(cls));
+    GetWindowTextA(w, title, sizeof(title));
+    if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        DWORD n = sizeof(exe);
+        if (!QueryFullProcessImageNameA(p, 0, exe, &n)) strcpy(exe, "?");
+        CloseHandle(p);
+    }
+    char out[512];
+    snprintf(out, sizeof(out), "%p (pid %lu%s, %s, class '%s', title '%s')", static_cast<void*>(w), pid,
+             pid == GetCurrentProcessId() ? ", the game" : "", exe, cls, title);
+    return out;
+}
+
+// Every process (name, pid, parent pid, start time) into selftest\procs-<n>-<why>.txt, so a window's owner can be
+// named after it has exited.
+void SnapshotProcesses(const char* why) {
+    static int n = 0;
+    wchar_t name[64];
+    swprintf(name, 64, L"selftest\\procs-%02d-%hs.txt", ++n, why);
+    FILE* f = _wfopen(SiblingPath(name).c_str(), L"w");
+    if (!f) return;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W pe{sizeof(pe)};
+    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+        char start[32] = "?";
+        if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID)) {
+            FILETIME c, e, k, u;
+            SYSTEMTIME st;
+            if (GetProcessTimes(p, &c, &e, &k, &u) && FileTimeToSystemTime(&c, &st))
+                snprintf(start, sizeof(start), "%02d:%02d:%02d.%03d UTC", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+            CloseHandle(p);
+        }
+        fprintf(f, "%lu\t%lu\t%s\t%ls\n", pe.th32ProcessID, pe.th32ParentProcessID, start, pe.szExeFile);
+    }
+    CloseHandle(snap);
+    fclose(f);
+    Log("realinput: watch: process list saved (%ls)", name);
+}
+
+// Every foreground change, with who got it (WINEVENT_OUTOFCONTEXT: delivered to the watch thread's message loop).
+void CALLBACK ForegroundEvent(HWINEVENTHOOK, DWORD, HWND w, LONG, LONG, DWORD, DWORD) {
+    Log("realinput: watch: foreground -> %s", Describe(w).c_str());
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid != GetCurrentProcessId()) SnapshotProcesses("foreground");
+}
+
 LRESULT CALLBACK WatchProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_INPUT) {
         RAWINPUTHEADER h{};
@@ -101,6 +158,9 @@ DWORD WINAPI WatchThread(LPVOID) {
     HWND sink = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     RAWINPUTDEVICE rid[2] = {{0x01, 0x04, RIDEV_INPUTSINK, sink}, {0x01, 0x05, RIDEV_INPUTSINK, sink}};
     bool hid = sink && RegisterRawInputDevices(rid, 2, sizeof(RAWINPUTDEVICE));
+    HWINEVENTHOOK fgHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, ForegroundEvent, 0, 0,
+                                           WINEVENT_OUTOFCONTEXT);
+    SnapshotProcesses("start");
     Log("realinput: watch on (GetLastInputInfo changes, 10 min); HID gamepad / joystick raw input %s",
         hid ? "registered" : "not registered");
     DWORD last = 0, start = GetTickCount();
@@ -119,13 +179,11 @@ DWORD WINAPI WatchThread(LPVOID) {
             POINT p{};
             GetCursorPos(&p);
             HWND fg = GetForegroundWindow();
-            DWORD pid = 0;
-            GetWindowThreadProcessId(fg, &pid);
             DWORD now = GetTickCount();
-            Log("realinput: watch: input tick %lu (%lu ms ago), cursor %ld,%ld%s, foreground %p (pid %lu%s), hook last real %ld ms ago, "
+            Log("realinput: watch: input tick %lu (%lu ms ago), cursor %ld,%ld%s, foreground %s, hook last real %ld ms ago, "
                 "last injected %ld ms ago",
-                li.dwTime, now - li.dwTime, p.x, p.y, (p.x != lastCursor.x || p.y != lastCursor.y) ? " (moved)" : "", fg, pid,
-                pid == GetCurrentProcessId() ? ", the game" : "", g_hookReal ? static_cast<long>(now - g_hookReal) : -1L,
+                li.dwTime, now - li.dwTime, p.x, p.y, (p.x != lastCursor.x || p.y != lastCursor.y) ? " (moved)" : "",
+                Describe(fg).c_str(), g_hookReal ? static_cast<long>(now - g_hookReal) : -1L,
                 g_hookInjected ? static_cast<long>(now - g_hookInjected) : -1L);
             lastCursor = p;
             lines++;
@@ -136,6 +194,7 @@ DWORD WINAPI WatchThread(LPVOID) {
         RAWINPUTDEVICE off[2] = {{0x01, 0x04, RIDEV_REMOVE, nullptr}, {0x01, 0x05, RIDEV_REMOVE, nullptr}};
         RegisterRawInputDevices(off, 2, sizeof(RAWINPUTDEVICE));
     }
+    if (fgHook) UnhookWinEvent(fgHook);
     if (sink) DestroyWindow(sink);
     Log("realinput: watch off");
     return 0;
