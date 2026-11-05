@@ -39,6 +39,10 @@ add_library(dscboot SHARED
   src/gamegate.cpp
   src/games.cpp
   src/input.cpp
+  src/codex_item.cpp
+  src/codex_link.cpp
+  src/codex_npc.cpp
+  src/codex_probe.cpp
   src/entry_plate.cpp
   src/menu_style.cpp
   src/travel_tabs.cpp

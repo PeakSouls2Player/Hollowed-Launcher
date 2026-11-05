@@ -305,6 +305,11 @@ bool LastPosition(float out[3]) {
     return true;
 }
 
+std::string CurrentMapId() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_mapId;
+}
+
 // Every block's .minimap.txt for the game (not the images), so the block can be picked from
 // the position when the game's own map id isn't known. Re-read every minute: the launcher
 // may draw the maps while the game runs.

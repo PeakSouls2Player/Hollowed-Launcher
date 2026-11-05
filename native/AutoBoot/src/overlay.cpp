@@ -16,11 +16,16 @@
 #include <vector>
 #include <string>
 
+#include "codex_item.h"
+#include "codex_link.h"
+#include "codex_npc.h"
+#include "codex_probe.h"
 #include "embed.h"
 #include "entry_plate.h"
 #include "gamecalls.h"
 #include "gamegate.h"
 #include "minimap.h"
+#include "minimap_data.h"
 #include "perfhud.h"
 #include "games.h"
 #include "imgui.h"
@@ -29,6 +34,7 @@
 #include "input.h"
 #include "launcher_entry.h"
 #include "log.h"
+#include "memory.h"
 #include "overlay_model.h"
 #include "photo.h"
 #include "pipe.h"
@@ -239,6 +245,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int key = RawInputKey(lp);
             if (key && travel_tabs::SwallowKey(key)) return DefWindowProcW(hwnd, msg, wp, lp);
         }
+    }
+    if (!g_open && (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK)) {
+        // The Codex plate (codex_link.h): the game's menu must not take the click too.
+        int x = static_cast<short>(LOWORD(lp)), y = static_cast<short>(HIWORD(lp));
+        if (codexlink::Click(x, y, msg == WM_LBUTTONDOWN)) return 0;
     }
     if (g_entryShown && !g_open && (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK) && InEntry(lp)) {
         // The game's menu must not take the click too.
@@ -997,6 +1008,29 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             std::lock_guard<std::mutex> lock(g_modelMutex);
             travelTabs = travel_tabs::Update(GetTickCount64(), *g_model, pipe::Connected(), g_open || g_launcherShown);
         }
+        // The Codex plate (codex_link.h): over the game's own menus, never over the panel, the launcher or a photo.
+        codexlink::Current codex;
+        {
+            static WORD lastPad = 0;
+            xinput::Pad pad = xinput::LastRealPad();
+            WORD pressed = pad.connected ? pad.buttons & ~lastPad : 0;
+            lastPad = pad.connected ? pad.buttons : 0;
+            if (g_config.enabled && g_inWorld) {
+                codexitem::Tick(g_game, GetTickCount64());
+                codexnpc::Tick(g_game, GetTickCount64(), g_resting);
+            }
+            if (g_config.enabled && g_inWorld && !g_open && !g_launcherShown && !g_travelling && !travelTabs && !photoOn &&
+                codexlink::Enabled())
+                codex = codexlink::Active(GetTickCount64());
+            if (codex.kind != codexlink::Kind::None && codexlink::Pressed(pressed, keyboard::GameHasFocus())) {
+                Log("overlay: %s: %s", codexlink::Label(codex.kind), codex.query.c_str());
+                pipe::Send({"open_codex", codex.query});
+                SetOpen(true);
+                codex = {};
+            }
+        }
+        bool codexPlate = codex.kind != codexlink::Kind::None;
+        if (!codexPlate) codexlink::Hidden();
         if (!photoOn) {
             minimap::HandleHotkey(keyboard::GameHasFocus());
             perfhud::HandleHotkey(keyboard::GameHasFocus());
@@ -1007,7 +1041,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
         bool entryPlate = g_entryShown;
         ID3D11Texture2D* photoBack = nullptr;
         if (photoOn) chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&photoBack));
-        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn) {
+        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn || codexPlate) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -1034,6 +1068,17 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
                 std::lock_guard<std::mutex> lock(g_modelMutex);
                 travel_tabs::Draw(*g_model, fonts, ImGui::GetIO().DisplaySize.y / 1080.0f, ImGui::GetIO().DisplaySize);
+            }
+            if (codexPlate && !panel) {
+                RECT rc{};
+                float sx = 1, sy = 1;
+                if (g_hwnd && GetClientRect(g_hwnd, &rc) && io.DisplaySize.x > 0 && io.DisplaySize.y > 0) {
+                    sx = rc.right / io.DisplaySize.x;
+                    sy = rc.bottom / io.DisplaySize.y;
+                }
+                codexlink::Draw(codex, g_titleFont, sx, sy);
+            } else {
+                codexlink::Hidden();
             }
             if (photoOn) photo::Draw(photoBack);
             if (hud) {
@@ -2030,10 +2075,12 @@ DWORD WINAPI Run(LPVOID) {
                 gamegate::Install(gateLog);
                 Log("overlay: input gate: %s", gateLog.c_str());
                 entry::Install(g_game);
+                codexprobe::Install(g_game);
                 travel_tabs::Configure(g_game);
             }
         }
         entry::ProbeTick(now);
+        codexprobe::Tick();
         static ULONGLONG worldAt = 0;
         static bool selftestStarted = false;
         if (g_inWorld && !worldAt) worldAt = now;
@@ -2081,6 +2128,22 @@ DWORD WINAPI Run(LPVOID) {
         if (g_inWorld && g_config.enabled && g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
         minimap::Tick(GameName(g_game), state.PlayerPtr(), state.WorldPtr());
+        // "View area in Codex" while resting at a bonfire (codex_link.h): the block the minimap reads, and the position
+        // so the launcher can tell the areas of a shared block apart by the nearest bonfire.
+        // DSR has no animation reader, so its resting comes from the bonfire's menus (codexnpc::MenuResting); its map
+        // id, when the minimap has none (no block maps drawn yet), from PlayerIns+0x5D0 (minimap.cpp's packed id).
+        if (g_config.enabled && (g_resting || codexnpc::MenuResting()) && codexlink::Enabled()) {
+            std::string mapId = minimap::CurrentMapId();
+            if (mapId.empty() && g_game == GameId::Dsr) {
+                uintptr_t player = state.PlayerPtr();
+                int32_t packed = 0;
+                if (player && ReadI32(player + 0x5D0, packed) && packed > 0)
+                    mapId = minimap::MapIdFromPacked(static_cast<uint32_t>(packed));
+            }
+            float pos[3];
+            bool havePos = minimap::LastPosition(pos);
+            if (!mapId.empty()) codexlink::Offer(codexlink::Kind::Area, codexlink::AreaQuery(g_game, mapId, havePos ? pos : nullptr));
+        }
         int anim = calls::CurrentAnimation();
 
         if (g_learnRequest.exchange(false)) {

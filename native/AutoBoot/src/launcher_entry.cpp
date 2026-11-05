@@ -64,11 +64,35 @@ const char* DefaultCover(GameId game) {
     switch (game) {
         case GameId::Ds3:
             return "EquipTopMenuWindow@AppMenu,GaitemInventoryMenu@AppMenu,PlayerStatusMenu@AppMenu,MagicEquipMenu@AppMenu,"
-                   "GestureMenu@AppMenu,OptionSettingTopDialog@AppMenu,GaitemSelectMenu@AppMenu";
+                   "GestureMenu@AppMenu,OptionSettingTopDialog@AppMenu,GaitemSelectMenu@AppMenu,"
+                   "GaitemBaseChangeDstSelectMenu@AppMenu";
         case GameId::Dsr:
             return "FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgIngameStatus@NS_FRPG,"
                    "FrpgMenuDlgGesture@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG";
         case GameId::Ds2: return "FeGroupInGameMenuEquipTop";
+        default: return "";
+    }
+}
+
+// Classes watched only for their live objects (ActiveObjects; no menu signal). DS3: the candidates for the talk menu's
+// name header (codex_npc.cpp). FrpgMenuDlgCommonTab was the first guess, but statically its request (exe+0x7649b0,
+// [[exe+0x4763258]+0x1d1c]) is only ever posted by exe+0x75df30 with category 0x4d (menu texts), and codex-links run 6
+// saw no NpcName in it during a talk. Run 7 saw no live object of the talk menu's base dialogs either (their vtables
+// run only in the base constructor). The talk list is EventListDialog (a CommandSelectDialog; its only constructor,
+// called from exe+0xb4aec8, sets the dialog's "MenuTitle/Text_0" header): codex_npc shows the NPC plate while it lives.
+const char* DefaultObjects(GameId game) {
+    switch (game) {
+        case GameId::Ds3:
+            return "EventListDialog,FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,"
+                   "GenericListSelectDialog@AppMenu,FrpgMenuDlgTalk@NS_SPRJ";
+        // DSR (codex_npc.h, codex_item.h): the talk line box, the talk list and the Equipment lists (FrpgMenuDlgEquipList
+        // and its EquipListCommon; run 10 saw no live CommonTab at a talk or a bonfire, and EquipItemList is not a list
+        // of that kind). Inventory and Warp are already watched (cover and travel classes).
+        case GameId::Dsr:
+            return "FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgTalkMsgbox@NS_FRPG,FrpgMenuDlgEquipList@NS_FRPG,"
+                   "FrpgMenuDlgEquipListCommon@NS_FRPG";
+        // DS2 (codex_item.h, codex_npc.h): the Inventory grid and the bonfire's own menu.
+        case GameId::Ds2: return "FeGroupInGameMenuInventory2,FeGroupTestBonfireTop";
         default: return "";
     }
 }
@@ -148,7 +172,18 @@ struct Watched {
     std::atomic<uintptr_t>* lastThis = nullptr;  // per slot: the object (rcx) of the latest call
     uintptr_t snapObject = 0;                    // the probe's last field snapshot, and of which object
     std::vector<uint8_t> snap;
+    // ActiveObject's state, render thread only.
+    uint64_t activeTotal = 0;
+    ULONGLONG activeLast = 0;
+    std::vector<uint64_t> activeSeen;  // per slot: the counter at the last ActiveObject
+    uintptr_t activeObject = 0;        // the object it returned last
+    std::vector<uintptr_t> activeFresh;  // the objects called since the last look
+    // Object classes only: the objects (rcx) of the last kRing calls on any slot, filled by MakeRingThunk.
+    bool objects = false;
+    std::atomic<uint64_t>* ringNext = nullptr;
+    std::atomic<uintptr_t>* ring = nullptr;
 };
+constexpr uint64_t kRing = 64;
 
 std::vector<Watched*> g_watched;
 std::set<int> g_ignore;
@@ -281,6 +316,31 @@ void* MakeThunk(std::atomic<uint64_t>* counter, std::atomic<uintptr_t>* lastThis
     return t;
 }
 
+// Put in front of a counter thunk for the object classes: stores the object (rcx) in a ring of kRing entries, then
+// jumps on. mov r10, &next; mov r11d, 1; lock xadd [r10], r11; and r11d, kRing - 1; mov r10, ring;
+// mov [r10 + r11 * 8], rcx; mov rax, next thunk; jmp rax. Only r10, r11, rax and the flags change (free at a call).
+constexpr size_t kRingThunkSize = 64;
+
+void* MakeRingThunk(std::atomic<uint64_t>* next, std::atomic<uintptr_t>* ring, void* then) {
+    if (!g_thunks || g_thunkUsed + kRingThunkSize > g_thunkCap) return nullptr;
+    uint8_t* t = g_thunks + g_thunkUsed;
+    g_thunkUsed += kRingThunkSize;
+    size_t i = 0;
+    auto b = [&](std::initializer_list<int> bytes) { for (int x : bytes) t[i++] = static_cast<uint8_t>(x); };
+    auto q = [&](uint64_t v) { memcpy(t + i, &v, 8); i += 8; };
+    b({0x49, 0xBA}); q(reinterpret_cast<uint64_t>(next));        // mov r10, &next
+    b({0x41, 0xBB, 0x01, 0x00, 0x00, 0x00});                     // mov r11d, 1
+    b({0xF0, 0x4D, 0x0F, 0xC1, 0x1A});                           // lock xadd [r10], r11
+    b({0x41, 0x83, 0xE3, static_cast<int>(kRing - 1)});          // and r11d, kRing - 1
+    b({0x49, 0xBA}); q(reinterpret_cast<uint64_t>(ring));        // mov r10, ring
+    b({0x4B, 0x89, 0x0C, 0xDA});                                 // mov [r10 + r11 * 8], rcx
+    b({0x48, 0xB8}); q(reinterpret_cast<uint64_t>(then));        // mov rax, then
+    b({0xFF, 0xE0});                                             // jmp rax
+    while (i < kRingThunkSize) t[i++] = 0xCC;
+    FlushInstructionCache(GetCurrentProcess(), t, kRingThunkSize);
+    return t;
+}
+
 bool Wrap(Watched& w, const std::vector<Region>& regions) {
     std::vector<uintptr_t> originals;
     for (int i = 0; i < kMaxSlots; i++) {
@@ -298,6 +358,14 @@ bool Wrap(Watched& w, const std::vector<Region>& regions) {
     std::vector<void*> thunks;
     for (int i = 0; i < w.slots; i++) {
         void* t = MakeThunk(&w.counters[i], &w.lastThis[i], originals[i]);
+        if (t && w.objects) {
+            if (!w.ring) {
+                w.ringNext = new std::atomic<uint64_t>(0);
+                w.ring = new std::atomic<uintptr_t>[kRing];
+                for (uint64_t k = 0; k < kRing; k++) w.ring[k] = 0;
+            }
+            t = MakeRingThunk(w.ringNext, w.ring, t);
+        }
         if (!t) return false;
         thunks.push_back(t);
     }
@@ -328,6 +396,7 @@ const Config& Settings(GameId game) {
     c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
     c.travelClasses = IniString((key + L"_travel_classes").c_str(), DefaultTravel(game));
     c.coverClasses = IniString((key + L"_cover_classes").c_str(), DefaultCover(game));
+    c.objectClasses = IniString((key + L"_object_classes").c_str(), DefaultObjects(game));
     c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
     const bool ds2 = game == GameId::Ds2;
@@ -476,7 +545,8 @@ void Install(GameId game) {
     if (!image.base) return;
     auto regions = ImageRegions(image);
     auto base = reinterpret_cast<uintptr_t>(image.base);
-    // role: 0 probe only, 1 start menu, 2 travel menu. A class is wrapped once (a second thunk would count twice).
+    // role: 0 probe only, 1 start menu, 2 travel menu, 3 start menu child page, 4 objects only (ActiveObjects). A class
+    // is wrapped once (a second thunk would count twice).
     auto add = [&](const std::string& name, int role) {
         for (auto* seen : g_watched)
             if (seen->name == name) return;
@@ -486,22 +556,28 @@ void Install(GameId game) {
         w->counts = counts;
         w->travel = role == 2;
         w->cover = role == 3;
+        w->objects = role == 4;
         w->vtable = FindVtable(regions, base, name);
         if (!w->vtable) {
-            Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
+            // Child pages and object classes are optional extras (DS3's GaitemBaseChangeDstSelectMenu is not found in
+            // the running 1.15.2): said only with the probe on.
+            if ((role != 3 && role != 4) || c.probe)
+                Log("launcher_entry: %s: no vtable found (RTTI name not in the image)", name.c_str());
             delete w;
             return;
         }
         bool ok = Wrap(*w, regions);
         Log("launcher_entry: %s: vtable exe+0x%llx, %d slots, %s%s", name.c_str(),
             (unsigned long long)(w->vtable - base), w->slots, ok ? "watched" : "NOT wrapped",
-            counts ? " (start menu)" : role == 2 ? " (travel menu)" : role == 3 ? " (start menu child page)" : " (probe only)");
+            counts ? " (start menu)" : role == 2 ? " (travel menu)" : role == 3 ? " (start menu child page)"
+                   : role == 4 ? " (objects)" : " (probe only)");
         if (ok) g_watched.push_back(w);
     };
     ULONGLONG t0 = GetTickCount64();
     for (const auto& n : Split(c.classes)) add(n, 1);
     for (const auto& n : Split(c.travelClasses)) add(n, 2);
     for (const auto& n : Split(c.coverClasses)) add(n, 3);  // before the probe's: a class is wrapped once
+    for (const auto& n : Split(c.objectClasses)) add(n, 4);
     if (c.probe)
         for (const auto& n : Split(c.probeClasses)) add(n, 0);
     // DS2: the menu scene is watched for its object (the child groups' active bytes, FieldTick) whenever the probe or
@@ -738,6 +814,114 @@ void TravelTick(ULONGLONG now) {
 }
 
 bool TravelMenuOpen() { return g_travelOpen.load(); }
+
+// The watched class's state for ActiveObject(s): null when it is not watched or its calls stopped hold_ms ago.
+static Watched* Look(const std::string& name, ULONGLONG now) {
+    if (!g_ready) return nullptr;
+    for (auto* w : g_watched) {
+        if (w->name != name) continue;
+        uint64_t total = 0;
+        for (int i = 0; i < w->slots; i++)
+            if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+        if (total != w->activeTotal) {
+            w->activeTotal = total;
+            w->activeLast = now;
+        }
+        // The objects of calls since the last look: a class can have several instances over time, and a slot the
+        // newest one never calls still holds an old one (the suspected reason DS3's armor lists offered nothing in
+        // codex-links run 4, after a weapon list had opened first).
+        w->activeSeen.resize(w->slots, 0);
+        w->activeFresh.clear();
+        uintptr_t vtable = 0;
+        for (int i = 1; i < w->slots; i++) {
+            uint64_t c = w->counters[i].load(std::memory_order_relaxed);
+            if (c == w->activeSeen[i]) continue;
+            w->activeSeen[i] = c;
+            uintptr_t object = w->lastThis[i].load(std::memory_order_relaxed);
+            bool known = false;
+            for (uintptr_t o : w->activeFresh) known = known || o == object;
+            if (!known && object && ReadPtr(object, vtable) && vtable == w->vtable) w->activeFresh.push_back(object);
+        }
+        if (!w->activeFresh.empty()) w->activeObject = w->activeFresh.front();
+        if (!w->activeLast || now - w->activeLast >= g_config.holdMs) return nullptr;
+        return w;
+    }
+    return nullptr;
+}
+
+uintptr_t ActiveObject(const std::string& name, ULONGLONG now) {
+    Watched* w = Look(name, now);
+    uintptr_t object = w ? w->activeObject : 0, vtable = 0;
+    return object && ReadPtr(object, vtable) && vtable == w->vtable ? object : 0;
+}
+
+std::vector<uintptr_t> ActiveObjects(const std::string& name, ULONGLONG now) {
+    std::vector<uintptr_t> out;
+    Watched* w = Look(name, now);
+    if (!w) return out;
+    uintptr_t vtable = 0;
+    if (w->activeFresh.empty() && w->activeObject && ReadPtr(w->activeObject, vtable) && vtable == w->vtable)
+        out.push_back(w->activeObject);
+    else
+        out = w->activeFresh;
+    return out;
+}
+
+std::vector<std::string> ObjectClasses() {
+    std::vector<std::string> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched)
+        if (w->objects) out.push_back(w->name);
+    return out;
+}
+
+std::vector<SeenObject> RecentObjects(const std::string& name) {
+    std::vector<SeenObject> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched) {
+        if (w->name != name || !w->objects || !w->ring) continue;
+        auto add = [&](uintptr_t object) {
+            uintptr_t vtable = 0;
+            if (!object) return;
+            for (const auto& s : out)
+                if (s.object == object) return;
+            SeenObject s;
+            s.object = object;
+            s.vtable = ReadPtr(object, vtable) ? vtable : 0;
+            s.own = s.vtable && s.vtable == w->vtable;
+            for (int i = 0; i < w->slots && s.slot < 0; i++)
+                if (w->lastThis[i].load(std::memory_order_relaxed) == object) s.slot = i;
+            out.push_back(s);
+        };
+        for (int i = 0; i < w->slots; i++) add(w->lastThis[i].load(std::memory_order_relaxed));
+        for (uint64_t i = 0; i < kRing; i++) add(w->ring[i].load(std::memory_order_relaxed));
+    }
+    return out;
+}
+
+uintptr_t LastObject(const std::string& name, int slot) {
+    if (!g_ready) return 0;
+    for (auto* w : g_watched)
+        if (w->name == name && slot >= 0 && slot < w->slots) return w->lastThis[slot].load(std::memory_order_relaxed);
+    return 0;
+}
+
+std::string ClassNameOf(uintptr_t vtable) {
+    static const ModuleImage image = MainModule();
+    uintptr_t base = reinterpret_cast<uintptr_t>(image.base), col = 0;
+    uint32_t locator[6] = {};
+    if (!vtable || !ReadPtr(vtable - 8, col) || col < base || col >= base + image.size) return "";
+    if (!SafeRead(reinterpret_cast<void*>(col), locator, sizeof(locator)) || locator[0] != 1 ||
+        locator[5] != static_cast<uint32_t>(col - base))
+        return "";
+    char name[128] = {};
+    if (!SafeRead(reinterpret_cast<void*>(base + locator[3] + 0x10), name, sizeof(name) - 1)) return "";
+    std::string out(name);
+    // ".?AVEventListDialog@@" -> "EventListDialog"
+    if (out.rfind(".?AV", 0) == 0 || out.rfind(".?AU", 0) == 0) out = out.substr(4);
+    if (out.size() > 2 && out.compare(out.size() - 2, 2, "@@") == 0) out.resize(out.size() - 2);
+    return out;
+}
 
 std::vector<ClassCounts> Counters() {
     std::vector<ClassCounts> out;
