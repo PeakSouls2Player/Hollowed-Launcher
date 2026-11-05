@@ -146,6 +146,12 @@ public partial class CharacterCreator : Control
             {
                 ready = svc.Readiness();
                 if (svc.FindTemplate(store: false).Template is { } t) start = Ds3Look.Read(t.Part(Ds3SlotProvisioner.PartSlot));
+                // No starting slot yet: the sculpt base of the first character in the Collection save (the face origin is
+                // applied over it, so it is only the fine sliders the origins leave alone).
+                else if (ready?.Save is { } save)
+                    for (int i = 0; i < 10 && start == null; i++)
+                        try { start = LookWriter.ReadDs3(save, i); }
+                        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException) { }
             }
             return (classes, writer, catalog, ready, start);
         }).ContinueWith(t =>
