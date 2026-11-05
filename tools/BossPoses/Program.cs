@@ -79,6 +79,9 @@ string Find(string file) => dirs.Select(d => Path.Combine(d, file)).FirstOrDefau
 // - DSR c2360 (Smough): a00_3000 rolls him onto his back mid-swing; a00_3004's overhead hammer keeps him upright.
 // - DSR c5330 (Frampt and Kaathe): the idle's translations sink the serpent into its hole, leaving only the mound;
 //   its rotations alone rear him up, head bowed to speak.
+// - DS3 c5140 (Pontiff Sulyvahn): every attack clip lunges, and his long cape, skinned to the torso and both legs at
+//   once (the game drapes it with cloth physics), tore into streaks between them; his guard stance, from his idle
+//   a000_000020, keeps it hanging whole.
 static ClipChoice? Chosen(string chr)
 {
     var known = new Dictionary<string, ClipChoice>
@@ -86,6 +89,7 @@ static ClipChoice? Chosen(string chr)
         ["c5390"] = new("a00_3000", null, true),
         ["c2360"] = new("a00_3004", null, false),
         ["c5330"] = new("a00_0000", null, true),
+        ["c5140"] = new("a000_000020", 45, false),
     };
     var env = Environment.GetEnvironmentVariable("BOSSPOSE_CLIP");
     float? frame = float.TryParse(Environment.GetEnvironmentVariable("BOSSPOSE_FRAME"), NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? f : null;

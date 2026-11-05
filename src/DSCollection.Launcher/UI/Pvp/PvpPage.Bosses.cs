@@ -116,13 +116,10 @@ public partial class PvpPage
     async void ShowBossModel(CharacterView stage, BossFighter boss)
     {
         int serial = ++_bossShowSerial;
-        var entry = BossList.For(boss.Game).FirstOrDefault(e => e.Id == boss.BossId);
-        if (entry == null) { stage.ShowMannequin("No model is available for this boss."); return; }
-        try { await BossesPage.ShowModel(stage, boss.Game, entry, () => serial == _bossShowSerial && IsInstanceValid(stage)); }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            if (IsInstanceValid(stage)) stage.ShowMannequin("This boss's model could not be read.");
-        }
+        bool ok = false;
+        try { ok = await BossStage.Show(stage, boss, () => serial == _bossShowSerial && IsInstanceValid(stage)); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+        if (!ok && serial == _bossShowSerial && IsInstanceValid(stage)) stage.ShowMannequin("No model is available for this boss.");
     }
 
     static Control BossBars(BossFighter boss)

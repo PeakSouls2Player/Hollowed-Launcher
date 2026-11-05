@@ -204,12 +204,11 @@ public partial class PartyLineup : VBoxContainer
 
     async Task Build(CharacterView view, Seat seat)
     {
-        if (DSCollection.Launcher.Model.Pvp.BossRoster.ById(seat.BossId) is { } boss
-            && BossList.For(boss.Game).FirstOrDefault(e => e.Id == boss.BossId) is { } entry)
+        if (DSCollection.Launcher.Model.Pvp.BossRoster.ById(seat.BossId) is { } boss)
         {
             // Boss Mode: the boss itself, in the Bosses page's pose; no aura (a creature has no phantom shader).
             bool ok = false;
-            try { ok = await BossesPage.ShowModel(view, boss.Game, entry, () => IsInstanceValid(view)); }
+            try { ok = await BossStage.Show(view, boss, () => IsInstanceValid(view)); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { GD.PushWarning($"Lobby stage: {boss.Name}: {ex.Message}"); }
             if (!IsInstanceValid(view)) return;
             if (!ok) { view.ShowMannequin(""); return; }

@@ -70,6 +70,21 @@ public static class BossAssets
     /// <summary>A boss scaled to <see cref="StageSize"/>, with its real size. Null when its files are missing.</summary>
     public static Task<BossModel?> LoadAsync(Game game, string bossId) => Loaded.GetOrAdd($"{game}|{bossId}", () => Task.FromResult(Load(game, bossId)));
 
+    /// <summary>
+    /// One chr on its own, posed and scaled as a boss is: Boss Mode's fighter when it is not the model the Bosses page
+    /// shows for that boss (the Nameless King on foot, c5010, where the Bosses page shows him on his dragon, c5030).
+    /// </summary>
+    public static Task<BossModel?> LoadChrAsync(Game game, string chr) => Loaded.GetOrAdd($"{game}|chr:{chr}", () => Task.FromResult(LoadChr(game, chr)));
+
+    /// <summary>The stage's starting turn (radians) for a chr's pose.</summary>
+    public static float PoseViewYaw(Game game, string chr) => Models.Value.PoseViewYaw(game, chr) * MathF.PI / 180f;
+
+    static BossModel? LoadChr(Game game, string chr)
+    {
+        try { return Models.Value.LoadModels(game, $"{game}_{chr}", [chr])?.ScaledTo(StageSize); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+    }
+
     static BossModel? Load(Game game, string bossId)
     {
         try { return Models.Value.Load(game, bossId)?.ScaledTo(StageSize); }

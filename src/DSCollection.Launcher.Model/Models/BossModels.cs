@@ -107,13 +107,36 @@ public sealed partial class BossModels
         var byNode = p.NodeNames.Select(n => pose.TryGetValue(n.Trim(), out var m) ? mirror * m * mirror : (Matrix4x4?)null).ToArray();
         // A bone the clip's skeleton does not have (cloth, hood and armour-plate bones the model adds) moves with its
         // nearest posed ancestor; left at its bind place, a crouching boss's hood or pauldrons floated above it.
+        // Bones hung straight off the root that the clip leaves exactly where the root is (Iudex Gundyr's "XXX_" pauldrons
+        // and waist plates, which the game's cloth and constraints tie to his arms and hips) count as unposed: kept with
+        // the root, they stood where the bind pose stood, a metre above a crouching boss.
+        for (int i = 0; i < byNode.Length; i++)
+        {
+            int up = i < p.NodeParents.Count ? p.NodeParents[i] : -1;
+            if (byNode[i] is { } mine && up >= 0 && up < byNode.Length && byNode[up] is { } root
+                && (up >= p.NodeParents.Count || p.NodeParents[up] < 0) && Same(mine, root))
+                byNode[i] = null;
+        }
         var own = (Matrix4x4?[])byNode.Clone();
+        var centre = new Lazy<Vector3?[]>(() => BoneCentres(p));
         for (int i = 0; i < byNode.Length; i++)
         {
             if (own[i] != null) continue;
             int j = i < p.NodeParents.Count ? p.NodeParents[i] : -1;
             for (int d = 0; j >= 0 && j < own.Length && d < 256; j = j < p.NodeParents.Count ? p.NodeParents[j] : -1, d++)
                 if (own[j] is { } up) { byNode[i] = up; break; }
+            // Hung straight off the root: follow the posed bone whose skin sits nearest instead.
+            bool rootOnly = j < 0 || (j < p.NodeParents.Count && p.NodeParents[j] < 0);
+            if (rootOnly && centre.Value[i] is { } c)
+            {
+                float best = float.MaxValue;
+                for (int k = 0; k < own.Length; k++)
+                {
+                    if (own[k] is not { } m || centre.Value[k] is not { } ck || (k < p.NodeParents.Count && p.NodeParents[k] < 0)) continue;
+                    float dist = Vector3.DistanceSquared(c, ck);
+                    if (dist < best) { best = dist; byNode[i] = m; }
+                }
+            }
         }
         var meshes = p.Meshes.Select(m =>
         {
@@ -147,6 +170,51 @@ public sealed partial class BossModels
             return m with { Positions = pos, Normals = nrm, Tangents = tan };
         }).ToList();
         return new PartModel { Name = p.Name, Meshes = meshes, Materials = p.Materials, Textures = p.Textures, NodeNames = p.NodeNames, NodeParents = p.NodeParents };
+    }
+
+    static bool Same(Matrix4x4 a, Matrix4x4 b)
+    {
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 3; c++)
+                if (MathF.Abs(a[r, c] - b[r, c]) > 1e-3f) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The weighted centre of the bind-pose skin each node mostly carries, for a node whose skin is a small piece of the
+    /// model (a pauldron, a waist plate): null for a node that carries none, or a whole body (a rigid mesh's own node).
+    /// </summary>
+    static Vector3?[] BoneCentres(PartModel p)
+    {
+        int n = p.NodeNames.Count;
+        var sum = new Vector3[n];
+        var weight = new float[n];
+        var min = Enumerable.Repeat(new Vector3(float.MaxValue), n).ToArray();
+        var max = Enumerable.Repeat(new Vector3(float.MinValue), n).ToArray();
+        Vector3 all0 = new(float.MaxValue), all1 = new(float.MinValue);
+        foreach (var m in p.Meshes)
+            for (int i = 0; i < m.VertexCount; i++)
+            {
+                var v = new Vector3(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+                all0 = Vector3.Min(all0, v); all1 = Vector3.Max(all1, v);
+                for (int k = 0; k < 4 && i * 4 + k < m.Weights.Length; k++)
+                {
+                    int b = m.Bones[i * 4 + k];
+                    float w = m.Weights[i * 4 + k];
+                    if (w < 0.5f || b < 0 || b >= n) continue;
+                    sum[b] += w * v;
+                    weight[b] += w;
+                    min[b] = Vector3.Min(min[b], v); max[b] = Vector3.Max(max[b], v);
+                }
+            }
+        var whole = all1 - all0;
+        float largest = MathF.Max(whole.X, MathF.Max(whole.Y, whole.Z));
+        return sum.Select((s, i) =>
+        {
+            if (weight[i] <= 0) return (Vector3?)null;
+            var size = max[i] - min[i];
+            return MathF.Max(size.X, MathF.Max(size.Y, size.Z)) < largest * 0.4f ? s / weight[i] : null;
+        }).ToArray();
     }
 
     readonly ConcurrentDictionary<(Game, string), Dictionary<string, Matrix4x4>?> _poses = new();
