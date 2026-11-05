@@ -54,18 +54,14 @@ public static class CrossGameDestinations
     /// and <see cref="Pick.Fallback"/> says why, for the player.
     /// </summary>
     /// <summary>
-    /// Whether a pick that <see cref="Resolve"/> found lit in the character's save boots with no lit check in the game
-    /// (BonfireBoot.LitFromSave). DS2 by default: its in-game lit read gives 0 for bonfires the save has lit (real run
-    /// 2026-11-05: Far Fire 4650 reads level 0 while the raw warp lands there), DS3 and DSR keep the game's own check,
-    /// which works. <paramref name="overrideValue"/> is DSC_XTRAVEL_RAW: "0" keeps the game's check everywhere, "1" skips
-    /// it for DS2 and DSR (DS3 warps by its lit flag and always checks it).
+    /// Whether a pick that <see cref="Resolve"/> found lit in the save boots with no lit check in the game
+    /// (BonfireBoot.LitFromSave). Never by default: every game's own check is right (2026-11-05: DS2's "level 0" for Far
+    /// Fire matched the game's "Light bonfire" prompt; the launcher had read another slot's lit list). <paramref
+    /// name="overrideValue"/> is DSC_XTRAVEL_RAW, for tests: "1" skips the check for DS2 and DSR (DS3 warps by its lit
+    /// flag and always checks it); anything else keeps it.
     /// </summary>
-    public static bool BootsWithoutLitCheck(Game game, string? overrideValue) => overrideValue switch
-    {
-        "0" => false,
-        "1" => game is Game.Ds2 or Game.Dsr,
-        _ => game == Game.Ds2,
-    };
+    public static bool BootsWithoutLitCheck(Game game, string? overrideValue) =>
+        overrideValue == "1" && game is Game.Ds2 or Game.Dsr;
 
     public static Pick Resolve(TierTable table, Game game, int id, IReadOnlyCollection<int>? lit)
     {

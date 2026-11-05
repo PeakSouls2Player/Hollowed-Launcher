@@ -44,9 +44,9 @@ public partial class LauncherRoot
         if (warp.Game != game || _settings.PlayMode == PlayMode.Classic) return settings;
         try
         {
-            // A cross-travel pick the save has lit: DS2 boots with no lit check in the game, whose read is wrong there
-            // (CrossGameDestinations.BootsWithoutLitCheck; DSC_XTRAVEL_RAW overrides). Unlit picks never get here: Resolve
-            // turned them into the last bonfire with a toast.
+            // A cross-travel pick the save has lit boots with no lit check in the game only with DSC_XTRAVEL_RAW=1 (tests;
+            // CrossGameDestinations.BootsWithoutLitCheck). Unlit picks never get here: Resolve turned them into the last
+            // bonfire with a toast.
             if (litFromSave && CrossGameDestinations.BootsWithoutLitCheck(game, System.Environment.GetEnvironmentVariable("DSC_XTRAVEL_RAW")))
             {
                 GD.Print($"Cross travel: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}) boots with no lit check in the game (lit in the save)");
