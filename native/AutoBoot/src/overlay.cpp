@@ -4,6 +4,7 @@
 #include <dxgi.h>
 #include <MinHook.h>
 #include <wincodec.h>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <chrono>
@@ -1538,10 +1539,133 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
     return 0;
 }
 
-// The cross-game travel pages over DS3's own Travel menu ([selftest] travel = 1, travel_tabs.h): open the menu with the
-// overlay's same-game opener, check that it reads open and that the tabs show, page through DS1 / DS2 / DS3 with RB (the
-// pad as only dscboot reads it, so the game sees nothing) with a screenshot of each page, and close it with B. Never picks
-// a bonfire: no trip is made.
+// The calls on the watched classes whose name starts with prefix (launcher_entry's counters, probe classes too) moved
+// within ms.
+static bool ClassBusy(const char* prefix, DWORD ms = 700) {
+    uint64_t before = entry::ClassCalls(prefix);
+    Sleep(ms);
+    return entry::ClassCalls(prefix) != before;
+}
+
+// DSR has no Travel menu opener of ours. The boot put the character at a bonfire ([autoboot] warp_bonfire): sit there
+// with A and try the bonfire menu's items from the top (a talk list, FrpgMenuDlgTalk; which items it has depends on the
+// character) until one opens FrpgMenuDlgWarp. An item that is not Warp is backed out of with B until the character has
+// left the bonfire, so every try sits down again on the first item.
+static bool OpenDsrWarpMenu(selftest::Session& t) {
+    for (int item = 0; item < 8 && !ShuttingDown(); item++) {
+        if (!ClassBusy("FrpgMenuDlgTalk")) {
+            GamePadPress(0x1000);  // A: rest at the bonfire
+            if (!WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 6000)) {
+                t.Report("dsr: A next to the bonfire opened no bonfire menu (FrpgMenuDlgTalk quiet)");
+                t.TakeShot("travel-dsr-no-menu");
+                return false;
+            }
+            Sleep(800);
+        }
+        if (item == 0) t.TakeShot("travel-dsr-bonfire-menu");
+        for (int d = 0; d < item; d++) {
+            GamePadPress(0x0002);  // down
+            Sleep(250);
+        }
+        GamePadPress(0x1000);
+        if (WaitUntil([] { return entry::TravelMenuOpen(); }, 3000)) {
+            t.Report("dsr: the bonfire menu's item %d opened the Warp menu", item + 1);
+            return true;
+        }
+        char shot[40];
+        snprintf(shot, sizeof(shot), "travel-dsr-item-%d", item + 1);
+        t.TakeShot(shot);
+        t.Report("dsr: the bonfire menu's item %d is not Warp", item + 1);
+        for (int b = 0; b < 3 && ClassBusy("FrpgMenuDlgTalk"); b++) {
+            GamePadPress(0x2000);
+            Sleep(1500);
+        }
+        Sleep(2500);  // standing up
+    }
+    t.Report("dsr: no item of the bonfire menu opened the Warp menu (no Lordvessel for this character?)");
+    return false;
+}
+
+// DS2's bonfire menu: A sits down, its first item is Travel, A opens the list of areas, A an area's bonfires.
+// [selftest] travel_probe = 1: no travel class is watched yet, so this boot finds one. It walks world, bonfire menu,
+// area list, bonfire list, area list (B), bonfire menu (B), area list (A) for 4 s each, keeps the class slots that ran
+// in every list window and in none of the others, and picks the steadiest (PickTravelSignal, behind the travel latch).
+// It leaves the menu on the bonfire menu either way.
+static bool ProbeDs2TravelSignal(selftest::Session& t) {
+    struct Window {
+        const char* what;
+        bool list;
+        std::vector<entry::ClassCounts> start, end;
+    };
+    Window w[7] = {{"world", false}, {"bonfire menu", false}, {"area list", true}, {"bonfire list", true},
+                   {"area list (B)", true}, {"bonfire menu (B)", false}, {"area list (A)", true}};
+    const WORD before[7] = {0, 0x1000, 0x1000, 0x1000, 0x2000, 0x2000, 0x1000};
+    for (int i = 0; i < 7 && !ShuttingDown(); i++) {
+        if (before[i]) {
+            GamePadPress(before[i]);
+            Sleep(i == 1 ? 3500 : 1500);  // sitting down takes longer
+        }
+        w[i].start = entry::Counters();
+        Sleep(4000);
+        w[i].end = entry::Counters();
+        char shot[40];
+        snprintf(shot, sizeof(shot), "travel-ds2-probe-%d", i);
+        t.TakeShot(shot);
+    }
+    struct Pick {
+        std::string name;
+        int slot;
+        uint64_t least;
+    };
+    std::vector<Pick> picks;
+    for (size_t c = 0; c < w[0].end.size(); c++) {
+        for (size_t s = 0; s < w[0].end[c].calls.size(); s++) {
+            if (s == 0) continue;  // the destructor
+            bool ok = true;
+            uint64_t least = UINT64_MAX;
+            std::string line;
+            for (auto& win : w) {
+                if (c >= win.end.size() || c >= win.start.size()) {
+                    ok = false;
+                    break;
+                }
+                uint64_t n = win.end[c].calls[s] - win.start[c].calls[s];
+                line += " " + std::to_string(n);
+                if (win.list ? n == 0 : n != 0) ok = false;
+                if (win.list) least = std::min(least, n);
+            }
+            if (line.find_first_not_of(" 0") != std::string::npos)
+                t.Report("ds2 probe %s slot %zu:%s", w[0].end[c].name.c_str(), s, line.c_str());
+            if (ok) picks.push_back({w[0].end[c].name, static_cast<int>(s), least});
+        }
+    }
+    t.Report("ds2 probe: %zu class slot(s) ran only while the travel list was up (windows: world, bonfire menu, area "
+             "list, bonfire list, area list, bonfire menu, area list)", picks.size());
+    // Back to the bonfire menu.
+    GamePadPress(0x2000);
+    Sleep(1500);
+    if (picks.empty()) return false;
+    std::sort(picks.begin(), picks.end(), [](const Pick& a, const Pick& b) { return a.least > b.least; });
+    for (size_t i = 0; i < picks.size() && i < 8; i++)
+        t.Report("ds2 probe candidate %s slot %d (at least %llu calls a list window)", picks[i].name.c_str(), picks[i].slot,
+                 (unsigned long long)picks[i].least);
+    t.Report("ds2 probe PICK %s slot %d", picks[0].name.c_str(), picks[0].slot);
+    return entry::PickTravelSignal(picks[0].name, picks[0].slot);
+}
+
+static bool TravelProbeWanted() {
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"}) {
+        int v = static_cast<int>(GetPrivateProfileIntW(L"selftest", L"travel_probe", -1, SiblingPath(file).c_str()));
+        if (v >= 0) return v == 1;
+    }
+    return false;
+}
+
+// The cross-game travel pages over the game's own Travel menu ([selftest] travel = 1, travel_tabs.h): open the menu
+// (DS3: the overlay's same-game opener; DSR: sit at the bonfire the boot warped to and find Warp; DS2: sit, Travel, after
+// the probe above when asked for), check that it reads open and that the tabs show, page through DS1 / DS2 / DS3 with
+// RB (the pad as only dscboot reads it, so the game sees nothing) with a screenshot of each page, and close it with B.
+// Never picks a bonfire: no trip is made.
 static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
     selftest::Session t("travel_tabs: selftest", L"travel-tabs.txt");
     int pass = 0, fail = 0;
@@ -1551,39 +1675,57 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         return ok;
     };
     t.Report("start (%s, game window %p)", GameName(g_game), g_hwnd);
-    if (g_game != GameId::Ds3) {
-        t.Report("skipped: the Travel menu opener is DS3's (DSR follows with a scripted warp and input)");
-        t.Finish();
-        return 0;
-    }
     travel_tabs::ForceCrossModeForTest();
-    g_pendingTravelMenu = true;
-    if (!check(WaitUntil([] { return entry::TravelMenuOpen(); }, 6000), "the Travel menu opens and reads open (TravelMenuOpen)")) {
-        t.Report("RESULT FAIL: %d passed, %d failed", pass, fail + 1);
+    const char* own = g_game == GameId::Dsr ? "dsr" : g_game == GameId::Ds2 ? "ds2" : "ds3";
+    bool opened = false;
+    if (g_game == GameId::Ds3) {
+        g_pendingTravelMenu = true;
+        opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 6000);
+    } else if (g_game == GameId::Dsr) {
+        opened = OpenDsrWarpMenu(t);
+    } else if (g_game == GameId::Ds2) {
+        if (TravelProbeWanted()) {
+            if (!ProbeDs2TravelSignal(t)) t.Report("ds2: the probe picked no travel signal");
+        } else {
+            GamePadPress(0x1000);  // A: rest at the bonfire
+            Sleep(3500);
+        }
+        t.TakeShot("travel-ds2-bonfire-menu");
+        GamePadPress(0x1000);  // A: Travel
+        opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 4000);
+    }
+    if (!check(opened, "the Travel menu opens and reads open (TravelMenuOpen)")) {
+        t.Report("RESULT FAIL: %d passed, %d failed", pass, fail);
         t.Finish();
         return 0;
     }
     check(WaitUntil([] { return travel_tabs::Showing(); }, 3000), "the DS1 / DS2 / DS3 tabs show over it");
-    check(travel_tabs::PageGame() == "ds3", "it opens on DS3's own page");
-    t.TakeShot("travel-01-ds3");
-    const char* expect[3] = {"dsr", "ds2", "ds3"};
+    char what[96];
+    snprintf(what, sizeof(what), "it opens on %s's own page", own);
+    check(travel_tabs::PageGame() == own, what);
+    char shot[32];
+    snprintf(shot, sizeof(shot), "travel-01-%s", own);
+    t.TakeShot(shot);
+    // RB walks the pages in their order (DS1, DS2, DS3, wrapping) from the game's own, back to it on the third.
+    const char* pages[3] = {"dsr", "ds2", "ds3"};
+    int home = g_game == GameId::Dsr ? 0 : g_game == GameId::Ds2 ? 1 : 2;
     for (int i = 0; i < 3; i++) {
+        const char* expect = pages[(home + 1 + i) % 3];
         xinput::SetTestRealButtons(0x0200);  // RB
         Sleep(200);
         xinput::SetTestRealButtons(0);
         Sleep(400);
-        char what[96];
-        snprintf(what, sizeof(what), "RB pages to %s", expect[i]);
-        check(travel_tabs::PageGame() == expect[i], what);
-        char shot[32];
-        snprintf(shot, sizeof(shot), "travel-%02d-%s", i + 2, expect[i]);
+        snprintf(what, sizeof(what), "RB pages to %s", expect);
+        check(travel_tabs::PageGame() == expect, what);
+        snprintf(shot, sizeof(shot), "travel-%02d-%s", i + 2, expect);
         if (i < 2) t.TakeShot(shot);
         if (i < 2) {
-            snprintf(what, sizeof(what), "on the %s page the game's own input is held back", expect[i]);
+            snprintf(what, sizeof(what), "on the %s page the game's own input is held back", expect);
             check(xinput::GameBlocked() && gamegate::Closed(), what);
         }
     }
-    check(WaitUntil([] { return !xinput::GameBlocked() && !gamegate::Closed(); }, 1500), "back on DS3's own page the game has its input");
+    snprintf(what, sizeof(what), "back on %s's own page the game has its input", own);
+    check(WaitUntil([] { return !xinput::GameBlocked() && !gamegate::Closed(); }, 1500), what);
     // B on the game's own page closes its menu (the game reads it; a press or two, as the game wants).
     for (int i = 0; i < 3 && entry::TravelMenuOpen(); i++) {
         GamePadPress(0x2000);

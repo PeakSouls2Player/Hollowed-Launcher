@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <string>
+#include <vector>
 
 #include "games.h"
 
@@ -21,7 +22,11 @@ namespace autoboot {
 //   ds3_travel_classes / dsr_travel_classes / ds2_travel_classes   the game's own bonfire travel menu, watched the same
 //                         way (DS3 WarpSelectDialog@AppMenu, DSR FrpgMenuDlgWarp@NS_FRPG; DS2 none yet: its
 //                         FeGroupTestBonfireTransition* classes are in ds2_probe until a slot run picks one)
-//   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1 (DS2: the in-game menu's Fe*
+//   ds3_travel_slots / dsr_travel_slots / ds2_travel_slots   only these slots of the travel classes count (empty:
+//                         all but ignore_slots)
+//   ds3_travel_latch / dsr_travel_latch / ds2_travel_latch = 0   1: the travel signal opens only within 3 s of a
+//                         confirm (pad A, Enter or E) our hooks saw, and closes when the signal itself does
+//   ds3_probe / dsr_probe / ds2_probe        extra classes only logged with probe = 1 (DS2: the in-game menu's Fe*
 //                         scenes and groups, for the slot that runs only while the menu is up: scratch pickslot.ps1)
 //   ds2_field = ctx       DS2 only, off by default: the start menu is open while [FeSceneInGameMenu + 0x18] + 0x1C is 0
 //                         and + 0x20 is set; off at once on the menu's own close input (pad B / START, Esc), and
@@ -51,6 +56,8 @@ struct Config {
     std::string ignoreSlots = "0";
     std::string onlySlots;  // <game>_slots: only these vtable slots count (empty: all but ignore_slots)
     bool latch = false;     // <game>_latch = 1: open only after a START (or Esc) our hooks saw (MenuOpen)
+    std::string travelSlots;   // <game>_travel_slots: only these slots of the travel classes count
+    bool travelLatch = false;  // <game>_travel_latch = 1: the travel menu opens only after a confirm our hooks saw
     DWORD holdMs = 250;
     float x = -1, y = -1;  // < 0: the game's own place (plate::DefaultAnchor)
 };
@@ -77,6 +84,18 @@ bool IsOpen();
 bool TravelMenuOpen();
 // Render thread, every frame in the world.
 void TravelTick(ULONGLONG now);
+
+// Every watched class's calls per vtable slot so far (probe classes too), for the self-tests' own probe rounds.
+struct ClassCounts {
+    std::string name;
+    std::vector<uint64_t> calls;
+};
+std::vector<ClassCounts> Counters();
+// The calls so far on the watched classes whose RTTI name starts with prefix (0: none watched).
+uint64_t ClassCalls(const std::string& prefix);
+// The travel self-test's own probe picked the travel menu's signal ([selftest] travel_probe = 1, DS2): from now on
+// only that slot of that watched class counts for TravelMenuOpen, behind the travel latch. False: not watched.
+bool PickTravelSignal(const std::string& name, int slot);
 
 // A start menu class is watched for this game (none: no plate, the pad entry is off; F1 still opens the launcher).
 bool HasSignal();

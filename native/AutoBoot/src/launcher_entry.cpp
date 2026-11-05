@@ -54,14 +54,17 @@ const char* DefaultTravel(GameId game) {
 const char* DefaultProbe(GameId game) {
     switch (game) {
         case GameId::Ds3: return "FrpgMenuDlgStartTab@NS_SPRJ,EquipTopMenuWindow@AppMenu,PlayerStatusMenu@AppMenu,FrpgMenuDlgWarp@NS_SPRJ,FrpgMenuDlgWarpPlate@NS_SPRJ";
-        case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgWarpPlate@NS_FRPG";
+        case GameId::Dsr: return "FrpgMenuDlgTab@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG,FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgWarpPlate@NS_FRPG,"
+                                   // The bonfire menu is a talk list (the travel self-test sits down and finds Warp).
+                                   "FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgYesNoMsgbox@NS_FRPG";
         // DS2: the in-game menu's scenes and groups (RTTI, DarkSoulsII.exe 2026-11-04). FeGroupInGameTopSelect is the
         // start menu's top list; the Bg scenes draw behind it; the cursor scene follows the selection.
         case GameId::Ds2:
             return "FeSceneInGameMenu,FeGroupInGameMenuEquipTop,FeGroupInGameTopSelect,FeSceneInGameMenuBg,"
                    "FeGroupInGameMenuOnBg,FeSceneCommonCursor,FeSceneInGameMenuBase,FeSceneInGame,"
                    // The bonfire menu and its travel list, for the cross-game travel pages.
-                   "FeGroupTestBonfireTransitionList,FeGroupTestBonfireTransitionTop,FeSceneTestBonfire,FeGroupTestBonfireTop";
+                   "FeGroupTestBonfireTransitionList,FeGroupTestBonfireTransitionTop,FeSceneTestBonfire,FeGroupTestBonfireTop,"
+                   "FeGroupTestBonfireTransitionBase,FeOperatorTestBonfire";
         default: return "";
     }
 }
@@ -123,6 +126,7 @@ struct Watched {
 std::vector<Watched*> g_watched;
 std::set<int> g_ignore;
 std::set<int> g_only;  // <game>_slots (empty: every slot but g_ignore)
+std::set<int> g_travelOnly;  // <game>_travel_slots (empty: every slot but g_ignore)
 std::atomic<bool> g_installed{false};  // Install ran (guard)
 std::atomic<bool> g_ready{false};      // g_watched is complete: the render thread may read it
 
@@ -301,6 +305,8 @@ const Config& Settings(GameId game) {
     const bool ds2 = game == GameId::Ds2;
     c.onlySlots = IniString((key + L"_slots").c_str(), ds2 ? "34" : "");
     c.latch = IniString((key + L"_latch").c_str(), ds2 ? "1" : "0") == "1";
+    c.travelSlots = IniString((key + L"_travel_slots").c_str(), "");
+    c.travelLatch = IniString((key + L"_travel_latch").c_str(), "0") == "1";
     c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
     // Where the plate goes: each game's own place next to its menu (entry_plate.h) unless x / y say otherwise.
@@ -437,6 +443,7 @@ void Install(GameId game) {
     }
     for (const auto& s : Split(c.ignoreSlots)) g_ignore.insert(atoi(s.c_str()));
     for (const auto& s : Split(c.onlySlots)) g_only.insert(atoi(s.c_str()));
+    for (const auto& s : Split(c.travelSlots)) g_travelOnly.insert(atoi(s.c_str()));
     auto image = MainModule();
     if (!image.base) return;
     auto regions = ImageRegions(image);
@@ -586,6 +593,37 @@ bool IsOpen() { return g_wasOpen.load(); }
 
 // The travel menu: the same activity rule as the start menu's counters (MenuOpen), with its own state.
 std::atomic<bool> g_travelOpen{false};
+// PickTravelSignal: one slot of one class, set by the self-test thread, read by the render thread.
+std::atomic<Watched*> g_travelPick{nullptr};
+std::atomic<int> g_travelPickSlot{-1};
+
+// <game>_travel_latch = 1: the travel signal counts only from a confirm (pad A, Enter or E) our hooks saw while it was
+// closed, within 3 s (the game's list opens a moment after the press that chose Travel), until the signal closes.
+bool TravelLatched(bool raw, ULONGLONG now) {
+    if (!g_config.travelLatch && !g_travelPick.load()) return raw;
+    static WORD lastPad = 0;
+    static bool lastKey = false, open = false;
+    static ULONGLONG armedAt = 0;
+    xinput::Pad pad = xinput::LastRealPad();
+    WORD held = (pad.connected ? pad.buttons : 0) | xinput::FakeButtons();
+    bool key = keyboard::GameHasFocus() && ((GetAsyncKeyState(VK_RETURN) & 0x8000) || (GetAsyncKeyState('E') & 0x8000));
+    bool press = ((held & ~lastPad) & 0x1000) || (key && !lastKey);
+    lastPad = held;
+    lastKey = key;
+    if (open && !raw) {
+        open = false;
+        Log("launcher_entry: travel latch closed (the signal closed)");
+    } else if (!open && press) {
+        armedAt = now;
+    }
+    if (!open && raw && armedAt && now - armedAt < 3000) {
+        open = true;
+        armedAt = 0;
+        Log("launcher_entry: travel latch open (the signal followed a confirm)");
+    }
+    if (armedAt && now - armedAt >= 3000) armedAt = 0;
+    return open;
+}
 
 void TravelTick(ULONGLONG now) {
     if (!g_ready) return;
@@ -596,12 +634,19 @@ void TravelTick(ULONGLONG now) {
         checked = true;
         for (auto* w : g_watched) any = any || w->travel;
     }
-    if (!any) return;
+    Watched* pick = g_travelPick.load();
+    if (!any && !pick) return;
     uint64_t total = 0;
-    for (auto* w : g_watched)
-        if (w->travel)
-            for (int i = 0; i < w->slots; i++)
-                if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+    if (pick) {
+        int slot = g_travelPickSlot.load();
+        if (slot >= 0 && slot < pick->slots) total = pick->counters[slot].load(std::memory_order_relaxed);
+    } else {
+        for (auto* w : g_watched)
+            if (w->travel)
+                for (int i = 0; i < w->slots; i++)
+                    if (g_travelOnly.empty() ? !g_ignore.count(i) : g_travelOnly.count(i) != 0)
+                        total += w->counters[i].load(std::memory_order_relaxed);
+    }
     if (total != lastTotal) {
         if (now - lastActive >= g_config.holdMs) activeSince = now;
         lastTotal = total;
@@ -613,11 +658,43 @@ void TravelTick(ULONGLONG now) {
         Log("launcher_entry: travel menu signal quiet in the world; trusted");
     }
     bool stuck = active && now - activeSince > 600000;
-    bool open = quietSeen && active && !stuck;
+    bool open = TravelLatched(quietSeen && active && !stuck, now);
     if (open != g_travelOpen.exchange(open)) Log("launcher_entry: travel menu %s", open ? "open" : "closed");
 }
 
 bool TravelMenuOpen() { return g_travelOpen.load(); }
+
+std::vector<ClassCounts> Counters() {
+    std::vector<ClassCounts> out;
+    if (!g_ready) return out;
+    for (auto* w : g_watched) {
+        ClassCounts c;
+        c.name = w->name;
+        for (int i = 0; i < w->slots; i++) c.calls.push_back(w->counters[i].load(std::memory_order_relaxed));
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+bool PickTravelSignal(const std::string& name, int slot) {
+    if (!g_ready) return false;
+    for (auto* w : g_watched) {
+        if (w->name != name || slot < 0 || slot >= w->slots) continue;
+        g_travelPickSlot = slot;
+        g_travelPick = w;
+        Log("launcher_entry: travel menu signal picked: %s slot %d, behind the travel latch", name.c_str(), slot);
+        return true;
+    }
+    return false;
+}
+
+uint64_t ClassCalls(const std::string& prefix) {
+    uint64_t total = 0;
+    for (const auto& c : Counters())
+        if (c.name.compare(0, prefix.size(), prefix) == 0)
+            for (auto n : c.calls) total += n;
+    return total;
+}
 
 bool HasSignal() {
     if (FakeMenu()) return true;
