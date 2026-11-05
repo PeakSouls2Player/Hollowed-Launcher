@@ -531,12 +531,13 @@ public sealed class NpcDisplayMasks
 {
     readonly Dictionary<int, HashSet<int>> _byChr = new();
 
+    readonly Dictionary<int, HashSet<int>> _byRow = new();
+
     public NpcDisplayMasks(PARAM npcParam)
     {
         foreach (var row in npcParam.Rows.OrderBy(r => r.ID))
         {
             int chr = row.ID / 100;
-            if (_byChr.ContainsKey(chr)) continue;
             var shown = new HashSet<int>();
             bool any = false;
             foreach (var c in row.Cells)
@@ -546,11 +547,16 @@ public sealed class NpcDisplayMasks
                 any = true;
                 if (Convert.ToInt32(c.Value) != 0) shown.Add(g);
             }
-            if (any) _byChr[chr] = shown;
+            if (!any) continue;
+            _byRow[row.ID] = shown;
+            _byChr.TryAdd(chr, shown);
         }
     }
 
     public IReadOnlySet<int>? Visible(int chr) => _byChr.GetValueOrDefault(chr);
+
+    /// <summary>The groups one NpcParam row shows (Champion Gundyr, 511100, against Iudex Gundyr's 511000).</summary>
+    public IReadOnlySet<int>? VisibleForRow(int npcId) => _byRow.GetValueOrDefault(npcId);
 
     /// <summary>DS3's NpcParam from a regulation (Data0.bdt), laid out by data/ref/paramdefs/DS3/NpcParam.xml.</summary>
     public static NpcDisplayMasks? FromDs3Regulation(string regulation, string paramdefDir)

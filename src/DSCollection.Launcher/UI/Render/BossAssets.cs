@@ -76,6 +76,22 @@ public static class BossAssets
     /// </summary>
     public static Task<BossModel?> LoadChrAsync(Game game, string chr) => Loaded.GetOrAdd($"{game}|chr:{chr}", () => Task.FromResult(LoadChr(game, chr)));
 
+    /// <summary><see cref="LoadChrAsync"/> for one NpcParam row's look (<see cref="ChrForNpc"/>).</summary>
+    public static Task<BossModel?> LoadNpcAsync(Game game, string chr, int npcId) =>
+        Loaded.GetOrAdd($"{game}|npc:{npcId}:{chr}", () => Task.FromResult(LoadChr(game, ChrForNpc(game, chr, npcId))));
+
+    static readonly Lazy<NpcDisplayMasks?> Ds3Masks = new(() => LauncherSettings.Load().ResolveDs3Regulation() is { } reg
+        && DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs", "DS3")) is { } defs ? Try(() => NpcDisplayMasks.FromDs3Regulation(reg, defs)) : null,
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>
+    /// A chr as one NpcParam row shows it, as a models.tsv entry: "c5110[3,4,6,...]" for Champion Gundyr (511100), who
+    /// shares Iudex Gundyr's model without the Pus of Man. The bare chr when the row is unknown (DSR, DS2, no data).
+    /// Reads the regulation on first use: call off the main thread.
+    /// </summary>
+    public static string ChrForNpc(Game game, string chr, int npcId) =>
+        game == Game.Ds3 && Ds3Masks.Value?.VisibleForRow(npcId) is { } groups ? $"{chr}[{string.Join(",", groups.OrderBy(g => g))}]" : chr;
+
     /// <summary>The stage's starting turn (radians) for a chr's pose.</summary>
     public static float PoseViewYaw(Game game, string chr) => Models.Value.PoseViewYaw(game, chr) * MathF.PI / 180f;
 
