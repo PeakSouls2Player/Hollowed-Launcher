@@ -99,6 +99,8 @@ static Config LoadConfig() {
     if (!pipe.empty()) c.pipeName = std::wstring(pipe.begin(), pipe.end());
     wchar_t dir[MAX_PATH] = {};
     GetPrivateProfileStringW(L"overlay", L"font_dir", L"", dir, MAX_PATH, SiblingPath(L"dscboot.ini").c_str());
+    // A test boot (not Collection play) may name the launcher's fonts in dscboot-local.ini instead.
+    if (!dir[0]) GetPrivateProfileStringW(L"overlay", L"font_dir", L"", dir, MAX_PATH, SiblingPath(L"dscboot-local.ini").c_str());
     c.fontDir = dir;
     c.mode = IniString(L"mode", "auto");
     c.borderless = IniInt(L"borderless", 1) != 0;
@@ -230,7 +232,6 @@ static ImFont* g_bodyFont = nullptr;
 static ImFont* g_titleFont = nullptr;  // Cinzel: titles, tabs, game names
 static ImFont* g_plateFont = nullptr;  // EB Garamond at the start menu entry's size (entry_plate.h)
 static ID3D11ShaderResourceView* g_sunTexture = nullptr;  // the launcher's sun, on the start menu entry
-static float g_uiScale = 1.0f;  // the screen height / 1080, as the fonts were loaded
 
 static void ApplyStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
@@ -302,7 +303,9 @@ static void LoadFonts(ImGuiIO& io, float scale) {
     if (!dir.empty()) {
         g_bodyFont = add(dir + L"\\EBGaramond.ttf", 23.0f);
         g_titleFont = add(dir + L"\\Cinzel.ttf", 19.0f);
-        g_plateFont = add(dir + L"\\EBGaramond.ttf", 30.0f);
+        // Rasterised large: the plate and the travel pages size their text from the screen they draw on, which can be
+        // larger than the window the fonts were made for (DS2 slot 2026-11-05: made at 720 lines, drawn at 1440).
+        g_plateFont = add(dir + L"\\EBGaramond.ttf", 60.0f);
     }
     if (!g_bodyFont) {
         wchar_t win[MAX_PATH];
@@ -339,7 +342,6 @@ static bool InitImGui(IDXGISwapChain* chain) {
     GetClientRect(g_hwnd, &rc);
     float scale = rc.bottom > 0 ? rc.bottom / 1080.0f : 1.0f;
     if (scale < 0.8f) scale = 0.8f;
-    g_uiScale = scale;
     LoadFonts(io, scale);
     ApplyStyle();
     ImGui::GetStyle().ScaleAllSizes(scale);
@@ -717,7 +719,7 @@ static void DrawEntry() {
     plate::Fonts fonts;
     fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
     ImVec4 r = plate::Draw(ImGui::GetForegroundDrawList(), g_game, ImVec2(io.DisplaySize.x * x, io.DisplaySize.y * y),
-                           ImVec2(a.pivotX, a.pivotY), g_uiScale, cfg.padButton, fonts,
+                           ImVec2(a.pivotX, a.pivotY), io.DisplaySize.y / 1080.0f, cfg.padButton, fonts,
                            reinterpret_cast<ImTextureID>(g_sunTexture));
     // Display size is the back buffer; the window's client area is what clicks are measured in.
     RECT rc{};
@@ -957,7 +959,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 plate::Fonts fonts;
                 fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
                 std::lock_guard<std::mutex> lock(g_modelMutex);
-                travel_tabs::Draw(*g_model, fonts, g_uiScale, ImGui::GetIO().DisplaySize);
+                travel_tabs::Draw(*g_model, fonts, ImGui::GetIO().DisplaySize.y / 1080.0f, ImGui::GetIO().DisplaySize);
             }
             if (photoOn) photo::Draw(photoBack);
             if (hud) {

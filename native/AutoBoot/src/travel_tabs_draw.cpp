@@ -23,7 +23,7 @@ void Centred(ImDrawList* dl, ImFont* font, float size, float x0, float x1, float
 }  // namespace
 
 void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
-    const float base = font->FontSize;  // the plate font: 30 px at 1080 lines
+    const float base = 30.0f * scale;  // the plate font's design size: 30 px at 1080 lines
 
     // The strip, in the host game's look: its header piece if the cache has one, else its panel.
     {

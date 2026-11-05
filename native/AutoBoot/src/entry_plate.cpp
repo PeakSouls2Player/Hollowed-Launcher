@@ -121,7 +121,7 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
             ImTextureID sun) {
     const Look look = LookFor(game);
     ImFont* font = fonts.body ? fonts.body : ImGui::GetFont();
-    const float fs = font->FontSize;
+    const float fs = 30.0f * scale;  // the design size, whatever size the font was rasterised at
     const float small = fs * 0.66f;
     const char* label = "Open Launcher";
     const char* letter = padButton == 0x0080 ? "R" : "L";
