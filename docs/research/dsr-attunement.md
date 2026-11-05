@@ -150,3 +150,11 @@ way to attune a port.
 | Vanilla sortIds are unique except -1 (3710-3740, 4530) and 3301 (5500, 5710) | same | OBSERVED |
 | The list is keyed by sortId (a sortId -> row map that keeps the vanilla row, then a held check on that row's id) | fits p11-p13: every listed spell has a sortId of its own, every hidden one shares one; p11 hid the ports although their vanilla partners were not held, which a plain de-duplication would not do | INFERRED |
 | No exe patch planned: a param-only test is cheaper (unique sortIds for the ports, e.g. 3400+ free values, in a test source) and needs one boot | | plan |
+
+### Kit boot p14: sortId refuted
+
+Test source with a unique sortId (Magic and goods) for every port and copy 3005 (GearPort DsrSortIds), copy 3950 left at
+3001; kit dsrkit-e (writer-made). The test source was in effect (inventory: "Soul Arrow 3005" / "Soul Arrow 3950" names from
+it). Attune Magic's list again held only the six vanilla spells: no port, no 3005 (p14 shots 03-a..i, 10). So the key is not
+sortId either (OBSERVED). Refuted so far: goods refId/magicId, EquipMtrlSetParam rows, sortId, texts. Left: the exe's list
+builder (UNKNOWN); the save writer stays the way to attune ports. GearPort's prepared sortid-change.patch is not applied.
