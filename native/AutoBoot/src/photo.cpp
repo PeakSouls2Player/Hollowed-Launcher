@@ -90,9 +90,9 @@ float3 Grade(int m, float3 c) {
     float3 g = c;
     if (m == 1) g = l.xxx;
     else if (m == 2) g = float3(dot(c, float3(0.393, 0.769, 0.189)), dot(c, float3(0.349, 0.686, 0.168)), dot(c, float3(0.272, 0.534, 0.131)));
-    else if (m == 3) { float n = saturate((l - 0.5) * 1.6 + 0.5); n = n * n * (3.0 - 2.0 * n); g = n.xxx; }
+    else if (m == 3) { float n = saturate((pow(l, 0.75) - 0.03) / 0.65); n = n * n * (3.0 - 2.0 * n); g = n.xxx; }
     else if (m == 4) g = lerp(c, l.xxx, 0.35) * 0.85 + float3(0.10, 0.09, 0.08);
-    else if (m == 5) g = c * float3(1.10, 1.00, 0.82) + float3(0.03, 0.015, 0.0);
+    else if (m == 5) g = c * float3(1.18, 1.00, 0.76) + float3(0.04, 0.015, 0.0);
     else if (m == 6) g = lerp(c, l.xxx, 0.2) * float3(0.88, 0.98, 1.12);
     else if (m == 7) {
         float3 o = l < 0.5 ? 2.0 * c * l : 1.0 - 2.0 * (1.0 - c) * (1.0 - l);
@@ -124,7 +124,7 @@ void GradeCpu(int m, float strength, const float in[3], float out[3]) {
             g[2] = c[0] * 0.272f + c[1] * 0.534f + c[2] * 0.131f;
             break;
         case 3: {
-            float n = Sat((l - 0.5f) * 1.6f + 0.5f);
+            float n = Sat((std::pow(l, 0.75f) - 0.03f) / 0.65f);
             n = n * n * (3.0f - 2.0f * n);
             g[0] = g[1] = g[2] = n;
             break;
@@ -135,7 +135,7 @@ void GradeCpu(int m, float strength, const float in[3], float out[3]) {
             break;
         }
         case 5: {
-            const float mul[3] = {1.10f, 1.00f, 0.82f}, add[3] = {0.03f, 0.015f, 0.0f};
+            const float mul[3] = {1.18f, 1.00f, 0.76f}, add[3] = {0.04f, 0.015f, 0.0f};
             for (int i = 0; i < 3; i++) g[i] = c[i] * mul[i] + add[i];
             break;
         }
