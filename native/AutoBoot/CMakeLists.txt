@@ -43,6 +43,7 @@ add_library(dscboot SHARED
   src/menu_style.cpp
   src/travel_tabs.cpp
   src/travel_tabs_draw.cpp
+  src/view_scale.cpp
   src/travel_tabs_model.cpp
   src/launcher_entry.cpp
   src/memory.cpp

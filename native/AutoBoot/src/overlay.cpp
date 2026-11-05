@@ -35,6 +35,7 @@
 #include "shutdown.h"
 #include "travel_tabs.h"
 #include "menu_style.h"
+#include "view_scale.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -175,6 +176,23 @@ static WNDPROC g_wndProc = nullptr;
 static bool g_imguiReady = false;
 static bool g_imguiFailed = false;
 static IDXGISwapChain* g_swapChain = nullptr;
+static ViewScale g_view;              // this frame's client area and back buffer (view_scale.h)
+static unsigned g_mappedMouseId = 0;  // MapQueuedMouse
+
+static ViewScale CurrentView(IDXGISwapChain* chain) {
+    ViewScale v;
+    DXGI_SWAP_CHAIN_DESC sd{};
+    if (SUCCEEDED(chain->GetDesc(&sd))) {
+        v.bufferW = static_cast<float>(sd.BufferDesc.Width);
+        v.bufferH = static_cast<float>(sd.BufferDesc.Height);
+    }
+    RECT rc{};
+    if (g_hwnd && GetClientRect(g_hwnd, &rc)) {
+        v.clientW = static_cast<float>(rc.right);
+        v.clientH = static_cast<float>(rc.bottom);
+    }
+    return v;
+}
 
 static bool IsInputMessage(UINT msg) {
     return (msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) ||
@@ -337,10 +355,12 @@ static bool InitImGui(IDXGISwapChain* chain) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
 
-    // Size the text to the game's resolution: 20 px at 1080p.
+    // Size the text to the game's resolution: 20 px at 1080p. The resolution is the back buffer's, which can be below
+    // the window's (DSR at 1080 lines in a 1440-line window made its fonts at 1.33).
     RECT rc{};
     GetClientRect(g_hwnd, &rc);
-    float scale = rc.bottom > 0 ? rc.bottom / 1080.0f : 1.0f;
+    UINT lines = desc.BufferDesc.Height ? desc.BufferDesc.Height : static_cast<UINT>(rc.bottom);
+    float scale = lines > 0 ? lines / 1080.0f : 1.0f;
     if (scale < 0.8f) scale = 0.8f;
     LoadFonts(io, scale);
     ApplyStyle();
@@ -377,7 +397,8 @@ static bool InitImGui(IDXGISwapChain* chain) {
     }
     photo::Init(g_device, g_context);
     CreateTarget(chain);
-    Log("overlay: drawing on hwnd=%p (%ldx%ld), font scale %.2f", g_hwnd, rc.right, rc.bottom, scale);
+    Log("overlay: drawing on hwnd=%p (client %ldx%ld, buffer %ux%u), font scale %.2f", g_hwnd, rc.right, rc.bottom,
+        desc.BufferDesc.Width, desc.BufferDesc.Height, scale);
     return true;
 }
 
@@ -722,16 +743,10 @@ static void DrawEntry() {
                            ImVec2(a.pivotX, a.pivotY), io.DisplaySize.y / 1080.0f, cfg.padButton, fonts,
                            reinterpret_cast<ImTextureID>(g_sunTexture));
     // Display size is the back buffer; the window's client area is what clicks are measured in.
-    RECT rc{};
-    float sx = 1, sy = 1;
-    if (g_hwnd && GetClientRect(g_hwnd, &rc) && io.DisplaySize.x > 0 && io.DisplaySize.y > 0) {
-        sx = rc.right / io.DisplaySize.x;
-        sy = rc.bottom / io.DisplaySize.y;
-    }
-    g_entryLeft = static_cast<int>(r.x * sx);
-    g_entryTop = static_cast<int>(r.y * sy);
-    g_entryRight = static_cast<int>(r.z * sx);
-    g_entryBottom = static_cast<int>(r.w * sy);
+    g_entryLeft = static_cast<int>(g_view.ClientX(r.x));
+    g_entryTop = static_cast<int>(g_view.ClientY(r.y));
+    g_entryRight = static_cast<int>(g_view.ClientX(r.z));
+    g_entryBottom = static_cast<int>(g_view.ClientY(r.w));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -951,12 +966,11 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             // What we draw into is the back buffer, which can be smaller than the window's client area the Win32 backend
             // measured (DS3 slot 2026-11-05: a 1920x1080 buffer in a 2560x1440 window once the launcher adopted it; the
             // plate drew 0.13 of the screen low and the travel page off the bottom). Lay out in the buffer's pixels;
-            // clicks are mapped back to the client area where they are tested (DrawEntry).
-            {
-                DXGI_SWAP_CHAIN_DESC sd{};
-                if (SUCCEEDED(chain->GetDesc(&sd)) && sd.BufferDesc.Width && sd.BufferDesc.Height)
-                    io.DisplaySize = ImVec2(static_cast<float>(sd.BufferDesc.Width), static_cast<float>(sd.BufferDesc.Height));
-            }
+            // clicks are mapped back to the client area where they are tested (DrawEntry), and the panel's mouse
+            // positions from the client area into the buffer.
+            g_view = CurrentView(chain);
+            if (g_view.bufferW > 0 && g_view.bufferH > 0) io.DisplaySize = ImVec2(g_view.bufferW, g_view.bufferH);
+            MapQueuedMouse(g_view, g_mappedMouseId);
             ImGui::NewFrame();
             {
                 std::lock_guard<std::mutex> lock(g_modelMutex);
