@@ -190,7 +190,7 @@ public partial class PartyLineup : VBoxContainer
         if (_views.TryGetValue(seat.Id, out var have) && have.Key == key) return have.View;
         if (have.View != null) have.View.QueueFree();
         _shown.Remove(seat.Id);
-        var view = new CharacterView { Showcase = true };
+        var view = new CharacterView { Showcase = true, ShowHint = false };
         _views[seat.Id] = (view, key);
         view.Ready += () =>
         {

@@ -73,7 +73,7 @@ public partial class PvpPage
         }
 
         // The stage: the boss in its attack pose, turning slowly.
-        _bossStage = new CharacterView { Showcase = true, CustomMinimumSize = new Vector2(0, 250), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _bossStage = new CharacterView { Showcase = true, ShowHint = false, CustomMinimumSize = new Vector2(0, 250), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var stage = _bossStage;
         stage.Ready += () =>
         {

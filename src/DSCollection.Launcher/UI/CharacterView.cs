@@ -44,6 +44,9 @@ public partial class CharacterView : SubViewportContainer
     int _pendingGeneration = -1;
     static bool _hintSeen;
 
+    /// <summary>False for small stages (lobby seats, boss cards): no "drag to turn" line, ever.</summary>
+    public bool ShowHint { get; set; } = true;
+
     /// <summary>Seconds after the viewer lets go before the idle turn starts again, and its speeds (radians a second).</summary>
     const float IdleResume = 4f, IdleSpeed = 0.35f, ShowcaseSpeed = 0.22f;
 
@@ -209,7 +212,7 @@ public partial class CharacterView : SubViewportContainer
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = 12, OffsetBottom = 32,
             MouseFilter = MouseFilterEnum.Ignore,
             Modulate = new Color(1, 1, 1, 0.55f),
-            Visible = !_hintSeen,
+            Visible = ShowHint && !_hintSeen,
         };
         AddChild(_hint);
 
@@ -784,7 +787,7 @@ public partial class CharacterView : SubViewportContainer
 
     void FadeIn()
     {
-        if (_hint != null && !_hintSeen) { _hint.Visible = true; _hint.Modulate = new Color(1, 1, 1, 0.55f); }
+        if (_hint != null && ShowHint && !_hintSeen) { _hint.Visible = true; _hint.Modulate = new Color(1, 1, 1, 0.55f); }
         HidePending();
         _fade?.Kill();
         if (!_showcase)
