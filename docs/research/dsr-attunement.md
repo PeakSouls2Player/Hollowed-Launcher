@@ -141,3 +141,12 @@ and a miracle from a writer-made save (left-hand and spell-switch keys from DSR'
 
 The menu's filter is still UNKNOWN; tracing its list builder in the exe is the next step. Until then the save writer is the
 way to attune a port.
+
+### Menu filter, offline (after p13)
+
+| Finding | Evidence | Label |
+|---|---|---|
+| Every hidden spell shares its sortId (Magic and goods) with a vanilla spell: all 107 GearPort ports (cloned from a template, sortId kept: Frozen Weapon 3010, Old Moonlight 3009, Floating Chaos 3032, Lightning Arrow 3066, ...) and both Soul Arrow copies (3001 = Soul Arrow's) | GearPort `row dsr Magic` / `EquipParamGoods` over 3000-5999 | OBSERVED |
+| Vanilla sortIds are unique except -1 (3710-3740, 4530) and 3301 (5500, 5710) | same | OBSERVED |
+| The list is keyed by sortId (a sortId -> row map that keeps the vanilla row, then a held check on that row's id) | fits p11-p13: every listed spell has a sortId of its own, every hidden one shares one; p11 hid the ports although their vanilla partners were not held, which a plain de-duplication would not do | INFERRED |
+| No exe patch planned: a param-only test is cheaper (unique sortIds for the ports, e.g. 3400+ free values, in a test source) and needs one boot | | plan |
