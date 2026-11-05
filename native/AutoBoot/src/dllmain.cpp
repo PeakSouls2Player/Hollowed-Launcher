@@ -24,6 +24,7 @@
 #include "casts.h"
 #include "gamecalls.h"
 #include "gamegate.h"
+#include "launcher_entry.h"
 #include "minimap.h"
 #include "overlay.h"
 #include "perfhud.h"
@@ -794,7 +795,14 @@ static DWORD WINAPI Run(LPVOID) {
     }
 
     xinput::SetFakeButtons(0);
-    xinput::SetPresent(false);
+    // The launcher entry self-test (overlay.cpp) presses the pad the game has known since its title screen, as a
+    // player's pad is: DSR 2026-11-05 (Steam's overlay in the process, no real pad) read START on a pad that left
+    // with the boot and came back for the test 30 times a press, and never opened its start menu (the title took the
+    // boot's presses on the same pad). The test lets it go when it ends.
+    if (entry::SelfTestWanted() && result == std::string("ok"))
+        Log("xinput: pad 0 stays connected for the launcher entry self-test");
+    else
+        xinput::SetPresent(false);
     embed::HoldFocusForBoot(false);
     gamegate::SetBootKeys(false);
     if (ds2ActiveWrites && !keyboard::GameHasFocus()) {
