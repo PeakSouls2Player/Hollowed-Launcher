@@ -1576,6 +1576,8 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         }
         if (viaMenu) {
             snprintf(what, sizeof(what), "round %d: the start menu opens (START) and the signal sees it", n);
+            char startWhat[160];
+            snprintf(startWhat, sizeof(startWhat), "%s", what);
             unsigned long creates0 = 0, refused0 = 0, creates1 = 0, refused1 = 0;
             entry::StartTabCreates(creates0, refused0);
             bool opened = openMenu();
@@ -1583,7 +1585,12 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
             if (g_game == GameId::Dsr)
                 t.Report("round %d: the game asked for its start menu %lu time(s), %lu got no dialog", n, creates1 - creates0,
                          refused1 - refused0);
-            if (!check(opened, what) && g_game == GameId::Dsr && entry::OpenGateWanted()) {
+            // DSR: a faked pad START is read by the game and never opens its start menu (2ca3dd8 run, 2026-11-05: 0 asks,
+            // 3/3 rounds; a real pad untested). With the menu key to fall back on, START is informational here: the
+            // round fails only if the key does not open the menu either (then START counts as failed too).
+            const bool startKnownIgnored = g_game == GameId::Dsr && menuKey;
+            if (opened || !startKnownIgnored) check(opened, what);
+            if (!opened && g_game == GameId::Dsr && entry::OpenGateWanted()) {
                 // [selftest] dsr_open_gate: START failed with the gate as the game has it; from now on the gate reads 0
                 // when the game asks for its start menu, so the rest is tested in the real menu.
                 entry::SetOpenGate(true);
@@ -1597,8 +1604,13 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
             }
             if (!opened) {
                 if (!menuKey) continue;
+                bool byKey = openMenuByKey();
+                if (startKnownIgnored) {
+                    if (byKey) t.Report("round %d: pad START ignored by DSR world, known (the menu key opened the menu)", n);
+                    else check(false, startWhat);  // neither opened it: START is a real failure too
+                }
                 snprintf(what, sizeof(what), "round %d (key): the start menu opens (keyboard vk 0x%02x) and the signal sees it", n, menuKey);
-                if (!check(openMenuByKey(), what)) continue;
+                if (!check(byKey, what)) continue;
                 keyOpened = true;
             }
             snprintf(what, sizeof(what), "round %d: the Open launcher plate is drawn", n);
