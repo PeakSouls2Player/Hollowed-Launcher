@@ -21,6 +21,10 @@ public partial class LauncherRoot
     GameWindowHost? _gameHost;
     Game? _embedGame;
     DateTime _embedSince;
+    // The game process taken must have started after this (2 s grace): _embedSince for a launch of ours, the launcher's own
+    // start for DSC_EMBED_ATTACH (codex-links run 10: a fresh data dir's 217 MB copy delayed the watch past DSR's start, so
+    // DSR was never taken and the watch ran out without a word).
+    DateTime _embedFrom;
     bool _embedWatching;
     // The booting game's process, found during the boot. Its window is adopted only when the boot reaches the world:
     // touching the window earlier undid DS2's transparent hidden boot (real run 4), and dscboot keeps the game hidden
@@ -88,12 +92,13 @@ public partial class LauncherRoot
                 ? attachLog
                 : Path.Combine(GameBooter.DefaultWorkDir, "dscboot.log");
             _attachLogFrom = File.Exists(_attachLog) ? new FileInfo(_attachLog).Length : 0;
-            GetTree().CreateTimer(1.0).Timeout += () => StartEmbedding(attachGame);
+            var launcherStart = Process.GetCurrentProcess().StartTime;
+            GetTree().CreateTimer(1.0).Timeout += () => StartEmbedding(attachGame, launcherStart);
         }
     }
 
     /// <summary>A Collection boot starts: go fullscreen and watch for the game's window.</summary>
-    void StartEmbedding(Game game)
+    void StartEmbedding(Game game, DateTime? startedFrom = null)
     {
         if (!PlayInLauncher) return;
         if (OperatingSystem.IsWindows() && _gameHost == null)
@@ -114,6 +119,7 @@ public partial class LauncherRoot
         _audio.SetGameActive(true);
         _embedGame = game;
         _embedSince = DateTime.Now;
+        _embedFrom = startedFrom ?? _embedSince;
         _embedWatching = true;
         GD.Print($"Embed: watching for the {game} window");
     }
@@ -390,14 +396,18 @@ public partial class LauncherRoot
                 {
                     using (p)
                     {
-                        if (p.Id == previous || !StartedSince(p, Root._embedSince)) continue;
+                        if (p.Id == previous || !StartedSince(p, Root._embedFrom)) continue;
                         Root._pendingPid = p.Id;
                         Root._embedWatching = false;
                         GD.Print($"Embed: found the {game} process (pid {p.Id}); its window is adopted at the world");
                         break;
                     }
                 }
-                if (Root._embedWatching && DateTime.Now - Root._embedSince > TimeSpan.FromSeconds(120)) Root._embedWatching = false;
+                if (Root._embedWatching && DateTime.Now - Root._embedSince > TimeSpan.FromSeconds(120))
+                {
+                    Root._embedWatching = false;
+                    GD.Print($"Embed: no {game} process started in 120 s; stopped watching");
+                }
             }
             else if (Root._attachLog is { } log && Root._pendingPid != 0 && !Root._inGame && BootReachedWorld(log, Root._attachLogFrom))
             {
