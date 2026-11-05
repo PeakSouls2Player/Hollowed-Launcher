@@ -26,6 +26,7 @@ struct Config {
     UINT key = VK_F4;
     float x = 0.035f, y = 0.885f;
     float itemX = 0.19f, itemY = 0.105f;  // DS3 Inventory / Equipment: the empty header strip right of the page title
+    float npcX = 0.09f, npcY = 0.108f;    // DS3 talk: just above the talk menu's name header, clear of long names
 };
 
 std::wstring IniRaw(const wchar_t* key, const wchar_t* fallback) {
@@ -62,6 +63,10 @@ const Config& Settings() {
         y = static_cast<float>(atof(IniString(L"item_y", "-1").c_str()));
         if (x >= 0 && x <= 1) c.itemX = x;
         if (y >= 0 && y <= 1) c.itemY = y;
+        x = static_cast<float>(atof(IniString(L"npc_x", "-1").c_str()));
+        y = static_cast<float>(atof(IniString(L"npc_y", "-1").c_str()));
+        if (x >= 0 && x <= 1) c.npcX = x;
+        if (y >= 0 && y <= 1) c.npcY = y;
         Log("codex link: %s, key 0x%X, plate at %.3f, %.3f", c.enabled ? "on" : "off", c.key, c.x, c.y);
     });
     return c;
@@ -170,9 +175,11 @@ void Draw(const Current& current, ImFont* title, float sx, float sy) {
     ImGuiIO& io = ImGui::GetIO();
     const auto& cfg = Settings();
     // The item plate sits over the item pages' header; the bottom-left place would cover the grid's frame and help bar.
-    bool item = current.kind == Kind::Item;
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * (item ? cfg.itemX : cfg.x), io.DisplaySize.y * (item ? cfg.itemY : cfg.y)),
-                            ImGuiCond_Always, ImVec2(0, 1));
+    // The NPC plate sits above the talk menu's name header, clear of the menu and of the subtitles along the bottom.
+    float px = cfg.x, py = cfg.y;
+    if (current.kind == Kind::Item) px = cfg.itemX, py = cfg.itemY;
+    else if (current.kind == Kind::Npc) px = cfg.npcX, py = cfg.npcY;
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * px, io.DisplaySize.y * py), ImGuiCond_Always, ImVec2(0, 1));
     ImGui::SetNextWindowBgAlpha(0.88f);
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
                              ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings;

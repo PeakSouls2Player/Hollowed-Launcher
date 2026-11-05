@@ -57,6 +57,7 @@ struct Config {
     std::string probeClasses;
     std::string travelClasses;  // <game>_travel_classes: the game's own bonfire travel menu (TravelMenuOpen)
     std::string coverClasses;   // <game>_cover_classes: the start menu's child pages (Covered)
+    std::string objectClasses;  // <game>_object_classes: watched only for their live objects (ActiveObjects)
     std::string field;  // <game>_field: "mask:<hex>", a field signal instead of call counts (DS2; off by default)
     std::string ignoreSlots = "0";
     std::string onlySlots;  // <game>_slots: only these vtable slots count (empty: all but ignore_slots)
@@ -104,6 +105,9 @@ std::vector<ClassCounts> Counters();
 // Render thread: the object a watched class's methods were last called on, when they ran in the last hold_ms and the
 // object still carries the class's vtable (0 otherwise). codex_item.cpp reads DS3's item menus through it.
 uintptr_t ActiveObject(const std::string& name, ULONGLONG now);
+// The same for a class that can show several instances at once (DS3's FrpgMenuDlgCommonTab, the header tabs): every
+// instance called since the last look, or the last one seen when none was. codex_npc.cpp reads the talk menu's tab.
+std::vector<uintptr_t> ActiveObjects(const std::string& name, ULONGLONG now);
 // The calls so far on the watched classes whose RTTI name starts with prefix (0: none watched).
 uint64_t ClassCalls(const std::string& prefix);
 // The travel self-test's own probe picked the travel menu's signal ([selftest] travel_probe = 1, DS2): from now on

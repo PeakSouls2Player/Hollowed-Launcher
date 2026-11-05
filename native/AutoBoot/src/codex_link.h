@@ -24,6 +24,7 @@ namespace autoboot {
 //   x = 0.035, y = 0.885   where the plate's bottom-left corner sits, as fractions of the screen (clear of the
 //                          start menu plate and of the cross-game Travel tabs along the Travel list's top edge)
 //   item_x = 0.19, item_y = 0.105   the same for the item plate (DS3's Inventory / Equipment header strip)
+//   npc_x = 0.09, npc_y = 0.108     the same for the NPC plate (just above DS3's talk menu name header)
 namespace codexlink {
 
 enum class Kind { None = 0, Item, Npc, Area };

@@ -18,6 +18,7 @@
 
 #include "codex_item.h"
 #include "codex_link.h"
+#include "codex_npc.h"
 #include "codex_probe.h"
 #include "embed.h"
 #include "entry_plate.h"
@@ -991,7 +992,10 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             xinput::Pad pad = xinput::LastRealPad();
             WORD pressed = pad.connected ? pad.buttons & ~lastPad : 0;
             lastPad = pad.connected ? pad.buttons : 0;
-            if (g_config.enabled && g_inWorld) codexitem::Tick(g_game, GetTickCount64());
+            if (g_config.enabled && g_inWorld) {
+                codexitem::Tick(g_game, GetTickCount64());
+                codexnpc::Tick(g_game, GetTickCount64());
+            }
             if (g_config.enabled && g_inWorld && !g_open && !g_launcherShown && !g_travelling && !travelTabs && !photoOn &&
                 codexlink::Enabled())
                 codex = codexlink::Active(GetTickCount64());

@@ -60,7 +60,8 @@ const char* DefaultCover(GameId game) {
     switch (game) {
         case GameId::Ds3:
             return "EquipTopMenuWindow@AppMenu,GaitemInventoryMenu@AppMenu,PlayerStatusMenu@AppMenu,MagicEquipMenu@AppMenu,"
-                   "GestureMenu@AppMenu,OptionSettingTopDialog@AppMenu,GaitemSelectMenu@AppMenu";
+                   "GestureMenu@AppMenu,OptionSettingTopDialog@AppMenu,GaitemSelectMenu@AppMenu,"
+                   "GaitemBaseChangeDstSelectMenu@AppMenu";
         case GameId::Dsr:
             return "FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgIngameStatus@NS_FRPG,"
                    "FrpgMenuDlgGesture@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG";
@@ -68,6 +69,10 @@ const char* DefaultCover(GameId game) {
         default: return "";
     }
 }
+
+// Classes watched only for their live objects (ActiveObjects; no menu signal). DS3: the header tab that shows the
+// speaker's name over the talk menu (codex_npc.cpp).
+const char* DefaultObjects(GameId game) { return game == GameId::Ds3 ? "FrpgMenuDlgCommonTab@NS_SPRJ" : ""; }
 
 const char* DefaultProbe(GameId game) {
     switch (game) {
@@ -147,6 +152,9 @@ struct Watched {
     // ActiveObject's state, render thread only.
     uint64_t activeTotal = 0;
     ULONGLONG activeLast = 0;
+    std::vector<uint64_t> activeSeen;  // per slot: the counter at the last ActiveObject
+    uintptr_t activeObject = 0;        // the object it returned last
+    std::vector<uintptr_t> activeFresh;  // the objects called since the last look
 };
 
 std::vector<Watched*> g_watched;
@@ -327,6 +335,7 @@ const Config& Settings(GameId game) {
     c.probeClasses = IniString((key + L"_probe").c_str(), DefaultProbe(game));
     c.travelClasses = IniString((key + L"_travel_classes").c_str(), DefaultTravel(game));
     c.coverClasses = IniString((key + L"_cover_classes").c_str(), DefaultCover(game));
+    c.objectClasses = IniString((key + L"_object_classes").c_str(), DefaultObjects(game));
     c.field = IniString((key + L"_field").c_str(), "");
     c.ignoreSlots = IniString(L"ignore_slots", "0");
     const bool ds2 = game == GameId::Ds2;
@@ -475,7 +484,8 @@ void Install(GameId game) {
     if (!image.base) return;
     auto regions = ImageRegions(image);
     auto base = reinterpret_cast<uintptr_t>(image.base);
-    // role: 0 probe only, 1 start menu, 2 travel menu. A class is wrapped once (a second thunk would count twice).
+    // role: 0 probe only, 1 start menu, 2 travel menu, 3 start menu child page, 4 objects only (ActiveObjects). A class
+    // is wrapped once (a second thunk would count twice).
     auto add = [&](const std::string& name, int role) {
         for (auto* seen : g_watched)
             if (seen->name == name) return;
@@ -494,13 +504,15 @@ void Install(GameId game) {
         bool ok = Wrap(*w, regions);
         Log("launcher_entry: %s: vtable exe+0x%llx, %d slots, %s%s", name.c_str(),
             (unsigned long long)(w->vtable - base), w->slots, ok ? "watched" : "NOT wrapped",
-            counts ? " (start menu)" : role == 2 ? " (travel menu)" : role == 3 ? " (start menu child page)" : " (probe only)");
+            counts ? " (start menu)" : role == 2 ? " (travel menu)" : role == 3 ? " (start menu child page)"
+                   : role == 4 ? " (objects)" : " (probe only)");
         if (ok) g_watched.push_back(w);
     };
     ULONGLONG t0 = GetTickCount64();
     for (const auto& n : Split(c.classes)) add(n, 1);
     for (const auto& n : Split(c.travelClasses)) add(n, 2);
     for (const auto& n : Split(c.coverClasses)) add(n, 3);  // before the probe's: a class is wrapped once
+    for (const auto& n : Split(c.objectClasses)) add(n, 4);
     if (c.probe)
         for (const auto& n : Split(c.probeClasses)) add(n, 0);
     // DS2: the menu scene is watched for its object (the child groups' active bytes, FieldTick) whenever the probe or
@@ -738,8 +750,9 @@ void TravelTick(ULONGLONG now) {
 
 bool TravelMenuOpen() { return g_travelOpen.load(); }
 
-uintptr_t ActiveObject(const std::string& name, ULONGLONG now) {
-    if (!g_ready) return 0;
+// The watched class's state for ActiveObject(s): null when it is not watched or its calls stopped hold_ms ago.
+static Watched* Look(const std::string& name, ULONGLONG now) {
+    if (!g_ready) return nullptr;
     for (auto* w : g_watched) {
         if (w->name != name) continue;
         uint64_t total = 0;
@@ -749,13 +762,44 @@ uintptr_t ActiveObject(const std::string& name, ULONGLONG now) {
             w->activeTotal = total;
             w->activeLast = now;
         }
-        if (!w->activeLast || now - w->activeLast >= g_config.holdMs) return 0;
-        uintptr_t object = 0;
-        for (int i = 1; i < w->slots && !object; i++) object = w->lastThis[i].load(std::memory_order_relaxed);
+        // The objects of calls since the last look: a class can have several instances over time, and a slot the
+        // newest one never calls still holds an old one (the suspected reason DS3's armor lists offered nothing in
+        // codex-links run 4, after a weapon list had opened first).
+        w->activeSeen.resize(w->slots, 0);
+        w->activeFresh.clear();
         uintptr_t vtable = 0;
-        return object && ReadPtr(object, vtable) && vtable == w->vtable ? object : 0;
+        for (int i = 1; i < w->slots; i++) {
+            uint64_t c = w->counters[i].load(std::memory_order_relaxed);
+            if (c == w->activeSeen[i]) continue;
+            w->activeSeen[i] = c;
+            uintptr_t object = w->lastThis[i].load(std::memory_order_relaxed);
+            bool known = false;
+            for (uintptr_t o : w->activeFresh) known = known || o == object;
+            if (!known && object && ReadPtr(object, vtable) && vtable == w->vtable) w->activeFresh.push_back(object);
+        }
+        if (!w->activeFresh.empty()) w->activeObject = w->activeFresh.front();
+        if (!w->activeLast || now - w->activeLast >= g_config.holdMs) return nullptr;
+        return w;
     }
-    return 0;
+    return nullptr;
+}
+
+uintptr_t ActiveObject(const std::string& name, ULONGLONG now) {
+    Watched* w = Look(name, now);
+    uintptr_t object = w ? w->activeObject : 0, vtable = 0;
+    return object && ReadPtr(object, vtable) && vtable == w->vtable ? object : 0;
+}
+
+std::vector<uintptr_t> ActiveObjects(const std::string& name, ULONGLONG now) {
+    std::vector<uintptr_t> out;
+    Watched* w = Look(name, now);
+    if (!w) return out;
+    uintptr_t vtable = 0;
+    if (w->activeFresh.empty() && w->activeObject && ReadPtr(w->activeObject, vtable) && vtable == w->vtable)
+        out.push_back(w->activeObject);
+    else
+        out = w->activeFresh;
+    return out;
 }
 
 std::vector<ClassCounts> Counters() {
