@@ -32,6 +32,7 @@
 #include "overlay_model.h"
 #include "photo.h"
 #include "pipe.h"
+#include "realinput.h"
 #include "selftest.h"
 #include "shutdown.h"
 #include "travel_tabs.h"
@@ -1358,15 +1359,19 @@ static void GamePadPress(WORD buttons) {
 // real foreground: no SendInput, nothing reaches another program. The self-test's way into DSR's start menu when the
 // fake pad's START does not open it (DSR 2026-11-05, Steam's overlay in the process: START read 30 times a press, no
 // menu), so the plate, the click, L3 and the way back are still tested in the game's real menu.
-// The input tick of the self-test's own last SendInput: GetLastInputInfo counts it too, so a later key may go out
-// although the idle time is short, as long as nothing came after ours.
-static DWORD g_selftestInputTick = 0;
-
-// Nobody else at the PC: no input in the last 10 s that was not the self-test's own last key.
+// Nobody else at the PC: no real (not injected) key, click or mouse move in the last 10 s, read by realinput's
+// low-level hooks, which tell the self-test's own SendInput keys from a person's (realinput.h). Until the hooks have run
+// 10 s, or when they could not be installed, nobody counts as away. GetLastInputInfo counted our own keys too and needed
+// a "was that ours" guess that broke (2026-11-05 07:42: our key's release read as someone at the PC).
 static bool NobodyAtThePc() {
-    LASTINPUTINFO li{sizeof(li)};
-    if (!GetLastInputInfo(&li)) return false;
-    return li.dwTime == g_selftestInputTick || GetTickCount() - li.dwTime >= 10000;
+    if (!realinput::Start()) return false;
+    // The first call waits out the hooks' first 10 s (any real input in that time keeps it waiting, then refuses).
+    static bool warmed = false;
+    if (!warmed) {
+        warmed = true;
+        WaitUntil([] { return realinput::Quiet(10000); }, 11000);
+    }
+    return realinput::Quiet(10000);
 }
 
 // DSR: a real key event (SendInput with the virtual key and the scan code, as keyboard::Tap), only while the game's
@@ -1385,12 +1390,7 @@ static bool GameKeyEvent(WORD vk, DWORD holdMs = 100) {
     unsigned long calls0 = 0, events0 = 0, calls1 = 0, events1 = 0;
     gamegate::BufferedStats(calls0, events0);
     if (!keyboard::Tap(vk, holdMs)) return false;
-    // Read the last-input time once the key's release has been processed: read at once, it could still be the press's,
-    // and the release then counted as someone at the PC (DSR travel run 2026-11-05 07:42: the E after an A step was
-    // refused with nobody there; the PC had been idle 4 h).
     Sleep(200);
-    LASTINPUTINFO li{sizeof(li)};
-    if (GetLastInputInfo(&li)) g_selftestInputTick = li.dwTime;
     gamegate::BufferedStats(calls1, events1);
     Log("overlay: selftest key vk 0x%02x: sent as a key event to %p; the game's buffered DirectInput reads: %lu, %lu event(s)", vk,
         fg, calls1 - calls0, events1 - events0);
