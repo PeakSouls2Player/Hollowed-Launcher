@@ -105,4 +105,18 @@ public class Ds2BannerTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    const string IngameMenu = "gamefiles/ds2/ingamemenu.fmg";
+
+    [RealSaveFact(IngameMenu)]
+    public void Player_status_title_bar_carries_the_tier()
+    {
+        byte[] stock = File.ReadAllBytes(RealSaveFactAttribute.PathOf(IngameMenu)!);
+        var before = Ds2Fmg.Read(stock);
+        var after = Ds2Fmg.Read(Ds2DifficultyWriter.StatusTitle(stock, 10)!);
+        foreach (int id in Ds2DifficultyWriter.PlayerStatusIds) Assert.Equal("Player Status (Tier 10)", after[id]);
+        Assert.Equal(before.Count - 3, before.Count(kv => after[kv.Key] == kv.Value));
+        var again = Ds2Fmg.Read(Ds2DifficultyWriter.StatusTitle(Ds2Fmg.Write(after), 2)!);
+        Assert.Equal("Player Status (Tier 2)", again[2101010]);
+    }
 }

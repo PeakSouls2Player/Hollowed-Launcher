@@ -163,7 +163,8 @@ for any preset but Off, with the character's tier (the number beside it is still
   The pack has no iconhelp.fmg, so the stock one (GameDataEbl /menu/text/english/iconhelp.fmg, through the
   ds2-mapname-stock cache) is written to the pack's gamedata\menu\text\english with the same snapshot/restore as
   the regulation. Ds2Fmg's rewrite reads back the same text but is 16 bytes shorter than the shipped file.
-- Seen in game 2026-11-05 (run 6): DS3 "Level (Tier 10)" fits the status column. DSR and DS2 not yet seen.
+- DS2 title bar (Michael 2026-11-05): ingamemenu.fmg "Player Status" (2101010, 2210002, 2210003) becomes "Player Status (Tier N)", written to the pack like iconhelp.fmg.
+- Seen in game 2026-11-05: DS3 "Level (Tier 10)" fits the status column (run 6); DS2 Level help title (run 8). DSR not yet seen.
 
 Numbers, not Roman numerals (Michael 2026-11-04): TierStyle.Numeral gives "7" for every surface (banners, the DSR popup
 strips, the status label, the launcher). Labels and banner lines written earlier with numerals are still recognised.

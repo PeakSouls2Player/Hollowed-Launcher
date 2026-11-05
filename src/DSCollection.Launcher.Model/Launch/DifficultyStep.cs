@@ -75,6 +75,8 @@ public sealed class DifficultyStep(
         w.StockPicture = name => stock(Ds2MapNameBanner.ArchiveDir + name);
         w.StockIconHelp = () => stock(Ds2DifficultyWriter.IconHelpArchivePath);
         w.IconHelpPath = Path.Combine(pack, Ds2DifficultyWriter.IconHelpRelative.Replace('\\', Path.DirectorySeparatorChar));
+        w.StockIngameMenu = () => stock(Ds2DifficultyWriter.IngameMenuArchivePath);
+        w.IngameMenuPath = Path.Combine(pack, Ds2DifficultyWriter.IngameMenuRelative.Replace('\\', Path.DirectorySeparatorChar));
         w.Strips = DsrMapNameBanner.LoadStrips();
         w.PictureDir = Path.Combine(pack, Ds2MapNameBanner.PackDir.Replace('\\', Path.DirectorySeparatorChar));
         return w;

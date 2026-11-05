@@ -224,6 +224,29 @@ public sealed class Ds2DifficultyWriter
         return Ds2Fmg.Write(d);
     }
 
+    /// <summary>
+    /// The blue title bar of the status pages (Michael 2026-11-05, "in that blue bar next to Player"): ingamemenu.fmg's
+    /// "Player Status" entries (<see cref="PlayerStatusIds"/>: the menu's status page and the two status windows) become
+    /// "Player Status (Tier N)". Like iconhelp.fmg the pack has none, so the stock file goes to <see cref="IngameMenuPath"/>.
+    /// </summary>
+    public const string IngameMenuRelative = @"gamedata\menu\text\english\ingamemenu.fmg";
+    public const string IngameMenuArchivePath = "/menu/text/english/ingamemenu.fmg";
+    public static readonly int[] PlayerStatusIds = [2101010, 2210002, 2210003];
+    public string? IngameMenuPath { get; set; }
+    public Func<byte[]?>? StockIngameMenu { get; set; }
+
+    /// <summary>ingamemenu.fmg with every "Player Status" title as "Player Status (Tier <paramref name="tier"/>)"; null when
+    /// none is there.</summary>
+    public static byte[]? StatusTitle(byte[] ingameMenu, int tier)
+    {
+        var d = Ds2Fmg.Read(ingameMenu);
+        int n = 0;
+        foreach (int id in PlayerStatusIds)
+            if (d.TryGetValue(id, out var text) && text is { Length: > 0 } && !text.Contains('\n'))
+            { d[id] = StatsLabel.Text(StatsLabel.Strip(text), tier); n++; }
+        return n == 0 ? null : Ds2Fmg.Write(d);
+    }
+
     bool Pictures => PictureNames.Count > 0 && StockPicture != null && Strips is { Count: > 0 } && PictureDir != null && _areas != null;
 
     readonly string _dir;
@@ -327,12 +350,20 @@ public sealed class Ds2DifficultyWriter
             helpBytes = source == null ? null : LevelHelp(source, tier);
             log.Add(helpBytes == null ? "status screen as shipped (no iconhelp.fmg)" : $"status screen: Level (Tier {TierStyle.Numeral(tier)})");
         }
+        byte[]? menuBytes = null;
+        if (IngameMenuPath != null && request.CharacterTier is int tier2)
+        {
+            byte[]? source = File.Exists(IngameMenuPath) ? File.ReadAllBytes(IngameMenuPath) : StockIngameMenu?.Invoke();
+            menuBytes = source == null ? null : StatusTitle(source, tier2);
+            log.Add(menuBytes == null ? "status title as shipped (no ingamemenu.fmg)" : $"status title: Player Status (Tier {TierStyle.Numeral(tier2)})");
+        }
 
         Directory.CreateDirectory(_dir);
         if (regulationBytes != null) state.Files.Add(Snapshot(files.GameParam!, regulationBytes, "ds2-enc_regulation.original"));
         if (bannerBytes != null) state.Files.Add(Snapshot(files.Msgbnd!, bannerBytes, "ds2-mapname.original"));
         foreach (var (path, bytes) in pictures) state.Files.Add(Snapshot(path, bytes, "ds2-" + Path.GetFileNameWithoutExtension(path) + ".original"));
         if (helpBytes != null) state.Files.Add(Snapshot(IconHelpPath!, helpBytes, "ds2-iconhelp.original"));
+        if (menuBytes != null) state.Files.Add(Snapshot(IngameMenuPath!, menuBytes, "ds2-ingamemenu.original"));
         if (state.Files.Count == 0) return string.Join("; ", log);
         // The state is saved before any file is written, so a crash in between still restores.
         File.WriteAllText(StatePath, JsonSerializer.Serialize(state));
@@ -340,6 +371,7 @@ public sealed class Ds2DifficultyWriter
         if (bannerBytes != null) { Directory.CreateDirectory(Path.GetDirectoryName(files.Msgbnd!)!); Overwrite(files.Msgbnd!, bannerBytes); }
         foreach (var (path, bytes) in pictures) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); Overwrite(path, bytes); }
         if (helpBytes != null) { Directory.CreateDirectory(Path.GetDirectoryName(IconHelpPath!)!); Overwrite(IconHelpPath!, helpBytes); }
+        if (menuBytes != null) { Directory.CreateDirectory(Path.GetDirectoryName(IngameMenuPath!)!); Overwrite(IngameMenuPath!, menuBytes); }
         log.Add("the pack's own files go back after the game exits");
         return string.Join("; ", log);
     }
