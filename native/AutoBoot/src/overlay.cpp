@@ -1374,7 +1374,7 @@ static bool NobodyAtThePc() {
 // with scan codes drove DSR's world and every menu (Esc opened the start menu); the key held in DirectInput's state
 // bytes below (10 reads a press) opened nothing in four runs. DSR most likely takes its keys as buffered events
 // (GetDeviceData), which only a real event fills. Returns false when it could not send (then the state path runs).
-static bool GameKeyEvent(WORD vk) {
+static bool GameKeyEvent(WORD vk, DWORD holdMs = 100) {
     if (g_game != GameId::Dsr) return false;
     HWND fg = embed::RealForegroundWindow();
     if (!fg || GetAncestor(fg, GA_ROOT) != GetAncestor(g_hwnd, GA_ROOT) || !NobodyAtThePc()) {
@@ -1384,7 +1384,7 @@ static bool GameKeyEvent(WORD vk) {
     }
     unsigned long calls0 = 0, events0 = 0, calls1 = 0, events1 = 0;
     gamegate::BufferedStats(calls0, events0);
-    if (!keyboard::Tap(vk, 100)) return false;
+    if (!keyboard::Tap(vk, holdMs)) return false;
     LASTINPUTINFO li{sizeof(li)};
     if (GetLastInputInfo(&li)) g_selftestInputTick = li.dwTime;
     Sleep(200);
@@ -1673,23 +1673,34 @@ static bool ClassBusy(const char* prefix, DWORD ms = 700) {
     return entry::ClassCalls(prefix) != before;
 }
 
-// DSR: A at the bonfire until its menu (FrpgMenuDlgTalk) runs. Firelink's warp spawn point is out of the bonfire's reach,
-// about 2 m away with the fire behind the character on the left (travel runs 2026-11-05 02:08 and 02:40: no "Rest"
-// prompt, A read by the game and unanswered), so between tries a 0.3 s step with the left stick down and a little left
-// (toward the camera, where the fire is). Up to three tries.
+// DSR's world acts only on real key events (2ca3dd8: fake XInput and DirectInput state are read and ignored; the travel
+// runs of 2026-11-05 02:08-03:38 moved nothing with A or the stick). One key through GameKeyEvent: sent only while
+// DSR's window is the real foreground and nobody else is at the PC. When it cannot be sent, the DSR test stops there
+// (g_dsrStopped): someone is at the PC or another window is in front.
+static bool g_dsrStopped = false;
+static bool DsrKey(selftest::Session& t, WORD vk, DWORD holdMs = 100) {
+    if (g_dsrStopped) return false;
+    embed::ActivateQuietly(g_hwnd, "selftest key");
+    if (GameKeyEvent(vk, holdMs)) return true;
+    g_dsrStopped = true;
+    t.Report("dsr: STOPPED: key 0x%02x could not be sent as a real key (DSR not in front, or someone at the PC)", vk);
+    return false;
+}
+
+// DSR: E at the bonfire until its menu (FrpgMenuDlgTalk) runs. Firelink's warp spawn point is out of the bonfire's
+// reach, about 2 m away with the fire behind the character on the left (travel runs 2026-11-05: no "Rest" prompt), so
+// between tries a step back toward the camera (S, 0.4 s), then left (A, 0.3 s). Up to three tries.
 static bool SitDsr(selftest::Session& t) {
+    const WORD steps[3][2] = {{0, 0}, {'S', 400}, {'A', 300}};
     for (int i = 0; i < 3 && !ShuttingDown(); i++) {
-        if (i) {
-            xinput::SetPresent(true);
-            xinput::SetFakeStick(-12000, -28000);
-            Sleep(300);
-            xinput::SetFakeStick(0, 0);
+        if (steps[i][0]) {
+            if (!DsrKey(t, steps[i][0], steps[i][1])) return false;
             Sleep(800);
             char shot[40];
             snprintf(shot, sizeof(shot), "travel-dsr-step-%d", i);
             t.TakeShot(shot);
         }
-        GamePadPress(0x1000);  // A: rest at the bonfire
+        if (!DsrKey(t, 'E')) return false;  // rest at the bonfire
         if (WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 4000)) {
             t.Report("dsr: sat down at the bonfire on try %d", i + 1);
             Sleep(800);
@@ -1712,10 +1723,10 @@ static bool OpenDsrWarpMenu(selftest::Session& t) {
         }
         if (item == 0) t.TakeShot("travel-dsr-bonfire-menu");
         for (int d = 0; d < item; d++) {
-            GamePadPress(0x0002);  // down
+            if (!DsrKey(t, VK_DOWN)) return false;
             Sleep(250);
         }
-        GamePadPress(0x1000);
+        if (!DsrKey(t, 'E')) return false;
         if (WaitUntil([] { return entry::TravelMenuOpen(); }, 3000)) {
             t.Report("dsr: the bonfire menu's item %d opened the Warp menu", item + 1);
             return true;
@@ -1725,7 +1736,7 @@ static bool OpenDsrWarpMenu(selftest::Session& t) {
         t.TakeShot(shot);
         t.Report("dsr: the bonfire menu's item %d is not Warp", item + 1);
         for (int b = 0; b < 3 && ClassBusy("FrpgMenuDlgTalk"); b++) {
-            GamePadPress(0x2000);
+            if (!DsrKey(t, 'Q')) return false;  // back
             Sleep(1500);
         }
         Sleep(2500);  // standing up
@@ -1850,7 +1861,21 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         g_pendingTravelMenu = true;
         opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 6000);
     } else if (g_game == GameId::Dsr) {
-        opened = OpenDsrWarpMenu(t);
+        // [selftest] dsr_give_item = <goods id> (2510: the Lordvessel), test boots of a throwaway save copy only: the
+        // game's own item get before sitting down, to see whether the bonfire menu then offers Warp.
+        int give = static_cast<int>(GetPrivateProfileIntW(L"selftest", L"dsr_give_item", 0, SiblingPath(L"dscboot-local.ini").c_str()));
+        if (give > 0) {
+            std::string why;
+            bool ok = calls::DsrGiveItem(0x40000000u, static_cast<uint32_t>(give), 1, why);
+            t.Report("dsr: item get goods %d: %s", give, ok ? "called" : why.c_str());
+            Sleep(3000);  // the "item received" box, then let it go
+            if (ok) {
+                t.TakeShot("travel-dsr-item");
+                DsrKey(t, 'E');
+                Sleep(1000);
+            }
+        }
+        opened = !g_dsrStopped && OpenDsrWarpMenu(t);
     } else if (g_game == GameId::Ds2) {
         if (TravelProbeWanted()) {
             if (!ProbeDs2TravelSignal(t)) t.Report("ds2: the probe picked no travel signal");
@@ -1894,11 +1919,13 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
     snprintf(what, sizeof(what), "back on %s's own page the game has its input", own);
     check(WaitUntil([] { return !xinput::GameBlocked() && !gamegate::Closed(); }, 1500), what);
     // B on the game's own page closes its menu (the game reads it; a press or two, as the game wants).
+    // DSR: Q, its back key, as a real key event (its world ignores the fake pad).
     for (int i = 0; i < 3 && entry::TravelMenuOpen(); i++) {
-        GamePadPress(0x2000);
+        if (g_game == GameId::Dsr) DsrKey(t, 'Q');
+        else GamePadPress(0x2000);
         WaitUntil([] { return !entry::TravelMenuOpen(); }, 2500);
     }
-    check(!entry::TravelMenuOpen(), "B closes the Travel menu");
+    check(!entry::TravelMenuOpen(), g_game == GameId::Dsr ? "Q (DSR's back key) closes the Warp menu" : "B closes the Travel menu");
     check(WaitUntil([] { return !travel_tabs::Showing(); }, 1500), "the tabs go with it");
     t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
     t.Finish();

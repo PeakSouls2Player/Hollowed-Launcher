@@ -50,6 +50,9 @@ int EventFlag(uint32_t flag);
 bool WarpToBonfire(int id, bool raw = false);
 std::string WarpFailure();  // why the last WarpToBonfire returned false
 
+// DSR, test boots only: the game's own item get (category 0x40000000 = goods / key items). False with why.
+bool DsrGiveItem(uint32_t category, uint32_t id, uint32_t quantity, std::string& why);
+
 // Whether the bonfire is lit: 1 yes, 0 no, -1 unknown. DS3 reads `flag` (its lit flag);
 // DSR looks the bonfire id up in NetBonfireDb (state 10 or more), DS2 in its bonfire level
 // table (level above 0); both ignore `flag`.
