@@ -2,7 +2,7 @@
 // 3005 and a 64-bit MAGIC_PARAM_ST with rows 3000 / 3005 in this process, writes dscboot.ini ([trace] attune = 1) next to
 // the exe, starts the unit, then a worker thread reads the planted 3000 record and Magic row (never 3005's). Passes when the
 // log shows the scan finding them and hits on inv-listed and magic-listed, none on the hidden ones.
-// Build (llvm-mingw): x86_64-w64-mingw32-g++ -std=c++17 -static -O2 -Isrc test/attunetrace_live_test.cpp src/attunetrace.cpp src/attunetrace_model.cpp src/memory.cpp src/games.cpp -o atl.exe
+// Build (llvm-mingw): x86_64-w64-mingw32-g++ -std=c++17 -static -O2 -Isrc test/attunetrace_live_test.cpp src/attunetrace.cpp src/attunehook.cpp src/attunetrace_model.cpp src/memory.cpp src/games.cpp vendor/minhook/src/*.c vendor/minhook/src/hde/hde64.c -Ivendor/minhook/include -o atl.exe
 #include <windows.h>
 
 #include <cstdarg>
@@ -63,6 +63,7 @@ int main() {
     WritePrivateProfileStringW(L"trace", L"attune", L"1", ini.c_str());
     WritePrivateProfileStringW(L"trace", L"attune_delay_ms", L"100", ini.c_str());
     WritePrivateProfileStringW(L"trace", L"attune_seconds", L"6", ini.c_str());
+    WritePrivateProfileStringW(L"trace", L"attune_mode", L"2", ini.c_str());  // the DR path (not the default since p15)
 
     // the reader starts first, so the unit has to arm a thread that already exists
     HANDLE reader = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {

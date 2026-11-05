@@ -245,8 +245,13 @@ DWORD WINAPI Run(LPVOID) {
 
 }  // namespace
 
+void StartHooks();  // attunehook.cpp
+
 void Start(GameId game) {
     if (game != GameId::Dsr || IniInt(L"attune", 0) != 1) return;
+    // default: MinHook detours (attunehook.cpp). attune_mode = 2: the DR0-DR3 data breakpoints below, which crashed DSR
+    // (Arxan) 4 s after arming in kit boot p15; kept for games without it.
+    if (IniInt(L"attune_mode", 1) != 2) { StartHooks(); return; }
     Log("trace: attune on (DR0-DR3 data breakpoints; reads only)");
     HANDLE t = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
     if (t) CloseHandle(t);
