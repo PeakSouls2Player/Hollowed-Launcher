@@ -1567,20 +1567,42 @@ static bool ClassBusy(const char* prefix, DWORD ms = 700) {
     return entry::ClassCalls(prefix) != before;
 }
 
+// DSR: A at the bonfire until its menu (FrpgMenuDlgTalk) runs. Firelink's warp spawn point is out of the bonfire's reach,
+// about 2 m away with the fire behind the character on the left (travel runs 2026-11-05 02:08 and 02:40: no "Rest"
+// prompt, A read by the game and unanswered), so between tries a 0.3 s step with the left stick down and a little left
+// (toward the camera, where the fire is). Up to three tries.
+static bool SitDsr(selftest::Session& t) {
+    for (int i = 0; i < 3 && !ShuttingDown(); i++) {
+        if (i) {
+            xinput::SetPresent(true);
+            xinput::SetFakeStick(-12000, -28000);
+            Sleep(300);
+            xinput::SetFakeStick(0, 0);
+            Sleep(800);
+            char shot[40];
+            snprintf(shot, sizeof(shot), "travel-dsr-step-%d", i);
+            t.TakeShot(shot);
+        }
+        GamePadPress(0x1000);  // A: rest at the bonfire
+        if (WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 4000)) {
+            t.Report("dsr: sat down at the bonfire on try %d", i + 1);
+            Sleep(800);
+            return true;
+        }
+    }
+    t.Report("dsr: no bonfire menu after three tries with a step toward the fire (FrpgMenuDlgTalk quiet)");
+    return false;
+}
+
 // DSR has no Travel menu opener of ours. The boot put the character at a bonfire ([autoboot] warp_bonfire): sit there
 // with A and try the bonfire menu's items from the top (a talk list, FrpgMenuDlgTalk; which items it has depends on the
 // character) until one opens FrpgMenuDlgWarp. An item that is not Warp is backed out of with B until the character has
 // left the bonfire, so every try sits down again on the first item.
 static bool OpenDsrWarpMenu(selftest::Session& t) {
     for (int item = 0; item < 8 && !ShuttingDown(); item++) {
-        if (!ClassBusy("FrpgMenuDlgTalk")) {
-            GamePadPress(0x1000);  // A: rest at the bonfire
-            if (!WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 6000)) {
-                t.Report("dsr: A next to the bonfire opened no bonfire menu (FrpgMenuDlgTalk quiet)");
-                t.TakeShot("travel-dsr-no-menu");
-                return false;
-            }
-            Sleep(800);
+        if (!ClassBusy("FrpgMenuDlgTalk") && !SitDsr(t)) {
+            t.TakeShot("travel-dsr-no-menu");
+            return false;
         }
         if (item == 0) t.TakeShot("travel-dsr-bonfire-menu");
         for (int d = 0; d < item; d++) {

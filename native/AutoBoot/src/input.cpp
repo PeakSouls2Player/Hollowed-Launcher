@@ -30,6 +30,14 @@ using GetStateFn = DWORD(WINAPI*)(DWORD, State*);
 
 static std::atomic<WORD> g_fake{0};
 static std::atomic<DWORD> g_fakeSeq{0};
+static std::atomic<DWORD> g_fakeStick{0};  // SetFakeStick: lx in the low word, ly in the high word; 0 = none
+
+static void ApplyFakeStick(State* state) {
+    DWORD stick = g_fakeStick.load();
+    if (!stick) return;
+    state->Gamepad.sThumbLX = static_cast<SHORT>(stick & 0xFFFF);
+    state->Gamepad.sThumbLY = static_cast<SHORT>(stick >> 16);
+}
 static std::atomic<bool> g_realSeen{false};
 static std::atomic<bool> g_block{false};
 static std::atomic<bool> g_present{false};
@@ -104,6 +112,7 @@ static DWORD FilterOther(DWORD index, DWORD result, State* state) {
     if (fake == 0 && g_fakeSeq.load() == 0) return result;
     if (fake) g_idxFaked[index]++;
     state->Gamepad.wButtons |= fake;
+    ApplyFakeStick(state);
     state->dwPacketNumber += g_fakeSeq.load() << 20;
     return result;
 }
@@ -153,6 +162,7 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
         result = ERROR_SUCCESS;
     }
     state->Gamepad.wButtons |= fake;
+    ApplyFakeStick(state);
     state->dwPacketNumber = PadZeroPacket(state);
     return result;
 }
@@ -643,6 +653,11 @@ void HookOnLoad() {
 
 void SetFakeButtons(WORD buttons) {
     if (g_fake.exchange(buttons) != buttons) g_fakeSeq++;
+}
+
+void SetFakeStick(SHORT lx, SHORT ly) {
+    DWORD stick = static_cast<WORD>(lx) | (static_cast<DWORD>(static_cast<WORD>(ly)) << 16);
+    if (g_fakeStick.exchange(stick) != stick) g_fakeSeq++;
 }
 
 bool RealButtonsSeen() { return g_realSeen.load(); }
