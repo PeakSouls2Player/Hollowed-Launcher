@@ -414,5 +414,28 @@
     },
     "spawnPoint": 5402990,
     "note": "DS1 (DSR) port into the Undead Match m54 slot; vanilla m54 UM event script; no bounds box/out-of-bounds event yet"
+  },
+  {
+    "id": "ds1-anor-londo",
+    "name": "Anor Londo cathedral",
+    "map": "m54_00_00_00",
+    "kind": "port",
+    "package": "ds1-anor-londo",
+    "spawnA": {
+      "entity": 5401990,
+      "x": 546.0,
+      "y": 142.65,
+      "z": 255.0,
+      "yaw": -90.0
+    },
+    "spawnB": {
+      "entity": 5401991,
+      "x": 578.0,
+      "y": 143.45,
+      "z": 255.0,
+      "yaw": 90.0
+    },
+    "spawnPoint": 5402990,
+    "note": "DS1 (DSR) port into the Undead Match m54 slot (O&S hall, 45 m crop for the vertex budget); vanilla m54 UM event script; no bounds box/out-of-bounds event yet"
   }
 ]
