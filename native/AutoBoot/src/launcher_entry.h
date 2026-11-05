@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <string>
+#include <vector>
 
 #include "games.h"
 
@@ -21,7 +22,15 @@ namespace autoboot {
 //   ds3_travel_classes / dsr_travel_classes / ds2_travel_classes   the game's own bonfire travel menu, watched the same
 //                         way (DS3 WarpSelectDialog@AppMenu, DSR FrpgMenuDlgWarp@NS_FRPG; DS2 none yet: its
 //                         FeGroupTestBonfireTransition* classes are in ds2_probe until a slot run picks one)
-//   ds3_probe / dsr_probe / ds2_probe         extra classes only logged with probe = 1 (DS2: the in-game menu's Fe*
+//   ds3_cover_classes / dsr_cover_classes / ds2_cover_classes   the start menu's child pages (Inventory, Equipment,
+//                         Status...): while one runs the top window still ticks under it, but the plate hides
+//                         (DS3 EquipTopMenuWindow, GaitemInventoryMenu, ...; DSR FrpgMenuDlgEquipment, ...; DS2
+//                         FeGroupInGameMenuEquipTop). Empty: off
+//   ds3_travel_slots / dsr_travel_slots / ds2_travel_slots  only these slots of the travel classes count (empty:
+//                         all but ignore_slots)
+//   ds3_travel_latch / dsr_travel_latch / ds2_travel_latch = 0   1: the travel signal opens only within 3 s of a
+//                         confirm (pad A, Enter or E) our hooks saw, and closes when the signal itself does
+//   ds3_probe / dsr_probe / ds2_probe        extra classes only logged with probe = 1 (DS2: the in-game menu's Fe*
 //                         scenes and groups, for the slot that runs only while the menu is up: scratch pickslot.ps1)
 //   ds2_field = ctx       DS2 only, off by default: the start menu is open while [FeSceneInGameMenu + 0x18] + 0x1C is 0
 //                         and + 0x20 is set; off at once on the menu's own close input (pad B / START, Esc), and
@@ -47,10 +56,13 @@ struct Config {
     std::string classes;
     std::string probeClasses;
     std::string travelClasses;  // <game>_travel_classes: the game's own bonfire travel menu (TravelMenuOpen)
+    std::string coverClasses;   // <game>_cover_classes: the start menu's child pages (Covered)
     std::string field;  // <game>_field: "mask:<hex>", a field signal instead of call counts (DS2; off by default)
     std::string ignoreSlots = "0";
     std::string onlySlots;  // <game>_slots: only these vtable slots count (empty: all but ignore_slots)
     bool latch = false;     // <game>_latch = 1: open only after a START (or Esc) our hooks saw (MenuOpen)
+    std::string travelSlots;   // <game>_travel_slots: only these slots of the travel classes count
+    bool travelLatch = false;  // <game>_travel_latch = 1: the travel menu opens only after a confirm our hooks saw
     DWORD holdMs = 250;
     float x = -1, y = -1;  // < 0: the game's own place (plate::DefaultAnchor)
 };
@@ -61,14 +73,19 @@ const Config& Settings(GameId game);
 void Install(GameId game);
 
 // Render thread, every frame: the start menu is open now (and the signal has been seen to go
-// quiet at least once, so a class that runs all the time never takes over the pad button).
+// quiet at least once, so a class that runs all the time never takes over the pad button), and its top page is the
+// active one (no child page: Covered).
 bool MenuOpen(ULONGLONG now);
 
 // Overlay thread: the probe's once-a-second log (only with probe = 1).
 void ProbeTick(ULONGLONG now);
 
-// The start menu counted as open on the last frame (any thread).
+// The start menu counted as open on the last frame (any thread), whatever page of it is active.
 bool IsOpen();
+// A child page (<game>_cover_classes) was up on the last frame: MenuOpen is false then (any thread).
+bool Covered();
+// A child page class is watched for this game.
+bool HasCover();
 
 // The game's own bonfire travel (warp) menu is up, read by its classes' calls like the start menu ([launcher_entry]
 // <game>_travel_classes). Any thread; the overlay's frame updates it (TravelTick). The cross-game travel pages
@@ -78,12 +95,31 @@ bool TravelMenuOpen();
 // Render thread, every frame in the world.
 void TravelTick(ULONGLONG now);
 
+// Every watched class's calls per vtable slot so far (probe classes too), for the self-tests' own probe rounds.
+struct ClassCounts {
+    std::string name;
+    std::vector<uint64_t> calls;
+};
+std::vector<ClassCounts> Counters();
+// The calls so far on the watched classes whose RTTI name starts with prefix (0: none watched).
+uint64_t ClassCalls(const std::string& prefix);
+// The travel self-test's own probe picked the travel menu's signal ([selftest] travel_probe = 1, DS2): from now on
+// only that slot of that watched class counts for TravelMenuOpen, behind the travel latch. False: not watched.
+bool PickTravelSignal(const std::string& name, int slot);
+
 // A start menu class is watched for this game (none: no plate, the pad entry is off; F1 still opens the launcher).
 bool HasSignal();
 
 // [selftest] launcher_entry = 1 (dscboot-local.ini or dscboot.ini): the overlay runs its launcher entry self-test
 // once in the world (overlay.cpp, LauncherEntrySelfTest). Test-only, off by default.
 bool SelfTestWanted();
+// DSR: how many times the game asked for its start menu (DLConcreteConstructor<FrpgMenuDlgStartTab> slot 0) and how
+// many of those got no dialog (its owner's +0x458 gate, or the allocation). 0/0 when not watched.
+void StartTabCreates(unsigned long& calls, unsigned long& refused);
+// [selftest] dsr_open_gate = 1 (with the self-test on): the self-test may turn the gate off for the rest of the test,
+// SetOpenGate(true), after it has seen START fail with the gate as the game has it. Off at first.
+bool OpenGateWanted();
+void SetOpenGate(bool on);
 
 // Test hosts only ([selftest] fake_menu = 1 in dscboot.ini, test/fakeds3_overlay.cpp): there is no game menu to
 // watch, so the start menu signal is whatever the self-test sets here.

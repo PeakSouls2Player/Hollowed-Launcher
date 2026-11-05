@@ -96,6 +96,29 @@ public sealed class AutoBootSettingsTests
         Assert.Equal(entity, BonfireBoot.Ds3EntityFromLitFlag(flag));
 
     [Fact]
+    public void SaveRedirectIni_MatchesWhatTheBootConfigures()
+    {
+        // DS3: me3's savefile, whatever launcher.json names (the 2026-11-05 incident: -master was opened, not matched)
+        Assert.Contains("match = BonfireCollection-master.sl2\r\n",
+            SaveRedirectIni.Section(Game.Ds3, @"C:\run\saves\ds3\copy.sl2", "BonfireCollection-master.sl2"));
+        Assert.Contains("match = BonfireCollection.sl2\r\n", SaveRedirectIni.Section(Game.Ds3, @"C:\run\c.sl2", null));
+        Assert.Contains("match = DS2SOFS0000.sl2\r\n", SaveRedirectIni.Section(Game.Ds2, @"C:\run\c.sl2", "ignored.sl2"));
+        Assert.Contains("match = DRAKS0005.sl2\r\n", SaveRedirectIni.Section(Game.Dsr, @"C:\run\c.sl2", null));
+        // extras are added once, the configured name always stays
+        var ini = SaveRedirectIni.Section(Game.Ds3, @"C:\run\c.sl2", "BonfireCollection-master.sl2", ["BonfireCollection.sl2", "bonfirecollection-master.sl2"]);
+        Assert.Contains("match = BonfireCollection-master.sl2, BonfireCollection.sl2\r\n", ini);
+        Assert.StartsWith("[save]\r\nredirect = C:\\run\\c.sl2\r\n", ini);
+        Assert.EndsWith("required = 1\r\n", ini);
+    }
+
+    [Theory]
+    [InlineData(@"C:\saves\x.sl2")]   // a path, not a name
+    [InlineData("a.sl2, b.sl2")]      // a list hidden in one name
+    [InlineData("a.sl2\r\nrequired = 0")]
+    public void SaveRedirectIni_RefusesNamesThatAreNotOneFileName(string bad) =>
+        Assert.Throws<ArgumentException>(() => SaveRedirectIni.Section(Game.Ds3, @"C:\run\c.sl2", null, [bad]));
+
+    [Fact]
     public void ToIni_RejectsLineBreaks()
     {
         var settings = new AutoBootSettings { Input = "auto\r\nenabled = 0" };

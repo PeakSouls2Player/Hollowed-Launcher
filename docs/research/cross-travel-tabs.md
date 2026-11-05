@@ -10,8 +10,8 @@ the player arrives in Majula", and "in game the bonfire travel menus need to hav
 2. On another game's page the overlay draws that game's lit bonfires by area over the native list area and takes the
    menu input (the game is never paused). Confirm sends `travel <game> <id>` over the pipe.
 3. The launcher (`LauncherRoot.CrossTravel.cs`) checks the pick (`CrossGameDestinations.Resolve`): known, lit for this
-   character, and warpable by the boot. If any check fails, it toasts why and the trip still runs to that game's last
-   bonfire.
+   character (in the slot the trip boots: the sync record's shared slot, `LitForTravel`), and warpable by the boot. If
+   any check fails, the overlay toasts why and nothing else happens: the current game neither saves nor quits.
 4. The trip (`OverlayTravel`): quiet save, then quit to title (DS3/DS2) or a graceful close; the launcher's curtain
    ("Travelling to <bonfire>") goes up, music stays silent, the save is read back and synced, and the target game boots
    with `warp_bonfire` set (DS2 MapObjectBonfireParam id, DSR entity id, DS3 entity from the lit flag) and is revealed
@@ -25,7 +25,7 @@ the player arrives in Majula", and "in game the bonfire travel menus need to hav
 | --- | --- | --- |
 | Lit bonfires of all three games sent as `dest` lines | `CrossGameDestinations.From`, `WireDestinations` | done, tested |
 | The travel id is kept through to `warp_bonfire` | `CrossGameDestinations.Resolve`, `OnTravelRequested` | done, tested |
-| Unlit or unknown targets fall back to the last bonfire with a message | `Resolve` → toast | done, tested |
+| Unlit or unknown targets are refused with a message; the player stays put | `Resolve` → `Pick.Refused` → toast | done, tested |
 | Same-game trip from the Bonfires page | `OverlayTravel.TravelAsync(allowSameGame)` | done, tested |
 | Gate, launcher side: `[overlay] cross_mode = 1`, `shared_slot = N` | `OverlaySettings`, `CrossGameDestinations.Session` | done, tested |
 | Tab model: pages, LB/RB, area-grouped rows, selection, the travel line, the gate | `native/AutoBoot/src/travel_tabs_model.{h,cpp}` | done, tested (`test/travel_tabs_test.cpp`) |
@@ -111,7 +111,7 @@ The native list area per game is an estimate until a slot screenshot (`[travel] 
 | 1 | DS1 → Majula (DS2 Far Fire 4650) | Quiet save, DSR closes, curtain "Travelling to Far Fire", DS2 boots at Majula, music silent throughout |
 | 2 | DS2 → Firelink Shrine (DS3) | Until touch point 1 lands: pick Cemetery of Ash (row 2), which arrives there. After it: Firelink (entity 4002950) |
 | 3 | DS3 → DS3 bonfire from the launcher's Bonfires page | Same-game trip: quit to title, curtain, reboot at the bonfire |
-| 4 | An unlit target (DSR bonfire not lit) | Toast "… is not lit for this character", the trip lands at the last bonfire |
+| 4 | An unlit target (DSR bonfire not lit) | Toast "… is not lit for this character; you stay where you are", no trip |
 | 5 | Classic boot / a non-shared slot | No pages, the native menu untouched |
 | 6 | Launcher closed mid-session | No pages, the native menu untouched |
 
@@ -142,3 +142,27 @@ and refuses it as not lit ("WARP not-lit: bonfire 4650, flag 0"), so those trips
 player. Open items: the lit flag for DS2/DSR (or no lit check when `warp_flag` is 0); the page panel runs below the
 screen; DS3's own LB/RB strip shows under the tabs. An earlier try showed that `TravelAsync`'s embedded-game guard
 dropped the in-game pick; a73877b lets overlay picks through.
+
+## Real-game runs 3 to 7x (2026-11-04/05): summary
+
+All on copies of Michael's saves (dscboot `[save]` redirect, `required = 1`, live-save hashes checked before and
+after; unchanged every time), through the shared game slot (`scratch\gameslot.ps1` from run 5 on).
+
+| Run | dscboot | What it showed |
+| --- | --- | --- |
+| 3 | 5f1d749 | Every row ran: the tabs draw over DS3's `WarpSelectDialog@AppMenu` in each game's art (self-test 11/11), trips DS3 → DS2 → DSR → DS3 and the quit work. DS3 warps landed; DS2 and DSR did not. a73877b: the embedded-game guard dropped in-game picks. |
+| 4 | 5c926ed | DSR warps: the launcher sent the save's id (entity + 1000); 782d64b sends the entity (Firelink 1021960), and DSR lands (`WARP ok 1021960`, the first DSR warp in game). DS2 still "not lit". |
+| 5 | 4b44e53 | DS2's lit read gives `level 0` for Far Fire for 5 s; with `warp_raw` the DS2 warp itself lands (`WARP ok 4650`). |
+| 6 | 4b44e53 | DS2 lands at Majula, but the game shows "Light bonfire" there: the read was right. The launcher had read the lit list of the roster's slot (DS2 slot 1, Michael's own) while trips boot the shared slot (slot 5). 207c25b: `LitForTravel` reads the slot the trip boots; every game keeps its own lit check (`DSC_XTRAVEL_RAW=1` only in tests). DS2 → DS3 handoff OK. |
+| 7x | 79ed91a | The fail-closed redirect (any save file the boot was not given is refused and the game closed) in the real games: 0 refusals, every open redirected. The DS2 page lists only MP's lit bonfire; a forced unlit pick is refused; DS2 → DSR Firelink lands. The panel stays on screen and DS3's own tab row is covered. |
+
+After 7x: 603ceab makes a refused pick cancel the trip (no save, no quit). c1b7cec builds every boot's `[save] match`
+from the names the boot configures (`SaveRedirectIni`), so it cannot drift from me3's savefile again.
+
+Remaining gaps:
+- DS2's native Travel menu hook (`FeGroupTestBonfireTransition*`) is still probe-only: the tabs have been seen over
+  DS3's menu only. DS2 and DSR got the trips, not the menu self-test.
+- DSR's menu tabs (`FrpgMenuDlgWarp@NS_FRPG` is found and watched) are untested in the real game.
+- Whether a bonfire lit in one game counts as lit in the others ("shared lighting") is Michael's call; today each game
+  uses its own save.
+- The refused-pick change (603ceab) is covered by unit tests only; no game run since.

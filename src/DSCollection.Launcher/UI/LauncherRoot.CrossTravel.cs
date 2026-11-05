@@ -89,10 +89,12 @@ public partial class LauncherRoot
                 _warpLitFromSave = _warp;
                 GD.Print($"Cross travel: {travel.Game} {bonfire.Name} ({bonfire.Area}), id {bonfire.Id}: the boot warps there");
             }
-            else if (pick.Fallback is { } why)
+            else if (pick.Refused && pick.Fallback is { } why)
             {
-                GD.Print($"Cross travel: {why}");
+                // Refused: no trip. The game the player is in neither saves nor quits; the overlay says why.
+                GD.Print($"Cross travel refused: {why}");
                 _ = _overlay?.SendAsync(OverlayProtocol.Toast(char.ToUpperInvariant(why[0]) + why[1..]));
+                return;
             }
         }
         _ = TravelAsync(travel.Game, fromGame: true);
