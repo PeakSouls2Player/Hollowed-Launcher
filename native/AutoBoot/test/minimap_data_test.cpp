@@ -142,12 +142,22 @@ int main() {
     CHECK(std::fabs(tl.OffsetY(2160) - 2 * tl.OffsetY(1080)) < 1e-3f);
     Style tl40 = ParseStyle({{"game", "ds3"}, {"corner", "top_left"}, {"margin_px", "40"}});
     CHECK(std::fabs(tl40.OffsetY(1080) - tl.OffsetY(1080) - 16) < 1e-3f);
-    // Every corner of DSR and DS2 moves away from their HUD too (estimates); clear_game_hud = 0
-    // and unknown games keep the plain margin.
+    // DSR and DS2 (measured from 2026-11-05 shots, as fractions of the height): the margin plus
+    // the inset clears DSR's humanity counter (0.158), equipment cross (x 0.516) and souls counter
+    // (0.120 from the bottom), and DS2's portrait (0.143), equipment slots (x 0.486) and souls (0.122).
+    auto frac = [](const char* g, const char* c, bool x) {
+        Style s = ParseStyle({{"game", g}, {"corner", c}});
+        return (x ? s.OffsetX(1000) : s.OffsetY(1000)) / 1000;
+    };
+    CHECK(frac("dsr", "top_left", false) > 0.158f && frac("dsr", "bottom_left", true) > 0.516f);
+    CHECK(frac("dsr", "bottom_right", false) > 0.120f);
+    CHECK(frac("ds2", "top_left", false) > 0.143f && frac("ds2", "bottom_left", true) > 0.486f);
+    CHECK(frac("ds2", "bottom_right", false) > 0.122f);
+    // Every corner moves only one way; clear_game_hud = 0 and unknown games keep the plain margin.
     for (const char* g : {"dsr", "ds2"})
         for (const char* c : {"top_left", "bottom_left", "bottom_right"}) {
             Style s = ParseStyle({{"game", g}, {"corner", c}});
-            CHECK(s.insetX + s.insetY > 0.05f && s.insetX + s.insetY < 0.5f);
+            CHECK((s.insetX == 0) != (s.insetY == 0) && s.insetX + s.insetY < 0.6f);
         }
     Style off = ParseStyle({{"game", "ds3"}, {"corner", "top_left"}, {"clear_game_hud", "0"}});
     CHECK(off.insetX == 0 && off.insetY == 0 && off.OffsetY(1080) == 24);

@@ -171,14 +171,14 @@ void HudInset(const std::string& game, Corner corner, float& x, float& y) {
         if (corner == Corner::TopLeft) y = 0.125f;          // under the bars: 24 + 135 = 159 px at 1080p
         else if (corner == Corner::BottomLeft) x = 0.42f;   // right of the quick-slot cross: 24 + 454 = 478 px
         else y = 0.095f;                                     // above the souls counter: 1080 - 24 - 103 = 953 px
-    } else if (game == "dsr") {  // estimates, not yet measured
-        if (corner == Corner::TopLeft) y = 0.11f;
-        else if (corner == Corner::BottomLeft) x = 0.30f;
-        else y = 0.085f;
-    } else if (game == "ds2") {  // estimates, not yet measured
-        if (corner == Corner::TopLeft) y = 0.12f;
-        else if (corner == Corner::BottomLeft) x = 0.36f;
-        else y = 0.09f;
+    } else if (game == "dsr") {  // measured from a 2560x1440 shot (2026-11-05), as fractions of the height
+        if (corner == Corner::TopLeft) y = 0.15f;          // under the humanity counter (ends at 0.158)
+        else if (corner == Corner::BottomLeft) x = 0.505f; // right of the equipment cross (ends at 0.516)
+        else y = 0.11f;                                     // above the souls counter (0.120 from the bottom)
+    } else if (game == "ds2") {  // measured from a 1280x720 shot (2026-11-05)
+        if (corner == Corner::TopLeft) y = 0.135f;         // under the portrait (ends at 0.143)
+        else if (corner == Corner::BottomLeft) x = 0.475f; // right of the equipment slots (end at 0.486)
+        else y = 0.11f;                                     // above the souls counter (0.122 from the bottom)
     }
 }
 

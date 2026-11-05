@@ -91,7 +91,7 @@ struct Style {
 // (x: in from the side edge, y: in from the top or bottom edge), measured at 1080p 16:9.
 // DS3 top left: under the HP/FP/stamina bars and portrait (they end at y 145, 2026-11-05 shot);
 // bottom left: right of the quick-slot cross and Estus label (x 460); bottom right: above the
-// souls counter (y 965). DSR and DS2 are estimates from their HUD layouts, not yet measured.
+// souls counter (y 965). DSR and DS2 measured from 2026-11-05 shots (1440p and 720p).
 // Top right is clear in all three. Unknown games: no inset.
 void HudInset(const std::string& game, Corner corner, float& x, float& y);
 
