@@ -84,6 +84,9 @@ bool HasSignal();
 // [selftest] launcher_entry = 1 (dscboot-local.ini or dscboot.ini): the overlay runs its launcher entry self-test
 // once in the world (overlay.cpp, LauncherEntrySelfTest). Test-only, off by default.
 bool SelfTestWanted();
+// DSR: how many times the game asked for its start menu (DLConcreteConstructor<FrpgMenuDlgStartTab> slot 0) and how
+// many of those got no dialog (its owner's +0x458 gate, or the allocation). 0/0 when not watched.
+void StartTabCreates(unsigned long& calls, unsigned long& refused);
 
 // Test hosts only ([selftest] fake_menu = 1 in dscboot.ini, test/fakeds3_overlay.cpp): there is no game menu to
 // watch, so the start menu signal is whatever the self-test sets here.

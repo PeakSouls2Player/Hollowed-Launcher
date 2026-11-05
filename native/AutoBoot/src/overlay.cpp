@@ -1434,7 +1434,14 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         }
         if (viaMenu) {
             snprintf(what, sizeof(what), "round %d: the start menu opens (START) and the signal sees it", n);
-            if (!check(openMenu(), what)) {
+            unsigned long creates0 = 0, refused0 = 0, creates1 = 0, refused1 = 0;
+            entry::StartTabCreates(creates0, refused0);
+            bool opened = openMenu();
+            entry::StartTabCreates(creates1, refused1);
+            if (g_game == GameId::Dsr)
+                t.Report("round %d: the game asked for its start menu %lu time(s), %lu got no dialog", n, creates1 - creates0,
+                         refused1 - refused0);
+            if (!check(opened, what)) {
                 if (!menuKey) continue;
                 snprintf(what, sizeof(what), "round %d (key): the start menu opens (keyboard vk 0x%02x) and the signal sees it", n, menuKey);
                 if (!check(openMenuByKey(), what)) continue;

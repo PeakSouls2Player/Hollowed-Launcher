@@ -314,6 +314,74 @@ bool FakeMenu() {
     return fake;
 }
 
+// DSR: where the game makes its start menu. FrpgMenuDlgStartTab is built only through
+// DLConcreteConstructor<FrpgMenuDlgStartTab> (vtable exe+0x13adc90): its slot 0 (exe+0x66e110) returns no dialog when
+// its owner's byte +0x458 is set, before the factory (exe+0x66fb50, 0x268 bytes, constructor exe+0x66e5f0) runs. DSR
+// 2026-11-05 (4 runs, incl. the 11-03 build and the 11-03 save): START and Esc read 30 and 10 times a press in the
+// world, real foreground, and no start menu; whether the game even asked for one, or this gate refused it, was unseen.
+// Logged here for every call (the first 40): the owner, its +0x458 gate, +0x460 and +0x468 (the factory's), and the
+// dialog it got. [selftest] dsr_open_gate = 1 (self-test boots only): the gate reads 0 for that one call (put back
+// right after), so the self-test can run its plate, click, L3 and way back in the real menu if the gate is what stops
+// it. This build only: slot 0 must point at exe+0x66e110, else nothing is touched.
+using StartTabCreateFn = void*(*)(void*, void*, void*, void*, uint64_t);
+static StartTabCreateFn g_startTabCreate = nullptr;
+static std::atomic<unsigned long> g_startTabCreates{0}, g_startTabRefused{0};
+static bool g_openGate = false;
+
+static void* StartTabCreateHook(void* self, void* out, void* owner, void* r9, uint64_t stack5) {
+    unsigned long n = ++g_startTabCreates;
+    auto o = reinterpret_cast<uintptr_t>(owner);
+    uint8_t gate = 0xFF, b468 = 0xFF;
+    uintptr_t p460 = 0;
+    bool readable = o && SafeRead(reinterpret_cast<void*>(o + 0x458), &gate, 1);
+    if (o) {
+        SafeRead(reinterpret_cast<void*>(o + 0x468), &b468, 1);
+        ReadPtr(o + 0x460, p460);
+    }
+    bool cleared = false;
+    if (g_openGate && readable && gate) {
+        *reinterpret_cast<volatile uint8_t*>(o + 0x458) = 0;
+        cleared = true;
+    }
+    void* r = g_startTabCreate(self, out, owner, r9, stack5);
+    if (cleared) *reinterpret_cast<volatile uint8_t*>(o + 0x458) = gate;
+    uintptr_t dialog = 0;
+    if (out) ReadPtr(reinterpret_cast<uintptr_t>(out) + 8, dialog);
+    if (!dialog) g_startTabRefused++;
+    if (n <= 40)
+        Log("launcher_entry: dsr start menu create #%lu: owner %p, gate +0x458 = %d%s, +0x460 %p, +0x468 = %d -> dialog %p", n,
+            owner, readable ? gate : -1, cleared ? " (read as 0 for this call: [selftest] dsr_open_gate)" : "",
+            reinterpret_cast<void*>(p460), b468 == 0xFF ? -1 : b468, reinterpret_cast<void*>(dialog));
+    return r;
+}
+
+static void WatchDsrStartTabCreate(uintptr_t base) {
+    auto** slot = reinterpret_cast<void**>(base + 0x13adc90);
+    uintptr_t current = 0;
+    if (!ReadPtr(reinterpret_cast<uintptr_t>(slot), current) || current != base + 0x66e110) {
+        Log("launcher_entry: dsr start menu constructor not at exe+0x13adc90 -> exe+0x66e110 (another build?); not watched");
+        return;
+    }
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
+        g_openGate = g_openGate || GetPrivateProfileIntW(L"selftest", L"dsr_open_gate", 0, SiblingPath(file).c_str()) == 1;
+    g_openGate = g_openGate && SelfTestWanted();
+    DWORD old = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) {
+        Log("launcher_entry: dsr start menu constructor slot not writable (%lu); not watched", GetLastError());
+        return;
+    }
+    g_startTabCreate = reinterpret_cast<StartTabCreateFn>(current);
+    InterlockedExchangePointer(slot, reinterpret_cast<void*>(StartTabCreateHook));
+    VirtualProtect(slot, sizeof(void*), old, &old);
+    Log("launcher_entry: dsr start menu constructor watched (DLConcreteConstructor<FrpgMenuDlgStartTab> slot 0)%s",
+        g_openGate ? "; [selftest] dsr_open_gate: its +0x458 gate reads 0 for each call" : "");
+}
+
+void StartTabCreates(unsigned long& calls, unsigned long& refused) {
+    calls = g_startTabCreates.load();
+    refused = g_startTabRefused.load();
+}
+
 void Install(GameId game) {
     const Config& c = Settings(game);
     if (!c.enabled || g_installed.exchange(true)) return;
@@ -369,6 +437,7 @@ void Install(GameId game) {
         else if (sscanf(c.field.c_str(), "mask:%lx", &mask) == 1 && mask) g_fieldMask = static_cast<uint32_t>(mask);
         Log("launcher_entry: field signal %s", g_fieldCtx || g_fieldMask ? c.field.c_str() : "not understood (want ctx or mask:<hex>); off");
     }
+    if (game == GameId::Dsr) WatchDsrStartTabCreate(base);
     g_installedAt = GetTickCount64();
     g_ready = true;
     Log("launcher_entry: ready in %llums (pad 0x%04x, probe %d, hold %lums)", g_installedAt - t0, c.padButton,
