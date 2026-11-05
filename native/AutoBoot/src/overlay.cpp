@@ -1688,11 +1688,12 @@ static bool DsrKey(selftest::Session& t, WORD vk, DWORD holdMs = 100) {
 }
 
 // DSR: E at the bonfire until its menu (FrpgMenuDlgTalk) runs. Firelink's warp spawn point is out of the bonfire's
-// reach, about 2 m away with the fire behind the character on the left (travel runs 2026-11-05: no "Rest" prompt), so
-// between tries a step back toward the camera (S, 0.4 s), then left (A, 0.3 s). Up to three tries.
+// reach, about 2 m away with the fire behind the character on the left (travel runs 2026-11-05: no "Rest" prompt).
+// Between tries: a step back toward the camera (S, 0.4 s; run 07:38 left the fire level with the character, 1.5 m to
+// its side), then short steps left (A, 0.12 s each; one 0.3 s step went past it). Up to six tries.
 static bool SitDsr(selftest::Session& t) {
-    const WORD steps[3][2] = {{0, 0}, {'S', 400}, {'A', 300}};
-    for (int i = 0; i < 3 && !ShuttingDown(); i++) {
+    const WORD steps[6][2] = {{0, 0}, {'S', 400}, {'A', 120}, {'A', 120}, {'A', 120}, {'A', 120}};
+    for (int i = 0; i < 6 && !ShuttingDown(); i++) {
         if (steps[i][0]) {
             if (!DsrKey(t, steps[i][0], steps[i][1])) return false;
             Sleep(800);
@@ -1707,7 +1708,7 @@ static bool SitDsr(selftest::Session& t) {
             return true;
         }
     }
-    t.Report("dsr: no bonfire menu after three tries with a step toward the fire (FrpgMenuDlgTalk quiet)");
+    t.Report("dsr: no bonfire menu after six tries stepping toward the fire (FrpgMenuDlgTalk quiet)");
     return false;
 }
 
