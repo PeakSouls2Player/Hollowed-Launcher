@@ -215,6 +215,9 @@ void Write(uint32_t kind, const std::string& name, const uintptr_t args[4], cons
     fflush(g_file);
 }
 
+void WriteRing(const char* why);
+std::atomic<uint64_t> g_ringDueAt{0};
+
 using Fn = uintptr_t(__fastcall*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t);
 Fn g_original = nullptr;
 std::string g_hookName;
@@ -228,6 +231,7 @@ uintptr_t __fastcall Detour(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) 
         Deep(blocks, a, 0x600, 0x200, 96);
         for (int i = 1; i < 4; i++) Deep(blocks, args[i], 0x100, 0x100, 16);
         Write(1, g_hookName, args, blocks);
+        g_ringDueAt = GetTickCount64() + 300;  // the lookups for the newly highlighted entry come in the next frames
         Log("codex probe: %s call %d (rcx %p rdx %p r8 %p r9 %p)", g_hookName.c_str(), g_hookRecords.load(),
             reinterpret_cast<void*>(a), reinterpret_cast<void*>(b), reinterpret_cast<void*>(c), reinterpret_cast<void*>(d));
     }
@@ -247,6 +251,76 @@ uintptr_t Unthunk(uintptr_t fn) {
     return original >= lo && original < hi ? original : 0;
 }
 
+
+// ---- Argument ring: every slot of the classes in arg_classes is wrapped (vtable swap, as launcher_entry does) in a
+// thunk that stores (slot, rcx, rdx, r8, r9, return address) in a ring of 4096 entries and jumps on. It touches only
+// rax, r10, r11 and the flags (all free at a call), so it fits any signature. The ring is written to the file on each
+// hooked cursor move and on the dump key: the text lookups (MsgRepositoryImp) made for what the menu shows.
+constexpr uint64_t kRingSize = 4096;
+struct RingEntry {
+    uint64_t slot, rcx, rdx, r8, r9, ret, pad0, pad1;
+};
+RingEntry* g_ring = nullptr;
+volatile uint64_t g_ringNext = 0;
+
+void* MakeArgThunk(uint8_t* t, uint64_t slotTag, uintptr_t original) {
+    size_t i = 0;
+    auto b = [&](std::initializer_list<int> bytes) { for (int x : bytes) t[i++] = static_cast<uint8_t>(x); };
+    auto q = [&](uint64_t v) { memcpy(t + i, &v, 8); i += 8; };
+    b({0x49, 0xBA}); q(reinterpret_cast<uint64_t>(&g_ringNext));    // mov r10, &next
+    b({0xB8, 0x01, 0x00, 0x00, 0x00});                              // mov eax, 1
+    b({0xF0, 0x49, 0x0F, 0xC1, 0x02});                              // lock xadd [r10], rax
+    b({0x48, 0x25}); uint32_t mask = kRingSize - 1; memcpy(t + i, &mask, 4); i += 4;  // and rax, mask
+    b({0x48, 0xC1, 0xE0, 0x06});                                    // shl rax, 6
+    b({0x49, 0xBB}); q(reinterpret_cast<uint64_t>(g_ring));         // mov r11, ring
+    b({0x4C, 0x01, 0xD8});                                          // add rax, r11
+    b({0x49, 0xBB}); q(slotTag);                                    // mov r11, tag
+    b({0x4C, 0x89, 0x18});                                          // mov [rax], r11
+    b({0x48, 0x89, 0x48, 0x08});                                    // mov [rax+8], rcx
+    b({0x48, 0x89, 0x50, 0x10});                                    // mov [rax+16], rdx
+    b({0x4C, 0x89, 0x40, 0x18});                                    // mov [rax+24], r8
+    b({0x4C, 0x89, 0x48, 0x20});                                    // mov [rax+32], r9
+    b({0x4C, 0x8B, 0x1C, 0x24});                                    // mov r11, [rsp]
+    b({0x4C, 0x89, 0x58, 0x28});                                    // mov [rax+40], r11
+    b({0x48, 0xB8}); q(original);                                   // mov rax, original
+    b({0xFF, 0xE0});                                                // jmp rax
+    while (i < 128) t[i++] = 0xCC;
+    return t;
+}
+
+void WrapForArgs(const std::string& name, uintptr_t vtable, int classIndex, const std::vector<Region>& image) {
+    auto inExec = [&](uintptr_t at) {
+        for (const auto& r : image)
+            if (r.exec && at >= reinterpret_cast<uintptr_t>(r.start) && at < reinterpret_cast<uintptr_t>(r.end)) return true;
+        return false;
+    };
+    std::vector<uintptr_t> originals;
+    for (int i = 0; i < 96; i++) {
+        uintptr_t fn = 0;
+        if (!ReadPtr(vtable + i * 8, fn) || !inExec(fn)) break;
+        originals.push_back(fn);
+    }
+    if (originals.empty()) return;
+    auto* thunks = static_cast<uint8_t*>(VirtualAlloc(nullptr, originals.size() * 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!thunks) return;
+    for (size_t i = 0; i < originals.size(); i++)
+        MakeArgThunk(thunks + i * 128, (static_cast<uint64_t>(classIndex) << 32) | i, originals[i]);
+    FlushInstructionCache(GetCurrentProcess(), thunks, originals.size() * 128);
+    DWORD old = 0;
+    auto* table = reinterpret_cast<void**>(vtable);
+    if (!VirtualProtect(table, originals.size() * 8, PAGE_READWRITE, &old)) return;
+    for (size_t i = 0; i < originals.size(); i++) table[i] = thunks + i * 128;
+    VirtualProtect(table, originals.size() * 8, old, &old);
+    Log("codex probe: arg ring on %s (class %d): %zu slots", name.c_str(), classIndex, originals.size());
+}
+
+void WriteRing(const char* why) {
+    if (!g_ring) return;
+    std::vector<uint8_t> blocks;
+    Block(blocks, reinterpret_cast<uintptr_t>(g_ring), static_cast<uint32_t>(kRingSize * sizeof(RingEntry)));
+    uintptr_t args[4] = {static_cast<uintptr_t>(g_ringNext), 0, 0, 0};
+    Write(3, why, args, blocks);
+}
 }  // namespace
 
 bool Enabled() {
@@ -264,10 +338,20 @@ void Install(GameId game) {
     std::string key = Ini(L"dump_key", "F7");
     if (key.size() >= 2 && (key[0] == 'F' || key[0] == 'f')) g_dumpKey = VK_F1 + atoi(key.c_str() + 1) - 1;
 
-    for (const auto& name : Split(Ini(L"dump_classes", DefaultDumpClasses(game)))) {
+    // dump_classes: none by default (a scan takes ~10 s per class); DefaultDumpClasses(game) lists useful ones.
+    (void)DefaultDumpClasses;
+    for (const auto& name : Split(Ini(L"dump_classes", ""))) {
         uintptr_t vt = FindVtable(regions, base, name);
         Log("codex probe: dump class %s: %s", name.c_str(), vt ? "found" : "NOT found");
         if (vt) g_dumpClasses.push_back({name, vt});
+    }
+
+    int classIndex = 0;
+    for (const auto& name : Split(Ini(L"arg_classes", game == GameId::Ds3 ? "MsgRepositoryImp@NS_SPRJ" : game == GameId::Dsr ? "MsgRepositoryImp@NS_FRPG" : ""))) {
+        uintptr_t vt = FindVtable(regions, base, name);
+        if (!vt) { Log("codex probe: arg class %s: NOT found", name.c_str()); continue; }
+        if (!g_ring) g_ring = static_cast<RingEntry*>(VirtualAlloc(nullptr, kRingSize * sizeof(RingEntry), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        if (g_ring) WrapForArgs(name, vt, ++classIndex, regions);
     }
 
     g_hookName = Ini(L"hook_class", DefaultHookClass(game));
@@ -292,13 +376,17 @@ void Install(GameId game) {
 
 void Tick() {
     if (!g_ready) return;
+    uint64_t due = g_ringDueAt.load();
+    if (due && GetTickCount64() >= due && g_ringDueAt.compare_exchange_strong(due, 0)) WriteRing("cursor");
     bool key = keyboard::GameHasFocus() && (GetAsyncKeyState(static_cast<int>(g_dumpKey)) & 0x8000);
     bool edge = key && !g_lastKey;
     g_lastKey = key;
     if (!edge) return;
     static int n = 0;
     ++n;
-    Log("codex probe: dump %d: scanning memory for %zu classes", n, g_dumpClasses.size());
+    WriteRing("key");
+    Log("codex probe: dump %d: arg ring written; scanning memory for %zu classes", n, g_dumpClasses.size());
+    if (g_dumpClasses.empty()) return;
     // Private read-write memory only: that is where the game's heaps live.
     auto heap = Regions(reinterpret_cast<uint8_t*>(0x10000), reinterpret_cast<uint8_t*>(0x7FFFFFFF0000), true);
     for (const auto& c : g_dumpClasses) {
