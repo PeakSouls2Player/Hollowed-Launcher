@@ -21,17 +21,18 @@ namespace autoboot {
 // Names are read here with fault-free reads, not by calling the game. [codex_link] npc_diag / npc_scan / npc_class /
 // npc_offset: diagnostics and an override, see codex_npc.cpp.
 //
-// DSR (the installed DarkSoulsRemastered.exe, md5 878b4603a2cc1ba2cbcd15fc6248e37e; static analysis 2026-11-05,
-// not yet seen live):
-//   msg      the NpcName getter exe+0x53db30 (id in ecx) reads fmg = [[MsgMan]+0x3c0] (MsgMan = [exe+0x1c7e3e8], by
-//            pattern); MenuOther is [[MsgMan]+0x3e0]. FMG 32-bit: groups of 12 bytes at +0x1c, i32 offsets at +[+0x14].
-//   tab      FrpgMenuDlgCommonTab@NS_FRPG draws its committed text by category (slot 16 -> exe+0x70e060): +0x210 icon,
-//            +0x214 text id, +0x218 category; 0x12 = NpcName. A live tab with category 0x12 names the NPC (talk menu,
-//            shop): that name is offered. No hook needed; with npc_diag the getter is hooked to log its callers.
-//   rest     DSR has no animation reader here, so resting is read from the menus: the bonfire's Warp page
-//            (FrpgMenuDlgWarp), or a talk list (FrpgMenuDlgTalk, a bonfire's menu is one) up 1 s with no NPC tab;
-//            [codex_link] dsr_rest_tab = <category>:<text id> makes it "a tab showing that text" instead. Used only
-//            for the area plate (MenuResting); the overlay's own resting state and the pipe are unchanged.
+// DSR (the installed DarkSoulsRemastered.exe, md5 878b4603a2cc1ba2cbcd15fc6248e37e; static analysis after codex-links
+// run 10, which saw no NPC name lookup and no live CommonTab at a talk):
+//   talk     G = [exe+0x1c88d98] (pattern, through exe+0x71b870 / exe+0x71ba20). The line on screen is G+0x808 (-1:
+//            none; FrpgMenuDlgTalk shows it); the talk list is [G+0xba0+8] (entries of 8 bytes, an Event_text id
+//            first; FrpgMenuDlgTalkMsgbox shows it).
+//   npc      DSR's NpcName text names only bosses and phantoms, so the speaker comes from the line: Conversation ids
+//            are <speaker><5 digits>, mapped to the wiki's page titles (kDsrSpeakers, built offline from the game's
+//            Conversation FMG and the wiki's NPC pages). A line said while FrpgMenuDlgTalk lives latches its speaker
+//            until that talk closes; the plate shows meanwhile, not while resting.
+//   rest     the bonfire's Warp page (FrpgMenuDlgWarp), or a talk list offering what only a bonfire's does (Level Up
+//            15000100, Warp 15000150, Kindle 15000170, Reverse Hollowing 15000270). A talk with no list (Crestfallen
+//            Warrior's, run 10) is no longer a rest. Used only for the area plate (MenuResting).
 namespace codexnpc {
 
 // Render thread, every frame in the world: offers the NPC whose name the talk menu shows (none while resting).

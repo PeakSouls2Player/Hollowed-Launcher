@@ -594,24 +594,55 @@ std::string TalkTick(uintptr_t repo, ULONGLONG now, bool resting) {
 
 // ---- DSR (codex_npc.h). Render thread only.
 
-// The NpcName getter (exe+0x53db30, id in ecx): mov esi, ecx; mov rax, [MsgMan]; mov rcx, [rax+0x3c0] (the
-// NpcName FMG); its missing-text fallback is "?NpcName? ID: %d". The getter starts 0x27 bytes before this.
+// MsgMan (its FMGs at +8 + bnd id * 8): found through the NpcName getter exe+0x53db30, "mov esi, ecx; mov rax, [MsgMan];
+// mov rcx, [rax+0x3c0]". Used only to log text.
 constexpr const char* kDsrMsgPattern = "8B F1 48 8B 05 ?? ?? ?? ?? 48 8B 88 C0 03 00 00";
-constexpr const char* kDsrNameFnStart = "48 8B C4 57 48 83 EC 70";
-constexpr uintptr_t kDsrNameFnBack = 0x27;
-constexpr uintptr_t kDsrNpcFmg = 0x3c0, kDsrNpcFmgAlt = 0x98, kDsrMenuOtherFmg = 0x3e0;
-// FrpgMenuDlgCommonTab@NS_FRPG, the header tabs over DSR's menus: its text (vtable slot 16 -> exe+0x70e060) is the
-// committed icon +0x210, text id +0x214 and FMG category +0x218 (0x12 NpcName, 0x4d MenuOther); the constructor
-// (exe+0x70da90) also clears +0x21c .. +0x22c, read here as the pending set for the log.
-constexpr const char* kDsrTab = "FrpgMenuDlgCommonTab@NS_FRPG";
-constexpr uintptr_t kDsrTabIcon = 0x210, kDsrTabText = 0x214, kDsrTabCategory = 0x218;
-constexpr int32_t kDsrNpcCategory = 0x12, kDsrMenuOtherCategory = 0x4d;
-// The talk list (an NPC's menu and a bonfire's menu alike) and the bonfire's Warp page.
+constexpr uintptr_t kDsrTalkFmg = 0x348, kDsrTalkFmgAlt = 0x10;    // Conversation (bnd 104, 1)
+constexpr uintptr_t kDsrEventFmg = 0x330, kDsrEventFmgAlt = 0xf8;  // Event_text (bnd 101, 30)
+// The talk state, G = [exe+0x1c88d98]: the line on screen at G+0x808 (-1: none; exe+0x71b870 returns its address and
+// FrpgMenuDlgTalk's update copies it), and the talk list at [G+0xba0+8] (exe+0x71ba20; FrpgMenuDlgTalkMsgbox draws
+// it): entries of 8 bytes from [+8] to [+0x10], each an Event_text id first.
+constexpr const char* kDsrLinePattern = "48 8B 05 ?? ?? ?? ?? 48 05 08 08 00 00 C3";
+constexpr const char* kDsrListPattern = "48 8B 05 ?? ?? ?? ?? 48 05 A0 0B 00 00 C3";
+constexpr uintptr_t kDsrLine = 0x808, kDsrList = 0xba0 + 8;
+// What only a bonfire's list offers: Level Up, Warp, Kindle, Reverse Hollowing.
+constexpr int32_t kDsrBonfireTexts[] = {15000100, 15000150, 15000170, 15000270};
 constexpr const char* kDsrTalk = "FrpgMenuDlgTalk@NS_FRPG";
+constexpr const char* kDsrTalkList = "FrpgMenuDlgTalkMsgbox@NS_FRPG";
 constexpr const char* kDsrWarp = "FrpgMenuDlgWarp@NS_FRPG";
-constexpr ULONGLONG kDsrRestAfterMs = 1000, kDsrRestHoldMs = 400;
+constexpr ULONGLONG kDsrRestHoldMs = 400;
 
-uintptr_t g_dsrMsgMan = 0;  // the address of the MsgMan pointer
+// The speaker, by the line's id: Conversation ids are <speaker><5 digits>. Built from the game's own Conversation
+// FMG, each speaker's lines matched against the Dark Souls wiki's (Fandom) NPC pages (scratch codex-links run10;
+// 0 is the intro, 200 and 240 matched no page and are left out). Names are the wiki's page titles.
+struct DsrSpeakerName {
+    int32_t group;
+    const char* name;
+};
+constexpr DsrSpeakerName kDsrSpeakers[] = {
+    {100, "Solaire of Astora"}, {110, "Darkmoon Knightess"}, {120, "Oscar, Knight of Astora"},
+    {130, "Big Hat Logan"}, {140, "Griggs of Vinheim"}, {150, "Dusk of Oolacile"}, {160, "Anastacia of Astora"},
+    {170, "Reah of Thorolund"}, {180, "Petrus of Thorolund"}, {190, "Vince of Thorolund"},
+    {210, "Gwynevere, Princess of Sunlight"}, {220, "Dark Sun Gwyndolin"}, {230, "Laurentius of the Great Swamp"},
+    {250, "Quelaag's Sister"}, {260, "Eingyi"}, {270, "Quelana of Izalith"}, {280, "Ingward"},
+    {290, "Andre of Astora"}, {300, "Vamos"}, {310, "Giant Blacksmith"}, {320, "Rickert of Vinheim"},
+    {330, "Undead Male Merchant"}, {340, "Undead Female Merchant"}, {350, "Crestfallen Merchant"},
+    {360, "Domhnall of Zena"}, {370, "Crestfallen Warrior"}, {380, "Siegmeyer of Catarina"},
+    {390, "Sieglinde of Catarina"}, {400, "Knight Lautrec of Carim"}, {410, "Shiva of the East"}, {420, "Patches"},
+    {430, "Kingseeker Frampt"}, {440, "Darkstalker Kaathe"}, {460, "Crossbreed Priscilla"},
+    {470, "Oswald of Carim"}, {480, "Alvina of the Darkroot Wood"}, {560, "Dusk of Oolacile"},
+    {580, "Hawkeye Gough"}, {590, "Marvelous Chester"}, {600, "Lord's Blade Ciaran"}, {610, "Elizabeth"},
+};
+
+const char* DsrSpeaker(int32_t line) {
+    if (line < 1000000) return nullptr;
+    for (const auto& s : kDsrSpeakers)
+        if (s.group == line / 100000) return s.name;
+    return nullptr;
+}
+
+uintptr_t g_dsrMsgMan = 0;     // the address of the MsgMan pointer
+uintptr_t g_dsrTalkState = 0;  // the address of G
 std::atomic<bool> g_dsrResting{false};
 
 // DSR's FMG (32-bit): group count +0xc, groups of 12 bytes at +0x1c (string index base, first id, last id), string
@@ -642,186 +673,133 @@ bool DsrFmgString(uintptr_t fmg, int32_t id, std::wstring& out) {
         wchar_t c = 0;
         if (!SafeRead(reinterpret_cast<void*>(at), &c, sizeof(c))) return false;
         if (!c) break;
-        out.push_back(c);
+        out.push_back(c == L'\n' ? L' ' : c);
     }
     return !out.empty();
 }
 
-std::string DsrText(uintptr_t fmgField, int32_t id) {
+// Text by id from a MsgMan FMG, the patched one first (as the game's getters do), then the base one.
+std::string DsrText(uintptr_t fmgField, uintptr_t altField, int32_t id) {
     uintptr_t man = 0, fmg = 0;
     std::wstring w;
     if (id < 0 || !g_dsrMsgMan || !ReadPtr(g_dsrMsgMan, man) || !man) return "";
     if (ReadPtr(man + fmgField, fmg) && DsrFmgString(fmg, id, w)) return Utf8(w);
-    if (fmgField == kDsrNpcFmg && ReadPtr(man + kDsrNpcFmgAlt, fmg) && DsrFmgString(fmg, id, w)) return Utf8(w);
+    if (ReadPtr(man + altField, fmg) && DsrFmgString(fmg, id, w)) return Utf8(w);
     return "";
 }
 
-std::string DsrNpcName(int32_t id) { return DsrText(kDsrNpcFmg, id); }
-
-// Diagnostics: every NpcName getter call and its caller (npc_diag), in the DS3 ring (g_lookups).
-using DsrNameFn = uintptr_t(__fastcall*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t);
-DsrNameFn g_dsrNameOriginal = nullptr;
-
-uintptr_t __fastcall DsrNameDetour(uintptr_t id, uintptr_t rdx, uintptr_t r8, uintptr_t r9) {
-    uintptr_t from = CODEX_RETURN_ADDRESS();
-    uint64_t rva = from >= g_base && from < g_imageEnd ? from - g_base : 0xFFFFFFFFull;
-    uint64_t n = g_lookupNext.fetch_add(1, std::memory_order_relaxed);
-    g_lookups[n % kLookups].store((rva << 32) | static_cast<uint32_t>(id), std::memory_order_relaxed);
-    return g_dsrNameOriginal(id, rdx, r8, r9);
-}
-
-// MsgMan, found once (a few tries, 5 s apart); with npc_diag the getter is hooked for the log.
-bool DsrMessages(ULONGLONG now) {
+// MsgMan and G, found once (a few tries, 5 s apart).
+bool DsrStatics(ULONGLONG now) {
     static int tries = 0;
     static ULONGLONG lastTry = 0;
     static bool failed = false;
-    if (g_dsrMsgMan || failed || (lastTry && now - lastTry < 5000)) return g_dsrMsgMan != 0;
+    if (g_dsrTalkState || failed || (lastTry && now - lastTry < 5000)) return g_dsrTalkState != 0;
     lastTry = now;
     auto image = MainModule();
-    g_base = reinterpret_cast<uintptr_t>(image.base);
-    g_imageEnd = g_base + image.size;
-    auto m = FindAll(image, ParsePattern(kDsrMsgPattern), 2);
-    if (m.size() != 1) {
+    auto msg = FindAll(image, ParsePattern(kDsrMsgPattern), 2);
+    auto line = FindAll(image, ParsePattern(kDsrLinePattern), 2);
+    auto list = FindAll(image, ParsePattern(kDsrListPattern), 2);
+    uintptr_t a = line.size() == 1 ? reinterpret_cast<uintptr_t>(ResolveRelative(line[0], 3, 7)) : 0;
+    uintptr_t b = list.size() == 1 ? reinterpret_cast<uintptr_t>(ResolveRelative(list[0], 3, 7)) : 0;
+    if (!a || a != b) {
         if (++tries >= 6) {
             failed = true;
-            Log("codex link: npc (dsr): MsgMan not found (%zu matches); no NPC plate", m.size());
+            Log("codex link: npc (dsr): talk state not found (%zu / %zu matches); no NPC or rest plate", line.size(),
+                list.size());
         }
         return false;
     }
-    g_dsrMsgMan = reinterpret_cast<uintptr_t>(ResolveRelative(m[0] + 2, 3, 7));
-    uintptr_t fn = reinterpret_cast<uintptr_t>(m[0]) - kDsrNameFnBack;
-    Log("codex link: npc (dsr): MsgMan at exe+0x%llx, NpcName getter exe+0x%llx",
-        (unsigned long long)(g_dsrMsgMan - g_base), (unsigned long long)(fn - g_base));
-    if (Settings().diag) {
-        MH_STATUS init = MH_Initialize();
-        if (!BytesAt(fn, kDsrNameFnStart)) {
-            Log("codex link: npc (dsr): NpcName getter start not recognised; not hooked");
-        } else if ((init != MH_OK && init != MH_ERROR_ALREADY_INITIALIZED) ||
-                   MH_CreateHook(reinterpret_cast<void*>(fn), reinterpret_cast<void*>(&DsrNameDetour),
-                                 reinterpret_cast<void**>(&g_dsrNameOriginal)) != MH_OK ||
-                   MH_EnableHook(reinterpret_cast<void*>(fn)) != MH_OK) {
-            Log("codex link: npc (dsr): NpcName getter hook failed (diagnostics only)");
-        } else {
-            Log("codex link: npc (dsr): NpcName getter hooked (diagnostics)");
-        }
-    }
+    g_dsrTalkState = a;
+    if (msg.size() == 1) g_dsrMsgMan = reinterpret_cast<uintptr_t>(ResolveRelative(msg[0] + 2, 3, 7));
+    uintptr_t base = reinterpret_cast<uintptr_t>(image.base);
+    Log("codex link: npc (dsr): talk state at exe+0x%llx, MsgMan at exe+0x%llx",
+        (unsigned long long)(g_dsrTalkState - base), (unsigned long long)(g_dsrMsgMan ? g_dsrMsgMan - base : 0));
     return true;
 }
 
-void DsrLogLookups(ULONGLONG now) {
-    static uint64_t read = 0;
-    static std::map<uint64_t, std::pair<ULONGLONG, uint64_t>> logged;
-    uint64_t next = g_lookupNext.load(std::memory_order_relaxed);
-    if (next - read > kLookups) read = next - kLookups;
-    for (; read < next; read++) {
-        uint64_t e = g_lookups[read % kLookups].load(std::memory_order_relaxed);
-        auto& l = logged[e];
-        l.second++;
-        if (l.first && now - l.first < 5000) continue;
-        int32_t id = static_cast<int32_t>(e & 0xFFFFFFFF);
-        Log("codex link: npc lookup id=%d name=\"%s\" from exe+0x%llx (%llu call(s) since the last line)", id,
-            DsrNpcName(id).c_str(), (unsigned long long)(e >> 32), (unsigned long long)l.second);
-        l.first = now;
-        l.second = 0;
-    }
+// The line on screen (-1: none).
+int32_t DsrLine() {
+    uintptr_t g = 0;
+    int32_t id = -1;
+    if (!ReadPtr(g_dsrTalkState, g) || !g || !ReadI32(g + kDsrLine, id)) return -1;
+    return id;
 }
 
-struct DsrTabFields {
-    int32_t v[7] = {};  // +0x210 icon, +0x214 text, +0x218 category, then +0x21c .. +0x228
-    bool operator!=(const DsrTabFields& o) const { return memcmp(v, o.v, sizeof(v)) != 0; }
-};
-
-bool ReadTab(uintptr_t tab, DsrTabFields& f) {
-    for (int i = 0; i < 7; i++)
-        if (!ReadI32(tab + kDsrTabIcon + i * 4, f.v[i])) return false;
-    return true;
+// The talk list's Event_text ids (at most 16; none when it reads wrong).
+std::vector<int32_t> DsrList() {
+    std::vector<int32_t> out;
+    uintptr_t g = 0, list = 0, begin = 0, end = 0;
+    if (!ReadPtr(g_dsrTalkState, g) || !g || !ReadPtr(g + kDsrList, list) || !list || !ReadPtr(list + 8, begin) ||
+        !ReadPtr(list + 0x10, end) || end < begin || (end - begin) % 8 || end - begin > 16 * 8)
+        return out;
+    for (uintptr_t at = begin; at < end; at += 8) {
+        int32_t id = -1;
+        if (!ReadI32(at, id)) return {};
+        out.push_back(id);
+    }
+    return out;
 }
 
-// [codex_link] dsr_rest_tab = <category>:<text id>: resting = a live tab shows that text (instead of the talk rule).
-bool DsrRestTab(int32_t& category, int32_t& text) {
-    static bool loaded = false, have = false;
-    static int32_t c = -1, t = -1;
-    if (!loaded) {
-        loaded = true;
-        std::string v = IniString(L"dsr_rest_tab", "");
-        have = sscanf(v.c_str(), "%i:%i", &c, &t) == 2;
-        if (have) Log("codex link: npc (dsr): resting = a tab showing category 0x%x text %d", c, t);
-    }
-    category = c;
-    text = t;
-    return have;
-}
-
-// The NPC name a live header tab shows, or ""; logs every tab whose fields change (npc_diag), which also names a
-// bonfire menu's own tab for dsr_rest_tab. Sets restTab when a tab matches dsr_rest_tab.
-std::string DsrTabs(ULONGLONG now, bool& restTab) {
-    static std::map<uintptr_t, std::pair<DsrTabFields, ULONGLONG>> seen;
-    restTab = false;
-    int32_t restCat = -1, restText = -1;
-    bool haveRest = DsrRestTab(restCat, restText);
-    std::string npc;
-    for (uintptr_t tab : entry::ActiveObjects(kDsrTab, now)) {
-        DsrTabFields f;
-        if (!ReadTab(tab, f)) continue;
-        auto it = seen.find(tab);
-        if (Settings().diag && (it == seen.end() || it->second.first != f)) {
-            std::string text = f.v[2] == kDsrNpcCategory         ? DsrNpcName(f.v[1])
-                               : f.v[2] == kDsrMenuOtherCategory ? DsrText(kDsrMenuOtherFmg, f.v[1])
-                                                                 : "";
-            Log("codex link: npc tab %s at %p icon=%d text=%d category=0x%x \"%s\" (then +21c=%d +220=%d +224=%d +228=%d)",
-                kDsrTab, reinterpret_cast<void*>(tab), f.v[0], f.v[1], f.v[2], text.c_str(), f.v[3], f.v[4], f.v[5],
-                f.v[6]);
-        }
-        seen[tab] = {f, now};
-        if (haveRest && f.v[2] == restCat && f.v[1] == restText) restTab = true;
-        if (npc.empty() && f.v[2] == kDsrNpcCategory) npc = DsrNpcName(f.v[1]);
-    }
-    for (auto it = seen.begin(); it != seen.end();)
-        it = now - it->second.second > 30000 ? seen.erase(it) : std::next(it);
-    return npc;
-}
-
-// Resting at a bonfire, by its menus: the Warp page is up, or a talk list has run kDsrRestAfterMs with no NPC name
-// on any header tab (a bonfire's menu names no one), or dsr_rest_tab's tab shows; held kDsrRestHoldMs after.
-bool DsrRestTick(ULONGLONG now, bool npcTab, bool restTab) {
-    static uintptr_t talk = 0;
-    static ULONGLONG talkSince = 0, restUntil = 0;
-    static bool npcSeen = false, resting = false;
-    uintptr_t t = entry::ActiveObject(kDsrTalk, now);
-    if (t != talk) {
-        if (t) Log("codex link: npc talk menu open (%s at %p)", kDsrTalk, reinterpret_cast<void*>(t));
-        else Log("codex link: npc talk menu closed");
-        talk = t;
-        talkSince = now;
-        npcSeen = false;
-    }
-    npcSeen = npcSeen || npcTab;
+// Resting at a bonfire: the Warp page is up, or the talk list (with a talk or its list on screen) offers what only a
+// bonfire's menu does (Level Up, Warp, Kindle, Reverse Hollowing); held kDsrRestHoldMs after.
+bool DsrRestTick(ULONGLONG now, bool talking, const std::vector<int32_t>& list) {
+    static ULONGLONG restUntil = 0;
+    static bool resting = false;
+    bool bonfire = false;
+    if (talking)
+        for (int32_t id : list)
+            for (int32_t b : kDsrBonfireTexts) bonfire = bonfire || id == b;
     bool warp = entry::ActiveObject(kDsrWarp, now) != 0;
-    int32_t c, x;
-    bool signal = warp || (DsrRestTab(c, x) ? restTab : talk && !npcSeen && now - talkSince >= kDsrRestAfterMs);
-    if (signal) restUntil = now + kDsrRestHoldMs;
-    bool r = signal || now < restUntil;
+    if (warp || bonfire) restUntil = now + kDsrRestHoldMs;
+    bool r = warp || bonfire || now < restUntil;
     if (r != resting) {
         resting = r;
-        Log("codex link: npc (dsr): %s%s", r ? "resting at a bonfire (by its menu)" : "no bonfire menu",
-            r ? (warp ? ", Warp page" : restTab ? ", rest tab" : ", talk list with no name") : "");
+        Log("codex link: npc (dsr): %s%s", r ? "resting at a bonfire" : "no bonfire menu",
+            r ? (warp ? " (Warp page)" : " (its talk list)") : "");
     }
     return resting;
 }
 
+// The NPC plate: the speaker of a line said while FrpgMenuDlgTalk lives is latched until that talk closes, and offered
+// meanwhile (not while resting).
 void DsrTick(GameId game, ULONGLONG now) {
-    static std::string lastName;
-    if (!DsrMessages(now)) return;
-    if (Settings().diag) DsrLogLookups(now);
-    bool restTab = false;
-    std::string name = DsrTabs(now, restTab);
-    g_dsrResting.store(DsrRestTick(now, !name.empty(), restTab), std::memory_order_relaxed);
-    if (name != lastName) {
-        if (!name.empty()) Log("codex link: npc tab names \"%s\"", name.c_str());
-        else if (!lastName.empty()) Log("codex link: npc tab gone");
-        lastName = name;
+    static uintptr_t talk = 0;
+    static int32_t lastLine = -1;
+    static std::vector<int32_t> lastList;
+    static const char* speaker = nullptr;
+    if (!DsrStatics(now)) return;
+    uintptr_t t = entry::ActiveObject(kDsrTalk, now);
+    bool talking = t || entry::ActiveObject(kDsrTalkList, now);
+    if (t != talk) {
+        if (t) Log("codex link: npc talk menu open (%s at %p)", kDsrTalk, reinterpret_cast<void*>(t));
+        else Log("codex link: npc talk menu closed%s", speaker ? "; npc latch cleared" : "");
+        talk = t;
+        if (!t) speaker = nullptr;
     }
-    if (!name.empty()) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, name), 300);
+    int32_t line = DsrLine();
+    std::vector<int32_t> list = DsrList();
+    if (line != lastLine) {
+        if (line >= 0) {
+            const char* s = DsrSpeaker(line);
+            Log("codex link: npc line %d (%s) \"%s\"", line, s ? s : "no known speaker",
+                DsrText(kDsrTalkFmg, kDsrTalkFmgAlt, line).c_str());
+            if (t && s && s != speaker) {
+                speaker = s;
+                Log("codex link: npc latch \"%s\" (line %d)", s, line);
+            }
+        }
+        lastLine = line;
+    }
+    if (talking && list != lastList) {
+        std::string items;
+        for (int32_t id : list)
+            items += " " + std::to_string(id) + " \"" + DsrText(kDsrEventFmg, kDsrEventFmgAlt, id) + "\"";
+        Log("codex link: npc talk list:%s", items.empty() ? " (empty)" : items.c_str());
+        lastList = list;
+    }
+    bool resting = DsrRestTick(now, talking, list);
+    g_dsrResting.store(resting, std::memory_order_relaxed);
+    if (t && speaker && !resting) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, speaker), 300);
 }
 
 }  // namespace

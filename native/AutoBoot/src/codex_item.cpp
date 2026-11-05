@@ -1,25 +1,11 @@
 #include "codex_item.h"
 
-#include <MinHook.h>
-
-#include <atomic>
 #include <cstdint>
-#include <cstring>
-#include <map>
-#include <string>
-#include <vector>
 
 #include "codex_link.h"
 #include "launcher_entry.h"
 #include "log.h"
 #include "memory.h"
-
-#ifdef _MSC_VER
-#include <intrin.h>
-#define CODEX_ITEM_RETURN_ADDRESS() reinterpret_cast<uintptr_t>(_ReturnAddress())
-#else
-#define CODEX_ITEM_RETURN_ADDRESS() reinterpret_cast<uintptr_t>(__builtin_return_address(0))
-#endif
 
 namespace autoboot {
 namespace codexitem {
@@ -49,165 +35,88 @@ const char* ReadHighlighted(uintptr_t menu, int& index, uint32_t& id, int& count
     return nullptr;
 }
 
-// ---- DSR (codex_item.h): the item name the open menu last looked up.
+// ---- DSR (codex_item.h): the highlighted row, read as the game reads it.
 
-// The item menus: Inventory (also a start menu child page, wrapped there) and the Equipment lists (object classes,
-// launcher_entry DefaultObjects). Spells (FrpgMenuDlgEquipMagicList) look their names up elsewhere and are not here.
-constexpr const char* kDsrMenus[] = {"FrpgMenuDlgInventory@NS_FRPG", "FrpgMenuDlgEquipItemList@NS_FRPG",
-                                     "FrpgMenuDlgEquipWepList@NS_FRPG", "FrpgMenuDlgEquipProList@NS_FRPG",
-                                     "FrpgMenuDlgEquipArrowList@NS_FRPG"};
-// ItemName(id): splits the inventory id (category nibble, row) and calls GoodsName / WeaponName / ProtectorName /
-// AccessoryName (exe+0x53b200; the block is shared with ItemInfo and ItemCaption, so the one whose missing-text
-// fallback is "?ItemName? ID: %d" is it).
-constexpr const char* kDsrDispatch = "8B C7 25 FF FF FF 0F 8B CA 3D FF FF FF 0F 0F 45 C8 C1 EF 1C 83 FF 0F 0F 45 D7";
-constexpr const char* kDsrItemNameStart = "40 57 48 83 EC 70";
-constexpr wchar_t kDsrItemNameFallback[] = L"?ItemName? ID: %d";
+// The item lists: Inventory and the Equipment lists, all of FrpgMenuDlgEquipList's kind (Inventory derives from it;
+// launcher_entry watches them). Spells (FrpgMenuDlgEquipMagicList) are another kind and are not here.
+constexpr const char* kDsrMenus[] = {"FrpgMenuDlgInventory@NS_FRPG", "FrpgMenuDlgEquipListCommon@NS_FRPG",
+                                     "FrpgMenuDlgEquipList@NS_FRPG"};
+// The list (exe+0x635f6c, the Equipment list's selected-entry reader; Inventory's item menu exe+0x6aae99 reads the
+// same): row = int [list+0x214] (first row shown) + int [list+0x21c] (the cursor); order = [[list+0x270]+8] (i32 per
+// row); slots = [[list+0x268]+8 .. +0x10] (i32 per order index: an inventory index, < 0 for an empty row).
+constexpr uintptr_t kDsrTop = 0x214, kDsrCursor = 0x21c, kDsrSlots = 0x268, kDsrOrder = 0x270;
+// The inventory: [[GameDataMan]+0x10]+0x280 (EquipInventoryData, read through exe+0x638910): count +0x130, first
+// part's length +0x140, entries of 0x1c bytes at [+0x150] (first part) or [+0x158] (the rest, same index);
+// id = [entry+0] | [entry+4] (category in the top nibble: 0 weapon, 1 armor, 2 ring, 4 goods).
+constexpr const char* kDsrGameDataPattern = "48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48 81 C1 80 02 00 00";
+constexpr uintptr_t kDsrInventory = 0x280, kDsrInvCount = 0x130, kDsrInvSplit = 0x140, kDsrInvFirst = 0x150,
+                    kDsrInvRest = 0x158, kDsrInvEntry = 0x1c;
 
-uintptr_t g_dsrBase = 0, g_dsrEnd = 0;
+uintptr_t g_dsrGameData = 0;  // the address of the GameDataMan pointer
 
-std::string DsrIni(const wchar_t* key, const char* fallback) {
-    wchar_t buf[512];
-    const wchar_t* kUnset = L"\x01";
-    std::wstring wf(fallback, fallback + strlen(fallback));
-    GetPrivateProfileStringW(L"codex_link", key, kUnset, buf, 512, SiblingPath(L"dscboot-local.ini").c_str());
-    if (wcscmp(buf, kUnset) == 0)
-        GetPrivateProfileStringW(L"codex_link", key, wf.c_str(), buf, 512, SiblingPath(L"dscboot.ini").c_str());
-    std::string out;
-    for (const wchar_t* c = buf; *c; c++) out.push_back(static_cast<char>(*c));
-    return out;
-}
-
-// The function holding at (its .pdata entry, chained unwind info followed to the primary one).
-bool FunctionBounds(uintptr_t at, uintptr_t& begin, uintptr_t& end) {
-    DWORD64 imageBase = 0;
-    auto* fn = RtlLookupFunctionEntry(at, &imageBase, nullptr);
-    for (int i = 0; fn && i < 8; i++) {
-        uint8_t hdr[4] = {};
-        if (!SafeRead(reinterpret_cast<void*>(imageBase + fn->UnwindData), hdr, 4) || !((hdr[0] >> 3) & 4)) break;
-        auto* chained = reinterpret_cast<PRUNTIME_FUNCTION>(imageBase + fn->UnwindData + 4 + ((hdr[2] + 1) & ~1) * 2);
-        fn = chained;
-    }
-    if (!fn) return false;
-    begin = imageBase + fn->BeginAddress;
-    end = imageBase + fn->EndAddress;
-    return true;
-}
-
-// A lea r, [rip + X] in [begin, end) whose X holds text.
-bool LeasText(uintptr_t begin, uintptr_t end, const wchar_t* text) {
-    const size_t bytes = wcslen(text) * 2;
-    std::vector<uint8_t> code(end - begin);
-    if (end <= begin || end - begin > 0x10000 || !SafeRead(reinterpret_cast<void*>(begin), code.data(), code.size()))
-        return false;
-    for (size_t i = 0; i + 7 <= code.size(); i++) {
-        if ((code[i] != 0x48 && code[i] != 0x4C) || code[i + 1] != 0x8D || (code[i + 2] & 0xC7) != 0x05) continue;
-        int32_t disp;
-        memcpy(&disp, &code[i + 3], 4);
-        uintptr_t target = begin + i + 7 + disp;
-        std::vector<uint8_t> have(bytes);
-        if (SafeRead(reinterpret_cast<void*>(target), have.data(), bytes) && memcmp(have.data(), text, bytes) == 0)
-            return true;
-    }
-    return false;
-}
-
-// Every ItemName lookup: (caller rva << 32 | id) in a ring, with its time; read by the render thread.
-using NameFn = uintptr_t(__fastcall*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t);
-NameFn g_dsrNameOriginal = nullptr;
-constexpr uint64_t kDsrLookups = 64;
-std::atomic<uint64_t> g_dsrLookups[kDsrLookups];
-std::atomic<uint64_t> g_dsrLookupTicks[kDsrLookups];
-std::atomic<uint64_t> g_dsrLookupNext{0};
-
-uintptr_t __fastcall DsrNameDetour(uintptr_t id, uintptr_t rdx, uintptr_t r8, uintptr_t r9) {
-    uintptr_t from = CODEX_ITEM_RETURN_ADDRESS();
-    uint64_t rva = from >= g_dsrBase && from < g_dsrEnd ? from - g_dsrBase : 0xFFFFFFFFull;
-    uint64_t n = g_dsrLookupNext.fetch_add(1, std::memory_order_relaxed);
-    g_dsrLookups[n % kDsrLookups].store((rva << 32) | static_cast<uint32_t>(id), std::memory_order_relaxed);
-    g_dsrLookupTicks[n % kDsrLookups].store(GetTickCount64(), std::memory_order_release);
-    return g_dsrNameOriginal(id, rdx, r8, r9);
-}
-
-// Finds and hooks ItemName once (a few tries, 5 s apart). [codex_link] dsr_item_hook = 0 turns it off.
-bool DsrHooked(ULONGLONG now) {
+// GameDataMan, found once (a few tries, 5 s apart): every match of the pattern must name the same static.
+bool DsrStatics(ULONGLONG now) {
     static int tries = 0;
     static ULONGLONG lastTry = 0;
-    static bool hooked = false, failed = false;
-    if (hooked || failed || (lastTry && now - lastTry < 5000)) return hooked;
+    static bool failed = false;
+    if (g_dsrGameData || failed || (lastTry && now - lastTry < 5000)) return g_dsrGameData != 0;
     lastTry = now;
-    if (DsrIni(L"dsr_item_hook", "1") == "0") {
-        failed = true;
-        Log("codex link: item (dsr): ItemName hook off ([codex_link] dsr_item_hook = 0); no item plate");
-        return false;
-    }
     auto image = MainModule();
-    g_dsrBase = reinterpret_cast<uintptr_t>(image.base);
-    g_dsrEnd = g_dsrBase + image.size;
-    uintptr_t fn = 0;
-    auto matches = FindAll(image, ParsePattern(kDsrDispatch), 8);
-    for (uint8_t* m : matches) {
-        uintptr_t begin = 0, end = 0;
-        if (!FunctionBounds(reinterpret_cast<uintptr_t>(m), begin, end) || !LeasText(begin, end, kDsrItemNameFallback))
-            continue;
-        auto start = ParsePattern(kDsrItemNameStart);
-        bool ok = true;
-        for (size_t i = 0; i < start.size() && ok; i++) {
-            uint8_t b = 0;
-            ok = SafeRead(reinterpret_cast<void*>(begin + i), &b, 1) && b == start[i].value;
-        }
-        if (ok) fn = begin;
-        break;
+    auto m = FindAll(image, ParsePattern(kDsrGameDataPattern), 64);
+    uintptr_t at = 0;
+    for (auto* p : m) {
+        uintptr_t r = reinterpret_cast<uintptr_t>(ResolveRelative(p, 3, 7));
+        at = !at || at == r ? r : ~uintptr_t(0);
     }
-    if (!fn) {
+    if (m.empty() || at == ~uintptr_t(0)) {
         if (++tries >= 6) {
             failed = true;
-            Log("codex link: item (dsr): ItemName not found (%zu dispatch matches); no item plate", matches.size());
+            Log("codex link: item (dsr): GameDataMan not found (%zu matches); no item plate", m.size());
         }
         return false;
     }
-    MH_STATUS init = MH_Initialize();
-    if ((init != MH_OK && init != MH_ERROR_ALREADY_INITIALIZED) ||
-        MH_CreateHook(reinterpret_cast<void*>(fn), reinterpret_cast<void*>(&DsrNameDetour),
-                      reinterpret_cast<void**>(&g_dsrNameOriginal)) != MH_OK ||
-        MH_EnableHook(reinterpret_cast<void*>(fn)) != MH_OK) {
-        failed = true;
-        Log("codex link: item (dsr): ItemName hook failed at exe+0x%llx; no item plate",
-            (unsigned long long)(fn - g_dsrBase));
-        return false;
-    }
-    hooked = true;
-    Log("codex link: item (dsr): ItemName exe+0x%llx hooked", (unsigned long long)(fn - g_dsrBase));
+    g_dsrGameData = at;
+    Log("codex link: item (dsr): GameDataMan at exe+0x%llx (%zu matches)",
+        (unsigned long long)(at - reinterpret_cast<uintptr_t>(image.base)), m.size());
     return true;
 }
 
-// [codex_link] dsr_item_callers = rva,rva...: only lookups returning there count (empty: any, while a menu is open).
-const std::vector<uint64_t>& DsrCallers() {
-    static std::vector<uint64_t> callers;
-    static bool loaded = false;
-    if (!loaded) {
-        loaded = true;
-        std::string list = DsrIni(L"dsr_item_callers", "");
-        for (size_t at = 0; at < list.size();) {
-            size_t comma = list.find(',', at);
-            std::string part = list.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
-            if (!part.empty()) callers.push_back(strtoull(part.c_str(), nullptr, 16));
-            at = comma == std::string::npos ? list.size() : comma + 1;
-        }
-    }
-    return callers;
+// The highlighted row's item id, or why there is none.
+const char* DsrHighlighted(uintptr_t list, int& row, int& slot, uint32_t& id) {
+    int32_t top = 0, cursor = 0, index = -1, count = 0, split = 0;
+    uintptr_t slots = 0, order = 0, begin = 0, end = 0, orderBegin = 0, man = 0, player = 0, base = 0;
+    row = slot = -1;
+    if (!ReadI32(list + kDsrTop, top) || !ReadI32(list + kDsrCursor, cursor)) return "list unreadable";
+    if (!ReadPtr(list + kDsrSlots, slots) || !slots || !ReadPtr(list + kDsrOrder, order) || !order) return "no rows";
+    if (!ReadPtr(slots + 8, begin) || !ReadPtr(slots + 0x10, end) || end < begin || (end - begin) % 4) return "rows unreadable";
+    int rows = static_cast<int>((end - begin) / 4);
+    row = top + cursor;
+    if (rows == 0) return "empty list";
+    if (rows > 4096 || row < 0 || row >= rows) return "cursor outside the list";
+    if (!ReadPtr(order + 8, orderBegin) || !orderBegin || !ReadI32(orderBegin + row * 4, slot)) return "order unreadable";
+    if (slot < 0 || slot >= rows || !ReadI32(begin + slot * 4, index)) return "order outside the list";
+    if (index < 0) return "empty row";
+    uintptr_t inv = 0;
+    if (!ReadPtr(g_dsrGameData, man) || !man || !ReadPtr(man + 0x10, player) || !player) return "no player data";
+    inv = player + kDsrInventory;
+    if (!ReadI32(inv + kDsrInvCount, count) || !ReadI32(inv + kDsrInvSplit, split) || index >= count) return "not in the inventory";
+    if (!ReadPtr(inv + (index < split ? kDsrInvFirst : kDsrInvRest), base) || !base) return "inventory unreadable";
+    uint32_t category = 0, item = 0;
+    uintptr_t entry = base + static_cast<uintptr_t>(index) * kDsrInvEntry;
+    if (!SafeRead(reinterpret_cast<void*>(entry), &category, 4) || !SafeRead(reinterpret_cast<void*>(entry + 4), &item, 4))
+        return "entry unreadable";
+    id = category | item;
+    return nullptr;
 }
 
-// While one of the item menus runs, the item whose name it looked up last (the highlighted one: DSR's grids show
-// only icons, the name is drawn for the cursor's item). Every caller and id is logged once per menu, so a run tells
-// which caller is the cursor's name if more than one looks names up.
+// While Inventory or an Equipment list is up: the highlighted row's item. Logs each change, and why an open list
+// offers nothing (once per list and reason).
 void DsrTick(GameId game, ULONGLONG now) {
-    static uintptr_t lastMenu = 0;
-    static const char* lastCls = nullptr;
-    static ULONGLONG openedAt = 0;
-    static uint64_t read = 0;
-    static uint32_t offered = 0xFFFFFFFF;
-    static std::map<uint64_t, int> seen;  // (caller << 32 | id) -> times, this menu
-    if (!DsrHooked(now)) return;
+    static uintptr_t lastMenu = 0, lastFailMenu = 0;
+    static const char* lastFail = nullptr;
+    static uint32_t lastId = 0xFFFFFFFF;
+    static int lastRow = -2;
+    if (!DsrStatics(now)) return;
     uintptr_t menu = 0;
     const char* cls = nullptr;
     for (const char* name : kDsrMenus)
@@ -215,39 +124,32 @@ void DsrTick(GameId game, ULONGLONG now) {
             cls = name;
             break;
         }
-    uint64_t next = g_dsrLookupNext.load(std::memory_order_acquire);
     if (menu != lastMenu) {
         if (menu) Log("codex link: item menu %s at %p", cls, reinterpret_cast<void*>(menu));
-        else if (lastMenu) Log("codex link: item menu closed (%s)", lastCls);
+        else Log("codex link: item menu closed");
         lastMenu = menu;
-        lastCls = cls;
-        openedAt = now;
-        offered = 0xFFFFFFFF;
-        seen.clear();
-        if (!menu) read = next;  // a lookup made with no menu open belongs to no menu
+        lastId = 0xFFFFFFFF;
+        lastRow = -2;
     }
     if (!menu) return;
-    if (next - read > kDsrLookups) read = next - kDsrLookups;
-    const auto& callers = DsrCallers();
-    for (; read < next; read++) {
-        uint64_t e = g_dsrLookups[read % kDsrLookups].load(std::memory_order_relaxed);
-        uint64_t at = g_dsrLookupTicks[read % kDsrLookups].load(std::memory_order_relaxed);
-        uint32_t id = static_cast<uint32_t>(e & 0xFFFFFFFF);
-        uint64_t caller = e >> 32;
-        if (seen[e]++ == 0)
-            Log("codex link: item lookup id=0x%08X from exe+0x%llx (%llu ms after %s opened)", id,
-                (unsigned long long)caller, (unsigned long long)(at > openedAt ? at - openedAt : 0), cls);
-        if (!callers.empty()) {
-            bool listed = false;
-            for (uint64_t c : callers) listed = listed || c == caller;
-            if (!listed) continue;
-        }
-        if (id == 0xFFFFFFFF || (id & 0x0FFFFFFF) == 0x0FFFFFFF) continue;
-        if (id != offered) Log("codex link: item id=0x%08X (from exe+0x%llx)", id, (unsigned long long)caller);
-        offered = id;
+    int row = -1, slot = -1;
+    uint32_t id = 0xFFFFFFFF;
+    const char* fail = DsrHighlighted(menu, row, slot, id);
+    if (fail) {
+        if (menu != lastFailMenu || fail != lastFail)
+            Log("codex link: item menu %s: %s (row %d, slot %d)", cls, fail, row, slot);
+        lastFailMenu = menu;
+        lastFail = fail;
+        lastRow = -2;
+        return;
     }
-    if (offered == 0xFFFFFFFF) return;
-    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(offered)), 300);
+    lastFailMenu = 0;
+    lastFail = nullptr;
+    if (row != lastRow || id != lastId) Log("codex link: item row=%d slot=%d id=0x%08X", row, slot, id);
+    lastRow = row;
+    lastId = id;
+    if (id == 0xFFFFFFFF || (id & 0x0FFFFFFF) == 0x0FFFFFFF) return;
+    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 300);
 }
 
 }  // namespace

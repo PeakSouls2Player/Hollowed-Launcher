@@ -16,12 +16,16 @@ namespace autoboot {
 // Every read is fault-free and the cursor must lie inside both the count and the entries, so a menu that is closing
 // offers nothing. When an open page offers nothing, the log says which step failed.
 //
-// DSR (static analysis 2026-11-05, not yet seen live): ItemName(id) (exe+0x53b200, found by its category
-// dispatch and its "?ItemName? ID: %d" fallback) takes the inventory id itself (category nibble as above) and is
-// hooked; while FrpgMenuDlgInventory or an Equipment list (FrpgMenuDlgEquipItemList / WepList / ProList / ArrowList,
-// NS_FRPG) runs, the id it looked up last is offered (the grids show icons; the name drawn is the cursor's). Each
-// caller and id is logged once per menu; [codex_link] dsr_item_callers = <rva>,... keeps only those callers,
-// dsr_item_hook = 0 turns it off.
+// DSR (static analysis after codex-links run 10, whose ItemName hook saw no per-row lookups): the highlighted row is
+// read as the game's own Equipment list reader (exe+0x635f6c) and Inventory's item menu (exe+0x6aae99) read it, from
+// the live FrpgMenuDlgInventory / FrpgMenuDlgEquipList / FrpgMenuDlgEquipListCommon (NS_FRPG; Inventory derives from
+// EquipList):
+//   row    = int [list+0x214] + int [list+0x21c]      first row shown + cursor
+//   slot   = int [[list+0x270]+8][row]; index = int [[list+0x268]+8][slot] (rows end at [[list+0x268]+0x10]; < 0 empty)
+//   inv    = [[GameDataMan]+0x10]+0x280 (GameDataMan by pattern; read through exe+0x638910): count +0x130,
+//            entries of 0x1c bytes at [inv+0x150] for index < [inv+0x140], else at [inv+0x158]
+//   id     = [entry+0] | [entry+4]                    category in the top nibble as above
+// Each change of row or id is logged, and why an open list offers nothing.
 namespace codexitem {
 
 // Render thread, every frame in the world: offers the highlighted item while an item menu runs.

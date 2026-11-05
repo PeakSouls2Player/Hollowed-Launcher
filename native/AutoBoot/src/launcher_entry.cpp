@@ -85,11 +85,12 @@ const char* DefaultObjects(GameId game) {
         case GameId::Ds3:
             return "EventListDialog,FrpgMenuDlgCommonTab@NS_SPRJ,CommandSelectDialog@AppMenu,"
                    "GenericListSelectDialog@AppMenu,FrpgMenuDlgTalk@NS_SPRJ";
-        // DSR (codex_npc.h, codex_item.h): the header tabs, the talk list and the Equipment lists. Inventory and Warp
-        // are already watched (cover and travel classes).
+        // DSR (codex_npc.h, codex_item.h): the talk line box, the talk list and the Equipment lists (FrpgMenuDlgEquipList
+        // and its EquipListCommon; run 10 saw no live CommonTab at a talk or a bonfire, and EquipItemList is not a list
+        // of that kind). Inventory and Warp are already watched (cover and travel classes).
         case GameId::Dsr:
-            return "FrpgMenuDlgCommonTab@NS_FRPG,FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgEquipItemList@NS_FRPG,"
-                   "FrpgMenuDlgEquipWepList@NS_FRPG,FrpgMenuDlgEquipProList@NS_FRPG,FrpgMenuDlgEquipArrowList@NS_FRPG";
+            return "FrpgMenuDlgTalk@NS_FRPG,FrpgMenuDlgTalkMsgbox@NS_FRPG,FrpgMenuDlgEquipList@NS_FRPG,"
+                   "FrpgMenuDlgEquipListCommon@NS_FRPG";
         default: return "";
     }
 }
