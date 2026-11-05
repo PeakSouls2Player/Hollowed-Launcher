@@ -682,7 +682,10 @@ public partial class PlannerPage : Control
         v.AddChild(Wrap("What each world's character carries or keeps in the box now. \"Where to get it\" reads the Codex's wikis.", "DimLabel"));
         foreach (var row in gather.Rows)
         {
-            v.AddChild(Ui.Rule(1400));
+            // A rule as wide as the card, not a fixed 1400 px that stretched the whole results column past the window.
+            var rule = Ui.Rule(0);
+            rule.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            v.AddChild(rule);
             v.AddChild(GatherLine(row));
         }
         return card;
