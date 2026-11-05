@@ -1233,12 +1233,22 @@ static bool WaitUntil(F done, DWORD ms) {
 // One pad press the game reads (fake XInput), whatever has the real foreground.
 static void GamePadPress(WORD buttons) {
     embed::HoldFocusForBoot(true);
+    // As the boot does: the game's own window is told it is the active app (WM_ACTIVATEAPP only, the real foreground
+    // does not change). DS3 reads the pad only while it thinks so, and the launcher adopting the window takes it away
+    // (slot 2026-11-05: START unread until the launcher had given the game the foreground back).
+    if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
     xinput::SetPresent(true);
+    unsigned long reads0 = 0, fake0 = 0, reads1 = 0, fake1 = 0;
+    xinput::ReadStats(reads0, fake0);
     xinput::SetFakeButtons(buttons);
     Sleep(160);
     xinput::SetFakeButtons(0);
     Sleep(160);
+    xinput::ReadStats(reads1, fake1);
     embed::HoldFocusForBoot(false);
+    // Whether the game read the press at all: its pad reads during the press, and how many carried it.
+    Log("overlay: selftest pad 0x%04x: %lu game pad read(s), %lu with the press (focus %d)", buttons, reads1 - reads0,
+        fake1 - fake0, keyboard::GameHasFocus() ? 1 : 0);
 }
 
 static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
