@@ -1383,11 +1383,53 @@ static void GamePadPress(WORD buttons) {
 // real foreground: no SendInput, nothing reaches another program. The self-test's way into DSR's start menu when the
 // fake pad's START does not open it (DSR 2026-11-05, Steam's overlay in the process: START read 30 times a press, no
 // menu), so the plate, the click, L3 and the way back are still tested in the game's real menu.
+// The input tick of the self-test's own last SendInput: GetLastInputInfo counts it too, so a later key may go out
+// although the idle time is short, as long as nothing came after ours.
+static DWORD g_selftestInputTick = 0;
+
+// Nobody else at the PC: no input in the last 10 s that was not the self-test's own last key.
+static bool NobodyAtThePc() {
+    LASTINPUTINFO li{sizeof(li)};
+    if (!GetLastInputInfo(&li)) return false;
+    return li.dwTime == g_selftestInputTick || GetTickCount() - li.dwTime >= 10000;
+}
+
+// DSR: a real key event (SendInput with the virtual key and the scan code, as keyboard::Tap), only while the game's
+// own window has the real foreground and nobody else is at the PC. Codex-links run 10 (2026-11-05): keybd_event keys
+// with scan codes drove DSR's world and every menu (Esc opened the start menu); the key held in DirectInput's state
+// bytes below (10 reads a press) opened nothing in four runs. DSR most likely takes its keys as buffered events
+// (GetDeviceData), which only a real event fills. Returns false when it could not send (then the state path runs).
+static bool GameKeyEvent(WORD vk) {
+    if (g_game != GameId::Dsr) return false;
+    HWND fg = embed::RealForegroundWindow();
+    if (!fg || GetAncestor(fg, GA_ROOT) != GetAncestor(g_hwnd, GA_ROOT) || !NobodyAtThePc()) {
+        Log("overlay: selftest key vk 0x%02x: no key event (real foreground %p, game %p, nobody at the PC %d); state path", vk, fg,
+            g_hwnd, NobodyAtThePc() ? 1 : 0);
+        return false;
+    }
+    unsigned long calls0 = 0, events0 = 0, calls1 = 0, events1 = 0;
+    gamegate::BufferedStats(calls0, events0);
+    if (!keyboard::Tap(vk, 100)) return false;
+    LASTINPUTINFO li{sizeof(li)};
+    if (GetLastInputInfo(&li)) g_selftestInputTick = li.dwTime;
+    Sleep(200);
+    gamegate::BufferedStats(calls1, events1);
+    Log("overlay: selftest key vk 0x%02x: sent as a key event to %p; the game's buffered DirectInput reads: %lu, %lu event(s)", vk,
+        fg, calls1 - calls0, events1 - events0);
+    return true;
+}
+
 static void GameKeyPress(WORD vk) {
     embed::HoldFocusForBoot(true);
     if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
     if (g_game == GameId::Dsr) embed::ActivateQuietly(g_hwnd, "selftest key press");
+    if (GameKeyEvent(vk)) {
+        embed::HoldFocusForBoot(false);
+        return;
+    }
     unsigned long reads0 = 0, failed0 = 0, keyed0 = 0, reads1 = 0, failed1 = 0, keyed1 = 0;
+    unsigned long dcalls0 = 0, devents0 = 0, dcalls1 = 0, devents1 = 0;
+    gamegate::BufferedStats(dcalls0, devents0);
     gamegate::BootStats(reads0, failed0, keyed0);
     gamegate::SetBootKey(0);
     gamegate::SetBootKeys(true);
@@ -1402,9 +1444,10 @@ static void GameKeyPress(WORD vk) {
     Sleep(160);
     gamegate::SetBootKeys(false);
     gamegate::BootStats(reads1, failed1, keyed1);
+    gamegate::BufferedStats(dcalls1, devents1);
     embed::HoldFocusForBoot(false);
-    Log("overlay: selftest key vk 0x%02x: %lu game keyboard read(s), %lu failed (made good), %lu with the key", vk,
-        reads1 - reads0, failed1 - failed0, keyed1 - keyed0);
+    Log("overlay: selftest key vk 0x%02x: %lu game keyboard read(s), %lu failed (made good), %lu with the key; buffered reads "
+        "%lu, %lu event(s)", vk, reads1 - reads0, failed1 - failed0, keyed1 - keyed0, dcalls1 - dcalls0, devents1 - devents0);
 }
 
 // The key that opens and closes DSR's start menu on the keyboard: [selftest] dsr_menu_key (a key name, input.h
@@ -1641,20 +1684,42 @@ static bool ClassBusy(const char* prefix, DWORD ms = 700) {
     return entry::ClassCalls(prefix) != before;
 }
 
+// DSR: A at the bonfire until its menu (FrpgMenuDlgTalk) runs. Firelink's warp spawn point is out of the bonfire's reach,
+// about 2 m away with the fire behind the character on the left (travel runs 2026-11-05 02:08 and 02:40: no "Rest"
+// prompt, A read by the game and unanswered), so between tries a 0.3 s step with the left stick down and a little left
+// (toward the camera, where the fire is). Up to three tries.
+static bool SitDsr(selftest::Session& t) {
+    for (int i = 0; i < 3 && !ShuttingDown(); i++) {
+        if (i) {
+            xinput::SetPresent(true);
+            xinput::SetFakeStick(-12000, -28000);
+            Sleep(300);
+            xinput::SetFakeStick(0, 0);
+            Sleep(800);
+            char shot[40];
+            snprintf(shot, sizeof(shot), "travel-dsr-step-%d", i);
+            t.TakeShot(shot);
+        }
+        GamePadPress(0x1000);  // A: rest at the bonfire
+        if (WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 4000)) {
+            t.Report("dsr: sat down at the bonfire on try %d", i + 1);
+            Sleep(800);
+            return true;
+        }
+    }
+    t.Report("dsr: no bonfire menu after three tries with a step toward the fire (FrpgMenuDlgTalk quiet)");
+    return false;
+}
+
 // DSR has no Travel menu opener of ours. The boot put the character at a bonfire ([autoboot] warp_bonfire): sit there
 // with A and try the bonfire menu's items from the top (a talk list, FrpgMenuDlgTalk; which items it has depends on the
 // character) until one opens FrpgMenuDlgWarp. An item that is not Warp is backed out of with B until the character has
 // left the bonfire, so every try sits down again on the first item.
 static bool OpenDsrWarpMenu(selftest::Session& t) {
     for (int item = 0; item < 8 && !ShuttingDown(); item++) {
-        if (!ClassBusy("FrpgMenuDlgTalk")) {
-            GamePadPress(0x1000);  // A: rest at the bonfire
-            if (!WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 6000)) {
-                t.Report("dsr: A next to the bonfire opened no bonfire menu (FrpgMenuDlgTalk quiet)");
-                t.TakeShot("travel-dsr-no-menu");
-                return false;
-            }
-            Sleep(800);
+        if (!ClassBusy("FrpgMenuDlgTalk") && !SitDsr(t)) {
+            t.TakeShot("travel-dsr-no-menu");
+            return false;
         }
         if (item == 0) t.TakeShot("travel-dsr-bonfire-menu");
         for (int d = 0; d < item; d++) {
@@ -1680,6 +1745,22 @@ static bool OpenDsrWarpMenu(selftest::Session& t) {
     return false;
 }
 
+// DS2: A at the bonfire until its menu's scene (FeSceneTestBonfire) runs. The first A of a boot can go unanswered with
+// "Rest at bonfire" on screen (travel run 2026-11-05 02:42: the game read it 15 times, sat down only on the next A), so
+// up to three, 5 s apart. Then 1.5 s for the menu to settle.
+static bool SitDs2(selftest::Session& t) {
+    for (int i = 0; i < 3 && !ShuttingDown(); i++) {
+        GamePadPress(0x1000);
+        if (WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 5000)) {
+            if (i) t.Report("ds2: sat down on A number %d", i + 1);
+            Sleep(1500);
+            return true;
+        }
+    }
+    t.Report("ds2: no bonfire menu after three A (FeSceneTestBonfire quiet)");
+    return false;
+}
+
 // DS2's bonfire menu: A sits down, its first item is Travel, A opens the list of areas, A an area's bonfires.
 // [selftest] travel_probe = 1: no travel class is watched yet, so this boot finds one. It walks world, bonfire menu,
 // area list, bonfire list, area list (B), bonfire menu (B), area list (A) for 4 s each, keeps the class slots that ran
@@ -1695,9 +1776,13 @@ static bool ProbeDs2TravelSignal(selftest::Session& t) {
                    {"area list (B)", true}, {"bonfire menu (B)", false}, {"area list (A)", true}};
     const WORD before[7] = {0, 0x1000, 0x1000, 0x1000, 0x2000, 0x2000, 0x1000};
     for (int i = 0; i < 7 && !ShuttingDown(); i++) {
-        if (before[i]) {
+        // Sitting down: until the bonfire menu's scene runs (the 02:10 run's fixed 3.5 s missed an unanswered first A,
+        // so every later window was one step behind its name).
+        if (i == 1) {
+            SitDs2(t);
+        } else if (before[i]) {
             GamePadPress(before[i]);
-            Sleep(i == 1 ? 3500 : 1500);  // sitting down takes longer
+            Sleep(1500);
         }
         w[i].start = entry::Counters();
         Sleep(4000);
@@ -1781,8 +1866,7 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         if (TravelProbeWanted()) {
             if (!ProbeDs2TravelSignal(t)) t.Report("ds2: the probe picked no travel signal");
         } else {
-            GamePadPress(0x1000);  // A: rest at the bonfire
-            Sleep(3500);
+            SitDs2(t);
         }
         t.TakeShot("travel-ds2-bonfire-menu");
         GamePadPress(0x1000);  // A: Travel

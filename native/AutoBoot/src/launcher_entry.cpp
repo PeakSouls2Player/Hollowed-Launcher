@@ -47,7 +47,11 @@ const char* DefaultTravel(GameId game) {
     switch (game) {
         case GameId::Ds3: return "WarpSelectDialog@AppMenu";
         case GameId::Dsr: return "FrpgMenuDlgWarp@NS_FRPG";
-        default: return "";  // DS2: in ds2_probe until a slot run picks a class (docs/research/cross-travel-tabs.md)
+        // DS2: the Travel list of areas. Its calls ran only while that list was up (travel probe 2026-11-05 02:10, seven
+        // 4 s windows: 236 a window on slot 2, 944 on 33 and 34, none in the world or the bonfire menu).
+        // FeGroupTestBonfireTransitionList (an area's bonfires) by name: not reached in that run.
+        case GameId::Ds2: return "FeGroupTestBonfireTransitionTop,FeGroupTestBonfireTransitionList";
+        default: return "";
     }
 }
 

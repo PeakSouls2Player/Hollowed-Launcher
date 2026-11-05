@@ -20,8 +20,8 @@ namespace autoboot {
 //   pad_button = LS       a button the start menus do not use (LS = L3, the left stick click)
 //   ds3_classes / dsr_classes / ds2_classes   the start menu's RTTI names (comma separated); DS2: FeGroupInGameTopSelect
 //   ds3_travel_classes / dsr_travel_classes / ds2_travel_classes   the game's own bonfire travel menu, watched the same
-//                         way (DS3 WarpSelectDialog@AppMenu, DSR FrpgMenuDlgWarp@NS_FRPG; DS2 none yet: its
-//                         FeGroupTestBonfireTransition* classes are in ds2_probe until a slot run picks one)
+//                         way (DS3 WarpSelectDialog@AppMenu, DSR FrpgMenuDlgWarp@NS_FRPG; DS2
+//                         FeGroupTestBonfireTransitionTop, the area list, from the 2026-11-05 travel probe)
 //   ds3_cover_classes / dsr_cover_classes / ds2_cover_classes   the start menu's child pages (Inventory, Equipment,
 //                         Status...): while one runs the top window still ticks under it, but the plate hides
 //                         (DS3 EquipTopMenuWindow, GaitemInventoryMenu, ...; DSR FrpgMenuDlgEquipment, ...; DS2

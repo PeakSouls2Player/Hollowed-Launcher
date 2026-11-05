@@ -31,12 +31,18 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
         const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
         const float fs = base * 0.85f, small = base * 0.6f;
         const float stripH = fs * 1.8f, hintW = fs * 2.4f;
-        const ImVec2 s0(v.list0.x, v.list0.y - stripH - 6 * scale), s1(v.list1.x, v.list0.y - 6 * scale);
+        // DS2's Travel list has its own header bar on the list's top edge ("The Far Fire", ds2-travel run 2026-11-05: our
+        // strip covered it) and no tab row of its own, so the strip sits above the menu's frame (its bottom at 11% of the
+        // screen height) with nothing drawn between. Elsewhere it sits on the list's top edge.
+        const bool aboveFrame = g == GameId::Ds2 && v.display.y > 0;
+        const float bottom = aboveFrame ? v.display.y * 0.110f : v.list0.y - 6 * scale;
+        const ImVec2 s0(v.list0.x, bottom - stripH), s1(v.list1.x, bottom);
         const menu_style::Style* st = menu_style::Get(v.host == GameId::Dsr ? "dsr" : v.host == GameId::Ds2 ? "ds2" : "ds3");
         const menu_style::Sprite* header = st ? st->Find("header") : nullptr;
         // An opaque band from the strip down to the list: the game's own tab strip under ours (DS3's LB / RB row in its
-        // Travel menu, cross-travel run 3) stays covered while the tabs show.
-        dl->AddRectFilled(s0, ImVec2(s1.x, v.list0.y), st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(0, 0, 0, 255));
+        // Travel menu, cross-travel run 3) stays covered while the tabs show. Not over DS2's header.
+        if (!aboveFrame)
+            dl->AddRectFilled(s0, ImVec2(s1.x, v.list0.y), st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(0, 0, 0, 255));
         if (header) menu_style::Draw(dl, *header, s0, s1, scale);
         else plate::Panel(dl, g, s0, s1, scale);
         const float cy = (s0.y + s1.y) * 0.5f;

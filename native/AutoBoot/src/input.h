@@ -18,6 +18,8 @@ void RemoveHooks();
 void HookOnLoad();
 
 void SetFakeButtons(WORD buttons);  // 0 releases everything
+// A fake left stick on the same pads (self-test only: a step toward a bonfire). 0, 0 lets the real stick through.
+void SetFakeStick(SHORT lx, SHORT ly);
 // The fake buttons held now (the boot's and the self-test's presses).
 WORD FakeButtons();
 // Pad 0 reads through the hooks (the game's and ours) and how many of them carried a fake button.
