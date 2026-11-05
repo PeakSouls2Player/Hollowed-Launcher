@@ -159,17 +159,21 @@ static void SampleSystem(ID3D11Device* device) {
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
-static bool g_hidden = false, g_lastHotkey = false;
+static std::atomic<bool> g_hidden{false};  // the hotkey (or a test's toggle) hides and shows it
+static bool g_lastHotkey = false;
+
+void Toggle() {
+    if (!Enabled()) return;
+    g_hidden = !g_hidden;
+    Log("perfhud: %s", g_hidden ? "hidden" : "shown");
+}
 
 void HandleHotkey(bool gameHasFocus) {
     if (!Enabled()) return;
     // Alt+F4 closes the game; it is not a hide.
     bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
     bool down = gameHasFocus && !alt && (GetAsyncKeyState(static_cast<int>(g_config.hotkey)) & 0x8000);
-    if (down && !g_lastHotkey) {
-        g_hidden = !g_hidden;
-        Log("perfhud: %s", g_hidden ? "hidden" : "shown");
-    }
+    if (down && !g_lastHotkey) Toggle();
     g_lastHotkey = down;
 }
 

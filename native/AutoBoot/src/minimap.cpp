@@ -389,12 +389,14 @@ void Tick(const std::string& game, uintptr_t player, uintptr_t world) {
 static std::vector<ID3D11ShaderResourceView*> g_textures;
 static bool g_lastHotkey = false;
 
+void Toggle() {
+    g_shown = !g_shown;
+    Log("minimap: %s", g_shown ? "shown" : "hidden");
+}
+
 void HandleHotkey(bool gameHasFocus) {
     bool down = gameHasFocus && (GetAsyncKeyState(static_cast<int>(g_config.hotkey)) & 0x8000);
-    if (down && !g_lastHotkey) {
-        g_shown = !g_shown;
-        Log("minimap: %s", g_shown ? "shown" : "hidden");
-    }
+    if (down && !g_lastHotkey) Toggle();
     g_lastHotkey = down;
 }
 

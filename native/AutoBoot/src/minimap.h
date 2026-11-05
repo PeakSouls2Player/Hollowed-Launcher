@@ -26,6 +26,8 @@ void Tick(const std::string& game, uintptr_t player, uintptr_t world);
 
 // Render thread, inside an ImGui frame. hidden = the panel or launcher is up.
 void HandleHotkey(bool gameHasFocus);
+// What the hotkey does: hide or show it (the [test] toggle_keys_at self-test calls it too).
+void Toggle();
 bool Visible();
 void Draw(ID3D11Device* device);
 // How far down the top-right corner the minimap reaches (0 when hidden or in another corner),

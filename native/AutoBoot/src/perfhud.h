@@ -24,6 +24,8 @@ void OnPresent();
 
 // Render thread, inside an ImGui frame.
 void HandleHotkey(bool gameHasFocus);
+// What the hotkey does: hide or show it (the [test] toggle_keys_at self-test calls it too).
+void Toggle();
 bool Visible();
 void Draw(ID3D11Device* device);
 

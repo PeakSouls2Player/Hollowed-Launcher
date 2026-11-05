@@ -24,7 +24,9 @@
 #include "casts.h"
 #include "gamecalls.h"
 #include "gamegate.h"
+#include "minimap.h"
 #include "overlay.h"
+#include "perfhud.h"
 #include "fps.h"
 #include "saveredirect.h"
 #include "serverblock.h"
@@ -264,6 +266,68 @@ static void AfterWorldTaps() {
     xinput::SetPresent(false);
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("test: done");
+}
+
+// dscboot.ini [test] toggle_keys_at = F4:8,F4:12,F3:16,F3:20 (off unless set), for checking the in-game hotkeys without
+// any key press: after RESULT ok (and after_world, if any), at each of those seconds call exactly what the hotkey calls
+// (F3 = minimap::Toggle, F4 = perfhud::Toggle), log both states, and 1 s later save a screenshot as
+// selftest\toggle-NN-KEY.png; toggle-00-before.png is taken 1 s before the first. Report: selftest\toggle-keys.txt.
+static void ToggleKeysTest() {
+    std::wstring ini = SiblingPath(L"dscboot.ini");
+    wchar_t buf[512] = {};
+    GetPrivateProfileStringW(L"test", L"toggle_keys_at", L"", buf, 512, ini.c_str());
+    struct Toggle { std::string key; double at; };
+    std::vector<Toggle> list;
+    std::string text;
+    for (wchar_t* p = buf; *p; p++) text.push_back(static_cast<char>(toupper(*p)));
+    for (size_t start = 0; start <= text.size();) {
+        size_t end = text.find(',', start);
+        if (end == std::string::npos) end = text.size();
+        std::string item = text.substr(start, end - start);
+        start = end + 1;
+        item.erase(0, item.find_first_not_of(" \t"));
+        item.erase(item.find_last_not_of(" \t") + 1);
+        size_t colon = item.find(':');
+        if (item.empty()) continue;
+        std::string key = item.substr(0, colon);
+        double at = colon == std::string::npos ? -1 : atof(item.c_str() + colon + 1);
+        if ((key != "F3" && key != "F4") || at < 0 || at > 600) { Log("test: ignoring toggle '%s' (F3:sec or F4:sec)", item.c_str()); continue; }
+        list.push_back({key, at});
+    }
+    if (list.empty()) return;
+    std::sort(list.begin(), list.end(), [](const Toggle& a, const Toggle& b) { return a.at < b.at; });
+    if (!overlay::Enabled()) { Log("test: toggle_keys_at set, but the overlay thread is off: nothing to toggle"); return; }
+    Log("test: toggle_keys_at %ls", buf);
+    selftest::Session shots("test", L"toggle-keys.txt");
+    ULONGLONG t0 = GetTickCount64();
+    auto WaitUntil = [&](double sec) {
+        ULONGLONG at = t0 + static_cast<ULONGLONG>(sec * 1000);
+        while (GetTickCount64() < at && !ShuttingDown()) Sleep(50);
+        return !ShuttingDown();
+    };
+    auto Shot = [&](const char* name) {
+        selftest::Shot s = shots.TakeShot(name);
+        Log("test: shot %s.png %s (%dx%d)", name, s.bgra.empty() ? "NOT taken" : "taken", s.w, s.h);
+        shots.Report("%s: minimap %s, performance HUD %s, shot %s", name, minimap::Visible() ? "shown" : "hidden",
+                     perfhud::Visible() ? "shown" : "hidden", s.bgra.empty() ? "NOT taken" : "taken");
+    };
+    if (!WaitUntil(list.front().at > 1 ? list.front().at - 1 : 0)) return;
+    Shot("toggle-00-before");
+    int n = 0;
+    for (const auto& t : list) {
+        if (!WaitUntil(t.at)) { Log("test: the game is closing; stopped after %d toggle(s)", n); return; }
+        n++;
+        if (t.key == "F3") minimap::Toggle();
+        else perfhud::Toggle();
+        Log("test: toggle %s #%d: minimap %s, performance HUD %s", t.key.c_str(), n, minimap::Visible() ? "shown" : "hidden",
+            perfhud::Visible() ? "shown" : "hidden");
+        if (!WaitUntil(t.at + 1)) return;
+        char name[32];
+        snprintf(name, sizeof(name), "toggle-%02d-%s", n, t.key.c_str());
+        Shot(name);
+    }
+    shots.Finish();
+    Log("test: toggles done");
 }
 
 // Defaults per game, used when the ini does not say. DS2 says "Press Start" on its title.
@@ -749,7 +813,10 @@ static DWORD WINAPI Run(LPVOID) {
     // The overlay reads the pad and blocks game input through the same hooks, so they stay.
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);
-    if (strcmp(result, "ok") == 0 && c.autoload) AfterWorldTaps();  // [test] after_world: off unless set
+    if (strcmp(result, "ok") == 0 && c.autoload) {
+        AfterWorldTaps();  // [test] after_world: off unless set
+        ToggleKeysTest();  // [test] toggle_keys_at: off unless set
+    }
     return 0;
 }
 
