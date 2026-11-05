@@ -1390,6 +1390,7 @@ static bool GameKeyEvent(WORD vk, DWORD holdMs = 100) {
     unsigned long calls0 = 0, events0 = 0, calls1 = 0, events1 = 0;
     gamegate::BufferedStats(calls0, events0);
     if (!keyboard::Tap(vk, holdMs)) return false;
+    realinput::OwnSend();  // GetLastInputInfo's cross-check: input up to 250 ms after this is ours
     Sleep(200);
     gamegate::BufferedStats(calls1, events1);
     Log("overlay: selftest key vk 0x%02x: sent as a key event to %p; the game's buffered DirectInput reads: %lu, %lu event(s)", vk,

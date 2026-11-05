@@ -23,22 +23,47 @@ public:
         active_ = active;
         since_ = tick;
     }
-    // No real input in the last quietMs before `now`, and the hook has been running at least that long.
-    bool Quiet(DWORD now, DWORD quietMs) const {
+    // The self-test sent a key (SendInput) and its release was done at `tick`.
+    void OnOwnSend(DWORD tick) {
+        lastOwn_ = tick;
+        ownSeen_ = true;
+    }
+    // No real input in the last quietMs before `now`, and the hook has been running at least that long. Also the
+    // cross-check for a hook Windows dropped without a word (LowLevelHooksTimeout): systemLast is GetLastInputInfo's
+    // tick, which counts every input, ours too. Input there within quietMs that our own last send does not explain
+    // (more than kOwnSlackMs after it), while the hook saw no real input, means the hook is not hearing: refused, with
+    // *hookSilent set.
+    static constexpr DWORD kOwnSlackMs = 250;
+    bool Quiet(DWORD now, DWORD quietMs, DWORD systemLast, bool* hookSilent = nullptr) const {
+        if (hookSilent) *hookSilent = false;
         if (!active_ || now - since_ < quietMs) return false;
-        return !seen_ || now - lastReal_ >= quietMs;
+        if (seen_ && now - lastReal_ < quietMs) return false;
+        if (now - systemLast < quietMs) {
+            // Not newer than our last send (plus slack). Input older than it is hidden behind it here: the hook's to see.
+            bool ours = ownSeen_ && static_cast<int>(systemLast - lastOwn_) <= static_cast<int>(kOwnSlackMs);
+            if (!ours) {
+                if (hookSilent) *hookSilent = true;
+                return false;
+            }
+        }
+        return true;
     }
 
 private:
     bool active_ = false;
     bool seen_ = false;
+    bool ownSeen_ = false;
     DWORD since_ = 0;
     DWORD lastReal_ = 0;
+    DWORD lastOwn_ = 0;
 };
 
 // Starts the hooks on their own thread (once; later calls only report). False when they could not be installed.
 bool Start();
-// No real keyboard or mouse input for quietMs, and the hooks are running. Any thread.
+// The self-test's key went out (call right after the key's release).
+void OwnSend();
+// No real keyboard or mouse input for quietMs (the hooks, cross-checked with GetLastInputInfo), and the hooks are
+// running. Logs "realinput: hook silent but system input seen" when the cross-check refuses. Any thread.
 bool Quiet(DWORD quietMs);
 
 }  // namespace realinput

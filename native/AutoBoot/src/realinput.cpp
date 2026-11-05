@@ -82,9 +82,25 @@ bool Start() {
     return g_state.load() == 2;
 }
 
-bool Quiet(DWORD quietMs) {
+void OwnSend() {
     std::lock_guard<std::mutex> lock(g_mutex);
-    return g_tracker.Quiet(GetTickCount(), quietMs);
+    g_tracker.OnOwnSend(GetTickCount());
+}
+
+bool Quiet(DWORD quietMs) {
+    LASTINPUTINFO li{sizeof(li)};
+    if (!GetLastInputInfo(&li)) return false;
+    bool silent = false, quiet = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        quiet = g_tracker.Quiet(GetTickCount(), quietMs, li.dwTime, &silent);
+    }
+    static DWORD lastSaid = 0;
+    if (silent && GetTickCount() - lastSaid > 5000) {
+        lastSaid = GetTickCount();
+        Log("realinput: hook silent but system input seen (last input %lu ms ago, not ours); refused", GetTickCount() - li.dwTime);
+    }
+    return quiet;
 }
 
 }  // namespace realinput

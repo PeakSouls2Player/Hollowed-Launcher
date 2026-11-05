@@ -1,4 +1,5 @@
-// realinput's Tracker: a person's input is told from the self-test's own injected keys. Build (from native/AutoBoot):
+// realinput's Tracker: a person's input is told from the self-test's own injected keys, and a hook Windows dropped is
+// caught by the GetLastInputInfo cross-check. Build (from native/AutoBoot):
 //   x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -Isrc -o realinput_test.exe test/realinput_test.cpp
 #include <cstdio>
 
@@ -16,36 +17,56 @@ static int g_failed = 0;
     } while (0)
 
 int main() {
+    const DWORD q = 10000;
+    const DWORD old = 0;  // GetLastInputInfo: nothing recent (the PC idle for hours)
+
     // No hook: never quiet (when in doubt, refuse).
     Tracker none;
-    CHECK(!none.Quiet(100000, 10000));
+    CHECK(!none.Quiet(100000, q, old));
 
     // The hook's first 10 s: input before it is unknown.
     Tracker t;
     t.SetActive(true, 1000);
-    CHECK(!t.Quiet(5000, 10000));
-    CHECK(t.Quiet(11000, 10000));
+    CHECK(!t.Quiet(5000, q, old));
+    CHECK(t.Quiet(11000, q, old));
 
-    // Only our own keys (injected: down and up, as SendInput sends them): still quiet, at once.
+    // Only our own keys (injected down and up; GetLastInputInfo follows them): quiet, at once.
     t.OnEvent(true, 11100);
     t.OnEvent(true, 11220);
-    CHECK(t.Quiet(11500, 10000));
+    t.OnOwnSend(11220);
+    CHECK(t.Quiet(11500, q, 11220));
+    CHECK(t.Quiet(11500, q, 11400));  // the release processed late, inside the 250 ms slack
 
     // A real key during the wait after ours: refused, and for 10 s after it.
     t.OnEvent(true, 12000);
+    t.OnOwnSend(12000);
     t.OnEvent(false, 12050);
-    t.OnEvent(true, 12100);
-    CHECK(!t.Quiet(12300, 10000));
-    CHECK(!t.Quiet(22000, 10000));
-    CHECK(t.Quiet(22050, 10000));
+    CHECK(!t.Quiet(12300, q, 12050));
+    CHECK(!t.Quiet(22000, q, 12050));
+    CHECK(t.Quiet(22050, q, 12050));
 
     // A real mouse move with no key at all: refused too.
     t.OnEvent(false, 30000);
-    CHECK(!t.Quiet(30001, 10000));
+    CHECK(!t.Quiet(30001, q, 30000));
+
+    // The hook went silent (Windows dropped it): GetLastInputInfo shows input newer than our last send that the hook
+    // never reported. Refused, and said so.
+    Tracker d;
+    d.SetActive(true, 0);
+    d.OnOwnSend(20000);
+    bool silent = false;
+    CHECK(d.Quiet(20100, q, 20100, &silent) && !silent);  // ours (within the slack)
+    CHECK(!d.Quiet(21000, q, 20900, &silent) && silent);  // 900 ms after ours, unseen by the hook
+    CHECK(!d.Quiet(29000, q, 20900, &silent) && silent);  // still within 10 s of it
+    CHECK(d.Quiet(31000, q, 20900, &silent) && !silent);  // 10 s later: quiet again
+    // No send of ours at all, and recent system input the hook did not see: refused.
+    Tracker e;
+    e.SetActive(true, 0);
+    CHECK(!e.Quiet(50000, q, 45000, &silent) && silent);
 
     // The hook stops: refused.
     t.SetActive(false, 50000);
-    CHECK(!t.Quiet(90000, 10000));
+    CHECK(!t.Quiet(90000, q, old));
 
     if (g_failed == 0) std::printf("realinput: all checks passed\n");
     return g_failed == 0 ? 0 : 1;
