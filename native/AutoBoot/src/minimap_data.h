@@ -57,6 +57,8 @@ std::string MapIdFromPacked(uint32_t id);
 //   corner = top_right | top_left | bottom_right | bottom_left   margin_px = 0..200 at 1080p
 //   zoom = 0.5..3.0 (screen pixels per map pixel)   rotate = north_up | player
 //   show_label, show_frame, show_compass_n = 0 | 1
+//   clear_game_hud = 1 | 0 (1: keep clear of the game's own HUD in that corner, HudInset)
+//   game = dsr | ds2 | ds3 (not an ini key: the DLL adds the game it is in)
 enum class Shape { Square, Circle };
 enum class Corner { TopRight, TopLeft, BottomRight, BottomLeft };
 
@@ -74,12 +76,27 @@ struct Style {
     bool showLabel = true;
     bool showFrame = true;
     bool showCompass = false;
+    // Past the margin, away from the game's own HUD: insetX along the screen's side edge,
+    // insetY along its top or bottom edge, both as fractions of the display height (HudInset).
+    float insetX = 0, insetY = 0;
 
     bool Top() const { return corner == Corner::TopRight || corner == Corner::TopLeft; }
     bool Right() const { return corner == Corner::TopRight || corner == Corner::BottomRight; }
+    // The corner's offsets in pixels from the screen edges for a display this high: margin plus inset.
+    float OffsetX(float displayHeight) const { return (margin / 1080.0f + insetX) * displayHeight; }
+    float OffsetY(float displayHeight) const { return (margin / 1080.0f + insetY) * displayHeight; }
 };
 
-// keys: [minimap] key -> value as written in the ini (missing keys are simply absent).
+// How far a corner has to move to clear the game's own HUD, as fractions of the display height
+// (x: in from the side edge, y: in from the top or bottom edge), measured at 1080p 16:9.
+// DS3 top left: under the HP/FP/stamina bars and portrait (they end at y 145, 2026-11-05 shot);
+// bottom left: right of the quick-slot cross and Estus label (x 460); bottom right: above the
+// souls counter (y 965). DSR and DS2 are estimates from their HUD layouts, not yet measured.
+// Top right is clear in all three. Unknown games: no inset.
+void HudInset(const std::string& game, Corner corner, float& x, float& y);
+
+// keys: [minimap] key -> value as written in the ini (missing keys are simply absent), plus
+// "game" for the inset.
 Style ParseStyle(const std::map<std::string, std::string>& keys);
 // "c9a55c" or "#C9A55C" -> 0xC9A55C; false for anything else.
 bool ParseHexColor(const std::string& text, uint32_t& out);

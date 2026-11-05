@@ -10,7 +10,7 @@ public class MinimapSettingsTests
     const string Custom =
         "[minimap]\r\nenabled = 1\r\nshape = circle\r\nsize = large\r\nopacity = 70\r\nframe_color = 8fb8d8\r\n" +
         "arrow_color = e8be6e\r\nbackground_color = 0c0a08\r\ncorner = bottom_left\r\nmargin_px = 24\r\nzoom = 1.5\r\n" +
-        "rotate = player\r\nshow_label = 0\r\nshow_frame = 1\r\nshow_compass_n = 1\r\n";
+        "rotate = player\r\nshow_label = 0\r\nshow_frame = 1\r\nshow_compass_n = 1\r\nclear_game_hud = 0\r\n";
 
     static readonly MinimapSettings CustomSettings = new()
     {
@@ -23,6 +23,7 @@ public class MinimapSettingsTests
         RotateWithPlayer = true,
         ShowLabel = false,
         ShowCompass = true,
+        ClearGameHud = false,
     };
 
     [Fact]
@@ -34,7 +35,7 @@ public class MinimapSettingsTests
         string ini = new MinimapSettings().ToIniSection();
         Assert.Contains("shape = square\r\nsize = medium\r\nopacity = 100\r\nframe_color = c9a55c\r\n", ini);
         Assert.Contains("corner = top_right\r\nmargin_px = 24\r\nzoom = 1\r\nrotate = north_up\r\n", ini);
-        Assert.Contains("show_label = 1\r\nshow_frame = 1\r\nshow_compass_n = 0\r\n", ini);
+        Assert.Contains("show_label = 1\r\nshow_frame = 1\r\nshow_compass_n = 0\r\nclear_game_hud = 1\r\n", ini);
     }
 
     [Fact]

@@ -65,7 +65,7 @@ int main() {
     const char* written =
         "[minimap]\r\nenabled = 1\r\nshape = circle\r\nsize = large\r\nopacity = 70\r\nframe_color = 8fb8d8\r\n"
         "arrow_color = e8be6e\r\nbackground_color = 0c0a08\r\ncorner = bottom_left\r\nmargin_px = 24\r\nzoom = 1.5\r\n"
-        "rotate = player\r\nshow_label = 0\r\nshow_frame = 1\r\nshow_compass_n = 1\r\n";
+        "rotate = player\r\nshow_label = 0\r\nshow_frame = 1\r\nshow_compass_n = 1\r\nclear_game_hud = 0\r\n";
     std::map<std::string, std::string> keys;
     {
         std::string text = written, line;
@@ -123,6 +123,36 @@ int main() {
     for (size_t i = 0; i < clipped.size(); i += 2) minX = std::min(minX, clipped[i]), maxX = std::max(maxX, clipped[i]);
     CHECK(clipped.size() >= 8 && minX == 0 && maxX == 10);
     CHECK(ClipToRect(square, 50, 50, 60, 60).empty());  // wholly outside
+
+    // Keeping clear of the game's own HUD. Top right: as it always was, in every game.
+    for (const char* g : {"ds3", "dsr", "ds2"}) {
+        Style tr = ParseStyle({{"game", g}});
+        CHECK(tr.insetX == 0 && tr.insetY == 0 && tr.OffsetX(1080) == 24 && tr.OffsetY(1080) == 24);
+    }
+    // DS3 at 1080p (measured from the 2026-11-05 shot): top left starts under the HP/FP/stamina
+    // bars (y 145), bottom left right of the quick-slot cross (x 460), bottom right ends above
+    // the souls counter (y 965); the margin is added on top.
+    Style tl = ParseStyle({{"game", "ds3"}, {"corner", "top_left"}});
+    CHECK(tl.insetX == 0 && tl.OffsetY(1080) > 145 && tl.OffsetY(1080) < 175 && tl.OffsetX(1080) == 24);
+    Style bl = ParseStyle({{"game", "ds3"}, {"corner", "bottom_left"}, {"size", "xlarge"}});
+    CHECK(bl.insetY == 0 && bl.OffsetX(1080) > 460 && bl.OffsetX(1080) < 500);
+    Style br = ParseStyle({{"game", "ds3"}, {"corner", "bottom_right"}, {"size", "xlarge"}});
+    CHECK(br.insetX == 0 && 1080 - br.OffsetY(1080) < 965 && 1080 - br.OffsetY(1080) > 930);
+    // It scales with the display height, and margin_px still adds on top.
+    CHECK(std::fabs(tl.OffsetY(2160) - 2 * tl.OffsetY(1080)) < 1e-3f);
+    Style tl40 = ParseStyle({{"game", "ds3"}, {"corner", "top_left"}, {"margin_px", "40"}});
+    CHECK(std::fabs(tl40.OffsetY(1080) - tl.OffsetY(1080) - 16) < 1e-3f);
+    // Every corner of DSR and DS2 moves away from their HUD too (estimates); clear_game_hud = 0
+    // and unknown games keep the plain margin.
+    for (const char* g : {"dsr", "ds2"})
+        for (const char* c : {"top_left", "bottom_left", "bottom_right"}) {
+            Style s = ParseStyle({{"game", g}, {"corner", c}});
+            CHECK(s.insetX + s.insetY > 0.05f && s.insetX + s.insetY < 0.5f);
+        }
+    Style off = ParseStyle({{"game", "ds3"}, {"corner", "top_left"}, {"clear_game_hud", "0"}});
+    CHECK(off.insetX == 0 && off.insetY == 0 && off.OffsetY(1080) == 24);
+    CHECK(ParseStyle({{"game", "unknown"}, {"corner", "bottom_left"}}).insetX == 0);
+    CHECK(ParseStyle({{"corner", "top_left"}}).insetY == 0);  // no game given
     if (g_failed) return 1;
     printf("minimap data: all checks passed\n");
     return 0;

@@ -47,6 +47,8 @@ public sealed record MinimapSettings
     public bool ShowFrame { get; init; } = true;
     /// <summary>A small N on the rim, where north is.</summary>
     public bool ShowCompass { get; init; }
+    /// <summary>Move the corner clear of the game's own HUD (bars, quick slots, souls); top right needs none.</summary>
+    public bool ClearGameHud { get; init; } = true;
 
     /// <summary>Side of the map in pixels at 1080p, as the DLL draws each size.</summary>
     public static int Pixels(MinimapSize size) => size switch
@@ -96,6 +98,7 @@ public sealed record MinimapSettings
         Line(sb, "show_label", s.ShowLabel ? "1" : "0");
         Line(sb, "show_frame", s.ShowFrame ? "1" : "0");
         Line(sb, "show_compass_n", s.ShowCompass ? "1" : "0");
+        Line(sb, "clear_game_hud", s.ClearGameHud ? "1" : "0");
         return sb.ToString();
     }
 
@@ -151,6 +154,7 @@ public sealed record MinimapSettings
             ShowLabel = Flag("show_label", d.ShowLabel),
             ShowFrame = Flag("show_frame", d.ShowFrame),
             ShowCompass = Flag("show_compass_n", d.ShowCompass),
+            ClearGameHud = Flag("clear_game_hud", d.ClearGameHud),
         };
     }
 

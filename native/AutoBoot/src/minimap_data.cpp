@@ -157,7 +157,29 @@ Style ParseStyle(const std::map<std::string, std::string>& keys) {
     flag("show_label", s.showLabel);
     flag("show_frame", s.showFrame);
     flag("show_compass_n", s.showCompass);
+    bool clear = true;
+    flag("clear_game_hud", clear);
+    std::string game;
+    if (clear && get("game", game)) HudInset(game, s.corner, s.insetX, s.insetY);
     return s;
+}
+
+void HudInset(const std::string& game, Corner corner, float& x, float& y) {
+    x = y = 0;
+    if (corner == Corner::TopRight) return;
+    if (game == "ds3") {
+        if (corner == Corner::TopLeft) y = 0.125f;          // under the bars: 24 + 135 = 159 px at 1080p
+        else if (corner == Corner::BottomLeft) x = 0.42f;   // right of the quick-slot cross: 24 + 454 = 478 px
+        else y = 0.095f;                                     // above the souls counter: 1080 - 24 - 103 = 953 px
+    } else if (game == "dsr") {  // estimates, not yet measured
+        if (corner == Corner::TopLeft) y = 0.11f;
+        else if (corner == Corner::BottomLeft) x = 0.30f;
+        else y = 0.085f;
+    } else if (game == "ds2") {  // estimates, not yet measured
+        if (corner == Corner::TopLeft) y = 0.12f;
+        else if (corner == Corner::BottomLeft) x = 0.36f;
+        else y = 0.09f;
+    }
 }
 
 std::vector<float> ShapeOutline(Shape shape, float cx, float cy, float half, float round) {

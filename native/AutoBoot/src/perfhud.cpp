@@ -13,6 +13,7 @@
 #include <cstring>
 #include <string>
 
+#include "games.h"
 #include "imgui.h"
 #include "log.h"
 #include "minimap_data.h"
@@ -34,6 +35,7 @@ struct Config {
     minimap::Corner corner = minimap::Corner::TopRight;
     int width = 240;   // the minimap's size at 1080p, so the two line up
     int margin = 24;   // the minimap's distance from the screen edges at 1080p
+    float insetX = 0, insetY = 0;  // the minimap's room for the game's own HUD (minimap::HudInset)
 };
 
 static std::wstring Ini(const wchar_t* section, const wchar_t* key, const wchar_t* fallback) {
@@ -59,14 +61,17 @@ static Config LoadConfig() {
     if (c.target < 20 || c.target > 1000) c.target = 60;
     // The minimap's corner, size and margin, read the way the minimap reads them (minimap_data.h).
     std::map<std::string, std::string> look;
-    for (const char* key : {"size", "size_pct", "corner", "margin_px"}) {
+    for (const char* key : {"size", "size_pct", "corner", "margin_px", "clear_game_hud"}) {
         std::wstring k(key, key + strlen(key)), v = Ini(L"minimap", k.c_str(), L"");
         if (!v.empty()) look[key] = std::string(v.begin(), v.end());
     }
+    look["game"] = GameName(DetectGame());
     minimap::Style style = minimap::ParseStyle(look);
     c.corner = style.corner;
     c.width = std::clamp(style.size, 220, 400);  // narrower and the numbers no longer fit
     c.margin = style.margin;
+    c.insetX = style.insetX;
+    c.insetY = style.insetY;
     return c;
 }
 
@@ -193,7 +198,7 @@ float StackHeight(float displayHeight) {
 float BottomEdge(float displayHeight) {
     if (!Visible() || (g_config.corner != minimap::Corner::TopRight && g_config.corner != minimap::Corner::TopLeft)) return 0;
     float s = Scale(displayHeight);
-    return g_config.margin * (displayHeight / 1080.0f) + PanelHeight(s);
+    return (g_config.margin / 1080.0f + g_config.insetY) * displayHeight + PanelHeight(s);
 }
 
 // Colours from the minimap and the launcher: dark glass, ember-gold frame, parchment text.
@@ -232,7 +237,9 @@ void Draw(ID3D11Device* device) {
 
     ImGuiIO& io = ImGui::GetIO();
     float s = Scale(io.DisplaySize.y);
-    float margin = g_config.margin * (io.DisplaySize.y / 1080.0f);
+    // The minimap's offsets: its margin plus its room for the game's own HUD in this corner.
+    float mx = (g_config.margin / 1080.0f + g_config.insetX) * io.DisplaySize.y;
+    float my = (g_config.margin / 1080.0f + g_config.insetY) * io.DisplaySize.y;
     bool right = g_config.corner == minimap::Corner::TopRight || g_config.corner == minimap::Corner::BottomRight;
     bool top = g_config.corner == minimap::Corner::TopRight || g_config.corner == minimap::Corner::TopLeft;
     ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -247,7 +254,7 @@ void Draw(ID3D11Device* device) {
         float big = 30 * s, small = 18 * s;
         ImVec2 n = Measure(big, buf), u = Measure(small, "FPS");
         w = pad * 1.4f + n.x + 5 * s + u.x + pad * 1.4f;
-        ImVec2 a(right ? io.DisplaySize.x - margin - w : margin, top ? margin : io.DisplaySize.y - margin - h);
+        ImVec2 a(right ? io.DisplaySize.x - mx - w : mx, top ? my : io.DisplaySize.y - my - h);
         ImVec2 b(a.x + w, a.y + h);
         dl->AddRectFilled(a, b, kBack, h / 2);
         dl->AddRect(a, b, kFrame, h / 2, 0, 1.5f * s);
@@ -257,7 +264,7 @@ void Draw(ID3D11Device* device) {
         return;
     }
 
-    ImVec2 a(right ? io.DisplaySize.x - margin - w : margin, top ? margin : io.DisplaySize.y - margin - h);
+    ImVec2 a(right ? io.DisplaySize.x - mx - w : mx, top ? my : io.DisplaySize.y - my - h);
     ImVec2 b(a.x + w, a.y + h);
     dl->AddRectFilled(a, b, kBack, round);
 

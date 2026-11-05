@@ -73,6 +73,8 @@ public partial class SettingsPage
         Toggle(box, "Show area name", _ui.Minimap.ShowLabel, v => { _ui.Minimap = _ui.Minimap with { ShowLabel = v }; preview.Settings = _ui.Minimap; });
         Toggle(box, "Show frame", _ui.Minimap.ShowFrame, v => { _ui.Minimap = _ui.Minimap with { ShowFrame = v }; preview.Settings = _ui.Minimap; });
         Toggle(box, "Show north marker", _ui.Minimap.ShowCompass, v => { _ui.Minimap = _ui.Minimap with { ShowCompass = v }; preview.Settings = _ui.Minimap; });
+        Toggle(box, "Keep clear of the game's HUD", _ui.Minimap.ClearGameHud, v => { _ui.Minimap = _ui.Minimap with { ClearGameHud = v }; preview.Settings = _ui.Minimap; },
+            "In the other corners the map moves past each game's own bars, quick slots and souls counter.");
 
         var reset = new Button { Text = "Reset the minimap's look", MouseDefaultCursorShape = CursorShape.PointingHand };
         reset.AddThemeFontSizeOverride("font_size", 14);

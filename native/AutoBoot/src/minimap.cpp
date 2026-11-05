@@ -12,6 +12,7 @@
 #include <sstream>
 #include <vector>
 
+#include "games.h"
 #include "imgui.h"
 #include "log.h"
 #include "memory.h"
@@ -82,10 +83,11 @@ static Config LoadConfig() {
     }
     std::map<std::string, std::string> look;
     for (const char* key : {"shape", "size", "size_pct", "opacity", "frame_color", "arrow_color", "background_color", "corner",
-                            "margin_px", "zoom", "rotate", "show_label", "show_frame", "show_compass_n"}) {
+                            "margin_px", "zoom", "rotate", "show_label", "show_frame", "show_compass_n", "clear_game_hud"}) {
         std::wstring v = IniW(std::wstring(key, key + strlen(key)).c_str(), L"");
         if (!v.empty()) look[key] = Narrow(v);
     }
+    look["game"] = GameName(DetectGame());  // its corners keep clear of this game's own HUD
     c.style = ParseStyle(look);
     c.dir = IniW(L"dir", L"");
     if (c.dir.empty()) {
@@ -128,9 +130,9 @@ bool Enabled() {
     if (!g_configLoaded.exchange(true)) {
         g_config = LoadConfig();
         if (g_config.enabled)
-            Log("minimap: on (hotkey 0x%x, %s, size %d, opacity %d, corner %d, zoom %.2f, %s, pos_chain %s, map_chain %s, maps in %s)",
+            Log("minimap: on (hotkey 0x%x, %s, size %d, opacity %d, corner %d (game HUD inset %.3f,%.3f), zoom %.2f, %s, pos_chain %s, map_chain %s, maps in %s)",
                 g_config.hotkey, g_config.style.shape == Shape::Circle ? "circle" : "square", g_config.style.size,
-                g_config.style.opacity, static_cast<int>(g_config.style.corner), g_config.style.zoom,
+                g_config.style.opacity, static_cast<int>(g_config.style.corner), g_config.style.insetX, g_config.style.insetY, g_config.style.zoom,
                 g_config.style.rotateWithPlayer ? "turns with the player" : "north up", g_config.posChain.empty() ? "game default" : ChainText(g_config.posChain).c_str(),
                 ChainText(g_config.mapChain).c_str(), Narrow(g_config.dir).c_str());
     }
@@ -438,9 +440,10 @@ static Placement Place(float displayWidth, float displayHeight) {
     Placement p;
     p.scale = displayHeight / 1080.0f;
     p.side = st.size * (p.scale < 0.6f ? 0.6f : p.scale);
-    float margin = st.margin * p.scale, edge = EdgeOffset(displayHeight);
-    p.x = st.Right() ? displayWidth - margin - p.side : margin;
-    p.y = st.Top() ? margin + edge : displayHeight - margin - edge - p.side;
+    // margin + the game's own HUD in that corner (HudInset), then the performance HUD's room.
+    float mx = st.OffsetX(displayHeight), my = st.OffsetY(displayHeight), edge = EdgeOffset(displayHeight);
+    p.x = st.Right() ? displayWidth - mx - p.side : mx;
+    p.y = st.Top() ? my + edge : displayHeight - my - edge - p.side;
     return p;
 }
 
