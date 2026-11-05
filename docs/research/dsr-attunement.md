@@ -158,3 +158,15 @@ Test source with a unique sortId (Magic and goods) for every port and copy 3005 
 it). Attune Magic's list again held only the six vanilla spells: no port, no 3005 (p14 shots 03-a..i, 10). So the key is not
 sortId either (OBSERVED). Refuted so far: goods refId/magicId, EquipMtrlSetParam rows, sortId, texts. Left: the exe's list
 builder (UNKNOWN); the save writer stays the way to attune ports. GearPort's prepared sortid-change.patch is not applied.
+
+### Offline RE after p14 (a copy of DarkSoulsRemastered.exe, deleted afterwards)
+
+| Finding | Evidence | Label |
+|---|---|---|
+| No param other than Magic, EquipParamGoods and EquipMtrlSetParam has a row for every vanilla spell id (ObjectParam 46/73, ItemLotParam 25/73, SpEffectParam 35/73, ShopLineupParam 10/73, ...), so no param keyed by spell id gates the list | GearPort `dsr-params-with` over the 73 vanilla Magic ids | OBSERVED |
+| The attune caption "Select magic to attune" is text 22011 (menu.msgbnd Single_line_help); the code at 0x1406F8BD0 picks 22010 / 22011 by a getter (0x14071ABD0) with 680 callers, most likely the input device (help text per pad / keyboard), so it does not lead to the list | Iced disassembly, call xrefs | INFERRED |
+| No instruction compares or offsets by a spell-range bound (-3000, 2999, 5999, 3990; the one `cmp edi,0BB7h` is a 1000 / 1001 / 4000 switch); no static table of vanilla spell ids (u16/u32/u64, strides to 64, density scan) | full decode of .text | OBSERVED (bounded) |
+| Where the list builder rejects a held Magic goods record | | UNKNOWN |
+
+Next, if wanted: a runtime trace (a dscboot hook logging Magic / goods param lookups and the inventory walk while Attune
+Magic opens, one boot), which finds the builder faster than static search without symbols.
