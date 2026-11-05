@@ -1,4 +1,5 @@
 #include "gamegate.h"
+#include "input.h"
 
 #include <windows.h>
 #include <MinHook.h>
@@ -36,9 +37,37 @@ static std::atomic<unsigned long> g_bootReads{0}, g_bootFailed{0}, g_bootKeyed{0
 using AcquireFn = HRESULT(STDMETHODCALLTYPE*)(void*);
 static AcquireFn g_acquireA = nullptr, g_acquireW = nullptr;
 
+// A joystick's state (DIJOYSTATE, 80 bytes, or DIJOYSTATE2, 272): six axes and two sliders (32 bytes), four POV hats
+// (16), then the buttons. DSR imports DINPUT8 beside XINPUT1_3 and its in-world START did not come through XInput pad 0
+// on 2026-11-05, so a joystick read counts and carries the fake pad presses (input.h) too, in the button order an
+// XInput pad has under DirectInput.
+static bool IsJoystickState(DWORD size) { return size == 80 || size == 272; }
+static constexpr DWORD kJoyPovs = 32, kJoyButtons = 48;
+static std::atomic<unsigned long> g_joyReads{0}, g_joyFaked{0};
+
+static void FakeJoystick(BYTE* data) {
+    WORD fake = xinput::FakeButtons();
+    if (!fake) return;
+    static const struct { WORD bit; BYTE button; } map[] = {
+        {0x1000, 0}, {0x2000, 1}, {0x4000, 2}, {0x8000, 3}, {0x0100, 4},
+        {0x0200, 5}, {0x0020, 6}, {0x0010, 7}, {0x0040, 8}, {0x0080, 9},
+    };
+    for (auto& m : map)
+        if (fake & m.bit) data[kJoyButtons + m.button] = 0x80;
+    g_joyFaked++;
+}
+
 static HRESULT FilterState(GetDeviceStateFn original, void* self, DWORD size, void* data) {
     HRESULT hr = original(self, size, data);
-    if (g_closed && SUCCEEDED(hr) && data) memset(data, 0, size);  // nothing held, no mouse motion
+    if (g_closed && SUCCEEDED(hr) && data) {
+        memset(data, 0, size);  // nothing held, no mouse motion
+        // A hat at 0 is held up; centred is 0xFFFFFFFF.
+        if (IsJoystickState(size)) memset(static_cast<BYTE*>(data) + kJoyPovs, 0xFF, 16);
+    }
+    if (IsJoystickState(size) && data) {
+        g_joyReads++;
+        if (!g_closed && SUCCEEDED(hr) && !xinput::GameBlocked()) FakeJoystick(static_cast<BYTE*>(data));
+    }
     if (g_bootKeys && !g_closed && size == 256 && data) {  // a keyboard's 256 key bytes
         g_bootReads++;
         if (FAILED(hr)) {
@@ -271,6 +300,11 @@ void BootStats(unsigned long& reads, unsigned long& failed, unsigned long& keyed
     reads = g_bootReads.load();
     failed = g_bootFailed.load();
     keyed = g_bootKeyed.load();
+}
+
+void JoystickStats(unsigned long& reads, unsigned long& faked) {
+    reads = g_joyReads.load();
+    faked = g_joyFaked.load();
 }
 
 }  // namespace gamegate

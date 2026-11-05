@@ -60,35 +60,71 @@ static std::atomic<unsigned long> g_iatReads{0}, g_fnReads{0};
 // Inside one of our import-table detours (below) on this thread: the function hooks pass the call through untouched, so a
 // read is faked and counted once, by the outermost layer.
 static thread_local int t_iatDepth = 0;
+
+// Every pad index the game reads, not only 0 (DSR 2026-11-05: 20 of 42 pad 0 reads carried START and the start menu
+// never opened, the day Microsoft GameInput 4.0.306, which bridges the legacy XInput DLLs, came onto the PC; the pad
+// the game follows may sit at another index). Reads, reads that found a pad, reads that carried a fake button.
+static std::atomic<unsigned long> g_idxReads[4], g_idxConnected[4], g_idxFaked[4];
+static std::atomic<bool> g_idxUp[4];  // the last read of each index found a pad
+static bool AnyOtherPad() { return g_idxUp[1].load() || g_idxUp[2].load() || g_idxUp[3].load(); }
+
+static void RecordPad(DWORD result, const State* state) {
+    std::lock_guard<std::mutex> lock(g_padMutex);
+    g_lastPad.connected = result == ERROR_SUCCESS;
+    if (g_lastPad.connected) {
+        const auto& g = state->Gamepad;
+        g_lastPad.buttons = g.wButtons;
+        g_lastPad.leftTrigger = g.bLeftTrigger;
+        g_lastPad.rightTrigger = g.bRightTrigger;
+        g_lastPad.lx = g.sThumbLX; g_lastPad.ly = g.sThumbLY;
+        g_lastPad.rx = g.sThumbRX; g_lastPad.ry = g.sThumbRY;
+    } else {
+        g_lastPad = Pad{};
+    }
+}
+
+static void BlockState(DWORD result, State* state) {
+    // Keep the packet number moving so the game sees the release, then nothing.
+    DWORD packet = result == ERROR_SUCCESS ? state->dwPacketNumber : 0;
+    memset(state, 0, sizeof(*state));
+    state->dwPacketNumber = packet ^ 0x80000000u;
+}
+
+// Pads 1-3: only a pad that is really there. It is blocked with pad 0, carries the fake buttons as pad 0 does, and
+// stands in for pad 0 in LastRealPad while pad 0 reads as not connected.
+static DWORD FilterOther(DWORD index, DWORD result, State* state) {
+    if (result != ERROR_SUCCESS) return result;
+    WORD fake = g_fake.load();
+    if ((state->Gamepad.wButtons & ~fake) != 0) g_realSeen = true;
+    if (!g_idxUp[0].load()) RecordPad(result, state);
+    if (g_block.load()) {
+        BlockState(result, state);
+        return ERROR_SUCCESS;
+    }
+    if (fake == 0 && g_fakeSeq.load() == 0) return result;
+    if (fake) g_idxFaked[index]++;
+    state->Gamepad.wButtons |= fake;
+    state->dwPacketNumber += g_fakeSeq.load() << 20;
+    return result;
+}
+
 static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     DWORD result = original(index, state);
-    if (index != 0 || !state) return result;
+    if (index > 3 || !state) return result;
+    g_idxReads[index]++;
+    if (result == ERROR_SUCCESS) g_idxConnected[index]++;
+    g_idxUp[index] = result == ERROR_SUCCESS;
+    if (index != 0) return FilterOther(index, result, state);
     WORD fake = g_fake.load();
     g_reads++;
     (t_iatDepth > 0 ? g_iatReads : g_fnReads)++;
-    if (fake && !g_block.load()) g_fakeReads++;
+    if (fake && !g_block.load()) g_fakeReads++, g_idxFaked[0]++;
     if (result == ERROR_SUCCESS) {
         if ((state->Gamepad.wButtons & ~fake) != 0) g_realSeen = true;
     }
-    {
-        std::lock_guard<std::mutex> lock(g_padMutex);
-        g_lastPad.connected = result == ERROR_SUCCESS;
-        if (g_lastPad.connected) {
-            const auto& g = state->Gamepad;
-            g_lastPad.buttons = g.wButtons;
-            g_lastPad.leftTrigger = g.bLeftTrigger;
-            g_lastPad.rightTrigger = g.bRightTrigger;
-            g_lastPad.lx = g.sThumbLX; g_lastPad.ly = g.sThumbLY;
-            g_lastPad.rx = g.sThumbRX; g_lastPad.ry = g.sThumbRY;
-        } else {
-            g_lastPad = Pad{};
-        }
-    }
+    if (result == ERROR_SUCCESS || !AnyOtherPad()) RecordPad(result, state);
     if (g_block.load()) {
-        // Keep the packet number moving so the game sees the release, then nothing.
-        DWORD packet = result == ERROR_SUCCESS ? state->dwPacketNumber : 0;
-        memset(state, 0, sizeof(*state));
-        state->dwPacketNumber = packet ^ 0x80000000u;
+        BlockState(result, state);
         return ERROR_SUCCESS;
     }
     if (fake == 0 && g_fakeSeq.load() == 0 && !g_present.load()) return result;
@@ -166,7 +202,62 @@ static std::string FirstBytes(const void* p) {
     return out;
 }
 
-// MH_CreateHook then MH_EnableHook; on failure the status of each and the target's first bytes go to log.
+static std::string OwnerOf(const void* p);
+
+static bool Readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    return VirtualQuery(p, &mbi, sizeof(mbi)) && mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) &&
+           static_cast<const BYTE*>(p) + n <= static_cast<const BYTE*>(mbi.BaseAddress) + mbi.RegionSize;
+}
+
+// Where a jmp at the start of a function leads, hop by hop (e9 rel32, ff 25 [rip+disp32]), and whose each hop is: a
+// module, or private memory (a hook's relay) with its allocation base. DSR 2026-11-05: XInputGetState, #100 and
+// XInputGetCapabilities in DSR's own xinput1_3.dll (base 0x400000) each began with e9 to about +0x10D000; whose, unknown.
+static std::string JumpChain(const void* p) {
+    std::string out;
+    const BYTE* b = static_cast<const BYTE*>(p);
+    for (int hop = 0; hop < 4 && b && Readable(b, 6); hop++) {
+        const BYTE* next = nullptr;
+        if (b[0] == 0xE9) next = b + 5 + *reinterpret_cast<const INT32*>(b + 1);
+        else if (b[0] == 0xFF && b[1] == 0x25 && Readable(b + 6 + *reinterpret_cast<const INT32*>(b + 2), 8))
+            next = *reinterpret_cast<const BYTE* const*>(b + 6 + *reinterpret_cast<const INT32*>(b + 2));
+        if (!next) break;
+        MEMORY_BASIC_INFORMATION mbi{};
+        std::string owner = OwnerOf(next);
+        if (owner == "no module" && VirtualQuery(next, &mbi, sizeof(mbi))) {
+            char alloc[96];
+            snprintf(alloc, sizeof(alloc), "private memory from %p", mbi.AllocationBase);
+            owner = alloc;
+        }
+        char line[MAX_PATH + 64];
+        snprintf(line, sizeof(line), " -> %p (%s)", static_cast<const void*>(next), owner.c_str());
+        out += line;
+        b = next;
+    }
+    return out;
+}
+
+// Every module of the process outside the Windows folder, once, for a log that has to say who else hooks the pad.
+static std::string ForeignModules() {
+    HMODULE mods[1024];
+    DWORD bytes = 0;
+    if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &bytes)) return "module list failed";
+    wchar_t windir[MAX_PATH] = {};
+    UINT wn = GetWindowsDirectoryW(windir, MAX_PATH);
+    std::string out;
+    for (DWORD i = 0; i < bytes / sizeof(HMODULE) && i < 1024; i++) {
+        wchar_t path[MAX_PATH] = {};
+        if (!GetModuleFileNameW(mods[i], path, MAX_PATH)) continue;
+        if (wn && _wcsnicmp(path, windir, wn) == 0) continue;
+        char line[MAX_PATH + 32];
+        snprintf(line, sizeof(line), "%s%ls@%p", out.empty() ? "" : ", ", path, static_cast<void*>(mods[i]));
+        out += line;
+    }
+    return out;
+}
+
+// MH_CreateHook then MH_EnableHook; on failure the status of each, the target's first bytes and where a jmp there
+// leads go to log, and once the process's modules outside Windows.
 static bool CreateAndEnable(void* target, void* detour, void** original, const wchar_t* dll, const char* what, std::string& log) {
     MH_STATUS created = MH_CreateHook(target, detour, original);
     MH_STATUS enabled = created == MH_OK || created == MH_ERROR_ALREADY_CREATED ? MH_EnableHook(target) : created;
@@ -175,6 +266,25 @@ static bool CreateAndEnable(void* target, void* detour, void** original, const w
     snprintf(line, sizeof(line), "hook failed on %ls!%s: create %s, enable %s, bytes %s; ", dll, what, MH_StatusToString(created),
              MH_StatusToString(enabled), FirstBytes(target).c_str());
     log += line;
+    // Its own line, once per function (the callers' lines run past the log's 1024 characters with three failures).
+    static std::mutex onceMutex;
+    static void* chained[16] = {};
+    std::lock_guard<std::mutex> lock(onceMutex);
+    for (void*& c : chained) {
+        if (c == target) break;
+        if (c) continue;
+        c = target;
+        std::string chain = JumpChain(target);
+        Log("xinput: %ls!%s at %p%s%s", dll, what, target, chain.empty() ? ": no jmp at its start" : " jumps", chain.c_str());
+        break;
+    }
+    static bool modulesLogged = false;
+    if (!modulesLogged) {
+        modulesLogged = true;
+        std::string mods = ForeignModules();
+        for (size_t at = 0; at < mods.size(); at += 900)
+            Log("xinput: modules outside Windows%s: %s", at ? " (more)" : "", mods.substr(at, 900).c_str());
+    }
     return false;
 }
 
@@ -428,6 +538,12 @@ void HookOnLoad() {
         return;
     }
     Log("xinput: load hook on (an XInput DLL loaded later is hooked at once)");
+    // And the XInput DLLs already loaded, now: MinHook needs a trampoline within 2 GB of the function, and DSR's own
+    // xinput1_3.dll sits at 0x400000. DSR 2026-11-05: hooked after the 0.8 s state scan, by when the game had taken that
+    // low memory: MH_ERROR_MEMORY_ALLOC on all three until 14 s into the world (2026-11-03, hooked at 0.15 s: clean).
+    std::string log;
+    int n = InstallHooks(log);
+    if (n) Log("xinput: at load: %d hook(s): %s", n, log.c_str());
 }
 
 void SetFakeButtons(WORD buttons) {
@@ -464,6 +580,29 @@ void ReadStats(unsigned long& reads, unsigned long& fakeReads) {
 void ReadPaths(unsigned long& viaImportSlot, unsigned long& viaFunction) {
     viaImportSlot = g_iatReads.load();
     viaFunction = g_fnReads.load();
+}
+
+void IndexStats(IndexCounts& out) {
+    for (int i = 0; i < 4; i++) {
+        out.reads[i] = g_idxReads[i].load();
+        out.connected[i] = g_idxConnected[i].load();
+        out.faked[i] = g_idxFaked[i].load();
+    }
+}
+
+std::string IndexStatsSince(const IndexCounts& before) {
+    IndexCounts now;
+    IndexStats(now);
+    std::string out;
+    for (int i = 0; i < 4; i++) {
+        unsigned long r = now.reads[i] - before.reads[i];
+        if (!r) continue;
+        char part[80];
+        snprintf(part, sizeof(part), "%spad %d: %lu read(s), %lu found a pad, %lu with the press", out.empty() ? "" : "; ", i, r,
+                 now.connected[i] - before.connected[i], now.faked[i] - before.faked[i]);
+        out += part;
+    }
+    return out.empty() ? "no pad reads" : out;
 }
 
 bool GameBlocked() { return g_block.load(); }

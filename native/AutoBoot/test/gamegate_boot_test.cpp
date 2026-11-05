@@ -12,6 +12,14 @@ MH_STATUS WINAPI MH_Initialize() { return MH_OK; }
 MH_STATUS WINAPI MH_CreateHook(LPVOID, LPVOID, LPVOID*) { return MH_ERROR_NOT_EXECUTABLE; }
 MH_STATUS WINAPI MH_EnableHook(LPVOID) { return MH_ERROR_NOT_EXECUTABLE; }
 
+// input.cpp's fake pad, as the joystick reads see it.
+static WORD g_testFake = 0;
+static bool g_testBlocked = false;
+namespace autoboot::xinput {
+WORD FakeButtons() { return g_testFake; }
+bool GameBlocked() { return g_testBlocked; }
+}  // namespace autoboot::xinput
+
 using namespace autoboot::gamegate;
 
 static int g_fail = 0;
@@ -73,6 +81,39 @@ int main() {
     SetBootKeys(false);
     FilterState(Original, nullptr, sizeof(keys), keys);
     Check(FilterState(Original, nullptr, sizeof(keys), keys) == notAcquired, "the boot over: failed reads stay failed");
+
+    // DirectInput joysticks (DIJOYSTATE 80 bytes, DIJOYSTATE2 272): the fake pad's buttons in an XInput pad's
+    // DirectInput order (START = button 7, B = 1, LS = 8), only on a read that succeeded, never while the game is blocked.
+    BYTE joy[272];
+    g_next = S_OK;
+    FilterState(Original, nullptr, 80, joy);
+    Check(joy[48 + 7] == 0, "joystick, no fake press: START (button 7) not held");
+    g_testFake = 0x0010;
+    FilterState(Original, nullptr, 80, joy);
+    Check(joy[48 + 7] == 0x80 && joy[48 + 1] == 0, "joystick (DIJOYSTATE), fake START: button 7 held, B not");
+    g_testFake = 0x2000 | 0x0040;
+    FilterState(Original, nullptr, sizeof(joy), joy);
+    Check(joy[48 + 1] == 0x80 && joy[48 + 8] == 0x80 && joy[48 + 7] == 0, "joystick (DIJOYSTATE2), fake B + LS: buttons 1 and 8");
+    g_next = notAcquired;
+    memset(joy, 0, sizeof(joy));
+    Check(FilterState(Original, nullptr, 80, joy) == notAcquired && joy[48 + 1] == 0, "joystick, failed read: left failed and empty");
+    g_next = S_OK;
+    g_testBlocked = true;
+    FilterState(Original, nullptr, 80, joy);
+    Check(joy[48 + 1] == 0, "joystick, game blocked (overlay has the pad): no fake press");
+    g_testBlocked = false;
+    SetClosed(true);
+    FilterState(Original, nullptr, 80, joy);
+    DWORD pov = 0;
+    memcpy(&pov, joy + 32, sizeof(pov));
+    Check(joy[48 + 1] == 0 && pov == 0xFFFFFFFFu, "joystick, gate closed: nothing held, hat centred (not up)");
+    SetClosed(false);
+    FilterState(Original, nullptr, 16, mouse);
+    Check(mouse[12] == 0, "a mouse read (16 bytes) gets no fake buttons");
+    g_testFake = 0;
+    unsigned long joyReads = 0, joyFaked = 0;
+    JoystickStats(joyReads, joyFaked);
+    Check(joyReads == 6 && joyFaked == 2, "joystick read counts (6 reads, 2 with a fake press)");
 
     printf("%s\n", g_fail ? "RESULT FAIL" : "RESULT PASS");
     return g_fail ? 1 : 0;

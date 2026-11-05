@@ -5,8 +5,8 @@
 
 namespace autoboot {
 
-// Fake controller presses, delivered through the game's own XInput calls. Works without
-// window focus and without a real pad: when no pad is plugged in, pad 0 reads as connected.
+// Fake controller presses, delivered through the game's own XInput calls (and, gamegate.h, its DirectInput joystick
+// reads). Works without window focus and without a real pad: when no pad is plugged in, pad 0 reads as connected.
 namespace xinput {
 
 // Hooks XInputGetState (and the undocumented ordinal 100 XInputGetStateEx) in every XInput
@@ -24,6 +24,14 @@ WORD FakeButtons();
 void ReadStats(unsigned long& reads, unsigned long& fakeReads);
 // The same reads by the hook they came through: the game's import slot, or the function itself.
 void ReadPaths(unsigned long& viaImportSlot, unsigned long& viaFunction);
+// Reads of each pad index 0-3: all, those that found a pad, those that carried a fake button. The fake buttons go to
+// pad 0 and to any other index where a pad is really connected (the pad the game follows may not be 0).
+struct IndexCounts {
+    unsigned long reads[4] = {}, connected[4] = {}, faked[4] = {};
+};
+void IndexStats(IndexCounts& out);
+// "pad 0: 42 read(s), 0 found a pad, 20 with the press; pad 1: ..." since `before`; indexes not read are left out.
+std::string IndexStatsSince(const IndexCounts& before);
 // While true, pad 0 reads as a connected, idle gamepad (state and capabilities) even with no
 // real pad plugged in, so the game takes the faked presses. The boot sets it until its result.
 void SetPresent(bool present);

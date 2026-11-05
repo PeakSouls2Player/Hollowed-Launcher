@@ -1263,23 +1263,37 @@ static void GamePadPress(WORD buttons) {
     // (slot 2026-11-05: START unread until the launcher had given the game the foreground back).
     if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
     xinput::SetPresent(true);
-    // A neutral frame first, then the press held long enough for a game reading at 30 fps to see it in several frames.
-    xinput::SetFakeButtons(0);
-    Sleep(60);
-    unsigned long reads0 = 0, fake0 = 0, reads1 = 0, fake1 = 0, iat0 = 0, fn0 = 0, iat1 = 0, fn1 = 0;
+    unsigned long reads0 = 0, fake0 = 0, reads1 = 0, fake1 = 0, iat0 = 0, fn0 = 0, iat1 = 0, fn1 = 0, r = 0, f = 0;
+    unsigned long joy0 = 0, joyFake0 = 0, joy1 = 0, joyFake1 = 0;
+    xinput::IndexCounts index0;
+    xinput::IndexStats(index0);
     xinput::ReadStats(reads0, fake0);
     xinput::ReadPaths(iat0, fn0);
+    gamegate::JoystickStats(joy0, joyFake0);
+    // Neutral frames the game has read (3 pad reads, at most 300 ms), so the press is an edge to it. Then the press held
+    // for 250 ms and until 6 reads carried it (DSR reads pad 0 twice a frame: 3 frames), at most 600 ms.
+    xinput::SetFakeButtons(0);
+    ULONGLONG t0 = GetTickCount64();
+    Sleep(60);
+    for (xinput::ReadStats(r, f); r < reads0 + 3 && GetTickCount64() - t0 < 300; xinput::ReadStats(r, f)) Sleep(10);
+    unsigned long neutral = r - reads0;
     xinput::SetFakeButtons(buttons);
+    t0 = GetTickCount64();
     Sleep(250);
+    for (xinput::ReadStats(r, f); f < fake0 + 6 && GetTickCount64() - t0 < 600; xinput::ReadStats(r, f)) Sleep(10);
+    ULONGLONG held = GetTickCount64() - t0;
     xinput::SetFakeButtons(0);
     Sleep(160);
     xinput::ReadStats(reads1, fake1);
     xinput::ReadPaths(iat1, fn1);
+    gamegate::JoystickStats(joy1, joyFake1);
     embed::HoldFocusForBoot(false);
-    // Whether the game read the press at all: its pad reads during the press, and how many carried it.
+    // Whether the game read the press at all: its pad reads during the press, and how many carried it, by hook, by pad
+    // index and through DirectInput.
     Log("overlay: selftest pad 0x%04x: %lu game pad read(s) (%lu through the import slot, %lu through the function), %lu "
-        "with the press (focus %d)",
-        buttons, reads1 - reads0, iat1 - iat0, fn1 - fn0, fake1 - fake0, keyboard::GameHasFocus() ? 1 : 0);
+        "with the press, %lu neutral before it, held %llu ms (focus %d); %s; DirectInput joystick: %lu read(s), %lu with the press",
+        buttons, reads1 - reads0, iat1 - iat0, fn1 - fn0, fake1 - fake0, neutral, held, keyboard::GameHasFocus() ? 1 : 0,
+        xinput::IndexStatsSince(index0).c_str(), joy1 - joy0, joyFake1 - joyFake0);
 }
 
 static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {

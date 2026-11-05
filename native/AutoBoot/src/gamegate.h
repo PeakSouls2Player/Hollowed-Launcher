@@ -26,6 +26,8 @@ void SetBootKeys(bool on);
 void SetBootKey(WORD vk);
 // The game's keyboard reads during the boot: how many, how many DirectInput failed, how many carried the boot's key.
 void BootStats(unsigned long& reads, unsigned long& failed, unsigned long& keyed);
+// The game's DirectInput joystick reads (DIJOYSTATE / DIJOYSTATE2) and how many carried a fake pad press (input.h).
+void JoystickStats(unsigned long& reads, unsigned long& faked);
 
 }  // namespace gamegate
 }  // namespace autoboot
