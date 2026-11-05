@@ -58,6 +58,7 @@ add_library(dscboot SHARED
   src/gamehud.cpp
   src/pipe.cpp
   src/saveredirect.cpp
+  src/saveredirect_model.cpp
   src/selftest.cpp
   src/serverblock.cpp
   src/shutdown.cpp)
