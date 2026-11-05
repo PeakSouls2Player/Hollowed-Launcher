@@ -948,6 +948,15 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             FeedPad(io, panel ? xinput::LastRealPad() : xinput::Pad{});
             ImGui_ImplDX11_NewFrame();
             ImGui_ImplWin32_NewFrame();
+            // What we draw into is the back buffer, which can be smaller than the window's client area the Win32 backend
+            // measured (DS3 slot 2026-11-05: a 1920x1080 buffer in a 2560x1440 window once the launcher adopted it; the
+            // plate drew 0.13 of the screen low and the travel page off the bottom). Lay out in the buffer's pixels;
+            // clicks are mapped back to the client area where they are tested (DrawEntry).
+            {
+                DXGI_SWAP_CHAIN_DESC sd{};
+                if (SUCCEEDED(chain->GetDesc(&sd)) && sd.BufferDesc.Width && sd.BufferDesc.Height)
+                    io.DisplaySize = ImVec2(static_cast<float>(sd.BufferDesc.Width), static_cast<float>(sd.BufferDesc.Height));
+            }
             ImGui::NewFrame();
             {
                 std::lock_guard<std::mutex> lock(g_modelMutex);
@@ -1240,17 +1249,23 @@ static void GamePadPress(WORD buttons) {
     // (slot 2026-11-05: START unread until the launcher had given the game the foreground back).
     if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
     xinput::SetPresent(true);
-    unsigned long reads0 = 0, fake0 = 0, reads1 = 0, fake1 = 0;
+    // A neutral frame first, then the press held long enough for a game reading at 30 fps to see it in several frames.
+    xinput::SetFakeButtons(0);
+    Sleep(60);
+    unsigned long reads0 = 0, fake0 = 0, reads1 = 0, fake1 = 0, iat0 = 0, fn0 = 0, iat1 = 0, fn1 = 0;
     xinput::ReadStats(reads0, fake0);
+    xinput::ReadPaths(iat0, fn0);
     xinput::SetFakeButtons(buttons);
-    Sleep(160);
+    Sleep(250);
     xinput::SetFakeButtons(0);
     Sleep(160);
     xinput::ReadStats(reads1, fake1);
+    xinput::ReadPaths(iat1, fn1);
     embed::HoldFocusForBoot(false);
     // Whether the game read the press at all: its pad reads during the press, and how many carried it.
-    Log("overlay: selftest pad 0x%04x: %lu game pad read(s), %lu with the press (focus %d)", buttons, reads1 - reads0,
-        fake1 - fake0, keyboard::GameHasFocus() ? 1 : 0);
+    Log("overlay: selftest pad 0x%04x: %lu game pad read(s) (%lu through the import slot, %lu through the function), %lu "
+        "with the press (focus %d)",
+        buttons, reads1 - reads0, iat1 - iat0, fn1 - fn0, fake1 - fake0, keyboard::GameHasFocus() ? 1 : 0);
 }
 
 static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {

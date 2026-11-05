@@ -22,6 +22,8 @@ void SetFakeButtons(WORD buttons);  // 0 releases everything
 WORD FakeButtons();
 // Pad 0 reads through the hooks (the game's and ours) and how many of them carried a fake button.
 void ReadStats(unsigned long& reads, unsigned long& fakeReads);
+// The same reads by the hook they came through: the game's import slot, or the function itself.
+void ReadPaths(unsigned long& viaImportSlot, unsigned long& viaFunction);
 // While true, pad 0 reads as a connected, idle gamepad (state and capabilities) even with no
 // real pad plugged in, so the game takes the faked presses. The boot sets it until its result.
 void SetPresent(bool present);

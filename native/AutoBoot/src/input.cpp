@@ -54,12 +54,18 @@ static std::mutex g_mutex;
 static bool g_mhReady = false;
 
 static std::atomic<unsigned long> g_reads{0}, g_fakeReads{0};
-
+// Which hook a read came through: the game's import slot (outermost) or the function itself (a caller that got the
+// function some other way, or the import slot's call on into it). DSR 2026-11-05: presses read and not acted on.
+static std::atomic<unsigned long> g_iatReads{0}, g_fnReads{0};
+// Inside one of our import-table detours (below) on this thread: the function hooks pass the call through untouched, so a
+// read is faked and counted once, by the outermost layer.
+static thread_local int t_iatDepth = 0;
 static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     DWORD result = original(index, state);
     if (index != 0 || !state) return result;
     WORD fake = g_fake.load();
     g_reads++;
+    (t_iatDepth > 0 ? g_iatReads : g_fnReads)++;
     if (fake && !g_block.load()) g_fakeReads++;
     if (result == ERROR_SUCCESS) {
         if ((state->Gamepad.wButtons & ~fake) != 0) g_realSeen = true;
@@ -96,10 +102,6 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     state->dwPacketNumber += g_fakeSeq.load() << 20;
     return result;
 }
-
-// Inside one of our import-table detours (below) on this thread: the function hooks pass the call through untouched, so a
-// read is faked and counted once, by the outermost layer.
-static thread_local int t_iatDepth = 0;
 
 #define DETOUR(n) \
     static DWORD WINAPI Detour##n(DWORD i, State* s) { \
@@ -457,6 +459,11 @@ WORD FakeButtons() { return g_fake.load(); }
 void ReadStats(unsigned long& reads, unsigned long& fakeReads) {
     reads = g_reads.load();
     fakeReads = g_fakeReads.load();
+}
+
+void ReadPaths(unsigned long& viaImportSlot, unsigned long& viaFunction) {
+    viaImportSlot = g_iatReads.load();
+    viaFunction = g_fnReads.load();
 }
 
 bool GameBlocked() { return g_block.load(); }
