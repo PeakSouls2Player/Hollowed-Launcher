@@ -170,3 +170,17 @@ builder (UNKNOWN); the save writer stays the way to attune ports. GearPort's pre
 
 Next, if wanted: a runtime trace (a dscboot hook logging Magic / goods param lookups and the inventory walk while Attune
 Magic opens, one boot), which finds the builder faster than static search without symbols.
+
+### Kit boot p15: the data-breakpoint trace (DSCollection branch dscboot-attunetrace 6fc97f8)
+
+| Finding | Evidence | Label |
+|---|---|---|
+| The trace found Magic param in memory (MAGIC_PARAM_ST, 32-bit row table: stride 0xC, table +0x30) with rows 3000 and 3005, and the goods inventory records of 3000 (6 copies in memory) and 3005 (3 copies) | p15 dscboot.log "trace: scan" | OBSERVED |
+| DSR crashed about 4 s after DR0-DR3 were armed, before any menu was opened: c0000005 in a module "unknown" (Arxan's decrypted code), WER BEX64 | Windows Application log 15:32:06 | OBSERVED |
+| Hardware data breakpoints are not usable in DSR: Arxan reacts to them | the crash right after arming, on an otherwise identical boot (p11-p14 ran the same DLL base without it) | INFERRED |
+| The only reads caught: 0x1407499F5, a linear inventory search for a record by (type, id) (`cmp [rax],r14d; cmp [rax+4],ebp`, key area +0x150 below the count at +0x140, else +0x158), called from 0x1404F3AAF / 0x1407D75AA; it read the listed and the hidden record alike | p15 trace hits; disassembly of a copy | OBSERVED; not the list builder |
+| The Attune Magic reject point | | UNKNOWN |
+
+A next trace would have to avoid debug registers: e.g. an inline hook (MinHook, as dscboot already uses in DSR) on the
+inventory search above or on the Magic param row lookup, logging (id, caller) while Attune Magic is open; whether Arxan
+guards those functions is UNKNOWN.
