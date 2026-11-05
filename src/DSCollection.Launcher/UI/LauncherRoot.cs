@@ -320,7 +320,8 @@ public partial class LauncherRoot : Control
         // Online > PvP: arena matchmaking (Quick Match and custom lobbies) in DS3's engine.
         AddPage(_pvpPage = new DSCollection.Launcher.UI.Pvp.PvpPage(_roster, _hub) { ReduceMotion = _ui.ReduceMotion });
 
-        var settingsPage = new SettingsPage(_ui, _settings);
+        SetUpMenuMusic();
+        var settingsPage = new SettingsPage(_ui, _settings) { MenuMusic = _menuMusic };
         // Settings > Classic Mode characters: each game's default character (the same choice as Equipment's picker).
         var classicDefaults = new ClassicDefaults(ClassicSaveOf, ClassicSlotOf);
         classicDefaults.Chosen += (g, slot) => { SetClassicDefault(g, slot); _inventory.ClassicDefaultChanged(g); };

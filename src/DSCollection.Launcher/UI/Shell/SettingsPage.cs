@@ -21,6 +21,8 @@ public partial class SettingsPage : Control
     public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChanged;
     /// <summary>Classic Mode's default character per game, its own section above Games. Set by the root before the page is added.</summary>
     public ClassicDefaults? ClassicCharacters { get; set; }
+    /// <summary>The menu-music import behind Worlds' button and status lines. Set by the root before the page is added.</summary>
+    public MenuMusicImports? MenuMusic { get; set; }
 
     public SettingsPage(UiSettings ui, LauncherSettings settings)
     {
@@ -155,7 +157,7 @@ public partial class SettingsPage : Control
         HealthSection(right);
         UpdatesSection(right);
         var themes = Section(right, "Worlds");
-        var about = Ui.Label("Each world can have its own backdrop and music. Put background.ogv (Theora video) or a still (png, jpg), and music.ogg, mp3 or wav, into its folder.", "DimLabel");
+        var about = Ui.Label("Each world can have its own backdrop and music. Its menu music comes from your own game; to use your own instead, put background.ogv (Theora video) or a still (png, jpg), and music.ogg, mp3 or wav, into its folder.", "DimLabel");
         about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         themes.AddChild(about);
         var open = new Button { Text = "Open themes folder", ThemeTypeVariation = "PrimaryButton" };
@@ -166,12 +168,7 @@ public partial class SettingsPage : Control
             OS.ShellOpen(ThemeAssets.Root);
         };
         themes.AddChild(open);
-        foreach (var style in WorldStyle.All)
-        {
-            bool art = ThemeAssets.VideoPath(style.Game) != null || ThemeAssets.Image(style.Game) != null;
-            bool music = ThemeAssets.Music(style.Game) != null;
-            themes.AddChild(Ui.Label($"{style.Realm}:  {(art ? "backdrop" : "built-in backdrop")}  ·  {(music ? "music" : "no music")}", "ItalicLabel"));
-        }
+        MenuMusicRows(themes);
 
         var aboutBox = Section(right, "About");
         var text = Ui.Label($"Dark Souls Hollowed Collection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}{(DSCollection.Core.Common.AppDataPaths.Warning is { } w ? $"\n{w}" : "")}", "DimLabel");
@@ -184,6 +181,48 @@ public partial class SettingsPage : Control
         mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
             ? "Each game starts normally through Steam at its own title screen, with its own characters. No shared character, no mods, no save sync. How it works on Home shows what this moves on this PC."
             : "Your one character travels between the worlds: its save is written before each game starts and read back after. How it works on Home compares it with Classic.";
+
+    /// <summary>
+    /// Worlds: each world's backdrop and music line, and "Import menu music from your games" (decodes the menu theme of
+    /// every installed game that has no music yet; files already there are kept). The lines follow the import as it runs.
+    /// </summary>
+    void MenuMusicRows(VBoxContainer themes)
+    {
+        var import = new Button { Text = "Import menu music from your games", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
+        import.AddThemeFontSizeOverride("font_size", 15);
+        themes.AddChild(import);
+        var lines = new Dictionary<DSCollection.Core.Model.Game, Label>();
+        foreach (var style in WorldStyle.All)
+            themes.AddChild(lines[style.Game] = Ui.Label("", "ItalicLabel"));
+
+        void Refresh(DSCollection.Core.Model.Game g)
+        {
+            bool art = ThemeAssets.VideoPath(g) != null || ThemeAssets.Image(g) != null;
+            bool music = DSCollection.Launcher.Model.Themes.MenuMusicImporter.ExistingMusic(ThemeAssets.FolderOf(g)) != null;
+            lines[g].Text = $"{WorldStyle.For(g).Realm}:  {(art ? "backdrop" : "built-in backdrop")}  ·  {MenuMusicImports.Describe(MenuMusic?.Last(g), music)}";
+        }
+        void RefreshButton() => import.Disabled = MenuMusic == null || MenuMusic.Running;
+
+        foreach (var g in lines.Keys) Refresh(g);
+        RefreshButton();
+        import.Pressed += () =>
+        {
+            MenuMusic?.Start();
+            RefreshButton();
+        };
+        if (MenuMusic is { } imports)
+        {
+            Action<DSCollection.Launcher.Model.Themes.MenuMusicResult> changed = r =>
+            {
+                if (!IsInstanceValid(this)) return;
+                Refresh(r.Game);
+                // Posted before the run's task completes: look again once it has.
+                Callable.From(RefreshButton).CallDeferred();
+            };
+            imports.Changed += changed;
+            TreeExiting += () => imports.Changed -= changed;
+        }
+    }
 
     /// <summary>Music: each world's own (crossfaded on a switch), or one world's track kept everywhere.</summary>
     void MusicLock(VBoxContainer box)

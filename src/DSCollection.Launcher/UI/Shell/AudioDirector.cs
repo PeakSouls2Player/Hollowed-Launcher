@@ -131,6 +131,24 @@ public partial class AudioDirector : Node
         tween.Chain().TweenCallback(Callable.From(() => { if (outgoing.VolumeDb <= SilentDb + 0.5f) outgoing.Stop(); }));
     }
 
+    /// <summary>The music bus's current peak (dB, louder channel): about -200 when nothing sounds.</summary>
+    public float MusicPeakDb
+    {
+        get
+        {
+            int i = AudioServer.GetBusIndex("Music");
+            return i < 0 ? -200 : Mathf.Max(AudioServer.GetBusPeakVolumeLeftDb(i, 0), AudioServer.GetBusPeakVolumeRightDb(i, 0));
+        }
+    }
+
+    /// <summary>A world's music file just arrived (the importer): fades it in when that world's track is the one wanted now.</summary>
+    public void MusicArrived(Game game)
+    {
+        if (_world is not Game w || (_lock ?? w) != game) return;
+        _track = null;
+        Crossfade(game);
+    }
+
     /// <summary>Fades everything down, e.g. while a game takes over.</summary>
     public void FadeOutAll(float seconds = 1.5f)
     {

@@ -6,7 +6,7 @@ namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
 /// Per-game backdrop art and music, from %LocalAppData%\DSCollection\themes\&lt;ds3|ds2|dsr&gt;\. Nothing from the games
-/// ships with the launcher: the player drops in (or a future importer extracts from their own installs)
+/// ships with the launcher: the player drops in (or MenuMusicImporter decodes music.wav from their own installs)
 ///   background.ogv  (Theora video, looped)   or   background.png / .jpg / .webp
 ///   music.ogg / .mp3 / .wav                  (looped)
 /// and themes\common\ui_move.wav, ui_confirm.wav, travel.wav to replace the built-in sounds.

@@ -79,6 +79,9 @@ foreach ($f in @('dscboot.dll', 'dscboot-casts.tsv', 'dsc-fps-dsr.dll', 'dsc-fps
     Copy-Item (Join-Path $prebuilt $f) $Stage
 }
 Copy-Item (Join-Path $Root 'THIRD-PARTY-NOTICES.txt') $Stage
+# vgmstream-cli and its DLLs: the launcher decodes each world's menu music from the player's own game with it.
+New-Item -ItemType Directory -Path (Join-Path $Stage 'tools\vgmstream') -Force | Out-Null
+Copy-Item (Join-Path $Root 'vendor\vgmstream\r2168\*') (Join-Path $Stage 'tools\vgmstream')
 
 @"
 Dark Souls Hollowed Collection $Version (beta)

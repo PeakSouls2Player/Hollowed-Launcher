@@ -29,6 +29,8 @@
     <None Include="..\..\native\AutoBoot\prebuilt\dscboot.dll" Link="dscboot.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Shipped next to dscboot.dll: GameBooter reads the DS3 casts table and stages the DSR/DS2 frame rate unlocks + INI templates from there. -->
     <None Include="..\..\native\AutoBoot\prebuilt\dscboot-casts.tsv;..\..\native\AutoBoot\prebuilt\dsc-fps-*.dll;..\..\native\AutoBoot\prebuilt\*-FPS-Unlock.ini" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <!-- vgmstream (ISC) decodes each world's menu music from the player's own game (MenuMusicImporter finds tools\vgmstream\). -->
+    <None Include="..\..\vendor\vgmstream\r2168\*" LinkBase="tools\vgmstream" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

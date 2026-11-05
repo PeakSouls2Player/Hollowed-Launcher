@@ -1293,3 +1293,45 @@ follows its method; no code is copied)
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+==============================================================================
+vgmstream r2168 (tools\vgmstream\vgmstream-cli.exe) - ISC-style License
+==============================================================================
+
+Used by the launcher to decode each world's menu music from the player's own installed game into
+the themes folder. No game audio ships with the launcher.
+
+Copyright (c) 2008-2025 Adam Gashlin, Fastelbja, Ronny Elfert, bnnm,
+                        Christopher Snowhill, NicknineTheEagle, bxaimc,
+                        Thealexbarney, CyberBotX, EdnessP, et al
+
+Portions Copyright (c) 2004-2008, Marko Kreen
+Portions Copyright 2001-2007  jagarl / Kazunori Ueno <jagarl@creator.club.ne.jp>
+Portions Copyright (c) 1998, Justin Frankel/Nullsoft Inc.
+Portions Copyright (C) 2006 Nullsoft, Inc.
+Portions Copyright (c) 2005-2007 Paul Hsieh
+Portions Copyright (C) 2000-2004 Leshade Entis, Entis-soft.
+Portions Public Domain originating with Sun Microsystems
+
+Permission to use, copy, modify, and distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The DLLs shipped beside vgmstream-cli.exe are its bundled decoder libraries, used unmodified as
+separate dynamic libraries:
+FFmpeg (avcodec-vgmstream-63.dll, avformat-vgmstream-63.dll, avutil-vgmstream-61.dll,
+swresample-vgmstream-7.dll) - GNU LGPL v2.1 or later, (c) the FFmpeg developers, https://ffmpeg.org;
+mpg123 (libmpg123-0.dll) - GNU LGPL v2.1, (c) the mpg123 project, https://www.mpg123.de;
+libvorbis (libvorbis.dll) - BSD License, (c) Xiph.Org Foundation;
+CELT (libcelt-0061.dll, libcelt-0110.dll) - BSD License, (c) Xiph.Org Foundation and contributors;
+Speex (libspeex-1.dll) - BSD License, (c) Xiph.Org Foundation and contributors.
+The LGPL libraries' sources are available from their projects and from https://github.com/vgmstream/vgmstream
+(its build scripts name the exact versions); they may be replaced with compatible builds.
