@@ -101,6 +101,9 @@ struct ClassCounts {
     std::vector<uint64_t> calls;
 };
 std::vector<ClassCounts> Counters();
+// Render thread: the object a watched class's methods were last called on, when they ran in the last hold_ms and the
+// object still carries the class's vtable (0 otherwise). codex_item.cpp reads DS3's item menus through it.
+uintptr_t ActiveObject(const std::string& name, ULONGLONG now);
 // The calls so far on the watched classes whose RTTI name starts with prefix (0: none watched).
 uint64_t ClassCalls(const std::string& prefix);
 // The travel self-test's own probe picked the travel menu's signal ([selftest] travel_probe = 1, DS2): from now on

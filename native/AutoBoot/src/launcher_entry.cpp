@@ -144,6 +144,9 @@ struct Watched {
     std::atomic<uintptr_t>* lastThis = nullptr;  // per slot: the object (rcx) of the latest call
     uintptr_t snapObject = 0;                    // the probe's last field snapshot, and of which object
     std::vector<uint8_t> snap;
+    // ActiveObject's state, render thread only.
+    uint64_t activeTotal = 0;
+    ULONGLONG activeLast = 0;
 };
 
 std::vector<Watched*> g_watched;
@@ -734,6 +737,26 @@ void TravelTick(ULONGLONG now) {
 }
 
 bool TravelMenuOpen() { return g_travelOpen.load(); }
+
+uintptr_t ActiveObject(const std::string& name, ULONGLONG now) {
+    if (!g_ready) return 0;
+    for (auto* w : g_watched) {
+        if (w->name != name) continue;
+        uint64_t total = 0;
+        for (int i = 0; i < w->slots; i++)
+            if (!g_ignore.count(i)) total += w->counters[i].load(std::memory_order_relaxed);
+        if (total != w->activeTotal) {
+            w->activeTotal = total;
+            w->activeLast = now;
+        }
+        if (!w->activeLast || now - w->activeLast >= g_config.holdMs) return 0;
+        uintptr_t object = 0;
+        for (int i = 1; i < w->slots && !object; i++) object = w->lastThis[i].load(std::memory_order_relaxed);
+        uintptr_t vtable = 0;
+        return object && ReadPtr(object, vtable) && vtable == w->vtable ? object : 0;
+    }
+    return 0;
+}
 
 std::vector<ClassCounts> Counters() {
     std::vector<ClassCounts> out;

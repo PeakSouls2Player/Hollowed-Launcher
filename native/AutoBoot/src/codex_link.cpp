@@ -25,6 +25,7 @@ struct Config {
     bool enabled = true;
     UINT key = VK_F4;
     float x = 0.035f, y = 0.885f;
+    float itemX = 0.19f, itemY = 0.105f;  // DS3 Inventory / Equipment: the empty header strip right of the page title
 };
 
 std::wstring IniRaw(const wchar_t* key, const wchar_t* fallback) {
@@ -57,6 +58,10 @@ const Config& Settings() {
         float y = static_cast<float>(atof(IniString(L"y", "-1").c_str()));
         if (x >= 0 && x <= 1) c.x = x;
         if (y >= 0 && y <= 1) c.y = y;
+        x = static_cast<float>(atof(IniString(L"item_x", "-1").c_str()));
+        y = static_cast<float>(atof(IniString(L"item_y", "-1").c_str()));
+        if (x >= 0 && x <= 1) c.itemX = x;
+        if (y >= 0 && y <= 1) c.itemY = y;
         Log("codex link: %s, key 0x%X, plate at %.3f, %.3f", c.enabled ? "on" : "off", c.key, c.x, c.y);
     });
     return c;
@@ -164,7 +169,10 @@ void Draw(const Current& current, ImFont* title, float sx, float sy) {
     const unsigned kGold = 0xC9A55C, kBone = 0xE8DCC4, kText = 0xD8D0C0, kDim = 0x8F8676;
     ImGuiIO& io = ImGui::GetIO();
     const auto& cfg = Settings();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * cfg.x, io.DisplaySize.y * cfg.y), ImGuiCond_Always, ImVec2(0, 1));
+    // The item plate sits over the item pages' header; the bottom-left place would cover the grid's frame and help bar.
+    bool item = current.kind == Kind::Item;
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * (item ? cfg.itemX : cfg.x), io.DisplaySize.y * (item ? cfg.itemY : cfg.y)),
+                            ImGuiCond_Always, ImVec2(0, 1));
     ImGui::SetNextWindowBgAlpha(0.88f);
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
                              ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings;
