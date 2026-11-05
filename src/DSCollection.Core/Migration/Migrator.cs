@@ -416,17 +416,15 @@ public sealed class Migrator
 
             // 3. Equipment.
             equipped = PlanLoadout(ch, target, existingTarget, items, written, keptIndexOfInventory, lossy, nativeEquipped);
-            // Attunement: the DS3 and DS2 writers write it (DSR's format is unverified, docs/research/dsr-attunement.md). The
-            // master's attuned spells, in loadout order, become the ids they were written as in the target: the same spell,
-            // or its GearPort port (the catalog's mod id, from GearPort's spells.tsv via data/items/spell-ports.tsv). A spell
-            // with no counterpart there is vaulted and skipped. With none, the slot keeps its own.
+            // Attunement: every writer writes it (DSR since 2026-11-05: its record decoded from game-written saves and a
+            // writer-made save attuned and cast in game, docs/research/dsr-attunement.md; DSR's own Attune Magic menu lists
+            // only vanilla spell ids, so for a GearPort port the save is the way in). The master's attuned spells, in loadout
+            // order, become the ids they were written as in the target: the same spell, or its GearPort port (the catalog's mod
+            // id, from GearPort's spells.tsv via data/items/spell-ports.tsv). A spell with no counterpart there is vaulted and
+            // skipped. With none, the slot keeps its own.
             var attunedUids = ch.Loadout.Spells.Where(u => u != null).Select(u => u!.Value).ToList();
-            if (target == Game.Dsr)
-            {
-                if (attunedUids.Count > 0)
-                    lossy.Add(new("attunement", null, $"{attunedUids.Count} attuned spell(s) are not attuned in DSR (its attunement format is unverified); attune them in game"));
-            }
-            else if (attunedUids.Count > 0)
+            int attunementRecords = target == Game.Dsr ? Games.Dsr.DsrSaveLayout.AttunedRecords : AttunementRecords;
+            if (attunedUids.Count > 0)
             {
                 var ids = new List<int>();
                 foreach (int u in attunedUids)
@@ -436,8 +434,8 @@ public sealed class Migrator
                         lossy.Add(new("attunement", ch.Item(u)?.Key, $"{name}: no counterpart written to {target}, not attuned there"));
                     else if (ids.Contains(items[pi].Id))
                         lossy.Add(new("attunement", ch.Item(u)?.Key, $"{name}: attuned twice; {target} gets it once"));
-                    else if (ids.Count == AttunementRecords)
-                        lossy.Add(new("attunement", ch.Item(u)?.Key, $"{name}: {target} has {AttunementRecords} attunement records; not attuned there"));
+                    else if (ids.Count == attunementRecords)
+                        lossy.Add(new("attunement", ch.Item(u)?.Key, $"{name}: {target} has {attunementRecords} attunement records; not attuned there"));
                     else ids.Add(items[pi].Id);
                 }
                 if (ids.Count > 0) attuned = ids;

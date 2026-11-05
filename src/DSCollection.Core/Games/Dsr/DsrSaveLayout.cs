@@ -150,11 +150,15 @@ public static class DsrSaveLayout
     /// <summary>u32 after the inventory array: highest record index in use (DSRSave web updateItemsNumber at 0xE370, -0x10 frame).
     /// Observed: equals the highest used index on long-played characters; 76 on two fresh Warriors whose highest is 73/74.</summary>
     public const int InventoryHighWater = InventoryBase + InventoryCapacity * RecordSize; // 0xE360
-    /// <summary>12 x (u32 id, u32) after the high-water mark, all (-1, 0) on every character here. 12 = DS1's attunement slot
-    /// maximum, so probably the attuned spells (inferred; unverified: no character here has a spell).</summary>
-    public const int AttunementCandidate = InventoryHighWater + 4, AttunementCandidateCount = 12;
-    /// <summary>i32 after the attunement candidate, -1 on every character here (perhaps the selected spell; unknown, not written).</summary>
-    public const int AfterAttunement = AttunementCandidate + AttunementCandidateCount * 8; // 0xE3C4
+    /// <summary>The attuned spells: 12 x (u32 spell id, u32 remaining uses × 3), packed to the front, empty = (-1, 0).
+    /// OBSERVED in game-written saves of the DSR kit boots (2026-11-05): p9/p11 (3000, 87) / (3000, 90) for Soul Arrow
+    /// (29 / 30 uses), p12 (4990, 12) (5990, 18) (3000, 90) = Floating Chaos 4 uses, Lightning Arrow 6, Soul Arrow 30; a
+    /// save with pairs written as (id, 0) loaded attuned at full uses and cast (p12). docs/research/dsr-attunement.md.</summary>
+    public const int Attuned = InventoryHighWater + 4, AttunedRecords = 12; // 0xE364
+    /// <summary>i32 after the attunement: the selected pair (OBSERVED: 0 once a spell is attuned, -1 with none).</summary>
+    public const int AttunedSelected = Attuned + AttunedRecords * 8; // 0xE3C4
+    /// <summary>Old names (before the record was decoded).</summary>
+    public const int AttunementCandidate = Attuned, AttunementCandidateCount = AttunedRecords, AfterAttunement = AttunedSelected;
     /// <summary>6 x i32: copies of the 5 quick-item inventory indices, then the selected one (observed on all 5 characters).</summary>
     public const int QuickIndexCopy = AfterAttunement + 4; // 0xE3C8
     /// <summary>Menu entry: u8 index (0-9) of the slot the game saved last (inferred; see write-dsr.md, "Last-played slot").</summary>

@@ -35,7 +35,7 @@ public sealed record WritePlan
     public IReadOnlyList<PlannedItem>? Items { get; init; }
     public PlannedLoadout? Equipped { get; init; }
     /// <summary>When set, the slot's attuned spells become exactly these spell (goods) ids, in slot order; each must be
-    /// held after the write. DS3 and DS2 writers (docs/research/ds3-attunement.md, ds2-attunement.md); the DSR writer refuses it (dsr-attunement.md).</summary>
+    /// held after the write. DS3, DS2 and DSR writers (docs/research/ds3-attunement.md, ds2-attunement.md, dsr-attunement.md).</summary>
     public IReadOnlyList<int>? Attuned { get; init; }
     /// <summary>When true, the writer marks <see cref="Slot"/> as the last-played slot so the game's own "Continue" loads it (needed by the auto-boot in Core/Launch).</summary>
     public bool MakeLastPlayed { get; init; }

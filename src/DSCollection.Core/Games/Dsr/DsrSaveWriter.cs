@@ -140,7 +140,6 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (string.Equals(inFull, outFull, StringComparison.OrdinalIgnoreCase) || (File.Exists(outFull) && SameFile(inFull, outFull)))
         { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
         if (plan.Game != Game.Dsr) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Dsr}");
-        if (plan.Attuned != null) problems.Add("Attuned: the DSR writer does not write attunement: the block after the inventory (+0xE364) is inferred, and no game-written attuned record has been seen to fix its format (docs/research/dsr-attunement.md)");
         if (plan.Humanity is { } hum && hum.Game != Game.Dsr) problems.Add($"Humanity: a {hum.Game} state, not DSR (carry it with HumanityCarry.Carry first)");
         else if (plan.Humanity is { FormKnown: false }) problems.Add("Humanity: the planned state has no known form; nothing to write");
         if (plan.Humanity != null && !Saves.HumanityReader.DsrHumanityWriteConfirmed)
@@ -216,6 +215,9 @@ public sealed class DsrSaveWriter : ISaveWriter
 
         // ---------------- bonfire Attune Magic ----------------
         if (resolved != null) ApplyAttuneFlag(resolved, ed, ctx);
+
+        // ---------------- attunement ----------------
+        if (problems.Count == 0) ApplyAttunement(plan, ed, ctx);
 
         // ---------------- last-played slot ----------------
         if (plan.MakeLastPlayed) ApplyLastPlayed(plan, file, ed, med, ctx);
@@ -913,6 +915,87 @@ public sealed class DsrSaveWriter : ISaveWriter
         ctx.Checks.Add($"event flag {AttuneMagicFlag} set (+0x{at:X} |= 0x{mask:X2}): the slot holds spells, and DSR's bonfire menu offers Attune Magic only with it");
     }
 
+    // ------------------------------------------------------------------ attunement
+
+    /// <summary>DS1's attunement slots for an Attunement value (0 below 10; 10 at 50+). The 10 at ATN 52 is OBSERVED (kit boot
+    /// p11's slot bar); the steps are the DS1 table (INFERRED, the same game data).</summary>
+    public static int AttunementSlots(int atn) => atn switch
+    {
+        < 10 => 0, < 12 => 1, < 14 => 2, < 16 => 3, < 19 => 4, < 23 => 5, < 28 => 6, < 34 => 7, < 41 => 8, < 50 => 9, _ => 10,
+    };
+
+    /// <summary>The attuned spells in the record at <see cref="DsrSaveLayout.Attuned"/>: the spell ids of the used pairs,
+    /// in slot order (empty pairs are (-1, 0); the game packs them to the front).</summary>
+    public static List<int> ReadAttuned(byte[] slot)
+    {
+        var l = new List<int>();
+        for (int k = 0; k < L.AttunedRecords; k++)
+        {
+            int id = BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(L.Attuned + 8 * k));
+            if (id != -1) l.Add(id);
+        }
+        return l;
+    }
+
+    /// <summary>
+    /// Writes plan.Attuned into the 12 (u32 spell id, u32 usesÃ—3) pairs at +0xE364 and the selected pair at +0xE3C4
+    /// (docs/research/dsr-attunement.md). OBSERVED in kit boots p9-p12: the game writes (id, 3 Ã— remaining uses) per
+    /// attuned spell, packed to the front, the rest (-1, 0), and +0xE3C4 = 0 with spells, -1 without; a save with pairs
+    /// written as (id, 0) loaded with all 5 spells attuned at full uses and cast (p12). The writer writes (id, 0), the form
+    /// p12 proved, and lets the game fill the uses. Each spell must be a goods record of the slot after the write. Without
+    /// plan.Attuned, a write that drops a spell that stays attuned is refused (an attuned spell the slot no longer holds
+    /// was never seen).
+    /// </summary>
+    void ApplyAttunement(WritePlan plan, DsrByteEditor ed, Ctx ctx)
+    {
+        byte[] c = ed.Data;
+        var held = new HashSet<int>();
+        for (int i = 0; i < L.InventoryCapacity; i++)
+        {
+            var r = Rec.Read(c, i);
+            if (r.Used && r.Type == L.TypeGoods) held.Add((int)r.Id);
+        }
+        var current = ReadAttuned(c);
+        if (plan.Attuned == null)
+        {
+            foreach (int id in current.Where(id => !held.Contains(id)))
+                ctx.Problems.Add($"the plan removes spell {Named(4, id, Migration.SpellPorts.Get(Game.Dsr, id)?.Name ?? id.ToString())}, which is attuned in slot {plan.Slot}; list the spells that stay attuned in Attuned, or keep the spell");
+            return;
+        }
+        var spells = plan.Attuned;
+        if (spells.Count > L.AttunedRecords) { ctx.Problems.Add($"Attuned lists {spells.Count} spells; DSR has {L.AttunedRecords} attunement records"); return; }
+        foreach (var g in spells.GroupBy(x => x).Where(g => g.Count() > 1))
+            ctx.Problems.Add($"Attuned lists spell {g.Key} {g.Count()} times");
+        foreach (int id in spells)
+        {
+            bool port = Migration.SpellPorts.Get(Game.Dsr, id) != null && !_names.HasRow(ItemCategory.Spell, id);
+            if (!_names.HasRow(ItemCategory.Spell, id) && !(port && _opt.AllowModIds))
+                ctx.Problems.Add(port ? $"Attuned: {id} is a GearPort spell port, which exists only with the Collection's DSR param patch (pass AllowModIds)"
+                                      : $"Attuned: {id} is not a DSR spell (Magic row)");
+            else if (!held.Contains(id))
+                ctx.Problems.Add($"Attuned: spell {Named(4, id, Migration.SpellPorts.Get(Game.Dsr, id)?.Name ?? id.ToString())} is not held after the write; a spell must be in the inventory to be attuned");
+        }
+        if (ctx.Problems.Count > 0) return;
+        int atn = (int)ed.ReadU32(StatOffsets[1]);
+        int slots = AttunementSlots(atn);
+        if (spells.Count > slots)
+            ctx.Warnings.Add($"Attuned: {spells.Count} spells at ATN {atn}, which gives {slots} slot(s) without rings, and some spells take two; how the game treats too many is unknown (in-game check)");
+        ctx.Warnings.Add("Attuned: INFERRED format (spell id, 0) per pair at +0xE364, from game-written saves of kit boots p9-p12; a writer-made save loaded attuned and cast in p12 (docs/research/dsr-attunement.md); the game refills the uses");
+        for (int k = 0; k < L.AttunedRecords; k++)
+        {
+            bool used = k < spells.Count;
+            uint id = used ? (uint)spells[k] : Empty;
+            int at = L.Attuned + 8 * k;
+            // A pair that already holds this spell keeps the game's own uses value; an empty pair is (-1, 0).
+            if (ed.ReadU32(at) == id && (used || ed.ReadU32(at + 4) == 0)) continue;
+            ed.U32(at, id, "attunement");
+            ed.U32(at + 4, 0, "attunement");
+        }
+        int sel = spells.Count > 0 ? 0 : -1;
+        if (ed.ReadI32(L.AttunedSelected) != sel) ed.U32(L.AttunedSelected, unchecked((uint)sel), "selected attunement");
+        ctx.Checks.Add($"attunement: {spells.Count} of {L.AttunedRecords} pairs written ({string.Join(", ", spells)}), the rest (-1, 0); selected pair {sel}");
+    }
+
     // ------------------------------------------------------------------ last-played slot
 
     void ApplyLastPlayed(WritePlan plan, DsrSaveFile file, DsrByteEditor ed, DsrByteEditor med, Ctx ctx)
@@ -1021,6 +1104,24 @@ public sealed class DsrSaveWriter : ISaveWriter
             var h = Saves.HumanityReader.ReadDsr(outFile, plan.Slot);
             if (h is not { FormKnown: true } || h.IsHuman != wantH.IsHuman) fails.Add($"re-read: form {h?.Label ?? "unreadable"}, planned {(wantH.IsHuman ? "Human" : "Hollow")}");
             else cmp.Add($"human/hollow form ({h.Label})");
+        }
+        {
+            var attSlot = outFile.Character(plan.Slot)!;
+            var att = ReadAttuned(attSlot);
+            if (plan.Attuned != null)
+            {
+                if (!att.SequenceEqual(plan.Attuned)) fails.Add($"re-read attuned {string.Join(",", att)} != planned {string.Join(",", plan.Attuned)}");
+                else
+                {
+                    int sel = BinaryPrimitives.ReadInt32LittleEndian(attSlot.AsSpan(L.AttunedSelected));
+                    bool tailOk = Enumerable.Range(plan.Attuned.Count, L.AttunedRecords - plan.Attuned.Count)
+                        .All(k => BinaryPrimitives.ReadUInt32LittleEndian(attSlot.AsSpan(L.Attuned + 8 * k)) == Empty && BinaryPrimitives.ReadUInt32LittleEndian(attSlot.AsSpan(L.Attuned + 8 * k + 4)) == 0);
+                    if (!tailOk) fails.Add("re-read: an attunement pair after the attuned spells is not (-1, 0)");
+                    else if (sel != (plan.Attuned.Count > 0 ? 0 : -1)) fails.Add($"re-read: selected attunement {sel}");
+                    else cmp.Add($"attunement ({att.Count} spells, the rest empty, selected {sel})");
+                }
+            }
+            else if (!att.SequenceEqual(ReadAttuned(inFile.Character(plan.Slot)!))) fails.Add("attunement changed although the plan has no Attuned");
         }
         var newWarn = after.Warnings.Except(before.Warnings).ToList();
         if (newWarn.Count > 0) fails.Add($"the reader warns about the output where it did not about the input: {string.Join(" | ", newWarn)}");

@@ -4,6 +4,13 @@ Question: where a Dark Souls Remastered character entry (`USER_DATA00(slot-1)`, 
 length prefix like the rest of DSCollection) keeps the attuned spells, and how a record is encoded, so `dsc write` can
 attune spells (`WritePlan.Attuned`) and a DS3-attuned list can be carried into DSR.
 
+**Update 2026-11-05 (kit boots p9-p12, section at the end): decoded and written.** The record is `(u32 spell id, u32
+remaining uses × 3)` × 12 at `+0xE364`, packed to the front, empty `(-1, 0)`, then the selected pair at `+0xE3C4` (0 with
+spells, -1 without), OBSERVED in four game-written saves; a save written with `(id, 0)` pairs loaded with every spell
+attuned at full uses and cast (p12). The DSR writer now writes `Attuned` (INFERRED label), and the Migrator carries a
+DS3/DS2-attuned list into DSR. DSR's bonfire Attune Magic menu lists only vanilla spell ids (OBSERVED, p12), so for a
+GearPort port the save (or a runtime patch) is the way in. The text below up to that section is the 2026-11-03 state.
+
 Answer, 2026-11-03: the **location is inferred** (the empty block right after the inventory, one source names it) and the
 **attuned-record format is unknown**: no DSR save on this PC has an attuned spell, and the one source never read a
 game-written one. So the DSR writer still refuses `Attuned`, and the Migrator does not carry attunement into DSR (a lossy
@@ -34,7 +41,7 @@ files were copied into a scratch folder first; the originals were never opened f
 | darthdemono/sl2-analyzer @ `8b77baf59647252e92487f6752bb797e94c084b1` — https://github.com/darthdemono/sl2-analyzer | Checked: no attunement field |
 | Michael's DSR saves (above) | E1, E6, E7 |
 
-## Status in the code
+## Status in the code (2026-11-03; superseded by the 2026-11-05 section at the end)
 
 - `DsrSaveWriter` refuses `WritePlan.Attuned` and points here; it still refuses removing a held spell (write-dsr.md).
 - `DsrSaveLayout.AttunementCandidate` / `AfterAttunement` keep their "inferred" comments; the reader's `Equipped.Spells` is
@@ -88,3 +95,35 @@ Real key input (vk + scan code, DSR in front, real-idle gated) drives DSR's worl
 | Attune Magic showed one slot bar entry with ATN 52 (dsc wrote ATN on a slot whose own was 10); whether more slots were usable was not tried | p9 shot 03-attune | UNKNOWN |
 
 The DSR attunement writer stays refused until X is decoded (a second attuned spell) and a writer-made record round-trips in game.
+
+## 2026-11-05: kit boots p10-p12: X decoded, the menu's id filter, a writer-made record attuned and cast
+
+p10 reached the world and was lost to a power cut before any input. p11 = p9's kit with the goods-row fix; p12 = a kit save
+with the ports pre-attuned by a script (GearPort `_transfer\dsr-kit\attune-kit.ps1`) and a test mod source with two exact
+copies of Soul Arrow's Magic + goods rows and texts under new ids 3005 and 3950 (GearPort `dsr-kit-clones`; out\dsr untouched).
+Shots: GearPort `_transfer\dsr-kit\aw\p11-pad\shots`, `p12-pad\shots`.
+
+| Finding | Evidence | Label |
+|---|---|---|
+| ATN 52 gives 10 slots (the slot bar: one per spell, small circles for the free ones) | p11 shots 03/04 | OBSERVED |
+| The goods-row fix did not bring the ports into Attune Magic's list (only Soul Arrow there, p11) | p11 shot 03 | OBSERVED |
+| Attune Magic's list holds only vanilla spells: Soul Arrow, Great Heavy Soul Arrow, Soul Spear (INT 36), Magic Weapon, Fireball, Heal (the list wraps every 6 entries); the exact Soul Arrow copies 3005 / 3950 are in the inventory ("Soul Arrow 3005" / "3950", Magic, INT 10, 30 uses) but not in the list, and neither is any port | p12 shots 04-06, 07 | OBSERVED |
+| So the list filters by spell id against something that is not the param data (same rows, same texts, new id): a fixed table of vanilla ids, probably in the exe | the above | INFERRED |
+| A save written with pairs (3990, 0) (3980, 90) (4990, 0) (5990, 0) (3000, 0) loaded with all five attuned: slot bar 5 / 7 / 4 / 6 / 30 = each spell's full uses (Old Moonlight's 90 was capped at its 7) | p12 shots 01, 02 | OBSERVED |
+| A port cast from the pre-attuned record: Old Moonlight, catalyst, uses 7 -> 6, cast animation and effect | p12 shot 22, 22b | OBSERVED |
+| F on a bonfire slot removes its spell and the rest move up; the game then wrote (4990, 12) (5990, 18) (3000, 90), the rest (-1, 0), +0xE3C4 = 0 | p12 play copy | OBSERVED |
+| X = remaining uses × 3: 12 = 3 × 4 (Floating Chaos), 18 = 3 × 6 (Lightning Arrow), 90 = 3 × 30 (Soul Arrow, p11 and p12), 87 = 3 × 29 (p9, saved after one cast); er-save-manager's `CASTS_PER_USE = 3` (E4) agrees | four game-written saves | INFERRED (fits all 4, one independent source) |
+| X = 0 is accepted and the game shows full uses | p12 | OBSERVED |
+| Not cast: Frozen Weapon from the catalyst hand (a weapon buff), Floating Chaos (UP and right click did nothing in the world: the spell-switch and left-hand keys are UNKNOWN on this key config) and Lightning Arrow (needs the talisman) | p12 shots 11, 24, 25 | OBSERVED |
+
+Code (this commit): `DsrSaveLayout.Attuned` / `AttunedRecords` / `AttunedSelected` (the old "candidate" names stay as
+aliases); `DsrSaveWriter` writes `WritePlan.Attuned` as (id, 0) pairs, the rest (-1, 0), the selected pair 0 (or -1 with none),
+keeps a pair that already holds the same spell at the same place (the game's uses stay), refuses more than 12, duplicates,
+non-spells, ports without AllowModIds and spells not held after the write, refuses a plan without `Attuned` that drops an
+attuned spell, warns above the ATN slot count and always says INFERRED; Verify re-reads the pairs. `Migrator` carries an
+attuned list into DSR (12 records). Tests: `DsrAttunementTests` (the game-written p12 record, a writer round-trip with ports
+and vanilla spells, byte-identical rewrite, clearing, refusals; they read a temp copy of p12's play-after.sl2 named by
+DSRW_KIT and skip without it).
+
+Left: the Attune Magic id filter (a runtime patch in dscboot so players can attune ports at a bonfire); casting a pyromancy
+and a miracle from a writer-made save (left-hand and spell-switch keys from DSR's key config).

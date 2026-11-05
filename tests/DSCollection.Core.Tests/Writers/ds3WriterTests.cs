@@ -1265,13 +1265,11 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
     }
 
     [Fact]
-    public void Attuned_Is_Refused_By_The_Dsr_Writer_And_A_Ds3_Id_By_The_Ds2_Writer()
+    public void A_Ds3_Id_Is_Refused_By_The_Ds2_Writer()
     {
-        // DSR's attunement format is unverified (docs/research/dsr-attunement.md); DS2 writes attunement but 1300000 (DS3 Soul
-        // Arrow) is a DS2 weapon id, refused before the file is read.
+        // DS2 writes attunement but 1300000 (DS3 Soul Arrow) is a DS2 weapon id, refused before the file is read. (The DSR
+        // writer writes attunement since 2026-11-05: DsrAttunementTests.)
         string none = Path.Combine(Path.GetTempPath(), "no-such-save.sl2");
-        var dsr = new DSCollection.Core.Games.Dsr.DsrSaveWriter().Write(none, none + ".out", new WritePlan { Game = Game.Dsr, Slot = 1, Attuned = [1300000] });
-        Assert.Contains(dsr.Problems, p => p.StartsWith("Attuned"));
         var ds2 = new DSCollection.Core.Games.Ds2.Ds2SaveWriter().Write(none, none + ".out", new WritePlan { Game = Game.Ds2, Slot = 1, Attuned = [1300000] });
         Assert.Contains(ds2.Problems, p => p.StartsWith("Attuned: 1300000 is not a DS2 spell id"));
     }

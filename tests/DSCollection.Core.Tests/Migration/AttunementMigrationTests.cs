@@ -6,7 +6,7 @@ namespace DSCollection.Core.Tests.Migration;
 
 /// <summary>
 /// Attuned spells carried by <see cref="Migrator.Plan"/> (WritePlan.Attuned): a DS3-attuned list becomes the same spells in
-/// DS2 (shared rows or GearPort ports), skipping spells with no counterpart; DSR gets none (its format is unverified,
+/// DS2 or DSR (shared rows or GearPort ports), skipping spells with no counterpart (DSR since 2026-11-05,
 /// docs/research/dsr-attunement.md). Synthetic characters; the GearPort cross-check skips when GearPort's output is absent.
 /// </summary>
 public class AttunementMigrationTests
@@ -76,12 +76,15 @@ public class AttunementMigrationTests
     }
 
     [Fact]
-    public void DsrGetsNoAttunementAndSaysSo()
+    public void Ds3AttunedSpellsBecomeTheSameSpellsInDsr()
     {
+        // Since 2026-11-05 the DSR writer writes attunement (docs/research/dsr-attunement.md): Soul Arrow and Heal are DSR's
+        // own spells 3000 and 5000, written as items and attuned in order.
         var (plan, report) = PlanTo(Game.Dsr, SoulArrow, Heal);
         Assert.True(report.Ok, string.Join("; ", report.Problems));
-        Assert.Null(plan.Attuned);
-        Assert.Contains(report.Lossy, l => l.Kind == "attunement" && l.Detail.Contains("DSR"));
+        Assert.Equal([3000, 5000], plan.Attuned);
+        Assert.All(plan.Attuned!, id => Assert.Contains(plan.Items!, p => p.Category == ItemCategory.Spell && p.Id == id));
+        Assert.DoesNotContain(report.Lossy, l => l.Kind == "attunement");
     }
 
     [Fact]
