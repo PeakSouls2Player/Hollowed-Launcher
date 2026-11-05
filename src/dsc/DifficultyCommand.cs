@@ -62,7 +62,7 @@ public static class DifficultyCommand
             var enemies = Ds2EnemyTiers.Load();
             if (defs == null || enemies.Count == 0) { error.WriteLine("data/ref/paramdefs or data/difficulty/ds2-enemies.tsv not found next to dsc"); return 1; }
             output.WriteLine($"files: {files.GameParam}; {files.Msgbnd}");
-            output.WriteLine(new Ds2DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, enemies, defs, TierTable.Load(), Ds2MapNames.Load()) { InlineBanner = inline }
+            output.WriteLine(DSCollection.Launcher.Model.Launch.DifficultyStep.WithPictures(new Ds2DifficultyWriter(DifficultyWriter.DefaultLedgerDirectory, enemies, defs, TierTable.Load(), Ds2MapNames.Load()) { InlineBanner = inline }, settings)
                 .Apply(files, new DifficultyRequest(p, tier, online)));
             return 0;
         }

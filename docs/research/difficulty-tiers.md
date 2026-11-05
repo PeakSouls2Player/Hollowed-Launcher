@@ -163,3 +163,16 @@ for any preset but Off, with the character's tier (the number beside it is still
 
 Numbers, not Roman numerals (Michael 2026-11-04): TierStyle.Numeral gives "7" for every surface (banners, the DSR popup
 strips, the status label, the launcher). Labels and banner lines written earlier with numerals are still recognised.
+
+## DS2 area popups (2026-11-05)
+
+DS2's arrival popup is a picture too: GameDataEbl /menu/tex/icon/mapname/english/map_name_AABBC0.tpf, 54 files, each one
+1024x64 DXT5 texture (one mip) with the centred name. Picture AABBC0 shows mapname.fmg id AABB000C (map_name_100400 =
+10040000 Majula, map_name_101620 = 10160002 Belfry Luna). Ds2MapNameBanner shrinks the name to the top 40 rows and draws
+the tier strip under it, in place (same TPF length and layout); Ds2DifficultyWriter writes them into the pack's
+gamedata\menu\tex\icon\mapname\english (loose redirect, like the item icons) with the same snapshot/restore as the
+regulation, and then leaves mapname.fmg (the travel menu's names) alone. Stock pictures come from GameDataEbl through
+a cache in difficulty\ds2-mapname-stock. 52 of 54 pictures have a name (503760 and 503770 have none). Unverified in game.
+
+DS2's status-screen labels are not in any English menu FMG (bofire, common, ingamemenu, ingamesystem, npcmenu,
+charamaking checked): likely pictures in /menu/tex/language/english.fetexbnd.dcx; extracted next for a look.

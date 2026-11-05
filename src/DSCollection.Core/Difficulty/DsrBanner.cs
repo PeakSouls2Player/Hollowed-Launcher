@@ -156,26 +156,7 @@ public static class DsrMapNameBanner
             for (int r = 0; r < nh; r++) Array.Copy(small, r * nw * 4, redrawn, (r * cw + ox) * 4, nw * 4);
 
             var strip = strips[tier];
-            var colour = Hex(TierStyle.Colour(tier));
-            int sx = (cw - strip.Width) / 2, sy = ch - strip.Height;
-            for (int r = 0; r < strip.Height; r++)
-            for (int c = 0; c < strip.Width; c++)
-            {
-                int tx = sx + c, ty = sy + r;
-                if (tx < 0 || tx >= cw || ty < 0) continue;
-                int i = r * strip.Width + c, o = (ty * cw + tx) * 4;
-                float ta = strip.Text[i] / 255f, sa = strip.Shadow[i] / 255f * 0.75f;
-                float ua = redrawn[o + 3] / 255f;
-                // Text over its shadow (black) over whatever of the name is there (descenders), straight alpha.
-                float a1 = sa + ua * (1 - sa);
-                float r1 = a1 > 0 ? redrawn[o] * ua * (1 - sa) / a1 : 0, g1 = a1 > 0 ? redrawn[o + 1] * ua * (1 - sa) / a1 : 0, b1 = a1 > 0 ? redrawn[o + 2] * ua * (1 - sa) / a1 : 0;
-                float a = ta + a1 * (1 - ta);
-                if (a <= 0) continue;
-                redrawn[o] = (byte)Math.Round((colour.R * ta + r1 * a1 * (1 - ta)) / a);
-                redrawn[o + 1] = (byte)Math.Round((colour.G * ta + g1 * a1 * (1 - ta)) / a);
-                redrawn[o + 2] = (byte)Math.Round((colour.B * ta + b1 * a1 * (1 - ta)) / a);
-                redrawn[o + 3] = (byte)Math.Round(a * 255);
-            }
+            DrawStrip(redrawn, cw, ch, (cw - strip.Width) / 2, ch - strip.Height, strip, tier);
             for (int r = 0; r < ch; r++) Array.Copy(redrawn, r * cw * 4, img, ((t + r) * w + l) * 4, cw * 4);
             dirty.Add((l, t, l + cw, t + ch));
         }
@@ -209,8 +190,46 @@ public static class DsrMapNameBanner
         return output;
     }
 
+    /// <summary>The tier line over a cell (straight-alpha RGBA, <paramref name="cw"/> by <paramref name="ch"/>) at
+    /// (<paramref name="sx"/>, <paramref name="sy"/>): the text in the tier's colour over its black shadow over whatever of
+    /// the cell is there (descenders).</summary>
+    internal static void DrawStrip(byte[] redrawn, int cw, int ch, int sx, int sy, Strip strip, int tier)
+    {
+        var colour = Hex(TierStyle.Colour(tier));
+        for (int r = 0; r < strip.Height; r++)
+        for (int c = 0; c < strip.Width; c++)
+        {
+            int tx = sx + c, ty = sy + r;
+            if (tx < 0 || tx >= cw || ty < 0 || ty >= ch) continue;
+            int i = r * strip.Width + c, o = (ty * cw + tx) * 4;
+            float ta = strip.Text[i] / 255f, sa = strip.Shadow[i] / 255f * 0.75f;
+            float ua = redrawn[o + 3] / 255f;
+            float a1 = sa + ua * (1 - sa);
+            float r1 = a1 > 0 ? redrawn[o] * ua * (1 - sa) / a1 : 0, g1 = a1 > 0 ? redrawn[o + 1] * ua * (1 - sa) / a1 : 0, b1 = a1 > 0 ? redrawn[o + 2] * ua * (1 - sa) / a1 : 0;
+            float a = ta + a1 * (1 - ta);
+            if (a <= 0) continue;
+            redrawn[o] = (byte)Math.Round((colour.R * ta + r1 * a1 * (1 - ta)) / a);
+            redrawn[o + 1] = (byte)Math.Round((colour.G * ta + g1 * a1 * (1 - ta)) / a);
+            redrawn[o + 2] = (byte)Math.Round((colour.B * ta + b1 * a1 * (1 - ta)) / a);
+            redrawn[o + 3] = (byte)Math.Round(a * 255);
+        }
+    }
+
+    /// <summary>A strip scaled to <paramref name="height"/> pixels (area resample of both channels).</summary>
+    internal static Strip ScaleStrip(Strip s, int height)
+    {
+        if (height == s.Height) return s;
+        int w = Math.Max(1, (int)Math.Round(s.Width * (double)height / s.Height));
+        var rgba = new byte[s.Width * s.Height * 4];
+        for (int i = 0; i < s.Width * s.Height; i++) { rgba[i * 4] = s.Text[i]; rgba[i * 4 + 1] = s.Shadow[i]; rgba[i * 4 + 3] = 255; }
+        var small = Shrink(rgba, s.Width, s.Height, w, height);
+        byte[] t = new byte[w * height], sh = new byte[w * height];
+        for (int i = 0; i < w * height; i++) { t[i] = small[i * 4]; sh[i] = small[i * 4 + 1]; }
+        return new Strip(s.Tier, w, height, t, sh);
+    }
+
     /// <summary>Area-weighted downscale with premultiplied alpha.</summary>
-    static byte[] Shrink(byte[] src, int sw, int sh, int dw, int dh)
+    internal static byte[] Shrink(byte[] src, int sw, int sh, int dw, int dh)
     {
         var dst = new byte[dw * dh * 4];
         double fx = (double)sw / dw, fy = (double)sh / dh;

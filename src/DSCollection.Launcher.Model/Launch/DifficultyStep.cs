@@ -64,12 +64,25 @@ public sealed class DifficultyStep(
 
     /// <summary>The DS2 writer over the launcher's ledger, data/difficulty/ds2-enemies.tsv and the DS2S paramdef; null when
     /// the data is missing.</summary>
+    /// <summary>The writer with DS2's popup pictures (<see cref="Ds2MapNameBanner"/>): stock pictures from the DS2 install's
+    /// GameDataEbl through a cache in the ledger folder, written into the pack's gamedata\menu\tex\icon\mapname\english.</summary>
+    public static Ds2DifficultyWriter WithPictures(Ds2DifficultyWriter w, LauncherSettings? settings = null)
+    {
+        settings ??= LauncherSettings.Load();
+        var pack = new ModSources(settings.ModSourceRoots(), LauncherSettings.DefaultDirectory).Roots.Ds2Pack;
+        w.PictureNames = Ds2MapNameBanner.LoadNames();
+        w.StockPicture = Ds2MapNameBanner.StockFrom(Path.Combine(LedgerDirectory, "ds2-mapname-stock"), settings.ExeDirOf(Game.Ds2));
+        w.Strips = DsrMapNameBanner.LoadStrips();
+        w.PictureDir = Path.Combine(pack, Ds2MapNameBanner.PackDir.Replace('\\', Path.DirectorySeparatorChar));
+        return w;
+    }
+
     public static Ds2DifficultyWriter? Ds2Default()
     {
         var tiers = Ds2EnemyTiers.Load();
         string? defs = DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs"));
         return tiers.Count == 0 || defs == null || !File.Exists(Path.Combine(defs, "DS2S", "CHR_PARAM.xml"))
-            ? null : new Ds2DifficultyWriter(LedgerDirectory, tiers, defs, TierTable.Load(), Ds2MapNames.Load());
+            ? null : WithPictures(new Ds2DifficultyWriter(LedgerDirectory, tiers, defs, TierTable.Load(), Ds2MapNames.Load()));
     }
 
     /// <summary>

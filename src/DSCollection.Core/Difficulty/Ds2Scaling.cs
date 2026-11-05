@@ -192,6 +192,15 @@ public sealed class Ds2DifficultyWriter
     public bool InlineBanner { get; init; }
     public const string InlineSeparator = "  ·  ";
 
+    /// <summary>The area popup pictures (<see cref="Ds2MapNameBanner"/>): their file names (map_name_AABBCC.tpf), the
+    /// stock bytes of one by name (GameDataEbl, through a cache), the tier strips and the pack folder they go in. When
+    /// set, the pictures carry the tier line and mapname.fmg (the travel menu's names) is left alone.</summary>
+    public IReadOnlyList<string> PictureNames { get; set; } = [];
+    public Func<string, byte[]?>? StockPicture { get; set; }
+    public IReadOnlyDictionary<int, DsrMapNameBanner.Strip>? Strips { get; set; }
+    public string? PictureDir { get; set; }
+    bool Pictures => PictureNames.Count > 0 && StockPicture != null && Strips is { Count: > 0 } && PictureDir != null && _areas != null;
+
     readonly string _dir;
     readonly IReadOnlyDictionary<int, int> _tiers;
     readonly string _paramdef;
@@ -266,7 +275,20 @@ public sealed class Ds2DifficultyWriter
             regulationBytes = bytes;
             log.Add(line);
         }
-        if (files.Msgbnd is { } mapName && _areas != null)
+        var pictures = new List<(string Path, byte[] Bytes)>();
+        if (Pictures)
+        {
+            int missing = 0;
+            foreach (var name in PictureNames)
+            {
+                if (Ds2MapNameBanner.TextId(name) is not int id || !_mapNames.TryGetValue(id, out var areaName) || areaName is not { Length: > 0 }) continue;
+                if (DifficultyWriter.AreaTier(_areas!, Game.Ds2, DifficultyWriter.StripBanner(areaName)) is not int areaTier) continue;
+                if (StockPicture!(name) is not { } stock) { missing++; continue; }
+                pictures.Add((Path.Combine(PictureDir!, name), Ds2MapNameBanner.Build(stock, request.Effective(areaTier), Strips!)));
+            }
+            log.Add($"{pictures.Count} area popups with a tier line" + (missing > 0 ? $" ({missing} stock pictures not found)" : ""));
+        }
+        if (files.Msgbnd is { } mapName && _areas != null && pictures.Count == 0)
         {
             var (bytes, line) = Banner(mapName, request);
             bannerBytes = bytes;
@@ -276,11 +298,13 @@ public sealed class Ds2DifficultyWriter
         Directory.CreateDirectory(_dir);
         if (regulationBytes != null) state.Files.Add(Snapshot(files.GameParam!, regulationBytes, "ds2-enc_regulation.original"));
         if (bannerBytes != null) state.Files.Add(Snapshot(files.Msgbnd!, bannerBytes, "ds2-mapname.original"));
+        foreach (var (path, bytes) in pictures) state.Files.Add(Snapshot(path, bytes, "ds2-" + Path.GetFileNameWithoutExtension(path) + ".original"));
         if (state.Files.Count == 0) return string.Join("; ", log);
         // The state is saved before any file is written, so a crash in between still restores.
         File.WriteAllText(StatePath, JsonSerializer.Serialize(state));
         if (regulationBytes != null) Overwrite(files.GameParam!, regulationBytes);
         if (bannerBytes != null) { Directory.CreateDirectory(Path.GetDirectoryName(files.Msgbnd!)!); Overwrite(files.Msgbnd!, bannerBytes); }
+        foreach (var (path, bytes) in pictures) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); Overwrite(path, bytes); }
         log.Add("the pack's own files go back after the game exits");
         return string.Join("; ", log);
     }
