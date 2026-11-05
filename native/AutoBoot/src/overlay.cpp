@@ -1402,7 +1402,7 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
         // still up, and reads closed about 3.5 s after the B).
         for (int i = 0; i < 4 && entry::MenuReadsOpen(); i++) {
             // B backs out of the start menu; a menu the key opened is closed with the key (the fake pad may not reach it).
-            if (keyOpened) GameKeyPress(menuKey);
+            if (keyOpened || (i >= 2 && menuKey)) GameKeyPress(menuKey);  // the key also when B did not close it twice
             else GamePadPress(0x2000);
             WaitUntil([] { return !entry::MenuReadsOpen(); }, 5000);
         }
@@ -1441,7 +1441,19 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
             if (g_game == GameId::Dsr)
                 t.Report("round %d: the game asked for its start menu %lu time(s), %lu got no dialog", n, creates1 - creates0,
                          refused1 - refused0);
-            if (!check(opened, what)) {
+            if (!check(opened, what) && g_game == GameId::Dsr && entry::OpenGateWanted()) {
+                // [selftest] dsr_open_gate: START failed with the gate as the game has it; from now on the gate reads 0
+                // when the game asks for its start menu, so the rest is tested in the real menu.
+                entry::SetOpenGate(true);
+                entry::StartTabCreates(creates0, refused0);
+                opened = openMenu();
+                entry::StartTabCreates(creates1, refused1);
+                t.Report("round %d (gate): the game asked for its start menu %lu time(s), %lu got no dialog", n, creates1 - creates0,
+                         refused1 - refused0);
+                snprintf(what, sizeof(what), "round %d (gate): the start menu opens (START, dsr_open_gate) and the signal sees it", n);
+                check(opened, what);
+            }
+            if (!opened) {
                 if (!menuKey) continue;
                 snprintf(what, sizeof(what), "round %d (key): the start menu opens (keyboard vk 0x%02x) and the signal sees it", n, menuKey);
                 if (!check(openMenuByKey(), what)) continue;
@@ -1520,6 +1532,7 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
     Sleep(2000);
     check(!entry::IsOpen() && !g_entryShown.load(), "back in the world: no start menu signal, no plate");
     xinput::SetPresent(false);
+    entry::SetOpenGate(false);
     t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
     t.Finish();
     return 0;

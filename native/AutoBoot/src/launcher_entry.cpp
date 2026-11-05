@@ -326,11 +326,30 @@ bool FakeMenu() {
 using StartTabCreateFn = void*(*)(void*, void*, void*, void*, uint64_t);
 static StartTabCreateFn g_startTabCreate = nullptr;
 static std::atomic<unsigned long> g_startTabCreates{0}, g_startTabRefused{0};
-static bool g_openGate = false;
+static std::atomic<bool> g_openGate{false};  // on: the gate reads 0 for each call (SetOpenGate)
+static bool g_openGateWanted = false;         // [selftest] dsr_open_gate = 1 with the self-test on
+static uintptr_t g_dsrBase = 0;
+static std::atomic<uintptr_t> g_gateOwner{0};  // the owner of the first call, read twice a second (GateTick)
+
+// The class of an object of the game, from its vtable's RTTI (MSVC x64: [vtable - 8] -> COL, COL + 0xC -> type descriptor
+// RVA, name at + 0x10). "?" when any read fails.
+static std::string ClassOf(uintptr_t object) {
+    uintptr_t vt = 0, col = 0;
+    uint32_t td = 0;
+    char name[96] = {};
+    if (!g_dsrBase || !ReadPtr(object, vt) || vt < 8 || !ReadPtr(vt - 8, col) || !col || !SafeRead(reinterpret_cast<void*>(col + 12), &td, 4) ||
+        !SafeRead(reinterpret_cast<void*>(g_dsrBase + td + 16), name, sizeof(name) - 1))
+        return "?";
+    char out[160];
+    snprintf(out, sizeof(out), "%s (vtable exe+0x%llx)", name, (unsigned long long)(vt - g_dsrBase));
+    return out;
+}
 
 static void* StartTabCreateHook(void* self, void* out, void* owner, void* r9, uint64_t stack5) {
     unsigned long n = ++g_startTabCreates;
     auto o = reinterpret_cast<uintptr_t>(owner);
+    uintptr_t none = 0;
+    if (o && g_gateOwner.compare_exchange_strong(none, o)) Log("launcher_entry: dsr start menu owner %p is %s", owner, ClassOf(o).c_str());
     uint8_t gate = 0xFF, b468 = 0xFF;
     uintptr_t p460 = 0;
     bool readable = o && SafeRead(reinterpret_cast<void*>(o + 0x458), &gate, 1);
@@ -363,18 +382,43 @@ static void WatchDsrStartTabCreate(uintptr_t base) {
         return;
     }
     for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
-        g_openGate = g_openGate || GetPrivateProfileIntW(L"selftest", L"dsr_open_gate", 0, SiblingPath(file).c_str()) == 1;
-    g_openGate = g_openGate && SelfTestWanted();
+        g_openGateWanted = g_openGateWanted || GetPrivateProfileIntW(L"selftest", L"dsr_open_gate", 0, SiblingPath(file).c_str()) == 1;
+    g_openGateWanted = g_openGateWanted && SelfTestWanted();
     DWORD old = 0;
     if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) {
         Log("launcher_entry: dsr start menu constructor slot not writable (%lu); not watched", GetLastError());
         return;
     }
+    g_dsrBase = base;
     g_startTabCreate = reinterpret_cast<StartTabCreateFn>(current);
     InterlockedExchangePointer(slot, reinterpret_cast<void*>(StartTabCreateHook));
     VirtualProtect(slot, sizeof(void*), old, &old);
     Log("launcher_entry: dsr start menu constructor watched (DLConcreteConstructor<FrpgMenuDlgStartTab> slot 0)%s",
-        g_openGate ? "; [selftest] dsr_open_gate: its +0x458 gate reads 0 for each call" : "");
+        g_openGateWanted ? "; [selftest] dsr_open_gate: the self-test may let its +0x458 gate read 0" : "");
+}
+
+bool OpenGateWanted() { return g_openGateWanted; }
+
+void SetOpenGate(bool on) {
+    if (!g_openGateWanted || g_openGate.exchange(on) == on) return;
+    Log("launcher_entry: dsr start menu gate %s ([selftest] dsr_open_gate)", on ? "reads 0 from now on" : "as the game has it again");
+}
+
+// The owner's +0x458 twice a second once the game has asked for its start menu: each change logged (the first 30), to
+// see when it flips, without touching it.
+static void GateTick(ULONGLONG now) {
+    static ULONGLONG last = 0;
+    static int lastValue = -2, logged = 0;
+    uintptr_t o = g_gateOwner.load();
+    if (!o || now - last < 500) return;
+    last = now;
+    uint8_t v = 0;
+    int value = SafeRead(reinterpret_cast<void*>(o + 0x458), &v, 1) ? v : -1;
+    if (value != lastValue && logged < 30) {
+        logged++;
+        Log("launcher_entry: dsr start menu gate +0x458 = %d (was %d)", value, lastValue);
+    }
+    lastValue = value;
 }
 
 void StartTabCreates(unsigned long& calls, unsigned long& refused) {
@@ -749,6 +793,7 @@ void FieldTick() {
 void ProbeTick(ULONGLONG now) {
     static ULONGLONG last = 0;
     FieldTick();
+    GateTick(now);
     if (!g_config.probe || !g_ready || now - last < 1000) return;
     last = now;
     for (auto* w : g_watched) {

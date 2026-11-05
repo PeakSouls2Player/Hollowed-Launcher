@@ -87,6 +87,10 @@ bool SelfTestWanted();
 // DSR: how many times the game asked for its start menu (DLConcreteConstructor<FrpgMenuDlgStartTab> slot 0) and how
 // many of those got no dialog (its owner's +0x458 gate, or the allocation). 0/0 when not watched.
 void StartTabCreates(unsigned long& calls, unsigned long& refused);
+// [selftest] dsr_open_gate = 1 (with the self-test on): the self-test may turn the gate off for the rest of the test,
+// SetOpenGate(true), after it has seen START fail with the gate as the game has it. Off at first.
+bool OpenGateWanted();
+void SetOpenGate(bool on);
 
 // Test hosts only ([selftest] fake_menu = 1 in dscboot.ini, test/fakeds3_overlay.cpp): there is no game menu to
 // watch, so the start menu signal is whatever the self-test sets here.

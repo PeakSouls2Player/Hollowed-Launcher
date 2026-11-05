@@ -81,6 +81,18 @@ int main() {
           "dsr_open_gate: the gate reads 0 for that call (dialog made) and is put back right after");
     g_openGate = false;
 
+    // The self-test's switch: nothing without [selftest] dsr_open_gate, then on for the calls after it.
+    SetOpenGate(true);
+    create(nullptr, out, owner, nullptr, 0);
+    Check(out[1] == 0 && !g_openGate.load(), "SetOpenGate without dsr_open_gate in the ini: the gate stays the game's");
+    g_openGateWanted = true;
+    SetOpenGate(true);
+    create(nullptr, out, owner, nullptr, 0);
+    Check(out[1] == 0x1234 && owner[0x458] == 1, "SetOpenGate with dsr_open_gate: the next ask gets its dialog, the gate is put back");
+    SetOpenGate(false);
+    create(nullptr, out, owner, nullptr, 0);
+    Check(out[1] == 0, "SetOpenGate(false): the game's gate again");
+
     // Another build: the slot holds something else, and nothing is touched.
     auto* other = static_cast<uint8_t*>(VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     auto** otherSlot = reinterpret_cast<void**>(other + 0x13adc90);
