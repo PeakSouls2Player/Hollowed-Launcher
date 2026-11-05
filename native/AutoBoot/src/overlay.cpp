@@ -16,6 +16,7 @@
 #include <string>
 
 #include "codex_link.h"
+#include "codex_probe.h"
 #include "embed.h"
 #include "entry_plate.h"
 #include "gamecalls.h"
@@ -1705,10 +1706,12 @@ DWORD WINAPI Run(LPVOID) {
                 gamegate::Install(gateLog);
                 Log("overlay: input gate: %s", gateLog.c_str());
                 entry::Install(g_game);
+                codexprobe::Install(g_game);
                 travel_tabs::Configure(g_game);
             }
         }
         entry::ProbeTick(now);
+        codexprobe::Tick();
         static ULONGLONG worldAt = 0;
         static bool selftestStarted = false;
         if (g_inWorld && !worldAt) worldAt = now;

@@ -40,6 +40,7 @@ add_library(dscboot SHARED
   src/games.cpp
   src/input.cpp
   src/codex_link.cpp
+  src/codex_probe.cpp
   src/entry_plate.cpp
   src/menu_style.cpp
   src/travel_tabs.cpp
