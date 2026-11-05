@@ -1385,9 +1385,12 @@ static bool GameKeyEvent(WORD vk, DWORD holdMs = 100) {
     unsigned long calls0 = 0, events0 = 0, calls1 = 0, events1 = 0;
     gamegate::BufferedStats(calls0, events0);
     if (!keyboard::Tap(vk, holdMs)) return false;
+    // Read the last-input time once the key's release has been processed: read at once, it could still be the press's,
+    // and the release then counted as someone at the PC (DSR travel run 2026-11-05 07:42: the E after an A step was
+    // refused with nobody there; the PC had been idle 4 h).
+    Sleep(200);
     LASTINPUTINFO li{sizeof(li)};
     if (GetLastInputInfo(&li)) g_selftestInputTick = li.dwTime;
-    Sleep(200);
     gamegate::BufferedStats(calls1, events1);
     Log("overlay: selftest key vk 0x%02x: sent as a key event to %p; the game's buffered DirectInput reads: %lu, %lu event(s)", vk,
         fg, calls1 - calls0, events1 - events0);
