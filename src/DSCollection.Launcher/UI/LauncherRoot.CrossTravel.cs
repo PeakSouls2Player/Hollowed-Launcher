@@ -2,6 +2,7 @@ using DSCollection.Core.Difficulty;
 using DSCollection.Core.Model;
 using DSCollection.Core.Overlay;
 using DSCollection.Launcher.Model.Difficulty;
+using DSCollection.Launcher.Model.Journey;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.Model.MenuStyle;
@@ -50,8 +51,24 @@ public partial class LauncherRoot
     void UpdateDestinations()
     {
         _destinations = _settings.PlayMode == PlayMode.Classic ? []
-            : CrossGameDestinations.From(Tiers, g => _roster.Of(g)?.Character.BonfiresLit);
+            : CrossGameDestinations.From(Tiers, LitForTravel);
         if (_overlay?.ConnectedGame != null) _ = _overlay.SendStateAsync();
+    }
+
+    /// <summary>
+    /// The bonfires lit in the slot a trip to <paramref name="game"/> boots: the shared slot of its sync record (Collection
+    /// play), else the configured or first slot (JourneySource). Not the roster's character, which is the configured or
+    /// first slot: on 2026-11-05 that was DS2 slot 1 (Michael's own, Far Fire lit) while the trip booted the shared
+    /// slot 5, where the game itself shows "Light bonfire".
+    /// </summary>
+    IReadOnlyCollection<int>? LitForTravel(Game game)
+    {
+        try { return JourneySource.Read(game, _settings, _characters.Directory)?.BonfiresLit ?? _roster.Of(game)?.Character.BonfiresLit; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Cross travel: {game}'s lit bonfires could not be read ({ex.Message})");
+            return null;
+        }
     }
 
     void OnTravelRequested(OverlayEvent.TravelRequested travel)
@@ -65,7 +82,7 @@ public partial class LauncherRoot
         _warp = _warpLitFromSave = null;
         if (_settings.PlayMode != PlayMode.Classic)
         {
-            var pick = CrossGameDestinations.Resolve(Tiers, travel.Game, travel.BonfireId, _roster.Of(travel.Game)?.Character.BonfiresLit);
+            var pick = CrossGameDestinations.Resolve(Tiers, travel.Game, travel.BonfireId, LitForTravel(travel.Game));
             if (pick.Bonfire is { } bonfire)
             {
                 _warp = (travel.Game, bonfire);

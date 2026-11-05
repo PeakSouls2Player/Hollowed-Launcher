@@ -7,16 +7,16 @@ namespace DSCollection.Launcher.UI.Pvp;
 /// <summary>
 /// A Boss Mode fighter on a stage (the picker and the lobby line-up): the roster's own chr and NpcParam row, in the
 /// Bosses page's pose and light. The row matters: Champion Gundyr shares Iudex Gundyr's model but not the Pus of Man,
-/// and the Nameless King fights on foot (c5010) where the Bosses page shows him on his dragon (c5030). Framed with
-/// room round the model, since lobby seats are small and narrow, and no size caption (the model ran over it; the
+/// and the Nameless King fights on foot (c5010) where the Bosses page shows him on his dragon (c5030). No size caption (the model ran over it; the
 /// boss's name and numbers sit beside every Boss Mode stage).
 /// </summary>
 public static class BossStage
 {
-    /// <summary>How much wider than the model the stage frames it.</summary>
-    const float Room = 1.3f;
-
-    public static async Task<bool> Show(CharacterView stage, BossFighter boss, Func<bool> current)
+    /// <summary>
+    /// Shows the fighter. <paramref name="room"/>: how much wider than the model the stage frames it; 1 fills a wide
+    /// stage (the picker), the lobby's small, narrow seats want more (1.3) so heads aren't cut off.
+    /// </summary>
+    public static async Task<bool> Show(CharacterView stage, BossFighter boss, Func<bool> current, float room = 1f)
     {
         stage.Studio = true;
         stage.ShowPending();
@@ -27,7 +27,7 @@ public static class BossStage
         bool same = entry is { Models.Count: > 0 } && entry.Models[0].Split('[')[0] == boss.Chr;
         float yaw = same ? Mathf.DegToRad(entry!.ViewYaw) : BossAssets.PoseViewYaw(boss.Game, boss.Chr);
         // Every boss is scaled so its largest side is StageSize: frame a little more than that.
-        stage.ShowItem(model.Part, "", yaw, frameAs: BossAssets.StageSize * Room);
+        stage.ShowItem(model.Part, "", yaw, frameAs: BossAssets.StageSize * room);
         if (same) BossFx.Attach(stage, boss.Game, boss.BossId, model.Part);
         return true;
     }

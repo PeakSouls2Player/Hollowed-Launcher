@@ -53,6 +53,16 @@ public static class CrossGameDestinations
     /// has it lit and the boot can warp there (DS3 needs its lit flag); otherwise the game continues at the last bonfire
     /// and <see cref="Pick.Fallback"/> says why, for the player.
     /// </summary>
+    /// <summary>
+    /// Whether a pick that <see cref="Resolve"/> found lit in the save boots with no lit check in the game
+    /// (BonfireBoot.LitFromSave). Never by default: every game's own check is right (2026-11-05: DS2's "level 0" for Far
+    /// Fire matched the game's "Light bonfire" prompt; the launcher had read another slot's lit list). <paramref
+    /// name="overrideValue"/> is DSC_XTRAVEL_RAW, for tests: "1" skips the check for DS2 and DSR (DS3 warps by its lit
+    /// flag and always checks it); anything else keeps it.
+    /// </summary>
+    public static bool BootsWithoutLitCheck(Game game, string? overrideValue) =>
+        overrideValue == "1" && game is Game.Ds2 or Game.Dsr;
+
     public static Pick Resolve(TierTable table, Game game, int id, IReadOnlyCollection<int>? lit)
     {
         string realm = GameInfo.Of(game).Short;

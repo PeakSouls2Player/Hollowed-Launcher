@@ -108,6 +108,25 @@ static DWORD FilterOther(DWORD index, DWORD result, State* state) {
     return result;
 }
 
+// Pad 0's packet number as the game gets it while dscboot presents or presses it: a game skips a state whose packet
+// number did not change, so ours goes up by one whenever what the game is handed changes (our buttons, or the real
+// pad's own packet) and never goes back, whether the call below reported a pad or not. Before 2026-11-05 it was the real
+// packet (0 with no pad) plus the edge count << 20.
+static std::mutex g_packetMutex;
+static DWORD g_outPacket = 0, g_lastRealPacket = 0;
+static Gamepad g_lastOut{};
+static std::atomic<DWORD> g_lastPacket0{0};
+static DWORD PadZeroPacket(const State* state) {
+    std::lock_guard<std::mutex> lock(g_packetMutex);
+    if (state->dwPacketNumber != g_lastRealPacket || memcmp(&state->Gamepad, &g_lastOut, sizeof(Gamepad)) != 0 || g_outPacket == 0) {
+        g_outPacket++;
+        g_lastRealPacket = state->dwPacketNumber;
+        g_lastOut = state->Gamepad;
+    }
+    g_lastPacket0 = g_outPacket;
+    return g_outPacket;
+}
+
 static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     DWORD result = original(index, state);
     if (index > 3 || !state) return result;
@@ -134,8 +153,7 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
         result = ERROR_SUCCESS;
     }
     state->Gamepad.wButtons |= fake;
-    // A game skips a state whose packet number did not change, so bump it with every edge.
-    state->dwPacketNumber += g_fakeSeq.load() << 20;
+    state->dwPacketNumber = PadZeroPacket(state);
     return result;
 }
 
@@ -445,6 +463,82 @@ static int InstallIatHooks(std::string& log) {
     return ours;
 }
 
+// The game's raw input device list (DSR imports GetRawInputDeviceList and GetRawInputDeviceInfoA; a game may decide from
+// it which pads are XInput pads, "IG_" in the name). Logged, never changed: how many devices each list call returned, and
+// each device name the game asks for, once. DSR 2026-11-05 (Steam's overlay in the process): START read and not acted on.
+using GetRawInputDeviceListFn = UINT(WINAPI*)(PRAWINPUTDEVICELIST, PUINT, UINT);
+using GetRawInputDeviceInfoAFn = UINT(WINAPI*)(HANDLE, UINT, LPVOID, PUINT);
+static GetRawInputDeviceListFn g_rawList = nullptr;
+static GetRawInputDeviceInfoAFn g_rawInfo = nullptr;
+static std::atomic<unsigned long> g_rawListCalls{0}, g_rawInfoCalls{0};
+
+static UINT WINAPI RawListDetour(PRAWINPUTDEVICELIST list, PUINT count, UINT size) {
+    UINT r = g_rawList(list, count, size);
+    unsigned long n = ++g_rawListCalls;
+    if (n <= 8 && list && r != (UINT)-1) {
+        int kinds[3] = {};
+        for (UINT i = 0; i < r; i++)
+            if (list[i].dwType < 3) kinds[list[i].dwType]++;
+        Log("rawinput: GetRawInputDeviceList call %lu: %u device(s) (%d mouse, %d keyboard, %d HID)", n, r, kinds[0], kinds[1], kinds[2]);
+    }
+    return r;
+}
+
+static UINT WINAPI RawInfoDetour(HANDLE device, UINT command, LPVOID data, PUINT size) {
+    UINT r = g_rawInfo(device, command, data, size);
+    unsigned long n = ++g_rawInfoCalls;
+    static std::mutex m;
+    static HANDLE seen[32] = {};
+    if (command == RIDI_DEVICENAME && data && r != (UINT)-1 && r > 0) {
+        std::lock_guard<std::mutex> lock(m);
+        for (HANDLE& s : seen) {
+            if (s == device) break;
+            if (s) continue;
+            s = device;
+            Log("rawinput: GetRawInputDeviceInfoA call %lu: device %p is %.200s", n, device, static_cast<const char*>(data));
+            break;
+        }
+    }
+    return r;
+}
+
+static void InstallRawInputLog() {
+    static std::atomic<bool> done{false};
+    if (done.exchange(true)) return;
+    auto* base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress) return;
+    std::string hooked;
+    for (auto* d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); d->Name; d++) {
+        if (_stricmp(reinterpret_cast<const char*>(base + d->Name), "user32.dll") != 0 || !d->OriginalFirstThunk) continue;
+        auto* lookup = reinterpret_cast<IMAGE_THUNK_DATA*>(base + d->OriginalFirstThunk);
+        auto* iat = reinterpret_cast<IMAGE_THUNK_DATA*>(base + d->FirstThunk);
+        for (size_t k = 0; lookup[k].u1.AddressOfData; k++) {
+            if (IMAGE_SNAP_BY_ORDINAL(lookup[k].u1.Ordinal)) continue;
+            const char* name = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + lookup[k].u1.AddressOfData)->Name;
+            void* detour = nullptr;
+            void** keep = nullptr;
+            if (strcmp(name, "GetRawInputDeviceList") == 0) detour = (void*)RawListDetour, keep = (void**)&g_rawList;
+            else if (strcmp(name, "GetRawInputDeviceInfoA") == 0) detour = (void*)RawInfoDetour, keep = (void**)&g_rawInfo;
+            else continue;
+            auto** slot = reinterpret_cast<void**>(&iat[k].u1.Function);
+            DWORD old = 0;
+            if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) continue;
+            *keep = *slot;
+            InterlockedExchangePointer(slot, detour);
+            VirtualProtect(slot, sizeof(void*), old, &old);
+            hooked += hooked.empty() ? name : std::string(", ") + name;
+        }
+    }
+    if (!hooked.empty()) Log("rawinput: logging the game's %s (import slots)", hooked.c_str());
+}
+
+void RawInputCalls(unsigned long& listCalls, unsigned long& infoCalls) {
+    listCalls = g_rawListCalls.load();
+    infoCalls = g_rawInfoCalls.load();
+}
+
 int InstallHooks(std::string& log) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_mhReady) {
@@ -489,6 +583,7 @@ int InstallHooks(std::string& log) {
         log += line;
     }
     hooked += InstallIatHooks(log);
+    InstallRawInputLog();
     if (hooked == 0) log += "no XInput DLL hooked; xinput modules loaded: " + LoadedXInputModules() + "; ";
     return hooked;
 }
@@ -581,6 +676,8 @@ void ReadPaths(unsigned long& viaImportSlot, unsigned long& viaFunction) {
     viaImportSlot = g_iatReads.load();
     viaFunction = g_fnReads.load();
 }
+
+DWORD LastPacket() { return g_lastPacket0.load(); }
 
 void IndexStats(IndexCounts& out) {
     for (int i = 0; i < 4; i++) {

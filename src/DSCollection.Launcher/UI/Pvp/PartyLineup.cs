@@ -208,7 +208,7 @@ public partial class PartyLineup : VBoxContainer
         {
             // Boss Mode: the boss itself, in the Bosses page's pose; no aura (a creature has no phantom shader).
             bool ok = false;
-            try { ok = await BossStage.Show(view, boss, () => IsInstanceValid(view)); }
+            try { ok = await BossStage.Show(view, boss, () => IsInstanceValid(view), room: 1.3f); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { GD.PushWarning($"Lobby stage: {boss.Name}: {ex.Message}"); }
             if (!IsInstanceValid(view)) return;
             if (!ok) { view.ShowMannequin(""); return; }

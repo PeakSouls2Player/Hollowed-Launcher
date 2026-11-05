@@ -16,7 +16,7 @@ observation yet unless a row says so.
 
 1. Where does each game decide which camera the picture is rendered from? (answered for all three)
 2. Is there a camera the game already knows how to render from that we can drive? (answered for all three)
-3. Where is the HUD on/off option stored and read? (DS2: a hide path in the frontend, F16..F18; DSR and DS3 open)
+3. Where is the HUD on/off option stored and read? (DS2: a hide path in the frontend, F16..F18; DSR and DS3: H1..H6)
 
 ## Findings
 
@@ -45,6 +45,23 @@ Search boundary: string and cross-reference search over all three executables fo
 disassembly of the functions around each hit. DS3's code is partly obfuscated; pointers into it from data were not
 found (no absolute references to 0x8FB610), so its owner object is reached only through the hook.
 
+### HUD (gamehud.cpp)
+
+| # | Finding | Evidence | Type | Confidence |
+|---|---|---|---|---|
+| H1 | DSR: the game options are [GameDataMan]+0x58 (GameDataMan at rva 0x1C8A530; getter 0x755D40); its defaults (ctor 0x75C3C0) start 05 0A 05 00 0A 0A 0A 01 00 01, the same bytes as DS3's (H3) | 0x755D40, 0x75C3C0 | observed (static) | high |
+| H2 | DSR: FrpgMenuDlgPCGauge (vtable rva 0x13B06B8) update = vtable +0x80 (0x679A60): unless 0x71B580 says otherwise it calls the options getter and passes byte +0x11 to 0xED83C0, the dialog base's setter of byte [dialog+0xE4] (visible); it is the only reader of +0x11 among the getter's 70 callers, so +0x11 is the HUD option | 0x679AE2..0x679AFD, 0xED83C0 | observed (static); "HUD" inferred from the only reader being the gauge's visible flag | medium |
+| H3 | DS3 1.15.2: GameDataMan at rva 0x47572B8 (stored by 0x5965CB after ctor 0x594E90); options = [gdm]+0x58, 0x88 bytes, ctor 0x59FA00; getter 0x597290 (`mov rax,[gdm]; test; je; mov rax,[rax+0x58]; ret`, unique) | 0x594E90.., 0x597290 | observed (static) | high |
+| H4 | DS3: byte +0x11 of the options is the HUD option: the HUD layout 0xC01E30 reads it, and with 0 it clears every element's visible flag (+0x0C, +0x18, ... of its block); 2 takes another path (0xAF6400, a third mode); the options menu writes it from its item at dialog +0x190 (0x71E839). +0x10 (1 by default, reset 0x5A0360) feeds only a legacy dialog's setter (0x6ED48A) and a text component (0xBA0430 -> 0xB0D9B0); clearing +0x10 left the HUD on screen (run 2026-11-05 05:38Z) | 0xC01E74..0xC01EAB, 0xC0259D, 0x71E7B0 | observed (static and runtime) | high for +0x11 being read there; that it hides the HUD is runtime (H5) |
+| H5 | DSR HUD hide renders (2026-11-05 05:35Z, copied save, self-test only): HP and stamina bars, the four equipment slots and the soul counter are gone in all six shots (filters and free camera); a desktop capture 5 s after photo mode is off shows them all again. The hook saw options byte +0x11 = 1 (H2) | scratch\\photo\\hud\\shots\\dsr, run-dsr\\desktop-photo-off.png, dscboot.log | observed (runtime) | high |
+| H6 | DS3 HUD hide renders (2026-11-05 05:53Z, copied save, self-test only): with options byte +0x11 = 0 the HP/FP/stamina bars, the equipment slots with "Estus Flask" and the soul counter are gone in all six shots; back to 1 when photo mode closes, and the HUD is back in a desktop capture 5 s later | scratch\\photo\\hud\\shots\\ds3, run-ds3\\desktop-photo-off.png, dscboot.log | observed (runtime) | high |
+
+The option tables (DSR `optHUD` 0x219, DS3 0x1F1, F8) only map menu items; the values are read through the getters
+above. DS3's `CSFeAutoHideCtrl::VISIBLE_MODE` appears only as a debug-menu item type; its owner was not found (much of
+DS3's code is encrypted in the file, e.g. around 0xAF5B20). DS2's "Light bonfire" prompt (FeSceneGuide, frontend slot
+9) runs its own animations (0x67, 0x7B) from its update 0x509690 and is not in the fading list, so the DS2 fade does
+not cover it; no cheap switch found.
+
 ## Design (freecam.cpp)
 
 The update is hooked (MinHook, installed the first time photo mode opens, after checking the prologue and the switch
@@ -60,9 +77,15 @@ writes the pose into its +0x10 matrix, so the manager renders from it. The in-ga
 SetActive(the index it came from), only if the game has not switched the camera itself meanwhile (then the free camera
 just turns off).
 
-HUD (gamehud.cpp, DS2 only): the frontend update (F16) is hooked; while photo mode is on the byte [frontend+0x08] is
+HUD (gamehud.cpp), DS2: the frontend update (F16) is hooked; while photo mode is on the byte [frontend+0x08] is
 set for each call and put back after it (F17). On leaving, [frontend+0x458] gets a value no player has, so the next
 update fades the HUD back in.
+
+DSR: the gauge update (H2) is hooked; while photo mode is on the hook clears options byte +0x11 for the call and puts
+the player's value back after it, so the dialog's visible flag goes off and the option (and the save) never changes.
+DS3: the readers are spread and partly encrypted, so options byte +0x11 itself is 0 while photo mode is on and the
+player's value goes back when it closes (only if the byte is still the 0 written). A save written while photo mode is
+on would hold HUD off until the next save.
 
 ## Unknowns
 
@@ -70,5 +93,4 @@ update fades the HUD back in.
 - Whether the render camera goes back to the game's camera on the first frame after the switch is cleared.
 - The forward row's sign (F6). The self-test moves the camera up 2 m and back 3 m, turns it 0.6 rad and logs both
   positions, so one run settles F6 and the sign.
-- HUD in DSR and DS3: where the HUD option is read (F8). DS2: the action prompt (FeSceneGuide) and other scenes outside
-  the fading list (F16) still show in photo mode.
+- HUD: DS2's action prompt (FeSceneGuide) and other scenes outside the fading list (F16) still show in photo mode.

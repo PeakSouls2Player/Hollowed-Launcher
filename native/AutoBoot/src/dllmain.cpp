@@ -118,6 +118,28 @@ static std::vector<WORD> ParseList(const std::string& text, Parse parse, const c
     return out;
 }
 
+// One game key for [test] after_world (KEY_x items): held until the game's DirectInput keyboard has read it 6 times (at
+// most 600 ms), through gamegate's boot key path, as the overlay self-test's GameKeyPress.
+static void GameKeyTap(WORD vk) {
+    std::string gateLog;
+    gamegate::Install(gateLog);
+    embed::HoldFocusForBoot(true);
+    if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
+    unsigned long r0 = 0, f0 = 0, k0 = 0, r1 = 0, f1 = 0, k1 = 0;
+    gamegate::BootStats(r0, f0, k0);
+    gamegate::SetBootKey(0);
+    gamegate::SetBootKeys(true);
+    Sleep(100);
+    gamegate::SetBootKey(vk);
+    ULONGLONG t0 = GetTickCount64();
+    Sleep(150);
+    for (gamegate::BootStats(r1, f1, k1); k1 < k0 + 6 && GetTickCount64() - t0 < 600; gamegate::BootStats(r1, f1, k1)) Sleep(10);
+    gamegate::SetBootKey(0);
+    Sleep(160);
+    gamegate::SetBootKeys(false);
+    embed::HoldFocusForBoot(false);
+}
+
 // dscboot.ini [test], for in-world smoke tests (off unless after_world names a button): after RESULT ok, wait
 // after_world_delay_ms (3000), then press the after_world XInput buttons in turn (e.g. RB, or LB,UP:600,LB: a button may
 // carry its own wait after it, BUTTON:ms) after_world_repeat times (1), each through casts::PadTap (the boot's fake pad,
@@ -136,7 +158,11 @@ static void AfterWorldTaps() {
         for (wchar_t* p = buf; *p; p++) s.push_back(static_cast<char>(*p));
         return s;
     };
-    struct Tap { std::string name; WORD button; int waitMs; };  // waitMs -1 = after_world_gap_ms
+    // key: a game key instead of a pad button (KEY_E, KEY_UP, KEY_RETURN, KEY_ESCAPE ...: keyboard::ParseKey names), pressed
+    // through the game's own DirectInput keyboard reads (gamegate's boot key path, as the self-test's DSR menu key): no
+    // SendInput, nothing reaches another program, no real foreground needed. DSR 2026-11-05: its world ignored every fake
+    // pad press it read (difficulty run 8: START read 18-22 times, no menu), while the boot's keys reached its title.
+    struct Tap { std::string name; WORD button; int waitMs; WORD key = 0; };  // waitMs -1 = after_world_gap_ms
     auto Parse = [](const std::string& list) {
         std::vector<Tap> taps;
         for (size_t start = 0; start <= list.size();) {
@@ -152,9 +178,15 @@ static void AfterWorldTaps() {
                 waitMs = atoi(item.c_str() + colon + 1);
                 item.resize(colon);
             }
+            std::transform(item.begin(), item.end(), item.begin(), [](char ch) { return static_cast<char>(toupper(ch)); });
+            if (item.rfind("KEY_", 0) == 0) {
+                WORD vk = keyboard::ParseKey(item.substr(4));
+                if (!vk) { Log("ignoring unknown after_world key '%s'", item.c_str()); continue; }
+                taps.push_back({item, 0, waitMs, vk});
+                continue;
+            }
             WORD b = xinput::ParseButton(item);
             if (!b) { Log("ignoring unknown after_world button '%s'", item.c_str()); continue; }
-            std::transform(item.begin(), item.end(), item.begin(), [](char ch) { return static_cast<char>(toupper(ch)); });
             taps.push_back({item, b, waitMs});
         }
         return taps;
@@ -211,6 +243,7 @@ static void AfterWorldTaps() {
     }
     int n = 0;
     ULONGLONG next = GetTickCount64();
+    const bool isDsr = DetectGame() == GameId::Dsr;
     // false when the game is closing
     auto Run = [&](const std::vector<Tap>& series) {
         for (const auto& t : series) {
@@ -220,11 +253,23 @@ static void AfterWorldTaps() {
             n++;
             ULONGLONG pressed = GetTickCount64();
             next = pressed + (t.waitMs >= 0 ? static_cast<DWORD>(t.waitMs) : gap);
-            std::string why;
-            int seen = casts::PadTapReads(t.button, &why, true);
-            if (seen > 0) Log("test: tap %s #%d (read %d time(s) by the game)", t.name.c_str(), n, seen);
-            else if (seen == 0) Log("test: tap %s #%d NOT READ (hooked, but the game did not read the pad during the press)", t.name.c_str(), n);
-            else Log("test: tap %s #%d FAILED (%s)", t.name.c_str(), n, why.c_str());
+            // DSR acts on its pad and keys in the world only after WM_ACTIVATE (embed.h ActivateQuietly, 101be96); a kit run
+            // has no launcher to adopt the window, so each press is preceded by the quiet activation the self-test uses.
+            if (isDsr && overlay::GameWindow()) embed::ActivateQuietly(overlay::GameWindow(), "after_world press");
+            if (t.key) {
+                unsigned long r0 = 0, f0 = 0, k0 = 0, r1 = 0, f1 = 0, k1 = 0;
+                gamegate::BootStats(r0, f0, k0);
+                GameKeyTap(t.key);
+                gamegate::BootStats(r1, f1, k1);
+                Log("test: key %s #%d: %lu game keyboard read(s), %lu with the key%s", t.name.c_str(), n, r1 - r0, k1 - k0,
+                    k1 > k0 ? "" : " (NOT READ: the game did not read its keyboard during the press)");
+            } else {
+                std::string why;
+                int seen = casts::PadTapReads(t.button, &why, true);
+                if (seen > 0) Log("test: tap %s #%d (read %d time(s) by the game)", t.name.c_str(), n, seen);
+                else if (seen == 0) Log("test: tap %s #%d NOT READ (hooked, but the game did not read the pad during the press)", t.name.c_str(), n);
+                else Log("test: tap %s #%d FAILED (%s)", t.name.c_str(), n, why.c_str());
+            }
             if (shots && ShotFor(t.name)) {
                 ULONGLONG at = pressed + shotMs;
                 if (ULONGLONG now2 = GetTickCount64(); now2 < at) Sleep(static_cast<DWORD>(at - now2));
