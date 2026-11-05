@@ -54,9 +54,12 @@ public sealed record PvpLobbyState(string Code, PvpRules Rules, IReadOnlyList<Pv
 public sealed record PvpMatchStart(string MatchId, PvpLobbyState Lobby, string Arena, string HostSteamId);
 
 [JsonConverter(typeof(JsonStringEnumConverter<PvpCommandKind>))]
-public enum PvpCommandKind { QuickMatch, CancelSearch, Create, Join, Leave, Rules, Loadout, Ready, Team, Start, Ping }
+public enum PvpCommandKind { QuickMatch, CancelSearch, Create, Join, Leave, Rules, Loadout, Ready, Team, Start, Ping, Return }
 
-/// <summary>Launcher -> server. Only the fields its Kind needs are set.</summary>
+/// <summary>
+/// Launcher -> server. Only the fields its Kind needs are set. Return: the match is over (or was backed out of), the room
+/// gathers again with the same seats, everyone but the host unready.
+/// </summary>
 public sealed record PvpCommand(
     PvpCommandKind Kind,
     string[]? Modes = null,

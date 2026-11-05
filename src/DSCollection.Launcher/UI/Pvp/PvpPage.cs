@@ -65,6 +65,9 @@ public partial class PvpPage : Control
         if (_pvp is ServerPvpService live) live.Loader = loader;
     }
 
+    /// <summary>The match's game closed (any thread): back to the lobby, which gathers again.</summary>
+    public void MatchOver() => Callable.From(() => { if (_pvp.Stage == PvpStage.Loading) _pvp.CancelLoad(); }).CallDeferred();
+
     IPvpService MakeService()
     {
         var (name, tier, level) = LocalIdentity();

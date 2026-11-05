@@ -48,6 +48,8 @@ public partial class LauncherRoot
         {
             while (RunningGame() == Game.Ds3) await Task.Delay(2000);
             finished();
+            // The match's game is gone: the lobby gathers again.
+            _pvpPage?.MatchOver();
         });
     }
 

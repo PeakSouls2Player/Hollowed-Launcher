@@ -230,4 +230,30 @@ public sealed class PvpServerTests : IDisposable
         Assert.Equal(12345, pong?.Sent);
         Assert.Equal(2, pong?.Online);
     }
+
+    [Fact]
+    public async Task Return_AfterAMatch_GathersTheSameSeatsAgain()
+    {
+        var a = await Connect(A);
+        var b = await Connect(B);
+        await a.Send(new PvpCommand(PvpCommandKind.Create, Loadout: Own(), Rules: new PvpRules(Arena: "ds3-pontiff")));
+        var code = (await a.Lobby(_ => true)).Code;
+        await b.Send(new PvpCommand(PvpCommandKind.Join, Code: code, Loadout: Own()));
+        await b.Lobby(l => l.Seats.Count == 2);
+        await b.Send(new PvpCommand(PvpCommandKind.Ready, Ready: true));
+        await a.Lobby(l => l.Seats.All(s => s.Ready));
+        await a.Send(new PvpCommand(PvpCommandKind.Start));
+        Assert.NotNull(await b.Next(i => i.Event is { Kind: PvpEventKind.MatchStart }));
+
+        // A guest's game closes first: the room gathers, the guest has to ready up again, and the host can start again later.
+        await b.Send(new PvpCommand(PvpCommandKind.Return));
+        var back = await a.Lobby(l => l.Phase == PvpPhase.Gathering);
+        Assert.Equal([A, B], back.Seats.Select(s => s.SteamId));
+        Assert.False(back.Seats[1].Ready);
+        Assert.True(back.Seats[0].Ready);
+
+        var c = await Connect(C);
+        await c.Send(new PvpCommand(PvpCommandKind.Join, Code: code, Loadout: Own()));
+        Assert.Equal(3, (await c.Lobby(l => l.Seats.Count == 3)).Seats.Count);
+    }
 }

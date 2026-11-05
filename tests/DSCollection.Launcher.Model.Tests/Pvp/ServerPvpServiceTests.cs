@@ -170,4 +170,26 @@ public sealed class ServerPvpServiceTests : IDisposable
         Assert.Equal(MatchLoadStep.Joining, b.Load!.Step);
         Assert.Equal("Joining isn't built yet.", b.Load.Problem);
     }
+
+    [Fact]
+    public async Task Backing_out_of_a_match_brings_both_players_back_to_the_lobby()
+    {
+        var host = await Player(A, "Host");
+        var guest = await Player(B, "Guest");
+        host.CreateLobby(new LobbySettings { ModeId = "duel", ArenaId = "ds3-high-wall" }, Loadout.Own);
+        await Until(() => host.Lobby != null);
+        guest.JoinLobby(host.Lobby!.Code, Loadout.Own);
+        await Until(() => host.Lobby?.Players.Count == 2);
+        guest.SetReady(true);
+        await Until(() => host.Lobby?.StartBlocker() is null);
+        host.Start();
+        await Until(() => host.Stage == PvpStage.Loading && guest.Stage == PvpStage.Loading);
+
+        guest.CancelLoad();
+        await Until(() => host.Stage == PvpStage.InLobby && guest.Stage == PvpStage.InLobby);
+        Assert.Null(host.Match);
+        Assert.Equal(LobbyPhase.Gathering, host.Lobby!.Phase);
+        Assert.False(host.Lobby.Players.Single(p => p.Id == B).Ready);
+        Assert.Equal(2, guest.Lobby!.Players.Count);
+    }
 }

@@ -121,9 +121,15 @@ public sealed class ServerPvpService : IPvpService
             {
                 case PvpEventKind.Lobby when e.Lobby is { } state:
                     _state = state;
+                    // The room gathers again (a match ended or was backed out of): the loading screen gives way to the lobby.
+                    if (Stage == PvpStage.Loading && state.Phase == PvpPhase.Gathering)
+                    {
+                        Load = null; Match = null;
+                        Interlocked.Exchange(ref _loadCts, null)?.Cancel();
+                    }
                     RebuildLobby();
                     Search = null;
-                    if (Stage != PvpStage.Loading) Stage = PvpStage.InLobby;
+                    if (Stage != PvpStage.Loading || Load is null) Stage = PvpStage.InLobby;
                     Notice = null;
                     break;
                 case PvpEventKind.Left:
@@ -289,11 +295,18 @@ public sealed class ServerPvpService : IPvpService
 
     public void Start() => Send(new PvpCommand(PvpCommandKind.Start));
 
-    /// <summary>Until the server has a way back from a started match, backing out leaves the lobby.</summary>
+    /// <summary>Backing out of a match, or the match's game closing: the room gathers again with the same seats.</summary>
     public void CancelLoad()
     {
         Interlocked.Exchange(ref _loadCts, null)?.Cancel();
-        LeaveLobby();
+        lock (_gate)
+        {
+            if (_state is null) return;
+            Load = null; Match = null;
+            if (Stage == PvpStage.Loading) Stage = PvpStage.InLobby;
+        }
+        Send(new PvpCommand(PvpCommandKind.Return));
+        Changed?.Invoke();
     }
 
     async Task RunLoaderAsync(IMatchLoader loader, MatchPlan plan, string matchId)

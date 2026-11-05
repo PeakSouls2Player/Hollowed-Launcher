@@ -194,6 +194,15 @@ public sealed class PvpHub(Store store, TimeProvider clock, ServerSettings setti
                     r.CountdownEnds = clock.GetUtcNow().AddSeconds(settings.PvpCountdownSeconds);
                     changed = r;
                     break;
+                case PvpCommandKind.Return when Mine(me) is { } r:
+                    if (r.Phase == PvpPhase.Gathering) { changed = r; break; }
+                    if (r.Phase == PvpPhase.Countdown && !IsHost(r, me)) { error = "Only the host can stop the countdown."; break; }
+                    // Back from a match (or a countdown the host stops): same seats, a fresh ready-up, the arena picked again.
+                    r.Phase = PvpPhase.Gathering;
+                    r.Arena = null;
+                    for (int i = 0; i < r.Seats.Count; i++) r.Seats[i] = r.Seats[i] with { Ready = r.Seats[i].Host };
+                    changed = r;
+                    break;
                 default:
                     error = "That command needs a lobby, or is missing a field.";
                     break;
