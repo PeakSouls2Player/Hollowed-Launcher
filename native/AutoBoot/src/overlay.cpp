@@ -1426,6 +1426,17 @@ static bool NobodyAtThePc() {
 // (GetDeviceData), which only a real event fills. Returns false when it could not send (then the state path runs).
 static bool GameKeyEvent(WORD vk, DWORD holdMs = 100) {
     if (g_game != GameId::Dsr) return false;
+    // A console another program flashes up (the test stage's explorer-started copy .cmd: dba910e run 2026-11-05 16:50,
+    // Windows Terminal in front for ~150 ms) moves the last-input time and shuts the gate for 10 s; the child page's two
+    // keys then went to the state path and the menu never opened. So, as DsrKey does, wait up to 40 s for it to open.
+    auto gateOpen = [] {
+        HWND f = embed::RealForegroundWindow();
+        return f && GetAncestor(f, GA_ROOT) == GetAncestor(g_hwnd, GA_ROOT) && NobodyAtThePc();
+    };
+    if (!gateOpen()) {
+        Log("overlay: selftest key vk 0x%02x: waits for the gate (another window in front, or input not ours in the last 10 s)", vk);
+        WaitUntil(gateOpen, 40000);
+    }
     HWND fg = embed::RealForegroundWindow();
     if (!fg || GetAncestor(fg, GA_ROOT) != GetAncestor(g_hwnd, GA_ROOT) || !NobodyAtThePc()) {
         Log("overlay: selftest key vk 0x%02x: no key event (real foreground %p, game %p, nobody at the PC %d); state path", vk, fg,
