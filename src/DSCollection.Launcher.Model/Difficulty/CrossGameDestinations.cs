@@ -45,14 +45,16 @@ public static class CrossGameDestinations
                 MenuStyleDirectory = menuStyleDir,
             };
 
-    /// <summary>The verdict on a picked bonfire: the bonfire to warp to, or why the trip lands at the last bonfire instead.</summary>
-    public sealed record Pick(BonfireTier? Bonfire, string? Fallback);
-
     /// <summary>
-    /// The bonfire a <c>travel &lt;game&gt; &lt;id&gt;</c> asks for. It is warped to only when the table knows it, the save
-    /// has it lit and the boot can warp there (DS3 needs its lit flag); otherwise the game continues at the last bonfire
-    /// and <see cref="Pick.Fallback"/> says why, for the player.
+    /// The verdict on a picked bonfire: the bonfire to warp to; or, when <see cref="Refused"/>, why there is no trip at all
+    /// (the player stays in the game they are in, the overlay shows <see cref="Fallback"/>); or neither (no bonfire was
+    /// picked: the trip goes to the target's last bonfire).
     /// </summary>
+    public sealed record Pick(BonfireTier? Bonfire, string? Fallback)
+    {
+        public bool Refused => Bonfire == null && Fallback != null;
+    }
+
     /// <summary>
     /// Whether a pick that <see cref="Resolve"/> found lit in the save boots with no lit check in the game
     /// (BonfireBoot.LitFromSave). Never by default: every game's own check is right (2026-11-05: DS2's "level 0" for Far
@@ -63,17 +65,23 @@ public static class CrossGameDestinations
     public static bool BootsWithoutLitCheck(Game game, string? overrideValue) =>
         overrideValue == "1" && game is Game.Ds2 or Game.Dsr;
 
+    /// <summary>
+    /// The bonfire a <c>travel &lt;game&gt; &lt;id&gt;</c> asks for. It is warped to only when the table knows it, the save
+    /// has it lit and the boot can warp there (DS3 needs its lit flag); otherwise the pick is <see cref="Pick.Refused"/>:
+    /// no save, no quit, the player stays put and <see cref="Pick.Fallback"/> says why (coordinator 2026-11-05: a refused
+    /// pick must not cost the player their game).
+    /// </summary>
     public static Pick Resolve(TierTable table, Game game, int id, IReadOnlyCollection<int>? lit)
     {
         string realm = GameInfo.Of(game).Short;
         // No bonfire picked: the last bonfire, as any Travel. (DS3's row 0 is Firelink Shrine, so 0 is a bonfire there.)
         if (id < 0 || id == 0 && game != Game.Ds3) return new Pick(null, null);
         if (table.Bonfires.FirstOrDefault(b => b.Game == game && b.Id == id) is not { } bonfire)
-            return new Pick(null, $"bonfire {id} is not one the Collection knows in {realm}; you continue at your last bonfire");
+            return new Pick(null, $"bonfire {id} is not one the Collection knows in {realm}; you stay where you are");
         if (lit != null && !lit.Contains(id))
-            return new Pick(null, $"{bonfire.Name} is not lit for this character; you continue at your last bonfire");
+            return new Pick(null, $"{bonfire.Name} is not lit for this character; you stay where you are");
         if (game == Game.Ds3 && bonfire.LitFlag == null)
-            return new Pick(null, $"{bonfire.Name} cannot be warped to by the boot; you continue at your last bonfire");
+            return new Pick(null, $"{bonfire.Name} cannot be warped to by the boot; you stay where you are");
         return new Pick(bonfire, null);
     }
 }
