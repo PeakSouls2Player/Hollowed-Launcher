@@ -746,7 +746,8 @@ public partial class LauncherRoot : Control
     static bool AutomatedRun =>
         System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } || System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT") is { Length: > 0 };
 
-    async Task TravelAsync(Game game)
+    /// <param name="fromGame">The game's own Travel menu asked over the overlay pipe (the player picked it in the game).</param>
+    async Task TravelAsync(Game game, bool fromGame = false)
     {
         if (_launching) return;
         // A curtain is up (a trip's, or the way back from a game still lifting): a key or pad press that reaches a
@@ -762,8 +763,9 @@ public partial class LauncherRoot : Control
             return;
         }
         // A game plays inside the launcher and its pages are not up over it: nothing the player sees asked for a trip.
-        // (Pad input reaches the launcher whatever has the focus; during the boot nothing swallows it yet.)
-        if (!_inGame && (Embedded || _embedWatching))
+        // (Pad input reaches the launcher whatever has the focus; during the boot nothing swallows it yet.) A pick in the
+        // game's own Travel menu did come from the player, so it goes.
+        if (!fromGame && !_inGame && (Embedded || _embedWatching))
         {
             GD.Print($"Travel to {game} ignored: {_embedGame} is playing inside the launcher and the launcher is not up over it.");
             return;

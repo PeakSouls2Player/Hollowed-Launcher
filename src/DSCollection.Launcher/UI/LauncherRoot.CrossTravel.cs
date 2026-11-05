@@ -77,7 +77,7 @@ public partial class LauncherRoot
                 _ = _overlay?.SendAsync(OverlayProtocol.Toast(char.ToUpperInvariant(why[0]) + why[1..]));
             }
         }
-        _ = TravelAsync(travel.Game);
+        _ = TravelAsync(travel.Game, fromGame: true);
     }
 
     /// <summary>
