@@ -1095,6 +1095,33 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
 
     // ------------------------------------------------------------------ (e) invalid plans and inputs
 
+    /// <summary>GearPort's weapon and armour ports (data/items/gear-ports.tsv) are written only with AllowModIds, with their
+    /// template row's table facts (DS3 Lothric Knight Sword 7006000 from Long Sword; Fallen Knight Helm 8000000 from Brass Helm),
+    /// and read back as the same ids.</summary>
+    [DsrSavesFact]
+    public void GearPortsAreWrittenOnlyWithModIds()
+    {
+        var (label, path, slot) = Slots().First();
+        var c0 = DsrIndep.Open(File.ReadAllBytes(path))[slot - 1].Plain;
+        var (held, _) = Identity(c0);
+        var plan = new WritePlan { Game = Game.Dsr, Slot = slot, Items =
+            [.. held, new(ItemCategory.Weapon, 7006000, 1, 3), new(ItemCategory.Weapon, 7006800, 1, 2, "Fire"), new(ItemCategory.Armor, 8000000, 1)] };
+        var refused = _w.Write(path, Out("gp-refused"), plan);
+        Assert.False(refused.Ok);
+        Assert.Contains(refused.Problems, p => p.Contains("GearPort port"));
+
+        var w = new DsrSaveWriter(fx.Names, new DsrWriterOptions { AllowUnconfirmedLastPlayed = true, AllowModIds = true });
+        Assert.False(w.Write(path, Out("gp-armour-level"), plan with { Items = [.. held, new(ItemCategory.Armor, 8000000, 1, 1)] }).Ok);
+        var o = Out("gp");
+        var res = w.Write(path, o, plan);
+        Assert.True(res.Ok, string.Join(" | ", res.Problems));
+        var items = _reader.Read(o).Single(ch => ch.Slot == slot).Inventory;
+        Assert.Contains(items, i => i.Category == ItemCategory.Weapon && i.Id == 7006000 && i.Upgrade == 3);
+        Assert.Contains(items, i => i.Category == ItemCategory.Weapon && i.Id == 7006800 && i.Upgrade == 2);
+        Assert.Contains(items, i => i.Category == ItemCategory.Armor && i.Id == 8000000);
+        log.WriteLine($"{label} slot {slot}: GearPort ports written and read back");
+    }
+
     [DsrSavesFact]
     public void InvalidPlansAreRefusedAndWriteNothing()
     {

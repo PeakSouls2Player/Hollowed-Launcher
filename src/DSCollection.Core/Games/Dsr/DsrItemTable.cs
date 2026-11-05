@@ -1,3 +1,4 @@
+using DSCollection.Core.Model;
 namespace DSCollection.Core.Games.Dsr;
 
 /// <summary>
@@ -27,7 +28,11 @@ internal static class DsrItemTable
 
     public static IReadOnlyDictionary<(int Type, int Id), Row> Rows => _rows ??= Parse();
 
-    public static Row? Find(int type, int id) => Rows.TryGetValue((type, id), out var r) ? r : null;
+    public static Row? Find(int type, int id) =>
+        Rows.TryGetValue((type, id), out var r) ? r
+        // A GearPort armour port (data/items/gear-ports.tsv) shares its DSR template row's facts.
+        : type == 1 && Migration.GearPorts.Get(Game.Dsr, id) is { IsArmor: true, Template: > 0 } p && Rows.TryGetValue((1, p.Template - p.Template % 1000), out var t) ? t with { Id = id }
+        : null;
 
     static Dictionary<int, Row>? _blocks;
 
@@ -41,6 +46,9 @@ internal static class DsrItemTable
     {
         int b = weaponRow - weaponRow % 1000;
         if (Find(0, b) is { } r) return r;
+        // A GearPort weapon port (data/items/gear-ports.tsv): the facts of the DSR row it was cloned from.
+        if (Migration.GearPorts.WeaponFamily(Game.Dsr, b) is { Template: > 0 } p && p.Template - p.Template % 1000 != b)
+            return FindWeaponFamily(p.Template) is { } t ? t with { Id = b } : null;
         _blocks ??= Rows.Values.Where(x => x.Type == 0 && !x.Ammo).GroupBy(x => x.Id - x.Id % 1000).Where(g => g.Count() == 1)
             .ToDictionary(g => g.Key, g => g.First());
         return _blocks.TryGetValue(b, out var v) ? v : null;

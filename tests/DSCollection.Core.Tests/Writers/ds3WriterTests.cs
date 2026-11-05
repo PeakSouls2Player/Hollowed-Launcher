@@ -1237,6 +1237,33 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
         AssertAll(fails, runs);
     }
 
+    [Ds3SavesFact]
+    public void Gear_Ports_With_Mod_Ids_Only()
+    {
+        // GearPort's DS1 -> DS3 ports (data/items/gear-ports.tsv), rows of the Bonfire Collection build: Ghost Blade 60000000
+        // and Paladin Gauntlets 110002000 (piece from the thousands digit).
+        var fails = new List<string>();
+        int runs = 0;
+        foreach (var (save, path, slot) in Slots().Take(2))
+        {
+            var cur = Current(Read(path, slot));
+            var items = cur.Append(new PlannedItem(ItemCategory.Weapon, 60000000, 1, 3)).Append(new PlannedItem(ItemCategory.Armor, 110002000, 1)).ToList();
+            var plan = new WritePlan { Game = Game.Ds3, Slot = slot, Items = items };
+            var (r, f) = Run(path, plan, "gear-port", new Ds3WriterOptions { AllowModIds = true });
+            runs++;
+            fails.AddRange(f.Select(x => $"{save} s{slot} gear port: {x}"));
+            if (r.Ok)
+            {
+                var back = Read(r.OutputPath, slot).Inventory;
+                if (!back.Any(i => i.Category == ItemCategory.Weapon && i.Id == 60000003)) fails.Add($"{save} s{slot}: Ghost Blade +3 not read back");
+                if (!back.Any(i => i.Category == ItemCategory.Armor && i.Id == 110002000)) fails.Add($"{save} s{slot}: Paladin Gauntlets not read back");
+            }
+            if (new Ds3SaveWriter(fx.Names, new Ds3WriterOptions { AllowModIds = false }).Write(path, Out("nogear"), plan).Ok)
+                fails.Add($"{save} s{slot}: a gear port was written without mod ids");
+        }
+        AssertAll(fails, runs);
+    }
+
     [Fact]
     public void Attuned_Is_Refused_By_The_Dsr_Writer_And_A_Ds3_Id_By_The_Ds2_Writer()
     {
