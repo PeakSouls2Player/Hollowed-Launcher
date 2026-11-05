@@ -25,6 +25,7 @@ namespace photo {
 
 struct Settings {
     bool enabled = true;
+    bool selfTest = false;  // [photo] self_test=1: once in the world, photo mode by itself, a shot per filter, no input sent
     UINT hotkey = VK_F9;
     std::wstring dir;  // the gallery root; one folder per game under it
 };
@@ -63,6 +64,7 @@ void LoadSettings(GameId game) {
     g_settings.enabled = GetPrivateProfileIntW(L"photo", L"enabled", 1, ini.c_str()) != 0;
     g_settings.hotkey = ParseKey(IniW(L"hotkey", L"F9"));
     g_settings.dir = IniW(L"dir", L"");
+    g_settings.selfTest = GetPrivateProfileIntW(L"photo", L"self_test", 0, ini.c_str()) != 0;
     if (g_settings.dir.empty()) g_settings.dir = DefaultDir();
     std::string dir(g_settings.dir.begin(), g_settings.dir.end());
     Log("photo: %s, hotkey vk 0x%X, gallery %s", g_settings.enabled ? "on" : "off", g_settings.hotkey, dir.c_str());
@@ -243,7 +245,55 @@ static bool Pressed(int vk, bool focus) {
     return edge;
 }
 
+// The self-test: 8 s after the world comes up, photo mode on, then a shot with Natural, Noir + vignette, Ember and
+// Ashen at half strength, 1.5 s apart, then off. The log says "photo: self-test ..." and each shot is "photo: saved".
+// No key or button is sent: the game is driven by nothing but its own frames. Frames counted while on prove the world
+// kept running.
+static ULONGLONG g_worldSince = 0;
+static int g_testStep = -1;  // -1 not started, 99 done
+static ULONGLONG g_testAt = 0;
+static unsigned long long g_testFrames = 0;
+
+static void SelfTest(bool inWorld) {
+    ULONGLONG now = GetTickCount64();
+    if (!inWorld) { g_worldSince = 0; return; }
+    if (!g_worldSince) g_worldSince = now;
+    if (g_testStep == 99) return;
+    if (g_active) g_testFrames++;
+    struct Shot { int filter; float strength; bool vignette; };
+    static const Shot shots[] = {{0, 1.0f, false}, {3, 1.0f, true}, {5, 1.0f, false}, {1, 0.5f, false}};
+    const int n = static_cast<int>(sizeof(shots) / sizeof(shots[0]));
+    if (g_testStep == -1) {
+        if (now - g_worldSince < 8000) return;
+        Log("photo: self-test: start");
+        SetActive(true, "self-test");
+        g_testStep = 0;
+        g_testAt = now + 1000;
+        return;
+    }
+    if (now < g_testAt) return;
+    if (g_testStep < n) {
+        g_filter = shots[g_testStep].filter;
+        g_strength = shots[g_testStep].strength;
+        g_vignette = shots[g_testStep].vignette;
+        g_shotCountdown = 3;  // the filter shows for a frame or two first
+        Log("photo: self-test: shot %d (%s, %d%%%s)", g_testStep + 1, kFilters[g_filter].c_str(),
+            static_cast<int>(g_strength * 100), g_vignette ? ", vignette" : "");
+        g_testStep++;
+        g_testAt = now + 1500;
+        return;
+    }
+    SetActive(false, "self-test");
+    g_filter = 0;
+    g_strength = 1.0f;
+    g_vignette = false;
+    Log("photo: self-test: done, %llu frames presented while on (the game kept running: %s)", g_testFrames,
+        g_testFrames > 60 ? "yes" : "NO");
+    g_testStep = 99;
+}
+
 void HandleInput(bool focus, bool inWorld, bool blocked) {
+    if (g_settings.selfTest && g_settings.enabled && !blocked) SelfTest(inWorld);
     if (g_releaseWhenIdle && !g_active && !InputStillHeld()) {
         g_releaseWhenIdle = false;
         gamegate::SetClosed(false);
