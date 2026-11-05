@@ -137,6 +137,13 @@ static std::atomic<int> g_selectTab{-1};              // the self-test picks pan
 static std::atomic<bool> g_launcherShown{false};   // open, and the launcher window is the overlay
 static std::atomic<bool> g_launcherTookFocus{false};
 static ULONGLONG g_launcherShownAt = 0;
+static ULONGLONG g_launcherGoneSince = 0;  // up as the overlay, and nothing has had the real foreground since then
+// A launcher that did not come up is tried again on a later open, not forgotten for the session (codex-links run
+// 2026-11-05: one "did not come up" sent every later F1 and View in Codex to the built-in panel). Until then: the panel.
+static std::atomic<ULONGLONG> g_launcherRetryAt{0};
+// The linked launcher's process, kept from the pipe loop: while the built-in panel is up and the launcher has the
+// foreground (it raised itself for a Codex link), F1 and Esc still close the panel.
+static std::atomic<unsigned long> g_launcherPidSeen{0};
 // DSR and DS2: no built-in panel yet (its game calls are DS3's), only the launcher over the game
 // (Play inside the launcher). Opening does nothing when the launcher cannot be the overlay.
 static bool g_launcherOnly = false;
@@ -432,8 +439,19 @@ static bool UseLauncher(unsigned long* pid) {
     if (g_config.mode == "panel" || !pipe::Connected() || g_windowed != 1 || !g_hwnd) return false;
     std::lock_guard<std::mutex> lock(g_modelMutex);
     if (!g_model || !g_model->LauncherOverlay()) return false;
+    if (GetTickCount64() < g_launcherRetryAt.load()) return false;
     *pid = g_model->LauncherPid();
     return true;
+}
+
+// The real foreground belongs to the linked launcher.
+static bool LauncherHasForeground() {
+    unsigned long launcher = g_launcherPidSeen.load();
+    HWND fg = embed::RealForegroundWindow();
+    if (!launcher || !fg) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return pid == launcher;
 }
 
 static void SetOpen(bool open) {
@@ -464,6 +482,7 @@ static void SetOpen(bool open) {
         GetWindowRect(g_hwnd, &r);
         g_launcherTookFocus = false;
         g_launcherShownAt = GetTickCount64();
+        g_launcherGoneSince = 0;
         g_launcherShown = true;
         // The launcher shows the running game behind its pages (embed.h), adopted or as a window over it.
         embed::SetLiveFrameWanted(true);
@@ -690,7 +709,8 @@ static std::atomic<bool> g_learnRequest{false};  // set on the render thread, do
 static WORD g_lastPadButtons = 0;
 
 static void HandleToggles() {
-    bool focus = keyboard::GameHasFocus();
+    // The built-in panel up and the launcher in front (a Codex link raised it): the keys that close the panel still count.
+    bool focus = keyboard::GameHasFocus() || (g_open && LauncherHasForeground());
     bool hotkey = focus && (GetAsyncKeyState(static_cast<int>(g_config.hotkey)) & 0x8000);
     bool hotkeyEdge = hotkey && !g_lastHotkey;
     g_lastHotkey = hotkey;
@@ -902,6 +922,9 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             // The launcher has the foreground while it is the overlay. Coming back to the game
             // (alt-tab, a click past the launcher) closes it; so does a launcher that never shows.
             HWND fg = GetForegroundWindow();
+            ULONGLONG nowMs = GetTickCount64();
+            if (fg || embed::RealForegroundWindow()) g_launcherGoneSince = 0;
+            else if (!g_launcherGoneSince) g_launcherGoneSince = nowMs;
             if (fg && fg != g_hwnd) g_launcherTookFocus = true;
             // Only the game window itself counts: a NULL foreground (nothing active, mid-switch) is not the game coming back
             // (DS2 slot 2026-11-04: closed with "real foreground 0000000000000000").
@@ -911,8 +934,17 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     embed::FocusInGame() ? ", keyboard in the adopted game" : "");
                 SetOpen(false);
             }
-            else if (GetTickCount64() - g_launcherShownAt > 3000) {
-                Log("overlay: the launcher did not come up; %s", g_launcherOnly ? "closed" : "using the built-in panel");
+            // The launcher came up and then let go of the screen without a word (it hid or minimised itself; codex-links
+            // run 2026-11-05: its automated-run Travel skip). Nothing has the foreground: back to the game, as from Back to
+            // game. The launcher stays the overlay for the next F1.
+            else if (g_launcherTookFocus && g_launcherGoneSince && nowMs - g_launcherGoneSince > 3000) {
+                Log("overlay: the launcher let go of the screen without closing; back to the game");
+                SetOpen(false);
+            }
+            // Never in front at all: it did not come up. Only before it took the foreground; after that a NULL foreground
+            // is the case above, not this one.
+            else if (!g_launcherTookFocus && nowMs - g_launcherShownAt > 3000) {
+                Log("overlay: the launcher did not come up; %s", g_launcherOnly ? "closed" : "using the built-in panel, the launcher again in 20 s");
                 g_launcherShown = false;
                 embed::SetLiveFrameWanted(false);
                 if (embed::Adopted(g_hwnd) && !embed::IsEmbedded(g_hwnd)) embed::Park(g_hwnd, false);
@@ -924,10 +956,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     g_launcherTookFocus = false;
                     if (GetForegroundWindow() != g_hwnd && !embed::IsEmbedded(g_hwnd)) SetForegroundWindow(g_hwnd);
                 } else {
-                    {
-                        std::lock_guard<std::mutex> lock(g_modelMutex);
-                        if (g_model) g_model->ForgetLauncher();
-                    }
+                    g_launcherRetryAt = nowMs + 20000;
                     g_open = false;
                     SetOpen(true);
                 }
@@ -1958,6 +1987,7 @@ DWORD WINAPI Run(LPVOID) {
         {
             std::lock_guard<std::mutex> lock(g_modelMutex);
             if (!linked) model.ForgetLauncher();
+            g_launcherPidSeen = model.LauncherPid();
             closeRequest = model.TakeCloseRequest();
         }
         // "Back to game" in the launcher, or the launcher went away while it was the overlay.
