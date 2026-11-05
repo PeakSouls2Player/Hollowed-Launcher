@@ -774,7 +774,10 @@ void DsrTick(GameId game, ULONGLONG now) {
         if (t) Log("codex link: npc talk menu open (%s at %p)", kDsrTalk, reinterpret_cast<void*>(t));
         else Log("codex link: npc talk menu closed%s", speaker ? "; npc latch cleared" : "");
         talk = t;
-        if (!t) speaker = nullptr;
+        if (!t) {
+            speaker = nullptr;
+            lastLine = -1;  // the next talk logs its first line again
+        }
     }
     int32_t line = DsrLine();
     std::vector<int32_t> list = DsrList();
@@ -792,7 +795,6 @@ void DsrTick(GameId game, ULONGLONG now) {
             Log("codex link: npc latch \"%s\" (line %d)", s, line);
         }
     }
-    if (!t && !talking) lastLine = -1;
     if (talking && list != lastList) {
         std::string items;
         for (int32_t id : list)
