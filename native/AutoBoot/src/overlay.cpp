@@ -218,7 +218,27 @@ static bool InEntry(LPARAM lp) {
     return x >= g_entryLeft && x < g_entryRight && y >= g_entryTop && y < g_entryBottom;
 }
 
+// The key of a raw keyboard input message, 0 for anything else.
+static int RawInputKey(LPARAM lp) {
+    RAWINPUT raw{};
+    UINT size = sizeof(raw);
+    if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lp), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == static_cast<UINT>(-1))
+        return 0;
+    return raw.header.dwType == RIM_TYPEKEYBOARD ? raw.data.keyboard.VKey : 0;
+}
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    // The cross-game travel pages' keys never reach the game (travel_tabs.h SwallowKey): DSR takes real key events
+    // through its window, so holding back its DirectInput reads is not enough.
+    if (travel_tabs::Showing()) {
+        if ((msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP || msg == WM_CHAR) &&
+            travel_tabs::SwallowKey(msg == WM_CHAR ? VkKeyScanW(static_cast<WCHAR>(wp)) & 0xFF : static_cast<int>(wp)))
+            return 0;
+        if (msg == WM_INPUT) {
+            int key = RawInputKey(lp);
+            if (key && travel_tabs::SwallowKey(key)) return DefWindowProcW(hwnd, msg, wp, lp);
+        }
+    }
     if (g_entryShown && !g_open && (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK) && InEntry(lp)) {
         // The game's menu must not take the click too.
         if (msg == WM_LBUTTONDOWN) g_entryClicked = true;

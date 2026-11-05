@@ -46,8 +46,8 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
         if (header) menu_style::Draw(dl, *header, s0, s1, scale);
         else plate::Panel(dl, g, s0, s1, scale);
         const float cy = (s0.y + s1.y) * 0.5f;
-        Centred(dl, font, small, s0.x, s0.x + hintW, cy, dim, "LB / Q");
-        Centred(dl, font, small, s1.x - hintW, s1.x, cy, dim, "RB / E");
+        Centred(dl, font, small, s0.x, s0.x + hintW, cy, dim, ("LB / " + v.prevKey).c_str());
+        Centred(dl, font, small, s1.x - hintW, s1.x, cy, dim, ("RB / " + v.nextKey).c_str());
         const char* games[3] = {"dsr", "ds2", "ds3"};
         const float tabW = (s1.x - s0.x - hintW * 2) / 3;
         for (int i = 0; i < 3; i++) {

@@ -1,6 +1,7 @@
 // Tests the DS1 / DS2 / DS3 travel pages without Windows:
 //   clang++ -std=c++17 -Isrc test/travel_tabs_test.cpp src/travel_tabs_model.cpp src/overlay_model.cpp -o tt && ./tt
 // (exit code 0 = pass)
+#include <algorithm>
 #include <cstdio>
 
 #include "travel_tabs_model.h"
@@ -104,6 +105,23 @@ int main() {
     none.Step(+1);
     none.Move(+1, empty);
     CHECK(none.Rows(empty).empty() && none.Selected() == -1 && none.Pick(empty).empty());
+
+    // Keyboard paging keys: never a key the game itself uses (2026-11-05: Q / E were DSR's back and interact / confirm).
+    for (const char* game : {"dsr", "ds2", "ds3"}) {
+        PageKeys k = DefaultPageKeys(game);
+        const auto& used = DefaultGameKeys(game);
+        CHECK(k.prev && k.next && k.prev != k.next);
+        CHECK(std::find(used.begin(), used.end(), k.prev) == used.end());
+        CHECK(std::find(used.begin(), used.end(), k.next) == used.end());
+        CHECK(std::find(used.begin(), used.end(), 'Q') != used.end());  // the old keys are the game's
+        CHECK(std::find(used.begin(), used.end(), 'E') != used.end());
+    }
+    CHECK(KeyCaption(DefaultPageKeys("dsr").prev) == "[" && KeyCaption(DefaultPageKeys("dsr").next) == "]");
+    PageKeys parsed;
+    CHECK(ParsePageKeys("pageup pagedown", parsed) && KeyCaption(parsed.prev) == "PgUp" && KeyCaption(parsed.next) == "PgDn");
+    CHECK(ParsePageKeys("[,]", parsed) && parsed.prev == DefaultPageKeys("ds3").prev);
+    CHECK(ParsePageKeys("F5 f6", parsed) && KeyCaption(parsed.next) == "F6");
+    CHECK(!ParsePageKeys("[", parsed) && !ParsePageKeys("x x", parsed) && !ParsePageKeys("nope ]", parsed));
 
     if (g_failed == 0) std::printf("travel_tabs: all checks passed\n");
     return g_failed == 0 ? 0 : 1;

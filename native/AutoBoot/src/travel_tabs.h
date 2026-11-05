@@ -3,8 +3,9 @@
 // drawing around travel_tabs_model.h (the tested model). Cross-game travel: docs/research/cross-travel-tabs.md.
 //
 // The tab strip sits on the top edge of the game's travel list; another game's page covers the list area and takes the
-// menu input (LB/RB or Q/E: pages; up/down; A or Enter: travel; B or Esc: back to the game's own page). The game is
-// never paused: while another game's page shows, its pad and keyboard reads see nothing (xinput / gamegate).
+// menu input (LB/RB or the page keys, [ and ] by default and never a key the game uses: pages; up/down; A or Enter:
+// travel; B or Esc: back to the game's own page). The game is never paused: while another game's page shows, its pad and
+// keyboard reads see nothing (xinput / gamegate) and its window gets none of our keys (SwallowKey).
 #include <windows.h>
 
 #include "entry_plate.h"
@@ -28,6 +29,10 @@ void Draw(const overlay::Model& model, const plate::Fonts& fonts, float scale, I
 
 // The tabs are up (the gate passed this frame). Any thread.
 bool Showing();
+// The game's window thread (overlay.cpp WndProc), for every key message and raw keyboard input: true when the game
+// must not see this key now. While the tabs show: the page keys; while another game's page has the menu input: also
+// up, down, Enter and Esc. Real key events reach DSR through its window, not only through the reads gamegate holds back.
+bool SwallowKey(int vk);
 // The page shown ("dsr", "ds2", "ds3"). Any thread (for the self-test).
 std::string PageGame();
 
