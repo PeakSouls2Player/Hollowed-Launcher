@@ -99,6 +99,9 @@ public partial class PlannerPage : Control
         _worlds.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(_worlds);
         body.AddChild(scroll);
+        // DSC_PLANNER_SCROLL=end: the results column scrolled to its end (the gather list) once laid out, for screenshots.
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PLANNER_SCROLL") == "end")
+            GetTree().CreateTimer(3.0).Timeout += () => { if (IsInstanceValid(scroll)) scroll.ScrollVertical = (int)scroll.GetVScrollBar().MaxValue; };
 
         if (_roster != null) _roster.Changed += OnRosterChanged;
         // Icons asked for before the DS3 catalog finished loading came back as 3D renders: ask again for the game's own.
