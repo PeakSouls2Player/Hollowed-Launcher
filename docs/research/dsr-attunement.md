@@ -127,3 +127,17 @@ DSRW_KIT and skip without it).
 
 Left: the Attune Magic id filter (a runtime patch in dscboot so players can attune ports at a bonfire); casting a pyromancy
 and a miracle from a writer-made save (left-hand and spell-switch keys from DSR's key config).
+
+## 2026-11-05: kit boot p13, the writer round-trip
+
+| Finding | Evidence | Label |
+|---|---|---|
+| A save whose attunement was written by this writer (98c649e; Attuned = 4990, 5990, 3000) loaded with the three attuned at full uses 4 / 6 / 30 | p13 shots 02, 03 | OBSERVED |
+| Floating Chaos (pyromancy, left hand: right click) cast, uses 4 -> 3; Lightning Arrow (miracle, Talisman via Shift + wheel up, left click) cast, uses 6 -> 5 | p13 shots 38/39, 42/42b | OBSERVED |
+| After the casts and a rest the game wrote (4990, 9) (5990, 15) (3000, 90), +0xE3C4 = 1: X = 3 × remaining uses on a fifth save; +0xE3C4 is the selected pair (the spell switch moved it to Lightning Arrow) | p13 play copy | OBSERVED |
+| DSR key config (keyboard and mouse): right hand left click, left hand right click, switch magic wheel up, switch item wheel down, switch right / left weapon Shift + wheel up / down | p13 shot 21 (Key settings) | OBSERVED |
+| An EquipMtrlSetParam row like every vanilla spell's (row id = spell, materialId01 = spell, 1) does not bring a port or a Soul Arrow copy into Attune Magic's list | p13 shots 03-a..g | OBSERVED |
+| DarkSoulsRemastered.exe (a copy) holds no static table of vanilla spell ids (u16/u32/u64 runs, strides to 64); its 3000 immediates are item switch statements | offline scan | OBSERVED (bounded) |
+
+The menu's filter is still UNKNOWN; tracing its list builder in the exe is the next step. Until then the save writer is the
+way to attune a port.
