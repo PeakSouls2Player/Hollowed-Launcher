@@ -52,6 +52,8 @@ public partial class CharacterCreator : Control
     string? _note;
     int _generation;
     GameCharacter? _previewChar;
+    VBoxContainer _pinned = null!;
+    VBoxContainer? _statsHost;
 
     CharacterView _stage = null!;
     Label _caption = null!, _title = null!, _lede = null!;
@@ -99,6 +101,10 @@ public partial class CharacterCreator : Control
         _body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(_body);
         col.AddChild(scroll);
+        // Under the scroll, always in view: the class step's stats.
+        _pinned = Ui.VBox(0);
+        _pinned.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.AddChild(_pinned);
 
         var foot = Ui.HBox(14);
         _hints = Ui.HBox(18);
@@ -214,6 +220,8 @@ public partial class CharacterCreator : Control
         int at = Array.IndexOf(Steps, step) + 1;
         _caption.Text = $"NEW CHARACTER  ·  STEP {at} OF {Steps.Length}  ·  {Name(step).ToUpperInvariant()}";
         _body.QueueFreeChildren();
+        _pinned.QueueFreeChildren();
+        _statsHost = null;
         _steppers.Clear();
         _nameEdit = null;
         switch (step)
@@ -285,7 +293,7 @@ public partial class CharacterCreator : Control
         foreach (var c in _classes)
         {
             var cls = c;
-            var b = new Button { ThemeTypeVariation = "SlotButton", CustomMinimumSize = new Vector2(0, 70), ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand };
+            var b = new Button { ThemeTypeVariation = "SlotButton", CustomMinimumSize = new Vector2(0, 60), ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand };
             Focusable(b);
             b.SetPressedNoSignal(c.Id == _classId);
             var inner = Ui.HBox(14);
@@ -314,7 +322,8 @@ public partial class CharacterCreator : Control
             b.Pressed += () => { _classId = cls.Id; Next(); };
             _body.AddChild(b);
         }
-        _body.AddChild(new VBoxContainer { Name = "Stats", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _statsHost = new VBoxContainer { Name = "Stats", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _pinned.AddChild(_statsHost);
         StatsPanel();
     }
 
@@ -334,7 +343,7 @@ public partial class CharacterCreator : Control
     /// <summary>The focused class's attributes under the list, the way DS3's creator shows them.</summary>
     void StatsPanel()
     {
-        if (_body.GetNodeOrNull<Control>("Stats") is not { } host) return;
+        if (_statsHost is not { } host || !IsInstanceValid(host)) return;
         foreach (var ch in host.GetChildren()) ch.QueueFree();
         var c = Class;
         var grid = new GridContainer { Columns = 3 };
