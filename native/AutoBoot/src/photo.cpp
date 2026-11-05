@@ -307,7 +307,7 @@ static void SelfTest(bool inWorld) {
         g_filter = 0;
         g_strength = 1.0f;
         g_vignette = false;
-        g_shotCountdown = 3;
+        g_shotCountdown = 40;  // DS3 shows the moved camera a few frames late (photo-freecam.md F22)
         Log("photo: self-test: shot %d (free camera moved up 2, back 3, turned 0.6)", n + 1);
         g_testStep++;
         g_testAt = now + 1500;

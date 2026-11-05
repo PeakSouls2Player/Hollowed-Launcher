@@ -324,13 +324,6 @@ bool Install(GameId game) {
         g_tried = true;
         return ds2::Install();
     }
-    if (game == GameId::Ds3) {
-        // The DS3 hook runs and moves its camera, but the picture does not follow (photo-freecam.md F19, F20): no free
-        // camera in DS3 until the camera the main view really renders from is found. Photo mode hides the option.
-        if (!g_tried) Log("freecam: not available in ds3 yet (the picture does not follow this camera)");
-        g_tried = true;
-        return false;
-    }
     for (const auto& l : kLayouts) {
         if (l.game != game) continue;
         if (!Matches(Exe(l.update), l.prologue, sizeof(l.prologue)) || !Matches(Exe(l.check), l.checkBytes, l.checkLen)) {
