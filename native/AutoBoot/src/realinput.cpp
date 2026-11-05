@@ -13,8 +13,10 @@ namespace {
 std::mutex g_mutex;
 Tracker g_tracker;
 std::atomic<int> g_state{0};  // 0 not started, 1 starting, 2 running, 3 failed
+std::atomic<DWORD> g_hookReal{0}, g_hookInjected{0};  // the hook's last events, for the watch log
 
 void Feed(bool injected, DWORD tick) {
+    (injected ? g_hookInjected : g_hookReal) = tick;
     std::lock_guard<std::mutex> lock(g_mutex);
     g_tracker.OnEvent(injected, tick);
 }
@@ -66,6 +68,79 @@ DWORD WINAPI HookThread(LPVOID) {
     return 0;
 }
 
+// Diagnostics (self-test only, logging only): every change of GetLastInputInfo's tick for 10 minutes, with what could
+// have moved it: the cursor position, the real foreground window and its process, and the hook's last real / injected
+// event. DSR travel runs 2026-11-05: an update 0.5-1.5 s after our key that the hook heard neither as real nor as
+// injected, and not the game's SetCursorPos. Also HID gamepads and joysticks (raw input, usage page 1, usages 4 / 5,
+// RIDEV_INPUTSINK on a message-only window of its own): a pad, or Steam Input's virtual controller, moves
+// GetLastInputInfo too, and the low-level hooks never hear it. Note: a raw input registration is per process; DSR reads
+// its pads through XInput / DirectInput, not raw input, so this takes nothing from the game.
+DWORD g_hidTick = 0;
+wchar_t g_hidName[160] = L"";
+
+LRESULT CALLBACK WatchProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_INPUT) {
+        RAWINPUTHEADER h{};
+        UINT size = sizeof(h);
+        if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lp), RID_HEADER, &h, &size, sizeof(RAWINPUTHEADER)) != static_cast<UINT>(-1) &&
+            h.dwType == RIM_TYPEHID) {
+            g_hidTick = GetTickCount();
+            UINT n = sizeof(g_hidName) / sizeof(g_hidName[0]);
+            if (GetRawInputDeviceInfoW(h.hDevice, RIDI_DEVICENAME, g_hidName, &n) == static_cast<UINT>(-1)) g_hidName[0] = 0;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+DWORD WINAPI WatchThread(LPVOID) {
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = WatchProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"dscboot_realinput_watch";
+    RegisterClassW(&wc);
+    HWND sink = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    RAWINPUTDEVICE rid[2] = {{0x01, 0x04, RIDEV_INPUTSINK, sink}, {0x01, 0x05, RIDEV_INPUTSINK, sink}};
+    bool hid = sink && RegisterRawInputDevices(rid, 2, sizeof(RAWINPUTDEVICE));
+    Log("realinput: watch on (GetLastInputInfo changes, 10 min); HID gamepad / joystick raw input %s",
+        hid ? "registered" : "not registered");
+    DWORD last = 0, start = GetTickCount();
+    POINT lastCursor{};
+    GetCursorPos(&lastCursor);
+    int lines = 0;
+    while (GetTickCount() - start < 600000 && lines < 200) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+        LASTINPUTINFO li{sizeof(li)};
+        if (GetLastInputInfo(&li) && li.dwTime != last) {
+            DWORD nowHid = GetTickCount();
+            if (g_hidTick && nowHid - g_hidTick < 2000)
+                Log("realinput: watch: HID event %lu ms ago from %ls", nowHid - g_hidTick, g_hidName[0] ? g_hidName : L"(unnamed)");
+            last = li.dwTime;
+            POINT p{};
+            GetCursorPos(&p);
+            HWND fg = GetForegroundWindow();
+            DWORD pid = 0;
+            GetWindowThreadProcessId(fg, &pid);
+            DWORD now = GetTickCount();
+            Log("realinput: watch: input tick %lu (%lu ms ago), cursor %ld,%ld%s, foreground %p (pid %lu%s), hook last real %ld ms ago, "
+                "last injected %ld ms ago",
+                li.dwTime, now - li.dwTime, p.x, p.y, (p.x != lastCursor.x || p.y != lastCursor.y) ? " (moved)" : "", fg, pid,
+                pid == GetCurrentProcessId() ? ", the game" : "", g_hookReal ? static_cast<long>(now - g_hookReal) : -1L,
+                g_hookInjected ? static_cast<long>(now - g_hookInjected) : -1L);
+            lastCursor = p;
+            lines++;
+        }
+        Sleep(5);
+    }
+    if (hid) {
+        RAWINPUTDEVICE off[2] = {{0x01, 0x04, RIDEV_REMOVE, nullptr}, {0x01, 0x05, RIDEV_REMOVE, nullptr}};
+        RegisterRawInputDevices(off, 2, sizeof(RAWINPUTDEVICE));
+    }
+    if (sink) DestroyWindow(sink);
+    Log("realinput: watch off");
+    return 0;
+}
+
 }  // namespace
 
 bool Start() {
@@ -77,6 +152,8 @@ bool Start() {
             return false;
         }
         CloseHandle(t);
+        HANDLE w = CreateThread(nullptr, 0, WatchThread, nullptr, 0, nullptr);
+        if (w) CloseHandle(w);
     }
     for (int i = 0; i < 100 && g_state.load() == 1; i++) Sleep(10);
     return g_state.load() == 2;
