@@ -115,6 +115,19 @@ int main() {
     JoystickStats(joyReads, joyFaked);
     Check(joyReads == 6 && joyFaked == 2, "joystick read counts (6 reads, 2 with a fake press)");
 
+    // Buffered reads (GetDeviceData): counted with the events they returned; the gate closed still empties them.
+    struct Item { DWORD ofs, data, time, seq; UINT_PTR app; } buf[8] = {};
+    auto data3 = [](void*, DWORD, void*, DWORD* count, DWORD) -> HRESULT { *count = 3; return S_OK; };
+    DWORD n = 8;
+    FilterData(data3, nullptr, sizeof(Item), buf, &n, 0);
+    SetClosed(true);
+    n = 8;
+    FilterData(data3, nullptr, sizeof(Item), buf, &n, 0);
+    SetClosed(false);
+    unsigned long dataCalls = 0, dataEvents = 0;
+    BufferedStats(dataCalls, dataEvents);
+    Check(dataCalls == 2 && dataEvents == 6 && n == 0, "buffered reads counted (2 calls, 6 events); gate closed hands out none");
+
     printf("%s\n", g_fail ? "RESULT FAIL" : "RESULT PASS");
     return g_fail ? 1 : 0;
 }

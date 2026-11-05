@@ -1309,11 +1309,53 @@ static void GamePadPress(WORD buttons) {
 // real foreground: no SendInput, nothing reaches another program. The self-test's way into DSR's start menu when the
 // fake pad's START does not open it (DSR 2026-11-05, Steam's overlay in the process: START read 30 times a press, no
 // menu), so the plate, the click, L3 and the way back are still tested in the game's real menu.
+// The input tick of the self-test's own last SendInput: GetLastInputInfo counts it too, so a later key may go out
+// although the idle time is short, as long as nothing came after ours.
+static DWORD g_selftestInputTick = 0;
+
+// Nobody else at the PC: no input in the last 10 s that was not the self-test's own last key.
+static bool NobodyAtThePc() {
+    LASTINPUTINFO li{sizeof(li)};
+    if (!GetLastInputInfo(&li)) return false;
+    return li.dwTime == g_selftestInputTick || GetTickCount() - li.dwTime >= 10000;
+}
+
+// DSR: a real key event (SendInput with the virtual key and the scan code, as keyboard::Tap), only while the game's
+// own window has the real foreground and nobody else is at the PC. Codex-links run 10 (2026-11-05): keybd_event keys
+// with scan codes drove DSR's world and every menu (Esc opened the start menu); the key held in DirectInput's state
+// bytes below (10 reads a press) opened nothing in four runs. DSR most likely takes its keys as buffered events
+// (GetDeviceData), which only a real event fills. Returns false when it could not send (then the state path runs).
+static bool GameKeyEvent(WORD vk) {
+    if (g_game != GameId::Dsr) return false;
+    HWND fg = embed::RealForegroundWindow();
+    if (!fg || GetAncestor(fg, GA_ROOT) != GetAncestor(g_hwnd, GA_ROOT) || !NobodyAtThePc()) {
+        Log("overlay: selftest key vk 0x%02x: no key event (real foreground %p, game %p, nobody at the PC %d); state path", vk, fg,
+            g_hwnd, NobodyAtThePc() ? 1 : 0);
+        return false;
+    }
+    unsigned long calls0 = 0, events0 = 0, calls1 = 0, events1 = 0;
+    gamegate::BufferedStats(calls0, events0);
+    if (!keyboard::Tap(vk, 100)) return false;
+    LASTINPUTINFO li{sizeof(li)};
+    if (GetLastInputInfo(&li)) g_selftestInputTick = li.dwTime;
+    Sleep(200);
+    gamegate::BufferedStats(calls1, events1);
+    Log("overlay: selftest key vk 0x%02x: sent as a key event to %p; the game's buffered DirectInput reads: %lu, %lu event(s)", vk,
+        fg, calls1 - calls0, events1 - events0);
+    return true;
+}
+
 static void GameKeyPress(WORD vk) {
     embed::HoldFocusForBoot(true);
     if (!keyboard::GameHasFocus()) embed::NudgeActiveForBoot();
     if (g_game == GameId::Dsr) embed::ActivateQuietly(g_hwnd, "selftest key press");
+    if (GameKeyEvent(vk)) {
+        embed::HoldFocusForBoot(false);
+        return;
+    }
     unsigned long reads0 = 0, failed0 = 0, keyed0 = 0, reads1 = 0, failed1 = 0, keyed1 = 0;
+    unsigned long dcalls0 = 0, devents0 = 0, dcalls1 = 0, devents1 = 0;
+    gamegate::BufferedStats(dcalls0, devents0);
     gamegate::BootStats(reads0, failed0, keyed0);
     gamegate::SetBootKey(0);
     gamegate::SetBootKeys(true);
@@ -1328,9 +1370,10 @@ static void GameKeyPress(WORD vk) {
     Sleep(160);
     gamegate::SetBootKeys(false);
     gamegate::BootStats(reads1, failed1, keyed1);
+    gamegate::BufferedStats(dcalls1, devents1);
     embed::HoldFocusForBoot(false);
-    Log("overlay: selftest key vk 0x%02x: %lu game keyboard read(s), %lu failed (made good), %lu with the key", vk,
-        reads1 - reads0, failed1 - failed0, keyed1 - keyed0);
+    Log("overlay: selftest key vk 0x%02x: %lu game keyboard read(s), %lu failed (made good), %lu with the key; buffered reads "
+        "%lu, %lu event(s)", vk, reads1 - reads0, failed1 - failed0, keyed1 - keyed0, dcalls1 - dcalls0, devents1 - devents0);
 }
 
 // The key that opens and closes DSR's start menu on the keyboard: [selftest] dsr_menu_key (a key name, input.h
