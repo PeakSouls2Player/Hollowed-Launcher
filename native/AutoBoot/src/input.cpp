@@ -39,6 +39,18 @@ static void ApplyFakeStick(State* state) {
     state->Gamepad.sThumbLY = static_cast<SHORT>(stick >> 16);
 }
 static std::atomic<bool> g_realSeen{false};
+static std::atomic<WORD> g_realBits{0};
+// Real presses of these do not count as the player taking over: A and START are what the boot itself presses (a player
+// pressing them only helps it along, and the press that started the game from the launcher can still be down when the
+// game first reads the pad), GUIDE (0x0400, XInputGetStateEx only) opens the Xbox overlay / Steam, not the game. Before
+// 2026-11-06 any of them ended the boot after ~1.5 s on Michael's real pad (DSR + DS2, RESULT takeover, 3 presses).
+static constexpr WORD kNotTakeover = 0x1000 /*A*/ | 0x0010 /*START*/ | 0x0400 /*GUIDE*/;
+static void NoteReal(WORD buttons, WORD fake) {
+    WORD real = buttons & static_cast<WORD>(~fake) & static_cast<WORD>(~kNotTakeover);
+    if (!real) return;
+    g_realBits |= real;
+    g_realSeen = true;
+}
 static std::atomic<bool> g_block{false};
 static std::atomic<bool> g_present{false};
 static std::mutex g_padMutex;
@@ -103,7 +115,7 @@ static void BlockState(DWORD result, State* state) {
 static DWORD FilterOther(DWORD index, DWORD result, State* state) {
     if (result != ERROR_SUCCESS) return result;
     WORD fake = g_fake.load();
-    if ((state->Gamepad.wButtons & ~fake) != 0) g_realSeen = true;
+    NoteReal(state->Gamepad.wButtons, fake);
     if (!g_idxUp[0].load()) RecordPad(result, state);
     if (g_block.load()) {
         BlockState(result, state);
@@ -136,8 +148,17 @@ static DWORD PadZeroPacket(const State* state) {
     return g_outPacket;
 }
 
+// Inside Filter on this thread: one hooked XInput function can call another hooked one (xinput1_3's XInputGetState into
+// its own #100, or into xinput1_4 under GameInput's bridge). Only the outermost Filter fakes and judges the state; an inner
+// one passes it through, so the outer one never sees our own fake bits as the player's (a release between the two layers
+// read as a real press).
+static thread_local int t_filterDepth = 0;
+
 static DWORD Filter(GetStateFn original, DWORD index, State* state) {
+    if (t_filterDepth > 0) return original(index, state);
+    t_filterDepth++;
     DWORD result = original(index, state);
+    t_filterDepth--;
     if (index > 3 || !state) return result;
     g_idxReads[index]++;
     if (result == ERROR_SUCCESS) g_idxConnected[index]++;
@@ -148,7 +169,7 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
     (t_iatDepth > 0 ? g_iatReads : g_fnReads)++;
     if (fake && !g_block.load()) g_fakeReads++, g_idxFaked[0]++;
     if (result == ERROR_SUCCESS) {
-        if ((state->Gamepad.wButtons & ~fake) != 0) g_realSeen = true;
+        NoteReal(state->Gamepad.wButtons, fake);
     }
     if (result == ERROR_SUCCESS || !AnyOtherPad()) RecordPad(result, state);
     if (g_block.load()) {
@@ -661,6 +682,7 @@ void SetFakeStick(SHORT lx, SHORT ly) {
 }
 
 bool RealButtonsSeen() { return g_realSeen.load(); }
+WORD RealButtonsBits() { return g_realBits.load(); }
 
 void SetPresent(bool present) { g_present = present; }
 

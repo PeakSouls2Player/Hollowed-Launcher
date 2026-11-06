@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "menu_style.h"
 
 #include <cstdio>

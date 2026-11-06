@@ -43,6 +43,8 @@ void RawInputCalls(unsigned long& listCalls, unsigned long& infoCalls);
 void SetPresent(bool present);
 // True once a real pad reported a button the launcher did not fake: the player took over.
 bool RealButtonsSeen();
+// The real buttons that counted as the takeover (A, START and GUIDE never do).
+WORD RealButtonsBits();
 
 WORD ParseButton(const std::string& name);  // "A", "START", ... ; 0 when unknown
 

@@ -737,6 +737,8 @@ static DWORD WINAPI Run(LPVOID) {
         bool useXInput = c.input == "xinput" || (c.input == "auto" && xinputHooks > 0);
 
         if (xinput::RealButtonsSeen() || (keyboard::GameHasFocus() && (GetAsyncKeyState(VK_ESCAPE) & 0x8000))) {
+            if (xinput::RealButtonsSeen()) Log("takeover: real pad buttons 0x%04x", xinput::RealButtonsBits());
+            else Log("takeover: Esc held in the game");
             result = "takeover";
             break;
         }
