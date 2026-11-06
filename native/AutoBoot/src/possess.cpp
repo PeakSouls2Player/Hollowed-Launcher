@@ -168,6 +168,7 @@ void Park(uintptr_t player, float lift, bool on) {
     uintptr_t data = DataModule(player);
     bool a = SetBit(data ? data + 0x1C0 : 0, 1, on), b = SetBit(data ? data + 0x1C0 : 0, 2, on);
     bool c = SetBit(player + 0x1A08, 6, on);
+    if (!on) Log("possess: player flags cleared (%d %d %d); lowering", a, b, c);
     float p[3] = {};
     bool moved = false;
     uintptr_t m = Deref(player, {0x1F90, 0x68});
@@ -360,9 +361,13 @@ void MatchFlow(uintptr_t worldChrMan, const std::wstring& ticket) {
         if (!data || !ReadI32(data + 0xD8, now)) { why = "the boss is gone"; break; }
         if (now <= 0) { why = "the boss fell"; Sleep(6000); break; }
     }
+    Log("possess: match over (%s)", why);
     if (!ShuttingDown()) {
         Release(boss);
-        if (Deref(worldChrMan, {0, 0x80}) == player && DataModule(player)) Park(player, static_cast<float>(IniInt(L"park_lift", 40)), false);
+        Log("possess: released; checking the player");
+        uintptr_t now = Deref(worldChrMan, {0, 0x80});
+        Log("possess: player now %p (parked %p)", (void*)now, (void*)player);
+        if (now == player && DataModule(player)) Park(player, static_cast<float>(IniInt(L"park_lift", 40)), false);
     }
     Log("RESULT boss match %s: %s; control given back", match.c_str(), why);
 }
