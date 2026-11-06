@@ -140,9 +140,42 @@ void SetHp(uintptr_t chr, int hp) {
 }
 
 // World position: [[chr+0x1F90]+0x68]+0x80 (x, y, z) (TGA "lasthit_ptr" position).
+// The player's physics module did not answer in run 3, so fall back to TGA's "igPos": [[chr+0x18]+0x28]+0x80.
 bool PositionOf(uintptr_t chr, float out[3]) {
     uintptr_t m = chr ? Deref(chr, {0x1F90, 0x68}) : 0;
-    return m && SafeRead(reinterpret_cast<void*>(m + 0x80), out, 12);
+    if (m && SafeRead(reinterpret_cast<void*>(m + 0x80), out, 12)) return true;
+    uintptr_t ig = chr ? Deref(chr, {0x18, 0x28}) : 0;
+    return ig && SafeRead(reinterpret_cast<void*>(ig + 0x80), out, 12);
+}
+
+// Writes through WriteProcessMemory, which fails cleanly on a bad address instead of crashing the game.
+bool SafeWrite(uintptr_t address, const void* data, size_t size) {
+    SIZE_T done = 0;
+    return address && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(address), data, size, &done) && done == size;
+}
+
+bool SetBit(uintptr_t address, int bit, bool on) {
+    uint8_t b = 0;
+    if (!address || !SafeRead(reinterpret_cast<void*>(address), &b, 1)) return false;
+    b = on ? static_cast<uint8_t>(b | (1u << bit)) : static_cast<uint8_t>(b & ~(1u << bit));
+    return SafeWrite(address, &b, 1);
+}
+
+// Keeps the player's own character out of a boss match while the pad drives the boss (TGA per-character flags):
+// No Damage and No Dead ([[chr+0x1F90]+0x18]+0x1C0 bits 1 and 2), No Gravity (chr+0x1A08 bit 6), then lifts it
+// `lift` metres straight up, out of the fight and out of the camera's way. Undone by Unpark.
+void Park(uintptr_t player, float lift, bool on) {
+    uintptr_t data = DataModule(player);
+    bool a = SetBit(data ? data + 0x1C0 : 0, 1, on), b = SetBit(data ? data + 0x1C0 : 0, 2, on);
+    bool c = SetBit(player + 0x1A08, 6, on);
+    float p[3] = {};
+    bool moved = false;
+    uintptr_t m = Deref(player, {0x1F90, 0x68});
+    if (lift != 0 && m && SafeRead(reinterpret_cast<void*>(m + 0x80), p, 12)) {
+        p[1] += on ? lift : -lift;
+        moved = SafeWrite(m + 0x80, p, 12);
+    }
+    Log("possess: player %s (no damage %d, no dead %d, no gravity %d, moved %d)", on ? "parked" : "back", a, b, c, moved);
 }
 
 // WorldChrManDbg+0x150: the character the debug camera follows (TGA "Enable Entity Camera"); 0 = the player.
@@ -265,6 +298,70 @@ void AutoTest(uintptr_t worldChrMan, int hp) {
     Log("RESULT possess auto_test: done");
 }
 
+// [boss] ticket = <path>: the arena match flow. The launcher's BossMatchCharacter writes the ticket ([boss] chr, hp,
+// match ...) for one match; the arena map holds that boss. Once the map is up: find the boss, take control of it with
+// the arena HP, park the player's own character, and hand control back when the boss falls or the game closes.
+// [boss] match_test = 1 also presses each button once and then drops the boss's HP to 0 to run the end of the match.
+std::string TicketString(const std::wstring& ticket, const wchar_t* key) {
+    wchar_t w[128] = {};
+    GetPrivateProfileStringW(L"boss", key, L"", w, 128, ticket.c_str());
+    std::string out;
+    for (wchar_t* c = w; *c; c++) out += static_cast<char>(*c);
+    return out;
+}
+
+void MatchFlow(uintptr_t worldChrMan, const std::wstring& ticket) {
+    const std::string chr = TicketString(ticket, L"chr"), match = TicketString(ticket, L"match");
+    const int hp = static_cast<int>(GetPrivateProfileIntW(L"boss", L"hp", 2000, ticket.c_str()));
+    if (chr.size() < 2 || chr[0] != 'c') { Log("RESULT boss match: the ticket names no boss (chr '%s')", chr.c_str()); return; }
+    Log("possess: boss match %s: %s at %d HP", match.c_str(), chr.c_str(), hp);
+    uintptr_t player = 0;
+    for (int i = 0; i < 300 && !ShuttingDown(); i++) {
+        if ((player = Deref(worldChrMan, {0, 0x80})) && DataModule(player)) break;
+        player = 0;
+        Sleep(1000);
+    }
+    if (!player) { Log("RESULT boss match: the player never loaded"); return; }
+    Sleep(static_cast<DWORD>(IniInt(L"settle_ms", 10000)));
+    uintptr_t boss = 0;
+    for (int i = 0; i < 30 && !boss && !ShuttingDown(); i++) {
+        boss = FindEnemy(worldChrMan, chr);
+        if (!boss) Sleep(1000);
+    }
+    if (!boss) { Log("RESULT boss match: %s is not in the arena", chr.c_str()); return; }
+    LogPos("match: boss", boss);
+    Possess(boss, hp);
+    Park(player, static_cast<float>(IniInt(L"park_lift", 40)), true);
+    if (IniInt(L"match_test", 0) != 0) {
+        xinput::SetPresent(true);
+        const WORD buttons[] = {XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X};
+        for (WORD b : buttons) {
+            if (ShuttingDown()) break;
+            xinput::SetFakeButtons(b); Sleep(150); xinput::SetFakeButtons(0); Sleep(2500);
+            LogPos("match_test: boss", boss);
+        }
+        xinput::SetPresent(false);
+        LogPos("match_test: parked player", player);
+        uintptr_t data = DataModule(boss);
+        int32_t zero = 0;
+        if (data) SafeWrite(data + 0xD8, &zero, 4);
+        Log("possess: match_test: boss HP set to 0");
+    }
+    const char* why = "the game closed";
+    while (!ShuttingDown()) {
+        Sleep(250);
+        uintptr_t data = DataModule(boss);
+        int32_t now = 0;
+        if (!data || !ReadI32(data + 0xD8, now)) { why = "the boss is gone"; break; }
+        if (now <= 0) { why = "the boss fell"; Sleep(6000); break; }
+    }
+    if (!ShuttingDown()) {
+        Release(boss);
+        if (DataModule(player)) Park(player, static_cast<float>(IniInt(L"park_lift", 40)), false);
+    }
+    Log("RESULT boss match %s: %s; control given back", match.c_str(), why);
+}
+
 bool Pressed(int key, bool& was) {
     bool down = keyboard::GameHasFocus() && (GetAsyncKeyState(key) & 0x8000);
     bool edge = down && !was;
@@ -295,7 +392,14 @@ DWORD WINAPI Run(void*) {
     uintptr_t worldChrMan = findStatic("48 8b 0d ? ? ? ? 45 33 c0 48 8d 55 e7 e8 ? ? ? ? 0f 2f 73 70 72 0d f3 ? ? ? ? ? ? ? ? 0f 11 43 70");
     g_worldChrManDbg = findStatic("48 8b 05 ? ? ? ? 66 0f 7f 44 24 40 48 85 c0");
     Log("possess: WorldChrMan %p WorldChrManDbg %p", (void*)worldChrMan, (void*)g_worldChrManDbg);
-    if (IniInt(L"auto_test", 0) != 0 && worldChrMan) AutoTest(worldChrMan, hp);
+    wchar_t ticket[MAX_PATH] = {};
+    GetPrivateProfileStringW(L"boss", L"ticket", L"", ticket, MAX_PATH, IniPath().c_str());
+    if (ticket[0] && worldChrMan) {
+        if (GetFileAttributesW(ticket) == INVALID_FILE_ATTRIBUTES) Log("RESULT boss match: no ticket file");
+        else MatchFlow(worldChrMan, ticket);
+    } else if (IniInt(L"auto_test", 0) != 0 && worldChrMan) {
+        AutoTest(worldChrMan, hp);
+    }
     Log("possess: ready%s", keys ? " (test keys: F7 possess the last target, F8 give control back, F9 log the target)" : "");
     if (!keys) return 0;  // the arena flow (match ticket) comes after the proof of concept
 
