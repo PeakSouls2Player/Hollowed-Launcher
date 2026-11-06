@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
 #include "input.h"
@@ -104,11 +105,17 @@ bool FindNpcControl(const ModuleImage& image) {
     return true;
 }
 
-// The character's data module ([chr+0x1F90]+0x18), or 0.
-uintptr_t DataModule(uintptr_t chr) {
-    uintptr_t data = 0;
-    return chr && FollowChain(chr, {0x1F90, 0x18}, data) && ReadPtr(data, data) ? data : 0;
+// Reads [[base+o1]+o2]...: each offset is added to the current pointer, then read. 0 on a null or unreadable link.
+uintptr_t Deref(uintptr_t base, std::initializer_list<uintptr_t> offsets) {
+    uintptr_t cur = base;
+    for (auto o : offsets) {
+        if (!cur || !ReadPtr(cur + o, cur)) return 0;
+    }
+    return cur;
 }
+
+// The character's data module ([[chr+0x1F90]+0x18]), or 0. chr is a ChrIns*.
+uintptr_t DataModule(uintptr_t chr) { return chr ? Deref(chr, {0x1F90, 0x18}) : 0; }
 
 std::string NameOf(uintptr_t chr) {
     uintptr_t data = DataModule(chr);
@@ -132,10 +139,10 @@ void SetHp(uintptr_t chr, int hp) {
     Log("possess: %s HP %d/%d -> %d/%d", NameOf(chr).c_str(), before, maxBefore, hp, hp);
 }
 
-// World position: [[chr+0x1F90]+0x68]+0x80 (x, y, z).
+// World position: [[chr+0x1F90]+0x68]+0x80 (x, y, z) (TGA "lasthit_ptr" position).
 bool PositionOf(uintptr_t chr, float out[3]) {
-    uintptr_t m = 0;
-    return chr && FollowChain(chr, {0x1F90, 0x68}, m) && SafeRead(reinterpret_cast<void*>(m + 0x80), out, 12);
+    uintptr_t m = chr ? Deref(chr, {0x1F90, 0x68}) : 0;
+    return m && SafeRead(reinterpret_cast<void*>(m + 0x80), out, 12);
 }
 
 // WorldChrManDbg+0x150: the character the debug camera follows (TGA "Enable Entity Camera"); 0 = the player.
@@ -166,13 +173,38 @@ void LogPos(const char* what, uintptr_t chr) {
     else Log("possess: %s %s position unreadable", what, NameOf(chr).c_str());
 }
 
+// The enemies the world holds (TGA "Kill All Mobs"): the lists at [WorldChrMan+0x1D0] and [+0x1E8] each hold a count
+// at +0 and an array at [+8] whose entry i (1..count) has its ChrIns* at +i*0x38. Returns the first whose model name
+// ("c5280", data module +0x130) starts with want, and logs what it saw.
+uintptr_t FindEnemy(uintptr_t worldChrMan, const std::string& want) {
+    uintptr_t wcm = 0;
+    if (!ReadPtr(worldChrMan, wcm) || !wcm) return 0;
+    std::string seen;
+    uintptr_t found = 0;
+    for (uintptr_t listOff : {uintptr_t(0x1D0), uintptr_t(0x1E8)}) {
+        uintptr_t list = 0, set = 0;
+        int32_t count = 0;
+        if (!ReadPtr(wcm + listOff, list) || !list || !ReadI32(list, count) || !ReadPtr(list + 8, set) || !set) continue;
+        if (count < 0 || count > 2000) continue;
+        for (int i = 0; i <= count; i++) {
+            uintptr_t chr = 0;
+            if (!ReadPtr(set + i * 0x38, chr) || !chr || !DataModule(chr)) continue;
+            std::string name = NameOf(chr);
+            if (seen.size() < 400) seen += name + " ";
+            if (!found && name.rfind(want, 0) == 0) found = chr;
+        }
+    }
+    Log("possess: enemies in the world: %s", seen.empty() ? "(none)" : seen.c_str());
+    return found;
+}
+
 // [boss] auto_test = 1: the whole proof of concept with no one at the keys. Presses go through the game's own XInput
 // (input.h: a virtual pad 0, no OS input, works without focus). Lock on (R3), possess, then each button in turn while
 // logging the boss's position; then give control back. The run's screenshots come from outside.
 void AutoTest(uintptr_t worldChrMan, int hp) {
     uintptr_t player = 0;
     for (int i = 0; i < 300 && !ShuttingDown(); i++) {
-        if (FollowChain(worldChrMan, {0x80}, player) && DataModule(player)) break;
+        if ((player = Deref(worldChrMan, {0, 0x80})) && DataModule(player)) break;
         player = 0;
         Sleep(1000);
     }
@@ -190,7 +222,16 @@ void AutoTest(uintptr_t worldChrMan, int hp) {
         if (t && t != player && DataModule(t)) target = t;
         Log("possess: auto_test: lock-on try %d: target %p %s", i + 1, (void*)t, t ? NameOf(t).c_str() : "-");
     }
-    if (!target) { Log("RESULT possess auto_test: no lock-on target (boss out of range?)"); xinput::SetPresent(false); return; }
+    if (!target) {
+        // No lock-on (out of range, behind the camera, or the pad ignored): find the boss in the world's enemy lists.
+        wchar_t w[32] = {};
+        GetPrivateProfileStringW(L"boss", L"chr", L"c5", w, 32, IniPath().c_str());
+        std::string want;
+        for (wchar_t* c = w; *c; c++) want += static_cast<char>(*c);
+        target = FindEnemy(worldChrMan, want);
+        Log("possess: auto_test: no lock-on; enemy list gave %p %s", (void*)target, target ? NameOf(target).c_str() : "-");
+    }
+    if (!target) { Log("RESULT possess auto_test: no target (no lock-on and no boss in the enemy lists)"); xinput::SetPresent(false); return; }
     LogPos("auto_test: before", target);
     Possess(target, hp);
     Sleep(1500);
