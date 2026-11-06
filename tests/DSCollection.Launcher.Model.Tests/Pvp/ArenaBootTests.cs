@@ -79,4 +79,17 @@ public sealed class ArenaBootTests : IDisposable
         Assert.Equal(Path.Combine(root, "ds3-high-wall"), ArenaBoot.PackageFor(Plan().Arena, [Path.Combine(_dir, "none"), root]));
         Assert.Null(ArenaBoot.PackageFor(Plan().Arena, [Path.Combine(_dir, "none")]));
     }
+
+    [Fact]
+    public void A_boss_loadout_turns_possession_on_with_the_match_ticket()
+    {
+        var own = ArenaBoot.Plan(Plan(), _dir, "pkg");
+        Assert.DoesNotContain("[boss]", own.Boot.ToIni());
+        var boss = Plan() with { Loadout = new Loadout(null, "ds3:soul-of-cinder") };
+        var ini = ArenaBoot.Plan(boss, _dir, "pkg").Boot.ToIni();
+        Assert.Contains("[boss]", ini);
+        Assert.Contains("enabled=1", ini);
+        Assert.Contains($"ticket={Path.Combine(_dir, BossMatchCharacter.TicketName)}", ini);
+        Assert.Contains("required=1", ini);
+    }
 }

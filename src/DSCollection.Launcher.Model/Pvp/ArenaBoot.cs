@@ -40,13 +40,18 @@ public static class ArenaBoot
         if (plan.Spawn.Entity <= 0) throw new ArgumentException($"Arena {plan.Arena.Id} has no spawn entity.", nameof(plan));
         string dir = Path.Combine(matchesRoot, Safe(plan.MatchId));
         string copy = Path.Combine(dir, Savefile);
+        // Boss Mode: dscboot takes control of the boss named in the ticket BossMatchCharacter writes beside the matches.
+        string ini = SaveIni(copy) + (plan.Loadout.IsBoss ? BossIni(Path.Combine(matchesRoot, BossMatchCharacter.TicketName)) : "");
         var boot = BonfireBoot.Raw(AutoBootSettings.DefaultFor(Game.Ds3) with { OfflineConfirmed = true }, plan.Spawn.Entity)
-            with { ExtraIni = SaveIni(copy) };
+            with { ExtraIni = ini };
         return new ArenaBootPlan(dir, copy, Savefile, arenaPackage, boot);
     }
 
     /// <summary>The [save] section: redirect the match save name to the copy, and refuse to run without the redirect.</summary>
     public static string SaveIni(string copy) => $"[save]\nredirect={copy}\nmatch={Savefile}\nrequired=1\n";
+
+    /// <summary>The [boss] section: possession on, from this match's ticket (dscboot reads it only with enabled=1).</summary>
+    public static string BossIni(string ticket) => $"[boss]\nenabled=1\nticket={ticket}\n";
 
     /// <summary>
     /// Puts the character in place: the copy is made from <paramref name="sourceSave"/> (the shared save, read only), and
