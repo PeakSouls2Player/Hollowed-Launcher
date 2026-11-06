@@ -1,0 +1,1277 @@
+game	key	name	kind
+# Enemy names for the in-game death recap (who likely killed you), by game and the key the map export finds on each placed
+# enemy: DSR/DS3 the MSB part's chr model, or "human <CharaInitParam row>" for humans (c0000); DS2 the generator's
+# EnemyParam row. Boss names from data/bosses, then Codex titles (data/codex/models.tsv), then Smithbox's aliases
+# (names only). kind: 0 enemy, 1 boss, 2 friendly NPC (data/npcs: questlines and merchants). Written by scratch tooling (names.py, thread "Add death recap to overlay") 2026-11-04.
+dsr	c1200	Undead Rat	0
+dsr	c1201	Small Rat	0
+dsr	c1202	Large Rat	0
+dsr	c1203	Snow Rat	0
+dsr	c2060	Infested Ghoul	0
+dsr	c2230	Stray Demon	1
+dsr	c2231	Demon Firesage	1
+dsr	c2232	Asylum Demon	1
+dsr	c2240	Capra Demon	1
+dsr	c2250	Taurus Demon	1
+dsr	c2260	Batwing Demon	0
+dsr	c2270	Mushroom Parent	0
+dsr	c2280	Mushroom Child	0
+dsr	c2290	Prototype Chained Prisoner	0
+dsr	c2300	Titanite Demon	0
+dsr	c2310	Crow Demon	0
+dsr	c2320	Iron Golem	1
+dsr	c2330	Demonic Foliage	0
+dsr	c2360	Ornstein and Smough	1
+dsr	c2370	Channeler	0
+dsr	c2380	Stone Knight	0
+dsr	c2390	Darkwraith	0
+dsr	c2400	Painting Guardian	0
+dsr	c2410	Silver Knight	0
+dsr	c2430	Demonic Statue	0
+dsr	c2500	Hollow	0
+dsr	c2510	Undead Male Merchant	2
+dsr	c2520	Hollow Thief	0
+dsr	c2530	Blowdart Sniper	0
+dsr	c2540	Hollow Warrior	0
+dsr	c2550	Hollow Soldier	0
+dsr	c2560	Balder Knight	0
+dsr	c2570	Heavy Knight	0
+dsr	c2590	Prototype Marvelous Chester	0
+dsr	c2591	Prototype Marvelous Chester	0
+dsr	c2600	Prototype Young Beatrice	0
+dsr	c2640	Andre of Astora	2
+dsr	c2650	Necromancer	0
+dsr	c2660	Butcher	0
+dsr	c2670	Ghost	0
+dsr	c2680	Banshee	0
+dsr	c2690	Serpent Soldier	0
+dsr	c2700	Serpent Mage	0
+dsr	c2710	Crystal Golem	0
+dsr	c2711	Golden Crystal Golem	0
+dsr	c2730	Crossbreed Priscilla	1
+dsr	c2731	Priscilla's Tail	0
+dsr	c2750	Anastacia of Astora	2
+dsr	c2780	Mimic	0
+dsr	c2790	Black Knight	0
+dsr	c2791	Black Knight	0
+dsr	c2792	Black Knight	0
+dsr	c2793	Black Knight	0
+dsr	c2794	Black Knight	0
+dsr	c2795	Black Knight	0
+dsr	c2800	Undead Crystal Soldier	0
+dsr	c2810	Infested Barbarian	0
+dsr	c2811	Infested Barbarian	0
+dsr	c2820	Prototype Claw Hollow	0
+dsr	c2830	Phalanx	0
+dsr	c2840	Engorged Hollow	0
+dsr	c2860	Giant	0
+dsr	c2870	Royal Sentinel	0
+dsr	c2900	Skeleton	0
+dsr	c2910	Giant Skeleton	0
+dsr	c2920	Vamos	2
+dsr	c2930	Bonewheel Skeleton	0
+dsr	c2940	Baby Skeleton	0
+dsr	c2950	Skeletal Beast	0
+dsr	c2960	Bone Tower	0
+dsr	c3090	Giant Mosquito	0
+dsr	c3110	Demon's Souls Crystal Lizard	0
+dsr	c3200	Slime	0
+dsr	c3210	Eingyi	2
+dsr	c3220	Vile Maggot	0
+dsr	c3230	Moonlight Butterfly	1
+dsr	c3240	Chaos Eater	0
+dsr	c3250	Giant Clam	0
+dsr	c3270	Basilisk	0
+dsr	c3290	Ohmushi	0
+dsr	c3300	Crystal Lizard	0
+dsr	c3320	Pinwheel	1
+dsr	c3330	Pisaca	0
+dsr	c3340	Undead Attack Dog	0
+dsr	c3341	Flaming Attack Dog	0
+dsr	c3350	Possessed Tree	0
+dsr	c3370	Tree Lizard	0
+dsr	c3380	Giant Leech	0
+dsr	c3390	Burrowing Rockworm	0
+dsr	c3400	Cragspider	0
+dsr	c3410	Frog-Ray	0
+dsr	c3420	Undead Dragon	0
+dsr	c3421	Bounding Demon of Izalith	0
+dsr	c3422	Undead Dragon's Wing	0
+dsr	c3430	Hellkite Drake	0
+dsr	c3431	Hellkite Drake's Tail	0
+dsr	c3440	Prototype Kalameet	0
+dsr	c3450	Stone Dragon	0
+dsr	c3451	Everlasting Dragon's Tail	0
+dsr	c3460	Armored Tusk	0
+dsr	c3461	Armored Tusk	0
+dsr	c3470	Prototype Sanctuary Guardian	0
+dsr	c3471	Sanctuary Guardian	1
+dsr	c3472	Sanctuary Guardian's Tail	0
+dsr	c3480	Chaos Bug	0
+dsr	c3490	Vagrant	0
+dsr	c3491	Evil Vagrant	0
+dsr	c3500	Mass of Souls	0
+dsr	c3501	Wisp	0
+dsr	c3510	Giant Crow	0
+dsr	c3520	Blue Drake	0
+dsr	c3530	Hydra	0
+dsr	c3531	Hydra Head	0
+dsr	c4090	Marvelous Chester	2
+dsr	c4091	Alternate Chester?	0
+dsr	c4095	Alternate Chester?	0
+dsr	c4100	Knight Artorias	1
+dsr	c4110	Hawkeye Gough	2
+dsr	c4120	Guardian	0
+dsr	c4130	Wooden Scarecrow	0
+dsr	c4140	Elizabeth	2
+dsr	c4150	Bloathead	0
+dsr	c4160	Bloathead Sorcerer	0
+dsr	c4170	Humanity Phantom	0
+dsr	c4171	Humanity Phantom	0
+dsr	c4172	Humanity Phantom	0
+dsr	c4180	Chained Prisoner	0
+dsr	c4190	Attack Dog	0
+dsr	c4500	Manus, Father of the Abyss	1
+dsr	c4510	Black Dragon Kalameet	1
+dsr	c4511	Kalameet's Tail	0
+dsr	c4520	Young Sif	0
+dsr	c4530	Young Alvina	0
+dsr	c4531	Young Alvina	0
+dsr	c5200	Centipede Demon	1
+dsr	c5201	Centipede Demon's Arm	0
+dsr	c5202	Centipede Demon's Tail	0
+dsr	c5210	Great Grey Wolf Sif	1
+dsr	c5220	Gravelord Nito	1
+dsr	c5230	Bed of Chaos	1
+dsr	c5240	Parasitic Wall Hugger	0
+dsr	c5250	Ceaseless Discharge	1
+dsr	c5260	Gaping Dragon	1
+dsr	c5261	Gaping Dragon's Tail	0
+dsr	c5270	Ornstein and Smough	1
+dsr	c5271	Super Ornstein	0
+dsr	c5280	Chaos Witch Quelaag	1
+dsr	c5290	Seath the Scaleless	1
+dsr	c5291	Seath's Tail	0
+dsr	c5310	Gwynevere	0
+dsr	c5320	Dark Sun Gwyndolin	1
+dsr	c5330	Darkstalker Kaathe	2
+dsr	c5340	Quelaag's Sister	0
+dsr	c5350	Bell Gargoyles	1
+dsr	c5351	Lightning Gargoyles	0
+dsr	c5352	Bell Gargoyle Tail	0
+dsr	c5353	Lightning Gargolye Tail	0
+dsr	c5360	Great Feline	0
+dsr	c5361	Alvina of the Darkroot Wood	0
+dsr	c5362	Alvina	0
+dsr	c5370	Gwyn, Lord of Cinder	1
+dsr	c5390	Four Kings	1
+dsr	c5400	Bed of Chaos	0
+dsr	c5401	Bed of Chaos	0
+dsr	c9990	Fluted Knight	0
+dsr	human 1057	April 2011, Magician	0
+dsr	human 2009	Early Character	0
+dsr	human 6000	Solaire of Astora	2
+dsr	human 6002	Knight Solaire	2
+dsr	human 6003	Knight Solaire	2
+dsr	human 6010	Darkmoon Knightess	0
+dsr	human 6020	Oscar, Knight of Astora	2
+dsr	human 6021	Oscar, Knight of Astora	2
+dsr	human 6030	Big Hat Logan	2
+dsr	human 6031	Big Hat Logan	2
+dsr	human 6032	Big Hat Logan	2
+dsr	human 6040	Griggs of Vinheim	2
+dsr	human 6041	Griggs of Vinheim	2
+dsr	human 6050	Dusk of Oolacile	2
+dsr	human 6051	Dusk of Oolacile	2
+dsr	human 6070	Reah of Thorolund	2
+dsr	human 6071	Rhea of Thorolund	2
+dsr	human 6080	Petrus of Thorolund	2
+dsr	human 6090	Vince of Thorolund	2
+dsr	human 6091	Vince of Thorolund	2
+dsr	human 6100	Nico of Thorolund	2
+dsr	human 6101	Nico of Thorolund	2
+dsr	human 6130	Laurentius of the Great Swamp	2
+dsr	human 6131	Laurentius of the Great Swamp	2
+dsr	human 6170	Quelana of Izalith	2
+dsr	human 6180	Ingward	2
+dsr	human 6220	Rickert of Vinheim	2
+dsr	human 6250	Crestfallen Merchant	2
+dsr	human 6260	Domhnall of Zena	2
+dsr	human 6270	Crestfallen Warrior	2
+dsr	human 6271	Crestfallen Warrior	2
+dsr	human 6280	Siegmeyer of Catarina	2
+dsr	human 6281	Siegmeyer of Catarina	2
+dsr	human 6282	Siegmeyer of Catarina	2
+dsr	human 6283	Siegmeyer of Catarina	2
+dsr	human 6284	Siegmeyer of Catarina	2
+dsr	human 6290	Sieglinde of Catarina	2
+dsr	human 6291	Sieglinde of Catarina	2
+dsr	human 6300	Knight Lautrec of Carim	2
+dsr	human 6301	Knight Lautrec	2
+dsr	human 6310	Shiva of the East	2
+dsr	human 6320	Patches	2
+dsr	human 6321	Patches	2
+dsr	human 6370	Oswald of Carim	2
+dsr	human 6390	Black Iron Tarkus	2
+dsr	human 6420	Shiva's Bodyguard	0
+dsr	human 6490	Lautrec's Comrade, Warrior	0
+dsr	human 6500	Lautrec's Comrade, Sorcerer	0
+dsr	human 6510	Iron Tarkus	2
+dsr	human 6511	Iron Tarkus	2
+dsr	human 6520	Witch Beatrice	0
+dsr	human 6521	Witch Beatrice	0
+dsr	human 6530	Maneater Mildred	0
+dsr	human 6531	Maneater Mildred	0
+dsr	human 6540	Knight Solaire	2
+dsr	human 6541	Knight Solaire	2
+dsr	human 6542	Knight Solaire	2
+dsr	human 6544	Knight Solaire	2
+dsr	human 6550	Paladin Leeroy	0
+dsr	human 6551	Paladin Leeroy	0
+dsr	human 6560	Kirk, Knight of Thorns	0
+dsr	human 6562	Knight Kirk	0
+dsr	human 6570	Xanthous King, Jeremiah	0
+dsr	human 6580	Havel the Rock	0
+dsr	human 6590	Knight Lautrec	2
+dsr	human 6591	Knight Lautrec	2
+dsr	human 6600	Prince Ricard	0
+dsr	human 6610	Crystal Knight	0
+dsr	human 6620	Daughter of Chaos	2
+dsr	human 6640	Dark Moon Sword	0
+dsr	human 6650	Dark Moon Sword	0
+dsr	human 6700	Dusk of Oolacile	2
+dsr	human 6740	Lord's Blade Ciaran	0
+dsr	human 6801	Forest Hunter Bandit	0
+dsr	human 6802	Forest Hunter	0
+dsr	human 6803	Forest Hunter	0
+dsr	human 6804	Forest Hunter Cleric	0
+dsr	human 6805	Forest Hunter Sorcerer	0
+dsr	human 6806	Forest Hunter Thief	0
+dsr	human 8005	PV for onion	0
+dsr	human 9010	Standard character	0
+dsr	human 9013	Enemy reference	0
+ds2	100000	Forest Grotesque	0
+ds2	100010	Forest Grotesque	0
+ds2	100020	Forest Grotesque	0
+ds2	101000	Kobold	0
+ds2	101001	Kobold	0
+ds2	102000	Hollow Soldier	0
+ds2	102010	Hollow Soldier	0
+ds2	102020	Hollow Soldier	0
+ds2	102030	Hollow Soldier	0
+ds2	102040	Hollow Soldier	0
+ds2	102100	Royal Soldier	0
+ds2	102110	Royal Soldier	0
+ds2	102140	Royal Soldier	0
+ds2	103000	Hollow Infantry	0
+ds2	103010	Hollow Infantry	0
+ds2	103020	Hollow Infantry	0
+ds2	103022	Hollow Infantry	0
+ds2	103030	Hollow Infantry	0
+ds2	103032	Hollow Infantry	0
+ds2	103040	Hollow Infantry	0
+ds2	103051	Hollow Infantry	0
+ds2	103111	Drangleic Infantry	0
+ds2	103121	Drangleic Infantry	0
+ds2	103131	Drangleic Infantry	0
+ds2	105000	Amana Shrine Maiden	0
+ds2	105010	Amana Shrine Maiden	0
+ds2	106001	Hollow Priest (Boss	1
+ds2	106200	Hollow Priestess	0
+ds2	107000	Parasitized Undead	0
+ds2	107001	Parasitized Undead	0
+ds2	108000	Hollow Rogue	0
+ds2	108010	Hollow Rogue	0
+ds2	108020	Hollow Rogue	0
+ds2	113000	Varangian Sailor	0
+ds2	113010	Varangian Sailor	0
+ds2	113020	Varangian Sailor	0
+ds2	115000	Undead Traveler	0
+ds2	115006	Undead Traveler	0
+ds2	115015	Undead Traveler	0
+ds2	115016	Undead Traveler	0
+ds2	117000	Stone Soldier	0
+ds2	117010	Stone Soldier	0
+ds2	118000	Black Hollow Mage	0
+ds2	118001	Black Hollow Mage (Boss	0
+ds2	118201	White Hollow Mage	0
+ds2	121000	Giant	0
+ds2	121001	Giant	0
+ds2	121010	Giant	0
+ds2	121020	Giant	0
+ds2	121030	Giant	0
+ds2	123002	Suspicious Shadow	0
+ds2	123004	Suspicious Shadow	0
+ds2	123005	Suspicious Shadow	0
+ds2	124000	Manikin	0
+ds2	124010	Manikin	0
+ds2	124020	Manikin	0
+ds2	124030	Manikin	0
+ds2	124040	Manikin	0
+ds2	124041	Manikin	0
+ds2	124070	Manikin	0
+ds2	125004	Rupturing Hollow	0
+ds2	125010	Rupturing Hollow	0
+ds2	125011	Rupturing Hollow	0
+ds2	125012	Rupturing Hollow	0
+ds2	125013	Rupturing Hollow	0
+ds2	125014	Rupturing Hollow	0
+ds2	125015	Rupturing Hollow	0
+ds2	127000	Undead Laborer	0
+ds2	127001	Undead Laborer	0
+ds2	127002	Undead Laborer (Boss	0
+ds2	127003	Undead Laborer	0
+ds2	127006	Undead Laborer	0
+ds2	127011	Undead Laborer	0
+ds2	127030	Undead Laborer	0
+ds2	127101	Undead Laborer	0
+ds2	127110	Undead Laborer	0
+ds2	129000	Forest Spirit	0
+ds2	129010	Forest Spirit	0
+ds2	129200	Forest Spirit	0
+ds2	131000	Lindelt Cleric	0
+ds2	132003	Skeleton	0
+ds2	132005	Skeleton	0
+ds2	132006	Skeleton	0
+ds2	132007	Skeleton	0
+ds2	132013	Skeleton	0
+ds2	132016	Skeleton	0
+ds2	132025	Skeleton	0
+ds2	132026	Skeleton	0
+ds2	133001	Bonewheel Skeleton (Boss	0
+ds2	133002	Bonewheel Skeleton	0
+ds2	134000	Gyrm	0
+ds2	135000	Gyrm Warrior	0
+ds2	135010	Gyrm Warrior	0
+ds2	135030	Gyrm Warrior	0
+ds2	135040	Gyrm Warrior	0
+ds2	137010	Prowling Magus	1
+ds2	137021	Prowling Magus (Boss	1
+ds2	138000	Torturer	0
+ds2	138010	Torturer	0
+ds2	139000	Artificial Undead	0
+ds2	139001	Artificial Undead	0
+ds2	141000	Undead Aberration	0
+ds2	146010	Lord Tseldora	0
+ds2	147001	Undead Supplicant	1
+ds2	147004	Undead Supplicant (Boss	1
+ds2	147005	Undead Supplicant	1
+ds2	148000	Undead Peasant	0
+ds2	148010	Undead Peasant	0
+ds2	148020	Undead Peasant	0
+ds2	148030	Undead Peasant	0
+ds2	148040	Undead Peasant	0
+ds2	148041	Undead Peasant	0
+ds2	149010	Undead Steelworker	0
+ds2	149011	Undead Steelworker	0
+ds2	150000	Stone Knight	0
+ds2	151000	Ironclad Soldier	0
+ds2	151001	Ironclad Soldier	0
+ds2	151200	Old Ironclad Soldier	0
+ds2	151202	Old Ironclad Soldier	0
+ds2	152000	Royal Swordsman	0
+ds2	152001	Royal Swordsman	0
+ds2	152002	Royal Swordsman	0
+ds2	152010	Royal Swordsman	0
+ds2	152011	Royal Swordsman	0
+ds2	153000	Syan Knight	0
+ds2	153002	Syan Knight	0
+ds2	153003	Syan Knight	0
+ds2	153005	Syan Knight	0
+ds2	153010	Syan Knight	0
+ds2	153013	Syan Knight	0
+ds2	153015	Syan Knight	0
+ds2	153016	Syan Knight	0
+ds2	154000	Skeleton Lord (Boss	1
+ds2	154010	Skeleton Lord (Boss	1
+ds2	154020	Skeleton Lord (Boss	1
+ds2	155000	Amana Aberration	0
+ds2	157001	Armored Skeleton	0
+ds2	157004	Armored Skeleton	0
+ds2	157005	Armored Skeleton	0
+ds2	157006	Armored Skeleton	0
+ds2	157007	Armored Skeleton	0
+ds2	157008	Armored Skeleton (Boss	0
+ds2	157010	Armored Skeleton	0
+ds2	157013	Armored Skeleton	0
+ds2	157014	Armored Skeleton	0
+ds2	157015	Armored Skeleton	0
+ds2	157016	Armored Skeleton	0
+ds2	157020	Armored Skeleton	0
+ds2	157021	Armored Skeleton	0
+ds2	157022	Armored Skeleton	0
+ds2	157023	Armored Skeleton	0
+ds2	157024	Armored Skeleton	0
+ds2	157025	Armored Skeleton (Boss	0
+ds2	157030	Armored Skeleton	0
+ds2	157032	Armored Skeleton	0
+ds2	157033	Armored Skeleton	0
+ds2	201100	Small Boar	0
+ds2	201101	Small Boar	0
+ds2	202100	Undead Boar	0
+ds2	202102	Undead Boar	0
+ds2	203000	Parasite Spider	0
+ds2	203001	Parasite Spider	0
+ds2	203002	Parasite Spider	0
+ds2	204000	Poison Moth	0
+ds2	204002	Poison Moth	0
+ds2	205000	Poison Horn Beetle	0
+ds2	205001	Poison Horn Beetle	0
+ds2	205102	Acid Horn Beetle	0
+ds2	206000	Razorback Nightcrawler	0
+ds2	206001	Razorback Nightcrawler	0
+ds2	209000	Hunting Dog	0
+ds2	209002	Hunting Dog	0
+ds2	210000	Basilisk	0
+ds2	210002	Basilisk	0
+ds2	210004	Basilisk	0
+ds2	210005	Basilisk	0
+ds2	210010	Basilisk	0
+ds2	212000	Guardian Dragon	1
+ds2	212001	Guardian Dragon	1
+ds2	212002	Guardian Dragon	1
+ds2	212003	Guardian Dragon	1
+ds2	212004	Guardian Dragon	1
+ds2	213000	Crystal Lizard	0
+ds2	213002	Crystal Lizard	0
+ds2	213005	Crystal Lizard	0
+ds2	213006	Crystal Lizard	0
+ds2	213007	Crystal Lizard	0
+ds2	213008	Crystal Lizard	0
+ds2	213009	Crystal Lizard	0
+ds2	213010	Crystal Lizard	0
+ds2	213011	Crystal Lizard	0
+ds2	213012	Crystal Lizard	0
+ds2	213013	Crystal Lizard	0
+ds2	213014	Crystal Lizard	0
+ds2	213100	Red Crystal Lizard	0
+ds2	214003	Giant Undead Boar	0
+ds2	216000	Wall Ghost	0
+ds2	216005	Wall Ghost	0
+ds2	217000	Dark Stalker	0
+ds2	217001	Dark Stalker	0
+ds2	220001	Giant Acid Horn Beetle	0
+ds2	220002	Giant Acid Horn Beetle	0
+ds2	222000	Giant Basilisk	0
+ds2	222002	Giant Basilisk	0
+ds2	223000	Mongrel Rat	0
+ds2	224000	Darksucker	0
+ds2	226000	Corpse Rat	0
+ds2	226001	Corpse Rat	0
+ds2	226100	Royal Rat Vanguard	1
+ds2	226200	Rat King	0
+ds2	226201	Rat King	0
+ds2	226202	Rat King	0
+ds2	227000	Stray Dog	0
+ds2	227001	Stray Dog	0
+ds2	227002	Stray Dog	0
+ds2	227100	Stray Dog	0
+ds2	300000	Ogre	0
+ds2	300001	Ogre	0
+ds2	300002	Ogre	0
+ds2	301005	Heide Knight	0
+ds2	301010	Heide Knight	0
+ds2	301013	Heide Knight	0
+ds2	301014	Heide Knight	0
+ds2	302000	Undead Jailer	0
+ds2	303300	Flexile Sentry	1
+ds2	303302	Flexile Sentry	1
+ds2	303303	Flexile Sentry	1
+ds2	304010	Injured Milfanito	0
+ds2	305000	Smelter Demon	1
+ds2	305200	Blue Smelter Demon	1
+ds2	306000	Alonne Captain	0
+ds2	306006	Alonne Captain	0
+ds2	306007	Alonne Captain	0
+ds2	306010	Alonne Captain	0
+ds2	306011	Alonne Captain	0
+ds2	306019	Alonne Captain	0
+ds2	307001	Body of Vengarl	0
+ds2	307101	Head of Vengarl	2
+ds2	307107	Head of Vengarl	2
+ds2	307108	Head of Vengarl	2
+ds2	307109	Head of Vengarl	2
+ds2	307110	Head of Vengarl	2
+ds2	308000	Lion Clan Warrior	0
+ds2	308100	Golden Lion Clan Warrior	0
+ds2	309000	Elite Giant	0
+ds2	309001	Elite Giant	0
+ds2	309600	Last Giant	1
+ds2	309700	Giant Lord	1
+ds2	311000	Mounted Overseer	0
+ds2	312001	Grave Warden	0
+ds2	312011	Grave Warden	0
+ds2	312021	Grave Warden	0
+ds2	312031	Grave Warden	0
+ds2	312032	Grave Warden	0
+ds2	313002	Hollow Falconer	0
+ds2	313003	Hollow Falconer	0
+ds2	313012	Hollow Falconer	0
+ds2	313013	Hollow Falconer	0
+ds2	313032	Hollow Falconer	0
+ds2	313033	Hollow Falconer	0
+ds2	314000	Hollow Primal Knight	0
+ds2	314002	Hollow Primal Knight	0
+ds2	315000	Primal Knight	0
+ds2	316000	Desert Sorceress	0
+ds2	316001	Desert Sorceress	0
+ds2	317000	Dragon Acolyte	0
+ds2	318000	The Pursuer	1
+ds2	318010	The Pursuer	1
+ds2	318011	The Pursuer	0
+ds2	318020	The Pursuer	1
+ds2	318030	The Pursuer	1
+ds2	318040	The Pursuer	1
+ds2	319000	Alonne Knight	0
+ds2	319008	Alonne Knight	0
+ds2	319010	Alonne Knight	0
+ds2	319011	Alonne Knight	0
+ds2	321000	Mimic	0
+ds2	321003	Mimic	0
+ds2	321004	Mimic	0
+ds2	321005	Mimic	0
+ds2	321010	Mimic	0
+ds2	321011	Mimic	0
+ds2	321014	Mimic	0
+ds2	321015	Mimic	0
+ds2	321017	Mimic	0
+ds2	324000	Belfry Gargoyle	1
+ds2	324010	Belfry Gargoyle	1
+ds2	324011	Belfry Gargoyle	1
+ds2	325000	Ruin Sentinel	1
+ds2	325010	Ruin Sentinel	1
+ds2	326000	The Rotten	1
+ds2	327000	Dragon Skeleton	0
+ds2	330000	Old Knight	0
+ds2	330001	Old Knight	0
+ds2	330010	Old Knight	0
+ds2	330012	Old Knight	0
+ds2	330040	Old Knight	0
+ds2	330043	Old Knight	0
+ds2	330044	Old Knight	0
+ds2	331002	Drakekeeper	0
+ds2	331011	Drakekeeper	0
+ds2	331031	Drakekeeper	0
+ds2	331041	Drakekeeper	0
+ds2	332000	Throne Defender	1
+ds2	333000	Velstadt, the Royal Aegis	1
+ds2	334000	Throne Watcher	1
+ds2	337000	Captive Undead	0
+ds2	337002	Captive Undead	0
+ds2	337003	Captive Undead	0
+ds2	337010	Captive Undead	0
+ds2	337011	Captive Undead	0
+ds2	337020	Captive Undead	0
+ds2	337022	Captive Undead	0
+ds2	500000	Covetous Demon	1
+ds2	500100	Covetous Demon	0
+ds2	501000	Mytha, the Baneful Queen	1
+ds2	502000	Manscorpion Tark	0
+ds2	502001	Manscorpion Tark	0
+ds2	502009	Manscorpion Tark	0
+ds2	503000	Scorpioness Najka	1
+ds2	504000	Looking Glass Knight	1
+ds2	506100	Darklurker	1
+ds2	506101	Darklurker	1
+ds2	506200	Darklurker	1
+ds2	506500	Grave Warden Agdayne	2
+ds2	506501	Grave Warden Agdayne	2
+ds2	506509	Grave Warden Agdayne	2
+ds2	509000	Leydia Witch	0
+ds2	511000	Imperious Knight	0
+ds2	512000	Leydia Pyromancer	0
+ds2	514600	Vendrick	1
+ds2	600000	Ancient Dragon	1
+ds2	601000	Flame Lizard	0
+ds2	601001	Flame Lizard	0
+ds2	602000	Demon of Song	1
+ds2	603000	The Duke's Dear Freja	1
+ds2	607000	Old Iron King	1
+ds2	608000	Corrosive Ant Queen	0
+ds2	611010	Dragonrider	1
+ds2	611500	Dragonrider	1
+ds2	611510	Dragonrider	1
+ds2	611520	Dragonrider	0
+ds2	611530	Dragonrider	0
+ds2	619110	Executioner's Chariot	1
+ds2	619111	Executioner's Chariot	1
+ds2	625000	Old Dragonslayer	1
+ds2	626000	The Lost Sinner	1
+ds2	627000	Nashandra	1
+ds2	628000	Royal Rat Authority	1
+ds2	650000	Iron Warrior	0
+ds2	650001	Iron Warrior	0
+ds2	650003	Iron Warrior	0
+ds2	650011	Iron Warrior	0
+ds2	650012	Iron Warrior	0
+ds2	650013	Iron Warrior	0
+ds2	651000	Fume Sorcerer	0
+ds2	651001	Fume Sorcerer	0
+ds2	651002	Fume Sorcerer	0
+ds2	653000	Ashen Warrior	0
+ds2	653002	Ashen Warrior	0
+ds2	653003	Ashen Warrior	0
+ds2	653004	Ashen Warrior	0
+ds2	653006	Ashen Warrior	0
+ds2	653010	Ashen Warrior	0
+ds2	653011	Ashen Warrior	0
+ds2	653012	Ashen Warrior	0
+ds2	653020	Ashen Warrior	0
+ds2	653021	Ashen Warrior	0
+ds2	653022	Ashen Warrior	0
+ds2	653029	Ashen Warrior	0
+ds2	653030	Ashen Warrior	0
+ds2	653031	Ashen Warrior	0
+ds2	654000	Ashen Crawler	0
+ds2	656000	Possessed Armor	0
+ds2	656001	Possessed Armor	0
+ds2	656003	Possessed Armor	0
+ds2	656004	Possessed Armor	0
+ds2	656005	Possessed Armor	0
+ds2	656006	Possessed Armor	0
+ds2	657000	Barrel Carrier	0
+ds2	657001	Barrel Carrier	0
+ds2	658000	Alsanna, Silent Oracle	0
+ds2	659000	Rampart Golem	0
+ds2	659001	Rampart Golem	0
+ds2	659002	Rampart Golem	0
+ds2	659003	Rampart Golem	0
+ds2	659005	Rampart Golem	0
+ds2	660000	Ice Golem	0
+ds2	660002	Ice Golem	0
+ds2	661000	Frozen Reindeer	0
+ds2	662000	Rampart Hedgehog	0
+ds2	662001	Rampart Hedgehog	0
+ds2	663000	Rampart Spearman	0
+ds2	663001	Rampart Spearman	0
+ds2	663004	Rampart Spearman	0
+ds2	663010	Rampart Spearman	0
+ds2	663011	Rampart Spearman	0
+ds2	665000	Sanctum Knight	0
+ds2	665010	Sanctum Knight	0
+ds2	666000	Sanctum Soldier	0
+ds2	666001	Sanctum Soldier	0
+ds2	666002	Sanctum Soldier	0
+ds2	666010	Sanctum Soldier	0
+ds2	666011	Sanctum Soldier	0
+ds2	666020	Sanctum Soldier	0
+ds2	666021	Sanctum Soldier	0
+ds2	666040	Sanctum Soldier	0
+ds2	666041	Sanctum Soldier	0
+ds2	666050	Sanctum Soldier	0
+ds2	666080	Sanctum Soldier	0
+ds2	670000	Sanctum Priestess	0
+ds2	671000	Poison Statue Cluster	0
+ds2	671100	Petrifying Statue Cluster	0
+ds2	672000	Corrosive Egg Insect	0
+ds2	672001	Corrosive Egg Insect	0
+ds2	672002	Corrosive Egg Insect	0
+ds2	674000	Pagan Tree	0
+ds2	675000	Fume Knight	1
+ds2	677000	Retainer Sorcerer	0
+ds2	677010	Retainer Sorcerer	0
+ds2	678000	Frozen Golem	0
+ds2	678001	Frozen Golem	0
+ds2	678010	Frozen Golem	0
+ds2	679000	Lud, the King's Pet	1
+ds2	679002	Zallen, the King's Pet	1
+ds2	679100	Aava, the King's Pet	1
+ds2	680000	Sir Alonne	1
+ds2	681000	Sinh, the Slumbering Dragon	1
+ds2	682000	Elana, the Squalid Queen	1
+ds2	683000	Imperfect	0
+ds2	684000	Vendrick	0
+ds2	685000	Skeleton (Boss	0
+ds2	686000	Small Undead Boar (Boss	0
+ds2	687000	Velstadt, the Royal Aegis (Boss	0
+ds2	688000	Loyce Knight	0
+ds2	688010	Loyce Knight	0
+ds2	688020	Loyce Knight	0
+ds2	688030	Loyce Knight	0
+ds2	689000	Charred Loyce Knight	0
+ds2	689010	Charred Loyce Knight	0
+ds2	689020	Charred Loyce Knight	0
+ds2	689030	Charred Loyce Knight	0
+ds2	690000	Burnt Ivory King	1
+ds2	692000	Aldia, Scholar of the First Sin	1
+ds2	693000	Aldia, Scholar of the First Sin	0
+ds2	694000	Forlorn	0
+ds2	694001	Forlorn	0
+ds2	694002	Forlorn	0
+ds2	694003	Forlorn	0
+ds2	694004	Forlorn	0
+ds2	694005	Forlorn	0
+ds2	694006	Forlorn	0
+ds2	694007	Forlorn	0
+ds2	694008	Forlorn	0
+ds2	694009	Forlorn	0
+ds2	695001	Forlorn	0
+ds2	695002	Forlorn	0
+ds2	695003	Forlorn	0
+ds2	695004	Forlorn	0
+ds2	695005	Forlorn	0
+ds2	695006	Forlorn	0
+ds2	695007	Forlorn	0
+ds2	695008	Forlorn	0
+ds2	700500	Emerald Herald	2
+ds2	700501	Emerald Herald	2
+ds2	700502	Emerald Herald	2
+ds2	700503	Emerald Herald	2
+ds2	700504	Emerald Herald	2
+ds2	703600	Nashandra	0
+ds2	704500	Laddersmith Gilligan	2
+ds2	704501	Laddersmith Gilligan	2
+ds2	704510	Laddersmith Gilligan	2
+ds2	705000	Strowen	0
+ds2	705100	Morrel	0
+ds2	705300	Griant	0
+ds2	705500	Strowen	0
+ds2	705501	Strowen	0
+ds2	705600	Morrel	0
+ds2	705601	Morrel	0
+ds2	705800	Griant	0
+ds2	705801	Griant	0
+ds2	721100	Chancellor Wellager	2
+ds2	723000	Milibeth	0
+ds2	723001	Milibeth	0
+ds2	723010	Milibeth	0
+ds2	724000	Captain Drummond	0
+ds2	724001	Captain Drummond	0
+ds2	724002	Captain Drummond	0
+ds2	725000	Darkdiver Grandahl	2
+ds2	725001	Darkdiver Grandahl	2
+ds2	725002	Darkdiver Grandahl	2
+ds2	725003	Darkdiver Grandahl	2
+ds2	726001	Lonesome Gavlan	2
+ds2	726002	Lonesome Gavlan	2
+ds2	726003	Lonesome Gavlan	2
+ds2	726004	Lonesome Gavlan	2
+ds2	730000	Looking Glass Phantom	0
+ds2	730001	Looking Glass Phantom	0
+ds2	731010	Looking Glass Phantom	0
+ds2	731011	Looking Glass Phantom	0
+ds2	732000	Lost Sinner Pyromancer Phantom	0
+ds2	733000	Lost Sinner Pyromancer Phantom	0
+ds2	741000	Crestfallen Saulden	0
+ds2	741001	Crestfallen Saulden	0
+ds2	742000	Creighton the Wanderer	2
+ds2	742001	Creighton the Wanderer	2
+ds2	742002	Creighton the Wanderer	2
+ds2	742003	Creighton the Wanderer	2
+ds2	742009	Creighton the Wanderer	2
+ds2	743000	Benhart of Jugo	2
+ds2	743001	Benhart of Jugo	2
+ds2	743002	Benhart of Jugo	2
+ds2	743003	Benhart of Jugo	2
+ds2	743004	Benhart of Jugo	2
+ds2	743006	Benhart of Jugo	2
+ds2	743007	Benhart of Jugo	2
+ds2	743008	Benhart of Jugo	2
+ds2	743009	Benhart of Jugo	2
+ds2	743010	Benhart of Jugo	2
+ds2	744000	Mild Mannered Pate	0
+ds2	744001	Mild Mannered Pate	0
+ds2	744002	Mild Mannered Pate	0
+ds2	744003	Mild Mannered Pate	0
+ds2	744009	Mild Mannered Pate	0
+ds2	751000	Cartographer Cale	0
+ds2	751001	Cartographer Cale	0
+ds2	752000	Lucatiel of Mirrah	2
+ds2	752001	Lucatiel of Mirrah	2
+ds2	752002	Lucatiel of Mirrah	2
+ds2	752003	Lucatiel of Mirrah	2
+ds2	752004	Lucatiel of Mirrah	2
+ds2	752005	Lucatiel of Mirrah	2
+ds2	752006	Lucatiel of Mirrah	2
+ds2	752007	Lucatiel of Mirrah	2
+ds2	752008	Lucatiel of Mirrah	2
+ds2	752009	Lucatiel of Mirrah	2
+ds2	752010	Lucatiel of Mirrah	2
+ds2	753000	Bell Keeper	2
+ds2	753001	Bell Keeper	2
+ds2	753002	Bell Keeper	2
+ds2	753003	Bell Keeper	2
+ds2	753004	Bell Keeper	2
+ds2	753008	Bell Keeper	2
+ds2	753009	Bell Keeper	2
+ds2	754000	Merchant Hag Melentia	2
+ds2	754001	Merchant Hag Melentia	2
+ds2	760000	Milfanito	0
+ds2	760001	Milfanito	0
+ds2	760100	Milfanito	0
+ds2	760101	Milfanito	0
+ds2	760200	Milfanito	0
+ds2	760201	Milfanito	0
+ds2	761000	Maughlin the Armourer	2
+ds2	761001	Maughlin the Armourer	2
+ds2	762000	Stone Trader Chloanne	2
+ds2	762001	Stone Trader Chloanne	2
+ds2	762002	Stone Trader Chloanne	2
+ds2	763000	Rosabeth of Melfia	2
+ds2	763001	Rosabeth of Melfia	2
+ds2	764000	Blacksmith Lenigrast	2
+ds2	764001	Blacksmith Lenigrast	2
+ds2	764300	Steady Hand McDuff	2
+ds2	764309	Steady Hand McDuff	2
+ds2	766000	Carhillion of the Fold	2
+ds2	766001	Carhillion of the Fold	2
+ds2	768000	Straid of Olaphis	2
+ds2	768001	Straid of Olaphis	2
+ds2	769000	Licia of Lindeldt	2
+ds2	769001	Licia of Lindeldt	2
+ds2	770000	Felkin the Outcast	2
+ds2	770001	Felkin the Outcast	2
+ds2	771000	Royal Sorcerer Navlaan	2
+ds2	771001	Royal Sorcerer Navlaan	2
+ds2	771004	Royal Sorcerer Navlaan	2
+ds2	771005	Royal Sorcerer Navlaan	2
+ds2	771007	Royal Sorcerer Navlaan	2
+ds2	771009	Royal Sorcerer Navlaan	2
+ds2	771010	Royal Sorcerer Navlaan	2
+ds2	772000	Magerold of Lanafir	2
+ds2	772001	Magerold of Lanafir	2
+ds2	776000	Weaponsmith Ornifex	2
+ds2	776001	Weaponsmith Ornifex	2
+ds2	776002	Weaponsmith Ornifex	2
+ds2	777000	Sweet Shalquoir	2
+ds2	783000	Titchy Gren	2
+ds2	783001	Titchy Gren	2
+ds2	784000	Cromwell the Pardoner	2
+ds2	784001	Cromwell the Pardoner	2
+ds2	785000	Blue Sentinel Targray	2
+ds2	785001	Blue Sentinel Targray	2
+ds2	786000	Dyna & Tillo	0
+ds2	805000	Player Character	0
+ds2	810003	Masterless Glencour	0
+ds2	810005	Masterless Glencour	0
+ds2	810006	Masterless Glencour	0
+ds2	811000	Lone Hunter Schmidt	0
+ds2	811001	Lone Hunter Schmidt	0
+ds2	812000	Pilgrim Bellclaire	0
+ds2	812002	Pilgrim Bellclaire	0
+ds2	813000	Felicia the Brave	0
+ds2	813001	Felicia the Brave	0
+ds2	814000	Melinda the Butcher	0
+ds2	814009	Melinda the Butcher	0
+ds2	820000	Vorgel the Sinner	0
+ds2	821000	Merciless Roenna	0
+ds2	822003	Peculiar Kindalur	0
+ds2	823000	Dragonfang Villard	0
+ds2	824000	Aslatiel of Mirrah	0
+ds2	832000	Underworld Deadeye	0
+ds2	832100	Abyss Ironclad	0
+ds2	832200	Pretender to the Xanthous Throne	0
+ds2	832300	Pretender to the Xanthous Throne	0
+ds2	832400	Tenebrous Rogue	0
+ds2	832500	The Ghost of Princes Past	0
+ds2	832600	A Chip Off the Ol' Rock	0
+ds2	832700	Shadowveil Assassin	0
+ds2	835000	Black Dragon Knight	0
+ds2	835100	Black Dragon Knight	0
+ds2	835200	Black Dragon Knight	0
+ds2	835300	Black Dragon Knight	0
+ds2	836000	Mad Warrior Phantom	0
+ds2	836100	Greatsword Bell Keeper Phantom	0
+ds2	836200	Dual Avelyn Bell Keeper Phantom	0
+ds2	836300	Mage Bell Keeper Phantom	0
+ds2	837100	Foreign Wanderer	0
+ds2	837200	Foreign Wanderer	0
+ds2	837201	Foreign Wanderer	0
+ds2	837400	Greatsword Foreigner Phantom	0
+ds2	838200	Forest Guardian	0
+ds2	838201	Forest Guardian	0
+ds2	838300	Forest Guardian	0
+ds2	838301	Forest Guardian	0
+ds2	840000	Voice Marker	0
+ds2	841000	Voice Marker	0
+ds2	846000	Porcine Peasant Phantom	0
+ds2	849000	Nameless Usurper	0
+ds2	849001	Nameless Usurper	0
+ds2	849100	Jester Thomas	0
+ds2	849200	Rhoy the Explorer	0
+ds2	852000	Greatsword Phantom	0
+ds2	853000	Bowman Guthry	0
+ds2	853100	Ashen Knight Boyd	0
+ds2	853101	Ashen Knight Boyd	0
+ds2	855000	Voice Marker	0
+ds2	860000	Rockshield Baldyr	0
+ds2	861000	Jester Thomas	0
+ds2	862000	Cerah the Old Explorer	1
+ds2	863000	Ancient Soldier Varg	1
+ds2	864000	Afflicted Graverobber	1
+ds2	865000	Abbess Feeva	0
+ds2	865002	Abbess Feeva	0
+ds2	866000	Ruined Aflis	0
+ds2	866001	Ruined Aflis	0
+ds2	867000	Steelheart Ellie	0
+ds2	867001	Steelheart Ellie	0
+ds2	867100	Steelheart Ellie	0
+ds2	868000	Transcendent Edde	0
+ds2	868100	Black Dragon Knight Phantom	0
+ds2	869000	Rapacious Andrei	0
+ds2	870000	Quicksword Rachel	0
+ds2	871000	Maldron the Assassin	0
+ds2	871100	Maldron the Assassin	0
+ds2	872000	Astrologer	0
+ds2	872009	Astrologer	0
+ds2	873000	Notched Whip Phantom	0
+ds2	874000	Carhillion of the Fold	2
+ds2	875000	Steel-willed Lorrie	0
+ds2	875001	Steel-willed Lorrie	0
+ds2	876000	Drifter Swordsman Aidel	0
+ds2	876002	Drifter Swordsman Aidel	0
+ds2	877000	Castaway Witch Donna	0
+ds2	878000	Hexer Nicholai	0
+ds2	879000	Holy Knight Aurheim	0
+ds2	880000	Drakeblood Knight	0
+ds2	881000	Prowler	0
+ds2	882000	Prowlers	0
+ds2	883000	Wall Watchman	0
+ds2	883100	Wall Watchman	0
+ds2	883200	Wall Watchman	0
+ds2	884001	Twiggy Shei	0
+ds2	885000	Exiled Brave	0
+ds2	885001	Exiled Brave	0
+ds2	885100	Exiled Brave	0
+ds2	885101	Exiled Brave	0
+ds2	886000	Insolent Knight	0
+ds2	887000	Gutter Denizen	0
+ds2	888000	Pyromancer	0
+ds2	891000	Sellsword Luet	0
+ds2	891001	Sellsword Luet	0
+ds2	891002	Sellsword Luet	0
+ds2	891003	Sellsword Luet	0
+ds2	891004	Sellsword Luet	0
+ds2	891500	Devotee Scarlett	0
+ds2	891501	Devotee Scarlett	0
+ds2	891502	Devotee Scarlett	0
+ds2	892000	Manhunter O'Harrah	0
+ds2	892001	Manhunter O'Harrah	0
+ds2	892002	Manhunter O'Harrah	0
+ds2	892500	Bashful Ray	0
+ds2	892501	Bashful Ray	0
+ds2	892502	Bashful Ray	0
+ds2	892503	Bashful Ray	0
+ds2	892504	Bashful Ray	0
+ds2	892505	Bashful Ray	0
+ds2	893000	Bradley of the Old Guard	0
+ds2	893001	Bradley of the Old Guard	0
+ds2	893002	Bradley of the Old Guard	0
+ds2	896000	Woodland Child Victor	0
+ds2	896500	Woodland Child Gully	0
+ds2	897000	Fencer Sharron	0
+ds2	897001	Fencer Sharron	0
+ds2	897500	Armorer Dennis	0
+ds2	897501	Armorer Dennis	0
+ds2	898000	Oliver the Collector	0
+ds3	c1070	Skeleton	0
+ds3	c1071	Ringed City Skeleton	0
+ds3	c1090	Pus of Man	0
+ds3	c1100	Hollow Soldier	0
+ds3	c1101	Lothric Castle Hollow Soldier	0
+ds3	c1102	Grand Archives Hollow Soldier	0
+ds3	c1105	Large Hollow Soldier	0
+ds3	c1106	Lothric Castle Large Hollow Soldier	0
+ds3	c1130	Rotten Slug	0
+ds3	c1170	Carthus Curved Sword Skeleton	0
+ds3	c1180	Carthus Shotel Skeleton	0
+ds3	c1190	Cathedral Knight	0
+ds3	c1200	Thrall	0
+ds3	c1201	Dreg Heap Hollow Slave	0
+ds3	c1210	Ghru	0
+ds3	c1211	Smouldering Ghru	0
+ds3	c1220	Reanimated Corpse	0
+ds3	c1230	Evangelist	0
+ds3	c1240	Peasant Hollow	0
+ds3	c1241	Irirthyll Dungeon Peasant Hollow	0
+ds3	c1250	Grave Warden	0
+ds3	c1260	Hollow Manservant	0
+ds3	c1280	Lothric Knight	0
+ds3	c1281	Lothric Castle Lothric Knight	0
+ds3	c1282	Red-Eyed Lothric Knight	0
+ds3	c1283	Dreg Heap Lothric Knight	0
+ds3	c1290	Winged Knight	0
+ds3	c1300	Black Knight	0
+ds3	c1310	Boreal Outrider Knight	0
+ds3	c1320	Crystal Sage	1
+ds3	c1321	Crystal Sage in Archives	0
+ds3	c1340	Grand Archives Scholar	0
+ds3	c1350	Irithyllian Slave	0
+ds3	c1360	Lycanthrope	0
+ds3	c1370	Lycanthrope Hunter	0
+ds3	c1380	Man Serpent Summoner	0
+ds3	c1390	Man Serpent	0
+ds3	c1391	Giant Man Serpent	0
+ds3	c1400	Fire Keeper	2
+ds3	c1410	Silver Knight	0
+ds3	c1430	Gravetender Hollow	0
+ds3	c1440	Devout of the Deep	0
+ds3	c1441	Sage's Prentice	0
+ds3	c1442	Lothric Priest	0
+ds3	c1445	Large Devout of the Deep	0
+ds3	c1446	Sage's Devout	0
+ds3	c1450	Ludleth of Courland	2
+ds3	c1470	Skeleton Wheel	0
+ds3	c1480	Irithyll Phantom 1	0
+ds3	c1490	Irithyll Phantom 2	0
+ds3	c2020	Large Starved Hound	0
+ds3	c2021	Starved Hound	0
+ds3	c2030	Pontiff Knight	0
+ds3	c2040	Monstrosity of Sin	0
+ds3	c2060	Infested Corpse	0
+ds3	c2070	Wretch	0
+ds3	c2080	Maggot Belly Starved Hound	0
+ds3	c2090	Oceiros, the Consumed King	1
+ds3	c2100	Sewer Centipede	0
+ds3	c2110	Hound Rat	0
+ds3	c2120	Mimic Chest	0
+ds3	c2130	Catacombs Writhing Flesh	0
+ds3	c2131	Writhing Rotten Flesh	0
+ds3	c2132	Smouldering Writhing Flesh	0
+ds3	c2140	Basilisk	0
+ds3	c2150	Crystal Lizard	0
+ds3	c2160	Yoel of Londor	2
+ds3	c2170	Company Captain Yorshka	0
+ds3	c2180	Corpse Grub	0
+ds3	c2190	Gargoyle	0
+ds3	c2191	Profaned Capital Gargoyle	0
+ds3	c2200	Carthus Sandworm	0
+ds3	c2210	Corvian	0
+ds3	c2230	Jailer	0
+ds3	c2240	Vordt of the Boreal Valley	1
+ds3	c2250	Sulyvahn's Beast	0
+ds3	c2260	Ballista	0
+ds3	c2270	Great Crab	0
+ds3	c2271	Lesser Crab	0
+ds3	c2280	Giant Hound Rat	0
+ds3	c2290	Irithyllian Beast-Hound	0
+ds3	c3020	Giant Archer of the Undead Settlement	0
+ds3	c3021	Giant Slave	0
+ds3	c3040	Abyss Watchers	1
+ds3	c3050	Old Demon King	1
+ds3	c3060	Demon	0
+ds3	c3070	Demon Cleric	0
+ds3	c3071	Demon Cleric Helper	0
+ds3	c3080	Pilgrim Butterfly	0
+ds3	c3090	Cage Spider	0
+ds3	c3100	Ravenous Crystal Lizard	0
+ds3	c3110	Deep Accursed	0
+ds3	c3120	Elder Ghru	0
+ds3	c3140	Lothric Wyvern	0
+ds3	c3141	Ancient Wyvern	1
+ds3	c3160	Dragonslayer Armour	1
+ds3	c3170	Darkwraith	0
+ds3	c3190	Blacksmith Andre	2
+ds3	c3200	Shrine Handmaid	2
+ds3	c3210	Poisonhorn Bug	0
+ds3	c3220	Rock Lizard	0
+ds3	c3230	Demon Statue	0
+ds3	c3250	Emma, High Priestess of Lothric Castle	0
+ds3	c5010	Nameless King	0
+ds3	c5020	Demon Prince	0
+ds3	c5021	Demon Prince Helper 1	0
+ds3	c5022	Demon Prince Helper 2	0
+ds3	c5030	Nameless King	1
+ds3	c5110	Champion Gundyr	1
+ds3	c5140	Pontiff Sulyvahn	1
+ds3	c5150	Aldrich, Devourer of Gods	1
+ds3	c5160	High Lord Wolnir	1
+ds3	c5180	Curse-rotted Greatwood	1
+ds3	c5200	Stray Demon	0
+ds3	c5210	Rosaria, Mother of Rebirth	0
+ds3	c5220	Deacons of the Deep	1
+ds3	c5221	Wide Deacon of the Deep	0
+ds3	c5222	Tall Deacon of the Deep	0
+ds3	c5223	Cathedral Deacon	0
+ds3	c5225	Irirthyll Wide Deacon	0
+ds3	c5226	Irirthyll Tall Deacon	0
+ds3	c5227	Irirthyll Deacon	0
+ds3	c5240	Fire Witch	0
+ds3	c5250	Twin Princes	0
+ds3	c5251	Lothric, Younger Prince	0
+ds3	c5260	Yhorm the Giant	1
+ds3	c5270	Dancer of the Boreal Valley	1
+ds3	c5280	Soul of Cinder	1
+ds3	c6000	Farron Follower	0
+ds3	c6010	Father Ariandel	0
+ds3	c6020	Sister Friede	1
+ds3	c6030	Champion's Gravetender and Gravetender Greatwolf	1
+ds3	c6040	Wolf	0
+ds3	c6050	Wolf	0
+ds3	c6060	Birch Woman	0
+ds3	c6070	Corvian Knight	0
+ds3	c6080	Corvian Settler	0
+ds3	c6081	Forlorn Corvian Settler	0
+ds3	c6090	Giant Fly	0
+ds3	c6100	Millwood Knight	0
+ds3	c6120	The Painter	0
+ds3	c6121	Ariandel Painting Child 2	0
+ds3	c6130	Ariandel Greater Crab	0
+ds3	c6200	Slave Knight Gael	1
+ds3	c6201	Slave Knight Gael 2	0
+ds3	c6210	Bridge Darkeater Midir	0
+ds3	c6211	Darkeater Midir	1
+ds3	c6230	Murkman Summoner	0
+ds3	c6231	Murkman	0
+ds3	c6232	Humanity Sprite	0
+ds3	c6240	Angel Pilgrim	0
+ds3	c6250	Angel	0
+ds3	c6260	Ringed Knight	0
+ds3	c6270	Lothric Thief	0
+ds3	c6280	Judicator Argo	0
+ds3	c6281	Judicator Helper	0
+ds3	c6290	Hollow Cleric	0
+ds3	c6300	Passive Locust Preacher	0
+ds3	c6310	Filianore	0
+ds3	c6320	Harald Legion Knight	0
+ds3	c6330	White-faced Locust	0
+ds3	c6331	Small Locust Preacher	0
+ds3	c5020[0]	Demon Prince	1
+ds3	c5020[9]	Demon Prince	1
+ds3	c5250[0]	Lothric, Younger Prince and Lorian, Elder Prince	1
+ds3	human 21000	Slave Knight Gael Ariandel	0
+ds3	human 21002	Slave Knight Gael Cathedral of the Deep	0
+ds3	human 21005	Slave Knight Gael Dreg Heap	0
+ds3	human 21100	Sir Vilhelm	0
+ds3	human 21140	Sir Vilhelm Ariandel	0
+ds3	human 21200	Livid Pyromancer Dunnel	0
+ds3	human 21400	Amnesiac Lapp	0
+ds3	human 21401	Amnesiac Lapp Dreg Heap	0
+ds3	human 21420	Amnesiac Lapp Dreg Heap	0
+ds3	human 21421	Amnesiac Lapp	0
+ds3	human 21440	Amnesiac Lapp	0
+ds3	human 21500	Shira, Knight of Filianore	0
+ds3	human 21520	Shira, Knight of Filianore	0
+ds3	human 21540	Shira, Knight of Filianore	0
+ds3	human 21640	Antiquated NPC	0
+ds3	human 21700	Painting Guardian	0
+ds3	human 21800	Halflight	0
+ds3	human 21940	Desert Pyromancer Zoey	0
+ds3	human 22000	Amnesiac Lapp Unmasked	0
+ds3	human 22140	Silver Knight Ledo	0
+ds3	human 22240	Alva, Seeker of the Spurned	0
+ds3	human 22340	Eygon of Carim	2
+ds3	human 24700	Butcher Road of Sacrifices	0
+ds3	human 24800	Greirat of the Undead Settlement	2
+ds3	human 24801	Greirat of the Undead Settlement	2
+ds3	human 24802	Greirat of the Undead Settlement	2
+ds3	human 24803	Greirat of the Undead Settlement	2
+ds3	human 25000	Yuria of Londor Firelink Shrine	2
+ds3	human 25020	Yuria of Londor	2
+ds3	human 25100	Hawkwood the Deserter	2
+ds3	human 25101	Hawkwood the Deserter	2
+ds3	human 25120	Hawkwood the Deserter	2
+ds3	human 25121	Hawkwood the Deserter	2
+ds3	human 25200	Sirris of the Sunless Realms	2
+ds3	human 25201	Sirris of the Sunless Realms	2
+ds3	human 25202	Sirris of the Sunless Realms	2
+ds3	human 25203	Sirris of the Sunless Realms	2
+ds3	human 25204	Sirris of the Sunless Realms	2
+ds3	human 25220	Sirris of the Sunless Realms	2
+ds3	human 25221	Sirris of the Sunless Realms	2
+ds3	human 25222	Sirris of the Sunless Realms	2
+ds3	human 25223	Sirris of the Sunless Realms	2
+ds3	human 25300	Ringfinger Leonhard	2
+ds3	human 25301	Ringfinger Leonhard	2
+ds3	human 25302	Ringfinger Leonhard	2
+ds3	human 25400	Orbeck of Vinheim	2
+ds3	human 25401	Orbeck of Vinheim	2
+ds3	human 25402	Orbeck of Vinheim	2
+ds3	human 25420	Orbeck of Vinheim	2
+ds3	human 25500	Cornyx of the Great Swamp	2
+ds3	human 25501	Cornyx of the Great Swamp	2
+ds3	human 25600	Karla	2
+ds3	human 25601	Karla	2
+ds3	human 25700	Irina of Carim	2
+ds3	human 25701	Irina of Carim	2
+ds3	human 25702	Irina of Carim	2
+ds3	human 25703	Irina of Carim	2
+ds3	human 25800	Eygon of Carim	2
+ds3	human 25801	Eygon of Carim	2
+ds3	human 25802	Eygon of Carim	2
+ds3	human 25820	Eygon of Carim	2
+ds3	human 25821	Eygon of Carim	2
+ds3	human 26000	Anri of Astora	2
+ds3	human 26001	Anri of Astora	2
+ds3	human 26002	Anri of Astora	2
+ds3	human 26003	Anri of Astora	2
+ds3	human 26004	Anri of Astora	2
+ds3	human 26005	Anri of Astora	2
+ds3	human 26006	Anri of Astora	2
+ds3	human 26007	Anri of Astora	2
+ds3	human 26008	Anri of Astora	2
+ds3	human 26009	Anri of Astora	2
+ds3	human 26020	Anri of Astora	2
+ds3	human 26021	Anri of Astora	2
+ds3	human 26050	Anri of Astora	2
+ds3	human 26051	Anri of Astora	2
+ds3	human 26052	Anri of Astora	2
+ds3	human 26053	Anri of Astora	2
+ds3	human 26054	Anri of Astora	2
+ds3	human 26055	Anri of Astora	2
+ds3	human 26056	Anri of Astora	2
+ds3	human 26057	Anri of Astora	2
+ds3	human 26058	Anri of Astora	2
+ds3	human 26059	Anri of Astora	2
+ds3	human 26070	Anri of Astora	2
+ds3	human 26071	Anri of Astora	2
+ds3	human 26100	Unbreakable Patches	2
+ds3	human 26101	Patches	2
+ds3	human 26102	Patches	2
+ds3	human 26103	Patches	2
+ds3	human 26104	Patches	2
+ds3	human 26200	Siegward of Catarina	2
+ds3	human 26201	Siegward of Catarina	2
+ds3	human 26202	Siegward of Catarina	2
+ds3	human 26203	Siegward of Catarina	2
+ds3	human 26204	Siegward of Catarina	2
+ds3	human 26209	Siegward of Catarina	2
+ds3	human 26300	Horace the Hushed	2
+ds3	human 26301	Horace the Hushed	2
+ds3	human 26302	Horace the Hushed	2
+ds3	human 26320	Horace the Hushed	2
+ds3	human 27300	Sword Master	0
+ds3	human 27320	Sword Master	0
+ds3	human 27321	Sword Master	0
+ds3	human 27420	Yellowfinger Heysel	0
+ds3	human 27440	Yellowfinger Heysel	0
+ds3	human 27441	Yellowfinger Heysel	0
+ds3	human 27500	Black Hand Kamui	0
+ds3	human 27520	Black Hand Gotthard	0
+ds3	human 27521	Black Hand Gotthard	0
+ds3	human 27600	Great Swamp Cuculus	0
+ds3	human 27620	Great Swamp Cuculus	0
+ds3	human 27700	Holy Knight Hodrick	0
+ds3	human 27701	Holy Knight Hodrick	0
+ds3	human 27720	Holy Knight Hodrick	0
+ds3	human 27740	Holy Knight Hodrick	0
+ds3	human 27800	Londor Pale Shade	0
+ds3	human 27820	Londor Pale Shade	0
+ds3	human 27821	Londor Pale Shade	0
+ds3	human 27822	Londor Pale Shade	0
+ds3	human 27890	Londor Pale Shade	0
+ds3	human 27891	Londor Pale Shade	0
+ds3	human 27900	Lion Knight Albert	0
+ds3	human 27920	Lion Knight Albert	0
+ds3	human 28000	Daughter of Crystal Kriemhild	0
+ds3	human 28040	Daughter of Crystal Kriemhild	0
+ds3	human 28100	Exile Watchdog	0
+ds3	human 28200	Unkindled Watchdog	0
+ds3	human 28300	Brigand	0
+ds3	human 28400	Unkindled Thief	0
+ds3	human 28500	Fallen Knight	0
+ds3	human 28600	Court Sorcerer	0
+ds3	human 28700	Havel the Rock	0
+ds3	human 28800	Drakeblood Knight	0
+ds3	human 28900	Unkindled Ricard	0
+ds3	human 29000	Drang Knight	0
+ds3	human 29100	Drang Knight	0
+ds3	human 29200	Knight Slayer Tsorig	0
+ds3	human 29220	Knight Slayer Tsorig	0
+ds3	human 29240	Knight Slayer Tsorig	0
+ds3	human 29241	Knight Slayer Tsorig	0
+ds3	human 29340	Creighton the Wanderer	0
+ds3	human 29341	Creighton the Wanderer	0
+ds3	human 29440	Alva, Seeker of the Spurned Irithyll Dungeon	0
+ds3	human 29540	Longfinger Kirk	0
+ds3	human 1000000	Bonfire	0

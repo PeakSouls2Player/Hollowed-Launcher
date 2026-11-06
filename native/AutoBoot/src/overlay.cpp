@@ -24,6 +24,7 @@
 #include "entry_plate.h"
 #include "gamecalls.h"
 #include "gamegate.h"
+#include "deathrecap.h"
 #include "minimap.h"
 #include "minimap_data.h"
 #include "perfhud.h"
@@ -1041,7 +1042,9 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
         bool entryPlate = g_entryShown;
         ID3D11Texture2D* photoBack = nullptr;
         if (photoOn) chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&photoBack));
-        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn || codexPlate) {
+        // The death recap: over the game and its death and load screens, never over the panel, the launcher or photo mode.
+        bool recap = !g_open && !g_launcherShown && !g_travelling && !photoOn && deathrecap::Wanted();
+        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn || codexPlate || recap) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -1087,6 +1090,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 minimap::Draw(g_device);
                 ImGui::PopFont();
             }
+            if (recap) deathrecap::Draw(g_titleFont, g_bodyFont, minimap::BottomEdge(ImGui::GetIO().DisplaySize.y));
             ImGui::Render();
             ID3D11RenderTargetView* oldRtv = nullptr;
             ID3D11DepthStencilView* oldDsv = nullptr;
@@ -2083,6 +2087,7 @@ DWORD WINAPI Run(LPVOID) {
     // the world: during auto boot the title screen must see every press untouched.
     pipe::OnConnect(SendHello);
     pipe::Start(g_config.pipeName);
+    deathrecap::Start(g_game);
 
     // Animation ids learned with the learn key (F2) live in their own file next to the DLL, which
     // the launcher never rewrites, and add to rest_anims on every later launch.

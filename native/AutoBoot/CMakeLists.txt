@@ -32,6 +32,9 @@ add_library(dscboot SHARED
   src/casts.cpp
   src/cloak.cpp
   src/d3d_runtime.cpp
+  src/deathrecap.cpp
+  src/deathrecap_card.cpp
+  src/deathrecap_model.cpp
   src/embed.cpp
   src/dllmain.cpp
   src/fps.cpp

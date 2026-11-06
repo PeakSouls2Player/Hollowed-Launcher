@@ -488,6 +488,9 @@ public partial class MapPage : Control
                 };
                 WireAtlasPins(_atlasView);
                 _mapHost.AddChild(_atlasView);
+                var g = _game;
+                if (EnemiesChecked.Add(g) && !File.Exists(Path.Combine(AtlasDir(g), EnemyPlacements.FileName)))
+                    Task.Run(() => WriteEnemies(g));
             }
         }
         UpdateAtlasPins();
@@ -565,11 +568,16 @@ public partial class MapPage : Control
         _buildButton.Visible = false;
         _atlasStatus.Text = "Reading the level files…";
         void Post(string line) => Callable.From(() => { if (IsInstanceValid(this)) _atlasStatus.Text = line; }).CallDeferred();
-        Task.Run(() => game switch
+        Task.Run(() =>
         {
-            Game.Ds2 => MapAtlas.BuildDs2(dataDir, tsv, AtlasDir(game), Post),
-            Game.Ds3 => MapAtlas.BuildDs3(dataDir, tsv, AtlasDir(game), Post),
-            _ => MapAtlas.BuildDsr(dataDir, tsv, AtlasDir(game), Post),
+            var atlas = game switch
+            {
+                Game.Ds2 => MapAtlas.BuildDs2(dataDir, tsv, AtlasDir(game), Post),
+                Game.Ds3 => MapAtlas.BuildDs3(dataDir, tsv, AtlasDir(game), Post),
+                _ => MapAtlas.BuildDsr(dataDir, tsv, AtlasDir(game), Post),
+            };
+            WriteEnemies(game, dataDir, tsv);
+            return atlas;
         }).ContinueWith(t => Callable.From(() =>
         {
             if (!IsInstanceValid(this)) return;
@@ -579,6 +587,23 @@ public partial class MapPage : Control
             if (t.IsFaulted) _atlasStatus.Text = $"Could not draw the map: {t.Exception?.GetBaseException().Message}";
         }).CallDeferred());
     }
+
+    /// <summary>
+    /// The in-game death recap's enemies.txt next to the minimap files (EnemyPlacements). Written with every atlas build,
+    /// and once in the background for an atlas drawn before the recap existed. Failures only cost the recap its names.
+    /// </summary>
+    void WriteEnemies(Game game, string? dataDir = null, string? tsv = null)
+    {
+        string name = game.ToString().ToLowerInvariant();
+        dataDir ??= _settings.ResolveMapData(game);
+        tsv ??= DataFiles.FindUp(Path.Combine("data", "map", $"{name}-maps.tsv"));
+        string? names = DataFiles.FindUp(Path.Combine("data", "codex", "enemy-names.tsv"));
+        if (dataDir == null || tsv == null || names == null) return;
+        try { EnemyPlacements.Write(game, dataDir, tsv, names, AtlasDir(game)); }
+        catch (Exception e) { GD.PushWarning($"death recap enemies for {name}: {e.Message}"); }
+    }
+
+    static readonly HashSet<Game> EnemiesChecked = [];
 
     static Control Line(string text, bool on, Color mark, bool hollow = false, string? kind = null)
     {
