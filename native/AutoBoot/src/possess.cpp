@@ -209,8 +209,8 @@ void AutoTest(uintptr_t worldChrMan, int hp) {
         Sleep(1000);
     }
     if (!player) { Log("RESULT possess auto_test: the player never loaded"); return; }
-    Log("possess: auto_test: player loaded; waiting 6 s for the map");
-    Sleep(6000);
+    Log("possess: auto_test: player loaded; waiting 15 s for the map");
+    Sleep(15000);
     xinput::SetPresent(true);
     auto tap = [](WORD b, DWORD ms) { xinput::SetFakeButtons(b); Sleep(ms); xinput::SetFakeButtons(0); Sleep(150); };
     LogPos("auto_test: player", player);
