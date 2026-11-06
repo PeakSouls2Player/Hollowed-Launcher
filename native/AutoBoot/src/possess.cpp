@@ -330,6 +330,11 @@ void MatchFlow(uintptr_t worldChrMan, const std::wstring& ticket) {
     }
     if (!boss) { Log("RESULT boss match: %s is not in the arena", chr.c_str()); return; }
     LogPos("match: boss", boss);
+    // The player object seen while loading is replaced when the map comes up: read it again now (run 4 wrote to the
+    // stale one: its flags did not stick and its position read FLT_MAX).
+    player = Deref(worldChrMan, {0, 0x80});
+    if (!DataModule(player)) { Log("RESULT boss match: the player is gone"); return; }
+    LogPos("match: player", player);
     Possess(boss, hp);
     Park(player, static_cast<float>(IniInt(L"park_lift", 40)), true);
     if (IniInt(L"match_test", 0) != 0) {
@@ -357,7 +362,7 @@ void MatchFlow(uintptr_t worldChrMan, const std::wstring& ticket) {
     }
     if (!ShuttingDown()) {
         Release(boss);
-        if (DataModule(player)) Park(player, static_cast<float>(IniInt(L"park_lift", 40)), false);
+        if (Deref(worldChrMan, {0, 0x80}) == player && DataModule(player)) Park(player, static_cast<float>(IniInt(L"park_lift", 40)), false);
     }
     Log("RESULT boss match %s: %s; control given back", match.c_str(), why);
 }
