@@ -29,6 +29,7 @@
 #include "overlay.h"
 #include "perfhud.h"
 #include "fps.h"
+#include "possess.h"
 #include "saveredirect.h"
 #include "serverblock.h"
 #include "shutdown.h"
@@ -639,6 +640,8 @@ static DWORD WINAPI Run(LPVOID) {
     // Frame rate unlock ([fps]): before anything else, so the DSR/DS2 unlocks see the game's
     // D3D and dinput set-up. Off or cap 60 = the game as shipped.
     fps::Start(game);
+    // Boss Mode possession ([boss] enabled = 1, arena sessions and test kits only): DS3's own NPC control call.
+    possess::Start(game);
     // Hide first: the overlay's start (a D3D device to find Present) can hold this up long
     // enough for the game's first screens to show.
     if (c.enabled && c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);

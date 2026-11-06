@@ -1,0 +1,293 @@
+// See possess.h. Phase 0 of Boss Mode: prove that a player can drive a DS3 boss with their own pad.
+//
+// Pieces (all DS3 1.15.x, found by pattern; patterns from The Grand Archives' DS3 table):
+//  - NpcControl(ChrIns* chr, int command): command 0 = control this NPC with the pad, 0x28 = give control back to the
+//    player, 0x29 = reset to its start position. Function = match - 6.
+//  - The current target: the code that reads ChrIns+0x1F90 (its data modules) of the targeted character when the
+//    target's HP bar / lock-on is updated ("48 8B 80 ?? 1F 00 00 48 8B 08 48 8B 51"). A 7-byte detour stores rax.
+//  - HP: [[chr+0x1F90]+0x18] = the character's data module: HP +0xD8, base max HP +0xDC, max HP +0xE0.
+
+#include "possess.h"
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+
+#include "input.h"
+#include <cmath>
+#include <xinput.h>
+#include "log.h"
+#include "memory.h"
+#include "shutdown.h"
+
+namespace autoboot {
+namespace possess {
+namespace {
+
+std::wstring IniPath() { return SiblingPath(L"dscboot.ini"); }
+int IniInt(const wchar_t* key, int fallback) { return static_cast<int>(GetPrivateProfileIntW(L"boss", key, fallback, IniPath().c_str())); }
+
+using NpcControlFn = void(__fastcall*)(void* chr, int command);
+NpcControlFn g_npcControl = nullptr;
+
+// The detour's stub and the slot it writes the target into (both in one block near the game's code).
+uint8_t* g_stub = nullptr;
+volatile uintptr_t* g_targetSlot = nullptr;
+
+// Memory within +-2 GB of the game's code, so a 5-byte jmp reaches it.
+uint8_t* AllocNear(uint8_t* around, size_t size) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    uintptr_t gran = si.dwAllocationGranularity;
+    uintptr_t start = (reinterpret_cast<uintptr_t>(around) & ~(gran - 1));
+    for (uintptr_t delta = gran; delta < 0x70000000; delta += gran) {
+        for (int sign = -1; sign <= 1; sign += 2) {
+            uintptr_t at = sign < 0 ? start - delta : start + delta;
+            void* p = VirtualAlloc(reinterpret_cast<void*>(at), size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+            if (p) return static_cast<uint8_t*>(p);
+        }
+    }
+    return nullptr;
+}
+
+bool InstallTargetHook(const ModuleImage& image) {
+    auto hits = FindAll(image, ParsePattern("48 8b 80 ? 1f 00 00 48 8b 08 48 8b 51"), 2);
+    if (hits.size() != 1) {
+        Log("possess: target read %s", hits.empty() ? "not found" : "ambiguous");
+        return false;
+    }
+    uint8_t* site = hits[0];
+    uint8_t* block = AllocNear(site, 4096);
+    if (!block) {
+        Log("possess: no memory near the game's code for the target hook");
+        return false;
+    }
+    g_targetSlot = reinterpret_cast<volatile uintptr_t*>(block + 64);
+    *g_targetSlot = 0;
+    uint8_t* p = block;
+    // mov [rip+slot], rax
+    p[0] = 0x48; p[1] = 0x89; p[2] = 0x05;
+    int32_t rel = static_cast<int32_t>(reinterpret_cast<uint8_t*>(const_cast<uintptr_t*>(g_targetSlot)) - (p + 7));
+    std::memcpy(p + 3, &rel, 4);
+    p += 7;
+    // the original mov rax,[rax+1F90]
+    std::memcpy(p, site, 7);
+    p += 7;
+    // jmp [rip+0] ; back to site+7
+    p[0] = 0xFF; p[1] = 0x25; p[2] = p[3] = p[4] = p[5] = 0;
+    uint64_t back = reinterpret_cast<uint64_t>(site + 7);
+    std::memcpy(p + 6, &back, 8);
+    g_stub = block;
+    FlushInstructionCache(GetCurrentProcess(), block, 64);
+
+    uint8_t patch[7] = {0xE9, 0, 0, 0, 0, 0x90, 0x90};
+    int32_t jump = static_cast<int32_t>(block - (site + 5));
+    std::memcpy(patch + 1, &jump, 4);
+    std::string error;
+    if (!PatchCode(site, patch, sizeof patch, error)) {
+        Log("possess: target hook not written: %s", error.c_str());
+        return false;
+    }
+    Log("possess: target hook at %p -> %p", (void*)site, (void*)block);
+    return true;
+}
+
+bool FindNpcControl(const ModuleImage& image) {
+    auto hits = FindAll(image, ParsePattern("48 8b 05 ? ? ? ? 48 33 c4 48 89 44 24 ? 48 8b f9 81 fa ? ? ? ? 0f 8f"), 2);
+    if (hits.size() != 1) {
+        Log("possess: NpcControl %s", hits.empty() ? "not found" : "ambiguous");
+        return false;
+    }
+    uint8_t* fn = hits[0] - 6;
+    Log("possess: NpcControl at %p (prologue %02x %02x %02x %02x %02x %02x)", (void*)fn, fn[0], fn[1], fn[2], fn[3], fn[4], fn[5]);
+    g_npcControl = reinterpret_cast<NpcControlFn>(fn);
+    return true;
+}
+
+// The character's data module ([chr+0x1F90]+0x18), or 0.
+uintptr_t DataModule(uintptr_t chr) {
+    uintptr_t data = 0;
+    return chr && FollowChain(chr, {0x1F90, 0x18}, data) && ReadPtr(data, data) ? data : 0;
+}
+
+std::string NameOf(uintptr_t chr) {
+    uintptr_t data = DataModule(chr);
+    wchar_t name[17] = {};
+    if (!data || !SafeRead(reinterpret_cast<void*>(data + 0x130), name, sizeof name - sizeof(wchar_t))) return "?";
+    std::string out;
+    for (wchar_t c : name) { if (!c) break; out += c < 128 ? static_cast<char>(c) : '?'; }
+    return out;
+}
+
+void SetHp(uintptr_t chr, int hp) {
+    uintptr_t data = DataModule(chr);
+    if (!data || hp <= 0) return;
+    int32_t before = 0, maxBefore = 0;
+    ReadI32(data + 0xD8, before);
+    ReadI32(data + 0xE0, maxBefore);
+    auto* fields = reinterpret_cast<int32_t*>(data);
+    fields[0xDC / 4] = hp;
+    fields[0xE0 / 4] = hp;
+    fields[0xD8 / 4] = hp;
+    Log("possess: %s HP %d/%d -> %d/%d", NameOf(chr).c_str(), before, maxBefore, hp, hp);
+}
+
+// World position: [[chr+0x1F90]+0x68]+0x80 (x, y, z).
+bool PositionOf(uintptr_t chr, float out[3]) {
+    uintptr_t m = 0;
+    return chr && FollowChain(chr, {0x1F90, 0x68}, m) && SafeRead(reinterpret_cast<void*>(m + 0x80), out, 12);
+}
+
+// WorldChrManDbg+0x150: the character the debug camera follows (TGA "Enable Entity Camera"); 0 = the player.
+uintptr_t g_worldChrManDbg = 0;
+void FollowCamera(uintptr_t chr) {
+    uintptr_t dbg = 0;
+    if (!g_worldChrManDbg || !ReadPtr(g_worldChrManDbg, dbg) || !dbg) { Log("possess: no WorldChrManDbg: camera stays on the player"); return; }
+    *reinterpret_cast<volatile uintptr_t*>(dbg + 0x150) = chr;
+    Log("possess: camera follows %p", (void*)chr);
+}
+
+void Possess(uintptr_t target, int hp) {
+    Log("possess: taking control of %s (%p)", NameOf(target).c_str(), (void*)target);
+    g_npcControl(reinterpret_cast<void*>(target), 0);
+    SetHp(target, hp);
+    FollowCamera(target);
+}
+
+void Release(uintptr_t chr) {
+    Log("possess: giving control back from %s", NameOf(chr).c_str());
+    g_npcControl(reinterpret_cast<void*>(chr), 0x28);
+    FollowCamera(0);
+}
+
+void LogPos(const char* what, uintptr_t chr) {
+    float p[3] = {};
+    if (PositionOf(chr, p)) Log("possess: %s %s at %.2f %.2f %.2f", what, NameOf(chr).c_str(), p[0], p[1], p[2]);
+    else Log("possess: %s %s position unreadable", what, NameOf(chr).c_str());
+}
+
+// [boss] auto_test = 1: the whole proof of concept with no one at the keys. Presses go through the game's own XInput
+// (input.h: a virtual pad 0, no OS input, works without focus). Lock on (R3), possess, then each button in turn while
+// logging the boss's position; then give control back. The run's screenshots come from outside.
+void AutoTest(uintptr_t worldChrMan, int hp) {
+    uintptr_t player = 0;
+    for (int i = 0; i < 300 && !ShuttingDown(); i++) {
+        if (FollowChain(worldChrMan, {0x80}, player) && DataModule(player)) break;
+        player = 0;
+        Sleep(1000);
+    }
+    if (!player) { Log("RESULT possess auto_test: the player never loaded"); return; }
+    Log("possess: auto_test: player loaded; waiting 6 s for the map");
+    Sleep(6000);
+    xinput::SetPresent(true);
+    auto tap = [](WORD b, DWORD ms) { xinput::SetFakeButtons(b); Sleep(ms); xinput::SetFakeButtons(0); Sleep(150); };
+    LogPos("auto_test: player", player);
+    uintptr_t target = 0;
+    for (int i = 0; i < 6 && !target && !ShuttingDown(); i++) {
+        tap(XINPUT_GAMEPAD_RIGHT_THUMB, 200);
+        Sleep(1500);
+        uintptr_t t = *g_targetSlot;
+        if (t && t != player && DataModule(t)) target = t;
+        Log("possess: auto_test: lock-on try %d: target %p %s", i + 1, (void*)t, t ? NameOf(t).c_str() : "-");
+    }
+    if (!target) { Log("RESULT possess auto_test: no lock-on target (boss out of range?)"); xinput::SetPresent(false); return; }
+    LogPos("auto_test: before", target);
+    Possess(target, hp);
+    Sleep(1500);
+    struct Step { WORD button; const char* name; DWORD hold; };
+    const Step steps[] = {
+        {XINPUT_GAMEPAD_RIGHT_SHOULDER, "R1", 150}, {XINPUT_GAMEPAD_LEFT_SHOULDER, "L1", 150},
+        {XINPUT_GAMEPAD_B, "B (roll)", 150}, {XINPUT_GAMEPAD_Y, "Y", 150}, {XINPUT_GAMEPAD_X, "X", 150},
+        {XINPUT_GAMEPAD_DPAD_UP, "dpad up", 1500}, {XINPUT_GAMEPAD_RIGHT_SHOULDER, "R1 again", 150},
+    };
+    for (const auto& st : steps) {
+        if (ShuttingDown()) break;
+        float a[3] = {}, b[3] = {};
+        bool ra = PositionOf(target, a);
+        tap(st.button, st.hold);
+        Sleep(2500);
+        bool rb = PositionOf(target, b);
+        float moved = ra && rb ? std::sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2])) : -1;
+        float pp[3] = {};
+        PositionOf(player, pp);
+        Log("possess: auto_test: %s -> boss moved %.2f m (now %.2f %.2f %.2f); player at %.2f %.2f %.2f",
+            st.name, moved, b[0], b[1], b[2], pp[0], pp[1], pp[2]);
+    }
+    LogPos("auto_test: after", target);
+    Sleep(2000);
+    Release(target);
+    Sleep(2000);
+    tap(XINPUT_GAMEPAD_RIGHT_SHOULDER, 150);
+    Sleep(2000);
+    LogPos("auto_test: player after release and R1", player);
+    xinput::SetPresent(false);
+    Log("RESULT possess auto_test: done");
+}
+
+bool Pressed(int key, bool& was) {
+    bool down = keyboard::GameHasFocus() && (GetAsyncKeyState(key) & 0x8000);
+    bool edge = down && !was;
+    was = down;
+    return edge;
+}
+
+DWORD WINAPI Run(void*) {
+    // DS3's code is decrypted at start: patterns can need a few seconds.
+    ModuleImage image = MainModule();
+    bool npc = false, hook = false;
+    for (int tries = 0; tries < 120 && !(npc && hook) && !ShuttingDown(); tries++) {
+        if (!npc) npc = FindNpcControl(image);
+        if (!hook) hook = InstallTargetHook(image);
+        if (!(npc && hook)) Sleep(1000);
+    }
+    if (!npc || !hook) {
+        Log("RESULT possess: not available (NpcControl %s, target hook %s)", npc ? "ok" : "missing", hook ? "ok" : "missing");
+        return 0;
+    }
+    const bool keys = IniInt(L"test_keys", 0) != 0;
+    const int hp = IniInt(L"hp", 2000);
+    // Same patterns casts.cpp and TGA use. WorldChrManDbg is optional (camera follow only).
+    auto findStatic = [&](const char* pattern) -> uintptr_t {
+        auto m = FindAll(image, ParsePattern(pattern), 2);
+        return m.empty() ? 0 : reinterpret_cast<uintptr_t>(ResolveRelative(m[0], 3, 7));
+    };
+    uintptr_t worldChrMan = findStatic("48 8b 0d ? ? ? ? 45 33 c0 48 8d 55 e7 e8 ? ? ? ? 0f 2f 73 70 72 0d f3 ? ? ? ? ? ? ? ? 0f 11 43 70");
+    g_worldChrManDbg = findStatic("48 8b 05 ? ? ? ? 66 0f 7f 44 24 40 48 85 c0");
+    Log("possess: WorldChrMan %p WorldChrManDbg %p", (void*)worldChrMan, (void*)g_worldChrManDbg);
+    if (IniInt(L"auto_test", 0) != 0 && worldChrMan) AutoTest(worldChrMan, hp);
+    Log("possess: ready%s", keys ? " (test keys: F7 possess the last target, F8 give control back, F9 log the target)" : "");
+    if (!keys) return 0;  // the arena flow (match ticket) comes after the proof of concept
+
+    uintptr_t possessed = 0;
+    bool f7 = false, f8 = false, f9 = false;
+    while (!ShuttingDown()) {
+        Sleep(16);
+        uintptr_t target = *g_targetSlot;
+        if (Pressed(VK_F9, f9))
+            Log("possess: target %p %s data %p", (void*)target, NameOf(target).c_str(), (void*)DataModule(target));
+        if (Pressed(VK_F7, f7)) {
+            if (!target || !DataModule(target)) { Log("possess: F7 with no target (lock on to the boss first)"); continue; }
+            Possess(target, hp);
+            possessed = target;
+        }
+        if (Pressed(VK_F8, f8) && possessed) {
+            Release(possessed);
+            possessed = 0;
+        }
+    }
+    return 0;
+}
+
+}  // namespace
+
+bool Enabled() { return IniInt(L"enabled", 0) != 0; }
+
+void Start(GameId game) {
+    if (game != GameId::Ds3 || !Enabled()) return;
+    HANDLE t = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
+    if (t) CloseHandle(t);
+    Log("possess: [boss] enabled: starting (DS3)");
+}
+
+}  // namespace possess
+}  // namespace autoboot
