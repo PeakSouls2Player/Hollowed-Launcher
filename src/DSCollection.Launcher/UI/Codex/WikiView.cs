@@ -289,16 +289,19 @@ public partial class WikiView : HBoxContainer
         // 2 ms each of one frame. The textures are made back here.
         var blanks = todo.Select(_ => (Picture: new Image(), Square: new Image())).ToList();
         Task.Run(() => todo.Select((t, k) => (t.Index, t.Path, Thumb: ReadOrNull(t.Path) is { } bytes ? ThumbInto(bytes, blanks[k].Picture, blanks[k].Square) : null)).ToList())
-            .ContinueWith(t => Callable.From(() =>
+            .ContinueWith(t =>
         {
             if (!t.IsCompletedSuccessfully) return;
+            // The textures a few a frame (Shell.SpreadWork), not the whole list's in one.
             foreach (var (i, path, img) in t.Result)
-            {
-                var tex = img == null ? null : ImageTexture.CreateFromImage(img);
-                _thumbs[path] = tex;
-                if (run == _searchRun && tex != null && i < _list.ItemCount) _list.SetItemIcon(i, tex);
-            }
-        }).CallDeferred());
+                Shell.SpreadWork.Post(() =>
+                {
+                    if (!IsInstanceValid(this)) return;
+                    var tex = img == null ? null : ImageTexture.CreateFromImage(img);
+                    _thumbs[path] = tex;
+                    if (run == _searchRun && tex != null && i < _list.ItemCount) _list.SetItemIcon(i, tex);
+                });
+        });
     }
 
     static byte[]? ReadOrNull(string path)

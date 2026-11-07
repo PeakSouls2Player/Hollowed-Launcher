@@ -545,8 +545,8 @@ public partial class CodexPage : Control
         {
             var path = cache.Cached(file) ?? await cache.GetAsync(new DSCollection.Core.Wiki.MediaWikiClient(http, source, TimeSpan.Zero), file);
             return path != null && await File.ReadAllBytesAsync(path) is { } bytes && CodexUi.DecodeInto(bytes, image) ? image : null;
-        }).ContinueWith(t => Callable.From(() =>
-            done(t.IsCompletedSuccessfully && t.Result is { } img ? ImageTexture.CreateFromImage(img) : null)).CallDeferred());
+        }).ContinueWith(t => Shell.SpreadWork.Post(() =>
+            done(t.IsCompletedSuccessfully && t.Result is { } img ? ImageTexture.CreateFromImage(img) : null)));
     }
 
     /// <summary>

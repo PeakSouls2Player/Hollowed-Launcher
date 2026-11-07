@@ -418,7 +418,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     }
 
     // Time for tiles in one frame: the first slice fills the visible rows, later ones keep the frame short.
-    const double FirstSliceMs = 25, SliceMs = 8;
+    const double FirstSliceMs = 15, SliceMs = 8;
 
     string EmptyText()
     {
