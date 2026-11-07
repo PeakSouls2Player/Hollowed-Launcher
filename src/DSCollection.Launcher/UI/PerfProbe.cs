@@ -142,7 +142,7 @@ public partial class PerfProbe : Node
     public override void _Process(double delta)
     {
         if (_done) return;
-        if (_frames++ == 0) { Mark("first frame"); PerfAllocations.Dump("_Ready end to first frame"); }
+        if (_frames++ == 0) { Mark("first frame"); PerfSampler.Stop("_Ready end to first frame"); PerfAllocations.Dump("_Ready end to first frame"); }
         // Memory and pauses each second through the settle and the first page (where the working set grows).
         if (delta > 0.05) Note($"long frame on {_current ?? "start"}", delta * 1000);
         if (Time.GetTicksMsec() < 30000)

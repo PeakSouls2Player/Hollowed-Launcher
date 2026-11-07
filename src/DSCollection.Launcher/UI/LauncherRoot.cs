@@ -554,6 +554,7 @@ public partial class LauncherRoot : Control
         PerfProbe.Mark("root _Ready end");
         PerfAllocations.Dump("during _Ready");
         PerfProbe.HookFrames(GetTree());
+        PerfSampler.Start();
         if (PerfProbe.Enabled)
             AddChild(new PerfProbe { Pages = Pages, GoToPage = p => GoTo(Array.IndexOf(Pages, p), instant: true) });
 
