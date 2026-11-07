@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
 
