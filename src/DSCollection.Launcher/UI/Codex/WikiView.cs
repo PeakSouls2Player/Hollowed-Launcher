@@ -213,14 +213,14 @@ public partial class WikiView : HBoxContainer
                 return;
             }
             var lords = Lords(wiki);
-            Task.Run(() => WithThumbs(wiki, lords)).ContinueWith(t => Callable.From(() =>
+            Task.Run(() => WithThumbs(wiki, lords)).ContinueWith(t => PerfProbe.Deferred("WikiView:216", () =>
             {
                 if (run == _searchRun && t.IsCompletedSuccessfully) Fill(t.Result, "LORDS  ·  OR TYPE TO SEARCH");
             }).CallDeferred());
             return;
         }
         Task.Run(() => WithThumbs(wiki, wiki.Search(q, world, kind, limit: q.Length == 0 ? 500 : 120).Select(h => h.Page)))
-            .ContinueWith(t => Callable.From(() =>
+            .ContinueWith(t => PerfProbe.Deferred("WikiView:223", () =>
             {
                 if (run != _searchRun || !t.IsCompletedSuccessfully) return;
                 var pages = t.Result;
@@ -286,8 +286,10 @@ public partial class WikiView : HBoxContainer
         if (todo.Count == 0) return;
         // Files are read off the main thread, the pictures decoded on it: Godot Images created on pool threads could
         // crash the launcher natively.
-        Task.Run(() => todo.Select(t => (t.Index, t.Path, Bytes: ReadOrNull(t.Path))).ToList()).ContinueWith(t => Callable.From(() =>
+        Task.Run(() => todo.Select(t => (t.Index, t.Path, Bytes: ReadOrNull(t.Path))).ToList()).ContinueWith(t => PerfProbe.Deferred("WikiView:289", () =>
         {
+            var perfSw = System.Diagnostics.Stopwatch.StartNew();
+            try {
             if (!t.IsCompletedSuccessfully) return;
             foreach (var (i, path, bytes) in t.Result)
             {
@@ -296,6 +298,7 @@ public partial class WikiView : HBoxContainer
                 _thumbs[path] = tex;
                 if (run == _searchRun && tex != null && i < _list.ItemCount) _list.SetItemIcon(i, tex);
             }
+            } finally { PerfProbe.Note($"first-open: wiki thumbs x{todo.Count}", perfSw.Elapsed.TotalMilliseconds); }
         }).CallDeferred());
     }
 
@@ -656,7 +659,7 @@ public partial class WikiView : HBoxContainer
         var t = frame.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
         t.TweenProperty(frame, "modulate:a", 0f, 0.2f);
         t.TweenProperty(frame, "custom_minimum_size:y", 0f, 0.3f);
-        t.Chain().TweenCallback(Callable.From(() => frame.Visible = false));
+        t.Chain().TweenCallback(PerfProbe.Deferred("WikiView:662", () => frame.Visible = false));
     }
 
     /// <summary>Scrolls the pane to a section heading in the page body.</summary>
@@ -771,7 +774,7 @@ public partial class WikiView : HBoxContainer
         var token = _import.Token;
         _update.Visible = false;
         if (Wiki is { IsEmpty: true }) ShowWelcome();
-        void Report(WikiSource s, WikiImportProgress p) => Callable.From(() =>
+        void Report(WikiSource s, WikiImportProgress p) => PerfProbe.Deferred("WikiView:777", () =>
         {
             string text = $"{s.Name}: {p.Phase}" + (p.Total > 0 ? $" {p.Done:N0} of {p.Total:N0}" : "");
             if (_progress != null && IsInstanceValid(_progress)) _progress.Text = text;
@@ -787,7 +790,7 @@ public partial class WikiView : HBoxContainer
                 var client = new MediaWikiClient(http, source);
                 await WikiImporter.ImportAsync(source, client, WikiStore.For(source), new InlineProgress(p => Report(source, p)), ct: token, images: WikiImageScope.Main);
             }
-        }, token).ContinueWith(t => Callable.From(() =>
+        }, token).ContinueWith(t => PerfProbe.Deferred("WikiView:793", () =>
         {
             _import = null;
             string outcome = t.IsCanceled || t.Exception?.GetBaseException() is OperationCanceledException ? "Stopped. Download again to carry on."

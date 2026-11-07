@@ -26,7 +26,7 @@ static class ItemSourcesView
         var placeholder = Ui.Label("Looking up where to get it…", "DimLabel");
         holder.AddChild(placeholder);
         target.AddChild(holder);
-        Task.Run(compute).ContinueWith(t => Callable.From(() =>
+        Task.Run(compute).ContinueWith(t => PerfProbe.Deferred("ItemSourcesView:29", () =>
         {
             if (!GodotObject.IsInstanceValid(holder) || holder.IsQueuedForDeletion()) return;
             placeholder.QueueFree();
