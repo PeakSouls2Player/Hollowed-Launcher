@@ -83,7 +83,7 @@ public partial class LauncherRoot
         var watcher = new EmbedWatcher { Root = this };
         AddChild(watcher);
         // Last in the tree root: sees input first, and swallows it while the game has the screen.
-        PerfProbe.Deferred("LauncherRoot.Embed:86", () => GetTree().Root.AddChild(new EmbedInputSink { Root = this })).CallDeferred();
+        Callable.From(() => GetTree().Root.AddChild(new EmbedInputSink { Root = this })).CallDeferred();
 
         if (System.Environment.GetEnvironmentVariable("DSC_EMBED_ATTACH") is { Length: > 0 } attach &&
             Enum.TryParse<Game>(attach, ignoreCase: true, out var attachGame) && PlayInLauncher)
@@ -111,7 +111,7 @@ public partial class LauncherRoot
         // Borderless fullscreen, never exclusive: the game draws into a child of this window. Only once the curtain is
         // up, so the switch from a windowed launcher happens behind black, not over Home.
         if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen)
-            _curtainUp.ContinueWith(_ => PerfProbe.Deferred("LauncherRoot.Embed:114", () =>
+            _curtainUp.ContinueWith(_ => Callable.From(() =>
             {
                 if (_embedSavedModeKept && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen)
                     DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
@@ -212,7 +212,7 @@ public partial class LauncherRoot
         var tween = _chromeTween = CreateTween();
         tween.Parallel().TweenProperty(_chrome, "position:y", _ui.ReduceMotion ? 0f : -36f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
         tween.Parallel().TweenProperty(_chrome, "modulate:a", 0f, OverGameFade);
-        tween.TweenCallback(PerfProbe.Deferred("LauncherRoot.Embed:215", () =>
+        tween.TweenCallback(Callable.From(() =>
         {
             _chrome.Position = new Vector2(_chrome.Position.X, 0);
             _chrome.Modulate = Colors.White;

@@ -35,7 +35,7 @@ public partial class LauncherRoot
             {
                 tabs.StepTab(dir);
                 _audio.Move();
-                if (PadInput.Device != InputDevice.Mouse) PerfProbe.Deferred("LauncherRoot.Pad:38", () => _pad.FocusDefault()).CallDeferred();
+                if (PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
             }
         };
         // Menu: Settings and back (over a game, back to the last page outside Settings, as there is no Home).
@@ -79,7 +79,7 @@ public partial class LauncherRoot
         void Axis(JoyAxis a, float v)
         {
             Input.ParseInputEvent(new InputEventJoypadMotion { Axis = a, AxisValue = v });
-            PerfProbe.Deferred("LauncherRoot.Pad:82", () => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = a, AxisValue = 0 })).CallDeferred();
+            Callable.From(() => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = a, AxisValue = 0 })).CallDeferred();
         }
         switch (token.ToLowerInvariant())
         {

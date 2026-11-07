@@ -19,9 +19,9 @@ public partial class LauncherRoot
         PlayModeChanged += _ => _home.RefreshContinue();
         _home.ContinueRequested += RequestTravel;
         _roster.Changed += _home.RefreshContinue;
-        _journey.Changed += () => PerfProbe.Deferred("LauncherRoot.Continue:22", _home.RefreshContinue).CallDeferred();
+        _journey.Changed += () => Callable.From(_home.RefreshContinue).CallDeferred();
         // DS3's bonfire names come with the warp-menu table, read in the background.
-        _ = BonfiresPage.Images(_settings).ContinueWith(_ => PerfProbe.Deferred("LauncherRoot.Continue:24", _home.RefreshContinue).CallDeferred());
+        _ = BonfiresPage.Images(_settings).ContinueWith(_ => Callable.From(_home.RefreshContinue).CallDeferred());
     }
 
     ContinueOffer? OfferContinue()

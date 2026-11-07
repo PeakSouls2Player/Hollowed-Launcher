@@ -27,7 +27,7 @@ public partial class LauncherRoot
                 GetTree().CreateTimer(4).Timeout += () =>
                     GD.Print($"Menu music: {r.Game} arrived, world {_world}, music level={_audio.MusicLevel:0.000} peak={_audio.MusicPeakDb:0.0} dB");
         };
-        PerfProbe.Deferred("LauncherRoot.MenuMusic:30", _menuMusic.Start).CallDeferred();
+        Callable.From(_menuMusic.Start).CallDeferred();
 
         // DS3's own menu sounds (cursor, decide, cancel, press start) the same way; they replace the chimes once they land.
         _menuSounds = new MenuSoundImports(new MenuSoundImporter(_settings) { Log = line => GD.Print($"Menu sounds: {line}") });
@@ -35,7 +35,7 @@ public partial class LauncherRoot
         {
             if (r.State == MenuSoundState.Imported && IsInstanceValid(_audio)) _audio.LoadSounds();
         };
-        PerfProbe.Deferred("LauncherRoot.MenuMusic:38", _menuSounds.Start).CallDeferred();
+        Callable.From(_menuSounds.Start).CallDeferred();
     }
 
     MenuSoundImports _menuSounds = null!;

@@ -32,7 +32,7 @@ public partial class LauncherRoot
             try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
             _audio.Confirm();
             if (SetupShowing) _setup.CharacterDone(name);
-            _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot.Creator:35", a).CallDeferred());
+            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
             AfterCreator();
         };
         _creator.Cancelled += AfterCreator;
@@ -67,7 +67,7 @@ public partial class LauncherRoot
 
     void AfterCreator()
     {
-        if (SetupShowing) { PerfProbe.Deferred("LauncherRoot.Creator:70", _setup.Resume).CallDeferred(); return; }
-        if (!_inGame && PadInput.Device != InputDevice.Mouse) PerfProbe.Deferred("LauncherRoot.Creator:71", () => _pad.FocusDefault()).CallDeferred();
+        if (SetupShowing) { Callable.From(_setup.Resume).CallDeferred(); return; }
+        if (!_inGame && PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
     }
 }

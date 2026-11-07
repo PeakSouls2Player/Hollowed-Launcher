@@ -45,7 +45,7 @@ public partial class LauncherRoot
         _overlay.DestinationProvider = () => _destinations;
         UpdateDestinations();
         BuildMenuStyles();
-        _roster.Changed += () => PerfProbe.Deferred("LauncherRoot.CrossTravel:48", UpdateDestinations).CallDeferred();
+        _roster.Changed += () => Callable.From(UpdateDestinations).CallDeferred();
     }
 
     void UpdateDestinations()

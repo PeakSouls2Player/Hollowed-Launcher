@@ -61,102 +61,19 @@ public partial class PerfProbe : Node
         RenderingServer.FramePostDraw += OnPost;
     }
 
-    /// <summary>
-    /// Diagnostic (DSC_PERF_SHAPE=1): forces each control's minimum size bottom-up (text shaped, containers measured) and
-    /// notes every control whose own share took 3 ms or more, then the page's total.
-    /// </summary>
-    public static void Strip(Control page)
-    {
-        if (!Enabled || page.Visible || System.Environment.GetEnvironmentVariable("DSC_PERF_STRIP") is not { Length: > 0 } list) return;
-        var classes = list.Split(',');
-        int removed = 0;
-        void Walk(Node node)
-        {
-            foreach (var child in node.GetChildren())
-            {
-                bool custom = child.GetType().Namespace?.StartsWith("DSCollection", StringComparison.Ordinal) == true;
-                if (classes.Contains(child.GetClass()) || classes.Contains(child.GetType().Name) || (custom && classes.Contains("custom")))
-                {
-                    node.RemoveChild(child);
-                    removed++;
-                }
-                else Walk(child);
-            }
-        }
-        Walk(page);
-        Note($"strip {page.GetType().Name}: {removed} nodes ({list})", 0);
-    }
-
-    /// <summary>Diagnostic (DSC_PERF_STRIP=ClassA,ClassB; "custom" = our own classes): takes those nodes out of a hidden page.</summary>
-    public static void ProfileLayout(Control page)
-    {
-        if (!Enabled || System.Environment.GetEnvironmentVariable("DSC_PERF_SHAPE") != "1") return;
-        var total = Stopwatch.StartNew();
-        int count = 0;
-        void Walk(Node node, string path)
-        {
-            foreach (var child in node.GetChildren()) Walk(child, path + "/" + child.GetType().Name);
-            if (node is not Control c) return;
-            count++;
-            var sw = Stopwatch.StartNew();
-            c.GetCombinedMinimumSize();
-            if (sw.Elapsed.TotalMilliseconds >= 3)
-            {
-                string text = c switch { Label l => l.Text, RichTextLabel r => r.Text, Button b => b.Text, _ => "" };
-                if (text.Length > 50) text = text[..50] + $"…({text.Length})";
-                Note($"layout {page.GetType().Name} {path[Math.Max(0, path.Length - 90)..]} \"{text.ReplaceLineEndings(" ")}\"", sw.Elapsed.TotalMilliseconds);
-            }
-        }
-        Walk(page, page.GetType().Name);
-        Note($"layout {page.GetType().Name} TOTAL ({count} controls)", total.Elapsed.TotalMilliseconds);
-        // Then each container's sort, top-down (sizes handed to the children, text re-wrapped at its width).
-        page.Size = page.GetViewport().GetVisibleRect().Size with { Y = page.GetViewport().GetVisibleRect().Size.Y - 60 };
-        var sorts = Stopwatch.StartNew();
-        void Sort(Node node, string path)
-        {
-            if (node is Container box)
-            {
-                var sw = Stopwatch.StartNew();
-                box.Notification((int)Container.NotificationSortChildren);
-                if (sw.Elapsed.TotalMilliseconds >= 3) Note($"sort {page.GetType().Name} {path[Math.Max(0, path.Length - 90)..]}", sw.Elapsed.TotalMilliseconds);
-            }
-            foreach (var child in node.GetChildren()) Sort(child, path + "/" + child.GetType().Name);
-        }
-        Sort(page, page.GetType().Name);
-        Note($"sort {page.GetType().Name} first pass at {page.Size}", sorts.Elapsed.TotalMilliseconds);
-        Sort(page, page.GetType().Name + " (2nd)");
-        Note($"sort {page.GetType().Name} TOTAL", sorts.Elapsed.TotalMilliseconds);
-    }
-
-    /// <summary>A callable for CallDeferred that,under the probe, notes its own run time when it took 2 ms or more.</summary>
-    public static Callable Deferred(string where, System.Action work) =>
-        Enabled ? Callable.From(() => Timed($"deferred {where}", work, 2)) : Callable.From(work);
-
-    public static readonly List<Control> ProbedPages = [];
-
-    static string ScaleState(Node any) =>
-        $"scale={any.GetTree().Root.ContentScaleFactor:F3} win={any.GetTree().Root.Size} font_size={((Control)any.GetTree().Root.GetChild(any.GetTree().Root.GetChildCount() - 1) is Control c ? c.GetThemeDefaultFontSize() : -1)}";
-
+    /// <summary>The first physics steps: when the nodes' physics ran and when the deferred calls queued until then were done.</summary>
     public override void _PhysicsProcess(double delta)
     {
         if (_physics++ >= 2) return;
         int n = _physics;
-        Mark($"frame {n} physics nodes {ScaleState(this)}");
-        if (n == 1 && System.Environment.GetEnvironmentVariable("DSC_PERF_SHAPE") == "1")
-            foreach (var page in ProbedPages)
-            {
-                var sw = Stopwatch.StartNew();
-                page.GetCombinedMinimumSize();
-                foreach (var c in page.FindChildren("*", "Control", true, false).OfType<Control>()) c.GetCombinedMinimumSize();
-                Note($"frame 1 min sizes again {page.GetType().Name}", sw.Elapsed.TotalMilliseconds);
-            }
-        Callable.From(() => Mark($"frame {n} deferred queue drained {ScaleState(this)}")).CallDeferred();
+        Mark($"frame {n} physics nodes");
+        Callable.From(() => Mark($"frame {n} deferred queue drained")).CallDeferred();
     }
 
     int _physics;
 
     /// <summary>Times a piece of main-thread work and notes it when it took at least <paramref name="minMs"/>.</summary>
-    public static void Timed(string what,System.Action work, double minMs = 0)
+    public static void Timed(string what, System.Action work, double minMs = 0)
     {
         if (!Enabled) { work(); return; }
         var sw = Stopwatch.StartNew();
