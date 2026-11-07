@@ -460,5 +460,28 @@
     },
     "spawnPoint": 5402990,
     "note": "DS1 (DSR) port into the Undead Match m54 slot (church steps courtyard, 45 m crop); vanilla m54 UM event script; no bounds box/out-of-bounds event yet"
+  },
+  {
+    "id": "ds1-artorias-coliseum",
+    "name": "Artorias' coliseum",
+    "map": "m54_00_00_00",
+    "kind": "port",
+    "package": "ds1-artorias-coliseum",
+    "spawnA": {
+      "entity": 5401990,
+      "x": 1047.4,
+      "y": -329.95,
+      "z": 817.0,
+      "yaw": -90.0
+    },
+    "spawnB": {
+      "entity": 5401991,
+      "x": 1066.6,
+      "y": -329.0,
+      "z": 817.0,
+      "yaw": 90.0
+    },
+    "spawnPoint": 5402990,
+    "note": "DS1 (DSR) Oolacile DLC port into the Undead Match m54 slot (40 m crop, light shafts removed); vanilla m54 UM event script; no bounds box/out-of-bounds event yet"
   }
 ]
