@@ -523,6 +523,8 @@ public partial class CharacterView : SubViewportContainer
 
     public override void _Process(double delta)
     {
+        // The blank Images that model loaders decode textures into off the main thread are made here, on it.
+        PartMeshes.RefillBlanks();
         // A hidden or collapsed page gives the viewport a size near zero, and Godot's SSAO and screen-space AA fail
         // on that every frame. Stop rendering while tiny; turn the effects on only once the stage is a real size.
         // A page that was shown and then left keeps its size: it stops rendering too while it is not visible, or every

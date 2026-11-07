@@ -81,15 +81,16 @@ public sealed partial class PartMeshes
             Texture(model, name, normalMap: false, keepAlpha: true);
             return _meanGrey[key] = prepared;
         }
-        return _meanGrey[key] = MeanGreyOf(Texture(model, name, normalMap: false, keepAlpha: true)?.GetImage());
+        return _meanGrey[key] = MeanGreyOf(Texture(model, name, normalMap: false, keepAlpha: true)?.GetImage(), () => new Image());
     }
 
-    static float? MeanGreyOf(Image? image)
+    /// <param name="fresh">An empty Image to measure on (off the main thread: one made there, see <see cref="TakeBlank"/>); null: not measured.</param>
+    static float? MeanGreyOf(Image? image, Func<Image?> fresh)
     {
         float? mean = null;
-        if (image != null && image.GetWidth() > 0)
+        if (image != null && image.GetWidth() > 0 && fresh() is { } copy)
         {
-            var copy = (Image)image.Duplicate();
+            copy.CopyFrom(image);
             // Down to a small mip first: decompressing a 2048 x 2048 BC7 face on the main thread held a figure back seconds.
             while (copy.GetWidth() > 64 && copy.HasMipmaps()) copy.ShrinkX2();
             if (copy.IsCompressed()) copy.Decompress();
@@ -142,6 +143,9 @@ public sealed partial class PartMeshes
     /// Off the main thread: decodes the textures <see cref="Build"/> will ask for (DDS read, cut-outs decompressed,
     /// normal maps converted, mipmaps) and measures the grey of the colour-taking albedos, so Build on the main thread
     /// only uploads them. The same images and values as Build makes itself; a texture not prepared is still made there.
+    /// No Godot object is created here: creating Images on pool threads crashed the launcher natively (CodexPage), so
+    /// the work is done in place on blank Images made on the main thread (<see cref="RefillBlanks"/>); when they run
+    /// out, the rest is left to the main thread.
     /// </summary>
     public void Prepare(IEnumerable<(PartModel Model, IReadOnlyList<PartMesh> Meshes)> parts)
     {
@@ -155,7 +159,8 @@ public sealed partial class PartMeshes
                 {
                     bool keep = eye && custom || cutout || veil;
                     var image = Decoded(model, a, normalMap: false, keepAlpha: keep);
-                    if (custom && keep && image != null) _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image));
+                    if (custom && keep && image != null && !_preparedGrey.ContainsKey(model.Name + "/" + a) && TakeBlank() is { } blank)
+                        _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image, () => blank));
                 }
                 if (!skin && !hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false);
                 if (info.Normal is string n && HasTangents(m.Tangents)) Decoded(model, n, normalMap: true, keepAlpha: false);
@@ -168,7 +173,9 @@ public sealed partial class PartMeshes
         // Already on the GPU (shown before): nothing to do; Texture takes it from its cache.
         if (_textures.ContainsKey(key)) return null;
         if (_decoded.TryGetValue(key, out var done)) return done;
-        var image = model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha) : null;
+        if (!model.Textures.TryGetValue(name, out var dds)) return null;
+        if (TakeBlank() is not { } blank) return null;   // none left: the main thread decodes it when it is shown
+        var image = Decode(key, dds, normalMap, keepAlpha, blank);
         // Bounded: images nobody took (a newer model shown first, a preload never opened) do not pile up.
         long size = image?.GetDataSize() ?? 0;
         if (Interlocked.Add(ref _decodedBytes, size) > MaxDecodedBytes || _decoded.Count > 96)
@@ -182,6 +189,17 @@ public sealed partial class PartMeshes
 
     long _decodedBytes;
     const long MaxDecodedBytes = 192L << 20;
+
+    static readonly System.Collections.Concurrent.ConcurrentQueue<Image> Blanks = new();
+    const int BlankCount = 64;
+
+    static Image? TakeBlank() => Blanks.TryDequeue(out var image) ? image : null;
+
+    /// <summary>Tops up the blank Images that <see cref="Prepare"/> decodes into. Main thread only (it creates them).</summary>
+    public static void RefillBlanks()
+    {
+        while (Blanks.Count < BlankCount) Blanks.Enqueue(new Image());
+    }
 
     Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
     {
@@ -411,22 +429,25 @@ public sealed partial class PartMeshes
         var perfSw = System.Diagnostics.Stopwatch.StartNew();
         // Decoded ahead by Prepare (off the main thread) when it could be; otherwise here.
         var image = _decoded.TryRemove(key, out var prepared) ? prepared
-            : model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha) : null;
+            : model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha, new Image()) : null;
+        RefillBlanks();
         var tex = image != null ? ImageTexture.CreateFromImage(image) : null;
         _textures[key] = tex;
         if (perfSw.Elapsed.TotalMilliseconds >= 3) PerfProbe.Note($"texture {key} {tex?.GetWidth()}px{(prepared != null ? " (prepared)" : "")}", perfSw.Elapsed.TotalMilliseconds);
         return tex;
     }
 
-    /// <summary>A DDS made ready for upload: decoded, cut-outs kept, normal maps in Godot's layout, mipmaps. Any thread.</summary>
-    static Image? Decode(string key, byte[] dds, bool normalMap, bool keepAlpha)
+    /// <summary>
+    /// A DDS made ready for upload in <paramref name="image"/> (an empty Image; off the main thread one made there): decoded,
+    /// cut-outs kept, normal maps in Godot's layout, mipmaps. Creates no Godot object, so any thread may call it.
+    /// </summary>
+    static Image? Decode(string key, byte[] dds, bool normalMap, bool keepAlpha, Image image)
     {
         var fitted = FitMips(dds);
         // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...) go straight to our decoder: tried by Godot
         // first, each one logged an "Unrecognized or unsupported color layout" error before the fallback read it.
-        var image = DdsFallback.Decode(dds);
-        var loaded = image != null ? Error.Ok : Error.FileUnrecognized;
-        if (image == null) { image = new Image(); loaded = image.LoadDdsFromBuffer(fitted); }
+        var loaded = DdsFallback.DecodeInto(dds, image) ? Error.Ok : Error.FileUnrecognized;
+        if (loaded != Error.Ok) loaded = image.LoadDdsFromBuffer(fitted);
         // Godot can answer Ok with an empty image (a mip chain it does not accept); that is a failure too.
         if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
         if (loaded != Error.Ok)
@@ -434,12 +455,11 @@ public sealed partial class PartMeshes
             // Some DDS files end a few bytes short of the size Godot computes for their mip chain; pad and retry.
             var padded = new byte[fitted.Length + 64];
             fitted.CopyTo(padded, 0);
-            image = new Image();
             loaded = image.LoadDdsFromBuffer(padded);
             if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
         }
         // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...): decoded here.
-        if (loaded != Error.Ok && DdsFallback.Decode(dds) is { } decoded) { image = decoded; loaded = Error.Ok; }
+        if (loaded != Error.Ok && DdsFallback.DecodeInto(dds, image)) loaded = Error.Ok;
         if (loaded != Error.Ok) { GD.PushWarning($"Texture {key}: DDS layout not read ({DdsFallback.Describe(dds)})"); return null; }
         // Godot uploads DXT1 as BC1 RGB, dropping its 1-bit alpha on the GPU; cut-outs (Aldia's root cards,
         // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives. Only textures that use it,
@@ -453,7 +473,7 @@ public sealed partial class PartMeshes
             if (big > 1024) image.Resize(Math.Max(1, w * 1024 / big), Math.Max(1, h * 1024 / big), Image.Interpolation.Bilinear);
             image.GenerateMipmaps();
         }
-        if (normalMap) image = ToGodotNormal(image);
+        if (normalMap) ToGodotNormal(image);
         else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
         return image;
     }
@@ -569,7 +589,7 @@ public sealed partial class PartMeshes
     /// FromSoftware normal maps are DirectX style (green points down); Godot expects OpenGL style. Flip green and
     /// rebuild blue, since some of these maps keep other data there.
     /// </summary>
-    static Image ToGodotNormal(Image image)
+    static void ToGodotNormal(Image image)
     {
         if (image.IsCompressed()) image.Decompress();
         image.Convert(Image.Format.Rgba8);
@@ -589,9 +609,9 @@ public sealed partial class PartMeshes
             data[i + 2] = (byte)Math.Clamp((int)((z * 0.5f + 0.5f) * 255f), 0, 255);
             data[i + 3] = 255;
         }
-        var flipped = Image.CreateFromData(w, h, false, Image.Format.Rgba8, data[..(w * h * 4)]);
-        flipped.GenerateMipmaps();
-        return flipped;
+        // In place (no new Image: this runs off the main thread too).
+        image.SetData(w, h, false, Image.Format.Rgba8, data[..(w * h * 4)]);
+        image.GenerateMipmaps();
     }
 
     static bool HasTangents(float[] t)

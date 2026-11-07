@@ -43,6 +43,7 @@ public static class CharacterAssets
         if (_configured) return;
         _configured = true;
         _matchArmor = settings.MatchArmorAcrossGames;
+        PartMeshes.RefillBlanks();
         EnsureDataFindable();
         var dirs = settings.ResolveDs3DataDirs();
         var regulation = settings.ResolveDs3Regulation();
