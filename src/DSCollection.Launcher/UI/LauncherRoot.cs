@@ -186,13 +186,15 @@ public partial class LauncherRoot : Control
             recoverAtStartup: !AutomatedRun);
         foreach (var line in _wiring.Recovered) GD.Print($"Mods: {line}");
         PerfProbe.Mark("launch wiring");
+        // One look at the running games for both start-up clean-ups below.
+        var runningAtStart = AutomatedRun ? null : RunningGame();
         // A private-server DS3 that outlived the last launcher left its steam_appid.txt in the game folder: remove it.
-        if (!AutomatedRun && RunningGame() != Game.Ds3)
+        if (!AutomatedRun && runningAtStart != Game.Ds3)
             try { new Ds3osLauncher(Ds3osInjectorPath).CleanUpLeftovers(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Private server: leftover steam_appid.txt not removed ({ex.Message})"); }
         _ = _wiring.FrameGenRecovery!.ContinueWith(t => GD.Print($"Frame gen: {t.Result}"));
         // A DS2 session the last launcher never saw end left the pack's regulation scaled: put its own bytes back.
-        if (!AutomatedRun && RunningGame() != Game.Ds2)
+        if (!AutomatedRun && runningAtStart != Game.Ds2)
             _ = Task.Run(() => DifficultyStep.RestoreDs2()).ContinueWith(t => { if (t.Result is { } line) GD.Print($"Difficulty: {line}"); });
         // DS3 starts through me3 only for an Offline start without a launch program; only then are me3's prerequisites checked.
         _mods.Me3Required = g => g == Game.Ds3 && (_hub?.ModeFor(g) ?? OnlineMode.Offline) == OnlineMode.Offline
@@ -1006,12 +1008,10 @@ public partial class LauncherRoot : Control
     {
         // The hand-off simulation with DSC_PREVIEW_IGNORE_REAL_GAMES=1: another player's game on this PC is not ours.
         if (IgnoreRealGames) return null;
+        // One look at the process list for all three (a scan per game cost 5-15 ms each).
+        var running = GameProcesses.Running();
         foreach (var g in GameInfo.All.Select(i => i.Game))
-        {
-            var found = Process.GetProcessesByName(GameProcesses.ProcessName(g));
-            foreach (var p in found) p.Dispose();
-            if (found.Length > 0) return g;
-        }
+            if (running.Contains(g)) return g;
         return null;
     }
 

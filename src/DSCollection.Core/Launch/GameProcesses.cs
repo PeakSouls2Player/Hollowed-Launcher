@@ -15,6 +15,26 @@ public static class GameProcesses
     };
 
     /// <summary>
+    /// The games running now, from one look at the process list. Each Process.GetProcessesByName reads every process on
+    /// the machine (5-15 ms with a few hundred running); asking about three games costs the same as asking about one.
+    /// </summary>
+    public static IReadOnlySet<Game> Running()
+    {
+        var running = new HashSet<Game>();
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                foreach (var game in Games)
+                    if (string.Equals(p.ProcessName, ProcessName(game), StringComparison.OrdinalIgnoreCase)) running.Add(game);
+            }
+        }
+        return running;
+    }
+
+    static readonly Game[] Games = [Game.Dsr, Game.Ds2, Game.Ds3];
+
+    /// <summary>
     /// Waits for the game's process to appear, whoever starts it: Steam, the exe itself, Yui's
     /// Seamless Co-op launcher or a mod launcher. Ignores processes already running before
     /// <paramref name="startedAfter"/> and any in <paramref name="ignore"/>.
