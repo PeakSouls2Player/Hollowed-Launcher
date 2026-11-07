@@ -34,11 +34,12 @@ public partial class Backdrop
         log.AppendLine(Diff("off vs off", off1, off2));
         log.AppendLine(Diff("on vs off", on1, off1));
         Engine.TimeScale = 1;
-        for (int round = 0; round < 3; round++)
+        async Task<double> Fps(int n) { await Frames(30); ulong t = Time.GetTicksUsec(); await Frames(n); return n / ((Time.GetTicksUsec() - t) / 1e6); }
+        for (int round = 0; round < 4; round++)
         {
-            DiagCoverOff = true; double off = await Gpu(400);
-            DiagCoverOff = false; double on = await Gpu(400);
-            log.AppendLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"root gpu ms/frame round {round}: cover off {off:F3} on {on:F3}"));
+            DiagCoverOff = true; double off = await Fps(1200);
+            DiagCoverOff = false; double on = await Fps(1200);
+            log.AppendLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"fps round {round}: cover off {off:F1} ({1000 / off:F3} ms) on {on:F1} ({1000 / on:F3} ms) focused {DisplayServer.WindowIsFocused()}"));
         }
         System.IO.File.WriteAllText($"{dir}/diff.txt", log.ToString());
         any.GetTree().Quit();
