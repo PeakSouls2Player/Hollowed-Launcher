@@ -48,7 +48,7 @@ public partial class Backdrop
 
     static string Probe(Node any)
     {
-        var b = any.GetTree().Root.FindChildren("*", nameof(Backdrop), true, false).OfType<Backdrop>().FirstOrDefault();
+        var b = any.GetTree().Root.FindChildren("*", "", true, false).OfType<Backdrop>().FirstOrDefault();
         if (b == null) return "no backdrop";
         return string.Join(" | ", b._layers.GetChildren().OfType<ColorRect>().Select(l => l.Material is ShaderMaterial m ? $"on={m.GetShaderParameter("cover_on")} rect={m.GetShaderParameter("cover_rect")} texel={m.GetShaderParameter("cover_texel")}" : "no mat")) + $" cover={(b._cover == null ? "null" : b._cover.Name + " vis " + b._cover.IsVisibleInTree() + " opaque " + Opaque(b._cover) + " tex " + b._coverTexture?.GetSize())}";
     }
