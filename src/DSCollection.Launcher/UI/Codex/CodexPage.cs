@@ -262,7 +262,8 @@ public partial class CodexPage : Control
     bool _viewsPending;
 
     /// <summary>The tabs' contents from the loaded data, and a search asked for before it was read.</summary>
-    void FillViews()
+    void FillViews() => PerfProbe.Timed("first-open: codex FillViews", FillViewsCore);
+    void FillViewsCore()
     {
         _viewsPending = false;
         OnRosterChanged();

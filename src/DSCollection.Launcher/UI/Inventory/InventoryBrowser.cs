@@ -335,7 +335,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     bool _reloadPending;
 
-    void Reload()
+    void Reload() => PerfProbe.Timed("first-open: inventory Reload", ReloadCore, 1);
+    void ReloadCore()
     {
         // A hidden page reads the saves again when it is next shown: every save read rebuilt the whole grid (145 ms on
         // the main thread at start-up) for a page nobody was looking at.

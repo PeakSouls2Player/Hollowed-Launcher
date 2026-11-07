@@ -144,7 +144,8 @@ public partial class MapPage : Control
         if (_roster != null) _roster.Changed -= Rebuild;
     }
 
-    void Rebuild()
+    void Rebuild() => PerfProbe.Timed("first-open: map Rebuild", RebuildCore);
+    void RebuildCore()
     {
         if (_canvas == null) return;
         var style = WorldStyle.For(_game);
