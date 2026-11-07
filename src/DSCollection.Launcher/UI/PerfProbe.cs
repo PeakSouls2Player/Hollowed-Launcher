@@ -61,7 +61,34 @@ public partial class PerfProbe : Node
         RenderingServer.FramePostDraw += OnPost;
     }
 
-    /// <summary>A callable for CallDeferred that, under the probe, notes its own run time when it took 2 ms or more.</summary>
+    /// <summary>
+    /// Diagnostic (DSC_PERF_SHAPE=1): forces each control's minimum size bottom-up (text shaped, containers measured) and
+    /// notes every control whose own share took 3 ms or more, then the page's total.
+    /// </summary>
+    public static void ProfileLayout(Control page)
+    {
+        if (!Enabled || System.Environment.GetEnvironmentVariable("DSC_PERF_SHAPE") != "1") return;
+        var total = Stopwatch.StartNew();
+        int count = 0;
+        void Walk(Node node, string path)
+        {
+            foreach (var child in node.GetChildren()) Walk(child, path + "/" + child.GetType().Name);
+            if (node is not Control c) return;
+            count++;
+            var sw = Stopwatch.StartNew();
+            c.GetCombinedMinimumSize();
+            if (sw.Elapsed.TotalMilliseconds >= 3)
+            {
+                string text = c switch { Label l => l.Text, RichTextLabel r => r.Text, Button b => b.Text, _ => "" };
+                if (text.Length > 50) text = text[..50] + $"…({text.Length})";
+                Note($"layout {page.GetType().Name} {path[Math.Max(0, path.Length - 90)..]} \"{text.ReplaceLineEndings(" ")}\"", sw.Elapsed.TotalMilliseconds);
+            }
+        }
+        Walk(page, page.GetType().Name);
+        Note($"layout {page.GetType().Name} TOTAL ({count} controls)", total.Elapsed.TotalMilliseconds);
+    }
+
+    /// <summary>A callable for CallDeferred that,under the probe, notes its own run time when it took 2 ms or more.</summary>
     public static Callable Deferred(string where, System.Action work) =>
         Enabled ? Callable.From(() => Timed($"deferred {where}", work, 2)) : Callable.From(work);
 
