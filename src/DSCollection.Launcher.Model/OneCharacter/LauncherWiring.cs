@@ -128,16 +128,21 @@ public sealed class LauncherWiring
     /// point" question itself for the player's own save of that game (<see cref="OwnSaveOf"/>): default
     /// <see cref="TemplateAutoConfirm.OnlyFreshCharacter"/> (exactly one fresh character in it); <see cref="TemplateAutoConfirm.Off"/>
     /// asks as before; <see cref="TemplateAutoConfirm.YoungestFreshCharacter"/> also takes the youngest of several.</param>
+    /// <param name="recoverAtStartup">false: the start-up recoveries (leftover mounts, frame gen) do not run. A screenshot or
+    /// scripted-input run passes false: it runs beside the player's own launcher and games, and must not unmount a game that
+    /// another launcher started.</param>
     public static LauncherWiring Install(GameLauncher launcher, OneCharacterService oneCharacter, Func<SteamOnlineState> steam,
         Func<Game, CancellationToken, Task<IGameStarter?>>? offServer = null, ModMountWiring? mods = null,
-        FrameGenStep? frameGen = null, Func<string>? recoverFrameGen = null, TemplateAutoConfirm autoConfirmTemplates = TemplateAutoConfirm.OnlyFreshCharacter)
+        FrameGenStep? frameGen = null, Func<string>? recoverFrameGen = null, TemplateAutoConfirm autoConfirmTemplates = TemplateAutoConfirm.OnlyFreshCharacter,
+        bool recoverAtStartup = true)
     {
-        IReadOnlyList<string> recovered = mods?.RecoverAll() ?? [];
+        IReadOnlyList<string> recovered = recoverAtStartup ? mods?.RecoverAll() ?? [] : [];
         Task<string>? frameGenRecovery = null;
         FrameGenLaunchStep? fg = null;
         if (frameGen != null)
         {
-            var recover = recoverFrameGen ?? FrameGenStep.RecoverAtStartup;
+            var recover = !recoverAtStartup ? () => "start-up restore skipped (screenshot or scripted run)"
+                : recoverFrameGen ?? FrameGenStep.RecoverAtStartup;
             frameGenRecovery = Task.Run(() =>
             {
                 try { return recover(); }

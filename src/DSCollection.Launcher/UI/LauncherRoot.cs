@@ -116,7 +116,9 @@ public partial class LauncherRoot : Control
         // A packaged launcher's data may live in the package's private folder: say so, and move an older copy out first
         // (the migration may create launcher.json, so before it is read).
         if (AppDataPaths.Warning is { } packagedWarning) GD.PushWarning(packagedWarning);
-        foreach (var r in PackagedDataMigration.RunAtStartup()) foreach (var line in r.Summary()) GD.Print($"Packaged data: {line}");
+        // A screenshot or scripted run never moves data (it may point DSC_DATA_DIR at a scratch folder).
+        if (!AutomatedRun)
+            foreach (var r in PackagedDataMigration.RunAtStartup()) foreach (var line in r.Summary()) GD.Print($"Packaged data: {line}");
 
         _settings = LauncherSettings.Load();
         _ui = UiSettings.Load();
@@ -146,7 +148,10 @@ public partial class LauncherRoot : Control
         // Closing the launcher while a game runs must not leave that game's folder mounted: the close handler waits.
         GetTree().AutoAcceptQuit = false;
         _profiles = new ProfileSwitch();
-        foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
+        // Start-up recoveries (play mode, mounts, frame gen, difficulty, private server) put game folders back after a
+        // crash. A screenshot or scripted run skips them all: it runs beside the player's own launcher and games.
+        if (!AutomatedRun)
+            foreach (var line in _profiles.Recover(GameInfo.All.Select(g => g.Game))) GD.Print($"Play mode: {line}");
         // Before anything reads or writes a save: every world's saves that changed since their last backup are backed up
         // (Cross Mode and Classic), so the Saves page can roll any Travel back.
         _launcher.AddStep(TravelBackupStep.For(_settings, _profiles));
@@ -172,15 +177,16 @@ public partial class LauncherRoot : Control
             offServer: LauncherWiring.OffServerStarterFrom(g => _hub?.ModeFor(g) ?? OnlineMode.Offline,
                 (g, ct) => _hub?.PrepareLaunchAsync(g, ct) ?? Task.FromResult<Func<Process>?>(null)),
             mods: _mods,
-            frameGen: _frameGen);
+            frameGen: _frameGen,
+            recoverAtStartup: !AutomatedRun);
         foreach (var line in _wiring.Recovered) GD.Print($"Mods: {line}");
         // A private-server DS3 that outlived the last launcher left its steam_appid.txt in the game folder: remove it.
-        if (RunningGame() != Game.Ds3)
+        if (!AutomatedRun && RunningGame() != Game.Ds3)
             try { new Ds3osLauncher(Ds3osInjectorPath).CleanUpLeftovers(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Private server: leftover steam_appid.txt not removed ({ex.Message})"); }
         _ = _wiring.FrameGenRecovery!.ContinueWith(t => GD.Print($"Frame gen: {t.Result}"));
         // A DS2 session the last launcher never saw end left the pack's regulation scaled: put its own bytes back.
-        if (RunningGame() != Game.Ds2)
+        if (!AutomatedRun && RunningGame() != Game.Ds2)
             _ = Task.Run(() => DifficultyStep.RestoreDs2()).ContinueWith(t => { if (t.Result is { } line) GD.Print($"Difficulty: {line}"); });
         // DS3 starts through me3 only for an Offline start without a launch program; only then are me3's prerequisites checked.
         _mods.Me3Required = g => g == Game.Ds3 && (_hub?.ModeFor(g) ?? OnlineMode.Offline) == OnlineMode.Offline
@@ -1094,7 +1100,7 @@ public partial class LauncherRoot : Control
             return;
         }
         // Back from a game: the saves may have changed.
-        if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching)
+        if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching && !AutomatedRun)
         {
             // A Classic game that outlived an earlier launcher: put the Collection's files back once it has exited.
             // RecoverAll leaves a game with a live session alone, so a mount whose game Steam is still starting stays.
