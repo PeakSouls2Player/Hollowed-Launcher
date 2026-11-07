@@ -11,6 +11,8 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>DSCollection.Launcher</RootNamespace>
     <Version>0.9.0</Version>
+    <!-- Optimised code in every configuration: Godot runs the launcher's Debug build, which otherwise tells the JIT to leave all managed code unoptimised. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>

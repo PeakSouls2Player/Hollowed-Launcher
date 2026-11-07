@@ -8,6 +8,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Optimised code in every configuration: Godot runs the launcher's Debug build, which otherwise tells the JIT to leave all managed code unoptimised. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
 </Project>
