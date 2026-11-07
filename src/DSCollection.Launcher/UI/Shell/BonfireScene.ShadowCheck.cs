@@ -68,10 +68,12 @@ public partial class BonfireScene
         var scenario = GetWorld3D().Scenario;
         var made = new List<(Rid Inst, Rid Mesh, MeshInstance3D Piece)>();
         ulong t0 = Time.GetTicksMsec();
+        var skip = new Dictionary<string, int>();
         foreach (var hub in _hubs.Values)
         foreach (var piece in hub.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
         {
-            if (piece.Name == "ShadowTwin" || piece.Mesh is not { } mesh || piece.CastShadow != GeometryInstance3D.ShadowCastingSetting.On || !piece.IsVisibleInTree()) continue;
+            if (piece.Name == "ShadowTwin" || piece.Mesh is not { } mesh) continue;
+            if (piece.CastShadow != GeometryInstance3D.ShadowCastingSetting.On || !piece.IsVisibleInTree()) { skip["cast " + piece.CastShadow + " vis " + piece.IsVisibleInTree()] = skip.GetValueOrDefault("cast " + piece.CastShadow + " vis " + piece.IsVisibleInTree()) + 1; continue; }
             bool allPlain = true;
             for (int s = 0; s < mesh.GetSurfaceCount(); s++)
                 if (!(piece.GetActiveMaterial(s) is ShaderMaterial { Shader: { } sh } sm && IsPlainMapShader(sh) && !sm.GetShaderParameter("cutout").AsBool())) allPlain = false;
@@ -83,7 +85,7 @@ public partial class BonfireScene
                 var idx = d["index_data"].AsByteArray();
                 int count = d["index_count"].AsInt32();
                 int stride = count > 0 ? idx.Length / count : 0;
-                if (stride != 2 && stride != 4) { allPlain = false; break; }
+                if (stride != 2 && stride != 4) { skip[$"stride {stride} count {count} len {idx.Length}"] = 1; allPlain = false; break; }
                 var both = new byte[idx.Length * 2];
                 Buffer.BlockCopy(idx, 0, both, 0, idx.Length);
                 for (int tri = 0; tri < count / 3; tri++)
@@ -103,6 +105,7 @@ public partial class BonfireScene
             RenderingServer.InstanceGeometrySetMaterialOverride(inst, PlainCaster.GetRid());
             made.Add((inst, rid, piece));
         }
+        foreach (var (k, v) in skip) log.AppendLine($"skip {k}: {v}");
         log.AppendLine($"wound twins {made.Count}, made in {Time.GetTicksMsec() - t0} ms");
         void Twins(bool on)
         {
