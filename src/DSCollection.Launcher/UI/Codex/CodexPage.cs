@@ -134,7 +134,12 @@ public partial class CodexPage : Control
         body.AddChild(_loadingLabel);
 
         _roster.Changed += OnRosterChanged;
-        VisibilityChanged += () => { if (IsVisibleInTree()) EnsureLoaded(); };
+        VisibilityChanged += () =>
+        {
+            if (!IsVisibleInTree()) return;
+            if (_viewsPending) FillViews();
+            EnsureLoaded();
+        };
         ShowTab(0);
         SelectWorldButton();
     }
@@ -254,6 +259,18 @@ public partial class CodexPage : Control
         }
     }
 
+    bool _viewsPending;
+
+    /// <summary>The tabs' contents from the loaded data, and a search asked for before it was read.</summary>
+    void FillViews()
+    {
+        _viewsPending = false;
+        OnRosterChanged();
+        ShowTab(_tab);
+        if (!string.IsNullOrWhiteSpace(_pendingQuery)) OpenQuery(_pendingQuery!);
+        _pendingQuery = null;
+    }
+
     void Loaded(Task<CodexData> t)
     {
         if (!t.IsCompletedSuccessfully)
@@ -266,10 +283,11 @@ public partial class CodexPage : Control
         _data = t.Result;
         foreach (var p in _data.Problems) GD.PushWarning($"Codex: {p}");
         _loadingLabel.Visible = false;
-        OnRosterChanged();
-        ShowTab(_tab);
-        if (!string.IsNullOrWhiteSpace(_pendingQuery)) OpenQuery(_pendingQuery!);
-        _pendingQuery = null;
+        // Hidden (read at start-up for the Bonfires page's pictures and the loading cards): the lists are built when the
+        // page is first shown. Built here they took 160 ms of the main thread, and their thumbnails 50 more, in the
+        // launcher's second frame.
+        if (IsInsideTree() && !IsVisibleInTree()) _viewsPending = true;
+        else FillViews();
         foreach (var (title, game, target) in _pendingPictures)
             if (IsInstanceValid(target)) TryLoadPicture(title, game, target);
         _pendingPictures.Clear();
