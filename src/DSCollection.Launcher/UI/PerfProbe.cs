@@ -26,7 +26,7 @@ public partial class PerfProbe : Node
     {
         if (!Enabled) return;
         double now = Time.GetTicksUsec() / 1000.0;
-        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"mark\t{what}\t{now:F1}\t{now - _last:F1}\n");
+        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"mark\t{what}\t{now:F1}\t{now - _last:F1}\tws_mb={System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576}\tmanaged_mb={GC.GetTotalMemory(false) / 1048576}\n");
         _last = now;
     }
 
@@ -34,7 +34,7 @@ public partial class PerfProbe : Node
     public static void Note(string what, double ms)
     {
         if (!Enabled) return;
-        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"note\t{what}\t{Time.GetTicksUsec() / 1000.0:F1}\t{ms:F1}\n");
+        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"note\t{what}\t{Time.GetTicksUsec() / 1000.0:F1}\t{ms:F1}\tws_mb={System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576}\tmanaged_mb={GC.GetTotalMemory(false) / 1048576}\n");
     }
 
     public System.Action<string>? GoToPage;

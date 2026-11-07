@@ -50,7 +50,7 @@ public sealed class Roster
     {
         var classic = ClassicSaveOf;
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var results = await Task.Run(() =>
+        var results = await Task.Run<(string stamp, List<(Game Game, (LoadedCharacter? Character, string? Problem) Result)> read)?>(() =>
         {
             string stamp = Stamp(classic);
             if (onlyIfChanged && Loaded && stamp == _stamp) return null;

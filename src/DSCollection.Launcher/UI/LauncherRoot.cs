@@ -1124,7 +1124,7 @@ public partial class LauncherRoot : Control
                 })
                 .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred(), onlyIfChanged: true));
         }
-        if (what is NotificationApplicationFocusIn or NotificationApplicationFocusOut) PaceFrames(what == NotificationApplicationFocusIn);
+        if (what == NotificationApplicationFocusIn || what == NotificationApplicationFocusOut) PaceFrames(what == NotificationApplicationFocusIn);
     }
 
     /// <summary>
