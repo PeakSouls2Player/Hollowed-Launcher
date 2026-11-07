@@ -133,6 +133,14 @@ int main() {
     CHECK(!ParsePickSetting(true, "", ps) && !ParsePickSetting(true, "ds2", ps) && !ParsePickSetting(true, "ds2 ", ps));
     CHECK(!ParsePickSetting(true, "ds9 1", ps) && !ParsePickSetting(true, "ds2 x", ps) && !ParsePickSetting(true, "ds2 -5", ps));
 
+    // The wrong character loaded in Collection play: close only on a readable, different slot in a launcher-written session.
+    CHECK(WrongCharacterLoaded(true, 5, 0));    // DSR 2026-11-06: Continue loaded slot 1 instead of the shared slot 6
+    CHECK(!WrongCharacterLoaded(true, 5, 5));   // the shared character
+    CHECK(!WrongCharacterLoaded(true, 5, -1));  // unreadable (DS2 reads -1): never closes
+    CHECK(!WrongCharacterLoaded(true, -1, 0));  // no shared slot (a self-test forcing Cross Mode)
+    CHECK(!WrongCharacterLoaded(false, 5, 0));  // Classic play
+    CHECK(!WrongCharacterLoaded(true, 5, 12) && !WrongCharacterLoaded(true, 12, 0));  // out of range
+
     if (g_failed == 0) std::printf("travel_tabs: all checks passed\n");
     return g_failed == 0 ? 0 : 1;
 }

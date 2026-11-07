@@ -58,6 +58,12 @@ struct PickSetting {
 };
 bool ParsePickSetting(bool selfTestOn, const std::string& raw, PickSetting& out);
 
+// Collection play loaded another character than the trip's: only with a Cross Mode session the launcher wrote (cross_mode
+// and a known shared_slot) and a readable loaded slot (0-9) that differs. A test boot that forces Cross Mode has no
+// shared slot, and an unreadable slot (-1) never counts, so neither ever closes a game. dscboot then closes the game at
+// once, before it can save over the wrong character (travel_tabs.cpp GuardLoadedCharacter).
+bool WrongCharacterLoaded(bool crossMode, int sharedSlot, int loadedSlot);
+
 struct Row {
     bool header = false;  // an area name
     std::string text;

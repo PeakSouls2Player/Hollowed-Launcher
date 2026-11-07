@@ -83,6 +83,35 @@ void Configure(GameId game) {
         KeyCaption(kKeys[1]).c_str());
 }
 
+// Collection play: once in the world, the loaded character must be the trip's (the shared slot). Since 2026-11-06 a DSR
+// Continue could load slot 1 (USER_DATA010 +0x49 had moved off the shared slot); playing on would save over another
+// character. Up to 15 s for a readable slot; on a mismatch the game is terminated at once, before any autosave, with a
+// fail-closed exit code as the save redirect does. Off for a session the launcher did not write (no shared slot).
+static GameId g_guardGame = GameId::Unknown;
+static int g_guardShared = -1;
+static DWORD WINAPI GuardThread(LPVOID) {
+    int slot = -1;
+    for (int i = 0; i < 30 && slot < 0; i++) {
+        slot = LoadedSlot(g_guardGame);
+        if (slot < 0) Sleep(500);
+    }
+    if (WrongCharacterLoaded(true, g_guardShared, slot)) {
+        Log("travel_tabs: WRONG CHARACTER: the game loaded slot %d, the trip's character is slot %d; the game is closed now, "
+            "before it can save over that character (fail closed, exit 0xDC5B0005)", slot, g_guardShared);
+        TerminateProcess(GetCurrentProcess(), 0xDC5B0005);
+    }
+    Log("travel_tabs: loaded character check: slot %d, shared slot %d: %s", slot, g_guardShared,
+        slot < 0 ? "slot not readable, not checked" : "the trip's character");
+    return 0;
+}
+
+void GuardLoadedCharacter(GameId game) {
+    if (!g_session.crossMode || g_session.sharedSlot < 0) return;
+    g_guardGame = game;
+    g_guardShared = g_session.sharedSlot;
+    if (HANDLE t = CreateThread(nullptr, 0, GuardThread, nullptr, 0, nullptr)) CloseHandle(t);
+}
+
 int LoadedSlot(GameId game) {
     if (!g_scanned) {
         g_scanned = true;

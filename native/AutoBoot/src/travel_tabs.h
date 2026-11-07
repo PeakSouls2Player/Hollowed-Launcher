@@ -51,6 +51,9 @@ void ForceCrossModeForTest();
 //   DS2 SotFS: [[[GameManagerImp] + 0xA8] + 0xC0] + 0x18A8, int32 (DS2S META's PlayerBaseMisc.SaveSlot).
 // None is confirmed in game yet; a value outside 0..9 reads as -1.
 int LoadedSlot(GameId game);
+// Collection play, once in the world: closes the game at once (exit 0xDC5B0005) when it loaded another character than the
+// trip's shared slot (travel_tabs_model.h WrongCharacterLoaded). Nothing for a session without a launcher-written shared slot.
+void GuardLoadedCharacter(GameId game);
 
 }  // namespace travel_tabs
 }  // namespace autoboot

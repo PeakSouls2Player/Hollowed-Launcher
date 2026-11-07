@@ -2365,6 +2365,7 @@ DWORD WINAPI Run(LPVOID) {
                 entry::Install(g_game);
                 codexprobe::Install(g_game);
                 travel_tabs::Configure(g_game);
+                travel_tabs::GuardLoadedCharacter(g_game);  // Collection play: the trip's character or the game closes now
             }
         }
         entry::ProbeTick(now);

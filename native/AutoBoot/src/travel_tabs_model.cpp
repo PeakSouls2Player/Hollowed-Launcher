@@ -181,6 +181,10 @@ std::vector<std::string> Tabs::Pick(const overlay::Model& model) const {
     return {};
 }
 
+bool WrongCharacterLoaded(bool crossMode, int sharedSlot, int loadedSlot) {
+    return crossMode && sharedSlot >= 0 && sharedSlot <= 9 && loadedSlot >= 0 && loadedSlot <= 9 && loadedSlot != sharedSlot;
+}
+
 bool ParsePickSetting(bool selfTestOn, const std::string& raw, PickSetting& out) {
     out = {};
     if (!selfTestOn) return false;
