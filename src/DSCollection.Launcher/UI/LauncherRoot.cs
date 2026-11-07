@@ -582,7 +582,8 @@ public partial class LauncherRoot : Control
     }
 
     /// <summary><paramref name="back"/>: a step back (Esc, B, the pad's cancel), which plays the cancel sound instead of the move.</summary>
-    void GoTo(int index, bool instant = false, bool back = false)
+    void GoTo(int index, bool instant = false, bool back = false) => PerfProbe.Timed($"first-open: GoTo {index}", () => GoToCore(index, instant, back), 1);
+    void GoToCore(int index, bool instant, bool back)
     {
         index = (index % _pages.Count + _pages.Count) % _pages.Count;
         // Over a game Home and Online have no place (LauncherRoot.Overlay.cs).
