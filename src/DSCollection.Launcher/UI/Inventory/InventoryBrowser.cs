@@ -359,8 +359,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     IEnumerable<OwnedItem> InWorld() =>
         _byGame.Values.SelectMany(g => g.Items).Where(i => _world == null || i.HeldIn == _world);
 
-    void RefreshGrid() => PerfProbe.Timed("first-open: inventory RefreshGrid", RefreshGridCore, 1);
-    void RefreshGridCore()
+    void RefreshGrid()
     {
         if (_grid == null) return;
         // Counts follow the world and the search, not the category.
