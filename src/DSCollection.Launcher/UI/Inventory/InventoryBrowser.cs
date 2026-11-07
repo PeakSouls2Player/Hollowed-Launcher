@@ -133,6 +133,11 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         Reload();
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationVisibilityChanged && _reloadPending && IsVisibleInTree()) Reload();
+    }
+
     public override void _ExitTree()
     {
         _roster.Changed -= Reload;
@@ -328,8 +333,14 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     // ================================================================ data
 
+    bool _reloadPending;
+
     void Reload()
     {
+        // A hidden page reads the saves again when it is next shown: every save read rebuilt the whole grid (145 ms on
+        // the main thread at start-up) for a page nobody was looking at.
+        if (IsInsideTree() && !IsVisibleInTree()) { _reloadPending = true; return; }
+        _reloadPending = false;
         _byGame.Clear();
         foreach (var g in Worlds)
             _byGame[g] = OwnedItems.From(g, _roster.Of(g)?.Character, _roster.ProblemOf(g), _catalog, _rules);
