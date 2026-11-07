@@ -86,6 +86,20 @@ public partial class PerfProbe : Node
         }
         Walk(page, page.GetType().Name);
         Note($"layout {page.GetType().Name} TOTAL ({count} controls)", total.Elapsed.TotalMilliseconds);
+        // Then each container's sort, top-down (sizes handed to the children, text re-wrapped at its width).
+        var sorts = Stopwatch.StartNew();
+        void Sort(Node node, string path)
+        {
+            if (node is Container box)
+            {
+                var sw = Stopwatch.StartNew();
+                box.Notification((int)Container.NotificationSortChildren);
+                if (sw.Elapsed.TotalMilliseconds >= 3) Note($"sort {page.GetType().Name} {path[Math.Max(0, path.Length - 90)..]}", sw.Elapsed.TotalMilliseconds);
+            }
+            foreach (var child in node.GetChildren()) Sort(child, path + "/" + child.GetType().Name);
+        }
+        Sort(page, page.GetType().Name);
+        Note($"sort {page.GetType().Name} TOTAL", sorts.Elapsed.TotalMilliseconds);
     }
 
     /// <summary>A callable for CallDeferred that,under the probe, notes its own run time when it took 2 ms or more.</summary>
