@@ -15,6 +15,29 @@ public partial class BonfireScene
         (Image View, Image Window) Grab() => (GetViewport().GetTexture().GetImage(), GetTree().Root.GetTexture().GetImage());
         var twins = FindChildren("ShadowTwin", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>().ToList();
         log.AppendLine($"twins {twins.Count}");
+        var census = new Dictionary<string, (int Nodes, int Surfaces)>();
+        foreach (var hub in _hubs.Values)
+        foreach (var mi in hub.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        {
+            if (mi.Name == "ShadowTwin" || mi.Mesh == null) continue;
+            var kinds = new SortedSet<string>();
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+            {
+                var m = mi.GetActiveMaterial(s);
+                kinds.Add(m switch
+                {
+                    ShaderMaterial { Shader: { } sh } sm when IsPlainMapShader(sh) => sm.GetShaderParameter("cutout").AsBool() ? "map-cutout" : "map",
+                    ShaderMaterial { Shader: { } sh } => (sh.Code.Contains("#define BLEND") ? "blend:" : "") + (IsDoubleSided(sh) ? "ds:" : "cb:") + sh.Code.Split('\n')[1],
+                    BaseMaterial3D b => "base:" + b.CullMode + ":" + b.Transparency,
+                    null => "null",
+                    _ => m.GetType().Name,
+                });
+            }
+            string key = mi.CastShadow + " " + string.Join("+", kinds);
+            var v = census.GetValueOrDefault(key);
+            census[key] = (v.Nodes + 1, v.Surfaces + mi.Mesh.GetSurfaceCount());
+        }
+        foreach (var (k, v) in census.OrderByDescending(p => p.Value.Nodes)) log.AppendLine($"census {v.Nodes} nodes {v.Surfaces} surfaces: {k}");
         await Frames(60);
         Engine.TimeScale = 0;
         await Frames(20);
