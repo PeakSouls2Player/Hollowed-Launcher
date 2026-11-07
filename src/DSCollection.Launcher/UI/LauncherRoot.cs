@@ -252,6 +252,8 @@ public partial class LauncherRoot : Control
         _home.PlayModeChooserRequested += () => OpenPlayModeChooser();
         PlayModeChanged += _home.ShowPlayMode;
         AddPage(_home);
+        // Where Home's scene is fully opaque, the backdrop behind it skips its work.
+        _backdrop.CoverWith(_home.Stage, _home.Stage.ViewTexture);
 
         _inventory = new InventoryScreen();
         _inventory.Initialize(_settings, _launcher);

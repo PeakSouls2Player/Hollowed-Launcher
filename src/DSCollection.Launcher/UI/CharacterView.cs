@@ -19,6 +19,9 @@ public partial class CharacterView : SubViewportContainer
     const float DefaultDistance = 3.1f, MinDistance = 0.8f, MaxDistance = 6f;
 
     SubViewport _viewport = null!;
+
+    /// <summary>What the view draws, as the container shows it.</summary>
+    public Texture2D ViewTexture => _viewport.GetTexture();
     Godot.Environment _env = null!;
     DirectionalLight3D _key = null!, _rim = null!;
     OmniLight3D _fill = null!;

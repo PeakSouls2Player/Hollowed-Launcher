@@ -132,6 +132,62 @@ public partial class Backdrop : Control
         }));
     }
 
+    SubViewportContainer? _cover;
+    Texture2D? _coverTexture;
+    (bool On, Vector4 Rect, Vector2 Texel, int Layers) _coverShown;
+
+    /// <summary>
+    /// A view drawn in front of the backdrop (Home's bonfire scene). Where it is fully opaque the world's shader stops
+    /// at once instead of working out sky, fog and ridges no one sees: the view's pixels replace the backdrop's there
+    /// whatever they were. Only while the view and everything it sits in are fully opaque and shown.
+    /// </summary>
+    public void CoverWith(SubViewportContainer view, Texture2D texture)
+    {
+        _cover = view;
+        _coverTexture = texture;
+    }
+
+    public override void _EnterTree() => RenderingServer.FramePreDraw += UpdateCover;
+    public override void _ExitTree() => RenderingServer.FramePreDraw -= UpdateCover;
+
+    // Just before the frame is drawn, after every tween and page has moved: a slide or a fade starting this frame counts.
+    void UpdateCover()
+    {
+        if (_cover == null || _layers == null) return;
+        bool on = IsInstanceValid(_cover) && _cover.IsVisibleInTree() && Opaque(_cover) && Size.X > 0 && Size.Y > 0;
+        Vector4 rect = default;
+        Vector2 texel = default;
+        if (on)
+        {
+            var at = _cover.GetGlobalRect();
+            var mine = GetGlobalRect();
+            rect = new Vector4((at.Position.X - mine.Position.X) / mine.Size.X, (at.Position.Y - mine.Position.Y) / mine.Size.Y, at.Size.X / mine.Size.X, at.Size.Y / mine.Size.Y);
+            var size = _coverTexture!.GetSize();
+            on = size.X > 8 && size.Y > 8;
+            texel = new Vector2(1f / Math.Max(1, size.X), 1f / Math.Max(1, size.Y));
+        }
+        int layers = _layers.GetChildCount();
+        if (_coverShown == (on, rect, texel, layers)) return;
+        _coverShown = (on, rect, texel, layers);
+        foreach (var layer in _layers.GetChildren().OfType<ColorRect>())
+        {
+            if (layer.Material is not ShaderMaterial mat) continue;
+            mat.SetShaderParameter("cover_on", on);
+            mat.SetShaderParameter("cover_tex", _coverTexture);
+            mat.SetShaderParameter("cover_rect", rect);
+            mat.SetShaderParameter("cover_texel", texel);
+        }
+    }
+
+    /// <summary>Whether the control draws at full opacity: its own and every parent's modulate.</summary>
+    static bool Opaque(CanvasItem item)
+    {
+        if (item.SelfModulate.A < 1f) return false;
+        for (Node? n = item; n != null; n = n.GetParent())
+            if (n is CanvasItem c && c.Modulate.A < 1f) return false;
+        return true;
+    }
+
     void Layout()
     {
         float aspect = Size.Y > 0 ? Size.X / Size.Y : 16f / 9f;
@@ -198,7 +254,23 @@ float fbm(vec2 p) {
     return v;
 }
 
+// A view in front that is fully opaque here (Home's hub): nothing of this pixel would show, so skip its work.
+uniform bool cover_on = false;
+uniform sampler2D cover_tex : filter_linear, repeat_disable;
+uniform vec4 cover_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec2 cover_texel = vec2(0.001);
+
 void fragment() {
+    if (cover_on) {
+        vec2 v = (UV - cover_rect.xy) / cover_rect.zw;
+        // A texel's margin on every side, so a pixel whose view sample could take in a not quite opaque texel is drawn.
+        if (all(greaterThan(v, cover_texel * 2.0)) && all(lessThan(v, 1.0 - cover_texel * 2.0))) {
+            float a = min(texture(cover_tex, v).a, min(
+                min(texture(cover_tex, v + vec2(cover_texel.x, 0.0)).a, texture(cover_tex, v - vec2(cover_texel.x, 0.0)).a),
+                min(texture(cover_tex, v + vec2(0.0, cover_texel.y)).a, texture(cover_tex, v - vec2(0.0, cover_texel.y)).a)));
+            if (a >= 0.9999) { COLOR = vec4(0.0); return; }
+        }
+    }
     vec2 uv = UV;
     float t = TIME * motion;
     vec3 col;
