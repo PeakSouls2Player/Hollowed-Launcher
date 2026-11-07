@@ -33,7 +33,7 @@ public partial class LauncherRoot
         _recapCard.Closed += () => _ = Task.Run(_recaps.MarkSeen);
         _recapCard.JourneyRequested += () => GoToPage("Journey");
         // Back from the game in the launcher's window (the embedded game closed after the read-back): the next read shows it.
-        _roster.Changed += () => Callable.From(ShowRecapIfBack).CallDeferred();
+        _roster.Changed += () => Callable.From(() => PerfProbe.Timed("diag ShowRecapIfBack", ShowRecapIfBack)).CallDeferred(); // DIAGNOSTIC
 
         // DSC_PREVIEW_RECAP=1 (one trip) or =2 (a trip chain) shows sample trips without touching recap.json (screenshots).
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_RECAP") is { Length: > 0 } preview)

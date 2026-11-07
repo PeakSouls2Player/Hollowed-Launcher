@@ -45,7 +45,7 @@ public partial class LauncherRoot
         _overlay.DestinationProvider = () => _destinations;
         UpdateDestinations();
         BuildMenuStyles();
-        _roster.Changed += () => Callable.From(UpdateDestinations).CallDeferred();
+        _roster.Changed += () => Callable.From(() => PerfProbe.Timed("diag UpdateDestinations", UpdateDestinations)).CallDeferred(); // DIAGNOSTIC
     }
 
     void UpdateDestinations()
