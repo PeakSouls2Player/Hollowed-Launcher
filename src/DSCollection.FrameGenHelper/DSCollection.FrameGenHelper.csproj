@@ -19,7 +19,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\DSCollection.Core\Graphics\*.cs" LinkBase="Graphics" />
+    <!-- Only the frame gen files: the other Graphics files (presets, borderless window) need the rest of Core. -->
+    <Compile Include="..\DSCollection.Core\Graphics\FrameGen*.cs;..\DSCollection.Core\Graphics\NvDrs.cs;..\DSCollection.Core\Graphics\DrsDatabase.cs" LinkBase="Graphics" />
     <Compile Include="..\DSCollection.Core\Model\GameCharacter.cs" Link="Model\GameCharacter.cs" />
   </ItemGroup>
 

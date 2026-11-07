@@ -39,16 +39,6 @@ public sealed class SteamClient
     /// <summary>Writes a pid into Steam's record; false when it cannot. Test seam.</summary>
     public Func<int, bool> WritePid { get; init; } = SteamRecord.TryWritePid;
 
-    /// <summary>
-    /// The message for a Steam that runs but has not signed in (kept for callers that word it themselves; the start no longer
-    /// refuses on it, see <see cref="OfflineNote"/>). Steam writes its ActiveProcess record only once an account is
-    /// signed in (online or offline mode); observed 2026-10-30: with Steam at "Logged Off", DSR started directly showed a
-    /// dialog and exited within 0.2 s, so a signed-out client cannot start the games.
-    /// </summary>
-    public const string SignedOut = "Steam is open but not signed in, and the games need a signed-in Steam to prove you own them. " +
-        "Sign in to Steam once with \"Remember me\" ticked (online or offline mode both work), then travel again. " +
-        "Nothing was started.";
-
     /// <summary>The launch-log line when steam.exe runs without a sign-in record (offline mode, or still signing in).</summary>
     public const string OfflineNote = "Steam is running without an online sign-in record (offline mode or still signing in); " +
         "starting anyway. If Steam asks whether to play offline, the player confirms it.";
