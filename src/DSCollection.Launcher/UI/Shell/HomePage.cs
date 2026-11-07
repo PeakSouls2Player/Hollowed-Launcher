@@ -51,9 +51,6 @@ public partial class HomePage : Control
     GridContainer _stats = null!;
     Control _card = null!;
     CharacterView _view = null!;
-
-    /// <summary>The bonfire scene filling the page (made in _Ready).</summary>
-    public CharacterView Stage => _view;
     LoadedCharacter? _shown;
 
     /// <summary>The gap between the menu and the card, where the bonfire scene shows.</summary>
