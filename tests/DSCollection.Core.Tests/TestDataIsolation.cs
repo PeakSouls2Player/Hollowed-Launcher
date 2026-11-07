@@ -32,6 +32,15 @@ internal static class TestDataIsolation
     /// </summary>
     public static IReadOnlyList<string> OriginalUserFolders { get; private set; } = [];
 
+    static bool InRepo(string start)
+    {
+        for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "DSCollection.slnx"))) return true;
+        return false;
+    }
+
+    static string SourceFolder([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
+
 #pragma warning disable CA2255 // a test assembly is exactly where a module initializer belongs
     [ModuleInitializer]
 #pragma warning restore CA2255
@@ -50,6 +59,16 @@ internal static class TestDataIsolation
         Directory.CreateDirectory(DataDirectory);
         Environment.SetEnvironmentVariable(AppDataPaths.OverrideVariable, DataDirectory);
         Environment.SetEnvironmentVariable("DSC_TEST_HOST", "1");
+        // The data lookups (DataFiles/RepoPaths/ItemCatalog FindUp) start at the test dll and the working directory. Built with
+        // --artifacts-path outside the repo, neither is inside the repo (no DSCollection.slnx above it) (129 Core + 114 Model failures, 2026-11-07): start
+        // them from this project's own folder in the repo instead.
+        if (!InRepo(AppContext.BaseDirectory) && !InRepo(Directory.GetCurrentDirectory()))
+        {
+            Directory.SetCurrentDirectory(SourceFolder());
+            // WebApplicationFactory reads MvcTestingAppManifest.json from the working directory: name the server's content root.
+            Environment.SetEnvironmentVariable("ASPNETCORE_TEST_CONTENTROOT_DSCOLLECTION_SERVER",
+                Path.GetFullPath(Path.Combine(SourceFolder(), "..", "..", "src", "DSCollection.Server")));
+        }
         // No test may start a game, me3 or a co-op launcher for real (LaunchGuard: steam:// and anything outside temp).
         Environment.SetEnvironmentVariable(DSCollection.Core.Launch.LaunchGuard.Variable, "1");
         if (!OperatingSystem.IsWindows())

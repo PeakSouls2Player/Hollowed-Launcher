@@ -5,12 +5,8 @@ namespace DSCollection.Launcher.Model.Tests;
 
 public class CodexPhantomsTests
 {
-    static string? Table()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "data", "codex", "phantoms.tsv"))) return Path.Combine(dir.FullName, "data", "codex", "phantoms.tsv");
-        return null;
-    }
+    static string? Table() =>
+        DataFiles.FindUp(Path.Combine("data", "codex", "phantoms.tsv"));
 
     [Fact]
     public void The_shipped_table_names_invaders_with_their_games_colours()

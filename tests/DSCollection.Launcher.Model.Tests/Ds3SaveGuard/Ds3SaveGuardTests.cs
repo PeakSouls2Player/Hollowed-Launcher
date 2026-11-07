@@ -150,7 +150,9 @@ public sealed class Ds3SaveGuardTests(ITestOutputHelper output) : IDisposable
         Assert.False(r.Ok);
         Assert.Contains("not the DS3 Collection save", r.Message);
         string bonfire = Write(P("Roaming", "DarkSoulsIII", "0110000100bc614e", "BonfireCollection.sl2"), "NOT A SAVE");
-        r = await step.RunAsync(new LaunchRequest(Game.Ds3, bonfire, 2, null), default);
+        // Past the rule the step checks for a running DS3 before reading: stubbed, so a DS3 another test run has open on
+        // this PC does not answer "Dark Souls III is running" instead.
+        r = await new SaveWriteStep(store) { IsGameRunning = _ => false }.RunAsync(new LaunchRequest(Game.Ds3, bonfire, 2, null), default);
         output.WriteLine(r.Message);
         Assert.False(r.Ok);
         Assert.DoesNotContain("Classic's", r.Message);

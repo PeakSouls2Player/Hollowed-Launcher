@@ -48,7 +48,7 @@ public sealed class PvpTests
     public void Arena_catalog_reads_the_built_arenas_with_their_text_and_previews()
     {
         var all = ArenaCatalog.All;
-        Assert.Equal(8, all.Count(a => !a.ForBosses));
+        Assert.Equal(13, all.Count(a => !a.ForBosses));   // 8 DS3 + 5 DS1 (0cb1204, dbbf9df, d7ea56b, 643c74d)
         Assert.Equal(["boss-ds3-kiln", "boss-ds3-summit"], all.Where(a => a.ForBosses).Select(a => a.Id));
         Assert.Equal("um-round-plaza", all[0].Id);
         Assert.All(all, a => { Assert.True(a.Spawns.Count >= 2); Assert.NotNull(a.PreviewPath); Assert.NotEmpty(a.Blurb); });
