@@ -711,6 +711,7 @@ public partial class WikiView : HBoxContainer
         var grid = new HFlowContainer();
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
+        var cards = new List<(WikiPage Page, Button Card)>();
         foreach (var p in bosses)
         {
             var card = new Button
@@ -724,10 +725,22 @@ public partial class WikiView : HBoxContainer
             card.AddThemeFontSizeOverride("font_size", 15);
             card.Pressed += () => ShowPage(p, remember: true);
             grid.AddChild(card);
-            if (wiki.Render(p).Images is { Count: > 0 } images)
-                _page.LoadWikiTexture(p, images[0], tex => { if (tex != null && IsInstanceValid(card)) card.Icon = tex; });
+            cards.Add((p, card));
         }
         _content.AddChild(grid);
+        // Each card's picture: the pages are rendered on a worker to find it (rendering them here took 45 ms of the frame
+        // that opened the Codex), then loaded as before. Cards gone by then (another page shown) are skipped.
+        Task.Run(() => cards.Select(c => wiki.Render(c.Page).Images is { Count: > 0 } images ? images[0] : null).ToList())
+            .ContinueWith(t => Callable.From(() =>
+            {
+                if (!t.IsCompletedSuccessfully) return;
+                for (int i = 0; i < cards.Count; i++)
+                {
+                    var (p, card) = cards[i];
+                    if (t.Result[i] is not { } file || !IsInstanceValid(card)) continue;
+                    _page.LoadWikiTexture(p, file, tex => { if (tex != null && IsInstanceValid(card)) card.Icon = tex; });
+                }
+            }).CallDeferred());
     }
 
     void ShowMissing(string title)
