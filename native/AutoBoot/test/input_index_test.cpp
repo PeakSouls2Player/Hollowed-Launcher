@@ -61,13 +61,19 @@ int main() {
     Check(!RealButtonsSeen(), "fake buttons alone are not the player taking over");
     SetFakeButtons(0);
 
-    // The player holds A on pad 1: seen as real, and LastRealPad follows pad 1 while pad 0 has none.
+    // The player holds A on pad 1: LastRealPad follows pad 1 while pad 0 has none. A alone is not the player taking
+    // over (1786c61: A, START and GUIDE are what the boot presses or the launch press left down); X is.
     g_held[1] = 0x1000;
     Read(0);
     Read(1);
     Pad p = LastRealPad();
     Check(p.connected && p.buttons == 0x1000, "pad at 1, pad 0 empty: LastRealPad is pad 1's A");
-    Check(RealButtonsSeen(), "a real button on pad 1 counts as the player");
+    Check(!RealButtonsSeen(), "a real A on pad 1 is not the player taking over");
+    g_held[1] = 0x4000;
+    Read(0);
+    Read(1);
+    Check(RealButtonsSeen(), "a real X on pad 1 counts as the player");
+    g_held[1] = 0x1000;
 
     // Overlay open: every connected pad reads idle.
     SetBlockGame(true);
