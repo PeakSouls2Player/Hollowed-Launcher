@@ -121,12 +121,19 @@ public static class SaveQuiet
             ct.ThrowIfCancellationRequested();
             var now = Probe(path);
             if (now is null) return false;
-            if (now != last || !Unlocked(path))
+            if (now != last)
             {
                 last = now;
                 quietSince = clock.Elapsed;
             }
-            else if (clock.Elapsed - quietSince >= quietFor) return true;
+            // The lock probe runs only once the size and time have held still for the whole quiet period: the probe's
+            // open (FileShare.Read) would refuse the game's own open for writing in that instant, so it must not run
+            // while the game is still writing (a test writer hit exactly that, "file in use").
+            else if (clock.Elapsed - quietSince >= quietFor)
+            {
+                if (Unlocked(path)) return true;
+                quietSince = clock.Elapsed;
+            }
             await Task.Delay(100, ct).ConfigureAwait(false);
         }
         return false;
