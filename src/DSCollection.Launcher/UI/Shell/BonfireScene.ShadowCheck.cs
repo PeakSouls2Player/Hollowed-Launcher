@@ -38,6 +38,7 @@ public partial class BonfireScene
             census[key] = (v.Nodes + 1, v.Surfaces + mi.Mesh.GetSurfaceCount());
         }
         foreach (var (k, v) in census.OrderByDescending(p => p.Value.Nodes)) log.AppendLine($"census {v.Nodes} nodes {v.Surfaces} surfaces: {k}");
+        if (System.Environment.GetEnvironmentVariable("DSC_DIAG_TWIN_MODE") == "wound") { await WoundCheck(dir, log, Frames, Grab, twins); return; }
         await Frames(60);
         Engine.TimeScale = 0;
         await Frames(20);
@@ -56,6 +57,89 @@ public partial class BonfireScene
         log.AppendLine("view   " + Diff("twins vs twins again", a1.View, c1.View));
         log.AppendLine("window " + Diff("twins vs own", a1.Window, b1.Window));
         log.AppendLine("window " + Diff("twins vs twins (10 frames later)", a1.Window, a2.Window));
+        System.IO.File.WriteAllText($"{dir}/diff.txt", log.ToString());
+        GetTree().Quit();
+    }
+
+    // Double-wound shadow-only copies made from the pieces' own GPU data (read back: diagnostic only), cast with the plain material.
+    async Task WoundCheck(string dir, System.Text.StringBuilder log, Func<int, Task> Frames, Func<(Image View, Image Window)> Grab, List<MeshInstance3D> layerTwins)
+    {
+        foreach (var t in layerTwins) { t.Visible = false; ((MeshInstance3D)t.GetParent()).CastShadow = GeometryInstance3D.ShadowCastingSetting.On; }
+        var scenario = GetWorld3D().Scenario;
+        var made = new List<(Rid Inst, Rid Mesh, MeshInstance3D Piece)>();
+        ulong t0 = Time.GetTicksMsec();
+        foreach (var hub in _hubs.Values)
+        foreach (var piece in hub.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        {
+            if (piece.Name == "ShadowTwin" || piece.Mesh is not { } mesh || piece.CastShadow != GeometryInstance3D.ShadowCastingSetting.On || !piece.IsVisibleInTree()) continue;
+            bool allPlain = true;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+                if (!(piece.GetActiveMaterial(s) is ShaderMaterial { Shader: { } sh } sm && IsPlainMapShader(sh) && !sm.GetShaderParameter("cutout").AsBool())) allPlain = false;
+            if (!allPlain) continue;
+            var rid = RenderingServer.MeshCreate();
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                var d = RenderingServer.MeshGetSurface(mesh.GetRid(), s);
+                var idx = d["index_data"].AsByteArray();
+                int count = d["index_count"].AsInt32();
+                int stride = count > 0 ? idx.Length / count : 0;
+                if (stride != 2 && stride != 4) { allPlain = false; break; }
+                var both = new byte[idx.Length * 2];
+                Buffer.BlockCopy(idx, 0, both, 0, idx.Length);
+                for (int tri = 0; tri < count / 3; tri++)
+                {
+                    int o = tri * 3 * stride, w = idx.Length + o;
+                    Buffer.BlockCopy(idx, o, both, w, stride);
+                    Buffer.BlockCopy(idx, o + 2 * stride, both, w + stride, stride);
+                    Buffer.BlockCopy(idx, o + stride, both, w + 2 * stride, stride);
+                }
+                d["index_data"] = both; d["index_count"] = count * 2; d["lods"] = new Godot.Collections.Array();
+                RenderingServer.MeshAddSurface(rid, d);
+            }
+            if (!allPlain) { RenderingServer.FreeRid(rid); continue; }
+            var inst = RenderingServer.InstanceCreate2(rid, scenario);
+            RenderingServer.InstanceSetTransform(inst, piece.GlobalTransform);
+            RenderingServer.InstanceGeometrySetCastShadowsSetting(inst, RenderingServer.ShadowCastingSetting.ShadowsOnly);
+            RenderingServer.InstanceGeometrySetMaterialOverride(inst, PlainCaster.GetRid());
+            made.Add((inst, rid, piece));
+        }
+        log.AppendLine($"wound twins {made.Count}, made in {Time.GetTicksMsec() - t0} ms");
+        void Twins(bool on)
+        {
+            foreach (var (inst, _, piece) in made)
+            {
+                RenderingServer.InstanceSetVisible(inst, on);
+                piece.CastShadow = on ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
+            }
+        }
+        async Task<double> Gpu(int n)
+        {
+            var vp = GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(vp, true);
+            await Frames(10);
+            double sum = 0; double last = -1; int got = 0;
+            for (int i = 0; i < n; i++) { await Frames(1); double g = RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp); if (g != last) { sum += g; got++; last = g; } }
+            return sum / Math.Max(1, got);
+        }
+        Twins(false);
+        await Frames(60);
+        Engine.TimeScale = 0;
+        await Frames(20);
+        var own1 = Grab(); await Frames(10); var own2 = Grab();
+        Twins(true); await Frames(20);
+        var tw1 = Grab(); await Frames(10); var tw2 = Grab();
+        tw1.View.SavePng($"{dir}/wound-view.png"); own1.View.SavePng($"{dir}/own-view.png");
+        log.AppendLine("view   " + Diff("own vs own", own1.View, own2.View));
+        log.AppendLine("view   " + Diff("wound vs wound", tw1.View, tw2.View));
+        log.AppendLine("view   " + Diff("wound vs own", tw1.View, own1.View));
+        log.AppendLine("window " + Diff("wound vs own", tw1.Window, own1.Window));
+        Engine.TimeScale = 1;
+        for (int round = 0; round < 3; round++)
+        {
+            Twins(false); double own = await Gpu(400);
+            Twins(true); double wound = await Gpu(400);
+            log.AppendLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"gpu ms/frame (3D view) round {round}: own {own:F3} wound {wound:F3}"));
+        }
         System.IO.File.WriteAllText($"{dir}/diff.txt", log.ToString());
         GetTree().Quit();
     }
