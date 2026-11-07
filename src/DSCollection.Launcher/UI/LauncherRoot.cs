@@ -72,6 +72,11 @@ public partial class LauncherRoot : Control
     int _page = -1;
     Game _world;
     bool _launching, _titleShowing;
+    // The running boot's last stage ("menus", "loading", "world"); cleared when a trip begins (TravelGate).
+    string? _bootStage;
+    // A bonfire picked in the game's own Travel menu while its arrival's curtain was still lifting, with the warp it
+    // resolved to: run as soon as the curtain has lifted (TravelGate, LauncherRoot.CrossTravel.cs).
+    (Game Game, (Game Game, DSCollection.Core.Difficulty.BonfireTier Bonfire)? Warp, (Game Game, DSCollection.Core.Difficulty.BonfireTier Bonfire)? LitFromSave)? _queuedGamePick;
     Task _curtainUp = Task.CompletedTask;
     // The last lines of a launch that did not start, for the travel curtain.
     string? _launchFailure;
@@ -386,6 +391,15 @@ public partial class LauncherRoot : Control
         _curtain.Closed += () =>
         {
             _launching = false;
+            // A pick made in the game while its arrival's curtain lifted: now it goes.
+            if (_queuedGamePick is { } queued)
+            {
+                _queuedGamePick = null;
+                _warp = queued.Warp;
+                _warpLitFromSave = queued.LitFromSave;
+                GD.Print($"Travel to {queued.Game}: the pick queued behind the arrival's curtain runs now.");
+                _ = TravelAsync(queued.Game, fromGame: true);
+            }
             if (!GameSessionActive)
             {
                 _audio.SetGameActive(false);
@@ -423,6 +437,7 @@ public partial class LauncherRoot : Control
             {
                 _curtain.Stage(stage);
                 // Play inside the launcher: the boot reveals the world, the adopted game comes on screen.
+                _bootStage = stage;
                 if (stage == "world") RevealEmbedded();
             }).CallDeferred();
             // The guard's offline confirmation rides with the launcher's own boot settings (overlay, frame cap, embed).
@@ -763,7 +778,27 @@ public partial class LauncherRoot : Control
     /// <param name="fromGame">The game's own Travel menu asked over the overlay pipe (the player picked it in the game).</param>
     async Task TravelAsync(Game game, bool fromGame = false)
     {
-        if (_launching) return;
+        // A pick from the game's own Travel menu while the launcher is busy: queued behind its arrival's curtain, or
+        // refused with a toast in the game; never dropped without a word (TravelGate).
+        if (fromGame && (_launching || _curtain.Visible))
+        {
+            var verdict = TravelGate.ForGamePick(_launching, _curtain.Visible, _bootStage,
+                _overlay?.ConnectedGame is { } linked && linked == RunningGame(), _queuedGamePick != null);
+            if (verdict == TravelGate.Verdict.Queue)
+            {
+                _queuedGamePick = (game, _warp, _warpLitFromSave);
+                GD.Print($"Travel to {game} from the game: queued until the arrival's curtain has lifted.");
+                return;
+            }
+            GD.Print($"Travel to {game} from the game refused: busy (launching {_launching}, curtain {_curtain.Visible}, stage {_bootStage ?? "none"}, queued {_queuedGamePick != null}).");
+            _ = _overlay?.SendAsync(OverlayProtocol.Toast(TravelGate.BusyToast));
+            return;
+        }
+        if (_launching)
+        {
+            GD.Print($"Travel to {game} ignored: a launch is under way.");
+            return;
+        }
         // A curtain is up (a trip's, or the way back from a game still lifting): a key or pad press that reaches a
         // button under it never starts another trip.
         if (_curtain.Visible)
@@ -992,6 +1027,7 @@ public partial class LauncherRoot : Control
 
     void BeginTravel(Game game)
     {
+        _bootStage = null;  // this trip's boot reports its own stages; until "world" no game pick is queued (TravelGate)
         var (place, area, picture) = TravelDestination(game);
         // Under the bonfire's name: its area (when the bonfire is not named after it) and the realm.
         string realm = WorldStyle.For(game).Realm;
