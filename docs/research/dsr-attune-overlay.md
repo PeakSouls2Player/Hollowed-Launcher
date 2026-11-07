@@ -30,6 +30,21 @@ Ports attuned through the save (the DSR writer) cast in game. This page lets the
 - Writes: the 12 pairs then the selected index, only a packed block with a valid selection (`WriteBlock` refuses anything
   the game never leaves), read back and compared.
 
+## Kit boot p18 (2026-11-07, branch d2261a3, prebuilt md5 1FAC8566…): the page works in game
+
+| Finding | Evidence | Label |
+|---|---|---|
+| With [attune] page = 1 the refill hook, the Magic getter and 191 names loaded; F1 at the bonfire opened the panel with only the ATTUNE tab | p18 dscboot.log "attune_page: ready", "overlay: opened"; shot 03-panel | OBSERVED |
+| The rest detector said "resting: yes" when the player sat (refill + talk menu) and "no" once the game's Attune Magic replaced the talk menu | log | OBSERVED |
+| The page read the live block, stats (ATN 52) and every held spell: the 3 attuned (Floating Chaos, Lightning Arrow, Soul Arrow, uses 4 / 6 / 30), the 10 DS3 ports, the vanilla spells and both Soul Arrow copies; slots 3 / 10 | shot 03-panel | OBSERVED; so the stat offsets (save less 0x50) hold |
+| Attune on Snap Freeze (a port) wrote the block and read it back equal; the page showed it attuned with 9 uses, slots 4 / 10; the game's menu under the panel did not react to the click | log "attuned Snap Freeze; written, read back equal"; shot 04 | OBSERVED |
+| The game's own Attune Magic then showed Snap Freeze in its slot bar (4th, 9 uses) | shot 06-native-attune | OBSERVED |
+| After leaving, Snap Freeze was selected (wheel) and cast: uses 9 -> 8, its cloud effect | shots 09, 10, 10b | OBSERVED |
+| The goods / Magic accessor hooks placed after the world (p17's control) saw no call either, through the game's Attune Magic: those accessors are not used while playing; p17's early hooks were not undone | log | OBSERVED |
+
+So a player can attune GearPort's ports at a bonfire from the overlay. The game's own list still shows only vanilla spells
+(its filter is still UNKNOWN; not needed for this path).
+
 ## Code (branch dscboot-attune-overlay, not master)
 
 `native/AutoBoot/src/dsr_attune_model.{h,cpp}`: the chain, read / write, Compact, Attune / Remove with refusals, the page
