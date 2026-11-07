@@ -9,6 +9,9 @@
 namespace autoboot {
 namespace attune_page {
 
+// [attune] page = 1 for DSR: the overlay offers its own panel (F1) with only this tab, instead of the launcher-only mode
+// DSR has otherwise (the panel's other tabs make DS3 game calls). Any thread; reads the ini.
+bool WantsPanel(GameId game);
 // Overlay thread, once: reads [attune], and for DSR starts the hook thread (refill hook, Magic getter).
 void Configure(GameId game);
 // The tab is offered (DSR, page = 1, the hooks are in place).

@@ -4,7 +4,7 @@
 
 #include <atomic>
 #include <cstdio>
-#include <fstream>
+#include <cstdio>
 #include <map>
 #include <mutex>
 #include <string>
@@ -55,13 +55,16 @@ Memory Mem() {
 
 void LoadNames() {
     // id <tab> name, written next to the DLL for the boot (GearPort: vanilla DSR spells and the ports)
-    std::ifstream f(SiblingPath(L"dscboot-spells.tsv"));
-    std::string line;
-    while (std::getline(f, line)) {
+    FILE* f = _wfopen(SiblingPath(L"dscboot-spells.tsv").c_str(), L"rb");
+    char buf[512];
+    while (f && fgets(buf, sizeof(buf), f)) {
+        std::string line = buf;
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
         size_t tab = line.find('\t');
         if (tab == std::string::npos) continue;
         try { g_names[std::stoi(line.substr(0, tab))] = line.substr(tab + 1); } catch (...) {}
     }
+    if (f) fclose(f);
     Log("attune_page: %zu spell names", g_names.size());
 }
 
@@ -125,6 +128,10 @@ void Configure(GameId game) {
     g_enabled = true;
     Log("attune_page: on");
     if (HANDLE t = CreateThread(nullptr, 0, HookThread, nullptr, 0, nullptr)) CloseHandle(t);
+}
+
+bool WantsPanel(GameId game) {
+    return game == GameId::Dsr && GetPrivateProfileIntW(L"attune", L"page", 0, SiblingPath(L"dscboot.ini").c_str()) == 1;
 }
 
 bool Available() { return g_enabled.load() && g_ready.load(); }

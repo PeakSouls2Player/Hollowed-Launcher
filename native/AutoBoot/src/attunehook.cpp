@@ -290,8 +290,11 @@ DWORD WINAPI RunEarly(LPVOID) {
 }  // namespace
 
 // [trace] attune_early = 1: the accessor hooks from DLL load (dllmain, right after the [save] redirect), before the params load.
+// [trace] attune_accessors_at_world = 1 (p17's control): the same accessor hooks, placed after the world loaded instead
+// (kit boot p17: hooked 140 ms after load, they saw no call at all; placed late, calls mean the early ones were undone).
 void StartEarlyHooks() {
     if (IniInt(L"attune", 0) != 1 || IniInt(L"attune_early", 0) != 1) return;
+    if (IniInt(L"attune_accessors_at_world", 0) == 1) { Log("trace: accessor hooks wait for the world (attune_accessors_at_world)"); return; }
     Log("trace: attune early on (param 3 / 14 accessors from DLL load)");
     HANDLE t = CreateThread(nullptr, 0, RunEarly, nullptr, 0, nullptr);
     if (t) CloseHandle(t);
@@ -301,6 +304,10 @@ void StartHooks() {
     Log("trace: attune on (hooks; no debug registers)");
     HANDLE t = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
     if (t) CloseHandle(t);
+    if (IniInt(L"attune_early", 0) == 1 && IniInt(L"attune_accessors_at_world", 0) == 1) {
+        Log("trace: accessor hooks now, at the world (attune_accessors_at_world)");
+        if (HANDLE e = CreateThread(nullptr, 0, RunEarly, nullptr, 0, nullptr)) CloseHandle(e);
+    }
 }
 
 }  // namespace attunetrace

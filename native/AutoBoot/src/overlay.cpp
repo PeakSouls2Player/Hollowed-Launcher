@@ -707,9 +707,11 @@ static void DrawPanel(const Model& model) {
             ImGui::TextDisabled(g_waitingForTitle ? "Saving and returning to the title screen..."
                                                   : "Waiting for the launcher...");
         } else if (ImGui::BeginTabBar("tabs")) {
-            PushTitleFont();
             int pick = g_selectTab.exchange(-1);
             auto flag = [&](int i) { return pick == i ? ImGuiTabItemFlags_SetSelected : 0; };
+            // The panel's own tabs make DS3 game calls; another game gets the panel only for the ATTUNE tab (attune_page.h).
+            if (g_game == GameId::Ds3) {
+            PushTitleFont();
             bool tabTravel = ImGui::BeginTabItem("TRAVEL", nullptr, flag(0));
             ImGui::PopFont();
             if (tabTravel) {
@@ -731,6 +733,7 @@ static void DrawPanel(const Model& model) {
             if (tabCollection) {
                 DrawCollectionTab();
                 ImGui::EndTabItem();
+            }
             }
             // DSR: attune held spells, ports included ([attune] page = 1; attune_page.h)
             if (attune_page::Available()) {
@@ -2305,7 +2308,8 @@ DWORD WINAPI Run(LPVOID) {
             return 0;
         }
         // The launcher over the game works for any game; only the built-in panel is DS3's.
-        g_launcherOnly = g_config.enabled;
+        // [attune] page = 1 (DSR): the built-in panel with only the ATTUNE tab (attune_page.h), not the launcher-only mode
+        g_launcherOnly = g_config.enabled && !attune_page::WantsPanel(g_game);
         if (g_config.enabled) Log("overlay: panel not available for %s; launcher mode only", GameName(g_game));
         g_config.selftest = false;
     }
