@@ -1265,6 +1265,9 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
             var e = DsrIndep.Open(raw);
             var occ = Enumerable.Range(1, 10).Where(s => e[10].Plain[DsrIndep.Occupancy + s - 1] != 0).ToList();
             int newest = occ.MaxBy(s => BinaryPrimitives.ReadInt64LittleEndian(e[s - 1].Plain.AsSpan(DsrIndep.Stamp)));
+            // A file whose +0x49 does not name the newest slot is written for the target instead
+            // (MakeLastPlayedWritesTheTargetWhenTheFieldDoesNotValidate); this test is about files where it does.
+            if (e[10].Plain[DsrIndep.LastSlot] != newest - 1) { log.WriteLine($"{label}: field does not validate; covered elsewhere"); continue; }
             bool discriminates = newest != occ.Max() && newest != occ.Count;
             foreach (int slot in occ)
             {
@@ -1275,6 +1278,68 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
                 else if (!discriminates) { Assert.False(r.Ok, $"{label} slot {slot}: unconfirmed MakeLastPlayed accepted"); Assert.False(File.Exists(o)); Assert.Contains(r.Problems, p => p.Contains("highest occupied slot")); }
                 else { Assert.True(r.Ok, string.Join(" | ", r.Problems)); CheckOutput(raw, File.ReadAllBytes(o), new WritePlan { Game = Game.Dsr, Slot = slot, MakeLastPlayed = true }, null, label); }
             }
+        }
+    }
+
+    /// <summary>
+    /// USER_DATA010 +0x49 that does not name the newest-stamped slot (Michael's save since 2026-11-06: it read 0 while slot 6
+    /// held the newest stamp, so every skip-title Continue loaded slot 1 and the launcher refused DSR trips): MakeLastPlayed
+    /// writes the TARGET slot anyway (+0x49 = target - 1, its stamp made the newest) with the default writer; a free target
+    /// slot is still refused; a field that validates behaves as before (the no-op stays a no-op).
+    /// </summary>
+    [DsrSavesFact]
+    public void MakeLastPlayedWritesTheTargetWhenTheFieldDoesNotValidate()
+    {
+        foreach (var (label, path) in fx.Inputs)
+        {
+            byte[] raw = File.ReadAllBytes(path);
+            var ents = DsrIndep.Open(raw);
+            var occ = Enumerable.Range(1, 10).Where(s => ents[10].Plain[DsrIndep.Occupancy + s - 1] != 0).ToList();
+            long Stamp(List<IndepEntry> e, int s) => BinaryPrimitives.ReadInt64LittleEndian(e[s - 1].Plain.AsSpan(DsrIndep.Stamp));
+            int newest = occ.MaxBy(s => Stamp(ents, s));
+            // An input whose field does not name the newest slot: the file as it is if it already disagrees, else a copy with
+            // the field moved to another slot.
+            byte[] bad = raw;
+            if (ents[10].Plain[DsrIndep.LastSlot] == newest - 1)
+            {
+                bad = (byte[])raw.Clone();
+                var m = (byte[])ents[10].Plain.Clone();
+                m[DsrIndep.LastSlot] = (byte)(newest == 1 ? 1 : 0);
+                DsrIndep.Encrypt(m, ents[10].Iv).CopyTo(bad, ents[10].Offset);
+            }
+            string inp = Path.Combine(fx.Work, $"lastbad-{Interlocked.Increment(ref _n):D5}.sl2");
+            File.WriteAllBytes(inp, bad);
+            int badField = DsrIndep.Open(bad)[10].Plain[DsrIndep.LastSlot];
+            foreach (int target in occ)
+            {
+                var o = Out("lastbad");
+                var r = _wDefault.Write(inp, o, new WritePlan { Game = Game.Dsr, Slot = target, MakeLastPlayed = true });
+                Assert.True(r.Ok, $"{label} target {target}: {string.Join(" | ", r.Problems)}");
+                Assert.Contains(r.Checks, c => c.Contains($"last-played field did not validate (read {badField}", StringComparison.Ordinal) &&
+                                               c.Contains($"wrote target slot {target}", StringComparison.Ordinal));
+                var outE = DsrIndep.Open(File.ReadAllBytes(o));
+                Assert.Equal(target - 1, outE[10].Plain[DsrIndep.LastSlot]);
+                foreach (int s in occ.Where(s => s != target)) Assert.True(Stamp(outE, target) > Stamp(outE, s), $"{label}: target {target}'s stamp is not the newest");
+            }
+            // A free target slot: refused, nothing written.
+            int free = Enumerable.Range(1, 10).FirstOrDefault(s => !occ.Contains(s));
+            if (free != 0)
+            {
+                var o = Out("lastfree");
+                var r = _wDefault.Write(inp, o, new WritePlan { Game = Game.Dsr, Slot = free, MakeLastPlayed = true });
+                Assert.False(r.Ok, $"{label}: free slot {free} accepted");
+                Assert.False(File.Exists(o));
+            }
+            // The field validating: unchanged behaviour (the newest slot is a no-op that writes nothing new).
+            if (ents[10].Plain[DsrIndep.LastSlot] == newest - 1 && occ.Count(s => Stamp(ents, s) == Stamp(ents, newest)) == 1)
+            {
+                var o = Out("lastgood");
+                var r = _wDefault.Write(path, o, new WritePlan { Game = Game.Dsr, Slot = newest, MakeLastPlayed = true });
+                Assert.True(r.Ok, string.Join(" | ", r.Problems));
+                Assert.Equal(raw, File.ReadAllBytes(o));
+                Assert.DoesNotContain(r.Checks, c => c.Contains("did not validate", StringComparison.Ordinal));
+            }
+            log.WriteLine($"{label}: field {badField}, newest slot {newest}; every occupied target written; free slot {(free == 0 ? "none" : free.ToString())} refused");
         }
     }
 
@@ -1317,13 +1382,9 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
         cases.Add(("equip pointer", With(slot - 1, p => p[DsrIndep.EquipId + 4] ^= 1), items));
         cases.Add(("quick copy", With(slot - 1, p => p[DsrIndep.QuickCopy] ^= 1), items));
         cases.Add(("record type", With(slot - 1, p => p[DsrIndep.Inv + 64 * 28 + 3] = 0x30), items));
-        cases.Add(("last slot byte", With(10, m => m[DsrIndep.LastSlot] = (byte)((m[DsrIndep.LastSlot] + 1) % 10)), plan with { MakeLastPlayed = true }));
+        // "last slot byte" (+0x49 not naming the newest-stamped slot) and "stamp tie" are no longer refused: MakeLastPlayed then
+        // writes the target slot (MakeLastPlayedWritesTheTargetWhenTheFieldDoesNotValidate).
         cases.Add(("stamp missing", With(slot - 1, p => p[DsrIndep.Version] = 0), plan with { MakeLastPlayed = true }));
-        cases.Add(("stamp tie", With(slot - 1, p =>
-        {
-            int newest = Enumerable.Range(0, 10).Where(s => ents[10].Plain[DsrIndep.Occupancy + s] != 0).MaxBy(s => BinaryPrimitives.ReadInt64LittleEndian(ents[s].Plain.AsSpan(DsrIndep.Stamp)));
-            ents[newest].Plain.AsSpan(DsrIndep.Stamp, 8).CopyTo(p.AsSpan(DsrIndep.Stamp));
-        }), plan with { MakeLastPlayed = true }));
         int i = 0;
         foreach (var (what, bytes, p) in cases)
         {
@@ -1331,7 +1392,6 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
             File.WriteAllBytes(inp, bytes);
             var o = Out("crafted");
             var r = _w.Write(inp, o, p);
-            if (what == "stamp tie" && slot - 1 == Enumerable.Range(0, 10).Where(s => ents[10].Plain[DsrIndep.Occupancy + s] != 0).MaxBy(s => BinaryPrimitives.ReadInt64LittleEndian(ents[s].Plain.AsSpan(DsrIndep.Stamp)))) continue;
             Assert.False(r.Ok, $"crafted '{what}' was accepted");
             Assert.False(File.Exists(o));
         }

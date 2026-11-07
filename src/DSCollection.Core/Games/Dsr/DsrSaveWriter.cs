@@ -1023,7 +1023,18 @@ public sealed class DsrSaveWriter : ISaveWriter
         int newestSlot = times.Where(kv => kv.Value == newest).Select(kv => kv.Key).First();
         if (cur + 1 != newestSlot || times.Count(kv => kv.Value == newest) > 1)
         {
-            ctx.Problems.Add($"MakeLastPlayed: USER_DATA010 +0x{L.MenuLastSlot:X} reads {cur}, but the slot saved last is slot {newestSlot} ({DateTime.FromFileTimeUtc(newest):yyyy-MM-dd HH:mm:ss}); the last-played field does not validate on this file, so it is not written");
+            // The field no longer names the newest-stamped slot: on 2026-11-06 a DSR session moved Michael's +0x49 from 5 to
+            // 0 without saving any character, and every Continue since loaded slot 1 (another character) while the launcher
+            // refused the trip. Continue follows +0x49 (observed: with it at 0 a skip-title boot loaded slot 1, dscboot read
+            // loaded slot 0), so the field is written for the TARGET slot anyway, with its save stamp made the newest as
+            // the game itself leaves it. The target is known to be an occupied character with a valid stamp (checked above
+            // and when the plan was made); dscboot closes the game at once if a different slot is loaded all the same.
+            ctx.Checks.Add($"last-played field did not validate (read {cur}, newest-stamped slot {newestSlot}); wrote target slot {plan.Slot}");
+            ctx.Warnings.Add($"MakeLastPlayed: USER_DATA010 +0x{L.MenuLastSlot:X} read {cur} although slot {newestSlot} has the newest save stamp; it was set to slot {plan.Slot} (the target) without the usual cross-check");
+            med.U8(L.MenuLastSlot, (byte)(plan.Slot - 1), "last-played slot");
+            long othersNewest = times.Where(kv => kv.Key != plan.Slot).Select(kv => kv.Value).DefaultIfEmpty(0).Max();
+            if (othersNewest >= times[plan.Slot])
+                ed.U64(L.SaveTimestamp, (ulong)(othersNewest + OneSecond), "save timestamp");
             return;
         }
         long mine = times[plan.Slot];
