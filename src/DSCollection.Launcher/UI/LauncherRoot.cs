@@ -29,7 +29,7 @@ namespace DSCollection.Launcher.UI;
 /// </summary>
 public partial class LauncherRoot : Control
 {
-    public const string CollectionVersion = "0.9.0-beta";
+    public const string CollectionVersion = "0.9.0-alpha";
 
     static readonly string[] Pages = ["Home", "Character", "Planner", "Respec", "Appearance", "Inventory", "Covenants", "Bonfires", "Map", "Bosses", "Merchants", "Journey", "Gallery", "Codex", "Multiplayer", "PvP", "Settings", "Saves"];
     // How much each page darkens the world behind it.
