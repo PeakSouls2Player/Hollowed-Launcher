@@ -46,6 +46,7 @@ public partial class BonfireScene
             }
         }
         PerfProbe.Note($"hub shadow twins {twins} of {pieces} nodes (done {Time.GetTicksMsec() - first} ms after the first)", 0);
+        ShadowCheck(); // DIAGNOSTIC (to be reverted)
     }
 
     /// <summary>The piece's shadow twin, or null when a twin would not cast exactly the same shadow (or would gain nothing).</summary>
