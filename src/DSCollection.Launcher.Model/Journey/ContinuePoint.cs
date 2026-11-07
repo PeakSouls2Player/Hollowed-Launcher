@@ -19,11 +19,16 @@ public sealed record ContinuePoint(Game Game, DateTimeOffset At)
 
     /// <summary>
     /// The bonfire the character last rested at, by name, when the journey atlas lists it under the id the save keeps:
-    /// DS2's MapObjectBonfireParam id (The Far Fire 4650). DS3 keeps a BonfireWarpParam row only through the bonfire table
-    /// the shell reads, and DSR's bonfires are not listed yet, so both give null here.
+    /// DS2's MapObjectBonfireParam id (The Far Fire 4650); DSR's entity id + 1000 after a rest (Firelink Shrine 1022960),
+    /// or the bare entity id after a boot warp (MP's slot 6 on 2026-11-06: 1021960, where the card said only "Lordran").
+    /// DS3 keeps a BonfireWarpParam row only through the bonfire table the shell reads, so it gives null here.
     /// </summary>
-    public static string? BonfireName(Game game, int? lastBonfire, JourneyAtlas atlas) =>
-        game == Game.Ds2 && lastBonfire is int id ? atlas.BonfireName(game, id) : null;
+    public static string? BonfireName(Game game, int? lastBonfire, JourneyAtlas atlas) => (game, lastBonfire) switch
+    {
+        (Game.Ds2, int id) => atlas.BonfireName(game, id),
+        (Game.Dsr, int id) => atlas.BonfireName(game, id) ?? atlas.BonfireName(game, id + 1000),
+        _ => null,
+    };
 
     /// <summary>"just now", "25 minutes ago", "3 hours ago", "yesterday", "4 days ago", or the date past a fortnight.</summary>
     public static string Ago(DateTimeOffset at, DateTimeOffset now)

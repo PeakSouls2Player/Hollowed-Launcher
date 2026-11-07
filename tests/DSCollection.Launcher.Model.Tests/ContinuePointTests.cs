@@ -36,17 +36,30 @@ public class ContinuePointTests
     }
 
     [Fact]
-    public void Names_a_ds2_bonfire_only()
+    public void Names_ds2_and_dsr_bonfires_not_ds3()
     {
         var atlas = new JourneyAtlas([],
         [
             new BonfireTier(Game.Ds2, 4650, null, "Far Fire", "Majula", 1),
+            new BonfireTier(Game.Dsr, 1022960, null, "Firelink Shrine", "Firelink Shrine", 1),
             new BonfireTier(Game.Ds3, 0, null, "Firelink Shrine", "Firelink Shrine", 1),
         ]);
         Assert.Equal("Far Fire", ContinuePoint.BonfireName(Game.Ds2, 4650, atlas));
         Assert.Null(ContinuePoint.BonfireName(Game.Ds2, 40250, atlas));
         Assert.Null(ContinuePoint.BonfireName(Game.Ds2, null, atlas));
         Assert.Null(ContinuePoint.BonfireName(Game.Ds3, 0, atlas));
+        // DSR: the rested form (entity + 1000) and the boot-warp form (the bare entity, MP's slot 6 on 2026-11-06).
+        Assert.Equal("Firelink Shrine", ContinuePoint.BonfireName(Game.Dsr, 1022960, atlas));
+        Assert.Equal("Firelink Shrine", ContinuePoint.BonfireName(Game.Dsr, 1021960, atlas));
+        Assert.Null(ContinuePoint.BonfireName(Game.Dsr, 1011962, atlas));
+        Assert.Null(ContinuePoint.BonfireName(Game.Dsr, null, atlas));
+    }
+
+    [Fact]
+    public void Names_dsr_firelink_from_the_shipped_table_in_either_id_form()
+    {
+        Assert.Equal("Firelink Shrine", ContinuePoint.BonfireName(Game.Dsr, 1021960, JourneyAtlas.Default));
+        Assert.Equal("Firelink Shrine", ContinuePoint.BonfireName(Game.Dsr, 1022960, JourneyAtlas.Default));
     }
 
     [Theory]

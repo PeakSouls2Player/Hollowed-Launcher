@@ -33,9 +33,10 @@ public partial class LauncherRoot
         if (point == null) return null;
         // Classic plays the game's own characters: the Collection save's bonfire says nothing about where they are.
         if (_settings.PlayMode == PlayMode.Classic) return new ContinueOffer(point.Game, null, ContinuePoint.Ago(point.At, DateTimeOffset.Now));
-        // DS3: the bonfire's name and its warp-menu picture; DS2: the name from the bonfire list.
+        // DS3: the bonfire's name and its warp-menu picture; DS2 and DSR: the name from the bonfire list, for the character
+        // the Continue boots (the shared one, as the Travel's warp and loading screen), not the roster's first slot.
         var (place, picture) = point.Game == Game.Ds3 ? TravelPlace(Game.Ds3)
-            : (ContinuePoint.BonfireName(point.Game, _roster.Of(point.Game)?.Character.LastBonfire, JourneyAtlas.Default), null);
+            : (ContinuePoint.BonfireName(point.Game, SharedLastBonfire(point.Game), JourneyAtlas.Default), null);
         return new ContinueOffer(point.Game, place, ContinuePoint.Ago(point.At, DateTimeOffset.Now), picture);
     }
 }
