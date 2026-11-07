@@ -87,6 +87,38 @@ public class AttunementMigrationTests
         Assert.DoesNotContain(report.Lossy, l => l.Kind == "attunement");
     }
 
+    /// <summary>One shared character's attuned list with native spells and DS3 DLC spells that DSR lacks (GearPort ports,
+    /// data/items/spell-ports.tsv) goes to DSR, to DS2 and back to DS3 with the same spells in order: Soul Arrow, Frozen
+    /// Weapon (DSR port 3990), Floating Chaos (4990), Lightning Arrow (5990); the kit boots p12/p13 cast these ports from a
+    /// save the DSR writer attuned (docs/research/dsr-attunement.md).</summary>
+    [Fact]
+    public void Ds3PortsAttunedGoToDsrAndDs2AndBack()
+    {
+        int[] ds3 = [SoulArrow, 1313000, 2457000, 3509000];
+        var original = Ds3Sorcerer(ds3);
+        var ch = M.Import(original, Game.Ds3, "Sorcerer");
+
+        var (pr, rr) = M.Plan(ch, Game.Dsr, 1, Character(Game.Dsr, 1, "Sorcerer", [new InventoryItem(ItemCategory.Goods, 201, 5)]), new MigrationOptions { TargetClass = "Sorcerer" });
+        Assert.True(rr.Ok, string.Join("; ", rr.Problems));
+        Assert.Equal([3000, 3990, 4990, 5990], pr.Attuned);
+        Assert.All(pr.Attuned!, id => Assert.Contains(pr.Items!, p => p.Category == ItemCategory.Spell && p.Id == id));
+        Assert.DoesNotContain(rr.Lossy, l => l.Kind == "attunement");
+
+        var (p2, r2) = M.Plan(ch, Game.Ds2, 1, Ds2Slot(), new MigrationOptions { TargetClass = "Sorcerer" });
+        Assert.True(r2.Ok, string.Join("; ", r2.Problems));
+        Assert.Equal(4, p2.Attuned!.Count);
+        Assert.All(p2.Attuned!, id => Assert.Contains(p2.Items!, p => p.Category == ItemCategory.Spell && p.Id == id));
+
+        // what the DSR slot reads after the write (the planned items, these spells attuned), back into DS3: the same ids
+        var after = AfterWrite(pr, Character(Game.Dsr, 1, "Sorcerer", [new InventoryItem(ItemCategory.Goods, 201, 5)]));
+        after = after with { Equipped = (after.Equipped ?? Empty(Game.Dsr)) with { Spells = [.. pr.Attuned!.Select(x => (int?)x)] } };
+        var rb = M.ReadBackDetailed(rr.Committed!, Game.Dsr, after);
+        Assert.Empty(rb.Problems);
+        var (p3, r3) = M.Plan(rb.Character, Game.Ds3, 0, original);
+        Assert.True(r3.Ok, string.Join("; ", r3.Problems));
+        Assert.Equal(ds3, p3.Attuned);
+    }
+
     [Fact]
     public void ASpellWithNoCounterpartIsSkippedWithAWarning()
     {
