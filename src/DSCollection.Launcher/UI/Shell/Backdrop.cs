@@ -12,7 +12,9 @@ public partial class Backdrop : Control
 {
     const float DissolveSeconds = 1.6f;
 
-    static readonly Shader WorldShader = new() { Code = WorldShaderCode };
+    // DIAGNOSTIC (to be reverted): DSC_DIAG_BACKDROP=off hides the world layers, =noridge draws the ridges flat.
+    static readonly string? DiagBackdrop = System.Environment.GetEnvironmentVariable("DSC_DIAG_BACKDROP");
+    static readonly Shader WorldShader = new() { Code = DiagBackdrop == "noridge" ? WorldShaderCode.Replace("float r1 = 0.60 + 0.07 * fbm(vec2(p.x * 1.2 + seed, seed)) + 0.012 * noise(vec2(p.x * 14.0, seed));", "float r1 = 0.62;").Replace("float r2 = 0.70 + 0.05 * fbm(vec2(p.x * 2.1 - seed, seed * 2.0)) + 0.01 * noise(vec2(p.x * 22.0, seed));", "float r2 = 0.72;") : WorldShaderCode };
 
     Control _layers = null!;
     ColorRect? _top;
@@ -30,6 +32,7 @@ public partial class Backdrop : Control
         AddChild(new ColorRect { Color = new Color("050404"), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
         _layers = new Control { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_layers);
+        if (DiagBackdrop == "off") _layers.Visible = false;
 
         _embers = MakeEmbers(60, 7f, new Vector2(1.4f, 3.2f), 0.9f);
         _sparks = MakeEmbers(16, 3.2f, new Vector2(0.8f, 1.6f), 1.4f);
