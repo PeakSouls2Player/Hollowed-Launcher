@@ -113,7 +113,7 @@ public partial class LauncherRoot : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
         AppIcon.Apply();
-        if (PerfProbe.Enabled) { int changes = 0; Theme.Changed += () => { if (changes++ < 12) PerfProbe.Note($"theme changed #{changes}: {string.Join(" <- ", new System.Diagnostics.StackTrace(1, false).GetFrames().Take(14).Select(f => f.GetMethod()?.DeclaringType?.Name + "." + f.GetMethod()?.Name))}", 0); }; }
+        if (PerfProbe.Enabled) { int changes = 0; Theme.Changed += () => { if (changes++ < 400) PerfProbe.Note($"theme changed #{changes}: {string.Join(" <- ", new System.Diagnostics.StackTrace(5, false).GetFrames().Take(3).Select(f => f.GetMethod()?.DeclaringType?.Name + "." + f.GetMethod()?.Name))}", 0); }; }
         // One launcher at a time: a second start shows the running one (LauncherRoot.Instance.cs).
         if (!ClaimSingleInstance()) return;
 
