@@ -95,9 +95,11 @@ public partial class LauncherRoot
         // Not while a game is still running or adopted: "returned from" over a live game (the launcher up over it) is wrong,
         // and its Esc was taken by the card instead of going back to the game (embedded DS2 fake run 2026-11-03).
         if (!IsInstanceValid(this) || _recapCard.Visible || _launching || _inGame || GameSessionActive || _curtain.Visible || _chooser.Visible) return;
-        if (RunningGame() is not null) return;
+        // The unseen list first: it is in memory, while asking which game runs reads the whole process list (5-15 ms),
+        // and after almost every save read there is no recap to show.
         var unseen = _recaps.Unseen();
         if (unseen.Count == 0) return;
+        if (RunningGame() is not null) return;
         _recapCard.ReduceMotion = _ui.ReduceMotion;
         _recapCard.Open(unseen);
         _audio.Move();
