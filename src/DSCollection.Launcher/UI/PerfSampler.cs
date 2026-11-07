@@ -8,6 +8,9 @@ namespace DSCollection.Launcher.UI;
 /// few milliseconds from a helper thread and counts, per module, how often it is the innermost one (where the time goes)
 /// and how often it is on the stack at all. Godot's own frames have no symbols, but the modules say enough: the engine,
 /// the GPU driver (shader and pipeline compiles), the .NET runtime or JIT-compiled code (C#), the OS.
+/// Diagnostic only, never in a tour: a GC that starts while the main thread is suspended can hang the launcher (the GC
+/// waits on the suspended main thread, the sampler on the GC). DSC_PERF_SAMPLE=1: _Ready end to the first frame;
+/// =frame2: the first frame's end to the second.
 /// </summary>
 static class PerfSampler
 {

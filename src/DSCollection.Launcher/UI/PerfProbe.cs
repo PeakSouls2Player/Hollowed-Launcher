@@ -39,7 +39,8 @@ public partial class PerfProbe : Node
 
     /// <summary>Memory, total GC pause so far, the thread pool's queue and threads, and which thread wrote the line.</summary>
     static string Extra() => string.Create(CultureInfo.InvariantCulture,
-        $"\tws_mb={Process.GetCurrentProcess().WorkingSet64 / 1048576}\tmanaged_mb={GC.GetTotalMemory(false) / 1048576}" +
+        // Environment.WorkingSet, not Process.WorkingSet64: the latter lists every process on the machine (5-10 ms a line).
+        $"\tws_mb={System.Environment.WorkingSet / 1048576}\tmanaged_mb={GC.GetTotalMemory(false) / 1048576}" +
         $"\tgc_pause_ms={GC.GetTotalPauseDuration().TotalMilliseconds:F0}\tgc2={GC.CollectionCount(2)}\ttp_pending={ThreadPool.PendingWorkItemCount}\ttp_threads={ThreadPool.ThreadCount}" +
         $"\tthread={(System.Environment.CurrentManagedThreadId == MainThreadId ? "main" : System.Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture))}");
 
