@@ -836,6 +836,14 @@ public partial class LauncherRoot : Control
         _audio.Travel();
         // Silent from here until the game closes: the boot, the game, the launcher over it, any trip on to another game.
         _audio.SetGameActive(true, 2f);
+        // Home / Continue in Collection play: the shared character's last bonfire (DSR, DS2), warped to as a pick is, so
+        // the game lands where the loading screen says (CrossGameDestinations.HomeWarp).
+        if (!fromGame && _warp == null && _settings.PlayMode != PlayMode.Classic &&
+            CrossGameDestinations.HomeWarp(Tiers, game, SharedLastBonfire(game)) is { } home)
+        {
+            _warp = (game, home);
+            GD.Print($"Travel to {game}: the shared character's last bonfire, {home.Name} ({home.Id}); the boot warps there");
+        }
         BeginTravel(game);
         // The curtain takes 1.2 s to come up. The launch's steps run meanwhile; the game starts once it is up.
         _curtainUp = Task.Delay(1200);
@@ -1000,7 +1008,7 @@ public partial class LauncherRoot : Control
     {
         var atlas = DSCollection.Launcher.Model.Journey.JourneyAtlas.Default;
         if (_warp is { } pick && WarpPlace(game) is { } warp) return (warp.Name, atlas.AreaOfBonfire(game, pick.Bonfire.Id), warp.Picture);
-        if (_settings.PlayMode == PlayMode.Classic || _roster.Of(game)?.Character.LastBonfire is not int saved) return (null, null, null);
+        if (_settings.PlayMode == PlayMode.Classic || SharedLastBonfire(game) is not int saved) return (null, null, null);
         if (game == Game.Ds3)
         {
             var images = BonfiresPage.Images(_settings);
@@ -1039,7 +1047,7 @@ public partial class LauncherRoot : Control
         // DS3's while its catalog is still being read) from their games' own text.
         var items = game == Game.Ds3 ? LaunchCurtain.Ds3Items(_roster.Home?.Character.Inventory).ToList() : [];
         if (items.Count == 0) items = _codex.LoadingItems(game);
-        GD.Print($"Curtain: travelling to {place ?? realm} ({detail ?? "-"}; saved bonfire {_roster.Of(game)?.Character.LastBonfire?.ToString() ?? "none"}), {items.Count} items");
+        GD.Print($"Curtain: travelling to {place ?? realm} ({detail ?? "-"}; saved bonfire {SharedLastBonfire(game)?.ToString() ?? "none"}), {items.Count} items");
         _curtain.Begin(game, place, items, picture, detail);
     }
 

@@ -84,4 +84,32 @@ public static class CrossGameDestinations
             return new Pick(null, $"{bonfire.Name} cannot be warped to by the boot; you stay where you are");
         return new Pick(bonfire, null);
     }
+
+    /// <summary>
+    /// The table id of a save's last-bonfire value. DSR keeps the bonfire's entity id + 1000 when the player rests (Undead
+    /// Burg: 1012962 for bonfire object 1011962), but after a boot warp it holds the bare entity id it was warped with
+    /// (MP's slot 6 on 2026-11-06: 1021960, Firelink's object); either form gives the table's id. DS2 keeps the table's id.
+    /// Null when the table does not list the bonfire (DSR's bonfires outside its warp menu).
+    /// </summary>
+    public static int? TableIdOfLastBonfire(TierTable table, Game game, int? saved)
+    {
+        if (saved is not int id || game == Game.Ds3) return null;
+        bool Known(int x) => table.Bonfires.Any(b => b.Game == game && b.Id == x);
+        if (Known(id)) return id;
+        if (game == Game.Dsr && Known(id + 1000)) return id + 1000;
+        return null;
+    }
+
+    /// <summary>
+    /// The bonfire a Home / Continue launch in Collection play warps to: the shared character's last bonfire (the slot the
+    /// trip boots, not the roster's: on 2026-11-06 the launcher named DSR slot 1's Undead Parish while it booted MP in slot 6),
+    /// for DSR and DS2, where the boot warps by bonfire id; the same bonfire then names the destination on the loading
+    /// screen. Null (no warp; the game loads where the save stands) when it is not a bonfire the table lists, or for DS3,
+    /// which loads at its bonfire already and warps by lit flag. No lit check here: the player rested there, and the
+    /// game's own check runs at the warp.
+    /// </summary>
+    public static BonfireTier? HomeWarp(TierTable table, Game game, int? lastBonfire) =>
+        game is Game.Dsr or Game.Ds2 && TableIdOfLastBonfire(table, game, lastBonfire) is int id
+            ? table.Bonfires.First(b => b.Game == game && b.Id == id)
+            : null;
 }

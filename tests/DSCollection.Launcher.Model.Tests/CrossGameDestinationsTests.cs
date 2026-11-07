@@ -156,4 +156,32 @@ public class CrossGameDestinationsTests
         foreach (var b in ds2)
             Assert.Contains($"warp_bonfire = {b.Id}\r\n", BonfireBoot.Ds2(AutoBootSettings.DefaultFor(Game.Ds2), b.Id).ToIni());
     }
+
+    /// <summary>
+    /// A Home / Continue launch warps to the SHARED character's last bonfire in the form the save holds it (2026-11-06: MP's
+    /// DSR slot 6 held 1021960, the entity id a boot warp leaves; slot 1, the roster's character, held 1012962), and the
+    /// same bonfire names the loading screen.
+    /// </summary>
+    [Fact]
+    public void Home_launch_warps_to_the_shared_characters_last_bonfire_in_either_dsr_id_form()
+    {
+        // DSR, the form resting leaves (entity + 1000) and the form a boot warp leaves (the entity id).
+        Assert.Equal(1022960, CrossGameDestinations.TableIdOfLastBonfire(Table, Game.Dsr, 1022960));
+        Assert.Equal(1022960, CrossGameDestinations.TableIdOfLastBonfire(Table, Game.Dsr, 1021960));
+        var firelink = CrossGameDestinations.HomeWarp(Table, Game.Dsr, 1021960);
+        Assert.NotNull(firelink);
+        Assert.Equal("Firelink Shrine", firelink!.Name);
+        // The warp the boot gets is the entity, Firelink's object 1021960, whichever form the save held.
+        Assert.Contains("warp_bonfire = 1021960\r\n", BonfireBoot.DsrFromSaveId(AutoBootSettings.DefaultFor(Game.Dsr), firelink.Id).ToIni());
+        Assert.Equal(1021960, BonfireBoot.DsrEntityFromSaveId(CrossGameDestinations.HomeWarp(Table, Game.Dsr, 1022960)!.Id));
+        // A DSR bonfire outside the warp menu (Undead Burg, 1012962, slot 1's): no warp, the game loads where the save stands.
+        Assert.Null(CrossGameDestinations.TableIdOfLastBonfire(Table, Game.Dsr, 1012962));
+        Assert.Null(CrossGameDestinations.HomeWarp(Table, Game.Dsr, 1012962));
+        // DS2 keeps the table's id.
+        Assert.Equal("Far Fire", CrossGameDestinations.HomeWarp(Table, Game.Ds2, 4650)!.Name);
+        Assert.Null(CrossGameDestinations.HomeWarp(Table, Game.Ds2, 4649));
+        // DS3 loads at its bonfire already: never a Home warp; no last bonfire: none.
+        Assert.Null(CrossGameDestinations.HomeWarp(Table, Game.Ds3, 0));
+        Assert.Null(CrossGameDestinations.HomeWarp(Table, Game.Dsr, null));
+    }
 }

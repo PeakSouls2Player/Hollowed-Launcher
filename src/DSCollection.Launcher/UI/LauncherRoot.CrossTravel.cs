@@ -61,6 +61,21 @@ public partial class LauncherRoot
     /// first slot: on 2026-11-05 that was DS2 slot 1 (Michael's own, Far Fire lit) while the trip booted the shared
     /// slot 5, where the game itself shows "Light bonfire".
     /// </summary>
+    /// <summary>
+    /// The last bonfire of the character a trip to <paramref name="game"/> boots (the sync record's shared slot, as
+    /// <see cref="LitForTravel"/>), else the roster's. Not the roster's first: on 2026-11-06 that was DSR slot 1 (Undead
+    /// Burg) and the loading screen said "Undead Parish" while the game loaded MP in slot 6 at Firelink.
+    /// </summary>
+    int? SharedLastBonfire(Game game)
+    {
+        try { return JourneySource.Read(game, _settings, _characters.Directory)?.LastBonfire ?? _roster.Of(game)?.Character.LastBonfire; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Travel: {game}'s last bonfire could not be read ({ex.Message})");
+            return null;
+        }
+    }
+
     IReadOnlyCollection<int>? LitForTravel(Game game)
     {
         try { return JourneySource.Read(game, _settings, _characters.Directory)?.BonfiresLit ?? _roster.Of(game)?.Character.BonfiresLit; }
