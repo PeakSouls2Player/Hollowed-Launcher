@@ -65,6 +65,7 @@ public partial class BonfireScene
     async Task WoundCheck(string dir, System.Text.StringBuilder log, Func<int, Task> Frames, Func<(Image View, Image Window)> Grab, List<MeshInstance3D> layerTwins)
     {
         foreach (var t in layerTwins) { t.Visible = false; ((MeshInstance3D)t.GetParent()).CastShadow = GeometryInstance3D.ShadowCastingSetting.On; }
+        await Frames(240);
         var scenario = GetWorld3D().Scenario;
         var made = new List<(Rid Inst, Rid Mesh, MeshInstance3D Piece)>();
         ulong t0 = Time.GetTicksMsec();
