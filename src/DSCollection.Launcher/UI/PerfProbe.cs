@@ -372,10 +372,6 @@ public partial class PerfProbe : Node
             System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
             GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
             Heap("after a full compacting collection");
-            // Then a while later: whether the freed memory goes back to Windows.
-            ulong until = Time.GetTicksMsec() + 12000;
-            while (Time.GetTicksMsec() < until) { System.Threading.Thread.Sleep(1000); GC.Collect(0); }
-            Heap("12 s later");
         }
         if (System.Environment.GetEnvironmentVariable("DSC_PERF_SHOT") is { Length: > 0 } shot) GetViewport().GetTexture().GetImage().SavePng(shot);
         string text;

@@ -141,11 +141,6 @@ public partial class BonfireScene : Node3D
         fire.AddChild(_bounce);
         _sky = new DirectionalLight3D { Visible = false, ShadowEnabled = true, DirectionalShadowMaxDistance = 40f };
         AddChild(_sky);
-        // DIAGNOSTIC (to be reverted): where Home's GPU time goes.
-        if (System.Environment.GetEnvironmentVariable("DSC_DIAG_FIRE_SHADOW") == "0") _light.ShadowEnabled = false;
-        if (System.Environment.GetEnvironmentVariable("DSC_DIAG_SKY_SHADOW") == "0") _sky.ShadowEnabled = false;
-        if (System.Environment.GetEnvironmentVariable("DSC_DIAG_SKY_SPLITS") == "1") _sky.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
-        if (System.Environment.GetEnvironmentVariable("DSC_DIAG_BOUNCE") == "0") _bounce.Visible = false;
     }
 
     /// <summary>How a world's hub is seen and lit.</summary>
@@ -174,18 +169,15 @@ public partial class BonfireScene : Node3D
         _ => new(0f, 2.3f, new Color("4a443e"), 0.35f, new Color("2a221b"), 0.016f, new Color("c9c3b8"), 0.45f, new Vector3(-55, -30, 0), 3.2f),
     };
 
-    static readonly string? DiagFire = System.Environment.GetEnvironmentVariable("DSC_DIAG_FIRE");
-
     public override void _Process(double delta)
     {
-        if (DiagFire == "frozen") return;
         _time += (float)delta;
         // Two speeds of noise: the fire's slow breathing and its quick licks.
         float slow = _noise.GetNoise1D(_time * 1.3f), quick = _noise.GetNoise1D(100 + _time * 9f);
         float flicker = 0.84f + 0.12f * slow + 0.07f * quick;
         _light.LightEnergy = _lightEnergy * flicker;
         _bounce.LightEnergy = 0.6f * flicker;
-        if (DiagFire != "still") _light.Position = new Vector3(0.025f * _noise.GetNoise1D(200 + _time * 3f), LightHeight + 0.03f * quick, 0.025f * _noise.GetNoise1D(300 + _time * 3f));
+        _light.Position = new Vector3(0.025f * _noise.GetNoise1D(200 + _time * 3f), LightHeight + 0.03f * quick, 0.025f * _noise.GetNoise1D(300 + _time * 3f));
     }
 
     /// <summary>The camera's view into a hub: the hub is turned by this about the bonfire (degrees).</summary>

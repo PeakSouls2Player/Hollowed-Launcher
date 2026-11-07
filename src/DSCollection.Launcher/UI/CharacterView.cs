@@ -521,8 +521,6 @@ public partial class CharacterView : SubViewportContainer
         }
     }
 
-    static readonly bool DiagNoSsao = System.Environment.GetEnvironmentVariable("DSC_DIAG_SSAO") == "0"; // DIAGNOSTIC (to be reverted)
-
     public override void _Process(double delta)
     {
         // The blank Images that model loaders decode textures into off the main thread are made here, on it.
@@ -536,7 +534,7 @@ public partial class CharacterView : SubViewportContainer
         bool tiny = size.X < 8 || size.Y < 8 || !IsVisibleInTree();
         _viewport.RenderTargetUpdateMode = tiny ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
         bool big = size.X >= 64 && size.Y >= 64;
-        if (_env.SsaoEnabled != (big && !DiagNoSsao)) _env.SsaoEnabled = big && !DiagNoSsao;
+        if (_env.SsaoEnabled != big) _env.SsaoEnabled = big;
         var aa = big ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         if (_viewport.ScreenSpaceAA != aa) _viewport.ScreenSpaceAA = aa;
         if (tiny) return;

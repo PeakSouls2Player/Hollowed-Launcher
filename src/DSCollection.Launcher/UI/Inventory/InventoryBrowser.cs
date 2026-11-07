@@ -342,11 +342,9 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         if (IsInsideTree() && !IsVisibleInTree()) { _reloadPending = true; return; }
         _reloadPending = false;
         _byGame.Clear();
-        var diagSw = System.Diagnostics.Stopwatch.StartNew(); // DIAGNOSTIC
         foreach (var g in Worlds)
             _byGame[g] = OwnedItems.From(g, _roster.Of(g)?.Character, _roster.ProblemOf(g), _catalog, _rules);
         ApplyDraft();
-        PerfProbe.Note("diag inventory data", diagSw.Elapsed.TotalMilliseconds); // DIAGNOSTIC
         var home = _roster.Home?.Character;
         if (Classic)
             _who.Text = string.Join("\n", Worlds.Reverse().Select(g => $"{ModeStyle.Short(g)}: " +
@@ -354,7 +352,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         else _who.Text = home == null
             ? _roster.Loaded ? "No DS3 character found." : "Reading the saves…"
             : $"{home.Name}  ·  Soul Level {home.SoulLevel}";
-        PerfProbe.Timed("diag inventory grid", RefreshGrid); // DIAGNOSTIC
+        RefreshGrid();
     }
 
     IEnumerable<OwnedItem> InWorld() =>

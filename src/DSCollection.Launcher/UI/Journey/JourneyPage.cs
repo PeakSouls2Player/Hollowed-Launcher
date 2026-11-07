@@ -187,7 +187,6 @@ public partial class JourneyPage : Control
 
     void RebuildWorld(Game game)
     {
-        var diagSw = System.Diagnostics.Stopwatch.StartNew(); // DIAGNOSTIC
         var style = WorldStyle.For(game);
         var loaded = _roster.Of(game);
         var live = loaded?.Character;
@@ -195,7 +194,6 @@ public partial class JourneyPage : Control
         var progress = WorldProgress.Of(game, loaded);
         var done = _book.Completion(game, live, progress);
         var steam = _book.SteamStates(game, live);
-        PerfProbe.Note("diag journey data", diagSw.Elapsed.TotalMilliseconds); diagSw.Restart(); // DIAGNOSTIC
         _who.Text = $"{live?.Name ?? _roster.Home?.Character.Name ?? "Your character"} in {style.Realm}";
         _since.Text = live == null
             ? $"No {style.Title} save found yet: the figures fill in once the launcher can read one."
@@ -219,7 +217,6 @@ public partial class JourneyPage : Control
         }
         _scroll.ScrollVertical = 0;
         Ui.EnterPage(_body, reduceMotion: true);
-        PerfProbe.Note("diag journey ui", diagSw.Elapsed.TotalMilliseconds); // DIAGNOSTIC
     }
 
     void BuildWorldProgress(Game game, WorldProgress progress, WorldCompletion done, IReadOnlyList<SteamAchievementState> steam, GameCharacter? live)

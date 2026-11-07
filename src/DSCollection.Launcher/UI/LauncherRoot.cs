@@ -608,8 +608,6 @@ public partial class LauncherRoot : Control
             if (back) _audio.Back();
             else _audio.Move();
         }
-        // DIAGNOSTIC (to be reverted): a page's first show, split into the show itself, the rest of the frame and the draw.
-        { ulong t0 = Time.GetTicksUsec(); string name = Pages[index]; Callable.From(() => PerfProbe.Note($"diag show {name} to deferred", (Time.GetTicksUsec() - t0) / 1000.0)).CallDeferred(); System.Action? post = null; post = () => { RenderingServer.FramePostDraw -= post; PerfProbe.Note($"diag show {name} to drawn", (Time.GetTicksUsec() - t0) / 1000.0); }; RenderingServer.FramePostDraw += post; }
         if (page == _bosses) _bosses.Show(_world);
         if (page == _merchants) _merchants.Show(_world);
         if (page == _bonfires) _bonfires.Show(_world);
@@ -620,7 +618,7 @@ public partial class LauncherRoot : Control
         if (old == null || instant)
         {
             if (old != null) old.Visible = false;
-            PerfProbe.Timed($"diag show {Pages[index]} Visible = true", () => page.Visible = true);
+            page.Visible = true;
             page.Modulate = Colors.White;
             page.Position = Vector2.Zero;
             return;

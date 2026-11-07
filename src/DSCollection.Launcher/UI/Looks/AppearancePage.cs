@@ -207,8 +207,8 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
                 if (gen != _generation || !IsInstanceValid(this)) return;
                 _saved = t.Result;
                 _edit = t.Result?.Copy();
-                PerfProbe.Timed("diag Appearance Rebuild", Rebuild); // DIAGNOSTIC
-                PerfProbe.Timed("diag Appearance Preview", Preview); // DIAGNOSTIC
+                Rebuild();
+                Preview();
             }).CallDeferred();
         });
     }

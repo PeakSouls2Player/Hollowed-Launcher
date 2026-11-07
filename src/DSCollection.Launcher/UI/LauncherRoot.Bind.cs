@@ -32,7 +32,7 @@ public partial class LauncherRoot
             // The card took focus; give it back to the page so the keys and the pad move Home's worlds again.
             if (!_inGame && PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
         };
-        _roster.Changed += () => Callable.From(() => PerfProbe.Timed("diag ShowBindIfNeeded", ShowBindIfNeeded)).CallDeferred(); // DIAGNOSTIC
+        _roster.Changed += () => Callable.From(ShowBindIfNeeded).CallDeferred();
         _recapCard.Closed += () => Callable.From(ShowBindIfNeeded).CallDeferred();
 
         // DSC_PREVIEW_BIND=1 shows sample characters (screenshots); choosing one there writes nothing.
