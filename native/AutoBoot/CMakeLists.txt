@@ -30,6 +30,8 @@ target_compile_definitions(imgui PUBLIC IMGUI_IMPL_WIN32_DISABLE_GAMEPAD IMGUI_D
 
 add_library(dscboot SHARED
   src/casts.cpp
+  src/attune_page.cpp
+  src/dsr_attune_model.cpp
   src/cloak.cpp
   src/d3d_runtime.cpp
   src/deathrecap.cpp

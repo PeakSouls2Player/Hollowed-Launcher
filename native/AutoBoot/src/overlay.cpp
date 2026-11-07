@@ -16,6 +16,7 @@
 #include <vector>
 #include <string>
 
+#include "attune_page.h"
 #include "codex_item.h"
 #include "codex_link.h"
 #include "codex_npc.h"
@@ -731,6 +732,16 @@ static void DrawPanel(const Model& model) {
                 DrawCollectionTab();
                 ImGui::EndTabItem();
             }
+            // DSR: attune held spells, ports included ([attune] page = 1; attune_page.h)
+            if (attune_page::Available()) {
+                PushTitleFont();
+                bool tabAttune = ImGui::BeginTabItem("ATTUNE", nullptr, flag(3));
+                ImGui::PopFont();
+                if (tabAttune) {
+                    attune_page::Draw();
+                    ImGui::EndTabItem();
+                }
+            }
             ImGui::EndTabBar();
         }
     }
@@ -1010,6 +1021,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             std::lock_guard<std::mutex> lock(g_modelMutex);
             travelTabs = travel_tabs::Update(GetTickCount64(), *g_model, pipe::Connected(), g_open || g_launcherShown);
         }
+        if (g_config.enabled && g_inWorld) attune_page::Tick(GetTickCount64());  // the rest detector (attune_page.h)
         // The Codex plate (codex_link.h): over the game's own menus, never over the panel, the launcher or a photo.
         codexlink::Current codex;
         {
@@ -2365,6 +2377,7 @@ DWORD WINAPI Run(LPVOID) {
                 entry::Install(g_game);
                 codexprobe::Install(g_game);
                 travel_tabs::Configure(g_game);
+                attune_page::Configure(g_game);
                 travel_tabs::GuardLoadedCharacter(g_game);  // Collection play: the trip's character or the game closes now
             }
         }

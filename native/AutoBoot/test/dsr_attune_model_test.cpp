@@ -160,6 +160,63 @@ int main() {
         FakeMemory bad2 = mem; bad2.Put(object + kSelectedOffset, &junk, 4);
         CHECK(!ReadBlock(bad2.Api(), object));
     }
+    // ---- stats, held spells, Magic rows from the fake memory (1.03.1 layout)
+    {
+        uint32_t atn = 52, in = 50, fth = 52;
+        mem.Put(player + kAtnOffset, &atn, 4); mem.Put(player + kIntOffset, &in, 4); mem.Put(player + kFthOffset, &fth, 4);
+        auto pl = LocatePlayer(mem.Api(), base);
+        CHECK(pl && *pl == player);
+        Character got;
+        CHECK(ReadStats(mem.Api(), player, got) && got.attunement == 52 && got.intellect == 50 && got.faith == 52);
+        uint32_t zero = 0;
+        FakeMemory bad = mem; bad.Put(player + kIntOffset, &zero, 4);
+        Character g2;
+        CHECK(!ReadStats(bad.Api(), player, g2));
+        // inventory: 2 key records (one goods spell id that is a key item area record is still read), then normal ones
+        uint64_t inv = player + kEquipOffset, keys = 0x30000000ull, recs = 0x31000000ull;
+        uint32_t count = 6, keyCount = 2;
+        mem.Put(inv + kInvCountOffset, &count, 4); mem.Put(inv + kInvKeyCountOffset, &keyCount, 4);
+        mem.Put64(inv + kInvKeyRecordsOffset, keys); mem.Put64(inv + kInvRecordsOffset, recs);
+        auto Rec = [&](uint64_t baseAt, uint32_t i, uint32_t type, uint32_t id, uint32_t qty) {
+            uint32_t r[7] = {type, id, qty, i, 1, 0, 0};
+            mem.Put(baseAt + 28ull * i, r, sizeof(r));
+        };
+        Rec(keys, 0, 0x40000000u, 2002, 1);       // a key item, not a spell
+        Rec(keys, 1, 0x40000000u, 3000, 1);
+        Rec(recs, 2, 0x40000000u, 4990, 1);       // a port
+        Rec(recs, 3, 0x00000000u, 3030, 1);       // a weapon with a spell-like id: not a spell
+        Rec(recs, 4, 0x40000000u, 3000, 1);       // a second Soul Arrow
+        Rec(recs, 5, 0x40000000u, 5990, 0);       // quantity 0: not held
+        std::vector<int32_t> held;
+        CHECK(ReadHeldSpells(mem.Api(), player, held));
+        CHECK(held.size() == 3 && held[0] == 3000 && held[1] == 4990 && held[2] == 3000);
+        // Magic row: maxQuantity 4, slotLength 1, INT 16, FTH 16 (Floating Chaos)
+        uint64_t row = 0x40000000ull;
+        int16_t maxQ = 4; uint8_t f[3] = {1, 16, 16};
+        mem.Put(row + 0x18, &maxQ, 2); mem.Put(row + 0x1D, f, 3);
+        Spell s;
+        CHECK(ReadMagicRow(mem.Api(), row, 4990, s) && s.maxQuantity == 4 && s.slots == 1 && s.intellect == 16 && s.faith == 16);
+        CHECK(!ReadMagicRow(mem.Api(), 0, 4990, s));
+    }
+    // ---- the rest detector: talk menu up after a refill = resting; an NPC talk (no refill) is not; leaving ends it
+    {
+        RestDetector d;
+        d.Update(1000, 5, 0);
+        d.Update(1100, 6, 0);
+        CHECK(!d.Resting());                 // talk, never a refill: an NPC
+        RestDetector r2;
+        r2.Update(10000, 1, 9500);           // refill at 9.5 s, talk calls from 10 s
+        r2.Update(10100, 2, 9500);
+        CHECK(r2.Resting());
+        r2.Update(10500, 3, 9500);
+        CHECK(r2.Resting());
+        r2.Update(11400, 3, 9500);           // no talk calls for 0.9 s: the menu closed
+        CHECK(!r2.Resting());
+        RestDetector r3;
+        r3.Update(20000, 1, 1000);           // an old refill (rested long ago), then an NPC talk
+        r3.Update(20100, 2, 1000);
+        CHECK(!r3.Resting());
+    }
     std::printf("dsr_attune_model_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

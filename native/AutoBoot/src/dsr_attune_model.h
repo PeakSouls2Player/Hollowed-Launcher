@@ -98,5 +98,34 @@ std::optional<Block> ReadBlock(const Memory& m, uint64_t object);
 // an empty pair (the game never leaves either), so a bad plan never reaches the game.
 bool WriteBlock(const Memory& m, uint64_t object, const Block& b, std::string* why = nullptr);
 
+// ---- the rest of what the page reads (1.03.1)
+// PlayerGameData = [GameDataMan] + 0x10. Its attributes: u32 Attunement +0x48, Intelligence +0x68, Faith +0x70 (INFERRED:
+// the save's character entry +0x98 / +0xB8 / +0xC0 less 0x50, the save's header; checked at run time: 1..99, else the
+// page refuses to attune).
+constexpr uint64_t kAtnOffset = 0x48, kIntOffset = 0x68, kFthOffset = 0x70;
+std::optional<uint64_t> LocatePlayer(const Memory& m, uint64_t moduleBase);
+bool ReadStats(const Memory& m, uint64_t player, Character& c);
+// The inventory (PlayerGameData + 0x280; OBSERVED: InventoryFind 0x140749950 is called on it): records of 28 bytes
+// { u32 type, u32 id, u32 quantity, ... }; record i < [inv+0x140] is at [inv+0x150] + 28 i, else at [inv+0x158] + 28 i;
+// i < [inv+0x130]. Held spells: goods records (type 0x40000000) with ids 3000-5999 and a quantity, once per copy.
+constexpr uint64_t kInvCountOffset = 0x130, kInvKeyCountOffset = 0x140, kInvKeyRecordsOffset = 0x150, kInvRecordsOffset = 0x158;
+bool ReadHeldSpells(const Memory& m, uint64_t player, std::vector<int32_t>& spells);
+// A Magic row (DS1R paramdef; maxQuantity +0x18 OBSERVED in the refill code): s16 maxQuantity +0x18, u8 slotLength
+// +0x1D, u8 requirementIntellect +0x1E, u8 requirementFaith +0x1F.
+bool ReadMagicRow(const Memory& m, uint64_t row, int32_t id, Spell& s);
+
+// Resting at a bonfire (INFERRED, checked in game): the talk menu (FrpgMenuDlgTalk) is up and the attunement refill
+// (0x140753190, called when the player sits at a bonfire) ran since shortly before it opened. An NPC's talk menu has no
+// refill, so it does not count.
+class RestDetector {
+public:
+    // Every frame: the talk menu's call counter and the time of the last refill (0 = none yet).
+    void Update(uint64_t now, uint64_t talkCalls, uint64_t lastRefill);
+    bool Resting() const { return resting_; }
+private:
+    uint64_t lastCalls_ = 0, lastChange_ = 0, talkSince_ = 0;
+    bool talk_ = false, resting_ = false;
+};
+
 }  // namespace dsrattune
 }  // namespace autoboot

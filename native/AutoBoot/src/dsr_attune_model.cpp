@@ -151,5 +151,63 @@ bool WriteBlock(const Memory& m, uint64_t object, const Block& b, std::string* w
     return true;
 }
 
+std::optional<uint64_t> LocatePlayer(const Memory& m, uint64_t moduleBase) {
+    uint64_t gdm = 0, player = 0;
+    if (!m.read(kGameDataMan - 0x140000000ull + moduleBase, &gdm, 8) || !gdm) return std::nullopt;
+    if (!m.read(gdm + kPlayerOffset, &player, 8) || !player) return std::nullopt;
+    return player;
+}
+
+bool ReadStats(const Memory& m, uint64_t player, Character& c) {
+    uint32_t atn = 0, in = 0, fth = 0;
+    if (!m.read(player + kAtnOffset, &atn, 4) || !m.read(player + kIntOffset, &in, 4) || !m.read(player + kFthOffset, &fth, 4)) return false;
+    if (atn < 1 || atn > 99 || in < 1 || in > 99 || fth < 1 || fth > 99) return false;
+    c.attunement = static_cast<int>(atn);
+    c.intellect = static_cast<int>(in);
+    c.faith = static_cast<int>(fth);
+    return true;
+}
+
+bool ReadHeldSpells(const Memory& m, uint64_t player, std::vector<int32_t>& spells) {
+    uint64_t inv = player + kEquipOffset;
+    uint32_t count = 0, keyCount = 0;
+    uint64_t keyRecords = 0, records = 0;
+    if (!m.read(inv + kInvCountOffset, &count, 4) || !m.read(inv + kInvKeyCountOffset, &keyCount, 4) ||
+        !m.read(inv + kInvKeyRecordsOffset, &keyRecords, 8) || !m.read(inv + kInvRecordsOffset, &records, 8))
+        return false;
+    if (count > 4096 || keyCount > count || !records) return false;
+    spells.clear();
+    for (uint32_t i = 0; i < count; ++i) {
+        uint64_t at = (i < keyCount ? keyRecords : records) + 28ull * i;
+        uint32_t rec[3];
+        if (!(i < keyCount ? keyRecords : records) || !m.read(at, rec, sizeof(rec))) continue;
+        if (rec[0] != 0x40000000u || rec[1] < 3000 || rec[1] >= 6000 || rec[2] == 0 || rec[2] > 99) continue;
+        for (uint32_t k = 0; k < rec[2]; ++k) spells.push_back(static_cast<int32_t>(rec[1]));
+    }
+    return true;
+}
+
+bool ReadMagicRow(const Memory& m, uint64_t row, int32_t id, Spell& s) {
+    int16_t maxQ = 0;
+    uint8_t f[3] = {};
+    if (!row || !m.read(row + 0x18, &maxQ, 2) || !m.read(row + 0x1D, f, 3)) return false;
+    if (maxQ < 0 || maxQ > 99) return false;
+    s.id = id;
+    s.maxQuantity = maxQ;
+    s.slots = f[0] ? f[0] : 1;
+    s.intellect = f[1];
+    s.faith = f[2];
+    return true;
+}
+
+void RestDetector::Update(uint64_t now, uint64_t talkCalls, uint64_t lastRefill) {
+    if (talkCalls != lastCalls_) { lastCalls_ = talkCalls; lastChange_ = now; }
+    bool talk = lastChange_ && now - lastChange_ < 700;  // the talk menu's methods ran in the last 0.7 s
+    if (talk && !talk_) talkSince_ = now;
+    talk_ = talk;
+    // the refill comes as the player sits, just before the bonfire's talk menu opens
+    resting_ = talk_ && lastRefill && lastRefill + 5000 >= talkSince_ && lastRefill <= now;
+}
+
 }  // namespace dsrattune
 }  // namespace autoboot
