@@ -220,7 +220,7 @@ public sealed class Ds2SaveReader : ISaveReader
     static ushort U16(byte[] b, int at) => at + 2 <= b.Length ? BitConverter.ToUInt16(b, at) : (ushort)0;
     static uint U32(byte[] b, int at) => at + 4 <= b.Length ? BitConverter.ToUInt32(b, at) : 0u;
 
-    static string ReadName(byte[] b, int at)
+    internal static string ReadName(byte[] b, int at)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < 16 && at + 2 * i + 2 <= b.Length; i++)

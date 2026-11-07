@@ -151,7 +151,7 @@ public static class FirstRunSetup
         var mods = health.Items.Where(i => i.Area is "Mods" or "Offline" && i.Title != "Steam offline mode").ToList();
         var saves = health.Items.Where(i => i.Area == "Saves").ToList();
 
-        SettingsRepairs(env, games, repairs);
+        SettingsRepairs(env, repairs);
         StrayLoaderRepairs(env, games, running, repairs);
 
         return new SetupReport(games, steam, mods, saves, repairs, libraries);
@@ -311,7 +311,7 @@ public static class FirstRunSetup
 
     // ------------------------------------------------------------------ settings and files
 
-    static void SettingsRepairs(SetupEnvironment env, IReadOnlyList<GameFound> games, List<SetupRepair> repairs)
+    static void SettingsRepairs(SetupEnvironment env, List<SetupRepair> repairs)
     {
         var s = env.Settings;
         bool cross = s.PlayMode == PlayMode.Collection;

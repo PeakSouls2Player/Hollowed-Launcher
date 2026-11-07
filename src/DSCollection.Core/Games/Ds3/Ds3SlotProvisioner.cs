@@ -35,7 +35,7 @@ public sealed class Ds3SlotProvisioner : ISlotProvisioner
     public Game Game => Game.Ds3;
 
     /// <summary>The reader as MigrationSaves.Read uses it (mod tables only when a slot holds a mod-only id).</summary>
-    Ds3SaveReader Reader(string path) => new(_names);
+    Ds3SaveReader Reader() => new(_names);
 
     static int SummaryAt(int slot) => Ds3Summary.EntryBase + Ds3Summary.EntryStride * slot;
 
@@ -84,7 +84,7 @@ public sealed class Ds3SlotProvisioner : ISlotProvisioner
     public IReadOnlyList<TemplateCandidate> FindTemplates(string savePath)
     {
         var file = Ds3SaveFile.Open(savePath);
-        var reader = Reader(savePath);
+        var reader = Reader();
         var list = new List<TemplateCandidate>();
         for (int s = 0; s < Ds3SaveFile.SlotCount; s++)
         {
@@ -149,7 +149,7 @@ public sealed class Ds3SlotProvisioner : ISlotProvisioner
     public IReadOnlyList<TemplateCandidate> FindFreshTemplates(string savePath)
     {
         var file = Ds3SaveFile.Open(savePath);
-        var reader = Reader(savePath);
+        var reader = Reader();
         var list = new List<TemplateCandidate>();
         for (int s = 0; s < Ds3SaveFile.SlotCount; s++)
         {
@@ -179,7 +179,7 @@ public sealed class Ds3SlotProvisioner : ISlotProvisioner
         byte[] raw = Sl2Io.ReadAllShared(savePath);
         var file = Ds3SaveFile.Parse(raw, savePath);
         if (!Ds3SaveReader.IsSlotOccupied(file, slot)) throw new TemplateRefusedException($"DS3 slot {slot} holds no character");
-        var ch = Reader(savePath).ReadSlot(file, slot) ?? throw new TemplateRefusedException($"DS3 slot {slot} does not read");
+        var ch = Reader().ReadSlot(file, slot) ?? throw new TemplateRefusedException($"DS3 slot {slot} does not read");
         var problems = SourceProblems(file, slot, ch);
         problems.AddRange(FreshProblems(ch));
         if (problems.Count > 0) throw new TemplateRefusedException($"DS3 slot {slot} '{ch.Name}' is not a just-created character: {string.Join("; ", problems)}");
@@ -197,7 +197,7 @@ public sealed class Ds3SlotProvisioner : ISlotProvisioner
         byte[] raw = Sl2Io.ReadAllShared(savePath);
         var file = Ds3SaveFile.Parse(raw, savePath);
         if (!Ds3SaveReader.IsSlotOccupied(file, slot)) throw new TemplateRefusedException($"DS3 slot {slot} holds no character");
-        var ch = Reader(savePath).ReadSlot(file, slot) ?? throw new TemplateRefusedException($"DS3 slot {slot} does not read");
+        var ch = Reader().ReadSlot(file, slot) ?? throw new TemplateRefusedException($"DS3 slot {slot} does not read");
         var problems = SourceProblems(file, slot, ch);
         if (problems.Count > 0) throw new TemplateRefusedException($"DS3 slot {slot} '{ch.Name}' cannot be copied: {string.Join("; ", problems)}");
         var parts = new Dictionary<string, byte[]>
@@ -375,7 +375,7 @@ public sealed class Ds3SlotProvisioner : ISlotProvisioner
         }
         if (fails.Count == 0) checks.Add($"output: same length, every byte outside {entryName} + USER_DATA010 identical, IVs kept, every MD5 valid; {same} other entries decrypt byte-identical; +0xFE8 (last loaded) unchanged");
 
-        var reader = Reader(inputPath);
+        var reader = Reader();
         var after = reader.ReadSlot(outFile, d);
         if (after == null) { fails.Add($"slot {d} does not read as a character"); return template.Character; }
         var st = State(outFile, d, after);

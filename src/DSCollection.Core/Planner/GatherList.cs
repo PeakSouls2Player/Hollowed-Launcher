@@ -52,7 +52,7 @@ public static class GatherList
         {
             if (!report.Games.TryGetValue(game, out var gr)) continue;
             foreach (var check in gr.Items)
-                if (seen.Add((check.Slot, check.Item.Ds3Id))) rows.Add(Row(check, report, characters));
+                if (seen.Add((check.Slot, check.Item.Ds3Id))) rows.Add(Row(check, characters));
         }
         var souls = new Dictionary<Game, SoulBudget>();
         foreach (var (game, gr) in report.Games)
@@ -60,7 +60,7 @@ public static class GatherList
         return new GatherReport(rows, souls);
     }
 
-    static GatherRow Row(ItemCheck check, PlanReport report, IReadOnlyDictionary<Game, GameCharacter?> characters)
+    static GatherRow Row(ItemCheck check, IReadOnlyDictionary<Game, GameCharacter?> characters)
     {
         var worlds = new Dictionary<Game, Holding>();
         foreach (var game in BuildPlanner.Games)
