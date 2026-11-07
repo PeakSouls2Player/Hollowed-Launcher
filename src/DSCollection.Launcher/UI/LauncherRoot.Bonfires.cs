@@ -2,7 +2,6 @@ using DSCollection.Core.Difficulty;
 using DSCollection.Core.Launch;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Difficulty;
-using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.Model.Launch.Classic;
 using DSCollection.Launcher.UI.Shell;
 using Godot;
@@ -38,7 +37,7 @@ public partial class LauncherRoot
     /// <summary>The boot settings with the bonfire picked on the Bonfires page, once: the next boot of that game warps there.</summary>
     AutoBootSettings WithBonfireWarp(Game game, AutoBootSettings settings)
     {
-        if (_warp is not { } warp) return WithLastBonfireWarp(game, settings);
+        if (_warp is not { } warp) return settings;
         bool litFromSave = _warpLitFromSave == warp;
         _warp = null;
         _warpLitFromSave = null;
@@ -64,26 +63,6 @@ public partial class LauncherRoot
         catch (ArgumentOutOfRangeException ex)
         {
             GD.PushWarning($"Bonfire travel: {ex.Message} Booting to the last bonfire instead.");
-            return settings;
-        }
-    }
-
-    /// <summary>
-    /// A plain Travel (no pick): DSR loads at the save's stored position, not always its last bonfire, so its boot warps
-    /// to the last bonfire, the one the curtain names (<see cref="HomeWarp"/>). The DLL's lit check stays; a bad id boots plain.
-    /// </summary>
-    AutoBootSettings WithLastBonfireWarp(Game game, AutoBootSettings settings)
-    {
-        if (HomeWarp.For(game, _settings.PlayMode, _roster.Of(game)?.Character.LastBonfire) is not int saveId) return settings;
-        try
-        {
-            var warped = BonfireBoot.DsrFromSaveId(settings, saveId);
-            GD.Print($"Home travel: DSR boots to its last bonfire {saveId}");
-            return warped;
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            GD.PushWarning($"Home travel: {ex.Message} Booting to the save's position instead.");
             return settings;
         }
     }
