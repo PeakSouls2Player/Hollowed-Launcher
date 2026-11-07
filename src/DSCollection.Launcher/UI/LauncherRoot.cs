@@ -110,6 +110,7 @@ public partial class LauncherRoot : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
+        AppIcon.Apply();
         // One launcher at a time: a second start shows the running one (LauncherRoot.Instance.cs).
         if (!ClaimSingleInstance()) return;
 

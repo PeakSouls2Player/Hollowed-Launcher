@@ -228,8 +228,11 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
         {
             _who.Text = "";
             _apply.Disabled = _reset.Disabled = true;
+            // Nothing to respec: no dead buttons beside the note.
+            _apply.Visible = _reset.Visible = false;
             return;
         }
+        _apply.Visible = _reset.Visible = true;
         int pool = _from.Total - _to.Total;
         _who.Text = $"{_master.Name}: level {_from.Level}, {_from.Total} launcher points to spread over ten stats.";
         foreach (var (s, label) in _values)

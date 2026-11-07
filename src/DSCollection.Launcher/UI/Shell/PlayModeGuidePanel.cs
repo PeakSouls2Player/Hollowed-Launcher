@@ -30,8 +30,7 @@ public partial class PlayModeGuidePanel : Control
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
 
-        var scrim = new ColorRect { Color = new Color(0, 0, 0, 0.62f) };
-        scrim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var scrim = new Scrim(0.8f) { MouseFilter = MouseFilterEnum.Stop };
         scrim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Close(); };
         AddChild(scrim);
 
@@ -54,7 +53,7 @@ public partial class PlayModeGuidePanel : Control
         var head = Ui.HBox(12);
         var titles = Ui.VBox(0);
         titles.AddChild(Ui.Label("TWO WAYS TO PLAY", "Caption"));
-        titles.AddChild(Ui.Label("Cross or Classic", "TitleLabel"));
+        titles.AddChild(Ui.Label("Cross Mode or Classic", "TitleLabel"));
         head.AddChild(titles);
         head.AddChild(Ui.Spacer());
         var close = new Button { Text = "Close  ×", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsVertical = SizeFlags.ShrinkBegin };
@@ -65,8 +64,8 @@ public partial class PlayModeGuidePanel : Control
         col.AddChild(Ui.Margin(Ui.Rule(1080, jewel: true), 0, 8, 0, 8));
 
         var columns = Ui.HBox(20);
-        columns.AddChild(Column(PlayMode.Collection, "CROSS", "One character, three worlds"));
-        columns.AddChild(Column(PlayMode.Classic, "CLASSIC", "Each game as it ships"));
+        columns.AddChild(Column(PlayMode.Collection, "CROSS MODE", PlayModeChooser.Tagline(PlayMode.Collection)));
+        columns.AddChild(Column(PlayMode.Classic, "CLASSIC", PlayModeChooser.Tagline(PlayMode.Classic)));
         col.AddChild(columns);
 
         col.AddChild(Ui.Margin(Ui.Rule(1080), 0, 14, 0, 8));
@@ -92,12 +91,16 @@ public partial class PlayModeGuidePanel : Control
         col.AddChild(name);
         col.AddChild(Ui.Label(tagline, "ItalicLabel"));
         col.AddChild(Ui.Margin(Ui.Rule(480), 0, 4, 0, 4));
-        foreach (var row in PlayModeGuide.Compare)
+        // The same words as "How will you play?", so the two never disagree.
+        foreach (var (head, body) in mode == PlayMode.Classic ? PlayModeChooser.ClassicPoints : PlayModeChooser.CrossPoints)
         {
-            col.AddChild(Ui.Label(row.Topic.ToUpperInvariant(), "Caption"));
-            col.AddChild(Ui.Margin(Wrapped(mode == PlayMode.Classic ? row.Classic : row.Cross, "BodyLabel"), 0, 0, 0, 6));
+            col.AddChild(Ui.Label(head.ToUpperInvariant(), "Caption"));
+            var text = Wrapped(body, "BodyLabel");
+            text.AddThemeFontSizeOverride("font_size", 17);
+            col.AddChild(Ui.Margin(text, 0, 0, 0, 6));
         }
-        var choose = new Button { ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        col.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        var choose = new Button { ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.Fill, CustomMinimumSize = new Vector2(0, 52) };
         choose.Pressed += () => Choose(mode);
         _choose[mode] = choose;
         col.AddChild(Ui.Margin(choose, 0, 8, 0, 0));
@@ -125,7 +128,7 @@ public partial class PlayModeGuidePanel : Control
         Show(mode);
         Visible = true;
         Modulate = new Color(1, 1, 1, 0);
-        CreateTween().TweenProperty(this, "modulate:a", 1f, 0.25f).SetTrans(Tween.TransitionType.Sine);
+        CreateTween().TweenProperty(this, "modulate:a", 1f, Accessibility.Seconds(0.25f)).SetTrans(Tween.TransitionType.Sine);
         _choose[mode == PlayMode.Classic ? PlayMode.Collection : PlayMode.Classic].GrabFocus();
     }
 
@@ -140,7 +143,7 @@ public partial class PlayModeGuidePanel : Control
             panel.AddThemeStyleboxOverride("panel", LauncherTheme.Box(on ? LauncherTheme.PanelRaised : new Color(LauncherTheme.Panel, 0.4f), on ? LauncherTheme.Accent : LauncherTheme.Border, on ? 2 : 1, 3, 18));
             panel.Modulate = new Color(1, 1, 1, on ? 1f : 0.7f);
             var b = _choose[m];
-            b.Text = on ? "CHOSEN" : m == PlayMode.Classic ? "PLAY CLASSIC" : "PLAY CROSS";
+            b.Text = on ? "CURRENT MODE" : m == PlayMode.Classic ? "SWITCH TO CLASSIC" : "SWITCH TO CROSS MODE";
             b.Disabled = on;
         }
         ShowWorld();
@@ -183,7 +186,7 @@ public partial class PlayModeGuidePanel : Control
     {
         if (!Visible) return;
         var t = CreateTween();
-        t.TweenProperty(this, "modulate:a", 0f, 0.15f);
+        t.TweenProperty(this, "modulate:a", 0f, Accessibility.Seconds(0.15f));
         t.TweenCallback(Callable.From(() => Visible = false));
     }
 

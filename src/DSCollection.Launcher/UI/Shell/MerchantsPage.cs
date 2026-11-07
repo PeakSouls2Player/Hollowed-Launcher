@@ -1010,6 +1010,8 @@ public partial class MerchantsPage : Control
         root.SizeFlagsStretchRatio = 1.05f;
         _stage = new CharacterView { Showcase = true };
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // The merchant stands right of the words about them, never under them.
+        _stage.AnchorLeft = 0.3f;
         root.AddChild(_stage);
 
         // Top left: who, where, what they sell; it crossfades as focus moves.
@@ -1017,12 +1019,13 @@ public partial class MerchantsPage : Control
         title.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         title.OffsetLeft = 8;
         title.OffsetTop = 34;  // under the stage's "drag to turn" hint
+        title.AnchorRight = 0.62f;
         title.MouseFilter = MouseFilterEnum.Ignore;
         _showInfo = title;
         _showWhere = Ui.Label("", "Caption");
         title.AddChild(_showWhere);
         _showName = Ui.Label("", "HeaderLarge");
-        _showName.AddThemeFontSizeOverride("font_size", 40);
+        _showName.AddThemeFontSizeOverride("font_size", 34);
         _showName.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         _showName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.AddChild(_showName);

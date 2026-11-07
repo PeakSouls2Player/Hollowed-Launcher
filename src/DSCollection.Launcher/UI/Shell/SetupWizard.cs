@@ -74,7 +74,7 @@ public partial class SetupWizard : Control
         Visible = false;
 
         // The world's backdrop glows through, darkened to a hearth.
-        AddChild(new ColorRect { Color = new Color(0.012f, 0.01f, 0.008f, 0.94f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(new Scrim(0.9f));
         AddChild(new Vignette { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
 
         var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
