@@ -154,7 +154,7 @@ public partial class Backdrop : Control
     void UpdateCover()
     {
         if (_cover == null || _layers == null) return;
-        bool on = IsInstanceValid(_cover) && _cover.IsVisibleInTree() && Opaque(_cover) && Size.X > 0 && Size.Y > 0;
+        bool on = !DiagCoverOff && IsInstanceValid(_cover) && _cover.IsVisibleInTree() && Opaque(_cover) && Size.X > 0 && Size.Y > 0;
         Vector4 rect = default;
         Vector2 texel = default;
         if (on)
