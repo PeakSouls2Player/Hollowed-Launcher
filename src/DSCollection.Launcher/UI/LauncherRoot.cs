@@ -109,6 +109,7 @@ public partial class LauncherRoot : Control
     public override void _Ready()
     {
         PerfProbe.Mark("root _Ready");
+        PerfAllocations.Start();
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
         AppIcon.Apply();
@@ -551,6 +552,7 @@ public partial class LauncherRoot : Control
             };
 
         PerfProbe.Mark("root _Ready end");
+        PerfAllocations.Dump("during _Ready");
         PerfProbe.HookFrames(GetTree());
         if (PerfProbe.Enabled)
             AddChild(new PerfProbe { Pages = Pages, GoToPage = p => GoTo(Array.IndexOf(Pages, p), instant: true) });

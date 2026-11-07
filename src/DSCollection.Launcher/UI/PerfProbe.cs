@@ -53,6 +53,9 @@ public partial class PerfProbe : Node
         void OnProcess() { if (processed++ < 3) Mark($"frame {processed} process_frame"); }
         void OnPre() { if (pre++ < 3) Mark($"frame {pre} render start"); }
         void OnPost() { if (post++ < 3) Mark($"frame {post} render end"); }
+        int physics = 0;
+        void OnPhysics() { if (physics++ < 2) Mark($"frame {physics} physics_frame"); }
+        tree.PhysicsFrame += OnPhysics;
         tree.ProcessFrame += OnProcess;
         RenderingServer.FramePreDraw += OnPre;
         RenderingServer.FramePostDraw += OnPost;
@@ -98,13 +101,13 @@ public partial class PerfProbe : Node
     public override void _Process(double delta)
     {
         if (_done) return;
-        if (_frames++ == 0) Mark("first frame");
+        if (_frames++ == 0) { Mark("first frame"); PerfAllocations.Dump("_Ready end to first frame"); }
         // Memory and pauses each second through the settle and the first page (where the working set grows).
         if (delta > 0.05) Note($"long frame on {_current ?? "start"}", delta * 1000);
         if (Time.GetTicksMsec() < 30000)
         {
             _tick += delta;
-            if (_tick >= 1) { _tick = 0; Note($"tick frames={_frames}", delta * 1000); }
+            if (_tick >= 1) { _tick = 0; Note($"tick frames={_frames}", delta * 1000); PerfAllocations.Dump($"second to {Time.GetTicksMsec() / 1000}s", 6); }
         }
         if (_current != null)
         {
@@ -150,6 +153,7 @@ public partial class PerfProbe : Node
 
     void Flush()
     {
+        PerfAllocations.Dump($"page {_current}", 8);
         int n = Math.Max(1, _ft.Count);
         var sorted = _ft.OrderBy(x => x).ToList();
         double p95 = sorted.Count == 0 ? 0 : sorted[Math.Min(sorted.Count - 1, (int)(sorted.Count * 0.95))];
