@@ -68,6 +68,9 @@ add_library(dscboot SHARED
   src/pipe.cpp
   src/possess.cpp
   src/realinput.cpp
+  src/attunehook.cpp
+  src/attunetrace.cpp
+  src/attunetrace_model.cpp
   src/saveredirect.cpp
   src/saveredirect_model.cpp
   src/selftest.cpp

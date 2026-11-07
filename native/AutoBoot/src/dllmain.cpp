@@ -30,6 +30,7 @@
 #include "perfhud.h"
 #include "fps.h"
 #include "possess.h"
+#include "attunetrace.h"
 #include "saveredirect.h"
 #include "serverblock.h"
 #include "shutdown.h"
@@ -636,6 +637,7 @@ static DWORD WINAPI Run(LPVOID) {
         TerminateProcess(GetCurrentProcess(), 0xDC5B0003);
         return 0;
     }
+    attunetrace::StartEarly(game);  // [trace] attune_early: off unless set
     Config c = LoadConfig(game);
     // Frame rate unlock ([fps]): before anything else, so the DSR/DS2 unlocks see the game's
     // D3D and dinput set-up. Off or cap 60 = the game as shipped.
@@ -872,6 +874,7 @@ static DWORD WINAPI Run(LPVOID) {
     if (!overlay::Enabled()) xinput::RemoveHooks();
     Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);
     if (strcmp(result, "ok") == 0 && c.autoload) {
+        attunetrace::Start(game);  // [trace] attune: off unless set
         AfterWorldTaps();  // [test] after_world: off unless set
         ToggleKeysTest();  // [test] toggle_keys_at: off unless set
     }
