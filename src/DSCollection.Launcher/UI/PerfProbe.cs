@@ -15,6 +15,8 @@ public partial class PerfProbe : Node
 {
     static readonly string? LogPath = System.Environment.GetEnvironmentVariable("DSC_PERF_LOG") is { Length: > 0 } p ? p : null;
     public static bool Enabled => LogPath != null;
+    /// <summary>DSC_PERF_PACING=off: the tour measures the full-rate cost even when its window is not focused.</summary>
+    public static bool HoldFullRate => Enabled && System.Environment.GetEnvironmentVariable("DSC_PERF_PACING") == "off";
     static readonly StringBuilder Report = new();
     static readonly Stopwatch Clock = Stopwatch.StartNew();
     static double _last;
@@ -24,8 +26,15 @@ public partial class PerfProbe : Node
     {
         if (!Enabled) return;
         double now = Time.GetTicksUsec() / 1000.0;
-        Report.Append(CultureInfo.InvariantCulture, $"mark\t{what}\t{now:F1}\t{now - _last:F1}\n");
+        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"mark\t{what}\t{now:F1}\t{now - _last:F1}\n");
         _last = now;
+    }
+
+    /// <summary>A measured piece of work (milliseconds), from anywhere.</summary>
+    public static void Note(string what, double ms)
+    {
+        if (!Enabled) return;
+        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"note\t{what}\t{Time.GetTicksUsec() / 1000.0:F1}\t{ms:F1}\n");
     }
 
     public System.Action<string>? GoToPage;
@@ -114,7 +123,7 @@ public partial class PerfProbe : Node
             $"\tgpu_ms={_gpu / n:F2}\tmain_ms={_cpuMain / n:F2}\tdraws={_draws / n:F0}\t3d_views={_views}\tsubviewports={_subs?.Count ?? 0}" +
             $"\tproc_cpu_pct={100 * cpu / Math.Max(wall, 0.001) / System.Environment.ProcessorCount:F1}\tcpu_cores={cpu / Math.Max(wall, 0.001):F2}" +
             $"\tws_mb={proc.WorkingSet64 / 1048576.0:F0}\tvram_mb={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0:F0}" +
-            $"\tobjects={Performance.GetMonitor(Performance.Monitor.ObjectCount):F0}\tnodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):F0}\n");
+            $"\tfocused={DisplayServer.WindowIsFocused()}\tmax_fps={Engine.MaxFps}\tobjects={Performance.GetMonitor(Performance.Monitor.ObjectCount):F0}\tnodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):F0}\n");
         _subs = null;
     }
 
@@ -122,7 +131,10 @@ public partial class PerfProbe : Node
     {
         _done = true;
         Mark("tour done");
-        try { System.IO.File.WriteAllText(LogPath!, Report.ToString()); } catch (System.IO.IOException ex) { GD.PushWarning($"Perf: {ex.Message}"); }
+        if (System.Environment.GetEnvironmentVariable("DSC_PERF_SHOT") is { Length: > 0 } shot) GetViewport().GetTexture().GetImage().SavePng(shot);
+        string text;
+        lock (Report) text = Report.ToString();
+        try { System.IO.File.WriteAllText(LogPath!, text); } catch (System.IO.IOException ex) { GD.PushWarning($"Perf: {ex.Message}"); }
         GetTree().Quit();
     }
 }

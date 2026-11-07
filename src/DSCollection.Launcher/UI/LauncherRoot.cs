@@ -1122,9 +1122,23 @@ public partial class LauncherRoot : Control
                     foreach (var line in _mods.RecoverAll()) GD.Print($"Mods: {line}");
                     return _profiles.Recover(GameInfo.All.Select(g => g.Game));
                 })
-                .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred()));
+                .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred(), onlyIfChanged: true));
         }
+        if (what is NotificationApplicationFocusIn or NotificationApplicationFocusOut) PaceFrames(what == NotificationApplicationFocusIn);
     }
+
+    /// <summary>
+    /// The launcher in the background (another window has the focus: a game it started, a browser) draws at most
+    /// <see cref="BackgroundFps"/> frames a second; with the focus, as fast as the display shows them. Its 3D views and
+    /// the animated backdrop otherwise kept the GPU busy at the monitor's full rate behind whatever was in front.
+    /// </summary>
+    void PaceFrames(bool focused)
+    {
+        if (PerfProbe.HoldFullRate) return;
+        Engine.MaxFps = focused ? 0 : BackgroundFps;
+    }
+
+    const int BackgroundFps = 30;
 
     /// <summary>
     /// dscboot.dll: launcher.json BootDll, next to the launcher assembly (the build copies it there), in

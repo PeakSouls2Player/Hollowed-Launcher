@@ -510,8 +510,11 @@ public partial class CharacterView : SubViewportContainer
     {
         // A hidden or collapsed page gives the viewport a size near zero, and Godot's SSAO and screen-space AA fail
         // on that every frame. Stop rendering while tiny; turn the effects on only once the stage is a real size.
+        // A page that was shown and then left keeps its size: it stops rendering too while it is not visible, or every
+        // stage ever opened (Home, Equipment, Appearance, Bosses, Merchants, ...) went on drawing, SSAO and shadows
+        // included, behind the page in front.
         var size = Size;
-        bool tiny = size.X < 8 || size.Y < 8;
+        bool tiny = size.X < 8 || size.Y < 8 || !IsVisibleInTree();
         _viewport.RenderTargetUpdateMode = tiny ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
         bool big = size.X >= 64 && size.Y >= 64;
         if (_env.SsaoEnabled != big) _env.SsaoEnabled = big;
