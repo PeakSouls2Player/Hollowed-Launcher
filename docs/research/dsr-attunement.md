@@ -181,6 +181,16 @@ Magic opens, one boot), which finds the builder faster than static search withou
 | The only reads caught: 0x1407499F5, a linear inventory search for a record by (type, id) (`cmp [rax],r14d; cmp [rax+4],ebp`, key area +0x150 below the count at +0x140, else +0x158), called from 0x1404F3AAF / 0x1407D75AA; it read the listed and the hidden record alike | p15 trace hits; disassembly of a copy | OBSERVED; not the list builder |
 | The Attune Magic reject point | | UNKNOWN |
 
+### Kit boot p16: the hook trace (branch dscboot-attunetrace f2a8587)
+
+| Finding | Evidence | Label |
+|---|---|---|
+| MinHook detours on DSR code survive Arxan: InventoryFind and the goods getter at the world, the other 23 uniform param getters 60 s later; the game ran on, Attune Magic opened and scrolled twice | p16 dscboot.log "stage 1/2 in place", shots p16-pad\shots | OBSERVED |
+| Attune Magic's list again held only vanilla spells (Soul Arrow, Great Heavy Soul Arrow, Soul Spear, Magic Weapon, Fireball, Heal) | p16 shots 03-*, 10-* | OBSERVED |
+| Every held spell, listed or hidden (3000, 3005, 3030, 3060, 3100, 3950, the 10 ports, 4000, 5000), goes through the EquipParamGoods getter (param 3) equally, from 3 sites (0x1407483D5, 0x14074FA3A, 0x140748FD4); 0x1407483D5 is inventory upkeep (a stack clamped to the goods row's maxNum at +0x36), not the menu | trace, disassembly of a copy | OBSERVED |
+| Param 14 (Magic, INFERRED) is looked up only for the attuned spells (3000, 4990, 5990) from 0x1407531C9 (the slot bar), never for an unattuned held spell, listed or not; no hooked getter (24 of DSR's params) is called per list entry | trace | OBSERVED |
+| So Attune Magic's list is not filtered through any of the 24 uniform param getters; the reject point is elsewhere (a non-uniform getter, the menu's own item list, or the text / icon path) | the above | INFERRED; reject point UNKNOWN |
+
 A next trace would have to avoid debug registers: e.g. an inline hook (MinHook, as dscboot already uses in DSR) on the
 inventory search above or on the Magic param row lookup, logging (id, caller) while Attune Magic is open; whether Arxan
 guards those functions is UNKNOWN.
