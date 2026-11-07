@@ -1,0 +1,128 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using Godot;
+
+namespace DSCollection.Launcher.UI;
+
+/// <summary>
+/// Developer measurement of the launcher's own cost, on only with DSC_PERF_LOG=&lt;file&gt;: how long start-up takes (marks
+/// through LauncherRoot._Ready, the first frame), then optionally (DSC_PERF_TOUR=1) a walk over every page that records
+/// frame time, draw calls, the GPU time of every 3D view and the process's CPU use on each, and an idle stretch on Home
+/// at the end (so a page's leftover cost after it was left shows up). Writes one tab-separated report and quits.
+/// </summary>
+public partial class PerfProbe : Node
+{
+    static readonly string? LogPath = System.Environment.GetEnvironmentVariable("DSC_PERF_LOG") is { Length: > 0 } p ? p : null;
+    public static bool Enabled => LogPath != null;
+    static readonly StringBuilder Report = new();
+    static readonly Stopwatch Clock = Stopwatch.StartNew();
+    static double _last;
+
+    /// <summary>A start-up mark: milliseconds since the engine started and since the previous mark.</summary>
+    public static void Mark(string what)
+    {
+        if (!Enabled) return;
+        double now = Time.GetTicksUsec() / 1000.0;
+        Report.Append(CultureInfo.InvariantCulture, $"mark\t{what}\t{now:F1}\t{now - _last:F1}\n");
+        _last = now;
+    }
+
+    public System.Action<string>? GoToPage;
+    public string[] Pages = [];
+    int _frames;
+    readonly List<double> _ft = [];
+    double _gpu, _cpuMain, _draws, _views;
+    TimeSpan _procCpu;
+    double _wall;
+    string? _current;
+    readonly Queue<(string Page, double Seconds)> _plan = new();
+    double _left;
+    bool _done;
+
+    public override void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        if (System.Environment.GetEnvironmentVariable("DSC_PERF_TOUR") == "1")
+        {
+            double each = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_PERF_EACH"), NumberStyles.Float, CultureInfo.InvariantCulture, out var e) ? e : 4;
+            _plan.Enqueue(("Home", 8));
+            foreach (var p in Pages) if (p != "Home" && p != "PvP") _plan.Enqueue((p, each));
+            _plan.Enqueue(("Home", 8));
+        }
+        else _plan.Enqueue(("Home", 10));
+        _left = 6; // settle after start-up before the first sample
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_done) return;
+        if (_frames++ == 0) Mark("first frame");
+        if (_current != null)
+        {
+            _ft.Add(delta * 1000);
+            _gpu += SubViewportGpu() + RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
+            _cpuMain += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000;
+            _draws += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
+        }
+        _left -= delta;
+        if (_left > 0) return;
+        if (_current != null) Flush();
+        if (_plan.Count == 0) { Finish(); return; }
+        var (page, seconds) = _plan.Dequeue();
+        GoToPage?.Invoke(page);
+        _current = page;
+        _left = seconds;
+        _ft.Clear(); _gpu = _cpuMain = _draws = 0;
+        _procCpu = Process.GetCurrentProcess().TotalProcessorTime;
+        _wall = Time.GetTicksUsec() / 1e6;
+        _views = 0;
+    }
+
+    List<SubViewport>? _subs;
+    double SubViewportGpu()
+    {
+        // Every 3D view in the tree, measured (the list is found again each page: views are made on demand).
+        if (_subs == null)
+        {
+            _subs = GetTree().Root.FindChildren("*", nameof(SubViewport), true, false).OfType<SubViewport>().ToList();
+            foreach (var s in _subs) RenderingServer.ViewportSetMeasureRenderTime(s.GetViewportRid(), true);
+        }
+        double sum = 0; int active = 0;
+        foreach (var s in _subs)
+        {
+            if (!IsInstanceValid(s)) continue;
+            double g = RenderingServer.ViewportGetMeasuredRenderTimeGpu(s.GetViewportRid());
+            sum += g;
+            if (s.RenderTargetUpdateMode != SubViewport.UpdateMode.Disabled && g > 0) active++;
+        }
+        _views = Math.Max(_views, active);
+        return sum;
+    }
+
+    void Flush()
+    {
+        int n = Math.Max(1, _ft.Count);
+        var sorted = _ft.OrderBy(x => x).ToList();
+        double p95 = sorted.Count == 0 ? 0 : sorted[Math.Min(sorted.Count - 1, (int)(sorted.Count * 0.95))];
+        double wall = Time.GetTicksUsec() / 1e6 - _wall;
+        double cpu = (Process.GetCurrentProcess().TotalProcessorTime - _procCpu).TotalSeconds;
+        var proc = Process.GetCurrentProcess();
+        Report.Append(CultureInfo.InvariantCulture,
+            $"page\t{_current}\tfps={_ft.Count / Math.Max(wall, 0.001):F0}\tframe_ms={_ft.Sum() / n:F2}\tp95_ms={p95:F2}\tmax_ms={(sorted.Count > 0 ? sorted[^1] : 0):F1}" +
+            $"\tgpu_ms={_gpu / n:F2}\tmain_ms={_cpuMain / n:F2}\tdraws={_draws / n:F0}\t3d_views={_views}\tsubviewports={_subs?.Count ?? 0}" +
+            $"\tproc_cpu_pct={100 * cpu / Math.Max(wall, 0.001) / System.Environment.ProcessorCount:F1}\tcpu_cores={cpu / Math.Max(wall, 0.001):F2}" +
+            $"\tws_mb={proc.WorkingSet64 / 1048576.0:F0}\tvram_mb={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0:F0}" +
+            $"\tobjects={Performance.GetMonitor(Performance.Monitor.ObjectCount):F0}\tnodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):F0}\n");
+        _subs = null;
+    }
+
+    void Finish()
+    {
+        _done = true;
+        Mark("tour done");
+        try { System.IO.File.WriteAllText(LogPath!, Report.ToString()); } catch (System.IO.IOException ex) { GD.PushWarning($"Perf: {ex.Message}"); }
+        GetTree().Quit();
+    }
+}

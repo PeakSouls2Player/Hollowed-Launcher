@@ -108,6 +108,7 @@ public partial class LauncherRoot : Control
 
     public override void _Ready()
     {
+        PerfProbe.Mark("root _Ready");
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
         AppIcon.Apply();
@@ -123,6 +124,7 @@ public partial class LauncherRoot : Control
 
         _settings = LauncherSettings.Load();
         _ui = UiSettings.Load();
+        PerfProbe.Mark("settings loaded");
         // DSC_PREVIEW_MODE=classic|cross shows that play mode for a screenshot run only (never saved).
         if (AutomatedRun && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_MODE")?.ToLowerInvariant() is { } previewMode && previewMode is "classic" or "cross")
             _settings.PlayMode = previewMode == "classic" ? PlayMode.Classic : PlayMode.Collection;
@@ -181,6 +183,7 @@ public partial class LauncherRoot : Control
             frameGen: _frameGen,
             recoverAtStartup: !AutomatedRun);
         foreach (var line in _wiring.Recovered) GD.Print($"Mods: {line}");
+        PerfProbe.Mark("launch wiring");
         // A private-server DS3 that outlived the last launcher left its steam_appid.txt in the game folder: remove it.
         if (!AutomatedRun && RunningGame() != Game.Ds3)
             try { new Ds3osLauncher(Ds3osInjectorPath).CleanUpLeftovers(); }
@@ -203,6 +206,7 @@ public partial class LauncherRoot : Control
         // The welcome-back card measures each trip from the save as just written (LauncherRoot.Recap.cs).
         InstallRecapStep();
 
+        PerfProbe.Mark("roster + journey");
         _audio = new AudioDirector();
         AddChild(_audio);
         _backdrop = new Backdrop();
@@ -380,6 +384,7 @@ public partial class LauncherRoot : Control
         AddSetupWizard();
         // The launcher's own character creator, opened from the wizard, the choose card and Character > Appearance (LauncherRoot.Creator.cs).
         AddCharacterCreator();
+        PerfProbe.Mark("toast, recap, bind, wizard, creator");
 
         // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
         _chooser = new PlayModeChooser();
@@ -475,6 +480,7 @@ public partial class LauncherRoot : Control
             _pvpPage?.UseLoader(ArenaLoader(booter));
         }
 
+        PerfProbe.Mark("chooser, curtain, booter");
         // The in-game overlay: F1 in a game brings this window up over it (LauncherRoot.Overlay.cs).
         SetUpOverlay();
         // Play inside the launcher: the game's window becomes a child of this one (LauncherRoot.Embed.cs).
@@ -484,6 +490,7 @@ public partial class LauncherRoot : Control
         // Search over every page: Ctrl+K, "/", View on a pad (LauncherRoot.Search.cs).
         SetUpSearch();
 
+        PerfProbe.Mark("overlay, embed, pad, search");
         ApplyUi();
         int startPage = Math.Max(0, Array.FindIndex(Pages, p => p.Equals(System.Environment.GetEnvironmentVariable("DSC_PAGE"), StringComparison.OrdinalIgnoreCase)));
         GoTo(startPage, instant: true);
@@ -543,6 +550,10 @@ public partial class LauncherRoot : Control
                     foreach (var s in _home.FindChildren("*", nameof(ScrollContainer), true, false).OfType<ScrollContainer>()) s.ScrollVertical = px;
             };
 
+        PerfProbe.Mark("root _Ready end");
+        if (PerfProbe.Enabled)
+            AddChild(new PerfProbe { Pages = Pages, GoToPage = p => GoTo(Array.IndexOf(Pages, p), instant: true) });
+
         // Automated screenshots for checking the UI without a person at the screen:
         // DSC_SCREENSHOT=<file.png> [DSC_SCREENSHOT_DELAY=seconds] saves one frame, then quits.
         if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shot)
@@ -562,6 +573,7 @@ public partial class LauncherRoot : Control
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _pageHost.AddChild(page);
         _pages.Add(page);
+        PerfProbe.Mark($"page {page.GetType().Name}");
     }
 
     /// <summary><paramref name="back"/>: a step back (Esc, B, the pad's cancel), which plays the cancel sound instead of the move.</summary>
