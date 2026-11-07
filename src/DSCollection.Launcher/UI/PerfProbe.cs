@@ -105,9 +105,6 @@ public partial class PerfProbe : Node
 
     int _physics;
 
-    public static Callable Deferred(string where, System.Action work) =>
-        Enabled ? Callable.From(() => Timed($"deferred {where}", work, 3)) : Callable.From(work);
-
     /// <summary>Times a piece of main-thread work and notes it when it took at least <paramref name="minMs"/>.</summary>
     public static void Timed(string what, System.Action work, double minMs = 0)
     {

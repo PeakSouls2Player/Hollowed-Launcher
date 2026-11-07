@@ -237,11 +237,11 @@ public partial class CodexPage : Control
     {
         if (_loading != null || _data != null) return;
         var settings = _settings;
-        _loading = CodexData.Shared(settings).ContinueWith(t => PerfProbe.Deferred("CodexPage:240", () =>
+        _loading = CodexData.Shared(settings).ContinueWith(t => Callable.From(() =>
         {
             if (!IsInstanceValid(this) || IsQueuedForDeletion()) return;
             // Off the tree for now (a page swap at startup): fill it when it comes back.
-            if (!IsInsideTree()) Connect(Node.SignalName.TreeEntered, PerfProbe.Deferred("CodexPage:244", () => Fill(t)), (uint)ConnectFlags.OneShot);
+            if (!IsInsideTree()) Connect(Node.SignalName.TreeEntered, Callable.From(() => Fill(t)), (uint)ConnectFlags.OneShot);
             else Fill(t);
         }).CallDeferred(), TaskScheduler.Default);
     }
@@ -263,8 +263,7 @@ public partial class CodexPage : Control
     bool _viewsPending;
 
     /// <summary>The tabs' contents from the loaded data, and a search asked for before it was read.</summary>
-    void FillViews() => PerfProbe.Timed("first-open: codex FillViews", FillViewsCore);
-    void FillViewsCore()
+    void FillViews()
     {
         _viewsPending = false;
         OnRosterChanged();
@@ -441,7 +440,7 @@ public partial class CodexPage : Control
     {
         var data = _data;
         if (data == null) return;
-        Task.Run(data.ReloadWiki).ContinueWith(_ => PerfProbe.Deferred("CodexPage:444", () => { done(); Refresh(); }).CallDeferred());
+        Task.Run(data.ReloadWiki).ContinueWith(_ => Callable.From(() => { done(); Refresh(); }).CallDeferred());
     }
 
     /// <summary>Saves changed: felled bosses and found items unlock lore.</summary>

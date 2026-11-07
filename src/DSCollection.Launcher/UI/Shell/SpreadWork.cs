@@ -32,6 +32,5 @@ public static class SpreadWork
             try { work(); }
             catch (Exception ex) { GD.PushError($"Spread work: {ex}"); }
         }
-        if (sw.Elapsed.TotalMilliseconds > 3) PerfProbe.Note("spread work drain", sw.Elapsed.TotalMilliseconds);
     }
 }
