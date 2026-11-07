@@ -267,8 +267,9 @@ public partial class CodexPage : Control
     void FillViewsCore()
     {
         _viewsPending = false;
-        OnRosterChanged();
-        ShowTab(_tab);
+        // OnRosterChanged's rebuild without its refresh: ShowTab refreshes the shown tab (it was done twice).
+        PerfProbe.Timed("first-open: codex lore Rebuild", () => _lore.Rebuild(Codex()));
+        PerfProbe.Timed("first-open: codex ShowTab", () => ShowTab(_tab));
         if (!string.IsNullOrWhiteSpace(_pendingQuery)) OpenQuery(_pendingQuery!);
         _pendingQuery = null;
     }
