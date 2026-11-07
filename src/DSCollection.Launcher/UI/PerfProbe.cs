@@ -131,6 +131,28 @@ public partial class PerfProbe : Node
     {
         ProcessMode = ProcessModeEnum.Always;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        if (System.Environment.GetEnvironmentVariable("DSC_PERF_STEADY") == "1")
+        {
+            // Steady state: every page idle with the focus, then without it (the launcher's own background pacing),
+            // then with the pointer moving over it; at the end Home minimised.
+            _steady = new();
+            double each = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_PERF_EACH"), NumberStyles.Float, CultureInfo.InvariantCulture, out var e) ? e : 3;
+            var only = System.Environment.GetEnvironmentVariable("DSC_PERF_PAGES") is { Length: > 0 } list ? list.Split(',') : null;
+            foreach (var p in Pages)
+            {
+                if (p == "PvP" || only != null && !only.Contains(p)) continue;
+                _steady.Enqueue((p, "settle", 1.5));
+                _steady.Enqueue((p, "focused", each));
+                _steady.Enqueue((p, "unfocused", each));
+                _steady.Enqueue((p, "interacting", each));
+            }
+            _steady.Enqueue(("Home", "settle", 1.5));
+            _steady.Enqueue(("Home", "focused", each));
+            _steady.Enqueue(("Home", "minimised", each + 1));
+            RenderingServer.FramePostDraw += OnSteadyDraw;
+            _left = 6;
+            return;
+        }
         if (System.Environment.GetEnvironmentVariable("DSC_PERF_TOUR") == "1")
         {
             double each = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_PERF_EACH"), NumberStyles.Float, CultureInfo.InvariantCulture, out var e) ? e : 4;
@@ -145,6 +167,7 @@ public partial class PerfProbe : Node
     public override void _Process(double delta)
     {
         if (_done) return;
+        if (_steady != null) { SteadyProcess(delta); return; }
         if (_frames++ == 0) { Mark("first frame"); PerfSampler.Stop("_Ready end to first frame"); PerfAllocations.Dump("_Ready end to first frame"); }
         // Memory and pauses each second through the settle and the first page (where the working set grows).
         if (delta > 0.05) Note($"long frame on {_current ?? "start"}", delta * 1000);
@@ -211,6 +234,96 @@ public partial class PerfProbe : Node
             $"\tws_mb={proc.WorkingSet64 / 1048576.0:F0}\tvram_mb={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576.0:F0}" +
             $"\tfocused={DisplayServer.WindowIsFocused()}\tmax_fps={Engine.MaxFps}\tobjects={Performance.GetMonitor(Performance.Monitor.ObjectCount):F0}\tnodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):F0}\n");
         _subs = null;
+    }
+
+    /// <summary>Set by the steady-state run: the window's focus as the launcher's pacing sees it (null: the real one).</summary>
+    public static bool? FocusOverride;
+
+    Queue<(string Page, string Phase, double Seconds)>? _steady;
+    (string Page, string Phase)? _phase;
+    int _ticks, _drawn;
+    double _sGpu, _sRootGpu, _sMain, _sWall;
+    long _sEpoch;
+    TimeSpan _sCpu;
+    double _lastRoot = -1;
+    readonly Dictionary<ulong, double> _lastSub = [];
+    readonly Dictionary<string, double> _subGpu = [];
+    List<SubViewport>? _steadySubs;
+
+    void OnSteadyDraw()
+    {
+        if (_phase == null || _phase.Value.Phase == "settle") return;
+        _drawn++;
+        _sMain += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000;
+        _draws += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
+        // A view that did not draw keeps reporting its last time: count a time only when it changed (a fresh draw).
+        double root = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid());
+        if (root != _lastRoot) { _sRootGpu += root; _sGpu += root; _lastRoot = root; }
+        foreach (var s in _steadySubs ?? [])
+        {
+            if (!IsInstanceValid(s)) continue;
+            var rid = s.GetViewportRid();
+            double g = RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid);
+            if (_lastSub.TryGetValue(rid.Id, out var last) && g == last) continue;
+            _lastSub[rid.Id] = g;
+            if (g <= 0) continue;
+            _sGpu += g;
+            string key = $"{s.GetParent()?.GetParent()?.Name}/{s.GetParent()?.Name}";
+            _subGpu[key] = _subGpu.GetValueOrDefault(key) + g;
+        }
+    }
+
+    void SteadyProcess(double delta)
+    {
+        if (_frames++ == 0) Mark("first frame");
+        _ticks++;
+        if (_phase is { Phase: "interacting" })
+        {
+            // The pointer sweeping over the page: hovers, tooltips, highlights.
+            var size = GetViewport().GetVisibleRect().Size;
+            double t = Time.GetTicksMsec() / 1000.0;
+            var pos = new Vector2((float)(0.5 + 0.42 * Math.Sin(t * 1.3)) * size.X, (float)(0.55 + 0.38 * Math.Sin(t * 2.1 + 1)) * size.Y);
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = pos, GlobalPosition = pos, Relative = pos - _lastPointer });
+            _lastPointer = pos;
+        }
+        _left -= delta;
+        if (_left > 0) return;
+        if (_phase is { } done) EndPhase(done.Page, done.Phase);
+        if (_steady!.Count == 0) { Finish(); return; }
+        var (page, phase, seconds) = _steady.Dequeue();
+        if (_phase?.Page != page) GoToPage?.Invoke(page);
+        _phase = (page, phase);
+        _left = seconds;
+        if (phase == "unfocused" || phase == "minimised") SetFocus(false);
+        if (phase == "minimised") DisplayServer.WindowSetMode(DisplayServer.WindowMode.Minimized);
+        _steadySubs = GetTree().Root.FindChildren("*", nameof(SubViewport), true, false).OfType<SubViewport>().ToList();
+        foreach (var s in _steadySubs) RenderingServer.ViewportSetMeasureRenderTime(s.GetViewportRid(), true);
+        _ticks = _drawn = 0; _sGpu = _sRootGpu = _sMain = _draws = 0; _subGpu.Clear();
+        _sCpu = Process.GetCurrentProcess().TotalProcessorTime;
+        _sWall = Time.GetTicksUsec() / 1e6;
+        _sEpoch = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    }
+
+    Vector2 _lastPointer;
+
+    void SetFocus(bool focused)
+    {
+        FocusOverride = focused;
+        GetTree().Root.PropagateNotification(focused ? (int)NotificationApplicationFocusIn : (int)NotificationApplicationFocusOut);
+    }
+
+    void EndPhase(string page, string phase)
+    {
+        if (phase == "unfocused") SetFocus(true);
+        if (phase == "settle") return;
+        double wall = Math.Max(Time.GetTicksUsec() / 1e6 - _sWall, 0.001);
+        double cpu = (Process.GetCurrentProcess().TotalProcessorTime - _sCpu).TotalSeconds;
+        int n = Math.Max(1, _drawn);
+        string views = string.Join(",", _subGpu.OrderByDescending(p => p.Value).Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Key}={p.Value / wall:F0}")));
+        lock (Report) Report.Append(CultureInfo.InvariantCulture,
+            $"steady\t{page}\t{phase}\tstart_epoch_ms={_sEpoch}\tend_epoch_ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}" +
+            $"\tfps={_drawn / wall:F1}\tticks_per_s={_ticks / wall:F0}\tgpu_ms_frame={_sGpu / n:F2}\tgpu_ms_s={_sGpu / wall:F0}\troot_gpu_ms_s={_sRootGpu / wall:F0}" +
+            $"\tcpu_cores={cpu / wall:F3}\tmain_ms_frame={_sMain / n:F2}\tdraws={_draws / n:F0}\tmax_fps={Engine.MaxFps}\tlow_proc={OS.LowProcessorUsageMode}\tviews_gpu_ms_s={views}\n");
     }
 
     void Finish()

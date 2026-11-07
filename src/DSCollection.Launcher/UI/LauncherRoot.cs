@@ -1139,7 +1139,8 @@ public partial class LauncherRoot : Control
     /// </summary>
     void PaceFrames(bool focused)
     {
-        if (PerfProbe.HoldFullRate) return;
+        if (PerfProbe.FocusOverride is { } pretend) focused = pretend;
+        else if (PerfProbe.HoldFullRate) return;
         Engine.MaxFps = focused ? 0 : BackgroundFps;
     }
 
