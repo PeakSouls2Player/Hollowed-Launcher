@@ -165,7 +165,137 @@ DWORD WINAPI Run(LPVOID) {
     return 0;
 }
 
+// ---------------------------------------------------------------- early accessors (attune_early = 1)
+// Kit boot p16: the Attune Magic list never looked a held, unattuned spell up by id, so it reads something built earlier.
+// From DLL load, these hook every param accessor of EquipParamGoods (3) and Magic (14) besides the by-id getter:
+//   ByIndex(out, index) -> out = { id, row }  (row iteration; 2 for goods, 1 for Magic in 1.03.1)
+//   Count() -> row count                      (one per param)
+//   ById2(id) -> ...                          (two more by-id lookups per param, other prologue)
+// and log, per caller: calls, the highest index seen (a whole-table walk reaches the row count), and every spell-range id
+// (or attune_listed / attune_hidden) returned or asked for. Patterns are retried until Arxan has decrypted the code.
+const char* kByIndex = "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 8B F2 48 8B D9 33 FF 33 D2 8D 4F";   // + index byte
+const char* kCount = "48 83 EC 28 33 D2 8D 4A ?? E8 ?? ?? ?? ?? 48 85 C0 74 0D 48 8B 40 38 0F";          // index at +8
+const char* kById2 = "40 53 48 83 EC 20 33 D2 8B D9 8D 4A";                                          // + index byte
+enum Kind { ByIndex = 0, Count = 1, ById2 = 2 };
+constexpr int kMaxAcc = 16;
+GetterFn g_accOrig[kMaxAcc] = {};
+int g_accKind[kMaxAcc], g_accParam[kMaxAcc];
+std::atomic<bool> g_earlyOn{false};
+struct CallerStat { long calls = 0; uint32_t maxIndex = 0; };
+std::map<std::tuple<int, uint64_t>, CallerStat> g_callers;   // (slot, caller)
+
+void NoteAcc(int slot, uint64_t ret, uint32_t index, uint32_t id, bool hasId) {
+    if (!g_earlyOn.load()) return;
+    bool log = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto& s = g_callers[{slot, ret}];
+        if (s.calls == 0) log = true;  // the first call from each caller
+        s.calls++;
+        if (g_accKind[slot] == ByIndex && index > s.maxIndex) s.maxIndex = index;
+        if (hasId && Interesting(id) && g_seen.size() < g_maxLines && g_seen.insert({100 + slot, id, ret}).second) log = true;
+    }
+    if (!log) return;
+    static const char* kKind[3] = {"by-index", "count", "by-id2"};
+    Log("trace: acc %s param %d from 0x%llx index %u id %d", kKind[g_accKind[slot]], g_accParam[slot],
+        (unsigned long long)Static(ret), index, hasId ? static_cast<int>(id) : -1);
+}
+
+template <int I>
+uint64_t AccDetour(void* a, uint32_t b, uint64_t r8, uint64_t r9) {
+    uint64_t ret = reinterpret_cast<uint64_t>(__builtin_return_address(0));
+    switch (g_accKind[I]) {
+        case ByIndex: {
+            uint64_t r = g_accOrig[I](a, b, r8, r9);
+            int32_t id = -1;
+            if (a) SafeRead(a, &id, 4);
+            NoteAcc(I, ret, b, static_cast<uint32_t>(id), id >= 0);
+            return r;
+        }
+        case Count: {
+            uint64_t r = g_accOrig[I](a, b, r8, r9);
+            NoteAcc(I, ret, static_cast<uint32_t>(r), 0, false);
+            return r;
+        }
+        default: {
+            uint32_t id = static_cast<uint32_t>(reinterpret_cast<uint64_t>(a));  // ecx
+            uint64_t r = g_accOrig[I](a, b, r8, r9);
+            NoteAcc(I, ret, 0, id, true);
+            return r;
+        }
+    }
+}
+
+template <int... I>
+constexpr std::array<void*, sizeof...(I)> MakeAccDetours(std::integer_sequence<int, I...>) {
+    return {reinterpret_cast<void*>(&AccDetour<I>)...};
+}
+
+void AccSummary() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    static const char* kKind[3] = {"by-index", "count", "by-id2"};
+    for (auto& [k, s] : g_callers)
+        Log("trace: acc caller %s param %d 0x%llx: %ld call(s)%s", kKind[g_accKind[std::get<0>(k)]], g_accParam[std::get<0>(k)],
+            (unsigned long long)Static(std::get<1>(k)), s.calls,
+            g_accKind[std::get<0>(k)] == ByIndex ? (" max index " + std::to_string(s.maxIndex)).c_str() : "");
+}
+
+DWORD WINAPI RunEarly(LPVOID) {
+    g_listed = IniInt(L"attune_listed", 3000);
+    g_hidden = IniInt(L"attune_hidden", 3005);
+    g_maxLines = IniInt(L"attune_max_lines", 3000);
+    auto img = MainModule();
+    g_base = reinterpret_cast<uint64_t>(img.base);
+    g_size = img.size;
+    static const auto detours = MakeAccDetours(std::make_integer_sequence<int, kMaxAcc>{});
+    ULONGLONG t0 = GetTickCount64();
+    std::vector<std::pair<uint8_t*, int>> found;  // (target, kind)
+    size_t lastCount = 0;
+    int stable = 0;
+    while (GetTickCount64() - t0 < 120000) {
+        found.clear();
+        for (auto at : FindAll(img, ParsePattern(kByIndex), 16)) if (at[26] == 3 || at[26] == 14) found.push_back({at, ByIndex});
+        for (auto at : FindAll(img, ParsePattern(kCount), 16)) if (at[8] == 3 || at[8] == 14) found.push_back({at, Count});
+        for (auto at : FindAll(img, ParsePattern(kById2), 16)) if (at[12] == 3 || at[12] == 14) found.push_back({at, ById2});
+        if (found.size() >= 7) break;  // 1.03.1: by-index 2 + 1, count 1 + 1, by-id2 2 + 2
+        // otherwise: the same non-zero count for 5 scans (1 s) in a row (code still being decrypted grows the count)
+        stable = found.size() && found.size() == lastCount ? stable + 1 : 0;
+        lastCount = found.size();
+        if (stable >= 5) break;
+        Sleep(200);
+    }
+    Log("trace: early: %zu accessor(s) of params 3 / 14 found after %llums", found.size(), GetTickCount64() - t0);
+    g_earlyOn = true;
+    int n = 0;
+    for (size_t i = 0; i < found.size() && i < static_cast<size_t>(kMaxAcc); ++i) {
+        auto [at, kind] = found[i];
+        g_accKind[i] = kind;
+        g_accParam[i] = kind == ByIndex ? at[26] : kind == Count ? at[8] : at[12];
+        char what[48];
+        snprintf(what, sizeof(what), "accessor %d of param %d", kind, g_accParam[i]);
+        if (Hook(at, detours[i], reinterpret_cast<void**>(&g_accOrig[i]), what)) ++n;
+    }
+    Log("trace: early: %d accessor hook(s) in place", n);
+    DWORD seconds = IniInt(L"attune_seconds", 900), summaryMs = IniInt(L"attune_summary_ms", 15000) * 4;
+    ULONGLONG start = GetTickCount64(), last = start;
+    while (GetTickCount64() - start < seconds * 1000ull) {
+        Sleep(500);
+        if (GetTickCount64() - last >= summaryMs) { AccSummary(); last = GetTickCount64(); }
+    }
+    g_earlyOn = false;
+    AccSummary();
+    return 0;
+}
+
 }  // namespace
+
+// [trace] attune_early = 1: the accessor hooks from DLL load (dllmain, right after the [save] redirect), before the params load.
+void StartEarlyHooks() {
+    if (IniInt(L"attune", 0) != 1 || IniInt(L"attune_early", 0) != 1) return;
+    Log("trace: attune early on (param 3 / 14 accessors from DLL load)");
+    HANDLE t = CreateThread(nullptr, 0, RunEarly, nullptr, 0, nullptr);
+    if (t) CloseHandle(t);
+}
 
 void StartHooks() {
     Log("trace: attune on (hooks; no debug registers)");

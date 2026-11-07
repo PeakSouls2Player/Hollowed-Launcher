@@ -16,5 +16,9 @@ namespace attunetrace {
 // Lines: "trace: ..." in dscboot.log. Reads only; never writes game memory.
 void Start(GameId game);
 
+// [trace] attune_early = 1 (with attune = 1, DSR only): the EquipParamGoods / Magic accessor hooks from DLL load (call right
+// after the [save] redirect is in place, before the params load); see attunehook.cpp.
+void StartEarly(GameId game);
+
 }  // namespace attunetrace
 }  // namespace autoboot

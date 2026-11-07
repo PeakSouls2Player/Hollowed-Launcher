@@ -245,7 +245,12 @@ DWORD WINAPI Run(LPVOID) {
 
 }  // namespace
 
-void StartHooks();  // attunehook.cpp
+void StartHooks();       // attunehook.cpp
+void StartEarlyHooks();  // attunehook.cpp
+
+void StartEarly(GameId game) {
+    if (game == GameId::Dsr) StartEarlyHooks();
+}
 
 void Start(GameId game) {
     if (game != GameId::Dsr || IniInt(L"attune", 0) != 1) return;
