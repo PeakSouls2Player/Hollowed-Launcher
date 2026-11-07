@@ -181,5 +181,35 @@ std::vector<std::string> Tabs::Pick(const overlay::Model& model) const {
     return {};
 }
 
+bool ParsePickSetting(bool selfTestOn, const std::string& raw, PickSetting& out) {
+    out = {};
+    if (!selfTestOn) return false;
+    size_t sp = raw.find(' ');
+    std::string target = raw.substr(0, sp);
+    if (target != "dsr" && target != "ds2" && target != "ds3") return false;
+    if (sp == std::string::npos) return false;
+    std::vector<int> ids;
+    std::string rest = raw.substr(sp + 1);
+    size_t p = 0;
+    while (p <= rest.size()) {
+        size_t q = rest.find(',', p);
+        std::string part = rest.substr(p, q == std::string::npos ? std::string::npos : q - p);
+        size_t a = part.find_first_not_of(' '), b = part.find_last_not_of(' ');
+        if (a != std::string::npos) {
+            part = part.substr(a, b - a + 1);
+            bool digits = !part.empty();
+            for (char c : part) digits = digits && c >= '0' && c <= '9';
+            if (!digits) return false;
+            ids.push_back(std::stoi(part));
+        }
+        if (q == std::string::npos) break;
+        p = q + 1;
+    }
+    if (ids.empty()) return false;
+    out.target = target;
+    out.ids = ids;
+    return true;
+}
+
 }  // namespace travel_tabs
 }  // namespace autoboot

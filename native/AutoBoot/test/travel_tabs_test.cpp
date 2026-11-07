@@ -123,6 +123,16 @@ int main() {
     CHECK(ParsePageKeys("F5 f6", parsed) && KeyCaption(parsed.next) == "F6");
     CHECK(!ParsePageKeys("[", parsed) && !ParsePageKeys("x x", parsed) && !ParsePageKeys("nope ]", parsed));
 
+    // travel_pick_<game> is self-test only: with the self-test off nothing is ever picked, whatever the ini holds.
+    PickSetting ps;
+    CHECK(!ParsePickSetting(false, "ds2 4650,2650", ps) && ps.target.empty() && ps.ids.empty());
+    CHECK(ParsePickSetting(true, "ds2 4650,2650", ps) && ps.target == "ds2" && ps.ids.size() == 2 && ps.ids[0] == 4650 &&
+          ps.ids[1] == 2650);
+    CHECK(ParsePickSetting(true, "ds3 0", ps) && ps.target == "ds3" && ps.ids.size() == 1 && ps.ids[0] == 0);
+    CHECK(ParsePickSetting(true, "dsr 1022960, 1012961", ps) && ps.ids.size() == 2 && ps.ids[1] == 1012961);
+    CHECK(!ParsePickSetting(true, "", ps) && !ParsePickSetting(true, "ds2", ps) && !ParsePickSetting(true, "ds2 ", ps));
+    CHECK(!ParsePickSetting(true, "ds9 1", ps) && !ParsePickSetting(true, "ds2 x", ps) && !ParsePickSetting(true, "ds2 -5", ps));
+
     if (g_failed == 0) std::printf("travel_tabs: all checks passed\n");
     return g_failed == 0 ? 0 : 1;
 }

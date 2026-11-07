@@ -49,6 +49,15 @@ std::string KeyCaption(int vk);
 // (test/travel_tabs_test.cpp).
 const std::vector<int>& DefaultGameKeys(const std::string& game);
 
+// Self-test only: [selftest] travel_pick_<game> = "<target game> <id>[,<id>...]" (cross-travel acceptance runs). Never
+// read for production play: false (nothing to pick) unless selfTestOn, the travel self-test switch ([selftest] travel = 1),
+// whatever raw holds. Also false for an unknown game or no id.
+struct PickSetting {
+    std::string target;    // "dsr", "ds2" or "ds3"
+    std::vector<int> ids;  // in order of preference
+};
+bool ParsePickSetting(bool selfTestOn, const std::string& raw, PickSetting& out);
+
 struct Row {
     bool header = false;  // an area name
     std::string text;

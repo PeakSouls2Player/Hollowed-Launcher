@@ -43,6 +43,7 @@
 #include "selftest.h"
 #include "shutdown.h"
 #include "travel_tabs.h"
+#include "travel_tabs_model.h"
 #include "menu_style.h"
 #include "view_scale.h"
 
@@ -2111,6 +2112,7 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         return ok;
     };
     t.Report("start (%s, game window %p)", GameName(g_game), g_hwnd);
+    const ULONGLONG testStarted = GetTickCount64();
     t.TakeShot("travel-00-arrival");  // where the boot put the character, before the test moves anything
     travel_tabs::ForceCrossModeForTest();
     const char* own = g_game == GameId::Dsr ? "dsr" : g_game == GameId::Ds2 ? "ds2" : "ds3";
@@ -2182,6 +2184,8 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
     // selected, and confirm with A: the tabs send the real "travel" line, so the launcher makes the trip. Once per game
     // and run folder (a marker beside the ini), so the arrival back in a game the chain started from does not pick
     // again. The menu is left open for the trip; the report ends "RESULT PICK".
+    // Self-test only: read from dscboot-local.ini (never the production dscboot.ini), and parsed only while the travel
+    // self-test switch is on (travel_tabs::ParsePickSetting returns nothing otherwise; travel_tabs_test.cpp).
     {
         std::wstring key = std::wstring(L"travel_pick_") + (g_game == GameId::Dsr ? L"dsr" : g_game == GameId::Ds2 ? L"ds2" : L"ds3");
         wchar_t buf[256] = {};
@@ -2189,14 +2193,12 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         std::string pick;
         for (wchar_t* c = buf; *c; ++c) pick += static_cast<char>(*c);
         std::wstring marker = SiblingPath((std::wstring(L"travel-pick-") + (key.c_str() + 12) + L".done").c_str());
-        if (!pick.empty() && GetFileAttributesW(marker.c_str()) == INVALID_FILE_ATTRIBUTES) {
-            std::string target = pick.substr(0, pick.find(' '));
-            std::vector<int> ids;
-            for (size_t p = pick.find(' '); p != std::string::npos && p + 1 < pick.size();) {
-                size_t q = pick.find(',', p + 1);
-                ids.push_back(atoi(pick.substr(p + 1, q == std::string::npos ? std::string::npos : q - p - 1).c_str()));
-                p = q;
-            }
+        travel_tabs::PickSetting setting;
+        bool wanted = travel_tabs::ParsePickSetting(travel_tabs::SelfTestWanted(), pick, setting);
+        if (!pick.empty() && !wanted) t.Report("pick: \"%s\" ignored (self-test off, or not \"<game> <id>[,<id>...]\")", pick.c_str());
+        if (wanted && GetFileAttributesW(marker.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            const std::string& target = setting.target;
+            const std::vector<int>& ids = setting.ids;
             t.Report("pick: %s, wanted %s", target.c_str(), pick.c_str());
             for (int i = 0; i < 3 && travel_tabs::PageGame() != target; i++) {
                 xinput::SetTestRealButtons(0x0200);  // RB
@@ -2226,6 +2228,12 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
                 } else {
                     HANDLE h = CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
                     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+                    // Not before 30 s after the self-test began, about what a person takes to sit, open Travel and
+                    // choose: the launcher drops a travel line while the arrival's curtain is still closing
+                    // (TravelAsync returns on _launching without a word; acceptance run 2026-11-06 21:36: a pick 5 s
+                    // after WARP ok made no trip).
+                    while (GetTickCount64() < testStarted + 30000 && !ShuttingDown()) Sleep(250);
+                    t.TakeShot("travel-pick-selected-confirm");
                     xinput::SetTestRealButtons(0x1000);  // A: travel
                     Sleep(200);
                     xinput::SetTestRealButtons(0);
@@ -2236,7 +2244,7 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
                     return 0;
                 }
             }
-        } else if (!pick.empty()) {
+        } else if (wanted) {
             t.Report("pick: %s already done in this run (marker); the menu is closed instead", pick.c_str());
         }
     }
