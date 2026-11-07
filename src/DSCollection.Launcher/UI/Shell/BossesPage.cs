@@ -75,8 +75,8 @@ public partial class BossesPage : Control
             if (IsVisibleInTree() && _pendingPreview is { } pending) { _pendingPreview = null; Preview(pending); }
         };
         _roster.Changed += RebuildIfShown;
-        // Built hidden (the launcher's pages start hidden): its first showing calls Show.
-        if (Visible) Show(_game);
+        // Built once while hidden: its first showing then rebuilds a warmed page (a first build costs twice a rebuild).
+        Show(_game);
         // DSC_BOSS=<boss id> opens that lord's page at start (screenshots, like DSC_PAGE).
         // The world from ui.json may be applied after _Ready, so the lord is looked up in every game and its world shown.
         if (System.Environment.GetEnvironmentVariable("DSC_BOSS") is { Length: > 0 } open

@@ -138,8 +138,8 @@ public partial class MerchantsPage : Control
             _includeLocked = f.IncludeLocked;
         }
         PaintFilterRows();
-        // Built hidden (the launcher's pages start hidden): its first showing calls Show.
-        if (Visible) Show(_game);
+        // Built once while hidden: its first showing then rebuilds a warmed page (a first build costs twice a rebuild).
+        Show(_game);
         if (System.Environment.GetEnvironmentVariable("DSC_NPC_DRAWER") == "1")
             GetTree().CreateTimer(1.5).Timeout += () => OpenDrawer();
         // DSC_NPC=<merchant id> opens that merchant's page at start (screenshots, with DSC_PAGE=Merchants). The world

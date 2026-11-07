@@ -132,9 +132,8 @@ public partial class MapPage : Control
         // DSC_MAP_CHECKLIST=1 opens the checklist, DSC_MAP_AREA=<area> picks an area, DSC_MAP_ROUTES=1 shows the schematic.
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_CHECKLIST") == "1") { _checklist = true; _checklistButton.SetPressedNoSignal(true); }
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_ROUTES") == "1") { _schematic = true; _schematicButton.SetPressedNoSignal(true); }
-        // Built hidden (the launcher's pages start hidden): its first showing calls Show. The area and minimap hooks below
-        // pick inside the map at once, so they build it now.
-        if (Visible || System.Environment.GetEnvironmentVariable("DSC_MAP_AREA") is { Length: > 0 } || System.Environment.GetEnvironmentVariable("DSC_MAP_MINIMAP") == "1") Show(_game);
+        // Built once while hidden: its first showing then rebuilds a warmed page (a first build costs twice a rebuild).
+        Show(_game);
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_AREA") is { Length: > 0 } shotArea) Select(shotArea);
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_MINIMAP") == "1")
             PressMinimapWhenPlaced(20);
