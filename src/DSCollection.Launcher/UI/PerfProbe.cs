@@ -306,6 +306,8 @@ public partial class PerfProbe : Node
         _sCpu = Process.GetCurrentProcess().TotalProcessorTime;
         _sWall = Time.GetTicksUsec() / 1e6;
         _sEpoch = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        // DSC_PERF_SAMPLE=steady:<page>:<phase> samples the main thread through that phase (diagnostic, see PerfSampler).
+        PerfSampler.Start($"steady:{page}:{phase}");
     }
 
     Vector2 _lastPointer;
@@ -318,6 +320,25 @@ public partial class PerfProbe : Node
 
     void EndPhase(string page, string phase)
     {
+        PerfSampler.Stop($"steady {page} {phase}");
+        if (phase == "focused" && System.Environment.GetEnvironmentVariable("DSC_PERF_PROCESSING") == "1")
+        {
+            // Which nodes run every frame on this page, and how many of them cannot be seen.
+            var counts = new Dictionary<string, (int All, int Hidden)>();
+            void Walk(Node n)
+            {
+                if (n.IsProcessing() || n.IsPhysicsProcessing() || n.IsProcessingInternal() || n.IsPhysicsProcessingInternal())
+                {
+                    bool hidden = n is CanvasItem ci ? !ci.IsVisibleInTree() : n is Node3D n3 && !n3.IsVisibleInTree();
+                    string key = n.GetType().Name + (n.IsPhysicsProcessing() || n.IsPhysicsProcessingInternal() ? "(physics)" : "") + (n.IsProcessing() || n.IsPhysicsProcessing() ? "" : "(internal)");
+                    var v = counts.GetValueOrDefault(key);
+                    counts[key] = (v.All + 1, v.Hidden + (hidden ? 1 : 0));
+                }
+                foreach (var child in n.GetChildren()) Walk(child);
+            }
+            Walk(GetTree().Root);
+            lock (Report) Report.Append(CultureInfo.InvariantCulture, $"processing\t{page}\t{string.Join(",", counts.OrderByDescending(p => p.Value.All).Select(p => $"{p.Key}={p.Value.All}/hidden {p.Value.Hidden}"))}\n");
+        }
         if (phase == "unfocused") SetFocus(true);
         if (phase == "settle") return;
         double wall = Math.Max(Time.GetTicksUsec() / 1e6 - _sWall, 0.001);
