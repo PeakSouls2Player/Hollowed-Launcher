@@ -574,6 +574,10 @@ public partial class LauncherRoot : Control
     {
         page.Visible = false;
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // Diagnostic (perf runs only): DSC_PERF_DETACH=TypeA,TypeB or "*" (all but Home) keeps those pages out of the tree.
+        string detach = PerfProbe.Enabled ? System.Environment.GetEnvironmentVariable("DSC_PERF_DETACH") ?? "" : "";
+        string type = page.GetType().Name;
+        if (detach.Split(',').Contains(type) || (detach == "*" && page != _home)) { _pages.Add(page); PerfProbe.Mark($"page {type} (detached)"); return; }
         _pageHost.AddChild(page);
         _pages.Add(page);
         PerfProbe.Mark($"page {page.GetType().Name}");
