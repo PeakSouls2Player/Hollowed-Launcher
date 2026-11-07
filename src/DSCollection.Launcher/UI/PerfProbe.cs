@@ -356,6 +356,23 @@ public partial class PerfProbe : Node
     {
         _done = true;
         Mark("tour done");
+        if (System.Environment.GetEnvironmentVariable("DSC_PERF_GCINFO") == "1")
+        {
+            // The managed heap at the end: each generation's size and fragmentation, committed memory, pinned objects;
+            // then the same after a full blocking, compacting collection (what is really alive).
+            void Heap(string when)
+            {
+                var info = GC.GetGCMemoryInfo(GCKind.Any);
+                var gens = string.Join(" ", info.GenerationInfo.ToArray().Select((g, i) => string.Create(CultureInfo.InvariantCulture,
+                    $"{(i < 3 ? $"gen{i}" : i == 3 ? "loh" : "poh")}={g.SizeAfterBytes / 1048576.0:F0}MB(frag {g.FragmentationAfterBytes / 1048576.0:F0})")));
+                Note(string.Create(CultureInfo.InvariantCulture,
+                    $"gcinfo {when}: heap={info.HeapSizeBytes / 1048576.0:F0}MB committed={info.TotalCommittedBytes / 1048576.0:F0}MB frag={info.FragmentedBytes / 1048576.0:F0}MB pinned={info.PinnedObjectsCount} promoted={info.PromotedBytes / 1048576.0:F0}MB total_available={info.TotalAvailableMemoryBytes / 1073741824.0:F0}GB {gens} ws={System.Environment.WorkingSet / 1048576}MB"), 0);
+            }
+            Heap("end of tour");
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            Heap("after a full compacting collection");
+        }
         if (System.Environment.GetEnvironmentVariable("DSC_PERF_SHOT") is { Length: > 0 } shot) GetViewport().GetTexture().GetImage().SavePng(shot);
         string text;
         lock (Report) text = Report.ToString();
