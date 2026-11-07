@@ -189,8 +189,9 @@ bool ReadHeldSpells(const Memory& m, uint64_t player, std::vector<int32_t>& spel
 
 bool ReadMagicRow(const Memory& m, uint64_t row, int32_t id, Spell& s) {
     int16_t maxQ = 0;
-    uint8_t f[3] = {};
+    uint8_t f[3] = {}, school = 0xFF;
     if (!row || !m.read(row + 0x18, &maxQ, 2) || !m.read(row + 0x1D, f, 3)) return false;
+    if (m.read(row + 0x22, &school, 1) && school <= 2) s.school = school;
     if (maxQ < 0 || maxQ > 99) return false;
     s.id = id;
     s.maxQuantity = maxQ;

@@ -43,6 +43,7 @@ struct Spell {
     int slots = 1;          // Magic.slotLength
     int maxQuantity = 1;    // Magic.maxQuantity (uses per attunement)
     int intellect = 0, faith = 0;
+    int school = -1;        // Magic.ezStateBehaviorType: 0 sorcery, 1 miracle, 2 pyromancy
 };
 
 // The character as the page sees it.
@@ -111,7 +112,7 @@ bool ReadStats(const Memory& m, uint64_t player, Character& c);
 constexpr uint64_t kInvCountOffset = 0x130, kInvKeyCountOffset = 0x140, kInvKeyRecordsOffset = 0x150, kInvRecordsOffset = 0x158;
 bool ReadHeldSpells(const Memory& m, uint64_t player, std::vector<int32_t>& spells);
 // A Magic row (DS1R paramdef; maxQuantity +0x18 OBSERVED in the refill code): s16 maxQuantity +0x18, u8 slotLength
-// +0x1D, u8 requirementIntellect +0x1E, u8 requirementFaith +0x1F.
+// +0x1D, u8 requirementIntellect +0x1E, u8 requirementFaith +0x1F, u8 ezStateBehaviorType (school) +0x22.
 bool ReadMagicRow(const Memory& m, uint64_t row, int32_t id, Spell& s);
 
 // Resting at a bonfire (INFERRED, checked in game): the talk menu (FrpgMenuDlgTalk) is up and the attunement refill

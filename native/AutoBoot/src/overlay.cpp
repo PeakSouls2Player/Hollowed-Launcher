@@ -157,6 +157,10 @@ static std::atomic<unsigned long> g_launcherPidSeen{0};
 // DSR and DS2: no built-in panel yet (its game calls are DS3's), only the launcher over the game
 // (Play inside the launcher). Opening does nothing when the launcher cannot be the overlay.
 static bool g_launcherOnly = false;
+// DSR (launcher-only): the panel was opened for its ATTUNE tab because the player rests at a bonfire (attune_page.h);
+// and that panel's request for the launcher, taken by HandleToggles on the next frame.
+static bool g_attunePanel = false;
+static std::atomic<bool> g_launcherRequest{false};
 // Closing with a key or button still held (Esc, F1, B, View): the game gets its input back only once it is
 // let go, or that same press reaches the game too (real DSR run 5d: the Esc that closed the launcher opened the
 // game's item menu).
@@ -490,7 +494,8 @@ static bool LauncherHasForeground() {
 }
 
 static void SetOpen(bool open) {
-    if (open && g_launcherOnly && !g_open) {
+    if (open && !g_open) g_attunePanel = g_launcherOnly && !g_launcherRequest.exchange(false) && attune_page::OfferPanel();
+    if (open && g_launcherOnly && !g_open && !g_attunePanel) {
         unsigned long pid = 0;
         if (!UseLauncher(&pid)) {
             static ULONGLONG lastSaid = 0;
@@ -510,7 +515,7 @@ static void SetOpen(bool open) {
         gamegate::SetClosed(open);
     }
     unsigned long launcherPid = 0;
-    if (open && UseLauncher(&launcherPid)) {
+    if (open && !g_attunePanel && UseLauncher(&launcherPid)) {
         // The launcher raises its own window over ours: let it take the foreground.
         AllowSetForegroundWindow(launcherPid);
         RECT r{};
@@ -741,7 +746,17 @@ static void DrawPanel(const Model& model) {
                 bool tabAttune = ImGui::BeginTabItem("ATTUNE", nullptr, flag(3));
                 ImGui::PopFont();
                 if (tabAttune) {
-                    attune_page::Draw();
+                    attune_page::Style st;
+                    st.title = g_titleFont;
+                    st.text = kText; st.dim = kDim; st.bone = kBone; st.gold = kGold; st.goldDim = kGoldDim;
+                    st.ember = EmberFor(model.CurrentGame());
+                    st.rule = &Rule;
+                    attune_page::Draw(st);
+                    // DSR opens the launcher everywhere else; from this panel it is one step away.
+                    if (g_launcherOnly && ImGui::Button("Collection launcher")) {
+                        g_launcherRequest = true;
+                        SetOpen(false);
+                    }
                     ImGui::EndTabItem();
                 }
             }
@@ -781,6 +796,9 @@ static void HandleToggles() {
         // F1 anywhere in the world. On a pad: the entry's button, only while the game's own
         // start menu is up (launcher_entry.h), so the button keeps its job everywhere else.
         bool entryButton = g_entryShown && (pressed & entry::Settings(g_game).padButton) != 0;
+        // The ATTUNE panel asked for the launcher (attune_page.h), or DSR at a rested bonfire: its pad button opens the panel.
+        if (g_launcherRequest.load()) { SetOpen(true); return; }
+        if (attune_page::OfferPanel() && (pressed & attune_page::PadButton()) != 0) { SetOpen(true); return; }
         if (hotkeyEdge || entryButton || (clicked && g_entryShown)) {
             if (entryButton || clicked) Log("overlay: Open launcher from the start menu (%s)", clicked ? "click" : "pad");
             SetOpen(true);
@@ -2308,8 +2326,7 @@ DWORD WINAPI Run(LPVOID) {
             return 0;
         }
         // The launcher over the game works for any game; only the built-in panel is DS3's.
-        // [attune] page = 1 (DSR): the built-in panel with only the ATTUNE tab (attune_page.h), not the launcher-only mode
-        g_launcherOnly = g_config.enabled && !attune_page::WantsPanel(g_game);
+        g_launcherOnly = g_config.enabled;
         if (g_config.enabled) Log("overlay: panel not available for %s; launcher mode only", GameName(g_game));
         g_config.selftest = false;
     }

@@ -130,11 +130,14 @@ void Configure(GameId game) {
     if (HANDLE t = CreateThread(nullptr, 0, HookThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
-bool WantsPanel(GameId game) {
-    return game == GameId::Dsr && GetPrivateProfileIntW(L"attune", L"page", 0, SiblingPath(L"dscboot.ini").c_str()) == 1;
-}
-
 bool Available() { return g_enabled.load() && g_ready.load(); }
+
+bool OfferPanel() { return Available() && g_rest.Resting(); }
+
+unsigned PadButton() {
+    static unsigned button = GetPrivateProfileIntW(L"attune", L"pad_button", 0x0020, SiblingPath(L"dscboot.ini").c_str());
+    return button;
+}
 
 void Tick(unsigned long long now) {
     if (!Available()) return;
@@ -143,7 +146,64 @@ void Tick(unsigned long long now) {
     if (was != g_rest.Resting()) Log("attune_page: resting at a bonfire: %s", g_rest.Resting() ? "yes" : "no");
 }
 
-void Draw() {
+namespace {
+
+ImU32 Col(unsigned rgb, float a = 1.0f) {
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, a));
+}
+
+const char* SchoolName(int school) { return school == 0 ? "Sorcery" : school == 1 ? "Miracle" : school == 2 ? "Pyromancy" : "Spell"; }
+
+// The slot meter: one diamond per slot the character has (gold: used, hollow: free), as DSR's own slot bar counts them.
+void SlotMeter(const Style& st, int used, int available) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    float r = ImGui::GetFontSize() * 0.32f, step = r * 3.0f, y = p.y + ImGui::GetFontSize() * 0.55f;
+    for (int i = 0; i < available; ++i) {
+        float x = p.x + r + i * step;
+        ImVec2 a(x, y - r), b(x + r, y), c(x, y + r), d(x - r, y);
+        if (i < used) dl->AddQuadFilled(a, b, c, d, Col(st.gold));
+        else dl->AddQuad(a, b, c, d, Col(st.goldDim), 1.5f);
+    }
+    ImGui::Dummy(ImVec2(available * step + r, ImGui::GetFontSize() * 1.1f));
+}
+
+// One plate: a full-width selectable row (pad / keyboard navigation and the mouse focus it); the name on the left, the
+// details on the right; A, Enter or a click activates it. Returns true when activated.
+bool Plate(const Style& st, const char* id, const std::string& name, const std::string& detail, bool attuned, bool selected,
+           bool blocked, const std::string& note) {
+    float h = ImGui::GetFontSize() * 2.1f;
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    float w = ImGui::GetContentRegionAvail().x;
+    ImGui::PushStyleColor(ImGuiCol_Header, Col(st.gold, 0.0f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, Col(st.gold, 0.0f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, Col(st.gold, 0.0f));
+    bool pressed = ImGui::Selectable(id, false, ImGuiSelectableFlags_None, ImVec2(w, h));
+    ImGui::PopStyleColor(3);
+    bool focus = ImGui::IsItemFocused() || ImGui::IsItemHovered();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    // the plate: a dark band with a gold edge when focused, as the game's menu rows
+    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), Col(0x0E0B08, focus ? 0.92f : 0.55f));
+    if (focus) {
+        dl->AddRectFilledMultiColor(p, ImVec2(p.x + w, p.y + h), Col(st.ember, 0.28f), Col(st.ember, 0.0f), Col(st.ember, 0.0f), Col(st.ember, 0.28f));
+        dl->AddRect(p, ImVec2(p.x + w, p.y + h), Col(st.gold, 0.7f));
+    }
+    float pad = ImGui::GetFontSize() * 0.6f, y = p.y + (h - ImGui::GetFontSize()) * 0.5f;
+    float x = p.x + pad;
+    if (selected) dl->AddText(ImVec2(x, y), Col(st.gold), ">");
+    x += ImGui::GetFontSize() * 0.9f;
+    ImFont* f = st.title ? st.title : ImGui::GetFont();
+    float fs = ImGui::GetFontSize() * 1.1f;
+    dl->AddText(f, fs, ImVec2(x, p.y + (h - fs) * 0.5f), Col(blocked ? st.dim : attuned ? st.gold : st.bone), name.c_str());
+    std::string right = note.empty() ? detail : note;
+    ImVec2 rs = ImGui::CalcTextSize(right.c_str());
+    dl->AddText(ImVec2(p.x + w - pad - rs.x, y), Col(note.empty() ? st.dim : (blocked ? 0xB0533C : st.text)), right.c_str());
+    return pressed;
+}
+
+}  // namespace
+
+void Draw(const Style& st) {
     auto m = Mem();
     auto player = LocatePlayer(m, g_base);
     auto object = Locate(m, g_base);
@@ -152,48 +212,67 @@ void Draw() {
     bool stats = player && ReadStats(m, *player, c);
     bool held = player && ReadHeldSpells(m, *player, c.heldSpells);
     if (!player || !object || !block || !stats || !held) {
-        ImGui::TextDisabled("The character's attunement could not be read%s.", !stats && player ? " (attributes)" : "");
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(Col(st.dim)), "The character's attunement could not be read%s.",
+                           !stats && player ? " (attributes)" : "");
         return;
     }
     bool resting = g_rest.Resting();
-    ImGui::Text("Slots %d / %d   (Attunement %d)", SlotsUsed(*block, SpellOf), SlotsAvailable(c), c.attunement);
-    ImGui::TextDisabled(resting ? "Resting at a bonfire: spells can be attuned." : "Rest at a bonfire to change your attunement.");
-    ImGui::Separator();
+    int used = SlotsUsed(*block, SpellOf), available = SlotsAvailable(c);
+
+    // header: the title, the slot meter and the count
+    if (st.title) ImGui::PushFont(st.title);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(Col(st.bone)), "Attune Magic");
+    if (st.title) ImGui::PopFont();
+    ImGui::SameLine();
+    float right = ImGui::GetContentRegionAvail().x;
+    char count[48];
+    snprintf(count, sizeof(count), "Slots %d / %d", used, available);
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + right - ImGui::CalcTextSize(count).x);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(Col(st.text)), "%s", count);
+    SlotMeter(st, used, available);
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(Col(resting ? st.text : st.dim)), "%s",
+                       resting ? "Resting at the bonfire. A / Enter: attune or remove the spell."
+                               : "Rest at a bonfire to change your attunement.");
+    if (st.rule) st.rule();
+    ImGui::Spacing();
+
+    ImGui::BeginChild("attune-rows", ImVec2(0, -ImGui::GetFontSize() * 2.0f), ImGuiChildFlags_NavFlattened);
     // attuned, in slot order
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(Col(st.gold)), "ATTUNED");
     for (int i = 0; i < kPairs; ++i) {
         const Pair& p = block->pairs[i];
         if (p.id == -1) continue;
         const Spell* s = SpellOf(p.id);
-        ImGui::PushID(i);
-        ImGui::Text("%s%s  (%d uses)", i == block->selected ? "> " : "  ", s ? s->name.c_str() : "?", p.uses3 / 3);
-        if (resting) {
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Remove")) {
-                auto r = Remove(*block, i, resting);
-                if (r.ok) Apply(r.block, *object, ("removed " + (s ? s->name : std::to_string(p.id))).c_str());
-                else g_status = r.why;
-            }
+        std::string name = s ? s->name : "Spell " + std::to_string(p.id);
+        char detail[96];
+        snprintf(detail, sizeof(detail), "%s   %d uses   %d slot%s", s ? SchoolName(s->school) : "Spell", p.uses3 / 3,
+                 s ? s->slots : 1, s && s->slots != 1 ? "s" : "");
+        char id[32];
+        snprintf(id, sizeof(id), "##attuned%d", i);
+        if (Plate(st, id, name, detail, true, i == block->selected, !resting, resting ? "" : "")) {
+            auto r = Remove(*block, i, resting);
+            if (r.ok) Apply(r.block, *object, ("removed " + name).c_str());
+            else g_status = r.why;
         }
-        ImGui::PopID();
     }
-    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(Col(st.gold)), "SPELLS HELD");
     for (const auto& row : Rows(*block, c, SpellOf, resting)) {
-        ImGui::PushID(row.spell.id);
-        ImGui::Text("%s  [%d slot%s, INT %d, FTH %d]", row.spell.name.c_str(), row.spell.slots, row.spell.slots == 1 ? "" : "s",
-                    row.spell.intellect, row.spell.faith);
-        ImGui::SameLine();
-        if (row.blocked.empty()) {
-            if (ImGui::SmallButton("Attune")) {
-                auto r = Attune(*block, row.spell.id, c, SpellOf, resting);
-                if (r.ok) Apply(r.block, *object, r.why.c_str());
-                else g_status = r.why;
-            }
-        } else {
-            ImGui::TextDisabled("(%s)", row.blocked.c_str());
+        if (row.attuned && row.blocked == "every copy is attuned") continue;  // shown above
+        char detail[96];
+        snprintf(detail, sizeof(detail), "%s   %d uses   INT %d  FTH %d", SchoolName(row.spell.school), row.spell.maxQuantity,
+                 row.spell.intellect, row.spell.faith);
+        char id[32];
+        snprintf(id, sizeof(id), "##held%d", row.spell.id);
+        bool blocked = !row.blocked.empty();
+        if (Plate(st, id, row.spell.name, detail, false, false, blocked, blocked && resting ? row.blocked : "")) {
+            auto r = Attune(*block, row.spell.id, c, SpellOf, resting);
+            if (r.ok) Apply(r.block, *object, r.why.c_str());
+            else g_status = r.why;
         }
-        ImGui::PopID();
     }
-    if (!g_status.empty()) { ImGui::Separator(); ImGui::TextUnformatted(g_status.c_str()); }
+    ImGui::EndChild();
+    if (!g_status.empty()) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(Col(st.text)), "%s", g_status.c_str());
 }
 
 }  // namespace attune_page

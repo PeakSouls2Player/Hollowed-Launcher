@@ -197,6 +197,15 @@ int main() {
         Spell s;
         CHECK(ReadMagicRow(mem.Api(), row, 4990, s) && s.maxQuantity == 4 && s.slots == 1 && s.intellect == 16 && s.faith == 16);
         CHECK(!ReadMagicRow(mem.Api(), 0, 4990, s));
+        // school = ezStateBehaviorType at +0x22 (0 sorcery, 1 miracle, 2 pyromancy); anything else stays unknown
+        uint8_t school = 2;
+        mem.Put(row + 0x22, &school, 1);
+        Spell p;
+        CHECK(ReadMagicRow(mem.Api(), row, 4990, p) && p.school == 2);
+        school = 7;
+        mem.Put(row + 0x22, &school, 1);
+        Spell q;
+        CHECK(ReadMagicRow(mem.Api(), row, 4990, q) && q.school == -1);
     }
     // ---- the rest detector: talk menu up after a refill = resting; an NPC talk (no refill) is not; leaving ends it
     {

@@ -51,6 +51,14 @@ public sealed class AutoBootSettingsTests
     }
 
     [Fact]
+    public void ToIni_TurnsOnTheAttunePageOnlyForDsr()
+    {
+        Assert.Contains("[attune]\r\npage = 1\r\n", AutoBootSettings.DefaultFor(Game.Dsr).ToIni());
+        Assert.DoesNotContain("[attune]", AutoBootSettings.DefaultFor(Game.Ds2).ToIni());
+        Assert.DoesNotContain("[attune]", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());
+    }
+
+    [Fact]
     public void ToIni_WritesTheWarpOnlyWhenABonfireIsSet()
     {
         Assert.DoesNotContain("warp_bonfire", AutoBootSettings.DefaultFor(Game.Ds3).ToIni());

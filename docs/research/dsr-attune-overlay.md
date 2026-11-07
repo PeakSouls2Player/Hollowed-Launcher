@@ -48,6 +48,21 @@ So a player can attune GearPort's ports at a bonfire from the overlay. The game'
 ## Code (branch dscboot-attune-overlay, not master)
 
 `native/AutoBoot/src/dsr_attune_model.{h,cpp}`: the chain, read / write, Compact, Attune / Remove with refusals, the page
-rows. `test/dsr_attune_model_test.cpp`: a fake address space with the chain; 35 checks pass. Not yet: the overlay page
-(overlay.cpp is shared, so the page goes in its own file and a small hook-up there), the bonfire detector, the
-in-game check.
+rows, the Magic row (maxQuantity, slots, requirements, school at +0x22), the rest detector.
+`test/dsr_attune_model_test.cpp`: a fake address space with the chain; 49 checks pass.
+
+`native/AutoBoot/src/attune_page.{h,cpp}`: the refill hook, the Magic getter, the names, the page. The page is drawn in
+the panel's own look (title font, gold rule, ember slot diamonds, plates for rows like the start-menu entry), as two
+sections, ATTUNED and SPELLS HELD; every row is a selectable plate, so the pad (D-pad / stick, A to attune or remove) and
+the mouse both drive it. A blocked row says why.
+
+F1 and the start-menu plate (overlay.cpp): in DSR they open the Collection launcher as before, except while the player
+rests at a bonfire (`attune_page::OfferPanel`). There F1, the plate, or the pad's `[attune] pad_button` (View / Back,
+0x0020) open the overlay's own panel with the ATTUNE tab and a "Collection launcher" button that opens the launcher.
+The open panel blocks the game's input the same way as the DS3 panel (WndProc drops input, `xinput::SetBlockGame`,
+`gamegate::SetClosed`); B / Esc / F1 close it.
+
+Shipping: the launcher writes `[attune] page = 1` for DSR (`AutoBootSettings.DsrAttune`, on by default for DSR) and
+stages `dscboot-spells.tsv` next to the DLL (`GameBooter.SpellNames`), from `native/AutoBoot/prebuilt/` like the DS3 casts
+table. The table is made with GearPort `dsr-spell-names out\dsr\msg\ENGLISH\item.msgbnd.dcx <out>` (189 names from
+GearPort's DSR build, 2026-11-07).

@@ -93,6 +93,13 @@ public sealed record AutoBootSettings
     public bool Ds3Casts { get; init; }
 
     /// <summary>
+    /// DSR attune page ([attune] section): resting at a bonfire, F1 (or the pad's View) opens the overlay's panel with an
+    /// ATTUNE tab that attunes any held spell, GearPort's ports included (native/AutoBoot/src/attune_page.h); elsewhere F1
+    /// still opens the launcher. Names come from the dscboot-spells.tsv shipped next to the DLL. Needs the overlay.
+    /// </summary>
+    public bool DsrAttune { get; init; }
+
+    /// <summary>
     /// Stay hidden this much longer once the character is in the world, before the game is shown. DS3 still has its
     /// loading card up when the player check passes (loading-speed thread, 2026-10-30).
     /// </summary>
@@ -149,6 +156,7 @@ public sealed record AutoBootSettings
         // DS2 stalled on its logos while DWM-cloaked (2026-10-30), so it is hidden by transparency instead.
         Game.Ds2 => new AutoBootSettings { Buttons = ["START", "A"], Keys = ["RETURN"], Hide = "alpha" },
         Game.Ds3 => new AutoBootSettings { Ds3Casts = true, RevealDelayMs = 1500 },
+        Game.Dsr => new AutoBootSettings { DsrAttune = true },
         _ => new AutoBootSettings(),
     };
 
@@ -184,6 +192,11 @@ public sealed record AutoBootSettings
         {
             sb.Append("[casts]\r\n");
             Line(sb, "enabled", "1");
+        }
+        if (DsrAttune)
+        {
+            sb.Append("[attune]\r\n");
+            Line(sb, "page", "1");
         }
         if (Fps is not null) sb.Append(Fps.ToIniSection());
         if (Overlay is not null) sb.Append(Overlay.ToIniSection());

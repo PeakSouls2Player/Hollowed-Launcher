@@ -75,7 +75,7 @@ foreach ($dev in @('saves', 'ref\michael-code', 'items\standard\tools')) {
 }
 Get-ChildItem (Join-Path $Stage 'data') -Recurse -Filter '*.md' | Remove-Item -Force
 $prebuilt = Join-Path $Root 'native\AutoBoot\prebuilt'
-foreach ($f in @('dscboot.dll', 'dscboot-casts.tsv', 'dsc-fps-dsr.dll', 'dsc-fps-ds2.dll', 'DSR-FPS-Unlock.ini', 'DS2-FPS-Unlock.ini')) {
+foreach ($f in @('dscboot.dll', 'dscboot-casts.tsv', 'dscboot-spells.tsv', 'dsc-fps-dsr.dll', 'dsc-fps-ds2.dll', 'DSR-FPS-Unlock.ini', 'DS2-FPS-Unlock.ini')) {
     Copy-Item (Join-Path $prebuilt $f) $Stage
 }
 Copy-Item (Join-Path $Root 'THIRD-PARTY-NOTICES.txt') $Stage

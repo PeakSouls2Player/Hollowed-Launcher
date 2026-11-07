@@ -411,6 +411,9 @@ public sealed class GameBooter
     /// <summary>dscboot.dll reads it next to itself (casts.cpp); GearPort ds3-spells writes it.</summary>
     public const string CastsTable = "dscboot-casts.tsv";
 
+    /// <summary>dscboot.dll's DSR attune page reads it next to itself (attune_page.cpp); GearPort dsr-spell-names writes it.</summary>
+    public const string SpellNames = "dscboot-spells.tsv";
+
     /// <summary>Copies the DLL under a content-hashed name (a running game keeps the old file locked) and writes the ini next to it.</summary>
     private string Stage(Game game, ref AutoBootSettings settings)
     {
@@ -421,6 +424,9 @@ public sealed class GameBooter
         // DS3 casts per spell: the table ships next to the DLL (native/AutoBoot/prebuilt/dscboot-casts.tsv)
         var casts = Path.Combine(Path.GetDirectoryName(_dllSource) ?? ".", CastsTable);
         if (settings.Ds3Casts && File.Exists(casts)) File.Copy(casts, Path.Combine(_workDir, CastsTable), overwrite: true);
+        // DSR attune page: the spell names ship the same way (without them the page shows "Spell <id>")
+        var names = Path.Combine(Path.GetDirectoryName(_dllSource) ?? ".", SpellNames);
+        if (settings.DsrAttune && File.Exists(names)) File.Copy(names, Path.Combine(_workDir, SpellNames), overwrite: true);
         return dll;
     }
 
