@@ -284,14 +284,16 @@ public partial class WikiView : HBoxContainer
             if (_thumbs.TryGetValue(path, out var tex)) { if (tex != null) _list.SetItemIcon(i, tex); }
             else todo.Add((i, path));
         if (todo.Count == 0) return;
-        // Files are read off the main thread, the pictures decoded on it: Godot Images created on pool threads could
-        // crash the launcher natively.
-        Task.Run(() => todo.Select(t => (t.Index, t.Path, Bytes: ReadOrNull(t.Path))).ToList()).ContinueWith(t => Callable.From(() =>
+        // Godot Images created on pool threads could crash the launcher natively: the Images are made here, on the main
+        // thread, and only filled off it (file read, decode, fit into the square), so a list's thumbnails no longer take
+        // 2 ms each of one frame. The textures are made back here.
+        var blanks = todo.Select(_ => (Picture: new Image(), Square: new Image())).ToList();
+        Task.Run(() => todo.Select((t, k) => (t.Index, t.Path, Thumb: ReadOrNull(t.Path) is { } bytes ? ThumbInto(bytes, blanks[k].Picture, blanks[k].Square) : null)).ToList())
+            .ContinueWith(t => Callable.From(() =>
         {
             if (!t.IsCompletedSuccessfully) return;
-            foreach (var (i, path, bytes) in t.Result)
+            foreach (var (i, path, img) in t.Result)
             {
-                var img = bytes == null ? null : Thumb(bytes);
                 var tex = img == null ? null : ImageTexture.CreateFromImage(img);
                 _thumbs[path] = tex;
                 if (run == _searchRun && tex != null && i < _list.ItemCount) _list.SetItemIcon(i, tex);
@@ -306,15 +308,15 @@ public partial class WikiView : HBoxContainer
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    static Image? Thumb(byte[] bytes)
+    /// <summary>A thumbnail made in <paramref name="square"/> from <paramref name="bytes"/> decoded into <paramref name="img"/> (both made on the main thread; any thread).</summary>
+    static Image? ThumbInto(byte[] bytes, Image img, Image square)
     {
-        var img = CodexUi.Decode(bytes);
-        if (img == null) return null;
+        if (!CodexUi.DecodeInto(bytes, img)) return null;
         // Fit inside a square and centre it, so tall and wide pictures sit alike.
         float scale = (float)ThumbSize / Math.Max(img.GetWidth(), img.GetHeight());
         img.Resize(Math.Max(1, (int)(img.GetWidth() * scale)), Math.Max(1, (int)(img.GetHeight() * scale)), Image.Interpolation.Bilinear);
         img.Convert(Image.Format.Rgba8);
-        var square = Image.CreateEmpty(ThumbSize, ThumbSize, false, Image.Format.Rgba8);
+        square.SetData(ThumbSize, ThumbSize, false, Image.Format.Rgba8, new byte[ThumbSize * ThumbSize * 4]);
         square.BlitRect(img, new Rect2I(0, 0, img.GetWidth(), img.GetHeight()), new Vector2I((ThumbSize - img.GetWidth()) / 2, (ThumbSize - img.GetHeight()) / 2));
         return square;
     }
