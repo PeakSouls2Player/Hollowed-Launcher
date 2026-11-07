@@ -30,10 +30,10 @@ public partial class LauncherRoot
         {
             _bindDismissedFor ??= BindKey();
             // The card took focus; give it back to the page so the keys and the pad move Home's worlds again.
-            if (!_inGame && PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
+            if (!_inGame && PadInput.Device != InputDevice.Mouse) PerfProbe.Deferred("LauncherRoot.Bind:33", () => _pad.FocusDefault()).CallDeferred();
         };
-        _roster.Changed += () => Callable.From(ShowBindIfNeeded).CallDeferred();
-        _recapCard.Closed += () => Callable.From(ShowBindIfNeeded).CallDeferred();
+        _roster.Changed += () => PerfProbe.Deferred("LauncherRoot.Bind:35", ShowBindIfNeeded).CallDeferred();
+        _recapCard.Closed += () => PerfProbe.Deferred("LauncherRoot.Bind:36", ShowBindIfNeeded).CallDeferred();
 
         // DSC_PREVIEW_BIND=1 shows sample characters (screenshots); choosing one there writes nothing.
         if (AutomatedRun && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_BIND") == "1")
@@ -63,7 +63,7 @@ public partial class LauncherRoot
             try { list = one.Candidates(save); }
             catch (Exception ex) { GD.PushWarning($"choose character: {ex.Message}"); return; }
             if (!list.Any(c => c.Problem == null)) return;
-            Callable.From(() =>
+            PerfProbe.Deferred("LauncherRoot.Bind:66", () =>
             {
                 _bindSave = save;
                 if (_bindDismissedFor != null && _bindDismissedFor == BindKey()) return;
@@ -100,6 +100,6 @@ public partial class LauncherRoot
         _audio.Confirm();
         _bindDismissedFor = null;
         _bindCard.Done(c.Name);
-        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot.Bind:103", a).CallDeferred());
     }
 }

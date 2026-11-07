@@ -61,6 +61,20 @@ public partial class PerfProbe : Node
         RenderingServer.FramePostDraw += OnPost;
     }
 
+    /// <summary>A callable for CallDeferred that, under the probe, notes its own run time when it took 2 ms or more.</summary>
+    public static Callable Deferred(string where, System.Action work) =>
+        Enabled ? Callable.From(() => Timed($"deferred {where}", work, 2)) : Callable.From(work);
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_physics++ >= 2) return;
+        int n = _physics;
+        Mark($"frame {n} physics nodes");
+        Callable.From(() => Mark($"frame {n} deferred queue drained")).CallDeferred();
+    }
+
+    int _physics;
+
     /// <summary>Times a piece of main-thread work and notes it when it took at least <paramref name="minMs"/>.</summary>
     public static void Timed(string what,System.Action work, double minMs = 0)
     {

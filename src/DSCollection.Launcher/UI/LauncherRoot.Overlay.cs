@@ -149,7 +149,7 @@ public partial class LauncherRoot
             // One host for the pipe (it is single-instance). While dsc boot --overlay's test host has it, this one
             // waits and takes it over when that one exits.
             _overlay = new OverlayHost { AdvertiseLauncherOverlay = true };
-            _overlay.Received += e => Callable.From(() => OnOverlayEvent(e)).CallDeferred();
+            _overlay.Received += e => PerfProbe.Deferred("LauncherRoot.Overlay:152", () => OnOverlayEvent(e)).CallDeferred();
             // The lit bonfires of all three games for the game's own travel list (LauncherRoot.CrossTravel.cs).
             WireDestinations();
             _overlay.Start();
@@ -271,7 +271,7 @@ public partial class LauncherRoot
             try { done.SetResult(await work()); }
             catch (Exception e) { done.SetException(e); }
         }
-        Callable.From(Run).CallDeferred();
+        PerfProbe.Deferred("LauncherRoot.Overlay:274", Run).CallDeferred();
         return done.Task;
     }
 
@@ -436,7 +436,7 @@ public partial class LauncherRoot
         _gameVeil.Visible = true;
         var tween = CreateTween();
         tween.TweenProperty(_gameVeil, "color:a", on ? OverGameTint : 0f, OverGameFade);
-        if (!on) tween.TweenCallback(Callable.From(() => _gameVeil.Visible = _inGame));
+        if (!on) tween.TweenCallback(PerfProbe.Deferred("LauncherRoot.Overlay:439", () => _gameVeil.Visible = _inGame));
         // Over the game there is no Home: the launcher opens where the player left it (a preview stays on DSC_PAGE for
         // screenshots). Back on the launcher it rests on Home again, as before the game.
         if (on && !(_overlayPreview && System.Environment.GetEnvironmentVariable("DSC_PAGE") is { Length: > 0 })) GoToPage(_inGamePage);

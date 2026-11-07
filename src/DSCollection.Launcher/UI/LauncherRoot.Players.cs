@@ -29,7 +29,7 @@ public partial class LauncherRoot
         string id = PlayerCountReporter.InstallIdAt(Path.Combine(LauncherSettings.DefaultDirectory, "install-id"));
         _players = new PlayerCountReporter(PlayersServer, id, CollectionVersion, () => RunningGame()?.ToString());
         var mine = _players;
-        _players.Updated += count => Callable.From(() =>
+        _players.Updated += count => PerfProbe.Deferred("LauncherRoot.Players:32", () =>
         {
             if (IsInstanceValid(this) && _players == mine && IsInsideTree()) _home.ShowPlayerCount(count);
         }).CallDeferred();

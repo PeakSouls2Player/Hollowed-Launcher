@@ -36,7 +36,7 @@ public partial class LauncherRoot
             var wake = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, InstanceName + ".Show");
             var waiter = new System.Threading.Thread(() =>
             {
-                while (wake.WaitOne()) Callable.From(BringBack).CallDeferred();
+                while (wake.WaitOne()) PerfProbe.Deferred("LauncherRoot.Instance:39", BringBack).CallDeferred();
             }) { IsBackground = true, Name = "Launcher instance" };
             waiter.Start();
         }

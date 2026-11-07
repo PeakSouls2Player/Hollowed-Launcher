@@ -33,7 +33,7 @@ public partial class LauncherRoot
         _recapCard.Closed += () => _ = Task.Run(_recaps.MarkSeen);
         _recapCard.JourneyRequested += () => GoToPage("Journey");
         // Back from the game in the launcher's window (the embedded game closed after the read-back): the next read shows it.
-        _roster.Changed += () => Callable.From(ShowRecapIfBack).CallDeferred();
+        _roster.Changed += () => PerfProbe.Deferred("LauncherRoot.Recap:36", ShowRecapIfBack).CallDeferred();
 
         // DSC_PREVIEW_RECAP=1 (one trip) or =2 (a trip chain) shows sample trips without touching recap.json (screenshots).
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_RECAP") is { Length: > 0 } preview)
@@ -74,7 +74,7 @@ public partial class LauncherRoot
             });
         }
         catch (Exception ex) { GD.PushWarning($"recap: {ex.Message}"); }
-        if (show) Callable.From(ShowRecapIfBack).CallDeferred();
+        if (show) PerfProbe.Deferred("LauncherRoot.Recap:77", ShowRecapIfBack).CallDeferred();
     }
 
     /// <summary>Shows the unseen trips when nothing else holds the screen: no game running, no travel, no curtain or chooser.</summary>

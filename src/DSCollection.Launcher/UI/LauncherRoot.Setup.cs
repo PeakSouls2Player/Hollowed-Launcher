@@ -52,23 +52,23 @@ public partial class LauncherRoot
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"setup: {ex.Message}"); }
                 if (OperatingSystem.IsWindows() && _setup.WantsDesktopShortcut) AddDesktopShortcut();
             }
-            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+            _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot.Setup:55", a).CallDeferred());
             _home.ShowPlayMode(_settings.PlayMode);
             // No character yet: Lothric is where it begins, with Travel under the player's thumb (never started for them).
             if (lothric) SetWorld(Game.Ds3);
             GoTo(0);
-            if (PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
-            Callable.From(ShowBindIfNeeded).CallDeferred();
+            if (PadInput.Device != InputDevice.Mouse) PerfProbe.Deferred("LauncherRoot.Setup:60", () => _pad.FocusDefault()).CallDeferred();
+            PerfProbe.Deferred("LauncherRoot.Setup:61", ShowBindIfNeeded).CallDeferred();
         };
 
         foreach (var settings in _pages.OfType<SettingsPage>())
             settings.SetupRequested += () => OpenSetup();
 
         // After the title (or at once without it): the title screen is added right after this, so look for it deferred.
-        Callable.From(() =>
+        PerfProbe.Deferred("LauncherRoot.Setup:68", () =>
         {
             if (GetChildren().OfType<TitleScreen>().FirstOrDefault() is { } title && _titleShowing)
-                title.Continued += () => Callable.From(OpenSetupIfNeeded).CallDeferred();
+                title.Continued += () => PerfProbe.Deferred("LauncherRoot.Setup:71", OpenSetupIfNeeded).CallDeferred();
             else OpenSetupIfNeeded();
         }).CallDeferred();
     }
@@ -132,7 +132,7 @@ public partial class LauncherRoot
         try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
         _audio.Confirm();
         _setup.CharacterDone(c.Name);
-        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot.Setup:135", a).CallDeferred());
     }
 
     /// <summary>DSC_PREVIEW_SETUP: the wizard on one page with sample results (a second library, DSR missing, Steam offline).</summary>

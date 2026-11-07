@@ -279,7 +279,7 @@ public partial class LauncherRoot : Control
 
         // Character > Appearance: each world's own look (face, hair, colours, body), written into that world's save only.
         var appearance = new DSCollection.Launcher.UI.Looks.AppearancePage(_roster, _settings) { ReduceMotion = _ui.ReduceMotion };
-        appearance.Saved += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        appearance.Saved += () => _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:281", a).CallDeferred());
         appearance.NewCharacterRequested += () => OpenCreator();
         AddPage(appearance);
 
@@ -344,7 +344,7 @@ public partial class LauncherRoot : Control
         classicDefaults.Chosen += (g, slot) => { SetClassicDefault(g, slot); _inventory.ClassicDefaultChanged(g); };
         settingsPage.ClassicCharacters = classicDefaults;
         settingsPage.Changed += ApplyUi;
-        settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:346", a).CallDeferred());
         settingsPage.GamesChanged += () => _home.ShowPlayMode(_settings.PlayMode);
         settingsPage.PlayModeChanged += SetPlayMode;
         AddPage(settingsPage);
@@ -353,7 +353,7 @@ public partial class LauncherRoot : Control
         var saves = new SavesPage(new RestorePoints(_characters) { FallbackSavePath = g => _settings.For(g).SavePath, ClassicInPlace = _profiles.NeedsSwitchBack,
             ClassicSavePath = g => TravelBackupStep.ClassicSaveOf(g, _settings, _profiles) })
         { BackUpNow = () => TravelBackupStep.For(_settings, _profiles).BackUp("Backed up by hand") };
-        saves.Restored += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        saves.Restored += () => _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:355", a).CallDeferred());
         AddPage(saves);
 
         _ = BonfiresPage.Images(_settings);  // bonfire names and pictures for the loading screen, read in the background
@@ -362,13 +362,13 @@ public partial class LauncherRoot : Control
         AddChild(toast);
         toast.Activated += () => GoTo(Array.IndexOf(Pages, "Journey"));
         // An update found by the check at start (Settings > Updates) shows on the same line; a click opens Settings.
-        settingsPage.UpdateFound += line => Callable.From(() => toast.Announce("Update available",
+        settingsPage.UpdateFound += line => PerfProbe.Deferred("LauncherRoot:364", () => toast.Announce("Update available",
             line.StartsWith("Update available: ") ? line["Update available: ".Length..] : line, "UPDATE", () => GoTo(Array.IndexOf(Pages, "Settings")))).CallDeferred();
         _journey.Recorded += events =>
         {
             var earned = events.Where(e => e.Kind == JourneyEventKind.Achievement && e.Ref != null).ToList();
             if (earned.Count == 0) return;
-            Callable.From(() =>
+            PerfProbe.Deferred("LauncherRoot:370", () =>
             {
                 foreach (var e in earned)
                     if (_journey.AchievementList.All.FirstOrDefault(a => a.Id == e.Ref) is { } a) toast.Announce(a.Title, a.Description);
@@ -399,7 +399,7 @@ public partial class LauncherRoot : Control
 
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
-        _launcher.Progress += line => Callable.From(() => _curtain.Progress(line)).CallDeferred();
+        _launcher.Progress += line => PerfProbe.Deferred("LauncherRoot:401", () => _curtain.Progress(line)).CallDeferred();
         // The music stays out while a game is on (it came up, or is still coming up); a trip that went nowhere brings it back.
         _curtain.Closed += () =>
         {
@@ -421,12 +421,12 @@ public partial class LauncherRoot : Control
             }
             // Back on the launcher by pad or keys: the focus lands on the page again (Home's Travel / Continue), as the
             // curtain took it away when it came up.
-            if (!_inGame && !Embedded && PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
+            if (!_inGame && !Embedded && PadInput.Device != InputDevice.Mouse) PerfProbe.Deferred("LauncherRoot:423", () => _pad.FocusDefault()).CallDeferred();
         };
         // A halted trip: with no game left the music comes back with the reason (not only once it is dismissed); with no
         // game inside the launcher, a launcher that was a window goes back to one behind the black, even while some other
         // game runs outside it. Deferred: the failed launch ends its embedding right after the curtain shows why.
-        _curtain.Halted += () => Callable.From(() =>
+        _curtain.Halted += () => PerfProbe.Deferred("LauncherRoot:428", () =>
         {
             if (!GameSessionActive) _audio.SetGameActive(false);
             if (!Embedded && !_embedWatching && _pendingPid == 0 && !_inGame) RestoreEmbedWindowMode();
@@ -434,7 +434,7 @@ public partial class LauncherRoot : Control
 
         _roster.Changed += UpdateCharacterChip;
         _roster.Changed += RecordJourney;
-        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:436", a).CallDeferred());
 
         // A game set to co-op or private server in the Multiplayer tab starts its way, through the offline guard (above).
 
@@ -446,7 +446,7 @@ public partial class LauncherRoot : Control
         {
             var booter = new GameBooter(dll, GameBooter.DefaultWorkDir) { EarlyInjection = _settings.DirectStartEarlyInjection };
             // The boot DLL's stages (menus skipped, loading, in the world) drive the loading screen's status line.
-            booter.StageReached += stage => Callable.From(() =>
+            booter.StageReached += stage => PerfProbe.Deferred("LauncherRoot:448", () =>
             {
                 _curtain.Stage(stage);
                 // Play inside the launcher: the boot reveals the world, the adopted game comes on screen.
@@ -511,9 +511,9 @@ public partial class LauncherRoot : Control
                 _titleShowing = false;
                 CreateTween().TweenProperty(_chrome, "modulate:a", 1f, 0.8f).SetDelay(0.3f);
                 // "Choose your character" waits for the title to go (it would otherwise sit under the title's logo).
-                Callable.From(ShowBindIfNeeded).CallDeferred();
+                PerfProbe.Deferred("LauncherRoot:513", ShowBindIfNeeded).CallDeferred();
                 // The title held focus and is going away: keys and the pad land on Home at once (the first Enter travels).
-                if (PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
+                if (PadInput.Device != InputDevice.Mouse) PerfProbe.Deferred("LauncherRoot:515", () => _pad.FocusDefault()).CallDeferred();
             };
             AddChild(title);
             MoveChild(_curtain, -1);
@@ -616,7 +616,7 @@ public partial class LauncherRoot : Control
             page.Position = Vector2.Zero;
             return;
         }
-        Ui.LeavePage(old, _ui.ReduceMotion, forward ? -28 : 28).TweenCallback(Callable.From(() =>
+        Ui.LeavePage(old, _ui.ReduceMotion, forward ? -28 : 28).TweenCallback(PerfProbe.Deferred("LauncherRoot:618", () =>
         {
             if (_pages[_page] != old) old.Visible = false;
         }));
@@ -762,7 +762,7 @@ public partial class LauncherRoot : Control
         _carried.SetMode(mode);
         if (_respecCover != null) _respecCover.Visible = mode == PlayMode.Classic;
         UpdateCharacterChip();
-        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:764", a).CallDeferred());
     }
 
     void ApplyRosterMode() =>
@@ -780,7 +780,7 @@ public partial class LauncherRoot : Control
     {
         _ui.ClassicSlots[game] = slot;
         _ui.Save();
-        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:782", a).CallDeferred());
     }
 
     /// <summary>Travel, asking "How will you play?" first until a mode has been picked once.</summary>
@@ -914,7 +914,7 @@ public partial class LauncherRoot : Control
                     failed.Request.Mode == PlayMode.Classic ? null : [new DifficultyRestoreStep()]);
         }
         // A finished game changes saves: read them again when the launcher gets focus back.
-        _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+        _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:916", a).CallDeferred());
     }
 
     /// <summary>The launch itself, under a curtain that is already up: steps, start, boot, read back after exit.</summary>
@@ -961,13 +961,13 @@ public partial class LauncherRoot : Control
             // Collection: the unmount, the frame-gen restore, the read-back; the mount and frame gen are recovered in every case.
             _ = _wiring.RunAfterExitAsync(request, outcome, launchedUtc,
                 request.Mode == PlayMode.Classic ? [new SwitchBackStep(_profiles)] : [new DifficultyRestoreStep()]).ContinueWith(t =>
-                Callable.From(() =>
+                PerfProbe.Deferred("LauncherRoot:963", () =>
                 {
                     GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
                     RecapAfterTrip(request.Game);
                     // A game outside the launcher (Play inside the launcher off) ends here; inside it, EndEmbedding did.
                     if (!_launching && !GameSessionActive) _audio.SetGameActive(false);
-                    _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+                    _ = _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:969", a).CallDeferred());
                 }).CallDeferred());
         }
         return outcome.Started && !crashed;
@@ -1125,7 +1125,7 @@ public partial class LauncherRoot : Control
                     foreach (var line in _mods.RecoverAll()) GD.Print($"Mods: {line}");
                     return _profiles.Recover(GameInfo.All.Select(g => g.Game));
                 })
-                .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred(), onlyIfChanged: true));
+                .ContinueWith(_ => _roster.RefreshAsync(a => PerfProbe.Deferred("LauncherRoot:1127", a).CallDeferred(), onlyIfChanged: true));
         }
         if (what == NotificationApplicationFocusIn || what == NotificationApplicationFocusOut) PaceFrames(what == NotificationApplicationFocusIn);
     }
