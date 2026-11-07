@@ -29,6 +29,7 @@ public partial class Backdrop
         await Frames(20);
         DiagCoverOff = false; await Frames(10); var on1 = Grab(); await Frames(10); var on2 = Grab();
         DiagCoverOff = true; await Frames(10); var off1 = Grab(); await Frames(10); var off2 = Grab();
+        log.AppendLine($"cover_on now {Probe(any)}"); DiagCoverOff = false; await Frames(5); log.AppendLine($"cover_on after enabling {Probe(any)}");
         on1.SavePng($"{dir}/cover-on.png"); off1.SavePng($"{dir}/cover-off.png");
         log.AppendLine(Diff("on vs on", on1, on2));
         log.AppendLine(Diff("off vs off", off1, off2));
@@ -43,6 +44,13 @@ public partial class Backdrop
         }
         System.IO.File.WriteAllText($"{dir}/diff.txt", log.ToString());
         any.GetTree().Quit();
+    }
+
+    static string Probe(Node any)
+    {
+        var b = any.GetTree().Root.FindChildren("*", nameof(Backdrop), true, false).OfType<Backdrop>().FirstOrDefault();
+        if (b == null) return "no backdrop";
+        return string.Join(" | ", b._layers.GetChildren().OfType<ColorRect>().Select(l => l.Material is ShaderMaterial m ? $"on={m.GetShaderParameter("cover_on")} rect={m.GetShaderParameter("cover_rect")} texel={m.GetShaderParameter("cover_texel")}" : "no mat")) + $" cover={(b._cover == null ? "null" : b._cover.Name + " vis " + b._cover.IsVisibleInTree() + " opaque " + Opaque(b._cover) + " tex " + b._coverTexture?.GetSize())}";
     }
 
     static string Diff(string what, Image a, Image b)
