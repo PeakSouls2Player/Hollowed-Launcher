@@ -132,12 +132,25 @@ public partial class PerfProbe : Node
     public static Callable Deferred(string where, System.Action work) =>
         Enabled ? Callable.From(() => Timed($"deferred {where}", work, 2)) : Callable.From(work);
 
+    public static readonly List<Control> ProbedPages = [];
+
+    static string ScaleState(Node any) =>
+        $"scale={any.GetTree().Root.ContentScaleFactor:F3} win={any.GetTree().Root.Size} font_size={((Control)any.GetTree().Root.GetChild(any.GetTree().Root.GetChildCount() - 1) is Control c ? c.GetThemeDefaultFontSize() : -1)}";
+
     public override void _PhysicsProcess(double delta)
     {
         if (_physics++ >= 2) return;
         int n = _physics;
-        Mark($"frame {n} physics nodes");
-        Callable.From(() => Mark($"frame {n} deferred queue drained")).CallDeferred();
+        Mark($"frame {n} physics nodes {ScaleState(this)}");
+        if (n == 1 && System.Environment.GetEnvironmentVariable("DSC_PERF_SHAPE") == "1")
+            foreach (var page in ProbedPages)
+            {
+                var sw = Stopwatch.StartNew();
+                page.GetCombinedMinimumSize();
+                foreach (var c in page.FindChildren("*", "Control", true, false).OfType<Control>()) c.GetCombinedMinimumSize();
+                Note($"frame 1 min sizes again {page.GetType().Name}", sw.Elapsed.TotalMilliseconds);
+            }
+        Callable.From(() => Mark($"frame {n} deferred queue drained {ScaleState(this)}")).CallDeferred();
     }
 
     int _physics;

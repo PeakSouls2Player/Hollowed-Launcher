@@ -581,6 +581,8 @@ public partial class LauncherRoot : Control
         if (detach.Split(',').Contains(type) || (detach == "*" && page != _home)) { _pages.Add(page); PerfProbe.Mark($"page {type} (detached)"); return; }
         _pageHost.AddChild(page);
         PerfProbe.ProfileLayout(page);
+        PerfProbe.ProbedPages.Add(page);
+        PerfProbe.Note($"added {page.GetType().Name} scale={GetTree().Root.ContentScaleFactor:F3} win={GetTree().Root.Size}", 0);
         PerfProbe.Strip(page);
         _pages.Add(page);
         PerfProbe.Mark($"page {page.GetType().Name}");
