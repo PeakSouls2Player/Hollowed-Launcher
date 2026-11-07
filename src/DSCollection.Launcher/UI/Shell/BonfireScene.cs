@@ -274,6 +274,7 @@ public partial class BonfireScene : Node3D
         {
             AddHub(game, cached);
             GD.Print($"Hub {game}: shown from the cache in {Time.GetTicksMsec() - t0} ms");
+            _ = CastThroughTwins(cached);
             return;
         }
         var map = await Load(game);
@@ -286,6 +287,8 @@ public partial class BonfireScene : Node3D
         GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
         // Saved after the hub is shown, not before: the first start shows Firelink as soon as it is built.
         _hubSaves[game] = SaveCacheAsync(game, content);
+        // After the save: the cache keeps the pieces as built (the twins are made again on every restore).
+        _ = _hubSaves[game].ContinueWith(_ => Callable.From(() => { if (IsInstanceValid(content) && content.IsInsideTree()) _ = CastThroughTwins(content); }).CallDeferred());
     }
 
     void AddHub(Game game, Node3D content)
