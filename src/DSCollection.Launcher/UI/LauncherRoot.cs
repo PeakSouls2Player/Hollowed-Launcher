@@ -547,6 +547,8 @@ public partial class LauncherRoot : Control
         index = (index % _pages.Count + _pages.Count) % _pages.Count;
         // Over a game Home and Online have no place (LauncherRoot.Overlay.cs).
         index = InGameRedirect(index);
+        // Put-off pages (NavBar.Wip: the PvP arena) never open, whatever asked for them.
+        if (NavBar.Wip.Contains(Pages[index])) return;
         NoteInGamePage(index);
         if (index == _page) return;
         var old = _page >= 0 ? _pages[_page] : null;

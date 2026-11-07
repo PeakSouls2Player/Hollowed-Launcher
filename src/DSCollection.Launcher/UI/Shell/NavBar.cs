@@ -20,6 +20,15 @@ public partial class NavBar : Control
     /// </summary>
     public static readonly HashSet<string> HiddenInGame = ["Home", "Multiplayer", "PvP"];
 
+    /// <summary>
+    /// Pages put off for now (Michael 2026-11-07: PvP arenas). Their tab stays in the second row, greyed and marked WIP,
+    /// but nothing opens them: clicks, LB / RB, LT / RT and <see cref="LauncherRoot"/>'s GoTo all step over them.
+    /// </summary>
+    public static readonly HashSet<string> Wip = ["PvP"];
+
+    /// <summary>The page can be opened now: it has a place in the bar and is not <see cref="Wip"/>.</summary>
+    public bool Enterable(int page) => Shown(page) && !Wip.Contains(_pages[page]);
+
     // The in-game look of the mark: a live ember and the running game's name, where the edition is on the launcher.
     Control _markLauncher = null!, _markGame = null!;
     Label _gameName = null!;
@@ -168,7 +177,7 @@ public partial class NavBar : Control
             _groups.Add(group);
             var b = new Button { Text = group.ToUpperInvariant(), ThemeTypeVariation = "NavButton", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
             // A group opens on the page last shown in it.
-            b.Pressed += () => PageChosen?.Invoke(_lastInGroup.TryGetValue(group, out int last) && Shown(last) ? last : PagesIn(group)[0]);
+            b.Pressed += () => PageChosen?.Invoke(_lastInGroup.TryGetValue(group, out int last) && Enterable(last) ? last : PagesIn(group).Where(Enterable).DefaultIfEmpty(PagesIn(group)[0]).First());
             _buttons.Add(b);
             row.AddChild(b);
         }
@@ -351,14 +360,14 @@ public partial class NavBar : Control
             g = ((g + dir) % _groups.Count + _groups.Count) % _groups.Count;
             if (GroupShown(_groups[g])) { next = _groups[g]; break; }
         }
-        return _lastInGroup.TryGetValue(next, out int last) && Shown(last) ? last : PagesIn(next).FirstOrDefault(_current);
+        return _lastInGroup.TryGetValue(next, out int last) && Enterable(last) ? last : PagesIn(next).Where(Enterable).DefaultIfEmpty(_current).First();
     }
 
     /// <summary>The page LT / RT go to inside the current group, or -1 when the group has one page.</summary>
     public int StepInGroup(int dir)
     {
         if (_current < 0) return -1;
-        var pages = PagesIn(GroupOf(_pages[_current]));
+        var pages = PagesIn(GroupOf(_pages[_current])).Where(Enterable).ToArray();
         if (pages.Length < 2) return -1;
         int i = Array.IndexOf(pages, _current);
         return pages[((i + dir) % pages.Length + pages.Length) % pages.Length];
@@ -380,7 +389,15 @@ public partial class NavBar : Control
                     int index = i;
                     var b = new Button { Text = SubLabel(_pages[i]).ToUpperInvariant(), ThemeTypeVariation = "NavButton", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, ToggleMode = true };
                     b.AddThemeFontSizeOverride("font_size", 13);
-                    b.Pressed += () => PageChosen?.Invoke(index);
+                    if (Wip.Contains(_pages[i]))
+                    {
+                        // Put off for now: shown so it isn't lost, but it can't be opened.
+                        b.Text += "  ·  WIP";
+                        b.Disabled = true;
+                        b.MouseDefaultCursorShape = CursorShape.Arrow;
+                        b.TooltipText = "Work in progress: coming later.";
+                    }
+                    else b.Pressed += () => PageChosen?.Invoke(index);
                     b.SetMeta("page", index);
                     _subButtons.Add(b);
                     _subRow.AddChild(b);
@@ -395,6 +412,7 @@ public partial class NavBar : Control
             bool on = (int)b.GetMeta("page") == _current;
             b.SetPressedNoSignal(on);
             b.AddThemeColorOverride("font_color", on ? LauncherTheme.Bone : new Color(LauncherTheme.Text, 0.55f));
+            b.AddThemeColorOverride("font_disabled_color", new Color(LauncherTheme.Text, 0.28f));
         }
     }
 
