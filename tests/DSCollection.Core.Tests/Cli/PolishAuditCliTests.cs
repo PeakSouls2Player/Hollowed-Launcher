@@ -81,7 +81,7 @@ public sealed class PolishAuditCliTests : IDisposable
         Assert.Equal(ExitCodes.Refused, r.Code);
     }
 
-    [Fact]
+    [GameAtRestFact(Game.Dsr)]
     public void Mods_status_exits_5_while_dsr_is_mounted_and_0_once_it_is_at_rest_again()
     {
         using var f = new MountFixture();
