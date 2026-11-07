@@ -336,7 +336,20 @@ public partial class CharacterView : SubViewportContainer
         AssembledCharacter? built = null;
         string? error = null;
         var perfSw = System.Diagnostics.Stopwatch.StartNew();
-        try { built = await CharacterAssets.AssembleAsync(draft, Pose, Presentation); }
+        var pose = Pose;
+        var body = Presentation;
+        try
+        {
+            built = await Task.Run(async () =>
+            {
+                var b = await CharacterAssets.AssembleAsync(draft, pose, body).ConfigureAwait(false);
+                // Its textures decoded here too, so ShowCharacter on the main thread only uploads them.
+                if (b != null)
+                    try { Meshes.Prepare(b.Parts.Select(p => (p.Model, p.Meshes))); }
+                    catch (Exception ex) { GD.PushWarning($"Character textures not prepared ahead: {ex.Message}"); }
+                return b;
+            });
+        }
         catch (Exception ex) { error = ex.Message; }
         if (generation != _generation || !IsInsideTree()) return;
         PerfProbe.Note($"view {Name} assemble (await) {draft.Game}", perfSw.Elapsed.TotalMilliseconds);

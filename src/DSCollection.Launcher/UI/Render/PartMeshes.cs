@@ -74,8 +74,19 @@ public sealed partial class PartMeshes
     {
         string key = model.Name + "/" + name;
         if (_meanGrey.TryGetValue(key, out var known)) return known;
+        // Measured off the main thread by Prepare (from the same decoded image the texture is made of): no GPU read-back.
+        if (_preparedGrey.TryRemove(key, out var prepared))
+        {
+            Texture(model, name, normalMap: false, keepAlpha: true);
+            return _meanGrey[key] = prepared;
+        }
+        return _meanGrey[key] = MeanGreyOf(Texture(model, name, normalMap: false, keepAlpha: true)?.GetImage());
+    }
+
+    static float? MeanGreyOf(Image? image)
+    {
         float? mean = null;
-        if (Texture(model, name, normalMap: false, keepAlpha: true)?.GetImage() is { } image && image.GetWidth() > 0)
+        if (image != null && image.GetWidth() > 0)
         {
             var copy = (Image)image.Duplicate();
             // Down to a small mip first: decompressing a 2048 x 2048 BC7 face on the main thread held a figure back seconds.
@@ -96,7 +107,69 @@ public sealed partial class PartMeshes
                 }
             if (n > 0) mean = Math.Clamp((float)(sum / n), 0.03f, 0.6f);
         }
-        return _meanGrey[key] = mean;
+        return mean;
+    }
+
+    /// <summary>What a material's MTD says it draws, and whether its albedo's alpha is used (a cut-out or a veil).</summary>
+    static (bool Custom, bool Skin, bool Hair, bool Eye, bool Cutout, bool Veil) KindsOf(string mtd)
+    {
+        // DS3's character-creation materials (ChrCustom_*) are grey and take the character's colours; DS2's
+        // (Human[Skin], [Hair]) are already coloured.
+        bool custom = mtd.Contains("ChrCustom_", StringComparison.OrdinalIgnoreCase);
+        // DS2's stock head is NPCFace[...], DSR's bare body Ps_Body[...]: skin too, not metal.
+        bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.Contains("NPCFace", StringComparison.OrdinalIgnoreCase)
+                    || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase);
+        bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
+        bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
+        // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
+        // metal, cloth and glowing parts keep other data there).
+        bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
+                      || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
+                      || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
+        // Veils (the Dancer's, c5270[Veil]) are sheer cloth: the albedo's alpha is their opacity.
+        bool veil = mtd.Contains("[Veil]", StringComparison.OrdinalIgnoreCase);
+        return (custom, skin, hair, eye, cutout, veil);
+    }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, Image?> _decoded = new();
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, float?> _preparedGrey = new();
+
+    static string TextureKey(PartModel model, string name, bool normalMap, bool keepAlpha) =>
+        model.Name + "/" + name + (normalMap ? "#n" : "") + (keepAlpha ? "#c" : "");
+
+    /// <summary>
+    /// Off the main thread: decodes the textures <see cref="Build"/> will ask for (DDS read, cut-outs decompressed,
+    /// normal maps converted, mipmaps) and measures the grey of the colour-taking albedos, so Build on the main thread
+    /// only uploads them. The same images and values as Build makes itself; a texture not prepared is still made there.
+    /// </summary>
+    public void Prepare(IEnumerable<(PartModel Model, IReadOnlyList<PartMesh> Meshes)> parts)
+    {
+        foreach (var (model, meshes) in parts)
+            foreach (var m in meshes)
+            {
+                var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
+                if (info == null) continue;
+                var (custom, skin, hair, eye, cutout, veil) = KindsOf(info.Mtd ?? "");
+                if (info.Albedo is string a)
+                {
+                    bool keep = eye && custom || cutout || veil;
+                    var image = Decoded(model, a, normalMap: false, keepAlpha: keep);
+                    if (custom && keep) _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image));
+                }
+                if (!skin && !hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false);
+                if (info.Normal is string n && HasTangents(m.Tangents)) Decoded(model, n, normalMap: true, keepAlpha: false);
+            }
+    }
+
+    Image? Decoded(PartModel model, string name, bool normalMap, bool keepAlpha)
+    {
+        string key = TextureKey(model, name, normalMap, keepAlpha);
+        if (_decoded.TryGetValue(key, out var done)) return done;
+        var image = model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha) : null;
+        // Bounded: images nobody took (a newer character shown first) do not pile up.
+        if (_decoded.Count > 96) _decoded.Clear();
+        _decoded[key] = image;
+        return image;
     }
 
     Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
@@ -111,14 +184,7 @@ public sealed partial class PartMeshes
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
         };
         string mtd = info?.Mtd ?? "";
-        // DS3's character-creation materials (ChrCustom_*) are grey and take the character's colours; DS2's
-        // (Human[Skin], [Hair]) are already coloured.
-        bool custom = mtd.Contains("ChrCustom_", StringComparison.OrdinalIgnoreCase);
-        // DS2's stock head is NPCFace[...], DSR's bare body Ps_Body[...]: skin too, not metal.
-        bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.Contains("NPCFace", StringComparison.OrdinalIgnoreCase)
-                    || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase);
-        bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
-        bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
+        var (custom, skin, hair, eye, cutout, veil) = KindsOf(mtd);
         // Calibrated against the albedo's own mean grey where it can be measured: women's skin and many hair cards are
         // far lighter than the 90/255 the constants assume, and an 8.5x lift turned Karla's and Irina's skin chalk
         // white and Karla's near-black (0, 0, 60) hair a vivid blue.
@@ -129,13 +195,6 @@ public sealed partial class PartMeshes
         // Cut at 0.5 it removed nearly the whole eyeball, so characters showed empty sockets.
         if (eye && custom && info?.Albedo is string eyeAlbedo && Texture(model, eyeAlbedo, normalMap: false, keepAlpha: true) is { } eyeTex)
             return Tagged(EyeMaterial(eyeTex, tint), "eye");
-        // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
-        // metal, cloth and glowing parts keep other data there).
-        bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
-                      || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
-                      || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
-        // Veils (the Dancer's, c5270[Veil]) are sheer cloth: the albedo's alpha is their opacity.
-        bool veil = mtd.Contains("[Veil]", StringComparison.OrdinalIgnoreCase);
         var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false, keepAlpha: cutout || veil) : null;
         if (albedo != null)
         {
@@ -333,57 +392,59 @@ public sealed partial class PartMeshes
 
     Texture2D? Texture(PartModel model, string name, bool normalMap, bool keepAlpha = false)
     {
-        string key = model.Name + "/" + name + (normalMap ? "#n" : "") + (keepAlpha ? "#c" : "");
+        string key = TextureKey(model, name, normalMap, keepAlpha);
         if (_textures.TryGetValue(key, out var cached)) return cached;
         // Browsing many armor sets would keep every texture on the GPU; start over past two hundred (at five hundred, a run
         // through hundreds of Codex pages grew the launcher past 6 GB and Godot crashed allocating a DDS).
         if (_textures.Count > 200) _textures.Clear();
-        Texture2D? tex = null;
         var perfSw = System.Diagnostics.Stopwatch.StartNew();
-        if (model.Textures.TryGetValue(name, out var dds))
-        {
-            var fitted = FitMips(dds);
-            // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...) go straight to our decoder: tried by Godot
-            // first, each one logged an "Unrecognized or unsupported color layout" error before the fallback read it.
-            var image = DdsFallback.Decode(dds);
-            var loaded = image != null ? Error.Ok : Error.FileUnrecognized;
-            if (image == null) { image = new Image(); loaded = image.LoadDdsFromBuffer(fitted); }
-            // Godot can answer Ok with an empty image (a mip chain it does not accept); that is a failure too.
-            if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
-            if (loaded != Error.Ok)
-            {
-                // Some DDS files end a few bytes short of the size Godot computes for their mip chain; pad and retry.
-                var padded = new byte[fitted.Length + 64];
-                fitted.CopyTo(padded, 0);
-                image = new Image();
-                loaded = image.LoadDdsFromBuffer(padded);
-                if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
-            }
-            // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...): decoded here.
-            if (loaded != Error.Ok && DdsFallback.Decode(dds) is { } decoded) { image = decoded; loaded = Error.Ok; }
-            if (loaded != Error.Ok) GD.PushWarning($"Texture {key}: DDS layout not read ({DdsFallback.Describe(dds)})");
-            if (loaded == Error.Ok)
-            {
-                // Godot uploads DXT1 as BC1 RGB, dropping its 1-bit alpha on the GPU; cut-outs (Aldia's root cards,
-                // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives. Only textures that use it,
-                // at most 1024 px: full-size RGBA copies of every cut-out ran the launcher out of memory.
-                if (keepAlpha && image.GetFormat() == Image.Format.Dxt1 && UsesPunchThrough(fitted))
-                {
-                    image.Decompress();
-                    image.ClearMipmaps();
-                    image.Convert(Image.Format.Rgba8);
-                    int w = image.GetWidth(), h = image.GetHeight(), big = Math.Max(w, h);
-                    if (big > 1024) image.Resize(Math.Max(1, w * 1024 / big), Math.Max(1, h * 1024 / big), Image.Interpolation.Bilinear);
-                    image.GenerateMipmaps();
-                }
-                if (normalMap) image = ToGodotNormal(image);
-                else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
-                tex = ImageTexture.CreateFromImage(image);
-            }
-        }
+        // Decoded ahead by Prepare (off the main thread) when it could be; otherwise here.
+        var image = _decoded.TryRemove(key, out var prepared) ? prepared
+            : model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha) : null;
+        var tex = image != null ? ImageTexture.CreateFromImage(image) : null;
         _textures[key] = tex;
-        if (perfSw.Elapsed.TotalMilliseconds >= 3) PerfProbe.Note($"texture {key} {tex?.GetWidth()}px", perfSw.Elapsed.TotalMilliseconds);
+        if (perfSw.Elapsed.TotalMilliseconds >= 3) PerfProbe.Note($"texture {key} {tex?.GetWidth()}px{(prepared != null ? " (prepared)" : "")}", perfSw.Elapsed.TotalMilliseconds);
         return tex;
+    }
+
+    /// <summary>A DDS made ready for upload: decoded, cut-outs kept, normal maps in Godot's layout, mipmaps. Any thread.</summary>
+    static Image? Decode(string key, byte[] dds, bool normalMap, bool keepAlpha)
+    {
+        var fitted = FitMips(dds);
+        // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...) go straight to our decoder: tried by Godot
+        // first, each one logged an "Unrecognized or unsupported color layout" error before the fallback read it.
+        var image = DdsFallback.Decode(dds);
+        var loaded = image != null ? Error.Ok : Error.FileUnrecognized;
+        if (image == null) { image = new Image(); loaded = image.LoadDdsFromBuffer(fitted); }
+        // Godot can answer Ok with an empty image (a mip chain it does not accept); that is a failure too.
+        if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
+        if (loaded != Error.Ok)
+        {
+            // Some DDS files end a few bytes short of the size Godot computes for their mip chain; pad and retry.
+            var padded = new byte[fitted.Length + 64];
+            fitted.CopyTo(padded, 0);
+            image = new Image();
+            loaded = image.LoadDdsFromBuffer(padded);
+            if (loaded == Error.Ok && image.GetWidth() == 0) loaded = Error.FileCorrupt;
+        }
+        // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...): decoded here.
+        if (loaded != Error.Ok && DdsFallback.Decode(dds) is { } decoded) { image = decoded; loaded = Error.Ok; }
+        if (loaded != Error.Ok) { GD.PushWarning($"Texture {key}: DDS layout not read ({DdsFallback.Describe(dds)})"); return null; }
+        // Godot uploads DXT1 as BC1 RGB, dropping its 1-bit alpha on the GPU; cut-outs (Aldia's root cards,
+        // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives. Only textures that use it,
+        // at most 1024 px: full-size RGBA copies of every cut-out ran the launcher out of memory.
+        if (keepAlpha && image.GetFormat() == Image.Format.Dxt1 && UsesPunchThrough(fitted))
+        {
+            image.Decompress();
+            image.ClearMipmaps();
+            image.Convert(Image.Format.Rgba8);
+            int w = image.GetWidth(), h = image.GetHeight(), big = Math.Max(w, h);
+            if (big > 1024) image.Resize(Math.Max(1, w * 1024 / big), Math.Max(1, h * 1024 / big), Image.Interpolation.Bilinear);
+            image.GenerateMipmaps();
+        }
+        if (normalMap) image = ToGodotNormal(image);
+        else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
+        return image;
     }
 
     /// <summary>Whether a DXT1 file's top level has any transparent texels (blocks in 3-colour mode using index 3).</summary>
