@@ -2006,10 +2006,17 @@ static bool OpenDsrWarpMenu(selftest::Session& t) {
 // DS2: A at the bonfire until its menu's scene (FeSceneTestBonfire) runs. The first A of a boot can go unanswered with
 // "Rest at bonfire" on screen (travel run 2026-11-05 02:42: the game read it 15 times, sat down only on the next A), so
 // up to three, 5 s apart. Then 1.5 s for the menu to settle.
+// Never an A once the Travel list reads open: in the acceptance run of 2026-11-06 21:52 (arriving at Fire Keeper's
+// Dwelling) FeSceneTestBonfire stayed quiet although the character sat, the further A presses chose an area and then a
+// bonfire in DS2's own list, DS2 travelled by itself and closed the menu under the tabs.
 static bool SitDs2(selftest::Session& t) {
     for (int i = 0; i < 3 && !ShuttingDown(); i++) {
+        if (entry::TravelMenuOpen()) {
+            t.Report("ds2: the Travel list is already open after A number %d", i);
+            return true;
+        }
         GamePadPress(0x1000);
-        if (WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400); }, 5000)) {
+        if (WaitUntil([] { return ClassBusy("FeSceneTestBonfire", 400) || entry::TravelMenuOpen(); }, 5000)) {
             if (i) t.Report("ds2: sat down on A number %d", i + 1);
             Sleep(1500);
             return true;
@@ -2143,7 +2150,7 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
             SitDs2(t);
         }
         t.TakeShot("travel-ds2-bonfire-menu");
-        GamePadPress(0x1000);  // A: Travel
+        if (!entry::TravelMenuOpen()) GamePadPress(0x1000);  // A: Travel (never into an open Travel list)
         opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 4000);
     }
     if (!check(opened, "the Travel menu opens and reads open (TravelMenuOpen)")) {
