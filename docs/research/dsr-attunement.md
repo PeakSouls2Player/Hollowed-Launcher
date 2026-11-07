@@ -191,6 +191,18 @@ Magic opens, one boot), which finds the builder faster than static search withou
 | Param 14 (Magic, INFERRED) is looked up only for the attuned spells (3000, 4990, 5990) from 0x1407531C9 (the slot bar), never for an unattuned held spell, listed or not; no hooked getter (24 of DSR's params) is called per list entry | trace | OBSERVED |
 | So Attune Magic's list is not filtered through any of the 24 uniform param getters; the reject point is elsewhere (a non-uniform getter, the menu's own item list, or the text / icon path) | the above | INFERRED; reject point UNKNOWN |
 
+### Kit boot p17: the early accessor hooks (branch dscboot-attunetrace 3be35eb)
+
+| Finding | Evidence | Label |
+|---|---|---|
+| The EquipParamGoods / Magic accessors besides the by-id getter (row by index, row count, two by-id2 per param) matched by AOB 140 ms after the DLL loaded and were hooked (10 found; the offline count was 7, so the pattern also matched 3 more functions) | p17 dscboot.log "early: 10 accessor hook(s) in place" | OBSERVED |
+| Not one call of those 10 hooked functions was logged through the boot, Attune Magic opened and scrolled twice (the hook logs the first call of every caller) | p17 dscboot.log: no "acc" line | OBSERVED |
+| p16's stages behaved as in p16 (goods getter, InventoryFind); the list again showed only vanilla spells | p17 log, shots p17-pad\shots | OBSERVED |
+| Either those accessors are not used while the game runs, or the hooks placed 140 ms after load were undone (Arxan restores or decrypts code after start; hooks placed after the world, p16, held) | | UNKNOWN which |
+
+Next if wanted: the same accessor hooks placed after the world as well (a control): calls then and none early means the early
+hooks were undone; none in both means the list does not read these params at all (the menu's own data, or the FMG / icon path).
+
 A next trace would have to avoid debug registers: e.g. an inline hook (MinHook, as dscboot already uses in DSR) on the
 inventory search above or on the Magic param row lookup, logging (id, caller) while Attune Magic is open; whether Arxan
 guards those functions is UNKNOWN.
