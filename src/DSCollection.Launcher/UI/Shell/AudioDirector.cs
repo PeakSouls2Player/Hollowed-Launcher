@@ -15,7 +15,7 @@ public partial class AudioDirector : Node
 
     AudioStreamPlayer _a = null!, _b = null!;
     AudioStreamPlayer _ambience = null!, _ui = null!;
-    AudioStream _move = null!, _confirm = null!, _travel = null!;
+    AudioStream _move = null!, _confirm = null!, _back = null!, _start = null!, _travel = null!;
     Game? _world;
     // The track that is playing: the world's own, or the locked one.
     Game? _track;
@@ -38,9 +38,20 @@ public partial class AudioDirector : Node
         AddChild(_b);
         AddChild(_ambience);
         AddChild(_ui);
+        LoadSounds();
+        _travel = ThemeAssets.CommonSound("travel") ?? Synth.Whoosh(1.8f);
+    }
+
+    /// <summary>
+    /// The menu sounds: themes\common\ui_move/ui_confirm/ui_back/ui_start (the player's own, or DS3's own imported by
+    /// MenuSoundImporter), else the synthesized chimes. Called again when an import lands.
+    /// </summary>
+    public void LoadSounds()
+    {
         _move = ThemeAssets.CommonSound("ui_move") ?? Synth.Chime(1320, 0.07f, 0.16f);
         _confirm = ThemeAssets.CommonSound("ui_confirm") ?? Synth.Chime(660, 0.45f, 0.28f, 990);
-        _travel = ThemeAssets.CommonSound("travel") ?? Synth.Whoosh(1.8f);
+        _back = ThemeAssets.CommonSound("ui_back") ?? Synth.Chime(880, 0.12f, 0.16f);
+        _start = ThemeAssets.CommonSound("ui_start") ?? _confirm;
     }
 
     static void EnsureBus(string name)
@@ -164,12 +175,18 @@ public partial class AudioDirector : Node
         if (_world is Game g) PlayWorld(g);
     }
 
-    public void Move() => Play(_move, -8);
-    public void Confirm() => Play(_confirm, -4);
+    public void Move() => Play(_move, -8, "ui_move");
+    public void Confirm() => Play(_confirm, -4, "ui_confirm");
+    public void Back() => Play(_back, -6, "ui_back");
+    /// <summary>"Press any button" on the title screen.</summary>
+    public void Start() => Play(_start, -2, "ui_start");
     public void Travel() => Play(_travel, -2);
 
-    void Play(AudioStream s, float db)
+    void Play(AudioStream s, float db, string? what = null)
     {
+        // Test runs: which menu sound played, and whether it is a theme file (DS3's own once imported) or the chime.
+        if (what != null && DevHooks.Enabled)
+            GD.Print($"Audio: {what} ({(File.Exists(Path.Combine(ThemeAssets.Common, what + ".wav")) ? "theme file" : "built-in")})");
         _ui.Stream = s;
         _ui.VolumeDb = db;
         _ui.Play();

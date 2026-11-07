@@ -321,7 +321,7 @@ public partial class LauncherRoot : Control
         AddPage(_pvpPage = new DSCollection.Launcher.UI.Pvp.PvpPage(_roster, _hub) { ReduceMotion = _ui.ReduceMotion });
 
         SetUpMenuMusic();
-        var settingsPage = new SettingsPage(_ui, _settings) { MenuMusic = _menuMusic };
+        var settingsPage = new SettingsPage(_ui, _settings) { MenuMusic = _menuMusic, MenuSounds = _menuSounds };
         // Settings > Classic Mode characters: each game's default character (the same choice as Equipment's picker).
         var classicDefaults = new ClassicDefaults(ClassicSaveOf, ClassicSlotOf);
         classicDefaults.Chosen += (g, slot) => { SetClassicDefault(g, slot); _inventory.ClassicDefaultChanged(g); };
@@ -477,7 +477,7 @@ public partial class LauncherRoot : Control
             var title = new TitleScreen();
             title.Continued += () =>
             {
-                _audio.Confirm();
+                _audio.Start();
                 _titleShowing = false;
                 CreateTween().TweenProperty(_chrome, "modulate:a", 1f, 0.8f).SetDelay(0.3f);
                 // "Choose your character" waits for the title to go (it would otherwise sit under the title's logo).
@@ -542,7 +542,8 @@ public partial class LauncherRoot : Control
         _pages.Add(page);
     }
 
-    void GoTo(int index, bool instant = false)
+    /// <summary><paramref name="back"/>: a step back (Esc, B, the pad's cancel), which plays the cancel sound instead of the move.</summary>
+    void GoTo(int index, bool instant = false, bool back = false)
     {
         index = (index % _pages.Count + _pages.Count) % _pages.Count;
         // Over a game Home and Online have no place (LauncherRoot.Overlay.cs).
@@ -558,7 +559,11 @@ public partial class LauncherRoot : Control
         _nav.Select(index);
         _pad?.PageShown();
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
-        if (!instant) _audio.Move();
+        if (!instant)
+        {
+            if (back) _audio.Back();
+            else _audio.Move();
+        }
         if (page == _bosses) _bosses.Show(_world);
         if (page == _merchants) _merchants.Show(_world);
         if (page == _bonfires) _bonfires.Show(_world);

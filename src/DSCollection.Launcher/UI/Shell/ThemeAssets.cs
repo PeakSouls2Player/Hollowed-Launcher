@@ -9,7 +9,8 @@ namespace DSCollection.Launcher.UI.Shell;
 /// ships with the launcher: the player drops in (or MenuMusicImporter decodes music.wav from their own installs)
 ///   background.ogv  (Theora video, looped)   or   background.png / .jpg / .webp
 ///   music.ogg / .mp3 / .wav                  (looped)
-/// and themes\common\ui_move.wav, ui_confirm.wav, travel.wav to replace the built-in sounds.
+/// and themes\common\ui_move.wav, ui_confirm.wav, ui_back.wav, ui_start.wav (MenuSoundImporter decodes DS3's own) and
+/// travel.wav to replace the built-in sounds.
 /// Missing files fall back to the procedural backdrop and silence.
 /// </summary>
 public static class ThemeAssets
@@ -33,7 +34,7 @@ public static class ThemeAssets
                     "DSCollection themes. Per game folder (ds3, ds2, dsr):\r\n" +
                     "  background.ogv (Theora video, loops) or background.png/.jpg/.webp\r\n" +
                     "  music.ogg/.mp3/.wav (loops)\r\n" +
-                    "common\\: ui_move.wav, ui_confirm.wav, travel.wav replace the built-in sounds.\r\n" +
+                    "common\\: ui_move.wav, ui_confirm.wav, ui_back.wav, ui_start.wav, travel.wav replace the built-in sounds.\r\n" +
                     "Restart the launcher or switch worlds to pick up changes.\r\n");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

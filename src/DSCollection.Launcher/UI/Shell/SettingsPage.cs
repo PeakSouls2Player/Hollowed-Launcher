@@ -23,6 +23,8 @@ public partial class SettingsPage : Control
     public ClassicDefaults? ClassicCharacters { get; set; }
     /// <summary>The menu-music import behind Worlds' button and status lines. Set by the root before the page is added.</summary>
     public MenuMusicImports? MenuMusic { get; set; }
+    /// <summary>The menu-sound import behind Worlds' "Menu sounds" line. Set by the root before the page is added.</summary>
+    public MenuSoundImports? MenuSounds { get; set; }
 
     public SettingsPage(UiSettings ui, LauncherSettings settings)
     {
@@ -169,6 +171,7 @@ public partial class SettingsPage : Control
         };
         themes.AddChild(open);
         MenuMusicRows(themes);
+        MenuSoundRow(themes);
 
         var aboutBox = Section(right, "About");
         var text = Ui.Label($"Dark Souls Hollowed Collection {LauncherRoot.CollectionVersion}\nOne character across Dark Souls Remastered, Dark Souls II: Scholar of the First Sin and Dark Souls III.\nSettings: {LauncherSettings.DefaultDirectory}{(DSCollection.Core.Common.AppDataPaths.Warning is { } w ? $"\n{w}" : "")}", "DimLabel");
@@ -208,6 +211,7 @@ public partial class SettingsPage : Control
         import.Pressed += () =>
         {
             MenuMusic?.Start();
+            MenuSounds?.Start();
             RefreshButton();
         };
         if (MenuMusic is { } imports)
@@ -218,6 +222,28 @@ public partial class SettingsPage : Control
                 Refresh(r.Game);
                 // Posted before the run's task completes: look again once it has.
                 Callable.From(RefreshButton).CallDeferred();
+            };
+            imports.Changed += changed;
+            TreeExiting += () => imports.Changed -= changed;
+        }
+    }
+
+    /// <summary>
+    /// Worlds: the menu sounds' line, each file with its size or "built-in" (the synthesized chime), and the import's
+    /// status. The import button above runs this import too.
+    /// </summary>
+    void MenuSoundRow(VBoxContainer themes)
+    {
+        var line = Ui.Label("", "ItalicLabel");
+        line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        themes.AddChild(line);
+        void Refresh() => line.Text = MenuSoundImports.Describe(MenuSounds?.Last, ThemeAssets.Common);
+        Refresh();
+        if (MenuSounds is { } imports)
+        {
+            Action<DSCollection.Launcher.Model.Themes.MenuSoundResult> changed = _ =>
+            {
+                if (IsInstanceValid(this)) Refresh();
             };
             imports.Changed += changed;
             TreeExiting += () => imports.Changed -= changed;

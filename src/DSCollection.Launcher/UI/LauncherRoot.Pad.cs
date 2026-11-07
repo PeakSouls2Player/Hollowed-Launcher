@@ -111,8 +111,8 @@ public partial class LauncherRoot
     bool PadBack(InputEvent e)
     {
         if (!e.IsActionPressed("ui_cancel") || e is InputEventKey { Keycode: Key.Escape } && _inGame) return false;
-        if (_inGame) BackToGame();
-        else if (_pages[_page] != _home) GoTo(0);
+        if (_inGame) { _audio.Back(); BackToGame(); }
+        else if (_pages[_page] != _home) GoTo(0, back: true);
         else return false;
         return true;
     }

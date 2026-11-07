@@ -181,7 +181,7 @@ public sealed class MenuMusicImporter
     static string LastLine(string text) =>
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "";
 
-    static (int Exit, string Output) RunProcess(string exe, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct)
+    internal static (int Exit, string Output) RunProcess(string exe, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(exe)
         {
