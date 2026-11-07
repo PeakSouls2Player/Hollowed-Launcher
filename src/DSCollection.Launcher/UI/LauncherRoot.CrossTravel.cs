@@ -48,11 +48,33 @@ public partial class LauncherRoot
         _roster.Changed += () => Callable.From(() => PerfProbe.Timed("diag UpdateDestinations", UpdateDestinations)).CallDeferred(); // DIAGNOSTIC
     }
 
+    int _destinationsRun;
+
+    /// <summary>
+    /// Works the destinations out again on a worker: it reads each game's save (JourneySource), 20-25 ms that sat in a
+    /// start-up frame and in the frame after every save read. The roster's lit bonfires, the fallback, are taken here on
+    /// the main thread; the newest run wins.
+    /// </summary>
     void UpdateDestinations()
     {
-        _destinations = _settings.PlayMode == PlayMode.Classic ? []
-            : CrossGameDestinations.From(Tiers, LitForTravel);
-        if (_overlay?.ConnectedGame != null) _ = _overlay.SendStateAsync();
+        int run = ++_destinationsRun;
+        if (_settings.PlayMode == PlayMode.Classic)
+        {
+            _destinations = [];
+            if (_overlay?.ConnectedGame != null) _ = _overlay.SendStateAsync();
+            return;
+        }
+        var fallback = new[] { Game.Ds3, Game.Ds2, Game.Dsr }.ToDictionary(g => g, g => _roster.Of(g)?.Character.BonfiresLit);
+        var settings = _settings;
+        string directory = _characters.Directory;
+        _ = Task.Run(() => CrossGameDestinations.From(Tiers, game => LitForTravel(game, settings, directory, fallback.GetValueOrDefault(game))))
+            .ContinueWith(t => Callable.From(() =>
+            {
+                if (run != _destinationsRun || !IsInstanceValid(this)) return;
+                if (t.IsCompletedSuccessfully) _destinations = t.Result;
+                else GD.PushWarning($"Cross travel: the destinations could not be worked out ({t.Exception?.GetBaseException().Message})");
+                if (_overlay?.ConnectedGame != null) _ = _overlay.SendStateAsync();
+            }).CallDeferred());
     }
 
     /// <summary>
@@ -76,9 +98,11 @@ public partial class LauncherRoot
         }
     }
 
-    IReadOnlyCollection<int>? LitForTravel(Game game)
+    IReadOnlyCollection<int>? LitForTravel(Game game) => LitForTravel(game, _settings, _characters.Directory, _roster.Of(game)?.Character.BonfiresLit);
+
+    static IReadOnlyCollection<int>? LitForTravel(Game game, DSCollection.Launcher.Model.LauncherSettings settings, string directory, IReadOnlyCollection<int>? fromRoster)
     {
-        try { return JourneySource.Read(game, _settings, _characters.Directory)?.BonfiresLit ?? _roster.Of(game)?.Character.BonfiresLit; }
+        try { return JourneySource.Read(game, settings, directory)?.BonfiresLit ?? fromRoster; }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             GD.PushWarning($"Cross travel: {game}'s lit bonfires could not be read ({ex.Message})");
