@@ -65,6 +65,29 @@ public partial class PerfProbe : Node
     /// Diagnostic (DSC_PERF_SHAPE=1): forces each control's minimum size bottom-up (text shaped, containers measured) and
     /// notes every control whose own share took 3 ms or more, then the page's total.
     /// </summary>
+    public static void Strip(Control page)
+    {
+        if (!Enabled || page.Visible || System.Environment.GetEnvironmentVariable("DSC_PERF_STRIP") is not { Length: > 0 } list) return;
+        var classes = list.Split(',');
+        int removed = 0;
+        void Walk(Node node)
+        {
+            foreach (var child in node.GetChildren())
+            {
+                bool custom = child.GetType().Namespace?.StartsWith("DSCollection", StringComparison.Ordinal) == true;
+                if (classes.Contains(child.GetClass()) || classes.Contains(child.GetType().Name) || (custom && classes.Contains("custom")))
+                {
+                    node.RemoveChild(child);
+                    removed++;
+                }
+                else Walk(child);
+            }
+        }
+        Walk(page);
+        Note($"strip {page.GetType().Name}: {removed} nodes ({list})", 0);
+    }
+
+    /// <summary>Diagnostic (DSC_PERF_STRIP=ClassA,ClassB; "custom" = our own classes): takes those nodes out of a hidden page.</summary>
     public static void ProfileLayout(Control page)
     {
         if (!Enabled || System.Environment.GetEnvironmentVariable("DSC_PERF_SHAPE") != "1") return;
