@@ -87,6 +87,7 @@ public partial class PerfProbe : Node
         Walk(page, page.GetType().Name);
         Note($"layout {page.GetType().Name} TOTAL ({count} controls)", total.Elapsed.TotalMilliseconds);
         // Then each container's sort, top-down (sizes handed to the children, text re-wrapped at its width).
+        page.Size = page.GetViewport().GetVisibleRect().Size with { Y = page.GetViewport().GetVisibleRect().Size.Y - 60 };
         var sorts = Stopwatch.StartNew();
         void Sort(Node node, string path)
         {
@@ -99,6 +100,8 @@ public partial class PerfProbe : Node
             foreach (var child in node.GetChildren()) Sort(child, path + "/" + child.GetType().Name);
         }
         Sort(page, page.GetType().Name);
+        Note($"sort {page.GetType().Name} first pass at {page.Size}", sorts.Elapsed.TotalMilliseconds);
+        Sort(page, page.GetType().Name + " (2nd)");
         Note($"sort {page.GetType().Name} TOTAL", sorts.Elapsed.TotalMilliseconds);
     }
 
