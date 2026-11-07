@@ -270,7 +270,10 @@ public partial class LauncherRoot : Control
         AddPage(new DSCollection.Launcher.UI.Planner.PlannerPage(_roster));
 
         // Character > Respec: move the shared character's points between stats; every world gets them on its next Travel.
-        var respec = new DSCollection.Launcher.UI.Planner.RespecPage(new DSCollection.Launcher.Model.Stats.RespecService(_characters, _wiring.OneCharacter.IsGameRunning));
+        var respecService = new DSCollection.Launcher.Model.Stats.RespecService(_characters, _wiring.OneCharacter.IsGameRunning, GameProcesses.Running);
+        // The master is a large file: read ahead on a worker, so the page's first showing does not wait for it.
+        _ = Task.Run(respecService.Prepare);
+        var respec = new DSCollection.Launcher.UI.Planner.RespecPage(respecService);
         AddPage(respec);
         // Classic Mode has no shared character to respec: the page says so instead.
         _respecCover = ModeStyle.ClassicCover("Respec is for your shared character",
