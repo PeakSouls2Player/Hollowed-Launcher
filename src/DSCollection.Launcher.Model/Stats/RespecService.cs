@@ -19,12 +19,16 @@ public sealed class RespecService(CharacterStore store, Func<Game, bool> isGameR
     public RespecState Load()
     {
         LauncherCharacter? master;
-        try { master = store.Load(); }
+        var diagSw = System.Diagnostics.Stopwatch.StartNew(); // DIAGNOSTIC
+        try { master = store.Load(); DiagTimings = $"store.Load {diagSw.Elapsed.TotalMilliseconds:F1} ms"; }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
         { return new(null, $"The character file cannot be read ({ex.Message}). Restore it on the Saves page.", null); }
         if (master == null) return new(null, "No shared character yet. Travel to Lothric, create your character and choose them on Home; then their points can be moved here.", null);
-        return new(master, null, Blocked(master));
+        diagSw.Restart(); var blocked = Blocked(master); DiagTimings += $", Blocked {diagSw.Elapsed.TotalMilliseconds:F1} ms"; // DIAGNOSTIC
+        return new(master, null, blocked);
     }
+
+    public static string DiagTimings = ""; // DIAGNOSTIC
 
     string? Blocked(LauncherCharacter master)
     {
