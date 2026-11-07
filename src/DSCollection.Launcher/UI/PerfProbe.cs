@@ -247,7 +247,8 @@ public partial class PerfProbe : Node
     TimeSpan _sCpu;
     double _lastRoot = -1;
     readonly Dictionary<ulong, double> _lastSub = [];
-    readonly Dictionary<string, double> _subGpu = [];
+    readonly Dictionary<string, double> _subGpu = [], _subVisDraws = [], _subShadowDraws = [];
+    readonly Dictionary<string, int> _subFrames = [];
     List<SubViewport>? _steadySubs;
 
     void OnSteadyDraw()
@@ -270,6 +271,9 @@ public partial class PerfProbe : Node
             _sGpu += g;
             string key = $"{s.GetParent()?.GetParent()?.Name}/{s.GetParent()?.Name}";
             _subGpu[key] = _subGpu.GetValueOrDefault(key) + g;
+            _subVisDraws[key] = _subVisDraws.GetValueOrDefault(key) + RenderingServer.ViewportGetRenderInfo(rid, RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
+            _subShadowDraws[key] = _subShadowDraws.GetValueOrDefault(key) + RenderingServer.ViewportGetRenderInfo(rid, RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
+            _subFrames[key] = _subFrames.GetValueOrDefault(key) + 1;
         }
     }
 
@@ -298,7 +302,7 @@ public partial class PerfProbe : Node
         if (phase == "minimised") DisplayServer.WindowSetMode(DisplayServer.WindowMode.Minimized);
         _steadySubs = GetTree().Root.FindChildren("*", nameof(SubViewport), true, false).OfType<SubViewport>().ToList();
         foreach (var s in _steadySubs) RenderingServer.ViewportSetMeasureRenderTime(s.GetViewportRid(), true);
-        _ticks = _drawn = 0; _sGpu = _sRootGpu = _sMain = _draws = 0; _subGpu.Clear();
+        _ticks = _drawn = 0; _sGpu = _sRootGpu = _sMain = _draws = 0; _subGpu.Clear(); _subVisDraws.Clear(); _subShadowDraws.Clear(); _subFrames.Clear();
         _sCpu = Process.GetCurrentProcess().TotalProcessorTime;
         _sWall = Time.GetTicksUsec() / 1e6;
         _sEpoch = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -319,7 +323,8 @@ public partial class PerfProbe : Node
         double wall = Math.Max(Time.GetTicksUsec() / 1e6 - _sWall, 0.001);
         double cpu = (Process.GetCurrentProcess().TotalProcessorTime - _sCpu).TotalSeconds;
         int n = Math.Max(1, _drawn);
-        string views = string.Join(",", _subGpu.OrderByDescending(p => p.Value).Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Key}={p.Value / wall:F0}")));
+        string views = string.Join(",", _subGpu.OrderByDescending(p => p.Value).Select(p => string.Create(CultureInfo.InvariantCulture,
+            $"{p.Key}={p.Value / wall:F0}[{p.Value / Math.Max(1, _subFrames[p.Key]):F2}ms/f;draws v{_subVisDraws[p.Key] / Math.Max(1, _subFrames[p.Key]):F0}/s{_subShadowDraws[p.Key] / Math.Max(1, _subFrames[p.Key]):F0}]")));
         lock (Report) Report.Append(CultureInfo.InvariantCulture,
             $"steady\t{page}\t{phase}\tstart_epoch_ms={_sEpoch}\tend_epoch_ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}" +
             $"\tfps={_drawn / wall:F1}\tticks_per_s={_ticks / wall:F0}\tgpu_ms_frame={_sGpu / n:F2}\tgpu_ms_s={_sGpu / wall:F0}\troot_gpu_ms_s={_sRootGpu / wall:F0}" +
