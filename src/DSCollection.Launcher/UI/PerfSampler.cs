@@ -16,9 +16,9 @@ static class PerfSampler
     static readonly Dictionary<string, int> Leaf = new(), Inclusive = new(), LeafChains = new();
     static int _samples;
 
-    public static void Start()
+    public static void Start(string window = "1")
     {
-        if (!PerfProbe.Enabled || System.Environment.GetEnvironmentVariable("DSC_PERF_SAMPLE") != "1" || !OperatingSystem.IsWindows() || _running) return;
+        if (!PerfProbe.Enabled || System.Environment.GetEnvironmentVariable("DSC_PERF_SAMPLE") != window || !OperatingSystem.IsWindows() || _running) return;
         IntPtr main = OpenThread(0x0002 | 0x0008 | 0x0040 | 0x0010, false, GetCurrentThreadId());
         if (main == IntPtr.Zero) return;
         _running = true;

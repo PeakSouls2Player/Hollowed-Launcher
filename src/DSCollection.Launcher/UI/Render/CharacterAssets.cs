@@ -226,8 +226,30 @@ public static class CharacterAssets
                 notes.AddRange(one.Notes);
                 look ??= one.Look;
             }
-            return new AssembledCharacter(parts, notes, look);
+            var together = new AssembledCharacter(parts, notes, look);
+            PrepareTextures(together);
+            return together;
         }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Off the main thread, right after a model is loaded: decodes the textures the stage will draw it with (see
+    /// <see cref="PartMeshes.Prepare"/>), so showing it on the main thread only uploads them. Any failure leaves the
+    /// decoding to the main thread as before.
+    /// </summary>
+    public static void PrepareTextures(object? loaded)
+    {
+        try
+        {
+            switch (loaded)
+            {
+                case AssembledCharacter c: Meshes.Prepare(c.Parts.Select(p => (p.Model, p.Meshes))); break;
+                case PartModel p: Meshes.Prepare([(p, p.Meshes)]); break;
+                case BossModel b: Meshes.Prepare([(b.Part, b.Part.Meshes)]); break;
+                case CodexModelAssets.ItemModel i: Meshes.Prepare([(i.Part, i.Part.Meshes)]); break;
+            }
+        }
+        catch (Exception ex) { Godot.GD.PushWarning($"Model textures not prepared ahead: {ex.Message}"); }
     }
 
     /// <summary>A DSR item's own part (EquipParamWeapon / EquipParamProtector row), off the main thread; null without DSR's data.</summary>

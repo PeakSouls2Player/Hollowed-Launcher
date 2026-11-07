@@ -12,7 +12,8 @@ public sealed partial class PartMeshes
     // DS3 draws skin, hair and eyes from grey textures tinted by the character's colours (Appearance). The game's
     // shader brightens them somewhat; this factor matches its default look on our lighting.
     const float TintGain = 1.35f;
-    readonly Dictionary<string, Texture2D?> _textures = new();
+    // Read from loader threads too (Prepare skips what is already uploaded); written on the main thread only.
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, Texture2D?> _textures = new();
 
     /// <summary>One ArrayMesh with a surface per mesh, materials set. Null when nothing is visible.</summary>
     public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes, Appearance? look = null)
@@ -154,7 +155,7 @@ public sealed partial class PartMeshes
                 {
                     bool keep = eye && custom || cutout || veil;
                     var image = Decoded(model, a, normalMap: false, keepAlpha: keep);
-                    if (custom && keep) _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image));
+                    if (custom && keep && image != null) _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image));
                 }
                 if (!skin && !hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false);
                 if (info.Normal is string n && HasTangents(m.Tangents)) Decoded(model, n, normalMap: true, keepAlpha: false);
@@ -164,13 +165,23 @@ public sealed partial class PartMeshes
     Image? Decoded(PartModel model, string name, bool normalMap, bool keepAlpha)
     {
         string key = TextureKey(model, name, normalMap, keepAlpha);
+        // Already on the GPU (shown before): nothing to do; Texture takes it from its cache.
+        if (_textures.ContainsKey(key)) return null;
         if (_decoded.TryGetValue(key, out var done)) return done;
         var image = model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha) : null;
-        // Bounded: images nobody took (a newer character shown first) do not pile up.
-        if (_decoded.Count > 96) _decoded.Clear();
+        // Bounded: images nobody took (a newer model shown first, a preload never opened) do not pile up.
+        long size = image?.GetDataSize() ?? 0;
+        if (Interlocked.Add(ref _decodedBytes, size) > MaxDecodedBytes || _decoded.Count > 96)
+        {
+            _decoded.Clear();
+            Interlocked.Exchange(ref _decodedBytes, size);
+        }
         _decoded[key] = image;
         return image;
     }
+
+    long _decodedBytes;
+    const long MaxDecodedBytes = 192L << 20;
 
     Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
     {

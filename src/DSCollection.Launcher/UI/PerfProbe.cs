@@ -50,11 +50,11 @@ public partial class PerfProbe : Node
     {
         if (!Enabled) return;
         int processed = 0, pre = 0, post = 0;
-        void OnProcess() { if (processed++ < 3) Mark($"frame {processed} process_frame"); }
+        void OnProcess() { if (processed++ < 3) Mark($"frame {processed} process_frame"); if (processed == 2) { PerfSampler.Stop("frame 1 render end to frame 2"); PerfAllocations.Dump("first frame to frame 2"); } }
         void OnPre() { if (pre++ < 3) Mark($"frame {pre} render start"); }
-        void OnPost() { if (post++ < 3) Mark($"frame {post} render end"); }
+        void OnPost() { if (post++ < 3) Mark($"frame {post} render end nodes={Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)} objects={Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); if (post == 1) PerfSampler.Start("frame2"); }
         int physics = 0;
-        void OnPhysics() { if (physics++ < 2) Mark($"frame {physics} physics_frame"); }
+        void OnPhysics() { if (physics++ < 5) Mark($"frame {physics} physics_frame"); }
         tree.PhysicsFrame += OnPhysics;
         tree.ProcessFrame += OnProcess;
         RenderingServer.FramePreDraw += OnPre;
@@ -64,7 +64,7 @@ public partial class PerfProbe : Node
     /// <summary>The first physics steps: when the nodes' physics ran and when the deferred calls queued until then were done.</summary>
     public override void _PhysicsProcess(double delta)
     {
-        if (_physics++ >= 2) return;
+        if (_physics++ >= 5) return;
         int n = _physics;
         Mark($"frame {n} physics nodes");
         Callable.From(() => Mark($"frame {n} deferred queue drained")).CallDeferred();
