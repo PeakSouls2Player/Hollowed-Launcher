@@ -26,7 +26,7 @@ public partial class PerfProbe : Node
     {
         if (!Enabled) return;
         double now = Time.GetTicksUsec() / 1000.0;
-        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"mark\t{what}\t{now:F1}\t{now - _last:F1}\tws_mb={System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576}\tmanaged_mb={GC.GetTotalMemory(false) / 1048576}\n");
+        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"mark\t{what}\t{now:F1}\t{now - _last:F1}{Extra()}\n");
         _last = now;
     }
 
@@ -34,12 +34,43 @@ public partial class PerfProbe : Node
     public static void Note(string what, double ms)
     {
         if (!Enabled) return;
-        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"note\t{what}\t{Time.GetTicksUsec() / 1000.0:F1}\t{ms:F1}\tws_mb={System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576}\tmanaged_mb={GC.GetTotalMemory(false) / 1048576}\n");
+        lock (Report) Report.Append(CultureInfo.InvariantCulture, $"note\t{what}\t{Time.GetTicksUsec() / 1000.0:F1}\t{ms:F1}{Extra()}\n");
+    }
+
+    /// <summary>Memory, total GC pause so far, the thread pool's queue and threads, and which thread wrote the line.</summary>
+    static string Extra() => string.Create(CultureInfo.InvariantCulture,
+        $"\tws_mb={Process.GetCurrentProcess().WorkingSet64 / 1048576}\tmanaged_mb={GC.GetTotalMemory(false) / 1048576}" +
+        $"\tgc_pause_ms={GC.GetTotalPauseDuration().TotalMilliseconds:F0}\tgc2={GC.CollectionCount(2)}\ttp_pending={ThreadPool.PendingWorkItemCount}\ttp_threads={ThreadPool.ThreadCount}" +
+        $"\tthread={(System.Environment.CurrentManagedThreadId == MainThreadId ? "main" : System.Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture))}");
+
+    static readonly int MainThreadId = System.Environment.CurrentManagedThreadId;
+
+    /// <summary>Marks the engine's first frames: the tree's process step and the renderer's draw (start and end).</summary>
+    public static void HookFrames(SceneTree tree)
+    {
+        if (!Enabled) return;
+        int processed = 0, pre = 0, post = 0;
+        void OnProcess() { if (processed++ < 3) Mark($"frame {processed} process_frame"); }
+        void OnPre() { if (pre++ < 3) Mark($"frame {pre} render start"); }
+        void OnPost() { if (post++ < 3) Mark($"frame {post} render end"); }
+        tree.ProcessFrame += OnProcess;
+        RenderingServer.FramePreDraw += OnPre;
+        RenderingServer.FramePostDraw += OnPost;
+    }
+
+    /// <summary>Times a piece of main-thread work and notes it when it took at least <paramref name="minMs"/>.</summary>
+    public static void Timed(string what,System.Action work, double minMs = 0)
+    {
+        if (!Enabled) { work(); return; }
+        var sw = Stopwatch.StartNew();
+        work();
+        if (sw.Elapsed.TotalMilliseconds >= minMs) Note(what, sw.Elapsed.TotalMilliseconds);
     }
 
     public System.Action<string>? GoToPage;
     public string[] Pages = [];
     int _frames;
+    double _tick;
     readonly List<double> _ft = [];
     double _gpu, _cpuMain, _draws, _views;
     TimeSpan _procCpu;
@@ -68,6 +99,13 @@ public partial class PerfProbe : Node
     {
         if (_done) return;
         if (_frames++ == 0) Mark("first frame");
+        // Memory and pauses each second through the settle and the first page (where the working set grows).
+        if (delta > 0.05) Note($"long frame on {_current ?? "start"}", delta * 1000);
+        if (Time.GetTicksMsec() < 30000)
+        {
+            _tick += delta;
+            if (_tick >= 1) { _tick = 0; Note($"tick frames={_frames}", delta * 1000); }
+        }
         if (_current != null)
         {
             _ft.Add(delta * 1000);

@@ -339,6 +339,7 @@ public sealed partial class PartMeshes
         // through hundreds of Codex pages grew the launcher past 6 GB and Godot crashed allocating a DDS).
         if (_textures.Count > 200) _textures.Clear();
         Texture2D? tex = null;
+        var perfSw = System.Diagnostics.Stopwatch.StartNew();
         if (model.Textures.TryGetValue(name, out var dds))
         {
             var fitted = FitMips(dds);
@@ -381,6 +382,7 @@ public sealed partial class PartMeshes
             }
         }
         _textures[key] = tex;
+        if (perfSw.Elapsed.TotalMilliseconds >= 3) PerfProbe.Note($"texture {key} {tex?.GetWidth()}px", perfSw.Elapsed.TotalMilliseconds);
         return tex;
     }
 

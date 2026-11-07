@@ -335,12 +335,14 @@ public partial class CharacterView : SubViewportContainer
         SetStatus("Loading model…");
         AssembledCharacter? built = null;
         string? error = null;
+        var perfSw = System.Diagnostics.Stopwatch.StartNew();
         try { built = await CharacterAssets.AssembleAsync(draft, Pose, Presentation); }
         catch (Exception ex) { error = ex.Message; }
         if (generation != _generation || !IsInsideTree()) return;
+        PerfProbe.Note($"view {Name} assemble (await) {draft.Game}", perfSw.Elapsed.TotalMilliseconds);
         if (built != null)
         {
-            ShowCharacter(built);
+            PerfProbe.Timed($"view {Name} ShowCharacter main thread ({built.Parts.Count} parts)", () => ShowCharacter(built));
             Hollowing.Apply(_stage, Presentation, Hollowing.Of(draft.Character));
         }
         else ShowMannequin(error ?? CharacterAssets.Problem ?? "3D preview unavailable.");

@@ -52,9 +52,18 @@ public sealed class Roster
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var results = await Task.Run<(string stamp, List<(Game Game, (LoadedCharacter? Character, string? Problem) Result)> read)?>(() =>
         {
+            PerfProbe.Note("roster task started (queued)", sw.Elapsed.TotalMilliseconds);
+            var step = System.Diagnostics.Stopwatch.StartNew();
             string stamp = Stamp(classic);
+            PerfProbe.Note("roster stamp", step.Elapsed.TotalMilliseconds);
             if (onlyIfChanged && Loaded && stamp == _stamp) return null;
-            var read = GameInfo.All.Select(g => (g.Game, classic != null ? ReadClassic(g.Game, classic) : Read(g.Game))).ToList();
+            var read = GameInfo.All.Select(g =>
+            {
+                step.Restart();
+                var one = classic != null ? ReadClassic(g.Game, classic) : Read(g.Game);
+                PerfProbe.Note($"roster read {g.Game}", step.Elapsed.TotalMilliseconds);
+                return (g.Game, one);
+            }).ToList();
             return (stamp, read);
         });
         if (results is not { } r) { PerfProbe.Note("roster unchanged, not read", sw.Elapsed.TotalMilliseconds); return; }

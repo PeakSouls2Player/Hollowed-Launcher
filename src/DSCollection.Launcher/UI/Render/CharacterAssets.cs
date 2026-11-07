@@ -101,7 +101,8 @@ public static class CharacterAssets
         Problem = null;
         _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
         {
-            try { return new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { var made = new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); PerfProbe.Note("DS3 assembler built (background)", sw.Elapsed.TotalMilliseconds); return made; }
             catch (Exception ex)
             {
                 Problem = $"Could not read {Path.GetFileName(regulation)}: {ex.Message}";
