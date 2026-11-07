@@ -182,7 +182,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
         if (_service == null) return;
         var diagSw = System.Diagnostics.Stopwatch.StartNew(); // DIAGNOSTIC
         var state = _service.Load();
-        PerfProbe.Note($"diag respec Load ({DSCollection.Launcher.Model.Stats.RespecService.DiagTimings})", diagSw.Elapsed.TotalMilliseconds); // DIAGNOSTIC
+        PerfProbe.Note("diag respec Load", diagSw.Elapsed.TotalMilliseconds); // DIAGNOSTIC
         bool same = _master != null && state.Master != null && state.Master.Revision == _master.Revision && state.Master.LauncherPoints.Equals(_from);
         _master = state.Master;
         _blocked = state.Blocked;
