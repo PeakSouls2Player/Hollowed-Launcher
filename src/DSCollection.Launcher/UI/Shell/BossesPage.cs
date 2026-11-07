@@ -74,8 +74,9 @@ public partial class BossesPage : Control
         {
             if (IsVisibleInTree() && _pendingPreview is { } pending) { _pendingPreview = null; Preview(pending); }
         };
-        _roster.Changed += Rebuild;
-        Show(_game);
+        _roster.Changed += RebuildIfShown;
+        // Built hidden (the launcher's pages start hidden): its first showing calls Show.
+        if (Visible) Show(_game);
         // DSC_BOSS=<boss id> opens that lord's page at start (screenshots, like DSC_PAGE).
         // The world from ui.json may be applied after _Ready, so the lord is looked up in every game and its world shown.
         if (System.Environment.GetEnvironmentVariable("DSC_BOSS") is { Length: > 0 } open
@@ -123,7 +124,14 @@ public partial class BossesPage : Control
         GetTree().Quit();
     }
 
-    public override void _ExitTree() => _roster.Changed -= Rebuild;
+    public override void _ExitTree() => _roster.Changed -= RebuildIfShown;
+
+    /// <summary>
+    /// The saves were read again. Only the page on show redraws now: every showing (LauncherRoot.GoTo, the overlay) calls
+    /// Show, which rebuilds from the roster as it is then. Rebuilding the hidden page at start-up cost the second frame
+    /// ~13 ms.
+    /// </summary>
+    void RebuildIfShown() { if (Visible) Rebuild(); }
 
     public override void _UnhandledInput(InputEvent e)
     {

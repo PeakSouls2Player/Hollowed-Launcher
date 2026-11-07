@@ -124,7 +124,7 @@ public partial class MerchantsPage : Control
             if (IsVisibleInTree() && _pendingPreview is { } pending) { _pendingPreview = null; Preview(pending); }
             if (!IsVisibleInTree()) CloseDrawer(refocus: false, animate: false);
         };
-        _roster.Changed += Rebuild;
+        _roster.Changed += RebuildIfShown;
         InventoryData.Configure(_settings);
         InventoryData.Loaded += OnItemDataLoaded;
         LoadNames();
@@ -138,7 +138,8 @@ public partial class MerchantsPage : Control
             _includeLocked = f.IncludeLocked;
         }
         PaintFilterRows();
-        Show(_game);
+        // Built hidden (the launcher's pages start hidden): its first showing calls Show.
+        if (Visible) Show(_game);
         if (System.Environment.GetEnvironmentVariable("DSC_NPC_DRAWER") == "1")
             GetTree().CreateTimer(1.5).Timeout += () => OpenDrawer();
         // DSC_NPC=<merchant id> opens that merchant's page at start (screenshots, with DSC_PAGE=Merchants). The world
@@ -184,7 +185,7 @@ public partial class MerchantsPage : Control
 
     public override void _ExitTree()
     {
-        _roster.Changed -= Rebuild;
+        _roster.Changed -= RebuildIfShown;
         InventoryData.Loaded -= OnItemDataLoaded;
     }
 
@@ -213,6 +214,13 @@ public partial class MerchantsPage : Control
     }
 
     /// <summary>Item kinds and icons arrive with the inventory's catalogs: refresh what is on screen.</summary>
+    /// <summary>
+    /// The saves were read again. Only the page on show redraws now: every showing (LauncherRoot.GoTo, the overlay) calls
+    /// Show, which rebuilds from the roster as it is then. Rebuilding the hidden page at start-up cost the second frame
+    /// ~7 ms.
+    /// </summary>
+    void RebuildIfShown() { if (Visible) Rebuild(); }
+
     void OnItemDataLoaded()
     {
         if (_shown is { } shown) FillGlimpse(shown);
@@ -228,18 +236,24 @@ public partial class MerchantsPage : Control
         try { data = await CodexData.Shared(_settings); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
         if (data == null || !IsInstanceValid(this)) return;
-        var names = new Dictionary<(Game, ItemCategory, int), string>();
-        var any = new Dictionary<(Game, int), string>();
-        foreach (var e in data.GameText)
-            foreach (int id in e.Ids.Append(e.Id))
-            {
-                names.TryAdd((e.Game, e.Category, id), e.Name);
-                any.TryAdd((e.Game, id), e.Name);
-            }
+        // Tens of thousands of names: indexed on a worker (it took 14-17 ms of a start-up frame).
+        var (names, any) = await Task.Run(() =>
+        {
+            var names = new Dictionary<(Game, ItemCategory, int), string>();
+            var any = new Dictionary<(Game, int), string>();
+            foreach (var e in data.GameText)
+                foreach (int id in e.Ids.Append(e.Id))
+                {
+                    names.TryAdd((e.Game, e.Category, id), e.Name);
+                    any.TryAdd((e.Game, id), e.Name);
+                }
+            return (names, any);
+        });
+        if (!IsInstanceValid(this)) return;
         _names = names;
         _anyNames = any;
         if (!IsInsideTree()) return;
-        Rebuild();
+        RebuildIfShown();
         if (_shown is { } shown) { FillGlimpse(shown); FillQuickStats(shown); }
         if (_detail.Visible && _detailMerchant is { } m) FillShop(m);
     }
