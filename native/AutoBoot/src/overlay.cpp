@@ -2111,6 +2111,7 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
         return ok;
     };
     t.Report("start (%s, game window %p)", GameName(g_game), g_hwnd);
+    t.TakeShot("travel-00-arrival");  // where the boot put the character, before the test moves anything
     travel_tabs::ForceCrossModeForTest();
     const char* own = g_game == GameId::Dsr ? "dsr" : g_game == GameId::Ds2 ? "ds2" : "ds3";
     bool opened = false;
@@ -2175,6 +2176,70 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
     }
     snprintf(what, sizeof(what), "back on %s's own page the game has its input", own);
     check(WaitUntil([] { return !xinput::GameBlocked() && !gamegate::Closed(); }, 1500), what);
+
+    // [selftest] travel_pick_<this game> = <target game> <id>[,<id>...] (cross-travel acceptance runs): page to the
+    // target game's tab, move down its rows (the pad as only dscboot reads it) until the first wanted bonfire is
+    // selected, and confirm with A: the tabs send the real "travel" line, so the launcher makes the trip. Once per game
+    // and run folder (a marker beside the ini), so the arrival back in a game the chain started from does not pick
+    // again. The menu is left open for the trip; the report ends "RESULT PICK".
+    {
+        std::wstring key = std::wstring(L"travel_pick_") + (g_game == GameId::Dsr ? L"dsr" : g_game == GameId::Ds2 ? L"ds2" : L"ds3");
+        wchar_t buf[256] = {};
+        GetPrivateProfileStringW(L"selftest", key.c_str(), L"", buf, 256, SiblingPath(L"dscboot-local.ini").c_str());
+        std::string pick;
+        for (wchar_t* c = buf; *c; ++c) pick += static_cast<char>(*c);
+        std::wstring marker = SiblingPath((std::wstring(L"travel-pick-") + (key.c_str() + 12) + L".done").c_str());
+        if (!pick.empty() && GetFileAttributesW(marker.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            std::string target = pick.substr(0, pick.find(' '));
+            std::vector<int> ids;
+            for (size_t p = pick.find(' '); p != std::string::npos && p + 1 < pick.size();) {
+                size_t q = pick.find(',', p + 1);
+                ids.push_back(atoi(pick.substr(p + 1, q == std::string::npos ? std::string::npos : q - p - 1).c_str()));
+                p = q;
+            }
+            t.Report("pick: %s, wanted %s", target.c_str(), pick.c_str());
+            for (int i = 0; i < 3 && travel_tabs::PageGame() != target; i++) {
+                xinput::SetTestRealButtons(0x0200);  // RB
+                Sleep(200);
+                xinput::SetTestRealButtons(0);
+                Sleep(400);
+            }
+            snprintf(what, sizeof(what), "pick: RB reaches the %s page", target.c_str());
+            if (check(travel_tabs::PageGame() == target, what)) {
+                int found = -1;
+                std::string seen;
+                for (int step = 0; step < 40 && found < 0; step++) {
+                    xinput::SetTestRealButtons(0x0002);  // d-pad down: the next bonfire row
+                    Sleep(150);
+                    xinput::SetTestRealButtons(0);
+                    Sleep(250);
+                    int sel = travel_tabs::SelectedBonfire();
+                    if (seen.size() < 200) seen += std::to_string(sel) + " ";
+                    for (int id : ids)
+                        if (sel == id) found = id;
+                    if (step > 0 && seen.size() > 2 && sel < 0) break;
+                }
+                t.TakeShot("travel-pick-selected");
+                snprintf(what, sizeof(what), "pick: a wanted %s bonfire is on its page and selected", target.c_str());
+                if (!check(found >= 0, what)) {
+                    t.Report("pick: rows selected while moving down: %s", seen.c_str());
+                } else {
+                    HANDLE h = CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+                    xinput::SetTestRealButtons(0x1000);  // A: travel
+                    Sleep(200);
+                    xinput::SetTestRealButtons(0);
+                    t.Report("pick: A on %s bonfire %d: the tabs send \"travel %s %d\"; the launcher makes the trip", target.c_str(),
+                             found, target.c_str(), found);
+                    t.Report("RESULT PICK %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
+                    t.Finish();
+                    return 0;
+                }
+            }
+        } else if (!pick.empty()) {
+            t.Report("pick: %s already done in this run (marker); the menu is closed instead", pick.c_str());
+        }
+    }
     // B on the game's own page closes its menu (the game reads it; a press or two, as the game wants).
     // DSR: Q, its back key, as a real key event (its world ignores the fake pad).
     for (int i = 0; i < 3 && entry::TravelMenuOpen(); i++) {

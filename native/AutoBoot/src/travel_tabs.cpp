@@ -143,6 +143,8 @@ bool SelfTestWanted() {
     return false;
 }
 
+int SelectedBonfire() { return g_tabs ? g_tabs->Selected() : -1; }
+
 void ForceCrossModeForTest() {
     if (g_session.crossMode) return;
     g_session.crossMode = true;

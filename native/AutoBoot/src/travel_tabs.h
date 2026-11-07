@@ -35,6 +35,8 @@ bool Showing();
 bool SwallowKey(int vk);
 // The page shown ("dsr", "ds2", "ds3"). Any thread (for the self-test).
 std::string PageGame();
+// The bonfire id selected on another game's page, -1 when none. Read only, any thread (for the self-test's pick).
+int SelectedBonfire();
 
 // The travel self-test ([selftest] travel = 1 in dscboot-local.ini or dscboot.ini; overlay.cpp TravelTabsSelfTest).
 bool SelfTestWanted();
