@@ -110,6 +110,7 @@ public partial class LauncherRoot : Control
     {
         PerfProbe.Mark("root _Ready");
         PerfAllocations.Start();
+        PerfProbe.TimeContinuations();
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = LauncherTheme.Create();
         AppIcon.Apply();

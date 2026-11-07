@@ -46,7 +46,39 @@ public partial class PerfProbe : Node
 
     static readonly int MainThreadId = System.Environment.CurrentManagedThreadId;
 
-    /// <summary>Marks the engine's first frames: the tree's process step and the renderer's draw (start and end).</summary>
+    /// <summary>
+    /// Perf runs (DSC_PERF_CONTINUATIONS=1): every await continuation that resumes on the main thread is timed and noted
+    /// with its async method when it took 3 ms or more. Call on the main thread once Godot's context is in place.
+    /// </summary>
+    public static void TimeContinuations()
+    {
+        if (!Enabled || System.Environment.GetEnvironmentVariable("DSC_PERF_CONTINUATIONS") != "1") return;
+        if (SynchronizationContext.Current is { } inner and not TimedContext) SynchronizationContext.SetSynchronizationContext(new TimedContext(inner));
+    }
+
+    sealed class TimedContext(SynchronizationContext inner) : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => inner.Post(s =>
+        {
+            var sw = Stopwatch.StartNew();
+            d(s);
+            if (sw.Elapsed.TotalMilliseconds >= 3) Note($"continuation {Describe(d, s)}", sw.Elapsed.TotalMilliseconds);
+        }, state);
+
+        public override void Send(SendOrPostCallback d, object? state) => inner.Send(d, state);
+        public override SynchronizationContext CreateCopy() => this;
+
+        static string Describe(SendOrPostCallback d, object? state)
+        {
+            // An await's continuation: the state is the MoveNext delegate, whose target is the state machine's box.
+            var target = (state as System.Delegate)?.Target ?? d.Target;
+            var type = target?.GetType();
+            if (type is { IsGenericType: true } && type.GetGenericArguments() is { Length: > 0 } args) type = args[^1];
+            return type == null ? d.Method.Name : $"{type.DeclaringType?.Name}.{type.Name}";
+        }
+    }
+
+    /// <summary>Marks the engine's first frames:the tree's process step and the renderer's draw (start and end).</summary>
     public static void HookFrames(SceneTree tree)
     {
         if (!Enabled) return;
