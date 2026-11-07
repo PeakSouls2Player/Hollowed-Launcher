@@ -1,4 +1,5 @@
 using DSCollection.Core.Model;
+using DSCollection.Launcher.Model.Journey;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
@@ -24,7 +25,7 @@ public partial class HomePage
     Control _continue = null!;
     Button _continueButton = null!;
     TextureRect _continuePicture = null!;
-    Label _continuePlace = null!, _continueWhen = null!;
+    Label _continueCaption = null!, _continuePlace = null!, _continueWhen = null!, _continueChevron = null!;
     Game? _continueGame;
 
     Control BuildContinue()
@@ -59,11 +60,15 @@ public partial class HomePage
         lines.MouseFilter = MouseFilterEnum.Ignore;
         lines.Alignment = BoxContainer.AlignmentMode.Center;
         lines.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var caption = Ui.Label("CONTINUE", "Caption");
-        caption.AddThemeColorOverride("font_color", LauncherTheme.Accent);
-        lines.AddChild(caption);
+        // The realm rides in the small caption ("CONTINUE  ·  LORDRAN"), so the bonfire gets the whole line under it.
+        _continueCaption = Ui.Label("CONTINUE", "Caption");
+        _continueCaption.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+        lines.AddChild(_continueCaption);
         _continuePlace = Ui.Label("", "BodyLabel");
         _continuePlace.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        // Two lines at most, for a name too long even for the widest card (none of the three tables has one today).
+        _continuePlace.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _continuePlace.MaxLinesVisible = 2;
         _continuePlace.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         lines.AddChild(_continuePlace);
         _continueWhen = Ui.Label("", "ItalicLabel");
@@ -72,7 +77,7 @@ public partial class HomePage
         foreach (var l in lines.GetChildren().OfType<Control>()) l.MouseFilter = MouseFilterEnum.Ignore;
         row.AddChild(lines);
 
-        var chevron = Ui.Label("›", "TitleLabel");
+        var chevron = _continueChevron = Ui.Label("›", "TitleLabel");
         chevron.AddThemeColorOverride("font_color", LauncherTheme.AccentDim);
         chevron.MouseFilter = MouseFilterEnum.Ignore;
         chevron.VerticalAlignment = VerticalAlignment.Center;
@@ -127,7 +132,9 @@ public partial class HomePage
         }
         _continue.Visible = true;
         var realm = WorldStyle.For(offer.Game).Realm;
-        _continuePlace.Text = offer.Place is { Length: > 0 } place ? $"{realm}  ·  {place}" : realm;
+        _continueCaption.Text = offer.Place is { Length: > 0 } ? $"CONTINUE  ·  {realm.ToUpperInvariant()}" : "CONTINUE";
+        _continuePlace.Text = offer.Place is { Length: > 0 } place ? place : realm;
+        FitContinueCard();
         _continueWhen.Text = $"Last played {offer.When}";
         _continuePicture.Texture = offer.Picture ?? ThemePicture(offer.Game);
         _continueButton.TooltipText = $"Travel to {realm}, back where the character quit";
@@ -150,6 +157,20 @@ public partial class HomePage
         _continueButton.FocusNeighborTop = _travel.GetPath();
         _continueButton.FocusNeighborBottom = first.GetPath();
         first.FocusNeighborTop = (shown ? _continueButton : worlds[^1]).GetPath();
+    }
+
+    // The card's size for its text (ContinueCardFit): 400 x 84, wider for a long bonfire name, a second line past 520.
+    void FitContinueCard()
+    {
+        static float Measure(Label l, string text) =>
+            l.GetThemeFont("font").GetStringSize(text, HorizontalAlignment.Left, -1, l.GetThemeFontSize("font_size")).X;
+        float text = Mathf.Max(Measure(_continuePlace, _continuePlace.Text), Measure(_continueCaption, _continueCaption.Text));
+        // Padding 8 + picture 120 + gap 16, the text, gap 16 + chevron + padding 8, and a few pixels of slack.
+        float around = 8 + 120 + 16 + 16 + Measure(_continueChevron, "›") + 8 + 4;
+        float line = _continuePlace.GetThemeFont("font").GetHeight(_continuePlace.GetThemeFontSize("font_size"));
+        var fit = ContinueCardFit.For(text, around, line);
+        _continueButton.CustomMinimumSize = new Vector2(fit.Width, fit.Height);
+        _continueButton.Size = _continueButton.CustomMinimumSize;
     }
 
     bool ContinueFocused(Control? focus) => focus != null && focus == _continueButton;

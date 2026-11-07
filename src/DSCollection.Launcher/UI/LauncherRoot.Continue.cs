@@ -37,6 +37,9 @@ public partial class LauncherRoot
         // the Continue boots (the shared one, as the Travel's warp and loading screen), not the roster's first slot.
         var (place, picture) = point.Game == Game.Ds3 ? TravelPlace(Game.Ds3)
             : (ContinuePoint.BonfireName(point.Game, SharedLastBonfire(point.Game), JourneyAtlas.Default), null);
+        // DSC_PREVIEW_CONTINUE_PLACE=<name> shows that bonfire name on the card (screenshots of the long names).
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_CONTINUE_PLACE") is { Length: > 0 } forced)
+            place = forced;
         return new ContinueOffer(point.Game, place, ContinuePoint.Ago(point.At, DateTimeOffset.Now), picture);
     }
 }
