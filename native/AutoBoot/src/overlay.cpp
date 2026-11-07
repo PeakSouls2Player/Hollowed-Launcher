@@ -1778,12 +1778,162 @@ static bool DsrKey(selftest::Session& t, WORD vk, DWORD holdMs = 100) {
     return false;
 }
 
-// DSR: E at the bonfire until its menu (FrpgMenuDlgTalk) runs. Firelink's warp spawn point is out of the bonfire's
-// reach, about 2 m away with the fire behind the character on the left (travel runs 2026-11-05: no "Rest" prompt).
-// Between tries: a step back toward the camera (S, 0.4 s; run 07:38 left the fire level with the character, 1.5 m to
-// its side), then short steps left (A, 0.12 s each; one 0.3 s step went past it). Up to six tries.
+// DSR: two movement keys held together as real key events (a diagonal, camera-relative), under DsrKey's gate.
+static bool DsrChord(selftest::Session& t, WORD vk1, WORD vk2, DWORD holdMs) {
+    if (!vk2) return DsrKey(t, vk1, holdMs);
+    if (g_dsrStopped) return false;
+    auto gateOpen = [] {
+        HWND fg = embed::RealForegroundWindow();
+        return fg && GetAncestor(fg, GA_ROOT) == GetAncestor(g_hwnd, GA_ROOT) && NobodyAtThePc();
+    };
+    if (!gateOpen() && !WaitUntil(gateOpen, 40000)) {
+        g_dsrStopped = true;
+        t.Report("dsr: STOPPED: keys 0x%02x+0x%02x could not be sent as real keys in 40 s (DSR not in front, or someone at the PC)", vk1, vk2);
+        return false;
+    }
+    embed::ActivateQuietly(g_hwnd, "selftest key");
+    INPUT in[2] = {};
+    const WORD vks[2] = {vk1, vk2};
+    for (int k = 0; k < 2; k++) {
+        in[k].type = INPUT_KEYBOARD;
+        in[k].ki.wVk = vks[k];
+        in[k].ki.wScan = static_cast<WORD>(MapVirtualKeyW(vks[k], MAPVK_VK_TO_VSC));
+    }
+    SendInput(2, in, sizeof(INPUT));
+    Sleep(holdMs);
+    for (auto& i : in) i.ki.dwFlags |= KEYEVENTF_KEYUP;
+    SendInput(2, in, sizeof(INPUT));
+    realinput::OwnSend();
+    Sleep(200);
+    Log("overlay: selftest keys 0x%02x+0x%02x: sent as key events (held %lu ms)", vk1, vk2, holdMs);
+    return true;
+}
+
+// The interact key, then up to waitMs for the bonfire's talk menu (FrpgMenuDlgTalk) to run. E: the game's own prompt
+// reads "E: Rest at bonfire" (run 6, 2026-11-07, shot travel-dsr-nav-at-fire, 1 m from Firelink's fire); Q is only
+// the fallback. The earlier blind runs never stood in the prompt's range. Diagnostics: FrpgMenuDlgMapAction and
+// FrpgEventConditionTalk (probe classes via [launcher_entry] dsr_probe) are logged before the key; neither tracks the
+// prompt (MapAction ran always in one run and never in the next; ConditionTalk never ran).
+static bool DsrTryRest(selftest::Session& t, DWORD waitMs, bool& sent) {
+    static bool promptShot = false;
+    bool prompt = ClassBusy("FrpgMenuDlgMapAction", 600);
+    bool talkCond = ClassBusy("FrpgEventConditionTalk", 300);
+    Log("overlay: selftest dsr: before interact: FrpgMenuDlgMapAction %s, FrpgEventConditionTalk %s (calls %llu / %llu)",
+        prompt ? "busy" : "quiet", talkCond ? "busy" : "quiet", (unsigned long long)entry::ClassCalls("FrpgMenuDlgMapAction"),
+        (unsigned long long)entry::ClassCalls("FrpgEventConditionTalk"));
+    if (prompt && !promptShot) {
+        promptShot = true;
+        t.TakeShot("travel-dsr-prompt");
+        t.Report("dsr: action prompt dialog (FrpgMenuDlgMapAction) busy at the fire");
+    }
+    sent = DsrKey(t, 'E');
+    if (sent && WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, waitMs)) {
+        t.Report("dsr: E opened the bonfire menu");
+        return true;
+    }
+    if (!sent) return false;
+    sent = DsrKey(t, 'Q');
+    if (sent && WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, waitMs)) {
+        t.Report("dsr: Q opened the bonfire menu (E did not)");
+        return true;
+    }
+    return false;
+}
+
+// DSR: walk to the bonfire's talk host by measurement, face it, interact. The "Rest at bonfire" prompt shows only within
+// about 1.2 m of the fire and facing it; the blind key routes below never got there (travel runs 2026-11-05/06). The
+// player's position is the minimap's live one, which is in the MSB's frame (after the warp it read Firelink's restart
+// point 00 within 0.15 m, 2026-11-07). The host is Firelink's from its MSB (m10_02_00_00: c1000_0000, entity 1020960,
+// 0.5 m above the fire o0200 / bonfire 1021960). Camera-relative keys are mapped to world directions by tapping W and D
+// and reading how the player moved; then steps in the nearest of 8 directions until within 1.2 m, a short tap toward it
+// to face it, and DsrTryRest. Returns false (the blind route follows) when the position is unreadable or the player is
+// not near Firelink's fire. Run 7, 2026-11-07: sat down in 6 steps, travel self-test 11/11.
+static bool SitDsrMeasured(selftest::Session& t) {
+    float host[3], dist = 0, p0[3], p1[3];
+    const float firelink[3] = {-51.80f, -60.10f, 55.70f};
+    float pl[3];
+    if (!minimap::LastPosition(pl)) {
+        t.Report("dsr: nav: the player's position is unreadable; blind route");
+        return false;
+    }
+    host[0] = firelink[0], host[1] = firelink[1], host[2] = firelink[2];
+    dist = std::sqrt((host[0] - pl[0]) * (host[0] - pl[0]) + (host[2] - pl[2]) * (host[2] - pl[2]));
+    t.Report("dsr: nav: player at %.2f, %.2f, %.2f; Firelink's talk host (MSB) %.2f m away", pl[0], pl[1], pl[2], dist);
+    if (dist > 10.0f) {
+        t.Report("dsr: nav: the player is not near Firelink's fire in the MSB's frame (or another bonfire); blind route");
+        return false;
+    }
+    auto measure = [&](WORD vk, float out[2]) {
+        if (!minimap::LastPosition(p0) || !DsrKey(t, vk, 150)) return false;
+        Sleep(500);
+        if (!minimap::LastPosition(p1)) return false;
+        float dx = p1[0] - p0[0], dz = p1[2] - p0[2], l = std::sqrt(dx * dx + dz * dz);
+        if (l < 0.05f) return false;
+        out[0] = dx / l, out[1] = dz / l;
+        return true;
+    };
+    float fwd[2], right[2];
+    if (!measure('W', fwd) || !measure('D', right)) {
+        t.Report("dsr: nav: W / D did not move the player measurably; blind route");
+        return false;
+    }
+    Log("overlay: selftest dsr nav: camera forward %.2f,%.2f right %.2f,%.2f (world x,z)", fwd[0], fwd[1], right[0], right[1]);
+    const WORD dirs[8][2] = {{'W', 0}, {'W', 'D'}, {'D', 0}, {'D', 'S'}, {'S', 0}, {'S', 'A'}, {'A', 0}, {'A', 'W'}};
+    const float a[8] = {1, 0.707f, 0, -0.707f, -1, -0.707f, 0, 0.707f}, b[8] = {0, 0.707f, 1, 0.707f, 0, -0.707f, -1, -0.707f};
+    auto best = [&](float dx, float dz) {
+        int k = 0;
+        float bestDot = -2;
+        for (int i = 0; i < 8; i++) {
+            float vx = a[i] * fwd[0] + b[i] * right[0], vz = a[i] * fwd[1] + b[i] * right[1];
+            float l = std::sqrt(vx * vx + vz * vz);
+            float dot = l > 0 ? (vx * dx + vz * dz) / l : -2;
+            if (dot > bestDot) bestDot = dot, k = i;
+        }
+        return k;
+    };
+    bool sent = false;
+    for (int step = 0; step < 14 && !ShuttingDown(); step++) {
+        float p[3];
+        if (!minimap::LastPosition(p)) return false;
+        float dx = host[0] - p[0], dz = host[2] - p[2], d = std::sqrt(dx * dx + dz * dz);
+        int k = best(dx / std::max(d, 0.01f), dz / std::max(d, 0.01f));
+        Log("overlay: selftest dsr nav: step %d: %.2f m to the host; key %c%c", step, d, static_cast<char>(dirs[k][0]),
+            dirs[k][1] ? static_cast<char>(dirs[k][1]) : ' ');
+        if (d <= 1.2f) {
+            if (!DsrChord(t, dirs[k][0], dirs[k][1], 60)) return false;  // face it
+            Sleep(400);
+            t.TakeShot("travel-dsr-nav-at-fire");
+            if (DsrTryRest(t, 3000, sent)) {
+                t.Report("dsr: nav: sat down at the bonfire (%.2f m from the host)", d);
+                Sleep(800);
+                return true;
+            }
+            if (!sent) return false;
+            t.TakeShot("travel-dsr-nav-after-keys");  // sat down but the menu went unseen, or nothing happened
+            // Not answered: back off a little and come in again from a slightly different angle.
+            if (!DsrChord(t, dirs[(k + 4) % 8][0], dirs[(k + 4) % 8][1], 150)) return false;
+            Sleep(500);
+            continue;
+        }
+        DWORD hold = static_cast<DWORD>(std::min(400.0f, std::max(80.0f, (d - 0.8f) * 180.0f)));
+        if (!DsrChord(t, dirs[k][0], dirs[k][1], hold)) return false;
+        Sleep(450);
+    }
+    t.Report("dsr: nav: no bonfire menu after 14 measured steps");
+    t.TakeShot("travel-dsr-nav-end");
+    return false;
+}
+
+// DSR: sit at the bonfire. The measured route first; when it cannot run (another bonfire, no position), the blind
+// route: E at the warp spawn point, then a step back toward the camera (S, 0.4 s) and short steps left (A, 0.12 s each),
+// up to six positions, and at each one after the first the character turned to the 8 camera-relative directions with
+// a short tap (two keys for the diagonals) and E tried after each.
 static bool SitDsr(selftest::Session& t) {
+    if (SitDsrMeasured(t)) return true;
+    if (g_dsrStopped) return false;
     const WORD steps[6][2] = {{0, 0}, {'S', 400}, {'A', 120}, {'A', 120}, {'A', 120}, {'A', 120}};
+    const WORD dirs[8][2] = {{'W', 0}, {'W', 'D'}, {'D', 0}, {'D', 'S'}, {'S', 0}, {'S', 'A'}, {'A', 0}, {'A', 'W'}};
+    bool sent = false;
     for (int i = 0; i < 6 && !ShuttingDown(); i++) {
         if (steps[i][0]) {
             if (!DsrKey(t, steps[i][0], steps[i][1])) return false;
@@ -1792,14 +1942,29 @@ static bool SitDsr(selftest::Session& t) {
             snprintf(shot, sizeof(shot), "travel-dsr-step-%d", i);
             t.TakeShot(shot);
         }
-        if (!DsrKey(t, 'E')) return false;  // rest at the bonfire
-        if (WaitUntil([] { return ClassBusy("FrpgMenuDlgTalk", 400); }, 4000)) {
+        if (DsrTryRest(t, i == 0 ? 4000 : 2500, sent)) {
             t.Report("dsr: sat down at the bonfire on try %d", i + 1);
             Sleep(800);
             return true;
         }
+        if (!sent) return false;
+        if (i == 0) continue;  // the warp spawn point: too far for any facing
+        for (int d = 0; d < 8 && !ShuttingDown(); d++) {
+            if (!DsrChord(t, dirs[d][0], dirs[d][1], 90)) return false;
+            Sleep(350);
+            if (DsrTryRest(t, 2500, sent)) {
+                char shot[40];
+                snprintf(shot, sizeof(shot), "travel-dsr-faced-%d-%d", i, d);
+                t.TakeShot(shot);
+                t.Report("dsr: sat down at the bonfire at position %d, facing %c%c", i + 1, static_cast<char>(dirs[d][0]),
+                         dirs[d][1] ? static_cast<char>(dirs[d][1]) : ' ');
+                Sleep(800);
+                return true;
+            }
+            if (!sent) return false;
+        }
     }
-    t.Report("dsr: no bonfire menu after six tries stepping toward the fire (FrpgMenuDlgTalk quiet)");
+    t.Report("dsr: no bonfire menu after six positions, each with 8 facings (FrpgMenuDlgTalk quiet)");
     return false;
 }
 
