@@ -10,6 +10,7 @@ public partial class Backdrop
 
     public static async void CoverCheck(Node any)
     {
+        DiagCoverOff = System.Environment.GetEnvironmentVariable("DSC_DIAG_COVER") == "off";
         if (System.Environment.GetEnvironmentVariable("DSC_DIAG_COVER_CHECK") is not { Length: > 0 } dir) return;
         System.IO.Directory.CreateDirectory(dir);
         var log = new System.Text.StringBuilder();
