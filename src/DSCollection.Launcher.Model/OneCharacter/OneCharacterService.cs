@@ -378,8 +378,6 @@ public sealed class OneCharacterService
 
     static bool DefaultIsRunning(Game game)
     {
-        var ps = System.Diagnostics.Process.GetProcessesByName(Core.Launch.GameProcesses.ProcessName(game));
-        foreach (var p in ps) p.Dispose();
-        return ps.Length > 0;
+        return Core.Launch.GameProcesses.IsRunning(game);
     }
 }

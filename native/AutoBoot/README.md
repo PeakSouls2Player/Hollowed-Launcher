@@ -1,6 +1,6 @@
 # dscboot.dll
 
-This DLL is loaded by `DSCollection.Core.Launch.GameBooter` into DSR, DS2 SotFS or DS3 right after the game starts. It removes the DS3 logos and presses through the title screen and Continue until the character is in the world. Design and evidence: [`docs/research/autoboot.md`](../../docs/research/autoboot.md).
+This DLL is loaded by `DSCollection.Core.Launch.GameBooter` into DSR, DS2 SotFS or DS3 right after the game starts. It removes the logos (DS3, and by static analysis DSR and DS2) and presses through the title screen and Continue until the character is in the world. Design and evidence: [`docs/research/autoboot.md`](../../docs/research/autoboot.md).
 
 ## Build
 
@@ -26,7 +26,7 @@ The launcher writes this file next to the DLL (`AutoBootSettings.ToIni`). You ca
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | 1 | 0 = do nothing |
-| `skip_logos` | 1 | DS3 logo patch |
+| `skip_logos` | 1 | logo patch (`ds3-nologo`, `dsr-nologo`, `ds2-nologo`; `src/games.cpp`) |
 | `autoload` | 1 | press through title and Continue |
 | `input` | auto | `auto`, `xinput` (fake pad) or `keyboard` (SendInput, only while the game has focus) |
 | `buttons` | `A` (DS2: `START,A`) | pad buttons pressed in turn |
@@ -91,7 +91,7 @@ Addresses and what is still unverified: [`docs/research/ds3-casts.md`](../../doc
 
 ## Smoke tests
 
-`test/fakegame.cpp` is a fake `DarkSoulsIII.exe`: it plants the DS3 patterns, polls XInput like a game, and walks title → menu → loading → world. Build it next to the DLL and run it under Wine or Windows. Exit code 0 means the DLL drove it into the world and patched the logo site.
+`test/fakegame.cpp` is a fake `DarkSoulsIII.exe`: it plants the DS3 patterns, polls XInput like a game, and walks title → menu → loading → world. Build it next to the DLL and run it under Wine or Windows. Exit code 0 means the DLL drove it into the world and patched exactly one logo site, the one of the game it took the host for (named `DarkSoulsRemastered.exe` or `[selftest] fake_game = dsr / ds2` for the DSR and DS2 sites; `FAKE_HIDDEN=1` keeps the window off the screen).
 
 `test/fakeds3_casts.cpp` is a fake `DarkSoulsIII.exe` for `[casts]`: player data, PlayerGameData and an attunement
 block, then a script (cast Soul Arrow until empty, switch to Heal, rest, die, raise ATN). Exit code 0 = all checks pass (the script's 10, plus 3 on the key records: arrows extended, W/F3 not, the E0 scan record). Arguments: `twocopies` adds a stale identical copy of the block (FP untouched until the live copy switches, then only it counts); `selftest` also turns on `self_test`, starts on a loading card (loading flag on) and checks the report

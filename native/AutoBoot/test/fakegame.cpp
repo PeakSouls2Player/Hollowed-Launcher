@@ -93,13 +93,20 @@ static uint8_t g_code[256] = {
     0xc7, 0x44, 0x24, 0x20, 0x01, 0x00, 0x00, 0x00,
     0xcc, 0xcc, 0xcc, 0xcc,
     // DSR WorldChrManImp (offset 120): 48 8b 0d rel32 0f 28 f1 48 85 c9 74 xx 48 89 7c; PlayerIns at +0x68.
-    // Copy the exe to DarkSoulsRemastered.exe to test the DSR flow (no loading flag, no logo patch).
+    // Copy the exe to DarkSoulsRemastered.exe to test the DSR flow (no loading flag; the DSR logo site below).
     0x48, 0x8b, 0x0d, 0, 0, 0, 0, 0x0f, 0x28, 0xf1, 0x48, 0x85, 0xc9, 0x74, 0x05, 0x48, 0x89, 0x7c,
     0xcc, 0xcc,
     // DS2 GameManagerImp (offset 140, [selftest] fake_game = ds2): 48 8b 35 rel32 48 8b e9 48 85 f6; the player at +0xD0.
     0x48, 0x8b, 0x35, 0, 0, 0, 0, 0x48, 0x8b, 0xe9, 0x48, 0x85, 0xf6, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
     // DS2 LoadState (offset 160): 48 89 05 rel32 b0 01 48 83 c4 28; + 0x11C = 1 while loading.
     0x48, 0x89, 0x05, 0, 0, 0, 0, 0xb0, 0x01, 0x48, 0x83, 0xc4, 0x28,
+    0xcc, 0xcc, 0xcc,
+    // DSR logo site (offset 176, dsr-nologo): test al,al; je; mov edx,1 (offset 180); lea ecx,[rdx+3Bh]; call; mov [rbx+10h],4
+    0x84, 0xc0, 0x74, 0x14, 0xba, 0x01, 0x00, 0x00, 0x00, 0x8d, 0x4a, 0x3b, 0xe8, 5, 6, 7, 8,
+    0xc7, 0x43, 0x10, 0x04, 0x00, 0x00, 0x00,
+    0xcc, 0xcc, 0xcc, 0xcc,
+    // DS2 logo site (offset 204, ds2-nologo): xor eax,eax; cmp [rip],al; mov byte [rip],1; setne al (offset 219); mov [rcx+10h],eax
+    0x33, 0xc0, 0x38, 0x05, 1, 2, 3, 4, 0xc6, 0x05, 1, 2, 3, 4, 0x01, 0x0f, 0x95, 0xc0, 0x89, 0x41, 0x10,
 };
 static uint8_t g_ds2GameObj[0x100];   // + 0xD0 = the player
 static uint8_t g_ds2LoadObj[0x200];   // + 0x11C = 1 while loading
@@ -275,8 +282,13 @@ int main() {
         if (phase == World && GetTickCount64() - loadStart > worldMs) break;
         Sleep(16);
     }
-    // Only the real site is patched; the look-alike at 88 keeps its call.
-    bool patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0 && g_code[88] == 0xe8;
+    // Only the real site of the game the DLL takes this host for is patched; the DS3 look-alike at 88 keeps its call.
+    bool ds3Patched = g_code[60] == 0x48 && g_code[61] == 0x31 && g_code[62] == 0xC0;
+    bool dsrPatched = g_code[180] == 0xba && g_code[181] == 0x00 && g_code[176] == 0x84 && g_code[188] == 0xe8;
+    bool ds2Patched = g_code[219] == 0xb0 && g_code[220] == 0x01 && g_code[221] == 0x90 && g_code[222] == 0x89;
+    int sitesPatched = (ds3Patched ? 1 : 0) + (dsrPatched ? 1 : 0) + (ds2Patched ? 1 : 0);
+    bool patched = sitesPatched == 1 && g_code[88] == 0xe8;
+    printf("FAKEGAME logo sites patched: ds3=%d dsr=%d ds2=%d\n", ds3Patched, dsrPatched, ds2Patched);
     printf("FAKEGAME world pad reads %d, A presses seen in the world %d\n", worldReads, worldA);
     if (getenv("FAKE_PREPATCH")) printf("FAKEGAME calls through the pre-patched prologue %ld\n", g_prepatchCalls);
 #ifdef FAKE_STATIC_XINPUT

@@ -16,7 +16,7 @@ cp "$root/src/DSCollection.Launcher/icon.ico" "$work/icon.ico"
     if [ -d "$p" ]; then echo "  RMDir /r \"\$INSTDIR\\$n\""; else echo "  Delete \"\$INSTDIR\\$n\""; fi
   done
 } > "$work/uninstall-files.nsh"
-cp "$here/DSCollection.nsi" "$work/"
+cp "$here/DSCollection.nsi" "$here/restore-dups.ps1" "$work/"
 makensis -V2 -DVERSION="$ver" -DSTAGE="$work/stage" -DOUTFILE="$out/DSCollection-$ver-setup.exe" "$work/DSCollection.nsi"
 rm -rf "$work"
 ls -l "$out/DSCollection-$ver-setup.exe"

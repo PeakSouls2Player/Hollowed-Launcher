@@ -35,6 +35,28 @@ public static class GameProcesses
     static readonly Game[] Games = [Game.Dsr, Game.Ds2, Game.Ds3];
 
     /// <summary>
+    /// Whether a process of the game is still alive. A process that has already exited can stay listed for seconds while
+    /// another process still holds a handle to it (me3 holds DS3's after a quit: real DS3 -> DS2 trip 2026-11-06, "the game
+    /// exited" at 2.8 s but listed until 7.4 s), so those are not counted. A process whose state cannot be read counts as running.
+    /// </summary>
+    public static bool IsRunning(Game game)
+    {
+        var found = Process.GetProcessesByName(ProcessName(game));
+        bool alive = false;
+        foreach (var p in found)
+        {
+            using (p)
+            {
+                if (alive) continue;
+                try { alive = !p.HasExited; }
+                catch (InvalidOperationException) { }                       // gone meanwhile
+                catch (System.ComponentModel.Win32Exception) { alive = true; } // not ours to read: fail closed
+            }
+        }
+        return alive;
+    }
+
+    /// <summary>
     /// Waits for the game's process to appear, whoever starts it: Steam, the exe itself, Yui's
     /// Seamless Co-op launcher or a mod launcher. Ignores processes already running before
     /// <paramref name="startedAfter"/> and any in <paramref name="ignore"/>.

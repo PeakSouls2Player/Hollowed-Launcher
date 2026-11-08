@@ -3,7 +3,7 @@
 ;   makensis -DVERSION=0.9.0-alpha -DSTAGE=<exported launcher folder> -DOUTFILE=<setup.exe> tools/installer/DSCollection.nsi
 ;
 ; STAGE is the folder package-beta.ps1 (or the cloud export) builds: DSCollection.exe, data_*\, data\, the native dlls,
-; THIRD-PARTY-NOTICES.txt and README. The mods pack (about 14 GB) is not inside: the installer extracts
+; THIRD-PARTY-NOTICES.txt and README. The mods pack (about 9.5 GB) is not inside: the installer extracts
 ; DSCollection-<VERSION>-mods.zip from beside itself (or one the player picks) into <install>\mods with Windows' tar.
 ;
 ; Per-user: %LocalAppData%\Programs\DSCollection, no admin prompt, so the launcher's updater can write there later.
@@ -150,13 +150,25 @@ Section "Mods pack (from ${MODS_ZIP})" SecMods
       Goto mods_skip
     ${EndIf}
   ${EndIf}
-  DetailPrint "Extracting the mods pack (about 14 GB; this takes a few minutes)..."
+  DetailPrint "Extracting the mods pack (about 9.5 GB; this takes a few minutes)..."
   SetDetailsPrint listonly
   RMDir /r "$INSTDIR\mods"
   ; Windows 10 1803+ ships bsdtar as tar.exe; it reads ZIP64 archives of any size.
   nsExec::ExecToLog '"$SYSDIR\tar.exe" -x -f "$ModsZip" -C "$INSTDIR"'
   Pop $0
   SetDetailsPrint both
+  ${If} $0 == 0
+    ; The pack holds each duplicate file once (mods\dedup.tsv); put the copies back.
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\restore-dups.ps1" "restore-dups.ps1"
+    DetailPrint "Restoring the pack's duplicate files..."
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\restore-dups.ps1" -Mods "$INSTDIR\mods"'
+    Pop $0
+    StrCpy $0 "restore $0"
+    ${If} $0 == "restore 0"
+      StrCpy $0 0
+    ${EndIf}
+  ${EndIf}
   ${If} $0 != 0
   ${OrIfNot} ${FileExists} "$INSTDIR\mods\me3\*.*"
     MessageBox MB_OK|MB_ICONEXCLAMATION "The mods pack could not be extracted (tar exit $0). Check there are about 20 GB free, then run this installer again." /SD IDOK

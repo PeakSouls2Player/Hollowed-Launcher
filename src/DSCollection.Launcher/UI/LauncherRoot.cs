@@ -801,11 +801,10 @@ public partial class LauncherRoot : Control
     }
 
     /// <summary>
-    /// A screenshot or scripted-input run (DSC_SCREENSHOT, DSC_PAD_SCRIPT): it must never write a save or start a game,
-    /// whatever gets pressed, because it runs on the player's own PC beside their real saves.
+    /// A screenshot, scripted-input, perf-tour or DSC_AUTOMATED=1 run (<see cref="DevHooks.AutomatedRun"/>): it must never write a
+    /// save or start a game, whatever gets pressed, because it runs on the player's own PC beside their real saves.
     /// </summary>
-    static bool AutomatedRun =>
-        System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } || System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT") is { Length: > 0 };
+    static bool AutomatedRun => DevHooks.AutomatedRun;
 
     /// <param name="fromGame">The game's own Travel menu asked over the overlay pipe (the player picked it in the game).</param>
     async Task TravelAsync(Game game, bool fromGame = false)
