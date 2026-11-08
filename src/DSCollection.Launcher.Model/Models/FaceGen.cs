@@ -72,7 +72,8 @@ public sealed class FaceGenControls
             for (int i = 0; i < count; i++)
             {
                 list[i] = Floats(coefficients);
-                p += (int)U32(); // label
+                int label = (int)U32();
+                p += label;
             }
             return list;
         }
@@ -188,25 +189,25 @@ public sealed class FaceMorph
         for (int i = 0; i < nq; i++, at += 16) { faces.Add((I(at), I(at + 4), I(at + 8))); faces.Add((I(at), I(at + 8), I(at + 12))); }
         if (faces.Any(f => (uint)f.A >= nv || (uint)f.B >= nv || (uint)f.C >= nv)) return null;
 
-        // FromSoftware's space is mirrored in X against the launcher's (PartModel): try both and keep the one that fits.
-        float Fit(float mx)
+        // The launcher's space mirrors FromSoftware's in X (PartModel); the FaceGen mesh is also turned about Y (X and Z
+        // both flipped). Try each and keep the one that fits.
+        float Fit(float sx, float sz)
         {
             double sum = 0; int n = 0;
             foreach (var m in model.Meshes)
                 for (int v = 0; v < m.VertexCount; v += 7, n++)
                 {
-                    var p = new Vector3(m.Positions[3 * v] * mx, m.Positions[3 * v + 1], m.Positions[3 * v + 2]);
+                    var p = new Vector3(m.Positions[3 * v] * sx, m.Positions[3 * v + 1], m.Positions[3 * v + 2] * sz);
                     float best = float.MaxValue;
                     foreach (var q in pts) best = Math.Min(best, Vector3.DistanceSquared(p, q));
                     sum += Math.Sqrt(best);
                 }
             return n == 0 ? float.MaxValue : (float)(sum / n);
         }
-        float plain = Fit(1), mirrored = Fit(-1);
-        float mirror = mirrored < plain ? -1 : 1;
+        var (mx, mz, fit) = new[] { (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) }.Select(s => (s.Item1, s.Item2, Fit(s.Item1, s.Item2))).MinBy(f => f.Item3);
         // Not the same surface (another model space, or not this part's morphs): leave the part as it is.
-        if (Math.Min(plain, mirrored) > 0.01f) return null;
-        if (mirror < 0) for (int i = 0; i < nv; i++) pts[i].X = -pts[i].X;
+        if (fit > 0.01f) return null;
+        for (int i = 0; i < nv; i++) { pts[i].X *= mx; pts[i].Z *= mz; }
 
         var deltas = new float[ns + na][];
         at = 64;
@@ -215,7 +216,7 @@ public sealed class FaceMorph
             float scale = BinaryPrimitives.ReadSingleLittleEndian(egm.AsSpan(at)); at += 4;
             var d = new float[nv * 3];
             for (int i = 0; i < nv * 3; i++) d[i] = BinaryPrimitives.ReadInt16LittleEndian(egm.AsSpan(at + 2 * i)) * scale;
-            if (mirror < 0) for (int i = 0; i < nv; i++) d[3 * i] = -d[3 * i];
+            for (int i = 0; i < nv; i++) { d[3 * i] *= mx; d[3 * i + 2] *= mz; }
             deltas[k] = d;
             at += nv * 6;
         }

@@ -441,7 +441,7 @@ public sealed partial class PartMeshes
             image.ClearMipmaps();
             image.Convert(Image.Format.Rgba8);
             image.GenerateMipmaps();
-            if (image.Compress(Image.CompressMode.S3tc, Image.CompressSource.Generic) != Error.Ok)
+            if (image.Compress(Image.CompressMode.S3Tc, Image.CompressSource.Generic) != Error.Ok)
             {
                 // No compressor: the old cap, so memory stays bounded.
                 image.Decompress();
