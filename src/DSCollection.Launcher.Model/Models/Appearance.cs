@@ -37,6 +37,15 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     /// </summary>
     public byte[]? Sliders { get; init; }
 
+    /// <summary>
+    /// The face as FaceGen coefficients (50 symmetric geometry modes), for games that keep those instead of DS3's sliders
+    /// (DSR, DS2: <see cref="FaceGenCoefficients"/>). Used before <see cref="Sliders"/>.
+    /// </summary>
+    public float[]? Coefficients { get; init; }
+
+    /// <summary>The 30 asymmetric geometry coefficients that go with <see cref="Coefficients"/> (DS2 keeps them), or null.</summary>
+    public float[]? AsymCoefficients { get; init; }
+
     /// <summary>The bare body under the armor: FC_F_0000 for a woman, FC_M_0000 for a man.</summary>
     public string Body => Female ? "FC_F_0000" : "FC_M_0000";
 

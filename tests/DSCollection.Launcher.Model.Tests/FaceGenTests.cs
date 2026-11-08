@@ -53,4 +53,44 @@ public class FaceGenTests
         Assert.InRange(Moved("FG_A_0100"), 0.002f, 0.05f);
         Assert.Equal(0, Moved("Face"));
     }
+
+    [Fact]
+    public void Dsr_and_Ds2_bytes_are_FaceGen_coefficients()
+    {
+        // DSR: byte · 20 / 255 − 10 (0 → −10, 255 → 10, the creator's middle 127/128 → about 0).
+        var dsr = FaceGenCoefficients.FromDsr([0, 255, 128]);
+        Assert.Equal(-10f, dsr[0], 3);
+        Assert.Equal(10f, dsr[1], 3);
+        Assert.InRange(dsr[2], -0.1f, 0.1f);
+        // DS2: signed tenths (0xDE = −34 → −3.4).
+        var ds2 = FaceGenCoefficients.FromDs2([0xDE, 23, 0]);
+        Assert.Equal(-3.4f, ds2[0], 3);
+        Assert.Equal(2.3f, ds2[1], 3);
+        Assert.Equal(0f, ds2[2]);
+    }
+
+    [Fact]
+    public void Dsr_faces_shape_and_colour_with_DS3s_FaceGen()
+    {
+        if (Files() is not var (data, reg)) return;
+        var assembler = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg));
+        var skin = assembler.FaceSkin;
+        Assert.NotNull(skin);
+        Assert.Equal(50, skin.Modes);
+        // The looktest save's male face (FaceGenParam 1000's bytes): a natural skin tone, checked offline as 201 151 120.
+        byte[] tex = Convert.FromHexString("7f6f8d8e8487977a6d885e4bac6c818a9d7286427cb56b5ba5938061858d5567768c836a857a7c8d4a82a69ca86f7b709b7e");
+        var tone = skin.Skin(FaceGenCoefficients.FromDsr(tex), female: false);
+        Assert.InRange(tone.R, 170, 230);
+        Assert.InRange(tone.G, 120, 180);
+        Assert.InRange(tone.B, 90, 150);
+        byte[] geo = Convert.FromHexString("84908a6d79737d8a819574777a61788a988b95828d88a89c8189858e9070638a76793f7e6c8a808e88819462858395938c6f");
+        var plain = assembler.Assemble(null, null, null, null, null, null, look: Appearance.Default);
+        var shaped = assembler.Assemble(null, null, null, null, null, null, look: Appearance.Default with { Coefficients = FaceGenCoefficients.FromDsr(geo) });
+        var a = plain.Parts.Single(p => p.Role == "FG_A_0100").Meshes;
+        var b = shaped.Parts.Single(p => p.Role == "FG_A_0100").Meshes;
+        float most = 0;
+        for (int m = 0; m < a.Count; m++)
+            for (int i = 0; i < a[m].Positions.Length; i++) most = Math.Max(most, Math.Abs(a[m].Positions[i] - b[m].Positions[i]));
+        Assert.InRange(most, 0.002f, 0.05f);
+    }
 }

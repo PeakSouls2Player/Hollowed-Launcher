@@ -128,16 +128,23 @@ public sealed class Ds3CharacterAssembler
         _commonBody = new(ReadCommonBody);
         _sysTex = new(() => ReadTpfs("other", "systex.tpf.dcx"));
         _faceGen = new(() => table is Ds3ModelTable t && Find("facegen", "facegen.fgbnd.dcx") is { } fg ? FaceGenControls.Read(fg, t.FaceRanges) : null);
+        _faceSkin = new(() => Find("facegen", "facegen.fgbnd.dcx") is { } fg ? FaceGenSkin.ReadDs3(fg) : null);
     }
 
     readonly Lazy<FaceGenControls?> _faceGen;
+    readonly Lazy<FaceGenSkin?> _faceSkin;
     readonly FaceMorphCache _morphs = new();
 
     /// <summary>DS3's FaceGen controls (si.ctl and the slider ranges), or null when this game's data has none (DSR, DS2).</summary>
     public FaceGenControls? FaceGen => _faceGen.Value;
 
     /// <summary>The FaceGen coefficients of a look's sliders, or null to draw the parts' own mean face.</summary>
-    (float[] Sym, float[] Asym)? FaceShape(Appearance? look) => look?.Sliders is { Length: > 0 } s && FaceGen is { } fg ? fg.Solve(s) : null;
+    (float[] Sym, float[] Asym)? FaceShape(Appearance? look) =>
+        look?.Coefficients is { Length: > 0 } c ? (c, look.AsymCoefficients ?? [])
+        : look?.Sliders is { Length: > 0 } s && FaceGen is { } fg ? fg.Solve(s) : null;
+
+    /// <summary>FaceGen's texture model from DS3's facegen.fgbnd, for skin tones given as FaceGen coefficients (DSR, DS2) when DSR's own is not at hand.</summary>
+    public FaceGenSkin? FaceSkin => _faceSkin.Value;
 
     public IPartTable Table => _table;
 

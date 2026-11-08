@@ -16,9 +16,8 @@ namespace DSCollection.Launcher.UI.Looks;
 /// Character &gt; Appearance: how the character looks in each world. Stats, items and progress are shared; the look is
 /// not. Each world keeps its own face, hair, colours and body in its own save (the save writers never touch them), so
 /// this page edits one world at a time and writes only that world's look, after a backup, while the game is closed.
-/// DS3 is previewed live on the stage (its face is built from parts the launcher draws). DS1 and DS2 make faces with
-/// FaceGen, which the launcher does not draw: their choices are the games' own creator presets, seen in game, and the
-/// stage shows the nearest look in DS3's parts (sex, hair, colours, beard), so it still answers every change.
+/// All three games build faces with FaceGen on one shared model. DS3 is previewed exactly; DS1 and DS2 are drawn in DS3's
+/// parts with their own face shape and skin (their FaceGen coefficients) and the nearest hair, brows and beard.
 /// Pad: up/down move, left/right change, A steps forward, X undoes, Y changes world, the Save button seals the look.
 /// </summary>
 public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
@@ -388,7 +387,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         ColorLine("Hair color", l.HairTint, LookCatalog.Hair, c => l.HairTint = c);
         Section("EYES");
         ColorLine("Eye color", l.EyeTint, LookCatalog.Eyes, c => l.EyeTint = c);
-        _noteText = "The preview is a close match in Dark Souls III's parts. Dark Souls builds faces with FaceGen, which only the game draws: the face type shows in game.";
+        _noteText = "Face shape and skin come from your Dark Souls face. Hair is the closest match in Dark Souls III's parts.";
     }
 
     void Ds2Lines(Ds2Look l)
@@ -411,7 +410,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         if (l.IsMale) ListLine("Beard", LookCatalog.Ds2Beards, v => v == Ds2Look.NoBeard ? "None" : $"Style {v + 1}", l.Beard, v => l.Beard = v);
         Section("EYES");
         ColorLine("Eye color", l.EyeTint, LookCatalog.Eyes, c => l.EyeTint = c);
-        _noteText = "The preview is a close match in Dark Souls III's parts. Dark Souls II builds faces with FaceGen, which only the game draws: your face's sculpt is kept and shows in game.";
+        _noteText = "Face shape and skin come from your Dark Souls II face. Hair, brows and beard are the closest match in Dark Souls III's parts.";
     }
 
     // ---------------------------------------------------------------------------------------------------- editing
@@ -458,24 +457,41 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     /// <summary>A DS3 hair for the n-th style of another game's list (0 = shaved): DS3's base styles in order.</summary>
     static int Ds3HairFor(int n, bool shavedFirst) => shavedFirst && n == 0 ? 0 : LookCatalog.Ds3Hair[2 + (shavedFirst ? n - 1 : n) % 11];
 
-    /// <summary>DSR's look in DS3's parts: sex, hairstyle by its place in the list, hair and eye colours, no beard.</summary>
-    static Look Nearest(DsrLook l)
+    /// <summary>FaceGen's texture model for skin tones: DSR's own, else DS3's.</summary>
+    DSCollection.Launcher.Model.Models.FaceGenSkin? FaceSkin => _catalog.DsrSkin
+        ?? (Render.CharacterAssets.Assembler is { IsCompletedSuccessfully: true } t ? t.Result?.FaceSkin : null);
+
+    /// <summary>
+    /// DSR's look in DS3's parts: sex, hairstyle by its place in the list, hair and eye colours, no beard; the face's own
+    /// FaceGen shape and skin (DSR keeps FaceGen coefficients, which DS3's face parts take as they are).
+    /// </summary>
+    Look Nearest(DsrLook l)
     {
         var hair = ToRgb(l.HairTint);
         int i = Math.Max(0, DsrLook.HairIndex(l.Sex, l.Hair));
-        return Look.Default with
+        var look = Look.Default with
         {
             Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: true), Beard = 0,
             HairColor = hair, BrowColor = hair, BeardColor = hair, EyeLColor = ToRgb(l.EyeTint), EyeRColor = ToRgb(l.EyeTint),
+            Coefficients = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Face),
         };
+        return FaceSkin is { } fs ? look with { Skin = fs.Skin(DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Skin), !l.IsMale) } : look;
     }
 
-    /// <summary>DS2's look in DS3's parts: sex, hairstyle and brows by their place, beard or none, the colours.</summary>
-    static Look Nearest(Ds2Look l)
+    /// <summary>
+    /// DS2's look in DS3's parts: sex, hairstyle and brows by their place, beard or none, the colours; the face's own FaceGen
+    /// shape and skin (the appearance block keeps 50 geometry, 30 asymmetry and 50 texture coefficients from +0x10).
+    /// </summary>
+    Look Nearest(Ds2Look l)
     {
         int i = Math.Max(0, Array.IndexOf(Ds2Look.HairsFor(l.IsMale), l.Hair));
+        var face = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceGeometry, 50));
+        var asym = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceAsymmetry, 30));
+        var tex = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceTexture, 50));
+        var skin = FaceSkin?.Skin(tex, !l.IsMale);
         return Look.Default with
         {
+            Coefficients = face, AsymCoefficients = asym, Skin = skin ?? Look.Default.Skin,
             Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: false),
             Brow = Math.Clamp(l.Brow + 1, 1, 16), Beard = !l.IsMale || l.Beard == Ds2Look.NoBeard ? 0 : 1 + l.Beard % 11,
             HairColor = ToRgb(l.HairTint), BrowColor = ToRgb(l.BrowTint), BeardColor = ToRgb(l.BeardTint),

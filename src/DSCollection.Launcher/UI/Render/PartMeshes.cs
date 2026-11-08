@@ -374,9 +374,12 @@ public sealed partial class PartMeshes
                     void fragment() {
                         vec4 a = texture(albedo_tex, UV);
                         float iris = smoothstep(0.05, 0.6, a.a);
-                        // Close up (Home's bonfire framing) the whites glared and the gloss read as glass: the whites a
-                        // little shaded, the cornea's gloss softer.
-                        ALBEDO = mix(a.rgb * 0.92, a.rgb * iris_tint.rgb, iris);
+                        // Close up (Home's bonfire framing) the gloss read as glass: the cornea's gloss is soft.
+                        // The iris in the texture is a dark grey detail map (about 0.1 linear): the game takes its
+                        // colour from the tint, so the detail is scaled up around 1 before tinting. Multiplied as it was,
+                        // brown eyes came out nearly black.
+                        vec3 detail = clamp(a.rgb / 0.1, vec3(0.0), vec3(1.8));
+                        ALBEDO = mix(a.rgb, detail * iris_tint.rgb, iris);
                         ROUGHNESS = 0.32;
                         SPECULAR = 0.42;
                         METALLIC = 0.0;

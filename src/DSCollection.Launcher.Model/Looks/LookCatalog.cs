@@ -48,6 +48,9 @@ public sealed class LookCatalog
     public IReadOnlyList<byte[]> DsrFemale { get; init; } = [];
     public IReadOnlyList<byte[]> DsrTemplates(bool male) => male ? DsrMale : DsrFemale;
 
+    /// <summary>DSR's FaceGen texture model and mean face colours (null when DSR is not installed): skin tones for DSR's and DS2's faces.</summary>
+    public Models.FaceGenSkin? DsrSkin { get; init; }
+
     // ---- DS2 ----------------------------------------------------------------------------------------------------
     public static readonly int[] Ds2Brows = Enumerable.Range(0, 8).ToArray();
     public static readonly int[] Ds2Beards = [Ds2Look.NoBeard, 0, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -115,7 +118,12 @@ public sealed class LookCatalog
             }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException) { }
-        return new LookCatalog { Ds3TypeA = a.Count == 10 ? a : [], Ds3TypeB = b.Count == 10 ? b : [], DsrMale = m.Count == 10 ? m : [], DsrFemale = f.Count == 10 ? f : [] };
+        // DSR's FaceGen colours faces (and DS2's, the same texture model): <install>\facegen\FaceGen.fgbnd beside param\.
+        Models.FaceGenSkin? skin = null;
+        if (dsrGameParam != null && Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(dsrGameParam))) is { } root)
+            skin = new[] { "FaceGen.fgbnd", "FaceGen.fgbnd.dcx" }.Select(n => Path.Combine(root, "facegen", n)).Where(File.Exists)
+                .Select(Models.FaceGenSkin.ReadDsr).FirstOrDefault(x => x != null);
+        return new LookCatalog { Ds3TypeA = a.Count == 10 ? a : [], Ds3TypeB = b.Count == 10 ? b : [], DsrMale = m.Count == 10 ? m : [], DsrFemale = f.Count == 10 ? f : [], DsrSkin = skin };
     }
 
     /// <summary>
