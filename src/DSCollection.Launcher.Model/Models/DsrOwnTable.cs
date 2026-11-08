@@ -11,6 +11,8 @@ namespace DSCollection.Launcher.Model.Models;
 public sealed class DsrOwnTable : IPartTable
 {
     readonly Dictionary<int, ArmorModel> _armor = new();
+    readonly Dictionary<int, ArmorModel> _hair = new();
+    const int HairCategory = 4;
     readonly Dictionary<int, int> _weapons = new();
 
     public string Source { get; }
@@ -35,11 +37,14 @@ public sealed class DsrOwnTable : IPartTable
             int Int(string field) => row[field] is { } c ? Convert.ToInt32(c.Value) : 0;
             SlotKind? slot = Int("headEquip") != 0 ? SlotKind.Head : Int("bodyEquip") != 0 ? SlotKind.Chest
                 : Int("armEquip") != 0 ? SlotKind.Hands : Int("legEquip") != 0 ? SlotKind.Legs : null;
-            if (slot is not SlotKind s) continue;
             var hidden = new HashSet<int>();
             foreach (var c in row.Cells)
                 if (c.Def.InternalName.StartsWith("invisibleFlag") && int.TryParse(c.Def.InternalName.AsSpan(13), out int g) && Convert.ToInt32(c.Value) != 0)
                     hidden.Add(g);
+            // Hairstyles are protector rows too (equipModelCategory 4, ids 1000 + 100i for men, 3000 + 100i for women): the
+            // save keeps the hair as an equipped part, whose model is HR_M_00nn / HR_F_00nn.
+            if (Int("equipModelCategory") == HairCategory) _hair.TryAdd(row.ID, new ArmorModel(row.ID, SlotKind.Head, Int("equipModelId"), Int("equipModelGender"), hidden));
+            if (slot is not SlotKind s) continue;
             _armor.TryAdd(row.ID, new ArmorModel(row.ID, s, Int("equipModelId"), Int("equipModelGender"), hidden));
         }
         foreach (var row in Read("EquipParamWeapon", "EQUIP_PARAM_WEAPON_ST").Rows)
@@ -48,6 +53,9 @@ public sealed class DsrOwnTable : IPartTable
 
     /// <summary>A protector row; upgraded rows (+1 .. +10) fall back to their base row.</summary>
     public ArmorModel? Armor(int id) => _armor.GetValueOrDefault(id) ?? _armor.GetValueOrDefault(id - id % 1000);
+
+    /// <summary>A hairstyle row (DsrLook.Hair): its HR_ model number and the groups it hides; null when the id is not one.</summary>
+    public ArmorModel? Hair(int id) => _hair.GetValueOrDefault(id);
 
     public ArmorModel? Bare(SlotKind slot) => slot switch
     {

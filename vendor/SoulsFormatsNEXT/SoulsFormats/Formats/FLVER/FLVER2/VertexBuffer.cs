@@ -45,7 +45,9 @@ namespace SoulsFormats
                 if (final != BufferIndex)
                 {
                     BufferIndex = final;
-                    EdgeCompressed = true;
+                    // DSCollection: Edge geometry is PS3-only (big-endian files). DSR's PC FaceGen head (FaceGen.fgbnd
+                    // face.flver) sets these bits on plain vertex buffers too; taken as Edge, its vertices were never read.
+                    EdgeCompressed = br.BigEndian;
                 }
 
                 LayoutIndex = br.ReadInt32();

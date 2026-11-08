@@ -122,6 +122,39 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
         else Known.Remove(character);
     }
 
+    static readonly ConditionalWeakTable<GameCharacter, DSCollection.Core.Games.Looks.DsrLook> KnownDsr = new();
+
+    /// <summary>The DSR look (sex, hairstyle, colours, FaceGen face and skin) read with <paramref name="character"/>, or null.</summary>
+    public static DSCollection.Core.Games.Looks.DsrLook? DsrLookOf(GameCharacter character) => KnownDsr.TryGetValue(character, out var l) ? l : null;
+
+    internal static void RememberDsr(GameCharacter character, DSCollection.Core.Games.Looks.DsrLook? look)
+    {
+        if (look != null) KnownDsr.AddOrUpdate(character, look);
+    }
+
+    /// <summary>A DS3 hair for the n-th style of another game's list (0 = shaved): DS3's base styles in order.</summary>
+    public static int Ds3HairFor(int n, bool shavedFirst) => shavedFirst && n == 0 ? 0 : Looks.LookCatalog.Ds3Hair[2 + (shavedFirst ? n - 1 : n) % 11];
+
+    /// <summary>
+    /// DSR's look in DS3's parts: sex, hairstyle by its place in the list, hair and eye colours, no beard; the face's own
+    /// FaceGen shape and skin (DSR keeps FaceGen coefficients, which DS3's face parts take as they are). The skin colour
+    /// comes from <paramref name="faceSkin"/> (FaceGen's texture model) when it is at hand.
+    /// </summary>
+    public static Appearance FromDsr(DSCollection.Core.Games.Looks.DsrLook l, FaceGenSkin? faceSkin)
+    {
+        var hair = new Rgb(l.HairTint.R, l.HairTint.G, l.HairTint.B);
+        var eye = new Rgb(l.EyeTint.R, l.EyeTint.G, l.EyeTint.B);
+        int i = Math.Max(0, DSCollection.Core.Games.Looks.DsrLook.HairIndex(l.Sex, l.Hair));
+        var tex = FaceGenCoefficients.FromDsr(l.Skin);
+        var look = Default with
+        {
+            Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: true), Beard = 0,
+            HairColor = hair, BrowColor = hair, BeardColor = hair, EyeLColor = eye, EyeRColor = eye,
+            Coefficients = FaceGenCoefficients.FromDsr(l.Face), TextureCoefficients = tex,
+        };
+        return faceSkin is { } fs ? look with { Skin = fs.Skin(tex, Default.Skin) } : look;
+    }
+
     /// <summary>
     /// The look of a DS3 save's FACE block and body type (<see cref="Ds3Look"/>): part ids, colours, and Type B drawn as the
     /// female body. Null when a part id is outside the creator's range.

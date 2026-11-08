@@ -47,7 +47,8 @@ public static class Hollowing
     /// skin's back-light (blood) stays.</summary>
     static (Color Tone, float Backlight) Look(Game presentation) => presentation switch
     {
-        Game.Dsr => (new Color(0.68f, 0.60f, 0.51f), 0.2f),
+        // DS1 grey-brown: the same lightness as (0.68, 0.60, 0.51), less red (R/B 1.16, was 1.33).
+        Game.Dsr => (new Color(0.65f, 0.61f, 0.56f), 0.2f),
         Game.Ds2 => (new Color(0.74f, 0.73f, 0.71f), 0.15f),
         _ => (new Color(0.60f, 0.54f, 0.48f), 0.1f),
     };
@@ -58,7 +59,8 @@ public static class Hollowing
     /// </summary>
     static Color Dried(Game presentation) => presentation switch
     {
-        Game.Dsr => new Color(0.50f, 0.42f, 0.34f),
+        // DS1 grey-brown and dried, not tanned: (0.50, 0.42, 0.34), R/B 1.47, drew a Hollow orange. Same luminance.
+        Game.Dsr => new Color(0.47f, 0.43f, 0.38f),
         Game.Ds2 => new Color(0.46f, 0.45f, 0.43f),
         _ => new Color(0.40f, 0.35f, 0.30f),
     };

@@ -23,10 +23,13 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 /// <see cref="Albedo2"/>, <see cref="BlendMask"/> and <see cref="Lightmap"/> are map pieces' second ground layer, the mask
 /// between the two and the baked light (DS2 g_GITexture, DS1/DS3 g_Lightmap, on the last UV set). <see cref="LightmapRect"/>
 /// (scale x, y, offset x, y) places the light UVs in a shared atlas, for pieces placed many times. DS3 bakes its light in
-/// two maps (g_DOLTexture1, g_DOLTexture2): <see cref="Lightmap"/> holds the first, <see cref="Lightmap2"/> the second.</remarks>
+/// two maps (g_DOLTexture1, g_DOLTexture2): <see cref="Lightmap"/> holds the first, <see cref="Lightmap2"/> the second.
+/// <see cref="Normal2"/>: a second normal map on the second UV set (LayerUvs), blended in by the vertex colour alpha as the
+/// albedo is (DSR's FaceGen head: FaceGen's normal map on the face, the head atlas's toward the scalp).</remarks>
 public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
     string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null, string? Lightmap2 = null,
-    float[]? Tiling = null, string? Shininess = null, IReadOnlyList<RawTexture>? RawTextures = null)
+    float[]? Tiling = null, string? Shininess = null, IReadOnlyList<RawTexture>? RawTextures = null,
+    string? Normal2 = null)
 {
     /// <summary>
     /// How many times a slot's texture repeats across its UVs (u, v), from the material's tiling scale: DS2's cliffs and

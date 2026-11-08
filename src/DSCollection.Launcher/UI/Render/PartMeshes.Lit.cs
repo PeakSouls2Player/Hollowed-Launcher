@@ -43,6 +43,9 @@ public sealed partial class PartMeshes
             uniform float gloss_default = 0.35;
             uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
             uniform bool has_normal = false;
+            // A second normal map on UV2, taking over by the vertex alpha (DSR's FaceGen head: FaceGen's on the face, the atlas's beyond).
+            uniform sampler2D normal2_tex : hint_normal, filter_linear_mipmap_anisotropic;
+            uniform bool has_normal2 = false;
             uniform float cut = 0.5;
             // Skin: the colour light picks up under the skin, and how far it wraps past the terminator.
             uniform vec4 scatter : source_color = vec4(0.80, 0.42, 0.32, 1.0);
@@ -74,7 +77,11 @@ public sealed partial class PartMeshes
                 // Godot's ambient light reads these: a plain dielectric of the same strength (F0 = 0.16 * SPECULAR^2).
                 METALLIC = 0.0;
                 SPECULAR = clamp(sqrt(max(max(f0.r, f0.g), f0.b) / 0.16), 0.0, 1.0);
-                if (has_normal) { NORMAL_MAP = texture(normal_tex, UV).rgb; }
+                if (has_normal) {
+                    vec3 nm = texture(normal_tex, UV).rgb;
+                    if (has_normal2) { nm = mix(nm, texture(normal2_tex, UV2).rgb, clamp(COLOR.a, 0.0, 1.0)); }
+                    NORMAL_MAP = nm;
+                }
                 {{(cut ? "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = cut;" : "")}}            }
             void light() {
                 float ndl = dot(NORMAL, LIGHT);
@@ -107,7 +114,7 @@ public sealed partial class PartMeshes
     /// A part's material in the lit shader: <paramref name="from"/>'s albedo, tint, normal map and cut-out, with the
     /// reflectance and gloss maps when the part has them.
     /// </summary>
-    static ShaderMaterial LitMaterial(StandardMaterial3D from, Texture2D? reflectance, Texture2D? gloss, bool skin, bool ds2Specular)
+    static ShaderMaterial LitMaterial(StandardMaterial3D from, Texture2D? reflectance, Texture2D? gloss, bool skin, bool ds2Specular, Texture2D? normal2 = null)
     {
         bool cut = from.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor;
         var mat = new ShaderMaterial { Shader = LitShader(cut, skin) };
@@ -126,6 +133,8 @@ public sealed partial class PartMeshes
         bool normal = from.NormalEnabled && from.NormalTexture != null;
         mat.SetShaderParameter("has_normal", normal);
         if (normal) mat.SetShaderParameter("normal_tex", from.NormalTexture);
+        mat.SetShaderParameter("has_normal2", normal && normal2 != null);
+        if (normal && normal2 != null) mat.SetShaderParameter("normal2_tex", normal2);
         mat.SetShaderParameter("cut", from.AlphaScissorThreshold);
         return mat;
     }

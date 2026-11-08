@@ -144,7 +144,13 @@ public sealed class Ds3CharacterAssembler
         : look?.Sliders is { Length: > 0 } s && FaceGen is { } fg ? fg.Solve(s) : null;
 
     /// <summary>FaceGen's texture model from DS3's facegen.fgbnd, for skin tones given as FaceGen coefficients (DSR, DS2) when DSR's own is not at hand.</summary>
-    public FaceGenSkin? FaceSkin => _faceSkin.Value;
+    public FaceGenSkin? FaceSkin => DsrFace?.Skin ?? _faceSkin.Value;
+
+    /// <summary>
+    /// DSR's FaceGen head (<see cref="DsrFaceGen"/>): a body part named <see cref="DsrFaceGen.PartName"/> is drawn as it,
+    /// reshaped with the look's FaceGen coefficients. Null for DS3's parts.
+    /// </summary>
+    public DsrFaceGen? DsrFace { get; init; }
 
     public IPartTable Table => _table;
 
@@ -167,7 +173,7 @@ public sealed class Ds3CharacterAssembler
     /// <param name="deltas">Bone moves to skin with instead of <paramref name="pose"/>'s own (see <see cref="BodyFit"/>);
     /// the pose still gives the weapon grips.</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
-        Appearance? look = null, IReadOnlyDictionary<string, Matrix4x4>? deltas = null)
+        Appearance? look = null, IReadOnlyDictionary<string, Matrix4x4>? deltas = null, IEnumerable<int>? alsoHidden = null)
     {
         IReadOnlyList<string> bodyParts = look?.Parts ?? (look != null ? [look.Body, .. look.HeadParts()] : BodyParts);
         bool female = look?.Female == true;
@@ -182,7 +188,8 @@ public sealed class Ds3CharacterAssembler
             if (id is int missing && a == null) notes.Add($"{slot}: armor row {missing} is not in {_table.Source}");
             if ((a ?? _table.Bare(slot)) is { } use) armor.Add(use);
         }
-        var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups));
+        // alsoHidden: groups another worn part hides (DSR's hairstyle row hides its own scalp group).
+        var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups).Concat(alsoHidden ?? []));
         var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h, female) : null;
         if (helm != null) UncoverFace(hidden, armor, helm, bodyParts);
 
@@ -208,6 +215,12 @@ public sealed class Ds3CharacterAssembler
 
         foreach (var body in bodyParts)
         {
+            // DSR's FaceGen head comes already reshaped (its morphs are in FaceGen.fgbnd, not in the part file).
+            if (DsrFace != null && body.Equals(DsrFaceGen.PartName, StringComparison.OrdinalIgnoreCase))
+            {
+                Add("Face", DsrFace.For(look?.Coefficients, female), Matrix4x4.Identity);
+                continue;
+            }
             var model = LoadPart(body);
             // FaceGen parts (face, eyes, brows, beard) carry their own morphs; hair and the body do not.
             var morph = shape != null && model != null && body.StartsWith("FG_", StringComparison.OrdinalIgnoreCase)
@@ -258,7 +271,8 @@ public sealed class Ds3CharacterAssembler
     Appearance? WithFaceMap(Appearance? look)
     {
         if (look == null || look.FaceMap != null || FaceSkin is not { MapSize: > 0 } skin) return look;
-        bool relative = look.TextureCoefficients is { Length: > 0 };
+        // Over a mean face that is the skin itself (DSR's own), the map is the face's colour as it is; over DS3's grey mean, relative.
+        bool relative = look.TextureCoefficients is { Length: > 0 } && !skin.MeanIsSkin;
         float[]? tex = relative ? look.TextureCoefficients : look.Sliders is { Length: > 0 } s && FaceGen is { } fg ? fg.SolveTexture(s) : null;
         if (tex == null || tex.All(c => MathF.Abs(c) < 1e-4f)) return look;
         string key = (relative ? "r" : "s") + string.Join(',', tex.Select(c => MathF.Round(c, 3)));

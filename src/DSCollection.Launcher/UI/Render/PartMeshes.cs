@@ -41,7 +41,7 @@ public sealed partial class PartMeshes
             }
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own, faceGen ? look.FaceMap : null));
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own, faceGen ? look.FaceMap : null, look.EyeLColor));
         }
         return mesh.GetSurfaceCount() == 0 ? null : mesh;
     }
@@ -80,17 +80,18 @@ public sealed partial class PartMeshes
     /// A texture's mean luminance in linear light (its opaque texels, sampled on a 32 x 32 grid), between 0.03 and 0.6;
     /// null when it cannot be read.
     /// </summary>
-    float? MeanGrey(PartModel model, string name)
+    /// <param name="keepAlpha">Whether the albedo is drawn with its alpha: the texture drawn is the one measured, not a second copy.</param>
+    float? MeanGrey(PartModel model, string name, bool keepAlpha = true)
     {
         string key = model.Name + "/" + name;
         if (_meanGrey.TryGetValue(key, out var known)) return known;
         // Measured off the main thread by Prepare (from the same decoded image the texture is made of): no GPU read-back.
         if (_preparedGrey.TryRemove(key, out var prepared))
         {
-            Texture(model, name, normalMap: false, keepAlpha: true);
+            Texture(model, name, normalMap: false, keepAlpha: keepAlpha);
             return _meanGrey[key] = prepared;
         }
-        return _meanGrey[key] = MeanGreyOf(Texture(model, name, normalMap: false, keepAlpha: true)?.GetImage(), () => new Image());
+        return _meanGrey[key] = MeanGreyOf(Texture(model, name, normalMap: false, keepAlpha: keepAlpha)?.GetImage(), () => new Image());
     }
 
     /// <param name="fresh">An empty Image to measure on (off the main thread: one made there, see <see cref="TakeBlank"/>); null: not measured.</param>
@@ -129,18 +130,24 @@ public sealed partial class PartMeshes
         bool custom = mtd.Contains("ChrCustom_", StringComparison.OrdinalIgnoreCase);
         // DS2's stock head is NPCFace[...], DSR's bare body Ps_Body[...]: skin too, not metal.
         bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.Contains("NPCFace", StringComparison.OrdinalIgnoreCase)
-                    || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase);
-        bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase);
-        bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase);
+                    || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Ps_FaceGen", StringComparison.OrdinalIgnoreCase);
+        // DSR's hair (Ps_Hair[D], Ps_Hair[DS]_Alp) too: not taken for hair, it drew untinted, as white strands.
+        bool dsrHair = IsDsrHair(mtd);
+        bool hair = mtd.Contains("Hair]", StringComparison.OrdinalIgnoreCase) || dsrHair;
+        // DSR's FaceGen eyes (Ps_Eye[DS]) as DS3's: the iris in the albedo's alpha, tinted with the save's eye colour.
+        bool eye = mtd.Contains("Eye]", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Ps_Eye[", StringComparison.OrdinalIgnoreCase);
         // DS3's albedo alpha is a cut-out mask; DS1's and DS2's is only a cut-out in alpha materials (their
-        // metal, cloth and glowing parts keep other data there).
-        bool cutout = custom || hair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
+        // metal, cloth and glowing parts keep other data there), DSR's hair included (Ps_Hair[DS]_Alp is cut, Ps_Hair[D] not).
+        bool cutout = custom || hair && !dsrHair || eye || mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("Alp", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
         // Veils (the Dancer's, c5270[Veil]) are sheer cloth: the albedo's alpha is their opacity.
         bool veil = mtd.Contains("[Veil]", StringComparison.OrdinalIgnoreCase);
         return (custom, skin, hair, eye, cutout, veil);
     }
+
+    /// <summary>DSR's hair materials (Ps_Hair[D], Ps_Hair[DS]_Alp): a grey albedo the game tints with the save's hair colour.</summary>
+    static bool IsDsrHair(string mtd) => mtd.Contains("Ps_Hair[", StringComparison.OrdinalIgnoreCase);
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, Image?> _decoded = new();
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, float?> _preparedGrey = new();
@@ -168,7 +175,7 @@ public sealed partial class PartMeshes
                 {
                     bool keep = eye && custom || cutout || veil;
                     var image = Decoded(model, a, normalMap: false, keepAlpha: keep);
-                    if (custom && keep && image != null && !_preparedGrey.ContainsKey(model.Name + "/" + a) && TakeBlank() is { } blank)
+                    if ((custom && keep || hair && IsDsrHair(info.Mtd ?? "")) && image != null && !_preparedGrey.ContainsKey(model.Name + "/" + a) && TakeBlank() is { } blank)
                         _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image, () => blank));
                 }
                 if (!hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false);
@@ -230,7 +237,8 @@ public sealed partial class PartMeshes
         return tex;
     }
 
-    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor, byte[]? faceMap = null)
+    /// <param name="eyeColor">The look's eye colour, for eyes in a part that is not named as an eye (DSR's FaceGen head).</param>
+    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor, byte[]? faceMap = null, Rgb? eyeColor = null)
     {
         var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
         var mat = new StandardMaterial3D
@@ -246,13 +254,17 @@ public sealed partial class PartMeshes
         // Calibrated against the albedo's own mean grey where it can be measured: women's skin and many hair cards are
         // far lighter than the 90/255 the constants assume, and an 8.5x lift turned Karla's and Irina's skin chalk
         // white and Karla's near-black (0, 0, 60) hair a vivid blue.
-        float Grey(float fallback) => custom && info?.Albedo is string g ? MeanGrey(model, g) ?? fallback : fallback;
-        var tint = !custom ? Colors.White : skin ? Calibrated(skinColor, Grey(SkinGrey))
+        bool dsrHair = hair && IsDsrHair(mtd);
+        float Grey(float fallback) => (custom || dsrHair) && info?.Albedo is string g ? MeanGrey(model, g, keepAlpha: custom || cutout) ?? fallback : fallback;
+        // DSR's hair takes the save's hair colour as DS3's does (its albedo is grey too); without a look it stays as drawn.
+        var tint = dsrHair && ownColor is { } dh ? Calibrated(DarkHairNeutral(dh), Grey(HairGrey))
+            : !custom ? Colors.White : skin ? Calibrated(skinColor, Grey(SkinGrey))
             : hair && ownColor is { } hc ? Calibrated(DarkHairNeutral(hc), Grey(HairGrey)) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
         // DS3's eyes (ChrCustom_Eye): the albedo's alpha is the iris mask (about 5% of the texture), not a cut-out.
         // Cut at 0.5 it removed nearly the whole eyeball, so characters showed empty sockets.
-        if (eye && custom && info?.Albedo is string eyeAlbedo && Texture(model, eyeAlbedo, normalMap: false, keepAlpha: true) is { } eyeTex)
-            return Tagged(EyeMaterial(eyeTex, tint), "eye");
+        if (eye && (custom || mtd.Contains("Ps_Eye[", StringComparison.OrdinalIgnoreCase)) && info?.Albedo is string eyeAlbedo
+            && Texture(model, eyeAlbedo, normalMap: false, keepAlpha: true) is { } eyeTex)
+            return Tagged(EyeMaterial(eyeTex, custom ? tint : Tint(ownColor ?? eyeColor ?? new Rgb(70, 70, 70))), "eye");
         var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false, keepAlpha: cutout || veil) : null;
         if (albedo != null)
         {
@@ -298,13 +310,23 @@ public sealed partial class PartMeshes
             mat.Rim = 0.2f;
             mat.RimTint = 0.5f;
         }
+        // The normal map before skin leaves for the lit shader, which takes it from here: set after, every skin (DS1's,
+        // DS2's and DS3's) drew without one, flat and waxy.
+        if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
+        {
+            mat.NormalEnabled = true;
+            mat.NormalTexture = normal;
+            mat.NormalScale = 1f;
+        }
         // Skin in the lit shader (below), with its own reflectance and gloss maps when it has them.
         if (skin && !eye && !hair && !veil && albedo != null)
         {
             var skinRefl = info?.Reflectance is string sr ? Texture(model, sr, normalMap: false) : null;
             var skinGloss = info?.Shininess is string sg ? Texture(model, sg, normalMap: false) : null;
             bool oldSpecular = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase) || !custom;
-            var lit = LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular);
+            // A second normal map on the second UV set (DSR's FaceGen head: the atlas's toward the scalp), blended by vertex alpha.
+            var normal2 = tangents && info?.Normal2 is string n2 ? Texture(model, n2, normalMap: true) : null;
+            var lit = LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular, normal2);
             if (IsFaceGen(model, materialIndex))
             {
                 lit.SetShaderParameter("albedo_uv2", true);
@@ -367,12 +389,6 @@ public sealed partial class PartMeshes
             // Tint the albedo (multiply); added, the orange flooded the whole part (Quelaag, Ceaseless Discharge).
             mat.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
             mat.EmissionEnergyMultiplier = 0.6f;
-        }
-        if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
-        {
-            mat.NormalEnabled = true;
-            mat.NormalTexture = normal;
-            mat.NormalScale = 1f;
         }
         // DS3's specular workflow: the reflectance as specular colour and the gloss map, lit as the game lights them.
         if (ds3Reflectance != null && !mat.EmissionEnabled && !veil && mat.AlbedoTexture != null)

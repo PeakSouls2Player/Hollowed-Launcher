@@ -457,7 +457,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     static Rgb ToRgb(LookColor c) => new(c.R, c.G, c.B);
 
     /// <summary>A DS3 hair for the n-th style of another game's list (0 = shaved): DS3's base styles in order.</summary>
-    static int Ds3HairFor(int n, bool shavedFirst) => shavedFirst && n == 0 ? 0 : LookCatalog.Ds3Hair[2 + (shavedFirst ? n - 1 : n) % 11];
+    static int Ds3HairFor(int n, bool shavedFirst) => Look.Ds3HairFor(n, shavedFirst);
 
     /// <summary>FaceGen's texture model for skin tones (DS3's face.egt, the same model DSR and DS2 use), once the parts are loaded.</summary>
     static DSCollection.Launcher.Model.Models.FaceGenSkin? FaceSkin =>
@@ -467,20 +467,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     /// DSR's look in DS3's parts: sex, hairstyle by its place in the list, hair and eye colours, no beard; the face's own
     /// FaceGen shape and skin (DSR keeps FaceGen coefficients, which DS3's face parts take as they are).
     /// </summary>
-    Look Nearest(DsrLook l)
-    {
-        var hair = ToRgb(l.HairTint);
-        int i = Math.Max(0, DsrLook.HairIndex(l.Sex, l.Hair));
-        var look = Look.Default with
-        {
-            Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: true), Beard = 0,
-            HairColor = hair, BrowColor = hair, BeardColor = hair, EyeLColor = ToRgb(l.EyeTint), EyeRColor = ToRgb(l.EyeTint),
-            Coefficients = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Face),
-        };
-        var tex = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Skin);
-        look = look with { TextureCoefficients = tex };
-        return FaceSkin is { } fs ? look with { Skin = fs.Skin(tex, Look.Default.Skin) } : look;
-    }
+    static Look Nearest(DsrLook l) => Look.FromDsr(l, FaceSkin);
 
     /// <summary>
     /// DS2's look in DS3's parts: sex, hairstyle and brows by their place, beard or none, the colours; the face's own FaceGen
