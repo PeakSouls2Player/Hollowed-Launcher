@@ -80,17 +80,24 @@ public sealed class Ds3ItemNames
                 LoadTsv(Path.Combine(dir, TsvFiles[0]), weapons);
                 LoadTsv(Path.Combine(dir, TsvFiles[1]), armor, slots);
                 // GearPort's DS1 gear in DS3 (data/items/gear-ports.tsv, installed in the same Bonfire Collection build): mod rows too.
-                // Armour ids are 110,000,000 + 10,000*set + 1000*slot, so the thousands digit is the piece.
+                // Port ids are numbered one after another (110004000 Shadow Mask, 110005000 Shadow Garb...), so their thousands
+                // digit is not the piece (95 of 159 read 4-9). The piece is the source's: every DS3 armour port is DS1 gear, and
+                // DSR armour ids keep head/body/arms/legs in the thousands digit as DS3's do.
                 foreach (var gp in Migration.GearPorts.All.Where(g => g.Game == Game.Ds3))
                 {
                     if (!gp.IsArmor) { weapons.TryAdd(gp.Id, gp.Name); continue; }
-                    if (armor.TryAdd(gp.Id, gp.Name)) slots.TryAdd(gp.Id, gp.Id / 1000 % 10);
+                    if (armor.TryAdd(gp.Id, gp.Name)) slots.TryAdd(gp.Id, ArmorPortPiece(gp));
                 }
                 return new ModTables(weapons, armor, slots);
             });
             (_modWeapons, _modArmor, _modArmorSlot) = (m.Weapons, m.Armor, m.ArmorSlot);
         }
     }
+
+    /// <summary>The armour piece (0 head, 1 body, 2 arms, 3 legs) of a GearPort armour port in DS3: its DS1 source's thousands
+    /// digit; -1 when the source is not DS1 armour (the writer then refuses the row rather than guess).</summary>
+    public static int ArmorPortPiece(Migration.GearPort gp) =>
+        gp.SourceGame == Game.Dsr && gp.SourceId / 1000 % 10 is var d and >= 0 and <= 3 ? d : -1;
 
     static Dictionary<int, string> LoadJson(string path)
     {
