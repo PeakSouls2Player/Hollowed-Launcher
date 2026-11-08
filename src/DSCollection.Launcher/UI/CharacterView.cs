@@ -348,7 +348,14 @@ public partial class CharacterView : SubViewportContainer
     public void ApplyMood(Mood mood, float seconds) => ApplyMood(mood.KeyColor, mood.RimColor, mood.AmbientColor, mood.Energy, seconds);
 
     /// <summary>Shows a character from a save, wearing what the save has equipped (for views other than the inventory).</summary>
-    public void ShowCharacter(LoadedCharacter character) => ShowLoadout(new LoadoutDraft(character.Character, CharacterAssets.Rules));
+    public void ShowCharacter(LoadedCharacter character)
+    {
+        var draft = new LoadoutDraft(character.Character, CharacterAssets.Rules);
+        // DSC_BARE_HEAD=1 (screenshot runs checking faces): the helmet off here too, as on the Inventory page.
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_BARE_HEAD") == "1")
+            draft.Unequip(new DSCollection.Launcher.Model.Inventory.EquipSlot(DSCollection.Launcher.Model.Inventory.SlotKind.Head, 0));
+        ShowLoadout(draft);
+    }
 
     /// <summary>
     /// Shows the character wearing <paramref name="draft"/>. Builds in the background; a newer call wins over an
