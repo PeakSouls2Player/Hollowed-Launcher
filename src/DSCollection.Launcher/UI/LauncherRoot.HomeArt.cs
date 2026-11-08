@@ -13,8 +13,8 @@ namespace DSCollection.Launcher.UI;
 public partial class LauncherRoot
 {
     Task? _artImport;
-    // One try per kind each session: no network means no art, not a retry on every settings change.
-    bool _coversTried, _keyArtTried;
+    // One try each session: no network means no art, not a retry on every settings change.
+    bool _artTried;
 
     bool SimpleHome => _ui.HomeBackground == HomeBackground.Simple;
 
@@ -33,26 +33,26 @@ public partial class LauncherRoot
         ImportGameArt();
     }
 
-    /// <summary>Fetches the covers, and the key art when Simple is on, that are not in the themes folders yet.</summary>
+    /// <summary>
+    /// Fetches the covers and key art not in the themes folders yet. The key art is wanted on either background: it is
+    /// Simple's backdrop and the Continue card's picture.
+    /// </summary>
     void ImportGameArt()
     {
-        if (_artImport is { IsCompleted: false } || AutomatedRun && System.Environment.GetEnvironmentVariable("DSC_GAME_ART") != "1") return;
-        bool covers = !_coversTried, keyArt = SimpleHome && !_keyArtTried;
-        if (!covers && !keyArt) return;
-        _coversTried = true;
-        _keyArtTried |= keyArt;
-        bool Wanted(GameArtSource s) => s.FileName == "keyart.jpg" ? keyArt : covers;
-        if (GameArtImporter.Sources.Where(Wanted).All(GameArtImporter.Has)) return;
+        if (_artImport is { IsCompleted: false } || _artTried || AutomatedRun && System.Environment.GetEnvironmentVariable("DSC_GAME_ART") != "1") return;
+        _artTried = true;
+        if (GameArtImporter.Sources.All(GameArtImporter.Has)) return;
         var importer = new GameArtImporter { Log = line => GD.Print($"Game art: {line}") };
         _artImport = Task.Run(async () =>
         {
-            var results = await importer.ImportMissingAsync(Wanted);
+            var results = await importer.ImportMissingAsync(_ => true);
             if (results.Any(r => r.State == GameArtState.Downloaded))
                 Callable.From(() =>
                 {
                     if (!IsInstanceValid(this)) return;
                     _backdrop.Refresh();
                     _home.RefreshCover();
+                    _home.RefreshContinue();
                 }).CallDeferred();
         });
     }

@@ -39,6 +39,9 @@ public partial class NavBar : Control
 
     const float BarHeight = 64, SubHeight = 38;
 
+    // How deep the bar's shade is on the launcher, against 1 over a running game.
+    const float OutOfGameShade = 0.8f;
+
     readonly List<Button> _buttons = [];
     readonly List<string> _groups = [];
     readonly Dictionary<string, int> _lastInGroup = new();
@@ -53,7 +56,9 @@ public partial class NavBar : Control
     Label _who = null!, _whoSub = null!;
     // The play mode, always in sight: the edition under the mark and the bar's bottom edge in the mode's colour.
     Label _edition = null!;
-    StyleBoxFlat _barStyle = null!;
+    StyleBoxTexture _barStyle = null!;
+    // The bar's bottom edge: a hairline fading out at both ends, in the mode's colour (the game's over a game).
+    TextureRect _edge = null!, _subEdge = null!;
     DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
 
     /// <summary>The magnifier was clicked: open Search.</summary>
@@ -128,14 +133,20 @@ public partial class NavBar : Control
         // The window's title bar and taskbar entry carry the product name. Not project.godot's config/name: that names
         // Godot's user data folder, which the multiplayer mod root falls back to.
         GetWindow().Title = "Dark Souls Hollowed Collection";
-        var bg = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.35f), BorderColor = new Color(ModeStyle.Of(_mode), 0.55f) };
-        bg.BorderWidthBottom = 2;
+        // Laid over the world like the games' own menu bars: a shade fading down, no box, the world showing through.
+        var bg = MenuStyle.Fade(0.86f, 0.42f);
+        bg.ModulateColor = new Color(1, 1, 1, OutOfGameShade);
         _barStyle = bg;
-        bg.SetContentMarginAll(0);
         CustomMinimumSize = new Vector2(0, BarHeight);
         var panel = new PanelContainer { AnchorRight = 1, OffsetBottom = BarHeight };
         panel.AddThemeStyleboxOverride("panel", bg);
         AddChild(panel);
+        _edge = MenuStyle.Hairline();
+        _edge.AnchorRight = 1;
+        _edge.OffsetTop = BarHeight - 1;
+        _edge.OffsetBottom = BarHeight;
+        _edge.Modulate = new Color(ModeStyle.Of(_mode), 0.55f);
+        AddChild(_edge);
 
         var bar = Ui.HBox(0);
         _bar = bar;
@@ -211,33 +222,47 @@ public partial class NavBar : Control
         bar.AddChild(Ui.Margin(Shoulder(Pad.PadButton.RB), 22, 0, 0, 0));
         bar.AddChild(Ui.Spacer());
 
-        // Search, beside the character: a drawn magnifier (UI/Search/SearchPanel.cs).
-        var search = new Button { Flat = true, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(40, 40), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "Search everything (Ctrl+K)" };
-        var glass = new DSCollection.Launcher.UI.Search.SearchPanel.Magnifier { Colour = new Color(LauncherTheme.Bone, 0.7f) };
+        // The right corner, as wide as the mark so the sections sit in the middle: search, then the character, both
+        // drawn to the right edge.
+        var corner = Ui.HBox(16);
+        corner.Alignment = BoxContainer.AlignmentMode.End;
+        corner.CustomMinimumSize = new Vector2(260, 0);
+        _whoBox = corner;
+
+        // Search, beside the character: a drawn magnifier (UI/Search/SearchPanel.cs), the size of a line of text.
+        var search = new Button { Flat = true, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(30, 30), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "Search everything (Ctrl+K)" };
+        var glass = new DSCollection.Launcher.UI.Search.SearchPanel.Magnifier { Colour = new Color(LauncherTheme.Bone, 0.6f) };
         glass.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        glass.OffsetLeft = glass.OffsetTop = 3;
+        glass.OffsetRight = glass.OffsetBottom = -3;
         search.AddChild(glass);
         search.MouseEntered += () => { glass.Colour = LauncherTheme.Accent; glass.QueueRedraw(); };
-        search.MouseExited += () => { glass.Colour = new Color(LauncherTheme.Bone, 0.7f); glass.QueueRedraw(); };
+        search.MouseExited += () => { glass.Colour = new Color(LauncherTheme.Bone, 0.6f); glass.QueueRedraw(); };
         search.Pressed += () => SearchPressed?.Invoke();
-        bar.AddChild(search);
+        corner.AddChild(search);
+        // A thin upright rule between the two, like the dividers in the games' status bars.
+        var rule = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.28f), CustomMinimumSize = new Vector2(1, 30), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        corner.AddChild(rule);
 
-        var who = Ui.VBox(-2);
+        // The character: name over a small line (the world and soul level), both flush right.
+        var who = Ui.VBox(0);
         who.Alignment = BoxContainer.AlignmentMode.Center;
-        who.CustomMinimumSize = new Vector2(260, 0);
-        _whoBox = who;
         _who = Ui.Label("", "HeaderMedium", HorizontalAlignment.Right);
         _who.AddThemeFontSizeOverride("font_size", 20);
+        _who.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         _whoSub = Ui.Label("", "Caption", HorizontalAlignment.Right);
+        _whoSub.AddThemeFontSizeOverride("font_size", 11);
+        _whoSub.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.6f));
         who.AddChild(_who);
         who.AddChild(_whoSub);
-        bar.AddChild(who);
+        corner.AddChild(who);
+        bar.AddChild(corner);
         _backSlot = Ui.HBox(0);
         _backSlot.Visible = false;
         bar.AddChild(Ui.Margin(_backSlot, 18, 0, 0, 0));
 
         // The group's own tabs, in a thin band under the bar; it slides open when the group has more than one page.
-        var subBg = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.22f), BorderColor = new Color(LauncherTheme.Border, 0.6f) };
-        subBg.BorderWidthBottom = 1;
+        var subBg = MenuStyle.Fade(0.38f, 0.16f);
         var sub = new PanelContainer { AnchorRight = 1, OffsetTop = BarHeight, OffsetBottom = BarHeight + SubHeight, ClipContents = true, Modulate = new Color(1, 1, 1, 0) };
         sub.AddThemeStyleboxOverride("panel", subBg);
         _sub = sub;
@@ -245,6 +270,13 @@ public partial class NavBar : Control
         _subRow.Alignment = BoxContainer.AlignmentMode.Center;
         sub.AddChild(_subRow);
         AddChild(sub);
+        _subEdge = MenuStyle.Hairline();
+        _subEdge.AnchorRight = 1;
+        _subEdge.OffsetTop = BarHeight + SubHeight - 1;
+        _subEdge.OffsetBottom = BarHeight + SubHeight;
+        _subEdge.SelfModulate = new Color(LauncherTheme.Border, 0.7f);
+        _subEdge.Modulate = new Color(1, 1, 1, 0);
+        AddChild(_subEdge);
 
         _thread = new ColorRect { Color = ModeStyle.Of(_mode), Size = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore };
         SetMode(_mode);
@@ -257,6 +289,8 @@ public partial class NavBar : Control
         // A save read that finishes after the bar was freed (closing, a rebuilt window) has nothing to update.
         if (!IsInstanceValid(this) || !IsInstanceValid(_who) || !IsInstanceValid(_whoSub)) return;
         _who.Text = name;
+        // No character: the small line alone, centred in the bar rather than under an empty name.
+        _who.Visible = name.Length > 0;
         _whoSub.Text = detail.ToUpperInvariant();
     }
 
@@ -267,7 +301,7 @@ public partial class NavBar : Control
         if (_edition == null || !IsInstanceValid(_edition)) return;
         _edition.Text = ModeStyle.Edition(mode).ToUpperInvariant();
         _edition.AddThemeColorOverride("font_color", ModeStyle.Of(mode));
-        if (!InGame) _barStyle.BorderColor = new Color(ModeStyle.Of(mode), 0.55f);
+        if (!InGame) _edge.Modulate = new Color(ModeStyle.Of(mode), 0.55f);
         _thread.Color = ModeStyle.Of(mode);
     }
 
@@ -290,8 +324,9 @@ public partial class NavBar : Control
         _mark.MouseDefaultCursorShape = on ? CursorShape.Arrow : CursorShape.PointingHand;
         _mark.TooltipText = on ? $"{gameName} is running behind this, live: it is never paused. F1, Esc or B goes back to it." : MarkTip;
         _backSlot.Visible = on && _backSlot.GetChildCount() > 0;
-        _barStyle.BgColor = new Color(0, 0, 0, on ? 0.5f : 0.35f);
-        _barStyle.BorderColor = on ? new Color(gameColour, 0.6f) : new Color(ModeStyle.Of(_mode), 0.55f);
+        // Over a game the shade is a little deeper: the game behind is busier than Home.
+        _barStyle.ModulateColor = new Color(1, 1, 1, on ? 1 : OutOfGameShade);
+        _edge.Modulate = on ? new Color(gameColour, 0.6f) : new Color(ModeStyle.Of(_mode), 0.55f);
         for (int i = 0; i < _buttons.Count; i++) _buttons[i].Visible = GroupShown(_groups[i]);
         // The second row is rebuilt without the hidden pages (Saves stays; only Home and Multiplayer go).
         _shownGroup = null;
@@ -433,6 +468,7 @@ public partial class NavBar : Control
             var t = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             t.TweenProperty(this, "custom_minimum_size:y", open ? BarHeight + SubHeight : BarHeight, Accessibility.Seconds(0.3f));
             t.TweenProperty(_sub, "modulate:a", open ? 1f : 0f, Accessibility.Seconds(0.3f));
+            t.TweenProperty(_subEdge, "modulate:a", open ? 1f : 0f, Accessibility.Seconds(0.3f));
         }
         foreach (var b in _subButtons)
         {

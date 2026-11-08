@@ -52,6 +52,9 @@ public partial class HomePage : Control
     Control _card = null!;
     // The bonfire scene; null in Simple (Settings, Home background), where the world's key art on the backdrop shows instead.
     CharacterView? _view;
+
+    /// <summary>The bonfire scene's view, when Home shows it (not on a Simple Home).</summary>
+    public CharacterView? View => _view;
     LoadedCharacter? _shown;
 
     /// <summary>Simple Home: no 3D scene. Set before the page is added; <see cref="SetSimple"/> switches it later.</summary>
@@ -199,8 +202,10 @@ public partial class HomePage : Control
         var entry = (Control)chosen.GetParent().GetParent();
         var rect = entry.GetGlobalRect();
         float top = _worldButtons.Values.Min(b => b.GetGlobalRect().Position.Y) - 8;
-        float bottom = _travel.GetGlobalRect().End.Y;
-        float y = Math.Clamp(rect.GetCenter().Y - CoverPoster.Height / 2, top, Math.Max(top, bottom - CoverPoster.Height));
+        // Above the Travel button: at a larger UI scale it is wider than the titles and would run under the cover.
+        float bottom = _travel.GetGlobalRect().Position.Y - 16;
+        float height = CoverPoster.HeightFor(_world);
+        float y = Math.Clamp(rect.GetCenter().Y - height / 2, top, Math.Max(top, bottom - height));
         var at = new Vector2(x, y) - GlobalPosition;
         if (instant && _cover.Modulate.A > 0.05f) _cover.Position = at;
         _cover.ShowAt(_world, at);

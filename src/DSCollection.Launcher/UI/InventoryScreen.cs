@@ -30,8 +30,7 @@ public partial class InventoryScreen : Control
     // Classic Mode (each game its own characters): a game switcher, the game's own save, nothing editable.
     PlayMode _mode;
     Game _classicGame = Game.Ds3;
-    PanelContainer _modeStrip = null!, _modeBadge = null!;
-    Label _modeLine = null!;
+    PanelContainer _modeInfo = null!;
     CharacterTabs _gameRow = null!;
     Button _otherSave = null!;
     Control _presentationRow = null!;
@@ -124,11 +123,9 @@ public partial class InventoryScreen : Control
     void ApplyModeChrome()
     {
         bool classic = _mode == PlayMode.Classic;
-        ModeStyle.PaintStrip(_modeStrip, _mode);
-        ModeStyle.Paint(_modeBadge, _mode);
-        _modeLine.Text = classic
+        ModeStyle.PaintInfo(_modeInfo, _mode, classic
             ? "Each of the three games keeps its own characters. Shown as their saves hold them; nothing here changes them."
-            : "One character shared across all three games. Changes here travel with it.";
+            : "One character shared across all three games. Changes here travel with it.");
         _gameRow.Visible = classic;
         _gameRow.Select(_classicGame);
         _gameRow.SetAccent(ModeStyle.Of(_mode));
@@ -202,18 +199,19 @@ public partial class InventoryScreen : Control
 
     void BuildLayout()
     {
-        // The play mode across the top: which character(s) this page is about.
         var page = Ui.VBox(0);
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(page);
-        _modeStrip = ModeStyle.Strip(_mode, "", out _modeLine, out _modeBadge);
-        page.AddChild(Ui.Margin(_modeStrip, 48, 14, 28, 0));
+        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14), MouseFilter = MouseFilterEnum.Ignore });
         var row = Ui.HBox(0);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         page.AddChild(row);
         row.AddChild(BuildEquipment());
         row.AddChild(BuildCenter());
         row.AddChild(BuildRight());
+        // The play mode as a hover note in the left gutter: which character(s) this page is about.
+        _modeInfo = ModeStyle.InfoIcon(_mode, "");
+        AddChild(_modeInfo);
     }
 
     Control BuildEquipment()

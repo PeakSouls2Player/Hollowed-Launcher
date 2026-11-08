@@ -11,7 +11,7 @@ public sealed record GameArtResult(Game Game, string FileName, GameArtState Stat
 
 /// <summary>
 /// Fetches each world's official art from the Steam store into themes\&lt;ds3|ds2|dsr&gt;\ the first time it is needed:
-/// keyart.jpg (the Simple Home background) and boxart.jpg (the cover beside Home's world list). Nothing ships with the
+/// keyart.jpg (the Simple Home background and the Continue card's picture) and boxart.jpg (the cover beside Home's world list). Nothing ships with the
 /// launcher; a file already there (the player's own, or an earlier download) is never replaced. A download goes to a temp
 /// file and is moved into place only when it is a whole JPEG or PNG. No network or a changed URL is a status, never an exception.
 /// </summary>

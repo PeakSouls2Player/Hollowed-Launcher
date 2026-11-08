@@ -218,6 +218,12 @@ public partial class LauncherRoot : Control
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
         _backdrop.SetSimple(SimpleHome);
         _backdrop.ShowWorld(_world, instant: true);
+        // Home's bonfire scene, carried on under the translucent top and bottom bars.
+        AddChild(new StageBleed
+        {
+            View = () => _home?.View,
+            Bars = () => (_nav?.Size.Y ?? 0, _prompts is { } p && IsInstanceValid(p) && p.IsVisibleInTree() ? p.Size.Y : 0),
+        });
 
         // Chrome: navigation over the pages.
         var chrome = Ui.VBox(0);
@@ -685,7 +691,7 @@ public partial class LauncherRoot : Control
             var own = _roster.Of(_world);
             string game = ModeStyle.Short(_world);
             if (own == null) _nav.SetCharacter("", _roster.Loaded ? $"no {game} character" : "");
-            else _nav.SetCharacter(own.Character.Name, $"{game} character  ·  SL {own.Character.SoulLevel}");
+            else _nav.SetCharacter(own.Character.Name, $"{game}  ·  Soul level {own.Character.SoulLevel}");
             return;
         }
         var c = _roster.Home;
