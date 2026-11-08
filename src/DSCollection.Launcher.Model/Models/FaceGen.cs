@@ -473,8 +473,14 @@ public sealed class FaceGenSkin
     /// its coefficient) / the mean face, in linear light, clamped to 0.25..2. RGB8, rows top-down (the FaceGen part's first
     /// UV set, v down), each channel ratio / 2 · 255, so 128 is "as the skin is". With <paramref name="relative"/> the map is
     /// divided by its own mean over the cheeks, nose and brow: for faces whose overall tone is already in the skin colour
-    /// (DSR, DS2: <see cref="Skin"/>), so it only adds the face's own shading. Null when face.bmp or the .egt is missing.
+    /// (DSR, DS2: <see cref="Skin"/>), so it only adds the face's own shading, and its colour shift per texel is held to
+    /// <see cref="RelativeChroma"/>. Null when face.bmp or the .egt is missing.
     /// </summary>
+    /// <remarks>
+    /// Why the cap: DSR's and DS2's coefficients run far larger than DS3's origins (norm 14-33 against 0-9), and against DS3's
+    /// grey mean (no red lips in it) their modes mostly take blue down: DSR's Commoner read (0.68, 0.65, 0.43) on the lips,
+    /// olive. Their brightness changes are kept whole; the hue only as far as DS3's own origins go.
+    /// </remarks>
     public byte[]? Map(float[] tex, bool relative)
     {
         if (_egt == null || _mean == null) return null;
@@ -528,11 +534,27 @@ public sealed class FaceGenSkin
             for (int x = 0; x < _cols; x++)
             {
                 int i = y * _cols + x, o = 3 * i;
+                var r = new Vector3(ratio[3 * i], ratio[3 * i + 1], ratio[3 * i + 2]) / div;
+                if (relative)
+                {
+                    // Brightness within what DS3's origins give, each channel's share of it within 1 ± RelativeChroma.
+                    float l = MathF.Max(Vector3.Dot(r, new Vector3(0.2126f, 0.7152f, 0.0722f)), 1e-3f);
+                    r = Math.Clamp(l, RelativeLuminance.Min, RelativeLuminance.Max) * Vector3.Clamp(r / l, new Vector3(1 - RelativeChroma), new Vector3(1 + RelativeChroma));
+                }
                 for (int ch = 0; ch < 3; ch++)
-                    map[o + ch] = (byte)Math.Clamp(MathF.Round(Math.Clamp(ratio[3 * i + ch] / div[ch], 0.25f, 2f) * 127.5f), 0, 255);
+                    map[o + ch] = (byte)Math.Clamp(MathF.Round(Math.Clamp(r[ch], 0.25f, 2f) * 127.5f), 0, 255);
             }
         return map;
     }
+
+    /// <summary>
+    /// How far a relative map (DSR, DS2) may turn a texel: its hue each channel within ±5% of its luminance, and its
+    /// brightness within the 5th..95th percentile of DS3's twenty origins (0.869..1.095 over the face). DSR's modes are
+    /// made on DSR's own coloured mean face (red lips), which DS3 does not ship: against DS3's grey one they shifted hue
+    /// (blue down: olive lips and nose) and darkened lips to 0.64. Fitted by eye on DSR's Commoner, not decoded.
+    /// </summary>
+    public const float RelativeChroma = 0.05f;
+    public static readonly (float Min, float Max) RelativeLuminance = (0.87f, 1.10f);
 
     /// <summary><paramref name="neutral"/> (a DS3 skin colour for FaceGen's mean face) turned by these texture coefficients.</summary>
     public Rgb Skin(float[] tex, Rgb neutral)

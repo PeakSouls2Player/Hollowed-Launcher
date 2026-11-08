@@ -154,4 +154,30 @@ public class FaceGenTests
         var (cr, _, cb) = Cheeks(mc);
         Assert.True(wb - wr > cb - cr + 0.05, "the warrior's cheeks are cooler than Catarina's");
     }
+
+    [Fact]
+    public void Dsr_face_colour_keeps_lips_and_nose_warm()
+    {
+        if (Files() is not var (data, reg)) return;
+        var skin = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).FaceSkin!;
+        // The looktest save's male face (FaceGenParam 1000): its tone and its map, as the launcher draws the face.
+        var tex = FaceGenCoefficients.FromDsr(Convert.FromHexString("7f6f8d8e8487977a6d885e4bac6c818a9d7286427cb56b5ba5938061858d5567768c836a857a7c8d4a82a69ca86f7b709b7e"));
+        var tone = skin.Skin(tex, new Rgb(145, 130, 120));
+        var map = skin.Map(tex, relative: true)!;
+        // Lips and nose in FaceGen's texture (256 x 256, top-down): mouth rows 140..152, nose 105..125, the middle columns.
+        foreach (var (y0, y1, x0, x1) in new[] { (140, 153, 108, 148), (105, 126, 116, 140) })
+        {
+            double r = 0, g = 0, b = 0; int n = 0;
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++, n++)
+                {
+                    int i = 3 * (y * 256 + x);
+                    r += tone.R * map[i] / 127.5; g += tone.G * map[i + 1] / 127.5; b += tone.B * map[i + 2] / 127.5;
+                }
+            r /= n; g /= n; b /= n;
+            // Warm skin, not olive: red over green, and the hue within DS3's own range (no channel off its share by much).
+            Assert.True(r > g * 1.05, $"rows {y0}..{y1}: {r:F0} {g:F0} {b:F0}");
+            Assert.True(b > g * 0.7, $"rows {y0}..{y1}: blue {b:F0} against green {g:F0}");
+        }
+    }
 }
