@@ -407,9 +407,27 @@ public partial class BonfireScene : Node3D
         var meshes = new Dictionary<Model.Models.PartModel, ArrayMesh?>();
         // DSC_HUB_DUMP: how each model's meshes were built (map materials or lit like the character), for HubDump.
         var built = new Dictionary<Model.Models.PartModel, (bool Map, HashSet<Model.Models.PartMesh> Drawn)>();
+        // The bonfire's ash is lit like the ground it lies on: the baked light read off the ground round it (off the main thread).
+        var groundSpots = await Task.Run(() => GroundSpots(map));
+        if (!IsInsideTree()) return;
+        var groundLight = GroundLightOf(groundSpots);
+        CharacterAssets.Meshes.ForgetTexels();
         var started = Time.GetTicksMsec();
         foreach (var piece in map.Pieces)
         {
+            if (IsBonfire(piece))
+            {
+                // The ash (mound, skirt, decal, bones) in the map shader with the ground's light; the sword lit as an object.
+                var parts = piece.Model.Meshes.Where(m => m.Material < piece.Model.Materials.Count && piece.Model.Materials[m.Material].Albedo != null).ToList();
+                var ash = parts.Where(m => HubGround.IsAsh(m)).ToList();
+                var rest = parts.Where(m => !HubGround.IsAsh(m)).ToList();
+                if (HubDump.Enabled) built[piece.Model] = (true, new HashSet<Model.Models.PartMesh>(parts, ReferenceEqualityComparer.Instance));
+                foreach (var part in new[] { ash.Count > 0 ? CharacterAssets.Meshes.BuildMap(piece.Model, ash, false, BakedGain, groundLight) : null,
+                                              rest.Count > 0 ? CharacterAssets.Meshes.Build(piece.Model, rest) : null })
+                    if (part != null) root.AddChild(new MeshInstance3D { Mesh = part, Transform = PartMeshes.ToTransform(piece.Transform) });
+                foreach (var m in rest) if (PartMeshes.DrawnLog is { } log) lock (log) log[(piece.Model, m)] = new HubDump.Drawn("character-lit", false);
+                continue;
+            }
             // Meshes without a texture are the map's helper geometry (shadow casters, occluders): not drawn.
             if (!meshes.TryGetValue(piece.Model, out var mesh))
             {
@@ -457,6 +475,57 @@ public partial class BonfireScene : Node3D
             GD.Print($"Hub {map.Name}: dumped to {HubDump.Dir}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Hub dump: {ex.Message}"); }
+    }
+
+    /// <summary>
+    /// The bonfire object itself: placed at the hub's origin (the bonfire), an object with no baked light of its own.
+    /// DS1's o0200, DS2's o00_0100 and DS3's o400100 bowl.
+    /// </summary>
+    static bool IsBonfire(HubPiece piece) =>
+        !piece.Far && piece.Transform.Translation.LengthSquared() < 0.01f && piece.Model.Name.StartsWith('o')
+        && !piece.Model.Materials.Any(m => m.Lightmap != null);
+
+    /// <summary>
+    /// Where the ground's baked light is read round the bonfire: a ring a little past the ash (under the mound the bake
+    /// holds the bonfire's own shadow), up to a metre above the fire's foot.
+    /// </summary>
+    static List<HubGround.LightSpot> GroundSpots(HubMap map)
+    {
+        var spots = new List<HubGround.LightSpot>();
+        for (int i = 0; i < 12; i++)
+        {
+            float a = i * MathF.Tau / 12;
+            if (HubGround.Under(map, 1.1f * MathF.Cos(a), 1.1f * MathF.Sin(a), top: 1f) is { } s) spots.Add(s);
+        }
+        return spots;
+    }
+
+    /// <summary>The ground light the ash takes: the texels at the spots averaged, as DS3's DOL or DS2's GI map holds them.</summary>
+    static PartMeshes.GroundLight GroundLightOf(List<HubGround.LightSpot> spots)
+    {
+        var dol = spots.Where(s => s.Material.Lightmap2 != null).ToList();
+        if (dol.Count > 0)
+        {
+            var sum = Vector4.Zero;
+            int n = 0;
+            foreach (var s in dol)
+                if (CharacterAssets.Meshes.Texel(s.Model, s.Material.Lightmap!, s.U, s.V) is { } sun
+                    && CharacterAssets.Meshes.Texel(s.Model, s.Material.Lightmap2!, s.U, s.V) is { } bounce)
+                {
+                    sum += new Vector4(sun.R, sun.G, sun.B, bounce.G);
+                    n++;
+                }
+            if (n > 0) return new PartMeshes.GroundLight(true, false, sum / n);
+        }
+        var gi = Vector4.Zero;
+        int count = 0;
+        foreach (var s in spots.Where(s => s.Material.Lightmap2 == null))
+            if (CharacterAssets.Meshes.Texel(s.Model, s.Material.Lightmap!, s.U, s.V) is { } g)
+            {
+                gi += new Vector4(g.R, g.G, g.B, g.A);
+                count++;
+            }
+        return count > 0 ? new PartMeshes.GroundLight(false, true, gi / count) : PartMeshes.GroundLight.Unbaked;
     }
 
     // ---- pieces --------------------------------------------------------------------------------------------------
