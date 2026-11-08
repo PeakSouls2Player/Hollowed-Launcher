@@ -26,7 +26,7 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 /// two maps (g_DOLTexture1, g_DOLTexture2): <see cref="Lightmap"/> holds the first, <see cref="Lightmap2"/> the second.</remarks>
 public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
     string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null, string? Lightmap2 = null,
-    float[]? Tiling = null, string? Shininess = null)
+    float[]? Tiling = null, string? Shininess = null, IReadOnlyList<RawTexture>? RawTextures = null)
 {
     /// <summary>
     /// How many times a slot's texture repeats across its UVs (u, v), from the material's tiling scale: DS2's cliffs and
@@ -38,6 +38,9 @@ public sealed record PartMaterial(string Name, string Mtd, string? Albedo, strin
     /// <summary>The material definition's file name ("Water[DSB][M].mtd"): DS2 names its MTDs by full path.</summary>
     public string MtdFile => Mtd[(Mtd.LastIndexOfAny(['\\', '/']) + 1)..];
 }
+
+/// <summary>One entry of a FLVER material's own texture list as stored, with its tiling types (for <see cref="Hubs.HubDump"/>).</summary>
+public sealed record RawTexture(string Param, string Path, Vector2 Scale, string Unk10, string Unk11);
 
 /// <summary>A FLVER part (armor piece, weapon, face) converted to plain arrays plus its DDS textures. No Godot types.</summary>
 public sealed class PartModel
@@ -104,7 +107,8 @@ public sealed class PartModel
             Lightmap2: ExactTexture(m, textures, "g_DOLTexture2"),
             // DS3's gloss map (_s, g_ShininessTexture / ShininessMap): how glossy each texel is. DS2's _s is its specular
             // colour (in Reflectance), so only the parameter name counts here.
-            Shininess: ShininessTexture(m, textures)))).ToList();
+            Shininess: ShininessTexture(m, textures),
+            RawTextures: m.Textures.Select(t => new RawTexture(t.ParamName ?? "", t.Path ?? "", t.TilingScale, t.TilingTypeU.ToString(), t.TilingTypeV.ToString())).ToList()))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)

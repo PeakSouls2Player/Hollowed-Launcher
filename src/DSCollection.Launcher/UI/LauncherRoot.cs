@@ -573,6 +573,12 @@ public partial class LauncherRoot : Control
             double delay = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT_DELAY"), out var d) ? d : 8;
             GetTree().CreateTimer(delay).Timeout += () =>
             {
+                // DSC_SCREENSHOT_3D=<file.png>: the largest 3D stage on screen too, without the pages over it.
+                if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT_3D") is { Length: > 0 } bare)
+                {
+                    static IEnumerable<CharacterView> Views(Node n) => n is CharacterView v ? [v] : n.GetChildren().SelectMany(Views);
+                    Views(this).Where(v => v.StagePixels > 0).MaxBy(v => v.StagePixels)?.SaveStage(bare);
+                }
                 GetViewport().GetTexture().GetImage().SavePng(shot);
                 GetTree().Quit();
             };

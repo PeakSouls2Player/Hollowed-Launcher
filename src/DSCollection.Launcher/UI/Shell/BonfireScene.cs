@@ -168,22 +168,24 @@ public partial class BonfireScene : Node3D
         // Majula: the game's own baked light and sky; the sun and ambient only light what has no baked light (the
         // rocks round the fire, the character). The view looks out past the cliffs to the sunset sky.
         // A wider, lower view than the others, as the game's own camera sees it: the obelisk on its steps stands over the fire.
-        Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f,
+        // The sun and ambient are kept low and warm so the rocks and grass the game left unbaked sit with their baked
+        // neighbours (at 2.2 and a pale ambient they stood out white).
+        Game.Ds2 => new(215f, 1.25f, new Color("6a4a30"), 0.7f, new Color("b07a48"), 0.0006f, new Color("ffb466"), 1.6f, new Vector3(-12, 120, 0), 2.2f,
             Fov: 50f, CamHeight: 1.1f, CamDistance: 5.5f, CamLook: 1.5f),
         // DSR's Firelink: grey overcast daylight. Its draw params (a10 LightBank/FogBank/ToneCorrectBank row 20: white
         // sun at 1.5, white-cyan ambient at 0.4, grey-teal mist by 70 m, contrast 1.15, saturation 1.2) taken as they
         // are drew a dark teal night here, since the game brightens them with its own exposure: the sun and ambient are
         // raised, and the mist is a pale grey-green, thinner and no longer graded up.
         Game.Dsr => new(0f, 1.25f, new Color(245 / 255f, 1f, 1f), 1.2f, new Color(0.58f, 0.62f, 0.6f), 0.006f, Colors.White, 2.6f, new Vector3(-40, -75, 0), 2.6f, 1.05f),
-        // DS3's Firelink: a dark hall lit by its fire. Cold grey daylight falls in patches from the broken roof and
-        // windows (the baked sun map, raised steeply so only its brightest patches stay, and tinted blue); the bounce is
-        // kept low and grey-blue, so the fire is the only warm light and the walls fall into cold shadow; the stone takes
-        // the fire's light and its shadows in a wide pool; a dark blue-grey haze swallows the far end of the hall and the
-        // contrast keeps the corners black. Drawn flat (sun and bounce maps high, the fire at a quarter) it read as a grey,
-        // washed-out room; a warm bounce made the whole hall brown, and a stronger fire only burnt the ash in the bowl white.
-        _ => new(0f, 2.3f, new Color("28303c"), 0.4f, new Color("161c26"), 0.04f, new Color("aab8cc"), 0.6f, new Vector3(-55, -30, 0), 6.5f,
-            Contrast: 1.16f, Saturation: 1.05f, FireAttenuation: 1.9f,
-            Dol: new DolLook(new Vector3(1.4f, 0.25f, 0.9f), new Color("a0b8ff"), new Color("c4ccd8"), 2.6f)),
+        // DS3's Firelink: a dark hall of cold stone round a pale ash floor, lit by its fire. The baked DOL light does
+        // most of the work, as in the game: the bounce map (cold blue-grey, from the roof and windows) lights the ash and
+        // stone evenly, the sun map adds the brighter patches under the broken roof, and the fire is a warm pool round
+        // the bowl that falls off within a few metres. A thin blue-grey haze (not a wall of fog) keeps the far arches and
+        // the cliffs outside readable. The old look (dense dark fog, the bounce at a quarter, the fire reaching across
+        // the hall) drew a murky brown room.
+        _ => new(0f, 2.3f, new Color("303a48"), 0.6f, new Color("2a3240"), 0.008f, new Color("aab8cc"), 0.6f, new Vector3(-55, -30, 0), 4f,
+            Contrast: 1.16f, Saturation: 1.05f, FireAttenuation: 2.6f,
+            Dol: new DolLook(new Vector3(1.6f, 0.9f, 0.8f), new Color("a0b8ff"), new Color("9fb0cc"), 1.6f)),
     };
 
     /// <summary>
@@ -358,7 +360,7 @@ public partial class BonfireScene : Node3D
         var content = new Node3D { Name = "Content" };
         AddHub(game, content);
         t0 = Time.GetTicksMsec();
-        await BuildHub(content, map);
+        await BuildHub(content, map, game);
         if (!IsInsideTree()) return;
         GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
         // Saved after the hub is shown, not before: the first start shows Firelink as soon as it is built.
@@ -400,9 +402,11 @@ public partial class BonfireScene : Node3D
     static bool HiddenForDebug(string model, string albedo) =>
         HubHide.Any(h => h.Equals(model, StringComparison.OrdinalIgnoreCase) || h.Equals(albedo, StringComparison.OrdinalIgnoreCase));
 
-    async Task BuildHub(Node3D root, HubMap map)
+    async Task BuildHub(Node3D root, HubMap map, Game game)
     {
         var meshes = new Dictionary<Model.Models.PartModel, ArrayMesh?>();
+        // DSC_HUB_DUMP: how each model's meshes were built (map materials or lit like the character), for HubDump.
+        var built = new Dictionary<Model.Models.PartModel, (bool Map, HashSet<Model.Models.PartMesh> Drawn)>();
         var started = Time.GetTicksMsec();
         foreach (var piece in map.Pieces)
         {
@@ -413,7 +417,13 @@ public partial class BonfireScene : Node3D
                     && !HiddenForDebug(piece.Model.Name, piece.Model.Materials[m.Material].Albedo!)).ToList();
                 // Pieces with the game's baked light, and the sky, sea and distant views, are drawn the game's way;
                 // the rest (objects) are lit by the scene like the character.
-                bool baked = piece.Model.Materials.Any(m => m.Lightmap != null);
+                bool baked = piece.Model.Materials.Any(m => m.Lightmap != null)
+                    // Pieces painting two textures by vertex alpha (DS1's M[DB][M]: Firelink's tree trunks and walls fading
+                    // into the ground) need the map shader's blend even without baked light.
+                    || piece.Model.Materials.Any(m => m.Albedo2 != null) && piece.Model.Meshes.Any(m => m.Colors != null)
+                    // DS1's light shafts and mist cards: soft unlit layers (PartMeshes.IsEffect).
+                    || piece.Model.Materials.Any(m => PartMeshes.IsEffect(m.MtdFile));
+                if (HubDump.Enabled) built[piece.Model] = (baked || piece.Far, new HashSet<Model.Models.PartMesh>(drawn, ReferenceEqualityComparer.Instance));
                 meshes[piece.Model] = mesh = baked || piece.Far
                     ? CharacterAssets.Meshes.BuildMap(piece.Model, drawn, piece.Far, BakedGain)
                     : CharacterAssets.Meshes.Build(piece.Model, drawn);
@@ -422,7 +432,8 @@ public partial class BonfireScene : Node3D
                 root.AddChild(new MeshInstance3D
                 {
                     Mesh = mesh, Transform = PartMeshes.ToTransform(piece.Transform),
-                    CastShadow = piece.Far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+                    CastShadow = piece.Far || piece.Model.Materials.All(m => PartMeshes.IsEffect(m.MtdFile))
+                        ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
                     // The sky dome and the sea reach thousands of metres; never culled by the camera's range.
                     ExtraCullMargin = piece.Far ? 16384f : 0f,
                 });
@@ -434,6 +445,18 @@ public partial class BonfireScene : Node3D
                 started = Time.GetTicksMsec();
             }
         }
+        if (!HubDump.Enabled) return;
+        try
+        {
+            HubDump.Write(game.ToString().ToLowerInvariant(), map, (model, m) =>
+            {
+                if (!built.TryGetValue(model, out var b) || !b.Drawn.Contains(m)) return null;
+                if (!b.Map) return new HubDump.Drawn("character-lit", false);
+                lock (PartMeshes.DrawnLog!) return PartMeshes.DrawnLog.TryGetValue((model, m), out var d) ? d : new HubDump.Drawn("map-?", false);
+            });
+            GD.Print($"Hub {map.Name}: dumped to {HubDump.Dir}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Hub dump: {ex.Message}"); }
     }
 
     // ---- pieces --------------------------------------------------------------------------------------------------
