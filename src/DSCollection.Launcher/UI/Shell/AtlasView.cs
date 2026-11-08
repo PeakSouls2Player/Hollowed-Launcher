@@ -144,19 +144,45 @@ public partial class AtlasView : Control
 
     Texture2D? Texture(AtlasMap m) => Texture(m.Image);
 
-    Texture2D? Texture(string file)
+    Texture2D? Texture(string file) => Texture(file, out _);
+
+    /// <summary>
+    /// A map picture, or null while it loads (<paramref name="pending"/>) or when there is none. Read and decoded off the
+    /// main thread: the first draw of the Map page loaded every picture in view on it (130 ms). Godot Images created on
+    /// pool threads could crash the launcher natively, so they are made here and only filled there; the textures are
+    /// made back here, two a frame (<see cref="TakeArrived"/>).
+    /// </summary>
+    Texture2D? Texture(string file, out bool pending)
     {
+        pending = false;
         if (_textures.TryGetValue(file, out var t)) return t;
+        pending = true;
+        if (!_loading.Add(file)) return null;
         var path = Path.Combine(_dir, file);
-        var img = File.Exists(path) ? Image.LoadFromFile(path) : null;
-        if (img != null && !img.IsEmpty())
+        var img = new Image();
+        var copy = new Image();
+        Task.Run(() =>
         {
-            _images[file] = (Image)img.Duplicate(); // picking reads full-size pixels
+            if (!File.Exists(path) || img.Load(path) != Error.Ok || img.IsEmpty()) return (file, (Image?)null, (Image?)null);
+            copy.CopyFrom(img); // picking reads full-size pixels
             img.GenerateMipmaps();
+            return (file, (Image?)img, (Image?)copy);
+        }).ContinueWith(task => _arrived.Enqueue(task.IsCompletedSuccessfully ? task.Result : (file, null, null)));
+        return null;
+    }
+
+    readonly HashSet<string> _loading = [];
+    readonly System.Collections.Concurrent.ConcurrentQueue<(string File, Image? Shown, Image? Full)> _arrived = new();
+
+    /// <summary>Makes the textures of pictures read since (at most two a frame, so no frame uploads them all).</summary>
+    void TakeArrived()
+    {
+        for (int n = 0; n < 2 && _arrived.TryDequeue(out var a); n++)
+        {
+            if (a.Full != null) _images[a.File] = a.Full;
+            _textures[a.File] = a.Shown == null ? null : ImageTexture.CreateFromImage(a.Shown);
+            _loading.Remove(a.File);
         }
-        t = img == null || img.IsEmpty() ? null : ImageTexture.CreateFromImage(img);
-        _textures[file] = t;
-        return t;
     }
 
     // CPU copies of the map pictures, for picking what lies under the cursor without reading back from the GPU.
@@ -207,6 +233,7 @@ public partial class AtlasView : Control
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree()) return;
+        TakeArrived();
         UpdateCrosshair();
         if (!_fitted && Size.X > 10) { if (Minimap && Player is { } p) CenterOn(p, MinimapFill); else FitPlayer(); }
         _time += (float)delta;
@@ -301,8 +328,11 @@ public partial class AtlasView : Control
 
         if (Minimap && Player is { } player)
             DrawMinimap(player);
-        else if (_zoom < 1f / _atlas.World.MetresPerPixel * 0.9f && Texture(_atlas.World) is { } world)
-            DrawTextureRect(world, ScreenRect(_atlas.World), false);
+        else if (_zoom < 1f / _atlas.World.MetresPerPixel * 0.9f && (Texture(_atlas.World.Image, out bool worldLoading) is { } || worldLoading))
+        {
+            // The whole world's picture (none drawn for the moment it is still being read).
+            if (Texture(_atlas.World) is { } world) DrawTextureRect(world, ScreenRect(_atlas.World), false);
+        }
         else
         {
             // Sharper per-map pictures, low maps first so the higher ones lie on top; the player's own map last, so a
@@ -316,7 +346,7 @@ public partial class AtlasView : Control
                 int f = FloorShown(m);
                 var file = f >= 0 ? m.Floors[f].Image : m.Image;
                 bool above = mine != null && m != mine && m.MinY > mine.MaxY && r.Intersects(mineRect);
-                if (r.Intersects(view) && (Texture(file) ?? Texture(m)) is { } t) DrawTextureRect(t, r, false, above ? new Color(1, 1, 1, 0.4f) : Colors.White);
+                if (r.Intersects(view) && (Texture(file, out bool loading) ?? (loading ? null : Texture(m))) is { } t) DrawTextureRect(t, r, false, above ? new Color(1, 1, 1, 0.4f) : Colors.White);
             }
         }
 

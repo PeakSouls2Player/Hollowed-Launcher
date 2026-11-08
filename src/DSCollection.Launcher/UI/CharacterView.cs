@@ -335,12 +335,27 @@ public partial class CharacterView : SubViewportContainer
         SetStatus("Loading model…");
         AssembledCharacter? built = null;
         string? error = null;
-        try { built = await CharacterAssets.AssembleAsync(draft, Pose, Presentation); }
+        var perfSw = System.Diagnostics.Stopwatch.StartNew();
+        var pose = Pose;
+        var body = Presentation;
+        try
+        {
+            built = await Task.Run(async () =>
+            {
+                var b = await CharacterAssets.AssembleAsync(draft, pose, body).ConfigureAwait(false);
+                // Its textures decoded here too, so ShowCharacter on the main thread only uploads them.
+                if (b != null)
+                    try { Meshes.Prepare(b.Parts.Select(p => (p.Model, p.Meshes))); }
+                    catch (Exception ex) { GD.PushWarning($"Character textures not prepared ahead: {ex.Message}"); }
+                return b;
+            });
+        }
         catch (Exception ex) { error = ex.Message; }
         if (generation != _generation || !IsInsideTree()) return;
+        PerfProbe.Note($"view {Name} assemble (await) {draft.Game}", perfSw.Elapsed.TotalMilliseconds);
         if (built != null)
         {
-            ShowCharacter(built);
+            PerfProbe.Timed($"view {Name} ShowCharacter main thread ({built.Parts.Count} parts)", () => ShowCharacter(built));
             Hollowing.Apply(_stage, Presentation, Hollowing.Of(draft.Character));
         }
         else ShowMannequin(error ?? CharacterAssets.Problem ?? "3D preview unavailable.");
@@ -508,10 +523,15 @@ public partial class CharacterView : SubViewportContainer
 
     public override void _Process(double delta)
     {
+        // The blank Images that model loaders decode textures into off the main thread are made here, on it.
+        PartMeshes.RefillBlanks();
         // A hidden or collapsed page gives the viewport a size near zero, and Godot's SSAO and screen-space AA fail
         // on that every frame. Stop rendering while tiny; turn the effects on only once the stage is a real size.
+        // A page that was shown and then left keeps its size: it stops rendering too while it is not visible, or every
+        // stage ever opened (Home, Equipment, Appearance, Bosses, Merchants, ...) went on drawing, SSAO and shadows
+        // included, behind the page in front.
         var size = Size;
-        bool tiny = size.X < 8 || size.Y < 8;
+        bool tiny = size.X < 8 || size.Y < 8 || !IsVisibleInTree();
         _viewport.RenderTargetUpdateMode = tiny ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
         bool big = size.X >= 64 && size.Y >= 64;
         if (_env.SsaoEnabled != big) _env.SsaoEnabled = big;

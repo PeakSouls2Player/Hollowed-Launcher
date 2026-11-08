@@ -27,7 +27,14 @@ public sealed class RecentLoads<T>(int capacity) where T : class
                 }
                 _byKey.Remove(key);
             }
-            var task = Task.Run(load);
+            // The model's textures are decoded here too, off the main thread, so the stage only uploads them (a boss's
+            // normal maps took 20-40 ms each on the main thread: 130-140 ms first frames on Bosses and Merchants).
+            var task = Task.Run(async () =>
+            {
+                var loaded = await load().ConfigureAwait(false);
+                CharacterAssets.PrepareTextures(loaded);
+                return loaded;
+            });
             _byKey[key] = _order.AddFirst((key, task));
             while (_order.Count > capacity && _order.Last is { } last)
             {

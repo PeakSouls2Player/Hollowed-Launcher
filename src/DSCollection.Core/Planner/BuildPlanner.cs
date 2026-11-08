@@ -101,7 +101,7 @@ public sealed class BuildPlanner
             }
             var v = item.In(game);
             bool twoHand = plan.TwoHand && slot == PlanSlot.R1;
-            var missing = v is { Available: true } ? Check(game, v.Requirements, stats, twoHand) : [];
+            var missing = v is { Available: true } ? Check(v.Requirements, stats, twoHand) : [];
             AttackRating? ar = null;
             if (v is { Available: true } && item.IsHand && missing.Count == 0) ar = Attack(game, item, v, pg, stats, twoHand);
             items.Add(new ItemCheck(slot, item, v, missing, ar, null));
@@ -118,9 +118,9 @@ public sealed class BuildPlanner
             var item = _data.Item(id);
             if (item == null) continue;
             var v = item.In(game);
-            var missing = v is { Available: true } ? Check(game, v.Requirements, stats, false) : [];
+            var missing = v is { Available: true } ? Check(v.Requirements, stats, false) : [];
             if (v is { Available: true }) slotsUsed += Math.Max(1, v.Slots);
-            int? casts = item.Casts?.For(game, stats[StatName(game, "ATN")]);
+            int? casts = item.Casts?.For(game, stats["ATN"]);
             items.Add(new ItemCheck(null, item, v, missing, null, casts));
             if (v is { Available: true } && item.School.Length > 0 && !GameRules.CatalystsFor(item.School).Any(catalysts.Contains))
                 uncastable.Add(item.School);
@@ -130,7 +130,7 @@ public sealed class BuildPlanner
 
         double maxLoad = GameRules.EquipLoad(game, stats) * loadRate;
         var roll = GameRules.Roll(game, maxLoad <= 0 ? 0 : weight / maxLoad);
-        int slots = GameRules.AttunementSlots(game, stats[StatName(game, "ATN")]);
+        int slots = GameRules.AttunementSlots(game, stats["ATN"]);
         var agility = game == Game.Ds2 ? GameRules.Ds2Agility(stats["ADP"], stats["ATN"]) : ((int, int)?)null;
         if (build.UnplacedPoints > 0) notes.Add($"{build.UnplacedPoints} points have nowhere to go (every stat is 99)");
         if (items.Any(i => i.Variant is { Installed: false } && i.Variant.Via != "pending"))
@@ -139,8 +139,6 @@ public sealed class BuildPlanner
             notes.Add("Some items are GearPort ports not installed in this game yet; their numbers are the source item's (GearPort copies them).");
         return new GameReport(game, build, souls, Math.Round(weight, 2), Math.Round(maxLoad, 2), roll, slots, slotsUsed, agility, items, notes);
     }
-
-    static string StatName(Game game, string stat) => stat;
 
     static string CatalystName(string school) => school switch
     {
@@ -152,7 +150,7 @@ public sealed class BuildPlanner
         "sorcery" => "sorceries", "miracle" => "miracles", "pyromancy" => "pyromancies", _ => "hexes",
     }; // ATN, STR, DEX, INT, FTH are spelled the same in every game
 
-    static List<Shortfall> Check(Game game, IReadOnlyList<int> req, NativeStats stats, bool twoHand)
+    static List<Shortfall> Check(IReadOnlyList<int> req, NativeStats stats, bool twoHand)
     {
         var list = new List<Shortfall>();
         for (int i = 0; i < Req.Names.Length && i < req.Count; i++)

@@ -284,19 +284,24 @@ public partial class WikiView : HBoxContainer
             if (_thumbs.TryGetValue(path, out var tex)) { if (tex != null) _list.SetItemIcon(i, tex); }
             else todo.Add((i, path));
         if (todo.Count == 0) return;
-        // Files are read off the main thread, the pictures decoded on it: Godot Images created on pool threads could
-        // crash the launcher natively.
-        Task.Run(() => todo.Select(t => (t.Index, t.Path, Bytes: ReadOrNull(t.Path))).ToList()).ContinueWith(t => Callable.From(() =>
+        // Godot Images created on pool threads could crash the launcher natively: the Images are made here, on the main
+        // thread, and only filled off it (file read, decode, fit into the square), so a list's thumbnails no longer take
+        // 2 ms each of one frame. The textures are made back here.
+        var blanks = todo.Select(_ => (Picture: new Image(), Square: new Image())).ToList();
+        Task.Run(() => todo.Select((t, k) => (t.Index, t.Path, Thumb: ReadOrNull(t.Path) is { } bytes ? ThumbInto(bytes, blanks[k].Picture, blanks[k].Square) : null)).ToList())
+            .ContinueWith(t =>
         {
             if (!t.IsCompletedSuccessfully) return;
-            foreach (var (i, path, bytes) in t.Result)
-            {
-                var img = bytes == null ? null : Thumb(bytes);
-                var tex = img == null ? null : ImageTexture.CreateFromImage(img);
-                _thumbs[path] = tex;
-                if (run == _searchRun && tex != null && i < _list.ItemCount) _list.SetItemIcon(i, tex);
-            }
-        }).CallDeferred());
+            // The textures a few a frame (Shell.SpreadWork), not the whole list's in one.
+            foreach (var (i, path, img) in t.Result)
+                Shell.SpreadWork.Post(() =>
+                {
+                    if (!IsInstanceValid(this)) return;
+                    var tex = img == null ? null : ImageTexture.CreateFromImage(img);
+                    _thumbs[path] = tex;
+                    if (run == _searchRun && tex != null && i < _list.ItemCount) _list.SetItemIcon(i, tex);
+                });
+        });
     }
 
     static byte[]? ReadOrNull(string path)
@@ -306,15 +311,15 @@ public partial class WikiView : HBoxContainer
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    static Image? Thumb(byte[] bytes)
+    /// <summary>A thumbnail made in <paramref name="square"/> from <paramref name="bytes"/> decoded into <paramref name="img"/> (both made on the main thread; any thread).</summary>
+    static Image? ThumbInto(byte[] bytes, Image img, Image square)
     {
-        var img = CodexUi.Decode(bytes);
-        if (img == null) return null;
+        if (!CodexUi.DecodeInto(bytes, img)) return null;
         // Fit inside a square and centre it, so tall and wide pictures sit alike.
         float scale = (float)ThumbSize / Math.Max(img.GetWidth(), img.GetHeight());
         img.Resize(Math.Max(1, (int)(img.GetWidth() * scale)), Math.Max(1, (int)(img.GetHeight() * scale)), Image.Interpolation.Bilinear);
         img.Convert(Image.Format.Rgba8);
-        var square = Image.CreateEmpty(ThumbSize, ThumbSize, false, Image.Format.Rgba8);
+        square.SetData(ThumbSize, ThumbSize, false, Image.Format.Rgba8, new byte[ThumbSize * ThumbSize * 4]);
         square.BlitRect(img, new Rect2I(0, 0, img.GetWidth(), img.GetHeight()), new Vector2I((ThumbSize - img.GetWidth()) / 2, (ThumbSize - img.GetHeight()) / 2));
         return square;
     }
@@ -706,6 +711,7 @@ public partial class WikiView : HBoxContainer
         var grid = new HFlowContainer();
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
+        var cards = new List<(WikiPage Page, Button Card)>();
         foreach (var p in bosses)
         {
             var card = new Button
@@ -719,10 +725,22 @@ public partial class WikiView : HBoxContainer
             card.AddThemeFontSizeOverride("font_size", 15);
             card.Pressed += () => ShowPage(p, remember: true);
             grid.AddChild(card);
-            if (wiki.Render(p).Images is { Count: > 0 } images)
-                _page.LoadWikiTexture(p, images[0], tex => { if (tex != null && IsInstanceValid(card)) card.Icon = tex; });
+            cards.Add((p, card));
         }
         _content.AddChild(grid);
+        // Each card's picture: the pages are rendered on a worker to find it (rendering them here took 45 ms of the frame
+        // that opened the Codex), then loaded as before. Cards gone by then (another page shown) are skipped.
+        Task.Run(() => cards.Select(c => wiki.Render(c.Page).Images is { Count: > 0 } images ? images[0] : null).ToList())
+            .ContinueWith(t => Callable.From(() =>
+            {
+                if (!t.IsCompletedSuccessfully) return;
+                for (int i = 0; i < cards.Count; i++)
+                {
+                    var (p, card) = cards[i];
+                    if (t.Result[i] is not { } file || !IsInstanceValid(card)) continue;
+                    _page.LoadWikiTexture(p, file, tex => { if (tex != null && IsInstanceValid(card)) card.Icon = tex; });
+                }
+            }).CallDeferred());
     }
 
     void ShowMissing(string title)

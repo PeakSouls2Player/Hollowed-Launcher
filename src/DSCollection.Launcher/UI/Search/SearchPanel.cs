@@ -70,7 +70,7 @@ public partial class SearchPanel : Control
         MouseFilter = MouseFilterEnum.Stop;
 
         // The page behind, dimmed; a click there closes.
-        var shade = new ColorRect { Color = new Color(0.02f, 0.018f, 0.015f, 0.72f), MouseFilter = MouseFilterEnum.Stop };
+        var shade = new DSCollection.Launcher.UI.Shell.Scrim(0.74f) { MouseFilter = MouseFilterEnum.Stop };
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         shade.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Close(); };
         AddChild(shade);

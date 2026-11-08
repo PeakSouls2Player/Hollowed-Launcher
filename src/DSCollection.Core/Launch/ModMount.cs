@@ -132,7 +132,7 @@ public sealed partial class ModMount
 
         if (game == Game.Ds3)
         {
-            var strays = StrayLoaders(game, gameFolder);
+            var strays = StrayLoaders(gameFolder);
             if (strays.Count > 0)
                 return Refuse($"DS3's game folder has {string.Join(" and ", strays)}. A Mod Engine 1 file there crashes DS3 1.15.2, also under me3. " +
                     "It was left untouched: move it out of the game folder yourself, then start again.");
@@ -217,7 +217,7 @@ public sealed partial class ModMount
                     _fs.CreateDirectory(Path.GetDirectoryName(parked)!);
                     Retry(() => _fs.Move(target, parked));
                 }
-                Place(journal, je, target, log);
+                Place(journal, je, target);
                 placed++;
             }
             journal.Phase = MountPhase.Mounted;
@@ -262,7 +262,7 @@ public sealed partial class ModMount
         return null;
     }
 
-    void Place(MountJournal journal, MountJournalEntry je, string target, List<string> log)
+    void Place(MountJournal journal, MountJournalEntry je, string target)
     {
         switch (je.Kind)
         {
@@ -542,7 +542,7 @@ public sealed partial class ModMount
         {
             if (game is Game.Ds2 or Game.Ds3)
             {
-                foreach (var s in StrayLoaders(game, gameFolder)) notes.Add($"{s} is in the game folder outside a mount.");
+                foreach (var s in StrayLoaders(gameFolder)) notes.Add($"{s} is in the game folder outside a mount.");
                 if (game == Game.Ds2 && _fs.Exists(Path.Combine(gameFolder, "lordran"))) notes.Add("lordran\\ is in the game folder outside a mount.");
             }
             if (game == Game.Dsr) notes.AddRange(DsrOutsideMount(gameFolder));
@@ -602,7 +602,7 @@ public sealed partial class ModMount
         return issues;
     }
 
-    List<string> StrayLoaders(Game game, string gameFolder) =>
+    List<string> StrayLoaders(string gameFolder) =>
         ModSources.StrayLoaderFiles.Where(f => _fs.Exists(Path.Combine(gameFolder, f))).ToList();
 
     /// <summary>

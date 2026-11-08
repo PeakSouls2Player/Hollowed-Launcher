@@ -1202,17 +1202,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     static ushort U16(byte[] b, int at) => BitConverter.ToUInt16(b, at);
     static uint U32(byte[] b, int at) => BitConverter.ToUInt32(b, at);
 
-    static string ReadName(byte[] b, int at)
-    {
-        var sb = new StringBuilder();
-        for (int i = 0; i < 16 && at + 2 * i + 2 <= b.Length; i++)
-        {
-            char ch = (char)BitConverter.ToUInt16(b, at + 2 * i);
-            if (ch == 0) break;
-            sb.Append(ch);
-        }
-        return sb.ToString();
-    }
+    static string ReadName(byte[] b, int at) => Ds2SaveReader.ReadName(b, at);
 
     /// <summary>SaveDev.WriteName: clear the old name (and its terminator) and the new one's span, then write it 0-terminated.</summary>
     static void WriteName(byte[] b, int at, string old, string name)

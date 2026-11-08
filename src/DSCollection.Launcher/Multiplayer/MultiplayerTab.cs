@@ -166,16 +166,18 @@ public partial class MultiplayerTab : Control
         var root = new VBoxContainer();
         root.AddThemeConstantOverride("separation", 0);
         margin.AddChild(root);
-        root.AddChild(new Label { Text = "PLAY TOGETHER", ThemeTypeVariation = "Caption" });
-        root.AddChild(new Label { Text = "Online", ThemeTypeVariation = "TitleLabel" });
-        root.AddChild(new Label { Text = "Co-op and invasions, only ever with other Collection players.", ThemeTypeVariation = "ItalicLabel" });
-        root.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        root.AddChild(PartyStage(250));
-
-        var center = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        root.AddChild(center);
-        var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(620, 0) };
-        center.AddChild(card);
+        // The page's words and the servers card side by side, the party stage across the full width below.
+        var top = new HBoxContainer();
+        top.AddThemeConstantOverride("separation", 40);
+        root.AddChild(top);
+        var head = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        head.AddThemeConstantOverride("separation", 0);
+        top.AddChild(head);
+        head.AddChild(new Label { Text = "PLAY TOGETHER", ThemeTypeVariation = "Caption" });
+        head.AddChild(new Label { Text = "Online", ThemeTypeVariation = "TitleLabel" });
+        head.AddChild(new Label { Text = "Co-op and invasions, only ever with other Collection players.", ThemeTypeVariation = "ItalicLabel" });
+        var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(600, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        top.AddChild(card);
         var col = new VBoxContainer();
         col.AddThemeConstantOverride("separation", 10);
         card.AddChild(col);
@@ -186,10 +188,13 @@ public partial class MultiplayerTab : Control
             "Online play will run on servers of the Collection's own, never FromSoftware's, so a shared character can never touch the official network.",
             "Until they open, every world plays offline. Nothing about your character changes when they do: the same save travels online.",
         })
-            col.AddChild(new Label { Text = text, ThemeTypeVariation = "BodyLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(560, 0) });
+            col.AddChild(new Label { Text = text, ThemeTypeVariation = "BodyLabel", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(540, 0) });
         var rule = new ColorRect { Color = new Color(0.79f, 0.65f, 0.36f, 0.25f), CustomMinimumSize = new Vector2(0, 1) };
         col.AddChild(rule);
         col.AddChild(new Label { Text = "Co-op  ·  Party codes  ·  Friends  ·  Private invasions", ThemeTypeVariation = "ItalicLabel" });
+
+        root.AddChild(new Control { CustomMinimumSize = new Vector2(0, 28) });
+        root.AddChild(PartyStage(230));
     }
 
     private static VBoxContainer Column(Container parent)

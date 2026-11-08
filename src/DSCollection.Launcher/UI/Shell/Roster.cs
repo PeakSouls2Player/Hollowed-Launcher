@@ -39,20 +39,78 @@ public sealed class Roster
     public LoadedCharacter? Home => Of(Game.Ds3);
 
     /// <summary>Reads all three games in the background; <see cref="Changed"/> fires on the caller's thread via <paramref name="post"/>.</summary>
-    public async Task RefreshAsync(Action<Action> post)
+    public Task RefreshAsync(Action<Action> post) => RefreshAsync(post, onlyIfChanged: false);
+
+    /// <summary>
+    /// <paramref name="onlyIfChanged"/>: when no save the roster reads has changed on disk since the last read (same file,
+    /// size and write time, same slots and mode), nothing is read and <see cref="Changed"/> does not fire. Coming back to
+    /// the window (every Alt+Tab) asks this way: a full read made every page rebuild, its 3D views included.
+    /// </summary>
+    public async Task RefreshAsync(Action<Action> post, bool onlyIfChanged)
     {
         var classic = ClassicSaveOf;
-        var results = await Task.Run(() => GameInfo.All.Select(g => (g.Game, classic != null ? ReadClassic(g.Game, classic) : Read(g.Game))).ToList());
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var results = await Task.Run<(string stamp, List<(Game Game, (LoadedCharacter? Character, string? Problem) Result)> read)?>(() =>
+        {
+            PerfProbe.Note("roster task started (queued)", sw.Elapsed.TotalMilliseconds);
+            var step = System.Diagnostics.Stopwatch.StartNew();
+            string stamp = Stamp(classic);
+            PerfProbe.Note("roster stamp", step.Elapsed.TotalMilliseconds);
+            if (onlyIfChanged && Loaded && stamp == _stamp) return null;
+            var read = GameInfo.All.Select(g =>
+            {
+                step.Restart();
+                var one = classic != null ? ReadClassic(g.Game, classic) : Read(g.Game);
+                PerfProbe.Note($"roster read {g.Game}", step.Elapsed.TotalMilliseconds);
+                return (g.Game, one);
+            }).ToList();
+            return (stamp, read);
+        });
+        if (results is not { } r) { PerfProbe.Note("roster unchanged, not read", sw.Elapsed.TotalMilliseconds); return; }
+        PerfProbe.Note("roster read (background)", sw.Elapsed.TotalMilliseconds);
         post(() =>
         {
-            foreach (var (game, (character, problem)) in results)
+            _stamp = r.stamp;
+            foreach (var (game, (character, problem)) in r.read)
             {
                 _byGame[game] = character;
                 if (problem != null) _problems[game] = problem; else _problems.Remove(game);
             }
             Loaded = true;
-            Changed?.Invoke();
+            if (PerfProbe.Enabled && Changed != null)
+            {
+                var all = System.Diagnostics.Stopwatch.StartNew();
+                foreach (var d in Changed.GetInvocationList())
+                {
+                    var one = System.Diagnostics.Stopwatch.StartNew();
+                    ((Action)d)();
+                    PerfProbe.Note($"roster.Changed {d.Method.DeclaringType?.Name}.{d.Method.Name}", one.Elapsed.TotalMilliseconds);
+                }
+                PerfProbe.Note("roster.Changed total (main thread)", all.Elapsed.TotalMilliseconds);
+            }
+            else Changed?.Invoke();
         });
+    }
+
+    string? _stamp;
+
+    /// <summary>What a read depends on: each game's save file as picked now (path, size, write time) and its slot.</summary>
+    string Stamp(Func<Game, string?>? classic)
+    {
+        var sb = new System.Text.StringBuilder(classic != null ? "classic" : "collection");
+        foreach (var info in GameInfo.All)
+        {
+            var game = info.Game;
+            string? path;
+            try { path = classic != null ? classic(game) : SaveLocator.Pick(game, _settings.For(game).SavePath, SaveLocator.Find(game))?.Path; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { path = null; }
+            var slot = classic != null ? ClassicSlotOf(game) : _settings.For(game).Slot;
+            sb.Append('|').Append(game).Append(':').Append(path).Append(':').Append(slot);
+            if (path != null)
+                try { var fi = new FileInfo(path); if (fi.Exists) sb.Append(':').Append(fi.Length).Append(':').Append(fi.LastWriteTimeUtc.Ticks); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return sb.ToString();
     }
 
     (LoadedCharacter?, string?) Read(Game game)

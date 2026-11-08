@@ -76,11 +76,16 @@ public static class Accessibility
         float scale = ui.TextSize is var t && t >= TextSizes[0] && t <= TextSizes[^1] ? t : 1f;
         bool rescale = !Mathf.IsEqualApprox(scale, TextScale) || !_hooked;
         TextScale = scale;
-        if (_baseDefault > 0) theme.DefaultFontSize = Scaled(_baseDefault);
-        foreach (var ((name, type), size) in BaseSizes) theme.SetFontSize(name, type, Scaled(size));
+        // Only what differs: every Theme set emits "changed" even for the same value, and each one sends a theme change
+        // to every control of every page. Applied again at the end of start-up (ApplyUi) with nothing to change, its 26
+        // sets made the first frame's deferred work over the 5,000 controls of the hidden pages take 3 s.
+        if (_baseDefault > 0 && theme.DefaultFontSize != Scaled(_baseDefault)) theme.DefaultFontSize = Scaled(_baseDefault);
+        foreach (var ((name, type), size) in BaseSizes)
+            if (theme.GetFontSize(name, type) != Scaled(size)) theme.SetFontSize(name, type, Scaled(size));
 
         foreach (var (key, strong) in ContrastColors)
-            if (BaseColors.TryGetValue(key, out var color)) theme.SetColor(key.Name, key.Type, ui.StrongContrast ? strong : color);
+            if (BaseColors.TryGetValue(key, out var color) && theme.GetColor(key.Name, key.Type) != (ui.StrongContrast ? strong : color))
+                theme.SetColor(key.Name, key.Type, ui.StrongContrast ? strong : color);
 
         if (!_hooked && root.IsInsideTree())
         {

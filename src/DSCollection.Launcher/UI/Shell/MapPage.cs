@@ -65,6 +65,13 @@ public partial class MapPage : Control
         Rebuild();
     }
 
+    /// <summary>
+    /// The saves were read again. Only the page on show redraws now: every showing (LauncherRoot.GoTo, the overlay) calls
+    /// Show, which rebuilds from the roster as it is then. Rebuilding the hidden page at start-up cost the second frame
+    /// ~3 ms.
+    /// </summary>
+    void RebuildIfShown() { if (Visible) Rebuild(); }
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -120,11 +127,12 @@ public partial class MapPage : Control
         body.AddChild(panel);
         col.AddChild(body);
 
-        if (_roster != null) _roster.Changed += Rebuild;
+        if (_roster != null) _roster.Changed += RebuildIfShown;
         // Screenshot hooks (docs/launcher-ux.md): DSC_MAP_WORLD=dsr|ds2|ds3 picks the world, DSC_MAP_MINIMAP=1 opens the minimap,
         // DSC_MAP_CHECKLIST=1 opens the checklist, DSC_MAP_AREA=<area> picks an area, DSC_MAP_ROUTES=1 shows the schematic.
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_CHECKLIST") == "1") { _checklist = true; _checklistButton.SetPressedNoSignal(true); }
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_ROUTES") == "1") { _schematic = true; _schematicButton.SetPressedNoSignal(true); }
+        // Built once while hidden: its first showing then rebuilds a warmed page (a first build costs twice a rebuild).
         Show(_game);
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_AREA") is { Length: > 0 } shotArea) Select(shotArea);
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_MINIMAP") == "1")
@@ -141,7 +149,7 @@ public partial class MapPage : Control
 
     public override void _ExitTree()
     {
-        if (_roster != null) _roster.Changed -= Rebuild;
+        if (_roster != null) _roster.Changed -= RebuildIfShown;
     }
 
     void Rebuild()

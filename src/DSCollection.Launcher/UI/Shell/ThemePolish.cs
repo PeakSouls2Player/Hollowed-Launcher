@@ -21,11 +21,15 @@ public static class ThemePolish
         foreach (var type in new[] { "Button", "OptionButton", "MenuButton" })
         {
             t.SetFont("font", type, ButtonFont);
-            t.SetFontSize("font_size", type, 13);
+            t.SetFontSize("font_size", type, 14);
             t.SetColor("font_color", type, LauncherTheme.Bone);
             t.SetColor("font_focus_color", type, LauncherTheme.Bone);
             t.SetConstant("h_separation", type, 8);
         }
+        foreach (var state in new[] { "normal", "hover", "pressed", "disabled", "focus" })
+            if (t.GetStylebox(state, "Button") is StyleBoxFlat sb) { sb.ContentMarginLeft = sb.ContentMarginRight = 14; sb.ContentMarginTop = sb.ContentMarginBottom = 9; }
+        // Small notes and empty states stay readable at a glance.
+        t.SetFontSize("font_size", "DimLabel", 14);
         // A drop-down shows a value (a character, a preset, a save), not a command: serif reads better there.
         t.SetFont("font", "OptionButton", LauncherTheme.Serif);
         t.SetFontSize("font_size", "OptionButton", 16);
