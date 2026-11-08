@@ -426,58 +426,45 @@ public static class FaceGenCoefficients
 }
 
 /// <summary>
-/// A FaceGen face's skin tone from its texture coefficients: FaceGen's mean face colour plus each texture mode (.egt, planar
-/// signed bytes per channel, bottom-up as the mean .bmp) times its coefficient, averaged over the cheeks and brow. DSR
-/// colours its faces this way (facegen\FaceGen.fgbnd: face_m.bmp and face.bmp the male and female means, face.egt); DS3's
-/// own face.egt is the same texture model over a grey mean, so it can stand in when DSR is not installed.
+/// A FaceGen face's skin tone from its texture coefficients, as DSR and DS2 colour their faces: FaceGen's mean face colour
+/// plus each texture mode (.egt: planar signed bytes per channel) times its coefficient, averaged over the cheeks, nose and
+/// brow. DS3's face.egt is the same texture model (basis 81) as DSR's and DS2's. The result is given relative to FaceGen's
+/// mean, applied to a DS3 skin colour: DS3's skin tints live on their own scale (its origins run about 130..170), so a
+/// FaceGen colour as such would read far too light and orange.
 /// </summary>
 public sealed class FaceGenSkin
 {
-    // FaceGen's mean skin where no mean texture is at hand (a light olive tone, sRGB).
-    static readonly Vector3 PlainMean = new(196, 150, 126);
-    readonly Vector3 _male, _female;
+    // FaceGen's mean face colour (sRGB, a light olive skin); the modes' changes are measured against it.
+    static readonly Vector3 Mean = new(196, 150, 126);
     readonly Vector3[] _modes;
 
-    FaceGenSkin(Vector3 male, Vector3 female, Vector3[] modes) { _male = male; _female = female; _modes = modes; }
+    FaceGenSkin(Vector3[] modes) { _modes = modes; }
 
     public int Modes => _modes.Length;
 
-    /// <summary>The skin tone for these coefficients.</summary>
-    public Rgb Skin(float[] tex, bool female)
+    /// <summary><paramref name="neutral"/> (a DS3 skin colour for FaceGen's mean face) turned by these texture coefficients.</summary>
+    public Rgb Skin(float[] tex, Rgb neutral)
     {
-        var c = female ? _female : _male;
+        var c = Mean;
         for (int i = 0; i < _modes.Length && i < tex.Length; i++) c += tex[i] * _modes[i];
+        var k = Vector3.Clamp(c / Mean, new Vector3(0.25f), new Vector3(2.5f));
         static byte B(float v) => (byte)Math.Clamp(MathF.Round(v), 0, 255);
-        return new Rgb(B(c.X), B(c.Y), B(c.Z));
+        return new Rgb(B(neutral.R * k.X), B(neutral.G * k.Y), B(neutral.B * k.Z));
     }
 
-    /// <summary>DSR's FaceGen (its install's facegen\FaceGen.fgbnd), or null when it can't be read.</summary>
-    public static FaceGenSkin? ReadDsr(string fgbnd)
-    {
-        try
-        {
-            if (!File.Exists(fgbnd)) return null;
-            var files = BND3.Read(fgbnd).Files;
-            byte[]? F(string name) => files.FirstOrDefault(f => f.Name.EndsWith("\\" + name, StringComparison.OrdinalIgnoreCase))?.Bytes.ToArray();
-            if (F("face.egt") is not { } egt) return null;
-            return From(egt, F("face_m.bmp") is { } m ? Region(Bmp(m)) : null, F("face.bmp") is { } f ? Region(Bmp(f)) : null);
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException or ArgumentException or IndexOutOfRangeException) { return null; }
-    }
-
-    /// <summary>DS3's face.egt (in facegen.fgbnd.dcx) over FaceGen's plain mean skin.</summary>
+    /// <summary>DS3's face.egt (in facegen.fgbnd.dcx), or null when it can't be read.</summary>
     public static FaceGenSkin? ReadDs3(string fgbnd)
     {
         try
         {
             if (!File.Exists(fgbnd)) return null;
             var egt = PartModel.ReadBinder(fgbnd).Files.FirstOrDefault(f => f.Name.EndsWith("face.egt", StringComparison.OrdinalIgnoreCase));
-            return egt == null ? null : From(egt.Bytes.ToArray(), null, null);
+            return egt == null ? null : From(egt.Bytes.ToArray());
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException or ArgumentException or IndexOutOfRangeException) { return null; }
     }
 
-    static FaceGenSkin? From(byte[] egt, Vector3? male, Vector3? female)
+    static FaceGenSkin? From(byte[] egt)
     {
         if (egt.Length < 64 || !egt.AsSpan(0, 8).SequenceEqual("FREGT003"u8)) return null;
         int rows = BinaryPrimitives.ReadInt32LittleEndian(egt.AsSpan(8)), cols = BinaryPrimitives.ReadInt32LittleEndian(egt.AsSpan(12)),
@@ -490,40 +477,16 @@ public sealed class FaceGenSkin
         {
             float scale = BinaryPrimitives.ReadSingleLittleEndian(egt.AsSpan(at)); at += 4;
             var sum = Vector3.Zero; int used = 0;
-            foreach (var (x, y) in Cells(cols, rows))
-            {
-                int i = y * cols + x;
-                sum += new Vector3((sbyte)egt[at + i], (sbyte)egt[at + n + i], (sbyte)egt[at + 2 * n + i]);
-                used++;
-            }
+            // Cheeks, nose and brow: rows 30-60% from the bottom (the planes are stored bottom-up), the middle 60% across.
+            for (int y = rows * 30 / 100; y < rows * 60 / 100; y++)
+                for (int x = cols * 20 / 100; x < cols * 80 / 100; x++, used++)
+                {
+                    int i = y * cols + x;
+                    sum += new Vector3((sbyte)egt[at + i], (sbyte)egt[at + n + i], (sbyte)egt[at + 2 * n + i]);
+                }
             modes[k] = used == 0 ? Vector3.Zero : sum / used * scale;
             at += 3 * n;
         }
-        return new FaceGenSkin(male ?? female ?? PlainMean, female ?? male ?? PlainMean, modes);
-    }
-
-    /// <summary>The skin the tone is read from, in FaceGen's texture space stored bottom-up: cheeks, nose and brow (rows 30-60% from the bottom, the middle 60% across).</summary>
-    static IEnumerable<(int X, int Y)> Cells(int w, int h)
-    {
-        for (int y = h * 30 / 100; y < h * 60 / 100; y++)
-            for (int x = w * 20 / 100; x < w * 80 / 100; x++)
-                yield return (x, y);
-    }
-
-    /// <summary>A 24- or 32-bit BMP's pixels (rows as stored, bottom-up for a positive height).</summary>
-    static (int W, int H, Func<int, int, Vector3> At) Bmp(byte[] b)
-    {
-        int off = BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(10)), w = BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(18)),
-            h = Math.Abs(BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(22))), bpp = BinaryPrimitives.ReadUInt16LittleEndian(b.AsSpan(28)) / 8;
-        int stride = (w * bpp + 3) & ~3;
-        if (bpp < 3 || off + (long)stride * h > b.Length) throw new InvalidDataException("unsupported FaceGen bitmap");
-        return (w, h, (x, y) => { int p = off + y * stride + x * bpp; return new Vector3(b[p + 2], b[p + 1], b[p]); });
-    }
-
-    static Vector3 Region((int W, int H, Func<int, int, Vector3> At) img)
-    {
-        var sum = Vector3.Zero; int n = 0;
-        foreach (var (x, y) in Cells(img.W, img.H)) { sum += img.At(x, y); n++; }
-        return n == 0 ? PlainMean : sum / n;
+        return new FaceGenSkin(modes);
     }
 }

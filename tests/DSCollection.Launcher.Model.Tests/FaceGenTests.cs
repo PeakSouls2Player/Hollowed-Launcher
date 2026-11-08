@@ -77,12 +77,13 @@ public class FaceGenTests
         var skin = assembler.FaceSkin;
         Assert.NotNull(skin);
         Assert.Equal(50, skin.Modes);
-        // The looktest save's male face (FaceGenParam 1000's bytes): a natural skin tone, checked offline as 201 151 120.
+        // The looktest save's male face (FaceGenParam 1000's bytes): close to FaceGen's mean, so close to DS3's neutral
+        // skin (checked offline: 1.03, 1.0, 0.95 of it).
         byte[] tex = Convert.FromHexString("7f6f8d8e8487977a6d885e4bac6c818a9d7286427cb56b5ba5938061858d5567768c836a857a7c8d4a82a69ca86f7b709b7e");
-        var tone = skin.Skin(FaceGenCoefficients.FromDsr(tex), female: false);
-        Assert.InRange(tone.R, 170, 230);
-        Assert.InRange(tone.G, 120, 180);
-        Assert.InRange(tone.B, 90, 150);
+        var tone = skin.Skin(FaceGenCoefficients.FromDsr(tex), new Rgb(145, 130, 120));
+        Assert.InRange(tone.R, 135, 160);
+        Assert.InRange(tone.G, 120, 140);
+        Assert.InRange(tone.B, 105, 125);
         byte[] geo = Convert.FromHexString("84908a6d79737d8a819574777a61788a988b95828d88a89c8189858e9070638a76793f7e6c8a808e88819462858395938c6f");
         var plain = assembler.Assemble(null, null, null, null, null, null, look: Appearance.Default);
         var shaped = assembler.Assemble(null, null, null, null, null, null, look: Appearance.Default with { Coefficients = FaceGenCoefficients.FromDsr(geo) });

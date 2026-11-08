@@ -457,9 +457,9 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     /// <summary>A DS3 hair for the n-th style of another game's list (0 = shaved): DS3's base styles in order.</summary>
     static int Ds3HairFor(int n, bool shavedFirst) => shavedFirst && n == 0 ? 0 : LookCatalog.Ds3Hair[2 + (shavedFirst ? n - 1 : n) % 11];
 
-    /// <summary>FaceGen's texture model for skin tones: DSR's own, else DS3's.</summary>
-    DSCollection.Launcher.Model.Models.FaceGenSkin? FaceSkin => _catalog.DsrSkin
-        ?? (Render.CharacterAssets.Assembler is { IsCompletedSuccessfully: true } t ? t.Result?.FaceSkin : null);
+    /// <summary>FaceGen's texture model for skin tones (DS3's face.egt, the same model DSR and DS2 use), once the parts are loaded.</summary>
+    static DSCollection.Launcher.Model.Models.FaceGenSkin? FaceSkin =>
+        Render.CharacterAssets.Assembler is { IsCompletedSuccessfully: true } t ? t.Result?.FaceSkin : null;
 
     /// <summary>
     /// DSR's look in DS3's parts: sex, hairstyle by its place in the list, hair and eye colours, no beard; the face's own
@@ -475,7 +475,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
             HairColor = hair, BrowColor = hair, BeardColor = hair, EyeLColor = ToRgb(l.EyeTint), EyeRColor = ToRgb(l.EyeTint),
             Coefficients = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Face),
         };
-        return FaceSkin is { } fs ? look with { Skin = fs.Skin(DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Skin), !l.IsMale) } : look;
+        return FaceSkin is { } fs ? look with { Skin = fs.Skin(DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Skin), Look.Default.Skin) } : look;
     }
 
     /// <summary>
@@ -488,7 +488,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         var face = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceGeometry, 50));
         var asym = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceAsymmetry, 30));
         var tex = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceTexture, 50));
-        var skin = FaceSkin?.Skin(tex, !l.IsMale);
+        var skin = FaceSkin?.Skin(tex, Look.Default.Skin);
         return Look.Default with
         {
             Coefficients = face, AsymCoefficients = asym, Skin = skin ?? Look.Default.Skin,
