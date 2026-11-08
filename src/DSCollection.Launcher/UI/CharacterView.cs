@@ -532,7 +532,8 @@ public partial class CharacterView : SubViewportContainer
         _moodTween.TweenProperty(_fill, "light_color", ambient, seconds);
         _moodTween.TweenProperty(_rim, "light_color", rim, seconds);
         _moodTween.TweenProperty(_rim, "light_energy", 1.4f * energy * _rimScale * rimBoost, seconds);
-        _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);
+        // In a hub the place's own ambient (BonfireScene's look) stays: the mood's replaced it after every re-frame.
+        if (_bonfire?.InHub != true) _moodTween.TweenProperty(_env, "ambient_light_color", ambient, seconds);
     }
 
     public override void _GuiInput(InputEvent e)

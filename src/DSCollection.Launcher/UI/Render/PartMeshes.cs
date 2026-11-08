@@ -329,7 +329,11 @@ public sealed partial class PartMeshes
                 ? BaseMaterial3D.TextureChannel.Red : BaseMaterial3D.TextureChannel.Grayscale;
             // Map stone and wood (M[...] materials) take only a little of it; as metal they look wet and mirrored.
             string mtdName = mtd[(mtd.LastIndexOfAny(['\\', '/']) + 1)..];
-            bool map = mtdName.StartsWith("M[", StringComparison.OrdinalIgnoreCase) || mtdName.StartsWith("GI_M[", StringComparison.OrdinalIgnoreCase);
+            // DS1 names its map materials M_4Stone[DSB], M_2Foliage[DSB]_Edge, M_Tree[D]_Edge and A10_...: taken as armour,
+            // Firelink's stone and trees came out mirror-bright with white streaks.
+            bool map = mtdName.StartsWith("M[", StringComparison.OrdinalIgnoreCase) || mtdName.StartsWith("GI_M[", StringComparison.OrdinalIgnoreCase)
+                       || mtdName.StartsWith("M_", StringComparison.OrdinalIgnoreCase)
+                       || mtdName.Length > 3 && mtdName[0] is 'A' or 'a' && char.IsDigit(mtdName[1]) && char.IsDigit(mtdName[2]) && mtdName[3] == '_';
             mat.Metallic = map ? 0.12f : 0.85f;
             mat.Roughness = map ? 0.7f : 0.45f;
         }

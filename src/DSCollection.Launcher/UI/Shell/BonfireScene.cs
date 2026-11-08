@@ -415,7 +415,12 @@ public partial class BonfireScene : Node3D
                     && !HiddenForDebug(piece.Model.Name, piece.Model.Materials[m.Material].Albedo!)).ToList();
                 // Pieces with the game's baked light, and the sky, sea and distant views, are drawn the game's way;
                 // the rest (objects) are lit by the scene like the character.
-                bool baked = piece.Model.Materials.Any(m => m.Lightmap != null);
+                bool baked = piece.Model.Materials.Any(m => m.Lightmap != null)
+                    // Pieces painting two textures by vertex alpha (DS1's M[DB][M]: Firelink's tree trunks and walls fading
+                    // into the ground) need the map shader's blend even without baked light.
+                    || piece.Model.Materials.Any(m => m.Albedo2 != null) && piece.Model.Meshes.Any(m => m.Colors != null)
+                    // DS1's light shafts and mist cards: soft unlit layers (PartMeshes.IsEffect).
+                    || piece.Model.Materials.Any(m => PartMeshes.IsEffect(m.MtdFile));
                 if (HubDump.Enabled) built[piece.Model] = (baked || piece.Far, new HashSet<Model.Models.PartMesh>(drawn, ReferenceEqualityComparer.Instance));
                 meshes[piece.Model] = mesh = baked || piece.Far
                     ? CharacterAssets.Meshes.BuildMap(piece.Model, drawn, piece.Far, BakedGain)
@@ -425,7 +430,8 @@ public partial class BonfireScene : Node3D
                 root.AddChild(new MeshInstance3D
                 {
                     Mesh = mesh, Transform = PartMeshes.ToTransform(piece.Transform),
-                    CastShadow = piece.Far ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+                    CastShadow = piece.Far || piece.Model.Materials.All(m => PartMeshes.IsEffect(m.MtdFile))
+                        ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
                     // The sky dome and the sea reach thousands of metres; never culled by the camera's range.
                     ExtraCullMargin = piece.Far ? 16384f : 0f,
                 });

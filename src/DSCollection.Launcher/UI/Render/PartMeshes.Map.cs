@@ -28,6 +28,27 @@ public sealed partial class PartMeshes
         return f.Length == 3 && f.All(float.IsFinite) ? new Vector3(f[0], f[1], f[2]) : null;
     }
 
+    /// <summary>
+    /// DS1's light shafts and mist cards (A10_BG_shaft[Dn]_Add, A10_mist[Dn]_Alp): soft unlit layers the game adds or
+    /// blends over the scene. Lit and opaque, Firelink's came out as big white slabs across the sky.
+    /// </summary>
+    public static bool IsEffect(string mtdFile) =>
+        mtdFile.Contains("[Dn]_Add", StringComparison.OrdinalIgnoreCase) || mtdFile.Contains("_mist", StringComparison.OrdinalIgnoreCase);
+
+    static Shader? _effectAddShader, _effectMixShader;
+
+    const string EffectShader = """
+        uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+        uniform bool vcol = false;
+        uniform float strength = 1.0;
+        void fragment() {
+            vec4 t = texture(albedo_tex, UV);
+            vec4 c = vcol ? COLOR : vec4(1.0);
+            ALBEDO = t.rgb * c.rgb;
+            ALPHA = clamp(t.a * c.a * strength, 0.0, 1.0);
+        }
+        """;
+
     static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader, _seaShader;
 
     // The sea (DS2 Water[DSB][M]): unlit like the sky over it (the scene's warm ambient and low sun turned lit water
@@ -71,6 +92,8 @@ public sealed partial class PartMeshes
         uniform bool albedo2_on_uv2 = false;
         uniform bool tint = false;
         uniform bool fade = false;
+        uniform float tint_scale = 2.0;
+        uniform vec4 haze = vec4(0.0);
         uniform vec2 albedo_scale = vec2(1.0);
         uniform vec2 albedo2_scale = vec2(1.0);
         void fragment() {
@@ -91,7 +114,10 @@ public sealed partial class PartMeshes
             ALPHA = a.a * (fade ? COLOR.a : 1.0);
             #endif
             // Vertex colours are stored halved (0.5 = as painted).
-            ALBEDO = tint ? a.rgb * min(COLOR.rgb * 2.0, vec3(1.5)) : a.rgb;
+            // DS2's vertex colours are stored halved (0.5 = as painted); DS1's are not (tint_scale 1).
+            ALBEDO = tint ? a.rgb * min(COLOR.rgb * tint_scale, vec3(1.5)) : a.rgb;
+            // DS1's light-scattering sky (Sky[Dn]_LS) is drawn through the area's haze: the bare texture is a dark dusk.
+            ALBEDO = mix(ALBEDO, haze.rgb, haze.a);
         }
         """;
 
@@ -228,6 +254,22 @@ public sealed partial class PartMeshes
         bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase)
             // DS1's sky dome and its cloud layer (A10_02_m9000_Sky[Dn]_LS, ..._cloud[DB]_Alp).
             || (far && (mtd.Contains("Sky", StringComparison.OrdinalIgnoreCase) || mtd.Contains("cloud", StringComparison.OrdinalIgnoreCase))));
+        if (IsEffect(mtd))
+        {
+            bool add = mtd.Contains("_Add", StringComparison.OrdinalIgnoreCase);
+            var fx = new ShaderMaterial
+            {
+                Shader = add
+                    ? _effectAddShader ??= new Shader { Code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, blend_add, fog_disabled, shadows_disabled;\n" + EffectShader }
+                    : _effectMixShader ??= new Shader { Code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;\n" + EffectShader },
+            };
+            if (info?.Albedo is string fa && Texture(model, fa, normalMap: false, keepAlpha: true) is { } ft) fx.SetShaderParameter("albedo_tex", ft);
+            fx.SetShaderParameter("vcol", m.Colors != null);
+            // Shafts are a faint glow in the game; the mist a thin veil.
+            fx.SetShaderParameter("strength", add ? 0.35f : 0.6f);
+            Trace(model, m, add ? "effect-add" : "effect-blend");
+            return fx;
+        }
         if (noLit || painted)
         {
             // Soft cloud layers blend; one-bit cut-outs and solid skies are drawn opaque.
@@ -254,7 +296,13 @@ public sealed partial class PartMeshes
             // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
             picture.SetShaderParameter("cutout", !soft && !(m.Colors != null && info?.Albedo2 != null));
             // DS2's soft NoLit layers carry their opacity in the vertex alpha (0 at the edges).
-            picture.SetShaderParameter("fade", soft && m.Colors != null && mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase));
+            // DS1's cloud sheet (A10_..._cloud[DB]_Alp) too.
+            bool ds1 = mtd.Length > 3 && mtd[0] is 'A' or 'a' && char.IsDigit(mtd[1]) && char.IsDigit(mtd[2]);
+            picture.SetShaderParameter("fade", soft && m.Colors != null
+                && (mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || mtd.Contains("cloud", StringComparison.OrdinalIgnoreCase)));
+            picture.SetShaderParameter("tint_scale", ds1 ? 1f : 2f);
+            // Firelink's pale overcast: the scattering the game lays over its sky.
+            if (mtd.Contains("_LS", StringComparison.OrdinalIgnoreCase)) picture.SetShaderParameter("haze", new Vector4(0.66f, 0.7f, 0.7f, 0.6f));
             picture.SetShaderParameter("tint", m.Colors != null);
             Trace(model, m, soft ? "picture-blend" : "picture");
             return picture;
