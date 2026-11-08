@@ -83,7 +83,7 @@ public partial class CharacterCreator : Control
 
         var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         card.SizeFlagsStretchRatio = 0.95f;
-        card.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.07f, 0.062f, 0.05f, 0.97f), LauncherTheme.AccentDim, 1, 0, 0));
+        card.AddThemeStyleboxOverride("panel", Shell.MenuStyle.Panel(0.97f, true, 0));
         split.AddChild(card);
         var col = Ui.VBox(8);
         card.AddChild(Ui.Margin(col, 44, 40, 52, 28));

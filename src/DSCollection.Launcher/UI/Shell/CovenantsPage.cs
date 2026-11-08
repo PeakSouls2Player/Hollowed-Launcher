@@ -82,7 +82,7 @@ public partial class CovenantsPage : Control
     {
         var accent = Tint(row.Game);
         var card = new PanelContainer();
-        card.AddThemeStyleboxOverride("panel", LauncherTheme.Box(LauncherTheme.Panel, LauncherTheme.Border, 1, 4, 18));
+        card.AddThemeStyleboxOverride("panel", MenuStyle.Panel(0.82f, true, 18));
         var stack = Ui.VBox(14);
         card.AddChild(stack);
 

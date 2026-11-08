@@ -85,7 +85,7 @@ public partial class SetupWizard : Control
         // ---- the rail: logotype and the seven steps
         // Wide enough for the longest step in its bold "current" look, so the dialog never shifts between steps.
         var railPanel = new PanelContainer { CustomMinimumSize = new Vector2(320, 700) };
-        railPanel.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.045f, 0.04f, 0.032f, 0.98f), LauncherTheme.Border, 1, 2, 0));
+        railPanel.AddThemeStyleboxOverride("panel", MenuStyle.Panel(0.98f, false, 0));
         row.AddChild(railPanel);
         var railCol = Ui.VBox(6);
         railPanel.AddChild(Ui.Margin(railCol, 26, 30, 22, 24));
@@ -107,7 +107,7 @@ public partial class SetupWizard : Control
 
         // ---- the card: caption, the step's body, the footer
         var card = new PanelContainer { CustomMinimumSize = new Vector2(880, 700) };
-        card.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.07f, 0.062f, 0.05f, 0.98f), LauncherTheme.AccentDim, 1, 2, 0));
+        card.AddThemeStyleboxOverride("panel", MenuStyle.Panel(0.98f, true, 0));
         _card = card;
         row.AddChild(card);
         var col = Ui.VBox(0);

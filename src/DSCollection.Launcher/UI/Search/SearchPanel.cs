@@ -83,7 +83,7 @@ public partial class SearchPanel : Control
         center.AddChild(holder);
 
         var card = new PanelContainer { ThemeTypeVariation = "Card" };
-        card.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.06f, 0.054f, 0.045f, 0.97f), new Color(LauncherTheme.Accent, 0.35f), 1, 4, 0));
+        card.AddThemeStyleboxOverride("panel", MenuStyle.Panel(0.97f, true, 0));
         card.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         holder.AddChild(card);
         _card = card;
@@ -387,14 +387,8 @@ public partial class SearchPanel : Control
         _list.AddChild(row);
     }
 
-    static readonly StyleBoxFlat SelectedStyle = MakeSelected();
-
-    static StyleBoxFlat MakeSelected()
-    {
-        var s = LauncherTheme.Box(new Color(LauncherTheme.Accent, 0.13f), new Color(LauncherTheme.Accent, 0.55f), 0, 3, 0);
-        s.BorderWidthLeft = 3;
-        return s;
-    }
+    // The games' menu cursor (MenuStyle): ember haze and a bright thread under the selected result.
+    static readonly StyleBox SelectedStyle = MenuStyle.RowGlow(1f);
 
     void Select(int index, bool scroll)
     {
