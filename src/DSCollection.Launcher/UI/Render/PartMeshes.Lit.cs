@@ -13,7 +13,7 @@ namespace DSCollection.Launcher.UI.Render;
 /// </summary>
 public sealed partial class PartMeshes
 {
-    static readonly Dictionary<(bool Cut, bool Skin, bool Dither), Shader> LitShaders = new();
+    static readonly Dictionary<(bool Cut, bool Skin), Shader> LitShaders = new();
 
     // Light that went in near the terminator comes out a little past it, reddened. Kept faint: at full strength it drew a
     // red-orange band down every cheek turned from the light.
@@ -23,14 +23,10 @@ public sealed partial class PartMeshes
                 diffuse += scatter.rgb * s * (1.0 - s) * 1.2 * (1.0 - 0.7 * hollow);
         """;
 
-    /// <summary>
-    /// The shared lit shader for opaque or cut-out parts, with or without skin scattering. Dithered parts (DS3's
-    /// P[ChrCustom_Skin]_SSS_Dither: the face's edge over the head) fade out by their vertex alpha, hashed as the game
-    /// dithers them; drawn opaque they showed a hard band across a bald forehead and down the cheeks.
-    /// </summary>
-    static Shader LitShader(bool cut, bool skin, bool dither = false)
+    /// <summary>The shared lit shader for opaque or cut-out parts, with or without skin scattering.</summary>
+    static Shader LitShader(bool cut, bool skin)
     {
-        if (LitShaders.TryGetValue((cut, skin, dither), out var known)) return known;
+        if (LitShaders.TryGetValue((cut, skin), out var known)) return known;
         string code = $$"""
             shader_type spatial;
             render_mode cull_disabled{{(cut ? ", alpha_to_coverage" : "")}};
@@ -73,9 +69,7 @@ public sealed partial class PartMeshes
                 METALLIC = 0.0;
                 SPECULAR = clamp(sqrt(max(max(f0.r, f0.g), f0.b) / 0.16), 0.0, 1.0);
                 if (has_normal) { NORMAL_MAP = texture(normal_tex, UV).rgb; }
-                {{(cut ? "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = cut;" : "")}}
-                {{(dither ? "ALPHA = COLOR.a; ALPHA_HASH_SCALE = 1.0;" : "")}}
-            }
+                {{(cut ? "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = cut;" : "")}}            }
             void light() {
                 float ndl = dot(NORMAL, LIGHT);
                 float d = clamp(ndl, 0.0, 1.0);
@@ -100,17 +94,17 @@ public sealed partial class PartMeshes
                 }
             }
             """;
-        return LitShaders[(cut, skin, dither)] = new Shader { Code = code };
+        return LitShaders[(cut, skin)] = new Shader { Code = code };
     }
 
     /// <summary>
     /// A part's material in the lit shader: <paramref name="from"/>'s albedo, tint, normal map and cut-out, with the
     /// reflectance and gloss maps when the part has them.
     /// </summary>
-    static ShaderMaterial LitMaterial(StandardMaterial3D from, Texture2D? reflectance, Texture2D? gloss, bool skin, bool ds2Specular, bool dither = false)
+    static ShaderMaterial LitMaterial(StandardMaterial3D from, Texture2D? reflectance, Texture2D? gloss, bool skin, bool ds2Specular)
     {
-        bool cut = !dither && from.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor;
-        var mat = new ShaderMaterial { Shader = LitShader(cut, skin, dither) };
+        bool cut = from.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor;
+        var mat = new ShaderMaterial { Shader = LitShader(cut, skin) };
         mat.SetShaderParameter("has_albedo", from.AlbedoTexture != null);
         if (from.AlbedoTexture != null) mat.SetShaderParameter("albedo_tex", from.AlbedoTexture);
         mat.SetShaderParameter("tint", from.AlbedoColor);

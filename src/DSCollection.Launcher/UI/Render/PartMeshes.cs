@@ -30,8 +30,6 @@ public sealed partial class PartMeshes
             arrays[(int)Mesh.ArrayType.TexUV] = ToVector2(m.Uvs);
             bool tangents = HasTangents(m.Tangents);
             if (tangents) arrays[(int)Mesh.ArrayType.Tangent] = m.Tangents;
-            // Vertex colours: dithered skin fades by their alpha.
-            if (m.Colors is { } col && col.Length == m.Positions.Length / 3 * 4) arrays[(int)Mesh.ArrayType.Color] = ToColors(col);
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own));
@@ -278,8 +276,7 @@ public sealed partial class PartMeshes
             var skinRefl = info?.Reflectance is string sr ? Texture(model, sr, normalMap: false) : null;
             var skinGloss = info?.Shininess is string sg ? Texture(model, sg, normalMap: false) : null;
             bool oldSpecular = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase) || !custom;
-            bool dither = mtd.Contains("_Dither", StringComparison.OrdinalIgnoreCase);
-            return Tagged(LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular, dither: dither), "skin");
+            return Tagged(LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular), "skin");
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
         Texture2D? ds3Reflectance = null;
