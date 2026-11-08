@@ -208,6 +208,7 @@ public partial class LauncherRoot
     {
         if (!_inGame) return;
         GD.Print($"Embed: back to the game ({(tellGame ? "closed in the launcher" : "the game closed it")})");
+        PerfProbe.OverlayClosing();
         _inGame = false;
         SetInGameLook(false);
         _chromeTween?.Kill();

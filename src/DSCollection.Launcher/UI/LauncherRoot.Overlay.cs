@@ -392,6 +392,7 @@ public partial class LauncherRoot
             BackToEmbeddedGame(tellGame: false);
             return;
         }
+        PerfProbe.OverlayClosing();
         _inGame = false;
         SetInGameLook(false);
 

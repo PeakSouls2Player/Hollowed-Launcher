@@ -140,6 +140,8 @@ public partial class PerfProbe : Node
     {
         if (!OverlayMode) return;
         Hook();
+        // Closed again before its window ended: its summary first.
+        if (_openAt >= 0) Summarize("closed early");
         _opens++;
         _openAt = NowMs;
         _firstDrawAt = _settledAt = 0;
@@ -173,18 +175,30 @@ public partial class PerfProbe : Node
             }
             OpenFrames.Add((now - _openAt, now - _lastDraw));
             _lastDraw = now;
-            if (now - _openAt < OpenWindowMs) return;
-            // The open's summary: the first second frame by frame, then the whole window's frame times.
-            var early = string.Join(" ", OpenFrames.Where(f => f.At < 1000).Select(f => string.Create(CultureInfo.InvariantCulture, $"{f.At:F0}:{f.Dt:F1}")));
-            var dts = OpenFrames.Skip(1).Select(f => f.Dt).OrderBy(x => x).ToList();
-            double p95 = dts.Count == 0 ? 0 : dts[Math.Min(dts.Count - 1, (int)(dts.Count * 0.95))];
-            int over25 = dts.Count(d => d > 25), over50 = dts.Count(d => d > 50);
-            lock (Report) Report.Append(CultureInfo.InvariantCulture,
-                $"overlay\t#{_opens}\tfirst_draw_ms={_firstDrawAt:F1}\tsettled_ms={_settledAt:F1}\tframes={OpenFrames.Count}\tmean_ms={(dts.Count > 0 ? dts.Average() : 0):F2}" +
-                $"\tp95_ms={p95:F1}\tmax_ms={(dts.Count > 0 ? dts[^1] : 0):F1}\tover25={over25}\tover50={over50}\tearly={early}\n");
-            _openAt = -1;
-            WriteReport();
+            if (now - _openAt >= OpenWindowMs) Summarize("3 s");
         };
+    }
+
+    /// <summary>Back to the game: the open's summary now (the launcher stops drawing soon after).</summary>
+    public static void OverlayClosing()
+    {
+        if (!OverlayMode) return;
+        Note($"overlay open #{_opens} closing epoch_ms={EpochMs}", _openAt >= 0 ? NowMs - _openAt : 0);
+        if (_openAt >= 0) Summarize("closed");
+    }
+
+    static void Summarize(string why)
+    {
+        // The open's summary: the first second frame by frame, then the whole window's frame times.
+        var early = string.Join(" ", OpenFrames.Where(f => f.At < 1000).Select(f => string.Create(CultureInfo.InvariantCulture, $"{f.At:F0}:{f.Dt:F1}")));
+        var dts = OpenFrames.Skip(1).Select(f => f.Dt).OrderBy(x => x).ToList();
+        double p95 = dts.Count == 0 ? 0 : dts[Math.Min(dts.Count - 1, (int)(dts.Count * 0.95))];
+        int over25 = dts.Count(d => d > 25), over50 = dts.Count(d => d > 50);
+        lock (Report) Report.Append(CultureInfo.InvariantCulture,
+            $"overlay\t#{_opens}\tfirst_draw_ms={_firstDrawAt:F1}\tsettled_ms={_settledAt:F1}\tframes={OpenFrames.Count}\tmean_ms={(dts.Count > 0 ? dts.Average() : 0):F2}" +
+            $"\tp95_ms={p95:F1}\tmax_ms={(dts.Count > 0 ? dts[^1] : 0):F1}\tover25={over25}\tover50={over50}\tsummary_at={why}\tearly={early}\n");
+        _openAt = -1;
+        WriteReport();
     }
 
     /// <summary>Writes the report so far (the overlay mode never quits the launcher).</summary>
