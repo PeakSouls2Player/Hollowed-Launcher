@@ -35,7 +35,7 @@ public partial class LauncherRoot
     ColorRect _gameStage = null!;
     TextureRect _liveGame = null!;
     ImageTexture? _liveTexture;
-    byte[] _livePixels = [];
+    readonly LiveFrameWorker _liveFrames = new();
     // Reads the live picture when the launcher is a window over the game (not adopted): the same mapping, no game window.
     GameWindowHost? _frameReader;
 
@@ -383,7 +383,10 @@ public partial class LauncherRoot
         {
             if (!OperatingSystem.IsWindows()) return;
             var host = Root._gameHost;
-            if (Root._inGame && Root._liveGame.Visible && Root.LiveFrames is { } frames) UpdateLive(frames);
+            // The live picture: read and made into an image on the worker, uploaded here.
+            bool live = Root._inGame && Root._liveGame.Visible;
+            Root._liveFrames.Want(live ? Root.LiveFrames : null);
+            if (live) UpdateLive();
             if ((_poll += delta) < 0.05) return;
             _poll = 0;
             if (host == null) return;
@@ -432,23 +435,16 @@ public partial class LauncherRoot
             }
         }
 
-        void UpdateLive(GameWindowHost host)
+        void UpdateLive()
         {
-            if (!OperatingSystem.IsWindows()) return;
+            if (Root._liveFrames.Take() is not { } image) return;
             var sw = PerfProbe.Enabled ? Stopwatch.StartNew() : null;
-            if (!host.TryReadFrame(ref Root._livePixels, out int w, out int h, out bool rgba)) return;
-            double read = sw?.Elapsed.TotalMilliseconds ?? 0;
-            // The DLL writes RGBA at the game's resolution; an older one wrote BGRA.
-            var px = Root._livePixels;
-            if (!rgba)
-                for (int i = 0; i + 3 < px.Length; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
-            var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, px);
-            double made = sw?.Elapsed.TotalMilliseconds ?? 0;
+            int w = image.GetWidth(), h = image.GetHeight();
             if (Root._liveTexture is { } t && t.GetWidth() == w && t.GetHeight() == h) t.Update(image);
             else Root._liveGame.Texture = Root._liveTexture = ImageTexture.CreateFromImage(image);
-            if (sw != null) PerfProbe.Note($"live frame {w}x{h}: read {read:F1} image {made - read:F1} upload {sw.Elapsed.TotalMilliseconds - made:F1}", sw.Elapsed.TotalMilliseconds);
+            image.Dispose();
+            if (sw != null) PerfProbe.Note($"live frame {w}x{h}: upload (main thread)", sw.Elapsed.TotalMilliseconds);
         }
-
         static bool BootReachedWorld(string log, long from)
         {
             try
