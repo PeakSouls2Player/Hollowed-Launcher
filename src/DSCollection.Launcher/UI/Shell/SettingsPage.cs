@@ -21,6 +21,8 @@ public partial class SettingsPage : Control
     public event Action<DSCollection.Launcher.Model.Launch.Classic.PlayMode>? PlayModeChanged;
     /// <summary>Classic Mode's default character per game, its own section above Games. Set by the root before the page is added.</summary>
     public ClassicDefaults? ClassicCharacters { get; set; }
+    /// <summary>Opens "Bring a character in" (any other character made shared, or merged into it); null hides the section.</summary>
+    public Action? BringCharacterIn { get; set; }
     /// <summary>The menu-music import behind Worlds' button and status lines. Set by the root before the page is added.</summary>
     public MenuMusicImports? MenuMusic { get; set; }
     /// <summary>The menu-sound import behind Worlds' "Menu sounds" line. Set by the root before the page is added.</summary>
@@ -124,6 +126,18 @@ public partial class SettingsPage : Control
         difficulty.AddChild(presetNote);
 
         var middle = Column(cols);
+
+        // Cross Mode: a character that was never the shared one can become it, or be merged into it (BringInCard).
+        if (BringCharacterIn is { } bringIn)
+        {
+            var cross = Section(middle, "Cross Mode character");
+            var note = Ui.Label("Any of your other characters, Classic ones included, can become the one who travels between the three worlds, or give their gear, spells and souls to the one who does.", "DimLabel");
+            note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            cross.AddChild(note);
+            var bringButton = new Button { Text = "Bring a character in…", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            bringButton.Pressed += bringIn;
+            cross.AddChild(bringButton);
+        }
 
         // Classic Mode: which character in each game's own save counts as that game's character.
         if (ClassicCharacters is { } defaults)

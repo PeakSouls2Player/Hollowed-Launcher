@@ -16,6 +16,8 @@ public partial class ChooseCharacterCard : Control
     public event Action<CharacterSummary>? Chosen;
     /// <summary>"Make a new one": the owner closes the card and opens the launcher's character creator.</summary>
     public event Action? CreateRequested;
+    /// <summary>"From another world": the owner closes the card and opens <see cref="BringInCard"/> (DS1, DS2 or Classic characters).</summary>
+    public event Action? BringInRequested;
     /// <summary>The card closed without a choice (Later, B, Esc) or after one was made.</summary>
     public event Action? Closed;
 
@@ -25,6 +27,7 @@ public partial class ChooseCharacterCard : Control
     VBoxContainer _rows = null!;
     Label _status = null!;
     Button _later = null!;
+    readonly List<Button> _foot = [];
     bool _closing, _busy;
 
     public override void _Ready()
@@ -71,8 +74,13 @@ public partial class ChooseCharacterCard : Control
         var create = new Button { Text = "MAKE A NEW ONE", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = "Create a new hero here in the launcher instead" };
         create.Pressed += () => { if (!_busy) { Close(); CreateRequested?.Invoke(); } };
+        var bring = new Button { Text = "FROM ANOTHER WORLD", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand,
+            TooltipText = "Bring in a character from Lordran, Drangleic or a Classic save" };
+        bring.Pressed += () => { if (!_busy) { Close(); BringInRequested?.Invoke(); } };
         foot.AddChild(create);
+        foot.AddChild(bring);
         foot.AddChild(_later);
+        _foot.AddRange([create, bring, _later]);
         col.AddChild(Ui.Margin(foot, 0, 6, 0, 0));
     }
 
@@ -195,7 +203,7 @@ public partial class ChooseCharacterCard : Control
 
     void Move(int step)
     {
-        var all = _rows.GetChildren().OfType<Button>().Where(b => !b.Disabled).Cast<Control>().Append(_later).ToList();
+        var all = _rows.GetChildren().OfType<Button>().Where(b => !b.Disabled).Cast<Control>().Concat(_foot).ToList();
         int at = all.IndexOf(GetViewport().GuiGetFocusOwner());
         all[((at < 0 ? 0 : at + step) % all.Count + all.Count) % all.Count].GrabFocus();
     }

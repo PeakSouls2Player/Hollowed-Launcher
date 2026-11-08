@@ -359,6 +359,7 @@ public partial class LauncherRoot : Control
         var classicDefaults = new ClassicDefaults(ClassicSaveOf, ClassicSlotOf);
         classicDefaults.Chosen += (g, slot) => { SetClassicDefault(g, slot); _inventory.ClassicDefaultChanged(g); };
         settingsPage.ClassicCharacters = classicDefaults;
+        settingsPage.BringCharacterIn = () => OpenBringIn();
         settingsPage.Changed += ApplyUi;
         settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
         settingsPage.GamesChanged += () => _home.ShowPlayMode(_settings.PlayMode);
@@ -401,6 +402,8 @@ public partial class LauncherRoot : Control
         AddSetupWizard();
         // The launcher's own character creator, opened from the wizard, the choose card and Character > Appearance (LauncherRoot.Creator.cs).
         AddCharacterCreator();
+        // Bring a character that was never the shared one in, or merge it (LauncherRoot.BringIn.cs).
+        AddBringInCard();
         PerfProbe.Mark("toast, recap, bind, wizard, creator");
 
         // Cross Mode or Classic: asked on the first Travel, changed any time from Home's chip under Travel.
