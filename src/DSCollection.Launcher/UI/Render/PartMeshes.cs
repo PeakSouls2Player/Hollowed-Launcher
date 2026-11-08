@@ -376,7 +376,7 @@ public sealed partial class PartMeshes
                         float iris = smoothstep(0.05, 0.6, a.a);
                         // Close up (Home's bonfire framing) the whites glared and the gloss read as glass: the whites a
                         // little shaded, the cornea's gloss softer.
-                        ALBEDO = mix(a.rgb * 0.82, a.rgb * iris_tint.rgb, iris);
+                        ALBEDO = mix(a.rgb * 0.92, a.rgb * iris_tint.rgb, iris);
                         ROUGHNESS = 0.32;
                         SPECULAR = 0.42;
                         METALLIC = 0.0;

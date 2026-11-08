@@ -15,10 +15,12 @@ public sealed partial class PartMeshes
 {
     static readonly Dictionary<(bool Cut, bool Skin), Shader> LitShaders = new();
 
-    // Light that went in near the terminator comes out a little past it, reddened.
+    // Light that went in near the terminator comes out a little past it, reddened. Kept faint: at full strength it drew a
+    // red-orange band down every cheek turned from the light.
     const string SkinScatter = """
                 float w = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
-                diffuse += scatter.rgb * max(w - d, 0.0) * (1.0 - 0.7 * hollow);
+                float s = max(w - d, 0.0);
+                diffuse += scatter.rgb * s * (1.0 - s) * 1.2 * (1.0 - 0.7 * hollow);
         """;
 
     /// <summary>The shared lit shader for opaque or cut-out parts, with or without skin scattering.</summary>
@@ -43,8 +45,8 @@ public sealed partial class PartMeshes
             uniform bool has_normal = false;
             uniform float cut = 0.5;
             // Skin: the colour light picks up under the skin, and how far it wraps past the terminator.
-            uniform vec4 scatter : source_color = vec4(0.95, 0.42, 0.30, 1.0);
-            uniform float wrap = 0.5;
+            uniform vec4 scatter : source_color = vec4(0.80, 0.42, 0.32, 1.0);
+            uniform float wrap = 0.35;
             // A Hollow's skin (0 living .. 1 fully hollow) and its dried tone.
             uniform float hollow = 0.0;
             uniform vec4 hollow_tone : source_color = vec4(0.42, 0.37, 0.32, 1.0);

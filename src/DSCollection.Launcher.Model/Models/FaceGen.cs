@@ -149,10 +149,16 @@ public sealed class FaceMorph
     // Per FLVER mesh: per vertex the three FaceGen vertices and their weights.
     readonly int[][] _corner;
     readonly float[][] _weight;
+    // The FaceGen mesh itself (points and triangles), whose normals say how far the surface turned at each point.
+    readonly Vector3[] _points;
+    readonly int[] _faces;
+    readonly Vector3[] _pointNormals;
 
-    FaceMorph(int verts, int sym, int asym, float[][] deltas, int[][] corner, float[][] weight)
+    FaceMorph(int verts, int sym, int asym, float[][] deltas, int[][] corner, float[][] weight, Vector3[] points, int[] faces)
     {
         _verts = verts; _sym = sym; _asym = asym; _deltas = deltas; _corner = corner; _weight = weight;
+        _points = points; _faces = faces;
+        _pointNormals = PointNormals(points, faces, null);
     }
 
     /// <summary>Reads the part's morphs from its binder and maps <paramref name="model"/>'s vertices; null when it has none or they don't line up.</summary>
@@ -265,7 +271,9 @@ public sealed class FaceMorph
                 ws[3 * v] = best.U; ws[3 * v + 1] = best.V; ws[3 * v + 2] = best.W;
             }
         }
-        return new FaceMorph(nv, ns, na, deltas, corner, weight);
+        var flat = new int[faces.Count * 3];
+        for (int f = 0; f < faces.Count; f++) { flat[3 * f] = faces[f].A; flat[3 * f + 1] = faces[f].B; flat[3 * f + 2] = faces[f].C; }
+        return new FaceMorph(nv, ns, na, deltas, corner, weight, pts, flat);
     }
 
     /// <summary>The closest point to <paramref name="p"/> on triangle abc and its barycentric weights.</summary>
@@ -324,18 +332,27 @@ public sealed class FaceMorph
                 pos[3 * v + 1] += w * offset[3 * c + 1];
                 pos[3 * v + 2] += w * offset[3 * c + 2];
             }
-        return mesh with { Positions = pos, Normals = TurnNormals(mesh, pos) };
+        return mesh with { Positions = pos, Normals = TurnNormals(mesh, PointNormals(_points, _faces, offset), cs, ws) };
     }
 
-    /// <summary>The mesh's normals turned by how much the reshaped surface's own normals turned (keeps hard edges and authored normals).</summary>
-    static float[] TurnNormals(PartMesh mesh, float[] moved)
+    /// <summary>
+    /// The mesh's normals turned by how much the FaceGen surface turned where each vertex sits (keeps authored normals).
+    /// The turn comes from the one FaceGen mesh, not from each FLVER mesh on its own: a vertex split at a UV seam or shared
+    /// by the upper and lower face meshes then turns the same on both sides, with no crease of light along the seam.
+    /// </summary>
+    float[] TurnNormals(PartMesh mesh, Vector3[] after, int[] cs, float[] ws)
     {
-        var before = FaceNormals(mesh.Positions, mesh.Indices, mesh.VertexCount);
-        var after = FaceNormals(moved, mesh.Indices, mesh.VertexCount);
         var n = (float[])mesh.Normals.Clone();
         for (int v = 0; v < mesh.VertexCount && 3 * v + 2 < n.Length; v++)
         {
-            var b = before[v]; var a = after[v];
+            Vector3 b = default, a = default;
+            for (int j = 0; j < 3; j++)
+            {
+                float w = ws[3 * v + j];
+                if (w == 0) continue;
+                b += w * _pointNormals[cs[3 * v + j]];
+                a += w * after[cs[3 * v + j]];
+            }
             if (b.LengthSquared() < 1e-12f || a.LengthSquared() < 1e-12f) continue;
             var q = Rotation(Vector3.Normalize(b), Vector3.Normalize(a));
             var r = Vector3.Transform(new Vector3(n[3 * v], n[3 * v + 1], n[3 * v + 2]), q);
@@ -344,17 +361,20 @@ public sealed class FaceMorph
         return n;
     }
 
-    static Vector3[] FaceNormals(float[] p, int[] idx, int count)
+    /// <summary>The FaceGen mesh's unit point normals, moved by <paramref name="offset"/> when given.</summary>
+    static Vector3[] PointNormals(Vector3[] pts, int[] faces, float[]? offset)
     {
-        var acc = new Vector3[count];
-        for (int t = 0; t + 2 < idx.Length; t += 3)
+        Vector3 P(int i) => offset == null ? pts[i] : pts[i] + new Vector3(offset[3 * i], offset[3 * i + 1], offset[3 * i + 2]);
+        var acc = new Vector3[pts.Length];
+        for (int t = 0; t + 2 < faces.Length; t += 3)
         {
-            int a = idx[t], b = idx[t + 1], c = idx[t + 2];
-            if ((uint)a >= count || (uint)b >= count || (uint)c >= count) continue;
-            var pa = new Vector3(p[3 * a], p[3 * a + 1], p[3 * a + 2]);
-            var n = Vector3.Cross(new Vector3(p[3 * b], p[3 * b + 1], p[3 * b + 2]) - pa, new Vector3(p[3 * c], p[3 * c + 1], p[3 * c + 2]) - pa);
+            int a = faces[t], b = faces[t + 1], c = faces[t + 2];
+            var pa = P(a);
+            var n = Vector3.Cross(P(b) - pa, P(c) - pa);
             acc[a] += n; acc[b] += n; acc[c] += n;
         }
+        for (int i = 0; i < acc.Length; i++)
+            if (acc[i].LengthSquared() > 1e-20f) acc[i] = Vector3.Normalize(acc[i]);
         return acc;
     }
 
