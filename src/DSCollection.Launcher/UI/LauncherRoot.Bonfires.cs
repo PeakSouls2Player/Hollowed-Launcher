@@ -78,10 +78,10 @@ public partial class LauncherRoot
     /// <paramref name="game"/> warps to, for the save write to put the character there. Only for a bonfire the spawn table
     /// knows (DSR) and the character's save has lit, since the game's own lit check at the warp is skipped with it.
     /// </summary>
-    BonfireSpawn? PreloadSpawn(Game game)
+    Func<BonfireSpawn?>? PreloadSpawn(Game game)
     {
         if (!_settings.WarpPreload || _settings.PlayMode == PlayMode.Classic || _warp is not { } warp || warp.Game != game) return null;
-        if (BonfireSpawns.Of(game, warp.Bonfire.Id) is not { } spawn) return null;
+        if (game is not (Game.Dsr or Game.Ds2)) return null;
         bool lit = LitForTravel(game)?.Contains(warp.Bonfire.Id) == true
                    || CrossGameDestinations.TableIdOfLastBonfire(Tiers, game, SharedLastBonfire(game)) == warp.Bonfire.Id;
         if (!lit)
@@ -89,8 +89,23 @@ public partial class LauncherRoot
             GD.Print($"Warp preload: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}) is not known lit in the save; the boot warps (with its lit check)");
             return null;
         }
-        GD.Print($"Warp preload: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}): the save write puts the character at {spawn}");
-        return spawn;
+        // Found from the player's own game files when the save write runs (BonfireSpawns): DSR's MSB in the mod folder or the
+        // install, DS2's regulation (the Collection pack's first) and its map files (pack loose files, else GameDataEbl).
+        var roots = _settings.ModSourceRoots();
+        string dsrInstall = _settings.InstallDirOf(Game.Dsr), ds2Game = _settings.ExeDirOf(Game.Ds2);
+        int id = warp.Bonfire.Id;
+        string name = warp.Bonfire.Name;
+        return () =>
+        {
+            string why;
+            var spawn = game == Game.Dsr
+                ? BonfireSpawns.Dsr(id, [roots.DsrSource, dsrInstall], out why)
+                : BonfireSpawns.Ds2(id, ds2Game, Directory.Exists(roots.Ds2Pack) ? roots.Ds2Pack : null, out why);
+            GD.Print(spawn != null
+                ? $"Warp preload: {game} {name} ({id}): the save write puts the character at {spawn} ({why})"
+                : $"Warp preload: {game} {name} ({id}): no spawn found ({why}); the boot warps");
+            return spawn;
+        };
     }
 
     /// <summary>The loading screen's destination while a bonfire trip is pending: the bonfire's name and warp picture.</summary>

@@ -140,6 +140,7 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (string.Equals(inFull, outFull, StringComparison.OrdinalIgnoreCase) || (File.Exists(outFull) && SameFile(inFull, outFull)))
         { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
         if (plan.Game != Game.Dsr) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Dsr}");
+        if (plan.Spawn is { } sp && sp.Game != Game.Dsr) problems.Add($"Spawn: a {sp.Game} spawn, not DSR");
         if (plan.Humanity is { } hum && hum.Game != Game.Dsr) problems.Add($"Humanity: a {hum.Game} state, not DSR (carry it with HumanityCarry.Carry first)");
         else if (plan.Humanity is { FormKnown: false }) problems.Add("Humanity: the planned state has no known form; nothing to write");
         if (plan.Humanity != null && !Saves.HumanityReader.DsrHumanityWriteConfirmed)
@@ -425,13 +426,13 @@ public sealed class DsrSaveWriter : ISaveWriter
         { ctx.Problems.Add($"Spawn: slot {plan.Slot}'s position section (header +0x{L.HeaderPositionSection:X}) is not recognised; nothing written"); return; }
         var world = DsrEventFlags.FindWorldBlock(ed.Data);
         if (world == null) { ctx.Problems.Add($"Spawn: slot {plan.Slot}'s world block (last bonfire) is not found; nothing written"); return; }
-        if (cur.Map != s.DsrMapId)
+        if (cur.Map != s.MapId)
         {
-            ed.U32(L.HeaderMap, s.DsrMapId, "spawn map");
+            ed.U32(L.HeaderMap, s.MapId, "spawn map");
             uint menuMap = BinaryPrimitives.ReadUInt32LittleEndian(med.Data.AsSpan(rec + L.MenuMap));
             if (menuMap == cur.Map)
             {
-                med.U32(rec + L.MenuMap, s.DsrMapId, "menu map");
+                med.U32(rec + L.MenuMap, s.MapId, "menu map");
                 med.U32(rec + L.MenuPlace, (uint)(s.Area * 100 + s.Block * 10), "menu place");
             }
             else ctx.Warnings.Add($"Spawn: menu record map 0x{menuMap:X8} differs from the slot's 0x{cur.Map:X8}; the load menu keeps it");
@@ -1163,7 +1164,7 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (plan.Spawn is { } spawn)
         {
             var got = ReadSpawn(outFile.Character(plan.Slot)!);
-            if (got is not { } g || g.Map != spawn.DsrMapId || g.X != spawn.X || g.Y != spawn.Y || g.Z != spawn.Z || g.Angle != spawn.AngleRad)
+            if (got is not { } g || g.Map != spawn.MapId || g.X != spawn.X || g.Y != spawn.Y || g.Z != spawn.Z || g.Angle != spawn.AngleRad)
                 fails.Add($"spawn: planned {spawn}, read back {(got is { } r ? $"map 0x{r.Map:X8} ({r.X}, {r.Y}, {r.Z}) facing {r.Angle}" : "no position section")}");
             else cmp.Add("spawn");
         }

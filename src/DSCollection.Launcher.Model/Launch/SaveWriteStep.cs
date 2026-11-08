@@ -68,12 +68,12 @@ public sealed class SaveWriteStep : IPreLaunchStep
     public bool RequireLastPlayed { get; set; }
 
     /// <summary>
-    /// Warp preload (docs/research/warp-preload.md): the bonfire the next launch of <see cref="BonfireSpawn.Game"/> goes to.
+    /// Warp preload (docs/research/warp-preload.md): the bonfire the next launch goes to, found when the step runs (off the UI thread; the DS2 lookup opens the game's archive, ~0.8 s the first time).
     /// The slot is written standing at its spawn point, so the game's first load lands there and the boot needs no warp.
     /// Null (default): the save's position is left as it is. A writer that cannot place it writes without it
     /// (<see cref="SaveWriteReport.Spawn"/> stays null) and the boot warps in the game as before. The launcher sets it per launch.
     /// </summary>
-    public Core.Launch.BonfireSpawn? Spawn { get; set; }
+    public Func<Core.Launch.BonfireSpawn?>? Spawn { get; set; }
 
     /// <summary>The writer for a game (allowMods = false for the vanilla DS3 save DS30000.sl2). Tests replace it.</summary>
     public Func<Game, bool, ISaveWriter> WriterFactory { get; init; } = DefaultWriter;
@@ -503,7 +503,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
         // Human/Hollow (Embered in DS3) carried from the game played last, written with the rest (docs/hollowing.md).
         plan = HumanityTravel.Apply(plan, sourcePath, current, _store.Directory, caughtUp, UtcNow(), notes);
         // Warp preload: the slot stands at the trip's bonfire already, so the boot needs no warp (docs/research/warp-preload.md).
-        if (Spawn is { } spawn && spawn.Game == game) plan = plan with { Spawn = spawn };
+        if (Spawn?.Invoke() is { } spawn && spawn.Game == game) plan = plan with { Spawn = spawn };
         cancel.ThrowIfCancellationRequested();
 
         // ---- 4. back up, write a temp file, check it

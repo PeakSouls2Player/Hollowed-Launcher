@@ -77,6 +77,18 @@ public static class Ds2SaveLayout
     /// <summary>The bonfire last rested at: u8 BB, u8 AA, u16 bonfire id (data/ref/michael-code/ds2-re-notes.md, session 4).</summary>
     public const int LastBonfire = 0x28ECE;
 
+    // ---- where the character stands (warp preload, docs/research/warp-preload.md; Michael's save, 2026-11-07)
+    /// <summary>Character entry: f32 x, y, z, then 1.0 at +0x0C. A real warp to Fire Keeper's Dwelling set (-180.41, 12.02,
+    /// -139.61); MP saved at the Far Fire stood at (10.53, 5.92, -16.26), the spot 1.1 m in front of that bonfire.</summary>
+    public const int Position = 0x3A0, PositionOne = 0x3AC;
+    /// <summary>Character entry: facing as a direction f32 (sin a, 0, cos a, 0); 135 deg after the warp read (0.707, 0, -0.707).</summary>
+    public const int Facing = 0x3B0;
+    /// <summary>Character entry: u32 map, bytes [0][0][block][area] (m10_02 = 0x0A020000), right before the name.</summary>
+    public const int Map = 0x3C0;
+    /// <summary>Character entry: a second (u32 map, f32 x, y, z, f32 angle) at +0x1840. It equals the position after the warp;
+    /// otherwise it lags behind (MP: the Far Fire while the character stood 3.5 m away). The preload writes both.</summary>
+    public const int SpotMap = 0x1840, SpotPosition = 0x1844, SpotAngle = 0x1850;
+
     // ---- writer-side layout (docs/research/write-ds2.md; observed on Michael's 4 slots and the alfizari sample's 6)
     /// <summary>Block header of the inventory block in the character entry: u32 type 0x0A, u32 version 0x6C, u32 size 0x100BC.</summary>
     public const int InventoryBlockHeader = 0x1E10;
