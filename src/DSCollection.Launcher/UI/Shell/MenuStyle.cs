@@ -44,6 +44,14 @@ public static class MenuStyle
         return sb;
     }
 
+    /// <summary>The glow for a list row (ledgers, pickers): no padding of its own, the row keeps its layout.</summary>
+    public static StyleBoxTexture RowGlow(float strength)
+    {
+        var sb = Glow(strength, 0);
+        sb.ContentMarginLeft = sb.ContentMarginRight = 0;
+        return sb;
+    }
+
     /// <summary>A dark strip fading out to the right, under a section title.</summary>
     public static StyleBoxTexture Strip(float margin = 6)
     {

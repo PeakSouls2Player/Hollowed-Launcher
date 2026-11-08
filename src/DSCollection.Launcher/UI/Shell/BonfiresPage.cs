@@ -351,8 +351,8 @@ public partial class BonfiresPage : Control
         };
         row.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
         row.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
-        row.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.035f), null, 0, 1, 0));
-        row.AddThemeStyleboxOverride("focus", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.AccentDim, 1, 1, 0));
+        row.AddThemeStyleboxOverride("hover", MenuStyle.RowGlow(0.4f));
+        row.AddThemeStyleboxOverride("focus", MenuStyle.RowGlow(0.65f));
 
         var line = Ui.HBox(14);
         line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -408,24 +408,18 @@ public partial class BonfiresPage : Control
         return ImageTexture.CreateFromImage(img);
     }
 
-    /// <summary>The shown bonfire's row gets a gold edge on its left, so the ledger says what the showcase shows.</summary>
+    /// <summary>The shown bonfire's row glows like the games' own menu cursor, so the ledger says what the showcase shows.</summary>
     void Highlight()
     {
         foreach (var (key, row) in _rows)
         {
             if (!IsInstanceValid(row)) continue;
             bool on = _shown?.Key == key;
-            row.AddThemeStyleboxOverride("normal", on ? EdgeBox(new Color(0.2f, 0.15f, 0.08f, 0.55f)) : new StyleBoxEmpty());
-            row.AddThemeStyleboxOverride("hover", on ? EdgeBox(new Color(0.24f, 0.17f, 0.09f, 0.65f)) : LauncherTheme.Box(new Color(1, 1, 1, 0.035f), null, 0, 1, 0));
+            row.AddThemeStyleboxOverride("normal", on ? MenuStyle.RowGlow(0.9f) : new StyleBoxEmpty());
+            row.AddThemeStyleboxOverride("hover", on ? MenuStyle.RowGlow(1f) : MenuStyle.RowGlow(0.4f));
         }
     }
 
-    static StyleBoxFlat EdgeBox(Color bg)
-    {
-        var box = LauncherTheme.Box(bg, LauncherTheme.Accent, 0, 1, 0);
-        box.BorderWidthLeft = 2;
-        return box;
-    }
 
     static readonly string[] Bands = ["levels 1-15", "levels 16-25", "levels 26-35", "levels 36-45", "levels 46-55", "levels 56-65", "levels 66-80", "levels 81-100", "levels 101-125", "levels 126 and up"];
 
