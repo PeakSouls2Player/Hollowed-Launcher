@@ -175,15 +175,15 @@ public partial class BonfireScene : Node3D
         // are drew a dark teal night here, since the game brightens them with its own exposure: the sun and ambient are
         // raised, and the mist is a pale grey-green, thinner and no longer graded up.
         Game.Dsr => new(0f, 1.25f, new Color(245 / 255f, 1f, 1f), 1.2f, new Color(0.58f, 0.62f, 0.6f), 0.006f, Colors.White, 2.6f, new Vector3(-40, -75, 0), 2.6f, 1.05f),
-        // DS3's Firelink: a dark hall lit by its fire. Cold grey daylight falls in patches from the broken roof and
-        // windows (the baked sun map, raised steeply so only its brightest patches stay, and tinted blue); the bounce is
-        // kept low and grey-blue, so the fire is the only warm light and the walls fall into cold shadow; the stone takes
-        // the fire's light and its shadows in a wide pool; a dark blue-grey haze swallows the far end of the hall and the
-        // contrast keeps the corners black. Drawn flat (sun and bounce maps high, the fire at a quarter) it read as a grey,
-        // washed-out room; a warm bounce made the whole hall brown, and a stronger fire only burnt the ash in the bowl white.
-        _ => new(0f, 2.3f, new Color("28303c"), 0.4f, new Color("161c26"), 0.04f, new Color("aab8cc"), 0.6f, new Vector3(-55, -30, 0), 6.5f,
-            Contrast: 1.16f, Saturation: 1.05f, FireAttenuation: 1.9f,
-            Dol: new DolLook(new Vector3(1.4f, 0.25f, 0.9f), new Color("a0b8ff"), new Color("c4ccd8"), 2.6f)),
+        // DS3's Firelink: a dark hall of cold stone round a pale ash floor, lit by its fire. The baked DOL light does
+        // most of the work, as in the game: the bounce map (cold blue-grey, from the roof and windows) lights the ash and
+        // stone evenly, the sun map adds the brighter patches under the broken roof, and the fire is a warm pool round
+        // the bowl that falls off within a few metres. A thin blue-grey haze (not a wall of fog) keeps the far arches and
+        // the cliffs outside readable. The old look (dense dark fog, the bounce at a quarter, the fire reaching across
+        // the hall) drew a murky brown room.
+        _ => new(0f, 2.3f, new Color("303a48"), 0.6f, new Color("2a3240"), 0.008f, new Color("aab8cc"), 0.6f, new Vector3(-55, -30, 0), 4f,
+            Contrast: 1.16f, Saturation: 1.05f, FireAttenuation: 2.6f,
+            Dol: new DolLook(new Vector3(1.6f, 0.9f, 0.8f), new Color("a0b8ff"), new Color("9fb0cc"), 1.6f)),
     };
 
     /// <summary>

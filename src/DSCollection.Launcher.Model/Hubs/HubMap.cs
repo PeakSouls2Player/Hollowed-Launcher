@@ -110,6 +110,9 @@ public static class HubMaps
         IEnumerable<MSB3.Part> parts = msb.Parts.MapPieces.Cast<MSB3.Part>().Concat(msb.Parts.Objects);
         bool dump = HubDump.Enabled;
         void Skip(MSB3.Part p, string reason) { if (dump) notes.Add(HubDump.Skip(p.Name, p.ModelName, reason, Vector3.Distance(p.Position, bonfire.Position))); }
+        // What the hall looks out on, drawn far: the sky dome (m009000), the land far below (m8xxxxx tiles) and the
+        // low-detail stand-ins for the castle, cliffs and mountains (m9xxxxx) that the game shows in the same draw group.
+        var farLods = new List<(HubPiece Piece, MSB3.Part Part)>();
         foreach (var part in parts)
         {
             cancel.ThrowIfCancellationRequested();
@@ -118,11 +121,23 @@ public static class HubMaps
             // Objects are small and stand at their position. Map pieces are often modelled far from their own origin
             // (a floor placed at the map's corner), so they are judged by their FLVER bounds placed in the map.
             if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) { Skip(part, "object out of radius"); continue; }
-            if (!isObject && part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase)) { Skip(part, "m9 skipped (sky/far LOD)"); continue; }  // sky and far LOD
+            bool sky = !isObject && part.ModelName.Equals("m009000", StringComparison.OrdinalIgnoreCase);
+            bool land = !isObject && part.ModelName.StartsWith("m8", StringComparison.OrdinalIgnoreCase);
+            bool lod = !isObject && part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase);
             string? file = isObject
                 ? Find("obj", $"{part.ModelName}.objbnd.dcx")
                 : Find("map", spec.MapId, $"{spec.MapId}_{part.ModelName[1..]}.mapbnd.dcx");
             if (file == null) { Skip(part, "file missing"); continue; }
+            if (sky || land || lod)
+            {
+                var farModel = Model(file, () => ReadMapPiece(file, textures));
+                if (farModel == null || farModel.Meshes.Count == 0) { Skip(part, "far piece: no meshes"); continue; }
+                // The land tiles reach kilometres out: only those under the view (within 3 km) are kept.
+                var farWorld = Placement(part) * origin;
+                if (land && !Near(farModel, farWorld, 3000f)) { Skip(part, "far land beyond 3 km"); continue; }
+                farLods.Add((new HubPiece(farModel, Mirror(farWorld), Far: true), part));
+                continue;
+            }
             if (!isObject && !BoundsNear(file, Placement(part), bonfire.Position, spec.Radius)) { Skip(part, "bounds out of radius"); continue; }
             var model = Model(file, () => isObject
                 ? PartModel.ReadPartsbnd(file, rigidInModelSpace: true)
@@ -138,6 +153,16 @@ public static class HubMaps
             pieces.Add(placed);
         }
         pieces = FixNormals(pieces);
+        // The low-detail stand-ins are kept only where the full-detail pieces are not: their triangles inside the placed
+        // bounds of a loaded piece are dropped, so nothing is drawn twice.
+        var nearBoxes = pieces.Select(p => PlacedBounds(p.Model, p.Transform)).ToList();
+        foreach (var (piece, part) in farLods)
+        {
+            var clipped = part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase)
+                ? WithoutTrianglesIn(piece.Model, piece.Transform, nearBoxes) : piece.Model;
+            if (clipped.Meshes.Count == 0) { Skip(part, "far LOD: all inside the loaded pieces"); continue; }
+            pieces.Add(piece with { Model = clipped });
+        }
         return new HubMap
         {
             Name = spec.Title,
@@ -461,6 +486,49 @@ public static class HubMaps
             };
         }
         return pieces.Select(p => fixedModels.TryGetValue(p.Model, out var f) ? p with { Model = f } : p).ToList();
+    }
+
+    /// <summary>A placed model's bounding box (Godot space).</summary>
+    static (Vector3 Min, Vector3 Max) PlacedBounds(PartModel model, Matrix4x4 transform)
+    {
+        var lo = new Vector3(float.MaxValue);
+        var hi = new Vector3(float.MinValue);
+        foreach (var m in model.Meshes)
+            for (int i = 0; i + 2 < m.Positions.Length; i += 3)
+            {
+                var p = Vector3.Transform(new Vector3(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2]), transform);
+                lo = Vector3.Min(lo, p);
+                hi = Vector3.Max(hi, p);
+            }
+        return (lo, hi);
+    }
+
+    /// <summary>The model without the triangles whose centre, placed, lies inside any of <paramref name="boxes"/> (1 m slack).</summary>
+    static PartModel WithoutTrianglesIn(PartModel model, Matrix4x4 transform, IReadOnlyList<(Vector3 Min, Vector3 Max)> boxes)
+    {
+        var slack = new Vector3(1f);
+        bool Inside(Vector3 p) => boxes.Any(b => p.X >= b.Min.X - slack.X && p.Y >= b.Min.Y - slack.Y && p.Z >= b.Min.Z - slack.Z
+                                                 && p.X <= b.Max.X + slack.X && p.Y <= b.Max.Y + slack.Y && p.Z <= b.Max.Z + slack.Z);
+        var meshes = new List<PartMesh>();
+        bool changed = false;
+        foreach (var m in model.Meshes)
+        {
+            Vector3 P(int i) => Vector3.Transform(new Vector3(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]), transform);
+            var kept = new List<int>(m.Indices.Length);
+            for (int t = 0; t + 2 < m.Indices.Length; t += 3)
+            {
+                var c = (P(m.Indices[t]) + P(m.Indices[t + 1]) + P(m.Indices[t + 2])) / 3f;
+                if (Inside(c)) continue;
+                kept.Add(m.Indices[t]); kept.Add(m.Indices[t + 1]); kept.Add(m.Indices[t + 2]);
+            }
+            if (kept.Count != m.Indices.Length) changed = true;
+            if (kept.Count > 0) meshes.Add(kept.Count == m.Indices.Length ? m : m with { Indices = kept.ToArray() });
+        }
+        return !changed ? model : new PartModel
+        {
+            Name = model.Name, Meshes = meshes, Materials = model.Materials, Textures = model.Textures,
+            NodeNames = model.NodeNames, NodeParents = model.NodeParents,
+        };
     }
 
     // A turned normal flips the bitangent the tangent's w makes with it; turning w too keeps the normal map's frame.

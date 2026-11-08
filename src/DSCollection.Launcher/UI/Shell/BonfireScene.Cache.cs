@@ -13,7 +13,7 @@ namespace DSCollection.Launcher.UI.Shell;
 public partial class BonfireScene
 {
     /// <summary>Raise with every change to what <see cref="BuildHub"/> or the map materials produce.</summary>
-    const int HubCacheVersion = 5;
+    const int HubCacheVersion = 6;
 
     /// <summary>
     /// A world's own cache version on top of <see cref="HubCacheVersion"/>, for a change only its hub needs (the others

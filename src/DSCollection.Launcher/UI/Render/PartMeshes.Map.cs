@@ -70,12 +70,14 @@ public sealed partial class PartMeshes
         uniform bool has_albedo2 = false;
         uniform bool albedo2_on_uv2 = false;
         uniform bool tint = false;
+        uniform vec2 albedo_scale = vec2(1.0);
+        uniform vec2 albedo2_scale = vec2(1.0);
         void fragment() {
-            vec4 a = texture(albedo_tex, UV);
+            vec4 a = texture(albedo_tex, UV * albedo_scale);
             // DS2's [M] skies paint between two textures by vertex alpha (the sky into the distant mountains, the cloud
             // cap). The second texture is laid out on the mesh's second UV set: on the first, enkei2's mountains were
             // smeared into flat slabs and wedges across the sky.
-            if (has_albedo2) a = mix(a, texture(albedo2_tex, albedo2_on_uv2 ? UV2 : UV), COLOR.a);
+            if (has_albedo2) a = mix(a, texture(albedo2_tex, (albedo2_on_uv2 ? UV2 : UV) * albedo2_scale), COLOR.a);
             if (cutout && a.a < 0.5) discard;
             #ifdef BLEND
             ALPHA = a.a;
@@ -205,9 +207,11 @@ public sealed partial class PartMeshes
     {
         var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
         string mtd = info?.MtdFile ?? "";
-        bool noLit = mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase);
+        // DS1/DS2 NoLit[...], DS3 M[A]_NoLight / M[A]_al_NoLight (the sky dome, the far mountain ring).
+        bool noLit = mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || mtd.Contains("NoLight", StringComparison.OrdinalIgnoreCase);
         bool water = mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase) || mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase);
-        bool blend = mtd.Contains("_Alp.", StringComparison.OrdinalIgnoreCase) || water;
+        // DS3 names its alpha-blended materials ..._al_... (the sky dome's soft upper layer).
+        bool blend = mtd.Contains("_Alp.", StringComparison.OrdinalIgnoreCase) || mtd.Contains("_al_", StringComparison.OrdinalIgnoreCase) || water;
         bool cutout = mtd.Contains("_Alp_1bit", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("Grass", StringComparison.OrdinalIgnoreCase);
         // The sky dome and the painted distant views are pictures: drawn as they are, tinted by their vertex colours,
@@ -231,6 +235,13 @@ public sealed partial class PartMeshes
                 picture.SetShaderParameter("albedo2_tex", pt2);
                 picture.SetShaderParameter("has_albedo2", true);
                 picture.SetShaderParameter("albedo2_on_uv2", m.LightUvs != null);
+            }
+            if (info?.Tiling != null)
+            {
+                var (u1, v1) = info.TilingOf(0);
+                var (u2, v2) = info.TilingOf(1);
+                picture.SetShaderParameter("albedo_scale", new Vector2(u1, v1));
+                picture.SetShaderParameter("albedo2_scale", new Vector2(u2, v2));
             }
             // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
             picture.SetShaderParameter("cutout", !soft);

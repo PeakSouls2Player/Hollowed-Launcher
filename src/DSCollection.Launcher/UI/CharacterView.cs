@@ -238,6 +238,12 @@ public partial class CharacterView : SubViewportContainer
         AddChild(_pending);
     }
 
+    /// <summary>The rendered stage's size in pixels (0 while it is not drawing).</summary>
+    public int StagePixels => IsInstanceValid(_viewport) && _viewport.RenderTargetUpdateMode != SubViewport.UpdateMode.Disabled ? _viewport.Size.X * _viewport.Size.Y : 0;
+
+    /// <summary>Saves the 3D stage alone (no pages over it) as a PNG (DSC_SCREENSHOT_3D).</summary>
+    public void SaveStage(string path) => _viewport.GetTexture().GetImage().SavePng(path);
+
     // Screenshot runs hold the model at its starting view (a boss's view_yaw), so shots show what a visitor sees first.
     static readonly bool Still = System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 };
 
