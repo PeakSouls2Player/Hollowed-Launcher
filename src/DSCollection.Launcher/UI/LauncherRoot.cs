@@ -171,6 +171,8 @@ public partial class LauncherRoot : Control
             () => _roster?.Home == null ? null : BonfireBrowser.TierOf(g => _roster.Of(g)).Tier,
             g => (_hub?.ModeFor(g) ?? OnlineMode.Offline) != OnlineMode.Offline,
             files: g => DifficultyStep.FilesFrom(new ModSources(_settings.ModSourceRoots(), LauncherSettings.DefaultDirectory), g)));
+        // Every item's info screen says which game the item is from ("From DS1/DS2/DS3"), in the mod's item text, before the mount.
+        _launcher.AddStep(new OriginTagStep(_settings));
         // The one character (DS3's) is written into the game's save before launch and read back after it exits, through
         // the one-character flow (LauncherWiring: offline guard, online guard, a save write that never writes the character
         // over a slot it did not come from). Its guard also decides how the game starts (StarterOverride).
