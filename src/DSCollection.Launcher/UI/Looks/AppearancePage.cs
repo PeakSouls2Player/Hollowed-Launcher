@@ -446,6 +446,8 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
             { Ds2: { } d2 } => Nearest(d2),
             _ => null,
         };
+        // DSC_LOOK_BALD=1 (screenshots of the face edge): no hair, in any world.
+        if (look != null && DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_LOOK_BALD") == "1") look = look with { Hair = 0 };
         if (look != null) Look.Preview(_character.Character, look, _savedRender);
         // Living, as the games' creators show you: a Hollow's drained skin would hide the tone being picked.
         Render.Hollowing.ShowLiving(_character.Character, true);
@@ -475,7 +477,9 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
             HairColor = hair, BrowColor = hair, BeardColor = hair, EyeLColor = ToRgb(l.EyeTint), EyeRColor = ToRgb(l.EyeTint),
             Coefficients = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Face),
         };
-        return FaceSkin is { } fs ? look with { Skin = fs.Skin(DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Skin), Look.Default.Skin) } : look;
+        var tex = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDsr(l.Skin);
+        look = look with { TextureCoefficients = tex };
+        return FaceSkin is { } fs ? look with { Skin = fs.Skin(tex, Look.Default.Skin) } : look;
     }
 
     /// <summary>
@@ -491,7 +495,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         var skin = FaceSkin?.Skin(tex, Look.Default.Skin);
         return Look.Default with
         {
-            Coefficients = face, AsymCoefficients = asym, Skin = skin ?? Look.Default.Skin,
+            Coefficients = face, AsymCoefficients = asym, TextureCoefficients = tex, Skin = skin ?? Look.Default.Skin,
             Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: false),
             Brow = Math.Clamp(l.Brow + 1, 1, 16), Beard = !l.IsMale || l.Beard == Ds2Look.NoBeard ? 0 : 1 + l.Beard % 11,
             HairColor = ToRgb(l.HairTint), BrowColor = ToRgb(l.BrowTint), BeardColor = ToRgb(l.BeardTint),

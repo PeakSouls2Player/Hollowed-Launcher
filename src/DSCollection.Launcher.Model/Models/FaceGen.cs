@@ -29,20 +29,22 @@ public sealed class FaceGenControls
     /// <summary>Byte offsets in <see cref="Appearance.Sliders"/> (FaceParam byte 47 onwards).</summary>
     public const int AgeAt = 0, GenderAt = 1, ShapeAt = 4, TextureAt = 65, AsymAt = 101;
     /// <summary>The same controls' indices in FaceRangeParam's rows (its own layout: 9 parts, 4 decal, 5 body scales first).</summary>
-    const int RangeAge = 45, RangeShape = 49;
+    const int RangeAge = 45, RangeShape = 49, RangeTexture = 110;
+    public const int TsCount = 50, TextureSliders = 36;
 
-    readonly float[][] _gs, _ga;
+    readonly float[][] _gs, _ga, _ts;
     readonly float[] _age;
     readonly float _ageOffset;
     readonly float[] _min, _max;
 
-    FaceGenControls(float[][] gs, float[][] ga, float[] age, float ageOffset, float[] min, float[] max)
+    FaceGenControls(float[][] gs, float[][] ga, float[][] ts, float[] age, float ageOffset, float[] min, float[] max)
     {
-        _gs = gs; _ga = ga; _age = age; _ageOffset = ageOffset; _min = min; _max = max;
+        _gs = gs; _ga = ga; _ts = ts; _age = age; _ageOffset = ageOffset; _min = min; _max = max;
     }
 
     public int ShapeSliders => _gs.Length;
     public int AsymSliders => _ga.Length;
+    public int TextureControls => _ts.Length;
 
     /// <summary>Reads si.ctl from DS3's facegen binder and the slider ranges (FaceRangeParam rows 1 and 2, raw); null if unreadable.</summary>
     public static FaceGenControls? Read(string fgbnd, (float[] Min, float[] Max)? ranges)
@@ -64,7 +66,7 @@ public sealed class FaceGenControls
         float[] Floats(int n) { var f = new float[n]; for (int i = 0; i < n; i++) f[i] = BinaryPrimitives.ReadSingleLittleEndian(c.AsSpan(p + 4 * i)); p += 4 * n; return f; }
         U32(); U32();
         int nGs = (int)U32(), nGa = (int)U32(), nTs = (int)U32(), nTa = (int)U32();
-        if (nGs != GsCount || nGa != GaCount) return null;
+        if (nGs != GsCount || nGa != GaCount || nTs != TsCount) return null;
         float[][] Section(int coefficients)
         {
             int count = (int)U32();
@@ -79,12 +81,12 @@ public sealed class FaceGenControls
         }
         var gs = Section(nGs);
         var ga = Section(nGa);
-        Section(nTs);
+        var ts = Section(nTs);
         Section(nTa);
         // Age: 50 coefficients, then the age of the mean face (the first race group, "all").
         var age = Floats(nGs);
         float ageOffset = Floats(1)[0];
-        return gs.Length >= 61 ? new FaceGenControls(gs, ga, age, ageOffset, min, max) : null;
+        return gs.Length >= 61 ? new FaceGenControls(gs, ga, ts, age, ageOffset, min, max) : null;
     }
 
     /// <summary>
@@ -123,6 +125,19 @@ public sealed class FaceGenControls
         for (int i = 0; i < _ga.Length && AsymAt + i < sliders.Length; i++)
             SetControl(a, _ga[i], -10f + 20f * sliders[AsymAt + i] / 255f, 0);
         return (c, a);
+    }
+
+    /// <summary>
+    /// The face's 50 FaceGen texture coefficients for the save's slider bytes: each of the 36 texture sliders (bytes 65..100,
+    /// FaceParam 112..147) set in turn as a linear control, from the mean face, with FaceRangeParam's texture ranges (floats
+    /// 110..145). Sliders the creator does not offer have the range 0..0 (their bytes are 0 in every origin) and read 0.
+    /// </summary>
+    public float[] SolveTexture(byte[] sliders)
+    {
+        var c = new float[TsCount];
+        for (int i = 0; i < _ts.Length && i < TextureSliders && TextureAt + i < sliders.Length && RangeTexture + i < _min.Length; i++)
+            SetControl(c, _ts[i], Value(RangeTexture + i, sliders[TextureAt + i]), 0);
+        return c;
     }
 
     /// <summary>FaceGen's linear control: move the coefficients along the control's direction until it reads <paramref name="value"/>.</summary>
@@ -437,10 +452,87 @@ public sealed class FaceGenSkin
     // FaceGen's mean face colour (sRGB, a light olive skin); the modes' changes are measured against it.
     static readonly Vector3 Mean = new(196, 150, 126);
     readonly Vector3[] _modes;
+    // The whole texture model, for the per-texel map: the .egt itself (modes as planar signed bytes from +64, each after
+    // its float scale) and FaceGen's mean face texture (face.bmp, 24-bit, rows bottom-up; the .egt's planes are top-down).
+    readonly byte[]? _egt;
+    readonly byte[]? _mean;
+    readonly int _rows, _cols;
 
-    FaceGenSkin(Vector3[] modes) { _modes = modes; }
+    FaceGenSkin(Vector3[] modes, byte[]? egt = null, byte[]? mean = null, int rows = 0, int cols = 0)
+    {
+        _modes = modes; _egt = egt; _mean = mean; _rows = rows; _cols = cols;
+    }
 
     public int Modes => _modes.Length;
+
+    /// <summary>The size of <see cref="Map"/> (FaceGen's texture: 256 x 256 in DS3), 0 when face.bmp was not found.</summary>
+    public int MapSize => _mean != null ? _cols : 0;
+
+    /// <summary>
+    /// The face's own colour per texel, as a multiplier on the skin under it: (FaceGen's mean face + each texture mode times
+    /// its coefficient) / the mean face, in linear light, clamped to 0.25..2. RGB8, rows top-down (the FaceGen part's first
+    /// UV set, v down), each channel ratio / 2 · 255, so 128 is "as the skin is". With <paramref name="relative"/> the map is
+    /// divided by its own mean over the cheeks, nose and brow: for faces whose overall tone is already in the skin colour
+    /// (DSR, DS2: <see cref="Skin"/>), so it only adds the face's own shading. Null when face.bmp or the .egt is missing.
+    /// </summary>
+    public byte[]? Map(float[] tex, bool relative)
+    {
+        if (_egt == null || _mean == null) return null;
+        int n = _rows * _cols;
+        var sum = new float[3 * n];
+        int at = 64;
+        for (int k = 0; k < _modes.Length; k++)
+        {
+            float scale = BinaryPrimitives.ReadSingleLittleEndian(_egt.AsSpan(at)); at += 4;
+            float w = k < tex.Length ? tex[k] * scale : 0;
+            if (MathF.Abs(w) > 1e-6f)
+                for (int i = 0; i < 3 * n; i++) sum[i] += w * (sbyte)_egt[at + i];
+            at += 3 * n;
+        }
+        // face.bmp: BGR rows bottom-up from +54 (the .egt's are top-down). DS3's is a grey detail image (about 90/255), not
+        // the skin-coloured mean the modes were made on: its texels are scaled so the cheeks average FaceGen's mean colour,
+        // keeping its features (darker lips, brows and eye sockets) without reading every change about twice as strong.
+        int MeanAt(int i) => 54 + 3 * ((_rows - 1 - i / _cols) * _cols + i % _cols);
+        var cheeks = Vector3.Zero; int counted = 0;
+        for (int y = _rows * 30 / 100; y < _rows * 60 / 100; y++)
+            for (int x = _cols * 20 / 100; x < _cols * 80 / 100; x++, counted++)
+            {
+                int at3 = MeanAt(y * _cols + x);
+                cheeks += new Vector3(_mean[at3 + 2], _mean[at3 + 1], _mean[at3]);
+            }
+        var toMean = counted == 0 ? Vector3.One : Mean / Vector3.Max(cheeks / counted, new Vector3(1));
+        var ratio = new float[3 * n];
+        for (int i = 0; i < n; i++)
+            for (int ch = 0; ch < 3; ch++)
+            {
+                // Very dark texels (pupil, brow roots) are floored, before and after, so a small change there does not read
+                // as a large ratio (and the mean face reads 1 everywhere).
+                float m = Math.Min(255f, _mean[MeanAt(i) + (2 - ch)] * toMean[ch]);
+                float v = Math.Clamp(m + sum[ch * n + i], 0, 255);
+                ratio[3 * i + ch] = MathF.Pow(MathF.Max(v, 24f) / MathF.Max(m, 24f), 2.2f);
+            }
+        var div = Vector3.One;
+        if (relative)
+        {
+            var acc = Vector3.Zero; int used = 0;
+            for (int y = _rows * 30 / 100; y < _rows * 60 / 100; y++)
+                for (int x = _cols * 20 / 100; x < _cols * 80 / 100; x++, used++)
+                {
+                    int i = y * _cols + x;
+                    acc += new Vector3(ratio[3 * i], ratio[3 * i + 1], ratio[3 * i + 2]);
+                }
+            if (used > 0) div = Vector3.Max(acc / used, new Vector3(0.05f));
+        }
+        var map = new byte[3 * n];
+        for (int y = 0; y < _rows; y++)
+            for (int x = 0; x < _cols; x++)
+            {
+                int i = y * _cols + x, o = 3 * i;
+                for (int ch = 0; ch < 3; ch++)
+                    map[o + ch] = (byte)Math.Clamp(MathF.Round(Math.Clamp(ratio[3 * i + ch] / div[ch], 0.25f, 2f) * 127.5f), 0, 255);
+            }
+        return map;
+    }
 
     /// <summary><paramref name="neutral"/> (a DS3 skin colour for FaceGen's mean face) turned by these texture coefficients.</summary>
     public Rgb Skin(float[] tex, Rgb neutral)
@@ -458,13 +550,15 @@ public sealed class FaceGenSkin
         try
         {
             if (!File.Exists(fgbnd)) return null;
-            var egt = PartModel.ReadBinder(fgbnd).Files.FirstOrDefault(f => f.Name.EndsWith("face.egt", StringComparison.OrdinalIgnoreCase));
-            return egt == null ? null : From(egt.Bytes.ToArray());
+            var files = PartModel.ReadBinder(fgbnd).Files;
+            var egt = files.FirstOrDefault(f => f.Name.EndsWith("face.egt", StringComparison.OrdinalIgnoreCase));
+            var bmp = files.FirstOrDefault(f => f.Name.EndsWith("face.bmp", StringComparison.OrdinalIgnoreCase));
+            return egt == null ? null : From(egt.Bytes.ToArray(), bmp?.Bytes.ToArray());
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException or ArgumentException or IndexOutOfRangeException) { return null; }
     }
 
-    static FaceGenSkin? From(byte[] egt)
+    internal static FaceGenSkin? From(byte[] egt, byte[]? bmp)
     {
         if (egt.Length < 64 || !egt.AsSpan(0, 8).SequenceEqual("FREGT003"u8)) return null;
         int rows = BinaryPrimitives.ReadInt32LittleEndian(egt.AsSpan(8)), cols = BinaryPrimitives.ReadInt32LittleEndian(egt.AsSpan(12)),
@@ -477,7 +571,7 @@ public sealed class FaceGenSkin
         {
             float scale = BinaryPrimitives.ReadSingleLittleEndian(egt.AsSpan(at)); at += 4;
             var sum = Vector3.Zero; int used = 0;
-            // Cheeks, nose and brow: rows 30-60% from the bottom (the planes are stored bottom-up), the middle 60% across.
+            // Cheeks, nose and brow: rows 30-60% from the top (the planes are stored top-down), the middle 60% across.
             for (int y = rows * 30 / 100; y < rows * 60 / 100; y++)
                 for (int x = cols * 20 / 100; x < cols * 80 / 100; x++, used++)
                 {
@@ -487,6 +581,10 @@ public sealed class FaceGenSkin
             modes[k] = used == 0 ? Vector3.Zero : sum / used * scale;
             at += 3 * n;
         }
-        return new FaceGenSkin(modes);
+        // face.bmp: the mean face texture at the .egt's size (54-byte header, 24-bit BGR, bottom-up).
+        bool meanFits = bmp != null && 3 * cols % 4 == 0 && bmp.Length >= 54 + 3 * n && bmp[0] == 'B' && bmp[1] == 'M'
+            && BinaryPrimitives.ReadInt32LittleEndian(bmp.AsSpan(18)) == cols && BinaryPrimitives.ReadInt32LittleEndian(bmp.AsSpan(22)) == rows
+            && BinaryPrimitives.ReadInt16LittleEndian(bmp.AsSpan(28)) == 24 && BinaryPrimitives.ReadInt32LittleEndian(bmp.AsSpan(10)) == 54;
+        return new FaceGenSkin(modes, egt, meanFits ? bmp : null, rows, cols);
     }
 }

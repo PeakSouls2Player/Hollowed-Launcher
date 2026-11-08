@@ -38,4 +38,22 @@ From the mean face (zero coefficients), each shape slider in turn is set as a Fa
 unit vector until the control reads the value), then the age control (with its offset). The stored sliders are not
 consistent with one coefficient vector (least-squares residual 6-20), so they are independent settings applied in turn,
 not readings. Checked offline on all 20 origins: distinct, natural faces (coefficient norms 10-19). Not applied yet:
-gender (offset 32 does not fit a -4..4 range), caricature (constant in every origin), the texture sliders (face.egt).
+gender (offset 32 does not fit a -4..4 range), caricature (constant in every origin).
+
+## Face colour (texture sliders)
+
+- The 36 texture sliders (FaceParam 112..147, FaceRangeParam texture 110..145) are set the same way, as linear controls
+  over the 50 TS coefficients (si.ctl's TS list: "Skin Shade - Dark / Light", "Skin Tint - Orange / Blue", "Cheek
+  Blush"...). 15 of them have the range 0..0 (not offered by the creator; their bytes are 0 in every origin). Norms:
+  Commoner 0.16 (FaceGen's mean face), Northern Warrior 4.9, Astora Noble 4.6, Catarina 4.1, Irithyllian 9.1.
+- `face.egt`: 256 x 256, 50 modes, planes stored **top-down**. `face.bmp`: 24-bit, rows bottom-up, a grey detail image
+  (about 90/255), not a skin-coloured mean.
+- FG_A_0100's FaceGen meshes (`P[ChrCustom_Skin]_SSS_Facegen`, meshes 0 and 1) carry two UV sets: UV0 is FaceGen's
+  texture space (v down from the forehead; `fg_a_0100_n/_r` and the face colour), UV1 the body skin atlas
+  `fc_m_0000_a` (equal to the head's own UVs along the seam). Their vertex colour alpha is 1 along the edge where the
+  head takes over, 0 inside. Sampling the atlas with UV0 drew the wrong atlas islands over the face: the hard-edged
+  patch over the temple and the line across the forehead.
+- The launcher's face colour (`FaceGenSkin.Map`): (mean + Σ cₖ · scaleₖ · egtₖ) / mean per texel, in linear light, with
+  face.bmp scaled so the cheeks average FaceGen's mean colour; multiplied on the atlas in UV0, faded to 1 by the vertex
+  alpha. DSR's texture bytes use the same b · 20 / 255 − 10 as its geometry (FUN_140771a50, Echoes of Lordran's
+  Ds1FaceGen); DS2's signed tenths are assumed as for its geometry.

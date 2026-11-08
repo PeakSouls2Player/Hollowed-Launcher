@@ -46,6 +46,18 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     /// <summary>The 30 asymmetric geometry coefficients that go with <see cref="Coefficients"/> (DS2 keeps them), or null.</summary>
     public float[]? AsymCoefficients { get; init; }
 
+    /// <summary>
+    /// The face's 50 FaceGen texture coefficients, for games that keep them (DSR, DS2); null for DS3, whose texture
+    /// sliders are in <see cref="Sliders"/>.
+    /// </summary>
+    public float[]? TextureCoefficients { get; init; }
+
+    /// <summary>
+    /// Set by the assembler: the face's own colour per texel over its skin (<see cref="FaceGenSkin.Map"/>, RGB8, square,
+    /// on the FaceGen face part's first UV set), or null to draw the face in the plain skin colour.
+    /// </summary>
+    public byte[]? FaceMap { get; init; }
+
     /// <summary>The bare body under the armor: FC_F_0000 for a woman, FC_M_0000 for a man.</summary>
     public string Body => Female ? "FC_F_0000" : "FC_M_0000";
 

@@ -702,6 +702,12 @@ public partial class CharacterView : SubViewportContainer
         {
             _lookY = _height = 1.62f;
             _distance = _targetDistance = MinDistance;
+            // DSC_STAGE_YAW (degrees) and DSC_STAGE_DISTANCE (metres): a 3/4 or closer look at the face's edges.
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STAGE_DISTANCE"), System.Globalization.NumberStyles.Float, inv, out float d) && d > 0.1f)
+                _distance = _targetDistance = d;
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STAGE_YAW"), System.Globalization.NumberStyles.Float, inv, out float yaw))
+                FaceYaw(Mathf.DegToRad(yaw));
         }
         FadeIn();
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.

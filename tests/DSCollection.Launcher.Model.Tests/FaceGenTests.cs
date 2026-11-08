@@ -94,4 +94,64 @@ public class FaceGenTests
             for (int i = 0; i < a[m].Positions.Length; i++) most = Math.Max(most, Math.Abs(a[m].Positions[i] - b[m].Positions[i]));
         Assert.InRange(most, 0.002f, 0.05f);
     }
+
+    /// <summary>Northern Warrior (FaceParam 1001) and Catarina Merrymaker (1005): their texture sliders, bytes 112..147.</summary>
+    static byte[] WithTexture(params byte[] texture)
+    {
+        var s = Commoner();
+        texture.CopyTo(s, FaceGenControls.TextureAt);
+        return s;
+    }
+
+    [Fact]
+    public void Origins_have_their_own_face_colour()
+    {
+        if (Files() is not var (data, reg)) return;
+        var assembler = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg));
+        var controls = assembler.FaceGen!;
+        var skin = assembler.FaceSkin!;
+        Assert.Equal(36, controls.TextureControls);
+        Assert.Equal(256, skin.MapSize);
+        byte[] warrior = WithTexture(0, 0, 0, 0, 127, 127, 130, 123, 113, 0, 0, 0, 0, 0, 0, 0, 0, 0, 126, 126, 130, 83, 0, 0, 0, 0, 110, 156, 129, 0, 134, 96, 127, 121, 99, 112);
+        byte[] catarina = WithTexture(0, 0, 0, 0, 128, 128, 108, 118, 128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 127, 128, 108, 128, 0, 0, 0, 0, 128, 128, 108, 0, 128, 128, 128, 128, 128, 128);
+        // Commoner is FaceGen's mean face (its sliders at the middle); the others a few standard deviations off it (checked
+        // offline: 0.16, 4.9, about 4).
+        float Norm(float[] c) => MathF.Sqrt(c.Sum(v => v * v));
+        Assert.InRange(Norm(controls.SolveTexture(Commoner())), 0, 0.5f);
+        var tw = controls.SolveTexture(warrior);
+        var tc = controls.SolveTexture(catarina);
+        Assert.InRange(Norm(tw), 2, 12);
+        Assert.InRange(Norm(tc), 1, 12);
+
+        var mw = skin.Map(tw, relative: false)!;
+        var mc = skin.Map(tc, relative: false)!;
+        var mean = skin.Map(controls.SolveTexture(Commoner()), relative: false)!;
+        // Mid-face (rows 40..70%, the middle 60% across): a skin multiplier near 1 on average, every texel in 0.25..2.
+        (double R, double G, double B) Cheeks(byte[] m)
+        {
+            double r = 0, g = 0, b = 0; int n = 0;
+            for (int y = 256 * 40 / 100; y < 256 * 70 / 100; y++)
+                for (int x = 256 * 20 / 100; x < 256 * 80 / 100; x++, n++)
+                {
+                    int i = 3 * (y * 256 + x);
+                    r += m[i] / 127.5; g += m[i + 1] / 127.5; b += m[i + 2] / 127.5;
+                }
+            return (r / n, g / n, b / n);
+        }
+        foreach (var m in new[] { mw, mc, mean })
+        {
+            var (r, g, b) = Cheeks(m);
+            Assert.InRange(r, 0.8, 1.25); Assert.InRange(g, 0.8, 1.25); Assert.InRange(b, 0.8, 1.25);
+            Assert.All(m, v => Assert.InRange(v, 31, 255));
+        }
+        // The mean face changes nothing; the two origins differ from it and from each other (the warrior paler and cooler,
+        // Catarina warmer).
+        Assert.All(mean, v => Assert.InRange(v, 120, 136));
+        double Diff(byte[] a, byte[] b2) => a.Zip(b2, (x, y) => Math.Abs(x - y)).Average();
+        Assert.True(Diff(mw, mc) > 3, $"warrior vs Catarina {Diff(mw, mc):F2}");
+        Assert.True(Diff(mw, mean) > 3 && Diff(mc, mean) > 2);
+        var (wr, _, wb) = Cheeks(mw);
+        var (cr, _, cb) = Cheeks(mc);
+        Assert.True(wb - wr > cb - cr + 0.05, "the warrior's cheeks are cooler than Catarina's");
+    }
 }

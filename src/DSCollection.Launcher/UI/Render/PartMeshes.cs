@@ -30,9 +30,18 @@ public sealed partial class PartMeshes
             arrays[(int)Mesh.ArrayType.TexUV] = ToVector2(m.Uvs);
             bool tangents = HasTangents(m.Tangents);
             if (tangents) arrays[(int)Mesh.ArrayType.Tangent] = m.Tangents;
+            // DS3's FaceGen face (P[ChrCustom_Skin]_SSS_Facegen): the first UV set is FaceGen's texture space (its own
+            // normal and reflectance maps, the face's colour map), the second the body's skin atlas, as on the head around
+            // it. The vertex colour's alpha is 1 along the edge where the face meets the head.
+            bool faceGen = IsFaceGen(model, m.Material);
+            if (faceGen)
+            {
+                arrays[(int)Mesh.ArrayType.TexUV2] = ToVector2(m.LayerUvs ?? m.Uvs);
+                if (m.Colors is { } col && col.Length == m.VertexCount * 4) arrays[(int)Mesh.ArrayType.Color] = ToColors(col);
+            }
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own));
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own, faceGen ? look.FaceMap : null));
         }
         return mesh.GetSurfaceCount() == 0 ? null : mesh;
     }
@@ -202,7 +211,26 @@ public sealed partial class PartMeshes
         while (Blanks.Count < BlankCount) Blanks.Enqueue(new Image());
     }
 
-    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor)
+    static bool IsFaceGen(PartModel model, int materialIndex) =>
+        materialIndex < model.Materials.Count && model.Materials[materialIndex].Mtd.Contains("_Facegen", StringComparison.OrdinalIgnoreCase);
+
+    // A face map per look, made into a texture once (keyed by the array the assembler made for it).
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], Texture2D> _faceMaps = new();
+
+    Texture2D? FaceMapTexture(byte[]? map)
+    {
+        if (map == null) return null;
+        if (_faceMaps.TryGetValue(map, out var known)) return known;
+        int size = (int)Math.Round(Math.Sqrt(map.Length / 3));
+        if (size * size * 3 != map.Length) return null;
+        var image = Image.CreateFromData(size, size, false, Image.Format.Rgb8, map);
+        image.GenerateMipmaps();
+        var tex = ImageTexture.CreateFromImage(image);
+        _faceMaps.AddOrUpdate(map, tex);
+        return tex;
+    }
+
+    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor, byte[]? faceMap = null)
     {
         var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
         var mat = new StandardMaterial3D
@@ -276,7 +304,17 @@ public sealed partial class PartMeshes
             var skinRefl = info?.Reflectance is string sr ? Texture(model, sr, normalMap: false) : null;
             var skinGloss = info?.Shininess is string sg ? Texture(model, sg, normalMap: false) : null;
             bool oldSpecular = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase) || !custom;
-            return Tagged(LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular), "skin");
+            var lit = LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular);
+            if (IsFaceGen(model, materialIndex))
+            {
+                lit.SetShaderParameter("albedo_uv2", true);
+                if (FaceMapTexture(faceMap) is { } fm)
+                {
+                    lit.SetShaderParameter("has_face_map", true);
+                    lit.SetShaderParameter("face_map", fm);
+                }
+            }
+            return Tagged(lit, "skin");
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
         Texture2D? ds3Reflectance = null;

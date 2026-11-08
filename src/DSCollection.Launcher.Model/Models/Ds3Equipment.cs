@@ -246,7 +246,25 @@ public sealed class Ds3CharacterAssembler
             }
             Add(role, model, at, skin: false);
         }
-        return new AssembledCharacter(parts, notes, look);
+        return new AssembledCharacter(parts, notes, WithFaceMap(look));
+    }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> _faceMaps = new();
+
+    /// <summary>
+    /// The look with its face's own colour map (<see cref="FaceGenSkin.Map"/>): from the FaceGen texture coefficients DSR
+    /// and DS2 keep (relative to the skin colour, which already holds their overall tone), or DS3's texture sliders.
+    /// </summary>
+    Appearance? WithFaceMap(Appearance? look)
+    {
+        if (look == null || look.FaceMap != null || FaceSkin is not { MapSize: > 0 } skin) return look;
+        bool relative = look.TextureCoefficients is { Length: > 0 };
+        float[]? tex = relative ? look.TextureCoefficients : look.Sliders is { Length: > 0 } s && FaceGen is { } fg ? fg.SolveTexture(s) : null;
+        if (tex == null || tex.All(c => MathF.Abs(c) < 1e-4f)) return look;
+        string key = (relative ? "r" : "s") + string.Join(',', tex.Select(c => MathF.Round(c, 3)));
+        var map = _faceMaps.GetOrAdd(key, _ => skin.Map(tex, relative));
+        if (_faceMaps.Count > 64) _faceMaps.Clear();
+        return map == null ? look : look with { FaceMap = map };
     }
 
     PartModel? LoadHelm(ArmorModel a, bool female = false) => Gendered("HD", a.ModelId, female);
