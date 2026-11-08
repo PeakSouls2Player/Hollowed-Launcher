@@ -75,7 +75,9 @@ public partial class BringInCard : Control
         };
         _rows = Ui.VBox(4);
         _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(Ui.Margin(_rows, 0, 2, 10, 2));
+        var inner = Ui.Margin(_rows, 0, 2, 12, 2);
+        inner.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(inner);
         col.AddChild(scroll);
 
         _confirmRow = Ui.HBox(14);
@@ -201,7 +203,9 @@ public partial class BringInCard : Control
     {
         var box = new PanelContainer { ThemeTypeVariation = "RaisedPanel", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var row = Ui.HBox(14);
-        box.AddChild(Ui.Margin(row, 16, 8, 12, 8));
+        var pad = Ui.Margin(row, 16, 8, 12, 8);
+        pad.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        box.AddChild(pad);
         var text = Ui.VBox(0);
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.Alignment = BoxContainer.AlignmentMode.Center;
@@ -255,7 +259,7 @@ public partial class BringInCard : Control
             (Game.Ds3, ConvertSaveKind.Classic) =>
                 $"Make {c.Name} your shared character? They are copied with their whole world into the Cross Mode save; the Classic {c.Name} stays as they are.{replaced}",
             (Game.Ds3, _) => $"Make {c.Name} your shared character? They keep their slot and world in Lothric.{replaced}",
-            _ => $"Make {c.Name} your shared character? They keep their slot and world in {WorldStyle.For(c.Game).Title}, and get a new Lothric slot with their level, souls and gear, starting at the Cemetery of Ash.{replaced}",
+            _ => $"Make {c.Name} your shared character? They keep their slot and world in {DSCollection.Launcher.Model.GameInfo.Of(c.Game).Name}, and get a new Lothric slot with their level, souls and gear, starting at the Cemetery of Ash.{replaced}",
         };
     }
 
