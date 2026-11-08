@@ -80,10 +80,39 @@ bool MaySend(bool release) {
     if (refused++ % 50 == 0) Log("selftest: input refused: the game is not the real foreground (nothing sent)");
     return false;
 }
+
+bool OurWindow(HWND w) {
+    DWORD pid = 0;
+    if (w) GetWindowThreadProcessId(w, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+// A button press goes to the window UNDER THE CURSOR, not to the foreground one. b2p (2026-11-08, twice): the cast's right
+// click landed on the Claude app beside the game, which took the front. So a button down needs the cursor over a window
+// of the game's process; if it isn't, the cursor is put at the centre of the game's visible foreground window first, and
+// if that does not work nothing is sent.
+bool CursorOverGame() {
+    POINT pt{};
+    if (!GetCursorPos(&pt)) return false;
+    if (OurWindow(WindowFromPoint(pt))) return true;
+    HWND fg = embed::RealForegroundWindow();
+    if (!OurWindow(fg) || !IsWindowVisible(fg)) return false;
+    RECT r{};
+    if (!GetClientRect(fg, &r) || r.right <= 0 || r.bottom <= 0) return false;
+    POINT c{r.right / 2, r.bottom / 2};
+    if (!ClientToScreen(fg, &c) || !SetCursorPos(c.x, c.y)) return false;
+    Log("selftest: cursor was outside the game window: moved to its centre (%ld,%ld) before a click", c.x, c.y);
+    return GetCursorPos(&pt) && OurWindow(WindowFromPoint(pt));
+}
 }  // namespace
 
 void Mouse(int dx, int dy, DWORD flags) {
     if (!MaySend((flags & (MOUSEEVENTF_LEFTUP | MOUSEEVENTF_RIGHTUP | MOUSEEVENTF_MIDDLEUP)) != 0 && dx == 0 && dy == 0)) return;
+    if ((flags & (MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_RIGHTDOWN | MOUSEEVENTF_MIDDLEDOWN)) != 0 && !CursorOverGame()) {
+        static std::atomic<unsigned> refused{0};
+        if (refused++ % 50 == 0) Log("selftest: click refused: the cursor is not over the game window (nothing sent)");
+        return;
+    }
     INPUT in{};
     in.type = INPUT_MOUSE;
     in.mi.dx = dx;

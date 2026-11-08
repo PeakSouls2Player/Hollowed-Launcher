@@ -161,6 +161,21 @@ int main() {
     Settle();
     Check(pressed && casts == 1 && g_keys == 1 && g_keyUps == 1, "our window in front: the press is sent (key down and up)");
     Check(g_mouse == 1, "our window in front: the mouse move is sent");
+    // a click goes to the window under the cursor (b2p 2026-11-08: the cast's right click hit the Claude app beside the
+    // game): with our window in front but the cursor not over it (our test window is never shown, so the cursor can't be
+    // put on it either), no button down goes out, and the cursor is not moved
+    POINT before{}, after{};
+    GetCursorPos(&before);
+    Reset();
+    selftest::Mouse(0, 0, MOUSEEVENTF_RIGHTDOWN);
+    selftest::Mouse(0, 0, MOUSEEVENTF_LEFTDOWN);
+    Settle();
+    GetCursorPos(&after);
+    Check(g_mouse == 0, "game in front, cursor not over it: no button down sent");
+    Check(before.x == after.x && before.y == after.y, "game window hidden: the cursor is not moved");
+    selftest::Mouse(0, 0, MOUSEEVENTF_RIGHTUP);
+    Settle();
+    Check(g_mouse == 1, "the matching button release still goes out");
 
     // played inside the launcher: the launcher is the real foreground, the adopted game has the keyboard
     g_fakeForeground = shell;
