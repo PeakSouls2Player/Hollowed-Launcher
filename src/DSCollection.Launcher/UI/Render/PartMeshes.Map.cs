@@ -235,6 +235,7 @@ public sealed partial class PartMeshes
             // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
             picture.SetShaderParameter("cutout", !soft);
             picture.SetShaderParameter("tint", m.Colors != null);
+            Trace(model, m, soft ? "picture-blend" : "picture");
             return picture;
         }
         if (water)
@@ -246,6 +247,7 @@ public sealed partial class PartMeshes
                 sea.SetShaderParameter("normal_tex", snt);
                 sea.SetShaderParameter("has_normal", true);
             }
+            Trace(model, m, "sea");
             return sea;
         }
         var mat = new ShaderMaterial { Shader = MapShader(blend) };
@@ -290,12 +292,32 @@ public sealed partial class PartMeshes
             mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light", true);
             if (info.LightmapRect is { Length: 4 } r) mat.SetShaderParameter("light_rect", new Vector4(r[0], r[1], r[2], r[3]));
+            Trace(model, m, "map-light");
         }
+        else if (DrawnLog != null)
+        {
+            // has_light left off: say whether a lightmap was there but 32 px or less.
+            bool small = m.LightUvs != null && info?.Lightmap is string ls && Texture(model, ls, normalMap: false) is { } t && t.GetWidth() <= 32;
+            Trace(model, m, "map-unlit", small);
+        }
+        if (mat.GetShaderParameter("has_dol").AsBool()) Trace(model, m, "map-dol");
         mat.SetShaderParameter("has_layer_uv", m.LayerUvs != null);
         mat.SetShaderParameter("light_range", LightmapRange);
         mat.SetShaderParameter("light_gain", lightGain);
         mat.SetShaderParameter("cutout", cutout);
         return mat;
+    }
+
+    /// <summary>
+    /// With DSC_HUB_DUMP set: the shader path each map mesh was given (picture, picture-blend, sea, map-dol, map-light,
+    /// map-unlit), for <see cref="DSCollection.Launcher.Model.Hubs.HubDump"/>. Null otherwise.
+    /// </summary>
+    public static readonly Dictionary<(PartModel, PartMesh), DSCollection.Launcher.Model.Hubs.HubDump.Drawn>? DrawnLog =
+        DSCollection.Launcher.Model.Hubs.HubDump.Enabled ? new() : null;
+
+    static void Trace(PartModel model, PartMesh m, string path, bool lightSkippedSmall = false)
+    {
+        if (DrawnLog != null) lock (DrawnLog) DrawnLog[(model, m)] = new(path, lightSkippedSmall);
     }
 
     static Color[] ToColors(float[] f)

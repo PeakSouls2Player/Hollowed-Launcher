@@ -358,7 +358,7 @@ public partial class BonfireScene : Node3D
         var content = new Node3D { Name = "Content" };
         AddHub(game, content);
         t0 = Time.GetTicksMsec();
-        await BuildHub(content, map);
+        await BuildHub(content, map, game);
         if (!IsInsideTree()) return;
         GD.Print($"Hub {map.Name}: {map.Pieces.Count} pieces built in {Time.GetTicksMsec() - t0} ms");
         // Saved after the hub is shown, not before: the first start shows Firelink as soon as it is built.
@@ -400,9 +400,11 @@ public partial class BonfireScene : Node3D
     static bool HiddenForDebug(string model, string albedo) =>
         HubHide.Any(h => h.Equals(model, StringComparison.OrdinalIgnoreCase) || h.Equals(albedo, StringComparison.OrdinalIgnoreCase));
 
-    async Task BuildHub(Node3D root, HubMap map)
+    async Task BuildHub(Node3D root, HubMap map, Game game)
     {
         var meshes = new Dictionary<Model.Models.PartModel, ArrayMesh?>();
+        // DSC_HUB_DUMP: how each model's meshes were built (map materials or lit like the character), for HubDump.
+        var built = new Dictionary<Model.Models.PartModel, (bool Map, HashSet<Model.Models.PartMesh> Drawn)>();
         var started = Time.GetTicksMsec();
         foreach (var piece in map.Pieces)
         {
@@ -414,6 +416,7 @@ public partial class BonfireScene : Node3D
                 // Pieces with the game's baked light, and the sky, sea and distant views, are drawn the game's way;
                 // the rest (objects) are lit by the scene like the character.
                 bool baked = piece.Model.Materials.Any(m => m.Lightmap != null);
+                if (HubDump.Enabled) built[piece.Model] = (baked || piece.Far, new HashSet<Model.Models.PartMesh>(drawn, ReferenceEqualityComparer.Instance));
                 meshes[piece.Model] = mesh = baked || piece.Far
                     ? CharacterAssets.Meshes.BuildMap(piece.Model, drawn, piece.Far, BakedGain)
                     : CharacterAssets.Meshes.Build(piece.Model, drawn);
@@ -434,6 +437,18 @@ public partial class BonfireScene : Node3D
                 started = Time.GetTicksMsec();
             }
         }
+        if (!HubDump.Enabled) return;
+        try
+        {
+            HubDump.Write(game.ToString().ToLowerInvariant(), map, (model, m) =>
+            {
+                if (!built.TryGetValue(model, out var b) || !b.Drawn.Contains(m)) return null;
+                if (!b.Map) return new HubDump.Drawn("character-lit", false);
+                lock (PartMeshes.DrawnLog!) return PartMeshes.DrawnLog.TryGetValue((model, m), out var d) ? d : new HubDump.Drawn("map-?", false);
+            });
+            GD.Print($"Hub {map.Name}: dumped to {HubDump.Dir}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Hub dump: {ex.Message}"); }
     }
 
     // ---- pieces --------------------------------------------------------------------------------------------------
