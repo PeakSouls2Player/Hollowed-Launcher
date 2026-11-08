@@ -36,6 +36,10 @@ public sealed class CharacterLoader
         {
             // DS3 keeps the face (parts and colours) in the slot; the 3D view draws it.
             if (save.Ds3?.Slot(c.Slot) is { } data) Models.Appearance.Remember(c, Models.Appearance.ReadDs3(data));
+            // DSR keeps its look (sex, hairstyle, colours, FaceGen face and skin) in the character entry: the 3D view draws it.
+            if (save.Dsr is { } dsr)
+                try { Models.Appearance.RememberDsr(c, DSCollection.Core.Games.Looks.LookWriter.ReadDsr(dsr, c.Slot)); }
+                catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException) { }
             HumanityCarry.Remember(c, HumanityReader.Read(save, c));
             characters.Add(new LoadedCharacter(c, path, StartingClasses.Of(save, c.Slot).Name));
         }

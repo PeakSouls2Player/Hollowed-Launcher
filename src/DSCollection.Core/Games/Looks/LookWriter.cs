@@ -26,9 +26,11 @@ public static class LookWriter
     }
 
     /// <summary>DSR slot 1-10 as the load menu counts.</summary>
-    public static DsrLook? ReadDsr(string path, int slot)
+    public static DsrLook? ReadDsr(string path, int slot) => ReadDsr(DsrSaveFile.Open(path), slot);
+
+    /// <summary>DSR slot 1-10 of a save already open.</summary>
+    public static DsrLook? ReadDsr(DsrSaveFile f, int slot)
     {
-        var f = DsrSaveFile.Open(path);
         var e = f.Character(slot); var m = f.Menu;
         if (e == null || m == null || e.All(b => b == 0)) return null;
         return DsrLook.Problem(e, m.AsSpan(DsrRecord(slot))) == null ? DsrLook.Read(e) : null;

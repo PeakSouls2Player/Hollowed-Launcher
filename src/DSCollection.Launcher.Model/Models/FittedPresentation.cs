@@ -160,3 +160,41 @@ public sealed class FittedCharacterAssembler
         mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase)
         && !part.Materials[mesh.Material].Mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>
+/// One character built from two: a game's own build with some of its pieces (by role: Head, Chest, Hands, Legs,
+/// RightWeapon, LeftWeapon) taken from another build, for gear the first could not draw.
+/// </summary>
+public static class PartFill
+{
+    static readonly HashSet<string> Gear = ["Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon"];
+
+    /// <summary>
+    /// <paramref name="own"/> with <paramref name="roles"/> from <paramref name="fill"/>. A helmet taken from the fill
+    /// carries none of the own game's hiding flags, so the own head's hair (it pokes through helmets) and the head skin
+    /// the helmet covers are hidden here, as <see cref="FittedCharacterAssembler"/> does for its head: before, DSR's hair
+    /// drew through a filled-in hood as white strands either side of the face.
+    /// </summary>
+    public static AssembledCharacter Replace(AssembledCharacter own, AssembledCharacter fill, IReadOnlySet<string> roles,
+        IEnumerable<string> notes, Appearance? look)
+    {
+        var helm = roles.Contains("Head") ? fill.Parts.FirstOrDefault(p => p.Role == "Head") : null;
+        var cover = helm != null ? new HelmCover(new PartModel { Name = helm.Model.Name, Meshes = helm.Meshes, Materials = helm.Model.Materials, Textures = helm.Model.Textures }) : null;
+        var parts = new List<PlacedPart>();
+        foreach (var p in own.Parts)
+        {
+            if (roles.Contains(p.Role)) continue;
+            if (cover == null || cover.IsEmpty || Gear.Contains(p.Role)) { parts.Add(p); continue; }
+            var keep = Enumerable.Range(0, p.Meshes.Count)
+                .Where(i => !IsHair(p.Model, p.Meshes[i]) && !cover.Covers(HelmCover.Sample(p.Meshes[i]).ToList())).ToList();
+            if (keep.Count == p.Meshes.Count) parts.Add(p);
+            else if (keep.Count > 0) parts.Add(p with { VisibleMeshes = keep.Select(i => p.VisibleMeshes[i]).ToList(), Meshes = keep.Select(i => p.Meshes[i]).ToList() });
+        }
+        parts.AddRange(fill.Parts.Where(p => roles.Contains(p.Role)));
+        return new AssembledCharacter(parts, notes.ToList(), own.Look ?? look);
+    }
+
+    internal static bool IsHair(PartModel part, PartMesh mesh) =>
+        mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase)
+        && !part.Materials[mesh.Material].Mtd.Contains("decal", StringComparison.OrdinalIgnoreCase);
+}

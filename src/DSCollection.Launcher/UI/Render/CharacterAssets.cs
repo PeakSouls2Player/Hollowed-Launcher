@@ -71,11 +71,14 @@ public static class CharacterAssets
             if (!File.Exists(gameParam) || !File.Exists(paramdefs)) return null;
             try
             {
+                var face = DsrFaceGen.Read(Path.Combine(install, "facegen", "FaceGen.fgbnd"));
                 return new Ds3CharacterAssembler([gearPort, install], new DsrModelTable(gameParam, paramdefs, gearPort))
                 {
                     DrawModelZero = true,
-                    // DSR's player face is FaceGen-made at run time; FC_M_9000 is its stock full head.
-                    BodyParts = ["FC_M_9000", "HR_M_0001"],
+                    // DSR's player face is FaceGen-made at run time (DsrFaceGen: its FaceGen head, here FaceGen's mean face);
+                    // FC_M_9000, its stock NPC head with no eyes, stands in only when FaceGen.fgbnd cannot be read.
+                    DsrFace = face,
+                    BodyParts = [face != null ? DsrFaceGen.PartName : "FC_M_9000", "HR_M_0001"],
                     RestPose = On(Game.Dsr, Pose.Ds3Idle),
                 };
             }
@@ -93,6 +96,8 @@ public static class CharacterAssets
                 return new Ds3CharacterAssembler([install], new DsrOwnTable(gameParam, paramdefs))
                 {
                     DrawModelZero = true,
+                    // For a DSR save's own head (AssembleAsync); NPC figures keep their stock heads (BodyParts, their look's Parts).
+                    DsrFace = DsrFaceGen.Read(Path.Combine(install, "facegen", "FaceGen.fgbnd")),
                     BodyParts = ["FC_M_9000", "HR_M_0001"],
                     RestPose = On(Game.Dsr, Pose.Ds3Idle),
                 };
@@ -146,24 +151,57 @@ public static class CharacterAssets
             Right: Row(SlotKind.RightHand), Left: Row(SlotKind.LeftHand));
         var assembler = await _assembler.ConfigureAwait(false);
         if (assembler == null) return null;
-        // The face is the save's own when the loader read one (DS3); otherwise the default look.
-        var look = Appearance.Of(draft.Character) ?? Appearance.Default;
+        // The face is the save's own when the loader read one (DS3's FACE block, DSR's FaceGen look); otherwise the default look.
+        var dsrLook = Appearance.DsrLookOf(draft.Character);
+        var look = Appearance.Of(draft.Character) ?? (dsrLook != null ? Appearance.FromDsr(dsrLook, assembler.FaceSkin) : Appearance.Default);
         if (body != Game.Ds3 && !_matchArmor)
         {
             var bodyPose = On(body, pose ?? Pose.Ds3Idle);
-            var own = await Task.Run(() => body == Game.Ds2
-                ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look)
-                // No DS3 look for DSR's body: its own head parts (BodyParts), not DS3's face pieces.
-                : _dsr.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose)).ConfigureAwait(false);
-            if (own != null)
-                return Fitted(body, assembler) is { } fill
-                    ? await Task.Run(() => WithFittedFallback(own, fill, ids, bodyPose, look)).ConfigureAwait(false)
-                    : own;
+            // A DSR character on DSR's body: its own items on DSR's own models and hiding flags, as DSR draws them. Through
+            // DS3's rows they came back as GearPort's DS3 ports of the DS1 gear (flat placeholder specular and normal maps)
+            // fitted to the body, and a ported hood left DSR's hair showing through it.
+            if (body == Game.Dsr && draft.Game == Game.Dsr && _dsrOwn.Value is { } native)
+            {
+                int? Native(SlotKind kind) => draft[new EquipSlot(kind, 0)]?.Id;
+                var nativeIds = (Head: Native(SlotKind.Head), Chest: Native(SlotKind.Chest), Hands: Native(SlotKind.Hands), Legs: Native(SlotKind.Legs),
+                    Right: Native(SlotKind.RightHand), Left: Native(SlotKind.LeftHand));
+                // The save's own head: DSR's FaceGen head with the save's face (the stock head when FaceGen.fgbnd is not
+                // readable) and its hairstyle (a protector row, with the groups it hides).
+                var hairRow = dsrLook != null && native.Table is DsrOwnTable t ? t.Hair(dsrLook.Hair) : null;
+                string sex = dsrLook?.IsMale == false ? "F" : "M";
+                var headLook = dsrLook == null ? null : look with
+                {
+                    Parts = [native.DsrFace != null ? DsrFaceGen.PartName : $"FC_{sex}_9000", .. hairRow != null ? new[] { $"HR_{sex}_{hairRow.ModelId:D4}" } : []],
+                };
+                var mine = await Task.Run(() => native.Assemble(nativeIds.Head, nativeIds.Chest, nativeIds.Hands, nativeIds.Legs, nativeIds.Right, nativeIds.Left, bodyPose,
+                    headLook, alsoHidden: hairRow?.HiddenGroups)).ConfigureAwait(false);
+                var gaps = MissingRoles(mine, nativeIds, bodyPose);
+                if (gaps.Count == 0) return mine with { Look = look };
+                // A piece DSR's own tables cannot draw: the GearPort / DS3 route for that piece only.
+                var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look).ConfigureAwait(false);
+                if (routed != null)
+                    return PartFill.Replace(mine, routed, gaps, mine.Notes.Where(n => !gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal))).Concat(routed.Notes), look);
+            }
+            if (await AssembleOtherBody(body, assembler, ids, bodyPose, look).ConfigureAwait(false) is { } other) return other;
         }
         if (body != Game.Ds3 && Fitted(body, assembler) is { } fitted)
             return await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, On(body, pose ?? Pose.Ds3Idle), look))
                 .ConfigureAwait(false);
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
+    }
+
+    /// <summary>DS2's or DSR's own body wearing DS3 rows through GearPort's tables, DS3's pieces fitted where that game has none.</summary>
+    static async Task<AssembledCharacter?> AssembleOtherBody(Game body, Ds3CharacterAssembler assembler,
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look)
+    {
+        var own = await Task.Run(() => body == Game.Ds2
+            ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look)
+            // No DS3 look for DSR's body: its own head parts (BodyParts), not DS3's face pieces.
+            : _dsr.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose)).ConfigureAwait(false);
+        if (own == null) return null;
+        return Fitted(body, assembler) is { } fill
+            ? await Task.Run(() => WithFittedFallback(own, fill, ids, bodyPose, look)).ConfigureAwait(false)
+            : own;
     }
 
     /// <summary>
@@ -173,20 +211,23 @@ public static class CharacterAssets
     static AssembledCharacter WithFittedFallback(AssembledCharacter own, FittedCharacterAssembler fitted,
         (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose pose, Appearance look)
     {
-        bool Missing(string role, int? id) => id != null && (own.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal))
-            || (role.EndsWith("Weapon", StringComparison.Ordinal) && !pose.HidesWeapons && own.Parts.All(p => p.Role != role)));
-        var missing = new[]
-        {
-            ("Head", ids.Head), ("Chest", ids.Chest), ("Hands", ids.Hands), ("Legs", ids.Legs), ("RightWeapon", ids.Right), ("LeftWeapon", ids.Left),
-        }.Where(s => Missing(s.Item1, s.Item2)).Select(s => s.Item1).ToHashSet();
+        var missing = MissingRoles(own, ids, pose);
         if (missing.Count == 0) return own;
         int? Only(string role, int? id) => missing.Contains(role) ? id : null;
         var fill = fitted.Assemble(Only("Head", ids.Head), Only("Chest", ids.Chest), Only("Hands", ids.Hands), Only("Legs", ids.Legs),
             Only("RightWeapon", ids.Right), Only("LeftWeapon", ids.Left), pose, look);
-        var parts = own.Parts.Where(p => !missing.Contains(p.Role)).Concat(fill.Parts.Where(p => missing.Contains(p.Role))).ToList();
         var notes = own.Notes.Where(n => !missing.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))
-            .Concat(missing.Select(r => $"{r}: no version of its own in this game, drawn as Dark Souls III's")).ToList();
-        return new AssembledCharacter(parts, notes, own.Look ?? look);
+            .Concat(missing.Select(r => $"{r}: no version of its own in this game, drawn as Dark Souls III's"));
+        return PartFill.Replace(own, fill, missing, notes, look);
+    }
+
+    /// <summary>The roles a build could not draw: a note names the slot, or an asked-for weapon is not there.</summary>
+    static HashSet<string> MissingRoles(AssembledCharacter built, (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose pose)
+    {
+        bool Missing(string role, int? id) => id != null && (built.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal))
+            || (role.EndsWith("Weapon", StringComparison.Ordinal) && !pose.HidesWeapons && built.Parts.All(p => p.Role != role)));
+        return new[] { ("Head", ids.Head), ("Chest", ids.Chest), ("Hands", ids.Hands), ("Legs", ids.Legs), ("RightWeapon", ids.Right), ("LeftWeapon", ids.Left) }
+            .Where(s => Missing(s.Item1, s.Item2)).Select(s => s.Item1).ToHashSet();
     }
 
     static readonly ConcurrentDictionary<Game, FittedCharacterAssembler?> _fitted = new();
@@ -197,7 +238,7 @@ public static class CharacterAssets
         if (body == Game.Ds2 && _ds2.Value is { Skeleton: { } s2 } ds2)
             return new FittedCharacterAssembler(home, s2, () => ds2.LoadPart("face", ds2.Face) is { } f ? [f] : []);
         if (body == Game.Dsr && _dsr.Value is { Skeleton: { } sr } dsr)
-            return new FittedCharacterAssembler(home, sr, () => dsr.BodyParts.Select(dsr.LoadPart).OfType<PartModel>().ToList());
+            return new FittedCharacterAssembler(home, sr, () => dsr.BodyParts.Select(n => n == DsrFaceGen.PartName && dsr.DsrFace is { } df ? df.For(null, female: false) : dsr.LoadPart(n)).OfType<PartModel>().ToList());
         return null;
     });
 

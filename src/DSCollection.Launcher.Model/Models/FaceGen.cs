@@ -457,10 +457,15 @@ public sealed class FaceGenSkin
     readonly byte[]? _egt;
     readonly byte[]? _mean;
     readonly int _rows, _cols;
+    // face.bmp is the skin-coloured mean the modes were made on (DSR's), not a grey detail image to scale to FaceGen's mean (DS3's).
+    readonly bool _meanIsSkin;
 
-    FaceGenSkin(Vector3[] modes, byte[]? egt = null, byte[]? mean = null, int rows = 0, int cols = 0)
+    /// <summary>Whether face.bmp is the coloured mean face itself (DSR's): a map over it needs no relative scaling.</summary>
+    public bool MeanIsSkin => _meanIsSkin;
+
+    FaceGenSkin(Vector3[] modes, byte[]? egt = null, byte[]? mean = null, int rows = 0, int cols = 0, bool meanIsSkin = false)
     {
-        _modes = modes; _egt = egt; _mean = mean; _rows = rows; _cols = cols;
+        _modes = modes; _egt = egt; _mean = mean; _rows = rows; _cols = cols; _meanIsSkin = meanIsSkin;
     }
 
     public int Modes => _modes.Length;
@@ -506,7 +511,7 @@ public sealed class FaceGenSkin
                 int at3 = MeanAt(y * _cols + x);
                 cheeks += new Vector3(_mean[at3 + 2], _mean[at3 + 1], _mean[at3]);
             }
-        var toMean = counted == 0 ? Vector3.One : Mean / Vector3.Max(cheeks / counted, new Vector3(1));
+        var toMean = counted == 0 || _meanIsSkin ? Vector3.One : Mean / Vector3.Max(cheeks / counted, new Vector3(1));
         var ratio = new float[3 * n];
         for (int i = 0; i < n; i++)
             for (int ch = 0; ch < 3; ch++)
@@ -580,7 +585,8 @@ public sealed class FaceGenSkin
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException or ArgumentException or IndexOutOfRangeException) { return null; }
     }
 
-    internal static FaceGenSkin? From(byte[] egt, byte[]? bmp)
+    /// <param name="meanIsSkin">face.bmp is the coloured mean face itself (DSR's), used as it is.</param>
+    internal static FaceGenSkin? From(byte[] egt, byte[]? bmp, bool meanIsSkin = false)
     {
         if (egt.Length < 64 || !egt.AsSpan(0, 8).SequenceEqual("FREGT003"u8)) return null;
         int rows = BinaryPrimitives.ReadInt32LittleEndian(egt.AsSpan(8)), cols = BinaryPrimitives.ReadInt32LittleEndian(egt.AsSpan(12)),
@@ -607,6 +613,6 @@ public sealed class FaceGenSkin
         bool meanFits = bmp != null && 3 * cols % 4 == 0 && bmp.Length >= 54 + 3 * n && bmp[0] == 'B' && bmp[1] == 'M'
             && BinaryPrimitives.ReadInt32LittleEndian(bmp.AsSpan(18)) == cols && BinaryPrimitives.ReadInt32LittleEndian(bmp.AsSpan(22)) == rows
             && BinaryPrimitives.ReadInt16LittleEndian(bmp.AsSpan(28)) == 24 && BinaryPrimitives.ReadInt32LittleEndian(bmp.AsSpan(10)) == 54;
-        return new FaceGenSkin(modes, egt, meanFits ? bmp : null, rows, cols);
+        return new FaceGenSkin(modes, egt, meanFits ? bmp : null, rows, cols, meanIsSkin);
     }
 }
