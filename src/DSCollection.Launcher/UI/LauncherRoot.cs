@@ -1056,10 +1056,10 @@ public partial class LauncherRoot : Control
         {
             var images = BonfiresPage.Images(_settings);
             if (!images.IsCompletedSuccessfully || images.Result is not { } table || table.RowOfLastBonfire(saved) is not int row) return (null, null, null);
-            return (atlas.BonfireName(game, row), atlas.AreaOfBonfire(game, row), table.ImageOf(row) is int image ? BonfiresPage.Picture(table, image) : null);
+            return (atlas.BonfireName(game, row), atlas.AreaOfBonfire(game, row), BonfiresPage.PictureOfBonfire(_settings, game, row));
         }
         if (atlas.BonfireName(game, saved) is not { } name) return (AreaNear(game, saved), null, null);
-        return (name, atlas.AreaOfBonfire(game, saved), game == Game.Ds2 ? BonfiresPage.PictureOfBonfire(_settings, game, saved) : null);
+        return (name, atlas.AreaOfBonfire(game, saved), BonfiresPage.PictureOfBonfire(_settings, game, saved));
     }
 
     static IReadOnlyList<DSCollection.Core.Difficulty.BonfireTier>? _bonfireTable;
