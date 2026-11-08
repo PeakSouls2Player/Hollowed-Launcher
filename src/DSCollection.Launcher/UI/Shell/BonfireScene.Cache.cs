@@ -15,12 +15,18 @@ public partial class BonfireScene
     /// <summary>Raise with every change to what <see cref="BuildHub"/> or the map materials produce.</summary>
     const int HubCacheVersion = 5;
 
+    /// <summary>
+    /// A world's own cache version on top of <see cref="HubCacheVersion"/>, for a change only its hub needs (the others
+    /// keep their caches). DS3 1: its baked DOL light takes a tint and a contrast curve.
+    /// </summary>
+    static int WorldCacheVersion(Game game) => game == Game.Ds3 ? 1 : 0;
+
     static readonly Dictionary<Game, Task<PackedScene?>> CachedScenes = new();
 
     static bool CacheOn => System.Environment.GetEnvironmentVariable("DSC_HUB_CACHE") != "0";
 
     static string? CachePath(Game game) => SpecFor(game) is { } spec
-        ? Path.Combine(LauncherSettings.DefaultDirectory, "hubs", $"{game}-{spec.MapId}-{spec.Radius:0}-v{HubCacheVersion}.scn".ToLowerInvariant())
+        ? Path.Combine(LauncherSettings.DefaultDirectory, "hubs", $"{game}-{spec.MapId}-{spec.Radius:0}-v{HubCacheVersion}{(WorldCacheVersion(game) > 0 ? $"-w{WorldCacheVersion(game)}" : "")}.scn".ToLowerInvariant())
         : null;
 
     /// <summary>

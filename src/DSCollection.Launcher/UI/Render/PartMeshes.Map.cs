@@ -17,7 +17,10 @@ public sealed partial class PartMeshes
     // bouncing in from around it. Drawn as sun × x + bounce × y, over the scene's own lamps at z. Firelink is a dim,
     // ash-grey ruin lit mostly by its fire: at (1, 2, 0.35) its stone washed out to white, so the maps are kept low.
     // DSC_DOL="x,y,z" overrides them for tuning against the game.
-    static readonly Vector3 DolWeights = ParseDol(System.Environment.GetEnvironmentVariable("DSC_DOL")) ?? new Vector3(0.4f, 0.6f, 0.25f);
+    public static readonly Vector3 DolWeights = ParseDol(System.Environment.GetEnvironmentVariable("DSC_DOL")) ?? new Vector3(0.4f, 0.6f, 0.25f);
+
+    /// <summary>DSC_DOL, when set: the DOL weights to use instead of the hub's own (tuning against the game).</summary>
+    public static Vector3? DolOverride => ParseDol(System.Environment.GetEnvironmentVariable("DSC_DOL"));
 
     static Vector3? ParseDol(string? s)
     {
@@ -96,6 +99,11 @@ public sealed partial class PartMeshes
         uniform vec2 normal_scale = vec2(1.0);
         uniform vec2 mask_scale = vec2(1.0);
         uniform vec3 dol_weights = vec3(0.4, 0.6, 0.25);
+        // The DOL maps' colour and contrast (the hub's look sets them when it is shown): the sun map raised to
+        // dol_curve so lit patches stand out of the dark, tinted like the place's daylight; the bounce tinted too.
+        uniform vec3 dol_sun_tint = vec3(1.0);
+        uniform vec3 dol_bounce_tint = vec3(1.0);
+        uniform float dol_curve = 1.0;
         uniform bool has_albedo2 = false;
         uniform bool has_layer_uv = false;
         uniform bool has_mask = false;
@@ -135,10 +143,10 @@ public sealed partial class PartMeshes
                 SPECULAR = 0.25;
                 if (has_dol) {
                     vec2 luv = UV2 * light_rect.xy + light_rect.zw;
-                    vec3 sun = texture(light_tex, luv).rgb;
+                    vec3 sun = pow(texture(light_tex, luv).rgb, vec3(dol_curve));
                     float bounce = texture(light2_tex, luv).g;
                     ALBEDO = col * dol_weights.z;
-                    EMISSION = col * (sun * dol_weights.x + bounce * dol_weights.y) * light_gain;
+                    EMISSION = col * (sun * dol_sun_tint * dol_weights.x + bounce * dol_bounce_tint * dol_weights.y) * light_gain;
                 } else if (has_light) {
                     vec4 g = texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
                     EMISSION = col * g.rgb * g.a * light_range * light_gain;

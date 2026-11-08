@@ -149,9 +149,19 @@ public partial class BonfireScene : Node3D
     /// <param name="Contrast">The area's tone correction (DS1 ToneCorrectBank), with <paramref name="Saturation"/>.</param>
     /// <param name="Fov">The camera's vertical field of view; with <paramref name="CamHeight"/> and <paramref name="CamDistance"/>
     /// it decides how much of the place shows above the fire.</param>
+    /// <param name="Dol">DS3's baked DOL light (<see cref="DolLook"/>); null for hubs lit another way.</param>
+    /// <param name="FireAttenuation">How fast the fire's light falls off across the hub (higher: a tighter pool).</param>
     readonly record struct HubLook(float Yaw, float Seat, Color Ambient, float AmbientEnergy, Color Fog, float FogDensity,
         Color Sun, float SunEnergy, Vector3 SunAngles, float FireEnergy, float Contrast = 1f, float Saturation = 1f,
-        float Fov = 32f, float CamHeight = 2.3f, float CamDistance = 8.5f, float CamLook = 0.9f);
+        float Fov = 32f, float CamHeight = 2.3f, float CamDistance = 8.5f, float CamLook = 0.9f,
+        DolLook? Dol = null, float FireAttenuation = 1.4f);
+
+    /// <summary>
+    /// How DS3's baked DOL maps are drawn in a hub: <paramref name="Weights"/> = sun map, bounce map and the scene's own
+    /// lamps (the fire) on the stone; the sun map raised to <paramref name="Curve"/> (above 1: lit patches stay, the
+    /// rest falls dark) and tinted <paramref name="SunTint"/>, the bounce tinted <paramref name="BounceTint"/>.
+    /// </summary>
+    readonly record struct DolLook(Vector3 Weights, Color SunTint, Color BounceTint, float Curve);
 
     static HubLook LookOf(Game game) => game switch
     {
@@ -165,9 +175,83 @@ public partial class BonfireScene : Node3D
         // are drew a dark teal night here, since the game brightens them with its own exposure: the sun and ambient are
         // raised, and the mist is a pale grey-green, thinner and no longer graded up.
         Game.Dsr => new(0f, 1.25f, new Color(245 / 255f, 1f, 1f), 1.2f, new Color(0.58f, 0.62f, 0.6f), 0.006f, Colors.White, 2.6f, new Vector3(-40, -75, 0), 2.6f, 1.05f),
-        // DS3's Firelink: ash-grey light through the broken roof, the fire doing most of the work.
-        _ => new(0f, 2.3f, new Color("4a443e"), 0.35f, new Color("2a221b"), 0.016f, new Color("c9c3b8"), 0.45f, new Vector3(-55, -30, 0), 3.2f),
+        // DS3's Firelink: a dark hall lit by its fire. Cold grey daylight falls in patches from the broken roof and
+        // windows (the baked sun map, raised steeply so only its brightest patches stay, and tinted blue); the bounce is
+        // kept low and grey-blue, so the fire is the only warm light and the walls fall into cold shadow; the stone takes
+        // the fire's light and its shadows in a wide pool; a dark blue-grey haze swallows the far end of the hall and the
+        // contrast keeps the corners black. Drawn flat (sun and bounce maps high, the fire at a quarter) it read as a grey,
+        // washed-out room; a warm bounce made the whole hall brown, and a stronger fire only burnt the ash in the bowl white.
+        _ => new(0f, 2.3f, new Color("28303c"), 0.4f, new Color("161c26"), 0.04f, new Color("aab8cc"), 0.6f, new Vector3(-55, -30, 0), 6.5f,
+            Contrast: 1.16f, Saturation: 1.05f, FireAttenuation: 1.9f,
+            Dol: new DolLook(new Vector3(1.4f, 0.25f, 0.9f), new Color("a0b8ff"), new Color("c4ccd8"), 2.6f)),
     };
+
+    /// <summary>
+    /// DSC_HUB_LOOK=key=value;... overrides parts of the shown hub's look for tuning against the game: ambient, ambientE,
+    /// fog, fogD, sun, sunE, fire, fireAtt, contrast, sat, dol (x/y/z), dolSun, dolBounce, curve. Colours are hex.
+    /// </summary>
+    static HubLook Tuned(HubLook look)
+    {
+        var spec = System.Environment.GetEnvironmentVariable("DSC_HUB_LOOK");
+        var dol = look.Dol ?? new DolLook(PartMeshes.DolWeights, Colors.White, Colors.White, 1f);
+        if (PartMeshes.DolOverride is { } w) dol = dol with { Weights = w };
+        if (!string.IsNullOrWhiteSpace(spec))
+        {
+            static float F(string v) => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var pair in spec.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = pair.Split('=', 2);
+                if (kv.Length != 2) continue;
+                string k = kv[0].Trim(), v = kv[1].Trim();
+                look = k switch
+                {
+                    "ambient" => look with { Ambient = new Color(v) },
+                    "ambientE" => look with { AmbientEnergy = F(v) },
+                    "fog" => look with { Fog = new Color(v) },
+                    "fogD" => look with { FogDensity = F(v) },
+                    "sun" => look with { Sun = new Color(v) },
+                    "sunE" => look with { SunEnergy = F(v) },
+                    "fire" => look with { FireEnergy = F(v) },
+                    "fireAtt" => look with { FireAttenuation = F(v) },
+                    "contrast" => look with { Contrast = F(v) },
+                    "sat" => look with { Saturation = F(v) },
+                    _ => look,
+                };
+                dol = k switch
+                {
+                    "dol" when v.Split('/') is { Length: 3 } d => dol with { Weights = new Vector3(F(d[0]), F(d[1]), F(d[2])) },
+                    "dolSun" => dol with { SunTint = new Color(v) },
+                    "dolBounce" => dol with { BounceTint = new Color(v) },
+                    "curve" => dol with { Curve = F(v) },
+                    _ => dol,
+                };
+            }
+        }
+        return look.Dol != null || PartMeshes.DolOverride != null || !string.IsNullOrWhiteSpace(spec) ? look with { Dol = dol } : look;
+    }
+
+    readonly HashSet<Game> _dolApplied = new();
+
+    /// <summary>
+    /// Puts the look's DOL light on the hub's baked pieces (once per hub; the hub's cached materials carry the defaults).
+    /// </summary>
+    void ApplyDol(Game game, Node3D hub, DolLook? dol)
+    {
+        if (dol is not { } d || !_dolApplied.Add(game)) return;
+        var seen = new HashSet<ShaderMaterial>();
+        foreach (var mi in hub.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            if (mi.Mesh is not { } mesh) continue;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                if (mesh.SurfaceGetMaterial(s) is not ShaderMaterial sm || !seen.Add(sm) || !sm.GetShaderParameter("has_dol").AsBool()) continue;
+                sm.SetShaderParameter("dol_weights", d.Weights);
+                sm.SetShaderParameter("dol_sun_tint", new Vector3(d.SunTint.R, d.SunTint.G, d.SunTint.B));
+                sm.SetShaderParameter("dol_bounce_tint", new Vector3(d.BounceTint.R, d.BounceTint.G, d.BounceTint.B));
+                sm.SetShaderParameter("dol_curve", d.Curve);
+            }
+        }
+    }
 
     public override void _Process(double delta)
     {
@@ -201,11 +285,12 @@ public partial class BonfireScene : Node3D
         bool real = _hubs.ContainsKey(game);
         _drawn.Visible = !real;
         // The fire moves back along the same line so the seated character clears the bowl; it lights a whole room.
-        var look = LookOf(game);
+        var look = Tuned(LookOf(game));
+        if (real) ApplyDol(game, _hubs[game], look.Dol);
         var toFire = (FirePosition - SeatPosition) with { Y = 0 };
         _fire.Position = real ? SeatPosition + toFire.Normalized() * look.Seat : FirePosition;
         _light.OmniRange = real ? 20f : 5f;
-        _light.OmniAttenuation = real ? 1.4f : 1.1f;
+        _light.OmniAttenuation = real ? look.FireAttenuation : 1.1f;
         _lightEnergy = real ? look.FireEnergy : LightEnergy;
         _sky.Visible = real;
         _sky.LightColor = look.Sun;
