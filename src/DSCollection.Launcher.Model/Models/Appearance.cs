@@ -30,6 +30,34 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     /// </summary>
     public IReadOnlyList<string>? Parts { get; init; }
 
+    /// <summary>
+    /// The creator's face sliders as the save keeps them (FACE +0x72, FaceParam bytes 47..173: age, gender, caricature, 61
+    /// shape, 36 texture and 26 asymmetry sliders); the face parts are reshaped with them (<see cref="FaceGenControls"/>).
+    /// Null: the parts' own mean face.
+    /// </summary>
+    public byte[]? Sliders { get; init; }
+
+    /// <summary>
+    /// The face as FaceGen coefficients (50 symmetric geometry modes), for games that keep those instead of DS3's sliders
+    /// (DSR, DS2: <see cref="FaceGenCoefficients"/>). Used before <see cref="Sliders"/>.
+    /// </summary>
+    public float[]? Coefficients { get; init; }
+
+    /// <summary>The 30 asymmetric geometry coefficients that go with <see cref="Coefficients"/> (DS2 keeps them), or null.</summary>
+    public float[]? AsymCoefficients { get; init; }
+
+    /// <summary>
+    /// The face's 50 FaceGen texture coefficients, for games that keep them (DSR, DS2); null for DS3, whose texture
+    /// sliders are in <see cref="Sliders"/>.
+    /// </summary>
+    public float[]? TextureCoefficients { get; init; }
+
+    /// <summary>
+    /// Set by the assembler: the face's own colour per texel over its skin (<see cref="FaceGenSkin.Map"/>, RGB8, square,
+    /// on the FaceGen face part's first UV set), or null to draw the face in the plain skin colour.
+    /// </summary>
+    public byte[]? FaceMap { get; init; }
+
     /// <summary>The bare body under the armor: FC_F_0000 for a woman, FC_M_0000 for a man.</summary>
     public string Body => Female ? "FC_F_0000" : "FC_M_0000";
 
@@ -105,7 +133,10 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
         Rgb C(Ds3LookPart p) { var c = l.ColorOf(p); return new Rgb(c.R, c.G, c.B); }
         return new Appearance(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5],
             C(Ds3LookPart.Face), C(Ds3LookPart.Hair), C(Ds3LookPart.EyeL), C(Ds3LookPart.EyeR), C(Ds3LookPart.Brow), C(Ds3LookPart.Beard))
-        { Female = l.BodyType == DSCollection.Core.Games.Looks.Ds3Look.TypeB };
+        {
+            Female = l.BodyType == DSCollection.Core.Games.Looks.Ds3Look.TypeB,
+            Sliders = l.Face.AsSpan(DSCollection.Core.Games.Looks.Ds3Look.Sliders, DSCollection.Core.Games.Looks.Ds3Look.SliderEnd - DSCollection.Core.Games.Looks.Ds3Look.Sliders).ToArray(),
+        };
     }
 
     /// <summary>
