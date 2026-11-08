@@ -127,6 +127,7 @@ public partial class SettingsPage : Control
 
         var middle = Column(cols);
 
+        CharactersSection(middle);
         // Cross Mode: a character that was never the shared one can become it, or be merged into it (BringInCard).
         if (BringCharacterIn is { } bringIn)
         {
@@ -150,7 +151,6 @@ public partial class SettingsPage : Control
             defaults.Refresh();
             VisibilityChanged += () => { if (IsVisibleInTree()) defaults.Refresh(); };
         }
-        CharactersSection(middle);
         var games = Section(middle, "Games");
         foreach (var info in GameInfo.All)
         {
