@@ -150,6 +150,7 @@ public partial class SettingsPage : Control
             defaults.Refresh();
             VisibilityChanged += () => { if (IsVisibleInTree()) defaults.Refresh(); };
         }
+        CharactersSection(middle);
         var games = Section(middle, "Games");
         foreach (var info in GameInfo.All)
         {

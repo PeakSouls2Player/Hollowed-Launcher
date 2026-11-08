@@ -366,6 +366,7 @@ public partial class LauncherRoot : Control
         settingsPage.GamesChanged += () => _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
         settingsPage.GamesChanged += () => _home.ShowPlayMode(_settings.PlayMode);
         settingsPage.PlayModeChanged += SetPlayMode;
+        WireSavedCharacters(settingsPage);
         AddPage(settingsPage);
 
         // Restore points: browse the save backups and rewind the character to one.
