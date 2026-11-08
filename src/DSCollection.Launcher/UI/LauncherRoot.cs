@@ -68,6 +68,7 @@ public partial class LauncherRoot : Control
     Control? _respecCover;
     LaunchCurtain _curtain = null!;
     PlayModeChooser _chooser = null!;
+    QuitPrompt _quitPrompt = null!;
     Game? _travelAfterChoice;
     int _page = -1;
     Game _world;
@@ -412,6 +413,14 @@ public partial class LauncherRoot : Control
             if (_travelAfterChoice is { } g) { _travelAfterChoice = null; _ = TravelAsync(g); }
         };
         _chooser.Cancelled += () => _travelAfterChoice = null;
+
+        // Exit in the top bar: "Quit to desktop?", then the same way out as the window's close button.
+        _quitPrompt = new QuitPrompt();
+        AddChild(_quitPrompt);
+        _quitPrompt.Confirmed += () => _ = QuitWhenIdleAsync();
+        _nav.ExitPressed += () => _quitPrompt.Open();
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_QUIT") is { Length: > 0 })
+            Callable.From(() => _quitPrompt.Open()).CallDeferred();
 
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
@@ -1118,7 +1127,7 @@ public partial class LauncherRoot : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_titleShowing || _curtain.Visible || _chooser.Visible) return;
+        if (_titleShowing || _curtain.Visible || _chooser.Visible || _quitPrompt.Visible) return;
         // Typing in a text box must not flip pages (the pad's bumpers still do).
         if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && PadInput.Device != InputDevice.Pad) return;
         // Bumpers step the top bar's sections; the triggers step a section's tabs (PadInput.TabStep).

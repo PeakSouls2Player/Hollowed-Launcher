@@ -54,6 +54,8 @@ public partial class NavBar : Control
     HBoxContainer _subRow = null!;
     Control _sub = null!;
     Label _who = null!, _whoSub = null!;
+    Button _exit = null!;
+    ColorRect _exitRule = null!;
     // The play mode, always in sight: the edition under the mark and the bar's bottom edge in the mode's colour.
     Label _edition = null!;
     StyleBoxTexture _barStyle = null!;
@@ -63,6 +65,8 @@ public partial class NavBar : Control
 
     /// <summary>The magnifier was clicked: open Search.</summary>
     public event Action? SearchPressed;
+    /// <summary>The Exit button, right of the character: LauncherRoot asks "Quit to desktop?" first.</summary>
+    public event Action? ExitPressed;
 
     /// <summary>The mode badge was clicked: open "How will you play?".</summary>
     public event Action? ModePressed;
@@ -256,6 +260,14 @@ public partial class NavBar : Control
         who.AddChild(_who);
         who.AddChild(_whoSub);
         corner.AddChild(who);
+        // Exit, last in the corner behind another rule: the launcher closes from its own bar, not only the window's X.
+        // Hidden over a running game, where the bar's way out is Back to game.
+        _exitRule = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.28f), CustomMinimumSize = new Vector2(1, 30), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        corner.AddChild(_exitRule);
+        _exit = new Button { Text = "EXIT", ThemeTypeVariation = "NavButton", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "Quit the launcher" };
+        _exit.AddThemeFontSizeOverride("font_size", 13);
+        _exit.Pressed += () => ExitPressed?.Invoke();
+        corner.AddChild(_exit);
         bar.AddChild(corner);
         _backSlot = Ui.HBox(0);
         _backSlot.Visible = false;
@@ -324,6 +336,7 @@ public partial class NavBar : Control
         _mark.MouseDefaultCursorShape = on ? CursorShape.Arrow : CursorShape.PointingHand;
         _mark.TooltipText = on ? $"{gameName} is running behind this, live: it is never paused. F1, Esc or B goes back to it." : MarkTip;
         _backSlot.Visible = on && _backSlot.GetChildCount() > 0;
+        _exit.Visible = _exitRule.Visible = !on;
         // Over a game the shade is a little deeper: the game behind is busier than Home.
         _barStyle.ModulateColor = new Color(1, 1, 1, on ? 1 : OutOfGameShade);
         _edge.Modulate = on ? new Color(gameColour, 0.6f) : new Color(ModeStyle.Of(_mode), 0.55f);
