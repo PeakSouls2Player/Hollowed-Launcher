@@ -28,6 +28,36 @@ public sealed partial class PartMeshes
         return f.Length == 3 && f.All(float.IsFinite) ? new Vector3(f[0], f[1], f[2]) : null;
     }
 
+    /// <summary>
+    /// DS1's light shafts and mist cards (A10_BG_shaft[Dn]_Add, A10_mist[Dn]_Alp): soft unlit layers the game adds or
+    /// blends over the scene. Lit and opaque, Firelink's came out as big white slabs across the sky.
+    /// </summary>
+    public static bool IsEffect(string mtdFile) =>
+        mtdFile.Contains("[Dn]_Add", StringComparison.OrdinalIgnoreCase) || mtdFile.Contains("_mist", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// How much of the scene's own sun and ambient a piece with baked light takes on top of it (DSC_MAP_DIRECT tunes it).
+    /// </summary>
+    static readonly float BakedDirect = float.TryParse(System.Environment.GetEnvironmentVariable("DSC_MAP_DIRECT"),
+        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0.4f;
+
+    // DSC_GI_SRGB=0 reads the GI maps as linear again (comparison).
+    static readonly bool GiSrgb = System.Environment.GetEnvironmentVariable("DSC_GI_SRGB") != "0";
+
+    static Shader? _effectAddShader, _effectMixShader;
+
+    const string EffectShader = """
+        uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+        uniform bool vcol = false;
+        uniform float strength = 1.0;
+        void fragment() {
+            vec4 t = texture(albedo_tex, UV);
+            vec4 c = vcol ? COLOR : vec4(1.0);
+            ALBEDO = t.rgb * c.rgb;
+            ALPHA = clamp(t.a * c.a * strength, 0.0, 1.0);
+        }
+        """;
+
     static Shader? _mapShader, _mapBlendShader, _pictureShader, _pictureBlendShader, _seaShader;
 
     // The sea (DS2 Water[DSB][M]): unlit like the sky over it (the scene's warm ambient and low sun turned lit water
@@ -70,18 +100,33 @@ public sealed partial class PartMeshes
         uniform bool has_albedo2 = false;
         uniform bool albedo2_on_uv2 = false;
         uniform bool tint = false;
+        uniform bool fade = false;
+        uniform float tint_scale = 2.0;
+        uniform vec4 haze = vec4(0.0);
+        uniform vec2 albedo_scale = vec2(1.0);
+        uniform vec2 albedo2_scale = vec2(1.0);
         void fragment() {
-            vec4 a = texture(albedo_tex, UV);
+            vec4 a = texture(albedo_tex, UV * albedo_scale);
             // DS2's [M] skies paint between two textures by vertex alpha (the sky into the distant mountains, the cloud
             // cap). The second texture is laid out on the mesh's second UV set: on the first, enkei2's mountains were
             // smeared into flat slabs and wedges across the sky.
-            if (has_albedo2) a = mix(a, texture(albedo2_tex, albedo2_on_uv2 ? UV2 : UV), COLOR.a);
+            // The second texture is laid over the first by the vertex alpha and its own alpha (the mountains' silhouette);
+            // the sky under it stays whole (cutting by its alpha punched holes through the sky).
+            if (has_albedo2) {
+                vec4 b = texture(albedo2_tex, (albedo2_on_uv2 ? UV2 : UV) * albedo2_scale);
+                a.rgb = mix(a.rgb, b.rgb, clamp(COLOR.a * b.a, 0.0, 1.0));
+            }
             if (cutout && a.a < 0.5) discard;
             #ifdef BLEND
-            ALPHA = a.a;
+            // Soft layers (DS2's kumo cloud sheet) fade out by their vertex alpha: drawn at full strength, its edge stood
+            // as a hard panel across the sunset.
+            ALPHA = a.a * (fade ? COLOR.a : 1.0);
             #endif
             // Vertex colours are stored halved (0.5 = as painted).
-            ALBEDO = tint ? a.rgb * min(COLOR.rgb * 2.0, vec3(1.5)) : a.rgb;
+            // DS2's vertex colours are stored halved (0.5 = as painted); DS1's are not (tint_scale 1).
+            ALBEDO = tint ? a.rgb * min(COLOR.rgb * tint_scale, vec3(1.5)) : a.rgb;
+            // DS1's light-scattering sky (Sky[Dn]_LS) is drawn through the area's haze: the bare texture is a dark dusk.
+            ALBEDO = mix(ALBEDO, haze.rgb, haze.a);
         }
         """;
 
@@ -113,6 +158,7 @@ public sealed partial class PartMeshes
         uniform float light_range = 8.0;
         uniform vec4 light_rect = vec4(1.0, 1.0, 0.0, 0.0);
         uniform float light_gain = 1.0;
+        uniform bool light_srgb = false;
         uniform float direct = 0.4;
         varying vec4 vcol;
         varying vec2 layer_uv;
@@ -149,6 +195,10 @@ public sealed partial class PartMeshes
                     EMISSION = col * (sun * dol_sun_tint * dol_weights.x + bounce * dol_bounce_tint * dol_weights.y) * light_gain;
                 } else if (has_light) {
                     vec4 g = texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
+                    // DS2's GI maps are gamma encoded: read as linear, their mid-tones came out too bright and Majula's
+                    // cliffs and walls flat and pale. Decoded, the shaded sides fall dark; twice the gain keeps the
+                    // sunlit faces where they were.
+                    if (light_srgb) g.rgb = pow(g.rgb, vec3(2.2)) * 2.0;
                     EMISSION = col * g.rgb * g.a * light_range * light_gain;
                 } else {
                     // No baked light (objects, unbaked pieces): lit by the scene like any model.
@@ -205,9 +255,11 @@ public sealed partial class PartMeshes
     {
         var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
         string mtd = info?.MtdFile ?? "";
-        bool noLit = mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase);
+        // DS1/DS2 NoLit[...], DS3 M[A]_NoLight / M[A]_al_NoLight (the sky dome, the far mountain ring).
+        bool noLit = mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || mtd.Contains("NoLight", StringComparison.OrdinalIgnoreCase);
         bool water = mtd.StartsWith("Water", StringComparison.OrdinalIgnoreCase) || mtd.StartsWith("Sea", StringComparison.OrdinalIgnoreCase);
-        bool blend = mtd.Contains("_Alp.", StringComparison.OrdinalIgnoreCase) || water;
+        // DS3 names its alpha-blended materials ..._al_... (the sky dome's soft upper layer).
+        bool blend = mtd.Contains("_Alp.", StringComparison.OrdinalIgnoreCase) || mtd.Contains("_al_", StringComparison.OrdinalIgnoreCase) || water;
         bool cutout = mtd.Contains("_Alp_1bit", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Edge", StringComparison.OrdinalIgnoreCase)
                       || mtd.Contains("Grass", StringComparison.OrdinalIgnoreCase);
         // The sky dome and the painted distant views are pictures: drawn as they are, tinted by their vertex colours,
@@ -216,6 +268,22 @@ public sealed partial class PartMeshes
         bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase)
             // DS1's sky dome and its cloud layer (A10_02_m9000_Sky[Dn]_LS, ..._cloud[DB]_Alp).
             || (far && (mtd.Contains("Sky", StringComparison.OrdinalIgnoreCase) || mtd.Contains("cloud", StringComparison.OrdinalIgnoreCase))));
+        if (IsEffect(mtd))
+        {
+            bool add = mtd.Contains("_Add", StringComparison.OrdinalIgnoreCase);
+            var fx = new ShaderMaterial
+            {
+                Shader = add
+                    ? _effectAddShader ??= new Shader { Code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, blend_add, fog_disabled, shadows_disabled;\n" + EffectShader }
+                    : _effectMixShader ??= new Shader { Code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;\n" + EffectShader },
+            };
+            if (info?.Albedo is string fa && Texture(model, fa, normalMap: false, keepAlpha: true) is { } ft) fx.SetShaderParameter("albedo_tex", ft);
+            fx.SetShaderParameter("vcol", m.Colors != null);
+            // Shafts are a faint glow in the game; the mist a thin veil.
+            fx.SetShaderParameter("strength", add ? 0.35f : 0.6f);
+            Trace(model, m, add ? "effect-add" : "effect-blend");
+            return fx;
+        }
         if (noLit || painted)
         {
             // Soft cloud layers blend; one-bit cut-outs and solid skies are drawn opaque.
@@ -232,9 +300,25 @@ public sealed partial class PartMeshes
                 picture.SetShaderParameter("has_albedo2", true);
                 picture.SetShaderParameter("albedo2_on_uv2", m.LightUvs != null);
             }
+            if (info?.Tiling != null)
+            {
+                var (u1, v1) = info.TilingOf(0);
+                var (u2, v2) = info.TilingOf(1);
+                picture.SetShaderParameter("albedo_scale", new Vector2(u1, v1));
+                picture.SetShaderParameter("albedo2_scale", new Vector2(u2, v2));
+            }
             // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
-            picture.SetShaderParameter("cutout", !soft);
+            picture.SetShaderParameter("cutout", !soft && !(m.Colors != null && info?.Albedo2 != null));
+            // DS2's soft NoLit layers carry their opacity in the vertex alpha (0 at the edges).
+            // DS1's cloud sheet (A10_..._cloud[DB]_Alp) too.
+            bool ds1 = mtd.Length > 3 && mtd[0] is 'A' or 'a' && char.IsDigit(mtd[1]) && char.IsDigit(mtd[2]);
+            picture.SetShaderParameter("fade", soft && m.Colors != null
+                && (mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) || mtd.Contains("cloud", StringComparison.OrdinalIgnoreCase)));
+            picture.SetShaderParameter("tint_scale", ds1 ? 1f : 2f);
+            // Firelink's pale overcast: the scattering the game lays over its sky.
+            if (mtd.Contains("_LS", StringComparison.OrdinalIgnoreCase)) picture.SetShaderParameter("haze", new Vector4(0.66f, 0.7f, 0.7f, 0.6f));
             picture.SetShaderParameter("tint", m.Colors != null);
+            Trace(model, m, soft ? "picture-blend" : "picture");
             return picture;
         }
         if (water)
@@ -246,6 +330,7 @@ public sealed partial class PartMeshes
                 sea.SetShaderParameter("normal_tex", snt);
                 sea.SetShaderParameter("has_normal", true);
             }
+            Trace(model, m, "sea");
             return sea;
         }
         var mat = new ShaderMaterial { Shader = MapShader(blend) };
@@ -290,12 +375,34 @@ public sealed partial class PartMeshes
             mat.SetShaderParameter("light_tex", light);
             mat.SetShaderParameter("has_light", true);
             if (info.LightmapRect is { Length: 4 } r) mat.SetShaderParameter("light_rect", new Vector4(r[0], r[1], r[2], r[3]));
+            Trace(model, m, "map-light");
         }
+        else if (DrawnLog != null)
+        {
+            // has_light left off: say whether a lightmap was there but 32 px or less.
+            bool small = m.LightUvs != null && info?.Lightmap is string ls && Texture(model, ls, normalMap: false) is { } t && t.GetWidth() <= 32;
+            Trace(model, m, "map-unlit", small);
+        }
+        if (mat.GetShaderParameter("has_dol").AsBool()) Trace(model, m, "map-dol");
         mat.SetShaderParameter("has_layer_uv", m.LayerUvs != null);
         mat.SetShaderParameter("light_range", LightmapRange);
         mat.SetShaderParameter("light_gain", lightGain);
+        mat.SetShaderParameter("direct", BakedDirect);
+        mat.SetShaderParameter("light_srgb", GiSrgb);
         mat.SetShaderParameter("cutout", cutout);
         return mat;
+    }
+
+    /// <summary>
+    /// With DSC_HUB_DUMP set: the shader path each map mesh was given (picture, picture-blend, sea, map-dol, map-light,
+    /// map-unlit), for <see cref="DSCollection.Launcher.Model.Hubs.HubDump"/>. Null otherwise.
+    /// </summary>
+    public static readonly Dictionary<(PartModel, PartMesh), DSCollection.Launcher.Model.Hubs.HubDump.Drawn>? DrawnLog =
+        DSCollection.Launcher.Model.Hubs.HubDump.Enabled ? new() : null;
+
+    static void Trace(PartModel model, PartMesh m, string path, bool lightSkippedSmall = false)
+    {
+        if (DrawnLog != null) lock (DrawnLog) DrawnLog[(model, m)] = new(path, lightSkippedSmall);
     }
 
     static Color[] ToColors(float[] f)

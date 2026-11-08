@@ -98,7 +98,7 @@ public static class HubMaps
         PartModel? Model(string file, Func<PartModel> read)
         {
             if (models.TryGetValue(file, out var m)) return m;
-            try { m = WithoutHelpers(read()); }
+            try { m = WithoutHelpers(read(), HubDump.Enabled ? notes : null); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException)
             {
                 notes.Add($"{Path.GetFileName(file)}: {ex.Message}");
@@ -108,33 +108,61 @@ public static class HubMaps
         }
 
         IEnumerable<MSB3.Part> parts = msb.Parts.MapPieces.Cast<MSB3.Part>().Concat(msb.Parts.Objects);
+        bool dump = HubDump.Enabled;
+        void Skip(MSB3.Part p, string reason) { if (dump) notes.Add(HubDump.Skip(p.Name, p.ModelName, reason, Vector3.Distance(p.Position, bonfire.Position))); }
+        // What the hall looks out on, drawn far: the sky dome (m009000), the land far below (m8xxxxx tiles) and the
+        // low-detail stand-ins for the castle, cliffs and mountains (m9xxxxx) that the game shows in the same draw group.
+        var farLods = new List<(HubPiece Piece, MSB3.Part Part)>();
         foreach (var part in parts)
         {
             cancel.ThrowIfCancellationRequested();
-            if (!SameScene(part)) continue;
+            if (!SameScene(part)) { Skip(part, "other draw group"); continue; }
             bool isObject = part is MSB3.Part.Object;
             // Objects are small and stand at their position. Map pieces are often modelled far from their own origin
             // (a floor placed at the map's corner), so they are judged by their FLVER bounds placed in the map.
-            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) continue;
-            if (!isObject && part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase)) continue;  // sky and far LOD
+            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) { Skip(part, "object out of radius"); continue; }
+            bool sky = !isObject && part.ModelName.Equals("m009000", StringComparison.OrdinalIgnoreCase);
+            bool land = !isObject && part.ModelName.StartsWith("m8", StringComparison.OrdinalIgnoreCase);
+            bool lod = !isObject && part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase);
             string? file = isObject
                 ? Find("obj", $"{part.ModelName}.objbnd.dcx")
                 : Find("map", spec.MapId, $"{spec.MapId}_{part.ModelName[1..]}.mapbnd.dcx");
-            if (file == null) continue;
-            if (!isObject && !BoundsNear(file, Placement(part), bonfire.Position, spec.Radius)) continue;
+            if (file == null) { Skip(part, "file missing"); continue; }
+            if (sky || land || lod)
+            {
+                var farModel = Model(file, () => ReadMapPiece(file, textures));
+                if (farModel == null || farModel.Meshes.Count == 0) { Skip(part, "far piece: no meshes"); continue; }
+                // The land tiles reach kilometres out: only those under the view (within 3 km) are kept.
+                var farWorld = Placement(part) * origin;
+                if (land && !Near(farModel, farWorld, 3000f)) { Skip(part, "far land beyond 3 km"); continue; }
+                farLods.Add((new HubPiece(farModel, Mirror(farWorld), Far: true), part));
+                continue;
+            }
+            if (!isObject && !BoundsNear(file, Placement(part), bonfire.Position, spec.Radius)) { Skip(part, "bounds out of radius"); continue; }
             var model = Model(file, () => isObject
                 ? PartModel.ReadPartsbnd(file, rigidInModelSpace: true)
                 : ReadMapPiece(file, textures));
-            if (model == null || model.Meshes.Count == 0) continue;
+            if (model == null) { Skip(part, "read failed"); continue; }
+            if (model.Meshes.Count == 0) { Skip(part, "no meshes (or only helpers)"); continue; }
             var world = Placement(part) * origin;
-            if (!Near(model, world, spec.Radius)) continue;
+            if (!Near(model, world, spec.Radius)) { Skip(part, "vertices out of radius"); continue; }
             if (!isObject && atlas.TryGetValue(part.Name, out var spots)) model = WithDolAtlas(model, lightPrefix, part.ModelName, spots, textures);
             var placed = new HubPiece(model, Mirror(world));
             // The same model in the same place twice (a scene's two states sharing a draw group) is drawn once.
-            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
+            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) { Skip(part, "duplicate placement"); continue; }
             pieces.Add(placed);
         }
         pieces = FixNormals(pieces);
+        // The low-detail stand-ins are kept only where the full-detail pieces are not: their triangles inside the placed
+        // bounds of a loaded piece are dropped, so nothing is drawn twice.
+        var nearBoxes = pieces.Select(p => PlacedBounds(p.Model, p.Transform)).ToList();
+        foreach (var (piece, part) in farLods)
+        {
+            var clipped = part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase)
+                ? WithoutTrianglesIn(piece.Model, piece.Transform, nearBoxes) : piece.Model;
+            if (clipped.Meshes.Count == 0) { Skip(part, "far LOD: all inside the loaded pieces"); continue; }
+            pieces.Add(piece with { Model = clipped });
+        }
         return new HubMap
         {
             Name = spec.Title,
@@ -178,7 +206,7 @@ public static class HubMaps
         PartModel? Model(string key, Func<PartModel> read)
         {
             if (models.TryGetValue(key, out var m)) return m;
-            try { m = WithoutHelpers(read()); }
+            try { m = WithoutHelpers(read(), HubDump.Enabled ? notes : null); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
             {
                 notes.Add($"{key}: {ex.Message}");
@@ -187,15 +215,17 @@ public static class HubMaps
             return models[key] = m;
         }
 
+        bool dump = HubDump.Enabled;
+        void Skip(MSB2.Part p, string reason) { if (dump) notes.Add(HubDump.Skip(p.Name, p.ModelName, reason, Vector3.Distance(p.Position, bonfire.Position))); }
         foreach (var part in msb.Parts.MapPieces.Cast<MSB2.Part>().Concat(msb.Parts.Objects))
         {
             cancel.ThrowIfCancellationRequested();
             bool isObject = part is MSB2.Part.Object;
-            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) continue;
+            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) { Skip(part, "object out of radius"); continue; }
             PartModel? model;
             if (isObject)
             {
-                if (Find("model", "obj", $"{part.ModelName}.bnd") is not { } file) continue;
+                if (Find("model", "obj", $"{part.ModelName}.bnd") is not { } file) { Skip(part, "file missing"); continue; }
                 // DS2's object binders hold only the model; their textures sit in the map's texture archive.
                 model = Model(file, () =>
                 {
@@ -208,7 +238,7 @@ public static class HubMaps
             }
             else
             {
-                if (!byModel.TryGetValue(part.ModelName, out var header) || header == null) continue;
+                if (!byModel.TryGetValue(part.ModelName, out var header) || header == null) { Skip(part, "file missing (not in mapbhd)"); continue; }
                 model = Model(part.ModelName, () =>
                 {
                     var flver = FLVER2.Read(pieceFiles.ReadFile(header));
@@ -218,13 +248,15 @@ public static class HubMaps
                     return PartModel.FromFlver(part.ModelName, flver, textures.Get(wanted));
                 });
             }
-            if (model == null || model.Meshes.Count == 0) continue;
+            if (model == null) { Skip(part, "read failed"); continue; }
+            if (model.Meshes.Count == 0) { Skip(part, "no meshes (or only helpers)"); continue; }
             var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
             bool far = !isObject && IsFar(model);
-            if (!far && !Near(model, world, spec.Radius)) continue;
-            if (!isObject && atlas.TryGetValue(part.Name, out var spots)) model = WithAtlasLight(model, part.ModelName, spots, textures);
+            if (!far && !Near(model, world, spec.Radius)) { Skip(part, "vertices out of radius"); continue; }
+            // Objects placed with their own light (Majula's o04_9506 walls) have atlas spots too.
+            if (atlas.TryGetValue(part.Name, out var spots)) model = WithAtlasLight(model, part.ModelName, spots, textures);
             var placed = new HubPiece(model, Mirror(world), far);
-            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
+            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) { Skip(part, "duplicate placement"); continue; }
             pieces.Add(placed);
         }
         return new HubMap
@@ -261,7 +293,7 @@ public static class HubMaps
         PartModel? Model(string file, Func<PartModel> read)
         {
             if (models.TryGetValue(file, out var m)) return m;
-            try { m = WithoutHelpers(read()); }
+            try { m = WithoutHelpers(read(), HubDump.Enabled ? notes : null); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or IndexOutOfRangeException or NotSupportedException)
             {
                 notes.Add($"{Path.GetFileName(file)}: {ex.Message}");
@@ -273,15 +305,17 @@ public static class HubMaps
             .Select(t => Path.GetFileNameWithoutExtension((t.Path ?? "").Replace('\\', '/')).ToLowerInvariant())
             .Where(n => n.Length > 0);
 
+        bool dump = HubDump.Enabled;
+        void Skip(MSB1.Part p, string reason) { if (dump) notes.Add(HubDump.Skip(p.Name, p.ModelName, reason, Vector3.Distance(p.Position, bonfire.Position))); }
         foreach (var part in msb.Parts.MapPieces.Cast<MSB1.Part>().Concat(msb.Parts.Objects))
         {
             cancel.ThrowIfCancellationRequested();
             bool isObject = part is MSB1.Part.Object;
-            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) continue;
+            if (isObject && Vector3.Distance(part.Position, bonfire.Position) > spec.Radius + 10) { Skip(part, "object out of radius"); continue; }
             string? file = isObject
                 ? Find("obj", $"{part.ModelName}.objbnd.dcx")
                 : Find("map", spec.MapId, $"{part.ModelName}A{spec.MapId.Substring(1, 2)}.flver.dcx");
-            if (file == null) continue;
+            if (file == null) { Skip(part, "file missing"); continue; }
             var model = Model(file, () =>
             {
                 if (isObject)
@@ -292,13 +326,14 @@ public static class HubMaps
                 var flver = FLVER2.Read(file);
                 return PartModel.FromFlver(part.ModelName, flver, textures.Get(Wanted(flver)));
             });
-            if (model == null || model.Meshes.Count == 0) continue;
+            if (model == null) { Skip(part, "read failed"); continue; }
+            if (model.Meshes.Count == 0) { Skip(part, "no meshes (or only helpers)"); continue; }
             var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
             // m9xxx: the sky dome with its clouds and the land far below, kept however far out it reaches.
             bool far = !isObject && (part.ModelName.StartsWith("m9", StringComparison.OrdinalIgnoreCase) || IsFar(model));
-            if (!far && !Near(model, world, spec.Radius)) continue;
+            if (!far && !Near(model, world, spec.Radius)) { Skip(part, "vertices out of radius"); continue; }
             var placed = new HubPiece(model, Mirror(world), far);
-            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) continue;
+            if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) { Skip(part, "duplicate placement"); continue; }
             pieces.Add(placed);
         }
         return new HubMap
@@ -393,12 +428,19 @@ public static class HubMaps
     /// the sea in a flat tan sheet when drawn), and the unlit fog cards (NoLit fog_*), which the game blends in its own
     /// way and which come out as flat grey slabs across the sky here; the scene's own haze stands in for them.
     /// </summary>
-    static PartModel WithoutHelpers(PartModel model)
+    /// <param name="notes">With <see cref="HubDump"/> on: each dropped mesh is noted as a skip.</param>
+    static PartModel WithoutHelpers(PartModel model, List<string>? notes = null)
     {
         bool Helper(PartMesh m) => m.Material < model.Materials.Count && model.Materials[m.Material] is var mat
             && (string.Equals(mat.Albedo, "dummy", StringComparison.OrdinalIgnoreCase)
-                || mat.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) && (mat.Albedo ?? "").StartsWith("fog_", StringComparison.OrdinalIgnoreCase));
+                || mat.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) && (mat.Albedo ?? "").StartsWith("fog_", StringComparison.OrdinalIgnoreCase)
+                   // A fog layer painted into a second texture is the horizon band of the sky (Majula's m0990: the haze
+                   // into the distant mountains, enkei2); dropped, it left holes in the sky behind the cliffs.
+                   && mat.Albedo2 == null);
         if (!model.Meshes.Any(Helper)) return model;
+        if (notes != null)
+            foreach (var (m, i) in model.Meshes.Select((m, i) => (m, i)).Where(x => Helper(x.m)))
+                notes.Add(HubDump.Skip($"(mesh {i})", model.Name, $"helper mesh dropped: {model.Materials[m.Material].MtdFile} albedo={model.Materials[m.Material].Albedo}"));
         return new PartModel
         {
             Name = model.Name, Meshes = model.Meshes.Where(m => !Helper(m)).ToList(), Materials = model.Materials, Textures = model.Textures,
@@ -448,6 +490,49 @@ public static class HubMaps
             };
         }
         return pieces.Select(p => fixedModels.TryGetValue(p.Model, out var f) ? p with { Model = f } : p).ToList();
+    }
+
+    /// <summary>A placed model's bounding box (Godot space).</summary>
+    static (Vector3 Min, Vector3 Max) PlacedBounds(PartModel model, Matrix4x4 transform)
+    {
+        var lo = new Vector3(float.MaxValue);
+        var hi = new Vector3(float.MinValue);
+        foreach (var m in model.Meshes)
+            for (int i = 0; i + 2 < m.Positions.Length; i += 3)
+            {
+                var p = Vector3.Transform(new Vector3(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2]), transform);
+                lo = Vector3.Min(lo, p);
+                hi = Vector3.Max(hi, p);
+            }
+        return (lo, hi);
+    }
+
+    /// <summary>The model without the triangles whose centre, placed, lies inside any of <paramref name="boxes"/> (1 m slack).</summary>
+    static PartModel WithoutTrianglesIn(PartModel model, Matrix4x4 transform, IReadOnlyList<(Vector3 Min, Vector3 Max)> boxes)
+    {
+        var slack = new Vector3(1f);
+        bool Inside(Vector3 p) => boxes.Any(b => p.X >= b.Min.X - slack.X && p.Y >= b.Min.Y - slack.Y && p.Z >= b.Min.Z - slack.Z
+                                                 && p.X <= b.Max.X + slack.X && p.Y <= b.Max.Y + slack.Y && p.Z <= b.Max.Z + slack.Z);
+        var meshes = new List<PartMesh>();
+        bool changed = false;
+        foreach (var m in model.Meshes)
+        {
+            Vector3 P(int i) => Vector3.Transform(new Vector3(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]), transform);
+            var kept = new List<int>(m.Indices.Length);
+            for (int t = 0; t + 2 < m.Indices.Length; t += 3)
+            {
+                var c = (P(m.Indices[t]) + P(m.Indices[t + 1]) + P(m.Indices[t + 2])) / 3f;
+                if (Inside(c)) continue;
+                kept.Add(m.Indices[t]); kept.Add(m.Indices[t + 1]); kept.Add(m.Indices[t + 2]);
+            }
+            if (kept.Count != m.Indices.Length) changed = true;
+            if (kept.Count > 0) meshes.Add(kept.Count == m.Indices.Length ? m : m with { Indices = kept.ToArray() });
+        }
+        return !changed ? model : new PartModel
+        {
+            Name = model.Name, Meshes = meshes, Materials = model.Materials, Textures = model.Textures,
+            NodeNames = model.NodeNames, NodeParents = model.NodeParents,
+        };
     }
 
     // A turned normal flips the bitangent the tangent's w makes with it; turning w too keeps the normal map's frame.
