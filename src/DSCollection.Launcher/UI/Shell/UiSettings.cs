@@ -4,6 +4,9 @@ using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
 
+/// <summary>Home's background (Settings, Display): the animated bonfire scene, or the world's key art as a still.</summary>
+public enum HomeBackground { Bonfire, Simple }
+
 /// <summary>
 /// The shell's own preferences (look, sound, intro), in %LocalAppData%\DSCollection\ui.json beside launcher.json.
 /// Kept apart from <see cref="LauncherSettings"/> so the look can change without touching game settings.
@@ -43,6 +46,11 @@ public sealed class UiSettings
     public bool PerformanceHud { get; set; }
     /// <summary>How much the performance readout shows.</summary>
     public DSCollection.Core.Launch.PerfHudDetail PerformanceDetail { get; set; } = DSCollection.Core.Launch.PerfHudDetail.Standard;
+    /// <summary>
+    /// Home's background: the animated 3D bonfire at the world's hub (Firelink, Majula ...), or Simple: the world's
+    /// key art as a still behind every page, with no 3D scene, no embers and no drift (much lighter on CPU and GPU).
+    /// </summary>
+    public HomeBackground HomeBackground { get; set; } = HomeBackground.Bonfire;
     /// <summary>The crackle of the bonfire under the music.</summary>
     public bool BonfireAmbience { get; set; } = true;
     /// <summary>The Cross / Classic guide has been shown once; it opens by itself the first time the play mode is switched.</summary>

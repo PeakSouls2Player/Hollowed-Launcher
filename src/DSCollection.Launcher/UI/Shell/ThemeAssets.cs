@@ -56,6 +56,53 @@ public static class ThemeAssets
         return img == null ? null : ImageTexture.CreateFromImage(img);
     }
 
+    public static readonly string[] KeyArtNames = ["keyart.jpg", "keyart.png", "keyart.webp", "keyart.jpeg"];
+    public static readonly string[] BoxArtNames = ["boxart.png", "boxart.jpg", "boxart.jpeg", "boxart.webp"];
+
+    /// <summary>The world's key art (the Simple Home background, KeyArtImporter), else its background still, else null.</summary>
+    public static Texture2D? KeyArt(Game game) =>
+        Cached(First(FolderOf(game), KeyArtNames)) ?? Cached(First(FolderOf(game), "background.png", "background.jpg", "background.jpeg", "background.webp"));
+
+    /// <summary>The world's cover (boxart.*), or null.</summary>
+    public static Texture2D? BoxArt(Game game) => Cached(First(FolderOf(game), BoxArtNames));
+
+    static readonly Dictionary<string, (DateTime Stamp, Texture2D Texture)> Textures = new();
+
+    // Decoded once per file version: a 3840 px key art takes tens of ms to decode, and the backdrop asks on every world switch.
+    static Texture2D? Cached(string? path)
+    {
+        if (path == null) return null;
+        var stamp = File.GetLastWriteTimeUtc(path);
+        if (Textures.TryGetValue(path, out var hit) && hit.Stamp == stamp) return hit.Texture;
+        var img = LoadSniffed(path);
+        if (img == null || img.IsEmpty()) return null;
+        img.GenerateMipmaps();
+        var tex = ImageTexture.CreateFromImage(img);
+        Textures[path] = (stamp, tex);
+        return tex;
+    }
+
+    // By the bytes, not the name: Steam serves some ".jpg" store art as PNG.
+    static Godot.Image? LoadSniffed(string path)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            var img = new Godot.Image();
+            var err = bytes switch
+            {
+                [0x89, 0x50, 0x4E, 0x47, ..] => img.LoadPngFromBuffer(bytes),
+                [0xFF, 0xD8, ..] => img.LoadJpgFromBuffer(bytes),
+                [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] => img.LoadWebpFromBuffer(bytes),
+                _ => Error.FileUnrecognized,
+            };
+            if (err == Error.Ok) return img;
+            GD.PushWarning($"Could not read {path}: {err}");
+        }
+        catch (IOException ex) { GD.PushWarning($"Could not read {path}: {ex.Message}"); }
+        return null;
+    }
+
     public static AudioStream? Music(Game game) => Audio(First(FolderOf(game), "music.ogg", "music.mp3", "music.wav"), loop: true);
 
     public static AudioStream? CommonSound(string name) => Audio(First(Common, name + ".wav", name + ".ogg"), loop: false);

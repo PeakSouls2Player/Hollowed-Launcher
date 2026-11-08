@@ -54,7 +54,11 @@ public partial class CharacterView : SubViewportContainer
 
     public override void _Ready()
     {
-        Stretch = true;
+        // Not stretched: a stretched container renders at the layout's size, which at a UI scale above 1 (1080p is 1.2,
+        // 1440p 1.6) is fewer pixels than the stage covers, and Godot refuses a manual size while stretch is on. The
+        // viewport sits one node down, so the container neither draws nor sizes it; SizeViewport keeps it at the stage's
+        // real on-screen pixels and _Draw lays it over the stage 1:1.
+        Stretch = false;
         MouseFilter = MouseFilterEnum.Stop;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -69,7 +73,12 @@ public partial class CharacterView : SubViewportContainer
             RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
             Size = new Vector2I(2, 2),
         };
-        AddChild(_viewport);
+        var holder = new Node { Name = "Stage" };
+        AddChild(holder);
+        holder.AddChild(_viewport);
+        Resized += SizeViewport;
+        FitScale.Changed += SizeViewport;
+        SizeViewport();
 
         // Ambient and tonemap only: the shell draws the backdrop behind this viewport.
         _env = new Godot.Environment
@@ -315,7 +324,24 @@ public partial class CharacterView : SubViewportContainer
         t.TweenCallback(Callable.From(() => hint.Visible = false));
     }
 
-    public override void _ExitTree() => LauncherMood.Changed -= OnMood;
+    public override void _ExitTree()
+    {
+        LauncherMood.Changed -= OnMood;
+        FitScale.Changed -= SizeViewport;
+    }
+
+    // The stage's size in screen pixels: layout size times the window's content scale (FitScale).
+    void SizeViewport()
+    {
+        if (!IsInstanceValid(_viewport) || !IsInsideTree()) return;
+        float f = GetTree().Root.ContentScaleFactor;
+        var want = (Vector2I)(Size * Mathf.Max(f, 0.25f)).Round();
+        want = new Vector2I(Math.Max(want.X, 2), Math.Max(want.Y, 2));
+        if (_viewport.Size != want) _viewport.Size = want;
+        QueueRedraw();
+    }
+
+    public override void _Draw() => DrawTextureRect(_viewport.GetTexture(), new Rect2(Vector2.Zero, Size), false);
 
     void OnMood(Mood mood) => Callable.From(() => ApplyMood(mood, 1f)).CallDeferred();
 

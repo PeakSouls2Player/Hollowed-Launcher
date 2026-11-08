@@ -19,7 +19,7 @@ public partial class Backdrop : Control
     ColorRect _dim = null!;
     CpuParticles2D _embers = null!, _sparks = null!;
     Game? _game;
-    bool _reduceMotion;
+    bool _reduceMotion, _simple;
 
     public Game? Game => _game;
 
@@ -47,10 +47,33 @@ public partial class Backdrop : Control
     {
         _reduceMotion = on;
         foreach (var layer in _layers.GetChildren().OfType<ColorRect>())
-            (layer.Material as ShaderMaterial)?.SetShaderParameter("motion", on ? 0f : 1f);
-        _embers.Emitting = !on;
-        _sparks.Emitting = !on;
+            (layer.Material as ShaderMaterial)?.SetShaderParameter("motion", Still ? 0f : 1f);
+        _embers.Emitting = !on && !_simple;
+        _sparks.Emitting = !on && !_simple;
     }
+
+    /// <summary>
+    /// Simple (Settings, Home background): the world's key art held still, no embers, no drift or grain, plain crossfades.
+    /// Nothing on it changes from frame to frame, so a page at rest costs next to nothing to draw.
+    /// </summary>
+    public void SetSimple(bool on)
+    {
+        if (_simple == on) return;
+        _simple = on;
+        _embers.Emitting = _sparks.Emitting = !on && !_reduceMotion;
+        _embers.Visible = _sparks.Visible = !on;
+        Refresh();
+    }
+
+    /// <summary>Shows the current world again (its art changed on disk), with a plain crossfade.</summary>
+    public void Refresh()
+    {
+        if (_game is not { } game) return;
+        _game = null;
+        ShowWorld(game);
+    }
+
+    bool Still => _reduceMotion || _simple;
 
     /// <summary>Darkens the world behind a busy page (0 = none). Tweened.</summary>
     public void Dim(float amount, float seconds = 0.5f) =>
@@ -70,13 +93,23 @@ public partial class Backdrop : Control
         mat.SetShaderParameter("fog", style.Fog);
         mat.SetShaderParameter("glow", style.Glow);
         mat.SetShaderParameter("seed", style.Seed);
-        mat.SetShaderParameter("motion", _reduceMotion ? 0f : 1f);
-        mat.SetShaderParameter("dissolve", _reduceMotion ? 0f : 1f);
+        mat.SetShaderParameter("motion", Still ? 0f : 1f);
+        mat.SetShaderParameter("dissolve", Still ? 0f : 1f);
         mat.SetShaderParameter("reveal", instant ? 1f : 0f);
         layer.Material = mat;
 
-        // Art: a looping Theora video, else a still, else the procedural dusk.
-        if (ThemeAssets.VideoPath(game) is { } video)
+        // Art: Simple shows the key art (or the theme still); otherwise a looping Theora video, else a still, else the
+        // procedural dusk.
+        if (_simple)
+        {
+            if (ThemeAssets.KeyArt(game) is { } key)
+            {
+                mat.SetShaderParameter("art", key);
+                mat.SetShaderParameter("art_aspect", (float)key.GetWidth() / Math.Max(1, key.GetHeight()));
+                mat.SetShaderParameter("has_art", 1f);
+            }
+        }
+        else if (ThemeAssets.VideoPath(game) is { } video)
         {
             var player = new VideoStreamPlayer
             {
@@ -116,7 +149,7 @@ public partial class Backdrop : Control
             return;
         }
         var tween = CreateTween();
-        tween.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("reveal", v)), 0f, 1f, _reduceMotion ? 0.8f : DissolveSeconds)
+        tween.TweenMethod(Callable.From<float>(v => mat.SetShaderParameter("reveal", v)), 0f, 1f, Still ? 0.8f : DissolveSeconds)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         // Older layers stay underneath until the new one fully covers them.
         tween.TweenCallback(Callable.From(() =>

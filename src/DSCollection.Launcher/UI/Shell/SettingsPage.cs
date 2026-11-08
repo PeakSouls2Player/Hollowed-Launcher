@@ -59,6 +59,7 @@ public partial class SettingsPage : Control
 
         var left = Column(cols);
         var display = Section(left, "Display");
+        HomeBackgroundRow(display);
         Toggle(display, "Fullscreen", _ui.Fullscreen, v => _ui.Fullscreen = v);
         Toggle(display, "Skip the launcher's title screen", _ui.SkipIntro, v => _ui.SkipIntro = v);
         Toggle(display, "Live player count", _ui.LivePlayerCount, v => _ui.LivePlayerCount = v,
@@ -337,6 +338,29 @@ public partial class SettingsPage : Control
     {
         try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
         GamesChanged?.Invoke();
+    }
+
+    // Home background: the animated bonfire scene (default) or Simple, each world's official art held still.
+    void HomeBackgroundRow(VBoxContainer box)
+    {
+        var row = Ui.HBox(16);
+        var name = Ui.Label("Home background", "BodyLabel");
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(name);
+        var pick = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand };
+        pick.AddItem("Bonfire scene");
+        pick.AddItem("Game art");
+        pick.Selected = (int)_ui.HomeBackground;
+        row.AddChild(pick);
+        box.AddChild(row);
+        var note = Ui.Label("", "DimLabel");
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
+        void Describe() => note.Text = _ui.HomeBackground == HomeBackground.Simple
+            ? "Simple: each world's official art as a still, with no 3D scene or moving embers. Lightest on your PC. The art comes once from the Steam store into the themes folder."
+            : "Your character resting at each world's bonfire, in its hub, with the fire and embers alive.";
+        Describe();
+        pick.ItemSelected += i => { _ui.HomeBackground = (HomeBackground)(int)i; Describe(); Commit(); };
     }
 
     void Commit()

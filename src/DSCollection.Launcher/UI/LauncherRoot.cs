@@ -216,6 +216,7 @@ public partial class LauncherRoot : Control
         _backdrop = new Backdrop();
         AddChild(_backdrop);
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
+        _backdrop.SetSimple(SimpleHome);
         _backdrop.ShowWorld(_world, instant: true);
 
         // Chrome: navigation over the pages.
@@ -232,6 +233,7 @@ public partial class LauncherRoot : Control
         chrome.AddChild(_pageHost);
 
         _home = new HomePage(_roster, _world);
+        SetUpHomeArt();
         _home.WorldFocused += SetWorld;
         _home.TravelRequested += RequestTravel;
         _home.EquipmentRequested += () => GoTo(1);
@@ -720,6 +722,7 @@ public partial class LauncherRoot : Control
     {
         _audio.ApplyVolumes(_ui);
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
+        ApplyHomeBackground();
         _map.ReduceMotion = _ui.ReduceMotion;
         Accessibility.Apply(this, _ui);
         ApplyPlayerCount();

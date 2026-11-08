@@ -50,8 +50,12 @@ public partial class HomePage : Control
     HumanityBadge _humanity = null!;
     GridContainer _stats = null!;
     Control _card = null!;
-    CharacterView _view = null!;
+    // The bonfire scene; null in Simple (Settings, Home background), where the world's key art on the backdrop shows instead.
+    CharacterView? _view;
     LoadedCharacter? _shown;
+
+    /// <summary>Simple Home: no 3D scene. Set before the page is added; <see cref="SetSimple"/> switches it later.</summary>
+    public bool Simple { get; set; }
 
     /// <summary>The gap between the menu and the card, where the bonfire scene shows.</summary>
     public Control CharacterSlot { get; private set; } = null!;
@@ -69,10 +73,7 @@ public partial class HomePage : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // The bonfire scene fills the whole page behind the menu and the card, so the fire's glow is never cut off;
         // the gap between them lets the mouse through to it.
-        _view = new CharacterView();
-        AddChild(_view);
-        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _view.UseBonfireScene();
+        if (!Simple) MakeView();
         AddChild(Scrim());
 
         var row = Ui.HBox(0);
@@ -104,9 +105,41 @@ public partial class HomePage : Control
         Refresh();
         Highlight(_world, announce: false);
         CallDeferred(MethodName.FocusWorld);
-        // DSC_CASE=ds3|ds2|dsr shows that world's game case as if hovered (for screenshots).
-        if (System.Environment.GetEnvironmentVariable("DSC_CASE") is { Length: > 0 } c)
-            GetTree().CreateTimer(3).Timeout += () => ShowCase(c.ToLowerInvariant() switch { "ds2" => Game.Ds2, "dsr" or "ds1" => Game.Dsr, _ => Game.Ds3 });
+        Resized += () => PlaceCover(instant: true);
+    }
+
+    // The bonfire scene behind the whole page (the gap between menu and card lets the mouse through to it).
+    void MakeView()
+    {
+        _view = new CharacterView();
+        AddChild(_view);
+        MoveChild(_view, 0);
+        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _view.UseBonfireScene();
+    }
+
+    /// <summary>
+    /// Switches between the bonfire scene and Simple (the backdrop's key art, no 3D). Simple frees the scene and its
+    /// hub, so nothing 3D is drawn or held in memory; switching back builds it again and shows the character.
+    /// </summary>
+    public void SetSimple(bool simple)
+    {
+        if (Simple == simple) return;
+        Simple = simple;
+        if (simple)
+        {
+            _hubWanted = null;
+            _view?.QueueFree();
+            _view = null;
+        }
+        else
+        {
+            MakeView();
+            _hubWanted = null;
+            if (_shown != null) _view!.ShowCharacter(_shown);
+            ShowHub(_world);
+        }
+        PlaceCover(instant: true);
     }
 
     // A shade from the left edge and the bottom under the world list, so its lines read on a bright hub (Majula's sand).
@@ -147,33 +180,44 @@ public partial class HomePage : Control
         WireContinueFocus(buttons);
     }
 
-    // The hovered world's game case, beside the list (box art from the player's themes folder).
-    GameCaseShowcase? _case;
+    // The chosen world's cover, flat beside the world list and level with its title (box art from the themes folder).
+    // Not in Simple, where the world's key art fills the page.
+    CoverPoster? _cover;
     Control _menu = null!;
-    double _caseHide = -1;
 
-    void ShowCase(Game game)
+    void PlaceCover(bool instant = false)
     {
-        _caseHide = -1;
-        if (_case == null)
+        if (!IsInsideTree() || !_worldButtons.TryGetValue(_world, out var chosen)) return;
+        if (Simple || InGame) { _cover?.Fade(); return; }
+        if (_cover == null)
         {
-            _case = new GameCaseShowcase();
-            AddChild(_case);
+            _cover = new CoverPoster();
+            AddChild(_cover);
         }
-        // Top right, over the character card and in line with its right edge, as large as the space above it allows.
-        var card = _card.GetGlobalRect();
-        float h = Math.Clamp(card.Position.Y - 110, 160, 340), w = h * 0.77f;
-        _case.Size = _case.CustomMinimumSize = new Vector2(w, h);
-        _case.GlobalPosition = new Vector2(card.End.X - w + 10, Math.Max(80, card.Position.Y - h - 14));
-        _case.Show(game);
+        // Clear of the widest title at its chosen size, centred on the chosen world's title and lines, inside the list.
+        float x = _worldButtons.Values.Max(b => b.GetGlobalRect().End.X) + 44;
+        var entry = (Control)chosen.GetParent().GetParent();
+        var rect = entry.GetGlobalRect();
+        float top = _worldButtons.Values.Min(b => b.GetGlobalRect().Position.Y) - 8;
+        float bottom = _travel.GetGlobalRect().End.Y;
+        float y = Math.Clamp(rect.GetCenter().Y - CoverPoster.Height / 2, top, Math.Max(top, bottom - CoverPoster.Height));
+        var at = new Vector2(x, y) - GlobalPosition;
+        if (instant && _cover.Modulate.A > 0.05f) _cover.Position = at;
+        _cover.ShowAt(_world, at);
     }
+
+    /// <summary>A cover arrived in the themes folder (GameArtImporter): show it.</summary>
+    public void RefreshCover() => PlaceCover(instant: true);
 
     public override void _Process(double delta)
     {
-        if (_caseHide < 0) return;
-        _caseHide -= delta;
-        if (_caseHide < 0) _case?.Hide();
+        // The titles ease to their new sizes for 0.35 s after a choice; the cover follows them once they settle.
+        if (_coverAfter < 0) return;
+        _coverAfter -= delta;
+        if (_coverAfter < 0) PlaceCover();
     }
+
+    double _coverAfter = -1;
 
     Control BuildMenu()
     {
@@ -197,9 +241,7 @@ public partial class HomePage : Control
             titleRow.AddChild(marker);
             var b = new Button { Text = style.Title, ThemeTypeVariation = "WorldButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.AddThemeFontOverride("font", LauncherTheme.Display);
-            b.MouseEntered += () => ShowCase(game);
             b.FocusEntered += () => Highlight(game);
-            b.MouseExited += () => _caseHide = 0.6;
             // Picking a world only chooses it (its hub, light and music); only the Travel button launches.
             b.Pressed += () => Highlight(game);
             _worldButtons[game] = b;
@@ -368,6 +410,7 @@ public partial class HomePage : Control
         ShowCard(game, animate: changed);
         ShowHub(game);
         SizeWorlds(game);
+        _coverAfter = 0.38;
         if (announce && changed) WorldFocused?.Invoke(game);
         else if (announce && !changed) WorldFocused?.Invoke(game);
     }
@@ -381,7 +424,8 @@ public partial class HomePage : Control
     /// </summary>
     async void ShowHub(Game game)
     {
-        if (_view.Bonfire is not { } scene || _hubWanted == game) return;
+        if (_view?.Bonfire is not { } scene || _hubWanted == game) return;
+        var view = _view;
         _hubWanted = game;
         // The cached scene (or, the first time, the map) is read off the main thread before the view fades.
         await BonfireScene.Prepare(game);
@@ -389,13 +433,14 @@ public partial class HomePage : Control
         // The first start builds the hub (half a minute or more); the drawn bonfire and the character stay on the
         // stage meanwhile, and the swap waits until the hub is whole.
         await scene.ReadyHubAsync(game);
-        if (_hubWanted != game || !IsInsideTree()) return;
-        var fade = _view.CreateTween();
-        fade.TweenProperty(_view, "modulate:a", 0f, Accessibility.Seconds(0.25f)).SetTrans(Tween.TransitionType.Sine);
+        if (_hubWanted != game || !IsInsideTree() || view != _view) return;
+        var fade = view.CreateTween();
+        fade.TweenProperty(view, "modulate:a", 0f, Accessibility.Seconds(0.25f)).SetTrans(Tween.TransitionType.Sine);
         await ToSignal(fade, Tween.SignalName.Finished);
+        if (view != _view || !IsInstanceValid(view)) return;
         await scene.ShowHubAsync(game);
-        if (_hubWanted != game || !IsInsideTree()) return;
-        _view.CreateTween().TweenProperty(_view, "modulate:a", 1f, Accessibility.Seconds(0.5f)).SetTrans(Tween.TransitionType.Sine);
+        if (_hubWanted != game || !IsInsideTree() || view != _view) return;
+        view.CreateTween().TweenProperty(view, "modulate:a", 1f, Accessibility.Seconds(0.5f)).SetTrans(Tween.TransitionType.Sine);
         // Then the other worlds, so a switch shows them at once.
         if (!_othersStarted) { _othersStarted = true; _ = scene.PrepareOtherHubsAsync(game); }
     }
@@ -434,7 +479,7 @@ public partial class HomePage : Control
             if (own != null && own != _shown)
             {
                 _shown = own;
-                _view.ShowCharacter(own);
+                _view?.ShowCharacter(own);
             }
             _name.Text = own?.Character.Name ?? (_roster.Loaded ? "No character yet" : "…");
             _humanity.Show(own?.Humanity);
@@ -460,7 +505,7 @@ public partial class HomePage : Control
         if (c != null && c != _shown)
         {
             _shown = c;
-            _view.ShowCharacter(c);
+            _view?.ShowCharacter(c);
         }
         if (c == null)
         {

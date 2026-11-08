@@ -24,9 +24,6 @@ public static class FitScale
         {
             _root = root;
             root.SizeChanged += () => Refresh(root);
-            // 3D stages (SubViewportContainer, stretched) render at the layout's size; at a scale above 1 that is fewer
-            // pixels than they cover on screen, so every new one renders at its true on-screen size instead.
-            root.GetTree().NodeAdded += n => { if (n is SubViewportContainer c) Sharpen(c); };
         }
         Refresh(root);
     }
@@ -50,36 +47,9 @@ public static class FitScale
             scale = Mathf.Max(Fit(root.Size), Mathf.Min(scale, Mathf.Min(root.Size.X / MinWidth, root.Size.Y / MinHeight)));
         if (Mathf.IsEqualApprox(root.ContentScaleFactor, scale)) return;
         root.ContentScaleFactor = scale;
-        foreach (var c in Containers(root)) Resize(c);
+        Changed?.Invoke();
     }
 
-    static void Sharpen(SubViewportContainer c)
-    {
-        if (c.HasMeta("dsc_sharp")) return;
-        c.SetMeta("dsc_sharp", true);
-        // After the container's own resize (it sets the viewport to its layout size), raise it to screen pixels.
-        c.Resized += () => Callable.From(() => Resize(c)).CallDeferred();
-    }
-
-    static void Resize(SubViewportContainer c)
-    {
-        if (!GodotObject.IsInstanceValid(c) || !c.Stretch || c.StretchShrink != 1 || _root == null) return;
-        float f = _root.ContentScaleFactor;
-        foreach (var child in c.GetChildren())
-        {
-            // Viewports that pick 3D objects with the mouse keep the layout size, so the mouse maps onto them.
-            if (child is not SubViewport sv || sv.PhysicsObjectPicking) continue;
-            var want = (Vector2I)(c.Size * Mathf.Max(f, 1f)).Round();
-            if (want.X > 0 && want.Y > 0 && sv.Size != want) sv.Size = want;
-        }
-    }
-
-    static IEnumerable<SubViewportContainer> Containers(Node n)
-    {
-        foreach (var child in n.GetChildren())
-        {
-            if (child is SubViewportContainer c) yield return c;
-            foreach (var d in Containers(child)) yield return d;
-        }
-    }
+    /// <summary>The content scale changed: 3D stages (CharacterView) resize their viewports to the new screen pixels.</summary>
+    public static event Action? Changed;
 }
