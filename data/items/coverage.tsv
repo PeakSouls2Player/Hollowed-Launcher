@@ -4,7 +4,7 @@ from	to	category	items	mapped_vanilla	mapped_mod	inferred_only	unmapped
 dsr	ds2	weapon	120	58	0	41	62
 dsr	ds2	shield	42	8	0	28	34
 dsr	ds2	catalyst	21	1	0	17	20
-dsr	ds2	armor	249	58	0	0	191
+dsr	ds2	armor	249	0	0	0	249
 dsr	ds2	ring	36	22	13	0	1
 dsr	ds2	spell	72	52	0	0	20
 dsr	ds2	ammo	14	10	4	0	0
@@ -12,7 +12,7 @@ dsr	ds2	goods	71	45	24	0	2
 dsr	ds3	weapon	120	67	4	0	49
 dsr	ds3	shield	42	26	2	0	14
 dsr	ds3	catalyst	21	4	0	0	17
-dsr	ds3	armor	249	98	16	0	135
+dsr	ds3	armor	249	0	0	0	249
 dsr	ds3	ring	36	30	0	0	6
 dsr	ds3	spell	72	50	0	0	22
 dsr	ds3	ammo	14	14	0	0	0
@@ -20,7 +20,7 @@ dsr	ds3	goods	71	50	0	0	21
 ds2	dsr	weapon	223	58	0	0	165
 ds2	dsr	shield	74	8	0	0	66
 ds2	dsr	catalyst	27	1	0	0	26
-ds2	dsr	armor	429	58	0	0	371
+ds2	dsr	armor	429	0	0	0	429
 ds2	dsr	ring	63	22	0	0	41
 ds2	dsr	spell	106	52	0	0	54
 ds2	dsr	ammo	18	10	0	0	8
@@ -28,7 +28,7 @@ ds2	dsr	goods	150	46	0	0	104
 ds2	ds3	weapon	223	63	159	0	1
 ds2	ds3	shield	74	15	59	0	0
 ds2	ds3	catalyst	27	6	21	0	0
-ds2	ds3	armor	429	67	362	0	0
+ds2	ds3	armor	429	0	429	0	0
 ds2	ds3	ring	63	34	0	0	29
 ds2	ds3	spell	106	47	0	0	59
 ds2	ds3	ammo	18	13	0	0	5
@@ -36,7 +36,7 @@ ds2	ds3	goods	150	65	0	0	85
 ds3	dsr	weapon	193	67	0	0	126
 ds3	dsr	shield	65	26	0	0	39
 ds3	dsr	catalyst	28	4	0	0	24
-ds3	dsr	armor	366	98	0	0	268
+ds3	dsr	armor	366	0	0	0	366
 ds3	dsr	ring	68	30	0	0	38
 ds3	dsr	spell	106	50	0	0	56
 ds3	dsr	ammo	19	14	0	0	5
@@ -44,7 +44,7 @@ ds3	dsr	goods	131	57	0	0	74
 ds3	ds2	weapon	193	63	0	12	130
 ds3	ds2	shield	65	15	0	19	50
 ds3	ds2	catalyst	28	6	0	3	22
-ds3	ds2	armor	366	67	0	0	299
+ds3	ds2	armor	366	0	0	0	366
 ds3	ds2	ring	68	34	8	0	26
 ds3	ds2	spell	106	47	0	0	59
 ds3	ds2	ammo	19	13	4	0	2

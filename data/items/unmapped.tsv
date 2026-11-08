@@ -117,27 +117,42 @@ dsr	ds2	velkas-talisman	catalyst	Velka's Talisman	1367000	inferred Echoes id onl
 dsr	ds2	skull-lantern	catalyst	Skull Lantern	1396000	inferred Echoes id only
 dsr	ds2	manus-catalyst	catalyst	Manus Catalyst	9017000	
 dsr	ds2	oolacile-catalyst	catalyst	Oolacile Catalyst	9018000	
+dsr	ds2	catarina-helm-dsr	armor	Catarina Helm	10000	
+dsr	ds2	catarina-armor-dsr	armor	Catarina Armor	11000	
+dsr	ds2	catarina-gauntlets-dsr	armor	Catarina Gauntlets	12000	
+dsr	ds2	catarina-leggings-dsr	armor	Catarina Leggings	13000	
 dsr	ds2	paladin-helm	armor	Paladin Helm	20000	
 dsr	ds2	paladin-armor	armor	Paladin Armor	21000	
 dsr	ds2	paladin-gauntlets	armor	Paladin Gauntlets	22000	
 dsr	ds2	paladin-leggings	armor	Paladin Leggings	23000	
-dsr	ds2	shadow-garb	armor	Shadow Garb	61000	
-dsr	ds2	black-iron-helm	armor	Black Iron Helm	70000	
-dsr	ds2	black-iron-armor	armor	Black Iron Armor	71000	
-dsr	ds2	black-iron-gauntlets	armor	Black Iron Gauntlets	72000	
-dsr	ds2	black-iron-leggings	armor	Black Iron Leggings	73000	
-dsr	ds2	smoughs-helm	armor	Smough's Helm	80000	
-dsr	ds2	smoughs-armor	armor	Smough's Armor	81000	
-dsr	ds2	smoughs-gauntlets	armor	Smough's Gauntlets	82000	
-dsr	ds2	smoughs-leggings	armor	Smough's Leggings	83000	
+dsr	ds2	dark-mask-dsr	armor	Dark Mask	40000	
+dsr	ds2	dark-armor-dsr	armor	Dark Armor	41000	
+dsr	ds2	dark-gauntlets-dsr	armor	Dark Gauntlets	42000	
+dsr	ds2	dark-leggings-dsr	armor	Dark Leggings	43000	
+dsr	ds2	brigand-hood-dsr	armor	Brigand Hood	50000	
+dsr	ds2	brigand-armor-dsr	armor	Brigand Armor	51000	
+dsr	ds2	brigand-gauntlets-dsr	armor	Brigand Gauntlets	52000	
+dsr	ds2	brigand-trousers-dsr	armor	Brigand Trousers	53000	
+dsr	ds2	shadow-mask-dsr	armor	Shadow Mask	60000	
+dsr	ds2	shadow-garb-dsr	armor	Shadow Garb	61000	
+dsr	ds2	shadow-gauntlets-dsr	armor	Shadow Gauntlets	62000	
+dsr	ds2	shadow-leggings-dsr	armor	Shadow Leggings	63000	
+dsr	ds2	black-iron-helm-dsr	armor	Black Iron Helm	70000	
+dsr	ds2	black-iron-armor-dsr	armor	Black Iron Armor	71000	
+dsr	ds2	black-iron-gauntlets-dsr	armor	Black Iron Gauntlets	72000	
+dsr	ds2	black-iron-leggings-dsr	armor	Black Iron Leggings	73000	
+dsr	ds2	smoughs-helm-dsr	armor	Smough's Helm	80000	
+dsr	ds2	smoughs-armor-dsr	armor	Smough's Armor	81000	
+dsr	ds2	smoughs-gauntlets-dsr	armor	Smough's Gauntlets	82000	
+dsr	ds2	smoughs-leggings-dsr	armor	Smough's Leggings	83000	
 dsr	ds2	six-eyed-helm-of-the-channelers	armor	Six-Eyed Helm of the Channelers	90000	
 dsr	ds2	robe-of-the-channelers	armor	Robe of the Channelers	91000	
 dsr	ds2	gauntlets-of-the-channelers	armor	Gauntlets of the Channelers	92000	
 dsr	ds2	waistcloth-of-the-channelers	armor	Waistcloth of the Channelers	93000	
-dsr	ds2	helm-of-favor	armor	Helm of Favor	100000	
-dsr	ds2	embraced-armor-of-favor	armor	Embraced Armor of Favor	101000	
-dsr	ds2	gauntlets-of-favor	armor	Gauntlets of Favor	102000	
-dsr	ds2	leggings-of-favor	armor	Leggings of Favor	103000	
+dsr	ds2	helm-of-favor-dsr	armor	Helm of Favor	100000	
+dsr	ds2	embraced-armor-of-favor-dsr	armor	Embraced Armor of Favor	101000	
+dsr	ds2	gauntlets-of-favor-dsr	armor	Gauntlets of Favor	102000	
+dsr	ds2	leggings-of-favor-dsr	armor	Leggings of Favor	103000	
 dsr	ds2	helm-of-the-wise	armor	Helm of the Wise	110000	
 dsr	ds2	armor-of-the-glorious	armor	Armor of the Glorious	111000	
 dsr	ds2	gauntlets-of-the-vanquisher	armor	Gauntlets of the Vanquisher	112000	
@@ -158,58 +173,83 @@ dsr	ds2	mask-of-velka	armor	Mask of Velka	150000
 dsr	ds2	black-cleric-robe	armor	Black Cleric Robe	151000	
 dsr	ds2	black-manchette	armor	Black Manchette	152000	
 dsr	ds2	black-tights	armor	Black Tights	153000	
-dsr	ds2	iron-helm	armor	Iron Helm	160000	
-dsr	ds2	armor-of-the-sun	armor	Armor of the Sun	161000	
+dsr	ds2	iron-helm-dsr	armor	Iron Helm	160000	
+dsr	ds2	armor-of-the-sun-dsr	armor	Armor of the Sun	161000	
 dsr	ds2	iron-bracelet	armor	Iron Bracelet	162000	
-dsr	ds2	iron-leggings	armor	Iron Leggings	163000	
-dsr	ds2	chain-helm	armor	Chain Helm	170000	
-dsr	ds2	chain-armor	armor	Chain Armor	171000	
-dsr	ds2	leather-gauntlets	armor	Leather Gauntlets	172000	
-dsr	ds2	chain-leggings	armor	Chain Leggings	173000	
+dsr	ds2	iron-leggings-dsr	armor	Iron Leggings	163000	
+dsr	ds2	chain-helm-dsr	armor	Chain Helm	170000	
+dsr	ds2	chain-armor-dsr	armor	Chain Armor	171000	
+dsr	ds2	leather-gauntlets-dsr	armor	Leather Gauntlets	172000	
+dsr	ds2	chain-leggings-dsr	armor	Chain Leggings	173000	
 dsr	ds2	cleric-helm	armor	Cleric Helm	180000	
 dsr	ds2	cleric-armor	armor	Cleric Armor	181000	
 dsr	ds2	cleric-gauntlets	armor	Cleric Gauntlets	182000	
 dsr	ds2	cleric-leggings	armor	Cleric Leggings	183000	
 dsr	ds2	sunlight-maggot	armor	Sunlight Maggot	190000	
-dsr	ds2	helm-of-thorns	armor	Helm of Thorns	200000	
-dsr	ds2	armor-of-thorns	armor	Armor of Thorns	201000	
-dsr	ds2	gauntlets-of-thorns	armor	Gauntlets of Thorns	202000	
-dsr	ds2	leggings-of-thorns	armor	Leggings of Thorns	203000	
+dsr	ds2	helm-of-thorns-dsr	armor	Helm of Thorns	200000	
+dsr	ds2	armor-of-thorns-dsr	armor	Armor of Thorns	201000	
+dsr	ds2	gauntlets-of-thorns-dsr	armor	Gauntlets of Thorns	202000	
+dsr	ds2	leggings-of-thorns-dsr	armor	Leggings of Thorns	203000	
+dsr	ds2	standard-helm-dsr	armor	Standard Helm	210000	
+dsr	ds2	hard-leather-armor-dsr	armor	Hard Leather Armor	211000	
+dsr	ds2	hard-leather-gauntlets-dsr	armor	Hard Leather Gauntlets	212000	
+dsr	ds2	hard-leather-boots-dsr	armor	Hard Leather Boots	213000	
 dsr	ds2	sorcerer-hat	armor	Sorcerer Hat	220000	
 dsr	ds2	sorcerer-cloak	armor	Sorcerer Cloak	221000	
 dsr	ds2	sorcerer-gauntlets	armor	Sorcerer Gauntlets	222000	
 dsr	ds2	sorcerer-boots	armor	Sorcerer Boots	223000	
+dsr	ds2	tattered-cloth-hood-dsr	armor	Tattered Cloth Hood	230000	
+dsr	ds2	tattered-cloth-robe-dsr	armor	Tattered Cloth Robe	231000	
 dsr	ds2	tattered-cloth-manchette	armor	Tattered Cloth Manchette	232000	
-dsr	ds2	phariss-hat	armor	Pharis's Hat	240000	
-dsr	ds2	painting-guardian-hood	armor	Painting Guardian Hood	250000	
+dsr	ds2	heavy-boots-dsr	armor	Heavy Boots	233000	
+dsr	ds2	phariss-hat-dsr	armor	Pharis's Hat	240000	
+dsr	ds2	leather-armor-dsr	armor	Leather Armor	241000	
+dsr	ds2	leather-gloves-dsr	armor	Leather Gloves	242000	
+dsr	ds2	leather-boots-dsr	armor	Leather Boots	243000	
+dsr	ds2	painting-guardian-hood-dsr	armor	Painting Guardian Hood	250000	
 dsr	ds2	painting-guardian-robe	armor	Painting Guardian Robe	251000	
-dsr	ds2	painting-guardian-gloves	armor	Painting Guardian Gloves	252000	
-dsr	ds2	painting-guardian-waistcloth	armor	Painting Guardian Waistcloth	253000	
+dsr	ds2	painting-guardian-gloves-dsr	armor	Painting Guardian Gloves	252000	
+dsr	ds2	painting-guardian-waistcloth-dsr	armor	Painting Guardian Waistcloth	253000	
 dsr	ds2	ornsteins-helm	armor	Ornstein's Helm	270000	
 dsr	ds2	ornsteins-armor	armor	Ornstein's Armor	271000	
 dsr	ds2	ornsteins-gauntlets	armor	Ornstein's Gauntlets	272000	
 dsr	ds2	ornsteins-leggings	armor	Ornstein's Leggings	273000	
-dsr	ds2	eastern-helm	armor	Eastern Helm	280000	
-dsr	ds2	eastern-armor	armor	Eastern Armor	281000	
-dsr	ds2	eastern-gauntlets	armor	Eastern Gauntlets	282000	
-dsr	ds2	eastern-leggings	armor	Eastern Leggings	283000	
+dsr	ds2	eastern-helm-dsr	armor	Eastern Helm	280000	
+dsr	ds2	eastern-armor-dsr	armor	Eastern Armor	281000	
+dsr	ds2	eastern-gauntlets-dsr	armor	Eastern Gauntlets	282000	
+dsr	ds2	eastern-leggings-dsr	armor	Eastern Leggings	283000	
+dsr	ds2	xanthous-crown-dsr	armor	Xanthous Crown	290000	
+dsr	ds2	xanthous-overcoat-dsr	armor	Xanthous Overcoat	291000	
+dsr	ds2	xanthous-gloves-dsr	armor	Xanthous Gloves	292000	
+dsr	ds2	xanthous-waistcloth-dsr	armor	Xanthous Waistcloth	293000	
+dsr	ds2	thief-mask-dsr	armor	Thief Mask	300000	
+dsr	ds2	black-leather-armor-dsr	armor	Black Leather Armor	301000	
+dsr	ds2	black-leather-gloves-dsr	armor	Black Leather Gloves	302000	
+dsr	ds2	black-leather-boots-dsr	armor	Black Leather Boots	303000	
 dsr	ds2	priests-hat	armor	Priest's Hat	310000	
 dsr	ds2	holy-robe	armor	Holy Robe	311000	
 dsr	ds2	traveling-gloves	armor	Traveling Gloves	312000	
 dsr	ds2	holy-trousers	armor	Holy Trousers	313000	
-dsr	ds2	black-knight-helm	armor	Black Knight Helm	320000	
-dsr	ds2	black-knight-armor	armor	Black Knight Armor	321000	
-dsr	ds2	black-knight-gauntlets	armor	Black Knight Gauntlets	322000	
-dsr	ds2	black-knight-leggings	armor	Black Knight Leggings	323000	
-dsr	ds2	crown-of-dusk	armor	Crown of Dusk	330000	
-dsr	ds2	antiquated-dress	armor	Antiquated Dress	331000	
-dsr	ds2	antiquated-gloves	armor	Antiquated Gloves	332000	
-dsr	ds2	antiquated-skirt	armor	Antiquated Skirt	333000	
+dsr	ds2	black-knight-helm-dsr	armor	Black Knight Helm	320000	
+dsr	ds2	black-knight-armor-dsr	armor	Black Knight Armor	321000	
+dsr	ds2	black-knight-gauntlets-dsr	armor	Black Knight Gauntlets	322000	
+dsr	ds2	black-knight-leggings-dsr	armor	Black Knight Leggings	323000	
+dsr	ds2	crown-of-dusk-dsr	armor	Crown of Dusk	330000	
+dsr	ds2	antiquated-dress-dsr	armor	Antiquated Dress	331000	
+dsr	ds2	antiquated-gloves-dsr	armor	Antiquated Gloves	332000	
+dsr	ds2	antiquated-skirt-dsr	armor	Antiquated Skirt	333000	
 dsr	ds2	witch-hat	armor	Witch Hat	340000	
 dsr	ds2	witch-cloak	armor	Witch Cloak	341000	
 dsr	ds2	witch-gloves	armor	Witch Gloves	342000	
 dsr	ds2	witch-skirt	armor	Witch Skirt	343000	
+dsr	ds2	elite-knight-helm-dsr	armor	Elite Knight Helm	350000	
+dsr	ds2	elite-knight-armor-dsr	armor	Elite Knight Armor	351000	
+dsr	ds2	elite-knight-gauntlets-dsr	armor	Elite Knight Gauntlets	352000	
+dsr	ds2	elite-knight-leggings-dsr	armor	Elite Knight Leggings	353000	
+dsr	ds2	wanderer-hood-dsr	armor	Wanderer Hood	360000	
+dsr	ds2	wanderer-coat-dsr	armor	Wanderer Coat	361000	
 dsr	ds2	wanderer-manchette	armor	Wanderer Manchette	362000	
+dsr	ds2	wanderer-boots-dsr	armor	Wanderer Boots	363000	
 dsr	ds2	mage-smith-hat	armor	Mage Smith Hat	370000	
 dsr	ds2	mage-smith-coat	armor	Mage Smith Coat	371000	
 dsr	ds2	mage-smith-gauntlets	armor	Mage Smith Gauntlets	372000	
@@ -217,19 +257,30 @@ dsr	ds2	mage-smith-boots	armor	Mage Smith Boots	373000
 dsr	ds2	big-hat	armor	Big Hat	380000	
 dsr	ds2	sage-robe	armor	Sage Robe	381000	
 dsr	ds2	traveling-boots	armor	Traveling Boots	383000	
+dsr	ds2	knight-helm-dsr	armor	Knight Helm	390000	
+dsr	ds2	knight-armor-dsr	armor	Knight Armor	391000	
+dsr	ds2	knight-gauntlets-dsr	armor	Knight Gauntlets	392000	
+dsr	ds2	knight-leggings-dsr	armor	Knight Leggings	393000	
+dsr	ds2	dingy-hood-dsr	armor	Dingy Hood	400000	
+dsr	ds2	dingy-robe-dsr	armor	Dingy Robe	401000	
 dsr	ds2	dingy-gloves	armor	Dingy Gloves	402000	
-dsr	ds2	maiden-hood	armor	Maiden Hood	410000	
-dsr	ds2	maiden-robe	armor	Maiden Robe	411000	
-dsr	ds2	maiden-gloves	armor	Maiden Gloves	412000	
-dsr	ds2	maiden-skirt	armor	Maiden Skirt	413000	
-dsr	ds2	silver-knight-helm	armor	Silver Knight Helm	420000	
-dsr	ds2	silver-knight-armor	armor	Silver Knight Armor	421000	
-dsr	ds2	silver-knight-gauntlets	armor	Silver Knight Gauntlets	422000	
-dsr	ds2	silver-knight-leggings	armor	Silver Knight Leggings	423000	
-dsr	ds2	brass-helm	armor	Brass Helm	450000	
-dsr	ds2	brass-armor	armor	Brass Armor	451000	
-dsr	ds2	brass-gauntlets	armor	Brass Gauntlets	452000	
-dsr	ds2	brass-leggings	armor	Brass Leggings	453000	
+dsr	ds2	blood-stained-skirt-dsr	armor	Blood-Stained Skirt	403000	
+dsr	ds2	maiden-hood-dsr	armor	Maiden Hood	410000	
+dsr	ds2	maiden-robe-dsr	armor	Maiden Robe	411000	
+dsr	ds2	maiden-gloves-dsr	armor	Maiden Gloves	412000	
+dsr	ds2	maiden-skirt-dsr	armor	Maiden Skirt	413000	
+dsr	ds2	silver-knight-helm-dsr	armor	Silver Knight Helm	420000	
+dsr	ds2	silver-knight-armor-dsr	armor	Silver Knight Armor	421000	
+dsr	ds2	silver-knight-gauntlets-dsr	armor	Silver Knight Gauntlets	422000	
+dsr	ds2	silver-knight-leggings-dsr	armor	Silver Knight Leggings	423000	
+dsr	ds2	havels-helm-dsr	armor	Havel's Helm	440000	
+dsr	ds2	havels-armor-dsr	armor	Havel's Armor	441000	
+dsr	ds2	havels-gauntlets-dsr	armor	Havel's Gauntlets	442000	
+dsr	ds2	havels-leggings-dsr	armor	Havel's Leggings	443000	
+dsr	ds2	brass-helm-dsr	armor	Brass Helm	450000	
+dsr	ds2	brass-armor-dsr	armor	Brass Armor	451000	
+dsr	ds2	brass-gauntlets-dsr	armor	Brass Gauntlets	452000	
+dsr	ds2	brass-leggings-dsr	armor	Brass Leggings	453000	
 dsr	ds2	gold-hemmed-black-hood	armor	Gold-Hemmed Black Hood	460000	
 dsr	ds2	gold-hemmed-black-cloak	armor	Gold-Hemmed Black Cloak	461000	
 dsr	ds2	gold-hemmed-black-gloves	armor	Gold-Hemmed Black Gloves	462000	
@@ -238,7 +289,13 @@ dsr	ds2	golem-helm	armor	Golem Helm	470000
 dsr	ds2	golem-armor	armor	Golem Armor	471000	
 dsr	ds2	golem-gauntlets	armor	Golem Gauntlets	472000	
 dsr	ds2	golem-leggings	armor	Golem Leggings	473000	
+dsr	ds2	hollow-soldier-helm-dsr	armor	Hollow Soldier Helm	480000	
+dsr	ds2	hollow-soldier-armor-dsr	armor	Hollow Soldier Armor	481000	
 dsr	ds2	hollow-soldier-waistcloth	armor	Hollow Soldier Waistcloth	483000	
+dsr	ds2	steel-helm-dsr	armor	Steel Helm	490000	
+dsr	ds2	steel-armor-dsr	armor	Steel Armor	491000	
+dsr	ds2	steel-gauntlets-dsr	armor	Steel Gauntlets	492000	
+dsr	ds2	steel-leggings-dsr	armor	Steel Leggings	493000	
 dsr	ds2	hollow-thiefs-hood	armor	Hollow Thief's Hood	500000	
 dsr	ds2	hollow-thiefs-leather-armor	armor	Hollow Thief's Leather Armor	501000	
 dsr	ds2	hollow-thiefs-tights	armor	Hollow Thief's Tights	503000	
@@ -262,6 +319,7 @@ dsr	ds2	robe-of-the-great-lord	armor	Robe of the Great Lord	551000
 dsr	ds2	bracelet-of-the-great-lord	armor	Bracelet of the Great Lord	552000	
 dsr	ds2	anklet-of-the-great-lord	armor	Anklet of the Great Lord	553000	
 dsr	ds2	sack	armor	Sack	560000	
+dsr	ds2	symbol-of-avarice-dsr	armor	Symbol of Avarice	570000	
 dsr	ds2	royal-helm	armor	Royal Helm	580000	
 dsr	ds2	mask-of-the-father	armor	Mask of the Father	590000	
 dsr	ds2	mask-of-the-mother	armor	Mask of the Mother	600000	
@@ -302,10 +360,10 @@ dsr	ds2	no-travel-gear-head	armor	No Travel Gear / Head	950000
 dsr	ds2	no-travel-gear-body	armor	No Travel Gear / Body	951000	
 dsr	ds2	no-travel-gear-arms	armor	No Travel Gear / Arms	952000	
 dsr	ds2	no-travel-gear-legs	armor	No Travel Gear / Legs	953000	
-dsr	ds2	dragon-head	armor	Dragon Head	1000000	
-dsr	ds2	dragon-body	armor	Dragon Body	1001000	
-dsr	ds2	dragon-arms	armor	Dragon Arms	1002000	
-dsr	ds2	dragon-legs	armor	Dragon Legs	1003000	
+dsr	ds2	dragon-head-dsr	armor	Dragon Head	1000000	
+dsr	ds2	dragon-body-dsr	armor	Dragon Body	1001000	
+dsr	ds2	dragon-arms-dsr	armor	Dragon Arms	1002000	
+dsr	ds2	dragon-legs-dsr	armor	Dragon Legs	1003000	
 dsr	ds2	egg	armor	Egg	1010000	
 dsr	ds2	egg-final-stage	armor	Egg - Final Stage	1020000	
 dsr	ds2	ring.slumbering	ring	Slumbering Dragoncrest Ring	123	standard same: waits in the stash
@@ -411,14 +469,42 @@ dsr	ds3	velkas-talisman	catalyst	Velka's Talisman	1367000
 dsr	ds3	skull-lantern	catalyst	Skull Lantern	1396000	
 dsr	ds3	manus-catalyst	catalyst	Manus Catalyst	9017000	
 dsr	ds3	oolacile-catalyst	catalyst	Oolacile Catalyst	9018000	
+dsr	ds3	catarina-helm-dsr	armor	Catarina Helm	10000	
+dsr	ds3	catarina-armor-dsr	armor	Catarina Armor	11000	
+dsr	ds3	catarina-gauntlets-dsr	armor	Catarina Gauntlets	12000	
+dsr	ds3	catarina-leggings-dsr	armor	Catarina Leggings	13000	
 dsr	ds3	paladin-helm	armor	Paladin Helm	20000	
 dsr	ds3	paladin-armor	armor	Paladin Armor	21000	
 dsr	ds3	paladin-gauntlets	armor	Paladin Gauntlets	22000	
 dsr	ds3	paladin-leggings	armor	Paladin Leggings	23000	
+dsr	ds3	dark-mask-dsr	armor	Dark Mask	40000	
+dsr	ds3	dark-armor-dsr	armor	Dark Armor	41000	
+dsr	ds3	dark-gauntlets-dsr	armor	Dark Gauntlets	42000	
+dsr	ds3	dark-leggings-dsr	armor	Dark Leggings	43000	
+dsr	ds3	brigand-hood-dsr	armor	Brigand Hood	50000	
+dsr	ds3	brigand-armor-dsr	armor	Brigand Armor	51000	
+dsr	ds3	brigand-gauntlets-dsr	armor	Brigand Gauntlets	52000	
+dsr	ds3	brigand-trousers-dsr	armor	Brigand Trousers	53000	
+dsr	ds3	shadow-mask-dsr	armor	Shadow Mask	60000	
+dsr	ds3	shadow-garb-dsr	armor	Shadow Garb	61000	
+dsr	ds3	shadow-gauntlets-dsr	armor	Shadow Gauntlets	62000	
+dsr	ds3	shadow-leggings-dsr	armor	Shadow Leggings	63000	
+dsr	ds3	black-iron-helm-dsr	armor	Black Iron Helm	70000	
+dsr	ds3	black-iron-armor-dsr	armor	Black Iron Armor	71000	
+dsr	ds3	black-iron-gauntlets-dsr	armor	Black Iron Gauntlets	72000	
+dsr	ds3	black-iron-leggings-dsr	armor	Black Iron Leggings	73000	
+dsr	ds3	smoughs-helm-dsr	armor	Smough's Helm	80000	
+dsr	ds3	smoughs-armor-dsr	armor	Smough's Armor	81000	
+dsr	ds3	smoughs-gauntlets-dsr	armor	Smough's Gauntlets	82000	
+dsr	ds3	smoughs-leggings-dsr	armor	Smough's Leggings	83000	
 dsr	ds3	six-eyed-helm-of-the-channelers	armor	Six-Eyed Helm of the Channelers	90000	
 dsr	ds3	robe-of-the-channelers	armor	Robe of the Channelers	91000	
 dsr	ds3	gauntlets-of-the-channelers	armor	Gauntlets of the Channelers	92000	
 dsr	ds3	waistcloth-of-the-channelers	armor	Waistcloth of the Channelers	93000	
+dsr	ds3	helm-of-favor-dsr	armor	Helm of Favor	100000	
+dsr	ds3	embraced-armor-of-favor-dsr	armor	Embraced Armor of Favor	101000	
+dsr	ds3	gauntlets-of-favor-dsr	armor	Gauntlets of Favor	102000	
+dsr	ds3	leggings-of-favor-dsr	armor	Leggings of Favor	103000	
 dsr	ds3	helm-of-the-wise	armor	Helm of the Wise	110000	
 dsr	ds3	armor-of-the-glorious	armor	Armor of the Glorious	111000	
 dsr	ds3	gauntlets-of-the-vanquisher	armor	Gauntlets of the Vanquisher	112000	
@@ -439,31 +525,83 @@ dsr	ds3	mask-of-velka	armor	Mask of Velka	150000
 dsr	ds3	black-cleric-robe	armor	Black Cleric Robe	151000	
 dsr	ds3	black-manchette	armor	Black Manchette	152000	
 dsr	ds3	black-tights	armor	Black Tights	153000	
+dsr	ds3	iron-helm-dsr	armor	Iron Helm	160000	
+dsr	ds3	armor-of-the-sun-dsr	armor	Armor of the Sun	161000	
 dsr	ds3	iron-bracelet	armor	Iron Bracelet	162000	
+dsr	ds3	iron-leggings-dsr	armor	Iron Leggings	163000	
+dsr	ds3	chain-helm-dsr	armor	Chain Helm	170000	
+dsr	ds3	chain-armor-dsr	armor	Chain Armor	171000	
+dsr	ds3	leather-gauntlets-dsr	armor	Leather Gauntlets	172000	
+dsr	ds3	chain-leggings-dsr	armor	Chain Leggings	173000	
 dsr	ds3	cleric-helm	armor	Cleric Helm	180000	
 dsr	ds3	cleric-armor	armor	Cleric Armor	181000	
 dsr	ds3	cleric-gauntlets	armor	Cleric Gauntlets	182000	
 dsr	ds3	cleric-leggings	armor	Cleric Leggings	183000	
 dsr	ds3	sunlight-maggot	armor	Sunlight Maggot	190000	
+dsr	ds3	helm-of-thorns-dsr	armor	Helm of Thorns	200000	
+dsr	ds3	armor-of-thorns-dsr	armor	Armor of Thorns	201000	
+dsr	ds3	gauntlets-of-thorns-dsr	armor	Gauntlets of Thorns	202000	
+dsr	ds3	leggings-of-thorns-dsr	armor	Leggings of Thorns	203000	
+dsr	ds3	standard-helm-dsr	armor	Standard Helm	210000	
+dsr	ds3	hard-leather-armor-dsr	armor	Hard Leather Armor	211000	
+dsr	ds3	hard-leather-gauntlets-dsr	armor	Hard Leather Gauntlets	212000	
+dsr	ds3	hard-leather-boots-dsr	armor	Hard Leather Boots	213000	
 dsr	ds3	sorcerer-hat	armor	Sorcerer Hat	220000	
 dsr	ds3	sorcerer-cloak	armor	Sorcerer Cloak	221000	
 dsr	ds3	sorcerer-gauntlets	armor	Sorcerer Gauntlets	222000	
 dsr	ds3	sorcerer-boots	armor	Sorcerer Boots	223000	
+dsr	ds3	tattered-cloth-hood-dsr	armor	Tattered Cloth Hood	230000	
+dsr	ds3	tattered-cloth-robe-dsr	armor	Tattered Cloth Robe	231000	
 dsr	ds3	tattered-cloth-manchette	armor	Tattered Cloth Manchette	232000	
+dsr	ds3	heavy-boots-dsr	armor	Heavy Boots	233000	
+dsr	ds3	phariss-hat-dsr	armor	Pharis's Hat	240000	
+dsr	ds3	leather-armor-dsr	armor	Leather Armor	241000	
+dsr	ds3	leather-gloves-dsr	armor	Leather Gloves	242000	
+dsr	ds3	leather-boots-dsr	armor	Leather Boots	243000	
+dsr	ds3	painting-guardian-hood-dsr	armor	Painting Guardian Hood	250000	
 dsr	ds3	painting-guardian-robe	armor	Painting Guardian Robe	251000	
+dsr	ds3	painting-guardian-gloves-dsr	armor	Painting Guardian Gloves	252000	
+dsr	ds3	painting-guardian-waistcloth-dsr	armor	Painting Guardian Waistcloth	253000	
 dsr	ds3	ornsteins-helm	armor	Ornstein's Helm	270000	
 dsr	ds3	ornsteins-armor	armor	Ornstein's Armor	271000	
 dsr	ds3	ornsteins-gauntlets	armor	Ornstein's Gauntlets	272000	
 dsr	ds3	ornsteins-leggings	armor	Ornstein's Leggings	273000	
+dsr	ds3	eastern-helm-dsr	armor	Eastern Helm	280000	
+dsr	ds3	eastern-armor-dsr	armor	Eastern Armor	281000	
+dsr	ds3	eastern-gauntlets-dsr	armor	Eastern Gauntlets	282000	
+dsr	ds3	eastern-leggings-dsr	armor	Eastern Leggings	283000	
+dsr	ds3	xanthous-crown-dsr	armor	Xanthous Crown	290000	
+dsr	ds3	xanthous-overcoat-dsr	armor	Xanthous Overcoat	291000	
+dsr	ds3	xanthous-gloves-dsr	armor	Xanthous Gloves	292000	
+dsr	ds3	xanthous-waistcloth-dsr	armor	Xanthous Waistcloth	293000	
+dsr	ds3	thief-mask-dsr	armor	Thief Mask	300000	
+dsr	ds3	black-leather-armor-dsr	armor	Black Leather Armor	301000	
+dsr	ds3	black-leather-gloves-dsr	armor	Black Leather Gloves	302000	
+dsr	ds3	black-leather-boots-dsr	armor	Black Leather Boots	303000	
 dsr	ds3	priests-hat	armor	Priest's Hat	310000	
 dsr	ds3	holy-robe	armor	Holy Robe	311000	
 dsr	ds3	traveling-gloves	armor	Traveling Gloves	312000	
 dsr	ds3	holy-trousers	armor	Holy Trousers	313000	
+dsr	ds3	black-knight-helm-dsr	armor	Black Knight Helm	320000	
+dsr	ds3	black-knight-armor-dsr	armor	Black Knight Armor	321000	
+dsr	ds3	black-knight-gauntlets-dsr	armor	Black Knight Gauntlets	322000	
+dsr	ds3	black-knight-leggings-dsr	armor	Black Knight Leggings	323000	
+dsr	ds3	crown-of-dusk-dsr	armor	Crown of Dusk	330000	
+dsr	ds3	antiquated-dress-dsr	armor	Antiquated Dress	331000	
+dsr	ds3	antiquated-gloves-dsr	armor	Antiquated Gloves	332000	
+dsr	ds3	antiquated-skirt-dsr	armor	Antiquated Skirt	333000	
 dsr	ds3	witch-hat	armor	Witch Hat	340000	
 dsr	ds3	witch-cloak	armor	Witch Cloak	341000	
 dsr	ds3	witch-gloves	armor	Witch Gloves	342000	
 dsr	ds3	witch-skirt	armor	Witch Skirt	343000	
+dsr	ds3	elite-knight-helm-dsr	armor	Elite Knight Helm	350000	
+dsr	ds3	elite-knight-armor-dsr	armor	Elite Knight Armor	351000	
+dsr	ds3	elite-knight-gauntlets-dsr	armor	Elite Knight Gauntlets	352000	
+dsr	ds3	elite-knight-leggings-dsr	armor	Elite Knight Leggings	353000	
+dsr	ds3	wanderer-hood-dsr	armor	Wanderer Hood	360000	
+dsr	ds3	wanderer-coat-dsr	armor	Wanderer Coat	361000	
 dsr	ds3	wanderer-manchette	armor	Wanderer Manchette	362000	
+dsr	ds3	wanderer-boots-dsr	armor	Wanderer Boots	363000	
 dsr	ds3	mage-smith-hat	armor	Mage Smith Hat	370000	
 dsr	ds3	mage-smith-coat	armor	Mage Smith Coat	371000	
 dsr	ds3	mage-smith-gauntlets	armor	Mage Smith Gauntlets	372000	
@@ -471,7 +609,30 @@ dsr	ds3	mage-smith-boots	armor	Mage Smith Boots	373000
 dsr	ds3	big-hat	armor	Big Hat	380000	
 dsr	ds3	sage-robe	armor	Sage Robe	381000	
 dsr	ds3	traveling-boots	armor	Traveling Boots	383000	
+dsr	ds3	knight-helm-dsr	armor	Knight Helm	390000	
+dsr	ds3	knight-armor-dsr	armor	Knight Armor	391000	
+dsr	ds3	knight-gauntlets-dsr	armor	Knight Gauntlets	392000	
+dsr	ds3	knight-leggings-dsr	armor	Knight Leggings	393000	
+dsr	ds3	dingy-hood-dsr	armor	Dingy Hood	400000	
+dsr	ds3	dingy-robe-dsr	armor	Dingy Robe	401000	
 dsr	ds3	dingy-gloves	armor	Dingy Gloves	402000	
+dsr	ds3	blood-stained-skirt-dsr	armor	Blood-Stained Skirt	403000	
+dsr	ds3	maiden-hood-dsr	armor	Maiden Hood	410000	
+dsr	ds3	maiden-robe-dsr	armor	Maiden Robe	411000	
+dsr	ds3	maiden-gloves-dsr	armor	Maiden Gloves	412000	
+dsr	ds3	maiden-skirt-dsr	armor	Maiden Skirt	413000	
+dsr	ds3	silver-knight-helm-dsr	armor	Silver Knight Helm	420000	
+dsr	ds3	silver-knight-armor-dsr	armor	Silver Knight Armor	421000	
+dsr	ds3	silver-knight-gauntlets-dsr	armor	Silver Knight Gauntlets	422000	
+dsr	ds3	silver-knight-leggings-dsr	armor	Silver Knight Leggings	423000	
+dsr	ds3	havels-helm-dsr	armor	Havel's Helm	440000	
+dsr	ds3	havels-armor-dsr	armor	Havel's Armor	441000	
+dsr	ds3	havels-gauntlets-dsr	armor	Havel's Gauntlets	442000	
+dsr	ds3	havels-leggings-dsr	armor	Havel's Leggings	443000	
+dsr	ds3	brass-helm-dsr	armor	Brass Helm	450000	
+dsr	ds3	brass-armor-dsr	armor	Brass Armor	451000	
+dsr	ds3	brass-gauntlets-dsr	armor	Brass Gauntlets	452000	
+dsr	ds3	brass-leggings-dsr	armor	Brass Leggings	453000	
 dsr	ds3	gold-hemmed-black-hood	armor	Gold-Hemmed Black Hood	460000	
 dsr	ds3	gold-hemmed-black-cloak	armor	Gold-Hemmed Black Cloak	461000	
 dsr	ds3	gold-hemmed-black-gloves	armor	Gold-Hemmed Black Gloves	462000	
@@ -480,7 +641,13 @@ dsr	ds3	golem-helm	armor	Golem Helm	470000
 dsr	ds3	golem-armor	armor	Golem Armor	471000	
 dsr	ds3	golem-gauntlets	armor	Golem Gauntlets	472000	
 dsr	ds3	golem-leggings	armor	Golem Leggings	473000	
+dsr	ds3	hollow-soldier-helm-dsr	armor	Hollow Soldier Helm	480000	
+dsr	ds3	hollow-soldier-armor-dsr	armor	Hollow Soldier Armor	481000	
 dsr	ds3	hollow-soldier-waistcloth	armor	Hollow Soldier Waistcloth	483000	
+dsr	ds3	steel-helm-dsr	armor	Steel Helm	490000	
+dsr	ds3	steel-armor-dsr	armor	Steel Armor	491000	
+dsr	ds3	steel-gauntlets-dsr	armor	Steel Gauntlets	492000	
+dsr	ds3	steel-leggings-dsr	armor	Steel Leggings	493000	
 dsr	ds3	hollow-thiefs-hood	armor	Hollow Thief's Hood	500000	
 dsr	ds3	hollow-thiefs-leather-armor	armor	Hollow Thief's Leather Armor	501000	
 dsr	ds3	hollow-thiefs-tights	armor	Hollow Thief's Tights	503000	
@@ -504,6 +671,7 @@ dsr	ds3	robe-of-the-great-lord	armor	Robe of the Great Lord	551000
 dsr	ds3	bracelet-of-the-great-lord	armor	Bracelet of the Great Lord	552000	
 dsr	ds3	anklet-of-the-great-lord	armor	Anklet of the Great Lord	553000	
 dsr	ds3	sack	armor	Sack	560000	
+dsr	ds3	symbol-of-avarice-dsr	armor	Symbol of Avarice	570000	
 dsr	ds3	royal-helm	armor	Royal Helm	580000	
 dsr	ds3	mask-of-the-father	armor	Mask of the Father	590000	
 dsr	ds3	mask-of-the-mother	armor	Mask of the Mother	600000	
@@ -544,6 +712,10 @@ dsr	ds3	no-travel-gear-head	armor	No Travel Gear / Head	950000
 dsr	ds3	no-travel-gear-body	armor	No Travel Gear / Body	951000	
 dsr	ds3	no-travel-gear-arms	armor	No Travel Gear / Arms	952000	
 dsr	ds3	no-travel-gear-legs	armor	No Travel Gear / Legs	953000	
+dsr	ds3	dragon-head-dsr	armor	Dragon Head	1000000	
+dsr	ds3	dragon-body-dsr	armor	Dragon Body	1001000	
+dsr	ds3	dragon-arms-dsr	armor	Dragon Arms	1002000	
+dsr	ds3	dragon-legs-dsr	armor	Dragon Legs	1003000	
 dsr	ds3	egg	armor	Egg	1010000	
 dsr	ds3	egg-final-stage	armor	Egg - Final Stage	1020000	
 dsr	ds3	ring.dark-wood-grain	ring	Dark Wood Grain Ring	128	standard same: waits in the stash
@@ -852,6 +1024,64 @@ ds2	dsr	chime-of-screams	catalyst	Chime of Screams	4120000
 ds2	dsr	black-witchs-staff	catalyst	Black Witch's Staff	4150000	
 ds2	dsr	dark-pyromancy-flame	catalyst	Dark Pyromancy Flame	5410000	
 ds2	dsr	transgressors-staff	catalyst	Transgressor's Staff	5540000	
+ds2	dsr	catarina-helm-ds2	armor	Catarina Helm	21480100	
+ds2	dsr	catarina-armor-ds2	armor	Catarina Armor	21480101	
+ds2	dsr	catarina-gauntlets-ds2	armor	Catarina Gauntlets	21480102	
+ds2	dsr	catarina-leggings-ds2	armor	Catarina Leggings	21480103	
+ds2	dsr	dark-mask-ds2	armor	Dark Mask	22360100	
+ds2	dsr	dark-armor-ds2	armor	Dark Armor	22360101	
+ds2	dsr	dark-gauntlets-ds2	armor	Dark Gauntlets	22360102	
+ds2	dsr	dark-leggings-ds2	armor	Dark Leggings	22360103	
+ds2	dsr	brigand-hood-ds2	armor	Brigand Hood	21080100	
+ds2	dsr	brigand-armor-ds2	armor	Brigand Armor	21080101	
+ds2	dsr	brigand-gauntlets-ds2	armor	Brigand Gauntlets	21080102	
+ds2	dsr	brigand-trousers-ds2	armor	Brigand Trousers	21080103	
+ds2	dsr	shadow-mask-ds2	armor	Shadow Mask	22230100	
+ds2	dsr	shadow-gauntlets-ds2	armor	Shadow Gauntlets	22230102	
+ds2	dsr	shadow-leggings-ds2	armor	Shadow Leggings	22230103	
+ds2	dsr	standard-helm-ds2	armor	Standard Helm	27440100	
+ds2	dsr	hard-leather-armor-ds2	armor	Hard Leather Armor	27440101	
+ds2	dsr	hard-leather-gauntlets-ds2	armor	Hard Leather Gauntlets	27440102	
+ds2	dsr	hard-leather-boots-ds2	armor	Hard Leather Boots	27440103	
+ds2	dsr	tattered-cloth-hood-ds2	armor	Tattered Cloth Hood	21070100	
+ds2	dsr	tattered-cloth-robe-ds2	armor	Tattered Cloth Robe	21070101	
+ds2	dsr	heavy-boots-ds2	armor	Heavy Boots	21070103	
+ds2	dsr	leather-armor-ds2	armor	Leather Armor	21040101	
+ds2	dsr	leather-gloves-ds2	armor	Leather Gloves	21040102	
+ds2	dsr	leather-boots-ds2	armor	Leather Boots	21040103	
+ds2	dsr	xanthous-crown-ds2	armor	Xanthous Crown	21340100	
+ds2	dsr	xanthous-overcoat-ds2	armor	Xanthous Overcoat	21340101	
+ds2	dsr	xanthous-gloves-ds2	armor	Xanthous Gloves	21340102	
+ds2	dsr	xanthous-waistcloth-ds2	armor	Xanthous Waistcloth	21340103	
+ds2	dsr	thief-mask-ds2	armor	Thief Mask	21020100	
+ds2	dsr	black-leather-armor-ds2	armor	Black Leather Armor	21020101	
+ds2	dsr	black-leather-gloves-ds2	armor	Black Leather Gloves	21020102	
+ds2	dsr	black-leather-boots-ds2	armor	Black Leather Boots	21020103	
+ds2	dsr	elite-knight-helm-ds2	armor	Elite Knight Helm	21060100	
+ds2	dsr	elite-knight-armor-ds2	armor	Elite Knight Armor	21060101	
+ds2	dsr	elite-knight-gauntlets-ds2	armor	Elite Knight Gauntlets	21060102	
+ds2	dsr	elite-knight-leggings-ds2	armor	Elite Knight Leggings	21060103	
+ds2	dsr	wanderer-hood-ds2	armor	Wanderer Hood	21030100	
+ds2	dsr	wanderer-coat-ds2	armor	Wanderer Coat	21030101	
+ds2	dsr	wanderer-boots-ds2	armor	Wanderer Boots	21030103	
+ds2	dsr	knight-helm-ds2	armor	Knight Helm	21050100	
+ds2	dsr	knight-armor-ds2	armor	Knight Armor	21050101	
+ds2	dsr	knight-gauntlets-ds2	armor	Knight Gauntlets	21050102	
+ds2	dsr	knight-leggings-ds2	armor	Knight Leggings	21050103	
+ds2	dsr	dingy-hood-ds2	armor	Dingy Hood	21390100	
+ds2	dsr	dingy-robe-ds2	armor	Dingy Robe	21390101	
+ds2	dsr	blood-stained-skirt-ds2	armor	Blood-Stained Skirt	21390103	
+ds2	dsr	havels-helm-ds2	armor	Havel's Helm	21160100	
+ds2	dsr	havels-armor-ds2	armor	Havel's Armor	21160101	
+ds2	dsr	havels-gauntlets-ds2	armor	Havel's Gauntlets	21160102	
+ds2	dsr	havels-leggings-ds2	armor	Havel's Leggings	21160103	
+ds2	dsr	hollow-soldier-helm-ds2	armor	Hollow Soldier Helm	22020100	
+ds2	dsr	hollow-soldier-armor-ds2	armor	Hollow Soldier Armor	22020101	
+ds2	dsr	steel-helm-ds2	armor	Steel Helm	22220100	
+ds2	dsr	steel-armor-ds2	armor	Steel Armor	22220101	
+ds2	dsr	steel-gauntlets-ds2	armor	Steel Gauntlets	22220102	
+ds2	dsr	steel-leggings-ds2	armor	Steel Leggings	22220103	
+ds2	dsr	symbol-of-avarice-ds2	armor	Symbol of Avarice	21710100	
 ds2	dsr	pates-helm	armor	Pate's Helm	21010100	
 ds2	dsr	pates-armor	armor	Pate's Armor	21010101	
 ds2	dsr	pates-gloves	armor	Pate's Gloves	21010102	
@@ -875,10 +1105,10 @@ ds2	dsr	moon-hat	armor	Moon Hat	21230100
 ds2	dsr	astrologists-robe	armor	Astrologist's Robe	21230101	
 ds2	dsr	astrologists-gauntlets	armor	Astrologist's Gauntlets	21230102	
 ds2	dsr	astrologists-bottoms	armor	Astrologist's Bottoms	21230103	
-ds2	dsr	faraam-helm	armor	Faraam Helm	21320100	
-ds2	dsr	faraam-armor	armor	Faraam Armor	21320101	
-ds2	dsr	faraam-gauntlets	armor	Faraam Gauntlets	21320102	
-ds2	dsr	faraam-boots	armor	Faraam Boots	21320103	
+ds2	dsr	faraam-helm-ds2	armor	Faraam Helm	21320100	
+ds2	dsr	faraam-armor-ds2	armor	Faraam Armor	21320101	
+ds2	dsr	faraam-gauntlets-ds2	armor	Faraam Gauntlets	21320102	
+ds2	dsr	faraam-boots-ds2	armor	Faraam Boots	21320103	
 ds2	dsr	black-dragon-helm	armor	Black Dragon Helm	21330100	
 ds2	dsr	black-dragon-armor	armor	Black Dragon Armor	21330101	
 ds2	dsr	black-dragon-gauntlets	armor	Black Dragon Gauntlets	21330102	
@@ -903,20 +1133,20 @@ ds2	dsr	moon-butterfly-hat	armor	Moon Butterfly Hat	21470100
 ds2	dsr	moon-butterfly-wings	armor	Moon Butterfly Wings	21470101	
 ds2	dsr	moon-butterfly-cuffs	armor	Moon Butterfly Cuffs	21470102	
 ds2	dsr	moon-butterfly-skirt	armor	Moon Butterfly Skirt	21470103	
-ds2	dsr	alva-helm	armor	Alva Helm	21490100	
-ds2	dsr	alva-armor	armor	Alva Armor	21490101	
-ds2	dsr	alva-gauntlets	armor	Alva Gauntlets	21490102	
-ds2	dsr	alva-leggings	armor	Alva Leggings	21490103	
-ds2	dsr	black-witch-veil	armor	Black Witch Veil	21500100	
+ds2	dsr	alva-helm-ds2	armor	Alva Helm	21490100	
+ds2	dsr	alva-armor-ds2	armor	Alva Armor	21490101	
+ds2	dsr	alva-gauntlets-ds2	armor	Alva Gauntlets	21490102	
+ds2	dsr	alva-leggings-ds2	armor	Alva Leggings	21490103	
+ds2	dsr	black-witch-veil-ds2	armor	Black Witch Veil	21500100	
 ds2	dsr	black-witch-robe	armor	Black Witch Robe	21500101	
 ds2	dsr	black-witch-gloves	armor	Black Witch Gloves	21500102	
-ds2	dsr	black-witch-trousers	armor	Black Witch Trousers	21500103	
-ds2	dsr	black-witch-hat	armor	Black Witch Hat	21501100	
+ds2	dsr	black-witch-trousers-ds2	armor	Black Witch Trousers	21500103	
+ds2	dsr	black-witch-hat-ds2	armor	Black Witch Hat	21501100	
 ds2	dsr	black-witch-domino-mask	armor	Black Witch Domino Mask	21502100	
-ds2	dsr	drakeblood-helm	armor	Drakeblood Helm	21600100	
-ds2	dsr	drakeblood-armor	armor	Drakeblood Armor	21600101	
-ds2	dsr	drakeblood-gauntlets	armor	Drakeblood Gauntlets	21600102	
-ds2	dsr	drakeblood-leggings	armor	Drakeblood Leggings	21600103	
+ds2	dsr	drakeblood-helm-ds2	armor	Drakeblood Helm	21600100	
+ds2	dsr	drakeblood-armor-ds2	armor	Drakeblood Armor	21600101	
+ds2	dsr	drakeblood-gauntlets-ds2	armor	Drakeblood Gauntlets	21600102	
+ds2	dsr	drakeblood-leggings-ds2	armor	Drakeblood Leggings	21600103	
 ds2	dsr	northwarder-hood	armor	Northwarder Hood	21610100	
 ds2	dsr	northwarder-robe	armor	Northwarder Robe	21610101	
 ds2	dsr	northwarder-manchettes	armor	Northwarder Manchettes	21610102	
@@ -1071,10 +1301,10 @@ ds2	dsr	dragon-acolyte-robe	armor	Dragon Acolyte Robe	23170101
 ds2	dsr	dragon-acolyte-gloves	armor	Dragon Acolyte Gloves	23170102	
 ds2	dsr	dragon-acolyte-boots	armor	Dragon Acolyte Boots	23170103	
 ds2	dsr	dragon-sage-hood	armor	Dragon Sage Hood	23171100	
-ds2	dsr	ruin-helm	armor	Ruin Helm	23250100	
-ds2	dsr	ruin-armor	armor	Ruin Armor	23250101	
-ds2	dsr	ruin-gauntlets	armor	Ruin Gauntlets	23250102	
-ds2	dsr	ruin-leggings	armor	Ruin Leggings	23250103	
+ds2	dsr	ruin-helm-ds2	armor	Ruin Helm	23250100	
+ds2	dsr	ruin-armor-ds2	armor	Ruin Armor	23250101	
+ds2	dsr	ruin-gauntlets-ds2	armor	Ruin Gauntlets	23250102	
+ds2	dsr	ruin-leggings-ds2	armor	Ruin Leggings	23250103	
 ds2	dsr	old-knight-helm	armor	Old Knight Helm	23300100	
 ds2	dsr	old-knight-armor	armor	Old Knight Armor	23300101	
 ds2	dsr	old-knight-gauntlets	armor	Old Knight Gauntlets	23300102	
@@ -1123,10 +1353,10 @@ ds2	dsr	dragonrider-helm	armor	Dragonrider Helm	26100100
 ds2	dsr	dragonrider-armor	armor	Dragonrider Armor	26100101	
 ds2	dsr	dragonrider-gauntlets	armor	Dragonrider Gauntlets	26100102	
 ds2	dsr	dragonrider-leggings	armor	Dragonrider Leggings	26100103	
-ds2	dsr	executioner-helm	armor	Executioner Helm	26180100	
-ds2	dsr	executioner-armor	armor	Executioner Armor	26180101	
-ds2	dsr	executioner-gauntlets	armor	Executioner Gauntlets	26180102	
-ds2	dsr	executioner-leggings	armor	Executioner Leggings	26180103	
+ds2	dsr	executioner-helm-ds2	armor	Executioner Helm	26180100	
+ds2	dsr	executioner-armor-ds2	armor	Executioner Armor	26180101	
+ds2	dsr	executioner-gauntlets-ds2	armor	Executioner Gauntlets	26180102	
+ds2	dsr	executioner-leggings-ds2	armor	Executioner Leggings	26180103	
 ds2	dsr	penal-mask	armor	Penal Mask	26260100	
 ds2	dsr	penal-straightjacket	armor	Penal Straightjacket	26260101	
 ds2	dsr	penal-handcuffs	armor	Penal Handcuffs	26260102	
@@ -1177,7 +1407,7 @@ ds2	dsr	drangleic-helm	armor	Drangleic Helm	27240100
 ds2	dsr	drangleic-mail	armor	Drangleic Mail	27240101	
 ds2	dsr	drangleic-gauntlets	armor	Drangleic Gauntlets	27240102	
 ds2	dsr	drangleic-leggings	armor	Drangleic Leggings	27240103	
-ds2	dsr	creightons-steel-mask	armor	Creighton's Steel Mask	27420100	
+ds2	dsr	creightons-steel-mask-ds2	armor	Creighton's Steel Mask	27420100	
 ds2	dsr	creightons-chainmail	armor	Creighton's Chainmail	27420101	
 ds2	dsr	creightons-chain-gloves	armor	Creighton's Chain Gloves	27420102	
 ds2	dsr	creightons-chain-leggings	armor	Creighton's Chain Leggings	27420103	
@@ -1188,7 +1418,7 @@ ds2	dsr	benharts-boots	armor	Benhart's Boots	27430103
 ds2	dsr	cales-helm	armor	Cale's Helm	27510100	
 ds2	dsr	cales-leather-armor	armor	Cale's Leather Armor	27510101	
 ds2	dsr	cales-shoes	armor	Cale's Shoes	27510103	
-ds2	dsr	lucatiels-mask	armor	Lucatiel's Mask	27520100	
+ds2	dsr	lucatiels-mask-ds2	armor	Lucatiel's Mask	27520100	
 ds2	dsr	lucatiels-vest	armor	Lucatiel's Vest	27520101	
 ds2	dsr	lucatiels-gloves	armor	Lucatiel's Gloves	27520102	
 ds2	dsr	lucatiels-trousers	armor	Lucatiel's Trousers	27520103	
@@ -1798,31 +2028,129 @@ ds3	dsr	pyromancers-parting-flame	catalyst	Pyromancer's Parting Flame	13410000
 ds3	dsr	murky-longstaff	catalyst	Murky Longstaff	13420000	
 ds3	dsr	sacred-chime-of-filianore	catalyst	Sacred Chime of Filianore	13430000	
 ds3	dsr	preachers-right-arm	catalyst	Preacher's Right Arm	13440000	
-ds3	dsr	faraam-helm	armor	Faraam Helm	73000000	
-ds3	dsr	faraam-armor	armor	Faraam Armor	73001000	
-ds3	dsr	faraam-gauntlets	armor	Faraam Gauntlets	73002000	
-ds3	dsr	faraam-boots	armor	Faraam Boots	73003000	
-ds3	dsr	alva-helm	armor	Alva Helm	80000000	
-ds3	dsr	alva-armor	armor	Alva Armor	80001000	
-ds3	dsr	alva-gauntlets	armor	Alva Gauntlets	80002000	
-ds3	dsr	alva-leggings	armor	Alva Leggings	80003000	
-ds3	dsr	black-witch-veil	armor	Black Witch Veil	83500000	
-ds3	dsr	black-witch-trousers	armor	Black Witch Trousers	82503000	
-ds3	dsr	black-witch-hat	armor	Black Witch Hat	82500000	
-ds3	dsr	drakeblood-helm	armor	Drakeblood Helm	88000000	
-ds3	dsr	drakeblood-armor	armor	Drakeblood Armor	88001000	
-ds3	dsr	drakeblood-gauntlets	armor	Drakeblood Gauntlets	88002000	
-ds3	dsr	drakeblood-leggings	armor	Drakeblood Leggings	88003000	
-ds3	dsr	ruin-helm	armor	Ruin Helm	80500000	
-ds3	dsr	ruin-armor	armor	Ruin Armor	80501000	
-ds3	dsr	ruin-gauntlets	armor	Ruin Gauntlets	80502000	
-ds3	dsr	ruin-leggings	armor	Ruin Leggings	80503000	
-ds3	dsr	executioner-helm	armor	Executioner Helm	27000000	
-ds3	dsr	executioner-armor	armor	Executioner Armor	27001000	
-ds3	dsr	executioner-gauntlets	armor	Executioner Gauntlets	27002000	
-ds3	dsr	executioner-leggings	armor	Executioner Leggings	27003000	
-ds3	dsr	creightons-steel-mask	armor	Creighton's Steel Mask	79000000	
-ds3	dsr	lucatiels-mask	armor	Lucatiel's Mask	86000000	
+ds3	dsr	catarina-helm-ds3	armor	Catarina Helm	74000000	
+ds3	dsr	catarina-armor-ds3	armor	Catarina Armor	74001000	
+ds3	dsr	catarina-gauntlets-ds3	armor	Catarina Gauntlets	74002000	
+ds3	dsr	catarina-leggings-ds3	armor	Catarina Leggings	74003000	
+ds3	dsr	dark-mask-ds3	armor	Dark Mask	54500000	
+ds3	dsr	dark-armor-ds3	armor	Dark Armor	54501000	
+ds3	dsr	dark-gauntlets-ds3	armor	Dark Gauntlets	54502000	
+ds3	dsr	dark-leggings-ds3	armor	Dark Leggings	54503000	
+ds3	dsr	brigand-hood-ds3	armor	Brigand Hood	75500000	
+ds3	dsr	brigand-armor-ds3	armor	Brigand Armor	75501000	
+ds3	dsr	brigand-gauntlets-ds3	armor	Brigand Gauntlets	75502000	
+ds3	dsr	brigand-trousers-ds3	armor	Brigand Trousers	75503000	
+ds3	dsr	shadow-mask-ds3	armor	Shadow Mask	81000000	
+ds3	dsr	shadow-garb-ds3	armor	Shadow Garb	81001000	
+ds3	dsr	shadow-gauntlets-ds3	armor	Shadow Gauntlets	81002000	
+ds3	dsr	shadow-leggings-ds3	armor	Shadow Leggings	81003000	
+ds3	dsr	black-iron-helm-ds3	armor	Black Iron Helm	90000000	
+ds3	dsr	black-iron-armor-ds3	armor	Black Iron Armor	90001000	
+ds3	dsr	black-iron-gauntlets-ds3	armor	Black Iron Gauntlets	90002000	
+ds3	dsr	black-iron-leggings-ds3	armor	Black Iron Leggings	90003000	
+ds3	dsr	smoughs-helm-ds3	armor	Smough's Helm	94000000	
+ds3	dsr	smoughs-armor-ds3	armor	Smough's Armor	94001000	
+ds3	dsr	smoughs-gauntlets-ds3	armor	Smough's Gauntlets	94002000	
+ds3	dsr	smoughs-leggings-ds3	armor	Smough's Leggings	94003000	
+ds3	dsr	helm-of-favor-ds3	armor	Helm of Favor	83000000	
+ds3	dsr	embraced-armor-of-favor-ds3	armor	Embraced Armor of Favor	83001000	
+ds3	dsr	gauntlets-of-favor-ds3	armor	Gauntlets of Favor	83002000	
+ds3	dsr	leggings-of-favor-ds3	armor	Leggings of Favor	83003000	
+ds3	dsr	iron-helm-ds3	armor	Iron Helm	87000000	
+ds3	dsr	armor-of-the-sun-ds3	armor	Armor of the Sun	87001000	
+ds3	dsr	iron-leggings-ds3	armor	Iron Leggings	87003000	
+ds3	dsr	chain-helm-ds3	armor	Chain Helm	70000000	
+ds3	dsr	chain-armor-ds3	armor	Chain Armor	70001000	
+ds3	dsr	leather-gauntlets-ds3	armor	Leather Gauntlets	70002000	
+ds3	dsr	chain-leggings-ds3	armor	Chain Leggings	70003000	
+ds3	dsr	helm-of-thorns-ds3	armor	Helm of Thorns	96000000	
+ds3	dsr	armor-of-thorns-ds3	armor	Armor of Thorns	96001000	
+ds3	dsr	gauntlets-of-thorns-ds3	armor	Gauntlets of Thorns	96002000	
+ds3	dsr	leggings-of-thorns-ds3	armor	Leggings of Thorns	96003000	
+ds3	dsr	standard-helm-ds3	armor	Standard Helm	74500000	
+ds3	dsr	hard-leather-armor-ds3	armor	Hard Leather Armor	74501000	
+ds3	dsr	hard-leather-gauntlets-ds3	armor	Hard Leather Gauntlets	74502000	
+ds3	dsr	hard-leather-boots-ds3	armor	Hard Leather Boots	74503000	
+ds3	dsr	phariss-hat-ds3	armor	Pharis's Hat	76000000	
+ds3	dsr	leather-armor-ds3	armor	Leather Armor	76001000	
+ds3	dsr	leather-gloves-ds3	armor	Leather Gloves	76002000	
+ds3	dsr	leather-boots-ds3	armor	Leather Boots	76003000	
+ds3	dsr	painting-guardian-hood-ds3	armor	Painting Guardian Hood	91000000	
+ds3	dsr	painting-guardian-gloves-ds3	armor	Painting Guardian Gloves	91002000	
+ds3	dsr	painting-guardian-waistcloth-ds3	armor	Painting Guardian Waistcloth	91003000	
+ds3	dsr	eastern-helm-ds3	armor	Eastern Helm	82000000	
+ds3	dsr	eastern-armor-ds3	armor	Eastern Armor	82001000	
+ds3	dsr	eastern-gauntlets-ds3	armor	Eastern Gauntlets	82002000	
+ds3	dsr	eastern-leggings-ds3	armor	Eastern Leggings	82003000	
+ds3	dsr	xanthous-crown-ds3	armor	Xanthous Crown	23500000	
+ds3	dsr	xanthous-overcoat-ds3	armor	Xanthous Overcoat	23501000	
+ds3	dsr	xanthous-gloves-ds3	armor	Xanthous Gloves	23502000	
+ds3	dsr	thief-mask-ds3	armor	Thief Mask	40200000	
+ds3	dsr	black-leather-armor-ds3	armor	Black Leather Armor	78001000	
+ds3	dsr	black-leather-gloves-ds3	armor	Black Leather Gloves	78002000	
+ds3	dsr	black-leather-boots-ds3	armor	Black Leather Boots	78003000	
+ds3	dsr	black-knight-helm-ds3	armor	Black Knight Helm	54000000	
+ds3	dsr	black-knight-armor-ds3	armor	Black Knight Armor	54001000	
+ds3	dsr	black-knight-gauntlets-ds3	armor	Black Knight Gauntlets	54002000	
+ds3	dsr	black-knight-leggings-ds3	armor	Black Knight Leggings	54003000	
+ds3	dsr	crown-of-dusk-ds3	armor	Crown of Dusk	98000000	
+ds3	dsr	antiquated-dress-ds3	armor	Antiquated Dress	98001000	
+ds3	dsr	antiquated-gloves-ds3	armor	Antiquated Gloves	98002000	
+ds3	dsr	antiquated-skirt-ds3	armor	Antiquated Skirt	98003000	
+ds3	dsr	elite-knight-helm-ds3	armor	Elite Knight Helm	72000000	
+ds3	dsr	elite-knight-armor-ds3	armor	Elite Knight Armor	72001000	
+ds3	dsr	elite-knight-gauntlets-ds3	armor	Elite Knight Gauntlets	72002000	
+ds3	dsr	elite-knight-leggings-ds3	armor	Elite Knight Leggings	72003000	
+ds3	dsr	knight-helm-ds3	armor	Knight Helm	19500000	
+ds3	dsr	knight-armor-ds3	armor	Knight Armor	19501000	
+ds3	dsr	knight-gauntlets-ds3	armor	Knight Gauntlets	19502000	
+ds3	dsr	knight-leggings-ds3	armor	Knight Leggings	19503000	
+ds3	dsr	maiden-hood-ds3	armor	Maiden Hood	79500000	
+ds3	dsr	maiden-robe-ds3	armor	Maiden Robe	79501000	
+ds3	dsr	maiden-gloves-ds3	armor	Maiden Gloves	79502000	
+ds3	dsr	maiden-skirt-ds3	armor	Maiden Skirt	79503000	
+ds3	dsr	silver-knight-helm-ds3	armor	Silver Knight Helm	85000000	
+ds3	dsr	silver-knight-armor-ds3	armor	Silver Knight Armor	85001000	
+ds3	dsr	silver-knight-gauntlets-ds3	armor	Silver Knight Gauntlets	85002000	
+ds3	dsr	silver-knight-leggings-ds3	armor	Silver Knight Leggings	85003000	
+ds3	dsr	havels-helm-ds3	armor	Havel's Helm	75000000	
+ds3	dsr	havels-armor-ds3	armor	Havel's Armor	75001000	
+ds3	dsr	havels-gauntlets-ds3	armor	Havel's Gauntlets	75002000	
+ds3	dsr	havels-leggings-ds3	armor	Havel's Leggings	75003000	
+ds3	dsr	brass-helm-ds3	armor	Brass Helm	84000000	
+ds3	dsr	brass-armor-ds3	armor	Brass Armor	84001000	
+ds3	dsr	brass-gauntlets-ds3	armor	Brass Gauntlets	84002000	
+ds3	dsr	brass-leggings-ds3	armor	Brass Leggings	84003000	
+ds3	dsr	symbol-of-avarice-ds3	armor	Symbol of Avarice	78500000	
+ds3	dsr	dragon-head-ds3	armor	Dragon Head	1000000	
+ds3	dsr	dragon-body-ds3	armor	Dragon Body	1001000	
+ds3	dsr	dragon-arms-ds3	armor	Dragon Arms	1002000	
+ds3	dsr	dragon-legs-ds3	armor	Dragon Legs	1003000	
+ds3	dsr	faraam-helm-ds3	armor	Faraam Helm	73000000	
+ds3	dsr	faraam-armor-ds3	armor	Faraam Armor	73001000	
+ds3	dsr	faraam-gauntlets-ds3	armor	Faraam Gauntlets	73002000	
+ds3	dsr	faraam-boots-ds3	armor	Faraam Boots	73003000	
+ds3	dsr	alva-helm-ds3	armor	Alva Helm	80000000	
+ds3	dsr	alva-armor-ds3	armor	Alva Armor	80001000	
+ds3	dsr	alva-gauntlets-ds3	armor	Alva Gauntlets	80002000	
+ds3	dsr	alva-leggings-ds3	armor	Alva Leggings	80003000	
+ds3	dsr	black-witch-veil-ds3	armor	Black Witch Veil	83500000	
+ds3	dsr	black-witch-trousers-ds3	armor	Black Witch Trousers	82503000	
+ds3	dsr	black-witch-hat-ds3	armor	Black Witch Hat	82500000	
+ds3	dsr	drakeblood-helm-ds3	armor	Drakeblood Helm	88000000	
+ds3	dsr	drakeblood-armor-ds3	armor	Drakeblood Armor	88001000	
+ds3	dsr	drakeblood-gauntlets-ds3	armor	Drakeblood Gauntlets	88002000	
+ds3	dsr	drakeblood-leggings-ds3	armor	Drakeblood Leggings	88003000	
+ds3	dsr	ruin-helm-ds3	armor	Ruin Helm	80500000	
+ds3	dsr	ruin-armor-ds3	armor	Ruin Armor	80501000	
+ds3	dsr	ruin-gauntlets-ds3	armor	Ruin Gauntlets	80502000	
+ds3	dsr	ruin-leggings-ds3	armor	Ruin Leggings	80503000	
+ds3	dsr	executioner-helm-ds3	armor	Executioner Helm	27000000	
+ds3	dsr	executioner-armor-ds3	armor	Executioner Armor	27001000	
+ds3	dsr	executioner-gauntlets-ds3	armor	Executioner Gauntlets	27002000	
+ds3	dsr	executioner-leggings-ds3	armor	Executioner Leggings	27003000	
+ds3	dsr	creightons-steel-mask-ds3	armor	Creighton's Steel Mask	79000000	
+ds3	dsr	lucatiels-mask-ds3	armor	Lucatiel's Mask	86000000	
 ds3	dsr	fallen-knight-helm	armor	Fallen Knight Helm	19000000	
 ds3	dsr	fallen-knight-armor	armor	Fallen Knight Armor	19001000	
 ds3	dsr	fallen-knight-gauntlets	armor	Fallen Knight Gauntlets	19002000	
@@ -2441,62 +2769,129 @@ ds3	ds2	pyromancers-parting-flame	catalyst	Pyromancer's Parting Flame	13410000
 ds3	ds2	murky-longstaff	catalyst	Murky Longstaff	13420000	
 ds3	ds2	sacred-chime-of-filianore	catalyst	Sacred Chime of Filianore	13430000	
 ds3	ds2	preachers-right-arm	catalyst	Preacher's Right Arm	13440000	
-ds3	ds2	shadow-garb	armor	Shadow Garb	81001000	
-ds3	ds2	black-iron-helm	armor	Black Iron Helm	90000000	
-ds3	ds2	black-iron-armor	armor	Black Iron Armor	90001000	
-ds3	ds2	black-iron-gauntlets	armor	Black Iron Gauntlets	90002000	
-ds3	ds2	black-iron-leggings	armor	Black Iron Leggings	90003000	
-ds3	ds2	smoughs-helm	armor	Smough's Helm	94000000	
-ds3	ds2	smoughs-armor	armor	Smough's Armor	94001000	
-ds3	ds2	smoughs-gauntlets	armor	Smough's Gauntlets	94002000	
-ds3	ds2	smoughs-leggings	armor	Smough's Leggings	94003000	
-ds3	ds2	helm-of-favor	armor	Helm of Favor	83000000	
-ds3	ds2	embraced-armor-of-favor	armor	Embraced Armor of Favor	83001000	
-ds3	ds2	gauntlets-of-favor	armor	Gauntlets of Favor	83002000	
-ds3	ds2	leggings-of-favor	armor	Leggings of Favor	83003000	
-ds3	ds2	iron-helm	armor	Iron Helm	87000000	
-ds3	ds2	armor-of-the-sun	armor	Armor of the Sun	87001000	
-ds3	ds2	iron-leggings	armor	Iron Leggings	87003000	
-ds3	ds2	chain-helm	armor	Chain Helm	70000000	
-ds3	ds2	chain-armor	armor	Chain Armor	70001000	
-ds3	ds2	leather-gauntlets	armor	Leather Gauntlets	70002000	
-ds3	ds2	chain-leggings	armor	Chain Leggings	70003000	
-ds3	ds2	helm-of-thorns	armor	Helm of Thorns	96000000	
-ds3	ds2	armor-of-thorns	armor	Armor of Thorns	96001000	
-ds3	ds2	gauntlets-of-thorns	armor	Gauntlets of Thorns	96002000	
-ds3	ds2	leggings-of-thorns	armor	Leggings of Thorns	96003000	
-ds3	ds2	phariss-hat	armor	Pharis's Hat	76000000	
-ds3	ds2	painting-guardian-hood	armor	Painting Guardian Hood	91000000	
-ds3	ds2	painting-guardian-gloves	armor	Painting Guardian Gloves	91002000	
-ds3	ds2	painting-guardian-waistcloth	armor	Painting Guardian Waistcloth	91003000	
-ds3	ds2	eastern-helm	armor	Eastern Helm	82000000	
-ds3	ds2	eastern-armor	armor	Eastern Armor	82001000	
-ds3	ds2	eastern-gauntlets	armor	Eastern Gauntlets	82002000	
-ds3	ds2	eastern-leggings	armor	Eastern Leggings	82003000	
-ds3	ds2	black-knight-helm	armor	Black Knight Helm	54000000	
-ds3	ds2	black-knight-armor	armor	Black Knight Armor	54001000	
-ds3	ds2	black-knight-gauntlets	armor	Black Knight Gauntlets	54002000	
-ds3	ds2	black-knight-leggings	armor	Black Knight Leggings	54003000	
-ds3	ds2	crown-of-dusk	armor	Crown of Dusk	98000000	
-ds3	ds2	antiquated-dress	armor	Antiquated Dress	98001000	
-ds3	ds2	antiquated-gloves	armor	Antiquated Gloves	98002000	
-ds3	ds2	antiquated-skirt	armor	Antiquated Skirt	98003000	
-ds3	ds2	maiden-hood	armor	Maiden Hood	79500000	
-ds3	ds2	maiden-robe	armor	Maiden Robe	79501000	
-ds3	ds2	maiden-gloves	armor	Maiden Gloves	79502000	
-ds3	ds2	maiden-skirt	armor	Maiden Skirt	79503000	
-ds3	ds2	silver-knight-helm	armor	Silver Knight Helm	85000000	
-ds3	ds2	silver-knight-armor	armor	Silver Knight Armor	85001000	
-ds3	ds2	silver-knight-gauntlets	armor	Silver Knight Gauntlets	85002000	
-ds3	ds2	silver-knight-leggings	armor	Silver Knight Leggings	85003000	
-ds3	ds2	brass-helm	armor	Brass Helm	84000000	
-ds3	ds2	brass-armor	armor	Brass Armor	84001000	
-ds3	ds2	brass-gauntlets	armor	Brass Gauntlets	84002000	
-ds3	ds2	brass-leggings	armor	Brass Leggings	84003000	
-ds3	ds2	dragon-head	armor	Dragon Head	1000000	
-ds3	ds2	dragon-body	armor	Dragon Body	1001000	
-ds3	ds2	dragon-arms	armor	Dragon Arms	1002000	
-ds3	ds2	dragon-legs	armor	Dragon Legs	1003000	
+ds3	ds2	catarina-helm-ds3	armor	Catarina Helm	74000000	
+ds3	ds2	catarina-armor-ds3	armor	Catarina Armor	74001000	
+ds3	ds2	catarina-gauntlets-ds3	armor	Catarina Gauntlets	74002000	
+ds3	ds2	catarina-leggings-ds3	armor	Catarina Leggings	74003000	
+ds3	ds2	dark-mask-ds3	armor	Dark Mask	54500000	
+ds3	ds2	dark-armor-ds3	armor	Dark Armor	54501000	
+ds3	ds2	dark-gauntlets-ds3	armor	Dark Gauntlets	54502000	
+ds3	ds2	dark-leggings-ds3	armor	Dark Leggings	54503000	
+ds3	ds2	brigand-hood-ds3	armor	Brigand Hood	75500000	
+ds3	ds2	brigand-armor-ds3	armor	Brigand Armor	75501000	
+ds3	ds2	brigand-gauntlets-ds3	armor	Brigand Gauntlets	75502000	
+ds3	ds2	brigand-trousers-ds3	armor	Brigand Trousers	75503000	
+ds3	ds2	shadow-mask-ds3	armor	Shadow Mask	81000000	
+ds3	ds2	shadow-garb-ds3	armor	Shadow Garb	81001000	
+ds3	ds2	shadow-gauntlets-ds3	armor	Shadow Gauntlets	81002000	
+ds3	ds2	shadow-leggings-ds3	armor	Shadow Leggings	81003000	
+ds3	ds2	black-iron-helm-ds3	armor	Black Iron Helm	90000000	
+ds3	ds2	black-iron-armor-ds3	armor	Black Iron Armor	90001000	
+ds3	ds2	black-iron-gauntlets-ds3	armor	Black Iron Gauntlets	90002000	
+ds3	ds2	black-iron-leggings-ds3	armor	Black Iron Leggings	90003000	
+ds3	ds2	smoughs-helm-ds3	armor	Smough's Helm	94000000	
+ds3	ds2	smoughs-armor-ds3	armor	Smough's Armor	94001000	
+ds3	ds2	smoughs-gauntlets-ds3	armor	Smough's Gauntlets	94002000	
+ds3	ds2	smoughs-leggings-ds3	armor	Smough's Leggings	94003000	
+ds3	ds2	helm-of-favor-ds3	armor	Helm of Favor	83000000	
+ds3	ds2	embraced-armor-of-favor-ds3	armor	Embraced Armor of Favor	83001000	
+ds3	ds2	gauntlets-of-favor-ds3	armor	Gauntlets of Favor	83002000	
+ds3	ds2	leggings-of-favor-ds3	armor	Leggings of Favor	83003000	
+ds3	ds2	iron-helm-ds3	armor	Iron Helm	87000000	
+ds3	ds2	armor-of-the-sun-ds3	armor	Armor of the Sun	87001000	
+ds3	ds2	iron-leggings-ds3	armor	Iron Leggings	87003000	
+ds3	ds2	chain-helm-ds3	armor	Chain Helm	70000000	
+ds3	ds2	chain-armor-ds3	armor	Chain Armor	70001000	
+ds3	ds2	leather-gauntlets-ds3	armor	Leather Gauntlets	70002000	
+ds3	ds2	chain-leggings-ds3	armor	Chain Leggings	70003000	
+ds3	ds2	helm-of-thorns-ds3	armor	Helm of Thorns	96000000	
+ds3	ds2	armor-of-thorns-ds3	armor	Armor of Thorns	96001000	
+ds3	ds2	gauntlets-of-thorns-ds3	armor	Gauntlets of Thorns	96002000	
+ds3	ds2	leggings-of-thorns-ds3	armor	Leggings of Thorns	96003000	
+ds3	ds2	standard-helm-ds3	armor	Standard Helm	74500000	
+ds3	ds2	hard-leather-armor-ds3	armor	Hard Leather Armor	74501000	
+ds3	ds2	hard-leather-gauntlets-ds3	armor	Hard Leather Gauntlets	74502000	
+ds3	ds2	hard-leather-boots-ds3	armor	Hard Leather Boots	74503000	
+ds3	ds2	phariss-hat-ds3	armor	Pharis's Hat	76000000	
+ds3	ds2	leather-armor-ds3	armor	Leather Armor	76001000	
+ds3	ds2	leather-gloves-ds3	armor	Leather Gloves	76002000	
+ds3	ds2	leather-boots-ds3	armor	Leather Boots	76003000	
+ds3	ds2	painting-guardian-hood-ds3	armor	Painting Guardian Hood	91000000	
+ds3	ds2	painting-guardian-gloves-ds3	armor	Painting Guardian Gloves	91002000	
+ds3	ds2	painting-guardian-waistcloth-ds3	armor	Painting Guardian Waistcloth	91003000	
+ds3	ds2	eastern-helm-ds3	armor	Eastern Helm	82000000	
+ds3	ds2	eastern-armor-ds3	armor	Eastern Armor	82001000	
+ds3	ds2	eastern-gauntlets-ds3	armor	Eastern Gauntlets	82002000	
+ds3	ds2	eastern-leggings-ds3	armor	Eastern Leggings	82003000	
+ds3	ds2	xanthous-crown-ds3	armor	Xanthous Crown	23500000	
+ds3	ds2	xanthous-overcoat-ds3	armor	Xanthous Overcoat	23501000	
+ds3	ds2	xanthous-gloves-ds3	armor	Xanthous Gloves	23502000	
+ds3	ds2	thief-mask-ds3	armor	Thief Mask	40200000	
+ds3	ds2	black-leather-armor-ds3	armor	Black Leather Armor	78001000	
+ds3	ds2	black-leather-gloves-ds3	armor	Black Leather Gloves	78002000	
+ds3	ds2	black-leather-boots-ds3	armor	Black Leather Boots	78003000	
+ds3	ds2	black-knight-helm-ds3	armor	Black Knight Helm	54000000	
+ds3	ds2	black-knight-armor-ds3	armor	Black Knight Armor	54001000	
+ds3	ds2	black-knight-gauntlets-ds3	armor	Black Knight Gauntlets	54002000	
+ds3	ds2	black-knight-leggings-ds3	armor	Black Knight Leggings	54003000	
+ds3	ds2	crown-of-dusk-ds3	armor	Crown of Dusk	98000000	
+ds3	ds2	antiquated-dress-ds3	armor	Antiquated Dress	98001000	
+ds3	ds2	antiquated-gloves-ds3	armor	Antiquated Gloves	98002000	
+ds3	ds2	antiquated-skirt-ds3	armor	Antiquated Skirt	98003000	
+ds3	ds2	elite-knight-helm-ds3	armor	Elite Knight Helm	72000000	
+ds3	ds2	elite-knight-armor-ds3	armor	Elite Knight Armor	72001000	
+ds3	ds2	elite-knight-gauntlets-ds3	armor	Elite Knight Gauntlets	72002000	
+ds3	ds2	elite-knight-leggings-ds3	armor	Elite Knight Leggings	72003000	
+ds3	ds2	knight-helm-ds3	armor	Knight Helm	19500000	
+ds3	ds2	knight-armor-ds3	armor	Knight Armor	19501000	
+ds3	ds2	knight-gauntlets-ds3	armor	Knight Gauntlets	19502000	
+ds3	ds2	knight-leggings-ds3	armor	Knight Leggings	19503000	
+ds3	ds2	maiden-hood-ds3	armor	Maiden Hood	79500000	
+ds3	ds2	maiden-robe-ds3	armor	Maiden Robe	79501000	
+ds3	ds2	maiden-gloves-ds3	armor	Maiden Gloves	79502000	
+ds3	ds2	maiden-skirt-ds3	armor	Maiden Skirt	79503000	
+ds3	ds2	silver-knight-helm-ds3	armor	Silver Knight Helm	85000000	
+ds3	ds2	silver-knight-armor-ds3	armor	Silver Knight Armor	85001000	
+ds3	ds2	silver-knight-gauntlets-ds3	armor	Silver Knight Gauntlets	85002000	
+ds3	ds2	silver-knight-leggings-ds3	armor	Silver Knight Leggings	85003000	
+ds3	ds2	havels-helm-ds3	armor	Havel's Helm	75000000	
+ds3	ds2	havels-armor-ds3	armor	Havel's Armor	75001000	
+ds3	ds2	havels-gauntlets-ds3	armor	Havel's Gauntlets	75002000	
+ds3	ds2	havels-leggings-ds3	armor	Havel's Leggings	75003000	
+ds3	ds2	brass-helm-ds3	armor	Brass Helm	84000000	
+ds3	ds2	brass-armor-ds3	armor	Brass Armor	84001000	
+ds3	ds2	brass-gauntlets-ds3	armor	Brass Gauntlets	84002000	
+ds3	ds2	brass-leggings-ds3	armor	Brass Leggings	84003000	
+ds3	ds2	symbol-of-avarice-ds3	armor	Symbol of Avarice	78500000	
+ds3	ds2	dragon-head-ds3	armor	Dragon Head	1000000	
+ds3	ds2	dragon-body-ds3	armor	Dragon Body	1001000	
+ds3	ds2	dragon-arms-ds3	armor	Dragon Arms	1002000	
+ds3	ds2	dragon-legs-ds3	armor	Dragon Legs	1003000	
+ds3	ds2	faraam-helm-ds3	armor	Faraam Helm	73000000	
+ds3	ds2	faraam-armor-ds3	armor	Faraam Armor	73001000	
+ds3	ds2	faraam-gauntlets-ds3	armor	Faraam Gauntlets	73002000	
+ds3	ds2	faraam-boots-ds3	armor	Faraam Boots	73003000	
+ds3	ds2	alva-helm-ds3	armor	Alva Helm	80000000	
+ds3	ds2	alva-armor-ds3	armor	Alva Armor	80001000	
+ds3	ds2	alva-gauntlets-ds3	armor	Alva Gauntlets	80002000	
+ds3	ds2	alva-leggings-ds3	armor	Alva Leggings	80003000	
+ds3	ds2	black-witch-veil-ds3	armor	Black Witch Veil	83500000	
+ds3	ds2	black-witch-trousers-ds3	armor	Black Witch Trousers	82503000	
+ds3	ds2	black-witch-hat-ds3	armor	Black Witch Hat	82500000	
+ds3	ds2	drakeblood-helm-ds3	armor	Drakeblood Helm	88000000	
+ds3	ds2	drakeblood-armor-ds3	armor	Drakeblood Armor	88001000	
+ds3	ds2	drakeblood-gauntlets-ds3	armor	Drakeblood Gauntlets	88002000	
+ds3	ds2	drakeblood-leggings-ds3	armor	Drakeblood Leggings	88003000	
+ds3	ds2	ruin-helm-ds3	armor	Ruin Helm	80500000	
+ds3	ds2	ruin-armor-ds3	armor	Ruin Armor	80501000	
+ds3	ds2	ruin-gauntlets-ds3	armor	Ruin Gauntlets	80502000	
+ds3	ds2	ruin-leggings-ds3	armor	Ruin Leggings	80503000	
+ds3	ds2	executioner-helm-ds3	armor	Executioner Helm	27000000	
+ds3	ds2	executioner-armor-ds3	armor	Executioner Armor	27001000	
+ds3	ds2	executioner-gauntlets-ds3	armor	Executioner Gauntlets	27002000	
+ds3	ds2	executioner-leggings-ds3	armor	Executioner Leggings	27003000	
+ds3	ds2	creightons-steel-mask-ds3	armor	Creighton's Steel Mask	79000000	
+ds3	ds2	lucatiels-mask-ds3	armor	Lucatiel's Mask	86000000	
 ds3	ds2	fallen-knight-helm	armor	Fallen Knight Helm	19000000	
 ds3	ds2	fallen-knight-armor	armor	Fallen Knight Armor	19001000	
 ds3	ds2	fallen-knight-gauntlets	armor	Fallen Knight Gauntlets	19002000	

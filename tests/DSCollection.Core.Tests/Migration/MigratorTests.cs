@@ -8,14 +8,15 @@ namespace DSCollection.Core.Tests.Migration;
 /// <summary>Migrator rules on synthetic characters (no saves needed). Ids are the readers' conventions.</summary>
 public class MigratorTests
 {
-    // ---- a DS3 Knight: Long Sword +3 (R1), Lothric Knight Sword (DS3 only), Life Ring, Havel's Ring+2, Knight Helm,
+    // ---- a DS3 Knight: Long Sword +3 (R1), Lothric Knight Sword (DS3 only), Life Ring, Havel's Ring+2, Fallen Knight Helm
+    //      (DS3 only; GearPort ported it to DSR and DS2: DS3 Knight Helm would wait in the stash, armour is each game's own),
     //      Titanite Shard x150, Feather Arrow x30, Darksign and the Way of Blue covenant (both shared items of the item
     //      standard), and game-bound items: Estus x3, Ashen Estus.
     static readonly InventoryItem LongSword = new(ItemCategory.Weapon, 2010003, 1, 3, null, "Long Sword");
     static readonly InventoryItem LothricSword = new(ItemCategory.Weapon, 2060000, 1, 0, null, "Lothric Knight Sword");
     static readonly InventoryItem LifeRing = new(ItemCategory.Ring, 20000, 1);
     static readonly InventoryItem HavelsPlus2 = new(ItemCategory.Ring, 20022, 1);
-    static readonly InventoryItem KnightHelm = new(ItemCategory.Armor, 19500000, 1);
+    static readonly InventoryItem KnightHelm = new(ItemCategory.Armor, 19000000, 1);
     static readonly InventoryItem Shards = new(ItemCategory.Goods, 1000, 150);
     static readonly InventoryItem Arrows = new(ItemCategory.Ammo, 400400, 30);
     static readonly InventoryItem Estus = new(ItemCategory.Goods, 151, 3);
@@ -25,7 +26,7 @@ public class MigratorTests
 
     static GameCharacter Ds3Knight() => Character(Game.Ds3, 0, "Knight",
         [LongSword, LothricSword, LifeRing, HavelsPlus2, KnightHelm, Shards, Arrows, Estus, Ashen, Darksign, Covenant],
-        new Loadout([2010003, null, null], [null, null, null], 19500000, null, null, null, [20000, 20022, 10060, null], []));
+        new Loadout([2010003, null, null], [null, null, null], 19000000, null, null, null, [20000, 20022, 10060, null], []));
 
     // ---- a DSR Warrior slot to write into: its keys, Estus and Darksign must survive; its Shortsword is another character's.
     static readonly InventoryItem MasterKey = new(ItemCategory.Goods, 2100, 1);
@@ -45,7 +46,7 @@ public class MigratorTests
         Assert.Equal(0, ch.LauncherPoints.Total);                     // the Knight class row itself
         Assert.Equal(1000, ch.Souls);
         // Goods, rings and ammo carry item-standard ids; Havel's Ring+2 is the +2 tier of ring.equip-load.
-        Assert.Equal(["long-sword", "lothric-knight-sword", "ring.life", "ring.equip-load", "knight-helm", "upgrade.t1", "ammo.arrow.feather", "tool.darksign"],
+        Assert.Equal(["long-sword", "lothric-knight-sword", "ring.life", "ring.equip-load", "fallen-knight-helm", "upgrade.t1", "ammo.arrow.feather", "tool.darksign"],
             ch.Inventory.Select(i => i.Key).ToArray());
         var native = ch.Vault(Game.Ds3).NativeOnly.Select(n => n.Id).ToHashSet();
         // Estus and Ashen Estus (owned by the spells thread), and the Way of Blue covenant: covenants are each game's own.

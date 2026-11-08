@@ -235,6 +235,12 @@ public sealed class ItemCatalogBuilder
 
         var built = _rows.Select(ToItem).ToList();
 
+        // Armour never links between games (Michael 2026-11-08: "the knight armor from Ds3 Ds2 and Ds1 are all unique
+        // versions"; he chose "Split into separate items per game"). A row with vanilla pieces in several games becomes one
+        // row per game, keyed <key>-<game>; launcher files holding the old key are re-keyed per game (key-aliases.tsv).
+        var armorSplit = new List<(string Old, Game Game, string New, string Name)>();
+        built = built.SelectMany(i => SplitArmour(i, armorSplit)).ToList();
+
         // The item standard replaces every goods/ring/ammo row it covers.
         string stdPath = Path.Combine(_root, ItemStandard.RelativePath);
         var standard = ItemStandard.Load(stdPath, Path.Combine(_root, ItemStandard.OverridesRelativePath));
@@ -279,6 +285,9 @@ public sealed class ItemCatalogBuilder
             }
         }
         else _log.Add($"{ItemCatalog.RenamesRelativePath} not found: no aliases for renamed standard ids");
+        foreach (var (o, g, n, name) in armorSplit) aliases.Add(($"{o}@{ItemCatalog.GameToken(g)}", n, name, null));
+        // without a game (an old vault entry): the row of the game the item was first listed in (its native row)
+        foreach (var grp in armorSplit.GroupBy(x => x.Old)) aliases.Add((grp.Key, grp.First().New, grp.First().Name, null));
         foreach (var w in standard.Warnings) _log.Add($"standard: {w}");
         var alias = aliases.ToDictionary(a => a.Item1, a => a.Item2, StringComparer.Ordinal);
         string Key(string k) => alias.GetValueOrDefault(k, k);
@@ -1091,6 +1100,32 @@ public sealed class ItemCatalogBuilder
             }
             row.Key = k;
         }
+    }
+
+    /// <summary>One row per game for an armour row with vanilla pieces in more than one game (each game's version is its own
+    /// item); other rows as they are. The native game's row comes first. A Bonfire Collection DS3 row is the DS2 piece's (it is
+    /// DS2 armour in DS3); an Echoes DS2 row is the DS1 piece's.</summary>
+    IEnumerable<CatalogItem> SplitArmour(CatalogItem it, List<(string Old, Game Game, string New, string Name)> split)
+    {
+        var games = ItemCatalog.AllGames.Where(g => it.For(g).Present).ToList();
+        if (it.Category != CatalogCategory.Armor || games.Count < 2) { yield return it; yield break; }
+        var first = games.FirstOrDefault(g => it.For(g).Source == MappingSource.Native, games[0]);
+        foreach (var g in games.OrderBy(g => g == first ? 0 : 1).ThenBy(g => g))
+        {
+            string key = $"{it.Key}-{ItemCatalog.GameToken(g)}";
+            split.Add((it.Key, g, key, it.Name));
+            yield return new CatalogItem
+            {
+                Key = key, Category = it.Category, Subtype = it.Subtype, Scope = it.Scope, Name = it.Name,
+                Dsr = g == Game.Dsr ? it.Dsr with { Source = MappingSource.Native } : GameMapping.Empty,
+                Ds2 = g == Game.Ds2 ? it.Ds2 with { Source = MappingSource.Native } : GameMapping.Empty,
+                Ds3 = g == Game.Ds3 ? it.Ds3 with { Source = MappingSource.Native } : GameMapping.Empty,
+                Ds2Mod = g == Game.Dsr ? it.Ds2Mod : GameMapping.Empty,
+                Ds3Mod = g == Game.Ds2 ? it.Ds3Mod : GameMapping.Empty,
+                Notes = $"{ItemCatalog.GameToken(g).ToUpperInvariant()} version of {it.Name}: same-named armour is each game's own item (Michael 2026-11-08); was {it.Key}",
+            };
+        }
+        _log.Add($"armour split: {it.Key} -> {string.Join(", ", games.Select(g => $"{it.Key}-{ItemCatalog.GameToken(g)}"))}");
     }
 
     static CatalogItem ToItem(Row row)

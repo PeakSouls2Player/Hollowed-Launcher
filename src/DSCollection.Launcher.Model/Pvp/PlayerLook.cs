@@ -18,7 +18,8 @@ public sealed record PlayerLook(int? Head, int? Chest, int? Hands, int? Legs, in
     /// <summary>The preset's gear as DS3 rows, through the item catalog (names as the catalog has them).</summary>
     public static PlayerLook OfPreset(PresetClass preset, ItemCatalog catalog)
     {
-        int? Row(string name) => name.Length == 0 ? null : catalog.Resolve(Slug(name))?.Ds3.Id;
+        // Same-named armour is one row per game (havels-helm-ds3); other gear keeps its plain key.
+        int? Row(string name) => name.Length == 0 ? null : (catalog[Slug(name) + "-ds3"] ?? catalog.Resolve(Slug(name)))?.Ds3.Id;
         var a = preset.ArmorPieces;
         return new PlayerLook(Row(a[0]), Row(a[1]), Row(a[2]), Row(a[3]), Row(preset.RightHand), Row(preset.LeftHand));
     }

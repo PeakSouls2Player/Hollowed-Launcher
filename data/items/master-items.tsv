@@ -191,42 +191,85 @@ oolacile-catalyst	catalyst		shared	Oolacile Catalyst	9018000			native										0
 guardian-tail	weapon		shared	Guardian Tail	9019000			native										15			dsr:infusable	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 obsidian-greatsword	weapon		shared	Obsidian Greatsword	9020000			native										5			dsr:no-infusion-rows	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 goughs-greatbow	weapon	bow	shared	Gough's Greatbow	9021000			native										5			dsr:no-infusion-rows	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-catarina-helm	armor	head	shared	Catarina Helm	10000	21480100	74000000	native	vanilla-same-item	name-match			120098000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-catarina-armor	armor	chest	shared	Catarina Armor	11000	21480101	74001000	native	vanilla-same-item	name-match			120099000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-catarina-gauntlets	armor	hands	shared	Catarina Gauntlets	12000	21480102	74002000	native	vanilla-same-item	name-match			120100000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-catarina-leggings	armor	legs	shared	Catarina Leggings	13000	21480103	74003000	native	vanilla-same-item	name-match			120101000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+catarina-helm-dsr	armor	head	shared	Catarina Helm	10000			native										10			dsr:inferred	DSR version of Catarina Helm: same-named armour is each game's own item (Michael 2026-11-08); was catarina-helm
+catarina-helm-ds2	armor	head	shared	Catarina Helm		21480100			native				120098000	mod-bonfire					10		ds2:inferred	DS2 version of Catarina Helm: same-named armour is each game's own item (Michael 2026-11-08); was catarina-helm
+catarina-helm-ds3	armor	head	shared	Catarina Helm			74000000			native										0	ds3:rule	DS3 version of Catarina Helm: same-named armour is each game's own item (Michael 2026-11-08); was catarina-helm
+catarina-armor-dsr	armor	chest	shared	Catarina Armor	11000			native										10			dsr:inferred	DSR version of Catarina Armor: same-named armour is each game's own item (Michael 2026-11-08); was catarina-armor
+catarina-armor-ds2	armor	chest	shared	Catarina Armor		21480101			native				120099000	mod-bonfire					10		ds2:inferred	DS2 version of Catarina Armor: same-named armour is each game's own item (Michael 2026-11-08); was catarina-armor
+catarina-armor-ds3	armor	chest	shared	Catarina Armor			74001000			native										0	ds3:rule	DS3 version of Catarina Armor: same-named armour is each game's own item (Michael 2026-11-08); was catarina-armor
+catarina-gauntlets-dsr	armor	hands	shared	Catarina Gauntlets	12000			native										10			dsr:inferred	DSR version of Catarina Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was catarina-gauntlets
+catarina-gauntlets-ds2	armor	hands	shared	Catarina Gauntlets		21480102			native				120100000	mod-bonfire					10		ds2:inferred	DS2 version of Catarina Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was catarina-gauntlets
+catarina-gauntlets-ds3	armor	hands	shared	Catarina Gauntlets			74002000			native										0	ds3:rule	DS3 version of Catarina Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was catarina-gauntlets
+catarina-leggings-dsr	armor	legs	shared	Catarina Leggings	13000			native										10			dsr:inferred	DSR version of Catarina Leggings: same-named armour is each game's own item (Michael 2026-11-08); was catarina-leggings
+catarina-leggings-ds2	armor	legs	shared	Catarina Leggings		21480103			native				120101000	mod-bonfire					10		ds2:inferred	DS2 version of Catarina Leggings: same-named armour is each game's own item (Michael 2026-11-08); was catarina-leggings
+catarina-leggings-ds3	armor	legs	shared	Catarina Leggings			74003000			native										0	ds3:rule	DS3 version of Catarina Leggings: same-named armour is each game's own item (Michael 2026-11-08); was catarina-leggings
 paladin-helm	armor	head	shared	Paladin Helm	20000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 paladin-armor	armor	chest	shared	Paladin Armor	21000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 paladin-gauntlets	armor	hands	shared	Paladin Gauntlets	22000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 paladin-leggings	armor	legs	shared	Paladin Leggings	23000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-dark-mask	armor	head	shared	Dark Mask	40000	22360100	54500000	native	vanilla-same-item	name-match			120203000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dark-armor	armor	chest	shared	Dark Armor	41000	22360101	54501000	native	vanilla-same-item	name-match			120204000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dark-gauntlets	armor	hands	shared	Dark Gauntlets	42000	22360102	54502000	native	vanilla-same-item	name-match			120205000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dark-leggings	armor	legs	shared	Dark Leggings	43000	22360103	54503000	native	vanilla-same-item	name-match			120206000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-hood	armor	head	shared	Brigand Hood	50000	21080100	75500000	native	vanilla-same-item	name-match			120034000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-armor	armor	chest	shared	Brigand Armor	51000	21080101	75501000	native	vanilla-same-item	name-match			120035000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-gauntlets	armor	hands	shared	Brigand Gauntlets	52000	21080102	75502000	native	vanilla-same-item	name-match			120036000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brigand-trousers	armor	legs	shared	Brigand Trousers	53000	21080103	75503000	native	vanilla-same-item	name-match			120037000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-shadow-mask	armor	head	shared	Shadow Mask	60000	22230100	81000000	native	vanilla-same-item	name-match			120176000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-shadow-garb	armor	chest	shared	Shadow Garb	61000		81001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-shadow-gauntlets	armor	hands	shared	Shadow Gauntlets	62000	22230102	81002000	native	vanilla-same-item	name-match			120178000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-shadow-leggings	armor	legs	shared	Shadow Leggings	63000	22230103	81003000	native	vanilla-same-item	name-match			120179000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-black-iron-helm	armor	head	shared	Black Iron Helm	70000		90000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-black-iron-armor	armor	chest	shared	Black Iron Armor	71000		90001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-black-iron-gauntlets	armor	hands	shared	Black Iron Gauntlets	72000		90002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-black-iron-leggings	armor	legs	shared	Black Iron Leggings	73000		90003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-smoughs-helm	armor	head	shared	Smough's Helm	80000		94000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-smoughs-armor	armor	chest	shared	Smough's Armor	81000		94001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-smoughs-gauntlets	armor	hands	shared	Smough's Gauntlets	82000		94002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-smoughs-leggings	armor	legs	shared	Smough's Leggings	83000		94003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+dark-mask-dsr	armor	head	shared	Dark Mask	40000			native										10			dsr:inferred	DSR version of Dark Mask: same-named armour is each game's own item (Michael 2026-11-08); was dark-mask
+dark-mask-ds2	armor	head	shared	Dark Mask		22360100			native				120203000	mod-bonfire					10		ds2:inferred	DS2 version of Dark Mask: same-named armour is each game's own item (Michael 2026-11-08); was dark-mask
+dark-mask-ds3	armor	head	shared	Dark Mask			54500000			native										0	ds3:rule	DS3 version of Dark Mask: same-named armour is each game's own item (Michael 2026-11-08); was dark-mask
+dark-armor-dsr	armor	chest	shared	Dark Armor	41000			native										10			dsr:inferred	DSR version of Dark Armor: same-named armour is each game's own item (Michael 2026-11-08); was dark-armor
+dark-armor-ds2	armor	chest	shared	Dark Armor		22360101			native				120204000	mod-bonfire					10		ds2:inferred	DS2 version of Dark Armor: same-named armour is each game's own item (Michael 2026-11-08); was dark-armor
+dark-armor-ds3	armor	chest	shared	Dark Armor			54501000			native										0	ds3:rule	DS3 version of Dark Armor: same-named armour is each game's own item (Michael 2026-11-08); was dark-armor
+dark-gauntlets-dsr	armor	hands	shared	Dark Gauntlets	42000			native										10			dsr:inferred	DSR version of Dark Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was dark-gauntlets
+dark-gauntlets-ds2	armor	hands	shared	Dark Gauntlets		22360102			native				120205000	mod-bonfire					10		ds2:inferred	DS2 version of Dark Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was dark-gauntlets
+dark-gauntlets-ds3	armor	hands	shared	Dark Gauntlets			54502000			native										0	ds3:rule	DS3 version of Dark Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was dark-gauntlets
+dark-leggings-dsr	armor	legs	shared	Dark Leggings	43000			native										10			dsr:inferred	DSR version of Dark Leggings: same-named armour is each game's own item (Michael 2026-11-08); was dark-leggings
+dark-leggings-ds2	armor	legs	shared	Dark Leggings		22360103			native				120206000	mod-bonfire					10		ds2:inferred	DS2 version of Dark Leggings: same-named armour is each game's own item (Michael 2026-11-08); was dark-leggings
+dark-leggings-ds3	armor	legs	shared	Dark Leggings			54503000			native										0	ds3:rule	DS3 version of Dark Leggings: same-named armour is each game's own item (Michael 2026-11-08); was dark-leggings
+brigand-hood-dsr	armor	head	shared	Brigand Hood	50000			native										10			dsr:inferred	DSR version of Brigand Hood: same-named armour is each game's own item (Michael 2026-11-08); was brigand-hood
+brigand-hood-ds2	armor	head	shared	Brigand Hood		21080100			native				120034000	mod-bonfire					10		ds2:inferred	DS2 version of Brigand Hood: same-named armour is each game's own item (Michael 2026-11-08); was brigand-hood
+brigand-hood-ds3	armor	head	shared	Brigand Hood			75500000			native										0	ds3:rule	DS3 version of Brigand Hood: same-named armour is each game's own item (Michael 2026-11-08); was brigand-hood
+brigand-armor-dsr	armor	chest	shared	Brigand Armor	51000			native										10			dsr:inferred	DSR version of Brigand Armor: same-named armour is each game's own item (Michael 2026-11-08); was brigand-armor
+brigand-armor-ds2	armor	chest	shared	Brigand Armor		21080101			native				120035000	mod-bonfire					10		ds2:inferred	DS2 version of Brigand Armor: same-named armour is each game's own item (Michael 2026-11-08); was brigand-armor
+brigand-armor-ds3	armor	chest	shared	Brigand Armor			75501000			native										0	ds3:rule	DS3 version of Brigand Armor: same-named armour is each game's own item (Michael 2026-11-08); was brigand-armor
+brigand-gauntlets-dsr	armor	hands	shared	Brigand Gauntlets	52000			native										10			dsr:inferred	DSR version of Brigand Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was brigand-gauntlets
+brigand-gauntlets-ds2	armor	hands	shared	Brigand Gauntlets		21080102			native				120036000	mod-bonfire					10		ds2:inferred	DS2 version of Brigand Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was brigand-gauntlets
+brigand-gauntlets-ds3	armor	hands	shared	Brigand Gauntlets			75502000			native										0	ds3:rule	DS3 version of Brigand Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was brigand-gauntlets
+brigand-trousers-dsr	armor	legs	shared	Brigand Trousers	53000			native										10			dsr:inferred	DSR version of Brigand Trousers: same-named armour is each game's own item (Michael 2026-11-08); was brigand-trousers
+brigand-trousers-ds2	armor	legs	shared	Brigand Trousers		21080103			native				120037000	mod-bonfire					10		ds2:inferred	DS2 version of Brigand Trousers: same-named armour is each game's own item (Michael 2026-11-08); was brigand-trousers
+brigand-trousers-ds3	armor	legs	shared	Brigand Trousers			75503000			native										0	ds3:rule	DS3 version of Brigand Trousers: same-named armour is each game's own item (Michael 2026-11-08); was brigand-trousers
+shadow-mask-dsr	armor	head	shared	Shadow Mask	60000			native										10			dsr:inferred	DSR version of Shadow Mask: same-named armour is each game's own item (Michael 2026-11-08); was shadow-mask
+shadow-mask-ds2	armor	head	shared	Shadow Mask		22230100			native				120176000	mod-bonfire					10		ds2:inferred	DS2 version of Shadow Mask: same-named armour is each game's own item (Michael 2026-11-08); was shadow-mask
+shadow-mask-ds3	armor	head	shared	Shadow Mask			81000000			native										0	ds3:rule	DS3 version of Shadow Mask: same-named armour is each game's own item (Michael 2026-11-08); was shadow-mask
+shadow-garb-dsr	armor	chest	shared	Shadow Garb	61000			native										10			dsr:inferred	DSR version of Shadow Garb: same-named armour is each game's own item (Michael 2026-11-08); was shadow-garb
+shadow-garb-ds3	armor	chest	shared	Shadow Garb			81001000			native										0	ds3:rule	DS3 version of Shadow Garb: same-named armour is each game's own item (Michael 2026-11-08); was shadow-garb
+shadow-gauntlets-dsr	armor	hands	shared	Shadow Gauntlets	62000			native										10			dsr:inferred	DSR version of Shadow Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was shadow-gauntlets
+shadow-gauntlets-ds2	armor	hands	shared	Shadow Gauntlets		22230102			native				120178000	mod-bonfire					10		ds2:inferred	DS2 version of Shadow Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was shadow-gauntlets
+shadow-gauntlets-ds3	armor	hands	shared	Shadow Gauntlets			81002000			native										0	ds3:rule	DS3 version of Shadow Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was shadow-gauntlets
+shadow-leggings-dsr	armor	legs	shared	Shadow Leggings	63000			native										10			dsr:inferred	DSR version of Shadow Leggings: same-named armour is each game's own item (Michael 2026-11-08); was shadow-leggings
+shadow-leggings-ds2	armor	legs	shared	Shadow Leggings		22230103			native				120179000	mod-bonfire					10		ds2:inferred	DS2 version of Shadow Leggings: same-named armour is each game's own item (Michael 2026-11-08); was shadow-leggings
+shadow-leggings-ds3	armor	legs	shared	Shadow Leggings			81003000			native										0	ds3:rule	DS3 version of Shadow Leggings: same-named armour is each game's own item (Michael 2026-11-08); was shadow-leggings
+black-iron-helm-dsr	armor	head	shared	Black Iron Helm	70000			native										10			dsr:inferred	DSR version of Black Iron Helm: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-helm
+black-iron-helm-ds3	armor	head	shared	Black Iron Helm			90000000			native										0	ds3:rule	DS3 version of Black Iron Helm: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-helm
+black-iron-armor-dsr	armor	chest	shared	Black Iron Armor	71000			native										10			dsr:inferred	DSR version of Black Iron Armor: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-armor
+black-iron-armor-ds3	armor	chest	shared	Black Iron Armor			90001000			native										0	ds3:rule	DS3 version of Black Iron Armor: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-armor
+black-iron-gauntlets-dsr	armor	hands	shared	Black Iron Gauntlets	72000			native										10			dsr:inferred	DSR version of Black Iron Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-gauntlets
+black-iron-gauntlets-ds3	armor	hands	shared	Black Iron Gauntlets			90002000			native										0	ds3:rule	DS3 version of Black Iron Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-gauntlets
+black-iron-leggings-dsr	armor	legs	shared	Black Iron Leggings	73000			native										10			dsr:inferred	DSR version of Black Iron Leggings: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-leggings
+black-iron-leggings-ds3	armor	legs	shared	Black Iron Leggings			90003000			native										0	ds3:rule	DS3 version of Black Iron Leggings: same-named armour is each game's own item (Michael 2026-11-08); was black-iron-leggings
+smoughs-helm-dsr	armor	head	shared	Smough's Helm	80000			native										10			dsr:inferred	DSR version of Smough's Helm: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-helm
+smoughs-helm-ds3	armor	head	shared	Smough's Helm			94000000			native										0	ds3:rule	DS3 version of Smough's Helm: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-helm
+smoughs-armor-dsr	armor	chest	shared	Smough's Armor	81000			native										10			dsr:inferred	DSR version of Smough's Armor: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-armor
+smoughs-armor-ds3	armor	chest	shared	Smough's Armor			94001000			native										0	ds3:rule	DS3 version of Smough's Armor: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-armor
+smoughs-gauntlets-dsr	armor	hands	shared	Smough's Gauntlets	82000			native										10			dsr:inferred	DSR version of Smough's Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-gauntlets
+smoughs-gauntlets-ds3	armor	hands	shared	Smough's Gauntlets			94002000			native										0	ds3:rule	DS3 version of Smough's Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-gauntlets
+smoughs-leggings-dsr	armor	legs	shared	Smough's Leggings	83000			native										10			dsr:inferred	DSR version of Smough's Leggings: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-leggings
+smoughs-leggings-ds3	armor	legs	shared	Smough's Leggings			94003000			native										0	ds3:rule	DS3 version of Smough's Leggings: same-named armour is each game's own item (Michael 2026-11-08); was smoughs-leggings
 six-eyed-helm-of-the-channelers	armor	head	shared	Six-Eyed Helm of the Channelers	90000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 robe-of-the-channelers	armor	chest	shared	Robe of the Channelers	91000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 gauntlets-of-the-channelers	armor	hands	shared	Gauntlets of the Channelers	92000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 waistcloth-of-the-channelers	armor	legs	shared	Waistcloth of the Channelers	93000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-helm-of-favor	armor	head	shared	Helm of Favor	100000		83000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-embraced-armor-of-favor	armor	chest	shared	Embraced Armor of Favor	101000		83001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-gauntlets-of-favor	armor	hands	shared	Gauntlets of Favor	102000		83002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-leggings-of-favor	armor	legs	shared	Leggings of Favor	103000		83003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+helm-of-favor-dsr	armor	head	shared	Helm of Favor	100000			native										10			dsr:inferred	DSR version of Helm of Favor: same-named armour is each game's own item (Michael 2026-11-08); was helm-of-favor
+helm-of-favor-ds3	armor	head	shared	Helm of Favor			83000000			native										0	ds3:rule	DS3 version of Helm of Favor: same-named armour is each game's own item (Michael 2026-11-08); was helm-of-favor
+embraced-armor-of-favor-dsr	armor	chest	shared	Embraced Armor of Favor	101000			native										10			dsr:inferred	DSR version of Embraced Armor of Favor: same-named armour is each game's own item (Michael 2026-11-08); was embraced-armor-of-favor
+embraced-armor-of-favor-ds3	armor	chest	shared	Embraced Armor of Favor			83001000			native										0	ds3:rule	DS3 version of Embraced Armor of Favor: same-named armour is each game's own item (Michael 2026-11-08); was embraced-armor-of-favor
+gauntlets-of-favor-dsr	armor	hands	shared	Gauntlets of Favor	102000			native										10			dsr:inferred	DSR version of Gauntlets of Favor: same-named armour is each game's own item (Michael 2026-11-08); was gauntlets-of-favor
+gauntlets-of-favor-ds3	armor	hands	shared	Gauntlets of Favor			83002000			native										0	ds3:rule	DS3 version of Gauntlets of Favor: same-named armour is each game's own item (Michael 2026-11-08); was gauntlets-of-favor
+leggings-of-favor-dsr	armor	legs	shared	Leggings of Favor	103000			native										10			dsr:inferred	DSR version of Leggings of Favor: same-named armour is each game's own item (Michael 2026-11-08); was leggings-of-favor
+leggings-of-favor-ds3	armor	legs	shared	Leggings of Favor			83003000			native										0	ds3:rule	DS3 version of Leggings of Favor: same-named armour is each game's own item (Michael 2026-11-08); was leggings-of-favor
 helm-of-the-wise	armor	head	shared	Helm of the Wise	110000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 armor-of-the-glorious	armor	chest	shared	Armor of the Glorious	111000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 gauntlets-of-the-vanquisher	armor	hands	shared	Gauntlets of the Vanquisher	112000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -247,83 +290,153 @@ mask-of-velka	armor	head	shared	Mask of Velka	150000			native										10			dsr:
 black-cleric-robe	armor	chest	shared	Black Cleric Robe	151000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 black-manchette	armor	hands	shared	Black Manchette	152000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 black-tights	armor	legs	shared	Black Tights	153000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-iron-helm	armor	head	shared	Iron Helm	160000		87000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-armor-of-the-sun	armor	chest	shared	Armor of the Sun	161000		87001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+iron-helm-dsr	armor	head	shared	Iron Helm	160000			native										10			dsr:inferred	DSR version of Iron Helm: same-named armour is each game's own item (Michael 2026-11-08); was iron-helm
+iron-helm-ds3	armor	head	shared	Iron Helm			87000000			native										0	ds3:rule	DS3 version of Iron Helm: same-named armour is each game's own item (Michael 2026-11-08); was iron-helm
+armor-of-the-sun-dsr	armor	chest	shared	Armor of the Sun	161000			native										10			dsr:inferred	DSR version of Armor of the Sun: same-named armour is each game's own item (Michael 2026-11-08); was armor-of-the-sun
+armor-of-the-sun-ds3	armor	chest	shared	Armor of the Sun			87001000			native										0	ds3:rule	DS3 version of Armor of the Sun: same-named armour is each game's own item (Michael 2026-11-08); was armor-of-the-sun
 iron-bracelet	armor	hands	shared	Iron Bracelet	162000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-iron-leggings	armor	legs	shared	Iron Leggings	163000		87003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-chain-helm	armor	head	shared	Chain Helm	170000		70000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-chain-armor	armor	chest	shared	Chain Armor	171000		70001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-leather-gauntlets	armor	hands	shared	Leather Gauntlets	172000		70002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-chain-leggings	armor	legs	shared	Chain Leggings	173000		70003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+iron-leggings-dsr	armor	legs	shared	Iron Leggings	163000			native										10			dsr:inferred	DSR version of Iron Leggings: same-named armour is each game's own item (Michael 2026-11-08); was iron-leggings
+iron-leggings-ds3	armor	legs	shared	Iron Leggings			87003000			native										0	ds3:rule	DS3 version of Iron Leggings: same-named armour is each game's own item (Michael 2026-11-08); was iron-leggings
+chain-helm-dsr	armor	head	shared	Chain Helm	170000			native										10			dsr:inferred	DSR version of Chain Helm: same-named armour is each game's own item (Michael 2026-11-08); was chain-helm
+chain-helm-ds3	armor	head	shared	Chain Helm			70000000			native										0	ds3:rule	DS3 version of Chain Helm: same-named armour is each game's own item (Michael 2026-11-08); was chain-helm
+chain-armor-dsr	armor	chest	shared	Chain Armor	171000			native										10			dsr:inferred	DSR version of Chain Armor: same-named armour is each game's own item (Michael 2026-11-08); was chain-armor
+chain-armor-ds3	armor	chest	shared	Chain Armor			70001000			native										0	ds3:rule	DS3 version of Chain Armor: same-named armour is each game's own item (Michael 2026-11-08); was chain-armor
+leather-gauntlets-dsr	armor	hands	shared	Leather Gauntlets	172000			native										10			dsr:inferred	DSR version of Leather Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was leather-gauntlets
+leather-gauntlets-ds3	armor	hands	shared	Leather Gauntlets			70002000			native										0	ds3:rule	DS3 version of Leather Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was leather-gauntlets
+chain-leggings-dsr	armor	legs	shared	Chain Leggings	173000			native										10			dsr:inferred	DSR version of Chain Leggings: same-named armour is each game's own item (Michael 2026-11-08); was chain-leggings
+chain-leggings-ds3	armor	legs	shared	Chain Leggings			70003000			native										0	ds3:rule	DS3 version of Chain Leggings: same-named armour is each game's own item (Michael 2026-11-08); was chain-leggings
 cleric-helm	armor	head	shared	Cleric Helm	180000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 cleric-armor	armor	chest	shared	Cleric Armor	181000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 cleric-gauntlets	armor	hands	shared	Cleric Gauntlets	182000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 cleric-leggings	armor	legs	shared	Cleric Leggings	183000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sunlight-maggot	armor	head	shared	Sunlight Maggot	190000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-helm-of-thorns	armor	head	shared	Helm of Thorns	200000		96000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-armor-of-thorns	armor	chest	shared	Armor of Thorns	201000		96001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-gauntlets-of-thorns	armor	hands	shared	Gauntlets of Thorns	202000		96002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-leggings-of-thorns	armor	legs	shared	Leggings of Thorns	203000		96003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-standard-helm	armor	head	shared	Standard Helm	210000	27440100	74500000	native	vanilla-same-item	name-match			120403000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-hard-leather-armor	armor	chest	shared	Hard Leather Armor	211000	27440101	74501000	native	vanilla-same-item	name-match			120404000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-hard-leather-gauntlets	armor	hands	shared	Hard Leather Gauntlets	212000	27440102	74502000	native	vanilla-same-item	name-match			120405000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-hard-leather-boots	armor	legs	shared	Hard Leather Boots	213000	27440103	74503000	native	vanilla-same-item	name-match			120406000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+helm-of-thorns-dsr	armor	head	shared	Helm of Thorns	200000			native										10			dsr:inferred	DSR version of Helm of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was helm-of-thorns
+helm-of-thorns-ds3	armor	head	shared	Helm of Thorns			96000000			native										0	ds3:rule	DS3 version of Helm of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was helm-of-thorns
+armor-of-thorns-dsr	armor	chest	shared	Armor of Thorns	201000			native										10			dsr:inferred	DSR version of Armor of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was armor-of-thorns
+armor-of-thorns-ds3	armor	chest	shared	Armor of Thorns			96001000			native										0	ds3:rule	DS3 version of Armor of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was armor-of-thorns
+gauntlets-of-thorns-dsr	armor	hands	shared	Gauntlets of Thorns	202000			native										10			dsr:inferred	DSR version of Gauntlets of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was gauntlets-of-thorns
+gauntlets-of-thorns-ds3	armor	hands	shared	Gauntlets of Thorns			96002000			native										0	ds3:rule	DS3 version of Gauntlets of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was gauntlets-of-thorns
+leggings-of-thorns-dsr	armor	legs	shared	Leggings of Thorns	203000			native										10			dsr:inferred	DSR version of Leggings of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was leggings-of-thorns
+leggings-of-thorns-ds3	armor	legs	shared	Leggings of Thorns			96003000			native										0	ds3:rule	DS3 version of Leggings of Thorns: same-named armour is each game's own item (Michael 2026-11-08); was leggings-of-thorns
+standard-helm-dsr	armor	head	shared	Standard Helm	210000			native										10			dsr:inferred	DSR version of Standard Helm: same-named armour is each game's own item (Michael 2026-11-08); was standard-helm
+standard-helm-ds2	armor	head	shared	Standard Helm		27440100			native				120403000	mod-bonfire					10		ds2:inferred	DS2 version of Standard Helm: same-named armour is each game's own item (Michael 2026-11-08); was standard-helm
+standard-helm-ds3	armor	head	shared	Standard Helm			74500000			native										0	ds3:rule	DS3 version of Standard Helm: same-named armour is each game's own item (Michael 2026-11-08); was standard-helm
+hard-leather-armor-dsr	armor	chest	shared	Hard Leather Armor	211000			native										10			dsr:inferred	DSR version of Hard Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-armor
+hard-leather-armor-ds2	armor	chest	shared	Hard Leather Armor		27440101			native				120404000	mod-bonfire					10		ds2:inferred	DS2 version of Hard Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-armor
+hard-leather-armor-ds3	armor	chest	shared	Hard Leather Armor			74501000			native										0	ds3:rule	DS3 version of Hard Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-armor
+hard-leather-gauntlets-dsr	armor	hands	shared	Hard Leather Gauntlets	212000			native										10			dsr:inferred	DSR version of Hard Leather Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-gauntlets
+hard-leather-gauntlets-ds2	armor	hands	shared	Hard Leather Gauntlets		27440102			native				120405000	mod-bonfire					10		ds2:inferred	DS2 version of Hard Leather Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-gauntlets
+hard-leather-gauntlets-ds3	armor	hands	shared	Hard Leather Gauntlets			74502000			native										0	ds3:rule	DS3 version of Hard Leather Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-gauntlets
+hard-leather-boots-dsr	armor	legs	shared	Hard Leather Boots	213000			native										10			dsr:inferred	DSR version of Hard Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-boots
+hard-leather-boots-ds2	armor	legs	shared	Hard Leather Boots		27440103			native				120406000	mod-bonfire					10		ds2:inferred	DS2 version of Hard Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-boots
+hard-leather-boots-ds3	armor	legs	shared	Hard Leather Boots			74503000			native										0	ds3:rule	DS3 version of Hard Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was hard-leather-boots
 sorcerer-hat	armor	head	shared	Sorcerer Hat	220000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sorcerer-cloak	armor	chest	shared	Sorcerer Cloak	221000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sorcerer-gauntlets	armor	hands	shared	Sorcerer Gauntlets	222000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sorcerer-boots	armor	legs	shared	Sorcerer Boots	223000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-tattered-cloth-hood	armor	head	shared	Tattered Cloth Hood	230000	21070100		native	vanilla-same-item				120030000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-tattered-cloth-robe	armor	chest	shared	Tattered Cloth Robe	231000	21070101		native	vanilla-same-item				120031000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+tattered-cloth-hood-dsr	armor	head	shared	Tattered Cloth Hood	230000			native										10			dsr:inferred	DSR version of Tattered Cloth Hood: same-named armour is each game's own item (Michael 2026-11-08); was tattered-cloth-hood
+tattered-cloth-hood-ds2	armor	head	shared	Tattered Cloth Hood		21070100			native				120030000	mod-bonfire					10		ds2:inferred	DS2 version of Tattered Cloth Hood: same-named armour is each game's own item (Michael 2026-11-08); was tattered-cloth-hood
+tattered-cloth-robe-dsr	armor	chest	shared	Tattered Cloth Robe	231000			native										10			dsr:inferred	DSR version of Tattered Cloth Robe: same-named armour is each game's own item (Michael 2026-11-08); was tattered-cloth-robe
+tattered-cloth-robe-ds2	armor	chest	shared	Tattered Cloth Robe		21070101			native				120031000	mod-bonfire					10		ds2:inferred	DS2 version of Tattered Cloth Robe: same-named armour is each game's own item (Michael 2026-11-08); was tattered-cloth-robe
 tattered-cloth-manchette	armor	hands	shared	Tattered Cloth Manchette	232000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-heavy-boots	armor	legs	shared	Heavy Boots	233000	21070103		native	vanilla-same-item				120033000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-phariss-hat	armor	head	shared	Pharis's Hat	240000		76000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-leather-armor	armor	chest	shared	Leather Armor	241000	21040101	76001000	native	vanilla-same-item	name-match			120018000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-leather-gloves	armor	hands	shared	Leather Gloves	242000	21040102	76002000	native	vanilla-same-item	name-match			120019000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-leather-boots	armor	legs	shared	Leather Boots	243000	21040103	76003000	native	vanilla-same-item	name-match			120020000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-painting-guardian-hood	armor	head	shared	Painting Guardian Hood	250000		91000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+heavy-boots-dsr	armor	legs	shared	Heavy Boots	233000			native										10			dsr:inferred	DSR version of Heavy Boots: same-named armour is each game's own item (Michael 2026-11-08); was heavy-boots
+heavy-boots-ds2	armor	legs	shared	Heavy Boots		21070103			native				120033000	mod-bonfire					10		ds2:inferred	DS2 version of Heavy Boots: same-named armour is each game's own item (Michael 2026-11-08); was heavy-boots
+phariss-hat-dsr	armor	head	shared	Pharis's Hat	240000			native										10			dsr:inferred	DSR version of Pharis's Hat: same-named armour is each game's own item (Michael 2026-11-08); was phariss-hat
+phariss-hat-ds3	armor	head	shared	Pharis's Hat			76000000			native										0	ds3:rule	DS3 version of Pharis's Hat: same-named armour is each game's own item (Michael 2026-11-08); was phariss-hat
+leather-armor-dsr	armor	chest	shared	Leather Armor	241000			native										10			dsr:inferred	DSR version of Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was leather-armor
+leather-armor-ds2	armor	chest	shared	Leather Armor		21040101			native				120018000	mod-bonfire					10		ds2:inferred	DS2 version of Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was leather-armor
+leather-armor-ds3	armor	chest	shared	Leather Armor			76001000			native										0	ds3:rule	DS3 version of Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was leather-armor
+leather-gloves-dsr	armor	hands	shared	Leather Gloves	242000			native										10			dsr:inferred	DSR version of Leather Gloves: same-named armour is each game's own item (Michael 2026-11-08); was leather-gloves
+leather-gloves-ds2	armor	hands	shared	Leather Gloves		21040102			native				120019000	mod-bonfire					10		ds2:inferred	DS2 version of Leather Gloves: same-named armour is each game's own item (Michael 2026-11-08); was leather-gloves
+leather-gloves-ds3	armor	hands	shared	Leather Gloves			76002000			native										0	ds3:rule	DS3 version of Leather Gloves: same-named armour is each game's own item (Michael 2026-11-08); was leather-gloves
+leather-boots-dsr	armor	legs	shared	Leather Boots	243000			native										10			dsr:inferred	DSR version of Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was leather-boots
+leather-boots-ds2	armor	legs	shared	Leather Boots		21040103			native				120020000	mod-bonfire					10		ds2:inferred	DS2 version of Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was leather-boots
+leather-boots-ds3	armor	legs	shared	Leather Boots			76003000			native										0	ds3:rule	DS3 version of Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was leather-boots
+painting-guardian-hood-dsr	armor	head	shared	Painting Guardian Hood	250000			native										10			dsr:inferred	DSR version of Painting Guardian Hood: same-named armour is each game's own item (Michael 2026-11-08); was painting-guardian-hood
+painting-guardian-hood-ds3	armor	head	shared	Painting Guardian Hood			91000000			native										0	ds3:rule	DS3 version of Painting Guardian Hood: same-named armour is each game's own item (Michael 2026-11-08); was painting-guardian-hood
 painting-guardian-robe	armor	chest	shared	Painting Guardian Robe	251000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-painting-guardian-gloves	armor	hands	shared	Painting Guardian Gloves	252000		91002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-painting-guardian-waistcloth	armor	legs	shared	Painting Guardian Waistcloth	253000		91003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+painting-guardian-gloves-dsr	armor	hands	shared	Painting Guardian Gloves	252000			native										10			dsr:inferred	DSR version of Painting Guardian Gloves: same-named armour is each game's own item (Michael 2026-11-08); was painting-guardian-gloves
+painting-guardian-gloves-ds3	armor	hands	shared	Painting Guardian Gloves			91002000			native										0	ds3:rule	DS3 version of Painting Guardian Gloves: same-named armour is each game's own item (Michael 2026-11-08); was painting-guardian-gloves
+painting-guardian-waistcloth-dsr	armor	legs	shared	Painting Guardian Waistcloth	253000			native										10			dsr:inferred	DSR version of Painting Guardian Waistcloth: same-named armour is each game's own item (Michael 2026-11-08); was painting-guardian-waistcloth
+painting-guardian-waistcloth-ds3	armor	legs	shared	Painting Guardian Waistcloth			91003000			native										0	ds3:rule	DS3 version of Painting Guardian Waistcloth: same-named armour is each game's own item (Michael 2026-11-08); was painting-guardian-waistcloth
 ornsteins-helm	armor	head	shared	Ornstein's Helm	270000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 ornsteins-armor	armor	chest	shared	Ornstein's Armor	271000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 ornsteins-gauntlets	armor	hands	shared	Ornstein's Gauntlets	272000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 ornsteins-leggings	armor	legs	shared	Ornstein's Leggings	273000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-eastern-helm	armor	head	shared	Eastern Helm	280000		82000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-eastern-armor	armor	chest	shared	Eastern Armor	281000		82001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-eastern-gauntlets	armor	hands	shared	Eastern Gauntlets	282000		82002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-eastern-leggings	armor	legs	shared	Eastern Leggings	283000		82003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-xanthous-crown	armor	head	shared	Xanthous Crown	290000	21340100	23500000	native	vanilla-same-item	name-match			120066000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-xanthous-overcoat	armor	chest	shared	Xanthous Overcoat	291000	21340101	23501000	native	vanilla-same-item	name-match			120067000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-xanthous-gloves	armor	hands	shared	Xanthous Gloves	292000	21340102	23502000	native	vanilla-same-item	name-match			120068000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-xanthous-waistcloth	armor	legs	shared	Xanthous Waistcloth	293000	21340103		native	vanilla-same-item				120069000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-thief-mask	armor	head	shared	Thief Mask	300000	21020100	40200000	native	vanilla-same-item	name-match			120009000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-black-leather-armor	armor	chest	shared	Black Leather Armor	301000	21020101	78001000	native	vanilla-same-item	name-match			120010000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-black-leather-gloves	armor	hands	shared	Black Leather Gloves	302000	21020102	78002000	native	vanilla-same-item	name-match			120011000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-black-leather-boots	armor	legs	shared	Black Leather Boots	303000	21020103	78003000	native	vanilla-same-item	name-match			120012000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+eastern-helm-dsr	armor	head	shared	Eastern Helm	280000			native										10			dsr:inferred	DSR version of Eastern Helm: same-named armour is each game's own item (Michael 2026-11-08); was eastern-helm
+eastern-helm-ds3	armor	head	shared	Eastern Helm			82000000			native										0	ds3:rule	DS3 version of Eastern Helm: same-named armour is each game's own item (Michael 2026-11-08); was eastern-helm
+eastern-armor-dsr	armor	chest	shared	Eastern Armor	281000			native										10			dsr:inferred	DSR version of Eastern Armor: same-named armour is each game's own item (Michael 2026-11-08); was eastern-armor
+eastern-armor-ds3	armor	chest	shared	Eastern Armor			82001000			native										0	ds3:rule	DS3 version of Eastern Armor: same-named armour is each game's own item (Michael 2026-11-08); was eastern-armor
+eastern-gauntlets-dsr	armor	hands	shared	Eastern Gauntlets	282000			native										10			dsr:inferred	DSR version of Eastern Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was eastern-gauntlets
+eastern-gauntlets-ds3	armor	hands	shared	Eastern Gauntlets			82002000			native										0	ds3:rule	DS3 version of Eastern Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was eastern-gauntlets
+eastern-leggings-dsr	armor	legs	shared	Eastern Leggings	283000			native										10			dsr:inferred	DSR version of Eastern Leggings: same-named armour is each game's own item (Michael 2026-11-08); was eastern-leggings
+eastern-leggings-ds3	armor	legs	shared	Eastern Leggings			82003000			native										0	ds3:rule	DS3 version of Eastern Leggings: same-named armour is each game's own item (Michael 2026-11-08); was eastern-leggings
+xanthous-crown-dsr	armor	head	shared	Xanthous Crown	290000			native										10			dsr:inferred	DSR version of Xanthous Crown: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-crown
+xanthous-crown-ds2	armor	head	shared	Xanthous Crown		21340100			native				120066000	mod-bonfire					10		ds2:inferred	DS2 version of Xanthous Crown: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-crown
+xanthous-crown-ds3	armor	head	shared	Xanthous Crown			23500000			native										0	ds3:rule	DS3 version of Xanthous Crown: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-crown
+xanthous-overcoat-dsr	armor	chest	shared	Xanthous Overcoat	291000			native										10			dsr:inferred	DSR version of Xanthous Overcoat: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-overcoat
+xanthous-overcoat-ds2	armor	chest	shared	Xanthous Overcoat		21340101			native				120067000	mod-bonfire					10		ds2:inferred	DS2 version of Xanthous Overcoat: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-overcoat
+xanthous-overcoat-ds3	armor	chest	shared	Xanthous Overcoat			23501000			native										0	ds3:rule	DS3 version of Xanthous Overcoat: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-overcoat
+xanthous-gloves-dsr	armor	hands	shared	Xanthous Gloves	292000			native										10			dsr:inferred	DSR version of Xanthous Gloves: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-gloves
+xanthous-gloves-ds2	armor	hands	shared	Xanthous Gloves		21340102			native				120068000	mod-bonfire					10		ds2:inferred	DS2 version of Xanthous Gloves: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-gloves
+xanthous-gloves-ds3	armor	hands	shared	Xanthous Gloves			23502000			native										0	ds3:rule	DS3 version of Xanthous Gloves: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-gloves
+xanthous-waistcloth-dsr	armor	legs	shared	Xanthous Waistcloth	293000			native										10			dsr:inferred	DSR version of Xanthous Waistcloth: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-waistcloth
+xanthous-waistcloth-ds2	armor	legs	shared	Xanthous Waistcloth		21340103			native				120069000	mod-bonfire					10		ds2:inferred	DS2 version of Xanthous Waistcloth: same-named armour is each game's own item (Michael 2026-11-08); was xanthous-waistcloth
+thief-mask-dsr	armor	head	shared	Thief Mask	300000			native										10			dsr:inferred	DSR version of Thief Mask: same-named armour is each game's own item (Michael 2026-11-08); was thief-mask
+thief-mask-ds2	armor	head	shared	Thief Mask		21020100			native				120009000	mod-bonfire					10		ds2:inferred	DS2 version of Thief Mask: same-named armour is each game's own item (Michael 2026-11-08); was thief-mask
+thief-mask-ds3	armor	head	shared	Thief Mask			40200000			native										0	ds3:rule	DS3 version of Thief Mask: same-named armour is each game's own item (Michael 2026-11-08); was thief-mask
+black-leather-armor-dsr	armor	chest	shared	Black Leather Armor	301000			native										10			dsr:inferred	DSR version of Black Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-armor
+black-leather-armor-ds2	armor	chest	shared	Black Leather Armor		21020101			native				120010000	mod-bonfire					10		ds2:inferred	DS2 version of Black Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-armor
+black-leather-armor-ds3	armor	chest	shared	Black Leather Armor			78001000			native										0	ds3:rule	DS3 version of Black Leather Armor: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-armor
+black-leather-gloves-dsr	armor	hands	shared	Black Leather Gloves	302000			native										10			dsr:inferred	DSR version of Black Leather Gloves: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-gloves
+black-leather-gloves-ds2	armor	hands	shared	Black Leather Gloves		21020102			native				120011000	mod-bonfire					10		ds2:inferred	DS2 version of Black Leather Gloves: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-gloves
+black-leather-gloves-ds3	armor	hands	shared	Black Leather Gloves			78002000			native										0	ds3:rule	DS3 version of Black Leather Gloves: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-gloves
+black-leather-boots-dsr	armor	legs	shared	Black Leather Boots	303000			native										10			dsr:inferred	DSR version of Black Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-boots
+black-leather-boots-ds2	armor	legs	shared	Black Leather Boots		21020103			native				120012000	mod-bonfire					10		ds2:inferred	DS2 version of Black Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-boots
+black-leather-boots-ds3	armor	legs	shared	Black Leather Boots			78003000			native										0	ds3:rule	DS3 version of Black Leather Boots: same-named armour is each game's own item (Michael 2026-11-08); was black-leather-boots
 priests-hat	armor	head	shared	Priest's Hat	310000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 holy-robe	armor	chest	shared	Holy Robe	311000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 traveling-gloves	armor	hands	shared	Traveling Gloves	312000			native							382000			10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 holy-trousers	armor	legs	shared	Holy Trousers	313000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-black-knight-helm	armor	head	shared	Black Knight Helm	320000		54000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-black-knight-armor	armor	chest	shared	Black Knight Armor	321000		54001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-black-knight-gauntlets	armor	hands	shared	Black Knight Gauntlets	322000		54002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-black-knight-leggings	armor	legs	shared	Black Knight Leggings	323000		54003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-crown-of-dusk	armor	head	shared	Crown of Dusk	330000		98000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-antiquated-dress	armor	chest	shared	Antiquated Dress	331000		98001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-antiquated-gloves	armor	hands	shared	Antiquated Gloves	332000		98002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-antiquated-skirt	armor	legs	shared	Antiquated Skirt	333000		98003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+black-knight-helm-dsr	armor	head	shared	Black Knight Helm	320000			native										10			dsr:inferred	DSR version of Black Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-helm
+black-knight-helm-ds3	armor	head	shared	Black Knight Helm			54000000			native										0	ds3:rule	DS3 version of Black Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-helm
+black-knight-armor-dsr	armor	chest	shared	Black Knight Armor	321000			native										10			dsr:inferred	DSR version of Black Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-armor
+black-knight-armor-ds3	armor	chest	shared	Black Knight Armor			54001000			native										0	ds3:rule	DS3 version of Black Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-armor
+black-knight-gauntlets-dsr	armor	hands	shared	Black Knight Gauntlets	322000			native										10			dsr:inferred	DSR version of Black Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-gauntlets
+black-knight-gauntlets-ds3	armor	hands	shared	Black Knight Gauntlets			54002000			native										0	ds3:rule	DS3 version of Black Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-gauntlets
+black-knight-leggings-dsr	armor	legs	shared	Black Knight Leggings	323000			native										10			dsr:inferred	DSR version of Black Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-leggings
+black-knight-leggings-ds3	armor	legs	shared	Black Knight Leggings			54003000			native										0	ds3:rule	DS3 version of Black Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was black-knight-leggings
+crown-of-dusk-dsr	armor	head	shared	Crown of Dusk	330000			native										10			dsr:inferred	DSR version of Crown of Dusk: same-named armour is each game's own item (Michael 2026-11-08); was crown-of-dusk
+crown-of-dusk-ds3	armor	head	shared	Crown of Dusk			98000000			native										0	ds3:rule	DS3 version of Crown of Dusk: same-named armour is each game's own item (Michael 2026-11-08); was crown-of-dusk
+antiquated-dress-dsr	armor	chest	shared	Antiquated Dress	331000			native										10			dsr:inferred	DSR version of Antiquated Dress: same-named armour is each game's own item (Michael 2026-11-08); was antiquated-dress
+antiquated-dress-ds3	armor	chest	shared	Antiquated Dress			98001000			native										0	ds3:rule	DS3 version of Antiquated Dress: same-named armour is each game's own item (Michael 2026-11-08); was antiquated-dress
+antiquated-gloves-dsr	armor	hands	shared	Antiquated Gloves	332000			native										10			dsr:inferred	DSR version of Antiquated Gloves: same-named armour is each game's own item (Michael 2026-11-08); was antiquated-gloves
+antiquated-gloves-ds3	armor	hands	shared	Antiquated Gloves			98002000			native										0	ds3:rule	DS3 version of Antiquated Gloves: same-named armour is each game's own item (Michael 2026-11-08); was antiquated-gloves
+antiquated-skirt-dsr	armor	legs	shared	Antiquated Skirt	333000			native										10			dsr:inferred	DSR version of Antiquated Skirt: same-named armour is each game's own item (Michael 2026-11-08); was antiquated-skirt
+antiquated-skirt-ds3	armor	legs	shared	Antiquated Skirt			98003000			native										0	ds3:rule	DS3 version of Antiquated Skirt: same-named armour is each game's own item (Michael 2026-11-08); was antiquated-skirt
 witch-hat	armor	head	shared	Witch Hat	340000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 witch-cloak	armor	chest	shared	Witch Cloak	341000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 witch-gloves	armor	hands	shared	Witch Gloves	342000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 witch-skirt	armor	legs	shared	Witch Skirt	343000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-elite-knight-helm	armor	head	shared	Elite Knight Helm	350000	21060100	72000000	native	vanilla-same-item	name-match			120026000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-elite-knight-armor	armor	chest	shared	Elite Knight Armor	351000	21060101	72001000	native	vanilla-same-item	name-match			120027000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-elite-knight-gauntlets	armor	hands	shared	Elite Knight Gauntlets	352000	21060102	72002000	native	vanilla-same-item	name-match			120028000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 name 'Elite Knight Gauntlets', DS2 name 'Elite Knight Gloves' (Michael's table); DS1 -> DS3 chained through DS2
-elite-knight-leggings	armor	legs	shared	Elite Knight Leggings	353000	21060103	72003000	native	vanilla-same-item	name-match			120029000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-wanderer-hood	armor	head	shared	Wanderer Hood	360000	21030100		native	vanilla-same-item				120013000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-wanderer-coat	armor	chest	shared	Wanderer Coat	361000	21030101		native	vanilla-same-item				120014000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+elite-knight-helm-dsr	armor	head	shared	Elite Knight Helm	350000			native										10			dsr:inferred	DSR version of Elite Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-helm
+elite-knight-helm-ds2	armor	head	shared	Elite Knight Helm		21060100			native				120026000	mod-bonfire					10		ds2:inferred	DS2 version of Elite Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-helm
+elite-knight-helm-ds3	armor	head	shared	Elite Knight Helm			72000000			native										0	ds3:rule	DS3 version of Elite Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-helm
+elite-knight-armor-dsr	armor	chest	shared	Elite Knight Armor	351000			native										10			dsr:inferred	DSR version of Elite Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-armor
+elite-knight-armor-ds2	armor	chest	shared	Elite Knight Armor		21060101			native				120027000	mod-bonfire					10		ds2:inferred	DS2 version of Elite Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-armor
+elite-knight-armor-ds3	armor	chest	shared	Elite Knight Armor			72001000			native										0	ds3:rule	DS3 version of Elite Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-armor
+elite-knight-gauntlets-dsr	armor	hands	shared	Elite Knight Gauntlets	352000			native										10			dsr:inferred	DSR version of Elite Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-gauntlets
+elite-knight-gauntlets-ds2	armor	hands	shared	Elite Knight Gauntlets		21060102			native				120028000	mod-bonfire					10		ds2:inferred	DS2 version of Elite Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-gauntlets
+elite-knight-gauntlets-ds3	armor	hands	shared	Elite Knight Gauntlets			72002000			native										0	ds3:rule	DS3 version of Elite Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-gauntlets
+elite-knight-leggings-dsr	armor	legs	shared	Elite Knight Leggings	353000			native										10			dsr:inferred	DSR version of Elite Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-leggings
+elite-knight-leggings-ds2	armor	legs	shared	Elite Knight Leggings		21060103			native				120029000	mod-bonfire					10		ds2:inferred	DS2 version of Elite Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-leggings
+elite-knight-leggings-ds3	armor	legs	shared	Elite Knight Leggings			72003000			native										0	ds3:rule	DS3 version of Elite Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was elite-knight-leggings
+wanderer-hood-dsr	armor	head	shared	Wanderer Hood	360000			native										10			dsr:inferred	DSR version of Wanderer Hood: same-named armour is each game's own item (Michael 2026-11-08); was wanderer-hood
+wanderer-hood-ds2	armor	head	shared	Wanderer Hood		21030100			native				120013000	mod-bonfire					10		ds2:inferred	DS2 version of Wanderer Hood: same-named armour is each game's own item (Michael 2026-11-08); was wanderer-hood
+wanderer-coat-dsr	armor	chest	shared	Wanderer Coat	361000			native										10			dsr:inferred	DSR version of Wanderer Coat: same-named armour is each game's own item (Michael 2026-11-08); was wanderer-coat
+wanderer-coat-ds2	armor	chest	shared	Wanderer Coat		21030101			native				120014000	mod-bonfire					10		ds2:inferred	DS2 version of Wanderer Coat: same-named armour is each game's own item (Michael 2026-11-08); was wanderer-coat
 wanderer-manchette	armor	hands	shared	Wanderer Manchette	362000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-wanderer-boots	armor	legs	shared	Wanderer Boots	363000	21030103		native	vanilla-same-item				120016000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+wanderer-boots-dsr	armor	legs	shared	Wanderer Boots	363000			native										10			dsr:inferred	DSR version of Wanderer Boots: same-named armour is each game's own item (Michael 2026-11-08); was wanderer-boots
+wanderer-boots-ds2	armor	legs	shared	Wanderer Boots		21030103			native				120016000	mod-bonfire					10		ds2:inferred	DS2 version of Wanderer Boots: same-named armour is each game's own item (Michael 2026-11-08); was wanderer-boots
 mage-smith-hat	armor	head	shared	Mage Smith Hat	370000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mage-smith-coat	armor	chest	shared	Mage Smith Coat	371000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mage-smith-gauntlets	armor	hands	shared	Mage Smith Gauntlets	372000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -331,30 +444,61 @@ mage-smith-boots	armor	legs	shared	Mage Smith Boots	373000			native										10	
 big-hat	armor	head	shared	Big Hat	380000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sage-robe	armor	chest	shared	Sage Robe	381000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 traveling-boots	armor	legs	shared	Traveling Boots	383000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-knight-helm	armor	head	shared	Knight Helm	390000	21050100	19500000	native	vanilla-same-item	name-match			120022000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-knight-armor	armor	chest	shared	Knight Armor	391000	21050101	19501000	native	vanilla-same-item	name-match			120023000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-knight-gauntlets	armor	hands	shared	Knight Gauntlets	392000	21050102	19502000	native	vanilla-same-item	name-match			120024000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-knight-leggings	armor	legs	shared	Knight Leggings	393000	21050103	19503000	native	vanilla-same-item	name-match			120025000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-dingy-hood	armor	head	shared	Dingy Hood	400000	21390100		native	vanilla-same-item				120087000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-dingy-robe	armor	chest	shared	Dingy Robe	401000	21390101		native	vanilla-same-item				120088000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+knight-helm-dsr	armor	head	shared	Knight Helm	390000			native										10			dsr:inferred	DSR version of Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was knight-helm
+knight-helm-ds2	armor	head	shared	Knight Helm		21050100			native				120022000	mod-bonfire					10		ds2:inferred	DS2 version of Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was knight-helm
+knight-helm-ds3	armor	head	shared	Knight Helm			19500000			native										0	ds3:rule	DS3 version of Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was knight-helm
+knight-armor-dsr	armor	chest	shared	Knight Armor	391000			native										10			dsr:inferred	DSR version of Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was knight-armor
+knight-armor-ds2	armor	chest	shared	Knight Armor		21050101			native				120023000	mod-bonfire					10		ds2:inferred	DS2 version of Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was knight-armor
+knight-armor-ds3	armor	chest	shared	Knight Armor			19501000			native										0	ds3:rule	DS3 version of Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was knight-armor
+knight-gauntlets-dsr	armor	hands	shared	Knight Gauntlets	392000			native										10			dsr:inferred	DSR version of Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was knight-gauntlets
+knight-gauntlets-ds2	armor	hands	shared	Knight Gauntlets		21050102			native				120024000	mod-bonfire					10		ds2:inferred	DS2 version of Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was knight-gauntlets
+knight-gauntlets-ds3	armor	hands	shared	Knight Gauntlets			19502000			native										0	ds3:rule	DS3 version of Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was knight-gauntlets
+knight-leggings-dsr	armor	legs	shared	Knight Leggings	393000			native										10			dsr:inferred	DSR version of Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was knight-leggings
+knight-leggings-ds2	armor	legs	shared	Knight Leggings		21050103			native				120025000	mod-bonfire					10		ds2:inferred	DS2 version of Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was knight-leggings
+knight-leggings-ds3	armor	legs	shared	Knight Leggings			19503000			native										0	ds3:rule	DS3 version of Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was knight-leggings
+dingy-hood-dsr	armor	head	shared	Dingy Hood	400000			native										10			dsr:inferred	DSR version of Dingy Hood: same-named armour is each game's own item (Michael 2026-11-08); was dingy-hood
+dingy-hood-ds2	armor	head	shared	Dingy Hood		21390100			native				120087000	mod-bonfire					10		ds2:inferred	DS2 version of Dingy Hood: same-named armour is each game's own item (Michael 2026-11-08); was dingy-hood
+dingy-robe-dsr	armor	chest	shared	Dingy Robe	401000			native										10			dsr:inferred	DSR version of Dingy Robe: same-named armour is each game's own item (Michael 2026-11-08); was dingy-robe
+dingy-robe-ds2	armor	chest	shared	Dingy Robe		21390101			native				120088000	mod-bonfire					10		ds2:inferred	DS2 version of Dingy Robe: same-named armour is each game's own item (Michael 2026-11-08); was dingy-robe
 dingy-gloves	armor	hands	shared	Dingy Gloves	402000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-blood-stained-skirt	armor	legs	shared	Blood-Stained Skirt	403000	21390103		native	vanilla-same-item				120090000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-maiden-hood	armor	head	shared	Maiden Hood	410000		79500000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-maiden-robe	armor	chest	shared	Maiden Robe	411000		79501000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-maiden-gloves	armor	hands	shared	Maiden Gloves	412000		79502000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-maiden-skirt	armor	legs	shared	Maiden Skirt	413000		79503000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-silver-knight-helm	armor	head	shared	Silver Knight Helm	420000		85000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-silver-knight-armor	armor	chest	shared	Silver Knight Armor	421000		85001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-silver-knight-gauntlets	armor	hands	shared	Silver Knight Gauntlets	422000		85002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-silver-knight-leggings	armor	legs	shared	Silver Knight Leggings	423000		85003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-havels-helm	armor	head	shared	Havel's Helm	440000	21160100	75000000	native	vanilla-same-item	name-match			120046000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-havels-armor	armor	chest	shared	Havel's Armor	441000	21160101	75001000	native	vanilla-same-item	name-match			120047000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-havels-gauntlets	armor	hands	shared	Havel's Gauntlets	442000	21160102	75002000	native	vanilla-same-item	name-match			120048000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-havels-leggings	armor	legs	shared	Havel's Leggings	443000	21160103	75003000	native	vanilla-same-item	name-match			120049000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
-brass-helm	armor	head	shared	Brass Helm	450000		84000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-brass-armor	armor	chest	shared	Brass Armor	451000		84001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-brass-gauntlets	armor	hands	shared	Brass Gauntlets	452000		84002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-brass-leggings	armor	legs	shared	Brass Leggings	453000		84003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+blood-stained-skirt-dsr	armor	legs	shared	Blood-Stained Skirt	403000			native										10			dsr:inferred	DSR version of Blood-Stained Skirt: same-named armour is each game's own item (Michael 2026-11-08); was blood-stained-skirt
+blood-stained-skirt-ds2	armor	legs	shared	Blood-Stained Skirt		21390103			native				120090000	mod-bonfire					10		ds2:inferred	DS2 version of Blood-Stained Skirt: same-named armour is each game's own item (Michael 2026-11-08); was blood-stained-skirt
+maiden-hood-dsr	armor	head	shared	Maiden Hood	410000			native										10			dsr:inferred	DSR version of Maiden Hood: same-named armour is each game's own item (Michael 2026-11-08); was maiden-hood
+maiden-hood-ds3	armor	head	shared	Maiden Hood			79500000			native										0	ds3:rule	DS3 version of Maiden Hood: same-named armour is each game's own item (Michael 2026-11-08); was maiden-hood
+maiden-robe-dsr	armor	chest	shared	Maiden Robe	411000			native										10			dsr:inferred	DSR version of Maiden Robe: same-named armour is each game's own item (Michael 2026-11-08); was maiden-robe
+maiden-robe-ds3	armor	chest	shared	Maiden Robe			79501000			native										0	ds3:rule	DS3 version of Maiden Robe: same-named armour is each game's own item (Michael 2026-11-08); was maiden-robe
+maiden-gloves-dsr	armor	hands	shared	Maiden Gloves	412000			native										10			dsr:inferred	DSR version of Maiden Gloves: same-named armour is each game's own item (Michael 2026-11-08); was maiden-gloves
+maiden-gloves-ds3	armor	hands	shared	Maiden Gloves			79502000			native										0	ds3:rule	DS3 version of Maiden Gloves: same-named armour is each game's own item (Michael 2026-11-08); was maiden-gloves
+maiden-skirt-dsr	armor	legs	shared	Maiden Skirt	413000			native										10			dsr:inferred	DSR version of Maiden Skirt: same-named armour is each game's own item (Michael 2026-11-08); was maiden-skirt
+maiden-skirt-ds3	armor	legs	shared	Maiden Skirt			79503000			native										0	ds3:rule	DS3 version of Maiden Skirt: same-named armour is each game's own item (Michael 2026-11-08); was maiden-skirt
+silver-knight-helm-dsr	armor	head	shared	Silver Knight Helm	420000			native										10			dsr:inferred	DSR version of Silver Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-helm
+silver-knight-helm-ds3	armor	head	shared	Silver Knight Helm			85000000			native										0	ds3:rule	DS3 version of Silver Knight Helm: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-helm
+silver-knight-armor-dsr	armor	chest	shared	Silver Knight Armor	421000			native										10			dsr:inferred	DSR version of Silver Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-armor
+silver-knight-armor-ds3	armor	chest	shared	Silver Knight Armor			85001000			native										0	ds3:rule	DS3 version of Silver Knight Armor: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-armor
+silver-knight-gauntlets-dsr	armor	hands	shared	Silver Knight Gauntlets	422000			native										10			dsr:inferred	DSR version of Silver Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-gauntlets
+silver-knight-gauntlets-ds3	armor	hands	shared	Silver Knight Gauntlets			85002000			native										0	ds3:rule	DS3 version of Silver Knight Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-gauntlets
+silver-knight-leggings-dsr	armor	legs	shared	Silver Knight Leggings	423000			native										10			dsr:inferred	DSR version of Silver Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-leggings
+silver-knight-leggings-ds3	armor	legs	shared	Silver Knight Leggings			85003000			native										0	ds3:rule	DS3 version of Silver Knight Leggings: same-named armour is each game's own item (Michael 2026-11-08); was silver-knight-leggings
+havels-helm-dsr	armor	head	shared	Havel's Helm	440000			native										10			dsr:inferred	DSR version of Havel's Helm: same-named armour is each game's own item (Michael 2026-11-08); was havels-helm
+havels-helm-ds2	armor	head	shared	Havel's Helm		21160100			native				120046000	mod-bonfire					10		ds2:inferred	DS2 version of Havel's Helm: same-named armour is each game's own item (Michael 2026-11-08); was havels-helm
+havels-helm-ds3	armor	head	shared	Havel's Helm			75000000			native										0	ds3:rule	DS3 version of Havel's Helm: same-named armour is each game's own item (Michael 2026-11-08); was havels-helm
+havels-armor-dsr	armor	chest	shared	Havel's Armor	441000			native										10			dsr:inferred	DSR version of Havel's Armor: same-named armour is each game's own item (Michael 2026-11-08); was havels-armor
+havels-armor-ds2	armor	chest	shared	Havel's Armor		21160101			native				120047000	mod-bonfire					10		ds2:inferred	DS2 version of Havel's Armor: same-named armour is each game's own item (Michael 2026-11-08); was havels-armor
+havels-armor-ds3	armor	chest	shared	Havel's Armor			75001000			native										0	ds3:rule	DS3 version of Havel's Armor: same-named armour is each game's own item (Michael 2026-11-08); was havels-armor
+havels-gauntlets-dsr	armor	hands	shared	Havel's Gauntlets	442000			native										10			dsr:inferred	DSR version of Havel's Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was havels-gauntlets
+havels-gauntlets-ds2	armor	hands	shared	Havel's Gauntlets		21160102			native				120048000	mod-bonfire					10		ds2:inferred	DS2 version of Havel's Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was havels-gauntlets
+havels-gauntlets-ds3	armor	hands	shared	Havel's Gauntlets			75002000			native										0	ds3:rule	DS3 version of Havel's Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was havels-gauntlets
+havels-leggings-dsr	armor	legs	shared	Havel's Leggings	443000			native										10			dsr:inferred	DSR version of Havel's Leggings: same-named armour is each game's own item (Michael 2026-11-08); was havels-leggings
+havels-leggings-ds2	armor	legs	shared	Havel's Leggings		21160103			native				120049000	mod-bonfire					10		ds2:inferred	DS2 version of Havel's Leggings: same-named armour is each game's own item (Michael 2026-11-08); was havels-leggings
+havels-leggings-ds3	armor	legs	shared	Havel's Leggings			75003000			native										0	ds3:rule	DS3 version of Havel's Leggings: same-named armour is each game's own item (Michael 2026-11-08); was havels-leggings
+brass-helm-dsr	armor	head	shared	Brass Helm	450000			native										10			dsr:inferred	DSR version of Brass Helm: same-named armour is each game's own item (Michael 2026-11-08); was brass-helm
+brass-helm-ds3	armor	head	shared	Brass Helm			84000000			native										0	ds3:rule	DS3 version of Brass Helm: same-named armour is each game's own item (Michael 2026-11-08); was brass-helm
+brass-armor-dsr	armor	chest	shared	Brass Armor	451000			native										10			dsr:inferred	DSR version of Brass Armor: same-named armour is each game's own item (Michael 2026-11-08); was brass-armor
+brass-armor-ds3	armor	chest	shared	Brass Armor			84001000			native										0	ds3:rule	DS3 version of Brass Armor: same-named armour is each game's own item (Michael 2026-11-08); was brass-armor
+brass-gauntlets-dsr	armor	hands	shared	Brass Gauntlets	452000			native										10			dsr:inferred	DSR version of Brass Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was brass-gauntlets
+brass-gauntlets-ds3	armor	hands	shared	Brass Gauntlets			84002000			native										0	ds3:rule	DS3 version of Brass Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was brass-gauntlets
+brass-leggings-dsr	armor	legs	shared	Brass Leggings	453000			native										10			dsr:inferred	DSR version of Brass Leggings: same-named armour is each game's own item (Michael 2026-11-08); was brass-leggings
+brass-leggings-ds3	armor	legs	shared	Brass Leggings			84003000			native										0	ds3:rule	DS3 version of Brass Leggings: same-named armour is each game's own item (Michael 2026-11-08); was brass-leggings
 gold-hemmed-black-hood	armor	head	shared	Gold-Hemmed Black Hood	460000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 gold-hemmed-black-cloak	armor	chest	shared	Gold-Hemmed Black Cloak	461000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 gold-hemmed-black-gloves	armor	hands	shared	Gold-Hemmed Black Gloves	462000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -363,13 +507,19 @@ golem-helm	armor	head	shared	Golem Helm	470000			native										10			dsr:inferr
 golem-armor	armor	chest	shared	Golem Armor	471000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 golem-gauntlets	armor	hands	shared	Golem Gauntlets	472000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 golem-leggings	armor	legs	shared	Golem Leggings	473000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-hollow-soldier-helm	armor	head	shared	Hollow Soldier Helm	480000	22020100		native	vanilla-same-item				120129000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-hollow-soldier-armor	armor	chest	shared	Hollow Soldier Armor	481000	22020101		native	vanilla-same-item				120130000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+hollow-soldier-helm-dsr	armor	head	shared	Hollow Soldier Helm	480000			native										10			dsr:inferred	DSR version of Hollow Soldier Helm: same-named armour is each game's own item (Michael 2026-11-08); was hollow-soldier-helm
+hollow-soldier-helm-ds2	armor	head	shared	Hollow Soldier Helm		22020100			native				120129000	mod-bonfire					10		ds2:inferred	DS2 version of Hollow Soldier Helm: same-named armour is each game's own item (Michael 2026-11-08); was hollow-soldier-helm
+hollow-soldier-armor-dsr	armor	chest	shared	Hollow Soldier Armor	481000			native										10			dsr:inferred	DSR version of Hollow Soldier Armor: same-named armour is each game's own item (Michael 2026-11-08); was hollow-soldier-armor
+hollow-soldier-armor-ds2	armor	chest	shared	Hollow Soldier Armor		22020101			native				120130000	mod-bonfire					10		ds2:inferred	DS2 version of Hollow Soldier Armor: same-named armour is each game's own item (Michael 2026-11-08); was hollow-soldier-armor
 hollow-soldier-waistcloth	armor	legs	shared	Hollow Soldier Waistcloth	483000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-steel-helm	armor	head	shared	Steel Helm	490000	22220100		native	vanilla-same-item				120172000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-steel-armor	armor	chest	shared	Steel Armor	491000	22220101		native	vanilla-same-item				120173000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-steel-gauntlets	armor	hands	shared	Steel Gauntlets	492000	22220102		native	vanilla-same-item				120174000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
-steel-leggings	armor	legs	shared	Steel Leggings	493000	22220103		native	vanilla-same-item				120175000	mod-bonfire				10	10		dsr:inferred ds2:inferred	
+steel-helm-dsr	armor	head	shared	Steel Helm	490000			native										10			dsr:inferred	DSR version of Steel Helm: same-named armour is each game's own item (Michael 2026-11-08); was steel-helm
+steel-helm-ds2	armor	head	shared	Steel Helm		22220100			native				120172000	mod-bonfire					10		ds2:inferred	DS2 version of Steel Helm: same-named armour is each game's own item (Michael 2026-11-08); was steel-helm
+steel-armor-dsr	armor	chest	shared	Steel Armor	491000			native										10			dsr:inferred	DSR version of Steel Armor: same-named armour is each game's own item (Michael 2026-11-08); was steel-armor
+steel-armor-ds2	armor	chest	shared	Steel Armor		22220101			native				120173000	mod-bonfire					10		ds2:inferred	DS2 version of Steel Armor: same-named armour is each game's own item (Michael 2026-11-08); was steel-armor
+steel-gauntlets-dsr	armor	hands	shared	Steel Gauntlets	492000			native										10			dsr:inferred	DSR version of Steel Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was steel-gauntlets
+steel-gauntlets-ds2	armor	hands	shared	Steel Gauntlets		22220102			native				120174000	mod-bonfire					10		ds2:inferred	DS2 version of Steel Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was steel-gauntlets
+steel-leggings-dsr	armor	legs	shared	Steel Leggings	493000			native										10			dsr:inferred	DSR version of Steel Leggings: same-named armour is each game's own item (Michael 2026-11-08); was steel-leggings
+steel-leggings-ds2	armor	legs	shared	Steel Leggings		22220103			native				120175000	mod-bonfire					10		ds2:inferred	DS2 version of Steel Leggings: same-named armour is each game's own item (Michael 2026-11-08); was steel-leggings
 hollow-thiefs-hood	armor	head	shared	Hollow Thief's Hood	500000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 hollow-thiefs-leather-armor	armor	chest	shared	Hollow Thief's Leather Armor	501000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 hollow-thiefs-tights	armor	legs	shared	Hollow Thief's Tights	503000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -393,7 +543,9 @@ robe-of-the-great-lord	armor	chest	shared	Robe of the Great Lord	551000			native
 bracelet-of-the-great-lord	armor	hands	shared	Bracelet of the Great Lord	552000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 anklet-of-the-great-lord	armor	legs	shared	Anklet of the Great Lord	553000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 sack	armor	head	shared	Sack	560000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-symbol-of-avarice	armor	head	shared	Symbol of Avarice	570000	21710100	78500000	native	vanilla-same-item	name-match			120128000	mod-bonfire				10	10	0	dsr:inferred ds2:inferred ds3:rule	DS1 -> DS3 chained through DS2
+symbol-of-avarice-dsr	armor	head	shared	Symbol of Avarice	570000			native										10			dsr:inferred	DSR version of Symbol of Avarice: same-named armour is each game's own item (Michael 2026-11-08); was symbol-of-avarice
+symbol-of-avarice-ds2	armor	head	shared	Symbol of Avarice		21710100			native				120128000	mod-bonfire					10		ds2:inferred	DS2 version of Symbol of Avarice: same-named armour is each game's own item (Michael 2026-11-08); was symbol-of-avarice
+symbol-of-avarice-ds3	armor	head	shared	Symbol of Avarice			78500000			native										0	ds3:rule	DS3 version of Symbol of Avarice: same-named armour is each game's own item (Michael 2026-11-08); was symbol-of-avarice
 royal-helm	armor	head	shared	Royal Helm	580000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mask-of-the-father	armor	head	shared	Mask of the Father	590000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 mask-of-the-mother	armor	head	shared	Mask of the Mother	600000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
@@ -434,10 +586,14 @@ no-travel-gear-head	armor	head	shared	No Travel Gear / Head	950000			native					
 no-travel-gear-body	armor	chest	shared	No Travel Gear / Body	951000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 no-travel-gear-arms	armor	hands	shared	No Travel Gear / Arms	952000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 no-travel-gear-legs	armor	legs	shared	No Travel Gear / Legs	953000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-dragon-head	armor	head	shared	Dragon Head	1000000		1000000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-dragon-body	armor	chest	shared	Dragon Body	1001000		1001000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-dragon-arms	armor	hands	shared	Dragon Arms	1002000		1002000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
-dragon-legs	armor	legs	shared	Dragon Legs	1003000		1003000	native		name-match								10		0	dsr:inferred ds3:rule	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
+dragon-head-dsr	armor	head	shared	Dragon Head	1000000			native										10			dsr:inferred	DSR version of Dragon Head: same-named armour is each game's own item (Michael 2026-11-08); was dragon-head
+dragon-head-ds3	armor	head	shared	Dragon Head			1000000			native										0	ds3:rule	DS3 version of Dragon Head: same-named armour is each game's own item (Michael 2026-11-08); was dragon-head
+dragon-body-dsr	armor	chest	shared	Dragon Body	1001000			native										10			dsr:inferred	DSR version of Dragon Body: same-named armour is each game's own item (Michael 2026-11-08); was dragon-body
+dragon-body-ds3	armor	chest	shared	Dragon Body			1001000			native										0	ds3:rule	DS3 version of Dragon Body: same-named armour is each game's own item (Michael 2026-11-08); was dragon-body
+dragon-arms-dsr	armor	hands	shared	Dragon Arms	1002000			native										10			dsr:inferred	DSR version of Dragon Arms: same-named armour is each game's own item (Michael 2026-11-08); was dragon-arms
+dragon-arms-ds3	armor	hands	shared	Dragon Arms			1002000			native										0	ds3:rule	DS3 version of Dragon Arms: same-named armour is each game's own item (Michael 2026-11-08); was dragon-arms
+dragon-legs-dsr	armor	legs	shared	Dragon Legs	1003000			native										10			dsr:inferred	DSR version of Dragon Legs: same-named armour is each game's own item (Michael 2026-11-08); was dragon-legs
+dragon-legs-ds3	armor	legs	shared	Dragon Legs			1003000			native										0	ds3:rule	DS3 version of Dragon Legs: same-named armour is each game's own item (Michael 2026-11-08); was dragon-legs
 egg	armor	head	shared	Egg	1010000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 egg-final-stage	armor	head	shared	Egg - Final Stage	1020000			native										10			dsr:inferred	in DS2 only with Echoes of Lordran; its Echoes id is unknown (no table in the repo)
 soul-arrow	spell		shared	Soul Arrow	3000	31010000	1300000	native	vanilla-same-item	name-match								0	0	0		DS1 -> DS3 chained through DS2
@@ -807,10 +963,14 @@ moon-hat	armor	head	shared	Moon Hat		21230100			native				120054000	mod-bonfire	
 astrologists-robe	armor	chest	shared	Astrologist's Robe		21230101			native				120055000	mod-bonfire					10		ds2:inferred	
 astrologists-gauntlets	armor	hands	shared	Astrologist's Gauntlets		21230102			native				120056000	mod-bonfire					10		ds2:inferred	
 astrologists-bottoms	armor	legs	shared	Astrologist's Bottoms		21230103			native				120057000	mod-bonfire					10		ds2:inferred	
-faraam-helm	armor	head	shared	Faraam Helm		21320100	73000000		native	name-match			120058000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-faraam-armor	armor	chest	shared	Faraam Armor		21320101	73001000		native	name-match			120059000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-faraam-gauntlets	armor	hands	shared	Faraam Gauntlets		21320102	73002000		native	name-match			120060000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-faraam-boots	armor	legs	shared	Faraam Boots		21320103	73003000		native	name-match			120061000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+faraam-helm-ds2	armor	head	shared	Faraam Helm		21320100			native				120058000	mod-bonfire					10		ds2:inferred	DS2 version of Faraam Helm: same-named armour is each game's own item (Michael 2026-11-08); was faraam-helm
+faraam-helm-ds3	armor	head	shared	Faraam Helm			73000000			native										0	ds3:rule	DS3 version of Faraam Helm: same-named armour is each game's own item (Michael 2026-11-08); was faraam-helm
+faraam-armor-ds2	armor	chest	shared	Faraam Armor		21320101			native				120059000	mod-bonfire					10		ds2:inferred	DS2 version of Faraam Armor: same-named armour is each game's own item (Michael 2026-11-08); was faraam-armor
+faraam-armor-ds3	armor	chest	shared	Faraam Armor			73001000			native										0	ds3:rule	DS3 version of Faraam Armor: same-named armour is each game's own item (Michael 2026-11-08); was faraam-armor
+faraam-gauntlets-ds2	armor	hands	shared	Faraam Gauntlets		21320102			native				120060000	mod-bonfire					10		ds2:inferred	DS2 version of Faraam Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was faraam-gauntlets
+faraam-gauntlets-ds3	armor	hands	shared	Faraam Gauntlets			73002000			native										0	ds3:rule	DS3 version of Faraam Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was faraam-gauntlets
+faraam-boots-ds2	armor	legs	shared	Faraam Boots		21320103			native				120061000	mod-bonfire					10		ds2:inferred	DS2 version of Faraam Boots: same-named armour is each game's own item (Michael 2026-11-08); was faraam-boots
+faraam-boots-ds3	armor	legs	shared	Faraam Boots			73003000			native										0	ds3:rule	DS3 version of Faraam Boots: same-named armour is each game's own item (Michael 2026-11-08); was faraam-boots
 black-dragon-helm	armor	head	shared	Black Dragon Helm		21330100			native				120062000	mod-bonfire					10		ds2:inferred	
 black-dragon-armor	armor	chest	shared	Black Dragon Armor		21330101			native				120063000	mod-bonfire					10		ds2:inferred	
 black-dragon-gauntlets	armor	hands	shared	Black Dragon Gauntlets		21330102			native				120064000	mod-bonfire					10		ds2:inferred	
@@ -835,20 +995,31 @@ moon-butterfly-hat	armor	head	shared	Moon Butterfly Hat		21470100			native				12
 moon-butterfly-wings	armor	chest	shared	Moon Butterfly Wings		21470101			native				120095000	mod-bonfire					10		ds2:inferred	
 moon-butterfly-cuffs	armor	hands	shared	Moon Butterfly Cuffs		21470102			native				120096000	mod-bonfire					10		ds2:inferred	
 moon-butterfly-skirt	armor	legs	shared	Moon Butterfly Skirt		21470103			native				120097000	mod-bonfire					10		ds2:inferred	
-alva-helm	armor	head	shared	Alva Helm		21490100	80000000		native	name-match			120102000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-alva-armor	armor	chest	shared	Alva Armor		21490101	80001000		native	name-match			120103000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-alva-gauntlets	armor	hands	shared	Alva Gauntlets		21490102	80002000		native	name-match			120104000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-alva-leggings	armor	legs	shared	Alva Leggings		21490103	80003000		native	name-match			120105000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-black-witch-veil	armor	head	shared	Black Witch Veil		21500100	83500000		native	name-match			120106000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+alva-helm-ds2	armor	head	shared	Alva Helm		21490100			native				120102000	mod-bonfire					10		ds2:inferred	DS2 version of Alva Helm: same-named armour is each game's own item (Michael 2026-11-08); was alva-helm
+alva-helm-ds3	armor	head	shared	Alva Helm			80000000			native										0	ds3:rule	DS3 version of Alva Helm: same-named armour is each game's own item (Michael 2026-11-08); was alva-helm
+alva-armor-ds2	armor	chest	shared	Alva Armor		21490101			native				120103000	mod-bonfire					10		ds2:inferred	DS2 version of Alva Armor: same-named armour is each game's own item (Michael 2026-11-08); was alva-armor
+alva-armor-ds3	armor	chest	shared	Alva Armor			80001000			native										0	ds3:rule	DS3 version of Alva Armor: same-named armour is each game's own item (Michael 2026-11-08); was alva-armor
+alva-gauntlets-ds2	armor	hands	shared	Alva Gauntlets		21490102			native				120104000	mod-bonfire					10		ds2:inferred	DS2 version of Alva Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was alva-gauntlets
+alva-gauntlets-ds3	armor	hands	shared	Alva Gauntlets			80002000			native										0	ds3:rule	DS3 version of Alva Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was alva-gauntlets
+alva-leggings-ds2	armor	legs	shared	Alva Leggings		21490103			native				120105000	mod-bonfire					10		ds2:inferred	DS2 version of Alva Leggings: same-named armour is each game's own item (Michael 2026-11-08); was alva-leggings
+alva-leggings-ds3	armor	legs	shared	Alva Leggings			80003000			native										0	ds3:rule	DS3 version of Alva Leggings: same-named armour is each game's own item (Michael 2026-11-08); was alva-leggings
+black-witch-veil-ds2	armor	head	shared	Black Witch Veil		21500100			native				120106000	mod-bonfire					10		ds2:inferred	DS2 version of Black Witch Veil: same-named armour is each game's own item (Michael 2026-11-08); was black-witch-veil
+black-witch-veil-ds3	armor	head	shared	Black Witch Veil			83500000			native										0	ds3:rule	DS3 version of Black Witch Veil: same-named armour is each game's own item (Michael 2026-11-08); was black-witch-veil
 black-witch-robe	armor	chest	shared	Black Witch Robe		21500101			native				120107000	mod-bonfire					10		ds2:inferred	
 black-witch-gloves	armor	hands	shared	Black Witch Gloves		21500102			native				120108000	mod-bonfire					10		ds2:inferred	
-black-witch-trousers	armor	legs	shared	Black Witch Trousers		21500103	82503000		native	name-match			120109000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-black-witch-hat	armor	head	shared	Black Witch Hat		21501100	82500000		native	name-match			120110000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+black-witch-trousers-ds2	armor	legs	shared	Black Witch Trousers		21500103			native				120109000	mod-bonfire					10		ds2:inferred	DS2 version of Black Witch Trousers: same-named armour is each game's own item (Michael 2026-11-08); was black-witch-trousers
+black-witch-trousers-ds3	armor	legs	shared	Black Witch Trousers			82503000			native										0	ds3:rule	DS3 version of Black Witch Trousers: same-named armour is each game's own item (Michael 2026-11-08); was black-witch-trousers
+black-witch-hat-ds2	armor	head	shared	Black Witch Hat		21501100			native				120110000	mod-bonfire					10		ds2:inferred	DS2 version of Black Witch Hat: same-named armour is each game's own item (Michael 2026-11-08); was black-witch-hat
+black-witch-hat-ds3	armor	head	shared	Black Witch Hat			82500000			native										0	ds3:rule	DS3 version of Black Witch Hat: same-named armour is each game's own item (Michael 2026-11-08); was black-witch-hat
 black-witch-domino-mask	armor	head	shared	Black Witch Domino Mask		21502100			native				120111000	mod-bonfire					10		ds2:inferred	
-drakeblood-helm	armor	head	shared	Drakeblood Helm		21600100	88000000		native	name-match			120112000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-drakeblood-armor	armor	chest	shared	Drakeblood Armor		21600101	88001000		native	name-match			120113000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-drakeblood-gauntlets	armor	hands	shared	Drakeblood Gauntlets		21600102	88002000		native	name-match			120114000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-drakeblood-leggings	armor	legs	shared	Drakeblood Leggings		21600103	88003000		native	name-match			120115000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+drakeblood-helm-ds2	armor	head	shared	Drakeblood Helm		21600100			native				120112000	mod-bonfire					10		ds2:inferred	DS2 version of Drakeblood Helm: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-helm
+drakeblood-helm-ds3	armor	head	shared	Drakeblood Helm			88000000			native										0	ds3:rule	DS3 version of Drakeblood Helm: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-helm
+drakeblood-armor-ds2	armor	chest	shared	Drakeblood Armor		21600101			native				120113000	mod-bonfire					10		ds2:inferred	DS2 version of Drakeblood Armor: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-armor
+drakeblood-armor-ds3	armor	chest	shared	Drakeblood Armor			88001000			native										0	ds3:rule	DS3 version of Drakeblood Armor: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-armor
+drakeblood-gauntlets-ds2	armor	hands	shared	Drakeblood Gauntlets		21600102			native				120114000	mod-bonfire					10		ds2:inferred	DS2 version of Drakeblood Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-gauntlets
+drakeblood-gauntlets-ds3	armor	hands	shared	Drakeblood Gauntlets			88002000			native										0	ds3:rule	DS3 version of Drakeblood Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-gauntlets
+drakeblood-leggings-ds2	armor	legs	shared	Drakeblood Leggings		21600103			native				120115000	mod-bonfire					10		ds2:inferred	DS2 version of Drakeblood Leggings: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-leggings
+drakeblood-leggings-ds3	armor	legs	shared	Drakeblood Leggings			88003000			native										0	ds3:rule	DS3 version of Drakeblood Leggings: same-named armour is each game's own item (Michael 2026-11-08); was drakeblood-leggings
 northwarder-hood	armor	head	shared	Northwarder Hood		21610100			native				120116000	mod-bonfire					10		ds2:inferred	
 northwarder-robe	armor	chest	shared	Northwarder Robe		21610101			native				120117000	mod-bonfire					10		ds2:inferred	
 northwarder-manchettes	armor	hands	shared	Northwarder Manchettes		21610102			native				120118000	mod-bonfire					10		ds2:inferred	
@@ -1003,10 +1174,14 @@ dragon-acolyte-robe	armor	chest	shared	Dragon Acolyte Robe		23170101			native			
 dragon-acolyte-gloves	armor	hands	shared	Dragon Acolyte Gloves		23170102			native				120286000	mod-bonfire					10		ds2:inferred	
 dragon-acolyte-boots	armor	legs	shared	Dragon Acolyte Boots		23170103			native				120287000	mod-bonfire					10		ds2:inferred	
 dragon-sage-hood	armor	head	shared	Dragon Sage Hood		23171100			native				120288000	mod-bonfire					10		ds2:inferred	
-ruin-helm	armor	head	shared	Ruin Helm		23250100	80500000		native	name-match			120289000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-ruin-armor	armor	chest	shared	Ruin Armor		23250101	80501000		native	name-match			120290000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-ruin-gauntlets	armor	hands	shared	Ruin Gauntlets		23250102	80502000		native	name-match			120291000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-ruin-leggings	armor	legs	shared	Ruin Leggings		23250103	80503000		native	name-match			120292000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+ruin-helm-ds2	armor	head	shared	Ruin Helm		23250100			native				120289000	mod-bonfire					10		ds2:inferred	DS2 version of Ruin Helm: same-named armour is each game's own item (Michael 2026-11-08); was ruin-helm
+ruin-helm-ds3	armor	head	shared	Ruin Helm			80500000			native										0	ds3:rule	DS3 version of Ruin Helm: same-named armour is each game's own item (Michael 2026-11-08); was ruin-helm
+ruin-armor-ds2	armor	chest	shared	Ruin Armor		23250101			native				120290000	mod-bonfire					10		ds2:inferred	DS2 version of Ruin Armor: same-named armour is each game's own item (Michael 2026-11-08); was ruin-armor
+ruin-armor-ds3	armor	chest	shared	Ruin Armor			80501000			native										0	ds3:rule	DS3 version of Ruin Armor: same-named armour is each game's own item (Michael 2026-11-08); was ruin-armor
+ruin-gauntlets-ds2	armor	hands	shared	Ruin Gauntlets		23250102			native				120291000	mod-bonfire					10		ds2:inferred	DS2 version of Ruin Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was ruin-gauntlets
+ruin-gauntlets-ds3	armor	hands	shared	Ruin Gauntlets			80502000			native										0	ds3:rule	DS3 version of Ruin Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was ruin-gauntlets
+ruin-leggings-ds2	armor	legs	shared	Ruin Leggings		23250103			native				120292000	mod-bonfire					10		ds2:inferred	DS2 version of Ruin Leggings: same-named armour is each game's own item (Michael 2026-11-08); was ruin-leggings
+ruin-leggings-ds3	armor	legs	shared	Ruin Leggings			80503000			native										0	ds3:rule	DS3 version of Ruin Leggings: same-named armour is each game's own item (Michael 2026-11-08); was ruin-leggings
 old-knight-helm	armor	head	shared	Old Knight Helm		23300100			native				120293000	mod-bonfire					10		ds2:inferred	
 old-knight-armor	armor	chest	shared	Old Knight Armor		23300101			native				120294000	mod-bonfire					10		ds2:inferred	
 old-knight-gauntlets	armor	hands	shared	Old Knight Gauntlets		23300102			native				120295000	mod-bonfire					10		ds2:inferred	
@@ -1055,10 +1230,14 @@ dragonrider-helm	armor	head	shared	Dragonrider Helm		26100100			native				120337
 dragonrider-armor	armor	chest	shared	Dragonrider Armor		26100101			native				120338000	mod-bonfire					10		ds2:inferred	
 dragonrider-gauntlets	armor	hands	shared	Dragonrider Gauntlets		26100102			native				120339000	mod-bonfire					10		ds2:inferred	
 dragonrider-leggings	armor	legs	shared	Dragonrider Leggings		26100103			native				120340000	mod-bonfire					10		ds2:inferred	
-executioner-helm	armor	head	shared	Executioner Helm		26180100	27000000		native	name-match			120341000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-executioner-armor	armor	chest	shared	Executioner Armor		26180101	27001000		native	name-match			120342000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-executioner-gauntlets	armor	hands	shared	Executioner Gauntlets		26180102	27002000		native	name-match			120343000	mod-bonfire					10	0	ds2:inferred ds3:rule	
-executioner-leggings	armor	legs	shared	Executioner Leggings		26180103	27003000		native	name-match			120344000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+executioner-helm-ds2	armor	head	shared	Executioner Helm		26180100			native				120341000	mod-bonfire					10		ds2:inferred	DS2 version of Executioner Helm: same-named armour is each game's own item (Michael 2026-11-08); was executioner-helm
+executioner-helm-ds3	armor	head	shared	Executioner Helm			27000000			native										0	ds3:rule	DS3 version of Executioner Helm: same-named armour is each game's own item (Michael 2026-11-08); was executioner-helm
+executioner-armor-ds2	armor	chest	shared	Executioner Armor		26180101			native				120342000	mod-bonfire					10		ds2:inferred	DS2 version of Executioner Armor: same-named armour is each game's own item (Michael 2026-11-08); was executioner-armor
+executioner-armor-ds3	armor	chest	shared	Executioner Armor			27001000			native										0	ds3:rule	DS3 version of Executioner Armor: same-named armour is each game's own item (Michael 2026-11-08); was executioner-armor
+executioner-gauntlets-ds2	armor	hands	shared	Executioner Gauntlets		26180102			native				120343000	mod-bonfire					10		ds2:inferred	DS2 version of Executioner Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was executioner-gauntlets
+executioner-gauntlets-ds3	armor	hands	shared	Executioner Gauntlets			27002000			native										0	ds3:rule	DS3 version of Executioner Gauntlets: same-named armour is each game's own item (Michael 2026-11-08); was executioner-gauntlets
+executioner-leggings-ds2	armor	legs	shared	Executioner Leggings		26180103			native				120344000	mod-bonfire					10		ds2:inferred	DS2 version of Executioner Leggings: same-named armour is each game's own item (Michael 2026-11-08); was executioner-leggings
+executioner-leggings-ds3	armor	legs	shared	Executioner Leggings			27003000			native										0	ds3:rule	DS3 version of Executioner Leggings: same-named armour is each game's own item (Michael 2026-11-08); was executioner-leggings
 penal-mask	armor	head	shared	Penal Mask		26260100			native				120345000	mod-bonfire					10		ds2:inferred	
 penal-straightjacket	armor	chest	shared	Penal Straightjacket		26260101			native				120346000	mod-bonfire					10		ds2:inferred	
 penal-handcuffs	armor	hands	shared	Penal Handcuffs		26260102			native				120347000	mod-bonfire					10		ds2:inferred	
@@ -1109,7 +1288,8 @@ drangleic-helm	armor	head	shared	Drangleic Helm		27240100			native				120391000	
 drangleic-mail	armor	chest	shared	Drangleic Mail		27240101			native				120392000	mod-bonfire					10		ds2:inferred	
 drangleic-gauntlets	armor	hands	shared	Drangleic Gauntlets		27240102			native				120393000	mod-bonfire					10		ds2:inferred	
 drangleic-leggings	armor	legs	shared	Drangleic Leggings		27240103			native				120394000	mod-bonfire					10		ds2:inferred	
-creightons-steel-mask	armor	head	shared	Creighton's Steel Mask		27420100	79000000		native	name-match			120395000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+creightons-steel-mask-ds2	armor	head	shared	Creighton's Steel Mask		27420100			native				120395000	mod-bonfire					10		ds2:inferred	DS2 version of Creighton's Steel Mask: same-named armour is each game's own item (Michael 2026-11-08); was creightons-steel-mask
+creightons-steel-mask-ds3	armor	head	shared	Creighton's Steel Mask			79000000			native										0	ds3:rule	DS3 version of Creighton's Steel Mask: same-named armour is each game's own item (Michael 2026-11-08); was creightons-steel-mask
 creightons-chainmail	armor	chest	shared	Creighton's Chainmail		27420101			native				120396000	mod-bonfire					10		ds2:inferred	
 creightons-chain-gloves	armor	hands	shared	Creighton's Chain Gloves		27420102			native				120397000	mod-bonfire					10		ds2:inferred	
 creightons-chain-leggings	armor	legs	shared	Creighton's Chain Leggings		27420103			native				120398000	mod-bonfire					10		ds2:inferred	
@@ -1120,7 +1300,8 @@ benharts-boots	armor	legs	shared	Benhart's Boots		27430103			native				120402000
 cales-helm	armor	head	shared	Cale's Helm		27510100			native				120407000	mod-bonfire					10		ds2:inferred	
 cales-leather-armor	armor	chest	shared	Cale's Leather Armor		27510101			native				120408000	mod-bonfire					10		ds2:inferred	
 cales-shoes	armor	legs	shared	Cale's Shoes		27510103			native				120409000	mod-bonfire					10		ds2:inferred	
-lucatiels-mask	armor	head	shared	Lucatiel's Mask		27520100	86000000		native	name-match			120410000	mod-bonfire					10	0	ds2:inferred ds3:rule	
+lucatiels-mask-ds2	armor	head	shared	Lucatiel's Mask		27520100			native				120410000	mod-bonfire					10		ds2:inferred	DS2 version of Lucatiel's Mask: same-named armour is each game's own item (Michael 2026-11-08); was lucatiels-mask
+lucatiels-mask-ds3	armor	head	shared	Lucatiel's Mask			86000000			native										0	ds3:rule	DS3 version of Lucatiel's Mask: same-named armour is each game's own item (Michael 2026-11-08); was lucatiels-mask
 lucatiels-vest	armor	chest	shared	Lucatiel's Vest		27520101			native				120411000	mod-bonfire					10		ds2:inferred	
 lucatiels-gloves	armor	hands	shared	Lucatiel's Gloves		27520102			native				120412000	mod-bonfire					10		ds2:inferred	
 lucatiels-trousers	armor	legs	shared	Lucatiel's Trousers		27520103			native				120413000	mod-bonfire					10		ds2:inferred	

@@ -815,3 +815,462 @@ goods.ds3.loretta-s-bone	world.ds3.loretta-s-bone	Loretta's Bone
 goods.ds3.ritual-spear-fragment	world.ds3.ritual-spear-fragment	Ritual Spear Fragment	
 goods.ds3.roster-of-knights	world.ds3.roster-of-knights	Roster of Knights	
 ring.ds2.king-s-ring	world.ds2.king-s-ring	King's Ring	
+catarina-helm@dsr	catarina-helm-dsr	Catarina Helm	
+catarina-helm@ds2	catarina-helm-ds2	Catarina Helm	
+catarina-helm@ds3	catarina-helm-ds3	Catarina Helm	
+catarina-armor@dsr	catarina-armor-dsr	Catarina Armor	
+catarina-armor@ds2	catarina-armor-ds2	Catarina Armor	
+catarina-armor@ds3	catarina-armor-ds3	Catarina Armor	
+catarina-gauntlets@dsr	catarina-gauntlets-dsr	Catarina Gauntlets	
+catarina-gauntlets@ds2	catarina-gauntlets-ds2	Catarina Gauntlets	
+catarina-gauntlets@ds3	catarina-gauntlets-ds3	Catarina Gauntlets	
+catarina-leggings@dsr	catarina-leggings-dsr	Catarina Leggings	
+catarina-leggings@ds2	catarina-leggings-ds2	Catarina Leggings	
+catarina-leggings@ds3	catarina-leggings-ds3	Catarina Leggings	
+dark-mask@dsr	dark-mask-dsr	Dark Mask	
+dark-mask@ds2	dark-mask-ds2	Dark Mask	
+dark-mask@ds3	dark-mask-ds3	Dark Mask	
+dark-armor@dsr	dark-armor-dsr	Dark Armor	
+dark-armor@ds2	dark-armor-ds2	Dark Armor	
+dark-armor@ds3	dark-armor-ds3	Dark Armor	
+dark-gauntlets@dsr	dark-gauntlets-dsr	Dark Gauntlets	
+dark-gauntlets@ds2	dark-gauntlets-ds2	Dark Gauntlets	
+dark-gauntlets@ds3	dark-gauntlets-ds3	Dark Gauntlets	
+dark-leggings@dsr	dark-leggings-dsr	Dark Leggings	
+dark-leggings@ds2	dark-leggings-ds2	Dark Leggings	
+dark-leggings@ds3	dark-leggings-ds3	Dark Leggings	
+brigand-hood@dsr	brigand-hood-dsr	Brigand Hood	
+brigand-hood@ds2	brigand-hood-ds2	Brigand Hood	
+brigand-hood@ds3	brigand-hood-ds3	Brigand Hood	
+brigand-armor@dsr	brigand-armor-dsr	Brigand Armor	
+brigand-armor@ds2	brigand-armor-ds2	Brigand Armor	
+brigand-armor@ds3	brigand-armor-ds3	Brigand Armor	
+brigand-gauntlets@dsr	brigand-gauntlets-dsr	Brigand Gauntlets	
+brigand-gauntlets@ds2	brigand-gauntlets-ds2	Brigand Gauntlets	
+brigand-gauntlets@ds3	brigand-gauntlets-ds3	Brigand Gauntlets	
+brigand-trousers@dsr	brigand-trousers-dsr	Brigand Trousers	
+brigand-trousers@ds2	brigand-trousers-ds2	Brigand Trousers	
+brigand-trousers@ds3	brigand-trousers-ds3	Brigand Trousers	
+shadow-mask@dsr	shadow-mask-dsr	Shadow Mask	
+shadow-mask@ds2	shadow-mask-ds2	Shadow Mask	
+shadow-mask@ds3	shadow-mask-ds3	Shadow Mask	
+shadow-garb@dsr	shadow-garb-dsr	Shadow Garb	
+shadow-garb@ds3	shadow-garb-ds3	Shadow Garb	
+shadow-gauntlets@dsr	shadow-gauntlets-dsr	Shadow Gauntlets	
+shadow-gauntlets@ds2	shadow-gauntlets-ds2	Shadow Gauntlets	
+shadow-gauntlets@ds3	shadow-gauntlets-ds3	Shadow Gauntlets	
+shadow-leggings@dsr	shadow-leggings-dsr	Shadow Leggings	
+shadow-leggings@ds2	shadow-leggings-ds2	Shadow Leggings	
+shadow-leggings@ds3	shadow-leggings-ds3	Shadow Leggings	
+black-iron-helm@dsr	black-iron-helm-dsr	Black Iron Helm	
+black-iron-helm@ds3	black-iron-helm-ds3	Black Iron Helm	
+black-iron-armor@dsr	black-iron-armor-dsr	Black Iron Armor	
+black-iron-armor@ds3	black-iron-armor-ds3	Black Iron Armor	
+black-iron-gauntlets@dsr	black-iron-gauntlets-dsr	Black Iron Gauntlets	
+black-iron-gauntlets@ds3	black-iron-gauntlets-ds3	Black Iron Gauntlets	
+black-iron-leggings@dsr	black-iron-leggings-dsr	Black Iron Leggings	
+black-iron-leggings@ds3	black-iron-leggings-ds3	Black Iron Leggings	
+smoughs-helm@dsr	smoughs-helm-dsr	Smough's Helm	
+smoughs-helm@ds3	smoughs-helm-ds3	Smough's Helm	
+smoughs-armor@dsr	smoughs-armor-dsr	Smough's Armor	
+smoughs-armor@ds3	smoughs-armor-ds3	Smough's Armor	
+smoughs-gauntlets@dsr	smoughs-gauntlets-dsr	Smough's Gauntlets	
+smoughs-gauntlets@ds3	smoughs-gauntlets-ds3	Smough's Gauntlets	
+smoughs-leggings@dsr	smoughs-leggings-dsr	Smough's Leggings	
+smoughs-leggings@ds3	smoughs-leggings-ds3	Smough's Leggings	
+helm-of-favor@dsr	helm-of-favor-dsr	Helm of Favor	
+helm-of-favor@ds3	helm-of-favor-ds3	Helm of Favor	
+embraced-armor-of-favor@dsr	embraced-armor-of-favor-dsr	Embraced Armor of Favor	
+embraced-armor-of-favor@ds3	embraced-armor-of-favor-ds3	Embraced Armor of Favor	
+gauntlets-of-favor@dsr	gauntlets-of-favor-dsr	Gauntlets of Favor	
+gauntlets-of-favor@ds3	gauntlets-of-favor-ds3	Gauntlets of Favor	
+leggings-of-favor@dsr	leggings-of-favor-dsr	Leggings of Favor	
+leggings-of-favor@ds3	leggings-of-favor-ds3	Leggings of Favor	
+iron-helm@dsr	iron-helm-dsr	Iron Helm	
+iron-helm@ds3	iron-helm-ds3	Iron Helm	
+armor-of-the-sun@dsr	armor-of-the-sun-dsr	Armor of the Sun	
+armor-of-the-sun@ds3	armor-of-the-sun-ds3	Armor of the Sun	
+iron-leggings@dsr	iron-leggings-dsr	Iron Leggings	
+iron-leggings@ds3	iron-leggings-ds3	Iron Leggings	
+chain-helm@dsr	chain-helm-dsr	Chain Helm	
+chain-helm@ds3	chain-helm-ds3	Chain Helm	
+chain-armor@dsr	chain-armor-dsr	Chain Armor	
+chain-armor@ds3	chain-armor-ds3	Chain Armor	
+leather-gauntlets@dsr	leather-gauntlets-dsr	Leather Gauntlets	
+leather-gauntlets@ds3	leather-gauntlets-ds3	Leather Gauntlets	
+chain-leggings@dsr	chain-leggings-dsr	Chain Leggings	
+chain-leggings@ds3	chain-leggings-ds3	Chain Leggings	
+helm-of-thorns@dsr	helm-of-thorns-dsr	Helm of Thorns	
+helm-of-thorns@ds3	helm-of-thorns-ds3	Helm of Thorns	
+armor-of-thorns@dsr	armor-of-thorns-dsr	Armor of Thorns	
+armor-of-thorns@ds3	armor-of-thorns-ds3	Armor of Thorns	
+gauntlets-of-thorns@dsr	gauntlets-of-thorns-dsr	Gauntlets of Thorns	
+gauntlets-of-thorns@ds3	gauntlets-of-thorns-ds3	Gauntlets of Thorns	
+leggings-of-thorns@dsr	leggings-of-thorns-dsr	Leggings of Thorns	
+leggings-of-thorns@ds3	leggings-of-thorns-ds3	Leggings of Thorns	
+standard-helm@dsr	standard-helm-dsr	Standard Helm	
+standard-helm@ds2	standard-helm-ds2	Standard Helm	
+standard-helm@ds3	standard-helm-ds3	Standard Helm	
+hard-leather-armor@dsr	hard-leather-armor-dsr	Hard Leather Armor	
+hard-leather-armor@ds2	hard-leather-armor-ds2	Hard Leather Armor	
+hard-leather-armor@ds3	hard-leather-armor-ds3	Hard Leather Armor	
+hard-leather-gauntlets@dsr	hard-leather-gauntlets-dsr	Hard Leather Gauntlets	
+hard-leather-gauntlets@ds2	hard-leather-gauntlets-ds2	Hard Leather Gauntlets	
+hard-leather-gauntlets@ds3	hard-leather-gauntlets-ds3	Hard Leather Gauntlets	
+hard-leather-boots@dsr	hard-leather-boots-dsr	Hard Leather Boots	
+hard-leather-boots@ds2	hard-leather-boots-ds2	Hard Leather Boots	
+hard-leather-boots@ds3	hard-leather-boots-ds3	Hard Leather Boots	
+tattered-cloth-hood@dsr	tattered-cloth-hood-dsr	Tattered Cloth Hood	
+tattered-cloth-hood@ds2	tattered-cloth-hood-ds2	Tattered Cloth Hood	
+tattered-cloth-robe@dsr	tattered-cloth-robe-dsr	Tattered Cloth Robe	
+tattered-cloth-robe@ds2	tattered-cloth-robe-ds2	Tattered Cloth Robe	
+heavy-boots@dsr	heavy-boots-dsr	Heavy Boots	
+heavy-boots@ds2	heavy-boots-ds2	Heavy Boots	
+phariss-hat@dsr	phariss-hat-dsr	Pharis's Hat	
+phariss-hat@ds3	phariss-hat-ds3	Pharis's Hat	
+leather-armor@dsr	leather-armor-dsr	Leather Armor	
+leather-armor@ds2	leather-armor-ds2	Leather Armor	
+leather-armor@ds3	leather-armor-ds3	Leather Armor	
+leather-gloves@dsr	leather-gloves-dsr	Leather Gloves	
+leather-gloves@ds2	leather-gloves-ds2	Leather Gloves	
+leather-gloves@ds3	leather-gloves-ds3	Leather Gloves	
+leather-boots@dsr	leather-boots-dsr	Leather Boots	
+leather-boots@ds2	leather-boots-ds2	Leather Boots	
+leather-boots@ds3	leather-boots-ds3	Leather Boots	
+painting-guardian-hood@dsr	painting-guardian-hood-dsr	Painting Guardian Hood	
+painting-guardian-hood@ds3	painting-guardian-hood-ds3	Painting Guardian Hood	
+painting-guardian-gloves@dsr	painting-guardian-gloves-dsr	Painting Guardian Gloves	
+painting-guardian-gloves@ds3	painting-guardian-gloves-ds3	Painting Guardian Gloves	
+painting-guardian-waistcloth@dsr	painting-guardian-waistcloth-dsr	Painting Guardian Waistcloth	
+painting-guardian-waistcloth@ds3	painting-guardian-waistcloth-ds3	Painting Guardian Waistcloth	
+eastern-helm@dsr	eastern-helm-dsr	Eastern Helm	
+eastern-helm@ds3	eastern-helm-ds3	Eastern Helm	
+eastern-armor@dsr	eastern-armor-dsr	Eastern Armor	
+eastern-armor@ds3	eastern-armor-ds3	Eastern Armor	
+eastern-gauntlets@dsr	eastern-gauntlets-dsr	Eastern Gauntlets	
+eastern-gauntlets@ds3	eastern-gauntlets-ds3	Eastern Gauntlets	
+eastern-leggings@dsr	eastern-leggings-dsr	Eastern Leggings	
+eastern-leggings@ds3	eastern-leggings-ds3	Eastern Leggings	
+xanthous-crown@dsr	xanthous-crown-dsr	Xanthous Crown	
+xanthous-crown@ds2	xanthous-crown-ds2	Xanthous Crown	
+xanthous-crown@ds3	xanthous-crown-ds3	Xanthous Crown	
+xanthous-overcoat@dsr	xanthous-overcoat-dsr	Xanthous Overcoat	
+xanthous-overcoat@ds2	xanthous-overcoat-ds2	Xanthous Overcoat	
+xanthous-overcoat@ds3	xanthous-overcoat-ds3	Xanthous Overcoat	
+xanthous-gloves@dsr	xanthous-gloves-dsr	Xanthous Gloves	
+xanthous-gloves@ds2	xanthous-gloves-ds2	Xanthous Gloves	
+xanthous-gloves@ds3	xanthous-gloves-ds3	Xanthous Gloves	
+xanthous-waistcloth@dsr	xanthous-waistcloth-dsr	Xanthous Waistcloth	
+xanthous-waistcloth@ds2	xanthous-waistcloth-ds2	Xanthous Waistcloth	
+thief-mask@dsr	thief-mask-dsr	Thief Mask	
+thief-mask@ds2	thief-mask-ds2	Thief Mask	
+thief-mask@ds3	thief-mask-ds3	Thief Mask	
+black-leather-armor@dsr	black-leather-armor-dsr	Black Leather Armor	
+black-leather-armor@ds2	black-leather-armor-ds2	Black Leather Armor	
+black-leather-armor@ds3	black-leather-armor-ds3	Black Leather Armor	
+black-leather-gloves@dsr	black-leather-gloves-dsr	Black Leather Gloves	
+black-leather-gloves@ds2	black-leather-gloves-ds2	Black Leather Gloves	
+black-leather-gloves@ds3	black-leather-gloves-ds3	Black Leather Gloves	
+black-leather-boots@dsr	black-leather-boots-dsr	Black Leather Boots	
+black-leather-boots@ds2	black-leather-boots-ds2	Black Leather Boots	
+black-leather-boots@ds3	black-leather-boots-ds3	Black Leather Boots	
+black-knight-helm@dsr	black-knight-helm-dsr	Black Knight Helm	
+black-knight-helm@ds3	black-knight-helm-ds3	Black Knight Helm	
+black-knight-armor@dsr	black-knight-armor-dsr	Black Knight Armor	
+black-knight-armor@ds3	black-knight-armor-ds3	Black Knight Armor	
+black-knight-gauntlets@dsr	black-knight-gauntlets-dsr	Black Knight Gauntlets	
+black-knight-gauntlets@ds3	black-knight-gauntlets-ds3	Black Knight Gauntlets	
+black-knight-leggings@dsr	black-knight-leggings-dsr	Black Knight Leggings	
+black-knight-leggings@ds3	black-knight-leggings-ds3	Black Knight Leggings	
+crown-of-dusk@dsr	crown-of-dusk-dsr	Crown of Dusk	
+crown-of-dusk@ds3	crown-of-dusk-ds3	Crown of Dusk	
+antiquated-dress@dsr	antiquated-dress-dsr	Antiquated Dress	
+antiquated-dress@ds3	antiquated-dress-ds3	Antiquated Dress	
+antiquated-gloves@dsr	antiquated-gloves-dsr	Antiquated Gloves	
+antiquated-gloves@ds3	antiquated-gloves-ds3	Antiquated Gloves	
+antiquated-skirt@dsr	antiquated-skirt-dsr	Antiquated Skirt	
+antiquated-skirt@ds3	antiquated-skirt-ds3	Antiquated Skirt	
+elite-knight-helm@dsr	elite-knight-helm-dsr	Elite Knight Helm	
+elite-knight-helm@ds2	elite-knight-helm-ds2	Elite Knight Helm	
+elite-knight-helm@ds3	elite-knight-helm-ds3	Elite Knight Helm	
+elite-knight-armor@dsr	elite-knight-armor-dsr	Elite Knight Armor	
+elite-knight-armor@ds2	elite-knight-armor-ds2	Elite Knight Armor	
+elite-knight-armor@ds3	elite-knight-armor-ds3	Elite Knight Armor	
+elite-knight-gauntlets@dsr	elite-knight-gauntlets-dsr	Elite Knight Gauntlets	
+elite-knight-gauntlets@ds2	elite-knight-gauntlets-ds2	Elite Knight Gauntlets	
+elite-knight-gauntlets@ds3	elite-knight-gauntlets-ds3	Elite Knight Gauntlets	
+elite-knight-leggings@dsr	elite-knight-leggings-dsr	Elite Knight Leggings	
+elite-knight-leggings@ds2	elite-knight-leggings-ds2	Elite Knight Leggings	
+elite-knight-leggings@ds3	elite-knight-leggings-ds3	Elite Knight Leggings	
+wanderer-hood@dsr	wanderer-hood-dsr	Wanderer Hood	
+wanderer-hood@ds2	wanderer-hood-ds2	Wanderer Hood	
+wanderer-coat@dsr	wanderer-coat-dsr	Wanderer Coat	
+wanderer-coat@ds2	wanderer-coat-ds2	Wanderer Coat	
+wanderer-boots@dsr	wanderer-boots-dsr	Wanderer Boots	
+wanderer-boots@ds2	wanderer-boots-ds2	Wanderer Boots	
+knight-helm@dsr	knight-helm-dsr	Knight Helm	
+knight-helm@ds2	knight-helm-ds2	Knight Helm	
+knight-helm@ds3	knight-helm-ds3	Knight Helm	
+knight-armor@dsr	knight-armor-dsr	Knight Armor	
+knight-armor@ds2	knight-armor-ds2	Knight Armor	
+knight-armor@ds3	knight-armor-ds3	Knight Armor	
+knight-gauntlets@dsr	knight-gauntlets-dsr	Knight Gauntlets	
+knight-gauntlets@ds2	knight-gauntlets-ds2	Knight Gauntlets	
+knight-gauntlets@ds3	knight-gauntlets-ds3	Knight Gauntlets	
+knight-leggings@dsr	knight-leggings-dsr	Knight Leggings	
+knight-leggings@ds2	knight-leggings-ds2	Knight Leggings	
+knight-leggings@ds3	knight-leggings-ds3	Knight Leggings	
+dingy-hood@dsr	dingy-hood-dsr	Dingy Hood	
+dingy-hood@ds2	dingy-hood-ds2	Dingy Hood	
+dingy-robe@dsr	dingy-robe-dsr	Dingy Robe	
+dingy-robe@ds2	dingy-robe-ds2	Dingy Robe	
+blood-stained-skirt@dsr	blood-stained-skirt-dsr	Blood-Stained Skirt	
+blood-stained-skirt@ds2	blood-stained-skirt-ds2	Blood-Stained Skirt	
+maiden-hood@dsr	maiden-hood-dsr	Maiden Hood	
+maiden-hood@ds3	maiden-hood-ds3	Maiden Hood	
+maiden-robe@dsr	maiden-robe-dsr	Maiden Robe	
+maiden-robe@ds3	maiden-robe-ds3	Maiden Robe	
+maiden-gloves@dsr	maiden-gloves-dsr	Maiden Gloves	
+maiden-gloves@ds3	maiden-gloves-ds3	Maiden Gloves	
+maiden-skirt@dsr	maiden-skirt-dsr	Maiden Skirt	
+maiden-skirt@ds3	maiden-skirt-ds3	Maiden Skirt	
+silver-knight-helm@dsr	silver-knight-helm-dsr	Silver Knight Helm	
+silver-knight-helm@ds3	silver-knight-helm-ds3	Silver Knight Helm	
+silver-knight-armor@dsr	silver-knight-armor-dsr	Silver Knight Armor	
+silver-knight-armor@ds3	silver-knight-armor-ds3	Silver Knight Armor	
+silver-knight-gauntlets@dsr	silver-knight-gauntlets-dsr	Silver Knight Gauntlets	
+silver-knight-gauntlets@ds3	silver-knight-gauntlets-ds3	Silver Knight Gauntlets	
+silver-knight-leggings@dsr	silver-knight-leggings-dsr	Silver Knight Leggings	
+silver-knight-leggings@ds3	silver-knight-leggings-ds3	Silver Knight Leggings	
+havels-helm@dsr	havels-helm-dsr	Havel's Helm	
+havels-helm@ds2	havels-helm-ds2	Havel's Helm	
+havels-helm@ds3	havels-helm-ds3	Havel's Helm	
+havels-armor@dsr	havels-armor-dsr	Havel's Armor	
+havels-armor@ds2	havels-armor-ds2	Havel's Armor	
+havels-armor@ds3	havels-armor-ds3	Havel's Armor	
+havels-gauntlets@dsr	havels-gauntlets-dsr	Havel's Gauntlets	
+havels-gauntlets@ds2	havels-gauntlets-ds2	Havel's Gauntlets	
+havels-gauntlets@ds3	havels-gauntlets-ds3	Havel's Gauntlets	
+havels-leggings@dsr	havels-leggings-dsr	Havel's Leggings	
+havels-leggings@ds2	havels-leggings-ds2	Havel's Leggings	
+havels-leggings@ds3	havels-leggings-ds3	Havel's Leggings	
+brass-helm@dsr	brass-helm-dsr	Brass Helm	
+brass-helm@ds3	brass-helm-ds3	Brass Helm	
+brass-armor@dsr	brass-armor-dsr	Brass Armor	
+brass-armor@ds3	brass-armor-ds3	Brass Armor	
+brass-gauntlets@dsr	brass-gauntlets-dsr	Brass Gauntlets	
+brass-gauntlets@ds3	brass-gauntlets-ds3	Brass Gauntlets	
+brass-leggings@dsr	brass-leggings-dsr	Brass Leggings	
+brass-leggings@ds3	brass-leggings-ds3	Brass Leggings	
+hollow-soldier-helm@dsr	hollow-soldier-helm-dsr	Hollow Soldier Helm	
+hollow-soldier-helm@ds2	hollow-soldier-helm-ds2	Hollow Soldier Helm	
+hollow-soldier-armor@dsr	hollow-soldier-armor-dsr	Hollow Soldier Armor	
+hollow-soldier-armor@ds2	hollow-soldier-armor-ds2	Hollow Soldier Armor	
+steel-helm@dsr	steel-helm-dsr	Steel Helm	
+steel-helm@ds2	steel-helm-ds2	Steel Helm	
+steel-armor@dsr	steel-armor-dsr	Steel Armor	
+steel-armor@ds2	steel-armor-ds2	Steel Armor	
+steel-gauntlets@dsr	steel-gauntlets-dsr	Steel Gauntlets	
+steel-gauntlets@ds2	steel-gauntlets-ds2	Steel Gauntlets	
+steel-leggings@dsr	steel-leggings-dsr	Steel Leggings	
+steel-leggings@ds2	steel-leggings-ds2	Steel Leggings	
+symbol-of-avarice@dsr	symbol-of-avarice-dsr	Symbol of Avarice	
+symbol-of-avarice@ds2	symbol-of-avarice-ds2	Symbol of Avarice	
+symbol-of-avarice@ds3	symbol-of-avarice-ds3	Symbol of Avarice	
+dragon-head@dsr	dragon-head-dsr	Dragon Head	
+dragon-head@ds3	dragon-head-ds3	Dragon Head	
+dragon-body@dsr	dragon-body-dsr	Dragon Body	
+dragon-body@ds3	dragon-body-ds3	Dragon Body	
+dragon-arms@dsr	dragon-arms-dsr	Dragon Arms	
+dragon-arms@ds3	dragon-arms-ds3	Dragon Arms	
+dragon-legs@dsr	dragon-legs-dsr	Dragon Legs	
+dragon-legs@ds3	dragon-legs-ds3	Dragon Legs	
+faraam-helm@ds2	faraam-helm-ds2	Faraam Helm	
+faraam-helm@ds3	faraam-helm-ds3	Faraam Helm	
+faraam-armor@ds2	faraam-armor-ds2	Faraam Armor	
+faraam-armor@ds3	faraam-armor-ds3	Faraam Armor	
+faraam-gauntlets@ds2	faraam-gauntlets-ds2	Faraam Gauntlets	
+faraam-gauntlets@ds3	faraam-gauntlets-ds3	Faraam Gauntlets	
+faraam-boots@ds2	faraam-boots-ds2	Faraam Boots	
+faraam-boots@ds3	faraam-boots-ds3	Faraam Boots	
+alva-helm@ds2	alva-helm-ds2	Alva Helm	
+alva-helm@ds3	alva-helm-ds3	Alva Helm	
+alva-armor@ds2	alva-armor-ds2	Alva Armor	
+alva-armor@ds3	alva-armor-ds3	Alva Armor	
+alva-gauntlets@ds2	alva-gauntlets-ds2	Alva Gauntlets	
+alva-gauntlets@ds3	alva-gauntlets-ds3	Alva Gauntlets	
+alva-leggings@ds2	alva-leggings-ds2	Alva Leggings	
+alva-leggings@ds3	alva-leggings-ds3	Alva Leggings	
+black-witch-veil@ds2	black-witch-veil-ds2	Black Witch Veil	
+black-witch-veil@ds3	black-witch-veil-ds3	Black Witch Veil	
+black-witch-trousers@ds2	black-witch-trousers-ds2	Black Witch Trousers	
+black-witch-trousers@ds3	black-witch-trousers-ds3	Black Witch Trousers	
+black-witch-hat@ds2	black-witch-hat-ds2	Black Witch Hat	
+black-witch-hat@ds3	black-witch-hat-ds3	Black Witch Hat	
+drakeblood-helm@ds2	drakeblood-helm-ds2	Drakeblood Helm	
+drakeblood-helm@ds3	drakeblood-helm-ds3	Drakeblood Helm	
+drakeblood-armor@ds2	drakeblood-armor-ds2	Drakeblood Armor	
+drakeblood-armor@ds3	drakeblood-armor-ds3	Drakeblood Armor	
+drakeblood-gauntlets@ds2	drakeblood-gauntlets-ds2	Drakeblood Gauntlets	
+drakeblood-gauntlets@ds3	drakeblood-gauntlets-ds3	Drakeblood Gauntlets	
+drakeblood-leggings@ds2	drakeblood-leggings-ds2	Drakeblood Leggings	
+drakeblood-leggings@ds3	drakeblood-leggings-ds3	Drakeblood Leggings	
+ruin-helm@ds2	ruin-helm-ds2	Ruin Helm	
+ruin-helm@ds3	ruin-helm-ds3	Ruin Helm	
+ruin-armor@ds2	ruin-armor-ds2	Ruin Armor	
+ruin-armor@ds3	ruin-armor-ds3	Ruin Armor	
+ruin-gauntlets@ds2	ruin-gauntlets-ds2	Ruin Gauntlets	
+ruin-gauntlets@ds3	ruin-gauntlets-ds3	Ruin Gauntlets	
+ruin-leggings@ds2	ruin-leggings-ds2	Ruin Leggings	
+ruin-leggings@ds3	ruin-leggings-ds3	Ruin Leggings	
+executioner-helm@ds2	executioner-helm-ds2	Executioner Helm	
+executioner-helm@ds3	executioner-helm-ds3	Executioner Helm	
+executioner-armor@ds2	executioner-armor-ds2	Executioner Armor	
+executioner-armor@ds3	executioner-armor-ds3	Executioner Armor	
+executioner-gauntlets@ds2	executioner-gauntlets-ds2	Executioner Gauntlets	
+executioner-gauntlets@ds3	executioner-gauntlets-ds3	Executioner Gauntlets	
+executioner-leggings@ds2	executioner-leggings-ds2	Executioner Leggings	
+executioner-leggings@ds3	executioner-leggings-ds3	Executioner Leggings	
+creightons-steel-mask@ds2	creightons-steel-mask-ds2	Creighton's Steel Mask	
+creightons-steel-mask@ds3	creightons-steel-mask-ds3	Creighton's Steel Mask	
+lucatiels-mask@ds2	lucatiels-mask-ds2	Lucatiel's Mask	
+lucatiels-mask@ds3	lucatiels-mask-ds3	Lucatiel's Mask	
+catarina-helm	catarina-helm-dsr	Catarina Helm	
+catarina-armor	catarina-armor-dsr	Catarina Armor	
+catarina-gauntlets	catarina-gauntlets-dsr	Catarina Gauntlets	
+catarina-leggings	catarina-leggings-dsr	Catarina Leggings	
+dark-mask	dark-mask-dsr	Dark Mask	
+dark-armor	dark-armor-dsr	Dark Armor	
+dark-gauntlets	dark-gauntlets-dsr	Dark Gauntlets	
+dark-leggings	dark-leggings-dsr	Dark Leggings	
+brigand-hood	brigand-hood-dsr	Brigand Hood	
+brigand-armor	brigand-armor-dsr	Brigand Armor	
+brigand-gauntlets	brigand-gauntlets-dsr	Brigand Gauntlets	
+brigand-trousers	brigand-trousers-dsr	Brigand Trousers	
+shadow-mask	shadow-mask-dsr	Shadow Mask	
+shadow-garb	shadow-garb-dsr	Shadow Garb	
+shadow-gauntlets	shadow-gauntlets-dsr	Shadow Gauntlets	
+shadow-leggings	shadow-leggings-dsr	Shadow Leggings	
+black-iron-helm	black-iron-helm-dsr	Black Iron Helm	
+black-iron-armor	black-iron-armor-dsr	Black Iron Armor	
+black-iron-gauntlets	black-iron-gauntlets-dsr	Black Iron Gauntlets	
+black-iron-leggings	black-iron-leggings-dsr	Black Iron Leggings	
+smoughs-helm	smoughs-helm-dsr	Smough's Helm	
+smoughs-armor	smoughs-armor-dsr	Smough's Armor	
+smoughs-gauntlets	smoughs-gauntlets-dsr	Smough's Gauntlets	
+smoughs-leggings	smoughs-leggings-dsr	Smough's Leggings	
+helm-of-favor	helm-of-favor-dsr	Helm of Favor	
+embraced-armor-of-favor	embraced-armor-of-favor-dsr	Embraced Armor of Favor	
+gauntlets-of-favor	gauntlets-of-favor-dsr	Gauntlets of Favor	
+leggings-of-favor	leggings-of-favor-dsr	Leggings of Favor	
+iron-helm	iron-helm-dsr	Iron Helm	
+armor-of-the-sun	armor-of-the-sun-dsr	Armor of the Sun	
+iron-leggings	iron-leggings-dsr	Iron Leggings	
+chain-helm	chain-helm-dsr	Chain Helm	
+chain-armor	chain-armor-dsr	Chain Armor	
+leather-gauntlets	leather-gauntlets-dsr	Leather Gauntlets	
+chain-leggings	chain-leggings-dsr	Chain Leggings	
+helm-of-thorns	helm-of-thorns-dsr	Helm of Thorns	
+armor-of-thorns	armor-of-thorns-dsr	Armor of Thorns	
+gauntlets-of-thorns	gauntlets-of-thorns-dsr	Gauntlets of Thorns	
+leggings-of-thorns	leggings-of-thorns-dsr	Leggings of Thorns	
+standard-helm	standard-helm-dsr	Standard Helm	
+hard-leather-armor	hard-leather-armor-dsr	Hard Leather Armor	
+hard-leather-gauntlets	hard-leather-gauntlets-dsr	Hard Leather Gauntlets	
+hard-leather-boots	hard-leather-boots-dsr	Hard Leather Boots	
+tattered-cloth-hood	tattered-cloth-hood-dsr	Tattered Cloth Hood	
+tattered-cloth-robe	tattered-cloth-robe-dsr	Tattered Cloth Robe	
+heavy-boots	heavy-boots-dsr	Heavy Boots	
+phariss-hat	phariss-hat-dsr	Pharis's Hat	
+leather-armor	leather-armor-dsr	Leather Armor	
+leather-gloves	leather-gloves-dsr	Leather Gloves	
+leather-boots	leather-boots-dsr	Leather Boots	
+painting-guardian-hood	painting-guardian-hood-dsr	Painting Guardian Hood	
+painting-guardian-gloves	painting-guardian-gloves-dsr	Painting Guardian Gloves	
+painting-guardian-waistcloth	painting-guardian-waistcloth-dsr	Painting Guardian Waistcloth	
+eastern-helm	eastern-helm-dsr	Eastern Helm	
+eastern-armor	eastern-armor-dsr	Eastern Armor	
+eastern-gauntlets	eastern-gauntlets-dsr	Eastern Gauntlets	
+eastern-leggings	eastern-leggings-dsr	Eastern Leggings	
+xanthous-crown	xanthous-crown-dsr	Xanthous Crown	
+xanthous-overcoat	xanthous-overcoat-dsr	Xanthous Overcoat	
+xanthous-gloves	xanthous-gloves-dsr	Xanthous Gloves	
+xanthous-waistcloth	xanthous-waistcloth-dsr	Xanthous Waistcloth	
+thief-mask	thief-mask-dsr	Thief Mask	
+black-leather-armor	black-leather-armor-dsr	Black Leather Armor	
+black-leather-gloves	black-leather-gloves-dsr	Black Leather Gloves	
+black-leather-boots	black-leather-boots-dsr	Black Leather Boots	
+black-knight-helm	black-knight-helm-dsr	Black Knight Helm	
+black-knight-armor	black-knight-armor-dsr	Black Knight Armor	
+black-knight-gauntlets	black-knight-gauntlets-dsr	Black Knight Gauntlets	
+black-knight-leggings	black-knight-leggings-dsr	Black Knight Leggings	
+crown-of-dusk	crown-of-dusk-dsr	Crown of Dusk	
+antiquated-dress	antiquated-dress-dsr	Antiquated Dress	
+antiquated-gloves	antiquated-gloves-dsr	Antiquated Gloves	
+antiquated-skirt	antiquated-skirt-dsr	Antiquated Skirt	
+elite-knight-helm	elite-knight-helm-dsr	Elite Knight Helm	
+elite-knight-armor	elite-knight-armor-dsr	Elite Knight Armor	
+elite-knight-gauntlets	elite-knight-gauntlets-dsr	Elite Knight Gauntlets	
+elite-knight-leggings	elite-knight-leggings-dsr	Elite Knight Leggings	
+wanderer-hood	wanderer-hood-dsr	Wanderer Hood	
+wanderer-coat	wanderer-coat-dsr	Wanderer Coat	
+wanderer-boots	wanderer-boots-dsr	Wanderer Boots	
+knight-helm	knight-helm-dsr	Knight Helm	
+knight-armor	knight-armor-dsr	Knight Armor	
+knight-gauntlets	knight-gauntlets-dsr	Knight Gauntlets	
+knight-leggings	knight-leggings-dsr	Knight Leggings	
+dingy-hood	dingy-hood-dsr	Dingy Hood	
+dingy-robe	dingy-robe-dsr	Dingy Robe	
+blood-stained-skirt	blood-stained-skirt-dsr	Blood-Stained Skirt	
+maiden-hood	maiden-hood-dsr	Maiden Hood	
+maiden-robe	maiden-robe-dsr	Maiden Robe	
+maiden-gloves	maiden-gloves-dsr	Maiden Gloves	
+maiden-skirt	maiden-skirt-dsr	Maiden Skirt	
+silver-knight-helm	silver-knight-helm-dsr	Silver Knight Helm	
+silver-knight-armor	silver-knight-armor-dsr	Silver Knight Armor	
+silver-knight-gauntlets	silver-knight-gauntlets-dsr	Silver Knight Gauntlets	
+silver-knight-leggings	silver-knight-leggings-dsr	Silver Knight Leggings	
+havels-helm	havels-helm-dsr	Havel's Helm	
+havels-armor	havels-armor-dsr	Havel's Armor	
+havels-gauntlets	havels-gauntlets-dsr	Havel's Gauntlets	
+havels-leggings	havels-leggings-dsr	Havel's Leggings	
+brass-helm	brass-helm-dsr	Brass Helm	
+brass-armor	brass-armor-dsr	Brass Armor	
+brass-gauntlets	brass-gauntlets-dsr	Brass Gauntlets	
+brass-leggings	brass-leggings-dsr	Brass Leggings	
+hollow-soldier-helm	hollow-soldier-helm-dsr	Hollow Soldier Helm	
+hollow-soldier-armor	hollow-soldier-armor-dsr	Hollow Soldier Armor	
+steel-helm	steel-helm-dsr	Steel Helm	
+steel-armor	steel-armor-dsr	Steel Armor	
+steel-gauntlets	steel-gauntlets-dsr	Steel Gauntlets	
+steel-leggings	steel-leggings-dsr	Steel Leggings	
+symbol-of-avarice	symbol-of-avarice-dsr	Symbol of Avarice	
+dragon-head	dragon-head-dsr	Dragon Head	
+dragon-body	dragon-body-dsr	Dragon Body	
+dragon-arms	dragon-arms-dsr	Dragon Arms	
+dragon-legs	dragon-legs-dsr	Dragon Legs	
+faraam-helm	faraam-helm-ds2	Faraam Helm	
+faraam-armor	faraam-armor-ds2	Faraam Armor	
+faraam-gauntlets	faraam-gauntlets-ds2	Faraam Gauntlets	
+faraam-boots	faraam-boots-ds2	Faraam Boots	
+alva-helm	alva-helm-ds2	Alva Helm	
+alva-armor	alva-armor-ds2	Alva Armor	
+alva-gauntlets	alva-gauntlets-ds2	Alva Gauntlets	
+alva-leggings	alva-leggings-ds2	Alva Leggings	
+black-witch-veil	black-witch-veil-ds2	Black Witch Veil	
+black-witch-trousers	black-witch-trousers-ds2	Black Witch Trousers	
+black-witch-hat	black-witch-hat-ds2	Black Witch Hat	
+drakeblood-helm	drakeblood-helm-ds2	Drakeblood Helm	
+drakeblood-armor	drakeblood-armor-ds2	Drakeblood Armor	
+drakeblood-gauntlets	drakeblood-gauntlets-ds2	Drakeblood Gauntlets	
+drakeblood-leggings	drakeblood-leggings-ds2	Drakeblood Leggings	
+ruin-helm	ruin-helm-ds2	Ruin Helm	
+ruin-armor	ruin-armor-ds2	Ruin Armor	
+ruin-gauntlets	ruin-gauntlets-ds2	Ruin Gauntlets	
+ruin-leggings	ruin-leggings-ds2	Ruin Leggings	
+executioner-helm	executioner-helm-ds2	Executioner Helm	
+executioner-armor	executioner-armor-ds2	Executioner Armor	
+executioner-gauntlets	executioner-gauntlets-ds2	Executioner Gauntlets	
+executioner-leggings	executioner-leggings-ds2	Executioner Leggings	
+creightons-steel-mask	creightons-steel-mask-ds2	Creighton's Steel Mask	
+lucatiels-mask	lucatiels-mask-ds2	Lucatiel's Mask	
