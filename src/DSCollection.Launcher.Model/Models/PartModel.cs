@@ -26,7 +26,7 @@ public sealed record PartMesh(int Material, float[] Positions, float[] Normals, 
 /// two maps (g_DOLTexture1, g_DOLTexture2): <see cref="Lightmap"/> holds the first, <see cref="Lightmap2"/> the second.</remarks>
 public sealed record PartMaterial(string Name, string Mtd, string? Albedo, string? Normal, string? Reflectance = null, string? Emissive = null,
     string? Albedo2 = null, string? BlendMask = null, string? Lightmap = null, float[]? LightmapRect = null, string? Lightmap2 = null,
-    float[]? Tiling = null)
+    float[]? Tiling = null, string? Shininess = null)
 {
     /// <summary>
     /// How many times a slot's texture repeats across its UVs (u, v), from the material's tiling scale: DS2's cliffs and
@@ -101,7 +101,10 @@ public sealed class PartModel
             ExactTexture(m, textures, "g_DiffuseTexture2", "g_Diffuse_2") ?? SuffixTexture(m, textures, "_GSBlendMap_AlbedoMap_1"),
             ExactTexture(m, textures, "g_BlendMaskTexture", "g_BlendMask") ?? SuffixTexture(m, textures, "_GSBlendMap_BlendEdgeTexture"),
             ExactTexture(m, textures, "g_GITexture", "g_Lightmap", "g_LightmapTexture", "g_DOLTexture1"),
-            Lightmap2: ExactTexture(m, textures, "g_DOLTexture2")))).ToList();
+            Lightmap2: ExactTexture(m, textures, "g_DOLTexture2"),
+            // DS3's gloss map (_s, g_ShininessTexture / ShininessMap): how glossy each texel is. DS2's _s is its specular
+            // colour (in Reflectance), so only the parameter name counts here.
+            Shininess: ShininessTexture(m, textures)))).ToList();
 
         var meshes = new List<PartMesh>();
         foreach (var mesh in flver.Meshes)
@@ -287,6 +290,17 @@ public sealed class PartModel
             if (max > 64f) scale[s] = 1f / 2048f;
         }
         return scale;
+    }
+
+    static string? ShininessTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures)
+    {
+        foreach (var t in m.Textures)
+        {
+            if (string.IsNullOrEmpty(t.Path) || !t.ParamName.Contains("Shininess", StringComparison.OrdinalIgnoreCase)) continue;
+            string key = Path.GetFileNameWithoutExtension(t.Path.Replace('\\', '/')).ToLowerInvariant();
+            if (textures.ContainsKey(key)) return key;
+        }
+        return null;
     }
 
     static string? FindTexture(FLVER2.Material m, IReadOnlyDictionary<string, byte[]> textures, string paramA, string paramB, string suffix)

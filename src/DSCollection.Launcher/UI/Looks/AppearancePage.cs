@@ -333,7 +333,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
 
         Section("EYES");
         ColorLine("Eye color", l.ColorOf(Part.EyeL), LookCatalog.Eyes, c => { l.SetColor(Part.EyeL, c); l.SetColor(Part.EyeR, c); });
-        _noteText = "Fine sculpting (nose, jaw, cheeks) stays as you made it in the game.";
+        _noteText = "Shown living, as the creator shows you. Fine sculpting (nose, jaw, cheeks) stays as you made it in the game.";
     }
 
     void DsrLines(DsrLook l)
@@ -430,6 +430,8 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
             _ => null,
         };
         if (look != null) Look.Preview(_character.Character, look, _savedRender);
+        // Living, as the games' creators show you: a Hollow's drained skin would hide the tone being picked.
+        Render.Hollowing.ShowLiving(_character.Character, true);
         _stage.ShowCharacter(_character);
     }
 
@@ -466,7 +468,9 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     /// <summary>Puts the saved look back on the character, so other pages never show an unsaved one.</summary>
     void DropPreview()
     {
-        if (_character != null) Look.Preview(_character.Character, null, _savedRender);
+        if (_character == null) return;
+        Look.Preview(_character.Character, null, _savedRender);
+        Render.Hollowing.ShowLiving(_character.Character, false);
     }
 
     void Undo()

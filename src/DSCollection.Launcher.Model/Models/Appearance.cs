@@ -30,6 +30,13 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     /// </summary>
     public IReadOnlyList<string>? Parts { get; init; }
 
+    /// <summary>
+    /// The creator's face sliders as the save keeps them (FACE +0x72, FaceParam bytes 47..173: age, gender, caricature, 61
+    /// shape, 36 texture and 26 asymmetry sliders); the face parts are reshaped with them (<see cref="FaceGenControls"/>).
+    /// Null: the parts' own mean face.
+    /// </summary>
+    public byte[]? Sliders { get; init; }
+
     /// <summary>The bare body under the armor: FC_F_0000 for a woman, FC_M_0000 for a man.</summary>
     public string Body => Female ? "FC_F_0000" : "FC_M_0000";
 
@@ -105,7 +112,10 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
         Rgb C(Ds3LookPart p) { var c = l.ColorOf(p); return new Rgb(c.R, c.G, c.B); }
         return new Appearance(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5],
             C(Ds3LookPart.Face), C(Ds3LookPart.Hair), C(Ds3LookPart.EyeL), C(Ds3LookPart.EyeR), C(Ds3LookPart.Brow), C(Ds3LookPart.Beard))
-        { Female = l.BodyType == DSCollection.Core.Games.Looks.Ds3Look.TypeB };
+        {
+            Female = l.BodyType == DSCollection.Core.Games.Looks.Ds3Look.TypeB,
+            Sliders = l.Face.AsSpan(DSCollection.Core.Games.Looks.Ds3Look.Sliders, DSCollection.Core.Games.Looks.Ds3Look.SliderEnd - DSCollection.Core.Games.Looks.Ds3Look.Sliders).ToArray(),
+        };
     }
 
     /// <summary>

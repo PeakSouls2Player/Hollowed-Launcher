@@ -162,7 +162,8 @@ public sealed partial class PartMeshes
                     if (custom && keep && image != null && !_preparedGrey.ContainsKey(model.Name + "/" + a) && TakeBlank() is { } blank)
                         _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image, () => blank));
                 }
-                if (!skin && !hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false);
+                if (!hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false);
+                if (info.Shininess is string g) Decoded(model, g, normalMap: false, keepAlpha: false);
                 if (info.Normal is string n && HasTangents(m.Tangents)) Decoded(model, n, normalMap: true, keepAlpha: false);
             }
     }
@@ -241,6 +242,14 @@ public sealed partial class PartMeshes
                 // Hair cards fade out at the tips; a lower cut keeps them full.
                 mat.AlphaScissorThreshold = hair ? 0.3f : 0.5f;
                 mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
+                if (hair)
+                {
+                    // Hair as the game draws it: solid where the cards are dense, the strands' fading tips blended over
+                    // what is behind (a depth pre-pass keeps the solid part sorted). Cut at a threshold, the tips read
+                    // as hard, stringy clumps.
+                    mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass;
+                    mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.Off;
+                }
             }
         }
         else mat.AlbedoColor = skin ? Tint(skinColor) * 0.8f : hair ? new Color("2b2420") : new Color("6b6457");
@@ -260,6 +269,14 @@ public sealed partial class PartMeshes
             mat.RimEnabled = true;
             mat.Rim = 0.2f;
             mat.RimTint = 0.5f;
+        }
+        // Skin in the lit shader (below), with its own reflectance and gloss maps when it has them.
+        if (skin && !eye && !hair && !veil && albedo != null)
+        {
+            var skinRefl = info?.Reflectance is string sr ? Texture(model, sr, normalMap: false) : null;
+            var skinGloss = info?.Shininess is string sg ? Texture(model, sg, normalMap: false) : null;
+            bool oldSpecular = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase) || !custom;
+            return Tagged(LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular), "skin");
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
         Texture2D? ds3Reflectance = null;
@@ -315,57 +332,10 @@ public sealed partial class PartMeshes
             mat.NormalTexture = normal;
             mat.NormalScale = 1f;
         }
+        // DS3's specular workflow: the reflectance as specular colour and the gloss map, lit as the game lights them.
         if (ds3Reflectance != null && !mat.EmissionEnabled && !veil && mat.AlbedoTexture != null)
-            return SpecularMaterial(mat, ds3Reflectance);
+            return LitMaterial(mat, ds3Reflectance, info?.Shininess is string gl ? Texture(model, gl, normalMap: false) : null, skin: false, ds2Specular: false);
         return Tagged(mat, skin ? "skin" : hair ? "hair" : eye ? "eye" : null);
-    }
-
-    static Shader? _specularShader, _specularCutShader;
-
-    /// <summary>
-    /// A DS3 part in its own specular workflow: where the reflectance map is bright the surface is metal, coloured by
-    /// the reflectance (Godot's metallic workflow takes a metal's colour from the albedo, and DS3 keeps steel's albedo
-    /// dark, so blades and plate drew near black); elsewhere the albedo as drawn. Normal map and cut-out as
-    /// <paramref name="from"/> has them.
-    /// </summary>
-    static ShaderMaterial SpecularMaterial(StandardMaterial3D from, Texture2D reflectance)
-    {
-        bool cut = from.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor;
-        string Code(bool cutout) => $$"""
-            shader_type spatial;
-            render_mode cull_disabled{{(cutout ? ", alpha_to_coverage" : "")}};
-            uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
-            uniform vec4 albedo_tint : source_color = vec4(1.0);
-            uniform sampler2D refl_tex : source_color, filter_linear_mipmap_anisotropic;
-            uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
-            uniform bool use_normal = false;
-            uniform float cut = 0.5;
-            void fragment() {
-                vec4 a = texture(albedo_tex, UV);
-                vec3 base = a.rgb * albedo_tint.rgb;
-                vec3 s = texture(refl_tex, UV).rgb;
-                // Toned down (a few DS3 bosses and armour sets read as chrome): metal from a brighter reflectance, never
-                // fully mirror-like, and the albedo's grime kept under it.
-                float metal = 0.8 * smoothstep(0.18, 0.65, max(s.r, max(s.g, s.b)));
-                ALBEDO = mix(base, s * mix(vec3(1.0), base * 2.0, 0.35), metal);
-                METALLIC = metal;
-                ROUGHNESS = mix(0.66, 0.42, metal);
-                SPECULAR = 0.5;
-                if (use_normal) { NORMAL_MAP = texture(normal_tex, UV).rgb; }
-                {{(cutout ? "ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = cut;" : "")}}
-            }
-            """;
-        var mat = new ShaderMaterial
-        {
-            Shader = cut ? _specularCutShader ??= new Shader { Code = Code(true) } : _specularShader ??= new Shader { Code = Code(false) },
-        };
-        mat.SetShaderParameter("albedo_tex", from.AlbedoTexture);
-        mat.SetShaderParameter("albedo_tint", from.AlbedoColor);
-        mat.SetShaderParameter("refl_tex", reflectance);
-        mat.SetShaderParameter("use_normal", from.NormalEnabled && from.NormalTexture != null);
-        if (from.NormalEnabled && from.NormalTexture != null) mat.SetShaderParameter("normal_tex", from.NormalTexture);
-        mat.SetShaderParameter("cut", from.AlphaScissorThreshold);
-        return mat;
     }
 
     /// <summary>
@@ -462,16 +432,24 @@ public sealed partial class PartMeshes
         if (loaded != Error.Ok && DdsFallback.DecodeInto(dds, image)) loaded = Error.Ok;
         if (loaded != Error.Ok) { GD.PushWarning($"Texture {key}: DDS layout not read ({DdsFallback.Describe(dds)})"); return null; }
         // Godot uploads DXT1 as BC1 RGB, dropping its 1-bit alpha on the GPU; cut-outs (Aldia's root cards,
-        // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives. Only textures that use it,
-        // at most 1024 px: full-size RGBA copies of every cut-out ran the launcher out of memory.
+        // DS3 ARSN parts) then draw as full quads. Decompressed, the alpha survives. Only textures that use it. Kept at
+        // full size and compressed again with the alpha (BC3: a byte per texel, as the game's own BC1 + alpha is half
+        // that): halved to 1024 px as RGBA, armor drew blurry, and full-size RGBA copies ran the launcher out of memory.
         if (keepAlpha && image.GetFormat() == Image.Format.Dxt1 && UsesPunchThrough(fitted))
         {
             image.Decompress();
             image.ClearMipmaps();
             image.Convert(Image.Format.Rgba8);
-            int w = image.GetWidth(), h = image.GetHeight(), big = Math.Max(w, h);
-            if (big > 1024) image.Resize(Math.Max(1, w * 1024 / big), Math.Max(1, h * 1024 / big), Image.Interpolation.Bilinear);
             image.GenerateMipmaps();
+            if (image.Compress(Image.CompressMode.S3tc, Image.CompressSource.Generic) != Error.Ok)
+            {
+                // No compressor: the old cap, so memory stays bounded.
+                image.Decompress();
+                image.ClearMipmaps();
+                int w = image.GetWidth(), h = image.GetHeight(), big = Math.Max(w, h);
+                if (big > 2048) image.Resize(Math.Max(1, w * 2048 / big), Math.Max(1, h * 2048 / big), Image.Interpolation.Lanczos);
+                image.GenerateMipmaps();
+            }
         }
         if (normalMap) ToGodotNormal(image);
         else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
