@@ -17,6 +17,8 @@ public partial class LauncherRoot
 {
     BonfiresPage _bonfires = null!;
     (Game Game, BonfireTier Bonfire)? _warp;
+    /// <summary>The warp preload spawn lookup started when the trip began (LaunchIntoAsync hands it to the save write).</summary>
+    (Game Game, Task<BonfireSpawn?> Task)? _preloadLookup;
     /// <summary>The pending warp when a cross-travel pick set it: Resolve found it lit in the character's save.</summary>
     (Game Game, BonfireTier Bonfire)? _warpLitFromSave;
 
