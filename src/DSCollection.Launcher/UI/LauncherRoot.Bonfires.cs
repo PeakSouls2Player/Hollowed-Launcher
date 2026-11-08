@@ -83,7 +83,8 @@ public partial class LauncherRoot
     Func<BonfireSpawn?>? PreloadSpawn(Game game)
     {
         if (!_settings.WarpPreload || _settings.PlayMode == PlayMode.Classic || _warp is not { } warp || warp.Game != game) return null;
-        if (game is not (Game.Dsr or Game.Ds2)) return null;
+        // DS3 (bonfire picks; a Home boot stands at its bonfire already) needs the pick's lit flag for the warp entity.
+        if (game == Game.Ds3 && (!_settings.WarpPreloadDs3 || warp.Bonfire.LitFlag is null)) return null;
         bool lit = LitForTravel(game)?.Contains(warp.Bonfire.Id) == true
                    || CrossGameDestinations.TableIdOfLastBonfire(Tiers, game, SharedLastBonfire(game)) == warp.Bonfire.Id;
         if (!lit)
@@ -94,15 +95,19 @@ public partial class LauncherRoot
         // Found from the player's own game files when the save write runs (BonfireSpawns): DSR's MSB in the mod folder or the
         // install, DS2's regulation (the Collection pack's first) and its map files (pack loose files, else GameDataEbl).
         var roots = _settings.ModSourceRoots();
-        string dsrInstall = _settings.InstallDirOf(Game.Dsr), ds2Game = _settings.ExeDirOf(Game.Ds2);
+        string dsrInstall = _settings.InstallDirOf(Game.Dsr), ds2Game = _settings.ExeDirOf(Game.Ds2), ds3Game = _settings.ExeDirOf(Game.Ds3);
+        int? ds3Entity = game == Game.Ds3 ? BonfireBoot.Ds3EntityFromLitFlag((uint)warp.Bonfire.LitFlag!.Value) : null;
         int id = warp.Bonfire.Id;
         string name = warp.Bonfire.Name;
         return () =>
         {
             string why;
-            var spawn = game == Game.Dsr
-                ? BonfireSpawns.Dsr(id, [roots.DsrSource, dsrInstall], out why)
-                : BonfireSpawns.Ds2(id, ds2Game, Directory.Exists(roots.Ds2Pack) ? roots.Ds2Pack : null, out why);
+            var spawn = game switch
+            {
+                Game.Dsr => BonfireSpawns.Dsr(id, [roots.DsrSource, dsrInstall], out why),
+                Game.Ds2 => BonfireSpawns.Ds2(id, ds2Game, Directory.Exists(roots.Ds2Pack) ? roots.Ds2Pack : null, out why),
+                _ => BonfireSpawns.Ds3(id, ds3Entity!.Value, ds3Game, roots.Ds3Packages, out why),
+            };
             GD.Print(spawn != null
                 ? $"Warp preload: {game} {name} ({id}): the save write puts the character at {spawn} ({why})"
                 : $"Warp preload: {game} {name} ({id}): no spawn found ({why}); the boot warps");

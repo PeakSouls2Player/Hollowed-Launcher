@@ -180,7 +180,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             (File.Exists(outFull) && SameFile(inFull, outFull)))
         { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
         if (plan.Game != Game.Ds3) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Ds3}");
-        if (plan.Spawn != null) problems.Add("Spawn: warp preload does not write DS3 saves (docs/research/warp-preload.md)");
+        if (plan.Spawn is { } sp && sp.Game != Game.Ds3) problems.Add($"Spawn: a {sp.Game} spawn, not DS3");
         if (plan.Slot is < 0 or >= Ds3SaveFile.SlotCount) problems.Add($"slot {plan.Slot} is outside 0-{Ds3SaveFile.SlotCount - 1}");
         if (problems.Count > 0) return Refuse();
 
@@ -342,6 +342,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
         if (plan.Humanity is { } emb && ed.Data[G + Saves.HumanityReader.Ds3EmberedRel] != (emb.IsHuman ? 1 : 0))
             ed.WriteBytes(G + Saves.HumanityReader.Ds3EmberedRel, [emb.IsHuman ? (byte)1 : (byte)0]);
         if (newAttuned != null) WriteAttunement(ed, NL, newAttuned);
+        if (plan.Spawn is { } spawn && ApplySpawn(ed, NL, spawn, plan.Slot, checks) is { } spawnProblem) { problems.Add(spawnProblem); return Refuse(); }
 
         bool slotChanged = ed.Changed;
         var sed = new Ds3ByteEditor(sumOrig, sumOrig.Length);
@@ -1211,6 +1212,45 @@ public sealed class Ds3SaveWriter : ISaveWriter
     /// <summary>Load-screen entry of the slot: name, level, play time (slot ms / 1000), soul memory, the 22 equipped ids and
     /// their typed form (handle type nibble | id &amp; 0x7FFFFF, 0 when empty: er-save-manager character_ops.py; this formula
     /// reproduces the stored values in all 6 of Michael's slots).</summary>
+    /// <summary>Slot header (u32 offset, u32 size) of the section that starts with the position: the same layout as DSR's
+    /// (f32 x, y, z at +4, 1.0 at +0x10, facing in radians at +0x18). Michael's MP (slot 0) stood exactly at Firelink's
+    /// SpawnPoint region 4002950 there, and the section moved with the save's layout (docs/research/warp-preload.md).</summary>
+    public const int HeaderMap = 0x08, HeaderPositionSection = 0x48, PosX = 0x04, PosOne = 0x10, PosAngle = 0x18, PosSectionMin = 0x1C;
+
+    /// <summary>Where a DS3 slot says the character stands, or null when the section is not recognised.</summary>
+    public static (uint Map, int Section, float X, float Y, float Z, float Angle)? ReadSpawn(byte[] slot)
+    {
+        if (slot.Length < HeaderPositionSection + 8) return null;
+        uint map = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(slot.AsSpan(HeaderMap));
+        int sect = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(HeaderPositionSection));
+        int size = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(HeaderPositionSection + 4));
+        if (sect < 0x1000 || size < PosSectionMin || (long)sect + size > slot.Length) return null;
+        float F(int at) => System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(sect + at));
+        float x = F(PosX), y = F(PosX + 4), z = F(PosX + 8), angle = F(PosAngle);
+        if (F(PosOne) != 1f || !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || !float.IsFinite(angle) || MathF.Abs(angle) > 7f) return null;
+        if ((map & 0xFFFF) != 0 || (map >> 24) is < 30 or > 99) return null;
+        return (map, sect, x, y, z, angle);
+    }
+
+    /// <summary>Warp preload: the slot (after any gaitem growth, so the header is the edited one) stands at the spawn: header
+    /// map, position, facing, and the last bonfire (the save's candidate field, the bonfire entity) when it differs.
+    /// Returns a problem (the write is refused) when the section or the last-bonfire field is not recognised.</summary>
+    static string? ApplySpawn(Ds3ByteEditor ed, Ds3SlotLayout layout, Launch.BonfireSpawn s, int slot, List<string> checks)
+    {
+        if (ReadSpawn(ed.Data) is not { } cur) return $"Spawn: slot {slot}'s position section (header +0x{HeaderPositionSection:X}) is not recognised; nothing written";
+        if (layout.LastBonfireCandidate is not int last || last is < 3_000_000 or > 5_999_999)
+            return $"Spawn: slot {slot}'s last-bonfire field does not hold a bonfire entity; nothing written";
+        if (s.Area is < 30 or > 99 || s.Block is < 0 or > 9) return $"Spawn: {s} is not a DS3 map position";
+        if (cur.Map != s.MapId) ed.WriteU32(HeaderMap, s.MapId);
+        ed.WriteU32(cur.Section + PosX, BitConverter.SingleToUInt32Bits(s.X));
+        ed.WriteU32(cur.Section + PosX + 4, BitConverter.SingleToUInt32Bits(s.Y));
+        ed.WriteU32(cur.Section + PosX + 8, BitConverter.SingleToUInt32Bits(s.Z));
+        ed.WriteU32(cur.Section + PosAngle, BitConverter.SingleToUInt32Bits(s.AngleRad));
+        if (last != s.LastBonfire) ed.WriteI32(layout.DeathsSentinelField + 4, s.LastBonfire);
+        checks.Add($"spawn: slot {slot} set to stand at {s} (position section +0x{cur.Section:X}, was 0x{cur.Map:X8} ({cur.X}, {cur.Y}, {cur.Z}); last bonfire {last})");
+        return null;
+    }
+
     static void SyncSummary(Ds3ByteEditor sed, byte[] slot, int slotIndex)
     {
         var L = Ds3SlotLayout.Parse(slot);
@@ -1311,6 +1351,14 @@ public sealed class Ds3SaveWriter : ISaveWriter
             if (ch.SoulLevel != newSl) c.Problems.Add($"re-read soul level {ch.SoulLevel} != {newSl}");
         }
         if (plan.Souls is long s) { fieldsChecked++; if (ch.Souls != s) c.Problems.Add($"re-read souls {ch.Souls} != {s}"); }
+        if (plan.Spawn is { } wantS)
+        {
+            fieldsChecked++;
+            var at = output.Slot(plan.Slot) is { } os ? ReadSpawn(os) : null;
+            var lay = output.Slot(plan.Slot) is { } os2 ? Ds3SlotLayout.Parse(os2) : null;
+            if (at is not { } a || a.Map != wantS.MapId || a.X != wantS.X || a.Y != wantS.Y || a.Z != wantS.Z || a.Angle != wantS.AngleRad || lay?.LastBonfireCandidate != wantS.LastBonfire)
+                c.Problems.Add($"re-read: spawn planned {wantS}, read back {(at is { } r ? $"0x{r.Map:X8} ({r.X}, {r.Y}, {r.Z}) facing {r.Angle}" : "no position section")}, last bonfire {lay?.LastBonfireCandidate}");
+        }
         if (plan.Humanity is { } wantH && ch != null)
         {
             fieldsChecked++;

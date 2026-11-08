@@ -6,7 +6,7 @@ that second load: DS3 7.7 s, DS2 6.6-6.8 s, DSR 2.9-4.0 s (boots-report.md, warp
 
 **Goal.** The first load already lands at the target bonfire.
 
-**Switch.** `launcher.json` `"WarpPreload": true` (default off). DSR and DS2.
+**Switch.** `launcher.json` `"WarpPreload"`, **on by default** for DSR and DS2 since round 3 (set false to turn it off). DS3 needs `"WarpPreloadDs3": true` as well, which is off by default, so DS3 keeps the in-game warp.
 
 ## Options looked at
 
@@ -103,22 +103,29 @@ when the block does not have 1.0 after the position, a unit facing with y = 0, a
 allowed-range check and its re-read cover every new byte. On a copy of the save, moving MP to the Far Fire changed 15
 bytes, all inside these fields.
 
-## DS3 (not implemented)
+## DS3 (implemented, opt-in: WarpPreloadDs3)
 
-A Home boot of DS3 needs no warp, because the save already stands at its bonfire. Only cross-travel picks warp, at 7.7 s.
-Two reasons it is not done yet:
+DS3 uses the same slot layout as DSR. Slot header +0x08 holds the map, bytes `[0][0][block][area]`. Header +0x48 points to the
+position section: x, y, z at +4, 1.0 at +0x10, facing in radians at +0x18. The last bonfire is the reader's candidate field
+(the deaths sentinel + 4), and it holds the bonfire entity. Evidence:
+- MP (slot 0) stood exactly at Firelink's SpawnPoint region 4002950 (x and z equal to the float), with 4002950 as its last
+  bonfire.
+- **In-game check (ds3-at-6-20261107-235841):** the copy's MP was moved from Firelink (m40) to High Wall of Lothric's
+  SpawnPoint 3002950 (m30_00) and booted from Home, which does not warp in DS3. It loaded at the High Wall bonfire
+  (screen 03), with no warp, RESULT ok 12.8 s. At the quit the game saved m30 at (-16.68, 41.23, -13.09), facing 1.650, which is
+  the written spot.
+- Facing: Firelink's region faces 78.8°, but MP faced 74.9° after the game's own warp there. The writer uses the region's
+  rotation, which only affects the camera.
 
-1. **The layout is not confirmed.** The slot section at header +0x28 (0x8E bytes) holds a u32 (400002, 300003 or 470000 on
-   Michael's three slots), a byte 1, then f32 x, y, z, 0, facing, 0, and a second position and facing. That looks like
-   DS2's pair, but no before/after DS3 warp save exists to confirm which fields the game reads. The u32 is not the map
-   (+0x0B is).
-2. **The maps are modded.** The Collection's DS3 runs Bonfire Collection through me3, which ships its own maps (header
-   map bytes 0x35 and 0x2F are not vanilla). The spawn has to come from the me3 packages' MSB3 (the warp point entity =
-   bonfire entity − 1000, Lua_Warp's argument), with Data0 as the fallback (`Ds3GameArchive`). The package MSBs are what
-   the game loads, so this is doable, but it needs its own real samples.
+Spawn: a bonfire pick's lit flag gives the entity (`BonfireBoot.Ds3EntityFromLitFlag`), and the entity is the EntityID of an
+MSB3 SpawnPoint region in its map (m{e/100000}_{e/10000%10}). Maps come from the me3 packages first (the later package
+wins; Bonfire Collection overrides m46 and m53), then from the game's own map archives: Data5 for the base game, DLC1 for
+m45, DLC2 for m50 and m51. `Ds3GameArchive` now carries those three public keys (UXM's), as it already did for Data1. All 78
+DS3 travel bonfires resolve.
 
-Next step for DS3: one plain DS3 bonfire-pick boot on a copied save. Diff the save before and after, which gives the fields
-and a landing sample. Then build the same writer path with the package MSBs.
+Why it stays opt-in: DS3 only warps on bonfire picks. The launcher preloads only a pick it knows is lit, and the save
+reader reads no lit DS3 bonfires on these modded saves, so in practice the pick keeps the game's own lit check. That end of
+the trip (a launcher pick with preload) has not been run in game; only the save fields have.
 
 ## Real trials (2026-11-07, copied saves, master c920d5e dscboot.dll)
 
@@ -140,3 +147,20 @@ Cross-game chain with preload on (6b4e2be), time from the pick until the game is
 | DS3 → DS2 (2650) | ~27 s (no warp; Save sync 197 ms, because the lookup ran while DS3 quit) | ~34 s |
 | DS2 → DSR (1022960) | ~19 s (no warp) | ~22 s |
 | DSR → DS3 (bonfire 0) | ~24 s (DS3 still warps 7.7 s) | ~24 s |
+
+## DS2 sweep (round 3, 2026-11-07 23:35-23:47)
+
+On each run's copy, MP (DS2 slot 5) was written to stand at a bonfire computed by the rule, with that bonfire as its last
+bonfire. The launcher then booted it with no warp. Each one loaded at the bonfire, and the in-world screenshot shows the
+bonfire prompt. The prompt says "Light bonfire" because these bonfires are not lit for MP.
+
+| Bonfire | Area | Map | RESULT | Screen |
+|---|---|---|---|---|
+| 10655 Cardinal Tower | Forest of Fallen Giants | m10_10 | 20.4 s | 04 |
+| 11650 Tower of Prayer | Shrine of Amana | m20_11 | 19.2 s | 04 |
+| 15650 Foregarden | Aldia's Keep | m10_15 | 19.7 s | 03 |
+| 31650 Tower of Flame | Heide's Tower of Flame | m10_31 | 20.3 s | 04 |
+| 35650 Sanctum Walk | Shulva (DLC) | m50_35 | 20.0 s | 03 |
+| 37650 Outer Wall | Frozen Eleum Loyce (DLC) | m50_37 | 19.7 s | 03 |
+
+With the two earlier samples (2650, 4650), 8 DS2 bonfires across 8 maps have now been checked in game.

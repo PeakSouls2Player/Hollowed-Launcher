@@ -197,6 +197,36 @@ public sealed class WarpPreloadTests : IDisposable
         Assert.Null(Ds2SaveWriter.ReadSpawn(chr));
     }
 
+    // ---------------------------------------------------------------- the DS3 writer (a copy of Michael's backed-up save)
+
+    // What the DS3 locator reads for High Wall of Lothric (row 6, SpawnPoint 3002950 in m30_00).
+    static readonly BonfireSpawn Ds3HighWall = new(Game.Ds3, 6, 30, 0, -16.68f, 41.23f, -13.09f, 1.65f, 3002950);
+
+    [Saves.TestSavesFact]
+    public void Ds3_writer_puts_the_slot_at_the_spawn_and_only_those_fields_change()
+    {
+        string input = Path.Combine(_dir, "ds3-in.sl2"), output = Path.Combine(_dir, "ds3-out.sl2");
+        File.Copy(Path.Combine(Saves.HumanityTests.Backup, @"ds3\DS30000.sl2"), input);
+        var before = Ds3SaveFile.Open(input);
+        int slot = Enumerable.Range(0, 10).First(s => before.Slot(s) is { } b && Ds3SaveWriter.ReadSpawn(b) is { } p && p.Map != Ds3HighWall.MapId
+                                                      && Ds3SlotLayout.Parse(b).LastBonfireCandidate is >= 3_000_000 and <= 5_999_999);
+        var r = new Ds3SaveWriter().Write(input, output, new WritePlan { Game = Game.Ds3, Slot = slot, Spawn = Ds3HighWall });
+        Assert.True(r.Ok, string.Join("; ", r.Problems));
+        Assert.Contains(r.Checks, c => c.StartsWith($"spawn: slot {slot} set to stand at", StringComparison.Ordinal));
+
+        var after = Ds3SaveFile.Open(output);
+        byte[] c0 = before.Slot(slot)!, c1 = after.Slot(slot)!;
+        var got = Ds3SaveWriter.ReadSpawn(c1)!.Value;
+        Assert.Equal((Ds3HighWall.MapId, Ds3HighWall.X, Ds3HighWall.Y, Ds3HighWall.Z, Ds3HighWall.AngleRad), (got.Map, got.X, got.Y, got.Z, got.Angle));
+        var layout = Ds3SlotLayout.Parse(c1);
+        Assert.Equal(3002950, layout.LastBonfireCandidate);
+        var allowed = new HashSet<int>();
+        void Allow(int at, int len) { for (int i = 0; i < len; i++) allowed.Add(at + i); }
+        Allow(Ds3SaveWriter.HeaderMap, 4); Allow(got.Section + Ds3SaveWriter.PosX, 12); Allow(got.Section + Ds3SaveWriter.PosAngle, 4);
+        Allow(layout.DeathsSentinelField + 4, 4);
+        for (int i = 0; i < c0.Length; i++) if (c0[i] != c1[i]) Assert.Contains(i, allowed);
+    }
+
     // ---------------------------------------------------------------- the locators, on the player's own install
 
     const string SteamCommon = @"C:\Program Files (x86)\Steam\steamapps\common";
@@ -207,7 +237,7 @@ public sealed class WarpPreloadTests : IDisposable
     {
         public InstallFactAttribute(string game)
         {
-            string dir = game == "dsr" ? Path.Combine(DsrInstall, "map", "MapStudio") : Path.Combine(Ds2Game, "GameDataEbl.bhd");
+            string dir = game switch { "dsr" => Path.Combine(DsrInstall, "map", "MapStudio"), "ds2" => Path.Combine(Ds2Game, "GameDataEbl.bhd"), _ => Path.Combine(Ds3Game, "Data5.bhd") };
             if (!Directory.Exists(dir) && !File.Exists(dir)) Skip = $"{dir} is not present";
         }
     }
@@ -243,6 +273,26 @@ public sealed class WarpPreloadTests : IDisposable
         Assert.Equal((10, 4), (ff.Area, ff.Block));
         Assert.InRange(ff.X, 10.51f, 10.54f); Assert.InRange(ff.Z, -16.27f, -16.24f); Assert.InRange(ff.AngleRad, -2.27f, -2.268f);
         Assert.Null(BonfireSpawns.Ds2(1, Ds2Game, null, out _));
+    }
+
+    static string Ds3Game => Path.Combine(SteamCommon, "DARK SOULS III", "Game");
+    static readonly string[] Ds3Packages = [@"C:\Modding\BonfireCollection\data\ds3-build\package\bonfire", @"C:\Modding\BonfireCollection\data\ds3-build"];
+
+    [InstallFact("ds3")]
+    public void Ds3_locator_finds_every_travel_bonfire_and_firelink_where_the_save_stood()
+    {
+        var rows = TierTable.Load().Bonfires.Where(b => b.Game == Game.Ds3 && b.LitFlag != null).ToList();
+        Assert.True(rows.Count >= 70);
+        foreach (var b in rows)
+        {
+            int entity = BonfireBoot.Ds3EntityFromLitFlag((uint)b.LitFlag!.Value);
+            Assert.True(BonfireSpawns.Ds3(b.Id, entity, Ds3Game, Ds3Packages, out string why) is { } s && s.LastBonfire == entity, $"{b.Id}: {why}");
+        }
+        // Michael's MP stood at (273.19577, -56.187, 606.2837) after resting at Firelink Shrine (row 0, entity 4002950).
+        var f = BonfireSpawns.Ds3(0, 4002950, Ds3Game, Ds3Packages, out _)!;
+        Assert.Equal((40, 0), (f.Area, f.Block));
+        Assert.Equal(273.19577f, f.X, 0.001f); Assert.Equal(606.2837f, f.Z, 0.001f); Assert.InRange(f.Y, -56.3f, -56.1f);
+        Assert.Null(BonfireSpawns.Ds3(0, 4001950, Ds3Game, Ds3Packages, out _)); // the bonfire object, not its spawn point
     }
 
     [InstallFact("ds2")]

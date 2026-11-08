@@ -17,8 +17,12 @@ namespace DSCollection.Core.Launch;
 /// <param name="Area">Map area (m10_02: 10).</param>
 /// <param name="Block">Map block (m10_02: 2).</param>
 /// <param name="AngleRad">Facing, radians about Y.</param>
-public sealed record BonfireSpawn(Game Game, int SaveId, int Area, int Block, float X, float Y, float Z, float AngleRad)
+public sealed record BonfireSpawn(Game Game, int SaveId, int Area, int Block, float X, float Y, float Z, float AngleRad, int? LastBonfireId = null)
 {
+    /// <summary>What the save keeps as the last bonfire for this spawn: <see cref="SaveId"/> for DSR and DS2; DS3 keeps the bonfire's
+    /// entity id (4002950), while bonfires.tsv lists its BonfireWarpParam row.</summary>
+    public int LastBonfire => LastBonfireId ?? SaveId;
+
     /// <summary>The map as DSR's slot header and DS2's character entry keep it: u32 bytes [0][0][block][area] (m10_02 = 0x0A020000).</summary>
     public uint MapId => (uint)Area << 24 | (uint)Block << 16;
 
@@ -153,6 +157,52 @@ public static class BonfireSpawns
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or EndOfStreamException
                                        or NotSupportedException or System.Security.Cryptography.CryptographicException or IndexOutOfRangeException)
         { why = $"DS2 files could not be read ({ex.Message})"; return null; }
+    }
+
+    /// <summary>
+    /// DS3: the bonfire's entity id (the warp's, 4002950 for Firelink Shrine; <see cref="BonfireBoot.Ds3EntityFromLitFlag"/>)
+    /// is the EntityID of an MSB3 SpawnPoint region in its map (m{id/100000}_{id/10000%10}: m40_00); its position and Y
+    /// rotation are where the save stood after the game's own warp there (Michael's save: x and z exactly). The map is read
+    /// from the me3 packages (<paramref name="packages"/> in load order, the later one wins, as me3 loads them), else from
+    /// the Game folder's map archives (Data5, DLC1, DLC2). <paramref name="saveId"/> is the bonfire's bonfires.tsv row.
+    /// </summary>
+    public static BonfireSpawn? Ds3(int saveId, int entity, string gameDir, IReadOnlyList<string> packages, out string why)
+    {
+        string key = $"ds3|{saveId}|{entity}|{gameDir}|{string.Join("|", packages)}";
+        var hit = Cache.GetOrAdd(key, _ => { var s = Ds3Uncached(saveId, entity, gameDir, packages, out string w); return (s, w); });
+        why = hit.Why;
+        return hit.Spawn;
+    }
+
+    static readonly ConcurrentDictionary<string, IReadOnlyList<Common.Ds3GameArchive>> Ds3MapArchives = new();
+
+    static BonfireSpawn? Ds3Uncached(int saveId, int entity, string gameDir, IReadOnlyList<string> packages, out string why)
+    {
+        if (entity is < 3_000_000 or > 5_999_999) { why = $"{entity} is not a DS3 bonfire entity"; return null; }
+        int area = entity / 100_000, block = entity / 10_000 % 10;
+        string file = $"m{area:D2}_{block:D2}_00_00.msb.dcx";
+        try
+        {
+            byte[]? bytes = null;
+            string from = "";
+            foreach (string p in packages.Reverse())
+                if (Path.Combine(p, "map", "mapstudio", file) is var loose && File.Exists(loose)) { bytes = File.ReadAllBytes(loose); from = loose; break; }
+            if (bytes == null)
+            {
+                var archives = Ds3MapArchives.GetOrAdd(Stamp(Path.Combine(gameDir, "Data5.bhd")), _ => Common.Ds3GameArchive.OpenMapArchives(gameDir));
+                foreach (var a in archives)
+                    if (a.Read($"/map/mapstudio/{file}") is { } b) { bytes = b; from = $"the game's archives (/map/mapstudio/{file})"; break; }
+            }
+            if (bytes == null) { why = $"{file} not found in the me3 packages or the game's map archives"; return null; }
+            var msb = MSB3.Read(bytes);
+            var points = msb.Regions.SpawnPoints.Where(r => r.EntityID == entity).ToList();
+            if (points.Count != 1) { why = $"{file} ({from}) has {points.Count} SpawnPoint regions with entity {entity}"; return null; }
+            var r = points[0];
+            why = $"{file} ({from}) SpawnPoint {entity} {r.Name}";
+            return Checked(new BonfireSpawn(Game.Ds3, saveId, area, block, r.Position.X, r.Position.Y, r.Position.Z, Radians(r.Rotation.Y), entity), ref why);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or EndOfStreamException or NotSupportedException)
+        { why = $"{file} could not be read ({ex.Message})"; return null; }
     }
 
     static float Radians(float degrees)
