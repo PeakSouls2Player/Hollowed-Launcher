@@ -80,7 +80,7 @@ public static class LauncherTheme
         ("panel", "PanelContainer"), ("panel", "Panel"), ("panel", "RaisedPanel"), ("panel", "BarPanel"), ("panel", "ItemList"),
         ("panel", "TabContainer"), ("panel", "Card"), ("panel", "CardFelled"), ("panel", "CardDim"),
     ];
-    static readonly Dictionary<StyleBoxFlat, Color> SolidPanels = [];
+    static readonly Dictionary<StyleBox, Color> SolidPanels = [];
 
     /// <summary>
     /// Over a running game (the launcher as an overlay): panels and cards let the live game read through; off: as made.
@@ -90,13 +90,27 @@ public static class LauncherTheme
     {
         foreach (var (name, type) in OverlayPanels)
         {
-            if (!theme.HasStylebox(name, type) || theme.GetStylebox(name, type) is not StyleBoxFlat box) continue;
-            if (on)
+            if (!theme.HasStylebox(name, type)) continue;
+            // Flat boxes fade their fill; the menu plates (MenuStyle) fade the whole plate.
+            switch (theme.GetStylebox(name, type))
             {
-                if (!SolidPanels.TryGetValue(box, out var solid)) SolidPanels[box] = solid = box.BgColor;
-                box.BgColor = solid with { A = solid.A * 0.6f };
+                case StyleBoxFlat box:
+                    if (on)
+                    {
+                        if (!SolidPanels.TryGetValue(box, out var solid)) SolidPanels[box] = solid = box.BgColor;
+                        box.BgColor = solid with { A = solid.A * 0.6f };
+                    }
+                    else if (SolidPanels.Remove(box, out var solid)) box.BgColor = solid;
+                    break;
+                case StyleBoxTexture plate:
+                    if (on)
+                    {
+                        if (!SolidPanels.TryGetValue(plate, out var solid)) SolidPanels[plate] = solid = plate.ModulateColor;
+                        plate.ModulateColor = solid with { A = solid.A * 0.6f };
+                    }
+                    else if (SolidPanels.Remove(plate, out var solid)) plate.ModulateColor = solid;
+                    break;
             }
-            else if (SolidPanels.Remove(box, out var solid)) box.BgColor = solid;
         }
     }
 
@@ -296,6 +310,7 @@ public static class LauncherTheme
         t.SetColor("separator", "HSeparator", Border);
         t.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = Border, Thickness = 1 });
         Shell.ThemePolish.Apply(t);
+        Shell.MenuStyle.Apply(t);
         return t;
     }
 
