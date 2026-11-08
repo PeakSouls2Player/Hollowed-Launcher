@@ -13,6 +13,7 @@ public partial class QuitPrompt : Control
     public event Action? Confirmed;
 
     Button _quit = null!;
+    Button _cancel = null!;
     Control _card = null!;
 
     public override void _Ready()
@@ -46,11 +47,11 @@ public partial class QuitPrompt : Control
         var buttons = Ui.HBox(18);
         buttons.Alignment = BoxContainer.AlignmentMode.Center;
         _quit = new Button { Text = "QUIT", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(150, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
-        var cancel = new Button { Text = "CANCEL", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(150, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
+        _cancel = new Button { Text = "CANCEL", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(150, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
         _quit.Pressed += () => { Visible = false; Confirmed?.Invoke(); };
-        cancel.Pressed += Close;
+        _cancel.Pressed += Close;
         buttons.AddChild(_quit);
-        buttons.AddChild(cancel);
+        buttons.AddChild(_cancel);
         col.AddChild(Ui.Margin(buttons, 0, 12, 0, 0));
     }
 
@@ -61,7 +62,8 @@ public partial class QuitPrompt : Control
         _card.PivotOffset = _card.Size / 2;
         var t = CreateTween().SetParallel();
         t.TweenProperty(this, "modulate:a", 1f, Accessibility.Seconds(0.18f));
-        _quit.GrabFocus();
+        // Cancel first, as a stray A or Enter must not close the launcher.
+        _cancel.GrabFocus();
     }
 
     void Close()
