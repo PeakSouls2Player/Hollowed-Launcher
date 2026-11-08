@@ -67,6 +67,14 @@ public sealed class SaveWriteStep : IPreLaunchStep
     /// </summary>
     public bool RequireLastPlayed { get; set; }
 
+    /// <summary>
+    /// Warp preload (docs/research/warp-preload.md): the bonfire the next launch goes to, found when the step runs (off the UI thread; the DS2 lookup opens the game's archive, ~0.8 s the first time).
+    /// The slot is written standing at its spawn point, so the game's first load lands there and the boot needs no warp.
+    /// Null (default): the save's position is left as it is. A writer that cannot place it writes without it
+    /// (<see cref="SaveWriteReport.Spawn"/> stays null) and the boot warps in the game as before. The launcher sets it per launch.
+    /// </summary>
+    public Func<Core.Launch.BonfireSpawn?>? Spawn { get; set; }
+
     /// <summary>The writer for a game (allowMods = false for the vanilla DS3 save DS30000.sl2). Tests replace it.</summary>
     public Func<Game, bool, ISaveWriter> WriterFactory { get; init; } = DefaultWriter;
 
@@ -494,6 +502,8 @@ public sealed class SaveWriteStep : IPreLaunchStep
         if (!report.Ok || report.Committed == null) return Abort(rep, $"plan for {gs} slot {Menu(game, slot.Value)} refused: {string.Join("; ", report.Problems)}");
         // Human/Hollow (Embered in DS3) carried from the game played last, written with the rest (docs/hollowing.md).
         plan = HumanityTravel.Apply(plan, sourcePath, current, _store.Directory, caughtUp, UtcNow(), notes);
+        // Warp preload: the slot stands at the trip's bonfire already, so the boot needs no warp (docs/research/warp-preload.md).
+        if (Spawn?.Invoke() is { } spawn && spawn.Game == game) plan = plan with { Spawn = spawn };
         cancel.ThrowIfCancellationRequested();
 
         // ---- 4. back up, write a temp file, check it
@@ -522,6 +532,14 @@ public sealed class SaveWriteStep : IPreLaunchStep
                         "Turn off Settings > Skip logos and title screen in game to choose the character yourself.");
                 notes.Add($"the {gs} writer refused to mark slot {Menu(game, slot.Value)} as last played; written without it (the title screen's Continue may load another slot)");
                 plan = plan with { MakeLastPlayed = false };
+                wr = WriteTemp(writer, sourcePath, tmp, plan, rep);
+            }
+            // A spawn the writer cannot place (its position section not recognised) is not worth the trip: written without it,
+            // and the boot warps in the game as before.
+            if (!wr.Ok && plan.Spawn != null && wr.Problems.Any(p => p.StartsWith("Spawn:", StringComparison.Ordinal)))
+            {
+                notes.Add($"warp preload not written ({wr.Problems.First(p => p.StartsWith("Spawn:", StringComparison.Ordinal))}); the boot warps in the game");
+                plan = plan with { Spawn = null };
                 wr = WriteTemp(writer, sourcePath, tmp, plan, rep);
             }
             if (!wr.Ok)
@@ -646,6 +664,8 @@ public sealed class SaveWriteStep : IPreLaunchStep
             }
             rep.Written = true;
             rep.Record = newRecord;
+            rep.Spawn = plan.Spawn;
+            if (plan.Spawn is { } written) notes.Add($"warp preload: slot {Menu(game, slot.Value)} stands at {written}");
 
             string lp = rep.LastPlayed switch
             {
@@ -818,6 +838,8 @@ public sealed class SaveWriteReport
     public string? CharacterBackupPath { get; set; }
     public LastPlayedStatus LastPlayed { get; set; }
     public string? LastPlayedDetail { get; set; }
+    /// <summary>The bonfire spawn written into the slot (warp preload), or null when none was asked for or it was not written.</summary>
+    public Core.Launch.BonfireSpawn? Spawn { get; set; }
     public SaveSyncRecord? Record { get; set; }
     public List<string> Notes { get; } = [];
     public List<string> Lossy { get; } = [];

@@ -165,6 +165,20 @@ public static class DsrSaveLayout
     public const int MenuLastSlot = P + 0x45;
     /// <summary>Menu record: u32 copy of the character's souls-earned field (+0xE8). Observed equal on all 6 characters.</summary>
     public const int MenuSoulsEarned = 44;
+
+    // ---- Where the character stands (warp preload, docs/research/warp-preload.md; Michael's save, 2026-11-07) ----
+    /// <summary>Slot header u32: the map the character stands in, bytes [0][0][block][area] (m10_02 = 0x0A020000). Observed on
+    /// all six of Michael's characters, agreeing with where each was; a boot warp from m10_02 to Firelink changed only this
+    /// block's play time, position and facing.</summary>
+    public const int HeaderMap = 0x08;
+    /// <summary>Slot header (u32 offset, u32 size) of the section that starts with the position; it moves with the world
+    /// block (0x35F1E..0x35FD6 on Michael's six slots).</summary>
+    public const int HeaderPositionSection = 0x48;
+    /// <summary>In the position section: f32 x, y, z at +4, f32 1.0 at +0x10, f32 facing (radians about Y) at +0x18.</summary>
+    public const int PosX = 0x04, PosOne = 0x10, PosAngle = 0x18, PosSectionMin = 0x1C;
+    /// <summary>Menu record: u32 map (as <see cref="HeaderMap"/>) at +0x30 and u32 place id at +0x34 (area*100 + block*10 on
+    /// all six records; the load menu's place name).</summary>
+    public const int MenuMap = 0x30, MenuPlace = 0x34;
     public const int MenuNameBytes = 28; // 13 UTF-16 units + terminator; record +28 is another field (4 on the DSRSave sample)
     public const int FistsSortKey = 175000; // observed: Fists record order 0x2AB98xxx on every character
     /// <summary>u32 current / max / base max HP and stamina. Observed on all 6 characters: base = DSRSave VIT_TO_HP[VIT] and

@@ -348,7 +348,14 @@ public partial class CharacterView : SubViewportContainer
     public void ApplyMood(Mood mood, float seconds) => ApplyMood(mood.KeyColor, mood.RimColor, mood.AmbientColor, mood.Energy, seconds);
 
     /// <summary>Shows a character from a save, wearing what the save has equipped (for views other than the inventory).</summary>
-    public void ShowCharacter(LoadedCharacter character) => ShowLoadout(new LoadoutDraft(character.Character, CharacterAssets.Rules));
+    public void ShowCharacter(LoadedCharacter character)
+    {
+        var draft = new LoadoutDraft(character.Character, CharacterAssets.Rules);
+        // DSC_BARE_HEAD=1 (screenshot runs checking faces): the helmet off here too, as on the Inventory page.
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_BARE_HEAD") == "1")
+            draft.Unequip(new DSCollection.Launcher.Model.Inventory.EquipSlot(DSCollection.Launcher.Model.Inventory.SlotKind.Head, 0));
+        ShowLoadout(draft);
+    }
 
     /// <summary>
     /// Shows the character wearing <paramref name="draft"/>. Builds in the background; a newer call wins over an
@@ -690,6 +697,18 @@ public partial class CharacterView : SubViewportContainer
         }
         // At the bonfire, set the character down on the floor: its lowest point (a seated pose's hips or feet) at zero.
         if (_bonfire != null) _stage.Position = BonfireScene.SeatPosition with { Y = -LowestPoint() };
+        // DSC_STAGE_FACE=1 (screenshot runs checking faces and skin): close on the character's head too.
+        if (FaceShot && _bonfire == null)
+        {
+            _lookY = _height = 1.62f;
+            _distance = _targetDistance = MinDistance;
+            // DSC_STAGE_YAW (degrees) and DSC_STAGE_DISTANCE (metres): a 3/4 or closer look at the face's edges.
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STAGE_DISTANCE"), System.Globalization.NumberStyles.Float, inv, out float d) && d > 0.1f)
+                _distance = _targetDistance = d;
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STAGE_YAW"), System.Globalization.NumberStyles.Float, inv, out float yaw))
+                FaceYaw(Mathf.DegToRad(yaw));
+        }
         FadeIn();
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.
         SetStatus(Caption ?? (character.Notes.Count > 0 ? string.Join("\n", character.Notes.Take(3)) : _hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset"));

@@ -61,7 +61,13 @@ public sealed class Ds3ModelTable : IPartTable
         }
         foreach (var row in Load("EquipParamWeapon").Rows)
             if (row["equipModelId"] is { } c) _weapons.TryAdd(row.ID, Convert.ToInt32(c.Value));
+        // The creator's slider ranges, for shaping faces (FaceGenControls). Optional.
+        if (reg.Files.FirstOrDefault(f => f.Name.EndsWith("FaceRangeParam.param", StringComparison.OrdinalIgnoreCase)) is { } range)
+            FaceRanges = FaceGenControls.ReadRanges(range.Bytes.ToArray());
     }
+
+    /// <summary>FaceRangeParam's minimum and maximum rows (every FaceParam byte's range), or null when the regulation has none.</summary>
+    public (float[] Min, float[] Max)? FaceRanges { get; }
 
     public ArmorModel? Armor(int id) => _armor.GetValueOrDefault(id);
 
@@ -121,7 +127,24 @@ public sealed class Ds3CharacterAssembler
         _skeleton = new(() => Find("chr", _skeletonFile) is { } p ? Skeleton.ReadChrbnd(p) : null);
         _commonBody = new(ReadCommonBody);
         _sysTex = new(() => ReadTpfs("other", "systex.tpf.dcx"));
+        _faceGen = new(() => table is Ds3ModelTable t && Find("facegen", "facegen.fgbnd.dcx") is { } fg ? FaceGenControls.Read(fg, t.FaceRanges) : null);
+        _faceSkin = new(() => Find("facegen", "facegen.fgbnd.dcx") is { } fg ? FaceGenSkin.ReadDs3(fg) : null);
     }
+
+    readonly Lazy<FaceGenControls?> _faceGen;
+    readonly Lazy<FaceGenSkin?> _faceSkin;
+    readonly FaceMorphCache _morphs = new();
+
+    /// <summary>DS3's FaceGen controls (si.ctl and the slider ranges), or null when this game's data has none (DSR, DS2).</summary>
+    public FaceGenControls? FaceGen => _faceGen.Value;
+
+    /// <summary>The FaceGen coefficients of a look's sliders, or null to draw the parts' own mean face.</summary>
+    (float[] Sym, float[] Asym)? FaceShape(Appearance? look) =>
+        look?.Coefficients is { Length: > 0 } c ? (c, look.AsymCoefficients ?? [])
+        : look?.Sliders is { Length: > 0 } s && FaceGen is { } fg ? fg.Solve(s) : null;
+
+    /// <summary>FaceGen's texture model from DS3's facegen.fgbnd, for skin tones given as FaceGen coefficients (DSR, DS2) when DSR's own is not at hand.</summary>
+    public FaceGenSkin? FaceSkin => _faceSkin.Value;
 
     public IPartTable Table => _table;
 
@@ -164,7 +187,8 @@ public sealed class Ds3CharacterAssembler
         if (helm != null) UncoverFace(hidden, armor, helm, bodyParts);
 
         var parts = new List<PlacedPart>();
-        void Add(string role, PartModel? model, Matrix4x4 transform, bool skin = true)
+        var shape = FaceShape(look);
+        void Add(string role, PartModel? model, Matrix4x4 transform, bool skin = true, FaceMorph? morph = null)
         {
             if (model == null) return;
             var visible = Enumerable.Range(0, model.Meshes.Count)
@@ -173,6 +197,8 @@ public sealed class Ds3CharacterAssembler
             var meshes = visible.Select(i =>
             {
                 var m = model.Meshes[i];
+                // The face sculpt first, in bind pose, as the game does before skinning.
+                if (morph != null && shape is { } fs) m = morph.Apply(i, m, fs.Sym, fs.Asym);
                 if (!skin || deltas.Count == 0) return m;
                 var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas, model.NodeParents);
                 return m with { Positions = p, Normals = n, Tangents = t };
@@ -181,7 +207,13 @@ public sealed class Ds3CharacterAssembler
         }
 
         foreach (var body in bodyParts)
-            Add(body.StartsWith("FC", StringComparison.OrdinalIgnoreCase) ? "Face" : body, LoadPart(body), Matrix4x4.Identity);
+        {
+            var model = LoadPart(body);
+            // FaceGen parts (face, eyes, brows, beard) carry their own morphs; hair and the body do not.
+            var morph = shape != null && model != null && body.StartsWith("FG_", StringComparison.OrdinalIgnoreCase)
+                && Find("parts", body.ToLowerInvariant() + ".partsbnd.dcx") is { } file ? _morphs.Get(file, model) : null;
+            Add(body.StartsWith("FC", StringComparison.OrdinalIgnoreCase) ? "Face" : body, model, Matrix4x4.Identity, morph: morph);
+        }
         foreach (var a in armor)
         {
             if (a.ModelId == 0 && !DrawModelZero) continue;
@@ -214,7 +246,25 @@ public sealed class Ds3CharacterAssembler
             }
             Add(role, model, at, skin: false);
         }
-        return new AssembledCharacter(parts, notes, look);
+        return new AssembledCharacter(parts, notes, WithFaceMap(look));
+    }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> _faceMaps = new();
+
+    /// <summary>
+    /// The look with its face's own colour map (<see cref="FaceGenSkin.Map"/>): from the FaceGen texture coefficients DSR
+    /// and DS2 keep (relative to the skin colour, which already holds their overall tone), or DS3's texture sliders.
+    /// </summary>
+    Appearance? WithFaceMap(Appearance? look)
+    {
+        if (look == null || look.FaceMap != null || FaceSkin is not { MapSize: > 0 } skin) return look;
+        bool relative = look.TextureCoefficients is { Length: > 0 };
+        float[]? tex = relative ? look.TextureCoefficients : look.Sliders is { Length: > 0 } s && FaceGen is { } fg ? fg.SolveTexture(s) : null;
+        if (tex == null || tex.All(c => MathF.Abs(c) < 1e-4f)) return look;
+        string key = (relative ? "r" : "s") + string.Join(',', tex.Select(c => MathF.Round(c, 3)));
+        var map = _faceMaps.GetOrAdd(key, _ => skin.Map(tex, relative));
+        if (_faceMaps.Count > 64) _faceMaps.Clear();
+        return map == null ? look : look with { FaceMap = map };
     }
 
     PartModel? LoadHelm(ArmorModel a, bool female = false) => Gendered("HD", a.ModelId, female);

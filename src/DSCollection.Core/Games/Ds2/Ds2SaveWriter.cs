@@ -266,6 +266,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     {
         // ---- plan-level checks that need no file
         if (plan.Game != Game.Ds2) ctx.Fail($"plan is for {plan.Game}, this writer writes Dark Souls II SotFS");
+        if (plan.Spawn is { } sp && sp.Game != Game.Ds2) ctx.Fail($"Spawn: a {sp.Game} spawn, not DS2");
         if (plan.Attuned != null) CheckAttunedIds(plan.Attuned, ctx);
         if (plan.Humanity is { } hum && (hum.Game != Game.Ds2 || hum.HollowLevel is not (>= 0 and <= 255) || hum.IsHuman != (hum.HollowLevel == 0)))
             ctx.Fail($"Humanity: {hum.Game} state \"{hum.Label}\" is not a DS2 hollowing level 0-255 (carry it with HumanityCarry.Carry first)");
@@ -325,6 +326,10 @@ public sealed class Ds2SaveWriter : ISaveWriter
         if (plan.Souls != null) ApplySouls(plan.Souls.Value, chr, ctx);
         // Hollowing counter (docs/hollowing.md): 0 = Human, as a Human Effigy leaves it.
         if (plan.Humanity is { HollowLevel: int hollowing }) chr[Saves.HumanityReader.Ds2HollowLevel] = (byte)hollowing;
+        // Warp preload (docs/research/warp-preload.md): the character stands at the bonfire before the game loads.
+        string worldName = L.WorldEntry(plan.Slot);
+        byte[]? world0 = file.Entry(worldName), world = world0 == null ? null : (byte[])world0.Clone();
+        if (plan.Spawn is { } spawn) ApplySpawn(spawn, chr0, chr, summaries, world, ctx);
 
         // ---- inventory and equipment
         List<PItem>? planned = null;
@@ -361,6 +366,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         {
             [chrName] = chr, [L.HeaderEntry] = h0, [L.Header2Entry] = h22,
         };
+        if (world != null) edited[worldName] = world;
         byte[] output = (byte[])raw.Clone();
         var changedSpans = new List<(int Offset, int Length)>();
         foreach (var (name, plain) in edited)
@@ -373,8 +379,9 @@ public sealed class Ds2SaveWriter : ISaveWriter
             ctx.Changed.Add(name);
         }
         if (!RegionsOk(chr0, chr, CharacterAllowed(plan), chrName, ctx)) return Result(ctx, outputPath);
+        if (world != null && !RegionsOk(world0!, world, plan.Spawn != null ? [(L.LastBonfire, L.LastBonfire + 4, "last bonfire")] : [], worldName, ctx)) return Result(ctx, outputPath);
         foreach (var (entry, data, rec) in summaries)
-            if (!RegionsOk(entry == L.HeaderEntry ? h00 : h220, data, SummaryAllowed(entry == L.HeaderEntry ? L.SummaryBlock : L.Summary2Block, rec), entry, ctx))
+            if (!RegionsOk(entry == L.HeaderEntry ? h00 : h220, data, SummaryAllowed(entry == L.HeaderEntry ? L.SummaryBlock : L.Summary2Block, rec, plan.Spawn != null), entry, ctx))
                 return Result(ctx, outputPath);
         ctx.Checks.Add($"edited plaintexts change only allowed byte ranges ({string.Join(", ", ctx.Changed.DefaultIfEmpty("no entry changed"))})");
 
@@ -458,6 +465,57 @@ public sealed class Ds2SaveWriter : ISaveWriter
         int atnOld = before.Stats.First(s => s.Key == "ATN").Value;
         if (stats[3] < atnOld && before.Equipped?.Spells.Any(s => s != null) == true)
             ctx.Warnings.Add($"ATN goes down ({atnOld} -> {stats[3]}) while spells are attuned; the game decides what happens to spells beyond the new slot count (in-game check)");
+    }
+
+    /// <summary>Where a DS2 character entry says the character stands: map, position, facing angle (from the direction), and
+    /// the second spot block. Null when a field does not look like the layout seen on every real slot (1.0 after the position,
+    /// a unit direction with y = 0, maps with the low 16 bits clear and an area of 10-99).</summary>
+    public static (uint Map, float X, float Y, float Z, float Angle, uint SpotMap)? ReadSpawn(byte[] chr)
+    {
+        if (chr.Length < L.SpotAngle + 4) return null;
+        float F(int at) => BitConverter.ToSingle(chr, at);
+        uint map = BitConverter.ToUInt32(chr, L.Map), spotMap = BitConverter.ToUInt32(chr, L.SpotMap);
+        float x = F(L.Position), y = F(L.Position + 4), z = F(L.Position + 8), dx = F(L.Facing), dy = F(L.Facing + 4), dz = F(L.Facing + 8);
+        bool MapOk(uint m) => (m & 0xFFFF) == 0 && (m >> 24) is >= 10 and <= 99;
+        if (F(L.PositionOne) != 1f || dy != 0f || !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z)) return null;
+        float len = MathF.Sqrt(dx * dx + dz * dz);
+        if (len is < 0.95f or > 1.05f || !MapOk(map) || !MapOk(spotMap)) return null;
+        return (map, x, y, z, MathF.Atan2(dx, dz), spotMap);
+    }
+
+    /// <summary>Warp preload: the character entry's map, position and facing, its second spot block, the summaries' map when
+    /// the map changes, and the world entry's last bonfire when it differs. Refuses (the whole write) on an unknown layout.</summary>
+    static void ApplySpawn(Launch.BonfireSpawn s, byte[] chr0, byte[] chr, (string Entry, byte[] Data, int Rec)[] summaries, byte[]? world, Ctx ctx)
+    {
+        if (ReadSpawn(chr0) is not { } cur) { ctx.Fail($"Spawn: the character's position block (+0x{L.Position:X}/+0x{L.SpotMap:X}) is not recognised; nothing written"); return; }
+        if (world == null || world.Length < L.LastBonfire + 4) { ctx.Fail("Spawn: the slot's world entry is missing; nothing written"); return; }
+        if (world[L.LastBonfire + 1] is < 10 or > 99 && BitConverter.ToUInt16(world, L.LastBonfire + 2) != 0)
+        { ctx.Fail($"Spawn: the world entry's last bonfire (+0x{L.LastBonfire:X}) does not look like [block][area][id]; nothing written"); return; }
+        if (s.Area is < 10 or > 99 || s.Block is < 0 or > 99 || s.SaveId is <= 0 or > ushort.MaxValue) { ctx.Fail($"Spawn: {s} is not a DS2 bonfire spawn"); return; }
+        void F(int at, float v) => BitConverter.TryWriteBytes(chr.AsSpan(at), v);
+        void U(byte[] b, int at, uint v) => BitConverter.TryWriteBytes(b.AsSpan(at), v);
+        F(L.Position, s.X); F(L.Position + 4, s.Y); F(L.Position + 8, s.Z);
+        F(L.Facing, MathF.Sin(s.AngleRad)); F(L.Facing + 4, 0f); F(L.Facing + 8, MathF.Cos(s.AngleRad)); F(L.Facing + 12, 0f);
+        U(chr, L.Map, s.MapId);
+        U(chr, L.SpotMap, s.MapId);
+        F(L.SpotPosition, s.X); F(L.SpotPosition + 4, s.Y); F(L.SpotPosition + 8, s.Z); F(L.SpotAngle, s.AngleRad);
+        if (cur.Map != s.MapId)
+        {
+            int oldDecimal = (int)(cur.Map >> 24) * 1_000_000 + (int)(cur.Map >> 16 & 0xFF) * 10_000;
+            foreach (var (entry, data, rec) in summaries)
+            {
+                int was = BitConverter.ToInt32(data, rec + L.SumMap);
+                if (was == oldDecimal) U(data, rec + L.SumMap, (uint)s.Ds2SummaryMap);
+                else ctx.Warnings.Add($"Spawn: {entry} summary map {was} is not the character's ({oldDecimal}); left as it is");
+            }
+        }
+        if (BitConverter.ToUInt16(world, L.LastBonfire + 2) != s.SaveId)
+        {
+            world[L.LastBonfire] = (byte)s.Block;
+            world[L.LastBonfire + 1] = (byte)s.Area;
+            BitConverter.TryWriteBytes(world.AsSpan(L.LastBonfire + 2), (ushort)s.SaveId);
+        }
+        ctx.Checks.Add($"spawn: the character stands at {s} (was 0x{cur.Map:X8} ({cur.X}, {cur.Y}, {cur.Z}) facing {cur.Angle})");
     }
 
     static void ApplySouls(long souls, byte[] chr, Ctx ctx)
@@ -938,6 +996,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         if (plan.Souls != null) a.Add((L.Souls, L.SoulMemory2 + 4, "souls + soul memory"));
         if (plan.Name != null) a.Add((L.Name, L.Name + 2 * 17, "name"));
         if (plan.Humanity != null) a.Add((Saves.HumanityReader.Ds2HollowLevel, Saves.HumanityReader.Ds2HollowLevel + 1, "hollowing"));
+        if (plan.Spawn != null) { a.Add((L.Position, L.Map + 4, "spawn position, facing, map")); a.Add((L.SpotMap, L.SpotAngle + 4, "spawn spot block")); }
         if (plan.Items != null)
         {
             a.Add((L.EquipIdsStart, L.EquipIdsStart + L.EquipIdsLength, "equip ids"));
@@ -955,8 +1014,9 @@ public sealed class Ds2SaveWriter : ISaveWriter
         return a;
     }
 
-    static List<(int Start, int End, string What)> SummaryAllowed(int block, int rec) =>
+    static List<(int Start, int End, string What)> SummaryAllowed(int block, int rec, bool spawn = false) =>
     [
+        .. (spawn ? new[] { (rec + L.SumMap, rec + L.SumMap + 4, "summary map") } : []),
         (rec + L.SumStats, rec + L.SumStats + 18, "summary attributes"),
         (rec + L.SumName, rec + L.SumPlayTime, "summary name"),
         (rec + L.SumSoulLevel, rec + L.SumSoulLevel + 2, "summary soul level"),
@@ -1048,6 +1108,16 @@ public sealed class Ds2SaveWriter : ISaveWriter
         }
         if (items != null) VerifyItems(outFile, g, plan, items, newMain!, newKey!, ctx);
         if (plan.Attuned != null) VerifyAttunement(outFile.Character(plan.Slot)!, g, plan.Attuned, ctx);
+        if (plan.Spawn is { } spawn)
+        {
+            var at = ReadSpawn(outFile.Character(plan.Slot)!);
+            byte[]? w = outFile.Entry(L.WorldEntry(plan.Slot));
+            bool lastOk = w != null && BitConverter.ToUInt16(w, L.LastBonfire + 2) == spawn.SaveId;
+            if (at is not { } a || a.Map != spawn.MapId || a.SpotMap != spawn.MapId || a.X != spawn.X || a.Y != spawn.Y || a.Z != spawn.Z
+                || MathF.Abs(a.Angle - spawn.AngleRad) > 1e-4f || !lastOk)
+                ctx.Fail($"re-read: spawn planned {spawn}, read back {(at is { } r ? $"0x{r.Map:X8} ({r.X}, {r.Y}, {r.Z}) facing {r.Angle}" : "an unrecognised block")}, last bonfire {(lastOk ? "ok" : "wrong")}");
+            else ctx.Checks.Add($"re-read: spawn {spawn}");
+        }
         if (plan.Humanity is { HollowLevel: int wantHollow })
         {
             var h = Saves.HumanityReader.ReadDs2(outFile, plan.Slot);

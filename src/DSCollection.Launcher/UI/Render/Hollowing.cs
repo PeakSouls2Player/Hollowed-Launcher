@@ -24,8 +24,24 @@ public static class Hollowing
         float.TryParse(System.Environment.GetEnvironmentVariable("DSC_FORCE_HOLLOW"), NumberStyles.Float, CultureInfo.InvariantCulture, out float f)
             ? Math.Clamp(f, 0f, 1f) : null;
 
-    /// <summary>How hollow <paramref name="character"/> is drawn: the forced amount, else the state read from its save, else 0.</summary>
-    public static float Of(GameCharacter character) => Forced ?? (float)(HumanityCarry.Of(character)?.Hollowing ?? 0);
+    /// <summary>
+    /// How hollow <paramref name="character"/> is drawn: 0 while the Appearance page shows its living look (<see cref="ShowLiving"/>),
+    /// else the forced amount, else the state read from its save, else 0.
+    /// </summary>
+    public static float Of(GameCharacter character) =>
+        Living.TryGetValue(character, out _) ? 0 : Forced ?? (float)(HumanityCarry.Of(character)?.Hollowing ?? 0);
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameCharacter, object> Living = new();
+
+    /// <summary>
+    /// Draws <paramref name="character"/> living (true) or as its save says (false). The Appearance page shows the living
+    /// look, as the games' own creators do, so skin tone and face can be judged; hollowing would drain the skin's colour.
+    /// </summary>
+    public static void ShowLiving(GameCharacter character, bool living)
+    {
+        if (living) Living.AddOrUpdate(character, true);
+        else Living.Remove(character);
+    }
 
     /// <summary>Fully hollow skin: the tone the drained skin is coloured with (its luminance times this), and how much of the
     /// skin's back-light (blood) stays.</summary>
@@ -34,6 +50,17 @@ public static class Hollowing
         Game.Dsr => (new Color(0.68f, 0.60f, 0.51f), 0.2f),
         Game.Ds2 => (new Color(0.74f, 0.73f, 0.71f), 0.15f),
         _ => (new Color(0.60f, 0.54f, 0.48f), 0.1f),
+    };
+
+    /// <summary>
+    /// The dried skin's tone in the lit shader, per game: DS3's hollow is dark and grey-brown, DS2's ashen, DS1's leathery.
+    /// Darker than the drained copy's tones: those are multiplied by the albedo's lightness, these by a mid grey.
+    /// </summary>
+    static Color Dried(Game presentation) => presentation switch
+    {
+        Game.Dsr => new Color(0.50f, 0.42f, 0.34f),
+        Game.Ds2 => new Color(0.46f, 0.45f, 0.43f),
+        _ => new Color(0.40f, 0.35f, 0.30f),
     };
 
     /// <summary>Restyles the skin under <paramref name="root"/> for <paramref name="amount"/> (0..1) of hollowing as
@@ -49,8 +76,11 @@ public static class Hollowing
             {
                 var mat = mi.GetSurfaceOverrideMaterial(s) ?? mi.Mesh.SurfaceGetMaterial(s);
                 // Materials are shared between views (PartMeshes caches them), so the override is on this instance only.
-                if (PartMeshes.KindOf(mat) != "skin" || mat is not BaseMaterial3D skin) continue;
-                mi.SetSurfaceOverrideMaterial(s, Hollow(skin, amount, tone, backlight));
+                if (PartMeshes.KindOf(mat) != "skin") continue;
+                // Skin in the lit shader hollows in place (the same light, drained and dried); other skins get the
+                // drained copy below.
+                if (PartMeshes.HollowCopy(mat, amount, Dried(presentation)) is { } lit) mi.SetSurfaceOverrideMaterial(s, lit);
+                else if (mat is BaseMaterial3D skin) mi.SetSurfaceOverrideMaterial(s, Hollow(skin, amount, tone, backlight));
             }
         }
     }

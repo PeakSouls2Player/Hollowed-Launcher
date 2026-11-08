@@ -44,6 +44,10 @@ public sealed record WritePlan
     /// stays as it is), DSR the Human/Hollow form (+0xF4; its humanity count stays). DSR writes it only while
     /// <see cref="Saves.HumanityReader.DsrHumanityWriteConfirmed"/>.</summary>
     public Saves.HumanityState? Humanity { get; init; }
+    /// <summary>When set (DSR only), the slot is written to stand at this bonfire's spawn point: map, position, facing and
+    /// last bonfire, so the game's first load lands there and the boot needs no warp (warp preload,
+    /// docs/research/warp-preload.md). The DS2 and DS3 writers refuse a plan with a spawn.</summary>
+    public Launch.BonfireSpawn? Spawn { get; init; }
 }
 
 /// <summary>Outcome of a write: what changed, and the self-checks that ran.</summary>

@@ -876,6 +876,9 @@ public partial class LauncherRoot : Control
             GD.Print($"Travel to {game}: the shared character's last bonfire, {home.Name} ({home.Id}); the boot warps there");
         }
         BeginTravel(game);
+        // Warp preload: the spawn lookup (DS2 opens its archive and regulation, ~2 s the first time) runs while the curtain comes
+        // up and any running game quits; the save write waits for it.
+        _preloadLookup = PreloadSpawn(game) is { } lookup ? (game, Task.Run(lookup)) : null;
         // The curtain takes 1.2 s to come up. The launch's steps run meanwhile; the game starts once it is up.
         _curtainUp = Task.Delay(1200);
         try
@@ -937,10 +940,15 @@ public partial class LauncherRoot : Control
         _bootCrash = null;
         // The auto-boot presses Continue: the shared character's slot must be the one it loads, or the trip stops.
         _wiring.SaveWrite.RequireLastPlayed = _ui.AutoBoot;
+        // Warp preload (launcher.json WarpPreload): the slot is written standing at the trip's bonfire (WithBonfireWarp).
+        _wiring.SaveWrite.Spawn = _preloadLookup is { } started && started.Game == game ? () => started.Task.GetAwaiter().GetResult() : PreloadSpawn(game);
+        _preloadLookup = null;
         // Off the main thread, so a step's file work never stutters the curtain coming up.
         var curtainUp = _curtainUp;
         StartEmbedding(game);
-        var outcome = await Task.Run(() => _launcher.LaunchAsync(request, default, curtainUp));
+        LaunchOutcome outcome;
+        try { outcome = await Task.Run(() => _launcher.LaunchAsync(request, default, curtainUp)); }
+        finally { _wiring.SaveWrite.Spawn = null; }
         // A launch that did not start prints its whole log: the step that refused says why.
         foreach (var line in outcome.Started ? outcome.Log.Where(l => l.StartsWith("Step timing:") || l.StartsWith("Boot:")) : outcome.Log)
             GD.Print($"Launch: {line}");

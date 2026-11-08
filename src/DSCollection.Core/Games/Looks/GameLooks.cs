@@ -209,6 +209,8 @@ public sealed class Ds2Look
     public const int Block = 0xEC, Size = 0xA4;
     public const int Eye = 0x00, HairRgb = 0x03, BrowRgb = 0x06, BeardRgb = 0x09, GenderAt = 0x92, HairAt = 0x94, TattooPhysique = 0x95, BrowAt = 0x96, BeardAt = 0x98, BuildAt = 0x99;
     public const byte NoBeard = 0xFF;
+    /// <summary>The face's FaceGen coefficients, one signed byte each: 50 geometry, 30 asymmetry, 50 texture (skin).</summary>
+    public const int FaceGeometry = 0x10, FaceAsymmetry = 0x42, FaceTexture = 0x60;
     public static readonly int[] MaleHair = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11], FemaleHair = [20, 21, 22, 23, 24, 25, 26, 27, 28, 30];
 
     public byte[] Data { get; }
