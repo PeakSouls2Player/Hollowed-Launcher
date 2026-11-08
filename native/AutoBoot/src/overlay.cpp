@@ -1391,6 +1391,11 @@ static bool WaitUntil(F done, DWORD ms) {
 
 // One pad press the game reads (fake XInput), whatever has the real foreground.
 static void GamePadPress(WORD buttons) {
+    // Someone is playing with a real controller: the self-test sends nothing (Michael comes first, 2026-11-08).
+    if (DWORD pad = xinput::PadActiveTick(); pad && GetTickCount() - pad < 10000) {
+        Log("overlay: selftest pad 0x%04x: not sent, a controller was used %lu ms ago", buttons, GetTickCount() - pad);
+        return;
+    }
     embed::HoldFocusForBoot(true);
     // As the boot does: the game's own window is told it is the active app (WM_ACTIVATEAPP only, the real foreground
     // does not change). DS3 reads the pad only while it thinks so, and the launcher adopting the window takes it away
@@ -1448,6 +1453,15 @@ static void GamePadPress(WORD buttons) {
 // a "was that ours" guess that broke (2026-11-05 07:42: our key's release read as someone at the PC).
 static bool NobodyAtThePc() {
     if (!realinput::Start()) return false;
+    // A controller in use is someone at the PC too (2026-11-08: a pad in use read as idle to the keyboard / mouse view).
+    if (DWORD pad = xinput::PadActiveTick(); pad && GetTickCount() - pad < 10000) {
+        static DWORD said = 0;
+        if (pad != said) {
+            said = pad;
+            Log("overlay: selftest keys: a controller was used %lu ms ago; nobody at the PC = no", GetTickCount() - pad);
+        }
+        return false;
+    }
     // The first call waits out the hooks' first 10 s (any real input in that time keeps it waiting, then refuses).
     static bool warmed = false;
     if (!warmed) {

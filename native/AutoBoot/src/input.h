@@ -65,6 +65,9 @@ bool GameBlocked();
 // Self-test only (the launcher entry self-test): LastRealPad reports these buttons held on a connected pad, as
 // if the player pressed them. The game never sees them. 0 ends it.
 void SetTestRealButtons(WORD buttons);
+// GetTickCount when a physical pad last read as in use (a button, a trigger, a stick past the deadzone) in the game's own
+// reads, before any fake of ours; 0 = never. SetTestRealButtons does not count.
+DWORD PadActiveTick();
 
 }  // namespace xinput
 

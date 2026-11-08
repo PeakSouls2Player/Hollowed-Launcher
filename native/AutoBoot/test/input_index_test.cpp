@@ -73,6 +73,7 @@ int main() {
     Read(0);
     Read(1);
     Check(RealButtonsSeen(), "a real X on pad 1 counts as the player");
+    Check(PadActiveTick() != 0 && GetTickCount() - PadActiveTick() < 1000, "a real pad press marks the pad in use (PadActiveTick)");
     g_held[1] = 0x1000;
 
     // Overlay open: every connected pad reads idle.

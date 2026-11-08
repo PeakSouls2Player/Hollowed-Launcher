@@ -88,11 +88,19 @@ static std::atomic<unsigned long> g_idxReads[4], g_idxConnected[4], g_idxFaked[4
 static std::atomic<bool> g_idxUp[4];  // the last read of each index found a pad
 static bool AnyOtherPad() { return g_idxUp[1].load() || g_idxUp[2].load() || g_idxUp[3].load(); }
 
+// When a physical pad last read as in use (any button, a trigger, or a stick past the deadzone), as the game's own
+// reads see it before any fake of ours is added: realinput's "nobody at the PC" for the self-tests' key events.
+static std::atomic<DWORD> g_padActiveTick{0};
+
 static void RecordPad(DWORD result, const State* state) {
     std::lock_guard<std::mutex> lock(g_padMutex);
     g_lastPad.connected = result == ERROR_SUCCESS;
     if (g_lastPad.connected) {
         const auto& g = state->Gamepad;
+        auto beyond = [](SHORT v) { return v > 8000 || v < -8000; };
+        if (g.wButtons || g.bLeftTrigger > 30 || g.bRightTrigger > 30 || beyond(g.sThumbLX) || beyond(g.sThumbLY) ||
+            beyond(g.sThumbRX) || beyond(g.sThumbRY))
+            g_padActiveTick = GetTickCount() ? GetTickCount() : 1;  // never 0: 0 means never
         g_lastPad.buttons = g.wButtons;
         g_lastPad.leftTrigger = g.bLeftTrigger;
         g_lastPad.rightTrigger = g.bRightTrigger;
@@ -699,6 +707,8 @@ Pad LastRealPad() {
 }
 
 void SetTestRealButtons(WORD buttons) { g_testReal = buttons; }
+
+DWORD PadActiveTick() { return g_padActiveTick.load(); }
 
 void SetBlockGame(bool block) { g_block = block; }
 

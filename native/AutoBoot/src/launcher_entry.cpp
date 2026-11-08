@@ -631,8 +631,9 @@ bool Latched(bool raw, ULONGLONG now) {
 
 std::atomic<bool> g_covered{false};
 
-// A child page of the start menu is up: a cover class's calls ran in the last hold_ms, for at least 150 ms in a row
-// (a single call as the start menu opens is not a page), and the class has been quiet once since install (one that
+// A child page of the start menu is up: a cover class's calls ran in the last hold_ms, for at least 400 ms in a row
+// (a single call as the start menu opens is not a page: DS2's FeGroupInGameMenuEquipTop runs ~230 ms as its menu opens,
+// 2026-11-08 18:40, and at 150 ms the plate blinked once), and the class has been quiet once since install (one that
 // runs in the world is never trusted).
 bool CoverTick(ULONGLONG now) {
     bool covered = false;
@@ -648,7 +649,7 @@ bool CoverTick(ULONGLONG now) {
         }
         bool active = w->coverLast && now - w->coverLast < g_config.holdMs;
         if (!w->coverQuiet && now - (w->coverLast ? w->coverLast : g_installedAt) >= 1500) w->coverQuiet = true;
-        if (w->coverQuiet && active && now - w->coverSince >= 150) covered = true;
+        if (w->coverQuiet && active && now - w->coverSince >= 400) covered = true;
     }
     if (covered != g_covered.exchange(covered))
         Log("launcher_entry: start menu child page %s", covered ? "open (plate hidden)" : "closed");
