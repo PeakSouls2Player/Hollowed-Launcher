@@ -302,20 +302,16 @@ public partial class MerchantsPage : Control
         b.FocusExited += () => To(1f);
     }
 
-    static StyleBoxFlat FocusBox(int margin = 0)
+    // The games' menu cursor: ember haze behind the row, a bright thread under it (MenuStyle).
+    static StyleBox FocusBox(int margin = 0)
     {
-        var box = LauncherTheme.Box(new Color(0.22f, 0.165f, 0.09f, 0.62f), LauncherTheme.Accent, 0, 2, margin);
-        box.BorderWidthLeft = 3;
+        var box = MenuStyle.RowGlow(1f);
+        box.SetContentMarginAll(margin);
         return box;
     }
 
-    /// <summary>The shown merchant's row while focus is elsewhere (the drawer, the tabs): the bar alone, quieter.</summary>
-    static StyleBoxFlat ShownBox()
-    {
-        var box = LauncherTheme.Box(new Color(1, 1, 1, 0.025f), new Color(LauncherTheme.Accent, 0.55f), 0, 2, 0);
-        box.BorderWidthLeft = 3;
-        return box;
-    }
+    /// <summary>The shown merchant's row while focus is elsewhere (the drawer, the tabs): the glow alone, quieter.</summary>
+    static StyleBox ShownBox() => MenuStyle.RowGlow(0.5f);
 
     static Label Text(string text, int size, Color color, bool italic = false)
     {
@@ -552,9 +548,7 @@ public partial class MerchantsPage : Control
         var panel = _drawerPanel = new PanelContainer();
         panel.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
         panel.OffsetRight = DrawerWidth;
-        var bg = LauncherTheme.Box(new Color(0.085f, 0.075f, 0.06f, 0.94f), new Color(LauncherTheme.Accent, 0.3f), 0, 3, 0);
-        bg.BorderWidthRight = 1;
-        panel.AddThemeStyleboxOverride("panel", bg);
+        panel.AddThemeStyleboxOverride("panel", MenuStyle.Panel(0.95f, true, 0));
         _drawer.AddChild(panel);
 
         var scroll = _drawerScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };

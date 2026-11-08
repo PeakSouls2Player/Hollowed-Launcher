@@ -245,10 +245,10 @@ public static class MenuStyle
         return sb;
     }
 
-    // The framed plate with the ember haze inside it: a lit variant baked once.
-    static StyleBoxTexture Lit()
+    /// <summary>The framed plate with the ember haze inside it: a lit variant baked once (hover and focus of plates).</summary>
+    public static StyleBoxTexture Lit(float margin = 16)
     {
-        var sb = Panel(0.95f, true, 16);
+        var sb = Panel(0.95f, true, margin);
         sb.Texture = LitTexture.Value;
         sb.ModulateColor = Colors.White;
         return sb;

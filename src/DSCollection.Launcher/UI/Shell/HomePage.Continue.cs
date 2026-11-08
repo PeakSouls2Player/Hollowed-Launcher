@@ -31,10 +31,9 @@ public partial class HomePage
     Control BuildContinue()
     {
         _continueButton = new Button { CustomMinimumSize = new Vector2(400, 84), MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All };
-        var calm = LauncherTheme.Box(new Color(0.05f, 0.045f, 0.035f, 0.62f), LauncherTheme.Border, 1, 3, 0);
-        var lit = LauncherTheme.Box(new Color(0.09f, 0.075f, 0.055f, 0.78f), LauncherTheme.Accent, 1, 3, 0);
-        lit.ShadowColor = new Color(LauncherTheme.Accent, 0.18f);
-        lit.ShadowSize = 10;
+        // The games' framed menu plate, lit from within when chosen (MenuStyle).
+        var calm = MenuStyle.Panel(0.72f, true, 0);
+        var lit = MenuStyle.Lit(0);
         _continueButton.AddThemeStyleboxOverride("normal", calm);
         _continueButton.AddThemeStyleboxOverride("disabled", calm);
         _continueButton.AddThemeStyleboxOverride("hover", lit);
