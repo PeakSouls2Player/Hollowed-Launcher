@@ -35,6 +35,15 @@ public sealed partial class PartMeshes
     public static bool IsEffect(string mtdFile) =>
         mtdFile.Contains("[Dn]_Add", StringComparison.OrdinalIgnoreCase) || mtdFile.Contains("_mist", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// How much of the scene's own sun and ambient a piece with baked light takes on top of it (DSC_MAP_DIRECT tunes it).
+    /// </summary>
+    static readonly float BakedDirect = float.TryParse(System.Environment.GetEnvironmentVariable("DSC_MAP_DIRECT"),
+        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0.4f;
+
+    // DSC_GI_SRGB=0 reads the GI maps as linear again (comparison).
+    static readonly bool GiSrgb = System.Environment.GetEnvironmentVariable("DSC_GI_SRGB") != "0";
+
     static Shader? _effectAddShader, _effectMixShader;
 
     const string EffectShader = """
@@ -149,6 +158,7 @@ public sealed partial class PartMeshes
         uniform float light_range = 8.0;
         uniform vec4 light_rect = vec4(1.0, 1.0, 0.0, 0.0);
         uniform float light_gain = 1.0;
+        uniform bool light_srgb = false;
         uniform float direct = 0.4;
         varying vec4 vcol;
         varying vec2 layer_uv;
@@ -185,6 +195,10 @@ public sealed partial class PartMeshes
                     EMISSION = col * (sun * dol_sun_tint * dol_weights.x + bounce * dol_bounce_tint * dol_weights.y) * light_gain;
                 } else if (has_light) {
                     vec4 g = texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
+                    // DS2's GI maps are gamma encoded: read as linear, their mid-tones came out too bright and Majula's
+                    // cliffs and walls flat and pale. Decoded, the shaded sides fall dark; twice the gain keeps the
+                    // sunlit faces where they were.
+                    if (light_srgb) g.rgb = pow(g.rgb, vec3(2.2)) * 2.0;
                     EMISSION = col * g.rgb * g.a * light_range * light_gain;
                 } else {
                     // No baked light (objects, unbaked pieces): lit by the scene like any model.
@@ -373,6 +387,8 @@ public sealed partial class PartMeshes
         mat.SetShaderParameter("has_layer_uv", m.LayerUvs != null);
         mat.SetShaderParameter("light_range", LightmapRange);
         mat.SetShaderParameter("light_gain", lightGain);
+        mat.SetShaderParameter("direct", BakedDirect);
+        mat.SetShaderParameter("light_srgb", GiSrgb);
         mat.SetShaderParameter("cutout", cutout);
         return mat;
     }

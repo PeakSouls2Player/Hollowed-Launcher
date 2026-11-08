@@ -168,7 +168,9 @@ public partial class BonfireScene : Node3D
         // Majula: the game's own baked light and sky; the sun and ambient only light what has no baked light (the
         // rocks round the fire, the character). The view looks out past the cliffs to the sunset sky.
         // A wider, lower view than the others, as the game's own camera sees it: the obelisk on its steps stands over the fire.
-        Game.Ds2 => new(215f, 1.25f, new Color("7a5c40"), 0.8f, new Color("b07a48"), 0.0006f, new Color("ffc27a"), 2.2f, new Vector3(-12, 120, 0), 2.2f,
+        // The sun and ambient are kept low and warm so the rocks and grass the game left unbaked sit with their baked
+        // neighbours (at 2.2 and a pale ambient they stood out white).
+        Game.Ds2 => new(215f, 1.25f, new Color("6a4a30"), 0.7f, new Color("b07a48"), 0.0006f, new Color("ffb466"), 1.6f, new Vector3(-12, 120, 0), 2.2f,
             Fov: 50f, CamHeight: 1.1f, CamDistance: 5.5f, CamLook: 1.5f),
         // DSR's Firelink: grey overcast daylight. Its draw params (a10 LightBank/FogBank/ToneCorrectBank row 20: white
         // sun at 1.5, white-cyan ambient at 0.4, grey-teal mist by 70 m, contrast 1.15, saturation 1.2) taken as they
