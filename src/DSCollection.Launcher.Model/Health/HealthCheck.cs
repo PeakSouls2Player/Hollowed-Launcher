@@ -297,9 +297,7 @@ public static class HealthCheck
     {
         try
         {
-            var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
-            foreach (var p in ps) p.Dispose();
-            return ps.Length > 0;
+            return GameProcesses.IsRunning(game);
         }
         catch (InvalidOperationException) { return false; }
     }

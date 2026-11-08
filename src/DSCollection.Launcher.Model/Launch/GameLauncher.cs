@@ -117,9 +117,7 @@ public sealed class GameLauncher
 
     static bool GameRunning(Game game)
     {
-        var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
-        foreach (var p in ps) p.Dispose();
-        return ps.Length > 0;
+        return GameProcesses.IsRunning(game);
     }
 
     public void AddStep(IPreLaunchStep step) => _steps.Add(step);

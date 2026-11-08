@@ -31,6 +31,12 @@ public static class BundledMods
             candidates.Add(Path.Combine(baseDir, "mods"));
             if (Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(baseDir)) is { } up) candidates.Add(Path.Combine(up, "mods"));
             _root = candidates.FirstOrDefault(Directory.Exists);
+            if (_root != null)
+            {
+                // A pack extracted by hand has no copies of its duplicate files yet (the installer makes them): ModsDedup.
+                try { ModsDedup.Restore(_root, m => Console.WriteLine(m)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine($"Mods: {e.Message}"); }
+            }
             return _root;
         }
     }

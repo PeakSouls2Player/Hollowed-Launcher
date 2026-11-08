@@ -22,7 +22,8 @@ struct StaticRef {
 struct CodePatch {
     const char* name;
     const char* pattern;
-    std::vector<uint8_t> bytes;  // written at the match; must not be longer than the pattern
+    std::vector<uint8_t> bytes;  // written at match + offset; must stay inside the pattern
+    size_t offset = 0;           // where in the match the bytes go (context may come before them)
 };
 
 // What the boot driver can ask a game. Unknown means a static was not found (yet).

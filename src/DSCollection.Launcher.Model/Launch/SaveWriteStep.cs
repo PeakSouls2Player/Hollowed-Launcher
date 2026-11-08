@@ -727,9 +727,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
     /// <summary>Whether the game's process is running.</summary>
     public static bool IsRunning(Game game)
     {
-        var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
-        foreach (var p in ps) p.Dispose();
-        return ps.Length > 0;
+        return GameProcesses.IsRunning(game);
     }
 }
 
