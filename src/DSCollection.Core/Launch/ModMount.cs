@@ -55,9 +55,7 @@ public sealed partial class ModMount
 
     public static bool IsGameRunning(Game game)
     {
-        var ps = Process.GetProcessesByName(GameProcesses.ProcessName(game));
-        foreach (var p in ps) p.Dispose();
-        return ps.Length > 0;
+        return GameProcesses.IsRunning(game);
     }
 
     public string JournalPath(Game game) => Path.Combine(_dataDir, "mount", game.ToString().ToLowerInvariant() + ".json");

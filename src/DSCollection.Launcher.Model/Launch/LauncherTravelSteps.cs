@@ -52,12 +52,8 @@ public sealed class LauncherTravelSteps(
         if (listed.ElapsedMilliseconds >= 200) Status?.Invoke($"{GameInfo.Of(game).Short}: process gone after {listed.ElapsedMilliseconds} ms");
     }
 
-    static bool IsListed(Game game)
-    {
-        var found = Process.GetProcessesByName(GameProcesses.ProcessName(game));
-        foreach (var p in found) p.Dispose();
-        return found.Length > 0;
-    }
+    /// <summary>A live process of the game; one that has exited but is still held open by me3 or the launcher does not count.</summary>
+    static bool IsListed(Game game) => GameProcesses.IsRunning(game);
 
     public async Task SyncFromAsync(Game game, CancellationToken ct)
     {
