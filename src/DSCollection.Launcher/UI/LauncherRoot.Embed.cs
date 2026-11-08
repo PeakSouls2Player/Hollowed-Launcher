@@ -174,20 +174,21 @@ public partial class LauncherRoot
     /// <summary>The overlay asked for the launcher (F1, or "Open launcher" in the game's start menu): pages slide in over the live game.</summary>
     void ShowLauncherOverEmbedded()
     {
-        if (!OperatingSystem.IsWindows() || _gameHost == null) return;
+        if (!OperatingSystem.IsWindows() || (_gameHost == null && !_previewEmbed)) return;
         GD.Print($"Embed: launcher up over the game (was in game: {_inGame})");
         RenderingServer.RenderLoopEnabled = true;
         AudioServer.SetBusMute(0, _ui.MasterVolume <= 0.001f);
         // dscboot cloaked the game when it asked for the launcher; the launcher takes the keyboard.
-        _gameHost.MarkHidden();
-        DisplayServer.WindowMoveToForeground();
+        _gameHost?.MarkHidden();
+        // (A preview leaves the foreground where it is: it runs beside whoever uses the PC.)
+        if (!_previewEmbed) PerfProbe.Timed("overlay: to the foreground", () => DisplayServer.WindowMoveToForeground());
         _gameStage.Visible = false;
         // Home's own 3D hub would hide the live game behind it.
         foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = false;
         _liveGame.Visible = true;
         _inGame = true;
         _overGameAt = Time.GetTicksMsec();
-        SetInGameLook(true);
+        PerfProbe.Timed("overlay: in-game look", () => SetInGameLook(true));
         // An overlay coming up: a short drop and a fade, no curtain.
         _chrome.Position = new Vector2(_chrome.Position.X, _ui.ReduceMotion ? 0 : -36);
         _chrome.Modulate = new Color(1, 1, 1, 0);
@@ -195,6 +196,7 @@ public partial class LauncherRoot
         var tween = _chromeTween = CreateTween().SetParallel();
         tween.TweenProperty(_chrome, "position:y", 0f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         tween.TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
+        if (PerfProbe.OverlayMode) tween.Finished += PerfProbe.OverlaySettled;
     }
 
     // The pages sliding in or away over the game: one at a time, so opening and closing in quick turns never leaves a
@@ -220,6 +222,7 @@ public partial class LauncherRoot
             // Only now: dscboot shows the game again when it hears this.
             if (tellGame) _ = _overlay?.SendAsync(DSCollection.Core.Overlay.OverlayProtocol.OverlayClose());
             if (Embedded) ShowEmbeddedGame();
+            else if (_previewEmbed) PreviewGameShown();
         }));
     }
 
@@ -431,14 +434,19 @@ public partial class LauncherRoot
 
         void UpdateLive(GameWindowHost host)
         {
-            if (!OperatingSystem.IsWindows() || !host.TryReadFrame(ref Root._livePixels, out int w, out int h, out bool rgba)) return;
+            if (!OperatingSystem.IsWindows()) return;
+            var sw = PerfProbe.Enabled ? Stopwatch.StartNew() : null;
+            if (!host.TryReadFrame(ref Root._livePixels, out int w, out int h, out bool rgba)) return;
+            double read = sw?.Elapsed.TotalMilliseconds ?? 0;
             // The DLL writes RGBA at the game's resolution; an older one wrote BGRA.
             var px = Root._livePixels;
             if (!rgba)
                 for (int i = 0; i + 3 < px.Length; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
             var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, px);
+            double made = sw?.Elapsed.TotalMilliseconds ?? 0;
             if (Root._liveTexture is { } t && t.GetWidth() == w && t.GetHeight() == h) t.Update(image);
             else Root._liveGame.Texture = Root._liveTexture = ImageTexture.CreateFromImage(image);
+            if (sw != null) PerfProbe.Note($"live frame {w}x{h}: read {read:F1} image {made - read:F1} upload {sw.Elapsed.TotalMilliseconds - made:F1}", sw.Elapsed.TotalMilliseconds);
         }
 
         static bool BootReachedWorld(string log, long from)

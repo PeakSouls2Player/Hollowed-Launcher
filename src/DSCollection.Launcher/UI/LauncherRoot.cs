@@ -1145,6 +1145,7 @@ public partial class LauncherRoot : Control
             return;
         }
         // Back from a game: the saves may have changed.
+        if (what == NotificationApplicationFocusIn) PerfProbe.Note($"application focus in (in game: {_inGame})", 0);
         if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching && !AutomatedRun)
         {
             // A Classic game that outlived an earlier launcher: put the Collection's files back once it has exited.
