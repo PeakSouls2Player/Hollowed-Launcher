@@ -160,6 +160,13 @@ public sealed partial class PartMeshes
         uniform float light_gain = 1.0;
         uniform bool light_srgb = false;
         uniform float direct = 0.4;
+        // The bonfire's ash (GroundLight): the ground's baked light texel under it in place of a lightmap (GI: rgba; DOL: the
+        // sun map's rgb and the bounce map's green in a), its skirt faded out by the vertex alpha, and the fire's near field
+        // eased above near_knee (light()).
+        uniform bool has_probe = false;
+        uniform vec4 probe_light = vec4(0.0);
+        uniform bool vertex_alpha = false;
+        uniform float near_knee = 1.5;
         varying vec4 vcol;
         varying vec2 layer_uv;
 
@@ -180,7 +187,7 @@ public sealed partial class PartMeshes
             vec3 col = a.rgb;
             if (cutout && a.a < 0.5) discard;
             #ifdef BLEND
-            ALPHA = a.a;
+            ALPHA = a.a * (vertex_alpha ? vcol.a : 1.0);
             #endif
             {
                 ALBEDO = col * direct;
@@ -189,12 +196,12 @@ public sealed partial class PartMeshes
                 SPECULAR = 0.25;
                 if (has_dol) {
                     vec2 luv = UV2 * light_rect.xy + light_rect.zw;
-                    vec3 sun = pow(texture(light_tex, luv).rgb, vec3(dol_curve));
-                    float bounce = texture(light2_tex, luv).g;
+                    vec3 sun = pow(has_probe ? probe_light.rgb : texture(light_tex, luv).rgb, vec3(dol_curve));
+                    float bounce = has_probe ? probe_light.a : texture(light2_tex, luv).g;
                     ALBEDO = col * dol_weights.z;
                     EMISSION = col * (sun * dol_sun_tint * dol_weights.x + bounce * dol_bounce_tint * dol_weights.y) * light_gain;
                 } else if (has_light) {
-                    vec4 g = texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
+                    vec4 g = has_probe ? probe_light : texture(light_tex, UV2 * light_rect.xy + light_rect.zw);
                     // DS2's GI maps are gamma encoded: read as linear, their mid-tones came out too bright and Majula's
                     // cliffs and walls flat and pale. Decoded, the shaded sides fall dark; twice the gain keeps the
                     // sunlit faces where they were.
@@ -206,10 +213,24 @@ public sealed partial class PartMeshes
                 }
             }
         }
+        #ifdef PROBE
+        // The fire's light sits a few centimetres above the ash, where Godot's falloff (distance^-attenuation) grows many
+        // times brighter than on the ground a metre out: the mound blew out to a flat pale heap. Above the knee the light
+        // is eased (k + (a - k) k / a, never past 2k), so the ash still brightens toward the fire in a soft gradient.
+        void light() {
+            float att = ATTENUATION > near_knee ? near_knee + (ATTENUATION - near_knee) * near_knee / ATTENUATION : ATTENUATION;
+            DIFFUSE_LIGHT += LIGHT_COLOR * clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * att / PI;
+        }
+        #endif
         """;
 
-    static Shader MapShader(bool blend)
+    static Shader? _probeShader, _probeBlendShader;
+
+    static Shader MapShader(bool blend, bool probe = false)
     {
+        if (probe) return blend
+            ? _probeBlendShader ??= new Shader { Code = "shader_type spatial;\nrender_mode cull_disabled, depth_draw_never, blend_mix;\n#define BLEND\n#define PROBE\n" + MapShaderBody }
+            : _probeShader ??= new Shader { Code = "shader_type spatial;\nrender_mode cull_disabled;\n#define PROBE\n" + MapShaderBody };
         if (blend) return _mapBlendShader ??= new Shader
         {
             Code = "shader_type spatial;\nrender_mode cull_disabled, depth_draw_never, blend_mix;\n#define BLEND\n" + MapShaderBody,
@@ -221,7 +242,9 @@ public sealed partial class PartMeshes
     /// A map piece's mesh with the game's own light: like <see cref="Build"/>, plus the second UV set and vertex colours,
     /// and map materials. <paramref name="far"/>: sky, sea or distant view (unlit, no fog, no shadows).
     /// </summary>
-    public ArrayMesh? BuildMap(PartModel model, IReadOnlyList<PartMesh> meshes, bool far, float lightGain = 1f)
+    /// <param name="ground">The bonfire's ash: lit with the ground's baked light under it (<see cref="GroundLight"/>),
+    /// faded by its vertex alpha, with the fire's near field eased. Null for map pieces.</param>
+    public ArrayMesh? BuildMap(PartModel model, IReadOnlyList<PartMesh> meshes, bool far, float lightGain = 1f, GroundLight? ground = null)
     {
         var mesh = new ArrayMesh();
         foreach (var m in meshes)
@@ -246,12 +269,12 @@ public sealed partial class PartMeshes
             if (tangents) arrays[(int)Mesh.ArrayType.Tangent] = m.Tangents;
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: format);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MapMaterial(model, m, tangents, far, lightGain));
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, MapMaterial(model, m, tangents, far, lightGain, ground));
         }
         return mesh.GetSurfaceCount() == 0 ? null : mesh;
     }
 
-    Material MapMaterial(PartModel model, PartMesh m, bool tangents, bool far, float lightGain)
+    Material MapMaterial(PartModel model, PartMesh m, bool tangents, bool far, float lightGain, GroundLight? ground)
     {
         var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
         string mtd = info?.MtdFile ?? "";
@@ -268,6 +291,7 @@ public sealed partial class PartMeshes
         bool painted = info?.Lightmap == null && ((info?.Albedo ?? "").Contains("enkei", StringComparison.OrdinalIgnoreCase) || (info?.Albedo ?? "").Contains("sky", StringComparison.OrdinalIgnoreCase)
             // DS1's sky dome and its cloud layer (A10_02_m9000_Sky[Dn]_LS, ..._cloud[DB]_Alp).
             || (far && (mtd.Contains("Sky", StringComparison.OrdinalIgnoreCase) || mtd.Contains("cloud", StringComparison.OrdinalIgnoreCase))));
+        if (ground != null) return GroundLitMaterial(model, m, info, tangents, blend, cutout, lightGain, ground);
         if (IsEffect(mtd))
         {
             bool add = mtd.Contains("_Add", StringComparison.OrdinalIgnoreCase);
@@ -392,6 +416,86 @@ public sealed partial class PartMeshes
         mat.SetShaderParameter("cutout", cutout);
         return mat;
     }
+
+    /// <summary>
+    /// The light a bonfire's ash takes from the ground under it (<see cref="BuildMap"/>'s <c>ground</c>): the baked texel
+    /// there as the map shader reads it, DS3's two DOL maps (<paramref name="Dol"/>: sun rgb, bounce in w) or DS2's GI map
+    /// (<paramref name="Gi"/>). Neither (DSR's Firelink has no baked ground): the scene's lights alone, as on its ground.
+    /// </summary>
+    public sealed record GroundLight(bool Dol, bool Gi, Vector4 Texel)
+    {
+        public static readonly GroundLight Unbaked = new(false, false, Vector4.Zero);
+    }
+
+    /// <summary>The bonfire's ash in the map shader, lit like the ground under it (see <see cref="GroundLight"/>).</summary>
+    Material GroundLitMaterial(PartModel model, PartMesh m, PartMaterial? info, bool tangents, bool blend, bool cutout, float lightGain, GroundLight ground)
+    {
+        // DS1's and DS2's ash skirts and decals (..._Alp) are blended in the game, by the texture's alpha and the vertex
+        // alpha; cut at 0.5 and drawn solid they ended in a hard pale rim.
+        var mat = new ShaderMaterial { Shader = MapShader(blend, probe: true) };
+        if (info?.Albedo is string a && Texture(model, a, normalMap: false, keepAlpha: true) is { } albedo) mat.SetShaderParameter("albedo_tex", albedo);
+        if (tangents && info?.Normal is string n && Texture(model, n, normalMap: true) is { } normal)
+        {
+            mat.SetShaderParameter("normal_tex", normal);
+            mat.SetShaderParameter("has_normal", true);
+        }
+        mat.SetShaderParameter("has_probe", ground.Dol || ground.Gi);
+        mat.SetShaderParameter("probe_light", ground.Texel);
+        mat.SetShaderParameter("has_dol", ground.Dol);
+        if (ground.Dol) mat.SetShaderParameter("dol_weights", DolWeights);
+        mat.SetShaderParameter("has_light", ground.Gi);
+        mat.SetShaderParameter("vertex_alpha", m.Colors != null);
+        mat.SetShaderParameter("near_knee", NearKnee);
+        mat.SetShaderParameter("light_range", LightmapRange);
+        mat.SetShaderParameter("light_gain", lightGain);
+        // Without baked ground (DSR) the ash takes the scene's lights in full, as the ground there does.
+        mat.SetShaderParameter("direct", ground.Gi ? BakedDirect : 1f);
+        mat.SetShaderParameter("light_srgb", GiSrgb);
+        // DS3's object albedos (M[ARSN]...) cut out by their alpha, as on the character path: drawn solid, the bowl's cards
+        // showed as a dark square beside it.
+        mat.SetShaderParameter("cutout", cutout || !blend && KindsOf(info?.Mtd ?? "").Cutout);
+        Trace(model, m, blend ? "ground-lit-blend" : "ground-lit");
+        return mat;
+    }
+
+    /// <summary>Where the fire's light on the ash starts to ease off (attenuation; DSC_NEAR_KNEE tunes it).</summary>
+    static readonly float NearKnee = float.TryParse(System.Environment.GetEnvironmentVariable("DSC_NEAR_KNEE"),
+        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var k) ? k : 1.5f;
+
+    /// <summary>
+    /// The colour of texture <paramref name="name"/> at (<paramref name="u"/>, <paramref name="v"/>) (clamped), averaged
+    /// over the 3 x 3 texels round it; null when it cannot be read. For one-off reads (a hub's ground light).
+    /// </summary>
+    public Color? Texel(PartModel model, string name, float u, float v)
+    {
+        if (!model.Textures.TryGetValue(name, out var dds)) return null;
+        var key = model.Name + "/" + name + "#texel";
+        if (!_texelImages.TryGetValue(key, out var image))
+        {
+            image = Decode(key, dds, normalMap: false, keepAlpha: true, new Image());
+            if (image != null)
+            {
+                if (image.IsCompressed()) image.Decompress();
+                image.ClearMipmaps();
+                image.Convert(Image.Format.Rgba8);
+            }
+            _texelImages[key] = image;
+        }
+        if (image == null || image.GetWidth() == 0) return null;
+        int w = image.GetWidth(), h = image.GetHeight();
+        int cx = Math.Clamp((int)(u * w), 0, w - 1), cy = Math.Clamp((int)(v * h), 0, h - 1);
+        var sum = new Color(0, 0, 0, 0);
+        int count = 0;
+        for (int y = Math.Max(0, cy - 1); y <= Math.Min(h - 1, cy + 1); y++)
+            for (int x = Math.Max(0, cx - 1); x <= Math.Min(w - 1, cx + 1); x++, count++)
+                sum += image.GetPixel(x, y);
+        return sum / count;
+    }
+
+    readonly Dictionary<string, Image?> _texelImages = new();
+
+    /// <summary>Drops the images <see cref="Texel"/> decoded (once a hub's ground light is read).</summary>
+    public void ForgetTexels() => _texelImages.Clear();
 
     /// <summary>
     /// With DSC_HUB_DUMP set: the shader path each map mesh was given (picture, picture-blend, sea, map-dol, map-light,
