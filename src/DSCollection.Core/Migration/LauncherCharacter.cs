@@ -154,6 +154,23 @@ public sealed class LauncherLoadout
         RightHand.Concat(LeftHand).Append(Head).Append(Chest).Append(Hands).Append(Legs).Concat(Rings).Concat(Spells)
             .Where(u => u != null).Select(u => u!.Value);
 
+    /// <summary>
+    /// Whether two loadouts equip the same items in the same places. Arrays are compared padded with empty places, and
+    /// spells as their attuned list (an empty spell array and fourteen empty places are the same loadout).
+    /// </summary>
+    public bool SameAs(LauncherLoadout other)
+    {
+        static bool Same(int?[] a, int?[] b)
+        {
+            for (int i = 0; i < Math.Max(a.Length, b.Length); i++)
+                if (a.ElementAtOrDefault(i) != b.ElementAtOrDefault(i)) return false;
+            return true;
+        }
+        return Head == other.Head && Chest == other.Chest && Hands == other.Hands && Legs == other.Legs
+            && Same(RightHand, other.RightHand) && Same(LeftHand, other.LeftHand) && Same(Rings, other.Rings)
+            && Spells.Where(s => s != null).SequenceEqual(other.Spells.Where(s => s != null));
+    }
+
     public void Remove(int uid)
     {
         for (int i = 0; i < RightHand.Length; i++) if (RightHand[i] == uid) RightHand[i] = null;

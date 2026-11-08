@@ -921,7 +921,13 @@ public sealed class Migrator
             var beforeSig = string.Join("|", ch.Inventory.Select(i => $"{i.Uid}:{i.Key}:{i.Quantity}:{i.Native.Game}:{i.Native.Id}:{i.Native.Level}:{i.Native.Infusion}"));
             var uidOf = AbsorbInventory(ch, game, afterPlay, link, notes, snapshot: link.WrittenItems);
             soulsLent = link.Conversion?.SoulsAdded ?? 0;
-            ch.Loadout = LoadoutFrom(game, afterPlay, uidOf, link, ch, keepOtherGames: true);
+            var loadout = LoadoutFrom(game, afterPlay, uidOf, link, ch, keepOtherGames: true);
+            // Equipment changed in game is a change of the master: the revision moves, so the other games' slots are stale
+            // and get written over with it, not read back. 2026-11-08: Michael put the Knight Helm and Armor on in DS2 (no
+            // souls or items changed); the revision stayed 1, DSR's slot still looked current, and its read-back before the
+            // DSR launch put DSR's old bare-headed loadout back over the new one before writing it.
+            if (!loadout.SameAs(ch.Loadout)) { changed = true; notes.Add($"equipment changed in {game}"); }
+            ch.Loadout = loadout;
             var afterSig = string.Join("|", ch.Inventory.Select(i => $"{i.Uid}:{i.Key}:{i.Quantity}:{i.Native.Game}:{i.Native.Id}:{i.Native.Level}:{i.Native.Infusion}"));
             if (beforeSig != afterSig) changed = true;
         }

@@ -194,6 +194,52 @@ public class MigratorTests
     }
 
     [Fact]
+    public void EquipmentChangedInGameMovesTheRevisionSoOtherSlotsAreWrittenOverNotReadBack()
+    {
+        // 2026-11-08 (Michael): armor put on in DS2, nothing else changed; the revision stayed put, so DSR's slot still
+        // looked current and its read-back before the DSR launch put DSR's old loadout back over the new one.
+        var ch = Imported();
+        var dsr = DsrWarrior();
+        var (p1, r1) = M.Plan(ch, Game.Dsr, 2, dsr, new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(r1.Ok, string.Join("; ", r1.Problems));
+        var master = r1.Committed!;
+        var written = AfterWrite(p1, dsr);
+        Assert.NotNull(master.Loadout.Head);
+        Assert.NotNull(written.Equipped!.Head);
+
+        // Only the helm comes off in DSR: no souls, stats or items change.
+        var played = written with { Equipped = written.Equipped with { Head = null } };
+        var rb = M.ReadBackDetailed(master, Game.Dsr, played);
+        Assert.Empty(rb.Problems);
+        Assert.True(rb.Changed, string.Join("; ", rb.Notes));
+        Assert.Null(rb.Character.Loadout.Head);
+        Assert.True(rb.Character.Revision > master.Revision);
+        // DS3's slot was written at the old revision: a DS3 launch now writes the new loadout over it instead of reading
+        // the old helm back from it, and a read-back of it is refused.
+        Assert.NotEqual(rb.Character.Revision, rb.Character.Links[Game.Ds3].AtRevision);
+        Assert.NotEmpty(M.ReadBackDetailed(rb.Character, Game.Ds3, Ds3Knight()).Problems);
+        var (p3, r3) = M.Plan(rb.Character, Game.Ds3, 0, Ds3Knight(), new MigrationOptions { DiscardUnsyncedTargetChanges = true });
+        Assert.True(r3.Ok, string.Join("; ", r3.Problems));
+        Assert.Null(AfterWrite(p3, Ds3Knight()).Equipped!.Head);
+
+        // Putting it back on is a change too.
+        var again = M.ReadBackDetailed(rb.Character, Game.Dsr, written);
+        Assert.True(again.Changed);
+        Assert.Equal(master.Loadout.Head, again.Character.Loadout.Head);
+    }
+
+    [Fact]
+    public void LoadoutsCompareByWhatIsEquippedNotByArrayShape()
+    {
+        var a = new LauncherLoadout { RightHand = [5, null, null], Head = 3, Spells = [] };
+        var b = new LauncherLoadout { RightHand = [5, null], Head = 3, Spells = new int?[14] };
+        Assert.True(a.SameAs(b));
+        Assert.False(a.SameAs(new LauncherLoadout { RightHand = [5, null, null], Head = 3, Chest = 4 }));
+        Assert.False(a.SameAs(new LauncherLoadout { RightHand = [null, 5, null], Head = 3 }));
+        Assert.False(a.SameAs(new LauncherLoadout { RightHand = [5, null, null], Head = 3, Spells = [9] }));
+    }
+
+    [Fact]
     public void RoundTripThroughAnotherGameAndBackLosesNothing()
     {
         // A -> B -> A without DiscardUnsyncedTargetChanges: DS3 Knight -> DSR (Lothric Knight Sword as its GearPort port,
