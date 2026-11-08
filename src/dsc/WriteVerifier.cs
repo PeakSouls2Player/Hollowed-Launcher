@@ -50,7 +50,7 @@ public static class WriteVerifier
         var slotAfter = after.SingleOrDefault(c => c.Slot == plan.Slot);
         if (slotAfter == null) { checks.Add(new("re-read the written slot", false, $"slot {plan.Slot} is missing in the output")); return checks; }
         checks.Add(new("re-read the written slot", true, $"slot {plan.Slot} '{slotAfter.Name}' SL {slotAfter.SoulLevel}"));
-        checks.AddRange(AgainstPlan(plan, slotBefore, slotAfter));
+        checks.AddRange(AgainstPlan(plan, slotBefore, slotAfter, result.NotWritten));
         var others = OtherSlotsUnchanged(before, after, plan.Slot);
         checks.Add(new("every other slot reads exactly as before", others.Count == 0,
             others.Count == 0 ? $"{before.Count - 1} other character(s)" : string.Join("; ", others)));
@@ -90,7 +90,7 @@ public static class WriteVerifier
 
     static string Short(List<string> d, int n) => string.Join("; ", d.Take(n)) + (d.Count > n ? $"; {d.Count - n} more" : "");
 
-    static IEnumerable<SelfCheck> AgainstPlan(WritePlan plan, GameCharacter before, GameCharacter after)
+    static IEnumerable<SelfCheck> AgainstPlan(WritePlan plan, GameCharacter before, GameCharacter after, IReadOnlyList<int> notWritten)
     {
         if (plan.Name != null) yield return new("name", plan.Name == after.Name, $"planned '{plan.Name}', read '{after.Name}'");
         if (plan.Stats != null)
@@ -102,7 +102,7 @@ public static class WriteVerifier
         if (plan.Souls is long s) yield return new("souls", s == after.Souls, $"planned {s}, read {after.Souls}");
         if (plan.Items != null)
         {
-            var want = plan.Items.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
+            var want = plan.Items.Where((_, k) => !notWritten.Contains(k)).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
             var d = Diff(want, Held(after));
             yield return new("held inventory equals the plan (category, id, quantity, upgrade, infusion)", d.Count == 0,
                 d.Count == 0 ? $"{want.Count} entries" : Short(d, 12));

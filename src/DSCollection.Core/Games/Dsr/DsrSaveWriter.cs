@@ -99,6 +99,8 @@ public sealed class DsrSaveWriter : ISaveWriter
     sealed class Ctx
     {
         public required List<string> Problems, Warnings, Checks;
+        /// <summary>Indexes of plan items left out because the Collection's DSR cannot hold them (<see cref="WriteResult.NotWritten"/>).</summary>
+        public readonly List<int> NotWritten = [];
         readonly Dictionary<string, List<string>> _grouped = [];
         public void Group(string what, string item)
         {
@@ -279,7 +281,7 @@ public sealed class DsrSaveWriter : ISaveWriter
             return new WriteResult(false, outputPath, changed, checks, problems, warnings);
         }
         if (changed.Count == 0) checks.Add("no field differs from the input: the output is byte-identical to the input");
-        return new WriteResult(true, outputPath, changed, checks, problems, warnings);
+        return new WriteResult(true, outputPath, changed, checks, problems, warnings) { NotWritten = ctx.NotWritten };
     }
 
     // ------------------------------------------------------------------ scalars
@@ -836,6 +838,15 @@ public sealed class DsrSaveWriter : ISaveWriter
                 if (flame != null && flame != it.Id) { No($"a Pyromancy Flame level row; pass the base row {flame} with Upgrade {(it.Id - flame) / 100}"); return null; }
                 int baseId = flame ?? it.Id - it.Id % 1000;
                 var t = flame != null ? DsrItemTable.Find(0, baseId) : DsrItemTable.FindWeaponFamily(it.Id);
+                if (t == null && gp != null)
+                {
+                    // A port cloned from a DSR row the item table has no facts for (Moonlight Butterfly Horn's 1053000, the template
+                    // of seven DS3 spear ports): left out, so the launcher keeps it in the DSR vault, instead of refusing the whole
+                    // write (2026-11-08: every DSR write of a character holding Gargoyle Flame Spear was refused).
+                    ctx.NotWritten.Add(i);
+                    ctx.Warnings.Add($"lossy: {label} ({gp.Name}) is a GearPort port whose template row {gp.Template} is not in the DSR item table; not written, it stays in the launcher's DSR vault");
+                    return null;
+                }
                 if (t == null) { No($"base row {baseId} is not in the DSR item table (DSRSave items.json)"); return null; }
                 // Boss/unique weapon variant rows (cursed Artorias, "Lifehunt Scythe [Whip]" ...): the hundreds digit is not an infusion.
                 bool variant = DsrItemNames.IsVariantRow(it.Id);
@@ -1199,7 +1210,7 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (res != null)
         {
             string Sig(ItemCategory cat, int id, int q, int up, string? inf) => $"{cat}:{id}:{q}:{up}:{(string.IsNullOrEmpty(inf) || inf == "Normal" ? "" : inf)}";
-            var want = plan.Items!.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+            var want = plan.Items!.Where((_, k) => !ctx.NotWritten.Contains(k)).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).OrderBy(x => x, StringComparer.Ordinal).ToList();
             var got = after.Inventory.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).OrderBy(x => x, StringComparer.Ordinal).ToList();
             if (!want.SequenceEqual(got))
                 fails.Add($"inventory read back differs from the plan: missing [{string.Join(", ", want.Except(got).Take(8))}], extra [{string.Join(", ", got.Except(want).Take(8))}]");

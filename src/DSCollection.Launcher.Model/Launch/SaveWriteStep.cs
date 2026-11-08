@@ -1226,7 +1226,7 @@ public static class SaveVerifier
         var slotBefore = before.Single(c => c.Slot == plan.Slot);
         var slotAfter = after.SingleOrDefault(c => c.Slot == plan.Slot);
         if (slotAfter == null) { checks.Add(new("re-read the written slot", false, $"slot {plan.Slot} is missing")); return checks; }
-        checks.AddRange(AgainstPlan(plan, slotBefore, slotAfter));
+        checks.AddRange(AgainstPlan(plan, slotBefore, slotAfter, result.NotWritten));
         var others = OtherSlotsUnchanged(before, after, plan.Slot);
         checks.Add(new("every other slot reads as before", others.Count == 0, others.Count == 0 ? $"{before.Count - 1} other character(s)" : string.Join("; ", others)));
         return checks;
@@ -1255,7 +1255,7 @@ public static class SaveVerifier
         return new Loadout(pe.RightHand.Select(Id).ToArray(), pe.LeftHand.Select(Id).ToArray(), Id(pe.Head), Id(pe.Chest), Id(pe.Hands), Id(pe.Legs), pe.Rings.Select(Id).ToArray(), []);
     }
 
-    static IEnumerable<SyncCheck> AgainstPlan(WritePlan plan, GameCharacter before, GameCharacter after)
+    static IEnumerable<SyncCheck> AgainstPlan(WritePlan plan, GameCharacter before, GameCharacter after, IReadOnlyList<int> notWritten)
     {
         if (plan.Name != null) yield return new("name", plan.Name == after.Name, $"planned '{plan.Name}', read '{after.Name}'");
         if (plan.Stats != null)
@@ -1266,7 +1266,7 @@ public static class SaveVerifier
         if (plan.SoulLevel is int sl) yield return new("soul level", sl == after.SoulLevel, $"planned {sl}, read {after.SoulLevel}");
         if (plan.Souls is long s) yield return new("souls", s == after.Souls, $"planned {s}, read {after.Souls}");
         var d = plan.Items != null
-            ? Diff(plan.Items.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList(), Held(after))
+            ? Diff(plan.Items.Where((_, k) => !notWritten.Contains(k)).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList(), Held(after))
             : Diff(Held(before), Held(after));
         yield return new("held inventory as planned", d.Count == 0, d.Count == 0 ? $"{Held(after).Count} entries" : string.Join("; ", d.Take(8)));
         var se = Diff(Stored(before), Stored(after));
