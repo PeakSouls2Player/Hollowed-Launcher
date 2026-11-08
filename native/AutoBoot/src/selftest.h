@@ -2,6 +2,8 @@
 #include <windows.h>
 #include <cstdint>
 #include <mutex>
+
+#include "focusgate.h"
 #include <string>
 #include <vector>
 
@@ -60,8 +62,21 @@ inline INPUT ScanInput(WORD scan, bool extended, bool down) {
 void Key(WORD vk, bool down);
 void Tap(WORD vk, int holdMs = 120);
 void TapScan(WORD scan, bool extended, int holdMs = 120);
-// Brings the game window to the front; true when it is the foreground window afterwards.
+// Brings the game window to the front; true when it is the REAL foreground window afterwards (embed's
+// RealForegroundWindow: the hooked GetForegroundWindow says "in front" during the boot when it is not; focusgate.h).
 bool Foreground(HWND hwnd, int waitMs = 1500);
+// One try to raise the game window (attach to the foreground thread, BringWindowToTop, SetForegroundWindow), then a
+// short settle. Never sends input.
+void Raise(HWND hwnd);
+// The game window is the real foreground (embed::RealForegroundWindow).
+bool RealInFront(HWND hwnd);
+// A press for the self-tests: run only while the game window is really in front, after one Raise if it isn't
+// (focusgate::PressInFront). False when nothing was pressed.
+template <class Press>
+bool PressIfInFront(HWND hwnd, Press press) {
+    return focusgate::PressInFront(
+        hwnd, [hwnd]() -> HWND { return RealInFront(hwnd) ? hwnd : nullptr; }, Raise, press);
+}
 
 // One self-test run. Runs are one at a time (a second waits for the first), since both drive
 // the same keyboard and mouse. logPrefix starts every log line ("overlay: selftest").

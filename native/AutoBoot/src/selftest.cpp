@@ -1,12 +1,14 @@
 #include "selftest.h"
 
 #include <wincodec.h>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
+#include "embed.h"
 #include "log.h"
 #include "shutdown.h"
 
@@ -60,7 +62,28 @@ bool SavePng(const std::wstring& path, int w, int h, const std::vector<uint8_t>&
     return ok;
 }
 
+namespace {
+// The last line of defence for every self-test input (focusgate.h): SendInput goes to the REAL foreground, so nothing is
+// sent unless that window belongs to the game's process (or, played inside the launcher, the adopted game has the
+// keyboard: embed::FocusInGame, as input.cpp's GameHasFocus). Releases (key up, button up) always go out, so a press cut
+// short never leaves a key held.
+bool GameOwnsRealForeground() {
+    HWND fg = embed::RealForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId() || embed::FocusInGame();
+}
+
+bool MaySend(bool release) {
+    if (release || GameOwnsRealForeground()) return true;
+    static std::atomic<unsigned> refused{0};
+    if (refused++ % 50 == 0) Log("selftest: input refused: the game is not the real foreground (nothing sent)");
+    return false;
+}
+}  // namespace
+
 void Mouse(int dx, int dy, DWORD flags) {
+    if (!MaySend((flags & (MOUSEEVENTF_LEFTUP | MOUSEEVENTF_RIGHTUP | MOUSEEVENTF_MIDDLEUP)) != 0 && dx == 0 && dy == 0)) return;
     INPUT in{};
     in.type = INPUT_MOUSE;
     in.mi.dx = dx;
@@ -77,11 +100,13 @@ void Sweep(int dx, int dy, int ms) {
 }
 
 void Key(WORD vk, bool down) {
+    if (!MaySend(!down)) return;
     INPUT in = KeyInput(vk, down);
     SendInput(1, &in, sizeof(in));
 }
 
 void TapScan(WORD scan, bool extended, int holdMs) {
+    if (!MaySend(false)) return;
     INPUT in = ScanInput(scan, extended, true);
     SendInput(1, &in, sizeof(in));
     Sleep(holdMs);
@@ -95,12 +120,28 @@ void Tap(WORD vk, int holdMs) {
     Key(vk, false);
 }
 
-// Asked before every self-test press: a closing game gets no more.
+bool RealInFront(HWND hwnd) {
+    return hwnd && (embed::RealForegroundWindow() == hwnd || (embed::IsEmbedded(hwnd) && embed::FocusInGame()));
+}
+
+void Raise(HWND hwnd) {
+    if (!hwnd || ShuttingDown()) return;
+    HWND fg = embed::RealForegroundWindow();
+    DWORD me = GetCurrentThreadId();
+    DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+    bool attached = fgThread && fgThread != me && AttachThreadInput(me, fgThread, TRUE);
+    BringWindowToTop(hwnd);
+    SetForegroundWindow(hwnd);
+    if (attached) AttachThreadInput(me, fgThread, FALSE);
+    Sleep(150);
+}
+
+// Asked before every self-test press: a closing game gets no more. The REAL foreground counts (focusgate.h).
 bool Foreground(HWND hwnd, int waitMs) {
     if (ShuttingDown()) return false;
-    SetForegroundWindow(hwnd);
+    Raise(hwnd);
     Sleep(waitMs);
-    return GetForegroundWindow() == hwnd;
+    return RealInFront(hwnd);
 }
 
 std::wstring Dir() { return SiblingPath(L"selftest"); }

@@ -292,11 +292,10 @@ void Do(const Press& p) {
     }
 }
 
-// A press only while the game window is still in front: SendInput goes to whatever window is.
+// A press only while the game window is REALLY in front (one raise first if it isn't): SendInput goes to whatever
+// window is, and the hooked GetForegroundWindow says "in front" during the boot when it is not (b2o, focusgate.h).
 bool DoIf(HWND hwnd, const Press& p) {
-    if (GetForegroundWindow() != hwnd) return false;
-    Do(p);
-    return true;
+    return selftest::PressIfInFront(hwnd, [&] { Do(p); });
 }
 
 }  // namespace
@@ -377,8 +376,7 @@ const char* Select(int slot, uintptr_t block, const Press& next, HWND hwnd) {
     if (!next.down && selftest::IsExtendedVk(next.vk)) {
         WORD scan = static_cast<WORD>(MapVirtualKeyW(next.vk, MAPVK_VK_TO_VSC));
         for (int tries = 0; tries < kSlots && Current().sel != slot; tries++) {
-            if (GetForegroundWindow() != hwnd) return nullptr;
-            selftest::TapScan(scan, true);
+            if (!selftest::PressIfInFront(hwnd, [&] { selftest::TapScan(scan, true); })) return nullptr;
             Sleep(700);
         }
         if (Current().sel == slot) return "the spell-switch key as an E0 scan code";
@@ -573,7 +571,7 @@ DWORD WINAPI SelfTest(LPVOID) {
                 if (!ok) continue;
             } else if (s.sw == Pad) {
                 // batch2 fakes 2026-11-03: a lost foreground read as "XInput not hooked"; it is reported apart now
-                if (GetForegroundWindow() != hwnd) {
+                if (!selftest::RealInFront(hwnd)) {
                     t.Report("slot %d: the game window is not in front; stopped (nothing pressed)", slot);
                     break;
                 }
@@ -597,11 +595,12 @@ DWORD WINAPI SelfTest(LPVOID) {
                 if (shots) t.TakeShot(shot);
             };
             shotAt("early", 400);
-            if (sideTurn != 0) selftest::Mouse(sideTurn, 0);
+            // the camera turns are input too: only into the game, really in front (focusgate.h)
+            bool turned = sideTurn != 0 && selftest::PressIfInFront(hwnd, [&] { selftest::Mouse(sideTurn, 0); });
             shotAt("side", 600);
             // turn back at once: the 1.0 s shot frames the character again (b2j / b2k 2026-11-03: with the camera still turned,
             // the hand effects of slow casts, at about 1 s, were cut off at the frame's edge)
-            if (sideTurn != 0) selftest::Mouse(-sideTurn, 0);
+            if (turned) selftest::PressIfInFront(hwnd, [&] { selftest::Mouse(-sideTurn, 0); });
             shotAt("fly", 1000);
             ULONGLONG since = GetTickCount64() - pressedAt;
             if (since < 2000) Sleep(static_cast<DWORD>(2000 - since));
