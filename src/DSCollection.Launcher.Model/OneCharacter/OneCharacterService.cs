@@ -185,6 +185,34 @@ public sealed class OneCharacterService
         try { master = _migrator.Value.Import(ch, HomeGame, cls); }
         catch (MigrationRefusedException ex) { return CreateResult.Refused($"'{ch.Name}' cannot become the character: {ex.Message}"); }
 
+        var now = UtcNow();
+        string sha = Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
+        var origin = new MasterOrigin { HomeGame = HomeGame, Name = master.Name, SavePath = path, Slot = slot, ClassName = cls, CreatedUtc = now };
+        // The DS3 sync record: which save the master lives in. Nothing was written (both hashes are the save's).
+        var record = new SaveSyncRecord
+        {
+            Game = HomeGame, SavePath = path, Slot = slot, CharacterName = master.Name, MasterRevision = master.Revision,
+            WrittenUtc = now, OriginalSha256 = sha, WrittenSha256 = sha, BackupPath = "", LastPlayed = LastPlayedStatus.NotRequested,
+            LastPlayedDetail = "created from this slot; not written yet", ReadBackPending = false, LastReadUtc = now, LastReadSha256 = sha,
+            SlotSouls = ch.Souls,
+        };
+        return Adopt(master, origin, [record], replace, (old, archive) =>
+            $"'{master.Name}' ({cls}, SL {ch.SoulLevel}, {hs} slot {SaveSlots.MenuPosition(HomeGame, slot)} of {Path.GetFileName(path)}) is your character now" +
+            (old != null ? $"; it replaced '{old.Name}' (kept in {archive})" : "") +
+            ". The DSR and DS2 copies are made on their first launch.");
+    }
+
+    /// <summary>
+    /// Makes <paramref name="master"/> the one character: refused when one exists and <paramref name="replace"/> is false; with
+    /// it the current one is archived first (as <see cref="Create"/>). Saves character.json, then <paramref name="origin"/>
+    /// (its CreatedUtc and ReplacedArchive are filled in here) and <paramref name="records"/> (each game's slot the master
+    /// lives in). Used by <see cref="Create"/> and by <see cref="CrossGameConverter"/>, which brings a character that was
+    /// never the shared one into Cross Mode. Saves are not touched here.
+    /// </summary>
+    internal CreateResult Adopt(LauncherCharacter master, MasterOrigin origin, IReadOnlyList<SaveSyncRecord> records, bool replace,
+        Func<LauncherCharacter?, string?, string> message)
+    {
+        string hs = GameInfo.Of(origin.HomeGame).Short;
         using (_store.Exclusive())
         {
             LauncherCharacter? old = null;
@@ -194,7 +222,7 @@ public sealed class OneCharacterService
             if ((old != null || oldBroken) && !replace)
             {
                 string who = old != null ? $"'{old.Name}'" : "a character (character.json cannot be read)";
-                return CreateResult.Refused($"there is already {who}. There is only one character: creating '{ch.Name}' replaces it. Choose replace to do that (the current one is kept as a backup)");
+                return CreateResult.Refused($"there is already {who}. There is only one character: making '{master.Name}' the character replaces it. Choose replace to do that (the current one is kept as a backup)");
             }
             if (!_store.Exists && (File.Exists(_store.OriginPath) || ItemCatalog.AllGames.Any(g => File.Exists(SaveSyncRecord.PathFor(_store.Directory, g)))) && !replace)
                 return CreateResult.Refused($"{_store.Directory} still holds sync records of an earlier character; choose replace to archive them");
@@ -222,33 +250,18 @@ public sealed class OneCharacterService
                     : $"the current character's records could NOT all be put back ({string.Join("; ", left)}): copy them from {archive} into {_store.Directory} by hand"));
             }
 
-            var now = UtcNow();
-            var origin = new MasterOrigin
-            {
-                HomeGame = HomeGame, Name = master.Name, SavePath = path, Slot = slot, ClassName = cls, CreatedUtc = now, ReplacedArchive = archive,
-            };
-            string sha = Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
+            var saved = origin with { CreatedUtc = UtcNow(), ReplacedArchive = archive };
             var warnings = new List<string>();
             try
             {
-                _store.SaveOrigin(origin);
-                // The DS3 sync record: which save the master lives in. Nothing was written (both hashes are the save's).
-                new SaveSyncRecord
-                {
-                    Game = HomeGame, SavePath = path, Slot = slot, CharacterName = master.Name, MasterRevision = master.Revision,
-                    WrittenUtc = now, OriginalSha256 = sha, WrittenSha256 = sha, BackupPath = "", LastPlayed = LastPlayedStatus.NotRequested,
-                    LastPlayedDetail = "created from this slot; not written yet", ReadBackPending = false, LastReadUtc = now, LastReadSha256 = sha,
-                    SlotSouls = ch.Souls,
-                }.Save(_store.Directory);
+                _store.SaveOrigin(saved);
+                foreach (var r in records) r.Save(_store.Directory);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            { warnings.Add($"one-character.json or sync-{hs.ToLowerInvariant()}.json could not be written ({ex.Message}); the character is saved"); }
+            { warnings.Add($"one-character.json or a sync record could not be written ({ex.Message}); the character is saved"); }
 
-            string msg = $"'{master.Name}' ({cls}, SL {ch.SoulLevel}, {hs} slot {SaveSlots.MenuPosition(HomeGame, slot)} of {Path.GetFileName(path)}) is your character now" +
-                (old != null ? $"; it replaced '{old.Name}' (kept in {archive})" : "") +
-                ". The DSR and DS2 copies are made on their first launch." +
-                (warnings.Count > 0 ? " WARNING: " + string.Join("; ", warnings) : "");
-            return new CreateResult(true, msg, master, origin, backup, archive);
+            string msg = message(old, archive) + (warnings.Count > 0 ? " WARNING: " + string.Join("; ", warnings) : "");
+            return new CreateResult(true, msg, master, saved, backup, archive);
         }
     }
 
