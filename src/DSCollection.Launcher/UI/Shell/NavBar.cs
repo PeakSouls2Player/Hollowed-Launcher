@@ -47,6 +47,7 @@ public partial class NavBar : Control
     readonly List<Control> _shoulderGlyphs = [];
     ColorRect _thread = null!;
     Control _row = null!;
+    Control _whoBox = null!, _bar = null!;
     HBoxContainer _subRow = null!;
     Control _sub = null!;
     Label _who = null!, _whoSub = null!;
@@ -98,6 +99,30 @@ public partial class NavBar : Control
 
     public NavBar() : this([]) { }
 
+    /// <summary>
+    /// A narrow window or a larger text size: the bar tightens its spacing (tabs closer, the character's corner
+    /// narrower) before anything can spill past the window's edges.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        if (_bar == null || !IsInstanceValid(_bar) || Engine.GetProcessFrames() % 10 != 0) return;
+        float room = GetViewportRect().Size.X - 64;
+        bool tight = _row.GetThemeConstant("separation") < 36;
+        float need = _bar.GetCombinedMinimumSize().X;
+        if (!tight && need > room)
+        {
+            _row.AddThemeConstantOverride("separation", 20);
+            _whoBox.CustomMinimumSize = new Vector2(0, 0);
+            _mark.CustomMinimumSize = new Vector2(0, 0);
+        }
+        else if (tight && need + 16 * Math.Max(1, _buttons.Count) + 400 < room)
+        {
+            _row.AddThemeConstantOverride("separation", 36);
+            _whoBox.CustomMinimumSize = new Vector2(260, 0);
+            _mark.CustomMinimumSize = new Vector2(260, 0);
+        }
+    }
+
     public override void _Ready()
     {
         // The window's title bar and taskbar entry carry the product name. Not project.godot's config/name: that names
@@ -113,13 +138,15 @@ public partial class NavBar : Control
         AddChild(panel);
 
         var bar = Ui.HBox(0);
+        _bar = bar;
         panel.AddChild(Ui.Margin(bar, 32, 0, 32, 0));
 
-        var mark = new Control { CustomMinimumSize = new Vector2(260, 0) };
+        // A container, so the mark is as wide as its words at any text size (a plain Control let a larger wordmark spill
+        // past the window's left edge).
+        var mark = new MarginContainer { CustomMinimumSize = new Vector2(260, 0) };
         _mark = mark;
         var launcherMark = Ui.VBox(-4);
         launcherMark.Alignment = BoxContainer.AlignmentMode.Center;
-        launcherMark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         launcherMark.MouseFilter = MouseFilterEnum.Ignore;
         _markLauncher = launcherMark;
         var m1 = Ui.Label("DARK SOULS", "Caption");
@@ -135,7 +162,6 @@ public partial class NavBar : Control
         // Over a game: "NOW PLAYING" with a slow ember pulse (the game is live behind, never paused) and its name.
         var gameMark = Ui.VBox(2);
         gameMark.Alignment = BoxContainer.AlignmentMode.Center;
-        gameMark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         gameMark.MouseFilter = MouseFilterEnum.Ignore;
         gameMark.Visible = false;
         _markGame = gameMark;
@@ -198,6 +224,7 @@ public partial class NavBar : Control
         var who = Ui.VBox(-2);
         who.Alignment = BoxContainer.AlignmentMode.Center;
         who.CustomMinimumSize = new Vector2(260, 0);
+        _whoBox = who;
         _who = Ui.Label("", "HeaderMedium", HorizontalAlignment.Right);
         _who.AddThemeFontSizeOverride("font_size", 20);
         _whoSub = Ui.Label("", "Caption", HorizontalAlignment.Right);
@@ -392,7 +419,7 @@ public partial class NavBar : Control
                     if (Wip.Contains(_pages[i]))
                     {
                         // Put off for now: shown so it isn't lost, but it can't be opened.
-                        b.Text += "  ·  WIP";
+                        b.Text += "  (WIP)";
                         b.Disabled = true;
                         b.MouseDefaultCursorShape = CursorShape.Arrow;
                         b.TooltipText = "Work in progress: coming later.";

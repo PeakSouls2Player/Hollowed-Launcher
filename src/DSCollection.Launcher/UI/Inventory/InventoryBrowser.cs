@@ -133,6 +133,11 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         Reload();
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationVisibilityChanged && _reloadPending && IsVisibleInTree()) Reload();
+    }
+
     public override void _ExitTree()
     {
         _roster.Changed -= Reload;
@@ -328,8 +333,14 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     // ================================================================ data
 
+    bool _reloadPending;
+
     void Reload()
     {
+        // A hidden page reads the saves again when it is next shown: every save read rebuilt the whole grid (145 ms on
+        // the main thread at start-up) for a page nobody was looking at.
+        if (IsInsideTree() && !IsVisibleInTree()) { _reloadPending = true; return; }
+        _reloadPending = false;
         _byGame.Clear();
         foreach (var g in Worlds)
             _byGame[g] = OwnedItems.From(g, _roster.Of(g)?.Character, _roster.ProblemOf(g), _catalog, _rules);
@@ -372,22 +383,42 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         int version = ++_listVersion;
         var items = OwnedItems.Sort(matching.Where(i => (_category == null || i.Category == _category) && (!_usableFilter || Check(i).Met)), _sort).ToList();
         var group = new ButtonGroup();
-        foreach (var item in items)
-        {
-            var tile = MakeTile(item, group, version);
-            _grid.AddChild(tile);
-            _tiles.Add((item, tile));
-        }
         _empty.Visible = items.Count == 0;
         _empty.Text = EmptyText();
         FitColumns();
+        AddTiles(0);
 
-        var keep = _tiles.FirstOrDefault(t => t.Item == _selected);
-        if (keep.Tile == null) keep = _tiles.FirstOrDefault();
-        Select(keep.Item);
-        keep.Tile?.SetPressedNoSignal(true);
-        if (hadGridFocus) Callable.From(() => keep.Tile?.GrabFocus()).CallDeferred();
+        // The tiles are made a few frames' worth at a time (a full inventory took 80 ms of one frame on the first open):
+        // the first rows at once, the rest on the next frames; a newer refresh stops an older one. The selection, as before,
+        // once all are there.
+        void AddTiles(int from)
+        {
+            if (version != _listVersion || !IsInstanceValid(_grid)) return;
+            var budget = System.Diagnostics.Stopwatch.StartNew();
+            double ms = from == 0 ? FirstSliceMs : SliceMs;
+            int i = from;
+            for (; i < items.Count && (i == from || budget.Elapsed.TotalMilliseconds < ms); i++)
+            {
+                var tile = MakeTile(items[i], group, version);
+                _grid.AddChild(tile);
+                _tiles.Add((items[i], tile));
+            }
+            if (i < items.Count)
+            {
+                int next = i;
+                GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => AddTiles(next)), (uint)ConnectFlags.OneShot);
+                return;
+            }
+            var keep = _tiles.FirstOrDefault(t => t.Item == _selected);
+            if (keep.Tile == null) keep = _tiles.FirstOrDefault();
+            Select(keep.Item);
+            keep.Tile?.SetPressedNoSignal(true);
+            if (hadGridFocus) Callable.From(() => keep.Tile?.GrabFocus()).CallDeferred();
+        }
     }
+
+    // Time for tiles in one frame: the first slice fills the visible rows, later ones keep the frame short.
+    const double FirstSliceMs = 15, SliceMs = 8;
 
     string EmptyText()
     {

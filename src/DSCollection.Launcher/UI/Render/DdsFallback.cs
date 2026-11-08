@@ -11,8 +11,26 @@ public static class DdsFallback
 {
     public static Image? Decode(byte[] dds)
     {
+        if (DecodeRgba(dds, out int w, out int h) is not { } rgba) return null;
+        var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, rgba);
+        image.GenerateMipmaps();
+        return image;
+    }
+
+    /// <summary>As <see cref="Decode"/>, into an Image that already exists (one made on the main thread): any thread.</summary>
+    public static bool DecodeInto(byte[] dds, Image target)
+    {
+        if (DecodeRgba(dds, out int w, out int h) is not { } rgba) return false;
+        target.SetData(w, h, false, Image.Format.Rgba8, rgba);
+        target.GenerateMipmaps();
+        return true;
+    }
+
+    static byte[]? DecodeRgba(byte[] dds, out int width, out int height)
+    {
+        width = height = 0;
         if (dds.Length < 128 || BitConverter.ToUInt32(dds, 0) != 0x20534444) return null;  // "DDS "
-        int height = BitConverter.ToInt32(dds, 12), width = BitConverter.ToInt32(dds, 16);
+        height = BitConverter.ToInt32(dds, 12); width = BitConverter.ToInt32(dds, 16);
         if (width <= 0 || height <= 0 || width > 16384 || height > 16384) return null;
         uint pfFlags = BitConverter.ToUInt32(dds, 80);
         string fourCc = System.Text.Encoding.ASCII.GetString(dds, 84, 4);
@@ -60,9 +78,7 @@ public static class DdsFallback
             rgba[p * 4 + 2] = (byte)(c.B * 255 + 0.5f);
             rgba[p * 4 + 3] = (byte)(c.A * 255 + 0.5f);
         }
-        var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
-        image.GenerateMipmaps();
-        return image;
+        return rgba;
     }
 
     /// <summary>The header's format in a few words, for a warning when neither Godot nor <see cref="Decode"/> reads it.</summary>

@@ -33,7 +33,7 @@ public partial class ChooseCharacterCard : Control
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
 
-        AddChild(new ColorRect { Color = new Color(0.01f, 0.008f, 0.006f, 0.8f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(new Scrim(0.82f));
         var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(center);
         var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(720, 0) };

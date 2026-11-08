@@ -134,7 +134,12 @@ public partial class CodexPage : Control
         body.AddChild(_loadingLabel);
 
         _roster.Changed += OnRosterChanged;
-        VisibilityChanged += () => { if (IsVisibleInTree()) EnsureLoaded(); };
+        VisibilityChanged += () =>
+        {
+            if (!IsVisibleInTree()) return;
+            if (_viewsPending) FillViews();
+            EnsureLoaded();
+        };
         ShowTab(0);
         SelectWorldButton();
     }
@@ -152,7 +157,8 @@ public partial class CodexPage : Control
         if (_game == null) return;
         _game = game;
         SelectWorldButton();
-        Refresh();
+        // Opened for the first time: the pending fill (on becoming visible, right after this) refreshes it once.
+        if (!_viewsPending) Refresh();
     }
 
     /// <summary>
@@ -254,6 +260,19 @@ public partial class CodexPage : Control
         }
     }
 
+    bool _viewsPending;
+
+    /// <summary>The tabs' contents from the loaded data, and a search asked for before it was read.</summary>
+    void FillViews()
+    {
+        _viewsPending = false;
+        // OnRosterChanged's rebuild without its refresh: ShowTab refreshes the shown tab (it was refreshed twice).
+        if (_data != null) _lore.Rebuild(Codex());
+        ShowTab(_tab);
+        if (!string.IsNullOrWhiteSpace(_pendingQuery)) OpenQuery(_pendingQuery!);
+        _pendingQuery = null;
+    }
+
     void Loaded(Task<CodexData> t)
     {
         if (!t.IsCompletedSuccessfully)
@@ -266,10 +285,11 @@ public partial class CodexPage : Control
         _data = t.Result;
         foreach (var p in _data.Problems) GD.PushWarning($"Codex: {p}");
         _loadingLabel.Visible = false;
-        OnRosterChanged();
-        ShowTab(_tab);
-        if (!string.IsNullOrWhiteSpace(_pendingQuery)) OpenQuery(_pendingQuery!);
-        _pendingQuery = null;
+        // Hidden (read at start-up for the Bonfires page's pictures and the loading cards): the lists are built when the
+        // page is first shown. Built here they took 160 ms of the main thread, and their thumbnails 50 more, in the
+        // launcher's second frame.
+        if (IsInsideTree() && !IsVisibleInTree()) _viewsPending = true;
+        else FillViews();
         foreach (var (title, game, target) in _pendingPictures)
             if (IsInstanceValid(target)) TryLoadPicture(title, game, target);
         _pendingPictures.Clear();
@@ -518,14 +538,16 @@ public partial class CodexPage : Control
         if (cache == null || source == null) { done(null); return; }
         _http ??= DSCollection.Core.Wiki.MediaWikiClient.CreateHttp();
         var http = _http;
-        // Only the download and the file read run off the main thread: Godot Images created on pool threads crashed
-        // the launcher natively (0xC0000005 tying the new object to its managed side), so they are decoded here.
+        // Godot Images created on pool threads crashed the launcher natively (0xC0000005 tying the new object to its
+        // managed side): the Image is made here, on the main thread, and only filled (download, read, decode) off it,
+        // so a page's pictures no longer take 4-6 ms of one frame each. The texture is made back here.
+        var image = new Image();
         Task.Run(async () =>
         {
             var path = cache.Cached(file) ?? await cache.GetAsync(new DSCollection.Core.Wiki.MediaWikiClient(http, source, TimeSpan.Zero), file);
-            return path == null ? null : await File.ReadAllBytesAsync(path);
-        }).ContinueWith(t => Callable.From(() =>
-            done(t.IsCompletedSuccessfully && t.Result is { } bytes && CodexUi.Decode(bytes) is { } img ? ImageTexture.CreateFromImage(img) : null)).CallDeferred());
+            return path != null && await File.ReadAllBytesAsync(path) is { } bytes && CodexUi.DecodeInto(bytes, image) ? image : null;
+        }).ContinueWith(t => Shell.SpreadWork.Post(() =>
+            done(t.IsCompletedSuccessfully && t.Result is { } img ? ImageTexture.CreateFromImage(img) : null)));
     }
 
     /// <summary>
@@ -690,11 +712,17 @@ static class CodexUi
     public static Image? Decode(byte[] bytes)
     {
         var img = new Image();
+        return DecodeInto(bytes, img) ? img : null;
+    }
+
+    /// <summary>As <see cref="Decode"/>, into an Image that already exists (made on the main thread): any thread.</summary>
+    public static bool DecodeInto(byte[] bytes, Image img)
+    {
         Error err = bytes.Length > 12 && bytes[0] == 0x89 && bytes[1] == (byte)'P' ? img.LoadPngFromBuffer(bytes)
             : bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 ? img.LoadJpgFromBuffer(bytes)
             : bytes.Length > 12 && bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P' ? img.LoadWebpFromBuffer(bytes)
             : Error.FileUnrecognized;
-        return err == Error.Ok ? img : null;
+        return err == Error.Ok;
     }
 
     public static string Short(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };

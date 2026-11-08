@@ -43,6 +43,7 @@ public static class CharacterAssets
         if (_configured) return;
         _configured = true;
         _matchArmor = settings.MatchArmorAcrossGames;
+        PartMeshes.RefillBlanks();
         EnsureDataFindable();
         var dirs = settings.ResolveDs3DataDirs();
         var regulation = settings.ResolveDs3Regulation();
@@ -101,7 +102,8 @@ public static class CharacterAssets
         Problem = null;
         _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
         {
-            try { return new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { var made = new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); PerfProbe.Note("DS3 assembler built (background)", sw.Elapsed.TotalMilliseconds); return made; }
             catch (Exception ex)
             {
                 Problem = $"Could not read {Path.GetFileName(regulation)}: {ex.Message}";
@@ -225,8 +227,30 @@ public static class CharacterAssets
                 notes.AddRange(one.Notes);
                 look ??= one.Look;
             }
-            return new AssembledCharacter(parts, notes, look);
+            var together = new AssembledCharacter(parts, notes, look);
+            PrepareTextures(together);
+            return together;
         }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Off the main thread, right after a model is loaded: decodes the textures the stage will draw it with (see
+    /// <see cref="PartMeshes.Prepare"/>), so showing it on the main thread only uploads them. Any failure leaves the
+    /// decoding to the main thread as before.
+    /// </summary>
+    public static void PrepareTextures(object? loaded)
+    {
+        try
+        {
+            switch (loaded)
+            {
+                case AssembledCharacter c: Meshes.Prepare(c.Parts.Select(p => (p.Model, p.Meshes))); break;
+                case PartModel p: Meshes.Prepare([(p, p.Meshes)]); break;
+                case BossModel b: Meshes.Prepare([(b.Part, b.Part.Meshes)]); break;
+                case CodexModelAssets.ItemModel i: Meshes.Prepare([(i.Part, i.Part.Meshes)]); break;
+            }
+        }
+        catch (Exception ex) { Godot.GD.PushWarning($"Model textures not prepared ahead: {ex.Message}"); }
     }
 
     /// <summary>A DSR item's own part (EquipParamWeapon / EquipParamProtector row), off the main thread; null without DSR's data.</summary>

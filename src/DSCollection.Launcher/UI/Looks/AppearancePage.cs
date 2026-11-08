@@ -192,8 +192,10 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
             _who.Text = _roster is { Loaded: false } ? "Reading the saves…" : $"No {WorldStyle.For(_world).Title} character yet. Travel there once and the launcher makes it.";
             Rebuild();
             _stage.ShowMannequin("");
+            _save.Visible = _undo.Visible = false;
             return;
         }
+        _save.Visible = _undo.Visible = true;
         _who.Text = $"{ch.Character.Name} in {WorldStyle.For(_world).Title}. Stats, items and progress travel with you; this look stays in this world.";
         _status.Text = "";
         _savedRender = Look.Of(ch.Character);

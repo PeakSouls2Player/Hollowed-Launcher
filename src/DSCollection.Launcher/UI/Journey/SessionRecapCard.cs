@@ -35,7 +35,7 @@ public partial class SessionRecapCard : Control
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
 
-        AddChild(new ColorRect { Color = new Color(0.01f, 0.008f, 0.006f, 0.78f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(new DSCollection.Launcher.UI.Shell.Scrim(0.8f));
 
         var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(center);

@@ -14,12 +14,41 @@ public sealed record RespecState(LauncherCharacter? Master, string? Missing, str
 /// game's session is not read back yet, or while a cut-short save write is waiting to be finished, so a respec never
 /// lands on a master that is about to learn about play it has not seen.
 /// </summary>
-public sealed class RespecService(CharacterStore store, Func<Game, bool> isGameRunning)
+/// <remarks>
+/// <paramref name="runningGames"/>, when given, answers which games run from one look at the process list (one scan
+/// instead of one per game). The master read for the page is kept while character.json's size and write time stay the
+/// same: the file is 1-2 MB of JSON (60-80 ms to read), and the page reads it every time it is shown. Apply always reads
+/// it again under the store's lock.
+/// </remarks>
+public sealed class RespecService(CharacterStore store, Func<Game, bool> isGameRunning, Func<IReadOnlySet<Game>>? runningGames = null)
 {
+    readonly object _gate = new();
+    (DateTime Written, long Length, LauncherCharacter Master)? _read;
+
+    /// <summary>Reads the master ahead of the page (from a worker), so that its first showing finds it read.</summary>
+    public void Prepare()
+    {
+        try { ReadMaster(); }
+        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { _ = ex; }
+    }
+
+    LauncherCharacter? ReadMaster()
+    {
+        var file = new FileInfo(store.Path);
+        if (!file.Exists) return null;
+        var stamp = (file.LastWriteTimeUtc, file.Length);
+        lock (_gate)
+            if (_read is { } read && read.Written == stamp.LastWriteTimeUtc && read.Length == stamp.Length) return read.Master;
+        // Read after the stamp: a file replaced meanwhile is read new under the old stamp, and read again next time.
+        var master = store.Load();
+        lock (_gate) _read = master == null ? null : (stamp.LastWriteTimeUtc, stamp.Length, master);
+        return master;
+    }
+
     public RespecState Load()
     {
         LauncherCharacter? master;
-        try { master = store.Load(); }
+        try { master = ReadMaster(); }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
         { return new(null, $"The character file cannot be read ({ex.Message}). Restore it on the Saves page.", null); }
         if (master == null) return new(null, "No shared character yet. Travel to Lothric, create your character and choose them on Home; then their points can be moved here.", null);
@@ -28,10 +57,11 @@ public sealed class RespecService(CharacterStore store, Func<Game, bool> isGameR
 
     string? Blocked(LauncherCharacter master)
     {
+        var running = runningGames?.Invoke();
         foreach (var g in ItemCatalog.AllGames)
         {
             string name = GameInfo.Of(g).Name;
-            if (isGameRunning(g)) return $"{name} is running. Quit it first, so the respec starts from what it saved.";
+            if (running?.Contains(g) ?? isGameRunning(g)) return $"{name} is running. Quit it first, so the respec starts from what it saved.";
             if (File.Exists(PendingSaveWrite.PathFor(store.Directory, g)))
                 return $"An earlier {name} save write was cut short. Travel there once so the launcher can finish it, then respec.";
             if (master.Links.ContainsKey(g) && SaveSyncRecord.Load(store.Directory, g) is { ReadBackPending: true })

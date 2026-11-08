@@ -124,7 +124,7 @@ public partial class MerchantsPage : Control
             if (IsVisibleInTree() && _pendingPreview is { } pending) { _pendingPreview = null; Preview(pending); }
             if (!IsVisibleInTree()) CloseDrawer(refocus: false, animate: false);
         };
-        _roster.Changed += Rebuild;
+        _roster.Changed += RebuildIfShown;
         InventoryData.Configure(_settings);
         InventoryData.Loaded += OnItemDataLoaded;
         LoadNames();
@@ -138,6 +138,7 @@ public partial class MerchantsPage : Control
             _includeLocked = f.IncludeLocked;
         }
         PaintFilterRows();
+        // Built once while hidden: its first showing then rebuilds a warmed page (a first build costs twice a rebuild).
         Show(_game);
         if (System.Environment.GetEnvironmentVariable("DSC_NPC_DRAWER") == "1")
             GetTree().CreateTimer(1.5).Timeout += () => OpenDrawer();
@@ -184,7 +185,7 @@ public partial class MerchantsPage : Control
 
     public override void _ExitTree()
     {
-        _roster.Changed -= Rebuild;
+        _roster.Changed -= RebuildIfShown;
         InventoryData.Loaded -= OnItemDataLoaded;
     }
 
@@ -213,6 +214,13 @@ public partial class MerchantsPage : Control
     }
 
     /// <summary>Item kinds and icons arrive with the inventory's catalogs: refresh what is on screen.</summary>
+    /// <summary>
+    /// The saves were read again. Only the page on show redraws now: every showing (LauncherRoot.GoTo, the overlay) calls
+    /// Show, which rebuilds from the roster as it is then. Rebuilding the hidden page at start-up cost the second frame
+    /// ~7 ms.
+    /// </summary>
+    void RebuildIfShown() { if (Visible) Rebuild(); }
+
     void OnItemDataLoaded()
     {
         if (_shown is { } shown) FillGlimpse(shown);
@@ -228,18 +236,24 @@ public partial class MerchantsPage : Control
         try { data = await CodexData.Shared(_settings); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
         if (data == null || !IsInstanceValid(this)) return;
-        var names = new Dictionary<(Game, ItemCategory, int), string>();
-        var any = new Dictionary<(Game, int), string>();
-        foreach (var e in data.GameText)
-            foreach (int id in e.Ids.Append(e.Id))
-            {
-                names.TryAdd((e.Game, e.Category, id), e.Name);
-                any.TryAdd((e.Game, id), e.Name);
-            }
+        // Tens of thousands of names: indexed on a worker (it took 14-17 ms of a start-up frame).
+        var (names, any) = await Task.Run(() =>
+        {
+            var names = new Dictionary<(Game, ItemCategory, int), string>();
+            var any = new Dictionary<(Game, int), string>();
+            foreach (var e in data.GameText)
+                foreach (int id in e.Ids.Append(e.Id))
+                {
+                    names.TryAdd((e.Game, e.Category, id), e.Name);
+                    any.TryAdd((e.Game, id), e.Name);
+                }
+            return (names, any);
+        });
+        if (!IsInstanceValid(this)) return;
         _names = names;
         _anyNames = any;
         if (!IsInsideTree()) return;
-        Rebuild();
+        RebuildIfShown();
         if (_shown is { } shown) { FillGlimpse(shown); FillQuickStats(shown); }
         if (_detail.Visible && _detailMerchant is { } m) FillShop(m);
     }
@@ -1010,6 +1024,8 @@ public partial class MerchantsPage : Control
         root.SizeFlagsStretchRatio = 1.05f;
         _stage = new CharacterView { Showcase = true };
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // The merchant stands right of the words about them, never under them.
+        _stage.AnchorLeft = 0.3f;
         root.AddChild(_stage);
 
         // Top left: who, where, what they sell; it crossfades as focus moves.
@@ -1017,12 +1033,13 @@ public partial class MerchantsPage : Control
         title.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         title.OffsetLeft = 8;
         title.OffsetTop = 34;  // under the stage's "drag to turn" hint
+        title.AnchorRight = 0.62f;
         title.MouseFilter = MouseFilterEnum.Ignore;
         _showInfo = title;
         _showWhere = Ui.Label("", "Caption");
         title.AddChild(_showWhere);
         _showName = Ui.Label("", "HeaderLarge");
-        _showName.AddThemeFontSizeOverride("font_size", 40);
+        _showName.AddThemeFontSizeOverride("font_size", 34);
         _showName.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         _showName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.AddChild(_showName);
