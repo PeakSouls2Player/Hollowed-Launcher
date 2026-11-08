@@ -690,6 +690,12 @@ public partial class CharacterView : SubViewportContainer
         }
         // At the bonfire, set the character down on the floor: its lowest point (a seated pose's hips or feet) at zero.
         if (_bonfire != null) _stage.Position = BonfireScene.SeatPosition with { Y = -LowestPoint() };
+        // DSC_STAGE_FACE=1 (screenshot runs checking faces and skin): close on the character's head too.
+        if (FaceShot && _bonfire == null)
+        {
+            _lookY = _height = 1.62f;
+            _distance = _targetDistance = MinDistance;
+        }
         FadeIn();
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.
         SetStatus(Caption ?? (character.Notes.Count > 0 ? string.Join("\n", character.Notes.Take(3)) : _hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset"));

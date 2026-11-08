@@ -141,7 +141,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
 
         _ = Task.Run(LoadCatalog).ContinueWith(t =>
         {
-            if (t.IsCompletedSuccessfully) Callable.From(() => { if (IsInstanceValid(this)) { _catalog = t.Result; Rebuild(); } }).CallDeferred();
+            if (t.IsCompletedSuccessfully) Callable.From(() => { if (IsInstanceValid(this)) { _catalog = t.Result; ApplyDevLook(_edit); Rebuild(); if (_edit != null) Preview(); } }).CallDeferred();
         });
         if (_roster != null) _roster.Changed += Reload;
         VisibilityChanged += () => { if (!IsVisibleInTree()) DropPreview(); else if (_character != null) Preview(); };
@@ -207,10 +207,28 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
                 if (gen != _generation || !IsInstanceValid(this)) return;
                 _saved = t.Result;
                 _edit = t.Result?.Copy();
+                ApplyDevLook(_edit);
                 Rebuild();
                 Preview();
             }).CallDeferred();
         });
+    }
+
+    /// <summary>
+    /// Screenshot runs: DSC_LOOK_TEMPLATE=n picks origin n (0-9) of the world's creator, DSC_LOOK_SKIN=name a skin swatch
+    /// (DS3), as if chosen on the page.
+    /// </summary>
+    void ApplyDevLook(GameLook? look)
+    {
+        if (look == null || !DevHooks.Enabled) return;
+        if (int.TryParse(System.Environment.GetEnvironmentVariable("DSC_LOOK_TEMPLATE"), out int t))
+        {
+            if (look.Ds3 is { } d3 && _catalog.Ds3Templates(d3.BodyType) is { Count: > 0 } rows) d3.ApplyTemplate(rows[Math.Clamp(t, 0, rows.Count - 1)]);
+            else if (look.Dsr is { } d1 && _catalog.DsrTemplates(d1.IsMale) is { Count: > 0 } dsr) d1.ApplyTemplate(dsr[Math.Clamp(t, 0, dsr.Count - 1)]);
+        }
+        if (System.Environment.GetEnvironmentVariable("DSC_LOOK_SKIN") is { Length: > 0 } skin && look.Ds3 is { } s3
+            && LookCatalog.Skin.FirstOrDefault(s => s.Name.Equals(skin, StringComparison.OrdinalIgnoreCase)) is { } swatch)
+            s3.SetColor(Part.Face, swatch.Color);
     }
 
     void PaintTabs()
