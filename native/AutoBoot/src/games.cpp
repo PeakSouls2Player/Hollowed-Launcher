@@ -10,7 +10,8 @@
 // SoulMemory (FrankvdStam/SoulSplitter, src/SoulMemory/*) where they are used to detect
 // loading and the player for LiveSplit. No SoulMemory code is copied. The DS3 logo patch
 // is the one in bladecoding/DarkSouls3RemoveIntroScreens (MIT), turned into a pattern so
-// it does not depend on per-version offsets. See docs/research/autoboot.md.
+// it does not depend on per-version offsets. The DSR and DS2 logo patches are our own (static
+// analysis of the retail Steam exes; docs/research/autoboot.md rows 27 and 28). See docs/research/autoboot.md.
 
 namespace autoboot {
 
@@ -62,11 +63,31 @@ GameState::GameState(GameId game) : game_(game) {
             refs_ = {
                 {"WorldChrMan", "48 8b 0d ? ? ? ? 0f 28 f1 48 85 c9 74 ? 48 89 7c", 3, 7},
             };
+            // TitleStep_forWin32 step 3 (STEP_NO_Logo): if (menu ready) { menu flag 0x3C = 1;
+            // step = 4 }. Flag 0x3C = 1 opens FrpgMenuDlgLogo; the dialog sets it back to 0 after
+            // its last logo, and step 4 (STEP_NO_LogoWait) moves on to step 5 once it reads 0.
+            // Writing 0 instead of 1 (mov edx,1 -> mov edx,0) means the dialog is never asked
+            // for and LogoWait passes at once. Unique in the current Steam exe (built 2022-10-11,
+            // exe+0x803342); static analysis only (docs/research/autoboot.md).
+            logoPatches_ = {
+                {"dsr-nologo", "84 c0 74 14 ba 01 00 00 00 8d 4a 3b e8 ? ? ? ? c7 43 10 04 00 00 00",
+                 {0xBA, 0x00, 0x00, 0x00, 0x00}, 4},
+            };
             break;
         case GameId::Ds2:
             refs_ = {
                 {"GameManagerImp", "48 8b 35 ? ? ? ? 48 8b e9 48 85 f6", 3, 7},
                 {"LoadState", "48 89 05 ? ? ? ? b0 01 48 83 c4 28", 3, 7},
+            };
+            // FeSubStateTitleInitBranch::Enter: branch = (title seen before) ? 1 : 0. Branch 0
+            // (first boot) goes WarningNoCopy -> logos 0x13..0x16 -> TitleMain (0x17); branch 1
+            // (back to the title after quitting) goes straight to TitleMain. setne al -> mov al,1
+            // (eax is zeroed just before) takes the game's own branch-1 path on the first boot
+            // too. Unique in the current Steam exe (1.0.3.0, built 2022-09-15, exe+0xfd93f); static
+            // analysis only (docs/research/autoboot.md).
+            logoPatches_ = {
+                {"ds2-nologo", "33 c0 38 05 ? ? ? ? c6 05 ? ? ? ? 01 0f 95 c0 89 41 10",
+                 {0xB0, 0x01, 0x90}, 15},
             };
             break;
         default:

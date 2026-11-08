@@ -1,6 +1,6 @@
 // dscboot.dll: injected by the DSCollection launcher into DSR, DS2 SotFS or DS3 right after
-// the game starts. It removes the DS3 logo screens and presses through the title screen and
-// "Continue" until the player is standing in the world, then gets out of the way.
+// the game starts. It removes the logo screens (DS3, DSR, DS2) and presses through the title
+// screen and "Continue" until the player is standing in the world, then gets out of the way.
 //
 // Settings come from dscboot.ini next to this DLL (written by the launcher before each
 // launch); progress goes to dscboot.log next to it. The last line the launcher looks for is
@@ -432,9 +432,13 @@ static bool TryLogoPatches(const GameState& state) {
         }
         if (matches.size() != 1) continue;  // not unpacked yet, already patched, or ambiguous
         std::string error;
-        if (PatchCode(matches[0], patch.bytes.data(), patch.bytes.size(), error)) {
+        if (patch.offset + patch.bytes.size() > pattern.size()) {
+            Log("logo patch %s: bytes reach past the pattern, not applied", patch.name);
+            continue;
+        }
+        if (PatchCode(matches[0] + patch.offset, patch.bytes.data(), patch.bytes.size(), error)) {
             Log("logo patch %s applied at exe+0x%llx", patch.name,
-                (unsigned long long)(matches[0] - image.base));
+                (unsigned long long)(matches[0] + patch.offset - image.base));
             any = true;
         } else {
             Log("logo patch %s not applied: %s", patch.name, error.c_str());
