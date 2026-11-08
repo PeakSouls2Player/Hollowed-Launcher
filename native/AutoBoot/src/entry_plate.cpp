@@ -85,7 +85,10 @@ ImU32 ArtText(GameId game, ImU32 fallback) {
 Anchor DefaultAnchor(GameId game) {
     switch (game) {
         case GameId::Dsr: return {0.654f, 0.245f, 0.0f, 0.0f};
-        case GameId::Ds2: return {0.074f, 0.192f, 0.0f, 0.0f};
+        // DS2: to the right of the start menu's icon row (LB ... RB, top left), centred on the row: Michael, 2026-11-08
+        // ("i want it to the right of the start menu now below"). The row ends at 0.404 of the width, its centre at
+        // 0.101 of the height (16:9 frames, 2562x1440).
+        case GameId::Ds2: return {0.415f, 0.101f, 0.0f, 0.5f};
         default: return {0.159f, 0.428f, 0.0f, 1.0f};
     }
 }
@@ -129,7 +132,9 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
 
     // Layout, left to right: [sun] label  (L)  [F1]
     // The game's own frame (menu_style.h) has a border of its own: a little more room inside it.
-    const menu_style::Style* artStyle = menu_style::Get(Key(game));
+    // DS2 keeps its own drawn capsule: its frame art (the bonfire menu's frame strip) squeezed to a plate's height read as
+    // a ragged dark bar behind the button (Michael, 2026-11-08: "a weird status bar behind it").
+    const menu_style::Style* artStyle = game == GameId::Ds2 ? nullptr : menu_style::Get(Key(game));
     const bool artFrame = artStyle && artStyle->Find("panel");
     const float padX = (artFrame ? 18.0f : 12.0f) * scale, padY = (artFrame ? 8.0f : 6.0f) * scale, gap = 9.0f * scale;
     const float sunSize = fs * 1.35f;
@@ -147,7 +152,7 @@ ImVec4 Draw(ImDrawList* dl, GameId game, ImVec2 at, ImVec2 pivot, float scale, W
     const float cy = p0.y + h * 0.5f;
     const float rounding = capsule ? h * 0.5f : look.rounding;
 
-    const bool art = ArtGround(dl, game, p0, p1, scale, true);
+    const bool art = artFrame && ArtGround(dl, game, p0, p1, scale, true);
     if (!art) Ground(dl, look, p0, p1, rounding, scale);
     const ImU32 textCol = ArtText(game, look.text);
     if (!art && look.kind == Look::Ds3) {
