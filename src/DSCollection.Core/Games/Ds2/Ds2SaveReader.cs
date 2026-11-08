@@ -11,6 +11,10 @@ namespace DSCollection.Core.Games.Ds2;
 /// </summary>
 public sealed class Ds2SaveReader : ISaveReader
 {
+    /// <summary>Start of the note added when the character has spells attuned: it describes what was read, not a doubt about
+    /// the slot, so the slot provisioner does not count it as a new warning (a template stored before the note existed lacks it).</summary>
+    public const string AttunedSpellsNote = "Attuned spells:";
+
     /// <summary>DS2 infusion ids (inventory record byte +13). DS2S-META DS2SInfusion.cs and sl2-analyzer agree.</summary>
     public static IReadOnlyList<string> InfusionNames { get; } =
         ["Normal", "Fire", "Magic", "Lightning", "Dark", "Poison", "Bleed", "Raw", "Enchanted", "Mundane"];
@@ -123,7 +127,7 @@ public sealed class Ds2SaveReader : ISaveReader
 
         warn.Add("Item storage (Bottomless Box) is not located in the save; InStorage is never set.");
         if (equipped.Spells.Any(s => s != null))
-            warn.Add("Attuned spells: the 14-entry array at +0x208 (its length matches the 14 spell entries of the equip index table; slots seen used: 1 on Michael's save, 4 on a sample save).");
+            warn.Add(AttunedSpellsNote + " the 14-entry array at +0x208 (its length matches the 14 spell entries of the equip index table; slots seen used: 1 on Michael's save, 4 on a sample save).");
 
         return new GameCharacter
         {

@@ -360,7 +360,10 @@ public sealed class Ds2SlotProvisioner : ISlotProvisioner
         var diff = template.Character.DiffersFrom(st, nameof(SlotWorldState.PlayTimeSeconds));
         if (diff.Count > 0) fails.Add($"slot {d} does not read as the template: {string.Join("; ", diff)}");
         if (after.PlayTimeSeconds != 0) fails.Add($"play time reads {after.PlayTimeSeconds}, not 0");
-        var newWarn = after.Warnings.Except(template.Character.ReaderWarnings).ToList();
+        // The attunement note only says what was read (added in 6b0b6f5): a template stored before it never lists it, and every
+        // provisioned slot of a template with attuned spells failed here (2026-11-08, Michael's Sorcerer template).
+        var newWarn = after.Warnings.Except(template.Character.ReaderWarnings)
+            .Where(w => !w.StartsWith(Ds2SaveReader.AttunedSpellsNote, StringComparison.Ordinal)).ToList();
         if (newWarn.Count > 0) fails.Add($"the reader warns about the new slot: {string.Join(" | ", newWarn)}");
         var o1 = ReadAll(outFile).Where(x => x.Slot != d).Select(Sig).ToList();
         if (!ReadAll(inFile).Select(Sig).SequenceEqual(o1)) fails.Add("the other characters do not read as before");
