@@ -21,15 +21,26 @@ public partial class LauncherRoot
     /// <summary>After Home is made, before it is added: Simple or the scene, the quiet-frames watch and the first fetch.</summary>
     void SetUpHomeArt()
     {
+        _shownArt = ArtChoice;
         _home.Simple = SimpleHome;
         AddChild(new QuietFrames { Root = this });
         ImportGameArt();
     }
 
+    // The wallpapers chosen in Settings as last shown, so the art is redrawn only when a choice changed.
+    string _shownArt = "";
+    string ArtChoice => string.Join("|", _ui.GameArt.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"));
+
     void ApplyHomeBackground()
     {
         _backdrop.SetSimple(SimpleHome);
         _home.SetSimple(SimpleHome);
+        if (ArtChoice != _shownArt)
+        {
+            _shownArt = ArtChoice;
+            _backdrop.Refresh();
+            _home.RefreshContinue();
+        }
         ImportGameArt();
     }
 

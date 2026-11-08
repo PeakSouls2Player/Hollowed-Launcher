@@ -213,6 +213,8 @@ public partial class LauncherRoot : Control
         PerfProbe.Mark("roster + journey");
         _audio = new AudioDirector();
         AddChild(_audio);
+        // The wallpaper each world uses, chosen in Settings (LauncherRoot.HomeArt), known before the backdrop first draws.
+        ThemeAssets.ChosenArt = g => _ui.GameArt.TryGetValue(g.ToString(), out var name) ? name : null;
         _backdrop = new Backdrop();
         AddChild(_backdrop);
         _backdrop.SetReduceMotion(_ui.ReduceMotion);
