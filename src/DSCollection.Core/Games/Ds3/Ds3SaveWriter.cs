@@ -180,6 +180,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             (File.Exists(outFull) && SameFile(inFull, outFull)))
         { problems.Add("output path is the input path; the writer never writes its input"); return Refuse(); }
         if (plan.Game != Game.Ds3) problems.Add($"plan is for {plan.Game}, this writer writes {Game.Ds3}");
+        if (plan.Spawn != null) problems.Add("Spawn: warp preload writes DSR saves only (docs/research/warp-preload.md)");
         if (plan.Slot is < 0 or >= Ds3SaveFile.SlotCount) problems.Add($"slot {plan.Slot} is outside 0-{Ds3SaveFile.SlotCount - 1}");
         if (problems.Count > 0) return Refuse();
 

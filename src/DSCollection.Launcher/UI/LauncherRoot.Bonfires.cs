@@ -42,6 +42,12 @@ public partial class LauncherRoot
         _warp = null;
         _warpLitFromSave = null;
         if (warp.Game != game || _settings.PlayMode == PlayMode.Classic) return settings;
+        // Warp preload: the save write put the character at this bonfire already, so the game loads there; no warp.
+        if (_wiring.SaveWrite.LastReport is { Written: true, Spawn: { } spawn } report && report.Game == game && spawn.SaveId == warp.Bonfire.Id)
+        {
+            GD.Print($"Warp preload: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}) loads where the save stands ({spawn}); the boot does not warp");
+            return settings;
+        }
         try
         {
             // A cross-travel pick the save has lit boots with no lit check in the game only with DSC_XTRAVEL_RAW=1 (tests;
@@ -65,6 +71,26 @@ public partial class LauncherRoot
             GD.PushWarning($"Bonfire travel: {ex.Message} Booting to the last bonfire instead.");
             return settings;
         }
+    }
+
+    /// <summary>
+    /// Warp preload (launcher.json WarpPreload, docs/research/warp-preload.md): the spawn point of the bonfire this launch of
+    /// <paramref name="game"/> warps to, for the save write to put the character there. Only for a bonfire the spawn table
+    /// knows (DSR) and the character's save has lit, since the game's own lit check at the warp is skipped with it.
+    /// </summary>
+    BonfireSpawn? PreloadSpawn(Game game)
+    {
+        if (!_settings.WarpPreload || _settings.PlayMode == PlayMode.Classic || _warp is not { } warp || warp.Game != game) return null;
+        if (BonfireSpawns.Of(game, warp.Bonfire.Id) is not { } spawn) return null;
+        bool lit = LitForTravel(game)?.Contains(warp.Bonfire.Id) == true
+                   || CrossGameDestinations.TableIdOfLastBonfire(Tiers, game, SharedLastBonfire(game)) == warp.Bonfire.Id;
+        if (!lit)
+        {
+            GD.Print($"Warp preload: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}) is not known lit in the save; the boot warps (with its lit check)");
+            return null;
+        }
+        GD.Print($"Warp preload: {game} {warp.Bonfire.Name} ({warp.Bonfire.Id}): the save write puts the character at {spawn}");
+        return spawn;
     }
 
     /// <summary>The loading screen's destination while a bonfire trip is pending: the bonfire's name and warp picture.</summary>

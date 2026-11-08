@@ -140,6 +140,11 @@ public sealed class LauncherSettings
     /// _settings.DirectStartEarlyInjection }</c> (the booter does the injection; GameLauncher does not own it).</summary>
     public bool DirectStartEarlyInjection { get; set; }
 
+    /// <summary>Warp preload (docs/research/warp-preload.md): a DSR trip to a bonfire writes the shared character's slot
+    /// standing at that bonfire's spawn point, so the game's first load lands there and the boot skips its warp (one area
+    /// load less, 2.9-4.0 s). Off by default; DSR only.</summary>
+    public bool WarpPreload { get; set; }
+
     /// <summary>Where updates come from: an https:// base URL or a folder (a local test feed). Empty: the built-in feed
     /// (<see cref="Update.UpdateService.DefaultFeed"/>, none until hosting is decided). DSC_UPDATE_FEED overrides both.</summary>
     public string? UpdateFeed { get; set; }

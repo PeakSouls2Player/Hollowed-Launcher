@@ -1,0 +1,23 @@
+# DSR bonfire spawn points for the launcher's warp preload (launcher.json WarpPreload, docs/research/warp-preload.md). bonfire = the id the save keeps as the last bonfire and data/difficulty/bonfires.tsv lists (bonfire object entity + 1000). It is the EntityID of an MSB SpawnPoint event, whose SpawnPointName names the spawn region; x y z = that region's position, angle_deg = its rotation Y. Generated 2026-11-07 from the DSR 2022 MSBs (map\MapStudio) for the 21 DSR rows of bonfires.tsv; each id has exactly one SpawnPoint and region. Checked in game for Firelink Shrine 1022960: a boot warp there saved (-47.32, -59.87, 53.17) at 2.531 rad (145 deg).
+bonfire	map	x	y	z	angle_deg
+1002960	m10_00	-120.5	-74.14	14.2	0
+1012961	m10_01	23.1	9.5	-24.4	120
+1012964	m10_01	88	15	106	180
+1022960	m10_02	-47.41	-59.82	53.3	145
+1102960	m11_00	-24	51.76	946.5	20
+1212963	m12_01	894.5	-329.33	451.5	-90
+1212961	m12_01	971.7	-313.7	580.3	-180
+1212962	m12_01	1041.6	-332	872.9	165
+1212950	m12_01	855	-576.8	850	30
+1212964	m12_01	863.32	-447.5	913.13	15
+1302960	m13_00	45.5	-119.08	205.85	90
+1312960	m13_01	76.3	-214.31	45.75	-90
+1312961	m13_01	98	-199.86	104	90
+1322960	m13_02	-699	-413.85	-319.25	15
+1402960	m14_00	143.34	-252.52	90.13	150
+1512961	m15_01	506	135	176.6	45
+1512962	m15_01	388.5	69.8	255	-90
+1512950	m15_01	591	161	255	-90
+1602950	m16_00	80	-311	3.1	-90
+1702960	m17_00	349.11	277.59	593.34	45
+1702950	m17_00	100	134.05	861	135

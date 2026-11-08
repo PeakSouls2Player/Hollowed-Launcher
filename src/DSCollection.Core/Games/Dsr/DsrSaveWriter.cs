@@ -204,6 +204,7 @@ public sealed class DsrSaveWriter : ISaveWriter
         ApplyStats(plan, ed, med, rec, start.Value, ctx);
         ApplySouls(plan, ed, med, rec, ctx);
         ApplyHumanity(plan, ed, ctx);
+        ApplySpawn(plan, ed, med, rec, ctx);
 
         // ---------------- inventory and equipment ----------------
         List<Resolved>? resolved = null;
@@ -392,6 +393,57 @@ public sealed class DsrSaveWriter : ISaveWriter
         { ctx.Problems.Add($"Humanity: slot {plan.Slot}'s form +0x{at:X} reads {cur}, not 0 (human) or 8 (hollow); refused rather than overwrite an unknown state"); return; }
         uint want = hum.IsHuman ? Saves.HumanityReader.DsrStateHuman : Saves.HumanityReader.DsrStateHollow;
         if (cur != want) ed.U32(at, want, "human/hollow form");
+    }
+
+    /// <summary>Where a slot's character stands: the header map and the position section (<see cref="L.HeaderMap"/>,
+    /// <see cref="L.HeaderPositionSection"/>). Null when the section pointer is outside the slot, too short, or the section
+    /// does not hold the 1.0 that follows the position on every slot seen, or a value is not a finite float.</summary>
+    public static (uint Map, int Section, float X, float Y, float Z, float Angle)? ReadSpawn(byte[] slot)
+    {
+        if (slot.Length < L.HeaderPositionSection + 8) return null;
+        uint map = BinaryPrimitives.ReadUInt32LittleEndian(slot.AsSpan(L.HeaderMap));
+        int sect = BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(L.HeaderPositionSection));
+        int size = BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(L.HeaderPositionSection + 4));
+        if (sect < L.P + 0x1000 || size < L.PosSectionMin || (long)sect + size > slot.Length) return null;
+        float F(int at) => BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(sect + at));
+        float x = F(L.PosX), y = F(L.PosX + 4), z = F(L.PosX + 8), one = F(L.PosOne), angle = F(L.PosAngle);
+        if (one != 1f || !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || !float.IsFinite(angle) || MathF.Abs(angle) > 7f) return null;
+        if ((map & 0xFFFF) != 0) return null;
+        return (map, sect, x, y, z, angle);
+    }
+
+    /// <summary>Warp preload (docs/research/warp-preload.md): the slot stands at the bonfire's spawn point, so the game's first
+    /// load is already there. Writes the header map, the position and facing, the last bonfire when it differs, and the
+    /// load menu's map and place when the map changes. Refused (the whole write) when the position section is not recognised.</summary>
+    void ApplySpawn(WritePlan plan, DsrByteEditor ed, DsrByteEditor med, int rec, Ctx ctx)
+    {
+        if (plan.Spawn is not { } s) return;
+        if (s.Game != Game.Dsr) { ctx.Problems.Add($"Spawn: a {s.Game} spawn, not DSR"); return; }
+        if (s.Area is < 10 or > 99 || s.Block is < 0 or > 9 || !float.IsFinite(s.X) || !float.IsFinite(s.Y) || !float.IsFinite(s.Z) || !float.IsFinite(s.AngleRad))
+        { ctx.Problems.Add($"Spawn: {s} is not a DSR map position"); return; }
+        if (ReadSpawn(ed.Data) is not { } cur)
+        { ctx.Problems.Add($"Spawn: slot {plan.Slot}'s position section (header +0x{L.HeaderPositionSection:X}) is not recognised; nothing written"); return; }
+        var world = DsrEventFlags.FindWorldBlock(ed.Data);
+        if (world == null) { ctx.Problems.Add($"Spawn: slot {plan.Slot}'s world block (last bonfire) is not found; nothing written"); return; }
+        if (cur.Map != s.DsrMapId)
+        {
+            ed.U32(L.HeaderMap, s.DsrMapId, "spawn map");
+            uint menuMap = BinaryPrimitives.ReadUInt32LittleEndian(med.Data.AsSpan(rec + L.MenuMap));
+            if (menuMap == cur.Map)
+            {
+                med.U32(rec + L.MenuMap, s.DsrMapId, "menu map");
+                med.U32(rec + L.MenuPlace, (uint)(s.Area * 100 + s.Block * 10), "menu place");
+            }
+            else ctx.Warnings.Add($"Spawn: menu record map 0x{menuMap:X8} differs from the slot's 0x{cur.Map:X8}; the load menu keeps it");
+        }
+        void F(int at, float v, string what) => ed.U32(cur.Section + at, BitConverter.SingleToUInt32Bits(v), what);
+        F(L.PosX, s.X, "spawn position");
+        F(L.PosX + 4, s.Y, "spawn position");
+        F(L.PosX + 8, s.Z, "spawn position");
+        F(L.PosAngle, s.AngleRad, "spawn facing");
+        int lastAt = world.Deaths + 8;
+        if (ed.ReadI32(lastAt) != s.SaveId) ed.I32(lastAt, s.SaveId, "last bonfire");
+        ctx.Checks.Add($"spawn: slot {plan.Slot} set to stand at {s} (position section +0x{cur.Section:X}, was 0x{cur.Map:X8} ({cur.X}, {cur.Y}, {cur.Z}))");
     }
 
     void ApplySouls(WritePlan plan, DsrByteEditor ed, DsrByteEditor med, int rec, Ctx ctx)
@@ -1108,6 +1160,13 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (plan.SoulLevel is int sl) Eq("soul level", sl, after.SoulLevel);
         Eq("souls", plan.Souls ?? before.Souls, after.Souls);
         Eq("play time", before.PlayTimeSeconds, after.PlayTimeSeconds);
+        if (plan.Spawn is { } spawn)
+        {
+            var got = ReadSpawn(outFile.Character(plan.Slot)!);
+            if (got is not { } g || g.Map != spawn.DsrMapId || g.X != spawn.X || g.Y != spawn.Y || g.Z != spawn.Z || g.Angle != spawn.AngleRad)
+                fails.Add($"spawn: planned {spawn}, read back {(got is { } r ? $"map 0x{r.Map:X8} ({r.X}, {r.Y}, {r.Z}) facing {r.Angle}" : "no position section")}");
+            else cmp.Add("spawn");
+        }
         Eq("deaths", before.Deaths, after.Deaths);
         Eq("bosses", string.Join(",", before.BossesDefeated), string.Join(",", after.BossesDefeated));
         if (plan.Humanity is { } wantH)

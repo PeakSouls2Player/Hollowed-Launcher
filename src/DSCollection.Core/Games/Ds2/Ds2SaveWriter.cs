@@ -266,6 +266,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
     {
         // ---- plan-level checks that need no file
         if (plan.Game != Game.Ds2) ctx.Fail($"plan is for {plan.Game}, this writer writes Dark Souls II SotFS");
+        if (plan.Spawn != null) ctx.Fail("Spawn: warp preload writes DSR saves only (docs/research/warp-preload.md)");
         if (plan.Attuned != null) CheckAttunedIds(plan.Attuned, ctx);
         if (plan.Humanity is { } hum && (hum.Game != Game.Ds2 || hum.HollowLevel is not (>= 0 and <= 255) || hum.IsHuman != (hum.HollowLevel == 0)))
             ctx.Fail($"Humanity: {hum.Game} state \"{hum.Label}\" is not a DS2 hollowing level 0-255 (carry it with HumanityCarry.Carry first)");
