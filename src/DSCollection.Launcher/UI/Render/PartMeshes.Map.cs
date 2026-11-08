@@ -70,6 +70,7 @@ public sealed partial class PartMeshes
         uniform bool has_albedo2 = false;
         uniform bool albedo2_on_uv2 = false;
         uniform bool tint = false;
+        uniform bool fade = false;
         uniform vec2 albedo_scale = vec2(1.0);
         uniform vec2 albedo2_scale = vec2(1.0);
         void fragment() {
@@ -77,10 +78,17 @@ public sealed partial class PartMeshes
             // DS2's [M] skies paint between two textures by vertex alpha (the sky into the distant mountains, the cloud
             // cap). The second texture is laid out on the mesh's second UV set: on the first, enkei2's mountains were
             // smeared into flat slabs and wedges across the sky.
-            if (has_albedo2) a = mix(a, texture(albedo2_tex, (albedo2_on_uv2 ? UV2 : UV) * albedo2_scale), COLOR.a);
+            // The second texture is laid over the first by the vertex alpha and its own alpha (the mountains' silhouette);
+            // the sky under it stays whole (cutting by its alpha punched holes through the sky).
+            if (has_albedo2) {
+                vec4 b = texture(albedo2_tex, (albedo2_on_uv2 ? UV2 : UV) * albedo2_scale);
+                a.rgb = mix(a.rgb, b.rgb, clamp(COLOR.a * b.a, 0.0, 1.0));
+            }
             if (cutout && a.a < 0.5) discard;
             #ifdef BLEND
-            ALPHA = a.a;
+            // Soft layers (DS2's kumo cloud sheet) fade out by their vertex alpha: drawn at full strength, its edge stood
+            // as a hard panel across the sunset.
+            ALPHA = a.a * (fade ? COLOR.a : 1.0);
             #endif
             // Vertex colours are stored halved (0.5 = as painted).
             ALBEDO = tint ? a.rgb * min(COLOR.rgb * 2.0, vec3(1.5)) : a.rgb;
@@ -244,7 +252,9 @@ public sealed partial class PartMeshes
                 picture.SetShaderParameter("albedo2_scale", new Vector2(u2, v2));
             }
             // Painted views cut their silhouettes by the texture's alpha whatever their MTD says (opaque skies have none).
-            picture.SetShaderParameter("cutout", !soft);
+            picture.SetShaderParameter("cutout", !soft && !(m.Colors != null && info?.Albedo2 != null));
+            // DS2's soft NoLit layers carry their opacity in the vertex alpha (0 at the edges).
+            picture.SetShaderParameter("fade", soft && m.Colors != null && mtd.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase));
             picture.SetShaderParameter("tint", m.Colors != null);
             Trace(model, m, soft ? "picture-blend" : "picture");
             return picture;

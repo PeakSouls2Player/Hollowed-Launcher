@@ -253,7 +253,8 @@ public static class HubMaps
             var world = Placement(part.Position, part.Rotation, part.Scale) * origin;
             bool far = !isObject && IsFar(model);
             if (!far && !Near(model, world, spec.Radius)) { Skip(part, "vertices out of radius"); continue; }
-            if (!isObject && atlas.TryGetValue(part.Name, out var spots)) model = WithAtlasLight(model, part.ModelName, spots, textures);
+            // Objects placed with their own light (Majula's o04_9506 walls) have atlas spots too.
+            if (atlas.TryGetValue(part.Name, out var spots)) model = WithAtlasLight(model, part.ModelName, spots, textures);
             var placed = new HubPiece(model, Mirror(world), far);
             if (pieces.Any(p => p.Model == model && p.Transform == placed.Transform)) { Skip(part, "duplicate placement"); continue; }
             pieces.Add(placed);
@@ -432,7 +433,10 @@ public static class HubMaps
     {
         bool Helper(PartMesh m) => m.Material < model.Materials.Count && model.Materials[m.Material] is var mat
             && (string.Equals(mat.Albedo, "dummy", StringComparison.OrdinalIgnoreCase)
-                || mat.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) && (mat.Albedo ?? "").StartsWith("fog_", StringComparison.OrdinalIgnoreCase));
+                || mat.MtdFile.StartsWith("NoLit", StringComparison.OrdinalIgnoreCase) && (mat.Albedo ?? "").StartsWith("fog_", StringComparison.OrdinalIgnoreCase)
+                   // A fog layer painted into a second texture is the horizon band of the sky (Majula's m0990: the haze
+                   // into the distant mountains, enkei2); dropped, it left holes in the sky behind the cliffs.
+                   && mat.Albedo2 == null);
         if (!model.Meshes.Any(Helper)) return model;
         if (notes != null)
             foreach (var (m, i) in model.Meshes.Select((m, i) => (m, i)).Where(x => Helper(x.m)))
