@@ -1157,6 +1157,10 @@ public partial class LauncherRoot : Control
                 })
                 .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred(), onlyIfChanged: true));
         }
+        // Perf runs over a real game (DSC_PERF_OVERLAY, a scripted launcher): the roster's part of coming back only, which
+        // reads; the recoveries above stay off in scripted runs.
+        else if (what == NotificationApplicationFocusIn && PerfProbe.OverlayMode && AutomatedRun && _roster is { Loaded: true } && !_launching)
+            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred(), onlyIfChanged: true);
         if (what == NotificationApplicationFocusIn || what == NotificationApplicationFocusOut) PaceFrames(what == NotificationApplicationFocusIn);
     }
 
