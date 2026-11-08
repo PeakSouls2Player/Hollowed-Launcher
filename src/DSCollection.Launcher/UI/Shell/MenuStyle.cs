@@ -62,6 +62,47 @@ public static class MenuStyle
         return sb;
     }
 
+    /// <summary>
+    /// A bar's shade, as the games lay their menu bars over the world: black fading from <paramref name="from"/> at the
+    /// top to <paramref name="to"/> at the bottom, no box and no hard edge.
+    /// </summary>
+    public static StyleBoxTexture Fade(float from, float to)
+    {
+        var sb = new StyleBoxTexture
+        {
+            Texture = new GradientTexture2D
+            {
+                Gradient = new Gradient { Colors = [new Color(0, 0, 0, from), new Color(0, 0, 0, to)], Offsets = [0f, 1f] },
+                FillFrom = new Vector2(0, 0), FillTo = new Vector2(0, 1), Width = 4, Height = 64,
+            },
+        };
+        sb.SetContentMarginAll(0);
+        return sb;
+    }
+
+    /// <summary>
+    /// A thin rule that fades out toward both ends (the line under DS3's menu headers): white, tinted by Modulate.
+    /// Anchor it across its parent and give it a height of 1.
+    /// </summary>
+    public static TextureRect Hairline() => new()
+    {
+        Texture = HairlineTexture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+
+    /// <summary>The <see cref="Hairline"/>'s texture, for drawing one directly.</summary>
+    public static Texture2D HairlineTexture => HairlineTex.Value;
+
+    static readonly Lazy<GradientTexture2D> HairlineTex = new(() => new GradientTexture2D
+    {
+        Gradient = new Gradient
+        {
+            Colors = [new Color(1, 1, 1, 0), new Color(1, 1, 1, 1), new Color(1, 1, 1, 1), new Color(1, 1, 1, 0)],
+            Offsets = [0f, 0.18f, 0.82f, 1f],
+        },
+        Width = 512, Height = 1,
+    });
+
     const int Size = 192, Edge = 28, SmallEdge = 7;
 
     static readonly Lazy<ImageTexture> Plain = new(() => PlateTexture(0.8f, false));

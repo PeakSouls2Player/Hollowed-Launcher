@@ -21,9 +21,10 @@ public partial class PromptBar : PanelContainer
     {
         CustomMinimumSize = new Vector2(0, Height);
         MouseFilter = MouseFilterEnum.Ignore;
-        var bg = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.22f) };
-        bg.SetContentMarginAll(0);
-        AddThemeStyleboxOverride("panel", bg);
+        // A shade rising from the window's bottom edge, the world showing through it (the games' prompt strips), under a
+        // hairline that fades out at both ends.
+        AddThemeStyleboxOverride("panel", MenuStyle.Fade(0.3f, 0.78f));
+        Resized += QueueRedraw;
         _row = Ui.HBox(22);
         _row.Alignment = BoxContainer.AlignmentMode.End;
         _row.MouseFilter = MouseFilterEnum.Ignore;
@@ -32,6 +33,9 @@ public partial class PromptBar : PanelContainer
         GetViewport().GuiFocusChanged += _ => Refresh();
         Refresh();
     }
+
+    // The hairline along the top (a container lays out its children, so it is drawn rather than added).
+    public override void _Draw() => DrawTextureRect(MenuStyle.HairlineTexture, new Rect2(0, 0, Size.X, 1), false, new Color(LauncherTheme.Border, 0.6f));
 
     public override void _ExitTree() => PadInput.DeviceChanged -= Refresh;
 

@@ -27,28 +27,25 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     readonly Roster _roster;
     readonly LauncherSettings _settings;
     readonly EquipmentRules _rules = new();
-    // The play mode strip; Classic reads each game's own character (the roster follows the mode) and equips nothing.
-    PanelContainer _modeStrip = null!, _modeBadge = null!;
-    Label _modeLine = null!;
+    // The play mode's hover note; Classic reads each game's own character (the roster follows the mode) and equips nothing.
+    PanelContainer _modeInfo = null!;
     DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
     bool Classic => _mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic;
 
-    /// <summary>Repaints the mode strip and the character line; the roster's own re-read brings the items.</summary>
+    /// <summary>Repaints the mode note; the roster's own re-read brings the items.</summary>
     public void SetMode(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode)
     {
         _mode = mode;
-        if (_modeStrip == null) return;
+        if (_modeInfo == null) return;
         PaintMode();
         Reload();
     }
 
     void PaintMode()
     {
-        ModeStyle.PaintStrip(_modeStrip, _mode);
-        ModeStyle.Paint(_modeBadge, _mode);
-        _modeLine.Text = Classic
+        ModeStyle.PaintInfo(_modeInfo, _mode, Classic
             ? "Each game's own character and what it carries. Nothing here changes them."
-            : "Everything the shared character carries in all three worlds.";
+            : "Everything the shared character carries in all three worlds.");
     }
     ItemCatalog? _catalog;
     string? _catalogProblem;
@@ -177,14 +174,15 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         var margin = Ui.Margin(page, 48, 14, 28, 20);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
-        _modeStrip = ModeStyle.Strip(_mode, "", out _modeLine, out _modeBadge);
-        page.AddChild(_modeStrip);
         var row = Ui.HBox(24);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         page.AddChild(row);
         row.AddChild(BuildRail());
         row.AddChild(BuildCenter());
         row.AddChild(BuildDetail());
+        // The play mode as a hover note in the left gutter: whose items these are.
+        _modeInfo = ModeStyle.InfoIcon(_mode, "");
+        AddChild(_modeInfo);
     }
 
     Control BuildRail()

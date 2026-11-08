@@ -336,18 +336,58 @@ public partial class CharacterView : SubViewportContainer
         FitScale.Changed -= SizeViewport;
     }
 
+    /// <summary>
+    /// Layout pixels the bonfire scene also renders above and below the view, so the scene carries on under the window's
+    /// translucent top and bottom bars (Home; <see cref="Shell.StageBleed"/> draws them there). The camera widens to
+    /// match, so the view itself frames exactly what it would without them.
+    /// </summary>
+    public float Bleed
+    {
+        get => _bleed;
+        set
+        {
+            if (Mathf.IsEqualApprox(_bleed, value)) return;
+            _bleed = value;
+            SizeViewport();
+        }
+    }
+
+    float _bleed;
+
+    /// <summary>The bleed in use: only the bonfire scene carries on under the bars.</summary>
+    public float StageBleed => _bonfire != null ? _bleed : 0;
+
+    /// <summary>The rendered stage, <see cref="StageBleed"/> taller than the view at each end.</summary>
+    public Texture2D StageTexture => _viewport.GetTexture();
+
     // The stage's size in screen pixels: layout size times the window's content scale (FitScale).
     void SizeViewport()
     {
         if (!IsInstanceValid(_viewport) || !IsInsideTree()) return;
         float f = GetTree().Root.ContentScaleFactor;
-        var want = (Vector2I)(Size * Mathf.Max(f, 0.25f)).Round();
+        var want = (Vector2I)((Size + new Vector2(0, 2 * StageBleed)) * Mathf.Max(f, 0.25f)).Round();
         want = new Vector2I(Math.Max(want.X, 2), Math.Max(want.Y, 2));
         if (_viewport.Size != want) _viewport.Size = want;
+        if (_bonfire != null && _camera != null)
+        {
+            _camera.Fov = Widened(_bonfire.Framing.Fov);
+            UpdateCamera();
+        }
         QueueRedraw();
     }
 
-    public override void _Draw() => DrawTextureRect(_viewport.GetTexture(), new Rect2(Vector2.Zero, Size), false);
+    // The vertical field of view that shows the view's own height plus the bleed at each end at the same scale.
+    float Widened(float fov) => StageBleed <= 0 || Size.Y <= 0 ? fov
+        : Mathf.RadToDeg(2f * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(fov * 0.5f)) * (Size.Y + 2 * StageBleed) / Size.Y));
+
+    public override void _Draw()
+    {
+        if (StageBleed <= 0) { DrawTextureRect(_viewport.GetTexture(), new Rect2(Vector2.Zero, Size), false); return; }
+        // The middle of the taller stage: the bleed above and below is drawn under the bars by StageBleed.
+        var full = (Vector2)_viewport.Size;
+        float k = full.Y / (Size.Y + 2 * StageBleed);
+        DrawTextureRectRegion(_viewport.GetTexture(), new Rect2(Vector2.Zero, Size), new Rect2(0, StageBleed * k, full.X, Size.Y * k));
+    }
 
     void OnMood(Mood mood) => Callable.From(() => ApplyMood(mood, 1f)).CallDeferred();
 
@@ -424,6 +464,7 @@ public partial class CharacterView : SubViewportContainer
         if (_bonfire != null) return;
         _bonfire = new BonfireScene();
         _turntable.AddChild(_bonfire);
+        SizeViewport();
         // At the fire, metal reflects the dark place, not a studio.
         _env.ReflectedLightSource = Godot.Environment.ReflectionSource.Bg;
         _stage.Position = BonfireScene.SeatPosition;
@@ -628,7 +669,7 @@ public partial class CharacterView : SubViewportContainer
         _targetDistance = _bonfire != null ? _bonfire.Framing.Distance : _homeDistance;
         _height = _bonfire != null ? _bonfire.Framing.Height : _homeHeight;
         _lookY = _bonfire != null ? _bonfire.Framing.Look : _homeLook;
-        _camera.Fov = _bonfire != null ? _bonfire.Framing.Fov : 32f;
+        _camera.Fov = _bonfire != null ? Widened(_bonfire.Framing.Fov) : 32f;
     }
 
     /// <summary>Remembers the framing just set up as where double-click returns to.</summary>
@@ -649,7 +690,7 @@ public partial class CharacterView : SubViewportContainer
         if (_showcase) _camera.VOffset = -0.1f * _distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f));
         // Off-centre framing (Home's bonfire sits in the gap between the menu and the card): slide the view sideways.
         if (_bonfire != null && Size.Y > 0)
-            _camera.HOffset = -(BonfireScene.FrameCentreX - 0.5f) * 2f * _distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) * Size.X / Size.Y;
+            _camera.HOffset = -(BonfireScene.FrameCentreX - 0.5f) * 2f * _distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) * Size.X / (Size.Y + 2 * StageBleed);
     }
 
     void Clear()

@@ -110,22 +110,44 @@ public static class ModeStyle
     }
 
     /// <summary>
-    /// A band across the top of a Character page: the badge and what the page shows in this mode, tinted by the mode.
+    /// A Character page's note on the mode: a small ringed "i" in the mode's colour whose tooltip says what the page shows
+    /// in this mode. The top bar already names the mode, so the page does not spell it out again in a band. The caller
+    /// adds it to the page; it sits in the page's left gutter, at <see cref="InfoAt"/>.
     /// </summary>
-    public static PanelContainer Strip(PlayMode mode, string text, out Label line, out PanelContainer badge)
+    public static PanelContainer InfoIcon(PlayMode mode, string text)
     {
-        var strip = new PanelContainer();
-        PaintStrip(strip, mode);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 14);
-        badge = Badge(mode);
-        row.AddChild(badge);
-        line = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        line.AddThemeFontSizeOverride("font_size", 14);
-        line.AddThemeColorOverride("font_color", LauncherTheme.Bone);
-        row.AddChild(line);
-        strip.AddChild(row);
-        return strip;
+        var icon = new PanelContainer
+        {
+            CustomMinimumSize = new Vector2(22, 22), Size = new Vector2(22, 22), Position = InfoAt,
+            MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.Help,
+        };
+        var l = new Label
+        {
+            Text = "i", Name = "Text", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        l.AddThemeFontOverride("font", LauncherTheme.SerifItalic);
+        l.AddThemeFontSizeOverride("font_size", 15);
+        icon.AddChild(l);
+        icon.MouseEntered += () => icon.Modulate = new Color(1.25f, 1.25f, 1.25f);
+        icon.MouseExited += () => icon.Modulate = Colors.White;
+        PaintInfo(icon, mode, text);
+        return icon;
+    }
+
+    /// <summary>Where <see cref="InfoIcon"/> sits: in the 48 px left gutter the Character pages keep, level with the top row.</summary>
+    public static readonly Vector2 InfoAt = new(14, 18);
+
+    /// <summary>Repaints an <see cref="InfoIcon"/> for <paramref name="mode"/>, with <paramref name="text"/> as its tooltip.</summary>
+    public static void PaintInfo(PanelContainer icon, PlayMode mode, string text)
+    {
+        var box = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.45f), BorderColor = new Color(Of(mode), 0.8f), AntiAliasing = true };
+        box.SetBorderWidthAll(1);
+        box.SetCornerRadiusAll(11);
+        box.SetContentMarginAll(0);
+        icon.AddThemeStyleboxOverride("panel", box);
+        icon.GetNodeOrNull<Label>("Text")?.AddThemeColorOverride("font_color", Of(mode));
+        icon.TooltipText = $"{Title(mode)}: {text}";
     }
 
     public static void PaintStrip(PanelContainer strip, PlayMode mode)

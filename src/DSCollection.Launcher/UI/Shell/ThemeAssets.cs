@@ -59,9 +59,62 @@ public static class ThemeAssets
     public static readonly string[] KeyArtNames = ["keyart.jpg", "keyart.png", "keyart.webp", "keyart.jpeg"];
     public static readonly string[] BoxArtNames = ["boxart.png", "boxart.jpg", "boxart.jpeg", "boxart.webp"];
 
-    /// <summary>The world's key art (the Simple Home background, KeyArtImporter), else its background still, else null.</summary>
+    /// <summary>
+    /// The world's art (the Simple Home background, the Continue card): the player's chosen wallpaper
+    /// (<see cref="ChosenArt"/>), else the official key art (GameArtImporter), else its background still, else null.
+    /// </summary>
     public static Texture2D? KeyArt(Game game) =>
-        Cached(First(FolderOf(game), KeyArtNames)) ?? Cached(First(FolderOf(game), "background.png", "background.jpg", "background.jpeg", "background.webp"));
+        (ChosenArt(game) is { Length: > 0 } chosen ? Cached(First(WallpaperFolder(game), chosen)) : null)
+        ?? Cached(First(FolderOf(game), KeyArtNames)) ?? Cached(First(FolderOf(game), "background.png", "background.jpg", "background.jpeg", "background.webp"));
+
+    /// <summary>The wallpaper the player chose for a world (a file name in its wallpapers folder), or null for the official art.</summary>
+    public static Func<Game, string?> ChosenArt { get; set; } = _ => null;
+
+    /// <summary>A world's own wallpapers: the player's pictures, picked in Settings, Display.</summary>
+    public static string WallpaperFolder(Game game) => Path.Combine(FolderOf(game), "wallpapers");
+
+    static readonly string[] PictureExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+
+    /// <summary>The pictures in a world's wallpapers folder, by name.</summary>
+    public static IReadOnlyList<string> Wallpapers(Game game)
+    {
+        try
+        {
+            var dir = WallpaperFolder(game);
+            if (!Directory.Exists(dir)) return [];
+            return Directory.EnumerateFiles(dir).Where(f => PictureExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .Select(Path.GetFileName).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>
+    /// Copies a picture the player picked into the world's wallpapers folder (a copy, so moving or deleting the original
+    /// later changes nothing) and returns its name there, or null when it is not a picture the launcher can read.
+    /// </summary>
+    public static string? ImportWallpaper(Game game, string source)
+    {
+        try
+        {
+            if (!PictureExtensions.Contains(Path.GetExtension(source).ToLowerInvariant()) || LoadSniffed(source) is not { } img || img.IsEmpty())
+                return null;
+            var dir = WallpaperFolder(game);
+            Directory.CreateDirectory(dir);
+            // Already in the folder (picked from there): use it as it is.
+            if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(source)), Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase))
+                return Path.GetFileName(source);
+            string stem = Path.GetFileNameWithoutExtension(source), ext = Path.GetExtension(source).ToLowerInvariant();
+            string name = stem + ext;
+            for (int n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stem} ({n}){ext}";
+            File.Copy(source, Path.Combine(dir, name));
+            return name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Could not add the wallpaper {source}: {ex.Message}");
+            return null;
+        }
+    }
 
     /// <summary>The world's cover (boxart.*), or null.</summary>
     public static Texture2D? BoxArt(Game game) => Cached(First(FolderOf(game), BoxArtNames));

@@ -51,6 +51,11 @@ public sealed class UiSettings
     /// key art as a still behind every page, with no 3D scene, no embers and no drift (much lighter on CPU and GPU).
     /// </summary>
     public HomeBackground HomeBackground { get; set; } = HomeBackground.Bonfire;
+    /// <summary>
+    /// The picture each world uses as its art (Simple's backdrop, the Continue card): a file name in
+    /// themes\&lt;game&gt;\wallpapers\, keyed by game (Ds3, Ds2, Dsr). A world not listed uses its official art.
+    /// </summary>
+    public Dictionary<string, string> GameArt { get; set; } = new();
     /// <summary>The crackle of the bonfire under the music.</summary>
     public bool BonfireAmbience { get; set; } = true;
     /// <summary>The Cross / Classic guide has been shown once; it opens by itself the first time the play mode is switched.</summary>

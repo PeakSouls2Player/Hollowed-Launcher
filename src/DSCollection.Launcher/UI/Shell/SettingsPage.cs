@@ -357,10 +357,90 @@ public partial class SettingsPage : Control
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(Ui.Margin(note, 4, -6, 0, 4));
         void Describe() => note.Text = _ui.HomeBackground == HomeBackground.Simple
-            ? "Simple: each world's official art as a still, with no 3D scene or moving embers. Lightest on your PC. The art comes once from the Steam store into the themes folder."
+            ? "Simple: each world's art as a still, with no 3D scene or moving embers. Lightest on your PC. The official art comes once from the Steam store; pick your own for each world below."
             : "Your character resting at each world's bonfire, in its hub, with the fire and embers alive.";
         Describe();
         pick.ItemSelected += i => { _ui.HomeBackground = (HomeBackground)(int)i; Describe(); Commit(); };
+        foreach (var g in new[] { Game.Ds3, Game.Ds2, Game.Dsr }) GameArtRow(box, g);
+    }
+
+    /// <summary>
+    /// A world's art: its official art, any picture in its wallpapers folder, or a picture of the player's own (copied in
+    /// there). The art is Simple's backdrop and the Continue card's picture, filled to the screen the way the official art is.
+    /// </summary>
+    void GameArtRow(VBoxContainer box, Game game)
+    {
+        var row = Ui.HBox(14);
+        var picture = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(80, 45), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore,
+            TextureFilter = TextureFilterEnum.LinearWithMipmaps,
+        };
+        var well = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        well.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0, 0, 0, 0.6f), new Color(LauncherTheme.Accent, 0.3f), 1, 0, 0));
+        well.AddChild(picture);
+        row.AddChild(well);
+        var name = Ui.Label($"{WorldStyle.For(game).Title} art", "BodyLabel");
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.VerticalAlignment = VerticalAlignment.Center;
+        row.AddChild(name);
+        var pick = new OptionButton { MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsVertical = SizeFlags.ShrinkCenter, FitToLongestItem = false, CustomMinimumSize = new Vector2(190, 0) };
+        pick.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        pick.ClipText = true;
+        row.AddChild(pick);
+        box.AddChild(row);
+
+        string key = game.ToString();
+        List<string> files = [];
+        void Fill()
+        {
+            files = ThemeAssets.Wallpapers(game).ToList();
+            _ui.GameArt.TryGetValue(key, out var chosen);
+            pick.Clear();
+            pick.AddItem("Official art");
+            foreach (var f in files) pick.AddItem(Path.GetFileNameWithoutExtension(f));
+            pick.AddItem("Your own picture…");
+            int at = chosen is { } c ? files.FindIndex(f => string.Equals(f, c, StringComparison.OrdinalIgnoreCase)) : -1;
+            pick.Selected = at + 1;
+            picture.Texture = ThemeAssets.KeyArt(game);
+        }
+        void Choose(string? file)
+        {
+            if (file == null) _ui.GameArt.Remove(key);
+            else _ui.GameArt[key] = file;
+            Fill();
+            Commit();
+        }
+        Fill();
+        pick.ItemSelected += i =>
+        {
+            if (i == 0) Choose(null);
+            else if (i <= files.Count) Choose(files[(int)i - 1]);
+            else
+            {
+                // Back to what was chosen until a picture is picked: the dialog may be cancelled.
+                Fill();
+                var dialog = new FileDialog
+                {
+                    FileMode = FileDialog.FileModeEnum.OpenFile,
+                    Access = FileDialog.AccessEnum.Filesystem,
+                    Filters = ["*.jpg, *.jpeg, *.png, *.webp ; Pictures"],
+                    Title = $"A picture for {WorldStyle.For(game).Title}",
+                    UseNativeDialog = true,
+                };
+                dialog.FileSelected += path =>
+                {
+                    dialog.QueueFree();
+                    if (ThemeAssets.ImportWallpaper(game, path) is { } added) Choose(added);
+                };
+                dialog.Canceled += dialog.QueueFree;
+                AddChild(dialog);
+                dialog.PopupCentered(new Vector2I(900, 600));
+            }
+        };
+        // Pictures dropped into the folder by hand show up the next time Settings opens.
+        VisibilityChanged += () => { if (IsVisibleInTree()) Fill(); };
     }
 
     void Commit()
