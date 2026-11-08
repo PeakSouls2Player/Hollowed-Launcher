@@ -1,0 +1,35 @@
+{
+ "dsr": {
+  "1022960": "Firelink shrine02.jpg", "1012961": "Sunlight Altar Statue Goddess.png", "1012964": "Undead parish interior.jpg",
+  "1002960": "The Depth.jpg", "1402960": "Quelaag's Domain.jpg", "1302960": "Catacombs.jpg", "1512961": "Anor-Londo1.jpg",
+  "1512950": "Batwing Demon transport BHo2.jpg", "1512962": "Dark.jpg", "1102960": "Painted World of Ariamis 01.jpg",
+  "1312960": "Tomb of the Giants.jpg", "1312961": "Tomb of the Giants.jpg", "1322960": "Ash Lake.jpg", "1602950": "New londo ruins.jpg",
+  "1702960": "Duke's Archive.jpg", "1702950": "Crystal Cave.jpg", "1212963": "Sanctuary garden.jpg", "1212961": "Oolacile sanctuary02.jpg",
+  "1212962": "DS1 PtDE screenshot (Oolacile Township 1).jpg", "1212964": "DS1 PtDE screenshot (Oolacile Township 2).jpg", "1212950": "Chasm03.jpg"
+ },
+ "ds2areas": {
+  "Things Betwixt": ["Firekeeper's Dwelling.png"], "Majula": ["Far Fire.jpg"],
+  "Forest of Fallen Giants": ["Dark souls 2 forest.jpg", "Forest platforms.jpg"],
+  "Shrine of Amana": ["2014-09-21 00004.jpg", "15885008307 5d30d0f210 o.jpg"],
+  "Brightstone Cove Tseldora": ["15885064719 5cc1bba76b o.jpg"],
+  "Aldia's Keep": ["15883209630 fe0b0ed7bd o.jpg", "15448175554 d5a0bb67d3 o.jpg"],
+  "The Lost Bastille": ["2014-09-24 00018.jpg"], "Belfry Luna": ["2014-09-23 00012.jpg"], "Sinners' Rise": ["2014-09-24 00014.jpg"],
+  "Harvest Valley": ["2014-09-19 00013.jpg"], "Earthen Peak": ["Earthen Peak.png"], "No-man's Wharf": ["No-Man's Wharf 2.png"],
+  "Iron Keep": ["2014-09-19 00007.jpg"], "Belfry Sol": ["Belfry Sol.jpg"],
+  "Drangleic Castle": ["2014-09-24 00047.jpg", "Entrance to Drangleic Castle.png", "2014-09-24 00048.jpg", "2014-09-24 00043.jpg"],
+  "Huntsman's Copse": ["Huntsman's Copse.jpg"], "Undead Crypt": ["15450894913 9504d773cb o.jpg"],
+  "Black Gulch": ["BlackGulch.jpg"], "The Gutter": ["The Gutter.jpg"],
+  "Dragon Aerie": ["16044643246 cd75fe4e88 o.jpg"], "Dragon Shrine": ["15884662447 de1c1b65a1 o.jpg"],
+  "Shaded Woods": ["15875407858 5ca3346923 o.jpg"],
+  "Heide's Tower of Flame": ["Heide's Tower of Flame.png", "Heide Ruins Cathedral and Dome.png", "Cathedral of Blue.png"],
+  "Doors of Pharros": ["16070510372 d7d25e28e6 o.jpg"],
+  "Grave of Saints": ["Grave of Saints - Entrance.jpg", "Grave of Saints - Interior.jpg"],
+  "Shulva, Sanctum City": ["Shulva Sanctum City.png", "Shulva.jpg"],
+  "Dragon's Rest": ["Dragon's Sanctum - 04.png"],
+  "Dragon's Sanctum": ["Dragon's Sanctum - 01.png", "Dragon's Sanctum - 02.png", "Dragon's Sanctum - 04.png"],
+  "Brume Tower": ["15448399344 995cee5bd3 o.jpg"], "Brume Tower Upper Floor": ["15448399344 995cee5bd3 o.jpg"],
+  "Iron Passage": ["236430 20180129120352 1.png"],
+  "Frozen Eleum Loyce": ["CotIK location Eleum Loyce.jpg", "CotIK location Eleum Loyce portal.jpg"],
+  "Grand Cathedral": ["CotIK location Grand Cathedral.png"]
+ }
+}

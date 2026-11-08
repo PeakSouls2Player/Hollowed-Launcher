@@ -34,6 +34,7 @@ public partial class BonfiresPage : Control
     readonly BonfireBrowser _browser = new();
     Game? _game;
     bool _litOnly = true;
+    static readonly string? ShotBonfire = System.Environment.GetEnvironmentVariable("DSC_BONFIRE");
 
     // Ledger (left).
     readonly Dictionary<Game, Button> _worldTabs = new();
@@ -53,6 +54,7 @@ public partial class BonfiresPage : Control
     Button _travel = null!;
     Entry? _shown;
     string? _pictureKey;
+    int _pictureGeneration; // the latest preview that wants the picture of _pictureKey
     int _previewGeneration;
     int _characterTier = 1;
 
@@ -215,6 +217,15 @@ public partial class BonfiresPage : Control
             return;
         }
 
+        // DSC_BONFIRE=<Game>:<bonfire id> (Ds2:2650) shows that bonfire, kindled or not, in its world (screenshots).
+        if (ShotBonfire is { Length: > 0 } shot && Enum.TryParse<Game>(shot.Split(':')[0], true, out var shotGame))
+        {
+            _litOnly = false;
+            _chipLit.SetPressedNoSignal(false);
+            _chipAll.SetPressedNoSignal(true);
+            if (_game != null && _game != shotGame) { _game = shotGame; MarkWorldTab(); }
+        }
+
         var info = BonfireBrowser.TierOf(Character);
         _characterTier = info.Tier;
         _tierNumeral.Text = TierStyle.Numeral(info.Tier);
@@ -260,7 +271,8 @@ public partial class BonfiresPage : Control
 
         // Keep the bonfire shown when it is still listed; else the first kindled one at the character's tier (the place
         // they are most likely heading), else the first kindled one, else the first row.
-        var pick = (_shown != null ? entries.FirstOrDefault(e => e.Key == _shown.Key) : null)
+        var pick = (ShotBonfire != null ? entries.FirstOrDefault(e => e.Key.Equals(ShotBonfire, StringComparison.OrdinalIgnoreCase)) : null)
+            ?? (_shown != null ? entries.FirstOrDefault(e => e.Key == _shown.Key) : null)
             ?? entries.FirstOrDefault(e => e.CanTravel && e.Area?.EffectiveTier == info.Tier)
             ?? entries.FirstOrDefault(e => e.CanTravel)
             ?? entries.FirstOrDefault();
@@ -595,12 +607,15 @@ public partial class BonfiresPage : Control
     }
 
     /// <summary>
-    /// The place's picture: the wikis' first for DSR and DS2 (DSR has none in the game, DS2's are small), else the game's
-    /// own warp-menu picture of this bonfire (DS3, DS2). Until one arrives the world's sky stands in, with the place's name.
+    /// The place's picture: the one shipped with the launcher for this bonfire (data/bonfire-art, every bonfire has one), else
+    /// the wikis' for DSR and DS2, else the game's own warp-menu picture (DS3, DS2). A wiki picture that does not come (not
+    /// cached and offline, or none) falls through to the game's. Until one arrives the world's sky stands in, with the name.
     /// </summary>
     async void ShowPicture(Entry e, int generation)
     {
         string key = e.Area != null ? $"{e.Game}:{e.Area.Area}:{e.Bonfire?.Bonfire.Id}" : $"{e.Game}";
+        // The same place again (a rebuild while its picture loads): the load under way shows it for this preview.
+        _pictureGeneration = generation;
         if (_pictureKey == key) return;
         _pictureKey = key;
 
@@ -611,6 +626,15 @@ public partial class BonfiresPage : Control
         _standIn.GetNode<TextureRect>("Sky").Texture = new GradientTexture2D { Gradient = sky, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 64 };
         _standInName.Text = (e.Area?.Area ?? style.Realm).ToUpperInvariant();
         _standInName.AddThemeColorOverride("font_color", new Color(style.Glow, 0.3f));
+
+        var shipped = await ShippedPicture(e);
+        if (!StillWanted(key)) return;
+        generation = _pictureGeneration;
+        if (shipped != null)
+        {
+            Reveal(shipped, e.Lit || e.Bonfire == null);
+            return;
+        }
 
         // The wikis' picture lands in a hidden stand-in rect (they load in the background); it is taken from there.
         if (e.Area != null && e.Game is Game.Dsr or Game.Ds2 && WikiPicture != null)
@@ -627,7 +651,16 @@ public partial class BonfiresPage : Control
             };
             if (WikiPicture(e.Area.Area, e.Game, proxy))
             {
-                GetTree().CreateTimer(6).Timeout += () => { if (IsInstanceValid(proxy)) proxy.QueueFree(); };
+                // No wiki picture after a few seconds (not cached and offline, or the wikis turned out to have none):
+                // the game's own picture instead of the stand-in for good.
+                GetTree().CreateTimer(3).Timeout += async () =>
+                {
+                    if (IsInstanceValid(proxy)) proxy.QueueFree();
+                    if (done) return;
+                    done = true;
+                    var fallback = await GamePicture(e);
+                    if (fallback != null && generation == _previewGeneration && IsInsideTree()) Reveal(fallback, e.Lit || e.Bonfire == null);
+                };
                 FadeToStandIn();
                 return;
             }
@@ -635,10 +668,13 @@ public partial class BonfiresPage : Control
         }
 
         var tex = await GamePicture(e);
-        if (generation != _previewGeneration || !IsInsideTree()) return;
+        if (!StillWanted(key)) return;
         if (tex != null) Reveal(tex, e.Lit || e.Bonfire == null);
         else FadeToStandIn();
     }
+
+    /// <summary>Whether the picture of this key is still the one to show (no other place picked since, the page still up).</summary>
+    bool StillWanted(string key) => _pictureKey == key && _pictureGeneration == _previewGeneration && IsInsideTree();
 
     void FadeToStandIn()
     {
@@ -661,6 +697,37 @@ public partial class BonfiresPage : Control
         t.TweenProperty(_picture, "modulate:a", 1f, 0.35f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         t.TweenProperty(_picture, "scale", Vector2.One, 1.4f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         t.Chain().TweenCallback(Callable.From(() => { if (_picture.Texture == tex) _standIn.Visible = false; }));
+    }
+
+    /// <summary>The picture shipped for this bonfire; for a place with no bonfire picked, its first kindled bonfire's.</summary>
+    static async Task<Texture2D?> ShippedPicture(Entry e)
+    {
+        if (e.Area == null) return null;
+        var ids = e.Bonfire != null ? [e.Bonfire.Bonfire.Id] : e.Area.Bonfires.OrderByDescending(b => b.Lit).Select(b => b.Bonfire.Id);
+        if (ids.Select(id => BonfireArt.PathOf(e.Game, id)).FirstOrDefault(p => p != null) is not { } path) return null;
+        if (Shipped.TryGetValue(path, out var tex)) return tex;
+        // The Image is made here on the main thread and only filled on a pool thread (see CodexPage.LoadWikiTexture).
+        var image = new Image();
+        bool ok = await Task.Run(() => FillJpg(image, path));
+        if (!Shipped.TryGetValue(path, out tex)) Shipped[path] = tex = ok ? ImageTexture.CreateFromImage(image) : null;
+        return tex;
+    }
+
+    static readonly Dictionary<string, Texture2D?> Shipped = new();
+
+    static bool FillJpg(Image image, string path)
+    {
+        try { return image.LoadJpgFromBuffer(File.ReadAllBytes(path)) == Error.Ok; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>The shipped picture of a bonfire, read now (one small JPEG) for the loading screen; null when there is none.</summary>
+    static Texture2D? ShippedPicture(Game game, int bonfireId)
+    {
+        if (BonfireArt.PathOf(game, bonfireId) is not { } path) return null;
+        if (Shipped.TryGetValue(path, out var tex)) return tex;
+        var image = new Image();
+        return Shipped[path] = FillJpg(image, path) ? ImageTexture.CreateFromImage(image) : null;
     }
 
     async Task<Texture2D?> GamePicture(Entry e)
@@ -726,9 +793,13 @@ public partial class BonfiresPage : Control
         return Pictures[imageId] = tex;
     }
 
-    /// <summary>The warp picture of a bonfire (DS3 BonfireWarpParam row, DS2 bonfire id) if its table is read, for the loading screen.</summary>
+    /// <summary>
+    /// The picture of a bonfire (DS3 BonfireWarpParam row, DS2 bonfire id, DSR entity id) for the loading screen: the
+    /// shipped one, else the game's warp picture if its table is read.
+    /// </summary>
     internal static Texture2D? PictureOfBonfire(LauncherSettings settings, Game game, int bonfireId)
     {
+        if (ShippedPicture(game, bonfireId) is { } shipped) return shipped;
         var task = game switch { Game.Ds3 => Images(settings), Game.Ds2 => Ds2Images(settings), _ => null };
         if (task is not { IsCompletedSuccessfully: true } || task.Result is not { } images || images.ImageOf(bonfireId) is not int id) return null;
         int key = game == Game.Ds2 ? -id : id;
