@@ -157,14 +157,25 @@ public sealed class CrossGameConverterTests(ITestOutputHelper output) : IDisposa
         Assert.False(no.Ok);
         Assert.Contains("replaces MWP", no.Message);
         Assert.Equal(before, File.ReadAllText(_f.Store.Path));
+        Assert.False(Directory.Exists(new SavedCharacters(_f.Store).Directory));
         Assert.Equal(ds3Sha, SaveSyncFixture.Sha(_f.Ds3));
 
         var yes = conv.MakeShared(plato, replace: true);
         output.WriteLine(yes.Message);
         Assert.True(yes.Ok, yes.Message);
         Assert.Equal("Plato", _f.Store.Load()!.Name);
-        Assert.Contains("MWP is kept as a backup", yes.Message);
+        Assert.Contains("MWP waits in Settings > Characters", yes.Message);
         Assert.Contains(MigrationSaves.Read(Game.Ds3, _f.Ds3), c => c.Name == "MWP");   // the old one's slot stays
+
+        // MWP is set aside with its own links, and switching back puts it in play as it was.
+        var saved = new SavedCharacters(_f.Store);
+        var mwp = Assert.Single(saved.List(), c => !c.Active);
+        Assert.Equal("MWP", mwp.Name);
+        Assert.Equal(1, mwp.Ds3Slot);
+        var back = saved.SwitchTo(mwp.Id);
+        Assert.True(back.Ok, back.Message);
+        Assert.Equal(before, File.ReadAllText(_f.Store.Path));
+        Assert.Contains(saved.List(), c => !c.Active && c.Name == "Plato");
         _f.AssertRealSavesUnchanged();
     }
 

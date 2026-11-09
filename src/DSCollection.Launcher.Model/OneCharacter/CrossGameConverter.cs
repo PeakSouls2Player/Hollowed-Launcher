@@ -210,19 +210,34 @@ public sealed class CrossGameConverter
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
         { master = null; if (!replace) return new(false, $"The character file can't be read ({ex.Message}). Restore it on the Saves page, or choose replace."); }
         if (master != null && !replace)
-            return new(false, $"{master.Name} is your shared character. Making {c.Name} the shared character replaces {master.Name} (kept as a backup).");
+            return new(false, $"{master.Name} is your shared character. Making {c.Name} the shared character replaces {master.Name}, who waits in Settings > Characters to switch back to.");
         if (Blocked(master) is { } why) return new(false, why);
         if (c.Kind == ConvertSaveKind.Collection && SaveWriteStep.ClassicProblem(ClassicInPlace, Dir, c.Game) is { } classic)
             return new(false, $"Nothing was changed: {classic}.");
         var (ch, cls, problem) = Reread(c);
         if (problem != null) return new(false, problem + " Nothing was changed.");
 
-        return (c.Game, c.Kind) switch
+        // The character being replaced is also set aside in Settings > Characters (SavedCharacters), so the player can switch
+        // back to it with its own slots; backups\replaced keeps the archive as before.
+        var saved = new SavedCharacters(_one.Store);
+        string? keptAside = null;
+        if (master != null)
+        {
+            if (saved.Blocker() is { } busy) return new(false, busy + " Nothing was changed.");
+            try { keptAside = saved.KeepCopyOfActive(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { return new(false, $"{master.Name} could not be set aside, so nothing was changed: {ex.Message}"); }
+        }
+
+        var outcome = (c.Game, c.Kind) switch
         {
             (Game.Ds3, ConvertSaveKind.Collection) => FromCreate(_one.Create(c.SavePath, c.Slot, replace), null, null),
             (Game.Ds3, ConvertSaveKind.Classic) => FromClassicDs3(c, replace),
             _ => WithDs3Body(c, ch!, cls!, replace, writer),
         };
+        if (keptAside == null) return outcome;
+        if (!outcome.Ok) { saved.Forget(keptAside); return outcome; }
+        return outcome with { Message = outcome.Message + $" {master!.Name} waits in Settings > Characters; switch back there any time." };
     }
 
     static ConvertOutcome FromCreate(CreateResult r, string? backup, int? slot) =>
@@ -254,8 +269,7 @@ public sealed class CrossGameConverter
             var created = _one.Create(save, slot, replace);
             if (!created.Ok) return (false, created.Message);
             return (true, $"{c.Name} is your shared character now. They were copied with their whole world from Classic's DS30000.sl2 into slot {SaveSlots.MenuPosition(Game.Ds3, slot)} of the Collection save; " +
-                $"the Classic {c.Name} stays as they were. The DS1 and DS2 copies are made on their first Travel." +
-                (created.ReplacedArchive != null ? " The previous shared character is kept as a backup." : ""));
+                $"the Classic {c.Name} stays as they were. The DS1 and DS2 copies are made on their first Travel.");
         });
     }
 
@@ -334,8 +348,7 @@ public sealed class CrossGameConverter
             };
             var created = _one.Adopt(committed, origin, records, replace, (old, archive) =>
                 $"{committed.Name} is your shared character now. They stay in {gs} slot {c.MenuPosition} with their own world, and got a new DS3 slot ({SaveSlots.MenuPosition(Game.Ds3, slot)}) " +
-                $"as a {ds3Class.Name}, starting in the Cemetery of Ash with their level, souls and gear. The {(c.Game == Game.Dsr ? "DS2" : "DS1")} copy is made on its first Travel." +
-                (old != null ? $" {old.Name} is kept as a backup." : ""));
+                $"as a {ds3Class.Name}, starting in the Cemetery of Ash with their level, souls and gear. The {(c.Game == Game.Dsr ? "DS2" : "DS1")} copy is made on its first Travel.");
             return (created.Ok, created.Message);
         });
     }

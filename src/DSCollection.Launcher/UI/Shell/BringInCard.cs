@@ -7,7 +7,7 @@ namespace DSCollection.Launcher.UI.Shell;
 /// <summary>
 /// "Bring a character into Cross Mode" (Michael, 2026-11-08): every character on the PC that is not the shared one, grouped by
 /// world, each with MERGE (its gear, spells and souls go to the shared character) and MAKE SHARED (it becomes the character
-/// of all three worlds; the current one is kept as a backup). Each action asks once more inline, saying exactly what will
+/// of all three worlds; the current one waits in Settings > Characters). Each action asks once more inline, saying exactly what will
 /// happen, before <see cref="CrossGameConverter"/> runs. Modal like the choose-character card. Opened from Settings >
 /// Cross Mode character and from the choose-character card.
 /// </summary>
@@ -161,7 +161,7 @@ public partial class BringInCard : Control
         string? shared = list.SharedName;
         _sub.Text = shared == null
             ? "Any of your characters can become the one who travels between Lothric, Drangleic and Lordran. They keep their own world and everything they carry."
-            : $"MERGE gives {shared} another character's gear, spells and souls; {shared} keeps their own level and look. MAKE SHARED lets that character travel instead, and {shared} is kept as a backup.";
+            : $"MERGE gives {shared} another character's gear, spells and souls; {shared} keeps their own level and look. MAKE SHARED lets that character travel instead, and {shared} waits in Settings > Characters to switch back to.";
         _blocked.Text = list.Problem ?? list.Blocked ?? "";
         _blocked.Visible = _blocked.Text.Length > 0;
         if (list.Characters.Count == 0)
@@ -233,7 +233,7 @@ public partial class BringInCard : Control
                 row.AddChild(merge);
                 first = merge;
             }
-            var make = Action("MAKE SHARED", $"{c.Name} travels between all three worlds{(shared != null ? $"; {shared} is kept as a backup" : "")}", blocked);
+            var make = Action("MAKE SHARED", $"{c.Name} travels between all three worlds{(shared != null ? $"; {shared} waits in Settings > Characters" : "")}", blocked);
             make.Pressed += () => Ask(c, merge: false);
             row.AddChild(make);
             first ??= make;
@@ -253,7 +253,7 @@ public partial class BringInCard : Control
         if (merge)
             return $"Add {c.Name}'s weapons, armour, rings, spells, items and souls to {shared}? {shared} keeps their own level, stats and look. " +
                 $"{c.Name}'s keys and world items stay in their own save, and {c.Name} stays there as they are.";
-        string replaced = shared != null ? $" {shared} stops travelling and is kept as a backup; their slots stay in the saves." : "";
+        string replaced = shared != null ? $" {shared} stops travelling and waits in Settings > Characters with their slots, so you can switch back." : "";
         return (c.Game, c.Kind) switch
         {
             (Game.Ds3, ConvertSaveKind.Classic) =>

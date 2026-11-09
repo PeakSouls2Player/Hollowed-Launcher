@@ -164,6 +164,25 @@ public sealed class SavedCharacters
         return new(true, $"{target.Name} is your character now.", origin);
     }
 
+    /// <summary>
+    /// Copies the active character's files into characters\&lt;id&gt;\ and leaves them in play, for a caller that is about to
+    /// replace it (<see cref="CrossGameConverter.MakeShared"/>): once the new character is in place, the old one is listed
+    /// here and can be switched back to with its slots intact. Returns the folder, or null when there is no active character.
+    /// The caller removes the copy with <see cref="Forget"/> if the replace does not happen, or the character would be listed twice.
+    /// </summary>
+    public string? KeepCopyOfActive()
+    {
+        var files = Present(_store.Directory);
+        if (!files.Contains("character.json")) return null;
+        return CopyAll(_store.Directory, files, UniqueDir(Directory, ActiveId() ?? "character"), stamp: true);
+    }
+
+    /// <summary>Removes a folder <see cref="KeepCopyOfActive"/> made (only one directly under characters\).</summary>
+    public void Forget(string dir)
+    {
+        if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(dir)), Path.GetFullPath(Directory), StringComparison.OrdinalIgnoreCase)) TryDelete(dir);
+    }
+
     /// <summary>The id the active character gets when it is set aside: its name as a folder name.</summary>
     public string? ActiveId()
     {
