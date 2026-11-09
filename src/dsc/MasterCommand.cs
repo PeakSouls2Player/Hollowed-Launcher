@@ -87,7 +87,8 @@ public static class MasterCommand
         "mage-smith-hat", "mage-smith-coat", "mage-smith-gauntlets", "mage-smith-boots",
         "elite-cleric-helm", "elite-cleric-armor", "elite-cleric-gauntlets", "elite-cleric-leggings",
         "no-travel-gear-head", "no-travel-gear-body", "no-travel-gear-arms", "no-travel-gear-legs",
-        "dragon-head", "dragon-body", "dragon-arms", "dragon-legs", "egg", "egg-final-stage", "escape-death",
+        "dragon-head", "dragon-body", "dragon-arms", "dragon-legs",
+        "dragon-head-dsr", "dragon-body-dsr", "dragon-arms-dsr", "dragon-legs-dsr", "dragon-head-ds3", "dragon-body-ds3", "dragon-arms-ds3", "dragon-legs-ds3", "egg", "egg-final-stage", "escape-death",
     ];
 
     // DS3 first (the home game), then DS2, then DSR: the first game with a vanilla row is the item's native game.

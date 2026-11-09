@@ -136,6 +136,8 @@ public sealed class Ds3SaveWriter : ISaveWriter
     sealed class Ctx
     {
         public required List<string> Problems, Warnings, Checks;
+        /// <summary>Indexes of plan items left out because the held inventory has no room (<see cref="WriteResult.NotWritten"/>).</summary>
+        public readonly List<int> NotWritten = [];
         /// <summary>Per-item notes of the same kind, reported as one warning each (a migration can add hundreds of items).</summary>
         public readonly Dictionary<string, List<string>> Grouped = new();
         public void Group(string what, string item)
@@ -404,7 +406,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             catch (Exception ex) { problems.Add($"verification failed and the output could not be moved away: {ex.Message}"); }
             return new WriteResult(false, outputPath, changed, checks, problems, warnings);
         }
-        return new WriteResult(true, outputPath, changed, checks, problems, warnings);
+        return new WriteResult(true, outputPath, changed, checks, problems, warnings) { NotWritten = ctx.NotWritten };
     }
 
     // Attunement (docs/research/ds3-attunement.md): 14 records right after the held inventory, then the s32 selected
@@ -738,6 +740,31 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 return null;
             }
             removed.Add(e);
+        }
+
+        // The held list holds CommonCap entries. A plan with more new items than there is room for (the master test
+        // character holds every item of three games, 2026-11-09) leaves the last ones out: they wait in the launcher's DS3
+        // vault (NotWritten) instead of refusing the whole write. Equipped and attuned items are never the ones left out.
+        if (itemsSet)
+        {
+            // Free positions are the ones no held entry uses plus the removed entries' (as the allocation below takes them);
+            // a few stay free for the Fists and bare-armour placeholders an empty equip slot gets.
+            const int PlaceholderReserve = 8;
+            var fresh = resolved.Where(r => !r.Key && !matched.ContainsKey(r.PlanIndex)).ToList();
+            int room = Ds3SlotLayout.CommonCap - held.Count + removed.Count(e => !e.Key) - PlaceholderReserve;
+            if (fresh.Count > room)
+            {
+                var keep = new HashSet<int>();
+                if (plan.Equipped is { } pe)
+                    foreach (var x in pe.RightHand.Concat(pe.LeftHand).Concat(pe.Rings).Append(pe.Head).Append(pe.Chest).Append(pe.Hands).Append(pe.Legs))
+                        if (x is int xi) keep.Add(xi);
+                var drop = fresh.Where(r => !keep.Contains(r.PlanIndex) && !(r.Kind == 4 && attuned.Contains(r.StoredId)))
+                    .Reverse().Take(fresh.Count - room).ToHashSet();
+                if (fresh.Count - drop.Count > room) { c.Problems.Add($"held inventory is full ({Ds3SlotLayout.CommonCap} entries)"); return null; }
+                resolved.RemoveAll(drop.Contains);
+                c.NotWritten.AddRange(drop.Select(r => r.PlanIndex).Order());
+                c.Warnings.Add($"lossy: {drop.Count} item(s) do not fit DS3's held inventory ({Ds3SlotLayout.CommonCap} entries); not written, they stay in the launcher's DS3 vault");
+            }
         }
 
         // Existing entries the plan keeps, with their new quantity/id.
