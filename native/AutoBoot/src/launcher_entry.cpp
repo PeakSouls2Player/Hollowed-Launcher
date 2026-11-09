@@ -69,7 +69,14 @@ const char* DefaultCover(GameId game) {
         case GameId::Dsr:
             return "FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgIngameStatus@NS_FRPG,"
                    "FrpgMenuDlgGesture@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG";
-        case GameId::Ds2: return "FeGroupInGameMenuEquipTop";
+        // DS2: the page groups behind the start menu's icon row (RTTI, DarkSoulsII.exe): Equipment, Inventory, Status,
+        // messages, Gestures, System settings, and the item lists those pages open. Candidates by name until the
+        // 2026-11-08 page run names which run only on their page (the log line "child page open (plate hidden): ...").
+        case GameId::Ds2:
+            return "FeGroupInGameMenuEquipTop,FeGroupItemEquip,FeGroupInGameMenuEquipInfomationStatus,FeGroupInGameMenuInventory2,"
+                   "FeIngameItemSelectMenu,FeGroupInGameMenuStatusBase,FeGroupInGameMenuStatusInfo,FeGroupInGameMenuStatusStatus,"
+                   "FeGroupIngameMessageHistory,FeGroupIngameMessageWrite,FeGroupInGameMenuGestureTop,FeGroupInGameMenuGestureSelect,"
+                   "FeGroupInGameSystemSettingBase,FeGroupIngameSystemSettingBase,FeGroupInGameSystemSettingCategoryBase";
         default: return "";
     }
 }
@@ -637,6 +644,7 @@ std::atomic<bool> g_covered{false};
 // runs in the world is never trusted).
 bool CoverTick(ULONGLONG now) {
     bool covered = false;
+    std::string which;  // the classes that cover now, for the log
     for (auto* w : g_watched) {
         if (!w->cover) continue;
         uint64_t total = 0;
@@ -649,10 +657,13 @@ bool CoverTick(ULONGLONG now) {
         }
         bool active = w->coverLast && now - w->coverLast < g_config.holdMs;
         if (!w->coverQuiet && now - (w->coverLast ? w->coverLast : g_installedAt) >= 1500) w->coverQuiet = true;
-        if (w->coverQuiet && active && now - w->coverSince >= 400) covered = true;
+        if (w->coverQuiet && active && now - w->coverSince >= 400) {
+            covered = true;
+            which += (which.empty() ? "" : ", ") + w->name;
+        }
     }
     if (covered != g_covered.exchange(covered))
-        Log("launcher_entry: start menu child page %s", covered ? "open (plate hidden)" : "closed");
+        Log("launcher_entry: start menu child page %s%s", covered ? "open (plate hidden): " : "closed", which.c_str());
     return covered;
 }
 

@@ -1764,7 +1764,26 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
             if (keys) GameKeyPress(vk);
             else GamePadPress(pad);
         };
-        if (check(opened && WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the start menu opens, the plate is drawn")) {
+        // DS2: every page of the icon row in turn (Equipment, Inventory, Status, messages, Gestures, System), the cursor
+        // left on the last one after each B; the other games: the second item (DS3 Inventory).
+        const int pages = g_game == GameId::Ds2 ? 6 : 1;
+        if (pages > 1 && check(opened && WaitUntil([] { return g_entryShown.load(); }, 1500), "child pages: the start menu opens, the plate is drawn")) {
+            for (int pg = 0; pg < pages && !ShuttingDown(); pg++) {
+                if (pg) press(0x0008, VK_RIGHT);
+                Sleep(300);
+                press(0x1000, 'E');
+                char what[96], shot[40];
+                snprintf(what, sizeof(what), "child page %d: it opens and reads as a child page", pg + 1);
+                check(WaitUntil([] { return entry::Covered(); }, 3000), what);
+                snprintf(what, sizeof(what), "child page %d: the plate is hidden under it (the start menu still reads open)", pg + 1);
+                check(WaitUntil([] { return !g_entryShown.load(); }, 1500) && entry::IsOpen(), what);
+                snprintf(shot, sizeof(shot), "entry-child-page-%d", pg + 1);
+                t.TakeShot(shot);
+                press(0x2000, 'Q');
+                snprintf(what, sizeof(what), "child page %d: B goes back to the top page and the plate shows again", pg + 1);
+                check(WaitUntil([] { return !entry::Covered(); }, 3000) && WaitUntil([] { return g_entryShown.load(); }, 1500), what);
+            }
+        } else if (pages == 1 && check(opened && WaitUntil([] { return g_entryShown.load(); }, 1500), "child page: the start menu opens, the plate is drawn")) {
             press(0x0008, VK_RIGHT);  // right
             Sleep(300);
             press(0x1000, 'E');  // A / E: enter
