@@ -452,7 +452,7 @@ public partial class LauncherRoot
         if (on) PerfProbe.Timed("overlay look: recap", PutRecapAside);
         // DSC_PERF_SKIP_OVERLAY_LOOK=1 (perf runs only): without the panels' see-through look, to time what it costs.
         if (!(PerfProbe.Enabled && System.Environment.GetEnvironmentVariable("DSC_PERF_SKIP_OVERLAY_LOOK") == "1"))
-            PerfProbe.Timed("overlay look: theme", () => LauncherTheme.SetOverlayLook(Theme, on));
+            PerfProbe.Timed("overlay look: theme", () => LauncherTheme.SetOverlayLook(Theme, on, this));
         if (on) SelfTestShot();
         _gameVeil.Visible = true;
         var tween = CreateTween();

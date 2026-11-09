@@ -84,36 +84,58 @@ public static class LauncherTheme
 
     /// <summary>
     /// Over a running game (the launcher as an overlay): panels and cards let the live game read through; off: as made.
-    /// The theme's style boxes are shared, so every page follows.
+    /// The theme's style boxes are shared, so every page follows. Only their fill's alpha changes, never a size: the
+    /// boxes change with their signals blocked and what is on screen under <paramref name="redrawRoot"/> is redrawn.
+    /// Through the signals, each box's change went to the theme and from there to every control of every page (theme
+    /// changed: caches, minimum sizes, layout, text shaped again), nine times over: about 0.5-0.9 s on the main thread
+    /// before the first frame, each time the launcher came up over the game and again as it went away. A control out of
+    /// sight now redraws as it comes into view (Godot redraws an item when it is shown).
     /// </summary>
-    public static void SetOverlayLook(Theme theme, bool on)
+    public static void SetOverlayLook(Theme theme, bool on, Node redrawRoot)
     {
+        bool changed = false;
         foreach (var (name, type) in OverlayPanels)
         {
             if (!theme.HasStylebox(name, type)) continue;
+            var style = theme.GetStylebox(name, type);
+            style.SetBlockSignals(true);
             // Flat boxes fade their fill; the menu plates (MenuStyle) fade the whole plate.
-            switch (theme.GetStylebox(name, type))
+            switch (style)
             {
                 case StyleBoxFlat box:
                     if (on)
                     {
                         if (!SolidPanels.TryGetValue(box, out var solid)) SolidPanels[box] = solid = box.BgColor;
                         box.BgColor = solid with { A = solid.A * 0.6f };
+                        changed = true;
                     }
-                    else if (SolidPanels.Remove(box, out var solid)) box.BgColor = solid;
+                    else if (SolidPanels.Remove(box, out var solid)) { box.BgColor = solid; changed = true; }
                     break;
                 case StyleBoxTexture plate:
                     if (on)
                     {
                         if (!SolidPanels.TryGetValue(plate, out var solid)) SolidPanels[plate] = solid = plate.ModulateColor;
                         plate.ModulateColor = solid with { A = solid.A * 0.6f };
+                        changed = true;
                     }
-                    else if (SolidPanels.Remove(plate, out var solid)) plate.ModulateColor = solid;
+                    else if (SolidPanels.Remove(plate, out var solid)) { plate.ModulateColor = solid; changed = true; }
                     break;
             }
+            style.SetBlockSignals(false);
         }
+        if (changed) RedrawShown(redrawRoot);
     }
 
+    /// <summary>Queues a redraw of every item shown under <paramref name="node"/> (hidden branches redraw when shown).</summary>
+    static void RedrawShown(Node node)
+    {
+        if (node is CanvasItem item)
+        {
+            if (!item.Visible) return;
+            item.QueueRedraw();
+        }
+        foreach (var child in node.GetChildren(includeInternal: true)) RedrawShown(child);
+    }
     public static Theme Create()
     {
         var t = new Theme { DefaultFont = Sans, DefaultFontSize = 15 };
