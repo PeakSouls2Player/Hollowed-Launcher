@@ -328,14 +328,27 @@ public sealed class Ds3SaveWriter : ISaveWriter
             if (!newStats.SequenceEqual(curStats))
             {
                 // FP: DS3 keeps the saved max FP (batch test 2026-11-03: ATN 99 written, max FP stayed the old 72), so the
-                // current, max and base max FP are set for the new Attunement (Ds3Fp). HP and stamina are left as they are.
+                // current, max and base max FP are set for the new Attunement (Ds3Fp).
                 if (newStats[1] != curStats[1])
                 {
                     int fp = Ds3Fp.MaxFp(newStats[1]);
                     foreach (int rel in new[] { Ds3SlotLayout.RelFp, Ds3SlotLayout.RelMaxFp, Ds3SlotLayout.RelBaseMaxFp }) ed.WriteU32(G + rel, (uint)fp);
                     warnings.Add($"FP set to {fp} (current, max and base max) for ATN {newStats[1]}: DS3 keeps the saved max FP (observed); values from Fextralife's Attunement table, interpolated (docs/research/ds3-casts.md)");
                 }
-                warnings.Add("HP/stamina current and max fields were not recomputed for the new stats; DS3 keeps saved max values (observed for FP), so they stay as before until a level-up (needs in-game check)");
+                // HP and stamina: the same (in game 2026-11-09: Vigor/Endurance 99 written, the menu still showed the old 454 HP
+                // and 95 stamina), so current, max and base max are set for the new Vigor / Endurance (Ds3HpStamina).
+                if (newStats[0] != curStats[0])
+                {
+                    int hp = Ds3HpStamina.MaxHp(newStats[0]);
+                    foreach (int rel in new[] { Ds3SlotLayout.RelHp, Ds3SlotLayout.RelMaxHp, Ds3SlotLayout.RelBaseMaxHp }) ed.WriteU32(G + rel, (uint)hp);
+                    warnings.Add($"HP set to {hp} (current, max and base max) for Vigor {newStats[0]}: DS3 keeps the saved max HP (observed); values from Fextralife's Vigor table");
+                }
+                if (newStats[2] != curStats[2])
+                {
+                    int st = Ds3HpStamina.MaxStamina(newStats[2]);
+                    foreach (int rel in new[] { Ds3SlotLayout.RelStamina, Ds3SlotLayout.RelMaxStamina, Ds3SlotLayout.RelBaseMaxStamina }) ed.WriteU32(G + rel, (uint)st);
+                    warnings.Add($"stamina set to {st} (current, max and base max) for Endurance {newStats[2]}: DS3 keeps the saved max stamina (observed); values from Fextralife's Endurance table, interpolated");
+                }
                 if (newSl > curSl) warnings.Add($"soul memory ({(uint)L.Player(Ds3SlotLayout.RelSoulMemory)}) was not raised for the higher soul level; it only affects matchmaking");
             }
         }

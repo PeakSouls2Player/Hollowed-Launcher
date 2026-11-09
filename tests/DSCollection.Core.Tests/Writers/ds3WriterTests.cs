@@ -574,6 +574,14 @@ static class Ds3Indep
         int[] fpOut = [O.P(0x14), O.P(0x18), O.P(0x1C)], fpIn = [I.P(0x14), I.P(0x18), I.P(0x1C)];
         if (atnOut != atnIn && fpOut.Any(v => v != DSCollection.Core.Games.Ds3.Ds3Fp.MaxFp(atnOut))) Fail($"FP {string.Join("/", fpOut)} != Ds3Fp({atnOut}) {DSCollection.Core.Games.Ds3.Ds3Fp.MaxFp(atnOut)}");
         if (atnOut == atnIn && !fpOut.SequenceEqual(fpIn)) Fail("FP changed without an ATN change");
+        // HP and stamina: set from Ds3HpStamina when Vigor / Endurance changed (DS3 keeps the saved maxima), else untouched
+        int vgrIn = I.P(0x34), vgrOut = stats[0], endIn = I.P(0x3C), endOut = stats[2];
+        int[] hpOut = [O.P(0x08), O.P(0x0C), O.P(0x10)], hpIn = [I.P(0x08), I.P(0x0C), I.P(0x10)];
+        int[] stOut = [O.P(0x24), O.P(0x28), O.P(0x2C)], stIn = [I.P(0x24), I.P(0x28), I.P(0x2C)];
+        if (vgrOut != vgrIn && hpOut.Any(v => v != DSCollection.Core.Games.Ds3.Ds3HpStamina.MaxHp(vgrOut))) Fail($"HP {string.Join("/", hpOut)} != Ds3HpStamina({vgrOut})");
+        if (vgrOut == vgrIn && !hpOut.SequenceEqual(hpIn)) Fail("HP changed without a Vigor change");
+        if (endOut != endIn && stOut.Any(v => v != DSCollection.Core.Games.Ds3.Ds3HpStamina.MaxStamina(endOut))) Fail($"stamina {string.Join("/", stOut)} != Ds3HpStamina({endOut})");
+        if (endOut == endIn && !stOut.SequenceEqual(stIn)) Fail("stamina changed without an Endurance change");
         if (O.P(0x60) != stats.Sum() - 89) Fail($"SL {O.P(0x60)} != sum - 89");
         if (plan.SoulLevel is int sl && O.P(0x60) != sl) Fail("SL != plan");
         if (plan.Souls is long s && (uint)O.P(0x64) != s) Fail("souls != plan");
