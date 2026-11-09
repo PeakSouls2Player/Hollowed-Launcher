@@ -1764,9 +1764,11 @@ static DWORD WINAPI LauncherEntrySelfTest(LPVOID) {
             if (keys) GameKeyPress(vk);
             else GamePadPress(pad);
         };
-        // DS2: every page of the icon row in turn (Equipment, Inventory, Status, messages, Gestures, System), the cursor
-        // left on the last one after each B; the other games: the second item (DS3 Inventory).
-        const int pages = g_game == GameId::Ds2 ? 6 : 1;
+        // DS2: the icon row's full pages in turn (Equipment, Inventory, Status), the cursor left on the last one after each
+        // B. The other three icons (messages, Gestures, System) open a short list under their icon, below the row and clear
+        // of the plate, so the row is still the menu's top page there (run 2026-11-08 19:44). The other games: the second
+        // item (DS3 Inventory).
+        const int pages = g_game == GameId::Ds2 ? 3 : 1;
         if (pages > 1 && check(opened && WaitUntil([] { return g_entryShown.load(); }, 1500), "child pages: the start menu opens, the plate is drawn")) {
             for (int pg = 0; pg < pages && !ShuttingDown(); pg++) {
                 if (pg) press(0x0008, VK_RIGHT);

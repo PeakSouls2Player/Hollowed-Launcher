@@ -70,8 +70,10 @@ const char* DefaultCover(GameId game) {
             return "FrpgMenuDlgEquipment@NS_FRPG,FrpgMenuDlgInventory@NS_FRPG,FrpgMenuDlgIngameStatus@NS_FRPG,"
                    "FrpgMenuDlgGesture@NS_FRPG,FrpgMenuDlgSystem@NS_FRPG";
         // DS2: the page groups behind the start menu's icon row (RTTI, DarkSoulsII.exe): Equipment, Inventory, Status,
-        // messages, Gestures, System settings, and the item lists those pages open. Candidates by name until the
-        // 2026-11-08 page run names which run only on their page (the log line "child page open (plate hidden): ...").
+        // messages, Gestures, System settings, and the item lists those pages open. Seen covering in the real game
+        // (2026-11-08 19:44): Equipment = FeGroupInGameMenuEquipTop + FeGroupInGameMenuEquipInfomationStatus, Inventory =
+        // FeGroupInGameMenuInventory2, Status = FeGroupInGameMenuStatusStatus. The rest are by name, for the pages those
+        // open further in (the icon row's other three icons only open a short list under the row).
         case GameId::Ds2:
             return "FeGroupInGameMenuEquipTop,FeGroupItemEquip,FeGroupInGameMenuEquipInfomationStatus,FeGroupInGameMenuInventory2,"
                    "FeIngameItemSelectMenu,FeGroupInGameMenuStatusBase,FeGroupInGameMenuStatusInfo,FeGroupInGameMenuStatusStatus,"
