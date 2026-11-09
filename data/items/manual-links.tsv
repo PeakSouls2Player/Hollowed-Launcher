@@ -1,5 +1,9 @@
 # Hand links and blocked name matches for ItemCatalogBuilder (read before name matching; each line needs a reason).
 # action: link (game_a id_a and game_b id_b are the same item) | block (never link these two by name).
 # Ids follow the save readers (dsr/ds2/ds3 base ids). After editing: DSC_REGEN_CATALOG=1 dotnet test --filter CatalogFilesAreUpToDate
-# No entries yet: Michael's tables plus the automatic rules (docs/migration.md, "Name matching") cover every case reviewed so far.
+# Entries 2026-11-09 (every-item thread): DS1 boss weapons the catalog kept apart from their DS2/DS3 rows though GearPort ports them as the same item.
 action	game_a	id_a	game_b	id_b	reason
+link	dsr	209000	ds3	2200000	same sword: DS3 ships DS1's Astora's Straight Sword as "Astora Straight Sword" (GearPort ds1-ds3-weapon-overrides)
+link	ds2	1720000	dsr	503000	same weapon: the Chaos Blade katana of DS1, DS2 and DS3 (GearPort links DS1's to DS3's by name)
+link	dsr	856000	ds3	8270000	same weapon: DS3's Smough's Great Hammer is DS1's Smough's Hammer (GearPort ds1-ds3-weapon-overrides)
+link	ds2	2896000	dsr	1051000	same weapon: Ornstein's Dragonslayer Spear in DS1, DS2 and DS3 (GearPort links DS1's to DS3's by name)

@@ -8,7 +8,7 @@ dsr	ds2	crystal-straight-sword	weapon	Crystal Straight Sword	205000	inferred Ech
 dsr	ds2	sunlight-straight-sword	weapon	Sunlight Straight Sword	206000	inferred Echoes id only
 dsr	ds2	barbed-straight-sword	weapon	Barbed Straight Sword	207000	inferred Echoes id only
 dsr	ds2	silv-knight-str-sword	weapon	Silv. Knight Str. Sword	208000	inferred Echoes id only
-dsr	ds2	astoras-straight-sword	weapon	Astora's Straight Sword	209000	inferred Echoes id only
+dsr	ds2	astora-straight-sword	weapon	Astora Straight Sword	209000	inferred Echoes id only
 dsr	ds2	dark-sword	weapon	Dark Sword	210000	inferred Echoes id only
 dsr	ds2	drake-sword	weapon	Drake Sword	211000	inferred Echoes id only
 dsr	ds2	straight-sword-hilt	weapon	Straight Sword Hilt	212000	inferred Echoes id only
@@ -27,7 +27,6 @@ dsr	ds2	quelaags-furysword	weapon	Quelaag's Furysword	406000
 dsr	ds2	server	weapon	Server	450000	inferred Echoes id only
 dsr	ds2	gravelord-sword	weapon	Gravelord Sword	453000	inferred Echoes id only
 dsr	ds2	iaito	weapon	Iaito	502000	inferred Echoes id only
-dsr	ds2	chaos-blade-dsr	weapon	Chaos Blade	503000	
 dsr	ds2	velkas-rapier	weapon	Velka's Rapier	603000	inferred Echoes id only
 dsr	ds2	butcher-knife	weapon	Butcher Knife	703000	inferred Echoes id only
 dsr	ds2	golem-axe	weapon	Golem Axe	704000	
@@ -39,13 +38,12 @@ dsr	ds2	blacksmith-hammer	weapon	Blacksmith Hammer	810000	inferred Echoes id onl
 dsr	ds2	blacksmith-giant-hammer	weapon	Blacksmith Giant Hammer	811000	inferred Echoes id only
 dsr	ds2	hammer-of-vamos	weapon	Hammer of Vamos	812000	inferred Echoes id only
 dsr	ds2	grant	weapon	Grant	851000	inferred Echoes id only
-dsr	ds2	smoughs-hammer	weapon	Smough's Hammer	856000	
+dsr	ds2	smoughs-great-hammer	weapon	Smough's Great Hammer	856000	
 dsr	ds2	claw	weapon	Claw	902000	inferred Echoes id only
 dsr	ds2	dragon-bone-fist	weapon	Dragon Bone Fist	903000	
 dsr	ds2	dark-hand	weapon	Dark Hand	904000	inferred Echoes id only
 dsr	ds2	demons-spear	weapon	Demon's Spear	1003000	inferred Echoes id only
 dsr	ds2	silver-knight-spear	weapon	Silver Knight Spear	1006000	inferred Echoes id only
-dsr	ds2	dragonslayer-spear-dsr	weapon	Dragonslayer Spear	1051000	
 dsr	ds2	moonlight-butterfly-horn	weapon	Moonlight Butterfly Horn	1052000	
 dsr	ds2	giants-halberd	weapon	Giant's Halberd	1101000	inferred Echoes id only
 dsr	ds2	titanite-catch-pole	weapon	Titanite Catch Pole	1102000	inferred Echoes id only
@@ -394,7 +392,6 @@ dsr	ds3	priscillas-dagger	weapon	Priscilla's Dagger	104000
 dsr	ds3	balder-side-sword	weapon	Balder Side Sword	204000	
 dsr	ds3	crystal-straight-sword	weapon	Crystal Straight Sword	205000	
 dsr	ds3	silv-knight-str-sword	weapon	Silv. Knight Str. Sword	208000	
-dsr	ds3	astoras-straight-sword	weapon	Astora's Straight Sword	209000	
 dsr	ds3	drake-sword	weapon	Drake Sword	211000	
 dsr	ds3	straight-sword-hilt	weapon	Straight Sword Hilt	212000	
 dsr	ds3	man-serpent-greatsword	weapon	Man-serpent Greatsword	302000	
@@ -411,7 +408,6 @@ dsr	ds3	quelaags-furysword	weapon	Quelaag's Furysword	406000
 dsr	ds3	server	weapon	Server	450000	
 dsr	ds3	gravelord-sword	weapon	Gravelord Sword	453000	
 dsr	ds3	iaito	weapon	Iaito	502000	
-dsr	ds3	chaos-blade-dsr	weapon	Chaos Blade	503000	
 dsr	ds3	velkas-rapier	weapon	Velka's Rapier	603000	
 dsr	ds3	golem-axe	weapon	Golem Axe	704000	
 dsr	ds3	gargoyle-tail-axe	weapon	Gargoyle Tail Axe	705000	
@@ -419,11 +415,9 @@ dsr	ds3	dragon-king-greataxe	weapon	Dragon King Greataxe	752000
 dsr	ds3	blacksmith-giant-hammer	weapon	Blacksmith Giant Hammer	811000	
 dsr	ds3	hammer-of-vamos	weapon	Hammer of Vamos	812000	
 dsr	ds3	grant	weapon	Grant	851000	
-dsr	ds3	smoughs-hammer	weapon	Smough's Hammer	856000	
 dsr	ds3	dragon-bone-fist	weapon	Dragon Bone Fist	903000	
 dsr	ds3	demons-spear	weapon	Demon's Spear	1003000	
 dsr	ds3	silver-knight-spear	weapon	Silver Knight Spear	1006000	
-dsr	ds3	dragonslayer-spear-dsr	weapon	Dragonslayer Spear	1051000	
 dsr	ds3	moonlight-butterfly-horn	weapon	Moonlight Butterfly Horn	1052000	
 dsr	ds3	giants-halberd	weapon	Giant's Halberd	1101000	
 dsr	ds3	titanite-catch-pole	weapon	Titanite Catch Pole	1102000	
@@ -801,7 +795,6 @@ ds2	dsr	red-rust-scimitar	weapon	Red Rust Scimitar	1660000
 ds2	dsr	spider-fang	weapon	Spider Fang	1670000	
 ds2	dsr	melu-scimitar	weapon	Melu Scimitar	1680000	
 ds2	dsr	monastery-scimitar	weapon	Monastery Scimitar	1690000	
-ds2	dsr	chaos-blade	weapon	Chaos Blade	1720000	
 ds2	dsr	blacksteel-katana	weapon	Blacksteel Katana	1730000	
 ds2	dsr	manslayer	weapon	Manslayer	1740000	
 ds2	dsr	darkdrift	weapon	Darkdrift	1760000	
@@ -860,7 +853,6 @@ ds2	dsr	silverblack-spear	weapon	Silverblack Spear	2860000
 ds2	dsr	heide-spear	weapon	Heide Spear	2870000	
 ds2	dsr	pates-spear	weapon	Pate's Spear	2880000	
 ds2	dsr	gargoyle-bident	weapon	Gargoyle Bident	2895000	
-ds2	dsr	dragonslayer-spear	weapon	Dragonslayer Spear	2896000	
 ds2	dsr	heide-lance	weapon	Heide Lance	2900000	
 ds2	dsr	heide-greatlance	weapon	Heide Greatlance	2920000	
 ds2	dsr	grand-lance	weapon	Grand Lance	2930000	
@@ -1839,10 +1831,8 @@ ds2	ds3	boss-soul.ds2.soul-of-the-ivory-king	goods	Soul of the Ivory King	645800
 ds2	ds3	boss-soul.ds2.soul-of-zallen-the-king-s-pet	goods	Soul of Zallen, the King's Pet	64590000	standard native: waits in the stash
 ds2	ds3	boss-soul.ds2.loyce-soul	goods	Loyce Soul	64600000	standard native: waits in the stash
 ds2	ds3	boss-soul.ds2.soul-of-lud-the-king-s-pet	goods	Soul of Lud, the King's Pet	64610000	standard native: waits in the stash
-ds3	dsr	chaos-blade	weapon	Chaos Blade	5020000	
 ds3	dsr	darkdrift	weapon	Darkdrift	5050000	
 ds3	dsr	drakeblood-greatsword	weapon	Drakeblood Greatsword	6330000	
-ds3	dsr	dragonslayer-spear	weapon	Dragonslayer Spear	9220000	
 ds3	dsr	great-machete	weapon	Great Machete	16050000	
 ds3	dsr	manikin-claws	weapon	Manikin Claws	11020000	
 ds3	dsr	spotted-whip	weapon	Spotted Whip	12060000	
@@ -1861,7 +1851,6 @@ ds3	dsr	rotten-ghru-curved-sword	weapon	Rotten Ghru Curved Sword	2120000
 ds3	dsr	irithyll-straight-sword	weapon	Irithyll Straight Sword	2140000	
 ds3	dsr	clerics-candlestick	weapon	Cleric's Candlestick	2160000	
 ds3	dsr	morion-blade	weapon	Morion Blade	2180000	
-ds3	dsr	astora-straight-sword	weapon	Astora Straight Sword	2200000	
 ds3	dsr	executioners-greatsword	weapon	Executioner's Greatsword	2220000	
 ds3	dsr	anris-straight-sword	weapon	Anri's Straight Sword	2230000	
 ds3	dsr	onyx-blade	weapon	Onyx Blade	2240000	
@@ -1913,7 +1902,6 @@ ds3	dsr	gargoyle-flame-hammer	weapon	Gargoyle Flame Hammer	8170000
 ds3	dsr	vordts-great-hammer	weapon	Vordt's Great Hammer	8180000	
 ds3	dsr	old-kings-great-hammer	weapon	Old King's Great Hammer	8190000	
 ds3	dsr	heysel-pick	weapon	Heysel Pick	8220000	
-ds3	dsr	smoughs-great-hammer	weapon	Smough's Great Hammer	8270000	
 ds3	dsr	mornes-great-hammer	weapon	Morne's Great Hammer	8290000	
 ds3	dsr	spiked-mace	weapon	Spiked Mace	8300000	
 ds3	dsr	quakestone-hammer	weapon	Quakestone Hammer	8310000	
@@ -2569,12 +2557,14 @@ ds3	dsr	boss-soul.ds3.soul-of-the-demon-prince	goods	Soul of the Demon Prince	74
 ds3	dsr	boss-soul.ds3.soul-of-darkeater-midir	goods	Soul of Darkeater Midir	747	standard native: waits in the stash
 ds3	ds2	sunlight-straight-sword	weapon	Sunlight Straight Sword	2110000	inferred Echoes id only
 ds3	ds2	barbed-straight-sword	weapon	Barbed Straight Sword	2210000	inferred Echoes id only
+ds3	ds2	astora-straight-sword	weapon	Astora Straight Sword	2200000	inferred Echoes id only
 ds3	ds2	dark-sword	weapon	Dark Sword	6240000	inferred Echoes id only
 ds3	ds2	black-knight-sword	weapon	Black Knight Sword	6250000	inferred Echoes id only
 ds3	ds2	butcher-knife	weapon	Butcher Knife	7070000	inferred Echoes id only
 ds3	ds2	demons-greataxe	weapon	Demon's Greataxe	7120000	inferred Echoes id only
 ds3	ds2	warpick	weapon	Warpick	8240000	inferred Echoes id only
 ds3	ds2	blacksmith-hammer	weapon	Blacksmith Hammer	8280000	inferred Echoes id only
+ds3	ds2	smoughs-great-hammer	weapon	Smough's Great Hammer	8270000	
 ds3	ds2	claw	weapon	Claw	11000000	inferred Echoes id only
 ds3	ds2	dark-hand	weapon	Dark Hand	11040000	inferred Echoes id only
 ds3	ds2	black-bow-of-pharis	weapon	Black Bow of Pharis	14150000	inferred Echoes id only
@@ -2593,7 +2583,6 @@ ds3	ds2	rotten-ghru-curved-sword	weapon	Rotten Ghru Curved Sword	2120000
 ds3	ds2	irithyll-straight-sword	weapon	Irithyll Straight Sword	2140000	
 ds3	ds2	clerics-candlestick	weapon	Cleric's Candlestick	2160000	
 ds3	ds2	morion-blade	weapon	Morion Blade	2180000	
-ds3	ds2	astora-straight-sword	weapon	Astora Straight Sword	2200000	
 ds3	ds2	executioners-greatsword	weapon	Executioner's Greatsword	2220000	
 ds3	ds2	anris-straight-sword	weapon	Anri's Straight Sword	2230000	
 ds3	ds2	onyx-blade	weapon	Onyx Blade	2240000	
@@ -2645,7 +2634,6 @@ ds3	ds2	gargoyle-flame-hammer	weapon	Gargoyle Flame Hammer	8170000
 ds3	ds2	vordts-great-hammer	weapon	Vordt's Great Hammer	8180000	
 ds3	ds2	old-kings-great-hammer	weapon	Old King's Great Hammer	8190000	
 ds3	ds2	heysel-pick	weapon	Heysel Pick	8220000	
-ds3	ds2	smoughs-great-hammer	weapon	Smough's Great Hammer	8270000	
 ds3	ds2	mornes-great-hammer	weapon	Morne's Great Hammer	8290000	
 ds3	ds2	spiked-mace	weapon	Spiked Mace	8300000	
 ds3	ds2	quakestone-hammer	weapon	Quakestone Hammer	8310000	

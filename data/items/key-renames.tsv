@@ -1,0 +1,7 @@
+# Catalog keys that a hand link in manual-links.tsv retired, old -> new. Ours, hand-kept: ItemCatalogBuilder writes one
+# key-aliases.tsv line per row, so a launcher file holding the old key still finds its item. Columns: old_key, new_key, why.
+old_key	new_key	why
+astoras-straight-sword	astora-straight-sword	2026-11-09 manual link: DS1 Astora's Straight Sword = DS3 Astora Straight Sword
+smoughs-hammer	smoughs-great-hammer	2026-11-09 manual link: DS1 Smough's Hammer = DS3 Smough's Great Hammer
+chaos-blade-dsr	chaos-blade	2026-11-09 manual link: DS1 Chaos Blade = DS2/DS3 Chaos Blade
+dragonslayer-spear-dsr	dragonslayer-spear	2026-11-09 manual link: DS1 Dragonslayer Spear = DS2/DS3 Dragonslayer Spear

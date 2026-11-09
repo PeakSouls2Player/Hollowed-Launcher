@@ -22,7 +22,7 @@ crystal-straight-sword	weapon		shared	Crystal Straight Sword	205000			native			7
 sunlight-straight-sword	weapon		shared	Sunlight Straight Sword	206000		2110000	native		name-match	7206000	mod-echoes-inferred						15		5	dsr:infusable ds3:param	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 barbed-straight-sword	weapon		shared	Barbed Straight Sword	207000		2210000	native		name-match	7207000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 silv-knight-str-sword	weapon		shared	Silv. Knight Str. Sword	208000			native			7208000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-astoras-straight-sword	weapon		shared	Astora's Straight Sword	209000			native			7209000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
+astora-straight-sword	weapon		shared	Astora Straight Sword	209000		2200000	native		manual	7209000	mod-echoes-inferred						5		10	dsr:no-infusion-rows ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed; manual link: same sword: DS3 ships DS1's Astora's Straight Sword as "Astora Straight Sword" (GearPort ds1-ds3-weapon-overrides)
 dark-sword	weapon		shared	Dark Sword	210000		6240000	native		name-match	7210000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 drake-sword	weapon		shared	Drake Sword	211000			native			7211000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 straight-sword-hilt	weapon		shared	Straight Sword Hilt	212000			native			7212000	mod-echoes-inferred						15			dsr:dsrsave	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
@@ -54,7 +54,7 @@ gravelord-sword	weapon		shared	Gravelord Sword	453000			native			7453000	mod-ech
 uchigatana	weapon		shared	Uchigatana	500000	1700000	5000000	native	vanilla-same-item	name-match			40480000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 washing-pole	weapon		shared	Washing Pole	501000	1710000	5010000	native	vanilla-same-item	name-match			40490000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 iaito	weapon		shared	Iaito	502000			native			7502000	mod-echoes-inferred						15			dsr:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
-chaos-blade-dsr	weapon		shared	Chaos Blade	503000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
+chaos-blade	weapon		shared	Chaos Blade	503000	1720000	5020000	manual	native	name-match			40500000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:param	manual link: same weapon: the Chaos Blade katana of DS1, DS2 and DS3 (GearPort links DS1's to DS3's by name)
 mail-breaker	weapon		shared	Mail Breaker	600000	1410000	3010000	native	vanilla-same-item	name-match			40300000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 rapier	weapon		shared	Rapier	601000	1500000	3020000	native	vanilla-same-item	name-match			40340000	mod-bonfire		5630000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 estoc	weapon		shared	Estoc	602000	1400000	3000000	native	vanilla-same-item	name-match			40290000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
@@ -84,7 +84,7 @@ grant	weapon		shared	Grant	851000			native			7851000	mod-echoes-inferred						5	
 demons-great-hammer	weapon		shared	Demon's Great Hammer	852000	2710000		native	vanilla-same-item				41170000	mod-bonfire				15	5		dsr:infusable ds2:param	
 dragon-tooth	weapon		shared	Dragon Tooth	854000	2680000	8260000	native	vanilla-same-item	name-match			41140000	mod-bonfire				5	5	5	dsr:no-infusion-rows ds2:param ds3:param	DS1 -> DS3 chained through DS2
 large-club	weapon		shared	Large Club	855000	2600000	8060000	native	vanilla-same-item	name-match			41080000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
-smoughs-hammer	weapon		shared	Smough's Hammer	856000			native							857000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
+smoughs-great-hammer	weapon		shared	Smough's Great Hammer	856000		8270000	native		manual					857000			5		5	dsr:no-infusion-rows ds3:param	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon); manual link: same weapon: DS3's Smough's Great Hammer is DS1's Smough's Hammer (GearPort ds1-ds3-weapon-overrides)
 caestus	weapon		shared	Caestus	901000	3500000	11010000	native	vanilla-same-item	name-match			41760000	mod-bonfire		5660000		15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 claw	weapon		shared	Claw	902000		11000000	native		name-match	7902000	mod-echoes-inferred						15		10	dsr:infusable ds3:infusable	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 dragon-bone-fist	weapon		shared	Dragon Bone Fist	903000			native										5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
@@ -96,7 +96,7 @@ demons-spear	weapon		shared	Demon's Spear	1003000			native			8003000	mod-echoes-
 channelers-trident	weapon		shared	Channeler's Trident	1004000	2890000		native	vanilla-same-item				41330000	mod-bonfire				5	10		dsr:no-infusion-rows ds2:param	
 silver-knight-spear	weapon		shared	Silver Knight Spear	1006000			native			8006000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
 pike	weapon		shared	Pike	1050000	2820000	9200000	native	vanilla-same-item	name-match			41250000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
-dragonslayer-spear-dsr	weapon		shared	Dragonslayer Spear	1051000			native							1054000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
+dragonslayer-spear	weapon		shared	Dragonslayer Spear	1051000	2896000	9220000	manual	native	name-match			41350000	mod-bonfire	1054000			5	5	5	dsr:no-infusion-rows ds2:param ds3:param	manual link: same weapon: Ornstein's Dragonslayer Spear in DS1, DS2 and DS3 (GearPort links DS1's to DS3's by name)
 moonlight-butterfly-horn	weapon		shared	Moonlight Butterfly Horn	1052000			native							1053000			5			dsr:no-infusion-rows	not in Michael's ds1-to-ds2 table; a player item in DSRSave items.json (DS1 boss-soul weapon)
 halberd	weapon		shared	Halberd	1100000	3220000	10030000	native	vanilla-same-item	name-match			41520000	mod-bonfire				15	10	10	dsr:infusable ds2:param ds3:infusable	DS1 -> DS3 chained through DS2
 giants-halberd	weapon		shared	Giant's Halberd	1101000			native			8101000	mod-echoes-inferred						5			dsr:no-infusion-rows	Echoes id inferred from the id pattern (3 samples in Michael's DS2 save), not confirmed
@@ -717,7 +717,6 @@ red-rust-scimitar	weapon		shared	Red Rust Scimitar		1660000			native				40440000
 spider-fang	weapon		shared	Spider Fang		1670000			native				40450000	mod-bonfire					5		ds2:param	
 melu-scimitar	weapon		shared	Melu Scimitar		1680000			native				40460000	mod-bonfire					10		ds2:param	
 monastery-scimitar	weapon		shared	Monastery Scimitar		1690000			native				40470000	mod-bonfire					10		ds2:param	
-chaos-blade	weapon		shared	Chaos Blade		1720000	5020000		native	name-match			40500000	mod-bonfire					5	5	ds2:param ds3:param	
 blacksteel-katana	weapon		shared	Blacksteel Katana		1730000			native				40510000	mod-bonfire		5620000			10		ds2:param	
 manslayer	weapon		shared	Manslayer		1740000			native				40520000	mod-bonfire					5		ds2:param	
 darkdrift	weapon		shared	Darkdrift		1760000	5050000		native	name-match			40530000	mod-bonfire					10	5	ds2:param ds3:param	
@@ -777,7 +776,6 @@ silverblack-spear	weapon		shared	Silverblack Spear		2860000			native				41300000
 heide-spear	weapon		shared	Heide Spear		2870000			native				41310000	mod-bonfire					10		ds2:param	
 pates-spear	weapon		shared	Pate's Spear		2880000			native				41320000	mod-bonfire					5		ds2:param	
 gargoyle-bident	weapon		shared	Gargoyle Bident		2895000			native				41340000	mod-bonfire					5		ds2:param	
-dragonslayer-spear	weapon		shared	Dragonslayer Spear		2896000	9220000		native	name-match			41350000	mod-bonfire					5	5	ds2:param ds3:param	
 heide-lance	weapon		shared	Heide Lance		2900000			native				41360000	mod-bonfire					5		ds2:param	
 heide-greatlance	weapon		shared	Heide Greatlance		2920000			native				41370000	mod-bonfire					10		ds2:param	
 grand-lance	weapon		shared	Grand Lance		2930000			native				41380000	mod-bonfire					10		ds2:param	
@@ -1423,7 +1421,6 @@ rotten-ghru-curved-sword	weapon		shared	Rotten Ghru Curved Sword			2120000			nat
 irithyll-straight-sword	weapon		shared	Irithyll Straight Sword			2140000			native										5	ds3:param	
 clerics-candlestick	weapon		shared	Cleric's Candlestick			2160000			native										10	ds3:param	
 morion-blade	weapon		shared	Morion Blade			2180000			native										5	ds3:param	
-astora-straight-sword	weapon		shared	Astora Straight Sword			2200000			native										10	ds3:infusable	
 executioners-greatsword	weapon		shared	Executioner's Greatsword			2220000			native										10	ds3:param	
 anris-straight-sword	weapon		shared	Anri's Straight Sword			2230000			native										5	ds3:param	
 onyx-blade	weapon		shared	Onyx Blade			2240000			native										5	ds3:param	
@@ -1475,7 +1472,6 @@ gargoyle-flame-hammer	weapon		shared	Gargoyle Flame Hammer			8170000			native			
 vordts-great-hammer	weapon		shared	Vordt's Great Hammer			8180000			native										5	ds3:param	
 old-kings-great-hammer	weapon		shared	Old King's Great Hammer			8190000			native										5	ds3:param	
 heysel-pick	weapon		shared	Heysel Pick			8220000			native										5	ds3:param	
-smoughs-great-hammer	weapon		shared	Smough's Great Hammer			8270000			native										5	ds3:param	
 mornes-great-hammer	weapon		shared	Morne's Great Hammer			8290000			native										5	ds3:param	
 spiked-mace	weapon		shared	Spiked Mace			8300000			native										10	ds3:infusable	
 quakestone-hammer	weapon		shared	Quakestone Hammer			8310000			native										5	ds3:param	

@@ -292,15 +292,17 @@ public class MigratorTests
     {
         // Smough's Hammer 856000 and its variant 856400 (DSRSave items.json; the reader names path 4 "Magic") are one item.
         var hammer = Catalog.Find(Game.Dsr, ItemCategory.Weapon, 856400);
-        Assert.Equal("smoughs-hammer", hammer?.Item.Key);
-        // DS1 Dragonslayer Spear variant 1051300 ("Raw" by its digit) -> DS3 has no vanilla twin linked: vaulted, not lost.
+        Assert.Equal("smoughs-great-hammer", hammer?.Item.Key);   // linked to DS3's Smough's Great Hammer (manual-links.tsv, 2026-11-09)
+        Assert.Equal("smoughs-great-hammer", Catalog.Resolve("smoughs-hammer")?.Key);   // old launcher files (key-renames.tsv)
+        // DS1 Dragonslayer Spear variant 1051300 ("Raw" by its digit) is DS3's Dragonslayer Spear 9220000 now (linked): written, not vaulted.
         var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 1051300, 1, 3, "Raw"), new InventoryItem(ItemCategory.Weapon, 856400, 1, 2, "Magic")]);
         var ch = M.Import(dsr, Game.Dsr, "Warrior");
-        Assert.Equal(["dragonslayer-spear-dsr", "smoughs-hammer"], ch.Inventory.Select(i => i.Key).Order().ToArray());
+        Assert.Equal(["dragonslayer-spear", "smoughs-great-hammer"], ch.Inventory.Select(i => i.Key).Order().ToArray());
         var (p, r) = M.Plan(ch, Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
         Assert.True(r.Ok);
-        Assert.Equal(2, r.Vaulted.Count);
-        Assert.DoesNotContain(r.Lossy, l => l.Kind == "infusion");
+        Assert.Empty(r.Vaulted);
+        Assert.Contains(p.Items!, i => i.Id / 10000 * 10000 == 9220000);
+        Assert.Contains(p.Items!, i => i.Id / 10000 * 10000 == 8270000);
         // Back home they are written exactly as read (origin rule).
         var (p2, _) = M.Plan(ch, Game.Dsr, 1, dsr);
         Assert.Contains(p2.Items!, i => i.Id == 856400 && i.Upgrade == 2 && i.Infusion == "Magic");

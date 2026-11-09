@@ -2146,10 +2146,10 @@ ds2	18507000	greatshield-of-artorias	shield	dsr	1507000	Greatshield of Artorias	
 ds2	18450000	heater-shield	shield	dsr	1450000	Heater Shield	11470000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	18452000	tower-kite-shield	shield	dsr	1452000	Tower Kite Shield	11820000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7912000	abyss-greatsword	weapon	dsr	9012000	Abyss Greatsword	1850000	GearPort out/ds2/ds1-to-ds2-gear.tsv
-ds2	7209000	astoras-straight-sword	weapon	dsr	209000	Astora's Straight Sword	1230000	GearPort out/ds2/ds1-to-ds2-gear.tsv
+ds2	7209000	astora-straight-sword	weapon	dsr	209000	Astora's Straight Sword	1230000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7204000	balder-side-sword	weapon	dsr	204000	Balder Side Sword	1230000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7811000	blacksmith-giant-hammer	weapon	dsr	811000	Blacksmith Giant Hammer	5530000	GearPort out/ds2/ds1-to-ds2-gear.tsv
-ds2	7503000	chaos-blade-dsr	weapon	dsr	503000	Chaos Blade	1740000	GearPort out/ds2/ds1-to-ds2-gear.tsv
+ds2	7503000	chaos-blade	weapon	dsr	503000	Chaos Blade	1740000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7304000	crystal-greatsword	weapon	dsr	304000	Crystal Greatsword	1850000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7205000	crystal-straight-sword	weapon	dsr	205000	Crystal Straight Sword	1270000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7911000	dark-silver-tracer	weapon	dsr	9011000	Dark Silver Tracer	1000000	GearPort out/ds2/ds1-to-ds2-gear.tsv
@@ -2159,7 +2159,7 @@ ds2	8003000	demons-spear	weapon	dsr	1003000	Demon's Spear	2810000	GearPort out/d
 ds2	7903000	dragon-bone-fist	weapon	dsr	903000	Dragon Bone Fist	3500000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7354000	dragon-greatsword	weapon	dsr	354000	Dragon Greatsword	5210000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7752000	dragon-king-greataxe	weapon	dsr	752000	Dragon King Greataxe	2210000	GearPort out/ds2/ds1-to-ds2-gear.tsv
-ds2	8051000	dragonslayer-spear-dsr	weapon	dsr	1051000	Dragonslayer Spear	2870000	GearPort out/ds2/ds1-to-ds2-gear.tsv
+ds2	8051000	dragonslayer-spear	weapon	dsr	1051000	Dragonslayer Spear	2870000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7211000	drake-sword	weapon	dsr	211000	Drake Sword	1270000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7705000	gargoyle-tail-axe	weapon	dsr	705000	Gargoyle Tail Axe	2030000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	8103000	gargoyles-halberd	weapon	dsr	1103000	Gargoyle's Halberd	3220000	GearPort out/ds2/ds1-to-ds2-gear.tsv
@@ -2188,7 +2188,7 @@ ds2	18001000	sanctus	shield	dsr	9001000	Sanctus	11820000	GearPort out/ds2/ds1-to
 ds2	7450000	server	weapon	dsr	450000	Server	1850000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7208000	silv-knight-str-sword	weapon	dsr	208000	Silv. Knight Str. Sword	1270000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	8006000	silver-knight-spear	weapon	dsr	1006000	Silver Knight Spear	2860000	GearPort out/ds2/ds1-to-ds2-gear.tsv
-ds2	7856000	smoughs-hammer	weapon	dsr	856000	Smough's Hammer	2690000	GearPort out/ds2/ds1-to-ds2-gear.tsv
+ds2	7856000	smoughs-great-hammer	weapon	dsr	856000	Smough's Hammer	2690000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7915000	stone-greataxe	weapon	dsr	9015000	Stone Greataxe	2210000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7306000	stone-greatsword	weapon	dsr	306000	Stone Greatsword	1850000	GearPort out/ds2/ds1-to-ds2-gear.tsv
 ds2	7212000	straight-sword-hilt	weapon	dsr	212000	Straight Sword Hilt	1360000	GearPort out/ds2/ds1-to-ds2-gear.tsv

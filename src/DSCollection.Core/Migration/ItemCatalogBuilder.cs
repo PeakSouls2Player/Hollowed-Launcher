@@ -286,6 +286,21 @@ public sealed class ItemCatalogBuilder
         }
         else _log.Add($"{ItemCatalog.RenamesRelativePath} not found: no aliases for renamed standard ids");
         foreach (var (o, g, n, name) in armorSplit) aliases.Add(($"{o}@{ItemCatalog.GameToken(g)}", n, name, null));
+        // Catalog keys a hand link retired (data/items/key-renames.tsv, ours, hand-kept: old_key, new_key, why): a launcher file
+        // written before the link holds the old key, so it gets an alias to the merged row's key.
+        string keyRenames = Path.Combine(_root, "data", "items", "key-renames.tsv");
+        if (File.Exists(keyRenames))
+            foreach (var line in File.ReadLines(keyRenames))
+            {
+                if (line.Length == 0 || line[0] == '#') continue;
+                var f = line.Split('\t');
+                if (f.Length < 3 || f[0] == "old_key") continue;
+                if (keptKeys.Contains(f[0])) { _log.Add($"key-renames.tsv: '{f[0]}' is a catalog key again; no alias"); continue; }
+                var to = kept.FirstOrDefault(i => i.Key == f[1]);
+                if (to == null) { _log.Add($"key-renames.tsv: '{f[0]}' -> '{f[1]}', which is not a catalog key; no alias"); continue; }
+                if (aliases.Any(x => x.Item1 == f[0])) continue;
+                aliases.Add((f[0], f[1], to.Name, null));
+            }
         // without a game (an old vault entry): the row of the game the item was first listed in (its native row)
         foreach (var grp in armorSplit.GroupBy(x => x.Old)) aliases.Add((grp.Key, grp.First().New, grp.First().Name, null));
         foreach (var w in standard.Warnings) _log.Add($"standard: {w}");
