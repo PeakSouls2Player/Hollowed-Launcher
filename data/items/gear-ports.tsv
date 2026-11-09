@@ -1167,6 +1167,8 @@ ds2	9006000	scholars-candlestick	weapon	ds3	1070000	Scholar's Candlestick	100000
 ds2	9007000	tailbone-short-sword	weapon	ds3	1080000	Tailbone Short Sword	1000000	GearPort out/ds2/weapon-rows.tsv
 ds2	9008000	corvian-greatknife	weapon	ds3	1090000	Corvian Greatknife	1000000	GearPort out/ds2/weapon-rows.tsv
 ds2	9009000	handmaids-dagger	weapon	ds3	1120000	Handmaid's Dagger	1000000	GearPort out/ds2/weapon-rows.tsv
+ds2	9191000	aquamarine-dagger	weapon	ds3	1140000	Aquamarine Dagger	1000000	GearPort out/ds2/weapon-rows.tsv
+ds2	9192000	murky-hand-scythe	weapon	ds3	1150000	Murky Hand Scythe	1000000	GearPort out/ds2/weapon-rows.tsv
 ds2	9014000	lothric-knight-sword	weapon	ds3	2060000	Lothric Knight Sword	1320000	GearPort out/ds2/weapon-rows.tsv
 ds2	9015000	sunlight-straight-sword	weapon	ds3	2110000	Sunlight Straight Sword	1220000	GearPort out/ds2/weapon-rows.tsv
 ds2	9016000	rotten-ghru-curved-sword	weapon	ds3	2120000	Rotten Ghru Curved Sword	1600000	GearPort out/ds2/weapon-rows.tsv
@@ -1177,6 +1179,9 @@ ds2	9020000	astora-straight-sword	weapon	ds3	2200000	Astora Straight Sword	12200
 ds2	9021000	barbed-straight-sword	weapon	ds3	2210000	Barbed Straight Sword	1220000	GearPort out/ds2/weapon-rows.tsv
 ds2	9022000	executioners-greatsword	weapon	ds3	2220000	Executioner's Greatsword	1820000	GearPort out/ds2/weapon-rows.tsv
 ds2	9023000	anris-straight-sword	weapon	ds3	2230000	Anri's Straight Sword	1220000	GearPort out/ds2/weapon-rows.tsv
+ds2	9193000	onyx-blade	weapon	ds3	2240000	Onyx Blade	1820000	GearPort out/ds2/weapon-rows.tsv
+ds2	9194000	ringed-knight-straight-sword	weapon	ds3	2250000	Ringed Knight Straight Sword	1270000	GearPort out/ds2/weapon-rows.tsv
+ds2	9195000	gaels-greatsword	weapon	ds3	2260000	Gael's Greatsword	1820000	GearPort out/ds2/weapon-rows.tsv
 ds2	9028000	crystal-sages-rapier	weapon	ds3	3040000	Crystal Sage's Rapier	1440000	GearPort out/ds2/weapon-rows.tsv
 ds2	9029000	irithyll-rapier	weapon	ds3	3050000	Irithyll Rapier	1440000	GearPort out/ds2/weapon-rows.tsv
 ds2	9033000	carthus-curved-sword	weapon	ds3	4050000	Carthus Curved Sword	1600000	GearPort out/ds2/weapon-rows.tsv
@@ -1186,8 +1191,11 @@ ds2	9036000	storm-curved-sword	weapon	ds3	4080000	Storm Curved Sword	1600000	Gea
 ds2	9037000	painting-guardians-curved-sword	weapon	ds3	4090000	Painting Guardian's Curved Sword	1650000	GearPort out/ds2/weapon-rows.tsv
 ds2	9038000	crescent-moon-sword	weapon	ds3	4100000	Crescent Moon Sword	1600000	GearPort out/ds2/weapon-rows.tsv
 ds2	9039000	carthus-shotel	weapon	ds3	4110000	Carthus Shotel	1600000	GearPort out/ds2/weapon-rows.tsv
+ds2	9196000	follower-sabre	weapon	ds3	4120000	Follower Sabre	1600000	GearPort out/ds2/weapon-rows.tsv
+ds2	9197000	demons-scar	weapon	ds3	4130000	Demon's Scar	1650000	GearPort out/ds2/weapon-rows.tsv
 ds2	9043000	black-blade	weapon	ds3	5030000	Black Blade	1740000	GearPort out/ds2/weapon-rows.tsv
 ds2	9044000	bloodlust	weapon	ds3	5040000	Bloodlust	1700000	GearPort out/ds2/weapon-rows.tsv
+ds2	9198000	frayed-blade	weapon	ds3	5060000	Frayed Blade	1740000	GearPort out/ds2/weapon-rows.tsv
 ds2	9050000	astora-greatsword	weapon	ds3	6070000	Astora Greatsword	5200000	GearPort out/ds2/weapon-rows.tsv
 ds2	9052000	lothric-knight-greatsword	weapon	ds3	6100000	Lothric Knight Greatsword	5290000	GearPort out/ds2/weapon-rows.tsv
 ds2	9055000	exile-greatsword	weapon	ds3	6150000	Exile Greatsword	5010000	GearPort out/ds2/weapon-rows.tsv
@@ -1207,6 +1215,7 @@ ds2	9068000	hollowslayer-greatsword	weapon	ds3	6310000	Hollowslayer Greatsword	1
 ds2	9071000	firelink-greatsword	weapon	ds3	6340000	Firelink Greatsword	1820000	GearPort out/ds2/weapon-rows.tsv
 ds2	9073000	old-wolf-curved-sword	weapon	ds3	6360000	Old Wolf Curved Sword	5000000	GearPort out/ds2/weapon-rows.tsv
 ds2	9074000	storm-ruler	weapon	ds3	6370000	Storm Ruler	1820000	GearPort out/ds2/weapon-rows.tsv
+ds2	9199000	harald-curved-greatsword	weapon	ds3	6380000	Harald Curved Greatsword	5010000	GearPort out/ds2/weapon-rows.tsv
 ds2	9077000	brigand-axe	weapon	ds3	7020000	Brigand Axe	2030000	GearPort out/ds2/weapon-rows.tsv
 ds2	9080000	butcher-knife	weapon	ds3	7070000	Butcher Knife	2020000	GearPort out/ds2/weapon-rows.tsv
 ds2	9081000	dragonslayers-axe	weapon	ds3	7080000	Dragonslayer's Axe	2030000	GearPort out/ds2/weapon-rows.tsv
@@ -1215,6 +1224,8 @@ ds2	9083000	dragonslayer-greataxe	weapon	ds3	7110000	Dragonslayer Greataxe	22100
 ds2	9084000	demons-greataxe	weapon	ds3	7120000	Demon's Greataxe	2210000	GearPort out/ds2/weapon-rows.tsv
 ds2	9085000	eleonora	weapon	ds3	7130000	Eleonora	2020000	GearPort out/ds2/weapon-rows.tsv
 ds2	9086000	man-serpent-hatchet	weapon	ds3	7150000	Man Serpent Hatchet	2030000	GearPort out/ds2/weapon-rows.tsv
+ds2	9200000	millwood-battle-axe	weapon	ds3	7170000	Millwood Battle Axe	2020000	GearPort out/ds2/weapon-rows.tsv
+ds2	9201000	earth-seeker	weapon	ds3	7180000	Earth Seeker	2210000	GearPort out/ds2/weapon-rows.tsv
 ds2	9093000	great-mace	weapon	ds3	8110000	Great Mace	2700000	GearPort out/ds2/weapon-rows.tsv
 ds2	9094000	great-wooden-hammer	weapon	ds3	8160000	Great Wooden Hammer	2600000	GearPort out/ds2/weapon-rows.tsv
 ds2	9095000	gargoyle-flame-hammer	weapon	ds3	8170000	Gargoyle Flame Hammer	2600000	GearPort out/ds2/weapon-rows.tsv
@@ -1226,6 +1237,8 @@ ds2	9102000	smoughs-great-hammer	weapon	ds3	8270000	Smough's Great Hammer	271000
 ds2	9103000	blacksmith-hammer	weapon	ds3	8280000	Blacksmith Hammer	2560000	GearPort out/ds2/weapon-rows.tsv
 ds2	9104000	mornes-great-hammer	weapon	ds3	8290000	Morne's Great Hammer	2710000	GearPort out/ds2/weapon-rows.tsv
 ds2	9105000	spiked-mace	weapon	ds3	8300000	Spiked Mace	2620000	GearPort out/ds2/weapon-rows.tsv
+ds2	9202000	quakestone-hammer	weapon	ds3	8310000	Quakestone Hammer	2620000	GearPort out/ds2/weapon-rows.tsv
+ds2	9203000	ledos-great-hammer	weapon	ds3	8320000	Ledo's Great Hammer	2690000	GearPort out/ds2/weapon-rows.tsv
 ds2	9109000	greatlance	weapon	ds3	9080000	Greatlance	2920000	GearPort out/ds2/weapon-rows.tsv
 ds2	9110000	lothric-knight-long-spear	weapon	ds3	9090000	Lothric Knight Long Spear	2820000	GearPort out/ds2/weapon-rows.tsv
 ds2	9111000	four-pronged-plow	weapon	ds3	9100000	Four-Pronged Plow	2840000	GearPort out/ds2/weapon-rows.tsv
@@ -1237,6 +1250,9 @@ ds2	9116000	dragonslayer-swordspear	weapon	ds3	9160000	Dragonslayer Swordspear	2
 ds2	9117000	arstors-spear	weapon	ds3	9170000	Arstor's Spear	2840000	GearPort out/ds2/weapon-rows.tsv
 ds2	9118000	saint-bident	weapon	ds3	9180000	Saint Bident	2820000	GearPort out/ds2/weapon-rows.tsv
 ds2	9119000	yorshkas-spear	weapon	ds3	9190000	Yorshka's Spear	2840000	GearPort out/ds2/weapon-rows.tsv
+ds2	9204000	follower-javelin	weapon	ds3	9230000	Follower Javelin	2810000	GearPort out/ds2/weapon-rows.tsv
+ds2	9205000	ringed-knight-spear	weapon	ds3	9240000	Ringed Knight Spear	2820000	GearPort out/ds2/weapon-rows.tsv
+ds2	9206000	lothric-war-banner	weapon	ds3	9250000	Lothric War Banner	2810000	GearPort out/ds2/weapon-rows.tsv
 ds2	9124000	glaive	weapon	ds3	10020000	Glaive	3280000	GearPort out/ds2/weapon-rows.tsv
 ds2	9127000	pontiff-knight-great-scythe	weapon	ds3	10070000	Pontiff Knight Great Scythe	3020000	GearPort out/ds2/weapon-rows.tsv
 ds2	9128000	great-corvian-scythe	weapon	ds3	10080000	Great Corvian Scythe	3020000	GearPort out/ds2/weapon-rows.tsv
@@ -1245,9 +1261,12 @@ ds2	9130000	gundyrs-halberd	weapon	ds3	10100000	Gundyr's Halberd	3280000	GearPor
 ds2	9131000	red-hilted-halberd	weapon	ds3	10140000	Red Hilted Halberd	3200000	GearPort out/ds2/weapon-rows.tsv
 ds2	9132000	black-knight-glaive	weapon	ds3	10150000	Black Knight Glaive	3200000	GearPort out/ds2/weapon-rows.tsv
 ds2	9133000	immolation-tinder	weapon	ds3	10160000	Immolation Tinder	3280000	GearPort out/ds2/weapon-rows.tsv
+ds2	9207000	splitleaf-greatsword	weapon	ds3	10170000	Splitleaf Greatsword	3280000	GearPort out/ds2/weapon-rows.tsv
+ds2	9208000	friedes-great-scythe	weapon	ds3	10180000	Friede's Great Scythe	3060000	GearPort out/ds2/weapon-rows.tsv
 ds2	9134000	claw	weapon	ds3	11000000	Claw	3430000	GearPort out/ds2/weapon-rows.tsv
 ds2	9137000	demons-fist	weapon	ds3	11030000	Demon's Fist	3500000	GearPort out/ds2/weapon-rows.tsv
 ds2	9138000	dark-hand	weapon	ds3	11040000	Dark Hand	3500000	GearPort out/ds2/weapon-rows.tsv
+ds2	9209000	crow-talons	weapon	ds3	11050000	Crow Talons	3500000	GearPort out/ds2/weapon-rows.tsv
 ds2	9140000	witchs-locks	weapon	ds3	12040000	Witch's Locks	3620000	GearPort out/ds2/weapon-rows.tsv
 ds2	9143000	talisman	catalyst	ds3	13050000	Talisman	4010000	GearPort out/ds2/weapon-rows.tsv
 ds2	9145000	storytellers-staff	catalyst	ds3	13070000	Storyteller's Staff	3800000	GearPort out/ds2/weapon-rows.tsv
@@ -1267,12 +1286,19 @@ ds2	9162000	canvas-talisman	catalyst	ds3	13270000	Canvas Talisman	4010000	GearPo
 ds2	9163000	sunless-talisman	catalyst	ds3	13280000	Sunless Talisman	4010000	GearPort out/ds2/weapon-rows.tsv
 ds2	9164000	saints-talisman	catalyst	ds3	13290000	Saint's Talisman	4010000	GearPort out/ds2/weapon-rows.tsv
 ds2	9165000	white-hair-talisman	catalyst	ds3	13300000	White Hair Talisman	4010000	GearPort out/ds2/weapon-rows.tsv
+ds2	9210000	pyromancers-parting-flame	catalyst	ds3	13410000	Pyromancer's Parting Flame	5400000	GearPort out/ds2/weapon-rows.tsv
+ds2	9211000	murky-longstaff	catalyst	ds3	13420000	Murky Longstaff	3800000	GearPort out/ds2/weapon-rows.tsv
+ds2	9212000	sacred-chime-of-filianore	catalyst	ds3	13430000	Sacred Chime of Filianore	4010000	GearPort out/ds2/weapon-rows.tsv
+ds2	9213000	preachers-right-arm	catalyst	ds3	13440000	Preacher's Right Arm	3800000	GearPort out/ds2/weapon-rows.tsv
 ds2	9171000	arbalest	weapon	ds3	14050000	Arbalest	4600000	GearPort out/ds2/weapon-rows.tsv
 ds2	9175000	knights-crossbow	weapon	ds3	14100000	Knight's Crossbow	4600000	GearPort out/ds2/weapon-rows.tsv
+ds2	9214000	white-birch-bow	weapon	ds3	14120000	White Birch Bow	4210000	GearPort out/ds2/weapon-rows.tsv
 ds2	9177000	darkmoon-longbow	weapon	ds3	14130000	Darkmoon Longbow	4210000	GearPort out/ds2/weapon-rows.tsv
 ds2	9178000	onislayer-greatbow	weapon	ds3	14140000	Onislayer Greatbow	4400000	GearPort out/ds2/weapon-rows.tsv
 ds2	9179000	black-bow-of-pharis	weapon	ds3	14150000	Black Bow of Pharis	4210000	GearPort out/ds2/weapon-rows.tsv
 ds2	9180000	sniper-crossbow	weapon	ds3	14170000	Sniper Crossbow	4600000	GearPort out/ds2/weapon-rows.tsv
+ds2	9215000	millwood-greatbow	weapon	ds3	14180000	Millwood Greatbow	4400000	GearPort out/ds2/weapon-rows.tsv
+ds2	9216000	repeating-crossbow	weapon	ds3	14190000	Repeating Crossbow	4600000	GearPort out/ds2/weapon-rows.tsv
 ds2	9181000	sellsword-twinblades	weapon	ds3	16000000	Sellsword Twinblades	1600000	GearPort out/ds2/weapon-rows.tsv
 ds2	9182000	warden-twinblades	weapon	ds3	16020000	Warden Twinblades	1600000	GearPort out/ds2/weapon-rows.tsv
 ds2	9183000	winged-knight-twinaxes	weapon	ds3	16030000	Winged Knight Twinaxes	2020000	GearPort out/ds2/weapon-rows.tsv
@@ -1281,7 +1307,11 @@ ds2	9186000	brigand-twindaggers	weapon	ds3	16060000	Brigand Twindaggers	1000000	
 ds2	9187000	gotthard-twinswords	weapon	ds3	16070000	Gotthard Twinswords	1270000	GearPort out/ds2/weapon-rows.tsv
 ds2	9188000	onikiri-and-ubadachi	weapon	ds3	16090000	Onikiri and Ubadachi	1740000	GearPort out/ds2/weapon-rows.tsv
 ds2	9189000	drang-twinspears	weapon	ds3	16100000	Drang Twinspears	2820000	GearPort out/ds2/weapon-rows.tsv
+ds2	19058000	giant-door-shield	shield	ds3	16120000	Giant Door Shield	11590000	GearPort out/ds2/weapon-rows.tsv
 ds2	9190000	drang-hammers	weapon	ds3	16130000	Drang Hammers	5530000	GearPort out/ds2/weapon-rows.tsv
+ds2	9217000	valorheart	weapon	ds3	16140000	Valorheart	1270000	GearPort out/ds2/weapon-rows.tsv
+ds2	9218000	crow-quills	weapon	ds3	16150000	Crow Quills	1440000	GearPort out/ds2/weapon-rows.tsv
+ds2	9219000	ringed-knight-paired-greatswords	weapon	ds3	16160000	Ringed Knight Paired Greatswords	5210000	GearPort out/ds2/weapon-rows.tsv
 ds2	19002000	round-shield	shield	ds3	20030000	Round Shield	11830000	GearPort out/ds2/weapon-rows.tsv
 ds2	19004000	hawkwoods-shield	shield	ds3	20070000	Hawkwood's Shield	11470000	GearPort out/ds2/weapon-rows.tsv
 ds2	19005000	iron-round-shield	shield	ds3	20080000	Iron Round Shield	11470000	GearPort out/ds2/weapon-rows.tsv
@@ -1296,6 +1326,8 @@ ds2	19016000	leather-shield	shield	ds3	20220000	Leather Shield	11200000	GearPort
 ds2	19018000	eastern-iron-shield	shield	ds3	20240000	Eastern Iron Shield	11220000	GearPort out/ds2/weapon-rows.tsv
 ds2	19021000	sacred-bloom-shield	shield	ds3	20280000	Sacred Bloom Shield	11200000	GearPort out/ds2/weapon-rows.tsv
 ds2	19022000	ancient-dragon-greatshield	shield	ds3	20290000	Ancient Dragon Greatshield	11500000	GearPort out/ds2/weapon-rows.tsv
+ds2	19059000	follower-shield	shield	ds3	20300000	Follower Shield	11830000	GearPort out/ds2/weapon-rows.tsv
+ds2	19060000	dragonhead-shield	shield	ds3	20310000	Dragonhead Shield	11270000	GearPort out/ds2/weapon-rows.tsv
 ds2	19023000	lothric-knight-shield	shield	ds3	21010000	Lothric Knight Shield	11230000	GearPort out/ds2/weapon-rows.tsv
 ds2	19024000	knight-shield	shield	ds3	21040000	Knight Shield	11270000	GearPort out/ds2/weapon-rows.tsv
 ds2	19025000	pontiff-knight-shield	shield	ds3	21060000	Pontiff Knight Shield	11830000	GearPort out/ds2/weapon-rows.tsv
@@ -1315,6 +1347,8 @@ ds2	19038000	golden-wing-crest-shield	shield	ds3	21220000	Golden Wing Crest Shie
 ds2	19042000	spirit-tree-crest-shield	shield	ds3	21260000	Spirit Tree Crest Shield	11295000	GearPort out/ds2/weapon-rows.tsv
 ds2	19044000	shield-of-want	shield	ds3	21280000	Shield of Want	11350000	GearPort out/ds2/weapon-rows.tsv
 ds2	19045000	wargod-wooden-shield	shield	ds3	21290000	Wargod Wooden Shield	11430000	GearPort out/ds2/weapon-rows.tsv
+ds2	19061000	ethereal-oak-shield	shield	ds3	21300000	Ethereal Oak Shield	11295000	GearPort out/ds2/weapon-rows.tsv
+ds2	19062000	dragonhead-greatshield	shield	ds3	21310000	Dragonhead Greatshield	11640000	GearPort out/ds2/weapon-rows.tsv
 ds2	19046000	lothric-knight-greatshield	shield	ds3	22010000	Lothric Knight Greatshield	11600000	GearPort out/ds2/weapon-rows.tsv
 ds2	19047000	cathedral-knight-greatshield	shield	ds3	22020000	Cathedral Knight Greatshield	11600000	GearPort out/ds2/weapon-rows.tsv
 ds2	19048000	dragonslayer-greatshield	shield	ds3	22040000	Dragonslayer Greatshield	11590000	GearPort out/ds2/weapon-rows.tsv
@@ -1325,6 +1359,7 @@ ds2	19052000	wolf-knights-greatshield	shield	ds3	22090000	Wolf Knight's Greatshi
 ds2	19055000	curse-ward-greatshield	shield	ds3	22120000	Curse Ward Greatshield	11640000	GearPort out/ds2/weapon-rows.tsv
 ds2	19056000	bonewheel-shield	shield	ds3	22130000	Bonewheel Shield	11600000	GearPort out/ds2/weapon-rows.tsv
 ds2	19057000	stone-greatshield	shield	ds3	22140000	Stone Greatshield	11640000	GearPort out/ds2/weapon-rows.tsv
+ds2	9220000	follower-torch	shield	ds3	23010000	Follower Torch	5530000	GearPort out/ds2/weapon-rows.tsv
 ds2	23400100	dragon-head-ds3	armor	ds3	1000000	Dragon Head		GearPort out/ds2/armor.tsv
 ds2	23400101	dragon-body-ds3	armor	ds3	1001000	Dragon Body		GearPort out/ds2/armor.tsv
 ds2	23400102	dragon-arms-ds3	armor	ds3	1002000	Dragon Arms		GearPort out/ds2/armor.tsv
@@ -1333,6 +1368,14 @@ ds2	23401100	fallen-knight-helm	armor	ds3	19000000	Fallen Knight Helm		GearPort 
 ds2	23401101	fallen-knight-armor	armor	ds3	19001000	Fallen Knight Armor		GearPort out/ds2/armor.tsv
 ds2	23401102	fallen-knight-gauntlets	armor	ds3	19002000	Fallen Knight Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23401103	fallen-knight-trousers	armor	ds3	19003000	Fallen Knight Trousers		GearPort out/ds2/armor.tsv
+ds2	23471100	knight-helm-ds3	armor	ds3	19500000	Knight Helm		GearPort out/ds2/armor.tsv
+ds2	23471101	knight-armor-ds3	armor	ds3	19501000	Knight Armor		GearPort out/ds2/armor.tsv
+ds2	23471102	knight-gauntlets-ds3	armor	ds3	19502000	Knight Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23471103	knight-leggings-ds3	armor	ds3	19503000	Knight Leggings		GearPort out/ds2/armor.tsv
+ds2	23472100	vilhelms-helm	armor	ds3	20000000	Vilhelm's Helm		GearPort out/ds2/armor.tsv
+ds2	23472101	vilhelms-armor	armor	ds3	20001000	Vilhelm's Armor		GearPort out/ds2/armor.tsv
+ds2	23472102	vilhelms-gauntlets	armor	ds3	20002000	Vilhelm's Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23472103	vilhelms-leggings	armor	ds3	20003000	Vilhelm's Leggings		GearPort out/ds2/armor.tsv
 ds2	23402100	firelink-helm	armor	ds3	21000000	Firelink Helm		GearPort out/ds2/armor.tsv
 ds2	23402101	firelink-armor	armor	ds3	21001000	Firelink Armor		GearPort out/ds2/armor.tsv
 ds2	23402102	firelink-gauntlets	armor	ds3	21002000	Firelink Gauntlets		GearPort out/ds2/armor.tsv
@@ -1355,6 +1398,10 @@ ds2	23406102	assassin-gloves	armor	ds3	23002000	Assassin Gloves		GearPort out/ds
 ds2	23406103	assassin-trousers	armor	ds3	23003000	Assassin Trousers		GearPort out/ds2/armor.tsv
 ds2	23407100	assassin-hood	armor	ds3	23100000	Assassin Hood		GearPort out/ds2/armor.tsv
 ds2	23407101	assassin-armor	armor	ds3	23101000	Assassin Armor		GearPort out/ds2/armor.tsv
+ds2	23473100	xanthous-crown-ds3	armor	ds3	23500000	Xanthous Crown		GearPort out/ds2/armor.tsv
+ds2	23473101	xanthous-overcoat-ds3	armor	ds3	23501000	Xanthous Overcoat		GearPort out/ds2/armor.tsv
+ds2	23473102	xanthous-gloves-ds3	armor	ds3	23502000	Xanthous Gloves		GearPort out/ds2/armor.tsv
+ds2	23473103	xanthous-trousers	armor	ds3	23503000	Xanthous Trousers		GearPort out/ds2/armor.tsv
 ds2	23408100	northern-helm	armor	ds3	24000000	Northern Helm		GearPort out/ds2/armor.tsv
 ds2	23408101	northern-armor	armor	ds3	24001000	Northern Armor		GearPort out/ds2/armor.tsv
 ds2	23408102	northern-gloves	armor	ds3	24002000	Northern Gloves		GearPort out/ds2/armor.tsv
@@ -1379,16 +1426,29 @@ ds2	23413100	old-sages-blindfold	armor	ds3	26500000	Old Sage's Blindfold		GearPo
 ds2	23413101	cornyxs-garb	armor	ds3	26501000	Cornyx's Garb		GearPort out/ds2/armor.tsv
 ds2	23413102	cornyxs-wrap	armor	ds3	26502000	Cornyx's Wrap		GearPort out/ds2/armor.tsv
 ds2	23413103	cornyxs-skirt	armor	ds3	26503000	Cornyx's Skirt		GearPort out/ds2/armor.tsv
+ds2	23474100	executioner-helm-ds3	armor	ds3	27000000	Executioner Helm		GearPort out/ds2/armor.tsv
+ds2	23474101	executioner-armor-ds3	armor	ds3	27001000	Executioner Armor		GearPort out/ds2/armor.tsv
+ds2	23474102	executioner-gauntlets-ds3	armor	ds3	27002000	Executioner Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23474103	executioner-leggings-ds3	armor	ds3	27003000	Executioner Leggings		GearPort out/ds2/armor.tsv
 ds2	23414100	billed-mask	armor	ds3	27500000	Billed Mask		GearPort out/ds2/armor.tsv
 ds2	23414101	black-dress	armor	ds3	27501000	Black Dress		GearPort out/ds2/armor.tsv
+ds2	23414102	black-gauntlets	armor	ds3	27502000	Black Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23414103	black-leggings	armor	ds3	27503000	Black Leggings		GearPort out/ds2/armor.tsv
 ds2	23415100	pyromancer-crown	armor	ds3	28000000	Pyromancer Crown		GearPort out/ds2/armor.tsv
 ds2	23415101	pyromancer-garb	armor	ds3	28001000	Pyromancer Garb		GearPort out/ds2/armor.tsv
 ds2	23415102	pyromancer-wrap	armor	ds3	28002000	Pyromancer Wrap		GearPort out/ds2/armor.tsv
 ds2	23415103	pyromancer-trousers	armor	ds3	28003000	Pyromancer Trousers		GearPort out/ds2/armor.tsv
+ds2	23475101	antiquated-plain-garb	armor	ds3	28501000	Antiquated Plain Garb		GearPort out/ds2/armor.tsv
+ds2	23475102	violet-wrappings	armor	ds3	28502000	Violet Wrappings		GearPort out/ds2/armor.tsv
+ds2	23475103	loincloth	armor	ds3	28503000	Loincloth		GearPort out/ds2/armor.tsv
 ds2	23416100	court-sorcerer-hood	armor	ds3	29000000	Court Sorcerer Hood		GearPort out/ds2/armor.tsv
 ds2	23416101	court-sorcerer-robe	armor	ds3	29001000	Court Sorcerer Robe		GearPort out/ds2/armor.tsv
 ds2	23416102	court-sorcerer-gloves	armor	ds3	29002000	Court Sorcerer Gloves		GearPort out/ds2/armor.tsv
 ds2	23416103	court-sorcerer-trousers	armor	ds3	29003000	Court Sorcerer Trousers		GearPort out/ds2/armor.tsv
+ds2	23476100	shiras-crown	armor	ds3	29500000	Shira's Crown		GearPort out/ds2/armor.tsv
+ds2	23476101	shiras-armor	armor	ds3	29501000	Shira's Armor		GearPort out/ds2/armor.tsv
+ds2	23476102	shiras-gloves	armor	ds3	29502000	Shira's Gloves		GearPort out/ds2/armor.tsv
+ds2	23476103	shiras-trousers	armor	ds3	29503000	Shira's Trousers		GearPort out/ds2/armor.tsv
 ds2	23417100	sorcerer-hood	armor	ds3	30000000	Sorcerer Hood		GearPort out/ds2/armor.tsv
 ds2	23417101	sorcerer-robe	armor	ds3	30001000	Sorcerer Robe		GearPort out/ds2/armor.tsv
 ds2	23417102	sorcerer-gloves	armor	ds3	30002000	Sorcerer Gloves		GearPort out/ds2/armor.tsv
@@ -1398,14 +1458,20 @@ ds2	23419100	cleric-hat	armor	ds3	31000000	Cleric Hat		GearPort out/ds2/armor.ts
 ds2	23419101	cleric-blue-robe	armor	ds3	31001000	Cleric Blue Robe		GearPort out/ds2/armor.tsv
 ds2	23419102	cleric-gloves	armor	ds3	31002000	Cleric Gloves		GearPort out/ds2/armor.tsv
 ds2	23419103	cleric-trousers	armor	ds3	31003000	Cleric Trousers		GearPort out/ds2/armor.tsv
+ds2	23477100	lapps-helm	armor	ds3	32000000	Lapp's Helm		GearPort out/ds2/armor.tsv
+ds2	23477101	lapps-armor	armor	ds3	32001000	Lapp's Armor		GearPort out/ds2/armor.tsv
+ds2	23477102	lapps-gauntlets	armor	ds3	32002000	Lapp's Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23477103	lapps-leggings	armor	ds3	32003000	Lapp's Leggings		GearPort out/ds2/armor.tsv
 ds2	23420100	steel-soldier-helm	armor	ds3	40000000	Steel Soldier Helm		GearPort out/ds2/armor.tsv
 ds2	23420101	deserter-armor	armor	ds3	40001000	Deserter Armor		GearPort out/ds2/armor.tsv
 ds2	23420103	deserter-trousers	armor	ds3	40003000	Deserter Trousers		GearPort out/ds2/armor.tsv
+ds2	23478100	thief-mask-ds3	armor	ds3	40200000	Thief Mask		GearPort out/ds2/armor.tsv
 ds2	23421100	sages-big-hat	armor	ds3	43000000	Sage's Big Hat		GearPort out/ds2/armor.tsv
 ds2	23422100	aristocrats-mask	armor	ds3	44000000	Aristocrat's Mask		GearPort out/ds2/armor.tsv
 ds2	23422101	jailer-robe	armor	ds3	44001000	Jailer Robe		GearPort out/ds2/armor.tsv
 ds2	23422102	jailer-gloves	armor	ds3	44002000	Jailer Gloves		GearPort out/ds2/armor.tsv
 ds2	23422103	jailer-trousers	armor	ds3	44003000	Jailer Trousers		GearPort out/ds2/armor.tsv
+ds2	23423100	grave-warden-hood	armor	ds3	46000000	Grave Warden Hood		GearPort out/ds2/armor.tsv
 ds2	23423101	grave-warden-robe	armor	ds3	46001000	Grave Warden Robe		GearPort out/ds2/armor.tsv
 ds2	23423102	grave-warden-wrap	armor	ds3	46002000	Grave Warden Wrap		GearPort out/ds2/armor.tsv
 ds2	23423103	grave-warden-skirt	armor	ds3	46003000	Grave Warden Skirt		GearPort out/ds2/armor.tsv
@@ -1440,14 +1506,25 @@ ds2	23432100	black-knight-helm-ds3	armor	ds3	54000000	Black Knight Helm		GearPor
 ds2	23432101	black-knight-armor-ds3	armor	ds3	54001000	Black Knight Armor		GearPort out/ds2/armor.tsv
 ds2	23432102	black-knight-gauntlets-ds3	armor	ds3	54002000	Black Knight Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23432103	black-knight-leggings-ds3	armor	ds3	54003000	Black Knight Leggings		GearPort out/ds2/armor.tsv
+ds2	23479100	dark-mask-ds3	armor	ds3	54500000	Dark Mask		GearPort out/ds2/armor.tsv
+ds2	23479101	dark-armor-ds3	armor	ds3	54501000	Dark Armor		GearPort out/ds2/armor.tsv
+ds2	23479102	dark-gauntlets-ds3	armor	ds3	54502000	Dark Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23479103	dark-leggings-ds3	armor	ds3	54503000	Dark Leggings		GearPort out/ds2/armor.tsv
 ds2	23433100	exile-mask	armor	ds3	55000000	Exile Mask		GearPort out/ds2/armor.tsv
 ds2	23433101	exile-armor	armor	ds3	55001000	Exile Armor		GearPort out/ds2/armor.tsv
 ds2	23433102	exile-gauntlets	armor	ds3	55002000	Exile Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23433103	exile-leggings	armor	ds3	55003000	Exile Leggings		GearPort out/ds2/armor.tsv
+ds2	23480100	slave-knight-hood	armor	ds3	55500000	Slave Knight Hood		GearPort out/ds2/armor.tsv
+ds2	23480101	slave-knight-armor	armor	ds3	55501000	Slave Knight Armor		GearPort out/ds2/armor.tsv
+ds2	23480102	slave-knight-gauntlets	armor	ds3	55502000	Slave Knight Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23480103	slave-knight-leggings	armor	ds3	55503000	Slave Knight Leggings		GearPort out/ds2/armor.tsv
 ds2	23434100	pontiff-knight-crown	armor	ds3	56000000	Pontiff Knight Crown		GearPort out/ds2/armor.tsv
 ds2	23434101	pontiff-knight-armor	armor	ds3	56001000	Pontiff Knight Armor		GearPort out/ds2/armor.tsv
 ds2	23434102	pontiff-knight-gauntlets	armor	ds3	56002000	Pontiff Knight Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23434103	pontiff-knight-leggings	armor	ds3	56003000	Pontiff Knight Leggings		GearPort out/ds2/armor.tsv
+ds2	23481100	ordained-hood	armor	ds3	56500000	Ordained Hood		GearPort out/ds2/armor.tsv
+ds2	23481101	ordained-dress	armor	ds3	56501000	Ordained Dress		GearPort out/ds2/armor.tsv
+ds2	23481103	ordained-trousers	armor	ds3	56503000	Ordained Trousers		GearPort out/ds2/armor.tsv
 ds2	23435100	golden-crown	armor	ds3	57000000	Golden Crown		GearPort out/ds2/armor.tsv
 ds2	23435101	dragonscale-armor	armor	ds3	57001000	Dragonscale Armor		GearPort out/ds2/armor.tsv
 ds2	23435102	golden-bracelets	armor	ds3	57002000	Golden Bracelets		GearPort out/ds2/armor.tsv
@@ -1457,11 +1534,19 @@ ds2	23437100	undead-legion-helm	armor	ds3	58000000	Undead Legion Helm		GearPort 
 ds2	23437101	undead-legion-armor	armor	ds3	58001000	Undead Legion Armor		GearPort out/ds2/armor.tsv
 ds2	23437102	undead-legion-gauntlet	armor	ds3	58002000	Undead Legion Gauntlet		GearPort out/ds2/armor.tsv
 ds2	23437103	undead-legion-leggings	armor	ds3	58003000	Undead Legion Leggings		GearPort out/ds2/armor.tsv
+ds2	23482100	follower-helm	armor	ds3	58500000	Follower Helm		GearPort out/ds2/armor.tsv
+ds2	23482101	follower-armor	armor	ds3	58501000	Follower Armor		GearPort out/ds2/armor.tsv
+ds2	23482102	follower-gloves	armor	ds3	58502000	Follower Gloves		GearPort out/ds2/armor.tsv
+ds2	23482103	follower-boots	armor	ds3	58503000	Follower Boots		GearPort out/ds2/armor.tsv
 ds2	23438100	man-serpents-mask	armor	ds3	59500000	Man Serpent's Mask		GearPort out/ds2/armor.tsv
 ds2	23439100	fire-witch-helm	armor	ds3	60000000	Fire Witch Helm		GearPort out/ds2/armor.tsv
 ds2	23439101	fire-witch-armor	armor	ds3	60001000	Fire Witch Armor		GearPort out/ds2/armor.tsv
 ds2	23439102	fire-witch-gauntlets	armor	ds3	60002000	Fire Witch Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23439103	fire-witch-leggings	armor	ds3	60003000	Fire Witch Leggings		GearPort out/ds2/armor.tsv
+ds2	23483100	millwood-knight-helm	armor	ds3	60500000	Millwood Knight Helm		GearPort out/ds2/armor.tsv
+ds2	23483101	millwood-knight-armor	armor	ds3	60501000	Millwood Knight Armor		GearPort out/ds2/armor.tsv
+ds2	23483102	millwood-knight-gauntlets	armor	ds3	60502000	Millwood Knight Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23483103	millwood-knight-leggings	armor	ds3	60503000	Millwood Knight Leggings		GearPort out/ds2/armor.tsv
 ds2	23440100	lorians-helm	armor	ds3	61000000	Lorian's Helm		GearPort out/ds2/armor.tsv
 ds2	23440101	lorians-armor	armor	ds3	61001000	Lorian's Armor		GearPort out/ds2/armor.tsv
 ds2	23440102	lorians-gauntlets	armor	ds3	61002000	Lorian's Gauntlets		GearPort out/ds2/armor.tsv
@@ -1473,26 +1558,66 @@ ds2	23442100	dancers-crown	armor	ds3	63000000	Dancer's Crown		GearPort out/ds2/a
 ds2	23442101	dancers-armor	armor	ds3	63001000	Dancer's Armor		GearPort out/ds2/armor.tsv
 ds2	23442102	dancers-gauntlets	armor	ds3	63002000	Dancer's Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23442103	dancers-leggings	armor	ds3	63003000	Dancer's Leggings		GearPort out/ds2/armor.tsv
+ds2	23484100	ringed-knight-hood	armor	ds3	63500000	Ringed Knight Hood		GearPort out/ds2/armor.tsv
+ds2	23484101	ringed-knight-armor	armor	ds3	63501000	Ringed Knight Armor		GearPort out/ds2/armor.tsv
+ds2	23484102	ringed-knight-gauntlets	armor	ds3	63502000	Ringed Knight Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23484103	ringed-knight-leggings	armor	ds3	63503000	Ringed Knight Leggings		GearPort out/ds2/armor.tsv
 ds2	23443100	gundyrs-helm	armor	ds3	64000000	Gundyr's Helm		GearPort out/ds2/armor.tsv
 ds2	23443101	gundyrs-armor	armor	ds3	64001000	Gundyr's Armor		GearPort out/ds2/armor.tsv
 ds2	23443102	gundyrs-gauntlets	armor	ds3	64002000	Gundyr's Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23443103	gundyrs-leggings	armor	ds3	64003000	Gundyr's Leggings		GearPort out/ds2/armor.tsv
+ds2	23485101	harald-legion-armor	armor	ds3	64501000	Harald Legion Armor		GearPort out/ds2/armor.tsv
+ds2	23485102	harald-legion-gauntlets	armor	ds3	64502000	Harald Legion Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23485103	harald-legion-leggings	armor	ds3	64503000	Harald Legion Leggings		GearPort out/ds2/armor.tsv
 ds2	23444100	archdeacon-white-crown	armor	ds3	66000000	Archdeacon White Crown		GearPort out/ds2/armor.tsv
 ds2	23444101	archdeacon-holy-garb	armor	ds3	66001000	Archdeacon Holy Garb		GearPort out/ds2/armor.tsv
 ds2	23444103	archdeacon-skirt	armor	ds3	66003000	Archdeacon Skirt		GearPort out/ds2/armor.tsv
 ds2	23445101	deacon-robe	armor	ds3	66501000	Deacon Robe		GearPort out/ds2/armor.tsv
 ds2	23445103	deacon-skirt	armor	ds3	66503000	Deacon Skirt		GearPort out/ds2/armor.tsv
+ds2	23486100	iron-dragonslayer-helm	armor	ds3	67500000	Iron Dragonslayer Helm		GearPort out/ds2/armor.tsv
+ds2	23486101	iron-dragonslayer-armor	armor	ds3	67501000	Iron Dragonslayer Armor		GearPort out/ds2/armor.tsv
+ds2	23486102	iron-dragonslayer-gauntlets	armor	ds3	67502000	Iron Dragonslayer Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23486103	iron-dragonslayer-leggings	armor	ds3	67503000	Iron Dragonslayer Leggings		GearPort out/ds2/armor.tsv
 ds2	23446101	fire-keeper-robe	armor	ds3	68001000	Fire Keeper Robe		GearPort out/ds2/armor.tsv
 ds2	23446102	fire-keeper-gloves	armor	ds3	68002000	Fire Keeper Gloves		GearPort out/ds2/armor.tsv
 ds2	23446103	fire-keeper-skirt	armor	ds3	68003000	Fire Keeper Skirt		GearPort out/ds2/armor.tsv
+ds2	23487100	white-preacher-head	armor	ds3	68500000	White Preacher Head		GearPort out/ds2/armor.tsv
 ds2	23447100	chain-helm-ds3	armor	ds3	70000000	Chain Helm		GearPort out/ds2/armor.tsv
 ds2	23447101	chain-armor-ds3	armor	ds3	70001000	Chain Armor		GearPort out/ds2/armor.tsv
+ds2	23447102	leather-gauntlets-ds3	armor	ds3	70002000	Leather Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23447103	chain-leggings-ds3	armor	ds3	70003000	Chain Leggings		GearPort out/ds2/armor.tsv
 ds2	23448100	nameless-knight-helm	armor	ds3	71000000	Nameless Knight Helm		GearPort out/ds2/armor.tsv
 ds2	23448101	nameless-knight-armor	armor	ds3	71001000	Nameless Knight Armor		GearPort out/ds2/armor.tsv
 ds2	23448102	nameless-knight-gauntlets	armor	ds3	71002000	Nameless Knight Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23448103	nameless-knight-leggings	armor	ds3	71003000	Nameless Knight Leggings		GearPort out/ds2/armor.tsv
+ds2	23488100	elite-knight-helm-ds3	armor	ds3	72000000	Elite Knight Helm		GearPort out/ds2/armor.tsv
+ds2	23488101	elite-knight-armor-ds3	armor	ds3	72001000	Elite Knight Armor		GearPort out/ds2/armor.tsv
+ds2	23488102	elite-knight-gauntlets-ds3	armor	ds3	72002000	Elite Knight Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23488103	elite-knight-leggings-ds3	armor	ds3	72003000	Elite Knight Leggings		GearPort out/ds2/armor.tsv
+ds2	23489100	faraam-helm-ds3	armor	ds3	73000000	Faraam Helm		GearPort out/ds2/armor.tsv
+ds2	23489101	faraam-armor-ds3	armor	ds3	73001000	Faraam Armor		GearPort out/ds2/armor.tsv
+ds2	23489102	faraam-gauntlets-ds3	armor	ds3	73002000	Faraam Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23489103	faraam-boots-ds3	armor	ds3	73003000	Faraam Boots		GearPort out/ds2/armor.tsv
+ds2	23490100	catarina-helm-ds3	armor	ds3	74000000	Catarina Helm		GearPort out/ds2/armor.tsv
+ds2	23490101	catarina-armor-ds3	armor	ds3	74001000	Catarina Armor		GearPort out/ds2/armor.tsv
+ds2	23490102	catarina-gauntlets-ds3	armor	ds3	74002000	Catarina Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23490103	catarina-leggings-ds3	armor	ds3	74003000	Catarina Leggings		GearPort out/ds2/armor.tsv
+ds2	23491100	standard-helm-ds3	armor	ds3	74500000	Standard Helm		GearPort out/ds2/armor.tsv
+ds2	23491101	hard-leather-armor-ds3	armor	ds3	74501000	Hard Leather Armor		GearPort out/ds2/armor.tsv
+ds2	23491102	hard-leather-gauntlets-ds3	armor	ds3	74502000	Hard Leather Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23491103	hard-leather-boots-ds3	armor	ds3	74503000	Hard Leather Boots		GearPort out/ds2/armor.tsv
+ds2	23492100	havels-helm-ds3	armor	ds3	75000000	Havel's Helm		GearPort out/ds2/armor.tsv
+ds2	23492101	havels-armor-ds3	armor	ds3	75001000	Havel's Armor		GearPort out/ds2/armor.tsv
+ds2	23492102	havels-gauntlets-ds3	armor	ds3	75002000	Havel's Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23492103	havels-leggings-ds3	armor	ds3	75003000	Havel's Leggings		GearPort out/ds2/armor.tsv
+ds2	23493100	brigand-hood-ds3	armor	ds3	75500000	Brigand Hood		GearPort out/ds2/armor.tsv
+ds2	23493101	brigand-armor-ds3	armor	ds3	75501000	Brigand Armor		GearPort out/ds2/armor.tsv
+ds2	23493102	brigand-gauntlets-ds3	armor	ds3	75502000	Brigand Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23493103	brigand-trousers-ds3	armor	ds3	75503000	Brigand Trousers		GearPort out/ds2/armor.tsv
 ds2	23449100	phariss-hat-ds3	armor	ds3	76000000	Pharis's Hat		GearPort out/ds2/armor.tsv
+ds2	23449101	leather-armor-ds3	armor	ds3	76001000	Leather Armor		GearPort out/ds2/armor.tsv
+ds2	23449102	leather-gloves-ds3	armor	ds3	76002000	Leather Gloves		GearPort out/ds2/armor.tsv
+ds2	23449103	leather-boots-ds3	armor	ds3	76003000	Leather Boots		GearPort out/ds2/armor.tsv
 ds2	23450100	ragged-mask	armor	ds3	76500000	Ragged Mask		GearPort out/ds2/armor.tsv
 ds2	23450101	masters-attire	armor	ds3	76501000	Master's Attire		GearPort out/ds2/armor.tsv
 ds2	23450102	masters-gloves	armor	ds3	76502000	Master's Gloves		GearPort out/ds2/armor.tsv
@@ -1505,6 +1630,11 @@ ds2	23452100	conjurator-hood	armor	ds3	77500000	Conjurator Hood		GearPort out/ds
 ds2	23452101	conjurator-robe	armor	ds3	77501000	Conjurator Robe		GearPort out/ds2/armor.tsv
 ds2	23452102	conjurator-manchettes	armor	ds3	77502000	Conjurator Manchettes		GearPort out/ds2/armor.tsv
 ds2	23452103	conjurator-boots	armor	ds3	77503000	Conjurator Boots		GearPort out/ds2/armor.tsv
+ds2	23494101	black-leather-armor-ds3	armor	ds3	78001000	Black Leather Armor		GearPort out/ds2/armor.tsv
+ds2	23494102	black-leather-gloves-ds3	armor	ds3	78002000	Black Leather Gloves		GearPort out/ds2/armor.tsv
+ds2	23494103	black-leather-boots-ds3	armor	ds3	78003000	Black Leather Boots		GearPort out/ds2/armor.tsv
+ds2	23495100	symbol-of-avarice-ds3	armor	ds3	78500000	Symbol of Avarice		GearPort out/ds2/armor.tsv
+ds2	23453100	creightons-steel-mask-ds3	armor	ds3	79000000	Creighton's Steel Mask		GearPort out/ds2/armor.tsv
 ds2	23453101	mirrah-chain-mail	armor	ds3	79001000	Mirrah Chain Mail		GearPort out/ds2/armor.tsv
 ds2	23453102	mirrah-chain-gloves	armor	ds3	79002000	Mirrah Chain Gloves		GearPort out/ds2/armor.tsv
 ds2	23453103	mirrah-chain-leggings	armor	ds3	79003000	Mirrah Chain Leggings		GearPort out/ds2/armor.tsv
@@ -1512,23 +1642,45 @@ ds2	23454100	maiden-hood-ds3	armor	ds3	79500000	Maiden Hood		GearPort out/ds2/ar
 ds2	23454101	maiden-robe-ds3	armor	ds3	79501000	Maiden Robe		GearPort out/ds2/armor.tsv
 ds2	23454102	maiden-gloves-ds3	armor	ds3	79502000	Maiden Gloves		GearPort out/ds2/armor.tsv
 ds2	23454103	maiden-skirt-ds3	armor	ds3	79503000	Maiden Skirt		GearPort out/ds2/armor.tsv
+ds2	23496100	alva-helm-ds3	armor	ds3	80000000	Alva Helm		GearPort out/ds2/armor.tsv
+ds2	23496101	alva-armor-ds3	armor	ds3	80001000	Alva Armor		GearPort out/ds2/armor.tsv
+ds2	23496102	alva-gauntlets-ds3	armor	ds3	80002000	Alva Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23496103	alva-leggings-ds3	armor	ds3	80003000	Alva Leggings		GearPort out/ds2/armor.tsv
+ds2	23497100	ruin-helm-ds3	armor	ds3	80500000	Ruin Helm		GearPort out/ds2/armor.tsv
+ds2	23497101	ruin-armor-ds3	armor	ds3	80501000	Ruin Armor		GearPort out/ds2/armor.tsv
+ds2	23497102	ruin-gauntlets-ds3	armor	ds3	80502000	Ruin Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23497103	ruin-leggings-ds3	armor	ds3	80503000	Ruin Leggings		GearPort out/ds2/armor.tsv
+ds2	23455100	shadow-mask-ds3	armor	ds3	81000000	Shadow Mask		GearPort out/ds2/armor.tsv
 ds2	23455101	shadow-garb-ds3	armor	ds3	81001000	Shadow Garb		GearPort out/ds2/armor.tsv
+ds2	23455102	shadow-gauntlets-ds3	armor	ds3	81002000	Shadow Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23455103	shadow-leggings-ds3	armor	ds3	81003000	Shadow Leggings		GearPort out/ds2/armor.tsv
+ds2	23498100	desert-pyromancer-hood	armor	ds3	81500000	Desert Pyromancer Hood		GearPort out/ds2/armor.tsv
+ds2	23498101	desert-pyromancer-garb	armor	ds3	81501000	Desert Pyromancer Garb		GearPort out/ds2/armor.tsv
+ds2	23498102	desert-pyromancer-gloves	armor	ds3	81502000	Desert Pyromancer Gloves		GearPort out/ds2/armor.tsv
+ds2	23498103	desert-pyromancer-skirt	armor	ds3	81503000	Desert Pyromancer Skirt		GearPort out/ds2/armor.tsv
 ds2	23456100	eastern-helm-ds3	armor	ds3	82000000	Eastern Helm		GearPort out/ds2/armor.tsv
 ds2	23456101	eastern-armor-ds3	armor	ds3	82001000	Eastern Armor		GearPort out/ds2/armor.tsv
 ds2	23456102	eastern-gauntlets-ds3	armor	ds3	82002000	Eastern Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23456103	eastern-leggings-ds3	armor	ds3	82003000	Eastern Leggings		GearPort out/ds2/armor.tsv
+ds2	23499100	black-witch-hat-ds3	armor	ds3	82500000	Black Witch Hat		GearPort out/ds2/armor.tsv
+ds2	23499101	black-witch-garb	armor	ds3	82501000	Black Witch Garb		GearPort out/ds2/armor.tsv
+ds2	23499102	black-witch-wrappings	armor	ds3	82502000	Black Witch Wrappings		GearPort out/ds2/armor.tsv
+ds2	23499103	black-witch-trousers-ds3	armor	ds3	82503000	Black Witch Trousers		GearPort out/ds2/armor.tsv
 ds2	23457100	helm-of-favor-ds3	armor	ds3	83000000	Helm of Favor		GearPort out/ds2/armor.tsv
 ds2	23457101	embraced-armor-of-favor-ds3	armor	ds3	83001000	Embraced Armor of Favor		GearPort out/ds2/armor.tsv
 ds2	23457102	gauntlets-of-favor-ds3	armor	ds3	83002000	Gauntlets of Favor		GearPort out/ds2/armor.tsv
 ds2	23457103	leggings-of-favor-ds3	armor	ds3	83003000	Leggings of Favor		GearPort out/ds2/armor.tsv
+ds2	23500100	black-witch-veil-ds3	armor	ds3	83500000	Black Witch Veil		GearPort out/ds2/armor.tsv
 ds2	23458100	brass-helm-ds3	armor	ds3	84000000	Brass Helm		GearPort out/ds2/armor.tsv
 ds2	23458101	brass-armor-ds3	armor	ds3	84001000	Brass Armor		GearPort out/ds2/armor.tsv
 ds2	23458102	brass-gauntlets-ds3	armor	ds3	84002000	Brass Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23458103	brass-leggings-ds3	armor	ds3	84003000	Brass Leggings		GearPort out/ds2/armor.tsv
+ds2	23501100	blindfold-mask	armor	ds3	84500000	Blindfold Mask		GearPort out/ds2/armor.tsv
 ds2	23459100	silver-knight-helm-ds3	armor	ds3	85000000	Silver Knight Helm		GearPort out/ds2/armor.tsv
 ds2	23459101	silver-knight-armor-ds3	armor	ds3	85001000	Silver Knight Armor		GearPort out/ds2/armor.tsv
 ds2	23459102	silver-knight-gauntlets-ds3	armor	ds3	85002000	Silver Knight Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23459103	silver-knight-leggings-ds3	armor	ds3	85003000	Silver Knight Leggings		GearPort out/ds2/armor.tsv
+ds2	23460100	lucatiels-mask-ds3	armor	ds3	86000000	Lucatiel's Mask		GearPort out/ds2/armor.tsv
 ds2	23460101	mirrah-vest	armor	ds3	86001000	Mirrah Vest		GearPort out/ds2/armor.tsv
 ds2	23460102	mirrah-gloves	armor	ds3	86002000	Mirrah Gloves		GearPort out/ds2/armor.tsv
 ds2	23460103	mirrah-trousers	armor	ds3	86003000	Mirrah Trousers		GearPort out/ds2/armor.tsv
@@ -1536,6 +1688,10 @@ ds2	23461100	iron-helm-ds3	armor	ds3	87000000	Iron Helm		GearPort out/ds2/armor.
 ds2	23461101	armor-of-the-sun-ds3	armor	ds3	87001000	Armor of the Sun		GearPort out/ds2/armor.tsv
 ds2	23461102	iron-bracelets	armor	ds3	87002000	Iron Bracelets		GearPort out/ds2/armor.tsv
 ds2	23461103	iron-leggings-ds3	armor	ds3	87003000	Iron Leggings		GearPort out/ds2/armor.tsv
+ds2	23502100	drakeblood-helm-ds3	armor	ds3	88000000	Drakeblood Helm		GearPort out/ds2/armor.tsv
+ds2	23502101	drakeblood-armor-ds3	armor	ds3	88001000	Drakeblood Armor		GearPort out/ds2/armor.tsv
+ds2	23502102	drakeblood-gauntlets-ds3	armor	ds3	88002000	Drakeblood Gauntlets		GearPort out/ds2/armor.tsv
+ds2	23502103	drakeblood-leggings-ds3	armor	ds3	88003000	Drakeblood Leggings		GearPort out/ds2/armor.tsv
 ds2	23462101	drang-armor	armor	ds3	89001000	Drang Armor		GearPort out/ds2/armor.tsv
 ds2	23462102	drang-gauntlets	armor	ds3	89002000	Drang Gauntlets		GearPort out/ds2/armor.tsv
 ds2	23462103	drang-shoes	armor	ds3	89003000	Drang Shoes		GearPort out/ds2/armor.tsv

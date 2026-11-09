@@ -1,5 +1,5 @@
 # DS2 SotFS weapon maximum reinforcement: ItemParam id -> WeaponParam.weaponReinforceId -> WeaponReinforceParam.maxLevel,
-# read from the Collection DS2 pack regulation (install1, sha256 69E6A280A64FD0F7..., 2026-11-09)
+# read from the Collection DS2 pack regulation (C:\Modding\Ds2Collection\pack, sha256 F447A32EEAD02CB1..., 2026-11-09)
 # with vanilla, GearPort and the Collection's DS1 ports (Lordran.Tools collection-ds2-weapon-max). Used by ItemCatalogBuilder for ds2_max
 # (basis "param") and by Ds2SaveWriter (an upgrade above it is refused: +10 on a +5 weapon crashed DS2 on load).
 ds2_id	max_level
@@ -450,6 +450,36 @@ ds2_id	max_level
 9188000	5
 9189000	10
 9190000	10
+9191000	10
+9192000	10
+9193000	10
+9194000	10
+9195000	10
+9196000	10
+9197000	10
+9198000	5
+9199000	5
+9200000	10
+9201000	10
+9202000	10
+9203000	10
+9204000	10
+9205000	10
+9206000	10
+9207000	5
+9208000	5
+9209000	10
+9210000	10
+9211000	10
+9212000	10
+9213000	10
+9214000	10
+9215000	10
+9216000	10
+9217000	10
+9218000	10
+9219000	10
+9220000	10
 11000000	10
 11005000	10
 11010000	10
@@ -582,5 +612,10 @@ ds2_id	max_level
 19055000	10
 19056000	10
 19057000	10
+19058000	5
+19059000	10
+19060000	10
+19061000	5
+19062000	10
 900008182	10
 900008183	10
