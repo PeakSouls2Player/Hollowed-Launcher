@@ -122,6 +122,8 @@ public partial class PerfProbe : Node
     static double _openAt = -1, _receivedAt = -1, _firstDrawAt, _lastDraw, _settledAt;
     static readonly List<(double At, double Dt)> OpenFrames = [];
     static bool _hooked;
+    static int _processSeen, _preSeen;
+    static double _preAt;
     const double OpenWindowMs = 3000;
 
     static double NowMs => Time.GetTicksUsec() / 1000.0;
@@ -145,6 +147,7 @@ public partial class PerfProbe : Node
         _opens++;
         _openAt = NowMs;
         _firstDrawAt = _settledAt = 0;
+        _processSeen = _preSeen = 0;
         _lastDraw = _openAt;
         OpenFrames.Clear();
         double queued = _receivedAt >= 0 ? _openAt - _receivedAt : -1;
@@ -164,6 +167,21 @@ public partial class PerfProbe : Node
     {
         if (_hooked) return;
         _hooked = true;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var root = tree.Root.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(root, true);
+        // Where the time to the first frame goes: the process steps before it, and when its draw starts.
+        tree.ProcessFrame += () =>
+        {
+            if (_openAt < 0 || _firstDrawAt > 0 || _processSeen++ >= 6) return;
+            Note($"overlay open #{_opens} process frame {_processSeen} (process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} ms)", NowMs - _openAt);
+        };
+        RenderingServer.FramePreDraw += () =>
+        {
+            if (_openAt < 0 || _firstDrawAt > 0 || _preSeen++ >= 3) return;
+            _preAt = NowMs;
+            Note($"overlay open #{_opens} draw {_preSeen} starts", _preAt - _openAt);
+        };
         RenderingServer.FramePostDraw += () =>
         {
             if (_openAt < 0) return;
@@ -171,7 +189,10 @@ public partial class PerfProbe : Node
             if (_firstDrawAt == 0)
             {
                 _firstDrawAt = now - _openAt;
-                Note($"overlay open #{_opens} first launcher frame drawn", _firstDrawAt);
+                var subs = tree.Root.FindChildren("*", nameof(SubViewport), true, false).OfType<SubViewport>()
+                    .Where(s => s.RenderTargetUpdateMode != SubViewport.UpdateMode.Disabled && (s.GetParent() as CanvasItem)?.IsVisibleInTree() != false)
+                    .Select(s => $"{s.GetParent()?.Name}/{s.Name}:{s.RenderTargetUpdateMode}:{s.Size.X}x{s.Size.Y}");
+                Note($"overlay open #{_opens} first launcher frame drawn (draw took {now - _preAt:F1} ms, root gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(root):F1} ms; views {string.Join(",", subs)})", _firstDrawAt);
             }
             OpenFrames.Add((now - _openAt, now - _lastDraw));
             _lastDraw = now;

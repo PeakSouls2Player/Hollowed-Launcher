@@ -75,7 +75,8 @@ public partial class LauncherRoot
         GetTree().Root.PropagateNotification((int)NotificationApplicationFocusOut);
         GetTree().CreateTimer(0.1).Timeout += () =>
         {
-            if (!_inGame) RenderingServer.RenderLoopEnabled = false;
+            // DSC_OVERLAY_PREVIEW_KEEPRENDER=1: keep drawing (to tell the cost of turning the render loop back on).
+            if (!_inGame && System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW_KEEPRENDER") != "1") RenderingServer.RenderLoopEnabled = false;
         };
     }
 
