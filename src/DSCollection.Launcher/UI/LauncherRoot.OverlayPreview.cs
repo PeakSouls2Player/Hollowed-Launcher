@@ -39,8 +39,27 @@ public partial class LauncherRoot
         };
     }
 
+    int _previewOpens;
+
     void PreviewOpen()
     {
+        int n = ++_previewOpens;
+        // DSC_OVERLAY_PREVIEW_PAGES=Character,Codex,...: each open on the next page (pages out of view while the look changed).
+        if (System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW_PAGES") is { Length: > 0 } pages)
+        {
+            var list = pages.Split(',');
+            _inGamePage = list[(n - 1) % list.Length];
+        }
+        // DSC_OVERLAY_PREVIEW_SHOTS=<dir>: the launcher 0.8 s after each open (the drop and fade long done).
+        if (System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW_SHOTS") is { Length: > 0 } shots)
+        {
+            string page = _inGamePage;
+            GetTree().CreateTimer(0.8).Timeout += () =>
+            {
+                Directory.CreateDirectory(shots);
+                GetViewport().GetTexture().GetImage().SavePng(Path.Combine(shots, $"open-{n:00}-{page}.png"));
+            };
+        }
         PerfProbe.OverlayOpening(_previewEmbed ? "preview embedded" : "preview window");
         _previewFramesWanted = true;
         if (_previewEmbed)
