@@ -152,6 +152,7 @@ public partial class PerfProbe : Node
         OpenFrames.Clear();
         double queued = _receivedAt >= 0 ? _openAt - _receivedAt : -1;
         _receivedAt = -1;
+        PerfSampler.Start("overlay");
         Note($"overlay open #{_opens} ({how}) start epoch_ms={EpochMs} pipe_to_main_ms={queued:F1}", 0);
     }
 
@@ -160,6 +161,7 @@ public partial class PerfProbe : Node
     {
         if (!OverlayMode || _openAt < 0 || _settledAt > 0) return;
         _settledAt = NowMs - _openAt;
+        PerfSampler.Stop($"overlay open #{_opens} to settled");
         Note($"overlay open #{_opens} chrome settled", _settledAt);
     }
 
@@ -189,6 +191,7 @@ public partial class PerfProbe : Node
             if (_firstDrawAt == 0)
             {
                 _firstDrawAt = now - _openAt;
+                PerfSampler.Stop($"overlay open #{_opens} to its first frame");
                 var subs = tree.Root.FindChildren("*", nameof(SubViewport), true, false).OfType<SubViewport>()
                     .Where(s => s.RenderTargetUpdateMode != SubViewport.UpdateMode.Disabled && (s.GetParent() as CanvasItem)?.IsVisibleInTree() != false)
                     .Select(s => $"{s.GetParent()?.Name}/{s.Name}:{s.RenderTargetUpdateMode}:{s.Size.X}x{s.Size.Y}");
