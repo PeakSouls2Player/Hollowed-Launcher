@@ -114,6 +114,126 @@ public partial class PerfProbe : Node
         if (sw.Elapsed.TotalMilliseconds >= minMs) Note(what, sw.Elapsed.TotalMilliseconds);
     }
 
+    // ---- The launcher coming up over a game (DSC_PERF_OVERLAY=1): no tour, every open is timed and the report written. ----
+
+    /// <summary>DSC_PERF_OVERLAY=1: time each time the launcher comes up over a game; the launcher keeps running.</summary>
+    public static bool OverlayMode => Enabled && System.Environment.GetEnvironmentVariable("DSC_PERF_OVERLAY") == "1";
+    static int _opens;
+    static double _openAt = -1, _receivedAt = -1, _firstDrawAt, _lastDraw, _settledAt;
+    static readonly List<(double At, double Dt)> OpenFrames = [];
+    static bool _hooked;
+    static int _processSeen, _preSeen;
+    static double _preAt;
+    const double OpenWindowMs = 3000;
+
+    static double NowMs => Time.GetTicksUsec() / 1000.0;
+    static long EpochMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    /// <summary>The pipe thread got the game's request (any thread).</summary>
+    public static void OverlayReceived()
+    {
+        if (!OverlayMode) return;
+        _receivedAt = NowMs;
+        Note($"overlay: request received on the pipe thread epoch_ms={EpochMs}", 0);
+    }
+
+    /// <summary>The main thread starts bringing the launcher up over the game.</summary>
+    public static void OverlayOpening(string how)
+    {
+        if (!OverlayMode) return;
+        Hook();
+        // Closed again before its window ended: its summary first.
+        if (_openAt >= 0) Summarize("closed early");
+        _opens++;
+        _openAt = NowMs;
+        _firstDrawAt = _settledAt = 0;
+        _processSeen = _preSeen = 0;
+        _lastDraw = _openAt;
+        OpenFrames.Clear();
+        double queued = _receivedAt >= 0 ? _openAt - _receivedAt : -1;
+        _receivedAt = -1;
+        PerfSampler.Start("overlay");
+        Note($"overlay open #{_opens} ({how}) start epoch_ms={EpochMs} pipe_to_main_ms={queued:F1}", 0);
+    }
+
+    /// <summary>The pages' drop and fade finished.</summary>
+    public static void OverlaySettled()
+    {
+        if (!OverlayMode || _openAt < 0 || _settledAt > 0) return;
+        _settledAt = NowMs - _openAt;
+        PerfSampler.Stop($"overlay open #{_opens} to settled");
+        Note($"overlay open #{_opens} chrome settled", _settledAt);
+    }
+
+    static void Hook()
+    {
+        if (_hooked) return;
+        _hooked = true;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var root = tree.Root.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(root, true);
+        // Where the time to the first frame goes: the process steps before it, and when its draw starts.
+        tree.ProcessFrame += () =>
+        {
+            if (_openAt < 0 || _firstDrawAt > 0 || _processSeen++ >= 6) return;
+            Note($"overlay open #{_opens} process frame {_processSeen} (process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} ms)", NowMs - _openAt);
+        };
+        RenderingServer.FramePreDraw += () =>
+        {
+            if (_openAt < 0 || _firstDrawAt > 0 || _preSeen++ >= 3) return;
+            _preAt = NowMs;
+            Note($"overlay open #{_opens} draw {_preSeen} starts", _preAt - _openAt);
+        };
+        RenderingServer.FramePostDraw += () =>
+        {
+            if (_openAt < 0) return;
+            double now = NowMs;
+            if (_firstDrawAt == 0)
+            {
+                _firstDrawAt = now - _openAt;
+                PerfSampler.Stop($"overlay open #{_opens} to its first frame");
+                var subs = tree.Root.FindChildren("*", nameof(SubViewport), true, false).OfType<SubViewport>()
+                    .Where(s => s.RenderTargetUpdateMode != SubViewport.UpdateMode.Disabled && (s.GetParent() as CanvasItem)?.IsVisibleInTree() != false)
+                    .Select(s => $"{s.GetParent()?.Name}/{s.Name}:{s.RenderTargetUpdateMode}:{s.Size.X}x{s.Size.Y}");
+                Note($"overlay open #{_opens} first launcher frame drawn (draw took {now - _preAt:F1} ms, root gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(root):F1} ms; views {string.Join(",", subs)})", _firstDrawAt);
+            }
+            OpenFrames.Add((now - _openAt, now - _lastDraw));
+            _lastDraw = now;
+            if (now - _openAt >= OpenWindowMs) Summarize("3 s");
+        };
+    }
+
+    /// <summary>Back to the game: the open's summary now (the launcher stops drawing soon after).</summary>
+    public static void OverlayClosing()
+    {
+        if (!OverlayMode) return;
+        Note($"overlay open #{_opens} closing epoch_ms={EpochMs}", _openAt >= 0 ? NowMs - _openAt : 0);
+        if (_openAt >= 0) Summarize("closed");
+    }
+
+    static void Summarize(string why)
+    {
+        // The open's summary: the first second frame by frame, then the whole window's frame times.
+        var early = string.Join(" ", OpenFrames.Where(f => f.At < 1000).Select(f => string.Create(CultureInfo.InvariantCulture, $"{f.At:F0}:{f.Dt:F1}")));
+        var dts = OpenFrames.Skip(1).Select(f => f.Dt).OrderBy(x => x).ToList();
+        double p95 = dts.Count == 0 ? 0 : dts[Math.Min(dts.Count - 1, (int)(dts.Count * 0.95))];
+        int over25 = dts.Count(d => d > 25), over50 = dts.Count(d => d > 50);
+        lock (Report) Report.Append(CultureInfo.InvariantCulture,
+            $"overlay\t#{_opens}\tfirst_draw_ms={_firstDrawAt:F1}\tsettled_ms={_settledAt:F1}\tframes={OpenFrames.Count}\tmean_ms={(dts.Count > 0 ? dts.Average() : 0):F2}" +
+            $"\tp95_ms={p95:F1}\tmax_ms={(dts.Count > 0 ? dts[^1] : 0):F1}\tover25={over25}\tover50={over50}\tsummary_at={why}\tearly={early}\n");
+        _openAt = -1;
+        WriteReport();
+    }
+
+    /// <summary>Writes the report so far (the overlay mode never quits the launcher).</summary>
+    public static void WriteReport()
+    {
+        if (!Enabled) return;
+        string text;
+        lock (Report) text = Report.ToString();
+        try { System.IO.File.WriteAllText(LogPath!, text); } catch (System.IO.IOException ex) { GD.PushWarning($"Perf: {ex.Message}"); }
+    }
+
     public System.Action<string>? GoToPage;
     public string[] Pages = [];
     int _frames;
@@ -131,6 +251,12 @@ public partial class PerfProbe : Node
     {
         ProcessMode = ProcessModeEnum.Always;
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        if (OverlayMode)
+        {
+            // Only the opens are measured (OverlayOpening); the run ends when its driver says so.
+            _done = true;
+            return;
+        }
         if (System.Environment.GetEnvironmentVariable("DSC_PERF_STEADY") == "1")
         {
             // Steady state: every page idle with the focus, then without it (the launcher's own background pacing),

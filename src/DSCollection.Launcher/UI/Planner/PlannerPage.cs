@@ -136,7 +136,14 @@ public partial class PlannerPage : Control
             _twoHand.SetPressedNoSignal(_plan.TwoHand);
             Rebuild();
         };
+        VisibilityChanged += () =>
+        {
+            if (_rosterStale && IsVisibleInTree()) Rebuild();
+        };
     }
+
+    // The roster changed while the planner was out of view (OnRosterChanged).
+    bool _rosterStale;
 
     public override void _ExitTree()
     {
@@ -425,7 +432,14 @@ public partial class PlannerPage : Control
                 catch (ArgumentException) { /* unknown class: keep Deprived */ }
             }
         }
-        if (IsInsideTree() && _worlds != null) Rebuild();
+        // Out of view (another page is up, or the Codex's Builds tab is not): rebuilt when it comes into view. The roster
+        // reads again whenever the window comes back (the game behind wrote its save), and the two planners' rebuilds
+        // landed while the launcher's pages were coming up over the game.
+        if (IsInsideTree() && _worlds != null)
+        {
+            if (IsVisibleInTree()) Rebuild();
+            else _rosterStale = true;
+        }
     }
 
     void FromCharacter()
@@ -497,6 +511,7 @@ public partial class PlannerPage : Control
     void Rebuild()
     {
         if (_worlds == null) return;
+        _rosterStale = false;
         foreach (var (s, label) in _statValues)
         {
             int p = _plan.Points[s], now = _current?[s] ?? 0;

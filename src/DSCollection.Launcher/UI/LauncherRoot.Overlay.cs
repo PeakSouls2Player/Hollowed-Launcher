@@ -149,7 +149,11 @@ public partial class LauncherRoot
             // One host for the pipe (it is single-instance). While dsc boot --overlay's test host has it, this one
             // waits and takes it over when that one exits.
             _overlay = new OverlayHost { AdvertiseLauncherOverlay = true };
-            _overlay.Received += e => Callable.From(() => OnOverlayEvent(e)).CallDeferred();
+            _overlay.Received += e =>
+            {
+                if (e is OverlayEvent.LauncherOverlayRequested) PerfProbe.OverlayReceived();
+                Callable.From(() => OnOverlayEvent(e)).CallDeferred();
+            };
             // The lit bonfires of all three games for the game's own travel list (LauncherRoot.CrossTravel.cs).
             WireDestinations();
             _overlay.Start();
@@ -168,7 +172,16 @@ public partial class LauncherRoot
         }
 
         // DSC_OVERLAY_PREVIEW=1 shows the in-game state without a game (for screenshots): over the current window.
-        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW") == "1")
+        // DSC_OVERLAY_PREVIEW=embed: as with Play inside the launcher (the launcher stops drawing while the "game" is shown).
+        // DSC_OVERLAY_PREVIEW_CYCLES=n: come up and go away n times (perf runs, LauncherRoot.OverlayPreview.cs).
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW") is "1" or "embed"
+            && int.TryParse(System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW_CYCLES"), out int cycles) && cycles > 0)
+        {
+            _overlayPreview = true;
+            _previewEmbed = System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW") == "embed";
+            PreviewCycles(cycles);
+        }
+        else if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_OVERLAY_PREVIEW") == "1")
         {
             _overlayPreview = true;
             GetTree().CreateTimer(1.5).Timeout += () =>
@@ -193,6 +206,7 @@ public partial class LauncherRoot
                 break;
             case OverlayEvent.LauncherOverlayRequested request:
                 GD.Print($"Overlay: the game asks for the launcher ({request.Width}x{request.Height}, embedded: {Embedded}, in game: {_inGame})");
+                PerfProbe.OverlayOpening(Embedded ? "embedded" : "window over the game");
                 ShowOverGame(request);
                 break;
             case OverlayEvent.PanelChanged { Open: false }:
@@ -319,16 +333,19 @@ public partial class LauncherRoot
         _inGame = true;
         _overGameAt = Time.GetTicksMsec();
 
-        if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Windowed)
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-        DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.Borderless, true);
-        DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, true);
-        DisplayServer.WindowSetPosition(new Vector2I(at.X, at.Y));
-        DisplayServer.WindowSetSize(new Vector2I(at.Width, at.Height));
-        DisplayServer.WindowMoveToForeground();
-        GetWindow().GrabFocus();
+        PerfProbe.Timed("overlay: window over the game", () =>
+        {
+            if (DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Windowed)
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.Borderless, true);
+            DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, true);
+            DisplayServer.WindowSetPosition(new Vector2I(at.X, at.Y));
+            DisplayServer.WindowSetSize(new Vector2I(at.Width, at.Height));
+            DisplayServer.WindowMoveToForeground();
+            GetWindow().GrabFocus();
+        });
 
-        SetInGameLook(true);
+        PerfProbe.Timed("overlay: in-game look", () => SetInGameLook(true));
         // As inside the launcher (ShowLauncherOverEmbedded): a short drop and a fade, an overlay rather than a curtain.
         _chrome.Position = new Vector2(_chrome.Position.X, _ui.ReduceMotion ? 0 : -24);
         _chrome.Modulate = new Color(1, 1, 1, 0);
@@ -336,6 +353,7 @@ public partial class LauncherRoot
         var tween = _chromeTween = CreateTween().SetParallel();
         tween.TweenProperty(_chrome, "position:y", 0f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         tween.TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
+        if (PerfProbe.OverlayMode) tween.Finished += PerfProbe.OverlaySettled;
     }
 
     /// <summary>Back to game: let the game take the foreground, tell the DLL, put the window back and get out of the way.</summary>
@@ -374,6 +392,7 @@ public partial class LauncherRoot
             BackToEmbeddedGame(tellGame: false);
             return;
         }
+        PerfProbe.OverlayClosing();
         _inGame = false;
         SetInGameLook(false);
 
@@ -407,16 +426,16 @@ public partial class LauncherRoot
         var game = on ? OverlayGame() : null;
         if (game is Game g && g != _world)
         {
-            SetWorld(g);
+            PerfProbe.Timed("overlay look: SetWorld", () => SetWorld(g));
             // The page already up (opened before the game asked) follows the world too.
-            if (_page >= 0) ShowWorldOn(_pages[_page]);
+            if (_page >= 0) PerfProbe.Timed("overlay look: ShowWorldOn", () => ShowWorldOn(_pages[_page]));
         }
         var shown = game ?? _world;
-        _nav.SetInGame(on, BarName(shown), WorldStyle.For(shown).Glow);
-        _home.InGame = on;
+        PerfProbe.Timed("overlay look: nav", () => _nav.SetInGame(on, BarName(shown), WorldStyle.For(shown).Glow));
+        PerfProbe.Timed("overlay look: home", () => _home.InGame = on);
         _backToGame.Visible = on;
         foreach (var cover in _inGameCovers) cover.Visible = on;
-        if (_settingsPage != null) _settingsPage.InGame = on;
+        if (_settingsPage != null) PerfProbe.Timed("overlay look: settings", () => _settingsPage.InGame = on);
         // An overlay over the running game (Steam / Discord style): the live game picture is the only background, sharp
         // under a heavy plain tint. No world backdrop (art, video, embers), no Home hub render, translucent panels.
         // The launcher's music is already out for the whole game (AudioDirector.SetGameActive): opening or closing
@@ -430,8 +449,10 @@ public partial class LauncherRoot
         // Inside the launcher the hub comes back once the pages have slid away (BackToEmbeddedGame).
         else if (!Embedded)
             foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = true;
-        if (on) PutRecapAside();
-        LauncherTheme.SetOverlayLook(Theme, on);
+        if (on) PerfProbe.Timed("overlay look: recap", PutRecapAside);
+        // DSC_PERF_SKIP_OVERLAY_LOOK=1 (perf runs only): without the panels' see-through look, to time what it costs.
+        if (!(PerfProbe.Enabled && System.Environment.GetEnvironmentVariable("DSC_PERF_SKIP_OVERLAY_LOOK") == "1"))
+            PerfProbe.Timed("overlay look: theme", () => LauncherTheme.SetOverlayLook(Theme, on, this));
         if (on) SelfTestShot();
         _gameVeil.Visible = true;
         var tween = CreateTween();
@@ -439,8 +460,8 @@ public partial class LauncherRoot
         if (!on) tween.TweenCallback(Callable.From(() => _gameVeil.Visible = _inGame));
         // Over the game there is no Home: the launcher opens where the player left it (a preview stays on DSC_PAGE for
         // screenshots). Back on the launcher it rests on Home again, as before the game.
-        if (on && !(_overlayPreview && System.Environment.GetEnvironmentVariable("DSC_PAGE") is { Length: > 0 })) GoToPage(_inGamePage);
-        if (!on && _page > 0) GoTo(0, instant: true);
+        if (on && !(_overlayPreview && System.Environment.GetEnvironmentVariable("DSC_PAGE") is { Length: > 0 })) PerfProbe.Timed($"overlay look: page {_inGamePage}", () => GoToPage(_inGamePage));
+        if (!on && _page > 0) PerfProbe.Timed("overlay look: back to Home", () => GoTo(0, instant: true));
     }
 
     /// <summary>The running game's name as the top bar has room for it.</summary>

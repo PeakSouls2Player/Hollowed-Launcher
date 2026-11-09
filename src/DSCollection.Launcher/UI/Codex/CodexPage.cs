@@ -139,12 +139,16 @@ public partial class CodexPage : Control
             if (!IsVisibleInTree()) return;
             if (_viewsPending) FillViews();
             EnsureLoaded();
+            if (_rosterStale) OnRosterChanged();
         };
         ShowTab(0);
         SelectWorldButton();
     }
 
     public override void _ExitTree() => _roster.Changed -= OnRosterChanged;
+
+    // The roster changed while the Codex was out of view (OnRosterChanged).
+    bool _rosterStale;
 
     internal CodexData? Data => _data;
     internal Game? World => _game;
@@ -448,6 +452,14 @@ public partial class CodexPage : Control
     void OnRosterChanged()
     {
         if (_data == null) return;
+        // Out of view: rebuilt as it comes into view. The roster reads again whenever the window comes back (the game
+        // behind wrote its save), and this rebuild (20-90 ms) landed while the pages were coming up over the game.
+        if (!IsVisibleInTree())
+        {
+            _rosterStale = true;
+            return;
+        }
+        _rosterStale = false;
         _lore.Rebuild(Codex());
         Refresh();
     }

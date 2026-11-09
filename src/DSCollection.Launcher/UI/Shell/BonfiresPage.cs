@@ -74,7 +74,7 @@ public partial class BonfiresPage : Control
     /// <summary>Follows the world chosen on Home, like BossesPage (null = all worlds).</summary>
     public void Show(Game? game)
     {
-        if (_game == game && _ledger != null && _ledger.GetChildCount() > 0) return;
+        if (_game == game && _ledger != null && _ledger.GetChildCount() > 0 && !_rosterStale) return;
         _game = game;
         MarkWorldTab();
         Rebuild();
@@ -96,13 +96,28 @@ public partial class BonfiresPage : Control
         body.AddChild(BuildLedger());
         body.AddChild(BuildShowcase());
 
-        if (_roster != null) _roster.Changed += Rebuild;
+        if (_roster != null) _roster.Changed += OnRosterChanged;
+        // Changed while out of view: rebuilt as it comes into view.
+        VisibilityChanged += () =>
+        {
+            if (_rosterStale && IsVisibleInTree()) Rebuild();
+        };
         Rebuild();
+    }
+
+    // The roster changed while the page was out of view. It reads again whenever the window comes back (the game behind
+    // wrote its save): rebuilding a hidden ledger then landed while the pages were coming up over the game.
+    bool _rosterStale;
+
+    void OnRosterChanged()
+    {
+        if (IsVisibleInTree()) Rebuild();
+        else _rosterStale = true;
     }
 
     public override void _ExitTree()
     {
-        if (_roster != null) _roster.Changed -= Rebuild;
+        if (_roster != null) _roster.Changed -= OnRosterChanged;
     }
 
     DSCollection.Launcher.Model.Saves.LoadedCharacter? Character(Game g) => _roster?.Of(g);
@@ -207,6 +222,7 @@ public partial class BonfiresPage : Control
     void Rebuild()
     {
         if (_ledger == null) return;
+        _rosterStale = false;
         bool hadFocus = _rows.Values.Any(r => IsInstanceValid(r) && r.HasFocus());
         _ledger.QueueFreeChildren();
         _rows.Clear();

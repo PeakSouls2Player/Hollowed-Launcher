@@ -165,6 +165,14 @@ public sealed class GameWindowHost
     /// </summary>
     public bool TryReadFrame(ref byte[] pixels, out int width, out int height, out bool rgba)
     {
+        // The launcher reads on a worker thread (LiveFrameWorker) while the main thread may close the mapping.
+        lock (_frameLock) return TryReadFrameLocked(ref pixels, out width, out height, out rgba);
+    }
+
+    readonly object _frameLock = new();
+
+    bool TryReadFrameLocked(ref byte[] pixels, out int width, out int height, out bool rgba)
+    {
         width = height = 0;
         rgba = false;
         try
@@ -196,11 +204,14 @@ public sealed class GameWindowHost
 
     public void CloseFrame()
     {
-        _frameView?.Dispose();
-        _frameMap?.Dispose();
-        _frameView = null;
-        _frameMap = null;
-        _lastSeq = 0;
+        lock (_frameLock)
+        {
+            _frameView?.Dispose();
+            _frameMap?.Dispose();
+            _frameView = null;
+            _frameMap = null;
+            _lastSeq = 0;
+        }
     }
 
     // ---- Win32 ----

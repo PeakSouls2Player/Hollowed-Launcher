@@ -1150,6 +1150,7 @@ public partial class LauncherRoot : Control
             return;
         }
         // Back from a game: the saves may have changed.
+        if (what == NotificationApplicationFocusIn) PerfProbe.Note($"application focus in (in game: {_inGame})", 0);
         if (what == NotificationApplicationFocusIn && _roster != null && _roster.Loaded && !_launching && !AutomatedRun)
         {
             // A Classic game that outlived an earlier launcher: put the Collection's files back once it has exited.
@@ -1161,6 +1162,10 @@ public partial class LauncherRoot : Control
                 })
                 .ContinueWith(_ => _roster.RefreshAsync(a => Callable.From(a).CallDeferred(), onlyIfChanged: true));
         }
+        // Perf runs over a real game (DSC_PERF_OVERLAY, a scripted launcher): the roster's part of coming back only, which
+        // reads; the recoveries above stay off in scripted runs.
+        else if (what == NotificationApplicationFocusIn && PerfProbe.OverlayMode && AutomatedRun && _roster is { Loaded: true } && !_launching)
+            _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred(), onlyIfChanged: true);
         if (what == NotificationApplicationFocusIn || what == NotificationApplicationFocusOut) PaceFrames(what == NotificationApplicationFocusIn);
     }
 

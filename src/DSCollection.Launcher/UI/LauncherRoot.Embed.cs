@@ -35,7 +35,7 @@ public partial class LauncherRoot
     ColorRect _gameStage = null!;
     TextureRect _liveGame = null!;
     ImageTexture? _liveTexture;
-    byte[] _livePixels = [];
+    readonly LiveFrameWorker _liveFrames = new();
     // Reads the live picture when the launcher is a window over the game (not adopted): the same mapping, no game window.
     GameWindowHost? _frameReader;
 
@@ -174,20 +174,21 @@ public partial class LauncherRoot
     /// <summary>The overlay asked for the launcher (F1, or "Open launcher" in the game's start menu): pages slide in over the live game.</summary>
     void ShowLauncherOverEmbedded()
     {
-        if (!OperatingSystem.IsWindows() || _gameHost == null) return;
+        if (!OperatingSystem.IsWindows() || (_gameHost == null && !_previewEmbed)) return;
         GD.Print($"Embed: launcher up over the game (was in game: {_inGame})");
         RenderingServer.RenderLoopEnabled = true;
         AudioServer.SetBusMute(0, _ui.MasterVolume <= 0.001f);
         // dscboot cloaked the game when it asked for the launcher; the launcher takes the keyboard.
-        _gameHost.MarkHidden();
-        DisplayServer.WindowMoveToForeground();
+        _gameHost?.MarkHidden();
+        // (A preview leaves the foreground where it is: it runs beside whoever uses the PC.)
+        if (!_previewEmbed) ToForegroundOffMainThread();
         _gameStage.Visible = false;
         // Home's own 3D hub would hide the live game behind it.
         foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = false;
         _liveGame.Visible = true;
         _inGame = true;
         _overGameAt = Time.GetTicksMsec();
-        SetInGameLook(true);
+        PerfProbe.Timed("overlay: in-game look", () => SetInGameLook(true));
         // An overlay coming up: a short drop and a fade, no curtain.
         _chrome.Position = new Vector2(_chrome.Position.X, _ui.ReduceMotion ? 0 : -36);
         _chrome.Modulate = new Color(1, 1, 1, 0);
@@ -195,7 +196,35 @@ public partial class LauncherRoot
         var tween = _chromeTween = CreateTween().SetParallel();
         tween.TweenProperty(_chrome, "position:y", 0f, OverGameFade).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         tween.TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
+        if (PerfProbe.OverlayMode) tween.Finished += PerfProbe.OverlaySettled;
     }
+
+    /// <summary>
+    /// The launcher takes the foreground (and the keyboard) from the game behind it, as WindowMoveToForeground does
+    /// (SetForegroundWindow on the launcher's window), but from a worker thread: the call waits for the game's window
+    /// thread to answer the activation messages, 70-100 ms over a running DS3 (real run, 2026-11-08), and on the main
+    /// thread that held the launcher's first frame back. The focus notifications still reach the main thread as before.
+    /// </summary>
+    void ToForegroundOffMainThread()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            DisplayServer.WindowMoveToForeground();
+            return;
+        }
+        nint window = (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle);
+        ulong asked = Time.GetTicksMsec();
+        _ = Task.Run(() =>
+        {
+            bool ok = SetForegroundWindow(window);
+            if (PerfProbe.Enabled) PerfProbe.Note($"overlay: to the foreground (worker, {(ok ? "ok" : "refused")})", Time.GetTicksMsec() - asked);
+            // Refused (Windows' foreground rules): as before, from the main thread.
+            if (!ok) Callable.From(() => DisplayServer.WindowMoveToForeground()).CallDeferred();
+        });
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(nint window);
 
     // The pages sliding in or away over the game: one at a time, so opening and closing in quick turns never leaves a
     // slide-away finishing (and handing the screen to the game) after the launcher came up again.
@@ -206,6 +235,7 @@ public partial class LauncherRoot
     {
         if (!_inGame) return;
         GD.Print($"Embed: back to the game ({(tellGame ? "closed in the launcher" : "the game closed it")})");
+        PerfProbe.OverlayClosing();
         _inGame = false;
         SetInGameLook(false);
         _chromeTween?.Kill();
@@ -220,6 +250,7 @@ public partial class LauncherRoot
             // Only now: dscboot shows the game again when it hears this.
             if (tellGame) _ = _overlay?.SendAsync(DSCollection.Core.Overlay.OverlayProtocol.OverlayClose());
             if (Embedded) ShowEmbeddedGame();
+            else if (_previewEmbed) PreviewGameShown();
         }));
     }
 
@@ -380,7 +411,10 @@ public partial class LauncherRoot
         {
             if (!OperatingSystem.IsWindows()) return;
             var host = Root._gameHost;
-            if (Root._inGame && Root._liveGame.Visible && Root.LiveFrames is { } frames) UpdateLive(frames);
+            // The live picture: read and made into an image on the worker, uploaded here.
+            bool live = Root._inGame && Root._liveGame.Visible;
+            Root._liveFrames.Want(live ? Root.LiveFrames : null);
+            if (live) UpdateLive();
             if ((_poll += delta) < 0.05) return;
             _poll = 0;
             if (host == null) return;
@@ -429,18 +463,16 @@ public partial class LauncherRoot
             }
         }
 
-        void UpdateLive(GameWindowHost host)
+        void UpdateLive()
         {
-            if (!OperatingSystem.IsWindows() || !host.TryReadFrame(ref Root._livePixels, out int w, out int h, out bool rgba)) return;
-            // The DLL writes RGBA at the game's resolution; an older one wrote BGRA.
-            var px = Root._livePixels;
-            if (!rgba)
-                for (int i = 0; i + 3 < px.Length; i += 4) (px[i], px[i + 2]) = (px[i + 2], px[i]);
-            var image = Image.CreateFromData(w, h, false, Image.Format.Rgba8, px);
+            if (Root._liveFrames.Take() is not { } image) return;
+            var sw = PerfProbe.Enabled ? Stopwatch.StartNew() : null;
+            int w = image.GetWidth(), h = image.GetHeight();
             if (Root._liveTexture is { } t && t.GetWidth() == w && t.GetHeight() == h) t.Update(image);
             else Root._liveGame.Texture = Root._liveTexture = ImageTexture.CreateFromImage(image);
+            image.Dispose();
+            if (sw != null) PerfProbe.Note($"live frame {w}x{h}: upload (main thread)", sw.Elapsed.TotalMilliseconds);
         }
-
         static bool BootReachedWorld(string log, long from)
         {
             try
