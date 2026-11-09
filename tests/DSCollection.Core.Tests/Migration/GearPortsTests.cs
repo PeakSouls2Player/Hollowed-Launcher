@@ -80,13 +80,13 @@ public class GearPortsTests
     [Fact]
     public void MigrationWritesPortsInsteadOfVaulting()
     {
-        // A DS1 Ghost Blade +3 carried into DS3: written as GearPort's port 60000000 (+0: a port's levels are not carried
-        // yet), not vaulted; and a DS2 Mytha's Bent Blade into DSR as 7500000.
+        // A DS1 Ghost Blade +3 carried into DS3: written as GearPort's port 60000000 at +3 (the port's maximum is +5 in the
+        // Bonfire Collection build, data/ref/ds3-weapon-max.tsv), not vaulted; and a DS2 Mytha's Bent Blade into DSR as 7500000.
         var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 102000, 1, 3)]);
         var ch = M.Import(dsr, Game.Dsr, "Warrior");
         var (p, r) = M.Plan(ch, Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", []), new MigrationOptions { TargetClass = "Knight" });
         Assert.True(r.Ok, string.Join("; ", r.Problems));
-        Assert.Contains(p.Items!, i => i.Id == 60000000 && i.CanonicalKey == "ghost-blade");
+        Assert.Contains(p.Items!, i => i.Id == 60000003 && i.Upgrade == 3 && i.CanonicalKey == "ghost-blade");
         Assert.DoesNotContain(r.Vaulted, v => v.Key == "ghost-blade");
         Assert.Contains(r.NeedsInGameCheck, c => c.Contains("GearPort"));
 
@@ -98,7 +98,7 @@ public class GearPortsTests
 
         // With mod items off, both are vaulted as before.
         var (p3, r3) = M.Plan(ch, Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", []), new MigrationOptions { TargetClass = "Knight", AllowModItems = false });
-        Assert.DoesNotContain(p3.Items!, i => i.Id == 60000000);
+        Assert.DoesNotContain(p3.Items!, i => i.Id - i.Id % 100 == 60000000);
         Assert.Contains(r3.Vaulted, v => v.Key == "ghost-blade");
     }
 }

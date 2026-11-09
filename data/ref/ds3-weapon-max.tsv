@@ -1,0 +1,724 @@
+# DS3 weapon maximum reinforcement, every EquipParamWeapon base row (id ending in 0000, ammo excluded) of the installed
+# Bonfire Collection build C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt (2026-11-09): vanilla rows, Bonfire
+# Collection's DS2 weapons (data/ref/ds2-weapon-rows.tsv) and GearPort's DS1 ports (data/items/gear-ports.tsv).
+# maxLevel = the highest L with ReinforceParamWeapon[reinforceTypeId + 1..L] all present (bows and regular catalysts +10,
+# unique weapons +5, Dark Hand +0). DS3 stores a weapon's level as base id + level for vanilla and mod rows alike.
+# Used by ItemCatalogBuilder for ds3_max (basis "param"), ModWeaponMax and the DS3 writer. Regenerate from the build's
+# regulation when it changes. DSR ports take their template's maximum (DsrItemTable); DS2 rows are in ds2-weapon-max.tsv.
+game	id	reinforceTypeId	maxLevel	source	name
+ds3	110000	3000	0	vanilla	
+ds3	800000	0	10	vanilla	
+ds3	890000	3000	0	vanilla	
+ds3	930000	3000	0	vanilla	
+ds3	1000000	0	10	vanilla	
+ds3	1010000	0	10	vanilla	
+ds3	1020000	0	10	vanilla	
+ds3	1040000	0	10	vanilla	
+ds3	1060000	0	10	vanilla	
+ds3	1070000	0	10	vanilla	
+ds3	1080000	2100	5	vanilla	
+ds3	1090000	0	10	vanilla	
+ds3	1120000	0	10	vanilla	
+ds3	1140000	4600	5	vanilla	
+ds3	1150000	0	10	vanilla	
+ds3	2000000	0	10	vanilla	
+ds3	2010000	0	10	vanilla	
+ds3	2020000	0	10	vanilla	
+ds3	2030000	0	10	vanilla	
+ds3	2060000	0	10	vanilla	
+ds3	2110000	2200	5	vanilla	
+ds3	2120000	0	10	vanilla	
+ds3	2140000	2200	5	vanilla	
+ds3	2160000	2700	10	vanilla	
+ds3	2180000	2200	5	vanilla	
+ds3	2200000	0	10	vanilla	
+ds3	2210000	0	10	vanilla	
+ds3	2220000	0	10	vanilla	
+ds3	2230000	2200	5	vanilla	
+ds3	2240000	2200	5	vanilla	
+ds3	2250000	4600	5	vanilla	
+ds3	2260000	2100	5	vanilla	
+ds3	3000000	0	10	vanilla	
+ds3	3010000	0	10	vanilla	
+ds3	3020000	0	10	vanilla	
+ds3	3030000	0	10	vanilla	
+ds3	3040000	2100	5	vanilla	
+ds3	3050000	2200	5	vanilla	
+ds3	4010000	0	10	vanilla	
+ds3	4030000	0	10	vanilla	
+ds3	4040000	0	10	vanilla	
+ds3	4050000	0	10	vanilla	
+ds3	4060000	0	10	vanilla	
+ds3	4070000	2200	5	vanilla	
+ds3	4080000	2100	5	vanilla	
+ds3	4090000	0	10	vanilla	
+ds3	4100000	2100	5	vanilla	
+ds3	4110000	0	10	vanilla	
+ds3	4120000	0	10	vanilla	
+ds3	4130000	2500	5	vanilla	
+ds3	5000000	0	10	vanilla	
+ds3	5010000	0	10	vanilla	
+ds3	5020000	2200	5	vanilla	
+ds3	5030000	0	10	vanilla	
+ds3	5040000	2200	5	vanilla	
+ds3	5050000	2200	5	vanilla	
+ds3	5060000	2100	5	vanilla	
+ds3	6000000	0	10	vanilla	
+ds3	6020000	0	10	vanilla	
+ds3	6040000	0	10	vanilla	
+ds3	6050000	0	10	vanilla	
+ds3	6070000	0	10	vanilla	
+ds3	6080000	0	10	vanilla	
+ds3	6100000	0	10	vanilla	
+ds3	6130000	2200	5	vanilla	
+ds3	6140000	0	10	vanilla	
+ds3	6150000	0	10	vanilla	
+ds3	6170000	2100	5	vanilla	
+ds3	6180000	2100	5	vanilla	
+ds3	6190000	0	10	vanilla	
+ds3	6200000	2100	5	vanilla	
+ds3	6230000	2100	5	vanilla	
+ds3	6240000	0	10	vanilla	
+ds3	6250000	2200	5	vanilla	
+ds3	6260000	2100	5	vanilla	
+ds3	6270000	2100	5	vanilla	
+ds3	6280000	2100	5	vanilla	
+ds3	6290000	2100	5	vanilla	
+ds3	6300000	2100	5	vanilla	
+ds3	6310000	2100	5	vanilla	
+ds3	6320000	2100	5	vanilla	
+ds3	6330000	0	10	vanilla	
+ds3	6340000	2100	5	vanilla	
+ds3	6350000	2200	5	vanilla	
+ds3	6360000	2200	5	vanilla	
+ds3	6370000	2100	5	vanilla	
+ds3	6380000	0	10	vanilla	
+ds3	7000000	0	10	vanilla	
+ds3	7010000	0	10	vanilla	
+ds3	7020000	0	10	vanilla	
+ds3	7040000	0	10	vanilla	
+ds3	7050000	0	10	vanilla	
+ds3	7070000	0	10	vanilla	
+ds3	7080000	0	10	vanilla	
+ds3	7100000	0	10	vanilla	
+ds3	7110000	2100	5	vanilla	
+ds3	7120000	2100	5	vanilla	
+ds3	7130000	2100	5	vanilla	
+ds3	7150000	0	10	vanilla	
+ds3	7170000	0	10	vanilla	
+ds3	7180000	2100	5	vanilla	
+ds3	8000000	0	10	vanilla	
+ds3	8010000	0	10	vanilla	
+ds3	8020000	0	10	vanilla	
+ds3	8030000	0	10	vanilla	
+ds3	8060000	0	10	vanilla	
+ds3	8080000	0	10	vanilla	
+ds3	8110000	0	10	vanilla	
+ds3	8160000	0	10	vanilla	
+ds3	8170000	0	10	vanilla	
+ds3	8180000	4500	5	vanilla	
+ds3	8190000	4500	5	vanilla	
+ds3	8220000	2600	5	vanilla	
+ds3	8240000	0	10	vanilla	
+ds3	8250000	0	10	vanilla	
+ds3	8260000	4500	5	vanilla	
+ds3	8270000	4600	5	vanilla	
+ds3	8280000	0	10	vanilla	
+ds3	8290000	4600	5	vanilla	
+ds3	8300000	0	10	vanilla	
+ds3	8310000	2200	5	vanilla	
+ds3	8320000	4600	5	vanilla	
+ds3	9000000	0	10	vanilla	
+ds3	9010000	0	10	vanilla	
+ds3	9030000	0	10	vanilla	
+ds3	9080000	0	10	vanilla	
+ds3	9090000	0	10	vanilla	
+ds3	9100000	0	10	vanilla	
+ds3	9110000	0	10	vanilla	
+ds3	9120000	0	10	vanilla	
+ds3	9130000	2100	5	vanilla	
+ds3	9140000	0	10	vanilla	
+ds3	9160000	2100	5	vanilla	
+ds3	9170000	2100	5	vanilla	
+ds3	9180000	0	10	vanilla	
+ds3	9190000	2200	5	vanilla	
+ds3	9200000	0	10	vanilla	
+ds3	9220000	2200	5	vanilla	
+ds3	9230000	0	10	vanilla	
+ds3	9240000	4600	5	vanilla	
+ds3	9250000	0	10	vanilla	
+ds3	9260000	4600	5	vanilla	
+ds3	10000000	0	10	vanilla	
+ds3	10010000	0	10	vanilla	
+ds3	10020000	0	10	vanilla	
+ds3	10030000	0	10	vanilla	
+ds3	10050000	2200	5	vanilla	
+ds3	10070000	2200	5	vanilla	
+ds3	10080000	0	10	vanilla	
+ds3	10090000	0	10	vanilla	
+ds3	10100000	2100	5	vanilla	
+ds3	10140000	0	10	vanilla	
+ds3	10150000	2200	5	vanilla	
+ds3	10160000	2600	5	vanilla	
+ds3	10170000	0	10	vanilla	
+ds3	10180000	2100	5	vanilla	
+ds3	11000000	0	10	vanilla	
+ds3	11010000	0	10	vanilla	
+ds3	11020000	0	10	vanilla	
+ds3	11030000	2100	5	vanilla	
+ds3	11040000	3000	0	vanilla	
+ds3	11050000	0	10	vanilla	
+ds3	12000000	0	10	vanilla	
+ds3	12040000	2200	5	vanilla	
+ds3	12050000	0	10	vanilla	
+ds3	12060000	0	10	vanilla	
+ds3	12070000	2500	5	vanilla	
+ds3	13050000	2000	10	vanilla	
+ds3	13060000	2000	10	vanilla	
+ds3	13070000	2000	10	vanilla	
+ds3	13080000	2000	10	vanilla	
+ds3	13100000	2400	5	vanilla	
+ds3	13110000	2400	5	vanilla	
+ds3	13120000	2600	5	vanilla	
+ds3	13140000	2000	10	vanilla	
+ds3	13160000	2300	5	vanilla	
+ds3	13170000	2000	10	vanilla	
+ds3	13180000	2000	10	vanilla	
+ds3	13190000	2000	10	vanilla	
+ds3	13200000	2400	5	vanilla	
+ds3	13210000	2000	10	vanilla	
+ds3	13220000	2000	10	vanilla	
+ds3	13230000	2000	10	vanilla	
+ds3	13240000	2400	5	vanilla	
+ds3	13250000	2400	5	vanilla	
+ds3	13260000	2000	10	vanilla	
+ds3	13270000	2000	10	vanilla	
+ds3	13280000	2400	5	vanilla	
+ds3	13290000	2000	10	vanilla	
+ds3	13300000	2400	5	vanilla	
+ds3	13400000	2800	10	vanilla	
+ds3	13410000	2800	10	vanilla	
+ds3	13420000	2000	10	vanilla	
+ds3	13430000	2400	5	vanilla	
+ds3	13440000	2400	5	vanilla	
+ds3	13600000	2200	5	vanilla	
+ds3	14010000	0	10	vanilla	
+ds3	14020000	0	10	vanilla	
+ds3	14040000	3100	10	vanilla	
+ds3	14050000	3100	10	vanilla	
+ds3	14060000	0	10	vanilla	
+ds3	14070000	2100	5	vanilla	
+ds3	14090000	3200	10	vanilla	
+ds3	14100000	3100	10	vanilla	
+ds3	14110000	3100	10	vanilla	
+ds3	14120000	4600	5	vanilla	
+ds3	14130000	2100	5	vanilla	
+ds3	14140000	2200	5	vanilla	
+ds3	14150000	0	10	vanilla	
+ds3	14170000	3100	10	vanilla	
+ds3	14180000	2200	5	vanilla	
+ds3	14190000	3300	5	vanilla	
+ds3	16000000	0	10	vanilla	
+ds3	16020000	0	10	vanilla	
+ds3	16030000	0	10	vanilla	
+ds3	16040000	2100	5	vanilla	
+ds3	16050000	0	10	vanilla	
+ds3	16060000	0	10	vanilla	
+ds3	16070000	0	10	vanilla	
+ds3	16090000	0	10	vanilla	
+ds3	16100000	0	10	vanilla	
+ds3	16120000	8200	10	vanilla	
+ds3	16130000	0	10	vanilla	
+ds3	16140000	2200	5	vanilla	
+ds3	16150000	0	10	vanilla	
+ds3	16160000	4600	5	vanilla	
+ds3	20000000	8000	10	vanilla	
+ds3	20010000	8000	10	vanilla	
+ds3	20030000	8100	10	vanilla	
+ds3	20040000	8100	10	vanilla	
+ds3	20070000	8000	10	vanilla	
+ds3	20080000	8000	10	vanilla	
+ds3	20110000	8100	10	vanilla	
+ds3	20120000	8100	10	vanilla	
+ds3	20130000	8000	10	vanilla	
+ds3	20150000	8300	5	vanilla	
+ds3	20160000	8000	10	vanilla	
+ds3	20170000	8000	10	vanilla	
+ds3	20180000	8000	10	vanilla	
+ds3	20190000	8000	10	vanilla	
+ds3	20200000	8000	10	vanilla	
+ds3	20210000	8000	10	vanilla	
+ds3	20220000	8000	10	vanilla	
+ds3	20230000	8000	10	vanilla	
+ds3	20240000	8100	10	vanilla	
+ds3	20250000	8000	10	vanilla	
+ds3	20270000	8100	10	vanilla	
+ds3	20280000	8500	5	vanilla	
+ds3	20290000	8500	5	vanilla	
+ds3	20300000	8100	10	vanilla	
+ds3	20310000	8400	5	vanilla	
+ds3	21010000	8100	10	vanilla	
+ds3	21040000	8100	10	vanilla	
+ds3	21060000	8500	5	vanilla	
+ds3	21070000	8100	10	vanilla	
+ds3	21100000	8500	5	vanilla	
+ds3	21120000	8500	5	vanilla	
+ds3	21130000	8100	10	vanilla	
+ds3	21140000	8100	10	vanilla	
+ds3	21150000	8100	10	vanilla	
+ds3	21160000	8100	10	vanilla	
+ds3	21170000	8500	5	vanilla	
+ds3	21180000	8500	5	vanilla	
+ds3	21190000	8100	10	vanilla	
+ds3	21200000	8500	5	vanilla	
+ds3	21210000	8100	10	vanilla	
+ds3	21220000	8500	5	vanilla	
+ds3	21230000	8100	10	vanilla	
+ds3	21240000	8100	10	vanilla	
+ds3	21250000	8200	10	vanilla	
+ds3	21260000	8500	5	vanilla	
+ds3	21270000	8100	10	vanilla	
+ds3	21280000	8400	5	vanilla	
+ds3	21290000	8200	10	vanilla	
+ds3	21300000	8300	5	vanilla	
+ds3	21310000	8400	5	vanilla	
+ds3	22010000	8200	10	vanilla	
+ds3	22020000	8200	10	vanilla	
+ds3	22040000	8400	5	vanilla	
+ds3	22050000	8300	5	vanilla	
+ds3	22070000	8400	5	vanilla	
+ds3	22080000	8200	10	vanilla	
+ds3	22090000	8300	5	vanilla	
+ds3	22100000	8200	10	vanilla	
+ds3	22110000	8300	5	vanilla	
+ds3	22120000	8400	5	vanilla	
+ds3	22130000	8200	10	vanilla	
+ds3	22140000	8200	10	vanilla	
+ds3	23000000	0	10	vanilla	
+ds3	23010000	0	10	vanilla	
+ds3	40000000	0	10	bonfire	Dagger
+ds3	40010000	0	10	bonfire	Bandit's Knife
+ds3	40020000	0	10	bonfire	Mytha's Bent Blade
+ds3	40030000	0	10	bonfire	Shadow Dagger
+ds3	40040000	0	10	bonfire	Thief Dagger
+ds3	40050000	0	10	bonfire	Broken Thief Sword
+ds3	40060000	0	10	bonfire	Parrying Dagger
+ds3	40070000	0	10	bonfire	Manikin Knife
+ds3	40080000	0	10	bonfire	Royal Dirk
+ds3	40090000	0	10	bonfire	Blue Dagger
+ds3	40100000	0	10	bonfire	Umbral Dagger
+ds3	40110000	0	10	bonfire	Retainer's Short Sword
+ds3	40120000	0	10	bonfire	Broken Straight Sword
+ds3	40130000	0	10	bonfire	Shortsword
+ds3	40140000	0	10	bonfire	Longsword
+ds3	40150000	0	10	bonfire	Broadsword
+ds3	40160000	0	10	bonfire	Foot Soldier Sword
+ds3	40170000	0	10	bonfire	Puzzling Stone Sword
+ds3	40180000	0	10	bonfire	Possessed Armor Sword
+ds3	40190000	0	10	bonfire	Varangian Sword
+ds3	40200000	0	10	bonfire	Blue Flame
+ds3	40210000	0	10	bonfire	Fume Sword
+ds3	40220000	0	10	bonfire	Heide Knight Sword
+ds3	40230000	0	10	bonfire	Red Rust Sword
+ds3	40240000	0	10	bonfire	Black Dragon Sword
+ds3	40250000	0	10	bonfire	Sun Sword
+ds3	40260000	0	10	bonfire	Drakekeeper's Sword
+ds3	40270000	0	10	bonfire	Ashen Warrior Sword
+ds3	40280000	0	10	bonfire	Ivory Straight Sword
+ds3	40290000	0	10	bonfire	Estoc
+ds3	40300000	0	10	bonfire	Mail Breaker
+ds3	40310000	0	10	bonfire	Chaos Rapier
+ds3	40320000	0	10	bonfire	Spider's Silk
+ds3	40330000	0	10	bonfire	Espada Ropera
+ds3	40340000	0	10	bonfire	Rapier
+ds3	40350000	0	10	bonfire	Black Scorpion Stinger
+ds3	40360000	0	10	bonfire	Ricard's Rapier
+ds3	40370000	0	10	bonfire	Ice Rapier
+ds3	40380000	0	10	bonfire	Falchion
+ds3	40390000	0	10	bonfire	Shotel
+ds3	40400000	0	10	bonfire	Warped Sword
+ds3	40410000	0	10	bonfire	Eleum Loyce
+ds3	40420000	0	10	bonfire	Manikin Sabre
+ds3	40430000	0	10	bonfire	Scimitar
+ds3	40440000	0	10	bonfire	Red Rust Scimitar
+ds3	40450000	0	10	bonfire	Spider Fang
+ds3	40460000	0	10	bonfire	Melu Scimitar
+ds3	40470000	0	10	bonfire	Monastery Scimitar
+ds3	40480000	0	10	bonfire	Uchigatana
+ds3	40490000	0	10	bonfire	Washing Pole
+ds3	40500000	0	10	bonfire	Chaos Blade
+ds3	40510000	0	10	bonfire	Blacksteel Katana
+ds3	40520000	0	10	bonfire	Manslayer
+ds3	40530000	0	10	bonfire	Darkdrift
+ds3	40540000	0	10	bonfire	Berserker Blade
+ds3	40550000	0	10	bonfire	Bewitched Alonne Sword
+ds3	40560000	0	10	bonfire	Bastard Sword
+ds3	40570000	0	10	bonfire	Flamberge
+ds3	40580000	0	10	bonfire	Claymore
+ds3	40590000	0	10	bonfire	Majestic Greatsword
+ds3	40600000	0	10	bonfire	Majestic Greatsword
+ds3	40610000	0	10	bonfire	Drangleic Sword
+ds3	40620000	0	10	bonfire	Thorned Greatsword
+ds3	40630000	0	10	bonfire	Bluemoon Greatsword
+ds3	40640000	0	10	bonfire	Moonlight Greatsword
+ds3	40650000	0	10	bonfire	Mastodon Greatsword
+ds3	40660000	0	10	bonfire	Ruler's Sword
+ds3	40670000	0	10	bonfire	Mirrah Greatsword
+ds3	40680000	0	10	bonfire	Old Mirrah Greatsword
+ds3	40690000	0	10	bonfire	Black Dragon Greatsword
+ds3	40700000	0	10	bonfire	Black Knight Greatsword
+ds3	40710000	0	10	bonfire	Royal Greatsword
+ds3	40720000	0	10	bonfire	Old Knight Greatsword
+ds3	40730000	0	10	bonfire	Defender Greatsword
+ds3	40740000	0	10	bonfire	Watcher Greatsword
+ds3	40750000	0	10	bonfire	Key to the Embedded
+ds3	40760000	0	10	bonfire	Drakeblood Greatsword
+ds3	40770000	0	10	bonfire	Loyce Greatsword
+ds3	40780000	0	10	bonfire	Charred Loyce Greatsword
+ds3	40790000	0	10	bonfire	Greatsword of the Forlorn
+ds3	40800000	0	10	bonfire	Hand Axe
+ds3	40810000	0	10	bonfire	Battle Axe
+ds3	40820000	0	10	bonfire	Bandit Axe
+ds3	40830000	0	10	bonfire	Infantry Axe
+ds3	40840000	0	10	bonfire	Gyrm Axe
+ds3	40850000	0	10	bonfire	Dragonslayer's Crescent Axe
+ds3	40860000	0	10	bonfire	Butcher's Knife
+ds3	40870000	0	10	bonfire	Silverblack Sickle
+ds3	40880000	0	10	bonfire	Crescent Axe
+ds3	40890000	0	10	bonfire	Greataxe
+ds3	40900000	0	10	bonfire	Bandit Greataxe
+ds3	40910000	0	10	bonfire	Lion Greataxe
+ds3	40920000	0	10	bonfire	Giant Stone Axe
+ds3	40930000	0	10	bonfire	Gyrm Greataxe
+ds3	40940000	0	10	bonfire	Black Dragon Greataxe
+ds3	40950000	0	10	bonfire	Black Knight Greataxe
+ds3	40960000	0	10	bonfire	Drakekeeper's Greataxe
+ds3	40970000	0	10	bonfire	Club
+ds3	40980000	0	10	bonfire	Mace
+ds3	40990000	0	10	bonfire	Morning Star
+ds3	41000000	0	10	bonfire	Reinforced Club
+ds3	41010000	0	10	bonfire	Craftsman's Hammer
+ds3	41020000	0	10	bonfire	Mace of the Insolent
+ds3	41030000	0	10	bonfire	Handmaid's Ladle
+ds3	41040000	0	10	bonfire	Blacksmith's Hammer
+ds3	41050000	0	10	bonfire	Black Dragon Warpick
+ds3	41060000	0	10	bonfire	Aldia Hammer
+ds3	41070000	0	10	bonfire	Barbed Club
+ds3	41080000	0	10	bonfire	Large Club
+ds3	41090000	0	10	bonfire	Pickaxe
+ds3	41100000	0	10	bonfire	Great Club
+ds3	41110000	0	10	bonfire	Gyrm Great Hammer
+ds3	41120000	0	10	bonfire	Iron King Hammer
+ds3	41130000	0	10	bonfire	Malformed Skull
+ds3	41140000	0	10	bonfire	Dragon Tooth
+ds3	41150000	0	10	bonfire	Giant Warrior Club
+ds3	41160000	0	10	bonfire	Malformed Shell
+ds3	41170000	0	10	bonfire	Demon's Great Hammer
+ds3	41180000	0	10	bonfire	Archdrake Mace
+ds3	41190000	0	10	bonfire	Old Knight Hammer
+ds3	41200000	0	10	bonfire	Drakekeeper's Great Hammer
+ds3	41210000	0	10	bonfire	Sacred Chime Hammer
+ds3	41220000	0	10	bonfire	Sanctum Mace
+ds3	41230000	0	10	bonfire	Spear
+ds3	41240000	0	10	bonfire	Winged Spear
+ds3	41250000	0	10	bonfire	Pike
+ds3	41260000	0	10	bonfire	Partizan
+ds3	41270000	0	10	bonfire	Stone Soldier Spear
+ds3	41280000	0	10	bonfire	Spitfire Spear
+ds3	41290000	0	10	bonfire	Yorgh's Spear
+ds3	41300000	0	10	bonfire	Silverblack Spear
+ds3	41310000	0	10	bonfire	Heide Spear
+ds3	41320000	0	10	bonfire	Pate's Spear
+ds3	41330000	0	10	bonfire	Channeler's Trident
+ds3	41340000	0	10	bonfire	Gargoyle Bident
+ds3	41350000	0	10	bonfire	Dragonslayer Spear
+ds3	41360000	0	10	bonfire	Heide Lance
+ds3	41370000	0	10	bonfire	Heide Greatlance
+ds3	41380000	0	10	bonfire	Grand Lance
+ds3	41390000	0	10	bonfire	Chariot Lance
+ds3	41400000	0	10	bonfire	Rampart Golem Lance
+ds3	41410000	0	10	bonfire	Smelter Hammer
+ds3	41420000	0	10	bonfire	Great Scythe
+ds3	41430000	0	10	bonfire	Great Machete
+ds3	41440000	0	10	bonfire	Full Moon Sickle
+ds3	41450000	0	10	bonfire	Crescent Sickle
+ds3	41460000	0	10	bonfire	Scythe of Nahr Alma
+ds3	41470000	0	10	bonfire	Bone Scythe
+ds3	41480000	0	10	bonfire	Scythe of Want
+ds3	41490000	0	10	bonfire	Scythe of the Forlorn
+ds3	41500000	0	10	bonfire	Lucerne
+ds3	41510000	0	10	bonfire	Scythe
+ds3	41520000	0	10	bonfire	Halberd
+ds3	41530000	0	10	bonfire	Helix Halberd
+ds3	41540000	0	10	bonfire	Santier's Spear - Unbroken
+ds3	41550000	0	10	bonfire	Santier's Spear - Broken
+ds3	41560000	0	10	bonfire	Mastodon Halberd
+ds3	41570000	0	10	bonfire	Blue Knight's Halberd
+ds3	41580000	0	10	bonfire	Dragonrider's Halberd
+ds3	41590000	0	10	bonfire	Black Knight Halberd
+ds3	41600000	0	10	bonfire	Syan's Halberd
+ds3	41610000	0	10	bonfire	Roaring Halberd
+ds3	41620000	0	10	bonfire	Old Knight Halberd
+ds3	41630000	0	10	bonfire	Old Knight Pike
+ds3	41640000	0	10	bonfire	Drakekeeper's Warpick
+ds3	41650000	0	10	bonfire	Wrathful Axe
+ds3	41660000	2800	10	bonfire	Fists
+ds3	41670000	2800	10	bonfire	Ladder Attack - Kick
+ds3	41680000	2800	10	bonfire	Ladder Attack - Punch
+ds3	41690000	0	10	bonfire	Fist (Vanquisher's Seal)
+ds3	41700000	0	10	bonfire	Ladder Attack - Kick (Vanquisher's Seal)
+ds3	41710000	0	10	bonfire	Ladder Attack - Punch (Vanquisher's Seal)
+ds3	41720000	0	10	bonfire	Claws
+ds3	41730000	0	10	bonfire	Malformed Claws
+ds3	41740000	0	10	bonfire	Manikin Claws
+ds3	41750000	0	10	bonfire	Work Hook
+ds3	41760000	0	10	bonfire	Caestus
+ds3	41770000	0	10	bonfire	Bone Fist
+ds3	41780000	0	10	bonfire	Whip
+ds3	41790000	0	10	bonfire	Notched Whip
+ds3	41800000	0	10	bonfire	Bloodied Whip
+ds3	41810000	0	10	bonfire	Spotted Whip
+ds3	41820000	0	10	bonfire	Old Whip
+ds3	41830000	2000	10	bonfire	Sorcerer's Staff
+ds3	41840000	2000	10	bonfire	Staff of Amana
+ds3	41850000	2000	10	bonfire	Witchtree Branch
+ds3	41860000	2000	10	bonfire	Lizard Staff
+ds3	41870000	2000	10	bonfire	Olenford's Staff
+ds3	41880000	2000	10	bonfire	Archdrake Staff
+ds3	41890000	2000	10	bonfire	Bat Staff
+ds3	41900000	2000	10	bonfire	Bone Staff
+ds3	41910000	2000	10	bonfire	Staff of Wisdom
+ds3	41920000	2000	10	bonfire	Sunset Staff
+ds3	41930000	0	10	bonfire	Pilgrim's Spontoon
+ds3	41940000	2000	10	bonfire	Azal's Staff
+ds3	41950000	2000	10	bonfire	Retainer Staff
+ds3	41960000	2000	10	bonfire	Cleric's Sacred Chime
+ds3	41970000	2000	10	bonfire	Witchtree Bellvine
+ds3	41980000	2000	10	bonfire	Priest's Chime
+ds3	41990000	2000	10	bonfire	Dragon Chime
+ds3	42000000	2000	10	bonfire	Chime of Want
+ds3	42010000	2000	10	bonfire	Archdrake Chime
+ds3	42020000	2000	10	bonfire	Idol's Chime
+ds3	42030000	2000	10	bonfire	Caitha's Chime
+ds3	42040000	2000	10	bonfire	Protective Chime
+ds3	42050000	2000	10	bonfire	Disc Chime
+ds3	42060000	2000	10	bonfire	Chime of Screams
+ds3	42070000	2000	10	bonfire	Black Witch's Staff
+ds3	42080000	0	10	bonfire	Short Bow
+ds3	42090000	0	10	bonfire	Long Bow
+ds3	42100000	0	10	bonfire	Composite Bow
+ds3	42110000	0	10	bonfire	Sea Bow
+ds3	42120000	0	10	bonfire	Dragonrider Bow
+ds3	42130000	0	10	bonfire	Bell Keeper Bow
+ds3	42140000	0	10	bonfire	Bow of Want
+ds3	42150000	0	10	bonfire	Hunter's Blackbow
+ds3	42160000	2200	5	bonfire	Alonne Greatbow
+ds3	42170000	2200	5	bonfire	Dragonslayer Greatbow
+ds3	42180000	2200	5	bonfire	Possessed Armor Greatbow
+ds3	42190000	2200	5	bonfire	Twin-headed Greatbow
+ds3	42200000	3100	10	bonfire	Light Crossbow
+ds3	42210000	3100	10	bonfire	Heavy Crossbow
+ds3	42220000	3100	10	bonfire	Shield Crossbow
+ds3	42230000	3100	10	bonfire	Avelyn
+ds3	42240000	3100	10	bonfire	Sanctum Crossbow
+ds3	42250000	3100	10	bonfire	Sanctum Repeating Crossbow
+ds3	42260000	0	10	bonfire	Murakumo
+ds3	42270000	0	10	bonfire	Arced Sword
+ds3	42280000	0	10	bonfire	Curved Dragon Greatsword
+ds3	42290000	0	10	bonfire	Curved Nil Greatsword
+ds3	42300000	0	10	bonfire	Zweihander
+ds3	42310000	0	10	bonfire	Greatsword
+ds3	42320000	0	10	bonfire	Smelter Sword
+ds3	42330000	0	10	bonfire	Aged Smelter Sword
+ds3	42340000	0	10	bonfire	Drakewing Ultra Greatsword
+ds3	42350000	0	10	bonfire	King's Ultra Greatsword
+ds3	42360000	0	10	bonfire	Fume Ultra Greatsword
+ds3	42370000	0	10	bonfire	Ivory King Ultra Greatsword
+ds3	42380000	0	10	bonfire	Pursuer's Ultra Greatsword
+ds3	42390000	0	10	bonfire	Drakekeeper's Ultra Greatsword
+ds3	42400000	0	10	bonfire	Crypt Blacksword
+ds3	42410000	0	10	bonfire	Old Knight Ultra Greatsword
+ds3	42420000	0	10	bonfire	Black Knight Ultra Greatsword
+ds3	42430000	0	10	bonfire	Lost Sinner's Sword
+ds3	42440000	0	10	bonfire	Stone Twinblade
+ds3	42450000	0	10	bonfire	Dragonrider Twinblade
+ds3	42460000	0	10	bonfire	Twinblade
+ds3	42470000	0	10	bonfire	Red Iron Twinblade
+ds3	42480000	0	10	bonfire	Curved Twinblade
+ds3	42490000	0	10	bonfire	Sorcerer's Twinblade
+ds3	42500000	2800	10	bonfire	Pyromancy Flame
+ds3	42510000	2800	10	bonfire	Dark Pyromancy Flame
+ds3	42520000	0	10	bonfire	Black Flamestone Dagger
+ds3	42530000	0	10	bonfire	Yellow Quartz Longsword
+ds3	42540000	0	10	bonfire	Bound Hand Axe
+ds3	42550000	0	10	bonfire	Homunculus Mace
+ds3	42560000	2000	10	bonfire	Transgressor's Staff
+ds3	42570000	0	10	bonfire	Longsword [Recolor]
+ds3	42580000	0	10	bonfire	Murakumo [Recolor]
+ds3	42590000	0	10	bonfire	Blacksteel Katana [Recolor]
+ds3	42600000	0	10	bonfire	Rapier [Recolor]
+ds3	42610000	0	10	bonfire	Greataxe [Recolor]
+ds3	42620000	0	10	bonfire	Great Club [Recolor]
+ds3	42630000	0	10	bonfire	Caestus [Recolor]
+ds3	42640000	2800	10	bonfire	Cutscene - Statue of a Man
+ds3	56000000	8000	10	bonfire	Buckler
+ds3	56010000	8000	10	bonfire	Benhart's Parma
+ds3	56020000	8000	10	bonfire	Small Leather Shield
+ds3	56030000	8000	10	bonfire	Iron Parma
+ds3	56040000	8000	10	bonfire	Foot Soldier Shield
+ds3	56050000	8000	10	bonfire	Target Shield
+ds3	56060000	8000	10	bonfire	Golden Falcon Shield
+ds3	56070000	8000	10	bonfire	Manikin Shield
+ds3	56080000	8000	10	bonfire	Llewellyn Shield
+ds3	56090000	8000	10	bonfire	Crimson Parma
+ds3	56100000	8000	10	bonfire	Cleric's Parma
+ds3	56110000	8000	10	bonfire	Cleric's Small Shield
+ds3	56120000	8000	10	bonfire	Magic Shield
+ds3	56130000	8000	10	bonfire	Cursed Bone Shield
+ds3	56140000	8100	10	bonfire	Sanctum Shield
+ds3	56150000	8000	10	bonfire	Varangian Shield
+ds3	56160000	8000	10	bonfire	Watcher's Shield
+ds3	56170000	8100	10	bonfire	Large Leather Shield
+ds3	56180000	8100	10	bonfire	Blue Wooden Shield
+ds3	56190000	8100	10	bonfire	Silver Eagle Kite Shield
+ds3	56200000	8100	10	bonfire	Drangleic Shield
+ds3	56210000	8100	10	bonfire	Lion Clan Shield
+ds3	56220000	8100	10	bonfire	Archdrake Shield
+ds3	56230000	8100	10	bonfire	King's Shield
+ds3	56240000	8100	10	bonfire	Mirrah Shield
+ds3	56250000	8100	10	bonfire	Old Knight's Shield
+ds3	56260000	8100	10	bonfire	Loyce Shield
+ds3	56270000	8100	10	bonfire	Charred Loyce Shield
+ds3	56280000	8100	10	bonfire	Spirit Tree Shield
+ds3	56290000	8100	10	bonfire	Golden Wing Shield
+ds3	56300000	8100	10	bonfire	Vessel Shield
+ds3	56310000	8100	10	bonfire	Shield of the Insolent
+ds3	56320000	8100	10	bonfire	Silverblack Shield
+ds3	56330000	8100	10	bonfire	Stone Parma
+ds3	56340000	8100	10	bonfire	Grand Spirit Tree Shield
+ds3	56350000	8100	10	bonfire	Moon Butterfly Shield
+ds3	56360000	8100	10	bonfire	Slumbering Dragon Shield
+ds3	56370000	8100	10	bonfire	Chaos Shield
+ds3	56380000	8100	10	bonfire	Wooden Shield
+ds3	56390000	8100	10	bonfire	Hollow Soldier Shield
+ds3	56400000	8100	10	bonfire	Royal Kite Shield
+ds3	56410000	8100	10	bonfire	Red Rust Shield
+ds3	56420000	8100	10	bonfire	Rampart Golem Shield
+ds3	56430000	8100	10	bonfire	Bell Keeper Shield
+ds3	56440000	8100	10	bonfire	Defender's Shield
+ds3	56450000	8100	10	bonfire	Black Dragon Shield
+ds3	56460000	8100	10	bonfire	Drakekeeper's Shield
+ds3	56470000	8100	10	bonfire	Porcine Shield
+ds3	56480000	8100	10	bonfire	Bone Shield
+ds3	56490000	8200	10	bonfire	Twin Dragon Greatshield
+ds3	56500000	8200	10	bonfire	Tower Shield
+ds3	56510000	8200	10	bonfire	Orma's Greatshield
+ds3	56520000	8200	10	bonfire	Reeve's Greatshield
+ds3	56530000	8200	10	bonfire	King's Mirror
+ds3	56540000	8200	10	bonfire	Dragonrider Greatshield
+ds3	56550000	8200	10	bonfire	Mastodon Greatshield
+ds3	56560000	8200	10	bonfire	Havel's Greatshield
+ds3	56570000	8200	10	bonfire	Gyrm Greatshield
+ds3	56580000	8200	10	bonfire	Pursuer's Greatshield
+ds3	56590000	8200	10	bonfire	Pate's Shield
+ds3	56600000	8200	10	bonfire	Old Knight Greatshield
+ds3	56610000	8200	10	bonfire	Drakekeeper's Greatshield
+ds3	56620000	8200	10	bonfire	Greatshield of Glory
+ds3	56630000	8000	10	bonfire	Phoenix Parma
+ds3	56640000	8000	10	bonfire	Sunlight Parma
+ds3	56650000	8100	10	bonfire	Watchdragon Parma
+ds3	56660000	8100	10	bonfire	Blossom Kite Shield
+ds3	56670000	8200	10	bonfire	Rebel's Greatshield
+ds3	56680000	8200	10	bonfire	Wicked Eye Greatshield
+ds3	56690000	8100	10	bonfire	Black Flamestone Parma
+ds3	56700000	8100	10	bonfire	Yellow Quartz Shield
+ds3	56710000	8100	10	bonfire	Bound Wooden Shield
+ds3	56720000	8100	10	bonfire	Homunculus Wooden Shield
+ds3	56730000	8000	10	bonfire	Transgressor's Leather Shield
+ds3	60000000	2200	5	gearport	Ghost Blade
+ds3	60010000	2100	5	gearport	Priscilla's Dagger
+ds3	60020000	0	10	gearport	Balder Side Sword
+ds3	60030000	0	10	gearport	Crystal Straight Sword
+ds3	60040000	2200	5	gearport	Silv. Knight Str. Sword
+ds3	60050000	2100	5	gearport	Drake Sword
+ds3	60060000	0	10	gearport	Straight Sword Hilt
+ds3	60070000	0	10	gearport	Man-serpent Greatsword
+ds3	60080000	0	10	gearport	Crystal Greatsword
+ds3	60090000	2200	5	gearport	Stone Greatsword
+ds3	60100000	2200	5	gearport	Greatsword of Artorias
+ds3	60110000	2200	5	gearport	Great Lord Greatsword
+ds3	60120000	0	10	gearport	Demon Great Machete
+ds3	60130000	2100	5	gearport	Dragon Greatsword
+ds3	60140000	2200	5	gearport	Jagged Ghost Blade
+ds3	60150000	0	10	gearport	Painting Guardian Sword
+ds3	60160000	2200	5	gearport	Quelaag's Furysword
+ds3	60170000	0	10	gearport	Server
+ds3	60180000	2200	5	gearport	Gravelord Sword
+ds3	60190000	0	10	gearport	Iaito
+ds3	60200000	2200	5	gearport	Velka's Rapier
+ds3	60210000	2200	5	gearport	Golem Axe
+ds3	60220000	0	10	gearport	Gargoyle Tail Axe
+ds3	60230000	2100	5	gearport	Dragon King Greataxe
+ds3	60240000	2200	5	gearport	Blacksmith Giant Hammer
+ds3	60250000	2200	5	gearport	Hammer of Vamos
+ds3	60260000	2200	5	gearport	Grant
+ds3	60270000	0	10	gearport	Demon's Great Hammer
+ds3	60280000	2100	5	gearport	Dragon Bone Fist
+ds3	60290000	2200	5	gearport	Demon's Spear
+ds3	60300000	2200	5	gearport	Channeler's Trident
+ds3	60310000	2200	5	gearport	Silver Knight Spear
+ds3	60320000	2200	5	gearport	Moonlight Butterfly Horn
+ds3	60330000	2200	5	gearport	Giant's Halberd
+ds3	60340000	2200	5	gearport	Titanite Catch Pole
+ds3	60350000	0	10	gearport	Gargoyle's Halberd
+ds3	60360000	2200	5	gearport	Black Knight Halberd
+ds3	60370000	0	10	gearport	Scythe
+ds3	60380000	2200	5	gearport	Lifehunt Scythe
+ds3	60390000	2200	5	gearport	Darkmoon Bow
+ds3	60400000	0	10	gearport	Sorcerer's Catalyst
+ds3	60410000	0	10	gearport	Beatrice's Catalyst
+ds3	60420000	0	10	gearport	Tin Banishment Catalyst
+ds3	60430000	0	10	gearport	Logan's Catalyst
+ds3	60440000	2200	5	gearport	Tin Darkmoon Catalyst
+ds3	60450000	0	10	gearport	Oolacile Ivory Catalyst
+ds3	60460000	0	10	gearport	Tin Crystallization Ctlyst.
+ds3	60470000	0	10	gearport	Demon's Catalyst
+ds3	60480000	0	10	gearport	Izalith Catalyst
+ds3	60490000	0	10	gearport	Ascended Pyromancy Flame
+ds3	60500000	0	10	gearport	Thorolund Talisman
+ds3	60510000	0	10	gearport	Ivory Talisman
+ds3	60520000	0	10	gearport	Darkmoon Talisman
+ds3	60530000	0	10	gearport	Velka's Talisman
+ds3	60540000	0	10	gearport	Skull Lantern
+ds3	60550000	0	10	gearport	Gough's Great Arrow
+ds3	60560000	2200	5	gearport	Gold Tracer
+ds3	60570000	2200	5	gearport	Dark Silver Tracer
+ds3	60580000	2200	5	gearport	Abyss Greatsword
+ds3	60590000	2200	5	gearport	Stone Greataxe
+ds3	60600000	2200	5	gearport	Manus Catalyst
+ds3	60610000	0	10	gearport	Oolacile Catalyst
+ds3	60620000	0	10	gearport	Guardian Tail
+ds3	60630000	2100	5	gearport	Obsidian Greatsword
+ds3	60640000	2200	5	gearport	Gough's Greatbow
+ds3	63990000	3000	0	vanilla	
+ds3	64000000	8000	10	gearport	Cracked Round Shield
+ds3	64010000	2200	5	gearport	Crystal Ring Shield
+ds3	64020000	8000	10	gearport	Heater Shield
+ds3	64030000	8000	10	gearport	Tower Kite Shield
+ds3	64040000	8000	10	gearport	Hollow Soldier Shield
+ds3	64050000	8200	10	gearport	Balder Shield
+ds3	64060000	8200	10	gearport	Crystal Shield
+ds3	64070000	8000	10	gearport	Caduceus Kite Shield
+ds3	64080000	8000	10	gearport	Gargoyle's Shield
+ds3	64090000	8200	10	gearport	Eagle Shield
+ds3	64100000	8200	10	gearport	Tower Shield
+ds3	64110000	8200	10	gearport	Giant Shield
+ds3	64120000	8200	10	gearport	Greatshield of Artorias
+ds3	64130000	8000	10	gearport	Effigy Shield
+ds3	64140000	8000	10	gearport	Sanctus
+ds3	64150000	8000	10	gearport	Bloodshield
+ds3	64160000	8200	10	gearport	Cleansing Greatshield
+ds3	67000000	3000	0	vanilla	
+ds3	90040000	3000	0	vanilla	
+ds3	90050000	3000	0	vanilla	
+ds3	90060000	9000	10	vanilla	

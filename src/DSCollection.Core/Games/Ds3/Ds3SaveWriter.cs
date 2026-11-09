@@ -751,7 +751,9 @@ public sealed class Ds3SaveWriter : ISaveWriter
             // a few stay free for the Fists and bare-armour placeholders an empty equip slot gets.
             const int PlaceholderReserve = 8;
             var fresh = resolved.Where(r => !r.Key && !matched.ContainsKey(r.PlanIndex)).ToList();
-            int room = Ds3SlotLayout.CommonCap - held.Count + removed.Count(e => !e.Key) - PlaceholderReserve;
+            // Never below 0: a slot already within the reserve of the cap (the installed master, 1918 held) adds no new item
+            // but still writes the ones it holds.
+            int room = Math.Max(0, Ds3SlotLayout.CommonCap - held.Count + removed.Count(e => !e.Key) - PlaceholderReserve);
             if (fresh.Count > room)
             {
                 var keep = new HashSet<int>();
@@ -1122,7 +1124,8 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 if (mod && inf != 0) { c.Problems.Add($"{where}: infusion on a DS2-in-DS3 mod weapon is unverified (the mod's infused rows are unknown); refused"); return null; }
                 if (vanilla && inf != 0 && !_names.IsVanillaWeaponRow(baseRow + inf * 100)) { c.Problems.Add($"{where}: row {baseRow + inf * 100} does not exist, so this weapon cannot take infusion {Ds3ItemNames.InfusionNames[inf]}"); return null; }
                 if (up > 5) c.Group("upgrade above +5: boss and unique weapons stop at +5 and the writer cannot check a weapon's reinforce type without params", $"{where} +{up}");
-                if (mod && up > 0) c.Group("upgrade digits on a DS2-in-DS3 mod weapon are assumed to follow the DS3 rule base + level (unverified; needs in-game check)", $"{where} +{up}");
+                if (mod && Migration.ModWeaponMax.Get(Game.Ds3, baseRow) is int modMax && up > modMax) { c.Problems.Add($"{where}: upgrade +{up} is above this mod weapon's maximum +{modMax} (data/ref/ds3-weapon-max.tsv, from the Bonfire Collection build's ReinforceParamWeapon)"); return null; }
+                if (mod && up > 0) c.Group("upgrade on a mod weapon row, stored base + level like every DS3 weapon, within the row's maximum from the Bonfire Collection build's params (needs in-game check)", $"{where} +{up}");
                 return new Resolved(i, ItemCategory.Weapon, 0, stored, baseRow, up, inf, 1, false, mod, null);
             }
             case ItemCategory.Armor:

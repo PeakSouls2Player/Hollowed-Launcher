@@ -343,11 +343,12 @@ public class MigratorTests
         var target = Character(Game.Ds3, 0, "Knight", [Estus]);
         var (p, r) = M.Plan(ch, Game.Ds3, 0, target, new MigrationOptions { TargetClass = "Knight" });
         Assert.True(r.Ok);
-        Assert.Contains(p.Items!, i => i.Id == 40220000 && i.Upgrade == 0);       // level not written: mod encoding unverified
+        // +4 of DS2's +10 is +4 of the Bonfire row's +10 (data/ref/ds3-weapon-max.tsv); DS3 stores it as base + level.
+        Assert.Contains(p.Items!, i => i.Id == 40220004 && i.Upgrade == 4);
         Assert.Contains(r.NeedsInGameCheck, c => c.Contains("Bonfire Collection"));
-        Assert.Contains(r.Lossy, l => l.Key == "heide-knight-sword" && l.Kind == "upgrade");
+        Assert.DoesNotContain(r.Lossy, l => l.Key == "heide-knight-sword" && l.Kind == "upgrade");
         var (p2, r2) = M.Plan(ch, Game.Ds3, 0, target, new MigrationOptions { TargetClass = "Knight", AllowModItems = false });
-        Assert.DoesNotContain(p2.Items!, i => i.Id == 40220000);
+        Assert.DoesNotContain(p2.Items!, i => i.Id - i.Id % 100 == 40220000);
         Assert.Contains(r2.Vaulted, v => v.Key == "heide-knight-sword");
 
         // A DSR Drake Sword: once only an inferred Echoes of Lordran id in DS2 (no Echoes content in the Collection's DS2,

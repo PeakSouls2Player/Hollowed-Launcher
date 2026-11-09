@@ -154,7 +154,7 @@ public sealed class ItemCatalogBuilder
         "Ids follow the save readers: dsr_id = DSR param row (weapon: normal path, level 0), ds2_id = DS2 ItemParam id (armor too),",
         "ds3_id = DS3 base row (no infusion, no level). dsr/ds2/ds3_id are vanilla ids; ds2_mod_id exists only with Echoes of Lordran,",
         "ds3_mod_id only with Bonfire Collection. *_source: native | vanilla-same-item | mod-echoes | mod-echoes-inferred | mod-bonfire | name-match | manual.",
-        "*_max: highest reinforcement (0 = none, empty = unknown). max_basis per game: infusable / no-infusion-rows (observed in row names), rule, inferred.",
+        "*_max: highest reinforcement (0 = none, empty = unknown). max_basis per game: param (the game's reinforce params), infusable / no-infusion-rows (observed in row names), rule, inferred.",
         "Goods, rings, ammo and covenants are NOT here: they come from the item standard (data/items/standard/item-standard.tsv),",
         "which ItemCatalog.Load reads beside this file. Only gestures (no standard row) stay here as goods.",
         "Rules, labels and coverage: docs/migration.md.",
@@ -648,6 +648,19 @@ public sealed class ItemCatalogBuilder
         return _ds2WeaponMax;
     }
 
+    Dictionary<int, int>? _ds3WeaponMax;
+
+    /// <summary>data/ref/ds3-weapon-max.tsv: DS3 weapon base row -> maximum reinforcement (empty when the file is missing).</summary>
+    Dictionary<int, int> Ds3WeaponMax()
+    {
+        if (_ds3WeaponMax != null) return _ds3WeaponMax;
+        _ds3WeaponMax = new();
+        string path = Path.Combine(_root, ModWeaponMax.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(path)) return _ds3WeaponMax;
+        foreach (var (g, id, max) in ModWeaponMax.Parse(File.ReadLines(path))) if (g == Game.Ds3) _ds3WeaponMax[id] = max;
+        return _ds3WeaponMax;
+    }
+
     Src? SrcOf(Game g, Family f, int id) => _src.GetValueOrDefault((g, f, id));
 
     static bool Compatible(CatalogCategory a, string subA, CatalogCategory b, string subB)
@@ -1022,7 +1035,11 @@ public sealed class ItemCatalogBuilder
             if (row.Has(Game.Ds3))
             {
                 var s = row.S(Game.Ds3);
-                if (s.Infusable) { s.Max = 10; s.Basis = "infusable"; }
+                // ReinforceParamWeapon of the Bonfire Collection build (data/ref/ds3-weapon-max.tsv) when the row is listed; an
+                // infusable row keeps basis "infusable" (the catalog reads infusability from it) and takes the param's maximum too.
+                int? pm3 = s.Id is int d3 && Ds3WeaponMax().TryGetValue(d3, out int m3) ? m3 : null;
+                if (s.Infusable) { s.Max = pm3 ?? 10; s.Basis = "infusable"; }
+                else if (pm3 != null) { s.Max = pm3; s.Basis = "param"; ds3Special = pm3 < 10; }
                 // Bows and catalysts never have infusion rows in DS3, so the rows cannot tell regular (+10) from unique (+5):
                 // +5 is assumed (a write never exceeds the real maximum; a regular one is under-levelled, reported as lossy).
                 else if (row.Category == CatalogCategory.Catalyst || row.Subtype == "bow") { s.Max = 5; s.Basis = "inferred"; }
