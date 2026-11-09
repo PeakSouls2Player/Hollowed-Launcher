@@ -128,8 +128,10 @@ public class ItemCatalogTests
         // The Collection's DS2 pack is vanilla DS2 + GearPort (2026-11-03): ids that existed only with Echoes of Lordran
         // (seen in Michael's DS2 save: 7204000, 8103000, 54014000) are not in the catalog, and no row keeps an Echoes source.
         Assert.False(ItemCatalog.EchoesContentInDs2);
-        Assert.Null(C.Find(Game.Ds2, ItemCategory.Weapon, 7204000));
-        Assert.Null(C.Find(Game.Ds2, ItemCategory.Weapon, 8103000));
+        // 2026-11-09: the Collection ports DS1 gear into DS2 itself (Echoes' porter code on DSR data, Lordran.Tools
+        // collection-ds1-gear), with the same id scheme, so 7204000 (Balder Side Sword) and 8103000 are Collection rows now
+        foreach (int id in new[] { 7204000, 8103000 })
+            Assert.Equal(MappingSource.ModGearPort, C.Find(Game.Ds2, ItemCategory.Weapon, id)!.Item.Ds2Mod.Source);
         Assert.Null(C.Find(Game.Ds2, ItemCategory.Goods, 54014000));
         Assert.DoesNotContain(C.Items, i => i.Ds2Mod.Source is MappingSource.ModEchoes or MappingSource.ModEchoesInferred);
         Assert.All(C.Items.Where(i => i.Ds2Mod.Present), i => Assert.Equal(MappingSource.ModGearPort, i.Ds2Mod.Source));

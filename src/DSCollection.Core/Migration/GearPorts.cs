@@ -16,7 +16,7 @@ public sealed record GearPort(Game Game, int Id, string Key, string Kind, Game S
 
 /// <summary>
 /// data/items/gear-ports.tsv: the cross-game gear standard. Every weapon and armour piece that exists in a game only as a
-/// GearPort port (DS3 gear in DS2, DS3 and DS2 gear in DSR, DS1 gear in DS3) is the same canonical item as its source: the
+/// GearPort port (DS3 and DS1 gear in DS2, DS3 and DS2 gear in DSR, DS1 gear in DS3) is the same canonical item as its source: the
 /// catalog gives it as the row's mod id in that game (<see cref="MappingSource.ModGearPort"/>), so a character carrying it
 /// into another game gets the port instead of a vault entry, and the save writers accept these ids when mod ids are allowed.
 /// DS2 gear in DS3 stays Bonfire Collection's (data/ref/ds2-weapon-rows.tsv). Empty when the file is not found.
@@ -135,6 +135,9 @@ public static class GearPortsFromGearPort
         // DS3 -> DS2 (the Collection's DS2 pack)
         ("ds2/weapon-rows.tsv", Game.Ds2, Game.Ds3, c => c.Length > 6 && int.TryParse(c[2], out int d) ? (int.Parse(c[0]), d, c[1], "weapon", Num(c[6])) : null),
         ("ds2/armor.tsv", Game.Ds2, Game.Ds3, c => c.Length > 4 && c[4] == "ok" ? (int.Parse(c[0]), int.Parse(c[2]), c[1], "armor", 0) : null),
+        // DS1 -> DS2 (the Collection's DS2 pack; Echoes of Lordran's WeaponPorter/ArmorPorter run on DSR data by Lordran.Tools
+        // collection-ds1-gear, every DS1 armour piece its own item): kind ds1Id name ds2Item ds2Model template result notes
+        ("ds2/ds1-to-ds2-gear.tsv", Game.Ds2, Game.Dsr, c => c.Length > 6 && c[6] == "ok" ? (int.Parse(c[1]), int.Parse(c[3]), c[2], c[0] == "armor" ? "armor" : WeaponKind(c[0]), Num(c[5])) : null),
     ];
 
     public const string Header =
