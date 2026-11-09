@@ -181,7 +181,7 @@ public partial class LauncherRoot
         // dscboot cloaked the game when it asked for the launcher; the launcher takes the keyboard.
         _gameHost?.MarkHidden();
         // (A preview leaves the foreground where it is: it runs beside whoever uses the PC.)
-        if (!_previewEmbed) PerfProbe.Timed("overlay: to the foreground", () => DisplayServer.WindowMoveToForeground());
+        if (!_previewEmbed) ToForegroundOffMainThread();
         _gameStage.Visible = false;
         // Home's own 3D hub would hide the live game behind it.
         foreach (var view in _home.GetChildren().OfType<CharacterView>()) view.Visible = false;
@@ -198,6 +198,33 @@ public partial class LauncherRoot
         tween.TweenProperty(_chrome, "modulate:a", 1f, OverGameFade);
         if (PerfProbe.OverlayMode) tween.Finished += PerfProbe.OverlaySettled;
     }
+
+    /// <summary>
+    /// The launcher takes the foreground (and the keyboard) from the game behind it, as WindowMoveToForeground does
+    /// (SetForegroundWindow on the launcher's window), but from a worker thread: the call waits for the game's window
+    /// thread to answer the activation messages, 70-100 ms over a running DS3 (real run, 2026-11-08), and on the main
+    /// thread that held the launcher's first frame back. The focus notifications still reach the main thread as before.
+    /// </summary>
+    void ToForegroundOffMainThread()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            DisplayServer.WindowMoveToForeground();
+            return;
+        }
+        nint window = (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle);
+        ulong asked = Time.GetTicksMsec();
+        _ = Task.Run(() =>
+        {
+            bool ok = SetForegroundWindow(window);
+            if (PerfProbe.Enabled) PerfProbe.Note($"overlay: to the foreground (worker, {(ok ? "ok" : "refused")})", Time.GetTicksMsec() - asked);
+            // Refused (Windows' foreground rules): as before, from the main thread.
+            if (!ok) Callable.From(() => DisplayServer.WindowMoveToForeground()).CallDeferred();
+        });
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(nint window);
 
     // The pages sliding in or away over the game: one at a time, so opening and closing in quick turns never leaves a
     // slide-away finishing (and handing the screen to the game) after the launcher came up again.
