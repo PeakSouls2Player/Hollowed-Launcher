@@ -34,13 +34,13 @@ public class ArmourSplitTests
     [Fact]
     public void Ds3KnightHelmIsNotWrittenAsDs1KnightHelm()
     {
-        // DS3 Knight Helm has no DSR version of its own (GearPort mapped it to DSR's Knight Helm instead of porting it):
-        // it waits in the DSR stash, and DSR's Knight Helm is never written in its place.
+        // DS3 Knight Helm is written as its own DSR port (GearPort 2026-11-09: every DS3 piece is its own DSR item), never as
+        // DSR's Knight Helm.
         var ds3 = Character(Game.Ds3, 0, "Knight", [new InventoryItem(ItemCategory.Armor, 19500000, 1)]);
         var ch = M.Import(ds3, Game.Ds3, "Knight");
         var (p, r) = M.Plan(ch, Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", []), new MigrationOptions { TargetClass = "Warrior" });
         Assert.True(r.Ok, string.Join("; ", r.Problems));
         Assert.DoesNotContain(p.Items!, i => i.Category == ItemCategory.Armor && i.Id == 390000);
-        Assert.Contains(r.Vaulted, v => v.Key == "knight-helm-ds3");
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Armor && i.Id == 12110000);
     }
 }
