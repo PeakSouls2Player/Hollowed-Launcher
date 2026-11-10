@@ -118,6 +118,15 @@ static void BlockState(DWORD result, State* state) {
     state->dwPacketNumber = packet ^ 0x80000000u;
 }
 
+// Fake trigger pulls (after_world LT / RT, 2026-11-10: DS2's strong attacks are on the triggers): the fake button word
+// carries them in XInput's unused bits 0x0400 / 0x0800, which become a full trigger here and never reach the game as buttons.
+static void FakeTriggers(State* state) {
+    WORD b = state->Gamepad.wButtons;
+    if (b & kFakeLT) state->Gamepad.bLeftTrigger = 0xFF;
+    if (b & kFakeRT) state->Gamepad.bRightTrigger = 0xFF;
+    state->Gamepad.wButtons = static_cast<WORD>(b & ~(kFakeLT | kFakeRT));
+}
+
 // Pads 1-3: only a pad that is really there. It is blocked with pad 0, carries the fake buttons as pad 0 does, and
 // stands in for pad 0 in LastRealPad while pad 0 reads as not connected.
 static DWORD FilterOther(DWORD index, DWORD result, State* state) {
@@ -132,6 +141,7 @@ static DWORD FilterOther(DWORD index, DWORD result, State* state) {
     if (fake == 0 && g_fakeSeq.load() == 0) return result;
     if (fake) g_idxFaked[index]++;
     state->Gamepad.wButtons |= fake;
+    FakeTriggers(state);
     ApplyFakeStick(state);
     state->dwPacketNumber += g_fakeSeq.load() << 20;
     return result;
@@ -191,6 +201,7 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
         result = ERROR_SUCCESS;
     }
     state->Gamepad.wButtons |= fake;
+    FakeTriggers(state);
     ApplyFakeStick(state);
     state->dwPacketNumber = PadZeroPacket(state);
     return result;
@@ -757,6 +768,8 @@ WORD ParseButton(const std::string& name) {
         {"START", 0x0010}, {"BACK", 0x0020}, {"LS", 0x0040},   {"RS", 0x0080},
         {"LB", 0x0100},    {"RB", 0x0200},   {"A", 0x1000},    {"B", 0x2000},
         {"X", 0x4000},     {"Y", 0x8000},
+        // the triggers, as XInput's two unused button bits (FakeTriggers turns them into a full pull): DS2's R2 / L2
+        {"LT", kFakeLT},   {"RT", kFakeRT},
     };
     for (auto& e : table)
         if (_stricmp(e.name, name.c_str()) == 0) return e.bit;

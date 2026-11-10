@@ -46,7 +46,9 @@ bool RealButtonsSeen();
 // The real buttons that counted as the takeover (A, START and GUIDE never do).
 WORD RealButtonsBits();
 
-WORD ParseButton(const std::string& name);  // "A", "START", ... ; 0 when unknown
+WORD ParseButton(const std::string& name);  // "A", "START", ..., "LT" / "RT" (kFakeLT / kFakeRT); 0 when unknown
+// Fake trigger pulls in the fake button word (XInput's unused bits): a full left / right trigger while set.
+constexpr WORD kFakeLT = 0x0400, kFakeRT = 0x0800;
 
 // The real pad 0 as the game last polled it, before any faking or blocking.
 struct Pad {
