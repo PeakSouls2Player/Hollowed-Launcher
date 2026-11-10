@@ -865,14 +865,19 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
             int s1 = Add(new(ItemCategory.Weapon, 20030000, 1)), s2 = Add(new(ItemCategory.Weapon, 21040000, 1)), w4 = Add(new(ItemCategory.Weapon, 6020000, 1, 5, "Heavy"));
             int h = Add(new(ItemCategory.Armor, 19500000, 1)), ch = Add(new(ItemCategory.Armor, 19501000, 1)), ha = Add(new(ItemCategory.Armor, 19502000, 1)), le = Add(new(ItemCategory.Armor, 19503000, 1));
             int r1 = Add(new(ItemCategory.Ring, 20000, 1)), r2 = Add(new(ItemCategory.Ring, 20010, 1)), r3 = Add(new(ItemCategory.Ring, 20020, 1)), r4 = Add(new(ItemCategory.Ring, 20050, 1));
+            int a1 = Add(new(ItemCategory.Ammo, 400000, 50)), a2 = Add(new(ItemCategory.Ammo, 400100, 20)), b1 = Add(new(ItemCategory.Ammo, 404000, 30));
             items = items.GroupBy(x => (x.Category, x.Id)).SelectMany(g => g.Key.Category is ItemCategory.Ring or ItemCategory.Goods or ItemCategory.Ammo ? g.Take(1) : g).ToList();
             int Ix(int cat, int id) => items.FindIndex(x => (int)x.Category == cat && x.Id == id);
             w1 = items.FindIndex(x => x.Id == 2010000 && x.Upgrade == 3); w2 = items.FindIndex(x => x.Id == 2010000 && x.Infusion == "Sharp");
             w3 = items.FindIndex(x => x.Id == 7010000); s1 = items.FindIndex(x => x.Id == 20030000); s2 = items.FindIndex(x => x.Id == 21040000); w4 = items.FindIndex(x => x.Id == 6020000);
             h = Ix(1, 19500000); ch = Ix(1, 19501000); ha = Ix(1, 19502000); le = Ix(1, 19503000);
             r1 = Ix(2, 20000); r2 = Ix(2, 20010); r3 = Ix(2, 20020); r4 = Ix(2, 20050);
+            a1 = items.FindIndex(x => x.Category == ItemCategory.Ammo && x.Id == 400000); a2 = items.FindIndex(x => x.Category == ItemCategory.Ammo && x.Id == 400100); b1 = items.FindIndex(x => x.Category == ItemCategory.Ammo && x.Id == 404000);
             var loadouts = new[]
             {
+                new PlannedLoadout([w1], [], null, null, null, null, [], [a1, a2], [b1]),
+                new PlannedLoadout([w1], [], null, null, null, null, [], [a2, null], [null, b1]),
+                new PlannedLoadout([w1], [], null, null, null, null, [], [], []),
                 new PlannedLoadout([w1, w2, w3], [s1, s2, w4], h, ch, ha, le, [r1, r2, r3, r4]),
                 new PlannedLoadout([], [], null, null, null, null, []),
                 new PlannedLoadout([w4], [w1], null, ch, null, le, [null, r3]),
@@ -1075,6 +1080,8 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
                 ("ring in hand", B() with { Items = With(new(ItemCategory.Ring, 20000, 1)), Equipped = new PlannedLoadout([cur.Count], [], null, null, null, null, []) }),
                 ("weapon in ring", B() with { Items = With(new(ItemCategory.Weapon, 2010000, 1)), Equipped = new PlannedLoadout([], [], null, null, null, null, [cur.Count]) }),
                 ("ammo in hand", B() with { Items = With(new(ItemCategory.Ammo, 400000, 5)), Equipped = new PlannedLoadout([cur.Count], [], null, null, null, null, []) }),
+                ("weapon in arrow slot", B() with { Items = With(new(ItemCategory.Weapon, 2010000, 1)), Equipped = new PlannedLoadout([], [], null, null, null, null, [], [cur.Count]) }),
+                ("3 bolts", B() with { Items = cur, Equipped = new PlannedLoadout([], [], null, null, null, null, [], null, [null, null, null]) }),
                 ("same ring id twice worn", B() with { Items = With(new(ItemCategory.Ring, 20000, 1)), Equipped = new PlannedLoadout([], [], null, null, null, null, [cur.Count, cur.Count]) }),
                 // 41660000 (Bonfire DS2 row, weaponCategory 8): no infusable DS3 template, so data/ref/ds3-mod-infusions.tsv gives it no infused rows
                 ("mod weapon infusion", B() with { Items = With(new(ItemCategory.Weapon, 41660000, 1, 0, "Heavy")) }),

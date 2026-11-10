@@ -8,7 +8,8 @@ namespace DSCollection.Core.Migration;
 /// </summary>
 public sealed record PlannedItem(ItemCategory Category, int Id, int Quantity, int Upgrade = 0, string? Infusion = null, string? CanonicalKey = null);
 
-/// <summary>Equipped slots, as indexes into <see cref="WritePlan.Items"/> (null = empty).</summary>
+/// <summary>Equipped slots, as indexes into <see cref="WritePlan.Items"/> (null = empty).
+/// Arrows / Bolts: the two arrow and two bolt slots (DS3 writer only); left null, the writer keeps what the slot has.</summary>
 public sealed record PlannedLoadout(
     int?[] RightHand,
     int?[] LeftHand,
@@ -16,7 +17,9 @@ public sealed record PlannedLoadout(
     int? Chest,
     int? Hands,
     int? Legs,
-    int?[] Rings);
+    int?[] Rings,
+    int?[]? Arrows = null,
+    int?[]? Bolts = null);
 
 /// <summary>
 /// Everything a writer needs to put the shared character into one slot of one game's save.

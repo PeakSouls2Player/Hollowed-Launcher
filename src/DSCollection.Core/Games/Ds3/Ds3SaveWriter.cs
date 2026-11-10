@@ -567,6 +567,8 @@ public sealed class Ds3SaveWriter : ISaveWriter
     }
 
     static readonly int[] RightHandSlots = [1, 3, 5], LeftHandSlots = [0, 2, 4], RingSlots = [17, 18, 19, 20];
+    static readonly int[] ArrowSlots = [6, 8], BoltSlots = [7, 9];
+    static bool IsAmmoSlot(int k) => k is >= 6 and <= 9;
     const int HeadSlot = 12;
     /// <summary>Equip slot of the covenant item. Covenants belong to each save: the entry worn there is never removed.</summary>
     public const int CovenantSlot = 21;
@@ -771,7 +773,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             {
                 var keep = new HashSet<int>();
                 if (plan.Equipped is { } pe)
-                    foreach (var x in pe.RightHand.Concat(pe.LeftHand).Concat(pe.Rings).Append(pe.Head).Append(pe.Chest).Append(pe.Hands).Append(pe.Legs))
+                    foreach (var x in pe.RightHand.Concat(pe.LeftHand).Concat(pe.Rings).Concat(pe.Arrows ?? []).Concat(pe.Bolts ?? []).Append(pe.Head).Append(pe.Chest).Append(pe.Hands).Append(pe.Legs))
                         if (x is int xi) keep.Add(xi);
                 var drop = fresh.Where(r => !keep.Contains(r.PlanIndex) && !(r.Kind == 4 && attuned.Contains(r.StoredId)))
                     .Reverse().Take(fresh.Count - room).ToHashSet();
@@ -886,6 +888,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 if (!byPlan.TryGetValue(index.Value, out var f)) { c.Problems.Add($"Equipped.{what} = {index}: that item was refused"); return; }
                 var r = f.Plan!;
                 bool ok = IsHandSlot(k) ? r.Kind == 0 && !r.IsAmmo
+                    : IsAmmoSlot(k) ? r.IsAmmo
                     : IsArmorSlot(k) ? r.Kind == 1 && r.ArmorPiece == k - HeadSlot
                     : r.Kind == 2 && r.StoredId >= 20000;
                 if (!ok) { c.Problems.Add($"Equipped.{what}: {Describe(r.Typed)} ({r.Category}) does not fit equip slot {k} ({SlotName(k)})"); return; }
@@ -898,6 +901,8 @@ public sealed class Ds3SaveWriter : ISaveWriter
             AssignOne(14, lo.Hands, "Hands");
             AssignOne(15, lo.Legs, "Legs");
             Assign(RingSlots, lo.Rings, "Rings");
+            if (lo.Arrows != null) Assign(ArrowSlots, lo.Arrows, "Arrows");
+            if (lo.Bolts != null) Assign(BoltSlots, lo.Bolts, "Bolts");
             foreach (var g in Enumerable.Range(0, equip.Length).Where(k => decided[k] && wanted[k] != null).GroupBy(k => wanted[k]))
                 if (g.Count() > 1) c.Problems.Add($"Equipped puts the same item ({Describe(g.Key!.TypedId)}) in slots {string.Join(", ", g.Select(SlotName))}");
             var ringIds = Enumerable.Range(17, 4).Where(k => wanted[k] != null).GroupBy(k => wanted[k]!.TypedId).Where(g => g.Count() > 1);
