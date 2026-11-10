@@ -1076,7 +1076,8 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
                 ("weapon in ring", B() with { Items = With(new(ItemCategory.Weapon, 2010000, 1)), Equipped = new PlannedLoadout([], [], null, null, null, null, [cur.Count]) }),
                 ("ammo in hand", B() with { Items = With(new(ItemCategory.Ammo, 400000, 5)), Equipped = new PlannedLoadout([cur.Count], [], null, null, null, null, []) }),
                 ("same ring id twice worn", B() with { Items = With(new(ItemCategory.Ring, 20000, 1)), Equipped = new PlannedLoadout([], [], null, null, null, null, [cur.Count, cur.Count]) }),
-                ("mod weapon infusion", B() with { Items = With(new(ItemCategory.Weapon, 40000000, 1, 0, "Heavy")) }),
+                // 41660000 (Bonfire DS2 row, weaponCategory 8): no infusable DS3 template, so data/ref/ds3-mod-infusions.tsv gives it no infused rows
+                ("mod weapon infusion", B() with { Items = With(new(ItemCategory.Weapon, 41660000, 1, 0, "Heavy")) }),
             };
             if (save == "DS30000.sl2") cases.Add(("mod id in vanilla file", B() with { Items = With(new(ItemCategory.Weapon, 40000000, 1)) }));
             foreach (var (tag, plan) in cases)
