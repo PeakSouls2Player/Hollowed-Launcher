@@ -78,6 +78,16 @@ public class GearPortsTests
     }
 
     [Fact]
+    public void DsrRingPortsShareTheirTemplatesTableFacts()
+    {
+        // Young Dragon Ring (DSR 200, data/items/ring-ports.tsv) was cloned from Bellowing Dragoncrest Ring 115.
+        var r = DsrItemTable.Find(2, 200)!.Value;
+        Assert.Equal(200, r.Id);
+        Assert.Equal(DsrItemTable.Find(2, 115)!.Value with { Id = 200 }, r);
+        Assert.Null(DsrItemTable.Find(2, 199));   // not a port
+    }
+
+    [Fact]
     public void MigrationWritesPortsInsteadOfVaulting()
     {
         // A DS1 Ghost Blade +3 carried into DS3: written as GearPort's port 60000000 at +3 (the port's maximum is +5 in the

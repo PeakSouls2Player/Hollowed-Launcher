@@ -1,0 +1,15 @@
+# Rings GearPort added to a game that lacked them (GearPort port-rings, Rules/ring-ports.tsv; log out/ring-ports.tsv), 2026-11-10.
+# Each is a written row of its item-standard item (ItemStandard.AddRingPorts); the DSR writer uses the template ring's facts.
+# DSR rings live in GearPort out\dsr (mounted at Collection boots), DS3 rings in Bonfire's data\ds3-build.
+game	id	std_id	name	from_game	from_id	template	why
+dsr	200	ring.ds3.young-dragon-ring	Young Dragon Ring	ds3	20230	115	Sorcery +12%: DSR Bellowing Dragoncrest Ring's sorcery boost (same fields, magParamChange) at DS3's 1.12.
+dsr	201	ring.ds3.morne-s-ring	Morne's Ring	ds3	20250	148	Miracles +12%: DSR Ring of the Sun's Firstborn's miracle boost (miracleParamChange) at DS3's 1.12.
+dsr	202	ring.ds3.skull-ring	Skull Ring	ds3	20430	111	Draws enemies to the wearer: SpEffect targetPriority, which DSR has too. Template Tiny Being's Ring with its HP bonus removed.
+dsr	203	ring.ds3.knight-slayer-s-ring	Knight Slayer's Ring	ds3	20480	111	Attacks drain 20% more of the target's stamina (guard break): SpEffect staminaAttackRate, which DSR has too.
+dsr	204	ring.res.all	Fleshbite Ring	ds3	20130	110	Raises every status resistance: DSR's bite rings multiply one resistance by 4 where DS3's add 90; Fleshbite's 40 is scaled the same way (1 + 3 x 40/90 = 2.33, INFERRED). FALLBACK: frost (DS1 has none).
+dsr	205	ring.hp-regen	Sun Princess Ring	ds3	20410	111	Restores 2 HP a second: SpEffect changeHpPoint -2 every motionInterval 1 s, as in DS3. Not DS1's Ring of the Sun Princess (that one boosts healing miracles; the standard keeps them apart).
+dsr	206	ring.silvercat	Silvercat Ring	ds3	20420	111	Removes fall damage: DS3 does it with a hard-coded state (stateInfo 47); DSR's fallDamageRate 0 gives the same result short of a lethal drop (INFERRED).
+dsr	207	ring.clutch.magic	Magic Clutch Ring	ds3	20490	115	Magic damage +15% (weapons and spells), physical damage taken +10%: DS3's PvE numbers on DSR's attack-rate and damage-cut fields.
+dsr	208	ring.clutch.lightning	Lightning Clutch Ring	ds3	20500	115	Lightning damage +15%, physical damage taken +10% (as the Magic Clutch Ring).
+dsr	209	ring.clutch.fire	Fire Clutch Ring	ds3	20510	115	Fire damage +15%, physical damage taken +10% (as the Magic Clutch Ring).
+ds3	25000	ring.sacrifice-rare	Rare Ring of Sacrifice	dsr	127	20210	Lose nothing on death, then the ring breaks: DS3's Ring of Sacrifice does exactly that (stateInfo 159). FALLBACK: DS1's curse removal (DS3 has no curse status).

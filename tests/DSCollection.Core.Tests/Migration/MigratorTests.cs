@@ -335,6 +335,19 @@ public class MigratorTests
     }
 
     [Fact]
+    public void RingPortsCarryBetweenDsrAndDs3()
+    {
+        // GearPort port-rings (data/items/ring-ports.tsv): DS3's Young Dragon Ring is DSR ring 200, DS1's Rare Ring of
+        // Sacrifice is DS3 ring 25000 (a Bonfire-build row, so a mod id there).
+        var ds3 = Character(Game.Ds3, 0, "Knight", [Estus, new InventoryItem(ItemCategory.Ring, 20230, 1)]);
+        var (p, r) = M.Plan(M.Import(ds3, Game.Ds3, "Knight"), Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.DoesNotContain(r.Vaulted, v => v.Key == "ring.ds3.young-dragon-ring");
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Ring && i.Id == 200);
+        Assert.Equal(25000, Catalog["ring.sacrifice-rare"]!.Ds3Mod.Id);
+        Assert.Equal(200, Catalog["ring.ds3.young-dragon-ring"]!.Dsr.Id);
+    }
+
+    [Fact]
     public void PlanRefusesASlotThatChangedSinceTheLastSync()
     {
         var ch = Imported();

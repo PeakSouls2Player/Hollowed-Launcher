@@ -113,6 +113,9 @@ public sealed class ItemStandard
     public static ItemStandard Load(string path, string? overridesPath = null)
     {
         var rows = Parse(File.ReadAllLines(path));
+        // GearPort's ring ports (data/items/ring-ports.tsv, beside the overrides): written rows of their standard item
+        if (overridesPath != null && Path.Combine(Path.GetDirectoryName(Path.GetFullPath(overridesPath))!, RingPorts.FileName) is var ports && File.Exists(ports))
+            rows = AddRingPorts(rows, RingPorts.Parse(File.ReadLines(ports)));
         var ov = overridesPath != null && File.Exists(overridesPath) ? ParseOverrides(File.ReadAllLines(overridesPath)) : [];
         return Create(rows, ov, path);
     }
@@ -147,6 +150,26 @@ public sealed class ItemStandard
             if (rows.First(r => r.StdId == k).Rule == rule)
                 warnings.Add($"standard-overrides.tsv: '{k}' is already rule {StandardRuleToken(rule)} in the standard (the override changes nothing; remove the line)");
         return new ItemStandard(rows, overrides, warnings, path);
+    }
+
+    /// <summary>Adds each GearPort ring port as a written ("both") ring row of its standard item. A standard item that was
+    /// rule native (one game only) becomes rule same: it now exists in more than one game.</summary>
+    public static List<StandardRow> AddRingPorts(List<StandardRow> rows, IReadOnlyList<RingPort> ports)
+    {
+        if (ports.Count == 0) return rows;
+        var ported = ports.Select(p => p.StdId).ToHashSet();
+        var result = rows.Select(r => ported.Contains(r.StdId) && r.Rule == StandardRule.Native ? r with { Rule = StandardRule.Same } : r).ToList();
+        int line = -1;
+        foreach (var p in ports)
+        {
+            var first = result.FirstOrDefault(r => r.StdId == p.StdId)
+                ?? throw new InvalidDataException($"{RingPorts.FileName}: '{p.StdId}' is not in the item standard");
+            if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.Direction == StandardDirection.Both))
+                throw new InvalidDataException($"{RingPorts.FileName}: '{p.StdId}' already has a written {p.Game} row");
+            result.Add(new StandardRow(p.StdId, first.StdName, first.Category, first.Rule, p.Game, p.Id, p.Name, "ring", StandardDirection.Both, 1,
+                first.Balance, first.Notes, first.Confidence, first.Owner, line--, first.MaxNum));
+        }
+        return result;
     }
 
     static readonly Regex TierRx = new(@"\+(\d+)$", RegexOptions.CultureInvariant);

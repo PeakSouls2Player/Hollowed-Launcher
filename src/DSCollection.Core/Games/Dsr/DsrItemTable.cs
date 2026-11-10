@@ -32,6 +32,8 @@ internal static class DsrItemTable
         Rows.TryGetValue((type, id), out var r) ? r
         // A GearPort armour port (data/items/gear-ports.tsv) shares its DSR template row's facts.
         : type == 1 && Migration.GearPorts.Get(Game.Dsr, id) is { IsArmor: true, Template: > 0 } p && Rows.TryGetValue((1, p.Template - p.Template % 1000), out var t) ? t with { Id = id }
+        // A GearPort ring port (data/items/ring-ports.tsv) shares its DSR template ring's facts.
+        : type == 2 && Migration.RingPorts.Get(Game.Dsr, id) is { Template: > 0 } rp && Rows.TryGetValue((2, rp.Template), out var rt) ? rt with { Id = id }
         : null;
 
     static Dictionary<int, Row>? _blocks;
