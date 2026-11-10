@@ -923,7 +923,6 @@ ds2	dsr	black-flamestone-dagger	weapon	Black Flamestone Dagger	5500000
 ds2	dsr	yellow-quartz-longsword	weapon	Yellow Quartz Longsword	5510000	
 ds2	dsr	bound-hand-axe	weapon	Bound Hand Axe	5520000	
 ds2	dsr	homunculus-mace	weapon	Homunculus Mace	5530000	
-ds2	dsr	binoculars-weapon	weapon	Binoculars	6100000	
 ds2	dsr	benharts-parma	shield	Benhart's Parma	11005000	
 ds2	dsr	iron-parma	shield	Iron Parma	11020000	
 ds2	dsr	foot-soldier-shield	shield	Foot Soldier Shield	11030000	
@@ -1652,7 +1651,6 @@ ds2	dsr	boss-soul.ds2.soul-of-the-ivory-king	goods	Soul of the Ivory King	645800
 ds2	dsr	boss-soul.ds2.soul-of-zallen-the-king-s-pet	goods	Soul of Zallen, the King's Pet	64590000	standard native: waits in the stash
 ds2	dsr	boss-soul.ds2.loyce-soul	goods	Loyce Soul	64600000	standard native: waits in the stash
 ds2	dsr	boss-soul.ds2.soul-of-lud-the-king-s-pet	goods	Soul of Lud, the King's Pet	64610000	standard native: waits in the stash
-ds2	ds3	binoculars-weapon	weapon	Binoculars	6100000	
 ds2	ds3	ring.res.ds2-resistance	ring	Ring of Resistance	40150000	standard native: waits in the stash
 ds2	ds3	ring.northern-ritual	ring	Northern Ritual Band	40340000	standard owned: waits in the stash
 ds2	ds3	ring.sacrifice-rare	ring	Rare Ring of Sacrifice	40310000	standard merge: waits in the stash
@@ -1990,7 +1988,6 @@ ds3	dsr	moaning-shield	shield	Moaning Shield	22050000
 ds3	dsr	yhorms-greatshield	shield	Yhorm's Greatshield	22070000	
 ds3	dsr	wolf-knights-greatshield	shield	Wolf Knight's Greatshield	22090000	
 ds3	dsr	curse-ward-greatshield	shield	Curse Ward Greatshield	22120000	
-ds3	dsr	torch-shield	shield	Torch	23000000	
 ds3	dsr	follower-torch	shield	Follower Torch	23010000	
 ds3	dsr	sorcerers-staff	catalyst	Sorcerer's Staff	13060000	
 ds3	dsr	witchtree-branch	catalyst	Witchtree Branch	13190000	
@@ -2733,7 +2730,6 @@ ds3	ds2	moaning-shield	shield	Moaning Shield	22050000
 ds3	ds2	yhorms-greatshield	shield	Yhorm's Greatshield	22070000	
 ds3	ds2	wolf-knights-greatshield	shield	Wolf Knight's Greatshield	22090000	
 ds3	ds2	curse-ward-greatshield	shield	Curse Ward Greatshield	22120000	
-ds3	ds2	torch-shield	shield	Torch	23000000	
 ds3	ds2	follower-torch	shield	Follower Torch	23010000	
 ds3	ds2	talisman	catalyst	Talisman	13050000	inferred Echoes id only
 ds3	ds2	canvas-talisman	catalyst	Canvas Talisman	13270000	inferred Echoes id only

@@ -871,7 +871,7 @@ yellow-quartz-longsword	weapon		shared	Yellow Quartz Longsword		5510000			native
 bound-hand-axe	weapon		shared	Bound Hand Axe		5520000			native				42540000	mod-bonfire					10		ds2:param	
 homunculus-mace	weapon		shared	Homunculus Mace		5530000			native				42550000	mod-bonfire					10		ds2:param	
 transgressors-staff	catalyst		shared	Transgressor's Staff		5540000			native				42560000	mod-bonfire					10		ds2:param	
-binoculars-weapon	weapon		shared	Binoculars		6100000			native										10		ds2:param	
+binoculars-weapon	weapon		game-bound	Binoculars		6100000			native										10		ds2:param	DS2 only: DS2's Binoculars are held like a weapon; DS1 and DS3 have their own Binoculars tool (item standard tool.binoculars)
 benharts-parma	shield		shared	Benhart's Parma		11005000			native				56010000	mod-bonfire					10		ds2:param	
 iron-parma	shield		shared	Iron Parma		11020000			native				56030000	mod-bonfire					10		ds2:param	
 foot-soldier-shield	shield		shared	Foot Soldier Shield		11030000			native				56040000	mod-bonfire					10		ds2:param	
@@ -1570,7 +1570,7 @@ moaning-shield	shield		shared	Moaning Shield			22050000			native										5	ds3:
 yhorms-greatshield	shield		shared	Yhorm's Greatshield			22070000			native										5	ds3:param	
 wolf-knights-greatshield	shield		shared	Wolf Knight's Greatshield			22090000			native										5	ds3:param	
 curse-ward-greatshield	shield		shared	Curse Ward Greatshield			22120000			native										5	ds3:param	
-torch-shield	shield		shared	Torch			23000000			native										10	ds3:param	
+torch-shield	shield		game-bound	Torch			23000000			native										10	ds3:param	DS3 only: DS3's Torch is a left-hand weapon; DS2 has its own Torch tool and DS1 its Skull Lantern, so each game keeps its own light (the Follower Torch is ported)
 follower-torch	shield		shared	Follower Torch			23010000			native										10	ds3:param	
 fallen-knight-helm	armor	head	shared	Fallen Knight Helm			19000000			native										0	ds3:rule	
 fallen-knight-armor	armor	chest	shared	Fallen Knight Armor			19001000			native										0	ds3:rule	

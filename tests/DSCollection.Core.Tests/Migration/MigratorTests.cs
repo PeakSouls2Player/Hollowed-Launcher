@@ -323,6 +323,17 @@ public class MigratorTests
         Assert.DoesNotContain(p.Items!, i => i.Id == 2600000);
     }
 
+    [Theory]
+    [InlineData("torch-shield", "DS3 only")]
+    [InlineData("binoculars-weapon", "DS2 only")]
+    public void ItemsMarkedGameSpecificStayInTheirGame(string key, string label)
+    {
+        // manual-links.tsv "only": each game keeps its own version (Michael 2026-11-09: such items may be marked, not ported)
+        var it = Catalog[key]!;
+        Assert.Equal(ItemScope.GameBound, it.Scope);
+        Assert.Contains(label + ": ", it.Notes);
+    }
+
     [Fact]
     public void PlanRefusesASlotThatChangedSinceTheLastSync()
     {

@@ -230,6 +230,7 @@ public sealed class ItemCatalogBuilder
         // 7. DS3 items still unattached.
         foreach (var s in ds3) if (!_rowOf.ContainsKey((Game.Ds3, s.Family, s.Id))) NewRow(s);
 
+        ApplyOnly();
         foreach (var row in _rows) Finish(row);
         AssignKeys();
 
@@ -911,6 +912,25 @@ public sealed class ItemCatalogBuilder
 
     // ------------------------------------------------------------------ manual links
 
+    /// <summary>manual-links.tsv "only" lines (2026-11-10): items that stay in their own game on purpose, because the
+    /// other games have their own version of the thing (DS2's Torch tool, the Binoculars tool) or cannot hold it. The row
+    /// becomes game-bound (it never travels; the launcher shows it as staying in its world) and carries the reason.</summary>
+    readonly List<(Game Game, int Id, string Why)> _only = [];
+
+    void ApplyOnly()
+    {
+        foreach (var (g, id, why) in _only)
+        {
+            var row = _rows.FirstOrDefault(r => r.Has(g) && (r.S(g).Id == id || r.S(g).Alt.Contains(id)));
+            if (row == null) { _log.Add($"manual-links: only {g} {id} not found; skipped"); continue; }
+            if (row.G.Keys.Any(o => o != g && row.Has(o))) { _log.Add($"manual-links: only {g} {id} is in another game too; skipped"); continue; }
+            row.Scope = ItemScope.GameBound;
+            row.Notes.Add($"{GameLabel(g)} only: {why}");
+        }
+    }
+
+    static string GameLabel(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };
+
     void LoadManual(out List<(Game, int, Game, int, string)> links)
     {
         links = [];
@@ -922,6 +942,7 @@ public sealed class ItemCatalogBuilder
             var f = line.Split('\t');
             if (f.Length < 6 || f[0] == "action") continue;
             var ga = ItemCatalog.ParseGame(f[1]); int ia = int.Parse(f[2], CultureInfo.InvariantCulture);
+            if (f[0] == "only") { _only.Add((ga, ia, f[5])); continue; }
             var gb = ItemCatalog.ParseGame(f[3]); int ib = int.Parse(f[4], CultureInfo.InvariantCulture);
             if (f[0] == "block") { _blocked.Add((ga, ia, gb, ib)); _blocked.Add((gb, ib, ga, ia)); }
             else if (f[0] == "link") links.Add((ga, ia, gb, ib, f[5]));

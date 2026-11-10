@@ -732,6 +732,13 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         {
             var worlds = Worlds.Where(c.InGame).Select(ChipLabel).ToList();
             if (worlds.Count > 0) _detail.AddChild(Ui.Label($"Exists in {string.Join(" · ", worlds)}" + (c.Scope == ItemScope.GameBound ? "  ·  stays in its world" : ""), "DimLabel"));
+            // marked game-specific on purpose (manual-links.tsv "only"): say why, e.g. "DS3 only: ..."
+            if (c.Scope == ItemScope.GameBound && System.Text.RegularExpressions.Regex.Match(c.Notes, @"DS[123] only: [^;]+") is { Success: true } only)
+            {
+                var why = Ui.Label(only.Value.Trim(), "DimLabel");
+                why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                _detail.AddChild(why);
+            }
             if (c.For(item.HeldIn).MaxUpgrade is int max and > 0) _detail.AddChild(Ui.Label($"Reinforces to +{max}", "DimLabel"));
         }
 
