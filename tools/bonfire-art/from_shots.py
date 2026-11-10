@@ -4,7 +4,8 @@ python from_shots.py <repo root> <shots dir> [picks.json]
 
 <shots dir>/<game>/<bonfire>-c<N>.jpg are the candidates one boot per bonfire took (photo mode's self-test, HUD hidden;
 the harness lives outside the repo). picks.json ({"ds2": {"4650": "c2"}, "dsr": {...}}) names the candidate per bonfire;
-a bonfire without a pick takes c1, one without any candidate keeps its current picture. Each pick is cropped to 16:9,
+a bonfire without a pick takes c1, one without any candidate keeps its current picture. DS2 picks lose the bottom 26.5%
+first (the action prompt photo mode cannot hide; above_prompt). Each pick is cropped to 16:9,
 scaled to at most 1280 wide and saved as JPEG q86, as build_art.py does. CREDITS.md: the wiki rows of a game whose
 bonfires all have shots are dropped and the game's line says where its pictures come from.
 """
@@ -29,6 +30,15 @@ def save(im, path, max_w=1280, ratio=16 / 9):  # the same crop and size as build
     im.save(path, 'JPEG', quality=86, optimize=True, progressive=True)
 
 
+def above_prompt(im, top=0.735):
+    """DS2: photo mode does not hide the action prompt ("Rest at bonfire"), a box whose top edge sits at 73.5% of the
+    picture's height, centred. Keeps the 16:9 area above it, centred (the self-test poses aim at the middle)."""
+    w, h = im.size
+    nh = int(h * top)
+    nw = round(nh * 16 / 9)
+    return im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, nh))
+
+
 done, missing = {}, {}
 for game, bid, _, name, area, _ in rows:
     g = game.lower()
@@ -38,7 +48,8 @@ for game, bid, _, name, area, _ in rows:
     if not os.path.exists(src):
         missing.setdefault(g, []).append(f'{bid} {name}')
         continue
-    save(Image.open(src), os.path.join(out, g, f'{bid}.jpg'))
+    im = Image.open(src)
+    save(above_prompt(im) if g == 'ds2' else im, os.path.join(out, g, f'{bid}.jpg'))
     done.setdefault(g, []).append(bid)
 
 credits = os.path.join(out, 'CREDITS.md')
