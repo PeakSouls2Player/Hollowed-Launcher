@@ -1,6 +1,7 @@
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Launch;
 using DSCollection.Launcher.UI.Inventory;
+using DSCollection.Launcher.UI.Render;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
@@ -66,6 +67,12 @@ public partial class LaunchCurtain : Control
     TextureRect _placeEmblem = null!;
     Label _caption = null!, _place = null!, _placeDetail = null!, _status = null!, _itemName = null!, _itemKind = null!, _itemLore = null!, _failTitle = null!, _failText = null!;
     TextureRect _icon = null!;
+    /// <summary>
+    /// The item picture's box: the 3D-rendered fallback's own size (ItemIcons.Size), so neither it nor the games' icons
+    /// are blown up past their pixels. A picture smaller than this sits whole at its own size in the middle.
+    /// </summary>
+    const int IconSide = ItemIcons.Size;
+    Texture2D? _iconSizedFor;
     PanelContainer _iconFrame = null!;
     readonly ColorRect[] _embers = new ColorRect[4];
     Button _back = null!;
@@ -153,7 +160,7 @@ public partial class LaunchCurtain : Control
         card.Alignment = BoxContainer.AlignmentMode.Center;
         middle.AddChild(card);
         _card = card;
-        var iconFrame = _iconFrame = new PanelContainer { CustomMinimumSize = new Vector2(232, 232), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var iconFrame = _iconFrame = new PanelContainer { CustomMinimumSize = new Vector2(IconSide + 16, IconSide + 16), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         iconFrame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = new Color(0.05f, 0.045f, 0.04f, 0.9f), BorderColor = LauncherTheme.Border,
@@ -163,7 +170,7 @@ public partial class LaunchCurtain : Control
         _icon = new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(216, 216),
+            CustomMinimumSize = new Vector2(IconSide, IconSide),
         };
         iconFrame.AddChild(_icon);
         // An item whose picture is not there shows its words alone, not an empty frame.
@@ -475,6 +482,14 @@ public partial class LaunchCurtain : Control
 
     public override void _Process(double delta)
     {
+        // The picture arrives later (a file read or a render): only shrink-to-fit, never stretch a small one up.
+        if (_icon.Texture != _iconSizedFor)
+        {
+            _iconSizedFor = _icon.Texture;
+            var size = _iconSizedFor?.GetSize() ?? Vector2.Zero;
+            _icon.StretchMode = size.X < IconSide && size.Y < IconSide && size != Vector2.Zero
+                ? TextureRect.StretchModeEnum.KeepCentered : TextureRect.StretchModeEnum.KeepAspectCentered;
+        }
         if (Visible && _frames != null)
         {
             _frameClock += delta;
