@@ -354,6 +354,9 @@ public class MigratorTests
         Assert.Contains("Not in DS1: DS1 rings cannot add stats.", Catalog["ring.stat.int"]!.Notes);
         Assert.Contains("Not in DS3: ", Catalog["ring.dark-wood-grain"]!.Notes);
         Assert.DoesNotContain("Not in", Catalog["ring.life"]!.Notes);
+        // a game the ring IS in (DS1 rings in the Collection DS2 pack, 2026-11-10) but whose engine can't do its effect
+        Assert.Contains("No effect in DS2: ", Catalog["ring.hornet"]!.Notes);
+        Assert.DoesNotContain("No effect in DS2", Catalog["ring.wolf"]?.Notes ?? "");
     }
 
     [Fact]

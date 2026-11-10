@@ -1,5 +1,5 @@
 # DS2 SotFS ItemParam ids of the Collection's DS2 pack with ItemTypeParam.itemCateType (1 = key item, the key list).
-# Pack /home/user/ds2pack, title\enc_regulation.bnd.dcx sha256 BC5C842DCB1D6B16A8F189486FBA2DB651D0C2AC9A5E5D175990679DA0220E50, read 2026-11-10.
+# Pack /home/user/ds2pack, title\enc_regulation.bnd.dcx sha256 AD885C9E997C908B1944806305BF8AE46885DD585FE520C2C6339F4590061441, read 2026-11-10.
 # Ds2SaveWriter writes only ids listed here (anything else is not in this game: it stays in the launcher's DS2 vault) and
 # files every record in the list its type says (a key-typed record in the main list crashes the load).
 # Regenerate: DSC_REGEN_DS2_TYPES=1 dotnet test tests/DSCollection.Launcher.Model.Tests --filter Ds2ItemTypesTable
@@ -2008,6 +2008,19 @@ ds2_id	cate
 41120000	6
 41130000	6
 42000000	6
+43108000	6
+43115000	6
+43116000	6
+43117000	6
+43124000	6
+43125000	6
+43128000	6
+43137000	6
+43139000	6
+43143000	6
+43146000	6
+43148000	6
+43150000	6
 50600000	1
 50610000	1
 50800000	1

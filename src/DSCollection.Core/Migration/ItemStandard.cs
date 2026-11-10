@@ -177,9 +177,11 @@ public sealed class ItemStandard
     }
 
     public const string MarksFileName = "standard-marks.tsv";
+    const string NoEffectPrefix = "no effect: ";
 
     /// <summary>std_id -> (game, why): games a standard item is deliberately not in, with the reason (Michael 2026-11-09:
-    /// items that can't apply to a game may be marked instead of ported). Shown in the item's notes as "Not in DS1: why".</summary>
+    /// items that can't apply to a game may be marked instead of ported). Shown in the item's notes as "Not in DS1: why"; a
+    /// why starting "no effect: " marks a game the item IS in whose engine can't do its effect ("No effect in DS2: why").</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<(Game Game, string Why)>> Marks { get; private set; } = new Dictionary<string, IReadOnlyList<(Game, string)>>();
 
     public static Dictionary<string, IReadOnlyList<(Game, string)>> ParseMarks(IEnumerable<string> lines, IReadOnlyList<StandardRow> rows)
@@ -192,7 +194,11 @@ public sealed class ItemStandard
             if (f.Length < 3) throw new InvalidDataException($"{MarksFileName}: expected std_id, game, why: {l}");
             var game = f[1] switch { "ds1" => Game.Dsr, "ds2" => Game.Ds2, "ds3" => Game.Ds3, _ => throw new InvalidDataException($"{MarksFileName}: unknown game '{f[1]}' (ds1, ds2 or ds3)") };
             if (!rows.Any(r => r.StdId == f[0])) throw new InvalidDataException($"{MarksFileName}: '{f[0]}' is not in the item standard");
-            if (rows.Any(r => r.StdId == f[0] && r.Game == game && r.Direction is StandardDirection.Both or StandardDirection.Tier))
+            // "no effect: why" = the item is in that game but its effect is not (a ring the game's engine can't do)
+            bool noEffect = f[2].StartsWith(NoEffectPrefix, StringComparison.OrdinalIgnoreCase);
+            if (noEffect && !rows.Any(r => r.StdId == f[0] && r.Game == game && r.Direction is StandardDirection.Both or StandardDirection.Tier))
+                throw new InvalidDataException($"{MarksFileName}: '{f[0]}' is not written in {f[1]}; mark it as not there instead of no effect");
+            if (!noEffect && rows.Any(r => r.StdId == f[0] && r.Game == game && r.Direction is StandardDirection.Both or StandardDirection.Tier))
                 throw new InvalidDataException($"{MarksFileName}: '{f[0]}' is written in {f[1]}; it cannot be marked as not there");
             (d.TryGetValue(f[0], out var list) ? list : d[f[0]] = []).Add((game, f[2]));
         }
@@ -390,7 +396,8 @@ public sealed class ItemStandard
                 Ds2Mod = Map(Game.Ds2, true),
                 Ds3Mod = Map(Game.Ds3, true),
                 Notes = $"standard: {StandardRuleToken(rule)}{(first.Owner.Length > 0 ? $", owner {first.Owner}" : "")}"
-                    + (Marks.TryGetValue(first.StdId, out var marks) ? string.Concat(marks.Select(m => $"; Not in {GameLabel(m.Game)}: {m.Why}")) : ""),
+                    + (Marks.TryGetValue(first.StdId, out var marks) ? string.Concat(marks.Select(m => m.Why.StartsWith(NoEffectPrefix, StringComparison.OrdinalIgnoreCase)
+                        ? $"; No effect in {GameLabel(m.Game)}: {m.Why[NoEffectPrefix.Length..]}" : $"; Not in {GameLabel(m.Game)}: {m.Why}")) : ""),
                 Standard = info,
             });
         }

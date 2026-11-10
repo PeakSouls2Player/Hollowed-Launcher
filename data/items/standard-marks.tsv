@@ -35,3 +35,8 @@ ring.dark-wood-grain	ds3	DS1's flip roll is a DS1 engine state; DS3's roll canno
 ring.ds1.rusted-iron-ring	ds3	Its swamp walking is a DS1 engine category DS3 does not use.
 ring.ds1.old-witch-s-ring	ds3	It only lets you talk to Quelaag's sister in DS1.
 ring.ds1.orange-charred-ring	ds3	Its lava walking is a DS1 engine category; DS3's lava is not set up for it.
+ring.hornet	ds2	no effect: DS2 has no critical-damage boost a ring can set (checked against every DS2 ring's SpEffectRing event, 2026-11-10).
+ring.dark-wood-grain	ds2	no effect: its roll change is DS1 engine behaviour DS2 does not have.
+ring.ds1.rusted-iron-ring	ds2	no effect: its swamp walking is a DS1 engine category DS2 does not use.
+ring.ds1.orange-charred-ring	ds2	no effect: its lava protection is a DS1 engine category DS2 does not use.
+ring.ds1.old-witch-s-ring	ds2	no effect: it only lets you talk to Quelaag's sister in DS1.
