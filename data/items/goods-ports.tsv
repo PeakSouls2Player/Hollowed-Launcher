@@ -230,3 +230,9 @@ dsr	1293	throw.lightning-urn	Lightning Urn	ds3	300	292	Firebomb's throw with 180
 dsr	1294	throw.witching-urn	Witching Urn	ds2	60550000	292	Firebomb's throw with 180 magic instead of fire and Soul Arrow's hit flash.
 ds3	1372	throw.witching-urn	Witching Urn	ds2	60550000	300	Lightning Urn's throw with 150 magic instead of lightning and Soul Arrow's hit flash.
 ds3	1373	throw.hexing-urn	Hexing Urn	ds2	60580000	300	Lightning Urn's throw with 150 dark instead of lightning and Dark Orb's hit flash.
+dsr	1295	buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	260	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
+dsr	1296	buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	260	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
+dsr	1297	buff.siegbrau	Siegbräu	ds3	456	260	Restores 20% HP + 100 at once, DS3's heal (its frost resistance has no DS1 status).
+ds3	1374	buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
+ds3	1375	buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
+ds2	56456000	buff.siegbrau	Siegbräu	ds3	456	60010000	Restores about 400 HP over 2 s (DS3: 20% HP + 100 at once); DS2 has no frost.
