@@ -309,14 +309,16 @@ public class MigratorTests
     }
 
     [Fact]
-    public void SpellsThatDs3CannotHoldAreVaulted()
+    public void Ds1SpellsDs3OnlyHadAsCutRowsArePorted()
     {
-        // DS3 has Magic rows for Dark Orb and Combustion but no goods rows (cut): the DSR spells go to the DS3 vault.
-        Assert.Null(Catalog["dark-orb"]!.Ds3.Id);
-        Assert.Null(Catalog["combustion"]!.Ds3.Id);
+        // DS3 has Magic rows for Dark Orb and Combustion but no goods rows (cut): GearPort ports both (2026-11-09,
+        // 4021000/4022000), so the DSR spells carry over instead of going to the vault, and the cut rows are never written.
+        Assert.Equal(4021000, Catalog["dark-orb"]!.Ds3Mod.Id);
+        Assert.Equal(4022000, Catalog["combustion"]!.Ds3Mod.Id);
         var dsr = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Spell, 3710, 1), new InventoryItem(ItemCategory.Spell, 4000, 1)]);
         var (p, r) = M.Plan(M.Import(dsr, Game.Dsr, "Warrior"), Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
-        Assert.Contains(r.Vaulted, v => v.Key == "dark-orb");
+        Assert.DoesNotContain(r.Vaulted, v => v.Key == "dark-orb");
+        Assert.Contains(p.Items!, i => i.Id == 4021000);
         Assert.Contains(p.Items!, i => i.Id == 2400000);   // Fireball exists in DS3
         Assert.DoesNotContain(p.Items!, i => i.Id == 2600000);
     }

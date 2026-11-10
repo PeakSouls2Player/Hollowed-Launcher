@@ -33,11 +33,13 @@ ds3	4001000	hush	dsr	3510	Hush	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4002000	fall-control	dsr	3540	Fall Control	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4003000	resist-curse	dsr	3600	Resist Curse	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4004000	remedy	dsr	3610	Remedy	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4021000	dark-orb	dsr	3710	Dark Orb	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4005000	dark-bead	dsr	3720	Dark Bead	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4006000	dark-fog	dsr	3730	Dark Fog	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4007000	pursuers	dsr	3740	Pursuers	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4008000	great-fireball	dsr	4020	Great Fireball	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4009000	fire-tempest	dsr	4040	Fire Tempest	GearPort out/ds3/ds1-to-ds3-spells.tsv
+ds3	4022000	combustion	dsr	4100	Combustion	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4010000	undead-rapport	dsr	4360	Undead Rapport	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4011000	great-chaos-fireball	dsr	4500	Great Chaos Fireball	GearPort out/ds3/ds1-to-ds3-spells.tsv
 ds3	4012000	chaos-fire-whip	dsr	4520	Chaos Fire Whip	GearPort out/ds3/ds1-to-ds3-spells.tsv

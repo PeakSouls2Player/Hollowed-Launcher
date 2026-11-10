@@ -17,6 +17,7 @@ ds3	60070000	man-serpent-greatsword	weapon	dsr	302000	Man-serpent Greatsword	614
 ds3	60080000	crystal-greatsword	weapon	dsr	304000	Crystal Greatsword	6000000	GearPort out/ds3/ds1-to-ds3-weapons.tsv
 ds3	60090000	stone-greatsword	weapon	dsr	306000	Stone Greatsword	6140000	GearPort out/ds3/ds1-to-ds3-weapons.tsv
 ds3	60100000	greatsword-of-artorias	weapon	dsr	307000	Greatsword of Artorias	6140000	GearPort out/ds3/ds1-to-ds3-weapons.tsv
+ds3	60650000	greatsword-of-artorias-cursed	weapon	dsr	311000	Greatsword of Artorias (Cursed)	6140000	GearPort out/ds3/ds1-to-ds3-weapons.tsv
 ds3	60110000	great-lord-greatsword	weapon	dsr	314000	Great Lord Greatsword	6000000	GearPort out/ds3/ds1-to-ds3-weapons.tsv
 ds3	60120000	demon-great-machete	weapon	dsr	352000	Demon Great Machete	6100000	GearPort out/ds3/ds1-to-ds3-weapons.tsv
 ds3	60130000	dragon-greatsword	weapon	dsr	354000	Dragon Greatsword	6350000	GearPort out/ds3/ds1-to-ds3-weapons.tsv
