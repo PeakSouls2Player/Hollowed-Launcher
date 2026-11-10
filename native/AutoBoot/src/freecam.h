@@ -34,6 +34,12 @@ void Move(float right, float up, float forward, float yaw, float pitch);
 // The free camera's position and the game's render camera position before the last update (self-test and log).
 bool Position(float out[3]);
 bool GamePosition(float out[3]);
+// The game's camera before the last update: rows right, up, forward, position (the same layout the free camera writes).
+bool GameRows(float out[4][4]);
+
+// Places the free camera at eye, looking at target (world coordinates), at the next camera update. The rows the game
+// gave are turned (yaw about world up, then pitch), never rebuilt, so the handedness stays the game's.
+void LookAt(const float eye[3], const float target[3]);
 
 }  // namespace freecam
 }  // namespace autoboot
