@@ -276,12 +276,16 @@ static unsigned long long g_testFrames = 0;
 // level forward, which after a warp is the way the character faces), up (world up), right; metres from the player's
 // feet. "bonfire" = the built-in set below. The list form: "f,u,r,tf,tu,tr; ..." (eye then target).
 struct Pose { float eye[3]; float target[3]; std::string name; };
+// An orbit around the character, looking at a point 0.4 m ahead of the feet and 0.6 m up: after a DS2 warp the
+// bonfire is just ahead; DSR puts the character beside it or facing away, so one of the angles has it in frame.
 static const Pose kBonfirePoses[] = {
-    {{3.5f, 1.6f, 0.0f}, {0.8f, 0.5f, 0.0f}, "far side, looking back"},
-    {{4.1f, 3.0f, 2.9f}, {0.8f, 0.5f, 0.0f}, "high 3/4 right"},
-    {{4.1f, 3.0f, -2.9f}, {0.8f, 0.5f, 0.0f}, "high 3/4 left"},
-    {{-4.0f, 2.2f, 0.0f}, {3.0f, 0.3f, 0.0f}, "behind, looking forward past"},
-    {{1.8f, 2.4f, 0.0f}, {-3.0f, 0.3f, 0.0f}, "in front, looking back past"},
+    {{4.50f, 1.80f, 0.00f}, {0.40f, 0.60f, 0.00f}, "front"},
+    {{2.25f, 2.20f, 3.90f}, {0.40f, 0.60f, 0.00f}, "front right"},
+    {{2.25f, 2.20f, -3.90f}, {0.40f, 0.60f, 0.00f}, "front left"},
+    {{-2.25f, 2.20f, 3.90f}, {0.40f, 0.60f, 0.00f}, "back right"},
+    {{-2.25f, 2.20f, -3.90f}, {0.40f, 0.60f, 0.00f}, "back left"},
+    {{-4.50f, 2.20f, 0.00f}, {0.40f, 0.60f, 0.00f}, "behind"},
+    {{7.00f, 3.50f, 0.00f}, {0.40f, 0.60f, 0.00f}, "front, wide"},
 };
 static std::vector<Pose> g_poses;
 static float g_origin[3] = {}, g_fwd[3] = {}, g_right[3] = {};
