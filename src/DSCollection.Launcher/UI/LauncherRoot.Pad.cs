@@ -21,14 +21,14 @@ public partial class LauncherRoot
         _pad = new PadInput
         {
             // The Cross / Classic chooser is a page of its own while it is open.
-            Scope = () => _chooser.Visible ? _chooser : _page >= 0 ? _pages[_page] : null,
+            Scope = () => _quitPrompt.Visible ? _quitPrompt : _chooser.Visible ? _chooser : _page >= 0 ? _pages[_page] : null,
             Blocked = () => _titleShowing || _curtain.Visible,
             // Focus on a page that is not shown any more is lost focus; the Back to game button counts.
-            FocusOk = c => _chooser.Visible ? _chooser.IsAncestorOf(c) : !_pageHost.IsAncestorOf(c) || _pages[_page].IsAncestorOf(c),
+            FocusOk = c => _quitPrompt.Visible ? _quitPrompt.IsAncestorOf(c) : _chooser.Visible ? _chooser.IsAncestorOf(c) : !_pageHost.IsAncestorOf(c) || _pages[_page].IsAncestorOf(c),
         };
         _pad.TabStep += dir =>
         {
-            if (_chooser.Visible) return;
+            if (_chooser.Visible || _quitPrompt.Visible) return;
             // A page whose own tabs come first (Merchants' worlds) keeps the triggers.
             if (_pages[_page] is not IPadOwnTabs { OwnsTabs: true } && _nav.StepInGroup(dir) is int page and >= 0) GoTo(page);
             else if (_pages[_page] is IPadTabs tabs)
@@ -39,7 +39,7 @@ public partial class LauncherRoot
             }
         };
         // Menu: Settings and back (over a game, back to the last page outside Settings, as there is no Home).
-        _pad.MenuPressed += () => { if (!_chooser.Visible) GoToPage(_pages[_page] is SettingsPage ? (_inGame ? _inGameMain : "Home") : "Settings"); };
+        _pad.MenuPressed += () => { if (!_chooser.Visible && !_quitPrompt.Visible) GoToPage(_pages[_page] is SettingsPage ? (_inGame ? _inGameMain : "Home") : "Settings"); };
         AddChild(_pad);
 
         _prompts = new PromptBar { Source = PadPrompts };
@@ -132,7 +132,7 @@ public partial class LauncherRoot
         var focus = GetViewport().GuiGetFocusOwner();
         // Focus left on a page that is no longer shown (a mouse player clicked Home, then a tab) is no focus.
         if (focus != null && (!focus.IsVisibleInTree() || !_pad.FocusOk(focus))) focus = null;
-        if (_chooser.Visible)
+        if (_chooser.Visible || _quitPrompt.Visible)
         {
             hints.Add(PadButton.A, "Select").Add(PadButton.B, "Back");
             return;
