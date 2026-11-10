@@ -11,3 +11,7 @@ Builds `data/bonfire-art/<game>/<bonfire>.jpg`, one picture for each bonfire in 
   `dl/`, and the DS3 pictures decoded from `menu/mapimage/*.tpf.dcx` as `ds3src/MENU_MapImage_<id>.png`.
 
 Run it with `python build_art.py <repo root>` from a folder that holds `dl/` and `ds3src/` next to these files.
+
+In-game shots for DS2 and DSR: `python from_shots.py <repo root> <shots dir> [picks.json]` takes `<shots dir>/<game>/<bonfire>-c<N>.jpg`
+(one boot per bonfire with dscboot's photo-mode self-test, HUD hidden; the capture harness is not in the repo), applies the
+same 16:9 crop and size, and updates CREDITS.md once a game has a shot for every bonfire.
