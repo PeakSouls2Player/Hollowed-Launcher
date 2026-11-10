@@ -226,8 +226,10 @@ public class UpgradeRulesTests
     [Fact]
     public void InfusionTableHandlesFalseFriends()
     {
-        // DS1 Crystal (more physical damage) is not DS3 Crystal (INT magic).
-        Assert.Null(UpgradeRules.MapInfusion(Game.Dsr, "Crystal", Game.Ds3).Infusion);
+        // DS1 Crystal (more physical damage) is not DS3 Crystal (INT magic): the closest is Raw (Michael 2026-11-10, closest match).
+        Assert.Equal("Raw", UpgradeRules.MapInfusion(Game.Dsr, "Crystal", Game.Ds3).Infusion);
+        Assert.Equal("Occult", UpgradeRules.MapInfusion(Game.Ds3, "Deep", Game.Dsr).Infusion);
+        Assert.Equal("Lightning", UpgradeRules.MapInfusion(Game.Dsr, "Divine", Game.Ds2).Infusion);
         Assert.Equal("Enchanted", UpgradeRules.MapInfusion(Game.Ds3, "Crystal", Game.Dsr).Infusion);
         Assert.Equal("Blood", UpgradeRules.MapInfusion(Game.Ds2, "Bleed", Game.Ds3).Infusion);
         Assert.Equal("Lightning", UpgradeRules.MapInfusion(Game.Dsr, "Lightning", Game.Ds2).Infusion);

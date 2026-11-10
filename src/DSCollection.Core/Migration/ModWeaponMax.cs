@@ -58,3 +58,44 @@ public static class ModWeaponMax
         }
     }
 }
+
+/// <summary>
+/// data/ref/ds3-mod-infusions.tsv: the infused rows (base + 100·k) each mod weapon of the installed DS3 build holds, written
+/// by GearPort ds3-infusions (2026-11-10, Michael: infusions carry across games). A mod weapon takes infusion k in DS3 only
+/// when its row k is listed here; the migrator and the DS3 writer refuse any other. Empty when the file is not found.
+/// </summary>
+public static class Ds3ModInfusions
+{
+    public const string RelativePath = "data/ref/ds3-mod-infusions.tsv";
+
+    static Dictionary<int, HashSet<int>>? _table;
+    static readonly object Gate = new();
+
+    /// <summary>True when mod base row <paramref name="baseId"/> has infused row <paramref name="index"/> (DS3 infusion index 1-15).</summary>
+    public static bool Has(int baseId, int index)
+    {
+        Ensure();
+        return _table!.TryGetValue(baseId, out var s) && s.Contains(index);
+    }
+
+    /// <summary>Replaces the loaded table (tests).</summary>
+    internal static void Use(Dictionary<int, HashSet<int>> table) { lock (Gate) _table = table; }
+
+    static void Ensure()
+    {
+        lock (Gate)
+        {
+            if (_table != null) return;
+            var t = new Dictionary<int, HashSet<int>>();
+            if (RepoPaths.FindUp(RelativePath, RepoPaths.Kind.File) is { } path)
+                foreach (var line in File.ReadLines(path))
+                {
+                    if (line.Length == 0 || line[0] == '#' || line.StartsWith("baseId\t", StringComparison.Ordinal)) continue;
+                    var f = line.Split('\t');
+                    if (f.Length < 3 || !int.TryParse(f[0], out int id)) throw new InvalidDataException($"{RelativePath}: expected baseId, source, infusions: {line}");
+                    t[id] = f[2].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
+                }
+            _table = t;
+        }
+    }
+}

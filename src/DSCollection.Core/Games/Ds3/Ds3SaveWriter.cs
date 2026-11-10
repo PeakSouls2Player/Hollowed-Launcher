@@ -1136,7 +1136,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 bool mod = !vanilla && _names.IsModWeaponRow(baseRow);
                 if (!vanilla && !mod) { c.Problems.Add($"{where}: base row {baseRow} is neither a DS3 weapon row nor a DS2-in-DS3 mod row"); return null; }
                 if (mod && !allowMod) { c.Problems.Add($"{where}: row {baseRow} exists only in the Bonfire Collection mod; this file is the vanilla DS30000.sl2 (pass AllowModIds to override)"); return null; }
-                if (mod && inf != 0) { c.Problems.Add($"{where}: infusion on a DS2-in-DS3 mod weapon is unverified (the mod's infused rows are unknown); refused"); return null; }
+                if (mod && inf != 0 && !Migration.Ds3ModInfusions.Has(baseRow, inf)) { c.Problems.Add($"{where}: mod weapon row {baseRow} has no {Ds3ItemNames.InfusionNames[inf]} row in the build (data/ref/ds3-mod-infusions.tsv, from GearPort ds3-infusions); refused"); return null; }
                 if (vanilla && inf != 0 && !_names.IsVanillaWeaponRow(baseRow + inf * 100)) { c.Problems.Add($"{where}: row {baseRow + inf * 100} does not exist, so this weapon cannot take infusion {Ds3ItemNames.InfusionNames[inf]}"); return null; }
                 if (up > 5) c.Group("upgrade above +5: boss and unique weapons stop at +5 and the writer cannot check a weapon's reinforce type without params", $"{where} +{up}");
                 if (mod && Migration.ModWeaponMax.Get(Game.Ds3, baseRow) is int modMax && up > modMax) { c.Problems.Add($"{where}: upgrade +{up} is above this mod weapon's maximum +{modMax} (data/ref/ds3-weapon-max.tsv, from the Bonfire Collection build's ReinforceParamWeapon)"); return null; }

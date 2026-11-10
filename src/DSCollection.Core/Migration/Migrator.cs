@@ -682,13 +682,42 @@ public sealed class Migrator
         // Weapons, shields, catalysts.
         if (useMod)
         {
+            // Infusion (Michael 2026-11-10: infusions carry across games, closest match): the mapped infusion when the mod row
+            // has that infused row: a DSR GearPort port is its template's family (infusable when the template is), DS2 stores
+            // the infusion in the record (a +10 mod weapon takes one, like vanilla), DS3 lists its infused mod rows
+            // (Ds3ModInfusions, from GearPort ds3-infusions). Echoes/Bonfire rows without such a fact stay uninfused.
+            string? mInf = n.Game == Game.Dsr && !item.Dsr.Infusable ? null : n.Infusion;
+            string? modInf = null;
+            int modInfIndex = 0;
+            if (mInf != null && mInf != "Normal")
+            {
+                var (mapped, why) = UpgradeRules.MapInfusion(n.Game, mInf, target);
+                int idx = mapped == null ? 0 : UpgradeRules.InfusionIndex(target, mapped);
+                bool canInfuse = idx > 0 && target switch
+                {
+                    Game.Dsr => GearPorts.WeaponFamily(Game.Dsr, baseId) != null && Games.Dsr.DsrItemTable.FindWeaponFamily(baseId) is { Infusable: true },
+                    Game.Ds3 => Ds3ModInfusions.Has(baseId, idx),
+                    _ => item.Category != CatalogCategory.Catalyst && ModWeaponMax.Get(Game.Ds2, baseId) == 10,
+                };
+                if (canInfuse)
+                {
+                    modInf = mapped; modInfIndex = idx;
+                    if (!string.Equals(mapped, mInf, StringComparison.OrdinalIgnoreCase))
+                        lossy.Add(new("infusion", item.Key, $"{item.Name}: {from} {mInf} -> {target} {mapped} ({why})"));
+                }
+                else
+                    lossy.Add(new("infusion", item.Key, mapped == null
+                        ? $"{item.Name}: {from} {mInf} has no {target} equivalent ({why}); written without infusion"
+                        : $"{item.Name}: {ModName(mod)} row {baseId} takes no {mapped} infusion in {target}; {from} {mInf} dropped (the master keeps it)"));
+            }
+
             // The level: the mod row's maximum comes from the installed Collection params (ModWeaponMax); every game stores a
-            // weapon's level the same way for vanilla and mod rows. Infusions stay off: the mods' infused rows are not known.
+            // weapon's level the same way for vanilla and mod rows. A DSR infusion path sets its own maximum.
             int modLevel = 0;
             if (n.Level > 0)
             {
-                int? fromMax = UpgradeRules.MaxLevel(n.Game, item, n.Game == Game.Dsr && !item.Dsr.Infusable ? null : n.Infusion);
-                int? toMax = ModWeaponMax.Get(target, baseId);
+                int? fromMax = UpgradeRules.MaxLevel(n.Game, item, mInf);
+                int? toMax = target == Game.Dsr && modInfIndex > 0 ? UpgradeRules.DsrPathMax[modInfIndex] : ModWeaponMax.Get(target, baseId);
                 if (fromMax == null || toMax == null)
                     lossy.Add(new("upgrade", item.Key, $"{item.Name} +{n.Level} ({from}): maximum level of {ModName(mod)} row {baseId} unknown; written +0 (the master keeps +{n.Level})"));
                 else
@@ -698,10 +727,8 @@ public sealed class Migrator
                         lossy.Add(new("upgrade", item.Key, $"{item.Name} +{n.Level}/{fromMax} ({from}) -> +{modLevel}/{toMax} ({target}, {ModName(mod)} row {baseId}), fraction of the maximum"));
                 }
             }
-            if (n.Infusion != null && n.Infusion != "Normal")
-                lossy.Add(new("infusion", item.Key, $"{item.Name}: {from} {n.Infusion} dropped; the infused rows of {ModName(mod)} row {baseId} are not known (the master keeps it)"));
-            check.Add($"{item.Name}: {ModName(mod)} weapon row {baseId}{(modLevel > 0 ? $" +{modLevel}" : "")} (load {target} with the mod)");
-            return (ItemCatalog.PlannedId(target, ItemCategory.Weapon, baseId, modLevel, 0), modLevel, null);
+            check.Add($"{item.Name}: {ModName(mod)} weapon row {baseId}{(modInf != null ? $" {modInf}" : "")}{(modLevel > 0 ? $" +{modLevel}" : "")} (load {target} with the mod)");
+            return (ItemCatalog.PlannedId(target, ItemCategory.Weapon, baseId, modLevel, modInfIndex), modLevel, modInf);
         }
 
         // A DSR row that takes no infusion has no infusion, whatever its hundreds digit says: the boss-soul weapon

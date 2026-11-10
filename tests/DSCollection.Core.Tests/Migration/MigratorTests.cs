@@ -413,6 +413,29 @@ public class MigratorTests
     }
 
     [Fact]
+    public void PortedWeaponsKeepTheirInfusionAcrossGames()
+    {
+        // Michael 2026-11-10: infusions carry across games, closest match. DS3 Fire Lothric Knight Sword +3 -> DSR port 7006000
+        // (template Long Sword 201000, infusable) on its Fire path 7006800, +3/10; -> DS2 port 9014000 (a +10 row) with Fire.
+        var fire = new InventoryItem(ItemCategory.Weapon, 2060603, 1, 3, "Fire", "Fire Lothric Knight Sword");
+        var ds3 = Character(Game.Ds3, 0, "Knight", [fire, Estus, Ashen, Darksign]);
+        var ch = M.Import(ds3, Game.Ds3, "Knight");
+        var (p, r) = M.Plan(ch, Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(r.Ok, string.Join(" | ", r.Problems));
+        var w = p.Items!.Single(i => i.CanonicalKey == "lothric-knight-sword");
+        Assert.Equal((7006800, 3, (string?)"Fire"), (w.Id, w.Upgrade, w.Infusion));
+        var (p2, r2) = M.Plan(ch, Game.Ds2, 1, Character(Game.Ds2, 1, "Warrior", []), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(r2.Ok, string.Join(" | ", r2.Problems));
+        var w2 = p2.Items!.Single(i => i.CanonicalKey == "lothric-knight-sword");
+        Assert.Equal((9014000, (string?)"Fire"), (w2.Id, w2.Infusion));
+        // a DS3 infusion with no DSR twin (Sharp) arrives uninfused, said in the lossy list
+        var sharp = Character(Game.Ds3, 0, "Knight", [new InventoryItem(ItemCategory.Weapon, 2060200, 1, 0, "Sharp"), Estus, Ashen, Darksign]);
+        var (p3, r3) = M.Plan(M.Import(sharp, Game.Ds3, "Knight"), Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.Contains(p3.Items!, i => i.Id == 7006000 && i.Infusion == null);
+        Assert.Contains(r3.Lossy, l => l.Kind == "infusion" && l.Key == "lothric-knight-sword");
+    }
+
+    [Fact]
     public void RingsAGameCannotHoldSayWhy()
     {
         // data/items/standard-marks.tsv: the reason shows in the item's notes (and its info panel)
@@ -480,11 +503,16 @@ public class MigratorTests
         var (p, r) = M.Plan(ch, Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
         var axe = p.Items!.Single(i => i.CanonicalKey == "battle-axe");
         Assert.Equal((7010806, 6, "Lightning"), (axe.Id, axe.Upgrade, axe.Infusion));
-        // DSR Crystal has no DS3 equivalent (DS3 Crystal is INT magic): dropped, reported.
+        // DSR Crystal is not DS3 Crystal (INT magic): its closest is Raw (index 13, Michael 2026-11-10), reported.
         var dsr2 = Character(Game.Dsr, 1, "Warrior", [new InventoryItem(ItemCategory.Weapon, 701100, 1, 2, "Crystal")]);
         var (p2, r2) = M.Plan(M.Import(dsr2, Game.Dsr, "Warrior"), Game.Ds3, 0, Character(Game.Ds3, 0, "Knight", [Estus]), new MigrationOptions { TargetClass = "Knight" });
-        Assert.Equal(7010004, p2.Items!.Single(i => i.CanonicalKey == "battle-axe").Id);   // 2/5 of the path -> +4/10, no infusion
+        Assert.Equal(7011304, p2.Items!.Single(i => i.CanonicalKey == "battle-axe").Id);   // 2/5 of the path -> Raw +4/10
         Assert.Contains(r2.Lossy, l => l.Kind == "infusion");
+        // DS3 Heavy has no DSR twin: no infusion, reported.
+        var ds3 = Character(Game.Ds3, 0, "Knight", [new InventoryItem(ItemCategory.Weapon, 7010100, 1, 0, "Heavy"), Estus]);
+        var (p3, r3) = M.Plan(M.Import(ds3, Game.Ds3, "Knight"), Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.Equal(701000, p3.Items!.Single(i => i.CanonicalKey == "battle-axe").Id);
+        Assert.Contains(r3.Lossy, l => l.Kind == "infusion");
     }
 
     [Fact]
