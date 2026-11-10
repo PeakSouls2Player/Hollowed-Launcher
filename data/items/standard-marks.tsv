@@ -210,3 +210,10 @@ tool.torch	ds3	DS2's torch is lit at sconces; DS3's torch is a weapon.
 goods.ds1.copper-coin	ds3	DS1 left this coin unused; it does nothing.
 goods.ds1.silver-coin	ds3	DS1 left this coin unused; it does nothing.
 goods.ds1.gold-coin	ds3	DS1 left this coin unused; it does nothing.
+throw.hexing-urn	ds1	DS1 has no dark damage.
+throw.corrosive-urn	ds1	Its acid wears down equipment, a DS2 mechanic DS1 enemies don't have.
+throw.corrosive-urn	ds3	Its acid wears down equipment, a DS2 mechanic DS3 enemies don't have.
+throw.holy-water-urn	ds1	DS1 has no damage that only hurts Undead and Hollows.
+throw.holy-water-urn	ds3	DS3 has no damage that only hurts Undead and Hollows.
+tool.flame-butterfly	ds1	It only lights DS2's torch.
+tool.flame-butterfly	ds3	It only lights DS2's torch.

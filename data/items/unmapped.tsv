@@ -1535,10 +1535,7 @@ ds2	dsr	buff.ds2.goldenfruit-balm	goods	Goldenfruit Balm	60238000	standard same:
 ds2	dsr	buff.ds2.monastery-charm	goods	Monastery Charm	60090000	standard native: waits in the stash
 ds2	dsr	buff.ds2.dragon-charm	goods	Dragon Charm	60100000	standard native: waits in the stash
 ds2	dsr	buff.ds2.brightbug	goods	Brightbug	60239000	standard native: waits in the stash
-ds2	dsr	throw.bleed-knife	goods	Kukri	60600000	standard merge: waits in the stash
-ds2	dsr	throw.lightning-urn	goods	Lightning Urn	60560000	standard same: waits in the stash
-ds2	dsr	throw.witching-urn	goods	Witching Urn	60550000	standard native: waits in the stash
-ds2	dsr	throw.hexing-urn	goods	Hexing Urn	60580000	standard native: waits in the stash
+ds2	dsr	throw.hexing-urn	goods	Hexing Urn	60580000	standard same: waits in the stash
 ds2	dsr	throw.corrosive-urn	goods	Corrosive Urn	60610000	standard native: waits in the stash
 ds2	dsr	throw.holy-water-urn	goods	Holy Water Urn	60620000	standard native: waits in the stash
 ds2	dsr	tool.return-unlimited	goods	Coiled Sword Fragment	60355000	standard merge: waits in the stash
@@ -1658,8 +1655,6 @@ ds2	ds3	heal.wilted-dusk-herb	goods	Wilted Dusk Herb	60060000	standard native: w
 ds2	ds3	buff.ds2.monastery-charm	goods	Monastery Charm	60090000	standard native: waits in the stash
 ds2	ds3	buff.ds2.dragon-charm	goods	Dragon Charm	60100000	standard native: waits in the stash
 ds2	ds3	buff.ds2.brightbug	goods	Brightbug	60239000	standard native: waits in the stash
-ds2	ds3	throw.witching-urn	goods	Witching Urn	60550000	standard native: waits in the stash
-ds2	ds3	throw.hexing-urn	goods	Hexing Urn	60580000	standard native: waits in the stash
 ds2	ds3	throw.corrosive-urn	goods	Corrosive Urn	60610000	standard native: waits in the stash
 ds2	ds3	throw.holy-water-urn	goods	Holy Water Urn	60620000	standard native: waits in the stash
 ds2	ds3	tool.torch	goods	Torch	60420000	standard native: waits in the stash
@@ -2323,8 +2318,6 @@ ds3	dsr	buff.def.dark	goods	Black Bug Pellet	461	standard merge: waits in the st
 ds3	dsr	buff.siegbrau	goods	Siegbräu	456	standard native: waits in the stash
 ds3	dsr	buff.young-white-branch	goods	Young White Branch	454	standard same: waits in the stash
 ds3	dsr	buff.hidden-blessing	goods	Hidden Blessing	241	standard owned: waits in the stash
-ds3	dsr	throw.bleed-knife	goods	Kukri	290	standard merge: waits in the stash
-ds3	dsr	throw.lightning-urn	goods	Lightning Urn	300	standard same: waits in the stash
 ds3	dsr	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
 ds3	dsr	tool.return-unlimited	goods	Coiled Sword Fragment	351	standard merge: waits in the stash
 ds3	dsr	tool.dragon-head-stone	goods	Dragon Head Stone	377	standard same: waits in the stash

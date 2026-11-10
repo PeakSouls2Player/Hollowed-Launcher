@@ -225,3 +225,8 @@ dsr	1291	item.discovery-gold	Rusted Gold Coin	ds3	457	260	Item discovery up for 
 ds3	1370	tool.silver-talisman	Silver Talisman	ds2	60370000	454	DS2's disguise charm: DS3 Young White Branch's chameleon.
 ds3	1371	cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	336	DS2's magic resin: DS3 Pale Pine Resin's buff.
 ds2	56454000	buff.young-white-branch	Young White Branch	ds3	454	60370000	DS3 chameleon branch: DS2 Silver Talisman's disguise.
+dsr	1292	throw.bleed-knife	Kukri	ds3	290	290	Thrown knife that builds bleed: DS1 Throwing Knife with Bandit's Knife's bleed (SpEffect 6400) on hit.
+dsr	1293	throw.lightning-urn	Lightning Urn	ds3	300	292	Firebomb's throw with 180 lightning instead of fire and Lightning Spear's hit flash.
+dsr	1294	throw.witching-urn	Witching Urn	ds2	60550000	292	Firebomb's throw with 180 magic instead of fire and Soul Arrow's hit flash.
+ds3	1372	throw.witching-urn	Witching Urn	ds2	60550000	300	Lightning Urn's throw with 150 magic instead of lightning and Soul Arrow's hit flash.
+ds3	1373	throw.hexing-urn	Hexing Urn	ds2	60580000	300	Lightning Urn's throw with 150 dark instead of lightning and Dark Orb's hit flash.
