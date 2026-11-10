@@ -818,7 +818,8 @@ public sealed class DsrSaveWriter : ISaveWriter
         {
             case ItemCategory.Ammo:
             {
-                if (it.Id is < 2_000_000 or >= 2_200_000 || !_names.HasRow(ItemCategory.Ammo, it.Id)) { No("not a DSR ammunition row"); return null; }
+                if (it.Id is < 2_000_000 or >= 2_200_000) { No("not a DSR ammunition row"); return null; }
+                if (!_names.HasRow(ItemCategory.Ammo, it.Id) && PortRow(Migration.GoodsPorts.Get(Game.Dsr, it.Id), "ammo") is { } why0) { No(why0); return null; }
                 var t = DsrItemTable.Find(0, it.Id);
                 if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
                 if (it.Upgrade != 0 || !noInfusion) { No("ammunition takes no upgrade or infusion"); return null; }
@@ -884,7 +885,7 @@ public sealed class DsrSaveWriter : ISaveWriter
             }
             case ItemCategory.Ring:
             {
-                if (!_names.HasRow(ItemCategory.Ring, it.Id)) { No("not a DSR ring row"); return null; }
+                if (!_names.HasRow(ItemCategory.Ring, it.Id) && PortRow(Migration.RingPorts.Get(Game.Dsr, it.Id), "ring") is { } why2) { No(why2); return null; }
                 var t = DsrItemTable.Find(2, it.Id);
                 if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
                 if (it.Upgrade != 0 || !noInfusion) { No("rings take no upgrade or infusion"); return null; }
@@ -904,7 +905,8 @@ public sealed class DsrSaveWriter : ISaveWriter
                     if (it.Quantity != 1) { No("a spell record holds 1"); return null; }
                     return new(i, it.Category, 4, it.Id, 0, it.Id, 1, false, 0, -1, Named(4, it.Id, port.Name));
                 }
-                if (!_names.HasRow(it.Category, it.Id)) { No(spell ? "not a DSR spell (Magic row)" : "not a DSR goods row (or it is a spell: use Spell)"); return null; }
+                if (!_names.HasRow(it.Category, it.Id) && (spell || Migration.GoodsPorts.Get(Game.Dsr, it.Id) == null)) { No(spell ? "not a DSR spell (Magic row)" : "not a DSR goods row (or it is a spell: use Spell)"); return null; }
+                if (!_names.HasRow(it.Category, it.Id) && PortRow(Migration.GoodsPorts.Get(Game.Dsr, it.Id), "goods") is { } why4) { No(why4); return null; }
                 var t = DsrItemTable.Find(4, it.Id);
                 if (t == null) { No("not in the DSR item table (DSRSave items.json)"); return null; }
                 if (t.Value.Spell != spell) { No($"the DSR item table files it as {(t.Value.Spell ? "a spell" : "goods")}"); return null; }
@@ -918,6 +920,14 @@ public sealed class DsrSaveWriter : ISaveWriter
                 return null;
         }
     }
+
+    /// <summary>A GearPort ring / goods / ammo port (data/items/ring-ports.tsv, goods-ports.tsv): a row only the Collection's
+    /// DSR param patch has, with its template's table facts (DsrItemTable.Find). Null = writable, else why not (2026-11-10:
+    /// the in-game check found every port refused as "not a DSR ... row").</summary>
+    string? PortRow(Migration.RingPort? port, string what) =>
+        port == null ? $"not a DSR {what} row"
+        : !_opt.AllowModIds ? $"{port.Name} ({port.Id}) is a GearPort {what} port, which exists only with the Collection's DSR param patch (pass AllowModIds)"
+        : null;
 
     string Named(int nibble, int stored, string fallback)
     {

@@ -1114,10 +1114,12 @@ public sealed class Ds3SaveWriter : ISaveWriter
             {
                 if (p.Id is >= 400000 and < 500000 || p.Category == ItemCategory.Ammo)
                 {
-                    if (p.Id is not (>= 400000 and < 500000) || !_names.IsVanillaWeaponRow(p.Id)) { c.Problems.Add($"{where}: not a DS3 ammo row"); return null; }
+                    bool ammoPort = !_names.IsVanillaWeaponRow(p.Id) && Migration.GoodsPorts.Get(Game.Ds3, p.Id) != null;
+                    if (p.Id is not (>= 400000 and < 500000) || !_names.IsVanillaWeaponRow(p.Id) && !ammoPort) { c.Problems.Add($"{where}: not a DS3 ammo row"); return null; }
+                    if (ammoPort && !allowMod) { c.Problems.Add($"{where}: {p.Id} is a GearPort ammo port, which exists only in the Bonfire Collection build; this file is the vanilla DS30000.sl2 (pass AllowModIds to override)"); return null; }
                     if (p.Upgrade != 0 || hasInf) { c.Problems.Add($"{where}: ammo has no upgrade or infusion"); return null; }
                     if (p.Quantity > MaxHeldStack) { c.Problems.Add($"{where}: quantity {p.Quantity} is above {MaxHeldStack}, the most DS3 lets a character hold of any item; cap it and send the rest to the vault"); return null; }
-                    return new Resolved(i, ItemCategory.Ammo, 0, p.Id, p.Id, 0, 0, p.Quantity, false, false, null);
+                    return new Resolved(i, ItemCategory.Ammo, 0, p.Id, p.Id, 0, 0, p.Quantity, false, ammoPort, null);
                 }
                 if (p.Quantity != 1) { c.Problems.Add($"{where}: a weapon entry holds one weapon; list each copy separately"); return null; }
                 if (p.Id == Ds3ItemNames.FistsId) { c.Problems.Add($"{where}: Fists is an equip placeholder the writer manages; leave it out"); return null; }
@@ -1161,10 +1163,14 @@ public sealed class Ds3SaveWriter : ISaveWriter
             {
                 if (p.Quantity != 1) { c.Problems.Add($"{where}: a ring entry holds one ring"); return null; }
                 if (p.Upgrade != 0 || hasInf) { c.Problems.Add($"{where}: rings have no upgrade or infusion"); return null; }
-                if (!_names.IsAccessoryRow(p.Id)) { c.Problems.Add($"{where}: not a DS3 ring/covenant row"); return null; }
+                // A GearPort ring port (data/items/ring-ports.tsv, rows 25000+ of the Bonfire Collection build; 2026-11-10 the in-game
+                // check found every one refused here)
+                bool ringPort = !_names.IsAccessoryRow(p.Id) && p.Category == ItemCategory.Ring && Migration.RingPorts.Get(Game.Ds3, p.Id) != null;
+                if (!_names.IsAccessoryRow(p.Id) && !ringPort) { c.Problems.Add($"{where}: not a DS3 ring/covenant row"); return null; }
+                if (ringPort && !allowMod) { c.Problems.Add($"{where}: {p.Id} is a GearPort ring port, which exists only in the Bonfire Collection build; this file is the vanilla DS30000.sl2 (pass AllowModIds to override)"); return null; }
                 if (p.Category == ItemCategory.Other && p.Id >= 20000) { c.Problems.Add($"{where}: category Other is only for covenant items (accessory rows below 20000)"); return null; }
                 if (p.Category == ItemCategory.Ring && p.Id < 20000) { c.Problems.Add($"{where}: accessory rows below 20000 are covenants (category Other)"); return null; }
-                return new Resolved(i, p.Category, 2, p.Id, p.Id, 0, 0, 1, false, false, null);
+                return new Resolved(i, p.Category, 2, p.Id, p.Id, 0, 0, 1, false, ringPort, null);
             }
             case ItemCategory.Goods:
             case ItemCategory.Spell:
@@ -1177,6 +1183,13 @@ public sealed class Ds3SaveWriter : ISaveWriter
                     if (!allowMod) { c.Problems.Add($"{where}: {port.Name} is a GearPort spell port, which exists only in the Bonfire Collection build; this file is the vanilla DS30000.sl2 (pass AllowModIds to override)"); return null; }
                     if (p.Quantity != 1) { c.Problems.Add($"{where}: a spell is held once"); return null; }
                     return new Resolved(i, ItemCategory.Spell, 4, p.Id, p.Id, 0, 0, 1, false, false, null);
+                }
+                if (!_names.IsGoodsRow(p.Id) && p.Category == ItemCategory.Goods && Migration.GoodsPorts.Get(Game.Ds3, p.Id) is { } gport)
+                {
+                    // A GearPort goods port (data/items/goods-ports.tsv, goods 1300+ of the Bonfire Collection build)
+                    if (!allowMod) { c.Problems.Add($"{where}: {gport.Name} is a GearPort goods port, which exists only in the Bonfire Collection build; this file is the vanilla DS30000.sl2 (pass AllowModIds to override)"); return null; }
+                    if (p.Quantity > MaxHeldStack) { c.Problems.Add($"{where}: quantity {p.Quantity} is above {MaxHeldStack}, the most DS3 lets a character hold of any item; cap it and send the rest to the vault"); return null; }
+                    return new Resolved(i, ItemCategory.Goods, 4, p.Id, p.Id, 0, 0, p.Quantity, false, true, null);
                 }
                 if (!_names.IsGoodsRow(p.Id)) { c.Problems.Add($"{where}: not a DS3 goods/spell row"); return null; }
                 if (p.Category == ItemCategory.Spell && !_names.IsMagicRow(p.Id)) { c.Problems.Add($"{where}: category Spell but {p.Id} is not a Magic row"); return null; }

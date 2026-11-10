@@ -1272,6 +1272,36 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
         AssertAll(fails, runs);
     }
 
+    [Ds3SavesFact]
+    public void Ring_Goods_And_Ammo_Ports_With_Mod_Ids_Only()
+    {
+        // GearPort port-rings / port-goods / port-ammo rows of the Bonfire Collection build (data/items/ring-ports.tsv,
+        // goods-ports.tsv): Second Dragon Ring 25010, Lifegem 1300, Lightning Arrow 400800. The 11-10 in-game check found the
+        // writer refusing every one of them ("not a DS3 ring/covenant row").
+        var fails = new List<string>();
+        int runs = 0;
+        foreach (var (save, path, slot) in Slots().Take(2))
+        {
+            var cur = Current(Read(path, slot));
+            var items = cur.Append(new PlannedItem(ItemCategory.Ring, 25010, 1)).Append(new PlannedItem(ItemCategory.Goods, 1300, 3))
+                .Append(new PlannedItem(ItemCategory.Ammo, 400800, 20)).ToList();
+            var plan = new WritePlan { Game = Game.Ds3, Slot = slot, Items = items };
+            var (r, f) = Run(path, plan, "ring-goods-ammo-port", new Ds3WriterOptions { AllowModIds = true });
+            runs++;
+            fails.AddRange(f.Select(x => $"{save} s{slot} ports: {x}"));
+            if (r.Ok)
+            {
+                var back = Read(r.OutputPath, slot).Inventory;
+                if (!back.Any(i => i.Id == 25010)) fails.Add($"{save} s{slot}: Second Dragon Ring not read back");
+                if (!back.Any(i => i.Id == 1300 && i.Quantity == 3)) fails.Add($"{save} s{slot}: Lifegem x3 not read back");
+                if (!back.Any(i => i.Id == 400800 && i.Quantity == 20)) fails.Add($"{save} s{slot}: Lightning Arrow x20 not read back");
+            }
+            if (new Ds3SaveWriter(fx.Names, new Ds3WriterOptions { AllowModIds = false }).Write(path, Out("noports"), plan).Ok)
+                fails.Add($"{save} s{slot}: ports were written without mod ids");
+        }
+        AssertAll(fails, runs);
+    }
+
     [Fact]
     public void A_Ds3_Id_Is_Refused_By_The_Ds2_Writer()
     {
