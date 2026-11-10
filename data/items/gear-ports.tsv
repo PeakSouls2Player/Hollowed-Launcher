@@ -1641,6 +1641,7 @@ ds2	9119000	yorshkas-spear	weapon	ds3	9190000	Yorshka's Spear	2840000	GearPort o
 ds2	9204000	follower-javelin	weapon	ds3	9230000	Follower Javelin	2810000	GearPort out/ds2/weapon-rows.tsv
 ds2	9205000	ringed-knight-spear	weapon	ds3	9240000	Ringed Knight Spear	2820000	GearPort out/ds2/weapon-rows.tsv
 ds2	9206000	lothric-war-banner	weapon	ds3	9250000	Lothric War Banner	2810000	GearPort out/ds2/weapon-rows.tsv
+ds2	9221000	crucifix-of-the-mad-king	weapon	ds3	9260000	Crucifix of the Mad King	3280000	GearPort out/ds2/weapon-rows.tsv
 ds2	9124000	glaive	weapon	ds3	10020000	Glaive	3280000	GearPort out/ds2/weapon-rows.tsv
 ds2	9127000	pontiff-knight-great-scythe	weapon	ds3	10070000	Pontiff Knight Great Scythe	3020000	GearPort out/ds2/weapon-rows.tsv
 ds2	9128000	great-corvian-scythe	weapon	ds3	10080000	Great Corvian Scythe	3020000	GearPort out/ds2/weapon-rows.tsv
@@ -1656,6 +1657,7 @@ ds2	9137000	demons-fist	weapon	ds3	11030000	Demon's Fist	3500000	GearPort out/ds
 ds2	9138000	dark-hand	weapon	ds3	11040000	Dark Hand	3500000	GearPort out/ds2/weapon-rows.tsv
 ds2	9209000	crow-talons	weapon	ds3	11050000	Crow Talons	3500000	GearPort out/ds2/weapon-rows.tsv
 ds2	9140000	witchs-locks	weapon	ds3	12040000	Witch's Locks	3620000	GearPort out/ds2/weapon-rows.tsv
+ds2	9222000	rose-of-ariandel	weapon	ds3	12070000	Rose of Ariandel	3620000	GearPort out/ds2/weapon-rows.tsv
 ds2	9143000	talisman	catalyst	ds3	13050000	Talisman	4010000	GearPort out/ds2/weapon-rows.tsv
 ds2	9145000	storytellers-staff	catalyst	ds3	13070000	Storyteller's Staff	3800000	GearPort out/ds2/weapon-rows.tsv
 ds2	9146000	mendicants-staff	catalyst	ds3	13080000	Mendicant's Staff	3800000	GearPort out/ds2/weapon-rows.tsv
