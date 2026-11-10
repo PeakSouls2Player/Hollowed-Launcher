@@ -57,6 +57,10 @@ internal static class TestDataIsolation
             $"core-{Environment.ProcessId}-{Guid.NewGuid().ToString("N")[..8]}");
         DataDirectory = Path.Combine(RunFolder, "data");
         Directory.CreateDirectory(DataDirectory);
+        // Every temp file and folder a test makes (Path.GetTempPath(): save copies, dsc-dsrw-*, dsc-ds3w-*, servers ...) goes
+        // into the run folder too, so it is deleted with it: they were left in the system temp folder (16.7 GB of dsc-*
+        // folders on Michael's PC, 2026-11-10). GetTempPath reads TMP/TEMP (Windows) and TMPDIR (elsewhere) on every call.
+        foreach (string v in new[] { "TMP", "TEMP", "TMPDIR" }) Environment.SetEnvironmentVariable(v, RunFolder);
         Environment.SetEnvironmentVariable(AppDataPaths.OverrideVariable, DataDirectory);
         Environment.SetEnvironmentVariable("DSC_TEST_HOST", "1");
         // The data lookups (DataFiles/RepoPaths/ItemCatalog FindUp) start at the test dll and the working directory. Built with
