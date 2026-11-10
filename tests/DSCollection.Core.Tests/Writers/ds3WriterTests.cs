@@ -397,7 +397,9 @@ static class Ds3Indep
         // everything from the gaitem end to the end of the last section, compared at the same G-relative offset
         bool items = plan.Items != null;
         var allowed = new List<(int From, int To, string What)>();
-        if (plan.Stats != null) { allowed.Add((O.G + 0x34, O.G + 0x54, "stats")); allowed.Add((O.G + 0x5C, O.G + 0x64, "VIT/SL")); allowed.Add((O.G + 0x14, O.G + 0x20, "FP (current, max, base max) for a new ATN")); }
+        if (plan.Stats != null) { allowed.Add((O.G + 0x34, O.G + 0x54, "stats")); allowed.Add((O.G + 0x5C, O.G + 0x64, "VIT/SL")); allowed.Add((O.G + 0x14, O.G + 0x20, "FP (current, max, base max) for a new ATN"));
+            // be28c54: HP and stamina (current, max, base max) follow a new Vigor / Endurance; CheckPlanFields checks the values
+            allowed.Add((O.G + 0x08, O.G + 0x14, "HP for a new Vigor")); allowed.Add((O.G + 0x24, O.G + 0x30, "stamina for a new Endurance")); }
         if (plan.Souls != null) allowed.Add((O.G + 0x64, O.G + 0x68, "souls"));
         if (plan.Name != null) allowed.Add((O.G + 0x78, O.G + 0x9A, "name"));
         if (items)
@@ -908,7 +910,9 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
             var cur = Current(c);
             var I = Ds3Indep.Slot.Parse(Ds3Indep.Container(File.ReadAllBytes(path)).First(e => e.Name == $"USER_DATA{slot:D3}").Plain);
             int heldNow = I.Held().Count(e => e.H != 0);
-            int free = 0x780 - heldNow;
+            // aed5d32: the writer keeps 8 held entries free for the Fists and bare-armour placeholders, so a plan fills 1920 - 8
+            const int PlaceholderReserve = 8;
+            int free = 0x780 - PlaceholderReserve - heldNow;
             // Fill the common list exactly: weapons, armour and goods (the writer adds no placeholder because no loadout is set).
             var rng = new Random(Seed + slot);
             var fill = cur.ToList();
@@ -924,13 +928,20 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
             if (res.Ok)
             {
                 var O = Ds3Indep.Slot.Parse(Ds3Indep.Container(File.ReadAllBytes(res.OutputPath)).First(e => e.Name == $"USER_DATA{slot:D3}").Plain);
-                if (O.Held().Count(e => e.H != 0) != 0x780) fails.Add($"{save} slot {slot}: full list holds {O.Held().Count(e => e.H != 0)} entries, not 1920");
-                // one more item no longer fits
+                if (O.Held().Count(e => e.H != 0) != 0x780 - PlaceholderReserve) fails.Add($"{save} slot {slot}: full list holds {O.Held().Count(e => e.H != 0)} entries, not {0x780 - PlaceholderReserve}");
+                // one more item no longer fits: since aed5d32 it is left out (it waits in the launcher's DS3 vault), not refused
                 var over = fill.Append(new PlannedItem(ItemCategory.Weapon, 2010000, 1)).ToList();
                 var r2 = new Ds3SaveWriter(fx.Names).Write(res.OutputPath, Out("over"), new WritePlan { Game = Game.Ds3, Slot = slot, Items = over });
                 runs++;
-                if (r2.Ok || !r2.Problems.Any(p => p.Contains("full"))) fails.Add($"{save} slot {slot}: 1921st item not refused as full: {string.Join("; ", r2.Problems)}");
-                if (File.Exists(r2.OutputPath)) fails.Add($"{save} slot {slot}: refused write left a file");
+                if (!r2.Ok) fails.Add($"{save} slot {slot}: one item over the room refused the write: {string.Join("; ", r2.Problems)}");
+                else
+                {
+                    if (!r2.NotWritten.SequenceEqual([over.Count - 1])) fails.Add($"{save} slot {slot}: item over the room: NotWritten [{string.Join(",", r2.NotWritten)}], expected [{over.Count - 1}]");
+                    if (!r2.Warnings.Any(w => w.Contains("do not fit"))) fails.Add($"{save} slot {slot}: item over the room left out without a lossy warning");
+                    var O2 = Ds3Indep.Slot.Parse(Ds3Indep.Container(File.ReadAllBytes(r2.OutputPath)).First(e => e.Name == $"USER_DATA{slot:D3}").Plain);
+                    if (O2.Held().Count(e => e.H != 0) != 0x780 - PlaceholderReserve) fails.Add($"{save} slot {slot}: over write holds {O2.Held().Count(e => e.H != 0)} entries");
+                    File.Delete(r2.OutputPath);
+                }
                 // and from the full list back to the original one
                 runs++;
                 var (r3, f3) = Run(res.OutputPath, new WritePlan { Game = Game.Ds3, Slot = slot, Items = cur }, $"{save}-{slot}-unfill");
