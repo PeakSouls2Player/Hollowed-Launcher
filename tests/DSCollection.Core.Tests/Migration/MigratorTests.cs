@@ -345,6 +345,16 @@ public class MigratorTests
         Assert.Contains(p.Items!, i => i.Category == ItemCategory.Ring && i.Id == 200);
         Assert.Equal(25000, Catalog["ring.sacrifice-rare"]!.Ds3Mod.Id);
         Assert.Equal(200, Catalog["ring.ds3.young-dragon-ring"]!.Dsr.Id);
+        // port-rings-ds2: DS3 rings in the Collection DS2 pack (44,000,000 + (DS3 id - 20000) x 1000)
+        Assert.Equal(44230000, Catalog["ring.ds3.young-dragon-ring"]!.Ds2Mod.Id);
+        Assert.Equal(43146000, Catalog["ring.wolf"]!.Ds2Mod.Id);   // a DS1 ring at its Echoes-scheme id, now Collection content
+        Assert.Equal(44131000, Catalog["ring.res.all"]!.Ds2Mod.Id);
+        // carried into DS2: a DS1 Wolf Ring and a DS3 Young Dragon Ring land in the DS2 slot, not the vault
+        var dsrWolf = Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign, new InventoryItem(ItemCategory.Ring, 146, 1)]);
+        var (p2, r2) = M.Plan(M.Import(dsrWolf, Game.Dsr, "Warrior"), Game.Ds2, 1, Character(Game.Ds2, 1, "Warrior", []), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.Contains(p2.Items!, i => i.Category == ItemCategory.Ring && i.Id == 43146000);
+        var (p3, _) = M.Plan(M.Import(ds3, Game.Ds3, "Knight"), Game.Ds2, 1, Character(Game.Ds2, 1, "Warrior", []), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.Contains(p3.Items!, i => i.Category == ItemCategory.Ring && i.Id == 44230000);
     }
 
     [Fact]
@@ -356,6 +366,7 @@ public class MigratorTests
         Assert.DoesNotContain("Not in", Catalog["ring.life"]!.Notes);
         // a game the ring IS in (DS1 rings in the Collection DS2 pack, 2026-11-10) but whose engine can't do its effect
         Assert.Contains("No effect in DS2: ", Catalog["ring.hornet"]!.Notes);
+        Assert.Contains("Not in DS2: DS2 has no FP or weapon skills.", Catalog["ring.ds3.farron-ring"]!.Notes);
         Assert.DoesNotContain("No effect in DS2", Catalog["ring.wolf"]?.Notes ?? "");
     }
 

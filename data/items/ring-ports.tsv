@@ -13,3 +13,24 @@ dsr	207	ring.clutch.magic	Magic Clutch Ring	ds3	20490	115	Magic damage +15% (wea
 dsr	208	ring.clutch.lightning	Lightning Clutch Ring	ds3	20500	115	Lightning damage +15%, physical damage taken +10% (as the Magic Clutch Ring).
 dsr	209	ring.clutch.fire	Fire Clutch Ring	ds3	20510	115	Fire damage +15%, physical damage taken +10% (as the Magic Clutch Ring).
 ds3	25000	ring.sacrifice-rare	Rare Ring of Sacrifice	dsr	127	20210	Lose nothing on death, then the ring breaks: DS3's Ring of Sacrifice does exactly that (stateInfo 159). FALLBACK: DS1's curse removal (DS3 has no curse status).
+ds2	44230000	ring.ds3.young-dragon-ring	Young Dragon Ring	ds3	20230	40010000	Sorcery +12%: SpEffectRing 1000:1 kind 0x34 x1.12 (the kind before DS2 Sun Seal's miracle kind 0x35; check in game).
+ds2	44250000	ring.ds3.morne-s-ring	Morne's Ring	ds3	20250	40010000	Miracles +12%: SpEffectRing 1000:1 kind 0x35 x1.12 (DS2 Sun Seal's miracle boost).
+ds2	44240000	ring.ds3.great-swamp-ring	Great Swamp Ring	ds3	20240	40010000	Pyromancy +12%: SpEffectRing 1000:1 kind 0x36 x1.12 (the kind after miracles 0x35; check in game).
+ds2	44241000	ring.ds3.witch-s-ring	Witch's Ring	ds3	20241	40010000	Pyromancy +20%: SpEffectRing 1000:1 kind 0x36 x1.2 (check in game).
+ds2	44450000	ring.ds3.carthus-milkring	Carthus Milkring	ds3	20450	41020000	DEX +3 (DS2 Dexterity Ring's kind 0x0B); DS2 has no roll hiding.
+ds2	44131000	ring.res.all	Fleshbite Ring	ds3	20131	40150000	Poison and bleed +6, curse +16 (DS2 Poisonbite +15 and Cursebite +40 stand for DS3's +150); DS2 has no frost.
+# DS1 rings in the Collection DS2 pack at their Echoes-scheme ids 43,000,000 + DS1 id x 1000 (Lordran.Tools collection-ds1-rings,
+# 2026-11-10; Ds2Collection\ds1rings). The standard already writes these ids: these lines make them Collection content.
+ds2	43108000	ring.def.all-elements	Speckled Stoneplate Ring	dsr	108	40010000	+25 magic, lightning and fire defence (SpEffectRing 100090:4).
+ds2	43115000	ring.bellowing	Bellowing Dragoncrest Ring	dsr	115	40010000	Sorcery +20%: 1000:1 kind 0x34 x1.2 (by order, check in game).
+ds2	43116000	ring.dusk-crown	Dusk Crown Ring	dsr	116	40010000	Spell uses x1.5 and max HP x0.5 (DS2 Northern Ritual Band kind 0x32).
+ds2	43117000	ring.hornet	Hornet Ring	dsr	117	40010000	No DS2 effect: DS2 has no critical boost.
+ds2	43124000	ring.stealth	Ring of Fog	dsr	124	40010000	Enemy sight x0.3 (1000:8); DS2 has no transparency.
+ds2	43125000	ring.ds1.rusted-iron-ring	Rusted Iron Ring	dsr	125	40010000	No DS2 effect: swamp walking.
+ds2	43128000	ring.dark-wood-grain	Dark Wood Grain Ring	dsr	128	40010000	No DS2 effect: roll change.
+ds2	43137000	ring.ds1.old-witch-s-ring	Old Witch's Ring	dsr	137	40010000	No effect in DS1 either (talk key).
+ds2	43139000	ring.ds1.orange-charred-ring	Orange Charred Ring	dsr	139	40010000	No DS2 effect: lava protection.
+ds2	43143000	ring.favor	Ring of Favor and Protection	dsr	143	40010000	HP, stamina and load x1.2 (1000:1 kinds 7, 8, 9); does not break when removed.
+ds2	43146000	ring.wolf	Wolf Ring	dsr	146	40010000	+40 poise (1000:0 kind 0).
+ds2	43148000	ring.sun-firstborn	Ring of the Sun's Firstborn	dsr	148	40010000	Miracles +20%: 1000:1 kind 0x35 x1.2 (DS2 Sun Seal).
+ds2	43150000	ring.calamity	Calamity Ring	dsr	150	40010000	Damage taken x2 (1000:1 kind 0x1A).

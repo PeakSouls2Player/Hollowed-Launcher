@@ -40,3 +40,23 @@ ring.dark-wood-grain	ds2	no effect: its roll change is DS1 engine behaviour DS2 
 ring.ds1.rusted-iron-ring	ds2	no effect: its swamp walking is a DS1 engine category DS2 does not use.
 ring.ds1.orange-charred-ring	ds2	no effect: its lava protection is a DS1 engine category DS2 does not use.
 ring.ds1.old-witch-s-ring	ds2	no effect: it only lets you talk to Quelaag's sister in DS1.
+ring.ashen-estus	ds2	DS2 has no FP or Ashen Estus.
+ring.estus	ds2	DS2's Estus heal can't be raised by a ring.
+ring.ds3.aldrich-s-ruby	ds2	Healing on critical hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.aldrich-s-sapphire	ds2	DS2 has no FP to restore on critical hits.
+ring.ds3.carthus-bloodring	ds2	Its longer roll invincibility is DS3 engine behaviour DS2 does not have.
+ring.ds3.dragonscale-ring	ds2	Its damage cut during critical hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.farron-ring	ds2	DS2 has no FP or weapon skills.
+ring.ds3.horsehoof-ring	ds2	Its stronger kick is DS3 engine behaviour DS2 does not have.
+ring.ds3.knight-slayer-s-ring	ds2	DS2 has no ring effect for stamina damage dealt to guards.
+ring.ds3.lloyd-s-shield-ring	ds2	DS2 rings can't check for full HP.
+ring.ds3.lloyd-s-sword-ring	ds2	DS2 rings can't check for full HP.
+ring.ds3.pontiff-s-left-eye	ds2	Its heal on consecutive hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.pontiff-s-right-eye	ds2	Its attack boost on consecutive hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.prisoner-s-chain	ds2	DS2 has no ring effect for Vigor, Endurance or Vitality.
+ring.ds3.reversal-ring	ds2	Its swapped equipment weights are DS3 engine behaviour DS2 does not have.
+ring.ds3.skull-ring	ds2	DS2 has no ring effect for enemy aggro.
+ring.ds3.untrue-dark-ring	ds2	It only disguises you during online invasions.
+ring.ds3.untrue-white-ring	ds2	It only disguises you during online invasions.
+ring.res.frost	ds2	DS2 has no frostbite.
+ring.stealth	ds3	Its invisibility is DS1 engine behaviour and DS3 has no ring that lowers enemy sight.

@@ -137,7 +137,10 @@ public class ItemCatalogTests
         Assert.All(C.Items.Where(i => i.Ds2Mod.Present), i => Assert.Equal(MappingSource.ModGearPort, i.Ds2Mod.Source));
         // The item standard's Echoes DS2 rows (rings 43M, goods 52M+, arrows 66M) go too: before, they were still found and
         // written (the 11-03 boot put Silver Pendant 52220000, Binoculars 52371000 and DS1 rings back into DS2 slot 4).
-        Assert.DoesNotContain(C.Items, i => i.Standard?.In(Game.Ds2).Any(n => n.IsMod || n.Inferred) == true);
+        // (2026-11-10: except the DS1 rings at 43M that the Collection pack now has itself, listed in ring-ports.tsv)
+        Assert.DoesNotContain(C.Items, i => i.Standard?.In(Game.Ds2).Any(n => (n.IsMod || n.Inferred) && !(n.Id is int id && RingPorts.Get(Game.Ds2, id) != null)) == true);
+        Assert.Equal(MappingSource.ModGearPort, C.Find(Game.Ds2, ItemCategory.Ring, 43143000)!.Item.Ds2Mod.Source);
+        Assert.True(DSCollection.Core.Games.Ds2.Ds2ItemTypes.InGame(43143000));
         foreach (var (cat, id) in new[] { (ItemCategory.Goods, 52220000), (ItemCategory.Goods, 52371000), (ItemCategory.Goods, 66010000), (ItemCategory.Ammo, 66010000) })
             Assert.Null(C.Find(Game.Ds2, cat, id));
         Assert.Contains(52220000, C.ExcludedDs2Ids);

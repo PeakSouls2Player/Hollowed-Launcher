@@ -168,6 +168,9 @@ public sealed class ItemStandard
         {
             var first = result.FirstOrDefault(r => r.StdId == p.StdId)
                 ?? throw new InvalidDataException($"{RingPorts.FileName}: '{p.StdId}' is not in the item standard");
+            // a ring the standard already writes at this id (the DS1 rings at their Echoes-scheme DS2 ids, now in the Collection
+            // pack): the line only says the id is Collection content (catalog source mod-gearport, not mod-echoes)
+            if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.NativeId == p.Id && r.Direction == StandardDirection.Both)) continue;
             if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.Direction == StandardDirection.Both))
                 throw new InvalidDataException($"{RingPorts.FileName}: '{p.StdId}' already has a written {p.Game} row");
             result.Add(new StandardRow(p.StdId, first.StdName, first.Category, first.Rule, p.Game, p.Id, p.Name, "ring", StandardDirection.Both, 1,
@@ -379,7 +382,7 @@ public sealed class ItemStandard
                 if (rows.Count == 0) return GameMapping.Empty;
                 var primary = rows.FirstOrDefault(n => n.Direction == StandardDirection.Both) ?? rows.FirstOrDefault(n => n.Writable);
                 var alt = rows.Where(n => n != primary).Select(n => n.Id!.Value).ToArray();
-                var src = mod ? (game == Game.Ds2 ? MappingSource.ModEchoes : MappingSource.ModBonfire) : MappingSource.Standard;
+                var src = mod ? (game == Game.Ds2 ? (RingPorts.Get(Game.Ds2, primary?.Id ?? 0) != null ? MappingSource.ModGearPort : MappingSource.ModEchoes) : MappingSource.ModBonfire) : MappingSource.Standard;
                 return new GameMapping(primary?.Id, primary != null ? src : MappingSource.None, alt, primary != null ? 0 : null, "");
             }
 
