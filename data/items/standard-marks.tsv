@@ -171,12 +171,16 @@ tool.smooth-silky	ds1	It is traded with DS2's gift crow.
 tool.smooth-silky	ds3	It is traded with DS2's gift crow.
 tool.small-smooth-silky	ds1	It is traded with DS2's gift crow.
 tool.small-smooth-silky	ds3	It is traded with DS2's gift crow.
-covenant.ds1.dragon-head-stone	ds2	DS2 has no dragon transformation.
-covenant.ds1.dragon-torso-stone	ds2	DS2 has no dragon transformation.
-tool.twinkling-dragon-head	ds1	DS1 has its own Dragon Head Stone; DS2 has no dragon transformation.
-tool.twinkling-dragon-head	ds2	DS1 has its own Dragon Head Stone; DS2 has no dragon transformation.
-tool.twinkling-dragon-torso	ds1	DS1 has its own Dragon Torso Stone; DS2 has no dragon transformation.
-tool.twinkling-dragon-torso	ds2	DS1 has its own Dragon Torso Stone; DS2 has no dragon transformation.
+covenant.ds1.dragon-head-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
+covenant.ds1.dragon-torso-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
+tool.twinkling-dragon-head	ds1	DS1 has its own Dragon Head Stone (a Path of the Dragon item).
+tool.twinkling-dragon-head	ds2	DS2's dragon stones are its own Dragon covenant items.
+tool.twinkling-dragon-torso	ds1	DS1 has its own Dragon Torso Stone (a Path of the Dragon item).
+tool.twinkling-dragon-torso	ds2	DS2's dragon stones are its own Dragon covenant items.
 throw.duel-charm	ds1	Removing enemy buffs is DS3 engine behaviour.
 throw.duel-charm	ds2	Removing enemy buffs is DS3 engine behaviour.
 tool.return-unlimited	ds1	DS1's bonfires don't take it.
+tool.dragon-head-stone	ds1	DS1's dragon stones are its own Path of the Dragon items.
+tool.dragon-head-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
+tool.dragon-torso-stone	ds1	DS1's dragon stones are its own Path of the Dragon items.
+tool.dragon-torso-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
