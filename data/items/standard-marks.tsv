@@ -60,3 +60,43 @@ ring.ds3.untrue-dark-ring	ds2	It only disguises you during online invasions.
 ring.ds3.untrue-white-ring	ds2	It only disguises you during online invasions.
 ring.res.frost	ds2	DS2 has no frostbite.
 ring.stealth	ds3	Its invisibility is DS1 engine behaviour and DS3 has no ring that lowers enemy sight.
+ring.ds2.agape-ring	ds1	A ring can't stop soul gain outside DS2 (it is a DS2 engine state).
+ring.ds2.agape-ring	ds3	A ring can't stop soul gain outside DS2 (it is a DS2 engine state).
+ring.ds2.baneful-bird-ring	ds1	Its shield-stamina effect is a DS2 ring field with no counterpart.
+ring.ds2.baneful-bird-ring	ds3	Its shield-stamina effect is a DS2 ring field with no counterpart.
+ring.ds2.delicate-string	ds1	It belongs to DS2's online summoning rules.
+ring.ds2.delicate-string	ds3	It belongs to DS2's online summoning rules.
+ring.ds2.gower-s-ring-of-protection	ds1	Rings can't cut damage only from behind outside DS2.
+ring.ds2.gower-s-ring-of-protection	ds3	Rings can't cut damage only from behind outside DS2.
+ring.ds2.illusory-ring-of-a-conqueror	ds1	It only works with DS2's online covenants.
+ring.ds2.illusory-ring-of-a-conqueror	ds3	It only works with DS2's online covenants.
+ring.ds2.illusory-ring-of-the-exalted	ds1	It only works with DS2's online covenants.
+ring.ds2.illusory-ring-of-the-exalted	ds3	It only works with DS2's online covenants.
+ring.ds2.name-engraved-ring	ds1	It only matters for DS2 online summoning.
+ring.ds2.name-engraved-ring	ds3	It only matters for DS2 online summoning.
+ring.ds2.old-sun-ring	ds1	Its stored-damage explosion is DS2 engine behaviour.
+ring.ds2.old-sun-ring	ds3	Its stored-damage explosion is DS2 engine behaviour.
+ring.ds2.ring-of-binding	ds1	Hollowing does not lower max HP outside DS2.
+ring.ds2.ring-of-binding	ds3	Hollowing does not lower max HP outside DS2.
+ring.ds2.ring-of-the-dead	ds1	It hides DS2's Hollow look, which is not tied to rings elsewhere.
+ring.ds2.ring-of-the-dead	ds3	It hides DS2's Hollow look, which is not tied to rings elsewhere.
+ring.ds2.ring-of-the-embedded	ds1	Its effects are DS2 engine states with no counterpart.
+ring.ds2.ring-of-the-embedded	ds3	Its effects are DS2 engine states with no counterpart.
+ring.ds2.ring-of-the-living	ds1	It makes a DS2 phantom look human, an online feature.
+ring.ds2.ring-of-the-living	ds3	It makes a DS2 phantom look human, an online feature.
+ring.ds2.ring-of-thorns	ds1	Damaging attackers on contact is DS2 engine behaviour.
+ring.ds2.ring-of-thorns	ds3	Damaging attackers on contact is DS2 engine behaviour.
+ring.ds2.ring-of-whispers	ds1	It lets you hear DS2's ghost whispers.
+ring.ds2.ring-of-whispers	ds3	It lets you hear DS2's ghost whispers.
+ring.ds2.simpleton-s-ring	ds1	Invisibility while rolling is DS2 engine behaviour.
+ring.ds2.simpleton-s-ring	ds3	Invisibility while rolling is DS2 engine behaviour.
+ring.ds2.stone-ring	ds1	Rings can't raise poise damage dealt outside DS2.
+ring.ds2.stone-ring	ds3	Rings can't raise poise damage dealt outside DS2.
+ring.ds2.white-ring	ds1	It disguises you only in DS2 online play.
+ring.ds2.white-ring	ds3	It disguises you only in DS2 online play.
+ring.ds2.yorgh-s-ring	ds1	Deflecting spells is DS2 engine behaviour.
+ring.ds2.yorgh-s-ring	ds3	Deflecting spells is DS2 engine behaviour.
+ring.ds2.redeye-ring	ds1	DS1 rings can only make enemies see you less easily.
+ring.ds2.redeye-ring	ds3	DS3 rings can't make enemies see you more easily.
+ring.northern-ritual	ds1	DS1 can't raise spell uses by a share (only Dusk Crown's fixed +50%).
+ring.northern-ritual	ds3	DS3 spells cost FP, not uses.

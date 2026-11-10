@@ -34,3 +34,20 @@ ds2	43143000	ring.favor	Ring of Favor and Protection	dsr	143	40010000	HP, stamin
 ds2	43146000	ring.wolf	Wolf Ring	dsr	146	40010000	+40 poise (1000:0 kind 0).
 ds2	43148000	ring.sun-firstborn	Ring of the Sun's Firstborn	dsr	148	40010000	Miracles +20%: 1000:1 kind 0x35 x1.2 (DS2 Sun Seal).
 ds2	43150000	ring.calamity	Calamity Ring	dsr	150	40010000	Damage taken x2 (1000:1 kind 0x1A).
+# DS2-only rings in DSR and DS3 (GearPort port-rings, 2026-11-10; text from DS2).
+dsr	210	ring.ds2.second-dragon-ring	Second Dragon Ring	ds2	40040001	111	HP x1.05, stamina and equip load x1.1 (DS2 1000:1 kinds 7, 8, 9).
+ds3	25010	ring.ds2.second-dragon-ring	Second Dragon Ring	ds2	40040001	20000	HP x1.05, stamina and equip load x1.1 (DS2 1000:1 kinds 7, 8, 9).
+dsr	211	ring.ds2.third-dragon-ring	Third Dragon Ring	ds2	40040002	111	HP x1.075, stamina and equip load x1.125.
+ds3	25020	ring.ds2.third-dragon-ring	Third Dragon Ring	ds2	40040002	20000	HP x1.075, stamina and equip load x1.125.
+dsr	212	ring.ds2.ring-of-giants	Ring of Giants	ds2	40290002	111	Poise +30: DSR changeSuperArmorPoint; DS3 Wolf Ring poise at 3/4 strength.
+ds3	25030	ring.ds2.ring-of-giants	Ring of Giants	ds2	40290002	20190	Poise +30: DSR changeSuperArmorPoint; DS3 Wolf Ring poise at 3/4 strength.
+dsr	213	ring.res.ds2-resistance	Ring of Resistance	ds2	40150001	111	Every status resistance +20 on DS2 scale (DS1 bite x5, DS3 +200).
+ds3	25040	ring.res.ds2-resistance	Ring of Resistance	ds2	40150001	20000	Every status resistance +20 on DS2 scale (DS1 bite x5, DS3 +200).
+dsr	214	ring.ds2.ash-knuckle-ring	Ash Knuckle Ring	ds2	40135000	111	Petrification resistance = DS1 and DS3 Cursebite strength.
+ds3	25050	ring.ds2.ash-knuckle-ring	Ash Knuckle Ring	ds2	40135000	20000	Petrification resistance = DS1 and DS3 Cursebite strength.
+dsr	215	ring.ds2.dispelling-ring	Dispelling Ring	ds2	40140001	111	Magic, lightning, fire (and DS3 dark) defence +12.
+ds3	25060	ring.ds2.dispelling-ring	Dispelling Ring	ds2	40140001	20000	Magic, lightning, fire (and DS3 dark) defence +12.
+dsr	216	ring.ds2.ivory-warrior-ring	Ivory Warrior Ring	ds2	41030000	111	Attacks drain enemy stamina x1.2 (as Knight Slayer's Ring).
+ds3	25070	ring.ds2.ivory-warrior-ring	Ivory Warrior Ring	ds2	41030000	20000	Attacks drain enemy stamina x1.2 (as Knight Slayer's Ring).
+dsr	217	ring.ds2.ring-of-blades	Ring of Blades	ds2	40160002	111	Physical attack x1.1 (approximate, check in game).
+ds3	25080	ring.ds2.ring-of-blades	Ring of Blades	ds2	40160002	20000	Physical attack x1.1 (approximate, check in game).

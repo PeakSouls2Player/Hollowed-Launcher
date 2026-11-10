@@ -355,6 +355,12 @@ public class MigratorTests
         Assert.Contains(p2.Items!, i => i.Category == ItemCategory.Ring && i.Id == 43146000);
         var (p3, _) = M.Plan(M.Import(ds3, Game.Ds3, "Knight"), Game.Ds2, 1, Character(Game.Ds2, 1, "Warrior", []), new MigrationOptions { TargetClass = "Warrior" });
         Assert.Contains(p3.Items!, i => i.Category == ItemCategory.Ring && i.Id == 44230000);
+        // DS2-only rings in DSR and DS3: a DS2 Second Dragon Ring is DSR ring 210 and DS3 ring 25010
+        var ds2 = Character(Game.Ds2, 1, "Warrior", [new InventoryItem(ItemCategory.Ring, 40040001, 1)]);
+        var ch2 = M.Import(ds2, Game.Ds2, "Warrior");
+        var (p4, _) = M.Plan(ch2, Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.Contains(p4.Items!, i => i.Category == ItemCategory.Ring && i.Id == 210);
+        Assert.Equal(25010, Catalog["ring.ds2.second-dragon-ring"]!.Ds3Mod.Id);
     }
 
     [Fact]
