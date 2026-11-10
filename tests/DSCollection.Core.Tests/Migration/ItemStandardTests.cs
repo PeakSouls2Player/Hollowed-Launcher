@@ -191,10 +191,11 @@ public class ItemStandardTests
     [Fact]
     public void NativeItemsWaitInTheStashAndProgressionRingsStayGameBound()
     {
-        // DS2 Lifegem (native to DS2) -> DS3: vaulted with the standard's reason, back home exactly.
-        var ds2 = Character(Game.Ds2, 1, "Warrior", [new(ItemCategory.Goods, 60010000, 4)]);
+        // DS2 Amber Herb (native to DS2: DS3 has no spell-use refill) -> DS3: vaulted with the standard's reason, back home
+        // exactly. (The Lifegem used to be the example; since 2026-11-10 it is a GearPort goods port in DS3.)
+        var ds2 = Character(Game.Ds2, 1, "Warrior", [new(ItemCategory.Goods, 60040000, 4)]);
         var (r, _, _, _, _) = RoundTrip(ds2, "Warrior", Game.Ds3, Character(Game.Ds3, 0, "Knight", []), "Knight");
-        Assert.Contains(r.Vaulted, v => v.Key == "heal.lifegem" && v.Reason.Contains("stash"));
+        Assert.Contains(r.Vaulted, v => v.Key == "heal.amber-herb" && v.Reason.Contains("stash"));
         // King's Ring and Covenant of Artorias are rule world in the standard since 2026-10-30 (standard-overrides.tsv kept them
         // game-bound before; the overrides are gone, ItemStandardUpdateTests).
         Assert.Equal(ItemScope.GameBound, C["world.ds2.king-s-ring"]!.Scope);

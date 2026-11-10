@@ -116,6 +116,9 @@ public sealed class ItemStandard
         // GearPort's ring ports (data/items/ring-ports.tsv, beside the overrides): written rows of their standard item
         if (overridesPath != null && Path.Combine(Path.GetDirectoryName(Path.GetFullPath(overridesPath))!, RingPorts.FileName) is var ports && File.Exists(ports))
             rows = AddRingPorts(rows, RingPorts.Parse(File.ReadLines(ports)));
+        // ... and its goods ports (data/items/goods-ports.tsv), the same way
+        if (overridesPath != null && Path.Combine(Path.GetDirectoryName(Path.GetFullPath(overridesPath))!, GoodsPorts.FileName) is var gports && File.Exists(gports))
+            rows = AddRingPorts(rows, RingPorts.Parse(File.ReadLines(gports)), GoodsPorts.FileName);
         var ov = overridesPath != null && File.Exists(overridesPath) ? ParseOverrides(File.ReadAllLines(overridesPath)) : [];
         var std = Create(rows, ov, path);
         // per-game "not ported, and why" marks (data/items/standard-marks.tsv, beside the overrides)
@@ -158,7 +161,7 @@ public sealed class ItemStandard
 
     /// <summary>Adds each GearPort ring port as a written ("both") ring row of its standard item. A standard item that was
     /// rule native (one game only) becomes rule same: it now exists in more than one game.</summary>
-    public static List<StandardRow> AddRingPorts(List<StandardRow> rows, IReadOnlyList<RingPort> ports)
+    public static List<StandardRow> AddRingPorts(List<StandardRow> rows, IReadOnlyList<RingPort> ports, string fileName = RingPorts.FileName)
     {
         if (ports.Count == 0) return rows;
         var ported = ports.Select(p => p.StdId).ToHashSet();
@@ -167,13 +170,13 @@ public sealed class ItemStandard
         foreach (var p in ports)
         {
             var first = result.FirstOrDefault(r => r.StdId == p.StdId)
-                ?? throw new InvalidDataException($"{RingPorts.FileName}: '{p.StdId}' is not in the item standard");
+                ?? throw new InvalidDataException($"{fileName}: '{p.StdId}' is not in the item standard");
             // a ring the standard already writes at this id (the DS1 rings at their Echoes-scheme DS2 ids, now in the Collection
             // pack): the line only says the id is Collection content (catalog source mod-gearport, not mod-echoes)
             if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.NativeId == p.Id && r.Direction == StandardDirection.Both)) continue;
             if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.Direction == StandardDirection.Both))
-                throw new InvalidDataException($"{RingPorts.FileName}: '{p.StdId}' already has a written {p.Game} row");
-            result.Add(new StandardRow(p.StdId, first.StdName, first.Category, first.Rule, p.Game, p.Id, p.Name, "ring", StandardDirection.Both, 1,
+                throw new InvalidDataException($"{fileName}: '{p.StdId}' already has a written {p.Game} row");
+            result.Add(new StandardRow(p.StdId, first.StdName, first.Category, first.Rule, p.Game, p.Id, p.Name, first.NativeKind, StandardDirection.Both, 1,
                 first.Balance, first.Notes, first.Confidence, first.Owner, line--, first.MaxNum));
         }
         return result;
@@ -399,7 +402,7 @@ public sealed class ItemStandard
                 if (rows.Count == 0) return GameMapping.Empty;
                 var primary = rows.FirstOrDefault(n => n.Direction == StandardDirection.Both) ?? rows.FirstOrDefault(n => n.Writable);
                 var alt = rows.Where(n => n != primary).Select(n => n.Id!.Value).ToArray();
-                var src = mod ? (game == Game.Ds2 ? (RingPorts.Get(Game.Ds2, primary?.Id ?? 0) != null ? MappingSource.ModGearPort : MappingSource.ModEchoes) : MappingSource.ModBonfire) : MappingSource.Standard;
+                var src = mod ? (game == Game.Ds2 ? (RingPorts.Get(Game.Ds2, primary?.Id ?? 0) != null || GoodsPorts.Get(Game.Ds2, primary?.Id ?? 0) != null ? MappingSource.ModGearPort : MappingSource.ModEchoes) : MappingSource.ModBonfire) : MappingSource.Standard;
                 return new GameMapping(primary?.Id, primary != null ? src : MappingSource.None, alt, primary != null ? 0 : null, "");
             }
 

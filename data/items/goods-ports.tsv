@@ -1,0 +1,35 @@
+# Consumables GearPort port-goods added to a game that lacked them (Rules/goods-ports.tsv; log out/goods-ports.tsv), 2026-11-10.
+# Each is a written row of its item-standard item (ItemStandard.AddRingPorts); the DSR writer uses the template goods' facts.
+# DSR goods live in GearPort out\dsr, DS3 goods in Bonfire's data\ds3-build.
+game	id	std_id	name	from_game	from_id	template	why
+dsr	1200	heal.lifegem	Lifegem	ds2	60010000	260	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
+ds3	1300	heal.lifegem	Lifegem	ds2	60010000	260	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
+dsr	1201	heal.radiant-lifegem	Radiant Lifegem	ds2	60020000	260	850 HP over 19 s (DS2 100050:0).
+ds3	1301	heal.radiant-lifegem	Radiant Lifegem	ds2	60020000	260	850 HP over 19 s (DS2 100050:0).
+dsr	1202	heal.old-radiant-lifegem	Old Radiant Lifegem	ds2	60030000	260	1300 HP over 29 s (DS2 100050:0).
+ds3	1302	heal.old-radiant-lifegem	Old Radiant Lifegem	ds2	60030000	260	1300 HP over 29 s (DS2 100050:0).
+dsr	1203	buff.ds2.rouge-water	Rouge Water	ds2	60110000	260	850 HP over 19 s; its spell-use refill has no counterpart.
+ds3	1303	buff.ds2.rouge-water	Rouge Water	ds2	60110000	260	850 HP over 19 s; its spell-use refill has no counterpart.
+dsr	1204	buff.ds2.crimson-water	Crimson Water	ds2	60120000	260	1500 HP over 33 s; its spell-use refill has no counterpart.
+ds3	1304	buff.ds2.crimson-water	Crimson Water	ds2	60120000	260	1500 HP over 33 s; its spell-use refill has no counterpart.
+dsr	1205	heal.dried-root	Dried Root	ds2	60036000	260	1000 HP slowly over 500 s (DS2 100050:0).
+ds3	1305	heal.dried-root	Dried Root	ds2	60036000	260	1000 HP slowly over 500 s (DS2 100050:0).
+dsr	1206	buff.ds2.common-fruit	Common Fruit	ds2	60200000	260	poison resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+ds3	1306	buff.ds2.common-fruit	Common Fruit	ds2	60200000	260	poison resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+dsr	1207	buff.ds2.red-leech	Red Leech Troches	ds2	60210000	260	bleed resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+ds3	1307	buff.ds2.red-leech	Red Leech Troches	ds2	60210000	260	bleed resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+dsr	1208	buff.ds2.triclops	Triclops Snake Troches	ds2	60230000	260	petrification (DS1/DS3 curse) resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+ds3	1308	buff.ds2.triclops	Triclops Snake Troches	ds2	60230000	260	petrification (DS1/DS3 curse) resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+ds3	1309	buff.ds2.old-growth-balm	Old Growth Balm	ds2	60235000	260	STR +5 for 45 s (DS2 1000:0).
+ds3	1310	buff.ds2.vine-balm	Vine Balm	ds2	60236000	260	DEX +5 for 45 s (DS2 1000:0).
+ds3	1311	buff.ds2.blackweed-balm	Blackweed Balm	ds2	60237000	260	INT +5 for 45 s (DS2 1000:0).
+ds3	1312	buff.ds2.goldenfruit-balm	Goldenfruit Balm	ds2	60238000	260	FTH +5 for 45 s (DS2 1000:0).
+ds3	1313	heal.elizabeth-mushroom	Elizabeth's Mushroom	dsr	230	260	100 HP a second for 30 s, as in DS1 (SpEffect 3041).
+dsr	1209	throw.rope-firebomb	Rope Firebomb	ds3	299	292	Thrown fire bomb: DS1 Firebomb's blast (DS3's rope bomb is a heavier Firebomb).
+dsr	1210	throw.rope-black-firebomb	Rope Black Firebomb	ds3	302	297	Thrown fire bomb: DS1 Black Firebomb's blast.
+dsr	1211	throw.stalk-dung-pie	Stalk Dung Pie	ds3	303	293	Thrown toxic: DS1 Dung Pie's throw.
+dsr	1212	throw.church-shiv	Church Guardian Shiv	ds3	315	290	Thrown knife: DS1 Throwing Knife's throw.
+dsr	1213	buff.budding-green-blossom	Budding Green Blossom	ds3	261	260	Stamina recovery 1.5x Green Blossom's for 60 s (DS3 9 vs 6).
+dsr	1214	buff.mossfruit	Mossfruit	ds3	452	260	Poison and toxic resistance up for 120 s (DS3 +80; DS1 bite x4 = DS3 +150).
+dsr	1215	buff.bundle.fire	Charcoal Pine Bundle	ds3	340	310	Fire on the right-hand weapon: DS1 Charcoal Pine Resin's buff.
+dsr	1216	buff.bundle.lightning	Gold Pine Bundle	ds3	341	311	Lightning on the right-hand weapon: DS1 Gold Pine Resin's buff.

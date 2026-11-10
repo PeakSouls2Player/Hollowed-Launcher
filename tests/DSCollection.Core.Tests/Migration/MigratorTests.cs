@@ -364,6 +364,19 @@ public class MigratorTests
     }
 
     [Fact]
+    public void GoodsPortsCarryIntoDsrAndDs3()
+    {
+        // GearPort port-goods (data/items/goods-ports.tsv): a DS2 Lifegem is DSR goods 1200 and DS3 goods 1300 (a Bonfire-build row)
+        var ds2 = Character(Game.Ds2, 1, "Warrior", [new InventoryItem(ItemCategory.Goods, 60010000, 3)]);
+        var ch = M.Import(ds2, Game.Ds2, "Warrior");
+        var (p, r) = M.Plan(ch, Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.DoesNotContain(r.Vaulted, v => v.Key == "heal.lifegem");
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Goods && i.Id == 1200 && i.Quantity == 3);
+        Assert.Equal(1300, Catalog["heal.lifegem"]!.Ds3Mod.Id);
+        Assert.Equal(1209, Catalog["throw.rope-firebomb"]!.Dsr.Id);
+    }
+
+    [Fact]
     public void RingsAGameCannotHoldSayWhy()
     {
         // data/items/standard-marks.tsv: the reason shows in the item's notes (and its info panel)
