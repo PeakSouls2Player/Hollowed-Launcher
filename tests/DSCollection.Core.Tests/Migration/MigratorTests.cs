@@ -374,6 +374,8 @@ public class MigratorTests
         Assert.Contains("No effect in DS2: ", Catalog["ring.hornet"]!.Notes);
         Assert.Contains("Not in DS2: DS2 has no FP or weapon skills.", Catalog["ring.ds3.farron-ring"]!.Notes);
         Assert.DoesNotContain("No effect in DS2", Catalog["ring.wolf"]?.Notes ?? "");
+        // world items of one game say so (keys and story items)
+        Assert.Contains(Catalog.Items, i => i.Notes.Contains("only: a key or story item of"));
     }
 
     [Fact]

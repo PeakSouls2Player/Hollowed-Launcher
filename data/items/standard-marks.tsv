@@ -100,3 +100,45 @@ ring.ds2.redeye-ring	ds1	DS1 rings can only make enemies see you less easily.
 ring.ds2.redeye-ring	ds3	DS3 rings can't make enemies see you more easily.
 ring.northern-ritual	ds1	DS1 can't raise spell uses by a share (only Dusk Crown's fixed +50%).
 ring.northern-ritual	ds3	DS3 spells cost FP, not uses.
+# Goods (2026-11-10): infusion gems and online items
+infuse.bleed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.blessed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.blessed	ds2	DS2 has no infusion of this kind.
+infuse.chaos	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.chaos	ds2	DS2 has no infusion of this kind.
+infuse.dark	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.deep	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.deep	ds2	DS2 has no infusion of this kind.
+infuse.enchanted	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.enchanted	ds3	DS3's magic infusion is the Crystal Gem.
+infuse.fire	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.heavy	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.heavy	ds2	DS2 has no infusion of this kind.
+infuse.lightning	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.magic	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.mundane	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.poison	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.raw	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.refined	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.refined	ds2	DS2 has no infusion of this kind.
+infuse.reset	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.sharp	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.sharp	ds2	DS2 has no infusion of this kind.
+infuse.simple	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
+infuse.simple	ds2	DS2 has no infusion of this kind.
+mp.blue-eye-orb	ds1	An online item: the Collection plays offline and each game's online system is its own.
+mp.blue-eye-orb	ds3	An online item: the Collection plays offline and each game's online system is its own.
+mp.concord-well-kept	ds1	An online item: the Collection plays offline and each game's online system is its own.
+mp.concord-well-kept	ds2	An online item: the Collection plays offline and each game's online system is its own.
+mp.forked-pale-tongue	ds1	An online item: the Collection plays offline and each game's online system is its own.
+mp.forked-pale-tongue	ds2	An online item: the Collection plays offline and each game's online system is its own.
+mp.orange-soapstone	ds2	An online item: the Collection plays offline and each game's online system is its own.
+mp.orange-soapstone	ds3	An online item: the Collection plays offline and each game's online system is its own.
+mp.purple-coward	ds2	An online item: the Collection plays offline and each game's online system is its own.
+mp.purple-coward	ds3	An online item: the Collection plays offline and each game's online system is its own.
+mp.red-eye-orb	ds1	An online item: the Collection plays offline and each game's online system is its own.
+mp.red-eye-orb	ds2	An online item: the Collection plays offline and each game's online system is its own.
+mp.small-white-soapstone	ds1	An online item: the Collection plays offline and each game's online system is its own.
+mp.small-white-soapstone	ds3	An online item: the Collection plays offline and each game's online system is its own.
+mp.way-of-white-circlet	ds1	An online item: the Collection plays offline and each game's online system is its own.
+mp.way-of-white-circlet	ds2	An online item: the Collection plays offline and each game's online system is its own.

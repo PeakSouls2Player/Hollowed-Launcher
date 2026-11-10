@@ -208,6 +208,23 @@ public sealed class ItemStandard
         return d.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<(Game, string)>)kv.Value);
     }
 
+    /// <summary>A world item of one game (rule world: keys, story items, that game's online items) says why it stays there
+    /// (Michael 2026-11-09: items that have to be game-specific are marked as that), e.g. "DS1 only: a key or story item of
+    /// DS1's world".</summary>
+    static string WorldOnlyNote(StandardRule rule, string category, IReadOnlyList<StandardNative> natives)
+    {
+        if (rule != StandardRule.World) return "";
+        var games = natives.Where(n => n.Id != null).Select(n => n.Game).Distinct().ToList();
+        if (games.Count != 1) return "";
+        string g = GameLabel(games[0]);
+        return category switch
+        {
+            "multiplayer" => $"; {g} only: an online item of {g}",
+            "covenant" => $"; {g} only: a covenant item of {g}",
+            _ => $"; {g} only: a key or story item of {g}'s world",
+        };
+    }
+
     public static string GameLabel(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };
 
     static readonly Regex TierRx = new(@"\+(\d+)$", RegexOptions.CultureInvariant);
@@ -400,7 +417,8 @@ public sealed class ItemStandard
                 Ds3Mod = Map(Game.Ds3, true),
                 Notes = $"standard: {StandardRuleToken(rule)}{(first.Owner.Length > 0 ? $", owner {first.Owner}" : "")}"
                     + (Marks.TryGetValue(first.StdId, out var marks) ? string.Concat(marks.Select(m => m.Why.StartsWith(NoEffectPrefix, StringComparison.OrdinalIgnoreCase)
-                        ? $"; No effect in {GameLabel(m.Game)}: {m.Why[NoEffectPrefix.Length..]}" : $"; Not in {GameLabel(m.Game)}: {m.Why}")) : ""),
+                        ? $"; No effect in {GameLabel(m.Game)}: {m.Why[NoEffectPrefix.Length..]}" : $"; Not in {GameLabel(m.Game)}: {m.Why}")) : "")
+                    + WorldOnlyNote(rule, first.Category, natives),
                 Standard = info,
             });
         }
