@@ -135,6 +135,8 @@ public partial class LauncherRoot : Control
         _world = _ui.World;
         CharacterAssets.Configure(_settings);
         BonfireScene.Configure(_settings);
+        // A hub's first cache save waits while a game starts or runs (it reads every texture back: memory the game needs).
+        BonfireScene.GameRunning = () => _launching || _inGame || GameSessionActive;
         LaunchCurtain.Configure(_settings.ResolveDs3DataDirs());
         ThemeAssets.EnsureFolders();
         RegisterInput();

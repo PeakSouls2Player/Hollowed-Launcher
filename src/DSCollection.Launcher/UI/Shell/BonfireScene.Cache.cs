@@ -25,6 +25,9 @@ public partial class BonfireScene
 
     static bool CacheOn => System.Environment.GetEnvironmentVariable("DSC_HUB_CACHE") != "0";
 
+    /// <summary>Whether a game is starting or running; a hub's cache is saved only when not. Set by LauncherRoot.</summary>
+    public static Func<bool> GameRunning { get; set; } = () => false;
+
     static string? CachePath(Game game) => SpecFor(game) is { } spec
         ? Path.Combine(LauncherSettings.DefaultDirectory, "hubs", $"{game}-{spec.MapId}-{spec.Radius:0}-v{HubCacheVersion}{(WorldCacheVersion(game) > 0 ? $"-w{WorldCacheVersion(game)}" : "")}.scn".ToLowerInvariant())
         : null;
@@ -102,39 +105,65 @@ public partial class BonfireScene
             }
         }
         ulong t0 = Time.GetTicksMsec();
-        // Read back on the main thread (the Compatibility renderer only reads textures there).
-        var images = slots.Select(x => x.Texture).Distinct().ToDictionary(t => t, t => t.GetImage());
         var normal = slots.Where(x => x.Normal).Select(x => x.Texture).ToHashSet();
         // Only the editor build carries the S3TC compressor; an exported launcher has none (each call would log an
         // error), so there the textures stay uncompressed and are only de-duplicated.
         bool canCompress = OS.HasFeature("editor");
-        var work = images.Where(p => canCompress && p.Value is { } i && !i.IsCompressed() && i.GetFormat() == Image.Format.Rgba8 && i.GetWidth() >= 64 && i.GetHeight() >= 64).ToList();
-        var (compressed, owner) = await Task.Run(() =>
+        // One texture at a time, its image let go before the next is read. 2026-11-10: all of DS3 Firelink's textures read
+        // back at once (1300 images, over a gigabyte) with DSR running beside the launcher: Godot's allocator failed
+        // ("Parameter mem is null" in Texture2D.GetImage) and the launcher went down with the game still up.
+        var first = new Dictionary<(Image.Format, int, int, string), ImageTexture>();
+        var owner = new Dictionary<ImageTexture, ImageTexture>();
+        int compressed = 0, work = 0, unread = 0;
+        foreach (var t in slots.Select(x => x.Texture).Distinct().ToList())
         {
-            var done = work.Where(p => p.Value.Compress(Image.CompressMode.S3Tc,
-                normal.Contains(p.Key) ? Image.CompressSource.Normal : Image.CompressSource.Generic) == Error.Ok).Select(p => p.Key).ToList();
-            // The first texture with each picture stands for all of them.
-            var first = new Dictionary<(Image.Format, int, int, string), ImageTexture>();
-            var owner = new Dictionary<ImageTexture, ImageTexture>();
-            foreach (var (t, img) in images)
+            if (!GodotObject.IsInstanceValid(t)) continue;
+            // Read back on the main thread (the Compatibility renderer only reads textures there).
+            using var img = t.GetImage();
+            if (img == null || img.IsEmpty()) { unread++; continue; }
+            // The first texture with each picture stands for all of them (keyed on the pixels as read, before compression).
+            var key = await Task.Run(() => (img.GetFormat(), img.GetWidth(), img.GetHeight(), Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(img.GetData()))));
+            if (first.TryGetValue(key, out var o)) { owner[t] = o; continue; }
+            first[key] = owner[t] = t;
+            if (canCompress && !img.IsCompressed() && img.GetFormat() == Image.Format.Rgba8 && img.GetWidth() >= 64 && img.GetHeight() >= 64)
             {
-                if (img == null) continue;
-                var key = (img.GetFormat(), img.GetWidth(), img.GetHeight(), Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(img.GetData())));
-                owner[t] = first.TryGetValue(key, out var o) ? o : first[key] = t;
+                work++;
+                var source = normal.Contains(t) ? Image.CompressSource.Normal : Image.CompressSource.Generic;
+                if (await Task.Run(() => img.Compress(Image.CompressMode.S3Tc, source)) == Error.Ok && GodotObject.IsInstanceValid(t))
+                {
+                    t.SetImage(img);
+                    compressed++;
+                }
             }
-            return (done, owner);
-        });
-        foreach (var t in compressed) t.SetImage(images[t]);
+        }
         foreach (var (t, _, set) in slots)
             if (owner.TryGetValue(t, out var o) && o != t) set(o);
-        GD.Print($"Hub cache: {compressed.Count} of {work.Count} textures compressed, {images.Count} kept as {owner.Values.Distinct().Count()}, in {Time.GetTicksMsec() - t0} ms");
+        GD.Print($"Hub cache: {compressed} of {work} textures compressed, {owner.Count} kept as {first.Count}{(unread > 0 ? $", {unread} could not be read back (kept as they are)" : "")}, in {Time.GetTicksMsec() - t0} ms");
     }
 
     /// <summary>Saves a freshly built hub for the next start.</summary>
     static async Task SaveCacheAsync(Game game, Node3D content)
     {
         if (!CacheOn || CachePath(game) is not { } path) return;
-        await CompactTextures(content);
+        // Not while a game runs: compacting reads every texture back and takes memory the game is using (2026-11-10 the
+        // launcher ran out beside DSR on a first start). The built hub is shown at once; its cache waits for the game to close.
+        if (GameRunning())
+        {
+            GD.Print($"Hub cache {Path.GetFileName(path)}: saved once the game is closed");
+            while (GameRunning())
+            {
+                if (!GodotObject.IsInstanceValid(content) || !content.IsInsideTree()) return;
+                await content.ToSignal(content.GetTree().CreateTimer(5), SceneTreeTimer.SignalName.Timeout);
+            }
+            if (!GodotObject.IsInstanceValid(content) || !content.IsInsideTree()) return;
+        }
+        try { await CompactTextures(content); }
+        catch (Exception ex)
+        {
+            // A cache is only a faster next start: anything going wrong here costs the cache, never the launcher.
+            GD.PushWarning($"Hub cache {Path.GetFileName(path)}: not saved, the textures could not be compacted ({ex.Message})");
+            return;
+        }
         if (!GodotObject.IsInstanceValid(content) || !content.IsInsideTree()) return;
         foreach (var child in content.GetChildren()) child.Owner = content;
         var packed = new PackedScene();
