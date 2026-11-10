@@ -36,6 +36,8 @@ internal static class DsrItemTable
         : type == 2 && Migration.RingPorts.Get(Game.Dsr, id) is { Template: > 0 } rp && Rows.TryGetValue((2, rp.Template), out var rt) ? rt with { Id = id }
         // A GearPort goods port (data/items/goods-ports.tsv) shares its DSR template goods' facts.
         : type == 4 && Migration.GoodsPorts.Get(Game.Dsr, id) is { Template: > 0 } gp && Rows.TryGetValue((4, gp.Template), out var gt) ? gt with { Id = id }
+        // ... and a GearPort ammo port (port-ammo lines in goods-ports.tsv) its template arrow's or bolt's.
+        : type == 0 && Migration.GoodsPorts.Get(Game.Dsr, id) is { Template: > 0 } ap && Rows.TryGetValue((0, ap.Template), out var at) ? at with { Id = id }
         : null;
 
     static Dictionary<int, Row>? _blocks;

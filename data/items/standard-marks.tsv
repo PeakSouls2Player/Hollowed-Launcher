@@ -217,3 +217,5 @@ throw.holy-water-urn	ds1	DS1 has no damage that only hurts Undead and Hollows.
 throw.holy-water-urn	ds3	DS3 has no damage that only hurts Undead and Hollows.
 tool.flame-butterfly	ds1	It only lights DS2's torch.
 tool.flame-butterfly	ds3	It only lights DS2's torch.
+ammo.arrow.dark	ds1	DS1 has no dark damage.
+ammo.bolt.dark	ds1	DS1 has no dark damage.

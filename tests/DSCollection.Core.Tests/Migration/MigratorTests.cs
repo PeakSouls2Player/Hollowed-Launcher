@@ -398,6 +398,21 @@ public class MigratorTests
     }
 
     [Fact]
+    public void ArrowsAndBoltsCarryIntoDsrAndDs3()
+    {
+        // GearPort port-ammo (ammo lines in goods-ports.tsv): DS2 Lightning Arrow = DSR 2020000, DS3 400800
+        Assert.Equal(2020000, Catalog["ammo.arrow.lightning"]!.Dsr.Id);
+        Assert.Equal(400800, Catalog["ammo.arrow.lightning"]!.Ds3Mod.Id);
+        Assert.Equal(2122000, Catalog["ammo.bolt.splintering"]!.Dsr.Id);
+        Assert.NotNull(DSCollection.Core.Games.Dsr.DsrItemTable.Find(0, 2020000));   // the template arrow's facts
+        var ds2 = Character(Game.Ds2, 1, "Warrior", [new InventoryItem(ItemCategory.Ammo, 60790000, 30)]);
+        var (p, r) = M.Plan(M.Import(ds2, Game.Ds2, "Warrior"), Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.DoesNotContain(r.Vaulted, v => v.Key == "ammo.arrow.lightning");
+        Assert.Contains(p.Items!, i => i.Id == 2020000 && i.Quantity == 30);
+        Assert.Contains("Not in DS1: DS1 has no dark damage.", Catalog["ammo.bolt.dark"]!.Notes);
+    }
+
+    [Fact]
     public void RingsAGameCannotHoldSayWhy()
     {
         // data/items/standard-marks.tsv: the reason shows in the item's notes (and its info panel)

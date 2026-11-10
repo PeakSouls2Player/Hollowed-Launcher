@@ -387,6 +387,8 @@ dsr	ds2	karmic-justice	spell	Karmic Justice	5700
 dsr	ds2	tranquil-walk-of-peace	spell	Tranquil Walk of Peace	5800	
 dsr	ds2	vow-of-silence	spell	Vow of Silence	5810	
 dsr	ds2	darkmoon-blade	spell	Darkmoon Blade	5910	
+dsr	ds2	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	2024000	standard same: waits in the stash
+dsr	ds2	ammo.bolt.splintering	ammo	Splintering Bolt	2122000	standard same: waits in the stash
 dsr	ds2	mp.orange-soapstone	goods	Orange Guidance Soapstone	106	standard native: waits in the stash
 dsr	ds2	mp.purple-coward	goods	Purple Coward's Crystal	118	standard native: waits in the stash
 dsr	ds3	ghost-blade	weapon	Ghost Blade	102000	
@@ -1515,13 +1517,7 @@ ds2	dsr	profound-still	spell	Profound Still	35090000
 ds2	dsr	promised-walk-of-peace	spell	Promised Walk of Peace	35300000	
 ds2	dsr	dark-dance	spell	Dark Dance	35310000	
 ds2	dsr	ammo.arrow.dark	ammo	Dark Arrow	60810000	standard same: waits in the stash
-ds2	dsr	ammo.arrow.lightning	ammo	Lightning Arrow	60790000	standard native: waits in the stash
-ds2	dsr	ammo.arrow.bleed	ammo	Lacerating Arrow	60830000	standard native: waits in the stash
-ds2	dsr	ammo.greatarrow.lightning	ammo	Dragonslayer Lightning Arrow	60870000	standard merge: waits in the stash
-ds2	dsr	ammo.greatarrow.fire	ammo	Fire Greatarrow	60880000	standard native: waits in the stash
-ds2	dsr	ammo.bolt.fire	ammo	Exploding Bolt	60950000	standard merge: waits in the stash
-ds2	dsr	ammo.bolt.magic	ammo	Magic Bolt	60930000	standard native: waits in the stash
-ds2	dsr	ammo.bolt.dark	ammo	Dark Bolt	60960000	standard native: waits in the stash
+ds2	dsr	ammo.bolt.dark	ammo	Dark Bolt	60960000	standard same: waits in the stash
 ds2	dsr	heal.amber-herb	goods	Amber Herb	60040000	standard native: waits in the stash
 ds2	dsr	heal.twilight-herb	goods	Twilight Herb	60050000	standard native: waits in the stash
 ds2	dsr	heal.wilted-dusk-herb	goods	Wilted Dusk Herb	60060000	standard native: waits in the stash
@@ -1642,11 +1638,6 @@ ds2	ds3	lifedrain-patch	spell	Lifedrain Patch	35080000
 ds2	ds3	profound-still	spell	Profound Still	35090000	
 ds2	ds3	promised-walk-of-peace	spell	Promised Walk of Peace	35300000	
 ds2	ds3	dark-dance	spell	Dark Dance	35310000	
-ds2	ds3	ammo.arrow.lightning	ammo	Lightning Arrow	60790000	standard native: waits in the stash
-ds2	ds3	ammo.arrow.bleed	ammo	Lacerating Arrow	60830000	standard native: waits in the stash
-ds2	ds3	ammo.greatarrow.fire	ammo	Fire Greatarrow	60880000	standard native: waits in the stash
-ds2	ds3	ammo.bolt.magic	ammo	Magic Bolt	60930000	standard native: waits in the stash
-ds2	ds3	ammo.bolt.dark	ammo	Dark Bolt	60960000	standard native: waits in the stash
 ds2	ds3	heal.amber-herb	goods	Amber Herb	60040000	standard native: waits in the stash
 ds2	ds3	heal.twilight-herb	goods	Twilight Herb	60050000	standard native: waits in the stash
 ds2	ds3	heal.wilted-dusk-herb	goods	Wilted Dusk Herb	60060000	standard native: waits in the stash
@@ -2303,10 +2294,6 @@ ds3	dsr	blessed-weapon	spell	Blessed Weapon	3760000
 ds3	dsr	deep-protection	spell	Deep Protection	3770000	
 ds3	dsr	atonement	spell	Atonement	3780000	
 ds3	dsr	ammo.arrow.dark	ammo	Dark Arrow	400700	standard same: waits in the stash
-ds3	dsr	ammo.greatarrow.lightning	ammo	Dragonslayer Lightning Arrow	402200	standard merge: waits in the stash
-ds3	dsr	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	402300	standard native: waits in the stash
-ds3	dsr	ammo.bolt.fire	ammo	Exploding Bolt	404600	standard merge: waits in the stash
-ds3	dsr	ammo.bolt.splintering	ammo	Splintering Bolt	404500	standard native: waits in the stash
 ds3	dsr	cure.frost	goods	Rime-blue Moss Clump	276	standard native: waits in the stash
 ds3	dsr	buff.resin.dark	goods	Human Pine Resin	334	standard merge: waits in the stash
 ds3	dsr	buff.resin.bleed	goods	Carthus Rouge	335	standard merge: waits in the stash
@@ -2986,8 +2973,8 @@ ds3	ds2	lifehunt-scythe	spell	Lifehunt Scythe	3730000
 ds3	ds2	blessed-weapon	spell	Blessed Weapon	3760000	
 ds3	ds2	deep-protection	spell	Deep Protection	3770000	
 ds3	ds2	atonement	spell	Atonement	3780000	
-ds3	ds2	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	402300	standard native: waits in the stash
-ds3	ds2	ammo.bolt.splintering	ammo	Splintering Bolt	404500	standard native: waits in the stash
+ds3	ds2	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	402300	standard same: waits in the stash
+ds3	ds2	ammo.bolt.splintering	ammo	Splintering Bolt	404500	standard same: waits in the stash
 ds3	ds2	cure.frost	goods	Rime-blue Moss Clump	276	standard native: waits in the stash
 ds3	ds2	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
 ds3	ds2	tool.dragon-head-stone	goods	Dragon Head Stone	377	standard same: waits in the stash

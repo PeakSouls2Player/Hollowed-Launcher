@@ -1,6 +1,7 @@
 # Consumables GearPort port-goods added to a game that lacked them (Rules/goods-ports.tsv; log out/goods-ports.tsv), 2026-11-10.
 # Each is a written row of its item-standard item (ItemStandard.AddRingPorts); the DSR writer uses the template goods' facts.
 # DSR goods live in GearPort out\dsr, DS3 goods in Bonfire's data\ds3-build.
+# Arrows and bolts (std ammo items, ids 2,0xx,000 DSR / 40x,x00 DS3) are GearPort port-ammo weapon rows (Rules/ammo-ports.tsv).
 # DS2 goods (game ds2: template = the DS2 goods cloned) are built by GearPort port-goods-ds2 into Ds2Collection\pack (Rules/goods-ports-ds2.tsv).
 game	id	std_id	name	from_game	from_id	template	why
 dsr	1200	heal.lifegem	Lifegem	ds2	60010000	260	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
@@ -236,3 +237,16 @@ dsr	1297	buff.siegbrau	Siegbräu	ds3	456	260	Restores 20% HP + 100 at once, DS3'
 ds3	1374	buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
 ds3	1375	buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
 ds2	56456000	buff.siegbrau	Siegbräu	ds3	456	60010000	Restores about 400 HP over 2 s (DS3: 20% HP + 100 at once); DS2 has no frost.
+dsr	2020000	ammo.arrow.lightning	Lightning Arrow	ds2	60790000	2000000	DS1 Fire Arrow's split (35 + 50) in lightning.
+dsr	2021000	ammo.arrow.bleed	Lacerating Arrow	ds2	60830000	2000000	Standard Arrow with Bandit's Knife's bleed (SpEffect 6400).
+dsr	2022000	ammo.greatarrow.fire	Fire Greatarrow	ds2	60880000	2007000	Dragonslayer Arrow split 50 + 75 fire.
+dsr	2023000	ammo.greatarrow.lightning	Lightning Greatarrow	ds2	60870000	2007000	Dragonslayer Arrow split 50 + 75 lightning.
+dsr	2024000	ammo.greatarrow.onislayer	Onislayer Greatarrow	ds3	402300	2007000	Dragonslayer Arrow at DS3's Onislayer/Dragonslayer ratio (60/90).
+dsr	2120000	ammo.bolt.fire	Fire Bolt	ds2	60950000	2100000	DS1 Lightning Bolt's split (38 + 78) in fire.
+dsr	2121000	ammo.bolt.magic	Magic Bolt	ds2	60930000	2100000	DS1 Lightning Bolt's split (38 + 78) in magic.
+dsr	2122000	ammo.bolt.splintering	Splintering Bolt	ds3	404500	2100000	Standard Bolt (its splinter burst is DS3 bullet work, not ported).
+ds3	400800	ammo.arrow.lightning	Lightning Arrow	ds2	60790000	400000	DS3 Fire Arrow's split (25 + 40) in lightning.
+ds3	400900	ammo.arrow.bleed	Lacerating Arrow	ds2	60830000	400000	Standard Arrow with Bandit's Knife's bleed (SpEffect 129001200).
+ds3	402500	ammo.greatarrow.fire	Fire Greatarrow	ds2	60880000	402000	DS3 Dragonslayer Lightning Arrow's 90 in fire.
+ds3	404700	ammo.bolt.dark	Dark Bolt	ds2	60960000	404000	DS3 Lightning Bolt's 110 in dark.
+ds3	404800	ammo.bolt.magic	Magic Bolt	ds2	60930000	404000	DS3 Lightning Bolt's 110 in magic.
