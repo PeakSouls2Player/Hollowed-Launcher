@@ -1525,12 +1525,8 @@ ds2	dsr	ammo.bolt.dark	ammo	Dark Bolt	60960000	standard native: waits in the sta
 ds2	dsr	heal.amber-herb	goods	Amber Herb	60040000	standard native: waits in the stash
 ds2	dsr	heal.twilight-herb	goods	Twilight Herb	60050000	standard native: waits in the stash
 ds2	dsr	heal.wilted-dusk-herb	goods	Wilted Dusk Herb	60060000	standard native: waits in the stash
-ds2	dsr	cure.aromatic-ooze	goods	Aromatic Ooze	60240000	standard native: waits in the stash
 ds2	dsr	buff.resin.dark	goods	Human Pine Resin	60270000	standard merge: waits in the stash
 ds2	dsr	buff.resin.bleed	goods	Carthus Rouge	60290000	standard merge: waits in the stash
-ds2	dsr	buff.def.magic	goods	Blue Bug Pellet	60160000	standard merge: waits in the stash
-ds2	dsr	buff.def.fire	goods	Red Bug Pellet	60180000	standard merge: waits in the stash
-ds2	dsr	buff.def.lightning	goods	Yellow Bug Pellet	60170000	standard merge: waits in the stash
 ds2	dsr	buff.def.dark	goods	Black Bug Pellet	60190000	standard merge: waits in the stash
 ds2	dsr	buff.ds2.old-growth-balm	goods	Old Growth Balm	60235000	standard same: waits in the stash
 ds2	dsr	buff.ds2.vine-balm	goods	Vine Balm	60236000	standard same: waits in the stash
@@ -1539,7 +1535,6 @@ ds2	dsr	buff.ds2.goldenfruit-balm	goods	Goldenfruit Balm	60238000	standard same:
 ds2	dsr	buff.ds2.monastery-charm	goods	Monastery Charm	60090000	standard native: waits in the stash
 ds2	dsr	buff.ds2.dragon-charm	goods	Dragon Charm	60100000	standard native: waits in the stash
 ds2	dsr	buff.ds2.brightbug	goods	Brightbug	60239000	standard native: waits in the stash
-ds2	dsr	item.discovery	goods	Rusted Coin	60320000	standard same: waits in the stash
 ds2	dsr	throw.bleed-knife	goods	Kukri	60600000	standard merge: waits in the stash
 ds2	dsr	throw.lightning-urn	goods	Lightning Urn	60560000	standard same: waits in the stash
 ds2	dsr	throw.witching-urn	goods	Witching Urn	60550000	standard native: waits in the stash
@@ -1550,7 +1545,7 @@ ds2	dsr	tool.return-unlimited	goods	Coiled Sword Fragment	60355000	standard merg
 ds2	dsr	tool.torch	goods	Torch	60420000	standard native: waits in the stash
 ds2	dsr	tool.seed-giant-tree	goods	Seed of a Giant Tree	62170000	standard merge: waits in the stash
 ds2	dsr	tool.flame-butterfly	goods	Flame Butterfly	60430000	standard native: waits in the stash
-ds2	dsr	tool.silver-talisman	goods	Silver Talisman	60370000	standard native: waits in the stash
+ds2	dsr	tool.silver-talisman	goods	Silver Talisman	60370000	standard same: waits in the stash
 ds2	dsr	tool.bonfire-ascetic	goods	Bonfire Ascetic	60527000	standard native: waits in the stash
 ds2	dsr	tool.fragrant-branch	goods	Fragrant Branch of Yore	60537000	standard native: waits in the stash
 ds2	dsr	tool.pharros-lockstone	goods	Pharros' Lockstone	60536000	standard native: waits in the stash
@@ -1660,7 +1655,6 @@ ds2	ds3	ammo.bolt.dark	ammo	Dark Bolt	60960000	standard native: waits in the sta
 ds2	ds3	heal.amber-herb	goods	Amber Herb	60040000	standard native: waits in the stash
 ds2	ds3	heal.twilight-herb	goods	Twilight Herb	60050000	standard native: waits in the stash
 ds2	ds3	heal.wilted-dusk-herb	goods	Wilted Dusk Herb	60060000	standard native: waits in the stash
-ds2	ds3	cure.aromatic-ooze	goods	Aromatic Ooze	60240000	standard native: waits in the stash
 ds2	ds3	buff.ds2.monastery-charm	goods	Monastery Charm	60090000	standard native: waits in the stash
 ds2	ds3	buff.ds2.dragon-charm	goods	Dragon Charm	60100000	standard native: waits in the stash
 ds2	ds3	buff.ds2.brightbug	goods	Brightbug	60239000	standard native: waits in the stash
@@ -1670,7 +1664,6 @@ ds2	ds3	throw.corrosive-urn	goods	Corrosive Urn	60610000	standard native: waits 
 ds2	ds3	throw.holy-water-urn	goods	Holy Water Urn	60620000	standard native: waits in the stash
 ds2	ds3	tool.torch	goods	Torch	60420000	standard native: waits in the stash
 ds2	ds3	tool.flame-butterfly	goods	Flame Butterfly	60430000	standard native: waits in the stash
-ds2	ds3	tool.silver-talisman	goods	Silver Talisman	60370000	standard native: waits in the stash
 ds2	ds3	tool.bonfire-ascetic	goods	Bonfire Ascetic	60527000	standard native: waits in the stash
 ds2	ds3	tool.fragrant-branch	goods	Fragrant Branch of Yore	60537000	standard native: waits in the stash
 ds2	ds3	tool.pharros-lockstone	goods	Pharros' Lockstone	60536000	standard native: waits in the stash
@@ -2325,17 +2318,11 @@ ds3	dsr	ammo.bolt.fire	ammo	Exploding Bolt	404600	standard merge: waits in the s
 ds3	dsr	ammo.bolt.splintering	ammo	Splintering Bolt	404500	standard native: waits in the stash
 ds3	dsr	cure.frost	goods	Rime-blue Moss Clump	276	standard native: waits in the stash
 ds3	dsr	buff.resin.dark	goods	Human Pine Resin	334	standard merge: waits in the stash
-ds3	dsr	buff.resin.magic	goods	Pale Pine Resin	336	standard same: waits in the stash
 ds3	dsr	buff.resin.bleed	goods	Carthus Rouge	335	standard merge: waits in the stash
-ds3	dsr	buff.def.magic	goods	Blue Bug Pellet	458	standard merge: waits in the stash
-ds3	dsr	buff.def.fire	goods	Red Bug Pellet	459	standard merge: waits in the stash
-ds3	dsr	buff.def.lightning	goods	Yellow Bug Pellet	460	standard merge: waits in the stash
 ds3	dsr	buff.def.dark	goods	Black Bug Pellet	461	standard merge: waits in the stash
 ds3	dsr	buff.siegbrau	goods	Siegbräu	456	standard native: waits in the stash
-ds3	dsr	buff.young-white-branch	goods	Young White Branch	454	standard native: waits in the stash
+ds3	dsr	buff.young-white-branch	goods	Young White Branch	454	standard same: waits in the stash
 ds3	dsr	buff.hidden-blessing	goods	Hidden Blessing	241	standard owned: waits in the stash
-ds3	dsr	item.discovery	goods	Rusted Coin	455	standard same: waits in the stash
-ds3	dsr	item.discovery-gold	goods	Rusted Gold Coin	457	standard same: waits in the stash
 ds3	dsr	throw.bleed-knife	goods	Kukri	290	standard merge: waits in the stash
 ds3	dsr	throw.lightning-urn	goods	Lightning Urn	300	standard same: waits in the stash
 ds3	dsr	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
@@ -3015,7 +3002,6 @@ ds3	ds2	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	402300	standard nati
 ds3	ds2	ammo.bolt.splintering	ammo	Splintering Bolt	404500	standard native: waits in the stash
 ds3	ds2	cure.frost	goods	Rime-blue Moss Clump	276	standard native: waits in the stash
 ds3	ds2	buff.siegbrau	goods	Siegbräu	456	standard native: waits in the stash
-ds3	ds2	buff.young-white-branch	goods	Young White Branch	454	standard native: waits in the stash
 ds3	ds2	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
 ds3	ds2	tool.dragon-head-stone	goods	Dragon Head Stone	377	standard same: waits in the stash
 ds3	ds2	tool.dragon-torso-stone	goods	Dragon Torso Stone	378	standard same: waits in the stash

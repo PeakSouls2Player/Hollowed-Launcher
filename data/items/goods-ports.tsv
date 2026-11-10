@@ -215,3 +215,13 @@ ds2	56744000	boss-soul.ds3.soul-of-sister-friede	Soul of Sister Friede	ds3	744	6
 ds2	56745000	boss-soul.ds3.soul-of-slave-knight-gael	Soul of Slave Knight Gael	ds3	745	64000000	Use for 20000 souls, its DS3 value.
 ds2	56746000	boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	ds3	746	64000000	Use for 20000 souls, its DS3 value.
 ds2	56747000	boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	ds3	747	64000000	Use for 20000 souls, its DS3 value.
+dsr	1285	buff.def.magic	Blue Bug Pellet	ds3	458	260	Magic damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+dsr	1286	buff.def.fire	Red Bug Pellet	ds3	459	260	Fire damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+dsr	1287	buff.def.lightning	Yellow Bug Pellet	ds3	460	260	Lightning damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+dsr	1288	buff.resin.magic	Pale Pine Resin	ds3	336	310	Magic on the right-hand weapon for 60 s: +80 magic like DS1 Magic Weapon (its state 28), on Charcoal Pine Resin's use.
+dsr	1289	cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	310	DS2's magic resin: +80 magic on the right-hand weapon for 60 s, as Pale Pine Resin.
+dsr	1290	item.discovery	Rusted Coin	ds3	455	260	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
+dsr	1291	item.discovery-gold	Rusted Gold Coin	ds3	457	260	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
+ds3	1370	tool.silver-talisman	Silver Talisman	ds2	60370000	454	DS2's disguise charm: DS3 Young White Branch's chameleon.
+ds3	1371	cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	336	DS2's magic resin: DS3 Pale Pine Resin's buff.
+ds2	56454000	buff.young-white-branch	Young White Branch	ds3	454	60370000	DS3 chameleon branch: DS2 Silver Talisman's disguise.

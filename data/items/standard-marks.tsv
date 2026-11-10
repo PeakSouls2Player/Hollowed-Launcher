@@ -193,3 +193,20 @@ tool.pendant	ds2	no effect: it does nothing in DS1 either.
 mp.carving.help	ds2	no effect: DS2 carvings only show their own message (Very Good!).
 boss-soul.ds2.loyce-soul	ds1	Loyce Soul has no soul value; it only frees Alsanna in DS2's Frozen Eleum Loyce.
 boss-soul.ds2.loyce-soul	ds3	Loyce Soul has no soul value; it only frees Alsanna in DS2's Frozen Eleum Loyce.
+buff.def.dark	ds1	DS1 has no dark damage.
+buff.resin.dark	ds1	DS1 has no dark damage.
+buff.resin.bleed	ds1	DS1 weapon coatings are fire, lightning and magic only; nothing adds bleed.
+buff.hidden-blessing	ds1	DS1 has no FP, and only a bonfire refills spell uses.
+buff.young-white-branch	ds1	DS1's disguise is the Chameleon sorcery; no item can cast it.
+tool.silver-talisman	ds1	DS1's disguise is the Chameleon sorcery; no item can cast it.
+upgrade.fire-seed	ds1	It only strengthens DS2's pyromancy flame.
+upgrade.fire-seed	ds3	It only strengthens DS2's pyromancy flame.
+token.bone-of-order	ds1	A DS2 online item: it lifts DS2's penalty for disconnecting.
+token.bone-of-order	ds3	A DS2 online item: it lifts DS2's penalty for disconnecting.
+tool.seed-giant-tree	ds1	DS1 enemies cannot be turned against invaders.
+tool.silver-pendant	ds3	It deflects Manus's dark magic in DS1; DS3 has no such attack.
+tool.torch	ds1	DS2's torch is lit at sconces; DS1 has no torch.
+tool.torch	ds3	DS2's torch is lit at sconces; DS3's torch is a weapon.
+goods.ds1.copper-coin	ds3	DS1 left this coin unused; it does nothing.
+goods.ds1.silver-coin	ds3	DS1 left this coin unused; it does nothing.
+goods.ds1.gold-coin	ds3	DS1 left this coin unused; it does nothing.
