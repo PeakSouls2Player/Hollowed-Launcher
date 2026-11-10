@@ -20,6 +20,10 @@ DWORD WINAPI Run(LPVOID);
 bool InWorld();
 HWND GameWindow();
 void ClosePanel();
+// [test] after_world taps' REAL_<key> (dllmain.cpp), DSR only: one real key event (SendInput with the scan code), sent
+// only while DSR's window is the real foreground and nobody is at the PC (keyboard, mouse or controller), waiting up to
+// 40 s for that. False: not sent (another game, or the gate stayed shut).
+bool RealKeyForTest(WORD vk, DWORD holdMs);
 
 }  // namespace overlay
 }  // namespace autoboot

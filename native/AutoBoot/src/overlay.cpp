@@ -2616,5 +2616,19 @@ bool InWorld() { return g_inWorld; }
 HWND GameWindow() { return g_hwnd; }
 void ClosePanel() { SetOpen(false); }
 
+bool RealKeyForTest(WORD vk, DWORD holdMs) {
+    if (g_game != GameId::Dsr || !g_hwnd) return false;
+    auto gateOpen = [] {
+        HWND fg = embed::RealForegroundWindow();
+        return fg && GetAncestor(fg, GA_ROOT) == GetAncestor(g_hwnd, GA_ROOT) && NobodyAtThePc();
+    };
+    if (!WaitUntil(gateOpen, 40000)) {
+        Log("test: real key 0x%02x not sent: DSR not in front, or someone at the PC, for 40 s", vk);
+        return false;
+    }
+    embed::ActivateQuietly(g_hwnd, "test real key");
+    return GameKeyEvent(vk, holdMs);
+}
+
 }  // namespace overlay
 }  // namespace autoboot

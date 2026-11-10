@@ -164,7 +164,9 @@ static void AfterWorldTaps() {
     // through the game's own DirectInput keyboard reads (gamegate's boot key path, as the self-test's DSR menu key): no
     // SendInput, nothing reaches another program, no real foreground needed. DSR 2026-11-05: its world ignored every fake
     // pad press it read (difficulty run 8: START read 18-22 times, no menu), while the boot's keys reached its title.
-    struct Tap { std::string name; WORD button; int waitMs; WORD key = 0; };  // waitMs -1 = after_world_gap_ms
+    // real: REAL_<key> (REAL_E, REAL_ESCAPE, REAL_DOWN ...), DSR only: a real key event under the self-test's gate
+    // (overlay::RealKeyForTest: DSR in front, nobody at the PC), since DSR's world and menus act on nothing else.
+    struct Tap { std::string name; WORD button; int waitMs; WORD key = 0; bool real = false; };  // waitMs -1 = after_world_gap_ms
     auto Parse = [](const std::string& list) {
         std::vector<Tap> taps;
         for (size_t start = 0; start <= list.size();) {
@@ -181,6 +183,12 @@ static void AfterWorldTaps() {
                 item.resize(colon);
             }
             std::transform(item.begin(), item.end(), item.begin(), [](char ch) { return static_cast<char>(toupper(ch)); });
+            if (item.rfind("REAL_", 0) == 0) {
+                WORD vk = keyboard::ParseKey(item.substr(5));
+                if (!vk) { Log("ignoring unknown after_world key '%s'", item.c_str()); continue; }
+                taps.push_back({item, 0, waitMs, vk, true});
+                continue;
+            }
             if (item.rfind("KEY_", 0) == 0) {
                 WORD vk = keyboard::ParseKey(item.substr(4));
                 if (!vk) { Log("ignoring unknown after_world key '%s'", item.c_str()); continue; }
@@ -258,7 +266,10 @@ static void AfterWorldTaps() {
             // DSR acts on its pad and keys in the world only after WM_ACTIVATE (embed.h ActivateQuietly, 101be96); a kit run
             // has no launcher to adopt the window, so each press is preceded by the quiet activation the self-test uses.
             if (isDsr && overlay::GameWindow()) embed::ActivateQuietly(overlay::GameWindow(), "after_world press");
-            if (t.key) {
+            if (t.real) {
+                bool sent = overlay::RealKeyForTest(t.key, 100);
+                Log("test: real key %s #%d %s", t.name.c_str(), n, sent ? "sent" : "NOT sent (not DSR, DSR not in front, or someone at the PC)");
+            } else if (t.key) {
                 unsigned long r0 = 0, f0 = 0, k0 = 0, r1 = 0, f1 = 0, k1 = 0;
                 gamegate::BootStats(r0, f0, k0);
                 GameKeyTap(t.key);
