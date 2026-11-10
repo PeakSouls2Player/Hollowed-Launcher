@@ -348,6 +348,15 @@ public class MigratorTests
     }
 
     [Fact]
+    public void RingsAGameCannotHoldSayWhy()
+    {
+        // data/items/standard-marks.tsv: the reason shows in the item's notes (and its info panel)
+        Assert.Contains("Not in DS1: DS1 rings cannot add stats.", Catalog["ring.stat.int"]!.Notes);
+        Assert.Contains("Not in DS3: ", Catalog["ring.dark-wood-grain"]!.Notes);
+        Assert.DoesNotContain("Not in", Catalog["ring.life"]!.Notes);
+    }
+
+    [Fact]
     public void PlanRefusesASlotThatChangedSinceTheLastSync()
     {
         var ch = Imported();

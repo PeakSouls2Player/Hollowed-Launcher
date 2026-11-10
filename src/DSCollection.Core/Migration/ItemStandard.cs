@@ -117,7 +117,11 @@ public sealed class ItemStandard
         if (overridesPath != null && Path.Combine(Path.GetDirectoryName(Path.GetFullPath(overridesPath))!, RingPorts.FileName) is var ports && File.Exists(ports))
             rows = AddRingPorts(rows, RingPorts.Parse(File.ReadLines(ports)));
         var ov = overridesPath != null && File.Exists(overridesPath) ? ParseOverrides(File.ReadAllLines(overridesPath)) : [];
-        return Create(rows, ov, path);
+        var std = Create(rows, ov, path);
+        // per-game "not ported, and why" marks (data/items/standard-marks.tsv, beside the overrides)
+        if (overridesPath != null && Path.Combine(Path.GetDirectoryName(Path.GetFullPath(overridesPath))!, MarksFileName) is var marks && File.Exists(marks))
+            std.Marks = ParseMarks(File.ReadLines(marks), std.Rows);
+        return std;
     }
 
     public static ItemStandard Create(List<StandardRow> rows, Dictionary<string, (StandardRule, string)>? overrides = null, string? path = null)
@@ -171,6 +175,31 @@ public sealed class ItemStandard
         }
         return result;
     }
+
+    public const string MarksFileName = "standard-marks.tsv";
+
+    /// <summary>std_id -> (game, why): games a standard item is deliberately not in, with the reason (Michael 2026-11-09:
+    /// items that can't apply to a game may be marked instead of ported). Shown in the item's notes as "Not in DS1: why".</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<(Game Game, string Why)>> Marks { get; private set; } = new Dictionary<string, IReadOnlyList<(Game, string)>>();
+
+    public static Dictionary<string, IReadOnlyList<(Game, string)>> ParseMarks(IEnumerable<string> lines, IReadOnlyList<StandardRow> rows)
+    {
+        var d = new Dictionary<string, List<(Game, string)>>();
+        foreach (var l in lines)
+        {
+            if (l.Length == 0 || l[0] == '#' || l.StartsWith("std_id\t", StringComparison.Ordinal)) continue;
+            var f = l.Split('\t');
+            if (f.Length < 3) throw new InvalidDataException($"{MarksFileName}: expected std_id, game, why: {l}");
+            var game = f[1] switch { "ds1" => Game.Dsr, "ds2" => Game.Ds2, "ds3" => Game.Ds3, _ => throw new InvalidDataException($"{MarksFileName}: unknown game '{f[1]}' (ds1, ds2 or ds3)") };
+            if (!rows.Any(r => r.StdId == f[0])) throw new InvalidDataException($"{MarksFileName}: '{f[0]}' is not in the item standard");
+            if (rows.Any(r => r.StdId == f[0] && r.Game == game && r.Direction is StandardDirection.Both or StandardDirection.Tier))
+                throw new InvalidDataException($"{MarksFileName}: '{f[0]}' is written in {f[1]}; it cannot be marked as not there");
+            (d.TryGetValue(f[0], out var list) ? list : d[f[0]] = []).Add((game, f[2]));
+        }
+        return d.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<(Game, string)>)kv.Value);
+    }
+
+    public static string GameLabel(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };
 
     static readonly Regex TierRx = new(@"\+(\d+)$", RegexOptions.CultureInvariant);
 
@@ -360,7 +389,8 @@ public sealed class ItemStandard
                 Ds3 = Map(Game.Ds3, false),
                 Ds2Mod = Map(Game.Ds2, true),
                 Ds3Mod = Map(Game.Ds3, true),
-                Notes = $"standard: {StandardRuleToken(rule)}{(first.Owner.Length > 0 ? $", owner {first.Owner}" : "")}",
+                Notes = $"standard: {StandardRuleToken(rule)}{(first.Owner.Length > 0 ? $", owner {first.Owner}" : "")}"
+                    + (Marks.TryGetValue(first.StdId, out var marks) ? string.Concat(marks.Select(m => $"; Not in {GameLabel(m.Game)}: {m.Why}")) : ""),
                 Standard = info,
             });
         }

@@ -732,10 +732,12 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         {
             var worlds = Worlds.Where(c.InGame).Select(ChipLabel).ToList();
             if (worlds.Count > 0) _detail.AddChild(Ui.Label($"Exists in {string.Join(" · ", worlds)}" + (c.Scope == ItemScope.GameBound ? "  ·  stays in its world" : ""), "DimLabel"));
-            // marked game-specific on purpose (manual-links.tsv "only"): say why, e.g. "DS3 only: ..."
-            if (c.Scope == ItemScope.GameBound && System.Text.RegularExpressions.Regex.Match(c.Notes, @"DS[123] only: [^;]+") is { Success: true } only)
+            // marked game-specific on purpose, with the reason: "DS3 only: ..." (manual-links.tsv "only") and
+            // "Not in DS1: ..." (data/items/standard-marks.tsv)
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(c.Notes, @"(DS[123] only|Not in DS[123]): [^;]+"))
             {
-                var why = Ui.Label(only.Value.Trim(), "DimLabel");
+                if (m.Value.Contains(" only: ") && c.Scope != ItemScope.GameBound) continue;
+                var why = Ui.Label(m.Value.Trim(), "DimLabel");
                 why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 _detail.AddChild(why);
             }
