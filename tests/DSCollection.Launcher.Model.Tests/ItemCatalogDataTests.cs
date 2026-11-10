@@ -50,6 +50,10 @@ public class ItemCatalogDataTests
         Assert.Equal("Regular/Thrust", header["Attack type"]);
         Assert.Equal("Widely-used standard straight sword.", body);
         Assert.Empty(Ds1ItemCatalog.SplitHeader("\nArmor of a nameless knight.").Header);
+        // the Collection's origin tag above the header stays the lore's first line (OriginTags, 2026-11-08)
+        var (h2, b2) = Ds1ItemCatalog.SplitHeader("From DS1\nWeapon type: Straight Sword\nAttack type: Regular/Thrust\n\nWidely-used standard straight sword.");
+        Assert.Equal("Straight Sword", h2["Weapon type"]);
+        Assert.Equal("From DS1\nWidely-used standard straight sword.", b2);
     }
 
     [Ds1DataFact]

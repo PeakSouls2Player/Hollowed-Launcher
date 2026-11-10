@@ -200,6 +200,9 @@ public sealed class Ds1ItemCatalog : IItemCatalog
         var header = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (text == null) return (header, null);
         var lines = text.Replace("\r", "").Split('\n').ToList();
+        // The Collection's origin tag ("From DS1", OriginTags) sits above the header: keep it as the lore's first line.
+        string? tag = lines.Count > 0 && System.Text.RegularExpressions.Regex.IsMatch(lines[0], "^From DS[123]$") ? lines[0] : null;
+        if (tag != null) lines.RemoveAt(0);
         while (lines.Count > 0 && (lines[0].Length == 0 || lines[0].IndexOf(':') > 0 && lines[0].Length < 48))
         {
             int at = lines[0].IndexOf(':');
@@ -207,6 +210,7 @@ public sealed class Ds1ItemCatalog : IItemCatalog
             lines.RemoveAt(0);
         }
         string rest = string.Join("\n", lines).Trim();
+        if (tag != null) rest = rest.Length > 0 ? tag + "\n" + rest : tag;
         return (header, rest.Length > 0 ? rest : null);
     }
 }
