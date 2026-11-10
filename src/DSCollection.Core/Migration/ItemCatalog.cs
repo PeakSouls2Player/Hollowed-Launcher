@@ -417,7 +417,7 @@ public sealed class ItemCatalog
         // Every DS2 mod row of the standard is an Echoes row (ItemStandard.ToCatalogItems: source mod-echoes), except the rings
         // ring-ports.tsv lists as in the Collection DS2 pack (source mod-gearport).
         if (item.Standard is { } std && !Ds2ModAllowed(MappingSource.ModEchoes)
-            && std.Natives.Where(n => n.Game == Game.Ds2 && (n.IsMod || n.Inferred) && !(n.Id is int id && RingPorts.Get(Game.Ds2, id) != null)).ToList() is { Count: > 0 } echoes)
+            && std.Natives.Where(n => n.Game == Game.Ds2 && (n.IsMod || n.Inferred) && !(n.Id is int id && (RingPorts.Get(Game.Ds2, id) != null || GoodsPorts.Get(Game.Ds2, id) != null))).ToList() is { Count: > 0 } echoes)
         {
             excluded.UnionWith(echoes.Where(n => n.Id != null).Select(n => n.Id!.Value));
             item = item with { Standard = std with { Natives = std.Natives.Except(echoes).ToList() } };

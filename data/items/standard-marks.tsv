@@ -184,3 +184,12 @@ tool.dragon-head-stone	ds1	DS1's dragon stones are its own Path of the Dragon it
 tool.dragon-head-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
 tool.dragon-torso-stone	ds1	DS1's dragon stones are its own Path of the Dragon items.
 tool.dragon-torso-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
+cure.curse	ds2	no effect: DS2's curse petrifies when it fills; there is no curse state left to purge.
+cure.egg	ds2	no effect: DS2 has no egg parasite.
+buff.transient-curse	ds2	no effect: DS2 has no ghosts that need it.
+tool.silver-pendant	ds2	no effect: it deflects Manus's dark magic in DS1; DS2 has no such attack.
+tool.binoculars	ds2	no effect: DS2 has no binocular view.
+tool.pendant	ds2	no effect: it does nothing in DS1 either.
+mp.carving.help	ds2	no effect: DS2 carvings only show their own message (Very Good!).
+boss-soul.ds2.loyce-soul	ds1	Loyce Soul has no soul value; it only frees Alsanna in DS2's Frozen Eleum Loyce.
+boss-soul.ds2.loyce-soul	ds3	Loyce Soul has no soul value; it only frees Alsanna in DS2's Frozen Eleum Loyce.

@@ -172,8 +172,9 @@ public sealed class ItemStandard
             var first = result.FirstOrDefault(r => r.StdId == p.StdId)
                 ?? throw new InvalidDataException($"{fileName}: '{p.StdId}' is not in the item standard");
             // a ring the standard already writes at this id (the DS1 rings at their Echoes-scheme DS2 ids, now in the Collection
-            // pack): the line only says the id is Collection content (catalog source mod-gearport, not mod-echoes)
-            if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.NativeId == p.Id && r.Direction == StandardDirection.Both)) continue;
+            // pack): the line only says the id is Collection content (catalog source mod-gearport, not mod-echoes). A read-only
+            // ("in") row at that id stays read-only: the game already writes the item another way (DS2 Purple Moss Clump reads as Poison Moss).
+            if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.NativeId == p.Id)) continue;
             if (result.Any(r => r.StdId == p.StdId && r.Game == p.Game && r.Direction == StandardDirection.Both))
                 throw new InvalidDataException($"{fileName}: '{p.StdId}' already has a written {p.Game} row");
             result.Add(new StandardRow(p.StdId, first.StdName, first.Category, first.Rule, p.Game, p.Id, p.Name, first.NativeKind, StandardDirection.Both, 1,

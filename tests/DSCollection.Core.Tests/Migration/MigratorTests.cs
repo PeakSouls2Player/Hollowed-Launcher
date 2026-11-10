@@ -377,6 +377,27 @@ public class MigratorTests
     }
 
     [Fact]
+    public void BossSoulsAndGoodsCarryIntoEveryGame()
+    {
+        // port-goods: boss souls are 'use for souls' goods elsewhere (DS2 Pursuer = DSR 1217, DS3 1314)
+        Assert.Equal(1217, Catalog["boss-soul.ds2.soul-of-the-pursuer"]!.Dsr.Id);
+        Assert.Equal(1314, Catalog["boss-soul.ds2.soul-of-the-pursuer"]!.Ds3Mod.Id);
+        Assert.Equal(1261, Catalog["boss-soul.ds3.soul-of-champion-gundyr"]!.Dsr.Id);
+        // port-goods-ds2: DS3 goods at 56,000,000 + id x 1000, DS1 goods at their Echoes-scheme ids, now Collection content
+        Assert.Equal(56712000, Catalog["boss-soul.ds3.soul-of-champion-gundyr"]!.Ds2Mod.Id);
+        Assert.Equal(52700000, Catalog["boss-soul.ds1.soul-of-quelaag"]!.Ds2Mod.Id);
+        Assert.Equal(56340000, Catalog["buff.bundle.fire"]!.Ds2Mod.Id);
+        var ds3 = Character(Game.Ds3, 0, "Knight", [new InventoryItem(ItemCategory.Goods, 712, 1), new InventoryItem(ItemCategory.Goods, 340, 5)]);
+        var (p, r) = M.Plan(M.Import(ds3, Game.Ds3, "Knight"), Game.Ds2, 1, Character(Game.Ds2, 1, "Warrior", []), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.DoesNotContain(r.Vaulted, v => v.Key == "boss-soul.ds3.soul-of-champion-gundyr");
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Goods && i.Id == 56712000);
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Goods && i.Id == 56340000 && i.Quantity == 5);
+        // kept as items where the effect can't work, and saying why
+        Assert.Contains("No effect in DS2: ", Catalog["cure.egg"]!.Notes);
+        Assert.Contains("Not in DS1: Loyce Soul", Catalog["boss-soul.ds2.loyce-soul"]!.Notes);
+    }
+
+    [Fact]
     public void RingsAGameCannotHoldSayWhy()
     {
         // data/items/standard-marks.tsv: the reason shows in the item's notes (and its info panel)

@@ -27,13 +27,24 @@ public class Ds2KeyListTests
     }
 
     [Theory]
-    [InlineData(52_371_000)] // Binoculars (Echoes)
-    [InlineData(52_220_000)] // Silver Pendant (Echoes)
+    [InlineData(52_109_000)] // Eye of Death (Echoes)
+    [InlineData(52_384_000)] // Peculiar Doll (Echoes)
     [InlineData(43_100_000)] // an Echoes DS1 ring
     public void EchoesKeyItemsAreNotInTheCollectionsDs2(int id)
     {
         Assert.False(Ds2ItemTypes.InGame(id));
         Assert.Null(Ds2ItemTypes.IsKey(id));
         Assert.False(Ds2SaveWriter.IsModRange(Model.ItemCategory.Goods, id));
+    }
+
+    [Theory]
+    [InlineData(52_371_000)] // Binoculars: an Echoes key item, now a GearPort goods row of the Collection pack (2026-11-10)
+    [InlineData(52_220_000)] // Silver Pendant
+    [InlineData(56_712_000)] // Soul of Champion Gundyr
+    public void GearPortGoodsAreMainListItemsOfTheCollectionsDs2(int id)
+    {
+        Assert.True(Ds2ItemTypes.InGame(id));
+        Assert.False(Ds2ItemTypes.IsKey(id));
+        Assert.False(Ds2SaveWriter.GoesToKeyList(id, null));
     }
 }

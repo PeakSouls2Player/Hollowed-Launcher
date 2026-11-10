@@ -227,19 +227,20 @@ public class ItemStandardTests
     [Fact]
     public void EchoesRecordsInADs2SlotLeaveItForTheVault()
     {
-        // DS2 slot 4 after the 11-03 boot: Silver Pendant 52220000, Binoculars 52371000 and a DS1 ring 43100000 (Echoes ids)
-        // next to a vanilla Estus Flask. None is an item of the Collection's DS2: they leave the slot for the DS2 vault
-        // (Displaced), the Estus stays.
+        // DS2 slot 4 after the 11-03 boot held Echoes ids next to a vanilla Estus Flask. Ids that are not items of the
+        // Collection's DS2 (Eye of Death 52109000, Peculiar Doll 52384000, a DS1 ring 43100000) leave the slot for the DS2
+        // vault (Displaced), the Estus stays. (Silver Pendant 52220000 and Binoculars 52371000 were this test's examples
+        // until GearPort port-goods-ds2 put them in the Collection pack, 2026-11-10.)
         var dsr = Character(Game.Dsr, 1, "Warrior", [new(ItemCategory.Goods, 1000, 3)]);
         var ch = M.Import(dsr, Game.Dsr, "Warrior");
-        var t = Character(Game.Ds2, 4, "Warrior", [new(ItemCategory.Goods, 52220000, 1), new(ItemCategory.Goods, 52371000, 1),
+        var t = Character(Game.Ds2, 4, "Warrior", [new(ItemCategory.Goods, 52109000, 1), new(ItemCategory.Goods, 52384000, 1),
             new(ItemCategory.Ring, 43100000, 1), new(ItemCategory.Goods, 60155000, 1)]);
         var (p, r) = M.Plan(ch, Game.Ds2, 4, t, To("Warrior"));
         Assert.True(r.Ok, string.Join("; ", r.Problems));
-        Assert.DoesNotContain(p.Items!, i => i.Id is 52220000 or 52371000 or 43100000);
+        Assert.DoesNotContain(p.Items!, i => i.Id is 52109000 or 52384000 or 43100000);
         Assert.Contains(p.Items!, i => i.Id == 60155000);
         var displaced = r.Committed!.Vault(Game.Ds2).Displaced.Select(d => d.Id).ToList();
-        Assert.Equal([43100000, 52220000, 52371000], displaced.Order());
+        Assert.Equal([43100000, 52109000, 52384000], displaced.Order());
     }
 
     [Fact]

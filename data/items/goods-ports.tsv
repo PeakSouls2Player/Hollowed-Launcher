@@ -1,6 +1,7 @@
 # Consumables GearPort port-goods added to a game that lacked them (Rules/goods-ports.tsv; log out/goods-ports.tsv), 2026-11-10.
 # Each is a written row of its item-standard item (ItemStandard.AddRingPorts); the DSR writer uses the template goods' facts.
 # DSR goods live in GearPort out\dsr, DS3 goods in Bonfire's data\ds3-build.
+# DS2 goods (game ds2: template = the DS2 goods cloned) are built by GearPort port-goods-ds2 into Ds2Collection\pack (Rules/goods-ports-ds2.tsv).
 game	id	std_id	name	from_game	from_id	template	why
 dsr	1200	heal.lifegem	Lifegem	ds2	60010000	260	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
 ds3	1300	heal.lifegem	Lifegem	ds2	60010000	260	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
@@ -33,3 +34,184 @@ dsr	1213	buff.budding-green-blossom	Budding Green Blossom	ds3	261	260	Stamina re
 dsr	1214	buff.mossfruit	Mossfruit	ds3	452	260	Poison and toxic resistance up for 120 s (DS3 +80; DS1 bite x4 = DS3 +150).
 dsr	1215	buff.bundle.fire	Charcoal Pine Bundle	ds3	340	310	Fire on the right-hand weapon: DS1 Charcoal Pine Resin's buff.
 dsr	1216	buff.bundle.lightning	Gold Pine Bundle	ds3	341	311	Lightning on the right-hand weapon: DS1 Gold Pine Resin's buff.
+dsr	1217	boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	ds2	64000000	700	Use for 8000 souls, its DS2 value.
+dsr	1218	boss-soul.ds2.soul-of-the-last-giant	Soul of the Last Giant	ds2	64010000	700	Use for 6000 souls, its DS2 value.
+dsr	1219	boss-soul.ds2.dragonrider-soul	Dragonrider Soul	ds2	64020000	700	Use for 6000 souls, its DS2 value.
+dsr	1220	boss-soul.ds2.old-dragonslayer-soul	Old Dragonslayer Soul	ds2	64030000	700	Use for 10000 souls, its DS2 value.
+dsr	1221	boss-soul.ds2.flexile-sentry-soul	Flexile Sentry Soul	ds2	64040000	700	Use for 6000 souls, its DS2 value.
+dsr	1222	boss-soul.ds2.ruin-sentinel-soul	Ruin Sentinel Soul	ds2	64050000	700	Use for 6000 souls, its DS2 value.
+dsr	1223	boss-soul.ds2.soul-of-the-lost-sinner	Soul of the Lost Sinner	ds2	64060000	700	Use for 25000 souls, its DS2 value.
+dsr	1224	boss-soul.ds2.executioner-s-chariot-soul	Executioner's Chariot Soul	ds2	64070000	700	Use for 8000 souls, its DS2 value.
+dsr	1225	boss-soul.ds2.skeleton-lord-s-soul	Skeleton Lord's Soul	ds2	64080000	700	Use for 6000 souls, its DS2 value.
+dsr	1226	boss-soul.ds2.covetous-demon-soul	Covetous Demon Soul	ds2	64090000	700	Use for 6000 souls, its DS2 value.
+dsr	1227	boss-soul.ds2.mytha-the-baneful-queen-soul	Mytha, the Baneful Queen Soul	ds2	64100000	700	Use for 10000 souls, its DS2 value.
+dsr	1228	boss-soul.ds2.smelter-demon-soul	Smelter Demon Soul	ds2	64110000	700	Use for 8000 souls, its DS2 value.
+dsr	1229	boss-soul.ds2.old-iron-king-soul	Old Iron King Soul	ds2	64120000	700	Use for 25000 souls, its DS2 value.
+dsr	1230	boss-soul.ds2.royal-rat-vanguard-soul	Royal Rat Vanguard Soul	ds2	64130000	700	Use for 6000 souls, its DS2 value.
+dsr	1231	boss-soul.ds2.soul-of-the-rotten	Soul of the Rotten	ds2	64140000	700	Use for 25000 souls, its DS2 value.
+dsr	1232	boss-soul.ds2.scorpioness-najka-soul	Scorpioness Najka Soul	ds2	64150000	700	Use for 8000 souls, its DS2 value.
+dsr	1233	boss-soul.ds2.royal-rat-authority-soul	Royal Rat Authority Soul	ds2	64160000	700	Use for 6000 souls, its DS2 value.
+dsr	1234	boss-soul.ds2.soul-of-the-duke-s-dear-freja	Soul of the Duke's Dear Freja	ds2	64170000	700	Use for 25000 souls, its DS2 value.
+dsr	1235	boss-soul.ds2.looking-glass-knight-soul	Looking Glass Knight Soul	ds2	64180000	700	Use for 18000 souls, its DS2 value.
+dsr	1236	boss-soul.ds2.demon-of-song-soul	Demon of Song Soul	ds2	64190000	700	Use for 12000 souls, its DS2 value.
+dsr	1237	boss-soul.ds2.soul-of-velstadt	Soul of Velstadt	ds2	64200000	700	Use for 15000 souls, its DS2 value.
+dsr	1238	boss-soul.ds2.soul-of-the-king	Soul of the King	ds2	64210000	700	Use for 50000 souls, its DS2 value.
+dsr	1239	boss-soul.ds2.guardian-dragon-soul	Guardian Dragon Soul	ds2	64220000	700	Use for 14000 souls, its DS2 value.
+dsr	1240	boss-soul.ds2.ancient-dragon-soul	Ancient Dragon Soul	ds2	64230000	700	Use for 75000 souls, its DS2 value.
+dsr	1241	boss-soul.ds2.giant-lord-soul	Giant Lord Soul	ds2	64240000	700	Use for 25000 souls, its DS2 value.
+dsr	1242	boss-soul.ds2.soul-of-nashandra	Soul of Nashandra	ds2	64250000	700	Use for 30000 souls, its DS2 value.
+dsr	1243	boss-soul.ds2.throne-defender-soul	Throne Defender Soul	ds2	64260000	700	Use for 16000 souls, its DS2 value.
+dsr	1244	boss-soul.ds2.throne-watcher-soul	Throne Watcher Soul	ds2	64270000	700	Use for 16000 souls, its DS2 value.
+dsr	1245	boss-soul.ds2.darklurker-soul	Darklurker Soul	ds2	64280000	700	Use for 22000 souls, its DS2 value.
+dsr	1246	boss-soul.ds2.belfry-gargoyle-soul	Belfry Gargoyle Soul	ds2	64290000	700	Use for 6000 souls, its DS2 value.
+dsr	1247	boss-soul.ds2.old-witch-soul	Old Witch Soul	ds2	64300000	700	Use for 60000 souls, its DS2 value.
+dsr	1248	boss-soul.ds2.old-king-soul	Old King Soul	ds2	64310000	700	Use for 75000 souls, its DS2 value.
+dsr	1249	boss-soul.ds2.old-dead-one-soul	Old Dead One Soul	ds2	64320000	700	Use for 60000 souls, its DS2 value.
+dsr	1250	boss-soul.ds2.old-paledrake-soul	Old Paledrake Soul	ds2	64330000	700	Use for 60000 souls, its DS2 value.
+dsr	1251	boss-soul.ds2.soul-of-sinh-the-slumbering-dragon	Soul of Sinh, the Slumbering Dragon	ds2	64500000	700	Use for 16000 souls, its DS2 value.
+dsr	1252	boss-soul.ds2.soul-of-the-fume-knight	Soul of the Fume Knight	ds2	64510000	700	Use for 16000 souls, its DS2 value.
+dsr	1253	boss-soul.ds2.soul-of-aava-the-king-s-pet	Soul of Aava, the King's Pet	ds2	64520000	700	Use for 16000 souls, its DS2 value.
+dsr	1254	boss-soul.ds2.soul-of-elana-squalid-queen	Soul of Elana, Squalid Queen	ds2	64530000	700	Use for 30000 souls, its DS2 value.
+dsr	1255	boss-soul.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	ds2	64540000	700	Use for 30000 souls, its DS2 value.
+dsr	1256	boss-soul.ds2.soul-of-alsanna-silent-oracle	Soul of Alsanna, Silent Oracle	ds2	64550000	700	Use for 30000 souls, its DS2 value.
+dsr	1257	boss-soul.ds2.soul-of-sir-alonne	Soul of Sir Alonne	ds2	64560000	700	Use for 16000 souls, its DS2 value.
+dsr	1258	boss-soul.ds2.soul-of-the-ivory-king	Soul of the Ivory King	ds2	64580000	700	Use for 30000 souls, its DS2 value.
+dsr	1259	boss-soul.ds2.soul-of-zallen-the-king-s-pet	Soul of Zallen, the King's Pet	ds2	64590000	700	Use for 16000 souls, its DS2 value.
+dsr	1260	boss-soul.ds2.soul-of-lud-the-king-s-pet	Soul of Lud, the King's Pet	ds2	64610000	700	Use for 16000 souls, its DS2 value.
+dsr	1261	boss-soul.ds3.soul-of-champion-gundyr	Soul of Champion Gundyr	ds3	712	700	Use for 20000 souls, its DS3 value.
+dsr	1262	boss-soul.ds3.soul-of-the-dancer	Soul of the Dancer	ds3	714	700	Use for 10000 souls, its DS3 value.
+dsr	1263	boss-soul.ds3.soul-of-a-crystal-sage	Soul of a Crystal Sage	ds3	715	700	Use for 3000 souls, its DS3 value.
+dsr	1264	boss-soul.ds3.soul-of-the-blood-of-the-wolf	Soul of the Blood of the Wolf	ds3	717	700	Use for 20000 souls, its DS3 value.
+dsr	1265	boss-soul.ds3.soul-of-consumed-oceiros	Soul of Consumed Oceiros	ds3	718	700	Use for 12000 souls, its DS3 value.
+dsr	1266	boss-soul.ds3.soul-of-boreal-valley-vordt	Soul of Boreal Valley Vordt	ds3	719	700	Use for 2000 souls, its DS3 value.
+dsr	1267	boss-soul.ds3.soul-of-the-old-demon-king	Soul of the Old Demon King	ds3	720	700	Use for 10000 souls, its DS3 value.
+dsr	1268	boss-soul.ds3.soul-of-dragonslayer-armour	Soul of Dragonslayer Armour	ds3	721	700	Use for 15000 souls, its DS3 value.
+dsr	1269	boss-soul.ds3.soul-of-the-nameless-king	Soul of the Nameless King	ds3	722	700	Use for 16000 souls, its DS3 value.
+dsr	1270	boss-soul.ds3.soul-of-pontiff-sulyvahn	Soul of Pontiff Sulyvahn	ds3	724	700	Use for 12000 souls, its DS3 value.
+dsr	1271	boss-soul.ds3.soul-of-aldrich	Soul of Aldrich	ds3	725	700	Use for 15000 souls, its DS3 value.
+dsr	1272	boss-soul.ds3.soul-of-high-lord-wolnir	Soul of High Lord Wolnir	ds3	726	700	Use for 10000 souls, its DS3 value.
+dsr	1273	boss-soul.ds3.soul-of-the-rotted-greatwood	Soul of the Rotted Greatwood	ds3	727	700	Use for 3000 souls, its DS3 value.
+dsr	1274	boss-soul.ds3.soul-of-rosaria	Soul of Rosaria	ds3	728	700	Use for 5000 souls, its DS3 value.
+dsr	1275	boss-soul.ds3.soul-of-the-deacons-of-the-deep	Soul of the Deacons of the Deep	ds3	729	700	Use for 20000 souls, its DS3 value.
+dsr	1276	boss-soul.ds3.soul-of-the-twin-princes	Soul of the Twin Princes	ds3	731	700	Use for 20000 souls, its DS3 value.
+dsr	1277	boss-soul.ds3.soul-of-yhorm-the-giant	Soul of Yhorm the Giant	ds3	732	700	Use for 20000 souls, its DS3 value.
+dsr	1278	boss-soul.ds3.soul-of-the-lords	Soul of the Lords	ds3	733	700	Use for 20000 souls, its DS3 value.
+dsr	1279	boss-soul.ds3.soul-of-a-demon	Soul of a Demon	ds3	739	700	Use for 20000 souls, its DS3 value.
+dsr	1280	boss-soul.ds3.soul-of-a-stray-demon	Soul of a Stray Demon	ds3	743	700	Use for 20000 souls, its DS3 value.
+dsr	1281	boss-soul.ds3.soul-of-sister-friede	Soul of Sister Friede	ds3	744	700	Use for 20000 souls, its DS3 value.
+dsr	1282	boss-soul.ds3.soul-of-slave-knight-gael	Soul of Slave Knight Gael	ds3	745	700	Use for 20000 souls, its DS3 value.
+dsr	1283	boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	ds3	746	700	Use for 20000 souls, its DS3 value.
+dsr	1284	boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	ds3	747	700	Use for 20000 souls, its DS3 value.
+ds3	1314	boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	ds2	64000000	712	Use for 8000 souls, its DS2 value.
+ds3	1315	boss-soul.ds2.soul-of-the-last-giant	Soul of the Last Giant	ds2	64010000	712	Use for 6000 souls, its DS2 value.
+ds3	1316	boss-soul.ds2.dragonrider-soul	Dragonrider Soul	ds2	64020000	712	Use for 6000 souls, its DS2 value.
+ds3	1317	boss-soul.ds2.old-dragonslayer-soul	Old Dragonslayer Soul	ds2	64030000	712	Use for 10000 souls, its DS2 value.
+ds3	1318	boss-soul.ds2.flexile-sentry-soul	Flexile Sentry Soul	ds2	64040000	712	Use for 6000 souls, its DS2 value.
+ds3	1319	boss-soul.ds2.ruin-sentinel-soul	Ruin Sentinel Soul	ds2	64050000	712	Use for 6000 souls, its DS2 value.
+ds3	1320	boss-soul.ds2.soul-of-the-lost-sinner	Soul of the Lost Sinner	ds2	64060000	712	Use for 25000 souls, its DS2 value.
+ds3	1321	boss-soul.ds2.executioner-s-chariot-soul	Executioner's Chariot Soul	ds2	64070000	712	Use for 8000 souls, its DS2 value.
+ds3	1322	boss-soul.ds2.skeleton-lord-s-soul	Skeleton Lord's Soul	ds2	64080000	712	Use for 6000 souls, its DS2 value.
+ds3	1323	boss-soul.ds2.covetous-demon-soul	Covetous Demon Soul	ds2	64090000	712	Use for 6000 souls, its DS2 value.
+ds3	1324	boss-soul.ds2.mytha-the-baneful-queen-soul	Mytha, the Baneful Queen Soul	ds2	64100000	712	Use for 10000 souls, its DS2 value.
+ds3	1325	boss-soul.ds2.smelter-demon-soul	Smelter Demon Soul	ds2	64110000	712	Use for 8000 souls, its DS2 value.
+ds3	1326	boss-soul.ds2.old-iron-king-soul	Old Iron King Soul	ds2	64120000	712	Use for 25000 souls, its DS2 value.
+ds3	1327	boss-soul.ds2.royal-rat-vanguard-soul	Royal Rat Vanguard Soul	ds2	64130000	712	Use for 6000 souls, its DS2 value.
+ds3	1328	boss-soul.ds2.soul-of-the-rotten	Soul of the Rotten	ds2	64140000	712	Use for 25000 souls, its DS2 value.
+ds3	1329	boss-soul.ds2.scorpioness-najka-soul	Scorpioness Najka Soul	ds2	64150000	712	Use for 8000 souls, its DS2 value.
+ds3	1330	boss-soul.ds2.royal-rat-authority-soul	Royal Rat Authority Soul	ds2	64160000	712	Use for 6000 souls, its DS2 value.
+ds3	1331	boss-soul.ds2.soul-of-the-duke-s-dear-freja	Soul of the Duke's Dear Freja	ds2	64170000	712	Use for 25000 souls, its DS2 value.
+ds3	1332	boss-soul.ds2.looking-glass-knight-soul	Looking Glass Knight Soul	ds2	64180000	712	Use for 18000 souls, its DS2 value.
+ds3	1333	boss-soul.ds2.demon-of-song-soul	Demon of Song Soul	ds2	64190000	712	Use for 12000 souls, its DS2 value.
+ds3	1334	boss-soul.ds2.soul-of-velstadt	Soul of Velstadt	ds2	64200000	712	Use for 15000 souls, its DS2 value.
+ds3	1335	boss-soul.ds2.soul-of-the-king	Soul of the King	ds2	64210000	712	Use for 50000 souls, its DS2 value.
+ds3	1336	boss-soul.ds2.guardian-dragon-soul	Guardian Dragon Soul	ds2	64220000	712	Use for 14000 souls, its DS2 value.
+ds3	1337	boss-soul.ds2.ancient-dragon-soul	Ancient Dragon Soul	ds2	64230000	712	Use for 75000 souls, its DS2 value.
+ds3	1338	boss-soul.ds2.giant-lord-soul	Giant Lord Soul	ds2	64240000	712	Use for 25000 souls, its DS2 value.
+ds3	1339	boss-soul.ds2.soul-of-nashandra	Soul of Nashandra	ds2	64250000	712	Use for 30000 souls, its DS2 value.
+ds3	1340	boss-soul.ds2.throne-defender-soul	Throne Defender Soul	ds2	64260000	712	Use for 16000 souls, its DS2 value.
+ds3	1341	boss-soul.ds2.throne-watcher-soul	Throne Watcher Soul	ds2	64270000	712	Use for 16000 souls, its DS2 value.
+ds3	1342	boss-soul.ds2.darklurker-soul	Darklurker Soul	ds2	64280000	712	Use for 22000 souls, its DS2 value.
+ds3	1343	boss-soul.ds2.belfry-gargoyle-soul	Belfry Gargoyle Soul	ds2	64290000	712	Use for 6000 souls, its DS2 value.
+ds3	1344	boss-soul.ds2.old-witch-soul	Old Witch Soul	ds2	64300000	712	Use for 60000 souls, its DS2 value.
+ds3	1345	boss-soul.ds2.old-king-soul	Old King Soul	ds2	64310000	712	Use for 75000 souls, its DS2 value.
+ds3	1346	boss-soul.ds2.old-dead-one-soul	Old Dead One Soul	ds2	64320000	712	Use for 60000 souls, its DS2 value.
+ds3	1347	boss-soul.ds2.old-paledrake-soul	Old Paledrake Soul	ds2	64330000	712	Use for 60000 souls, its DS2 value.
+ds3	1348	boss-soul.ds2.soul-of-sinh-the-slumbering-dragon	Soul of Sinh, the Slumbering Dragon	ds2	64500000	712	Use for 16000 souls, its DS2 value.
+ds3	1349	boss-soul.ds2.soul-of-the-fume-knight	Soul of the Fume Knight	ds2	64510000	712	Use for 16000 souls, its DS2 value.
+ds3	1350	boss-soul.ds2.soul-of-aava-the-king-s-pet	Soul of Aava, the King's Pet	ds2	64520000	712	Use for 16000 souls, its DS2 value.
+ds3	1351	boss-soul.ds2.soul-of-elana-squalid-queen	Soul of Elana, Squalid Queen	ds2	64530000	712	Use for 30000 souls, its DS2 value.
+ds3	1352	boss-soul.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	ds2	64540000	712	Use for 30000 souls, its DS2 value.
+ds3	1353	boss-soul.ds2.soul-of-alsanna-silent-oracle	Soul of Alsanna, Silent Oracle	ds2	64550000	712	Use for 30000 souls, its DS2 value.
+ds3	1354	boss-soul.ds2.soul-of-sir-alonne	Soul of Sir Alonne	ds2	64560000	712	Use for 16000 souls, its DS2 value.
+ds3	1355	boss-soul.ds2.soul-of-the-ivory-king	Soul of the Ivory King	ds2	64580000	712	Use for 30000 souls, its DS2 value.
+ds3	1356	boss-soul.ds2.soul-of-zallen-the-king-s-pet	Soul of Zallen, the King's Pet	ds2	64590000	712	Use for 16000 souls, its DS2 value.
+ds3	1357	boss-soul.ds2.soul-of-lud-the-king-s-pet	Soul of Lud, the King's Pet	ds2	64610000	712	Use for 16000 souls, its DS2 value.
+ds3	1358	boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	dsr	700	712	Use for 8000 souls, its DS1 value.
+ds3	1359	boss-soul.ds1.soul-of-sif	Soul of Sif	dsr	701	712	Use for 16000 souls, its DS1 value.
+ds3	1360	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	dsr	702	712	Use for 20000 souls, its DS1 value.
+ds3	1361	boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	dsr	703	712	Use for 12000 souls, its DS1 value.
+ds3	1362	boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	dsr	704	712	Use for 12000 souls, its DS1 value.
+ds3	1363	boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	dsr	705	712	Use for 1200 souls, its DS1 value.
+ds3	1364	boss-soul.ds1.soul-of-smough	Soul of Smough	dsr	706	712	Use for 12000 souls, its DS1 value.
+ds3	1365	boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	dsr	707	712	Use for 12000 souls, its DS1 value.
+ds3	1366	boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	dsr	708	712	Use for 16000 souls, its DS1 value.
+ds3	1367	boss-soul.ds1.guardian-soul	Guardian Soul	dsr	709	712	Use for 12000 souls, its DS1 value.
+ds3	1368	boss-soul.ds1.soul-of-artorias	Soul of Artorias	dsr	710	712	Use for 16000 souls, its DS1 value.
+ds3	1369	boss-soul.ds1.soul-of-manus	Soul of Manus	dsr	711	712	Use for 18000 souls, its DS1 value.
+ds2	56261000	buff.budding-green-blossom	Budding Green Blossom	ds3	261	60310000	Green Blossom's stamina regen for 60 s, stronger (x1.225 vs x1.15) like DS3's budding blossom.
+ds2	56336000	buff.resin.magic	Pale Pine Resin	ds3	336	60240000	Magic on the right-hand weapon: DS2 Aromatic Ooze's buff.
+ds2	56340000	buff.bundle.fire	Charcoal Pine Bundle	ds3	340	60260000	Fire on the right-hand weapon: DS2 Charcoal Pine Resin's buff.
+ds2	56341000	buff.bundle.lightning	Gold Pine Bundle	ds3	341	60250000	Lightning on the right-hand weapon: DS2 Gold Pine Resin's buff.
+ds2	56452000	buff.mossfruit	Mossfruit	ds3	452	60200000	Poison resistance up: DS2 Common Fruit's effect.
+ds2	56241000	buff.hidden-blessing	Hidden Blessing	ds3	241	60060000	Restores every spell use (DS3: all FP), the herbs' refill at 100%.
+ds2	56457000	item.discovery-gold	Rusted Gold Coin	ds3	457	60320000	Item discovery up: DS2 Rusted Coin's effect.
+ds2	56299000	throw.rope-firebomb	Rope Firebomb	ds3	299	60570000	Thrown fire bomb: DS2 Firebomb's throw.
+ds2	56302000	throw.rope-black-firebomb	Rope Black Firebomb	ds3	302	60575000	Thrown fire bomb: DS2 Black Firebomb's throw.
+ds2	56303000	throw.stalk-dung-pie	Stalk Dung Pie	ds3	303	60595000	Thrown toxic: DS2 Dung Pie's throw.
+ds2	56315000	throw.church-shiv	Church Guardian Shiv	ds3	315	60540000	Thrown knife: DS2 Throwing Knife's throw.
+ds2	52270000	cure.bleed	Bloodred Moss Clump	dsr	270	60210000	Bleed build-up resistance: DS2 Red Leech Troches' effect (DS2 has no bleed cure).
+ds2	52271000	cure.poison	Purple Moss Clump	dsr	271	60070000	Cures poison: DS2 Poison Moss.
+ds2	52272000	cure.toxic	Blooming Purple Moss Clump	dsr	272	60070000	Cures poison and toxic: DS2 Poison Moss.
+ds2	52274000	cure.curse	Purging Stone	dsr	274	60510000	Kept as an item; no effect in DS2 (marked).
+ds2	52275000	cure.egg	Egg Vermifuge	dsr	275	60510000	Kept as an item; no effect in DS2 (marked).
+ds2	52312000	buff.transient-curse	Transient Curse	dsr	312	60510000	Kept as an item; no effect in DS2 (marked).
+ds2	52220000	tool.silver-pendant	Silver Pendant	dsr	220	60510000	Kept as an item; no effect in DS2 (marked).
+ds2	52371000	tool.binoculars	Binoculars	dsr	371	60510000	Kept as an item; no effect in DS2 (marked).
+ds2	52376000	tool.pendant	Pendant	dsr	376	60510000	Kept as an item; no effect in DS2 (marked).
+ds2	52514000	mp.carving.help	Help me! Carving	dsr	514	60510000	Kept as an item; no effect in DS2 (marked).
+ds2	52700000	boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	dsr	700	64000000	Use for 8000 souls, its DS1 value.
+ds2	52701000	boss-soul.ds1.soul-of-sif	Soul of Sif	dsr	701	64000000	Use for 16000 souls, its DS1 value.
+ds2	52702000	boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	dsr	702	64000000	Use for 20000 souls, its DS1 value.
+ds2	52703000	boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	dsr	703	64000000	Use for 12000 souls, its DS1 value.
+ds2	52704000	boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	dsr	704	64000000	Use for 12000 souls, its DS1 value.
+ds2	52705000	boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	dsr	705	64000000	Use for 1200 souls, its DS1 value.
+ds2	52706000	boss-soul.ds1.soul-of-smough	Soul of Smough	dsr	706	64000000	Use for 12000 souls, its DS1 value.
+ds2	52707000	boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	dsr	707	64000000	Use for 12000 souls, its DS1 value.
+ds2	52708000	boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	dsr	708	64000000	Use for 16000 souls, its DS1 value.
+ds2	52709000	boss-soul.ds1.guardian-soul	Guardian Soul	dsr	709	64000000	Use for 12000 souls, its DS1 value.
+ds2	52710000	boss-soul.ds1.soul-of-artorias	Soul of Artorias	dsr	710	64000000	Use for 16000 souls, its DS1 value.
+ds2	52711000	boss-soul.ds1.soul-of-manus	Soul of Manus	dsr	711	64000000	Use for 18000 souls, its DS1 value.
+ds2	56712000	boss-soul.ds3.soul-of-champion-gundyr	Soul of Champion Gundyr	ds3	712	64000000	Use for 20000 souls, its DS3 value.
+ds2	56714000	boss-soul.ds3.soul-of-the-dancer	Soul of the Dancer	ds3	714	64000000	Use for 10000 souls, its DS3 value.
+ds2	56715000	boss-soul.ds3.soul-of-a-crystal-sage	Soul of a Crystal Sage	ds3	715	64000000	Use for 3000 souls, its DS3 value.
+ds2	56717000	boss-soul.ds3.soul-of-the-blood-of-the-wolf	Soul of the Blood of the Wolf	ds3	717	64000000	Use for 20000 souls, its DS3 value.
+ds2	56718000	boss-soul.ds3.soul-of-consumed-oceiros	Soul of Consumed Oceiros	ds3	718	64000000	Use for 12000 souls, its DS3 value.
+ds2	56719000	boss-soul.ds3.soul-of-boreal-valley-vordt	Soul of Boreal Valley Vordt	ds3	719	64000000	Use for 2000 souls, its DS3 value.
+ds2	56720000	boss-soul.ds3.soul-of-the-old-demon-king	Soul of the Old Demon King	ds3	720	64000000	Use for 10000 souls, its DS3 value.
+ds2	56721000	boss-soul.ds3.soul-of-dragonslayer-armour	Soul of Dragonslayer Armour	ds3	721	64000000	Use for 15000 souls, its DS3 value.
+ds2	56722000	boss-soul.ds3.soul-of-the-nameless-king	Soul of the Nameless King	ds3	722	64000000	Use for 16000 souls, its DS3 value.
+ds2	56724000	boss-soul.ds3.soul-of-pontiff-sulyvahn	Soul of Pontiff Sulyvahn	ds3	724	64000000	Use for 12000 souls, its DS3 value.
+ds2	56725000	boss-soul.ds3.soul-of-aldrich	Soul of Aldrich	ds3	725	64000000	Use for 15000 souls, its DS3 value.
+ds2	56726000	boss-soul.ds3.soul-of-high-lord-wolnir	Soul of High Lord Wolnir	ds3	726	64000000	Use for 10000 souls, its DS3 value.
+ds2	56727000	boss-soul.ds3.soul-of-the-rotted-greatwood	Soul of the Rotted Greatwood	ds3	727	64000000	Use for 3000 souls, its DS3 value.
+ds2	56728000	boss-soul.ds3.soul-of-rosaria	Soul of Rosaria	ds3	728	64000000	Use for 5000 souls, its DS3 value.
+ds2	56729000	boss-soul.ds3.soul-of-the-deacons-of-the-deep	Soul of the Deacons of the Deep	ds3	729	64000000	Use for 20000 souls, its DS3 value.
+ds2	56731000	boss-soul.ds3.soul-of-the-twin-princes	Soul of the Twin Princes	ds3	731	64000000	Use for 20000 souls, its DS3 value.
+ds2	56732000	boss-soul.ds3.soul-of-yhorm-the-giant	Soul of Yhorm the Giant	ds3	732	64000000	Use for 20000 souls, its DS3 value.
+ds2	56733000	boss-soul.ds3.soul-of-the-lords	Soul of the Lords	ds3	733	64000000	Use for 20000 souls, its DS3 value.
+ds2	56739000	boss-soul.ds3.soul-of-a-demon	Soul of a Demon	ds3	739	64000000	Use for 20000 souls, its DS3 value.
+ds2	56743000	boss-soul.ds3.soul-of-a-stray-demon	Soul of a Stray Demon	ds3	743	64000000	Use for 20000 souls, its DS3 value.
+ds2	56744000	boss-soul.ds3.soul-of-sister-friede	Soul of Sister Friede	ds3	744	64000000	Use for 20000 souls, its DS3 value.
+ds2	56745000	boss-soul.ds3.soul-of-slave-knight-gael	Soul of Slave Knight Gael	ds3	745	64000000	Use for 20000 souls, its DS3 value.
+ds2	56746000	boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	ds3	746	64000000	Use for 20000 souls, its DS3 value.
+ds2	56747000	boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	ds3	747	64000000	Use for 20000 souls, its DS3 value.
