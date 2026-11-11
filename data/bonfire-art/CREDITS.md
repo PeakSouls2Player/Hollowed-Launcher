@@ -3,88 +3,89 @@
 One picture per bonfire of `data/difficulty/bonfires.tsv`, named `<game>/<bonfire>.jpg`, shown on the World page and the loading screen. Built by `tools/bonfire-art/build_art.py`.
 
 - DS3: the game's own bonfire-travel pictures (`menu/mapimage`, `MENU_MapImage_<id>` named by BonfireWarpParam), FromSoftware.
-- DSR and DS2: screenshots from the community wikis below, cropped to 16:9 and resized; each file keeps its wiki's license.
+- DS2 and DSR Firelink Shrine: in-game captures with the Collection's photo mode (HUD hidden) at each bonfire, cropped to 16:9 by `tools/bonfire-art/from_shots.py`; marked "in-game capture (photo mode)" below.
+- The other DSR bonfires: screenshots from the community wikis below, cropped to 16:9 and resized; each file keeps its wiki's license.
 
 | Game | Bonfire | Source file | Wiki | License |
 |---|---|---|---|---|
-| DS2 | Fire Keeper's Dwelling | [Firekeeper's Dwelling.png](https://darksouls.fandom.com/wiki/File:Firekeeper's_Dwelling.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Far Fire | [Far Fire.jpg](https://darksouls.fandom.com/wiki/File:Far_Fire.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Cardinal Tower | [Dark souls 2 forest.jpg](https://darksouls.fandom.com/wiki/File:Dark_souls_2_forest.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Soldier's Rest | [Forest platforms.jpg](https://darksouls.fandom.com/wiki/File:Forest_platforms.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Crestfallen's Retreat | [Dark souls 2 forest.jpg](https://darksouls.fandom.com/wiki/File:Dark_souls_2_forest.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | The Place Unbeknownst | [Forest platforms.jpg](https://darksouls.fandom.com/wiki/File:Forest_platforms.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Tower of Prayer | [2014-09-21 00004.jpg](https://darksouls.fandom.com/wiki/File:2014-09-21_00004.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Crumbled Ruins | [15885008307 5d30d0f210 o.jpg](https://darksouls.fandom.com/wiki/File:15885008307_5d30d0f210_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Rhoy's Resting Place | [2014-09-21 00004.jpg](https://darksouls.fandom.com/wiki/File:2014-09-21_00004.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Rise of the Dead | [15885008307 5d30d0f210 o.jpg](https://darksouls.fandom.com/wiki/File:15885008307_5d30d0f210_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Lower Brightstone Cove | [15885064719 5cc1bba76b o.jpg](https://darksouls.fandom.com/wiki/File:15885064719_5cc1bba76b_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Royal Army Campsite | [15885064719 5cc1bba76b o.jpg](https://darksouls.fandom.com/wiki/File:15885064719_5cc1bba76b_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Chapel Threshold | [15885064719 5cc1bba76b o.jpg](https://darksouls.fandom.com/wiki/File:15885064719_5cc1bba76b_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Foregarden | [15883209630 fe0b0ed7bd o.jpg](https://darksouls.fandom.com/wiki/File:15883209630_fe0b0ed7bd_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Ritual Site | [15448175554 d5a0bb67d3 o.jpg](https://darksouls.fandom.com/wiki/File:15448175554_d5a0bb67d3_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Straid's Cell | [2014-09-24 00018.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00018.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Exile Holding Cells | [2014-09-24 00018.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00018.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | The Tower Apart | [2014-09-24 00018.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00018.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Upper Ramparts | [2014-09-23 00012.jpg](https://darksouls.fandom.com/wiki/File:2014-09-23_00012.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | McDuff's Workshop | [2014-09-24 00018.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00018.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Servant's Quarters | [2014-09-24 00018.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00018.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | The Saltfort | [2014-09-24 00014.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00014.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | The Mines | [2014-09-19 00013.jpg](https://darksouls.fandom.com/wiki/File:2014-09-19_00013.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Lower Earthen Peak | [Earthen Peak.png](https://darksouls.fandom.com/wiki/File:Earthen_Peak.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Poison Pool | [2014-09-19 00013.jpg](https://darksouls.fandom.com/wiki/File:2014-09-19_00013.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Central Earthen Peak | [Earthen Peak.png](https://darksouls.fandom.com/wiki/File:Earthen_Peak.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Upper Earthen Peak | [Earthen Peak.png](https://darksouls.fandom.com/wiki/File:Earthen_Peak.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Unseen Path to Heide | [No-Man's Wharf 2.png](https://darksouls.fandom.com/wiki/File:No-Man's_Wharf_2.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Ironhearth Hall | [2014-09-19 00007.jpg](https://darksouls.fandom.com/wiki/File:2014-09-19_00007.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Threshold Bridge | [2014-09-19 00007.jpg](https://darksouls.fandom.com/wiki/File:2014-09-19_00007.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Eygil's Idol | [2014-09-19 00007.jpg](https://darksouls.fandom.com/wiki/File:2014-09-19_00007.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Belfry Sol Approach | [Belfry Sol.jpg](https://darksouls.fandom.com/wiki/File:Belfry_Sol.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | King's Gate | [2014-09-24 00047.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00047.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Central Castle Drangleic | [Entrance to Drangleic Castle.png](https://darksouls.fandom.com/wiki/File:Entrance_to_Drangleic_Castle.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Forgotten Chamber | [2014-09-24 00048.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00048.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Underneath Castle Drangleic | [2014-09-24 00043.jpg](https://darksouls.fandom.com/wiki/File:2014-09-24_00043.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Undead Refuge | [Huntsman's Copse.jpg](https://darksouls.fandom.com/wiki/File:Huntsman's_Copse.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Bridge Approach | [Huntsman's Copse.jpg](https://darksouls.fandom.com/wiki/File:Huntsman's_Copse.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Undead Lockaway | [Huntsman's Copse.jpg](https://darksouls.fandom.com/wiki/File:Huntsman's_Copse.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Undead Purgatory | [Huntsman's Copse.jpg](https://darksouls.fandom.com/wiki/File:Huntsman's_Copse.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Undead Ditch | [15450894913 9504d773cb o.jpg](https://darksouls.fandom.com/wiki/File:15450894913_9504d773cb_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Undead Crypt Entrance | [15450894913 9504d773cb o.jpg](https://darksouls.fandom.com/wiki/File:15450894913_9504d773cb_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Black Gulch Mouth | [BlackGulch.jpg](https://darksouls.fandom.com/wiki/File:BlackGulch.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Central Gutter | [The Gutter.jpg](https://darksouls.fandom.com/wiki/File:The_Gutter.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Hidden Chamber | [BlackGulch.jpg](https://darksouls.fandom.com/wiki/File:BlackGulch.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Upper Gutter | [The Gutter.jpg](https://darksouls.fandom.com/wiki/File:The_Gutter.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Dragon Aerie | [16044643246 cd75fe4e88 o.jpg](https://darksouls.fandom.com/wiki/File:16044643246_cd75fe4e88_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Shrine Entrance | [15884662447 de1c1b65a1 o.jpg](https://darksouls.fandom.com/wiki/File:15884662447_de1c1b65a1_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Old Akelarre | [15875407858 5ca3346923 o.jpg](https://darksouls.fandom.com/wiki/File:15875407858_5ca3346923_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Tower of Flame | [Heide's Tower of Flame.png](https://darksouls.fandom.com/wiki/File:Heide's_Tower_of_Flame.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Heide's Ruin | [Heide Ruins Cathedral and Dome.png](https://darksouls.fandom.com/wiki/File:Heide_Ruins_Cathedral_and_Dome.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | The Blue Cathedral | [Cathedral of Blue.png](https://darksouls2.wiki.gg/wiki/File:Cathedral_of_Blue.png) | Dark Souls II Wiki (wiki.gg) | CC BY-SA 4.0 |
-| DS2 | Ruined Fork Road | [15875407858 5ca3346923 o.jpg](https://darksouls.fandom.com/wiki/File:15875407858_5ca3346923_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Shaded Ruins | [15875407858 5ca3346923 o.jpg](https://darksouls.fandom.com/wiki/File:15875407858_5ca3346923_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Gyrm's Respite | [16070510372 d7d25e28e6 o.jpg](https://darksouls.fandom.com/wiki/File:16070510372_d7d25e28e6_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Ordeal's End | [16070510372 d7d25e28e6 o.jpg](https://darksouls.fandom.com/wiki/File:16070510372_d7d25e28e6_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Grave Entrance | [Grave of Saints - Entrance.jpg](https://darksouls.fandom.com/wiki/File:Grave_of_Saints_-_Entrance.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Harvel's Resting Place | [Grave of Saints - Interior.jpg](https://darksouls.fandom.com/wiki/File:Grave_of_Saints_-_Interior.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Sanctum Walk | [Shulva Sanctum City.png](https://darksouls2.wiki.gg/wiki/File:Shulva_Sanctum_City.png) | Dark Souls II Wiki (wiki.gg) | CC BY-SA 4.0 |
-| DS2 | Priestess's Chamber | [Shulva.jpg](https://darksouls.fandom.com/wiki/File:Shulva.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Sanctum Nadir | [Dragon's Sanctum - 04.png](https://darksouls.fandom.com/wiki/File:Dragon's_Sanctum_-_04.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Hidden Sanctum Chamber | [Dragon's Sanctum - 01.png](https://darksouls.fandom.com/wiki/File:Dragon's_Sanctum_-_01.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Lair of the Imperfect | [Dragon's Sanctum - 02.png](https://darksouls.fandom.com/wiki/File:Dragon's_Sanctum_-_02.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Sanctum Interior | [Dragon's Sanctum - 04.png](https://darksouls.fandom.com/wiki/File:Dragon's_Sanctum_-_04.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Tower of Prayer | [Shulva Sanctum City.png](https://darksouls2.wiki.gg/wiki/File:Shulva_Sanctum_City.png) | Dark Souls II Wiki (wiki.gg) | CC BY-SA 4.0 |
-| DS2 | Throne Floor | [15448399344 995cee5bd3 o.jpg](https://darksouls.fandom.com/wiki/File:15448399344_995cee5bd3_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Foyer | [15448399344 995cee5bd3 o.jpg](https://darksouls.fandom.com/wiki/File:15448399344_995cee5bd3_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Brume Tower Upper Floor | [15448399344 995cee5bd3 o.jpg](https://darksouls.fandom.com/wiki/File:15448399344_995cee5bd3_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Iron Passage | [236430 20180129120352 1.png](https://darksouls.fandom.com/wiki/File:236430_20180129120352_1.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Lowermost Floor | [15448399344 995cee5bd3 o.jpg](https://darksouls.fandom.com/wiki/File:15448399344_995cee5bd3_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | The Smelter Throne | [15448399344 995cee5bd3 o.jpg](https://darksouls.fandom.com/wiki/File:15448399344_995cee5bd3_o.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Outer Wall | [CotIK location Eleum Loyce.jpg](https://darksouls.fandom.com/wiki/File:CotIK_location_Eleum_Loyce.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Abandoned Dwelling | [CotIK location Eleum Loyce portal.jpg](https://darksouls.fandom.com/wiki/File:CotIK_location_Eleum_Loyce_portal.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Lower Garrison | [CotIK location Eleum Loyce.jpg](https://darksouls.fandom.com/wiki/File:CotIK_location_Eleum_Loyce.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Grand Cathedral | [CotIK location Grand Cathedral.png](https://darksouls.fandom.com/wiki/File:CotIK_location_Grand_Cathedral.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Expulsion Chamber | [CotIK location Eleum Loyce portal.jpg](https://darksouls.fandom.com/wiki/File:CotIK_location_Eleum_Loyce_portal.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DS2 | Inner Wall | [CotIK location Eleum Loyce.jpg](https://darksouls.fandom.com/wiki/File:CotIK_location_Eleum_Loyce.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DSR | Firelink Shrine | [Firelink shrine02.jpg](https://darksouls.fandom.com/wiki/File:Firelink_shrine02.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
+| DS2 | Fire Keeper's Dwelling | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Far Fire | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Cardinal Tower | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Soldier's Rest | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Crestfallen's Retreat | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | The Place Unbeknownst | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Tower of Prayer | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Crumbled Ruins | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Rhoy's Resting Place | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Rise of the Dead | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Lower Brightstone Cove | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Royal Army Campsite | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Chapel Threshold | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Foregarden | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Ritual Site | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Straid's Cell | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Exile Holding Cells | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | The Tower Apart | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Upper Ramparts | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | McDuff's Workshop | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Servant's Quarters | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | The Saltfort | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | The Mines | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Lower Earthen Peak | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Poison Pool | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Central Earthen Peak | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Upper Earthen Peak | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Unseen Path to Heide | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Ironhearth Hall | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Threshold Bridge | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Eygil's Idol | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Belfry Sol Approach | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | King's Gate | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Central Castle Drangleic | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Forgotten Chamber | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Underneath Castle Drangleic | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Undead Refuge | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Bridge Approach | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Undead Lockaway | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Undead Purgatory | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Undead Ditch | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Undead Crypt Entrance | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Black Gulch Mouth | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Central Gutter | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Hidden Chamber | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Upper Gutter | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Dragon Aerie | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Shrine Entrance | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Old Akelarre | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Tower of Flame | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Heide's Ruin | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | The Blue Cathedral | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Ruined Fork Road | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Shaded Ruins | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Gyrm's Respite | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Ordeal's End | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Grave Entrance | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Harvel's Resting Place | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Sanctum Walk | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Priestess's Chamber | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Sanctum Nadir | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Hidden Sanctum Chamber | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Lair of the Imperfect | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Sanctum Interior | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Tower of Prayer | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Throne Floor | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Foyer | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Brume Tower Upper Floor | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Iron Passage | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Lowermost Floor | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | The Smelter Throne | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Outer Wall | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Abandoned Dwelling | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Lower Garrison | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Grand Cathedral | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Expulsion Chamber | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DS2 | Inner Wall | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
+| DSR | Firelink Shrine | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
 | DSR | Sunlight Altar | [Sunlight Altar Statue Goddess.png](https://darksouls.fandom.com/wiki/File:Sunlight_Altar_Statue_Goddess.png) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Undead Parish | [Undead parish interior.jpg](https://darksouls.fandom.com/wiki/File:Undead_parish_interior.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Depths | [The Depth.jpg](https://darksouls.fandom.com/wiki/File:The_Depth.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |

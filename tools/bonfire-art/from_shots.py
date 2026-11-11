@@ -1,20 +1,27 @@
 """Replaces the DS2 and DSR pictures in data/bonfire-art with in-game shots.
 
-python from_shots.py <repo root> <shots dir> [picks.json]
+python from_shots.py <repo root> <shots dir> [picks.json] [--only-picked <game>[,<game>]]
 
 <shots dir>/<game>/<bonfire>-c<N>.jpg are the candidates one boot per bonfire took (photo mode's self-test, HUD hidden;
 the harness lives outside the repo). picks.json ({"ds2": {"4650": "c2"}, "dsr": {...}}) names the candidate per bonfire;
-a bonfire without a pick takes c1, one without any candidate keeps its current picture. DS2 picks lose the bottom 26.5%
+a bonfire without a pick takes c1, one without any candidate keeps its current picture; with --only-picked, a game's
+bonfires without a pick keep their current picture too. DS2 picks lose the bottom 26.5%
 first (the action prompt photo mode cannot hide; above_prompt). Each pick is cropped to 16:9,
-scaled to at most 1280 wide and saved as JPEG q86, as build_art.py does. CREDITS.md: the wiki rows of a game whose
-bonfires all have shots are dropped and the game's line says where its pictures come from.
+scaled to at most 1280 wide and saved as JPEG q86, as build_art.py does. CREDITS.md: each replaced bonfire's row
+says "in-game capture (photo mode)"; the wiki rows of the others stay, and the list above the table says which is which.
 """
 import json, os, re, sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-repo, shots = sys.argv[1], sys.argv[2]
-picks = json.load(open(sys.argv[3], encoding='utf-8')) if len(sys.argv) > 3 else {}
+args = [a for a in sys.argv[1:]]
+only = set()
+if '--only-picked' in args:
+    i = args.index('--only-picked')
+    only = {g.strip().lower() for g in args[i + 1].split(',')}
+    del args[i:i + 2]
+repo, shots = args[0], args[1]
+picks = json.load(open(args[2], encoding='utf-8')) if len(args) > 2 else {}
 out = os.path.join(repo, 'data', 'bonfire-art')
 rows = [l.rstrip('\n').split('\t') for l in open(os.path.join(repo, 'data', 'difficulty', 'bonfires.tsv'), encoding='utf-8')
         if l[0] != '#' and not l.startswith('game\t')]
@@ -43,6 +50,9 @@ done, missing = {}, {}
 for game, bid, _, name, area, _ in rows:
     g = game.lower()
     if g not in ('ds2', 'dsr'): continue
+    if g in only and bid not in picks.get(g, {}):
+        missing.setdefault(g, []).append(f'{bid} {name} (not picked)')
+        continue
     pick = picks.get(g, {}).get(bid, 'c1')
     src = os.path.join(shots, g, f'{bid}-{pick}.jpg')
     if not os.path.exists(src):
@@ -50,24 +60,37 @@ for game, bid, _, name, area, _ in rows:
         continue
     im = Image.open(src)
     save(above_prompt(im) if g == 'ds2' else im, os.path.join(out, g, f'{bid}.jpg'))
-    done.setdefault(g, []).append(bid)
+    done.setdefault(g, []).append((bid, name))
 
 credits = os.path.join(out, 'CREDITS.md')
 text = open(credits, encoding='utf-8').read()
-full = [g for g in ('ds2', 'dsr') if done.get(g) and not missing.get(g)]
-if full:
-    names = {'ds2': 'DS2', 'dsr': 'DSR'}
-    lines = text.split('\n')
-    lines = [l for l in lines if not any(l.startswith(f'| {names[g]} |') for g in full)]
-    text = '\n'.join(lines)
-    left = [names[g] for g in ('dsr', 'ds2') if g not in full]
-    shot_line = (f"- {' and '.join(names[g] for g in ('dsr', 'ds2') if g in full)}: in-game screenshots taken with the "
-                 "Collection's photo mode (HUD hidden) at each bonfire, cropped to 16:9 by `tools/bonfire-art/from_shots.py`.")
-    wiki_line = (f"- {' and '.join(left)}: screenshots from the community wikis below, cropped to 16:9 and resized; "
-                 "each file keeps its wiki's license.") if left else None
-    text = re.sub(r"^- DSR and DS2: .*$", '\n'.join(x for x in (shot_line, wiki_line) if x), text, flags=re.M)
-    if not left:
-        text = re.sub(r"\n\| Game \| Bonfire \| Source file \| Wiki \| License \|\n\|---\|---\|---\|---\|---\|\n?", '\n', text)
-    open(credits, 'w', encoding='utf-8', newline='\n').write(text.rstrip('\n') + '\n')
+names = {'ds2': 'DS2', 'dsr': 'DSR'}
+SHOT = '| in-game capture (photo mode) | the Collection\'s photo mode | game screenshot, FromSoftware |'
+lines = text.split('\n')
+for g, items in done.items():
+    shot = {n for _, n in items}
+    for k, l in enumerate(lines):
+        for n in shot:
+            if l.startswith(f'| {names[g]} | {n} |'):
+                lines[k] = f'| {names[g]} | {n} {SHOT}'
+text = '\n'.join(lines)
+shot_parts, wiki_parts = [], []
 for g in ('ds2', 'dsr'):
-    print(g, len(done.get(g, [])), 'replaced;', 'kept (no shot):', ', '.join(missing.get(g, [])) or 'none')
+    n_done, n_all = len(done.get(g, [])), sum(1 for r in rows if r[0].lower() == g)
+    if n_done == n_all: shot_parts.append(names[g])
+    elif n_done:
+        shot_parts.append(f"{names[g]} {', '.join(n for _, n in done[g])}")
+        wiki_parts.append(f'The other {names[g]} bonfires')
+    else: wiki_parts.append(names[g])
+bullets = []
+if shot_parts:
+    bullets.append(f"- {' and '.join(shot_parts)}: in-game captures with the Collection's photo mode (HUD hidden) at each "
+                   "bonfire, cropped to 16:9 by `tools/bonfire-art/from_shots.py`; marked \"in-game capture (photo mode)\" below.")
+if wiki_parts:
+    bullets.append(f"- {' and '.join(wiki_parts)}: screenshots from the community wikis below, cropped to 16:9 and resized; "
+                   "each file keeps its wiki's license.")
+text = re.sub(r"^- (DSR and DS2|DS2 and DSR|DSR|DS2|[Tt]he other)[^\n]*(\n- (?!DS3)[^\n]*)*$", '\n'.join(bullets), text, count=1,
+              flags=re.M)
+open(credits, 'w', encoding='utf-8', newline='\n').write(text.rstrip('\n') + '\n')
+for g in ('ds2', 'dsr'):
+    print(g, len(done.get(g, [])), 'replaced;', 'kept:', len(missing.get(g, [])))
