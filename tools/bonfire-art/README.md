@@ -11,3 +11,11 @@ Builds `data/bonfire-art/<game>/<bonfire>.jpg`, one picture for each bonfire in 
   `dl/`, and the DS3 pictures decoded from `menu/mapimage/*.tpf.dcx` as `ds3src/MENU_MapImage_<id>.png`.
 
 Run it with `python build_art.py <repo root>` from a folder that holds `dl/` and `ds3src/` next to these files.
+
+In-game shots for DS2 and DSR: `python from_shots.py <repo root> <shots dir> [picks.json] [--only-picked dsr]` takes
+`<shots dir>/<game>/<bonfire>-c<N>.jpg` (one boot per bonfire with dscboot's photo-mode self-test, `[photo]
+self_test_poses = bonfire`, HUD hidden; the capture harness is not in the repo), crops DS2 shots above the action
+prompt photo mode cannot hide, applies the same 16:9 crop and size, and marks each replaced bonfire's CREDITS.md row
+"in-game capture (photo mode)". With `--only-picked dsr` only the DSR bonfires named in picks.json are replaced.
+Since 2026-11-10 all DS2 pictures and DSR Firelink Shrine are in-game shots; running build_art.py again would put the
+wiki pictures back over them.

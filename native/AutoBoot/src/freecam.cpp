@@ -56,7 +56,12 @@ bool g_have = false;      // g_rows holds a pose
 float g_rows[4][4] = {};  // right, up, forward, position (w): the matrix written into DbgFreeCam
 float g_pending[5] = {};  // right, up, forward, yaw, pitch since the last update
 float g_game[3] = {};
+float g_gameRows[4][4] = {};
 bool g_gameValid = false;
+bool g_gameRowsValid = false;
+bool g_look = false;      // a LookAt waits for the next update
+float g_lookEye[3] = {};
+float g_lookTarget[3] = {};
 int g_logged = 0;
 
 uint8_t* Exe(uint32_t rva) { return reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)) + rva; }
@@ -80,7 +85,39 @@ void Normalize(float v[3]) {
 
 // Applies the pending movement to the pose. The rows keep the game's own handedness: every turn is a rotation of the
 // rows the game gave, never a rebuild from angles.
+float Dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+void Cross(const float a[3], const float b[3], float out[3]) {
+    out[0] = a[1] * b[2] - a[2] * b[1];
+    out[1] = a[2] * b[0] - a[0] * b[2];
+    out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+// Turns the rows so forward points along d (yaw about world up, then pitch about right) and moves to eye.
+void ApplyLook() {
+    g_look = false;
+    static const float worldUp[3] = {0, 1, 0};
+    float d[3] = {g_lookTarget[0] - g_lookEye[0], g_lookTarget[1] - g_lookEye[1], g_lookTarget[2] - g_lookEye[2]};
+    Normalize(d);
+    float fh[3] = {g_rows[2][0], 0, g_rows[2][2]}, dh[3] = {d[0], 0, d[2]};
+    Normalize(fh);
+    Normalize(dh);
+    float c[3];
+    Cross(fh, dh, c);
+    float yaw = std::atan2(Dot(worldUp, c), Dot(fh, dh));
+    for (int r = 0; r < 3; ++r) Rotate(g_rows[r], worldUp, yaw);
+    float* right = g_rows[0];
+    float f[3] = {g_rows[2][0], g_rows[2][1], g_rows[2][2]};
+    Cross(f, d, c);
+    float pitch = std::atan2(Dot(right, c), Dot(f, d));
+    Rotate(g_rows[1], right, pitch);
+    Rotate(g_rows[2], right, pitch);
+    for (int r = 0; r < 3; ++r) Normalize(g_rows[r]);
+    std::memcpy(g_rows[3], g_lookEye, sizeof(g_lookEye));
+    std::memset(g_pending, 0, sizeof(g_pending));
+}
+
 void Step() {
+    if (g_look) ApplyLook();
     float* right = g_rows[0];
     float* up = g_rows[1];
     float* fwd = g_rows[2];
@@ -115,9 +152,13 @@ void Detour(void* mgr, float step, void* a, void* b) {
     }
     bool on = g_on && rend && dbg;
     if (rend) {
-        float pos[4];
-        if (SafeRead(reinterpret_cast<void*>(rend + 0x40), pos, sizeof(pos))) {
-            if (!on) std::memcpy(g_game, pos, sizeof(g_game));
+        float rows[4][4];
+        if (SafeRead(reinterpret_cast<void*>(rend + 0x10), rows, sizeof(rows))) {
+            if (!on) {
+                std::memcpy(g_game, rows[3], sizeof(g_game));
+                std::memcpy(g_gameRows, rows, sizeof(rows));
+                g_gameRowsValid = true;
+            }
             g_gameValid = true;
         }
     }
@@ -232,10 +273,12 @@ void Detour(void* mgrPtr, void* step) {
     }
     // The game's own camera: the in-game operator keeps updating while the free one is shown.
     uintptr_t gameOp = Slot(mgr, g_engaged ? g_prev : idx);
-    float pos[4];
-    if (gameOp && SafeRead(reinterpret_cast<void*>(gameOp + 0x40), pos, sizeof(pos))) {
-        std::memcpy(g_game, pos, sizeof(g_game));
+    float grows[4][4];
+    if (gameOp && SafeRead(reinterpret_cast<void*>(gameOp + 0x10), grows, sizeof(grows))) {
+        std::memcpy(g_game, grows[3], sizeof(g_game));
+        std::memcpy(g_gameRows, grows, sizeof(grows));
         g_gameValid = true;
+        g_gameRowsValid = true;
     }
     uint8_t enabled = 0;
     SafeRead(reinterpret_cast<void*>(mgr + 0x10), &enabled, 1);
@@ -359,6 +402,7 @@ void SetOn(bool on) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (on && !g_on) g_start = true;
     if (!on) g_have = false;
+    if (!on) g_look = false;
     g_on = on && (g_layout || ds2::g_ready);
     std::memset(g_pending, 0, sizeof(g_pending));
 }
@@ -383,6 +427,21 @@ bool Position(float out[3]) {
     if (!g_have) return false;
     std::memcpy(out, g_rows[3], 3 * sizeof(float));
     return true;
+}
+
+bool GameRows(float out[4][4]) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_gameRowsValid) return false;
+    std::memcpy(out, g_gameRows, sizeof(g_gameRows));
+    return true;
+}
+
+void LookAt(const float eye[3], const float target[3]) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_on) return;
+    std::memcpy(g_lookEye, eye, sizeof(g_lookEye));
+    std::memcpy(g_lookTarget, target, sizeof(g_lookTarget));
+    g_look = true;
 }
 
 bool GamePosition(float out[3]) {

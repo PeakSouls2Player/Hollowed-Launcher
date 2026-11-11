@@ -6,9 +6,12 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "freecam.h"
 #include "gamehud.h"
@@ -17,6 +20,7 @@
 #include "imgui_impl_dx11.h"
 #include "input.h"
 #include "log.h"
+#include "minimap.h"
 #include "selftest.h"
 
 namespace autoboot {
@@ -28,6 +32,8 @@ namespace photo {
 struct Settings {
     bool enabled = true;
     bool selfTest = false;  // [photo] self_test=1: once in the world, photo mode by itself, a shot per filter, no input sent
+    int selfTestDelayMs = 8000;  // [photo] self_test_delay_ms: from the world to the first shot (the area name fades by ~12 s)
+    std::wstring poses;          // [photo] self_test_poses: "" = the filter test; "bonfire" or a list = free camera poses
     bool hideHud = true;    // [photo] hide_hud: the game's own HUD fades out while photo mode is on (gamehud.h)
     UINT hotkey = VK_F9;
     std::wstring dir;  // the gallery root; one folder per game under it
@@ -69,6 +75,8 @@ void LoadSettings(GameId game) {
     g_settings.dir = IniW(L"dir", L"");
     g_settings.selfTest = GetPrivateProfileIntW(L"photo", L"self_test", 0, ini.c_str()) != 0;
     g_settings.hideHud = GetPrivateProfileIntW(L"photo", L"hide_hud", 1, ini.c_str()) != 0;
+    g_settings.selfTestDelayMs = GetPrivateProfileIntW(L"photo", L"self_test_delay_ms", 8000, ini.c_str());
+    g_settings.poses = IniW(L"self_test_poses", L"");
     if (g_settings.dir.empty()) g_settings.dir = DefaultDir();
     std::string dir(g_settings.dir.begin(), g_settings.dir.end());
     Log("photo: %s, hotkey vk 0x%X, gallery %s", g_settings.enabled ? "on" : "off", g_settings.hotkey, dir.c_str());
@@ -263,7 +271,174 @@ static int g_testStep = -1;  // -1 not started, 99 done
 static ULONGLONG g_testAt = 0;
 static unsigned long long g_testFrames = 0;
 
+// Pose self-test ([photo] self_test_poses): a shot from the game's camera, then one per free camera pose, then the
+// game's camera again; Natural, no filter. A pose is eye and target in the player's frame: forward (the game camera's
+// level forward, which after a warp is the way the character faces), up (world up), right; metres from the player's
+// feet. "bonfire" = the built-in set below. The list form: "f,u,r,tf,tu,tr; ..." (eye then target).
+struct Pose { float eye[3]; float target[3]; std::string name; };
+// An orbit around the character, looking at a point 0.4 m ahead of the feet and 0.6 m up: after a DS2 warp the
+// bonfire is just ahead; DSR puts the character beside it or facing away, so one of the angles has it in frame.
+static const Pose kBonfirePoses[] = {
+    {{4.50f, 1.80f, 0.00f}, {0.40f, 0.60f, 0.00f}, "front"},
+    {{2.25f, 2.20f, 3.90f}, {0.40f, 0.60f, 0.00f}, "front right"},
+    {{2.25f, 2.20f, -3.90f}, {0.40f, 0.60f, 0.00f}, "front left"},
+    {{-2.25f, 2.20f, 3.90f}, {0.40f, 0.60f, 0.00f}, "back right"},
+    {{-2.25f, 2.20f, -3.90f}, {0.40f, 0.60f, 0.00f}, "back left"},
+    {{-4.50f, 2.20f, 0.00f}, {0.40f, 0.60f, 0.00f}, "behind"},
+    {{7.00f, 3.50f, 0.00f}, {0.40f, 0.60f, 0.00f}, "front, wide"},
+};
+static std::vector<Pose> g_poses;
+static float g_origin[3] = {}, g_fwd[3] = {}, g_right[3] = {};
+static int g_poseStep = -1;  // -1 not started, 99 done
+
+static void ParsePoses() {
+    g_poses.clear();
+    std::string text(g_settings.poses.begin(), g_settings.poses.end());
+    if (text == "bonfire") {
+        for (const auto& p : kBonfirePoses) g_poses.push_back(p);
+        return;
+    }
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t end = text.find(';', at);
+        std::string one = text.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        Pose p{};
+        if (sscanf_s(one.c_str(), " %f , %f , %f , %f , %f , %f", &p.eye[0], &p.eye[1], &p.eye[2], &p.target[0],
+                     &p.target[1], &p.target[2]) == 6) {
+            p.name = "pose " + std::to_string(g_poses.size() + 1);
+            g_poses.push_back(p);
+        }
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+}
+
+// The player's frame from the game's camera (behind the character after a warp) and the minimap's position read; when
+// that read is missing or not 1..12 m ahead of the camera, the feet are guessed 3.2 m ahead and 1.6 m down.
+static bool PlayerFrame() {
+    float rows[4][4];
+    if (!freecam::GameRows(rows)) return false;
+    float f[3] = {rows[2][0], 0, rows[2][2]};
+    float fl = std::sqrt(f[0] * f[0] + f[2] * f[2]);
+    float r[3] = {rows[0][0], 0, rows[0][2]};
+    float rl = std::sqrt(r[0] * r[0] + r[2] * r[2]);
+    if (fl < 1e-3f || rl < 1e-3f) return false;
+    f[0] /= fl;
+    f[2] /= fl;
+    r[0] /= rl;
+    r[2] /= rl;
+    const float* cam = rows[3];
+    float p[3] = {};
+    bool read = minimap::LastPosition(p);
+    float dx = p[0] - cam[0], dz = p[2] - cam[2];
+    float ahead = dx * f[0] + dz * f[2], dist = std::sqrt(dx * dx + dz * dz);
+    bool usable = read && dist > 1.0f && dist < 12.0f && ahead > 0.5f * dist && std::fabs(p[1] - cam[1]) < 6.0f;
+    if (read && !usable)
+        Log("photo: self-test: position read %.2f %.2f %.2f is not ahead of the camera (%.2f m, %.2f ahead)", p[0], p[1],
+            p[2], dist, ahead);
+    if (!usable) {
+        p[0] = cam[0] + f[0] * 3.2f;
+        p[1] = cam[1] - 1.6f;
+        p[2] = cam[2] + f[2] * 3.2f;
+    }
+    std::memcpy(g_origin, p, sizeof(p));
+    std::memcpy(g_fwd, f, sizeof(f));
+    std::memcpy(g_right, r, sizeof(r));
+    Log("photo: self-test: player frame at %.2f %.2f %.2f (%s), camera %.2f %.2f %.2f, forward %.3f %.3f, right %.3f %.3f",
+        p[0], p[1], p[2], usable ? "position read" : "guessed", cam[0], cam[1], cam[2], f[0], f[2], r[0], r[2]);
+    return true;
+}
+
+static void ToWorld(const float local[3], float out[3]) {
+    for (int i = 0; i < 3; ++i) out[i] = g_origin[i] + g_fwd[i] * local[0] + g_right[i] * local[2];
+    out[1] += local[1];
+}
+
+static void PoseTest(bool inWorld) {
+    ULONGLONG now = GetTickCount64();
+    if (!inWorld) { g_worldSince = 0; return; }
+    if (!g_worldSince) g_worldSince = now;
+    if (g_poseStep == 99) return;
+    if (g_active) g_testFrames++;
+    const int n = static_cast<int>(g_poses.size());
+    if (g_poseStep == -1) {
+        if (now - g_worldSince < static_cast<ULONGLONG>(g_settings.selfTestDelayMs)) return;
+        ParsePoses();
+        Log("photo: self-test: start (%d pose(s))", static_cast<int>(g_poses.size()));
+        SetActive(true, "self-test");
+        g_filter = 0;
+        g_strength = 1.0f;
+        g_vignette = false;
+        g_poseStep = 0;
+        g_testAt = now + 1000;
+        return;
+    }
+    if (now < g_testAt) return;
+    if (g_poseStep == 0) {
+        Log("photo: self-test: shot 1 (the game's camera)");
+        g_shotCountdown = 3;
+        g_poseStep = 1;
+        g_testAt = now + 1200;
+        return;
+    }
+    if (g_poseStep == 1) {
+        if (!freecam::Available() || n == 0 || !PlayerFrame()) {
+            Log("photo: self-test: no free camera poses (free camera %s, %d pose(s))",
+                freecam::Available() ? "ready" : "off", n);
+            g_poseStep = 2 + 2 * n;
+            g_testAt = now;
+            return;
+        }
+        freecam::SetOn(true);
+        g_poseStep = 2;
+        g_testAt = now + 700;
+        return;
+    }
+    if (g_poseStep >= 2 && g_poseStep < 2 + 2 * n) {
+        int k = (g_poseStep - 2) / 2;
+        if ((g_poseStep - 2) % 2 == 0) {
+            float eye[3], target[3];
+            ToWorld(g_poses[k].eye, eye);
+            ToWorld(g_poses[k].target, target);
+            freecam::LookAt(eye, target);
+            Log("photo: self-test: pose %d (%s): eye %.2f %.2f %.2f, target %.2f %.2f %.2f", k + 1,
+                g_poses[k].name.c_str(), eye[0], eye[1], eye[2], target[0], target[1], target[2]);
+            g_poseStep++;
+            g_testAt = now + 300;
+            return;
+        }
+        float pos[3] = {};
+        freecam::Position(pos);
+        Log("photo: self-test: shot %d (pose %d, free camera at %.2f %.2f %.2f)", k + 2, k + 1, pos[0], pos[1], pos[2]);
+        g_shotCountdown = 40;  // DS3 shows the moved camera a few frames late (photo-freecam.md F22)
+        g_poseStep++;
+        g_testAt = now + 1500;
+        return;
+    }
+    if (g_poseStep == 2 + 2 * n) {
+        freecam::SetOn(false);
+        g_poseStep++;
+        g_testAt = now + 1200;
+        return;
+    }
+    if (g_poseStep == 3 + 2 * n) {
+        Log("photo: self-test: shot %d (the game's camera again)", n + 2);
+        g_shotCountdown = 3;
+        g_poseStep++;
+        g_testAt = now + 1500;
+        return;
+    }
+    SetActive(false, "self-test");
+    Log("photo: self-test: done, %llu frames presented while on (the game kept running: %s)", g_testFrames,
+        g_testFrames > 60 ? "yes" : "NO");
+    g_poseStep = 99;
+}
+
 static void SelfTest(bool inWorld) {
+    if (!g_settings.poses.empty()) {
+        PoseTest(inWorld);
+        return;
+    }
     ULONGLONG now = GetTickCount64();
     if (!inWorld) { g_worldSince = 0; return; }
     if (!g_worldSince) g_worldSince = now;
@@ -273,7 +448,7 @@ static void SelfTest(bool inWorld) {
     static const Shot shots[] = {{0, 1.0f, false}, {3, 1.0f, true}, {5, 1.0f, false}, {1, 0.5f, false}};
     const int n = static_cast<int>(sizeof(shots) / sizeof(shots[0]));
     if (g_testStep == -1) {
-        if (now - g_worldSince < 8000) return;
+        if (now - g_worldSince < static_cast<ULONGLONG>(g_settings.selfTestDelayMs)) return;
         Log("photo: self-test: start");
         SetActive(true, "self-test");
         g_testStep = 0;
