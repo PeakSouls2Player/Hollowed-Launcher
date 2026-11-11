@@ -3,7 +3,7 @@
 One picture per bonfire of `data/difficulty/bonfires.tsv`, named `<game>/<bonfire>.jpg`, shown on the World page and the loading screen. Built by `tools/bonfire-art/build_art.py`.
 
 - DS3: the game's own bonfire-travel pictures (`menu/mapimage`, `MENU_MapImage_<id>` named by BonfireWarpParam), FromSoftware.
-- DS2 and DSR Firelink Shrine: in-game captures with the Collection's photo mode (HUD hidden) at each bonfire, cropped to 16:9 by `tools/bonfire-art/from_shots.py`; marked "in-game capture (photo mode)" below.
+- DS2 and DSR Firelink Shrine, Painted World of Ariamis, Sanctuary Garden: in-game captures with the Collection's photo mode (HUD hidden) at each bonfire, cropped to 16:9 by `tools/bonfire-art/from_shots.py`; marked "in-game capture (photo mode)" below.
 - The other DSR bonfires: screenshots from the community wikis below, cropped to 16:9 and resized; each file keeps its wiki's license.
 
 | Game | Bonfire | Source file | Wiki | License |
@@ -94,14 +94,14 @@ One picture per bonfire of `data/difficulty/bonfires.tsv`, named `<game>/<bonfir
 | DSR | Anor Londo | [Anor-Londo1.jpg](https://darksouls.fandom.com/wiki/File:Anor-Londo1.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Chamber of the Princess | [Batwing Demon transport BHo2.jpg](https://darksouls.fandom.com/wiki/File:Batwing_Demon_transport_BHo2.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Darkmoon Tomb | [Dark.jpg](https://darksouls.fandom.com/wiki/File:Dark.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DSR | Painted World of Ariamis | [Painted World of Ariamis 01.jpg](https://darksouls.fandom.com/wiki/File:Painted_World_of_Ariamis_01.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
+| DSR | Painted World of Ariamis | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
 | DSR | Tomb of Giants | [Tomb of the Giants.jpg](https://darksouls.fandom.com/wiki/File:Tomb_of_the_Giants.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Altar of the Gravelord | [Tomb of the Giants.jpg](https://darksouls.fandom.com/wiki/File:Tomb_of_the_Giants.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Stone Dragon | [Ash Lake.jpg](https://darksouls.fandom.com/wiki/File:Ash_Lake.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | The Abyss | [New londo ruins.jpg](https://darksouls.fandom.com/wiki/File:New_londo_ruins.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | The Duke's Archives | [Duke's Archive.jpg](https://darksouls.fandom.com/wiki/File:Duke's_Archive.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Crystal Cave | [Crystal Cave.jpg](https://darksouls.fandom.com/wiki/File:Crystal_Cave.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
-| DSR | Sanctuary Garden | [Sanctuary garden.jpg](https://darksouls.fandom.com/wiki/File:Sanctuary_garden.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
+| DSR | Sanctuary Garden | in-game capture (photo mode) | the Collection's photo mode | game screenshot, FromSoftware |
 | DSR | Oolacile Sanctuary | [Oolacile sanctuary02.jpg](https://darksouls.fandom.com/wiki/File:Oolacile_sanctuary02.jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Oolacile | [DS1 PtDE screenshot (Oolacile Township 1).jpg](https://darksouls.fandom.com/wiki/File:DS1_PtDE_screenshot_(Oolacile_Township_1).jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
 | DSR | Oolacile Township Dungeon | [DS1 PtDE screenshot (Oolacile Township 2).jpg](https://darksouls.fandom.com/wiki/File:DS1_PtDE_screenshot_(Oolacile_Township_2).jpg) | Dark Souls Wiki (Fandom) | CC BY-SA 3.0 |
