@@ -43,8 +43,8 @@ static Settings g_settings;
 static GameId g_game = GameId::Unknown;
 
 static std::wstring IniW(const wchar_t* key, const wchar_t* fallback) {
-    wchar_t buf[MAX_PATH] = {};
-    GetPrivateProfileStringW(L"photo", key, fallback, buf, MAX_PATH, SiblingPath(L"dscboot.ini").c_str());
+    wchar_t buf[2048] = {};  // self_test_poses lists run long (abs: 7 poses ~ 400 characters)
+    GetPrivateProfileStringW(L"photo", key, fallback, buf, 2048, SiblingPath(L"dscboot.ini").c_str());
     return buf;
 }
 
@@ -274,7 +274,9 @@ static unsigned long long g_testFrames = 0;
 // Pose self-test ([photo] self_test_poses): a shot from the game's camera, then one per free camera pose, then the
 // game's camera again; Natural, no filter. A pose is eye and target in the player's frame: forward (the game camera's
 // level forward, which after a warp is the way the character faces), up (world up), right; metres from the player's
-// feet. "bonfire" = the built-in set below. The list form: "f,u,r,tf,tu,tr; ..." (eye then target).
+// feet. "bonfire" = the built-in set below. The list form: "f,u,r,tf,tu,tr; ..." (eye then target). "abs:" before the
+// list: eye and target are world coordinates instead (DSR: the map's MSB frame, which the minimap position read shares),
+// for runs that frame a place from its map data rather than from where the character stands.
 struct Pose { float eye[3]; float target[3]; std::string name; };
 // An orbit around the character, looking at a point 0.4 m ahead of the feet and 0.6 m up: after a DS2 warp the
 // bonfire is just ahead; DSR puts the character beside it or facing away, so one of the angles has it in frame.
@@ -288,12 +290,15 @@ static const Pose kBonfirePoses[] = {
     {{7.00f, 3.50f, 0.00f}, {0.40f, 0.60f, 0.00f}, "front, wide"},
 };
 static std::vector<Pose> g_poses;
+static bool g_posesAbs = false;
 static float g_origin[3] = {}, g_fwd[3] = {}, g_right[3] = {};
 static int g_poseStep = -1;  // -1 not started, 99 done
 
 static void ParsePoses() {
     g_poses.clear();
     std::string text(g_settings.poses.begin(), g_settings.poses.end());
+    g_posesAbs = text.rfind("abs:", 0) == 0;
+    if (g_posesAbs) text = text.substr(4);
     if (text == "bonfire") {
         for (const auto& p : kBonfirePoses) g_poses.push_back(p);
         return;
@@ -398,8 +403,13 @@ static void PoseTest(bool inWorld) {
         int k = (g_poseStep - 2) / 2;
         if ((g_poseStep - 2) % 2 == 0) {
             float eye[3], target[3];
-            ToWorld(g_poses[k].eye, eye);
-            ToWorld(g_poses[k].target, target);
+            if (g_posesAbs) {
+                std::memcpy(eye, g_poses[k].eye, sizeof(eye));
+                std::memcpy(target, g_poses[k].target, sizeof(target));
+            } else {
+                ToWorld(g_poses[k].eye, eye);
+                ToWorld(g_poses[k].target, target);
+            }
             freecam::LookAt(eye, target);
             Log("photo: self-test: pose %d (%s): eye %.2f %.2f %.2f, target %.2f %.2f %.2f", k + 1,
                 g_poses[k].name.c_str(), eye[0], eye[1], eye[2], target[0], target[1], target[2]);
