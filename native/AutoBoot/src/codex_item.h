@@ -1,6 +1,9 @@
 #pragma once
 #include <windows.h>
 
+#include <cstdint>
+#include <vector>
+
 #include "games.h"
 
 namespace autoboot {
@@ -30,6 +33,33 @@ namespace codexitem {
 
 // Render thread, every frame in the world: offers the highlighted item while an item menu runs.
 void Tick(GameId game, ULONGLONG now);
+
+// The whole item list of the open item menu, read the same way (the inventory search, inv_search.h). Render thread.
+//   DS3   every entry of the dialog's list; cursor = the grid's index; columns = int [dialog+0x148] (5)
+//   DSR   every row in the list's order; cursor = top + cursor row; columns 1
+//   DS2   every cell of the Inventory grid; cursor = int [inv+0x20d8]; columns 0 (unknown: inv_search's setting)
+// ids are the game's item ids (DS3 / DSR with the category in the top nibble; DS2 the ItemParam id), 0xFFFFFFFF for an
+// empty cell; levels = the upgrade where the id does not carry it (DS2), else 0.
+struct ItemList {
+    uintptr_t menu = 0;          // the live menu object (a new one = a new list)
+    const char* cls = nullptr;   // its class
+    int cursor = -1;
+    int columns = 1;
+    int top = 0, cursorRow = 0;  // the first row shown (DS3, DSR) and the cursor's row on screen (DSR)
+    int rowsShown = 0;           // rows shown at once (DS3, DSR)
+    int count = 0;               // entries (rows / cells) in the list
+    std::vector<uint32_t> ids;   // full reads only
+    std::vector<int> levels;
+};
+// full = false: the menu, cursor, count and columns only (cheap enough for every frame).
+bool ReadList(GameId game, ULONGLONG now, ItemList& out, bool full);
+
+// Sets the open list's cursor on index, with the list's first row shown at top (-1: as it is; DSR: the index must then
+// be on screen). A plain write of the game's own fields: the game redraws its cells only when it moves itself, so the
+// search sets the cursor next to its target with the target one row off screen and lets one game step bring it in
+// (inv_search.cpp JumpTick). Render thread, with the list just read. False when the list moved on or the write is
+// outside it.
+bool SetCursor(GameId game, const ItemList& list, int index, int top);
 
 }  // namespace codexitem
 }  // namespace autoboot

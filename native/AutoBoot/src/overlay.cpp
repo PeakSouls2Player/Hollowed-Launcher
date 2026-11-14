@@ -34,6 +34,8 @@
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include "input.h"
+#include "inv_search.h"
+#include "inv_search_model.h"
 #include "launcher_entry.h"
 #include "log.h"
 #include "memory.h"
@@ -242,6 +244,9 @@ static int RawInputKey(LPARAM lp) {
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    // The inventory search page has the keyboard and mouse while it is up, and its plate takes its clicks
+    // (inv_search.h); DSR reads real key events through its window, so they are held back here too.
+    if (!g_open && invsearch::OnWindowMessage(msg, wp, lp)) return msg == WM_INPUT ? DefWindowProcW(hwnd, msg, wp, lp) : 0;
     // The cross-game travel pages' keys never reach the game (travel_tabs.h SwallowKey): DSR takes real key events
     // through its window, so holding back its DirectInput reads is not enough.
     if (travel_tabs::Showing()) {
@@ -494,6 +499,7 @@ static bool LauncherHasForeground() {
 }
 
 static void SetOpen(bool open) {
+    if (open) invsearch::Cancel();  // the inventory search page closes under the panel or the launcher
     if (open && !g_open) g_attunePanel = g_launcherOnly && !g_launcherRequest.exchange(false) && attune_page::OfferPanel();
     if (open && g_launcherOnly && !g_open && !g_attunePanel) {
         unsigned long pid = 0;
@@ -1043,6 +1049,14 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             travelTabs = travel_tabs::Update(GetTickCount64(), *g_model, pipe::Connected(), g_open || g_launcherShown);
         }
         if (g_config.enabled && g_inWorld) attune_page::Tick(GetTickCount64());  // the rest detector (attune_page.h)
+        // The inventory search (inv_search.h): its plate over an open item list, and its page while searching. Never over
+        // the panel, the launcher, a trip, the travel pages or a photo.
+        bool search = false;
+        if (g_config.enabled && g_inWorld && invsearch::Enabled())
+            search = invsearch::Update(GetTickCount64(), g_open || g_launcherShown || g_travelling || travelTabs || photoOn,
+                                       keyboard::GameHasFocus());
+        const bool searchBusy = invsearch::Busy();
+        if (searchBusy) g_entryShown = false;
         // The Codex plate (codex_link.h): over the game's own menus, never over the panel, the launcher or a photo.
         codexlink::Current codex;
         {
@@ -1055,7 +1069,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 codexnpc::Tick(g_game, GetTickCount64(), g_resting);
             }
             if (g_config.enabled && g_inWorld && !g_open && !g_launcherShown && !g_travelling && !travelTabs && !photoOn &&
-                codexlink::Enabled())
+                !searchBusy && codexlink::Enabled())
                 codex = codexlink::Active(GetTickCount64());
             if (codex.kind != codexlink::Kind::None && codexlink::Pressed(pressed, keyboard::GameHasFocus())) {
                 Log("overlay: %s: %s", codexlink::Label(codex.kind), codex.query.c_str());
@@ -1078,7 +1092,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
         if (photoOn) chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&photoBack));
         // The death recap: over the game and its death and load screens, never over the panel, the launcher or photo mode.
         bool recap = !g_open && !g_launcherShown && !g_travelling && !photoOn && deathrecap::Wanted();
-        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn || codexPlate || recap) {
+        if (panel || toast || g_travelling || hud || entryPlate || travelTabs || photoOn || codexPlate || recap || search) {
             if (!g_rtv) CreateTarget(chain);
             ImGuiIO& io = ImGui::GetIO();
             io.MouseDrawCursor = panel;
@@ -1116,6 +1130,15 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 codexlink::Draw(codex, g_titleFont, sx, sy);
             } else {
                 codexlink::Hidden();
+            }
+            if (search && !panel) {
+                RECT rc{};
+                float sx = 1, sy = 1;
+                if (g_hwnd && GetClientRect(g_hwnd, &rc) && io.DisplaySize.x > 0 && io.DisplaySize.y > 0) {
+                    sx = rc.right / io.DisplaySize.x;
+                    sy = rc.bottom / io.DisplaySize.y;
+                }
+                invsearch::Draw(g_titleFont, g_plateFont ? g_plateFont : g_bodyFont, sx, sy);
             }
             if (photoOn) photo::Draw(photoBack);
             if (hud) {
@@ -1390,7 +1413,7 @@ static bool WaitUntil(F done, DWORD ms) {
 }
 
 // One pad press the game reads (fake XInput), whatever has the real foreground.
-static void GamePadPress(WORD buttons) {
+static void GamePadPress(WORD buttons, DWORD holdMs = 250) {
     // Someone is playing with a real controller: the self-test sends nothing (Michael comes first, 2026-11-08).
     if (DWORD pad = xinput::PadActiveTick(); pad && GetTickCount() - pad < 10000) {
         Log("overlay: selftest pad 0x%04x: not sent, a controller was used %lu ms ago", buttons, GetTickCount() - pad);
@@ -1420,8 +1443,9 @@ static void GamePadPress(WORD buttons) {
     DWORD packetNeutral = xinput::LastPacket();
     xinput::SetFakeButtons(buttons);
     t0 = GetTickCount64();
-    Sleep(250);
-    for (xinput::ReadStats(r, f); f < fake0 + 6 && GetTickCount64() - t0 < 600; xinput::ReadStats(r, f)) Sleep(10);
+    Sleep(holdMs);
+    // (a short hold, for menu cursor steps: DS3's top menu repeats a held direction, inv-search run 3)
+    for (xinput::ReadStats(r, f); holdMs >= 250 && f < fake0 + 6 && GetTickCount64() - t0 < 600; xinput::ReadStats(r, f)) Sleep(10);
     ULONGLONG held = GetTickCount64() - t0;
     DWORD packetPressed = xinput::LastPacket();
     xinput::SetFakeButtons(0);
@@ -2165,6 +2189,252 @@ static bool ProbeDs2TravelSignal(selftest::Session& t) {
     return entry::PickTravelSignal(picks[0].name, picks[0].slot);
 }
 
+// ---- Inventory search self-test ([selftest] inv_search = 1; inv_search.h). Opens the start menu and the item list,
+// then searches for items far from the cursor and checks the game's own cursor lands on each (keyboard and pad), that
+// Esc closes only the page, and in DS3 the same in an Equipment list. Report: selftest\inv-search.txt.
+
+static bool InvSearchSelfTestWanted() {
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
+        if (GetPrivateProfileIntW(L"selftest", L"inv_search", 0, SiblingPath(file).c_str()) != 0) return true;
+    return false;
+}
+
+// A press on the real pad as the search page reads it (xinput::SetTestRealButtons; the game never sees it).
+static void SearchPadTap(WORD buttons) {
+    xinput::SetTestRealButtons(buttons);
+    Sleep(110);
+    xinput::SetTestRealButtons(0);
+    Sleep(110);
+}
+
+static DWORD WINAPI InvSearchSelfTest(LPVOID) {
+    selftest::Session t("inv search: selftest", L"inv-search.txt");
+    int pass = 0, fail = 0;
+    auto check = [&](bool ok, const char* what) {
+        (ok ? pass : fail)++;
+        t.Report("%s: %s", ok ? "PASS" : "FAIL", what);
+        return ok;
+    };
+    const bool dsr = g_game == GameId::Dsr;
+    auto press = [&](WORD padButton, WORD vk) {
+        if (dsr) DsrKey(t, vk);
+        else GamePadPress(padButton, (padButton & 0x000F) ? 90 : 250);  // d-pad steps short: DS3's menus repeat
+        Sleep(450);
+    };
+    auto plateUp = [] { return invsearch::TestState().plate; };
+    t.Report("game %s", GameName(g_game));
+
+    // The start menu, then its item list (DS3 / DS2: START, Right, A; DSR: Esc, E with the bag first).
+    if (dsr) {
+        press(0, VK_ESCAPE);
+        Sleep(600);
+        press(0, 'E');
+    } else {
+        // The top page's cursor may sit on any icon (run 1: START, Right, A opened Status, the cursor was already on
+        // Inventory): Right then A first, then back (B) and one to the left each time, reopening the menu if B closed it.
+        static const WORD kSteps[] = {0x0008, 0x0004, 0x0004, 0x0004};
+        for (int k = 0; k < 4 && !plateUp() && !ShuttingDown(); k++) {
+            if (k) {
+                press(0x2000, 0);  // B: back to the top page
+                Sleep(500);
+            }
+            for (int i = 0; i < 3 && !entry::MenuReadsOpen() && !entry::IsOpen(); i++) {
+                press(0x0010, 0);  // START
+                WaitUntil([] { return entry::MenuReadsOpen() || entry::IsOpen(); }, 2500);
+                Sleep(400);
+            }
+            press(kSteps[k], 0);
+            press(0x1000, 0);
+            if (WaitUntil(plateUp, 2500)) break;
+            t.Report("menu: try %d opened no item list (covered %d)", k + 1, entry::Covered() ? 1 : 0);
+            char shot[24];
+            snprintf(shot, sizeof(shot), "is-00-try%d", k + 1);
+            t.TakeShot(shot);
+        }
+    }
+    if (!check(WaitUntil(plateUp, 3000), "an item list opens and the SEARCH plate shows over it")) {
+        t.TakeShot("is-00-no-list");
+        t.Report("RESULT FAIL: %d passed, %d failed", pass, fail);
+        t.Finish();
+        return 0;
+    }
+    Sleep(400);
+    t.TakeShot("is-01-plate");
+
+    // The fullest category (DS3: RB through the tabs, then LB back to the fullest; DSR: Right / Left).
+    if (g_game != GameId::Ds2) {
+        invsearch::TestView v;
+        int best = 0, bestCount = 0, steps = 0;
+        if (invsearch::TestReadList(v)) bestCount = v.count;
+        t.Report("category 0: %d entries", bestCount);
+        for (int i = 1; i <= 6; i++) {
+            press(0x0200, VK_RIGHT);
+            steps = i;
+            invsearch::TestView w;
+            int n = invsearch::TestReadList(w) ? w.count : -1;
+            t.Report("category %d: %d entries", i, n);
+            if (n > bestCount) best = i, bestCount = n;
+        }
+        for (int i = steps; i > best; i--) press(0x0100, VK_LEFT);
+        Sleep(500);
+    }
+
+    auto runTargets = [&](const char* where, int round0) {
+        invsearch::TestView v;
+        if (!check(invsearch::TestReadList(v) && v.count > 0, "the open list reads in full")) return;
+        int named = 0;
+        for (const auto& n : v.names)
+            if (!n.empty()) named++;
+        t.Report("%s: %d entries, %d named, cursor %d, columns %d", where, v.count, named, v.cursor, v.columns);
+        for (int i = 0; i < v.count && i < 12; i++) t.Report("  [%d] 0x%08X %s", i, v.ids[i], v.names[i].c_str());
+        if (v.count > 12) t.Report("  ... [%d] 0x%08X %s", v.count - 1, v.ids[v.count - 1], v.names[v.count - 1].c_str());
+        if (!check(named > 0, "the items have names")) return;
+        // Targets: the last named item (a long way down), the first one (back up), one at the start of a row near the
+        // middle (the press from its right).
+        int last = -1, first = -1, mid = -1, cols = v.columns > 0 ? v.columns : 1;
+        for (int i = v.count - 1; i >= 0 && last < 0; i--)
+            if (!v.names[i].empty()) last = i;
+        for (int i = 0; i < v.count && first < 0; i++)
+            if (!v.names[i].empty()) first = i;
+        for (int i = (v.count / 2) / cols * cols; i < v.count && mid < 0; i += cols)
+            if (!v.names[i].empty() && i != last && i != first) mid = i;
+        struct Pick {
+            int index;
+            bool pad;
+        };
+        std::vector<Pick> picks = {{last, false}, {first, true}};
+        if (mid >= 0) picks.push_back({mid, false});
+        int round = round0;
+        for (const Pick& p : picks) {
+            if (p.index < 0 || ShuttingDown()) continue;
+            round++;
+            const std::string& name = v.names[p.index];
+            std::string folded = invsearch_model::Fold(name), query;
+            // The first two words (or the first one for the pad).
+            size_t sp = folded.find(' ');
+            if (p.pad) query = folded.substr(0, sp == std::string::npos ? folded.size() : sp);
+            else {
+                size_t sp2 = sp == std::string::npos ? std::string::npos : folded.find(' ', sp + 1);
+                query = folded.substr(0, sp2 == std::string::npos ? folded.size() : sp2);
+            }
+            if (p.pad && query.size() > 4) query.resize(4);
+            char what[200];
+            snprintf(what, sizeof(what), "%s round %d: the page opens (%s) for \"%s\" (index %d)", where, round,
+                     p.pad ? "pad L3" : "keyboard", name.c_str(), p.index);
+            if (p.pad) {
+                xinput::SetTestRealButtons(0x0040);
+                Sleep(150);
+                xinput::SetTestRealButtons(0);
+            } else {
+                invsearch::TestOpen(false);
+            }
+            if (!check(WaitUntil([] { return invsearch::TestState().open; }, 2000), what)) continue;
+            if (p.pad) {
+                // Clear the remembered query (X deletes it at once when it is selected), then type on the letter board.
+                SearchPadTap(0x4000);
+                int row = 0, col = 0;
+                for (char c : query) {
+                    int r = 0, k = 0;
+                    if (!invsearch_model::BoardFind(c, r, k)) continue;
+                    while (row != r) {
+                        SearchPadTap(r > row ? 0x0002 : 0x0001);
+                        invsearch_model::BoardStep(row, col, 0, r > row ? 1 : -1);
+                    }
+                    while (col != k) {
+                        SearchPadTap(k > col ? 0x0008 : 0x0004);
+                        invsearch_model::BoardStep(row, col, k > col ? 1 : -1, 0);
+                    }
+                    SearchPadTap(0x1000);
+                }
+            } else {
+                invsearch::TestKey(VK_DELETE);
+                for (char c : query) invsearch::TestChar(c);
+            }
+            Sleep(350);
+            invsearch::TestView s = invsearch::TestState();
+            int pos = -1;
+            for (size_t i = 0; i < s.results.size(); i++)
+                if (s.results[i] == p.index) pos = static_cast<int>(i);
+            snprintf(what, sizeof(what), "%s round %d: \"%s\" typed, %zu match(es), the item among them (at %d)", where, round,
+                     s.query.c_str(), s.results.size(), pos);
+            char shot[48];
+            snprintf(shot, sizeof(shot), "is-%02d-typed", round);
+            t.TakeShot(shot);
+            if (!check(s.query == query && pos >= 0, what)) {
+                invsearch::TestKey(VK_ESCAPE);
+                WaitUntil([] { return !invsearch::TestState().jumping && !invsearch::TestState().open; }, 3000);
+                continue;
+            }
+            if (p.pad) {
+                SearchPadTap(0x8000);  // Y: to the results
+                for (int i = 0; i < pos; i++) SearchPadTap(0x0002);
+                SearchPadTap(0x1000);
+            } else {
+                for (int i = 0; i < pos; i++) invsearch::TestKey(VK_DOWN);
+                Sleep(150);
+                invsearch::TestKey(VK_RETURN);
+            }
+            // (step mode can take a few seconds on a long list; it gives up by itself at 30 s)
+            bool done = WaitUntil([] { invsearch::TestView x = invsearch::TestState(); return !x.open && !x.jumping; }, 33000);
+            int target = p.index;
+            bool landed = done && WaitUntil([target] { return invsearch::TestState().cursor == target; }, 1500);
+            invsearch::TestView after = invsearch::TestState();
+            t.Report("%s round %d: jump: %s", where, round, after.lastJump.c_str());
+            snprintf(what, sizeof(what), "%s round %d: the game's cursor is on it (cursor %d, wanted %d)", where, round, after.cursor,
+                     p.index);
+            check(landed, what);
+            invsearch::TestView again;
+            if (invsearch::TestReadList(again) && again.cursor >= 0 && again.cursor < again.count) {
+                snprintf(what, sizeof(what), "%s round %d: the highlighted item is the one found (0x%08X)", where, round,
+                         again.ids[again.cursor]);
+                check(again.ids[again.cursor] == v.ids[p.index], what);
+            }
+            Sleep(500);
+            snprintf(shot, sizeof(shot), "is-%02d-jumped", round);
+            t.TakeShot(shot);
+        }
+        // Esc closes the page only: the game's list stays open under it.
+        invsearch::TestOpen(false);
+        if (WaitUntil([] { return invsearch::TestState().open; }, 2000)) {
+            invsearch::TestKey(VK_DELETE);
+            for (char c : std::string("qqzzxv")) invsearch::TestChar(c);
+            Sleep(300);
+            check(invsearch::TestState().results.empty(), "a name no item has: no matches");
+            char shot[48];
+            snprintf(shot, sizeof(shot), "is-%02d-none", round0 + 9);
+            t.TakeShot(shot);
+            invsearch::TestKey(VK_ESCAPE);
+            check(WaitUntil([] { invsearch::TestView x = invsearch::TestState(); return !x.open && !x.jumping; }, 2500),
+                  "Esc closes the page");
+            Sleep(800);
+            check(plateUp(), "the game's item list is still open after Esc (the plate shows again)");
+        }
+    };
+    runTargets(g_game == GameId::Ds3 ? "inventory" : dsr ? "dsr inventory" : "ds2 inventory", 0);
+
+    if (g_game == GameId::Ds3 && !ShuttingDown()) {
+        // An Equipment list: back to the top page, Left to Equipment, A, then A on the first slot (right hand weapon 1).
+        press(0x2000, 0);
+        Sleep(500);
+        press(0x0004, 0);
+        press(0x1000, 0);
+        Sleep(600);
+        press(0x1000, 0);
+        if (check(WaitUntil(plateUp, 4000), "an Equipment list opens with the plate")) {
+            t.TakeShot("is-20-equip");
+            runTargets("equipment", 20);
+            press(0x2000, 0);
+        }
+    }
+    // Out of the menus.
+    for (int i = 0; i < 3; i++) press(0x2000, 'Q');
+    Sleep(800);
+    check(!invsearch::TestState().plate, "back in the world: no plate");
+    t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
+    t.Finish();
+    return 0;
+}
+
 static bool TravelProbeWanted() {
     for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"}) {
         int v = static_cast<int>(GetPrivateProfileIntW(L"selftest", L"travel_probe", -1, SiblingPath(file).c_str()));
@@ -2434,6 +2704,7 @@ DWORD WINAPI Run(LPVOID) {
                 codexprobe::Install(g_game);
                 travel_tabs::Configure(g_game);
                 attune_page::Configure(g_game);
+                invsearch::Configure(g_game);
                 travel_tabs::GuardLoadedCharacter(g_game);  // Collection play: the trip's character or the game closes now
             }
         }
@@ -2448,6 +2719,14 @@ DWORD WINAPI Run(LPVOID) {
             pipe::Connected() && !g_open) {
             entryTestStarted = true;
             HANDLE t = CreateThread(nullptr, 0, LauncherEntrySelfTest, nullptr, 0, nullptr);
+            if (t) CloseHandle(t);
+        }
+        static bool invSearchTestStarted = false;
+        static const bool invSearchTestWanted = InvSearchSelfTestWanted();
+        if (invSearchTestWanted && g_config.enabled && worldAt && !invSearchTestStarted && now - worldAt > 12000 && !g_open &&
+            !g_launcherShown) {
+            invSearchTestStarted = true;
+            HANDLE t = CreateThread(nullptr, 0, InvSearchSelfTest, nullptr, 0, nullptr);
             if (t) CloseHandle(t);
         }
         static bool travelTestStarted = false;

@@ -1066,3 +1066,23 @@ void Tick(GameId game, ULONGLONG now, bool resting) {
 
 }  // namespace codexnpc
 }  // namespace autoboot
+
+namespace autoboot {
+namespace codexnpc {
+
+std::string Ds3Text(const uint32_t* banks, int count, int32_t id, ULONGLONG now) {
+    uintptr_t repo = Repository(now), r = 0;
+    std::wstring w;
+    if (!repo || id < 0 || !ReadPtr(repo, r) || !r) return "";
+    for (int i = 0; i < count; i++)
+        if (FmgString(r, banks[i], id, w)) return Utf8(w);
+    return "";
+}
+
+std::string DsrText(uint32_t patchBank, uint32_t baseBank, int32_t id, ULONGLONG now) {
+    DsrStatics(now);
+    return DsrText(8 + patchBank * 8, 8 + baseBank * 8, id);
+}
+
+}  // namespace codexnpc
+}  // namespace autoboot

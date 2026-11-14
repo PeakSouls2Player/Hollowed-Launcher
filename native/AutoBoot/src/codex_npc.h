@@ -1,6 +1,9 @@
 #pragma once
 #include <windows.h>
 
+#include <cstdint>
+#include <string>
+
 #include "games.h"
 
 namespace autoboot {
@@ -40,6 +43,13 @@ void Tick(GameId game, ULONGLONG now, bool resting);
 
 // DSR: resting at a bonfire, as its menus show (see above); false in the other games. Any thread.
 bool MenuResting();
+
+// Item text from the game's own loaded messages (the inventory search's names, inv_search.h); "" when not found.
+// DS3: the first of the banks (MsgRepositoryImp categories; the game's item name getters try patch, base, DLC1, DLC2:
+// weapons 0x73, 0x0b, 0xd3, 0xfb) that has id. DSR: MsgMan's FMG at +8 + bank * 8, the patched one (bank) first, then
+// base. Render thread (the repository is found on first use and the scan may take a few tries).
+std::string Ds3Text(const uint32_t* banks, int count, int32_t id, ULONGLONG now);
+std::string DsrText(uint32_t patchBank, uint32_t baseBank, int32_t id, ULONGLONG now);
 
 }  // namespace codexnpc
 }  // namespace autoboot

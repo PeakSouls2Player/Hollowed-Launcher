@@ -48,6 +48,8 @@ add_library(dscboot SHARED
   src/codex_link.cpp
   src/codex_npc.cpp
   src/codex_probe.cpp
+  src/inv_search.cpp
+  src/inv_search_model.cpp
   src/entry_plate.cpp
   src/menu_style.cpp
   src/travel_tabs.cpp
