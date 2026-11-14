@@ -652,6 +652,8 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             for (int k = 0; k < 3; k++) { Check(Ds2Indep.TablePosRight(k), e.RightHand[k]); Check(Ds2Indep.TablePosLeft(k), e.LeftHand[k]); }
             Check(6, e.Head); Check(7, e.Chest); Check(8, e.Hands); Check(9, e.Legs);
             for (int k = 0; k < 4; k++) Check(10 + k, e.Rings[k]);
+            if (e.Arrows != null) for (int k = 0; k < 2; k++) Check(14 + k, e.Arrows.ElementAtOrDefault(k)); // ammo: table 14-15 arrows, 16-17 bolts
+            if (e.Bolts != null) for (int k = 0; k < 2; k++) Check(16 + k, e.Bolts.ElementAtOrDefault(k));
         }
         if (plan.Attuned != null) for (int t = 28; t < 42; t++) plannedPos.Add(t); // CheckAttuned
         // unplanned slots: same id or emptied; emptied only when copies of that id were removed
@@ -880,7 +882,10 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
         return new PlannedLoadout(
             [Pick(W), Pick(W), Pick(W)], [Pick(W), Pick(W), Pick(W)],
             Pick(p => A(p, 0)), Pick(p => A(p, 1)), Pick(p => A(p, 2)), Pick(p => A(p, 3)),
-            [Pick(p => p.Category == ItemCategory.Ring), Pick(p => p.Category == ItemCategory.Ring), Pick(p => p.Category == ItemCategory.Ring), Pick(p => p.Category == ItemCategory.Ring)]);
+            [Pick(p => p.Category == ItemCategory.Ring), Pick(p => p.Category == ItemCategory.Ring), Pick(p => p.Category == ItemCategory.Ring), Pick(p => p.Category == ItemCategory.Ring)],
+            // ammo: left null (slots kept) a third of the time, else two arrow and two bolt picks
+            rng.Next(3) == 0 ? null : [Pick(p => p.Category == ItemCategory.Ammo), Pick(p => p.Category == ItemCategory.Ammo)],
+            rng.Next(3) == 0 ? null : [Pick(p => p.Category == ItemCategory.Ammo), Pick(p => p.Category == ItemCategory.Ammo)]);
     }
 
     List<PlannedItem> RandomItems(Random rng, string path, int slot, Ds2Indep a, int adds)
@@ -1122,6 +1127,8 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
             cases.Add(("index-999", P(p => p with { Items = items, Equipped = Empty() with { Head = 999 } }), "outside Items", null));
             cases.Add(("index-neg", P(p => p with { Items = items, Equipped = Empty() with { Head = -1 } }), "outside Items", null));
             cases.Add(("weapon-on-head", P(p => p with { Items = items, Equipped = Empty() with { Head = wIdx } }), "takes Armor", null));
+            cases.Add(("weapon-in-arrow-slot", P(p => p with { Items = items, Equipped = Empty() with { Arrows = [wIdx] } }), "takes Ammo", null));
+            cases.Add(("3-bolts", P(p => p with { Items = items, Equipped = Empty() with { Bolts = [null, null, null] } }), "2 arrow and 2 bolt slots", null));
             cases.Add(("hand-arrays", P(p => p with { Items = items, Equipped = Empty() with { RightHand = [wIdx] } }), "3 right-hand", null));
             cases.Add(("ring-arrays", P(p => p with { Items = items, Equipped = Empty() with { Rings = [null, null] } }), "4 ring", null));
         }

@@ -67,6 +67,8 @@ public static class Ds2EquipTable
     public static Ds2EquipSlot Left(int k) => Slots[2 * k + 1];
     public static Ds2EquipSlot Armor(int piece) => Slots[6 + piece];
     public static Ds2EquipSlot Ring(int k) => Slots[10 + k];
+    /// <summary>Ammo slot k: 0-1 arrows, 2-3 bolts.</summary>
+    public static Ds2EquipSlot Ammo(int k) => Slots[14 + k];
 
     /// <summary>Byte offset of a global record index (main list 0..3838, key list 0x0F00 + k), or -1 if outside both lists.</summary>
     public static int RecordOffset(int globalIndex)

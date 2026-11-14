@@ -699,11 +699,14 @@ public sealed class Ds2SaveWriter : ISaveWriter
                 for (int k = 0; k < 3; k++) { Add(Ds2EquipTable.Right(k), e.RightHand[k]); Add(Ds2EquipTable.Left(k), e.LeftHand[k]); }
                 Add(Ds2EquipTable.Armor(0), e.Head); Add(Ds2EquipTable.Armor(1), e.Chest); Add(Ds2EquipTable.Armor(2), e.Hands); Add(Ds2EquipTable.Armor(3), e.Legs);
                 for (int k = 0; k < 4; k++) Add(Ds2EquipTable.Ring(k), e.Rings[k]);
+                // optional ammo slots (as in the DS3 writer): left null, the slots keep what they hold
+                if (e.Arrows is { Length: > 2 } || e.Bolts is { Length: > 2 }) ctx.Fail($"Equipped: DS2 has 2 arrow and 2 bolt slots, the plan gives {e.Arrows?.Length ?? 0} / {e.Bolts?.Length ?? 0}");
+                for (int k = 0; k < 2; k++) { Add(Ds2EquipTable.Ammo(k), e.Arrows?.ElementAtOrDefault(k)); Add(Ds2EquipTable.Ammo(2 + k), e.Bolts?.ElementAtOrDefault(k)); }
                 foreach (var (s, i) in plannedSlots)
                 {
                     if (i < 0 || i >= items.Count) { ctx.Fail($"Equipped {s.Name}: index {i} is outside Items (0-{items.Count - 1})"); continue; }
                     var it = items[i];
-                    var need = s.Kind switch { Ds2EquipKind.Hand => ItemCategory.Weapon, Ds2EquipKind.Armor => ItemCategory.Armor, _ => ItemCategory.Ring };
+                    var need = s.Kind switch { Ds2EquipKind.Hand => ItemCategory.Weapon, Ds2EquipKind.Armor => ItemCategory.Armor, Ds2EquipKind.Ammo => ItemCategory.Ammo, _ => ItemCategory.Ring };
                     if (it.Cat != need) ctx.Fail($"Equipped {s.Name}: Items[{i}] is {it.Cat} {it.Id}, the slot takes {need}");
                     else if (s.Kind == Ds2EquipKind.Armor && it.Id % 100 != s.Piece) ctx.Fail($"Equipped {s.Name}: armor {it.Id} is not a {s.Name.ToLowerInvariant()} piece (id ends in {it.Id % 100:D2})");
                 }
@@ -827,7 +830,9 @@ public sealed class Ds2SaveWriter : ISaveWriter
             ushort old = tab[s.TablePos];
             ushort idx = old;
             uint id = U32(chr0, s.IdOffset);
-            bool planned = e != null && s.Kind is Ds2EquipKind.Hand or Ds2EquipKind.Armor or Ds2EquipKind.Ring;
+            // ammo slots are planned only when the plan gives that array (arrows: Arrow1-2, bolts: Bolt1-2); a null in it empties the slot
+            bool planned = e != null && (s.Kind is Ds2EquipKind.Hand or Ds2EquipKind.Armor or Ds2EquipKind.Ring
+                || (s.Kind == Ds2EquipKind.Ammo && (s.Piece < 2 ? e.Arrows : e.Bolts) != null));
             if (planned)
             {
                 if (planFor.TryGetValue(s.TablePos, out var r)) { idx = (ushort)r.NewGlobal; id = s.EquipId(r.Id); }
@@ -1213,6 +1218,16 @@ public sealed class Ds2SaveWriter : ISaveWriter
             Check(Ds2EquipTable.Armor(0), e.Head, lo.Head); Check(Ds2EquipTable.Armor(1), e.Chest, lo.Chest);
             Check(Ds2EquipTable.Armor(2), e.Hands, lo.Hands); Check(Ds2EquipTable.Armor(3), e.Legs, lo.Legs);
             for (int k = 0; k < 4; k++) Check(Ds2EquipTable.Ring(k), e.Rings[k], lo.Rings[k]);
+            // ammo (the reader's loadout has no ammo): the id array and the table entry, read straight from the bytes
+            void CheckAmmo(Ds2EquipSlot s, int? i)
+            {
+                uint id = U32(c, s.IdOffset);
+                ushort idx = U16(c, L.EquipIndexTable + 2 * s.TablePos);
+                if (i == null) { if (idx != 0xFFFF || !s.IsEmptyId(id)) ctx.Fail($"re-read: {s.Name} should be empty (index 0x{idx:X}, id {id})"); return; }
+                if ((int)id != items[i.Value].Id || idx != items[i.Value].Rec!.NewGlobal) ctx.Fail($"re-read: {s.Name} holds id {id} / index 0x{idx:X}, planned Items[{i}] ({items[i.Value].Id})");
+            }
+            if (e.Arrows != null) for (int k = 0; k < 2; k++) CheckAmmo(Ds2EquipTable.Ammo(k), e.Arrows.ElementAtOrDefault(k));
+            if (e.Bolts != null) for (int k = 0; k < 2; k++) CheckAmmo(Ds2EquipTable.Ammo(2 + k), e.Bolts.ElementAtOrDefault(k));
         }
         if (ctx.Problems.Count == 0)
             ctx.Checks.Add($"re-read inventory: exactly the planned {items.Count} items (+{want.Count - items.Count} kept gestures); equip index table and gesture shortcuts validate{(e != null ? "; every planned slot holds the planned record" : "")}");

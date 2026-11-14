@@ -619,6 +619,7 @@ public sealed class DsrSaveWriter : ISaveWriter
             }
             if (eq.RightHand.Length > 2 || eq.LeftHand.Length > 2) ctx.Problems.Add($"Equipped: DSR has 2 weapon slots per hand, the plan gives {eq.RightHand.Length} right / {eq.LeftHand.Length} left");
             if (eq.Rings.Length > 2) ctx.Problems.Add($"Equipped: DSR has 2 ring slots, the plan gives {eq.Rings.Length}");
+            if (eq.Arrows is { Length: > 2 } || eq.Bolts is { Length: > 2 }) ctx.Problems.Add($"Equipped: DSR has 2 arrow and 2 bolt slots, the plan gives {eq.Arrows?.Length ?? 0} / {eq.Bolts?.Length ?? 0}");
             if (ctx.Problems.Count > 0) return (null, null);
             bool IsHand(Resolved r) => r.Category == ItemCategory.Weapon;
             var want = new Dictionary<int, int?>
@@ -634,6 +635,10 @@ public sealed class DsrSaveWriter : ISaveWriter
                 [L.SlotRing1] = Check(eq.Rings.ElementAtOrDefault(0), "ring 1", r => r.Category == ItemCategory.Ring, "a ring"),
                 [L.SlotRing2] = Check(eq.Rings.ElementAtOrDefault(1), "ring 2", r => r.Category == ItemCategory.Ring, "a ring"),
             };
+            // ammo slots when the plan gives them (as in the DS3 writer); left null, the slots keep what they hold
+            bool IsAmmo(Resolved r) => r.Category == ItemCategory.Ammo;
+            if (eq.Arrows is { } ar) { want[L.SlotArrow1] = Check(ar.ElementAtOrDefault(0), "arrow 1", IsAmmo, "ammo"); want[L.SlotArrow2] = Check(ar.ElementAtOrDefault(1), "arrow 2", IsAmmo, "ammo"); }
+            if (eq.Bolts is { } bo) { want[L.SlotBolt1] = Check(bo.ElementAtOrDefault(0), "bolt 1", IsAmmo, "ammo"); want[L.SlotBolt2] = Check(bo.ElementAtOrDefault(1), "bolt 2", IsAmmo, "ammo"); }
             if (want[L.SlotRing1] is int a && want[L.SlotRing2] is int b && res.First(x => x.PlanIndex == a).Stored == res.First(x => x.PlanIndex == b).Stored)
                 ctx.Problems.Add("Equipped: the same ring twice; the game does not allow it");
             if (ctx.Problems.Count > 0) return (null, null);

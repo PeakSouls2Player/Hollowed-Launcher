@@ -834,6 +834,8 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
                 Slot(8, eq.Head); Slot(9, eq.Chest); Slot(10, eq.Hands); Slot(11, eq.Legs);
                 if (eq.Rings.ElementAtOrDefault(0) is int r0i) Assert.Equal((uint)plan.Items[r0i].Id, DsrIndep.Record(c1, idx[13]).Id); else Assert.Equal(-1, idx[13]);
                 if (eq.Rings.ElementAtOrDefault(1) is int r1i) Assert.Equal((uint)plan.Items[r1i].Id, DsrIndep.Record(c1, idx[14]).Id); else Assert.Equal(-1, idx[14]);
+                if (eq.Arrows != null) { Slot(4, eq.Arrows.ElementAtOrDefault(0)); Slot(6, eq.Arrows.ElementAtOrDefault(1)); } // ammo: arrows 4/6, bolts 5/7
+                if (eq.Bolts != null) { Slot(5, eq.Bolts.ElementAtOrDefault(0)); Slot(7, eq.Bolts.ElementAtOrDefault(1)); }
             }
             // an empty hand that pointed at a Fists record keeps that record (no reshuffle of placeholders)
             var i0 = DsrIndep.Idx(c0); var i1 = DsrIndep.Idx(c1);
@@ -963,7 +965,10 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
         }
         var rings = Enumerable.Range(0, items.Count).Where(i => items[i].Category == ItemCategory.Ring).GroupBy(i => items[i].Id).Select(g => g.First()).OrderBy(_ => rng.Next()).ToList();
         int? Rg(int n) => n < rings.Count && rng.Next(3) > 0 ? rings[n] : null;
-        return plan with { Equipped = new PlannedLoadout([W(0), W(1)], [W(2), W(3)], A(0), A(1), A(2), A(3), [Rg(0), Rg(1)]) };
+        var ammo = Enumerable.Range(0, items.Count).Where(i => items[i].Category == ItemCategory.Ammo).OrderBy(_ => rng.Next()).ToList();
+        int? Am(int n) => n < ammo.Count && rng.Next(3) > 0 ? ammo[n] : null;
+        bool keepAmmo = rng.Next(3) == 0; // null arrays: the slots keep what they hold
+        return plan with { Equipped = new PlannedLoadout([W(0), W(1)], [W(2), W(3)], A(0), A(1), A(2), A(3), [Rg(0), Rg(1)], keepAmmo ? null : [Am(0), Am(1)], keepAmmo ? null : [Am(2), Am(3)]) };
     }
 
     // ------------------------------------------------------------------ add-only plans vs DSRSave's addItem
@@ -1230,6 +1235,8 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
             }
             int ammo = held.FindIndex(h => h.Category == ItemCategory.Ammo);
             if (ammo >= 0) cases.Add(("ammo in a hand", P with { Items = held, Equipped = lo with { RightHand = [ammo, null] } }));
+            if (wpn >= 0) cases.Add(("weapon in an arrow slot", P with { Items = held, Equipped = lo with { Arrows = [wpn] } }));
+            cases.Add(("3 bolts", P with { Items = held, Equipped = lo with { Bolts = [null, null, null] } }));
             foreach (var (what, plan) in cases)
             {
                 string o = what == "output = input" ? path : Out("bad");
