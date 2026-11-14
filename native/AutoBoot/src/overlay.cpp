@@ -17,6 +17,7 @@
 #include <string>
 
 #include "attune_page.h"
+#include "attune_range.h"
 #include "codex_item.h"
 #include "codex_link.h"
 #include "codex_npc.h"
@@ -2696,6 +2697,7 @@ DWORD WINAPI Run(LPVOID) {
         if (!g_inWorld && state.PlayerLoaded() == Tri::Yes) {
             g_inWorld = true;
             Log("overlay: player in the world; %s", g_config.enabled ? "panel ready" : "HUD only (minimap / performance)");
+            attune_range::Configure(g_game);  // [attune] menu_range: Attune Magic lists the ports' rows (overlay on or off)
             if (g_config.enabled) {
                 std::string gateLog;
                 gamegate::Install(gateLog);
