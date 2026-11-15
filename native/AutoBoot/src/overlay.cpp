@@ -2450,6 +2450,22 @@ static DWORD WINAPI InvSearchSelfTest(LPVOID) {
             Sleep(400);
             t.TakeShot("is-20-equip");
             invsearch::TestView v;
+            // [inv_search] dsr_list_dump = 1 (dscboot-local.ini): the list object's first bytes while it is open and after it closed, as
+            // files beside the report, to find what tells the two apart.
+            static uintptr_t dumpObject = 0;
+            auto dump = [&](const wchar_t* name) {
+                if (!GetPrivateProfileIntW(L"inv_search", L"dsr_list_dump", 0, SiblingPath(L"dscboot-local.ini").c_str()) || !dumpObject) return;
+                std::vector<uint8_t> bytes(0x600);
+                if (!SafeRead(reinterpret_cast<void*>(dumpObject), bytes.data(), bytes.size())) return;
+                FILE* f = _wfopen(SiblingPath((std::wstring(L"selftest/") + name).c_str()).c_str(), L"wb");
+                if (!f) return;
+                fwrite(bytes.data(), 1, bytes.size(), f);
+                fclose(f);
+            };
+            if (invsearch::TestReadList(v)) dumpObject = v.menu;
+            dump(L"dsr-list-open1.bin");
+            Sleep(900);
+            dump(L"dsr-list-open2.bin");
             std::string want;
             int at = -1;
             if (invsearch::TestReadList(v))
@@ -2474,11 +2490,18 @@ static DWORD WINAPI InvSearchSelfTest(LPVOID) {
                       "the choice ends (jump and equip press)");
                 t.Report("jump: %s", invsearch::TestState().lastJump.c_str());
                 // The game goes back to the Equipment page with the item in the slot (the shot shows it). DSR keeps
-                // calling the list's object under that page (run4, 2026-11-15: "item menu closed" came only with Q), so
-                // the search entry stays up there; reported, not judged.
+                // calling the list's object under that page (run4, 2026-11-15); codex_item tells by its shown word that
+                // the list is closed, so the search entry must be gone here and back when the slot's list opens again.
                 Sleep(1500);
-                t.Report("after the equip: the search entry %s", plateUp() ? "still shows (DSR keeps the list alive under the page)" : "is gone");
+                dump(L"dsr-list-closed1.bin");
+                Sleep(900);
+                dump(L"dsr-list-closed2.bin");
+                check(!plateUp(), "back on the Equipment page: no search entry (the list is closed)");
                 t.TakeShot("is-21-equipped");
+                press(0, 'E');
+                check(WaitUntil(plateUp, 4000), "the slot's list opened again: the search entry is back");
+                Sleep(400);
+                t.TakeShot("is-22-reopened");
             }
         }
     }

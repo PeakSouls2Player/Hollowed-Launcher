@@ -85,6 +85,29 @@ bool DsrStatics(ULONGLONG now) {
     return true;
 }
 
+// An Equipment list (not the Inventory) that is still up: DSR keeps the list's object alive, and called, under the
+// Equipment page after an item was picked from it, with its "shown" word cleared (int [list+0x17c]: 1 while the list is
+// on screen, 0 once it closed; nativeui run5, 2026-11-15, the object's bytes open and closed). The Inventory is a page of
+// its own and is not judged by it.
+bool DsrListShown(uintptr_t list, const char* cls) {
+    if (!cls || !strstr(cls, "EquipList")) return true;
+    int32_t shown = 0;
+    return ReadI32(list + 0x17c, shown) && shown != 0;
+}
+
+// The live DSR item menu, if one is on screen.
+uintptr_t DsrMenu(ULONGLONG now, const char*& cls) {
+    for (const char* name : kDsrMenus) {
+        uintptr_t menu = entry::ActiveObject(name, now);
+        if (menu && DsrListShown(menu, name)) {
+            cls = name;
+            return menu;
+        }
+    }
+    cls = nullptr;
+    return 0;
+}
+
 // The highlighted row's item id, or why there is none.
 const char* DsrHighlighted(uintptr_t list, int& row, int& slot, uint32_t& id) {
     int32_t top = 0, cursor = 0, index = -1, count = 0, split = 0;
@@ -121,13 +144,8 @@ void DsrTick(GameId game, ULONGLONG now) {
     static uint32_t lastId = 0xFFFFFFFF;
     static int lastRow = -2;
     if (!DsrStatics(now)) return;
-    uintptr_t menu = 0;
     const char* cls = nullptr;
-    for (const char* name : kDsrMenus)
-        if ((menu = entry::ActiveObject(name, now)) != 0) {
-            cls = name;
-            break;
-        }
+    uintptr_t menu = DsrMenu(now, cls);
     if (menu != lastMenu) {
         if (menu) Log("codex link: item menu %s at %p", cls, reinterpret_cast<void*>(menu));
         else Log("codex link: item menu closed");
@@ -472,11 +490,7 @@ bool ReadList(GameId game, ULONGLONG now, ItemList& out, bool full) {
     }
     if (game == GameId::Dsr) {
         if (!DsrStatics(now)) return false;
-        for (const char* name : kDsrMenus)
-            if ((out.menu = entry::ActiveObject(name, now)) != 0) {
-                out.cls = name;
-                break;
-            }
+        out.menu = DsrMenu(now, out.cls);
         return out.menu && DsrList(out.menu, out, full);
     }
     if (game == GameId::Ds2) {
