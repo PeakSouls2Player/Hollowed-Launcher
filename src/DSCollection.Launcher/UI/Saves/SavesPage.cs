@@ -124,7 +124,7 @@ public partial class SavesPage : Control
         _plans.Clear();
         var all = _points.List();
         var shown = _filter is Game g ? all.Where(p => p.Game == g).ToList() : all.ToList();
-        _count.Text = all.Count == 1 ? "1 kept" : $"{all.Count} kept";
+        _count.Text = all.Count == 0 ? "None yet" : all.Count == 1 ? "1 kept" : $"{all.Count} kept";
         int pinned = all.Count(p => p.Pinned);
         if (pinned > 0) _count.Text += $"  ·  {pinned} forever";
         Task.Run(_points.StorageBytes).ContinueWith(t => Callable.From(() =>
@@ -139,7 +139,7 @@ public partial class SavesPage : Control
         if (shown.Count == 0)
         {
             var none = Ui.Label(all.Count == 0
-                ? "No restore points yet. The first one is made the next time you travel to a world from the launcher."
+                ? "The first one is made the next time you travel to a world from the launcher."
                 : "No restore points for this world yet.", "DimLabel");
             none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _list.AddChild(none);

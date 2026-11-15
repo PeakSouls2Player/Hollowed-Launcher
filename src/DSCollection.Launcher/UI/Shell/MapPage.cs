@@ -694,7 +694,48 @@ public partial class MapPage : Control
             QueueRedraw();
         }
 
-        Vector2 At(MapNode n) => new(Pad + n.X / 100f * (Size.X - Pad * 2 - LabelRoom), Pad + n.Y / 100f * (Size.Y - Pad * 2));
+        /// <summary>
+        /// Where an area sits: the table's 0-100 layout stretched to fill the canvas (the worlds use only part of that
+        /// range, which packed Drangleic's 36 areas into two thirds of the height, names on top of each other).
+        /// </summary>
+        Vector2 At(MapNode n)
+        {
+            var nodes = _page.View?.Nodes;
+            float minX = 0, maxX = 100, minY = 0, maxY = 100;
+            if (nodes is { Count: > 1 })
+            {
+                minX = nodes.Min(m => m.X); maxX = nodes.Max(m => m.X);
+                minY = nodes.Min(m => m.Y); maxY = nodes.Max(m => m.Y);
+            }
+            float fx = maxX > minX ? (n.X - minX) / (maxX - minX) : 0.5f, fy = maxY > minY ? (n.Y - minY) / (maxY - minY) : 0.5f;
+            return new(Pad + fx * (Size.X - Pad * 2 - LabelRoom), PadTop + fy * (Size.Y - PadTop - PadBottom));
+        }
+
+        const float PadTop = 36, PadBottom = 44;
+
+        /// <summary>
+        /// Which areas carry their name on the left of the node: those whose name on the right would run into another
+        /// node or a name already placed, when the left side is free. Placed in table order, so the result is stable.
+        /// </summary>
+        HashSet<string> LeftLabels(IReadOnlyList<MapNode> nodes, Font font)
+        {
+            var left = new HashSet<string>();
+            var taken = nodes.Select(n => new Rect2(At(n) - new Vector2(Radius + 6, Radius + 4), new Vector2(Radius * 2 + 12, Radius * 2 + 16))).ToList();
+            Rect2 Right(int k) { var q = At(nodes[k]); return new Rect2(q.X + Radius + 6, q.Y - 12, font.GetStringSize(nodes[k].Area, fontSize: 16).X + 26, 36); }
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var p = At(nodes[i]);
+                float w = font.GetStringSize(nodes[i].Area, fontSize: 16).X + 26;
+                var right = Right(i);
+                var other = new Rect2(p.X - Radius - 6 - w, p.Y - 12, w, 36);
+                bool Hits(Rect2 r) => taken.Where((_, k) => k != i).Any(t => t.Intersects(r));
+                // The left side must also be clear of the names still to be placed (on their right, as most stay).
+                bool goLeft = Hits(right) && other.Position.X > 4 && !Hits(other) && !Enumerable.Range(i + 1, nodes.Count - i - 1).Any(k => Right(k).Intersects(other));
+                if (goLeft) left.Add(nodes[i].Area);
+                taken.Add(goLeft ? other : right);
+            }
+            return left;
+        }
 
         MapNode? NodeAt(Vector2 p) =>
             _page.View?.Nodes.Select(n => (n, d: At(n).DistanceTo(p))).Where(x => x.d < 22).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
@@ -759,6 +800,7 @@ public partial class MapPage : Control
             }
 
             var font = LauncherTheme.Serif;
+            var leftLabels = LeftLabels(view.Nodes, font);
             var display = LauncherTheme.Display;
             foreach (var n in view.Nodes)
             {
@@ -790,16 +832,19 @@ public partial class MapPage : Control
                 _page.DrawAreaPins(this, n, p, Radius);
 
                 var nameColour = selected || hovered ? LauncherTheme.Bone : n.Reached ? LauncherTheme.Text : new Color(LauncherTheme.TextDim, 0.85f);
-                DrawString(font, p + new Vector2(Radius + 8, 5), n.Area, fontSize: 16, modulate: nameColour);
                 float w = font.GetStringSize(n.Area, fontSize: 16).X;
-                DrawString(display, p + new Vector2(Radius + 14 + w, 5), TierStyle.Numeral(n.EffectiveTier), fontSize: 11, modulate: new Color(colour, 0.9f));
+                string numeral = TierStyle.Numeral(n.EffectiveTier);
+                bool onLeft = leftLabels.Contains(n.Area);
+                float nameX = onLeft ? -(Radius + 8) - display.GetStringSize(numeral, fontSize: 11).X - 6 - w : Radius + 8;
+                DrawString(font, p + new Vector2(nameX, 5), n.Area, fontSize: 16, modulate: nameColour);
+                DrawString(display, p + new Vector2(nameX + w + 6, 5), numeral, fontSize: 11, modulate: new Color(colour, 0.9f));
                 // The checklist: what is left here, or done, on a dark tab so routes and marks under it do not cross it.
                 int left = n.BossesLeft + n.BonfiresLeft;
                 if (n.Done || left > 0)
                 {
                     string tag = n.Done ? "DONE" : $"{left} LEFT";
-                    var at = p + new Vector2(Radius + 8, 21);
                     var tsz = display.GetStringSize(tag, fontSize: 11);
+                    var at = p + new Vector2(onLeft ? -(Radius + 8) - tsz.X : Radius + 8, 21);
                     DrawRect(new Rect2(at + new Vector2(-4, -tsz.Y + 2), tsz + new Vector2(8, 3)), new Color(LauncherTheme.Background, 0.85f));
                     DrawString(display, at, tag, fontSize: 11,
                         modulate: n.Done ? LauncherTheme.Accent : new Color(LauncherTheme.Bone, n.Reached ? 0.85f : 0.6f));

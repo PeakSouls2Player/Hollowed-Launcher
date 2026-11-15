@@ -1093,7 +1093,7 @@ public partial class MerchantsPage : Control
             title.OffsetTop = narrow ? 0 : 34;  // wide, under the stage's "drag to turn" hint
             _stage.OffsetTop = narrow ? title.Size.Y + 6 : 0;
             _stage.OffsetBottom = narrow ? -(foot.Size.Y + 8) : 0;
-            _stage.StatusLift = narrow ? 0 : foot.Size.Y + 8;   // the stage's caption sits above the shelves and button
+            _stage.StatusInCorner = !narrow;   // wide: a label in the corner, right of the button and under the shelves
         }
         root.Resized += Fit;
         title.Resized += Fit;

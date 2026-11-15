@@ -49,6 +49,7 @@ public partial class NavBar : Control
     readonly List<Button> _subButtons = [];
     readonly List<Control> _shoulderGlyphs = [];
     ColorRect _thread = null!;
+    Tween? _threadTween;
     Control _row = null!;
     Control _whoBox = null!, _bar = null!;
     HBoxContainer _subRow = null!;
@@ -220,9 +221,13 @@ public partial class NavBar : Control
             // A group opens on the page last shown in it.
             b.Pressed += () => PageChosen?.Invoke(_lastInGroup.TryGetValue(group, out int last) && Enterable(last) ? last : PagesIn(group).Where(Enterable).DefaultIfEmpty(PagesIn(group)[0]).First());
             _buttons.Add(b);
+            // The thread follows its tab whenever the bar lays out again (Home and Online leaving over a game, the chips arriving).
+            b.ItemRectChanged += () => { if (_thread != null && _current >= 0 && _buttons.IndexOf(b) == _groups.IndexOf(GroupOf(_pages[_current]))) { _threadTween?.Kill(); PlaceThread(false); } };
             row.AddChild(b);
         }
         bar.AddChild(row);
+        // The whole row slides when the bar's sides change width (the Back to game chips): the thread goes with it.
+        row.ItemRectChanged += () => { if (_thread != null && _current >= 0) { _threadTween?.Kill(); PlaceThread(false); } };
         bar.AddChild(Ui.Margin(Shoulder(Pad.PadButton.RB), 22, 0, 0, 0));
         bar.AddChild(Ui.Spacer());
 
@@ -507,7 +512,7 @@ public partial class NavBar : Control
             _thread.Size = size;
             return;
         }
-        var t = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        var t = _threadTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         t.TweenProperty(_thread, "position", pos, Accessibility.Seconds(0.35f));
         t.TweenProperty(_thread, "size", size, Accessibility.Seconds(0.35f));
     }
