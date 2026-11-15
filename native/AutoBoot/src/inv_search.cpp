@@ -819,6 +819,7 @@ void DrawPage(ImFont* body) {
     v.selected = g_selected;
     v.firstShown = &g_firstShown;
     v.caret = ((GetTickCount64() - g_openedAt) / 530) % 2 == 0;
+    v.equips = EquipList();
     nativeui::DrawSearchPage(ImGui::GetForegroundDrawList(), v, body);
 }
 

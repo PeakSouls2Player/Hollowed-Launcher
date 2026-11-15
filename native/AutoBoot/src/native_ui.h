@@ -80,6 +80,7 @@ struct SearchView {
     int selected = 0;
     int* firstShown = nullptr;  // the first result row shown (kept by the caller, moved here to keep selected in view)
     bool caret = true;
+    bool equips = false;  // the list is an equipment slot's: choosing a result equips it (the guide says so)
 };
 void DrawSearchPage(ImDrawList* dl, const SearchView& v, ImFont* fallback);
 

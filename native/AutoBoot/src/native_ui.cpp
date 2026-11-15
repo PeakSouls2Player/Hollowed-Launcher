@@ -268,7 +268,7 @@ void DrawSearchPage(ImDrawList* dl, const SearchView& v, ImFont* fallback) {
     float tx = f0.x + lh * 0.4f;
     const float ty = (f0.y + f1.y) * 0.5f;
     if (v.query.empty()) {
-        Text(dl, pen, rowSize, ImVec2(tx, ty), Fade(dim, 0.85f), pad ? "Enter a name with the letters below" : "Enter an item's name");
+        Text(dl, pen, rowSize, ImVec2(tx, ty), Fade(dim, 0.85f), pad ? "Enter a name with the letters below" : v.equips ? "Enter the name of an item to equip" : "Enter an item's name");
     } else {
         float qw = TextWidth(pen, rowSize, v.query.c_str());
         if (v.replaceOnType) dl->AddRectFilled(ImVec2(tx - 2 * k, ty - lh * 0.42f), ImVec2(tx + qw + 2 * k, ty + lh * 0.42f), Fade(accent, 0.45f));
@@ -351,10 +351,12 @@ void DrawSearchPage(ImDrawList* dl, const SearchView& v, ImFont* fallback) {
     static const Prompt kSelect{"ok", "A", "key_enter", "Enter", "Select"}, kBack{"cancel", "B", "key_esc", "Esc", "Back"},
         kType{"ok", "A", nullptr, "", "Enter letter"}, kDelete{"x", "X", nullptr, "", "Delete"}, kResults{"y", "Y", nullptr, "", "Results"},
         kLetters{"y", "Y", nullptr, "", "Letters"};
+    static const Prompt kEquip{"ok", "A", "key_enter", "Enter", "Equip"};
+    const Prompt* choose = v.equips ? &kEquip : &kSelect;
     const Prompt* guide[4];
     int guides = 0;
     if (!pad) {
-        guide[guides++] = &kSelect;
+        guide[guides++] = choose;
         guide[guides++] = &kBack;
     } else if (v.boardFocus) {
         guide[guides++] = &kType;
@@ -362,7 +364,7 @@ void DrawSearchPage(ImDrawList* dl, const SearchView& v, ImFont* fallback) {
         guide[guides++] = &kResults;
         guide[guides++] = &kBack;
     } else {
-        guide[guides++] = &kSelect;
+        guide[guides++] = choose;
         guide[guides++] = &kLetters;
         guide[guides++] = &kDelete;
     }
