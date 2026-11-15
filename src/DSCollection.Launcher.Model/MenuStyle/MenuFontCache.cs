@@ -184,7 +184,10 @@ public static class MenuFontCache
             string path = Path.Combine(outDir, FileName);
             if (!File.Exists(path)) return false;
             using var r = new StreamReader(path);
-            return r.ReadLine() == Inv($"{FormatName}\t{FormatVersion}\t{stamp}");
+            if (r.ReadLine() != Inv($"{FormatName}\t{FormatVersion}\t{stamp}")) return false;
+            // Every page it names must still be there.
+            string[] font = (r.ReadLine() ?? "").Split('\t');
+            return font.Length >= 3 && font[0] == "font" && font[2].Split(',').All(p => File.Exists(Path.Combine(outDir, p)));
         }
         catch (IOException) { return false; }
     }

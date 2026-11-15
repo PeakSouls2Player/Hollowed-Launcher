@@ -9,6 +9,7 @@
 #include "entry_plate.h"
 #include "game_font.h"
 #include "inv_search_model.h"
+#include "log.h"
 #include "menu_style.h"
 
 namespace autoboot {
@@ -385,20 +386,24 @@ namespace autoboot {
 namespace nativeui {
 
 void Play(GameId game, Sound sound) {
-    if (game != GameId::Ds3) return;
-    // <data>\cache\menu-style -> <data>\themes\common
-    static std::wstring folder;
-    static bool looked = false;
-    if (!looked) {
-        looked = true;
-        std::wstring root = menu_style::Root();
-        size_t cut = root.find(L"\cache\menu-style");
-        if (cut != std::wstring::npos) folder = root.substr(0, cut) + L"\themes\common\\";
+    // <menu_style_dir>/<game>/snd_move.wav, snd_decide.wav, snd_back.wav (MenuSoundCache); looked up once per sound.
+    static std::wstring files[3][3];
+    static bool looked[3][3] = {};
+    const int g = game == GameId::Dsr ? 0 : game == GameId::Ds2 ? 1 : game == GameId::Ds3 ? 2 : -1;
+    const int s = sound == Sound::Move ? 0 : sound == Sound::Decide ? 1 : 2;
+    if (g < 0) return;
+    if (!looked[g][s]) {
+        looked[g][s] = true;
+        const std::wstring& root = menu_style::Root();
+        if (!root.empty()) {
+            static const wchar_t* kNames[3] = {L"snd_move.wav", L"snd_decide.wav", L"snd_back.wav"};
+            std::wstring file = root + L"/" + (g == 0 ? L"dsr" : g == 1 ? L"ds2" : L"ds3") + L"/" + kNames[s];
+            if (GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES) files[g][s] = file;
+            Log("native_ui: sound %ls: %s", kNames[s], files[g][s].empty() ? "not in the cache (silent)" : "from the cache");
+        }
     }
-    if (folder.empty()) return;
-    std::wstring file = folder + (sound == Sound::Decide ? L"ui_confirm.wav" : L"ui_move.wav");
-    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) return;
-    PlaySoundW(file.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+    if (files[g][s].empty()) return;
+    PlaySoundW(files[g][s].c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
 }
 
 }  // namespace nativeui

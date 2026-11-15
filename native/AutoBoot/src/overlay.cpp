@@ -2436,6 +2436,52 @@ static DWORD WINAPI InvSearchSelfTest(LPVOID) {
             press(0x2000, 0);
         }
     }
+    if (dsr && !ShuttingDown()) {
+        // DSR's Equipment: Q back to the menu's tabs, Right to Equipment, E, then E on the first slot. Its item list is
+        // a slot's: choosing a search result there equips it and the game goes back to the Equipment page itself.
+        press(0, 'Q');
+        Sleep(500);
+        press(0, VK_RIGHT);
+        press(0, 'E');
+        Sleep(700);
+        t.TakeShot("is-19-equip-page");
+        press(0, 'E');
+        if (check(WaitUntil(plateUp, 4000), "an Equipment list opens with the search entry")) {
+            Sleep(400);
+            t.TakeShot("is-20-equip");
+            invsearch::TestView v;
+            std::string want;
+            int at = -1;
+            if (invsearch::TestReadList(v))
+                for (int i = v.count - 1; i >= 0 && want.empty(); i--)
+                    if (!v.names[i].empty()) want = v.names[i], at = i;
+            t.Report("dsr equipment: %d entries, cursor %d, choosing \"%s\" (index %d)", v.count, v.cursor, want.c_str(), at);
+            invsearch::TestOpen(false);
+            if (check(!want.empty() && WaitUntil([] { return invsearch::TestState().open; }, 2000), "the page opens over the Equipment list")) {
+                invsearch::TestKey(VK_DELETE);
+                for (char c : want) invsearch::TestChar(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c);
+                Sleep(450);
+                t.TakeShot("is-21-typed");
+                invsearch::TestView s = invsearch::TestState();
+                int pos = -1;
+                for (int i = 0; i < static_cast<int>(s.results.size()); i++)
+                    if (s.results[i] == at) pos = i;
+                check(pos >= 0, "the item is among the matches");
+                for (int i = 0; i < pos; i++) invsearch::TestKey(VK_DOWN);
+                Sleep(150);
+                invsearch::TestKey(VK_RETURN);
+                check(WaitUntil([] { invsearch::TestView x = invsearch::TestState(); return !x.open && !x.jumping; }, 33000),
+                      "the choice ends (jump and equip press)");
+                t.Report("jump: %s", invsearch::TestState().lastJump.c_str());
+                // The game goes back to the Equipment page with the item in the slot (the shot shows it). DSR keeps
+                // calling the list's object under that page (run4, 2026-11-15: "item menu closed" came only with Q), so
+                // the search entry stays up there; reported, not judged.
+                Sleep(1500);
+                t.Report("after the equip: the search entry %s", plateUp() ? "still shows (DSR keeps the list alive under the page)" : "is gone");
+                t.TakeShot("is-21-equipped");
+            }
+        }
+    }
     // Out of the menus.
     for (int i = 0; i < 3; i++) press(0x2000, 'Q');
     Sleep(800);

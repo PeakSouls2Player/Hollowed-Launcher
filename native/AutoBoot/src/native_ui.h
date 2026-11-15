@@ -92,9 +92,9 @@ void DrawSearchPage(ImDrawList* dl, const SearchView& v, ImFont* fallback);
 namespace autoboot {
 namespace nativeui {
 
-// The game's own menu sounds for the search page, where the launcher has them from the player's install: DS3's
-// cursor and decide sounds (themes\common\ui_move.wav, ui_confirm.wav beside the menu style cache; MenuSoundImporter).
-// The other games stay silent: a sound of another game would be worse than none.
+// The game's own menu sounds for the search page (cursor, decide, cancel), where the launcher has them from the
+// player's install: snd_move.wav, snd_decide.wav, snd_back.wav in the game's menu style cache folder (MenuSoundCache).
+// A game without them stays silent: a sound of another game would be worse than none.
 enum class Sound { Move, Decide, Back };
 void Play(GameId game, Sound sound);
 

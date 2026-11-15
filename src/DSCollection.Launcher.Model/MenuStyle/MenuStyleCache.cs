@@ -99,8 +99,9 @@ public static class MenuStyleCache
             Metrics = style.Metrics,
         };
         // Old sprites of an earlier version go, so dscboot never mixes two.
+        // (The font's pages, font-N.dds, are MenuFontCache's and stay.)
         foreach (var old in Directory.GetFiles(outDir, "*.dds"))
-            if (!sprites.Values.Any(s => s.File.Equals(Path.GetFileName(old), StringComparison.OrdinalIgnoreCase))) System.IO.File.Delete(old);
+            if (!Path.GetFileName(old).StartsWith("font-", StringComparison.OrdinalIgnoreCase) && !sprites.Values.Any(s => s.File.Equals(Path.GetFileName(old), StringComparison.OrdinalIgnoreCase))) System.IO.File.Delete(old);
         // style.ini first: style.json is the "done" mark Load and the next Build look for.
         string ini = Path.Combine(outDir, "style.ini");
         System.IO.File.WriteAllText(ini + ".tmp", ToIni(result));
