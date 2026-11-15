@@ -1,0 +1,25 @@
+# Bonfires data/difficulty/bonfires.tsv does not list, with the area the in-game minimap names near them (MinimapLabels -> maps\<game>\labels.txt). bonfire = the atlas id (DSR: the bonfire object's entity id + 1000, as atlas.json lists it). DSR's bonfires.tsv holds only the 21 the warp menu lists; these are the rest, placed by map and position in Michael's atlas (2026-11-15) against the wiki's area bonfire lists (https://darksouls.wiki.fextralife.com/Bonfires). The area is all the minimap shows for them.
+game	bonfire	area
+DSR	1812960	Undead Asylum
+DSR	1812961	Undead Asylum
+DSR	1012962	Undead Burg
+DSR	1402961	Blighttown
+DSR	1402962	Blighttown
+DSR	1202961	Darkroot Garden
+DSR	1502961	Sen's Fortress
+DSR	1512960	Anor Londo
+DSR	1602961	New Londo Ruins
+DSR	1322961	Ash Lake
+DSR	1322962	The Great Hollow
+DSR	1412961	Demon Ruins
+DSR	1412962	Demon Ruins
+DSR	1412963	Demon Ruins
+DSR	1412964	Demon Ruins
+DSR	1412960	Lost Izalith
+DSR	1412950	Lost Izalith
+DSR	1302961	The Catacombs
+DSR	1302962	The Catacombs
+DSR	1312950	Tomb of the Giants
+DSR	1702961	Duke's Archives
+DSR	1702962	Duke's Archives
+DSR	1802950	Kiln of the First Flame

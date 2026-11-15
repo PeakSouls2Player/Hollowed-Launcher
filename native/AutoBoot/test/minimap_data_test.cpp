@@ -163,6 +163,28 @@ int main() {
     CHECK(off.insetX == 0 && off.insetY == 0 && off.OffsetY(1080) == 24);
     CHECK(ParseStyle({{"game", "unknown"}, {"corner", "bottom_left"}}).insetX == 0);
     CHECK(ParseStyle({{"corner", "top_left"}}).insetY == 0);  // no game given
+
+    // Place names (labels.txt, the launcher's MinimapLabels).
+    PlaceLabels pl = ParsePlaceLabels(
+        "# comment\r\n"
+        "area\tm40_00_00_00\tFirelink Shrine & Cemetery of Ash\t1\r\n"
+        "area\tm18_01_00_00\tUndead Asylum\t0\n"
+        "area\tm30_00_00_00\tHigh Wall of Lothric\t0\n"
+        "bonfire\tm40_00_00_00\t104.78\t-49.67\t507.24\tCemetery of Ash\tCemetery of Ash\n"
+        "bonfire\tm40_00_00_00\t142.66\t-68.9\t594.84\t\tCemetery of Ash\n"
+        "bonfire\tm40_00_00_00\t271.15\t-56.33\t605.75\tFirelink Shrine\tFirelink Shrine\n"
+        "bonfire\tm30_00_00_00\t-88.9\t-48.58\t428.88\t\tConsumed King's Garden\n"
+        "bonfire\tm30_00_00_00\t-19.24\t41.21\t-14.78\tHigh Wall of Lothric\tHigh Wall of Lothric\n"
+        "bonfire\tm18_01_00_00\tbad\t1\t2\tX\tY\n");
+    CHECK(pl.areas.size() == 3 && pl.bonfires.size() == 5);
+    CHECK(PlaceName(pl, "m40_00_00_00", 270, -56, 600) == "Firelink Shrine");        // at a named bonfire
+    CHECK(PlaceName(pl, "m40_00_00_00", 140, -68, 590) == "Cemetery of Ash");        // a boss bonfire: its area
+    CHECK(PlaceName(pl, "m40_00_00_00", 250, -56, 700) == "Firelink Shrine");        // far, split block: nearest's area
+    CHECK(PlaceName(pl, "m30_00_00_00", -80, -48, 300) == "High Wall of Lothric");   // far, one-area block: the block
+    CHECK(PlaceName(pl, "m30_00_00_00", -85, -48, 420) == "Consumed King's Garden"); // near an area-only bonfire
+    CHECK(PlaceName(pl, "m18_01_00_00", 0, 0, 0) == "Undead Asylum");                // no usable bonfire
+    CHECK(PlaceName(pl, "m99_00_00_00", 0, 0, 0).empty());
+    CHECK(PlaceName(pl, "", 0, 0, 0).empty());
     if (g_failed) return 1;
     printf("minimap data: all checks passed\n");
     return 0;

@@ -48,6 +48,33 @@ std::string MapIdFromDecimal(int id);
 std::string MapIdFromPacked(uint32_t id);
 
 // ---------------------------------------------------------------------------------------------
+// Place names under the minimap, from labels.txt next to the block maps (the launcher's
+// MinimapLabels writes it at every boot from the atlas and its data files). Tab separated:
+//   area <mapid> <label> <split>          split 1 = the block holds several areas
+//   bonfire <mapid> <x> <y> <z> <name> <area>   game coordinates; name may be empty
+struct LabelBonfire {
+    std::string mapId;
+    float x = 0, y = 0, z = 0;
+    std::string name, area;
+};
+
+struct PlaceLabels {
+    std::map<std::string, std::pair<std::string, bool>> areas;  // mapid -> (label, split)
+    std::vector<LabelBonfire> bonfires;
+    bool Empty() const { return areas.empty() && bonfires.empty(); }
+};
+
+PlaceLabels ParsePlaceLabels(const std::string& text);
+
+// Within this many metres of a bonfire the label is that bonfire's name.
+constexpr float kBonfireLabelRadius = 40.0f;
+
+// What to call where the player stands in block mapId: the nearest bonfire of that block when
+// it is within kBonfireLabelRadius and has a name; otherwise, in a block holding several areas,
+// the nearest bonfire's area; otherwise the block's own label. "" when labels know nothing of the block.
+std::string PlaceName(const PlaceLabels& labels, const std::string& mapId, float x, float y, float z);
+
+// ---------------------------------------------------------------------------------------------
 // The minimap's look, from the [minimap] keys the launcher writes (Settings, Minimap; Core's
 // MinimapSettings). Defaults are the look it had before these keys existed; a missing or bad
 // value falls back to its default, numbers are clamped.

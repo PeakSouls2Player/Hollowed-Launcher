@@ -427,6 +427,9 @@ public sealed class GameBooter
         // DSR attune page: the spell names ship the same way (without them the page shows "Spell <id>")
         var names = Path.Combine(Path.GetDirectoryName(_dllSource) ?? ".", SpellNames);
         if (settings.DsrAttune && File.Exists(names)) File.Copy(names, Path.Combine(_workDir, SpellNames), overwrite: true);
+        // The minimap's place names (maps\<game>\labels.txt) from the atlas drawn on this PC; skipped without one.
+        Maps.MinimapLabels.TryWrite(game, Path.Combine(Maps.MinimapLabels.MapsRoot, game.ToString().ToLowerInvariant()),
+            AppContext.BaseDirectory, Directory.GetCurrentDirectory(), Path.GetDirectoryName(Path.GetFullPath(_dllSource)));
         return dll;
     }
 

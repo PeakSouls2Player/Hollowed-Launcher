@@ -88,6 +88,66 @@ std::string MapIdFromPacked(uint32_t id) {
     return buf;
 }
 
+static std::vector<std::string> SplitTabs(const std::string& line) {
+    std::vector<std::string> out;
+    size_t start = 0;
+    for (;;) {
+        size_t tab = line.find('\t', start);
+        out.push_back(line.substr(start, tab == std::string::npos ? std::string::npos : tab - start));
+        if (tab == std::string::npos) return out;
+        start = tab + 1;
+    }
+}
+
+static bool ParseFloat(const std::string& s, float& out) {
+    if (s.empty()) return false;
+    char* end = nullptr;
+    out = std::strtof(s.c_str(), &end);
+    return end && *end == 0 && std::isfinite(out);
+}
+
+PlaceLabels ParsePlaceLabels(const std::string& text) {
+    PlaceLabels labels;
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        auto f = SplitTabs(line);
+        if (f[0] == "area" && f.size() >= 3 && !f[1].empty() && !f[2].empty()) {
+            labels.areas[f[1]] = {f[2], f.size() >= 4 && f[3] == "1"};
+        } else if (f[0] == "bonfire" && f.size() >= 7 && !f[1].empty()) {
+            LabelBonfire b;
+            b.mapId = f[1];
+            if (!ParseFloat(f[2], b.x) || !ParseFloat(f[3], b.y) || !ParseFloat(f[4], b.z)) continue;
+            b.name = f[5];
+            b.area = f[6];
+            if (!b.name.empty() || !b.area.empty()) labels.bonfires.push_back(b);
+        }
+    }
+    return labels;
+}
+
+std::string PlaceName(const PlaceLabels& labels, const std::string& mapId, float x, float y, float z) {
+    if (mapId.empty()) return {};
+    const LabelBonfire* nearest = nullptr;
+    float best = 0;
+    for (const LabelBonfire& b : labels.bonfires) {
+        if (b.mapId != mapId) continue;
+        float dx = b.x - x, dy = b.y - y, dz = b.z - z;
+        float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (!nearest || d < best) nearest = &b, best = d;
+    }
+    auto area = labels.areas.find(mapId);
+    bool split = area != labels.areas.end() && area->second.second;
+    if (nearest && best <= kBonfireLabelRadius) {
+        if (!nearest->name.empty()) return nearest->name;
+        if (!nearest->area.empty()) return nearest->area;
+    }
+    if (nearest && (split || area == labels.areas.end()) && !nearest->area.empty()) return nearest->area;
+    return area != labels.areas.end() ? area->second.first : std::string();
+}
+
 static std::string Trimmed(const std::string& text) {
     size_t a = text.find_first_not_of(" \t"), b = text.find_last_not_of(" \t");
     std::string s = a == std::string::npos ? std::string() : text.substr(a, b - a + 1);

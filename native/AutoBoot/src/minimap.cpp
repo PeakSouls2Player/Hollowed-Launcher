@@ -152,6 +152,7 @@ static bool g_havePos = false;
 static float g_pos[3] = {};
 static float g_heading[2] = {0, -1};  // screen direction the arrow points, from the last movement
 static std::string g_mapId;           // the block the player is in ("" = unknown)
+static std::string g_label;           // what to call that place (labels.txt); "" = show the block id
 static std::string g_loadedId;        // the block whose files were looked for
 static BlockMap g_map;                // Valid() = files found
 static std::vector<Image> g_images;   // one per floor, waiting for upload
@@ -314,6 +315,7 @@ std::string CurrentMapId() {
 // the position when the game's own map id isn't known. Re-read every minute: the launcher
 // may draw the maps while the game runs.
 static std::vector<BlockMap> g_index;
+static PlaceLabels g_labels;  // overlay thread only
 
 static void IndexBlocks(const std::string& game) {
     static ULONGLONG last = 0;
@@ -336,6 +338,13 @@ static void IndexBlocks(const std::string& game) {
     }
     if (maps.size() != g_index.size()) Log("minimap: %zu %s block maps found", maps.size(), game.c_str());
     g_index.swap(maps);
+    // Place names, written by the launcher at each boot (MinimapLabels); without them the block id stays.
+    std::string text;
+    PlaceLabels labels;
+    if (ReadWholeFile(folder + L"labels.txt", text)) labels = ParsePlaceLabels(text);
+    if (labels.areas.size() != g_labels.areas.size() || labels.bonfires.size() != g_labels.bonfires.size())
+        Log("minimap: place names: %zu blocks, %zu bonfires", labels.areas.size(), labels.bonfires.size());
+    g_labels = std::move(labels);
 }
 
 void Tick(const std::string& game, uintptr_t player, uintptr_t world) {
@@ -371,6 +380,13 @@ void Tick(const std::string& game, uintptr_t player, uintptr_t world) {
         int i = PickBlock(g_index, p[0], p[1], p[2]);
         if (i >= 0) mapId = g_index[static_cast<size_t>(i)].mapId;
     }
+    IndexBlocks(game);  // once a minute; also (re)reads the place names
+    std::string label = have ? PlaceName(g_labels, mapId, p[0], p[1], p[2]) : std::string();
+    static std::string lastLabel;
+    if (label != lastLabel) {
+        Log("minimap: place %s -> \"%s\"", mapId.c_str(), label.c_str());
+        lastLabel = label;
+    }
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         if (have && g_havePos) {
@@ -381,6 +397,7 @@ void Tick(const std::string& game, uintptr_t player, uintptr_t world) {
         g_havePos = have;
         if (have) std::copy(p, p + 3, g_pos);
         g_mapId = mapId;
+        g_label = label;
     }
     if (!mapId.empty() && mapId != g_loadedId) {
         g_loadedId = mapId;
@@ -580,10 +597,12 @@ void Draw(ID3D11Device* device) {
     }
     if (st.showLabel && !g_mapId.empty()) {
         // Under the map in a top corner, above it in a bottom one; lined up on the screen edge's side.
-        ImVec2 ts = ImGui::CalcTextSize(g_mapId.c_str());
+        // The place's name (nearest bonfire, else its area) when labels.txt knows the block, else the block id.
+        const std::string& text = g_label.empty() ? g_mapId : g_label;
+        ImVec2 ts = ImGui::CalcTextSize(text.c_str());
         float x = st.Right() ? b.x - ts.x - 6 * scale : a.x + 6 * scale;
         float y = st.Top() ? b.y + 4 * scale : a.y - 4 * scale - ts.y;
-        dl->AddText(ImVec2(x, y), IM_COL32(143, 134, 118, static_cast<int>(220 * strong)), g_mapId.c_str());
+        dl->AddText(ImVec2(x, y), IM_COL32(143, 134, 118, static_cast<int>(220 * strong)), text.c_str());
     }
 }
 
