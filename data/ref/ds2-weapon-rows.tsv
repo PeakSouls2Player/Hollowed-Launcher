@@ -165,12 +165,6 @@
 3340000	41630000	weapon	Old Knight Pike
 3350000	41640000	weapon	Drakekeeper's Warpick
 3370000	41650000	weapon	Wrathful Axe
-3400000	41660000	weapon	Fists
-3401000	41670000	weapon	Ladder Attack - Kick
-3402000	41680000	weapon	Ladder Attack - Punch
-3406000	41690000	weapon	Fist (Vanquisher's Seal)
-3407000	41700000	weapon	Ladder Attack - Kick (Vanquisher's Seal)
-3408000	41710000	weapon	Ladder Attack - Punch (Vanquisher's Seal)
 3410000	41720000	weapon	Claws
 3420000	41730000	weapon	Malformed Claws
 3430000	41740000	weapon	Manikin Claws
@@ -256,14 +250,6 @@
 5520000	42540000	weapon	Bound Hand Axe
 5530000	42550000	weapon	Homunculus Mace
 5540000	42560000	weapon	Transgressor's Staff
-5600000	42570000	weapon	Longsword [Recolor]
-5610000	42580000	weapon	Murakumo [Recolor]
-5620000	42590000	weapon	Blacksteel Katana [Recolor]
-5630000	42600000	weapon	Rapier [Recolor]
-5640000	42610000	weapon	Greataxe [Recolor]
-5650000	42620000	weapon	Great Club [Recolor]
-5660000	42630000	weapon	Caestus [Recolor]
-7010000	42640000	weapon	Cutscene - Statue of a Man
 11000000	56000000	shield	Buckler
 11005000	56010000	shield	Benhart's Parma
 11010000	56020000	shield	Small Leather Shield

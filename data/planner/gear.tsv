@@ -453,12 +453,6 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 41630000	Old Knight Pike	weapon	hand	20/16/0/0/0	16	0	0	0	3340000	native	20/16/0/0/0	16	0	7611000	port	20/16/0/0/0	16	0	0	0						1122	0
 41640000	Drakekeeper's Warpick	weapon	hand	40/14/0/0/0	20	0	0	0	3350000	native	40/14/0/0/0	20	0	7612000	port	40/14/0/0/0	20	0	0	0						1094	0
 41650000	Wrathful Axe	weapon	hand	20/22/0/28/0	15	0	0	0	3370000	native	20/22/0/28/0	15	0	7613000	port	20/22/0/28/0	15	0	0	0						1122	0
-41660000	Fists	flame	hand	0/0/0/0/0	0	0	0	0	3400000	native	0/0/0/0/0	0	0		none											1248	1
-41670000	Ladder Attack - Kick	flame	hand	0/0/0/0/0	0	0	0	0	3401000	native	0/0/0/0/0	0	0		none											1248	1
-41680000	Ladder Attack - Punch	flame	hand	0/0/0/0/0	0	0	0	0	3402000	native	0/0/0/0/0	0	0		none											1248	1
-41690000	Fist (Vanquisher's Seal)	weapon	hand	0/0/0/0/0	0	0	0	0	3406000	native	0/0/0/0/0	0	0		none											1131	1
-41700000	Ladder Attack - Kick (Vanquisher's Seal)	weapon	hand	0/0/0/0/0	0	0	0	0	3407000	native	0/0/0/0/0	0	0		none											1131	1
-41710000	Ladder Attack - Punch (Vanquisher's Seal)	weapon	hand	0/0/0/0/0	0	0	0	0	3408000	native	0/0/0/0/0	0	0		none											1131	1
 41720000	Claws	weapon	hand	9/10/0/0/0	1	0	0	0	3410000	native	9/10/0/0/0	1	0	7614000	port	9/10/0/0/0	1	0	0	0						1130	0
 41730000	Malformed Claws	weapon	hand	16/14/0/0/0	1.5	0	0	0	3420000	native	16/14/0/0/0	1.5	0	7615000	port	16/14/0/0/0	1.5	0	0	0						1130	0
 41740000	Manikin Claws	weapon	hand	9/18/0/0/0	1.5	0	0	0	3430000	native	9/18/0/0/0	1.5	0		none											1130	1
@@ -544,14 +538,6 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 42540000	Bound Hand Axe	weapon	hand	15/7/0/0/0	3.5	0	0	0	5520000	native	15/7/0/0/0	3.5	0	7673000	port	15/7/0/0/0	3.5	0	0	0						1071	0
 42550000	Homunculus Mace	weapon	hand	14/9/0/0/0	6	0	0	0	5530000	native	14/9/0/0/0	6	0	7674000	port	14/9/0/0/0	6	0	0	0						1085	0
 42560000	Transgressor's Staff	staff	hand	0/0/15/12/0	3	0	0	0	5540000	native	0/0/15/12/0	3	0	7675000	port	0/0/15/12/0	3	0	0	0						1139	0
-42570000	Longsword [Recolor]	weapon	hand	10/9/0/0/0	3	0	0	0	5600000	native	10/9/0/0/0	3	0		none											1013	1
-42580000	Murakumo [Recolor]	weapon	hand	20/20/0/0/0	12	0	0	0	5610000	native	20/20/0/0/0	12	0		none											1038	1
-42590000	Blacksteel Katana [Recolor]	weapon	hand	14/25/0/0/0	8	0	0	0	5620000	native	14/25/0/0/0	8	0		none											1041	1
-42600000	Rapier [Recolor]	weapon	hand	5/12/0/0/0	1.5	0	0	0	5630000	native	5/12/0/0/0	1.5	0		none											1028	1
-42610000	Greataxe [Recolor]	weapon	hand	32/10/0/0/0	15	0	0	0	5640000	native	32/10/0/0/0	15	0		none											1076	1
-42620000	Great Club [Recolor]	weapon	hand	28/4/0/0/0	15	0	0	0	5650000	native	28/4/0/0/0	15	0		none											1094	1
-42630000	Caestus [Recolor]	weapon	hand	10/7/0/0/0	0.5	0	0	0	5660000	native	10/7/0/0/0	0.5	0		none											1131	1
-42640000	Cutscene - Statue of a Man	flame	hand	0/0/0/0/0	0	0	0	0	7010000	native	0/0/0/0/0	0	0		none											1248	1
 56000000	Buckler	shield	hand	7/13/0/0/0	1.5	0	0	0	11000000	native	7/13/0/0/0	1.5	0	1405000	native	7/13/0/0/0	1.5	0	0	0						2000	1
 56010000	Benhart's Parma	shield	hand	7/0/0/0/0	2	0	0	0	11005000	native	7/0/0/0/0	2	0	7676000	port	7/0/0/0/0	2	0	0	0						2000	0
 56020000	Small Leather Shield	shield	hand	5/0/0/0/0	0.5	0	0	0	11010000	native	5/0/0/0/0	0.5	0	1403000	native	5/0/0/0/0	0.5	0	0	0						2000	1
