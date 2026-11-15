@@ -1112,6 +1112,13 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             MapQueuedMouse(g_view, g_mappedMouseId);
             ImGui::NewFrame();
             {
+                // The prompts follow the device last used, as the games switch theirs, and the key guide row starts
+                // again every frame (native_ui.h).
+                xinput::Pad np = xinput::LastRealPad();
+                nativeui::NotePad(np.connected, np.buttons, np.lx, np.ly, np.rx, np.ry);
+                nativeui::BeginFrame();
+            }
+            {
                 std::lock_guard<std::mutex> lock(g_modelMutex);
                 if (panel || g_travelling) DrawPanel(*g_model);
                 else if (toast) DrawToast(*g_model);
