@@ -155,6 +155,7 @@ public partial class CharacterView : SubViewportContainer
         };
         AddChild(_status);
         PlaceStatus();
+        StatusInCorner = _statusInCorner;
 
         SetUpShowcase();
         ApplyMood(LauncherMood.Current, 0.01f);
@@ -503,6 +504,24 @@ public partial class CharacterView : SubViewportContainer
         }
     }
     float _statusLift;
+
+    /// <summary>
+    /// The bottom caption as a label in the stage's bottom right corner instead of centred under the model: for the
+    /// showcase pages, whose button sits bottom left. Centred and raised over the button, the line ("5.7 m long")
+    /// floated in the middle of the stage, across the model's feet.
+    /// </summary>
+    public bool StatusInCorner
+    {
+        get => _statusInCorner;
+        set
+        {
+            _statusInCorner = value;
+            if (_status == null) return;
+            _status.HorizontalAlignment = value ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+            _status.VerticalAlignment = value ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        }
+    }
+    bool _statusInCorner;
 
     void PlaceStatus()
     {

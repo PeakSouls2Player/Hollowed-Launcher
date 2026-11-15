@@ -115,10 +115,11 @@ public partial class GalleryPage : Control, IPadPage, IPadHints, IPadActions, IP
         if (_grid == null) return;
         var all = _gallery.List();
         _shown = _filter is Game g ? all.Where(p => p.Game == g).ToList() : all;
-        _count.Text = all.Count == 1 ? "1 photo" : $"{all.Count} photos";
+        _count.Text = all.Count == 0 ? "No photos yet" : all.Count == 1 ? "1 photo" : $"{all.Count} photos";
         _grid.QueueFreeChildren();
         _tiles.Clear();
-        _empty.Visible = _shown.Count == 0;
+        // With no photos at all the heading and the lines under it already say so, and how to take one.
+        _empty.Visible = _shown.Count == 0 && all.Count > 0;
         _empty.Text = all.Count == 0
             ? "No photos yet. In any world, press F9 (or open the launcher over the game and choose Photo mode), then Space or A to take one."
             : "No photos from this world yet.";

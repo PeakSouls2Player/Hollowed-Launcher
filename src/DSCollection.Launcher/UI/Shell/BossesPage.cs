@@ -392,7 +392,7 @@ public partial class BossesPage : Control
         _readLore.OffsetLeft = 8;
         _readLore.OffsetBottom = -8;
         _readLore.Pressed += () => { if (_shown != null) OpenDetail(_shown); };
-        _readLore.Resized += () => _stage.StatusLift = _readLore.Size.Y + 8;   // the stage's caption sits above the button
+        _stage.StatusInCorner = true;   // the size line is a label in the corner, clear of the button
         root.AddChild(_readLore);
         return root;
     }

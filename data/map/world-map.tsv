@@ -28,49 +28,49 @@ DSR	Sanctuary Garden	92	36	Royal Wood
 DSR	Royal Wood	94	22	Oolacile Township	
 DSR	Oolacile Township	84	12	Chasm of the Abyss	
 DSR	Chasm of the Abyss	70	6		
-DS2	Things Betwixt	8	72	Majula	
-DS2	Majula	24	64	Forest of Fallen Giants;Heide's Tower of Flame;Huntsman's Copse;Grave of Saints;Shaded Woods	
-DS2	Forest of Fallen Giants	36	50	The Lost Bastille	Memory of Jeigh
-DS2	The Lost Bastille	50	40	Belfry Luna;Sinners' Rise	
-DS2	Belfry Luna	44	28		
-DS2	Sinners' Rise	62	32		
-DS2	Heide's Tower of Flame	36	80	No-man's Wharf	Cathedral of Blue
-DS2	No-man's Wharf	50	72	The Lost Bastille	
-DS2	Huntsman's Copse	62	60	Harvest Valley	Undead Purgatory
-DS2	Harvest Valley	72	68	Earthen Peak	
-DS2	Earthen Peak	82	60	Iron Keep	
-DS2	Iron Keep	88	46	Belfry Sol;Brume Tower;Iron Passage	
-DS2	Belfry Sol	96	36		
-DS2	Iron Passage	96	56		
-DS2	Brume Tower	78	34	Brume Tower Upper Floor	Memory of the Old Iron King
-DS2	Brume Tower Upper Floor	74	22		
-DS2	Grave of Saints	20	86	The Gutter	
-DS2	The Gutter	32	94	Black Gulch	
-DS2	Black Gulch	46	92	Shulva, Sanctum City	
-DS2	Shulva, Sanctum City	60	90	Dragon's Sanctum;Cave of the Dead	
-DS2	Dragon's Sanctum	74	92	Dragon's Rest	
-DS2	Dragon's Rest	88	88		
+DS2	Things Betwixt	6	70	Majula	
+DS2	Majula	24	60	Forest of Fallen Giants;Heide's Tower of Flame;Huntsman's Copse;Grave of Saints;Shaded Woods	
+DS2	Forest of Fallen Giants	28	50	The Lost Bastille	Memory of Jeigh
+DS2	The Lost Bastille	46	40	Belfry Luna;Sinners' Rise	
+DS2	Belfry Luna	50	20		
+DS2	Sinners' Rise	58	30		
+DS2	Heide's Tower of Flame	30	80	No-man's Wharf	Cathedral of Blue
+DS2	No-man's Wharf	46	70	The Lost Bastille	
+DS2	Huntsman's Copse	60	50	Harvest Valley	Undead Purgatory
+DS2	Harvest Valley	70	60	Earthen Peak	
+DS2	Earthen Peak	84	50	Iron Keep	
+DS2	Iron Keep	88	40	Belfry Sol;Brume Tower;Iron Passage	
+DS2	Belfry Sol	100	30		
+DS2	Iron Passage	100	60		
+DS2	Brume Tower	80	30	Brume Tower Upper Floor	Memory of the Old Iron King
+DS2	Brume Tower Upper Floor	76	20		
+DS2	Grave of Saints	14	90	The Gutter	
+DS2	The Gutter	28	100	Black Gulch	
+DS2	Black Gulch	44	90	Shulva, Sanctum City	
+DS2	Shulva, Sanctum City	62	90	Dragon's Sanctum;Cave of the Dead	
+DS2	Dragon's Sanctum	76	100	Dragon's Rest	
+DS2	Dragon's Rest	92	90		
 DS2	Cave of the Dead	72	80		
-DS2	Shaded Woods	16	42	Doors of Pharros;Drangleic Castle;Frozen Eleum Loyce	
-DS2	Doors of Pharros	8	26	Brightstone Cove Tseldora	
-DS2	Brightstone Cove Tseldora	8	9		
-DS2	Frozen Eleum Loyce	4	52	Grand Cathedral;Frigid Outskirts	
-DS2	Grand Cathedral	4	38		
-DS2	Frigid Outskirts	6	64		
-DS2	Drangleic Castle	28	24	Shrine of Amana;Throne of Want;Aldia's Keep	King's Passage
-DS2	Throne of Want	32	5		
-DS2	Shrine of Amana	38	14	Undead Crypt	
-DS2	Undead Crypt	52	8		
-DS2	Aldia's Keep	64	16	Dragon Aerie	
-DS2	Dragon Aerie	78	10	Dragon Shrine	
-DS2	Dragon Shrine	90	6		
-DS3	Cemetery of Ash	34	92	Firelink Shrine	
+DS2	Shaded Woods	22	30	Doors of Pharros;Drangleic Castle;Frozen Eleum Loyce	
+DS2	Doors of Pharros	4	10	Brightstone Cove Tseldora	
+DS2	Brightstone Cove Tseldora	0	0		
+DS2	Frozen Eleum Loyce	0	40	Grand Cathedral;Frigid Outskirts	
+DS2	Grand Cathedral	0	30		
+DS2	Frigid Outskirts	0	60		
+DS2	Drangleic Castle	24	20	Shrine of Amana;Throne of Want;Aldia's Keep	King's Passage
+DS2	Throne of Want	36	0		
+DS2	Shrine of Amana	44	10	Undead Crypt	
+DS2	Undead Crypt	60	0		
+DS2	Aldia's Keep	68	10	Dragon Aerie	
+DS2	Dragon Aerie	86	10	Dragon Shrine	
+DS2	Dragon Shrine	96	0		
+DS3	Cemetery of Ash	36	90	Firelink Shrine	
 DS3	Firelink Shrine	24	76	High Wall of Lothric;Kiln of the First Flame	
 DS3	High Wall of Lothric	36	60	Undead Settlement;Lothric Castle	
 DS3	Undead Settlement	48	74	Road of Sacrifices	
 DS3	Road of Sacrifices	60	84	Cathedral of the Deep;Farron Keep	
-DS3	Cathedral of the Deep	64	96	Painted World of Ariandel	
-DS3	Painted World of Ariandel	82	94		
+DS3	Cathedral of the Deep	62	97	Painted World of Ariandel	
+DS3	Painted World of Ariandel	88	88		
 DS3	Farron Keep	74	74	Catacombs of Carthus	
 DS3	Catacombs of Carthus	80	60	Smouldering Lake;Irithyll of the Boreal Valley	
 DS3	Smouldering Lake	94	68		
@@ -85,4 +85,4 @@ DS3	Untended Graves	8	46
 DS3	Grand Archives	40	16		
 DS3	Kiln of the First Flame	8	66	The Dreg Heap	
 DS3	The Dreg Heap	8	90	The Ringed City	
-DS3	The Ringed City	20	97		
+DS3	The Ringed City	10	99		

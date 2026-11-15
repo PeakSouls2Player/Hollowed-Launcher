@@ -202,7 +202,7 @@ public partial class InventoryScreen : Control
         var page = Ui.VBox(0);
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(page);
-        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14), MouseFilter = MouseFilterEnum.Ignore });
+        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8), MouseFilter = MouseFilterEnum.Ignore });
         var row = Ui.HBox(0);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         page.AddChild(row);
@@ -228,11 +228,11 @@ public partial class InventoryScreen : Control
         _subtitle = Ui.Label("", "ItalicLabel");
         col.AddChild(_subtitle);
         _humanity = Shell.HumanityBadge.After(_subtitle);
-        col.AddChild(Ui.Margin(Ui.Rule(460), 0, 6, 0, 8));
+        col.AddChild(Ui.Margin(Ui.Rule(460), 0, 4, 0, 6));
         _equipBox = Ui.VBox(4);
         col.AddChild(_equipBox);
         _loadouts = new LoadoutsPanel(_rules);
-        col.AddChild(Ui.Margin(_loadouts, 0, 14, 0, 0));
+        col.AddChild(Ui.Margin(_loadouts, 0, 8, 0, 0));
         col.AddChild(Ui.Spacer(horizontal: false));
         _slotTitle = Ui.Label("", "Caption");
         col.AddChild(_slotTitle);
@@ -244,7 +244,7 @@ public partial class InventoryScreen : Control
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = new Vector2(460, 0);
         col.AddChild(Ui.Margin(_status, 0, 6, 0, 0));
-        return Ui.Margin(col, 48, 28, 12, 20);
+        return Ui.Margin(col, 48, 12, 12, 14);
     }
 
     Control BuildCenter()
@@ -272,13 +272,20 @@ public partial class InventoryScreen : Control
         top.AddChild(reload);
         stage.AddChild(top);
 
-        // Bottom: whose body the one character is drawn on.
+        // Bottom: whose body the one character is drawn on. On a dark plate of its own: the names sat straight on the
+        // character's legs and shield and could not be read there.
+        var plate = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        plate.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
+        plate.GrowHorizontal = GrowDirection.Both;
+        plate.OffsetTop = -122;
+        plate.OffsetBottom = -86;
+        var plateBox = LauncherTheme.Box(new Color(0.035f, 0.03f, 0.025f, 0.72f), new Color(LauncherTheme.Border, 0.5f), 1, 2, 0);
+        plateBox.ContentMarginLeft = plateBox.ContentMarginRight = 18;
+        plateBox.ContentMarginTop = plateBox.ContentMarginBottom = 2;
+        plate.AddThemeStyleboxOverride("panel", plateBox);
         var bottom = Ui.HBox(24);
-        bottom.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
-        bottom.GrowHorizontal = GrowDirection.Both;
-        bottom.OffsetTop = -116;
-        bottom.OffsetBottom = -88;
         bottom.Alignment = BoxContainer.AlignmentMode.Center;
+        plate.AddChild(bottom);
         var group = new ButtonGroup();
         foreach (var style in WorldStyle.All)
         {
@@ -295,8 +302,8 @@ public partial class InventoryScreen : Control
             bottom.AddChild(b);
         }
         _presentation[_view.Presentation].SetPressedNoSignal(true);
-        _presentationRow = bottom;
-        stage.AddChild(bottom);
+        _presentationRow = plate;
+        stage.AddChild(plate);
         return stage;
     }
 
@@ -539,7 +546,7 @@ public partial class InventoryScreen : Control
             {
                 var list = slots.ToList();
                 if (list.Count == 0) continue;
-                var block = Ui.VBox(4);
+                var block = Ui.VBox(9);  // room for the focus brackets, which reach past the tile, under the caption
                 block.AddChild(Ui.Label(caption, "Caption"));
                 var tiles = Ui.HBox(8);
                 foreach (var slot in list)
@@ -564,10 +571,10 @@ public partial class InventoryScreen : Control
 
         _equipBox.AddChild(Row(("RIGHT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.RightHand), 76),
                                ("LEFT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.LeftHand), 76)));
-        _equipBox.AddChild(Ui.Margin(Row(("ARMOR", _draft.Slots.Where(s => s.IsArmor), 76)), 0, 10, 0, 0));
-        _equipBox.AddChild(Ui.Margin(Row(("RINGS", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 76)), 0, 10, 0, 0));
+        _equipBox.AddChild(Ui.Margin(Row(("ARMOR", _draft.Slots.Where(s => s.IsArmor), 76)), 0, 4, 0, 0));
+        _equipBox.AddChild(Ui.Margin(Row(("RINGS", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 76)), 0, 4, 0, 0));
         var spells = _draft.Slots.Where(s => s.Kind == SlotKind.Spell).ToList();
-        _equipBox.AddChild(Ui.Margin(Row(("ATTUNED SPELLS", spells.Take(5), 52)), 0, 10, 0, 0));
+        _equipBox.AddChild(Ui.Margin(Row(("ATTUNED SPELLS", spells.Take(5), 52)), 0, 4, 0, 0));
         if (spells.Count > 5) _equipBox.AddChild(Row(("", spells.Skip(5), 52)));
         foreach (var slot in _slotTiles.Keys) UpdateSlotTile(slot);
         CallDeferred(MethodName.FocusFirstSlot);
