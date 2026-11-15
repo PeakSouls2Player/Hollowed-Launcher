@@ -272,6 +272,10 @@ public sealed class DsrBannerWriter(string ledgerDir, TierTable tiers, IReadOnly
 {
     public const string DrbRelative = @"menu\menu.drb.dcx";
     public const string TpfRelative = @"menu\ENGLISH\menu_local.tpf.dcx";
+    /// <summary>run 22 (2026-11-15): GearPort's port-dsr-icons adds the ports' icon sprites to menu.drb and leaves its
+    /// result here as well as in menu\: the popup is drawn on top of this DRB instead of the stock one, and Off puts it back
+    /// (instead of taking menu.drb out, which would drop the icons).</summary>
+    public const string BaseDrbRelative = @"menu-base\menu.drb.dcx";
 
     /// <summary>DSR 1.03.1 (Steam) stock files.</summary>
     public static readonly IReadOnlyDictionary<string, string> StockSha = new Dictionary<string, string>
@@ -304,17 +308,19 @@ public sealed class DsrBannerWriter(string ledgerDir, TierTable tiers, IReadOnly
     {
         State? state = File.Exists(StatePath) ? JsonSerializer.Deserialize<State>(File.ReadAllText(StatePath)) : null;
         if (request.IsVanilla) return Remove(outDir, state);
+        byte[]? baseDrb = File.Exists(Path.Combine(outDir, Native(BaseDrbRelative))) ? File.ReadAllBytes(Path.Combine(outDir, Native(BaseDrbRelative))) : null;
         if (sprites.Count == 0 || strips.Count == 0) return "area popups as shipped (banner data missing)";
 
         var t = Tiers(request);
-        string key = string.Join(",", t.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")) + ";v3";
+        string key = string.Join(",", t.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")) + ";v3" + (baseDrb != null ? ";base=" + Sha(baseDrb) : "");
         string drbOut = Path.Combine(outDir, Native(DrbRelative)), tpfOut = Path.Combine(outDir, Native(TpfRelative));
         if (state is { } s0 && s0.Key == key && Ours(drbOut, s0) == true && Ours(tpfOut, s0) == true)
             return $"area popups: {t.Count} with a tier line (already in place)";
         foreach (var p in new[] { drbOut, tpfOut })
-            if (Ours(p, state) == false) return $"area popups as shipped: {Path.GetFileName(p)} in the mod folder is not the launcher's";
+            if (Ours(p, state) == false && !(p == drbOut && baseDrb != null && Sha(p) == Sha(baseDrb)))
+                return $"area popups as shipped: {Path.GetFileName(p)} in the mod folder is not the launcher's";
 
-        var drb = Stock(install, DrbRelative);
+        var drb = baseDrb ?? Stock(install, DrbRelative);
         var tpf = Stock(install, TpfRelative);
         if (drb == null || tpf == null) return "area popups as shipped: the stock menu files were not found (not English, or not DSR 1.03.1)";
         var (newDrb, newTpf, n) = DsrMapNameBanner.Build(drb, tpf, t, strips);
@@ -338,7 +344,11 @@ public sealed class DsrBannerWriter(string ledgerDir, TierTable tiers, IReadOnly
         foreach (var rel in new[] { DrbRelative, TpfRelative })
         {
             string p = Path.Combine(outDir, Native(rel));
-            if (Ours(p, state) == true) { File.Delete(p); removed++; }
+            if (Ours(p, state) != true) continue;
+            string basePath = Path.Combine(outDir, Native(BaseDrbRelative));
+            if (rel == DrbRelative && File.Exists(basePath)) Write(p, File.ReadAllBytes(basePath));   // GearPort's icons stay
+            else File.Delete(p);
+            removed++;
         }
         File.Delete(StatePath);
         return removed == 0 ? "area popups as shipped" : $"area popups as shipped ({removed} files taken out of the mod folder)";

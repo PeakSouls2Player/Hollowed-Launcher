@@ -86,6 +86,10 @@ public sealed class ModSources
         @"menu\ENGLISH\menu_local.tpf.dcx",
         // The status screen's "Level (Tier N)" (DsrStatsLabelWriter); likewise only there while a preset other than Off is set.
         @"msg\ENGLISH\menu.msgbnd.dcx",
+        // The ports' inventory icons (GearPort port-dsr-icons, run 22): new IconGP atlases in menu_5 and their 16 x 16
+        // stand-ins in menu.tpf; the sprites are in menu.drb above.
+        @"menu\menu_5.tpf.dcx",
+        @"menu\menu.tpf.dcx",
     ];
 
     /// <summary>The DSR files the patch tools edited in place, and their stock backups, oldest first (ClassicFiles.DsrInPlace's order).</summary>

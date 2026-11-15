@@ -138,4 +138,34 @@ public class DsrBannerTests
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
+
+    // run 22: GearPort's port-dsr-icons leaves menu.drb (stock + the ports' icon sprites) in menu\ and menu-base\. The popups
+    // are drawn on that DRB, and Off puts it back instead of taking menu.drb out.
+    [RealSaveFact(Drb)]
+    public void Writer_builds_on_gearports_icon_drb_and_restores_it_for_off()
+    {
+        string install = Path.GetDirectoryName(Path.GetDirectoryName(RealSaveFactAttribute.PathOf(Drb))!)!;
+        string root = Path.Combine(Path.GetTempPath(), "dsc-dsrbanner-" + Guid.NewGuid().ToString("N"));
+        string ledger = Path.Combine(root, "ledger"), mod = Path.Combine(root, "out-dsr");
+        try
+        {
+            // the "icon" DRB: stock plus one extra sprite in the Icon dialog
+            var stock = DRB.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(install, "menu", "menu.drb.dcx")), out var comp).ToArray(), DRB.DRBVersion.DarkSoulsRemastered);
+            var icon = stock.Dlgs.First(d => d.Name == "Icon");
+            icon.Dlgos.Add(new DRB.Dlgo { Name = "EquIcon_9998", Shape = new DRB.Shape.Sprite(), Control = new DRB.Control.Static() });
+            var baseBytes = DCX.Compress(stock.Write(), comp);
+            string drb = Path.Combine(mod, "menu", "menu.drb.dcx"), basePath = Path.Combine(mod, "menu-base", "menu.drb.dcx");
+            Directory.CreateDirectory(Path.GetDirectoryName(drb)!); Directory.CreateDirectory(Path.GetDirectoryName(basePath)!);
+            File.WriteAllBytes(drb, baseBytes); File.WriteAllBytes(basePath, baseBytes);
+
+            var w = new DsrBannerWriter(ledger, TierTable.Load(), DsrMapNameBanner.LoadSprites(), DsrMapNameBanner.LoadStrips());
+            Assert.Equal("area popups: 32 with a tier line", w.Apply(install, mod, new DifficultyRequest(DifficultyPreset.Hard, 9, false)));
+            var drawn = DRB.Read(DCX.Decompress(File.ReadAllBytes(drb)).ToArray(), DRB.DRBVersion.DarkSoulsRemastered);
+            Assert.Contains(drawn.Dlgs.First(d => d.Name == "Icon").Dlgos, e => e.Name == "EquIcon_9998");
+            Assert.NotEqual(baseBytes, File.ReadAllBytes(drb));
+            Assert.Contains("taken out", w.Apply(install, mod, DifficultyRequest.Vanilla));
+            Assert.Equal(baseBytes, File.ReadAllBytes(drb));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
 }
