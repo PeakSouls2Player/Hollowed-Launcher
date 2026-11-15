@@ -25,6 +25,8 @@
 //   area = x0,y0,x1,y1 the page's rectangle as fractions of the screen (per game defaults: the game's list area)
 //   jump_ds3 / jump_ds2 / jump_dsr = press | steps   (steps: menu steps only)
 //   ds2_columns = 10   DS2's Inventory grid width
+//   equip = 1          choosing a result in an equipment slot's item list (DS3, DSR) also presses the game's own OK on it
+//                      once the cursor is there, so the item is equipped in one step; 0: the cursor only
 #include <windows.h>
 
 #include <string>

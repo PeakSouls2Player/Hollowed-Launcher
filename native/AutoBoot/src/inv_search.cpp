@@ -38,6 +38,7 @@ struct Config {
     Area area{0.047f, 0.268f, 0.347f, 0.865f};
     bool press = true;  // the jump: set next to the target and press toward it (else menu steps only)
     int ds2Columns = 10;
+    bool equip = true;  // choosing a result in an equipment slot's item list equips it (the game's own OK, pressed once)
 };
 
 std::wstring IniRaw(const wchar_t* key, const wchar_t* fallback) {
@@ -90,6 +91,7 @@ void LoadConfig(GameId game) {
     std::string jump = IniString(jumpKey, "");
     if (jump == "press") c.press = true;
     else if (jump == "steps") c.press = false;
+    c.equip = IniString(L"equip", "1") != "0";
     // Tests: which prompts show whatever device was used last (pad | keyboard); the default follows the player.
     std::string prompts = IniString(L"prompts", "");
     if (prompts == "pad") nativeui::ForcePrompts(1);
@@ -516,10 +518,24 @@ void StartPress(int dx, int dy) {
     }
 }
 
+// The open list picks an item for an equipment slot (not the Inventory): choosing a search result there equips it.
+bool EquipList() {
+    if (!g_cfg.equip || !g_list.cls) return false;
+    if (g_game == GameId::Ds3) return strstr(g_list.cls, "SelectMenu") != nullptr;
+    if (g_game == GameId::Dsr) return strstr(g_list.cls, "EquipList") != nullptr;
+    return false;
+}
+
 void FinishJump(int cursor) {
     Log("inv search: jump to %d (\"%s\"): %s; cursor now %d", g_target,
         g_target >= 0 && g_target < static_cast<int>(g_display.size()) ? g_display[g_target].c_str() : "", g_lastJump.c_str(),
         cursor);
+    if (cursor == g_target && g_target >= 0 && EquipList() && g_jumpStep < 6) {
+        // One press of the game's own OK on the item, once the list has settled: the game equips it itself.
+        g_jumpStep = 6;
+        g_phaseAt = GetTickCount64();
+        return;
+    }
     g_phase = Phase::Idle;
 }
 
@@ -724,6 +740,38 @@ void JumpTick(ULONGLONG now) {
                 g_jumpStep = 4;
                 g_phaseAt = now;
             }
+            return;
+        case 6:  // equip: the list settles, then the game's own OK goes down
+            if (t < 220) return;
+            if (RealInputNow()) {
+                Log("inv search: equip skipped: real input");
+                g_phase = Phase::Idle;
+                return;
+            }
+            if (g_game == GameId::Dsr) {
+                // DSR's menus take real key events; E is its OK.
+                HANDLE th = CreateThread(
+                    nullptr, 0, [](LPVOID) -> DWORD {
+                        keyboard::Tap('E', 60);
+                        return 0;
+                    },
+                    nullptr, 0, nullptr);
+                if (th) CloseHandle(th);
+            } else {
+                xinput::SetPresent(true);
+                xinput::SetFakeButtons(0x1000);  // A
+            }
+            Log("inv search: equip: OK pressed on \"%s\"", g_target < static_cast<int>(g_display.size()) ? g_display[g_target].c_str() : "");
+            g_jumpStep = 7;
+            g_phaseAt = now;
+            return;
+        case 7:
+            if (t < 110) return;
+            if (g_game != GameId::Dsr) {
+                xinput::SetFakeButtons(0);
+                xinput::SetPresent(false);
+            }
+            g_phase = Phase::Idle;
             return;
     }
 }
