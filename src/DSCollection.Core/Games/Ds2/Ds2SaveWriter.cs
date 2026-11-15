@@ -34,6 +34,14 @@ public sealed record Ds2WriterOptions
     /// </summary>
     public float? NewItemDurability { get; init; } = 30f;
 
+    /// <summary>Full durability by ItemParam id; takes precedence over values in the file and <see cref="NewItemDurability"/>.
+    /// Null with <see cref="UseDefaultParamTables"/> = <see cref="Ds2ParamTables.Default"/> (the Collection's DS2 pack).</summary>
+    public IReadOnlyDictionary<int, float>? Durability { get; init; }
+
+    /// <summary>When <see cref="Durability"/> is null, use <see cref="Ds2ParamTables.Default"/> (run 22, 2026-11-15). False keeps
+    /// the old behaviour (the file's values, else <see cref="NewItemDurability"/>).</summary>
+    public bool UseDefaultParamTables { get; init; } = true;
+
     /// <summary>Main-list items DS2's bag holds: 1,788 in the vanilla game, 3,836 with the Collection's invcap loader. A save over
     /// the limit makes every pickup fail. Less than the layout's room (<see cref="Ds2SaveLayout.InventoryCapacity"/>).</summary>
     public const int VanillaMainListCapacity = 1788, CollectionMainListCapacity = 3836;
@@ -789,9 +797,11 @@ public sealed class Ds2SaveWriter : ISaveWriter
                     break;
                 default: // weapon, armor, ring: f32 durability
                     var durs = same.Select(x => BitConverter.ToSingle(x.B, L.RecCount)).Where(f => float.IsFinite(f) && f is > 0 and < 10000).ToList();
-                    float? d = durs.Count > 0 ? durs.Max() : _opt.NewItemDurability;
+                    var table = _opt.Durability ?? (_opt.UseDefaultParamTables ? Ds2ParamTables.Default?.Durability : null);
+                    float? full = table != null && table.TryGetValue(it.Id, out var fd) ? fd : null;
+                    float? d = full ?? (durs.Count > 0 ? durs.Max() : _opt.NewItemDurability);
                     if (d == null) { ctx.Fail($"{what}: no slot of this file holds this item, so its durability is unknown (Ds2WriterOptions.NewItemDurability is null)"); break; }
-                    if (durs.Count == 0) ctx.Warnings.Add($"{what}: durability {d} is a placeholder (no record of this id in the file); rest at a bonfire to restore it");
+                    if (full == null && durs.Count == 0) ctx.Warnings.Add($"{what}: durability {d} is a placeholder (no record of this id in the file); rest at a bonfire to restore it");
                     BitConverter.TryWriteBytes(n.B.AsSpan(L.RecCount), d.Value);
                     break;
             }

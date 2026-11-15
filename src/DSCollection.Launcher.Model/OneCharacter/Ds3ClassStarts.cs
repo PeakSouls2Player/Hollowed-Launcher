@@ -170,36 +170,7 @@ public static class Ds3ClassStarts
     /// </summary>
     public static Core.Games.Ds3.Ds3WriterOptions? WriterOptions(string? regulation, string? paramdefDir)
     {
-        if (regulation == null || paramdefDir == null || !File.Exists(regulation)) return null;
-        try
-        {
-            var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regulation);
-            PARAM? Read(string name)
-            {
-                var file = reg.Files.FirstOrDefault(f => f.Name.EndsWith("\\" + name + ".param", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith("/" + name + ".param", StringComparison.OrdinalIgnoreCase));
-                string def = Path.Combine(paramdefDir, name + ".xml");
-                if (file == null || !File.Exists(def)) return null;
-                var p = PARAM.Read(file.Bytes);
-                p.ApplyParamdef(PARAMDEF.XmlDeserialize(def));
-                return p;
-            }
-            var dur = new Dictionary<int, int>(); var sort = new Dictionary<int, int>();
-            void Take(PARAM? p, bool durability)
-            {
-                if (p == null) return;
-                foreach (var r in p.Rows)
-                {
-                    if (r["sortId"] is { } sc) sort.TryAdd(r.ID, Convert.ToInt32(sc.Value));
-                    if (durability && r["durability"] is { } dc && Convert.ToInt32(dc.Value) is int d && d > 0) dur.TryAdd(r.ID, d);
-                }
-            }
-            Take(Read("EquipParamWeapon"), true);
-            Take(Read("EquipParamProtector"), true);
-            Take(Read("EquipParamGoods"), false);
-            Take(Read("EquipParamAccessory"), false);
-            return dur.Count == 0 && sort.Count == 0 ? null : new Core.Games.Ds3.Ds3WriterOptions { Durability = dur, SortIds = sort };
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException or FormatException or OverflowException or InvalidCastException)
-        { return null; }
+        var t = Core.Games.Ds3.Ds3ParamTables.Load(regulation, paramdefDir);
+        return t == null ? null : new Core.Games.Ds3.Ds3WriterOptions { Durability = t.Durability, SortIds = t.SortIds };
     }
 }

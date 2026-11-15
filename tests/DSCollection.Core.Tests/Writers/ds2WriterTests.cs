@@ -598,7 +598,8 @@ public sealed class Ds2WriterTests : IClassFixture<Ds2WriterFixture>
                     default:
                         float d = BitConverter.ToSingle(r.B, 8);
                         var durs = same.Select(x => BitConverter.ToSingle(x.B, 8)).Where(f => float.IsFinite(f) && f > 0 && f < 10000).ToList();
-                        float wantD = durs.Count > 0 ? durs.Max() : opt.NewItemDurability!.Value;
+                        var table = opt.Durability ?? (opt.UseDefaultParamTables ? Ds2ParamTables.Default?.Durability : null);
+                        float wantD = table != null && table.TryGetValue(r.Id, out var full) ? full : durs.Count > 0 ? durs.Max() : opt.NewItemDurability!.Value;
                         Assert.True(d == wantD, $"{tag}: new {r.Id} durability {d}, want {wantD}");
                         if (Ds2Indep.Category(r.Id) == ItemCategory.Ring) Assert.True(r.B[12] == 0 && r.B[13] == 0);
                         break;

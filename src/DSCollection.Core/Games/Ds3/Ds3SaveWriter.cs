@@ -24,6 +24,11 @@ public sealed record Ds3WriterOptions
     /// with Smithbox). Takes precedence over values observed in the save.</summary>
     public IReadOnlyDictionary<int, int>? Durability { get; init; }
 
+    /// <summary>When <see cref="Durability"/> / <see cref="SortIds"/> are null, use <see cref="Ds3ParamTables.Default"/> (the
+    /// Collection's DS3 build, else the installed game). Default true: without it every added weapon and armour piece got
+    /// <see cref="FallbackDurability"/> 1 and showed DS3's "about to break" crack (run 22, 2026-11-15). False keeps the old fallback.</summary>
+    public bool UseDefaultParamTables { get; init; } = true;
+
     /// <summary>Optional param sortId by row (weapons and armour: the base row; goods and rings: the id). Used for the
     /// inventory sort key of a new entry when the save holds no entry of the same row to copy it from.</summary>
     public IReadOnlyDictionary<int, int>? SortIds { get; init; }
@@ -304,6 +309,11 @@ public sealed class Ds3SaveWriter : ISaveWriter
             ed.RecordDirectChanges(slotOrig, 0x60);
             foreach (var f in ip.Allocations) ed.WriteBytes(ed.MapOriginal(origOffs[f.NewGaitemPos!.Value]), GaitemBody(f));
         }
+        if (ip != null && ip.Repairs.Count > 0)
+        {
+            var origOffs = GaitemOffsets(slotOrig, L);
+            foreach (var (pos, dur) in ip.Repairs) ed.WriteBytes(ed.MapOriginal(origOffs[pos] + 8), BitConverter.GetBytes(dur));
+        }
         Ds3SlotLayout NL;
         try { NL = Ds3SlotLayout.Parse(ed.Data); }
         catch (InvalidDataException ex) { problems.Add($"slot no longer parses after gaitem growth: {ex.Message}"); return Refuse(); }
@@ -554,6 +564,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
         public required List<Final> Finals;          // everything held after the write (placeholders included)
         public required List<Entry> Removed;
         public required List<Final> Allocations;     // new entries that get a gaitem entry
+        public List<(int Pos, uint Durability)> Repairs = new();   // existing gaitems whose durability 1 is raised to the param's
         public required Dictionary<int, Final> ByPlanIndex;
         public required Final?[] Equip;              // final target of each of the 22 equip slots (null = empty)
         public required bool[] EquipChanged;
@@ -786,6 +797,19 @@ public sealed class Ds3SaveWriter : ISaveWriter
 
         // Existing entries the plan keeps, with their new quantity/id.
         var byPlan = new Dictionary<int, Final>();
+        // run 22 (2026-11-15): earlier writes gave weapons and armour without a known durability the fallback 1, and DS3 drew its
+        // "about to break" crack over every one of them. A kept weapon / armour gaitem that still holds exactly 1 gets the
+        // param's full durability back (what resting at a bonfire does); any other value is the player's and stays.
+        var repairs = new List<(int Pos, uint Durability)>();
+        var gaitemOffs = GaitemOffsets(d, L);
+        (int, uint)? RepairFor(Resolved r, uint handle)
+        {
+            int pos = (int)(handle & 0x007FFFFF);
+            if (pos < 0 || pos >= gaitemOffs.Length || Ds3SlotLayout.U32(d, gaitemOffs[pos]) != handle) return null;
+            if (Ds3SlotLayout.U32(d, gaitemOffs[pos] + 8) != 1) return null;
+            int key = r.Kind == 0 ? r.BaseRow : r.StoredId;
+            return DurabilityTable is { } dt && dt.TryGetValue(key, out int full) && full > 1 ? (pos, (uint)full) : null;
+        }
         foreach (var r in resolved)
         {
             if (!matched.TryGetValue(r.PlanIndex, out var e)) continue;
@@ -811,6 +835,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             }
             finals.Add(f);
             byPlan[r.PlanIndex] = f;
+            if (r.NeedsGaitem && !r.IsAmmo && RepairFor(r, f.Handle) is { } fix) repairs.Add(fix);
         }
         foreach (var e in real.Where(x => used.Contains(x) && !matched.ContainsValue(x)))
             finals.Add(FromExisting(e)); // only when Items is null
@@ -975,6 +1000,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             }
 
         if (allocations.Count > 0)
+            if (repairs.Count > 0) c.Checks.Add($"{repairs.Count} kept weapon/armour gaitem(s) at durability 1 (an earlier write's fallback) given their full durability back");
             c.Checks.Add($"{allocations.Count} new gaitem entr(ies) at free table positions {string.Join(", ", allocations.Select(a => a.NewGaitemPos))} (after the highest position in use, as er-save-manager allocates)");
 
         int heldAdded = finals.Count(f => f.Original == null && !f.Key), keyAdded = finals.Count(f => f.Original == null && f.Key);
@@ -983,7 +1009,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
             Existing = existing, Finals = finals, Removed = removed, Allocations = allocations, ByPlanIndex = byPlan,
             Equip = wanted, EquipChanged = equipChanged, QuickToClear = quickClear, QuickIdCopy = quickCopy, AutoKept = autoKept, Resolved = resolved,
             HeldCountDelta = heldAdded - removed.Count(e => !e.Key), KeyCountDelta = keyAdded - removed.Count(e => e.Key),
-            NewLastIndex = lastIndex, ItemsSet = itemsSet,
+            NewLastIndex = lastIndex, ItemsSet = itemsSet, Repairs = repairs,
         };
     }
 
@@ -1075,11 +1101,15 @@ public sealed class Ds3SaveWriter : ISaveWriter
         public uint? SortKeyBase(int baseRow, int level) => _sortBase.TryGetValue((uint)baseRow, out var v) ? (v + (uint)level) & 0xFFFFF : null;
     }
 
+    // the options' tables, else (UseDefaultParamTables) the Collection's DS3 build params (Ds3ParamTables.Default)
+    IReadOnlyDictionary<int, int>? DurabilityTable => _opt.Durability ?? (_opt.UseDefaultParamTables ? Ds3ParamTables.Default?.Durability : null);
+    IReadOnlyDictionary<int, int>? SortIdTable => _opt.SortIds ?? (_opt.UseDefaultParamTables ? Ds3ParamTables.Default?.SortIds : null);
+
     uint DurabilityFor(Ctx c, Resolved r, ObservedFacts facts)
     {
         if (r.IsAmmo) return 0; // observed: Standard Bolt gaitem durability 0
         int key = r.Kind == 0 ? r.BaseRow : r.StoredId;
-        if (_opt.Durability != null && _opt.Durability.TryGetValue(key, out int dv) && dv >= 0) return (uint)dv;
+        if (DurabilityTable is { } dt && dt.TryGetValue(key, out int dv) && dv >= 0) return (uint)dv;
         if (facts.Durability(r.Typed) is uint ov && ov > 0) return ov;
         c.Group($"durability unknown (no Durability table given, no gaitem of the same row in this file), wrote {_opt.FallbackDurability}; resting at a bonfire should repair it (needs in-game check)", Describe(r.Typed));
         return (uint)Math.Max(0, _opt.FallbackDurability);
@@ -1090,7 +1120,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
         bool wa = r.Kind is 0 or 1 && !r.IsAmmo;
         if (facts.SortKey(r.Typed, r.Kind == 0 && !r.IsAmmo ? r.Upgrade : 0) is uint s) return s;
         int row = r.Kind == 0 ? r.BaseRow : r.StoredId;
-        if (_opt.SortIds != null && _opt.SortIds.TryGetValue(row, out int sid))
+        if (SortIdTable is { } st && st.TryGetValue(row, out int sid))
             return wa ? (uint)(sid * 100 + r.Upgrade) & 0xFFFFF : (uint)sid & 0xFFFFF;
         if (r.Kind == 0 && !r.IsAmmo && facts.SortKeyBase(r.BaseRow, r.Upgrade) is uint sb)
         {

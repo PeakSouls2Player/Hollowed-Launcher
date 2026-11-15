@@ -684,6 +684,57 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    // run 22 (2026-11-15): earlier writes left weapons / armour at the fallback durability 1 and DS3 drew its "about to break"
+    // crack over each. A kept gaitem at exactly 1 gets the param's full durability back; the other bytes stay as they were.
+    [Ds3SavesFact]
+    public void Kept_weapon_at_durability_1_gets_its_full_durability_back()
+    {
+        var table = Ds3ParamTables.Default;
+        if (table == null) return; // no DS3 regulation (Bonfire build or install) to read durabilities from
+        int tried = 0;
+        foreach (var (save, path, slot) in Slots())
+        {
+            var file = Ds3SaveFile.Open(path);
+            var plain = (byte[])file.Slot(slot)!.Clone();
+            var L = Ds3SlotLayout.Parse(plain);
+            // a held weapon whose gaitem holds the param's full durability
+            var offs = new Dictionary<uint, int>(); int o = L.GaitemStart;
+            for (int k = 0; k < Ds3SlotLayout.GaitemCount; k++)
+            {
+                uint h = Ds3SlotLayout.U32(plain, o); bool large = h != 0 && (h & 0xF0000000) is 0x80000000 or 0x90000000;
+                if (large) offs[h] = o;
+                o += large ? Ds3SlotLayout.GaitemLarge : Ds3SlotLayout.GaitemSmall;
+            }
+            var pick = L.Entries(Ds3ItemList.Held).Where(e => (e.Handle & 0xF0000000) == 0x80000000 && offs.ContainsKey(e.Handle))
+                .Select(e => (e, full: table!.Durability.GetValueOrDefault(e.Id - e.Id % 10000)))
+                .FirstOrDefault(x => x.full > 1 && Ds3SlotLayout.U32(plain, offs[x.e.Handle] + 8) == (uint)x.full);
+            if (pick.full == 0) continue;
+            tried++;
+            int at = offs[pick.e.Handle] + 8;
+            BitConverter.TryWriteBytes(plain.AsSpan(at), 1u);
+            var raw = file.RawCopy();
+            var (loc, size) = file.EntryLocation(Ds3SaveFile.SlotEntry(slot))!.Value;
+            var enc = Ds3SaveFile.EncryptEntry(plain, raw.AsSpan((int)loc + 16, 16));
+            Assert.Equal(size, enc.Length);
+            enc.CopyTo(raw, loc);
+            string input = Path.Combine(fx.Work, $"dur1-{save}-{slot}-{Guid.NewGuid():N}.sl2");
+            File.WriteAllBytes(input, raw);
+
+            var c = Read(input, slot);
+            var cur = Current(c);
+            string output = Out("dur1");
+            var res = new Ds3SaveWriter(fx.Names).Write(input, output, new WritePlan { Game = Game.Ds3, Slot = slot, Items = cur, Equipped = CurrentLoadout(c, cur) });
+            Assert.True(res.Ok, string.Join("; ", res.Problems));
+            var outPlain = Ds3SaveFile.Open(output).Slot(slot)!;
+            Assert.Equal((uint)pick.full, Ds3SlotLayout.U32(outPlain, at));
+            // everything else is the input's (the gaitem table did not move: no new entries)
+            var diff = Enumerable.Range(0, plain.Length).Where(i => plain[i] != outPlain[i]).ToList();
+            Assert.True(diff.All(i => i >= at && i < at + 4), $"{save} slot {slot}: bytes changed outside the durability: {string.Join(", ", diff.Take(10).Select(i => $"0x{i:X}"))}");
+            if (tried >= 2) break;
+        }
+        Assert.True(tried > 0, "no held weapon at full durability found in the saves");
+    }
+    // ---------------------------------------------------------------------------------------------------------------
     [Ds3SavesFact]
     public void NoOp_Identity_And_Shuffled_Identity_Are_Byte_Identical()
     {
