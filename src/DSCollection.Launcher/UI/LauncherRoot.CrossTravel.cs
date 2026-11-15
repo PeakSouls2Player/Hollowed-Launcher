@@ -158,6 +158,7 @@ public partial class LauncherRoot
         {
             var notes = new List<string>();
             MenuStyleCache.BuildAll(settings, MenuStyleCache.DefaultRoot, notes);
+            MenuFontCache.BuildAll(settings, MenuStyleCache.DefaultRoot, notes);
             foreach (var note in notes) GD.Print($"Menu style: {note}");
         });
     }

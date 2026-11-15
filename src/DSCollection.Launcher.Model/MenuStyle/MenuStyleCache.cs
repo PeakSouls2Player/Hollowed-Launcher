@@ -234,6 +234,15 @@ public sealed record GameStyle(Game Game, IReadOnlyList<SpriteSpec> Sprites, Men
             new("panel", "01_common.tpf.dcx", null, "MENU_SortList_Base", 496, 368, 0, 0, 496, 368, Slice: [40, 70, 40, 70]),
             new("header", "01_common.tpf.dcx", null, "MENU_L_Title", 848, 96, 4, 4, 680, 80, Slice: [16, 0, 120, 0]),
             new("select", "01_common.tpf.dcx", null, "MENU_Top", 1024, 1024, 14, 593, 781, 602, Slice: [60, 0, 60, 0]),
+            // The key guide's pad icons (32x32 each): the stick clicks, OK (A) and Cancel (B).
+            new("kg_l3", "01_common.tpf.dcx", null, "KG_L3", 32, 32, 0, 0, 32, 32),
+            new("kg_r3", "01_common.tpf.dcx", null, "KG_R3", 32, 32, 0, 0, 32, 32),
+            new("kg_ok", "01_common.tpf.dcx", null, "KG_OK", 32, 32, 0, 0, 32, 32),
+            new("kg_cancel", "01_common.tpf.dcx", null, "KG_Cancel", 32, 32, 0, 0, 32, 32),
+            // X and Y are the face buttons' left and top ones; R2 the right trigger.
+            new("kg_x", "01_common.tpf.dcx", null, "KG_R_L", 32, 32, 0, 0, 32, 32),
+            new("kg_y", "01_common.tpf.dcx", null, "KG_R_U", 32, 32, 0, 0, 32, 32),
+            new("kg_r2", "01_common.tpf.dcx", null, "KG_R2", 32, 32, 0, 0, 32, 32),
         ],
             new MenuColors("#dcd2bc", "#8c8576", "#e8762a", "#e9e1cf", "#000000b8"),
             new MenuMetrics(26, 32, 42, 36, 720, 30)),

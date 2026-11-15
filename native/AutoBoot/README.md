@@ -105,3 +105,7 @@ The overlay has two more:
   and the 1.15.2 statics, which also plays the launcher's end of the pipe) and runs it under Wine on a virtual
   display (Xvfb, xdotool, ImageMagick). It sits down, opens the panel with F1, clicks through travel and saves
   screenshots. Exit code 0 means hello, rest, quit to title and at_title all happened.
+
+## Native menu look (`src/native_ui.h`, `src/game_font.h`)
+
+The inventory search (`[inv_search]`) and the Codex prompt (`[codex_link]`) are drawn as parts of each game's own menu: their prompts are entries on the game's key guide line ("Search", "Open Codex"), in the game's own font with its own pad icons and key caps, and the search page is one of the game's windows. The letters and icons come from the launcher's cache of the player's install (`[overlay] menu_style_dir`, `<dir>\<game>\font.tsv` and `font-N.dds`, written by `MenuFontCache`); without a cache the same layout is drawn with EB Garamond. The prompts follow the device used last (pad or keyboard); `[inv_search] prompts = pad | keyboard` fixes them for tests. On DS3's item pages the Codex pad button is the right trigger (R3 is the game's Simple / Detailed switch there). DS3's cursor and decide sounds play on the search page when the launcher has imported them (`themes\common\ui_move.wav`, `ui_confirm.wav`). `test/native_ui_render.cpp` draws all of it over saved frames of the real menus (build line at its top).

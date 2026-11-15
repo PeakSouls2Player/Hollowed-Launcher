@@ -9,6 +9,7 @@
 #include "imgui.h"
 #include "input.h"
 #include "log.h"
+#include "native_ui.h"
 
 namespace autoboot {
 namespace codexlink {
@@ -160,12 +161,21 @@ std::string AreaQuery(GameId game, const std::string& mapId, const float* pos) {
 bool Enabled() { return Settings().enabled; }
 UINT Key() { return Settings().key; }
 
-bool Pressed(WORD padPressed, bool gameHasFocus) {
+static bool TriggerPrompt(Kind kind);
+
+bool Pressed(WORD padPressed, bool gameHasFocus, Kind kind) {
     bool key = gameHasFocus && (GetAsyncKeyState(static_cast<int>(Settings().key)) & 0x8000);
     bool keyEdge = key && !g_lastKey.exchange(key);
     if (!key) g_lastKey = false;
     bool clicked = g_clicked.exchange(false);
-    return keyEdge || (padPressed & 0x0080 /* XINPUT_GAMEPAD_RIGHT_THUMB */) != 0 || clicked;
+    // The right trigger's pull as an edge (render thread only).
+    static bool lastTrigger = false;
+    xinput::Pad pad = xinput::LastRealPad();
+    bool trigger = pad.connected && pad.rightTrigger > 140;
+    bool triggerEdge = trigger && !lastTrigger;
+    lastTrigger = trigger;
+    bool padHit = TriggerPrompt(kind) ? triggerEdge : (padPressed & 0x0080 /* XINPUT_GAMEPAD_RIGHT_THUMB */) != 0;
+    return keyEdge || padHit || clicked;
 }
 
 bool Click(int x, int y, bool down) {
@@ -177,67 +187,44 @@ bool Click(int x, int y, bool down) {
 
 void Hidden() { g_shown = false; }
 
-static ImVec4 Rgb(unsigned rgb, float a = 1.0f) {
-    return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, a);
-}
+// DS3's item pages use the right stick's click themselves (Simple / Detailed), so the item prompt there is the right
+// trigger; everywhere else it is R3, which those menus leave alone.
+static bool TriggerPrompt(Kind kind) { return kind == Kind::Item && DetectGame() == GameId::Ds3; }
 
-void Draw(const Current& current, ImFont* title, float sx, float sy) {
+void Draw(const Current& current, ImFont* body, float sx, float sy) {
     if (current.kind == Kind::None) {
         Hidden();
         return;
     }
-    const unsigned kGold = 0xC9A55C, kBone = 0xE8DCC4, kText = 0xD8D0C0, kDim = 0x8F8676;
     ImGuiIO& io = ImGui::GetIO();
     const auto& cfg = Settings();
-    // The item plate sits over the item pages' header; the bottom-left place would cover the grid's frame and help bar.
-    // The NPC plate sits above the talk menu's name header, clear of the menu and of the subtitles along the bottom.
-    float px = cfg.x, py = cfg.y;
-    if (current.kind == Kind::Item) px = cfg.itemX, py = cfg.itemY;
-    else if (current.kind == Kind::Npc) px = cfg.npcX, py = cfg.npcY;
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * px, io.DisplaySize.y * py), ImGuiCond_Always, ImVec2(0, 1));
-    ImGui::SetNextWindowBgAlpha(0.88f);
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
-                             ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14, 8));
-    ImGui::PushStyleColor(ImGuiCol_Border, Rgb(kGold, 0.45f));
-    if (ImGui::Begin("##codex-link", nullptr, flags)) {
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        float h = ImGui::GetTextLineHeight();
-        // R3, drawn as the launcher draws a stick click (PadGlyph.cs): a ring with its letter.
-        ImVec2 p = ImGui::GetCursorScreenPos();
-        float r = h * 0.62f;
-        ImVec2 c(p.x + r, p.y + h * 0.5f);
-        ImU32 gold = ImGui::ColorConvertFloat4ToU32(Rgb(kGold));
-        dl->AddCircleFilled(c, r, ImGui::ColorConvertFloat4ToU32(Rgb(0x0B0A09, 0.9f)), 24);
-        dl->AddCircle(c, r, gold, 24, 1.6f);
-        dl->AddCircle(c, r * 0.62f, ImGui::ColorConvertFloat4ToU32(Rgb(kGold, 0.35f)), 20, 1.0f);
-        ImVec2 ls = ImGui::CalcTextSize("R");
-        dl->AddText(ImVec2(c.x - ls.x * 0.5f, c.y - ls.y * 0.5f), ImGui::ColorConvertFloat4ToU32(Rgb(kBone)), "R");
-        ImGui::Dummy(ImVec2(r * 2, h));
-        ImGui::SameLine(0, 10);
-        if (title) ImGui::PushFont(title);
-        ImGui::TextColored(Rgb(kGold), "%s", Label(current.kind));
-        if (title) ImGui::PopFont();
-        ImGui::SameLine(0, 12);
-        char key[16] = "F4";
-        UINT vk = cfg.key;
-        if (vk >= VK_F1 && vk <= VK_F12) snprintf(key, sizeof(key), "F%u", vk - VK_F1 + 1);
-        ImVec2 ks = ImGui::CalcTextSize(key);
-        ImVec2 kp = ImGui::GetCursorScreenPos();
-        float pad = 5;
-        dl->AddRect(kp, ImVec2(kp.x + ks.x + pad * 2, kp.y + h), ImGui::ColorConvertFloat4ToU32(Rgb(kDim)), 2.0f);
-        dl->AddText(ImVec2(kp.x + pad, kp.y), ImGui::ColorConvertFloat4ToU32(Rgb(kText)), key);
-        ImGui::Dummy(ImVec2(ks.x + pad * 2, h));
-        ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
-        g_left = static_cast<int>(wp.x * sx);
-        g_top = static_cast<int>(wp.y * sy);
-        g_right = static_cast<int>((wp.x + ws.x) * sx);
-        g_bottom = static_cast<int>((wp.y + ws.y) * sy);
-        g_shown = true;
+    const GameId game = DetectGame();
+    const nativeui::Pen pen = nativeui::PenFor(game, body, io.DisplaySize.y / 1080.0f);
+    static char key[16];
+    nativeui::Prompt prompt{"r3", "R", "key_f4", "F4", "Open Codex"};
+    if (TriggerPrompt(current.kind)) prompt.padIcon = "r2", prompt.padText = "RT";
+    if (cfg.key != VK_F4) {
+        if (cfg.key >= VK_F1 && cfg.key <= VK_F12) snprintf(key, sizeof(key), "F%u", cfg.key - VK_F1 + 1);
+        else snprintf(key, sizeof(key), "%c", static_cast<char>(MapVirtualKeyW(cfg.key, MAPVK_VK_TO_CHAR)));
+        prompt.keyIcon = nullptr;
+        prompt.keyText = key;
     }
-    ImGui::End();
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImVec4 r;
+    if (current.kind == Kind::Item) {
+        // Over an item list: an entry of the game's own key guide line (native_ui.h), next to the search's.
+        r = nativeui::GuideEntry(dl, pen, prompt, io.DisplaySize);
+    } else {
+        // Over a talk or a bonfire: the same entry on its own, where the old plate sat (its bottom-left corner).
+        float px = current.kind == Kind::Npc ? cfg.npcX : cfg.x, py = current.kind == Kind::Npc ? cfg.npcY : cfg.y;
+        py -= nativeui::LineHeight(pen) * 0.62f / io.DisplaySize.y;
+        r = nativeui::LooseEntry(dl, pen, prompt, io.DisplaySize, ImVec2(px, py));
+    }
+    g_left = static_cast<int>(r.x * sx);
+    g_top = static_cast<int>(r.y * sy);
+    g_right = static_cast<int>(r.z * sx);
+    g_bottom = static_cast<int>(r.w * sy);
+    g_shown = true;
 }
 
 }  // namespace codexlink

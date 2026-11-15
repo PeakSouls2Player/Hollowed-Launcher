@@ -56,8 +56,9 @@ public sealed record OverlaySettings
         {
             Line(sb, "cross_mode", "1");
             if (SharedSlot is int slot) Line(sb, "shared_slot", slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            if (MenuStyleDirectory is not null) Line(sb, "menu_style_dir", MenuStyleDirectory);
         }
+        // Each game's menu look is for every play mode: the search and Codex prompts are drawn in it (native_ui.h).
+        if (MenuStyleDirectory is not null) Line(sb, "menu_style_dir", MenuStyleDirectory);
         // DSC_OVERLAY_PIPE (tests beside another launcher): the game talks to this process's pipe.
         if (OverlayProtocol.ActivePipeName != OverlayProtocol.PipeName) Line(sb, "pipe", @"\\.\pipe\" + OverlayProtocol.ActivePipeName);
         return sb.ToString();

@@ -49,6 +49,7 @@
 #include "travel_tabs.h"
 #include "travel_tabs_model.h"
 #include "menu_style.h"
+#include "native_ui.h"
 #include "view_scale.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -245,6 +246,7 @@ static int RawInputKey(LPARAM lp) {
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) nativeui::NoteKeyboard();
     // The inventory search page has the keyboard and mouse while it is up, and its plate takes its clicks
     // (inv_search.h); DSR reads real key events through its window, so they are held back here too.
     if (!g_open && invsearch::OnWindowMessage(msg, wp, lp)) return msg == WM_INPUT ? DefWindowProcW(hwnd, msg, wp, lp) : 0;
@@ -1072,7 +1074,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
             if (g_config.enabled && g_inWorld && !g_open && !g_launcherShown && !g_travelling && !travelTabs && !photoOn &&
                 !searchBusy && codexlink::Enabled())
                 codex = codexlink::Active(GetTickCount64());
-            if (codex.kind != codexlink::Kind::None && codexlink::Pressed(pressed, keyboard::GameHasFocus())) {
+            if (codex.kind != codexlink::Kind::None && codexlink::Pressed(pressed, keyboard::GameHasFocus(), codex.kind)) {
                 Log("overlay: %s: %s", codexlink::Label(codex.kind), codex.query.c_str());
                 pipe::Send({"open_codex", codex.query});
                 SetOpen(true);
@@ -1128,7 +1130,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     sx = rc.right / io.DisplaySize.x;
                     sy = rc.bottom / io.DisplaySize.y;
                 }
-                codexlink::Draw(codex, g_titleFont, sx, sy);
+                codexlink::Draw(codex, g_plateFont ? g_plateFont : g_bodyFont, sx, sy);
             } else {
                 codexlink::Hidden();
             }

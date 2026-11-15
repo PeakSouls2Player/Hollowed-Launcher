@@ -34,10 +34,10 @@ public static class CrossGameDestinations
     /// <summary>
     /// The boot's [overlay] for a game: Collection play marks the shared character's session, with its slot (the sync
     /// record's, as a 0-based load-screen place) when known, and the games' menu looks for the travel pages. Classic play
-    /// stays a plain overlay.
+    /// stays a plain overlay; it still gets the menu looks, for the search and Codex prompts drawn in each game's own style.
     /// </summary>
     public static OverlaySettings Session(OverlaySettings overlay, PlayMode mode, Game game, int? syncSlot, string? menuStyleDir = null) =>
-        mode == PlayMode.Classic ? overlay with { CrossMode = false, SharedSlot = null, MenuStyleDirectory = null }
+        mode == PlayMode.Classic ? overlay with { CrossMode = false, SharedSlot = null, MenuStyleDirectory = menuStyleDir }
             : overlay with
             {
                 CrossMode = true,

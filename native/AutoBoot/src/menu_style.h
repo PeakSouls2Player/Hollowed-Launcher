@@ -41,6 +41,11 @@ const Style* Get(const std::string& game);
 // when mirror_x, tinted by col.
 void Draw(ImDrawList* dl, const Sprite& s, ImVec2 p0, ImVec2 p1, float scale, ImU32 col = IM_COL32_WHITE);
 
+// The cache root given to Init (empty: none), and a DDS of it as a texture with its size (null: not there or not a
+// format D3D11 samples as it is). For the games' font pages (game_font.h).
+const std::wstring& Root();
+ID3D11ShaderResourceView* LoadTexture(const std::wstring& path, int* width, int* height);
+
 // "#rrggbb" or "#rrggbbaa" to ImU32; 0 when not a colour.
 ImU32 ParseColor(const std::string& text);
 

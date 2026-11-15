@@ -1,7 +1,6 @@
 #include "inv_search.h"
 
 #include <algorithm>
-#include <cfloat>
 #include <utility>
 #include <atomic>
 #include <cstdio>
@@ -12,13 +11,12 @@
 
 #include "codex_item.h"
 #include "codex_npc.h"
-#include "entry_plate.h"
 #include "gamegate.h"
 #include "imgui.h"
 #include "input.h"
 #include "inv_search_model.h"
 #include "log.h"
-#include "menu_style.h"
+#include "native_ui.h"
 
 namespace autoboot {
 namespace invsearch {
@@ -92,6 +90,10 @@ void LoadConfig(GameId game) {
     std::string jump = IniString(jumpKey, "");
     if (jump == "press") c.press = true;
     else if (jump == "steps") c.press = false;
+    // Tests: which prompts show whatever device was used last (pad | keyboard); the default follows the player.
+    std::string prompts = IniString(L"prompts", "");
+    if (prompts == "pad") nativeui::ForcePrompts(1);
+    else if (prompts == "keyboard") nativeui::ForcePrompts(0);
     int cols = atoi(IniString(L"ds2_columns", "10").c_str());
     if (cols >= 1 && cols <= 20) c.ds2Columns = cols;
     Log("inv search: %s for %s, key 0x%X, pad 0x%04X, jump %s", c.enabled ? "on" : "off", GameName(game), c.key, c.pad,
@@ -330,6 +332,7 @@ bool OpenPage(bool pad, ULONGLONG now) {
     Rerank();
     Block(true);
     g_phase = Phase::Open;
+    nativeui::Play(g_game, nativeui::Sound::Decide);
     g_openedAt = now;
     Log("inv search: open (%s) on %s: %d entries, %d named in %llu ms, cursor %d, columns %d", pad ? "pad" : "keyboard",
         list.cls ? list.cls : "?", list.count, named, GetTickCount64() - t0, list.cursor, Columns());
@@ -345,6 +348,7 @@ void ClosePage(const char* why) {
     g_phase = Phase::Releasing;
     g_phaseAt = GetTickCount64();
     Log("inv search: closed (%s)", why);
+    nativeui::Play(g_game, nativeui::Sound::Back);
 }
 
 void Choose(ULONGLONG now) {
@@ -354,6 +358,7 @@ void Choose(ULONGLONG now) {
     g_lastQuery = g_query;
     g_phase = Phase::Releasing;
     g_phaseAt = now;
+    nativeui::Play(g_game, nativeui::Sound::Decide);
     Log("inv search: chose \"%s\" (index %d, id 0x%08X) for \"%s\"", g_display[g_target].c_str(), g_target, g_targetId,
         g_query.c_str());
 }
@@ -383,7 +388,9 @@ void Backspace(bool word) {
 void MoveSelection(int delta) {
     int n = static_cast<int>(g_results.size());
     if (n == 0) return;
-    g_selected = std::max(0, std::min(n - 1, g_selected + delta));
+    int to = std::max(0, std::min(n - 1, g_selected + delta));
+    if (to != g_selected) nativeui::Play(g_game, nativeui::Sound::Move);
+    g_selected = to;
 }
 
 void HandleKey(int vk, ULONGLONG now) {
@@ -449,7 +456,11 @@ void HandlePad(const xinput::Pad& pad, ULONGLONG now) {
     if (stepDir) {
         int dx = (stepDir & 0x0008) ? 1 : (stepDir & 0x0004) ? -1 : 0;
         int dy = (stepDir & 0x0002) ? 1 : (stepDir & 0x0001) ? -1 : 0;
-        if (g_boardFocus) model::BoardStep(g_boardRow, g_boardCol, dx, dy);
+        if (g_boardFocus) {
+            int r0 = g_boardRow, c0 = g_boardCol;
+            model::BoardStep(g_boardRow, g_boardCol, dx, dy);
+            if (r0 != g_boardRow || c0 != g_boardCol) nativeui::Play(g_game, nativeui::Sound::Move);
+        }
         else MoveSelection(dy);
     }
     if (pressed & 0x1000) {  // A
@@ -717,222 +728,50 @@ void JumpTick(ULONGLONG now) {
     }
 }
 
-ImU32 Col(unsigned rgb, float a = 1.0f) {
-    return IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, static_cast<int>(a * 255));
-}
+const nativeui::Prompt kSearchPrompt{"l3", "L", "key_slash", "/", "Search"};
 
-const char* StyleName(GameId g) { return g == GameId::Dsr ? "dsr" : g == GameId::Ds2 ? "ds2" : "ds3"; }
-
-// The pad glyph in a ring (as the Codex plate draws R).
-void Glyph(ImDrawList* dl, ImFont* font, float size, ImVec2 at, const char* label, ImU32 ring, ImU32 text) {
-    float r = size * 0.62f;
-    ImVec2 c(at.x + r, at.y + size * 0.5f);
-    dl->AddCircleFilled(c, r, IM_COL32(11, 10, 9, 230), 24);
-    dl->AddCircle(c, r, ring, 24, 1.5f);
-    ImVec2 ls = font->CalcTextSizeA(size * 0.72f, FLT_MAX, 0, label);
-    dl->AddText(font, size * 0.72f, ImVec2(c.x - ls.x * 0.5f, c.y - ls.y * 0.5f), text, label);
-}
-
-float KeyCap(ImDrawList* dl, ImFont* font, float size, ImVec2 at, const char* label, ImU32 border, ImU32 text) {
-    ImVec2 ks = font->CalcTextSizeA(size, FLT_MAX, 0, label);
-    float pad = size * 0.3f;
-    dl->AddRect(at, ImVec2(at.x + ks.x + pad * 2, at.y + size * 1.15f), border, 2.0f);
-    dl->AddText(font, size, ImVec2(at.x + pad, at.y + size * 0.06f), text, label);
-    return ks.x + pad * 2;
-}
-
-void DrawPlate(ImFont* title, ImFont* body, float sx, float sy) {
+// The search's entry on the game's own key guide line (native_ui.h); a click on it opens the page.
+void DrawPlate(ImFont* body, float sx, float sy) {
     ImGuiIO& io = ImGui::GetIO();
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
-    const float k = io.DisplaySize.y / 1080.0f;
-    const float fs = 19 * k;
-    ImFont* tf = title ? title : ImGui::GetFont();
-    ImFont* bf = body ? body : ImGui::GetFont();
-    const unsigned kGold = 0xC9A55C, kBone = 0xE8DCC4, kText = 0xD8D0C0, kDim = 0x8F8676;
-    const char* label = "SEARCH";
-    char key[8] = "/";
+    const nativeui::Pen pen = nativeui::PenFor(g_game, body, io.DisplaySize.y / 1080.0f);
+    nativeui::Prompt prompt = kSearchPrompt;
+    static char key[8];
     if (g_cfg.key != VK_OEM_2) {
+        // Another key than "/": its name on a drawn key cap.
         UINT ch = MapVirtualKeyW(g_cfg.key, MAPVK_VK_TO_CHAR);
         if (g_cfg.key >= VK_F1 && g_cfg.key <= VK_F12) snprintf(key, sizeof(key), "F%u", g_cfg.key - VK_F1 + 1);
         else if (ch >= 0x20 && ch < 0x7F) snprintf(key, sizeof(key), "%c", static_cast<char>(ch));
+        else snprintf(key, sizeof(key), "?");
+        prompt.keyIcon = nullptr;
+        prompt.keyText = key;
     }
-    ImVec2 ls = tf->CalcTextSizeA(fs, FLT_MAX, 0, label);
-    ImVec2 ks = bf->CalcTextSizeA(fs, FLT_MAX, 0, key);
-    float padX = 14 * k, padY = 8 * k, glyph = fs * 1.24f, gap = 10 * k;
-    float w = padX * 2 + glyph + gap + ls.x + gap * 1.2f + ks.x + fs * 0.6f;
-    float h = padY * 2 + fs * 1.15f;
-    ImVec2 p0(io.DisplaySize.x * g_cfg.plateX, io.DisplaySize.y * g_cfg.plateY - h), p1(p0.x + w, p0.y + h);
-    dl->AddRectFilled(p0, p1, IM_COL32(12, 11, 10, 224), 2.0f * k);
-    dl->AddRect(p0, p1, Col(kGold, 0.45f), 2.0f * k);
-    float x = p0.x + padX, y = p0.y + padY;
-    Glyph(dl, bf, fs * 1.1f, ImVec2(x, y - fs * 0.02f), "L", Col(kGold), Col(kBone));
-    x += glyph + gap;
-    // A small magnifier before the word.
-    dl->AddText(tf, fs, ImVec2(x, y + fs * 0.04f), Col(kGold), label);
-    x += ls.x + gap * 1.2f;
-    KeyCap(dl, bf, fs, ImVec2(x, y), key, Col(kDim), Col(kText));
-    g_left = static_cast<int>(p0.x * sx);
-    g_top = static_cast<int>(p0.y * sy);
-    g_right = static_cast<int>(p1.x * sx);
-    g_bottom = static_cast<int>(p1.y * sy);
+    ImVec4 r = nativeui::GuideEntry(ImGui::GetForegroundDrawList(), pen, prompt, io.DisplaySize);
+    g_left = static_cast<int>(r.x * sx);
+    g_top = static_cast<int>(r.y * sy);
+    g_right = static_cast<int>(r.z * sx);
+    g_bottom = static_cast<int>(r.w * sy);
 }
 
-void DrawPage(ImFont* title, ImFont* body) {
+void DrawPage(ImFont* body) {
     ImGuiIO& io = ImGui::GetIO();
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 D = io.DisplaySize;
-    const float k = D.y / 1080.0f;
-    const GameId g = g_game;
-    const menu_style::Style* st = menu_style::Get(StyleName(g));
-    const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
-    const ImU32 headerCol = st && st->header ? st->header : text;
-    ImFont* tf = title ? title : ImGui::GetFont();
-    ImFont* bf = body ? body : ImGui::GetFont();
-    ImVec2 l0(D.x * g_cfg.area.x0, D.y * g_cfg.area.y0), l1(D.x * g_cfg.area.x1, D.y * g_cfg.area.y1);
-    if (l1.y > D.y - 12 * k) l1.y = D.y - 12 * k;
-
-    // The game's look, as the travel pages: an opaque ground, the frame, DSR's rails.
-    dl->AddRectFilled(l0, l1, st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(8, 7, 6, 255));
-    plate::Panel(dl, g, l0, l1, k);
-    const menu_style::Sprite* panelArt = st ? st->Find("panel") : nullptr;
-    float pad = (st && st->paddingPx ? st->paddingPx : 26) * k;
-    if (panelArt && panelArt->slice[0] * k + 8 * k > pad) pad = panelArt->slice[0] * k + 8 * k;
-    if (const menu_style::Sprite* rail = st ? st->Find("rail") : nullptr) {
-        float rw = rail->width * k * 0.5f, inset = 6 * k;
-        menu_style::Sprite right = *rail;
-        std::swap(right.uv[0], right.uv[2]);
-        menu_style::Draw(dl, *rail, ImVec2(l0.x + inset, l0.y + inset), ImVec2(l0.x + inset + rw, l1.y - inset), k * 0.5f);
-        menu_style::Draw(dl, right, ImVec2(l1.x - inset - rw, l0.y + inset), ImVec2(l1.x - inset, l1.y - inset), k * 0.5f);
-        if (rw + 14 * k > pad) pad = rw + 14 * k;
-    }
-    const float rowFs = (st && st->fontPx ? st->fontPx : 26) * k;
-    const float titleFs = (st && st->headerFontPx ? st->headerFontPx : 28) * k;
-    const float rowH = (st && st->rowPx ? st->rowPx : 40) * k;
-    const float smallFs = rowFs * 0.78f;
-    float y = l0.y + pad * 0.8f;
-    if (g == GameId::Ds2 && panelArt && panelArt->slice[1] * k > y - l0.y) y = l0.y + panelArt->slice[1] * k;
-    const float x0 = l0.x + pad, x1 = l1.x - pad;
-
-    // Title row: "Search" and the count.
-    if (const menu_style::Sprite* header = st ? st->Find("header") : nullptr)
-        menu_style::Draw(dl, *header, ImVec2(l0.x + pad * 0.5f, y - titleFs * 0.25f), ImVec2(l1.x - pad * 0.5f, y + titleFs * 1.35f), k);
-    dl->AddText(tf, titleFs, ImVec2(x0, y), headerCol, "Search");
-    char count[48];
-    int named = 0;
-    for (const auto& n : g_display)
-        if (!n.empty()) named++;
-    if (g_query.empty() || g_replaceOnType) snprintf(count, sizeof(count), "%d items", named);
-    else snprintf(count, sizeof(count), "%d of %d", static_cast<int>(g_results.size()), named);
-    ImVec2 cs = bf->CalcTextSizeA(smallFs, FLT_MAX, 0, count);
-    dl->AddText(bf, smallFs, ImVec2(x1 - cs.x, y + (titleFs - smallFs) * 0.6f), dim, count);
-    y += titleFs * 1.55f;
-    if (const menu_style::Sprite* bar = st ? st->Find("bar") : nullptr) {
-        float bh = bar->height * k * 0.5f;
-        menu_style::Draw(dl, *bar, ImVec2(l0.x + pad * 0.6f, y - titleFs * 0.2f), ImVec2(l1.x - pad * 0.6f, y - titleFs * 0.2f + bh), k * 0.5f);
-        y += bh;
-    }
-
-    // The field: a sunken box with the query (selected text when typing replaces it) and a caret.
-    const float fieldH = rowFs * 1.6f;
-    ImVec2 f0(x0, y), f1(x1, y + fieldH);
-    dl->AddRectFilled(f0, f1, IM_COL32(0, 0, 0, 150), 2 * k);
-    dl->AddRect(f0, f1, (g_boardFocus || !g_padOrigin) ? accent : dim, 2 * k, 0, 1.5f * k);
-    float tx = f0.x + rowFs * 0.5f, ty = f0.y + (fieldH - rowFs) * 0.5f;
-    // A magnifier: a ring and a handle.
-    float mr = rowFs * 0.28f;
-    ImVec2 mc(tx + mr, ty + rowFs * 0.45f);
-    dl->AddCircle(mc, mr, dim, 20, 1.8f * k);
-    dl->AddLine(ImVec2(mc.x + mr * 0.7f, mc.y + mr * 0.7f), ImVec2(mc.x + mr * 1.6f, mc.y + mr * 1.6f), dim, 2.2f * k);
-    tx += mr * 2 + rowFs * 0.5f;
-    if (g_query.empty()) {
-        dl->AddText(bf, rowFs, ImVec2(tx, ty), dim, g_padOrigin ? "Type a name with the letters below" : "Type an item's name");
-    } else {
-        ImVec2 qs = bf->CalcTextSizeA(rowFs, FLT_MAX, 0, g_query.c_str());
-        if (g_replaceOnType) dl->AddRectFilled(ImVec2(tx - 2 * k, ty), ImVec2(tx + qs.x + 2 * k, ty + rowFs * 1.1f), (accent & 0x00FFFFFF) | 0x70000000);
-        dl->AddText(bf, rowFs, ImVec2(tx, ty), text, g_query.c_str());
-        tx += qs.x;
-    }
-    if (!g_replaceOnType && ((GetTickCount64() - g_openedAt) / 530) % 2 == 0)
-        dl->AddRectFilled(ImVec2(tx + 2 * k, ty + rowFs * 0.05f), ImVec2(tx + 3.5f * k, ty + rowFs * 1.05f), text);
-    y = f1.y + rowFs * 0.6f;
-
-    // The pad's letter board at the bottom, then the hints; the results fill what is between.
-    const float hintFs = smallFs;
-    const float hintH = hintFs * 2.0f;
-    const auto& board = model::Board();
-    const float keyH = rowFs * 1.45f;
-    const float boardH = g_padOrigin ? keyH * board.size() + rowFs * 0.6f : 0;
-    const float resultsBottom = l1.y - pad * 0.7f - hintH - boardH;
-
-    // Results.
-    const int n = static_cast<int>(g_results.size());
-    int rows = std::max(1, static_cast<int>((resultsBottom - y) / rowH));
-    if (g_selected < g_firstShown) g_firstShown = g_selected;
-    if (g_selected >= g_firstShown + rows) g_firstShown = g_selected - rows + 1;
-    if (g_firstShown > std::max(0, n - rows)) g_firstShown = std::max(0, n - rows);
-    const menu_style::Sprite* select = st ? st->Find("select") : nullptr;
-    const float rowsTop = y;
-    if (n == 0) {
-        dl->AddText(bf, rowFs, ImVec2(x0, y + rowH * 0.2f), dim, named ? "No item here by that name" : "No item names could be read");
-    }
-    for (int r = 0; r < rows && g_firstShown + r < n; r++) {
-        int pos = g_firstShown + r;
-        int idx = g_results[pos];
-        ImVec2 a(l0.x + pad * 0.6f, y), b(l1.x - pad * 0.6f, y + rowH);
-        bool on = pos == g_selected;
-        if (on) {
-            if (select && select->height > 30) {
-                menu_style::Draw(dl, *select, a, b, k);
-            } else {
-                dl->AddRectFilled(a, b, (accent & 0x00FFFFFF) | (g_boardFocus ? 0x30000000 : 0x60000000));
-                if (select) menu_style::Draw(dl, *select, ImVec2(a.x, b.y - 5 * k), ImVec2(b.x, b.y), k * 0.5f);
-                else dl->AddRectFilled(ImVec2(a.x, b.y - 2 * k), ImVec2(b.x, b.y), accent);
-            }
-        }
-        const std::string& name = g_display[idx];
-        // The matched words lit: draw the name, then the part matching the query again in the accent.
-        dl->AddText(bf, rowFs, ImVec2(x0, y + (rowH - rowFs) * 0.5f), on ? text : (text & 0x00FFFFFF) | 0xE0000000, name.c_str());
-        // The item's place in the game's list (its cell or row), small and dim at the right.
-        char where[24];
-        int cols = Columns();
-        if (cols > 1) snprintf(where, sizeof(where), "row %d", idx / cols + 1);
-        else snprintf(where, sizeof(where), "#%d", idx + 1);
-        ImVec2 ws = bf->CalcTextSizeA(hintFs, FLT_MAX, 0, where);
-        dl->AddText(bf, hintFs, ImVec2(x1 - ws.x, y + (rowH - hintFs) * 0.5f), dim, where);
-        y += rowH;
-    }
-    const float ax = x1 + pad * 0.35f, as = 6 * k;
-    if (g_firstShown > 0) dl->AddTriangleFilled(ImVec2(ax - as, rowsTop + as * 1.5f), ImVec2(ax + as, rowsTop + as * 1.5f), ImVec2(ax, rowsTop), dim);
-    if (g_firstShown + rows < n)
-        dl->AddTriangleFilled(ImVec2(ax - as, resultsBottom - as * 1.5f), ImVec2(ax + as, resultsBottom - as * 1.5f), ImVec2(ax, resultsBottom), dim);
-
-    // The letter board.
-    if (g_padOrigin) {
-        float by = resultsBottom + rowFs * 0.4f;
-        dl->AddLine(ImVec2(x0, by - rowFs * 0.2f), ImVec2(x1, by - rowFs * 0.2f), (dim & 0x00FFFFFF) | 0x60000000, 1.0f * k);
-        for (int r = 0; r < static_cast<int>(board.size()); r++) {
-            int cols = static_cast<int>(board[r].size());
-            float kw = (x1 - x0) / cols;
-            for (int c = 0; c < cols; c++) {
-                const std::string& key = board[r][c];
-                ImVec2 a(x0 + c * kw + 2 * k, by + r * keyH + 2 * k), b(x0 + (c + 1) * kw - 2 * k, by + (r + 1) * keyH - 2 * k);
-                bool on = g_boardFocus && r == g_boardRow && c == g_boardCol;
-                dl->AddRectFilled(a, b, on ? (accent & 0x00FFFFFF) | 0xB0000000 : IM_COL32(0, 0, 0, 110), 2 * k);
-                dl->AddRect(a, b, on ? accent : (dim & 0x00FFFFFF) | 0x50000000, 2 * k);
-                const char* label = key == model::kSpaceKey ? "Space" : key == model::kDeleteKey ? "Del" : key == model::kDoneKey ? "OK" : key.c_str();
-                float lf = key.size() > 1 ? hintFs : rowFs;
-                ImVec2 s = bf->CalcTextSizeA(lf, FLT_MAX, 0, label);
-                dl->AddText(bf, lf, ImVec2((a.x + b.x - s.x) * 0.5f, (a.y + b.y - s.y) * 0.5f), on ? text : dim, label);
-            }
-        }
-    }
-
-    // Hints.
-    float hy = l1.y - pad * 0.7f - hintFs * 1.25f;
-    const char* hints = g_padOrigin ? (g_boardFocus ? "A  Type     X  Delete     Y  Results     START  Select     B  Back"
-                                                    : "A  Select     Y  Letters     X  Delete     B  Letters")
-                                    : "Enter  Select     Up / Down  Choose     Esc  Back";
-    dl->AddText(bf, hintFs, ImVec2(x0, hy), dim, hints);
+    nativeui::SearchView v;
+    v.game = g_game;
+    v.display = D;
+    v.l0 = ImVec2(D.x * g_cfg.area.x0, D.y * g_cfg.area.y0);
+    v.l1 = ImVec2(D.x * g_cfg.area.x1, D.y * g_cfg.area.y1);
+    v.query = g_query;
+    v.replaceOnType = g_replaceOnType;
+    v.padOrigin = g_padOrigin;
+    v.boardFocus = g_boardFocus;
+    v.boardRow = g_boardRow;
+    v.boardCol = g_boardCol;
+    v.names = &g_display;
+    v.results = &g_results;
+    v.selected = g_selected;
+    v.firstShown = &g_firstShown;
+    v.caret = ((GetTickCount64() - g_openedAt) / 530) % 2 == 0;
+    nativeui::DrawSearchPage(ImGui::GetForegroundDrawList(), v, body);
 }
 
 }  // namespace
@@ -1061,8 +900,9 @@ bool Update(ULONGLONG now, bool busy, bool gameHasFocus) {
 
 void Draw(ImFont* title, ImFont* body, float sx, float sy) {
     Phase p = g_phase;
-    if (p == Phase::Open) DrawPage(title, body);
-    else if (p == Phase::Idle && g_plate) DrawPlate(title, body, sx, sy);
+    (void)title;
+    if (p == Phase::Open) DrawPage(body);
+    else if (p == Phase::Idle && g_plate) DrawPlate(body, sx, sy);
 }
 
 bool OnWindowMessage(UINT msg, WPARAM wp, LPARAM lp) {

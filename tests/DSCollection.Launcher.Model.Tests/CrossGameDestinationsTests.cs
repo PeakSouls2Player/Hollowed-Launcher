@@ -127,10 +127,10 @@ public class CrossGameDestinationsTests
         Assert.Contains("warp_bonfire = 4650", warpBoot);
         Assert.Contains("cross_mode = 1\r\nshared_slot = 4\r\n", warpBoot);
 
-        // Classic plays the games' own characters: no pages.
+        // Classic plays the games' own characters: no pages, but still each game's menu look (the search and Codex prompts).
         var classic = CrossGameDestinations.Session(overlay, PlayMode.Classic, Game.Ds3, 0, @"C:\cache\menu-style");
         Assert.DoesNotContain("cross_mode", classic.ToIniSection());
-        Assert.DoesNotContain("menu_style_dir", classic.ToIniSection());
+        Assert.Contains(@"menu_style_dir = C:\cache\menu-style", classic.ToIniSection());
         Assert.DoesNotContain("cross_mode", overlay.ToIniSection());
     }
 

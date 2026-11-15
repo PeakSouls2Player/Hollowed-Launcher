@@ -38,7 +38,7 @@ std::string IniGet(const std::wstring& file, const std::wstring& section, const 
 }
 
 // A DDS file's top mip as a texture, sampled as it is (BC1 / BC3 / BC7, or any DX10 format of 4x4 blocks).
-ID3D11ShaderResourceView* LoadDds(const std::wstring& path) {
+ID3D11ShaderResourceView* LoadDds(const std::wstring& path, int* outWidth = nullptr, int* outHeight = nullptr) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return nullptr;
     LARGE_INTEGER size{};
@@ -58,28 +58,48 @@ ID3D11ShaderResourceView* LoadDds(const std::wstring& path) {
         format = static_cast<DXGI_FORMAT>(u32(128));
         offset = 148;
     }
+    else if (memcmp(&d[84], "DXT3", 4) == 0) format = DXGI_FORMAT_BC2_UNORM;
     UINT blockBytes = 0;
     switch (format) {
         case DXGI_FORMAT_BC1_UNORM: case DXGI_FORMAT_BC1_UNORM_SRGB: case DXGI_FORMAT_BC4_UNORM: blockBytes = 8; break;
         case DXGI_FORMAT_BC2_UNORM: case DXGI_FORMAT_BC3_UNORM: case DXGI_FORMAT_BC3_UNORM_SRGB: case DXGI_FORMAT_BC5_UNORM:
         case DXGI_FORMAT_BC7_UNORM: case DXGI_FORMAT_BC7_UNORM_SRGB: blockBytes = 16; break;
+        case DXGI_FORMAT_B8G8R8A8_UNORM: case DXGI_FORMAT_R8G8B8A8_UNORM: break;  // plain 32 bit
         default: return nullptr;
     }
-    UINT pitch = ((width + 3) / 4) * blockBytes;
-    size_t need = static_cast<size_t>(pitch) * ((height + 3) / 4);
-    if (!width || !height || d.size() < offset + need) return nullptr;
+    const bool plain = blockBytes == 0;
+    if (!width || !height) return nullptr;
+    // Block-compressed: the top mip only. Plain 32 bit (the launcher's own font page): every mip the file holds.
+    UINT mips = plain ? u32(28) : 1;
+    if (mips < 1) mips = 1;
+    if (mips > 14) mips = 14;
+    D3D11_SUBRESOURCE_DATA data[14] = {};
+    size_t at = offset;
+    UINT made = 0;
+    for (UINT i = 0, w = width, h = height; i < mips; i++, w = w > 1 ? w / 2 : 1, h = h > 1 ? h / 2 : 1) {
+        UINT pitch = plain ? w * 4 : ((w + 3) / 4) * blockBytes;
+        size_t need = static_cast<size_t>(pitch) * (plain ? h : (h + 3) / 4);
+        if (d.size() < at + need) break;
+        data[i].pSysMem = &d[at];
+        data[i].SysMemPitch = pitch;
+        at += need;
+        made++;
+    }
+    if (!made) return nullptr;
+    if (outWidth) *outWidth = static_cast<int>(width);
+    if (outHeight) *outHeight = static_cast<int>(height);
     D3D11_TEXTURE2D_DESC td{};
     td.Width = width;
     td.Height = height;
-    td.MipLevels = td.ArraySize = 1;
+    td.MipLevels = made;
+    td.ArraySize = 1;
     td.Format = format;
     td.SampleDesc.Count = 1;
     td.Usage = D3D11_USAGE_IMMUTABLE;
     td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    D3D11_SUBRESOURCE_DATA data{&d[offset], pitch, 0};
     ID3D11Texture2D* tex = nullptr;
     ID3D11ShaderResourceView* srv = nullptr;
-    if (SUCCEEDED(g_device->CreateTexture2D(&td, &data, &tex)) && tex) {
+    if (SUCCEEDED(g_device->CreateTexture2D(&td, data, &tex)) && tex) {
         g_device->CreateShaderResourceView(tex, nullptr, &srv);
         tex->Release();
     }
@@ -161,6 +181,12 @@ void Init(const std::wstring& root, ID3D11Device* device) {
     g_device = device;
     Log("menu_style: %ls", root.empty() ? L"no menu_style_dir (plain looks)" : root.c_str());
 }
+
+ID3D11ShaderResourceView* LoadTexture(const std::wstring& path, int* width, int* height) {
+    return g_device ? LoadDds(path, width, height) : nullptr;
+}
+
+const std::wstring& Root() { return g_root; }
 
 const Style* Get(const std::string& game) {
     if (g_root.empty() || !g_device) return nullptr;
