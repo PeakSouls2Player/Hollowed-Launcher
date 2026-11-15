@@ -59,16 +59,36 @@ public partial class LauncherRoot
     /// <summary>A game window lives inside the launcher now.</summary>
     bool Embedded => OperatingSystem.IsWindows() && _gameHost is { Game: not 0 };
 
+    /// <summary>
+    /// A light blur of the live game picture: 16 taps on a spiral, about 5 px wide on a 1080-line picture and the same
+    /// share of any other size. One pass on one quad, no screen copy.
+    /// </summary>
+    const string LiveGameBlur = """
+        shader_type canvas_item;
+        uniform float radius = 5.0;
+        void fragment() {
+            vec2 px = TEXTURE_PIXEL_SIZE * radius / (TEXTURE_PIXEL_SIZE.y * 1080.0);
+            vec3 c = texture(TEXTURE, UV).rgb;
+            for (int i = 1; i <= 16; i++) {
+                float a = float(i) * 2.39996;
+                c += texture(TEXTURE, UV + vec2(cos(a), sin(a)) * sqrt(float(i) / 16.0) * px).rgb;
+            }
+            COLOR = vec4(c / 17.0, 1.0);
+        }
+        """;
+
     /// <summary>Called once from _Ready, after the overlay is set up.</summary>
     void SetUpEmbed()
     {
         // Behind everything: the live game picture when the pages are up over it, black bars when the game is shown.
-        // Full resolution, filtered linearly, under a plain dark tint (_gameVeil): no blur, no pixelation.
+        // Full resolution under a dark tint (_gameVeil), softened a little (LiveGameBlur) so the game's own HUD text and
+        // busy scenery stop competing with the pages' text; the game is still plainly there, moving, behind them.
         _liveGame = new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             TextureFilter = TextureFilterEnum.Linear,
+            Material = new ShaderMaterial { Shader = new Shader { Code = LiveGameBlur } },
             MouseFilter = MouseFilterEnum.Ignore,
             Visible = false,
         };
