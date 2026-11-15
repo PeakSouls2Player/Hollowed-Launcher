@@ -883,6 +883,7 @@ bool Update(ULONGLONG now, bool busy, bool gameHasFocus) {
             g_lastCursor = list.cursor;
             g_lastCount = list.count;
             g_lastColumns = list.columns;
+            nativeui::GuideOnHelpLine(g_game == GameId::Ds3 && list.cls && strstr(list.cls, "SelectMenu") != nullptr);
         }
         bool openKey = OpenKeyDown(gameHasFocus);
         g_plate = have;

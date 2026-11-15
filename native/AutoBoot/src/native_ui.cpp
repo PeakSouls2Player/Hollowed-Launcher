@@ -49,6 +49,7 @@ ImU32 Fade(ImU32 c, float a) {
 std::atomic<bool> g_pad{false};
 std::atomic<int> g_force{-1};
 float g_rowRight = -1;  // the next guide entry's right end this frame (display pixels); < 0: not started
+std::atomic<bool> g_helpLine{false};
 
 const gamefont::Font* F(const Pen& pen) { return static_cast<const gamefont::Font*>(pen.font); }
 
@@ -175,13 +176,15 @@ float DrawPrompt(ImDrawList* dl, const Pen& pen, const Prompt& p, bool pad, ImVe
 GuideLine ItemGuide(GameId game) { return {LookOf(game).guideY, LookOf(game).guideRight}; }
 
 void BeginFrame() { g_rowRight = -1; }
+void GuideOnHelpLine(bool on) { g_helpLine = on; }
 
 ImVec4 GuideEntry(ImDrawList* dl, const Pen& pen, const Prompt& p, ImVec2 display) {
     const Look& look = LookOf(pen.game);
     const bool pad = PadPrompts();
     if (g_rowRight < 0) g_rowRight = display.x * look.guideRight;
     const float w = PromptWidth(pen, p, pad), lh = LineHeight(pen);
-    const float y = display.y * look.guideY;
+    // A long guide of the game's own (DS3's equipment lists) leaves no room on its line: the help line above it then.
+    const float y = display.y * (g_helpLine && pen.game == GameId::Ds3 ? 0.9005f : look.guideY);
     const float x = g_rowRight - w;
     DrawPrompt(dl, pen, p, pad, ImVec2(x, y));
     g_rowRight = x - lh * look.gap;

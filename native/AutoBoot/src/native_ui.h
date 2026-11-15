@@ -60,6 +60,8 @@ GuideLine ItemGuide(GameId game);
 // The entries of one frame are placed right to left on the game's guide line: BeginFrame resets the row, each
 // GuideEntry takes the next place and returns its rectangle (display pixels: x0, y0, x1, y1) for clicks.
 void BeginFrame();
+// The open item page's own guide fills its line (DS3's equipment lists): our entries go on the help line above it.
+void GuideOnHelpLine(bool on);
 ImVec4 GuideEntry(ImDrawList* dl, const Pen& pen, const Prompt& p, ImVec2 display);
 // An entry on its own (the Codex prompt over a talk or a bonfire), its left end at pos (fractions of the screen),
 // with a soft shade behind it so it reads over the world.
