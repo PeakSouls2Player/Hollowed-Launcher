@@ -1147,6 +1147,56 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
         log.WriteLine($"{label} slot {slot}: GearPort ports written and read back");
     }
 
+    /// <summary>Every DSR port row the Collection adds (gear-ports, ring-ports, goods-ports incl. the ammo ports, spell ports)
+    /// decodes with a name. 2026-11-16: ammo 2020000+/2120000+ and goods 1200+ had none, so the writer's re-read warned "ids
+    /// with no name in the DS1R row names" and its final verify refused every write of a character holding one.</summary>
+    [Fact]
+    public void EveryDsrPortDecodesWithAName()
+    {
+        var names = new DsrItemNames();
+        if (!names.Loaded) return;
+        var missing = new List<string>();
+        int n = 0;
+        void Check(uint type, int id, string what) { n++; if (names.Decode(type, id).Name == null) missing.Add($"{what} {id}"); }
+        foreach (var g in GearPorts.All.Where(p => p.Game == Game.Dsr))
+            Check(g.IsArmor ? DsrSaveLayout.TypeArmor : DsrSaveLayout.TypeWeapon, g.Id, "gear");
+        foreach (var r in RingPorts.All.Where(p => p.Game == Game.Dsr)) Check(DsrSaveLayout.TypeRing, r.Id, "ring");
+        foreach (var g in GoodsPorts.All.Where(p => p.Game == Game.Dsr))
+            Check(g.Id is >= 2_000_000 and < 2_200_000 ? DsrSaveLayout.TypeWeapon : DsrSaveLayout.TypeGoods, g.Id, "goods");
+        foreach (var s in SpellPorts.All.Where(p => p.Game == Game.Dsr)) Check(DsrSaveLayout.TypeGoods, s.Id, "spell");
+        Assert.True(n > 0, "no DSR ports found");
+        Assert.True(missing.Count == 0, $"{missing.Count} of {n} DSR ports decode without a name: {string.Join(", ", missing.Take(20))}");
+        log.WriteLine($"{n} DSR ports decode with names");
+    }
+
+    /// <summary>A character holding ported weapons, a ported ring, ported goods and ported ammo (MASTER-like) writes with
+    /// AllowModIds and reads back with every id and no unnamed-id warning (the writer's final verify).</summary>
+    [DsrSavesFact]
+    public void RingGoodsAndAmmoPortsRoundTrip()
+    {
+        var (label, path, slot) = Slots().First();
+        var c0 = DsrIndep.Open(File.ReadAllBytes(path))[slot - 1].Plain;
+        var (held, _) = Identity(c0);
+        PlannedItem[] ports =
+        [
+            new(ItemCategory.Weapon, 7006000, 1, 3), new(ItemCategory.Ring, 200, 1), new(ItemCategory.Goods, 1200, 3),
+            new(ItemCategory.Ammo, 2020000, 20), new(ItemCategory.Ammo, 2120000, 15),
+        ];
+        var plan = new WritePlan { Game = Game.Dsr, Slot = slot, Items = [.. held.Where(h => !ports.Any(p => p.Category == h.Category && p.Id == h.Id)), .. ports] };
+        var w = new DsrSaveWriter(fx.Names, new DsrWriterOptions { AllowUnconfirmedLastPlayed = true, AllowModIds = true });
+        var o = Out("ports-rt");
+        var res = w.Write(path, o, plan);
+        Assert.True(res.Ok, string.Join(" | ", res.Problems));
+        var ch = _reader.Read(o).Single(c => c.Slot == slot);
+        foreach (var p in ports) Assert.Contains(ch.Inventory, i => i.Category == p.Category && i.Id == p.Id && i.Name != null);
+        Assert.DoesNotContain(ch.Warnings, x => x.Contains("no name"));
+        // and a second write over the output (the character already holds the ports) verifies too
+        var o2 = Out("ports-rt2");
+        var res2 = w.Write(o, o2, plan);
+        Assert.True(res2.Ok, string.Join(" | ", res2.Problems));
+        log.WriteLine($"{label} slot {slot}: ring, goods and ammo ports written twice and read back named");
+    }
+
     [DsrSavesFact]
     public void InvalidPlansAreRefusedAndWriteNothing()
     {
