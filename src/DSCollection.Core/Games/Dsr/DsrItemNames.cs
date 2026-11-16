@@ -83,6 +83,10 @@ public sealed class DsrItemNames
                 // level in the last two digits, as the template it was cloned from.
                 if (Migration.GearPorts.WeaponFamily(Game.Dsr, row) is { } gp && row % 1000 / 100 is int path && path is >= 0 and <= 9)
                     return new(cat, row, storedId % 100, InfusionOf(row), gp.Name + (path == 0 ? "" : $" [{InfusionOf(row)}]"));
+                // A GearPort ammo port (port-ammo: the dsr lines 2,0xx,000 / 2,1xx,000 of data/items/goods-ports.tsv), stored
+                // like any arrow or bolt. Unnamed, the writer's re-read refused every write that added one (2026-11-16).
+                if (cat == ItemCategory.Ammo && Loaded && Migration.GoodsPorts.Get(Game.Dsr, storedId) is { } ap)
+                    return new(cat, storedId, 0, null, ap.Name);
                 return new(cat, storedId, 0, null, null);
             }
             case DsrSaveLayout.TypeArmor:
@@ -105,6 +109,10 @@ public sealed class DsrItemNames
                 // A GearPort spell port (the Collection's DSR param patch only) reads as the spell it is.
                 if (!_goods.ContainsKey(storedId) && Migration.SpellPorts.Get(Game.Dsr, storedId) is { } port)
                     return new(ItemCategory.Spell, storedId, 0, null, port.Name);
+                // A GearPort goods port (data/items/goods-ports.tsv, 1200+: Lifegems, firebombs ...) reads as the goods it is
+                // (2026-11-16: unnamed, the writer's re-read refused every DSR write of a character holding one).
+                if (!_goods.ContainsKey(storedId) && Loaded && Migration.GoodsPorts.Get(Game.Dsr, storedId) is { } gport)
+                    return new(ItemCategory.Goods, storedId, 0, null, gport.Name);
                 return new(ItemCategory.Goods, storedId, 0, null, _goods.GetValueOrDefault(storedId));
             default:
                 return new(ItemCategory.Other, storedId, 0, null, null);

@@ -392,9 +392,11 @@ public sealed partial class PartMeshes
         else mat.AlbedoColor = skin ? Tint(skinColor) * 0.8f : hair ? new Color("2b2420") : new Color("6b6457");
         if (hair)
         {
-            // Hair cards are thin and many; a strong highlight turns them into white-blue streaks of sky.
-            mat.Roughness = 0.8f;
-            mat.MetallicSpecular = 0.25f;
+            // Hair cards are thin and many, drawn both sides: a white specular on them caught the stage's rim light from behind
+            // as cold blue-white streaks along every strand edge (DS3's dark hair worst). A low, rough sheen keeps the hair's
+            // own colour.
+            mat.Roughness = 0.9f;
+            mat.MetallicSpecular = 0.08f;
         }
         if (skin)
         {
