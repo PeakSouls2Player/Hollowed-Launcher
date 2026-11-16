@@ -48,7 +48,11 @@ public sealed class DsrOwnTable : IPartTable
             _armor.TryAdd(row.ID, new ArmorModel(row.ID, s, Int("equipModelId"), Int("equipModelGender"), hidden));
         }
         foreach (var row in Read("EquipParamWeapon", "EQUIP_PARAM_WEAPON_ST").Rows)
+        {
             if (row["equipModelId"] is { } c) _weapons.TryAdd(row.ID, Convert.ToInt32(c.Value));
+            if (row["weaponCategory"] is { } cat && row["wepmotionCategory"] is { } motion)
+                _kinds.TryAdd(row.ID, IPartTable.Kind(Convert.ToInt32(cat.Value), Convert.ToInt32(motion.Value)));
+        }
     }
 
     /// <summary>A protector row; upgraded rows (+1 .. +10) fall back to their base row.</summary>
@@ -67,6 +71,12 @@ public sealed class DsrOwnTable : IPartTable
     };
 
     /// <summary>A weapon row's model; upgraded and infused rows fall back to the base row.</summary>
+    readonly Dictionary<int, HeldKind> _kinds = new();
+
+    /// <summary>A weapon row's kind (DSR's own weaponCategory and wepmotionCategory); upgraded rows fall back as <see cref="WeaponModel"/> does.</summary>
+    public HeldKind WeaponKind(int id) =>
+        _kinds.TryGetValue(id, out var k) || _kinds.TryGetValue(id - id % 100, out k) || _kinds.TryGetValue(id - id % 1000, out k) ? k : HeldKind.Unknown;
+
     public int? WeaponModel(int id) =>
         _weapons.TryGetValue(id, out int m) || _weapons.TryGetValue(id - id % 100, out m) || _weapons.TryGetValue(id - id % 1000, out m) ? m : null;
 }

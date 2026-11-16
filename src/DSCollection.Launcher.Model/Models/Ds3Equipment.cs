@@ -17,6 +17,20 @@ public interface IPartTable
     /// <summary>The bare row of a slot: no model (or the bare model 0), but its masks pick the bare skin.</summary>
     ArmorModel? Bare(SlotKind slot);
     int? WeaponModel(int id);
+    /// <summary>What a weapon row is held as (sword, shield, greatshield, catalyst, bow), for its grip. Unknown when the table cannot tell.</summary>
+    HeldKind WeaponKind(int id) => HeldKind.Unknown;
+
+    /// <summary>
+    /// The kind from a weapon row's own fields, the same in DS3 and DSR: weaponCategory 12 a shield (wepmotionCategory 47
+    /// its greatshield stance), 8 a catalyst (staff, chime, talisman, flame), 10 and 11 a bow or crossbow.
+    /// </summary>
+    public static HeldKind Kind(int weaponCategory, int motion) => weaponCategory switch
+    {
+        12 => motion == 47 ? HeldKind.Greatshield : HeldKind.Shield,
+        8 => HeldKind.Catalyst,
+        10 or 11 => HeldKind.Bow,
+        _ => HeldKind.Weapon,
+    };
 }
 
 /// <summary>
@@ -27,6 +41,7 @@ public sealed class Ds3ModelTable : IPartTable
 {
     readonly Dictionary<int, ArmorModel> _armor = new();
     readonly Dictionary<int, int> _weapons = new();
+    readonly Dictionary<int, HeldKind> _kinds = new();
 
     public string Regulation { get; }
     public string Source => Path.GetFileName(Regulation);
@@ -60,7 +75,11 @@ public sealed class Ds3ModelTable : IPartTable
             _armor.TryAdd(row.ID, new ArmorModel(row.ID, s, Int("equipModelId"), Int("equipModelGender"), hidden));
         }
         foreach (var row in Load("EquipParamWeapon").Rows)
+        {
             if (row["equipModelId"] is { } c) _weapons.TryAdd(row.ID, Convert.ToInt32(c.Value));
+            if (row["weaponCategory"] is { } cat && row["wepmotionCategory"] is { } motion)
+                _kinds.TryAdd(row.ID, IPartTable.Kind(Convert.ToInt32(cat.Value), Convert.ToInt32(motion.Value)));
+        }
         // The creator's slider ranges, for shaping faces (FaceGenControls). Optional.
         if (reg.Files.FirstOrDefault(f => f.Name.EndsWith("FaceRangeParam.param", StringComparison.OrdinalIgnoreCase)) is { } range)
             FaceRanges = FaceGenControls.ReadRanges(range.Bytes.ToArray());
@@ -90,6 +109,13 @@ public sealed class Ds3ModelTable : IPartTable
         foreach (int row in new[] { id, id - id % 100, id - id % 10000 })
             if (_weapons.TryGetValue(row, out int m)) return m;
         return null;
+    }
+
+    public HeldKind WeaponKind(int id)
+    {
+        foreach (int row in new[] { id, id - id % 100, id - id % 10000 })
+            if (_kinds.TryGetValue(row, out var k)) return k;
+        return HeldKind.Unknown;
     }
 }
 
@@ -177,7 +203,7 @@ public sealed class Ds3CharacterAssembler
     {
         IReadOnlyList<string> bodyParts = look?.Parts ?? (look != null ? [look.Body, .. look.HeadParts()] : BodyParts);
         bool female = look?.Female == true;
-        pose ??= RestPose;
+        pose = Holding(pose ?? RestPose, rightWeapon, leftWeapon);
         var skeleton = _skeleton.Value;
         deltas ??= skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
@@ -257,10 +283,16 @@ public sealed class Ds3CharacterAssembler
                 grip.Translation = at.Translation;
                 at = grip;
             }
+            // A long weapon held forward and down rests its tip on the ground rather than running through it.
+            at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);
         }
         return new AssembledCharacter(parts, notes, WithFaceMap(look));
     }
+
+    /// <summary><paramref name="pose"/> holding these weapon rows the way their kinds are held (<see cref="Pose.Holding"/>).</summary>
+    public Pose Holding(Pose pose, int? rightWeapon, int? leftWeapon) => pose.Holding(
+        rightWeapon is int r ? _table.WeaponKind(r) : HeldKind.Unknown, leftWeapon is int l ? _table.WeaponKind(l) : HeldKind.Unknown);
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> _faceMaps = new();
 
@@ -355,7 +387,9 @@ public sealed class Ds3CharacterAssembler
         foreach (var (k, v) in _sysTex.Value)
             if (k.StartsWith("chainmail", StringComparison.OrdinalIgnoreCase) || k.StartsWith("holeblack", StringComparison.OrdinalIgnoreCase))
                 extra.TryAdd(k, v);
-        try { return PartModel.ReadPartsbnd(path, extra); }
+        // Rigid meshes (no bone weights) keep their vertices in their node's space, as in map pieces: DS3's Dagger sits
+        // 0.89 m down its root node, DSR's Greatsword of Artorias on a node turned a quarter round.
+        try { return PartModel.ReadPartsbnd(path, extra, rigidInModelSpace: true); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
 

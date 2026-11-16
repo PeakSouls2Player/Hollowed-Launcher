@@ -11,6 +11,8 @@ public static class BodyFit
 {
     // DS3's spine has three bones where DS1 and DS2 have two: DS3's chest (Spine2) is their Spine1, DS3's Spine1 rides along.
     static readonly Dictionary<string, string?> Alias = new() { ["Spine1"] = null, ["Spine2"] = "Spine1" };
+    // The other way (DS1's or DS2's parts on DS3's body): their chest (Spine1) is DS3's Spine2.
+    static readonly Dictionary<string, string?> AliasToDs3 = new() { ["Spine1"] = "Spine2" };
 
     // Bones whose limb line (joint to the named bone further along) is matched between skeletons.
     static readonly Dictionary<string, string> Limb = new[] { "L_", "R_" }.SelectMany(s => new[]
@@ -23,9 +25,11 @@ public static class BodyFit
     /// <param name="to">The skeleton to draw them on.</param>
     /// <param name="toDeltas">That skeleton's pose (<see cref="Pose.Solve"/> on <paramref name="to"/>).</param>
     /// <returns>Per DS3 bone, the matrix taking a DS3 bind-pose point to its place on the posed other body.</returns>
-    public static IReadOnlyDictionary<string, Matrix4x4> Deltas(Skeleton from, Skeleton to, IReadOnlyDictionary<string, Matrix4x4> toDeltas)
+    /// <param name="toDs3">The parts are DS1's or DS2's and <paramref name="to"/> is DS3's skeleton (the spine bones named the other way round).</param>
+    public static IReadOnlyDictionary<string, Matrix4x4> Deltas(Skeleton from, Skeleton to, IReadOnlyDictionary<string, Matrix4x4> toDeltas, bool toDs3 = false)
     {
-        string? Target(string bone) => Alias.TryGetValue(bone, out var a) ? a : to.World.ContainsKey(bone) ? bone : null;
+        var alias = toDs3 ? AliasToDs3 : Alias;
+        string? Target(string bone) => alias.TryGetValue(bone, out var a) ? a : to.World.ContainsKey(bone) ? bone : null;
         var root = toDeltas.TryGetValue("Pelvis", out var pd) && to.World.TryGetValue("Pelvis", out var pw) && from.World.TryGetValue("Pelvis", out var fw)
             ? Matrix4x4.CreateTranslation(pw.Translation - fw.Translation) * pd
             : Matrix4x4.Identity;
@@ -103,6 +107,8 @@ public sealed class FittedCharacterAssembler
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
         Appearance? look = null)
     {
+        // The hands closed around what they hold (a staff in the left hand is not gripped like a shield).
+        pose = _home.Holding(pose, rightWeapon, leftWeapon);
         var deltas = pose.Solve(_skeleton);
         var ds3 = _home.Skeleton;
         if (ds3 == null) return new AssembledCharacter([], ["DS3 skeleton (chr\\c0000.chrbnd.dcx) not found"], look);
