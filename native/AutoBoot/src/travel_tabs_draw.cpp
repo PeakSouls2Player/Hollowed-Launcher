@@ -23,9 +23,11 @@ ImU32 Fade(ImU32 c, float a) {
 // game's bonfires are written into the host's own list: the host's frame, title line and key guide stay as they are,
 // and only what the list holds is replaced, in the host's own letters, row pitch and selection.
 struct Layout {
-    // The game picker (Dark Souls | Dark Souls II | Dark Souls III with the page buttons): its left end and line.
-    float pickX, pickY;
-    bool pickShade;  // over the world, not over the menu: a soft shade behind it
+    // The game tabs (Dark Souls | Dark Souls II | Dark Souls III between the menu's LB and RB), inside the menu's own
+    // frame: the line they sit on, the span they are set in, how (0 from the left, 1 centred, 2 to the right) and their size.
+    float pickY, pickX0, pickX1;
+    int pickAlign;
+    float pickSize;
     // What the list covers: the rectangle repainted in the menu's own ground colour.
     float x0, y0, x1, y1;
     unsigned ground;
@@ -39,15 +41,16 @@ struct Layout {
 };
 
 const Layout& LayoutOf(GameId g) {
-    // DS3: "Travel" header at the top; the area's name with a rule under it, the game's own LB / RB area row, then the
+    // DS3: "Travel" header at the top (the tabs go on it, after the title); the area's name with a rule under it, the game's own LB / RB area row, then the
     // list of bonfire names; the picture panel to the right.
-    static const Layout ds3{0.335f, 0.0806f, false, 0.1328f, 0.1296f, 0.5323f, 0.8720f, 0x181617,
+    static const Layout ds3{0.0806f, 0.335f, 0.90f, 0, 0.92f, 0.1328f, 0.1296f, 0.5323f, 0.8720f, 0x181617,
                             0.2432f, 0.3222f, 0.0463f, 11, 0.2290f, 0.5220f, 1.0f, 0.2276f, 0.1556f, 1.0f};
-    // DSR: a framed list of names, ruled between the rows; no title line.
-    static const Layout dsr{0.0600f, 0.1230f, true, 0.1035f, 0.2430f, 0.3795f, 0.7275f, 0x070605,
+    // DSR: a framed list of names, ruled between the rows; no title line. The tabs go in the frame's empty top band.
+    static const Layout dsr{0.2090f, 0.1085f, 0.3760f, 1, 0.74f, 0.1035f, 0.2430f, 0.3795f, 0.7275f, 0x070605,
                             0.1100f, 0.2609f, 0.04232f, 11, 0.1085f, 0.3760f, 1.0f, -1, -1, 1.0f};
-    // DS2: the blue title bar (the bonfire's name), the area bar under it, then the grid, which the list replaces.
-    static const Layout ds2{0.1650f, 0.1050f, true, 0.1680f, 0.2420f, 0.7850f, 0.8170f, 0x0F0E0D,
+    // DS2: the blue title bar (the bonfire's name; the tabs go at its right end), the area bar under it, then the grid,
+    // which the list replaces.
+    static const Layout ds2{0.1735f, 0.40f, 0.7760f, 2, 0.80f, 0.1680f, 0.2420f, 0.7850f, 0.8170f, 0x0F0E0D,
                             0.1850f, 0.2520f, 0.0500f, 11, 0.1720f, 0.7810f, 1.05f, 0.1850f, 0.2224f, 1.05f};
     return g == GameId::Dsr ? dsr : g == GameId::Ds2 ? ds2 : ds3;
 }
@@ -71,34 +74,34 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
     const bool pad = nativeui::PadPrompts();
     const float k = scale;
 
-    // ---- The game picker, in the host's own letters with its own LB / RB (or the page keys' caps).
-    {
-        const float size = 0.92f;
+    // ---- The game tabs, in the host's own letters with its own LB / RB (or the page keys' caps). Drawn last, over what
+    // the page repaints of the menu's title lines.
+    auto drawTabs = [&] {
+        const float size = L.pickSize;
         const nativeui::Prompt prev{"lb", "LB", nullptr, v.prevKey.c_str(), ""}, next{"rb", "RB", nullptr, v.nextKey.c_str(), ""};
         const char* games[3] = {"dsr", "ds2", "ds3"};
         const float gap = lh * 0.55f;
         float w = nativeui::DrawButton(dl, pen, prev, pad, ImVec2(0, 0), size, 1, false) + gap;
         for (const char* game : games) w += nativeui::TextWidth(pen, size, Caption(game)) + gap;
         w += nativeui::DrawButton(dl, pen, next, pad, ImVec2(0, 0), size, 1, false);
-        float x = D.x * L.pickX;
+        const float span0 = D.x * L.pickX0, span1 = D.x * L.pickX1;
+        float x = L.pickAlign == 1 ? (span0 + span1 - w) * 0.5f : L.pickAlign == 2 ? span1 - w : span0;
         const float y = D.y * L.pickY;
-        if (L.pickShade) {
-            const float m = lh * 0.9f;
-            const ImU32 dark = IM_COL32(0, 0, 0, 165), clear = IM_COL32(0, 0, 0, 0);
-            ImVec2 a(x - m, y - lh * 0.68f), b(x + w + m, y + lh * 0.68f);
-            dl->AddRectFilledMultiColor(a, ImVec2(x, b.y), clear, dark, dark, clear);
-            dl->AddRectFilled(ImVec2(x, a.y), ImVec2(x + w, b.y), dark);
-            dl->AddRectFilledMultiColor(ImVec2(x + w, a.y), b, dark, clear, clear, dark);
-        }
         x += nativeui::DrawButton(dl, pen, prev, pad, ImVec2(x, y), size) + gap;
         for (const char* game : games) {
             const bool on = v.page == game;
             const char* title = Caption(game);
-            x += nativeui::Text(dl, pen, size, ImVec2(x, y), on ? text : Fade(text, 0.42f), title) + gap;
+            const float tw = nativeui::Text(dl, pen, size, ImVec2(x, y), on ? text : Fade(text, 0.42f), title);
+            // The open tab is marked as the games mark theirs: a short rule under it in the menu's own accent.
+            if (on) dl->AddRectFilled(ImVec2(x, y + lh * size * 0.52f), ImVec2(x + tw, y + lh * size * 0.52f + std::max(1.5f, 2.0f * k)), plate::AccentColor(g));
+            x += tw + gap;
         }
         nativeui::DrawButton(dl, pen, next, pad, ImVec2(x, y), size);
+    };
+    if (v.native) {  // the game's own list shows
+        drawTabs();
+        return;
     }
-    if (v.native) return;  // the game's own list shows
 
     // ---- Another game's bonfires, written into the host's own list.
     const ImVec2 c0(D.x * L.x0, D.y * L.y0), c1(D.x * L.x1, D.y * L.y1);
@@ -145,6 +148,8 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
         dl->AddRectFilled(a0, a1, Rgb(0x0C1014));
         nativeui::Text(dl, pen, L.titleSize, ImVec2(D.x * L.titleX, D.y * L.titleY), Rgb(0xDAD7CE), selArea.c_str());
     }
+
+    drawTabs();
 
     const float pitch = D.y * L.rowPitch, top = D.y * L.rowTop;
     const float bx0 = D.x * L.bandX0, bx1 = D.x * L.bandX1, tx = D.x * L.rowText;
