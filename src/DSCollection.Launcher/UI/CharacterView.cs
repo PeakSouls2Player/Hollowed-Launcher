@@ -178,6 +178,13 @@ public partial class CharacterView : SubViewportContainer
         }
     }
 
+    /// <summary>
+    /// How far a <see cref="Studio"/> stage turns the fire's key light toward white (the rim half as far): 0.7 for items.
+    /// A character's skin is judged by it too: under near-white light DS3's default skin (145, 130, 120) read ashen grey
+    /// on the Appearance page beside the same character's living tone on the Equipment page.
+    /// </summary>
+    public float StudioWhite { get; set; } = float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STUDIO_WHITE"), System.Globalization.CultureInfo.InvariantCulture, out var sw) ? sw : 0.7f; // DEBUGENV
+
     /// <summary>A studio look for items: the key and rim lights near white instead of the game's bonfire colours.</summary>
     public bool Studio
     {
@@ -583,8 +590,8 @@ public partial class CharacterView : SubViewportContainer
         _moodTween = CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         if (_studio)
         {
-            key = key.Lerp(Colors.White, 0.7f);
-            rim = rim.Lerp(Colors.White, 0.5f);
+            key = key.Lerp(Colors.White, StudioWhite);
+            rim = rim.Lerp(Colors.White, StudioWhite * 5f / 7f);
         }
         float rimBoost = _showcase ? 1.3f : 1f;
         if (_head != null)
@@ -793,7 +800,7 @@ public partial class CharacterView : SubViewportContainer
         // DSC_DUMP_PARTS=1 (screenshot runs checking the body): every part, its meshes' materials and textures, on stdout.
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_DUMP_PARTS") == "1")
         {
-            GD.Print($"[parts] {Name}: {character.Parts.Count} parts; skin {character.Look?.Skin}; face map {character.Look?.FaceMap?.Length ?? 0}; notes: {string.Join(" | ", character.Notes)}");
+            GD.Print($"[parts] {Name}: {character.Parts.Count} parts; skin {character.Look?.Skin}; hair {character.Look?.HairColor}; brow {character.Look?.BrowColor}; face map {character.Look?.FaceMap?.Length ?? 0}; notes: {string.Join(" | ", character.Notes)}");
             foreach (var part in character.Parts)
                 foreach (int i in part.VisibleMeshes)
                 {
@@ -803,9 +810,10 @@ public partial class CharacterView : SubViewportContainer
                         + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}'");
                 }
         }
+        bool onDs3Body = BakedSkin.OnDs3Body(character.Parts);
         foreach (var part in character.Parts)
         {
-            if (Meshes.Build(part.Model, part.Meshes, character.Look) is not { } mesh) continue;
+            if (Meshes.Build(part.Model, part.Meshes, character.Look, onDs3Body) is not { } mesh) continue;
             _stage.AddChild(new MeshInstance3D { Name = part.Role, Mesh = mesh, Transform = PartMeshes.ToTransform(part.Transform) });
         }
         // At the bonfire, set the character down on the floor: its lowest point (a seated pose's hips or feet) at zero.

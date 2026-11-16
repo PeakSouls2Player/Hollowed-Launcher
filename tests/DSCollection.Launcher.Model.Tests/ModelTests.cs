@@ -108,6 +108,28 @@ public class Ds3AssemblyTests
     }
 
     [Fact]
+    public void Empty_arms_hang_nearer_the_body_with_a_bent_elbow()
+    {
+        if (Files() is not var (data, reg)) return;
+        var skeleton = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Skeleton!;
+        var solved = Pose.Ds3Idle.ForHands(false, true).Solve(skeleton);
+        var relaxed = new Dictionary<string, System.Numerics.Matrix4x4>(solved);
+        PoseHands.Relax(relaxed, skeleton, rightEmpty: true, leftEmpty: false);
+        System.Numerics.Vector3 At(IReadOnlyDictionary<string, System.Numerics.Matrix4x4> d, string b) =>
+            System.Numerics.Vector3.Transform(skeleton.World[b].Translation, d[b]);
+        // The empty right hand comes in toward the body's centre line; the held left arm is untouched.
+        Assert.True(MathF.Abs(At(relaxed, "R_Hand").X) < MathF.Abs(At(solved, "R_Hand").X) - 0.03f, "right hand not lowered");
+        Assert.Equal(solved["L_Hand"], relaxed["L_Hand"]);
+        Assert.Equal(solved["L_Forearm"], relaxed["L_Forearm"]);
+        // The shoulder stays put and the bones keep their lengths (the twist bones turned with them).
+        Assert.True(System.Numerics.Vector3.Distance(At(relaxed, "R_UpperArm"), At(solved, "R_UpperArm")) < 1e-4f);
+        Assert.Equal(System.Numerics.Vector3.Distance(At(solved, "R_Forearm"), At(solved, "R_Hand")),
+            System.Numerics.Vector3.Distance(At(relaxed, "R_Forearm"), At(relaxed, "R_Hand")), 3);
+        Assert.Equal(System.Numerics.Vector3.Distance(At(solved, "R_UpperArm"), At(solved, "R_Forearm")),
+            System.Numerics.Vector3.Distance(At(relaxed, "R_UpperArm"), At(relaxed, "R_Forearm")), 3);
+    }
+
+    [Fact]
     public void Weapons_are_held_blade_down_and_forward()
     {
         if (Files() is not var (data, reg)) return;

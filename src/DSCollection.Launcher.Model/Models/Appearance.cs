@@ -28,7 +28,7 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     /// so this is the save colour that draws DS2's skin. With DS3's default (<see cref="Default"/>'s 145, 130, 120) as the
     /// neutral, DS2 characters came out a pale grey (MIKE and ACHILLES: 143, 135, 131), nothing like the game.
     /// </summary>
-    public static Rgb Ds2Skin { get; } = new(187, 134, 105);
+    public static Rgb Ds2Skin { get; } = System.Environment.GetEnvironmentVariable("DSC_DS2_SKIN") is { } e && e.Split(',') is { Length: 3 } q ? new(byte.Parse(q[0]), byte.Parse(q[1]), byte.Parse(q[2])) : new(164, 128, 104); // DEBUGENV
 
     /// <summary>A woman: the female bare body (FC_F_0000) and her armor's _F_ parts, and no beard.</summary>
     public bool Female { get; init; }
@@ -134,7 +134,20 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     static readonly ConditionalWeakTable<GameCharacter, DSCollection.Core.Games.Looks.DsrLook> KnownDsr = new();
 
     /// <summary>The DSR look (sex, hairstyle, colours, FaceGen face and skin) read with <paramref name="character"/>, or null.</summary>
-    public static DSCollection.Core.Games.Looks.DsrLook? DsrLookOf(GameCharacter character) => KnownDsr.TryGetValue(character, out var l) ? l : null;
+    public static DSCollection.Core.Games.Looks.DsrLook? DsrLookOf(GameCharacter character) =>
+        PreviewedDsr.TryGetValue(character, out var p) ? p : KnownDsr.TryGetValue(character, out var l) ? l : null;
+
+    static readonly ConditionalWeakTable<GameCharacter, DSCollection.Core.Games.Looks.DsrLook> PreviewedDsr = new();
+
+    /// <summary>
+    /// Shows an edited DSR look on a DSR character drawn on DSR's own body (the Appearance page): its sex, hairstyle row
+    /// and FaceGen face then come from <paramref name="edited"/>; null goes back to the look read with the save.
+    /// </summary>
+    public static void PreviewDsr(GameCharacter character, DSCollection.Core.Games.Looks.DsrLook? edited)
+    {
+        if (edited != null) PreviewedDsr.AddOrUpdate(character, edited);
+        else PreviewedDsr.Remove(character);
+    }
 
     internal static void RememberDsr(GameCharacter character, DSCollection.Core.Games.Looks.DsrLook? look)
     {

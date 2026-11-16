@@ -77,7 +77,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         var stageHost = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
         stageHost.SizeFlagsStretchRatio = 1.1f;
         // Studio light: skin, hair and eye colours are being chosen here, so they must read true, not under the fire's orange.
-        _stage = new CharacterView { Showcase = true, Studio = true };
+        _stage = new CharacterView { Showcase = true, Studio = true, StudioWhite = CharacterStudioWhite };
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stageHost.AddChild(_stage);
         split.AddChild(stageHost);
@@ -179,8 +179,11 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         int gen = ++_generation;
         var ch = _roster?.Of(_world);
         _character = ch;
-        // Every world is drawn with DS3's parts here: they are the only faces the launcher can build and recolour.
-        _stage.SetPresentation(Game.Ds3);
+        // Each world as that game draws it where the launcher can build that game's own head with the save's face: DSR on
+        // DSR's body and FaceGen head, wearing DSR's own parts with DSR's hiding flags. On DS3's parts DSR's hood was
+        // fitted over DS3's larger face, which poked through it (Michael: "the mask is in bros face"). DS2 has no DS2
+        // head with the save's face yet, so DS2 is drawn in DS3's parts.
+        _stage.SetPresentation(_world == Game.Dsr ? Game.Dsr : Game.Ds3);
         // No caption over the figure (it sat on the legs): the footnote under the lines says what the stage shows.
         _stage.Caption = "";
         // The world's own stage light (as on the Character page), not its glow colour: that washed the whole figure orange.
@@ -449,12 +452,20 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         // DSC_LOOK_BALD=1 (screenshots of the face edge): no hair, in any world.
         if (look != null && DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_LOOK_BALD") == "1") look = look with { Hair = 0 };
         if (look != null) Look.Preview(_character.Character, look, _savedRender);
+        // On DSR's own body the head, hairstyle and sex come from the DSR look itself.
+        if (_edit?.Dsr is { } dsr) Look.PreviewDsr(_character.Character, dsr.Clone());
         // Living, as the games' creators show you: a Hollow's drained skin would hide the tone being picked.
         Render.Hollowing.ShowLiving(_character.Character, true);
         _stage.ShowCharacter(_character);
     }
 
     static Rgb ToRgb(LookColor c) => new(c.R, c.G, c.B);
+
+    /// <summary>
+    /// The character stages' studio light (here and the creator): neutral enough to judge a colour, but keeping some of the
+    /// fire, as the games' own creators light a character, so a skin shows its living tone and not an ashen grey.
+    /// </summary>
+    internal static float CharacterStudioWhite => float.TryParse(System.Environment.GetEnvironmentVariable("DSC_CHAR_STUDIO_WHITE"), System.Globalization.CultureInfo.InvariantCulture, out var w) ? w : 0.3f; // DEBUGENV
 
     /// <summary>A DS3 hair for the n-th style of another game's list (0 = shaved): DS3's base styles in order.</summary>
     static int Ds3HairFor(int n, bool shavedFirst) => Look.Ds3HairFor(n, shavedFirst);
@@ -496,6 +507,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     {
         if (_character == null) return;
         Look.Preview(_character.Character, null, _savedRender);
+        Look.PreviewDsr(_character.Character, null);
         Render.Hollowing.ShowLiving(_character.Character, false);
     }
 

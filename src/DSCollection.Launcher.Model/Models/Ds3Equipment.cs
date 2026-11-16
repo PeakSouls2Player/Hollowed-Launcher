@@ -206,7 +206,20 @@ public sealed class Ds3CharacterAssembler
         pose = Holding(pose ?? RestPose, rightWeapon, leftWeapon);
         var skeleton = _skeleton.Value;
         // An empty hand keeps the clip's own hand; one holding a weapon turns to its grip (PoseHands).
-        deltas ??= skeleton != null ? pose.ForHands(Holds(rightWeapon), Holds(leftWeapon)).Solve(skeleton) : new Dictionary<string, Matrix4x4>();
+        if (deltas == null && skeleton != null)
+        {
+            bool right = Holds(rightWeapon), left = Holds(leftWeapon);
+            var solved = pose.ForHands(right, left).Solve(skeleton);
+            // On the standing idle an empty arm hangs nearer the body, the elbow a little bent (PoseHands.Relax).
+            if (pose.Name == Pose.Ds3Idle.Name && !pose.HidesWeapons)
+            {
+                var relaxed = new Dictionary<string, Matrix4x4>(solved);
+                PoseHands.Relax(relaxed, skeleton, !right, !left);
+                solved = relaxed;
+            }
+            deltas = solved;
+        }
+        deltas ??= new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
         var armor = new List<ArmorModel>();
         foreach (var (slot, id) in new[] { (SlotKind.Head, head), (SlotKind.Chest, chest), (SlotKind.Hands, hands), (SlotKind.Legs, legs) })

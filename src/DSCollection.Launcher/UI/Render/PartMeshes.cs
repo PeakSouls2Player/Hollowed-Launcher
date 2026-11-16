@@ -16,7 +16,8 @@ public sealed partial class PartMeshes
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, Texture2D?> _textures = new();
 
     /// <summary>One ArrayMesh with a surface per mesh, materials set. Null when nothing is visible.</summary>
-    public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes, Appearance? look = null)
+    /// <param name="onDs3Body">The character stands on DS3's body: skin baked into its armour takes the character's colour (BakedSkin).</param>
+    public ArrayMesh? Build(PartModel model, IReadOnlyList<PartMesh> meshes, Appearance? look = null, bool onDs3Body = false)
     {
         look ??= Appearance.Default;
         var own = look.ColorOf(model.Name);
@@ -41,7 +42,7 @@ public sealed partial class PartMeshes
             }
             arrays[(int)Mesh.ArrayType.Index] = m.Indices;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own, faceGen ? look.FaceMap : null, look.EyeLColor));
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Material(model, m.Material, tangents, look.Skin, own, faceGen ? look.FaceMap : null, look.EyeLColor, onDs3Body));
         }
         return mesh.GetSurfaceCount() == 0 ? null : mesh;
     }
@@ -70,7 +71,11 @@ public sealed partial class PartMeshes
     {
         float max = Math.Max(c.R, Math.Max(c.G, c.B)) / 255f;
         float grey = (c.R + c.G + c.B) / 3f;
-        byte Mix(byte v) => (byte)Math.Round(grey + (v - grey) * max);
+        // Mid and light colours keep their hue: scaled by brightness alone, MIKE's saved light brown (DS2) lost half its
+        // colour and drew as grey-white hair and brows.
+        float t = Math.Clamp((max - 0.2f) / 0.25f, 0f, 1f);
+        float keep = Math.Max(max, t * t * (3 - 2 * t));
+        byte Mix(byte v) => (byte)Math.Round(grey + (v - grey) * keep);
         return new Rgb(Mix(c.R), Mix(c.G), Mix(c.B));
     }
 
@@ -248,7 +253,7 @@ public sealed partial class PartMeshes
     }
 
     /// <param name="eyeColor">The look's eye colour, for eyes in a part that is not named as an eye (DSR's FaceGen head).</param>
-    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor, byte[]? faceMap = null, Rgb? eyeColor = null)
+    Material Material(PartModel model, int materialIndex, bool tangents, Rgb skinColor, Rgb? ownColor, byte[]? faceMap = null, Rgb? eyeColor = null, bool onDs3Body = false)
     {
         var info = materialIndex < model.Materials.Count ? model.Materials[materialIndex] : null;
         var mat = new StandardMaterial3D
@@ -264,7 +269,7 @@ public sealed partial class PartMeshes
         if (cutout && info?.Albedo is string pa && PortAlpha(model, pa, mtd)) cutout = false;
         // Bare skin baked into ported armour (BakedSkin): drawn as DS3 draws its own skin, the texture's luminance as grey
         // detail times the save's colour calibrated on that grey's mean, so what is left of it meets the face and body as one skin.
-        float? bakedGrey = !custom && !hair && !eye && info?.Albedo is string baked && BakedSkin.IsAlbedo(baked)
+        float? bakedGrey = !custom && !hair && !eye && info?.Albedo is string baked && BakedSkin.IsAlbedo(baked, onDs3Body)
             ? MeanGrey(model, baked, keepAlpha: cutout || veil) : null;
         if (bakedGrey != null) skin = true;
         // Calibrated against the albedo's own mean grey where it can be measured: women's skin and many hair cards are

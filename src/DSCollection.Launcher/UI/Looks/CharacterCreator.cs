@@ -76,7 +76,7 @@ public partial class CharacterCreator : Control
 
         var stageHost = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
         stageHost.SizeFlagsStretchRatio = 1.05f;
-        _stage = new CharacterView { Showcase = true, Studio = true };
+        _stage = new CharacterView { Showcase = true, Studio = true, StudioWhite = AppearancePage.CharacterStudioWhite };
         _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stageHost.AddChild(_stage);
         split.AddChild(stageHost);

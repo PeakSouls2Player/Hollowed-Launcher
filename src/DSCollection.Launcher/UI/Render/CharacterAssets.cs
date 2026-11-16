@@ -224,7 +224,9 @@ public static class CharacterAssets
             var fill = native.Assemble(Gap(0), Gap(1), Gap(2), Gap(3), Gap(4), Gap(5), held, deltas: fit);
             var notes = built.Notes.Concat(fill.Notes.Where(n => gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal))))
                 .Concat(gaps.Select(r => $"{r}: no Dark Souls III version, drawn as Dark Souls' own"));
-            return PartFill.Replace(built, fill, gaps, notes, look);
+            // DSR's own armour carries DSR's bare skin (its arms, its neck): only where DS3's body is not shown (BakedSkin).
+            var replaced = PartFill.Replace(built, fill, gaps, notes, look);
+            return replaced with { Parts = BakedSkin.Trim(replaced.Parts) };
         }).ConfigureAwait(false);
     }
 

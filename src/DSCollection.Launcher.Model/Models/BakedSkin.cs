@@ -4,7 +4,9 @@ namespace DSCollection.Launcher.Model.Models;
 
 /// <summary>
 /// Bare skin baked into an armour piece: the ported DS2 gear's bd_1001_m_*_d ("BD_body_M": the neck, arms and hands
-/// round a DS2 chest or gauntlet) and the ported DS1 gear's *_bd_m_body(_m)_a ("体"). The old games had no body under
+/// round a DS2 chest or gauntlet) and the ported DS1 gear's *_bd_m_body(_m)_a ("体"); and, on DS3's body, DSR's own
+/// armour, which reuses DSR's body textures (bd_m_body, bd_m_body_m, bd_f_body: 452 of DSR's 952 armour parts, Hollow
+/// Soldier's and Balder's bare arms among them). The old games had no body under
 /// their armour, so a chest carries its own neck and a gauntlet its own wrists. Drawn over DS3's body, that skin lies a
 /// little off the character's own (MIKE's c1460 set: a wider, smoother neck below the DS3 face, DS3's chest poking
 /// through it in a light triangle). <see cref="Trim"/> keeps it only where the character's own skin is not shown.
@@ -12,13 +14,22 @@ namespace DSCollection.Launcher.Model.Models;
 public static class BakedSkin
 {
     /// <summary>Whether an albedo is one of the old games' bare-skin textures.</summary>
-    public static bool IsAlbedo(string albedo) =>
-        albedo.StartsWith("bd_1001_", StringComparison.OrdinalIgnoreCase)
+    /// <param name="onDs3Body">The character's body is DS3's (skin tinted with the save's colour): DSR's own body textures
+    /// inside its armour count too. On DSR's own body they stay as they are, matching that body.</param>
+    public static bool IsAlbedo(string albedo, bool onDs3Body = false) =>
+        onDs3Body && DsrBody.Contains(albedo)
+        || albedo.StartsWith("bd_1001_", StringComparison.OrdinalIgnoreCase)
         || albedo.EndsWith("_bd_m_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_m_body_m_a", StringComparison.OrdinalIgnoreCase)
         || albedo.EndsWith("_bd_f_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_f_body_f_a", StringComparison.OrdinalIgnoreCase);
 
-    static bool IsBaked(PartModel part, PartMesh mesh) =>
-        mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Albedo is string a && IsAlbedo(a);
+    static readonly HashSet<string> DsrBody = new(StringComparer.OrdinalIgnoreCase) { "bd_m_body", "bd_m_body_m", "bd_f_body", "bd_f_body_m" };
+
+    /// <summary>Whether a character is drawn on DS3's body: some part of it is DS3's character-creation skin.</summary>
+    public static bool OnDs3Body(IEnumerable<PlacedPart> parts) => parts.Any(p => p.Meshes.Any(m =>
+        m.Material < p.Model.Materials.Count && p.Model.Materials[m.Material].Mtd.Contains("ChrCustom_Skin", StringComparison.OrdinalIgnoreCase)));
+
+    static bool IsBaked(PartModel part, PartMesh mesh, bool onDs3Body) =>
+        mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Albedo is string a && IsAlbedo(a, onDs3Body);
 
     static readonly HashSet<string> ItemRoles = new(StringComparer.OrdinalIgnoreCase) { "Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon" };
 
@@ -40,6 +51,8 @@ public static class BakedSkin
     /// </summary>
     public static IReadOnlyList<PlacedPart> Trim(IReadOnlyList<PlacedPart> parts, float reach = 0.045f)
     {
+        bool ds3 = OnDs3Body(parts);
+        bool IsBaked(PartModel part, PartMesh mesh) => BakedSkin.IsBaked(part, mesh, ds3);
         if (!parts.Any(p => ItemRoles.Contains(p.Role) && p.Meshes.Any(m => IsBaked(p.Model, m)))) return parts;
         var own = new Grid(reach);
         foreach (var p in parts)
