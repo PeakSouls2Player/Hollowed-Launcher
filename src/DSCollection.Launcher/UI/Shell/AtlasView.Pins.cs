@@ -38,26 +38,43 @@ public partial class AtlasView
     /// <summary>Where a pin would go for this screen point: the ground under it on the map shown there, or the view's centre.</summary>
     public (System.Numerics.Vector3 Position, AtlasMap? Map) PointAt(Vector2 screen)
     {
-        var w = ToWorld(screen);
-        var map = Pick(screen) ?? _atlas.MapAt(w.X, Player?.Y ?? 0, w.Y);
-        float y = map == null ? Player?.Y ?? 0 : (map.MinY + map.MaxY) / 2;
+        var w = ToPlane(screen);
+        var picked = Pick(screen);
+        float guessY = picked == null ? Player?.Y ?? 0 : (picked.MinY + picked.MaxY) / 2;
+        float guessZ = Tilt ? Relief.NorthOf(w.Y, guessY) : w.Y;
+        var map = picked ?? _atlas.MapAt(w.X, Player?.Y ?? 0, guessZ);
+        float y = map == null ? Player?.Y ?? 0 : (map.MinY + map.MaxY) / 2, z = Tilt ? Relief.NorthOf(w.Y, y) : w.Y;
         if (map != null)
         {
             try
             {
                 var td = MapAtlas.ReadHeights(_dir, map);
-                int px = (int)((w.X - td.MinX) / td.MetresPerPixel), py = (int)((td.MaxZ - w.Y) / td.MetresPerPixel);
-                if (px >= 0 && py >= 0 && px < td.Width && py < td.Height)
+                int f = FloorShown(map);
+                int px = (int)((w.X - td.MinX) / td.MetresPerPixel);
+                if (Tilt)
                 {
-                    int f = FloorShown(map);
-                    float ceiling = Minimap && Player is { } p ? p.Y + 3 : f >= 0 ? map.Floors[f].MaxY : float.PositiveInfinity;
-                    float h = td.SurfaceAt(py * td.Width + px, ceiling);
-                    if (!float.IsInfinity(h)) y = h;
+                    // Tilted: the ground drawn at this spot of the map's picture gives both how far north and how high.
+                    float row = (Relief.Up(map.MaxY, map.MaxZ) - w.Y) / td.MetresPerPixel;
+                    if (Relief.Locate(td, map.MaxY, px, row, f >= 0 ? map.Floors[f].MaxY + 2 : float.PositiveInfinity) is { } hit)
+                    {
+                        y = hit.Height;
+                        z = td.MaxZ - (hit.Py + 0.5f) * td.MetresPerPixel;
+                    }
+                }
+                else
+                {
+                    int py = (int)((td.MaxZ - w.Y) / td.MetresPerPixel);
+                    if (px >= 0 && py >= 0 && px < td.Width && py < td.Height)
+                    {
+                        float ceiling = Minimap && Player is { } p ? p.Y + 3 : f >= 0 ? map.Floors[f].MaxY : float.PositiveInfinity;
+                        float h = td.SurfaceAt(py * td.Width + px, ceiling);
+                        if (!float.IsInfinity(h)) y = h;
+                    }
                 }
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException) { }
         }
-        return (new System.Numerics.Vector3(w.X, y, w.Y), map);
+        return (new System.Numerics.Vector3(w.X, y, z), map);
     }
 
     /// <summary>Asks to place a pin at the crosshair (the view's centre).</summary>
@@ -71,10 +88,10 @@ public partial class AtlasView
     public void FocusPin(MapPin pin)
     {
         if (pin.X is not float x || pin.Z is not float z) return;
-        _userMoved = true;
+        MarkMoved();
         SelectedPin = pin.Id;
         float zoom = Mathf.Max(_targetZoom, 2.2f);
-        var target = new Vector2(x, z);
+        var target = Flat(x, PinHeight(pin), z);
         _targetZoom = Mathf.Clamp(zoom, MinZoom, MaxZoom);
         if (ReduceMotion || Size.X < 10) { _center = target; _zoom = _targetZoom; }
         else CreateTween().TweenMethod(Callable.From<Vector2>(c => _center = c), _center, target, 0.55f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
@@ -94,7 +111,7 @@ public partial class AtlasView
         float bestD = 18 * 18;
         foreach (var pin in VisiblePins())
         {
-            var p = ToScreen(pin.X!.Value, pin.Z!.Value);
+            var p = PinFoot(pin);
             float d = Mathf.Min((p - screen).LengthSquared(), (p + new Vector2(0, -PinLift) - screen).LengthSquared());
             if (d < bestD) { bestD = d; best = pin; }
         }
@@ -102,6 +119,12 @@ public partial class AtlasView
     }
 
     const float PinLift = 22;
+
+    /// <summary>A pin's height: its own, else the middle of its map's (old pins have none), else the player's.</summary>
+    float PinHeight(MapPin pin) =>
+        pin.Y ?? (pin.Map != null && _atlas.Maps.FirstOrDefault(m => m.Id == pin.Map) is { } m ? (m.MinY + m.MaxY) / 2 : Player?.Y ?? 0);
+
+    Vector2 PinFoot(MapPin pin) => ToScreen(pin.X!.Value, PinHeight(pin), pin.Z!.Value);
 
     IEnumerable<MapPin> VisiblePins()
     {
@@ -159,7 +182,7 @@ public partial class AtlasView
         MapPin? raised = null;
         foreach (var pin in VisiblePins().OrderBy(p => p.Id == SelectedPin || p.Id == _hoverPin).ThenBy(p => p.Z))
         {
-            var foot = ToScreen(pin.X!.Value, pin.Z!.Value);
+            var foot = PinFoot(pin);
             if (!view.Grow(30).HasPoint(foot)) continue;
             bool up = pin.Id == SelectedPin || pin.Id == _hoverPin;
             if (up) raised = pin;
@@ -167,7 +190,7 @@ public partial class AtlasView
         }
         if (raised != null)
         {
-            var foot = ToScreen(raised.X!.Value, raised.Z!.Value);
+            var foot = PinFoot(raised);
             string text = raised.Title;
             int size = 17;
             var sz = font.GetStringSize(text, fontSize: size);

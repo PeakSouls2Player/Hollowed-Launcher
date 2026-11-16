@@ -146,6 +146,9 @@ public sealed class LauncherSettings
     /// "WarpPreload": false in launcher.json turns it off. A bonfire whose spawn cannot be found warps in the game as before.</summary>
     public bool WarpPreload { get; set; } = true;
 
+    /// <summary>The Map page shows the real map in its 3D look (leaned back, heights standing up) instead of flat from above.</summary>
+    public bool MapTilted { get; set; } = true;
+
     /// <summary>Warp preload for DS3 bonfire picks (<see cref="WarpPreload"/> must be on too). Off by default: DS3 keeps the
     /// in-game warp (and the game's own lit check) until its save fields have more in-game checks.</summary>
     public bool WarpPreloadDs3 { get; set; }

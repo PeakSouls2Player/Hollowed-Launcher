@@ -596,6 +596,12 @@ public partial class LauncherRoot : Control
         if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shot)
         {
             double delay = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT_DELAY"), out var d) ? d : 8;
+            // DSC_HOVER=x,y (window pixels): the mouse moves there two seconds before the shot, for hover states.
+            if (System.Environment.GetEnvironmentVariable("DSC_HOVER")?.Split(',') is { Length: 2 } at
+                && float.TryParse(at[0], System.Globalization.CultureInfo.InvariantCulture, out float hx)
+                && float.TryParse(at[1], System.Globalization.CultureInfo.InvariantCulture, out float hy))
+                GetTree().CreateTimer(Math.Max(0.1, delay - 2)).Timeout += () =>
+                    Input.ParseInputEvent(new InputEventMouseMotion { Position = new Vector2(hx, hy), GlobalPosition = new Vector2(hx, hy) });
             GetTree().CreateTimer(delay).Timeout += () =>
             {
                 // DSC_SCREENSHOT_3D=<file.png>: the largest 3D stage on screen too, without the pages over it.

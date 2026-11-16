@@ -32,6 +32,53 @@ public sealed record MapGeometry(string MapId, float[] Triangles)
 }
 
 /// <summary>
+/// One map's whole level model in world space, for flying through it (the Map page's Explore view): three corners per
+/// triangle, a position (x, y, z; y is up) and a unit normal (x, y, z as signed bytes, 127 = 1) each. Built on the
+/// player's PC from their own install and kept beside the atlas (<see cref="FileFor"/>); nothing from the games ships.
+/// </summary>
+public sealed record MapSolid(float[] Positions, sbyte[] Normals)
+{
+    /// <summary>Raised when what is kept changes, so old files are read again from the game.</summary>
+    public const int Version = 1;
+
+    public int TriangleCount => Positions.Length / 9;
+
+    public static string FileFor(string mapId) => $"{mapId}.solid{Version}";
+
+    public void Save(string path)
+    {
+        string tmp = path + "." + Environment.CurrentManagedThreadId + ".tmp";
+        using (var z = new System.IO.Compression.ZLibStream(File.Create(tmp), System.IO.Compression.CompressionLevel.Fastest))
+        {
+            z.Write(BitConverter.GetBytes(Positions.Length / 3));
+            z.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Positions.AsSpan()));
+            z.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Normals.AsSpan()));
+        }
+        File.Move(tmp, path, overwrite: true);
+    }
+
+    /// <summary>The saved model, or null when the file is missing or cut short.</summary>
+    public static MapSolid? Load(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            using var z = new System.IO.Compression.ZLibStream(File.OpenRead(path), System.IO.Compression.CompressionMode.Decompress);
+            Span<byte> head = stackalloc byte[4];
+            z.ReadExactly(head);
+            int corners = BitConverter.ToInt32(head);
+            if (corners < 0 || corners % 3 != 0 || corners > 60_000_000) return null;
+            var positions = new float[corners * 3];
+            var normals = new sbyte[corners * 3];
+            z.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(positions.AsSpan()));
+            z.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(normals.AsSpan()));
+            return new MapSolid(positions, normals);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException) { return null; }
+    }
+}
+
+/// <summary>
 /// One map's level geometry, streamed: <see cref="Stream"/> hands every kept triangle to a sink without holding the map
 /// in memory (a DS3 map is millions of triangles). <see cref="MinX"/>..<see cref="MaxZ"/> bound where it is played.
 /// </summary>
@@ -87,6 +134,108 @@ public static class MapPieces
             msb.Parts.GetEntries().Where(p => p is not MSB1.Part.MapPiece).Select(p => p.Position).Concat(msb.Regions.GetEntries().Select(r => r.Position)),
             walk.TriangleCount > 0 ? new Floors(walk) : null);
     }
+
+    /// <summary>
+    /// DS1 Remastered, the whole level model for the Explore view (<see cref="MapSolid"/>): every map piece near where the
+    /// map is played, walls and ceilings included, with its own vertex normals. No sky domes, no far backdrop.
+    /// </summary>
+    public static MapSolid ReadDsrSolid(string mapDir, string mapId, float? clipMaxX = null)
+    {
+        var msb = MSB1.Read(Path.Combine(mapDir, "MapStudio", mapId + ".msb"));
+        var played = msb.Parts.GetEntries().Where(p => p is not MSB1.Part.MapPiece).Select(p => p.Position).Concat(msb.Regions.GetEntries().Select(r => r.Position)).ToList();
+        var reach = new PlayArea(played);
+        var walk = ReadDsrNavmesh(mapDir, mapId, msb);
+        var floors = walk.TriangleCount > 0 ? new Floors(walk) : null;
+        // What stands around walkable ground: within two 8 m cells of it, from 30 m under its lowest to 50 m over its
+        // highest there. Cliffs and towers further off are backdrop.
+        const float cell = 8;
+        var around = new Dictionary<(int, int), (float Min, float Max)>();
+        for (int i = 0; i + 2 < walk.Triangles.Length; i += 3)
+        {
+            int cx = (int)MathF.Floor(walk.Triangles[i] / cell), cz = (int)MathF.Floor(walk.Triangles[i + 2] / cell);
+            float y = walk.Triangles[i + 1];
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dz = -2; dz <= 2; dz++)
+                    around[(cx + dx, cz + dz)] = around.TryGetValue((cx + dx, cz + dz), out var r) ? (MathF.Min(r.Min, y), MathF.Max(r.Max, y)) : (y, y);
+        }
+        bool Around(Vector3 p) => around.Count == 0
+            || (around.TryGetValue(((int)MathF.Floor(p.X / cell), (int)MathF.Floor(p.Z / cell)), out var r) && p.Y >= r.Min - 30 && p.Y <= r.Max + 50);
+        var positions = new List<float>();
+        var normals = new List<sbyte>();
+        var models = new Dictionary<string, FLVER2?>();
+        var tris = new List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Na, Vector3 Nb, Vector3 Nc)>();
+        foreach (var piece in msb.Parts.MapPieces)
+        {
+            if (piece.ModelName.StartsWith("m9")) continue; // sky domes
+            if (!models.TryGetValue(piece.ModelName, out var flver))
+                models[piece.ModelName] = flver = Path.Combine(mapDir, mapId, $"{piece.ModelName}A{mapId.Substring(1, 2)}.flver.dcx") is var f && File.Exists(f) ? FLVER2.Read(f) : null;
+            if (flver == null) continue;
+            var m = Transform(piece.Position, piece.Rotation, piece.Scale);
+            tris.Clear();
+            int near = 0;
+            foreach (var mesh in flver.Meshes)
+            {
+                var fs = mesh.FaceSets.FirstOrDefault(x => (x.Flags & (FLVER2.FaceSet.FSFlags.LodLevel1 | FLVER2.FaceSet.FSFlags.LodLevel2 | FLVER2.FaceSet.FSFlags.MotionBlur)) == 0)
+                    ?? mesh.FaceSets.FirstOrDefault();
+                if (fs == null) continue;
+                var idx = fs.Triangulate(mesh.Vertices.Count < ushort.MaxValue);
+                var pos = mesh.Vertices.Select(v => Vector3.Transform(v.Position, m)).ToArray();
+                var nor = mesh.Vertices.Select(v => Vector3.TransformNormal(v.Normal, m)).ToArray();
+                // Far scenery (low-detail town, forest, rock) is its own mesh inside a piece: mostly big triangles, off the ground.
+                if (floors != null)
+                {
+                    double total = 0, coarse = 0, ground = 0;
+                    for (int i = 0; i + 2 < idx.Count; i += 3)
+                    {
+                        Vector3 a = pos[idx[i]], b = pos[idx[i + 1]], c = pos[idx[i + 2]];
+                        float area = Vector3.Cross(b - a, c - a).Length() / 2;
+                        if (!float.IsFinite(area)) continue;
+                        total += area;
+                        if (area > SolidMaxLooseArea) coarse += area;
+                        if (floors.Near((a + b + c) / 3)) ground += area;
+                    }
+                    if (coarse > total * 0.5 && ground < total * 0.25) continue;
+                }
+                for (int i = 0; i + 2 < idx.Count; i += 3)
+                {
+                    Vector3 a = pos[idx[i]], b = pos[idx[i + 1]], c = pos[idx[i + 2]];
+                    if (!float.IsFinite(a.X + a.Y + a.Z + b.X + b.Y + b.Z + c.X + c.Y + c.Z)) continue;
+                    var mid = (a + b + c) / 3;
+                    if (!reach.Contains(mid) || !Around(mid) || (clipMaxX is float clip && mid.X > clip)) continue;
+                    // Backdrop (far cliffs, the cloud sea) is a few huge triangles; the level itself is finely cut.
+                    if (Vector3.DistanceSquared(a, b) > SolidMaxEdge2 || Vector3.DistanceSquared(b, c) > SolidMaxEdge2 || Vector3.DistanceSquared(c, a) > SolidMaxEdge2) continue;
+                    bool onGround = floors == null || floors.Near(mid);
+                    if (onGround) near++;
+                    // Stand-in scenery inside a level piece (flat house fronts, far rock) is cut coarsely and stands off the ground.
+                    else if (Vector3.Cross(b - a, c - a).Length() / 2 > SolidMaxLooseArea) continue;
+                    tris.Add((a, b, c, nor[idx[i]], nor[idx[i + 1]], nor[idx[i + 2]]));
+                }
+            }
+            // A piece belongs to the level when some of it lies on ground that can be walked: its walls and roofs come
+            // with it, while scenery that only stands in the distance is left out whole.
+            if (near < Math.Max(4, tris.Count / 200)) continue;
+            foreach (var t in tris)
+            {
+                // A vertex without a usable normal takes the face's (FromSoftware's winding: this cross product points out).
+                var face = Vector3.Cross(t.C - t.A, t.B - t.A);
+                face = face.LengthSquared() > 1e-12f ? Vector3.Normalize(face) : Vector3.UnitY;
+                Add(t.A, t.Na, face);
+                Add(t.B, t.Nb, face);
+                Add(t.C, t.Nc, face);
+            }
+        }
+        return new MapSolid(positions.ToArray(), normals.ToArray());
+
+        void Add(Vector3 p, Vector3 n, Vector3 face)
+        {
+            n = n.LengthSquared() > 1e-8f && float.IsFinite(n.X + n.Y + n.Z) ? Vector3.Normalize(n) : face;
+            positions.AddRange([p.X, p.Y, p.Z]);
+            normals.AddRange([(sbyte)MathF.Round(n.X * 127), (sbyte)MathF.Round(n.Y * 127), (sbyte)MathF.Round(n.Z * 127)]);
+        }
+    }
+
+    const float SolidMaxEdge2 = 60f * 60f;
+    const float SolidMaxLooseArea = 25f; // square metres
 
     /// <summary>
     /// DS3: map\mapstudio\mAA_BB_00_00.msb.dcx places map\mAA_BB_00_00\mAA_BB_00_00_{model digits}.mapbnd.dcx (one FLVER
