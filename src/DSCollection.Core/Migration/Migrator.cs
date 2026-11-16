@@ -414,6 +414,11 @@ public sealed class Migrator
                 if (shares.All(sh => sh.Index != si)) items[si] = items[si] with { Quantity = items[si].Quantity + c.Quantity };
             }
 
+            // 2b. Room: DSR's inventory array has a fixed number of records. A character that does not fit keeps its most
+            //     needed items in the slot and the rest in the DSR vault (Held), as for items with no DSR version.
+            if (target == Game.Dsr && items.Count > DsrRecordBudget)
+                TrimToRecordBudget(ch, target, items, written, writtenItems, keptIndexOfInventory, conversion, vaulted, lossy);
+
             // 3. Equipment.
             equipped = PlanLoadout(ch, target, existingTarget, items, written, keptIndexOfInventory, lossy, nativeEquipped);
             // Attunement: every writer writes it (DSR since 2026-11-05: its record decoded from game-written saves and a
@@ -517,6 +522,82 @@ public sealed class Migrator
     /// up or dropped) and wait in the target's vault like any item the plan could not write. Changes
     /// <see cref="MigrationReport.Committed"/>; returns the master entries moved.
     /// </summary>
+    /// <summary>
+    /// Records a DSR plan may use: the 2048-record inventory array less the 64-record key block (counted as used, so key
+    /// items never push the total over) and a margin for the records the game itself adds while playing (pickups, Fists
+    /// and naked placeholders). Michael's MASTER (2026-11-16, ~1900 items with GearPort ports) did not fit at all.
+    /// </summary>
+    public const int DsrRecordBudget = Games.Dsr.DsrSaveLayout.InventoryCapacity - 64 - DsrRecordHeadroom;
+
+    /// <summary>Records left free for the game (pickups, placeholders) when a DSR plan has to be trimmed.</summary>
+    public const int DsrRecordHeadroom = 48;
+
+    /// <summary>
+    /// Trims a DSR plan to <see cref="DsrRecordBudget"/> records. The slot's own kept records always stay; the master's
+    /// records are kept by priority: (1) equipped or attuned, and stacks that carry a soul conversion; (2) non-stacking goods
+    /// (keys, progression); (3) items read from DSR itself; (4) consumables and ammo; (5) everything else (GearPort ports and
+    /// other cross-game gear), taken round-robin by category so every kind keeps some. What does not fit goes to the DSR
+    /// vault (Held) with its reason, so read-back keeps it on the master instead of treating it as gone.
+    /// </summary>
+    void TrimToRecordBudget(LauncherCharacter ch, Game target, List<PlannedItem> items, Dictionary<int, int> written, List<WrittenItem> writtenItems,
+        Dictionary<InventoryItem, int> keptIndexOfInventory, SoulConversion? conversion, List<VaultEntry> vaulted, List<LossyStep> lossy)
+    {
+        var uidsAt = written.GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.Select(kv => kv.Key).ToList());
+        var equippedUids = ch.Loadout.AllUids().ToHashSet();
+        var convertedAt = conversion == null ? new HashSet<(ItemCategory, int)>() : conversion.Items.Select(c => (c.Category, c.Id)).ToHashSet();
+        int Rank(int index)
+        {
+            var p = items[index];
+            if (convertedAt.Contains((p.Category, p.Id))) return 1;
+            var uids = uidsAt.GetValueOrDefault(index) ?? [];
+            if (uids.Any(equippedUids.Contains)) return 1;
+            var entries = uids.Select(u => ch.Item(u)).Where(e => e != null).ToList();
+            bool stack = entries.Any(e => _catalog[e!.Key]?.Stackable == true);
+            if (p.Category == ItemCategory.Goods && !stack) return 2;
+            if (entries.Count > 0 && entries.All(e => e!.Native.Game == target)) return 3;
+            if (stack) return 4;
+            return 5;
+        }
+        var mine = uidsAt.Keys.Where(i => i < items.Count).ToList();
+        int keptCount = items.Count - mine.Count;
+        int room = Math.Max(0, DsrRecordBudget - keptCount);
+        if (mine.Count <= room) return;
+
+        // Rank 1-4 in plan order, then rank 5 round-robin by category (in plan order within a category).
+        var ranked = mine.Select(i => (Index: i, Rank: Rank(i))).ToList();
+        var order = ranked.Where(r => r.Rank < 5).OrderBy(r => r.Rank).ThenBy(r => r.Index).Select(r => r.Index).ToList();
+        var queues = ranked.Where(r => r.Rank == 5).GroupBy(r => items[r.Index].Category).OrderBy(g => g.Key)
+            .Select(g => new Queue<int>(g.Select(r => r.Index).OrderBy(i => i))).ToList();
+        while (queues.Any(q => q.Count > 0))
+            foreach (var q in queues) if (q.Count > 0) order.Add(q.Dequeue());
+        var dropped = order.Skip(room).ToHashSet();
+
+        // Rebuild the plan without the dropped records; every index that points into it moves with it.
+        var map = new Dictionary<int, int>();
+        var kept = new List<PlannedItem>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (dropped.Contains(i)) continue;
+            map[i] = kept.Count;
+            kept.Add(items[i]);
+        }
+        int droppedUids = 0;
+        foreach (var (uid, idx) in written.ToList())
+        {
+            if (map.TryGetValue(idx, out int n)) { written[uid] = n; continue; }
+            written.Remove(uid);
+            writtenItems.RemoveAll(w => w.Uid == uid);
+            var e = ch.Item(uid);
+            vaulted.Add(new VaultEntry { Uid = uid, Key = e?.Key ?? "", Reason = $"{target}'s inventory holds {Games.Dsr.DsrSaveLayout.InventoryCapacity} records and this character has more: it waits in the {target} stash" });
+            droppedUids++;
+        }
+        foreach (var k in keptIndexOfInventory.Keys.ToList()) keptIndexOfInventory[k] = map[keptIndexOfInventory[k]];
+        items.Clear();
+        items.AddRange(kept);
+        lossy.Add(new("room", null, $"{droppedUids} item(s) kept in the vault: {target}'s inventory holds {Games.Dsr.DsrSaveLayout.InventoryCapacity} records " +
+            $"({DsrRecordBudget} for the character after the key block and {DsrRecordHeadroom} left free); {kept.Count} record(s) written, equipped, key, {target}-native and consumable items first"));
+    }
+
     public static IReadOnlyList<VaultEntry> VaultNotWritten(MigrationReport report, WriteResult result)
     {
         if (result.NotWritten.Count == 0 || report.Committed is not { } ch || !ch.Links.TryGetValue(report.Target, out var link)) return [];
