@@ -73,13 +73,13 @@ mp.forked-pale-tongue	Forked Pale Tongue	ds3	368	56368000	60510000		No effect in
 mp.concord-well-kept	Proof of a Concord Well Kept	ds3	369	56369000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
 mp.orange-soapstone	Orange Guidance Soapstone	dsr	106	52106000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
 mp.purple-coward	Purple Coward's Crystal	dsr	118	52118000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
-infuse.heavy	Heavy Gem	ds3	1100	57100000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Heavy infusion.
-infuse.sharp	Sharp Gem	ds3	1110	57110000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Sharp infusion.
-infuse.refined	Refined Gem	ds3	1120	57120000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Refined infusion.
-infuse.simple	Simple Gem	ds3	1140	57140000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Simple infusion.
-infuse.chaos	Chaos Gem	ds3	1160	57160000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Fire (Firedrake Stone).
-infuse.deep	Deep Gem	ds3	1180	57180000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Dark (Darknight Stone).
-infuse.blessed	Blessed Gem	ds3	1230	57230000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Lightning (Boltstone).
+infuse.heavy	Heavy Gem	ds3	1100	57100000	60510000		No effect in DS2: DS2 can't award items from an item; closest DS2 route: none, DS2 has no Heavy infusion.
+infuse.sharp	Sharp Gem	ds3	1110	57110000	60510000		No effect in DS2: DS2 can't award items from an item; closest DS2 route: none, DS2 has no Sharp infusion.
+infuse.refined	Refined Gem	ds3	1120	57120000	60510000		No effect in DS2: DS2 can't award items from an item; closest DS2 route: none, DS2 has no Refined infusion.
+infuse.simple	Simple Gem	ds3	1140	57140000	60510000		No effect in DS2: DS2 can't award items from an item; closest DS2 route: none, DS2 has no Simple infusion.
+infuse.chaos	Chaos Gem	ds3	1160	57160000	60510000		No effect in DS2: DS2 can't award items from an item; closest DS2 route: Fire (Firedrake Stone).
+infuse.deep	Deep Gem	ds3	1180	57180000	60510000		No effect in DS2: DS2 can't award items from an item; closest DS2 route: Dark (Darknight Stone).
+infuse.blessed	Blessed Gem	ds3	1230	57230000	60510000		No effect in DS2: DS2 can't award items from an item; closest DS2 route: Lightning (Boltstone).
 soul.500	Soul of a Proud Paladin	ds3	411	56411000	60625000	souls:500	Use for 500 souls, its DS3 value.
 soul.2500	Large Soul of an Intrepid Hero	ds3	414	56414000	60625000	souls:2500	Use for 2500 souls, its DS3 value.
 soul.7500	Large Soul of a Seasoned Warrior	ds3	416	56416000	60625000	souls:7500	Use for 7500 souls, its DS3 value.
