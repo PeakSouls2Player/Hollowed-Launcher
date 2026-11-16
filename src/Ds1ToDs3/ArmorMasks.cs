@@ -92,9 +92,11 @@ public static class ArmorMasks
             {
                 // a DS1 helm: DS1's own answer (its face-hiding flags), since a visor's slit lets the rays through and DS1 itself
                 // drew no face behind it; a DS2 helm: the helm's geometry
-                closed = (ds1FaceHidden.TryGetValue(r.ID, out bool ds1Hides) && ds1Hides)
-                    || (face.Count > 0 && face.Count(p => mesh.Hit(p - Vector3.UnitZ * 0.003f, -Vector3.UnitZ, 0.18f)) >= face.Count * 0.5);
-                if (closed) hide.AddRange([0, 1, 2, 3]);
+                bool sourceHides = ds1FaceHidden.TryGetValue(r.ID, out bool ds1Hides) && ds1Hides;
+                closed = sourceHides || (face.Count > 0 && face.Count(p => mesh.Hit(p - Vector3.UnitZ * 0.003f, -Vector3.UnitZ, 0.18f)) >= face.Count * 0.5);
+                // #4 is the chin and beard (fg_a_0100 y 1.50-1.53): hidden too where the source game hides the whole face, as 8
+                // vanilla closed helms do (11111); a beard showed under the DS2 Drangleic Helm's visor in game (2026-11-16)
+                if (closed) hide.AddRange(sourceHides ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]);
             }
             foreach (var (g, pts) in refs)
             {
