@@ -89,7 +89,7 @@ public partial class LauncherRoot
             var worlds = WorldStyle.All.Select(w =>
             {
                 var c = _roster.Of(w.Game);
-                return new ProfileMenu.Row("world:" + w.Game, c?.Character.Name ?? "No character", c == null ? w.Title : $"{w.Title}  ·  Soul level {c.Character.SoulLevel}",
+                return new ProfileMenu.Row("world:" + w.Game, c?.Character.Name ?? "No character", c == null ? w.Realm : $"{w.Realm}  ·  Soul level {c.Character.SoulLevel}",
                     w.Game == _world, c == null ? $"No character in {w.Title} yet." : null);
             }).ToList();
             _profileMenu.Open(_nav.ProfileRect, "Classic characters", worlds, note);
