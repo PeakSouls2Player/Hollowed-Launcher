@@ -35,7 +35,7 @@ public partial class MapPage : Control
     Control _mapHost = null!;
     AtlasView? _atlasView;
     Game? _atlasGame;
-    Button _realButton = null!, _schematicButton = null!, _minimapButton = null!, _buildButton = null!, _floorUp = null!, _floorDown = null!, _checklistButton = null!;
+    Button _realButton = null!, _schematicButton = null!, _minimapButton = null!, _buildButton = null!, _floorUp = null!, _floorDown = null!, _checklistButton = null!, _tiltButton = null!;
     bool _schematic, _building, _checklist;
     VBoxContainer _detail = null!;
 
@@ -129,12 +129,21 @@ public partial class MapPage : Control
 
         if (_roster != null) _roster.Changed += RebuildIfShown;
         // Screenshot hooks (docs/launcher-ux.md): DSC_MAP_WORLD=dsr|ds2|ds3 picks the world, DSC_MAP_MINIMAP=1 opens the minimap,
-        // DSC_MAP_CHECKLIST=1 opens the checklist, DSC_MAP_AREA=<area> picks an area, DSC_MAP_ROUTES=1 shows the schematic.
+        // DSC_MAP_CHECKLIST=1 opens the checklist, DSC_MAP_AREA=<area> picks an area, DSC_MAP_ROUTES=1 shows the schematic,
+        // DSC_MAP_TILT=0|1 the flat or the 3D look, DSC_MAP_ZOOM=<pixels per metre> how close.
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_CHECKLIST") == "1") { _checklist = true; _checklistButton.SetPressedNoSignal(true); }
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_ROUTES") == "1") { _schematic = true; _schematicButton.SetPressedNoSignal(true); }
         // Built once while hidden: its first showing then rebuilds a warmed page (a first build costs twice a rebuild).
         Show(_game);
-        if (System.Environment.GetEnvironmentVariable("DSC_MAP_AREA") is { Length: > 0 } shotArea) Select(shotArea);
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_AREA") is { Length: > 0 } shotArea)
+        {
+            Select(shotArea);
+            // Again once the page has its size, so the real map glides to the area (the first pick cannot: no size yet).
+            GetTree().CreateTimer(1.5).Timeout += () => { if (IsInstanceValid(this)) Select(shotArea); };
+        }
+        // DSC_MAP_ZOOM=<screen pixels per metre>: the real map that close, after the area's glide.
+        if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_MAP_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float shotZoom))
+            GetTree().CreateTimer(2.5).Timeout += () => { if (IsInstanceValid(this)) _atlasView?.SetZoom(shotZoom); };
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_MINIMAP") == "1")
             PressMinimapWhenPlaced(20);
     }
@@ -439,6 +448,9 @@ public partial class MapPage : Control
     /// <summary>Every world can be drawn (when its level files are found); see <see cref="LauncherSettings.ResolveMapData"/>.</summary>
     static bool CanDraw(Game game) => game is Game.Dsr or Game.Ds2 or Game.Ds3;
 
+    /// <summary>The 3D look, as last left (on at first); the screenshot hook DSC_MAP_TILT=0|1 wins and is not saved.</summary>
+    bool Tilted => System.Environment.GetEnvironmentVariable("DSC_MAP_TILT") switch { "1" => true, "0" => false, _ => _settings.MapTilted };
+
     static string AtlasDir(Game game) => Path.Combine(LauncherSettings.DefaultDirectory, "maps", game.ToString().ToLowerInvariant());
 
     Control Toolbar()
@@ -454,6 +466,15 @@ public partial class MapPage : Control
         _minimapButton = new Button { Text = "Minimap", ThemeTypeVariation = "NavButton", ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Close up around you, with everything above your head cut away" };
         _minimapButton.Toggled += on => _atlasView?.SetMinimap(on);
         row.AddChild(_minimapButton);
+        _tiltButton = new Button { Text = "3D", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonPressed = Tilted, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The map leaned back, its heights standing up; off for flat from above" };
+        _tiltButton.Toggled += on =>
+        {
+            _atlasView?.SetTilted(on);
+            if (_settings.MapTilted == on) return;
+            _settings.MapTilted = on;
+            try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
+        };
+        row.AddChild(_tiltButton);
         _checklistButton = new Button { Text = "Checklist", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonPressed = _checklist, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The lords and bonfires left in each area" };
         _checklistButton.Toggled += SetChecklist;
         row.AddChild(_checklistButton);
@@ -488,6 +509,7 @@ public partial class MapPage : Control
             if (can && MapAtlas.Load(AtlasDir(_game)) is { } atlas)
             {
                 _atlasView = new AtlasView(AtlasDir(_game), atlas) { ReduceMotion = ReduceMotion, LabelNote = AtlasNote, BonfireLit = AtlasBonfireLit };
+                _atlasView.SetTilted(_tiltButton.ButtonPressed);
                 _atlasView.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
                 _atlasView.FloorChanged += UpdateFloorLabel;
                 _atlasView.MapClicked += m =>
@@ -514,6 +536,7 @@ public partial class MapPage : Control
         _atlasView?.QueueRedraw(); // the checklist counts on its labels follow the save
         _realButton.Visible = _schematicButton.Visible = _atlasView != null;
         _minimapButton.Visible = real && _atlasView!.Player != null;
+        _tiltButton.Visible = real;
         _buildButton.Visible = can && !_building;
         _buildButton.Text = _atlasView == null ? "Draw the map" : "Redraw";
         _floorUp.Visible = _floorDown.Visible = false;

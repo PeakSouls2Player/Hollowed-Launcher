@@ -182,6 +182,8 @@ public sealed record MapAtlas(int Version, Game Game, AtlasMap World, IReadOnlyL
         Func<string, IEnumerable<(int Entity, Vector3 Position)>> bonfireObjects, int bonfireIdOffset = 1000)
     {
         Directory.CreateDirectory(outDir);
+        // The tilted pictures (Relief.Ensure) are drawn from the heights written below: the old ones go.
+        foreach (var old in Directory.EnumerateFiles(outDir, "*.relief*.png")) File.Delete(old);
         var maps = new List<AtlasMap>();
         var bonfires = new List<AtlasBonfire>();
         var sources = new List<(MapEntry Entry, MapSource Source)>();
