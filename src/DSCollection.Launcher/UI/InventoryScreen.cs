@@ -262,7 +262,8 @@ public partial class InventoryScreen : Control
     Control BuildCenter()
     {
         var stage = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
-        _view = new CharacterView();
+        // The caption sits above the body switch (which lies over the stage's foot), not under the page's bottom edge.
+        _view = new CharacterView { StatusLift = 122 };
         _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stage.AddChild(_view);
 
