@@ -28,8 +28,8 @@ public static class PoseHands
     }
 
     /// <summary>Degrees an empty arm is lowered toward the body, and its elbow bent, on the standing idle (<see cref="Relax"/>).</summary>
-    public static float Lower { get; set; } = float.TryParse(Environment.GetEnvironmentVariable("DSC_ARM_LOWER"), System.Globalization.CultureInfo.InvariantCulture, out var l) ? l : 12f; // DEBUGENV
-    public static float Bend { get; set; } = float.TryParse(Environment.GetEnvironmentVariable("DSC_ARM_BEND"), System.Globalization.CultureInfo.InvariantCulture, out var b) ? b : 14f; // DEBUGENV
+    public static float Lower { get; set; } = 12f;
+    public static float Bend { get; set; } = 14f;
 
     /// <summary>
     /// DS3's standing idle (a000_000000, frame 0) is the weapon-ready stance: upper arms only about 22 degrees below the

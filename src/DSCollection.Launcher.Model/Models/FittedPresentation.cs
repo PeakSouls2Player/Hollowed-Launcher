@@ -3,23 +3,46 @@ using System.Numerics;
 namespace DSCollection.Launcher.Model.Models;
 
 /// <summary>
-/// Moves DS3 parts (skinned to DS3's skeleton) onto another game's skeleton: each DS3 bone is carried to the bone of
-/// the same name, its limb turned to lie along that skeleton's limb and stretched to its length, then posed with that
-/// skeleton's pose. DS3 bones the other skeleton lacks follow their parent.
+/// Moves one game's parts onto another game's skeleton, bone by bone: each bone is carried to the matching bone, the
+/// segment it starts (a limb, and the spine from the pelvis up to the head) turned to lie along the target's segment
+/// and stretched to its length, and the trunk widened or narrowed to the target's shoulders and hips; then posed with
+/// that skeleton's pose. A vertex weighted to several bones blends their fits (linear blend skinning), so armour keeps
+/// its place on each bone: a point a third of the way down the source forearm lands a third of the way down the
+/// target's. Bones the other skeleton lacks (cloth, ornaments, twist helpers it names differently) follow their nearest
+/// mapped ancestor. Michael: "The armors need to scale properly to fit the skeletons of each game."
 /// </summary>
 public static class BodyFit
 {
     // DS3's spine has three bones where DS1 and DS2 have two: DS3's chest (Spine2) is their Spine1, DS3's Spine1 rides along.
-    static readonly Dictionary<string, string?> Alias = new() { ["Spine1"] = null, ["Spine2"] = "Spine1" };
+    static readonly Dictionary<string, string?> Alias = new Dictionary<string, string?> { ["Spine1"] = null, ["Spine2"] = "Spine1" }
+        .Concat(Twists.Select(t => KeyValuePair.Create(t.Ds3, (string?)t.Old))).ToDictionary(p => p.Key, p => p.Value);
     // The other way (DS1's or DS2's parts on DS3's body): their chest (Spine1) is DS3's Spine2.
-    static readonly Dictionary<string, string?> AliasToDs3 = new() { ["Spine1"] = "Spine2" };
+    static readonly Dictionary<string, string?> AliasToDs3 = new Dictionary<string, string?> { ["Spine1"] = "Spine2" }
+        .Concat(Twists.Select(t => KeyValuePair.Create(t.Old, (string?)t.Ds3))).ToDictionary(p => p.Key, p => p.Value);
+
+    // Twist bones, named differently: DS1's and DS2's LUpArmTwist / L_ForeTwist / LCalfTwist are DS3's L_UpArmTwist /
+    // L_ForeArmTwist / L_CalfTwist. Unmatched, DSR's Hollow Soldier chest (its bare upper arms weighted to LUpArmTwist)
+    // followed the clavicle and kept DSR's bind-pose arms: a second pair of arms standing out beside DS3's.
+    static (string Old, string Ds3)[] Twists => [.. new[] { "L", "R" }.SelectMany(s => new[]
+    {
+        (s + "UpArmTwist", s + "_UpArmTwist"), (s + "_ForeTwist", s + "_ForeArmTwist"), (s + "CalfTwist", s + "_CalfTwist"),
+    })];
 
     // Bones whose limb line (joint to the named bone further along) is matched between skeletons.
-    static readonly Dictionary<string, string> Limb = new[] { "L_", "R_" }.SelectMany(s => new[]
+    static readonly Dictionary<string, string> Limb = new[] { "L", "R" }.SelectMany(c => new[]
     {
-        (s + "Clavicle", s + "UpperArm"), (s + "UpperArm", s + "Forearm"), (s + "Forearm", s + "Hand"), (s + "Hand", s + "Finger2"),
-        (s + "Thigh", s + "Calf"), (s + "Calf", s + "Foot"), (s + "Foot", s + "Toe0"),
+        (c + "_Clavicle", c + "_UpperArm"), (c + "_UpperArm", c + "_Forearm"), (c + "_Forearm", c + "_Hand"), (c + "_Hand", c + "_Finger2"),
+        (c + "_Thigh", c + "_Calf"), (c + "_Calf", c + "_Foot"), (c + "_Foot", c + "_Toe0"),
+        // Twist bones lie along their limb and take its turn and stretch (DS1/DS2 names, then DS3's).
+        (c + "UpArmTwist", c + "_Forearm"), (c + "_ForeTwist", c + "_Hand"), (c + "CalfTwist", c + "_Foot"),
+        (c + "_UpArmTwist", c + "_Forearm"), (c + "_UpArmTwist1", c + "_Forearm"), (c + "_ForeArmTwist", c + "_Hand"), (c + "_ForeArmTwist1", c + "_Hand"),
+        (c + "_CalfTwist", c + "_Foot"), (c + "_CalfTwist1", c + "_Foot"), (c + "_ThighTwist", c + "_Calf"), (c + "_ThighTwist1", c + "_Calf"),
     }).ToDictionary(p => p.Item1, p => p.Item2);
+
+    // The trunk, pelvis to head, in either game's names (DS3 has Spine1 and Spine2 where DS1 and DS2 have Spine1).
+    static readonly string[] Trunk = ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head"];
+    // Trunk bones widened to the target's shoulders, and to its hips.
+    static readonly HashSet<string> Chest = ["Spine1", "Spine2", "Neck"], Hips = ["Pelvis", "Spine"];
 
     /// <param name="from">DS3's skeleton, which the parts are skinned to.</param>
     /// <param name="to">The skeleton to draw them on.</param>
@@ -33,6 +56,24 @@ public static class BodyFit
         var root = toDeltas.TryGetValue("Pelvis", out var pd) && to.World.TryGetValue("Pelvis", out var pw) && from.World.TryGetValue("Pelvis", out var fw)
             ? Matrix4x4.CreateTranslation(pw.Translation - fw.Translation) * pd
             : Matrix4x4.Identity;
+        // The next trunk bone above this one that has a counterpart (DS3's Spine1 has none in DS1 and DS2).
+        string? TrunkNext(string bone)
+        {
+            int i = Array.IndexOf(Trunk, bone);
+            if (i < 0) return null;
+            for (int k = i + 1; k < Trunk.Length; k++)
+                if (from.World.ContainsKey(Trunk[k]) && Target(Trunk[k]) is { } tk && to.World.ContainsKey(tk)) return Trunk[k];
+            return null;
+        }
+        float Width(Skeleton s, string a, string b, bool target) =>
+            s.World.TryGetValue(target ? Target(a) ?? a : a, out var ma) && s.World.TryGetValue(target ? Target(b) ?? b : b, out var mb)
+                ? Vector3.Distance(ma.Translation, mb.Translation) : 0f;
+        float Ratio(string a, string b)
+        {
+            float f = Width(from, a, b, false), t = Width(to, a, b, true);
+            return f > 1e-4f && t > 1e-4f ? Math.Clamp(t / f, 0.85f, 1.2f) : 1f;
+        }
+        float shoulders = Ratio("L_UpperArm", "R_UpperArm"), hips = Ratio("L_Thigh", "R_Thigh");
         var fit = new Dictionary<string, Matrix4x4>();
         foreach (var bone in from.Order)
         {
@@ -44,8 +85,8 @@ public static class BodyFit
             var p3 = from.World[bone].Translation;
             var pt = to.World[t].Translation;
             var shape = Matrix4x4.Identity;
-            if (Limb.TryGetValue(bone, out var child) && from.World.TryGetValue(child, out var c3) && Target(child) is { } tc
-                && to.World.TryGetValue(tc, out var ct))
+            if ((Limb.TryGetValue(bone, out var child) || TrunkNext(bone) is { } next && (child = next) != null)
+                && from.World.TryGetValue(child, out var c3) && Target(child) is { } tc && to.World.TryGetValue(tc, out var ct))
             {
                 var a = c3.Translation - p3;
                 var b = ct.Translation - pt;
@@ -62,6 +103,9 @@ public static class BodyFit
                     shape = Matrix4x4.CreateFromQuaternion(FromTo(a, b)) * stretch;
                 }
             }
+            // Wider or narrower in the trunk: across the shoulders for the chest, across the hips below it.
+            float wide = Chest.Contains(bone) ? shoulders : Hips.Contains(bone) ? hips : 1f;
+            if (wide != 1f) shape *= Matrix4x4.CreateScale(wide, 1f, 1f);
             fit[bone] = Matrix4x4.CreateTranslation(-p3) * shape * Matrix4x4.CreateTranslation(pt) * d;
         }
         return fit;

@@ -127,6 +127,24 @@ public sealed partial class PartMeshes
         return mean;
     }
 
+    const float OldSkinChroma = 0.5f;
+
+    /// <summary>DS1's gear materials (P_Metal[DSB], P_DullLeather[DSB]_Edge...): not DS3's [ARSN], DS2's FRPG2 paths, DSR's
+    /// skin and hair (Ps_), fire, or map pieces.</summary>
+    static bool IsDs1Gear(string mtd)
+    {
+        string name = mtd[(mtd.LastIndexOfAny(['\\', '/']) + 1)..];
+        return name.StartsWith("P_", StringComparison.OrdinalIgnoreCase) && name.Contains("[D", StringComparison.OrdinalIgnoreCase)
+               && !name.Contains("ARSN", StringComparison.OrdinalIgnoreCase) && !mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase)
+               && !name.Contains("Fire", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>How glossy a DS1 gear material is where its map gives no gloss: metal polished, leather a soft sheen, cloth matte.</summary>
+    static float Ds1Gloss(string mtd) =>
+        mtd.Contains("Metal", StringComparison.OrdinalIgnoreCase) ? 0.55f
+        : mtd.Contains("Leather", StringComparison.OrdinalIgnoreCase) && !mtd.Contains("DullLeather", StringComparison.OrdinalIgnoreCase) ? 0.3f
+        : 0.15f;
+
     /// <summary>What a material's MTD says it draws, and whether its albedo's alpha is used (a cut-out or a veil).</summary>
     static (bool Custom, bool Skin, bool Hair, bool Eye, bool Cutout, bool Veil) KindsOf(string mtd)
     {
@@ -302,7 +320,8 @@ public sealed partial class PartMeshes
             {
                 mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
                 // Hair cards fade out at the tips; a lower cut keeps them full.
-                mat.AlphaScissorThreshold = hair ? 0.3f : 0.5f;
+                // DS1's fringed cloth (_Edge) too: cut at half, its frayed hem broke into specks with skin showing through.
+                mat.AlphaScissorThreshold = hair || IsDs1Gear(mtd) && mtd.Contains("_Edge", StringComparison.OrdinalIgnoreCase) ? 0.3f : 0.5f;
                 mat.AlphaAntialiasingMode = BaseMaterial3D.AlphaAntiAliasing.AlphaToCoverage;
                 if (hair)
                 {
@@ -352,6 +371,10 @@ public sealed partial class PartMeshes
             var normal2 = tangents && info?.Normal2 is string n2 ? Texture(model, n2, normalMap: true) : null;
             var lit = LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular, normal2);
             if (bakedGrey != null) lit.SetShaderParameter("albedo_grey", true);
+            // The old games' own skin textures (DSR's body and FaceGen head, DS2's) are far more saturated than the games show
+            // them: DSR's body drew at r/g 1.85, b/g 0.58 in linear light; DS1's own in-game skin (the wiki's Hollow Soldier
+            // set) measures 1.49 / 0.71. At 0.6 of their colour DSR's came out at 1.62 / 0.70; at 0.5, there.
+            else if (!custom) lit.SetShaderParameter("chroma", OldSkinChroma);
             // The old games' skin specular maps are not a colour: DS2's _s keeps specular in red (gloss in green), DS1's
             // varies by channel. Read as F0 colour, DSR's bare body (bd_m_body_s) glowed red on the chest and hips.
             if (oldSpecular && skinRefl != null) lit.SetShaderParameter("refl_channel", mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase) ? 2 : 1);
@@ -365,6 +388,16 @@ public sealed partial class PartMeshes
                 }
             }
             return Tagged(lit, "skin");
+        }
+        // DS1's own gear (DSR's P_DullLeather[DSB], P_Leather[DSB], P_Metal[DSB]...): its _s map is a specular level with
+        // no gloss in it, and how glossy a surface is comes from its material family. As a metallic map (metallic 0.85,
+        // roughness 0.45) Plato's cloth Thief Mask shone like wet polished leather, white streaks down the folds.
+        if (!skin && !hair && !eye && !veil && albedo != null && info?.Emissive == null && IsDs1Gear(mtd))
+        {
+            var spec = info?.Reflectance is string s1 ? Texture(model, s1, normalMap: false) : null;
+            var lit1 = LitMaterial(mat, spec, null, skin: false, ds2Specular: true, glossDefault: Ds1Gloss(mtd));
+            if (spec != null) lit1.SetShaderParameter("refl_channel", 1);
+            return lit1;
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
         Texture2D? ds3Reflectance = null;

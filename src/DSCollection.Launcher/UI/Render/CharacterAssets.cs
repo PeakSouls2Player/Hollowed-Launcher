@@ -219,7 +219,9 @@ public static class CharacterAssets
         return await Task.Run(() =>
         {
             var built = assembler.Assemble(slots[0].Ds3, slots[1].Ds3, slots[2].Ds3, slots[3].Ds3, slots[4].Ds3, slots[5].Ds3, held, look);
-            var fit = BodyFit.Deltas(dsrSkeleton, ds3Skeleton, held.Solve(ds3Skeleton), toDs3: true);
+            // The same bone moves DS3's body is skinned with (its relaxed empty arms included), so DSR's sleeves stay on its arms.
+            bool Holding(int i) => slots[i].Own != null || slots[i].Ds3 != null;
+            var fit = BodyFit.Deltas(dsrSkeleton, ds3Skeleton, assembler.Solve(held, Holding(4), Holding(5)), toDs3: true);
             int? Gap(int i) => gaps.Contains(slots[i].Role) ? slots[i].Own : null;
             var fill = native.Assemble(Gap(0), Gap(1), Gap(2), Gap(3), Gap(4), Gap(5), held, deltas: fit);
             var notes = built.Notes.Concat(fill.Notes.Where(n => gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal))))

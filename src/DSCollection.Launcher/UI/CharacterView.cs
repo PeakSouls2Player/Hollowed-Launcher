@@ -183,7 +183,7 @@ public partial class CharacterView : SubViewportContainer
     /// A character's skin is judged by it too: under near-white light DS3's default skin (145, 130, 120) read ashen grey
     /// on the Appearance page beside the same character's living tone on the Equipment page.
     /// </summary>
-    public float StudioWhite { get; set; } = float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STUDIO_WHITE"), System.Globalization.CultureInfo.InvariantCulture, out var sw) ? sw : 0.7f; // DEBUGENV
+    public float StudioWhite { get; set; } = 0.7f;
 
     /// <summary>A studio look for items: the key and rim lights near white instead of the game's bonfire colours.</summary>
     public bool Studio

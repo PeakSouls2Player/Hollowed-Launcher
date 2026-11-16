@@ -465,7 +465,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     /// The character stages' studio light (here and the creator): neutral enough to judge a colour, but keeping some of the
     /// fire, as the games' own creators light a character, so a skin shows its living tone and not an ashen grey.
     /// </summary>
-    internal static float CharacterStudioWhite => float.TryParse(System.Environment.GetEnvironmentVariable("DSC_CHAR_STUDIO_WHITE"), System.Globalization.CultureInfo.InvariantCulture, out var w) ? w : 0.3f; // DEBUGENV
+    internal const float CharacterStudioWhite = 0.3f;
 
     /// <summary>A DS3 hair for the n-th style of another game's list (0 = shaved): DS3's base styles in order.</summary>
     static int Ds3HairFor(int n, bool shavedFirst) => Look.Ds3HairFor(n, shavedFirst);

@@ -24,11 +24,13 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
     /// <summary>
     /// DS2's own skin on DS3's skin scale: the colour a DS2 face's FaceGen skin coefficients turn (<see cref="FaceGenSkin.Skin"/>).
     /// DS2's bare-body albedo (bd_1001_m_1_d, as Bonfire's DS2 ports carry it) averages (0.427, 0.203, 0.121) in linear
-    /// light, a warm tan; DS3 draws its grey skin at the save's colour times 0.85 in linear light (PartMeshes.Calibrated),
-    /// so this is the save colour that draws DS2's skin. With DS3's default (<see cref="Default"/>'s 145, 130, 120) as the
-    /// neutral, DS2 characters came out a pale grey (MIKE and ACHILLES: 143, 135, 131), nothing like the game.
+    /// light, a warm tan, but far more saturated than DS2 shows its characters.
+    /// With DS3's default (<see cref="Default"/>'s 145, 130, 120) as the neutral, DS2 characters came out a pale grey (MIKE
+    /// and ACHILLES: 143, 135, 131); at that texture's own colour (187, 134, 105) a flat salmon (r/g 1.88 in linear light).
+    /// This neutral draws DS2's characters at r/g 1.48, b/g 0.71 on the Appearance page, as DS1's in-game skin measures
+    /// (1.49, 0.71: the wiki's Hollow Soldier set screenshot), a little warmer than DSR's saved tones.
     /// </summary>
-    public static Rgb Ds2Skin { get; } = System.Environment.GetEnvironmentVariable("DSC_DS2_SKIN") is { } e && e.Split(',') is { Length: 3 } q ? new(byte.Parse(q[0]), byte.Parse(q[1]), byte.Parse(q[2])) : new(164, 128, 104); // DEBUGENV
+    public static Rgb Ds2Skin { get; } = new(164, 128, 104);
 
     /// <summary>A woman: the female bare body (FC_F_0000) and her armor's _F_ parts, and no beard.</summary>
     public bool Female { get; init; }

@@ -394,6 +394,13 @@ public sealed class Skeleton
     /// <summary>Bone names, parents before children.</summary>
     public IReadOnlyList<string> Order { get; }
 
+    /// <summary>A skeleton from (bone, parent, bind world matrix) in parent-first order (tests, fitting checks).</summary>
+    public static Skeleton Of(IEnumerable<(string Bone, string? Parent, Matrix4x4 World)> bones)
+    {
+        var list = bones.ToList();
+        return new Skeleton(list.ToDictionary(b => b.Bone, b => b.World), list.ToDictionary(b => b.Bone, b => b.Parent), list.Select(b => b.Bone).ToList());
+    }
+
     Skeleton(Dictionary<string, Matrix4x4> world, Dictionary<string, string?> parent, List<string> order)
     {
         World = world;

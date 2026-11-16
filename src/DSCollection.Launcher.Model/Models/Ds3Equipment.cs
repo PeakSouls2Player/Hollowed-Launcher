@@ -208,19 +208,7 @@ public sealed class Ds3CharacterAssembler
         pose = Holding(pose ?? RestPose, rightWeapon, leftWeapon);
         var skeleton = _skeleton.Value;
         // An empty hand keeps the clip's own hand; one holding a weapon turns to its grip (PoseHands).
-        if (deltas == null && skeleton != null)
-        {
-            bool right = Holds(rightWeapon), left = Holds(leftWeapon);
-            var solved = pose.ForHands(right, left).Solve(skeleton);
-            // On the standing idle an empty arm hangs nearer the body, the elbow a little bent (PoseHands.Relax).
-            if (pose.Name == Pose.Ds3Idle.Name && !pose.HidesWeapons)
-            {
-                var relaxed = new Dictionary<string, Matrix4x4>(solved);
-                PoseHands.Relax(relaxed, skeleton, !right, !left);
-                solved = relaxed;
-            }
-            deltas = solved;
-        }
+        if (deltas == null && skeleton != null) deltas = Solve(pose, Holds(rightWeapon), Holds(leftWeapon));
         deltas ??= new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
         var armor = new List<ArmorModel>();
@@ -338,6 +326,21 @@ public sealed class Ds3CharacterAssembler
         var map = _faceMaps.GetOrAdd(key, _ => skin.Map(tex, relative));
         if (_faceMaps.Count > 64) _faceMaps.Clear();
         return map == null ? look : look with { FaceMap = map };
+    }
+
+    /// <summary>
+    /// The body's bone moves for a pose with these hands: an empty hand keeps the clip's own hand (PoseHands.ForHands), and on
+    /// the standing idle an empty arm hangs nearer the body, the elbow a little bent (PoseHands.Relax). Pieces fitted from
+    /// another game (BodyFit) take the same moves, or their sleeves stood off DS3's relaxed arms. Empty without a skeleton.
+    /// </summary>
+    public IReadOnlyDictionary<string, Matrix4x4> Solve(Pose pose, bool rightHolds, bool leftHolds)
+    {
+        if (_skeleton.Value is not { } skeleton) return new Dictionary<string, Matrix4x4>();
+        var solved = pose.ForHands(rightHolds, leftHolds).Solve(skeleton);
+        if (pose.Name != Pose.Ds3Idle.Name || pose.HidesWeapons) return solved;
+        var relaxed = new Dictionary<string, Matrix4x4>(solved);
+        PoseHands.Relax(relaxed, skeleton, !rightHolds, !leftHolds);
+        return relaxed;
     }
 
     /// <summary>Whether a weapon row will be drawn in a hand (it has a model and its part file is there).</summary>

@@ -60,12 +60,15 @@ public sealed partial class PartMeshes
             uniform bool albedo_uv2 = false;
             // Skin baked into ported armour (old games' coloured skin textures): their luminance only, as DS3's grey skin detail.
             uniform bool albedo_grey = false;
+            // How much of the albedo's own colour is kept (1 all): the old games' coloured skin textures, drawn as they are.
+            uniform float chroma = 1.0;
             uniform sampler2D face_map : hint_default_white, filter_linear_mipmap;
             uniform bool has_face_map = false;
             varying vec3 f0;
             void fragment() {
                 vec4 a = has_albedo ? texture(albedo_tex, albedo_uv2 ? UV2 : UV) : vec4(1.0);
                 vec3 base = (albedo_grey ? vec3(dot(a.rgb, vec3(0.2126, 0.7152, 0.0722))) : a.rgb) * tint.rgb;
+                if (chroma < 1.0) { float cl = dot(base, vec3(0.2126, 0.7152, 0.0722)); base = mix(vec3(cl), base, chroma); }
                 if (has_face_map) { base *= mix(texture(face_map, UV).rgb * 2.0, vec3(1.0), clamp(COLOR.a, 0.0, 1.0)); }
                 if (hollow > 0.0) {
                     // Dried: the texture's own detail kept (darker in its shadows, sunken), the colour drained toward the tone.
@@ -120,7 +123,7 @@ public sealed partial class PartMeshes
     /// A part's material in the lit shader: <paramref name="from"/>'s albedo, tint, normal map and cut-out, with the
     /// reflectance and gloss maps when the part has them.
     /// </summary>
-    static ShaderMaterial LitMaterial(StandardMaterial3D from, Texture2D? reflectance, Texture2D? gloss, bool skin, bool ds2Specular, Texture2D? normal2 = null)
+    static ShaderMaterial LitMaterial(StandardMaterial3D from, Texture2D? reflectance, Texture2D? gloss, bool skin, bool ds2Specular, Texture2D? normal2 = null, float? glossDefault = null)
     {
         bool cut = from.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor;
         var mat = new ShaderMaterial { Shader = LitShader(cut, skin) };
@@ -135,7 +138,7 @@ public sealed partial class PartMeshes
         mat.SetShaderParameter("has_gloss", gloss != null);
         if (gloss != null) mat.SetShaderParameter("gloss_tex", gloss);
         // Without a gloss map: skin a soft sheen, metal-bright parts a little glossier than cloth.
-        mat.SetShaderParameter("gloss_default", skin ? 0.42f : reflectance != null ? 0.45f : 0.3f);
+        mat.SetShaderParameter("gloss_default", glossDefault ?? (skin ? 0.42f : reflectance != null ? 0.45f : 0.3f));
         bool normal = from.NormalEnabled && from.NormalTexture != null;
         mat.SetShaderParameter("has_normal", normal);
         if (normal) mat.SetShaderParameter("normal_tex", from.NormalTexture);
