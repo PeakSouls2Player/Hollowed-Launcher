@@ -1,0 +1,16 @@
+# DS2 (FFXDLSE) action call -> DS1 typed action data, for port-ds3-fx-from-ds2 (src/Fx/Ds2ToDs3Fx.cs, ToDs1). Read by people;
+# the positions are in the code. Positions are 0-based indexes into the call's ParamList, read off --dump of f00005675
+# (DS2 Fire Snake): INFERRED from the values (textures are Param40, lifetimes Param85 Tick1 = the end of the curves).
+# ds2_action	as_ds1	positions	not carried
+15001	71 ClusterAppearanceBillboard	texture 1 (2, 3: second/third textures, dropped), lifetime 4, blend 6, Scale2X 19, Scale2Y 20, Color2 21	int 5 (UNKNOWN), rotations, the other curves
+15000	71 ClusterAppearanceBillboard	texture 1, lifetime 3, blend 5, columns 6, frames 7, Scale2X 10, Scale2Y 11, Color2 12	frame range (Param79), frame timeline (Param6)
+59	59 ParticleAppearanceBillboard	texture 0, ScaleX 1, ScaleY 2, colour 8	blend (position UNKNOWN: the template's)
+55	55 ClusterMovementAcceleration	Gravity 0, MovementFalloff 1, MovementFalloffMult 2 (DS1 order)	-
+105	105 ClusterMovementPartialFollow	Gravity 0, MovementFalloff 1, MovementFalloffMult 2, TurnAngle 4, TurnInterval 5, FollowRate 6 (DS1 order)	-
+28	-	not mapped (DS2's 28 has 10 params, DS1's 4)	the template's emitter
+29	-	not mapped	the template's emitter
+45	-	not mapped	the template's emitter
+11001	-	not mapped: point light, colour (3, 1.5, 0.5, 2) = fire orange	the template's light (609)
+20005	-	not mapped: distortion	-
+113	-	not mapped	-
+75	-	not mapped: sound 5096 is not in DS3's banks	the template's sound

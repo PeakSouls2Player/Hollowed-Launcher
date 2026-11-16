@@ -1,0 +1,58 @@
+# DS2 SotFS spell -> DS3 (port-ds3-from-ds2-spells). One line per DS2 spell DS3 lacks by name (spell-standard.tsv rows with ds3 "-").
+# ds3_template: the DS3 Magic id whose rows are cloned (Magic + EquipParamGoods + its Bullet/AtkParam_Pc/SpEffect chain, renumbered).
+#   Anchor (automatic): the DS2 spell with the template's DS3 name; with one, numbers are template x DS2(spell) / DS2(anchor).
+# School: DS2 spellCategory 0 sorcery, 1 miracle, 2 pyromancy, 3 staff hex -> DS3 sorcery, 4 chime hex -> DS3 miracle (as DS3's
+#   own dark sorceries and dark miracles); ops school=N overrides it. dmg=E moves the cloned damage to E (phys magic fire lightning dark).
+#   fx=ds2: the DS2 spell's own effect, converted (port-ds3-fx-from-ds2, out/ds3/sfx-ds2/fx-map-ds2.tsv), replaces the template's on the cloned bullets.
+#   cast=MAGICID: CastSfx1/2 (the hand effects while casting) from that DS3 spell where the template's do not fit the DS2 spell's look or school
+#   (2026-11-03 audit; the why column says why, INFERRED).
+# Flight and hit size come from the DS2 bullets where both spells fire a moving projectile; FALLBACK marks what does not carry over.
+# ds2_id	name	ds3_template	ops	why
+31310000	Focus Souls	1620000	-	Channelled stream of soul masses: DS3 Soul Stream's held beam. FALLBACK: a beam, not a stream of small masses.
+31060000	Heavy Homing Soul Arrow	1305000	-	Homing arrows that wait above the caster: DS3 Homing Crystal Soulmass's waiting body.
+31050000	Homing Soul Arrow	1304000	-	As Heavy Homing Soul Arrow, lighter: DS3 Homing Soulmass.
+31110000	Shockwave	3530000	school=0;dmg=magic;cast=1300000	Short-range magic blast in front of the caster: DS3 Force's wave, cast as a sorcery with magic damage. Cast effect: Soul Arrow 1300000 (INFERRED: magic blast cast as a sorcery (school=0); Force's wave is a miracle's).
+31160000	Soul Bolt	1372000	-	Rapid volley of small bolts: DS3 Farron Hail's volley.
+31300000	Soul Flash	1200000	-	Fast short-range bolt: DS3 Farron Dart.
+31170000	Soul Geyser	1303000	-	Slow, huge soul mass that bursts: DS3 Great Heavy Soul Arrow's body. FALLBACK: no burst on impact.
+31130000	Soul Shower	1373000	-	Spray of soul masses that rain down: DS3 Crystal Hail's rain.
+31120000	Soul Spear Barrage	1306000	-	Several soul spears: DS3 Soul Spear (DS2 flight per spear). FALLBACK: one spear per cast.
+31150000	Soul Vortex	1304000	-	Masses that circle the caster: DS3 Homing Soulmass's orbiting body. FALLBACK: they home rather than spin.
+31290000	Unleash Magic	2440000	school=2;cast=1310000	Self-buff that raises sorcery power at a cost: DS3 Power Within, cast as a pyromancy like its template (batch test 2026-11-03: as a sorcery on Power Within's pyromancy animation it never cast). FALLBACK: it raises all attack, not only sorceries. Cast effect: Magic Weapon 1310000 (INFERRED: a sorcery buff in DS2, cast as a pyromancy: Magic Weapon's blue glow, a sorcery's effect spawned at the hand; b2k 2026-11-03: Flash Sweat 2431000 read orange, OBSERVED).
+31220000	Yearn	1356000	-	Decoy that lures foes: DS3 Aural Decoy.
+35050000	Climax	1309000	school=1	Huge dark mass fed by souls: DS3 Great Deep Soul, cast from talismans and chimes. FALLBACK: no soul cost.
+35310000	Dark Dance	2407000	school=1;dmg=dark	Dark masses that crawl along the ground: DS3 Black Serpent's ground runner, dark damage.
+34300000	Dark Greatsword	1613000	-	Dark blade swung from the catalyst: DS3 Dark Edge.
+34020000	Dark Hail	1372000	dmg=dark	Volley of dark masses: DS3 Farron Hail's volley, dark damage.
+34060000	Dark Weapon	3640000	school=0	Dark weapon buff: DS3 Dark Blade, cast from staffs.
+35020000	Darkstorm	3531000	dmg=dark;cast=3555000	Dark spikes burst around the caster: DS3 Wrath of the Gods' burst, dark damage. Cast effect: Dorhys' Gnawing 3555000 (INFERRED: dark hex cast as a miracle: a dark miracle's hand effect instead of Wrath of the Gods' white).
+35040000	Great Resonant Soul	1309000	school=1	Bigger Resonant Soul: DS3 Great Deep Soul, from talismans and chimes.
+35080000	Lifedrain Patch	1740000	school=1;dmg=dark	Patch on the ground that drains life: DS3 Pestilent Mist's lingering cloud, dark damage. FALLBACK: no life drain to the caster.
+34100000	Numbness	1308000	-	Dark mass that weakens the target: DS3 Deep Soul. FALLBACK: the weakening effect does not carry over.
+35090000	Profound Still	3581000	-	Area where no spell can be cast: DS3 Vow of Silence.
+35300000	Promised Walk of Peace	3581000	cast=3540000	Area that slows foes: DS3 Vow of Silence's area. FALLBACK: silence instead of slow (DS3 has no slow effect). Cast effect: Seek Guidance 3540000 (INFERRED: light miracle, as DS1 Tranquil Walk of Peace; Vow of Silence's circle is dark).
+34310000	Recollection	2440000	school=2;cast=2600000	Self-buff that raises hex power: DS3 Power Within, cast as a pyromancy like its template (batch test 2026-11-03: as a sorcery it never cast). FALLBACK: it raises all attack. Cast effect: Dark Orb 2600000 (INFERRED: dark (hex) buff cast as a pyromancy: Dark Orb's dark hand orb; b2k 2026-11-03: Black Flame 2453000 read orange, OBSERVED).
+34080000	Repel	1651000	-	Deflects spells: DS3 Twisted Wall of Light.
+35060000	Resonant Flesh	3504000	-	Raises HP for a while: DS3 Replenishment's self buff. FALLBACK: regeneration instead of more max HP.
+35030000	Resonant Soul	1308000	school=1	Dark mass: DS3 Deep Soul, from talismans and chimes.
+35070000	Resonant Weapon	3640000	-	Dark weapon buff: DS3 Dark Blade.
+35010000	Scraps of Life	1304000	school=1;dmg=dark	Two slow homing dark masses: DS3 Homing Soulmass, dark damage.
+34090000	Twisted Barricade	1651000	-	Barrier that deflects: DS3 Twisted Wall of Light.
+34070000	Whisper of Despair	1308000	-	Hex that drains the target: DS3 Deep Soul. FALLBACK: the drain does not carry over.
+32180000	Blinding Bolt	3553000	-	Lightning from above around a point: DS3 Lightning Storm.
+32090000	Caressing Prayer	3508000	-	Cures curse and ailments: DS3 Caressing Tears. FALLBACK: DS3 has no curse to cure.
+32300000	Denial	3520000	-	Survive one lethal hit: DS3 Tears of Denial.
+32130000	Heavenly Thunder	3710000	-	Lightning bolts that strike the ground ahead: DS3 Lightning Stake.
+32250000	Perseverance	2430000	school=1;cast=3560000	Poise buff: DS3 Iron Flesh, cast as a miracle. FALLBACK: Iron Flesh also slows the caster. Cast effect: Magic Barrier 3560000 (INFERRED: defensive miracle buff; Iron Flesh's effect is a pyromancy's).
+32070000	Resplendent Life	3507000	-	Strong regeneration: DS3 Bountiful Light.
+32170000	Soul Appease	3550000	dmg=magic;cast=3556000	Bolt that harms the soulless: DS3 Lightning Spear, magic damage. FALLBACK: no bonus against hollows. Cast effect: Way of White Corona 3556000 (INFERRED: soul-spear miracle: a pale white miracle effect instead of Lightning Spear's yellow lightning).
+32310000	Splintering Lightning Spear	3551000	-	Lightning spear that splinters: DS3 Great Lightning Spear. FALLBACK: no splinters.
+32240000	Unveil	3540000	-	Reveals hidden things: DS3 Seek Guidance.
+33310000	Dance of Fire	2403000	-	Flames burst around the caster: DS3 Firestorm.
+33300000	Fire Snake	2407000	fx=ds2;cast=2400000	Fire that runs along the ground: DS3 Black Serpent. Cast effect: Fireball 2400000 (INFERRED: fire: Fireball's hand flame instead of Black Serpent's black one (b2h, b2i: OBSERVED orange)).
+33150000	Flame Swathe	2455000	-	Flames burst around the locked-on target: DS3 Profaned Flame.
+33170000	Flame Weapon	2435000	-	Fire weapon buff: DS3 Carthus Flame Arc.
+33160000	Forbidden Sun	2450000	-	Huge sun of fire: DS3 Great Chaos Fire Orb.
+33210000	Immolation	2650000	-	Body wreathed in flame that burns nearby foes: DS3 Carthus Beacon.
+33140000	Lingering Flame	2620000	-	Flames that linger and burst: DS3 Bursting Fireball.
+33320000	Outcry	3532000	school=2;dmg=fire;cast=2410000	Roar that blasts foes away: DS3 Emit Force, cast as a pyromancy with fire damage. Cast effect: Combustion 2410000 (INFERRED: pyromancy (fire damage); Emit Force's effect is a miracle's).

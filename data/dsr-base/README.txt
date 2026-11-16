@@ -1,0 +1,1 @@
+GameParam.parambnd.dcx and item.msgbnd.dcx copied 2026-10-30 from the DSR install (00:50 state: spells + item-standard patches, before any Collection-boot mount). port-dsr-weapons / port-dsr-armor start from these instead of the stock install.

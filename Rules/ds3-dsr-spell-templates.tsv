@@ -1,0 +1,59 @@
+ds3_name	dsr_template	why	cast
+Farron Dart	Soul Arrow	Small fast soul projectile.
+Great Farron Dart	Great Soul Arrow	One step up from Farron Dart.
+Deep Soul	Dark Orb	Dark projectile; DSR's Dark Orb is a sorcery too.
+Great Deep Soul	Dark Orb	Stronger Deep Soul.
+Great Magic Shield	Strong Magic Shield	Shield buff sorcery.
+Spook	Hush	Silences the caster.
+Farron Hail	Dark Bead	Volley of small projectiles. Cast effect: Soul Arrow (INFERRED: blue soul darts; Dark Bead's cast effect is dark).	Soul Arrow
+Crystal Hail	Dark Bead	Rain of shards; volley. Cast effect: Homing Crystal Soulmass (INFERRED: crystal shards; Dark Bead's cast effect is dark).	Homing Crystal Soulmass
+Soul Greatsword	Soul Spear	DSR has no sorcery blade swing; heavy single sorcery. Deviation: spear instead of swing.
+Farron Flashsword	Heavy Soul Arrow	No sorcery swing in DSR. Deviation: projectile.
+Affinity	Homing Soulmass	Delayed homing soul masses.
+Dark Edge	Dark Bead	Close-range dark burst. Deviation: beads instead of a swing.
+Soul Stream	Crystal Soul Spear	Great soul beam; DSR's strongest line sorcery.
+Pestilent Mist	Dark Fog	Lingering damaging cloud.
+Twisted Wall of Light	Magic Barrier	Defensive wall miracle. Deviation: barrier instead of reflection.
+Black Serpent	Fire Orb	Crawling flames. Deviation: thrown orb.
+Carthus Flame Arc	Power Within	DSR pyromancy has no weapon buff; self buff. Deviation.
+Rapport	Undead Rapport	Charms an enemy (same effect).
+Great Chaos Fire Orb	Great Chaos Fireball	Large chaos fireball.
+Profaned Flame	Great Combustion	Flame burst. Deviation: at close range.
+Chaos Bed Vestiges	Great Chaos Fireball	Huge slow fireball.
+Warmth	Flash Sweat	DSR pyromancy has no heal. Deviation: protective self buff.
+Profuse Sweat	Flash Sweat	Same effect family.
+Black Fire Orb	Fire Orb	Fire orb. Cast effect: Black Flame (INFERRED: black fire; Fire Orb's cast effect is plain orange).	Black Flame
+Bursting Fireball	Great Fireball	Bursting large fireball.
+Boulder Heave	Fire Orb	Thrown arc. Deviation: fire visuals.
+Sacred Flame	Combustion	Close-range ignition.
+Carthus Beacon	Iron Flesh	Self buff. Deviation.
+Heal Aid	Heal	Small heal.
+Med Heal	Great Heal Excerpt	Medium heal.
+Bountiful Light	Bountiful Sunlight	Regeneration over time.
+Caressing Tears	Heal	DSR has no status-curing miracle. Deviation: small heal.
+Morbid Temptation	Seek Guidance	No lure miracle in DSR. Deviation. Cast effect: Vow of Silence (INFERRED: dark lure; Seek Guidance's cast effect is golden).	Vow of Silence
+Tears of Denial	Escape Death	Self protection miracle. Deviation: no survive-one-hit.
+Lightning Storm	Wrath of the Gods	Area attack around the caster. Cast effect: Lightning Spear (INFERRED: lightning; Wrath of the Gods' cast effect is a white force).	Lightning Spear
+Gnaw	Emit Force	Swarm around the caster. Deviation: shockwave. Cast effect: Gravelord Sword Dance (INFERRED: dark miracle; Emit Force's cast effect is a pale force).	Gravelord Sword Dance
+Dorhys' Gnawing	Emit Force	As Gnaw. Cast effect: Gravelord Sword Dance (INFERRED: dark miracle; Emit Force's cast effect is a pale force).	Gravelord Sword Dance
+Sacred Oath	Great Magic Barrier	Group buff. Deviation: defence only.
+Lightning Blade	Sunlight Blade	Lightning weapon buff (same effect).
+Dark Blade	Darkmoon Blade	Weapon buff.
+Dead Again	Karmic Justice	Effect on death. Deviation.
+Lightning Stake	Great Lightning Spear	Strong lightning attack.
+Divine Pillars of Light	Wrath of the Gods	Area attack.
+Lifehunt Scythe	Gravelord Sword Dance	Dark blade attack.
+Dorris Swarm	Emit Force	Swarm. Deviation: shockwave. Cast effect: Gravelord Sword Dance (INFERRED: dark miracle; Emit Force's cast effect is a pale force).	Gravelord Sword Dance
+Blessed Weapon	Sunlight Blade	Weapon buff.
+Deep Protection	Great Magic Barrier	Absorption buff.
+Atonement	Seek Guidance	Draws attention. Deviation.
+Frozen Weapon	Magic Weapon	Weapon buff (Ashes of Ariandel). Deviation: magic, no frost.
+Old Moonlight	White Dragon Breath	Moonlight wave along the ground ahead (Ringed City): DSR's crystal line. Deviation: crystals, no blade swing.
+Great Soul Dregs	Dark Bead	Slow heavy dark masses (Ringed City): DSR's Dark Bead.
+Snap Freeze	Dark Fog	Short-range frost mist (Ashes of Ariandel): DSR's mist sorcery. Deviation: dark fog, no frost. Cast effect: White Dragon Breath (INFERRED: frost; Dark Fog's cast effect is dark).	White Dragon Breath
+Floating Chaos	Great Chaos Fireball	Chaos flames that wait and fly at foes (Ringed City). Deviation: one thrown chaos fireball.
+Flame Fan	Fire Whip	Sweeping arc of flame ahead (Ringed City): DSR's sweeping flame.
+Seething Chaos	Chaos Storm	Lingering chaos lava (Ashes of Ariandel): DSR's chaos eruption around the caster.
+Lightning Arrow	Lightning Spear	Lightning bolt fired like an arrow (Ringed City).
+Way of White Corona	Great Lightning Spear	Thrown discs of light (Ashes of Ariandel). Deviation: a spear, the discs do not return. Cast effect: Sunlight Spear (INFERRED: white sunlight disc; Great Lightning Spear's cast effect is yellow lightning).	Sunlight Spear
+Projected Heal	Heal	Heal that also reaches allies at range (Ringed City). Deviation: around the caster.

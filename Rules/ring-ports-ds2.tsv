@@ -1,0 +1,32 @@
+# DS3 rings in the Collection DS2 pack (port-rings-ds2, 2026-11-10). ds2_id = 44,000,000 + (DS3 id - 20000) x 1000.
+# events: SpEffectRing instructions bank:id:hex args (; between), each anchored on a vanilla DS2 ring (ds2-script-dump SpEffectRing).
+std_id	name	ds3_id	ds2_id	template	events	why	no_effect	note
+ring.ds3.young-dragon-ring	Young Dragon Ring	20230	44230000	40010000	1000:1:3400000000000000295C8F3F	sorceries x1.12 (DS3 x1.12); DS2 kind 0x34 by order next to Sun Seal miracles 0x35: check in game
+ring.ds3.morne-s-ring	Morne's Ring	20250	44250000	40010000	1000:1:3500000000000000295C8F3F	miracles x1.12 (DS3 x1.12); DS2 Sun Seal kind 0x35
+ring.ds3.great-swamp-ring	Great Swamp Ring	20240	44240000	40010000	1000:1:3600000000000000295C8F3F	pyromancies x1.12 (DS3 x1.12); DS2 kind 0x36 by order after miracles 0x35: check in game
+ring.ds3.witch-s-ring	Witch's Ring	20241	44241000	40010000	1000:1:36000000000000009A99993F	pyromancies x1.2 (DS3 x1.2); DS2 kind 0x36 by order: check in game
+ring.ds3.carthus-milkring	Carthus Milkring	20450	44450000	41020000	1000:0:0B0000000000000003000000	DEX +3 (DS2 Dexterity Ring kind 0x0B); its roll hiding (DS3 state 291) has no DS2 effect
+ring.res.all	Fleshbite Ring	20131	44131000	40150000	100090:4:0000000005000600;100090:4:0000000006000600;100090:4:0000000008001000	poison/bleed +6, curse +16 (DS3 +60 each; DS2 Poisonbite +15 = DS3 +150, Cursebite +40 = DS3 +150); frost has no DS2 status
+# Every ring in every game (2026-11-15/16): the DS3 rings DS2 used to mark "not in", plus Slumbering Dragoncrest (DS2 files its
+# own as a covenant item). Optional 8th column no_effect: an INERT carry (no SpEffectRing event, specialEffectId -1); its long
+# description gains "No effect in DS2: why". Optional 9th column note: an approximate port; "In DS2: note" under its text.
+ring.estus	Estus Ring	20700	44700000	40010000		No effect in DS2: DS2's Estus heal can't be raised by a ring.	DS2's Estus heal can't be raised by a ring.	
+ring.ashen-estus	Ashen Estus Ring	20710	44710000	40010000		No effect in DS2: DS2 has no FP or Ashen Estus.	DS2 has no FP or Ashen Estus.	
+ring.res.frost	Chillbite Ring	21000	45000000	40010000		No effect in DS2: DS2 has no frostbite.	DS2 has no frostbite.	
+ring.ds3.aldrich-s-ruby	Aldrich's Ruby	20620	44620000	40010000		No effect in DS2: Healing on critical hits is DS3 engine behaviour DS2 does not have.	Healing on critical hits is DS3 engine behaviour DS2 does not have.	
+ring.ds3.aldrich-s-sapphire	Aldrich's Sapphire	20630	44630000	40010000		No effect in DS2: DS2 has no FP to restore on critical hits.	DS2 has no FP to restore on critical hits.	
+ring.ds3.carthus-bloodring	Carthus Bloodring	20730	44730000	40010000		No effect in DS2: Its longer roll invincibility is DS3 engine behaviour DS2 does not have.	Its longer roll invincibility is DS3 engine behaviour DS2 does not have.	
+ring.ds3.dragonscale-ring	Dragonscale Ring	20830	44830000	40010000		No effect in DS2: Its damage cut during critical hits is DS3 engine behaviour DS2 does not have.	Its damage cut during critical hits is DS3 engine behaviour DS2 does not have.	
+ring.ds3.farron-ring	Farron Ring	20610	44610000	40010000		No effect in DS2: DS2 has no FP or weapon skills.	DS2 has no FP or weapon skills.	
+ring.ds3.horsehoof-ring	Horsehoof Ring	20720	44720000	40010000		No effect in DS2: Its stronger kick is DS3 engine behaviour DS2 does not have.	Its stronger kick is DS3 engine behaviour DS2 does not have.	
+ring.ds3.knight-slayer-s-ring	Knight Slayer's Ring	20480	44480000	41030000	1000:0:150000000000000014000000;1000:0:160000000000000004000000	Attacks drain more of the target's stamina: DS2 Ivory Warrior Ring's two 1000:0 instructions (kinds 0x15 +20, 0x16 +4), the ring GearPort already ports to DSR / DS3 as Knight Slayer's staminaAttackRate x1.2.		
+ring.ds3.lloyd-s-shield-ring	Lloyd's Shield Ring	20670	44670000	40010000		No effect in DS2: DS2 rings can't check for full HP.	DS2 rings can't check for full HP.	
+ring.ds3.lloyd-s-sword-ring	Lloyd's Sword Ring	20660	44660000	40010000		No effect in DS2: DS2 rings can't check for full HP.	DS2 rings can't check for full HP.	
+ring.ds3.pontiff-s-left-eye	Pontiff's Left Eye	20790	44790000	40010000		No effect in DS2: Its heal on consecutive hits is DS3 engine behaviour DS2 does not have.	Its heal on consecutive hits is DS3 engine behaviour DS2 does not have.	
+ring.ds3.pontiff-s-right-eye	Pontiff's Right Eye	20750	44750000	40010000		No effect in DS2: Its attack boost on consecutive hits is DS3 engine behaviour DS2 does not have.	Its attack boost on consecutive hits is DS3 engine behaviour DS2 does not have.	
+ring.ds3.prisoner-s-chain	Prisoner's Chain	20550	44550000	40010000	1000:1:07000000000000006666863F;1000:1:08000000000000006666863F;1000:1:09000000000000006666863F	Vigor, Endurance, Vitality +5 stand as max HP, stamina and equip load x1.05 (DS2 Life Ring / First Dragon Ring kinds 7, 8, 9; DS2 has no ring kind for those stats; APPROXIMATE). Its +4% damage taken is dropped with the stat bonus.		Max HP, stamina and equip load +5% instead of VGR/END/VIT +5.
+ring.ds3.reversal-ring	Reversal Ring	20740	44740000	40010000		No effect in DS2: Its swapped equipment weights are DS3 engine behaviour DS2 does not have.	Its swapped equipment weights are DS3 engine behaviour DS2 does not have.	
+ring.ds3.skull-ring	Skull Ring	20430	44430000	40430000	1000:8:00000040	Draws enemies to the wearer: DS2 Redeye Ring's 1000:8 x2.0 (easier to detect; APPROXIMATE, DS2 has no aggro field, the reverse of the DSR / DS3 Redeye ports).		Enemies detect you more easily (the Redeye Ring effect), instead of targeting you first.
+ring.ds3.untrue-dark-ring	Untrue Dark Ring	20560	44560000	40010000		No effect in DS2: It only disguises you during online invasions.	It only disguises you during online invasions.	
+ring.ds3.untrue-white-ring	Untrue White Ring	20440	44440000	40010000		No effect in DS2: It only disguises you during online invasions.	It only disguises you during online invasions.	
+ring.slumbering	Slumbering Dragoncrest Ring	20290	44290000	40460000	100040:1:AB0300000501000000000000;100040:1:AB0300000601000000000000;1000:3:0A00000000000000	Masks the wearer's sounds: DS2 Slumbering Dragoncrest Ring event copied whole (1000:3 kind 0x0A + its equip SFX); DS2 files its own ring as a covenant item, so the DS1/DS3 ring had no DS2 row.		

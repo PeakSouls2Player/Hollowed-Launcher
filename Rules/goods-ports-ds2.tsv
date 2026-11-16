@@ -1,0 +1,62 @@
+# DS1 and DS3 goods as Collection DS2 goods (GearPort port-goods-ds2, 2026-11-10). ds2_id: DS1 52,000,000 + id x 1000, DS3 56,000,000 + id x 1000.
+# events: copy = the template's SpEffectActiveItem event; souls:N = use for N souls; bank:id:hex;... explicit; empty = no effect (marked).
+std_id	name	from	from_id	ds2_id	template	events	why
+buff.budding-green-blossom	Budding Green Blossom	ds3	261	56261000	60310000	100040:2:0000803F0000403F;100040:1:61030000F901320000000000;100090:1:00007042CDCC9C3F	Green Blossom's stamina regen for 60 s, stronger (x1.225 vs x1.15) like DS3's budding blossom.
+buff.resin.magic	Pale Pine Resin	ds3	336	56336000	60240000	copy	Magic on the right-hand weapon: DS2 Aromatic Ooze's buff.
+buff.bundle.fire	Charcoal Pine Bundle	ds3	340	56340000	60260000	copy	Fire on the right-hand weapon: DS2 Charcoal Pine Resin's buff.
+buff.bundle.lightning	Gold Pine Bundle	ds3	341	56341000	60250000	copy	Lightning on the right-hand weapon: DS2 Gold Pine Resin's buff.
+buff.mossfruit	Mossfruit	ds3	452	56452000	60200000	copy	Poison resistance up: DS2 Common Fruit's effect.
+buff.hidden-blessing	Hidden Blessing	ds3	241	56241000	60060000	100060:0:0000C84201000000	Restores every spell use (DS3: all FP), the herbs' refill at 100%.
+item.discovery-gold	Rusted Gold Coin	ds3	457	56457000	60320000	copy	Item discovery up: DS2 Rusted Coin's effect.
+throw.rope-firebomb	Rope Firebomb	ds3	299	56299000	60570000	copy	Thrown fire bomb: DS2 Firebomb's throw.
+throw.rope-black-firebomb	Rope Black Firebomb	ds3	302	56302000	60575000	copy	Thrown fire bomb: DS2 Black Firebomb's throw.
+throw.stalk-dung-pie	Stalk Dung Pie	ds3	303	56303000	60595000	copy	Thrown toxic: DS2 Dung Pie's throw.
+throw.church-shiv	Church Guardian Shiv	ds3	315	56315000	60540000	copy	Thrown knife: DS2 Throwing Knife's throw.
+cure.bleed	Bloodred Moss Clump	dsr	270	52270000	60210000	copy	Bleed build-up resistance: DS2 Red Leech Troches' effect (DS2 has no bleed cure).
+cure.poison	Purple Moss Clump	dsr	271	52271000	60070000	copy	Cures poison: DS2 Poison Moss.
+cure.toxic	Blooming Purple Moss Clump	dsr	272	52272000	60070000	copy	Cures poison and toxic: DS2 Poison Moss.
+cure.curse	Purging Stone	dsr	274	52274000	60510000		Kept as an item; no effect in DS2 (marked).
+cure.egg	Egg Vermifuge	dsr	275	52275000	60510000		Kept as an item; no effect in DS2 (marked).
+buff.transient-curse	Transient Curse	dsr	312	52312000	60510000		Kept as an item; no effect in DS2 (marked).
+tool.silver-pendant	Silver Pendant	dsr	220	52220000	60510000		Kept as an item; no effect in DS2 (marked).
+tool.binoculars	Binoculars	dsr	371	52371000	60510000		Kept as an item; no effect in DS2 (marked).
+tool.pendant	Pendant	dsr	376	52376000	60510000		Kept as an item; no effect in DS2 (marked).
+mp.carving.help	Help me! Carving	dsr	514	52514000	60510000		Kept as an item; no effect in DS2 (marked).
+boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	dsr	700	52700000	64000000	souls:8000	Use for 8000 souls, its DS1 value.
+boss-soul.ds1.soul-of-sif	Soul of Sif	dsr	701	52701000	64000000	souls:16000	Use for 16000 souls, its DS1 value.
+boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	dsr	702	52702000	64000000	souls:20000	Use for 20000 souls, its DS1 value.
+boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	dsr	703	52703000	64000000	souls:12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	dsr	704	52704000	64000000	souls:12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	dsr	705	52705000	64000000	souls:1200	Use for 1200 souls, its DS1 value.
+boss-soul.ds1.soul-of-smough	Soul of Smough	dsr	706	52706000	64000000	souls:12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	dsr	707	52707000	64000000	souls:12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	dsr	708	52708000	64000000	souls:16000	Use for 16000 souls, its DS1 value.
+boss-soul.ds1.guardian-soul	Guardian Soul	dsr	709	52709000	64000000	souls:12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-artorias	Soul of Artorias	dsr	710	52710000	64000000	souls:16000	Use for 16000 souls, its DS1 value.
+boss-soul.ds1.soul-of-manus	Soul of Manus	dsr	711	52711000	64000000	souls:18000	Use for 18000 souls, its DS1 value.
+boss-soul.ds3.soul-of-champion-gundyr	Soul of Champion Gundyr	ds3	712	56712000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-dancer	Soul of the Dancer	ds3	714	56714000	64000000	souls:10000	Use for 10000 souls, its DS3 value.
+boss-soul.ds3.soul-of-a-crystal-sage	Soul of a Crystal Sage	ds3	715	56715000	64000000	souls:3000	Use for 3000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-blood-of-the-wolf	Soul of the Blood of the Wolf	ds3	717	56717000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-consumed-oceiros	Soul of Consumed Oceiros	ds3	718	56718000	64000000	souls:12000	Use for 12000 souls, its DS3 value.
+boss-soul.ds3.soul-of-boreal-valley-vordt	Soul of Boreal Valley Vordt	ds3	719	56719000	64000000	souls:2000	Use for 2000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-old-demon-king	Soul of the Old Demon King	ds3	720	56720000	64000000	souls:10000	Use for 10000 souls, its DS3 value.
+boss-soul.ds3.soul-of-dragonslayer-armour	Soul of Dragonslayer Armour	ds3	721	56721000	64000000	souls:15000	Use for 15000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-nameless-king	Soul of the Nameless King	ds3	722	56722000	64000000	souls:16000	Use for 16000 souls, its DS3 value.
+boss-soul.ds3.soul-of-pontiff-sulyvahn	Soul of Pontiff Sulyvahn	ds3	724	56724000	64000000	souls:12000	Use for 12000 souls, its DS3 value.
+boss-soul.ds3.soul-of-aldrich	Soul of Aldrich	ds3	725	56725000	64000000	souls:15000	Use for 15000 souls, its DS3 value.
+boss-soul.ds3.soul-of-high-lord-wolnir	Soul of High Lord Wolnir	ds3	726	56726000	64000000	souls:10000	Use for 10000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-rotted-greatwood	Soul of the Rotted Greatwood	ds3	727	56727000	64000000	souls:3000	Use for 3000 souls, its DS3 value.
+boss-soul.ds3.soul-of-rosaria	Soul of Rosaria	ds3	728	56728000	64000000	souls:5000	Use for 5000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-deacons-of-the-deep	Soul of the Deacons of the Deep	ds3	729	56729000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-twin-princes	Soul of the Twin Princes	ds3	731	56731000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-yhorm-the-giant	Soul of Yhorm the Giant	ds3	732	56732000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-lords	Soul of the Lords	ds3	733	56733000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-a-demon	Soul of a Demon	ds3	739	56739000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-a-stray-demon	Soul of a Stray Demon	ds3	743	56743000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-sister-friede	Soul of Sister Friede	ds3	744	56744000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-slave-knight-gael	Soul of Slave Knight Gael	ds3	745	56745000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	ds3	746	56746000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	ds3	747	56747000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
+buff.young-white-branch	Young White Branch	ds3	454	56454000	60370000	copy	DS3 chameleon branch: DS2 Silver Talisman's disguise.
+buff.siegbrau	Siegbräu	ds3	456	56456000	60010000	100050:0:0100000052030000900100000000004001000000	Restores about 400 HP over 2 s (DS3: 20% HP + 100 at once); DS2 has no frost.

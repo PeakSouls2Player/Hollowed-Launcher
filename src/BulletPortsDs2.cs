@@ -1,0 +1,175 @@
+using Lordran.Tools.Formats;
+using SoulsFormats;
+using static GearPort.Cells;
+
+namespace GearPort;
+
+/// <summary>
+/// port-ds2-bullets --pack PACK --out DIR [--apply 1] (2026-11-10, Michael: "if a certain sword's hold attack shoots a
+/// spell or something like that, make sure it does it"): the special attacks of GearPort's DS2 moveset ports that fire a
+/// bullet in their source game (DS1 R2 shockwaves, DS3 weapon arts), from Rules/bullet-ports-ds2.tsv.
+/// <para>DS2 fires a weapon's bullets from TAE event 2300 (param 0 = slot: 0 at the hit, 1 at the start), and the slot's
+/// bullet is the attack's WeaponAttackMotionParam bulletId01 / bulletId02 with bulletDamageId01 / 02 (PlayerDamageParam,
+/// same id). The ported animations keep the template's 2300 events at the warped hit time, so a port only needs its WAM
+/// rows' bulletId01: a clone of a DS2 weapon-special bullet (BulletParam + PlayerDamageParam, children cloned to id + 1..3)
+/// with the line's sfx, element, rate, radius, life and speed. Ids 29,900,000 + k*100 (k = line number).</para>
+/// Writes DIR/title/enc_regulation.bnd.dcx (PACK's with the rows; nothing else) and DIR/bullet-ports-ds2.log.tsv;
+/// without --apply 1 only the log.
+/// </summary>
+public static class BulletPortsDs2
+{
+    public const int Base = 29_900_000;
+    /// <summary>Per-weapon lines (run 20): bullet ids WeaponBase + k*100, WeaponActionCategoryParam WacBase + k, WAM clones WamBase + k*100 + j.</summary>
+    public const int WeaponBase = 29_950_000, WacBase = 29_970, WamBase = 29_960_000;
+
+    public static int Run()
+    {
+        if (!Program.Paths.TryGetValue("pack", out var pack) || !Program.Paths.TryGetValue("out", out var outDir))
+        { Console.Error.WriteLine("port-ds2-bullets needs --pack PACK --out DIR"); return 1; }
+        bool apply = Program.Paths.GetValueOrDefault("apply") == "1";
+        var lines = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "bullet-ports-ds2.tsv"))
+            .Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t')).Where(c => c[0] != "anim").ToList();
+        string regPath = Path.Combine(pack, "title", "enc_regulation.bnd.dcx");
+        byte[] encrypted = File.ReadAllBytes(regPath);
+        var reg = BND4.Read(Ds2RegulationCipher.Decrypt(encrypted));
+        var ds2 = GameParams.LoadDs2(reg, Program.Paths["smithbox"]);
+        var bl = ds2["BulletParam"]; var dmg = ds2["PlayerDamageParam"]; var wam = ds2["WeaponAttackMotionParam"];
+        var log = new List<string> { "anim\twhat\tbullet\ttemplate\twamRows\tresult" };
+        int failed = 0;
+        static double D(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+        for (int k = 0; k < lines.Count; k++)
+        {
+            var c = lines[k];
+            int anim = int.Parse(c[0]), tpl = int.Parse(c[3]), id = Base + k * 100;
+            string Log(string wams, string res) => $"{anim}\t{c[1]}\t{id}\t{tpl}\t{wams}\t{res}";
+            try
+            {
+                var tb = bl[tpl] ?? throw new InvalidDataException($"template bullet {tpl} missing");
+                var td = dmg[tpl] ?? throw new InvalidDataException($"template damage {tpl} missing");
+                // the bullet and its damage row (rerunnable: our ids are replaced)
+                bl.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4); dmg.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4);
+                var b = Clone(bl, tb, id, $"[GearPort bullet] {c[1]}"); var d = Clone(dmg, td, id, $"[GearPort bullet] {c[1]}");
+                // children (explosions): the template's childe bullets and damages, as id + 1..3
+                foreach (var (slot, n) in new[] { ("", 1), ("02", 2), ("03", 3) })
+                {
+                    int cb = I(tb, $"childeBulletId{slot}"), cd = I(tb, $"childeDamageId{slot}");
+                    if (cb > 0 && bl[cb] is { } cbr) { bl.Rows.Add(Clone(bl, cbr, id + n, $"[GearPort bullet] {c[1]} child {n}")); Set(b, $"childeBulletId{slot}", id + n); }
+                    if (cd > 0 && dmg[cd] is { } cdr)
+                    {
+                        var cdc = Clone(dmg, cdr, id + n, $"[GearPort bullet] {c[1]} child {n}");
+                        if (c[6] != "-1") Set(cdc, "damageType01", int.Parse(c[6]));
+                        if (c[7] != "-1") Set(cdc, "damageRate", D(c[7]));
+                        dmg.Rows.Add(cdc); Set(b, $"childeDamageId{slot}", id + n);
+                    }
+                }
+                if (c[4] != "-1") Set(b, "bulletSfxId", int.Parse(c[4]));
+                if (c[5] != "-1") Set(b, "explosionSfxId", int.Parse(c[5]));
+                if (c[10] != "-1") Set(b, "bulletLife", D(c[10]));
+                if (c[11] != "-1") { Set(b, "initialVelocity", D(c[11])); Set(b, "maxSpeed", Math.Max(D(c[11]), Get(b, "maxSpeed"))); }
+                if (c[6] != "-1") Set(d, "damageType01", int.Parse(c[6]));
+                if (c[7] != "-1") Set(d, "damageRate", D(c[7]));
+                if (c[8] != "-1") Set(d, "damage01", D(c[8]));
+                if (c[9] != "-1") Set(d, "radius", D(c[9]));
+                bl.Rows.Add(b); dmg.Rows.Add(d);
+                // every attack motion of the ported animation fires it from slot 0
+                var rows = wam.Rows.Where(r => I(r, "attackAnim") == anim).ToList();
+                if (rows.Count == 0) { log.Add(Log("-", "FAILED: no WeaponAttackMotionParam row plays this animation")); failed++; continue; }
+                var notes = new List<string>();
+                foreach (var r in rows)
+                {
+                    int cur = I(r, "bulletId01");
+                    if (cur > 0 && (cur < Base || cur >= Base + 100 * lines.Count)) { notes.Add($"{r.ID} kept its bullet {cur}"); continue; }
+                    Set(r, "bulletId01", id); Set(r, "bulletDamageId01", id);
+                }
+                log.Add(Log(string.Join(",", rows.Select(r => r.ID)), $"ok{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}"));
+            }
+            catch (Exception e) { log.Add(Log("-", "FAILED: " + e.Message)); failed++; }
+        }
+        // run 20: per-weapon lines (Rules/bullet-ports-ds2-weapons.tsv): weapons with no ported animation of their own
+        // (shields on the template's moveset) get their own WeaponActionCategoryParam clone, whose attacks matching the line's
+        // pattern play clones of the template's WAM rows carrying the bullet in the given 2300 slot. The animations are the
+        // template's (their 2300 events already fire slot 0 at the hit, parries slot 1 at the start, as DS2's spell parry).
+        var wp = ds2["WeaponParam"]; var wac = ds2["WeaponActionCategoryParam"];
+        string wPath = Path.Combine(AppContext.BaseDirectory, "Rules", "bullet-ports-ds2-weapons.tsv");
+        var wLines = File.Exists(wPath) ? File.ReadLines(wPath).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t')).Where(c => c[0] != "weapon").ToList() : [];
+        for (int k = 0; k < wLines.Count; k++)
+        {
+            var c = wLines[k];
+            int weapon = int.Parse(c[0]), tpl = int.Parse(c[3]), id = WeaponBase + k * 100, wacId = WacBase + k, wamBase = WamBase + k * 100;
+            int slot = int.Parse(c[12]); var pattern = new System.Text.RegularExpressions.Regex(c[13]);
+            string Log(string wams, string res) => $"weapon {weapon}\t{c[1]}\t{id}\t{tpl}\t{wams}\t{res}";
+            try
+            {
+                var w = wp[weapon] ?? throw new InvalidDataException($"weapon {weapon} missing");
+                // rerunnable: our WAC / WAM / bullet rows are replaced; the weapon's own category is read through our clone
+                int cur = I(w, "weaponActionCategoryId");
+                var src = wac[cur] ?? throw new InvalidDataException($"WeaponActionCategoryParam {cur} missing");
+                if (cur == wacId && System.Text.RegularExpressions.Regex.Match(src.Name ?? "", @"\(clone of (\d+)\)") is { Success: true } m0)
+                { cur = int.Parse(m0.Groups[1].Value); src = wac[cur] ?? throw new InvalidDataException($"WeaponActionCategoryParam {cur} missing"); }
+                if (cur == wacId) throw new InvalidDataException($"weapon {weapon} already on {wacId} and its original category is unknown");
+                var tb = bl[tpl] ?? throw new InvalidDataException($"template bullet {tpl} missing");
+                var td = dmg[tpl] ?? throw new InvalidDataException($"template damage {tpl} missing");
+                bl.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4); dmg.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4);
+                wac.Rows.RemoveAll(r => r.ID == wacId); wam.Rows.RemoveAll(r => r.ID >= wamBase && r.ID < wamBase + 100);
+                var b = Clone(bl, tb, id, $"[GearPort bullet] {c[1]}"); var d = Clone(dmg, td, id, $"[GearPort bullet] {c[1]}");
+                foreach (var (sl, n) in new[] { ("", 1), ("02", 2), ("03", 3) })
+                {
+                    int cb = I(tb, $"childeBulletId{sl}"), cd = I(tb, $"childeDamageId{sl}");
+                    if (cb > 0 && bl[cb] is { } cbr) { bl.Rows.Add(Clone(bl, cbr, id + n, $"[GearPort bullet] {c[1]} child {n}")); Set(b, $"childeBulletId{sl}", id + n); }
+                    if (cd > 0 && dmg[cd] is { } cdr)
+                    {
+                        var cdc = Clone(dmg, cdr, id + n, $"[GearPort bullet] {c[1]} child {n}");
+                        if (c[6] != "-1") Set(cdc, "damageType01", int.Parse(c[6]));
+                        if (c[7] != "-1") Set(cdc, "damageRate", D(c[7]));
+                        dmg.Rows.Add(cdc); Set(b, $"childeDamageId{sl}", id + n);
+                    }
+                }
+                if (c[4] != "-1") Set(b, "bulletSfxId", int.Parse(c[4]));
+                if (c[5] != "-1") Set(b, "explosionSfxId", int.Parse(c[5]));
+                if (c[10] != "-1") Set(b, "bulletLife", D(c[10]));
+                if (c[11] != "-1") { Set(b, "initialVelocity", D(c[11])); Set(b, "maxSpeed", Math.Max(D(c[11]), Get(b, "maxSpeed"))); }
+                if (c[6] != "-1") Set(d, "damageType01", int.Parse(c[6]));
+                if (c[7] != "-1") Set(d, "damageRate", D(c[7]));
+                if (c[8] != "-1") Set(d, "damage01", D(c[8]));
+                if (c[9] != "-1") Set(d, "radius", D(c[9]));
+                bl.Rows.Add(b); dmg.Rows.Add(d);
+                var nc = Clone(wac, src, wacId, $"[GearPort] {c[1]} (clone of {cur})");
+                var clones = new Dictionary<int, int>();
+                foreach (var cell in nc.Cells.Where(x => x.Def.InternalName.StartsWith("atkId") && pattern.IsMatch(x.Def.InternalName)))
+                {
+                    int orig = Convert.ToInt32(cell.Value);
+                    if (orig <= 1) continue;
+                    if (!clones.TryGetValue(orig, out int nid))
+                    {
+                        var o = wam[orig] ?? throw new InvalidDataException($"WAM {orig} ({cell.Def.InternalName}) missing");
+                        nid = wamBase + clones.Count;
+                        var r = Clone(wam, o, nid, $"[GearPort] {c[1]} {cell.Def.InternalName}");
+                        Set(r, $"bulletId0{slot}", id); Set(r, $"bulletDamageId0{slot}", id);
+                        wam.Rows.Add(r); clones[orig] = nid;
+                    }
+                    Set(nc, cell.Def.InternalName, nid);
+                }
+                if (clones.Count == 0) throw new InvalidDataException($"no attack of category {cur} matches /{c[13]}/");
+                wac.Rows.Add(nc);
+                Set(w, "weaponActionCategoryId", wacId);
+                log.Add(Log(string.Join(",", clones.Select(x => $"{x.Key}->{x.Value}")), $"ok; category {cur} -> {wacId}"));
+            }
+            catch (Exception e) { log.Add(Log("-", "FAILED: " + e.Message)); failed++; }
+        }
+        wac.Rows = wac.Rows.OrderBy(r => r.ID).ToList(); wam.Rows = wam.Rows.OrderBy(r => r.ID).ToList();
+        bl.Rows = bl.Rows.OrderBy(r => r.ID).ToList(); dmg.Rows = dmg.Rows.OrderBy(r => r.ID).ToList();
+        Directory.CreateDirectory(outDir);
+        File.WriteAllLines(Path.Combine(outDir, "bullet-ports-ds2.log.tsv"), log);
+        foreach (string l in log.Skip(1)) Console.WriteLine(l);
+        if (!apply) { Console.WriteLine("report only (--apply 1 writes)"); return failed > 0 ? 2 : 0; }
+        if (failed > 0) { Console.WriteLine($"{failed} failed: nothing written"); return 2; }
+        foreach (var f in reg.Files)
+            if (Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')) is "BulletParam" or "PlayerDamageParam" or "WeaponAttackMotionParam" or "WeaponActionCategoryParam" or "WeaponParam")
+                f.Bytes = ds2[Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/'))].Write();
+        byte[] plain = Ds2RegulationCipher.WriteBnd(reg);
+        Directory.CreateDirectory(Path.Combine(outDir, "title"));
+        File.WriteAllBytes(Path.Combine(outDir, "title", "enc_regulation.bnd.dcx"), Ds2RegulationCipher.Encrypt(plain, encrypted));
+        Console.WriteLine($"written: {Path.Combine(outDir, "title", "enc_regulation.bnd.dcx")} (decompressed regulation {plain.Length:N0} bytes)");
+        return 0;
+    }
+}

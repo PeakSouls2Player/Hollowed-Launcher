@@ -1,0 +1,45 @@
+namespace GearPort;
+
+/// <summary>run 19 (2026-11-13): --resume keeps a model file a previous run wrote, but only if that file was written after
+/// the last change to the converter that makes it. A file from before (Ds2WeaponModel kept 12 DS2 weapons from before it
+/// read DS3's SAT_Equip textures: 4x4 grey placeholders shipped for weeks) is rebuilt instead, with a warning. Bump a
+/// converter's stamp below whenever a change alters its output. --keep-stale 1 keeps old files anyway (warning only).</summary>
+public static class ConverterVersions
+{
+    // local time of the last output-changing edit of each converter
+    public static readonly DateTime Ds2WeaponModel = new(2026, 11, 13, 22, 12, 0);   // mips (Dds.EnsureMips), own-name texture refs, SAT params, skinned meshes, FaceSet.Unk06 = palette count
+    public static readonly DateTime Ds2Armor = new(2026, 11, 13, 19, 30, 0);         // mips, other-gender TPF, same-role fallback, shared fills
+    public static readonly DateTime DsrWeaponModel = new(2026, 11, 13, 21, 5, 0);   // mips, WP_ texture refs renamed by role, bow/crossbow skin weights, skinned verts not re-transformed
+    public static readonly DateTime DsrArmor = new(2026, 11, 13, 20, 20, 0);         // mips, old-style g_* params, other-gender TPF, own-texture fallback, chainmail tiling
+    public static readonly DateTime DsrFromDs2 = new(2026, 11, 13, 21, 5, 0);       // mips (shares DsrArmor.Core / DsrWeaponModel), other-gender DS2 TPF, DS2 common skin
+
+    static readonly object gate = new();
+    static readonly List<string> stale = new();
+
+    /// <summary>True if <paramref name="path"/> may be kept under --resume: it exists and was written after <paramref name="since"/>
+    /// (or --keep-stale 1). A stale file is reported and false is returned, so the caller rebuilds it.</summary>
+    public static bool Keep(string path, DateTime since)
+    {
+        if (!Program.Resume || !File.Exists(path)) return false;
+        if (File.GetLastWriteTime(path) >= since) return true;
+        bool keepStale = Program.Paths.GetValueOrDefault("keep-stale", "0") == "1";
+        lock (gate)
+        {
+            stale.Add(path);
+            if (stale.Count <= 20)
+                Console.WriteLine($"  WARNING: {Path.GetFileName(path)} was written {File.GetLastWriteTime(path):yyyy-MM-dd HH:mm}, before its converter changed ({since:yyyy-MM-dd HH:mm}): {(keepStale ? "kept (--keep-stale)" : "rebuilding")}");
+        }
+        return keepStale;
+    }
+
+    /// <summary>One summary line at the end of a step (call from Program after the step ran).</summary>
+    public static void Report()
+    {
+        lock (gate)
+        {
+            if (stale.Count == 0) return;
+            Console.WriteLine($"WARNING: {stale.Count} resumed file(s) predated their converter's last change ({(Program.Paths.GetValueOrDefault("keep-stale", "0") == "1" ? "kept: --keep-stale" : "rebuilt")}); see ConverterVersions.cs");
+            stale.Clear();
+        }
+    }
+}
