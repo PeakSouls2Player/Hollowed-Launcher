@@ -77,6 +77,7 @@ public static class DsrIcons
         }
 
         var ds3 = GameParams.LoadDs3(Program.Paths["ds3-reg"], Program.Paths["smithbox"]);
+        SoulsFormats.PARAM? ds2Items = null;
         Image? Source(Job j, out string why)
         {
             why = "";
@@ -86,6 +87,12 @@ public static class DsrIcons
                 if (!File.Exists(src) && j.Kind == "weapon") src = Path.Combine(ds2Icons, $"ic_{j.SrcId - j.SrcId % 10000:D10}.tpf");
                 // a DS2 ring's +1 / +2 rows (Second Dragon Ring 40040001, Ring of Giants+2 40290002) use the base ring's icon file
                 if (!File.Exists(src) && j.Kind == "ring") src = Path.Combine(ds2Icons, $"ic_{j.SrcId - j.SrcId % 1000:D10}.tpf");
+                // DS2 goods whose picture is another id's (boss souls share icon files): the ItemParam iconId names the file
+                if (!File.Exists(src) && j.Kind == "goods")
+                {
+                    ds2Items ??= GameParams.LoadDs2(Program.Paths["ds2-reg"], Program.Paths["smithbox"])["ItemParam"];
+                    if (ds2Items[j.SrcId] is { } it) src = Path.Combine(ds2Icons, $"ic_{I(it, "iconId"):D10}.tpf");
+                }
                 if (!File.Exists(src)) { why = "no DS2 icon"; return null; }
                 return Dds.Read(TPF.Read(src).Textures[0].Bytes).DecodeTop();
             }
