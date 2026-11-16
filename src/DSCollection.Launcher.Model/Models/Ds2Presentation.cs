@@ -199,7 +199,7 @@ public sealed class Ds2CharacterAssembler
     {
         if (Find(Path.Combine("parts", folder), name.ToLowerInvariant() + ".bnd") is not { } path) return null;
         // Rigid meshes keep their vertices in their node's space (see Ds3CharacterAssembler.LoadPart).
-        try { return PartModel.ReadPartsbnd(path, _common.Value, rigidInModelSpace: true); }
+        try { return PartModel.ReadPartsbnd(path, _common.Value, rigidInModelSpace: true, rigidBoneInNormalW: true); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
 

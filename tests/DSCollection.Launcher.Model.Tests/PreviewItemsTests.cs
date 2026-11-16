@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using DSCollection.Launcher.Model.Models;
 using SoulsFormats;
 
@@ -76,6 +76,29 @@ public class PreviewItemsTests
         Assert.Equal(1f, halberd.GetDeterminant(), 3);
     }
 
+    /// <summary>A 16x16 DXT5 DDS (16 blocks) whose first <paramref name="clearBlocks"/> blocks have alpha endpoints of 20.</summary>
+    static byte[] Dxt5(int clearBlocks)
+    {
+        var dds = new byte[128 + 16 * 16];
+        "DDS "u8.CopyTo(dds);
+        BitConverter.GetBytes(16).CopyTo(dds, 12);
+        BitConverter.GetBytes(16).CopyTo(dds, 16);
+        "DXT5"u8.CopyTo(dds.AsSpan(84));
+        for (int i = 0; i < 16; i++) dds[128 + i * 16] = dds[128 + i * 16 + 1] = (byte)(i < clearBlocks ? 20 : 255);
+        return dds;
+    }
+
+    [Fact]
+    public void A_ds2_diffuse_whose_alpha_is_data_is_not_cut_out()
+    {
+        Assert.True(AlbedoAlpha.IsPortData("P_WP[ARSN].mtd", "wp_5220_m_d", Dxt5(13)));
+        // A real mask (mostly solid with holes), a DS3-named albedo, or an explicit alpha material keep the cut.
+        Assert.False(AlbedoAlpha.IsPortData("P_WP[ARSN].mtd", "wp_5220_m_d", Dxt5(6)));
+        Assert.False(AlbedoAlpha.IsPortData("P_WP[ARSN].mtd", "wp_a_0201_a", Dxt5(13)));
+        Assert.False(AlbedoAlpha.IsPortData("P_WP[ARSN]_Alp.mtd", "wp_5220_m_d", Dxt5(13)));
+        Assert.False(AlbedoAlpha.IsPortData("P_WP[ARSN].mtd", "wp_5220_m_d", null));
+    }
+
     [Theory]
     [InlineData(12, 48, HeldKind.Shield)]
     [InlineData(12, 47, HeldKind.Greatshield)]
@@ -127,6 +150,25 @@ public class PreviewItemsTests
         // Each vertex rides on that node alone.
         Assert.All(Enumerable.Range(0, m.VertexCount), v => Assert.Equal(1, m.Bones[v * 4]));
         Assert.All(Enumerable.Range(0, m.VertexCount), v => Assert.Equal(-1, m.Bones[v * 4 + 1]));
+    }
+
+    [Fact]
+    public void Ds3_rigid_vertices_ride_on_the_node_their_normal_w_names()
+    {
+        // Astora's Straight Sword: one mesh on node 0, its guard's rivets on nodes scaled to 4.5%, named per vertex in NormalW.
+        var flver = RigidOnMovedNode();
+        var mesh = flver.Meshes[0];
+        mesh.NodeIndex = 0;
+        foreach (var v in mesh.Vertices) { v.BoneIndices[0] = 0; v.NormalWs.Clear(); v.NormalWs.Add(1); }
+        var bare = PartModel.FromFlver("wp", flver, new Dictionary<string, byte[]>(), rigidInModelSpace: true).Meshes.Single();
+        var byW = PartModel.FromFlver("wp", flver, new Dictionary<string, byte[]>(), rigidInModelSpace: true, rigidBoneInNormalW: true).Meshes.Single();
+        Assert.Equal(0, bare.Bones[0]);
+        Assert.Equal(1, byW.Bones[0]);
+        Assert.Equal(0.9f, byW.Positions[8], 3);   // the node's origin point, placed by node 1
+        // DS1's FLVERs (before 0x20013) keep 127 there: ignored.
+        flver.Header.Version = 0x2000C;
+        foreach (var v in mesh.Vertices) v.NormalWs[0] = 127;
+        Assert.Equal(0, PartModel.FromFlver("wp", flver, new Dictionary<string, byte[]>(), rigidInModelSpace: true, rigidBoneInNormalW: true).Meshes.Single().Bones[0]);
     }
 
     [Fact]

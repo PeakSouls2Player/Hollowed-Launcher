@@ -66,7 +66,10 @@ public sealed class PartModel
     /// </summary>
     /// <param name="rigidInModelSpace">Map objects: rigid meshes (no bone weights) store their vertices in their node's
     /// space; place them by the node's bind transform (DS3's bonfire sword sits on its own node, and drew buried in the ash).</param>
-    public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null, bool rigidInModelSpace = false)
+    /// <param name="rigidBoneInNormalW">Character parts (weapons, armour): DS3 keeps each rigid vertex's own node in its
+    /// normal's W (Astora's Straight Sword: the guard's rivets on nodes scaled to 4.5%, drawn full size as a disc).</param>
+    public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null, bool rigidInModelSpace = false,
+        bool rigidBoneInNormalW = false)
     {
         var bnd = ReadBinder(path);
         var flverFile = FlverOf(bnd) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
@@ -76,7 +79,7 @@ public sealed class PartModel
                 textures.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
         if (extraTextures != null)
             foreach (var (k, v) in extraTextures) textures.TryAdd(k, v);
-        return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures, rigidInModelSpace);
+        return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures, rigidInModelSpace, rigidBoneInNormalW);
     }
 
     /// <summary>A binder file: BND3 (DSR) or BND4 (DS2, DS3), compressed or not.</summary>
@@ -86,7 +89,8 @@ public sealed class PartModel
     internal static BinderFile? FlverOf(IBinder bnd) => bnd.Files.FirstOrDefault(f =>
         f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
 
-    public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures, bool rigidInModelSpace = false)
+    public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures, bool rigidInModelSpace = false,
+        bool rigidBoneInNormalW = false)
     {
         var nodeWorld = new Matrix4x4?[flver.Nodes.Count];
         Matrix4x4 NodeWorld(int i)
@@ -145,7 +149,11 @@ public sealed class PartModel
                 if (rigidInModelSpace && !mesh.UseBoneWeights)
                 {
                     int b = v.BoneIndices[0];
-                    int node = mesh.BoneIndices.Count > 0 && b >= 0 && b < mesh.BoneIndices.Count ? mesh.BoneIndices[b] : mesh.NodeIndex;
+                    // DS3 (FLVER 0x20013 on) keeps a rigid vertex's bone in its normal's W; DS1's 127 there means nothing.
+                    bool inW = rigidBoneInNormalW && flver.Header.Version >= 0x20013 && v.NormalWs.Count > 0 && v.NormalW >= 0;
+                    if (inW) b = v.NormalW;
+                    int node = mesh.BoneIndices.Count > 0 ? (b >= 0 && b < mesh.BoneIndices.Count ? mesh.BoneIndices[b] : mesh.NodeIndex)
+                        : inW && b < flver.Nodes.Count ? b : mesh.NodeIndex;
                     if (node >= 0 && node < flver.Nodes.Count)
                     {
                         var m = NodeWorld(node);
