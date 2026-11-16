@@ -10,9 +10,10 @@ internal sealed class HelmCover
 {
     readonly List<(Vector3 A, Vector3 B, Vector3 C)> _tris = [];
 
-    public HelmCover(PartModel helm)
+    /// <param name="drawn">The meshes that are really drawn (null: all of them).</param>
+    public HelmCover(PartModel helm, Func<PartMesh, bool>? drawn = null)
     {
-        foreach (var m in helm.Meshes)
+        foreach (var m in helm.Meshes.Where(m => drawn == null || drawn(m)))
             for (int i = 0; i + 2 < m.Indices.Length; i += 3)
                 _tris.Add((At(m, m.Indices[i]), At(m, m.Indices[i + 1]), At(m, m.Indices[i + 2])));
     }

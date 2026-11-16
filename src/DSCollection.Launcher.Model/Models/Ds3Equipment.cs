@@ -142,6 +142,7 @@ public sealed class Ds3CharacterAssembler
     readonly Lazy<Skeleton?> _skeleton;
     readonly Lazy<IReadOnlyDictionary<string, byte[]>> _commonBody;
     readonly Lazy<IReadOnlyDictionary<string, byte[]>> _sysTex;
+    readonly Lazy<HashSet<string>?> _mtds;
 
     /// <param name="dataDirs">Unpacked DS3 folders holding parts\ and chr\, searched in order (mod build first).</param>
     /// <param name="skeletonFile">The player's chr binder in chr\ (DS3 and DSR both use c0000.chrbnd.dcx).</param>
@@ -153,6 +154,7 @@ public sealed class Ds3CharacterAssembler
         _skeleton = new(() => Find("chr", _skeletonFile) is { } p ? Skeleton.ReadChrbnd(p) : null);
         _commonBody = new(ReadCommonBody);
         _sysTex = new(() => ReadTpfs("other", "systex.tpf.dcx"));
+        _mtds = new(ReadMtdList);
         _faceGen = new(() => table is Ds3ModelTable t && Find("facegen", "facegen.fgbnd.dcx") is { } fg ? FaceGenControls.Read(fg, t.FaceRanges) : null);
         _faceSkin = new(() => Find("facegen", "facegen.fgbnd.dcx") is { } fg ? FaceGenSkin.ReadDs3(fg) : null);
     }
@@ -244,7 +246,8 @@ public sealed class Ds3CharacterAssembler
         {
             if (model == null) return;
             var visible = Enumerable.Range(0, model.Meshes.Count)
-                .Where(i => (model.Meshes[i].MaskGroup < 0 || !hidden.Contains(model.Meshes[i].MaskGroup)) && !IsBodyHair(model, model.Meshes[i]))
+                .Where(i => (model.Meshes[i].MaskGroup < 0 || !hidden.Contains(model.Meshes[i].MaskGroup)) && !IsBodyHair(model, model.Meshes[i])
+                    && GameDraws(model, model.Meshes[i]))
                 .ToList();
             var meshes = visible.Select(i =>
             {
@@ -364,7 +367,7 @@ public sealed class Ds3CharacterAssembler
     {
         var byHead = armor.Where(a => a.Slot == slot).SelectMany(a => a.HiddenGroups)
             .Except(armor.Where(a => a.Slot != slot).SelectMany(a => a.HiddenGroups)).ToHashSet();
-        var cover = new HelmCover(piece);
+        var cover = new HelmCover(piece, m => GameDraws(piece, m));
         if (byHead.Count == 0 || cover.IsEmpty) return;
         var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
         foreach (var name in bodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
@@ -385,6 +388,39 @@ public sealed class Ds3CharacterAssembler
     internal static bool IsBodyHair(PartModel part, PartMesh mesh) =>
         part.Name.StartsWith("fc_", StringComparison.OrdinalIgnoreCase) && mesh.Material < part.Materials.Count
         && part.Materials[mesh.Material].Mtd.Contains("ChrCustom_Hair", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the game has the mesh's material shader. DS3's Black Witch Hat (hd_m_8250 / hd_f_8250) still carries six
+    /// cloth meshes from DS2 whose MTDs (N:\FRPG2\...\P[Cloth][Ibl]_Alp_1bit.mtd, P[Ibl][DSB].mtd) are not in DS3's
+    /// mtd\allmaterialbnd.mtdbnd.dcx, and their texture is in no DS3 file: the game draws no veil, the preview drew a
+    /// flat beige one. True for every mesh when the data has no material list (DS2 folders, tests without mtd\).
+    /// </summary>
+    internal bool GameDraws(PartModel part, PartMesh mesh) =>
+        _mtds.Value is not { } mtds || mesh.Material >= part.Materials.Count || mtds.Contains(part.Materials[mesh.Material].MtdFile);
+
+    /// <summary>
+    /// The MTD file names of the first material binder in the data folders, in search order: DS3's
+    /// mtd\allmaterialbnd.mtdbnd.dcx, DSR's mtd\Mtd.mtdbnd(.dcx) (a full list of DSR's materials, which GearPort's DSR
+    /// parts also use). Null when there is none.
+    /// </summary>
+    HashSet<string>? ReadMtdList()
+    {
+        foreach (var dir in _dataDirs)
+            foreach (var file in new[] { "allmaterialbnd.mtdbnd.dcx", "Mtd.mtdbnd.dcx", "Mtd.mtdbnd" })
+            {
+                string path = Path.Combine(dir, "mtd", file);
+                if (!File.Exists(path)) continue;
+                try
+                {
+                    var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var f in PartModel.ReadBinder(path).Files)
+                        names.Add(f.Name[(f.Name.LastIndexOfAny(['\\', '/']) + 1)..]);
+                    if (names.Count > 0) return names;
+                }
+                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IOException) { }
+            }
+        return null;
+    }
 
     /// <summary>The part file of one armor piece or weapon (DS3 row), for item icons and item previews. Null when it has none.</summary>
     public PartModel? ItemPart(DSCollection.Core.Model.ItemCategory category, int ds3Row)
