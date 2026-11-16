@@ -370,6 +370,7 @@ public partial class BossesPage : Control
         var title = Ui.VBox(4);
         title.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         title.OffsetLeft = 8;
+        title.OffsetTop = 30;  // under the stage's "drag to turn" hint, which runs the width of the stage in Cinzel capitals
         title.MouseFilter = MouseFilterEnum.Ignore;
         _showArea = Ui.Label("", "Caption");
         title.AddChild(_showArea);

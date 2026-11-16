@@ -61,7 +61,7 @@ public partial class LauncherRoot
                 ShowPortrait(null, null);
                 return;
             }
-            _nav.SetCharacter(own.Character.Name, $"{WorldStyle.For(_world).Title}  ·  Soul level {own.Character.SoulLevel}");
+            _nav.SetCharacter(own.Character.Name, $"{ModeStyle.Short(_world)}  ·  Soul level {own.Character.SoulLevel}");
             ShowPortrait(own, null);
             return;
         }
@@ -77,7 +77,8 @@ public partial class LauncherRoot
         // The shared character's level in that game (its stats carried over), as the Equipment page's "In the other worlds".
         int level = home.Character.SoulLevel;
         if (game != Game.Ds3 && StatSheet.From(home).Games.TryGetValue(game, out var there)) level = there.SoulLevel;
-        _nav.SetCharacter(home.Character.Name, $"{WorldStyle.For(game).Title}  ·  Soul level {level}");
+        // The short name: the bar is full at 1080p in Cinzel's wide tracking (the full title pushed EXIT off the window).
+        _nav.SetCharacter(home.Character.Name, $"{ModeStyle.Short(game)}  ·  Soul level {level}");
         ShowPortrait(home, game);
     }
 
