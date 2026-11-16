@@ -213,6 +213,7 @@ int wmain(int argc, wchar_t** argv) {
         v.display = D;
         v.prevKey = game == GameId::Dsr ? "[" : "Q";
         v.nextKey = game == GameId::Dsr ? "]" : "E";
+        v.artDir = L"C:/Modding/scratch/nativeui/wt/data/bonfire-art";
         travel_tabs::DrawTabs(dl, v, body, scale);
     } else if (!wcscmp(mode, L"loose")) {
         float at[2] = {0.09f, 0.108f};

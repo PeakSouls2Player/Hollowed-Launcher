@@ -11,6 +11,9 @@ public static class BonfireArt
 {
     static readonly Lazy<string?> Root = new(() => DataFiles.FindUp(Path.Combine("data", "bonfire-art")));
 
+    /// <summary>The pictures' folder (data\bonfire-art), or null when the launcher has none.</summary>
+    public static string? RootDirectory => Root.Value;
+
     /// <summary>The shipped picture of a bonfire, or null when there is none.</summary>
     public static string? PathOf(Game game, int bonfire) => PathOf(Root.Value, game, bonfire);
 

@@ -145,7 +145,7 @@ public partial class LauncherRoot
     /// </summary>
     OverlaySettings WithCrossSession(Game game, OverlaySettings overlay) =>
         CrossGameDestinations.Session(overlay, _settings.PlayMode, game, SaveSyncRecord.Load(_characters.Directory, game)?.Slot,
-            MenuStyleCache.DefaultRoot);
+            MenuStyleCache.DefaultRoot) with { BonfireArtDirectory = DSCollection.Launcher.Model.Hubs.BonfireArt.RootDirectory };
 
     /// <summary>
     /// The games' own menu looks for the travel pages, cut from the installs into the cache once and again after a game

@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "menu_style.h"
 #include "native_ui.h"
@@ -128,6 +130,88 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
     const std::string& selArea = sel >= 0 ? *fires[sel].area : pageTitle;
     const std::string selName = sel >= 0 ? fires[sel].row->text : pageTitle;
 
+    if (g == GameId::Ds2) {
+        // DS2's own travel page: the bonfire's name on the blue title bar, the area on the bar under it, a grid of area
+        // pictures (4 x 3), and along the bottom the bonfires of the selected area, each with its picture. Another
+        // game's areas and bonfires go into the same places, with that game's pictures (the launcher's bonfire art).
+        struct Area {
+            const std::string* name;
+            std::vector<int> fires;  // indexes into fires
+        };
+        std::vector<Area> areas;
+        for (int i = 0; i < static_cast<int>(fires.size()); i++) {
+            if (areas.empty() || *areas.back().name != *fires[i].area) areas.push_back({fires[i].area, {}});
+            areas.back().fires.push_back(i);
+        }
+        int selAreaIx = 0;
+        for (int a = 0; a < static_cast<int>(areas.size()); a++)
+            for (int f : areas[a].fires)
+                if (f == sel) selAreaIx = a;
+        auto picture = [&](int fire) -> ID3D11ShaderResourceView* {
+            if (v.artDir.empty() || fire < 0) return nullptr;
+            std::wstring game(v.page.begin(), v.page.end());
+            return menu_style::Picture(v.artDir + L"\\" + game + L"\\" + std::to_wstring(fires[fire].row->id) + L".jpg");
+        };
+        auto tile = [&](ImVec2 a, ImVec2 b, ID3D11ShaderResourceView* pic, bool on, const char* label) {
+            dl->AddRectFilled(a, b, Rgb(0x1B1A19));
+            if (pic) {
+                // Cropped to the tile's shape from the picture's middle (the pictures are wider than the tiles).
+                const float tileAspect = (b.x - a.x) / (b.y - a.y), picAspect = 16.0f / 9.0f;
+                float u0 = 0, u1 = 1, v0 = 0, v1 = 1;
+                if (tileAspect < picAspect) { float keep = tileAspect / picAspect; u0 = (1 - keep) * 0.5f; u1 = 1 - u0; }
+                else { float keep = picAspect / tileAspect; v0 = (1 - keep) * 0.5f; v1 = 1 - v0; }
+                dl->AddImage(reinterpret_cast<ImTextureID>(pic), a, b, ImVec2(u0, v0), ImVec2(u1, v1), on ? IM_COL32_WHITE : IM_COL32(150, 150, 150, 255));
+            } else if (label) {
+                nativeui::Text(dl, pen, 0.8f, ImVec2(a.x + lh * 0.3f, (a.y + b.y) * 0.5f), Fade(text, on ? 1.0f : 0.6f), label);
+            }
+            // DS2's frame on every tile; the selected one in its pale gold, as the game marks it.
+            dl->AddRect(a, b, on ? Rgb(0xE9D7A6) : Rgb(0x3A3734), 0, 0, on ? std::max(2.0f, 2.5f * k) : std::max(1.0f, k));
+        };
+        // The title and area bars.
+        const ImVec2 t0(D.x * 0.1722f, D.y * 0.1575f), t1(D.x * 0.7805f, D.y * 0.1895f);
+        dl->AddRectFilledMultiColor(t0, t1, Rgb(0x25404F), Rgb(0x25404F), Rgb(0x101D27), Rgb(0x101D27));
+        nativeui::Text(dl, pen, 1.25f, ImVec2(D.x * 0.1775f, (t0.y + t1.y) * 0.5f), Rgb(0xECE9E0), selName.c_str());
+        const ImVec2 a0(D.x * 0.1735f, D.y * 0.2075f), a1(D.x * 0.7795f, D.y * 0.2375f);
+        dl->AddRectFilled(a0, a1, Rgb(0x0C1014));
+        nativeui::Text(dl, pen, 1.05f, ImVec2(D.x * 0.1850f, D.y * 0.2224f), Rgb(0xDAD7CE), selArea.c_str());
+        // The area grid: 4 x 3 tiles, paged by threes of rows as the selection moves.
+        const float gx = D.x * 0.1825f, gy = D.y * 0.2470f, tw = D.x * 0.1400f, th = D.y * 0.1370f, px = D.x * 0.1490f, py = D.y * 0.1510f;
+        const int firstArea = (selAreaIx / 12) * 12;
+        if (fires.empty()) {
+            std::string none = std::string("No lit bonfires in ") + pageTitle + " yet";
+            nativeui::Text(dl, pen, 1.0f, ImVec2(gx, gy + th * 0.5f), Fade(text, 0.6f), none.c_str());
+        }
+        for (int i = 0; i < 12; i++) {
+            const int a = firstArea + i;
+            ImVec2 p0(gx + (i % 4) * px, gy + (i / 4) * py), p1(p0.x + tw, p0.y + th);
+            if (a >= static_cast<int>(areas.size())) {
+                dl->AddRectFilled(p0, p1, Rgb(0x1B1A19));
+                dl->AddRect(p0, p1, Rgb(0x2E2C2A), 0, 0, std::max(1.0f, k));
+                continue;
+            }
+            tile(p0, p1, picture(areas[a].fires.front()), a == selAreaIx, areas[a].name->c_str());
+        }
+        // The bottom row: the selected area's bonfires, with their pictures and the selected one framed.
+        const float bx = D.x * 0.1810f, by = D.y * 0.6980f, bw = D.x * 0.1130f, bh = D.y * 0.1120f, bp = D.x * 0.1185f;
+        if (!areas.empty()) {
+            const auto& list = areas[selAreaIx].fires;
+            int firstFire = 0;
+            for (int j = 0; j < static_cast<int>(list.size()); j++)
+                if (list[j] == sel && j >= 5) firstFire = j - 4;
+            for (int j = 0; j < 5; j++) {
+                ImVec2 p0(bx + j * bp, by), p1(p0.x + bw, by + bh);
+                const int at = firstFire + j;
+                if (at >= static_cast<int>(list.size())) {
+                    dl->AddRectFilled(p0, p1, Rgb(0x1B1A19));
+                    dl->AddRect(p0, p1, Rgb(0x2E2C2A), 0, 0, std::max(1.0f, k));
+                    continue;
+                }
+                tile(p0, p1, picture(list[at]), list[at] == sel, fires[list[at]].row->text.c_str());
+            }
+        }
+        drawTabs();
+        return;
+    }
     if (g == GameId::Ds3) {
         // The area's name with the game's rule under it, where DS3 writes its own area.
         const float ty = D.y * L.titleY;

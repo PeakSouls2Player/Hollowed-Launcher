@@ -234,3 +234,61 @@ void Draw(ImDrawList* dl, const Sprite& s, ImVec2 p0, ImVec2 p1, float scale, Im
 
 }  // namespace menu_style
 }  // namespace autoboot
+
+#include <wincodec.h>
+
+namespace autoboot {
+namespace menu_style {
+
+namespace {
+std::map<std::wstring, ID3D11ShaderResourceView*> g_pictures;  // nullptr: tried, not usable
+}
+
+ID3D11ShaderResourceView* Picture(const std::wstring& path) {
+    auto it = g_pictures.find(path);
+    if (it != g_pictures.end()) return it->second;
+    ID3D11ShaderResourceView* srv = nullptr;
+    if (g_device && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        // WIC on the render thread: COM may not be set up there by the game.
+        HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        IWICImagingFactory* f = nullptr;
+        IWICBitmapDecoder* dec = nullptr;
+        IWICBitmapFrameDecode* frame = nullptr;
+        IWICFormatConverter* conv = nullptr;
+        UINT w = 0, h = 0;
+        std::vector<uint8_t> rgba;
+        if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
+            SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, &dec)) &&
+            SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(f->CreateFormatConverter(&conv)) &&
+            SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+            SUCCEEDED(conv->GetSize(&w, &h)) && w && h && w <= 4096 && h <= 4096) {
+            rgba.resize(size_t(w) * h * 4);
+            if (SUCCEEDED(conv->CopyPixels(nullptr, w * 4, UINT(rgba.size()), rgba.data()))) {
+                D3D11_TEXTURE2D_DESC td{};
+                td.Width = w;
+                td.Height = h;
+                td.MipLevels = td.ArraySize = 1;
+                td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+                td.SampleDesc.Count = 1;
+                td.Usage = D3D11_USAGE_IMMUTABLE;
+                td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+                D3D11_SUBRESOURCE_DATA data{rgba.data(), w * 4, 0};
+                ID3D11Texture2D* tex = nullptr;
+                if (SUCCEEDED(g_device->CreateTexture2D(&td, &data, &tex)) && tex) {
+                    g_device->CreateShaderResourceView(tex, nullptr, &srv);
+                    tex->Release();
+                }
+            }
+        }
+        if (conv) conv->Release();
+        if (frame) frame->Release();
+        if (dec) dec->Release();
+        if (f) f->Release();
+        if (SUCCEEDED(co)) CoUninitialize();
+    }
+    g_pictures[path] = srv;
+    return srv;
+}
+
+}  // namespace menu_style
+}  // namespace autoboot

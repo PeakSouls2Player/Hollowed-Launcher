@@ -51,3 +51,11 @@ ImU32 ParseColor(const std::string& text);
 
 }  // namespace menu_style
 }  // namespace autoboot
+
+namespace autoboot {
+namespace menu_style {
+// A picture file (JPEG, PNG; WIC) as a texture, loaded once per path on the render thread; null when it is not there
+// or not readable. For the bonfire pictures of the travel pages (data\bonfire-art, shipped with the launcher).
+ID3D11ShaderResourceView* Picture(const std::wstring& path);
+}  // namespace menu_style
+}  // namespace autoboot
