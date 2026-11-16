@@ -508,7 +508,7 @@ static class DsrRef
 public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) : IClassFixture<DsrWriterFixture>
 {
     // The random tests exercise the MakeLastPlayed write path on purpose (AllowUnconfirmedLastPlayed); the launcher's default
-    // writer refuses it on these files (MakeLastPlayedIsRefusedUntilTheReadingIsConfirmed).
+    // writer writes it there with a warning (MakeLastPlayedWritesTheTargetWhenTheReadingIsAmbiguous).
     readonly DsrSaveWriter _w = new(fx.Names, new DsrWriterOptions { AllowUnconfirmedLastPlayed = true });
     readonly DsrSaveWriter _wDefault = new(fx.Names);
     readonly DsrSaveReader _reader = new(fx.Names);
@@ -1260,11 +1260,13 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
 
     /// <summary>
     /// On every file seen so far the menu byte +0x49 equals the index of the slot saved last AND of the highest occupied slot
-    /// AND the character count - 1, so the "last played" reading is unconfirmed: the default writer must refuse a
-    /// MakeLastPlayed that changes anything, write nothing, and accept the no-op on the slot that is already last.
+    /// AND the character count - 1, so the "last played" reading is unconfirmed. Until 2026-11-16 the default writer refused
+    /// there, which halted every skip-title DSR trip of a character in another slot (Michael's MASTER, slot 6 of 7). It now
+    /// writes the target as when the field does not validate (+0x49 = target - 1, the target's stamp the newest) with a
+    /// warning, and the no-op on the slot that is already last still writes nothing.
     /// </summary>
     [DsrSavesFact]
-    public void MakeLastPlayedIsRefusedUntilTheReadingIsConfirmed()
+    public void MakeLastPlayedWritesTheTargetWhenTheReadingIsAmbiguous()
     {
         foreach (var (label, path) in fx.Inputs)
         {
@@ -1282,7 +1284,15 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
                 var r = _wDefault.Write(path, o, new WritePlan { Game = Game.Dsr, Slot = slot, MakeLastPlayed = true });
                 bool noop = slot == newest && e[10].Plain[DsrIndep.LastSlot] == slot - 1;
                 if (noop) { Assert.True(r.Ok, string.Join(" | ", r.Problems)); Assert.Equal(raw, File.ReadAllBytes(o)); }
-                else if (!discriminates) { Assert.False(r.Ok, $"{label} slot {slot}: unconfirmed MakeLastPlayed accepted"); Assert.False(File.Exists(o)); Assert.Contains(r.Problems, p => p.Contains("highest occupied slot")); }
+                else if (!discriminates)
+                {
+                    Assert.True(r.Ok, $"{label} slot {slot}: {string.Join(" | ", r.Problems)}");
+                    Assert.Contains(r.Warnings, w => w.Contains("highest occupied slot", StringComparison.Ordinal) && w.Contains($"set to slot {slot}", StringComparison.Ordinal));
+                    var outE = DsrIndep.Open(File.ReadAllBytes(o));
+                    Assert.Equal(slot - 1, outE[10].Plain[DsrIndep.LastSlot]);
+                    long St(int s) => BinaryPrimitives.ReadInt64LittleEndian(outE[s - 1].Plain.AsSpan(DsrIndep.Stamp));
+                    foreach (int s in occ.Where(s => s != slot)) Assert.True(St(slot) > St(s), $"{label}: slot {slot}'s stamp is not the newest");
+                }
                 else { Assert.True(r.Ok, string.Join(" | ", r.Problems)); CheckOutput(raw, File.ReadAllBytes(o), new WritePlan { Game = Game.Dsr, Slot = slot, MakeLastPlayed = true }, null, label); }
             }
         }
