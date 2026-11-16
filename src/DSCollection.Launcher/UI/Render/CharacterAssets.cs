@@ -204,10 +204,12 @@ public static class CharacterAssets
         if (_dsrOwn.Value is not { Skeleton: { } dsrSkeleton } native || assembler.Skeleton is not { } ds3Skeleton) return null;
         int? Own(SlotKind kind) => draft[new EquipSlot(kind, 0)]?.Id;
         int? Known(int? row, bool weapon) => row is int r && (weapon ? assembler.Table.WeaponModel(r) != null : assembler.Table.Armor(r) != null) ? r : null;
+        // Armour is always DSR's own part fitted to DS3's skeleton: Bonfire Collection's DS3 rows of DS1 armour carry DS1's
+        // mesh at DS1's bind heights (Plato's Thief Mask hung 5-10 cm low, its veil at the chin and the face in front of it).
         var slots = new (string Role, int? Own, int? Ds3)[]
         {
-            ("Head", Own(SlotKind.Head), Known(ids.Head, false)), ("Chest", Own(SlotKind.Chest), Known(ids.Chest, false)),
-            ("Hands", Own(SlotKind.Hands), Known(ids.Hands, false)), ("Legs", Own(SlotKind.Legs), Known(ids.Legs, false)),
+            ("Head", Own(SlotKind.Head), null), ("Chest", Own(SlotKind.Chest), null),
+            ("Hands", Own(SlotKind.Hands), null), ("Legs", Own(SlotKind.Legs), null),
             ("RightWeapon", Own(SlotKind.RightHand), Known(ids.Right, true)), ("LeftWeapon", Own(SlotKind.LeftHand), Known(ids.Left, true)),
         };
         var gaps = slots.Where(s => s.Own != null && s.Ds3 == null).Select(s => s.Role).ToHashSet();
