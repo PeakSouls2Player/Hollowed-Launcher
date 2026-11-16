@@ -122,7 +122,7 @@ public static class BakedSkin
     /// it (within <paramref name="inside"/>: a piece cut tighter than the body, trousers drawn inside its thighs). Only the
     /// body's skin is kept (DS2's bare legs carry a cloth of their own), unless it has none. Null when nothing is left.
     /// </summary>
-    public static PlacedPart? HideUnder(PlacedPart body, IEnumerable<PlacedPart> cover, float reach = 0.06f, float inside = 0.05f)
+    public static PlacedPart? HideUnder(PlacedPart body, IEnumerable<PlacedPart> cover, float reach = 0.06f, float inside = 0.08f)
     {
         bool anySkin = body.Meshes.Any(m => IsSkinMtd(body.Model, m));
         var grid = new Grid(reach);

@@ -56,6 +56,10 @@ public sealed class Pose
     /// </summary>
     public bool HandsFollowGrips { get; init; }
 
+    /// <summary>The pose this one was carried over from (<see cref="Retarget"/>): its bones the other skeleton lacks (DS3's
+    /// skirt bones) are still posed there.</summary>
+    public Pose? Source { get; init; }
+
     /// <summary>Weapons are left out (the character has put them down, as at a bonfire).</summary>
     public bool HidesWeapons { get; init; }
 
@@ -304,6 +308,7 @@ public sealed class Pose
             HidesWeapons = source.HidesWeapons,
             HandsFollowGrips = source.HandsFollowGrips,
             LeftFromClip = source.LeftFromClip,
+            Source = source.Source ?? source,
             // The hips go where the source's do (sitting brings them to the floor); the limbs follow by aim.
             Shift = Has("Pelvis") ? At("Pelvis") - from.World["Pelvis"].Translation : Vector3.Zero,
         };
