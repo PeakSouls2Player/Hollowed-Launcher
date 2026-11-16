@@ -20,11 +20,15 @@ public sealed partial class PartMeshes
     // of grey (DS3's skin read as beige clay: cheek r/g 1.39 against 1.49-1.68 in the games' own frames). Plus the old faint
     // band of reddened light just past the terminator. A Hollow's dried skin scatters less.
     const string SkinScatter = """
-                vec3 wr = sss_wrap.rgb * (1.0 - 0.7 * hollow);
+                // Only lights on the viewer's side wrap: a rim light from behind wrapped its red up to 0.42 past the
+                // terminator, round onto the front of the chest and arms, and drew a red patch down the DS3 body's sternum
+                // and a red fringe along its silhouette.
+                float front = smoothstep(-0.5, 0.1, dot(LIGHT, VIEW));
+                vec3 wr = sss_wrap.rgb * (1.0 - 0.7 * hollow) * front;
                 diffuse = clamp((vec3(ndl) + wr) / (1.0 + wr), 0.0, 1.0);
                 float w = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
                 float s = max(w - d, 0.0);
-                diffuse += scatter.rgb * s * (1.0 - s) * 0.6 * (1.0 - 0.7 * hollow);
+                diffuse += scatter.rgb * s * (1.0 - s) * 0.6 * (1.0 - 0.7 * hollow) * front;
         """;
 
     // Skin's second, tighter specular lobe (the oily top layer): a soft sheen on cheeks, forehead and shoulders, low and narrow.

@@ -133,14 +133,7 @@ public sealed class Ds2CharacterAssembler
             : LoadPart("weapon", $"wp_{v:D4}_m") != null ? HeldKind.Weapon : LoadPart("shield", $"sd_{v:D4}_m") != null ? HeldKind.Shield : HeldKind.Unknown;
         pose = (pose ?? RestPose).Holding(KindOf(rightWeapon), KindOf(leftWeapon));
         var skeleton = _skeleton.Value;
-        var deltas = skeleton != null ? pose.ForHands(rightWeapon != null, leftWeapon != null).Solve(skeleton) : new Dictionary<string, Matrix4x4>();
-        // An empty arm hangs nearer the body on the standing idle, as on DS3's body (PoseHands.Relax).
-        if (skeleton != null && Ds3CharacterAssembler.IsStandingIdle(pose))
-        {
-            var relaxed = new Dictionary<string, Matrix4x4>(deltas);
-            PoseHands.Relax(relaxed, skeleton, rightWeapon == null, leftWeapon == null);
-            deltas = relaxed;
-        }
+        var deltas = Solve(pose, rightWeapon != null, leftWeapon != null);
         var notes = new List<string>();
         var parts = new List<PlacedPart>();
         void Add(string role, PartModel model, Matrix4x4 transform, Func<PartMesh, bool>? keep = null, bool skin = true)
@@ -221,6 +214,20 @@ public sealed class Ds2CharacterAssembler
             Add(role, model, at, skin: false);
         }
         return new AssembledCharacter(parts, notes, look);
+    }
+
+    /// <summary>
+    /// DS2's body's bone moves for a pose with these hands: an empty hand keeps the clip's hand, and on the standing idle an
+    /// empty arm hangs nearer the body (PoseHands.Relax). Pieces fitted to this body take the same moves. Empty without a skeleton.
+    /// </summary>
+    public IReadOnlyDictionary<string, Matrix4x4> Solve(Pose pose, bool rightHolds, bool leftHolds)
+    {
+        if (_skeleton.Value is not { } skeleton) return new Dictionary<string, Matrix4x4>();
+        var solved = pose.ForHands(rightHolds, leftHolds).Solve(skeleton);
+        if (!Ds3CharacterAssembler.IsStandingIdle(pose)) return solved;
+        var relaxed = new Dictionary<string, Matrix4x4>(solved);
+        PoseHands.Relax(relaxed, skeleton, !rightHolds, !leftHolds);
+        return relaxed;
     }
 
     static bool IsHair(PartModel part, PartMesh mesh) =>

@@ -35,6 +35,14 @@ public static class BakedSkin
 
     static readonly HashSet<string> ItemRoles = new(StringComparer.OrdinalIgnoreCase) { "Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon" };
 
+    static bool IsSkinMtd(PartModel part, PartMesh mesh)
+    {
+        if (mesh.Material >= part.Materials.Count) return false;
+        string mtd = part.Materials[mesh.Material].Mtd ?? "";
+        return mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase)
+               || part.Materials[mesh.Material].Albedo is string a && IsAlbedo(a, true);
+    }
+
     /// <summary>The character's own skin: body and face parts (not armour or weapons) in a skin material.</summary>
     static bool IsOwnSkin(PlacedPart part, PartMesh mesh)
     {
@@ -106,6 +114,48 @@ public static class BakedSkin
             result.Add(p with { VisibleMeshes = visible, Meshes = meshes });
         }
         return result;
+    }
+
+    /// <summary>
+    /// A body part with every triangle that <paramref name="cover"/> covers taken out: a triangle goes when each of its
+    /// corners, looking out along its normal, meets the cover within <paramref name="reach"/>, or has the cover just behind
+    /// it (within <paramref name="inside"/>: a piece cut tighter than the body, trousers drawn inside its thighs). Only the
+    /// body's skin is kept (DS2's bare legs carry a cloth of their own), unless it has none. Null when nothing is left.
+    /// </summary>
+    public static PlacedPart? HideUnder(PlacedPart body, IEnumerable<PlacedPart> cover, float reach = 0.06f, float inside = 0.05f)
+    {
+        bool anySkin = body.Meshes.Any(m => IsSkinMtd(body.Model, m));
+        var grid = new Grid(reach);
+        foreach (var p in cover)
+            foreach (var m in p.Meshes)
+                for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                    grid.Add(Vector3.Transform(At(m, m.Indices[i]), p.Transform), Vector3.Transform(At(m, m.Indices[i + 1]), p.Transform),
+                        Vector3.Transform(At(m, m.Indices[i + 2]), p.Transform));
+        if (grid.IsEmpty) return body;
+        var visible = new List<int>();
+        var meshes = new List<PartMesh>();
+        for (int k = 0; k < body.Meshes.Count; k++)
+        {
+            var m = body.Meshes[k];
+            if (anySkin && !IsSkinMtd(body.Model, m)) continue;
+            var covered = new bool[m.VertexCount];
+            for (int v = 0; v < covered.Length; v++)
+            {
+                var n = new Vector3(m.Normals[v * 3], m.Normals[v * 3 + 1], m.Normals[v * 3 + 2]);
+                if (n.LengthSquared() < 1e-12f) continue;
+                var at = Vector3.Transform(At(m, v), body.Transform);
+                n = Vector3.Normalize(n);
+                covered[v] = grid.Ray(at, n) != null || grid.Ray(at, -n) is float t && t < inside;
+            }
+            var kept = new List<int>(m.Indices.Length);
+            for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                if (!(covered[m.Indices[i]] && covered[m.Indices[i + 1]] && covered[m.Indices[i + 2]]))
+                    kept.AddRange([m.Indices[i], m.Indices[i + 1], m.Indices[i + 2]]);
+            if (kept.Count == 0) continue;
+            visible.Add(body.VisibleMeshes[k]);
+            meshes.Add(kept.Count == m.Indices.Length ? m : m with { Indices = kept.ToArray() });
+        }
+        return meshes.Count == 0 ? null : body with { VisibleMeshes = visible, Meshes = meshes };
     }
 
     static Vector3 At(PartMesh m, int v) => new(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]);

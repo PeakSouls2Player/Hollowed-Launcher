@@ -49,9 +49,11 @@ public static class BodyFit
     /// <param name="toDeltas">That skeleton's pose (<see cref="Pose.Solve"/> on <paramref name="to"/>).</param>
     /// <returns>Per DS3 bone, the matrix taking a DS3 bind-pose point to its place on the posed other body.</returns>
     /// <param name="toDs3">The parts are DS1's or DS2's and <paramref name="to"/> is DS3's skeleton (the spine bones named the other way round).</param>
-    public static IReadOnlyDictionary<string, Matrix4x4> Deltas(Skeleton from, Skeleton to, IReadOnlyDictionary<string, Matrix4x4> toDeltas, bool toDs3 = false)
+    /// <param name="sameNames">Both skeletons name their bones the same way (DSR's parts on DS2's body): no aliasing.</param>
+    public static IReadOnlyDictionary<string, Matrix4x4> Deltas(Skeleton from, Skeleton to, IReadOnlyDictionary<string, Matrix4x4> toDeltas, bool toDs3 = false,
+        bool sameNames = false)
     {
-        var alias = toDs3 ? AliasToDs3 : Alias;
+        var alias = sameNames ? new Dictionary<string, string?>() : toDs3 ? AliasToDs3 : Alias;
         string? Target(string bone) => alias.TryGetValue(bone, out var a) ? a : to.World.ContainsKey(bone) ? bone : null;
         var root = toDeltas.TryGetValue("Pelvis", out var pd) && to.World.TryGetValue("Pelvis", out var pw) && from.World.TryGetValue("Pelvis", out var fw)
             ? Matrix4x4.CreateTranslation(pw.Translation - fw.Translation) * pd
@@ -246,9 +248,41 @@ public static class PartFill
             if (keep.Count == p.Meshes.Count) parts.Add(p);
             else if (keep.Count > 0) parts.Add(p with { VisibleMeshes = keep.Select(i => p.VisibleMeshes[i]).ToList(), Meshes = keep.Select(i => p.Meshes[i]).ToList() });
         }
-        parts.AddRange(fill.Parts.Where(p => roles.Contains(p.Role)));
+        var filled = fill.Parts.Where(p => roles.Contains(p.Role)).ToList();
+        // The own body's bare part for a slot a piece from elsewhere fills (DS2's bd/am/lg_1001, DSR's model 0) stays under
+        // it, less what the piece covers: a piece made for a body that draws its own skin beneath (DS3's Loincloth over
+        // FC_M_0000's legs) left the thighs empty on DS2's and DSR's bodies.
+        foreach (var p in own.Parts)
+            if (roles.Contains(p.Role) && p.Role is "Chest" or "Hands" or "Legs" && IsBare(p.Model.Name)
+                && BakedSkin.HideUnder(p with { Role = "Bare" + p.Role }, filled.Where(f => f.Role == p.Role)) is { } under)
+                parts.Add(under);
+        parts.AddRange(filled);
         return new AssembledCharacter(parts, notes.ToList(), own.Look ?? look);
     }
+
+    /// <summary>
+    /// <paramref name="own"/> with its body's bare chest, arms and legs (from <paramref name="bare"/>, the same body and pose
+    /// with no armour) kept under each piece in those slots, less what the piece covers. DS3's pieces are made over DS3's
+    /// whole bare body (FC_M_0000) and carry no skin of their own: ported to DS2's or DSR's body, the Loincloth drew a
+    /// cloth and two boots with nothing between them.
+    /// </summary>
+    public static AssembledCharacter WithBareUnder(AssembledCharacter own, AssembledCharacter bare)
+    {
+        var parts = new List<PlacedPart>();
+        foreach (var role in new[] { "Chest", "Hands", "Legs" })
+        {
+            var pieces = own.Parts.Where(p => p.Role == role && p.Meshes.Count > 0 && !IsBare(p.Model.Name)).ToList();
+            if (pieces.Count == 0) continue;
+            foreach (var b in bare.Parts.Where(p => p.Role == role && IsBare(p.Model.Name)))
+                if (BakedSkin.HideUnder(b with { Role = "Bare" + role }, pieces) is { } under) parts.Add(under);
+        }
+        return parts.Count == 0 ? own : own with { Parts = [.. parts, .. own.Parts] };
+    }
+
+    /// <summary>A game's bare body part: DS2's model 1001, DSR's and DS3's model 0.</summary>
+    static bool IsBare(string model) =>
+        model.Contains("_1001", StringComparison.OrdinalIgnoreCase) || model.EndsWith("_0000", StringComparison.OrdinalIgnoreCase)
+        || model.Contains("_0000_", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsHair(PartModel part, PartMesh mesh) =>
         mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase)
