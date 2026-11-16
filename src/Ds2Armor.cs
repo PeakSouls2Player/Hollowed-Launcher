@@ -31,6 +31,8 @@ public static class Ds2Armor
     static readonly string[] TemplatePart = ["head/hd_1060_m", "body/bd_1450_m", "arm/am_1060_m", "leg/lg_1060_m"];
     const string SkinTemplatePart = "arm/am_1001_m";
     const int BareModel = 1001;
+    /// <summary>A DS2 EquipInterfere row that culls the whole face (groups 28/29, brows 61, beard 62) and hair: Drakeblood Helm's.</summary>
+    const int FullFaceInterfere = 11600100;
     const int MaxTexture = 1024;   // DS2 ç´ ä½“, the bare body
     static readonly (string Ds3, string Ds2)[] Absorb =
         [("PhysDamageCutRate", "Physical"), ("SlashDamageCutRate", "Slash"), ("ThrustDamageCutRate", "Thrust"), ("StrikeDamageCutRate", "Strike"),
@@ -101,6 +103,11 @@ public static class Ds2Armor
                 var armor = Add(ds2["ArmorParam"], tArmor, armorId, name);
                 Set(armor, "armorId", armorId); Set(armor, "modelId", model); Set(armor, "modelGender", genders.Contains("f") ? 1 : 0);
                 Set(armor, "armorReinforceId", armorId);
+                // A closed DS3 helm (Mask00-03 hide the face in DS3) is not shaped around a face: DS2 must cull its face, brows
+                // and beard too. The template's culling row only did when the template was closed (Black Knight Helm got the
+                // Knight Helm's hair-only row and drew a visible face in front of its own black helm, 2026-11-16).
+                if (slot == 0 && Enumerable.Range(0, 4).Any(k => I(src, $"Mask{k:D2}") != 0) && Has(armor, "interfereId"))
+                    Set(armor, "interfereId", FullFaceInterfere);
                 double wRatio = Get(t.D3, "weight") > 0 ? Get(tArmor, "weight") / Get(t.D3, "weight") : 1;
                 Set(armor, "weight", Math.Round(Get(src, "weight") * wRatio, 1));
                 var reinf = Add(ds2["ArmorReinforceParam"], tReinf, armorId, name);
@@ -204,6 +211,13 @@ public static class Ds2Armor
         }
 
         public int Map(string bone) => Anchor(bone).Dst;
+
+        /// <summary>Whether DS3's c0000 or DS2's skeleton has this bone (else Anchor falls back to Pelvis).</summary>
+        public bool Knows(string bone)
+        {
+            string n = Norm(bone);
+            return by3.ContainsKey(n) || by2.ContainsKey(n) || Alias.TryGetValue(n, out var al) && by2.ContainsKey(al);
+        }
 
         public Matrix4x4 Rebind(string bone)
         {
@@ -327,8 +341,12 @@ public static class Ds2Armor
             // piece turns a group on: keep its lowest group so the piece is not invisible in DS2
             static int Group(FLVER2.Material m) => System.Text.RegularExpressions.Regex.Match(m.Name, @"#(\d+)#") is { Success: true } g ? int.Parse(g.Groups[1].Value) : -1;
             int fallback = src.Meshes.Any(sm => Keep(src.Materials[sm.MaterialIndex])) ? -2 : src.Meshes.Min(sm => Group(src.Materials[sm.MaterialIndex]));
-            var rebind = src.Nodes.Select(n => rig.Rebind(n.Name)).ToArray();
-            var target = src.Nodes.Select(n => rig.Map(n.Name)).ToArray();
+            // A bone of the part that c0000 lacks (Face_Middle_S, Face_Eye_C, Face_Nose, Dragon_*) takes the first bone up the
+            // PART's own hierarchy that the rig knows (Head), not Pelvis: Lorian's face plate and the Undead Legion Helm were
+            // bound to the hips and dragged off the head in DS2 (2026-11-16, 31 parts).
+            string Known(int i) { for (int x = i; x >= 0; x = src.Nodes[x].ParentIndex) if (rig.Knows(src.Nodes[x].Name)) return src.Nodes[x].Name; return src.Nodes[i].Name; }
+            var rebind = src.Nodes.Select((n, i) => rig.Rebind(Known(i))).ToArray();
+            var target = src.Nodes.Select((n, i) => rig.Map(Known(i))).ToArray();
             var meshes = new List<(int Mat, Kind Kind, List<int> Palette, List<FLVER.Vertex> Verts, List<int> Tris, bool Cull)>();
             int dropped = 0;
             foreach (var sm in src.Meshes)
