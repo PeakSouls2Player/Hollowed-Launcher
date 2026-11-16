@@ -12,10 +12,26 @@ namespace GearPort;
 /// A bullet template (thrown items) keeps the template's bullet. Text (name, short, long) is the source game's.
 /// Ids: DSR goods 1200+ (SpEffect 2600 + (id - 1200)), DS3 goods 1300+ (SpEffect 112,600,000 + (id - 1300) x 100).
 /// A row is replaced only when its name starts with "GearPort goods". Backups like port-rings'; log out\goods-ports.tsv.
+/// "award:GOODS[xN]" in sets (2026-11-16, <see cref="GoodsAward"/>): using the item gives N of the target's goods GOODS
+/// through an ItemLotParam row (DSR 9,570,000 + (id - 1200), DS3 9,570,000 + (id - 1300)) and common event 9570, written
+/// to out\dsr\event\common.emevd.dcx (from the DSR install's stock file, --dsr-common) and BUILD\event\common.emevd.dcx
+/// (from Bonfire's data\ds3\event, --ds3-common); the long description ends "Use to receive: NAME.".
 /// </summary>
 public static class GoodsPorts
 {
-    public sealed record Line(string StdId, string Name, string From, int FromId, string To, int ToId, int Template, string Sets, string Why);
+    public sealed record Line(string StdId, string Name, string From, int FromId, string To, int ToId, int Template, string Sets, string Why)
+    {
+        /// <summary>"award:GOODS[xN]" in sets (2026-11-16): using the item awards N of the target game's goods GOODS (see
+        /// <see cref="GoodsAward"/>); the template must be a usable SpEffect item (DSR Purging Stone 274, DS3 Forked Pale Tongue 368).</summary>
+        public (int Goods, int Num)? Award => Sets.Split(';', StringSplitOptions.TrimEntries).FirstOrDefault(s => s.StartsWith("award:")) is { } a
+            ? (a[6..].Split('x') is var p ? (int.Parse(p[0]), p.Length > 1 ? int.Parse(p[1]) : 1) : default) : null;
+    }
+
+    /// <summary>A game's item lots for award goods: the lot cloned (goods category, one item, no get-flag so it repeats),
+    /// its item id and count fields, the lot id of a goods id, the target game's goods name, and the awards made.</summary>
+    public sealed record Lots(PARAM Lot, int Template, string ItemField, string NumField, Func<int, int> Id, Func<int, string> GoodsName, List<GoodsAward.Award> Made);
+    public static int DsrLot(int toId) => 9_570_000 + (toId - 1200);
+    public static int Ds3Lot(int toId) => 9_570_000 + (toId - 1300);
 
     public static int DsrSp(int toId) => 2600 + (toId - 1200);
     public static int Ds3Sp(int toId) => 112_600_000 + (toId - 1300) * 100;
@@ -67,13 +83,22 @@ public static class GoodsPorts
             var bnd = BND3.Read(paramPath);
             var dsr = GameParams.LoadDsr(paramPath, Program.Paths["smithbox"]);
             var msg = new DsrMsg(msgPath);
+            // award goods: lot cloned from Eingyi's Egg Vermifuge lot 1280 (goods, 1 item, getItemFlagId -1)
+            var lots = new Lots(dsr["ItemLotParam"], 1280, "lotItemId01", "lotItemNum01", DsrLot, id => dsrText.Get(10, id), []);
             failed += Port(lines.Where(l => l.To == "dsr"), dsr[Ammo ? "EquipParamWeapon" : "EquipParamGoods"], dsr["SpEffectParam"], "refId", DsrSp, Text, (fmg, id, t) => msg.Set(fmg, id, t), log,
-                new Shots(dsr["Bullet"], dsr["AtkParam_Pc"], DsrBullet, "HitBulletID", "atkId_Bullet"));
+                new Shots(dsr["Bullet"], dsr["AtkParam_Pc"], DsrBullet, "HitBulletID", "atkId_Bullet"), Ammo ? null : lots);
             foreach (var f in bnd.Files)
-                if (Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')) is "EquipParamGoods" or "EquipParamWeapon" or "SpEffectParam" or "Bullet" or "AtkParam_Pc" && dsr.Params.TryGetValue(Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')), out var p))
+                if (Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')) is "EquipParamGoods" or "EquipParamWeapon" or "SpEffectParam" or "Bullet" or "AtkParam_Pc" or "ItemLotParam" && dsr.Params.TryGetValue(Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')), out var p))
                     f.Bytes = p.Write();
             AtomicFile.Save(paramPath, t => bnd.Write(t));
             msg.Write(msgPath);
+            // the award event: out\dsr\event\common.emevd.dcx, rebuilt from the install's stock file (read only)
+            string evOut = DsrWeapons.OutDsr("event", "common.emevd.dcx");
+            if (!Ammo && (lots.Made.Count > 0 || File.Exists(evOut)))
+            {
+                if (File.Exists(evOut)) File.Copy(evOut, Path.Combine(backup, "common.emevd.dcx"));
+                Console.WriteLine(GoodsAward.Dsr(Program.Paths.GetValueOrDefault("dsr-common", Path.Combine(Ds1ToDs3.Ds3From1.Dsr, "event", "common.emevd.dcx")), evOut, lots.Made));
+            }
         }
 
         if (lines.Any(l => l.To == "ds3"))
@@ -87,9 +112,18 @@ public static class GoodsPorts
             foreach (string m in msgs.Where(m => File.Exists(Path.Combine(build, "msg", "engus", m)))) File.Copy(Path.Combine(build, "msg", "engus", m), Path.Combine(backup, "msg", "engus", m));
             var reg = new Ds1ToDs3.Ds3Regulation(Path.Combine(build, "Data0.bdt"));
             var put = new List<(int Fmg, int Id, string Text)>();
+            // award goods: lot cloned from vanilla 4500 (Forked Pale Tongue's Pale Tongue lot: goods, getItemFlagId -1)
+            var lots = new Lots(reg["ItemLotParam"], 4500, "ItemLotId1", "LotItemNum1", Ds3Lot, id => ds3Text.GetDs3(10, id), []);
             failed += Port(lines.Where(l => l.To == "ds3"), reg[Ammo ? "EquipParamWeapon" : "EquipParamGoods"], reg["SpEffectParam"], "refId_default", Ds3Sp, Text, (fmg, id, t) => put.Add((fmg, id, t)), log,
-                new Shots(reg["Bullet"], reg["AtkParam_Pc"], Ds3Sp, "hitBulletId", "atkBullet_Id"));
-            reg.Save(Ammo ? "EquipParamWeapon" : "EquipParamGoods", "SpEffectParam", "Bullet", "AtkParam_Pc");
+                new Shots(reg["Bullet"], reg["AtkParam_Pc"], Ds3Sp, "hitBulletId", "atkBullet_Id"), Ammo ? null : lots);
+            reg.Save(Ammo ? "EquipParamWeapon" : "EquipParamGoods", "SpEffectParam", "Bullet", "AtkParam_Pc", "ItemLotParam");
+            // the award event: BUILD\event\common.emevd.dcx, rebuilt from Bonfire's extracted stock data\ds3\event\common.emevd.dcx
+            string evOut = Path.Combine(build, "event", "common.emevd.dcx");
+            if (!Ammo && (lots.Made.Count > 0 || File.Exists(evOut)))
+            {
+                if (File.Exists(evOut)) File.Copy(evOut, Path.Combine(backup, "common.emevd.dcx"));
+                Console.WriteLine(GoodsAward.Ds3(Program.Paths.GetValueOrDefault("ds3-common", Path.Combine(Program.Paths["data"], "ds3", "event", "common.emevd.dcx")), evOut, lots.Made));
+            }
             foreach (string m in msgs)
             {
                 string path = Path.Combine(build, "msg", "engus", m);
@@ -116,7 +150,7 @@ public static class GoodsPorts
         return failed > 0 ? 2 : 0;
     }
 
-    static int Port(IEnumerable<Line> lines, PARAM goods, PARAM sp, string refField, Func<int, int> spId, Func<Line, int, string> text, Action<int, int, string> setText, List<string> log, Shots? shots = null)
+    static int Port(IEnumerable<Line> lines, PARAM goods, PARAM sp, string refField, Func<int, int> spId, Func<Line, int, string> text, Action<int, int, string> setText, List<string> log, Shots? shots = null, Lots? lots = null)
     {
         int failed = 0;
         foreach (var l in lines)
@@ -130,6 +164,23 @@ public static class GoodsPorts
             if (spRef && tSp == null) { log.Add(Log("FAILED", $"template SpEffect {I(tG, refField)} missing")); failed++; continue; }
             if (goods[l.ToId] is { } g0 && g0.Name?.StartsWith("GearPort goods") != true || spRef && sp[sid] is { } s0 && s0.Name?.StartsWith("GearPort goods") != true)
             { log.Add(Log("FAILED", $"id {l.ToId} or SpEffect {sid} is taken by a row that is not GearPort's")); failed++; continue; }
+            var award = l.Award;
+            PARAM.Row? lotRow = null;
+            if (award is { } aw)
+            {
+                int lotId = lots?.Id(l.ToId) ?? 0;
+                if (lots == null) { log.Add(Log("FAILED", "award: not for this kind of port")); failed++; continue; }
+                if (!spRef) { log.Add(Log("FAILED", $"award: template {l.Template} is not a SpEffect item (refCategory 2)")); failed++; continue; }
+                if (lots.Lot[lotId] is { } l0 && l0.Name?.StartsWith("GearPort goods") != true) { log.Add(Log("FAILED", $"award: lot {lotId} is taken by a row that is not GearPort's")); failed++; continue; }
+                if (lots.Lot[lots.Template] is not { } tl) { log.Add(Log("FAILED", $"award: template lot {lots.Template} missing")); failed++; continue; }
+                if (goods[aw.Goods] == null || lots.GoodsName(aw.Goods) == "") { log.Add(Log("FAILED", $"award: goods {aw.Goods} is not in this game")); failed++; continue; }
+                lots.Lot.Rows.RemoveAll(r => r.ID == lotId);
+                lotRow = Clone(lots.Lot, tl, lotId, $"GearPort goods {l.Name} award");
+                Set(lotRow, lots.ItemField, aw.Goods);
+                Set(lotRow, lots.NumField, aw.Num);
+            }
+            // an award row rebuilt over GearPort's own keeps the icon and sort a later step gave it (port-dsr-icons)
+            (int Icon, int Sort)? keep = award != null && goods[l.ToId] is { } old ? (I(old, "iconId"), I(old, "sortId")) : null;
             goods.Rows.RemoveAll(r => r.ID == l.ToId);
             if (spRef) sp.Rows.RemoveAll(r => r.ID == sid);
             var g = Clone(goods, tG, l.ToId, $"GearPort goods {l.Name}");
@@ -144,7 +195,7 @@ public static class GoodsPorts
                 Set(g, refField, shots.Id(l.ToId));
             }
             var notes = new List<string> { $"template {l.Template}" + (spRef ? "" : b != null ? $" (own bullets {shots!.Id(l.ToId)}+)" : " (bullet/none: template's effect kept)") };
-            foreach (var kv in sets)
+            foreach (var kv in sets.Where(kv => !kv[0].StartsWith("award:")))
             {
                 var (row, field) = kv[0][..2] switch
                 {
@@ -154,6 +205,14 @@ public static class GoodsPorts
                 if (row == null) { notes.Add($"{kv[0]}: no row to set (template is not a SpEffect / bullet item)"); continue; }
                 if (!Has(row, field)) { notes.Add($"field {field} not in this game: skipped"); continue; }
                 Set(row, field, double.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture));
+            }
+            if (keep is { } k) { Set(g, "iconId", k.Icon); Set(g, "sortId", k.Sort); }
+            if (lotRow != null)
+            {
+                lots!.Lot.Rows.Add(lotRow);
+                lots.Lot.Rows = lots.Lot.Rows.OrderBy(r => r.ID).ToList();
+                lots.Made.Add(new GoodsAward.Award(l.ToId, lotRow.ID, sid));
+                notes.Add($"award: lot {lotRow.ID} = goods {award!.Value.Goods} {lots.GoodsName(award.Value.Goods)} x{award.Value.Num}" + (keep != null ? "; icon/sort kept" : ""));
             }
             goods.Rows.Add(g);
             goods.Rows = goods.Rows.OrderBy(r => r.ID).ToList();
@@ -165,6 +224,8 @@ public static class GoodsPorts
                 // an inert carry (why starts "No effect in GAME: ...") says so in its long description, as ring ports do (2026-11-16)
                 if (fmg == Fmgs[2] && l.Why.StartsWith("No effect in", StringComparison.OrdinalIgnoreCase))
                     t = (t.TrimEnd() + "\n\n" + l.Why.Split(". ")[0].TrimEnd('.') + ".").TrimStart('\n');
+                if (fmg == Fmgs[2] && award is { } a2)
+                    t = (t.TrimEnd() + "\n\nUse to receive: " + lots!.GoodsName(a2.Goods) + (a2.Num > 1 ? $" x{a2.Num}" : "") + ".").TrimStart('\n');
                 if (t != "") setText(fmg, l.ToId, t);
                 else notes.Add($"no source text in FMG {fmg}");
             }

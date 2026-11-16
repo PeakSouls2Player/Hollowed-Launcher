@@ -240,24 +240,24 @@ mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	dsr	1338	380		No effect in DSR: 
 mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	ds3	1397	380		No effect in DS3: online multiplayer items stay offline in the Collection.
 upgrade.fire-seed	Fire Seed	ds2	60538000	dsr	1339	380		No effect in DSR: DS1 pyromancy flames are reinforced with souls by the pyromancy trainers.
 upgrade.fire-seed	Fire Seed	ds2	60538000	ds3	1398	380		No effect in DS3: DS3 pyromancy flames are not reinforced.
-infuse.magic	Crystal Gem	ds3	1130	dsr	1340	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Enchanted (Enchanted Ember).
-infuse.lightning	Lightning Gem	ds3	1170	dsr	1341	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Lightning (Crystal Ember path, Twinkling Titanite).
-infuse.fire	Fire Gem	ds3	1150	dsr	1342	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Fire (Large Flame Ember).
-infuse.dark	Dark Gem	ds3	1190	dsr	1343	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Occult (Dark Ember).
-infuse.poison	Poison Gem	ds3	1200	dsr	1344	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no poison infusion.
-infuse.bleed	Blood Gem	ds3	1210	dsr	1345	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no bleed infusion.
-infuse.raw	Raw Gem	ds3	1220	dsr	1346	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Raw (Large Ember).
-infuse.reset	Shriving Stone	ds3	1250	dsr	1347	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 infusions cannot be removed.
-infuse.enchanted	Magic Stone	ds2	61140000	dsr	1348	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Enchanted (Enchanted Ember).
-infuse.enchanted	Magic Stone	ds2	61140000	ds3	1399	380		No effect in DS3: DS3 infuses with its own smith materials, not this item; closest DS3 route: Crystal (Crystal Gem).
-infuse.mundane	Hollow Gem	ds3	1240	dsr	1349	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Hollow/Mundane infusion.
-infuse.heavy	Heavy Gem	ds3	1100	dsr	1350	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Heavy infusion.
-infuse.sharp	Sharp Gem	ds3	1110	dsr	1351	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Sharp infusion.
-infuse.refined	Refined Gem	ds3	1120	dsr	1352	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Refined infusion.
-infuse.simple	Simple Gem	ds3	1140	dsr	1353	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Simple infusion.
-infuse.chaos	Chaos Gem	ds3	1160	dsr	1354	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Chaos (Chaos Flame Ember).
-infuse.deep	Deep Gem	ds3	1180	dsr	1355	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Occult (Dark Ember).
-infuse.blessed	Blessed Gem	ds3	1230	dsr	1356	380		No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Divine (Divine Ember).
+infuse.magic	Crystal Gem	ds3	1130	dsr	1340	274	award:807;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Enchanted Ember: DS3 Crystal is INT-scaled magic; DS1's INT-scaled magic path is Enchanted (Enchanted Ember, from Magic +5).
+infuse.lightning	Lightning Gem	ds3	1170	dsr	1341	274	award:1030;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Titanite Chunk: DS1 has no lightning ember; its Lightning path is reinforced with Titanite Chunks (Titanite Chunk text: crystal, lightning weapons to +4).
+infuse.fire	Fire Gem	ds3	1150	dsr	1342	274	award:812;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Flame Ember: DS1's Fire path (fire weapons to +10).
+infuse.dark	Dark Gem	ds3	1190	dsr	1343	274	award:810;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Dark Ember: DS1's dark path is Occult (Dark Ember, from Divine +5).
+infuse.poison	Poison Gem	ds3	1200	dsr	1344	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 has no poison infusion; the standard path (Large Ember, +10) keeps the weapon's physical base.
+infuse.bleed	Blood Gem	ds3	1210	dsr	1345	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 has no bleed infusion; the standard path (Large Ember, +10) keeps the weapon's physical base.
+infuse.raw	Raw Gem	ds3	1220	dsr	1346	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 Raw is ascended with the Large Ember (its text: +5 standard weapon to raw).
+infuse.reset	Shriving Stone	ds3	1250	dsr	1347	274	award:1010;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Titanite Shard: DS1 infusions cannot be removed; a standard-path reinforcement material instead (+6 to +10).
+infuse.enchanted	Magic Stone	ds2	61140000	dsr	1348	274	award:807;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Enchanted Ember: DS2 Enchanted is DS1 Enchanted (Enchanted Ember).
+infuse.enchanted	Magic Stone	ds2	61140000	ds3	1399	368	award:1130	Use to receive: Crystal Gem: DS2 Enchanted (INT-scaled magic) is DS3 Crystal.
+infuse.mundane	Hollow Gem	ds3	1240	dsr	1349	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 has no Hollow infusion (or luck stat); the standard path (Large Ember, +10).
+infuse.heavy	Heavy Gem	ds3	1100	dsr	1350	274	award:801;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Very Large Ember: DS1 has no Heavy infusion; its STR scaling grows on the standard path (Very Large Ember, +15).
+infuse.sharp	Sharp Gem	ds3	1110	dsr	1351	274	award:801;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Very Large Ember: DS1 has no Sharp infusion; its DEX scaling grows on the standard path (Very Large Ember, +15).
+infuse.refined	Refined Gem	ds3	1120	dsr	1352	274	award:801;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Very Large Ember: DS1 has no Refined infusion; its STR/DEX scaling grows on the standard path (Very Large Ember, +15).
+infuse.simple	Simple Gem	ds3	1140	dsr	1353	274	award:806;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Magic Ember: DS3 Simple trades scaling for flat magic damage, as DS1's Magic path does (Large Magic Ember, +10).
+infuse.chaos	Chaos Gem	ds3	1160	dsr	1354	274	award:813;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Chaos Flame Ember: DS1's Chaos path (from Fire +5).
+infuse.deep	Deep Gem	ds3	1180	dsr	1355	274	award:810;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Dark Ember: DS1's dark path is Occult (Dark Ember).
+infuse.blessed	Blessed Gem	ds3	1230	dsr	1356	274	award:808;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Divine Ember: DS3 Blessed is faith-scaled; DS1's faith path is Divine (Divine Ember, from +5 standard).
 soul.50	Fading Soul	ds3	400	dsr	1357	400	sp.soul=50	Use for 50 souls, its DS3 value.
 soul.500	Soul of a Proud Paladin	ds3	411	dsr	1358	400	sp.soul=500	Use for 500 souls, its DS3 value.
 soul.2500	Large Soul of an Intrepid Hero	ds3	414	dsr	1359	400	sp.soul=2500	Use for 2500 souls, its DS3 value.
