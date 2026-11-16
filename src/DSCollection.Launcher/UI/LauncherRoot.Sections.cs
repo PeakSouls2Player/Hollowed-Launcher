@@ -22,7 +22,7 @@ public partial class LauncherRoot
         _home.SectionRequested += OpenSection;
         _home.BonfiresRequested += () => GoToPage("Bonfires");
         _home.MenuMoved += () => _audio.Move();
-        _home.ModalChanged += on => _nav.Dim(on);
+        _home.ModalChanged += on => { _nav.Dim(on); _prompts.Dim(on); };
         // A page that changes its own view (a wiki link opening from the lore, DSC_JOURNEY_VIEW): the lit tab follows.
         foreach (var page in _pages)
             if (page is ISectionViews views)
