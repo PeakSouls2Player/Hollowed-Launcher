@@ -139,6 +139,8 @@ public partial class InventoryScreen : Control
             ? "Each of the three games keeps its own characters. Shown as their saves hold them; nothing here changes them."
             : "One character shared across all three games. Changes here travel with it.");
         _gameRow.Visible = classic;
+        // Its holder too: an empty holder kept 18 px at the top that the note at the foot of the column needs.
+        if (_gameRow.GetParent() is Control holder) holder.Visible = classic;
         _gameRow.Select(_classicGame);
         _gameRow.SetAccent(ModeStyle.Of(_mode));
         _otherSave.Visible = !classic;
@@ -253,10 +255,16 @@ public partial class InventoryScreen : Control
         _slotItem.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         col.AddChild(_slotItem);
         _status = Ui.Label("", "DimLabel");  // a sentence, not a heading: no capitals and tracking
-        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        // One quiet line inside the page; a longer note ends in an ellipsis and reads in full under the pointer.
+        _status.ClipText = true;
+        _status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _status.MouseFilter = MouseFilterEnum.Stop;
+        _status.AddThemeFontOverride("font", LauncherTheme.SerifItalic);
         _status.CustomMinimumSize = new Vector2(460, 0);
-        col.AddChild(Ui.Margin(_status, 0, 6, 0, 0));
-        return Ui.Margin(col, 48, 12, 12, 14);
+        _status.SizeFlagsHorizontal = SizeFlags.Fill;
+        col.AddChild(Ui.Margin(_status, 0, 0, 0, 0));
+        SetStatus("");
+        return Ui.Margin(col, 48, 12, 12, 22);
     }
 
     Control BuildCenter()
@@ -1171,7 +1179,25 @@ public partial class InventoryScreen : Control
         finally { _launching = false; }
     }
 
-    void SetStatus(string text) => _status.Text = text;
+    // DSC_EQUIP_NOTE=<text> (screenshots): that note instead, to check a long one stays inside the page.
+    void SetStatus(string text)
+    {
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_EQUIP_NOTE") is { Length: > 0 } forced) text = forced;
+        // Several notes read as one line here; each on its own line under the pointer.
+        _status.Text = text.ReplaceLineEndings("  ·  ");
+        _status.TooltipText = text;
+    }
+
+    /// <summary>
+    /// Over a running game the figure stands on that game's body (Dark Souls II's over DS2), as the player sees it there;
+    /// the save read stays the same, and LT / RT still switch the body. Classic Mode shows each game's own character.
+    /// </summary>
+    public void ShowBodyOf(Game game)
+    {
+        if (_mode == PlayMode.Classic || !_presentation.TryGetValue(game, out var button) || _view.Presentation == game) return;
+        foreach (var (g, b) in _presentation) b.SetPressedNoSignal(g == game);
+        SetPresentation(game);
+    }
 
     /// <summary>The line under the character picker (also the status line); it fades after 12 s.</summary>
     void ShowPickNote(string text)
