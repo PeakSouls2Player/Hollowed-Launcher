@@ -11,7 +11,7 @@ namespace DSCollection.Launcher.UI.Journey;
 /// (Overview), every session, kill and bonfire in order (Timeline), and the cross-game Achievements. Everything comes
 /// from <see cref="JourneyBook"/>, which the shell feeds each time it reads the saves. Typographic, like the Bosses page.
 /// </summary>
-public partial class JourneyPage : Control
+public partial class JourneyPage : Control, ISectionViews
 {
     readonly Roster _roster;
     readonly JourneyBook _book;
@@ -20,14 +20,21 @@ public partial class JourneyPage : Control
     Game? _timelineWorld;
     /// <summary>The world shown, or null for the whole trilogy.</summary>
     Game? _world;
-    readonly Dictionary<View, Button> _tabs = new();
-    readonly Dictionary<Game, Button> _worldTabs = new();
-    Button _trilogyTab = null!;
+    WorldSwitch _worldSwitch = null!;
+
+    public int SectionView => (int)_view;
+    public void ShowSectionView(int view)
+    {
+        if (!Enum.IsDefined((View)view) || _view == (View)view) return;
+        _view = (View)view;
+        Rebuild();
+    }
+    public event Action? SectionViewChanged;
 
     /// <summary>The player picked a world here (the shell follows it, like the other pages).</summary>
     public event Action<Game>? WorldFocused;
     Label _who = null!, _since = null!;
-    HBoxContainer _strip = null!;
+    GridContainer _strip = null!;
     VBoxContainer _body = null!;
     ScrollContainer _scroll = null!;
     bool _dirty;
@@ -48,24 +55,14 @@ public partial class JourneyPage : Control
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
-        // Which world, like the Bosses page's switcher, plus the whole trilogy.
-        var worlds = Ui.HBox(28);
-        var worldGroup = new ButtonGroup();
-        Button WorldTab(string text, Game? g)
-        {
-            var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { SetWorld(g); if (g is { } gg) WorldFocused?.Invoke(gg); };
-            if (g is { } emblem) GameEmblem.OnButton(b, emblem, 20, dimIdle: true);
-            worlds.AddChild(b);
-            return b;
-        }
-        _trilogyTab = WorldTab("THE TRILOGY", null);
-        foreach (var style in WorldStyle.All) _worldTabs[style.Game] = WorldTab(style.Title, style.Game);
-        col.AddChild(worlds);
+        // Which world: the shared world switch (LT / RT), led by the whole trilogy. The page's own views (Overview,
+        // Timeline, Achievements) are tabs of the section's header (ISectionViews), beside Gallery.
+        _worldSwitch = new WorldSwitch("The Trilogy");
+        _worldSwitch.WorldChosen += g => { SetWorld(g); if (g is { } gg) WorldFocused?.Invoke(gg); };
+        col.AddChild(_worldSwitch);
 
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
-        titles.AddChild(Ui.Label("THE JOURNEY", "Caption"));
         _who = Ui.Label("", "TitleLabel");
         titles.AddChild(_who);
         _since = Ui.Label("", "ItalicLabel");
@@ -74,20 +71,12 @@ public partial class JourneyPage : Control
         head.AddChild(Ui.Spacer());
         col.AddChild(head);
 
-        _strip = Ui.HBox(14);
+        // The figures as the games' Status screen sets them: a name, its value, a thin rule; three to a line.
+        _strip = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _strip.AddThemeConstantOverride("h_separation", 56);
+        _strip.AddThemeConstantOverride("v_separation", 6);
         col.AddChild(_strip);
 
-        var tabs = Ui.HBox(28);
-        var group = new ButtonGroup();
-        foreach (var v in Enum.GetValues<View>())
-        {
-            var view = v;
-            var b = new Button { Text = v.ToString().ToUpperInvariant(), ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { _view = view; Rebuild(); };
-            _tabs[v] = b;
-            tabs.AddChild(b);
-        }
-        col.AddChild(tabs);
         col.AddChild(Ui.Rule(1400));
 
         _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -104,7 +93,7 @@ public partial class JourneyPage : Control
             _pinnedWorld = true;
             _world = Achievements.GameOf(w);
         }
-        _tabs[_view].SetPressedNoSignal(true);
+        SectionViewChanged?.Invoke();
         PressWorldTab();
         _book.Changed += MarkDirty;
         _roster.Changed += MarkDirty;
@@ -142,12 +131,8 @@ public partial class JourneyPage : Control
 
     void PressWorldTab()
     {
-        if (_trilogyTab == null) return;
-        if (_world is { } g && _worldTabs.TryGetValue(g, out var b)) b.SetPressedNoSignal(true);
-        else _trilogyTab.SetPressedNoSignal(true);
-        // In one world the first tab is its progress and the achievements are the game's own.
-        _tabs[View.Overview].Text = _world == null ? "OVERVIEW" : "PROGRESS";
-        _tabs[View.Achievements].Text = _world == null ? "ACHIEVEMENTS" : "STEAM ACHIEVEMENTS";
+        if (_worldSwitch == null) return;
+        _worldSwitch.SelectWorld(_world);
     }
 
     void Rebuild()
@@ -314,7 +299,7 @@ public partial class JourneyPage : Control
     {
         var row = Ui.HBox(10);
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, have == of ? LauncherTheme.Accent : new Color(colour, 0.6f)), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        var name = Ui.Label(area.ToUpperInvariant(), "Caption");
+        var name = Ui.Label(area, "Caption");
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         if (have == of) name.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         row.AddChild(name);
@@ -337,7 +322,7 @@ public partial class JourneyPage : Control
             c.AddThemeFontSizeOverride("font_size", 10);
             row.AddChild(c);
         }
-        var mark = Ui.Label(done ? "FELLED" : "", "Caption", HorizontalAlignment.Right);
+        var mark = Ui.Label(done ? "Felled" : "", "Caption", HorizontalAlignment.Right);
         mark.CustomMinimumSize = new Vector2(64, 0);
         mark.AddThemeFontSizeOverride("font_size", 10);
         mark.AddThemeColorOverride("font_color", LauncherTheme.Accent);
@@ -401,7 +386,7 @@ public partial class JourneyPage : Control
         switch (s.Status)
         {
             case SteamStatus.Earned:
-                col.AddChild(Ui.Label(s.EarnedAt is { } at ? $"EARNED · RECORDED {at.LocalDateTime:d MMM yyyy}".ToUpperInvariant() : "EARNED", "Caption"));
+                col.AddChild(Ui.Label(s.EarnedAt is { } at ? $"EARNED · RECORDED {at.LocalDateTime:d MMM yyyy}" : "EARNED", "Caption"));
                 break;
             case SteamStatus.Possible:
                 col.AddChild(Ui.Label("AN ENDING WAS REACHED · THE SAVE DOES NOT SAY WHICH", "Caption"));
@@ -445,7 +430,7 @@ public partial class JourneyPage : Control
         foreach (var style in WorldStyle.All)
         {
             rhythmHead.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, Tint(style.Game)), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-            rhythmHead.AddChild(Ui.Label(style.Realm.ToUpperInvariant(), "Caption"));
+            rhythmHead.AddChild(Ui.Label(style.Realm, "Caption"));
         }
         rhythm.AddChild(rhythmHead);
         rhythm.AddChild(new PlayChart { Days = days, CustomMinimumSize = new Vector2(0, 150), SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -538,7 +523,7 @@ public partial class JourneyPage : Control
         top.AddChild(Ui.Label(valueText, "ValueLabel", HorizontalAlignment.Right));
         row.AddChild(top);
         row.AddChild(new Bar { Share = share, Colour = colour, CustomMinimumSize = new Vector2(0, 4), SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        var c = plainCaption ? Ui.Label(caption, "DimLabel") : Ui.Label(caption.ToUpperInvariant(), "Caption");
+        var c = plainCaption ? Ui.Label(caption, "DimLabel") : Ui.Label(caption, "Caption");
         if (!plainCaption) c.AddThemeFontSizeOverride("font_size", 10);
         c.ClipText = true;
         c.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -560,7 +545,7 @@ public partial class JourneyPage : Control
             filters.AddChild(b);
         }
         Filter("ALL WORLDS", null);
-        foreach (var s in WorldStyle.All) Filter(s.Realm.ToUpperInvariant(), s.Game);
+        foreach (var s in WorldStyle.All) Filter(s.Realm, s.Game);
 
         if (_world == null) _body.AddChild(filters);
         var events = _book.Timeline(_world ?? _timelineWorld);
@@ -577,7 +562,7 @@ public partial class JourneyPage : Control
             if (day != local.Date)
             {
                 day = local.Date;
-                _body.AddChild(Ui.Label(local.ToString("dddd d MMMM yyyy").ToUpperInvariant(), "Caption"));
+                _body.AddChild(Ui.Label(local.ToString("dddd d MMMM yyyy"), "Caption"));
                 list = Ui.VBox(6);
                 _body.AddChild(list);
             }
@@ -595,7 +580,7 @@ public partial class JourneyPage : Control
         var colour = e.Game is { } g ? Tint(g) : LauncherTheme.Accent;
         bool major = e.Kind is JourneyEventKind.Boss or JourneyEventKind.Achievement or JourneyEventKind.NewGamePlus;
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(major ? 12 : 8, major ? LauncherTheme.Accent : new Color(colour, 0.7f)), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(14, 0) });
-        var realm = Ui.Label(e.Game is { } gg ? WorldStyle.For(gg).Realm.ToUpperInvariant() : "", "Caption");
+        var realm = Ui.Label(e.Game is { } gg ? WorldStyle.For(gg).Realm : "", "Caption");
         realm.CustomMinimumSize = new Vector2(104, 0);
         realm.AddThemeFontSizeOverride("font_size", 10);
         realm.AddThemeColorOverride("font_color", colour.Lerp(LauncherTheme.TextDim, 0.4f));
@@ -657,7 +642,7 @@ public partial class JourneyPage : Control
         col.AddChild(desc);
         if (a.Unlocked)
         {
-            col.AddChild(Ui.Label($"EARNED {a.UnlockedAt!.Value.LocalDateTime:d MMM yyyy}".ToUpperInvariant(), "Caption"));
+            col.AddChild(Ui.Label($"Earned {a.UnlockedAt!.Value.LocalDateTime:d MMM yyyy}", "Caption"));
         }
         else
         {
@@ -676,15 +661,22 @@ public partial class JourneyPage : Control
 
     static Control Stat(string caption, string value, string? tooltip = null)
     {
-        var card = new PanelContainer { ThemeTypeVariation = "CardDim", SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip ?? "" };
-        var col = Ui.VBox(0);
-        card.AddChild(col);
-        col.AddChild(Ui.Label(caption, "Caption"));
-        var v = Ui.Label(value, "HeaderMedium");
-        v.AddThemeFontSizeOverride("font_size", 28);
+        var col = Ui.VBox(2);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.TooltipText = tooltip ?? "";
+        col.MouseFilter = MouseFilterEnum.Stop;
+        var row = Ui.HBox(12);
+        var name = Ui.Label(MenuType.Mixed(caption), "BodyLabel");
+        name.AddThemeColorOverride("font_color", LauncherTheme.Text);
+        row.AddChild(name);
+        row.AddChild(Ui.Spacer());
+        var v = Ui.Label(value, "HeaderMedium", HorizontalAlignment.Right);
+        v.AddThemeFontSizeOverride("font_size", 22);
         v.AddThemeColorOverride("font_color", LauncherTheme.Bone);
-        col.AddChild(v);
-        return card;
+        row.AddChild(v);
+        col.AddChild(row);
+        col.AddChild(new ColorRect { Color = new Color(LauncherTheme.Accent, 0.22f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        return col;
     }
 
     /// <summary>One colour per world that stays apart in charts (the backdrop glows are all firelight orange).</summary>

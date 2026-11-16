@@ -476,7 +476,7 @@ public partial class AtlasView : Control
         {
             const string note = "RAISING THE MAP";
             var noteSize = LauncherTheme.Display.GetStringSize(note, fontSize: 12);
-            DrawString(LauncherTheme.Display, new Vector2(Size.X - noteSize.X - 16, Size.Y - 14), note, fontSize: 12, modulate: new Color(LauncherTheme.Accent, 0.55f + 0.3f * Mathf.Sin(_time * 3f)));
+            DrawString(LauncherTheme.Display, new Vector2(Size.X - noteSize.X - 16, Size.Y - 14), note, fontSize: 15, modulate: new Color(LauncherTheme.Accent, 0.55f + 0.3f * Mathf.Sin(_time * 3f)));
         }
 
         // Bonfires.
@@ -508,7 +508,7 @@ public partial class AtlasView : Control
             {
                 var c = LabelPoint(m);
                 if (!view.HasPoint(c)) continue;
-                string text = m.Name.ToUpperInvariant();
+                string text = m.Name;
                 if (LabelNote?.Invoke(m) is { Length: > 0 } note) text += "  ·  " + note;
                 var sz = font.GetStringSize(text, fontSize: size);
                 var box = new Rect2(c - new Vector2(sz.X / 2, sz.Y * 0.8f), sz).Grow(4);
@@ -536,7 +536,7 @@ public partial class AtlasView : Control
         float metres = NiceLength(140 / _zoom);
         var origin = new Vector2(16, Size.Y - 18);
         DrawLine(origin, origin + new Vector2(metres * _zoom, 0), LauncherTheme.Accent, 2);
-        DrawString(LauncherTheme.Display, origin + new Vector2(0, -6), metres >= 1000 ? $"{metres / 1000:0.#} KM" : $"{metres:0} M", fontSize: 11, modulate: LauncherTheme.Accent);
+        DrawString(LauncherTheme.Display, origin + new Vector2(0, -6), metres >= 1000 ? $"{metres / 1000:0.#} km" : $"{metres:0} m", fontSize: 14, modulate: LauncherTheme.Accent);
     }
 
     /// <summary>The player's map drawn again with a ceiling just above their head, in a square around them.</summary>

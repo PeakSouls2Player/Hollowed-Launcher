@@ -27,7 +27,6 @@ public partial class BonfiresPage : Control
         public string Name => Bonfire?.Bonfire.Name ?? Area?.Area ?? WorldStyle.For(Game).Realm;
     }
 
-    const Game AllWorlds = (Game)(-1);
 
     readonly Roster _roster;
     readonly LauncherSettings _settings;
@@ -37,7 +36,7 @@ public partial class BonfiresPage : Control
     static readonly string? ShotBonfire = System.Environment.GetEnvironmentVariable("DSC_BONFIRE");
 
     // Ledger (left).
-    readonly Dictionary<Game, Button> _worldTabs = new();
+    WorldSwitch _worldSwitch = null!;
     Button _chipLit = null!, _chipAll = null!;
     Label _tally = null!, _tierNumeral = null!, _who = null!;
     ProgressBar _progress = null!;
@@ -83,7 +82,7 @@ public partial class BonfiresPage : Control
     /// <summary>SetPressedNoSignal does not release the group's other buttons, so each tab is set.</summary>
     void MarkWorldTab()
     {
-        foreach (var (g, tab) in _worldTabs) tab.SetPressedNoSignal(g == (_game ?? AllWorlds));
+        _worldSwitch?.SelectWorld(_game);
     }
 
     public override void _Ready()
@@ -130,16 +129,11 @@ public partial class BonfiresPage : Control
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         col.SizeFlagsStretchRatio = 0.72f;
 
-        var tabs = Ui.HBox(26);
-        var group = new ButtonGroup();
-        foreach (var (label, game) in new (string, Game?)[] { ("All worlds", null), ("Lordran", Game.Dsr), ("Drangleic", Game.Ds2), ("Lothric", Game.Ds3) })
-        {
-            var b = new Button { Text = label, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = game == _game, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => PickWorld(game);
-            _worldTabs[game ?? AllWorlds] = b;
-            tabs.AddChild(b);
-        }
-        col.AddChild(tabs);
+        // The world switch every page shares (LT / RT), led by all worlds.
+        _worldSwitch = new WorldSwitch("All worlds");
+        _worldSwitch.WorldChosen += PickWorld;
+        _worldSwitch.SelectWorld(_game);
+        col.AddChild(_worldSwitch);
 
         var head = Ui.HBox(24);
         var titles = Ui.VBox(0);
@@ -168,8 +162,8 @@ public partial class BonfiresPage : Control
 
         var chips = Ui.HBox(6);
         var chipGroup = new ButtonGroup();
-        _chipLit = Chip("KINDLED", chipGroup, true);
-        _chipAll = Chip("ALL BONFIRES", chipGroup, false);
+        _chipLit = Chip("Kindled", chipGroup, true);
+        _chipAll = Chip("All bonfires", chipGroup, false);
         chips.AddChild(_chipLit);
         chips.AddChild(_chipAll);
         col.AddChild(chips);
@@ -187,16 +181,7 @@ public partial class BonfiresPage : Control
     Button Chip(string text, ButtonGroup group, bool litOnly)
     {
         var chip = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _litOnly == litOnly, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None };
-        chip.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        chip.AddThemeFontSizeOverride("font_size", 11);
-        chip.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
-        chip.AddThemeColorOverride("font_hover_color", LauncherTheme.Text);
-        chip.AddThemeColorOverride("font_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeColorOverride("font_hover_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.Border, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.04f), LauncherTheme.AccentDim, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("pressed", LauncherTheme.Box(new Color(0.2f, 0.15f, 0.08f, 0.85f), LauncherTheme.Accent, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover_pressed", LauncherTheme.Box(new Color(0.24f, 0.17f, 0.09f, 0.9f), LauncherTheme.Accent, 1, 10, 7));
+        ViewSwitch.StyleChip(chip);
         chip.Pressed += () => SetLitOnly(litOnly);
         return chip;
     }
@@ -315,7 +300,7 @@ public partial class BonfiresPage : Control
     Control TierDivider(int tier, bool yours)
     {
         var box = Ui.HBox(12);
-        var name = Ui.Label($"TIER {TierStyle.Numeral(tier)}", "Caption");
+        var name = Ui.Label($"Tier {TierStyle.Numeral(tier)}", "Caption");
         name.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
         name.AddThemeFontSizeOverride("font_size", 13);
         name.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(tier)));
@@ -340,7 +325,7 @@ public partial class BonfiresPage : Control
         var line = Ui.HBox(10);
         line.CustomMinimumSize = new Vector2(0, 30);
         var margin = Ui.Margin(line, 14, 6, 14, 0);
-        var name = Ui.Label(area.Area.ToUpperInvariant(), "Caption");
+        var name = Ui.Label(area.Area, "Caption");
         name.AddThemeFontSizeOverride("font_size", 11);
         name.AddThemeColorOverride("font_color", area.LitCount > 0 ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.8f));
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -348,7 +333,7 @@ public partial class BonfiresPage : Control
         line.AddChild(name);
         if (_game == null)
         {
-            var realm = Ui.Label(WorldStyle.For(area.Game).Realm.ToUpperInvariant(), "Caption");
+            var realm = Ui.Label(WorldStyle.For(area.Game).Realm, "Caption");
             realm.AddThemeFontSizeOverride("font_size", 10);
             realm.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
             line.AddChild(realm);
@@ -548,7 +533,7 @@ public partial class BonfiresPage : Control
         text.AddChild(_showNote);
         facts.AddChild(text);
 
-        _travel = new Button { Text = "TRAVEL", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(240, 60), SizeFlagsVertical = SizeFlags.ShrinkBegin, FocusMode = FocusModeEnum.None };
+        _travel = new Button { Text = "Travel", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(240, 60), SizeFlagsVertical = SizeFlags.ShrinkBegin, FocusMode = FocusModeEnum.None };
         _travel.Pressed += () => { if (_shown != null) Travel(_shown); };
         facts.AddChild(_travel);
         col.AddChild(facts);
@@ -562,7 +547,7 @@ public partial class BonfiresPage : Control
         _picture.Visible = false;
         _standIn.Visible = true;
         _standInName.Text = "";
-        _showRealm.Text = _game is Game g ? WorldStyle.For(g).Realm.ToUpperInvariant() : "";
+        _showRealm.Text = _game is Game g ? WorldStyle.For(g).Realm : "";
         _showName.Text = "No bonfire";
         _showArea.Text = "";
         _showTier.Text = "";
@@ -584,12 +569,12 @@ public partial class BonfiresPage : Control
         int tier = e.Area?.EffectiveTier ?? _characterTier;
         var tierColour = new Color(TierStyle.Colour(tier));
 
-        _showRealm.Text = style.Realm.ToUpperInvariant();
+        _showRealm.Text = style.Realm;
         _showName.Text = e.Name;
         _showArea.Text = e.Area?.Area ?? "";
         _showTier.Text = e.Area == null ? "" : e.Area.EffectiveTier == e.Area.AreaTier
-            ? $"TIER {TierStyle.Numeral(tier)}   ·   {Bands[tier - 1].ToUpperInvariant()}"
-            : $"TIER {TierStyle.Numeral(tier)}   ·   RAISED FROM {TierStyle.Numeral(e.Area.AreaTier)} BY DIFFICULTY";
+            ? $"Tier {TierStyle.Numeral(tier)}   ·   {Bands[tier - 1]}"
+            : $"Tier {TierStyle.Numeral(tier)}   ·   raised from {TierStyle.Numeral(e.Area.AreaTier)} by difficulty";
         _showTier.AddThemeColorOverride("font_color", tierColour);
 
         if (e.Bonfire == null)
@@ -601,19 +586,19 @@ public partial class BonfiresPage : Control
         else if (e.Lit)
         {
             _statusGem.Texture = LauncherTheme.Diamond(11, tierColour);
-            _showStatus.Text = "KINDLED";
+            _showStatus.Text = "Kindled";
             _showNote.Text = e.CanTravel ? (tier > _characterTier + 1 ? "A harder place than your tier. Tread carefully." : "") : "This bonfire cannot be travelled to yet.";
         }
         else
         {
             _statusGem.Texture = Hollow(11, new Color(LauncherTheme.TextDim, 0.6f));
-            _showStatus.Text = "NOT YET KINDLED";
+            _showStatus.Text = "Not yet kindled";
             _showNote.Text = "Find and light this bonfire in the game to travel here.";
         }
         _showStatus.AddThemeColorOverride("font_color", e.Lit ? LauncherTheme.Bone : LauncherTheme.TextDim);
         _travel.Visible = true;
         _travel.Disabled = !e.CanTravel;
-        _travel.Text = e.CanTravel ? "TRAVEL" : "UNLIT";
+        _travel.Text = e.CanTravel ? "Travel" : "UNLIT";
 
         int generation = ++_previewGeneration;
         // A sweep of the pointer over the ledger only loads the picture of the row it settles on.
@@ -640,7 +625,7 @@ public partial class BonfiresPage : Control
         sky.SetColor(0, style.SkyTop.Lerp(style.Glow, 0.14f));
         sky.SetColor(1, style.SkyBottom.Darkened(0.45f));
         _standIn.GetNode<TextureRect>("Sky").Texture = new GradientTexture2D { Gradient = sky, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 64 };
-        _standInName.Text = (e.Area?.Area ?? style.Realm).ToUpperInvariant();
+        _standInName.Text = (e.Area?.Area ?? style.Realm);
         _standInName.AddThemeColorOverride("font_color", new Color(style.Glow, 0.3f));
 
         var shipped = await ShippedPicture(e);

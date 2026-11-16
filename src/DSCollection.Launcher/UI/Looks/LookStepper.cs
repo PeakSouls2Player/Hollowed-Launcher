@@ -41,7 +41,7 @@ public partial class LookStepper : Button
         names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         names.MouseFilter = MouseFilterEnum.Ignore;
-        _name = Ui.Label(name.ToUpperInvariant(), "Caption");
+        _name = Ui.Label(name, "Caption");
         _name.MouseFilter = MouseFilterEnum.Ignore;
         names.AddChild(_name);
         _hint = Ui.Label(hint ?? "", "DimLabel");

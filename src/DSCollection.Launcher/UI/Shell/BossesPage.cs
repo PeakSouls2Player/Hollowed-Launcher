@@ -21,7 +21,7 @@ public partial class BossesPage : Control
     readonly Roster _roster;
     Game _game;
     Filter _filter = Filter.All;
-    readonly Dictionary<Game, Button> _tabs = new();
+    WorldSwitch _worldSwitch = null!;
     readonly Dictionary<Filter, Button> _filters = new();
     Label _tally = null!, _deaths = null!, _who = null!;
     ProgressBar _progress = null!;
@@ -149,17 +149,10 @@ public partial class BossesPage : Control
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         col.SizeFlagsStretchRatio = 0.82f;
 
-        var tabs = Ui.HBox(28);
-        var group = new ButtonGroup();
-        foreach (var style in WorldStyle.All)
-        {
-            var g = style.Game;
-            var b = new Button { Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { Show(g); WorldFocused?.Invoke(g); };
-            _tabs[g] = b;
-            tabs.AddChild(b);
-        }
-        col.AddChild(tabs);
+        // The world switch every page shares (LT / RT).
+        _worldSwitch = new WorldSwitch();
+        _worldSwitch.WorldChosen += g => { if (g is { } game) { Show(game); WorldFocused?.Invoke(game); } };
+        col.AddChild(_worldSwitch);
 
         var head = Ui.HBox(24);
         var titles = Ui.VBox(0);
@@ -185,7 +178,7 @@ public partial class BossesPage : Control
 
         var chips = Ui.HBox(6);
         var chipGroup = new ButtonGroup();
-        foreach (var (f, label) in new[] { (Filter.All, "ALL"), (Filter.Remaining, "REMAINING"), (Filter.Felled, "FELLED"), (Filter.Optional, "OPTIONAL"), (Filter.Dlc, "DLC") })
+        foreach (var (f, label) in new[] { (Filter.All, "ALL"), (Filter.Remaining, "REMAINING"), (Filter.Felled, "Felled"), (Filter.Optional, "OPTIONAL"), (Filter.Dlc, "DLC") })
         {
             var chip = new Button { Text = label, ToggleMode = true, ButtonGroup = chipGroup, ButtonPressed = f == _filter, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None };
             Chip(chip);
@@ -205,16 +198,7 @@ public partial class BossesPage : Control
 
     static void Chip(Button chip)
     {
-        chip.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        chip.AddThemeFontSizeOverride("font_size", 11);
-        chip.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
-        chip.AddThemeColorOverride("font_hover_color", LauncherTheme.Text);
-        chip.AddThemeColorOverride("font_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeColorOverride("font_hover_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.Border, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.04f), LauncherTheme.AccentDim, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("pressed", LauncherTheme.Box(new Color(0.2f, 0.15f, 0.08f, 0.85f), LauncherTheme.Accent, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover_pressed", LauncherTheme.Box(new Color(0.24f, 0.17f, 0.09f, 0.9f), LauncherTheme.Accent, 1, 10, 7));
+        ViewSwitch.StyleChip(chip);
     }
 
     /// <summary>Follows the world chosen on Home.</summary>
@@ -223,7 +207,7 @@ public partial class BossesPage : Control
         if (_startBoss is { } start) game = start.Game;
         if (_game != game) CloseDetail();
         _game = game;
-        if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
+        _worldSwitch?.SelectWorld(game);
         Rebuild();
         if (_startBoss is { } again && !_detail.Visible) Callable.From(() => OpenDetail(again.Boss)).CallDeferred();
     }
@@ -320,7 +304,7 @@ public partial class BossesPage : Control
         name.ClipText = true;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         text.AddChild(name);
-        var area = Ui.Label(boss.Area.ToUpperInvariant(), "Caption");
+        var area = Ui.Label(boss.Area, "Caption");
         area.AddThemeFontSizeOverride("font_size", 10);
         area.ClipText = true;
         text.AddChild(area);
@@ -386,7 +370,7 @@ public partial class BossesPage : Control
         title.AddChild(_quickStats);
         root.AddChild(title);
 
-        _readLore = new Button { Text = "READ THE LORE", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
+        _readLore = new Button { Text = "Read the lore", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         _readLore.AddThemeFontSizeOverride("font_size", 15);
         _readLore.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
         _readLore.GrowVertical = GrowDirection.Begin;
@@ -409,7 +393,7 @@ public partial class BossesPage : Control
         _shown = boss;
         Highlight();
         int generation = ++_previewGeneration;
-        _showArea.Text = boss.Area.ToUpperInvariant();
+        _showArea.Text = boss.Area;
         _showName.Text = boss.Name;
         ShowStatus(boss, Felled.Contains(boss.Id));
         _quickStats.QueueFreeChildren();
@@ -423,7 +407,7 @@ public partial class BossesPage : Control
 
     void ShowStatus(BossEntry boss, bool felled)
     {
-        _showStatus.Text = string.Join("  ·  ", new[] { felled ? "FELLED" : "NOT YET FELLED", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
+        _showStatus.Text = string.Join("  ·  ", new[] { felled ? "Felled" : "Not yet felled", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
         _showStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
     }
 
@@ -606,9 +590,9 @@ public partial class BossesPage : Control
         _detailBoss = boss;
         int generation = ++_detailGeneration;
         bool felled = Felled.Contains(boss.Id);
-        _detailArea.Text = boss.Area.ToUpperInvariant();
+        _detailArea.Text = boss.Area;
         _detailName.Text = boss.Name;
-        _detailStatus.Text = string.Join("  ·  ", new[] { felled ? "FELLED" : "NOT YET FELLED", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
+        _detailStatus.Text = string.Join("  ·  ", new[] { felled ? "Felled" : "Not yet felled", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
         _detailStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
         _detailText.QueueFreeChildren();
         _detailText.AddChild(Ui.Label("Reading…", "DimLabel"));
@@ -660,7 +644,7 @@ public partial class BossesPage : Control
         _detailText.QueueFreeChildren();
         if (info.Soul is { } soul)
         {
-            _detailText.AddChild(Ui.Label(soul.Name.ToUpperInvariant(), "Caption"));
+            _detailText.AddChild(Ui.Label(soul.Name, "Caption"));
             var quote = Text($"[i]{Wikitext.Escape(soul.Text)}[/i]", 17);
             quote.AddThemeColorOverride("default_color", new Color(LauncherTheme.Text, 0.85f));
             _detailText.AddChild(quote);
@@ -673,7 +657,7 @@ public partial class BossesPage : Control
             grid.AddThemeConstantOverride("v_separation", 4);
             foreach (var (label, value) in info.AllStats)
             {
-                var l = Ui.Label(label.ToUpperInvariant(), "Caption");
+                var l = Ui.Label(label, "Caption");
                 l.VerticalAlignment = VerticalAlignment.Top;
                 grid.AddChild(l);
                 grid.AddChild(Text(value, 16));

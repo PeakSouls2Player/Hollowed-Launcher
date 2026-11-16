@@ -39,11 +39,20 @@ public static class LauncherTheme
         FontWeight = 500,
     };
 
-    /// <summary>Cinzel, wide-tracked: titles and navigation.</summary>
-    public static Font Display { get; } = Bundled("Cinzel.ttf", 500, 3) ?? Serif;
+    /// <summary>
+    /// The heading face. It was Cinzel in tracked capitals; since the overhaul of 2026-11-16 headings, navigation and
+    /// buttons are EB Garamond in mixed case, as the games set their menus. The name stays for the pages that ask for it.
+    /// </summary>
+    public static Font Display { get; } = Bundled("EBGaramond.ttf", 500, 0) ?? Serif;
 
-    /// <summary>Cinzel with very wide tracking, for the logotype and small captions.</summary>
-    public static Font DisplayWide { get; } = Bundled("Cinzel.ttf", 500, 5) ?? Serif;
+    /// <summary>The caption face: EB Garamond as well (it was Cinzel with very wide tracking).</summary>
+    public static Font DisplayWide { get; } = Bundled("EBGaramond.ttf", 500, 0) ?? Serif;
+
+    /// <summary>Cinzel, wide-tracked capitals: only the wordmark (the title screen and the bonfire menu) is set in it.</summary>
+    public static Font Wordmark { get; } = Bundled("Cinzel.ttf", 500, 3) ?? Serif;
+
+    /// <summary>Cinzel with very wide tracking, for the wordmark's second line.</summary>
+    public static Font WordmarkWide { get; } = Bundled("Cinzel.ttf", 500, 5) ?? Serif;
 
     public static Font SerifItalic { get; } = Bundled("EBGaramond-Italic.ttf", 400, 0) ?? Serif;
 
@@ -188,7 +197,7 @@ public static class LauncherTheme
         t.SetStylebox("pressed", "GameButton", Box(new Color("2c2417"), Accent, 2, 2, 14));
         t.SetStylebox("disabled", "GameButton", Box(Panel, new Color("2a2520"), 1, 2, 14));
         t.SetFont("font", "GameButton", Display);
-        t.SetFontSize("font_size", "GameButton", 22);
+        t.SetFontSize("font_size", "GameButton", 20);
 
         // Text input and lists
         t.SetStylebox("normal", "LineEdit", Box(new Color("0f0d0b"), Border, 1, 2, 6));
@@ -244,7 +253,7 @@ public static class LauncherTheme
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus", "disabled" })
             t.SetStylebox(state, "NavButton", clear);
         t.SetFont("font", "NavButton", Display);
-        t.SetFontSize("font_size", "NavButton", 16);
+        t.SetFontSize("font_size", "NavButton", 18);
         t.SetColor("font_color", "NavButton", TextDim);
         t.SetColor("font_hover_color", "NavButton", Bone);
         t.SetColor("font_pressed_color", "NavButton", Accent);
@@ -271,7 +280,7 @@ public static class LauncherTheme
         t.SetStylebox("pressed", "PrimaryButton", Box(new Color(0.3f, 0.21f, 0.1f, 1f), Accent, 2, 1, 14));
         t.SetStylebox("disabled", "PrimaryButton", Box(Panel, Border, 1, 1, 14));
         t.SetFont("font", "PrimaryButton", Display);
-        t.SetFontSize("font_size", "PrimaryButton", 20);
+        t.SetFontSize("font_size", "PrimaryButton", 22);
         t.SetColor("font_color", "PrimaryButton", Bone);
         t.SetColor("font_hover_color", "PrimaryButton", new Color("f4e2b8"));
 
@@ -287,11 +296,11 @@ public static class LauncherTheme
 
         t.SetTypeVariation("Caption", "Label");
         t.SetFont("font", "Caption", DisplayWide);
-        t.SetFontSize("font_size", "Caption", 12);
-        t.SetColor("font_color", "Caption", AccentDim.Lightened(0.25f));
+        t.SetFontSize("font_size", "Caption", 16);
+        t.SetColor("font_color", "Caption", AccentDim.Lightened(0.38f));
         t.SetTypeVariation("TitleLabel", "Label");
         t.SetFont("font", "TitleLabel", Display);
-        t.SetFontSize("font_size", "TitleLabel", 44);
+        t.SetFontSize("font_size", "TitleLabel", 40);
         t.SetColor("font_color", "TitleLabel", Bone);
         t.SetTypeVariation("BodyLabel", "Label");
         t.SetFont("font", "BodyLabel", Serif);
@@ -333,6 +342,7 @@ public static class LauncherTheme
         t.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = Border, Thickness = 1 });
         Shell.ThemePolish.Apply(t);
         Shell.MenuStyle.Apply(t);
+        Shell.MenuWidgets.Apply(t);
         return t;
     }
 

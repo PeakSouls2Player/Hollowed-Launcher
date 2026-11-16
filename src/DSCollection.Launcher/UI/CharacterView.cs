@@ -506,7 +506,7 @@ public partial class CharacterView : SubViewportContainer
 
     /// <summary>
     /// Pixels the bottom caption is raised by, so it sits above controls a page lays over the stage's bottom edge (the
-    /// showcase pages' "READ THE LORE" / "BROWSE THE SHOP") instead of under them.
+    /// showcase pages' "Read the lore" / "BROWSE THE SHOP") instead of under them.
     /// </summary>
     public float StatusLift
     {

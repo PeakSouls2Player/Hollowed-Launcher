@@ -137,7 +137,7 @@ public partial class ChooseCharacterCard : Control
         text.AddChild(name);
         text.AddChild(Ui.Label(c.Problem ?? string.Join("  ·  ", bits), "DimLabel"));
         inner.AddChild(text);
-        var slot = Ui.Label($"SLOT {c.MenuPosition}", "Caption", HorizontalAlignment.Right);
+        var slot = Ui.Label($"Slot {c.MenuPosition}", "Caption", HorizontalAlignment.Right);
         slot.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         inner.AddChild(slot);
         b.AddChild(inner);

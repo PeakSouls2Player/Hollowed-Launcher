@@ -19,7 +19,7 @@ public partial class GalleryPage : Control, IPadPage, IPadHints, IPadActions, IP
     const int ThumbWidth = 384, ThumbHeight = 216, Columns = 4;
 
     readonly PhotoGallery _gallery;
-    readonly List<Button> _tabs = [];
+    WorldSwitch _worldSwitch = null!;
     readonly List<Button> _tiles = [];
     readonly Dictionary<string, Texture2D> _thumbs = new();
     // Tiles waiting for a thumbnail being made (a refresh while it loads makes new tiles: they wait too).
@@ -75,13 +75,12 @@ public partial class GalleryPage : Control, IPadPage, IPadHints, IPadActions, IP
         head.AddChild(folder);
         col.AddChild(head);
 
-        var tabs = Ui.HBox(28);
-        var group = new ButtonGroup();
-        AddTab(tabs, group, null, "All worlds");
-        foreach (var style in WorldStyle.All) AddTab(tabs, group, style.Game, style.Title);
-        col.AddChild(tabs);
+        // The world switch every page shares (LT / RT), led by all worlds.
+        _worldSwitch = new WorldSwitch("All worlds");
+        _worldSwitch.WorldChosen += game => { _filter = game; _selected = -1; Refresh(); };
+        _worldSwitch.Select(0);
+        col.AddChild(_worldSwitch);
         col.AddChild(Ui.Rule(1400));
-        _tabs[0].SetPressedNoSignal(true);
 
         _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         var inner = Ui.VBox(12);
@@ -99,14 +98,6 @@ public partial class GalleryPage : Control, IPadPage, IPadHints, IPadActions, IP
         BuildViewer();
         VisibilityChanged += () => { if (IsVisibleInTree()) Refresh(); };
         Refresh();
-    }
-
-    void AddTab(HBoxContainer tabs, ButtonGroup group, Game? game, string title)
-    {
-        var b = new Button { Text = title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-        b.Pressed += () => { _filter = game; _selected = -1; Refresh(); };
-        _tabs.Add(b);
-        tabs.AddChild(b);
     }
 
     /// <summary>Reads the folder again and rebuilds the tiles (kept thumbnails are reused).</summary>
@@ -399,7 +390,7 @@ public partial class GalleryPage : Control, IPadPage, IPadHints, IPadActions, IP
         Game?[] order = [null, .. WorldStyle.All.Select(w => (Game?)w.Game)];
         int i = ((Array.IndexOf(order, _filter) + dir) % order.Length + order.Length) % order.Length;
         _filter = order[i];
-        _tabs[i].SetPressedNoSignal(true);
+        _worldSwitch.SelectWorld(_filter);
         _selected = -1;
         Refresh();
         Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();

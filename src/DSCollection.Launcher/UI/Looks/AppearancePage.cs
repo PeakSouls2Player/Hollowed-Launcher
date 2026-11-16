@@ -20,7 +20,7 @@ namespace DSCollection.Launcher.UI.Looks;
 /// parts with their own face shape and skin (their FaceGen coefficients) and the nearest hair, brows and beard.
 /// Pad: up/down move, left/right change, A steps forward, X undoes, Y changes world, the Save button seals the look.
 /// </summary>
-public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
+public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions, IPadTabs
 {
     static readonly Game[] Worlds = [Game.Ds3, Game.Ds2, Game.Dsr];
 
@@ -41,7 +41,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     Label _who = null!, _title = null!, _status = null!;
     string _noteText = "";
     Button _save = null!, _undo = null!;
-    readonly Dictionary<Game, Button> _tabs = new();
+    WorldSwitch _worldSwitch = null!;
     readonly List<LookStepper> _steppers = [];
     SceneTreeTimer? _previewTimer;
 
@@ -95,19 +95,11 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         right.AddChild(_who);
 
         var tabs = Ui.HBox(8);
-        foreach (var g in Worlds)
-        {
-            var b = new Button
-            {
-                Text = WorldStyle.For(g).Title, ToggleMode = true, FocusMode = FocusModeEnum.None,
-                MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = $"{WorldStyle.For(g).Title}'s look",
-            };
-            b.Pressed += () => ShowWorld(g);
-            _tabs[g] = b;
-            tabs.AddChild(b);
-        }
+        // The world switch every page shares (LT / RT).
+        _worldSwitch = new WorldSwitch();
+        _worldSwitch.WorldChosen += g => { if (g is { } game) ShowWorld(game); };
+        tabs.AddChild(_worldSwitch);
         tabs.AddChild(Ui.Spacer());
-        tabs.AddChild(new PadGlyph { Button = PadButton.Y, SizeFlagsVertical = SizeFlags.ShrinkCenter });
         var fresh = new Button { Text = "New character", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = "Make a new shared hero in the launcher (the current one is archived)" };
         fresh.Pressed += () => NewCharacterRequested?.Invoke();
@@ -235,11 +227,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
 
     void PaintTabs()
     {
-        foreach (var (g, b) in _tabs)
-        {
-            b.SetPressedNoSignal(g == _world);
-            b.AddThemeColorOverride("font_color", g == _world ? WorldStyle.For(g).Glow.Lerp(LauncherTheme.Bone, 0.4f) : LauncherTheme.TextDim);
-        }
+        _worldSwitch?.SelectWorld(_world);
     }
 
     // ---------------------------------------------------------------------------------------------------- the lines
@@ -557,18 +545,19 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
     {
         if (focus is LookStepper) { hints.Add(PadButton.DPadH, "Change"); hints.Add(PadButton.A, "Next"); }
         if (Dirty) hints.Add(PadButton.X, "Undo changes");
-        hints.Add(PadButton.Y, "World");
+        hints.Add(PadButton.LT, "World").Add(PadButton.RT, "World");
+    }
+
+    /// <summary>LT / RT step the world.</summary>
+    public void StepTab(int dir)
+    {
+        ShowWorld(Worlds[((Array.IndexOf(Worlds, _world) + dir) % Worlds.Length + Worlds.Length) % Worlds.Length]);
+        Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();
     }
 
     public bool PadAction(PadButton button)
     {
         if (button == PadButton.X && Dirty) { Undo(); return true; }
-        if (button == PadButton.Y)
-        {
-            ShowWorld(Worlds[(Array.IndexOf(Worlds, _world) + 1) % Worlds.Length]);
-            Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();
-            return true;
-        }
         return false;
     }
 

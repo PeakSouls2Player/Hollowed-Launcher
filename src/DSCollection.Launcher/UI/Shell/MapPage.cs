@@ -25,7 +25,7 @@ public partial class MapPage : Control
     readonly Roster _roster;
     readonly LauncherSettings _settings;
     readonly WorldMap _map = new();
-    readonly Dictionary<Game, Button> _tabs = new();
+    WorldSwitch _worldSwitch = null!;
     readonly Dictionary<Game, string> _selected = new();
     Game _game;
     WorldMapView? _view;
@@ -61,7 +61,7 @@ public partial class MapPage : Control
     {
         _game = ScreenshotWorld ?? game;
         _editing = null; // a pin being written belongs to the world that was shown
-        if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
+        _worldSwitch?.SelectWorld(_game);
         Rebuild();
     }
 
@@ -80,6 +80,10 @@ public partial class MapPage : Control
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
+        // The world switch every page shares (LT / RT), first on the page as everywhere.
+        _worldSwitch = new WorldSwitch();
+        _worldSwitch.WorldChosen += g => { if (g is { } game) { Show(game); WorldFocused?.Invoke(game); } };
+        col.AddChild(_worldSwitch);
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
         titles.AddChild(Ui.Label("THE WORLD", "Caption"));
@@ -89,20 +93,6 @@ public partial class MapPage : Control
         titles.AddChild(_summary);
         head.AddChild(titles);
         head.AddChild(Ui.Spacer());
-        var tabs = Ui.HBox(28);
-        tabs.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        var group = new ButtonGroup();
-        // Play order, like the Bonfires page's world filter.
-        foreach (var style in new[] { WorldStyle.Dsr, WorldStyle.Ds2, WorldStyle.Ds3 })
-        {
-            var g = style.Game;
-            var b = new Button { Text = style.Realm, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { Show(g); WorldFocused?.Invoke(g); };
-            GameEmblem.OnButton(b, g, 20, dimIdle: true);
-            _tabs[g] = b;
-            tabs.AddChild(b);
-        }
-        head.AddChild(tabs);
         col.AddChild(head);
         col.AddChild(Ui.Rule(1400));
 
@@ -110,11 +100,18 @@ public partial class MapPage : Control
         body.SizeFlagsVertical = SizeFlags.ExpandFill;
         var mapCol = Ui.VBox(8);
         mapCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        mapCol.AddChild(Toolbar());
         _mapHost = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _canvas = new MapCanvas(this);
         _canvas.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _mapHost.AddChild(_canvas);
+        // The views and tools sit inside the map's own frame, along its top edge: one option row, not a third row of tabs.
+        var tools = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        tools.AddThemeStyleboxOverride("panel", MenuStyle.Fade(0.72f, 0f));
+        tools.AnchorRight = 1;
+        tools.AddChild(Ui.Margin(Toolbar(), 14, 6, 14, 10));
+        _mapHost.AddChild(tools);
+        // The real map is added to the frame later: the row stays in front of it.
+        _mapHost.ChildEnteredTree += _ => Callable.From(() => { if (IsInstanceValid(tools)) _mapHost.MoveChild(tools, -1); }).CallDeferred();
         mapCol.AddChild(_mapHost);
         mapCol.AddChild(Legend());
         _elsewhere = Ui.Label("", "DimLabel");
@@ -237,11 +234,11 @@ public partial class MapPage : Control
         }
         var colour = new Color(TierStyle.Colour(node.EffectiveTier));
         var top = Ui.HBox(8);
-        var realm = Ui.Label(WorldStyle.For(node.Game).Realm.ToUpperInvariant(), "Caption");
+        var realm = Ui.Label(WorldStyle.For(node.Game).Realm, "Caption");
         realm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(realm);
-        var chip = Ui.Label(node.EffectiveTier == node.AreaTier ? $"TIER {TierStyle.Numeral(node.AreaTier)}"
-            : $"TIER {TierStyle.Numeral(node.AreaTier)} → {TierStyle.Numeral(node.EffectiveTier)}", "Caption", HorizontalAlignment.Right);
+        var chip = Ui.Label(node.EffectiveTier == node.AreaTier ? $"Tier {TierStyle.Numeral(node.AreaTier)}"
+            : $"Tier {TierStyle.Numeral(node.AreaTier)} → {TierStyle.Numeral(node.EffectiveTier)}", "Caption", HorizontalAlignment.Right);
         chip.AddThemeColorOverride("font_color", colour);
         chip.AddThemeFontOverride("font", LauncherTheme.Display);
         if (node.EffectiveTier != node.AreaTier) { chip.TooltipText = "Raised by the difficulty setting"; chip.MouseFilter = MouseFilterEnum.Pass; }
@@ -302,6 +299,7 @@ public partial class MapPage : Control
     {
         _checklist = on;
         _checklistButton.SetPressedNoSignal(on);
+        ShowViewName();
         if (on) ShowChecklist();
         else ShowDetail(_view?.Node(SelectedArea ?? ""));
     }
@@ -402,7 +400,7 @@ public partial class MapPage : Control
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         name.MouseFilter = MouseFilterEnum.Ignore;
         row.AddChild(name);
-        var count = Ui.Label(area.Done ? "DONE" : $"{area.Left} LEFT", "Caption", HorizontalAlignment.Right);
+        var count = Ui.Label(area.Done ? "Done" : $"{area.Left} left", "Caption", HorizontalAlignment.Right);
         count.AddThemeFontOverride("font", LauncherTheme.Display);
         count.AddThemeColorOverride("font_color", area.Done ? LauncherTheme.Accent : LauncherTheme.TextDim);
         count.MouseFilter = MouseFilterEnum.Ignore;
@@ -439,7 +437,7 @@ public partial class MapPage : Control
         var areas = _progress.Areas.Where(a => a.OnMap && m.Areas.Contains(a.Area) && a.Total > 0).ToList();
         if (areas.Count == 0) return null;
         int left = areas.Sum(a => a.Left);
-        return left == 0 ? "DONE" : $"{left} LEFT";
+        return left == 0 ? "Done" : $"{left} left";
     }
 
     /// <summary>Lit or not for a bonfire marker on the real map, when the checklist knows that bonfire (DSR's ids match).</summary>
@@ -459,11 +457,17 @@ public partial class MapPage : Control
     Control Toolbar()
     {
         var row = Ui.HBox(18);
+        // View: Map, Routes or Checklist, one value that steps (click, or X on a pad), as an option in the games' menus.
+        _viewCycle = new Button { ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Map: the real map from your installed game. Routes: every area and the roads between them. Checklist: the lords and bonfires left in each area." };
+        _viewCycle.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        _viewCycle.Pressed += () => CycleView(1);
+        row.AddChild(_viewCycle);
         var group = new ButtonGroup();
         _realButton = new Button { Text = "Map", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The real map, drawn from your installed game" };
         _realButton.Pressed += () => { _schematic = false; ShowAtlas(); };
         _schematicButton = new Button { Text = "Routes", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Every area and the roads between them, by tier" };
         _schematicButton.Pressed += () => { _schematic = true; ShowAtlas(); };
+        _realButton.Visible = _schematicButton.Visible = false;
         row.AddChild(_realButton);
         row.AddChild(_schematicButton);
         _minimapButton = new Button { Text = "Minimap", ThemeTypeVariation = "NavButton", ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Close up around you, with everything above your head cut away" };
@@ -482,6 +486,7 @@ public partial class MapPage : Control
         _checklistButton = new Button { Text = "Checklist", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonPressed = _checklist, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The lords and bonfires left in each area" };
         _checklistButton.Toggled += SetChecklist;
         row.AddChild(_checklistButton);
+        _checklistButton.Visible = false;
         AddPinsToolbar(row);
         _floorDown = new Button { Text = "▼", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level down (Page Down)" };
         _floorDown.Pressed += () => _atlasView?.StepFloor(-1);
@@ -497,13 +502,43 @@ public partial class MapPage : Control
         _buildButton = new Button { Text = "Draw the map", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Reads the level files of your installed game and draws the map from above (about a minute)" };
         _buildButton.Pressed += BuildAtlas;
         row.AddChild(_buildButton);
+        ShowViewName();
         return row;
+    }
+
+    Button _viewCycle = null!;
+
+    /// <summary>The view in the frame: 0 Map, 1 Routes, 2 Checklist.</summary>
+    int ViewIndex => _checklist ? 2 : _schematic ? 1 : 0;
+
+    /// <summary>Steps Map, Routes, Checklist (the option row's click, X on a pad).</summary>
+    void CycleView(int dir)
+    {
+        int next = ((ViewIndex + dir) % 3 + 3) % 3;
+        // No real map drawn for this world yet: the choice is Routes or Checklist.
+        if (next == 0 && _atlasView == null) next = dir > 0 ? 1 : 2;
+        if (next == 2) SetChecklist(true);
+        else
+        {
+            if (_checklist) SetChecklist(false);
+            _schematic = next == 1;
+            (_schematic ? _schematicButton : _realButton).SetPressedNoSignal(true);
+            (_schematic ? _realButton : _schematicButton).SetPressedNoSignal(false);
+            ShowAtlas();
+        }
+        ShowViewName();
+    }
+
+    void ShowViewName()
+    {
+        if (_viewCycle != null) _viewCycle.Text = $"View   ‹  {(ViewIndex switch { 2 => "Checklist", 1 => "Routes", _ => _atlasView == null ? "Routes" : "Map" })}  ›";
     }
 
     /// <summary>Shows the real map for the current world when it is built, else the schematic with a way to build it.</summary>
     void ShowAtlas()
     {
         if (_mapHost == null) return;
+        ShowViewName();
         bool can = CanDraw(_game);
         if (_atlasGame != _game)
         {
@@ -538,7 +573,7 @@ public partial class MapPage : Control
         }
         _canvas.Visible = !real;
         _atlasView?.QueueRedraw(); // the checklist counts on its labels follow the save
-        _realButton.Visible = _schematicButton.Visible = _atlasView != null;
+        // (Map and Routes are one option now, the View row: CycleView leaves Map out while there is no real map.)
         _minimapButton.Visible = real && _atlasView!.Player != null;
         _tiltButton.Visible = real;
         UpdateExploreButton();
@@ -870,16 +905,16 @@ public partial class MapPage : Control
                 bool onLeft = leftLabels.Contains(n.Area);
                 float nameX = onLeft ? -(Radius + 8) - display.GetStringSize(numeral, fontSize: 11).X - 6 - w : Radius + 8;
                 DrawString(font, p + new Vector2(nameX, 5), n.Area, fontSize: 16, modulate: nameColour);
-                DrawString(display, p + new Vector2(nameX + w + 6, 5), numeral, fontSize: 11, modulate: new Color(colour, 0.9f));
+                DrawString(display, p + new Vector2(nameX + w + 6, 5), numeral, fontSize: 14, modulate: new Color(colour, 0.9f));
                 // The checklist: what is left here, or done, on a dark tab so routes and marks under it do not cross it.
                 int left = n.BossesLeft + n.BonfiresLeft;
                 if (n.Done || left > 0)
                 {
-                    string tag = n.Done ? "DONE" : $"{left} LEFT";
+                    string tag = n.Done ? "Done" : $"{left} left";
                     var tsz = display.GetStringSize(tag, fontSize: 11);
                     var at = p + new Vector2(onLeft ? -(Radius + 8) - tsz.X : Radius + 8, 21);
                     DrawRect(new Rect2(at + new Vector2(-4, -tsz.Y + 2), tsz + new Vector2(8, 3)), new Color(LauncherTheme.Background, 0.85f));
-                    DrawString(display, at, tag, fontSize: 11,
+                    DrawString(display, at, tag, fontSize: 14,
                         modulate: n.Done ? LauncherTheme.Accent : new Color(LauncherTheme.Bone, n.Reached ? 0.85f : 0.6f));
                 }
             }

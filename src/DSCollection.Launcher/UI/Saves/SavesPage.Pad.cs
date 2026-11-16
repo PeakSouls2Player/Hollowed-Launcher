@@ -27,7 +27,7 @@ public partial class SavesPage : IPadPage, IPadHints, IPadActions, IPadOwnTabs
         Game?[] order = [null, .. WorldStyle.All.Select(w => (Game?)w.Game)];
         int i = ((Array.IndexOf(order, _filter) + dir) % order.Length + order.Length) % order.Length;
         _filter = order[i];
-        _tabs[i].SetPressedNoSignal(true);
+        _worldSwitch.SelectWorld(_filter);
         _selected = null;
         Rebuild();
         Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();

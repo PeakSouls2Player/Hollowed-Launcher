@@ -22,7 +22,7 @@ public partial class PvpPage
         var v = Ui.VBox(14);
         card.AddChild(v);
         var s = _pvp.Search!;
-        v.AddChild(Text("QUICK MATCH · " + s.Playlist.Name.ToUpperInvariant(), "Caption", null, 0));
+        v.AddChild(Text("QUICK MATCH · " + s.Playlist.Name, "Caption", null, 0));
         v.AddChild(new SearchSigil { CustomMinimumSize = new Vector2(0, 150), Reduce = ReduceMotion });
         v.AddChild(Display("Searching for worthy foes", 30, null, HorizontalAlignment.Center));
         _searchFound = Display("", 20, LauncherTheme.Accent, HorizontalAlignment.Center);
@@ -218,7 +218,7 @@ public partial class PvpPage
             var seats = lobby.OnTeam(t).Select(SeatOf).Cast<PartyLineup.Seat?>().ToList();
             while (seats.Count < mode.TeamSizes[t]) seats.Add(null);
             bool canJoin = lobby.Phase == LobbyPhase.Gathering && localTeam != t && lobby.OnTeam(t).Count() < mode.TeamSizes[t];
-            groups.Add(new PartyLineup.Group($"{PhantomAuras.TeamName(aura).ToUpperInvariant()} TEAM", Aura(aura), seats)
+            groups.Add(new PartyLineup.Group($"{PhantomAuras.TeamName(aura)} TEAM", Aura(aura), seats)
             { Join = canJoin ? () => _pvp.SetTeam(team) : null });
         }
         return groups;
@@ -242,7 +242,7 @@ public partial class PvpPage
         title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         title.CustomMinimumSize = new Vector2(60, 0);
         at.AddChild(title);
-        if (arena != null) at.AddChild(Text(arena.SizeName.ToUpperInvariant(), "Caption"));
+        if (arena != null) at.AddChild(Text(arena.SizeName, "Caption"));
         av.AddChild(at);
         av.AddChild(Text(arena == null ? "A different arena every round, picked to suit the player count." : $"{arena.Place} · {arena.Blurb}", "DimLabel", null, 0, wrap: true));
         if (host)

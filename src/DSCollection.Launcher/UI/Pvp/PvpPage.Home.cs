@@ -45,7 +45,7 @@ public partial class PvpPage
         }
 
         // The arenas this playlist rotates through.
-        left.AddChild(Text($"IN ROTATION · {_playlist.Name.ToUpperInvariant()}", "Caption"));
+        left.AddChild(Text($"IN ROTATION · {_playlist.Name}", "Caption"));
         var strip = Ui.HBox(10);
         foreach (var arena in _playlist.Arenas.Take(5))
         {
@@ -102,7 +102,7 @@ public partial class PvpPage
         _codeEdit = new LineEdit { PlaceholderText = "LOBBY CODE", MaxLength = 6, CustomMinimumSize = new Vector2(260, 52), Alignment = HorizontalAlignment.Center };
         _codeEdit.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
         _codeEdit.AddThemeFontSizeOverride("font_size", 24);
-        _codeEdit.TextChanged += t => { int caret = _codeEdit.CaretColumn; _codeEdit.Text = t.ToUpperInvariant(); _codeEdit.CaretColumn = caret; };
+        _codeEdit.TextChanged += t => { int caret = _codeEdit.CaretColumn; _codeEdit.Text = t; _codeEdit.CaretColumn = caret; };
         _codeEdit.TextSubmitted += _ => Join();
         jr.AddChild(_codeEdit);
         var join = new Button { Text = "Join", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(140, 52) };

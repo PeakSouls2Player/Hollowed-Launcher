@@ -11,6 +11,8 @@ public partial class TitleScreen : Control
     public event Action? Continued;
 
     Control _logo = null!;
+    SunEmblem _sun = null!;
+    const float SunSize = 500;
     Label _prompt = null!;
     bool _ready, _done;
 
@@ -20,6 +22,15 @@ public partial class TitleScreen : Control
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.All;
 
+        // The Collection's sun (the launcher's icon) behind the wordmark: large, in worn gold and faint, a sigil in the
+        // haze rather than a logo, the way the games set a mark behind their title. It breathes with the prompt.
+        _sun = new SunEmblem { Colour = 0.22f, Strength = 0.26f, Modulate = new Color(1, 1, 1, 0) };
+        _sun.AnchorLeft = _sun.AnchorRight = 0.5f;
+        _sun.AnchorTop = _sun.AnchorBottom = 0.5f;
+        _sun.OffsetLeft = -SunSize / 2; _sun.OffsetRight = SunSize / 2;
+        _sun.OffsetTop = -SunSize / 2 - 150; _sun.OffsetBottom = SunSize / 2 - 150;
+        AddChild(_sun);
+
         var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(center);
         var col = Ui.VBox(6);
@@ -28,7 +39,8 @@ public partial class TitleScreen : Control
         center.AddChild(col);
 
         var dark = new Label { Text = "DARK SOULS", HorizontalAlignment = HorizontalAlignment.Center };
-        dark.AddThemeFontOverride("font", LauncherTheme.Display);
+        dark.AddThemeFontOverride("font", LauncherTheme.Wordmark);
+        dark.SetMeta("keep_caps", true);
         dark.AddThemeFontSizeOverride("font_size", 92);
         dark.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         dark.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.75f));
@@ -41,21 +53,22 @@ public partial class TitleScreen : Control
         col.AddChild(ruleRow);
 
         var sub = new Label { Text = "HOLLOWED COLLECTION", HorizontalAlignment = HorizontalAlignment.Center };
-        sub.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        sub.AddThemeFontOverride("font", LauncherTheme.WordmarkWide);
+        sub.SetMeta("keep_caps", true);
         sub.AddThemeFontSizeOverride("font_size", 24);
         sub.AddThemeColorOverride("font_color", LauncherTheme.Accent);
         col.AddChild(sub);
 
-        var worlds = new Label { Text = "LORDRAN  ·  DRANGLEIC  ·  LOTHRIC", HorizontalAlignment = HorizontalAlignment.Center };
+        var worlds = new Label { Text = "Lordran  ·  Drangleic  ·  Lothric", HorizontalAlignment = HorizontalAlignment.Center };
         worlds.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        worlds.AddThemeFontSizeOverride("font_size", 12);
+        worlds.AddThemeFontSizeOverride("font_size", 17);
         worlds.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
         col.AddChild(Ui.Margin(worlds, 0, 18, 0, 0));
         _logo = col;
 
-        _prompt = new Label { Text = "PRESS ANY BUTTON", HorizontalAlignment = HorizontalAlignment.Center, AnchorLeft = 0, AnchorRight = 1, AnchorTop = 1, AnchorBottom = 1, OffsetTop = -150, OffsetBottom = -110 };
+        _prompt = new Label { Text = "Press any button", HorizontalAlignment = HorizontalAlignment.Center, AnchorLeft = 0, AnchorRight = 1, AnchorTop = 1, AnchorBottom = 1, OffsetTop = -150, OffsetBottom = -110 };
         _prompt.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        _prompt.AddThemeFontSizeOverride("font_size", 16);
+        _prompt.AddThemeFontSizeOverride("font_size", 20);
         _prompt.AddThemeColorOverride("font_color", LauncherTheme.Text);
         _prompt.Modulate = new Color(1, 1, 1, 0);
         AddChild(_prompt);
@@ -64,6 +77,8 @@ public partial class TitleScreen : Control
         AddChild(version);
 
         _logo.Modulate = new Color(1, 1, 1, 0);
+        // The sun rises first, then the name over it.
+        CreateTween().TweenProperty(_sun, "modulate:a", 1f, Accessibility.Seconds(2.4f)).SetTrans(Tween.TransitionType.Sine).SetDelay(0.3);
         var t = CreateTween();
         t.TweenInterval(0.9);
         t.TweenProperty(_logo, "modulate:a", 1f, Accessibility.Seconds(1.8f)).SetTrans(Tween.TransitionType.Sine);
@@ -103,6 +118,7 @@ public partial class TitleScreen : Control
         {
             // First press during the fade-in just finishes it.
             _logo.Modulate = Colors.White;
+            _sun.Modulate = Colors.White;
             _ready = true;
         }
         _done = true;

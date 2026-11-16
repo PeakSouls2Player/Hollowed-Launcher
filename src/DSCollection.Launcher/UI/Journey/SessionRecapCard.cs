@@ -70,7 +70,7 @@ public partial class SessionRecapCard : Control
         _journey = new Button { Text = "VIEW JOURNEY", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         _journey.Pressed += () => Close(journey: true);
         foot.AddChild(_journey);
-        _continue = new Button { Text = "CONTINUE", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(220, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
+        _continue = new Button { Text = "Continue", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(220, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
         _continue.Pressed += () => Close(journey: false);
         foot.AddChild(_continue);
         col.AddChild(Ui.Margin(foot, 0, 10, 0, 0));
@@ -86,8 +86,8 @@ public partial class SessionRecapCard : Control
         var newest = trips[^1];
         var worlds = trips.Select(t => t.Game).Distinct().ToList();
         _heading.Text = worlds.Count == 1
-            ? $"RETURNED FROM {WorldStyle.For(newest.Game).Realm.ToUpperInvariant()}"
-            : $"RETURNED FROM {worlds.Count} WORLDS";
+            ? $"Returned from {WorldStyle.For(newest.Game).Realm}"
+            : $"Returned from {worlds.Count} worlds";
         long total = trips.Sum(t => t.PlaySeconds);
         _subline.Text = trips.Count == 1
             ? $"{newest.Name}, {JourneyBook.Clock(total)} in {GameInfo.Of(newest.Game).Name}"
@@ -138,7 +138,7 @@ public partial class SessionRecapCard : Control
         {
             var head = Ui.HBox(10);
             head.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(12, style.Glow), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-            var name = Ui.Label(style.Realm.ToUpperInvariant(), "HeaderSmall");
+            var name = Ui.Label(style.Realm, "HeaderSmall");
             name.AddThemeColorOverride("font_color", style.Glow.Lerp(LauncherTheme.Bone, 0.45f));
             head.AddChild(name);
             head.AddChild(Ui.Label($"{style.Title}  ·  {JourneyBook.Clock(t.PlaySeconds)}  ·  back at {t.Returned.LocalDateTime:HH:mm}", "DimLabel"));

@@ -57,6 +57,6 @@ public partial class PvpPage
             _micMeter.SetMeta("fill", fill.ToHtml());
         }
         if (_micState != null)
-            _micState.Text = _voice.Problem?.ToUpperInvariant() ?? (_voice.Transmitting ? "TRANSMITTING" : _voice.Mode == MicMode.Off ? "MIC OFF" : "MIC READY");
+            _micState.Text = _voice.Problem ?? (_voice.Transmitting ? "TRANSMITTING" : _voice.Mode == MicMode.Off ? "MIC OFF" : "MIC READY");
     }
 }

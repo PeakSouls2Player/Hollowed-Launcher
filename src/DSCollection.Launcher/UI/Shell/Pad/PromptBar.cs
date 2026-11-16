@@ -68,7 +68,7 @@ public partial class PromptBar : PanelContainer
             {
                 item.AddChild(new PadGlyph(hints.Items[++i].Button));
             }
-            var text = Ui.Label(label.ToUpperInvariant(), "Caption");
+            var text = Ui.Label(label, "Caption");
             text.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.82f));
             item.AddChild(text);
             _row.AddChild(item);

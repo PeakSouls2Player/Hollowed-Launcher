@@ -15,7 +15,7 @@ namespace DSCollection.Launcher.UI.Planner;
 /// DS3's LCK show where they land in the games that lack them. Apply saves character.json (RespecService); each world is
 /// written with the new stats on its next Travel.
 /// </summary>
-public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
+public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPadTabs
 {
     static readonly Game[] Worlds = [Game.Ds3, Game.Ds2, Game.Dsr];
 
@@ -40,6 +40,9 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
 
     public Control? PadFocus => _steps.FirstOrDefault(b => !b.Disabled) ?? _reset;
 
+    /// <summary>LT / RT: Status' other page (Covenants).</summary>
+    public void StepTab(int dir) => StatusSwitch.Step("Respec");
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -48,11 +51,12 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
+        col.AddChild(StatusSwitch.Build("Respec"));
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
         titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        titles.AddChild(Ui.Label("REDISTRIBUTE YOUR POINTS", "Caption"));
-        titles.AddChild(Ui.Label("Respec", "TitleLabel"));
+
+        titles.AddChild(Ui.Label("Attributes", "TitleLabel"));
         _who = Wrap("", "ItalicLabel");
         titles.AddChild(_who);
         head.AddChild(titles);
@@ -157,7 +161,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
         _reset = new Button { Text = "Reset", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Put every point back where it is now" };
         _reset.Pressed += () => { _to = _from; _statusSet = false; Rebuild(); };
         row.AddChild(_reset);
-        _apply = new Button { Text = "Apply respec", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand,
+        _apply = new Button { Text = "Reallocate", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = "Save these points to your character. Every world gets them on its next Travel." };
         _apply.Pressed += Apply;
         row.AddChild(_apply);
@@ -271,7 +275,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
         v.AddChild(Ui.Label(style.Title, "Caption"));
         v.AddChild(Ui.Label(style.Realm, "HeaderMedium"));
         int sl0 = r.Before.SoulLevel, sl1 = r.After.SoulLevel;
-        var sl = Ui.Label(sl0 == sl1 ? $"SOUL LEVEL {sl1}" : $"SOUL LEVEL {sl0} → {sl1}", "Caption");
+        var sl = Ui.Label(sl0 == sl1 ? $"Soul Level {sl1}" : $"Soul Level {sl0} → {sl1}", "Caption");
         if (sl0 != sl1) sl.AddThemeColorOverride("font_color", LauncherTheme.Danger);
         v.AddChild(sl);
         v.AddChild(Wrap(r.Linked ? $"Your {r.Baseline.ClassName} there" : "Not visited yet (starts as Deprived)", "DimLabel"));
@@ -333,7 +337,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
 
     public void AddPadHints(PadHints hints, Control? focus)
     {
-        if (!_apply.Disabled) hints.Add(PadButton.X, "Apply respec");
+        if (!_apply.Disabled) hints.Add(PadButton.X, "Reallocate");
         if (!_reset.Disabled) hints.Add(PadButton.Y, "Reset");
     }
 

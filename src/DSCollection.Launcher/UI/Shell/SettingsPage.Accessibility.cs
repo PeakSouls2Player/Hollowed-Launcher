@@ -54,7 +54,8 @@ public partial class SettingsPage
         {
             pick.ClipText = true;
             pick.FitToLongestItem = false;
-            pick.CustomMinimumSize = new Vector2(Mathf.Max(pick.CustomMinimumSize.X, 150), pick.CustomMinimumSize.Y);
+            // Room for the value between its two arrows (the pane is one wide column now).
+            pick.CustomMinimumSize = new Vector2(Mathf.Max(pick.CustomMinimumSize.X, 250), pick.CustomMinimumSize.Y);
             pick.TooltipText = pick.TooltipText is { Length: > 0 } t ? t : pick.Text;
             pick.ItemSelected += _ => { if (pick.TooltipText.Length == 0 || pick.HasMeta("dsc_auto_tip")) { pick.TooltipText = pick.Text; pick.SetMeta("dsc_auto_tip", true); } };
             if (pick.TooltipText == pick.Text) pick.SetMeta("dsc_auto_tip", true);

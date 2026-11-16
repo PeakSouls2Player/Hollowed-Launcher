@@ -18,8 +18,8 @@ public static class SearchSources
     {
         ["Home"] = ["home", "worlds", "travel", "play", "continue"],
         ["Character"] = ["character", "attributes", "equipment", "my character", "soul level"],
-        ["Planner"] = ["build planner", "build", "level planner"],
-        ["Respec"] = ["respec", "reallocate", "rebirth", "redistribute stats"],
+        ["Planner"] = ["build planner", "build", "builds", "level planner"],
+        ["Respec"] = ["respec", "status", "attributes", "reallocate", "rebirth", "redistribute stats"],
         ["Inventory"] = ["inventory", "items", "loadouts", "storage box"],
         ["Covenants"] = ["covenants", "oaths"],
         ["Bonfires"] = ["bonfires", "warp", "fast travel"],
@@ -29,7 +29,7 @@ public static class SearchSources
         ["Journey"] = ["stats", "statistics", "playtime", "time played", "deaths", "death count", "bosses killed", "achievements", "timeline"],
         ["Codex"] = ["wiki", "lore", "npc quests", "questlines", "item descriptions"],
         ["Multiplayer"] = ["online", "co op", "coop", "invasions", "friends", "multiplayer"],
-        ["Settings"] = ["settings", "options", "controls", "graphics", "fps", "audio", "music", "volume", "text size", "reduce motion", "accessibility"],
+        ["Settings"] = ["settings", "options", "system", "controls", "graphics", "fps", "audio", "music", "volume", "text size", "reduce motion", "accessibility"],
         ["Saves"] = ["backups", "save backups", "restore", "restore points"],
     };
 

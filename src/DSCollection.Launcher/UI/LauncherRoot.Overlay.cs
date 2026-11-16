@@ -82,7 +82,7 @@ public partial class LauncherRoot
 
         _backToGame = new Button
         {
-            Text = "BACK TO GAME",
+            Text = "Back to game",
             ThemeTypeVariation = "GameButton",
             Visible = false,
             FocusMode = FocusModeEnum.None,
@@ -109,7 +109,7 @@ public partial class LauncherRoot
         // pad players, who have no F9.
         _photoMode = new Button
         {
-            Text = "PHOTO MODE",
+            Text = "Photo mode",
             ThemeTypeVariation = "GameButton",
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
@@ -505,7 +505,7 @@ public partial class LauncherRoot
     {
         if (!_inGame) return;
         _inGamePage = Pages[index];
-        if (NavBar.GroupOf(Pages[index]) != "Settings") _inGameMain = Pages[index];
+        if (NavBar.GroupOf(Pages[index]) != "System") _inGameMain = Pages[index];
     }
 
     /// <summary>A card over a page whose work waits for the launcher, shown only while the launcher is over a game.</summary>
@@ -538,7 +538,7 @@ public partial class LauncherRoot
         col.AddChild(text);
         var row = Ui.HBox(10);
         row.AddChild(new PadGlyph(PadButton.B));
-        var back = new Button { Text = "BACK TO GAME", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
+        var back = new Button { Text = "Back to game", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         back.Pressed += BackToGame;
         row.AddChild(back);
         col.AddChild(row);

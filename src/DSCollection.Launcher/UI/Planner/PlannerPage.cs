@@ -31,6 +31,11 @@ public partial class PlannerPage : Control
     readonly Roster? _roster;
     // Set when the planner is the Codex's Builds tab: no page title of its own, and item names open the Codex's wiki.
     readonly CodexPage? _codex;
+
+    /// <summary>The Codex, for the planner that is a page of its own (Character, Builds): its wiki links open there, after <see cref="BeforeLink"/> has brought the Codex up.</summary>
+    public CodexPage? Links { get; set; }
+    public Action? BeforeLink { get; set; }
+    CodexPage? Wiki => _codex ?? Links;
     BuildPlanner? _planner;
     BuildPlan _plan = new();
     LauncherPoints? _current;
@@ -607,7 +612,7 @@ public partial class PlannerPage : Control
         head.AddChild(titles);
         head.AddChild(Ui.Spacer());
         var sl = Ui.VBox(0);
-        sl.AddChild(Ui.Label($"SOUL LEVEL {r.Build.SoulLevel}", "Caption", HorizontalAlignment.Right));
+        sl.AddChild(Ui.Label($"Soul Level {r.Build.SoulLevel}", "Caption", HorizontalAlignment.Right));
         string souls = r.SoulsNeeded is long s ? (s == 0 ? "No souls needed" : $"{s:N0} souls to level") : "Soul cost unknown";
         sl.AddChild(Ui.Label(souls, "ValueLabel", HorizontalAlignment.Right));
         // Against what that world's character holds now: the souls to farm before the plan is reached there.
@@ -721,7 +726,7 @@ public partial class PlannerPage : Control
         foreach (var g in BuildPlanner.Games) line.AddChild(HoldingTag(g, row.Worlds[g]));
         box.AddChild(line);
 
-        var data = _codex?.Data ?? CodexData.Ready;
+        var data = Wiki?.Data ?? CodexData.Ready;
         var links = Ui.HBox(4);
         links.AddChild(new Control { CustomMinimumSize = new Vector2(42, 0) });
         int id = row.Item.Ds3Id;
@@ -737,8 +742,8 @@ public partial class PlannerPage : Control
             where.TooltipText = "Open the Codex once so its wikis are read.";
         }
         links.AddChild(where);
-        if (_codex is { } codex && data != null && WikiTarget(data, row.Item) is { } page)
-            links.AddChild(CodexUi.LinkButton("Read on the wiki", () => codex.OpenWikiPage(page.Name, page.Game)));
+        if (Wiki is { } codex && data != null && WikiTarget(data, row.Item) is { } page)
+            links.AddChild(CodexUi.LinkButton("Read on the wiki", () => { BeforeLink?.Invoke(); codex.OpenWikiPage(page.Name, page.Game); }));
         box.AddChild(links);
 
         if (open && data != null)
@@ -757,7 +762,7 @@ public partial class PlannerPage : Control
 
     void FollowLink(string meta, Game game)
     {
-        if (_codex != null) _codex.FollowLink(meta, game);
+        if (Wiki is { } codex) { BeforeLink?.Invoke(); codex.FollowLink(meta, game); }
         else if (meta.StartsWith("web:")) OS.ShellOpen(meta[4..]);
     }
 
@@ -771,7 +776,7 @@ public partial class PlannerPage : Control
             Holding.Unknown => ("no save", "No save was read for that world."),
             _ => ("not in game", "No version of it in that game yet."),
         };
-        var tag = Ui.Label($"{CodexUi.Short(game)}  {word}".ToUpperInvariant(), "Caption");
+        var tag = Ui.Label($"{CodexUi.Short(game)}  {word}", "Caption");
         tag.AddThemeFontSizeOverride("font_size", 11);
         bool have = holding is Holding.Held or Holding.Stored;
         bool quiet = holding is Holding.Unknown or Holding.NotInGame;
