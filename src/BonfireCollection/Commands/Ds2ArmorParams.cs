@@ -19,6 +19,13 @@ public static class Ds2ArmorParams
     const int Base = 120000000;
     static readonly string[] Prefix = { "hd", "bd", "am", "lg" };
 
+    /// <summary>DS2 rows that are no player item though they carry a name: the balance-test rows ("Balance adjustment armor"),
+    /// the nameless "UNKNOWN", the naked body ("1001 [Body] - chest"), work-in-progress model rows named by their model id
+    /// ("3060 [Demon Armor: Captain] Arms", "3081 (Making) ...") and the NPC-only copies ("Hunter's Hat (NPC exclusive)").</summary>
+    public static bool DevOrNpcRow(string name) => name.StartsWith("Balance adjustment", StringComparison.OrdinalIgnoreCase)
+        || name.Trim().Equals("UNKNOWN", StringComparison.OrdinalIgnoreCase) || (name.Length > 0 && char.IsDigit(name[0]))
+        || name.Contains("NPC exclusive", StringComparison.OrdinalIgnoreCase);
+
     public static int Run(string[] args)
     {
         var ds2 = ParamStore.LoadDs2(ExtractDs2.DefaultGame, Ds2Collision.DefaultData);
@@ -48,7 +55,7 @@ public static class Ds2ArmorParams
 
         var names = new Dictionary<int, string>();
         var rowsOut = new List<string> { "# ds2Armor\tds3Row\tslot\tname" };
-        int k = 0, missing = 0;
+        int k = 0, missing = 0, devSkipped = 0;
         foreach (var r2 in ap.Rows.OrderBy(r => r.ID))
         {
             int slot = r2.ID % 10, model = Convert.ToInt32(r2["modelId"]!.Value);
@@ -58,9 +65,15 @@ public static class Ds2ArmorParams
             if (!Ds2WeaponParams.PlayerItem(name)) continue;
             if (!File.Exists(Path.Combine(parts, $"{Prefix[slot]}_m_{ds3Model:0000}.partsbnd.dcx"))) { missing++; continue; }
             int id = Base + k++ * 1000;
+            // run 22: DS2's developer and NPC-only rows are not player items; their ids stay reserved so every other piece keeps
+            // the DS3 row it has always had (saves, icons, shops and treasure point at those ids)
+            if (DevOrNpcRow(name)) { devSkipped++; continue; }
             var row = new PARAM.Row(id, name, def);
             foreach (var cell in row.Cells) cell.Value = templates[slot][cell.Def.InternalName]!.Value;
             row["equipModelId"]!.Value = (short)ds3Model;
+            // the template splits by sex (gender 3: _M_ and _F_ files); a model converted for one sex only is shared (gender 4: the
+            // _M_ file for both, as 352 vanilla rows are), else a female character draws nothing in that slot (run 22, 2026-11-16)
+            if (Convert.ToInt32(row["equipModelGender"]!.Value) == 3 && !File.Exists(Path.Combine(parts, $"{Prefix[slot]}_f_{ds3Model:0000}.partsbnd.dcx"))) row["equipModelGender"]!.Value = (byte)4;
             row["weight"]!.Value = Convert.ToSingle(r2["weight"]!.Value);
             short dura = (short)Math.Clamp(Convert.ToSingle(r2["durability"]!.Value), 1, short.MaxValue);
             row["durability"]!.Value = dura; row["durabilityMax"]!.Value = dura;
@@ -74,7 +87,7 @@ public static class Ds2ArmorParams
         Ds2WeaponParams.WriteNames(names, 12);
         File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-armor-rows.tsv"), rowsOut);
         File.WriteAllLines(@"C:\Modding\BonfireCollection\src\BonfireCollection\Rules\ds2-armor-rows.tsv", rowsOut);
-        Console.WriteLine($"DS2 armour in EquipParamProtector: {k} pieces (+ names in item FMG 12), {missing} skipped (part not converted) -> {regPath}");
+        Console.WriteLine($"DS2 armour in EquipParamProtector: {k - devSkipped} pieces (+ names in item FMG 12), {missing} skipped (part not converted), {devSkipped} developer/NPC rows left out -> {regPath}");
         return 0;
     }
 }
