@@ -252,6 +252,11 @@ public static class CharacterAssets
         int? Only(string role, int? id) => missing.Contains(role) ? id : null;
         var fill = fitted.Assemble(Only("Head", ids.Head), Only("Chest", ids.Chest), Only("Hands", ids.Hands), Only("Legs", ids.Legs),
             Only("RightWeapon", ids.Right), Only("LeftWeapon", ids.Left), pose, look);
+        // A weapon DS3's model has nothing to draw for (Demon's Scar, the pyromancy flames: effects in game) keeps the
+        // game's own piece, when it drew one.
+        missing.RemoveWhere(r => r.EndsWith("Weapon", StringComparison.Ordinal) && own.Parts.Any(p => p.Role == r)
+            && !fill.Parts.Any(p => p.Role == r && p.Meshes.Count > 0));
+        if (missing.Count == 0) return own;
         var notes = own.Notes.Where(n => !missing.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))
             .Concat(missing.Select(r => $"{r}: no version of its own in this game, drawn as Dark Souls III's"));
         return PartFill.Replace(own, fill, missing, notes, look);

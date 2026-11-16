@@ -60,6 +60,23 @@ public sealed class PartModel
 
     static readonly Regex MaskTag = new(@"#(\d\d)#", RegexOptions.Compiled);
 
+    /// <summary>The farthest any vertex lies from the part's origin, in metres.</summary>
+    public float Reach()
+    {
+        float far = 0;
+        foreach (var m in Meshes)
+            for (int i = 0; i + 2 < m.Positions.Length; i += 3)
+                far = MathF.Max(far, MathF.Sqrt(m.Positions[i] * m.Positions[i] + m.Positions[i + 1] * m.Positions[i + 1] + m.Positions[i + 2] * m.Positions[i + 2]));
+        return far;
+    }
+
+    /// <summary>
+    /// A held item no one could hold: some of it lies more than 4 m from the grip (the longest weapons reach about 3).
+    /// GearPort's DS2 ports of the Giant Door Shield and the Old Wolf Curved Sword lost their source nodes' offsets and
+    /// scale, so they drew metres away from the hand.
+    /// </summary>
+    public bool IsMalformedHeldItem => Reach() > 4f;
+
     /// <summary>
     /// Reads a .partsbnd.dcx. Only the full-detail face set (LOD 0, no motion blur) of each mesh is kept.
     /// A material named "#NN#..." belongs to mask group NN: EquipParamProtector's MaskNN hides it.

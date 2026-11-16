@@ -218,6 +218,11 @@ public sealed class Ds3CharacterAssembler
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups).Concat(alsoHidden ?? []));
         var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h, female) : null;
         if (helm != null) UncoverFace(hidden, armor, helm, bodyParts);
+        // The same for a chest piece that leaves skin bare where its row hides it (DS3's Desert Pyromancer Garb, a short
+        // top whose row hides the whole torso: the midriff drew as a see-through gap). DS3's own rows only.
+        if (_table is Ds3ModelTable && armor.FirstOrDefault(a => a.Slot == SlotKind.Chest && a.ModelId != 0) is { } chestRow
+            && Gendered("BD", chestRow.ModelId, female) is { } chestPart)
+            Uncover(hidden, armor, SlotKind.Chest, chestPart, bodyParts.Where(b => b.StartsWith("FC", StringComparison.OrdinalIgnoreCase)).ToList());
 
         var parts = new List<PlacedPart>();
         var shape = FaceShape(look);
@@ -276,6 +281,10 @@ public sealed class Ds3CharacterAssembler
             if (_table.WeaponModel(wid) is not int modelId) { notes.Add($"{role}: weapon row {wid} has no model id"); continue; }
             var model = LoadPart($"WP_A_{modelId:D4}");
             if (model == null) { notes.Add($"{role}: no parts file WP_A_{modelId:D4}"); continue; }
+            // Another game's tables (DSR's GearPort ports): a malformed port is left to the caller's fallback, DS3's own model fitted.
+            if (_table is not Ds3ModelTable && model.IsMalformedHeldItem) { notes.Add($"{role}: WP_A_{modelId:D4} is malformed (reaches {model.Reach():0.0} m from the grip)"); continue; }
+            // Drawn, but offered to the caller's fallback (DS3's own model, when it has one).
+            if (_table is DsrModelTable dsr && dsr.IsConverted(wid)) notes.Add($"{role}: WP_A_{modelId:D4} is GearPort's conversion of Dark Souls III's model");
             var at = skeleton?[bone] is { } bind ? bind * (deltas.TryGetValue(bone, out var d) ? d : Matrix4x4.Identity) : Matrix4x4.Identity;
             // The bind skeleton's hands are open and turned for a T-pose; the pose says how the weapon is really held.
             if (pose.Grips.TryGetValue(bone, out var grip))
@@ -326,11 +335,18 @@ public sealed class Ds3CharacterAssembler
     /// hole or a hat floating over nothing. A mask group counts as covered when most of its points, looking straight
     /// out from the skin, hit the helmet within a hand's width. Hair stays hidden: it pokes through helmets.
     /// </summary>
-    void UncoverFace(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, PartModel helm, IReadOnlyList<string> bodyParts)
+    void UncoverFace(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, PartModel helm, IReadOnlyList<string> bodyParts) =>
+        Uncover(hidden, armor, SlotKind.Head, helm, bodyParts);
+
+    /// <summary>
+    /// Shows again the body skin that only <paramref name="slot"/>'s row hides but that its part does not cover (see
+    /// <see cref="UncoverFace"/>).
+    /// </summary>
+    void Uncover(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, SlotKind slot, PartModel piece, IReadOnlyList<string> bodyParts)
     {
-        var byHead = armor.Where(a => a.Slot == SlotKind.Head).SelectMany(a => a.HiddenGroups)
-            .Except(armor.Where(a => a.Slot != SlotKind.Head).SelectMany(a => a.HiddenGroups)).ToHashSet();
-        var cover = new HelmCover(helm);
+        var byHead = armor.Where(a => a.Slot == slot).SelectMany(a => a.HiddenGroups)
+            .Except(armor.Where(a => a.Slot != slot).SelectMany(a => a.HiddenGroups)).ToHashSet();
+        var cover = new HelmCover(piece);
         if (byHead.Count == 0 || cover.IsEmpty) return;
         var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
         foreach (var name in bodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))

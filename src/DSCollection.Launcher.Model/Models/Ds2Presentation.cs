@@ -26,6 +26,7 @@ public sealed class Ds2GearMap
             // "same weapon in DS2" items have no converted model: DS2's own one is the item.
             bool same = r.GetValueOrDefault("how", "").StartsWith("same", StringComparison.OrdinalIgnoreCase);
             int[] models = (same ? new[] { template, ported } : new[] { ported, template }).Where(m => m > 0).ToArray();
+            if (!same) _converted.Add(id);
             _weapons[id] = (r.GetValueOrDefault("kind") == "shield", models);
             string type = r.GetValueOrDefault("ds2TypeName", "");
             _kinds[id] = r.GetValueOrDefault("kind") switch
@@ -39,6 +40,14 @@ public sealed class Ds2GearMap
     }
 
     readonly Dictionary<int, HeldKind> _kinds = new();
+    readonly HashSet<int> _converted = new();
+
+    /// <summary>
+    /// The weapon's DS2 model is GearPort's re-encoding of DS3's own model (DS2 has no version of it). Those lose their
+    /// nodes' offsets and scale (Astora's Straight Sword drew its rivets as a disc at the hand, the Giant Door Shield
+    /// metres away); weapons are not skinned, so DS3's own model fitted to the body is the faithful one when it has one.
+    /// </summary>
+    public bool IsConverted(int ds3Id) => _converted.Contains(ds3Id) || _converted.Contains(ds3Id / 10000 * 10000);
 
     /// <summary>What a DS3 weapon row is held as on DS2's body (GearPort's kind and DS2 weapon type); upgrades use their base row.</summary>
     public HeldKind Kind(int ds3Id) =>
@@ -178,6 +187,10 @@ public sealed class Ds2CharacterAssembler
                     : LoadPart("weapon", $"wp_{m:D4}_m") ?? LoadPart("shield", $"sd_{m:D4}_m"))
                 .FirstOrDefault(m => m != null);
             if (model == null) { notes.Add($"{role}: no DS2 parts file for weapon {wid}"); continue; }
+            // A malformed port is left to the caller's fallback (DS3's own model fitted to this body).
+            if (!modelNumbers && model.IsMalformedHeldItem) { notes.Add($"{role}: DS2 part {model.Name} is malformed (reaches {model.Reach():0.0} m from the grip)"); continue; }
+            // Drawn, but offered to the caller's fallback (DS3's own model, when it has one): see Ds2GearMap.IsConverted.
+            if (!modelNumbers && _map.IsConverted(wid)) notes.Add($"{role}: {model.Name} is GearPort's conversion of Dark Souls III's model");
             var at = skeleton?[bone] is { } bind ? bind * (deltas.TryGetValue(bone, out var d) ? d : Matrix4x4.Identity) : Matrix4x4.Identity;
             if (pose.Grips.TryGetValue(bone, out var grip))
             {
