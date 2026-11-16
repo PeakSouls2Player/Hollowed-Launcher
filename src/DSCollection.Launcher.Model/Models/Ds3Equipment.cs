@@ -314,7 +314,7 @@ public sealed class Ds3CharacterAssembler
             // DS2's shields are modelled with the forearm along -Y: turned into DS3's frame (forearm along X) first.
             if (role == "LeftWeapon" && Pose.IsDs2FrameShield(model.Name, _table.WeaponKind(wid))) at = Pose.Ds2ShieldToDs3 * at;
             // A long weapon held forward and down rests its tip on the ground rather than running through it.
-            if (Pose.RestsOnFloor(_table.WeaponKind(wid))) at = Pose.RestOnFloor(at, model);
+            at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);
         }
         // Ported armour's own bare skin only where the character's skin is not shown (BakedSkin).
