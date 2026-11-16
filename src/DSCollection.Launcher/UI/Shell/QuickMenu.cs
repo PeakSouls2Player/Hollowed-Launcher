@@ -136,6 +136,8 @@ public partial class QuickMenu : Control
         // The press that opened it (Start, Tab) is still on its way down the tree.
         bool fresh = Time.GetTicksMsec() - _openedAt < 120;
         if (e is InputEventMouseButton or InputEventMouseMotion) return;
+        // Back to game (F1, View) is never swallowed by the menu: it closes and the press goes on to the overlay's keys.
+        if (e is InputEventKey { Keycode: Key.F1 } or InputEventJoypadButton { ButtonIndex: JoyButton.Back }) { if (e.IsPressed()) Close(); return; }
         if (e.IsActionPressed("ui_left", true)) Select(_index - 1, sound: true);
         else if (e.IsActionPressed("ui_right", true)) Select(_index + 1, sound: true);
         else if (e.IsActionPressed("nav_prev")) Select(_index - 1, sound: true);
