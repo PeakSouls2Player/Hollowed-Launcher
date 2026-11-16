@@ -1,9 +1,4 @@
 # ds2Armor	ds3Row	slot	name
-10	120000000	0	Balance adjustment armor: head -- バランス調整防具：頭
-20	120001000	0	UNKNOWN
-11001101	120002000	1	1001 [Body] - chest -- 1001 【素体】・胸
-11001102	120003000	2	1001 [Body] - Arm -- 1001 【素体】・腕
-11001103	120004000	3	1001 [Body] - foot -- 1001 【素体】・足
 11010100	120005000	0	Pate's Helm
 11010101	120006000	1	Pate's Armor
 11010102	120007000	2	Pate's Gloves
@@ -20,7 +15,6 @@
 11040101	120018000	1	Leather Armor
 11040102	120019000	2	Leather Gloves
 11040103	120020000	3	Leather Boots
-11041100	120021000	0	Hunter's Hat (NPC exclusive)
 11050100	120022000	0	Knight Helm
 11050101	120023000	1	Knight Armor
 11050102	120024000	2	Knight Gauntlets
@@ -85,7 +79,6 @@
 11370101	120083000	1	Monastery Longshirt
 11370102	120084000	2	Monastery Long Gloves
 11370103	120085000	3	Monastery Skirt
-11380103	120086000	3	Crimson Waistcloth (NPC exclusive)
 11390100	120087000	0	Dingy Hood
 11390101	120088000	1	Dingy Robe
 11390102	120089000	2	Dingy Cuffs
@@ -247,8 +240,6 @@
 13050103	120245000	3	Smelter Demon Leggings
 13060100	120246000	0	Alonne Captain Helm
 13060101	120247000	1	Alonne Captain Armor
-13060102	120248000	2	3060 [Demon Armor: Captain] Arms -- 3060 【デーモン鎧：隊長】・腕
-13060103	120249000	3	3060 [Demon Armor: Captain] Feet -- 3060 【デーモン鎧：隊長】・足
 13061100	120250000	0	Alonne Knight Helm
 13061101	120251000	1	Alonne Knight Armor
 13061102	120252000	2	Alonne Knight Gauntlets
@@ -262,7 +253,6 @@
 13080103	120260000	3	Lion Warrior Skirt
 13081100	120261000	0	Lion Warrior Helm
 13081101	120262000	1	Red Lion Warrior Cape
-13081103	120263000	3	3081 (Making) [Lion Warrior Color (2)) Feet -- 3081 （作成中）【獅子戦士　色②】・足
 13120100	120264000	0	Grave Warden Mask
 13120101	120265000	1	Grave Warden Top
 13120102	120266000	2	Grave Warden Cuffs
