@@ -222,10 +222,10 @@ public partial class ExploreView : SubViewportContainer, IPadStick, IPadHints
         if (pads.Count > 0)
         {
             int pad = pads[0];
-            var left = new Vector2(Input.GetJoyAxis(pad, JoyAxis.LeftX), Input.GetJoyAxis(pad, JoyAxis.LeftY));
+            var left = new Vector2(Pad.PadGate.Axis(pad, JoyAxis.LeftX), Pad.PadGate.Axis(pad, JoyAxis.LeftY));
             if (left.Length() > 0.2f) { move.X += left.X; move.Z += left.Y; }
-            rise += Input.GetJoyAxis(pad, JoyAxis.TriggerRight) - Input.GetJoyAxis(pad, JoyAxis.TriggerLeft);
-            if (Input.IsJoyButtonPressed(pad, JoyButton.LeftStick)) fast = 4;
+            rise += Pad.PadGate.Axis(pad, JoyAxis.TriggerRight) - Pad.PadGate.Axis(pad, JoyAxis.TriggerLeft);
+            if (Pad.PadGate.Pressed(pad, JoyButton.LeftStick)) fast = 4;
         }
         if (_padLook.Length() > 0.2f)
         {

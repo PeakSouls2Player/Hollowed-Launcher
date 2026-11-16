@@ -134,7 +134,7 @@ public partial class PadInput : Node
 
     public override void _Input(InputEvent e)
     {
-        if (IgnoreRealPads && e is InputEventJoypadButton or InputEventJoypadMotion) return;
+        if (IgnoreRealPads && e is InputEventJoypadButton or InputEventJoypadMotion || PadGate.Drops(e)) return;
         switch (e)
         {
             case InputEventJoypadButton { Pressed: true }:
@@ -255,7 +255,7 @@ public partial class PadInput : Node
     {
         var pads = Input.GetConnectedJoypads();
         if (pads.Count == 0) return;
-        var right = new Vector2(Input.GetJoyAxis(pads[0], JoyAxis.RightX), Input.GetJoyAxis(pads[0], JoyAxis.RightY));
+        var right = new Vector2(PadGate.Axis(pads[0], JoyAxis.RightX), PadGate.Axis(pads[0], JoyAxis.RightY));
         if (right.Length() < 0.2f) return;
         for (Node? n = focus; n != null; n = n.GetParent())
             if (n is IPadStick stick)

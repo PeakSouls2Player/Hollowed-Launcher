@@ -610,14 +610,9 @@ public partial class LauncherRoot : Control
         if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shot)
         {
             // No scripted input: real controllers do nothing here (Godot reads them unfocused; a pad in a game beside the run
-            // pressed Back and the shot came out on Home). Their bindings are dropped and PadInput skips them.
+            // pressed Back and the shot came out on Home, View and R3 opened Search). PadGate shuts them out at every way in.
             if (System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT") is not { Length: > 0 })
-            {
-                Shell.Pad.PadInput.IgnoreRealPads = true;
-                foreach (var action in InputMap.GetActions())
-                    foreach (var ev in InputMap.ActionGetEvents(action))
-                        if (ev is InputEventJoypadButton or InputEventJoypadMotion) InputMap.ActionEraseEvent(action, ev);
-            }
+                Shell.Pad.PadGate.ShutOut(GetTree().Root);
             double delay = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT_DELAY"), out var d) ? d : 8;
             // DSC_CLICKS=seconds:x,y;seconds:x,y (window pixels): left clicks at those times after start, through Godot's
             // input like a real one (opening the profile's list and choosing a row, for example).

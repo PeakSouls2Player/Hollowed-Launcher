@@ -682,9 +682,9 @@ public partial class CharacterView : SubViewportContainer
         _targetYaw += _spin * dt;
         // Controller: right stick turns (left/right) and zooms (up/down) the view while it is on screen; the triggers
         // belong to the launcher's tabs.
-        if (IsVisibleInTree() && Input.GetConnectedJoypads().Count > 0)
+        if (IsVisibleInTree() && Shell.Pad.PadGate.AnyPad)
         {
-            float rx = Shell.Pad.PadInput.IgnoreRealPads ? 0 : Input.GetJoyAxis(0, JoyAxis.RightX), ry = Shell.Pad.PadInput.IgnoreRealPads ? 0 : Input.GetJoyAxis(0, JoyAxis.RightY);
+            float rx = Shell.Pad.PadGate.Axis(0, JoyAxis.RightX), ry = Shell.Pad.PadGate.Axis(0, JoyAxis.RightY);
             if (Mathf.Abs(rx) > 0.15f) { _targetYaw += rx * 2.6f * dt; Touched(); }
             if (Mathf.Abs(ry) > 0.15f) { _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * dt), _minZoom, _maxZoom); Touched(); }
         }
