@@ -673,6 +673,33 @@ public partial class CharacterView : SubViewportContainer
         UpdateCamera();
     }
 
+    /// <summary>
+    /// Automated item sweeps only (DSC_ITEM_SWEEP, <see cref="Dev.ItemSweep"/>): the camera set outright on
+    /// <paramref name="focus"/> (character space, metres) from <paramref name="distance"/> metres, the character turned
+    /// <paramref name="yawDegrees"/> (0 = face on).
+    /// </summary>
+    public void SweepCamera(System.Numerics.Vector3 focus, float distance, float yawDegrees)
+    {
+        // The stage is turned half round to face the camera: this puts the focus on the turntable's axis.
+        _stage.Position = new Vector3(focus.X, 0, focus.Z);
+        _height = _lookY = focus.Y;
+        _minZoom = 0.05f;
+        _distance = _targetDistance = distance;
+        _velocity = _spin = 0;
+        _idleSpin = false;
+        FaceYaw(Mathf.DegToRad(yawDegrees));
+    }
+
+    /// <summary>Automated item sweeps: the bounds (character space) of the shown part with this role ("RightWeapon", "Chest"), or null.</summary>
+    public Aabb? SweepBounds(string role)
+    {
+        var shown = _stage.GetChildren().OfType<MeshInstance3D>().Where(m => m.Name.ToString().StartsWith(role, StringComparison.Ordinal) && m.Mesh != null && !m.IsQueuedForDeletion()).ToList();
+        if (shown.Count == 0) return null;
+        var box = shown[0].Transform * shown[0].Mesh.GetAabb();
+        foreach (var m in shown.Skip(1)) box = box.Merge(m.Transform * m.Mesh.GetAabb());
+        return box;
+    }
+
     /// <summary>Turns the stage to <paramref name="yaw"/> radians at once, without easing there.</summary>
     public void FaceYaw(float yaw)
     {

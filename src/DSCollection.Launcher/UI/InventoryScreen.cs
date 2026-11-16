@@ -411,6 +411,14 @@ public partial class InventoryScreen : Control
             return;
         }
         int wanted = _settings.For(Home).Slot is int slot ? Math.Max(0, _characters.ToList().FindIndex(c => c.Character.Slot == slot)) : 0;
+        // DSC_CHARACTER=<name> (automated runs): show that character of the save, without remembering the choice.
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_CHARACTER") is { Length: > 0 } named
+            && _characters.ToList().FindIndex(c => c.Character.Name.Equals(named, StringComparison.OrdinalIgnoreCase)) is >= 0 and var byName)
+        {
+            _characterPicker.Select(byName);
+            ShowCharacter(_characters[byName]);
+            return;
+        }
         _characterPicker.Select(wanted);
         SelectCharacter(wanted);
     }

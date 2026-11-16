@@ -608,6 +608,8 @@ public partial class LauncherRoot : Control
                 GetTree().Quit();
             };
         }
+        // DSC_ITEM_SWEEP=<tsv> (automated runs): every listed item on a stage of its own, one PNG set each (Dev.ItemSweep).
+        if (Dev.ItemSweep.Wanted) AddChild(new Dev.ItemSweep());
     }
 
     void AddPage(Control page)
