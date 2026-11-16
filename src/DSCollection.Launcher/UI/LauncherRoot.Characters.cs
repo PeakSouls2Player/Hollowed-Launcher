@@ -18,6 +18,36 @@ public partial class LauncherRoot
         _savedCharacters = new SavedCharacters(_characters);
         page.Characters = _savedCharacters;
         page.CharacterSwitchRequested += id => SwitchCharacter(id, page.CharacterSwitched);
+        WireInventoryCharacters();
+    }
+
+    /// <summary>
+    /// The Equipment page's character picker: picking the DS3 slot of a character set aside switches to it (the same switch
+    /// as Settings), because a launch plays the shared character in play, never the slot the picker shows. Before this,
+    /// picking MASTER only changed launcher.json's DS3 slot and DS3 still booted MP (2026-11-16).
+    /// </summary>
+    void WireInventoryCharacters()
+    {
+        _inventory.SetAsideCharacterAt = (slot, save) =>
+        {
+            try { return _savedCharacters?.SetAsideAt(slot, save)?.Name; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Characters: {ex.Message}"); return null; }
+        };
+        _inventory.ActiveSharedSlot = () =>
+        {
+            try { return _savedCharacters?.List().FirstOrDefault(c => c.Active) is { Ds3Slot: int s } a ? (s, a.Ds3SavePath) : null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Characters: {ex.Message}"); return null; }
+        };
+        _inventory.SharedCharacterPicked += (slot, save) =>
+        {
+            SavedCharacter? c = null;
+            try { c = _savedCharacters?.SetAsideAt(slot, save); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _inventory.SharedCharacterSwitched(false, ex.Message); return; }
+            if (c == null) { _inventory.SharedCharacterSwitched(false, "That character is not set aside any more."); return; }
+            SwitchCharacter(c.Id, _inventory.SharedCharacterSwitched);
+        };
+        // The page may have read the save before the characters were known: show the one in play.
+        _inventory.SharedCharacterChanged();
     }
 
     /// <summary>Switches the shared character in play; <paramref name="answer"/> gets whether it worked and the line to show.</summary>
@@ -39,6 +69,7 @@ public partial class LauncherRoot
             _audio.Confirm();
             _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
             _home.ShowPlayMode(_settings.PlayMode);
+            _inventory.SharedCharacterChanged();
         }
         answer(r.Ok, r.Message);
     }

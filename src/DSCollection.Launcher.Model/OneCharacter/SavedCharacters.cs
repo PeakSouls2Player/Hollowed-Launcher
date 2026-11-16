@@ -8,7 +8,8 @@ namespace DSCollection.Launcher.Model.OneCharacter;
 
 /// <summary>One shared character the launcher keeps: the one in play, or one set aside in characters\&lt;id&gt;\.</summary>
 /// <param name="Id">The folder name under characters\ (the active character's is the one it gets when set aside).</param>
-public sealed record SavedCharacter(string Id, string Name, string? ClassName, bool Active, int Items, int? Ds3Slot, DateTime? SetAsideUtc);
+/// <param name="Ds3SavePath">The DS3 save <paramref name="Ds3Slot"/> is in (its DS3 sync record's, else its origin's), when known.</param>
+public sealed record SavedCharacter(string Id, string Name, string? ClassName, bool Active, int Items, int? Ds3Slot, DateTime? SetAsideUtc, string? Ds3SavePath = null);
 
 /// <summary>Outcome of <see cref="SavedCharacters.SwitchTo"/>.</summary>
 public sealed record SwitchOutcome(bool Ok, string Message, MasterOrigin? Origin);
@@ -67,6 +68,32 @@ public sealed class SavedCharacters
                 .OfType<SavedCharacter>()
                 .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Id, StringComparer.Ordinal));
         return list;
+    }
+
+    /// <summary>
+    /// The set-aside character whose DS3 slot is <paramref name="ds3Slot"/> in the save at <paramref name="savePath"/>, or null
+    /// (the active character's, or no shared character's). A character whose DS3 save is not known matches by slot alone.
+    /// The Equipment page's character picker uses it: picking a set-aside character's slot means playing that character.
+    /// </summary>
+    public SavedCharacter? SetAsideAt(int ds3Slot, string? savePath) => SetAsideAt(List(), ds3Slot, savePath);
+
+    /// <summary><see cref="SetAsideAt(int, string?)"/> over a list already read.</summary>
+    public static SavedCharacter? SetAsideAt(IEnumerable<SavedCharacter> list, int ds3Slot, string? savePath)
+    {
+        var all = list.ToList();
+        // The active character in that very slot of that save: picking it changes nothing.
+        if (all.Any(c => c.Active && c.Ds3Slot == ds3Slot && SamePath(c.Ds3SavePath, savePath))) return null;
+        var hits = all.Where(c => !c.Active && c.Ds3Slot == ds3Slot && SamePath(c.Ds3SavePath, savePath)).ToList();
+        // A known save path that matches beats a character whose save is unknown.
+        return hits.FirstOrDefault(c => c.Ds3SavePath != null) ?? hits.FirstOrDefault();
+    }
+
+    /// <summary>Two save paths name the same file, or either is unknown.</summary>
+    static bool SamePath(string? a, string? b)
+    {
+        if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return true;
+        try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
     }
 
     /// <summary>Why switching cannot happen now, or null. The active character's unfinished work must reach it first.</summary>
@@ -218,7 +245,14 @@ public sealed class SavedCharacters
         string sp = Path.Combine(dir, SetAsideFile);
         if (!active && File.Exists(sp) && DateTime.TryParse(File.ReadAllText(sp).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)) aside = t;
         int? ds3 = c.Links.TryGetValue(Game.Ds3, out var l) ? l.Slot : o?.Slot;
-        return new(id ?? Slug(c.Name), c.Name, o?.ClassName, active, c.Inventory.Count, ds3, aside);
+        string? ds3Save = null;
+        if (l != null)
+        {
+            try { ds3Save = SaveSyncRecord.Load(dir, Game.Ds3, null) is { SavePath.Length: > 0 } rec && rec.Slot == l.Slot ? rec.SavePath : null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { _ = ex; }
+        }
+        if (ds3Save == null && o is { SavePath.Length: > 0 } && o.Slot == ds3) ds3Save = o.SavePath;
+        return new(id ?? Slug(c.Name), c.Name, o?.ClassName, active, c.Inventory.Count, ds3, aside, ds3Save);
     }
 
     static List<string> Present(string dir) => FileNames.Where(f => File.Exists(Path.Combine(dir, f))).ToList();

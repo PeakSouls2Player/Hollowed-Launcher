@@ -41,6 +41,18 @@ public partial class InventoryScreen : Control
     public Func<Game, int?> ClassicSlotOf { get; set; } = _ => null;
     public event Action<Game, int>? ClassicSlotChosen;
     public event Action<Game>? ClassicGameChosen;
+    /// <summary>
+    /// Collection: the name of the shared character set aside in this DS3 slot of this save (LauncherRoot:
+    /// <see cref="Model.OneCharacter.SavedCharacters.SetAsideAt(int, string?)"/>), or null. Picking such a slot in the
+    /// character picker switches to that character (<see cref="SharedCharacterPicked"/>): a launch always plays the
+    /// shared character in play, never the slot the picker shows.
+    /// </summary>
+    public Func<int, string, string?> SetAsideCharacterAt { get; set; } = (_, _) => null;
+    /// <summary>Collection: the shared character in play's DS3 slot and save, which the picker shows when it opens.</summary>
+    public Func<(int Slot, string? SavePath)?> ActiveSharedSlot { get; set; } = () => null;
+    /// <summary>The player picked a set-aside shared character's DS3 slot (slot, save). The root switches to it and
+    /// answers with <see cref="SharedCharacterSwitched"/>.</summary>
+    public event Action<int, string>? SharedCharacterPicked;
     /// <summary>The per-game characters for the switcher's labels; set by the root.</summary>
     public Roster? Roster { get; set; }
 
@@ -262,7 +274,7 @@ public partial class InventoryScreen : Control
         top.OffsetRight = -16;
         top.Alignment = BoxContainer.AlignmentMode.End;
         _characterPicker = new OptionButton { TooltipText = "Character slot in your DS3 save" };
-        _characterPicker.ItemSelected += i => SelectCharacter((int)i);
+        _characterPicker.ItemSelected += i => SelectCharacter((int)i, picked: true);
         top.AddChild(_characterPicker);
         var pick = _otherSave = new Button { Text = "Other save…", TooltipText = "Open a different DS3 save (.sl2)" };
         pick.Pressed += PickSaveFile;
@@ -411,6 +423,11 @@ public partial class InventoryScreen : Control
             return;
         }
         int wanted = _settings.For(Home).Slot is int slot ? Math.Max(0, _characters.ToList().FindIndex(c => c.Character.Slot == slot)) : 0;
+        // The shared character in play is the one a launch plays: when its DS3 slot is in this save, show that slot, not a
+        // slot the settings remember from before a switch.
+        if (ActiveSharedSlot() is { } inPlay && SameSave(inPlay.SavePath, save.Path)
+            && _characters.ToList().FindIndex(c => c.Character.Slot == inPlay.Slot) is >= 0 and var active)
+            wanted = active;
         // DSC_CHARACTER=<name> (automated runs): show that character of the save, without remembering the choice.
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_CHARACTER") is { Length: > 0 } named
             && _characters.ToList().FindIndex(c => c.Character.Name.Equals(named, StringComparison.OrdinalIgnoreCase)) is >= 0 and var byName)
@@ -423,7 +440,8 @@ public partial class InventoryScreen : Control
         SelectCharacter(wanted);
     }
 
-    void SelectCharacter(int index)
+    /// <param name="picked">The player chose it in the picker (not the automatic choice when the save is read).</param>
+    void SelectCharacter(int index, bool picked = false)
     {
         if (index < 0 || index >= _characters.Count) return;
         var c = _characters[index];
@@ -434,10 +452,44 @@ public partial class InventoryScreen : Control
             ShowCharacter(c);
             return;
         }
+        // Another shared character's slot: playing it means switching to that character (Michael, 2026-11-16: picking
+        // MASTER and booting DS3 loaded MP). The root switches, then this page reads the save again.
+        if (picked && SharedCharacterPicked != null && SetAsideCharacterAt(c.Character.Slot, c.SavePath) is { } name)
+        {
+            SetStatus($"Switching to {name}…");
+            SharedCharacterPicked.Invoke(c.Character.Slot, c.SavePath);
+            return;
+        }
         _settings.For(Home).Slot = c.Character.Slot;
         _settings.For(Home).SavePath = c.SavePath;
         SaveSettings();
         ShowCharacter(c);
+    }
+
+    /// <summary>
+    /// The root's answer to <see cref="SharedCharacterPicked"/>. Either way the picker goes back to the shared character in
+    /// play (the new one after a switch, the old one when the switch was refused) and the line says what happened.
+    /// </summary>
+    public void SharedCharacterSwitched(bool ok, string message)
+    {
+        if (!ok) LoadCharacters();   // a switch that worked has already reloaded the page (SharedCharacterChanged)
+        SetStatus(ok ? message : $"{message}  Still playing the character shown.");
+    }
+
+    /// <summary>The shared character in play changed (any switch): show it.</summary>
+    public void SharedCharacterChanged()
+    {
+        if (_mode == PlayMode.Classic || _name == null) return;
+        // Already showing it (the usual start-up case): the save is not read again.
+        if (_current != null && ActiveSharedSlot() is { } inPlay && inPlay.Slot == _current.Character.Slot && SameSave(inPlay.SavePath, _current.SavePath)) return;
+        LoadCharacters();
+    }
+
+    static bool SameSave(string? a, string b)
+    {
+        if (string.IsNullOrEmpty(a)) return true;
+        try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
     }
 
     /// <summary>Classic Mode: the chosen game's own characters, from the save its Classic launches play.</summary>
