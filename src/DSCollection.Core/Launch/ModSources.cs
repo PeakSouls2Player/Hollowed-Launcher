@@ -90,6 +90,9 @@ public sealed class ModSources
         // stand-ins in menu.tpf; the sprites are in menu.drb above.
         @"menu\menu_5.tpf.dcx",
         @"menu\menu.tpf.dcx",
+        // GearPort port-goods' award-on-use goods (2026-11-16): stock common.emevd plus the restart event that gives a ported
+        // gem's native material when it is used (event 9570, its start lines in event 0).
+        @"event\common.emevd.dcx",
     ];
 
     /// <summary>The DSR files the patch tools edited in place, and their stock backups, oldest first (ClassicFiles.DsrInPlace's order).</summary>
