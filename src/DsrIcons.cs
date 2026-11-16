@@ -64,6 +64,18 @@ public static class DsrIcons
                     jobs.Add(new(c[R("from")], src, dsrId, "ring", c[R("name")]));
         }
 
+        // 2026-11-16 goods (every consumable in every game): port-goods' log out\goods-ports.tsv, the rows written into DSR
+        string goodsLog = Path.Combine(Program.Paths["out"], "goods-ports.tsv");
+        if (File.Exists(goodsLog))
+        {
+            var gl = File.ReadAllLines(goodsLog).Select(l => l.Split('\t')).ToList();
+            int G(string n) => Array.IndexOf(gl[0], n);
+            foreach (var c in gl.Skip(1))
+                if (c.Length > G("result") && c[G("to")] == "dsr" && c[G("result")] == "ok" && c[G("from")] is "ds3" or "ds2"
+                    && int.TryParse(c[G("fromId")], out int src) && int.TryParse(c[G("toId")], out int dsrId))
+                    jobs.Add(new(c[G("from")], src, dsrId, "goods", c[G("name")]));
+        }
+
         var ds3 = GameParams.LoadDs3(Program.Paths["ds3-reg"], Program.Paths["smithbox"]);
         Image? Source(Job j, out string why)
         {
@@ -168,6 +180,11 @@ public static class DsrIcons
             if (j.Kind == "ring")
             {
                 if (dsr["EquipParamAccessory"][j.DsrId] is { } rr) { Set(rr, "iconId", icon); rowsSet++; }
+                continue;
+            }
+            if (j.Kind == "goods")
+            {
+                if (dsr["EquipParamGoods"][j.DsrId] is { } gr) { Set(gr, "iconId", icon); rowsSet++; }
                 continue;
             }
             if (j.Kind == "spell")

@@ -49,7 +49,18 @@ public static class GoodsPortsDs2
             string Log(string result, string notes) => $"{l.StdId}\t{l.Name}\t{l.From}\t{l.FromId}\t{l.ToId}\t{l.Template}\t{result}\t{notes}";
             try
             {
-                if (ds2["ItemParam"][l.ToId] != null) { log.Add(Log("kept", "the pack already has this id")); continue; }
+                if (ds2["ItemParam"][l.ToId] is { } have)
+                {
+                    // a DS1 goods row Echoes put in the pack shows a template's picture (no ic_ file of its own, 2026-11-16):
+                    // give it its DSR sprite, as new DS1-origin rows get
+                    string keptIcon = "";
+                    if (l.From == "dsr" && !File.Exists(Path.Combine(pack, "gamedata", "menu", "tex", "icon", $"ic_{l.ToId:D10}.tpf")))
+                    {
+                        keptIcon = DsrIcon(l.FromId, I(have, "iconId"), l.ToId, pack, iconDir);
+                        if (keptIcon.StartsWith("icon:")) Set(have, "iconId", l.ToId);
+                    }
+                    log.Add(Log("kept", "the pack already has this id" + (keptIcon != "" ? "; " + keptIcon : ""))); continue;
+                }
                 var tItem = ds2["ItemParam"][l.Template] ?? throw new InvalidDataException($"template ring {l.Template} not in the pack");
                 var item = Add(ds2["ItemParam"], tItem, l.ToId, $"[GearPort goods] {l.Name}");
                 // events: "copy" = the template's SpEffectActiveItem event (same effect), "souls:N" = a soul item worth N
@@ -81,7 +92,7 @@ public static class GoodsPortsDs2
                 // an inert carry says why in its description (2026-11-16, as ring ports do)
                 if (l.Why.StartsWith("No effect in", StringComparison.OrdinalIgnoreCase)) desc = (desc.TrimEnd() + "\n\n" + l.Why.Split(". ")[0].TrimEnd('.') + ".").TrimStart('\n');
                 if (desc.Length > 0) descriptions[l.ToId] = desc;
-                string iconNote = l.From == "ds3" ? Icon(ds3["EquipParamGoods"][l.FromId] is { } g ? I(g, "iconId") : 0, I(tItem, "iconId"), l.ToId, knowledge, pack, iconDir) : "DS1 icon not ported: template's";
+                string iconNote = l.From == "ds3" ? Icon(ds3["EquipParamGoods"][l.FromId] is { } g ? I(g, "iconId") : 0, I(tItem, "iconId"), l.ToId, knowledge, pack, iconDir) : DsrIcon(l.FromId, I(tItem, "iconId"), l.ToId, pack, iconDir);
                 Set(item, "iconId", iconNote.StartsWith("icon:") ? l.ToId : I(tItem, "iconId"));
                 log.Add(Log("ok", $"{ev.Instructions.Count} instructions; {iconNote}; {l.Why}"));
             }
@@ -123,13 +134,43 @@ public static class GoodsPortsDs2
     {
         string src = Path.Combine(knowledge, $"menu_knowledge_{ds3Icon:D5}.tpf.dcx");
         if (ds3Icon <= 0 || !File.Exists(src)) return $"no DS3 icon {ds3Icon}: template's";
+        return Place(Dds.Read(TPF.Read(src).Textures[0].Bytes).DecodeTop(), templateIcon, id, pack, outDir) ?? $"icon: DS3 {ds3Icon}";
+    }
+
+    // DSR menu sprites (2026-11-16): a DS1 goods row's iconId names menu.drb's "Icon" sprite EquIcon_NNNN, a cell of an Icon*
+    // atlas in the stock menu_*.tpf.dcx (as port-ds3-icons reads them for DS1 spells)
+    static DRB? dsrDrb; static Dictionary<string, DRB.Shape.Sprite>? dsrSprites; static Dictionary<string, Image>? dsrAtlases; static GameParams? dsrParams;
+    static string DsrIcon(int dsrGoods, int templateIcon, int id, string pack, string outDir)
+    {
+        if (dsrDrb == null)
+        {
+            string menu = DsrWeapons.DsrData("menu");
+            dsrDrb = DRB.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(menu, "menu.drb.dcx"))).ToArray(), DRB.DRBVersion.DarkSoulsRemastered);
+            dsrSprites = dsrDrb.Dlgs.First(d => d.Name == "Icon").Dlgos.Where(e => e.Shape is DRB.Shape.Sprite).ToDictionary(e => e.Name, e => (DRB.Shape.Sprite)e.Shape!);
+            dsrAtlases = new();
+            foreach (var f in Directory.GetFiles(menu, "menu_*.tpf.dcx"))
+                foreach (var t in TPF.Read(DCX.Decompress(File.ReadAllBytes(f)).ToArray()).Textures.Where(t => t.Name.StartsWith("Icon")))
+                    dsrAtlases[t.Name] = Dds.Read(t.Bytes).DecodeTop();
+            dsrParams = GameParams.LoadDsr(Program.Paths.GetValueOrDefault("dsr-param", DsrWeapons.DsrData("param", "GameParam.parambnd.dcx")), Program.Paths["smithbox"]);
+        }
+        int icon = dsrParams!["EquipParamGoods"][dsrGoods] is { } r ? I(r, "iconId") : -1;
+        if (!(dsrSprites!.TryGetValue($"EquIcon_{icon:D4}", out var sp) || dsrSprites.TryGetValue($"EquIcon_{icon}", out sp)) || sp.TextureIndex < 0
+            || !dsrAtlases!.TryGetValue(dsrDrb!.Textures[sp.TextureIndex].Name, out var atlas)) return $"no DSR icon sprite (iconId {icon}): template's";
+        int cw = sp.TexRightEdge - sp.TexLeftEdge, ch = sp.TexBottomEdge - sp.TexTopEdge;
+        var crop = new Image(cw, ch);
+        for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) crop[x, y] = atlas[sp.TexLeftEdge + x, sp.TexTopEdge + y];
+        return Place(crop, templateIcon, id, pack, outDir) ?? $"icon: DSR {icon}";
+    }
+
+    /// <summary>The picture on the template's DS2 icon canvas, written as ic_ID.tpf; null when done, else why not.</summary>
+    static string? Place(Image icon, int templateIcon, int id, string pack, string outDir)
+    {
         string tPath = Path.Combine(pack, "gamedata", "menu", "tex", "icon", $"ic_{templateIcon:D10}.tpf");
         if (!File.Exists(tPath)) tPath = Path.Combine(Program.Paths["data"], "ds2", "menu", "tex", "icon", $"ic_{templateIcon:D10}.tpf");
         if (!File.Exists(tPath)) return $"no DS2 template icon {templateIcon}: template's";
         var tpf = TPF.Read(tPath);
         var tex = tpf.Textures[0];
         var size = Dds.Read(tex.Bytes);
-        var icon = Dds.Read(TPF.Read(src).Textures[0].Bytes).DecodeTop();
         int width = size.Width, height = (int)Math.Round(icon.Height * (double)size.Width / icon.Width);
         if (height > size.Height) (width, height) = ((int)Math.Round(icon.Width * (double)size.Height / icon.Height), size.Height);
         tex.Name = tex.Name.Replace($"{templateIcon:D10}", $"{id:D10}");
@@ -137,6 +178,6 @@ public static class GoodsPortsDs2
         tex.Format = 5;
         tex.Mipmaps = 1;
         File.WriteAllBytes(Path.Combine(outDir, $"ic_{id:D10}.tpf"), tpf.Write());
-        return $"icon: DS3 {ds3Icon}";
+        return null;
     }
 }
