@@ -1,6 +1,11 @@
 #include "travel_tabs_draw.h"
 
+#include <windows.h>
+
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
 #include <cfloat>
 #include <string>
 #include <utility>
@@ -59,6 +64,42 @@ const Layout& LayoutOf(GameId g) {
 
 // The games by the names their own menus would use.
 const char* Caption(const std::string& game) { return game == "dsr" ? "Dark Souls" : game == "ds2" ? "Dark Souls II" : "Dark Souls III"; }
+
+// A game's Codex pictures by bonfire id: (the bonfire's picture, its area's), read once from the menu style cache's
+// <game>/travel-pictures.tsv (UTF-8, tab separated; the launcher writes it from the Codex's cached wiki pictures).
+using CodexPictures = std::map<int, std::pair<std::wstring, std::wstring>>;
+const CodexPictures* CodexPicturesOf(const std::string& game) {
+    static std::map<std::string, CodexPictures> loaded;
+    static std::map<std::string, bool> tried;
+    if (!tried[game]) {
+        tried[game] = true;
+        const std::wstring& root = menu_style::Root();
+        if (!root.empty()) {
+            std::wstring path = root + L"/" + std::wstring(game.begin(), game.end()) + L"/travel-pictures.tsv";
+            if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+                auto wide = [](const std::string& s) {
+                    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0);
+                    std::wstring w(n > 0 ? n : 0, L'\0');
+                    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), &w[0], n);
+                    return w;
+                };
+                char line[2048];
+                CodexPictures map;
+                while (fgets(line, sizeof(line), f)) {
+                    std::string s(line);
+                    while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+                    size_t t1 = s.find('\t'), t2 = t1 == std::string::npos ? t1 : s.find('\t', t1 + 1);
+                    if (t2 == std::string::npos) continue;
+                    map[atoi(s.substr(0, t1).c_str())] = {wide(s.substr(t1 + 1, t2 - t1 - 1)), wide(s.substr(t2 + 1))};
+                }
+                fclose(f);
+                loaded[game] = std::move(map);
+            }
+        }
+    }
+    auto it = loaded.find(game);
+    return it == loaded.end() ? nullptr : &it->second;
+}
 
 ImU32 Rgb(unsigned rgb, float a = 1.0f) {
     return IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, static_cast<int>(a * 255.0f + 0.5f));
@@ -147,10 +188,22 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
         for (int a = 0; a < static_cast<int>(areas.size()); a++)
             for (int f : areas[a].fires)
                 if (f == sel) selAreaIx = a;
-        auto picture = [&](int fire) -> ID3D11ShaderResourceView* {
-            if (v.artDir.empty() || fire < 0) return nullptr;
+        // The Codex's pictures (travel-pictures.tsv, MenuPictureCache): the area's on the area tiles, the bonfire's along the
+        // bottom; the launcher's bonfire art where the Codex has none cached.
+        auto picture = [&](int fire, bool areaPicture) -> ID3D11ShaderResourceView* {
+            if (fire < 0) return nullptr;
+            const int id = fires[fire].row->id;
+            if (const CodexPictures* codex = CodexPicturesOf(v.page)) {
+                auto it = codex->find(id);
+                if (it != codex->end()) {
+                    const std::wstring& path = areaPicture && !it->second.second.empty() ? it->second.second : it->second.first;
+                    if (!path.empty())
+                        if (ID3D11ShaderResourceView* pic = menu_style::Picture(path)) return pic;
+                }
+            }
+            if (v.artDir.empty()) return nullptr;
             std::wstring game(v.page.begin(), v.page.end());
-            return menu_style::Picture(v.artDir + L"\\" + game + L"\\" + std::to_wstring(fires[fire].row->id) + L".jpg");
+            return menu_style::Picture(v.artDir + L"/" + game + L"/" + std::to_wstring(id) + L".jpg");
         };
         auto tile = [&](ImVec2 a, ImVec2 b, ID3D11ShaderResourceView* pic, bool on, const char* label) {
             dl->AddRectFilled(a, b, Rgb(0x1B1A19));
@@ -189,7 +242,7 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
                 dl->AddRect(p0, p1, Rgb(0x2E2C2A), 0, 0, std::max(1.0f, k));
                 continue;
             }
-            tile(p0, p1, picture(areas[a].fires.front()), a == selAreaIx, areas[a].name->c_str());
+            tile(p0, p1, picture(areas[a].fires.front(), true), a == selAreaIx, areas[a].name->c_str());
         }
         // The bottom row: the selected area's bonfires, with their pictures and the selected one framed.
         const float bx = D.x * 0.1810f, by = D.y * 0.6980f, bw = D.x * 0.1130f, bh = D.y * 0.1120f, bp = D.x * 0.1185f;
@@ -206,7 +259,7 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
                     dl->AddRect(p0, p1, Rgb(0x2E2C2A), 0, 0, std::max(1.0f, k));
                     continue;
                 }
-                tile(p0, p1, picture(list[at]), list[at] == sel, fires[list[at]].row->text.c_str());
+                tile(p0, p1, picture(list[at], false), list[at] == sel, fires[list[at]].row->text.c_str());
             }
         }
         drawTabs();
