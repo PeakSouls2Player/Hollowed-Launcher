@@ -126,8 +126,15 @@ public partial class PadInput : Node
         DeviceChanged?.Invoke();
     }
 
+    /// <summary>
+    /// A screenshot run with no scripted input (LauncherRoot): real controllers are ignored. Godot reads them whatever window
+    /// has focus, so a pad driving a game beside the run (a DS3 test boot) steered the off-screen launcher back to Home.
+    /// </summary>
+    public static bool IgnoreRealPads { get; set; }
+
     public override void _Input(InputEvent e)
     {
+        if (IgnoreRealPads && e is InputEventJoypadButton or InputEventJoypadMotion) return;
         switch (e)
         {
             case InputEventJoypadButton { Pressed: true }:
@@ -212,7 +219,7 @@ public partial class PadInput : Node
 
     public override void _Process(double delta)
     {
-        if (Blocked() || PadBindings.Capturing) { _held.Clear(); return; }
+        if (IgnoreRealPads || Blocked() || PadBindings.Capturing) { _held.Clear(); return; }
         float dt = (float)delta;
 
         // Held d-pad or stick: keep stepping, as the games' menus do (keys repeat by themselves).

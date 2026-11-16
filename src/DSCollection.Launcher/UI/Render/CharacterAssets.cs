@@ -58,7 +58,7 @@ public static class CharacterAssets
         {
             var ds2Dirs = settings.ResolveDs2ModelDirs();
             if (ds2Dirs.Count == 0) return null;
-            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())) { RestPose = On(Game.Ds2, Pose.Ds3Idle) }; }
+            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())) { RestPose = On(Game.Ds2, Pose.Ds3Idle), FaceGen = Ds2FaceGen.Read(ds2Dirs) }; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         });
         _dsr = new(() =>
@@ -184,7 +184,31 @@ public static class CharacterAssets
                 if (routed != null)
                     return PartFill.Replace(mine, routed, gaps, mine.Notes.Where(n => !gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal))).Concat(routed.Notes), look);
             }
-            if (await AssembleOtherBody(body, assembler, ids, bodyPose, look).ConfigureAwait(false) is { } other) return other;
+            // A DS2 character on DS2's body: its own head (DS2's FaceGen face with the save's look, hair, brows, beard).
+            var head = body == Game.Ds2 && draft.Game == Game.Ds2 && Appearance.Ds2LookOf(draft.Character) is { } d2 ? Appearance.HeadOf(d2) : null;
+            // A DS2 character on DS2's body: its own items on DS2's own models (part numbers from the item ids), as DS2 draws
+            // them. Through DS3's rows they came back as Bonfire's ports, which GearPort's table does not map back to DS2: every
+            // slot fell to a fitted DS3 piece and MIKE was drawn as a head alone.
+            if (body == Game.Ds2 && draft.Game == Game.Ds2 && _ds2.Value is { } ds2Own)
+            {
+                int? Part(SlotKind kind, bool armor) => draft[new EquipSlot(kind, 0)]?.Id is int id ? Ds2Part(id, armor) : null;
+                var own = (Head: Part(SlotKind.Head, true), Chest: Part(SlotKind.Chest, true), Hands: Part(SlotKind.Hands, true), Legs: Part(SlotKind.Legs, true),
+                    Right: Part(SlotKind.RightHand, false), Left: Part(SlotKind.LeftHand, false));
+                var mine = await Task.Run(() => ds2Own.Assemble(own.Head, own.Chest, own.Hands, own.Legs, own.Right, own.Left, bodyPose, look,
+                    modelNumbers: true, playerHead: head)).ConfigureAwait(false);
+                var gaps = MissingRoles(mine, own, bodyPose);
+                // An id that is not a DS2 part number (or a part not in the data) counts as missing too: the DS3 route draws that slot.
+                foreach (var (role, id) in new[] { ("Head", draft[new EquipSlot(SlotKind.Head, 0)]?.Id), ("Chest", draft[new EquipSlot(SlotKind.Chest, 0)]?.Id),
+                             ("Hands", draft[new EquipSlot(SlotKind.Hands, 0)]?.Id), ("Legs", draft[new EquipSlot(SlotKind.Legs, 0)]?.Id),
+                             ("RightWeapon", draft[new EquipSlot(SlotKind.RightHand, 0)]?.Id), ("LeftWeapon", draft[new EquipSlot(SlotKind.LeftHand, 0)]?.Id) })
+                    if (id != null && mine.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal) && (n.Contains("not found") || n.Contains("no DS2")))) gaps.Add(role);
+                if (gaps.Count == 0) return mine with { Look = look };
+                var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head).ConfigureAwait(false);
+                if (routed != null)
+                    return PartFill.Replace(mine, routed, gaps, mine.Notes.Concat(routed.Notes.Where(n => gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))), look);
+                return mine with { Look = look };
+            }
+            if (await AssembleOtherBody(body, assembler, ids, bodyPose, look, head).ConfigureAwait(false) is { } other) return other;
         }
         if (body != Game.Ds3 && Fitted(body, assembler) is { } fitted)
             return await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, On(body, pose ?? Pose.Ds3Idle), look))
@@ -236,10 +260,10 @@ public static class CharacterAssets
 
     /// <summary>DS2's or DSR's own body wearing DS3 rows through GearPort's tables, DS3's pieces fitted where that game has none.</summary>
     static async Task<AssembledCharacter?> AssembleOtherBody(Game body, Ds3CharacterAssembler assembler,
-        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look)
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look, Ds2Head? head = null)
     {
         var own = await Task.Run(() => body == Game.Ds2
-            ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look)
+            ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look, playerHead: head)
             // No DS3 look for DSR's body: its own head parts (BodyParts), not DS3's face pieces.
             : _dsr.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose)).ConfigureAwait(false);
         if (own == null) return null;
@@ -271,6 +295,17 @@ public static class CharacterAssets
     }
 
     /// <summary>The roles a build could not draw: a note names the slot, or an asked-for weapon is not there.</summary>
+    /// <summary>
+    /// A DS2 item's own part number: armour items are ArmorParam rows plus 10,000,000 and the part is the row's thousands
+    /// digits (Tseldora Cap 22460100: row 12460100, hd_2460); weapons and shields likewise (Scimitar 1650000: wp_1650).
+    /// </summary>
+    static int? Ds2Part(int itemId, bool armor)
+    {
+        int row = armor && itemId >= 20_000_000 ? itemId - 10_000_000 : itemId;
+        int part = row / 1000 % 10000;
+        return part > 0 ? part : null;
+    }
+
     static HashSet<string> MissingRoles(AssembledCharacter built, (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose pose)
     {
         bool Missing(string role, int? id) => id != null && (built.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal))

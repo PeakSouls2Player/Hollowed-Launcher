@@ -110,6 +110,11 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
         if (n.StartsWith("FG_A_16")) return EyeRColor;
         if (n.StartsWith("FG_A_20")) return BrowColor;
         if (n.StartsWith("FG_A_30")) return BeardColor;
+        // DS2's own face parts (Ds2FaceGen): fg_3001 the eyes, fg_4xxx the brows, fg_5xxx a beard, fg_70NN the hair.
+        if (n.StartsWith("FG_3")) return EyeLColor;
+        if (n.StartsWith("FG_4")) return BrowColor;
+        if (n.StartsWith("FG_5")) return BeardColor;
+        if (n.StartsWith("FG_7")) return HairColor;
         return null;
     }
 
@@ -140,6 +145,30 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
         PreviewedDsr.TryGetValue(character, out var p) ? p : KnownDsr.TryGetValue(character, out var l) ? l : null;
 
     static readonly ConditionalWeakTable<GameCharacter, DSCollection.Core.Games.Looks.DsrLook> PreviewedDsr = new();
+
+    static readonly ConditionalWeakTable<GameCharacter, DSCollection.Core.Games.Looks.Ds2Look> KnownDs2 = new(), PreviewedDs2 = new();
+
+    /// <summary>The DS2 look read with <paramref name="character"/> (or the one being edited on the Appearance page), or null.</summary>
+    public static DSCollection.Core.Games.Looks.Ds2Look? Ds2LookOf(GameCharacter character) =>
+        PreviewedDs2.TryGetValue(character, out var p) ? p : KnownDs2.TryGetValue(character, out var l) ? l : null;
+
+    internal static void RememberDs2(GameCharacter character, DSCollection.Core.Games.Looks.Ds2Look? look)
+    {
+        if (look != null) KnownDs2.AddOrUpdate(character, look);
+    }
+
+    /// <summary>Shows an edited DS2 look on a DS2 character drawn on DS2's own body; null goes back to the saved one.</summary>
+    public static void PreviewDs2(GameCharacter character, DSCollection.Core.Games.Looks.Ds2Look? edited)
+    {
+        if (edited != null) PreviewedDs2.AddOrUpdate(character, edited);
+        else PreviewedDs2.Remove(character);
+    }
+
+    /// <summary>A DS2 look as the parts Ds2FaceGen builds the head from.</summary>
+    public static Ds2Head HeadOf(DSCollection.Core.Games.Looks.Ds2Look l) => new(!l.IsMale,
+        FaceGenCoefficients.FromDs2(l.Data.AsSpan(DSCollection.Core.Games.Looks.Ds2Look.FaceGeometry, 50)),
+        FaceGenCoefficients.FromDs2(l.Data.AsSpan(DSCollection.Core.Games.Looks.Ds2Look.FaceTexture, 50)),
+        l.Hair, l.Brow, l.Beard);
 
     /// <summary>
     /// Shows an edited DSR look on a DSR character drawn on DSR's own body (the Appearance page): its sex, hairstyle row

@@ -40,6 +40,10 @@ public sealed class CharacterLoader
             if (save.Dsr is { } dsr)
                 try { Models.Appearance.RememberDsr(c, DSCollection.Core.Games.Looks.LookWriter.ReadDsr(dsr, c.Slot)); }
                 catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException) { }
+            // DS2 keeps its look (FaceGen face and skin, hair, brows, beard, colours) in the slot: the 3D view draws it on DS2's head.
+            if (save.Game == DSCollection.Core.Model.Game.Ds2)
+                try { Models.Appearance.RememberDs2(c, DSCollection.Core.Games.Looks.LookWriter.ReadDs2(path, c.Slot)); }
+                catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException or IOException) { }
             HumanityCarry.Remember(c, HumanityReader.Read(save, c));
             characters.Add(new LoadedCharacter(c, path, StartingClasses.Of(save, c.Slot).Name));
         }

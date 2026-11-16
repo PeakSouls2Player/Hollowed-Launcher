@@ -198,6 +198,13 @@ public sealed class Pose
             Aim(s + "Thigh", s + "Calf");
             Aim(s + "Calf", s + "Foot");
             Aim(s + "Foot", s + "Toe0");
+            // The fingers curl as the clip curls them (each joint aimed at the next). Left out, DS2's and DSR's hands kept their
+            // bind pose: flat, fingers splayed, on the Character page and DS2's and DSR's own bodies.
+            for (int f = 0; f < 5; f++)
+            {
+                Aim($"{s}Finger{f}", $"{s}Finger{f}1");
+                Aim($"{s}Finger{f}1", $"{s}Finger{f}2");
+            }
         }
 
         var grips = new Dictionary<string, Matrix4x4>(source.Grips);
