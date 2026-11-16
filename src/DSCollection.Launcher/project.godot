@@ -16,6 +16,10 @@ boot_splash/image="res://Assets/boot_splash.png"
 boot_splash/fullsize=false
 boot_splash/use_filter=true
 
+[debug]
+
+file_logging/max_log_files=30
+
 [display]
 
 window/size/viewport_width=1600

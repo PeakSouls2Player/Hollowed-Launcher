@@ -144,9 +144,12 @@ public class FaceGenTests
             Assert.InRange(r, 0.8, 1.25); Assert.InRange(g, 0.8, 1.25); Assert.InRange(b, 0.8, 1.25);
             Assert.All(m, v => Assert.InRange(v, 31, 255));
         }
-        // The mean face changes nothing; the two origins differ from it and from each other (the warrior paler and cooler,
-        // Catarina warmer).
-        Assert.All(mean, v => Assert.InRange(v, 120, 136));
+        // The mean face keeps the mean's own features (darker lips, eyelid and brow lines, nostrils: DS3's face.bmp detail) around
+        // a cheek average of 1; divided out per texel, every DS3 face drew as one smooth surface. The two origins differ from it
+        // and from each other (the warrior paler and cooler, Catarina warmer).
+        var (mr, mg, mb) = Cheeks(mean);
+        Assert.InRange(mr, 0.9, 1.15); Assert.InRange(mg, 0.9, 1.15); Assert.InRange(mb, 0.9, 1.15);
+        Assert.True(mean.Count(v => v < 100) > 500, "the mean face's features (lips, eyelids, nostrils) are in the map");
         double Diff(byte[] a, byte[] b2) => a.Zip(b2, (x, y) => Math.Abs(x - y)).Average();
         Assert.True(Diff(mw, mc) > 3, $"warrior vs Catarina {Diff(mw, mc):F2}");
         Assert.True(Diff(mw, mean) > 3 && Diff(mc, mean) > 2);

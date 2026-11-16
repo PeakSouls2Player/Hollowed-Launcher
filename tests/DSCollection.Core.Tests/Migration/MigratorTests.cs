@@ -436,16 +436,59 @@ public class MigratorTests
     }
 
     [Fact]
+    public void EveryRingIsInEveryGame()
+    {
+        // 2026-11-15 (Michael: every ring exists in every game; special abilities carry over where possible, only truly
+        // impossible effects get a tag): GearPort port-rings wrote the 92 rings standard-marks.tsv used to keep out of a game
+        // (data/items/ring-ports.tsv), so no ring is "Not in" a game and each has a written id in all three.
+        var rings = Catalog.Items.Where(i => i.Category == CatalogCategory.Ring && i.Key.StartsWith("ring.", StringComparison.Ordinal)).ToList();
+        Assert.True(rings.Count > 90, $"{rings.Count} rings");
+        Assert.All(rings, i => Assert.DoesNotContain("Not in DS", i.Notes));
+        Assert.All(rings, i => Assert.True((i.Dsr.Present || i.DsrMod.Present) && (i.Ds2.Present || i.Ds2Mod.Present) && (i.Ds3.Present || i.Ds3Mod.Present), i.Key));
+        // ids are the port lines': DS3 Farron Ring = DSR 232 (inert), DS2 Agape Ring = DSR 246 / DS3 25140 (soulRate 0),
+        // DS3 Estus Ring = DS2 44,700,000 (inert), DS1 Ring of Fog = DS3 25130 (sight cut 70)
+        Assert.Equal(232, Catalog["ring.ds3.farron-ring"]!.Dsr.Id);
+        Assert.Equal((246, 25140), (Catalog["ring.ds2.agape-ring"]!.Dsr.Id, Catalog["ring.ds2.agape-ring"]!.Ds3Mod.Id));
+        Assert.Equal(44700000, Catalog["ring.estus"]!.Ds2Mod.Id);
+        Assert.Equal(25130, Catalog["ring.stealth"]!.Ds3Mod.Id);
+        // every DS3 port id is a ring-ports.tsv row, which is what lets the DS3 writer take a row Ds3ItemNames does not list
+        // (the 11-15 install: an older Core build refused 25090-25330 as "not a DS3 ring/covenant row")
+        for (int id = 25090; id <= 25330; id += 10) Assert.NotNull(RingPorts.Get(Game.Ds3, id));
+        // and a carried ring lands in the target save instead of the stash: DS3 Farron Ring and Aldrich's Ruby into DSR and DS2
+        var ds3 = Character(Game.Ds3, 0, "Knight", [Estus, new InventoryItem(ItemCategory.Ring, 20610, 1), new InventoryItem(ItemCategory.Ring, 20620, 1)]);
+        var ch = M.Import(ds3, Game.Ds3, "Knight");
+        var (p, r) = M.Plan(ch, Game.Dsr, 1, Character(Game.Dsr, 1, "Warrior", [DsrEstus, DsrDarksign]), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.DoesNotContain(r.Vaulted, v => v.Key.StartsWith("ring.", StringComparison.Ordinal));
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Ring && i.Id == 232);
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Ring && i.Id == 233);
+        var (p2, r2) = M.Plan(ch, Game.Ds2, 1, Character(Game.Ds2, 1, "Warrior", []), new MigrationOptions { TargetClass = "Warrior" });
+        Assert.DoesNotContain(r2.Vaulted, v => v.Key.StartsWith("ring.", StringComparison.Ordinal));
+        Assert.Contains(p2.Items!, i => i.Category == ItemCategory.Ring && i.Id == 44610000);
+        Assert.Contains(p2.Items!, i => i.Category == ItemCategory.Ring && i.Id == 44620000);
+        // the DSR reader names a ring port (its writer's verification refused a written port as "no name in the row names")
+        var names = new DSCollection.Core.Games.Dsr.DsrItemNames();
+        if (names.Loaded)
+        {
+            Assert.Equal("Agape Ring", names.Decode(DSCollection.Core.Games.Dsr.DsrSaveLayout.TypeRing, 246).Name);
+            Assert.Equal("Young Dragon Ring", names.Decode(DSCollection.Core.Games.Dsr.DsrSaveLayout.TypeRing, 200).Name);
+        }
+    }
+
+    [Fact]
     public void RingsAGameCannotHoldSayWhy()
     {
-        // data/items/standard-marks.tsv: the reason shows in the item's notes (and its info panel)
-        Assert.Contains("Not in DS1: DS1 rings cannot add stats.", Catalog["ring.stat.int"]!.Notes);
-        Assert.Contains("Not in DS3: ", Catalog["ring.dark-wood-grain"]!.Notes);
+        // data/items/standard-marks.tsv: the reason shows in the item's notes (and its info panel). Since 2026-11-15 every ring is
+        // in every game, so a ring whose effect a game can't do is there as an inert carry marked "no effect: why".
+        Assert.Contains("No effect in DS1: DS1 has no FP.", Catalog["ring.ashen-estus"]!.Notes);
+        Assert.DoesNotContain("in DS1", Catalog["ring.stat.int"]!.Notes);   // 11-16: INT +5 ported as sorceries x1.05
+        Assert.Contains("No effect in DS3: ", Catalog["ring.dark-wood-grain"]!.Notes);
         Assert.DoesNotContain("Not in", Catalog["ring.life"]!.Notes);
         // a game the ring IS in (DS1 rings in the Collection DS2 pack, 2026-11-10) but whose engine can't do its effect
         Assert.Contains("No effect in DS2: ", Catalog["ring.hornet"]!.Notes);
-        Assert.Contains("Not in DS2: DS2 has no FP or weapon skills.", Catalog["ring.ds3.farron-ring"]!.Notes);
+        Assert.Contains("No effect in DS2: DS2 has no FP or weapon skills.", Catalog["ring.ds3.farron-ring"]!.Notes);
         Assert.DoesNotContain("No effect in DS2", Catalog["ring.wolf"]?.Notes ?? "");
+        // a ring whose effect was ported for real carries no mark there (Agape Ring: soulRate 0 in DSR and DS3)
+        Assert.DoesNotContain("in DS1", Catalog["ring.ds2.agape-ring"]!.Notes);
         // world items of one game say so (keys and story items)
         Assert.Contains(Catalog.Items, i => i.Notes.Contains("only: a key or story item of"));
     }

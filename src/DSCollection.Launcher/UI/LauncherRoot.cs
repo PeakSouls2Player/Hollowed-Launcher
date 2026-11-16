@@ -606,6 +606,22 @@ public partial class LauncherRoot : Control
                         if (ev is InputEventJoypadButton or InputEventJoypadMotion) InputMap.ActionEraseEvent(action, ev);
             }
             double delay = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT_DELAY"), out var d) ? d : 8;
+            // DSC_CLICKS=seconds:x,y;seconds:x,y (window pixels): left clicks at those times after start, through Godot's
+            // input like a real one (opening the profile's list and choosing a row, for example).
+            foreach (string step in (System.Environment.GetEnvironmentVariable("DSC_CLICKS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                if (step.Split(':') is not { Length: 2 } parts || parts[1].Split(',') is not { Length: 2 } xy
+                    || !double.TryParse(parts[0], inv, out double when) || !float.TryParse(xy[0], inv, out float cx) || !float.TryParse(xy[1], inv, out float cy)) continue;
+                var point = new Vector2(cx, cy);
+                GetTree().CreateTimer(when).Timeout += () =>
+                {
+                    Input.ParseInputEvent(new InputEventMouseMotion { Position = point, GlobalPosition = point });
+                    Input.ParseInputEvent(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = true });
+                    GetTree().CreateTimer(0.08).Timeout += () =>
+                        Input.ParseInputEvent(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = false });
+                };
+            }
             // DSC_HOVER=x,y (window pixels): the mouse moves there two seconds before the shot, for hover states.
             if (System.Environment.GetEnvironmentVariable("DSC_HOVER")?.Split(',') is { Length: 2 } at
                 && float.TryParse(at[0], System.Globalization.CultureInfo.InvariantCulture, out float hx)

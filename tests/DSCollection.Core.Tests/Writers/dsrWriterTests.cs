@@ -508,7 +508,7 @@ static class DsrRef
 public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) : IClassFixture<DsrWriterFixture>
 {
     // The random tests exercise the MakeLastPlayed write path on purpose (AllowUnconfirmedLastPlayed); the launcher's default
-    // writer refuses it on these files (MakeLastPlayedIsRefusedUntilTheReadingIsConfirmed).
+    // writer writes it there with a warning (MakeLastPlayedWritesTheTargetWhenTheReadingIsAmbiguous).
     readonly DsrSaveWriter _w = new(fx.Names, new DsrWriterOptions { AllowUnconfirmedLastPlayed = true });
     readonly DsrSaveWriter _wDefault = new(fx.Names);
     readonly DsrSaveReader _reader = new(fx.Names);
@@ -1147,6 +1147,56 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
         log.WriteLine($"{label} slot {slot}: GearPort ports written and read back");
     }
 
+    /// <summary>Every DSR port row the Collection adds (gear-ports, ring-ports, goods-ports incl. the ammo ports, spell ports)
+    /// decodes with a name. 2026-11-16: ammo 2020000+/2120000+ and goods 1200+ had none, so the writer's re-read warned "ids
+    /// with no name in the DS1R row names" and its final verify refused every write of a character holding one.</summary>
+    [Fact]
+    public void EveryDsrPortDecodesWithAName()
+    {
+        var names = new DsrItemNames();
+        if (!names.Loaded) return;
+        var missing = new List<string>();
+        int n = 0;
+        void Check(uint type, int id, string what) { n++; if (names.Decode(type, id).Name == null) missing.Add($"{what} {id}"); }
+        foreach (var g in GearPorts.All.Where(p => p.Game == Game.Dsr))
+            Check(g.IsArmor ? DsrSaveLayout.TypeArmor : DsrSaveLayout.TypeWeapon, g.Id, "gear");
+        foreach (var r in RingPorts.All.Where(p => p.Game == Game.Dsr)) Check(DsrSaveLayout.TypeRing, r.Id, "ring");
+        foreach (var g in GoodsPorts.All.Where(p => p.Game == Game.Dsr))
+            Check(g.Id is >= 2_000_000 and < 2_200_000 ? DsrSaveLayout.TypeWeapon : DsrSaveLayout.TypeGoods, g.Id, "goods");
+        foreach (var s in SpellPorts.All.Where(p => p.Game == Game.Dsr)) Check(DsrSaveLayout.TypeGoods, s.Id, "spell");
+        Assert.True(n > 0, "no DSR ports found");
+        Assert.True(missing.Count == 0, $"{missing.Count} of {n} DSR ports decode without a name: {string.Join(", ", missing.Take(20))}");
+        log.WriteLine($"{n} DSR ports decode with names");
+    }
+
+    /// <summary>A character holding ported weapons, a ported ring, ported goods and ported ammo (MASTER-like) writes with
+    /// AllowModIds and reads back with every id and no unnamed-id warning (the writer's final verify).</summary>
+    [DsrSavesFact]
+    public void RingGoodsAndAmmoPortsRoundTrip()
+    {
+        var (label, path, slot) = Slots().First();
+        var c0 = DsrIndep.Open(File.ReadAllBytes(path))[slot - 1].Plain;
+        var (held, _) = Identity(c0);
+        PlannedItem[] ports =
+        [
+            new(ItemCategory.Weapon, 7006000, 1, 3), new(ItemCategory.Ring, 200, 1), new(ItemCategory.Goods, 1200, 3),
+            new(ItemCategory.Ammo, 2020000, 20), new(ItemCategory.Ammo, 2120000, 15),
+        ];
+        var plan = new WritePlan { Game = Game.Dsr, Slot = slot, Items = [.. held.Where(h => !ports.Any(p => p.Category == h.Category && p.Id == h.Id)), .. ports] };
+        var w = new DsrSaveWriter(fx.Names, new DsrWriterOptions { AllowUnconfirmedLastPlayed = true, AllowModIds = true });
+        var o = Out("ports-rt");
+        var res = w.Write(path, o, plan);
+        Assert.True(res.Ok, string.Join(" | ", res.Problems));
+        var ch = _reader.Read(o).Single(c => c.Slot == slot);
+        foreach (var p in ports) Assert.Contains(ch.Inventory, i => i.Category == p.Category && i.Id == p.Id && i.Name != null);
+        Assert.DoesNotContain(ch.Warnings, x => x.Contains("no name"));
+        // and a second write over the output (the character already holds the ports) verifies too
+        var o2 = Out("ports-rt2");
+        var res2 = w.Write(o, o2, plan);
+        Assert.True(res2.Ok, string.Join(" | ", res2.Problems));
+        log.WriteLine($"{label} slot {slot}: ring, goods and ammo ports written twice and read back named");
+    }
+
     [DsrSavesFact]
     public void InvalidPlansAreRefusedAndWriteNothing()
     {
@@ -1260,11 +1310,13 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
 
     /// <summary>
     /// On every file seen so far the menu byte +0x49 equals the index of the slot saved last AND of the highest occupied slot
-    /// AND the character count - 1, so the "last played" reading is unconfirmed: the default writer must refuse a
-    /// MakeLastPlayed that changes anything, write nothing, and accept the no-op on the slot that is already last.
+    /// AND the character count - 1, so the "last played" reading is unconfirmed. Until 2026-11-16 the default writer refused
+    /// there, which halted every skip-title DSR trip of a character in another slot (Michael's MASTER, slot 6 of 7). It now
+    /// writes the target as when the field does not validate (+0x49 = target - 1, the target's stamp the newest) with a
+    /// warning, and the no-op on the slot that is already last still writes nothing.
     /// </summary>
     [DsrSavesFact]
-    public void MakeLastPlayedIsRefusedUntilTheReadingIsConfirmed()
+    public void MakeLastPlayedWritesTheTargetWhenTheReadingIsAmbiguous()
     {
         foreach (var (label, path) in fx.Inputs)
         {
@@ -1282,7 +1334,15 @@ public sealed class DsrWriterTests(DsrWriterFixture fx, ITestOutputHelper log) :
                 var r = _wDefault.Write(path, o, new WritePlan { Game = Game.Dsr, Slot = slot, MakeLastPlayed = true });
                 bool noop = slot == newest && e[10].Plain[DsrIndep.LastSlot] == slot - 1;
                 if (noop) { Assert.True(r.Ok, string.Join(" | ", r.Problems)); Assert.Equal(raw, File.ReadAllBytes(o)); }
-                else if (!discriminates) { Assert.False(r.Ok, $"{label} slot {slot}: unconfirmed MakeLastPlayed accepted"); Assert.False(File.Exists(o)); Assert.Contains(r.Problems, p => p.Contains("highest occupied slot")); }
+                else if (!discriminates)
+                {
+                    Assert.True(r.Ok, $"{label} slot {slot}: {string.Join(" | ", r.Problems)}");
+                    Assert.Contains(r.Warnings, w => w.Contains("highest occupied slot", StringComparison.Ordinal) && w.Contains($"set to slot {slot}", StringComparison.Ordinal));
+                    var outE = DsrIndep.Open(File.ReadAllBytes(o));
+                    Assert.Equal(slot - 1, outE[10].Plain[DsrIndep.LastSlot]);
+                    long St(int s) => BinaryPrimitives.ReadInt64LittleEndian(outE[s - 1].Plain.AsSpan(DsrIndep.Stamp));
+                    foreach (int s in occ.Where(s => s != slot)) Assert.True(St(slot) > St(s), $"{label}: slot {slot}'s stamp is not the newest");
+                }
                 else { Assert.True(r.Ok, string.Join(" | ", r.Problems)); CheckOutput(raw, File.ReadAllBytes(o), new WritePlan { Game = Game.Dsr, Slot = slot, MakeLastPlayed = true }, null, label); }
             }
         }

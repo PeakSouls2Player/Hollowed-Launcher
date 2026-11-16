@@ -223,7 +223,8 @@ public partial class CharacterView : SubViewportContainer
         _hint = new Label
         {
             Text = "Drag to turn  ·  scroll to zoom  ·  double-click to reset",
-            ThemeTypeVariation = "Caption",
+            // A sentence in the serif, not Cinzel capitals: as a caption it ran wider than a narrow stage and over the page's own title.
+            ThemeTypeVariation = "DimLabel",
             HorizontalAlignment = HorizontalAlignment.Right,
             AnchorLeft = 0, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = 12, OffsetBottom = 32,
@@ -801,13 +802,20 @@ public partial class CharacterView : SubViewportContainer
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_DUMP_PARTS") == "1")
         {
             GD.Print($"[parts] {Name}: {character.Parts.Count} parts; skin {character.Look?.Skin}; hair {character.Look?.HairColor}; brow {character.Look?.BrowColor}; face map {character.Look?.FaceMap?.Length ?? 0}; notes: {string.Join(" | ", character.Notes)}");
+            // DSC_DUMP_PARTS: the look's FaceGen colour map too (RGB8, ratio/2), beside the screenshot, for checking face colour detail.
+            if (character.Look?.FaceMap is { } fm && System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shotPath)
+            {
+                int side = (int)Math.Round(Math.Sqrt(fm.Length / 3.0));
+                if (side * side * 3 == fm.Length)
+                    Image.CreateFromData(side, side, false, Image.Format.Rgb8, fm).SavePng(System.IO.Path.ChangeExtension(shotPath, null) + $"-facemap-{Name.ToString().Replace("@", "")}.png");
+            }
             foreach (var part in character.Parts)
                 foreach (int i in part.VisibleMeshes)
                 {
                     var pm = part.Model.Meshes[i];
                     var mat = pm.Material < part.Model.Materials.Count ? part.Model.Materials[pm.Material] : null;
                     GD.Print($"[parts]   {part.Role} {part.Model.Name} mesh {i} group {pm.MaskGroup} mat '{mat?.Name}' mtd '{mat?.Mtd}' albedo '{mat?.Albedo}' "
-                        + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}'");
+                        + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}' refl '{mat?.Reflectance}' gloss '{mat?.Shininess}'");
                 }
         }
         bool onDs3Body = BakedSkin.OnDs3Body(character.Parts);
