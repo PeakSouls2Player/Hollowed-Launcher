@@ -802,6 +802,13 @@ public partial class CharacterView : SubViewportContainer
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_DUMP_PARTS") == "1")
         {
             GD.Print($"[parts] {Name}: {character.Parts.Count} parts; skin {character.Look?.Skin}; hair {character.Look?.HairColor}; brow {character.Look?.BrowColor}; face map {character.Look?.FaceMap?.Length ?? 0}; notes: {string.Join(" | ", character.Notes)}");
+            // DSC_DUMP_PARTS: the look's FaceGen colour map too (RGB8, ratio/2), beside the screenshot, for checking face colour detail.
+            if (character.Look?.FaceMap is { } fm && System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shotPath)
+            {
+                int side = (int)Math.Round(Math.Sqrt(fm.Length / 3.0));
+                if (side * side * 3 == fm.Length)
+                    Image.CreateFromData(side, side, false, Image.Format.Rgb8, fm).SavePng(System.IO.Path.ChangeExtension(shotPath, null) + $"-facemap-{Name.ToString().Replace("@", "")}.png");
+            }
             foreach (var part in character.Parts)
                 foreach (int i in part.VisibleMeshes)
                 {

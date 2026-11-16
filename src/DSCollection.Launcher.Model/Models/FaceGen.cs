@@ -520,7 +520,11 @@ public sealed class FaceGenSkin
                 // as a large ratio (and the mean face reads 1 everywhere).
                 float m = Math.Min(255f, _mean[MeanAt(i) + (2 - ch)] * toMean[ch]);
                 float v = Math.Clamp(m + sum[ch * n + i], 0, 255);
-                ratio[3 * i + ch] = MathF.Pow(MathF.Max(v, 24f) / MathF.Max(m, 24f), 2.2f);
+                // DS3's face.bmp is the mean face's detail in grey (darker lips, eyelid and brow lines, nostrils, the nose's edge):
+                // against its cheek average (FaceGen's mean colour, after toMean) those features stay. Divided by itself per
+                // texel they cancelled out and every DS3 face drew as one smooth beige surface (the map read 1.00 +- 0.004).
+                float den = !relative && !_meanIsSkin ? Mean[ch] : m;
+                ratio[3 * i + ch] = MathF.Pow(MathF.Max(v, 24f) / MathF.Max(den, 24f), 2.2f);
             }
         var div = Vector3.One;
         if (relative)
