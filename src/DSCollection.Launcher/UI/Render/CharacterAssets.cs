@@ -205,7 +205,9 @@ public static class CharacterAssets
             if (body == Game.Ds2 && (draft.Game == Game.Ds2 || ds3HasDs2) && _ds2.Value is { } ds2Own)
             {
                 int? Ds2Id(SlotKind kind) => draft.Game == Game.Ds3 ? FromDs3(kind) : draft[new EquipSlot(kind, 0)]?.Id;
-                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is int id ? Ds2Part(id, armor) : null;
+                // A ported armour item's own ArmorParam model (GearPort's log: the bare body for a piece with no DS3 mesh), else
+                // the model number DS2's own ids carry.
+                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is int id ? (armor && ds2Own.Map.PortedItemModel(id) is int pm ? pm : Ds2Part(id, armor)) : null;
                 // A part number alone does not say weapon or shield (DS2 reuses numbers across the two folders).
                 bool Shield(SlotKind kind) => Ds2Id(kind) is int id && Ds2CharacterAssembler.IsShieldItem(id);
                 var own = (Head: Part(SlotKind.Head, true), Chest: Part(SlotKind.Chest, true), Hands: Part(SlotKind.Hands, true), Legs: Part(SlotKind.Legs, true),

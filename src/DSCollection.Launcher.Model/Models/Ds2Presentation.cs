@@ -12,12 +12,25 @@ namespace DSCollection.Launcher.Model.Models;
 public sealed class Ds2GearMap
 {
     readonly Dictionary<int, int> _armor = new();
+    readonly Dictionary<int, int> _itemModel = new();
+
+    /// <summary>The ArmorParam model of a DS2 armour item GearPort ported (by DS2 ItemParam id), or null for DS2's own items.</summary>
+    public int? PortedItemModel(int ds2ItemId) => _itemModel.TryGetValue(ds2ItemId, out int m) ? m : null;
     readonly Dictionary<int, (bool Shield, int[] Models)> _weapons = new();
 
     public Ds2GearMap(string gearPortOut)
     {
         foreach (var r in Rows(Path.Combine(gearPortOut, "ds3-to-ds2-armor.tsv")))
             if (int.TryParse(r["ds3Id"], out int id) && int.TryParse(r["ds2Model"], out int model)) _armor[id] = model;
+        // The model each ported DS2 armour item really uses (its ArmorParam modelId), from port-ds2-armor's own log: a DS3 piece
+        // with no mesh in DS3 (Dragon Arms/Legs, Man Serpent's Mask) is DS2's bare body 1001, not the model number its id
+        // carries (am_3400, lg_3438 never exist).
+        foreach (var r in Rows(Path.Combine(gearPortOut, "ds2", "armor.tsv")))
+            if (r.GetValueOrDefault("result") == "ok" && int.TryParse(r.GetValueOrDefault("ds2Model"), out int model))
+            {
+                if (int.TryParse(r.GetValueOrDefault("ds2Item"), out int item)) _itemModel[item] = model;
+                if (int.TryParse(r.GetValueOrDefault("ds3Id"), out int id)) _armor[id] = model;
+            }
         foreach (var r in Rows(Path.Combine(gearPortOut, "ds3-to-ds2-weapons.tsv")))
         {
             if (!int.TryParse(r["ds3Id"], out int id)) continue;
@@ -88,6 +101,9 @@ public sealed class Ds2CharacterAssembler
     const int Bare = 1001;
     readonly IReadOnlyList<string> _modelDirs;
     readonly Ds2GearMap _map;
+
+    /// <summary>GearPort's DS3 → DS2 tables this assembler draws ported pieces from.</summary>
+    public Ds2GearMap Map => _map;
     readonly ConcurrentDictionary<string, PartModel?> _cache = new(StringComparer.OrdinalIgnoreCase);
     readonly Lazy<Skeleton?> _skeleton;
     readonly Lazy<IReadOnlyDictionary<string, byte[]>> _common;
@@ -163,7 +179,8 @@ public sealed class Ds2CharacterAssembler
             int? model = id is int v ? modelNumbers ? v : _map.Armor(v) : null;
             if (id is int missing && model == null) notes.Add($"{slot}: no DS2 version of armor {missing} in GearPort's table");
             var part = model is int m ? Gendered(folder, prefix, m) : null;
-            if (model is int mm && part == null) notes.Add($"{slot}: {prefix}_{mm:D4}_{sex}.bnd not found");
+            // the bare model on the head is no part at all (DS2 has no hd_1001: the face and hair are the bare head)
+            if (model is int mm && part == null && !(mm == Bare && slot == SlotKind.Head)) notes.Add($"{slot}: {prefix}_{mm:D4}_{sex}.bnd not found");
             if (part == null && slot != SlotKind.Head) part = Gendered(folder, prefix, Bare);
             if (part == null) continue;
             if (slot == SlotKind.Head) helm = part;

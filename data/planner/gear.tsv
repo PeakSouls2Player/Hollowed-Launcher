@@ -875,7 +875,7 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 58501000	Follower Armor	chest	chest	0/0/0/0/0	5.6	2.7	0	0		none					none											3442	1
 58502000	Follower Gloves	hands	hands	0/0/0/0/0	1.7	0.6	0	0		none					none											3443	1
 58503000	Follower Boots	legs	legs	0/0/0/0/0	3.3	1.6	0	0		none					none											3444	1
-59500000	Man Serpent's Mask	legs	legs	0/0/0/0/0	9.4	3.5	0	0	23438100	port	20/0/0/0/0	6.5	0	8360000	port	0/0/0/0/0	6.5	18	0	0						0	0
+59500000	Man Serpent's Mask	head	head	0/0/0/0/0	9.4	3.5	0	0	23438100	port	20/0/0/0/0	6.5	0	8360000	port	0/0/0/0/0	6.5	18	0	0						0	0
 60000000	Fire Witch Helm	head	head	0/0/0/0/0	3.9	3	0	0	23439100	port	0/0/0/0/0	3.7	0	8370000	port	0/0/0/0/0	3.7	6	0	0						3196	0
 60001000	Fire Witch Armor	chest	chest	0/0/0/0/0	10.9	9.8	0	0	23439101	port	0/0/0/0/0	11.2	0	8371000	port	0/0/0/0/0	11.3	16	0	0						3197	0
 60002000	Fire Witch Gauntlets	hands	hands	0/0/0/0/0	2.6	1.5	0	0	23439102	port	0/0/0/0/0	1.9	0	8372000	port	0/0/0/0/0	5.8	9	0	0						3198	0
