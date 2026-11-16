@@ -56,12 +56,14 @@ public sealed partial class PartMeshes
             // DS3's FaceGen face: the skin atlas on the second UV set, and the face's own colour (FaceGenSkin.Map: ratio / 2)
             // on the first, faded out toward the edge where the vertex alpha says the head takes over.
             uniform bool albedo_uv2 = false;
+            // Skin baked into ported armour (old games' coloured skin textures): their luminance only, as DS3's grey skin detail.
+            uniform bool albedo_grey = false;
             uniform sampler2D face_map : hint_default_white, filter_linear_mipmap;
             uniform bool has_face_map = false;
             varying vec3 f0;
             void fragment() {
                 vec4 a = has_albedo ? texture(albedo_tex, albedo_uv2 ? UV2 : UV) : vec4(1.0);
-                vec3 base = a.rgb * tint.rgb;
+                vec3 base = (albedo_grey ? vec3(dot(a.rgb, vec3(0.2126, 0.7152, 0.0722))) : a.rgb) * tint.rgb;
                 if (has_face_map) { base *= mix(texture(face_map, UV).rgb * 2.0, vec3(1.0), clamp(COLOR.a, 0.0, 1.0)); }
                 if (hollow > 0.0) {
                     // Dried: the texture's own detail kept (darker in its shadows, sunken), the colour drained toward the tone.

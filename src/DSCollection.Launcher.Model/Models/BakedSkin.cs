@@ -1,0 +1,147 @@
+using System.Numerics;
+
+namespace DSCollection.Launcher.Model.Models;
+
+/// <summary>
+/// Bare skin baked into an armour piece: the ported DS2 gear's bd_1001_m_*_d ("BD_body_M": the neck, arms and hands
+/// round a DS2 chest or gauntlet) and the ported DS1 gear's *_bd_m_body(_m)_a ("体"). The old games had no body under
+/// their armour, so a chest carries its own neck and a gauntlet its own wrists. Drawn over DS3's body, that skin lies a
+/// little off the character's own (MIKE's c1460 set: a wider, smoother neck below the DS3 face, DS3's chest poking
+/// through it in a light triangle). <see cref="Trim"/> keeps it only where the character's own skin is not shown.
+/// </summary>
+public static class BakedSkin
+{
+    /// <summary>Whether an albedo is one of the old games' bare-skin textures.</summary>
+    public static bool IsAlbedo(string albedo) =>
+        albedo.StartsWith("bd_1001_", StringComparison.OrdinalIgnoreCase)
+        || albedo.EndsWith("_bd_m_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_m_body_m_a", StringComparison.OrdinalIgnoreCase)
+        || albedo.EndsWith("_bd_f_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_f_body_f_a", StringComparison.OrdinalIgnoreCase);
+
+    static bool IsBaked(PartModel part, PartMesh mesh) =>
+        mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Albedo is string a && IsAlbedo(a);
+
+    static readonly HashSet<string> ItemRoles = new(StringComparer.OrdinalIgnoreCase) { "Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon" };
+
+    /// <summary>The character's own skin: body and face parts (not armour or weapons) in a skin material.</summary>
+    static bool IsOwnSkin(PlacedPart part, PartMesh mesh)
+    {
+        if (ItemRoles.Contains(part.Role) || mesh.Material >= part.Model.Materials.Count) return false;
+        string mtd = part.Model.Materials[mesh.Material].Mtd ?? "";
+        return mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase)
+               || mtd.Contains("Ps_FaceGen", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Drops the triangles of armour's baked skin that lie on the character's own shown skin: straight in or out from
+    /// each corner (along its normal, within <paramref name="reach"/>) the first thing met is that skin. There the face,
+    /// neck and chest become one skin. Where other armour comes first (a robe's lining behind an open collar) the baked
+    /// skin stays, or the lining would show through a hole.
+    /// Positions are compared as posed. Parts without baked skin are returned as they are.
+    /// </summary>
+    public static IReadOnlyList<PlacedPart> Trim(IReadOnlyList<PlacedPart> parts, float reach = 0.045f)
+    {
+        if (!parts.Any(p => ItemRoles.Contains(p.Role) && p.Meshes.Any(m => IsBaked(p.Model, m)))) return parts;
+        var own = new Grid(reach);
+        foreach (var p in parts)
+            foreach (var m in p.Meshes)
+                if (IsOwnSkin(p, m))
+                    for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                        own.Add(At(m, m.Indices[i]), At(m, m.Indices[i + 1]), At(m, m.Indices[i + 2]));
+        if (own.IsEmpty) return parts;
+        // Everything else armour draws, as a cover between baked skin and the body (weapons are not in the way).
+        var cover = new Grid(reach);
+        foreach (var p in parts)
+            if (ItemRoles.Contains(p.Role) && !p.Role.EndsWith("Weapon", StringComparison.OrdinalIgnoreCase))
+                foreach (var m in p.Meshes)
+                    if (!IsBaked(p.Model, m))
+                        for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                            cover.Add(At(m, m.Indices[i]), At(m, m.Indices[i + 1]), At(m, m.Indices[i + 2]));
+
+        var result = new List<PlacedPart>(parts.Count);
+        foreach (var p in parts)
+        {
+            if (!ItemRoles.Contains(p.Role) || !p.Meshes.Any(m => IsBaked(p.Model, m))) { result.Add(p); continue; }
+            var visible = new List<int>();
+            var meshes = new List<PartMesh>();
+            for (int k = 0; k < p.Meshes.Count; k++)
+            {
+                var m = p.Meshes[k];
+                if (IsBaked(p.Model, m))
+                {
+                    var near = new bool[m.VertexCount];
+                    for (int v = 0; v < near.Length; v++)
+                    {
+                        var at = At(m, v);
+                        var n = new Vector3(m.Normals[v * 3], m.Normals[v * 3 + 1], m.Normals[v * 3 + 2]);
+                        if (n.LengthSquared() < 1e-12f) continue;
+                        n = Vector3.Normalize(n);
+                        foreach (var dir in new[] { -n, n })
+                            if (own.Ray(at, dir) is float t && !(cover.Ray(at, dir) is float c && c < t)) { near[v] = true; break; }
+                    }
+                    var kept = new List<int>(m.Indices.Length);
+                    for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                        if (!(near[m.Indices[i]] && near[m.Indices[i + 1]] && near[m.Indices[i + 2]]))
+                            kept.AddRange([m.Indices[i], m.Indices[i + 1], m.Indices[i + 2]]);
+                    if (kept.Count == 0) continue;
+                    if (kept.Count < m.Indices.Length) m = m with { Indices = kept.ToArray() };
+                }
+                visible.Add(p.VisibleMeshes[k]);
+                meshes.Add(m);
+            }
+            result.Add(p with { VisibleMeshes = visible, Meshes = meshes });
+        }
+        return result;
+    }
+
+    static Vector3 At(PartMesh m, int v) => new(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]);
+
+    /// <summary>Triangles in cells of the reach's size, for "is this point within reach of any of them".</summary>
+    sealed class Grid(float reach)
+    {
+        readonly Dictionary<(int, int, int), List<(Vector3 A, Vector3 B, Vector3 C)>> _cells = new();
+        public bool IsEmpty => _cells.Count == 0;
+
+        (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / reach), (int)MathF.Floor(p.Y / reach), (int)MathF.Floor(p.Z / reach));
+
+        public void Add(Vector3 a, Vector3 b, Vector3 c)
+        {
+            var lo = Cell(Vector3.Min(a, Vector3.Min(b, c)) - new Vector3(reach));
+            var hi = Cell(Vector3.Max(a, Vector3.Max(b, c)) + new Vector3(reach));
+            for (int x = lo.Item1; x <= hi.Item1; x++)
+                for (int y = lo.Item2; y <= hi.Item2; y++)
+                    for (int z = lo.Item3; z <= hi.Item3; z++)
+                    {
+                        if (!_cells.TryGetValue((x, y, z), out var list)) _cells[(x, y, z)] = list = [];
+                        list.Add((a, b, c));
+                    }
+        }
+
+        /// <summary>How far along dir (from just off p) the first of these triangles is, within reach; null when none is.</summary>
+        public float? Ray(Vector3 p, Vector3 dir)
+        {
+            if (!_cells.TryGetValue(Cell(p), out var list)) return null;
+            float? best = null;
+            foreach (var t in list)
+                if (Hit(p, dir, t.A, t.B, t.C, reach) is float d && d > 0.001f && (best == null || d < best)) best = d;
+            return best;
+        }
+
+        static float? Hit(Vector3 origin, Vector3 dir, Vector3 a, Vector3 b, Vector3 c, float maxDistance)
+        {
+            var e1 = b - a;
+            var e2 = c - a;
+            var pv = Vector3.Cross(dir, e2);
+            float det = Vector3.Dot(e1, pv);
+            if (MathF.Abs(det) < 1e-12f) return null;
+            float inv = 1f / det;
+            var s = origin - a;
+            float u = Vector3.Dot(s, pv) * inv;
+            if (u < 0 || u > 1) return null;
+            var qv = Vector3.Cross(s, e1);
+            float v = Vector3.Dot(dir, qv) * inv;
+            if (v < 0 || u + v > 1) return null;
+            float t = Vector3.Dot(e2, qv) * inv;
+            return t > 0 && t < maxDistance ? t : null;
+        }
+    }
+}

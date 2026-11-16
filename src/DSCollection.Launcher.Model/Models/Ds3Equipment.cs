@@ -260,7 +260,8 @@ public sealed class Ds3CharacterAssembler
             }
             Add(role, model, at, skin: false);
         }
-        return new AssembledCharacter(parts, notes, WithFaceMap(look));
+        // Ported armour's own bare skin only where the character's skin is not shown (BakedSkin).
+        return new AssembledCharacter(BakedSkin.Trim(parts), notes, WithFaceMap(look));
     }
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> _faceMaps = new();
