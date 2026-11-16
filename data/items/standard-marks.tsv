@@ -2,104 +2,95 @@
 # game may be marked instead of ported). Loaded by ItemStandard beside standard-overrides.tsv; the reason shows in the
 # item's info as "Not in DS1: ...". An item that is later ported there must lose its line (loading refuses a mark on a
 # game the item is written in). Ring effects checked in GearPort out/ring-survey.tsv (each game's SpEffect fields), 2026-11-10.
+# 2026-11-15 (Michael: every ring exists in every game): the rings marked "not in" a game were ported there (ring-ports.tsv);
+# those whose effect that game cannot do are inert carries, their lines now "no effect: why".
 std_id	game	why
-ring.estus	ds1	DS1 has no effect field that changes how much Estus heals.
-ring.ashen-estus	ds1	DS1 has no FP.
-ring.res.frost	ds1	DS1 has no frost status.
-ring.ds3.great-swamp-ring	ds1	DS1 ring effects cannot single out pyromancies.
-ring.ds3.witch-s-ring	ds1	DS1 ring effects cannot single out pyromancies.
-ring.ds3.untrue-white-ring	ds1	A DS3 online disguise; DS1's multiplayer has no such thing.
-ring.ds3.untrue-dark-ring	ds1	A DS3 online disguise; DS1's multiplayer has no such thing.
-ring.ds3.carthus-milkring	ds1	DS1 rings cannot add stats, and its roll effect is a DS3 engine state.
-ring.ds3.prisoner-s-chain	ds1	DS1 rings cannot add stats.
-ring.stat.int	ds1	DS1 rings cannot add stats.
-ring.stat.fth	ds1	DS1 rings cannot add stats.
-ring.stat.str	ds1	DS1 rings cannot add stats.
-ring.stat.dex	ds1	DS1 rings cannot add stats.
-ring.cast-speed	ds1	DS1 has no casting-speed stat.
-ring.ds3.farron-ring	ds1	DS1 has no weapon skills.
-ring.ds3.aldrich-s-ruby	ds1	Its heal on critical hits is a DS3 engine state DS1 does not have.
-ring.ds3.aldrich-s-sapphire	ds1	Its FP on critical hits is a DS3 engine state, and DS1 has no FP.
-ring.ds3.lloyd-s-sword-ring	ds1	DS1 effects cannot check for full HP.
-ring.ds3.lloyd-s-shield-ring	ds1	DS1 effects cannot check for full HP.
-ring.ds3.horsehoof-ring	ds1	DS1 effects cannot single out kicks.
-ring.ds3.carthus-bloodring	ds1	Its longer roll invincibility is a DS3 engine state DS1 does not have.
-ring.ds3.reversal-ring	ds1	Its effect is a DS3 engine state DS1 does not have.
-ring.ds3.pontiff-s-right-eye	ds1	DS1 effects cannot count consecutive hits.
-ring.ds3.pontiff-s-left-eye	ds1	DS1 effects cannot count consecutive hits.
-ring.ds3.dragonscale-ring	ds1	Its effect is a DS3 engine state DS1 does not have.
-ring.def.dark	ds1	DS1 has no dark damage.
-ring.clutch.dark	ds1	DS1 has no dark damage.
-ring.flynn	ds1	DS1 effects cannot scale with equip load.
-ring.dark-wood-grain	ds3	DS1's flip roll is a DS1 engine state; DS3's roll cannot be changed by a ring.
-ring.ds1.rusted-iron-ring	ds3	Its swamp walking is a DS1 engine category DS3 does not use.
-ring.ds1.old-witch-s-ring	ds3	It only lets you talk to Quelaag's sister in DS1.
-ring.ds1.orange-charred-ring	ds3	Its lava walking is a DS1 engine category; DS3's lava is not set up for it.
+ring.ashen-estus	ds1	no effect: DS1 has no FP.
+ring.res.frost	ds1	no effect: DS1 has no frost status.
+ring.ds3.great-swamp-ring	ds1	no effect: DS1 ring effects cannot single out pyromancies.
+ring.ds3.witch-s-ring	ds1	no effect: DS1 ring effects cannot single out pyromancies.
+ring.ds3.untrue-white-ring	ds1	no effect: A DS3 online disguise; DS1's multiplayer has no such thing.
+ring.ds3.untrue-dark-ring	ds1	no effect: A DS3 online disguise; DS1's multiplayer has no such thing.
+ring.ds3.carthus-milkring	ds1	no effect: DS1 rings cannot add stats, and its roll effect is a DS3 engine state.
+ring.ds3.prisoner-s-chain	ds1	no effect: DS1 rings cannot add stats.
+ring.stat.int	ds1	no effect: DS1 rings cannot add stats.
+ring.stat.fth	ds1	no effect: DS1 rings cannot add stats.
+ring.stat.str	ds1	no effect: DS1 rings cannot add stats.
+ring.stat.dex	ds1	no effect: DS1 rings cannot add stats.
+ring.cast-speed	ds1	no effect: DS1 has no casting-speed stat.
+ring.ds3.farron-ring	ds1	no effect: DS1 has no weapon skills.
+ring.ds3.aldrich-s-ruby	ds1	no effect: Its heal on critical hits is a DS3 engine state DS1 does not have.
+ring.ds3.aldrich-s-sapphire	ds1	no effect: Its FP on critical hits is a DS3 engine state, and DS1 has no FP.
+ring.ds3.lloyd-s-sword-ring	ds1	no effect: DS1 effects cannot check for full HP.
+ring.ds3.lloyd-s-shield-ring	ds1	no effect: DS1 effects cannot check for full HP.
+ring.ds3.horsehoof-ring	ds1	no effect: DS1 effects cannot single out kicks.
+ring.ds3.carthus-bloodring	ds1	no effect: Its longer roll invincibility is a DS3 engine state DS1 does not have.
+ring.ds3.reversal-ring	ds1	no effect: Its effect is a DS3 engine state DS1 does not have.
+ring.ds3.pontiff-s-right-eye	ds1	no effect: DS1 effects cannot count consecutive hits.
+ring.ds3.pontiff-s-left-eye	ds1	no effect: DS1 effects cannot count consecutive hits.
+ring.ds3.dragonscale-ring	ds1	no effect: Its effect is a DS3 engine state DS1 does not have.
+ring.def.dark	ds1	no effect: DS1 has no dark damage.
+ring.clutch.dark	ds1	no effect: DS1 has no dark damage.
+ring.flynn	ds1	no effect: DS1 effects cannot scale with equip load.
+ring.dark-wood-grain	ds3	no effect: DS1's flip roll is a DS1 engine state; DS3's roll cannot be changed by a ring.
+ring.ds1.rusted-iron-ring	ds3	no effect: Its swamp walking is a DS1 engine category DS3 does not use.
+ring.ds1.old-witch-s-ring	ds3	no effect: It only lets you talk to Quelaag's sister in DS1.
+ring.ds1.orange-charred-ring	ds3	no effect: Its lava walking is a DS1 engine category; DS3's lava is not set up for it.
 ring.hornet	ds2	no effect: DS2 has no critical-damage boost a ring can set (checked against every DS2 ring's SpEffectRing event, 2026-11-10).
 ring.dark-wood-grain	ds2	no effect: its roll change is DS1 engine behaviour DS2 does not have.
 ring.ds1.rusted-iron-ring	ds2	no effect: its swamp walking is a DS1 engine category DS2 does not use.
 ring.ds1.orange-charred-ring	ds2	no effect: its lava protection is a DS1 engine category DS2 does not use.
 ring.ds1.old-witch-s-ring	ds2	no effect: it only lets you talk to Quelaag's sister in DS1.
-ring.ashen-estus	ds2	DS2 has no FP or Ashen Estus.
-ring.estus	ds2	DS2's Estus heal can't be raised by a ring.
-ring.ds3.aldrich-s-ruby	ds2	Healing on critical hits is DS3 engine behaviour DS2 does not have.
-ring.ds3.aldrich-s-sapphire	ds2	DS2 has no FP to restore on critical hits.
-ring.ds3.carthus-bloodring	ds2	Its longer roll invincibility is DS3 engine behaviour DS2 does not have.
-ring.ds3.dragonscale-ring	ds2	Its damage cut during critical hits is DS3 engine behaviour DS2 does not have.
-ring.ds3.farron-ring	ds2	DS2 has no FP or weapon skills.
-ring.ds3.horsehoof-ring	ds2	Its stronger kick is DS3 engine behaviour DS2 does not have.
-ring.ds3.knight-slayer-s-ring	ds2	DS2 has no ring effect for stamina damage dealt to guards.
-ring.ds3.lloyd-s-shield-ring	ds2	DS2 rings can't check for full HP.
-ring.ds3.lloyd-s-sword-ring	ds2	DS2 rings can't check for full HP.
-ring.ds3.pontiff-s-left-eye	ds2	Its heal on consecutive hits is DS3 engine behaviour DS2 does not have.
-ring.ds3.pontiff-s-right-eye	ds2	Its attack boost on consecutive hits is DS3 engine behaviour DS2 does not have.
-ring.ds3.prisoner-s-chain	ds2	DS2 has no ring effect for Vigor, Endurance or Vitality.
-ring.ds3.reversal-ring	ds2	Its swapped equipment weights are DS3 engine behaviour DS2 does not have.
-ring.ds3.skull-ring	ds2	DS2 has no ring effect for enemy aggro.
-ring.ds3.untrue-dark-ring	ds2	It only disguises you during online invasions.
-ring.ds3.untrue-white-ring	ds2	It only disguises you during online invasions.
-ring.res.frost	ds2	DS2 has no frostbite.
-ring.stealth	ds3	Its invisibility is DS1 engine behaviour and DS3 has no ring that lowers enemy sight.
-ring.ds2.agape-ring	ds1	A ring can't stop soul gain outside DS2 (it is a DS2 engine state).
-ring.ds2.agape-ring	ds3	A ring can't stop soul gain outside DS2 (it is a DS2 engine state).
-ring.ds2.baneful-bird-ring	ds1	Its shield-stamina effect is a DS2 ring field with no counterpart.
-ring.ds2.baneful-bird-ring	ds3	Its shield-stamina effect is a DS2 ring field with no counterpart.
-ring.ds2.delicate-string	ds1	It belongs to DS2's online summoning rules.
-ring.ds2.delicate-string	ds3	It belongs to DS2's online summoning rules.
-ring.ds2.gower-s-ring-of-protection	ds1	Rings can't cut damage only from behind outside DS2.
-ring.ds2.gower-s-ring-of-protection	ds3	Rings can't cut damage only from behind outside DS2.
-ring.ds2.illusory-ring-of-a-conqueror	ds1	It only works with DS2's online covenants.
-ring.ds2.illusory-ring-of-a-conqueror	ds3	It only works with DS2's online covenants.
-ring.ds2.illusory-ring-of-the-exalted	ds1	It only works with DS2's online covenants.
-ring.ds2.illusory-ring-of-the-exalted	ds3	It only works with DS2's online covenants.
-ring.ds2.name-engraved-ring	ds1	It only matters for DS2 online summoning.
-ring.ds2.name-engraved-ring	ds3	It only matters for DS2 online summoning.
-ring.ds2.old-sun-ring	ds1	Its stored-damage explosion is DS2 engine behaviour.
-ring.ds2.old-sun-ring	ds3	Its stored-damage explosion is DS2 engine behaviour.
-ring.ds2.ring-of-binding	ds1	Hollowing does not lower max HP outside DS2.
-ring.ds2.ring-of-binding	ds3	Hollowing does not lower max HP outside DS2.
-ring.ds2.ring-of-the-dead	ds1	It hides DS2's Hollow look, which is not tied to rings elsewhere.
-ring.ds2.ring-of-the-dead	ds3	It hides DS2's Hollow look, which is not tied to rings elsewhere.
-ring.ds2.ring-of-the-embedded	ds1	Its effects are DS2 engine states with no counterpart.
-ring.ds2.ring-of-the-embedded	ds3	Its effects are DS2 engine states with no counterpart.
-ring.ds2.ring-of-the-living	ds1	It makes a DS2 phantom look human, an online feature.
-ring.ds2.ring-of-the-living	ds3	It makes a DS2 phantom look human, an online feature.
-ring.ds2.ring-of-thorns	ds1	Damaging attackers on contact is DS2 engine behaviour.
-ring.ds2.ring-of-thorns	ds3	Damaging attackers on contact is DS2 engine behaviour.
-ring.ds2.ring-of-whispers	ds1	It lets you hear DS2's ghost whispers.
-ring.ds2.ring-of-whispers	ds3	It lets you hear DS2's ghost whispers.
-ring.ds2.simpleton-s-ring	ds1	Invisibility while rolling is DS2 engine behaviour.
-ring.ds2.simpleton-s-ring	ds3	Invisibility while rolling is DS2 engine behaviour.
-ring.ds2.stone-ring	ds1	Rings can't raise poise damage dealt outside DS2.
-ring.ds2.stone-ring	ds3	Rings can't raise poise damage dealt outside DS2.
-ring.ds2.white-ring	ds1	It disguises you only in DS2 online play.
-ring.ds2.white-ring	ds3	It disguises you only in DS2 online play.
-ring.ds2.yorgh-s-ring	ds1	Deflecting spells is DS2 engine behaviour.
-ring.ds2.yorgh-s-ring	ds3	Deflecting spells is DS2 engine behaviour.
-ring.ds2.redeye-ring	ds1	DS1 rings can only make enemies see you less easily.
-ring.ds2.redeye-ring	ds3	DS3 rings can't make enemies see you more easily.
-ring.northern-ritual	ds1	DS1 can't raise spell uses by a share (only Dusk Crown's fixed +50%).
-ring.northern-ritual	ds3	DS3 spells cost FP, not uses.
+ring.ashen-estus	ds2	no effect: DS2 has no FP or Ashen Estus.
+ring.estus	ds2	no effect: DS2's Estus heal can't be raised by a ring.
+ring.ds3.aldrich-s-ruby	ds2	no effect: Healing on critical hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.aldrich-s-sapphire	ds2	no effect: DS2 has no FP to restore on critical hits.
+ring.ds3.carthus-bloodring	ds2	no effect: Its longer roll invincibility is DS3 engine behaviour DS2 does not have.
+ring.ds3.dragonscale-ring	ds2	no effect: Its damage cut during critical hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.farron-ring	ds2	no effect: DS2 has no FP or weapon skills.
+ring.ds3.horsehoof-ring	ds2	no effect: Its stronger kick is DS3 engine behaviour DS2 does not have.
+ring.ds3.lloyd-s-shield-ring	ds2	no effect: DS2 rings can't check for full HP.
+ring.ds3.lloyd-s-sword-ring	ds2	no effect: DS2 rings can't check for full HP.
+ring.ds3.pontiff-s-left-eye	ds2	no effect: Its heal on consecutive hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.pontiff-s-right-eye	ds2	no effect: Its attack boost on consecutive hits is DS3 engine behaviour DS2 does not have.
+ring.ds3.prisoner-s-chain	ds2	no effect: DS2 has no ring effect for Vigor, Endurance or Vitality.
+ring.ds3.reversal-ring	ds2	no effect: Its swapped equipment weights are DS3 engine behaviour DS2 does not have.
+ring.ds3.untrue-dark-ring	ds2	no effect: It only disguises you during online invasions.
+ring.ds3.untrue-white-ring	ds2	no effect: It only disguises you during online invasions.
+ring.res.frost	ds2	no effect: DS2 has no frostbite.
+ring.ds2.delicate-string	ds1	no effect: It belongs to DS2's online summoning rules.
+ring.ds2.delicate-string	ds3	no effect: It belongs to DS2's online summoning rules.
+ring.ds2.gower-s-ring-of-protection	ds1	no effect: Rings can't cut damage only from behind outside DS2.
+ring.ds2.gower-s-ring-of-protection	ds3	no effect: Rings can't cut damage only from behind outside DS2.
+ring.ds2.illusory-ring-of-a-conqueror	ds1	no effect: It only works with DS2's online covenants.
+ring.ds2.illusory-ring-of-a-conqueror	ds3	no effect: It only works with DS2's online covenants.
+ring.ds2.illusory-ring-of-the-exalted	ds1	no effect: It only works with DS2's online covenants.
+ring.ds2.illusory-ring-of-the-exalted	ds3	no effect: It only works with DS2's online covenants.
+ring.ds2.name-engraved-ring	ds1	no effect: It only matters for DS2 online summoning.
+ring.ds2.name-engraved-ring	ds3	no effect: It only matters for DS2 online summoning.
+ring.ds2.old-sun-ring	ds1	no effect: Its stored-damage explosion is DS2 engine behaviour.
+ring.ds2.old-sun-ring	ds3	no effect: Its stored-damage explosion is DS2 engine behaviour.
+ring.ds2.ring-of-binding	ds1	no effect: Hollowing does not lower max HP outside DS2.
+ring.ds2.ring-of-binding	ds3	no effect: Hollowing does not lower max HP outside DS2.
+ring.ds2.ring-of-the-dead	ds1	no effect: It hides DS2's Hollow look, which is not tied to rings elsewhere.
+ring.ds2.ring-of-the-dead	ds3	no effect: It hides DS2's Hollow look, which is not tied to rings elsewhere.
+ring.ds2.ring-of-the-embedded	ds1	no effect: Its effects are DS2 engine states with no counterpart.
+ring.ds2.ring-of-the-embedded	ds3	no effect: Its effects are DS2 engine states with no counterpart.
+ring.ds2.ring-of-the-living	ds1	no effect: It makes a DS2 phantom look human, an online feature.
+ring.ds2.ring-of-the-living	ds3	no effect: It makes a DS2 phantom look human, an online feature.
+ring.ds2.ring-of-thorns	ds1	no effect: Damaging attackers on contact is DS2 engine behaviour.
+ring.ds2.ring-of-thorns	ds3	no effect: Damaging attackers on contact is DS2 engine behaviour.
+ring.ds2.ring-of-whispers	ds1	no effect: It lets you hear DS2's ghost whispers.
+ring.ds2.ring-of-whispers	ds3	no effect: It lets you hear DS2's ghost whispers.
+ring.ds2.simpleton-s-ring	ds1	no effect: Invisibility while rolling is DS2 engine behaviour.
+ring.ds2.simpleton-s-ring	ds3	no effect: Invisibility while rolling is DS2 engine behaviour.
+ring.ds2.stone-ring	ds1	no effect: Rings can't raise poise damage dealt outside DS2.
+ring.ds2.stone-ring	ds3	no effect: Rings can't raise poise damage dealt outside DS2.
+ring.ds2.white-ring	ds1	no effect: It disguises you only in DS2 online play.
+ring.ds2.white-ring	ds3	no effect: It disguises you only in DS2 online play.
+ring.ds2.yorgh-s-ring	ds1	no effect: Deflecting spells is DS2 engine behaviour.
+ring.ds2.yorgh-s-ring	ds3	no effect: Deflecting spells is DS2 engine behaviour.
+ring.northern-ritual	ds1	no effect: DS1 can't raise spell uses by a share (only Dusk Crown's fixed +50%).
 # Goods (2026-11-10): infusion gems and online items
 infuse.bleed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
 infuse.blessed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.

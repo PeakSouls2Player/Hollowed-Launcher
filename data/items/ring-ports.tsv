@@ -51,3 +51,100 @@ dsr	216	ring.ds2.ivory-warrior-ring	Ivory Warrior Ring	ds2	41030000	111	Attacks 
 ds3	25070	ring.ds2.ivory-warrior-ring	Ivory Warrior Ring	ds2	41030000	20000	Attacks drain enemy stamina x1.2 (as Knight Slayer's Ring).
 dsr	217	ring.ds2.ring-of-blades	Ring of Blades	ds2	40160002	111	Physical attack x1.1 (approximate, check in game).
 ds3	25080	ring.ds2.ring-of-blades	Ring of Blades	ds2	40160002	20000	Physical attack x1.1 (approximate, check in game).
+# Every ring in every game (2026-11-15, GearPort port-rings: Michael's rule that special abilities carry over where possible and
+# only truly impossible effects get a tag). These replace the standard-marks.tsv "not in" lines: a real port has the
+# effect noted; an inert carry exists in the game's inventory with its own name and text and a "no effect: why" mark
+# (shown as "No effect in DS1: why"). DSR rings 218-265, DS3 rings 25090-25330, DS2 rings 44M / 45M (DS3 id scheme).
+dsr	218	ring.estus	Estus Ring	ds3	20700	111	HP healing x1.2: DSR hpRecoverRate (the HP recovery factor DS1's Fly / leech / jelly debuffs set to 0.5), so it raises every heal, not only Estus (APPROXIMATE).
+dsr	219	ring.ashen-estus	Ashen Estus Ring	ds3	20710	111	No effect in DS1: DS1 has no FP.
+dsr	220	ring.res.frost	Chillbite Ring	ds3	21000	111	No effect in DS1: DS1 has no frost status.
+dsr	221	ring.ds3.great-swamp-ring	Great Swamp Ring	ds3	20240	111	No effect in DS1: DS1 ring effects cannot single out pyromancies.
+dsr	222	ring.ds3.witch-s-ring	Witch's Ring	ds3	20241	111	No effect in DS1: DS1 ring effects cannot single out pyromancies.
+dsr	223	ring.ds3.untrue-white-ring	Untrue White Ring	ds3	20440	111	No effect in DS1: A DS3 online disguise; DS1's multiplayer has no such thing.
+dsr	224	ring.ds3.untrue-dark-ring	Untrue Dark Ring	ds3	20560	111	No effect in DS1: A DS3 online disguise; DS1's multiplayer has no such thing.
+dsr	225	ring.ds3.carthus-milkring	Carthus Milkring	ds3	20450	111	No effect in DS1: DS1 rings cannot add stats, and its roll effect is a DS3 engine state.
+dsr	226	ring.ds3.prisoner-s-chain	Prisoner's Chain	ds3	20550	111	No effect in DS1: DS1 rings cannot add stats.
+dsr	227	ring.stat.int	Scholar Ring	ds3	20150	111	No effect in DS1: DS1 rings cannot add stats.
+dsr	228	ring.stat.fth	Priestess Ring	ds3	20160	111	No effect in DS1: DS1 rings cannot add stats.
+dsr	229	ring.stat.str	Knight's Ring	ds3	20460	111	No effect in DS1: DS1 rings cannot add stats.
+dsr	230	ring.stat.dex	Hunter's Ring	ds3	20470	111	No effect in DS1: DS1 rings cannot add stats.
+dsr	231	ring.cast-speed	Sage Ring	ds3	20280	111	No effect in DS1: DS1 has no casting-speed stat.
+dsr	232	ring.ds3.farron-ring	Farron Ring	ds3	20610	111	No effect in DS1: DS1 has no weapon skills.
+dsr	233	ring.ds3.aldrich-s-ruby	Aldrich's Ruby	ds3	20620	111	No effect in DS1: Its heal on critical hits is a DS3 engine state DS1 does not have.
+dsr	234	ring.ds3.aldrich-s-sapphire	Aldrich's Sapphire	ds3	20630	111	No effect in DS1: Its FP on critical hits is a DS3 engine state, and DS1 has no FP.
+dsr	235	ring.ds3.lloyd-s-sword-ring	Lloyd's Sword Ring	ds3	20660	111	No effect in DS1: DS1 effects cannot check for full HP.
+dsr	236	ring.ds3.lloyd-s-shield-ring	Lloyd's Shield Ring	ds3	20670	111	No effect in DS1: DS1 effects cannot check for full HP.
+dsr	237	ring.ds3.horsehoof-ring	Horsehoof Ring	ds3	20720	111	No effect in DS1: DS1 effects cannot single out kicks.
+dsr	238	ring.ds3.carthus-bloodring	Carthus Bloodring	ds3	20730	111	No effect in DS1: Its longer roll invincibility is a DS3 engine state DS1 does not have.
+dsr	239	ring.ds3.reversal-ring	Reversal Ring	ds3	20740	111	No effect in DS1: Its effect is a DS3 engine state DS1 does not have.
+dsr	240	ring.ds3.pontiff-s-right-eye	Pontiff's Right Eye	ds3	20750	111	No effect in DS1: DS1 effects cannot count consecutive hits.
+dsr	241	ring.ds3.pontiff-s-left-eye	Pontiff's Left Eye	ds3	20790	111	No effect in DS1: DS1 effects cannot count consecutive hits.
+dsr	242	ring.ds3.dragonscale-ring	Dragonscale Ring	ds3	20830	111	No effect in DS1: Its effect is a DS3 engine state DS1 does not have.
+dsr	243	ring.def.dark	Dark Stoneplate Ring	ds3	20080	111	No effect in DS1: DS1 has no dark damage.
+dsr	244	ring.clutch.dark	Dark Clutch Ring	ds3	20520	111	No effect in DS1: DS1 has no dark damage.
+dsr	245	ring.flynn	Flynn's Ring	ds3	20540	111	No effect in DS1: DS1 effects cannot scale with equip load.
+dsr	246	ring.ds2.agape-ring	Agape Ring	ds2	42000000	111	No souls from kills: DSR soulRate 0 (the field Covetous Silver Serpent Ring sets to 1.2). DS2 keeps the souls in the ring; here they are simply not gained.
+dsr	247	ring.ds2.baneful-bird-ring	Baneful Bird Ring	ds2	41090000	111	Less stamina lost when blocking: DSR guardStaminaCutRate x1.2 (Magic Shield's strength; APPROXIMATE, DS2's 1000:1 kind 0x39 x5 has no known scale).
+dsr	248	ring.ds2.delicate-string	Delicate String	ds2	40540000	111	No effect in DS1: It belongs to DS2's online summoning rules.
+dsr	249	ring.ds2.gower-s-ring-of-protection	Gower's Ring of Protection	ds2	40440000	111	No effect in DS1: Rings can't cut damage only from behind outside DS2.
+dsr	250	ring.ds2.illusory-ring-of-a-conqueror	Illusory Ring of a Conqueror	ds2	40500000	111	No effect in DS1: It only works with DS2's online covenants.
+dsr	251	ring.ds2.illusory-ring-of-the-exalted	Illusory Ring of the Exalted	ds2	40620000	111	No effect in DS1: It only works with DS2's online covenants.
+dsr	252	ring.ds2.name-engraved-ring	Name-engraved Ring	ds2	40450000	111	No effect in DS1: It only matters for DS2 online summoning.
+dsr	253	ring.ds2.old-sun-ring	Old Sun Ring	ds2	40480000	111	No effect in DS1: Its stored-damage explosion is DS2 engine behaviour.
+dsr	254	ring.ds2.ring-of-binding	Ring of Binding	ds2	40410000	111	No effect in DS1: Hollowing does not lower max HP outside DS2.
+dsr	255	ring.ds2.ring-of-the-dead	Ring of the Dead	ds2	40520000	111	No effect in DS1: It hides DS2's Hollow look, which is not tied to rings elsewhere.
+dsr	256	ring.ds2.ring-of-the-embedded	Ring of the Embedded	ds2	41110000	111	No effect in DS1: Its effects are DS2 engine states with no counterpart.
+dsr	257	ring.ds2.ring-of-the-living	Ring of the Living	ds2	41120000	111	No effect in DS1: It makes a DS2 phantom look human, an online feature.
+dsr	258	ring.ds2.ring-of-thorns	Ring of Thorns	ds2	40530000	111	No effect in DS1: Damaging attackers on contact is DS2 engine behaviour.
+dsr	259	ring.ds2.ring-of-whispers	Ring of Whispers	ds2	40610000	111	No effect in DS1: It lets you hear DS2's ghost whispers.
+dsr	260	ring.ds2.simpleton-s-ring	Simpleton's Ring	ds2	41000000	111	No effect in DS1: Invisibility while rolling is DS2 engine behaviour.
+dsr	261	ring.ds2.stone-ring	Stone Ring	ds2	40230000	111	No effect in DS1: Rings can't raise poise damage dealt outside DS2.
+dsr	262	ring.ds2.white-ring	White Ring	ds2	40550000	111	No effect in DS1: It disguises you only in DS2 online play.
+dsr	263	ring.ds2.yorgh-s-ring	Yorgh's Ring	ds2	41130000	111	No effect in DS1: Deflecting spells is DS2 engine behaviour.
+dsr	264	ring.ds2.redeye-ring	Redeye Ring	ds2	40430000	111	Draws enemies to the wearer: DSR targetPriority (DS3 Skull Ring's 0.02); DS1 cannot make sight detection easier, so aggro stands in for it (APPROXIMATE).
+dsr	265	ring.northern-ritual	Northern Ritual Band	ds2	40340000	111	No effect in DS1: DS1 can't raise spell uses by a share (only Dusk Crown's fixed +50%).
+ds3	25090	ring.dark-wood-grain	Dark Wood Grain Ring	dsr	128	20000	No effect in DS3: DS1's flip roll is a DS1 engine state; DS3's roll cannot be changed by a ring.
+ds3	25100	ring.ds1.rusted-iron-ring	Rusted Iron Ring	dsr	125	20000	No effect in DS3: Its swamp walking is a DS1 engine category DS3 does not use.
+ds3	25110	ring.ds1.old-witch-s-ring	Old Witch's Ring	dsr	137	20000	No effect in DS3: It only lets you talk to Quelaag's sister in DS1.
+ds3	25120	ring.ds1.orange-charred-ring	Orange Charred Ring	dsr	139	20000	No effect in DS3: Its lava walking is a DS1 engine category; DS3's lava is not set up for it.
+ds3	25130	ring.stealth	Ring of Fog	dsr	124	20000	Enemies see the wearer less: DS3 sightSearchEnemyRate 70, the same percent cut as DSR Ring of Fog's sightSearchEnemyCut 70 (DS3 Hidden Body uses 90). DS1's transparency (state 8) is not ported.
+ds3	25140	ring.ds2.agape-ring	Agape Ring	ds2	42000000	20000	No souls from kills: DS3 soulRate 0 (Covetous Silver Serpent Ring's field).
+ds3	25150	ring.ds2.baneful-bird-ring	Baneful Bird Ring	ds2	41090000	20000	Less stamina lost when blocking: DS3 guardStaminaCutRate x1.2 (Magic Shield's strength; APPROXIMATE).
+ds3	25160	ring.ds2.delicate-string	Delicate String	ds2	40540000	20000	No effect in DS3: It belongs to DS2's online summoning rules.
+ds3	25170	ring.ds2.gower-s-ring-of-protection	Gower's Ring of Protection	ds2	40440000	20000	No effect in DS3: Rings can't cut damage only from behind outside DS2.
+ds3	25180	ring.ds2.illusory-ring-of-a-conqueror	Illusory Ring of a Conqueror	ds2	40500000	20000	No effect in DS3: It only works with DS2's online covenants.
+ds3	25190	ring.ds2.illusory-ring-of-the-exalted	Illusory Ring of the Exalted	ds2	40620000	20000	No effect in DS3: It only works with DS2's online covenants.
+ds3	25200	ring.ds2.name-engraved-ring	Name-engraved Ring	ds2	40450000	20000	No effect in DS3: It only matters for DS2 online summoning.
+ds3	25210	ring.ds2.old-sun-ring	Old Sun Ring	ds2	40480000	20000	No effect in DS3: Its stored-damage explosion is DS2 engine behaviour.
+ds3	25220	ring.ds2.ring-of-binding	Ring of Binding	ds2	40410000	20000	No effect in DS3: Hollowing does not lower max HP outside DS2.
+ds3	25230	ring.ds2.ring-of-the-dead	Ring of the Dead	ds2	40520000	20000	No effect in DS3: It hides DS2's Hollow look, which is not tied to rings elsewhere.
+ds3	25240	ring.ds2.ring-of-the-embedded	Ring of the Embedded	ds2	41110000	20000	No effect in DS3: Its effects are DS2 engine states with no counterpart.
+ds3	25250	ring.ds2.ring-of-the-living	Ring of the Living	ds2	41120000	20000	No effect in DS3: It makes a DS2 phantom look human, an online feature.
+ds3	25260	ring.ds2.ring-of-thorns	Ring of Thorns	ds2	40530000	20000	No effect in DS3: Damaging attackers on contact is DS2 engine behaviour.
+ds3	25270	ring.ds2.ring-of-whispers	Ring of Whispers	ds2	40610000	20000	No effect in DS3: It lets you hear DS2's ghost whispers.
+ds3	25280	ring.ds2.simpleton-s-ring	Simpleton's Ring	ds2	41000000	20000	No effect in DS3: Invisibility while rolling is DS2 engine behaviour.
+ds3	25290	ring.ds2.stone-ring	Stone Ring	ds2	40230000	20000	No effect in DS3: Rings can't raise poise damage dealt outside DS2.
+ds3	25300	ring.ds2.white-ring	White Ring	ds2	40550000	20000	No effect in DS3: It disguises you only in DS2 online play.
+ds3	25310	ring.ds2.yorgh-s-ring	Yorgh's Ring	ds2	41130000	20000	No effect in DS3: Deflecting spells is DS2 engine behaviour.
+ds3	25320	ring.ds2.redeye-ring	Redeye Ring	ds2	40430000	20000	Draws enemies to the wearer: DS3 targetPriority 0.02 (Skull Ring's); DS3's sight field only cuts detection (APPROXIMATE).
+ds3	25330	ring.northern-ritual	Northern Ritual Band	ds2	40340000	20000	Spell uses x1.1, max HP x0.8 (DS2 1000:1 kinds 0x32 and 7): DS3 spells cost FP, so every school's FP cost x0.91 (= 1/1.1; DS3 Dusk Crown Ring's fields, at 0.75) and maxHpRate 0.8.
+ds2	44700000	ring.estus	Estus Ring	ds3	20700	40010000	No effect in DS2: DS2's Estus heal can't be raised by a ring.
+ds2	44710000	ring.ashen-estus	Ashen Estus Ring	ds3	20710	40010000	No effect in DS2: DS2 has no FP or Ashen Estus.
+ds2	45000000	ring.res.frost	Chillbite Ring	ds3	21000	40010000	No effect in DS2: DS2 has no frostbite.
+ds2	44620000	ring.ds3.aldrich-s-ruby	Aldrich's Ruby	ds3	20620	40010000	No effect in DS2: Healing on critical hits is DS3 engine behaviour DS2 does not have.
+ds2	44630000	ring.ds3.aldrich-s-sapphire	Aldrich's Sapphire	ds3	20630	40010000	No effect in DS2: DS2 has no FP to restore on critical hits.
+ds2	44730000	ring.ds3.carthus-bloodring	Carthus Bloodring	ds3	20730	40010000	No effect in DS2: Its longer roll invincibility is DS3 engine behaviour DS2 does not have.
+ds2	44830000	ring.ds3.dragonscale-ring	Dragonscale Ring	ds3	20830	40010000	No effect in DS2: Its damage cut during critical hits is DS3 engine behaviour DS2 does not have.
+ds2	44610000	ring.ds3.farron-ring	Farron Ring	ds3	20610	40010000	No effect in DS2: DS2 has no FP or weapon skills.
+ds2	44720000	ring.ds3.horsehoof-ring	Horsehoof Ring	ds3	20720	40010000	No effect in DS2: Its stronger kick is DS3 engine behaviour DS2 does not have.
+ds2	44480000	ring.ds3.knight-slayer-s-ring	Knight Slayer's Ring	ds3	20480	41030000	Attacks drain more of the target's stamina: DS2 Ivory Warrior Ring's two 1000:0 instructions (kinds 0x15 +20, 0x16 +4), the ring GearPort already ports to DSR / DS3 as Knight Slayer's staminaAttackRate x1.2.
+ds2	44670000	ring.ds3.lloyd-s-shield-ring	Lloyd's Shield Ring	ds3	20670	40010000	No effect in DS2: DS2 rings can't check for full HP.
+ds2	44660000	ring.ds3.lloyd-s-sword-ring	Lloyd's Sword Ring	ds3	20660	40010000	No effect in DS2: DS2 rings can't check for full HP.
+ds2	44790000	ring.ds3.pontiff-s-left-eye	Pontiff's Left Eye	ds3	20790	40010000	No effect in DS2: Its heal on consecutive hits is DS3 engine behaviour DS2 does not have.
+ds2	44750000	ring.ds3.pontiff-s-right-eye	Pontiff's Right Eye	ds3	20750	40010000	No effect in DS2: Its attack boost on consecutive hits is DS3 engine behaviour DS2 does not have.
+ds2	44550000	ring.ds3.prisoner-s-chain	Prisoner's Chain	ds3	20550	40010000	No effect in DS2: DS2 has no ring effect for Vigor, Endurance or Vitality.
+ds2	44740000	ring.ds3.reversal-ring	Reversal Ring	ds3	20740	40010000	No effect in DS2: Its swapped equipment weights are DS3 engine behaviour DS2 does not have.
+ds2	44430000	ring.ds3.skull-ring	Skull Ring	ds3	20430	40430000	Draws enemies to the wearer: DS2 Redeye Ring's 1000:8 x2.0 (easier to detect; APPROXIMATE, DS2 has no aggro field, the reverse of the DSR / DS3 Redeye ports).
+ds2	44560000	ring.ds3.untrue-dark-ring	Untrue Dark Ring	ds3	20560	40010000	No effect in DS2: It only disguises you during online invasions.
+ds2	44440000	ring.ds3.untrue-white-ring	Untrue White Ring	ds3	20440	40010000	No effect in DS2: It only disguises you during online invasions.
+ds2	44290000	ring.slumbering	Slumbering Dragoncrest Ring	ds3	20290	40460000	Masks the wearer's sounds: DS2 Slumbering Dragoncrest Ring event copied whole (DS2 files its own ring as a covenant item, so ring.slumbering had no DS2 row).

@@ -94,6 +94,10 @@ public sealed class DsrItemNames
                 return new(ItemCategory.Armor, storedId, 0, null, null);
             }
             case DsrSaveLayout.TypeRing:
+                // A GearPort ring port (data/items/ring-ports.tsv, 200+; the Collection's DSR param patch only) reads as the ring
+                // it is: unnamed, the writer's verification refused every write that added one (2026-11-15 offline check).
+                if (!_rings.ContainsKey(storedId) && Loaded && Migration.RingPorts.Get(Game.Dsr, storedId) is { } rp)
+                    return new(ItemCategory.Ring, storedId, 0, null, rp.Name);
                 return new(ItemCategory.Ring, storedId, 0, null, _rings.GetValueOrDefault(storedId));
             case DsrSaveLayout.TypeGoods:
                 // DS1 files spells as goods; the Magic param tells them apart (sl2-analyzer does the same).
