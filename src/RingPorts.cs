@@ -142,6 +142,10 @@ public static class RingPorts
     static int Port(IEnumerable<Line> lines, PARAM acc, PARAM sp, string refField, Func<int, int> spId, Func<Line, int, string> text, Action<int, int, string> setText, List<string> log)
     {
         int failed = 0;
+        // menu order (2026-11-16): ported rings list after the game's own rings, by origin game then origin id. They used to
+        // keep the template ring's sortId (duplicates among the natives; a save writer without the key stored 0).
+        int nativeMax = acc.Rows.Where(r => r.Name?.StartsWith("GearPort ring") != true && Has(r, "sortId")).Select(r => I(r, "sortId")).DefaultIfEmpty(0).Max();
+        var rank = lines.OrderBy(x => x.From switch { "dsr" => 0, "ds2" => 1, _ => 2 }).ThenBy(x => x.FromId).Select((x, i) => (x.ToId, i)).ToDictionary(t => t.ToId, t => t.i);
         foreach (var l in lines)
         {
             string Log(string result, string notes) => $"{l.StdId}\t{l.Name}\t{l.From}\t{l.FromId}\t{l.To}\t{l.ToId}\t{(l.OwnSpEffect ? spId(l.ToId) : "-")}\t{result}\t{notes}";
@@ -155,6 +159,7 @@ public static class RingPorts
             // a real port (and a DSR inert carry, see OwnSpEffect) gets its own SpEffect row; a DS3 inert carry none (refId -1)
             var s = l.OwnSpEffect ? Clone(sp, tSp!, sid, $"GearPort ring {l.Name}") : null;
             Set(a, refField, s == null ? -1 : sid);
+            if (Has(a, "sortId")) Set(a, "sortId", nativeMax + 100 + rank[l.ToId]);
             foreach (string f in new[] { "vagrantItemLotId", "vagrantBonusEneDropItemLotId", "vagrantItemEneDropItemLotId" }) if (Has(a, f)) Set(a, f, -1);
             var notes = new List<string> { $"template {l.Template}" };
             if (l.Inert) notes.Add("INERT: no effect");
