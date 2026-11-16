@@ -22,6 +22,13 @@ public partial class ProfileMenu : Control
     VBoxContainer _rows = null!;
     Label _heading = null!, _note = null!;
     Tween? _fade;
+    readonly Dictionary<string, TextureRect> _faces = new();
+
+    /// <summary>The face of the row with this id, when its picture is ready (or was kept from before).</summary>
+    public void SetPicture(string id, Texture2D? picture)
+    {
+        if (_faces.TryGetValue(id, out var face) && IsInstanceValid(face)) face.Texture = picture;
+    }
 
     public bool IsOpen => Visible;
 
@@ -60,6 +67,7 @@ public partial class ProfileMenu : Control
         _note.Text = note;
         _note.Visible = note.Length > 0;
         foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }
+        _faces.Clear();
         Button? first = null;
         foreach (var row in rows)
         {
@@ -87,7 +95,7 @@ public partial class ProfileMenu : Control
         bool can = !row.Active && row.Why == null;
         var b = new Button
         {
-            CustomMinimumSize = new Vector2(300, 52), Disabled = row.Why != null && !row.Active,
+            CustomMinimumSize = new Vector2(300, 60), Disabled = row.Why != null && !row.Active,
             MouseDefaultCursorShape = can ? CursorShape.PointingHand : CursorShape.Arrow,
             TooltipText = row.Active ? "The character you are playing." : row.Why ?? $"Play {row.Name}. Your current character is kept and you can switch back.",
         };
@@ -102,12 +110,16 @@ public partial class ProfileMenu : Control
         line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         line.OffsetLeft = 8;
         line.OffsetRight = -8;
-        // The games' diamond marks the one in play.
-        var mark = Ui.Label(row.Active ? "◆" : "", "Caption");
-        mark.CustomMinimumSize = new Vector2(14, 0);
-        mark.AddThemeColorOverride("font_color", LauncherTheme.Accent);
-        mark.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        line.AddChild(mark);
+        // The character's face (ProfilePortrait), in the same small frame as the bar's; the one in play has the gold line.
+        var frame = new PanelContainer { CustomMinimumSize = new Vector2(48, 48), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        var box = LauncherTheme.Box(new Color(0.05f, 0.042f, 0.035f, 0.95f), new Color(LauncherTheme.Accent, row.Active ? 0.9f : 0.35f), 1, 2, 0);
+        box.SetContentMarginAll(2);
+        frame.AddThemeStyleboxOverride("panel", box);
+        var face = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, TextureFilter = TextureFilterEnum.LinearWithMipmaps, MouseFilter = MouseFilterEnum.Ignore };
+        if (row.Why != null && !row.Active) face.Modulate = new Color(1, 1, 1, 0.55f);
+        frame.AddChild(face);
+        _faces[row.Id] = face;
+        line.AddChild(frame);
         var text = Ui.VBox(0);
         text.Alignment = BoxContainer.AlignmentMode.Center;
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -129,7 +141,7 @@ public partial class ProfileMenu : Control
             playing.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             line.AddChild(playing);
         }
-        foreach (var l in new Control[] { mark, name, detail }) l.MouseFilter = MouseFilterEnum.Ignore;
+        foreach (var l in new Control[] { name, detail }) l.MouseFilter = MouseFilterEnum.Ignore;
         b.AddChild(line);
         string id = row.Id;
         if (row.Active) b.Pressed += Close;
