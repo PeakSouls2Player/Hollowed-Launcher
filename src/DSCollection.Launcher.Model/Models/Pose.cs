@@ -211,11 +211,46 @@ public sealed class Pose
     /// The model-space turn into DS3's frame for a held part that is one of DS2's shields (by its file name: DS2's own sd_*,
     /// Bonfire's ports wp_a_56NN), or null: <see cref="Ds2ShieldToDs3"/>, or <see cref="Ds2GreatshieldToDs3"/> for a greatshield.
     /// </summary>
-    public static Matrix4x4? Ds2ShieldTurn(string partName, HeldKind kind)
+    /// <remarks>
+    /// Which of the two frames a shield is in shows in its shape, not its kind: the thinnest way through it is its face.
+    /// Facing Z (Wooden, Kite, and DS2's Havel's Greatshield too): <see cref="Ds2ShieldToDs3"/>. Facing Y (Tower, Orma's,
+    /// Reeve's and the other greatshields, and Loyce's round shields, which lay flat): <see cref="Ds2GreatshieldToDs3"/>.
+    /// </remarks>
+    public static Matrix4x4? Ds2ShieldTurn(string partName, PartModel model)
     {
         bool ds2 = partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase)
                    || partName.Length >= 9 && partName.StartsWith("wp_a_56", StringComparison.OrdinalIgnoreCase) && char.IsDigit(partName[7]) && char.IsDigit(partName[8]);
-        return !ds2 ? null : kind == HeldKind.Greatshield ? Ds2GreatshieldToDs3 : Ds2ShieldToDs3;
+        if (!ds2) return null;
+        var face = ThinAxis(model);
+        return MathF.Abs(face.Y) > MathF.Abs(face.Z) ? Ds2GreatshieldToDs3 : Ds2ShieldToDs3;
+    }
+
+    /// <summary>The direction a model is thinnest along (its vertices' least spread; a shield's face normal), model space.</summary>
+    public static Vector3 ThinAxis(PartModel model)
+    {
+        double n = 0, sx = 0, sy = 0, sz = 0;
+        foreach (var m in model.Meshes)
+            for (int v = 0; v < m.VertexCount; v++) { sx += m.Positions[v * 3]; sy += m.Positions[v * 3 + 1]; sz += m.Positions[v * 3 + 2]; n++; }
+        if (n == 0) return Vector3.UnitZ;
+        double cx = sx / n, cy = sy / n, cz = sz / n, xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+        foreach (var m in model.Meshes)
+            for (int v = 0; v < m.VertexCount; v++)
+            {
+                double x = m.Positions[v * 3] - cx, y = m.Positions[v * 3 + 1] - cy, z = m.Positions[v * 3 + 2] - cz;
+                xx += x * x; xy += x * y; xz += x * z; yy += y * y; yz += y * z; zz += z * z;
+            }
+        // The least-spread direction is the most-spread one of (trace - covariance): power iteration.
+        double t = xx + yy + zz;
+        double[,] a = { { t - xx, -xy, -xz }, { -xy, t - yy, -yz }, { -xz, -yz, t - zz } };
+        double vx = 0.3, vy = 0.5, vz = 0.8;
+        for (int i = 0; i < 100; i++)
+        {
+            double wx = a[0, 0] * vx + a[0, 1] * vy + a[0, 2] * vz, wy = a[1, 0] * vx + a[1, 1] * vy + a[1, 2] * vz, wz = a[2, 0] * vx + a[2, 1] * vy + a[2, 2] * vz;
+            double len = Math.Sqrt(wx * wx + wy * wy + wz * wz);
+            if (len < 1e-12) break;
+            vx = wx / len; vy = wy / len; vz = wz / len;
+        }
+        return new Vector3((float)vx, (float)vy, (float)vz);
     }
 
     /// <summary>

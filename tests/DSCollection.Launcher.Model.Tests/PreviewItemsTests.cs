@@ -75,11 +75,14 @@ public class PreviewItemsTests
     [Fact]
     public void Only_ds2s_shields_are_turned_into_ds3s_frame()
     {
-        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("wp_a_5639", HeldKind.Shield));
-        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("sd_1590_m", HeldKind.Unknown));
-        Assert.Equal(Pose.Ds2GreatshieldToDs3, Pose.Ds2ShieldTurn("wp_a_5653", HeldKind.Greatshield));
-        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2011", HeldKind.Shield));
-        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2201", HeldKind.Greatshield));
+        // The frame shows in the shape: a plate thin along Z faces Z (DS2's kite shields), one thin along Y faces Y (its greatshields).
+        var facingZ = Plate(new Vector3(0.25f, 0, 0), new Vector3(0, 0.45f, 0), new Vector3(0, 0, 0.02f));
+        var facingY = Plate(new Vector3(0.55f, 0, 0), new Vector3(0, 0.03f, 0), new Vector3(0, 0, 0.35f));
+        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("wp_a_5639", facingZ));
+        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("sd_1590_m", facingZ));
+        Assert.Equal(Pose.Ds2GreatshieldToDs3, Pose.Ds2ShieldTurn("wp_a_5653", facingY));
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2011", facingZ));
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2201", facingY));
         // DS2's -Y (where its shields reach toward the elbow) lands on DS3's +X; the face (-Z) stays.
         var t = Pose.Ds2ShieldToDs3;
         Assert.True(Vector3.Distance(Vector3.Transform(-Vector3.UnitY, t), Vector3.UnitX) < 1e-5f);
@@ -90,6 +93,20 @@ public class PreviewItemsTests
         Assert.True(Vector3.Dot(Vector3.Normalize(Vector3.Transform(new Vector3(0.91f, 0.41f, -0.06f), g)), Vector3.UnitX) > 0.999f);
         Assert.True(Vector3.Transform(new Vector3(0.41f, -0.87f, 0.28f), g).Z < -0.95f);
         Assert.Equal(1f, g.GetDeterminant(), 4);
+    }
+
+    /// <summary>A box-shaped cloud of points: half extents along X, Y and Z (a shield-like plate when one is small).</summary>
+    static PartModel Plate(Vector3 x, Vector3 y, Vector3 z)
+    {
+        var pos = new List<float>();
+        foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) foreach (int c in new[] { -1, 1 })
+        { var p = a * x + b * y + c * z; pos.AddRange([p.X, p.Y, p.Z]); }
+        int n = pos.Count / 3;
+        return new()
+        {
+            Name = "plate", Materials = [], Textures = new Dictionary<string, byte[]>(),
+            Meshes = [new PartMesh(0, [.. pos], new float[n * 3], new float[n * 2], [0, 1, 2], -1, new int[n * 4], new float[n * 4], new float[n * 4])],
+        };
     }
 
     static PartModel Stick(float length) => new()
@@ -306,6 +323,13 @@ public class PreviewItemsRealFilesTests
             var (normal, along) = PrincipalAxes(part);
             Assert.True(MathF.Abs(Vector3.Dot(normal, faceOut)) > 0.85f, $"{row} face normal {normal}");
             Assert.True(MathF.Abs(Vector3.Dot(along, up)) > 0.85f, $"{row} long axis {along}");
+        }
+        // Face out too: Loyce Shield (round, faces Y like the greatshields) and DS2's Havel's Greatshield (faces Z like a kite).
+        foreach (int row in new[] { 56260000, 56560000 })
+        {
+            var part = assembler.Assemble(null, null, null, null, null, row).Parts.Single(p => p.Role == "LeftWeapon");
+            var (normal, _) = PrincipalAxes(part);
+            Assert.True(MathF.Abs(Vector3.Dot(normal, faceOut)) > 0.85f, $"{row} face normal {normal}");
         }
     }
 
