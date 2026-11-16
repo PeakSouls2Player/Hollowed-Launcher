@@ -1,0 +1,5 @@
+# DS2 map textures SotFS does not ship, replaced explicitly (ds2-map-pieces). Columns: DS2 map (or "obj" for static
+# objects), DS2 model, FLVER material name, DS2 texture slot (g_DiffuseTexture, g_BumpmapTexture, ...), replacement texture.
+# m10_10 m0013 (Forest building, placed 15x): material "m0001" is a 0.17 m strip along the roof edge (x=0 side) naming
+# m0001_d, which is in no DS2 archive: it takes the adjacent roof slope's own albedo roof_06_d (2026-11-06)
+m10_10_00_00	m0013	m0001	g_DiffuseTexture	roof_06_d

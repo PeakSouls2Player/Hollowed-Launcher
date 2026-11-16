@@ -1,0 +1,103 @@
+﻿# DS3 behavior slot (a CustomManualSelectorGenerator of the shared enemy graph c9997/c9996, by name) <- DS1 humanoid
+# enemy animation. Rules are tried top to bottom; the first whose regex matches the slot name and whose DS1 IDs the
+# character has (first one present wins) fills the slot, in every weapon category the DS1 character has. Slots no rule
+# fills stay empty and are listed by chr-anims (the gate shows them; an empty slot plays nothing if the engine asks).
+# Status: V = DS1's own data says so (MoveParam, ThrowParam, TAE flags, measured motion), P = plausible, L = needs the
+# launch test. Evidence for c2500: data\ds3\survey\anim-census-c2500.tsv and Lordran.Tools Ds1RigAnims (DS2 project).
+# regex	ds1Ids	status	evidence
+^(IdleDefault|Init|IdleBattle|AnimeTest)_CMSG$	0	V	DS1 MoveParam stayId 0: the one idle (2.0 s loop, in place)
+^IdleUnique\d+_CMSG$	0	P	DS1 has no unique idles
+^(GuardIdle|ParryIdle)_CMSG$	0	P	no DS1 guard / parry stance
+^(TransTo\w+|Generate|GuardStart|GuardEnd|ParryStart|ParryEnd)_CMSG$	0	P	no DS1 transition clip -> idle
+^(WalkFrontDefault|WalkFrontBattle|ParallelMoveFront|GuardWalkFront|ParryWalkFront)_CMSG$	200	V	MoveParam walkF 200 (+2.36 m / 2.67 s loop)
+^(WalkBackBattle|ParallelMoveBack|GuardWalkBack|ParryWalkBack)_CMSG$	201	V	MoveParam walkB 201 (-1.97 m)
+^(WalkLeftBattle|ParallelMoveLeft|GuardWalkLeft|ParryWalkLeft)_CMSG$	202	V	MoveParam walkL 202 (+1.82 m left)
+^(WalkRightBattle|ParallelMoveRight|GuardWalkRight|ParryWalkRight)_CMSG$	203	V	MoveParam walkR 203 (-2.34 m left)
+^(RunDefault|RunBattle|GuardRun|ParryRun)_CMSG$	500	V	MoveParam dashF 500 (+4.27 m / 1.47 s loop)
+^Turn\w+_Left(90|45)_CMSG$	602	V	MoveParam turnL 602 (yaw -90)
+^Turn\w+_Right(90|45)_CMSG$	603	V	MoveParam turnR 603 (yaw +90)
+^Turn\w+_Left180_CMSG$	604	V	MoveParam largeTurnL 604 (yaw -180)
+^Turn\w+_Right180_CMSG$	605	V	MoveParam largeTurnR 605 (yaw +180)
+^Step6000_CMSG$	701	P	DS1 701/702/703: 1.67 s, JT 8 Invincible, moves -2.44 back / +2.29 left / -2.29 left: the dodge set; no forward one
+^Step6001_CMSG$	701	P	dodge back (-2.44 m)
+^Step6002_CMSG$	702	P	dodge left (+2.29 m)
+^Step6003_CMSG$	703	P	dodge right (-2.29 m)
+^Falling(Default|Upward|Downward)_CMSG$	1500	P	DS1 1500: airborne loop (DS2 project: feet 0.24 m up)
+^Land(_Default|Upward|Downward)_CMSG$	1750	P	DS1 1750: airborne pose to standing, 1.17 s, JT 41
+^LandHeavy_CMSG$	1751	P	DS1 1751: same, 1.83 s
+^DeathStartLand\w*_CMSG$|^DeathLandDown_CMSG$	1620,2200	P	DS1 1620: death (JT 12 Death State, ragdoll), head -1.52 m
+^DeathIdleLand\w*_CMSG$	2250	V	DS1 2250: 2-frame dead pose with ragdoll revive (TAE 228)
+^DamageSmall_Front_CMSG$	2000	P	DS1 2000: 0.6 s light hit (DS2 project: leans back)
+^DamageSmall_Back_CMSG$	2004,2000	P	DS1 2004 leans forward (+0.29 m)
+^DamageSmall_(Left|FrontLeft)_CMSG$	2001,2000	P	DS1 2001: 0.6 s, head +0.23 m left
+^DamageSmall_(Right|FrontRight)_CMSG$	2005,2000	P	DS1 2005 leans right (-0.23 m)
+^DamageMiddle_Front_CMSG$	2006,2000	P	DS1 2004-2007 medium set (1.13 s)
+^DamageMiddle_Back_CMSG$	2004,2000	P	leans forward
+^DamageMiddle_(Left|FrontLeft)_CMSG$	2007,2000	P	medium
+^DamageMiddle_(Right|FrontRight)_CMSG$	2005,2000	P	medium, leans right
+^DamageLarge_Front_CMSG$	2010	P	DS1 2010: large reaction, leans back (-0.33 m)
+^DamageLarge_Back_CMSG$	2012,2010	P	DS1 2012 leans forward
+^DamageLarge_(Left|FrontLeft)_CMSG$	2011,2010	P	DS1 2011 leans back-right
+^DamageLarge_(Right|FrontRight)_CMSG$	2013,2010	P	DS1 2013
+^(DamageSmallBlow|DamagePush_Front|DamagePush_Left|DamagePush_Right)_CMSG$	2020,2014	P	DS1 2020: knocked back 3 m, down and up
+^(DamageLargeBlow|DamageFling)_CMSG$	2014,2020	P	DS1 2014: knocked back 6 m, down and up
+^DamagePush_Back_CMSG$	2040,2020	P	DS1 2040: falls forward and gets up
+^(DamageUpper|GuardBreak|SABreak_\w+|DamageSpecial_\w+)_CMSG$	2010	P	large reaction
+^DamageWeak_\w+_CMSG$	2000	P	light hit
+^(DamageSmallFire_\w+|DamageLargeFire_\w+)_CMSG$	2010	P	no DS1 fire reaction -> large hit
+^(GuardDamage\w+)_CMSG$	2000	P	no DS1 guard -> light hit
+^DamageMinimum_(Front|FrontRight|FrontLeft)_CMSG$	2030	P	DS1 2030-2032: 0.5 s, smallest hit set (JT 23/78/79 like the damage sets)
+^DamageMinimum_(Back|Left)_CMSG$	2031,2030	P	as 2030
+^DamageMinimum_Right_CMSG$	2032,2030	P	as 2030
+^DirDamageSmall(Front|FrontUp|FrontDown)_Add_CMSG$	2300	V	DS1 2300-2302: additive (blendHint 1), 0.6 s x3 like the 2000-2002 light hits
+^DirDamageSmall(Back|Left)_Add_CMSG$	2301,2300	V	additive light hit
+^DirDamageSmallRight_Add_CMSG$	2302,2300	V	additive light hit
+^DirDamageMiddleFront\w*_Add_CMSG$	2330	V	DS1 2330-2333: additive, 1.13 s x4 like the 2004-2007 medium hits
+^DirDamageMiddleBack_Add_CMSG$	2331,2330	V	additive medium hit
+^DirDamageMiddleLeft_Add_CMSG$	2332,2330	V	additive medium hit
+^DirDamageMiddleRight_Add_CMSG$	2333,2330	V	additive medium hit
+^DirDamageLargeFront\w*_Add_CMSG$	2360	V	DS1 2360-2363: additive, 1.33 s x4 like the 2010-2013 large hits
+^DirDamageLargeBack_Add_CMSG$	2361,2360	V	additive large hit
+^DirDamageLargeLeft_Add_CMSG$	2362,2360	V	additive large hit
+^DirDamageLargeRight_Add_CMSG$	2363,2360	V	additive large hit
+^DirDamageMinimum\w*_Add_CMSG$	2400	P	DS1 2400: additive, 0.6 s (2401/2402 import it)
+^PartBlend_Add_Front_CMSG$	2430	P	DS1 2430-2433: additive, 1.13 s x4 (fourth additive set)
+^PartBlend_Add_Back_CMSG$	2431,2430	P	as 2430
+^PartBlend_Add_Left_CMSG$	2432,2430	P	as 2430
+^PartBlend_Add_Right_CMSG$	2433,2430	P	as 2430
+^(AttackBoundEnemy1|AttackBoundEnemy2)_CMSG$	3500	P	DS1 3500: 1.23 s from a non-idle pose, JT 41 Vulnerable (attack rebound)
+^(DamageParryEnemy1|DamageParryEnemy2)_CMSG$	2100	V	DS1 2100: TAE SpEffect 30 'Anim - Parry' (parried)
+^DeathDefault0_CMSG$	2200	V	DS1 2200: JT 12 Death State, falls forward
+^DeathDefault1_CMSG$	2202,2200	P	DS1 2202: falls back
+^DeathDefault2_CMSG$	2203,2200	P	DS1 2203
+^DeathDefault3_CMSG$	2204,2200	P	DS1 2204
+^DeathDefault4_CMSG$	2205,2200	P	DS1 2205
+^DeathDefault5_CMSG$	2209,2200	P	DS1 2209
+^(DeathFire_A|DeathFire_B)_CMSG$	2204,2200	P	no DS1 fire death
+^DeathWeak_CMSG$	2202,2200	P	falls back
+^(DeathBlast|DeathFling)_CMSG$	2207,2200	P	DS1 2207: -6.18 m, blown away
+^DeathUpper_CMSG$	2203,2200	P	DS1 2203
+^DeathIdle\w*_CMSG$	2250	V	dead pose
+^ThrowDef11000_CMSG$	2500	V	DS1 ThrowParam 12500 'Backstab - PC -> Hollow' defAnimId 2500
+^ThrowDefDeath11001_CMSG$	2501	V	DS1 2501: JT 12 death after the backstab
+^ThrowDefDeathIdle11002_CMSG$	2502,2250	V	DS1 2502 imports 2250
+^ThrowDef11010_CMSG$	2510	V	DS1 ThrowParam 22500 'Parry - PC -> Hollow' defAnimId 2510
+^ThrowDefDeath11011_CMSG$	2511	V	DS1 2511: death after the riposte
+^ThrowDefDeathIdle11012_CMSG$	2512,2250	V	DS1 2512 imports 2250
+^LadderStartBottom_CMSG$	7210	P	DS1 7210: rises 0.58 m
+^LadderStartTop_CMSG$	7220	P	DS1 7220: -1.43 m, yaw -174
+^LadderEndTop\w+_CMSG$	7213	P	DS1 7213: +0.80 m up
+^LadderEndBottom\w+_CMSG$	7223	P	DS1 7223: -0.55 m
+^LadderIdleRight_CMSG$	7230	P	DS1 7230: 3 s ladder idle
+^LadderIdleLeft_CMSG$	7240,7230	P	DS1 7240
+^LadderUpRight_CMSG$	7211	P	DS1 7211: +0.50 m in 0.4 s
+^LadderUpLeft_CMSG$	7212,7211	P	DS1 7212
+^LadderDownRight_CMSG$	7221	P	DS1 7221: -0.50 m in 0.4 s
+^LadderDownLeft_CMSG$	7222,7221	P	DS1 7222
+^LadderDamage\w*Right_CMSG$	7231	P	DS1 7231 ladder hit
+^LadderDamage\w*Left_CMSG$	7241,7231	P	DS1 7241
+^(LadderFallStart|LadderFall|LadderCoast\w*)_CMSG\d*$	7233	P	DS1 7233: feet drop 0.9 m
+^LadderFallLand_CMSG$	1751	P	heavy landing
+^(LadderDeath|LadderDeathFall|DeathStartLadder)_CMSG$	2202,2200	P	DS2 project: ladder death falls back
+^DeathIdleLadder_CMSG$	2250	P	dead pose
+^Attack(\d{4})_CMSG$	$1	V	same number: DS1 and DS3 both put AI attacks at 3000+ (TAE Attack Behavior events)

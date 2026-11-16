@@ -1,0 +1,6 @@
+# Lighting (DS3 drawparam gparam) for each built slot, until DS1/DS2 lighting is converted: the slot's file is a copy
+# of a vanilla DS3 gparam chosen to look like the source area. The arena slots' own lighting (dark arena fog) made
+# Majula grey and overexposed (L1 screenshots 2026-10-27).
+# slotGparam	vanillaDonor	why
+m53_00_0000	m30_01_0000	Majula = DS2 sunset -> Lothric Castle sunset
+m46_00_0000	m40_00_0000	Firelink Shrine = DS1 overcast -> DS3 Cemetery of Ash / Firelink

@@ -1,0 +1,6 @@
+# DS1 character / part material (MTD file name, regex) -> DS3 character MTD. DS1 [D]/[DSB] are diffuse, specular,
+# bump; DS3's C[ARSN] family takes albedo, reflectance (= DS1 specular), shininess, normal. "_al" = alpha-tested.
+# Rules are tried top to bottom.
+# ds1Mtd	ds3Mtd
+_Alp|\[D\]_Alp|_Edge	C[ARSN]_al.mtd
+.*	C[ARSN].mtd

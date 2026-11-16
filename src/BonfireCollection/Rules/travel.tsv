@@ -1,0 +1,23 @@
+# Ported bonfires in DS3's travel menu (design rule: DS1 and DS2 areas reachable through bonfire travel).
+# rowId = BonfireWarpParam row (free in vanilla); ds1Entity = the bonfire object's DS1 entity ID (mapped by the ID
+# plan); unlockFlag = when the row appears. Phase 0: 14000001 (Cemetery of Ash bonfire lit) so the Asylum is
+# reachable as soon as travel is; later each row gets its own "discovered" flag. list = menu group (14 = first free
+# group after DS3's 0-13: Lordran). picture = a DS3 travel picture until we render our own.
+# rowId	ds1Entity	unlockFlag	list	picture	map	name
+1800	1021960	14000001	14	10002	m10_02_00_00	Firelink Shrine
+1801	5301950	15300000	15	10151	ds2-m10_04_00_00	Far Fire
+1802	5301951	15300001	15	10152	ds2-m10_04_00_00	Cardinal Tower
+1803	5301952	15300002	15	10152	ds2-m10_04_00_00	Soldier's Rest
+1804	5301953	15300003	15	10152	ds2-m10_04_00_00	Crestfallen's Retreat
+1805	5301954	15300004	15	10152	ds2-m10_04_00_00	The Place Unbeknownst
+1806	5301955	15300005	15	10153	ds2-m10_04_00_00	Fire Keeper's Dwelling
+1807	5301956	15300006	15	10154	ds2-m10_04_00_00	Tower of Flame
+1808	5301957	15300007	15	10154	ds2-m10_04_00_00	Heide's Ruin
+1809	5301958	15300008	15	10154	ds2-m10_04_00_00	The Blue Cathedral
+1810	5301959	15300009	15	10155	ds2-m10_04_00_00	Undead Refuge
+1811	5301960	15305960	15	10155	ds2-m10_04_00_00	Bridge Approach
+1812	5301961	15305961	15	10155	ds2-m10_04_00_00	Undead Lockaway
+1813	5301962	15305962	15	10155	ds2-m10_04_00_00	Undead Purgatory
+1814	5301963	15305963	15	10156	ds2-m10_04_00_00	Old Akelarre
+1815	5301964	15305964	15	10157	ds2-m10_04_00_00	Harvel's Resting Place
+1816	5301965	15305965	15	10157	ds2-m10_04_00_00	Grave Entrance

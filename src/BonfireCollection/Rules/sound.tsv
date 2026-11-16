@@ -1,0 +1,8 @@
+# Sound banks for DS2 maps (bc ds2-sound): the slot's stream bank fdp_sm{TT} is a DS3 area's bank (template) with the
+# listed samples' audio replaced by DS2's. DS3 plays MSB Sound regions' events a<ID> (Environment) / m<ID> (BGM);
+# ds2-msb puts a region over the map for each row with a regionType. Template fdp_sm40 = DS3 Firelink Shrine
+# (m400100001 = Firelink music, plays from a BGM box; a960000100 = 121 s ambience loop).
+# slot	templateArea	templateSample	ds2Sample	regionType	regionId
+m53_00_00_00	40	m400100001	m100400001	BGM	400100001
+m53_00_00_00	40	a960000100	a100400001	Environment	960000100
+m53_00_00_00	40	a960000101	a100400002	Environment	960000101

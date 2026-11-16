@@ -1,0 +1,109 @@
+using Lordran.Tools.Formats;
+using SoulsFormats;
+
+namespace BonfireCollection.Commands;
+
+/// <summary>
+/// ds2-weapon-params: every DS2 weapon and shield as a DS3 EquipParamWeapon row in our regulation (run after ds3-params
+/// and before ds3-travel; ds3-travel and reg-finalize keep the rows). Per DS2 WeaponParam row whose model ds2-weapons
+/// converted (Rules\ds2-weapon-models.tsv):
+/// - the template = the DS3 weapon of the same class (Rules\ds2-weapon-types.tsv, by DS2 weaponTypeId): moveset
+///   (wepmotionCategory), hitboxes, guard values, upgrade path, sounds and icon come from it;
+/// - DS2's own: model (DS3 model id from the models table), weight, durability, stat requirements, name;
+/// - row id = 400000000 + DS2 weapon id / 100... kept unique: 40000000 + index * 10000 (weapons), 56000000 + index *
+///   10000 (shields), base +0 like DS3 base weapons (infusions/upgrades come from the template's reinforce type);
+/// - names into item_dlc1/item_dlc2 FMG 11 (武器名), id = row id; DS2 rows without a name are skipped.
+/// Writes Rules\ds2-weapon-rows.tsv (ds2 id, ds3 row, name) for the shop step. Check: every template row exists.
+/// </summary>
+public static class Ds2WeaponParams
+{
+    public static int Run(string[] args)
+    {
+        var ds2 = ParamStore.LoadDs2(ExtractDs2.DefaultGame, Ds2Collision.DefaultData);
+        var wp2 = ds2.Params["WeaponParam"];
+        var models = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-models.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
+            .ToDictionary(c => (c[0], int.Parse(c[1])), c => (Kind: c[0], Ds3: int.Parse(c[2])));   // weapons and shields number their models separately
+        var types = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-types.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
+            .Select(c => (From: int.Parse(c[0]), To: int.Parse(c[1]), Template: int.Parse(c[2]))).ToList();
+
+        string regPath = Path.Combine(Program.BuildDir, "Data0.bdt");
+        var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regPath);
+        var file = reg.Files.First(f => f.Name.Contains("EquipParamWeapon"));
+        var def = PARAMDEF.XmlDeserialize(@"C:\Modding\BonfireCollection\tools\smithbox\Assets\PARAM\DS3\Defs\EquipParamWeapon.xml");
+        var p = PARAM.Read(file.Bytes); p.ApplyParamdef(def);
+        p.Rows.RemoveAll(r => r.ID >= 40000000 && r.ID < 60000000 && r.ID % 10000 == 0 && r.ID / 10000000 is 4 or 5);   // rerunnable
+        var problems = new List<string>();
+        var names = new Dictionary<int, string>();
+        var rowsOut = new List<string> { "# ds2Weapon\tds3Row\tkind\tname" };
+        int wi = 0, si = 0;
+        foreach (var r2 in wp2.Rows.OrderBy(r => r.ID))
+        {
+            int model = Convert.ToInt32(r2["weaponModelId"]!.Value), type = Convert.ToInt32(r2["weaponTypeId"]!.Value);
+            // DS2 shield classes (WeaponTypeParam 410-469, 580-589) load sd_ models, the rest wp_
+            string kind = type is >= 410 and <= 469 or >= 580 and <= 589 ? "shield" : "weapon";
+            if (!models.TryGetValue((kind, model), out var m)) continue;
+            string name = ds2.RowName("WeaponParam", r2.ID);
+            if (!PlayerItem(name)) continue;
+            var t = types.FirstOrDefault(x => type >= x.From && type <= x.To);
+            if (t.Template == 0) { problems.Add($"{name} ({r2.ID}): no template for DS2 type {type}"); continue; }
+            var template = p.Rows.FirstOrDefault(x => x.ID == t.Template);
+            if (template == null) { problems.Add($"{name}: template row {t.Template} missing"); continue; }
+            int id = m.Kind == "shield" ? 56000000 + si++ * 10000 : 40000000 + wi++ * 10000;
+            if (p.Rows.Any(x => x.ID == id)) continue;
+            var row = new PARAM.Row(id, name, def);
+            foreach (var cell in row.Cells) cell.Value = template[cell.Def.InternalName]!.Value;
+            row["equipModelId"]!.Value = (short)m.Ds3;
+            row["weight"]!.Value = Convert.ToSingle(r2["weight"]!.Value);
+            short dura = (short)Math.Clamp(Convert.ToSingle(r2["durability"]!.Value), 1, short.MaxValue);
+            row["durability"]!.Value = dura;
+            row["properStrength"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredStrength"]!.Value));
+            row["properAgility"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredDexterity"]!.Value));
+            row["properMagic"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredIntelligence"]!.Value));
+            row["properFaith"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredFaith"]!.Value));
+            // DS2's own base damage: WeaponReinforceParam minimumPhysical = the attack rating at +0 (Bandit's Knife 65);
+            // elemental values there are the infusion bases, so only physical is taken; scaling stays the template's
+            if (ds2.Params["WeaponReinforceParam"][Convert.ToInt32(r2["weaponReinforceId"]!.Value)] is { } wr)
+                row["atkBasePhysics"]!.Value = (short)Math.Clamp(Convert.ToSingle(wr["minimumPhysical"]!.Value), 0, short.MaxValue);
+            p.Rows.Add(row);
+            names[id] = name;
+            rowsOut.Add($"{r2.ID}\t{id}\t{m.Kind}\t{name}");
+        }
+        p.Rows.Sort((a, b) => a.ID.CompareTo(b.ID));
+        file.Bytes = p.Write();
+        SoulsFormats.Cryptography.RegulationDecryptor.EncryptDS3Regulation(regPath, reg);
+
+        WriteNames(names, 11);
+        File.WriteAllLines(@"C:\Modding\BonfireCollection\src\BonfireCollection\Rules\ds2-weapon-rows.tsv", rowsOut);
+        File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-rows.tsv"), rowsOut);
+        Console.WriteLine($"DS2 weapons in EquipParamWeapon: {wi} weapons, {si} shields (+ names in item FMG 11) -> {regPath}");
+        foreach (var x in problems.Take(15)) Console.WriteLine("  " + x);
+        if (problems.Count > 15) Console.WriteLine($"  ... {problems.Count} problems");
+        return 0;
+    }
+
+    /// <summary>A DS2 row a player can own: Smithbox names NPC-only copies "NPC: �", the phantom ones "Ghost Phantom �",
+    /// and DS2 keeps test rows ("Weapon Color Check", "Landing Check", "[�]", dummies).</summary>
+    public static bool PlayerItem(string? name) => !string.IsNullOrWhiteSpace(name) && !name.StartsWith("NPC", StringComparison.OrdinalIgnoreCase)
+        && !name.StartsWith("Ghost Phantom", StringComparison.OrdinalIgnoreCase) && !name.StartsWith('[') && !name.Contains("Check", StringComparison.OrdinalIgnoreCase)
+        && !name.Contains("Dummy", StringComparison.OrdinalIgnoreCase) && !name.Contains("Test", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Item names into item_dlc1/item_dlc2 FMG <paramref name="fmgId"/> (11 weapons, 12 armour), id = row id;
+    /// builds on our msg\engus copies when an earlier step wrote them.</summary>
+    public static void WriteNames(Dictionary<int, string> names, int fmgId)
+    {
+        string msgOut = Path.Combine(Program.BuildDir, "msg", "engus"); Directory.CreateDirectory(msgOut);
+        foreach (string bnd in new[] { "item_dlc1.msgbnd.dcx", "item_dlc2.msgbnd.dcx" })
+        {
+            string src = File.Exists(Path.Combine(msgOut, bnd)) ? Path.Combine(msgOut, bnd) : Path.Combine(Program.DataDir, "msg", "engus", bnd);
+            var b = BND4.Read(src);
+            foreach (var f in b.Files.Where(x => x.ID == fmgId))
+            {
+                var fmg = FMG.Read(f.Bytes);
+                foreach (var (id, text) in names) { fmg.Entries.RemoveAll(e => e.ID == id); fmg.Entries.Add(new FMG.Entry(id, text)); }
+                fmg.Entries.Sort((a, c) => a.ID.CompareTo(c.ID));
+                f.Bytes = fmg.Write();
+            }
+            b.Write(Path.Combine(msgOut, bnd), new DCX.DcxDfltCompressionInfo(DCX.DfltCompressionPreset.DCX_DFLT_10000_44_9));
+        }
+    }
+}

@@ -1,0 +1,8 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Havok.HKX2"><HintPath>C:\Modding\BonfireCollection\tools\smithbox\Havok.HKX2.dll</HintPath></Reference>
+    <Reference Include="Havok.Shared"><HintPath>C:\Modding\BonfireCollection\tools\smithbox\Havok.Shared.dll</HintPath></Reference>
+    <Reference Include="Andre.SoulsFormats"><HintPath>C:\Modding\BonfireCollection\tools\smithbox\Andre.SoulsFormats.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,75 @@
+# DS2 character ID -> the DS3 character ID it is built under (ds2-chr-ids; read by build-ds2-npc.cmd, ds2-chr-masks,
+# and the Ds2ChrIds.ToDs3/ToDs2 helpers). DS2 and DS3 share the cNNNN space: kept as-is, 18 DS2 characters replaced
+# vanilla DS3 characters for the whole game (c1000 = DS3's bonfire flame). Scheme (vanilla DS3 has no c4xxx/c7xxx/c8xxx;
+# last two digits kept):  DS2 c1000-c1599 -> c4000-c4599 | c2000-c2399 -> c8000-c8399 | c3000-c3399 -> c8400-c8799 |
+# c5000-c5199 -> c8800-c8999 | c6000-c6399 -> c4600-c4999 | anything else keeps its ID when vanilla doesn't use it
+# (NPCs c7xxx, DS2 DLC c6500+). The DS1 Asylum Demon port c2500 is not DS2 and not vanilla: it keeps its ID.
+# Every ID here is checked against data\ds3\index.tsv by "bc ds2-chr-ids --check"; a row wins over the formula.
+# Only the built model/files use the DS3 ID; DS2 data (model\chr, morpheme4\chr, EnemyParam, ds2-chr-masks.tsv rows)
+# stays keyed by the DS2 ID.
+# ds2	ds3	name
+c1000	c4000	Forest Grotesque
+c1010	c4010	Kobold
+c1020	c4020	Hollow Infantry / Hollow Soldier
+c1030	c4030	Hollow Infantry
+c1080	c4080	Hollow Rogue
+c1150	c4150	Undead Traveler
+c1180	c4180	Black Hollow Mage
+c1250	c4250	Rupturing Hollow
+c1270	c4270	Undead Laborer
+c1320	c4320	Skeleton
+c1330	c4330	Bonewheel Skeleton
+c1340	c4340	Gyrm
+c1380	c4380	Torturer
+c1390	c4390	Artificial Undead
+c1512	c4512	Ironclad Soldier
+c1520	c4520	Royal Swordsman
+c1530	c4530	Syan Knight
+c1540	c4540	Skeleton Lord
+c1570	c4570	Armored Skeleton
+c2011	c8011	Small Boar
+c2021	c8021	Undead Boar
+c2040	c8040	Poison Moth
+c2100	c8100	Basilisk
+c2120	c8120	Guardian Dragon
+c2130	c8130	Crystal Lizard
+c2140	c8140	Giant Undead Boar
+c2220	c8220	Giant Basilisk
+c2250	c8250	Dyna & Tillo (model)
+c2260	c8260	Corpse Rat
+c2261	c8261	Corpse Rat
+c2262	c8262	Corpse Rat (variant)
+c2270	c8270	Stray Dog
+c3000	c8400	Ogre
+c3010	c8410	Heide Knight
+c3130	c8530	Hollow Falconer
+c3180	c8580	The Pursuer
+c3210	c8610	Mimic
+c3300	c8700	Old Knight
+c3370	c8770	Captive Undead
+c6010	c4610	Flame Lizard
+c6115	c4715	Dragonrider
+c6191	c4791	Executioner's Chariot
+c6250	c4850	Old Dragonslayer
+c6940	c6940	(build-other-chars; no DS2 model)
+c6960	c6960	(build-other-chars; no DS2 model)
+c7005	c7005	Emerald Herald
+c7045	c7045	Laddersmith Gilligan
+c7055	c7055	Strowen
+c7056	c7056	Morrel
+c7058	c7058	Griant
+c7230	c7230	Milibeth
+c7420	c7420	Creighton the Wanderer
+c7430	c7430	Benhart of Jugo
+c7440	c7440	Mild Mannered Pate
+c7510	c7510	Cartographer Cale
+c7540	c7540	Merchant Hag Melentia
+c7620	c7620	Stone Trader Chloanne
+c7630	c7630	(build-other-chars; no DS2 model)
+c7640	c7640	Blacksmith Lenigrast
+c7690	c7690	Licia of Lindeldt
+c7700	c7700	Felkin the Outcast
+c7710	c7710	Royal Sorcerer Navlaan
+c7770	c7770	Sweet Shalquoir
+c7830	c7830	Titchy Gren
+c7850	c7850	Blue Sentinel Targray

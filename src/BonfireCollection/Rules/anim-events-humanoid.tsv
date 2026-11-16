@@ -1,0 +1,29 @@
+# DS1 humanoid event/scripted animations -> DS3 event slots of the shared enemy graph (Event20000-20019,
+# Event30000-30004, Event14000-14021). DS1's own numbers collide with DS3 slots (DS1 9000 sitting = DS3 9000 additive
+# blend), so every map event, MSB default animation and AI call that plays one of these must use the DS3 number: the
+# same table drives the EMEVD / MSB / AI converters (one ID plan).
+# ds1	ds3	evidence
+9000	20000	DS1 a00_9000: sitting loop (passive Asylum Hollows: MSB default anim 9000)
+9001	20001	event anim
+9002	20002	event anim
+9003	20003	event anim
+9004	20004	event anim
+9005	20005	event anim (MSB default anim 9005)
+9006	20006	event anim (MSB default anim 9006)
+9007	20007	event anim
+9008	20008	event anim (caged Hollow, MSB 9008)
+9010	20010	event anim (caged Hollow, MSB 9010)
+9011	20011	event anim
+9012	20012	event anim
+9013	20013	event anim (JT 19 / 49)
+9060	20014	event anim (JT 19 / 49 / 51)
+7000	20015	DS1 7000-7004: long in-place loops (5.6-6.8 s), no events
+7001	20016	as 7000
+7002	20017	as 7000
+7003	20018	as 7000
+7004	20019	as 7000
+1510	30000	DS1 1510: lying loop
+1760	30001	DS1 1760: lying -> standing (4.33 s)
+1770	30002	DS1 1770: standing -> crouch (4.57 s)
+1771	30003	DS1 1771: crouch / sitting -> standing (3.67 s)
+1500	30004	DS1 1500: airborne loop (also FallingDefault)
