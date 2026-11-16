@@ -209,6 +209,8 @@ public sealed class Ds2CharacterAssembler
                 grip.Translation = at.Translation;
                 at = grip;
             }
+            // DS2's shields are modelled in a frame of their own (forearm along -Y; greatshields facing -Y): into DS3's first.
+            if (role == "LeftWeapon" && Pose.Ds2ShieldTurn(model.Name, model) is { } turn) at = turn * at;
             // A long weapon held forward and down rests its tip on the ground rather than running through it.
             at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);
@@ -238,7 +240,9 @@ public sealed class Ds2CharacterAssembler
     {
         if (Find(Path.Combine("parts", folder), name.ToLowerInvariant() + ".bnd") is not { } path) return null;
         // Rigid meshes keep their vertices in their node's space (see Ds3CharacterAssembler.LoadPart).
-        try { return PartModel.ReadPartsbnd(path, _common.Value, rigidInModelSpace: true, rigidBoneInNormalW: true); }
+        // Except Bonfire's DS2 shield ports (Pose.IsDs2ShieldPort); DS2's own sd_* files are placed by their nodes.
+        bool placed = !Pose.IsDs2ShieldPort(Path.GetFileName(path).Split('.')[0]);
+        try { return PartModel.ReadPartsbnd(path, _common.Value, rigidInModelSpace: placed, rigidBoneInNormalW: placed); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
 

@@ -24,6 +24,7 @@ public static class PoseHands
             Shift = pose.Shift,
             HandsFollowGrips = true,
             HidesWeapons = pose.HidesWeapons,
+            LeftFromClip = pose.LeftFromClip,
         };
     }
 

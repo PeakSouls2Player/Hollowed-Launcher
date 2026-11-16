@@ -32,28 +32,87 @@ public class PreviewItemsTests
     }
 
     [Fact]
-    public void Shields_keep_the_shield_grip_and_greatshields_stand_on_their_long_axis()
+    public void Shields_and_greatshields_keep_the_shield_grip()
     {
         var shield = Pose.Rest.Grips["L_Weapon"];
         Assert.Equal(shield, Pose.Rest.Holding(HeldKind.Weapon, HeldKind.Shield).Grips["L_Weapon"]);
         Assert.Same(Pose.Rest, Pose.Rest.Holding(HeldKind.Weapon, HeldKind.Unknown));
-        var great = Pose.Rest.Holding(HeldKind.Unknown, HeldKind.Greatshield).Grips["L_Weapon"];
-        // The face (Z) stays where the shield's was; the long Y axis takes the shield's upright X.
-        Assert.True(Vector3.Dot(Axis(great, 2), Axis(shield, 2)) > 0.999f);
-        Assert.True(Vector3.Dot(Axis(great, 1), Axis(shield, 0)) > 0.99f);
-        Assert.True(Axis(great, 1).Y > 0.5f, "a greatshield stands upright");
+        // Every greatshield is modelled standing along its X, as shields are: no turn of its own (it lay on its side).
+        Assert.Equal(shield, Pose.Rest.Holding(HeldKind.Unknown, HeldKind.Greatshield).Grips["L_Weapon"]);
     }
 
     [Fact]
     public void Holding_again_starts_from_the_poses_own_shield_grip()
     {
-        var once = Pose.Rest.Holding(HeldKind.Weapon, HeldKind.Greatshield);
-        var twice = once.Holding(HeldKind.Weapon, HeldKind.Greatshield);
+        var once = Pose.Rest.Holding(HeldKind.Weapon, HeldKind.Catalyst);
+        var twice = once.Holding(HeldKind.Weapon, HeldKind.Catalyst);
         Assert.Equal(once.Grips["L_Weapon"], twice.Grips["L_Weapon"]);
-        // And back to a shield: the original grip, not a turned one.
+        // And back to a shield: the original grip, not the mirrored one.
         Assert.Equal(Pose.Rest.Grips["L_Weapon"], twice.Holding(HeldKind.Weapon, HeldKind.Shield).Grips["L_Weapon"]);
         // Hands that follow the grips close around the new one too.
         Assert.True(Pose.Ds3Idle.Holding(HeldKind.Weapon, HeldKind.Catalyst).HandsFollowGrips);
+    }
+
+    [Theory]
+    [InlineData(HeldKind.Shield)]
+    [InlineData(HeldKind.Greatshield)]
+    [InlineData(HeldKind.Weapon)]
+    [InlineData(HeldKind.Catalyst)]
+    public void On_DS3s_idle_the_left_hand_holds_everything_on_the_clips_own_frame(HeldKind left)
+    {
+        var pose = Pose.Ds3Idle.Holding(HeldKind.Weapon, left);
+        var grip = pose.Grips["L_Weapon"];
+        Assert.Equal(Pose.Ds3IdleLeftGrip, grip);
+        Assert.True(pose.LeftFromClip);
+        Assert.Equal(1f, grip.GetDeterminant(), 3);
+        // X along the forearm (up, a little back and in), the face (-Z) out to the character's left (-X).
+        Assert.True(Axis(grip, 0).Y > 0.8f);
+        Assert.True(-Axis(grip, 2).X < -0.9f, "the shield's face points out, not into the body");
+        // The right hand keeps its hand-made grip, and DS2's and DSR's idles (retargeted) carry the left grip over.
+        Assert.Equal(Pose.Rest.Grips["R_Weapon"], pose.Grips["R_Weapon"]);
+    }
+
+    [Fact]
+    public void Only_ds2s_shields_are_turned_into_ds3s_frame()
+    {
+        // The face is the thinnest way through: DS2's shields face Z; Bonfire's Loyce ports face Y and take a quarter round first.
+        var facingZ = Plate(new Vector3(0.25f, 0, 0), new Vector3(0, 0.45f, 0), new Vector3(0, 0, 0.02f));
+        var facingY = Plate(new Vector3(0.28f, 0, 0), new Vector3(0, 0.08f, 0), new Vector3(0, 0, 0.30f));
+        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("wp_a_5639", facingZ));
+        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("sd_1590_m", facingZ));
+        Assert.Equal(Pose.FacingYToZ * Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("wp_a_5627", facingY));
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2011", facingZ));
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2201", facingY));
+        // Bonfire's DS2 shield ports are read without node placement; DS3's and DS2's own files are placed.
+        Assert.True(Pose.IsDs2ShieldPort("wp_a_5657"));
+        Assert.True(Pose.IsDs2ShieldPort("WP_A_5600_l"));
+        Assert.False(Pose.IsDs2ShieldPort("wp_a_2015"));
+        Assert.False(Pose.IsDs2ShieldPort("sd_1590_m"));
+        // DS2's -Y (where its shields reach toward the elbow) lands on DS3's +X; the face (-Z) stays.
+        var t = Pose.Ds2ShieldToDs3;
+        Assert.True(Vector3.Distance(Vector3.Transform(-Vector3.UnitY, t), Vector3.UnitX) < 1e-5f);
+        Assert.True(Vector3.Distance(Vector3.Transform(Vector3.UnitZ, t), Vector3.UnitZ) < 1e-5f);
+        Assert.Equal(1f, t.GetDeterminant(), 5);
+        // Facing Y: the front (+Y, where Loyce's middle sits) onto -Z, X kept. A rotation.
+        var y = Pose.FacingYToZ;
+        Assert.True(Vector3.Distance(Vector3.Transform(Vector3.UnitY, y), -Vector3.UnitZ) < 1e-5f);
+        Assert.True(Vector3.Distance(Vector3.Transform(Vector3.UnitX, y), Vector3.UnitX) < 1e-5f);
+        Assert.Equal(1f, y.GetDeterminant(), 5);
+    }
+
+
+    /// <summary>A box-shaped cloud of points: half extents along X, Y and Z (a shield-like plate when one is small).</summary>
+    static PartModel Plate(Vector3 x, Vector3 y, Vector3 z)
+    {
+        var pos = new List<float>();
+        foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) foreach (int c in new[] { -1, 1 })
+        { var p = a * x + b * y + c * z; pos.AddRange([p.X, p.Y, p.Z]); }
+        int n = pos.Count / 3;
+        return new()
+        {
+            Name = "plate", Materials = [], Textures = new Dictionary<string, byte[]>(),
+            Meshes = [new PartMesh(0, [.. pos], new float[n * 3], new float[n * 2], [0, 1, 2], -1, new int[n * 4], new float[n * 4], new float[n * 4])],
+        };
     }
 
     static PartModel Stick(float length) => new()
@@ -246,11 +305,96 @@ public class PreviewItemsRealFilesTests
                     far = MathF.Max(far, new Vector3(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]).Length());
             Assert.InRange(far, 0.1f, role == "RightWeapon" ? 0.5f : 2.2f);
         }
-        // The staff in the left hand points down and forward like a sword, not across the body.
+        // The staff in the left hand points forward as DS3's idle holds it, not across the body.
         var staff = c.Parts.Single(p => p.Role == "LeftWeapon");
-        var down = Vector3.TransformNormal(-Vector3.UnitY, staff.Transform);
-        Assert.True(down.Y < -0.3f, $"staff tip direction {down}");
+        var tip = Vector3.TransformNormal(-Vector3.UnitY, staff.Transform);
+        Assert.True(tip.Z < -0.8f && MathF.Abs(tip.X) < 0.3f, $"staff tip direction {tip}");
     }
+
+    [Fact]
+    public void Ds2_port_greatshields_stand_on_the_forearm_with_the_face_out()
+    {
+        if (Files() is not var (data, reg)) return;
+        // Bonfire's ports live in the build folder beside the extracted data.
+        string build = Path.Combine(Path.GetDirectoryName(data)!, "ds3-build");
+        if (!Directory.Exists(Path.Combine(build, "parts"))) return;
+        var assembler = new Ds3CharacterAssembler([build, data], new Ds3ModelTable(reg));
+        // Tower Shield, Orma's, Reeve's (ports): placed, each one's thinnest axis (its face normal) points out to the
+        // character's left, as a DS3 shield's does (Ds3IdleLeftGrip's -Z), and its longest axis runs up the forearm.
+        var faceOut = -Vector3.Normalize(Axis(Pose.Ds3IdleLeftGrip, 2));
+        var up = Vector3.Normalize(Axis(Pose.Ds3IdleLeftGrip, 0));
+        foreach (int row in new[] { 56500000, 56510000, 56520000 })
+        {
+            var part = assembler.Assemble(null, null, null, null, null, row).Parts.Single(p => p.Role == "LeftWeapon");
+            var (normal, along) = PrincipalAxes(part);
+            Assert.True(MathF.Abs(Vector3.Dot(normal, faceOut)) > 0.85f, $"{row} face normal {normal}");
+            Assert.True(MathF.Abs(Vector3.Dot(along, up)) > 0.85f, $"{row} long axis {along}");
+        }
+        // Face out too: Loyce Shield (its port faces Y) and DS2's Havel's Greatshield (its port split across two nodes).
+        foreach (int row in new[] { 56260000, 56560000 })
+        {
+            var part = assembler.Assemble(null, null, null, null, null, row).Parts.Single(p => p.Role == "LeftWeapon");
+            var (normal, _) = PrincipalAxes(part);
+            Assert.True(MathF.Abs(Vector3.Dot(normal, faceOut)) > 0.85f, $"{row} face normal {normal}");
+        }
+    }
+
+    /// <summary>A placed part's thinnest and longest directions (character space), from its vertices' spread.</summary>
+    static (Vector3 Thin, Vector3 Long) PrincipalAxes(PlacedPart part)
+    {
+        var pts = new List<Vector3>();
+        foreach (var m in part.Meshes)
+            for (int v = 0; v < m.VertexCount; v++)
+                pts.Add(Vector3.Transform(new Vector3(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]), part.Transform));
+        var c = pts.Aggregate(Vector3.Zero, (a, b) => a + b) / pts.Count;
+        double xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+        foreach (var q in pts) { var p = q - c; xx += p.X * p.X; xy += p.X * p.Y; xz += p.X * p.Z; yy += p.Y * p.Y; yz += p.Y * p.Z; zz += p.Z * p.Z; }
+        double t = xx + yy + zz;
+        Vector3 Power(double[,] m)
+        {
+            var v = new Vector3(0.3f, 0.5f, 0.8f);
+            for (int i = 0; i < 300; i++)
+                v = Vector3.Normalize(new Vector3((float)(m[0, 0] * v.X + m[0, 1] * v.Y + m[0, 2] * v.Z), (float)(m[1, 0] * v.X + m[1, 1] * v.Y + m[1, 2] * v.Z), (float)(m[2, 0] * v.X + m[2, 1] * v.Y + m[2, 2] * v.Z)));
+            return v;
+        }
+        return (Power(new[,] { { t - xx, -xy, -xz }, { -xy, t - yy, -yz }, { -xz, -yz, t - zz } }), Power(new[,] { { xx, xy, xz }, { xy, yy, yz }, { xz, yz, zz } }));
+    }
+
+    [Fact]
+    public void The_left_grip_is_the_idle_clips_own_bone_and_a_shield_lies_on_the_forearm()
+    {
+        if (Files() is not var (data, reg)) return;
+        var assembler = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg));
+        var skeleton = assembler.Skeleton!;
+        var deltas = assembler.Solve(Pose.Ds3Idle, true, true);
+        // The clip's own L_Weapon, the model turned half round about its X, is the grip (within 2 degrees per axis).
+        var bone = Pose.ModelOnBone(skeleton.World["L_Weapon"] * deltas["L_Weapon"]);
+        for (int r = 0; r < 3; r++)
+        {
+            var a = Vector3.Normalize(Axis(bone, r));
+            var b = Vector3.Normalize(Axis(Pose.Ds3IdleLeftGrip, r));
+            Assert.True(Vector3.Dot(a, b) > MathF.Cos(2 * MathF.PI / 180), $"axis {r}: clip {a}, grip {b}");
+        }
+        // The hand keeps the clip's pose (not wrung to a grip), so the hand-to-elbow line is the grip's X.
+        Vector3 At(string b) => Vector3.Transform(skeleton.World[b].Translation, deltas[b]);
+        var forearm = Vector3.Normalize(At("L_Forearm") - At("L_Hand"));
+        Assert.True(Vector3.Dot(forearm, Vector3.Normalize(Axis(Pose.Ds3IdleLeftGrip, 0))) > MathF.Cos(6 * MathF.PI / 180), $"forearm {forearm}");
+        // Kite Shield: the elbow sits on the shield's back (not out in the air beside it) and within its length.
+        var c = assembler.Assemble(null, null, null, null, null, 20120000);
+        var shield = c.Parts.Single(p => p.Role == "LeftWeapon");
+        Assert.True(Matrix4x4.Invert(shield.Transform, out var inv));
+        var elbow = Vector3.Transform(At("L_Forearm"), inv);
+        Assert.InRange(elbow.Z, -0.02f, 0.12f);
+        Assert.InRange(elbow.X, 0.1f, 0.45f);
+        Assert.InRange(MathF.Abs(elbow.Y), 0f, 0.1f);
+    }
+
+    static Vector3 Axis(Matrix4x4 m, int row) => row switch
+    {
+        0 => new(m.M11, m.M12, m.M13),
+        1 => new(m.M21, m.M22, m.M23),
+        _ => new(m.M31, m.M32, m.M33),
+    };
 
     [Fact]
     public void The_black_witch_hat_has_no_ds2_veil()
