@@ -27,6 +27,7 @@ public static class Ds3From1
         "port-ds3-from-ds1-params" => WeaponParams.Run(),
         "port-ds3-from-ds1-models" => WeaponModels.Run(),
         "port-ds3-from-ds1-armor" => Armor.Run(),
+        "fit-ds3-armor-masks" => ArmorMasks.Run(),   // run 22: display masks + gender of ported armour from its own mesh (src/Ds1ToDs3/ArmorMasks.cs)
         "port-ds3-from-ds1-spells" => Spells.Run(),
         "port-ds3-from-ds2-spells" => SpellsFromDs2.Run(),
         "port-ds3-from-ds1-shop" => Shop.Run(),
@@ -39,7 +40,7 @@ public static class Ds3From1
     static int All()
     {
         foreach (var (name, step) in new (string, Func<int>)[] { ("map-ds3-from-ds1", Map.Run), ("port-ds3-from-ds1-params", WeaponParams.Run), ("port-ds3-from-ds1-models", WeaponModels.Run),
-                                                                  ("port-ds3-from-ds1-armor", Armor.Run), ("port-ds3-from-ds1-spells", Spells.Run), ("port-ds3-from-ds2-spells", SpellsFromDs2.Run), ("port-ds3-from-ds1-shop", Shop.Run),
+                                                                  ("port-ds3-from-ds1-armor", Armor.Run), ("fit-ds3-armor-masks", ArmorMasks.Run), ("port-ds3-from-ds1-spells", Spells.Run), ("port-ds3-from-ds2-spells", SpellsFromDs2.Run), ("port-ds3-from-ds1-shop", Shop.Run),
                                                                   ("verify-ds3-from-ds1", Verify.Run) })
         {
             Console.WriteLine($"== {name}");
