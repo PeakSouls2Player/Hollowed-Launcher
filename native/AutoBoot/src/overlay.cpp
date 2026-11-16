@@ -2967,6 +2967,7 @@ DWORD WINAPI Run(LPVOID) {
         if (g_inWorld && g_config.enabled && g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
         minimap::Tick(GameName(g_game), state.PlayerPtr(), state.WorldPtr());
+        photo::SetPlayer(g_inWorld ? state.PlayerPtr() : 0);
         // "View area in Codex" while resting at a bonfire (codex_link.h): the block the minimap reads, and the position
         // so the launcher can tell the areas of a shared block apart by the nearest bonfire.
         // DSR has no animation reader, so its resting comes from the bonfire's menus (codexnpc::MenuResting); its map
