@@ -14,6 +14,7 @@ public sealed class PreviewItemMap
 {
     readonly Dictionary<int, int> _ds1ToDs2 = new();
     readonly Dictionary<int, int> _ds2WeaponToDs3 = new(), _ds2ArmorToDs3 = new();
+    readonly Dictionary<int, int> _ds3ToDs2Weapon = new(), _ds3ToDs2Armor = new();
     readonly Dictionary<string, int> _ds3WeaponByName = new(StringComparer.OrdinalIgnoreCase), _ds3ArmorByName = new(StringComparer.OrdinalIgnoreCase);
 
     public PreviewItemMap(string? refDir = null)
@@ -25,9 +26,9 @@ public sealed class PreviewItemMap
             if (c.Length >= 6 && int.TryParse(c[1], out int ds1) && int.TryParse(c[5], out int ds2) && c[0] != "ds1_param")
                 _ds1ToDs2.TryAdd(Key(c[0].Contains("Protector") ? ItemCategory.Armor : ItemCategory.Weapon, ds1), ds2);
         foreach (var c in Rows(Path.Combine(refDir, "ds2-weapon-rows.tsv")))
-            if (c.Length >= 2 && int.TryParse(c[0], out int a) && int.TryParse(c[1], out int b)) _ds2WeaponToDs3.TryAdd(a, b);
+            if (c.Length >= 2 && int.TryParse(c[0], out int a) && int.TryParse(c[1], out int b)) { _ds2WeaponToDs3.TryAdd(a, b); _ds3ToDs2Weapon.TryAdd(b, a); }
         foreach (var c in Rows(Path.Combine(refDir, "ds2-armor-rows.tsv")))
-            if (c.Length >= 2 && int.TryParse(c[0], out int a) && int.TryParse(c[1], out int b)) _ds2ArmorToDs3.TryAdd(a, b);
+            if (c.Length >= 2 && int.TryParse(c[0], out int a) && int.TryParse(c[1], out int b)) { _ds2ArmorToDs3.TryAdd(a, b); _ds3ToDs2Armor.TryAdd(b, a); }
         string names = Path.Combine(refDir, "rownames", "DS3", "Param Row Names", "English");
         LoadNames(Path.Combine(names, "EquipParamWeapon.json"), _ds3WeaponByName, id => id % 10000 == 0);
         LoadNames(Path.Combine(names, "EquipParamProtector.json"), _ds3ArmorByName, _ => true);
@@ -50,6 +51,17 @@ public sealed class PreviewItemMap
             return byName;
         return null;
     }
+
+    /// <summary>
+    /// The DS2 item a DS3 item is Bonfire Collection's port of (Lion Warrior Helm 120261000: ArmorParam 13081100; a weapon by its
+    /// base row, upgrade and infusion digits dropped), or null for DS3's own items.
+    /// </summary>
+    public int? Ds3ToDs2(ItemCategory category, int id) => category switch
+    {
+        ItemCategory.Armor => _ds3ToDs2Armor.TryGetValue(id, out int a) ? a : null,
+        ItemCategory.Weapon => _ds3ToDs2Weapon.TryGetValue(id - id % 10000, out int w) ? w : null,
+        _ => null,
+    };
 
     static int Key(ItemCategory category, int id) => category == ItemCategory.Armor ? -id - 1 : id;
 

@@ -189,9 +189,15 @@ public static class CharacterAssets
             // A DS2 character on DS2's body: its own items on DS2's own models (part numbers from the item ids), as DS2 draws
             // them. Through DS3's rows they came back as Bonfire's ports, which GearPort's table does not map back to DS2: every
             // slot fell to a fitted DS3 piece and MIKE was drawn as a head alone.
-            if (body == Game.Ds2 && draft.Game == Game.Ds2 && _ds2.Value is { } ds2Own)
+            // A DS3 character's pieces that are Bonfire Collection's ports of DS2 items (Lion Warrior Helm, Black Dragon Armor) take
+            // the same route on DS2's body: DS2's own models. Through the ports they lost meshes (the Lion Warrior Helm's port is
+            // its crest alone) and fitted DS3 geometry to DS2's body.
+            int? FromDs3(SlotKind kind) => draft[new EquipSlot(kind, 0)] is { } it ? PreviewMap.Ds3ToDs2(it.Category, it.Id) : null;
+            var ds3Slots = new[] { SlotKind.Head, SlotKind.Chest, SlotKind.Hands, SlotKind.Legs, SlotKind.RightHand, SlotKind.LeftHand };
+            bool ds3HasDs2 = body == Game.Ds2 && draft.Game == Game.Ds3 && ds3Slots.Any(k => FromDs3(k) != null);
+            if (body == Game.Ds2 && (draft.Game == Game.Ds2 || ds3HasDs2) && _ds2.Value is { } ds2Own)
             {
-                int? Part(SlotKind kind, bool armor) => draft[new EquipSlot(kind, 0)]?.Id is int id ? Ds2Part(id, armor) : null;
+                int? Part(SlotKind kind, bool armor) => (draft.Game == Game.Ds3 ? FromDs3(kind) : draft[new EquipSlot(kind, 0)]?.Id) is int id ? Ds2Part(id, armor) : null;
                 var own = (Head: Part(SlotKind.Head, true), Chest: Part(SlotKind.Chest, true), Hands: Part(SlotKind.Hands, true), Legs: Part(SlotKind.Legs, true),
                     Right: Part(SlotKind.RightHand, false), Left: Part(SlotKind.LeftHand, false));
                 var mine = await Task.Run(() => ds2Own.Assemble(own.Head, own.Chest, own.Hands, own.Legs, own.Right, own.Left, bodyPose, look,
@@ -201,7 +207,9 @@ public static class CharacterAssets
                 foreach (var (role, id) in new[] { ("Head", draft[new EquipSlot(SlotKind.Head, 0)]?.Id), ("Chest", draft[new EquipSlot(SlotKind.Chest, 0)]?.Id),
                              ("Hands", draft[new EquipSlot(SlotKind.Hands, 0)]?.Id), ("Legs", draft[new EquipSlot(SlotKind.Legs, 0)]?.Id),
                              ("RightWeapon", draft[new EquipSlot(SlotKind.RightHand, 0)]?.Id), ("LeftWeapon", draft[new EquipSlot(SlotKind.LeftHand, 0)]?.Id) })
-                    if (id != null && mine.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal) && (n.Contains("not found") || n.Contains("no DS2")))) gaps.Add(role);
+                    if (id != null && (mine.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal) && (n.Contains("not found") || n.Contains("no DS2")))
+                                       // A DS3 character's own DS3 piece: no DS2 model, the DS3 route draws it.
+                                       || draft.Game == Game.Ds3 && !mine.Parts.Any(p => p.Role == role && p.Meshes.Count > 0 && !PartFillIsBare(p)))) gaps.Add(role);
                 if (gaps.Count == 0) return mine with { Look = look };
                 var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head).ConfigureAwait(false);
                 if (routed != null)
