@@ -298,8 +298,13 @@ public static class PartFill
         {
             var pieces = own.Parts.Where(p => p.Role == role && p.Meshes.Count > 0 && !IsBare(p.Model.Name)).ToList();
             if (pieces.Count == 0 || own.Parts.Any(p => p.Role == "Bare" + role)) continue;
+            // The arm between a chest's sleeve and a gauntlet's cuff (DS2's elbow under the Lothric Knight's) is covered by the two.
+            var gauntlets = role == "Chest"
+                ? own.Parts.Where(p => p.Role == "Hands" && p.Meshes.Count > 0 && !IsBare(p.Model.Name)).ToList() : [];
             foreach (var b in bare.Parts.Where(p => p.Role == role && IsBare(p.Model.Name)))
-                if (BakedSkin.HideUnder(b with { Role = "Bare" + role }, pieces) is { } under) parts.Add(under);
+                if (BakedSkin.HideUnder(b with { Role = "Bare" + role }, pieces) is { } under
+                    && BakedSkin.HideBetween(under, pieces, gauntlets) is { } shown)
+                    parts.Add(shown);
         }
         return parts.Count == 0 ? own : own with { Parts = [.. parts, .. own.Parts] };
     }

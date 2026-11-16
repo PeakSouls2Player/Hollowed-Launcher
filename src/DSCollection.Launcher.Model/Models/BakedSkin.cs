@@ -188,6 +188,81 @@ public static class BakedSkin
         return meshes.Count == 0 ? null : body with { VisibleMeshes = visible, Meshes = meshes };
     }
 
+    /// <summary>
+    /// <paramref name="body"/> less its triangles lying in the gap between two pieces: every corner within <paramref name="reach"/>
+    /// of both <paramref name="a"/> and <paramref name="b"/> (a fitted chest's sleeve and a fitted gauntlet's cuff, with the
+    /// body's elbow showing between them). Skin near only one of them stays: the forearm above a short glove, the arm beside a
+    /// sleeveless chest. Null when nothing is left.
+    /// </summary>
+    public static PlacedPart? HideBetween(PlacedPart body, IReadOnlyCollection<PlacedPart> a, IReadOnlyCollection<PlacedPart> b, float reach = 0.06f)
+    {
+        if (a.Count == 0 || b.Count == 0) return body;
+        var na = new Points(a, reach);
+        var nb = new Points(b, reach);
+        var visible = new List<int>();
+        var meshes = new List<PartMesh>();
+        for (int k = 0; k < body.Meshes.Count; k++)
+        {
+            var m = body.Meshes[k];
+            var gap = new bool[m.VertexCount];
+            for (int v = 0; v < gap.Length; v++)
+            {
+                var at = Vector3.Transform(At(m, v), body.Transform);
+                gap[v] = na.Near(at) && nb.Near(at);
+            }
+            var kept = new List<int>(m.Indices.Length);
+            for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                if (!(gap[m.Indices[i]] && gap[m.Indices[i + 1]] && gap[m.Indices[i + 2]]))
+                    kept.AddRange([m.Indices[i], m.Indices[i + 1], m.Indices[i + 2]]);
+            if (kept.Count == 0) continue;
+            visible.Add(body.VisibleMeshes[k]);
+            meshes.Add(kept.Count == m.Indices.Length ? m : m with { Indices = kept.ToArray() });
+        }
+        return meshes.Count == 0 ? null : body with { VisibleMeshes = visible, Meshes = meshes };
+    }
+
+    /// <summary>The corners and middles of some parts' triangles, for "is a point within reach of them".</summary>
+    sealed class Points
+    {
+        readonly float _reach;
+        readonly Dictionary<(int, int, int), List<Vector3>> _cells = new();
+
+        public Points(IEnumerable<PlacedPart> parts, float reach)
+        {
+            _reach = reach;
+            foreach (var p in parts)
+                foreach (var m in p.Meshes)
+                    for (int i = 0; i + 2 < m.Indices.Length; i += 3)
+                    {
+                        var a = Vector3.Transform(At(m, m.Indices[i]), p.Transform);
+                        var b = Vector3.Transform(At(m, m.Indices[i + 1]), p.Transform);
+                        var c = Vector3.Transform(At(m, m.Indices[i + 2]), p.Transform);
+                        Add(a); Add(b); Add(c); Add((a + b + c) / 3);
+                    }
+        }
+
+        (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / _reach), (int)MathF.Floor(p.Y / _reach), (int)MathF.Floor(p.Z / _reach));
+
+        void Add(Vector3 p)
+        {
+            var c = Cell(p);
+            if (!_cells.TryGetValue(c, out var l)) _cells[c] = l = [];
+            l.Add(p);
+        }
+
+        public bool Near(Vector3 p)
+        {
+            var (x, y, z) = Cell(p);
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (_cells.TryGetValue((x + dx, y + dy, z + dz), out var l))
+                            foreach (var q in l)
+                                if (Vector3.DistanceSquared(p, q) < _reach * _reach) return true;
+            return false;
+        }
+    }
+
     static Vector3 At(PartMesh m, int v) => new(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]);
 
     /// <summary>Triangles in cells of the reach's size, for "is this point within reach of any of them".</summary>

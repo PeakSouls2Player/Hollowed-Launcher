@@ -86,6 +86,28 @@ public class BakedSkinTests
         Assert.NotNull(kept);
         Assert.NotEmpty(kept!.Meshes[0].Indices);
     }
+
+    // A 10 cm square in the XY plane at depth z, facing +Z, moved along Y.
+    static PartMesh Raised(float y, float z)
+    {
+        float[] p = [-0.05f, y - 0.05f, z, 0.05f, y - 0.05f, z, 0.05f, y + 0.05f, z, -0.05f, y + 0.05f, z];
+        float[] n = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
+        return new PartMesh(0, p, n, new float[8], [0, 1, 2, 0, 2, 3], -1, [], [], []);
+    }
+
+    [Fact]
+    public void Skin_between_a_sleeve_and_a_gauntlet_goes_but_skin_near_one_piece_stays()
+    {
+        var elbow = Part("Chest", "bd_1001_m", Ds2Skin, Square(0));
+        var sleeve = new[] { Part("Chest", "bd_m_5200", Cloth, Raised(0.05f, 0.01f)) };
+        // A cuff just below: the elbow between the two is covered.
+        Assert.Null(BakedSkin.HideBetween(elbow, sleeve, [Part("Hands", "am_m_5200", Cloth, Raised(-0.05f, 0.01f))]));
+        // A short glove far down the arm: the forearm above it stays.
+        Assert.Same(elbow.Meshes[0], BakedSkin.HideBetween(elbow, sleeve, [Part("Hands", "am_m_7950", Cloth, Raised(-0.3f, 0.01f))])!.Meshes[0]);
+        // No gauntlet (or no sleeve): nothing to be between.
+        Assert.Same(elbow, BakedSkin.HideBetween(elbow, sleeve, []));
+    }
+
     [Fact]
     public void Only_the_old_games_skin_textures_count_as_baked_skin()
     {
