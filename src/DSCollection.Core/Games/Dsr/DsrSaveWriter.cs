@@ -981,8 +981,11 @@ public sealed class DsrSaveWriter : ISaveWriter
 
     int SortKeyFor(Resolved r, Dictionary<(int, int), int> fromFile, Ctx ctx)
     {
-        if (fromFile.TryGetValue((r.Nibble, r.Stored), out int k)) return k;
-        if (fromFile.TryGetValue((r.Nibble + 16, r.Row), out k)) return k;
+        // a key of 0 in the file is an editor's placeholder (DSRSave writes 0): the build's own key wins over it (2026-11-16)
+        if (fromFile.TryGetValue((r.Nibble, r.Stored), out int k) && k != 0) return k;
+        if (fromFile.TryGetValue((r.Nibble + 16, r.Row), out k) && k != 0) return k;
+        if (PortSortIds.Value.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
+        if (fromFile.ContainsKey((r.Nibble, r.Stored)) || fromFile.ContainsKey((r.Nibble + 16, r.Row))) return 0;
         if (_opt.SortKeys != null && _opt.SortKeys.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
         if (PortSortIds.Value.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
         ctx.Group("sort key unknown, written as 0 like DSRSave's editor (menu order only; needs in-game check)", r.Label);
