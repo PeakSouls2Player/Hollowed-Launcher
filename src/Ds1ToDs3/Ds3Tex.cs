@@ -11,11 +11,16 @@ namespace GearPort.Ds1ToDs3;
 /// header) and normals as BC7_UNORM with X/Y in R/G (Z rebuilt by the shader; vanilla B is not Z: |B - z(R,G)| = 119
 /// on c1100_0201_n, mean B 135, A 255). DS1 stores the same block data under legacy DXT1/DXT5 headers (authored in sRGB,
 /// sampled raw by DS1), so albedo/specular only need the DX10 sRGB header (lossless); DS1's BC5 normals are decoded and
-/// re-encoded as BC7 (mode 6) with B = 128, A = 255.
+/// re-encoded as BC7 (mode 6) with B = EquipGloss (80: DS3 reads shininess there), A = 255.
 /// </summary>
 public static class Ds3Tex
 {
     public const int BC1_UNORM_SRGB = 72, BC3_UNORM_SRGB = 78, BC7_UNORM = 98, BC1_UNORM = 71;
+
+    /// <summary>B of every ported normal map (2026-11-16): DS3's part shaders read SHININESS from the normal map's B (no
+    /// vanilla part ships an _s; P_WP binds g_ShininessTexture and g_BumpmapTexture to one slot); vanilla equipment
+    /// averages B 80, the old 128 made DS1 gear read glossier than DS3's. See Gloss.cs (fix-ds3-gloss).</summary>
+    public const byte EquipGloss = 80;
 
     /// <summary>The TPF format byte DS3 files carry for a DDS (vanilla: BC1 0, BC3 5, BC7 107 for character normals).</summary>
     public static byte TpfFormat(byte[] dds)
@@ -38,21 +43,21 @@ public static class Ds3Tex
         return WriteDx10(d.Width, d.Height, mips, dxgi);
     }
 
-    /// <summary>A DS1 normal map (BC5 / any decodable) as a DS3 one: BC7, X/Y kept, B 128, A 255, full mip chain.</summary>
+    /// <summary>A DS1 normal map (BC5 / any decodable) as a DS3 one: BC7, X/Y kept, B EquipGloss, A 255, full mip chain.</summary>
     public static byte[] Normal(byte[] dds)
     {
         var img = Dds.Read(dds).DecodeTop();
-        for (int i = 0; i < img.Pixels.Length; i++) { img.Pixels[i].B = 128; img.Pixels[i].A = 255; }
+        for (int i = 0; i < img.Pixels.Length; i++) { img.Pixels[i].B = EquipGloss; img.Pixels[i].A = 255; }
         var mips = img.MipChain().Select(Bc7.Encode).ToList();
         return WriteDx10(img.Width, img.Height, mips, BC7_UNORM);
     }
 
     /// <summary>A DS2 normal map (DXT5nm, TPF format 23: X in alpha, Y in green, R = B = 255) as a DS3 one (BC7, X/Y in
-    /// R/G, B 128, A 255).</summary>
+    /// R/G, B EquipGloss, A 255).</summary>
     public static byte[] NormalDxt5nm(byte[] dds)
     {
         var img = Dds.Read(dds).DecodeTop();
-        for (int i = 0; i < img.Pixels.Length; i++) { var p = img.Pixels[i]; img.Pixels[i] = new Rgba(p.A, p.G, 128, 255); }
+        for (int i = 0; i < img.Pixels.Length; i++) { var p = img.Pixels[i]; img.Pixels[i] = new Rgba(p.A, p.G, EquipGloss, 255); }
         var mips = img.MipChain().Select(Bc7.Encode).ToList();
         return WriteDx10(img.Width, img.Height, mips, BC7_UNORM);
     }
@@ -61,7 +66,7 @@ public static class Ds3Tex
     public static byte[] FlatNormal()
     {
         var img = new Image(4, 4);
-        for (int i = 0; i < 16; i++) img.Pixels[i] = new Rgba(128, 128, 128, 255);
+        for (int i = 0; i < 16; i++) img.Pixels[i] = new Rgba(128, 128, EquipGloss, 255);
         return WriteDx10(4, 4, new List<byte[]> { Bc7.Encode(img) }, BC7_UNORM);
     }
 

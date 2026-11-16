@@ -170,7 +170,7 @@ public static class Program
             "verify-dsr-movesets" => MovesetsDsr.DsrMovesetVerify.Command(),
             "port-ds3-fx-from-dsr" => Fx.DsrToDs3Fx.Run(args),   // DSR effects (FXR1) → DS3 (FXR3), prototype: src/Fx
             "port-ds3-fx-from-ds2" => Fx.Ds2ToDs3Fx.Run(args),   // DS2 effects (FFXDLSE) → DS3 (FXR3) through the DSR converter
-            var c when c.Contains("ds3-from-ds1") || c.Contains("ds3-from-ds2") || c == "fit-ds3-armor-masks" => Ds1ToDs3.Ds3From1.Run(args),   // DS1R/DS2 → DS3: src/Ds1ToDs3
+            var c when c.Contains("ds3-from-ds1") || c.Contains("ds3-from-ds2") || c == "fit-ds3-armor-masks" || c == "fix-ds3-gloss" => Ds1ToDs3.Ds3From1.Run(args),   // DS1R/DS2 → DS3: src/Ds1ToDs3
             _ => Fail($"unknown command {args[0]}"),
         };
     }

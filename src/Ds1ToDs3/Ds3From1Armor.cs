@@ -310,7 +310,7 @@ public static class Armor
     {
         var img = Dds.Read(dds).DecodeTop();
         if (Math.Max(img.Width, img.Height) >= 1024) img = img.MipChain()[1];
-        for (int i = 0; i < img.Pixels.Length; i++) { img.Pixels[i].B = 128; img.Pixels[i].A = 255; }
+        for (int i = 0; i < img.Pixels.Length; i++) { img.Pixels[i].B = Ds3Tex.EquipGloss; img.Pixels[i].A = 255; }   // B = shininess in DS3
         return Ds3Tex.WriteDx10(img.Width, img.Height, img.MipChain().Select(Bc7.Encode).ToList(), Ds3Tex.BC7_UNORM);
     }
 }

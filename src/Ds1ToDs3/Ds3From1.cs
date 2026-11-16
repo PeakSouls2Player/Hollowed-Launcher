@@ -28,6 +28,7 @@ public static class Ds3From1
         "port-ds3-from-ds1-models" => WeaponModels.Run(),
         "port-ds3-from-ds1-armor" => Armor.Run(),
         "fit-ds3-armor-masks" => ArmorMasks.Run(),   // run 22: display masks + gender of ported armour from its own mesh (src/Ds1ToDs3/ArmorMasks.cs)
+        "fix-ds3-gloss" => Gloss.Run(),   // 2026-11-16: DS1 ports' normal-map B (DS3's shininess) = vanilla's 80 in built parts (src/Ds1ToDs3/Gloss.cs)
         "port-ds3-from-ds1-spells" => Spells.Run(),
         "port-ds3-from-ds2-spells" => SpellsFromDs2.Run(),
         "port-ds3-from-ds1-shop" => Shop.Run(),
