@@ -67,6 +67,34 @@ public sealed class SavedCharactersTests : IDisposable
     }
 
     [Fact]
+    public void A_picked_DS3_slot_maps_to_the_set_aside_character_in_it()
+    {
+        ActiveMp();
+        SavedMaster();
+        const string save = @"C:\saves\BonfireCollection.sl2";
+        Assert.Equal(save, _saved.List()[1].Ds3SavePath);
+        Assert.Equal("master", _saved.SetAsideAt(4, save)?.Id);
+        Assert.Equal("master", _saved.SetAsideAt(4, @"c:\SAVES\bonfirecollection.sl2")?.Id);   // same file, other spelling
+        Assert.Equal("master", _saved.SetAsideAt(4, null)?.Id);                                // save not known: by slot
+        Assert.Null(_saved.SetAsideAt(4, @"C:\saves\Other.sl2"));                              // that slot of another save
+        Assert.Null(_saved.SetAsideAt(0, save));                                               // the active character's own slot
+        Assert.Null(_saved.SetAsideAt(7, save));                                               // nobody's slot
+    }
+
+    [Fact]
+    public void A_slot_both_characters_claim_in_one_save_is_the_active_ones()
+    {
+        var list = new[]
+        {
+            new SavedCharacter("mp", "MP", null, true, 0, 3, null, @"C:\saves\a.sl2"),
+            new SavedCharacter("master", "MASTER", null, false, 0, 3, null, @"C:\saves\a.sl2"),
+            new SavedCharacter("old", "OLD", null, false, 0, 3, null, @"C:\saves\b.sl2"),
+        };
+        Assert.Null(SavedCharacters.SetAsideAt(list, 3, @"C:\saves\a.sl2"));
+        Assert.Equal("old", SavedCharacters.SetAsideAt(list, 3, @"C:\saves\b.sl2")?.Id);
+    }
+
+    [Fact]
     public void Switching_sets_the_active_one_aside_with_all_its_files_and_puts_the_other_in_play()
     {
         ActiveMp();

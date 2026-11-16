@@ -41,6 +41,18 @@ public partial class InventoryScreen : Control
     public Func<Game, int?> ClassicSlotOf { get; set; } = _ => null;
     public event Action<Game, int>? ClassicSlotChosen;
     public event Action<Game>? ClassicGameChosen;
+    /// <summary>
+    /// Collection: the name of the shared character set aside in this DS3 slot of this save (LauncherRoot:
+    /// <see cref="Model.OneCharacter.SavedCharacters.SetAsideAt(int, string?)"/>), or null. Picking such a slot in the
+    /// character picker switches to that character (<see cref="SharedCharacterPicked"/>): a launch always plays the
+    /// shared character in play, never the slot the picker shows.
+    /// </summary>
+    public Func<int, string, string?> SetAsideCharacterAt { get; set; } = (_, _) => null;
+    /// <summary>Collection: the shared character in play's DS3 slot and save, which the picker shows when it opens.</summary>
+    public Func<(int Slot, string? SavePath)?> ActiveSharedSlot { get; set; } = () => null;
+    /// <summary>The player picked a set-aside shared character's DS3 slot (slot, save). The root switches to it and
+    /// answers with <see cref="SharedCharacterSwitched"/>.</summary>
+    public event Action<int, string>? SharedCharacterPicked;
     /// <summary>The per-game characters for the switcher's labels; set by the root.</summary>
     public Roster? Roster { get; set; }
 
@@ -86,7 +98,7 @@ public partial class InventoryScreen : Control
     VBoxContainer _detail = null!;
     Button _equip = null!, _unequip = null!, _inspect = null!;
     VBoxContainer _statusBody = null!;
-    Label _status = null!;
+    Label _status = null!, _pickNote = null!;
     LoadoutsPanel _loadouts = null!;
 
     /// <summary>
@@ -202,7 +214,7 @@ public partial class InventoryScreen : Control
         var page = Ui.VBox(0);
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(page);
-        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8), MouseFilter = MouseFilterEnum.Ignore });
+        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
         var row = Ui.HBox(0);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         page.AddChild(row);
@@ -261,8 +273,10 @@ public partial class InventoryScreen : Control
         top.OffsetLeft = 16;
         top.OffsetRight = -16;
         top.Alignment = BoxContainer.AlignmentMode.End;
+        // Wider than the stage (a long character name, Cinzel's wide capitals): it reaches left over the open stage, never under the status card.
+        top.GrowHorizontal = GrowDirection.Begin;
         _characterPicker = new OptionButton { TooltipText = "Character slot in your DS3 save" };
-        _characterPicker.ItemSelected += i => SelectCharacter((int)i);
+        _characterPicker.ItemSelected += i => SelectCharacter((int)i, picked: true);
         top.AddChild(_characterPicker);
         var pick = _otherSave = new Button { Text = "Other save…", TooltipText = "Open a different DS3 save (.sl2)" };
         pick.Pressed += PickSaveFile;
@@ -271,6 +285,18 @@ public partial class InventoryScreen : Control
         reload.Pressed += LoadCharacters;
         top.AddChild(reload);
         stage.AddChild(top);
+        // Under the picker: what picking another shared character did (switched, or why not). The status line at the foot
+        // of the left column is below the fold on a 1380 px window, so this sits where the player just clicked.
+        _pickNote = Ui.Label("", "BodyLabel");
+        _pickNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _pickNote.HorizontalAlignment = HorizontalAlignment.Right;
+        _pickNote.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        _pickNote.GrowHorizontal = GrowDirection.Begin;
+        _pickNote.CustomMinimumSize = new Vector2(520, 0);
+        _pickNote.OffsetTop = 60;
+        _pickNote.OffsetRight = -16;
+        _pickNote.Visible = false;
+        stage.AddChild(_pickNote);
 
         // Bottom: whose body the one character is drawn on. On a dark plate of its own: the names sat straight on the
         // character's legs and shield and could not be read there.
@@ -280,10 +306,10 @@ public partial class InventoryScreen : Control
         plate.OffsetTop = -122;
         plate.OffsetBottom = -86;
         var plateBox = LauncherTheme.Box(new Color(0.035f, 0.03f, 0.025f, 0.72f), new Color(LauncherTheme.Border, 0.5f), 1, 2, 0);
-        plateBox.ContentMarginLeft = plateBox.ContentMarginRight = 18;
+        plateBox.ContentMarginLeft = plateBox.ContentMarginRight = 12;
         plateBox.ContentMarginTop = plateBox.ContentMarginBottom = 2;
         plate.AddThemeStyleboxOverride("panel", plateBox);
-        var bottom = Ui.HBox(24);
+        var bottom = Ui.HBox(10);
         bottom.Alignment = BoxContainer.AlignmentMode.Center;
         plate.AddChild(bottom);
         var group = new ButtonGroup();
@@ -295,8 +321,8 @@ public partial class InventoryScreen : Control
                 Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group,
                 TooltipText = $"Show your character as it looks in {style.Realm}", FocusMode = FocusModeEnum.None,
             };
-            b.AddThemeFontSizeOverride("font_size", 13);
-            GameEmblem.OnButton(b, g, 20, dimIdle: true);
+            b.AddThemeFontSizeOverride("font_size", 12);
+            GameEmblem.OnButton(b, g, 18, dimIdle: true);
             b.Pressed += () => SetPresentation(g);
             _presentation[g] = b;
             bottom.AddChild(b);
@@ -383,6 +409,15 @@ public partial class InventoryScreen : Control
 
     // ================================================================ loading (one character: DS3's)
 
+    /// <summary>
+    /// The shared character in play changed (the top bar's list or Settings, Characters): the save is read again and the
+    /// page shows the character of the slot the settings now name, instead of the one picked before the switch.
+    /// </summary>
+    public void CharacterSwitched()
+    {
+        if (IsNodeReady()) LoadCharacters();
+    }
+
     void LoadCharacters()
     {
         if (_mode == PlayMode.Classic)
@@ -411,6 +446,11 @@ public partial class InventoryScreen : Control
             return;
         }
         int wanted = _settings.For(Home).Slot is int slot ? Math.Max(0, _characters.ToList().FindIndex(c => c.Character.Slot == slot)) : 0;
+        // The shared character in play is the one a launch plays: when its DS3 slot is in this save, show that slot, not a
+        // slot the settings remember from before a switch.
+        if (ActiveSharedSlot() is { } inPlay && SameSave(inPlay.SavePath, save.Path)
+            && _characters.ToList().FindIndex(c => c.Character.Slot == inPlay.Slot) is >= 0 and var active)
+            wanted = active;
         // DSC_CHARACTER=<name> (automated runs): show that character of the save, without remembering the choice.
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_CHARACTER") is { Length: > 0 } named
             && _characters.ToList().FindIndex(c => c.Character.Name.Equals(named, StringComparison.OrdinalIgnoreCase)) is >= 0 and var byName)
@@ -423,7 +463,8 @@ public partial class InventoryScreen : Control
         SelectCharacter(wanted);
     }
 
-    void SelectCharacter(int index)
+    /// <param name="picked">The player chose it in the picker (not the automatic choice when the save is read).</param>
+    void SelectCharacter(int index, bool picked = false)
     {
         if (index < 0 || index >= _characters.Count) return;
         var c = _characters[index];
@@ -434,10 +475,44 @@ public partial class InventoryScreen : Control
             ShowCharacter(c);
             return;
         }
+        // Another shared character's slot: playing it means switching to that character (Michael, 2026-11-16: picking
+        // MASTER and booting DS3 loaded MP). The root switches, then this page reads the save again.
+        if (picked && SharedCharacterPicked != null && SetAsideCharacterAt(c.Character.Slot, c.SavePath) is { } name)
+        {
+            ShowPickNote($"Switching to {name}…");
+            SharedCharacterPicked.Invoke(c.Character.Slot, c.SavePath);
+            return;
+        }
         _settings.For(Home).Slot = c.Character.Slot;
         _settings.For(Home).SavePath = c.SavePath;
         SaveSettings();
         ShowCharacter(c);
+    }
+
+    /// <summary>
+    /// The root's answer to <see cref="SharedCharacterPicked"/>. Either way the picker goes back to the shared character in
+    /// play (the new one after a switch, the old one when the switch was refused) and the line says what happened.
+    /// </summary>
+    public void SharedCharacterSwitched(bool ok, string message)
+    {
+        if (!ok) LoadCharacters();   // a switch that worked has already reloaded the page (SharedCharacterChanged)
+        ShowPickNote(ok ? message : $"{message}  Still playing the character shown.");
+    }
+
+    /// <summary>The shared character in play changed (any switch): show it.</summary>
+    public void SharedCharacterChanged()
+    {
+        if (_mode == PlayMode.Classic || _name == null) return;
+        // Already showing it (the usual start-up case): the save is not read again.
+        if (_current != null && ActiveSharedSlot() is { } inPlay && inPlay.Slot == _current.Character.Slot && SameSave(inPlay.SavePath, _current.SavePath)) return;
+        LoadCharacters();
+    }
+
+    static bool SameSave(string? a, string b)
+    {
+        if (string.IsNullOrEmpty(a)) return true;
+        try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
     }
 
     /// <summary>Classic Mode: the chosen game's own characters, from the save its Classic launches play.</summary>
@@ -554,7 +629,7 @@ public partial class InventoryScreen : Control
             {
                 var list = slots.ToList();
                 if (list.Count == 0) continue;
-                var block = Ui.VBox(9);  // room for the focus brackets, which reach past the tile, under the caption
+                var block = Ui.VBox(8);  // room for the focus brackets, which reach past the tile, under the caption
                 block.AddChild(Ui.Label(caption, "Caption"));
                 var tiles = Ui.HBox(8);
                 foreach (var slot in list)
@@ -577,10 +652,10 @@ public partial class InventoryScreen : Control
             return row;
         }
 
-        _equipBox.AddChild(Row(("RIGHT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.RightHand), 76),
-                               ("LEFT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.LeftHand), 76)));
-        _equipBox.AddChild(Ui.Margin(Row(("ARMOR", _draft.Slots.Where(s => s.IsArmor), 76)), 0, 4, 0, 0));
-        _equipBox.AddChild(Ui.Margin(Row(("RINGS", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 76)), 0, 4, 0, 0));
+        _equipBox.AddChild(Row(("RIGHT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.RightHand), 70),
+                               ("LEFT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.LeftHand), 70)));
+        _equipBox.AddChild(Ui.Margin(Row(("ARMOR", _draft.Slots.Where(s => s.IsArmor), 70)), 0, 4, 0, 0));
+        _equipBox.AddChild(Ui.Margin(Row(("RINGS", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 70)), 0, 4, 0, 0));
         var spells = _draft.Slots.Where(s => s.Kind == SlotKind.Spell).ToList();
         _equipBox.AddChild(Ui.Margin(Row(("ATTUNED SPELLS", spells.Take(5), 52)), 0, 4, 0, 0));
         if (spells.Count > 5) _equipBox.AddChild(Row(("", spells.Skip(5), 52)));
@@ -1091,6 +1166,15 @@ public partial class InventoryScreen : Control
     }
 
     void SetStatus(string text) => _status.Text = text;
+
+    /// <summary>The line under the character picker (also the status line); it fades after 12 s.</summary>
+    void ShowPickNote(string text)
+    {
+        SetStatus(text);
+        _pickNote.Text = text;
+        _pickNote.Visible = text.Length > 0;
+        if (text.Length > 0 && IsInsideTree()) GetTree().CreateTimer(12).Timeout += () => { if (IsInstanceValid(_pickNote) && _pickNote.Text == text) _pickNote.Visible = false; };
+    }
 
     void SaveSettings()
     {

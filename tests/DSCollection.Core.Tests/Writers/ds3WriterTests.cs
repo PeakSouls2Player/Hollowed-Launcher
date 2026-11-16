@@ -1353,7 +1353,9 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
         foreach (var (save, path, slot) in Slots().Take(2))
         {
             var cur = Current(Read(path, slot));
+            // 2026-11-15: every ring in every game adds 25090-25330; Agape Ring 25140 (real effect) and Dark Wood Grain Ring 25090 (inert)
             var items = cur.Append(new PlannedItem(ItemCategory.Ring, 25010, 1)).Append(new PlannedItem(ItemCategory.Goods, 1300, 3))
+                .Append(new PlannedItem(ItemCategory.Ring, 25140, 1)).Append(new PlannedItem(ItemCategory.Ring, 25090, 1))
                 .Append(new PlannedItem(ItemCategory.Ammo, 400800, 20)).ToList();
             var plan = new WritePlan { Game = Game.Ds3, Slot = slot, Items = items };
             var (r, f) = Run(path, plan, "ring-goods-ammo-port", new Ds3WriterOptions { AllowModIds = true });
@@ -1363,6 +1365,8 @@ public sealed class Ds3WriterTests(Ds3WriterFixture fx) : IClassFixture<Ds3Write
             {
                 var back = Read(r.OutputPath, slot).Inventory;
                 if (!back.Any(i => i.Id == 25010)) fails.Add($"{save} s{slot}: Second Dragon Ring not read back");
+                foreach (int ring in new[] { 25140, 25090 })
+                    if (!back.Any(i => i.Category == ItemCategory.Ring && i.Id == ring)) fails.Add($"{save} s{slot}: ring port {ring} not read back");
                 if (!back.Any(i => i.Id == 1300 && i.Quantity == 3)) fails.Add($"{save} s{slot}: Lifegem x3 not read back");
                 if (!back.Any(i => i.Id == 400800 && i.Quantity == 20)) fails.Add($"{save} s{slot}: Lightning Arrow x20 not read back");
             }

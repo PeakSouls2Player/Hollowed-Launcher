@@ -1130,7 +1130,16 @@ public sealed class DsrSaveWriter : ISaveWriter
         bool discriminates = newestSlot != highest && newestSlot != count;
         if (!discriminates && !_opt.AllowUnconfirmedLastPlayed)
         {
-            ctx.Problems.Add($"MakeLastPlayed: USER_DATA010 +0x{L.MenuLastSlot:X} = {cur} fits \"slot saved last\" (slot {newestSlot}) but equally \"highest occupied slot\" (slot {highest}) and \"characters - 1\" ({count} characters); no file seen so far tells these apart and no tool documents the byte, so writing it could break the load menu. Refused; it needs the in-game check (write-dsr.md), or DsrWriterOptions.AllowUnconfirmedLastPlayed on a test copy");
+            // Ambiguous file (Michael's on 2026-11-16: 7 characters, slot 7 the newest, so all three readings give 6). This
+            // used to refuse, which halted every skip-title DSR trip of a character in another slot. The branch above already
+            // writes the field for the target when it does not validate at all, on the 2026-11-06 observation that Continue
+            // follows +0x49, and dscboot closes the game if another slot loads anyway. The ambiguous case is no riskier, so it
+            // is written the same way, with a warning, instead of refused.
+            ctx.Checks.Add($"last-played field is ambiguous (read {cur}: slot saved last = slot {newestSlot}, highest occupied = slot {highest}, characters - 1 with {count} characters); wrote target slot {plan.Slot} as when the field does not validate");
+            ctx.Warnings.Add($"MakeLastPlayed: USER_DATA010 +0x{L.MenuLastSlot:X} = {cur} fits \"slot saved last\" (slot {newestSlot}) but equally \"highest occupied slot\" (slot {highest}) and \"characters - 1\" ({count} characters); it was set to slot {plan.Slot} (the target) and that slot's save stamp made the newest, as when the field does not validate");
+            if (cur != plan.Slot - 1) med.U8(L.MenuLastSlot, (byte)(plan.Slot - 1), "last-played slot");
+            if (stampNeeded)
+                ed.U64(L.SaveTimestamp, (ulong)(times.Where(kv => kv.Key != plan.Slot).Max(kv => kv.Value) + OneSecond), "save timestamp");
             return;
         }
         ctx.Checks.Add($"last-played layout validates: USER_DATA010 +0x{L.MenuLastSlot:X} = {cur} names slot {newestSlot}, whose save timestamp is the newest of {times.Count}{(discriminates ? "; this file tells the reading apart from 'highest slot' and 'characters - 1'" : "; NOT told apart from 'highest slot' / 'characters - 1' (AllowUnconfirmedLastPlayed)")}");
