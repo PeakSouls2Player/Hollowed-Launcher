@@ -2,21 +2,13 @@
 # game may be marked instead of ported). Loaded by ItemStandard beside standard-overrides.tsv; the reason shows in the
 # item's info as "Not in DS1: ...". An item that is later ported there must lose its line (loading refuses a mark on a
 # game the item is written in). Ring effects checked in GearPort out/ring-survey.tsv (each game's SpEffect fields), 2026-11-10.
-# 2026-11-15 (Michael: every ring exists in every game): the rings marked "not in" a game were ported there (ring-ports.tsv);
-# those whose effect that game cannot do are inert carries, their lines now "no effect: why".
+# 2026-11-15/16 (Michael: every ring exists in every game): the rings marked "not in" a game were ported there (ring-ports.tsv);
+# those whose effect needs a mechanic that game lacks are inert carries, their lines now "no effect: why".
 std_id	game	why
 ring.ashen-estus	ds1	no effect: DS1 has no FP.
 ring.res.frost	ds1	no effect: DS1 has no frost status.
-ring.ds3.great-swamp-ring	ds1	no effect: DS1 ring effects cannot single out pyromancies.
-ring.ds3.witch-s-ring	ds1	no effect: DS1 ring effects cannot single out pyromancies.
 ring.ds3.untrue-white-ring	ds1	no effect: A DS3 online disguise; DS1's multiplayer has no such thing.
 ring.ds3.untrue-dark-ring	ds1	no effect: A DS3 online disguise; DS1's multiplayer has no such thing.
-ring.ds3.carthus-milkring	ds1	no effect: DS1 rings cannot add stats, and its roll effect is a DS3 engine state.
-ring.ds3.prisoner-s-chain	ds1	no effect: DS1 rings cannot add stats.
-ring.stat.int	ds1	no effect: DS1 rings cannot add stats.
-ring.stat.fth	ds1	no effect: DS1 rings cannot add stats.
-ring.stat.str	ds1	no effect: DS1 rings cannot add stats.
-ring.stat.dex	ds1	no effect: DS1 rings cannot add stats.
 ring.cast-speed	ds1	no effect: DS1 has no casting-speed stat.
 ring.ds3.farron-ring	ds1	no effect: DS1 has no weapon skills.
 ring.ds3.aldrich-s-ruby	ds1	no effect: Its heal on critical hits is a DS3 engine state DS1 does not have.
@@ -31,7 +23,6 @@ ring.ds3.pontiff-s-left-eye	ds1	no effect: DS1 effects cannot count consecutive 
 ring.ds3.dragonscale-ring	ds1	no effect: Its effect is a DS3 engine state DS1 does not have.
 ring.def.dark	ds1	no effect: DS1 has no dark damage.
 ring.clutch.dark	ds1	no effect: DS1 has no dark damage.
-ring.flynn	ds1	no effect: DS1 effects cannot scale with equip load.
 ring.dark-wood-grain	ds3	no effect: DS1's flip roll is a DS1 engine state; DS3's roll cannot be changed by a ring.
 ring.ds1.rusted-iron-ring	ds3	no effect: Its swamp walking is a DS1 engine category DS3 does not use.
 ring.ds1.old-witch-s-ring	ds3	no effect: It only lets you talk to Quelaag's sister in DS1.
@@ -53,7 +44,6 @@ ring.ds3.lloyd-s-shield-ring	ds2	no effect: DS2 rings can't check for full HP.
 ring.ds3.lloyd-s-sword-ring	ds2	no effect: DS2 rings can't check for full HP.
 ring.ds3.pontiff-s-left-eye	ds2	no effect: Its heal on consecutive hits is DS3 engine behaviour DS2 does not have.
 ring.ds3.pontiff-s-right-eye	ds2	no effect: Its attack boost on consecutive hits is DS3 engine behaviour DS2 does not have.
-ring.ds3.prisoner-s-chain	ds2	no effect: DS2 has no ring effect for Vigor, Endurance or Vitality.
 ring.ds3.reversal-ring	ds2	no effect: Its swapped equipment weights are DS3 engine behaviour DS2 does not have.
 ring.ds3.untrue-dark-ring	ds2	no effect: It only disguises you during online invasions.
 ring.ds3.untrue-white-ring	ds2	no effect: It only disguises you during online invasions.
@@ -83,14 +73,12 @@ ring.ds2.ring-of-thorns	ds3	no effect: Damaging attackers on contact is DS2 engi
 ring.ds2.ring-of-whispers	ds1	no effect: It lets you hear DS2's ghost whispers.
 ring.ds2.ring-of-whispers	ds3	no effect: It lets you hear DS2's ghost whispers.
 ring.ds2.simpleton-s-ring	ds1	no effect: Invisibility while rolling is DS2 engine behaviour.
-ring.ds2.simpleton-s-ring	ds3	no effect: Invisibility while rolling is DS2 engine behaviour.
 ring.ds2.stone-ring	ds1	no effect: Rings can't raise poise damage dealt outside DS2.
 ring.ds2.stone-ring	ds3	no effect: Rings can't raise poise damage dealt outside DS2.
 ring.ds2.white-ring	ds1	no effect: It disguises you only in DS2 online play.
 ring.ds2.white-ring	ds3	no effect: It disguises you only in DS2 online play.
 ring.ds2.yorgh-s-ring	ds1	no effect: Deflecting spells is DS2 engine behaviour.
 ring.ds2.yorgh-s-ring	ds3	no effect: Deflecting spells is DS2 engine behaviour.
-ring.northern-ritual	ds1	no effect: DS1 can't raise spell uses by a share (only Dusk Crown's fixed +50%).
 # Goods (2026-11-10): infusion gems and online items
 infuse.bleed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
 infuse.blessed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
