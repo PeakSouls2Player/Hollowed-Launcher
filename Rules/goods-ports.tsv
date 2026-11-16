@@ -239,7 +239,17 @@ mp.purple-coward	Purple Coward's Crystal	dsr	118	ds3	1396	380		No effect in DS3:
 mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	dsr	1338	380		No effect in DSR: online multiplayer items stay offline in the Collection.
 mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	ds3	1397	380		No effect in DS3: online multiplayer items stay offline in the Collection.
 upgrade.fire-seed	Fire Seed	ds2	60538000	dsr	1339	380		No effect in DSR: DS1 pyromancy flames are reinforced with souls by the pyromancy trainers.
-upgrade.fire-seed	Fire Seed	ds2	60538000	ds3	1398	380		No effect in DS3: DS3 pyromancy flames are not reinforced.
+upgrade.fire-seed	Fire Seed	ds2	60538000	ds3	1398	368	award:1001	Use to receive: Large Titanite Shard: DS2 Fire Seeds reinforce the pyromancy flame; DS3's Pyromancy Flame takes the standard titanite path (EquipParamWeapon 13400000 materialSetId 0), so a mid-tier shard.
+world.ds1.large-ember	Large Ember	dsr	800	ds3	1410	368	award:1002	Use to receive: Titanite Chunk: the Large Ember opens a standard weapon's +6 to +10; DS3's standard path uses Titanite Chunks for +7 to +9.
+world.ds1.very-large-ember	Very Large Ember	dsr	801	ds3	1411	368	award:1003	Use to receive: Titanite Slab: the Very Large Ember opens a standard weapon's top levels (+15); DS3's top level takes the Titanite Slab.
+world.ds1.crystal-ember	Crystal Ember	dsr	802	ds3	1412	368	award:1220	Use to receive: Raw Gem: DS1 Crystal adds physical damage; the infusion table (migration.md section 2) maps DS1 Crystal to DS3 Raw, not DS3 Crystal (INT magic).
+world.ds1.large-magic-ember	Large Magic Ember	dsr	806	ds3	1413	368	award:1130	Use to receive: Crystal Gem: DS1 Magic maps to DS3 Crystal (infusion table).
+world.ds1.enchanted-ember	Enchanted Ember	dsr	807	ds3	1414	368	award:1130	Use to receive: Crystal Gem: DS1 Enchanted (INT-scaled magic) maps to DS3 Crystal (infusion table).
+world.ds1.divine-ember	Divine Ember	dsr	808	ds3	1415	368	award:1230	Use to receive: Blessed Gem: DS1 Divine maps to DS3 Blessed (infusion table).
+world.ds1.large-divine-ember	Large Divine Ember	dsr	809	ds3	1416	368	award:1230	Use to receive: Blessed Gem: DS1 Divine maps to DS3 Blessed (infusion table).
+world.ds1.dark-ember	Dark Ember	dsr	810	ds3	1417	368	award:1230	Use to receive: Blessed Gem: DS1 Occult maps to DS3 Blessed (infusion table: Divine and Occult -> Blessed).
+world.ds1.large-flame-ember	Large Flame Ember	dsr	812	ds3	1418	368	award:1150	Use to receive: Fire Gem: DS1 Fire maps to DS3 Fire.
+world.ds1.chaos-flame-ember	Chaos Flame Ember	dsr	813	ds3	1419	368	award:1160	Use to receive: Chaos Gem: DS1 Chaos maps to DS3 Chaos (infusion table).
 infuse.magic	Crystal Gem	ds3	1130	dsr	1340	274	award:807;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Enchanted Ember: DS3 Crystal is INT-scaled magic; DS1's INT-scaled magic path is Enchanted (Enchanted Ember, from Magic +5).
 infuse.lightning	Lightning Gem	ds3	1170	dsr	1341	274	award:1030;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Titanite Chunk: DS1 has no lightning ember; its Lightning path is reinforced with Titanite Chunks (Titanite Chunk text: crystal, lightning weapons to +4).
 infuse.fire	Fire Gem	ds3	1150	dsr	1342	274	award:812;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Flame Ember: DS1's Fire path (fire weapons to +10).
