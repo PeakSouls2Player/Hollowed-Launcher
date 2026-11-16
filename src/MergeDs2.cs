@@ -224,6 +224,14 @@ public static class MergeDs2
         var ds3Text = ItemText.FromBinders(Program.Paths["ds3-msg"]);
         var names = new Dictionary<int, string>();
         var descriptions = new Dictionary<int, string>();
+        var noMeshDs3 = new HashSet<int>();
+        string armorMap = Path.Combine(Program.Paths["out"], "ds3-to-ds2-armor.tsv");
+        if (File.Exists(armorMap))
+        {
+            var am = File.ReadAllLines(armorMap).Select(l => l.Split('\t')).ToList();
+            int mc = Array.IndexOf(am[0], "ds3Model"), ic = Array.IndexOf(am[0], "ds3Id");
+            foreach (var c in am.Skip(1).Where(c => c.Length > mc && mc >= 0 && c[mc] == "0")) noMeshDs3.Add(int.Parse(c[ic]));
+        }
         foreach (var (file, idCol, nameCol, ds3Col, fmg) in new[] { ("weapon-rows.tsv", "ds2Item", "name", "ds3Id", 25), ("armor.tsv", "ds2Item", "name", "ds3Id", 26), ("spells.tsv", "ds2Item", "name", "ds3Id", 24) })
         {
             string path = Path.Combine(outDs2, file);
@@ -239,6 +247,9 @@ public static class MergeDs2
                 // spells: the DLC FMGs too, as port-ds2-spells (the 10 DLC spells have their text only there)
                 int ds3Id = int.Parse(c[C(ds3Col)]);
                 if (ds3Text.GetDs3(fmg, ds3Id) is { Length: > 0 } d) descriptions[id] = d;
+                // a DS3 row with model 0 (no mesh in DS3: Man Serpent's Mask) is carried on DS2's bare body; say so (2026-11-16)
+                if (file == "armor.tsv" && noMeshDs3.Contains(ds3Id))
+                    descriptions[id] = (descriptions.GetValueOrDefault(id, "").TrimEnd() + "\n\nNo model in DS2: has no mesh in DS3").TrimStart('\n');
             }
         }
         foreach (var (fmgName, values) in new[] { ("itemname", names), ("detailedexplanation", descriptions) })

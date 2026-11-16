@@ -137,7 +137,11 @@ public static class DsrArmor
             var t = shared.Where(s => DsrSlot(s.R) == slot)
                 .OrderBy(s => Math.Abs(Get(s.D3, "PhysDamageCutRate") - Get(src, "PhysDamageCutRate")) * 100 + Math.Abs(Get(s.D3, "weight") - Get(src, "weight"))).First();
 
-            try
+            // DS3 model 0: the row has no mesh in DS3 (Man Serpent's Mask 59500000). Carried as a real item on DSR's bare model 0,
+            // nothing hidden, not a template's look (it came out as Havel's Helm); the description says why (2026-11-16).
+            bool noMesh = ds3Model == 0;
+            if (noMesh) { model = 0; gender = 0; notes.Add("no mesh in DS3: bare (model 0)"); }
+            else try
             {
                 var have = new[] { "m", "f" }.Where(g => HasMesh(Path.Combine(Program.Paths["data"], "ds3", "parts", $"{Prefix[slot].ToLowerInvariant()}_{g}_{ds3Model:D4}.partsbnd.dcx"))).ToList();
                 if (have.Count == 0) throw new FileNotFoundException($"no DS3 part {Prefix[slot]}_?_{ds3Model:D4}");
@@ -158,6 +162,7 @@ public static class DsrArmor
 
             var row = Clone(protectors, t.R, id, name);
             Set(row, "equipModelId", model); Set(row, "equipModelGender", gender);
+            if (noMesh) foreach (var c in row.Cells.Where(c => c.Def.InternalName.StartsWith("invisibleFlag"))) c.Value = System.Convert.ChangeType(0, c.Value.GetType());
             foreach (var o in Enumerable.Range(0, 16).Select(i => i == 0 ? "originEquipPro" : $"originEquipPro{i}"))
                 if (I(row, o) is int oid && oid >= t.R.ID && oid < t.R.ID + 1000) Set(row, o, id + (oid - t.R.ID));
             foreach (var (a3, ar) in Absorb)
@@ -172,6 +177,7 @@ public static class DsrArmor
             msg.CloneFamily(t.R.ID, id, msg.Get(12, t.R.ID), name, "");
             string caption = DsrMsg.Caption(ds3Text.GetDs3(26, src.ID));
             if (caption != "") foreach (int f in new[] { 26, 108 }) if (msg.Get(f, t.R.ID) != "" || f == 26) msg.Set(f, id, "\n" + caption);
+            if (noMesh) msg.Set(26, id, msg.Get(26, id).TrimEnd() + "\n\nNo model in DS1: has no mesh in DS3");
             shopItems.Add((id, 1, DsrShop.Price(dsr["ShopLineupParam"], t.R.ID, 1, 1500), name));
             lines.Add($"{src.ID}\t{name}\t{slot}\tok\t{id}\t{model}\t{gender}\t{t.R.ID} {msg.Get(12, t.R.ID)}\t{string.Join("; ", notes)}");
             ok++;
