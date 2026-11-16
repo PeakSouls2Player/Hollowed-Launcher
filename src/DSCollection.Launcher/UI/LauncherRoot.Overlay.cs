@@ -445,6 +445,8 @@ public partial class LauncherRoot
         var shown = game ?? _world;
         PerfProbe.Timed("overlay look: nav", () => _nav.SetInGame(on, BarName(shown), WorldStyle.For(shown).Glow));
         PerfProbe.Timed("overlay look: home", () => _home.InGame = on);
+        // Equipment draws the shared character on the running game's body (only the body: the save read is unchanged).
+        if (on && game is Game body) _inventory.ShowBodyOf(body);
         _backToGame.Visible = on;
         foreach (var cover in _inGameCovers) cover.Visible = on;
         if (_settingsPage != null) PerfProbe.Timed("overlay look: settings", () => _settingsPage.InGame = on);
