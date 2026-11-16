@@ -52,6 +52,21 @@ public class BakedSkinTests
         Assert.Equal(6, BakedSkin.Trim(parts)[1].Meshes[0].Indices.Length);
     }
 
+    static readonly PartMaterial Ds2Skin = new("LG_body", "FRPG2_Skin.mtd", "lg_1001_m_d", "lg_1001_m_n");
+
+    [Fact]
+    public void A_bare_part_under_a_piece_keeps_only_what_the_piece_leaves_open()
+    {
+        var bare = Part("Legs", "lg_1001_m", Ds2Skin, Square(0));
+        // A piece just outside the skin, or a tight one drawn just inside it, covers it.
+        Assert.Null(BakedSkin.HideUnder(bare, [Part("Legs", "lg_3475_m", Cloth, Square(0.03f))]));
+        Assert.Null(BakedSkin.HideUnder(bare, [Part("Legs", "lg_3475_m", Cloth, Square(-0.02f))]));
+        // A piece well clear of the skin (a loincloth above the thighs) leaves it shown.
+        var open = BakedSkin.HideUnder(bare, [Part("Legs", "lg_3475_m", Cloth, Square(0.3f))]);
+        Assert.NotNull(open);
+        Assert.Equal(6, open!.Meshes[0].Indices.Length);
+    }
+
     [Fact]
     public void Only_the_old_games_skin_textures_count_as_baked_skin()
     {

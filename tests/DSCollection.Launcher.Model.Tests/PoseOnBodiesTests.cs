@@ -37,6 +37,27 @@ public class PoseOnBodiesTests
         Assert.True(Vector3.Dot(Vector3.Normalize(thigh), Vector3.Normalize(shin)) < 0.7f, $"{body}: left knee straight");
     }
 
+    /// <summary>Feet apart over leg length, and each thigh's angle out from vertical, for the standing idle on a body.</summary>
+    static (float Spread, float ThighOut)? Stance(string body)
+    {
+        if (On(body, Pose.Ds3Idle) is not var (s, pose)) return null;
+        var d = pose.Solve(s);
+        float leg = Vector3.Distance(s.World["L_Thigh"].Translation, s.World["L_Calf"].Translation)
+                    + Vector3.Distance(s.World["L_Calf"].Translation, s.World["L_Foot"].Translation);
+        float spread = MathF.Abs(At(s, d, "L_Foot").X - At(s, d, "R_Foot").X) / leg;
+        var thigh = At(s, d, "L_Calf") - At(s, d, "L_Thigh");
+        float outward = MathF.Atan2(MathF.Abs(thigh.X), -thigh.Y) * 180f / MathF.PI;
+        return (spread, outward);
+    }
+
+    [Theory, InlineData("dsr-c0000"), InlineData("ds2-c0001")]
+    public void The_idle_stands_as_wide_on_every_body(string body)
+    {
+        if (Stance("ds3-c0000") is not var (s3, t3) || Stance(body) is not var (s, t)) return;
+        // 11-16 sweep: DS2's and DSR's figures stood with their feet far wider apart than DS3's in the same idle.
+        Assert.True(MathF.Abs(s - s3) < 0.12f && MathF.Abs(t - t3) < 6f, $"{body}: spread {s:0.00} thigh {t:0} deg; ds3 spread {s3:0.00} thigh {t3:0} deg");
+    }
+
     [Theory, MemberData(nameof(Bodies))]
     public void With_nothing_held_the_arms_hang_down(string body)
     {

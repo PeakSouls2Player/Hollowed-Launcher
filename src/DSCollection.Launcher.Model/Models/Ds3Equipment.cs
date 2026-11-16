@@ -311,6 +311,8 @@ public sealed class Ds3CharacterAssembler
                 grip.Translation = at.Translation;
                 at = grip;
             }
+            // DS2's shields are modelled in a frame of their own (forearm along -Y; greatshields facing -Y): into DS3's first.
+            if (role == "LeftWeapon" && Pose.Ds2ShieldTurn(model.Name, model) is { } turn) at = turn * at;
             // A long weapon held forward and down rests its tip on the ground rather than running through it.
             at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);
@@ -479,7 +481,9 @@ public sealed class Ds3CharacterAssembler
                 extra.TryAdd(k, v);
         // Rigid meshes (no bone weights) keep their vertices in their node's space, as in map pieces: DS3's Dagger sits
         // 0.89 m down its root node, DSR's Greatsword of Artorias on a node turned a quarter round.
-        try { return PartModel.ReadPartsbnd(path, extra, rigidInModelSpace: true, rigidBoneInNormalW: true); }
+        // Except Bonfire's DS2 shield ports, whose vertices are already in place (Pose.IsDs2ShieldPort).
+        bool placed = !Pose.IsDs2ShieldPort(Path.GetFileName(path).Split('.')[0]);
+        try { return PartModel.ReadPartsbnd(path, extra, rigidInModelSpace: placed, rigidBoneInNormalW: placed); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
 

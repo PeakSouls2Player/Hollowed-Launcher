@@ -49,9 +49,14 @@ public static class BodyFit
     /// <param name="toDeltas">That skeleton's pose (<see cref="Pose.Solve"/> on <paramref name="to"/>).</param>
     /// <returns>Per DS3 bone, the matrix taking a DS3 bind-pose point to its place on the posed other body.</returns>
     /// <param name="toDs3">The parts are DS1's or DS2's and <paramref name="to"/> is DS3's skeleton (the spine bones named the other way round).</param>
-    public static IReadOnlyDictionary<string, Matrix4x4> Deltas(Skeleton from, Skeleton to, IReadOnlyDictionary<string, Matrix4x4> toDeltas, bool toDs3 = false)
+    /// <param name="sameNames">Both skeletons name their bones the same way (DSR's parts on DS2's body): no aliasing.</param>
+    /// <param name="fromDeltas">The same pose solved on <paramref name="from"/>: a bone <paramref name="to"/> has no counterpart for
+    /// (DS3's skirt bones) keeps its own turn from its parent there. Without it such a bone rides on its parent as in the bind
+    /// pose, and DS3's coat skirts, children of the thighs, splayed with DS2's legs.</param>
+    public static IReadOnlyDictionary<string, Matrix4x4> Deltas(Skeleton from, Skeleton to, IReadOnlyDictionary<string, Matrix4x4> toDeltas, bool toDs3 = false,
+        bool sameNames = false, IReadOnlyDictionary<string, Matrix4x4>? fromDeltas = null)
     {
-        var alias = toDs3 ? AliasToDs3 : Alias;
+        var alias = sameNames ? new Dictionary<string, string?>() : toDs3 ? AliasToDs3 : Alias;
         string? Target(string bone) => alias.TryGetValue(bone, out var a) ? a : to.World.ContainsKey(bone) ? bone : null;
         var root = toDeltas.TryGetValue("Pelvis", out var pd) && to.World.TryGetValue("Pelvis", out var pw) && from.World.TryGetValue("Pelvis", out var fw)
             ? Matrix4x4.CreateTranslation(pw.Translation - fw.Translation) * pd
@@ -79,7 +84,13 @@ public static class BodyFit
         {
             if (Target(bone) is not { } t || !toDeltas.TryGetValue(t, out var d))
             {
-                fit[bone] = from.Parent.TryGetValue(bone, out var p) && p != null && fit.TryGetValue(p, out var pf) ? pf : root;
+                string? p = from.Parent.TryGetValue(bone, out var pp) ? pp : null;
+                var pf = p != null && fit.TryGetValue(p, out var f) ? f : root;
+                // Its own turn from its parent in the source pose (DS3's skirts hang between the legs, not along a thigh).
+                if (p != null && fromDeltas != null && fromDeltas.TryGetValue(bone, out var db) && fromDeltas.TryGetValue(p, out var dp)
+                    && Matrix4x4.Invert(dp, out var idp))
+                    pf = db * idp * pf;
+                fit[bone] = pf;
                 continue;
             }
             var p3 = from.World[bone].Translation;
@@ -151,6 +162,8 @@ public sealed class FittedCharacterAssembler
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
         Appearance? look = null)
     {
+        // DS3's own pose, for the bones this body has no counterpart for (BodyFit's fromDeltas: the skirts).
+        var source = pose.Source;
         // The hands closed around what they hold (a staff in the left hand is not gripped like a shield); an empty hand keeps the idle hand.
         pose = _home.Holding(pose, rightWeapon, leftWeapon);
         IReadOnlyDictionary<string, Matrix4x4> deltas = pose.ForHands(_home.Holds(rightWeapon), _home.Holds(leftWeapon)).Solve(_skeleton);
@@ -162,7 +175,8 @@ public sealed class FittedCharacterAssembler
         }
         var ds3 = _home.Skeleton;
         if (ds3 == null) return new AssembledCharacter([], ["DS3 skeleton (chr\\c0000.chrbnd.dcx) not found"], look);
-        var fit = BodyFit.Deltas(ds3, _skeleton, deltas);
+        var fit = BodyFit.Deltas(ds3, _skeleton, deltas,
+            fromDeltas: source != null ? _home.Solve(source, _home.Holds(rightWeapon), _home.Holds(leftWeapon)) : null);
         var built = _home.Assemble(head, chest, hands, legs, rightWeapon, leftWeapon, pose, look, fit);
 
         var parts = new List<PlacedPart>();
@@ -246,9 +260,41 @@ public static class PartFill
             if (keep.Count == p.Meshes.Count) parts.Add(p);
             else if (keep.Count > 0) parts.Add(p with { VisibleMeshes = keep.Select(i => p.VisibleMeshes[i]).ToList(), Meshes = keep.Select(i => p.Meshes[i]).ToList() });
         }
-        parts.AddRange(fill.Parts.Where(p => roles.Contains(p.Role)));
+        var filled = fill.Parts.Where(p => roles.Contains(p.Role)).ToList();
+        // The own body's bare part for a slot a piece from elsewhere fills (DS2's bd/am/lg_1001, DSR's model 0) stays under
+        // it, less what the piece covers: a piece made for a body that draws its own skin beneath (DS3's Loincloth over
+        // FC_M_0000's legs) left the thighs empty on DS2's and DSR's bodies.
+        foreach (var p in own.Parts)
+            if (roles.Contains(p.Role) && p.Role is "Chest" or "Hands" or "Legs" && IsBare(p.Model.Name)
+                && BakedSkin.HideUnder(p with { Role = "Bare" + p.Role }, filled.Where(f => f.Role == p.Role)) is { } under)
+                parts.Add(under);
+        parts.AddRange(filled);
         return new AssembledCharacter(parts, notes.ToList(), own.Look ?? look);
     }
+
+    /// <summary>
+    /// <paramref name="own"/> with its body's bare chest, arms and legs (from <paramref name="bare"/>, the same body and pose
+    /// with no armour) kept under each piece in those slots, less what the piece covers. DS3's pieces are made over DS3's
+    /// whole bare body (FC_M_0000) and carry no skin of their own: ported to DS2's or DSR's body, the Loincloth drew a
+    /// cloth and two boots with nothing between them.
+    /// </summary>
+    public static AssembledCharacter WithBareUnder(AssembledCharacter own, AssembledCharacter bare)
+    {
+        var parts = new List<PlacedPart>();
+        foreach (var role in new[] { "Chest", "Hands", "Legs" })
+        {
+            var pieces = own.Parts.Where(p => p.Role == role && p.Meshes.Count > 0 && !IsBare(p.Model.Name)).ToList();
+            if (pieces.Count == 0 || own.Parts.Any(p => p.Role == "Bare" + role)) continue;
+            foreach (var b in bare.Parts.Where(p => p.Role == role && IsBare(p.Model.Name)))
+                if (BakedSkin.HideUnder(b with { Role = "Bare" + role }, pieces) is { } under) parts.Add(under);
+        }
+        return parts.Count == 0 ? own : own with { Parts = [.. parts, .. own.Parts] };
+    }
+
+    /// <summary>A game's bare body part: DS2's model 1001, DSR's and DS3's model 0.</summary>
+    static bool IsBare(string model) =>
+        model.Contains("_1001", StringComparison.OrdinalIgnoreCase) || model.EndsWith("_0000", StringComparison.OrdinalIgnoreCase)
+        || model.Contains("_0000_", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsHair(PartModel part, PartMesh mesh) =>
         mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("Hair", StringComparison.OrdinalIgnoreCase)

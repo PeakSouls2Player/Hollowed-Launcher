@@ -116,12 +116,15 @@ public sealed class Ds2CharacterAssembler
     /// <summary>The pose used when <see cref="Assemble"/> is given none.</summary>
     public Pose RestPose { get; set; } = Pose.Ds2Rest;
 
+    /// <param name="rightShield">With <paramref name="modelNumbers"/>: the hand's number is a shield's (sd_*), not a weapon's.</param>
+    /// <param name="leftShield">As <paramref name="rightShield"/>, for the left hand.</param>
     /// <param name="modelNumbers">The ids are DS2's own part model numbers (hd_XXXX_m, wp_XXXX_m: an NPC's gear, the
     /// Bosses page's armoured humans), not DS3 items to look up in GearPort's table.</param>
     /// <param name="female">The _f parts and bare body (Rosabeth's dress is only bd_7630_f), each falling back to _m.</param>
     /// <param name="faceId">An NPC's own face part number (fc_7630_f), instead of <see cref="Face"/>.</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
-        Appearance? look = null, bool modelNumbers = false, bool female = false, int? faceId = null, Ds2Head? playerHead = null)
+        Appearance? look = null, bool modelNumbers = false, bool female = false, int? faceId = null, Ds2Head? playerHead = null,
+        bool rightShield = false, bool leftShield = false)
     {
         if (playerHead != null) female = playerHead.Female;
         string sex = female ? "f" : "m";
@@ -130,17 +133,11 @@ public sealed class Ds2CharacterAssembler
         // Each hand closed around what it holds: an NPC's own model numbers tell by their folder (a weapon, else a shield).
         HeldKind KindOf(int? id) => id is not int v ? HeldKind.Unknown
             : !modelNumbers ? _map.Kind(v)
+            : (v == rightWeapon && rightShield || v == leftWeapon && leftShield) && LoadPart("shield", $"sd_{v:D4}_m") != null ? HeldKind.Shield
             : LoadPart("weapon", $"wp_{v:D4}_m") != null ? HeldKind.Weapon : LoadPart("shield", $"sd_{v:D4}_m") != null ? HeldKind.Shield : HeldKind.Unknown;
         pose = (pose ?? RestPose).Holding(KindOf(rightWeapon), KindOf(leftWeapon));
         var skeleton = _skeleton.Value;
-        var deltas = skeleton != null ? pose.ForHands(rightWeapon != null, leftWeapon != null).Solve(skeleton) : new Dictionary<string, Matrix4x4>();
-        // An empty arm hangs nearer the body on the standing idle, as on DS3's body (PoseHands.Relax).
-        if (skeleton != null && Ds3CharacterAssembler.IsStandingIdle(pose))
-        {
-            var relaxed = new Dictionary<string, Matrix4x4>(deltas);
-            PoseHands.Relax(relaxed, skeleton, rightWeapon == null, leftWeapon == null);
-            deltas = relaxed;
-        }
+        var deltas = Solve(pose, rightWeapon != null, leftWeapon != null);
         var notes = new List<string>();
         var parts = new List<PlacedPart>();
         void Add(string role, PartModel model, Matrix4x4 transform, Func<PartMesh, bool>? keep = null, bool skin = true)
@@ -200,7 +197,8 @@ public sealed class Ds2CharacterAssembler
         foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
         {
             if (id is not int wid) continue;
-            if ((modelNumbers ? (false, [wid]) : _map.Weapon(wid)) is not { } w) { notes.Add($"{role}: no DS2 version of weapon {wid}"); continue; }
+            // A part number names a weapon or a shield; DS2 reuses numbers across the two folders (1290: a sword and Loyce's shield).
+            if ((modelNumbers ? (role == "RightWeapon" ? rightShield : leftShield, [wid]) : _map.Weapon(wid)) is not { } w) { notes.Add($"{role}: no DS2 version of weapon {wid}"); continue; }
             var model = w.Models.Select(m => w.Shield
                     ? LoadPart("shield", $"sd_{m:D4}_m") ?? LoadPart("weapon", $"wp_{m:D4}_m")
                     : LoadPart("weapon", $"wp_{m:D4}_m") ?? LoadPart("shield", $"sd_{m:D4}_m"))
@@ -216,6 +214,8 @@ public sealed class Ds2CharacterAssembler
                 grip.Translation = at.Translation;
                 at = grip;
             }
+            // DS2's shields are modelled in a frame of their own (forearm along -Y; greatshields facing -Y): into DS3's first.
+            if (role == "LeftWeapon" && Pose.Ds2ShieldTurn(model.Name, model) is { } turn) at = turn * at;
             // A long weapon held forward and down rests its tip on the ground rather than running through it.
             at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);
@@ -223,15 +223,36 @@ public sealed class Ds2CharacterAssembler
         return new AssembledCharacter(parts, notes, look);
     }
 
+    /// <summary>
+    /// DS2's body's bone moves for a pose with these hands: an empty hand keeps the clip's hand, and on the standing idle an
+    /// empty arm hangs nearer the body (PoseHands.Relax). Pieces fitted to this body take the same moves. Empty without a skeleton.
+    /// </summary>
+    public IReadOnlyDictionary<string, Matrix4x4> Solve(Pose pose, bool rightHolds, bool leftHolds)
+    {
+        if (_skeleton.Value is not { } skeleton) return new Dictionary<string, Matrix4x4>();
+        var solved = pose.ForHands(rightHolds, leftHolds).Solve(skeleton);
+        if (!Ds3CharacterAssembler.IsStandingIdle(pose)) return solved;
+        var relaxed = new Dictionary<string, Matrix4x4>(solved);
+        PoseHands.Relax(relaxed, skeleton, !rightHolds, !leftHolds);
+        return relaxed;
+    }
+
     static bool IsHair(PartModel part, PartMesh mesh) =>
         mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("[Hair]", StringComparison.OrdinalIgnoreCase)
         && !part.Materials[mesh.Material].Mtd.Contains("[decal]", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Whether a DS2 item id is a shield's (DS2 numbers its shields 11,000,000 to 11,999,999). Its part number alone cannot
+    /// tell: DS2 reuses numbers across its weapon and shield folders, so Loyce Shield (11290000) drew wp_1290, a sword.
+    /// </summary>
+    public static bool IsShieldItem(int ds2ItemId) => ds2ItemId is >= 11_000_000 and < 12_000_000;
     public PartModel? LoadPart(string folder, string name) => _cache.GetOrAdd(folder + "/" + name, _ =>
     {
         if (Find(Path.Combine("parts", folder), name.ToLowerInvariant() + ".bnd") is not { } path) return null;
         // Rigid meshes keep their vertices in their node's space (see Ds3CharacterAssembler.LoadPart).
-        try { return PartModel.ReadPartsbnd(path, _common.Value, rigidInModelSpace: true, rigidBoneInNormalW: true); }
+        // Except Bonfire's DS2 shield ports (Pose.IsDs2ShieldPort); DS2's own sd_* files are placed by their nodes.
+        bool placed = !Pose.IsDs2ShieldPort(Path.GetFileName(path).Split('.')[0]);
+        try { return PartModel.ReadPartsbnd(path, _common.Value, rigidInModelSpace: placed, rigidBoneInNormalW: placed); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
 

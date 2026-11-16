@@ -86,4 +86,21 @@ public class BodyFitTests
         var fit = BodyFit.Deltas(from, to, Rest(to));
         Assert.Equal(fit["Spine1"], fit["Cape"]);
     }
+
+    [Fact]
+    public void A_bone_the_body_lacks_keeps_its_own_turn_from_its_parent()
+    {
+        // DS3's skirt bones hang from the thighs; DS2's body has none. Its thigh swings out 30 degrees in the pose; the skirt
+        // bone, turned back in DS3's own pose, keeps hanging straight instead of following the thigh.
+        var from = Skeleton.Of([("Pelvis", null, At(0, 1.0f, 0)), ("L_Thigh", "Pelvis", At(0.1f, 0.95f, 0)), ("L_Thigh_Skirt", "L_Thigh", At(0.12f, 0.9f, 0.05f))]);
+        var to = Skeleton.Of([("Pelvis", null, At(0, 1.0f, 0)), ("L_Thigh", "Pelvis", At(0.1f, 0.95f, 0))]);
+        var hip = to.World["L_Thigh"].Translation;
+        var swing = At(-hip.X, -hip.Y, -hip.Z) * Matrix4x4.CreateRotationZ(MathF.PI / 6) * At(hip.X, hip.Y, hip.Z);
+        var toDeltas = new Dictionary<string, Matrix4x4> { ["Pelvis"] = Matrix4x4.Identity, ["L_Thigh"] = swing };
+        var fromDeltas = new Dictionary<string, Matrix4x4> { ["Pelvis"] = Matrix4x4.Identity, ["L_Thigh"] = swing, ["L_Thigh_Skirt"] = Matrix4x4.Identity };
+        var p = new Vector3(0.12f, 0.6f, 0.05f);
+        Assert.True(Vector3.Distance(Fit(BodyFit.Deltas(from, to, toDeltas, fromDeltas: fromDeltas), "L_Thigh_Skirt", p), p) < 1e-4f);
+        // Without the source pose it rides on the thigh, as before.
+        Assert.True(Vector3.Distance(Fit(BodyFit.Deltas(from, to, toDeltas), "L_Thigh_Skirt", p), Vector3.Transform(p, swing)) < 1e-4f);
+    }
 }

@@ -173,9 +173,12 @@ public class Ds3AssemblyTests
     {
         var idle = Pose.Ds3Idle;
         Assert.True(idle.Placed.Count > 100, $"{idle.Placed.Count} bones");
-        // Weapons use the hand-made grips (the clip's weapon bones hold blades backwards and shields inside-out).
+        // The right hand uses the hand-made grip; the left holds on the clip's own bone, the model turned half round about
+        // its X as the game attaches it (read straight, the bones hold blades backwards and shields inside-out).
         Assert.True(idle.HandsFollowGrips);
-        Assert.Equal(Pose.Rest.Grips["L_Weapon"], idle.Grips["L_Weapon"]);
+        Assert.Equal(Pose.Rest.Grips["R_Weapon"], idle.Grips["R_Weapon"]);
+        Assert.Equal(Pose.Ds3IdleLeftGrip, idle.Grips["L_Weapon"]);
+        Assert.True(idle.LeftFromClip);
         // The clip's whole-body turn is taken out: the root stays put.
         Assert.Equal(System.Numerics.Matrix4x4.Identity, idle.Placed["Master"]);
         // Arms come down from the bind pose's A: the right hand (Godot +X) drops and moves in.

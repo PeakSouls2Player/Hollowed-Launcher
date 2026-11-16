@@ -79,7 +79,9 @@ public static class CharacterAssets
                     // DSR's player face is FaceGen-made at run time (DsrFaceGen: its FaceGen head, here FaceGen's mean face);
                     // FC_M_9000, its stock NPC head with no eyes, stands in only when FaceGen.fgbnd cannot be read.
                     DsrFace = face,
-                    BodyParts = [face != null ? DsrFaceGen.PartName : "FC_M_9000", "HR_M_0001"],
+                    // DSR's FaceGen head is the face alone (FG_A_0000: face, jaw front, eyes); the skull, ears and neck behind it are
+                    // FC_M_0000, as DSR draws them together. Without it a shaved or bare head was a mask with nothing behind.
+                    BodyParts = face != null ? [DsrFaceGen.PartName, "FC_M_0000", "HR_M_0001"] : ["FC_M_9000", "HR_M_0001"],
                     RestPose = On(Game.Dsr, Pose.Ds3Idle),
                 };
             }
@@ -173,7 +175,7 @@ public static class CharacterAssets
                 string sex = dsrLook?.IsMale == false ? "F" : "M";
                 var headLook = dsrLook == null ? null : look with
                 {
-                    Parts = [native.DsrFace != null ? DsrFaceGen.PartName : $"FC_{sex}_9000", .. hairRow != null ? new[] { $"HR_{sex}_{hairRow.ModelId:D4}" } : []],
+                    Parts = [.. native.DsrFace != null ? new[] { DsrFaceGen.PartName, $"FC_{sex}_0000" } : new[] { $"FC_{sex}_9000" }, .. hairRow != null ? new[] { $"HR_{sex}_{hairRow.ModelId:D4}" } : []],
                 };
                 var mine = await Task.Run(() => native.Assemble(nativeIds.Head, nativeIds.Chest, nativeIds.Hands, nativeIds.Legs, nativeIds.Right, nativeIds.Left, bodyPose,
                     headLook, alsoHidden: hairRow?.HiddenGroups)).ConfigureAwait(false);
@@ -189,26 +191,63 @@ public static class CharacterAssets
             // A DS2 character on DS2's body: its own items on DS2's own models (part numbers from the item ids), as DS2 draws
             // them. Through DS3's rows they came back as Bonfire's ports, which GearPort's table does not map back to DS2: every
             // slot fell to a fitted DS3 piece and MIKE was drawn as a head alone.
-            if (body == Game.Ds2 && draft.Game == Game.Ds2 && _ds2.Value is { } ds2Own)
+            // A DS3 character's pieces that are Bonfire Collection's ports of DS2 items (Lion Warrior Helm, Black Dragon Armor) take
+            // the same route on DS2's body: DS2's own models. Through the ports they lost meshes (the Lion Warrior Helm's port is
+            // its crest alone) and fitted DS3 geometry to DS2's body.
+            int? FromDs3(SlotKind kind) => draft[new EquipSlot(kind, 0)] is { } it ? PreviewMap.Ds3ToDs2(it.Category, it.Id) : null;
+            var ds3Slots = new[] { SlotKind.Head, SlotKind.Chest, SlotKind.Hands, SlotKind.Legs, SlotKind.RightHand, SlotKind.LeftHand };
+            bool ds3HasDs2 = body == Game.Ds2 && draft.Game == Game.Ds3 && ds3Slots.Any(k => FromDs3(k) != null);
+            if (body == Game.Ds2 && (draft.Game == Game.Ds2 || ds3HasDs2) && _ds2.Value is { } ds2Own)
             {
-                int? Part(SlotKind kind, bool armor) => draft[new EquipSlot(kind, 0)]?.Id is int id ? Ds2Part(id, armor) : null;
+                int? Ds2Id(SlotKind kind) => draft.Game == Game.Ds3 ? FromDs3(kind) : draft[new EquipSlot(kind, 0)]?.Id;
+                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is int id ? Ds2Part(id, armor) : null;
+                // A part number alone does not say weapon or shield (DS2 reuses numbers across the two folders).
+                bool Shield(SlotKind kind) => Ds2Id(kind) is int id && Ds2CharacterAssembler.IsShieldItem(id);
                 var own = (Head: Part(SlotKind.Head, true), Chest: Part(SlotKind.Chest, true), Hands: Part(SlotKind.Hands, true), Legs: Part(SlotKind.Legs, true),
                     Right: Part(SlotKind.RightHand, false), Left: Part(SlotKind.LeftHand, false));
                 var mine = await Task.Run(() => ds2Own.Assemble(own.Head, own.Chest, own.Hands, own.Legs, own.Right, own.Left, bodyPose, look,
-                    modelNumbers: true, playerHead: head)).ConfigureAwait(false);
+                    modelNumbers: true, playerHead: head, rightShield: Shield(SlotKind.RightHand), leftShield: Shield(SlotKind.LeftHand))).ConfigureAwait(false);
                 var gaps = MissingRoles(mine, own, bodyPose);
                 // An id that is not a DS2 part number (or a part not in the data) counts as missing too: the DS3 route draws that slot.
                 foreach (var (role, id) in new[] { ("Head", draft[new EquipSlot(SlotKind.Head, 0)]?.Id), ("Chest", draft[new EquipSlot(SlotKind.Chest, 0)]?.Id),
                              ("Hands", draft[new EquipSlot(SlotKind.Hands, 0)]?.Id), ("Legs", draft[new EquipSlot(SlotKind.Legs, 0)]?.Id),
                              ("RightWeapon", draft[new EquipSlot(SlotKind.RightHand, 0)]?.Id), ("LeftWeapon", draft[new EquipSlot(SlotKind.LeftHand, 0)]?.Id) })
-                    if (id != null && mine.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal) && (n.Contains("not found") || n.Contains("no DS2")))) gaps.Add(role);
+                    if (id != null && (mine.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal) && (n.Contains("not found") || n.Contains("no DS2")))
+                                       // A DS3 character's own DS3 piece: no DS2 model, the DS3 route draws it.
+                                       || draft.Game == Game.Ds3 && !mine.Parts.Any(p => p.Role == role && p.Meshes.Count > 0 && !PartFillIsBare(p)))) gaps.Add(role);
                 if (gaps.Count == 0) return mine with { Look = look };
-                var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head).ConfigureAwait(false);
+                var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head, ds3Draft: draft.Game == Game.Ds3).ConfigureAwait(false);
                 if (routed != null)
                     return PartFill.Replace(mine, routed, gaps, mine.Notes.Concat(routed.Notes.Where(n => gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))), look);
                 return mine with { Look = look };
             }
-            if (await AssembleOtherBody(body, assembler, ids, bodyPose, look, head).ConfigureAwait(false) is { } other) return other;
+            if (await AssembleOtherBody(body, assembler, ids, bodyPose, look, head, bareUnder: draft.Game == Game.Ds3, ds3Draft: draft.Game == Game.Ds3).ConfigureAwait(false) is { } other)
+            {
+                // A DSR character on DS2's body: a piece DS2 has no version of is DSR's own part fitted to DS2's skeleton (the
+                // two games name their bones alike). Through DS3's rows it fell to Bonfire's ports, whose part files are not
+                // there, and drew nothing (17 of 96 DSR pieces in the cross-game sweep, the bare slot gone with them).
+                if (body == Game.Ds2 && draft.Game == Game.Dsr && _dsrOwn.Value is { Skeleton: { } dsrSkeleton } dsrNative
+                    && _ds2.Value is { Skeleton: { } ds2Skeleton } ds2Body)
+                {
+                    var slots = new (string Role, SlotKind Kind)[] { ("Head", SlotKind.Head), ("Chest", SlotKind.Chest), ("Hands", SlotKind.Hands),
+                        ("Legs", SlotKind.Legs), ("RightWeapon", SlotKind.RightHand), ("LeftWeapon", SlotKind.LeftHand) };
+                    int? Own(SlotKind kind) => draft[new EquipSlot(kind, 0)]?.Id;
+                    var gaps = slots.Where(s => Own(s.Kind) != null && !other.Parts.Any(p => p.Role == s.Role && p.Meshes.Count > 0 && !PartFillIsBare(p)))
+                        .Select(s => s.Role).ToHashSet();
+                    if (gaps.Count > 0)
+                    {
+                        int? Gap(string role, SlotKind kind) => gaps.Contains(role) ? Own(kind) : null;
+                        var fit = BodyFit.Deltas(dsrSkeleton, ds2Skeleton, ds2Body.Solve(bodyPose, Own(SlotKind.RightHand) != null, Own(SlotKind.LeftHand) != null), sameNames: true);
+                        var fill = await Task.Run(() => dsrNative.Assemble(Gap("Head", SlotKind.Head), Gap("Chest", SlotKind.Chest), Gap("Hands", SlotKind.Hands),
+                            Gap("Legs", SlotKind.Legs), Gap("RightWeapon", SlotKind.RightHand), Gap("LeftWeapon", SlotKind.LeftHand), bodyPose, deltas: fit)).ConfigureAwait(false);
+                        gaps.RemoveWhere(r => !fill.Parts.Any(p => p.Role == r && p.Meshes.Count > 0));
+                        if (gaps.Count > 0)
+                            return PartFill.Replace(other, fill, gaps, other.Notes.Where(n => !gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))
+                                .Concat(gaps.Select(r => $"{r}: no Dark Souls II version, drawn as Dark Souls' own")), look);
+                    }
+                }
+                return other;
+            }
         }
         if (body != Game.Ds3 && Fitted(body, assembler) is { } fitted)
             return await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, On(body, pose ?? Pose.Ds3Idle), look))
@@ -260,16 +299,22 @@ public static class CharacterAssets
 
     /// <summary>DS2's or DSR's own body wearing DS3 rows through GearPort's tables, DS3's pieces fitted where that game has none.</summary>
     static async Task<AssembledCharacter?> AssembleOtherBody(Game body, Ds3CharacterAssembler assembler,
-        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look, Ds2Head? head = null)
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look, Ds2Head? head = null,
+        bool bareUnder = false, bool ds3Draft = false)
     {
-        var own = await Task.Run(() => body == Game.Ds2
-            ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look, playerHead: head)
+        AssembledCharacter? Build((int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) i) => body == Game.Ds2
+            ? _ds2.Value?.Assemble(i.Head, i.Chest, i.Hands, i.Legs, i.Right, i.Left, bodyPose, look, playerHead: head)
             // No DS3 look for DSR's body: its own head parts (BodyParts), not DS3's face pieces.
-            : _dsr.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose)).ConfigureAwait(false);
+            : _dsr.Value?.Assemble(i.Head, i.Chest, i.Hands, i.Legs, i.Right, i.Left, bodyPose);
+        var own = await Task.Run(() => Build(ids)).ConfigureAwait(false);
         if (own == null) return null;
-        return Fitted(body, assembler) is { } fill
-            ? await Task.Run(() => WithFittedFallback(own, fill, ids, bodyPose, look)).ConfigureAwait(false)
-            : own;
+        if (Fitted(body, assembler) is { } fill)
+            own = await Task.Run(() => WithFittedFallback(own, fill, ids, bodyPose, look, ds3Draft)).ConfigureAwait(false);
+        // A DS3 character's pieces on DS2's or DSR's body keep that body's bare skin under them (PartFill.WithBareUnder), under
+        // whichever piece is drawn. The bare build holds the same weapons, so its arms take the same pose.
+        if (bareUnder && await Task.Run(() => Build((null, null, null, null, ids.Right, ids.Left))).ConfigureAwait(false) is { } bare)
+            own = PartFill.WithBareUnder(own, bare);
+        return own;
     }
 
     /// <summary>
@@ -277,21 +322,36 @@ public static class CharacterAssets
     /// drawn) replaced by DS3's piece fitted to that body, so nothing equipped goes missing.
     /// </summary>
     static AssembledCharacter WithFittedFallback(AssembledCharacter own, FittedCharacterAssembler fitted,
-        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose pose, Appearance look)
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose pose, Appearance look, bool ds3Draft = false)
     {
         var missing = MissingRoles(own, ids, pose);
-        if (missing.Count == 0) return own;
-        int? Only(string role, int? id) => missing.Contains(role) ? id : null;
+        // A DS3 character's own DS3 armour: DS3's model fitted to this body, not GearPort's DS2/DSR port of it. Compared over
+        // all 96 sweep pieces the fitted model was never worse, and the ports of DS3's metal (Executioner Helm, Firelink,
+        // Outrider Knight, Gundyr's, Black Knight) drew dark and matte, the Winged Knight Helm's DSR port as a black hood.
+        // The port stays when DS3's model draws nothing. Preview only; the ports the games load are not touched.
+        var armour = new (string Role, int? Id)[] { ("Head", ids.Head), ("Chest", ids.Chest), ("Hands", ids.Hands), ("Legs", ids.Legs) };
+        var candidates = ds3Draft
+            ? armour.Where(a => a.Id != null && !missing.Contains(a.Role) && own.Parts.Any(p => p.Role == a.Role && p.Meshes.Count > 0 && !PartFillIsBare(p)))
+                .Select(a => a.Role).ToHashSet()
+            : [];
+        if (missing.Count == 0 && candidates.Count == 0) return own;
+        int? Only(string role, int? id) => missing.Contains(role) || candidates.Contains(role) ? id : null;
         var fill = fitted.Assemble(Only("Head", ids.Head), Only("Chest", ids.Chest), Only("Hands", ids.Hands), Only("Legs", ids.Legs),
             Only("RightWeapon", ids.Right), Only("LeftWeapon", ids.Left), pose, look);
         // A weapon DS3's model has nothing to draw for (Demon's Scar, the pyromancy flames: effects in game) keeps the
         // game's own piece, when it drew one.
         missing.RemoveWhere(r => r.EndsWith("Weapon", StringComparison.Ordinal) && own.Parts.Any(p => p.Role == r)
             && !fill.Parts.Any(p => p.Role == r && p.Meshes.Count > 0));
-        if (missing.Count == 0) return own with { Notes = own.Notes.Where(n => !n.Contains("GearPort's conversion", StringComparison.Ordinal)).ToList() };
-        var notes = own.Notes.Where(n => !missing.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))
-            .Concat(missing.Select(r => $"{r}: no version of its own in this game, drawn as Dark Souls III's"));
-        return PartFill.Replace(own, fill, missing, notes, look);
+        var replaced = new List<string>();
+        foreach (var role in candidates)
+            if (own.Parts.FirstOrDefault(p => p.Role == role && p.Meshes.Count > 0 && !PartFillIsBare(p)) is { } port
+                && fill.Parts.Any(p => p.Role == role && p.Meshes.Count > 0))
+                replaced.Add($"{role}: drawn as Dark Souls III's own, fitted (GearPort's port {port.Model.Name} is a converted copy)");
+        var swap = missing.Concat(replaced.Select(n => n[..n.IndexOf(':')])).ToHashSet();
+        if (swap.Count == 0) return own with { Notes = own.Notes.Where(n => !n.Contains("GearPort's conversion", StringComparison.Ordinal)).Concat(replaced).ToList() };
+        var notes = own.Notes.Where(n => !swap.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))
+            .Concat(missing.Select(r => $"{r}: no version of its own in this game, drawn as Dark Souls III's")).Concat(replaced);
+        return PartFill.Replace(own, fill, swap, notes, look);
     }
 
     /// <summary>The roles a build could not draw: a note names the slot, or an asked-for weapon is not there.</summary>
@@ -305,6 +365,10 @@ public static class CharacterAssets
         int part = row / 1000 % 10000;
         return part > 0 ? part : null;
     }
+
+    /// <summary>A body's own bare part (DS2's model 1001, DSR's model 0) standing in for a slot it could not fill.</summary>
+    static bool PartFillIsBare(PlacedPart p) =>
+        p.Model.Name.Contains("_1001", StringComparison.OrdinalIgnoreCase) || p.Model.Name.EndsWith("_0000", StringComparison.OrdinalIgnoreCase);
 
     static HashSet<string> MissingRoles(AssembledCharacter built, (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose pose)
     {
