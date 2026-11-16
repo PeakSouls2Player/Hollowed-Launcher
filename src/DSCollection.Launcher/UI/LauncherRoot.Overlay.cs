@@ -266,7 +266,19 @@ public partial class LauncherRoot
     {
         if (System.Environment.GetEnvironmentVariable("DSC_SELFTEST_SHOTS") is not { Length: > 0 } dir) return;
         int n = ++_selfTestShots;
-        GetTree().CreateTimer(0.3).Timeout += () =>
+        // DSC_SELFTEST_TOUR=Character,quick,Map,Codex: the n-th time the launcher comes up over the game it shows that
+        // page (or the quick menu) for its shot, so one self-test run pictures several screens over a live game.
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_SELFTEST_TOUR")?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } tour)
+        {
+            string stop = tour[(n - 1) % tour.Length];
+            Callable.From(() =>
+            {
+                if (!_inGame) return;
+                if (stop.Equals("quick", StringComparison.OrdinalIgnoreCase)) OpenQuickMenu();
+                else if (Array.FindIndex(Pages, p => p.Equals(stop, StringComparison.OrdinalIgnoreCase)) is int at and >= 0) GoTo(at, instant: true);
+            }).CallDeferred();
+        }
+        GetTree().CreateTimer(System.Environment.GetEnvironmentVariable("DSC_SELFTEST_TOUR") is { Length: > 0 } ? 0.9 : 0.3).Timeout += () =>
         {
             if (!_inGame) return;
             Directory.CreateDirectory(dir);

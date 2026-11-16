@@ -151,8 +151,13 @@ public partial class CharacterView : SubViewportContainer
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             AnchorLeft = 0, AnchorRight = 1, AnchorTop = 1, AnchorBottom = 1,
             OffsetTop = -54, OffsetBottom = -12, OffsetLeft = 16, OffsetRight = -16,
+            // A caption of several lines grows upward from its foot, never down past the stage's bottom edge.
+            GrowVertical = GrowDirection.Begin,
             MouseFilter = MouseFilterEnum.Ignore,
         };
+        // Read over the model's legs or a bright floor: a soft dark edge round the letters.
+        _status.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
+        _status.AddThemeConstantOverride("outline_size", 5);
         AddChild(_status);
         PlaceStatus();
         StatusInCorner = _statusInCorner;
@@ -502,7 +507,8 @@ public partial class CharacterView : SubViewportContainer
         _distance = _targetDistance;
     }
 
-    public void SetStatus(string text) => _status.Text = text;
+    // DSC_STAGE_CAPTION=<line|line|line> (screenshots): that caption instead, to check a long one fits.
+    public void SetStatus(string text) => _status.Text = DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_STAGE_CAPTION") is { Length: > 0 } forced ? forced.Replace('|', '\n') : text;
 
     /// <summary>
     /// Pixels the bottom caption is raised by, so it sits above controls a page lays over the stage's bottom edge (the
