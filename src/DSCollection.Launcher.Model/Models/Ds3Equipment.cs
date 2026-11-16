@@ -297,6 +297,8 @@ public sealed class Ds3CharacterAssembler
                 grip.Translation = at.Translation;
                 at = grip;
             }
+            // DS2's shields are modelled with the forearm along -Y: turned into DS3's frame (forearm along X) first.
+            if (role == "LeftWeapon" && Pose.IsDs2FrameShield(model.Name, _table.WeaponKind(wid))) at = Pose.Ds2ShieldToDs3 * at;
             // A long weapon held forward and down rests its tip on the ground rather than running through it.
             at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);

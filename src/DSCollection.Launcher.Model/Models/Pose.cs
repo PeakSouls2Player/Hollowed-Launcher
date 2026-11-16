@@ -81,20 +81,23 @@ public sealed class Pose
     /// </summary>
     public Pose Holding(HeldKind right, HeldKind left)
     {
+        // DS3's own idle holds whatever is in the left hand on the clip's L_Weapon bone (LeftFromClip): one grip for all kinds.
+        if (LeftFromClip) return this;
         if (left == HeldKind.Unknown || !Grips.TryGetValue("R_Weapon", out var rightGrip)) return this;
         // The pose's own shield grip, kept under L_Shield once replaced, so holding again starts from it.
         if (!Grips.TryGetValue(ShieldGrip, out var shield) && !Grips.TryGetValue("L_Weapon", out shield)) return this;
+        // A greatshield takes the shield grip too: every one (DS3's, DSR's, Bonfire's DS2 ports) is modelled standing along
+        // its X, the forearm's axis, like any shield. Turned upright on its Y it lay across the body on its side.
         var wanted = left switch
         {
             HeldKind.Weapon or HeldKind.Catalyst or HeldKind.Bow => Mirrored(rightGrip),
-            HeldKind.Greatshield => Upright(shield),
             _ => shield,
         };
         if (Grips.TryGetValue("L_Weapon", out var now) && now == wanted) return this;
         var grips = new Dictionary<string, Matrix4x4>(Grips) { ["L_Weapon"] = wanted, [ShieldGrip] = shield };
         return new Pose(Name, Turns, grips, Placed, Oriented, Aims, Follows)
         {
-            Shift = Shift, HidesWeapons = HidesWeapons, HandsFollowGrips = HandsFollowGrips,
+            Shift = Shift, HidesWeapons = HidesWeapons, HandsFollowGrips = HandsFollowGrips, LeftFromClip = LeftFromClip,
         };
     }
 
@@ -151,14 +154,43 @@ public sealed class Pose
         return Grip(Axis.Y, y, Axis.Z, z);
     }
 
-    /// <summary>The shield grip turned a quarter round about the shield's face, so a greatshield's long Y axis stands up.</summary>
-    static Matrix4x4 Upright(Matrix4x4 shield)
+    /// <summary>
+    /// The left hand's grip on DS3's standing idle (c0000 a000_000000 frame 0, see <see cref="Ds3Idle"/>): the clip's own
+    /// L_Weapon bone with the held model turned half round about the bone's X. That half turn is how the game's model
+    /// frame sits on its weapon bones: without it the clip held blades backwards and shields inside out. With it the bone's
+    /// X runs along the posed forearm (bone X 0.35 0.86 0.37, hand to elbow 0.37 0.88 0.31), so a shield lies on the
+    /// forearm with its straps round it and its face (-Z) out to the left, and a sword, staff or flame points forward.
+    /// Character space, Godot axes; checked against the clip by PreviewItemsRealFilesTests.
+    /// </summary>
+    public static Matrix4x4 Ds3IdleLeftGrip { get; } = Grip(Axis.X, new Vector3(0.35f, 0.86f, 0.37f), Axis.Z, new Vector3(0.93f, -0.37f, 0f));
+
+    /// <summary>The model frame on a weapon bone: the bone's frame turned half round about its X (see <see cref="Ds3IdleLeftGrip"/>).</summary>
+    public static Matrix4x4 ModelOnBone(Matrix4x4 bone)
     {
-        var x = new Vector3(shield.M11, shield.M12, shield.M13);
-        var z = new Vector3(shield.M31, shield.M32, shield.M33);
-        // Its Y where the shield's X pointed (up and leaning back), its face where it was.
-        return Grip(Axis.Z, z, Axis.Y, x);
+        var turned = Matrix4x4.CreateRotationX(MathF.PI) * bone;
+        turned.Translation = bone.Translation;
+        return turned;
     }
+
+    /// <summary>
+    /// The left hand holds on the clip's own L_Weapon frame (<see cref="Ds3IdleLeftGrip"/>), so the hand keeps the clip's
+    /// pose: <see cref="HandsFollowGrips"/> leaves L_Hand alone (turning it to the grip wrung the wrist half round) and
+    /// <see cref="Holding"/> gives every kind the same grip.
+    /// </summary>
+    public bool LeftFromClip { get; init; }
+
+    /// <summary>
+    /// Bonfire's ports of DS2's shields (wp_a_5600 to wp_a_5699) and DS2's own shields are modelled with the forearm along
+    /// -Y, where DS3's and DS1's run along +X (their kite shields stand tall on Y; asymmetric ones reach further to -Y,
+    /// DS3's to +X). This model-space turn (a quarter round about Z: -Y onto +X) puts them in DS3's frame before the grip.
+    /// Greatshields are left alone: DS2's, like everyone's, stand along X.
+    /// </summary>
+    public static Matrix4x4 Ds2ShieldToDs3 { get; } = new(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+
+    /// <summary>Whether a held part is one of DS2's shields in DS2's own frame (<see cref="Ds2ShieldToDs3"/>), by its file name.</summary>
+    public static bool IsDs2FrameShield(string partName, HeldKind kind) =>
+        kind != HeldKind.Greatshield && (partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase)
+            || partName.Length >= 9 && partName.StartsWith("wp_a_56", StringComparison.OrdinalIgnoreCase) && char.IsDigit(partName[7]) && char.IsDigit(partName[8]));
 
     /// <summary>
     /// <paramref name="source"/> (posed on skeleton <paramref name="from"/>) carried over to another game's skeleton,
@@ -211,6 +243,7 @@ public sealed class Pose
         return new Pose(name, [], grips, oriented: oriented, aims: aims, follows: follows)         {
             HidesWeapons = source.HidesWeapons,
             HandsFollowGrips = source.HandsFollowGrips,
+            LeftFromClip = source.LeftFromClip,
             // The hips go where the source's do (sitting brings them to the floor); the limbs follow by aim.
             Shift = Has("Pelvis") ? At("Pelvis") - from.World["Pelvis"].Translation : Vector3.Zero,
         };
@@ -235,7 +268,7 @@ public sealed class Pose
         return new Pose(name, [], grips, placed);
     }
 
-    static Pose Embedded(string name, string table, bool hidesWeapons = false)
+    static Pose Embedded(string name, string table, bool hidesWeapons = false, bool leftFromClip = false)
     {
         using var s = typeof(Pose).Assembly.GetManifestResourceStream($"poses.{table}.tsv")
                       ?? throw new InvalidOperationException($"pose table {table} is not embedded");
@@ -243,7 +276,9 @@ public sealed class Pose
         var pose = FromTable(name, r);
         // The clips' weapon bones hold blades backwards and shields inside-out compared with the game (which attaches
         // weapons through the model's own dummies), so sampled poses take the hand-made grips and turn the hands to them.
-        return new Pose(pose.Name, [], Rest.Grips, pose.Placed) { HidesWeapons = hidesWeapons, HandsFollowGrips = true };
+        // The left hand, though, holds on the clip's own frame (Ds3IdleLeftGrip), which the game's attachment explains.
+        var grips = leftFromClip ? new Dictionary<string, Matrix4x4>(Rest.Grips) { ["L_Weapon"] = Ds3IdleLeftGrip } : Rest.Grips;
+        return new Pose(pose.Name, [], grips, pose.Placed) { HidesWeapons = hidesWeapons, HandsFollowGrips = true, LeftFromClip = leftFromClip };
     }
 
     /// <summary>
@@ -291,7 +326,7 @@ public sealed class Pose
     /// way the game holds them. The clip's turn of the whole body is taken out so the character faces the camera.
     /// </summary>
     public static Pose Ds3Idle => _ds3Idle.Value;
-    static readonly Lazy<Pose> _ds3Idle = new(() => Embedded("Ds3Idle", "ds3-idle"));
+    static readonly Lazy<Pose> _ds3Idle = new(() => Embedded("Ds3Idle", "ds3-idle", leftFromClip: true));
 
     /// <summary>
     /// Resting at a bonfire, from DS3's own sitting loop (c0000 a000_068011, first frame): on the ground, knees up, one
@@ -395,7 +430,7 @@ public sealed class Pose
             }
             if (q != Quaternion.Identity) d *= About(pivot, q);
             own[bone] = q;
-            if (HandsFollowGrips && bone.Length > 2 && bone.EndsWith("_Hand") && Grips.TryGetValue(bone[..2] + "Weapon", out var grip)
+            if (HandsFollowGrips && bone.Length > 2 && bone.EndsWith("_Hand") && !(LeftFromClip && bone == "L_Hand") && Grips.TryGetValue(bone[..2] + "Weapon", out var grip)
                 && skeleton.World.TryGetValue(bone[..2] + "Weapon", out var weaponBind))
             {
                 var now = weaponBind * d;

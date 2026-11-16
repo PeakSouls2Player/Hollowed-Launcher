@@ -98,6 +98,9 @@ public partial class ItemSweep : CanvasLayer
                     float size = Mathf.Max(box.Size.X, Mathf.Max(box.Size.Y, box.Size.Z));
                     float yaw = focus switch { "RightWeapon" => 35, "LeftWeapon" => -35, _ => 20 };
                     await Shot(Path.Combine(outDir, $"{tag}-c.png"), new(mid.X, mid.Y, mid.Z), Mathf.Clamp(size * 1.9f + 0.4f, 0.7f, 4.5f), yaw);
+                    // The left forearm from behind and outside: whether the arm goes through a shield's straps and grip.
+                    if (focus == "LeftWeapon")
+                        await Shot(Path.Combine(outDir, $"{tag}-d.png"), new(mid.X, mid.Y, mid.Z), Mathf.Clamp(size * 1.6f + 0.3f, 0.6f, 3.5f), -150);
                 }
                 else if (focus.Length > 0) report[^1] += "\tFOCUS PART NOT SHOWN";
             }
