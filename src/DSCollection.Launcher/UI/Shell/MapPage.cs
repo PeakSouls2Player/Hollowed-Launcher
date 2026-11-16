@@ -141,6 +141,9 @@ public partial class MapPage : Control
             // Again once the page has its size, so the real map glides to the area (the first pick cannot: no size yet).
             GetTree().CreateTimer(1.5).Timeout += () => { if (IsInstanceValid(this)) Select(shotArea); };
         }
+        // DSC_MAP_EXPLORE=1 opens Explore on DSC_MAP_AREA's map; DSC_MAP_EXPLORE_CAM="x,y,z,yaw,pitch" places its camera.
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_EXPLORE") == "1")
+            GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(this)) _exploreButton.ButtonPressed = true; };
         // DSC_MAP_ZOOM=<screen pixels per metre>: the real map that close, after the area's glide.
         if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_MAP_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float shotZoom))
             GetTree().CreateTimer(2.5).Timeout += () => { if (IsInstanceValid(this)) _atlasView?.SetZoom(shotZoom); };
@@ -475,6 +478,7 @@ public partial class MapPage : Control
             try { _settings.Save(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning(ex.Message); }
         };
         row.AddChild(_tiltButton);
+        AddExploreToolbar(row);
         _checklistButton = new Button { Text = "Checklist", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonPressed = _checklist, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The lords and bonfires left in each area" };
         _checklistButton.Toggled += SetChecklist;
         row.AddChild(_checklistButton);
@@ -537,6 +541,7 @@ public partial class MapPage : Control
         _realButton.Visible = _schematicButton.Visible = _atlasView != null;
         _minimapButton.Visible = real && _atlasView!.Player != null;
         _tiltButton.Visible = real;
+        UpdateExploreButton();
         _buildButton.Visible = can && !_building;
         _buildButton.Text = _atlasView == null ? "Draw the map" : "Redraw";
         _floorUp.Visible = _floorDown.Visible = false;
@@ -556,7 +561,11 @@ public partial class MapPage : Control
         if (text != _atlasStatus.Text) _atlasStatus.Text = text;
     }
 
-    public override void _Process(double delta) => UpdateFloorLabel();
+    public override void _Process(double delta)
+    {
+        UpdateFloorLabel();
+        UpdateExploreButton();
+    }
 
     /// <summary>"You are here": the bonfire the save says the character last rested at.</summary>
     void UpdatePlayer()

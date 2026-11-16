@@ -233,7 +233,9 @@ public partial class PadInput : Node
         bool typing = focus is LineEdit or TextEdit && Device != InputDevice.Pad;
         if (!typing)
         {
-            if (Input.IsActionJustPressed("nav_sub_prev")) TabStep?.Invoke(-1);
+            // Flying through a level, the triggers rise and sink (ExploreView) instead of stepping tabs.
+            if (focus is ExploreView) { }
+            else if (Input.IsActionJustPressed("nav_sub_prev")) TabStep?.Invoke(-1);
             else if (Input.IsActionJustPressed("nav_sub_next")) TabStep?.Invoke(1);
             if (Input.IsActionJustPressed("pad_menu")) MenuPressed?.Invoke();
         }
