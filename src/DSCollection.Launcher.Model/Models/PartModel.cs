@@ -394,6 +394,39 @@ public sealed class Skeleton
     /// <summary>Bone names, parents before children.</summary>
     public IReadOnlyList<string> Order { get; }
 
+    /// <summary>
+    /// The skeleton as a table (data\ref\skeletons\*.tsv): per bone in order, its name, its parent ("-" for none) and its
+    /// bind world matrix (16 numbers, row major). The launcher ships one per body so a figure can always be posed.
+    /// </summary>
+    public void WriteTable(TextWriter w)
+    {
+        w.WriteLine("# bone\tparent\tbind world matrix m11..m44 (Godot space, row vectors)");
+        foreach (var b in Order)
+        {
+            var m = World[b];
+            float[] v = [m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44];
+            w.WriteLine($"{b}\t{Parent[b] ?? "-"}\t{string.Join(' ', v.Select(x => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))}");
+        }
+    }
+
+    /// <summary>A skeleton shipped with the launcher (data\ref\skeletons\&lt;name&gt;.tsv: ds3-c0000, dsr-c0000, ds2-c0001), or null.</summary>
+    public static Skeleton? Embedded(string name)
+    {
+        using var s = typeof(Skeleton).Assembly.GetManifestResourceStream($"skeletons.{name}.tsv");
+        if (s == null) return null;
+        using var r = new StreamReader(s);
+        var bones = new List<(string, string?, Matrix4x4)>();
+        while (r.ReadLine() is { } line)
+        {
+            if (line.Length == 0 || line[0] == '#') continue;
+            var c = line.Split('\t');
+            var f = c[2].Split(' ').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            bones.Add((c[0], c[1] == "-" ? null : c[1],
+                new Matrix4x4(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15])));
+        }
+        return Of(bones);
+    }
+
     /// <summary>A skeleton from (bone, parent, bind world matrix) in parent-first order (tests, fitting checks).</summary>
     public static Skeleton Of(IEnumerable<(string Bone, string? Parent, Matrix4x4 World)> bones)
     {
