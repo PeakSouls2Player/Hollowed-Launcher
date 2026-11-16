@@ -130,6 +130,20 @@ public class Ds3AssemblyTests
     }
 
     [Fact]
+    public void The_head_box_sits_on_the_shoulders_and_holds_the_face()
+    {
+        if (Files() is not var (data, reg)) return;
+        var c = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Assemble(null, null, null, null, null, null);
+        var frame = CharacterBounds.HeadFrame(c, withHelm: false);
+        Assert.NotNull(frame);
+        var (centre, half) = frame!.Value;
+        // DS3's head stands about 1.5-1.8 m up and is 20-35 cm tall; its centre is near the middle of the body left to right.
+        Assert.InRange(centre.Y, 1.45f, 1.8f);
+        Assert.InRange(half * 2, 0.15f, 0.4f);
+        Assert.InRange(centre.X, -0.08f, 0.08f);
+    }
+
+    [Fact]
     public void Weapons_are_held_blade_down_and_forward()
     {
         if (Files() is not var (data, reg)) return;

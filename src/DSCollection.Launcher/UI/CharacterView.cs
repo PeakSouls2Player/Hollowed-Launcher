@@ -223,7 +223,8 @@ public partial class CharacterView : SubViewportContainer
         _hint = new Label
         {
             Text = "Drag to turn  ·  scroll to zoom  ·  double-click to reset",
-            ThemeTypeVariation = "Caption",
+            // A sentence in the serif, not Cinzel capitals: as a caption it ran wider than a narrow stage and over the page's own title.
+            ThemeTypeVariation = "DimLabel",
             HorizontalAlignment = HorizontalAlignment.Right,
             AnchorLeft = 0, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = 12, OffsetBottom = 32,
@@ -807,7 +808,7 @@ public partial class CharacterView : SubViewportContainer
                     var pm = part.Model.Meshes[i];
                     var mat = pm.Material < part.Model.Materials.Count ? part.Model.Materials[pm.Material] : null;
                     GD.Print($"[parts]   {part.Role} {part.Model.Name} mesh {i} group {pm.MaskGroup} mat '{mat?.Name}' mtd '{mat?.Mtd}' albedo '{mat?.Albedo}' "
-                        + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}'");
+                        + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}' refl '{mat?.Reflectance}' gloss '{mat?.Shininess}'");
                 }
         }
         bool onDs3Body = BakedSkin.OnDs3Body(character.Parts);

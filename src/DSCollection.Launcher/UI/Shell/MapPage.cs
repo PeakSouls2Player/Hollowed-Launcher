@@ -667,6 +667,7 @@ public partial class MapPage : Control
     static Control Legend()
     {
         var row = Ui.HBox(6);
+        // The key in the serif (not Cinzel capitals): in capitals the row was wider than the map and pushed the page past the window.
         row.AddChild(Ui.Label("TIER", "Caption"));
         row.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
         for (int t = TierStyle.Min; t <= TierStyle.Max; t++)
@@ -680,12 +681,12 @@ public partial class MapPage : Control
         }
         row.AddChild(Ui.Spacer());
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, new Color("ffad55")), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        row.AddChild(Ui.Label("bonfire lit", "Caption"));
+        row.AddChild(Ui.Label("bonfire lit", "DimLabel"));
         row.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        row.AddChild(Ui.Label("lord felled", "Caption"));
+        row.AddChild(Ui.Label("lord felled", "DimLabel"));
         row.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
-        row.AddChild(Ui.Label("dim = not reached", "Caption"));
+        row.AddChild(Ui.Label("dim = not reached", "DimLabel"));
         return row;
     }
 

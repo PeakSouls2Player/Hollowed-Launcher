@@ -364,9 +364,6 @@ dsr	ds2	dragon-arms-dsr	armor	Dragon Arms	1002000
 dsr	ds2	dragon-legs-dsr	armor	Dragon Legs	1003000	
 dsr	ds2	egg	armor	Egg	1010000	
 dsr	ds2	egg-final-stage	armor	Egg - Final Stage	1020000	
-dsr	ds2	ring.slumbering	ring	Slumbering Dragoncrest Ring	123	standard same: waits in the stash
-dsr	ds2	ring.ds3.skull-ring	ring	Skull Ring	202	standard same: waits in the stash
-dsr	ds2	ring.ds3.knight-slayer-s-ring	ring	Knight Slayer's Ring	203	standard same: waits in the stash
 dsr	ds2	magic-shield-spell	spell	Magic Shield	3300	
 dsr	ds2	hidden-body	spell	Hidden Body	3410	
 dsr	ds2	aural-decoy	spell	Aural Decoy	3520	
@@ -716,11 +713,6 @@ dsr	ds3	dragon-arms-dsr	armor	Dragon Arms	1002000
 dsr	ds3	dragon-legs-dsr	armor	Dragon Legs	1003000	
 dsr	ds3	egg	armor	Egg	1010000	
 dsr	ds3	egg-final-stage	armor	Egg - Final Stage	1020000	
-dsr	ds3	ring.dark-wood-grain	ring	Dark Wood Grain Ring	128	standard same: waits in the stash
-dsr	ds3	ring.stealth	ring	Obscuring Ring	124	standard merge: waits in the stash
-dsr	ds3	ring.ds1.rusted-iron-ring	ring	Rusted Iron Ring	125	standard same: waits in the stash
-dsr	ds3	ring.ds1.old-witch-s-ring	ring	Old Witch's Ring	137	standard same: waits in the stash
-dsr	ds3	ring.ds1.orange-charred-ring	ring	Orange Charred Ring	139	standard same: waits in the stash
 dsr	ds3	strong-magic-shield	spell	Strong Magic Shield	3310	
 dsr	ds3	hush	spell	Hush	3510	
 dsr	ds3	fall-control	spell	Fall Control	3540	
@@ -1434,34 +1426,6 @@ ds2	dsr	targrays-helm	armor	Targray's Helm	27950100
 ds2	dsr	targrays-armor	armor	Targray's Armor	27950101	
 ds2	dsr	targrays-manifers	armor	Targray's Manifers	27950102	
 ds2	dsr	targrays-leggings	armor	Targray's Leggings	27950103	
-ds2	dsr	ring.def.dark	ring	Dark Stoneplate Ring	40090000	standard merge: waits in the stash
-ds2	dsr	ring.stat.int	ring	Scholar Ring	40210000	standard merge: waits in the stash
-ds2	dsr	ring.stat.fth	ring	Priestess Ring	40220000	standard merge: waits in the stash
-ds2	dsr	ring.stat.str	ring	Knight's Ring	41010000	standard merge: waits in the stash
-ds2	dsr	ring.stat.dex	ring	Hunter's Ring	41020000	standard merge: waits in the stash
-ds2	dsr	ring.cast-speed	ring	Sage Ring	40330000	standard merge: waits in the stash
-ds2	dsr	ring.northern-ritual	ring	Northern Ritual Band	40340000	standard owned: waits in the stash
-ds2	dsr	ring.flynn	ring	Flynn's Ring	41100000	standard same: waits in the stash
-ds2	dsr	ring.clutch.dark	ring	Dark Clutch Ring	41070000	standard same: waits in the stash
-ds2	dsr	ring.ds2.stone-ring	ring	Stone Ring	40230000	standard native: waits in the stash
-ds2	dsr	ring.ds2.ring-of-binding	ring	Ring of Binding	40410000	standard native: waits in the stash
-ds2	dsr	ring.ds2.redeye-ring	ring	Redeye Ring	40430000	standard native: waits in the stash
-ds2	dsr	ring.ds2.gower-s-ring-of-protection	ring	Gower's Ring of Protection	40440000	standard native: waits in the stash
-ds2	dsr	ring.ds2.name-engraved-ring	ring	Name-engraved Ring	40450000	standard native: waits in the stash
-ds2	dsr	ring.ds2.old-sun-ring	ring	Old Sun Ring	40480000	standard native: waits in the stash
-ds2	dsr	ring.ds2.illusory-ring-of-a-conqueror	ring	Illusory Ring of a Conqueror	40500000	standard native: waits in the stash
-ds2	dsr	ring.ds2.ring-of-the-dead	ring	Ring of the Dead	40520000	standard native: waits in the stash
-ds2	dsr	ring.ds2.ring-of-thorns	ring	Ring of Thorns	40530000	standard native: waits in the stash
-ds2	dsr	ring.ds2.delicate-string	ring	Delicate String	40540000	standard native: waits in the stash
-ds2	dsr	ring.ds2.white-ring	ring	White Ring	40550000	standard native: waits in the stash
-ds2	dsr	ring.ds2.ring-of-whispers	ring	Ring of Whispers	40610000	standard native: waits in the stash
-ds2	dsr	ring.ds2.illusory-ring-of-the-exalted	ring	Illusory Ring of the Exalted	40620000	standard native: waits in the stash
-ds2	dsr	ring.ds2.simpleton-s-ring	ring	Simpleton's Ring	41000000	standard native: waits in the stash
-ds2	dsr	ring.ds2.baneful-bird-ring	ring	Baneful Bird Ring	41090000	standard native: waits in the stash
-ds2	dsr	ring.ds2.ring-of-the-embedded	ring	Ring of the Embedded	41110000	standard native: waits in the stash
-ds2	dsr	ring.ds2.ring-of-the-living	ring	Ring of the Living	41120000	standard native: waits in the stash
-ds2	dsr	ring.ds2.yorgh-s-ring	ring	Yorgh's Ring	41130000	standard native: waits in the stash
-ds2	dsr	ring.ds2.agape-ring	ring	Agape Ring	42000000	standard native: waits in the stash
 ds2	dsr	homing-soul-arrow	spell	Homing Soul Arrow	31050000	
 ds2	dsr	heavy-homing-soul-arrow	spell	Heavy Homing Soul Arrow	31060000	
 ds2	dsr	shockwave	spell	Shockwave	31110000	
@@ -1559,26 +1523,6 @@ ds2	dsr	infuse.mundane	goods	Hollow Gem	61150000	standard merge: waits in the st
 ds2	dsr	goods.ds2.simpleton-s-spice	goods	Simpleton's Spice	51010000	standard native: waits in the stash
 ds2	dsr	goods.ds2.skeptic-s-spice	goods	Skeptic's Spice	51020000	standard native: waits in the stash
 ds2	dsr	boss-soul.ds2.loyce-soul	goods	Loyce Soul	64600000	standard native: waits in the stash
-ds2	ds3	ring.northern-ritual	ring	Northern Ritual Band	40340000	standard owned: waits in the stash
-ds2	ds3	ring.ds2.stone-ring	ring	Stone Ring	40230000	standard native: waits in the stash
-ds2	ds3	ring.ds2.ring-of-binding	ring	Ring of Binding	40410000	standard native: waits in the stash
-ds2	ds3	ring.ds2.redeye-ring	ring	Redeye Ring	40430000	standard native: waits in the stash
-ds2	ds3	ring.ds2.gower-s-ring-of-protection	ring	Gower's Ring of Protection	40440000	standard native: waits in the stash
-ds2	ds3	ring.ds2.name-engraved-ring	ring	Name-engraved Ring	40450000	standard native: waits in the stash
-ds2	ds3	ring.ds2.old-sun-ring	ring	Old Sun Ring	40480000	standard native: waits in the stash
-ds2	ds3	ring.ds2.illusory-ring-of-a-conqueror	ring	Illusory Ring of a Conqueror	40500000	standard native: waits in the stash
-ds2	ds3	ring.ds2.ring-of-the-dead	ring	Ring of the Dead	40520000	standard native: waits in the stash
-ds2	ds3	ring.ds2.ring-of-thorns	ring	Ring of Thorns	40530000	standard native: waits in the stash
-ds2	ds3	ring.ds2.delicate-string	ring	Delicate String	40540000	standard native: waits in the stash
-ds2	ds3	ring.ds2.white-ring	ring	White Ring	40550000	standard native: waits in the stash
-ds2	ds3	ring.ds2.ring-of-whispers	ring	Ring of Whispers	40610000	standard native: waits in the stash
-ds2	ds3	ring.ds2.illusory-ring-of-the-exalted	ring	Illusory Ring of the Exalted	40620000	standard native: waits in the stash
-ds2	ds3	ring.ds2.simpleton-s-ring	ring	Simpleton's Ring	41000000	standard native: waits in the stash
-ds2	ds3	ring.ds2.baneful-bird-ring	ring	Baneful Bird Ring	41090000	standard native: waits in the stash
-ds2	ds3	ring.ds2.ring-of-the-embedded	ring	Ring of the Embedded	41110000	standard native: waits in the stash
-ds2	ds3	ring.ds2.ring-of-the-living	ring	Ring of the Living	41120000	standard native: waits in the stash
-ds2	ds3	ring.ds2.yorgh-s-ring	ring	Yorgh's Ring	41130000	standard native: waits in the stash
-ds2	ds3	ring.ds2.agape-ring	ring	Agape Ring	42000000	standard native: waits in the stash
 ds2	ds3	strong-magic-shield	spell	Strong Magic Shield	31210000	
 ds2	ds3	hush	spell	Hush	31230000	
 ds2	ds3	fall-control	spell	Fall Control	31240000	
@@ -2209,34 +2153,6 @@ ds3	dsr	karlas-pointed-hat	armor	Karla's Pointed Hat	99000000
 ds3	dsr	karlas-coat	armor	Karla's Coat	99001000	
 ds3	dsr	karlas-gloves	armor	Karla's Gloves	99002000	
 ds3	dsr	karlas-trousers	armor	Karla's Trousers	99003000	
-ds3	dsr	ring.estus	ring	Estus Ring	20700	standard native: waits in the stash
-ds3	dsr	ring.ashen-estus	ring	Ashen Estus Ring	20710	standard owned: waits in the stash
-ds3	dsr	ring.def.dark	ring	Dark Stoneplate Ring	20080	standard merge: waits in the stash
-ds3	dsr	ring.res.frost	ring	Chillbite Ring	21000	standard native: waits in the stash
-ds3	dsr	ring.stat.int	ring	Scholar Ring	20150	standard merge: waits in the stash
-ds3	dsr	ring.stat.fth	ring	Priestess Ring	20160	standard merge: waits in the stash
-ds3	dsr	ring.stat.str	ring	Knight's Ring	20460	standard merge: waits in the stash
-ds3	dsr	ring.stat.dex	ring	Hunter's Ring	20470	standard merge: waits in the stash
-ds3	dsr	ring.cast-speed	ring	Sage Ring	20280	standard merge: waits in the stash
-ds3	dsr	ring.flynn	ring	Flynn's Ring	20540	standard same: waits in the stash
-ds3	dsr	ring.clutch.dark	ring	Dark Clutch Ring	20520	standard same: waits in the stash
-ds3	dsr	ring.ds3.great-swamp-ring	ring	Great Swamp Ring	20240	standard same: waits in the stash
-ds3	dsr	ring.ds3.witch-s-ring	ring	Witch's Ring	20241	standard same: waits in the stash
-ds3	dsr	ring.ds3.untrue-white-ring	ring	Untrue White Ring	20440	standard native: waits in the stash
-ds3	dsr	ring.ds3.carthus-milkring	ring	Carthus Milkring	20450	standard same: waits in the stash
-ds3	dsr	ring.ds3.prisoner-s-chain	ring	Prisoner's Chain	20550	standard native: waits in the stash
-ds3	dsr	ring.ds3.untrue-dark-ring	ring	Untrue Dark Ring	20560	standard native: waits in the stash
-ds3	dsr	ring.ds3.farron-ring	ring	Farron Ring	20610	standard native: waits in the stash
-ds3	dsr	ring.ds3.aldrich-s-ruby	ring	Aldrich's Ruby	20620	standard native: waits in the stash
-ds3	dsr	ring.ds3.aldrich-s-sapphire	ring	Aldrich's Sapphire	20630	standard native: waits in the stash
-ds3	dsr	ring.ds3.lloyd-s-sword-ring	ring	Lloyd's Sword Ring	20660	standard native: waits in the stash
-ds3	dsr	ring.ds3.lloyd-s-shield-ring	ring	Lloyd's Shield Ring	20670	standard native: waits in the stash
-ds3	dsr	ring.ds3.horsehoof-ring	ring	Horsehoof Ring	20720	standard native: waits in the stash
-ds3	dsr	ring.ds3.carthus-bloodring	ring	Carthus Bloodring	20730	standard native: waits in the stash
-ds3	dsr	ring.ds3.reversal-ring	ring	Reversal Ring	20740	standard native: waits in the stash
-ds3	dsr	ring.ds3.pontiff-s-right-eye	ring	Pontiff's Right Eye	20750	standard native: waits in the stash
-ds3	dsr	ring.ds3.pontiff-s-left-eye	ring	Pontiff's Left Eye	20790	standard native: waits in the stash
-ds3	dsr	ring.ds3.dragonscale-ring	ring	Dragonscale Ring	20830	standard native: waits in the stash
 ds3	dsr	soul-greatsword	spell	Soul Greatsword	1374000	
 ds3	dsr	med-heal	spell	Med Heal	3501000	
 ds3	dsr	sacred-oath	spell	Sacred Oath	3563000	
@@ -2894,26 +2810,6 @@ ds3	ds2	karlas-pointed-hat	armor	Karla's Pointed Hat	99000000
 ds3	ds2	karlas-coat	armor	Karla's Coat	99001000	
 ds3	ds2	karlas-gloves	armor	Karla's Gloves	99002000	
 ds3	ds2	karlas-trousers	armor	Karla's Trousers	99003000	
-ds3	ds2	ring.estus	ring	Estus Ring	20700	standard native: waits in the stash
-ds3	ds2	ring.ashen-estus	ring	Ashen Estus Ring	20710	standard owned: waits in the stash
-ds3	ds2	ring.res.frost	ring	Chillbite Ring	21000	standard native: waits in the stash
-ds3	ds2	ring.slumbering	ring	Slumbering Dragoncrest Ring	20290	standard same: waits in the stash
-ds3	ds2	ring.ds3.skull-ring	ring	Skull Ring	20430	standard same: waits in the stash
-ds3	ds2	ring.ds3.untrue-white-ring	ring	Untrue White Ring	20440	standard native: waits in the stash
-ds3	ds2	ring.ds3.knight-slayer-s-ring	ring	Knight Slayer's Ring	20480	standard same: waits in the stash
-ds3	ds2	ring.ds3.prisoner-s-chain	ring	Prisoner's Chain	20550	standard native: waits in the stash
-ds3	ds2	ring.ds3.untrue-dark-ring	ring	Untrue Dark Ring	20560	standard native: waits in the stash
-ds3	ds2	ring.ds3.farron-ring	ring	Farron Ring	20610	standard native: waits in the stash
-ds3	ds2	ring.ds3.aldrich-s-ruby	ring	Aldrich's Ruby	20620	standard native: waits in the stash
-ds3	ds2	ring.ds3.aldrich-s-sapphire	ring	Aldrich's Sapphire	20630	standard native: waits in the stash
-ds3	ds2	ring.ds3.lloyd-s-sword-ring	ring	Lloyd's Sword Ring	20660	standard native: waits in the stash
-ds3	ds2	ring.ds3.lloyd-s-shield-ring	ring	Lloyd's Shield Ring	20670	standard native: waits in the stash
-ds3	ds2	ring.ds3.horsehoof-ring	ring	Horsehoof Ring	20720	standard native: waits in the stash
-ds3	ds2	ring.ds3.carthus-bloodring	ring	Carthus Bloodring	20730	standard native: waits in the stash
-ds3	ds2	ring.ds3.reversal-ring	ring	Reversal Ring	20740	standard native: waits in the stash
-ds3	ds2	ring.ds3.pontiff-s-right-eye	ring	Pontiff's Right Eye	20750	standard native: waits in the stash
-ds3	ds2	ring.ds3.pontiff-s-left-eye	ring	Pontiff's Left Eye	20790	standard native: waits in the stash
-ds3	ds2	ring.ds3.dragonscale-ring	ring	Dragonscale Ring	20830	standard native: waits in the stash
 ds3	ds2	magic-shield-spell	spell	Magic Shield	1330000	
 ds3	ds2	hidden-body	spell	Hidden Body	1341000	
 ds3	ds2	aural-decoy	spell	Aural Decoy	1356000	
