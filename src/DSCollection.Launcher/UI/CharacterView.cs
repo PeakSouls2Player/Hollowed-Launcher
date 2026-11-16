@@ -223,7 +223,8 @@ public partial class CharacterView : SubViewportContainer
         _hint = new Label
         {
             Text = "Drag to turn  ·  scroll to zoom  ·  double-click to reset",
-            ThemeTypeVariation = "Caption",
+            // A sentence in the serif, not Cinzel capitals: as a caption it ran wider than a narrow stage and over the page's own title.
+            ThemeTypeVariation = "DimLabel",
             HorizontalAlignment = HorizontalAlignment.Right,
             AnchorLeft = 0, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 0,
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = 12, OffsetBottom = 32,
