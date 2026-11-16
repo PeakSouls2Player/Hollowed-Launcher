@@ -17,6 +17,20 @@ public interface IPartTable
     /// <summary>The bare row of a slot: no model (or the bare model 0), but its masks pick the bare skin.</summary>
     ArmorModel? Bare(SlotKind slot);
     int? WeaponModel(int id);
+    /// <summary>What a weapon row is held as (sword, shield, greatshield, catalyst, bow), for its grip. Unknown when the table cannot tell.</summary>
+    HeldKind WeaponKind(int id) => HeldKind.Unknown;
+
+    /// <summary>
+    /// The kind from a weapon row's own fields, the same in DS3 and DSR: weaponCategory 12 a shield (wepmotionCategory 47
+    /// its greatshield stance), 8 a catalyst (staff, chime, talisman, flame), 10 and 11 a bow or crossbow.
+    /// </summary>
+    public static HeldKind Kind(int weaponCategory, int motion) => weaponCategory switch
+    {
+        12 => motion == 47 ? HeldKind.Greatshield : HeldKind.Shield,
+        8 => HeldKind.Catalyst,
+        10 or 11 => HeldKind.Bow,
+        _ => HeldKind.Weapon,
+    };
 }
 
 /// <summary>
@@ -27,6 +41,7 @@ public sealed class Ds3ModelTable : IPartTable
 {
     readonly Dictionary<int, ArmorModel> _armor = new();
     readonly Dictionary<int, int> _weapons = new();
+    readonly Dictionary<int, HeldKind> _kinds = new();
 
     public string Regulation { get; }
     public string Source => Path.GetFileName(Regulation);
@@ -60,7 +75,11 @@ public sealed class Ds3ModelTable : IPartTable
             _armor.TryAdd(row.ID, new ArmorModel(row.ID, s, Int("equipModelId"), Int("equipModelGender"), hidden));
         }
         foreach (var row in Load("EquipParamWeapon").Rows)
+        {
             if (row["equipModelId"] is { } c) _weapons.TryAdd(row.ID, Convert.ToInt32(c.Value));
+            if (row["weaponCategory"] is { } cat && row["wepmotionCategory"] is { } motion)
+                _kinds.TryAdd(row.ID, IPartTable.Kind(Convert.ToInt32(cat.Value), Convert.ToInt32(motion.Value)));
+        }
         // The creator's slider ranges, for shaping faces (FaceGenControls). Optional.
         if (reg.Files.FirstOrDefault(f => f.Name.EndsWith("FaceRangeParam.param", StringComparison.OrdinalIgnoreCase)) is { } range)
             FaceRanges = FaceGenControls.ReadRanges(range.Bytes.ToArray());
@@ -90,6 +109,13 @@ public sealed class Ds3ModelTable : IPartTable
         foreach (int row in new[] { id, id - id % 100, id - id % 10000 })
             if (_weapons.TryGetValue(row, out int m)) return m;
         return null;
+    }
+
+    public HeldKind WeaponKind(int id)
+    {
+        foreach (int row in new[] { id, id - id % 100, id - id % 10000 })
+            if (_kinds.TryGetValue(row, out var k)) return k;
+        return HeldKind.Unknown;
     }
 }
 
@@ -177,7 +203,7 @@ public sealed class Ds3CharacterAssembler
     {
         IReadOnlyList<string> bodyParts = look?.Parts ?? (look != null ? [look.Body, .. look.HeadParts()] : BodyParts);
         bool female = look?.Female == true;
-        pose ??= RestPose;
+        pose = Holding(pose ?? RestPose, rightWeapon, leftWeapon);
         var skeleton = _skeleton.Value;
         // An empty hand keeps the clip's own hand; one holding a weapon turns to its grip (PoseHands).
         deltas ??= skeleton != null ? pose.ForHands(Holds(rightWeapon), Holds(leftWeapon)).Solve(skeleton) : new Dictionary<string, Matrix4x4>();
@@ -193,6 +219,11 @@ public sealed class Ds3CharacterAssembler
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups).Concat(alsoHidden ?? []));
         var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h, female) : null;
         if (helm != null) UncoverFace(hidden, armor, helm, bodyParts);
+        // The same for a chest piece that leaves skin bare where its row hides it (DS3's Desert Pyromancer Garb, a short
+        // top whose row hides the whole torso: the midriff drew as a see-through gap). DS3's own rows only.
+        if (_table is Ds3ModelTable && armor.FirstOrDefault(a => a.Slot == SlotKind.Chest && a.ModelId != 0) is { } chestRow
+            && Gendered("BD", chestRow.ModelId, female) is { } chestPart)
+            Uncover(hidden, armor, SlotKind.Chest, chestPart, bodyParts.Where(b => b.StartsWith("FC", StringComparison.OrdinalIgnoreCase)).ToList());
 
         var parts = new List<PlacedPart>();
         var shape = FaceShape(look);
@@ -251,6 +282,10 @@ public sealed class Ds3CharacterAssembler
             if (_table.WeaponModel(wid) is not int modelId) { notes.Add($"{role}: weapon row {wid} has no model id"); continue; }
             var model = LoadPart($"WP_A_{modelId:D4}");
             if (model == null) { notes.Add($"{role}: no parts file WP_A_{modelId:D4}"); continue; }
+            // Another game's tables (DSR's GearPort ports): a malformed port is left to the caller's fallback, DS3's own model fitted.
+            if (_table is not Ds3ModelTable && model.IsMalformedHeldItem) { notes.Add($"{role}: WP_A_{modelId:D4} is malformed (reaches {model.Reach():0.0} m from the grip)"); continue; }
+            // Drawn, but offered to the caller's fallback (DS3's own model, when it has one).
+            if (_table is DsrModelTable dsr && dsr.IsConverted(wid)) notes.Add($"{role}: WP_A_{modelId:D4} is GearPort's conversion of Dark Souls III's model");
             var at = skeleton?[bone] is { } bind ? bind * (deltas.TryGetValue(bone, out var d) ? d : Matrix4x4.Identity) : Matrix4x4.Identity;
             // The bind skeleton's hands are open and turned for a T-pose; the pose says how the weapon is really held.
             if (pose.Grips.TryGetValue(bone, out var grip))
@@ -258,11 +293,17 @@ public sealed class Ds3CharacterAssembler
                 grip.Translation = at.Translation;
                 at = grip;
             }
+            // A long weapon held forward and down rests its tip on the ground rather than running through it.
+            at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);
         }
         // Ported armour's own bare skin only where the character's skin is not shown (BakedSkin).
         return new AssembledCharacter(BakedSkin.Trim(parts), notes, WithFaceMap(look));
     }
+
+    /// <summary><paramref name="pose"/> holding these weapon rows the way their kinds are held (<see cref="Pose.Holding"/>).</summary>
+    public Pose Holding(Pose pose, int? rightWeapon, int? leftWeapon) => pose.Holding(
+        rightWeapon is int r ? _table.WeaponKind(r) : HeldKind.Unknown, leftWeapon is int l ? _table.WeaponKind(l) : HeldKind.Unknown);
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> _faceMaps = new();
 
@@ -299,11 +340,18 @@ public sealed class Ds3CharacterAssembler
     /// hole or a hat floating over nothing. A mask group counts as covered when most of its points, looking straight
     /// out from the skin, hit the helmet within a hand's width. Hair stays hidden: it pokes through helmets.
     /// </summary>
-    void UncoverFace(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, PartModel helm, IReadOnlyList<string> bodyParts)
+    void UncoverFace(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, PartModel helm, IReadOnlyList<string> bodyParts) =>
+        Uncover(hidden, armor, SlotKind.Head, helm, bodyParts);
+
+    /// <summary>
+    /// Shows again the body skin that only <paramref name="slot"/>'s row hides but that its part does not cover (see
+    /// <see cref="UncoverFace"/>).
+    /// </summary>
+    void Uncover(HashSet<int> hidden, IReadOnlyList<ArmorModel> armor, SlotKind slot, PartModel piece, IReadOnlyList<string> bodyParts)
     {
-        var byHead = armor.Where(a => a.Slot == SlotKind.Head).SelectMany(a => a.HiddenGroups)
-            .Except(armor.Where(a => a.Slot != SlotKind.Head).SelectMany(a => a.HiddenGroups)).ToHashSet();
-        var cover = new HelmCover(helm);
+        var byHead = armor.Where(a => a.Slot == slot).SelectMany(a => a.HiddenGroups)
+            .Except(armor.Where(a => a.Slot != slot).SelectMany(a => a.HiddenGroups)).ToHashSet();
+        var cover = new HelmCover(piece);
         if (byHead.Count == 0 || cover.IsEmpty) return;
         var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
         foreach (var name in bodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
@@ -360,7 +408,9 @@ public sealed class Ds3CharacterAssembler
         foreach (var (k, v) in _sysTex.Value)
             if (k.StartsWith("chainmail", StringComparison.OrdinalIgnoreCase) || k.StartsWith("holeblack", StringComparison.OrdinalIgnoreCase))
                 extra.TryAdd(k, v);
-        try { return PartModel.ReadPartsbnd(path, extra); }
+        // Rigid meshes (no bone weights) keep their vertices in their node's space, as in map pieces: DS3's Dagger sits
+        // 0.89 m down its root node, DSR's Greatsword of Artorias on a node turned a quarter round.
+        try { return PartModel.ReadPartsbnd(path, extra, rigidInModelSpace: true, rigidBoneInNormalW: true); }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or NotSupportedException or IndexOutOfRangeException) { return null; }
     });
 

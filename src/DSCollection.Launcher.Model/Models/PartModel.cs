@@ -60,13 +60,33 @@ public sealed class PartModel
 
     static readonly Regex MaskTag = new(@"#(\d\d)#", RegexOptions.Compiled);
 
+    /// <summary>The farthest any vertex lies from the part's origin, in metres.</summary>
+    public float Reach()
+    {
+        float far = 0;
+        foreach (var m in Meshes)
+            for (int i = 0; i + 2 < m.Positions.Length; i += 3)
+                far = MathF.Max(far, MathF.Sqrt(m.Positions[i] * m.Positions[i] + m.Positions[i + 1] * m.Positions[i + 1] + m.Positions[i + 2] * m.Positions[i + 2]));
+        return far;
+    }
+
+    /// <summary>
+    /// A held item no one could hold: some of it lies more than 4 m from the grip (the longest weapons reach about 3).
+    /// GearPort's DS2 ports of the Giant Door Shield and the Old Wolf Curved Sword lost their source nodes' offsets and
+    /// scale, so they drew metres away from the hand.
+    /// </summary>
+    public bool IsMalformedHeldItem => Reach() > 4f;
+
     /// <summary>
     /// Reads a .partsbnd.dcx. Only the full-detail face set (LOD 0, no motion blur) of each mesh is kept.
     /// A material named "#NN#..." belongs to mask group NN: EquipParamProtector's MaskNN hides it.
     /// </summary>
     /// <param name="rigidInModelSpace">Map objects: rigid meshes (no bone weights) store their vertices in their node's
     /// space; place them by the node's bind transform (DS3's bonfire sword sits on its own node, and drew buried in the ash).</param>
-    public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null, bool rigidInModelSpace = false)
+    /// <param name="rigidBoneInNormalW">Character parts (weapons, armour): DS3 keeps each rigid vertex's own node in its
+    /// normal's W (Astora's Straight Sword: the guard's rivets on nodes scaled to 4.5%, drawn full size as a disc).</param>
+    public static PartModel ReadPartsbnd(string path, IReadOnlyDictionary<string, byte[]>? extraTextures = null, bool rigidInModelSpace = false,
+        bool rigidBoneInNormalW = false)
     {
         var bnd = ReadBinder(path);
         var flverFile = FlverOf(bnd) ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no .flver");
@@ -76,7 +96,7 @@ public sealed class PartModel
                 textures.TryAdd(t.Name.ToLowerInvariant(), t.Bytes);
         if (extraTextures != null)
             foreach (var (k, v) in extraTextures) textures.TryAdd(k, v);
-        return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures, rigidInModelSpace);
+        return FromFlver(Path.GetFileName(path).Split('.')[0], FLVER2.Read(flverFile.Bytes), textures, rigidInModelSpace, rigidBoneInNormalW);
     }
 
     /// <summary>A binder file: BND3 (DSR) or BND4 (DS2, DS3), compressed or not.</summary>
@@ -86,7 +106,8 @@ public sealed class PartModel
     internal static BinderFile? FlverOf(IBinder bnd) => bnd.Files.FirstOrDefault(f =>
         f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase) || f.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
 
-    public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures, bool rigidInModelSpace = false)
+    public static PartModel FromFlver(string name, FLVER2 flver, IReadOnlyDictionary<string, byte[]> textures, bool rigidInModelSpace = false,
+        bool rigidBoneInNormalW = false)
     {
         var nodeWorld = new Matrix4x4?[flver.Nodes.Count];
         Matrix4x4 NodeWorld(int i)
@@ -140,15 +161,23 @@ public sealed class PartModel
                 var v = mesh.Vertices[i];
                 var p = v.Position;
                 var no = v.Normal;
+                var nodeTurn = (Matrix4x4?)null;
+                int rigidNode = -1;
                 if (rigidInModelSpace && !mesh.UseBoneWeights)
                 {
                     int b = v.BoneIndices[0];
-                    int node = mesh.BoneIndices.Count > 0 && b >= 0 && b < mesh.BoneIndices.Count ? mesh.BoneIndices[b] : mesh.NodeIndex;
+                    // DS3 (FLVER 0x20013 on) keeps a rigid vertex's bone in its normal's W; DS1's 127 there means nothing.
+                    bool inW = rigidBoneInNormalW && flver.Header.Version >= 0x20013 && v.NormalWs.Count > 0 && v.NormalW >= 0;
+                    if (inW) b = v.NormalW;
+                    int node = mesh.BoneIndices.Count > 0 ? (b >= 0 && b < mesh.BoneIndices.Count ? mesh.BoneIndices[b] : mesh.NodeIndex)
+                        : inW && b < flver.Nodes.Count ? b : mesh.NodeIndex;
                     if (node >= 0 && node < flver.Nodes.Count)
                     {
                         var m = NodeWorld(node);
                         p = Vector3.Transform(p, m);
                         no = Vector3.Normalize(Vector3.TransformNormal(no, m));
+                        nodeTurn = m;
+                        rigidNode = node;
                     }
                 }
                 pos[i * 3] = -p.X; pos[i * 3 + 1] = p.Y; pos[i * 3 + 2] = p.Z;
@@ -165,7 +194,9 @@ public sealed class PartModel
                 {
                     // Mirroring X flips the handedness of the tangent frame, so the bitangent sign flips too.
                     var t = v.Tangents[0];
-                    tan[i * 4] = -t.X; tan[i * 4 + 1] = t.Y; tan[i * 4 + 2] = t.Z; tan[i * 4 + 3] = -t.W;
+                    var td = new Vector3(t.X, t.Y, t.Z);
+                    if (nodeTurn is { } nt && td.LengthSquared() > 0) td = Vector3.Normalize(Vector3.TransformNormal(td, nt));
+                    tan[i * 4] = -td.X; tan[i * 4 + 1] = td.Y; tan[i * 4 + 2] = td.Z; tan[i * 4 + 3] = -t.W;
                 }
                 float wsum = 0;
                 for (int k = 0; k < 4; k++)
@@ -179,7 +210,10 @@ public sealed class PartModel
                 }
                 if (wsum <= 0)
                 {
-                    bones[i * 4] = mesh.NodeIndex >= 0 && mesh.NodeIndex < flver.Nodes.Count ? mesh.NodeIndex : -1;
+                    // A rigid vertex rides on the node it was placed by (a weapon's or armor piece's own bone).
+                    int own = rigidNode >= 0 ? rigidNode : mesh.NodeIndex;
+                    bones[i * 4] = own >= 0 && own < flver.Nodes.Count ? own : -1;
+                    for (int k = 1; k < 4; k++) { bones[i * 4 + k] = -1; weights[i * 4 + k] = 0; }
                     weights[i * 4] = 1;
                 }
                 else if (Math.Abs(wsum - 1) > 1e-3f)
@@ -329,6 +363,23 @@ public sealed class PartModel
         {
             string key = Path.GetFileNameWithoutExtension((t.Path ?? "").Replace('\\', '/')).ToLowerInvariant();
             if (key.EndsWith(suffix) && textures.ContainsKey(key)) return key;
+        }
+        // GearPort's DSR ports of DS3 weapons keep the source's texture paths (wp_a_3116_longspear, _longspear_n) but
+        // pack the textures under the part's own name (wp_a_3116, _n, _s): the path with its last name segment dropped.
+        foreach (var t in m.Textures)
+        {
+            if (string.IsNullOrEmpty(t.Path)) continue;
+            bool wanted = t.ParamName.Contains(paramA, StringComparison.OrdinalIgnoreCase) || t.ParamName.Contains(paramB, StringComparison.OrdinalIgnoreCase);
+            if (!wanted) continue;
+            string key = Path.GetFileNameWithoutExtension(t.Path.Replace('\\', '/')).ToLowerInvariant();
+            string tail = "";
+            foreach (var s in new[] { "_n", "_s", "_r", "_em", "_e", "_a", "_d" })
+                if (key.EndsWith(s, StringComparison.Ordinal)) { tail = s; key = key[..^s.Length]; break; }
+            int cut = key.LastIndexOf('_');
+            if (cut <= 0) continue;
+            string shorter = key[..cut];
+            foreach (var candidate in new[] { shorter + tail, tail.Length == 0 ? shorter + "_a" : shorter + tail })
+                if (textures.ContainsKey(candidate)) return candidate;
         }
         return null;
     }

@@ -146,6 +146,15 @@ public sealed partial class PartMeshes
         return (custom, skin, hair, eye, cutout, veil);
     }
 
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _portAlpha = new();
+
+    /// <summary>
+    /// A DS2 diffuse under a DS3 cut-out material whose alpha is DS2's own data, not a mask (<see cref="AlbedoAlpha.IsPortData"/>):
+    /// drawn solid. Cut, Bonfire Collection's Smelter Sword and Puzzling Stone Sword ports were dark specks.
+    /// </summary>
+    bool PortAlpha(PartModel model, string albedo, string mtd) => _portAlpha.GetOrAdd(model.Name + "/" + albedo,
+        _ => AlbedoAlpha.IsPortData(mtd, albedo, model.Textures.TryGetValue(albedo, out var dds) ? dds : null));
+
     /// <summary>DSR's hair materials (Ps_Hair[D], Ps_Hair[DS]_Alp): a grey albedo the game tints with the save's hair colour.</summary>
     static bool IsDsrHair(string mtd) => mtd.Contains("Ps_Hair[", StringComparison.OrdinalIgnoreCase);
 
@@ -171,6 +180,7 @@ public sealed partial class PartMeshes
                 var info = m.Material < model.Materials.Count ? model.Materials[m.Material] : null;
                 if (info == null) continue;
                 var (custom, skin, hair, eye, cutout, veil) = KindsOf(info.Mtd ?? "");
+                if (cutout && info.Albedo is string pa && PortAlpha(model, pa, info.Mtd ?? "")) cutout = false;
                 if (info.Albedo is string a)
                 {
                     bool keep = eye && custom || cutout || veil;
@@ -251,6 +261,7 @@ public sealed partial class PartMeshes
         };
         string mtd = info?.Mtd ?? "";
         var (custom, skin, hair, eye, cutout, veil) = KindsOf(mtd);
+        if (cutout && info?.Albedo is string pa && PortAlpha(model, pa, mtd)) cutout = false;
         // Bare skin baked into ported armour (BakedSkin): drawn as DS3 draws its own skin, the texture's luminance as grey
         // detail times the save's colour calibrated on that grey's mean, so what is left of it meets the face and body as one skin.
         float? bakedGrey = !custom && !hair && !eye && info?.Albedo is string baked && BakedSkin.IsAlbedo(baked)

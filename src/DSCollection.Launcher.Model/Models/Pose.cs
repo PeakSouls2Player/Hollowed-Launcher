@@ -12,6 +12,9 @@ public sealed record BoneTurn(string Bone, Vector3 Axis, float Degrees);
 /// </summary>
 public sealed record BoneAim(string Bone, string Toward, Vector3 Direction, string? Side = null, Vector3 SideDirection = default);
 
+/// <summary>What a hand holds, for its grip (<see cref="Pose.Holding"/>). Unknown: the pose's own grips.</summary>
+public enum HeldKind { Unknown, Weapon, Shield, Greatshield, Catalyst, Bow }
+
 /// <summary>A helper bone (twist, shoulder, knee) that takes <paramref name="Weight"/> of the turn its sibling <paramref name="Leader"/> makes.</summary>
 public sealed record BoneFollow(string Bone, string Leader, float Weight = 1f);
 
@@ -67,6 +70,94 @@ public sealed class Pose
         Oriented = oriented ?? new Dictionary<string, Quaternion>();
         Aims = aims ?? [];
         Follows = follows ?? [];
+    }
+
+    /// <summary>
+    /// This pose holding these kinds of items: <see cref="Grips"/>' left-hand grip is a shield's (strapped to the forearm,
+    /// face out). A sword, staff, chime, flame or bow in the left hand is held as the right hand holds its weapon, mirrored;
+    /// before, a staff lay across the body and a sword stuck out at an angle. A greatshield (DS3's own greatshield stance:
+    /// wepmotionCategory 47, modelled standing along its Y) stands upright on the forearm. Poses whose hands follow
+    /// the grips (<see cref="HandsFollowGrips"/>) close the fist the new way too. Unknown keeps the pose's own grips.
+    /// </summary>
+    public Pose Holding(HeldKind right, HeldKind left)
+    {
+        if (left == HeldKind.Unknown || !Grips.TryGetValue("R_Weapon", out var rightGrip)) return this;
+        // The pose's own shield grip, kept under L_Shield once replaced, so holding again starts from it.
+        if (!Grips.TryGetValue(ShieldGrip, out var shield) && !Grips.TryGetValue("L_Weapon", out shield)) return this;
+        var wanted = left switch
+        {
+            HeldKind.Weapon or HeldKind.Catalyst or HeldKind.Bow => Mirrored(rightGrip),
+            HeldKind.Greatshield => Upright(shield),
+            _ => shield,
+        };
+        if (Grips.TryGetValue("L_Weapon", out var now) && now == wanted) return this;
+        var grips = new Dictionary<string, Matrix4x4>(Grips) { ["L_Weapon"] = wanted, [ShieldGrip] = shield };
+        return new Pose(Name, Turns, grips, Placed, Oriented, Aims, Follows)
+        {
+            Shift = Shift, HidesWeapons = HidesWeapons, HandsFollowGrips = HandsFollowGrips,
+        };
+    }
+
+    /// <summary>
+    /// A held item's placement (<paramref name="at"/>, model space to character space) tilted up about the hand just enough
+    /// that no point of it goes below <paramref name="floor"/>: a halberd, scythe or long spear held forward and down rests its
+    /// tip on the ground in front instead of running through the floor. Items that already clear it are left as they are.
+    /// </summary>
+    public static Matrix4x4 RestOnFloor(Matrix4x4 at, PartModel model, float floor = 0.01f)
+    {
+        var points = new List<Vector3>();
+        foreach (var m in model.Meshes)
+        {
+            int step = Math.Max(1, m.VertexCount / 400);
+            for (int v = 0; v < m.VertexCount; v += step) points.Add(new Vector3(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]));
+        }
+        if (points.Count == 0) return at;
+        var hand = at.Translation;
+        var turn = at;
+        turn.Translation = Vector3.Zero;
+        float Lowest(Matrix4x4 t)
+        {
+            float low = float.MaxValue;
+            foreach (var p in points) low = MathF.Min(low, Vector3.Transform(p, t).Y);
+            return low + hand.Y;
+        }
+        if (Lowest(turn) >= floor || hand.Y <= floor) return at;
+        // Lift toward level: about the line square to both the blade (the item's -Y) and straight up.
+        var blade = -new Vector3(turn.M21, turn.M22, turn.M23);
+        var axis = Vector3.Cross(blade, Vector3.UnitY);
+        axis = axis.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(axis);
+        Matrix4x4 Tilted(float radians) => turn * Matrix4x4.CreateFromAxisAngle(axis, radians);
+        float lo = 0, hi = MathF.PI * 0.45f;
+        if (Lowest(Tilted(hi)) < floor) return at;   // cannot clear it by tilting: leave the grip as it is
+        for (int i = 0; i < 18; i++)
+        {
+            float mid = (lo + hi) / 2;
+            if (Lowest(Tilted(mid)) >= floor) hi = mid; else lo = mid;
+        }
+        var lifted = Tilted(hi);
+        lifted.Translation = hand;
+        return lifted;
+    }
+
+    /// <summary>Not a bone: the left hand's shield grip, kept in <see cref="Grips"/> by <see cref="Holding"/>.</summary>
+    const string ShieldGrip = "L_Shield";
+
+    /// <summary>A right-hand grip as the left hand holds the same item: the item's axes mirrored across the body (X), kept a rotation.</summary>
+    static Matrix4x4 Mirrored(Matrix4x4 grip)
+    {
+        static Vector3 M(Vector3 v) => new(-v.X, v.Y, v.Z);
+        var y = M(new Vector3(grip.M21, grip.M22, grip.M23));
+        var z = M(new Vector3(grip.M31, grip.M32, grip.M33));
+        return Grip(Axis.Y, y, Axis.Z, z);
+    }
+
+    /// <summary>The shield grip turned a quarter round about the shield's face, so a greatshield's long Y axis stands up.</summary>
+    static Matrix4x4 Upright(Matrix4x4 shield)
+    {
+        var x = new Vector3(shield.M11, shield.M12, shield.M13);
+        var z = new Vector3(shield.M31, shield.M32, shield.M33);
+        // Its Y where the shield's X pointed (up and leaning back), its face where it was.
+        return Grip(Axis.Z, z, Axis.Y, x);
     }
 
     /// <summary>

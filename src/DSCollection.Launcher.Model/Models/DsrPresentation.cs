@@ -47,8 +47,14 @@ public sealed class DsrModelTable : IPartTable
                 && int.TryParse(r.GetValueOrDefault("dsrModel"), out int model) && int.TryParse(r.GetValueOrDefault("slot"), out int slot))
                 _armorMap[id] = (dsr, model, (SlotKind)Math.Clamp(slot + (int)SlotKind.Head, (int)SlotKind.Head, (int)SlotKind.Legs));
         foreach (var r in Tsv(Path.Combine(gearPortDsr, "weapons.tsv")))
-            if (int.TryParse(r.GetValueOrDefault("ds3Id"), out int id) && int.TryParse(r.GetValueOrDefault("dsrModel"), out int model))
-                _weaponModels[id] = model;
+        {
+            if (!int.TryParse(r.GetValueOrDefault("ds3Id"), out int id)) continue;
+            if (int.TryParse(r.GetValueOrDefault("dsrModel"), out int model)) _weaponModels[id] = model;
+            if (!r.GetValueOrDefault("how", "").StartsWith("same", StringComparison.OrdinalIgnoreCase)) _converted.Add(id);
+            // The DS3 row's own category and stance, as GearPort read them.
+            if (int.TryParse(r.GetValueOrDefault("ds3Cat"), out int cat) && int.TryParse(r.GetValueOrDefault("ds3Motion"), out int motion))
+                _kinds[id] = IPartTable.Kind(cat, motion);
+        }
     }
 
     public ArmorModel? Armor(int ds3Id)
@@ -67,6 +73,15 @@ public sealed class DsrModelTable : IPartTable
         SlotKind.Legs => _dsrArmor.GetValueOrDefault(903000),
         _ => null,
     };
+
+    readonly Dictionary<int, HeldKind> _kinds = new();
+    readonly HashSet<int> _converted = new();
+
+    /// <summary>The weapon's DSR model is GearPort's re-encoding of DS3's own (see <see cref="Ds2GearMap.IsConverted"/>).</summary>
+    public bool IsConverted(int ds3Id) => _converted.Contains(ds3Id) || _converted.Contains(ds3Id / 10000 * 10000);
+
+    public HeldKind WeaponKind(int ds3Id) =>
+        _kinds.TryGetValue(ds3Id, out var k) || _kinds.TryGetValue(ds3Id / 10000 * 10000, out k) ? k : HeldKind.Unknown;
 
     public int? WeaponModel(int ds3Id) =>
         _weaponModels.TryGetValue(ds3Id, out int m) || _weaponModels.TryGetValue(ds3Id / 10000 * 10000, out m) ? m : null;
