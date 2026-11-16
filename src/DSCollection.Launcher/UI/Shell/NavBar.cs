@@ -294,7 +294,7 @@ public partial class NavBar : Control
         _who.MouseFilter = _whoSub.MouseFilter = MouseFilterEnum.Ignore;
         chip.AddChild(who);
         // The face in a small frame, as the games frame a portrait: dark ground, a thin bronze line.
-        _portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(44, 44), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(50, 50), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         var frame = LauncherTheme.Box(new Color(0.05f, 0.042f, 0.035f, 0.95f), new Color(LauncherTheme.Accent, 0.55f), 1, 2, 0);
         frame.SetContentMarginAll(2);
         _portraitFrame.AddThemeStyleboxOverride("panel", frame);
