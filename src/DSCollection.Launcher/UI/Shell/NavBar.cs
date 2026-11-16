@@ -387,6 +387,8 @@ public partial class NavBar : Control
         _mark.MouseDefaultCursorShape = on ? CursorShape.Arrow : CursorShape.PointingHand;
         _mark.TooltipText = on ? $"{gameName} is running behind this, live: it is never paused. F1, Esc or B goes back to it." : MarkTip;
         _backSlot.Visible = on && _backSlot.GetChildCount() > 0;
+        // Over a game the bar also carries Photo mode and Back to game: the profile keeps its face and name, the level line goes.
+        _whoSub.Visible = !on;
         _exit.Visible = _exitRule.Visible = !on;
         // Over a game the shade is a little deeper: the game behind is busier than Home.
         _barStyle.ModulateColor = new Color(1, 1, 1, on ? 1 : OutOfGameShade);
