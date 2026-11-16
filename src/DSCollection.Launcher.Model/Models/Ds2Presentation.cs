@@ -96,7 +96,8 @@ public sealed class Ds2CharacterAssembler
     {
         _modelDirs = modelDirs;
         _map = map;
-        _skeleton = new(() => Find("chr", "c0001.bnd") is { } p ? Skeleton.ReadChrbnd(p) : null);
+        // The game's file, else the launcher's own copy (data\ref\skeletons\ds2-c0001.tsv): never an unposed figure.
+        _skeleton = new(() => Find("chr", "c0001.bnd") is { } p ? Skeleton.ReadChrbnd(p) : Skeleton.Embedded("ds2-c0001"));
         _common = new(ReadCommon);
     }
 

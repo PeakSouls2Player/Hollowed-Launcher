@@ -26,6 +26,7 @@
   <!-- Poses sampled from the games' own animations (see Pose.FromTable). -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\data\ref\poses\*.tsv" LogicalName="poses.%(Filename).tsv" />
+    <EmbeddedResource Include="..\..\data\ref\skeletons\*.tsv" LogicalName="skeletons.%(Filename).tsv" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Concentus" Version="2.2.2" />

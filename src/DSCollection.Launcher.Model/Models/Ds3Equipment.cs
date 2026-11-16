@@ -151,7 +151,14 @@ public sealed class Ds3CharacterAssembler
         _dataDirs = dataDirs;
         _table = table;
         _skeletonFile = skeletonFile;
-        _skeleton = new(() => Find("chr", _skeletonFile) is { } p ? Skeleton.ReadChrbnd(p) : null);
+        _skeleton = new(() =>
+        {
+            if (Find("chr", _skeletonFile) is { } p) return Skeleton.ReadChrbnd(p);
+            // The game's own file missing (an unpack cleaned up): the skeleton shipped with the launcher, so figures are still
+            // posed. Without one every figure drew in its bind pose (arms held out) on Home and the Character page.
+            MissingSkeleton = $"chr\\{_skeletonFile} not found: the launcher's own copy of the skeleton is used";
+            return FallbackSkeleton is { } name ? Skeleton.Embedded(name) : null;
+        });
         _commonBody = new(ReadCommonBody);
         _sysTex = new(() => ReadTpfs("other", "systex.tpf.dcx"));
         _mtds = new(ReadMtdList);
@@ -181,6 +188,12 @@ public sealed class Ds3CharacterAssembler
     public DsrFaceGen? DsrFace { get; init; }
 
     public IPartTable Table => _table;
+
+    /// <summary>The launcher's own copy of this body's skeleton (Skeleton.Embedded), used when the game's file is missing.</summary>
+    public string? FallbackSkeleton { get; init; }
+
+    /// <summary>Set when the game's skeleton file was missing (a note for the stage's status line); null otherwise.</summary>
+    public string? MissingSkeleton { get; private set; }
 
     /// <summary>Draw model 0 of a slot (DSR's bare body parts BD_M_0000 and so on) instead of nothing.</summary>
     public bool DrawModelZero { get; set; }
@@ -278,7 +291,8 @@ public sealed class Ds3CharacterAssembler
             Add(a.Slot.ToString(), model, Matrix4x4.Identity);
         }
 
-        if (skeleton == null && (rightWeapon ?? leftWeapon) != null) notes.Add("chr\\c0000.chrbnd.dcx not found: weapons are placed at the origin");
+        if (MissingSkeleton != null) notes.Add(MissingSkeleton);
+        if (skeleton == null) notes.Add($"chr\\{_skeletonFile} not found and no built-in skeleton: drawn unposed");
         if (pose.HidesWeapons) rightWeapon = leftWeapon = null;
         foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
         {
