@@ -162,8 +162,8 @@ public partial class BonfiresPage : Control
 
         var chips = Ui.HBox(6);
         var chipGroup = new ButtonGroup();
-        _chipLit = Chip("KINDLED", chipGroup, true);
-        _chipAll = Chip("ALL BONFIRES", chipGroup, false);
+        _chipLit = Chip("Kindled", chipGroup, true);
+        _chipAll = Chip("All bonfires", chipGroup, false);
         chips.AddChild(_chipLit);
         chips.AddChild(_chipAll);
         col.AddChild(chips);
@@ -181,16 +181,7 @@ public partial class BonfiresPage : Control
     Button Chip(string text, ButtonGroup group, bool litOnly)
     {
         var chip = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _litOnly == litOnly, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None };
-        chip.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        chip.AddThemeFontSizeOverride("font_size", 11);
-        chip.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
-        chip.AddThemeColorOverride("font_hover_color", LauncherTheme.Text);
-        chip.AddThemeColorOverride("font_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeColorOverride("font_hover_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.Border, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.04f), LauncherTheme.AccentDim, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("pressed", LauncherTheme.Box(new Color(0.2f, 0.15f, 0.08f, 0.85f), LauncherTheme.Accent, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover_pressed", LauncherTheme.Box(new Color(0.24f, 0.17f, 0.09f, 0.9f), LauncherTheme.Accent, 1, 10, 7));
+        ViewSwitch.StyleChip(chip);
         chip.Pressed += () => SetLitOnly(litOnly);
         return chip;
     }
@@ -542,7 +533,7 @@ public partial class BonfiresPage : Control
         text.AddChild(_showNote);
         facts.AddChild(text);
 
-        _travel = new Button { Text = "TRAVEL", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(240, 60), SizeFlagsVertical = SizeFlags.ShrinkBegin, FocusMode = FocusModeEnum.None };
+        _travel = new Button { Text = "Travel", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(240, 60), SizeFlagsVertical = SizeFlags.ShrinkBegin, FocusMode = FocusModeEnum.None };
         _travel.Pressed += () => { if (_shown != null) Travel(_shown); };
         facts.AddChild(_travel);
         col.AddChild(facts);
@@ -595,19 +586,19 @@ public partial class BonfiresPage : Control
         else if (e.Lit)
         {
             _statusGem.Texture = LauncherTheme.Diamond(11, tierColour);
-            _showStatus.Text = "KINDLED";
+            _showStatus.Text = "Kindled";
             _showNote.Text = e.CanTravel ? (tier > _characterTier + 1 ? "A harder place than your tier. Tread carefully." : "") : "This bonfire cannot be travelled to yet.";
         }
         else
         {
             _statusGem.Texture = Hollow(11, new Color(LauncherTheme.TextDim, 0.6f));
-            _showStatus.Text = "NOT YET KINDLED";
+            _showStatus.Text = "Not yet kindled";
             _showNote.Text = "Find and light this bonfire in the game to travel here.";
         }
         _showStatus.AddThemeColorOverride("font_color", e.Lit ? LauncherTheme.Bone : LauncherTheme.TextDim);
         _travel.Visible = true;
         _travel.Disabled = !e.CanTravel;
-        _travel.Text = e.CanTravel ? "TRAVEL" : "UNLIT";
+        _travel.Text = e.CanTravel ? "Travel" : "UNLIT";
 
         int generation = ++_previewGeneration;
         // A sweep of the pointer over the ledger only loads the picture of the row it settles on.

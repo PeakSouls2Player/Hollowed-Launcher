@@ -34,7 +34,7 @@ public partial class JourneyPage : Control, ISectionViews
     /// <summary>The player picked a world here (the shell follows it, like the other pages).</summary>
     public event Action<Game>? WorldFocused;
     Label _who = null!, _since = null!;
-    HBoxContainer _strip = null!;
+    GridContainer _strip = null!;
     VBoxContainer _body = null!;
     ScrollContainer _scroll = null!;
     bool _dirty;
@@ -71,7 +71,10 @@ public partial class JourneyPage : Control, ISectionViews
         head.AddChild(Ui.Spacer());
         col.AddChild(head);
 
-        _strip = Ui.HBox(14);
+        // The figures as the games' Status screen sets them: a name, its value, a thin rule; three to a line.
+        _strip = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _strip.AddThemeConstantOverride("h_separation", 56);
+        _strip.AddThemeConstantOverride("v_separation", 6);
         col.AddChild(_strip);
 
         col.AddChild(Ui.Rule(1400));
@@ -319,7 +322,7 @@ public partial class JourneyPage : Control, ISectionViews
             c.AddThemeFontSizeOverride("font_size", 10);
             row.AddChild(c);
         }
-        var mark = Ui.Label(done ? "FELLED" : "", "Caption", HorizontalAlignment.Right);
+        var mark = Ui.Label(done ? "Felled" : "", "Caption", HorizontalAlignment.Right);
         mark.CustomMinimumSize = new Vector2(64, 0);
         mark.AddThemeFontSizeOverride("font_size", 10);
         mark.AddThemeColorOverride("font_color", LauncherTheme.Accent);
@@ -658,15 +661,22 @@ public partial class JourneyPage : Control, ISectionViews
 
     static Control Stat(string caption, string value, string? tooltip = null)
     {
-        var card = new PanelContainer { ThemeTypeVariation = "CardDim", SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip ?? "" };
-        var col = Ui.VBox(0);
-        card.AddChild(col);
-        col.AddChild(Ui.Label(caption, "Caption"));
-        var v = Ui.Label(value, "HeaderMedium");
-        v.AddThemeFontSizeOverride("font_size", 28);
+        var col = Ui.VBox(2);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.TooltipText = tooltip ?? "";
+        col.MouseFilter = MouseFilterEnum.Stop;
+        var row = Ui.HBox(12);
+        var name = Ui.Label(MenuType.Mixed(caption), "BodyLabel");
+        name.AddThemeColorOverride("font_color", LauncherTheme.Text);
+        row.AddChild(name);
+        row.AddChild(Ui.Spacer());
+        var v = Ui.Label(value, "HeaderMedium", HorizontalAlignment.Right);
+        v.AddThemeFontSizeOverride("font_size", 22);
         v.AddThemeColorOverride("font_color", LauncherTheme.Bone);
-        col.AddChild(v);
-        return card;
+        row.AddChild(v);
+        col.AddChild(row);
+        col.AddChild(new ColorRect { Color = new Color(LauncherTheme.Accent, 0.22f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        return col;
     }
 
     /// <summary>One colour per world that stays apart in charts (the backdrop glows are all firelight orange).</summary>

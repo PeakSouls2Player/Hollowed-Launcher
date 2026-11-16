@@ -215,7 +215,7 @@ public partial class WikiView : HBoxContainer
             var lords = Lords(wiki);
             Task.Run(() => WithThumbs(wiki, lords)).ContinueWith(t => Callable.From(() =>
             {
-                if (run == _searchRun && t.IsCompletedSuccessfully) Fill(t.Result, "LORDS  ·  OR TYPE TO SEARCH");
+                if (run == _searchRun && t.IsCompletedSuccessfully) Fill(t.Result, "Lords  ·  or type to search");
             }).CallDeferred());
             return;
         }

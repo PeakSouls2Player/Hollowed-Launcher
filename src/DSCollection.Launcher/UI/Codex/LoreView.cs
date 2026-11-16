@@ -189,7 +189,7 @@ public partial class LoreView : HBoxContainer
     {
         if (_codex is not { } codex) return;
         ClearPane();
-        Heading($"{WorldStyle.For(b.Boss.Game).Title}  ·  {b.Boss.Area}  ·  {(b.Boss.Felled ? "FELLED" : "NOT YET FELLED")}", b.Boss.Name);
+        Heading($"{WorldStyle.For(b.Boss.Game).Title}  ·  {b.Boss.Area}  ·  {(b.Boss.Felled ? "Felled" : "Not yet felled")}", b.Boss.Name);
         var portrait = CodexUi.Picture(new Vector2(560, 300));
         _content.AddChild(portrait);
         _page.LoadPicture(b.Boss.Name, b.Boss.Game, portrait);

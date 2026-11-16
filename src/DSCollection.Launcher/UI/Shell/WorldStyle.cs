@@ -17,4 +17,10 @@ public sealed record WorldStyle(Game Game, string Title, string Realm, string Tr
     public static IReadOnlyList<WorldStyle> All { get; } = [Ds3, Ds2, Dsr];
 
     public static WorldStyle For(Game game) => game switch { Game.Ds2 => Ds2, Game.Dsr => Dsr, _ => Ds3 };
+
+    /// <summary>
+    /// The world's own colour for small marks of the interface (the header's rule, the lit entry of a world switch): Lothric
+    /// ember, Drangleic sea-teal, Lordran moonlight. The backdrop glows are all firelight orange and would not tell them apart.
+    /// </summary>
+    public static Color TintOf(Game game) => game switch { Game.Ds2 => new Color("6fb3a6"), Game.Dsr => new Color("8d97d4"), _ => new Color("e0894a") };
 }

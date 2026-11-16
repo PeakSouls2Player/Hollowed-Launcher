@@ -241,6 +241,7 @@ public partial class LauncherRoot : Control
         AddChild(chrome);
         _nav = new NavBar(Pages);
         _nav.SetMode(_settings.PlayMode);
+        _nav.SetWorld(_world);
         chrome.AddChild(_nav);
         _pageHost = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
         chrome.AddChild(_pageHost);
@@ -738,6 +739,7 @@ public partial class LauncherRoot : Control
         _ui.Save();
         _audio.Move();
         _backdrop.ShowWorld(game);
+        _nav.SetWorld(game);
         _audio.PlayWorld(game);
         // DS2's and DS1's loading-screen items come from the Codex's game text: read it before the journey starts.
         if (game != Game.Ds3) _codex.Preload();

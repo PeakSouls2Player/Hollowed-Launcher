@@ -459,13 +459,13 @@ public partial class HomePage : Control
     {
         if (_name == null) return;
         var c = _roster.Home;
-        _cardCaption.Text = "CROSS MODE  ·  YOUR SHARED CHARACTER";
+        _cardCaption.Text = "Cross Mode  ·  your shared character";
         _cardCaption.RemoveThemeColorOverride("font_color");
         _stats.QueueFreeChildren();
         if (_mode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic)
         {
             // Classic: no shared character; this game's own save, whose title screen picks one of its characters.
-            _cardCaption.Text = $"CLASSIC MODE  ·  {ModeStyle.Short(game)}'S OWN CHARACTER";
+            _cardCaption.Text = $"Classic Mode  ·  {ModeStyle.Short(game)}'s own character";
             _cardCaption.AddThemeColorOverride("font_color", ModeStyle.ClassicColor);
             // No stats in Classic: one rule under the title, not an empty block between two.
             _stats.Visible = _statsRule.Visible = _foot.Visible = false;

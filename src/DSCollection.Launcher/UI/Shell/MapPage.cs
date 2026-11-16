@@ -860,7 +860,7 @@ public partial class MapPage : Control
                 bool onLeft = leftLabels.Contains(n.Area);
                 float nameX = onLeft ? -(Radius + 8) - display.GetStringSize(numeral, fontSize: 11).X - 6 - w : Radius + 8;
                 DrawString(font, p + new Vector2(nameX, 5), n.Area, fontSize: 16, modulate: nameColour);
-                DrawString(display, p + new Vector2(nameX + w + 6, 5), numeral, fontSize: 11, modulate: new Color(colour, 0.9f));
+                DrawString(display, p + new Vector2(nameX + w + 6, 5), numeral, fontSize: 14, modulate: new Color(colour, 0.9f));
                 // The checklist: what is left here, or done, on a dark tab so routes and marks under it do not cross it.
                 int left = n.BossesLeft + n.BonfiresLeft;
                 if (n.Done || left > 0)
@@ -869,7 +869,7 @@ public partial class MapPage : Control
                     var tsz = display.GetStringSize(tag, fontSize: 11);
                     var at = p + new Vector2(onLeft ? -(Radius + 8) - tsz.X : Radius + 8, 21);
                     DrawRect(new Rect2(at + new Vector2(-4, -tsz.Y + 2), tsz + new Vector2(8, 3)), new Color(LauncherTheme.Background, 0.85f));
-                    DrawString(display, at, tag, fontSize: 11,
+                    DrawString(display, at, tag, fontSize: 14,
                         modulate: n.Done ? LauncherTheme.Accent : new Color(LauncherTheme.Bone, n.Reached ? 0.85f : 0.6f));
                 }
             }

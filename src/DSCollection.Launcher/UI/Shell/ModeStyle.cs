@@ -82,7 +82,7 @@ public static class ModeStyle
         var text = Ui.Label(body, "BodyLabel");
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(text);
-        var back = new Button { Text = "SWITCH TO CROSS MODE", ThemeTypeVariation = "PrimaryButton", SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+        var back = new Button { Text = "Switch to Cross Mode", ThemeTypeVariation = "PrimaryButton", SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         back.Pressed += toCross;
         col.AddChild(back);
         return cover;

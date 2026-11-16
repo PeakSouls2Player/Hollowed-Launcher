@@ -132,7 +132,7 @@ public partial class LaunchCurtain : Control
         var top = Ui.VBox(4);
         top.AnchorLeft = 0.07f; top.AnchorTop = 0.08f; top.AnchorRight = 0.93f;
         _content.AddChild(top);
-        _caption = Ui.Label("TRAVELLING TO", "Caption");
+        _caption = Ui.Label("Travelling to", "Caption");
         _caption.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
         top.AddChild(_caption);
         _place = new Label();
@@ -303,7 +303,7 @@ public partial class LaunchCurtain : Control
         _fade?.Kill();
         _lifting = false;
         TakeFocus();
-        _caption.Text = "TRAVELLING TO";
+        _caption.Text = "Travelling to";
         _backdrop.Texture = picture;
         var style = WorldStyle.For(game);
         var mat = (ShaderMaterial)_flame.Material;

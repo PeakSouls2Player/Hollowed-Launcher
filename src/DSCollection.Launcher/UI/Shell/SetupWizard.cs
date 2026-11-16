@@ -296,8 +296,8 @@ public partial class SetupWizard : Control
         {
             SetupStep.Welcome => "BEGIN",
             SetupStep.Ready => NeedsLothric ? "BEGIN IN LOTHRIC" : "ENTER THE COLLECTION",
-            SetupStep.PlayMode => ModeChosen ? "CONTINUE" : $"Play {PlayModeChooser.Title(Mode)}",
-            _ => "CONTINUE",
+            SetupStep.PlayMode => ModeChosen ? "Continue" : $"Play {PlayModeChooser.Title(Mode)}",
+            _ => "Continue",
         };
         // Ready refuses only when nothing can be played; the reason is on the page.
         _next.Disabled = step == SetupStep.Ready && _report is { CanFinish: false };

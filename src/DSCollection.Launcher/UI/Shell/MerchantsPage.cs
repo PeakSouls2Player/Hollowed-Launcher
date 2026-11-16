@@ -1177,7 +1177,7 @@ public partial class MerchantsPage : Control
     {
         _glimpse.QueueFreeChildren();
         _glimpseTitle.Visible = _glimpse.Visible = merchant.Stock.Count > 0;
-        _openShop.Text = merchant.Stock.Count > 0 ? "BROWSE THE SHOP" : "SEE THEIR SERVICES";
+        _openShop.Text = merchant.Stock.Count > 0 ? "BROWSE THE SHOP" : "See their services";
         foreach (var line in merchant.Stock.OrderBy(l => l.Trade || l.Unlock.Length > 0 ? 1 : 0).DistinctBy(l => (l.Category, l.Item)).Take(9))
         {
             var frame = new PanelContainer { CustomMinimumSize = new Vector2(52, 52), MouseFilter = MouseFilterEnum.Ignore };

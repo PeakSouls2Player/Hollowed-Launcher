@@ -46,8 +46,6 @@ public partial class SettingsPage : Control
         var page = Ui.VBox(18);
         page.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var titles = Ui.VBox(0);
-        titles.AddChild(Ui.Label("THE LAUNCHER", "Caption"));
-        titles.AddChild(Ui.Label("Settings", "TitleLabel"));
         titles.AddChild(Ui.Label("Display, sound, travel and where each game lives. Changes are kept at once.", "ItalicLabel"));
         page.AddChild(titles);
         var cols = Ui.HBox(28);
@@ -194,6 +192,8 @@ public partial class SettingsPage : Control
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         aboutBox.AddChild(text);
         ClipLongChoices(this);
+        // One category at a time, as the games' Options window (SettingsPage.Categories.cs).
+        GroupIntoCategories(cols);
     }
 
     public static string PlayModeNote(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode) =>

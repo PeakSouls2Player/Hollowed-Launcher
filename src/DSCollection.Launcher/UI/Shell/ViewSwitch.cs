@@ -49,6 +49,13 @@ public partial class ViewSwitch : HBoxContainer
 
     public ViewSwitch() : this([]) { }
 
+    /// <summary>The colour an entry's text takes when it is the lit one.</summary>
+    protected void Tint(int index, Color lit)
+    {
+        _buttons[index].AddThemeColorOverride("font_pressed_color", lit);
+        _buttons[index].AddThemeColorOverride("font_hover_pressed_color", lit);
+    }
+
     /// <summary>Lights an entry without raising <see cref="Chosen"/>.</summary>
     public void Select(int index)
     {
@@ -114,6 +121,9 @@ public partial class WorldSwitch : ViewSwitch
         if (all != null) _games.Add(null);
         foreach (var style in WorldStyle.All) _games.Add(style.Game);
         Chosen += i => WorldChosen?.Invoke(_games[i]);
+        // Each game's entry lights in a trace of its own colour (WorldStyle.TintOf).
+        for (int i = 0; i < _games.Count; i++)
+            if (_games[i] is { } g) Tint(i, LauncherTheme.Bone.Lerp(WorldStyle.TintOf(g), 0.38f));
     }
 
     public WorldSwitch() : this(null) { }
@@ -160,4 +170,34 @@ public static class StatusSwitch
 
     /// <summary>LT / RT on either page.</summary>
     public static void Step(string current) => Chosen?.Invoke(Pages[(Array.IndexOf(Pages, current) + 1) % Pages.Length]);
+}
+
+public partial class ViewSwitch
+{
+    /// <summary>
+    /// A filter entry (Lords: All, Remaining, Felled; the wiki's categories): the same text entry as the switch's, lit by
+    /// the glow when chosen, with its own side room so a row of them can sit close. No pill, no box.
+    /// </summary>
+    public static void StyleChip(Button b, int fontSize = 16)
+    {
+        static StyleBox Glow(float strength)
+        {
+            var sb = MenuStyle.RowGlow(strength);
+            sb.ContentMarginLeft = sb.ContentMarginRight = 9;
+            sb.ContentMarginTop = 2;
+            sb.ContentMarginBottom = 4;
+            return sb;
+        }
+        var empty = new StyleBoxEmpty { ContentMarginLeft = 9, ContentMarginRight = 9, ContentMarginTop = 2, ContentMarginBottom = 4 };
+        foreach (var state in new[] { "normal", "disabled", "focus" }) b.AddThemeStyleboxOverride(state, empty);
+        b.AddThemeStyleboxOverride("hover", Glow(0.4f));
+        b.AddThemeStyleboxOverride("pressed", Glow(0.9f));
+        b.AddThemeStyleboxOverride("hover_pressed", Glow(1f));
+        b.AddThemeFontOverride("font", LauncherTheme.Serif);
+        b.AddThemeFontSizeOverride("font_size", fontSize);
+        b.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.55f));
+        b.AddThemeColorOverride("font_hover_color", LauncherTheme.Bone);
+        b.AddThemeColorOverride("font_pressed_color", LauncherTheme.Bone);
+        b.AddThemeColorOverride("font_hover_pressed_color", LauncherTheme.Bone);
+    }
 }

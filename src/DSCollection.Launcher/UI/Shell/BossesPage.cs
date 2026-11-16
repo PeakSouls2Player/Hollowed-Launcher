@@ -178,7 +178,7 @@ public partial class BossesPage : Control
 
         var chips = Ui.HBox(6);
         var chipGroup = new ButtonGroup();
-        foreach (var (f, label) in new[] { (Filter.All, "ALL"), (Filter.Remaining, "REMAINING"), (Filter.Felled, "FELLED"), (Filter.Optional, "OPTIONAL"), (Filter.Dlc, "DLC") })
+        foreach (var (f, label) in new[] { (Filter.All, "ALL"), (Filter.Remaining, "REMAINING"), (Filter.Felled, "Felled"), (Filter.Optional, "OPTIONAL"), (Filter.Dlc, "DLC") })
         {
             var chip = new Button { Text = label, ToggleMode = true, ButtonGroup = chipGroup, ButtonPressed = f == _filter, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.None };
             Chip(chip);
@@ -198,16 +198,7 @@ public partial class BossesPage : Control
 
     static void Chip(Button chip)
     {
-        chip.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
-        chip.AddThemeFontSizeOverride("font_size", 11);
-        chip.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
-        chip.AddThemeColorOverride("font_hover_color", LauncherTheme.Text);
-        chip.AddThemeColorOverride("font_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeColorOverride("font_hover_pressed_color", LauncherTheme.Bone);
-        chip.AddThemeStyleboxOverride("normal", LauncherTheme.Box(new Color(0, 0, 0, 0), LauncherTheme.Border, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover", LauncherTheme.Box(new Color(1, 1, 1, 0.04f), LauncherTheme.AccentDim, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("pressed", LauncherTheme.Box(new Color(0.2f, 0.15f, 0.08f, 0.85f), LauncherTheme.Accent, 1, 10, 7));
-        chip.AddThemeStyleboxOverride("hover_pressed", LauncherTheme.Box(new Color(0.24f, 0.17f, 0.09f, 0.9f), LauncherTheme.Accent, 1, 10, 7));
+        ViewSwitch.StyleChip(chip);
     }
 
     /// <summary>Follows the world chosen on Home.</summary>
@@ -379,7 +370,7 @@ public partial class BossesPage : Control
         title.AddChild(_quickStats);
         root.AddChild(title);
 
-        _readLore = new Button { Text = "READ THE LORE", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
+        _readLore = new Button { Text = "Read the lore", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         _readLore.AddThemeFontSizeOverride("font_size", 15);
         _readLore.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
         _readLore.GrowVertical = GrowDirection.Begin;
@@ -416,7 +407,7 @@ public partial class BossesPage : Control
 
     void ShowStatus(BossEntry boss, bool felled)
     {
-        _showStatus.Text = string.Join("  ·  ", new[] { felled ? "FELLED" : "NOT YET FELLED", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
+        _showStatus.Text = string.Join("  ·  ", new[] { felled ? "Felled" : "Not yet felled", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
         _showStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
     }
 
@@ -601,7 +592,7 @@ public partial class BossesPage : Control
         bool felled = Felled.Contains(boss.Id);
         _detailArea.Text = boss.Area;
         _detailName.Text = boss.Name;
-        _detailStatus.Text = string.Join("  ·  ", new[] { felled ? "FELLED" : "NOT YET FELLED", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
+        _detailStatus.Text = string.Join("  ·  ", new[] { felled ? "Felled" : "Not yet felled", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
         _detailStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
         _detailText.QueueFreeChildren();
         _detailText.AddChild(Ui.Label("Reading…", "DimLabel"));

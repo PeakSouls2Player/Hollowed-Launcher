@@ -649,17 +649,7 @@ static class CodexUi
     public static Button Chip(string text, ButtonGroup group)
     {
         var b = new Button { Text = text, ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.None };
-        b.AddThemeFontSizeOverride("font_size", 13);
-        StyleBoxFlat Pill(Color bg, Color border)
-        {
-            var box = LauncherTheme.Box(bg, border, 1, 10, 4);
-            box.ContentMarginLeft = box.ContentMarginRight = 10;
-            return box;
-        }
-        b.AddThemeStyleboxOverride("normal", Pill(new Color(0, 0, 0, 0.25f), LauncherTheme.Border));
-        b.AddThemeStyleboxOverride("hover", Pill(new Color("1d1913"), LauncherTheme.AccentDim));
-        b.AddThemeStyleboxOverride("pressed", Pill(new Color("2f281c"), LauncherTheme.Accent));
-        b.AddThemeStyleboxOverride("hover_pressed", Pill(new Color("2f281c"), LauncherTheme.Accent));
+        Shell.ViewSwitch.StyleChip(b);
         return b;
     }
 

@@ -300,12 +300,23 @@ public partial class NavBar : Control
         _whoSub.Text = detail;
     }
 
+    DSCollection.Core.Model.Game? _tintWorld;
+
+    /// <summary>The world in view: the header's rule takes a trace of its colour (WorldStyle.TintOf), so each game feels at home.</summary>
+    public void SetWorld(DSCollection.Core.Model.Game game)
+    {
+        _tintWorld = game;
+        if (_edge != null && IsInstanceValid(_edge) && !InGame) _edge.Modulate = EdgeColour();
+    }
+
+    Color EdgeColour() => new(_tintWorld is { } g ? ModeStyle.Of(_mode).Lerp(WorldStyle.TintOf(g), 0.5f) : ModeStyle.Of(_mode), 0.6f);
+
     /// <summary>Shows the play mode: the header's bottom edge in the mode's gold (Cross) or steel (Classic).</summary>
     public void SetMode(DSCollection.Launcher.Model.Launch.Classic.PlayMode mode)
     {
         _mode = mode;
         if (_edge == null || !IsInstanceValid(_edge)) return;
-        if (!InGame) _edge.Modulate = new Color(ModeStyle.Of(mode), 0.55f);
+        if (!InGame) _edge.Modulate = EdgeColour();
     }
 
     /// <summary>
@@ -326,7 +337,7 @@ public partial class NavBar : Control
         _sectionName.AddThemeFontSizeOverride("font_size", on ? 23 : 28);
         _backSlot.Visible = on && _backSlot.GetChildCount() > 0;
         // Over a game the shade is a little deeper: the game behind is busier than Home.
-        _edge.Modulate = on ? new Color(gameColour, 0.6f) : new Color(ModeStyle.Of(_mode), 0.55f);
+        _edge.Modulate = on ? new Color(gameColour, 0.6f) : EdgeColour();
         ShowSection(rebuild: true);
     }
 

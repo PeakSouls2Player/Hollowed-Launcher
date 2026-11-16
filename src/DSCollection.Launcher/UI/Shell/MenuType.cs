@@ -83,6 +83,7 @@ public partial class MenuType : Node
     // second (a text read each; a few hundred at most), the rest when they next show.
     static readonly List<Control> Watched = [];
     double _since;
+    static readonly bool Log = DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_TYPE_LOG") == "1";
     int _cursor;
 
     public override void _Process(double delta)
@@ -98,8 +99,11 @@ public partial class MenuType : Node
             if (!IsInstanceValid(c)) { Watched[_cursor] = Watched[^1]; Watched.RemoveAt(Watched.Count - 1); continue; }
             _cursor++;
             if (!c.IsVisibleInTree()) continue;
+            // DSC_TYPE_LOG=1 names every text put right after it was on screen: its call site should write it in mixed case.
+            string before = Log ? (c as Label)?.Text ?? (c as Button)?.Text ?? "" : "";
             if (c is Label label) Fix(label);
             else if (c is Button button) Fix(button);
+            if (Log && before.Length > 1 && NeedsMixing(before) && Mixed(before) != before) GD.Print($"MenuType late: \"{before}\" at {c.GetPath()}");
         }
     }
 
@@ -155,13 +159,15 @@ public partial class MenuType : Node
     {
         string text = label.Text;
         if (text.Length < 2 || !NeedsMixing(text)) return;
-        label.Text = Mixed(text);
+        string mixed = Mixed(text);
+        if (mixed != text) label.Text = mixed;
     }
 
     static void Fix(Button button)
     {
         string text = button.Text;
         if (text.Length < 2 || !NeedsMixing(text)) return;
-        button.Text = Mixed(text);
+        string mixed = Mixed(text);
+        if (mixed != text) button.Text = mixed;
     }
 }

@@ -70,7 +70,7 @@ public partial class SessionRecapCard : Control
         _journey = new Button { Text = "VIEW JOURNEY", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand };
         _journey.Pressed += () => Close(journey: true);
         foot.AddChild(_journey);
-        _continue = new Button { Text = "CONTINUE", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(220, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
+        _continue = new Button { Text = "Continue", ThemeTypeVariation = "PrimaryButton", CustomMinimumSize = new Vector2(220, 0), MouseDefaultCursorShape = CursorShape.PointingHand };
         _continue.Pressed += () => Close(journey: false);
         foot.AddChild(_continue);
         col.AddChild(Ui.Margin(foot, 0, 10, 0, 0));

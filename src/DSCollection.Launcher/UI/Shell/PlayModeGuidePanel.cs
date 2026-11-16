@@ -64,8 +64,8 @@ public partial class PlayModeGuidePanel : Control
         col.AddChild(Ui.Margin(Ui.Rule(1080, jewel: true), 0, 8, 0, 8));
 
         var columns = Ui.HBox(20);
-        columns.AddChild(Column(PlayMode.Collection, "CROSS MODE", PlayModeChooser.Tagline(PlayMode.Collection)));
-        columns.AddChild(Column(PlayMode.Classic, "CLASSIC", PlayModeChooser.Tagline(PlayMode.Classic)));
+        columns.AddChild(Column(PlayMode.Collection, "Cross Mode", PlayModeChooser.Tagline(PlayMode.Collection)));
+        columns.AddChild(Column(PlayMode.Classic, "Classic", PlayModeChooser.Tagline(PlayMode.Classic)));
         col.AddChild(columns);
 
         col.AddChild(Ui.Margin(Ui.Rule(1080), 0, 14, 0, 8));
@@ -143,7 +143,7 @@ public partial class PlayModeGuidePanel : Control
             panel.AddThemeStyleboxOverride("panel", LauncherTheme.Box(on ? LauncherTheme.PanelRaised : new Color(LauncherTheme.Panel, 0.4f), on ? LauncherTheme.Accent : LauncherTheme.Border, on ? 2 : 1, 3, 18));
             panel.Modulate = new Color(1, 1, 1, on ? 1f : 0.7f);
             var b = _choose[m];
-            b.Text = on ? "CURRENT MODE" : m == PlayMode.Classic ? "SWITCH TO CLASSIC" : "SWITCH TO CROSS MODE";
+            b.Text = on ? "Current mode" : m == PlayMode.Classic ? "Switch to Classic" : "Switch to Cross Mode";
             b.Disabled = on;
         }
         ShowWorld();
